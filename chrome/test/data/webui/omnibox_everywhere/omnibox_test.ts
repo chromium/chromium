@@ -24,6 +24,7 @@ import {GlowAnimationState} from 'chrome://resources/cr_components/search/consta
 import type {SearchboxIconElement} from 'chrome://resources/cr_components/searchbox/searchbox_icon.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {DriveDisclaimerStatus, FreStage, KeywordType, SelectionDirection, SelectionLineState, SelectionStep} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import type {AutocompleteMatch, PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote, SelectedFileInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
@@ -8480,5 +8481,84 @@ suite('OmniboxEverywhereContextMenuTest', () => {
             omniboxEverywhereUnboundedEnabled: false,
           });
         }
+      });
+
+  test(
+      'late getInputState does not overwrite pushed onInputStateChanged state',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        const resolver = new PromiseResolver<{state: InputState}>();
+        testProxy.handler.resetResolver('getInputState');
+        testProxy.handler.setResultFor('getInputState', resolver.promise);
+
+        const omnibox = document.createElement('omnibox-everywhere-omnibox');
+        document.body.appendChild(omnibox);
+        await testProxy.handler.whenCalled('getInputState');
+
+        const pushedState = createTestInputState({
+          allowedInputTypes: [InputType.kBrowserTab],
+          allowedTools: [ToolMode.kDeepSearch],
+        });
+        testProxy.page.onInputStateChanged(pushedState);
+        await testProxy.page.$.flushForTesting();
+        await microtasksFinished();
+
+        const entrypointMenu =
+            omnibox.shadowRoot
+                .querySelector<ContextualEntrypointAndMenuElement>('#context')!;
+        assertTrue(!!entrypointMenu);
+        assertDeepEquals(
+            [ToolMode.kDeepSearch], entrypointMenu.inputState?.allowedTools);
+
+        // Resolve initial pull with a stale snapshot.
+        resolver.resolve({
+          state: createTestInputState({
+            allowedInputTypes: [],
+            allowedTools: [ToolMode.kImageGen],
+          }),
+        });
+        await microtasksFinished();
+
+        assertDeepEquals(
+            [ToolMode.kDeepSearch], entrypointMenu.inputState?.allowedTools);
+        omnibox.remove();
+      });
+
+  test(
+      'stale getInputState from prior connection is ignored after reconnect',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        const firstResolver = new PromiseResolver<{state: InputState}>();
+        const secondResolver = new PromiseResolver<{state: InputState}>();
+        testProxy.handler.resetResolver('getInputState');
+        testProxy.handler.setResultFor('getInputState', firstResolver.promise);
+
+        const omnibox = document.createElement('omnibox-everywhere-omnibox');
+        document.body.appendChild(omnibox);
+        await testProxy.handler.whenCalled('getInputState');
+
+        omnibox.remove();
+        testProxy.handler.resetResolver('getInputState');
+        testProxy.handler.setResultFor('getInputState', secondResolver.promise);
+        document.body.appendChild(omnibox);
+        await testProxy.handler.whenCalled('getInputState');
+
+        firstResolver.resolve({
+          state: createTestInputState({allowedTools: [ToolMode.kImageGen]}),
+        });
+        await microtasksFinished();
+        const entrypointMenu =
+            omnibox.shadowRoot
+                .querySelector<ContextualEntrypointAndMenuElement>('#context')!;
+        assertTrue(!!entrypointMenu);
+        assertEquals(null, entrypointMenu.inputState);
+
+        secondResolver.resolve({
+          state: createTestInputState({allowedTools: [ToolMode.kDeepSearch]}),
+        });
+        await microtasksFinished();
+        assertDeepEquals(
+            [ToolMode.kDeepSearch], entrypointMenu.inputState?.allowedTools);
+        omnibox.remove();
       });
 });

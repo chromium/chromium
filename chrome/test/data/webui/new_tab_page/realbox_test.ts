@@ -12,8 +12,10 @@ import type {ContextualEntrypointAndMenuElement} from 'chrome://resources/cr_com
 import type {SearchAnimatedGlowElement} from 'chrome://resources/cr_components/search/animated_glow.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PageMetricsCallbackRouter} from 'chrome://resources/js/metrics_reporter.mojom-webui.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {DriveDisclaimerStatus} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {InputType, ModelMode, ToolMode} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
+import type {InputState} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {assertStyle, createAutocompleteResult, createSearchMatch, MockInputState} from 'chrome://webui-test/cr_components/searchbox/searchbox_test_utils.js';
 import {TestSearchboxBrowserProxy} from 'chrome://webui-test/cr_components/searchbox/test_searchbox_browser_proxy.js';
@@ -1200,127 +1202,275 @@ suite('NewTabPageRealboxNextTest', () => {
       assertEquals(ModelMode.kUnspecified, inputState.activeModel);
     });
 
-  suite('DynamicAiModeButton', () => {
-    test('dynamic attribute is set correctly', async () => {
-      loadTimeData.overrideValues({ntpRealboxDynamicAiModeButton: true});
-      realbox = createAndAppendRealbox({
-        composeButtonEnabled: true,
-        composeboxEnabled: true,
-        ntpRealboxNextEnabled: true,
+    test(
+        'late getInputState does not overwrite pushed onInputStateChanged',
+        async () => {
+          const resolver = new PromiseResolver<{state: InputState}>();
+          testProxy.handler.resetResolver('getInputState');
+          testProxy.handler.setResultFor('getInputState', resolver.promise);
+
+          const freshRealbox = createAndAppendRealbox({
+            composeButtonEnabled: true,
+            composeboxEnabled: true,
+            ntpRealboxNextEnabled: true,
+          });
+          await testProxy.handler.whenCalled('getInputState');
+
+          const pushedState = new MockInputState({
+            allowedTools: [ToolMode.kDeepSearch],
+            allowedModels: [ModelMode.kGeminiPro],
+            activeModel: ModelMode.kGeminiPro,
+          });
+          testProxy.callbackRouterRemote.onInputStateChanged(pushedState);
+          await testProxy.callbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          const contextualEntrypoint =
+              freshRealbox.shadowRoot
+                  .querySelector<ContextualEntrypointAndMenuElement>(
+                      '#context')!;
+          assertTrue(!!contextualEntrypoint);
+          assertDeepEquals(
+              [ToolMode.kDeepSearch],
+              contextualEntrypoint.inputState?.allowedTools);
+
+          // Resolve initial pull with a stale snapshot.
+          resolver.resolve({
+            state: new MockInputState({
+              allowedTools: [ToolMode.kImageGen],
+            }),
+          });
+          await microtasksFinished();
+
+          const inputState = contextualEntrypoint.inputState;
+          assertTrue(!!inputState);
+          assertDeepEquals([ToolMode.kDeepSearch], inputState.allowedTools);
+          assertEquals(ModelMode.kUnspecified, inputState.activeModel);
+        });
+
+    test(
+        'disconnected while awaiting getInputState skips ' +
+            'getSmartTabSharingActive',
+        async () => {
+          const resolver = new PromiseResolver<{state: InputState}>();
+          testProxy.handler.resetResolver('getInputState');
+          testProxy.handler.setResultFor('getInputState', resolver.promise);
+          // <if expr="not is_android">
+          testProxy.handler.resetResolver('getSmartTabSharingActive');
+          testProxy.handler.setResultFor(
+              'getSmartTabSharingActive', Promise.resolve({active: true}));
+          // </if>
+
+          const freshRealbox = createAndAppendRealbox({
+            composeButtonEnabled: true,
+            composeboxEnabled: true,
+            ntpRealboxNextEnabled: true,
+          });
+          await testProxy.handler.whenCalled('getInputState');
+
+          freshRealbox.remove();
+          resolver.resolve({
+            state: new MockInputState({allowedTools: [ToolMode.kImageGen]}),
+          });
+          await microtasksFinished();
+
+          const contextualEntrypoint =
+              freshRealbox.shadowRoot
+                  .querySelector<ContextualEntrypointAndMenuElement>(
+                      '#context')!;
+          assertTrue(!!contextualEntrypoint);
+          assertEquals(null, contextualEntrypoint.inputState);
+          // <if expr="not is_android">
+          assertEquals(
+              0, testProxy.handler.getCallCount('getSmartTabSharingActive'));
+          // </if>
+        });
+
+    test(
+        'stale getInputState from prior connection is ignored after reconnect',
+        async () => {
+          const firstResolver = new PromiseResolver<{state: InputState}>();
+          const secondResolver = new PromiseResolver<{state: InputState}>();
+          testProxy.handler.resetResolver('getInputState');
+          testProxy.handler.setResultFor(
+              'getInputState', firstResolver.promise);
+          // <if expr="not is_android">
+          testProxy.handler.resetResolver('getSmartTabSharingActive');
+          testProxy.handler.setResultFor(
+              'getSmartTabSharingActive', Promise.resolve({active: false}));
+          // </if>
+
+          const freshRealbox = createAndAppendRealbox({
+            composeButtonEnabled: true,
+            composeboxEnabled: true,
+            ntpRealboxNextEnabled: true,
+          });
+          await testProxy.handler.whenCalled('getInputState');
+
+          freshRealbox.remove();
+          testProxy.handler.resetResolver('getInputState');
+          testProxy.handler.setResultFor(
+              'getInputState', secondResolver.promise);
+          document.body.appendChild(freshRealbox);
+          await testProxy.handler.whenCalled('getInputState');
+
+          firstResolver.resolve({
+            state: new MockInputState({allowedTools: [ToolMode.kImageGen]}),
+          });
+          await microtasksFinished();
+
+          const contextualEntrypoint =
+              freshRealbox.shadowRoot
+                  .querySelector<ContextualEntrypointAndMenuElement>(
+                      '#context')!;
+          assertTrue(!!contextualEntrypoint);
+          assertEquals(null, contextualEntrypoint.inputState);
+          // <if expr="not is_android">
+          assertEquals(
+              0, testProxy.handler.getCallCount('getSmartTabSharingActive'));
+          // </if>
+
+          secondResolver.resolve({
+            state: new MockInputState({
+              allowedTools: [ToolMode.kDeepSearch],
+              activeModel: ModelMode.kGeminiPro,
+            }),
+          });
+          await microtasksFinished();
+          assertDeepEquals(
+              [ToolMode.kDeepSearch],
+              contextualEntrypoint.inputState?.allowedTools);
+          assertEquals(
+              ModelMode.kUnspecified,
+              contextualEntrypoint.inputState?.activeModel);
+          // <if expr="not is_android">
+          assertEquals(
+              1, testProxy.handler.getCallCount('getSmartTabSharingActive'));
+          // </if>
+        });
+
+    suite('DynamicAiModeButton', () => {
+      test('dynamic attribute is set correctly', async () => {
+        loadTimeData.overrideValues({ntpRealboxDynamicAiModeButton: true});
+        realbox = createAndAppendRealbox({
+          composeButtonEnabled: true,
+          composeboxEnabled: true,
+          ntpRealboxNextEnabled: true,
+        });
+        await microtasksFinished();
+        const composeButton =
+            realbox.shadowRoot.querySelector('cr-searchbox-compose-button');
+        assertTrue(!!composeButton);
+        assertTrue(composeButton.hasAttribute('dynamic'));
       });
-      await microtasksFinished();
-      const composeButton =
-          realbox.shadowRoot.querySelector('cr-searchbox-compose-button');
-      assertTrue(!!composeButton);
-      assertTrue(composeButton.hasAttribute('dynamic'));
+
+      test('inherit-visibility attribute follows loadTimeData', async () => {
+        loadTimeData.overrideValues({
+          ntpRealboxDynamicAiModeButton: true,
+          ntpRealboxDynamicAiModeButtonPreventEarlyPaint: true,
+        });
+        realbox = createAndAppendRealbox({
+          composeButtonEnabled: true,
+          composeboxEnabled: true,
+          ntpRealboxNextEnabled: true,
+        });
+        await microtasksFinished();
+        const composeButton =
+            realbox.shadowRoot.querySelector('cr-searchbox-compose-button');
+        assertTrue(!!composeButton);
+        assertTrue(composeButton.hasAttribute('inherit-visibility'));
+      });
+
+      test(
+          'inherit-visibility attribute is not set when disabled', async () => {
+            loadTimeData.overrideValues({
+              ntpRealboxDynamicAiModeButton: true,
+              ntpRealboxDynamicAiModeButtonPreventEarlyPaint: false,
+            });
+            realbox = createAndAppendRealbox({
+              composeButtonEnabled: true,
+              composeboxEnabled: true,
+              ntpRealboxNextEnabled: true,
+            });
+            await microtasksFinished();
+            const composeButton =
+                realbox.shadowRoot.querySelector('cr-searchbox-compose-button');
+            assertTrue(!!composeButton);
+            assertFalse(composeButton.hasAttribute('inherit-visibility'));
+          });
+
+      test('dynamic attribute is not set when disabled', async () => {
+        loadTimeData.overrideValues({ntpRealboxDynamicAiModeButton: false});
+        realbox = createAndAppendRealbox({
+          composeButtonEnabled: true,
+          composeboxEnabled: true,
+          ntpRealboxNextEnabled: true,
+        });
+        await microtasksFinished();
+        const composeButton =
+            realbox.shadowRoot.querySelector('cr-searchbox-compose-button');
+        assertTrue(!!composeButton);
+        assertFalse(composeButton.hasAttribute('dynamic'));
+      });
+
+      test('has-user-input attribute is set when text is set', async () => {
+        loadTimeData.overrideValues({ntpRealboxDynamicAiModeButton: true});
+        realbox = createAndAppendRealbox({
+          composeButtonEnabled: true,
+          composeboxEnabled: true,
+          ntpRealboxNextEnabled: true,
+        });
+        await microtasksFinished();
+        const composeButton =
+            realbox.shadowRoot.querySelector('cr-searchbox-compose-button');
+        assertTrue(!!composeButton);
+        assertFalse(composeButton.hasAttribute('has-user-input'));
+
+        // Simulate the voice search transcript being placed in the input after
+        // the stop button is clicked. This does not fire
+        // `searchbox-input-text-updated`.
+        realbox.setInputText('hello world');
+        await microtasksFinished();
+        assertTrue(composeButton.hasAttribute('has-user-input'));
+
+        // Whitespace-only text does not count as user input.
+        realbox.setInputText('   ');
+        await microtasksFinished();
+        assertFalse(composeButton.hasAttribute('has-user-input'));
+
+        realbox.setInputText('hello world');
+        await microtasksFinished();
+        assertTrue(composeButton.hasAttribute('has-user-input'));
+
+        realbox.setInputText('');
+        await microtasksFinished();
+        assertFalse(composeButton.hasAttribute('has-user-input'));
+      });
+
+      test('flips arrow icon in RTL', async () => {
+        loadTimeData.overrideValues({ntpRealboxDynamicAiModeButton: true});
+        realbox = createAndAppendRealbox({
+          composeButtonEnabled: true,
+          composeboxEnabled: true,
+          ntpRealboxNextEnabled: true,
+        });
+        await microtasksFinished();
+        const composeButton =
+            realbox.shadowRoot.querySelector('cr-searchbox-compose-button');
+        assertTrue(!!composeButton);
+        const arrowIcon =
+            composeButton.shadowRoot.querySelector<HTMLElement>('#arrowIcon');
+        assertTrue(!!arrowIcon);
+        assertEquals('none', window.getComputedStyle(arrowIcon).scale);
+
+        try {
+          document.documentElement.dir = 'rtl';
+          assertEquals('-1 1', window.getComputedStyle(arrowIcon).scale);
+        } finally {
+          document.documentElement.dir = 'ltr';
+        }
+      });
     });
-
-    test('inherit-visibility attribute follows loadTimeData', async () => {
-      loadTimeData.overrideValues({
-        ntpRealboxDynamicAiModeButton: true,
-        ntpRealboxDynamicAiModeButtonPreventEarlyPaint: true,
-      });
-      realbox = createAndAppendRealbox({
-        composeButtonEnabled: true,
-        composeboxEnabled: true,
-        ntpRealboxNextEnabled: true,
-      });
-      await microtasksFinished();
-      const composeButton =
-          realbox.shadowRoot.querySelector('cr-searchbox-compose-button');
-      assertTrue(!!composeButton);
-      assertTrue(composeButton.hasAttribute('inherit-visibility'));
-    });
-
-    test('inherit-visibility attribute is not set when disabled', async () => {
-      loadTimeData.overrideValues({
-        ntpRealboxDynamicAiModeButton: true,
-        ntpRealboxDynamicAiModeButtonPreventEarlyPaint: false,
-      });
-      realbox = createAndAppendRealbox({
-        composeButtonEnabled: true,
-        composeboxEnabled: true,
-        ntpRealboxNextEnabled: true,
-      });
-      await microtasksFinished();
-      const composeButton =
-          realbox.shadowRoot.querySelector('cr-searchbox-compose-button');
-      assertTrue(!!composeButton);
-      assertFalse(composeButton.hasAttribute('inherit-visibility'));
-    });
-
-    test('dynamic attribute is not set when disabled', async () => {
-      loadTimeData.overrideValues({ntpRealboxDynamicAiModeButton: false});
-      realbox = createAndAppendRealbox({
-        composeButtonEnabled: true,
-        composeboxEnabled: true,
-        ntpRealboxNextEnabled: true,
-      });
-      await microtasksFinished();
-      const composeButton =
-          realbox.shadowRoot.querySelector('cr-searchbox-compose-button');
-      assertTrue(!!composeButton);
-      assertFalse(composeButton.hasAttribute('dynamic'));
-    });
-
-    test('has-user-input attribute is set when text is set', async () => {
-      loadTimeData.overrideValues({ntpRealboxDynamicAiModeButton: true});
-      realbox = createAndAppendRealbox({
-        composeButtonEnabled: true,
-        composeboxEnabled: true,
-        ntpRealboxNextEnabled: true,
-      });
-      await microtasksFinished();
-      const composeButton =
-          realbox.shadowRoot.querySelector('cr-searchbox-compose-button');
-      assertTrue(!!composeButton);
-      assertFalse(composeButton.hasAttribute('has-user-input'));
-
-      // Simulate the voice search transcript being placed in the input after
-      // the stop button is clicked. This does not fire
-      // `searchbox-input-text-updated`.
-      realbox.setInputText('hello world');
-      await microtasksFinished();
-      assertTrue(composeButton.hasAttribute('has-user-input'));
-
-      // Whitespace-only text does not count as user input.
-      realbox.setInputText('   ');
-      await microtasksFinished();
-      assertFalse(composeButton.hasAttribute('has-user-input'));
-
-      realbox.setInputText('hello world');
-      await microtasksFinished();
-      assertTrue(composeButton.hasAttribute('has-user-input'));
-
-      realbox.setInputText('');
-      await microtasksFinished();
-      assertFalse(composeButton.hasAttribute('has-user-input'));
-    });
-
-    test('flips arrow icon in RTL', async () => {
-      loadTimeData.overrideValues({ntpRealboxDynamicAiModeButton: true});
-      realbox = createAndAppendRealbox({
-        composeButtonEnabled: true,
-        composeboxEnabled: true,
-        ntpRealboxNextEnabled: true,
-      });
-      await microtasksFinished();
-      const composeButton =
-          realbox.shadowRoot.querySelector('cr-searchbox-compose-button');
-      assertTrue(!!composeButton);
-      const arrowIcon =
-          composeButton.shadowRoot.querySelector<HTMLElement>('#arrowIcon');
-      assertTrue(!!arrowIcon);
-      assertEquals('none', window.getComputedStyle(arrowIcon).scale);
-
-      try {
-        document.documentElement.dir = 'rtl';
-        assertEquals('-1 1', window.getComputedStyle(arrowIcon).scale);
-      } finally {
-        document.documentElement.dir = 'ltr';
-      }
-    });
-  });
 });
 
 // TODO(crbug.com/570702014): Smart Tab Sharing is desktop-only.

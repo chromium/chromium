@@ -281,6 +281,13 @@ export class NtpSearchboxElement extends NtpSearchboxElementBase implements
   private pageHandler_: PageHandlerInterface;
   private autocompleteResultChangedListenerId_: number|null = null;
   private inputStateListenerId_: number|null = null;
+  // Incremented on pull start, `onInputStateChanged` pushes, and disconnect so
+  // late `getInputState()` pulls cannot overwrite newer state or cross
+  // reconnects.
+  private inputStateVersion_: number = 0;
+  // Incremented on disconnect so an in-flight `connectedCallback()` does not
+  // issue follow-up RPCs after a disconnect+reconnect.
+  private connectionGeneration_: number = 0;
   // <if expr="not is_android">
   private smartTabSharingUpdateGeneration_: number = 0;
   // </if>
@@ -311,24 +318,34 @@ export class NtpSearchboxElement extends NtpSearchboxElementBase implements
             this.tabSuggestionsState_ = TabSuggestionsState.NOT_STARTED;
           }
         });
+    const connectionGeneration = this.connectionGeneration_;
+    const inputStateVersion = ++this.inputStateVersion_;
     this.inputStateListenerId_ =
         this.callbackRouter_.onInputStateChanged.addListener(
             (inputState: InputState) => {
+              this.inputStateVersion_++;
               this.inputState_ = inputState;
               this.inputState_.activeModel = ModelMode.kUnspecified;
             });
-    this.inputState_ =
-        (await this.pageHandler().getInputState())?.state ?? null;
-    if (this.inputState_) {
+    const inputStateResponse = await this.pageHandler().getInputState();
+    if (!this.isConnected ||
+        connectionGeneration !== this.connectionGeneration_) {
+      return;
+    }
+    if (inputStateVersion === this.inputStateVersion_ && inputStateResponse) {
+      this.inputState_ = inputStateResponse.state;
       this.inputState_.activeModel = ModelMode.kUnspecified;
     }
 
     // <if expr="not is_android">
     const stsGeneration = ++this.smartTabSharingUpdateGeneration_;
     const {active} = await this.pageHandler().getSmartTabSharingActive();
-    if (stsGeneration === this.smartTabSharingUpdateGeneration_) {
-      this.smartTabSharingActive = active;
+    if (!this.isConnected ||
+        connectionGeneration !== this.connectionGeneration_ ||
+        stsGeneration !== this.smartTabSharingUpdateGeneration_) {
+      return;
     }
+    this.smartTabSharingActive = active;
     // </if>
   }
 
@@ -345,6 +362,8 @@ export class NtpSearchboxElement extends NtpSearchboxElementBase implements
       this.callbackRouter_.removeListener(this.inputStateListenerId_);
       this.inputStateListenerId_ = null;
     }
+    this.connectionGeneration_++;
+    this.inputStateVersion_++;
 
     this.placeholderCycler_?.stop();
     if (this.onTabStripChangedListenerId_ !== null) {

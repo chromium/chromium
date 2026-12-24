@@ -131,6 +131,7 @@ export class OmniboxPopupContextualEntrypointElement extends
   private searchboxBrowserProxy_: SearchboxBrowserProxy;
   private popupListenerIds_: number[] = [];
   private searchboxListenerIds_: number[] = [];
+  private inputStateVersion_: number = 0;
 
   get showContextEntrypoint(): boolean {
     return this.showContextEntrypoint_ && !this.shouldHideEntrypointButton_();
@@ -176,6 +177,7 @@ export class OmniboxPopupContextualEntrypointElement extends
           }),
       callbackRouter.onInputStateChanged.addListener(
           (inputState: InputState) => {
+            this.inputStateVersion_++;
             this.inputState = inputState;
           }),
     ];
@@ -187,12 +189,13 @@ export class OmniboxPopupContextualEntrypointElement extends
               }));
     }
 
-    // Fetch the initial input state async, but only apply it if
-    // `onInputStateChanged` push updates haven't already populated it. This
-    // prevents a race condition where a late-resolving `getInputState` response
-    // could clobber newer state received via push notifications.
+    // Fetch the initial input state async, but only apply it if no newer
+    // `onInputStateChanged` push, property assignment, or disconnect/reconnect
+    // has invalidated this pull.
+    const inputStateVersion = ++this.inputStateVersion_;
     this.searchboxBrowserProxy_.handler.getInputState().then(({state}) => {
-      if (this.inputState === null && state) {
+      if (this.isConnected && inputStateVersion === this.inputStateVersion_ &&
+          this.inputState === null) {
         this.inputState = state;
       }
     });
@@ -208,6 +211,8 @@ export class OmniboxPopupContextualEntrypointElement extends
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.inputStateVersion_++;
+    this.inputState = null;
     document.removeEventListener('visibilitychange', this.onVisibilityChange_);
     document.removeEventListener(
         'visibilitychange', this.onVisibilityChangeForMenu_);

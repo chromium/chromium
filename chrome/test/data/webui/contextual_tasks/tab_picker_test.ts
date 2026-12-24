@@ -981,6 +981,38 @@ suite('TabPickerTest', () => {
       });
 
   test(
+      'Stale getInputState from prior connection is ignored after reconnect',
+      async () => {
+        const firstResolver = new PromiseResolver<{state: InputState}>();
+        const secondResolver = new PromiseResolver<{state: InputState}>();
+        const resolvers = [firstResolver, secondResolver];
+        testProxy.resetResolver('getInputState');
+        testProxy.getInputState = () => {
+          testProxy.methodCalled('getInputState');
+          return resolvers.shift()!.promise;
+        };
+
+        const freshApp = document.createElement('tab-picker-app');
+        document.body.appendChild(freshApp);
+        await testProxy.whenCalled('getInputState');
+
+        testProxy.resetResolver('getInputState');
+        freshApp.remove();
+        document.body.appendChild(freshApp);
+        await testProxy.whenCalled('getInputState');
+
+        firstResolver.resolve({state: new MockInputState({maxTotalInputs: 1})});
+        await microtasksFinished();
+        assertEquals(null, freshApp.inputState);
+
+        secondResolver.resolve(
+            {state: new MockInputState({maxTotalInputs: 6})});
+        await microtasksFinished();
+        assertEquals(6, freshApp.inputState?.maxTotalInputs);
+        freshApp.remove();
+      });
+
+  test(
       'Opens flyout menu as unbounded menu when useUnbounded is enabled',
       async () => {
         let showUnboundedCalled = false;

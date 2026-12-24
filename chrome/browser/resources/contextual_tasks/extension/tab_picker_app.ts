@@ -131,6 +131,9 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
   // Tracks the latest suggestions fetch so out-of-order getRecentTabs()
   // responses do not overwrite newer suggestions.
   private fetchSuggestionsRequestId_: number = 0;
+  // Tracks the latest input state version so a late getInputState() pull
+  // cannot overwrite pushed state or apply across disconnect/reconnect.
+  private inputStateVersion_: number = 0;
   private extensionListenerIds_: number[] = [];
   private searchboxListenerIds_: number[] = [];
   private stopObservingDebugUiBorders_: (() => void)|null = null;
@@ -167,9 +170,12 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
     const searchboxCallbackRouter =
         this.browserProxy_.getSearchboxCallbackRouter();
 
+    const inputStateVersion = ++this.inputStateVersion_;
     this.browserProxy_.getInputState()
         .then(({state}) => {
-          if (this.isConnected && state && this.inputState === null) {
+          if (this.isConnected &&
+              inputStateVersion === this.inputStateVersion_ &&
+              this.inputState === null) {
             this.inputState = state;
           }
         })
@@ -178,6 +184,7 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
     this.searchboxListenerIds_.push(
         searchboxCallbackRouter.onInputStateChanged.addListener(
             (state: InputState) => {
+              ++this.inputStateVersion_;
               this.inputState = state;
             }));
     this.extensionListenerIds_.push(
@@ -190,6 +197,7 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
     super.disconnectedCallback();
     ++this.openMenuRequestId_;
     ++this.fetchSuggestionsRequestId_;
+    ++this.inputStateVersion_;
     this.cancelCloseTimer_();
     this.inputState = null;
     this.resizeObserver_?.disconnect();

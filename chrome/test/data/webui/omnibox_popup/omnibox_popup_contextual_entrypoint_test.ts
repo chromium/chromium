@@ -335,6 +335,114 @@ suite('OmniboxPopupContextualEntrypointTest', () => {
     assertEquals(ToolMode.kDeepSearch, newElement.inputState?.allowedTools[0]);
   });
 
+  test('GetInputStateIgnoredAfterDisconnect', async () => {
+    let resolveGetInputState: (value: {state: InputState}) => void;
+    testProxy.handler.resetResolver('getInputState');
+    testProxy.handler.setResultFor('getInputState', new Promise(resolve => {
+                                     resolveGetInputState = resolve;
+                                   }));
+    const newElement =
+        document.createElement('omnibox-popup-contextual-entrypoint');
+    newElement.inputState = null;
+    document.body.appendChild(newElement);
+    await testProxy.handler.whenCalled('getInputState');
+
+    newElement.remove();
+    resolveGetInputState!({
+      state: {
+        ...createDefaultInputState(),
+        allowedTools: [ToolMode.kDeepSearch],
+      },
+    });
+    await microtasksFinished();
+
+    assertEquals(null, newElement.inputState);
+  });
+
+  test('StaleGetInputStateIgnoredAfterReconnect', async () => {
+    let resolveFirstGetInputState: (value: {state: InputState}) => void;
+    let resolveSecondGetInputState: (value: {state: InputState}) => void;
+    testProxy.handler.resetResolver('getInputState');
+    testProxy.handler.setResultFor('getInputState', new Promise(resolve => {
+                                     resolveFirstGetInputState = resolve;
+                                   }));
+    const newElement =
+        document.createElement('omnibox-popup-contextual-entrypoint');
+    newElement.inputState = null;
+    document.body.appendChild(newElement);
+    await testProxy.handler.whenCalled('getInputState');
+
+    // Disconnect while the first pull is pending, then reconnect.
+    newElement.remove();
+    testProxy.handler.resetResolver('getInputState');
+    testProxy.handler.setResultFor('getInputState', new Promise(resolve => {
+                                     resolveSecondGetInputState = resolve;
+                                   }));
+    document.body.appendChild(newElement);
+    await testProxy.handler.whenCalled('getInputState');
+
+    // Resolving the stale pull from the prior connection must not populate
+    // inputState or block the current connection's pull.
+    resolveFirstGetInputState!({
+      state: {
+        ...createDefaultInputState(),
+        allowedTools: [ToolMode.kImageGen],
+      },
+    });
+    await microtasksFinished();
+    assertEquals(null, newElement.inputState);
+
+    resolveSecondGetInputState!({
+      state: {
+        ...createDefaultInputState(),
+        allowedTools: [ToolMode.kDeepSearch],
+      },
+    });
+    await microtasksFinished();
+    const updatedState = newElement.inputState as InputState | null;
+    assertTrue(!!updatedState);
+    assertEquals(1, updatedState.allowedTools.length);
+    assertEquals(ToolMode.kDeepSearch, updatedState.allowedTools[0]);
+  });
+
+  test('ReconnectRefetchesInputStateAfterPopulatedDisconnect', async () => {
+    testProxy.handler.resetResolver('getInputState');
+    testProxy.handler.setPromiseResolveFor<'getInputState'>('getInputState', {
+      state: {
+        ...createDefaultInputState(),
+        allowedTools: [ToolMode.kImageGen],
+      },
+    });
+    const newElement =
+        document.createElement('omnibox-popup-contextual-entrypoint');
+    newElement.inputState = null;
+    document.body.appendChild(newElement);
+    await testProxy.handler.whenCalled('getInputState');
+    await microtasksFinished();
+    const initialState = newElement.inputState as InputState | null;
+    assertTrue(!!initialState);
+    assertEquals(ToolMode.kImageGen, initialState.allowedTools[0]);
+
+    newElement.remove();
+    assertEquals(null, newElement.inputState);
+
+    testProxy.handler.resetResolver('getInputState');
+    testProxy.handler.setPromiseResolveFor<'getInputState'>('getInputState', {
+      state: {
+        ...createDefaultInputState(),
+        allowedTools: [ToolMode.kDeepSearch],
+      },
+    });
+    document.body.appendChild(newElement);
+    await testProxy.handler.whenCalled('getInputState');
+    await microtasksFinished();
+
+    const updatedState = newElement.inputState as InputState | null;
+    assertTrue(!!updatedState);
+    assertEquals(1, updatedState.allowedTools.length);
+    assertEquals(ToolMode.kDeepSearch, updatedState.allowedTools[0]);
+  });
+
   // Name of the native element identifier that anchors the AskG Lens icon IPH.
   const LENS_ICON_IPH_ANCHOR_ID = 'kOmniboxPopupLensIconElementId';
 
@@ -463,13 +571,17 @@ suite('OmniboxPopupContextualEntrypointWebUIMenuTest', () => {
     popupCallbackRouter = remote;
     omniboxPopupBrowserProxyFactory.setInstance(instance);
 
-    element = document.createElement('omnibox-popup-contextual-entrypoint');
-    element.webuiShadowEnabled = true;
-    element.inputState = {
+    const initialInputState = {
       ...createDefaultInputState(),
       allowedInputTypes:
           [InputType.kBrowserTab, InputType.kLensImage, InputType.kLensFile],
     };
+    testProxy.handler.setPromiseResolveFor<'getInputState'>(
+        'getInputState', {state: initialInputState});
+
+    element = document.createElement('omnibox-popup-contextual-entrypoint');
+    element.webuiShadowEnabled = true;
+    element.inputState = initialInputState;
     document.body.appendChild(element);
     testProxy.initVisibilityPrefs();
     await microtasksFinished();

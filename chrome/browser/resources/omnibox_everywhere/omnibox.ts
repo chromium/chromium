@@ -281,6 +281,10 @@ export class OmniboxEverywhereOmniboxElement extends
   private isPlaceholderCycling_: boolean = false;
   private eventTracker_: EventTracker = new EventTracker();
   private registeredLensButton_: HTMLElement|null = null;
+  // Incremented on pull start, `onInputStateChanged` pushes, and disconnect so
+  // late `getInputState()` pulls cannot overwrite newer state or cross
+  // reconnects.
+  private inputStateVersion_: number = 0;
 
   constructor() {
     super();
@@ -309,9 +313,11 @@ export class OmniboxEverywhereOmniboxElement extends
             }
           });
     }
+    const inputStateVersion = ++this.inputStateVersion_;
     this.inputStateListenerId_ =
         this.callbackRouter_.onInputStateChanged.addListener(
             (inputState: InputState) => {
+              this.inputStateVersion_++;
               this.inputState_ = inputState;
             });
     this.aimPopupEligibilityListenerId_ =
@@ -327,7 +333,10 @@ export class OmniboxEverywhereOmniboxElement extends
     // The handler is refused when this page isn't hosted in the popup.
     this.pageHandler_.getInputState()
         .then((response) => {
-          this.inputState_ = response.state;
+          if (this.isConnected &&
+              inputStateVersion === this.inputStateVersion_ && response) {
+            this.inputState_ = response.state;
+          }
         })
         .catch(() => {});
     this.updateLensHelpBubbleRegistration_();
@@ -359,6 +368,7 @@ export class OmniboxEverywhereOmniboxElement extends
       this.callbackRouter_.removeListener(this.inputStateListenerId_);
       this.inputStateListenerId_ = null;
     }
+    this.inputStateVersion_++;
     if (this.aimPopupEligibilityListenerId_ !== null) {
       this.callbackRouter_.removeListener(this.aimPopupEligibilityListenerId_);
       this.aimPopupEligibilityListenerId_ = null;
