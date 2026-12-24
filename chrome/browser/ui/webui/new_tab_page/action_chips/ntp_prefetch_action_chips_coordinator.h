@@ -11,6 +11,7 @@
 #include "components/omnibox/browser/search_suggestion_parser.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "url/gurl.h"
 
 class AutocompleteProviderClient;
 
@@ -68,8 +69,10 @@ class NtpPrefetchActionChipsCoordinator
   // Requests action chips for the current NTP load. Returns true if the
   // coordinator will supply the result via `callback` (called synchronously if
   // already kReady, or asynchronously when kInFlight finishes with either the
-  // results or std::nullopt on failure). Returns false if no combined prefetch
-  // is coming and the caller should fall back immediately.
+  // results or std::nullopt on failure). Returns false if no matching combined
+  // prefetch is coming (including when the current consented recent-tab URL
+  // does not match the prefetched one) and the caller should fall back
+  // immediately.
   //
   // Only a single pending callback is held at a time: a newer
   // RequestActionChips() call while kInFlight, or WebContentsDestroyed(), drops
@@ -86,6 +89,7 @@ class NtpPrefetchActionChipsCoordinator
   void OnPrefetchSkippedOrFailed();
 
   State state() const { return state_; }
+  const GURL& recent_tab_url() const { return recent_tab_url_; }
 
   // content::WebContentsObserver:
   void PrimaryPageChanged(content::Page& page) override;
@@ -98,6 +102,7 @@ class NtpPrefetchActionChipsCoordinator
   // Overridden in tests to decouple state-machine behavior from Browser/Omnibox
   // wiring. StartPrefetch() returns true if a prefetch request was dispatched.
   virtual bool CanUseCombinedPrefetch() const;
+  virtual GURL GetCurrentRecentTabUrl() const;
   virtual bool StartPrefetch();
 
  private:
@@ -115,6 +120,7 @@ class NtpPrefetchActionChipsCoordinator
       const SearchSuggestionParser::SuggestResults* chips_results);
 
   State state_ = State::kIdle;
+  GURL recent_tab_url_;
   std::optional<SearchSuggestionParser::SuggestResults> chips_results_;
   ChipsReadyCallback pending_callback_;
 

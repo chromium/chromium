@@ -54,9 +54,12 @@ bool NtpPrefetchActionChipsCoordinator::RequestActionChips(
     return false;
   }
 
+  const GURL current_recent_tab_url = GetCurrentRecentTabUrl();
+
   switch (state_) {
     case State::kReady:
-      if (!chips_results_.has_value()) {
+      if (!chips_results_.has_value() ||
+          recent_tab_url_ != current_recent_tab_url) {
         return false;
       }
       if (callback) {
@@ -65,6 +68,10 @@ bool NtpPrefetchActionChipsCoordinator::RequestActionChips(
       return true;
 
     case State::kInFlight:
+      if (recent_tab_url_ != current_recent_tab_url) {
+        pending_callback_.Reset();
+        return false;
+      }
       pending_callback_ = std::move(callback);
       return true;
 
@@ -73,10 +80,12 @@ bool NtpPrefetchActionChipsCoordinator::RequestActionChips(
         return false;
       }
       state_ = State::kInFlight;
+      recent_tab_url_ = current_recent_tab_url;
       if (!StartPrefetch()) {
         // Nothing was dispatched; return to kIdle so a later DidFinishLoad()
         // can still run once the controller is available.
         state_ = State::kIdle;
+        recent_tab_url_ = GURL();
         return false;
       }
       // StartPrefetch() may synchronously complete or fail/skip.
@@ -104,6 +113,10 @@ void NtpPrefetchActionChipsCoordinator::OnChipsResultsReceived(
   }
   state_ = State::kReady;
   chips_results_ = std::move(chips_results);
+  if (pending_callback_ && recent_tab_url_ != GetCurrentRecentTabUrl()) {
+    NotifyPendingCallback(nullptr);
+    return;
+  }
   NotifyPendingCallback(&*chips_results_);
 }
 
@@ -112,6 +125,7 @@ void NtpPrefetchActionChipsCoordinator::OnPrefetchSkippedOrFailed() {
     return;
   }
   state_ = State::kNoChips;
+  recent_tab_url_ = GURL();
   chips_results_.reset();
   NotifyPendingCallback(nullptr);
 }
@@ -119,6 +133,7 @@ void NtpPrefetchActionChipsCoordinator::OnPrefetchSkippedOrFailed() {
 void NtpPrefetchActionChipsCoordinator::PrimaryPageChanged(
     content::Page& page) {
   state_ = State::kIdle;
+  recent_tab_url_ = GURL();
   chips_results_.reset();
   NotifyPendingCallback(nullptr);
 }
@@ -166,15 +181,30 @@ bool NtpPrefetchActionChipsCoordinator::CanUseCombinedPrefetch() const {
       profile, GetAutocompleteProviderClient());
 }
 
+GURL NtpPrefetchActionChipsCoordinator::GetCurrentRecentTabUrl() const {
+  auto* profile =
+      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
+  tabs::TabInterface* recent_tab = GetConsentedRecentTab(
+      profile, GetAutocompleteProviderClient(), web_contents());
+  return recent_tab ? recent_tab->GetContents()->GetLastCommittedURL() : GURL();
+}
+
 void NtpPrefetchActionChipsCoordinator::StartCombinedOrPlainPrefetch() {
   chips_results_.reset();
   auto old_callback = std::move(pending_callback_);
 
-  state_ = CanUseCombinedPrefetch() ? State::kInFlight : State::kNoChips;
+  if (CanUseCombinedPrefetch()) {
+    state_ = State::kInFlight;
+    recent_tab_url_ = GetCurrentRecentTabUrl();
+  } else {
+    state_ = State::kNoChips;
+    recent_tab_url_ = GURL();
+  }
   if (!StartPrefetch()) {
     // Nothing was dispatched; return to kIdle so a later DidFinishLoad() can
     // still run once the controller is available.
     state_ = State::kIdle;
+    recent_tab_url_ = GURL();
   }
 
   if (old_callback) {

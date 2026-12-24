@@ -238,6 +238,19 @@ tabs::TabInterface* FindMostRecentTab(content::WebContents* web_contents) {
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
+tabs::TabInterface* GetConsentedRecentTab(
+    Profile* profile,
+    const AutocompleteProviderClient* client,
+    content::WebContents* web_contents) {
+  if (!profile || !client || !web_contents ||
+      !contextual_search::ContextualSearchService::IsContextSharingEnabled(
+          profile->GetPrefs()) ||
+      !client->IsPersonalizedUrlDataCollectionActive()) {
+    return nullptr;
+  }
+  return FindMostRecentTab(web_contents);
+}
+
 std::optional<AutocompleteProviderClient::ActionChipsPrefetchParams>
 GetActionChipsPrefetchParams(Profile* profile,
                              const AutocompleteProviderClient* client,
@@ -253,20 +266,13 @@ GetActionChipsPrefetchParams(Profile* profile,
   const std::vector<omnibox::InputType> allowed_inputs =
       GetAllowedInputs(aim_eligibility_service);
 
-  // Only include recent-tab URL and pageTitle under the same two consent gates
-  // used by the direct action chips request: context sharing and personalized
-  // URL data collection.
   std::optional<std::u16string> tab_title;
   std::string tab_url;
-  if (web_contents &&
-      contextual_search::ContextualSearchService::IsContextSharingEnabled(
-          profile->GetPrefs()) &&
-      client->IsPersonalizedUrlDataCollectionActive()) {
-    if (tabs::TabInterface* recent_tab = FindMostRecentTab(web_contents)) {
-      content::WebContents& tab_contents = *recent_tab->GetContents();
-      tab_title = tab_contents.GetTitle();
-      tab_url = tab_contents.GetLastCommittedURL().spec();
-    }
+  if (tabs::TabInterface* recent_tab =
+          GetConsentedRecentTab(profile, client, web_contents)) {
+    content::WebContents& tab_contents = *recent_tab->GetContents();
+    tab_title = tab_contents.GetTitle();
+    tab_url = tab_contents.GetLastCommittedURL().spec();
   }
 
   return AutocompleteProviderClient::ActionChipsPrefetchParams{

@@ -44,6 +44,7 @@ source_set("action_chips") {
     "//components/omnibox/browser",
     "//content/public/browser",
     "//third_party/omnibox_proto",
+    "//url",
   ]
   deps = [
     "//base",
@@ -75,7 +76,6 @@ source_set("action_chips") {
     "//mojo/public/cpp/bindings",
     "//third_party/abseil-cpp:absl",
     "//third_party/metrics_proto",
-    "//url",
   ]
   if (!is_android) {
     deps += [

@@ -65,6 +65,15 @@ std::vector<omnibox::InputType> GetAllowedInputs(
 // tab is eligible for the recent-tab chip.
 tabs::TabInterface* FindMostRecentTab(content::WebContents* web_contents);
 
+// Returns the most recently active valid tab in the browser window hosting
+// `web_contents` when both context sharing and personalized URL data collection
+// are enabled for `profile` and `client`. Returns nullptr if any argument is
+// nullptr, either consent gate is disabled, on Android, or no tab is eligible.
+tabs::TabInterface* GetConsentedRecentTab(
+    Profile* profile,
+    const AutocompleteProviderClient* client,
+    content::WebContents* web_contents);
+
 // Returns the action chips query parameters (`ats`, `aits`, and consent-gated
 // recent-tab `pageTitle` and URL) to attach to an NTP zero-prefix suggest
 // prefetch, or std::nullopt if the prefetch cannot carry action chips (or if

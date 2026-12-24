@@ -57,6 +57,10 @@ class TestNtpPrefetchActionChipsCoordinator
   void set_can_use_combined_prefetch(bool value) {
     can_use_combined_prefetch_ = value;
   }
+  void set_current_recent_tab_url(GURL url) {
+    current_recent_tab_url_ = std::move(url);
+  }
+  const GURL& current_recent_tab_url() const { return current_recent_tab_url_; }
   void set_use_real_start_prefetch(bool value) {
     use_real_start_prefetch_ = value;
   }
@@ -74,6 +78,10 @@ class TestNtpPrefetchActionChipsCoordinator
     return can_use_combined_prefetch_;
   }
 
+  GURL GetCurrentRecentTabUrl() const override {
+    return current_recent_tab_url_;
+  }
+
   bool StartPrefetch() override {
     if (use_real_start_prefetch_) {
       return NtpPrefetchActionChipsCoordinator::StartPrefetch();
@@ -89,6 +97,7 @@ class TestNtpPrefetchActionChipsCoordinator
 
  private:
   bool can_use_combined_prefetch_ = true;
+  GURL current_recent_tab_url_{"https://example.com/recent"};
   bool use_real_start_prefetch_ = false;
   bool synchronously_skip_on_start_ = false;
   bool synchronously_complete_on_start_ = false;
@@ -196,6 +205,8 @@ TEST_F(NtpPrefetchActionChipsCoordinatorTest,
   EXPECT_TRUE(coordinator_->RequestActionChips(future.GetCallback()));
   EXPECT_EQ(coordinator_->prefetch_start_count(), 1);
   EXPECT_EQ(coordinator_->state(), State::kInFlight);
+  EXPECT_EQ(coordinator_->recent_tab_url(),
+            coordinator_->current_recent_tab_url());
 
   // Subsequent load-end on the same NTP load should be deduplicated.
   coordinator_->OnDidFinishLoad();
@@ -247,6 +258,7 @@ TEST_F(NtpPrefetchActionChipsCoordinatorTest,
   EXPECT_FALSE(coordinator_->RequestActionChips(future.GetCallback()));
   EXPECT_FALSE(future.IsReady());
   EXPECT_EQ(coordinator_->state(), State::kIdle);
+  EXPECT_TRUE(coordinator_->recent_tab_url().is_empty());
 
   // Because nothing was dispatched, a subsequent DidFinishLoad() still runs.
   coordinator_->set_use_real_start_prefetch(false);
@@ -333,17 +345,71 @@ TEST_F(NtpPrefetchActionChipsCoordinatorTest,
 }
 
 TEST_F(NtpPrefetchActionChipsCoordinatorTest,
+       RecentTabUrlMismatchWhileReadyReturnsFalse) {
+  coordinator_->OnDidFinishLoad();
+  coordinator_->OnChipsResultsReceived(MakeChipsResults(u"chip"));
+  EXPECT_EQ(coordinator_->state(), State::kReady);
+
+  coordinator_->set_current_recent_tab_url(
+      GURL("https://example.com/different"));
+  base::test::TestFuture<OptionalSuggestResults> future;
+  EXPECT_FALSE(coordinator_->RequestActionChips(future.GetCallback()));
+  EXPECT_FALSE(future.IsReady());
+}
+
+TEST_F(NtpPrefetchActionChipsCoordinatorTest,
+       RecentTabUrlMismatchWhileInFlightReturnsFalse) {
+  coordinator_->OnDidFinishLoad();
+  EXPECT_EQ(coordinator_->state(), State::kInFlight);
+
+  base::test::TestFuture<OptionalSuggestResults> prior_waiter;
+  EXPECT_TRUE(coordinator_->RequestActionChips(prior_waiter.GetCallback()));
+
+  coordinator_->set_current_recent_tab_url(
+      GURL("https://example.com/different"));
+  base::test::TestFuture<OptionalSuggestResults> future;
+  EXPECT_FALSE(coordinator_->RequestActionChips(future.GetCallback()));
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(prior_waiter.IsReady());
+
+  // Completing the stale prefetch notifies neither the mismatched caller nor
+  // the superseded prior waiter.
+  coordinator_->OnChipsResultsReceived(MakeChipsResults(u"chip"));
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(prior_waiter.IsReady());
+}
+
+TEST_F(NtpPrefetchActionChipsCoordinatorTest,
+       RecentTabUrlChangeBeforeDeliveryNotifiesWaiterWithNullopt) {
+  coordinator_->OnDidFinishLoad();
+  EXPECT_EQ(coordinator_->state(), State::kInFlight);
+
+  base::test::TestFuture<OptionalSuggestResults> future;
+  EXPECT_TRUE(coordinator_->RequestActionChips(future.GetCallback()));
+
+  // Recent tab navigates or consent is revoked while the prefetch is in flight.
+  coordinator_->set_current_recent_tab_url(
+      GURL("https://example.com/navigated"));
+  coordinator_->OnChipsResultsReceived(MakeChipsResults(u"chip"));
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_FALSE(future.Take().has_value());
+}
+
+TEST_F(NtpPrefetchActionChipsCoordinatorTest,
        TabActivationWhileInFlightWakesOldWaiterWithNullopt) {
   coordinator_->OnDidFinishLoad();
 
   base::test::TestFuture<OptionalSuggestResults> old_waiter;
   EXPECT_TRUE(coordinator_->RequestActionChips(old_waiter.GetCallback()));
 
+  const GURL new_recent_tab("https://example.com/new-recent");
+  coordinator_->set_current_recent_tab_url(new_recent_tab);
   coordinator_->OnTabActivated();
   ASSERT_TRUE(old_waiter.IsReady());
   EXPECT_FALSE(old_waiter.Take().has_value());
   EXPECT_EQ(coordinator_->prefetch_start_count(), 2);
   EXPECT_EQ(coordinator_->state(), State::kInFlight);
+  EXPECT_EQ(coordinator_->recent_tab_url(), new_recent_tab);
 }
 
 TEST_F(NtpPrefetchActionChipsCoordinatorTest,
@@ -352,9 +418,12 @@ TEST_F(NtpPrefetchActionChipsCoordinatorTest,
   EXPECT_EQ(coordinator_->prefetch_start_count(), 1);
   coordinator_->OnChipsResultsReceived(MakeChipsResults(u"old_chip"));
 
+  const GURL new_recent_tab("https://example.com/new-recent");
+  coordinator_->set_current_recent_tab_url(new_recent_tab);
   coordinator_->OnTabActivated();
   EXPECT_EQ(coordinator_->prefetch_start_count(), 2);
   EXPECT_EQ(coordinator_->state(), State::kInFlight);
+  EXPECT_EQ(coordinator_->recent_tab_url(), new_recent_tab);
 }
 
 TEST_F(NtpPrefetchActionChipsCoordinatorTest,
@@ -366,6 +435,7 @@ TEST_F(NtpPrefetchActionChipsCoordinatorTest,
   content::WebContentsTester::For(web_contents_.get())
       ->NavigateAndCommit(GURL("https://example.com/navigated"));
   EXPECT_EQ(coordinator_->state(), State::kIdle);
+  EXPECT_TRUE(coordinator_->recent_tab_url().is_empty());
   ASSERT_TRUE(future.IsReady());
   EXPECT_FALSE(future.Take().has_value());
 
