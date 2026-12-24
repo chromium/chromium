@@ -19,20 +19,19 @@ import mimetypes
 from grit import util
 from grit.format import minifier
 
-# There is a python bug that makes mimetypes crash if the Windows
-# registry contains non-Latin keys ( http://bugs.python.org/issue9291
-# ). Initing manually and blocking external mime-type databases will
-# prevent that bug and if we add svg manually, it will still give us
-# the data we need.
-mimetypes.init([])
-mimetypes.add_type('image/svg+xml', '.svg')
-
-# webm video type is not always available if mimetype package is outdated.
-mimetypes.add_type('video/webm', '.webm')
-
-# webp image type is not always available if mimetype package is outdated.
-# Requires python 3.11 or higher ( https://bugs.python.org/issue38902 )
-mimetypes.add_type('image/webp', '.webp')
+# Avoid reading the Windows registry or external mime-type databases:
+# non-Latin Windows registry keys can crash mimetypes
+# (http://bugs.python.org/issue9291), and in Python 3 mimetypes.init([]) still
+# scans HKEY_CLASSES_ROOT and system mime.types files. Use Python's built-in
+# MIME table directly instead.
+_MIME_TYPES = {
+  **mimetypes.types_map,
+  # Ensure these web types are always present regardless of Python version
+  # (e.g., .webp is not in mimetypes.types_map before Python 3.13).
+  '.svg': 'image/svg+xml',
+  '.webm': 'video/webm',
+  '.webp': 'image/webp',
+}
 
 DIST_DEFAULT = 'chromium'
 DIST_ENV_VAR = 'CHROMIUM_BUILD'
@@ -133,7 +132,7 @@ def ConvertFileToDataURL(
   if names_only:
     return ""
 
-  mimetype = mimetypes.guess_type(filename)[0]
+  mimetype = _MIME_TYPES.get(os.path.splitext(filename)[1].lower())
   if mimetype is None:
     raise Exception(
       '%s is of an an unknown type and '

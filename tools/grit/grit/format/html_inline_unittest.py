@@ -5,14 +5,18 @@
 
 '''Unit tests for grit.format.html_inline'''
 
+import base64
+import mimetypes
 import os
 import re
+import subprocess
 import sys
 
 if __name__ == '__main__':
   sys.path.append(os.path.join(os.path.dirname(__file__), '../..'))
 
 import unittest
+from unittest import mock
 
 from grit import util
 from grit.format import html_inline
@@ -1175,6 +1179,81 @@ L17 /*grit-removed-lines:4*/
     self.assertEqual(expected_inlined, actually_inlined)
 
     tmp_dir.CleanUp()
+
+  def testConvertFileToDataURLMimeTypes(self):
+    '''Tests MIME lookup without initializing mimetypes (registry/disk I/O).'''
+    files = {
+      'test.png': 'PNG',
+      'UPPER.PNG': 'PNG_UPPER',
+      'test.svg': '<svg/>',
+      'test.webm': 'WEBM',
+      'test.webp': 'WEBP',
+      'sound.mp3': 'MP3',
+    }
+    tmp_dir = util.TempDir(files)
+    self.addCleanup(tmp_dir.CleanUp)
+
+    expected = [
+      ('test.png', 'image/png', b'PNG'),
+      ('UPPER.PNG', 'image/png', b'PNG_UPPER'),
+      ('test.svg', 'image/svg+xml', b'<svg/>'),
+      ('test.webm', 'video/webm', b'WEBM'),
+      ('test.webp', 'image/webp', b'WEBP'),
+      ('sound.mp3', 'audio/mpeg', b'MP3'),
+    ]
+
+    with (
+      mock.patch.object(
+        mimetypes,
+        'init',
+        side_effect=AssertionError('mimetypes.init() must not be called'),
+      ),
+      mock.patch.object(
+        mimetypes,
+        'guess_type',
+        side_effect=AssertionError('mimetypes.guess_type() must not be called'),
+      ),
+    ):
+      for filename, expected_mime, raw_bytes in expected:
+        inlined_files = set()
+        result = html_inline.ConvertFileToDataURL(
+          filename, tmp_dir.GetPath(), 'chromium', inlined_files, False
+        )
+        expected_b64 = base64.standard_b64encode(raw_bytes).decode('utf-8')
+        self.assertEqual(
+          result, 'data:%s;base64,%s' % (expected_mime, expected_b64)
+        )
+        self.assertEqual(inlined_files, {tmp_dir.GetPath(filename)})
+
+      for unknown in ('file.unknownext', 'noext'):
+        with self.assertRaisesRegex(Exception, 'unknown type'):
+          html_inline.ConvertFileToDataURL(
+            unknown, tmp_dir.GetPath(), 'chromium', set(), False
+          )
+
+  def testImportAndConvertDoNotInitMimetypes(self):
+    '''Tests that import and ConvertFileToDataURL do not init mimetypes.'''
+    grit_root = os.path.abspath(
+      os.path.join(os.path.dirname(__file__), '../..')
+    )
+    tmp_dir = util.TempDir({'test.png': 'PNG'})
+    self.addCleanup(tmp_dir.CleanUp)
+    script = (
+      'import mimetypes, sys; '
+      'sys.path.insert(0, sys.argv[1]); '
+      'from grit.format import html_inline; '
+      'assert not mimetypes.inited, "mimetypes.init() was called on import"; '
+      'html_inline.ConvertFileToDataURL('
+      '"test.png", sys.argv[2], "chromium", set(), False); '
+      'assert not mimetypes.inited, '
+      '"mimetypes.init() was called by ConvertFileToDataURL"'
+    )
+    proc = subprocess.run(
+      [sys.executable, '-c', script, grit_root, tmp_dir.GetPath()],
+      capture_output=True,
+      text=True,
+    )
+    self.assertEqual(proc.returncode, 0, proc.stderr)
 
 
 if __name__ == '__main__':
