@@ -620,7 +620,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 <histogram name="Signin.AccountConsistencyPromoAction"
     enum="AccountConsistencyPromoAction" expires_after="2027-06-06">
   <owner>bsazonov@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     This histogram records the action taken by user after receiving the header
     from Gaia in the web sign-in flow. Currently only recorded on mobile.
@@ -630,7 +630,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 <histogram name="Signin.AccountConsistencyPromoAction.{PromoEvent}"
     enum="SigninAccessPoint" expires_after="2027-06-06">
   <owner>bsazonov@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records the action taken by user after receiving the header from Gaia in the
     web sign-in flow. This histogram is another version of
@@ -997,7 +997,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
     enum="AccountProfileStartupState" expires_after="2027-06-13">
   <owner>jood@google.com</owner>
   <owner>treib@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records the account profile mapping state on startup for the primary account
     in each profile. iOS only.
@@ -1337,7 +1337,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.AccountType.SigninConsent" enum="SigninAccountType"
     expires_after="2027-06-20">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records the sign-in by regular Gmail account or managed account. Recorded
     when the user signs in (iOS only).
@@ -1347,7 +1347,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.AddAccountState" enum="SigninAndroidAddAccountState"
     expires_after="2027-05-09">
   <owner>triploblastic@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     This histogram records states in the add account process launched from
     Chrome on Android.
@@ -1394,7 +1394,7 @@ prefs when the profile is loaded.  -->
     enum="SigninAddAccountToDeviceResult" expires_after="2027-06-13">
   <owner>jlebel@google.com</owner>
   <owner>msarda@google.com</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Logs the result of adding an account to the device. It is logged as soon as
     the add account to device operation finishes.
@@ -1415,7 +1415,7 @@ prefs when the profile is loaded.  -->
     expires_after="2027-06-13">
   <owner>jlebel@google.com</owner>
   <owner>msarda@google.com</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Logs the duration of the operation of adding an account to the device when
     the operation {Result}. It is logged as soon as the add account to device
@@ -1507,7 +1507,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Android.AddAccountRestrictionState"
     enum="SigninAndroidAddAccountRestrictionState" expires_after="2027-06-27">
   <owner>mziel@google.com</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records whether adding accounts is blocked by the DISALLOW_MODIFY_ACCOUNTS
     user restriction, and whether the device has any accounts.
@@ -1522,7 +1522,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Android.CreateAddAccountIntentResult"
     enum="SigninAndroidCreateAddAccountIntentResult" expires_after="2027-06-27">
   <owner>mziel@google.com</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records whether Android returned an intent to add an account to the device,
     and if not, which known blocker was active. Recorded each time
@@ -1540,7 +1540,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.Android.FRESigninEvents" enum="FRESigninEvents"
     expires_after="2027-06-13">
   <owner>mthiesse@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records an enum at various points throughout the FRE signin flow. Useful to
     track at what point users drop off.
@@ -1601,7 +1601,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.AndroidGetAccountIdsTime" units="ms"
     expires_after="2027-05-30">
   <owner>bsazonov@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     The time it takes to retrieve Gaia ids for all accounts from GoogleAuthUtil.
   </summary>
@@ -1626,7 +1626,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.AndroidNumberOfDeviceAccounts" units="accounts"
     expires_after="2027-05-23">
   <owner>triploblastic@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     The number of Android accounts present on the device. Recorded on startup.
   </summary>
@@ -2195,7 +2195,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.CctAccountMismatch" enum="CctAccountMismatchType"
     expires_after="2027-06-13">
   <owner>samarchehade@google.com</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     When CCT is launched by AGA, records whether there is a mismatch between the
     account signed in to Chrome and the account signed in to the app that
@@ -2208,7 +2208,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.CctAccountMismatchNoticeSuppressed"
     enum="SuppressedReason" expires_after="2027-05-09">
   <owner>samarchehade@google.com</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     When CCT is launched from an eligible 1P app and there is a mismatch between
     the account signed in to Chrome and the account signed in to the app that
@@ -2951,7 +2951,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.GaiaPageVisited" enum="GaiaPage"
     expires_after="2027-05-09">
   <owner>treib@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Recorded whenever a Gaia page (i.e. https://accounts.google.com/) was
     visited. The buckets distinguish various well-known pages. Not recorded in
@@ -3020,7 +3020,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.GetAccountsBackoffSuccess"
     enum="BooleanGetAccountsSucceeded" expires_after="2027-05-02">
   <owner>samarchehade@google.com</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Android only. Whether account fetching succeeded or not. Recorded either
     after user accounts were successfully retrieved from Google Play or after
@@ -3266,7 +3266,7 @@ prefs when the profile is loaded.  -->
   <owner>jlebel@chromium.org</owner>
   <owner>jood@google.com</owner>
   <owner>treib@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records the decision whether to show an identity confirmation snackbar (and
     the reason for not showing it), whenever the app is foregrounded. iOS only.
@@ -3287,7 +3287,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.IdentitySnackbarHadUserName" enum="BooleanAvailable"
     expires_after="2025-10-01">
   <owner>arthurmilchior@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Recorded when the identity snackbar is displayed. It records whether the
     name was available to display. iOS only.
@@ -3627,7 +3627,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.IOSAccountMenu.Opened" enum="IOSAccountMenuAccessPoint"
     expires_after="2027-06-19">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records the access point from where the account menu was opened. Recorded
     every time the account menu is opened. iOS only.
@@ -3638,7 +3638,7 @@ prefs when the profile is loaded.  -->
     enum="IOSAccountProfileMappingCleanupAction" expires_after="2027-10-27">
   <owner>jlebel@chromium.org</owner>
   <owner>treib@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records the cleanup action performed (or skipped) at browser startup (during
     AccountProfileMapper::Assigner initialization) when a managed Gaia ID on the
@@ -3654,7 +3654,7 @@ prefs when the profile is loaded.  -->
     enum="IOSAccountProfileMappingStartupState" expires_after="2027-10-27">
   <owner>jlebel@chromium.org</owner>
   <owner>treib@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records the on-disk profile attachment state for managed Gaia IDs stored in
     ProfileAttributesStorageIOS once at browser startup (during
@@ -3776,7 +3776,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.IOSDeviceRestoreIdentityCountAfter" units="identities"
     expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records the number of identities after iOS device restore. Recorded at cold
     start when a device restore is detected, and only if the user was signed in
@@ -3787,7 +3787,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.IOSDeviceRestoreIdentityCountBefore" units="identities"
     expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records the number of identities before iOS device restore. Recorded at cold
     start when a device restore is detected, and only if the user was signed in
@@ -3798,7 +3798,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.IOSDeviceRestoreSentinelError"
     enum="SigninIOSDeviceRestoreSentinelError" expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records errors when creating sentinel files at cold start. Those sentinel
     files are used to detect a device restore. Histogram only for iOS.
@@ -3808,7 +3808,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.IOSDeviceRestoreSentinelPathGenerated"
     enum="BooleanSuccess" expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records if the path for a sentinel file (used to detect iOS restore) is
     generated successfully. Recorded on cold start.
@@ -3818,7 +3818,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.IOSDeviceRestoreSignedInState"
     enum="IOSDeviceRestoreSignedinState" expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records whether the user is signed in or signed out before and after a
     device restore. Recorded at cold start when a device restore is detected.
@@ -3829,7 +3829,7 @@ prefs when the profile is loaded.  -->
     enum="GaiaCookieStateOnSignedInNavigation" expires_after="2027-05-23">
   <owner>jlebel@chromium.org</owner>
   <owner>msarda@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records whether the Gaia cookie is present when a user signed in to Chrome
     navigates to a Google-owned domain that is eligible for Mirror account
@@ -3856,7 +3856,7 @@ prefs when the profile is loaded.  -->
 <histogram name="Signin.IOSIdentityAvailableInProfile"
     enum="IOSIdentityAvailableInProfile" expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records the availability of an identity while the user signs in. Whether it
     is available for AccountProfileMapper and whether it is available for
@@ -3887,7 +3887,7 @@ prefs when the profile is loaded.  -->
     expires_after="2027-05-23">
   <owner>jlebel@chromium.org</owner>
   <owner>msarda@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Count of the number of SSO accounts present on the device. Note that this is
     different to the number of accounts signed in in Chrome. The count is logged
@@ -3983,7 +3983,7 @@ the browser and content area. -->
     expires_after="2027-06-06">
   <owner>jlebel@chromium.org</owner>
   <owner>msarda@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Counts the number of identities loaded by SSO library using the keychain
     API. The metric is recorded every time SSO updates the identity list (either
@@ -3996,7 +3996,7 @@ the browser and content area. -->
     expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
   <owner>msarda@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Tracks the time it takes to load identities by SSO library using the
     keychain API. The metric is recorded every time SSO updates the identity
@@ -4009,7 +4009,7 @@ the browser and content area. -->
     expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
   <owner>msarda@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Tracks the time it takes to load one identity in average by SSO library
     using the keychain API. This value is the total time taken by the keychain
@@ -4023,7 +4023,7 @@ the browser and content area. -->
     units="identities" expires_after="2027-06-06">
   <owner>jlebel@chromium.org</owner>
   <owner>msarda@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Counts the number of identities with auth error, loaded by SSO library using
     the keychain API. The metric is recorded every time SSO updates the identity
@@ -4840,7 +4840,7 @@ OAuth Multilogin call. -->
     name="Signin.ShowSigninCoordinatorWhenAlreadyPresent.DurationBetweenTwoSigninCoordinatorCreation"
     units="ms" expires_after="2026-07-26">
   <owner>arthurmilchior@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <owner>msarda@chromium.org</owner>
   <owner>jlebel@chromium.org</owner>
   <summary>
@@ -4853,7 +4853,7 @@ OAuth Multilogin call. -->
     name="Signin.ShowSigninCoordinatorWhenAlreadyPresent.{View}AccessPoint"
     enum="SigninAccessPoint" expires_after="2027-05-09">
   <owner>arthurmilchior@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <owner>msarda@chromium.org</owner>
   <owner>jlebel@chromium.org</owner>
   <summary>
@@ -4870,7 +4870,7 @@ OAuth Multilogin call. -->
 <histogram name="Signin.SignIn.AccountSwitch{Profile}" enum="SigninAccessPoint"
     expires_after="2027-04-20">
   <owner>bsazonov@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records that the user signed in to Chrome as part of an in-profile account
     switch (while a batch of primary account changes is in progress), and logs
@@ -4997,7 +4997,7 @@ OAuth Multilogin call. -->
 <histogram name="Signin.SigninAbortedAccessPoint" enum="SigninAccessPoint"
     expires_after="2027-05-12">
   <owner>bsazonov@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Logs the original access point of each aborted sign in. Only logged on
     Android.
@@ -5273,7 +5273,7 @@ OAuth Multilogin call. -->
 <histogram name="Signin.SignOut.AccountSwitch{Profile}"
     enum="SigninSignoutProfile" expires_after="2027-04-20">
   <owner>bsazonov@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records that the user signed out of Chrome as part of an in-profile account
     switch (while a batch of primary account changes is in progress), and logs
@@ -5402,7 +5402,7 @@ kept as long as profile signout is possible -->
 <histogram name="Signin.SSOAuth.GetIdentities.ErrorCode"
     enum="MacSecurityFrameworkOSStatus" expires_after="2027-05-09">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Tracks the error code by -[SSOService identitiesWithError:]. See:
     https://crbug.com/981082.
@@ -5413,7 +5413,7 @@ kept as long as profile signout is possible -->
     name="Signin.SSOIdentityListRequest.CacheState{SigninSSOIdentityListRequestCacheRequestState}"
     enum="SigninSSOIdentityListRequestCacheState" expires_after="2027-04-11">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Tracks the SSO identity cache state before calling -[GCRSSOService
     identitiesWithError:] or -[GCRSSOService identitiesForDisplay]. See:
@@ -5436,7 +5436,7 @@ kept as long as profile signout is possible -->
     name="Signin.SSOIdentityListRequest.Duration{SigninSSOIdentityListRequestDurationCacheState}"
     units="ms" expires_after="2027-06-06">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Tracks the time it takes to call `GetSSOIdentities()`. See:
     https://crbug.com/897470. {SigninSSOIdentityListRequestDurationCacheState}
@@ -5457,7 +5457,7 @@ kept as long as profile signout is possible -->
     name="Signin.SSOIdentityListRequest.FetchIdentitiesWithCallback.Duration"
     units="ms" expires_after="2027-06-13">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Tracks the time between -[GCRSSOService fetchIdentitiesWithCallback:] and
     the callback is invoked. See: https://crbug.com/897470.
@@ -5467,7 +5467,7 @@ kept as long as profile signout is possible -->
 <histogram name="Signin.SSOWKWebView.GetAllCookies.CookieCount" units="cookies"
     expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Counts the number of cookies returned by -[WKHTTPCookieStore
     getAllCookies:]. This histogram is to help to understand how many callbacks
@@ -5479,7 +5479,7 @@ kept as long as profile signout is possible -->
 <histogram name="Signin.SSOWKWebView.GetAllCookies.Duration" units="ms"
     expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Tracks the time it takes for -[WKHTTPCookieStore getAllCookies:] to finish
     and call its callback. Note that nothing is logged is -[WKHTTPCookieStore
@@ -5493,7 +5493,7 @@ kept as long as profile signout is possible -->
 <histogram name="Signin.SSOWKWebView.GetAllCookies.Request"
     enum="SigninSSOWKWebViewGetAllCookiesRequest" expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Counts the number of times -[WKHTTPCookieStore getAllCookies:] is called and
     the number of times it calls its callback. This histogram is to help to
@@ -5610,7 +5610,7 @@ kept as long as profile signout is possible -->
 <histogram name="Signin.Timestamps.Android.Fullscreen.{Event}" units="ms"
     expires_after="2027-05-09">
   <owner>samarchehade@google.com</owner>
-  <owner>chrome-signin-team+metrics@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Analogous to MobileFre.FromLaunch.{Event}. The amount of time between when
     the fullscreen signin and history sync promo activity was started and when
