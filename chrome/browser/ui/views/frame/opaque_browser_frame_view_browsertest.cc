@@ -4,7 +4,11 @@
 
 #include "chrome/browser/ui/views/frame/opaque_browser_frame_view.h"
 
+#include <algorithm>
+#include <vector>
+
 #include "base/memory/raw_ptr.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/browser/themes/theme_service.h"
@@ -13,26 +17,32 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/layout/browser_view_layout_params.h"
 #include "chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h"
+#include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
+#include "chrome/browser/ui/views/tabs/tab_strip.h"
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_test_helper.h"
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_view.h"
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_toolbar_button_container.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/ui/web_applications/web_app_browsertest_base.h"
+#include "chrome/browser/web_applications/model/display_override.h"
+#include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
 #include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/mojom/manifest/display_mode.mojom.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/test/test_views.h"
 #include "ui/views/view_utils.h"
 
 #if BUILDFLAG(IS_LINUX)
-#include <algorithm>
 #include <cmath>
 
 #include "base/memory/ref_counted.h"
@@ -41,8 +51,6 @@
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
-#include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
-#include "chrome/browser/ui/views/tabs/tab_strip.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -113,6 +121,11 @@ class WebAppOpaqueBrowserFrameViewTest : public web_app::WebAppBrowserTestBase {
         web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(GetAppURL());
     web_app_info->scope = GetAppURL().GetWithoutFilename();
     web_app_info->theme_color = theme_color;
+    if (!display_override_.empty()) {
+      web_app_info->user_display_mode =
+          web_app::mojom::UserDisplayMode::kStandalone;
+      web_app_info->display_override = display_override_;
+    }
 
     webapps::AppId app_id = web_app::test::InstallWebApp(
         browser()->GetProfile(), std::move(web_app_info));
@@ -148,6 +161,10 @@ class WebAppOpaqueBrowserFrameViewTest : public web_app::WebAppBrowserTestBase {
     return opaque_browser_frame_view_->layout()->NonClientTopHeight(true);
   }
 
+  int GetTitleBarHeight() const {
+    return opaque_browser_frame_view_->layout()->NonClientTopHeight(false);
+  }
+
   enum class ThemeMode {
     kSystem,
     kDefault,
@@ -172,6 +189,7 @@ class WebAppOpaqueBrowserFrameViewTest : public web_app::WebAppBrowserTestBase {
   raw_ptr<BrowserView> browser_view_ = nullptr;
   raw_ptr<OpaqueBrowserFrameView> opaque_browser_frame_view_ = nullptr;
   raw_ptr<WebAppFrameToolbarView> web_app_frame_toolbar_ = nullptr;
+  std::vector<web_app::DisplayOverride> display_override_;
 #if BUILDFLAG(IS_LINUX)
   std::unique_ptr<ui::LinuxUiGetter> linux_ui_getter_;
 #endif
@@ -288,6 +306,37 @@ IN_PROC_BROWSER_TEST_F(WebAppOpaqueBrowserFrameViewTest, Fullscreen) {
     EXPECT_EQ(views::IsViewClass<views::ClientView>(child),
               child->GetVisible());
   }
+}
+
+class TabbedWebAppOpaqueBrowserFrameViewTest
+    : public WebAppOpaqueBrowserFrameViewTest {
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      blink::features::kDesktopPWAsTabStrip};
+};
+
+// Regression test for crbug.com/598892632: the tab strip of a tabbed web app
+// shares a row with the title bar, so the caption buttons must not be taller
+// than the tab strip.
+IN_PROC_BROWSER_TEST_F(TabbedWebAppOpaqueBrowserFrameViewTest,
+                       TabStripSharesRowWithTitleBar) {
+  display_override_ = {
+      web_app::DisplayOverride::Create(blink::mojom::DisplayMode::kTabbed)};
+  if (!InstallAndLaunchWebApp()) {
+    GTEST_SKIP();
+  }
+  RunScheduledLayouts();
+  ASSERT_TRUE(browser_view_->ShouldDrawTabStrip());
+
+  const int tabstrip_height = browser_view_->tab_strip_view()
+                                  ->GetTabStripView()
+                                  ->GetPreferredSize()
+                                  .height();
+  const BrowserLayoutParams params =
+      opaque_browser_frame_view_->GetBrowserLayoutParams();
+  EXPECT_LE(std::max(params.leading_exclusion.content.height(),
+                     params.trailing_exclusion.content.height()),
+            std::max(tabstrip_height, GetTitleBarHeight()));
 }
 
 IN_PROC_BROWSER_TEST_F(WebAppOpaqueBrowserFrameViewTest, AccessibleProperties) {

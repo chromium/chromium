@@ -608,17 +608,20 @@ bool OpaqueBrowserFrameView::IsToolbarVisible() const {
 }
 
 int OpaqueBrowserFrameView::GetTopAreaHeight() const {
-  const bool is_tabbed = GetBrowserView()->GetIsNormalType();
   const auto info = GetClientFrameElementInfo();
-  const auto frame_height = FrameBorderInsets(false).top();
-  const auto top_height = layout_->NonClientTopHeight(false);
+  const int frame_height = FrameBorderInsets(false).top();
+  const int top_height = layout_->NonClientTopHeight(false);
+  const int toolbar_bottom = frame_height + info.toolbar_minimum_height;
+  if (!GetBrowserView()->GetIsNormalType()) {
+    // App windows (e.g. tabbed web apps) draw the tab strip in the same row as
+    // the title bar, so the title bar and tab strip heights don't stack.
+    return std::max({toolbar_bottom, top_height,
+                     frame_height + info.tabstrip_preferred_height});
+  }
   return std::max(
-      frame_height + info.toolbar_minimum_height,
+      toolbar_bottom,
       top_height + info.tabstrip_preferred_height -
-          // Should the overlap be subtracted out in the app case as well?
-          (is_tabbed
-               ? GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap)
-               : 0));
+          GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap));
 }
 
 bool OpaqueBrowserFrameView::UseCustomFrame() const {
