@@ -719,13 +719,7 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
 
         // Just refresh non-floating action mode if it already exists to avoid blinking.
         if (isActionModeValid() && !isFloatingActionMode()) {
-            // Try/catch necessary for framework bug, crbug.com/446717.
-            try {
-                mActionMode.invalidate();
-            } catch (NullPointerException e) {
-                Log.w(TAG, "Ignoring NPE from ActionMode.invalidate() as workaround for L", e);
-            }
-            hideActionMode(false);
+            mActionMode.invalidate();
             return;
         }
 
