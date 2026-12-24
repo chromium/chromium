@@ -109,6 +109,9 @@ void UsbPolicyAllowedDevices::CreateOrUpdateMap() {
       // present, use that instead.
       auto origin = embedding_origin.has_value() ? embedding_origin.value()
                                                  : requesting_origin;
+      if (origin.opaque()) {
+        continue;
+      }
 
       parsed_set.insert(std::move(origin));
     }

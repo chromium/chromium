@@ -350,3 +350,30 @@ TEST_F(UsbPolicyAllowedDevicesTest,
   EXPECT_FALSE(usb_policy_allowed_devices->IsDeviceAllowed(requesting_origin,
                                                            *device_info));
 }
+
+TEST_F(UsbPolicyAllowedDevicesTest, IgnoreOpaqueOrigins) {
+  SetWebUsbAllowDevicesForUrlsPrefValue(ParseJson(R"json(
+    [
+      {
+        "devices": [
+          { "vendor_id": 1234, "product_id": 5678 }
+        ],
+        "urls": [ "about:blank", "unknown-scheme://example",
+                  "javascript:void(0)", "https://google.com,about:blank" ]
+      },
+      {
+        "devices": [
+          { "vendor_id": 4321, "product_id": 8765 }
+        ],
+        "urls": [ "unknown-scheme://other", "https://google.com" ]
+      }
+    ])json"));
+
+  auto usb_policy_allowed_devices = CreateUsbPolicyAllowedDevices();
+
+  const auto& map = usb_policy_allowed_devices->map();
+  EXPECT_EQ(1u, map.size());
+  const auto key = std::make_pair(4321, 8765);
+  ASSERT_TRUE(map.contains(key));
+  EXPECT_THAT(map.at(key), UnorderedElementsAre(kGoogleOrigin));
+}

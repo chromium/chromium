@@ -665,12 +665,13 @@ static void JNI_WebsitePreferenceBridge_GetChosenObjects(
     return;
   }
   for (const auto& object : context->GetAllGrantedObjects()) {
-    // Remove the trailing slash so that origins are matched correctly in
-    // SingleWebsitePreferences.mergePermissionInfoForTopLevelOrigin.
-    std::string origin = object->origin.spec();
-    DCHECK_EQ('/', origin.back());
-    origin.pop_back();
-    ScopedJavaLocalRef<jstring> jorigin = ConvertUTF8ToJavaString(env, origin);
+    // Skip objects with invalid or opaque origins.
+    url::Origin origin = url::Origin::Create(object->origin);
+    if (origin.opaque()) {
+      continue;
+    }
+    ScopedJavaLocalRef<jstring> jorigin =
+        ConvertUTF8ToJavaString(env, origin.Serialize());
 
     ScopedJavaLocalRef<jstring> jname = ConvertUTF16ToJavaString(
         env, context->GetObjectDisplayNameForUI(object->value));

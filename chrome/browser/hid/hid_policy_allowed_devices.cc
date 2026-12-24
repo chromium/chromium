@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
@@ -114,9 +115,10 @@ void HidPolicyAllowedDevices::LoadAllowAllDevicesForUrlsPolicy() {
   // The pref value has already been validated by the policy handler, so it is
   // safe to assume that |pref_value| follows the policy template.
   for (const auto& url_value : pref_value) {
-    GURL url(url_value.GetString());
-    if (url.is_valid())
-      all_devices_policy_.insert(url::Origin::Create(url));
+    url::Origin origin = url::Origin::Create(GURL(url_value.GetString()));
+    if (!origin.opaque()) {
+      all_devices_policy_.insert(std::move(origin));
+    }
   }
 }
 
@@ -135,9 +137,10 @@ void HidPolicyAllowedDevices::LoadAllowDevicesForUrlsPolicy() {
 
     std::vector<url::Origin> urls;
     for (const auto& url_value : *urls_value) {
-      GURL url(url_value.GetString());
-      if (url.is_valid())
-        urls.push_back(url::Origin::Create(url));
+      url::Origin origin = url::Origin::Create(GURL(url_value.GetString()));
+      if (!origin.opaque()) {
+        urls.push_back(std::move(origin));
+      }
     }
 
     if (urls.empty())
@@ -180,11 +183,10 @@ void HidPolicyAllowedDevices::LoadAllowDevicesWithHidUsagesForUrlsPolicy() {
 
     std::vector<url::Origin> urls;
     for (const auto& url_value : *urls_value) {
-      GURL url(url_value.GetString());
-      if (!url.is_valid())
-        continue;
-
-      urls.push_back(url::Origin::Create(url));
+      url::Origin origin = url::Origin::Create(GURL(url_value.GetString()));
+      if (!origin.opaque()) {
+        urls.push_back(std::move(origin));
+      }
     }
 
     if (urls.empty())

@@ -595,3 +595,62 @@ TEST_F(HidPolicyAllowedDevicesTest, MultipleItemsWithOverlap) {
   EXPECT_FALSE(policy()->HasDevicePermission(kOrigin3, *device));
   EXPECT_FALSE(policy()->HasDevicePermission(kOrigin4, *device));
 }
+
+TEST_F(HidPolicyAllowedDevicesTest, IgnoreOpaqueOrigins) {
+  const auto kOrigin = url::Origin::Create(GURL("https://origin1"));
+
+  SetAllowAllDevicesForUrlsPrefValue(R"(
+    [ "not-a-url", "about:blank", "data:text/html,foo",
+      "unknown-scheme://example", "https://origin1" ])");
+  SetAllowDevicesForUrlsPrefValue(R"(
+    [
+      {
+        "devices": [
+          { "vendor_id": 1234, "product_id": 5678 },
+          { "vendor_id": 4321 }
+        ],
+        "urls": [ "not-a-url", "about:blank", "data:text/html,foo",
+                  "unknown-scheme://example" ]
+      },
+      {
+        "devices": [
+          { "vendor_id": 1234, "product_id": 5678 }
+        ],
+        "urls": [ "data:text/html,bar", "https://origin1" ]
+      }
+    ])");
+  SetAllowDevicesWithHidUsagesForUrlsPrefValue(R"(
+    [
+      {
+        "usages": [
+          { "usage_page": 1, "usage": 4 },
+          { "usage_page": 2 }
+        ],
+        "urls": [ "not-a-url", "about:blank", "data:text/html,foo",
+                  "unknown-scheme://example" ]
+      },
+      {
+        "usages": [
+          { "usage_page": 1, "usage": 4 }
+        ],
+        "urls": [ "data:text/html,bar", "https://origin1" ]
+      }
+    ])");
+  InitializePolicy();
+
+  EXPECT_THAT(policy()->all_devices_policy(), UnorderedElementsAre(kOrigin));
+
+  const auto device_key = std::make_pair(kTestVendorId1, kTestProductId1);
+  EXPECT_EQ(1u, policy()->device_policy().size());
+  ASSERT_TRUE(policy()->device_policy().contains(device_key));
+  EXPECT_THAT(policy()->device_policy().at(device_key),
+              UnorderedElementsAre(kOrigin));
+  EXPECT_TRUE(policy()->vendor_policy().empty());
+
+  const auto usage_key = std::make_pair(kTestUsagePage1, kTestUsage1);
+  EXPECT_EQ(1u, policy()->usage_policy().size());
+  ASSERT_TRUE(policy()->usage_policy().contains(usage_key));
+  EXPECT_THAT(policy()->usage_policy().at(usage_key),
+              UnorderedElementsAre(kOrigin));
+  EXPECT_TRUE(policy()->usage_page_policy().empty());
+}

@@ -333,3 +333,39 @@ TEST_F(SerialPolicyAllowedPortsTest, MultipleItemsWithOverlap) {
   EXPECT_FALSE(policy()->HasPortPermission(kCrbugOrigin, *platform_port));
   EXPECT_FALSE(policy()->HasPortPermission(kYoutubeOrigin, *platform_port));
 }
+
+TEST_F(SerialPolicyAllowedPortsTest, IgnoreOpaqueOrigins) {
+  const auto kGoogleOrigin = url::Origin::Create(GURL("https://google.com"));
+
+  SetAllowAllPortsForUrlsPrefValue(ParseJson(
+      R"([ "not-a-url", "about:blank", "data:text/html,foo",
+           "unknown-scheme://example", "https://google.com" ])"));
+  SetAllowUsbDevicesForUrlsPrefValue(ParseJson(R"(
+    [
+      {
+        "devices": [
+          { "vendor_id": 1234, "product_id": 5678 },
+          { "vendor_id": 4321 }
+        ],
+        "urls": [ "not-a-url", "about:blank", "data:text/html,foo",
+                  "unknown-scheme://example" ]
+      },
+      {
+        "devices": [
+          { "vendor_id": 1234, "product_id": 5678 }
+        ],
+        "urls": [ "data:text/html,bar", "https://google.com" ]
+      }
+    ])"));
+  InitializePolicy();
+
+  EXPECT_THAT(policy()->all_ports_policy(),
+              UnorderedElementsAre(kGoogleOrigin));
+
+  const auto device_key = std::make_pair(1234, 5678);
+  EXPECT_EQ(1u, policy()->usb_device_policy().size());
+  ASSERT_TRUE(policy()->usb_device_policy().contains(device_key));
+  EXPECT_THAT(policy()->usb_device_policy().at(device_key),
+              UnorderedElementsAre(kGoogleOrigin));
+  EXPECT_TRUE(policy()->usb_vendor_policy().empty());
+}

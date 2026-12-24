@@ -5,6 +5,7 @@
 #include "chrome/browser/serial/serial_policy_allowed_ports.h"
 
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
@@ -87,12 +88,10 @@ void SerialPolicyAllowedPorts::LoadAllowAllPortsForUrlsPolicy() {
   // safe to assume that |pref_value| follows the policy template.
   std::vector<url::Origin> urls;
   for (const auto& url_value : pref_list) {
-    GURL url(url_value.GetString());
-    if (!url.is_valid()) {
-      continue;
+    url::Origin origin = url::Origin::Create(GURL(url_value.GetString()));
+    if (!origin.opaque()) {
+      urls.push_back(std::move(origin));
     }
-
-    urls.push_back(url::Origin::Create(url));
   }
 
   all_ports_policy_.insert(urls.begin(), urls.end());
@@ -113,12 +112,10 @@ void SerialPolicyAllowedPorts::LoadAllowUsbDevicesForUrlsPolicy() {
 
     std::vector<url::Origin> urls;
     for (const auto& url_value : *urls_value) {
-      GURL url(url_value.GetString());
-      if (!url.is_valid()) {
-        continue;
+      url::Origin origin = url::Origin::Create(GURL(url_value.GetString()));
+      if (!origin.opaque()) {
+        urls.push_back(std::move(origin));
       }
-
-      urls.push_back(url::Origin::Create(url));
     }
 
     if (urls.empty()) {

@@ -98,6 +98,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.components.browser_ui.site_settings.ChosenObjectInfo;
 import org.chromium.components.browser_ui.site_settings.ContentSettingException;
 import org.chromium.components.browser_ui.site_settings.GeolocationSetting;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridge;
@@ -115,6 +116,7 @@ import org.chromium.components.page_info.PageInfoContainer;
 import org.chromium.components.page_info.PageInfoController;
 import org.chromium.components.permissions.PermissionsAndroidFeatureList;
 import org.chromium.components.permissions.PermissionsAndroidFeatureMap;
+import org.chromium.components.policy.test.annotations.Policies;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.ContentFeatureList;
 import org.chromium.content_public.browser.NavigationHandle;
@@ -874,6 +876,57 @@ public class PageInfoViewTest {
                 ViewElement.allowDisabledOption());
         waitForPageChangeFinished();
         mRenderTestRule.render(getPageInfoView(), "PageInfo_PermissionsSubpage");
+    }
+
+    /**
+     * Regression test for crbug.com/599720285: opening the PageInfo Permissions subpage must not
+     * crash when a WebHID enterprise policy contains a valid URL that resolves to an opaque origin
+     * on Android (such as chrome-extension:// on non-desktop Android, or data: on all Android
+     * builds).
+     */
+    @Test
+    @MediumTest
+    @Features.EnableFeatures(ContentFeatureList.WEB_HID)
+    @Policies.Add({
+        @Policies.Item(
+                key = "WebHidAllowAllDevicesForUrls",
+                string =
+                        "[\"chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\","
+                                + "\"data:text/html,foo\",\"https://example.com\"]"),
+        @Policies.Item(
+                key = "WebHidAllowDevicesForUrls",
+                string =
+                        "[{\"devices\":[{\"vendor_id\":1234,\"product_id\":5678}],"
+                            + "\"urls\":[\"chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\","
+                            + "\"data:text/html,foo\",\"https://example.com\"]}]")
+    })
+    public void testShowPermissionsSubpageWithOpaqueOriginHidPolicy() {
+        List<ChosenObjectInfo> chosenObjects =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                new WebsitePreferenceBridge()
+                                        .getChosenObjectInfo(
+                                                mActivityTestRule.getProfile(
+                                                        /* incognito= */ false),
+                                                ContentSettingsType.HID_CHOOSER_DATA));
+        boolean foundExampleOrigin = false;
+        for (ChosenObjectInfo info : chosenObjects) {
+            assertFalse(info.getOrigin().isEmpty());
+            assertFalse(info.getOrigin().startsWith("data:"));
+            if ("https://example.com".equals(info.getOrigin())) {
+                foundExampleOrigin = true;
+            }
+        }
+        assertTrue(foundExampleOrigin);
+
+        addSomePermissions(mTestServerRule.getServer().getURL("/"));
+        loadUrlAndOpenPageInfo(mTestServerRule.getServer().getURL(sSimpleHtml));
+        waitForView(withId(R.id.page_info_permissions_row)).click();
+        waitForView(
+                withText("Control this site's access to your device"),
+                ViewElement.allowDisabledOption());
+        waitForPageChangeFinished();
+        onView(withText("Location")).check(matches(isDisplayed()));
     }
 
     /** Tests the permissions page of the PageInfo UI with sound permissions. */
