@@ -381,7 +381,7 @@ def GetConnectableBase():
       3. Connects to it.
     """
     adapter, services = random.choice(wbt_fakes.ADAPTERS_WITH_DEVICES)
-    return DEVICE_DISCOVERY_BASE.format(
+    return CONNECTABLE_BASE.format(
         fake_adapter_name=_ToJsStr(adapter),
         service_uuid=_ToJsStr(random.choice(services)),
     )

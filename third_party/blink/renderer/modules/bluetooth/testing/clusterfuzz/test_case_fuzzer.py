@@ -73,16 +73,15 @@ TOKENS = [
     ],
     [
         '  TRANSFORM_PICK_A_SERVICE;',
-        '  return service.TRANSFORM_GET_CHARACTERISTICS;',
+        '  return service.TRANSFORM_GET_CHARACTERISTICS',
+        '      .then(result => { characteristics = result; });',
+        '})',
+        '.then(() => {',
     ],
     # GetDescriptor(s) Tokens
     [
         '  TRANSFORM_PICK_A_CHARACTERISTIC;',
         '  characteristic.TRANSFORM_GET_DESCRIPTORS;',
-    ],
-    [
-        '  TRANSFORM_PICK_A_CHARACTERISTIC;',
-        '  return characteristic.TRANSFORM_GET_DESCRIPTORS;',
     ],
     [
         '  TRANSFORM_PICK_A_CHARACTERISTIC;',
@@ -142,7 +141,7 @@ TOKENS = [
     ],
     [
         '  TRANSFORM_PICK_A_CHARACTERISTIC;',
-        '  return characteristic.startNotitications();',
+        '  return characteristic.startNotifications();',
         '})',
         '.then(() => {',
     ],
@@ -153,7 +152,7 @@ TOKENS = [
     ],
     [
         '  TRANSFORM_PICK_A_CHARACTERISTIC;',
-        '  return characteristic.stopNotitications();',
+        '  return characteristic.stopNotifications();',
         '})',
         '.then(() => {',
     ],
