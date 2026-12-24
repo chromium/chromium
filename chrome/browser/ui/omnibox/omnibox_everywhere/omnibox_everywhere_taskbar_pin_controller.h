@@ -8,6 +8,7 @@
 #include "base/callback_list.h"
 #include "base/cancelable_callback.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 
 class PrefService;
@@ -20,8 +21,9 @@ enum class TaskbarPinNudgeState {
   kOffer = 1,
 };
 
-// Manages the query-count triggers, OS eligibility caching, and ignore
-// cooldown for the Omnibox Everywhere Windows taskbar pinning nudge.
+// Manages the query-count triggers, OS eligibility caching, ignore cooldown,
+// and Windows taskbar pin request for the Omnibox Everywhere taskbar pinning
+// nudge. Owned by the process-global `OmniboxEverywhereController`.
 class OmniboxEverywhereTaskbarPinController {
  public:
   // Queries the user must complete before the nudge is first offered.
@@ -32,13 +34,33 @@ class OmniboxEverywhereTaskbarPinController {
   // Offers the user can ignore before the nudge is never offered again.
   static constexpr int kMaxIgnoreCount = 2;
 
-  using ShouldOfferCallback =
+  // Implemented by the hosting UI to manage modal state and widget activation
+  // while the Windows taskbar pin confirmation flow is active.
+  class Delegate {
+   public:
+    Delegate() = default;
+    Delegate(const Delegate&) = delete;
+    Delegate& operator=(const Delegate&) = delete;
+    virtual ~Delegate() = default;
+
+    // Acquires or releases the non-input-blocking modal guard while the
+    // Windows taskbar pin notification toast is active.
+    virtual void SetTaskbarPinModalOpen(bool open) = 0;
+
+    // Releases the modal guard and re-activates the widget after a successful
+    // pin so the "Pinned!" confirmation stays visible.
+    virtual void OnTaskbarPinSucceeded() = 0;
+  };
+
+  using AsyncBoolCallback =
       base::RepeatingCallback<void(base::OnceCallback<void(bool)>)>;
 
-  // `local_state` must outlive this controller.
-  OmniboxEverywhereTaskbarPinController(
-      PrefService& local_state,
-      ShouldOfferCallback should_offer_callback);
+  // `local_state` must outlive this controller. `delegate` may be null; if
+  // non-null, it must outlive this controller.
+  OmniboxEverywhereTaskbarPinController(PrefService& local_state,
+                                        AsyncBoolCallback should_offer_callback,
+                                        AsyncBoolCallback pin_callback,
+                                        Delegate* delegate);
   OmniboxEverywhereTaskbarPinController(
       const OmniboxEverywhereTaskbarPinController&) = delete;
   OmniboxEverywhereTaskbarPinController& operator=(
@@ -61,12 +83,17 @@ class OmniboxEverywhereTaskbarPinController {
   // the session ends. Returns false if no offer is showing.
   bool RecordImpression();
 
+  // Starts the OS taskbar pin confirmation flow after the user clicks "Pin",
+  // invoking `callback` with whether the pin succeeded (or `false` if no offer
+  // is active or the pending request is cancelled).
+  void OnPinClicked(base::OnceCallback<void(bool)> callback);
+
   // Permanently dismisses the nudge after the user clicks "X".
   void OnDismissClicked();
 
   // Ends the current active session (called when the widget demotes,
-  // minimizes, closes, or is destroyed). Hides the offer, and records an
-  // ignore if it was shown without interaction.
+  // minimizes, closes, or is destroyed). Hides the nudge, records an ignore
+  // if the offer was shown without interaction, and cancels a pending pin.
   void EndSession();
 
   // Registers a callback notified whenever `state()` changes.
@@ -80,10 +107,16 @@ class OmniboxEverywhereTaskbarPinController {
   bool IsPrefEligible() const;
   void SetState(TaskbarPinNudgeState new_state);
   void RecordIgnore();
+  // Abandons an in-flight pin request, releasing the modal guard and resolving
+  // `pending_pin_callback_` with `false`.
+  void CancelPendingPin();
   void OnShouldOfferResult(bool should_offer);
+  void OnPinResult(bool pinned);
 
   const raw_ref<PrefService> local_state_;
-  ShouldOfferCallback should_offer_callback_;
+  AsyncBoolCallback should_offer_callback_;
+  AsyncBoolCallback pin_callback_;
+  const raw_ptr<Delegate> delegate_;
 
   TaskbarPinNudgeState state_ = TaskbarPinNudgeState::kHidden;
   // Set when the OS reports that pinning cannot be offered (e.g. already
@@ -93,6 +126,10 @@ class OmniboxEverywhereTaskbarPinController {
   bool impression_recorded_in_session_ = false;
   // Pending while an OS eligibility check is in flight.
   base::CancelableOnceCallback<void(bool)> should_offer_check_;
+  // Pending while the OS pin confirmation is in flight (also tracks whether
+  // the taskbar pin modal guard is held).
+  base::CancelableOnceCallback<void(bool)> pin_request_;
+  base::OnceCallback<void(bool)> pending_pin_callback_;
 
   base::RepeatingCallbackList<void(TaskbarPinNudgeState)>
       state_changed_callbacks_;
