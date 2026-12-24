@@ -4795,6 +4795,7 @@ test("base_unittests") {
       "apple/swift_unittest.mm",
       "process/process_apple_unittest.cc",
       "strings/sys_string_conversions_apple_unittest.mm",
+      "test/scoped_ns_user_defaults_override_apple_unittest.mm",
       "types/is_arc_pointer_unittest.mm",
     ]
     deps += [ "//base/apple:swift_test_support" ]

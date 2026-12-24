@@ -380,8 +380,16 @@ static_library("test_support") {
     ]
   }
 
+  if (is_apple) {
+    frameworks = [ "Foundation.framework" ]
+    sources += [
+      "scoped_ns_user_defaults_override_apple.h",
+      "scoped_ns_user_defaults_override_apple.mm",
+    ]
+  }
+
   if (is_mac) {
-    frameworks = [ "AppKit.framework" ]
+    frameworks += [ "AppKit.framework" ]
     sources += [
       "mock_chrome_application_mac.h",
       "mock_chrome_application_mac.mm",

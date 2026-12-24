@@ -18,48 +18,13 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/system/sys_info.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/platform_test.h"
 
 namespace base::mac {
 
 namespace {
-
-// A helper class to temporarily set a value in the `NSArgumentDomain` volatile
-// domain of `NSUserDefaults` and automatically restore it to its original state
-// when the writer goes out of scope. If `value` is nil, the key is removed from
-// the domain.
-class ScopedNSUserDefaultsWriter {
- public:
-  ScopedNSUserDefaultsWriter(NSString* key, id value) {
-    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
-    original_domain_ = [defaults volatileDomainForName:NSArgumentDomain];
-    NSMutableDictionary* temporary =
-        [(original_domain_ ? original_domain_ : @{}) mutableCopy];
-    if (value) {
-      temporary[key] = value;
-    } else {
-      [temporary removeObjectForKey:key];
-    }
-    [defaults setVolatileDomain:temporary forName:NSArgumentDomain];
-  }
-
-  ~ScopedNSUserDefaultsWriter() {
-    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
-    if (original_domain_) {
-      [defaults setVolatileDomain:original_domain_ forName:NSArgumentDomain];
-    } else {
-      [defaults removeVolatileDomainForName:NSArgumentDomain];
-    }
-  }
-
-  ScopedNSUserDefaultsWriter(const ScopedNSUserDefaultsWriter&) = delete;
-  ScopedNSUserDefaultsWriter& operator=(const ScopedNSUserDefaultsWriter&) =
-      delete;
-
- private:
-  NSDictionary* original_domain_ = nil;
-};
 
 using MacUtilTest = PlatformTest;
 
@@ -339,10 +304,10 @@ TEST_F(MacUtilTest, GetMacOS26LiquidGlassPreferredLook) {
   };
 
   for (const auto& test_case : test_cases) {
-    ScopedNSUserDefaultsWriter diffusion_changer(@"NSGlassDiffusionSetting",
-                                                 test_case.diffusion);
-    ScopedNSUserDefaultsWriter liquid_changer(@"NSLiquidGlassSetting",
-                                              test_case.liquid);
+    test::ScopedNSUserDefaultsOverride diffusion_changer(
+        @"NSGlassDiffusionSetting", test_case.diffusion);
+    test::ScopedNSUserDefaultsOverride liquid_changer(@"NSLiquidGlassSetting",
+                                                      test_case.liquid);
     EXPECT_EQ(test_case.expected, GetMacOS26LiquidGlassPreferredLook());
   }
 }
