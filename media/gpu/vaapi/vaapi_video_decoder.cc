@@ -185,11 +185,13 @@ void VaapiVideoDecoder::Initialize(const VideoDecoderConfig& config,
 
   pending_init_cb_ = std::move(init_cb);
 
-  // Reinitializing the decoder is allowed if there are no pending decodes.
+  // Reinitializing the decoder is only allowed when uninitialized, idle, or in
+  // an error state, with no pending decodes or resets in flight.
   if (current_decode_task_ || !decode_task_queue_.empty() ||
-      state_ == State::kExpectingReset) {
+      (state_ != State::kError && state_ != State::kUninitialized &&
+       state_ != State::kWaitingForInput)) {
     SetState({DecoderStatus::Codes::kFailed,
-              "Failed to initialize with pending decode tasks in flight."});
+              "Failed to initialize with pending decode or reset in flight."});
     return;
   }
 
@@ -197,6 +199,7 @@ void VaapiVideoDecoder::Initialize(const VideoDecoderConfig& config,
          state_ == State::kWaitingForInput);
   if (state_ != State::kUninitialized) {
     DVLOGF(3) << "Reinitializing decoder";
+    ++reset_generation_;
 
     // Notify |decoder_delegate_| of an imminent VAContextID destruction, so it
     // can destroy any internal structures making use of it.
@@ -337,8 +340,8 @@ void VaapiVideoDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
   DVLOGF(4) << "Queuing input buffer, id: " << next_buffer_id_
             << ", size: " << (buffer->end_of_stream() ? 0 : buffer->size());
 
-  // If we're in the error state, immediately fail the decode task.
-  if (state_ == State::kError) {
+  // If we're in the error or resetting state, immediately fail the decode task.
+  if (state_ == State::kError || state_ == State::kResetting) {
     // VideoDecoder interface: |decode_cb| can't be called from within Decode().
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
@@ -1171,6 +1174,13 @@ void VaapiVideoDecoder::Reset(base::OnceClosure reset_cb) {
     return;
   }
 
+  if (state_ == State::kResetting) {
+    SetState({DecoderStatus::Codes::kFailed,
+              "Reset() called while already resetting."});
+    std::move(reset_cb).Run();
+    return;
+  }
+
   if (state_ == State::kChangingResolution ||
       state_ == State::kExpectingReset) {
     // Recreate |decoder_| and |decoder_delegate_| if we are either:
@@ -1197,11 +1207,12 @@ void VaapiVideoDecoder::Reset(base::OnceClosure reset_cb) {
 
   DCHECK(output_frames_.empty());
   SetState(State::kResetting);
+  const uint64_t reset_generation = ++reset_generation_;
 
   // Wait until any pending decode task has been aborted.
   decoder_task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&VaapiVideoDecoder::ResetDone, weak_this_,
-                                std::move(reset_cb)));
+                                reset_generation, std::move(reset_cb)));
 }
 
 base::expected<std::monostate, VaapiStatus>
@@ -1278,18 +1289,22 @@ VaapiVideoDecoder::CreateAcceleratedVideoDecoder() {
   return nothing;
 }
 
-void VaapiVideoDecoder::ResetDone(base::OnceClosure reset_cb) {
+void VaapiVideoDecoder::ResetDone(uint64_t reset_generation,
+                                  base::OnceClosure reset_cb) {
   DVLOGF(2);
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK_EQ(state_, State::kResetting);
-  DCHECK(!current_decode_task_);
-  DCHECK(decode_task_queue_.empty());
 
-  buffer_id_to_timestamp_.Clear();
-  next_buffer_id_ = 0;
+  if (state_ == State::kResetting && reset_generation == reset_generation_) {
+    DCHECK(!current_decode_task_);
+    DCHECK(decode_task_queue_.empty());
+
+    buffer_id_to_timestamp_.Clear();
+    next_buffer_id_ = 0;
+
+    SetState(State::kWaitingForInput);
+  }
 
   std::move(reset_cb).Run();
-  SetState(State::kWaitingForInput);
 }
 
 void VaapiVideoDecoder::SetState(State state) {
@@ -1346,6 +1361,7 @@ void VaapiVideoDecoder::SetState(State state) {
 
 void VaapiVideoDecoder::SetState(DecoderStatus error) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ++reset_generation_;
   state_ = State::kError;
   if (current_decode_task_ || !decode_task_queue_.empty()) {
     ClearDecodeTaskQueue(error);
