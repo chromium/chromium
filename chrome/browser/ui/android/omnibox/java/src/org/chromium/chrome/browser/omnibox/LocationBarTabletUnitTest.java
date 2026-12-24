@@ -12,6 +12,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 
 import android.app.Activity;
 import android.content.Context;
@@ -32,6 +33,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 
 import androidx.annotation.ColorInt;
+import androidx.constraintlayout.widget.ConstraintLayout;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -121,6 +123,20 @@ public class LocationBarTabletUnitTest {
             return mIsActivationChipCompact != null
                     ? mIsActivationChipCompact
                     : super.isActivationChipCompact();
+        }
+    }
+
+    private static class MeasuringChildView extends View {
+        int mMeasureCount;
+
+        MeasuringChildView(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            mMeasureCount++;
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         }
     }
 
@@ -1327,6 +1343,83 @@ public class LocationBarTabletUnitTest {
 
         assertFalse(micClicked.get());
         assertFalse(deleteClicked.get());
+    }
+
+    @Test
+    public void testOnMeasure_skipsSecondPassWhenStatusLayoutUnchanged() {
+        MeasuringChildView child = attachMeasuringChild();
+        measureLocationBar(400);
+        child.mMeasureCount = 0;
+        measureLocationBar(400);
+        int singlePassCount = child.mMeasureCount;
+        assertTrue(singlePassCount > 0);
+
+        child.mMeasureCount = 0;
+        doReturn(false).when(mStatusCoordinator).setUnfocusedLocationBarWidth(600);
+        measureLocationBar(600);
+
+        verify(mStatusCoordinator).setUnfocusedLocationBarWidth(600);
+        assertEquals(singlePassCount, child.mMeasureCount);
+    }
+
+    @Test
+    public void testOnMeasure_runsSecondPassWhenStatusLayoutChanged() {
+        MeasuringChildView child = attachMeasuringChild();
+        measureLocationBar(400);
+        child.mMeasureCount = 0;
+        measureLocationBar(400);
+        int singlePassCount = child.mMeasureCount;
+
+        child.mMeasureCount = 0;
+        doReturn(true).when(mStatusCoordinator).setUnfocusedLocationBarWidth(600);
+        measureLocationBar(600);
+        assertEquals(2 * singlePassCount, child.mMeasureCount);
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-xhdpi")
+    public void testOnLayout_skipsFuseboxMarginRecalculationWhenCollapsed() {
+        measureHolder(400);
+        mHolderView.layout(0, 0, 400, 100);
+        assertFalse(mHolderView.isLayoutRequested());
+
+        RuntimeEnvironment.setQualifiers("w700dp-xhdpi");
+        mLocationBarTablet.layout(0, 0, 400, 100);
+        ShadowLooper.idleMainLooper();
+
+        assertFalse(mHolderView.isLayoutRequested());
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-xhdpi")
+    public void testUpdateLayoutAndBackground_skipsRedundantRelayoutWhenUnchanged() {
+        // Settle collapsed state once, then clear pending layout flags.
+        mLocationBarTablet.onFuseboxStateChanged(FuseboxState.DISABLED);
+        measureHolder(400);
+        mHolderView.layout(0, 0, 400, 100);
+        View statusView = mLocationBarTablet.findViewById(R.id.location_bar_status);
+        assertFalse(mHolderView.isLayoutRequested());
+        assertFalse(mLocationBarTablet.isLayoutRequested());
+        assertFalse(statusView.isLayoutRequested());
+
+        // Re-applying unchanged collapsed state must not request layout on holder, bar, or status.
+        mLocationBarTablet.onFuseboxStateChanged(FuseboxState.DISABLED);
+
+        assertFalse(mHolderView.isLayoutRequested());
+        assertFalse(mLocationBarTablet.isLayoutRequested());
+        assertFalse(statusView.isLayoutRequested());
+    }
+
+    private MeasuringChildView attachMeasuringChild() {
+        MeasuringChildView child = new MeasuringChildView(mActivity);
+        mLocationBarTablet.addView(child, new ConstraintLayout.LayoutParams(10, 10));
+        return child;
+    }
+
+    private void measureLocationBar(int width) {
+        mLocationBarTablet.measure(
+                MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(100, MeasureSpec.EXACTLY));
     }
 
     private static MotionEvent obtainDownEvent(float x, float y) {

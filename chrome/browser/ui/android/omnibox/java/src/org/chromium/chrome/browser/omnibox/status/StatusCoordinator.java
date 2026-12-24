@@ -294,9 +294,10 @@ public class StatusCoordinator implements LocationBarDataProvider.Observer {
      * used to determine whether the verbose status text should be visible.
      *
      * @param width The unfocused location bar width.
+     * @return Whether status view layout changed and requires a re-measure pass.
      */
-    public void setUnfocusedLocationBarWidth(int width) {
-        mMediator.setUnfocusedLocationBarWidth(width);
+    public boolean setUnfocusedLocationBarWidth(int width) {
+        return mMediator.setUnfocusedLocationBarWidth(width);
     }
 
     /** Toggle animation of icon changes. */

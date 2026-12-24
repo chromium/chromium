@@ -289,8 +289,7 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
 
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 
-        if (getMeasuredWidth() != measuredWidth) {
-            setUnfocusedWidth(getMeasuredWidth());
+        if (getMeasuredWidth() != measuredWidth && setUnfocusedWidth(getMeasuredWidth())) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         }
     }
@@ -309,7 +308,9 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
         boolean widthChangedSinceLastLayout = screenWidthDp != mScreenWidthDp;
         if (widthChangedSinceLastLayout) {
             mScreenWidthDp = screenWidthDp;
-            postFuseboxMarginRecalculation();
+            if (shouldExpandLayout()) {
+                postFuseboxMarginRecalculation();
+            }
         }
 
         if (mStartGlifOnNextLayout) {
@@ -739,10 +740,14 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
         }
         adjustVerticalTranslationForFuseboxState(mFuseboxState);
         updatePopoverAlignmentMargins();
-        FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) getLayoutParams();
         Resources resources = getResources();
         LinearLayout.LayoutParams parentParams =
                 (LinearLayout.LayoutParams) mHolder.getLayoutParams();
+        int prevLeftMargin = parentParams.leftMargin;
+        int prevRightMargin = parentParams.rightMargin;
+        int prevTopMargin = parentParams.topMargin;
+        int prevHeight = parentParams.height;
+        int prevGravity = parentParams.gravity;
         if (shouldExpandLayout()) {
             boolean isPopoverMode = mLayoutMode == FuseboxLayoutMode.SUGGESTIONS_POPOVER;
             parentParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -803,13 +808,35 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
         }
 
         adjustBackgroundForSuggestions();
-        setLayoutParams(layoutParams);
-        mHolder.setLayoutParams(parentParams);
+        applyHolderLayoutParamsIfChanged(
+                parentParams,
+                prevLeftMargin,
+                prevRightMargin,
+                prevTopMargin,
+                prevHeight,
+                prevGravity);
+    }
+
+    private void applyHolderLayoutParamsIfChanged(
+            LinearLayout.LayoutParams params,
+            int prevLeftMargin,
+            int prevRightMargin,
+            int prevTopMargin,
+            int prevHeight,
+            int prevGravity) {
+        if (params.leftMargin != prevLeftMargin
+                || params.rightMargin != prevRightMargin
+                || params.topMargin != prevTopMargin
+                || params.height != prevHeight
+                || params.gravity != prevGravity) {
+            mHolder.setLayoutParams(params);
+        }
     }
 
     private void adjustVerticalTranslationForFuseboxState(@FuseboxState int state) {
         MarginLayoutParams statusViewLayoutParams =
                 (MarginLayoutParams) mStatusView.getLayoutParams();
+        int prevTopMargin = statusViewLayoutParams.topMargin;
         Resources resources = getResources();
         boolean isPopoverMode = mLayoutMode == FuseboxLayoutMode.SUGGESTIONS_POPOVER;
         if (state == FuseboxState.COMPACT && !mShowFocusRing && !isPopoverMode) {
@@ -841,7 +868,9 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
             mStatusView.setTranslationY(0);
             setTranslationYOfBottomStackedUrlActionButtons(0);
         }
-        mStatusView.setLayoutParams(statusViewLayoutParams);
+        if (statusViewLayoutParams.topMargin != prevTopMargin) {
+            mStatusView.setLayoutParams(statusViewLayoutParams);
+        }
     }
 
     private void updatePopoverAlignmentMargins() {
@@ -968,7 +997,6 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
         boolean roundBottomCorners = !bleedIntoDropdown && !suggestionsListScrolledDown;
         float bottomRadius = roundBottomCorners ? mOmniboxSuggestionDropdownRoundCornerRadius : 0f;
 
-        layoutParams.bottomMargin = -bottomInset;
         mOuterRect.setCornerRadii(
                 new float[] {
                     mOmniboxSuggestionDropdownRoundCornerRadius,
@@ -985,7 +1013,11 @@ class LocationBarTablet extends LocationBarLayout implements OnLongClickListener
                 bottomInset);
         mFocusedPopupDrawable.invalidateSelf();
         setPadding(getPaddingLeft(), getPaddingTop(), getPaddingRight(), bottomInset);
-        setLayoutParams(layoutParams);
+        int targetBottomMargin = -bottomInset;
+        if (layoutParams.bottomMargin != targetBottomMargin) {
+            layoutParams.bottomMargin = targetBottomMargin;
+            setLayoutParams(layoutParams);
+        }
 
         GradientDrawable hoverRect = (GradientDrawable) mHoverDrawable.getDrawable(0);
         if (!isExpanded) {

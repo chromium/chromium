@@ -524,6 +524,33 @@ public final class StatusMediatorUnitTest {
     }
 
     @Test
+    public void testSetUnfocusedLocationBarWidth_returnsLayoutChangeAndDefersWidth() {
+        mMediator.setVerboseStatusTextMinWidth(200);
+        assertFalse(mMediator.setUnfocusedLocationBarWidth(600));
+        assertEquals(0, mModel.get(StatusProperties.VERBOSE_STATUS_TEXT_WIDTH));
+
+        mMediator.updateVerboseStatus(
+                ConnectionSecurityLevel.SECURE,
+                /* pageIsOffline= */ true,
+                /* pageIsPaintPreview= */ false);
+        assertEquals(600, mModel.get(StatusProperties.VERBOSE_STATUS_TEXT_WIDTH));
+
+        // Visible before and after (true -> true).
+        assertTrue(mMediator.setUnfocusedLocationBarWidth(800));
+        assertEquals(800, mModel.get(StatusProperties.VERBOSE_STATUS_TEXT_WIDTH));
+        assertFalse(mMediator.setUnfocusedLocationBarWidth(800));
+
+        // Visible -> hidden (true -> false).
+        assertTrue(mMediator.setUnfocusedLocationBarWidth(100));
+        assertFalse(mModel.get(StatusProperties.VERBOSE_STATUS_TEXT_VISIBLE));
+
+        // Hidden -> visible (false -> true).
+        assertTrue(mMediator.setUnfocusedLocationBarWidth(700));
+        assertTrue(mModel.get(StatusProperties.VERBOSE_STATUS_TEXT_VISIBLE));
+        assertEquals(700, mModel.get(StatusProperties.VERBOSE_STATUS_TEXT_WIDTH));
+    }
+
+    @Test
     public void testStatusIconAccessibility_hubSearch() {
         // Test default behaviour first.
         doReturn(PageClassification.NTP)

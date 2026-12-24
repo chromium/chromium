@@ -150,6 +150,7 @@ public class StatusMediator
     private int mUrlMinWidth;
     private int mSeparatorMinWidth;
     private int mVerboseStatusTextMinWidth;
+    private int mVerboseStatusTextWidth;
     private @ConnectionSecurityLevel int mPageSecurityLevel;
     private @BrandedColorScheme int mBrandedColorScheme = BrandedColorScheme.APP_DEFAULT;
     private @DrawableRes int mSecurityIconRes;
@@ -348,23 +349,36 @@ public class StatusMediator
         mSeparatorMinWidth = width;
     }
 
-    /** Update unfocused location bar width to determine shape and content of the Status view. */
-    void setUnfocusedLocationBarWidth(int width) {
+    /**
+     * Updates unfocused location bar width to determine shape and content of the Status view.
+     *
+     * @return Whether status view layout changed and requires a re-measure pass.
+     */
+    boolean setUnfocusedLocationBarWidth(int width) {
         // This unfocused width is used rather than observing #onMeasure() to avoid showing the
         // verbose status when the animation to unfocus the URL bar has finished. There is a call to
         // LocationBarLayout#onMeasure() after the URL focus animation has finished and before the
         // location bar has received its updated width layout param.
+        boolean wasVisible = mModel.get(StatusProperties.VERBOSE_STATUS_TEXT_VISIBLE);
         int computedSpace = width - mUrlMinWidth - mSeparatorMinWidth;
         boolean hasSpaceForStatus = width >= mVerboseStatusTextMinWidth;
 
         if (hasSpaceForStatus) {
-            mModel.set(StatusProperties.VERBOSE_STATUS_TEXT_WIDTH, computedSpace);
+            mVerboseStatusTextWidth = computedSpace;
         }
 
         if (hasSpaceForStatus != mVerboseStatusSpaceAvailable) {
             mVerboseStatusSpaceAvailable = hasSpaceForStatus;
             updateVerboseStatusTextVisibility();
+            return wasVisible != mModel.get(StatusProperties.VERBOSE_STATUS_TEXT_VISIBLE);
         }
+        if (wasVisible
+                && mVerboseStatusTextWidth
+                        != mModel.get(StatusProperties.VERBOSE_STATUS_TEXT_WIDTH)) {
+            mModel.set(StatusProperties.VERBOSE_STATUS_TEXT_WIDTH, mVerboseStatusTextWidth);
+            return true;
+        }
+        return false;
     }
 
     void beginInput(FuseboxSessionState sessionState) {
@@ -498,6 +512,7 @@ public class StatusMediator
         // duplicate updates with the same value.
         if (newVisibility) {
             mModel.set(StatusProperties.VERBOSE_STATUS_TEXT_STRING_RES, statusText);
+            mModel.set(StatusProperties.VERBOSE_STATUS_TEXT_WIDTH, mVerboseStatusTextWidth);
         }
         mModel.set(StatusProperties.VERBOSE_STATUS_TEXT_VISIBLE, newVisibility);
 

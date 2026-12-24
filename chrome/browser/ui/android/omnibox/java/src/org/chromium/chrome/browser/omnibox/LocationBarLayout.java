@@ -391,8 +391,8 @@ public class LocationBarLayout extends ConstraintLayout {
         setButtonVisibility(mInstallButton, shouldShow);
     }
 
-    protected void setUnfocusedWidth(int unfocusedWidth) {
-        mStatusCoordinator.setUnfocusedLocationBarWidth(unfocusedWidth);
+    protected boolean setUnfocusedWidth(int unfocusedWidth) {
+        return mStatusCoordinator.setUnfocusedLocationBarWidth(unfocusedWidth);
     }
 
     /* package */ void setUrlActionContainerVisibility(boolean shouldShow) {
