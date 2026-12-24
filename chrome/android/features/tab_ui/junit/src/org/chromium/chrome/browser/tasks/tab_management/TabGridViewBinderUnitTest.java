@@ -118,7 +118,7 @@ public final class TabGridViewBinderUnitTest {
     private ImageView mActionButton;
     private PriceCardView mPriceCardView;
     private TextView mTabTitleView;
-    private View mSpinner;
+    private ViewStub mSpinnerStub;
     private Context mContext;
     private PropertyModel mModel;
     private LayoutParams mLayoutParams;
@@ -151,7 +151,7 @@ public final class TabGridViewBinderUnitTest {
         mPriceCardView = mViewGroup.findViewById(R.id.price_info_box_outer);
         mTabCardLabelStub = mViewGroup.findViewById(R.id.tab_card_label_stub);
         mActionButton = mViewGroup.findViewById(R.id.action_button);
-        mSpinner = mViewGroup.findViewById(R.id.fetch_thumbnail_spinner);
+        mSpinnerStub = mViewGroup.findViewById(R.id.fetch_thumbnail_spinner_stub);
 
         // mModel, view and bitmap all use the same initial values.
         mLayoutParams = new LayoutParams(INIT_WIDTH, INIT_HEIGHT);
@@ -496,7 +496,8 @@ public final class TabGridViewBinderUnitTest {
         mThumbnailView.setImageDrawable(mBitmapDrawable);
         mTabGroupColorViewContainer.addView(new View(mContext));
         mTabGroupColorViewContainer.setVisibility(View.VISIBLE);
-        mSpinner.setVisibility(View.VISIBLE);
+        View spinner = mSpinnerStub.inflate();
+        spinner.setVisibility(View.VISIBLE);
         // Use the selected action button background, so that resetting it is observable.
         TabGridViewBinder.bindTab(mModel, mViewGroup, TabProperties.IS_SELECTED);
 
@@ -515,7 +516,7 @@ public final class TabGridViewBinderUnitTest {
 
         assertEquals(0, mTabGroupColorViewContainer.getChildCount());
         assertEquals(View.GONE, mTabGroupColorViewContainer.getVisibility());
-        assertEquals(View.GONE, mSpinner.getVisibility());
+        assertEquals(View.GONE, spinner.getVisibility());
         assertActionButtonBackground(R.drawable.small_icon_background);
     }
 
@@ -908,5 +909,35 @@ public final class TabGridViewBinderUnitTest {
         TabGridViewBinder.bindTab(mModel, mViewGroup, TabProperties.TAB_GROUP_HEADER_ID);
 
         assertNull(mViewGroup.getItem());
+    }
+
+    @Test
+    public void testThumbnailSpinner_notInflatedWhenHiddenOrRecycled() {
+        assertNull(mViewGroup.findViewById(R.id.fetch_thumbnail_spinner));
+        assertNotNull(mSpinnerStub.getParent());
+
+        mModel.set(TabProperties.SHOW_THUMBNAIL_SPINNER, false);
+        TabGridViewBinder.bindTab(mModel, mViewGroup, TabProperties.SHOW_THUMBNAIL_SPINNER);
+        assertNull(mViewGroup.findViewById(R.id.fetch_thumbnail_spinner));
+        assertNotNull(mSpinnerStub.getParent());
+
+        TabGridViewBinder.onViewRecycled(mModel, mViewGroup);
+        assertNull(mViewGroup.findViewById(R.id.fetch_thumbnail_spinner));
+        assertNotNull(mSpinnerStub.getParent());
+    }
+
+    @Test
+    public void testThumbnailSpinner_inflatedLazilyWhenShown() {
+        mModel.set(TabProperties.SHOW_THUMBNAIL_SPINNER, true);
+        TabGridViewBinder.bindTab(mModel, mViewGroup, TabProperties.SHOW_THUMBNAIL_SPINNER);
+
+        assertNull(mSpinnerStub.getParent());
+        View spinner = mViewGroup.findViewById(R.id.fetch_thumbnail_spinner);
+        assertNotNull(spinner);
+        assertEquals(View.VISIBLE, spinner.getVisibility());
+
+        mModel.set(TabProperties.SHOW_THUMBNAIL_SPINNER, false);
+        TabGridViewBinder.bindTab(mModel, mViewGroup, TabProperties.SHOW_THUMBNAIL_SPINNER);
+        assertEquals(View.GONE, spinner.getVisibility());
     }
 }

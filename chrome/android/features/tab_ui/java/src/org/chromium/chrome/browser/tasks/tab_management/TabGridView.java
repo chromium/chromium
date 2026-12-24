@@ -22,6 +22,7 @@ import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewStub;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -151,11 +152,18 @@ public class TabGridView extends SelectableItemViewBase<TabListEditorItemSelecti
     }
 
     void setThumbnailSpinnerVisibility(boolean isVisible) {
-        View spinner = findViewById(R.id.fetch_thumbnail_spinner);
-        if (spinner == null) return;
-
-        spinner.setVisibility(isVisible ? View.VISIBLE : View.GONE);
-        TabThumbnailView thumbnail = findViewById(R.id.tab_thumbnail);
+        View spinner = fastFindViewById(R.id.fetch_thumbnail_spinner);
+        if (spinner == null) {
+            ViewStub stub = fastFindViewById(R.id.fetch_thumbnail_spinner_stub);
+            if (stub == null) return;
+            if (isVisible) {
+                spinner = stub.inflate();
+            }
+        }
+        if (spinner != null) {
+            spinner.setVisibility(isVisible ? View.VISIBLE : View.GONE);
+        }
+        TabThumbnailView thumbnail = fastFindViewById(R.id.tab_thumbnail);
         if (thumbnail != null) {
             thumbnail.setThumbnailViewState(
                     isVisible ? ThumbnailViewState.LOADING : ThumbnailViewState.PLACEHOLDER_LOADED);

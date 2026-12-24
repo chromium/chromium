@@ -182,6 +182,7 @@ android_resources("java_resources") {
     "java/res/layout/tab_card_label_layout.xml",
     "java/res/layout/tab_grid_card_item.xml",
     "java/res/layout/tab_grid_card_item_layout.xml",
+    "java/res/layout/tab_grid_card_thumbnail_spinner.xml",
     "java/res/layout/tab_grid_dialog_layout.xml",
     "java/res/layout/tab_grid_dialog_toolbar.xml",
     "java/res/layout/tab_grid_dialog_toolbar_two_row.xml",
