@@ -94,6 +94,16 @@ public final class AsyncLayoutInflater {
                 new AppCompatInflater(mContext), resId, parent, attachToRoot);
     }
 
+    /** Posts {@code runnable} to the sequence shared by all background inflations. */
+    static void postOnInflationSequence(Runnable runnable) {
+        sSequencedTaskRunner.execute(runnable);
+    }
+
+    /** Returns a new inflater with the AppCompat handling used by {@link #inflate}. */
+    static LayoutInflater createInflater(Context context) {
+        return new AppCompatInflater(context);
+    }
+
     /**
      * Same as androidx's AsyncLayoutInflater.BasicInflater, except uses AppCompatViewInflater so
      * that clients do not need to use a AsyncAppCompatFactory with it.
