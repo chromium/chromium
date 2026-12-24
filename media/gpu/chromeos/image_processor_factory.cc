@@ -36,17 +36,6 @@
 
 namespace media {
 
-#if BUILDFLAG(USE_V4L2_CODEC)
-// Some architectures have separate image processor hardware that
-// can be used by Chromium's ImageProcessor to color convert/crop/etc.
-// video buffers. In many cases it is more efficient/performant/correct
-// to use libYUV instead of the hardware to do this processing which is thus
-// preferred, see crrev.com/c/4111326.
-BASE_FEATURE(kLibyuvImageProcessor,
-             "LibYuvImageProcessor",
-             base::FEATURE_ENABLED_BY_DEFAULT);
-#endif
-
 namespace {
 
 using PixelLayoutCandidate = ImageProcessor::PixelLayoutCandidate;
@@ -369,14 +358,11 @@ ImageProcessorFactory::CreateWithInputCandidates(
       }
 #endif  // defined(ARCH_CPU_ARM_FAMILY)
 
-      if (base::FeatureList::IsEnabled(kLibyuvImageProcessor)) {
-        auto processor = CreateLibYUVImageProcessorWithInputCandidates(
-            input_candidates, input_visible_rect, output_size,
-            output_storage_type, client_task_runner, out_format_picker,
-            error_cb);
-        if (processor) {
-          return processor;
-        }
+      if (auto processor = CreateLibYUVImageProcessorWithInputCandidates(
+              input_candidates, input_visible_rect, output_size,
+              output_storage_type, client_task_runner, out_format_picker,
+              error_cb)) {
+        return processor;
       }
 
       auto processor = CreateV4L2ImageProcessorWithInputCandidates(
