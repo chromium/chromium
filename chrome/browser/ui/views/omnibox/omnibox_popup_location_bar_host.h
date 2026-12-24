@@ -113,6 +113,8 @@ class OmniboxPopupLocationBarHost final : public OmniboxPopupHost,
   // focusability until this host has a ready page again.
   std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> ReleaseWebUIContents()
       override;
+  std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
+  ReleaseWebUIContentsForClose() override;
   bool CanReleaseWebUIContents() override;
   // The adopted content starts hidden; refreshes first-paint state on the
   // presenter delegate if the page already painted.
@@ -214,6 +216,11 @@ class OmniboxPopupLocationBarHost final : public OmniboxPopupHost,
   // Called once the compositor presents the first frame after `Show()`.
   void OnContentPresented(base::TimeTicks show_request_time,
                           const gfx::PresentationFeedback& feedback);
+  // Releases `content_`'s `WebContents` and removes `content_` from
+  // `host_view_`. Skips notifying the presenter delegate when
+  // `notify_delegate` is false (during host teardown).
+  std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
+  ReleaseWebUIContentsInternal(bool notify_delegate);
 
   // The view `content_` is added to and fills. Must outlive `this`.
   const raw_ref<views::View> host_view_;

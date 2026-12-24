@@ -559,23 +559,12 @@ OmniboxPopupPresenterBase::GetOrCreateWebUIContent(CreationReason reason) {
 
 std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
 OmniboxPopupPresenterBase::ReleaseWebUIContents() {
-  OmniboxPopupWebUIBaseContent* content = GetWebUIContent();
-  CHECK(content);
-  CHECK(!IsShown());
-  // Read the prefix from `content` instead of pure-virtual
-  // `GetPopupMetricPrefix()`: `OmniboxPopupWebUIPool::RemoveHost()` can call
-  // `ReleaseWebUIContents()` from `~OmniboxPopupPresenterBase()` after derived
-  // destructors have already run.
-  TRACE_EVENT("omnibox", "OmniboxPopupPresenterBase::ReleaseWebUIContents",
-              "prefix", content->GetMetricPrefix());
-  Observe(nullptr);
-  permission_observation_.Reset();
-  std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents =
-      content->ReleaseContentsWrapper();
-  omnibox_popup_webui_content_ = nullptr;
-  content->parent()->RemoveChildViewT(content);
-  OnWebUIContentsReleased();
-  return contents;
+  return ReleaseWebUIContentsInternal(/*notify_delegate=*/true);
+}
+
+std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
+OmniboxPopupPresenterBase::ReleaseWebUIContentsForClose() {
+  return ReleaseWebUIContentsInternal(/*notify_delegate=*/false);
 }
 
 bool OmniboxPopupPresenterBase::CanReleaseWebUIContents() {
@@ -953,6 +942,29 @@ bool OmniboxPopupPresenterBase::ShouldHideForInitialLayout() const {
 
 bool OmniboxPopupPresenterBase::ShouldPreserveRequestedFocus() const {
   return false;
+}
+
+std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
+OmniboxPopupPresenterBase::ReleaseWebUIContentsInternal(bool notify_delegate) {
+  OmniboxPopupWebUIBaseContent* content = GetWebUIContent();
+  CHECK(content);
+  CHECK(!IsShown());
+  // Read the prefix from `content` instead of pure-virtual
+  // `GetPopupMetricPrefix()`: `OmniboxPopupWebUIPool::RemoveHost()` can call
+  // `ReleaseWebUIContentsForClose()` from `~OmniboxPopupPresenterBase()` after
+  // derived destructors have already run.
+  TRACE_EVENT("omnibox", "OmniboxPopupPresenterBase::ReleaseWebUIContents",
+              "prefix", content->GetMetricPrefix());
+  Observe(nullptr);
+  permission_observation_.Reset();
+  std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents =
+      content->ReleaseContentsWrapper();
+  omnibox_popup_webui_content_ = nullptr;
+  content->parent()->RemoveChildViewT(content);
+  if (notify_delegate) {
+    OnWebUIContentsReleased();
+  }
+  return contents;
 }
 
 void OmniboxPopupPresenterBase::OnWidgetClosed(

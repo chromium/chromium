@@ -73,25 +73,25 @@ bool OmniboxPopupWebUIPoolClient::SkipPrewarmIfSharedContentExists() {
   return true;
 }
 
-std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
-OmniboxPopupWebUIPoolClient::TakeIdleWebUIContents() {
-  return pool_ ? pool_->TakeIdleWebUIContents(*host_) : nullptr;
-}
-
 OmniboxPopupWebUIBaseContent*
 OmniboxPopupWebUIPoolClient::TakeAndAdoptIdleWebUIContents(
     ContentSource source) {
+  if (!pool_) {
+    return nullptr;
+  }
   const base::TimeTicks start = base::TimeTicks::Now();
-  auto contents = TakeIdleWebUIContents();
-  if (!contents) {
+  OmniboxPopupWebUIPool::TakenWebUIContents taken =
+      pool_->TakeIdleWebUIContents(*host_);
+  if (!taken.contents) {
     return nullptr;
   }
   OmniboxPopupWebUIBaseContent* content =
-      host_->AdoptWebUIContents(std::move(contents));
+      host_->AdoptWebUIContents(std::move(taken.contents));
   base::UmaHistogramMicrosecondsTimes(
       base::StrCat({host_->GetPopupMetricPrefix(), ".Shared.MoveDuration"}),
       base::TimeTicks::Now() - start);
-  RecordContentSource(source);
+  RecordContentSource(taken.from_parked ? ContentSource::kTakenFromParked
+                                        : source);
   return content;
 }
 

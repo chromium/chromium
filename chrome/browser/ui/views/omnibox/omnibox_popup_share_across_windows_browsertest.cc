@@ -332,9 +332,9 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupShareAcrossWindowsBrowserTest,
 }
 
 // Closing the window that holds the shared popup leaves the other windows
-// working; the next one that needs a popup creates it.
+// working, whether the next window adopts a parked popup or creates a new one.
 IN_PROC_BROWSER_TEST_F(OmniboxPopupShareAcrossWindowsBrowserTest,
-                       ClosingHolderWindowCreatesNewPopup) {
+                       ClosingHolderWindowLeavesOtherWindowWorking) {
   content::WebContents* contents = OpenLoadedPopup(browser());
   ClosePopup(browser());
   BrowserWindowInterface* other_browser = CreateActiveBrowser();

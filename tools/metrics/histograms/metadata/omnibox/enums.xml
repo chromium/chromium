@@ -648,6 +648,7 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Taken on window activation"/>
   <int value="4" label="Prewarm skipped"/>
   <int value="5" label="Created while another window's popup was busy"/>
+  <int value="6" label="Taken from parked pool"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_client.h:OmniboxPopupSharedContentSource) -->

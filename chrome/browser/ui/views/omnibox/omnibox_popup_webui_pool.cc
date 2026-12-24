@@ -26,6 +26,7 @@
 #include "base/strings/strcat.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_client.h"
@@ -63,11 +64,11 @@ bool IsSameKind(const OmniboxPopupWebUIPoolHost& a,
 std::string_view GetMetricPrefixForKind(OmniboxPopupState kind) {
   switch (kind) {
     case OmniboxPopupState::kClassic:
-      return "Omnibox.Popup.WebUI";
+      return OmniboxPopupWebUIPoolHost::kWebUIPopupMetricPrefix;
     case OmniboxPopupState::kFull:
-      return "Omnibox.Popup.FullWebUI";
+      return OmniboxPopupWebUIPoolHost::kFullWebUIPopupMetricPrefix;
     case OmniboxPopupState::kAim:
-      return "Omnibox.Popup.Aim";
+      return OmniboxPopupWebUIPoolHost::kAimPopupMetricPrefix;
     case OmniboxPopupState::kNone:
       NOTREACHED();
   }
@@ -167,6 +168,22 @@ class OmniboxPopupWebUIPool::ParkedPopup : public content::WebContentsObserver {
   std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents_;
 };
 
+OmniboxPopupWebUIPool::TakenWebUIContents::TakenWebUIContents() = default;
+
+OmniboxPopupWebUIPool::TakenWebUIContents::TakenWebUIContents(
+    std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents,
+    bool from_parked)
+    : contents(std::move(contents)), from_parked(from_parked) {}
+
+OmniboxPopupWebUIPool::TakenWebUIContents::TakenWebUIContents(
+    TakenWebUIContents&&) noexcept = default;
+
+OmniboxPopupWebUIPool::TakenWebUIContents&
+OmniboxPopupWebUIPool::TakenWebUIContents::operator=(
+    TakenWebUIContents&&) noexcept = default;
+
+OmniboxPopupWebUIPool::TakenWebUIContents::~TakenWebUIContents() = default;
+
 OmniboxPopupWebUIPool::OmniboxPopupWebUIPool() {
   if (base::FeatureList::IsEnabled(
           omnibox::kOmniboxWebUIPopupShareAcrossWindows) &&
@@ -204,10 +221,48 @@ void OmniboxPopupWebUIPool::AddHost(OmniboxPopupWebUIPoolHost* host) {
 
 void OmniboxPopupWebUIPool::RemoveHost(OmniboxPopupWebUIPoolHost* host,
                                        OmniboxPopupState kind) {
+  // `host` may be inside its base destructor, so its kind is passed in and
+  // `CanReleaseWebUIContents()` / `ReleaseWebUIContentsForClose()` below
+  // dispatch to teardown-safe implementations without delegate callbacks.
   std::erase(hosts_, host);
-  // `host` may be mid-destruction, so its kind is passed in.
-  if (host->GetWebUIContent() &&
-      std::ranges::none_of(hosts_, [&](const auto& other) {
+  const bool shutting_down = is_shutting_down_ ||
+                             browser_shutdown::HasShutdownStarted() ||
+                             browser_shutdown::IsTryingToQuit();
+  const bool has_remaining_host_of_kind = std::ranges::any_of(
+      hosts_,
+      [&](const auto& other) { return other->GetSharedPopupKind() == kind; });
+  if (!has_remaining_host_of_kind) {
+    // Parked popups are destroyed with the profile's last window of this kind.
+    const bool dropped_parked = DropParkedPopup(
+        kind, shutting_down ? ParkedPopupOutcome::kDroppedOnShutdown
+                            : ParkedPopupOutcome::kDroppedOnLastWindowClose);
+    if (dropped_parked || host->GetWebUIContent()) {
+      holder_closed_kinds_.insert(kind);
+    }
+    return;
+  }
+  if (!host->GetWebUIContent()) {
+    return;
+  }
+  if (HasUsableParkedPopup(kind)) {
+    return;
+  }
+  if (!shutting_down && omnibox::kOmniboxWebUIPopupShareParkOnClose.Get() &&
+      host->CanReleaseWebUIContents()) {
+    const bool other_host_has_idle =
+        std::ranges::any_of(hosts_, [&](const auto& other) {
+          return other->GetSharedPopupKind() == kind &&
+                 other->CanReleaseWebUIContents();
+        });
+    if (!other_host_has_idle) {
+      if (std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents =
+              host->ReleaseWebUIContentsForClose()) {
+        ParkWebUIContents(kind, std::move(contents));
+        return;
+      }
+    }
+  }
+  if (std::ranges::none_of(hosts_, [&](const auto& other) {
         return other->GetSharedPopupKind() == kind && other->GetWebUIContent();
       })) {
     holder_closed_kinds_.insert(kind);
@@ -253,20 +308,20 @@ bool OmniboxPopupWebUIPool::HasLoadingWebUIContent(
   });
 }
 
-std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
+OmniboxPopupWebUIPool::TakenWebUIContents
 OmniboxPopupWebUIPool::TakeIdleWebUIContents(
     const OmniboxPopupWebUIPoolHost& host) {
   if (std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents =
           TakeParkedWebUIContents(host.GetSharedPopupKind())) {
-    return contents;
+    return {std::move(contents), /*from_parked=*/true};
   }
   for (OmniboxPopupWebUIPoolHost* other : hosts_) {
     if (other != &host && IsSameKind(*other, host) &&
         other->CanReleaseWebUIContents()) {
-      return other->ReleaseWebUIContents();
+      return {other->ReleaseWebUIContents(), /*from_parked=*/false};
     }
   }
-  return nullptr;
+  return {};
 }
 
 size_t OmniboxPopupWebUIPool::DropOtherIdleWebUIContents(

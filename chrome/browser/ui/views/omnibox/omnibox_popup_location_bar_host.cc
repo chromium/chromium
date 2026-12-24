@@ -64,8 +64,9 @@ OmniboxPopupLocationBarHost::Create(
 }
 
 OmniboxPopupLocationBarHost::~OmniboxPopupLocationBarHost() {
-  // Destroy `pool_client_` before clearing `content_` so `RemoveHost()` sees
-  // whether this host closed holding the last popup of its kind.
+  // Destroy `pool_client_` before clearing `content_` so `RemoveHost()` can
+  // park an idle popup or see whether this host closed holding the last popup
+  // of its kind.
   pool_client_.reset();
   Observe(nullptr);
   content_observation_.Reset();
@@ -249,30 +250,12 @@ OmniboxPopupState OmniboxPopupLocationBarHost::GetSharedPopupKind() const {
 
 std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
 OmniboxPopupLocationBarHost::ReleaseWebUIContents() {
-  CHECK(content_);
-  CHECK(!IsShown());
-  TRACE_EVENT0("omnibox", "OmniboxPopupLocationBarHost::ReleaseWebUIContents");
-  // Stop observing `content_` before clearing focus so `ClearFocus()` cannot
-  // re-enter `OnViewBlurred()`. Clearing focus before removal releases native
-  // focus (such as Cocoa first responder on macOS) as well as Views focus.
-  content_observation_.Reset();
-  ClearFocusFromContent();
-  Observe(nullptr);
-  presentation_weak_factory_.InvalidateWeakPtrs();
-  focus_weak_factory_.InvalidateWeakPtrs();
-#if BUILDFLAG(IS_LINUX)
-  deferred_blur_subscriptions_.clear();
-#endif  // BUILDFLAG(IS_LINUX)
-  OmniboxFullPopupWebUIContent* content = content_;
-  content_ = nullptr;
-  std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents =
-      content->ReleaseContentsWrapper();
-  host_view_->RemoveChildViewT(content);
-  if (OmniboxPopupPresenterDelegate* delegate =
-          location_bar_->GetPresenterDelegate()) {
-    delegate->OnPopupWebUIContentsReleased();
-  }
-  return contents;
+  return ReleaseWebUIContentsInternal(/*notify_delegate=*/true);
+}
+
+std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
+OmniboxPopupLocationBarHost::ReleaseWebUIContentsForClose() {
+  return ReleaseWebUIContentsInternal(/*notify_delegate=*/false);
 }
 
 bool OmniboxPopupLocationBarHost::CanReleaseWebUIContents() {
@@ -612,4 +595,35 @@ void OmniboxPopupLocationBarHost::UpdateLayout() {
   // Keep `content_` above children that `host_view_` adds later.
   host_view_->ReorderChildView(content_, -1);
   content_->SetBoundsRect(bounds);
+}
+
+std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
+OmniboxPopupLocationBarHost::ReleaseWebUIContentsInternal(
+    bool notify_delegate) {
+  CHECK(content_);
+  CHECK(!IsShown());
+  TRACE_EVENT0("omnibox", "OmniboxPopupLocationBarHost::ReleaseWebUIContents");
+  // Stop observing `content_` before clearing focus so `ClearFocus()` cannot
+  // re-enter `OnViewBlurred()`. Clearing focus before removal releases native
+  // focus (such as Cocoa first responder on macOS) as well as Views focus.
+  content_observation_.Reset();
+  ClearFocusFromContent();
+  Observe(nullptr);
+  presentation_weak_factory_.InvalidateWeakPtrs();
+  focus_weak_factory_.InvalidateWeakPtrs();
+#if BUILDFLAG(IS_LINUX)
+  deferred_blur_subscriptions_.clear();
+#endif  // BUILDFLAG(IS_LINUX)
+  OmniboxFullPopupWebUIContent* content = content_;
+  content_ = nullptr;
+  std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents =
+      content->ReleaseContentsWrapper();
+  host_view_->RemoveChildViewT(content);
+  if (notify_delegate) {
+    if (OmniboxPopupPresenterDelegate* delegate =
+            location_bar_->GetPresenterDelegate()) {
+      delegate->OnPopupWebUIContentsReleased();
+    }
+  }
+  return contents;
 }

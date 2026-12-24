@@ -142,6 +142,7 @@ source_set("impl") {
     "//chrome/browser/external_protocol",
     "//chrome/browser/glic",
     "//chrome/browser/history_clusters",
+    "//chrome/browser/lifetime",
     "//chrome/browser/media/webrtc",
     "//chrome/browser/page_load_metrics",
     "//chrome/browser/profiles:profile",

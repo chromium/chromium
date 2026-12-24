@@ -4492,9 +4492,10 @@ Keep consistent with active providers. Doesn't need to include every provider in
     Records where a browser window's {WebUIType} popup content came from with
     OmniboxWebUIPopupShareAcrossWindows: created because no other window had
     one, because another window's was busy, or because the window that held it
-    closed; taken from another window of the profile; or not prewarmed because
-    another window had one. Recorded each time the window creates or takes the
-    content, or skips prewarming it.
+    closed; taken from another window of the profile or from a parked popup in
+    the pool; or not prewarmed because another window or the pool had one.
+    Recorded each time the window creates or takes the content, or skips
+    prewarming it.
   </summary>
   <token key="WebUIType" variants="OmniboxPopupWebUIType"/>
 </histogram>
@@ -4505,10 +4506,11 @@ Keep consistent with active providers. Doesn't need to include every provider in
   <owner>avivkiss@google.com</owner>
   <owner>chrome-desktop-search@google.com</owner>
   <summary>
-    Records how many idle {WebUIType} popups in other windows of the profile
-    were destroyed after a popup hid, with OmniboxWebUIPopupShareAcrossWindows.
-    Other windows create these copies while the shared popup is busy. Recorded
-    only when at least one was destroyed.
+    Records how many idle {WebUIType} popups parked in the pool or in other
+    windows of the profile were destroyed after a popup hid, with
+    OmniboxWebUIPopupShareAcrossWindows. These surplus copies are created or
+    parked while the shared popup is busy. Recorded only when at least one was
+    destroyed.
   </summary>
   <token key="WebUIType" variants="OmniboxPopupWebUIType"/>
 </histogram>
@@ -4520,9 +4522,10 @@ Keep consistent with active providers. Doesn't need to include every provider in
   <owner>chrome-desktop-search@google.com</owner>
   <improvement direction="LOWER_IS_BETTER"/>
   <summary>
-    Records how long it took to move a loaded {WebUIType} popup from one browser
-    window to another with OmniboxWebUIPopupShareAcrossWindows: releasing it
-    from the old window and building its content in the new one.
+    Records how long it took to move a loaded {WebUIType} popup into a browser
+    window with OmniboxWebUIPopupShareAcrossWindows: releasing it from the old
+    window (or taking it from the parked pool) and building its content in the
+    new window.
 
     Metrics are not reported on clients with low-resolution clocks.
   </summary>
@@ -4536,9 +4539,10 @@ Keep consistent with active providers. Doesn't need to include every provider in
   <owner>chrome-desktop-search@google.com</owner>
   <summary>
     Records what happened to a {WebUIType} popup parked in OmniboxPopupWebUIPool
-    with OmniboxWebUIPopupShareAcrossWindows: adopted by another window, or
-    dropped unused on another window's hide, last window close, memory pressure,
-    renderer process exit, or shutdown.
+    when its browser window closed with OmniboxWebUIPopupShareAcrossWindows
+    (park_on_close): adopted by another window, or dropped unused on another
+    window's hide, last window close, memory pressure, renderer process exit, or
+    shutdown.
   </summary>
   <token key="WebUIType" variants="OmniboxPopupWebUIType"/>
 </histogram>

@@ -35,14 +35,29 @@ class WebUIContentsWrapperT;
 // The pool of WebUI omnibox popups that a profile's browser windows share. It
 // tracks the hosts that share their popup, so that a window can take an
 // idle popup of the same kind from another window instead of loading a new
-// `WebContents`. Each popup in use stays owned by its window's host; detached
-// popups can also be parked here until another window adopts them. Used only
-// with `omnibox::kOmniboxWebUIPopupShareAcrossWindows`. Created by
+// `WebContents`. Each popup in use stays owned by its window's host; with
+// `omnibox::kOmniboxWebUIPopupShareParkOnClose`, a closing window's idle popup
+// can also be parked here until another window adopts it. Used only with
+// `omnibox::kOmniboxWebUIPopupShareAcrossWindows`. Created by
 // `OmniboxPopupWebUIPoolFactory`. With
 // `omnibox::kOmniboxWebUIPopupShareDropIdleOnMemoryPressure`, it destroys the
 // idle popups (attached and parked) under memory pressure.
 class OmniboxPopupWebUIPool : public KeyedService, public base::MemoryConsumer {
  public:
+  // Result of `TakeIdleWebUIContents()`.
+  struct TakenWebUIContents {
+    TakenWebUIContents();
+    TakenWebUIContents(
+        std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents,
+        bool from_parked);
+    TakenWebUIContents(TakenWebUIContents&&) noexcept;
+    TakenWebUIContents& operator=(TakenWebUIContents&&) noexcept;
+    ~TakenWebUIContents();
+
+    std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents;
+    bool from_parked = false;
+  };
+
   // Outcome of a popup parked in `OmniboxPopupWebUIPool`.
   // These values are persisted to logs. Entries should not be renumbered and
   // numeric values should never be reused.
@@ -85,9 +100,9 @@ class OmniboxPopupWebUIPool : public KeyedService, public base::MemoryConsumer {
   bool HasLoadingWebUIContent(const OmniboxPopupWebUIPoolHost& host) const;
 
   // Returns an idle popup of the same kind as `host`, preferring a parked popup
-  // in the pool before releasing one from another browser window, or returns
-  // null if there is none.
-  std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> TakeIdleWebUIContents(
+  // in the pool before releasing one from another browser window, or returns an
+  // empty result (`contents == nullptr`) if there is none.
+  TakenWebUIContents TakeIdleWebUIContents(
       const OmniboxPopupWebUIPoolHost& host);
 
   // Destroys any parked popup and any idle popups of the same kind as `host` in

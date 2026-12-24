@@ -11,6 +11,7 @@
 #include "base/memory_coordinator/test_memory_consumer_registry.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_client.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_host.h"
@@ -31,6 +32,10 @@ class EmptyFakePoolHost : public OmniboxPopupWebUIPoolHost {
   bool CanReleaseWebUIContents() override { return false; }
   std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> ReleaseWebUIContents()
       override {
+    return nullptr;
+  }
+  std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
+  ReleaseWebUIContentsForClose() override {
     return nullptr;
   }
   OmniboxPopupWebUIBaseContent* AdoptWebUIContents(
@@ -118,6 +123,12 @@ TEST_F(OmniboxPopupWebUIPoolTest,
       base::MemoryLimit::ModeratePressureThreshold()));
 }
 
+// Park-on-close defaults to off on ChromeOS and on elsewhere.
+TEST_F(OmniboxPopupWebUIPoolTest, ParkOnClosePlatformDefault) {
+  EXPECT_EQ(omnibox::kOmniboxWebUIPopupShareParkOnClose.Get(),
+            !BUILDFLAG(IS_CHROMEOS));
+}
+
 // `Shutdown()` unregisters the pool from memory pressure notifications.
 TEST_F(OmniboxPopupWebUIPoolTest, ShutdownUnregistersMemoryConsumer) {
   feature_list_.InitAndEnableFeatureWithParameters(
@@ -129,6 +140,15 @@ TEST_F(OmniboxPopupWebUIPoolTest, ShutdownUnregistersMemoryConsumer) {
 
   pool.Shutdown();
   EXPECT_EQ(memory_consumer_registry_.size(), 0u);
+}
+
+// Removing a host without content does not mark the holder as closed.
+TEST_F(OmniboxPopupWebUIPoolTest, RemoveEmptyHostDoesNotMarkHolderClosed) {
+  OmniboxPopupWebUIPool pool;
+  EmptyFakePoolHost host(OmniboxPopupState::kClassic);
+  pool.AddHost(&host);
+  pool.RemoveHost(&host, OmniboxPopupState::kClassic);
+  EXPECT_FALSE(pool.ConsumeHolderClosed(OmniboxPopupState::kClassic));
 }
 
 // `Shutdown()` clears registered hosts and clients so clients destroyed after

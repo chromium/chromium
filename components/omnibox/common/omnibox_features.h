@@ -164,6 +164,12 @@ inline constexpr base::FeatureParam<base::TimeDelta>
         &kOmniboxWebUIPopupShareAcrossWindows,
         "active_window_popup_idle_timeout",
         BUILDFLAG(IS_CHROMEOS) ? base::Seconds(60) : base::TimeDelta::Max()};
+// When true, a closing browser window's idle popup is parked in the profile's
+// pool for the next window instead of destroyed. Off by default on ChromeOS to
+// reclaim memory.
+inline constexpr base::FeatureParam<bool> kOmniboxWebUIPopupShareParkOnClose{
+    &kOmniboxWebUIPopupShareAcrossWindows, "park_on_close",
+    !BUILDFLAG(IS_CHROMEOS)};
 BASE_DECLARE_FEATURE(kOmniboxAimPopupRequireEligibility);
 BASE_DECLARE_FEATURE(kWebUISearchboxWithoutModelController);
 

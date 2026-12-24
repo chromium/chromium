@@ -166,12 +166,14 @@ class OmniboxPopupPresenterBase
   // one.
   std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> ReleaseWebUIContents()
       override;
+  std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
+  ReleaseWebUIContentsForClose() override;
 
-  // Returns whether `ReleaseWebUIContents()` may move the popup to another
-  // browser window now. Errs toward false: the popup must have loaded content,
-  // be hidden, hold no deactivation blocker or permission prompt, and its
-  // content must hold no work for this window; see
-  // `OmniboxPopupWebUIBaseContent::CanReleaseContentsWrapper()`.
+  // Returns whether `ReleaseWebUIContents()` or
+  // `ReleaseWebUIContentsForClose()` may move the popup now. Errs toward false:
+  // the popup must have loaded content, be hidden, hold no deactivation blocker
+  // or permission prompt, and its content must hold no work for this window;
+  // see `OmniboxPopupWebUIBaseContent::CanReleaseContentsWrapper()`.
   bool CanReleaseWebUIContents() override;
 
   // Returns the kind of popup that this presenter shares with the other
@@ -460,6 +462,11 @@ class OmniboxPopupPresenterBase
   // Set to true when a permission prompt is removed to prevent the omnibox
   // popup from closing due to activation loss while focus is being restored.
   bool is_handling_prompt_dismissal_ = false;
+
+  // Releases the loaded WebContents and removes the content view. Calls
+  // `OnWebUIContentsReleased()` only when `notify_delegate` is true.
+  std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
+  ReleaseWebUIContentsInternal(bool notify_delegate);
 
   void OnWidgetClosed(views::Widget::ClosedReason closed_reason);
 
