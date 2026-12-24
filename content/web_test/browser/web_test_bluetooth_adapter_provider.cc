@@ -34,7 +34,7 @@
 
 namespace {
 
-using ::base::test::RunOnceCallback;
+using ::base::test::RunOnceCallbackRepeatedly;
 using ::device::BluetoothAdapter;
 using ::device::BluetoothDevice;
 using ::device::BluetoothGattCharacteristic;
@@ -1365,7 +1365,7 @@ WebTestBluetoothAdapterProvider::GetBaseDevice(
           Invoke(device.get(), &MockBluetoothDevice::GetMockService));
 
   ON_CALL(*device, CreateGattConnection(_, _))
-      .WillByDefault(RunOnceCallback<0>(
+      .WillByDefault(RunOnceCallbackRepeatedly<0>(
           /*connection=*/nullptr, BluetoothDevice::ERROR_UNSUPPORTED_DEVICE));
 
   auto* device_ptr = device.get();
@@ -1448,7 +1448,8 @@ WebTestBluetoothAdapterProvider::GetUnconnectableDevice(
       GetBaseDevice(adapter, device_name, uuids, makeMACAddress(error_code)));
 
   ON_CALL(*device, CreateGattConnection(_, _))
-      .WillByDefault(RunOnceCallback<0>(/*connection=*/nullptr, error_code));
+      .WillByDefault(
+          RunOnceCallbackRepeatedly<0>(/*connection=*/nullptr, error_code));
 
   return device;
 }

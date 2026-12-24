@@ -50,7 +50,12 @@ TOKENS = [
         '.then(() => {',
     ],
     # Request Device Tokens
-    ['  requestDeviceWithTrustedClick(TRANSFORM_REQUEST_DEVICE_OPTIONS);'],
+    # Call navigator.bluetooth.requestDevice() directly for the unawaited token
+    # so it does not overlap callWithTrustedClick()'s synthetic button and shift
+    # a later queued click off target.
+    [
+        '  navigator.bluetooth.requestDevice(TRANSFORM_REQUEST_DEVICE_OPTIONS);',
+    ],
     [
         '  return requestDeviceWithTrustedClick(TRANSFORM_REQUEST_DEVICE_OPTIONS)',
         '      .then(result => { device = result; });',
