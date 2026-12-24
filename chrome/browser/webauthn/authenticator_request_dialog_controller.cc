@@ -1235,12 +1235,16 @@ void AuthenticatorRequestDialogController::OnRequestTimeout() {
 }
 
 void AuthenticatorRequestDialogController::OnActivatedKeyNotRegistered() {
-  CHECK(!is_request_complete(), base::NotFatalUntil::M163);
+  // TODO(crbug.com/597537850): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!is_request_complete());
   SetCurrentStep(Step::kKeyNotRegistered);
 }
 
 void AuthenticatorRequestDialogController::OnActivatedKeyAlreadyRegistered() {
-  CHECK(!is_request_complete(), base::NotFatalUntil::M163);
+  // TODO(crbug.com/597537850): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!is_request_complete());
   SetCurrentStep(Step::kKeyAlreadyRegistered);
 }
 
