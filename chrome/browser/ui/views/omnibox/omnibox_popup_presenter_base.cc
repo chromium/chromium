@@ -168,15 +168,6 @@ void OmniboxPopupPresenterBase::Show() {
     return;
   }
 
-  if (GetWebUIContent()) {
-    auto* permission_manager =
-        permissions::PermissionRequestManager::FromWebContents(
-            GetWebUIContent()->GetWebContents());
-    if (permission_manager && !permission_observation_.IsObserving()) {
-      permission_observation_.Observe(permission_manager);
-    }
-  }
-
   if (ShouldPreserveRequestedFocus()) {
     focus_requested_ = false;
   }
@@ -192,6 +183,18 @@ void OmniboxPopupPresenterBase::Show() {
     // `InsertVisualStateCallback()`, so that the callback is not dropped by
     // the graphics pipeline.
     content->ShowUI();
+    // Re-observe after `ShowUI()` in case crash recovery replaced the
+    // WebContents, which also destroys the old `PermissionRequestManager`.
+    content::WebContents* web_contents = content->GetWebContents();
+    Observe(web_contents);
+    if (permissions::PermissionRequestManager* permission_manager =
+            permissions::PermissionRequestManager::FromWebContents(
+                web_contents);
+        permission_manager &&
+        !permission_observation_.IsObservingSource(permission_manager)) {
+      permission_observation_.Reset();
+      permission_observation_.Observe(permission_manager);
+    }
 
     auto show_request_time = base::TimeTicks::Now();
     auto timeout = config_.defer_until_visual_state;

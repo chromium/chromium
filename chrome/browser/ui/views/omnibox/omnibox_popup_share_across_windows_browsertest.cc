@@ -1629,3 +1629,42 @@ IN_PROC_BROWSER_TEST_P(
       [&]() { return other_location_bar->IsFullWebUiOmniboxReady(); }));
   EXPECT_EQ(GetPopupContents(other_browser), contents);
 }
+
+// Recovering from a crashed popup in `Show()` re-observes the replacement
+// WebContents so `DidStopLoading()` wakes a waiting client in another window.
+IN_PROC_BROWSER_TEST_P(OmniboxPopupShareFullPopupAcrossWindowsBrowserTest,
+                       ShowCrashRecoveryReobservesWebContentsForWaitingClient) {
+  BrowserWindowInterface* other_browser = CreateBrowserWithSkippedFullPopup();
+  content::WebContents* crashed_contents = GetPopupContents(browser());
+  ASSERT_TRUE(crashed_contents);
+  ASSERT_FALSE(GetPopupContents(other_browser));
+
+  // Hold a release blocker across `CrashTab()`'s nested `RunLoop` so an
+  // X11/Wayland activation bounce on `other_browser` cannot steal
+  // `crashed_contents` before `Show()` recovers it.
+  {
+    base::ScopedClosureRunner release_blocker = BlockRelease(browser());
+    content::CrashTab(crashed_contents);
+  }
+  ASSERT_TRUE(crashed_contents->IsCrashed());
+  ASSERT_EQ(GetPopupContents(browser()), crashed_contents);
+  ASSERT_FALSE(GetPopupContents(other_browser));
+
+  // `Show()` calls `ShowUI()`, which replaces the crashed WebContents with a
+  // fresh loading one.
+  GetPopupHost(browser())->Show();
+  content::WebContents* recovered_contents = GetPopupContents(browser());
+  ASSERT_TRUE(recovered_contents);
+  ASSERT_NE(recovered_contents, crashed_contents);
+  ASSERT_TRUE(recovered_contents->IsLoading());
+
+  // `other_browser` queues a waiting request while `recovered_contents` loads.
+  // Re-observing `recovered_contents` ensures `DidStopLoading()` wakes it once
+  // the load finishes.
+  GetLocationBarView(other_browser)->OnOmniboxFocused();
+  ASSERT_FALSE(GetPopupContents(other_browser));
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return GetPopupContents(other_browser) != nullptr; }));
+  GetPopupHost(browser())->Hide();
+}
