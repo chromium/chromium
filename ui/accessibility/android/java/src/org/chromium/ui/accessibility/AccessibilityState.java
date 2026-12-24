@@ -375,6 +375,15 @@ public class AccessibilityState {
     }
 
     /**
+     * Returns whether {@link #initializeOnStartup(AccessibilityStateVisibilityManager)} has been
+     * called. This is a proxy for whether system accessibility settings are observed by the
+     * delegate.
+     */
+    public static boolean isInitialized() {
+        return getDelegate().isInitialized();
+    }
+
+    /**
      * Must be called on the UI thread. Prewarms accessibility extra state on a background thread.
      */
     public static void warmUp() {

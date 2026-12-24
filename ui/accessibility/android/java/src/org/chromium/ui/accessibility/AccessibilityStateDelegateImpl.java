@@ -870,7 +870,7 @@ class AccessibilityStateDelegateImpl
                 false,
                 mAccessibilityServicesObserver);
         contentResolver.registerContentObserver(
-                Settings.System.getUriFor(Settings.Secure.TOUCH_EXPLORATION_ENABLED),
+                Settings.Secure.getUriFor(Settings.Secure.TOUCH_EXPLORATION_ENABLED),
                 false,
                 mAccessibilityServicesObserver);
 
@@ -940,6 +940,11 @@ class AccessibilityStateDelegateImpl
         mVisibilityManager.setObserver(this);
 
         registerObserversOnUiThread();
+    }
+
+    @Override
+    public boolean isInitialized() {
+        return mVisibilityManager != null;
     }
 
     @Override
@@ -1074,6 +1079,7 @@ class AccessibilityStateDelegateImpl
         unregisterObserversOnUiThread();
         if (mVisibilityManager != null) {
             mVisibilityManager.setObserver(null);
+            mVisibilityManager = null;
         }
         mState = null;
         mServiceProperties = null;

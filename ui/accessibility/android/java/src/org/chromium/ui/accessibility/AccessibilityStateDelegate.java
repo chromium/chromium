@@ -134,6 +134,13 @@ interface AccessibilityStateDelegate {
     void initializeOnStartup(AccessibilityStateVisibilityManager visibilityManager);
 
     /**
+     * Returns whether {@link #initializeOnStartup(AccessibilityStateVisibilityManager)} has been
+     * called. This is a proxy for whether system accessibility settings are observed by the
+     * delegate.
+     */
+    boolean isInitialized();
+
+    /**
      * Must be called on the UI thread. Prewarms accessibility extra state on a background thread.
      */
     void warmUp();

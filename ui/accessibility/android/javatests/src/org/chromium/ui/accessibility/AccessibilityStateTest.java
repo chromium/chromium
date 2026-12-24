@@ -14,6 +14,7 @@ import android.content.res.Configuration;
 import android.os.Build;
 import android.provider.Settings;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
 
 import com.google.common.collect.ImmutableSet;
 
@@ -27,9 +28,11 @@ import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
+import org.robolectric.shadows.ShadowAccessibilityManager;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowSettings;
 
@@ -986,6 +989,66 @@ public class AccessibilityStateTest {
     @Test
     public void testPrefersBoldText_preAndroidS() {
         assertThat(AccessibilityState.prefersBoldText()).isFalse();
+    }
+
+    @Test
+    public void testIsInitialized() {
+        Activity mockActivity = Robolectric.buildActivity(Activity.class).create().get();
+        simulateActivityStateChange(
+                mockActivity, ActivityState.STARTED, ApplicationState.HAS_RUNNING_ACTIVITIES);
+
+        Assert.assertFalse(AccessibilityState.isInitialized());
+
+        initializeAccessibilityState();
+        Assert.assertTrue(AccessibilityState.isInitialized());
+
+        mDelegate.uninitializeForTesting();
+        RobolectricUtil.runAllBackgroundAndUi();
+        Assert.assertFalse(AccessibilityState.isInitialized());
+    }
+
+    @Test
+    public void testTouchExplorationEnabledObserver() {
+        Activity mockActivity = Robolectric.buildActivity(Activity.class).create().get();
+        simulateActivityStateChange(
+                mockActivity, ActivityState.STARTED, ApplicationState.HAS_RUNNING_ACTIVITIES);
+
+        // Start with a service that can request touch exploration, before touch exploration mode is
+        // active.
+        AccessibilityServiceInfo startingService =
+                new BuilderForTests()
+                        .setId(AccessibilityState.GOOGLE_TALKBACK_SERVICE_ID)
+                        .setCapabilities(
+                                AccessibilityServiceInfo.CAPABILITY_CAN_REQUEST_TOUCH_EXPLORATION)
+                        .build();
+        AccessibilityStateJUnitTestHelper.setEnabledAccessibilityServiceList(
+                mContext, List.of(startingService));
+        initializeAccessibilityState();
+        Assert.assertFalse(AccessibilityState.isTouchExplorationEnabled());
+
+        // Update only ShadowAccessibilityManager (without writing ENABLED_ACCESSIBILITY_SERVICES)
+        // so that only the Settings.Secure.TOUCH_EXPLORATION_ENABLED observer can trigger an
+        // update.
+        AccessibilityServiceInfo activeService =
+                new BuilderForTests()
+                        .setId(AccessibilityState.GOOGLE_TALKBACK_SERVICE_ID)
+                        .setCapabilities(
+                                AccessibilityServiceInfo.CAPABILITY_CAN_REQUEST_TOUCH_EXPLORATION)
+                        .setFlags(AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE)
+                        .build();
+        ShadowAccessibilityManager shadowManager =
+                Shadows.shadowOf(
+                        (AccessibilityManager)
+                                mContext.getSystemService(Context.ACCESSIBILITY_SERVICE));
+        shadowManager.setEnabledAccessibilityServiceList(List.of(activeService));
+        RobolectricUtil.runAllBackgroundAndUi();
+        Assert.assertFalse(AccessibilityState.isTouchExplorationEnabled());
+
+        Settings.Secure.putInt(
+                mContext.getContentResolver(), Settings.Secure.TOUCH_EXPLORATION_ENABLED, 1);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        Assert.assertTrue(AccessibilityState.isTouchExplorationEnabled());
     }
 
     private void startTestWithService(AccessibilityServiceInfo newService) {

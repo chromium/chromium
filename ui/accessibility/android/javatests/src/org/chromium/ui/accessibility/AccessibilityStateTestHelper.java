@@ -70,6 +70,10 @@ public class AccessibilityStateTestHelper {
         getOrCreateDelegateForTesting().setPrefersBoldText(enabled);
     }
 
+    public static void setIsInitializedForTesting(boolean initialized) {
+        getOrCreateDelegateForTesting().setIsInitialized(initialized);
+    }
+
     public static void setEventMaskForTesting(int eventMask) {
         FakeAccessibilityStateDelegate delegate = getOrCreateDelegateForTesting();
         delegate.setEventMask(eventMask);

@@ -24,6 +24,7 @@ public class FakeAccessibilityStateDelegate implements AccessibilityStateDelegat
     private boolean mIsKnownScreenReaderEnabled;
     private boolean mIsSamsungTalkBackEnabled;
     private boolean mPrefersBoldText;
+    private boolean mIsInitialized = true;
 
     private int mEventTypeMask;
     private String[] mAccessibilityServiceIds = new String[0];
@@ -218,6 +219,15 @@ public class FakeAccessibilityStateDelegate implements AccessibilityStateDelegat
 
     @Override
     public void initializeOnStartup(AccessibilityStateVisibilityManager visibilityManager) {}
+
+    @Override
+    public boolean isInitialized() {
+        return mIsInitialized;
+    }
+
+    public void setIsInitialized(boolean initialized) {
+        mIsInitialized = initialized;
+    }
 
     @Override
     public void warmUp() {}
