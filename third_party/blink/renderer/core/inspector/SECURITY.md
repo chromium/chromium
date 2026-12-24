@@ -1,6 +1,6 @@
 # Blink Renderer Inspector Security
 
-`//third_party/blink/renderer/core/inspector/` (along with `//third_party/blink/renderer/core/probe/` and Blink module inspector agents under `//third_party/blink/renderer/modules/`, excluding `*_test.cc`) runs in the sandboxed Renderer process and does not defend against compromise of its own renderer process. It inherits the [CDP Security Framework](/third_party/blink/public/devtools_protocol/SECURITY.md) and [Security for Agents](/docs/security/security-for-agents.md).
+`//third_party/blink/renderer/core/inspector/` (along with `//third_party/blink/renderer/core/probe/` and Blink module inspector agents under `//third_party/blink/renderer/modules/`, excluding `*_test.cc`) runs in the sandboxed Renderer process and does not defend against compromise of its own renderer process. It inherits the [CDP Security Framework](/third_party/blink/public/devtools_protocol/SECURITY.md), [Security for Agents](/docs/security/security-for-agents.md), and [Protecting Sensitive Form Field Values from Automated Agents](/docs/security/sensitive-field-values.md).
 
 ## Security Boundaries
 

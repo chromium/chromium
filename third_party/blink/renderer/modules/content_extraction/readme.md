@@ -62,7 +62,9 @@ size, emphasis, and color.
 * **Links (`AnchorData`):** The destination URL and the link's `rel` attribute.
 * **Forms (`FormInfo`, `FormControlData`):** Includes the form's name/ID and
 data for individual controls like field name, value, and type. Password field
-values are omitted unless the user has made them visible on the page.
+values (unless the user has made them visible on the page) and sensitive filled
+form control values are redacted; see
+[Protecting Sensitive Form Field Values from Automated Agents](/docs/security/sensitive-field-values.md).
 * **Interaction (`InteractionInfo`):** Describes the node's interactivity
 (e.g., clickable, editable, focusable).
 
