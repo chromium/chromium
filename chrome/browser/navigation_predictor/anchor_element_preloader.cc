@@ -4,8 +4,10 @@
 
 #include "chrome/browser/navigation_predictor/anchor_element_preloader.h"
 
+#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/metrics/histogram_functions.h"
+#include "chrome/browser/navigation_predictor/navigation_predictor_features.h"
 #include "chrome/browser/predictors/loading_predictor.h"
 #include "chrome/browser/predictors/loading_predictor_factory.h"
 #include "chrome/browser/preloading/chrome_preloading.h"
@@ -15,8 +17,12 @@
 #include "content/public/browser/preloading.h"
 #include "content/public/browser/preloading_data.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/storage_partition.h"
+#include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/isolation_info.h"
+#include "net/base/network_anonymization_key.h"
+#include "net/base/schemeful_site.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "third_party/blink/public/common/features.h"
@@ -115,9 +121,19 @@ void AnchorElementPreloader::MaybePreconnect(const GURL& target) {
   attempt->SetTriggeringOutcome(
       content::PreloadingTriggeringOutcome::kTriggeredButOutcomeUnknown);
 
-  auto network_anonymization_key =
-      render_frame_host_->GetIsolationInfoForSubresources()
-          .network_anonymization_key();
+  // Top-level navigations connect under the target site's same-site NAK,
+  // whereas subframes, embedded guests, and non-default storage partitions must
+  // stay scoped to the initiating frame's NAK (crbug.com/496093673).
+  net::NetworkAnonymizationKey network_anonymization_key =
+      (base::FeatureList::IsEnabled(
+           features::kAnchorElementPreconnectTargetNak) &&
+       render_frame_host_->IsInPrimaryMainFrame() &&
+       !render_frame_host_->GetParentOrOuterDocumentOrEmbedder() &&
+       render_frame_host_->GetStoragePartition()->GetConfig().is_default())
+          ? net::NetworkAnonymizationKey::CreateSameSite(
+                net::SchemefulSite(target))
+          : render_frame_host_->GetIsolationInfoForSubresources()
+                .network_anonymization_key();
   loading_predictor->PreconnectURLIfAllowed(
       target, /*allow_credentials=*/true, network_anonymization_key,
       render_frame_host_->GetNetworkRestrictionsID());

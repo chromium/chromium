@@ -8,6 +8,12 @@
 
 namespace features {
 
+// Uses the target site's same-site NetworkAnonymizationKey on pointerdown for
+// eligible primary main frames so cross-site top-level link navigations can
+// reuse the preconnected socket and DNS entry.
+BASE_FEATURE(kAnchorElementPreconnectTargetNak,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // This feature enables preemptive refreshes for device bound sessions
 // registered in the same site as the default search engine when the user is not
 // actively navigating.
