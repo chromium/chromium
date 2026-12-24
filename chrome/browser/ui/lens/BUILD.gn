@@ -610,6 +610,7 @@ if (!is_android) {
       "lens_query_flow_router_unittest.cc",
       "lens_search_controller_unittest.cc",
       "lens_searchbox_controller_unittest.cc",
+      "lens_string_utils_unittest.cc",
     ]
     deps = [
       ":backend_logic_impl",
@@ -618,6 +619,7 @@ if (!is_android) {
       "//base",
       "//base/i18n:language_tag",
       "//base/test:test_support",
+      "//chrome/app:branded_strings",
       "//chrome/browser:browser_process",
       "//chrome/browser/contextual_search",
       "//chrome/browser/contextual_tasks:test_support",

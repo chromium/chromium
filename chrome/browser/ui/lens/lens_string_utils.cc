@@ -12,7 +12,8 @@ namespace lens {
 
 int GetLensOverlayEntrypointLabelAltIds(bool is_context_menu) {
   if (base::FeatureList::IsEnabled(
-          contextual_tasks::kContextualTasksUpdatedEntryPoints)) {
+          contextual_tasks::kContextualTasksUpdatedEntryPoints) &&
+      contextual_tasks::kContextualTasksUseUpdatedLensEntrypointLabel.Get()) {
     return IDS_LENS_OVERLAY_TAB_ENTRYPOINT_LABEL_V2;
   }
   return is_context_menu ? IDS_LENS_OVERLAY_TAB_ENTRYPOINT_LABEL_CONTEXT_MENU

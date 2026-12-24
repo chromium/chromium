@@ -1106,6 +1106,11 @@ const base::FeatureParam<bool> kContextualTasksContextMenuSubmenu(
     "ContextualTasksContextMenuSubmenu",
     false);
 
+const base::FeatureParam<bool> kContextualTasksUseUpdatedLensEntrypointLabel(
+    &kContextualTasksUpdatedEntryPoints,
+    "ContextualTasksUseUpdatedLensEntrypointLabel",
+    true);
+
 // The URL parameter name to check for NLM mode.
 const base::FeatureParam<std::string> kContextualTasksNlmUrlParam{
     &kContextualTasksCustomNlmUi, "ContextualTasksNlmUrlParam", "ajid"};

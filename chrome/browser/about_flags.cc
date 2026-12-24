@@ -4579,24 +4579,35 @@ const FeatureEntry::FeatureParam
     kContextualTasksUpdatedEntryPointsSidePanelRouting[] = {
         {"ContextualTasksContextMenuShowAskGoogle", "true"},
         {"ContextualTasksContextMenuRouteAskGoogleToOmnibox", "false"},
-        {"ContextualTasksContextMenuSubmenu", "false"}};
+        {"ContextualTasksContextMenuSubmenu", "false"},
+        {"ContextualTasksUseUpdatedLensEntrypointLabel", "true"}};
 
 const FeatureEntry::FeatureParam
     kContextualTasksUpdatedEntryPointsVisualSelectionOnly[] = {
         {"ContextualTasksContextMenuShowAskGoogle", "false"},
         {"ContextualTasksContextMenuRouteAskGoogleToOmnibox", "false"},
-        {"ContextualTasksContextMenuSubmenu", "false"}};
+        {"ContextualTasksContextMenuSubmenu", "false"},
+        {"ContextualTasksUseUpdatedLensEntrypointLabel", "true"}};
 
 const FeatureEntry::FeatureParam
     kContextualTasksUpdatedEntryPointsOmniboxRouting[] = {
         {"ContextualTasksContextMenuShowAskGoogle", "true"},
         {"ContextualTasksContextMenuRouteAskGoogleToOmnibox", "true"},
-        {"ContextualTasksContextMenuSubmenu", "false"}};
+        {"ContextualTasksContextMenuSubmenu", "false"},
+        {"ContextualTasksUseUpdatedLensEntrypointLabel", "true"}};
 
 const FeatureEntry::FeatureParam kContextualTasksUpdatedEntryPointsSubmenu[] = {
     {"ContextualTasksContextMenuShowAskGoogle", "true"},
     {"ContextualTasksContextMenuRouteAskGoogleToOmnibox", "false"},
-    {"ContextualTasksContextMenuSubmenu", "true"}};
+    {"ContextualTasksContextMenuSubmenu", "true"},
+    {"ContextualTasksUseUpdatedLensEntrypointLabel", "true"}};
+
+const FeatureEntry::FeatureParam
+    kContextualTasksUpdatedEntryPointsVisualSelectionOnlyOldLabel[] = {
+        {"ContextualTasksContextMenuShowAskGoogle", "false"},
+        {"ContextualTasksContextMenuRouteAskGoogleToOmnibox", "false"},
+        {"ContextualTasksContextMenuSubmenu", "false"},
+        {"ContextualTasksUseUpdatedLensEntrypointLabel", "false"}};
 
 const FeatureEntry::FeatureVariation
     kContextualTasksUpdatedEntryPointsVariations[] = {
@@ -4606,7 +4617,10 @@ const FeatureEntry::FeatureVariation
          kContextualTasksUpdatedEntryPointsVisualSelectionOnly, nullptr},
         {"with omnibox routing",
          kContextualTasksUpdatedEntryPointsOmniboxRouting, nullptr},
-        {"with submenu", kContextualTasksUpdatedEntryPointsSubmenu, nullptr}};
+        {"with submenu", kContextualTasksUpdatedEntryPointsSubmenu, nullptr},
+        {"with visual selection only and old label",
+         kContextualTasksUpdatedEntryPointsVisualSelectionOnlyOldLabel,
+         nullptr}};
 
 const FeatureEntry::FeatureParam
     kContextualTasksEntryPointsWithForcedToolbarButton[] = {

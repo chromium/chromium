@@ -529,6 +529,12 @@ extern const base::FeatureParam<bool>
 // submenu.
 extern const base::FeatureParam<bool> kContextualTasksContextMenuSubmenu;
 
+// Controls whether Lens overlay entry points use the updated label
+// ("Search with Google Lens") when `kContextualTasksUpdatedEntryPoints` is
+// enabled.
+extern const base::FeatureParam<bool>
+    kContextualTasksUseUpdatedLensEntrypointLabel;
+
 // Whether the context menu is enabled for Nextbox.
 extern bool GetIsContextualTasksNextboxContextMenuEnabled();
 
