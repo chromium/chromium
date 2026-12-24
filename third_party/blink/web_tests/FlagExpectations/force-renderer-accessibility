@@ -97,7 +97,6 @@ crbug.com/485661982 external/wpt/html/browsers/history/the-location-interface/lo
 crbug.com/485657225 external/wpt/html/semantics/forms/form-submission-0/urlencoded2.window.html [ Failure Pass ]
 crbug.com/485657225 external/wpt/html/semantics/forms/the-select-element/customizable-select/select-events.optional.html [ Failure Pass ]
 crbug.com/485657225 external/wpt/html/semantics/links/following-hyperlinks/activation-behavior.window.html [ Failure Pass ]
-crbug.com/579038776 external/wpt/navigation-api/navigation-methods/traverseTo-target-made-current-by-earlier-traversal.html [ Failure Pass ]
 crbug.com/475029697 external/wpt/webrtc/RTCRtpParameters-codec.html [ Failure Pass ]
 
 # Flaky FedCM iframe tests

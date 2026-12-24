@@ -6132,10 +6132,37 @@ void NavigationControllerImpl::NavigateToNavigationApiKey(
   // TODO(crbug.com/40878000): Make sure that the right task ID is passed
   // when `navigation.traverseTo()` is called.
 
-  // We want to find the nearest matching entry that is contiguously
-  // same-instance and same-origin. Check back first, then forward.
+  // Stop if the current/pending entry already has `key` for `node`, so an
+  // adjacent entry with the same key that navigates another frame isn't
+  // matched.
+  int current_index = GetCurrentEntryIndex();
+  NavigationEntryImpl* pending_or_current_entry =
+      GetEntryAtIndex(current_index);
+  if (ShouldNavigateToEntryForNavigationApiKey(
+          current_entry, pending_or_current_entry->GetFrameEntry(node), key) ==
+      HistoryNavigationAction::kDifferentDocument) {
+    NavigationRequest* pending_request = node->navigation_request();
+    if (pending_request &&
+        NavigationTypeUtils::IsHistory(
+            pending_request->common_params().navigation_type) &&
+        pending_request->nav_entry_id() ==
+            pending_or_current_entry->GetUniqueID()) {
+      // Let `~NavigationRequest()` notify the renderer if this aborts before
+      // commit.
+      pending_request->set_pending_navigation_api_key(key);
+    } else {
+      // Safe if a commit for `key` is already in flight: associated-channel
+      // ordering ensures the commit settles `key` first, making this a no-op.
+      initiator_rfh->GetAssociatedLocalFrame()->TraverseCancelled(
+          key, blink::mojom::TraverseCancelledReason::kNotFound);
+    }
+    return;
+  }
+
+  // Find the nearest matching entry that is contiguously same-instance and
+  // same-origin. Check back first, then forward.
   // TODO(japhet): Link spec here once it exists.
-  for (int i = GetCurrentEntryIndex() - 1; i >= 0; i--) {
+  for (int i = current_index - 1; i >= 0; i--) {
     auto result = ShouldNavigateToEntryForNavigationApiKey(
         current_entry, GetEntryAtIndex(i)->GetFrameEntry(node), key);
     if (result == HistoryNavigationAction::kStopLooking) {
@@ -6147,7 +6174,7 @@ void NavigationControllerImpl::NavigateToNavigationApiKey(
       return;
     }
   }
-  for (int i = GetCurrentEntryIndex() + 1; i < GetEntryCount(); i++) {
+  for (int i = current_index + 1; i < GetEntryCount(); i++) {
     auto result = ShouldNavigateToEntryForNavigationApiKey(
         current_entry, GetEntryAtIndex(i)->GetFrameEntry(node), key);
     if (result == HistoryNavigationAction::kStopLooking) {

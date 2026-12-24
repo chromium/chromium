@@ -279,6 +279,11 @@ class CONTENT_EXPORT NavigationControllerImpl : public NavigationController {
   // FrameTreeNode, or if the FrameNavigationEntry doesn't match origin or site
   // instance.
   //
+  // If the current (or pending) entry already has |key| for |initiator_rfh|'s
+  // FrameTreeNode, returns early without traversing: the key is attached to
+  // that frame's pending history `NavigationRequest` for the entry if there is
+  // one, otherwise the renderer is sent `TraverseCancelled()`.
+  //
   // If no matching entry is found, the navigation is dropped. The renderer
   // should only send the navigation to the browser if it believes the entry is
   // in |entries_|, but it might be wrong (if the entry was dropped from

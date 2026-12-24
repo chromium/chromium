@@ -9,12 +9,16 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
+#include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -24,6 +28,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "content/browser/browser_url_handler_impl.h"
 #include "content/browser/renderer_host/frame_navigation_entry.h"
@@ -5024,6 +5029,143 @@ TEST_F(NavigationControllerTest, NavigateToNavigationApiKey_KeyForWrongFrame) {
       main_test_rfh(), /*soft_navigation_heuristics_task_id=*/std::nullopt,
       first_main_key, /*actual_navigation_start=*/base::TimeTicks::Now());
   EXPECT_TRUE(controller_impl().GetPendingEntry());
+}
+
+namespace {
+
+class FakeLocalFrameWithTraverseCancelled : public content::FakeLocalFrame {
+ public:
+  explicit FakeLocalFrameWithTraverseCancelled(RenderFrameHost* host) {
+    auto* test_host = static_cast<TestRenderFrameHost*>(host);
+    test_host->ResetLocalFrame();
+    Init(test_host->GetRemoteAssociatedInterfaces());
+  }
+
+  const std::vector<
+      std::pair<std::string, blink::mojom::TraverseCancelledReason>>&
+  cancelled_traversals() const {
+    return cancelled_traversals_;
+  }
+
+  void WaitForTraverseCancelled() {
+    if (!cancelled_traversals_.empty()) {
+      return;
+    }
+    base::RunLoop run_loop;
+    quit_closure_ = run_loop.QuitClosure();
+    run_loop.Run();
+  }
+
+  // FakeLocalFrame:
+  void TraverseCancelled(const std::string& navigation_api_key,
+                         blink::mojom::TraverseCancelledReason reason) final {
+    cancelled_traversals_.emplace_back(navigation_api_key, reason);
+    if (quit_closure_) {
+      std::move(quit_closure_).Run();
+    }
+  }
+
+ private:
+  std::vector<std::pair<std::string, blink::mojom::TraverseCancelledReason>>
+      cancelled_traversals_;
+  base::OnceClosure quit_closure_;
+};
+
+}  // namespace
+
+TEST_F(NavigationControllerTest,
+       NavigateToNavigationApiKey_TargetMadeCurrentByEarlierTraversal) {
+  const GURL kUrl1("http://google.com");
+  const GURL kUrl2("http://google.com/#a");
+  const GURL kSubframeUrl1("http://google.com/sub");
+  const GURL kSubframeUrl2("http://google.com/sub#1");
+
+  // Create 3 joint session history entries. The subframe's first navigation
+  // replaces its initial empty document, and the later ones are all
+  // same-document:
+  // 0: (top start [key=K], subframe /sub [key=S])
+  // 1: (top start [key=K], subframe /sub#1)
+  // 2: (top #a,            subframe /sub#1)
+  NavigationSimulator::NavigateAndCommitFromDocument(kUrl1, main_test_rfh());
+  TestRenderFrameHost* subframe = main_test_rfh()->AppendChild("subframe");
+  NavigationSimulator::NavigateAndCommitFromDocument(kSubframeUrl1, subframe);
+  FrameTreeNode* subframe_node = subframe->frame_tree_node();
+  NavigationEntryImpl* entry = controller_impl().GetLastCommittedEntry();
+  std::string start_key =
+      entry->GetFrameEntry(root_ftn())->navigation_api_key();
+  std::string subframe_start_key =
+      entry->GetFrameEntry(subframe_node)->navigation_api_key();
+  NavigationSimulator::CreateRendererInitiated(kSubframeUrl2, subframe)
+      ->CommitSameDocument();
+  NavigationSimulator::CreateRendererInitiated(kUrl2, main_test_rfh())
+      ->CommitSameDocument();
+  ASSERT_EQ(3, controller_impl().GetEntryCount());
+  ASSERT_EQ(2, controller_impl().GetLastCommittedEntryIndex());
+
+  // A main-frame traversal to entry 0 navigates both frames. With a `navigate`
+  // handler in the main frame, the subframe's same-document
+  // `NavigationRequest` is deferred until the main frame's commit finishes.
+  main_test_rfh()->NavigateEventHandlerPresenceChanged(true);
+  controller_impl().GoToOffsetFromRenderer(
+      -2, main_test_rfh(), /*soft_navigation_heuristics_task_id=*/std::nullopt,
+      /*actual_navigation_start=*/base::TimeTicks::Now());
+  ASSERT_EQ(0, controller_impl().GetPendingEntryIndex());
+  NavigationRequest* subframe_request = subframe_node->navigation_request();
+  ASSERT_TRUE(subframe_request);
+  std::optional<base::UnguessableToken> main_frame_token =
+      subframe_request->main_frame_same_document_history_token();
+  ASSERT_TRUE(main_frame_token);
+
+  // The subframe asks for `subframe_start_key`, which the pending entry
+  // already has. Instead of traversing again, the key is attached to the
+  // deferred request.
+  FakeLocalFrameWithTraverseCancelled subframe_local_frame(subframe);
+  controller_impl().NavigateToNavigationApiKey(
+      subframe, /*soft_navigation_heuristics_task_id=*/std::nullopt,
+      subframe_start_key, /*actual_navigation_start=*/base::TimeTicks::Now());
+  EXPECT_EQ(0, controller_impl().GetPendingEntryIndex());
+  EXPECT_EQ(subframe_request, subframe_node->navigation_request());
+
+  // The main frame's `navigate` handler cancels the traversal, which cancels
+  // the deferred subframe request and rejects with `kAbortedBeforeCommit`.
+  main_test_rfh()->SimulateOnSameDocumentCommitProcessed(
+      *main_frame_token, /*should_replace_current_entry=*/false,
+      blink::mojom::CommitResult::Aborted);
+  subframe_local_frame.WaitForTraverseCancelled();
+  EXPECT_THAT(
+      subframe_local_frame.cancelled_traversals(),
+      testing::ElementsAre(testing::Pair(
+          subframe_start_key,
+          blink::mojom::TraverseCancelledReason::kAbortedBeforeCommit)));
+  EXPECT_FALSE(subframe_node->navigation_request());
+  controller_impl().DiscardNonCommittedEntries();
+  main_test_rfh()->NavigateEventHandlerPresenceChanged(false);
+  ASSERT_EQ(2, controller_impl().GetLastCommittedEntryIndex());
+
+  // A same-document traversal back to entry 1 sends its commit right away, so
+  // the main frame has no unsent `NavigationRequest` while entry 1 is pending.
+  controller_impl().GoToOffsetFromRenderer(
+      -1, main_test_rfh(), /*soft_navigation_heuristics_task_id=*/std::nullopt,
+      /*actual_navigation_start=*/base::TimeTicks::Now());
+  ASSERT_EQ(1, controller_impl().GetPendingEntryIndex());
+  ASSERT_FALSE(root_ftn()->navigation_request());
+
+  // Asking for `start_key` must not traverse to entry 0, which also has
+  // `start_key` but would take the subframe back. `kNotFound` is sent
+  // instead, which the renderer ignores when the in-flight commit settles
+  // `start_key`.
+  FakeLocalFrameWithTraverseCancelled main_local_frame(main_test_rfh());
+  controller_impl().NavigateToNavigationApiKey(
+      main_test_rfh(), /*soft_navigation_heuristics_task_id=*/std::nullopt,
+      start_key, /*actual_navigation_start=*/base::TimeTicks::Now());
+  main_local_frame.WaitForTraverseCancelled();
+  EXPECT_THAT(
+      main_local_frame.cancelled_traversals(),
+      testing::ElementsAre(testing::Pair(
+          start_key, blink::mojom::TraverseCancelledReason::kNotFound)));
+  EXPECT_EQ(1, controller_impl().GetPendingEntryIndex());
+  EXPECT_FALSE(subframe_node->navigation_request());
+  EXPECT_EQ(kSubframeUrl2, subframe->GetLastCommittedURL());
 }
 
 class FakeLocalFrameWithDisposedEntries : public content::FakeLocalFrame {
