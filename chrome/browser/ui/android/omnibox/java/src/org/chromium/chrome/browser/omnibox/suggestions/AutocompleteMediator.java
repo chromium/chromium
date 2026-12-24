@@ -2023,6 +2023,8 @@ class AutocompleteMediator
                                     .setOpenInNewTab(openInNewTab)
                                     .setOpenInNewWindow(openInNewWindow)
                                     .setOpenInBackground(openInBackground)
+                                    .setNavigationInitiator(
+                                            ChromeNavigationInitiator.OMNIBOX_AI_MODE)
                                     .build());
                     mHandler.post(this::finishInteraction);
                 };

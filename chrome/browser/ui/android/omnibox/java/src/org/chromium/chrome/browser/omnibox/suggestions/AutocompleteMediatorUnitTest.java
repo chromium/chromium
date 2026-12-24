@@ -2801,7 +2801,11 @@ public class AutocompleteMediatorUnitTest {
         mMediator.loadTypedOmniboxText(TEST_EVENT_TIME, NavigationTarget.CURRENT_TAB);
 
         verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
-        assertEquals(mOmniboxLoadUrlParamsCaptor.getValue().url, JUnitTestGURLs.BLUE_2.getSpec());
+        assertEquals(JUnitTestGURLs.BLUE_2.getSpec(), mOmniboxLoadUrlParamsCaptor.getValue().url);
+        assertEquals(PageTransition.TYPED, mOmniboxLoadUrlParamsCaptor.getValue().transitionType);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_AI_MODE),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
     }
 
     @Test
