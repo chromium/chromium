@@ -1,0 +1,20 @@
+Tests that DevTools and the console are told why input that does not match a WebMCP tool's inputSchema was rejected.
+
+--- Invoking set_volume with {"volume":150,"muted":true} ---
+toolResponded: {
+    errorText : Input arguments do not match the tool's inputSchema: (root) must NOT have additional property 'muted'; /volume must be <= 100
+    invocationId : <string 0>
+    status : Error
+}
+Console messages: ["javascript warning: WebMCP: The tool \"set_volume\" was not executed, because its input does not match its inputSchema: (root) must NOT have additional property 'muted'; /volume must be <= 100"]
+toolactivated events: 0
+
+--- Invoking set_volume with {"volume":50} ---
+toolResponded: {
+    invocationId : <string 1>
+    output : Volume set to 50
+    status : Completed
+}
+Console messages: []
+toolactivated events: 1
+

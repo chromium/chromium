@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>WebMCP: tool input is validated against the tool's inputSchema</title>
+<link rel="author" href="mailto:dom@chromium.org">
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/issues/92">
+<link rel="help" href="https://github.com/webmachinelearning/webmcp/pull/375">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+let toolCount = 0;
+
+// Registers a tool with `naturalLanguageProperties`, whose `inputSchema` is
+// `inputSchema`, and returns it as seen by `getTools()`, along with the inputs
+// that its `execute` callback receives.
+async function registerTool(t, inputSchema) {
+  const name = `tool_${toolCount++}`;
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  const inputs = [];
+  await window.toolManager.registerTool({
+    name,
+    execute: input => {
+      inputs.push(input);
+      return 'executed';
+    },
+    naturalLanguageProperties: {
+      description: 'records its input',
+      inputSchema,
+      outputSchema: {},
+    },
+    signal: controller.signal,
+  });
+  const tool = (await document.modelContext.getTools())
+      .find(tool => tool.name === name);
+  return {tool, inputs};
+}
+
+// Executes a tool registered with `inputSchema` with `input`, and checks that
+// the tool only executes if `input` is valid.
+function testInput(description, inputSchema, input, valid) {
+  promise_test(async t => {
+    const {tool, inputs} = await registerTool(t, inputSchema);
+    const activations = [];
+    const listener = e => activations.push(e.toolName);
+    window.toolManager.addEventListener('toolactivated', listener);
+    t.add_cleanup(() => {
+      window.toolManager.removeEventListener('toolactivated', listener);
+    });
+
+    const promise = document.modelContext.executeTool(tool, input);
+    if (valid) {
+      assert_equals(await promise, 'executed');
+      assert_equals(inputs.length, 1, 'execute is called once');
+      assert_equals(JSON.stringify(inputs[0]), JSON.stringify(input),
+          'execute receives the input');
+      assert_array_equals(activations, [tool.name], 'toolactivated fires');
+    } else {
+      await promise_rejects_dom(t, 'DataError', promise);
+      assert_equals(inputs.length, 0, 'execute is not called');
+      assert_array_equals(activations, [], 'toolactivated does not fire');
+    }
+  }, `${description}: ${JSON.stringify(input)} is ${valid ? 'valid' : 'invalid'}`);
+}
+
+// Like `testInput()`, for the schema of a single property, "value".
+function testValue(description, schema, value, valid) {
+  testInput(description, {type: 'object', properties: {value: schema}},
+            {value}, valid);
+}
+
+// Tool input must be an object, which arrays are not in JSON Schema.
+testInput('root', {type: 'object'}, {}, true);
+testInput('root', {type: 'object'}, [], false);
+
+// Property names are just strings: the empty string and "__proto__" are
+// ordinary own properties of the input.
+testInput('empty property name', {type: 'object', properties: {'': {type: 'string'}}},
+          {'': 'a'}, true);
+testInput('empty property name', {type: 'object', properties: {'': {type: 'string'}}},
+          {'': 1}, false);
+// (In an object literal, `__proto__` would set the prototype, so the schema
+// and the inputs come from JSON.parse().)
+const kProtoSchema =
+    JSON.parse('{"type": "object", "properties": {"__proto__": {"type": "string"}}}');
+testInput('__proto__ property', kProtoSchema, JSON.parse('{"__proto__": "a"}'),
+          true);
+testInput('__proto__ property', kProtoSchema, JSON.parse('{"__proto__": 1}'),
+          false);
+
+// "type". Numbers with a zero fractional part are integers.
+testValue('integer', {type: 'integer'}, 1, true);
+testValue('integer', {type: 'integer'}, 1e300, true);
+testValue('integer', {type: 'integer'}, 1.5, false);
+testValue('integer', {type: 'integer'}, '1', false);
+testValue('number', {type: 'number'}, 1.5, true);
+testValue('number', {type: 'number'}, null, false);
+testValue('string', {type: 'string'}, 'a', true);
+testValue('string', {type: 'string'}, 1, false);
+testValue('boolean', {type: 'boolean'}, false, true);
+testValue('boolean', {type: 'boolean'}, 0, false);
+testValue('null', {type: 'null'}, null, true);
+testValue('null', {type: 'null'}, 0, false);
+testValue('array', {type: 'array'}, [], true);
+testValue('array', {type: 'array'}, {}, false);
+testValue('object', {type: 'object'}, {}, true);
+testValue('object', {type: 'object'}, [], false);
+testValue('type array', {type: ['string', 'null']}, null, true);
+testValue('type array', {type: ['string', 'null']}, 'a', true);
+testValue('type array', {type: ['string', 'null']}, 1, false);
+
+// "enum" and "const" compare values deeply, compare numbers by value, and
+// ignore the order of object properties.
+const kEnum = {enum: ['a', 1, null, {b: [1]}]};
+testValue('enum', kEnum, 'a', true);
+testValue('enum', kEnum, 1, true);
+testValue('enum', kEnum, null, true);
+testValue('enum', kEnum, {b: [1]}, true);
+testValue('enum', kEnum, {b: [2]}, false);
+testValue('enum', kEnum, 'b', false);
+testValue('enum', kEnum, true, false);
+const kConst = {const: {a: 1, b: [true]}};
+testValue('const', kConst, {b: [true], a: 1}, true);
+testValue('const', kConst, {a: 1}, false);
+testValue('const', kConst, {a: 1, b: [true], c: 0}, false);
+
+// "properties", "required", and "additionalProperties".
+const kProperties = {
+  type: 'object',
+  properties: {a: {type: 'string'}, b: false},
+  required: ['a'],
+};
+testInput('properties', kProperties, {a: 'x'}, true);
+testInput('properties', kProperties, {a: 1}, false);
+testInput('properties', kProperties, {a: 'x', b: 1}, false);
+testInput('required', kProperties, {}, false);
+testInput('required', kProperties, {c: 1}, false);
+testInput('additional properties are allowed by default', kProperties,
+          {a: 'x', c: 1}, true);
+testInput('additionalProperties', {
+  type: 'object',
+  properties: {a: {}},
+  additionalProperties: false,
+}, {a: 1, c: 1}, false);
+testInput('additionalProperties', {
+  type: 'object',
+  additionalProperties: {type: 'number'},
+}, {c: 1}, true);
+testInput('additionalProperties', {
+  type: 'object',
+  additionalProperties: {type: 'number'},
+}, {c: 'x'}, false);
+// "default" is only an annotation: it is not applied to the input.
+testInput('default', {
+  type: 'object',
+  properties: {a: {type: 'string', default: 'x'}},
+  required: ['a'],
+}, {}, false);
+
+// "items", "minItems", and "maxItems".
+testValue('items', {type: 'array', items: {type: 'number'}}, [1, 2], true);
+testValue('items', {type: 'array', items: {type: 'number'}}, [1, '2'], false);
+testValue('items', {items: false}, [], true);
+testValue('items', {items: false}, [1], false);
+testValue('minItems', {minItems: 1}, [1], true);
+testValue('minItems', {minItems: 1}, [], false);
+testValue('maxItems', {maxItems: 1}, [1], true);
+testValue('maxItems', {maxItems: 1}, [1, 2], false);
+
+// "minLength" and "maxLength" count code points, not UTF-16 code units, and
+// count an unpaired surrogate as one code point.
+testValue('maxLength', {maxLength: 1}, '\u{1F600}', true);
+testValue('maxLength', {maxLength: 1}, '\ud800', true);
+testValue('maxLength', {maxLength: 1}, 'ab', false);
+testValue('minLength', {minLength: 2}, 'ab', true);
+testValue('minLength', {minLength: 2}, '\u{1F600}', false);
+
+// Unpaired surrogates in input survive to validation. (Schemas can't contain
+// them; see tool-manager-register-tool.tentative.https.html.)
+testValue('enum', {enum: ['\u{1F600}']}, '\ud83d', false);
+testValue('pattern', {pattern: '^.$'}, '\ud800', true);
+
+// "pattern" is an ECMAScript regular expression with the "u" flag, which is
+// not implicitly anchored.
+testValue('pattern', {pattern: '^[a-z]+$'}, 'abc', true);
+testValue('pattern', {pattern: '^[a-z]+$'}, 'abc1', false);
+testValue('unanchored pattern', {pattern: 'b'}, 'abc', true);
+testValue('pattern', {pattern: '^.$'}, '\u{1F600}', true);
+testValue('pattern', {pattern: '^\\p{L}+$'}, 'h\u00e9llo', true);
+testValue('pattern', {pattern: '^\\p{L}+$'}, 'hello!', false);
+// The empty string is a string like any other.
+testValue('pattern', {pattern: '^$'}, '', true);
+testValue('pattern', {pattern: '.'}, '', false);
+
+// "minimum", "maximum", "exclusiveMinimum", and "exclusiveMaximum".
+testValue('minimum', {minimum: 1}, 1, true);
+testValue('minimum', {minimum: 1}, 0.5, false);
+testValue('maximum', {maximum: 1}, 1, true);
+testValue('maximum', {maximum: 1}, 1.5, false);
+testValue('exclusiveMinimum', {exclusiveMinimum: 1}, 1.5, true);
+testValue('exclusiveMinimum', {exclusiveMinimum: 1}, 1, false);
+testValue('exclusiveMaximum', {exclusiveMaximum: 1}, 0.5, true);
+testValue('exclusiveMaximum', {exclusiveMaximum: 1}, 1, false);
+
+// "multipleOf": a value is a multiple if dividing it by "multipleOf" gives an
+// integer. Cases from https://github.com/json-schema-org/JSON-Schema-Test-Suite.
+testValue('multipleOf', {multipleOf: 2}, 10, true);
+testValue('multipleOf', {multipleOf: 2}, 7, false);
+testValue('multipleOf', {multipleOf: 1.5}, 4.5, true);
+testValue('multipleOf', {multipleOf: 1.5}, 35, false);
+testValue('multipleOf', {multipleOf: 0.0001}, 0.0075, true);
+testValue('multipleOf', {multipleOf: 0.0001}, 0.00751, false);
+testValue('multipleOf', {type: 'integer', multipleOf: 1e-8}, 12391239123,
+          true);
+testValue('multipleOf', {type: 'integer', multipleOf: 0.123456789}, 1e308,
+          false);
+
+// "multipleOf" divides the decimals that `Number.prototype.toString()` gives
+// the value and the divisor, exactly. Dividing their doubles instead would
+// reject many multiples of decimal fractions, which most doubles only
+// approximate: e.g., 19.99 / 0.01 is 1998.9999999999998 in doubles.
+for (const value of [19.99, 0.07, 0.52, 4.35, -19.99, 0, 1e21]) {
+  testValue('multipleOf 0.01', {multipleOf: 0.01}, value, true);
+}
+for (const value of [19.991, 0.075, 1e-7]) {
+  testValue('multipleOf 0.01', {multipleOf: 0.01}, value, false);
+}
+testValue('multipleOf 0.1', {multipleOf: 0.1}, 0.3, true);
+testValue('multipleOf 0.1', {multipleOf: 0.1}, 0.35, false);
+testValue('multipleOf 0.05', {multipleOf: 0.05}, 4.35, true);
+testValue('multipleOf 1e-8', {multipleOf: 1e-8}, 1e-7, true);
+testValue('multipleOf 1e-7', {multipleOf: 1e-7}, 1.5e-7, false);
+testValue('multipleOf 1e300', {multipleOf: 1e300}, 3e300, true);
+testValue('multipleOf 0.5', {multipleOf: 0.5}, 0.25, false);
+
+// Keywords that apply to one type ignore values of other types.
+testValue('minLength ignores numbers', {minLength: 3}, 42, true);
+testValue('minimum ignores strings', {minimum: 5}, 'a', true);
+testValue('required ignores arrays', {required: ['a']}, [], true);
+testValue('items ignores strings', {items: false}, 'abc', true);
+
+// "allOf", "anyOf", "oneOf", and "not".
+const kAllOf = {allOf: [{minimum: 1}, {maximum: 3}]};
+testValue('allOf', kAllOf, 2, true);
+testValue('allOf', kAllOf, 4, false);
+const kAnyOf = {anyOf: [{type: 'string'}, {type: 'number'}]};
+testValue('anyOf', kAnyOf, 1, true);
+testValue('anyOf', kAnyOf, null, false);
+const kOneOf = {oneOf: [{type: 'integer'}, {minimum: 2}]};
+testValue('oneOf', kOneOf, 1, true);
+testValue('oneOf', kOneOf, 2.5, true);
+testValue('oneOf', kOneOf, 3, false);
+testValue('oneOf', kOneOf, 1.5, false);
+testValue('not', {not: {type: 'string'}}, 1, true);
+testValue('not', {not: {type: 'string'}}, 'a', false);
+
+// "format" is only an annotation.
+testValue('format', {type: 'string', format: 'email'}, 'not an email', true);
+
+// Errors deep in the input are found.
+const kPassengers = {
+  type: 'object',
+  properties: {
+    passengers: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {age: {type: 'integer', minimum: 0}},
+        required: ['age'],
+      },
+    },
+  },
+};
+testInput('nested', kPassengers, {passengers: [{age: 30}, {age: 2}]}, true);
+testInput('nested', kPassengers, {passengers: [{age: 30}, {age: -1}]}, false);
+
+promise_test(async t => {
+  const {tool, inputs} = await registerTool(t, {
+    type: 'object',
+    required: ['a'],
+  });
+  // Reading from the input object, rather than from its own properties, would
+  // find this inherited, required property, and run its getter.
+  let getterCalls = 0;
+  Object.defineProperty(Object.prototype, 'a', {
+    get() {
+      getterCalls++;
+      return 1;
+    },
+    configurable: true,
+  });
+  t.add_cleanup(() => {
+    delete Object.prototype.a;
+  });
+
+  await promise_rejects_dom(t, 'DataError',
+                            document.modelContext.executeTool(tool, {}));
+  assert_equals(inputs.length, 0, 'execute is not called');
+  assert_equals(getterCalls, 0, 'the inherited getter is not run');
+}, 'Input validation ignores properties that the input inherits');
+</script>

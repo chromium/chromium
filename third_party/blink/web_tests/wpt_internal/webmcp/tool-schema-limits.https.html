@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: Chromium's limits on tool schemas and tool input</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+// These limits are implementation-defined until the WebMCP specification
+// defines them. They match the constants in
+// third_party/blink/renderer/core/script_tools/tool_schema.cc.
+const kMaxSchemaDepth = 64;
+const kMaxSchemaNodes = 5000;
+const kMaxValueDepth = 256;
+const kMaxPatternEvaluations = 1000;
+
+let toolCount = 0;
+
+// Registers a tool with `naturalLanguageProperties` (whose `inputSchema` is
+// validated) containing `schemas`, an `inputSchema` that defaults to a schema
+// allowing any input. The tool's `execute` callback records its inputs.
+async function registerTool(t, schemas) {
+  const name = `tool_${toolCount++}`;
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  const inputs = [];
+  await window.toolManager.registerTool({
+    name,
+    execute: input => {
+      inputs.push(input);
+      return 'executed';
+    },
+    naturalLanguageProperties: {
+      description: 'records its input',
+      inputSchema: {type: 'object'},
+      outputSchema: {},
+      ...schemas,
+    },
+    signal: controller.signal,
+  });
+  const tool = (await document.modelContext.getTools())
+      .find(tool => tool.name === name);
+  return {tool, inputs};
+}
+
+// Returns a schema whose subschemas nest `depth` deep.
+function nestedSchema(depth) {
+  let schema = {};
+  for (let i = 0; i < depth; ++i) {
+    schema = {not: schema};
+  }
+  return schema;
+}
+
+// Returns an object nested `depth` deep.
+function nestedValue(depth) {
+  let value = 0;
+  for (let i = 0; i < depth; ++i) {
+    value = {a: value};
+  }
+  return value;
+}
+
+promise_test(async t => {
+  // The root schema, which must have "type": "object", is the first level.
+  const inputSchema = depth => ({type: 'object', not: nestedSchema(depth - 1)});
+  await registerTool(t, {inputSchema: inputSchema(kMaxSchemaDepth)});
+  await promise_rejects_js(t, TypeError, registerTool(t, {
+    inputSchema: inputSchema(kMaxSchemaDepth + 1),
+  }));
+}, 'Subschemas may only nest so deep');
+
+promise_test(async t => {
+  // The root schema, plus a subschema for each element of "anyOf".
+  const anyOf = n => ({type: 'object', anyOf: new Array(n).fill(true)});
+  await registerTool(t, {inputSchema: anyOf(kMaxSchemaNodes - 1)});
+  await promise_rejects_js(t, TypeError, registerTool(t, {
+    inputSchema: anyOf(kMaxSchemaNodes),
+  }));
+}, 'Schemas may only have so many subschemas');
+
+promise_test(async t => {
+  // The root schema is the first level of the data too.
+  const inputSchema = depth => ({type: 'object', const: nestedValue(depth)});
+  await registerTool(t, {inputSchema: inputSchema(kMaxValueDepth - 1)});
+  await promise_rejects_js(t, TypeError, registerTool(t, {
+    inputSchema: inputSchema(kMaxValueDepth),
+  }));
+}, 'Data in schemas may only nest so deep');
+
+promise_test(async t => {
+  const {tool, inputs} = await registerTool(t, {inputSchema: {type: 'object'}});
+  assert_equals(
+      await document.modelContext.executeTool(tool, nestedValue(kMaxValueDepth)),
+      'executed');
+  await promise_rejects_dom(t, 'DataError', document.modelContext.executeTool(
+      tool, nestedValue(kMaxValueDepth + 1)));
+  assert_equals(inputs.length, 1, 'execute is only called for valid input');
+}, 'Input may only nest so deep');
+
+promise_test(async t => {
+  const {tool, inputs} = await registerTool(t, {
+    inputSchema: {
+      type: 'object',
+      properties: {list: {type: 'array', items: {pattern: '^a$'}}},
+    },
+  });
+  const list = n => ({list: new Array(n).fill('a')});
+  assert_equals(
+      await document.modelContext.executeTool(tool, list(kMaxPatternEvaluations)),
+      'executed');
+  await promise_rejects_dom(t, 'DataError', document.modelContext.executeTool(
+      tool, list(kMaxPatternEvaluations + 1)));
+  assert_equals(inputs.length, 1, 'execute is only called for valid input');
+}, '"pattern" may only be evaluated so many times per input');
+
+// Input whose validation runs out of "pattern" evaluations is invalid, even if
+// the pattern that wasn't evaluated would only have mattered under "not" or
+// "oneOf", where counting it as not matching would make the input valid.
+const kPatternBudgetSchemas = [
+  ['under "not"', {type: 'string', not: {pattern: 'rm -rf'}}],
+  ['under "oneOf"', {oneOf: [{type: 'string'}, {pattern: 'rm -rf'}]}],
+];
+
+for (const [description, cmdSchema] of kPatternBudgetSchemas) {
+  promise_test(async t => {
+    const {tool, inputs} = await registerTool(t, {
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tags: {type: 'array', items: {type: 'string', pattern: '^[a-z]+$'}},
+          cmd: cmdSchema,
+        },
+      },
+    });
+    // "tags" uses up one evaluation per tag, before "cmd" is checked.
+    const input = (tags, cmd) => ({tags: new Array(tags).fill('a'), cmd});
+    assert_equals(
+        await document.modelContext.executeTool(
+            tool, input(kMaxPatternEvaluations - 1, 'ls')),
+        'executed');
+    await promise_rejects_dom(t, 'DataError', document.modelContext.executeTool(
+        tool, input(0, 'rm -rf /')));
+    await promise_rejects_dom(t, 'DataError', document.modelContext.executeTool(
+        tool, input(kMaxPatternEvaluations, 'rm -rf /')));
+    assert_equals(inputs.length, 1, 'execute is only called for valid input');
+  }, `Running out of "pattern" evaluations fails validation, even ${description}`);
+}
+
+promise_test(async t => {
+  // Without a limit on backtracking, matching this pattern against this input
+  // would take far longer than the test timeout.
+  const {tool, inputs} = await registerTool(t, {
+    inputSchema: {
+      type: 'object',
+      properties: {text: {pattern: '^(a+)+$'}},
+    },
+  });
+  await promise_rejects_dom(t, 'DataError', document.modelContext.executeTool(
+      tool, {text: 'a'.repeat(40) + '!'}));
+  assert_equals(inputs.length, 0, 'execute is not called');
+}, '"pattern" evaluation is bounded');
+</script>

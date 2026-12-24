@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>WebMCP: a "pattern" that exceeds the backtrack limit fails validation</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+// Chromium evaluates "pattern" with a limit on backtracking, so that a pattern
+// can't hang the page. Like Chromium's other limits on validation (see
+// tool-schema-limits.https.html), exceeding it should make input invalid. But
+// V8 reports a pattern that exceeds the limit as not matching, which under
+// "not" makes the input valid, so this test fails until V8 reports it
+// differently. See https://crbug.com/548055072.
+promise_test(async t => {
+  const name = 'backtracking_tool';
+  const controller = new AbortController();
+  t.add_cleanup(() => controller.abort());
+  const inputs = [];
+  await window.toolManager.registerTool({
+    name,
+    execute: input => {
+      inputs.push(input);
+      return 'executed';
+    },
+    naturalLanguageProperties: {
+      description: 'records its input',
+      inputSchema: {
+        type: 'object',
+        properties: {text: {type: 'string', not: {pattern: '(a+)+b|rm -rf'}}},
+      },
+      outputSchema: {},
+    },
+    signal: controller.signal,
+  });
+  const tool = (await document.modelContext.getTools())
+      .find(tool => tool.name === name);
+
+  await promise_rejects_dom(t, 'DataError', document.modelContext.executeTool(
+      tool, {text: 'rm -rf /'}));
+  // Before "rm -rf", the "(a+)+b" alternative backtracks exponentially over
+  // the a's, past the limit.
+  await promise_rejects_dom(t, 'DataError', document.modelContext.executeTool(
+      tool, {text: 'a'.repeat(30) + ' rm -rf /'}));
+  assert_equals(inputs.length, 0, 'execute is not called');
+}, 'A "pattern" that exceeds the backtrack limit fails validation, even ' +
+   'under "not"');
+</script>
