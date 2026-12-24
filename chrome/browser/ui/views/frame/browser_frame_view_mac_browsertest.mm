@@ -5,12 +5,13 @@
 #include "chrome/browser/ui/views/frame/browser_frame_view_mac.h"
 
 #include <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 
-#include "base/functional/callback_helpers.h"
+#include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/test/bind.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/profiles/profile.h"
@@ -215,20 +216,9 @@ IN_PROC_BROWSER_TEST_F(VerticalTabStripDoubleClickMacTest,
   // Convert to widget (window) coordinates.
   views::View::ConvertPointToWidget(view, &caption_point);
 
-  // Override the system preference for the test and ensure it's restored.
-  NSString* const kPrefKey = @"AppleActionOnDoubleClick";
-  NSString* original_action =
-      [[NSUserDefaults standardUserDefaults] stringForKey:kPrefKey];
-  [[NSUserDefaults standardUserDefaults] setObject:@"Maximize" forKey:kPrefKey];
-  // Should be restored at the end of the test, even if it fails.
-  base::ScopedClosureRunner restore_pref(base::BindOnce(^{
-    if (original_action) {
-      [[NSUserDefaults standardUserDefaults] setObject:original_action
-                                                forKey:kPrefKey];
-    } else {
-      [[NSUserDefaults standardUserDefaults] removeObjectForKey:kPrefKey];
-    }
-  }));
+  // Override the system preference in a volatile domain for the test.
+  base::test::ScopedNSUserDefaultsOverride double_click_action(
+      @"AppleActionOnDoubleClick", @"Maximize");
 
   NSWindow* ns_window =
       browser()->GetWindow()->GetNativeWindow().GetNativeNSWindow();
