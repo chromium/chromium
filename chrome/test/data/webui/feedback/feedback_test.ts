@@ -99,6 +99,25 @@ suite('FeedbackTest', function() {
     assertEquals('', image.alt);
   });
 
+  test('SkipsScreenshotForOmniboxEverywhereDogfood', async function() {
+    browserProxy.resetResolver('getUserMedia');
+    browserProxy.resetResolver('showDialog');
+    browserProxy.setDialogArguments(JSON.stringify({
+      flow: chrome.feedbackPrivate.FeedbackFlow.REGULAR,
+      categoryTag: 'loomnibox_dogfood',
+    }));
+    app = await createAppElement();
+
+    assertEquals(0, browserProxy.getCallCount('getUserMedia'));
+    assertEquals(1, browserProxy.getCallCount('showDialog'));
+
+    assertTrue(app.getRequiredElement('#screenshot-container').hidden);
+    const checkbox =
+        app.getRequiredElement<HTMLInputElement>('#screenshot-checkbox');
+    assertTrue(checkbox.disabled);
+    assertFalse(checkbox.checked);
+  });
+
   test('ScreenshotEncodingFailed', async function() {
     // toBlob() passes null to its callback when the canvas can't be serialized.
     const originalToBlob = HTMLCanvasElement.prototype.toBlob;
