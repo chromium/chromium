@@ -13,6 +13,7 @@
       "pref_name": "net.network_prediction_options",
       "default_value": 1,
       "values_to_test": [
+        0,
         2
       ]
     }

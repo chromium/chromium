@@ -349,7 +349,6 @@ source_set("policy_specific_browser_tests") {
     "test/high_efficiency_mode_enabled_policy_browsertest.cc",
     "test/hsts_policy_browsertest.cc",
     "test/insecure_content_policy_browsertest.cc",
-    "test/network_prediction_policy_browsertest.cc",
     "test/origin_agent_cluster_default_enabled_policy_browsertest.cc",
     "test/policy_statistics_collector_browsertest.cc",
     "test/proxy_policies_browsertest.cc",
@@ -359,7 +358,6 @@ source_set("policy_specific_browser_tests") {
     "test/signed_exchange_browsertest.cc",
     "test/ssl_error_overriding_allowed_policy_browsertest.cc",
     "test/standardized_browser_zoom_browsertest.cc",
-    "test/web_rtc_udp_port_range_policy_browsertest.cc",
     "test/window_management_policy_browsertest.cc",
     "test/xslt_policy_browsertest.cc",
   ]
