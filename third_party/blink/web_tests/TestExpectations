@@ -8938,3 +8938,7 @@ crbug.com/599310030 [ Debug Mac26-arm64 ] http/tests/xmlhttprequest/onloadstart-
 # Gardener 2026-12-24
 crbug.com/593964991 [ Linux ] virtual/gpu-rasterization/images/yuv-decode-eligible/color-profile-filter.html [ Failure Pass ]
 crbug.com/593964991 [ Mac ] virtual/gpu-rasterization/images/yuv-decode-eligible/color-profile-filter.html [ Failure Pass ]
+crbug.com/593964991 [ Linux ] virtual/exotic-color-space/images/yuv-decode-eligible/webp-color-profile-lossy.html [ Failure Pass ]
+crbug.com/593964991 [ Mac ] virtual/exotic-color-space/images/yuv-decode-eligible/webp-color-profile-lossy.html [ Failure Pass ]
+crbug.com/593964991 [ Linux ] virtual/gpu-rasterization/images/yuv-decode-eligible/webp-color-profile-lossy.html [ Failure Pass ]
+crbug.com/593964991 [ Mac ] virtual/gpu-rasterization/images/yuv-decode-eligible/webp-color-profile-lossy.html [ Failure Pass ]
