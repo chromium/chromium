@@ -26,6 +26,7 @@ import org.junit.runners.Parameterized.UseParametersRunnerFactory;
 import org.chromium.android_webview.AwContents;
 import org.chromium.android_webview.AwDownloadHandler;
 import org.chromium.android_webview.AwWebDownload;
+import org.chromium.android_webview.AwWebDownloadDangerType;
 import org.chromium.android_webview.AwWebDownloadResult;
 import org.chromium.android_webview.test.TestAwContentsClient.OnDownloadStartHelper;
 import org.chromium.android_webview.test.util.JSUtils;
@@ -264,8 +265,9 @@ public class AwDownloadHandlerTest extends AwParameterizedTest {
     @Feature({"AndroidWebView"})
     @MediumTest
     public void testLegacyDownloadListenerReceivesApk() throws Exception {
-        // Dangerous file types like APKs are only blocked for the download handler. Without a
-        // handler, they still go to the legacy DownloadListener.
+        // Dangerous file types like APKs are routed to onDangerousDownloadRequested() (and
+        // cancelled by default) for the download handler. Without a handler, they still go to the
+        // legacy DownloadListener.
         OnDownloadStartHelper legacyHelper = mContentsClient.getOnDownloadStartHelper();
         int legacyCallCount = legacyHelper.getCallCount();
         try (TestWebServer server = TestWebServer.start()) {
@@ -573,6 +575,136 @@ public class AwDownloadHandlerTest extends AwParameterizedTest {
             navigateFromScript(server.getResponseUrl("/insecure.pdf"));
             disconnected.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             ThreadUtils.runOnUiThreadBlocking(() -> Assert.assertFalse(handlerCalled.get()));
+        }
+    }
+
+    /** Navigates to {@code url} from script and returns the dangerous download callback args. */
+    private Pair<AwWebDownload, Integer> startDangerousDownload(String url) throws Exception {
+        CompletableFuture<Pair<AwWebDownload, Integer>> future = new CompletableFuture<>();
+        setHandler(
+                new AwDownloadHandler() {
+                    @Override
+                    public void onDownloadRequested(AwWebDownload download) {
+                        download.cancel();
+                        future.completeExceptionally(
+                                new AssertionError(
+                                        "Unexpected onDownloadRequested for dangerous download"));
+                    }
+
+                    @Override
+                    public void onDangerousDownloadRequested(
+                            AwWebDownload download, @AwWebDownloadDangerType int dangerType) {
+                        if (ThreadUtils.runningOnUiThread()) {
+                            future.complete(Pair.create(download, dangerType));
+                        } else {
+                            download.cancel();
+                            future.completeExceptionally(
+                                    new AssertionError("Handler not called on the UI thread"));
+                        }
+                    }
+                });
+        navigateFromScript(url);
+        return future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    @MediumTest
+    @CommandLineFlags.Add(ContentSwitches.HOST_RESOLVER_RULES + "=MAP * 127.0.0.1")
+    public void testInsecureDownloadCanBeSaved() throws Exception {
+        try (TestWebServer server = TestWebServer.start()) {
+            server.setServerHost("example.test");
+            String url =
+                    server.setResponse(
+                            "/insecure.pdf",
+                            CONTENT,
+                            attachmentHeaders("application/pdf", "insecure.pdf"));
+            Pair<AwWebDownload, Integer> result = startDangerousDownload(url);
+            Assert.assertEquals(AwWebDownloadDangerType.INSECURE, (int) result.second);
+
+            File destination = new File(mDownloadDir, "insecure.pdf");
+            CompletableFuture<Long> totalBytes = new CompletableFuture<>();
+            Assert.assertEquals(
+                    AwWebDownloadResult.SUCCESS,
+                    await(saveTo(result.first, Uri.fromFile(destination), totalBytes)));
+            Assert.assertEquals(CONTENT.length(), destination.length());
+            Assert.assertEquals(CONTENT.length(), (long) totalBytes.get());
+        }
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    @MediumTest
+    @CommandLineFlags.Add(ContentSwitches.HOST_RESOLVER_RULES + "=MAP * 127.0.0.1")
+    public void testInsecureDownloadCanBeCancelled() throws Exception {
+        try (WebServer server = new WebServer(0, false)) {
+            server.setServerHost("example.test");
+            CompletableFuture<Void> disconnected =
+                    serveEndlessDownload(server, "application/pdf", "insecure.pdf");
+            Pair<AwWebDownload, Integer> result =
+                    startDangerousDownload(server.getResponseUrl("/insecure.pdf"));
+            Assert.assertEquals(AwWebDownloadDangerType.INSECURE, (int) result.second);
+
+            cancel(result.first);
+            disconnected.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    @MediumTest
+    public void testDangerousFileTypeCanBeSaved() throws Exception {
+        try (TestWebServer server = TestWebServer.start()) {
+            String url =
+                    server.setResponse(
+                            "/app.apk",
+                            CONTENT,
+                            attachmentHeaders("application/octet-stream", "app.apk"));
+            Pair<AwWebDownload, Integer> result = startDangerousDownload(url);
+            Assert.assertEquals(AwWebDownloadDangerType.DANGEROUS_FILE_TYPE, (int) result.second);
+
+            File destination = new File(mDownloadDir, "app.apk");
+            CompletableFuture<Long> totalBytes = new CompletableFuture<>();
+            Assert.assertEquals(
+                    AwWebDownloadResult.SUCCESS,
+                    await(saveTo(result.first, Uri.fromFile(destination), totalBytes)));
+            Assert.assertEquals(CONTENT.length(), destination.length());
+            Assert.assertEquals(CONTENT.length(), (long) totalBytes.get());
+        }
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    @MediumTest
+    public void testDangerousFileTypeCanBeCancelled() throws Exception {
+        try (WebServer server = new WebServer(0, false)) {
+            CompletableFuture<Void> disconnected =
+                    serveEndlessDownload(
+                            server, "application/vnd.android.package-archive", "app.bin");
+            Pair<AwWebDownload, Integer> result =
+                    startDangerousDownload(server.getResponseUrl("/app.bin"));
+            Assert.assertEquals(AwWebDownloadDangerType.DANGEROUS_FILE_TYPE, (int) result.second);
+
+            cancel(result.first);
+            disconnected.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    @MediumTest
+    @CommandLineFlags.Add(ContentSwitches.HOST_RESOLVER_RULES + "=MAP * 127.0.0.1")
+    public void testInsecureApkReportsDangerousFileType() throws Exception {
+        try (WebServer server = new WebServer(0, false)) {
+            server.setServerHost("example.test");
+            CompletableFuture<Void> disconnected =
+                    serveEndlessDownload(server, "application/octet-stream", "app.apk");
+            Pair<AwWebDownload, Integer> result =
+                    startDangerousDownload(server.getResponseUrl("/app.apk"));
+            Assert.assertEquals(AwWebDownloadDangerType.DANGEROUS_FILE_TYPE, (int) result.second);
+
+            cancel(result.first);
+            disconnected.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         }
     }
 }

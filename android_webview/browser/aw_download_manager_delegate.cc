@@ -65,6 +65,18 @@ bool IsDangerousFileName(const base::FilePath& file_name, const GURL& url) {
 #endif
 }
 
+bool HasDangerousFileType(const base::FilePath& file_name,
+                          const download::DownloadItem& item) {
+  if (IsDangerousFileName(file_name, item.GetURL())) {
+    return true;
+  }
+  base::FilePath::StringType mime_extension;
+  return net::GetPreferredExtensionForMimeType(item.GetMimeType(),
+                                               &mime_extension) &&
+         IsDangerousFileName(file_name.AddExtension(mime_extension),
+                             item.GetURL());
+}
+
 bool IsInsecureDownload(const base::FilePath& path,
                         const download::DownloadItem* item) {
   download::DownloadItem::InsecureDownloadStatus status =
@@ -148,15 +160,19 @@ bool AwDownloadManagerDelegate::DetermineDownloadTarget(
       item->GetURL(), item->GetContentDisposition(),
       /*referrer_charset=*/std::string(), item->GetSuggestedFilename(),
       item->GetMimeType(), "download");
-  base::FilePath::StringType mime_extension;
-  if (IsInsecureDownload(file_name, item) ||
-      IsDangerousFileName(file_name, item->GetURL()) ||
-      (net::GetPreferredExtensionForMimeType(item->GetMimeType(),
-                                             &mime_extension) &&
-       IsDangerousFileName(file_name.AddExtension(mime_extension),
-                           item->GetURL()))) {
-    // Dropping `download` cancels the item without notifying the embedder.
-    return true;
+
+  // Check dangerous file types before insecure transport so an HTTP APK is
+  // reported as kDangerousFileType, not kInsecure. Default handlers cancel.
+  AwWebDownload::DangerType danger_type = AwWebDownload::DangerType::kNone;
+  if (HasDangerousFileType(file_name, *item)) {
+    danger_type = AwWebDownload::DangerType::kDangerousFileType;
+  } else if (IsInsecureDownload(file_name, item)) {
+    // Any non-SAFE status (including SILENT_BLOCK for mixed content) is routed
+    // as kInsecure so embedders can apply their own prompt or suppression
+    // policy.
+    // TODO(b/600094121): Use GetInsecureDownloadResultForDownload() to report
+    // mixed content as a separate danger type once available.
+    danger_type = AwWebDownload::DangerType::kInsecure;
   }
 
   // DownloadItem reports 0 both for an unknown size and for
@@ -166,7 +182,7 @@ bool AwDownloadManagerDelegate::DetermineDownloadTarget(
   aw_contents->OnDownloadRequested(
       std::move(download), item->GetURL(), item->GetMimeType(), content_length,
       file_name.value(), IsExplicitDownload(*item), IsForMainFrame(*item),
-      item->HasUserGesture(), AwWebDownload::DangerType::kNone);
+      item->HasUserGesture(), danger_type);
   return true;
 }
 

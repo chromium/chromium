@@ -60,7 +60,8 @@ class AwWebDownload final : public download::DownloadItem::Observer {
   };
 
   // Classification of why a download was flagged as dangerous before being
-  // handed to AwDownloadHandler.
+  // handed to AwDownloadHandler. 0 is kept strictly internal (kNone) and is
+  // never passed to AwDownloadHandler#onDangerousDownloadRequested().
   // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.android_webview
   // GENERATED_JAVA_CLASS_NAME_OVERRIDE: AwWebDownloadDangerType
   enum class DangerType {
@@ -69,6 +70,8 @@ class AwWebDownload final : public download::DownloadItem::Observer {
     // The download was delivered over an insecure connection (for example, HTTP
     // or mixed content).
     kInsecure = 1,
+    // The download has a potentially dangerous file extension or MIME type.
+    kDangerousFileType = 2,
   };
 
   AwWebDownload(download::DownloadItem* item,
