@@ -141,6 +141,7 @@ class CONTENT_EXPORT WebContentsViewAura
   };
 
   friend class WebContentsViewAuraTest;
+  friend class EndDragWithoutSourceWebContentsViewAura;
   FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraDragExitTest,
                            HandlesDeferredSourceDrag);
   FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraPendingDropCleanupTest,
@@ -239,6 +240,9 @@ class CONTENT_EXPORT WebContentsViewAura
   FRIEND_TEST_ALL_PREFIXES(
       WebContentsViewAuraTest,
       CancelDragDoesNotCancelSubsequentDragAfterNativeLoop);
+  FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraDelayedTargetingTest,
+                           CrossSiteDropRefusedWhenTargetingIsDelayed);
+  FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraTest, RefusedDropClearsDragData);
   FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraSessionIdTest,
                            DragEnterCallbackAfterExitEndsSourceDrag);
   FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraSessionIdTest,

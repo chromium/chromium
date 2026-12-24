@@ -1929,11 +1929,15 @@ void WebContentsViewAura::PerformDropCallback(
   }
 
   if (!target) {
+    CompleteDragExit();
     return;
   }
   RenderWidgetHostImpl* target_rwh =
       RenderWidgetHostImpl::From(target->GetRenderWidgetHost());
   if (!drag_security_info_.IsValidDragTarget(target_rwh)) {
+    // Clear the drag state so a later drag can't observe this drag's data or
+    // negotiated operation.
+    CompleteDragExit();
     return;
   }
 
@@ -2042,6 +2046,11 @@ WebContentsViewAura::GetDropCallback(const ui::DropTargetEvent& event) {
                        weak_ptr_factory_.GetWeakPtr(), drag_session_id_)));
   }
   const uint64_t drag_session_id = drag_session_id_;
+  // Defer the end of this source drag until the drop completes, even if
+  // OnDragEntered() ignored the entry.
+  if (drag_security_info_.did_initiate() && !end_drag_runner_session_id_) {
+    end_drag_runner_session_id_ = drag_session_id;
+  }
   pending_drop_session_ids_.insert(drag_session_id);
   base::ScopedClosureRunner drop_cancel_cleanup(
       base::BindOnce(&WebContentsViewAura::OnDropCancelled,

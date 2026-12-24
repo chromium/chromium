@@ -3477,4 +3477,204 @@ TEST_F(WebContentsViewAuraPendingDropIsolationTest,
   EXPECT_EQ(2, h.delegate.DragEndedCount());
 }
 
+namespace {
+
+// A drag-and-drop client that, while the native drag loop runs, enters and
+// drops on `view` with the targeting requests held back, so their replies only
+// arrive after the loop has returned. If `ignore_input_on_enter` is true, input
+// events are ignored while entering the view.
+class DelayedTargetingDragDropClient : public TestDragDropClient {
+ public:
+  DelayedTargetingDragDropClient(aura::Window* root_window,
+                                 WebContentsViewAura* view,
+                                 TestWebContents* web_contents,
+                                 bool ignore_input_on_enter)
+      : TestDragDropClient(root_window),
+        view_(view),
+        web_contents_(web_contents),
+        ignore_input_on_enter_(ignore_input_on_enter) {}
+
+  DragOperation StartDragAndDrop(std::unique_ptr<ui::OSExchangeData> data,
+                                 aura::Window* root_window,
+                                 aura::Window* source_window,
+                                 const gfx::Point& screen_location,
+                                 int allowed_operations,
+                                 ui::mojom::DragEventSource source) override {
+    auto drop_data =
+        std::make_unique<ui::OSExchangeData>(data->provider().Clone());
+    DragOperation op = TestDragDropClient::StartDragAndDrop(
+        std::move(data), root_window, source_window, screen_location,
+        allowed_operations, source);
+
+    ui::DropTargetEvent event(*drop_data, kClientPt, kScreenPt,
+                              ui::DragDropTypes::DRAG_COPY);
+    web_contents_->SetDeferGetRenderWidgetHostAtPoint(true);
+    aura::client::DragDropDelegate* delegate = view_;
+    {
+      std::optional<WebContents::ScopedIgnoreInputEvents> ignore_input;
+      if (ignore_input_on_enter_) {
+        ignore_input.emplace(web_contents_->IgnoreInputEvents(std::nullopt));
+      }
+      delegate->OnDragEntered(event);
+    }
+    // Queue the enter reply; it runs only once the loop has returned.
+    web_contents_->TriggerGetRenderWidgetHostAtPointAsynchronouslyCallback();
+    DragOperation output_drag_op = DragOperation::kNone;
+    delegate->GetDropCallback(event).Run(std::move(drop_data), output_drag_op,
+                                         /*drag_image_layer_owner=*/nullptr);
+    web_contents_->TriggerGetRenderWidgetHostAtPointAsynchronouslyCallback();
+    web_contents_->SetDeferGetRenderWidgetHostAtPoint(false);
+    return op;
+  }
+
+ private:
+  raw_ptr<WebContentsViewAura> view_;
+  raw_ptr<TestWebContents> web_contents_;
+  const bool ignore_input_on_enter_;
+};
+
+}  // namespace
+
+// Ends drags without a source widget, since mapping the cursor into the source
+// widget's coordinate space isn't supported by test views.
+class EndDragWithoutSourceWebContentsViewAura : public WebContentsViewAura {
+ public:
+  using WebContentsViewAura::WebContentsViewAura;
+
+  void EndDrag(base::WeakPtr<RenderWidgetHostImpl> source_rwh_weak_ptr,
+               ui::mojom::DragOperation op,
+               bool drag_started) override {
+    WebContentsViewAura::EndDrag(nullptr, op, drag_started);
+  }
+};
+
+// Parameterized on whether input events are ignored when the drag enters the
+// view.
+class WebContentsViewAuraDelayedTargetingTest
+    : public WebContentsViewAuraTest,
+      public testing::WithParamInterface<bool> {};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         WebContentsViewAuraDelayedTargetingTest,
+                         testing::Bool());
+
+// Tests that when the native drag loop returns before the targeting replies for
+// the drag's enter and drop arrive, the end of the drag is deferred until the
+// drop is processed, so the drop is still checked against the drag source.
+TEST_P(WebContentsViewAuraDelayedTargetingTest,
+       CrossSiteDropRefusedWhenTargetingIsDelayed) {
+  if (!AreAllSitesIsolatedForTesting()) {
+    GTEST_SKIP() << "Requires site isolation.";
+  }
+
+  NavigateAndCommit(GURL("https://a.test/"));
+  RenderFrameHost* sub_rfh =
+      RenderFrameHostTester::For(main_rfh())->AppendChild("sub");
+  sub_rfh = NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://b.test/"), sub_rfh);
+  auto* main_rwh =
+      static_cast<RenderWidgetHostImpl*>(main_rfh()->GetRenderWidgetHost());
+  auto* sub_rwh =
+      static_cast<RenderWidgetHostImpl*>(sub_rfh->GetRenderWidgetHost());
+  ASSERT_NE(main_rwh->GetSiteInstanceGroup(), sub_rwh->GetSiteInstanceGroup());
+
+  EndDragWithoutSourceWebContentsViewAura test_view(
+      static_cast<WebContentsImpl*>(web_contents()), nullptr);
+  WebContentsViewAura* view = &test_view;
+  static_cast<WebContentsView*>(view)->CreateView(nullptr);
+  view->GetNativeView()->SetBounds(kBounds);
+  root_window()->AddChild(view->GetNativeView());
+  DelayedTargetingDragDropClient drag_drop_client(
+      root_window(), view, static_cast<TestWebContents*>(web_contents()),
+      /*ignore_input_on_enter=*/GetParam());
+  bool drop_delivered = false;
+  view->RegisterDropCallbackForTesting(base::BindLambdaForTesting(
+      [&](RenderWidgetHostImpl*, const DropData&, const gfx::PointF&,
+          const gfx::PointF&, int,
+          bool drop_allowed) { drop_delivered = drop_allowed; }));
+
+  const gfx::Point location =
+      view->GetContentNativeView()->GetBoundsInScreen().CenterPoint();
+  aura::Env::GetInstance()->SetLastMouseLocation(location);
+  UpdateLeftMouseState(view->GetContentNativeView(),
+                       ui::EventType::kMousePressed);
+
+  // Drag from the b.test subframe; the delayed targeting replies resolve to
+  // the a.test main frame.
+  DropData drop_data;
+  drop_data.text = u"Drag data";
+  view->StartDragging(*sub_rfh, drop_data,
+                      blink::DragOperationsMask::kDragOperationCopy,
+                      gfx::ImageSkia(), gfx::Vector2d(), gfx::Rect(),
+                      blink::mojom::DragEventSourceInfo(
+                          location, ui::mojom::DragEventSource::kMouse));
+  EXPECT_TRUE(view->drag_security_info_.did_initiate());
+
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(drop_delivered);
+  EXPECT_FALSE(view->current_drag_data_);
+  EXPECT_FALSE(view->drag_in_progress_);
+  EXPECT_FALSE(view->drag_security_info_.did_initiate());
+}
+
+// Tests that refusing a drop in PerformDropCallback() clears the drag state so
+// a subsequent drag update doesn't report the refused drag's operation.
+TEST_F(WebContentsViewAuraTest, RefusedDropClearsDragData) {
+  if (!AreAllSitesIsolatedForTesting()) {
+    GTEST_SKIP() << "Requires site isolation.";
+  }
+
+  NavigateAndCommit(GURL("https://a.test/"));
+  RenderFrameHost* sub_rfh =
+      RenderFrameHostTester::For(main_rfh())->AppendChild("sub");
+  sub_rfh = NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://b.test/"), sub_rfh);
+  auto* main_rwh =
+      static_cast<RenderWidgetHostImpl*>(main_rfh()->GetRenderWidgetHost());
+  auto* sub_rwh =
+      static_cast<RenderWidgetHostImpl*>(sub_rfh->GetRenderWidgetHost());
+  ASSERT_NE(main_rwh->GetSiteInstanceGroup(), sub_rwh->GetSiteInstanceGroup());
+
+  WebContentsViewAura* view = GetView();
+  DropData source_data;
+  source_data.text = u"Drag data";
+  view->drag_security_info_.OnDragInitiated(main_rwh, source_data);
+
+  // Enter over the same-site main frame and negotiate a copy operation.
+  ui::DropTargetEvent event = DragEvent();
+  view->OnDragEntered(event);
+  ASSERT_TRUE(view->current_drag_data_);
+  view->UpdateDragOperation(DragOperation::kCopy,
+                            /*document_is_handling_drag=*/true, main_rwh);
+  ASSERT_EQ(DragOperation::kCopy, view->current_drag_data_->operation);
+
+  // Drop on the cross-site subframe; PerformDropCallback() refuses the drop
+  // and must clear the drag state.
+  auto* sub_view = static_cast<RenderWidgetHostViewBase*>(sub_rwh->GetView());
+  ASSERT_TRUE(sub_view);
+  const uint64_t drag_session_id = view->drag_session_id_;
+  view->PerformDropCallback(
+      WebContentsViewAura::DropMetadata(event), drag_session_id,
+      std::make_unique<ui::OSExchangeData>(drag_data_->provider().Clone()),
+      base::ScopedClosureRunner(base::BindOnce(
+          &WebContentsViewAura::OnDropExit,
+          view->weak_ptr_factory_.GetWeakPtr(), drag_session_id)),
+      sub_view->GetWeakPtr(), kClientPt);
+
+  EXPECT_FALSE(view->current_drag_data_);
+  EXPECT_FALSE(view->current_rwh_for_drag_);
+  EXPECT_FALSE(view->drag_in_progress_);
+
+  // A subsequent update before the next enter callback completes must not
+  // observe the previous drag's negotiated operation.
+  auto* test_contents = static_cast<TestWebContents*>(web_contents());
+  test_contents->SetDeferGetRenderWidgetHostAtPoint(true);
+  aura::client::DragUpdateInfo update_info = view->OnDragUpdated(event);
+  test_contents->SetDeferGetRenderWidgetHostAtPoint(false);
+  EXPECT_EQ(ui::DragDropTypes::DRAG_NONE, update_info.drag_operation);
+}
+
 }  // namespace content
