@@ -14,6 +14,10 @@ extern NSString* const kPasswordsTableViewID;
 extern NSString* const kPasswordsSearchBarID;
 extern NSString* const kPasswordsScrimViewID;
 
+// Accessibility identifier for the sort button in the Password Manager bottom
+// toolbar.
+extern NSString* const kPasswordsToolbarSortButtonIdentifier;
+
 // Accessibility identifiers for the Password Manager credential filter chips.
 extern NSString* const kPasswordManagerFilterChipAllIdentifier;
 extern NSString* const kPasswordManagerFilterChipPasswordsIdentifier;

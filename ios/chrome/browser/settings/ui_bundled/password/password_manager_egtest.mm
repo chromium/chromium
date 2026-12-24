@@ -4,6 +4,7 @@
 
 #import <Foundation/Foundation.h>
 
+#import <initializer_list>
 #import <utility>
 
 #import "base/functional/callback.h"
@@ -200,6 +201,25 @@ GREYLayoutConstraint* Below() {
                            constant:0.0];
 }
 
+// Scrolls up to the saved-passwords header on compact viewports.
+void ScrollToSavedPasswordsHeader() {
+  [GetInteractionForListItem(SavedPasswordsPasskeysHeaderMatcher(),
+                             kGREYDirectionUp)
+      assertWithMatcher:grey_sufficientlyVisible()];
+}
+
+// Asserts `domains` are sufficiently visible in top-to-bottom order.
+void AssertPasswordEntriesInOrder(std::initializer_list<NSString*> domains) {
+  id<GREYMatcher> previous = nil;
+  for (NSString* domain : domains) {
+    [GetInteractionForPasswordEntry(domain)
+        assertWithMatcher:previous ? grey_layout(@[ Below() ], previous)
+                                   : grey_sufficientlyVisible()];
+    previous = grey_allOf(ButtonWithAccessibilityID(domain),
+                          grey_sufficientlyVisible(), nil);
+  }
+}
+
 // Matcher for the website in the Add Password view.
 id<GREYMatcher> AddPasswordWebsite() {
   return TextFieldForCellWithLabelId(IDS_IOS_SHOW_PASSWORD_VIEW_SITE);
@@ -364,6 +384,11 @@ id<GREYMatcher> ToolbarEditPencilButton() {
 id<GREYMatcher> ToolbarAddPasswordButton() {
   return grey_allOf(AddPasswordButton(),
                     grey_not(grey_ancestor(PasswordsTableViewMatcher())), nil);
+}
+
+// Returns matcher for the "Sort" icon button in the bottom toolbar.
+id<GREYMatcher> ToolbarSortButton() {
+  return grey_accessibilityID(kPasswordsToolbarSortButtonIdentifier);
 }
 
 // Returns matcher for the password details / add password view footer displayed
@@ -4378,6 +4403,67 @@ TAG_SMOKE_TEST(PasswordManagerAddTestCase, testAddNewPasswordCredential);
   [ChromeEarlGrey
       waitForSufficientlyVisibleElementWithMatcher:SettingsDoneButton()];
 
+  [[EarlGrey selectElementWithMatcher:SettingsDoneButton()]
+      performAction:grey_tap()];
+}
+
+// Tests Name sorting, blocked-site stability, and zero-match search.
+- (void)testSortPasswordsByName {
+  for (NSString* origin :
+       {@"https://alpha.com", @"https://charlie.com", @"https://bravo.com"}) {
+    SavePasswordFormToProfileStore(kDefaultPassword, kDefaultUsername, origin);
+  }
+  SaveExampleBlockedFormsToProfileStore();
+  OpenPasswordManager();
+
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:
+          grey_allOf(ToolbarSortButton(),
+                     grey_accessibilityLabel(l10n_util::GetNSString(
+                         IDS_IOS_PASSWORD_MANAGER_SORT_BY_MENU_TITLE)),
+                     nil)];
+  AssertPasswordEntriesInOrder({@"alpha.com", @"bravo.com", @"charlie.com"});
+
+  // Verify sort menu order, then select "Name (Z - A)".
+  [[EarlGrey selectElementWithMatcher:ToolbarSortButton()]
+      performAction:grey_tap()];
+  id<GREYMatcher> nameAscending =
+      chrome_test_util::ContextMenuItemWithAccessibilityLabelId(
+          IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_ASCENDING);
+  id<GREYMatcher> nameDescending =
+      chrome_test_util::ContextMenuItemWithAccessibilityLabelId(
+          IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_DESCENDING);
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:nameAscending];
+  [[EarlGrey selectElementWithMatcher:nameDescending]
+      assertWithMatcher:grey_allOf(grey_layout(@[ Below() ], nameAscending),
+                                   grey_sufficientlyVisible(), nil)];
+  [[EarlGrey selectElementWithMatcher:nameDescending] performAction:grey_tap()];
+  [ChromeEarlGreyUI waitForAppToIdle];
+  ScrollToSavedPasswordsHeader();
+  AssertPasswordEntriesInOrder({@"charlie.com", @"bravo.com", @"alpha.com"});
+  AssertPasswordEntriesInOrder({@"exclude1.com", @"exclude2.com"});
+
+  // Switch back to "Name (A - Z)" and verify ascending order returns.
+  [[EarlGrey selectElementWithMatcher:ToolbarSortButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:nameAscending];
+  [[EarlGrey selectElementWithMatcher:nameAscending] performAction:grey_tap()];
+  [ChromeEarlGreyUI waitForAppToIdle];
+  ScrollToSavedPasswordsHeader();
+  AssertPasswordEntriesInOrder({@"alpha.com", @"bravo.com", @"charlie.com"});
+
+  // Zero-match search hides the sort button; clearing search restores it.
+  id<GREYMatcher> searchBar = chrome_test_util::SearchBar();
+  [[EarlGrey selectElementWithMatcher:searchBar]
+      performAction:grey_replaceText(@"nomatch")];
+  [ChromeEarlGrey simulatePhysicalKeyboardEvent:@"\n" flags:0];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:ToolbarEditPencilButton()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:ToolbarSortButton()];
+  [[EarlGrey selectElementWithMatcher:searchBar] performAction:grey_tap()];
+  [ChromeEarlGreyUI clearAndDismissSearchBar];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:ToolbarSortButton()];
   [[EarlGrey selectElementWithMatcher:SettingsDoneButton()]
       performAction:grey_tap()];
 }

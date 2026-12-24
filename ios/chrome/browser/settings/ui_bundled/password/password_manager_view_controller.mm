@@ -8,10 +8,12 @@
 
 #import <algorithm>
 #import <optional>
+#import <string>
 #import <utility>
 #import <vector>
 
 #import "base/apple/foundation_util.h"
+#import "base/containers/to_vector.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/strings/string_number_conversions.h"
@@ -22,6 +24,7 @@
 #import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/passwords/model/password_checkup_metrics.h"
 #import "ios/chrome/browser/passwords/ui/create_password_manager_title_view.h"
+#import "ios/chrome/browser/settings/password/model/password_list_sorting_filtering.h"
 #import "ios/chrome/browser/settings/password/public/password_manager_ui_features.h"
 #import "ios/chrome/browser/settings/password/public/passwords_table_view_constants.h"
 #import "ios/chrome/browser/settings/ui_bundled/cells/inline_promo_cell.h"
@@ -46,6 +49,7 @@
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_text_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_favicon_data_source.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_illustrated_empty_view.h"
+#import "ios/chrome/browser/shared/ui/table_view/table_view_model.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_navigation_controller_constants.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_utils.h"
 #import "ios/chrome/common/string_util.h"
@@ -255,9 +259,13 @@ void AppendSectionToModel(TableViewModel* model,
   UIBarButtonItem* _editButtonInToolbar;
   // The "Add password…" button for the bottom toolbar in a non-empty list.
   UIBarButtonItem* _addPasswordButtonInToolbar;
+  // The sort button for the bottom toolbar.
+  UIBarButtonItem* _sortButtonInToolbar;
   // Whether the add password sheet should be presented once an active search
   // controller finishes dismissing.
   BOOL _showAddPasswordAfterSearchDismissal;
+  // Current sort order for saved passwords.
+  PasswordSortOrder _sortOrder;
 }
 
 @synthesize manageAccountLinkItem = _manageAccountLinkItem;
@@ -278,6 +286,7 @@ void AppendSectionToModel(TableViewModel* model,
     // Default behavior: search bar is enabled.
     self.shouldEnableSearchBar = YES;
     _shouldOpenInSearchMode = shouldOpenInSearchMode;
+    _sortOrder = PasswordSortOrder::kNameAscending;
 
     [self updateUIForEditState];
   }
@@ -617,20 +626,16 @@ void AppendSectionToModel(TableViewModel* model,
   }
 
   if (password_manager::features::IsPasswordManagerSortAndFilterEnabled()) {
-    // TODO(crbug.com/584663452): Append the "Sort" menu button on the trailing
-    // edge.
-    NSArray<UIBarButtonItem*>* toolbarItems =
-        _allowsAddPassword
-            ? @[
-                [self editButtonInToolbar],
-                [UIBarButtonItem flexibleSpaceItem],
-                [self addPasswordButtonInToolbar],
-                [UIBarButtonItem flexibleSpaceItem],
-              ]
-            : @[
-                [self editButtonInToolbar],
-                [UIBarButtonItem flexibleSpaceItem],
-              ];
+    NSMutableArray<UIBarButtonItem*>* toolbarItems = [NSMutableArray
+        arrayWithObjects:[self editButtonInToolbar],
+                         [UIBarButtonItem flexibleSpaceItem], nil];
+    if (_allowsAddPassword) {
+      [toolbarItems addObject:[self addPasswordButtonInToolbar]];
+      [toolbarItems addObject:[UIBarButtonItem flexibleSpaceItem]];
+    }
+    if ([self hasDisplayedSavedPasswords]) {
+      [toolbarItems addObject:[self sortButtonInToolbar]];
+    }
     [self setToolbarItems:toolbarItems animated:YES];
     return;
   }
@@ -1360,10 +1365,19 @@ void AppendSectionToModel(TableViewModel* model,
 }
 
 - (void)searchForTerm:(NSString*)searchTerm {
+  TableViewModel* model = self.tableViewModel;
+  const BOOL hadDisplayedSavedPasswords =
+      [model hasItemForItemType:ItemTypeSavedPassword
+              sectionIdentifier:SectionIdentifierSavedPasswords];
   self.searchTerm = searchTerm;
   [self filterItems:searchTerm];
+  if (password_manager::features::IsPasswordManagerSortAndFilterEnabled() &&
+      hadDisplayedSavedPasswords !=
+          [model hasItemForItemType:ItemTypeSavedPassword
+                  sectionIdentifier:SectionIdentifierSavedPasswords]) {
+    [self updatedToolbarForEditState];
+  }
 
-  TableViewModel* model = self.tableViewModel;
   NSMutableIndexSet* indexSet = [NSMutableIndexSet indexSet];
   if ([model hasSectionForSectionIdentifier:SectionIdentifierSavedPasswords]) {
     NSInteger passwordSection =
@@ -1390,11 +1404,20 @@ void AppendSectionToModel(TableViewModel* model,
       searchTerm.length == 0
           ? std::string()
           : base::ToLowerASCII(base::SysNSStringToUTF8(searchTerm));
-  for (const auto& affiliatedGroup : _affiliatedGroups) {
-    if (searchTermStr.empty() || password_manager::MatchAffiliatedGroupsForTerm(
-                                     affiliatedGroup, searchTermStr)) {
+
+  const std::vector<const password_manager::AffiliatedGroup*> affiliatedGroups =
+      password_manager::features::IsPasswordManagerSortAndFilterEnabled()
+          ? SortAffiliatedGroups(_affiliatedGroups, _sortOrder)
+          : base::ToVector(_affiliatedGroups,
+                           [](const password_manager::AffiliatedGroup& group) {
+                             return &group;
+                           });
+
+  for (const password_manager::AffiliatedGroup* group : affiliatedGroups) {
+    if (searchTermStr.empty() ||
+        password_manager::MatchAffiliatedGroupsForTerm(*group, searchTermStr)) {
       AffiliatedGroupTableViewItem* item =
-          [self savedFormItemForAffiliatedGroup:affiliatedGroup];
+          [self savedFormItemForAffiliatedGroup:*group];
       [self.tableViewModel addItem:item
            toSectionWithIdentifier:SectionIdentifierSavedPasswords];
     }
@@ -2214,6 +2237,104 @@ void AppendSectionToModel(TableViewModel* model,
     _addPasswordButtonInToolbar.accessibilityIdentifier = kAddPasswordButtonID;
   }
   return _addPasswordButtonInToolbar;
+}
+
+// Returns `YES` if at least one saved password group matches the active
+// `searchTerm`.
+- (BOOL)hasDisplayedSavedPasswords {
+  if (![self hasPasswords]) {
+    return NO;
+  }
+  NSString* searchTerm = self.searchTerm;
+  if (searchTerm.length == 0) {
+    return YES;
+  }
+  const std::string searchTermStr =
+      base::ToLowerASCII(base::SysNSStringToUTF8(searchTerm));
+  return std::ranges::any_of(
+      _affiliatedGroups,
+      [&searchTermStr](const password_manager::AffiliatedGroup& group) {
+        return password_manager::MatchAffiliatedGroupsForTerm(group,
+                                                              searchTermStr);
+      });
+}
+
+// Returns the sort button for the bottom toolbar.
+- (UIBarButtonItem*)sortButtonInToolbar {
+  if (!_sortButtonInToolbar) {
+    _sortButtonInToolbar = [[UIBarButtonItem alloc]
+        initWithImage:SymbolWithConfiguration(SymbolSort, nil)
+                 menu:[self createSortMenu]];
+    // Prevent UIKit from reversing the menu order when anchored to the bottom
+    // toolbar under the default
+    // `UIContextMenuConfigurationElementOrderAutomatic`.
+    _sortButtonInToolbar.preferredMenuElementOrder =
+        UIContextMenuConfigurationElementOrderFixed;
+    _sortButtonInToolbar.accessibilityIdentifier =
+        kPasswordsToolbarSortButtonIdentifier;
+    // TODO(crbug.com/584663452): Update sort button and menu item accessibility
+    // labels once accessibility greenlines are approved.
+    _sortButtonInToolbar.accessibilityLabel =
+        l10n_util::GetNSString(IDS_IOS_PASSWORD_MANAGER_SORT_BY_MENU_TITLE);
+  }
+  return _sortButtonInToolbar;
+}
+
+// Creates a menu action for selecting `sortOrder` with `title`.
+- (UIAction*)sortActionWithTitle:(NSString*)title
+                       sortOrder:(PasswordSortOrder)sortOrder {
+  __weak __typeof(self) weakSelf = self;
+  UIAction* action =
+      [UIAction actionWithTitle:title
+                          image:nil
+                     identifier:nil
+                        handler:^(UIAction* selectedAction) {
+                          [weakSelf didSelectSortOrder:sortOrder];
+                        }];
+  action.state =
+      (_sortOrder == sortOrder) ? UIMenuElementStateOn : UIMenuElementStateOff;
+  return action;
+}
+
+// Creates the sort context menu reflecting the active `_sortOrder`.
+- (UIMenu*)createSortMenu {
+  UIAction* nameAscendingAction = [self
+      sortActionWithTitle:l10n_util::GetNSString(
+                              IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_ASCENDING)
+                sortOrder:PasswordSortOrder::kNameAscending];
+  UIAction* nameDescendingAction = [self
+      sortActionWithTitle:l10n_util::GetNSString(
+                              IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_DESCENDING)
+                sortOrder:PasswordSortOrder::kNameDescending];
+  return [UIMenu menuWithTitle:l10n_util::GetNSString(
+                                   IDS_IOS_PASSWORD_MANAGER_SORT_BY_MENU_TITLE)
+                         image:nil
+                    identifier:nil
+                       options:UIMenuOptionsSingleSelection
+                      children:@[ nameAscendingAction, nameDescendingAction ]];
+}
+
+// Updates the saved passwords sort order and reloads
+// `SectionIdentifierSavedPasswords`.
+- (void)didSelectSortOrder:(PasswordSortOrder)sortOrder {
+  if (_sortOrder == sortOrder) {
+    return;
+  }
+
+  _sortOrder = sortOrder;
+
+  [self sortButtonInToolbar].menu = [self createSortMenu];
+
+  TableViewModel* model = self.tableViewModel;
+  if ([model hasSectionForSectionIdentifier:SectionIdentifierSavedPasswords]) {
+    [model deleteAllItemsFromSectionWithIdentifier:
+               SectionIdentifierSavedPasswords];
+    [self addPasswordsSectionWithSearchTerm:self.searchTerm];
+    NSInteger section =
+        [model sectionForSectionIdentifier:SectionIdentifierSavedPasswords];
+    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:section]
+                  withRowAnimation:UITableViewRowAnimationAutomatic];
+  }
 }
 
 // Closes the password manager.

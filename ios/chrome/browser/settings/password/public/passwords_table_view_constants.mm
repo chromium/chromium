@@ -10,6 +10,8 @@
 NSString* const kPasswordsTableViewID = @"PasswordsTableViewID";
 NSString* const kPasswordsSearchBarID = @"PasswordsSearchBar";
 NSString* const kPasswordsScrimViewID = @"PasswordsScrimViewID";
+NSString* const kPasswordsToolbarSortButtonIdentifier =
+    @"PasswordsToolbarSortButtonIdentifier";
 
 NSString* const kPasswordManagerFilterChipAllIdentifier =
     @"PasswordManagerFilterChipAllIdentifier";

@@ -6216,6 +6216,15 @@ Handoff must also be enabled in the General section of Settings, and your device
       <message name="IDS_IOS_PASSWORD_MANAGER_SAVE_PASSWORD_TITLE" desc="Infobar title to save a password. [Length: 70em]">
         Save password
       </message>
+      <message name="IDS_IOS_PASSWORD_MANAGER_SORT_BY_MENU_TITLE" desc="Title header of the context menu opened from the sort button on the trailing side of the bottom toolbar in Password Manager, and accessibility label for that sort button. [iOS only]">
+        Sort by
+      </message>
+      <message name="IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_ASCENDING" desc="Menu option in the Password Manager sort menu to sort saved credentials alphabetically by website or app name (inanimate object, not a person's name or username). 'A' and 'Z' may be adapted to the first and last letters of the target script where appropriate. [iOS only]">
+        Name (A - Z)
+      </message>
+      <message name="IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_DESCENDING" desc="Menu option in the Password Manager sort menu to sort saved credentials in reverse alphabetical order by website or app name (inanimate object, not a person's name or username). 'Z' and 'A' may be adapted to the last and first letters of the target script where appropriate. [iOS only]">
+        Name (Z - A)
+      </message>
       <message name="IDS_IOS_PASSWORD_MANAGER_TITLE_VIEW_ACCESSIBILITY_LABEL" desc="The accessibility announcement read by Voice Over for the navigation bar title of the Password Manager.">
           Google Password Manager
         </message>

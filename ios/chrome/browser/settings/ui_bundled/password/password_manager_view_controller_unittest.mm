@@ -6,6 +6,11 @@
 
 #import <UIKit/UIKit.h>
 
+#import <array>
+#import <initializer_list>
+#import <string>
+#import <string_view>
+#import <utility>
 #import <vector>
 
 #import "base/apple/foundation_util.h"
@@ -21,6 +26,7 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
+#import "components/affiliations/core/browser/affiliation_utils.h"
 #import "components/affiliations/core/browser/fake_affiliation_service.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/google/core/common/google_util.h"
@@ -34,6 +40,7 @@
 #import "components/password_manager/core/browser/password_store/test_password_store.h"
 #import "components/password_manager/core/browser/ui/affiliated_group.h"
 #import "components/password_manager/core/browser/ui/credential_ui_entry.h"
+#import "components/password_manager/core/browser/ui/saved_passwords_presenter.h"
 #import "components/sync/test/test_sync_service.h"
 #import "ios/chrome/browser/affiliations/model/ios_chrome_affiliation_service_factory.h"
 #import "ios/chrome/browser/favicon/model/favicon_loader.h"
@@ -50,6 +57,7 @@
 #import "ios/chrome/browser/settings/ui_bundled/cells/inline_promo_item.h"
 #import "ios/chrome/browser/settings/ui_bundled/cells/settings_check_item.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_manager_view_controller+Testing.h"
+#import "ios/chrome/browser/settings/ui_bundled/password/password_manager_view_controller_items.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_manager_view_controller_presentation_delegate.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/passwords_consumer.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/passwords_mediator.h"
@@ -121,7 +129,8 @@ void ExpectEmptyStateChrome(PasswordManagerViewController* controller) {
 // Verifies the non-empty, non-editing navigation bar and bottom toolbar chrome
 // when `kIOSPasswordManagerSortAndFilter` is enabled.
 void ExpectSortAndFilterChrome(PasswordManagerViewController* controller,
-                               bool allows_add_password = true) {
+                               bool allows_add_password = true,
+                               bool expect_sort_button = true) {
   UINavigationItem* navigation_item = controller.navigationItem;
   EXPECT_TRUE(navigation_item.leftItemsSupplementBackButton);
   UIBarButtonItem* settings_button = navigation_item.leftBarButtonItem;
@@ -136,7 +145,8 @@ void ExpectSortAndFilterChrome(PasswordManagerViewController* controller,
   EXPECT_NSEQ(navigation_item.rightBarButtonItem.accessibilityIdentifier,
               kSettingsDoneButtonId);
   NSArray<UIBarButtonItem*>* toolbar_items = controller.toolbarItems;
-  ASSERT_EQ(toolbar_items.count, allows_add_password ? 4u : 2u);
+  ASSERT_EQ(toolbar_items.count, 2u + (allows_add_password ? 2u : 0u) +
+                                     (expect_sort_button ? 1u : 0u));
   UIBarButtonItem* edit_button = toolbar_items[0];
   EXPECT_NSEQ(edit_button.accessibilityIdentifier,
               kSettingsToolbarEditButtonId);
@@ -154,6 +164,78 @@ void ExpectSortAndFilterChrome(PasswordManagerViewController* controller,
                 l10n_util::GetNSString(IDS_IOS_ADD_PASSWORD));
     EXPECT_EQ(toolbar_items[3].action, nullptr);
   }
+  if (expect_sort_button) {
+    UIBarButtonItem* sort_button = toolbar_items.lastObject;
+    EXPECT_NSEQ(sort_button.accessibilityIdentifier,
+                kPasswordsToolbarSortButtonIdentifier);
+    EXPECT_NSEQ(
+        sort_button.accessibilityLabel,
+        l10n_util::GetNSString(IDS_IOS_PASSWORD_MANAGER_SORT_BY_MENU_TITLE));
+    EXPECT_NSEQ(sort_button.image, SymbolWithConfiguration(SymbolSort, nil));
+    EXPECT_EQ(sort_button.preferredMenuElementOrder,
+              UIContextMenuConfigurationElementOrderFixed);
+  }
+}
+
+// Creates an `AffiliatedGroup` with one credential for `domain`.
+password_manager::AffiliatedGroup CreateAffiliatedGroupForDomain(
+    std::string_view domain) {
+  const std::string origin = "https://" + std::string(domain) + "/";
+  PasswordForm form;
+  form.url = GURL(origin);
+  form.signon_realm = origin;
+  form.username_value = u"test@egmail.com";
+  form.in_store = PasswordForm::Store::kProfileStore;
+  return password_manager::AffiliatedGroup(
+      {password_manager::CredentialUIEntry(form)},
+      affiliations::FacetBrandingInfo{.name = std::string(domain)});
+}
+
+// Verifies `SectionIdentifierSavedPasswords` rows match `expected_titles`.
+void ExpectSavedPasswordTitles(
+    PasswordManagerViewController* controller,
+    std::initializer_list<NSString*> expected_titles) {
+  TableViewModel* model = controller.tableViewModel;
+  ASSERT_TRUE(
+      [model hasSectionForSectionIdentifier:SectionIdentifierSavedPasswords]);
+  NSArray<TableViewItem*>* items =
+      [model itemsInSectionWithIdentifier:SectionIdentifierSavedPasswords];
+  ASSERT_EQ(items.count, expected_titles.size());
+  NSUInteger index = 0u;
+  for (NSString* title : expected_titles) {
+    auto* item = base::apple::ObjCCastStrict<AffiliatedGroupTableViewItem>(
+        items[index++]);
+    EXPECT_NSEQ(item.title, title);
+  }
+}
+
+// Verifies `sort_button.menu` lists the expected sort options with only
+// `selected_title_id` checked.
+void ExpectSelectedSortMenuAction(UIBarButtonItem* sort_button,
+                                  int selected_title_id) {
+  constexpr auto kExpectedTitleIds = std::to_array<int>({
+      IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_ASCENDING,
+      IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_DESCENDING,
+  });
+  UIMenu* sort_menu = sort_button.menu;
+  ASSERT_NE(sort_menu, nil);
+  EXPECT_NSEQ(
+      sort_menu.title,
+      l10n_util::GetNSString(IDS_IOS_PASSWORD_MANAGER_SORT_BY_MENU_TITLE));
+  EXPECT_EQ(sort_menu.options, UIMenuOptionsSingleSelection);
+  NSArray<UIMenuElement*>* children = sort_menu.children;
+  ASSERT_EQ(children.count, kExpectedTitleIds.size());
+  NSUInteger index = 0u;
+  int selected_count = 0;
+  for (int title_id : kExpectedTitleIds) {
+    auto* action = base::apple::ObjCCastStrict<UIAction>(children[index++]);
+    EXPECT_NSEQ(action.title, l10n_util::GetNSString(title_id));
+    const bool is_selected = (title_id == selected_title_id);
+    EXPECT_EQ(action.state,
+              is_selected ? UIMenuElementStateOn : UIMenuElementStateOff);
+    selected_count += is_selected ? 1 : 0;
+  }
+  EXPECT_EQ(selected_count, 1);
 }
 
 // Use this test suite for tests that verify behaviors of
@@ -448,6 +530,16 @@ class PasswordManagerViewControllerTest
     cred.scheme = password_manager::PasswordForm::Scheme::kHtml;
     cred.blocked_by_user = false;
     AddStoredCredential(std::move(cred));
+  }
+
+  // Creates and adds a saved password form for `origin`.
+  void AddSavedFormWithOrigin(std::string_view origin) {
+    password_manager::StoredCredential credential =
+        CreateCredential(u"test@egmail.com");
+    credential.url = GURL(origin);
+    credential.action = GURL(origin);
+    credential.signon_realm = std::string(origin);
+    AddStoredCredential(std::move(credential));
   }
 
   // Creates and adds a blocked site form to never offer to save
@@ -1730,6 +1822,14 @@ TEST_F(PasswordManagerViewControllerSortAndFilterDisabledTest,
   [passwords_controller setAllowsAddPassword:YES];
   EXPECT_TRUE([passwords_controller.tableViewModel
       hasSectionForSectionIdentifier:SectionIdentifierAddPasswordButton]);
+
+  // Delivered groups preserve their pass-through order without sorting.
+  [passwords_controller
+      setAffiliatedGroups:{CreateAffiliatedGroupForDomain("charlie.com"),
+                           CreateAffiliatedGroupForDomain("alpha.com")}
+             blockedSites:{}];
+  ASSERT_NO_FATAL_FAILURE(ExpectSavedPasswordTitles(
+      passwords_controller, {@"charlie.com", @"alpha.com"}));
 }
 
 // Test fixture enabling `kIOSPasswordManagerSortAndFilter` before controller
@@ -1742,6 +1842,36 @@ class PasswordManagerViewControllerSortAndFilterTest
             /*enabled_features=*/{
                 password_manager::features::kIOSPasswordManagerSortAndFilter}) {
   }
+
+  void TearDown() override {
+    navigation_controller_ = nil;
+    PasswordManagerViewControllerTest::TearDown();
+  }
+
+  // Embeds `GetPasswordManagerViewController()` in a `UINavigationController`.
+  void EmbedInNavigationController() {
+    navigation_controller_ = [[UINavigationController alloc]
+        initWithRootViewController:GetPasswordManagerViewController()];
+    ASSERT_EQ(navigation_controller_.topViewController,
+              GetPasswordManagerViewController());
+  }
+
+  // Selects the sort menu option matching `title_id` on `sort_button`.
+  void SelectSortMenuOption(UIBarButtonItem* sort_button, int title_id) {
+    [GetPasswordManagerViewController().tableView layoutIfNeeded];
+    NSString* expected_title = l10n_util::GetNSString(title_id);
+    for (UIMenuElement* element in sort_button.menu.children) {
+      auto* action = base::apple::ObjCCastStrict<UIAction>(element);
+      if ([action.title isEqualToString:expected_title]) {
+        [action performWithSender:nil target:nil];
+        return;
+      }
+    }
+    FAIL() << "Sort menu action not found for title ID " << title_id;
+  }
+
+ private:
+  UINavigationController* navigation_controller_;
 };
 
 // Tests navigation bar and bottom toolbar chrome across empty, blocked-only,
@@ -1762,7 +1892,9 @@ TEST_F(PasswordManagerViewControllerSortAndFilterTest,
   // bottom-toolbar "Edit" / "Add password…" layout and omits the in-table
   // add-password section.
   AddBlockedForm1();
-  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(passwords_controller));
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(
+      passwords_controller, /*allows_add_password=*/true,
+      /*expect_sort_button=*/false));
   EXPECT_FALSE([passwords_controller.tableViewModel
       hasSectionForSectionIdentifier:SectionIdentifierAddPasswordButton]);
 
@@ -1965,7 +2097,8 @@ TEST_F(PasswordManagerViewControllerSortAndFilterTest,
         return [loading_controller didReceivePasswords];
       }));
   ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(
-      loading_controller, /*allows_add_password=*/false));
+      loading_controller, /*allows_add_password=*/false,
+      /*expect_sort_button=*/false));
   EXPECT_FALSE([loading_controller.tableViewModel
       hasSectionForSectionIdentifier:SectionIdentifierAddPasswordButton]);
 }
@@ -1989,7 +2122,7 @@ TEST_F(PasswordManagerViewControllerSortAndFilterTest,
   UISearchController* search_controller =
       passwords_controller.navigationItem.searchController;
   NSArray<UIBarButtonItem*>* toolbar_items = passwords_controller.toolbarItems;
-  ASSERT_EQ(toolbar_items.count, 4u);
+  ASSERT_EQ(toolbar_items.count, 5u);
   UIBarButtonItem* add_password_button = toolbar_items[2];
   ASSERT_NSEQ(add_password_button.accessibilityIdentifier,
               kAddPasswordButtonID);
@@ -2026,6 +2159,145 @@ TEST_F(PasswordManagerViewControllerSortAndFilterTest,
   OCMExpect([passwords_settings_commands_strict_mock_ showAddPasswordSheet]);
   EXPECT_TRUE(SendBarButtonAction(add_password_button));
   EXPECT_OCMOCK_VERIFY(passwords_settings_commands_strict_mock_);
+}
+
+// Tests Name (A - Z) / (Z - A) sorting, menu state, blocked-site stability,
+// re-selection early return, and preserving order across store updates.
+TEST_F(PasswordManagerViewControllerSortAndFilterTest,
+       SortsSavedPasswordsByNameAndPreservesOrderOnStoreUpdate) {
+  PasswordManagerViewController* controller =
+      GetPasswordManagerViewController();
+  ASSERT_NO_FATAL_FAILURE(EmbedInNavigationController());
+  AddSavedFormWithOrigin("https://charlie.com/");
+  AddSavedFormWithOrigin("https://alpha.com/");
+  AddBlockedForm1();
+  AddBlockedForm2();
+
+  const int saved_section = GetSectionIndex(SectionIdentifierSavedPasswords);
+  const int blocked_section = GetSectionIndex(SectionIdentifierBlocked);
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectSavedPasswordTitles(controller, {@"alpha.com", @"charlie.com"}));
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(controller));
+  UIBarButtonItem* sort_button = controller.toolbarItems[4];
+  ASSERT_NO_FATAL_FAILURE(ExpectSelectedSortMenuAction(
+      sort_button, IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_ASCENDING));
+
+  ASSERT_NO_FATAL_FAILURE(SelectSortMenuOption(
+      sort_button, IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_DESCENDING));
+  UIMenu* descending_menu = sort_button.menu;
+  ASSERT_NO_FATAL_FAILURE(ExpectSelectedSortMenuAction(
+      sort_button, IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_DESCENDING));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectSavedPasswordTitles(controller, {@"charlie.com", @"alpha.com"}));
+  ASSERT_EQ(NumberOfItemsInSection(blocked_section), 2);
+  CheckURLCellTitle(@"secret.com", blocked_section, 0);
+  CheckURLCellTitle(@"secret2.com", blocked_section, 1);
+  // Re-selecting the active option early-returns without rebuilding the menu.
+  TableViewItem* charlie_item = GetTableViewItem(saved_section, 0);
+  ASSERT_NO_FATAL_FAILURE(SelectSortMenuOption(
+      sort_button, IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_DESCENDING));
+  EXPECT_EQ(sort_button.menu, descending_menu);
+  EXPECT_EQ(GetTableViewItem(saved_section, 0), charlie_item);
+  // Store updates preserve "Name (Z - A)"; toggling back restores A - Z.
+  AddSavedFormWithOrigin("https://bravo.com/");
+  ASSERT_NO_FATAL_FAILURE(ExpectSavedPasswordTitles(
+      controller, {@"charlie.com", @"bravo.com", @"alpha.com"}));
+  ASSERT_NO_FATAL_FAILURE(SelectSortMenuOption(
+      sort_button, IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_ASCENDING));
+  ASSERT_NO_FATAL_FAILURE(ExpectSelectedSortMenuAction(
+      sort_button, IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_ASCENDING));
+  ASSERT_NO_FATAL_FAILURE(ExpectSavedPasswordTitles(
+      controller, {@"alpha.com", @"bravo.com", @"charlie.com"}));
+}
+
+// Tests sorting during search and hiding/restoring the sort button.
+TEST_F(PasswordManagerViewControllerSortAndFilterTest,
+       SortsFilteredSavedPasswordsDuringActiveSearch) {
+  PasswordManagerViewController* controller =
+      GetPasswordManagerViewController();
+  ASSERT_NO_FATAL_FAILURE(EmbedInNavigationController());
+  AddSavedFormWithOrigin("https://app-alpha.com/");
+  AddSavedFormWithOrigin("https://app-charlie.com/");
+  AddSavedFormWithOrigin("https://bravo.com/");
+  AddBlockedForm1();
+  [controller.tableView layoutIfNeeded];
+  UISearchBar* search_bar =
+      controller.navigationItem.searchController.searchBar;
+  [controller searchBar:search_bar textDidChange:@"app-"];
+  ASSERT_NO_FATAL_FAILURE(ExpectSavedPasswordTitles(
+      controller, {@"app-alpha.com", @"app-charlie.com"}));
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(controller));
+  ASSERT_NO_FATAL_FAILURE(
+      SelectSortMenuOption(controller.toolbarItems[4],
+                           IDS_IOS_PASSWORD_MANAGER_SORT_BY_NAME_DESCENDING));
+  ASSERT_NO_FATAL_FAILURE(ExpectSavedPasswordTitles(
+      controller, {@"app-charlie.com", @"app-alpha.com"}));
+  [controller searchBar:search_bar textDidChange:@"secret"];
+  ASSERT_NO_FATAL_FAILURE(ExpectSavedPasswordTitles(controller, {}));
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(
+      controller, /*allows_add_password=*/true, /*expect_sort_button=*/false));
+  [controller searchBar:search_bar textDidChange:@""];
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(controller));
+  ASSERT_NO_FATAL_FAILURE(ExpectSavedPasswordTitles(
+      controller, {@"bravo.com", @"app-charlie.com", @"app-alpha.com"}));
+}
+
+// Tests deleting the sole saved password hides the sort button until re-added.
+TEST_F(PasswordManagerViewControllerSortAndFilterTest,
+       DeletingSoleSavedPasswordWithBlockedSiteHidesSortButton) {
+  PasswordManagerViewController* controller =
+      GetPasswordManagerViewController();
+  ASSERT_NO_FATAL_FAILURE(EmbedInNavigationController());
+  AddSavedFormWithOrigin("https://alpha.com/");
+  AddBlockedForm1();
+  [controller.tableView layoutIfNeeded];
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(controller));
+  const int saved_section = GetSectionIndex(SectionIdentifierSavedPasswords);
+  SetEditing(true);
+  [controller deleteItemAtIndexPathsForTesting:@[
+    [NSIndexPath indexPathForRow:0 inSection:saved_section]
+  ]];
+  password_manager::SavedPasswordsPresenter* presenter =
+      IOSChromePasswordCheckManagerFactory::GetForProfile(
+          browser_->GetProfile())
+          ->GetSavedPasswordsPresenter();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return presenter->GetAffiliatedGroups().empty(); }));
+  EXPECT_FALSE(
+      GetAllLoginsSync(&GetTestStore()).contains("https://alpha.com/"));
+  SetEditing(false);
+  TableViewModel* model = controller.tableViewModel;
+  EXPECT_FALSE(
+      [model hasSectionForSectionIdentifier:SectionIdentifierSavedPasswords]);
+  EXPECT_TRUE([model hasSectionForSectionIdentifier:SectionIdentifierBlocked]);
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(
+      controller, /*allows_add_password=*/true, /*expect_sort_button=*/false));
+  AddSavedFormWithOrigin("https://bravo.com/");
+  ASSERT_NO_FATAL_FAILURE(ExpectSortAndFilterChrome(controller));
+}
+
+// Tests initial delivery (`!didReceivePasswords`) sorts ascending with button.
+TEST_F(PasswordManagerViewControllerSortAndFilterTest,
+       SortsInitialPasswordsOnFirstDelivery) {
+  PasswordManagerViewController* controller =
+      [[PasswordManagerViewController alloc] initWithShouldOpenInSearchMode:NO];
+  UINavigationController* navigation_controller =
+      [[UINavigationController alloc] initWithRootViewController:controller];
+  ASSERT_EQ(navigation_controller.topViewController, controller);
+  [controller loadViewIfNeeded];
+  ASSERT_FALSE([controller didReceivePasswords]);
+  [controller
+      setAffiliatedGroups:{CreateAffiliatedGroupForDomain("charlie.com"),
+                           CreateAffiliatedGroupForDomain("alpha.com")}
+             blockedSites:{}];
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^bool {
+        return [controller didReceivePasswords];
+      }));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectSavedPasswordTitles(controller, {@"alpha.com", @"charlie.com"}));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectSortAndFilterChrome(controller, /*allows_add_password=*/false));
 }
 
 }  // namespace
