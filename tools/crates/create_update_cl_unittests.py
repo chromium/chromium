@@ -253,7 +253,6 @@ class AutoUpdateTests(unittest.TestCase):
         args.upstream_branch = 'origin/main'
         args.chained = False
         args.remaining_args = []
-        args.skip = []
         args.upload = False
 
         create_update_cl.AutoUpdate(args)
@@ -456,7 +455,6 @@ class BlockedUpdatesTests(unittest.TestCase):
         args.upstream_branch = 'origin/main'
         args.chained = False
         args.remaining_args = []
-        args.skip = []
         args.upload = False
 
         create_update_cl.AutoUpdate(args)
