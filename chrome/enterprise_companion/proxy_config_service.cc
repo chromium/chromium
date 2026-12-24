@@ -148,6 +148,12 @@ std::optional<ProxyConfigAndOverridePrecedence> GetProxyConfigFromCloudPolicy(
 std::optional<ProxyConfigAndOverridePrecedence>
 GetProxyConfigFromSystemPolicy() {
 #if BUILDFLAG(IS_WIN)
+  const base::win::RegKey key(HKEY_LOCAL_MACHINE, UPDATER_POLICIES_KEY,
+                              KEY_READ);
+  if (!key.Valid()) {
+    return std::nullopt;
+  }
+
   std::string proxy_mode;
   std::string pac_url;
   std::string proxy_server;
@@ -159,8 +165,10 @@ GetProxyConfigFromSystemPolicy() {
         base::ToLowerASCII(base::SysWideToUTF8(it.Name()));
     if (it.Type() == REG_DWORD &&
         key_name == "cloudpolicyoverridesplatformpolicy") {
-      cloud_policy_overrides_platform_policy =
-          *reinterpret_cast<const int*>(it.Value());
+      if (DWORD value = 0;
+          key.ReadValueDW(it.Name(), &value) == ERROR_SUCCESS) {
+        cloud_policy_overrides_platform_policy = value != 0;
+      }
       continue;
     } else if (it.Type() != REG_SZ) {
       continue;

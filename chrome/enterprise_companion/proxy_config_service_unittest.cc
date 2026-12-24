@@ -10,9 +10,11 @@
 #include <utility>
 
 #include "base/files/file_path.h"
+#include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "build/build_config.h"
 #include "chrome/enterprise_companion/device_management_storage/dm_storage.h"
 #include "chrome/updater/protos/omaha_settings.pb.h"
 #include "device_management_backend.pb.h"
@@ -25,6 +27,18 @@
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
+#include <stdint.h>
+
+#include <array>
+
+#include "base/test/test_reg_util_win.h"
+#include "base/win/registry.h"
+#include "chrome/enterprise_companion/enterprise_companion_branding.h"
+#endif  // BUILDFLAG(IS_WIN)
 
 namespace enterprise_companion {
 
@@ -378,5 +392,53 @@ TEST_F(ProxyConfigServiceTest,
 
   EXPECT_TRUE(config.value().Equals(net::ProxyConfig::CreateDirect()));
 }
+
+#if BUILDFLAG(IS_WIN)
+TEST(SystemPolicyProxyConfigProviderTest,
+     CloudPolicyOverridesPlatformPolicyDwordSize) {
+  constexpr wchar_t kUpdaterPoliciesKey[] =
+      L"Software\\Policies\\" COMPANY_SHORTNAME_STRING L"\\Update\\";
+  constexpr wchar_t kOverrideValueName[] =
+      L"CloudPolicyOverridesPlatformPolicy";
+
+  registry_util::RegistryOverrideManager registry_override;
+  ASSERT_NO_FATAL_FAILURE(
+      registry_override.OverrideRegistry(HKEY_LOCAL_MACHINE));
+  EXPECT_FALSE(GetDefaultSystemPolicyProxyConfigProvider().Run().has_value());
+
+  base::win::RegKey key(HKEY_LOCAL_MACHINE, kUpdaterPoliciesKey,
+                        KEY_ALL_ACCESS);
+  ASSERT_TRUE(key.Valid());
+
+  // Populate `ProxyMode` alongside malformed `REG_DWORD` entries so a reused
+  // iterator buffer holds nonzero bytes and the provider returns a config.
+  static constexpr std::array<uint8_t, 8> kBytes = {0x01, 0x02, 0x03, 0x04,
+                                                    0x05, 0x06, 0x07, 0x08};
+  ASSERT_EQ(ERROR_SUCCESS,
+            key.WriteValue(kOverrideValueName, kBytes.data(), 0, REG_DWORD));
+  ASSERT_EQ(ERROR_SUCCESS, key.WriteValue(L"ProxyMode", L"direct"));
+
+  for (DWORD size : std::array<DWORD, 5>{0, 1, 2, 3, 8}) {
+    SCOPED_TRACE(size);
+    ASSERT_EQ(ERROR_SUCCESS, key.WriteValue(kOverrideValueName, kBytes.data(),
+                                            size, REG_DWORD));
+    const std::optional<ProxyConfigAndOverridePrecedence> result =
+        GetDefaultSystemPolicyProxyConfigProvider().Run();
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result->cloud_policy_overrides_platform_policy, std::nullopt);
+  }
+
+  for (const auto& [raw_value, expected] :
+       std::array<std::pair<DWORD, bool>, 3>{
+           {{0, false}, {1, true}, {0xFFFFFFFF, true}}}) {
+    SCOPED_TRACE(raw_value);
+    ASSERT_EQ(ERROR_SUCCESS, key.WriteValue(kOverrideValueName, raw_value));
+    const std::optional<ProxyConfigAndOverridePrecedence> result =
+        GetDefaultSystemPolicyProxyConfigProvider().Run();
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result->cloud_policy_overrides_platform_policy, expected);
+  }
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace enterprise_companion
