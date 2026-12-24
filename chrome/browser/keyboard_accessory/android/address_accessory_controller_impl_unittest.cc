@@ -28,6 +28,7 @@
 #include "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 #include "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_test_util.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom.h"
 #include "components/autofill/core/common/unique_ids.h"
@@ -98,7 +99,8 @@ class MockAutofillDriver : public TestContentAutofillDriver {
               (mojom::FieldActionType,
                mojom::ActionPersistence,
                const FieldGlobalId&,
-               const std::u16string&),
+               const std::u16string&,
+               IsSensitiveValue),
               (override));
 };
 
@@ -279,7 +281,8 @@ TEST_F(AddressAccessoryControllerTest, FillsFieldOfFocusedFrame) {
   EXPECT_CALL(main_frame_autofill_driver(),
               ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
                                mojom::ActionPersistence::kFill, field_id,
-                               std::u16string(u"Main Street 1")));
+                               std::u16string(u"Main Street 1"),
+                               IsSensitiveValue(false)));
   controller()->OnFillingTriggered(
       field_id, AccessorySheetField::Builder()
                     .SetSuggestionType(AccessorySuggestionType::kAddressLine1)

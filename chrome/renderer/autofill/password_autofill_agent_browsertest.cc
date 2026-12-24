@@ -824,7 +824,8 @@ class PasswordAutofillAgentTest : public ChromeRenderViewTest {
     FocusElement(kUsernameName);
     autofill_agent_->ApplyFieldAction(
         mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kFill,
-        form_util::GetFieldRendererId(username_element_), text);
+        form_util::GetFieldRendererId(username_element_), text,
+        /*is_sensitive=*/false);
   }
 
   void SimulateUsernameFormAutofill(const std::u16string& text) {

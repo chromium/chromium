@@ -634,9 +634,9 @@ TEST_F(AutofillDriverIOSTest, ApplyFieldActionFillsFieldInFrame) {
   ASSERT_FALSE(iframe_form.fields().empty());
 
   const FormFieldData& target_field = iframe_form.fields()[0];
-  main_frame_driver()->ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                                        mojom::ActionPersistence::kFill,
-                                        target_field.global_id(), u"filled");
+  main_frame_driver()->ApplyFieldAction(
+      mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kFill,
+      target_field.global_id(), u"filled", IsSensitiveValue(false));
 
   EXPECT_EQ(bridge().fillSpecificFormFieldRunCount, 1);
   EXPECT_EQ(bridge().lastFilledField, target_field.renderer_id());
@@ -666,7 +666,7 @@ TEST_F(AutofillDriverIOSTest, ApplyFieldActionSkipsBridgeWhenNoWebFrame) {
 
   main_frame_driver()->ApplyFieldAction(
       mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kFill,
-      form.fields()[0].global_id(), u"filled");
+      form.fields()[0].global_id(), u"filled", IsSensitiveValue(false));
 
   EXPECT_EQ(bridge().fillSpecificFormFieldRunCount, 0);
 }

@@ -216,7 +216,8 @@ class AutofillAgent : public content::RenderFrameObserver,
   void ApplyFieldAction(mojom::FieldActionType action_type,
                         mojom::ActionPersistence action_persistence,
                         FieldRendererId field_id,
-                        const std::u16string& value) override;
+                        const std::u16string& value,
+                        bool is_sensitive) override;
   void ExtractFormWithField(
       FieldRendererId field_id,
       base::OnceCallback<void(const std::optional<FormData>&)> callback)
@@ -439,7 +440,8 @@ class AutofillAgent : public content::RenderFrameObserver,
   // Set `element` to display the given `value`.
   void DoFillFieldWithValue(std::u16string_view value,
                             blink::WebFormControlElement& element,
-                            blink::WebAutofillState autofill_state);
+                            blink::WebAutofillState autofill_state,
+                            blink::IsSensitiveAutofillValue is_sensitive);
 
   // Notifies the AutofillDriver in the browser process of new and/or removed
   // forms, modulo throttling.

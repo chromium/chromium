@@ -1233,7 +1233,8 @@ TEST_F(AutofillAgentTestHidePopupOnScroll,
 
   autofill_agent().ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
                                     mojom::ActionPersistence::kPreview,
-                                    date_field_id, u"2026-01-02");
+                                    date_field_id, u"2026-01-02",
+                                    /*is_sensitive=*/false);
   ASSERT_EQ(date_field.SuggestedValue().Utf16(), u"2026-01-02");
 
   ExecuteJavaScriptForTests(R"JS(
@@ -2306,7 +2307,7 @@ TEST_F(AutofillAgentTest, ApplyFieldAction_SelectOneElement) {
 
   autofill_agent().ApplyFieldAction(FieldActionType::kReplaceAll,
                                     ActionPersistence::kPreview, field_id,
-                                    u"US");
+                                    u"US", /*is_sensitive=*/false);
   EXPECT_EQ(select.SuggestedValue().Utf16(), u"US");
   EXPECT_EQ(select.Value().Utf16(), u"");
   EXPECT_EQ(select.GetAutofillState(), WebAutofillState::kPreviewed);
@@ -2317,25 +2318,151 @@ TEST_F(AutofillAgentTest, ApplyFieldAction_SelectOneElement) {
 
   autofill_agent().ApplyFieldAction(FieldActionType::kReplaceAll,
                                     ActionPersistence::kPreview, field_id,
-                                    u"INVALID");
+                                    u"INVALID", /*is_sensitive=*/false);
   EXPECT_TRUE(select.SuggestedValue().IsEmpty());
   EXPECT_EQ(select.GetAutofillState(), WebAutofillState::kNotFilled);
 
   autofill_agent().ApplyFieldAction(FieldActionType::kReplaceAll,
-                                    ActionPersistence::kFill, field_id, u"CA");
+                                    ActionPersistence::kFill, field_id, u"CA",
+                                    /*is_sensitive=*/false);
   EXPECT_EQ(select.Value().Utf16(), u"CA");
   EXPECT_EQ(select.GetAutofillState(), WebAutofillState::kAutofilled);
 
   autofill_agent().ApplyFieldAction(FieldActionType::kSelectAll,
-                                    ActionPersistence::kFill, field_id, u"");
+                                    ActionPersistence::kFill, field_id, u"",
+                                    /*is_sensitive=*/false);
   EXPECT_EQ(select.Value().Utf16(), u"CA");
   EXPECT_EQ(select.GetAutofillState(), WebAutofillState::kAutofilled);
 
   autofill_agent().ApplyFieldAction(FieldActionType::kReplaceAll,
                                     ActionPersistence::kFill, field_id,
-                                    u"INVALID");
+                                    u"INVALID", /*is_sensitive=*/false);
   EXPECT_TRUE(select.Value().IsEmpty());
   EXPECT_EQ(select.GetAutofillState(), WebAutofillState::kNotFilled);
+}
+
+TEST_F(AutofillAgentTest, ApplyFieldActionSetsSensitiveValueFilled) {
+  LoadHTML(R"(
+    <form>
+      <input id="otp" type="text">
+      <input id="name" type="text">
+      <textarea id="notes"></textarea>
+      <select id="exp_month">
+        <option value="">Month</option>
+        <option value="05">05</option>
+      </select>
+    </form>
+  )");
+
+  WebFormControlElement otp = GetFormControlElementById("otp");
+  WebFormControlElement name = GetFormControlElementById("name");
+  WebFormControlElement notes = GetFormControlElementById("notes");
+  WebFormControlElement exp_month = GetFormControlElementById("exp_month");
+
+  // Preview must never mark the field sensitive even if is_sensitive is true.
+  autofill_agent().ApplyFieldAction(
+      mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kPreview,
+      form_util::GetFieldRendererId(otp), u"123456", /*is_sensitive=*/true);
+  EXPECT_FALSE(otp.SensitiveValueFilled());
+
+  // Sensitive single-field fills mark text inputs, textareas, and selects.
+  autofill_agent().ApplyFieldAction(
+      mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kFill,
+      form_util::GetFieldRendererId(otp), u"123456", /*is_sensitive=*/true);
+  EXPECT_TRUE(otp.SensitiveValueFilled());
+
+  autofill_agent().ApplyFieldAction(
+      mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kFill,
+      form_util::GetFieldRendererId(notes), u"4111", /*is_sensitive=*/true);
+  EXPECT_TRUE(notes.SensitiveValueFilled());
+
+  autofill_agent().ApplyFieldAction(
+      mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kFill,
+      form_util::GetFieldRendererId(exp_month), u"05", /*is_sensitive=*/true);
+  EXPECT_TRUE(exp_month.SensitiveValueFilled());
+
+  // Non-sensitive fills leave SensitiveValueFilled() false.
+  autofill_agent().ApplyFieldAction(
+      mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kFill,
+      form_util::GetFieldRendererId(name), u"Jane Doe", /*is_sensitive=*/false);
+  EXPECT_FALSE(name.SensitiveValueFilled());
+}
+
+TEST_F(AutofillAgentTest,
+       ApplyFieldActionReplaceSelectionSensitivePasteOrderingAndCancel) {
+  LoadHTML(R"(
+    <form>
+      <input id="cancelled" type="text">
+      <input id="cloned" type="text">
+      <div id="clones"></div>
+    </form>
+  )");
+
+  ExecuteJavaScriptForTests(R"(
+    document.getElementById('cancelled').addEventListener(
+        'beforeinput', e => e.preventDefault());
+    document.getElementById('cloned').addEventListener('input', e => {
+      const clone = e.target.cloneNode(true);
+      clone.id = 'cloned_copy';
+      document.getElementById('clones').appendChild(clone);
+    });
+  )");
+
+  // Cancelled paste leaves an empty control unmarked.
+  WebFormControlElement cancelled = GetFormControlElementById("cancelled");
+  SimulateElementClick("cancelled");
+  autofill_agent().ApplyFieldAction(mojom::FieldActionType::kReplaceSelection,
+                                    mojom::ActionPersistence::kFill,
+                                    form_util::GetFieldRendererId(cancelled),
+                                    u"4111", /*is_sensitive=*/true);
+  EXPECT_TRUE(cancelled.Value().IsEmpty());
+  EXPECT_FALSE(cancelled.SensitiveValueFilled());
+
+  // Sensitive flag is set before PasteText() dispatches events so a clone
+  // created inside an `input` listener inherits it.
+  WebFormControlElement cloned = GetFormControlElementById("cloned");
+  SimulateElementClick("cloned");
+  autofill_agent().ApplyFieldAction(mojom::FieldActionType::kReplaceSelection,
+                                    mojom::ActionPersistence::kFill,
+                                    form_util::GetFieldRendererId(cloned),
+                                    u"4111", /*is_sensitive=*/true);
+  EXPECT_EQ(cloned.Value().Utf16(), u"4111");
+  EXPECT_TRUE(cloned.SensitiveValueFilled());
+  WebFormControlElement cloned_copy = GetFormControlElementById("cloned_copy");
+  ASSERT_TRUE(cloned_copy);
+  EXPECT_TRUE(cloned_copy.SensitiveValueFilled());
+
+  // Empty sensitive kReplaceSelection on an existing non-sensitive control must
+  // not mark it sensitive.
+  LoadHTML(R"(
+    <form>
+      <input id="non_empty" type="text" value="existing">
+      <input id="removed" type="text">
+    </form>
+  )");
+  ExecuteJavaScriptForTests(R"(
+    document.getElementById('removed').addEventListener('input', e => {
+      e.target.remove();
+    });
+  )");
+
+  WebFormControlElement non_empty = GetFormControlElementById("non_empty");
+  SimulateElementClick("non_empty");
+  autofill_agent().ApplyFieldAction(mojom::FieldActionType::kReplaceSelection,
+                                    mojom::ActionPersistence::kFill,
+                                    form_util::GetFieldRendererId(non_empty),
+                                    u"", /*is_sensitive=*/true);
+  EXPECT_EQ(non_empty.Value().Utf16(), u"existing");
+  EXPECT_FALSE(non_empty.SensitiveValueFilled());
+
+  // Removing the control during sensitive kReplaceSelection must not crash.
+  WebFormControlElement removed = GetFormControlElementById("removed");
+  SimulateElementClick("removed");
+  autofill_agent().ApplyFieldAction(mojom::FieldActionType::kReplaceSelection,
+                                    mojom::ActionPersistence::kFill,
+                                    form_util::GetFieldRendererId(removed),
+                                    u"4111", /*is_sensitive=*/true);
+  EXPECT_FALSE(GetFormControlElementById("removed"));
 }
 
 // Malicious web pages can attempt to steal saved autofill data via a

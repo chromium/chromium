@@ -189,6 +189,14 @@ class FakeAutofillAgent : public mojom::AutofillAgent {
     return value_preview_field_;
   }
 
+  std::optional<bool> GetIsSensitiveFillField(
+      const FieldGlobalId& field) const {
+    if (value_renderer_id_ != field.renderer_id) {
+      return std::nullopt;
+    }
+    return is_sensitive_fill_field_;
+  }
+
   // Returns data received via mojo interface method
   // mojom::AutofillAgent::AcceptDataListSuggestion().
   std::optional<std::u16string> GetString16AcceptDataListSuggestion(
@@ -262,8 +270,10 @@ class FakeAutofillAgent : public mojom::AutofillAgent {
   void ApplyFieldAction(mojom::FieldActionType action_type,
                         mojom::ActionPersistence action_persistence,
                         FieldRendererId field,
-                        const std::u16string& value) override {
+                        const std::u16string& value,
+                        bool is_sensitive) override {
     value_renderer_id_ = field;
+    is_sensitive_fill_field_ = is_sensitive;
     switch (action_persistence) {
       case mojom::ActionPersistence::kPreview:
         value_preview_field_ = value;
@@ -342,6 +352,8 @@ class FakeAutofillAgent : public mojom::AutofillAgent {
   // Records string received from ApplyFieldAction() call.
   std::optional<std::u16string> value_fill_field_;
   std::optional<std::u16string> value_preview_field_;
+  // Records bool received from ApplyFieldAction() call.
+  std::optional<bool> is_sensitive_fill_field_;
   // Records string received from AcceptDataListSuggestion() call.
   std::optional<std::u16string> value_accept_data_;
   // Records bool received from SetSuggestionAvailability() call.
@@ -867,10 +879,11 @@ TEST_F(ContentAutofillDriverTestWithAddressForm, ApplyFieldAction_Fill) {
   agent().SetQuitLoopClosure(run_loop.QuitClosure());
   driver().browser_events().ApplyFieldAction(
       mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kFill,
-      field, input_value);
+      field, input_value, IsSensitiveValue(true));
   run_loop.Run();
 
   EXPECT_EQ(input_value, agent().GetString16FillFieldWithValue(field));
+  EXPECT_EQ(true, agent().GetIsSensitiveFillField(field));
 }
 
 TEST_F(ContentAutofillDriverTestWithAddressForm, ApplyFieldAction_Preview) {
@@ -881,10 +894,11 @@ TEST_F(ContentAutofillDriverTestWithAddressForm, ApplyFieldAction_Preview) {
   agent().SetQuitLoopClosure(run_loop.QuitClosure());
   driver().browser_events().ApplyFieldAction(
       mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kPreview,
-      field, input_value);
+      field, input_value, IsSensitiveValue(false));
   run_loop.Run();
 
   EXPECT_EQ(input_value, agent().GetString16PreviewFieldWithValue(field));
+  EXPECT_EQ(false, agent().GetIsSensitiveFillField(field));
 }
 
 class ContentAutofillDriverTest_TriggerFormExtraction

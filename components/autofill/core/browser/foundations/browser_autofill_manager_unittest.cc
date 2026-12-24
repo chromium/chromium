@@ -143,6 +143,7 @@
 #include "components/autofill/core/browser/webdata/autofill_ai/entity_table.h"
 #include "components/autofill/core/browser/webdata/autofill_webdata_service_test_helper.h"
 #include "components/autofill/core/browser/webdata/mock_autofill_webdata_service.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autocomplete_parsing_util.h"
 #include "components/autofill/core/common/autofill_debug_features.h"
 #include "components/autofill/core/common/autofill_features.h"
@@ -814,7 +815,8 @@ class MockAutofillDriver : public TestAutofillDriver {
               (mojom::FieldActionType action_type,
                mojom::ActionPersistence action_persistence,
                const FieldGlobalId& field_id,
-               const std::u16string& value),
+               const std::u16string& value,
+               IsSensitiveValue is_sensitive),
               (override));
   MOCK_METHOD(void,
               SendTypePredictionsToRenderer,

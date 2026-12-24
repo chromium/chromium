@@ -19,6 +19,7 @@
 #include "components/autofill/content/common/mojom/autofill_driver.mojom.h"
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "content/public/browser/render_frame_host.h"
@@ -246,7 +247,8 @@ class ContentAutofillDriver : public AutofillDriver,
   void ApplyFieldAction(mojom::FieldActionType action_type,
                         mojom::ActionPersistence action_persistence,
                         const FieldGlobalId& field_id,
-                        const std::u16string& value) override;
+                        const std::u16string& value,
+                        IsSensitiveValue is_sensitive) override;
   void GetEmailVerificationParams(
       FieldGlobalId email_field_id,
       base::OnceCallback<void(const std::optional<EmailVerificationParams>&)>

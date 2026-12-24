@@ -306,11 +306,13 @@ class AutofillDriverRouter {
   void ApplyFieldAction(RoutedCallback<mojom::FieldActionType,
                                        mojom::ActionPersistence,
                                        FieldRendererId,
-                                       const std::u16string&> callback,
+                                       const std::u16string&,
+                                       bool> callback,
                         mojom::FieldActionType action_type,
                         mojom::ActionPersistence action_persistence,
                         const FieldGlobalId& field_id,
-                        const std::u16string& value);
+                        const std::u16string& value,
+                        IsSensitiveValue is_sensitive);
   base::flat_set<FieldGlobalId> ApplyFormAction(
       RoutedCallback<mojom::FormActionType,
                      mojom::ActionPersistence,

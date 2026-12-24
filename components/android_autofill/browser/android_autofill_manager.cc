@@ -21,8 +21,10 @@
 #include "components/android_autofill/browser/card_value_validation.h"
 #include "components/autofill/content/browser/content_autofill_driver.h"
 #include "components/autofill/core/browser/field_types.h"
+#include "components/autofill/core/browser/integrators/actor/field_redaction.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics_util.h"
 #include "components/autofill/core/browser/suggestions/suggestion_util.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
@@ -344,7 +346,10 @@ void AndroidAutofillManager::FillOrPreviewForm(
   field_type_map.reserve(fields.size());
   for (const FormFieldData& field : fields) {
     // The security policy is slightly weaker on WebView because it has no
-    // visibility on the types filled into the fields.
+    // visibility on the types filled into the fields. Note: passing
+    // UNKNOWN_TYPE also means multi-field Android 3P Autofill fills do not set
+    // `sensitive_value_filled_` in Blink (tracked as a known gap in
+    // //docs/security/sensitive-field-values.md).
     field_type_map.emplace(field.global_id(), UNKNOWN_TYPE);
   }
   if (base::FeatureList::IsEnabled(
@@ -391,7 +396,12 @@ void AndroidAutofillManager::FillOrPreviewField(
     const std::u16string& value,
     FillingProduct filling_product,
     std::optional<FieldType> field_type_used) {
-  driver().ApplyFieldAction(action_type, action_persistence, field_id, value);
+  const IsSensitiveValue is_sensitive(
+      action_persistence == mojom::ActionPersistence::kFill && !value.empty() &&
+      field_type_used.has_value() &&
+      ShouldRedactFilledValueForAgents(*field_type_used));
+  driver().ApplyFieldAction(action_type, action_persistence, field_id, value,
+                            is_sensitive);
 }
 
 void AndroidAutofillManager::StartNewLoggingSession() {

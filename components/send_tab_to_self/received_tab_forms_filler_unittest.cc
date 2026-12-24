@@ -24,6 +24,7 @@
 #include "components/autofill/core/browser/foundations/with_test_autofill_client_driver_manager.h"
 #include "components/autofill/core/browser/test_utils/autofill_form_test_util.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/send_tab_to_self/page_context.h"
@@ -80,7 +81,8 @@ class MockAutofillDriver : public autofill::TestAutofillDriver {
               (autofill::mojom::FieldActionType action_type,
                autofill::mojom::ActionPersistence action_persistence,
                const autofill::FieldGlobalId& field_id,
-               const std::u16string& value),
+               const std::u16string& value,
+               autofill::IsSensitiveValue is_sensitive),
               (override));
 };
 
@@ -217,7 +219,7 @@ TEST_P(ReceivedTabFormsFillerFillTriggerTest, ShouldConditionallyFill) {
     EXPECT_CALL(autofill_driver(),
                 ApplyFieldAction(autofill::mojom::FieldActionType::kReplaceAll,
                                  autofill::mojom::ActionPersistence::kFill,
-                                 Eq(field_id), Eq(u"shared_value")));
+                                 Eq(field_id), Eq(u"shared_value"), _));
   } else {
     EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
   }
@@ -407,7 +409,7 @@ TEST_F(ReceivedTabFormsFillerTest, ShouldFillFieldsByUniqueSignatureFallback) {
   EXPECT_CALL(autofill_driver(),
               ApplyFieldAction(autofill::mojom::FieldActionType::kReplaceAll,
                                autofill::mojom::ActionPersistence::kFill,
-                               Eq(field_id), Eq(u"shared_value")));
+                               Eq(field_id), Eq(u"shared_value"), _));
 
   EXPECT_TRUE(
       TryStartFillerAndSeeForm(origin_, form_field_info, form_receiver));
@@ -472,7 +474,7 @@ TEST_F(ReceivedTabFormsFillerTest,
   EXPECT_CALL(autofill_driver(),
               ApplyFieldAction(autofill::mojom::FieldActionType::kReplaceAll,
                                autofill::mojom::ActionPersistence::kFill,
-                               Eq(field_id), Eq(u"shared_value")));
+                               Eq(field_id), Eq(u"shared_value"), _));
 
   EXPECT_TRUE(
       TryStartFillerAndSeeForm(origin_, form_field_info, form_receiver));
@@ -529,7 +531,7 @@ TEST_F(ReceivedTabFormsFillerTest, ShouldFillFieldsBySemanticMatchFallback) {
   EXPECT_CALL(autofill_driver(),
               ApplyFieldAction(autofill::mojom::FieldActionType::kReplaceAll,
                                autofill::mojom::ActionPersistence::kFill,
-                               Eq(field_id), Eq(u"shared_value")));
+                               Eq(field_id), Eq(u"shared_value"), _));
 
   EXPECT_TRUE(
       TryStartFillerAndSeeForm(origin_, form_field_info, form_receiver));
@@ -621,7 +623,7 @@ TEST_F(ReceivedTabFormsFillerTest,
   EXPECT_CALL(autofill_driver(),
               ApplyFieldAction(autofill::mojom::FieldActionType::kReplaceAll,
                                autofill::mojom::ActionPersistence::kFill,
-                               Eq(field_id), Eq(u"shared_value")));
+                               Eq(field_id), Eq(u"shared_value"), _));
 
   TestFuture<void> future;
   ReceivedTabFormsFiller::Start(autofill_client(), origin_, form_field_info,
@@ -689,7 +691,7 @@ TEST_F(ReceivedTabFormsFillerTest,
   EXPECT_CALL(autofill_driver(),
               ApplyFieldAction(autofill::mojom::FieldActionType::kReplaceAll,
                                autofill::mojom::ActionPersistence::kFill,
-                               Eq(first_field_id), Eq(u"shared_value")))
+                               Eq(first_field_id), Eq(u"shared_value"), _))
       .Times(1);
 
   EXPECT_TRUE(

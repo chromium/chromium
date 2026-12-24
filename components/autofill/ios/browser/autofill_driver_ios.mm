@@ -30,6 +30,7 @@
 #import "components/autofill/core/browser/filling/form_filler.h"
 #import "components/autofill/core/browser/form_structure.h"
 #import "components/autofill/core/browser/foundations/autofill_driver_router.h"
+#import "components/autofill/core/common/aliases.h"
 #import "components/autofill/core/common/autofill_data_validation.h"
 #import "components/autofill/core/common/autofill_debug_features.h"
 #import "components/autofill/core/common/email_verification_params.h"
@@ -340,10 +341,12 @@ void AutofillDriverIOS::ApplyFieldAction(
     mojom::FieldActionType action_type,
     mojom::ActionPersistence action_persistence,
     const FieldGlobalId& field_id,
-    const std::u16string& value) {
+    const std::u16string& value,
+    IsSensitiveValue is_sensitive) {
   auto callback = [](AutofillDriver& driver, mojom::FieldActionType action_type,
                      mojom::ActionPersistence action_persistence,
-                     FieldRendererId field, const std::u16string& value) {
+                     FieldRendererId field, const std::u16string& value,
+                     bool is_sensitive) {
     // For now, only support filling.
     switch (action_persistence) {
       case mojom::ActionPersistence::kFill: {
@@ -361,7 +364,7 @@ void AutofillDriverIOS::ApplyFieldAction(
     }
   };
   router_->ApplyFieldAction(callback, action_type, action_persistence, field_id,
-                            value);
+                            value, is_sensitive);
 }
 
 void AutofillDriverIOS::ExtractFormWithField(

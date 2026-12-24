@@ -236,7 +236,8 @@ class MockAutofillDriver : public TestAutofillDriver {
               (mojom::FieldActionType action_type,
                mojom::ActionPersistence action_persistence,
                const FieldGlobalId& field_id,
-               const std::u16string& value),
+               const std::u16string& value,
+               IsSensitiveValue is_sensitive),
               (override));
 };
 

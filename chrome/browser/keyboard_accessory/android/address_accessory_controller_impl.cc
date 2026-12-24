@@ -23,6 +23,7 @@
 #include "components/autofill/content/browser/content_autofill_driver.h"
 #include "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/elide_url.h"
@@ -198,9 +199,9 @@ void AddressAccessoryControllerImpl::FillValueIntoField(
   if (!driver) {
     return;
   }
-  driver->browser_events().ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                                            mojom::ActionPersistence::kFill,
-                                            focused_field_id, value);
+  driver->browser_events().ApplyFieldAction(
+      mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kFill,
+      focused_field_id, value, IsSensitiveValue(false));
 }
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(AddressAccessoryControllerImpl);

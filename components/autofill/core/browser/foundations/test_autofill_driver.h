@@ -22,6 +22,7 @@
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/autofill/core/browser/foundations/test_autofill_client.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -60,7 +61,8 @@ class TestAutofillDriverTemplate : public T {
   void ApplyFieldAction(mojom::FieldActionType action_type,
                         mojom::ActionPersistence action_persistence,
                         const FieldGlobalId& field,
-                        const std::u16string& value) override {}
+                        const std::u16string& value,
+                        IsSensitiveValue is_sensitive) override {}
   void SendTypePredictionsToRenderer(const FormStructure& form) override {}
   void ExposeDomNodeIdsInAllFrames() override {}
   void RendererShouldAcceptDataListSuggestion(

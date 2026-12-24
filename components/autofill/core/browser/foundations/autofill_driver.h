@@ -353,10 +353,13 @@ class AutofillDriver {
 
   // Tells the renderer to perform actions on the node text.
   // If the `action_type` is kSelectAll, then `value` needs to be empty.
+  // If `is_sensitive` is true, marks the filled field as holding sensitive
+  // browser-filled data.
   virtual void ApplyFieldAction(mojom::FieldActionType action_type,
                                 mojom::ActionPersistence action_persistence,
                                 const FieldGlobalId& field_id,
-                                const std::u16string& value) = 0;
+                                const std::u16string& value,
+                                IsSensitiveValue is_sensitive) = 0;
 
   // Sends the field type predictions of `form` to the renderer.
   virtual void SendTypePredictionsToRenderer(const FormStructure& forms) = 0;

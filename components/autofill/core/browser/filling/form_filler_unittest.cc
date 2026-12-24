@@ -72,6 +72,7 @@
 #include "components/autofill/core/browser/test_utils/entity_data_test_util.h"
 #include "components/autofill/core/browser/webdata/autofill_ai/entity_table.h"
 #include "components/autofill/core/browser/webdata/autofill_webdata_service_test_helper.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_clock.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
@@ -151,7 +152,8 @@ class MockAutofillDriver : public TestAutofillDriver {
               (mojom::FieldActionType text_replacement,
                mojom::ActionPersistence action_persistence,
                const FieldGlobalId& field_id,
-               const std::u16string& value),
+               const std::u16string& value,
+               IsSensitiveValue is_sensitive),
               (override));
 
   using IsSafeToFillCallback =
@@ -745,11 +747,95 @@ TEST_F(FormFillerTest,
       ONE_TIME_CODE);
 
   // Non-sensitive address fields can still be filled on an insecure context.
-  EXPECT_CALL(autofill_driver(), ApplyFieldAction);
+  EXPECT_CALL(autofill_driver(),
+              ApplyFieldAction(_, _, _, _, IsSensitiveValue(false)));
   form_filler().FillOrPreviewField(mojom::ActionPersistence::kFill,
                                    mojom::FieldActionType::kReplaceAll,
                                    field->global_id(), field, u"John Doe",
                                    FillingProduct::kAddress, NAME_FULL);
+}
+
+TEST_F(FormFillerTest, FillOrPreviewField_SetsIsSensitiveByFieldType) {
+  const FormData form = test::GetFormData(
+      {.fields = {
+           {.role = CREDIT_CARD_NUMBER, .autocomplete_attribute = "cc-number"},
+           {.role = CREDIT_CARD_STANDALONE_VERIFICATION_CODE},
+           {.role = IBAN_VALUE},
+           {.role = ONE_TIME_CODE},
+           {.role = NAME_FULL}}});
+  FormsSeen({form});
+  AutofillField* const cc_field =
+      GetAutofillField(form.global_id(), form.fields()[0].global_id());
+  AutofillField* const cvc_field =
+      GetAutofillField(form.global_id(), form.fields()[1].global_id());
+  AutofillField* const iban_field =
+      GetAutofillField(form.global_id(), form.fields()[2].global_id());
+  AutofillField* const otp_field =
+      GetAutofillField(form.global_id(), form.fields()[3].global_id());
+  AutofillField* const name_field =
+      GetAutofillField(form.global_id(), form.fields()[4].global_id());
+
+  // Sensitive single-field fills pass is_sensitive = true.
+  EXPECT_CALL(
+      autofill_driver(),
+      ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
+                       mojom::ActionPersistence::kFill, cc_field->global_id(),
+                       Eq(u"4111111111111111"), IsSensitiveValue(true)));
+  form_filler().FillOrPreviewField(
+      mojom::ActionPersistence::kFill, mojom::FieldActionType::kReplaceAll,
+      cc_field->global_id(), cc_field, u"4111111111111111",
+      FillingProduct::kCreditCard, CREDIT_CARD_NUMBER);
+
+  EXPECT_CALL(
+      autofill_driver(),
+      ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
+                       mojom::ActionPersistence::kFill, cvc_field->global_id(),
+                       Eq(u"123"), IsSensitiveValue(true)));
+  form_filler().FillOrPreviewField(
+      mojom::ActionPersistence::kFill, mojom::FieldActionType::kReplaceAll,
+      cvc_field->global_id(), cvc_field, u"123", FillingProduct::kCreditCard,
+      CREDIT_CARD_STANDALONE_VERIFICATION_CODE);
+
+  EXPECT_CALL(autofill_driver(),
+              ApplyFieldAction(
+                  mojom::FieldActionType::kReplaceAll,
+                  mojom::ActionPersistence::kFill, iban_field->global_id(),
+                  Eq(u"CH93 0076 2011 6238 5295 7"), IsSensitiveValue(true)));
+  form_filler().FillOrPreviewField(
+      mojom::ActionPersistence::kFill, mojom::FieldActionType::kReplaceAll,
+      iban_field->global_id(), iban_field, u"CH93 0076 2011 6238 5295 7",
+      FillingProduct::kIban, IBAN_VALUE);
+
+  EXPECT_CALL(
+      autofill_driver(),
+      ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
+                       mojom::ActionPersistence::kFill, otp_field->global_id(),
+                       Eq(u"123456"), IsSensitiveValue(true)));
+  form_filler().FillOrPreviewField(
+      mojom::ActionPersistence::kFill, mojom::FieldActionType::kReplaceAll,
+      otp_field->global_id(), otp_field, u"123456",
+      FillingProduct::kOneTimePassword, ONE_TIME_CODE);
+
+  // Previews and non-sensitive fills pass is_sensitive = false.
+  EXPECT_CALL(autofill_driver(),
+              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
+                               mojom::ActionPersistence::kPreview,
+                               cc_field->global_id(), Eq(u"4111111111111111"),
+                               IsSensitiveValue(false)));
+  form_filler().FillOrPreviewField(
+      mojom::ActionPersistence::kPreview, mojom::FieldActionType::kReplaceAll,
+      cc_field->global_id(), cc_field, u"4111111111111111",
+      FillingProduct::kCreditCard, CREDIT_CARD_NUMBER);
+
+  EXPECT_CALL(
+      autofill_driver(),
+      ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
+                       mojom::ActionPersistence::kFill, name_field->global_id(),
+                       Eq(u"Jane Doe"), IsSensitiveValue(false)));
+  form_filler().FillOrPreviewField(
+      mojom::ActionPersistence::kFill, mojom::FieldActionType::kReplaceAll,
+      name_field->global_id(), name_field, u"Jane Doe",
+      FillingProduct::kAddress, NAME_FULL);
 }
 
 TEST_F(FormFillerTest, UndoAutofill_PopulatesFieldTypeMapForRestoredFill) {

@@ -1308,12 +1308,12 @@ TEST_F(AutofillAcrossIframesTest, FillMultiFrameForm_SingleField) {
   ASSERT_TRUE(phone_field);
 
   // Fill each field individually, one by one.
-  main_frame_driver()->ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                                        mojom::ActionPersistence::kFill,
-                                        name_field->global_id(), kFakeName);
-  main_frame_driver()->ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
-                                        mojom::ActionPersistence::kFill,
-                                        phone_field->global_id(), kFakePhone);
+  main_frame_driver()->ApplyFieldAction(
+      mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kFill,
+      name_field->global_id(), kFakeName, autofill::IsSensitiveValue(false));
+  main_frame_driver()->ApplyFieldAction(
+      mojom::FieldActionType::kReplaceAll, mojom::ActionPersistence::kFill,
+      phone_field->global_id(), kFakePhone, autofill::IsSensitiveValue(false));
 
   // Verify that the name field was filled.
   {

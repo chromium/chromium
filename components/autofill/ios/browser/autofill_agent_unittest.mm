@@ -653,7 +653,7 @@ TEST_F(AutofillAgentTest, DriverFillSpecificFormField) {
   main_frame_driver->ApplyFieldAction(
       autofill::mojom::FieldActionType::kReplaceAll,
       autofill::mojom::ActionPersistence::kFill, field.global_id(),
-      u"mattwashere");
+      u"mattwashere", autofill::IsSensitiveValue(false));
 
   fake_web_state_.WasShown();
   EXPECT_EQ(
@@ -692,7 +692,7 @@ TEST_F(AutofillAgentTest, DriverPreviewSpecificFormField) {
   main_frame_driver->ApplyFieldAction(
       autofill::mojom::FieldActionType::kReplaceAll,
       autofill::mojom::ActionPersistence::kPreview, field.global_id(),
-      u"mattwashere");
+      u"mattwashere", autofill::IsSensitiveValue(false));
 
   fake_web_state_.WasShown();
   EXPECT_EQ(u"", fake_main_frame_->GetLastJavaScriptCall());
@@ -1842,7 +1842,7 @@ TEST_F(AutofillAgentTest, DidSelectSuggestion_AutocompleteEntry) {
                 autofill::mojom::FieldActionType::kReplaceAll,
                 autofill::mojom::ActionPersistence::kFill,
                 autofill::FieldGlobalId(driver->GetFrameToken(), field1_id),
-                suggestion.main_text.value);
+                suggestion.main_text.value, autofill::IsSensitiveValue(false));
           });
 
   // Show the popup to set the delegate.

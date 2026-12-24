@@ -603,14 +603,16 @@ void AutofillDriverRouter::ApplyFieldAction(
     RoutedCallback<mojom::FieldActionType,
                    mojom::ActionPersistence,
                    FieldRendererId,
-                   const std::u16string&> callback,
+                   const std::u16string&,
+                   bool> callback,
     mojom::FieldActionType action_type,
     mojom::ActionPersistence action_persistence,
     const FieldGlobalId& field_id,
-    const std::u16string& value) {
+    const std::u16string& value,
+    IsSensitiveValue is_sensitive) {
   if (auto* target = DriverOfFrame(field_id.frame_token)) {
     callback(*target, action_type, action_persistence, field_id.renderer_id,
-             value);
+             value, is_sensitive.value());
   }
 }
 

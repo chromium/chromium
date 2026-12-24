@@ -66,12 +66,14 @@
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
+#include "components/autofill/core/browser/integrators/actor/field_redaction.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_suggestion.h"
 #include "components/autofill/core/browser/logging/log_manager.h"
 #include "components/autofill/core/browser/metrics/form_interactions_ukm_logger.h"
 #include "components/autofill/core/browser/metrics/log_event.h"
 #include "components/autofill/core/browser/metrics/per_fill_metrics.h"
 #include "components/autofill/core/browser/suggestions/suggestion_util.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_clock.h"
 #include "components/autofill/core/common/autofill_constants.h"
 #include "components/autofill/core/common/autofill_features.h"
@@ -1018,8 +1020,12 @@ void FormFiller::FillOrPreviewField(mojom::ActionPersistence action_persistence,
         .was_autofilled_before_security_policy = ToOptionalBoolean(true),
         .had_value_after_filling = ToOptionalBoolean(true)});
   }
+  const IsSensitiveValue is_sensitive(
+      action_persistence == mojom::ActionPersistence::kFill && !value.empty() &&
+      field_type_used.has_value() &&
+      ShouldRedactFilledValueForAgents(*field_type_used));
   manager_->driver().ApplyFieldAction(action_type, action_persistence, field_id,
-                                      value);
+                                      value, is_sensitive);
   manager_->OnDidFillOrPreviewField(action_persistence, field_type_used);
 }
 

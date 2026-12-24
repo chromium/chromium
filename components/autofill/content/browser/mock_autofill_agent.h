@@ -65,7 +65,8 @@ class MockAutofillAgent : public mojom::AutofillAgent {
               (mojom::FieldActionType,
                mojom::ActionPersistence,
                FieldRendererId,
-               const std::u16string&),
+               const std::u16string&,
+               bool),
               (override));
   MOCK_METHOD(void,
               ExtractFormWithField,

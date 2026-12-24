@@ -121,7 +121,8 @@ class AutofillDriverIOS final : public AutofillDriver,
   void ApplyFieldAction(mojom::FieldActionType action_type,
                         mojom::ActionPersistence action_persistence,
                         const FieldGlobalId& field_id,
-                        const std::u16string& value) override;
+                        const std::u16string& value,
+                        IsSensitiveValue is_sensitive) override;
   void ExtractFormWithField(
       FieldGlobalId field_id,
       base::OnceCallback<void(AutofillDriver*, const std::optional<FormData>&)>

@@ -17,6 +17,7 @@
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
+#include "components/autofill/core/common/aliases.h"
 #include "components/compose/core/browser/compose_client.h"
 #include "components/compose/core/browser/compose_features.h"
 #include "components/compose/core/browser/compose_metrics.h"
@@ -102,7 +103,7 @@ void ComposeManagerImpl::OpenComposeWithUpdatedSelection(
           base::UTF16ToUTF8(form_field_data->selected_text()), 0, 1)) {
     driver->ApplyFieldAction(autofill::mojom::FieldActionType::kSelectAll,
                              autofill::mojom::ActionPersistence::kFill,
-                             field_id, u"");
+                             field_id, u"", autofill::IsSensitiveValue(false));
 
     // Calling `driver->ExtractFormWithField()` here does not always pick up the
     // newly selected text when the form is in an IFRAME. Instead, just edit

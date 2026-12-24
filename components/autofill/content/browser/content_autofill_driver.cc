@@ -591,10 +591,11 @@ void ContentAutofillDriver::ApplyFieldAction(
     mojom::FieldActionType action_type,
     mojom::ActionPersistence action_persistence,
     const FieldGlobalId& field_id,
-    const std::u16string& value) {
+    const std::u16string& value,
+    IsSensitiveValue is_sensitive) {
   RouteToAgent(router(), &AutofillDriverRouter::ApplyFieldAction,
                &mojom::AutofillAgent::ApplyFieldAction, action_type,
-               action_persistence, field_id, value);
+               action_persistence, field_id, value, is_sensitive);
 }
 
 void ContentAutofillDriver::ExtractFormWithField(

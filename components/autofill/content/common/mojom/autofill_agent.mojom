@@ -53,10 +53,13 @@ interface AutofillAgent {
   // `kReplaceSelection` if `action_persistence` is `kPreview`.
   // Enabling this is desirable but not implemented, yet.
   // If `action_type` is `kSelectAll`, then the `value` must be empty.
+  // If `is_sensitive` is true, marks the filled field as holding sensitive
+  // browser-filled data (e.g., credit card, CVC, IBAN, or OTP).
   ApplyFieldAction(FieldActionType action_type,
                    ActionPersistence action_persistence,
                    FieldRendererId field,
-                   mojo_base.mojom.String16 value);
+                   mojo_base.mojom.String16 value,
+                   bool is_sensitive);
 
   // Extracts the form that contains the given field and responds with the
   // FormData, if that form can be found and extracted.
