@@ -24,6 +24,7 @@ import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.content_public.browser.WebContents;
 
 import java.util.List;
 import java.util.Set;
@@ -38,7 +39,7 @@ public class ActorTaskHelper implements ActorKeyedService.Observer, StartStopWit
     private final Callback<Profile> mProfileObserver = (p) -> updateKeepScreenOn();
     private @Nullable ActorKeyedService mActorService;
     private boolean mKeepScreenOn;
-    private @Nullable Tab mActingTab;
+    private OffscreenRenderingManager.@Nullable Hold mOffscreenHold;
 
     /**
      * @param activity The {@link Activity} to manage flags for.
@@ -62,9 +63,8 @@ public class ActorTaskHelper implements ActorKeyedService.Observer, StartStopWit
     @Override
     public void onTaskStateChanged(int taskId, @ActorTaskState int newState) {
         updateKeepScreenOn();
-        if (mActingTab != null && ActorUtils.isCompletedState(newState)) {
-            OffscreenRenderingManager.getInstance().stopOffscreenRendering(mActingTab);
-            mActingTab = null;
+        if (ActorUtils.isCompletedState(newState)) {
+            releaseOffscreenHold();
         }
     }
 
@@ -89,10 +89,7 @@ public class ActorTaskHelper implements ActorKeyedService.Observer, StartStopWit
 
     @Override
     public void onStartWithNative() {
-        if (mActingTab != null) {
-            OffscreenRenderingManager.getInstance().stopOffscreenRendering(mActingTab);
-            mActingTab = null;
-        }
+        releaseOffscreenHold();
     }
 
     @Override
@@ -110,13 +107,25 @@ public class ActorTaskHelper implements ActorKeyedService.Observer, StartStopWit
         } else if (DeviceInfo.isDesktop()) {
             // TODO(b/537362347): Update method to remove usage of getCurrentActingTab() when
             // refactoring for multi-task.
-            mActingTab = getCurrentActingTab();
-            if (mActingTab != null) {
-                OffscreenRenderingManager.getInstance()
-                        .startOffscreenRendering(
-                                mActingTab,
-                                mActivity.findViewById(android.R.id.content).getWidth(),
-                                mActivity.findViewById(android.R.id.content).getHeight());
+            OffscreenRenderingManager.Hold newHold = null;
+            Tab actingTab = getCurrentActingTab();
+            if (actingTab != null) {
+                WebContents webContents = actingTab.getWebContents();
+                if (webContents != null && !webContents.isDestroyed()) {
+                    newHold =
+                            OffscreenRenderingManager.getInstance()
+                                    .acquire(
+                                            webContents,
+                                            mActivity.findViewById(android.R.id.content).getWidth(),
+                                            mActivity
+                                                    .findViewById(android.R.id.content)
+                                                    .getHeight());
+                }
+            }
+            OffscreenRenderingManager.Hold previousHold = mOffscreenHold;
+            mOffscreenHold = newHold;
+            if (previousHold != null) {
+                previousHold.close();
             }
         } else {
             // Headless (tabless) tasks do not belong to any window's TabModelSelector, so pause
@@ -193,10 +202,7 @@ public class ActorTaskHelper implements ActorKeyedService.Observer, StartStopWit
                         }
                     });
         }
-        if (mActingTab != null) {
-            OffscreenRenderingManager.getInstance().stopOffscreenRendering(mActingTab);
-            mActingTab = null;
-        }
+        releaseOffscreenHold();
         mActivityLifecycleDispatcher.unregister(this);
         mProfileSupplier.removeObserver(mProfileObserver);
         if (mActorService != null) {
@@ -218,6 +224,14 @@ public class ActorTaskHelper implements ActorKeyedService.Observer, StartStopWit
             }
         }
         return true;
+    }
+
+    private void releaseOffscreenHold() {
+        OffscreenRenderingManager.Hold hold = mOffscreenHold;
+        mOffscreenHold = null;
+        if (hold != null) {
+            hold.close();
+        }
     }
 
     private @Nullable Tab getCurrentActingTab() {

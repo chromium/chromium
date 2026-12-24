@@ -250,7 +250,7 @@ public class ActorUtils {
         if (!stopped) {
             NotificationProxyUtils.setNotificationEnabledForTest(null); // IN-TEST
             ActorForegroundServiceController.get().destroyBackgroundActuationManager();
-            OffscreenRenderingManager.getInstance().destroy();
+            OffscreenRenderingManager.getInstance().resetForTesting(); // IN-TEST
         }
     }
 }

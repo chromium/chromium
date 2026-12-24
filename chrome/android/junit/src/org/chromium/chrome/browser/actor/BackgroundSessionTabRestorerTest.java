@@ -16,6 +16,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import android.app.Activity;
 
@@ -33,9 +34,11 @@ import org.robolectric.shadows.ShadowSystemClock;
 
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
+import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.actor.background_tabs.ActorTabStateHelper;
 import org.chromium.chrome.browser.actor.background_tabs.BackgroundSession;
 import org.chromium.chrome.browser.app.tabmodel.TabCacheManager;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
@@ -52,6 +55,8 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabPersistentStore;
 import org.chromium.chrome.browser.tabmodel.TabRemover;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
+import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.WebContentsObserver;
 import org.chromium.ui.base.ActivityWindowAndroid;
 
 import java.util.List;
@@ -77,6 +82,7 @@ public class BackgroundSessionTabRestorerTest {
 
     @Mock private Profile mProfile;
     @Mock private OffscreenRenderingManager mOffscreenRenderingManager;
+    @Mock private OffscreenRenderingManager.Hold mOffscreenHold;
     @Mock private ActivityWindowAndroid mWindowAndroid;
     @Mock private Tab mTab;
     @Mock private Tab mPlaceholderTab;
@@ -90,14 +96,24 @@ public class BackgroundSessionTabRestorerTest {
     @Mock private TabModelOrchestrator mTabModelOrchestrator;
     @Mock private TabPersistentStore mTabPersistentStore;
 
+    private WebContents mWebContents;
+
     @Before
     public void setUp() {
         MultiWindowTestUtils.ensureInitialized();
+        mWebContents =
+                mock(
+                        WebContents.class,
+                        withSettings().extraInterfaces(WebContentsObserver.Observable.class));
 
         OffscreenRenderingManager.setInstanceForTesting(mOffscreenRenderingManager);
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
         when(mTab.getId()).thenReturn(TAB_ID);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
+        when(mOffscreenRenderingManager.acquire(eq(mWebContents), anyInt(), anyInt()))
+                .thenReturn(mOffscreenHold);
         when(mTabModelSelector.getModel(false)).thenReturn(mTabModel);
         when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mProfile.getBaseName()).thenReturn("Default");
@@ -107,6 +123,7 @@ public class BackgroundSessionTabRestorerTest {
     @After
     public void tearDown() {
         ActorMetrics.resetForTesting();
+        OffscreenRenderingManager.setInstanceForTesting(null);
         BackgroundTabPoolManager.resetForTesting();
         TabCacheManager.resetForTesting();
         ApplicationStatus.destroyForJUnitTests();
@@ -168,6 +185,7 @@ public class BackgroundSessionTabRestorerTest {
         tabData.setTabWindowId(1);
         tabData.setPlaceholderTabId(PLACEHOLDER_TAB_ID);
         addLiveTabToPool(mTab, PLACEHOLDER_TAB_ID);
+        ActorTabStateHelper.acquireOffscreenHold(mTab, 800, 600);
 
         int restoredCount =
                 BackgroundSessionTabRestorer.restoreSessionsIntoWindow(
@@ -181,7 +199,7 @@ public class BackgroundSessionTabRestorerTest {
 
         assertEquals(1, restoredCount);
         assertTrue(session.getTabDataList().isEmpty());
-        verify(mOffscreenRenderingManager).stopOffscreenRendering(mTab);
+        verify(mOffscreenHold).close();
         verify(mTab).updateAttachment(mWindowAndroid, mTabDelegateFactory);
         verify(mTabRemover).removeTab(mPlaceholderTab, false);
     }
@@ -317,6 +335,7 @@ public class BackgroundSessionTabRestorerTest {
         tabData.setTabWindowId(1);
         tabData.setPlaceholderTabId(null);
         addLiveTabToPool(mTab, Tab.INVALID_TAB_ID);
+        ActorTabStateHelper.acquireOffscreenHold(mTab, 800, 600);
 
         int restoredCount =
                 BackgroundSessionTabRestorer.restoreSessionsIntoWindow(
@@ -330,7 +349,7 @@ public class BackgroundSessionTabRestorerTest {
 
         assertEquals(1, restoredCount);
         assertTrue(session.getTabDataList().isEmpty());
-        verify(mOffscreenRenderingManager).stopOffscreenRendering(mTab);
+        verify(mOffscreenHold).close();
         verify(mTab).updateAttachment(mWindowAndroid, mTabDelegateFactory);
         verify(mTabModel).addTab(eq(mTab), eq(3), anyInt(), anyInt());
     }

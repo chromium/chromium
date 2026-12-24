@@ -29,6 +29,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Token;
+import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.tab.Tab;
@@ -71,6 +72,7 @@ public class LiveBackgroundTabTest {
         when(mTab.isDestroyed()).thenReturn(false);
         when(mTab.isOffTheRecord()).thenReturn(false);
         when(mTab.hasParentCollection()).thenReturn(false);
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
 
         when(mPlaceholderTab.getId()).thenReturn(PLACEHOLDER_TAB_ID);
         when(mPlaceholderTab.isDestroyed()).thenReturn(false);
@@ -80,7 +82,7 @@ public class LiveBackgroundTabTest {
 
     @After
     public void tearDown() {
-        OffscreenRenderingManager.getInstance().destroy();
+        OffscreenRenderingManager.getInstance().resetForTesting();
     }
 
     @Test

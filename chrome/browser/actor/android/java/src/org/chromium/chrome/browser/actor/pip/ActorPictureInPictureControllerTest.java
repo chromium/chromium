@@ -13,7 +13,9 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -39,6 +41,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -51,6 +54,7 @@ import org.robolectric.shadows.ShadowLooper;
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.UserDataHost;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
@@ -123,6 +127,7 @@ public class ActorPictureInPictureControllerTest {
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private Callback<Boolean> mToggleGlicCallback;
     @Mock private OffscreenRenderingManager mOffscreenRenderingManager;
+    @Mock private OffscreenRenderingManager.Hold mOffscreenHold;
     @Mock private Callback<Boolean> mOnPipChangedCallback;
     @Mock private Tab mTab;
     @Mock private WebContents mWebContents;
@@ -171,8 +176,11 @@ public class ActorPictureInPictureControllerTest {
         ActorKeyedServiceFactory.setForTesting(mActorService);
 
         when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
         when(mWebContents.getTopLevelNativeWindow()).thenReturn(mWindowAndroid);
         when(mTabModelSelector.getTabById(anyInt())).thenReturn(mTab);
+        when(mOffscreenRenderingManager.acquire(eq(mWebContents), anyInt(), anyInt()))
+                .thenReturn(mOffscreenHold);
 
         mActivityController.start().resume();
     }
@@ -181,6 +189,7 @@ public class ActorPictureInPictureControllerTest {
     public void tearDown() {
         mController.destroy();
         DeviceInfo.resetIsDesktopForTesting();
+        OffscreenRenderingManager.setInstanceForTesting(null);
     }
 
     private static void broadcastChannelBlockState(String channelId, boolean blocked) {
@@ -527,7 +536,7 @@ public class ActorPictureInPictureControllerTest {
         mActivity.onPictureInPictureModeChanged(true, new Configuration());
         ShadowLooper.idleMainLooper();
         verify(mOnPipChangedCallback, times(1)).onResult(true);
-        verify(mOffscreenRenderingManager, times(1)).startOffscreenRendering(mTab, 1920, 1080);
+        verify(mOffscreenRenderingManager, times(1)).acquire(mWebContents, 1920, 1080);
         verify(mActorService, times(1)).addObserver(mController);
 
         mController.destroy();
@@ -535,7 +544,7 @@ public class ActorPictureInPictureControllerTest {
         mActivity.onPictureInPictureModeChanged(true, new Configuration());
         ShadowLooper.idleMainLooper();
         verify(mOnPipChangedCallback, times(1)).onResult(true);
-        verify(mOffscreenRenderingManager, times(1)).startOffscreenRendering(mTab, 1920, 1080);
+        verify(mOffscreenRenderingManager, times(1)).acquire(mWebContents, 1920, 1080);
         verify(mActorService, times(1)).addObserver(mController);
     }
 
@@ -811,8 +820,26 @@ public class ActorPictureInPictureControllerTest {
         createMockActorTask(101, "Test Title", ActorTaskState.ACTING);
         mController.onPictureInPictureEvent(PictureInPictureDelegate.Event.ENTERED, null);
 
-        verify(mOffscreenRenderingManager).startOffscreenRendering(mTab, 1920, 1080);
+        verify(mOffscreenRenderingManager).acquire(mWebContents, 1920, 1080);
         verify(mOnPipChangedCallback).onResult(true);
+    }
+
+    @Test
+    public void testEnterPip_ConsecutiveEvents_AcquiresNewHoldBeforeClosingPrevious() {
+        OffscreenRenderingManager.Hold firstHold = mock(OffscreenRenderingManager.Hold.class);
+        OffscreenRenderingManager.Hold secondHold = mock(OffscreenRenderingManager.Hold.class);
+        when(mOffscreenRenderingManager.acquire(mWebContents, 1920, 1080))
+                .thenReturn(firstHold)
+                .thenReturn(secondHold);
+
+        createMockActorTask(101, "Test Title", ActorTaskState.ACTING);
+        mController.onPictureInPictureEvent(PictureInPictureDelegate.Event.ENTERED, null);
+        mController.onPictureInPictureEvent(PictureInPictureDelegate.Event.ENTERED, null);
+
+        InOrder inOrder = inOrder(mOffscreenRenderingManager, firstHold);
+        inOrder.verify(mOffscreenRenderingManager, times(2)).acquire(mWebContents, 1920, 1080);
+        inOrder.verify(firstHold).close();
+        verify(secondHold, never()).close();
     }
 
     @Test
@@ -823,7 +850,7 @@ public class ActorPictureInPictureControllerTest {
 
         mController.onPictureInPictureEvent(PictureInPictureDelegate.Event.EXITED, null);
 
-        verify(mOffscreenRenderingManager).stopOffscreenRendering(mTab);
+        verify(mOffscreenHold).close();
         verify(mOnPipChangedCallback).onResult(false);
     }
 
@@ -834,8 +861,7 @@ public class ActorPictureInPictureControllerTest {
 
         mController.destroy();
 
-        verify(mOffscreenRenderingManager).stopOffscreenRendering(mTab);
-        verify(mOffscreenRenderingManager, never()).destroy();
+        verify(mOffscreenHold).close();
     }
 
     @Test
@@ -850,7 +876,7 @@ public class ActorPictureInPictureControllerTest {
 
         mController.onTaskStateChanged(101, ActorTaskState.FINISHED);
 
-        verify(mOffscreenRenderingManager).stopOffscreenRendering(mTab);
+        verify(mOffscreenHold).close();
         verify(mOnPipChangedCallback).onResult(false);
     }
 

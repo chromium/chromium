@@ -14,6 +14,7 @@ import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.actor.background_tabs.ActorTabStateHelper;
 import org.chromium.chrome.browser.compositor.CompositorViewHolderSupplier;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -64,7 +65,7 @@ final class OffscreenTabProvisioner {
     boolean cancelPendingTab(String glicTriggerMessageId) {
         @Nullable Tab pendingTab = mPendingActuationTabs.remove(glicTriggerMessageId);
         if (pendingTab != null) {
-            OffscreenRenderingManager.getInstance().stopOffscreenRendering(pendingTab);
+            ActorTabStateHelper.releaseOffscreenHold(pendingTab);
             pendingTab.destroy();
             return true;
         }
@@ -73,7 +74,7 @@ final class OffscreenTabProvisioner {
 
     void destroyPendingTabs() {
         for (Tab pendingTab : mPendingActuationTabs.values()) {
-            OffscreenRenderingManager.getInstance().stopOffscreenRendering(pendingTab);
+            ActorTabStateHelper.releaseOffscreenHold(pendingTab);
             pendingTab.destroy();
         }
         mPendingActuationTabs.clear();
@@ -113,7 +114,7 @@ final class OffscreenTabProvisioner {
             height = displayMetrics.heightPixels;
         }
 
-        OffscreenRenderingManager.getInstance().startOffscreenRendering(tab, width, height);
+        ActorTabStateHelper.acquireOffscreenHold(tab, width, height);
     }
 
     void loadBlankThenCallback(Tab tab, Callback<@Nullable Tab> callback) {

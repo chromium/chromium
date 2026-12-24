@@ -199,7 +199,7 @@ public class ActorBackgroundActuationIntegrationTest {
                     if (mController != null) {
                         mController.destroyBackgroundActuationManager();
                     }
-                    OffscreenRenderingManager.getInstance().destroy();
+                    OffscreenRenderingManager.getInstance().resetForTesting();
                 });
         ActorForegroundServiceController.setInstanceForTesting(null);
         ActorKeyedServiceFactory.setForTesting(null);

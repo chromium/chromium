@@ -120,7 +120,7 @@ public class ActorPictureInPictureIntegrationTest {
                     if (mController != null) {
                         mController.destroy();
                     }
-                    OffscreenRenderingManager.getInstance().destroy();
+                    OffscreenRenderingManager.getInstance().resetForTesting();
                 });
     }
 

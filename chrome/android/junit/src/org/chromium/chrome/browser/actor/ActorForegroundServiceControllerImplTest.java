@@ -45,6 +45,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.IntentUtils;
+import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.chrome.browser.IntentHandler;
@@ -65,6 +66,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelectorSupplier;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.components.browser_ui.notifications.NotificationProxyUtils;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.url.GURL;
 
@@ -702,7 +704,10 @@ public class ActorForegroundServiceControllerImplTest {
 
         OffscreenRenderingManager mockOffscreenManager = mock(OffscreenRenderingManager.class);
         ActivityWindowAndroid mockWindowAndroid = mock(ActivityWindowAndroid.class);
+        WebContents mockWebContents = mock(WebContents.class);
         when(mockOffscreenManager.getOffscreenWindow()).thenReturn(mockWindowAndroid);
+        when(mTab.getWebContents()).thenReturn(mockWebContents);
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
         OffscreenRenderingManager.setInstanceForTesting(mockOffscreenManager);
         TabBuilder.setTabForTesting(mTab);
 
@@ -714,7 +719,7 @@ public class ActorForegroundServiceControllerImplTest {
             assertNotNull(
                     "provisionBackgroundTabForTask should lazily initialize the manager.",
                     mController.getBackgroundActuationManager());
-            verify(mockOffscreenManager).startOffscreenRendering(eq(mTab), anyInt(), anyInt());
+            verify(mockOffscreenManager).acquire(eq(mockWebContents), anyInt(), anyInt());
         } finally {
             TabBuilder.setTabForTesting(null);
             OffscreenRenderingManager.setInstanceForTesting(null);

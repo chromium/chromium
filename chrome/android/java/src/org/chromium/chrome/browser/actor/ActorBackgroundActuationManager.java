@@ -16,7 +16,6 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.background_tabs.ActorTabStateHelper;
 import org.chromium.chrome.browser.actor.background_tabs.BackgroundSession;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabDelegateFactory;
@@ -159,20 +158,20 @@ public class ActorBackgroundActuationManager {
                         ActorMetrics.recordTabCreatedInBackground(
                                 ActorMetrics.ActorBackgroundTabCreationStatus
                                         .TASK_INIT_BY_CHROME_FAILURE);
-                        OffscreenRenderingManager.getInstance().stopOffscreenRendering(tab);
+                        ActorTabStateHelper.releaseOffscreenHold(tab);
                         tab.destroy();
                         callback.onResult(null);
                         return;
                     }
                     if (mIsDestroyed) {
-                        OffscreenRenderingManager.getInstance().stopOffscreenRendering(preparedTab);
+                        ActorTabStateHelper.releaseOffscreenHold(preparedTab);
                         preparedTab.destroy();
                         callback.onResult(null);
                         return;
                     }
                     ActorTask task = ActorUtils.getTask(profile, taskId);
                     if (task == null || !task.isUnderActorControl()) {
-                        OffscreenRenderingManager.getInstance().stopOffscreenRendering(preparedTab);
+                        ActorTabStateHelper.releaseOffscreenHold(preparedTab);
                         preparedTab.destroy();
                         callback.onResult(null);
                         return;
@@ -227,7 +226,7 @@ public class ActorBackgroundActuationManager {
             pool.removeTabById(tab.getId());
             // Stop offscreen rendering and destroy the tab while still holding the pool lease so
             // any TabObserver registered by LiveBackgroundTab observes a live pool on onDestroyed.
-            OffscreenRenderingManager.getInstance().stopOffscreenRendering(tab);
+            ActorTabStateHelper.releaseOffscreenHold(tab);
             if (!tab.isDestroyed()) {
                 tab.destroy();
             }
@@ -348,7 +347,7 @@ public class ActorBackgroundActuationManager {
                         if (!tab.isDestroyed()) {
                             LiveBackgroundTab.markDirty(tab);
                         }
-                        OffscreenRenderingManager.getInstance().stopOffscreenRendering(tab);
+                        ActorTabStateHelper.releaseOffscreenHold(tab);
                     }
                 }
             }
@@ -441,7 +440,7 @@ public class ActorBackgroundActuationManager {
             // (ActorForegroundServiceControllerImpl).
             for (Tab tab : session.getTabs()) {
                 if (tab != null) {
-                    OffscreenRenderingManager.getInstance().stopOffscreenRendering(tab);
+                    ActorTabStateHelper.releaseOffscreenHold(tab);
                 }
             }
         }
@@ -461,7 +460,7 @@ public class ActorBackgroundActuationManager {
         for (BackgroundSession session : sessions) {
             Tab lastActiveTab = session.getLastActiveTab();
             if (lastActiveTab != null) {
-                OffscreenRenderingManager.getInstance().stopOffscreenRendering(lastActiveTab);
+                ActorTabStateHelper.releaseOffscreenHold(lastActiveTab);
             }
         }
         ActorMetrics.getInstance().refreshActiveTaskModes();

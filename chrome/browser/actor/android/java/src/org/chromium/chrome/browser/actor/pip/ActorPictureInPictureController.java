@@ -39,6 +39,7 @@ import org.chromium.chrome.browser.actor.ActorTaskId;
 import org.chromium.chrome.browser.actor.ActorTaskState;
 import org.chromium.chrome.browser.actor.ActorUtils;
 import org.chromium.chrome.browser.actor.StoppedReason;
+import org.chromium.chrome.browser.actor.background_tabs.ActorTabStateHelper;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceManager;
 import org.chromium.chrome.browser.actor.notifications.ActorBroadcastReceiver;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationFactory;
@@ -46,7 +47,6 @@ import org.chromium.chrome.browser.actor.ui.R;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
 import org.chromium.chrome.browser.notifications.permissions.NotificationPermissionChangeNotifier;
-import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.tab.Tab;
@@ -415,9 +415,13 @@ public class ActorPictureInPictureController
         mInActorPiP = true;
         mPipStartTime = SystemClock.elapsedRealtime();
         mReceivedNewIntent = false;
+        Tab previousActingTab = mActingTab;
         mActingTab = getCurrentActingTab();
         ActorMetrics.recordPipStatus(ActorMetrics.ActorPipStatus.ENTERED);
         startOffscreenRendering();
+        if (previousActingTab != null && previousActingTab != mActingTab) {
+            ActorTabStateHelper.releasePipOffscreenHold(previousActingTab);
+        }
         showOverlay();
         checkAndExitPipIfFinished();
 
@@ -449,7 +453,6 @@ public class ActorPictureInPictureController
                 };
         mHandler.post(mTabSelectRunnable);
 
-        // TODO(crbug.com/595223129): Skip this when a BackgroundSession owns mActingTab.
         stopOffscreenRendering();
         hideOverlay();
         updatePipState();
@@ -495,20 +498,21 @@ public class ActorPictureInPictureController
         if (mActingTab == null || mActingTab.getWebContents() == null) return;
 
         if (mOnPipChangedCallback != null) mOnPipChangedCallback.onResult(true);
-        OffscreenRenderingManager.getInstance()
-                .startOffscreenRendering(
-                        mActingTab,
-                        mLastNormalSizeBeforePip.getWidth(),
-                        mLastNormalSizeBeforePip.getHeight());
+        ActorTabStateHelper.acquirePipOffscreenHold(
+                mActingTab,
+                mLastNormalSizeBeforePip.getWidth(),
+                mLastNormalSizeBeforePip.getHeight());
     }
 
     private void stopOffscreenRendering() {
-        if (mActingTab == null || mActingTab.getWebContents() == null) return;
-
-        OffscreenRenderingManager.getInstance().stopOffscreenRendering(mActingTab);
-        if (mOnPipChangedCallback != null) mOnPipChangedCallback.onResult(false);
-
+        Tab actingTab = mActingTab;
+        if (actingTab == null) return;
         mActingTab = null;
+        ActorTabStateHelper.releasePipOffscreenHold(actingTab);
+        boolean hasWebContents = actingTab.getWebContents() != null;
+        if (hasWebContents && mOnPipChangedCallback != null) {
+            mOnPipChangedCallback.onResult(false);
+        }
     }
 
     /** Called when the Activity is destroyed. */
@@ -548,13 +552,11 @@ public class ActorPictureInPictureController
             mPipDelegate.setEnabled(false).setActions(Collections.emptyList()).commit();
         }
         mIsPipEnabled = false;
-        // Only release the acting tab; other tabs may still be rendering offscreen for background
-        // actuation.
-        if (mActingTab != null && mActingTab.getWebContents() != null) {
-            // TODO(crbug.com/595223129): Skip this when a BackgroundSession owns mActingTab.
-            OffscreenRenderingManager.getInstance().stopOffscreenRendering(mActingTab);
-        }
+        Tab actingTab = mActingTab;
         mActingTab = null;
+        if (actingTab != null) {
+            ActorTabStateHelper.releasePipOffscreenHold(actingTab);
+        }
     }
 
     @VisibleForTesting
