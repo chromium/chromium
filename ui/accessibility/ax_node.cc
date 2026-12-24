@@ -250,7 +250,9 @@ base::stack<AXNode*> AXNode::GetAncestorsCrossingTreeBoundaryAsStack() const {
 }
 
 size_t AXNode::GetIndexInParent() const {
-  CHECK(!tree_->GetTreeUpdateInProgressState(), base::NotFatalUntil::M163);
+  // TODO(crbug.com/597460156): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!tree_->GetTreeUpdateInProgressState());
   return index_in_parent_;
 }
 
