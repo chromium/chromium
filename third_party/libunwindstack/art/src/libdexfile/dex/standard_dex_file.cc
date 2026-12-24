@@ -47,7 +47,7 @@ void StandardDexFile::WriteMagic(uint8_t* magic) {
 }
 
 void StandardDexFile::WriteCurrentVersion(uint8_t* magic) {
-  std::copy_n(kDexMagicVersions[StandardDexFile::kDexVersionLen - 1],
+  std::copy_n(kDexMagicVersions[StandardDexFile::kNumDexVersions - 1],
               kDexVersionLen,
               magic + kDexMagicSize);
 }

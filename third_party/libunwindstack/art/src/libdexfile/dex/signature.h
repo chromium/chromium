@@ -51,6 +51,8 @@ class Signature : public ValueObject {
 
   bool operator==(std::string_view rhs) const;
 
+  bool StartsWith(std::string_view rhs) const;
+
   // Three-way compare.
   // Return a value >0 if `rhs` is higher than `*this`, <0 if lower and 0 if equal.
   //

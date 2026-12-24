@@ -17,14 +17,14 @@
 #ifndef ART_LIBARTBASE_BASE_UTILS_H_
 #define ART_LIBARTBASE_BASE_UTILS_H_
 
+#include <android-base/logging.h>
+#include <android-base/parseint.h>
 #include <pthread.h>
 #include <stdlib.h>
 
+#include <concepts>
 #include <random>
 #include <string>
-
-#include <android-base/logging.h>
-#include <android-base/parseint.h>
 
 #include "casts.h"
 #include "globals.h"
@@ -41,6 +41,16 @@ static inline uint32_t PointerToLowMemUInt32(const void* p) {
   uintptr_t intp = reinterpret_cast<uintptr_t>(p);
   DCHECK_LE(intp, 0xFFFFFFFFU);
   return intp & 0xFFFFFFFFU;
+}
+
+// Saturating arithmetic, usually on size_t
+template <std::unsigned_integral U>
+static ALWAYS_INLINE U UnsignedDifference(U x, U y) {
+  return x > y ? x - y : 0;
+}
+template <std::unsigned_integral U>
+static ALWAYS_INLINE U UnsignedSum(U x, U y) {
+  return x + y >= x ? x + y : std::numeric_limits<U>::max();
 }
 
 // Returns a human-readable size string such as "1MB".
@@ -214,6 +224,14 @@ struct ConciseDiskStats {
 
   bool IsEmpty() { return io_millis_ == 0; }
 };
+
+// Return our best guess of the name of the main disk, i.e. the one that is most likely to be the
+// subject of contention. On a device with more than one physical disk, the choice may be rather
+// arbitrary. Return the empty string if we can't determine it at all. The returned string is
+// intended to be usable for lookup in /proc/diskstats, and will usually correspond to a `/dev`
+// entry.  This is intended to help diagnose IO contention issues; the result should not be relied
+// upon for correct execution.
+std::string GuessMainDiskName();
 
 }  // namespace art
 

@@ -81,6 +81,56 @@ bool Signature::operator==(std::string_view rhs) const {
   return tail == dex_file_->GetTypeDescriptorView(proto_id_->return_type_idx_);
 }
 
+bool Signature::StartsWith(std::string_view rhs) const {
+  if (dex_file_ == nullptr) {
+    return false;
+  }
+  std::string_view tail(rhs);
+  if (tail.empty()) {
+    return true;
+  }
+  // The signature must start with '(' if rhs is not empty.
+  if (!tail.starts_with("(")) {
+    return false;
+  }
+  tail.remove_prefix(1);
+  if (tail.empty()) {
+    return true;
+  }
+
+  // Iterate over parameter types and match them against the prefix.
+  const TypeList* params = dex_file_->GetProtoParameters(*proto_id_);
+  if (params != nullptr) {
+    for (uint32_t i = 0; i < params->Size(); ++i) {
+      std::string_view param = dex_file_->GetTypeDescriptorView(params->GetTypeItem(i).type_idx_);
+      if (tail.starts_with(param)) {
+        // The parameter matches fully, consume it from the prefix and continue.
+        tail.remove_prefix(param.length());
+        if (tail.empty()) {
+          return true;
+        }
+      } else {
+        // The parameter does not match fully. It's only a prefix match if the
+        // remaining part of the prefix (`tail`) is itself a prefix of the parameter.
+        return param.starts_with(tail);
+      }
+    }
+  }
+
+  // We have consumed all parameter types. Now we expect ')' followed by the return type.
+  if (!tail.starts_with(")")) {
+    return false;
+  }
+  tail.remove_prefix(1);
+  if (tail.empty()) {
+    return true;
+  }
+
+  // Check if the remaining part of the prefix matches the return type.
+  std::string_view return_type = dex_file_->GetTypeDescriptorView(proto_id_->return_type_idx_);
+  return return_type.starts_with(tail);
+}
+
 std::ostream& operator<<(std::ostream& os, const Signature& sig) {
   return os << sig.ToString();
 }

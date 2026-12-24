@@ -616,7 +616,7 @@ bool DexFileVerifier::CheckValidOffsetAndSize(uint32_t offset,
 
 bool DexFileVerifier::CheckHeader() {
   // Check magic.
-  size_t size = dex_file_->GetContainer()->End() - dex_file_->Begin();
+  size_t size = dex_file_->GetStorage()->End() - dex_file_->Begin();
   if (size < sizeof(DexFile::Header)) {
     ErrorStringPrintf("Empty or truncated file.");
     return false;
@@ -680,7 +680,7 @@ bool DexFileVerifier::CheckHeader() {
     }
 
     // Claimed container size vs actual.
-    size_t actual_container_size = dex_file_->GetContainer()->Size();
+    size_t actual_container_size = dex_file_->GetStorage()->Size();
     if (headerV41->container_size_ > actual_container_size) {
       ErrorStringPrintf("Claimed container size (%ud) exceeds actual container size (%zu)",
                         headerV41->container_size_,

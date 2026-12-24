@@ -28,6 +28,7 @@
 #include <sstream>
 #include <type_traits>
 
+#include "android-base/parseint.h"
 #include "android-base/stringprintf.h"
 #include "base/hiddenapi_domain.h"
 #include "base/leb128.h"
@@ -43,6 +44,51 @@
 namespace art {
 
 using android::base::StringPrintf;
+
+DexLocation::DexLocation(std::string_view base_location, size_t index) {
+  DCHECK(DexLocation(base_location).IsPrimary());
+  if (index == 0) {
+    data_ = std::string(base_location);
+  } else {
+    data_ = StringPrintf("%s%c%zu",
+                         std::string(base_location).c_str(),
+                         kSeparator,
+                         index);
+  }
+}
+
+std::string_view DexLocation::Base(std::string_view location) {
+  size_t pos = location.rfind(kSeparator);
+  if (pos == std::string_view::npos) {
+    return location;
+  }
+  return location.substr(0, pos);
+}
+
+size_t DexLocation::Index(std::string_view location) {
+  size_t pos = location.rfind(kSeparator);
+  if (pos == std::string_view::npos) {
+    return 0;
+  }
+  std::string_view suffix = location.substr(pos + 1);
+  uint32_t index = 0;
+  if (suffix.starts_with("classes") && suffix.ends_with(".dex")) {
+    constexpr size_t kClassesSize = std::string_view("classes").size();
+    constexpr size_t kDexSize = std::string_view(".dex").size();
+    std::string_view index_str = suffix.substr(kClassesSize,
+                                               suffix.size() - kClassesSize - kDexSize);
+    if (index_str.empty()) {
+      return 0;
+    }
+    if (android::base::ParseUint(std::string(index_str).c_str(), &index)) {
+      return (index == 0) ? 0 : index - 1;
+    }
+  } else if (android::base::ParseUint(std::string(suffix).c_str(), &index)) {
+    return index;
+  }
+  DCHECK(false) << "Failed to parse multidex location: " << location;
+  return 0;
+}
 
 using dex::CallSiteIdItem;
 using dex::ClassDef;
@@ -89,18 +135,18 @@ uint32_t DexFile::ChecksumMemoryRange(const uint8_t* begin, size_t size) {
 }
 
 bool DexFile::IsReadOnly() const {
-  CHECK(container_.get() != nullptr);
-  return container_->IsReadOnly();
+  CHECK(storage_.get() != nullptr);
+  return storage_->IsReadOnly();
 }
 
 bool DexFile::EnableWrite() const {
-  CHECK(container_.get() != nullptr);
-  return container_->EnableWrite();
+  CHECK(storage_.get() != nullptr);
+  return storage_->EnableWrite();
 }
 
 bool DexFile::DisableWrite() const {
-  CHECK(container_.get() != nullptr);
-  return container_->DisableWrite();
+  CHECK(storage_.get() != nullptr);
+  return storage_->DisableWrite();
 }
 
 uint32_t DexFile::Header::GetExpectedHeaderSize() const {
@@ -138,8 +184,8 @@ void DexFile::Header::SetDexContainer(size_t header_offset, size_t container_siz
 }
 
 template <typename T>
-ALWAYS_INLINE const T* DexFile::GetSection(const uint32_t* offset, DexFileContainer* container) {
-  size_t size = container->End() - begin_;
+ALWAYS_INLINE const T* DexFile::GetSection(const uint32_t* offset, DexStorage* storage) {
+  size_t size = storage->End() - begin_;
   if (size < sizeof(Header)) {
     return nullptr;  // Invalid dex file.
   }
@@ -147,28 +193,28 @@ ALWAYS_INLINE const T* DexFile::GetSection(const uint32_t* offset, DexFileContai
 }
 
 DexFile::DexFile(const uint8_t* base,
-                 const std::string& location,
+                 const DexLocation& location,
                  uint32_t location_checksum,
                  const OatDexFile* oat_dex_file,
-                 std::shared_ptr<DexFileContainer> container)
+                 std::shared_ptr<DexStorage> storage)
     : begin_(base),
-      data_(GetDataRange(base, container.get())),
+      data_(GetDataRange(base, storage.get())),
       location_(location),
       location_checksum_(location_checksum),
       header_(reinterpret_cast<const Header*>(base)),
-      string_ids_(GetSection<StringId>(&header_->string_ids_off_, container.get())),
-      type_ids_(GetSection<TypeId>(&header_->type_ids_off_, container.get())),
-      field_ids_(GetSection<FieldId>(&header_->field_ids_off_, container.get())),
-      method_ids_(GetSection<MethodId>(&header_->method_ids_off_, container.get())),
-      proto_ids_(GetSection<ProtoId>(&header_->proto_ids_off_, container.get())),
-      class_defs_(GetSection<ClassDef>(&header_->class_defs_off_, container.get())),
+      string_ids_(GetSection<StringId>(&header_->string_ids_off_, storage.get())),
+      type_ids_(GetSection<TypeId>(&header_->type_ids_off_, storage.get())),
+      field_ids_(GetSection<FieldId>(&header_->field_ids_off_, storage.get())),
+      method_ids_(GetSection<MethodId>(&header_->method_ids_off_, storage.get())),
+      proto_ids_(GetSection<ProtoId>(&header_->proto_ids_off_, storage.get())),
+      class_defs_(GetSection<ClassDef>(&header_->class_defs_off_, storage.get())),
       method_handles_(nullptr),
       num_method_handles_(0),
       call_site_ids_(nullptr),
       num_call_site_ids_(0),
       hiddenapi_class_data_(nullptr),
       oat_dex_file_(oat_dex_file),
-      container_(std::move(container)),
+      storage_(std::move(storage)),
       hiddenapi_domain_(hiddenapi::Domain::kApplication) {
   CHECK(begin_ != nullptr) << GetLocation();
   // Check base (=header) alignment.
@@ -192,9 +238,9 @@ DexFile::~DexFile() {
 }
 
 bool DexFile::Init(std::string* error_msg) {
-  CHECK_GE(container_->End(), reinterpret_cast<const uint8_t*>(header_));
-  size_t container_size = container_->End() - reinterpret_cast<const uint8_t*>(header_);
-  if (container_size < sizeof(Header)) {
+  CHECK_GE(storage_->End(), reinterpret_cast<const uint8_t*>(header_));
+  size_t storage_size = storage_->End() - reinterpret_cast<const uint8_t*>(header_);
+  if (storage_size < sizeof(Header)) {
     *error_msg = StringPrintf("Unable to open '%s' : File size is too small to fit dex header",
                               location_.c_str());
     return false;
@@ -210,10 +256,10 @@ bool DexFile::Init(std::string* error_msg) {
                               expected_header_size);
     return false;
   }
-  if (container_size < header_->file_size_) {
+  if (storage_size < header_->file_size_) {
     *error_msg = StringPrintf("Unable to open '%s' : File size is %zu but the header expects %u",
                               location_.c_str(),
-                              container_size,
+                              storage_size,
                               header_->file_size_);
     return false;
   }
@@ -244,12 +290,12 @@ bool DexFile::CheckMagicAndVersion(std::string* error_msg) const {
   return true;
 }
 
-ArrayRef<const uint8_t> DexFile::GetDataRange(const uint8_t* data, DexFileContainer* container) {
+ArrayRef<const uint8_t> DexFile::GetDataRange(const uint8_t* data, DexStorage* storage) {
   // NB: This function must survive random data to pass fuzzing and testing.
-  CHECK(container != nullptr);
-  CHECK_GE(data, container->Begin());
-  CHECK_LE(data, container->End());
-  size_t size = container->End() - data;
+  CHECK(storage != nullptr);
+  CHECK_GE(data, storage->Begin());
+  CHECK_LE(data, storage->End());
+  size_t size = storage->End() - data;
   if (size >= sizeof(StandardDexFile::Header) && StandardDexFile::IsMagicValid(data)) {
     auto header = reinterpret_cast<const DexFile::Header*>(data);
     if (size >= sizeof(HeaderV41) && header->header_size_ >= sizeof(HeaderV41)) {
@@ -260,8 +306,8 @@ ArrayRef<const uint8_t> DexFile::GetDataRange(const uint8_t* data, DexFileContai
       size = header->file_size_;
     }
   }
-  // The returned range is guaranteed to be in bounds of the container memory.
-  return {data, std::min<size_t>(size, container->End() - data)};
+  // The returned range is guaranteed to be in bounds of the storage memory.
+  return {data, std::min<size_t>(size, storage->End() - data)};
 }
 
 void DexFile::InitializeSectionsFromMapList() {
@@ -292,14 +338,14 @@ void DexFile::InitializeSectionsFromMapList() {
   for (size_t i = 0; i < count; ++i) {
     const MapItem& map_item = map_list->list_[i];
     if (map_item.type_ == kDexTypeMethodHandleItem) {
-      method_handles_ = GetSection<MethodHandleItem>(&map_item.offset_, container_.get());
+      method_handles_ = GetSection<MethodHandleItem>(&map_item.offset_, storage_.get());
       num_method_handles_ = map_item.size_;
     } else if (map_item.type_ == kDexTypeCallSiteIdItem) {
-      call_site_ids_ = GetSection<CallSiteIdItem>(&map_item.offset_, container_.get());
+      call_site_ids_ = GetSection<CallSiteIdItem>(&map_item.offset_, storage_.get());
       num_call_site_ids_ = map_item.size_;
     } else if (map_item.type_ == kDexTypeHiddenapiClassData) {
       hiddenapi_class_data_ =
-          GetSection<dex::HiddenapiClassData>(&map_item.offset_, container_.get());
+          GetSection<dex::HiddenapiClassData>(&map_item.offset_, storage_.get());
     } else {
       // Pointers to other sections are not necessary to retain in the DexFile struct.
       // Other items have pointers directly into their data.

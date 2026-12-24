@@ -463,24 +463,25 @@ bool DexFile::DecodeDebugLocalInfo(uint32_t registers_size,
   for (; it.HasNext(); it.Next()) {
     arg_descriptors.push_back(it.GetDescriptor());
   }
-  return DecodeDebugLocalInfo(stream,
-                              GetLocation(),
-                              GetMethodDeclaringClassDescriptor(GetMethodId(method_idx)),
-                              arg_descriptors,
-                              this->PrettyMethod(method_idx),
-                              is_static,
-                              registers_size,
-                              ins_size,
-                              insns_size_in_code_units,
-                              [this](uint32_t idx) {
-                                dex::StringIndex string_idx(idx);
-                                return string_idx.IsValid() ? GetStringData(string_idx) : nullptr;
-                              },
-                              [this](uint16_t idx) {
-                                dex::TypeIndex type_idx(idx);
-                                return type_idx.IsValid() ? GetTypeDescriptor(type_idx) : nullptr;
-                              },
-                              new_local_callback);
+  return DecodeDebugLocalInfo(
+      stream,
+      GetLocation().ToString(),
+      GetMethodDeclaringClassDescriptor(GetMethodId(method_idx)),
+      arg_descriptors,
+      this->PrettyMethod(method_idx),
+      is_static,
+      registers_size,
+      ins_size,
+      insns_size_in_code_units,
+      [this](uint32_t idx) {
+        dex::StringIndex string_idx(idx);
+        return string_idx.IsValid() ? GetStringData(string_idx) : nullptr;
+      },
+      [this](uint16_t idx) {
+        dex::TypeIndex type_idx(idx);
+        return type_idx.IsValid() ? GetTypeDescriptor(type_idx) : nullptr;
+      },
+      new_local_callback);
 }
 
 template<typename DexDebugNewPosition, typename IndexToStringData>

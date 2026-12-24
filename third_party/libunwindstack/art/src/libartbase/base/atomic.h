@@ -127,11 +127,8 @@ class PACKED(sizeof(T)) Atomic : public std::atomic<T> {
         : this->compare_exchange_weak(expected_value, desired_value, memory_order);
   }
 
-  // Returns the address of the current atomic variable. This is only used by futex() which is
-  // declared to take a volatile address (see base/mutex-inl.h).
-  volatile T* Address() {
-    return reinterpret_cast<T*>(this);
-  }
+  // Returns the address of the current atomic variable.
+  T* Address() { return reinterpret_cast<T*>(this); }
 
   static T MaxValue() {
     return std::numeric_limits<T>::max();

@@ -1,8 +1,8 @@
 Name: ART libdexfile and libartbase
 URL: https://android.googlesource.com/platform/art
-Version: android-17.0.0_r1
-Revision: b753cf97923c3695338d21466fa14c57b480a59a
-Update Mechanism: Manual
+Version: android-17.0.0_r2
+Revision: 17abc0efe3aaf5bf18abc9de2c3c9d01f7af84d2
+Update Mechanism: Autoroll
 License: Apache-2.0
 License File: src/NOTICE
 Shipped: yes
@@ -42,6 +42,8 @@ The patches are in patches/; copy.bara.sky applies them in this order.
   pointer in DexFile::Sha1::ToHex().
 - 0023-do-not-read-build-fingerprint.patch: no system property read in
   fd_file.cc.
+- 0024-remove-zip-archive-from-mem-map.patch: no zip_archive.h usage in
+  mem_map.cc.
 
 Update instructions:
 Update commit hashes in crowbar.txtpb, then run from this directory:

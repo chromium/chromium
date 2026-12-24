@@ -179,8 +179,9 @@ ADexFile_Error ADexFile_create(const void* _Nonnull address,
 
   std::string loc_str(location);
   std::string error_msg;
-  art::DexFileLoader loader(static_cast<const uint8_t*>(address), full_size, loc_str);
-  std::unique_ptr<const art::DexFile> dex_file = loader.OpenOne(/*header_offset=*/0,
+  art::DexFileLoader loader(static_cast<const uint8_t*>(address), full_size);
+  std::unique_ptr<const art::DexFile> dex_file = loader.OpenOne(art::DexLocation(loc_str),
+                                                                /*header_offset=*/0,
                                                                 header->checksum_,
                                                                 /*oat_dex_file=*/nullptr,
                                                                 /*verify=*/false,

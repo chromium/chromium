@@ -83,7 +83,7 @@ static constexpr DexTrackingType kCurrentTrackingSystem = kWholeDexTracking;
 void DexFileTrackingRegistrar::SetDexSections() {
   if (kDexFileAccessTracking && dex_file_ != nullptr) {
     // Logs the Dex File's location and starting address if tracking is enabled
-    LOG(ERROR) << "RegisterDexFile: " << dex_file_->GetLocation() + " @ " << std::hex
+    LOG(ERROR) << "RegisterDexFile: " << dex_file_->GetLocation() << " @ " << std::hex
                << reinterpret_cast<uintptr_t>(dex_file_->Begin());
     switch (kCurrentTrackingSystem) {
       case kWholeDexTracking:

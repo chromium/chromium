@@ -65,6 +65,10 @@ static constexpr uint32_t kAccHasTypeChecksFailure = 0x00800000;  // class (runt
 // We do not reject classes with duplicate methods in their definition. To
 // simplify method lookup, we flag such classes.
 static constexpr uint32_t kAccHasDuplicateMethods = 0x01000000;  // class (runtime)
+// Set when a jfieldID or jmethodID is returned as a pointer to JNI code. Only
+// used when the runtime is in a state that could allow redefinition (zygote or
+// debuggable).
+static constexpr uint32_t kAccHasFieldIdOrMethodId = 0x02000000;  // class (runtime)
 // This is set by the class linker during LinkInterfaceMethods. It is used by a method
 // to represent that it was copied from its declaring class into another class.
 // We need copies of the original method because the method may end up in different
@@ -117,11 +121,15 @@ static constexpr uint32_t kAccCorePlatformApi =       0x20000000;  // field, met
 // For methods which we'd like to share memory between zygote and apps.
 // Uses an intrinsic bit but that's OK as intrinsics are always in the boot image.
 static constexpr uint32_t kAccMemorySharedMethod =       0x40000000;
+// Stable field's value won't change once it is set to a non-default value.
+static constexpr uint32_t kAccStable             =       0x40000000;  // field (runtime)
 
 // Set by the compiler driver when compiling boot classes with intrinsic methods.
 static constexpr uint32_t kAccIntrinsic  =            0x80000000;  // method (runtime)
 // Whether this field's value can be modified only once.
 static constexpr uint32_t kAccMonotonic  =            0x80000000;  // field (runtime)
+// Whether this field is invalid.
+static constexpr uint32_t kAccInvalid    =            0x00008000;  // field (runtime)
 
 // Special runtime-only flags.
 // Interface and all its super-interfaces with default methods have been recursively initialized.

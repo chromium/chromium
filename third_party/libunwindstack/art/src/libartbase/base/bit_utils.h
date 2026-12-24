@@ -365,26 +365,12 @@ inline static T Rot(T opnd, int distance) {
   return (static_cast<unsigned_type>(opnd) >> unsigned_right_shift) | (opnd << signed_left_shift);
 }
 
-// TUNING: use rbit for arm/arm64
 inline static uint32_t ReverseBits32(uint32_t opnd) {
-  // Hacker's Delight 7-1
-  opnd = ((opnd >>  1) & 0x55555555) | ((opnd & 0x55555555) <<  1);
-  opnd = ((opnd >>  2) & 0x33333333) | ((opnd & 0x33333333) <<  2);
-  opnd = ((opnd >>  4) & 0x0F0F0F0F) | ((opnd & 0x0F0F0F0F) <<  4);
-  opnd = ((opnd >>  8) & 0x00FF00FF) | ((opnd & 0x00FF00FF) <<  8);
-  opnd = ((opnd >> 16)) | ((opnd) << 16);
-  return opnd;
+  return __builtin_bitreverse32(opnd);
 }
 
-// TUNING: use rbit for arm/arm64
 inline static uint64_t ReverseBits64(uint64_t opnd) {
-  // Hacker's Delight 7-1
-  opnd = (opnd & 0x5555555555555555L) << 1 | ((opnd >> 1) & 0x5555555555555555L);
-  opnd = (opnd & 0x3333333333333333L) << 2 | ((opnd >> 2) & 0x3333333333333333L);
-  opnd = (opnd & 0x0f0f0f0f0f0f0f0fL) << 4 | ((opnd >> 4) & 0x0f0f0f0f0f0f0f0fL);
-  opnd = (opnd & 0x00ff00ff00ff00ffL) << 8 | ((opnd >> 8) & 0x00ff00ff00ff00ffL);
-  opnd = (opnd << 48) | ((opnd & 0xffff0000L) << 16) | ((opnd >> 16) & 0xffff0000L) | (opnd >> 48);
-  return opnd;
+  return __builtin_bitreverse64(opnd);
 }
 
 // Create a mask for the least significant "bits"

@@ -15,10 +15,8 @@ without including them. With Chromium's libc++ modules the build fails:
   imported from module '//build/modules:system.std.vector.fwd' before
   it is required
 
-diff --git a/src/libartbase/base/mem_map.cc b/src/libartbase/base/mem_map.cc
-index 9fefe5c..ac5e361 100644
---- a/src/libartbase/base/mem_map.cc
-+++ b/src/libartbase/base/mem_map.cc
+--- a/src/libartbase/base/mem_map.cc	2026-12-18 02:06:13.447117827 +0000
++++ b/src/libartbase/base/mem_map.cc	2026-12-18 02:06:13.464135555 +0000
 @@ -26,6 +26,7 @@
  #include <sys/prctl.h>
  #endif
@@ -26,11 +24,9 @@ index 9fefe5c..ac5e361 100644
 +#include <algorithm>
  #include <map>
  #include <memory>
- #include <sstream>
-diff --git a/src/libartbase/base/unix_file/fd_file.h b/src/libartbase/base/unix_file/fd_file.h
-index 8edc94b..9fbbab2 100644
---- a/src/libartbase/base/unix_file/fd_file.h
-+++ b/src/libartbase/base/unix_file/fd_file.h
+ #include <optional>
+--- a/src/libartbase/base/unix_file/fd_file.h	2026-12-18 02:02:42.018114095 +0000
++++ b/src/libartbase/base/unix_file/fd_file.h	2026-12-18 02:06:13.464817255 +0000
 @@ -20,6 +20,7 @@
  #include <fcntl.h>
  
@@ -39,10 +35,8 @@ index 8edc94b..9fbbab2 100644
  
  #include "base/macros.h"
  #include "random_access_file.h"
-diff --git a/src/libdexfile/dex/dex_file_verifier.cc b/src/libdexfile/dex/dex_file_verifier.cc
-index a6ff8e2..4b74f70 100644
---- a/src/libdexfile/dex/dex_file_verifier.cc
-+++ b/src/libdexfile/dex/dex_file_verifier.cc
+--- a/src/libdexfile/dex/dex_file_verifier.cc	2026-12-18 02:02:42.044495602 +0000
++++ b/src/libdexfile/dex/dex_file_verifier.cc	2026-12-18 02:06:13.466155855 +0000
 @@ -17,6 +17,7 @@
  #include "dex_file_verifier.h"
  
@@ -51,10 +45,8 @@ index a6ff8e2..4b74f70 100644
  #include <bitset>
  #include <limits>
  #include <memory>
-diff --git a/src/libdexfile/dex/dex_instruction.h b/src/libdexfile/dex/dex_instruction.h
-index 062327b..c3c5b89 100644
---- a/src/libdexfile/dex/dex_instruction.h
-+++ b/src/libdexfile/dex/dex_instruction.h
+--- a/src/libdexfile/dex/dex_instruction.h	2026-12-18 02:02:42.046511282 +0000
++++ b/src/libdexfile/dex/dex_instruction.h	2026-12-18 02:06:13.466756975 +0000
 @@ -17,6 +17,8 @@
  #ifndef ART_LIBDEXFILE_DEX_DEX_INSTRUCTION_H_
  #define ART_LIBDEXFILE_DEX_DEX_INSTRUCTION_H_
@@ -64,10 +56,8 @@ index 062327b..c3c5b89 100644
  #include <android-base/logging.h>
  
  #include "base/globals.h"
-diff --git a/src/libdexfile/dex/standard_dex_file.cc b/src/libdexfile/dex/standard_dex_file.cc
-index 4dc96d4..7d696d5 100644
---- a/src/libdexfile/dex/standard_dex_file.cc
-+++ b/src/libdexfile/dex/standard_dex_file.cc
+--- a/src/libdexfile/dex/standard_dex_file.cc	2026-12-18 02:02:42.053248082 +0000
++++ b/src/libdexfile/dex/standard_dex_file.cc	2026-12-18 02:06:13.467146445 +0000
 @@ -16,6 +16,8 @@
  
  #include "standard_dex_file.h"

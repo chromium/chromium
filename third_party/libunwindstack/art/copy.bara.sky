@@ -98,6 +98,7 @@ crowbar_workflow(
             "patches/0021-add-missing-includes.patch",
             "patches/0022-compare-sha1-hex-end-as-pointer.patch",
             "patches/0023-do-not-read-build-fingerprint.patch",
+            "patches/0024-remove-zip-archive-from-mem-map.patch",
         ]),
     ],
 )

@@ -91,6 +91,20 @@ struct FreeDelete {
 template <typename T>
 using UniqueCPtr = std::unique_ptr<T, FreeDelete>;
 
+// Returns a pointer to the mapped value for `key` in the map-like `container`,
+// or nullptr if `key` is not present.
+template <typename Container, typename Key>
+inline auto* GetOrNull(Container& container, const Key& key) {
+  auto it = container.find(key);
+  return (it == container.end()) ? nullptr : &it->second;
+}
+
+template <typename Container, typename Key>
+inline const auto* GetOrNull(const Container& container, const Key& key) {
+  auto it = container.find(key);
+  return (it == container.end()) ? nullptr : &it->second;
+}
+
 // Find index of the first element with the specified value known to be in the container.
 template <typename Container, typename T>
 size_t IndexOfElement(const Container& container, const T& value) {
@@ -159,7 +173,7 @@ template <typename IterLeft, typename IterRight>
 class ZipLeftIter {
  public:
   using iterator_category = std::forward_iterator_tag;
-  using value_type = std::pair<typename IterLeft::value_type, typename IterRight::value_type>;
+  using value_type = std::pair<std::iter_reference_t<IterLeft>, std::iter_reference_t<IterRight>>;
   using difference_type = ptrdiff_t;
   using pointer = void;
   using reference = void;
@@ -181,9 +195,7 @@ class ZipLeftIter {
   bool operator!=(const ZipLeftIter<IterLeft, IterRight>& other) const {
     return !(*this == other);
   }
-  std::pair<typename IterLeft::value_type, typename IterRight::value_type> operator*() const {
-    return std::make_pair(*left_iter_, *right_iter_);
-  }
+  value_type operator*() const { return value_type(*left_iter_, *right_iter_); }
 
  private:
   IterLeft left_iter_;

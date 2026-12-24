@@ -35,14 +35,31 @@
 #include "standard_dex_file.h"
 
 namespace art {
+
 namespace {
 
 using android::base::StringPrintf;
 
-class VectorContainer : public DexFileContainer {
+class MemoryDexStorage : public DexStorage {
  public:
-  explicit VectorContainer(std::vector<uint8_t>&& vector) : vector_(std::move(vector)) { }
-  ~VectorContainer() override { }
+  MemoryDexStorage(const uint8_t* begin, const uint8_t* end) : begin_(begin), end_(end) {}
+  MemoryDexStorage(const uint8_t* begin, size_t size) : begin_(begin), end_(begin + size) {}
+  bool IsReadOnly() const override { return true; }
+  bool EnableWrite() override { return false; }
+  bool DisableWrite() override { return false; }
+  const uint8_t* Begin() const override { return begin_; }
+  const uint8_t* End() const override { return end_; }
+
+ private:
+  const uint8_t* const begin_;
+  const uint8_t* const end_;
+  DISALLOW_COPY_AND_ASSIGN(MemoryDexStorage);
+};
+
+class VectorDexStorage : public DexStorage {
+ public:
+  explicit VectorDexStorage(std::vector<uint8_t>&& vector) : vector_(std::move(vector)) {}
+  ~VectorDexStorage() override {}
 
   bool IsReadOnly() const override { return true; }
 
@@ -56,12 +73,12 @@ class VectorContainer : public DexFileContainer {
 
  private:
   std::vector<uint8_t> vector_;
-  DISALLOW_COPY_AND_ASSIGN(VectorContainer);
+  DISALLOW_COPY_AND_ASSIGN(VectorDexStorage);
 };
 
-class MemMapContainer : public DexFileContainer {
+class MemMapDexStorage : public DexStorage {
  public:
-  explicit MemMapContainer(MemMap&& mem_map, bool is_file_map = false)
+  explicit MemMapDexStorage(MemMap&& mem_map, bool is_file_map = false)
       : mem_map_(std::move(mem_map)), is_file_map_(is_file_map) {}
 
   int GetPermissions() const {
@@ -76,8 +93,8 @@ class MemMapContainer : public DexFileContainer {
 
   bool EnableWrite() override {
     if (!IsReadOnly()) {
-      // We can already write to the container.
-      // This method may be called multiple times by tests if DexFiles share container.
+      // We can already write to the storage.
+      // This method may be called multiple times by tests if DexFiles share storage.
       return true;
     }
     if (!mem_map_.IsValid()) {
@@ -105,7 +122,7 @@ class MemMapContainer : public DexFileContainer {
  protected:
   MemMap mem_map_;
   bool is_file_map_;
-  DISALLOW_COPY_AND_ASSIGN(MemMapContainer);
+  DISALLOW_COPY_AND_ASSIGN(MemMapDexStorage);
 };
 
 }  // namespace
@@ -122,62 +139,37 @@ bool DexFileLoader::IsVersionAndMagicValid(const uint8_t* magic) {
   return StandardDexFile::IsMagicValid(magic) && StandardDexFile::IsVersionValid(magic);
 }
 
-bool DexFileLoader::IsMultiDexLocation(std::string_view location) {
-  return location.find(kMultiDexSeparator) != std::string_view::npos;
-}
-
-std::pair<std::string_view, size_t> DexFileLoader::SplitMultiDexLocation(
-    std::string_view location) {
-  size_t pos = location.rfind(kMultiDexSeparator);
-  if (pos == std::string_view::npos) {
-    return {location, 0};
-  }
-  std::string_view suffix = location.substr(pos + 1);
-  uint32_t index = 0;
-  if (suffix.starts_with("classes") && suffix.ends_with(".dex")) {
-    std::string_view index_str = suffix.substr(7, suffix.size() - 7 - 4);
-    if (index_str.empty()) {
-      return {location.substr(0, pos), 0};
-    }
-    if (android::base::ParseUint(std::string(index_str).c_str(), &index)) {
-      return {location.substr(0, pos), (index == 0) ? 0 : index - 1};
-    }
-  } else if (android::base::ParseUint(std::string(suffix).c_str(), &index)) {
-    return {location.substr(0, pos), index};
-  }
-  DCHECK(false) << "Failed to parse multidex location: " << location;
-  return {location.substr(0, pos), 0};
-}
-
 std::string DexFileLoader::GetMultiDexZipEntryName(size_t index) {
   return (index == 0) ? "classes.dex" : StringPrintf("classes%zu.dex", index + 1);
 }
 
-std::string DexFileLoader::GetMultiDexLocation(const char* dex_location, size_t index) {
-  DCHECK(!IsMultiDexLocation(dex_location));
-  if (index == 0) {
-    return dex_location;
-  }
-  return StringPrintf("%s%cclasses%zu.dex", dex_location, kMultiDexSeparator, index + 1);
+std::shared_ptr<DexStorage> DexFileLoader::CreateMemoryDexStorage(const uint8_t* begin,
+                                                                  size_t size) {
+  return std::make_shared<MemoryDexStorage>(begin, size);
 }
 
-bool DexFileLoader::GetMultiDexChecksums(
-    /*out*/ std::vector<uint32_t>* checksums,
-    /*out*/ std::string* error_msg,
-    /*out*/ bool* only_contains_uncompressed_dex) {
+std::shared_ptr<DexStorage> DexFileLoader::CreateMemoryDexStorage(const uint8_t* begin,
+                                                                  const uint8_t* end) {
+  return std::make_shared<MemoryDexStorage>(begin, end);
+}
+
+bool DexFileLoader::GetMultiDexChecksums(const std::string& base_location,
+                                         /*out*/ std::vector<uint32_t>* checksums,
+                                         /*out*/ std::string* error_msg,
+                                         /*out*/ bool* only_contains_uncompressed_dex) {
   uint32_t magic;
-  if (!InitAndReadMagic(/*header_offset=*/0, &magic, error_msg)) {
+  if (!InitAndReadMagic(base_location, /*header_offset=*/0, &magic, error_msg)) {
     return false;
   }
 
   if (IsZipMagic(magic)) {
     return false;
   }
-  if (!MapRootContainer(error_msg)) {
+  if (!MapRootStorage(error_msg)) {
     return false;
   }
-  const uint8_t* begin = root_container_->Begin();
-  const uint8_t* end = root_container_->End();
+  const uint8_t* begin = root_storage_->Begin();
+  const uint8_t* end = root_storage_->End();
   for (const uint8_t* ptr = begin; ptr < end;) {
     const auto* header = reinterpret_cast<const DexFile::Header*>(ptr);
     size_t size = dchecked_integral_cast<size_t>(end - ptr);
@@ -199,14 +191,15 @@ bool DexFileLoader::GetMultiDexChecksums(
   return true;
 }
 
-bool DexFileLoader::GetMultiDexChecksum(std::optional<uint32_t>* checksum,
+bool DexFileLoader::GetMultiDexChecksum(const std::string& base_location,
+                                        std::optional<uint32_t>* checksum,
                                         std::string* error_msg,
                                         bool* only_contains_uncompressed_dex) {
   CHECK(checksum != nullptr);
   checksum->reset();  // Return nullopt for an empty zip archive.
 
   std::vector<uint32_t> checksums;
-  if (!GetMultiDexChecksums(&checksums, error_msg, only_contains_uncompressed_dex)) {
+  if (!GetMultiDexChecksums(base_location, &checksums, error_msg, only_contains_uncompressed_dex)) {
     return false;
   }
   for (const auto c : checksums) {
@@ -217,7 +210,7 @@ bool DexFileLoader::GetMultiDexChecksum(std::optional<uint32_t>* checksum,
 
 std::string DexFileLoader::GetDexCanonicalLocation(const char* dex_location) {
   CHECK_NE(dex_location, static_cast<const char*>(nullptr));
-  std::string base_location = GetBaseLocation(dex_location);
+  std::string base_location(DexLocation::Base(dex_location));
   const char* suffix = dex_location + base_location.size();
   DCHECK(suffix[0] == 0 || suffix[0] == kMultiDexSeparator);
 #ifdef _WIN32
@@ -240,32 +233,34 @@ std::string DexFileLoader::GetDexCanonicalLocation(const char* dex_location) {
 
 // All of the implementations here should be independent of the runtime.
 
-DexFileLoader::DexFileLoader(const uint8_t* base, size_t size, const std::string& location)
-    : DexFileLoader(std::make_shared<MemoryDexFileContainer>(base, base + size), location) {}
+DexFileLoader::DexFileLoader(const uint8_t* base, size_t size)
+    : DexFileLoader(std::make_shared<MemoryDexStorage>(base, base + size)) {}
 
-DexFileLoader::DexFileLoader(std::vector<uint8_t>&& memory, const std::string& location)
-    : DexFileLoader(std::make_shared<VectorContainer>(std::move(memory)), location) {}
+DexFileLoader::DexFileLoader(std::vector<uint8_t>&& memory)
+    : DexFileLoader(std::make_shared<VectorDexStorage>(std::move(memory))) {}
 
-DexFileLoader::DexFileLoader(MemMap&& mem_map, const std::string& location)
-    : DexFileLoader(std::make_shared<MemMapContainer>(std::move(mem_map)), location) {}
+DexFileLoader::DexFileLoader(MemMap&& mem_map)
+    : DexFileLoader(std::make_shared<MemMapDexStorage>(std::move(mem_map))) {}
 
-std::unique_ptr<const DexFile> DexFileLoader::OpenOne(size_t header_offset,
+std::unique_ptr<const DexFile> DexFileLoader::OpenOne(const DexLocation& location,
+                                                      size_t header_offset,
                                                       uint32_t location_checksum,
                                                       const OatDexFile* oat_dex_file,
                                                       bool verify,
                                                       bool verify_checksum,
                                                       std::string* error_msg) {
   uint32_t magic;
-  if (!InitAndReadMagic(header_offset, &magic, error_msg) || !MapRootContainer(error_msg)) {
+  if (!InitAndReadMagic(location.ToString(), header_offset, &magic, error_msg) ||
+      !MapRootStorage(error_msg)) {
     DCHECK(!error_msg->empty());
     return {};
   }
-  DCHECK(root_container_ != nullptr);
-  DCHECK_LE(header_offset, root_container_->Size());
-  std::unique_ptr<const DexFile> dex_file = OpenCommon(root_container_,
-                                                       root_container_->Begin() + header_offset,
-                                                       root_container_->Size() - header_offset,
-                                                       location_,
+  DCHECK(root_storage_ != nullptr);
+  DCHECK_LE(header_offset, root_storage_->Size());
+  std::unique_ptr<const DexFile> dex_file = OpenCommon(root_storage_,
+                                                       root_storage_->Begin() + header_offset,
+                                                       root_storage_->Size() - header_offset,
+                                                       location,
                                                        location_checksum,
                                                        oat_dex_file,
                                                        verify,
@@ -275,19 +270,20 @@ std::unique_ptr<const DexFile> DexFileLoader::OpenOne(size_t header_offset,
   return dex_file;
 }
 
-bool DexFileLoader::InitAndReadMagic(size_t header_offset,
+bool DexFileLoader::InitAndReadMagic(const std::string& base_location,
+                                     size_t header_offset,
                                      uint32_t* magic,
                                      std::string* error_msg) {
-  if (root_container_ != nullptr) {
-    if (root_container_->Size() < header_offset ||
-        root_container_->Size() - header_offset < sizeof(uint32_t)) {
-      *error_msg = StringPrintf("Unable to open '%s' : Size is too small", location_.c_str());
+  if (root_storage_ != nullptr) {
+    if (root_storage_->Size() < header_offset ||
+        root_storage_->Size() - header_offset < sizeof(uint32_t)) {
+      *error_msg = StringPrintf("Unable to open '%s' : Size is too small", base_location.c_str());
       return false;
     }
-    *magic = *reinterpret_cast<const uint32_t*>(root_container_->Begin() + header_offset);
+    *magic = *reinterpret_cast<const uint32_t*>(root_storage_->Begin() + header_offset);
   } else {
     // Open the file if we have not been given the file-descriptor directly before.
-    if (!file_) {
+    if (!file_ || !file_->IsValid()) {
       CHECK(!filename_.empty());
       owned_file_ = File(filename_, O_RDONLY, /* check_usage= */ false);
       if (!owned_file_->IsValid()) {
@@ -304,13 +300,13 @@ bool DexFileLoader::InitAndReadMagic(size_t header_offset,
   return true;
 }
 
-bool DexFileLoader::MapRootContainer(std::string* error_msg) {
-  if (root_container_ != nullptr) {
+bool DexFileLoader::MapRootStorage(std::string* error_msg) {
+  if (root_storage_ != nullptr) {
     return true;
   }
 
   CHECK(MemMap::IsInitialized());
-  CHECK(file_);
+  CHECK(file_ && file_->IsValid());
   struct stat sbuf;
   memset(&sbuf, 0, sizeof(sbuf));
   if (fstat(file_->Fd(), &sbuf) == -1) {
@@ -333,11 +329,12 @@ bool DexFileLoader::MapRootContainer(std::string* error_msg) {
     DCHECK(!error_msg->empty());
     return false;
   }
-  root_container_ = std::make_shared<MemMapContainer>(std::move(map), /*is_file_map=*/true);
+  root_storage_ = std::make_shared<MemMapDexStorage>(std::move(map), /*is_file_map=*/true);
   return true;
 }
 
-bool DexFileLoader::Open(bool verify,
+bool DexFileLoader::Open(const std::string& base_location,
+                         bool verify,
                          bool verify_checksum,
                          bool allow_no_dex_files,
                          DexFileLoaderErrorCode* error_code,
@@ -346,7 +343,7 @@ bool DexFileLoader::Open(bool verify,
   DCHECK(dex_files != nullptr) << "DexFile::Open: out-param is nullptr";
 
   uint32_t magic;
-  if (!InitAndReadMagic(/*header_offset=*/0, &magic, error_msg)) {
+  if (!InitAndReadMagic(base_location, /*header_offset=*/0, &magic, error_msg)) {
     return false;
   }
 
@@ -354,17 +351,18 @@ bool DexFileLoader::Open(bool verify,
     return false;
   }
   if (IsMagicValid(magic)) {
-    if (!MapRootContainer(error_msg)) {
+    if (!MapRootStorage(error_msg)) {
       return false;
     }
-    DCHECK(root_container_ != nullptr);
+    DCHECK(root_storage_ != nullptr);
     size_t header_offset = 0;
+    std::optional<uint32_t> container_size;
     for (size_t i = 0;; i++) {
-      std::string multidex_location = GetMultiDexLocation(location_.c_str(), i);
+      DexLocation multidex_location(base_location, i);
       std::unique_ptr<const DexFile> dex_file =
-          OpenCommon(root_container_,
-                     root_container_->Begin() + header_offset,
-                     root_container_->Size() - header_offset,
+          OpenCommon(root_storage_,
+                     root_storage_->Begin() + header_offset,
+                     root_storage_->Size() - header_offset,
                      multidex_location,
                      /*location_checksum*/ {},  // Use default checksum from dex header.
                      /*oat_dex_file=*/nullptr,
@@ -375,9 +373,23 @@ bool DexFileLoader::Open(bool verify,
       if (dex_file == nullptr) {
         return false;
       }
+      container_size = container_size.value_or(dex_file->GetHeader().ContainerSize());
+      if (dex_file->GetHeader().HeaderOffset() != header_offset ||
+          dex_file->GetHeader().ContainerSize() != *container_size) {
+        *error_msg = StringPrintf(
+            "Inconsistent container header for %s: HeaderOffset()=%u (expected %zu), "
+            "ContainerSize()=%u (expected %u)",
+            dex_file->GetLocation().c_str(),
+            dex_file->GetHeader().HeaderOffset(),
+            header_offset,
+            dex_file->GetHeader().ContainerSize(),
+            *container_size);
+        *error_code = DexFileLoaderErrorCode::kDexFileError;
+        return false;
+      }
+      size_t file_size = dex_file->GetHeader().file_size_;
       dex_files->push_back(std::move(dex_file));
-      size_t file_size = dex_files->back()->GetHeader().file_size_;
-      CHECK_LE(file_size, root_container_->Size() - header_offset);
+      CHECK_LE(file_size, root_storage_->Size() - header_offset);
       header_offset += file_size;
       if (dex_files->back()->IsDexContainerLastEntry()) {
         break;
@@ -389,23 +401,23 @@ bool DexFileLoader::Open(bool verify,
   return false;
 }
 
-std::unique_ptr<DexFile> DexFileLoader::OpenCommon(std::shared_ptr<DexFileContainer> container,
+std::unique_ptr<DexFile> DexFileLoader::OpenCommon(std::shared_ptr<DexStorage> storage,
                                                    const uint8_t* base,
                                                    size_t app_compat_size,
-                                                   const std::string& location,
+                                                   const DexLocation& location,
                                                    std::optional<uint32_t> location_checksum,
                                                    const OatDexFile* oat_dex_file,
                                                    bool verify,
                                                    bool verify_checksum,
                                                    std::string* error_msg,
                                                    DexFileLoaderErrorCode* error_code) {
-  if (container == nullptr) {
+  if (storage == nullptr) {
     // We should never pass null here, but use reasonable default for app compat anyway.
-    container = std::make_shared<MemoryDexFileContainer>(base, app_compat_size);
+    storage = std::make_shared<MemoryDexStorage>(base, app_compat_size);
   }
-  CHECK_GE(base, container->Begin());
-  CHECK_LE(base, container->End());
-  const size_t size = container->End() - base;
+  CHECK_GE(base, storage->Begin());
+  CHECK_LE(base, storage->End());
+  const size_t size = storage->End() - base;
   if (error_code != nullptr) {
     *error_code = DexFileLoaderErrorCode::kDexFileError;
   }
@@ -413,7 +425,7 @@ std::unique_ptr<DexFile> DexFileLoader::OpenCommon(std::shared_ptr<DexFileContai
   auto header = reinterpret_cast<const DexFile::Header*>(base);
   if (size >= sizeof(StandardDexFile::Header) && StandardDexFile::IsMagicValid(base)) {
     uint32_t checksum = location_checksum.value_or(header->checksum_);
-    dex_file.reset(new StandardDexFile(base, location, checksum, oat_dex_file, container));
+    dex_file.reset(new StandardDexFile(base, location, checksum, oat_dex_file, storage));
   } else {
     *error_msg = StringPrintf("Invalid or truncated dex file '%s'", location.c_str());
   }
@@ -440,9 +452,31 @@ std::unique_ptr<DexFile> DexFileLoader::OpenCommon(std::shared_ptr<DexFileContai
   return dex_file;
 }
 
+std::unique_ptr<DexFile> DexFileLoader::OpenCommon(std::shared_ptr<DexStorage> storage,
+                                                   const uint8_t* base,
+                                                   size_t app_compat_size,
+                                                   const std::string& location,
+                                                   std::optional<uint32_t> location_checksum,
+                                                   const OatDexFile* oat_dex_file,
+                                                   bool verify,
+                                                   bool verify_checksum,
+                                                   std::string* error_msg,
+                                                   DexFileLoaderErrorCode* error_code) {
+  return OpenCommon(std::move(storage),
+                    base,
+                    app_compat_size,
+                    DexLocation(location),
+                    location_checksum,
+                    oat_dex_file,
+                    verify,
+                    verify_checksum,
+                    error_msg,
+                    error_code);
+}
+
 bool DexFileLoader::OpenFromZipEntry(const ZipArchive& zip_archive,
                                      const char* entry_name,
-                                     const std::string& location,
+                                     const DexLocation& location,
                                      bool verify,
                                      bool verify_checksum,
                                      size_t* multidex_count,
@@ -486,25 +520,25 @@ std::unique_ptr<DexFile> DexFileLoader::OpenCommon(const uint8_t* base,
                                                    bool verify,
                                                    bool verify_checksum,
                                                    std::string* error_msg,
-                                                   std::unique_ptr<DexFileContainer> old_container,
+                                                   std::unique_ptr<DexFileContainer> old_storage,
                                                    VerifyResult* verify_result) {
   CHECK(data_base == base || data_base == nullptr);
   CHECK(data_size == size || data_size == 0);
   CHECK(verify_result == nullptr);
 
-  // The provided container probably does implent the new API.
+  // The provided storage probably does implement the new API.
   // We don't use it, but let's at least call its destructor.
-  struct NewContainer : public MemoryDexFileContainer {
-    using MemoryDexFileContainer::MemoryDexFileContainer;  // ctor.
-    std::unique_ptr<DexFileContainer> old_container_ = nullptr;
+  struct NewStorage : public MemoryDexStorage {
+    using MemoryDexStorage::MemoryDexStorage;  // ctor.
+    std::unique_ptr<DexStorage> old_storage_ = nullptr;
   };
-  auto new_container = std::make_shared<NewContainer>(base, size);
-  new_container->old_container_ = std::move(old_container);
+  auto new_storage = std::make_shared<NewStorage>(base, size);
+  new_storage->old_storage_ = std::move(old_storage);
 
-  return OpenCommon(std::move(new_container),
+  return OpenCommon(std::move(new_storage),
                     base,
                     size,
-                    location,
+                    DexLocation(location),
                     location_checksum,
                     oat_dex_file,
                     verify,

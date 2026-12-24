@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <optional>
 #include <sstream>
 
 #include "allocator.h"
@@ -268,11 +269,14 @@ void* MemMap::TryMemMapLow4GB(void* ptr,
 }
 #endif
 
+// Format a debug name to fit into the 80-character kernel limit (79 + null).
+//
+// The two goals in truncating the name are to:
+//   1) (Primary) Retain attribution for key parts of the path, for improved
+//      telemetry and accounting.
+//   2) (Secondary) Best-effort avoidance of partial dir name truncation, to
+//      minimize breakage of any downstream tools that might try to parse paths.
 std::string MemMap::FormatDebugName(const char* name) {
-  // If the combined debug name exceeds the kernel limit, we ellipsize the
-  // name interior; we want to keep the end of the name to ensure preservation
-  // of any file extensions that might be used in bookkeeping.
-  // TODO(b/494278476): Also sanitize any invalid characters (e.g., `\`, `$`).
   static constexpr std::string_view kPrefix = "dalvik-";
   static constexpr std::string_view kEllipsis = "...";
   static constexpr size_t kMaxKernelLen = 79;  // 80 bytes total - 1 for '\0'
@@ -280,19 +284,81 @@ std::string MemMap::FormatDebugName(const char* name) {
   static constexpr size_t kTailLen =
       kMaxKernelLen - kPrefix.length() - kEllipsis.length() - kHeadLen;
 
-  const std::string_view name_sv = (name != nullptr) ? name : "";
-  std::string debug_friendly_name;
-  if (kPrefix.length() + name_sv.length() <= kMaxKernelLen) {
-    debug_friendly_name.reserve(kPrefix.length() + name_sv.length());
-    debug_friendly_name.append(kPrefix).append(name_sv);
-  } else {
-    debug_friendly_name.reserve(kMaxKernelLen);
-    debug_friendly_name.append(kPrefix)
-        .append(name_sv.substr(0, kHeadLen))
-        .append(kEllipsis)
-        .append(name_sv.substr(name_sv.length() - kTailLen));
+  // Simple helper to efficiently concat string_views if they fit under the 80 byte limit.
+  // Note: std::format(_to_n) could work as an alternative but ends up bloating the binary.
+  auto try_concat = [](const auto&... args) -> std::optional<std::string> {
+    const size_t total_len = (0 + ... + std::string_view(args).size());
+    if (total_len > kMaxKernelLen) {
+      return std::nullopt;
+    }
+    std::string result;
+    result.reserve(total_len);
+    (result.append(std::string_view(args)), ...);
+    return result;
+  };
+
+  const std::string_view sv = (name != nullptr) ? name : "";
+
+  // Case 0. The provided (prefixed) name fits under the limit.
+  if (auto res = try_concat(kPrefix, sv)) {
+    return *res;
   }
-  return debug_friendly_name;
+
+  std::string_view head_tag;
+  std::string_view path = sv;
+
+  // Case 2. Staged app paths: typical structure /<root>/~~<hash>/<pkg>[-<hash>]/<subdirs>/<file>
+  if (auto tilde = path.find("/~~"); tilde != std::string_view::npos) {
+    if (auto p1 = path.find('/', tilde + 3); p1 != std::string_view::npos) {
+      std::string_view root = path.substr(0, tilde);
+      std::string_view rest = path.substr(p1 + 1);
+      size_t slash = rest.find('/');
+      std::string_view pkg_dir = (slash != std::string_view::npos) ? rest.substr(0, slash) : rest;
+      std::string_view tail = (slash != std::string_view::npos) ? rest.substr(slash) : "";
+
+      // Package names never contain `-`, so find the first `-` to strip the trailing hash.
+      size_t dash = pkg_dir.find('-');
+      std::string_view pkg_base =
+          (dash != std::string_view::npos) ? pkg_dir.substr(0, dash) : pkg_dir;
+      std::string_view pkg_hash = (dash != std::string_view::npos) ? "-..." : "";
+
+      // Candidate tiers:
+      // T1: Full root + pkg + subdirs + file: dalvik-/data/app/.../com.pkg-.../oat/arm64/base.art
+      // T2: Full root + pkg + file:           dalvik-/data/app/.../com.pkg-.../.../base.art
+      // T3: Collapsed root + pkg + file:      dalvik-/.../com.pkg-.../base.art
+      for (std::string_view pkg_root : {root, std::string_view{}}) {
+        for (size_t pos = 0; pos != std::string_view::npos; pos = tail.find('/', pos + 1)) {
+          std::string_view sub_ellip = (pos > 0 && pkg_hash.empty()) ? "/..." : "";
+          if (auto res = try_concat(kPrefix,
+                                    head_tag,
+                                    pkg_root,
+                                    "/.../",
+                                    pkg_base,
+                                    pkg_hash,
+                                    sub_ellip,
+                                    tail.substr(pos))) {
+            return *res;
+          }
+        }
+      }
+    }
+  }
+
+  // Case 3. Generic paths: pure right-to-left sliding window along directory boundaries
+  if (auto last_slash = path.rfind('/'); last_slash != std::string_view::npos) {
+    for (size_t slash = last_slash; slash != std::string_view::npos && slash > 0;
+         slash = path.substr(0, slash).rfind('/')) {
+      if (slash != last_slash || !head_tag.empty()) {
+        if (auto res = try_concat(kPrefix, head_tag, "/...", path.substr(slash))) {
+          return *res;
+        }
+      }
+    }
+  }
+
+  // Case 4. Fallback: Interior ellipsization on arbitrary 20-char prefix, always under 80 bytes.
+  DCHECK_GT(sv.length(), kMaxKernelLen - kPrefix.length());
+  return *try_concat(kPrefix, sv.substr(0, kHeadLen), kEllipsis, sv.substr(sv.length() - kTailLen));
 }
 
 void MemMap::SetDebugName(void* map_ptr, const char* name, size_t size) {
@@ -303,6 +369,7 @@ void MemMap::SetDebugName(void* map_ptr, const char* name, size_t size) {
   }
 
   const std::string debug_friendly_name = FormatDebugName(name);
+  DCHECK_LT(debug_friendly_name.size(), 80u);
 
   // lock as std::map is not thread-safe
   std::lock_guard<std::mutex> mu(*mem_maps_lock_);

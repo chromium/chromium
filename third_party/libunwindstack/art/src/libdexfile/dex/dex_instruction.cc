@@ -386,31 +386,25 @@ std::string Instruction::DumpString(const DexFile* file) const {
       } else {
         os << ", ";
       }
-      os << "method@" << method_idx << ", proto@" << proto_idx;
+      os << "method@" << method_idx << ", proto@" << proto_idx.index_;
       break;
     }
-    case k4rcc:
-      switch (Opcode()) {
-        case INVOKE_POLYMORPHIC_RANGE: {
-          if (file != nullptr) {
-            uint16_t method_idx = VRegB_4rcc();
-            dex::ProtoIndex proto_idx(VRegH_4rcc());
-            os << opcode << ", {v" << VRegC_4rcc() << " .. v" << (VRegC_4rcc() + VRegA_4rcc())
-               << "}, " << file->PrettyMethod(method_idx)
-               << ", " << file->GetShorty(dex::ProtoIndex(proto_idx))
-               << " // method@" << method_idx << ", proto@" << proto_idx;
-            break;
-          }
-        }
-        FALLTHROUGH_INTENDED;
-        default: {
-          uint16_t method_idx = VRegB_4rcc();
-          dex::ProtoIndex proto_idx(VRegH_4rcc());
-          os << opcode << ", {v" << VRegC_4rcc() << " .. v" << (VRegC_4rcc() + VRegA_4rcc())
-             << "}, method@" << method_idx << ", proto@" << proto_idx;
-        }
+    case k4rcc: {
+      uint16_t method_idx = VRegB_4rcc();
+      dex::ProtoIndex proto_idx(VRegH_4rcc());
+      uint16_t first_reg = VRegC_4rcc();
+      uint16_t last_reg = VRegC_4rcc() + VRegA_4rcc() - 1;
+      os << opcode << ", {v" << first_reg << " .. v" << last_reg << "}";
+      if (file != nullptr) {
+        os << ", " << file->PrettyMethod(method_idx)
+           << ", " << file->GetShorty(proto_idx)
+           << " // ";
+      } else {
+        os << ", ";
       }
+      os << "method@" << method_idx << ", proto@" << proto_idx.index_;
       break;
+    }
     case k51l: os << StringPrintf("%s v%d, #%+" PRId64, opcode, VRegA_51l(), VRegB_51l()); break;
     case kInvalidFormat: os << "<invalid-opcode-format>";
   }

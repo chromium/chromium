@@ -1,0 +1,31 @@
+Remove zip_archive.h usage from mem_map.cc
+
+MemMap::FormatDebugName() uses ZipEntry::kExtractedInMemoryFrom from
+zip_archive.h, which is not imported into Chromium. Drop the include
+and extracted-in-memory prefix check.
+
+--- a/src/libartbase/base/mem_map.cc	2026-12-18 02:06:13.641425654 +0000
++++ b/src/libartbase/base/mem_map.cc	2026-12-18 02:06:13.660951362 +0000
+@@ -41,7 +41,6 @@
+ #include "memory_tool.h"
+ #include "mman.h"  // For the PROT_* and MAP_* constants.
+ #include "utils.h"
+-#include "zip_archive.h"
+ 
+ #ifndef MAP_ANONYMOUS
+ #define MAP_ANONYMOUS MAP_ANON
+@@ -305,14 +304,8 @@
+     return *res;
+   }
+ 
+-  // Case 1. If extracted DEX in memory, isolate the entry tag and advance path to the file path.
+   std::string_view head_tag;
+   std::string_view path = sv;
+-  if (auto marker = sv.find(ZipEntry::kExtractedInMemoryFrom); marker != std::string_view::npos) {
+-    size_t tag_len = marker + ZipEntry::kExtractedInMemoryFrom.length();
+-    head_tag = sv.substr(0, tag_len);
+-    path = sv.substr(tag_len);
+-  }
+ 
+   // Case 2. Staged app paths: typical structure /<root>/~~<hash>/<pkg>[-<hash>]/<subdirs>/<file>
+   if (auto tilde = path.find("/~~"); tilde != std::string_view::npos) {
