@@ -4,7 +4,6 @@
 
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_delegate.h"
 
-#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -13,7 +12,6 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
-#include "base/memory/ptr_util.h"
 #include "base/notreached.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
@@ -21,9 +19,7 @@
 #include "components/enterprise/connectors/core/common.h"
 #include "components/enterprise/connectors/core/features.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/web_modal/web_contents_modal_dialog_host.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
-#include "components/web_modal/web_contents_modal_dialog_manager_delegate.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
@@ -41,7 +37,6 @@
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/layout/table_layout_view.h"
-#include "ui/views/window/non_client_view.h"
 
 namespace enterprise_connectors {
 
@@ -68,15 +63,6 @@ constexpr int kSideIconColumnWidth = kMessageAndIconRowLeadingPadding +
 // thickness, plus a gap of the same thickness.
 constexpr int kMessagePadding =
     static_cast<int>(3 * views::FocusRing::kDefaultHaloThickness);
-
-// The fewest lines of a scrolling message to keep visible when the dialog is
-// shortened to fit in the browser window.
-constexpr int kMinVisibleMessageLines = 3;
-
-int GetMaxMessageHeight() {
-  return views::LayoutProvider::Get()->GetDistanceMetric(
-      views::DISTANCE_MODAL_DIALOG_SCROLLABLE_AREA_MAX_HEIGHT);
-}
 
 }  // namespace
 
@@ -142,17 +128,11 @@ void ContentAnalysisDialogDelegate::ShowDialog(CloseCallback on_closed) {
   CHECK(!widget_);
   content::WebContents* web_contents = web_contents_getter().Run();
   CHECK(web_contents);
-  web_contents = constrained_window::GetTopLevelWebContents(web_contents);
-  widget_ = base::WrapUnique(
-      constrained_window::CreateWebModalDialogViews(this, web_contents));
-  CHECK_EQ(widget_->ownership(), views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget_ = constrained_window::ShowWebModalDialogViewsOwned(
+      this, web_contents, views::Widget::InitParams::CLIENT_OWNS_WIDGET);
   widget_->MakeCloseSynchronous(
       base::BindOnce(&ContentAnalysisDialogDelegate::OnWidgetClosed,
                      weak_ptr_factory_.GetWeakPtr(), std::move(on_closed)));
-  // Fit the dialog to the browser window before showing it so it opens at its
-  // final size instead of resizing after becoming visible.
-  FitDialogToWindow(/*update_position=*/false);
-  constrained_window::ShowModalDialog(widget_->GetNativeWindow(), web_contents);
   widget_->Activate();
 }
 
@@ -269,7 +249,9 @@ views::View* ContentAnalysisDialogDelegate::GetContentsView() {
       // instead of making the dialog taller than the browser window.
       message_scroll_view_ =
           contents_layout_->AddChildView(std::make_unique<views::ScrollView>());
-      message_scroll_view_->ClipHeightTo(0, GetMaxMessageHeight());
+      message_scroll_view_->ClipHeightTo(
+          0, views::LayoutProvider::Get()->GetDistanceMetric(
+                 views::DISTANCE_MODAL_DIALOG_SCROLLABLE_AREA_MAX_HEIGHT));
       // Fade out the message where there's more text.
       message_scroll_view_->SetOverflowGradientMask(
           views::ScrollView::GradientDirection::kVertical);
@@ -296,6 +278,18 @@ views::View* ContentAnalysisDialogDelegate::GetContentsView() {
 
     if (!is_pending()) {
       UpdateDialogAppearance();
+
+      // A dialog shown with its final verdict uses the large width if its
+      // message would scroll at the normal width, so more of it is visible. A
+      // pending dialog keeps its width when the verdict comes, and the message
+      // scrolls.
+      // TODO(b/593191981): Resize a pending dialog that gets a long message
+      // with its verdict, and fit the dialog to the browser window.
+      if (MessageOverflows()) {
+        set_fixed_width(views::LayoutProvider::Get()->GetDistanceMetric(
+            views::DISTANCE_LARGE_MODAL_DIALOG_PREFERRED_WIDTH));
+        message_->SizeToFit(GetMessageWidth());
+      }
     }
     UpdateMessageScrollViewFocus();
   }
@@ -399,27 +393,6 @@ void ContentAnalysisDialogDelegate::ContentsChanged(
 void ContentAnalysisDialogDelegate::UpdateDialogAppearance() {
   CHECK(is_result(), base::NotFatalUntil::M161);
 
-  // With kEnterpriseCustomMessageImprovements, every message, long or short,
-  // is in `message_scroll_view_` and takes this path: the dialog switches to
-  // the large width if the message would scroll, then is fit to the browser
-  // window at its new preferred size.
-  if (message_scroll_view_) {
-    // Update the views for the verdict.
-    UpdateViews();
-
-    // Tell the framework the views changed.
-    DialogDelegate::DialogModelChanged();
-    contents_view_->InvalidateLayout();
-
-    // Fit width and height last: preferred size includes the button row, which
-    // DialogModelChanged() updates for the verdict (a success verdict removes
-    // it).
-    FitDialogToWindow();
-    return;
-  }
-
-  // With the feature disabled, the dialog keeps its previous behavior: it only
-  // grows, with an animation. Remove this and Resize() with the feature.
   int height_before = contents_view_->GetPreferredSize().height();
 
   UpdateViews();
@@ -687,89 +660,6 @@ void ContentAnalysisDialogDelegate::UpdateDialogMessage(
 int ContentAnalysisDialogDelegate::GetMessageWidth() const {
   return fixed_width() - kSideIconColumnWidth -
          kMessageAndIconRowTrailingPadding;
-}
-
-bool ContentAnalysisDialogDelegate::UseLargeWidthIfMessageOverflows(
-    int max_dialog_width) {
-  const int large_width = views::LayoutProvider::Get()->GetDistanceMetric(
-      views::DISTANCE_LARGE_MODAL_DIALOG_PREFERRED_WIDTH);
-  // Use the large width if the message would scroll at the normal width and
-  // the browser window is wide enough to fit it.
-  if (fixed_width() >= large_width || large_width > max_dialog_width ||
-      !MessageOverflows()) {
-    return false;
-  }
-  set_fixed_width(large_width);
-  message_->SizeToFit(GetMessageWidth());
-  contents_view_->InvalidateLayout();
-  return true;
-}
-
-web_modal::WebContentsModalDialogHost*
-ContentAnalysisDialogDelegate::GetDialogHost() const {
-  content::WebContents* web_contents = web_contents_getter().Run();
-  if (!web_contents) {
-    return nullptr;
-  }
-  web_contents = constrained_window::GetTopLevelWebContents(web_contents);
-  auto* manager =
-      web_modal::WebContentsModalDialogManager::FromWebContents(web_contents);
-  if (!manager || !manager->delegate()) {
-    return nullptr;
-  }
-  return manager->delegate()->GetWebContentsModalDialogHost(web_contents);
-}
-
-void ContentAnalysisDialogDelegate::FitDialogToWindow(bool update_position) {
-  views::Widget* widget = GetWidget();
-  if (!message_scroll_view_ || !widget) {
-    return;
-  }
-  web_modal::WebContentsModalDialogHost* host = GetDialogHost();
-  if (!host) {
-    return;
-  }
-
-  // Match constrained_window::UpdateWebContentsModalDialogPosition(), which
-  // enlarges the host's max height by the top frame inset because the dialog is
-  // shifted up by that amount.
-  gfx::Size max_dialog_size = host->GetMaximumDialogSize();
-  if (widget->non_client_view() && widget->non_client_view()->frame_view()) {
-    max_dialog_size.Enlarge(
-        0, widget->non_client_view()->frame_view()->GetInsets().top());
-  }
-
-  auto clamp_message_height = [&]() {
-    // Lower the message's max height by however much the dialog is taller than
-    // the browser window allows, keeping a few lines of the message visible.
-    message_scroll_view_->ClipHeightTo(0, GetMaxMessageHeight());
-    const int excess_height =
-        widget->GetRootView()->GetPreferredSize({}).height() -
-        max_dialog_size.height();
-    if (excess_height > 0) {
-      const int message_height =
-          std::min(message_->GetHeightForWidth(GetMessageWidth()),
-                   GetMaxMessageHeight());
-      const int min_height =
-          kMinVisibleMessageLines * kLineHeight + 2 * kMessagePadding;
-      message_scroll_view_->ClipHeightTo(
-          0, std::max(message_height - excess_height, min_height));
-    }
-  };
-
-  clamp_message_height();
-  if (is_result() && UseLargeWidthIfMessageOverflows(max_dialog_size.width())) {
-    // Widening the dialog lets the message wrap onto fewer lines, so recompute
-    // the scroll view's max height at the new width.
-    clamp_message_height();
-  }
-
-  // Whether the message overflows, and so whether the scroll view is focusable,
-  // depends on the width and max height set above.
-  UpdateMessageScrollViewFocus();
-  if (update_position) {
-    constrained_window::UpdateWebContentsModalDialogPosition(widget, host);
-  }
 }
 
 bool ContentAnalysisDialogDelegate::MessageOverflows() const {
