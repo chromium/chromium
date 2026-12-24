@@ -1748,7 +1748,7 @@ deps = {
       'packages': [
         {
           'package': 'chromium/third_party/enterprise_companion/chromium_mac_amd64',
-          'version': 'N8RBoTMRlztcpollrq72IzVN0LAza1Zkz3_5TskXIicC',
+          'version': 'pnHAmyuLdCpzm6hmxySLIlyqfYh-4aN8u9PVEaxghksC',
         },
       ],
   },
