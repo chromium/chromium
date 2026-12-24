@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.permissions;
 
 import android.content.pm.PackageManager;
 import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
 
@@ -90,7 +91,7 @@ public class RuntimePermissionTestUtils {
                     mResponse,
                     RuntimePromptResponse.ASSERT_NEVER_ASKED);
             // Call back needs to be made async.
-            new Handler()
+            new Handler(Looper.getMainLooper())
                     .post(
                             () -> {
                                 int[] grantResults = new int[permissions.length];
@@ -137,6 +138,7 @@ public class RuntimePermissionTestUtils {
         CriteriaHelper.pollUiThread(
                 () -> {
                     final ModalDialogManager manager = activity.getModalDialogManager();
+                    Criteria.checkThat(manager, Matchers.notNullValue());
                     Criteria.checkThat(manager.isShowing(), Matchers.is(true));
                     Criteria.checkThat(
                             manager.getCurrentDialogForTest(), Matchers.not(previousDialog));
@@ -205,82 +207,98 @@ public class RuntimePermissionTestUtils {
             final boolean useForgivingClick)
             throws Exception {
         final ChromeActivity activity = page.getActivity();
-        activity.getWindowAndroid().setAndroidPermissionDelegate(testAndroidPermissionDelegate);
-
         final Tab tab = page.getTab();
         final PermissionUpdateWaiter permissionUpdateWaiter =
                 new PermissionUpdateWaiter(
                         expectPermissionAllowed ? "Granted" : "Denied", activity);
-        ThreadUtils.runOnUiThreadBlocking(() -> tab.addObserver(permissionUpdateWaiter));
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        activity.getWindowAndroid()
+                                .setAndroidPermissionDelegate(testAndroidPermissionDelegate);
+                        tab.addObserver(permissionUpdateWaiter);
+                    });
+            final String url = permissionTestRule.getURL(testUrl);
+            final WebPageStation webPage = page.loadWebPageProgrammatically(url);
 
-        final String url = permissionTestRule.getURL(testUrl);
-        final WebPageStation webPage = page.loadWebPageProgrammatically(url);
+            if (javascriptToExecute != null && !javascriptToExecute.isEmpty()) {
+                JavaScriptUtils.executeJavaScriptWithUserGestureAndWaitForResult(
+                        webPage.webContentsElement.value(), javascriptToExecute);
+            }
 
-        if (javascriptToExecute != null && !javascriptToExecute.isEmpty()) {
-            JavaScriptUtils.executeJavaScriptWithUserGestureAndWaitForResult(
-                    webPage.webContentsElement.value(), javascriptToExecute);
-        }
+            PropertyModel askPermissionDialogModel = null;
+            if (promptDecision != PermissionTestRule.PromptDecision.NONE) {
+                // A permission prompt dialog is expected. Wait for chrome to display and accept or
+                // deny.
+                PermissionTestRule.waitForDialog(activity);
+                waitUntilDifferentDialogIsShowing(activity, /* previousDialog= */ null);
+                askPermissionDialogModel =
+                        ThreadUtils.runOnUiThreadBlocking(
+                                () -> activity.getModalDialogManager().getCurrentDialogForTest());
 
-        PropertyModel askPermissionDialogModel = null;
-        if (promptDecision != PermissionTestRule.PromptDecision.NONE) {
-            // A permission prompt dialog is expected. Wait for chrome to display and accept or
-            // deny.
-            PermissionTestRule.waitForDialog(activity);
-            final ModalDialogManager manager =
-                    ThreadUtils.runOnUiThreadBlocking(activity::getModalDialogManager);
-            askPermissionDialogModel = manager.getCurrentDialogForTest();
+                if (useForgivingClick) {
+                    PermissionTestRule.replyToDialogForgiving(promptDecision, activity);
+                } else {
+                    PermissionTestRule.replyToDialog(promptDecision, activity);
+                }
 
-            if (useForgivingClick) {
-                PermissionTestRule.replyToDialogForgiving(promptDecision, activity);
-            } else {
-                PermissionTestRule.replyToDialog(promptDecision, activity);
+                if (waitForMissingPermissionPrompt) {
+                    // Wait for Chrome to inform user that a permission is missing --> different
+                    // dialog
+                    waitUntilDifferentDialogIsShowing(activity, askPermissionDialogModel);
+                }
             }
 
             if (waitForMissingPermissionPrompt) {
-                // Wait for Chrome to inform user that a permission is missing --> different dialog
-                waitUntilDifferentDialogIsShowing(activity, askPermissionDialogModel);
+                // Wait for the dialog that informs the user permissions are missing, when the
+                // initial prompt is rejected or expected to not be shown.
+                if (promptDecision != PermissionTestRule.PromptDecision.ALLOW) {
+                    waitUntilDifferentDialogIsShowing(activity, askPermissionDialogModel);
+                }
+
+                // Verify the correct missing permission string resource is displayed.
+                String actualText =
+                        ThreadUtils.runOnUiThreadBlocking(
+                                () -> {
+                                    final View dialogText =
+                                            activity.getModalDialogManager()
+                                                    .getCurrentDialogForTest()
+                                                    .get(ModalDialogProperties.CUSTOM_VIEW)
+                                                    .findViewById(R.id.text);
+                                    return ((TextView) dialogText).getText().toString();
+                                });
+                String appName = ApkInfo.getHostPackageLabel();
+                Assert.assertEquals(
+                        activity.getResources().getString(missingPermissionPromptTextId, appName),
+                        actualText);
+
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            final ModalDialogManager manager = activity.getModalDialogManager();
+                            int dialogType = manager.getCurrentType();
+                            manager.getCurrentPresenterForTest()
+                                    .dismissCurrentDialog(
+                                            dialogType == ModalDialogType.APP
+                                                    ? DialogDismissalCause
+                                                            .NAVIGATE_BACK_OR_TOUCH_OUTSIDE
+                                                    : DialogDismissalCause.NAVIGATE_BACK);
+                        });
             }
-        }
 
-        if (waitForMissingPermissionPrompt) {
-            final ModalDialogManager manager =
-                    ThreadUtils.runOnUiThreadBlocking(activity::getModalDialogManager);
-
-            // Wait for the dialog that informs the user permissions are missing, when the initial
-            // prompt is rejected or expected to not be shown.
-            if (promptDecision != PermissionTestRule.PromptDecision.ALLOW) {
-                waitUntilDifferentDialogIsShowing(activity, askPermissionDialogModel);
+            if (waitForUpdater) {
+                // PermissionUpdateWaiter should register a response.
+                permissionUpdateWaiter.waitForNumUpdates(0);
             }
-
-            // Verify the correct missing permission string resource is displayed.
-            final View dialogText =
-                    manager.getCurrentDialogForTest()
-                            .get(ModalDialogProperties.CUSTOM_VIEW)
-                            .findViewById(R.id.text);
-            String appName = ApkInfo.getHostPackageLabel();
-            Assert.assertEquals(
-                    ((TextView) dialogText).getText(),
-                    activity.getResources().getString(missingPermissionPromptTextId, appName));
-
-            int dialogType = activity.getModalDialogManager().getCurrentType();
+            return webPage;
+        } finally {
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {
-                        manager.getCurrentPresenterForTest()
-                                .dismissCurrentDialog(
-                                        dialogType == ModalDialogType.APP
-                                                ? DialogDismissalCause
-                                                        .NAVIGATE_BACK_OR_TOUCH_OUTSIDE
-                                                : DialogDismissalCause.NAVIGATE_BACK);
+                        tab.removeObserver(permissionUpdateWaiter);
+                        if (activity.getWindowAndroid() != null) {
+                            activity.getWindowAndroid().setAndroidPermissionDelegate(null);
+                        }
                     });
         }
-
-        if (waitForUpdater) {
-            // PermissionUpdateWaiter should register a response.
-            permissionUpdateWaiter.waitForNumUpdates(0);
-        }
-
-        ThreadUtils.runOnUiThreadBlocking(() -> tab.removeObserver(permissionUpdateWaiter));
-        return webPage;
     }
 
     /**

@@ -698,7 +698,10 @@ public class PermissionTestRule implements TestRule {
                         allOf(
                                 withTagValue(is(ModalDialogView.getTagForButtonType(buttonId))),
                                 withEffectiveVisibility(Visibility.VISIBLE)),
-                        ViewElement.newOptions().displayingAtLeast(0).build());
+                        ViewElement.newOptions()
+                                .displayingAtLeast(0)
+                                .rootSpec(RootSpec.activityOrDialogRoot(activity))
+                                .build());
         button.performViewAction(scrollIntoView());
         button.performViewAction(clickAction);
     }

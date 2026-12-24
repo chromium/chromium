@@ -407,79 +407,59 @@ public class RuntimePermissionTest {
                         /* missingPermissionPromptTextId= */ 0);
     }
 
+    private void runIncognitoTest(
+            String[] requestablePermission, String testUrl, String javascriptToExecute)
+            throws Exception {
+        IncognitoNewTabPageStation incognitoPage = mPage.openNewIncognitoTabOrWindowFast();
+        mTestAndroidPermissionDelegate =
+                new TestAndroidPermissionDelegate(
+                        requestablePermission, RuntimePromptResponse.GRANT);
+        RuntimePermissionTestUtils.runTest(
+                incognitoPage,
+                mPermissionTestRule,
+                mTestAndroidPermissionDelegate,
+                testUrl,
+                /* expectPermissionAllowed= */ true,
+                /* promptDecision= */ PermissionTestRule.PromptDecision.ALLOW,
+                /* waitForMissingPermissionPrompt= */ false,
+                /* waitForUpdater= */ true,
+                javascriptToExecute,
+                /* missingPermissionPromptTextId= */ 0);
+    }
+
     @Test
     @MediumTest
     @Feature({"RuntimePermissions", "Location"})
     public void testAllowRuntimeLocationIncognito() throws Exception {
         RuntimePermissionTestUtils.setupGeolocationSystemMock();
-        IncognitoNewTabPageStation incognitoPage = mPage.openNewIncognitoTabOrWindowFast();
-
         String[] requestablePermission =
                 new String[] {
                     Manifest.permission.ACCESS_COARSE_LOCATION,
                     Manifest.permission.ACCESS_FINE_LOCATION
                 };
-        mTestAndroidPermissionDelegate =
-                new TestAndroidPermissionDelegate(
-                        requestablePermission, RuntimePromptResponse.GRANT);
-        RuntimePermissionTestUtils.runTest(
-                incognitoPage,
-                mPermissionTestRule,
-                mTestAndroidPermissionDelegate,
-                GEOLOCATION_TEST,
-                /* expectPermissionAllowed= */ true,
-                /* promptDecision= */ PermissionTestRule.PromptDecision.ALLOW,
-                /* waitForMissingPermissionPrompt= */ false,
-                /* waitForUpdater= */ true,
-                "initiate_geolocation()",
-                /* missingPermissionPromptTextId= */ 0);
+        runIncognitoTest(requestablePermission, GEOLOCATION_TEST, "initiate_geolocation()");
     }
 
     @Test
     @MediumTest
     @Feature({"RuntimePermissions", "MediaPermissions"})
-    @DisabledTest(message = "crbug.com/325085976")
     public void testAllowRuntimeCameraIncognito() throws Exception {
-        IncognitoNewTabPageStation incognitoPage = mPage.openNewIncognitoTabOrWindowFast();
-
         String[] requestablePermission = new String[] {Manifest.permission.CAMERA};
-        mTestAndroidPermissionDelegate =
-                new TestAndroidPermissionDelegate(
-                        requestablePermission, RuntimePromptResponse.GRANT);
-        RuntimePermissionTestUtils.runTest(
-                incognitoPage,
-                mPermissionTestRule,
-                mTestAndroidPermissionDelegate,
+        runIncognitoTest(
+                requestablePermission,
                 MEDIA_TEST,
-                /* expectPermissionAllowed= */ true,
-                /* promptDecision= */ PermissionTestRule.PromptDecision.ALLOW,
-                /* waitForMissingPermissionPrompt= */ false,
-                /* waitForUpdater= */ true,
-                "getUserMediaAndStopLegacy({video: true, audio: false});",
-                /* missingPermissionPromptTextId= */ 0);
+                "getUserMediaAndStopLegacy({video: true, audio: false});");
     }
 
     @Test
     @MediumTest
     @Feature({"RuntimePermissions", "MediaPermissions"})
-    @DisabledTest(message = "crbug.com/325085976")
     public void testAllowRuntimeMicrophoneIncognito() throws Exception {
-        IncognitoNewTabPageStation incognitoPage = mPage.openNewIncognitoTabOrWindowFast();
         String[] requestablePermission = new String[] {Manifest.permission.RECORD_AUDIO};
-        mTestAndroidPermissionDelegate =
-                new TestAndroidPermissionDelegate(
-                        requestablePermission, RuntimePromptResponse.GRANT);
-        RuntimePermissionTestUtils.runTest(
-                incognitoPage,
-                mPermissionTestRule,
-                mTestAndroidPermissionDelegate,
+        runIncognitoTest(
+                requestablePermission,
                 MEDIA_TEST,
-                /* expectPermissionAllowed= */ true,
-                /* promptDecision= */ PermissionTestRule.PromptDecision.ALLOW,
-                /* waitForMissingPermissionPrompt= */ false,
-                /* waitForUpdater= */ true,
-                "getUserMediaAndStopLegacy({video: false, audio: true});",
-                /* missingPermissionPromptTextId= */ 0);
+                "getUserMediaAndStopLegacy({video: false, audio: true});");
     }
 
     @Test
