@@ -1336,7 +1336,7 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeRefreshFontScaleAndroidBrowserTest,
                 testing::ElementsAre(base::test::DictionaryHasValues(
                     base::DictValue()
                         .Set("background", container)
-                        .Set("corners", "16px")
+                        .Set("corners", "12px")
                         .Set("paddingBlock", "16px 16px")
                         .Set("linedUp", true))));
     EXPECT_THAT(GetLongTitleLayout(contents,
