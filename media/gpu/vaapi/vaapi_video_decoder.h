@@ -156,7 +156,7 @@ class VaapiVideoDecoder : public VideoDecoderMixin,
   void Flush();
 
   // Called when resetting the decoder is finished, to execute |reset_cb|.
-  void ResetDone(uint64_t reset_generation, base::OnceClosure reset_cb);
+  void ResetDone(base::OnceClosure reset_cb);
 
   // Create codec-specific AcceleratedVideoDecoder and reset related variables.
   base::expected<std::monostate, VaapiStatus> CreateAcceleratedVideoDecoder();
@@ -248,11 +248,6 @@ class VaapiVideoDecoder : public VideoDecoderMixin,
       GUARDED_BY_CONTEXT(sequence_checker_);
   // The next input buffer id.
   int32_t next_buffer_id_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
-
-  // Monotonically increasing generation counter incremented on each Reset(),
-  // re-initialization, and error transition so a stale ResetDone() callback
-  // cannot corrupt a subsequent state.
-  uint64_t reset_generation_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
 
   // The list of frames currently used as output buffers or reference frames.
   std::map<VASurfaceID, scoped_refptr<FrameResource>> output_frames_

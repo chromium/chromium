@@ -119,11 +119,6 @@ VP9Decoder::~VP9Decoder() = default;
 void VP9Decoder::SetStream(int32_t id,
                            scoped_refptr<DecoderBuffer> decoder_buffer) {
   CHECK(decoder_buffer);
-  // Clear any pending frame state referencing the previous |decoder_buffer_|
-  // before dropping it.
-  curr_frame_hdr_.reset();
-  decrypt_config_.reset();
-  pending_pic_.reset();
   // Keep the old buffer alive until the end of this function to ensure
   // that any active spans in the parser are cleared before the memory is freed.
   auto outgoing_decoder_buffer = std::move(decoder_buffer_);
