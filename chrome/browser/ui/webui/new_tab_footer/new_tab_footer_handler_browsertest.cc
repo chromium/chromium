@@ -47,7 +47,7 @@ class NewTabFooterHandlerBrowserTest : public extensions::ExtensionBrowserTest {
         handler_remote_.BindNewPipeAndPassReceiver(),
         document_.BindAndGetRemote(), embedder_->GetWeakPtr(),
         NtpCustomBackgroundServiceFactory::GetForProfile(profile()),
-        web_contents());
+        web_contents(), /*is_inline=*/false);
   }
 
   void TearDownOnMainThread() override {

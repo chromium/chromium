@@ -124,7 +124,7 @@ void NewTabFooterUI::CreateNewTabFooterHandler(
   handler_ = std::make_unique<NewTabFooterHandler>(
       std::move(pending_handler), std::move(pending_document), this->embedder(),
       NtpCustomBackgroundServiceFactory::GetForProfile(profile_),
-      web_ui()->GetWebContents());
+      web_ui()->GetWebContents(), /*is_inline=*/false);
   if (!source_tab_url_.is_empty()) {
     handler_->AttachedTabStateUpdated(source_tab_url_);
   }

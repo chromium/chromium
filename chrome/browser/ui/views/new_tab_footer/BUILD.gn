@@ -14,7 +14,6 @@ source_set("new_tab_footer") {
   ]
   deps = [
     "//base",
-    "//chrome/browser/enterprise",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/new_tab_footer:resources_grit",
     "//chrome/browser/ui:browser_element_identifiers",

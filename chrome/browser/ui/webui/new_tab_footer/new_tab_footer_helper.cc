@@ -43,4 +43,15 @@ bool IsNtp(const GURL& url,
          search::NavEntryIsInstantNTP(web_contents, entry) ||
          ntp_footer::IsExtensionNtp(url, profile);
 }
+
+bool ShouldShowManagementNotice(Profile* profile) {
+  switch (enterprise_util::GetManagementNoticeStateForNTPFooter(profile)) {
+    case enterprise_util::BrowserManagementNoticeState::kNotApplicable:
+    case enterprise_util::BrowserManagementNoticeState::kDisabled:
+      return false;
+    case enterprise_util::BrowserManagementNoticeState::kEnabled:
+    case enterprise_util::BrowserManagementNoticeState::kEnabledByPolicy:
+      return true;
+  }
+}
 }  // namespace ntp_footer

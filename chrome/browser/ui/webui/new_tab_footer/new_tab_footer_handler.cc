@@ -6,6 +6,8 @@
 
 #include <utility>
 
+#include "base/check.h"
+#include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/browser_management/browser_management_service.h"
@@ -54,17 +56,22 @@ NewTabFooterHandler::NewTabFooterHandler(
         pending_document,
     base::WeakPtr<TopChromeWebUIController::Embedder> embedder,
     NtpCustomBackgroundService* ntp_custom_background_service,
-    content::WebContents* web_contents)
+    content::WebContents* web_contents,
+    bool is_inline)
     : embedder_(embedder),
       profile_(Profile::FromBrowserContext(web_contents->GetBrowserContext())),
       web_contents_(web_contents),
       ntp_custom_background_service_(ntp_custom_background_service),
       theme_provider_(&ThemeService::GetThemeProviderForProfile(profile_)),
       feature_promo_helper_{std::make_unique<NewTabPageFeaturePromoHelper>()},
+      is_inline_(is_inline),
       document_(std::move(pending_document)),
       handler_{this, std::move(pending_handler)} {
-  extension_registry_observation_.Observe(
-      extensions::ExtensionRegistry::Get(profile_));
+  CHECK(!is_inline_ || !embedder_);
+  if (!is_inline_) {
+    extension_registry_observation_.Observe(
+        extensions::ExtensionRegistry::Get(profile_));
+  }
   management_observation_.Observe(
       policy::ManagementServiceFactory::GetForProfile(profile_));
   if (ntp_custom_background_service_) {
@@ -72,10 +79,17 @@ NewTabFooterHandler::NewTabFooterHandler(
         ntp_custom_background_service_);
   }
   profile_pref_change_registrar_.Init(profile_->GetPrefs());
-  profile_pref_change_registrar_.Add(
-      prefs::kNTPFooterExtensionAttributionEnabled,
-      base::BindRepeating(&NewTabFooterHandler::UpdateNtpExtensionName,
-                          base::Unretained(this)));
+  if (is_inline_) {
+    profile_pref_change_registrar_.Add(
+        prefs::kNtpFooterVisible,
+        base::BindRepeating(&NewTabFooterHandler::UpdateManagementNotice,
+                            base::Unretained(this)));
+  } else {
+    profile_pref_change_registrar_.Add(
+        prefs::kNTPFooterExtensionAttributionEnabled,
+        base::BindRepeating(&NewTabFooterHandler::UpdateNtpExtensionName,
+                            base::Unretained(this)));
+  }
 
   auto* local_state = g_browser_process->local_state();
   if (local_state) {
@@ -88,6 +102,12 @@ NewTabFooterHandler::NewTabFooterHandler(
         prefs::kEnterpriseCustomLabelForBrowser,
         base::BindRepeating(&NewTabFooterHandler::UpdateManagementNotice,
                             base::Unretained(this)));
+    if (is_inline_) {
+      local_state_pref_change_registrar_.Add(
+          prefs::kEnterpriseLogoUrlForBrowser,
+          base::BindRepeating(&NewTabFooterHandler::UpdateManagementNotice,
+                              base::Unretained(this)));
+    }
   }
 }
 
@@ -149,7 +169,11 @@ void NewTabFooterHandler::NotifyCustomizationButtonVisible() {
 }
 
 void NewTabFooterHandler::UpdateManagementNotice() {
-  if (!enterprise_util::CanShowEnterpriseBadgingForNTPFooter(profile_)) {
+  const bool can_show =
+      is_inline_
+          ? ntp_footer::ShouldShowManagementNotice(profile_)
+          : enterprise_util::CanShowEnterpriseBadgingForNTPFooter(profile_);
+  if (!can_show) {
     document_->SetManagementNotice(nullptr);
     return;
   }

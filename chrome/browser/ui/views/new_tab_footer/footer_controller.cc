@@ -7,7 +7,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/frame/contents_container_view.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
@@ -200,16 +199,8 @@ bool NewTabFooterController::ContentsViewFooterCotroller::
     return false;
   }
 
-  enterprise_util::BrowserManagementNoticeState state =
-      enterprise_util::GetManagementNoticeStateForNTPFooter(owner_->profile_);
-  switch (state) {
-    case enterprise_util::BrowserManagementNoticeState::kNotApplicable:
-    case enterprise_util::BrowserManagementNoticeState::kDisabled:
-      return false;
-    case enterprise_util::BrowserManagementNoticeState::kEnabled:
-    case enterprise_util::BrowserManagementNoticeState::kEnabledByPolicy:
-      return ntp_footer::IsNtp(url, web_contents(), owner_->profile_);
-  }
+  return ntp_footer::ShouldShowManagementNotice(owner_->profile_) &&
+         ntp_footer::IsNtp(url, web_contents(), owner_->profile_);
 }
 
 bool NewTabFooterController::ContentsViewFooterCotroller::

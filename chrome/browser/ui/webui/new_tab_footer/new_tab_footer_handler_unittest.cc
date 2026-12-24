@@ -39,11 +39,15 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/enterprise/browser_management/management_identity.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+#include "chrome/browser/image_fetcher/image_fetcher_service_factory.h"
+#include "chrome/browser/profiles/profile_key.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/util/webui_util_desktop.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/image_fetcher/core/image_fetcher_service.h"
+#include "components/image_fetcher/core/mock_image_fetcher.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "content/public/test/browser_task_environment.h"
 #include "ui/color/color_provider.h"
@@ -100,12 +104,19 @@ class NewTabFooterHandlerExtensionTest
     InitializeEmptyExtensionService();
     web_contents_ = content::WebContents::Create(
         content::WebContents::CreateParams(profile()));
+    CreateHandler();
+  }
+
+  void CreateHandler(bool is_inline = false) {
+    handler_.reset();
+    document_.receiver_.reset();
     handler_ = std::make_unique<NewTabFooterHandler>(
         mojo::PendingReceiver<new_tab_footer::mojom::NewTabFooterHandler>(),
         document_.BindAndGetRemote(),
         base::WeakPtr<TopChromeWebUIController::Embedder>(),
         NtpCustomBackgroundServiceFactory::GetForProfile(profile()),
-        web_contents_.get());
+        web_contents_.get(), is_inline);
+    document_.FlushForTesting();
     testing::Mock::VerifyAndClearExpectations(&document_);
   }
 
@@ -334,6 +345,33 @@ TEST_F(NewTabFooterHandlerExtensionTest, OpenUrlInCurrentTab_InvalidUrl) {
   handler().OpenUrlInCurrentTab(kInvalidUrl);
 }
 
+TEST_F(NewTabFooterHandlerExtensionTest,
+       InlineHandler_DoesNotObserveExtensionRegistry) {
+  CreateHandler(/*is_inline=*/true);
+
+  EXPECT_CALL(document_, SetNtpExtensionName).Times(0);
+
+  auto extension = LoadNtpExtension();
+  ASSERT_TRUE(extension);
+  const std::string extension_id = extension->id();
+  ASSERT_TRUE(registrar()->IsExtensionEnabled(extension_id));
+  ExtensionUrlOverrides::RegisterOrActivateChromeURLOverrides(
+      profile(),
+      extensions::URLOverrides::GetChromeURLOverrides(extension.get()));
+  registry()->TriggerOnReady(extension.get());
+
+  profile()->GetPrefs()->SetBoolean(
+      prefs::kNTPFooterExtensionAttributionEnabled, false);
+  profile()->GetPrefs()->SetBoolean(
+      prefs::kNTPFooterExtensionAttributionEnabled, true);
+
+  extensions::TestExtensionRegistryObserver observer(registry(), extension_id);
+  UnloadExtension(extension_id);
+  observer.WaitForExtensionUnloaded();
+
+  document_.FlushForTesting();
+}
+
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 class NewTabFooterHandlerEnterpriseTest : public testing::Test {
  public:
@@ -360,7 +398,8 @@ class NewTabFooterHandlerEnterpriseTest : public testing::Test {
         mojo::PendingReceiver<new_tab_footer::mojom::NewTabFooterHandler>(),
         document_.BindAndGetRemote(),
         base::WeakPtr<TopChromeWebUIController::Embedder>(),
-        mock_ntp_custom_background_service_.get(), web_contents_.get());
+        mock_ntp_custom_background_service_.get(), web_contents_.get(),
+        /*is_inline=*/false);
     ASSERT_EQ(handler_.get(), ntp_custom_background_service_observer_);
     handler_->SetThemeProviderForTesting(&mock_theme_provider_);
 
@@ -755,5 +794,181 @@ TEST_F(NewTabFooterHandlerEnterpriseTest,
 
   ntp_custom_background_service_observer_->OnCustomBackgroundImageUpdated();
   document_.FlushForTesting();
+}
+
+namespace {
+
+class FakeImageFetcherService : public image_fetcher::ImageFetcherService {
+ public:
+  FakeImageFetcherService() = default;
+  ~FakeImageFetcherService() override = default;
+
+  image_fetcher::ImageFetcher* GetImageFetcher(
+      image_fetcher::ImageFetcherConfig config) override {
+    return &mock_image_fetcher_;
+  }
+
+ private:
+  testing::NiceMock<image_fetcher::MockImageFetcher> mock_image_fetcher_;
+};
+
+}  // namespace
+
+class NewTabFooterHandlerInlineEnterpriseTest : public testing::Test {
+ public:
+  void SetUp() override {
+    profile_manager_ = std::make_unique<TestingProfileManager>(
+        TestingBrowserProcess::GetGlobal());
+    ASSERT_TRUE(profile_manager_->SetUp());
+    profile_ = profile_manager_->CreateTestingProfile("Test Profile");
+    ImageFetcherServiceFactory::GetInstance()->SetTestingFactory(
+        profile_->GetProfileKey(),
+        base::BindRepeating(
+            [](SimpleFactoryKey* key) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<FakeImageFetcherService>();
+            }));
+    // Ensure BrowserManagementService's initial async icon update completes
+    // before the handler observes ManagementService, matching real NTP loads.
+    policy::ManagementServiceFactory::GetForProfile(profile_);
+    task_environment_.RunUntilIdle();
+    web_contents_ = content::WebContents::Create(
+        content::WebContents::CreateParams(profile_));
+    mock_ntp_custom_background_service_ =
+        std::make_unique<testing::NiceMock<MockNtpCustomBackgroundService>>(
+            profile_);
+    CreateHandler();
+  }
+
+  void CreateHandler() {
+    handler_.reset();
+    document_.receiver_.reset();
+    handler_ = std::make_unique<NewTabFooterHandler>(
+        mojo::PendingReceiver<new_tab_footer::mojom::NewTabFooterHandler>(),
+        document_.BindAndGetRemote(),
+        base::WeakPtr<TopChromeWebUIController::Embedder>(),
+        mock_ntp_custom_background_service_.get(), web_contents_.get(),
+        /*is_inline=*/true);
+    document_.FlushForTesting();
+    testing::Mock::VerifyAndClearExpectations(&document_);
+  }
+
+  void TearDown() override {
+    TestingBrowserProcess::GetGlobal()->local_state()->SetString(
+        prefs::kEnterpriseCustomLabelForBrowser, std::string());
+    TestingBrowserProcess::GetGlobal()->local_state()->SetString(
+        prefs::kEnterpriseLogoUrlForBrowser, std::string());
+    handler_.reset();
+    web_contents_.reset();
+    mock_ntp_custom_background_service_.reset();
+    profile_ = nullptr;
+    profile_manager_->DeleteAllTestingProfiles();
+    profile_manager_.reset();
+  }
+
+  NewTabFooterHandler& handler() { return *handler_; }
+  Profile* profile() { return profile_; }
+
+ protected:
+  content::BrowserTaskEnvironment task_environment_;
+  std::unique_ptr<TestingProfileManager> profile_manager_;
+  raw_ptr<TestingProfile> profile_;
+  std::unique_ptr<content::WebContents> web_contents_;
+  std::unique_ptr<testing::NiceMock<MockNtpCustomBackgroundService>>
+      mock_ntp_custom_background_service_;
+  testing::NiceMock<MockNewTabFooterDocument> document_;
+  std::unique_ptr<NewTabFooterHandler> handler_;
+};
+
+TEST_F(NewTabFooterHandlerInlineEnterpriseTest,
+       UpdateManagementNotice_RespectsFooterVisiblePref) {
+  policy::ScopedManagementServiceOverrideForTesting profile_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::DOMAIN_LOCAL);
+
+  EXPECT_CALL(document_, SetManagementNotice)
+      .WillOnce([](new_tab_footer::mojom::ManagementNoticePtr notice) {
+        ASSERT_TRUE(notice);
+        EXPECT_EQ("Managed by your organization", notice->text);
+      });
+  handler().UpdateManagementNotice();
+  document_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&document_);
+
+  EXPECT_CALL(document_, SetManagementNotice)
+      .WillOnce([](new_tab_footer::mojom::ManagementNoticePtr notice) {
+        EXPECT_FALSE(notice);
+      });
+  profile()->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, false);
+  document_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&document_);
+}
+
+TEST_F(NewTabFooterHandlerInlineEnterpriseTest,
+       UpdateManagementNotice_PolicyOverridesFooterVisibleFalse) {
+  policy::ScopedManagementServiceOverrideForTesting profile_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::DOMAIN_LOCAL);
+  profile()->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, false);
+  CreateHandler();
+
+  EXPECT_CALL(document_, SetManagementNotice)
+      .WillOnce([](new_tab_footer::mojom::ManagementNoticePtr notice) {
+        EXPECT_FALSE(notice);
+      });
+  handler().UpdateManagementNotice();
+  document_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&document_);
+
+  EXPECT_CALL(document_, SetManagementNotice)
+      .WillOnce([](new_tab_footer::mojom::ManagementNoticePtr notice) {
+        ASSERT_TRUE(notice);
+        EXPECT_EQ("Managed by CustomLabel", notice->text);
+      });
+  TestingBrowserProcess::GetGlobal()->local_state()->SetString(
+      prefs::kEnterpriseCustomLabelForBrowser, "CustomLabel");
+  document_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&document_);
+}
+
+TEST_F(NewTabFooterHandlerInlineEnterpriseTest,
+       UpdateManagementNotice_LogoUrlPrefOverridesFooterVisibleFalse) {
+  policy::ScopedManagementServiceOverrideForTesting profile_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::DOMAIN_LOCAL);
+  profile()->GetPrefs()->SetBoolean(prefs::kNtpFooterVisible, false);
+  CreateHandler();
+
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+
+  EXPECT_CALL(document_, SetManagementNotice)
+      .WillOnce([](new_tab_footer::mojom::ManagementNoticePtr notice) {
+        EXPECT_FALSE(notice);
+      });
+  handler().UpdateManagementNotice();
+  document_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&document_);
+
+  new_tab_footer::mojom::ManagementNoticePtr last_notice;
+  EXPECT_CALL(document_, SetManagementNotice)
+      .Times(testing::AtLeast(1))
+      .WillRepeatedly([&](new_tab_footer::mojom::ManagementNoticePtr notice) {
+        last_notice = std::move(notice);
+      });
+  local_state->SetString(prefs::kEnterpriseLogoUrlForBrowser,
+                         "https://example.com/logo.png");
+  document_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&document_);
+  EXPECT_TRUE(last_notice);
+
+  EXPECT_CALL(document_, SetManagementNotice)
+      .Times(testing::AtLeast(1))
+      .WillRepeatedly([&](new_tab_footer::mojom::ManagementNoticePtr notice) {
+        last_notice = std::move(notice);
+      });
+  local_state->SetString(prefs::kEnterpriseLogoUrlForBrowser, std::string());
+  task_environment_.RunUntilIdle();
+  document_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&document_);
+  EXPECT_FALSE(last_notice);
 }
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)

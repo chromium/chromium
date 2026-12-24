@@ -31,6 +31,9 @@ class NewTabFooterHandler : public new_tab_footer::mojom::NewTabFooterHandler,
                             public policy::ManagementService::Observer,
                             public NtpCustomBackgroundServiceObserver {
  public:
+  // When `is_inline` is true, the handler backs an inline first-party NTP
+  // footer inside chrome://new-tab-page rather than a TopChrome
+  // NewTabFooterWebView (`embedder` must be null).
   NewTabFooterHandler(
       mojo::PendingReceiver<new_tab_footer::mojom::NewTabFooterHandler>
           pending_handler,
@@ -38,7 +41,8 @@ class NewTabFooterHandler : public new_tab_footer::mojom::NewTabFooterHandler,
           pending_document,
       base::WeakPtr<TopChromeWebUIController::Embedder> embedder,
       NtpCustomBackgroundService* ntp_custom_background_service,
-      content::WebContents* web_contents);
+      content::WebContents* web_contents,
+      bool is_inline);
 
   NewTabFooterHandler(const NewTabFooterHandler&) = delete;
   NewTabFooterHandler& operator=(const NewTabFooterHandler&) = delete;
@@ -94,6 +98,7 @@ class NewTabFooterHandler : public new_tab_footer::mojom::NewTabFooterHandler,
   PrefChangeRegistrar profile_pref_change_registrar_;
   PrefChangeRegistrar local_state_pref_change_registrar_;
   GURL last_source_url_;
+  const bool is_inline_;
 
   base::ScopedObservation<extensions::ExtensionRegistry,
                           extensions::ExtensionRegistryObserver>

@@ -17,6 +17,12 @@ bool IsExtensionNtp(const GURL& url, Profile* profile);
 bool IsNtp(const GURL& url,
            content::WebContents* web_contents,
            Profile* profile);
+
+// Returns whether the browser management notice should be shown for `profile`.
+// Unlike `enterprise_util::CanShowEnterpriseBadgingForNTPFooter()`, this
+// excludes `kDisabled` (hidden by the user via `prefs::kNtpFooterVisible` when
+// not overridden by policy).
+bool ShouldShowManagementNotice(Profile* profile);
 }  // namespace ntp_footer
 
 #endif  // CHROME_BROWSER_UI_WEBUI_NEW_TAB_FOOTER_NEW_TAB_FOOTER_HELPER_H_

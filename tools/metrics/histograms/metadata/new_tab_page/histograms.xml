@@ -1014,14 +1014,17 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="NewTabPage.Footer.NoticeItem" enum="FooterNoticeItem"
-    expires_after="2026-11-15">
+    expires_after="2027-06-22">
   <owner>pauladedeji@google.com</owner>
   <owner>tiborg@chromium.org</owner>
   <owner>esalma@google.com</owner>
   <owner>chrome-desktop-ntp@google.com</owner>
   <summary>
-    Logs type of footer notice shown in New Tab Footer when a new tab page is
-    opened.
+    Logs the type of footer notice shown in the New Tab Footer. Recorded
+    whenever a New Tab Page showing a notice is navigated to or switched to.
+
+    Warning: this histogram was expired from 2026-11-15 to 2026-12-23; data may
+    be missing.
   </summary>
 </histogram>
 
@@ -1059,7 +1062,8 @@ chromium-metrics-reviews@google.com.
   <owner>tiborg@chromium.org</owner>
   <owner>chrome-desktop-ntp@google.com</owner>
   <summary>
-    Whether New Tab Footer is visible when a new tab page is opened.
+    Whether the New Tab Footer is visible. Recorded whenever a New Tab Page is
+    navigated to or switched to.
   </summary>
 </histogram>
 
