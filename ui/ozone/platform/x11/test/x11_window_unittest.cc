@@ -4,15 +4,19 @@
 
 #include "ui/ozone/platform/x11/x11_window.h"
 
+#include <sys/socket.h>
+
 #include <algorithm>
 
 #include "base/command_line.h"
+#include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/task_environment.h"
+#include "base/threading/thread.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkPath.h"
@@ -1505,5 +1509,37 @@ TEST_F(X11WindowTest, BubbleWithManagedParentUsesTransientFor) {
   bubble_delegate.set_window(nullptr);
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+// Windows created after the X connection breaks must not be registered: every
+// XID generated on a broken connection is the same invalid value.
+TEST_F(X11WindowTest, InitializeOnBrokenConnection) {
+  base::Thread thread("BrokenX11Connection");
+  ASSERT_TRUE(thread.StartWithOptions(
+      base::Thread::Options(base::MessagePumpType::UI, 0)));
+  base::RunLoop run_loop;
+  thread.task_runner()->PostTaskAndReply(
+      FROM_HERE, base::BindOnce([] {
+        // The connection and event source are per-thread, so breaking this
+        // connection leaves the fixture's one usable.
+        auto* connection = x11::Connection::Get();
+        ASSERT_TRUE(connection->Ready());
+        // Start watching the fd while it's valid, as in production.
+        X11EventSource event_source(connection);
+        shutdown(connection->GetFd(), SHUT_RD);
+        connection->GetInputFocus().Sync();
+        ASSERT_FALSE(connection->Ready());
+
+        TestPlatformWindowDelegate delegate1;
+        TestPlatformWindowDelegate delegate2;
+        X11Window window1(&delegate1);
+        window1.Initialize(PlatformWindowInitProperties(gfx::Rect(100, 100)));
+        X11Window window2(&delegate2);
+        window2.Initialize(PlatformWindowInitProperties(gfx::Rect(100, 100)));
+        EXPECT_EQ(window1.GetWidget(), gfx::kNullAcceleratedWidget);
+        EXPECT_EQ(window2.GetWidget(), gfx::kNullAcceleratedWidget);
+      }),
+      run_loop.QuitClosure());
+  run_loop.Run();
+}
 
 }  // namespace ui

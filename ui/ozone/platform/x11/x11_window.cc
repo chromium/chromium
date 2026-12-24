@@ -303,6 +303,14 @@ base::WeakPtr<X11Window> X11Window::GetWeakPtr() {
 void X11Window::Initialize(PlatformWindowInitProperties properties) {
   CreateXWindow(properties);
 
+  // On a broken connection (e.g. the X server exited), every generated XID is
+  // the same invalid value, so the window can't be registered. Like a failed
+  // status icon below, don't provide a native window handle.
+  if (!connection_->Ready()) {
+    CloseXWindow();
+    return;
+  }
+
   std::string startup_id = properties.startup_id;
   if (startup_id.empty()) {
     if (auto token = base::nix::TakeXdgActivationToken()) {
