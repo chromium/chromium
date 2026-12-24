@@ -555,6 +555,7 @@ source_set("unit_tests") {
   if (media_use_symphonia_demuxer) {
     sources += [
       "symphonia_data_source_bridge_unittest.cc",
+      "symphonia_demuxer_fuzztest.cc",
       "symphonia_demuxer_stream_unittest.cc",
       "symphonia_demuxer_unittest.cc",
       "symphonia_demuxer_util_unittest.cc",

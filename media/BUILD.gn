@@ -207,6 +207,9 @@ test("media_unittests") {
   if (proprietary_codecs) {
     fuzztests += [ "AACFuzzTest.ParseAndUseConfigDoesNotCrash" ]
   }
+  if (media_use_symphonia_demuxer) {
+    fuzztests += [ "SymphoniaDemuxerFuzzTest.DemuxDoesNotCrash" ]
+  }
 
   deps = [
     "//media/audio:unit_tests",
