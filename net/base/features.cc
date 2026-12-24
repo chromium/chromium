@@ -1311,4 +1311,18 @@ BASE_FEATURE(kCleanupLegacyNetworkAnonymizationKeys,
 BASE_FEATURE(kDisableNtlmV1, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // !BUILDFLAG(IS_WIN)
 
+BASE_FEATURE(kRetryPreStreamRequestsOnSessionGoingAway,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+BASE_FEATURE(kRetryBeforeSendingOnNetworkChanged,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kRetryBeforeSendingOnNetworkChangedDelay,
+                   &kRetryBeforeSendingOnNetworkChanged,
+                   base::Milliseconds(0));
+BASE_FEATURE_PARAM(size_t,
+                   kRetryBeforeSendingOnNetworkChangedMaxRetries,
+                   &kRetryBeforeSendingOnNetworkChanged,
+                   1);
+
 }  // namespace net::features

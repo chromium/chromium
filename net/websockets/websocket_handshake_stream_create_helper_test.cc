@@ -19,11 +19,13 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/default_tick_clock.h"
 #include "base/time/time.h"
 #include "net/base/auth.h"
 #include "net/base/completion_once_callback.h"
 #include "net/base/connection_endpoint_metadata.h"
+#include "net/base/features.h"
 #include "net/base/host_port_pair.h"
 #include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
@@ -604,7 +606,25 @@ class Http3HandshakeStreamTestSetup : public HandshakeStreamTestSetup {
     return CreateHttp3StreamFromSession(create_helper);
   }
 
+  std::unique_ptr<WebSocketHandshakeStreamBase> CreateIdleStreamForGoingAway(
+      WebSocketHandshakeStreamCreateHelper& create_helper) {
+    mock_quic_data_.AddWrite(
+        SYNCHRONOUS,
+        client_maker_.MakeInitialSettingsPacket(/*packet_number=*/1));
+    mock_quic_data_.AddWrite(
+        SYNCHRONOUS,
+        client_maker_.Packet(2)
+            .AddConnectionCloseFrame(quic::QUIC_PEER_GOING_AWAY,
+                                     "Going away with no active streams")
+            .Build());
+    mock_quic_data_.AddRead(SYNCHRONOUS, ERR_IO_PENDING);
+
+    InitializeQuicSession();
+    return CreateHttp3StreamFromSession(create_helper);
+  }
+
   QuicChromiumClientSession* session() { return session_.get(); }
+  void ResetSession() { session_.reset(); }
 
   void DoHandshake(WebSocketHandshakeStreamBase* handshake,
                    const HttpRequestHeaders& headers,
@@ -1139,6 +1159,53 @@ TEST_F(WebSocketHttp3HandshakeStreamTest, SendRequestAsyncAdapterCreation) {
       quic::ConnectionCloseBehavior::SILENT_CLOSE);
 }
 
+TEST_F(WebSocketHttp3HandshakeStreamTest,
+       InitializeAndSendAfterLocalGoingAway) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRetryPreStreamRequestsOnSessionGoingAway);
+  setup_.SetUpExpectations(stream_request_);
+  EXPECT_CALL(stream_request_, OnFailure(_, _, _)).Times(0);
+
+  std::unique_ptr<WebSocketHandshakeStreamBase> handshake =
+      setup_.CreateIdleStreamForGoingAway(create_helper_);
+  handshake->RegisterRequest(&request_info_);
+
+  setup_.session()->MarkGoingAway();
+  // Before the deferred idle close runs, `InitializeStream()` and
+  // `SendRequest()` must return `ERR_SESSION_GOING_AWAY` without opening a
+  // stream on the going-away session.
+  for (bool can_send_early : {true, false}) {
+    EXPECT_THAT(handshake->InitializeStream(can_send_early, DEFAULT_PRIORITY,
+                                            NetLogWithSource(),
+                                            CompletionOnceCallback()),
+                IsError(ERR_SESSION_GOING_AWAY));
+  }
+  EXPECT_THAT(handshake->SendRequest(WebSocketCommonTestHeaders(), &response_,
+                                     CompletionOnceCallback()),
+              IsError(ERR_SESSION_GOING_AWAY));
+  EXPECT_EQ(0u, setup_.session()->GetNumActiveStreams());
+
+  // After the idle session closes and is destroyed, `GetRemoteEndpoint()`,
+  // `InitializeStream()`, and `SendRequest()` still return
+  // `ERR_SESSION_GOING_AWAY`.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !setup_.session()->connection()->connected(); }));
+  setup_.ResetSession();
+
+  IPEndPoint endpoint;
+  EXPECT_THAT(handshake->GetRemoteEndpoint(&endpoint),
+              IsError(ERR_SESSION_GOING_AWAY));
+  for (bool can_send_early : {true, false}) {
+    EXPECT_THAT(handshake->InitializeStream(can_send_early, DEFAULT_PRIORITY,
+                                            NetLogWithSource(),
+                                            CompletionOnceCallback()),
+                IsError(ERR_SESSION_GOING_AWAY));
+  }
+  EXPECT_THAT(handshake->SendRequest(WebSocketCommonTestHeaders(), &response_,
+                                     CompletionOnceCallback()),
+              IsError(ERR_SESSION_GOING_AWAY));
+}
+
 class WebSocketHttp2HandshakeStreamTest : public TestWithTaskEnvironment {
  protected:
   class RecordingConnectDelegate : public TestConnectDelegate {
@@ -1325,6 +1392,40 @@ TEST_F(WebSocketHttp2HandshakeStreamTest,
 
   setup_.data()->Resume();
   ASSERT_TRUE(base::test::RunUntil([&] { return !setup_.spdy_session(); }));
+}
+
+TEST_F(WebSocketHttp2HandshakeStreamTest,
+       InitializeAndSendAfterLocalGoingAwaySessionDestroyed) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRetryPreStreamRequestsOnSessionGoingAway);
+  setup_.SetUpExpectations(stream_request_);
+  EXPECT_CALL(stream_request_, OnFailure(_, _, _)).Times(0);
+
+  std::unique_ptr<WebSocketHandshakeStreamBase> handshake =
+      setup_.CreateStreamForRawSocketData(
+          create_helper_,
+          {MockRead(ASYNC, ERR_IO_PENDING, 0), MockRead(ASYNC, 0, 1)}, {});
+  handshake->RegisterRequest(&request_info_);
+
+  setup_.data()->RunUntilPaused();
+  setup_.spdy_session()->MarkGoingAwayLocally(ERR_NETWORK_CHANGED);
+  setup_.spdy_session()->StartGoingAway(kLastStreamId, ERR_NETWORK_CHANGED);
+  setup_.spdy_session()->MaybeFinishGoingAway();
+  ASSERT_TRUE(base::test::RunUntil([&] { return !setup_.spdy_session(); }));
+
+  IPEndPoint endpoint;
+  EXPECT_THAT(handshake->GetRemoteEndpoint(&endpoint),
+              IsError(ERR_SESSION_GOING_AWAY));
+  for (bool can_send_early : {true, false}) {
+    EXPECT_THAT(handshake->InitializeStream(can_send_early, DEFAULT_PRIORITY,
+                                            NetLogWithSource(),
+                                            CompletionOnceCallback()),
+                IsError(ERR_SESSION_GOING_AWAY));
+  }
+  EXPECT_THAT(handshake->SendRequest(WebSocketCommonTestHeaders(), &response_,
+                                     CompletionOnceCallback()),
+              IsError(ERR_SESSION_GOING_AWAY));
+  EXPECT_FALSE(connect_delegate_.start_opening_handshake_called());
 }
 
 }  // namespace

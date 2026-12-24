@@ -5076,6 +5076,196 @@ TEST_P(SpdyNetworkTransactionTest,
   helper.VerifyDataConsumed();
 }
 
+// With `kRetryPreStreamRequestsOnSessionGoingAway` enabled, a request bound to
+// a pooled HTTP/2 session that is locally marked going away during the
+// `OnStreamReady` `PostTask` window retries on a new connection with
+// `ERR_SESSION_GOING_AWAY` instead of failing with `ERR_FAILED`.
+TEST_P(SpdyNetworkTransactionTest,
+       RetryOnLocalGoingAwayBeforeStreamInitialized) {
+  base::test::ScopedFeatureList feature_list(
+      features::kRetryPreStreamRequestsOnSessionGoingAway);
+  base::HistogramTester histogram_tester;
+
+  spdy::SpdySerializedFrame req1(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, LOWEST));
+  MockWrite writes1[] = {CreateMockWrite(req1, 0)};
+  spdy::SpdySerializedFrame resp1(spdy_util_.ConstructSpdyGetReply(
+      base::span<const std::string_view>(), 1));
+  spdy::SpdySerializedFrame body1(spdy_util_.ConstructSpdyDataFrame(1, true));
+  MockRead reads1[] = {CreateMockRead(resp1, 1),
+                       MockRead(ASYNC, ERR_IO_PENDING, 2),
+                       CreateMockRead(body1, 3)};
+  SequencedSocketData data1(reads1, writes1);
+
+  SpdyTestUtil spdy_util2(/*use_priority_header=*/true);
+  spdy::SpdySerializedFrame req2(spdy_util2.ConstructSpdyGet(
+      "https://www.example.org/foo", 1, DEFAULT_PRIORITY));
+  MockWrite writes2[] = {CreateMockWrite(req2, 0)};
+  spdy::SpdySerializedFrame resp2(spdy_util2.ConstructSpdyGetReply(
+      base::span<const std::string_view>(), 1));
+  spdy::SpdySerializedFrame body2(
+      spdy_util2.ConstructSpdyDataFrame(1, "second", true));
+  MockRead reads2[] = {CreateMockRead(resp2, 1), CreateMockRead(body2, 2),
+                       MockRead(ASYNC, 0, 3)};
+  SequencedSocketData data2(reads2, writes2);
+
+  NormalSpdyTransactionHelper helper(request_, DEFAULT_PRIORITY, log_, nullptr);
+  helper.AddData(&data1);
+  helper.AddData(&data2);
+  helper.RunPreTestSetup();
+
+  HttpNetworkTransaction trans1(DEFAULT_PRIORITY, helper.session());
+  TestCompletionCallback callback1;
+  ASSERT_THAT(trans1.Start(&request_, callback1.callback(), log_),
+              IsError(ERR_IO_PENDING));
+  ASSERT_THAT(callback1.WaitForResult(), IsOk());
+  data1.RunUntilPaused();
+
+  HttpRequestInfo request2;
+  request2.method = "GET";
+  request2.url = GURL("https://www.example.org/foo");
+  request2.traffic_annotation =
+      net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
+  HttpNetworkTransaction trans2(DEFAULT_PRIORITY, helper.session());
+  TestCompletionCallback callback2;
+
+  ASSERT_THAT(trans2.Start(&request2, callback2.callback(), log_),
+              IsError(ERR_IO_PENDING));
+  helper.session()->spdy_session_pool()->MakeCurrentSessionsGoingAway(
+      ERR_NETWORK_CHANGED);
+
+  ASSERT_THAT(callback2.WaitForResult(), IsOk());
+  std::string response_data2;
+  ASSERT_THAT(ReadTransaction(&trans2, &response_data2), IsOk());
+  EXPECT_EQ("second", response_data2);
+  histogram_tester.ExpectUniqueSample(
+      "Net.NetworkTransaction.RetryReason",
+      HttpNetworkTransaction::RetryReason::kSessionGoingAway, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Net.NetworkTransaction.RetryReason.H2",
+      HttpNetworkTransaction::RetryReason::kSessionGoingAway, 1);
+  histogram_tester.ExpectTotalCount(
+      "Net.NetworkTransaction.RetryOnConnectionErrors", 0);
+
+  data1.Resume();
+  std::string response_data1;
+  ASSERT_THAT(ReadTransaction(&trans1, &response_data1), IsOk());
+  EXPECT_EQ("hello!", response_data1);
+
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return data1.AllReadDataConsumed() && data2.AllReadDataConsumed();
+  }));
+  helper.VerifyDataConsumed();
+}
+
+// With `kRetryBeforeSendingOnNetworkChanged` enabled (and
+// `kRetryPreStreamRequestsOnSessionGoingAway` disabled), a queued HTTP/2 stream
+// request that fails `DoInitStreamComplete()` with `ERR_NETWORK_CHANGED`
+// closes its bound `SpdyHttpStream`, retries asynchronously on a new
+// connection, and does not double-record first-attempt stream histograms.
+TEST_P(SpdyNetworkTransactionTest,
+       RetryBeforeSendingOnNetworkChangedInInitStreamComplete) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kRetryBeforeSendingOnNetworkChanged},
+      /*disabled_features=*/{
+          features::kRetryPreStreamRequestsOnSessionGoingAway});
+  base::HistogramTester histogram_tester;
+
+  spdy::SettingsMap settings;
+  settings[spdy::SETTINGS_MAX_CONCURRENT_STREAMS] = 1;
+  spdy::SpdySerializedFrame settings_frame(
+      spdy_util_.ConstructSpdySettings(settings));
+  spdy::SpdySerializedFrame settings_ack(spdy_util_.ConstructSpdySettingsAck());
+  spdy::SpdySerializedFrame req1(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, LOWEST));
+  MockWrite writes1[] = {CreateMockWrite(req1, 0),
+                         CreateMockWrite(settings_ack, 2)};
+  spdy::SpdySerializedFrame resp1(spdy_util_.ConstructSpdyGetReply(
+      base::span<const std::string_view>(), 1));
+  spdy::SpdySerializedFrame body1(spdy_util_.ConstructSpdyDataFrame(1, true));
+  MockRead reads1[] = {
+      CreateMockRead(settings_frame, 1), CreateMockRead(resp1, 3),
+      MockRead(ASYNC, ERR_IO_PENDING, 4), CreateMockRead(body1, 5)};
+  SequencedSocketData data1(reads1, writes1);
+
+  SpdyTestUtil spdy_util2(/*use_priority_header=*/true);
+  spdy::SpdySerializedFrame req2(spdy_util2.ConstructSpdyGet(
+      "https://www.example.org/foo", 1, DEFAULT_PRIORITY));
+  MockWrite writes2[] = {CreateMockWrite(req2, 0)};
+  spdy::SpdySerializedFrame resp2(spdy_util2.ConstructSpdyGetReply(
+      base::span<const std::string_view>(), 1));
+  spdy::SpdySerializedFrame body2(
+      spdy_util2.ConstructSpdyDataFrame(1, "retried", true));
+  MockRead reads2[] = {CreateMockRead(resp2, 1), CreateMockRead(body2, 2),
+                       MockRead(ASYNC, 0, 3)};
+  SequencedSocketData data2(reads2, writes2);
+
+  NormalSpdyTransactionHelper helper(request_, DEFAULT_PRIORITY, log_, nullptr);
+  helper.AddData(&data1);
+  helper.AddData(&data2);
+  helper.RunPreTestSetup();
+
+  HttpNetworkTransaction trans1(DEFAULT_PRIORITY, helper.session());
+  TestCompletionCallback callback1;
+  ASSERT_THAT(trans1.Start(&request_, callback1.callback(), log_),
+              IsError(ERR_IO_PENDING));
+  ASSERT_THAT(callback1.WaitForResult(), IsOk());
+  data1.RunUntilPaused();
+
+  // Start `trans2` and let it bind to `session1` and queue inside
+  // `SpdyHttpStream::InitializeStream()` (`STATE_INIT_STREAM`).
+  HttpRequestInfo request2;
+  request2.method = "GET";
+  request2.url = GURL("https://www.example.org/foo");
+  request2.traffic_annotation =
+      net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
+  HttpNetworkTransaction trans2(DEFAULT_PRIORITY, helper.session());
+  bool connected = false;
+  trans2.SetConnectedCallback(base::BindLambdaForTesting(
+      [&](const TransportInfo&, CompletionOnceCallback) {
+        connected = true;
+        return static_cast<int>(OK);
+      }));
+  TestCompletionCallback callback2;
+  ASSERT_THAT(trans2.Start(&request2, callback2.callback(), log_),
+              IsError(ERR_IO_PENDING));
+  ASSERT_TRUE(base::test::RunUntil([&] { return connected; }));
+  ASSERT_FALSE(callback2.have_result());
+
+  // Local invalidation with `kRetryPreStreamRequestsOnSessionGoingAway`
+  // disabled fails the queued `SpdyStreamRequest` with `ERR_NETWORK_CHANGED`
+  // inside `DoInitStreamComplete()`.
+  helper.session()->spdy_session_pool()->MakeCurrentSessionsGoingAway(
+      ERR_NETWORK_CHANGED);
+
+  ASSERT_THAT(callback2.WaitForResult(), IsOk());
+  std::string response_data2;
+  ASSERT_THAT(ReadTransaction(&trans2, &response_data2), IsOk());
+  EXPECT_EQ("retried", response_data2);
+
+  histogram_tester.ExpectUniqueSample(
+      "Net.NetworkTransaction.RetryReason",
+      HttpNetworkTransaction::RetryReason::kNetworkChangedBeforeSending, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Net.NetworkTransaction.RetryReason.H2",
+      HttpNetworkTransaction::RetryReason::kNetworkChangedBeforeSending, 1);
+  // Two transactions (`trans1` + `trans2`), each recording its first stream
+  // request completion exactly once (not 3).
+  histogram_tester.ExpectTotalCount(
+      "Net.NetworkTransaction.StreamRequestCompleteTime4.Success", 2);
+
+  data1.Resume();
+  std::string response_data1;
+  ASSERT_THAT(ReadTransaction(&trans1, &response_data1), IsOk());
+  EXPECT_EQ("hello!", response_data1);
+
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return data1.AllReadDataConsumed() && data2.AllReadDataConsumed();
+  }));
+  helper.VerifyDataConsumed();
+}
+
 // Retry with HTTP/1.1 when receiving HTTP_1_1_REQUIRED.  Note that no actual
 // protocol negotiation happens, instead this test forces protocols for both
 // sockets.

@@ -816,7 +816,7 @@ bool SpdySession::CanPool(TransportSecurityState* transport_security_state,
 }
 
 SpdySession::Handle::Handle(base::WeakPtr<SpdySession> session)
-    : MultiplexedSessionHandle(session) {
+    : MultiplexedSessionHandle(session), spdy_session_(session) {
   if (session) {
     session->handles_.Append(this);
   }
@@ -830,23 +830,48 @@ SpdySession::Handle::~Handle() {
 
 int SpdySession::Handle::GetRemoteEndpoint(IPEndPoint* endpoint) {
   int rv = MultiplexedSessionHandle::GetRemoteEndpoint(endpoint);
-  if (rv == ERR_SOCKET_NOT_CONNECTED && ShouldRetryClosedSession()) {
-    return ERR_HTTP2_SERVER_REFUSED_STREAM;
+  if (rv == ERR_SOCKET_NOT_CONNECTED) {
+    if (ShouldRetryClosedSessionForGoAway()) {
+      return ERR_HTTP2_SERVER_REFUSED_STREAM;
+    }
+    return MaybeMapLocalGoingAwayError(rv);
   }
   return rv;
 }
 
 Error SpdySession::Handle::GetErrorForClosedSession() const {
-  return ShouldRetryClosedSession() ? ERR_HTTP2_SERVER_REFUSED_STREAM
-                                    : ERR_CONNECTION_CLOSED;
+  if (ShouldRetryClosedSessionForGoAway()) {
+    return ERR_HTTP2_SERVER_REFUSED_STREAM;
+  }
+  return static_cast<Error>(MaybeMapLocalGoingAwayError(ERR_CONNECTION_CLOSED));
+}
+
+bool SpdySession::Handle::IsGoingAwayLocally() const {
+  return spdy_session_ ? spdy_session_->going_away_locally()
+                       : closed_due_to_local_going_away_;
+}
+
+int SpdySession::Handle::MaybeMapLocalGoingAwayError(int rv) const {
+  if ((rv == ERR_FAILED || rv == ERR_CONNECTION_CLOSED ||
+       rv == ERR_SOCKET_NOT_CONNECTED || rv == ERR_NETWORK_CHANGED ||
+       rv == ERR_CERT_DATABASE_CHANGED || rv == ERR_CERT_VERIFIER_CHANGED) &&
+      IsGoingAwayLocally() &&
+      base::FeatureList::IsEnabled(
+          features::kRetryPreStreamRequestsOnSessionGoingAway)) {
+    return ERR_SESSION_GOING_AWAY;
+  }
+  return rv;
 }
 
 void SpdySession::Handle::OnSessionDestroyed(
-    bool closed_due_to_graceful_goaway) {
+    bool closed_due_to_graceful_goaway,
+    bool closed_due_to_local_going_away) {
+  spdy_session_.reset();
   closed_due_to_graceful_goaway_ = closed_due_to_graceful_goaway;
+  closed_due_to_local_going_away_ = closed_due_to_local_going_away;
 }
 
-bool SpdySession::Handle::ShouldRetryClosedSession() const {
+bool SpdySession::Handle::ShouldRetryClosedSessionForGoAway() const {
   return closed_due_to_graceful_goaway_ &&
          base::FeatureList::IsEnabled(
              features::kSpdyRetryPreStreamRequestsOnGoAway);
@@ -957,7 +982,8 @@ SpdySession::~SpdySession() {
   while (!handles_.empty()) {
     base::SafeLinkNode<Handle>* node = handles_.head();
     node->RemoveFromList();
-    node->value()->OnSessionDestroyed(received_graceful_goaway_);
+    node->value()->OnSessionDestroyed(received_graceful_goaway_,
+                                      going_away_locally_);
   }
 
   DCHECK(waiting_for_confirmation_callbacks_.empty());
@@ -1444,6 +1470,18 @@ void SpdySession::MakeUnavailable(Error error) {
     availability_state_ = STATE_GOING_AWAY;
     error_on_unavailable_ = error;
     pool_->MakeSessionUnavailable(GetWeakPtr());
+  }
+}
+
+void SpdySession::MarkGoingAwayLocally(Error error) {
+  const bool can_mark_going_away_locally =
+      !drain_session_pending_ &&
+      (availability_state_ == STATE_AVAILABLE ||
+       (availability_state_ == STATE_GOING_AWAY &&
+        (received_graceful_goaway_ || going_away_locally_)));
+  MakeUnavailable(error);
+  if (can_mark_going_away_locally) {
+    going_away_locally_ = true;
   }
 }
 
@@ -2847,6 +2885,7 @@ void SpdySession::DoDrainSession(Error err,
   drain_session_pending_ = false;
   if (go_away_handling == GracefulGoAwayHandling::kRevoke) {
     received_graceful_goaway_ = false;
+    going_away_locally_ = false;
   }
   if (availability_state_ == STATE_DRAINING) {
     return;
@@ -2909,6 +2948,7 @@ void SpdySession::DoDrainSessionAsync(Error err,
                                       GracefulGoAwayHandling go_away_handling) {
   if (go_away_handling == GracefulGoAwayHandling::kRevoke) {
     received_graceful_goaway_ = false;
+    going_away_locally_ = false;
   }
   if (availability_state_ == STATE_DRAINING || drain_session_pending_) {
     return;
@@ -3112,6 +3152,7 @@ void SpdySession::OnGoAway(spdy::SpdyStreamId last_accepted_stream_id,
   if (error_code == spdy::ERROR_CODE_HTTP_1_1_REQUIRED) {
     net_error = ERR_HTTP_1_1_REQUIRED;
     received_graceful_goaway_ = false;
+    going_away_locally_ = false;
   } else if (error_code == spdy::ERROR_CODE_NO_ERROR) {
     net_error = ERR_HTTP2_SERVER_REFUSED_STREAM;
     if (availability_state_ == STATE_AVAILABLE) {
@@ -3120,6 +3161,7 @@ void SpdySession::OnGoAway(spdy::SpdyStreamId last_accepted_stream_id,
   } else {
     net_error = ERR_HTTP2_PROTOCOL_ERROR;
     received_graceful_goaway_ = false;
+    going_away_locally_ = false;
   }
   MakeUnavailable(net_error);
 

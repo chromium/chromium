@@ -10329,6 +10329,137 @@ TEST_P(QuicNetworkTransactionTest,
       /*coalesce_connection_close=*/true);
 }
 
+// Verifies that when a pooled QUIC session is locally marked going away (e.g.,
+// on a cert verifier change) while a new transaction is still pre-stream,
+// `HttpNetworkTransaction` retries asynchronously on a fresh QUIC connection
+// with `RetryReason::kSessionGoingAway` instead of failing or counting as a
+// connection-error retry.
+TEST_P(QuicNetworkTransactionTest,
+       RetryOnLocalGoingAwayBeforeStreamInitialized) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRetryPreStreamRequestsOnSessionGoingAway);
+  base::HistogramTester histogram_tester;
+
+  MockQuicData mock_quic_data1(version_);
+  int write_packet_number1 = 1;
+  mock_quic_data1.AddWrite(
+      SYNCHRONOUS, ConstructInitialSettingsPacket(write_packet_number1++));
+  const quic::QuicStreamId stream_id1 =
+      GetNthClientInitiatedBidirectionalStreamId(0);
+  mock_quic_data1.AddWrite(SYNCHRONOUS,
+                           ConstructClientRequestHeadersPacket(
+                               write_packet_number1++, stream_id1, true,
+                               GetRequestHeaders("GET", "https", "/")));
+
+  int read_packet_number1 = 1;
+  mock_quic_data1.AddRead(
+      ASYNC, server_maker_.MakeInitialSettingsPacket(read_packet_number1++));
+  mock_quic_data1.AddRead(ASYNC, ConstructServerResponseHeadersPacket(
+                                     read_packet_number1++, stream_id1, false,
+                                     GetResponseHeaders("200")));
+  mock_quic_data1.AddWrite(
+      SYNCHRONOUS, ConstructClientAckPacket(write_packet_number1++, 2, 1));
+  static constexpr char kRespData1[] = "response on the first connection";
+  mock_quic_data1.AddRead(
+      ASYNC, ConstructServerDataPacket(read_packet_number1++, stream_id1, true,
+                                       ConstructDataFrame(kRespData1)));
+  mock_quic_data1.AddReadPauseForever();
+  mock_quic_data1.AddWrite(
+      SYNCHRONOUS,
+      client_maker_->Packet(write_packet_number1++)
+          .AddAckFrame(1, 3, 1)
+          .AddConnectionCloseFrame(quic::QUIC_PEER_GOING_AWAY,
+                                   "Going away with no active streams")
+          .Build());
+  mock_quic_data1.AddSocketDataToFactory(&socket_factory_);
+
+  static constexpr char kRespData2[] = "response on the second connection";
+  MockQuicData mock_quic_data2(version_);
+  QuicTestPacketMaker client_maker2(
+      version_,
+      quic::QuicUtils::CreateRandomConnectionId(context_.random_generator()),
+      context_.clock(), kDefaultServerHostName, quic::Perspective::IS_CLIENT,
+      /*client_priority_uses_incremental=*/true,
+      /*use_priority_header=*/true);
+  QuicTestPacketMaker server_maker2(
+      version_,
+      quic::QuicUtils::CreateRandomConnectionId(context_.random_generator()),
+      context_.clock(), kDefaultServerHostName, quic::Perspective::IS_SERVER,
+      /*client_priority_uses_incremental=*/false,
+      /*use_priority_header=*/false);
+  int write_packet_number2 = 1;
+  int read_packet_number2 = 1;
+  mock_quic_data2.AddWrite(SYNCHRONOUS, client_maker2.MakeInitialSettingsPacket(
+                                            write_packet_number2++));
+  mock_quic_data2.AddWrite(
+      SYNCHRONOUS, client_maker2.MakeRequestHeadersPacket(
+                       write_packet_number2++, stream_id1, true,
+                       ConvertRequestPriorityToQuicPriority(DEFAULT_PRIORITY),
+                       GetRequestHeaders("GET", "https", "/foo"), nullptr));
+  mock_quic_data2.AddRead(ASYNC, server_maker2.MakeResponseHeadersPacket(
+                                     read_packet_number2++, stream_id1, false,
+                                     GetResponseHeaders("200"), nullptr));
+  mock_quic_data2.AddRead(
+      ASYNC,
+      server_maker2.Packet(read_packet_number2++)
+          .AddStreamFrame(stream_id1, true, ConstructDataFrame(kRespData2))
+          .Build());
+  mock_quic_data2.AddWrite(SYNCHRONOUS,
+                           client_maker2.Packet(write_packet_number2++)
+                               .AddAckFrame(1, 2, 1)
+                               .Build());
+  mock_quic_data2.AddReadPauseForever();
+  mock_quic_data2.AddSocketDataToFactory(&socket_factory_);
+
+  AddHangingNonAlternateProtocolSocketData();
+  CreateSession();
+  AddQuicAlternateProtocolMapping(MockCryptoClientStream::CONFIRM_HANDSHAKE);
+
+  // Establish a pooled QUIC session with an initial transaction.
+  HttpNetworkTransaction trans1(DEFAULT_PRIORITY, session_.get());
+  TestCompletionCallback callback1;
+  ASSERT_THAT(
+      trans1.Start(&request_, callback1.callback(), net_log_with_source_),
+      IsError(ERR_IO_PENDING));
+  ASSERT_THAT(callback1.WaitForResult(), IsOk());
+  CheckResponseData(&trans1, kRespData1);
+
+  // Start a second transaction that binds to the pooled session, then locally
+  // mark the session going away before the transaction initializes its stream.
+  HttpRequestInfo request2;
+  request2.method = "GET";
+  request2.url =
+      GURL(base::StrCat({"https://", kDefaultServerHostName, "/foo"}));
+  request2.load_flags = 0;
+  request2.traffic_annotation =
+      net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
+  HttpNetworkTransaction trans2(DEFAULT_PRIORITY, session_.get());
+  TestCompletionCallback callback2;
+
+  ASSERT_THAT(
+      trans2.Start(&request2, callback2.callback(), net_log_with_source_),
+      IsError(ERR_IO_PENDING));
+  session_->quic_session_pool()->OnCertVerifierChanged();
+
+  // `trans2` retries asynchronously on the second QUIC connection.
+  ASSERT_THAT(callback2.WaitForResult(), IsOk());
+  CheckResponseData(&trans2, kRespData2);
+
+  histogram_tester.ExpectUniqueSample(
+      "Net.NetworkTransaction.RetryReason",
+      HttpNetworkTransaction::RetryReason::kSessionGoingAway, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Net.NetworkTransaction.RetryReason.H3",
+      HttpNetworkTransaction::RetryReason::kSessionGoingAway, 1);
+  histogram_tester.ExpectTotalCount(
+      "Net.NetworkTransaction.RetryOnConnectionErrors", 0);
+
+  EXPECT_TRUE(mock_quic_data1.AllReadDataConsumed());
+  EXPECT_TRUE(mock_quic_data1.AllWriteDataConsumed());
+  EXPECT_TRUE(mock_quic_data2.AllReadDataConsumed());
+  EXPECT_TRUE(mock_quic_data2.AllWriteDataConsumed());
+}
+
 // This test verifies that HTTP/3 (QUIC) is immune to the
 // "priority starvation retry loop bug" that existed in HTTP/2 (SPDY).
 //

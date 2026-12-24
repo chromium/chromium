@@ -328,7 +328,7 @@ class NET_EXPORT SpdySession
  public:
   // A `MultiplexedSessionHandle` tied to a `SpdySession` that preserves
   // whether the session was destroyed after an unrevoked graceful HTTP/2
-  // GOAWAY (`NO_ERROR`).
+  // GOAWAY (`NO_ERROR`) or local going-away invalidation.
   class NET_EXPORT_PRIVATE Handle : public MultiplexedSessionHandle,
                                     public base::SafeLinkNode<Handle> {
    public:
@@ -344,17 +344,31 @@ class NET_EXPORT SpdySession
     // Returns the error to report when the underlying `SpdySession` was
     // destroyed before a stream was created: `ERR_HTTP2_SERVER_REFUSED_STREAM`
     // if destroyed after an unrevoked graceful GOAWAY (`NO_ERROR`) with
-    // `kSpdyRetryPreStreamRequestsOnGoAway` enabled, or
+    // `kSpdyRetryPreStreamRequestsOnGoAway` enabled, `ERR_SESSION_GOING_AWAY`
+    // if destroyed after local going-away with
+    // `kRetryPreStreamRequestsOnSessionGoingAway` enabled, or
     // `ERR_CONNECTION_CLOSED` otherwise.
     Error GetErrorForClosedSession() const;
+
+    // Returns true if the underlying session is (or was closed while) locally
+    // going away.
+    bool IsGoingAwayLocally() const;
+
+    // If `IsGoingAwayLocally()` is true and
+    // `kRetryPreStreamRequestsOnSessionGoingAway` is enabled, maps pre-stream
+    // failure errors to `ERR_SESSION_GOING_AWAY`.
+    int MaybeMapLocalGoingAwayError(int rv) const;
 
    private:
     friend class SpdySession;
 
-    void OnSessionDestroyed(bool closed_due_to_graceful_goaway);
-    bool ShouldRetryClosedSession() const;
+    void OnSessionDestroyed(bool closed_due_to_graceful_goaway,
+                            bool closed_due_to_local_going_away);
+    bool ShouldRetryClosedSessionForGoAway() const;
 
+    base::WeakPtr<SpdySession> spdy_session_;
     bool closed_due_to_graceful_goaway_ = false;
+    bool closed_due_to_local_going_away_ = false;
   };
 
   static constexpr inline std::string_view kHTTP11RequiredErrorMessage =
@@ -571,6 +585,10 @@ class NET_EXPORT SpdySession
   // should fail with `ERR_HTTP2_SERVER_REFUSED_STREAM`.
   bool ShouldRetryPreStreamRequest() const;
 
+  // Returns true if this session was marked going away locally (e.g., via
+  // `MarkGoingAwayLocally()`).
+  bool going_away_locally() const { return going_away_locally_; }
+
   // Closes this session. This will close all active streams and mark
   // the session as permanently closed. Callers must assume that the
   // session is destroyed after this is called. (However, it may not
@@ -589,6 +607,12 @@ class NET_EXPORT SpdySession
   // service new streams. Unlike when a GOAWAY frame is received, this function
   // will not close any streams.
   void MakeUnavailable(Error error);
+
+  // Marks this session unavailable and records that it is going away due to a
+  // local invalidation (e.g., network or SSL/certificate config change) if it
+  // is not already draining or going away due to a non-graceful error. Callers
+  // should follow up with `StartGoingAway()` and `MaybeFinishGoingAway()`.
+  void MarkGoingAwayLocally(Error error);
 
   // Closes all active streams with stream id's greater than
   // |last_good_stream_id|, as well as any created or pending
@@ -1228,6 +1252,10 @@ class NET_EXPORT SpdySession
   // non-`NO_ERROR` GOAWAY, local invalidation, or non-preserving drain.
   bool received_graceful_goaway_ = false;
 
+  // True if the session was marked going away locally (e.g. via
+  // `SpdySessionPool::MakeCurrentSessionsGoingAway()`).
+  bool going_away_locally_ = false;
+
   // Settings that are sent in the initial SETTINGS frame
   // (if |enable_sending_initial_data_| is true),
   // and also control SpdySession parameters like initial receive window size
@@ -1428,7 +1456,8 @@ class NET_EXPORT SpdySession
 
   const SpdySessionInitiator spdy_session_initiator_;
 
-  // Active handles observing session destruction for graceful GOAWAY status.
+  // Active handles observing session destruction for graceful GOAWAY and local
+  // going-away status.
   base::SafeLinkedList<Handle> handles_;
 
   // Used for accessing the SpdySession from asynchronous tasks. An asynchronous

@@ -1921,6 +1921,8 @@ TEST_P(QuicChromiumClientSessionTest,
   session_->MarkGoingAway();
   EXPECT_TRUE(
       QuicChromiumClientSessionPeer::GetSessionGoingAway(session_.get()));
+  EXPECT_TRUE(session_->local_going_away());
+  EXPECT_TRUE(handle->LocalGoingAway());
 
   TestCompletionCallback callback;
   EXPECT_THAT(
@@ -1931,6 +1933,8 @@ TEST_P(QuicChromiumClientSessionTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&] { return !session_->connection()->connected(); }));
   EXPECT_EQ(quic::QUIC_PEER_GOING_AWAY, session_->error());
+  session_.reset();
+  EXPECT_TRUE(handle->LocalGoingAway());
   quic_data.ExpectAllWriteDataConsumed();
 }
 

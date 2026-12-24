@@ -4,6 +4,7 @@
 
 #include "net/http/http_network_transaction.h"
 
+#include <algorithm>
 #include <deque>
 #include <optional>
 #include <queue>
@@ -46,6 +47,7 @@
 #include "net/base/load_timing_info.h"
 #include "net/base/load_timing_internal_info.h"
 #include "net/base/net_errors.h"
+#include "net/base/network_handle.h"
 #include "net/base/proxy_chain.h"
 #include "net/base/proxy_server.h"
 #include "net/base/transport_info.h"
@@ -1305,6 +1307,10 @@ int HttpNetworkTransaction::DoCreateStreamComplete(int result) {
   } else if (result == ERR_HTTP_1_1_REQUIRED ||
              result == ERR_PROXY_HTTP_1_1_REQUIRED) {
     return HandleHttp11Required(result);
+  } else if (result == ERR_NETWORK_CHANGED &&
+             ShouldRetryBeforeSendingOnNetworkChanged()) {
+    stream_request_.reset();
+    return RetryBeforeSendingOnNetworkChanged();
   } else {
     // Handle possible client certificate errors that may have occurred if the
     // stream used SSL for one or more of the layers.
@@ -1429,6 +1435,10 @@ int HttpNetworkTransaction::DoInitStreamComplete(int result) {
   }
 
   if (result != OK) {
+    if (result == ERR_NETWORK_CHANGED &&
+        ShouldRetryBeforeSendingOnNetworkChanged()) {
+      return RetryBeforeSendingOnNetworkChanged();
+    }
     if (result < 0) {
       result = HandleIOError(result);
     }
@@ -2231,6 +2241,8 @@ HttpNetworkTransaction::GetRetryReasonForIOError(int error) {
       return RetryReason::kQuicGoawayRequestCanBeRetried;
     case ERR_QUIC_PROTOCOL_ERROR:
       return RetryReason::kQuicProtocolError;
+    case ERR_SESSION_GOING_AWAY:
+      return RetryReason::kSessionGoingAway;
   }
   return std::nullopt;
 }
@@ -2397,6 +2409,21 @@ int HttpNetworkTransaction::HandleIOError(int error) {
       retry_attempts_++;
       ResetConnectionAndRequestForResend(*retry_reason);
       return OK;
+    case RetryReason::kSessionGoingAway:
+      if (HasExceededMaxRetries()) {
+        return error;
+      }
+      net_log_.AddEventWithNetErrorCode(
+          NetLogEventType::HTTP_TRANSACTION_RESTART_AFTER_ERROR, error);
+      retry_attempts_++;
+      ResetConnectionAndRequestForResend(*retry_reason);
+      // Post asynchronously so all NetworkChangeNotifier / SSLClientContext
+      // observers finish flushing downstream socket and session pools before
+      // the retry attempts a new stream.
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(&HttpNetworkTransaction::OnIOComplete,
+                                    weak_ptr_factory_.GetWeakPtr(), OK));
+      return ERR_IO_PENDING;
     case RetryReason::kQuicProtocolError:
       if (HasExceededMaxRetries() || HasReceivedResponse() ||
           !stream_->GetAlternativeService(&retried_alternative_service_)) {
@@ -2437,6 +2464,7 @@ int HttpNetworkTransaction::HandleIOError(int error) {
     case RetryReason::kHttpMisdirectedRequest:
     case RetryReason::kHttp11Required:
     case RetryReason::kSslClientAuthSignatureFailed:
+    case RetryReason::kNetworkChangedBeforeSending:
       NOTREACHED();
   }
   NOTREACHED();
@@ -2513,6 +2541,42 @@ bool HttpNetworkTransaction::HasExceededMaxRetries() const {
   return (retry_attempts_ >= kMaxRetryAttempts);
 }
 
+bool HttpNetworkTransaction::ShouldRetryBeforeSendingOnNetworkChanged() const {
+  // Do not retry network-bound requests or sessions bound to a specific
+  // network (e.g., Cronet multi-network APIs or captive-portal probes), where
+  // ERR_NETWORK_CHANGED means the requested network is gone. Check before
+  // evaluating the feature flag to avoid diluting Finch groups.
+  if (request_->target_network != handles::kInvalidNetworkHandle ||
+      session_->params().ignore_ip_address_changes) {
+    return false;
+  }
+  if (!base::FeatureList::IsEnabled(
+          features::kRetryBeforeSendingOnNetworkChanged)) {
+    return false;
+  }
+  return retry_attempts_on_network_changed_ <
+         features::kRetryBeforeSendingOnNetworkChangedMaxRetries.Get();
+}
+
+int HttpNetworkTransaction::RetryBeforeSendingOnNetworkChanged() {
+  ++retry_attempts_on_network_changed_;
+  net_log_.AddEventWithNetErrorCode(
+      NetLogEventType::HTTP_TRANSACTION_RESTART_AFTER_ERROR,
+      ERR_NETWORK_CHANGED);
+  ResetConnectionAndRequestForResend(RetryReason::kNetworkChangedBeforeSending);
+
+  // Always post asynchronously so all NetworkChangeNotifier observers finish
+  // flushing their pools before the retry attempts a new stream.
+  const base::TimeDelta delay =
+      features::kRetryBeforeSendingOnNetworkChangedDelay.Get();
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE,
+      base::BindOnce(&HttpNetworkTransaction::OnIOComplete,
+                     weak_ptr_factory_.GetWeakPtr(), OK),
+      std::max(delay, base::Seconds(0)));
+  return ERR_IO_PENDING;
+}
+
 bool HttpNetworkTransaction::CheckMaxRestarts() {
   num_restarts_++;
   return num_restarts_ < kMaxRestarts;
@@ -2527,9 +2591,15 @@ void HttpNetworkTransaction::ResetConnectionAndRequestForResend(
   // TODO:(crbug.com/1495705): Remove this CHECK after fixing the bug.
   CHECK(request_);
   const bool is_google_host = IsGoogleHostWithAlpnH3(url_.host());
-  base::UmaHistogramEnumeration(
+  const std::string_view histogram_name =
       is_google_host ? "Net.NetworkTransactionH3SupportedGoogleHost.RetryReason"
-                     : "Net.NetworkTransaction.RetryReason",
+                     : "Net.NetworkTransaction.RetryReason";
+  base::UmaHistogramEnumeration(histogram_name, retry_reason);
+  const NextProto protocol =
+      stream_ ? negotiated_protocol_ : NextProto::kProtoUnknown;
+  base::UmaHistogramEnumeration(
+      base::StrCat(
+          {histogram_name, ".", NegotiatedProtocolToHistogramSuffix(protocol)}),
       retry_reason);
 
   // `attempt_start_timeticks_` is reset by `ResetStateForRestart()` below.
@@ -2791,7 +2861,8 @@ bool HttpNetworkTransaction::ContentEncodingsValid() const {
 void HttpNetworkTransaction::RecordStreamRequestResult(int result) {
   // Only record the first time the stream request completes.
   if (num_restarts_ > 0 || retry_attempts_ > 0 ||
-      retry_attempts_on_connection_errors_ > 0) {
+      retry_attempts_on_connection_errors_ > 0 ||
+      retry_attempts_on_network_changed_ > 0) {
     return;
   }
 

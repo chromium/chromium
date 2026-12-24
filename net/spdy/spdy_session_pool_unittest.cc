@@ -2187,6 +2187,7 @@ TEST_F(SpdySessionPoolTest, SSLConfigForServerChangedWithStreams) {
   // The session is no longer available.
   EXPECT_FALSE(session->IsAvailable());
   EXPECT_TRUE(session->IsGoingAway());
+  EXPECT_TRUE(session->going_away_locally());
 
   // The pending and created stream are cancelled.
   // TODO(crbug.com/40768859): Ideally, this would be recoverable.

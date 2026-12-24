@@ -90,11 +90,19 @@ int WebSocketHttp2HandshakeStream::InitializeStream(
     return ERR_HTTP2_SERVER_REFUSED_STREAM;
   }
 
+  if (session_handle_.MaybeMapLocalGoingAwayError(ERR_FAILED) ==
+      ERR_SESSION_GOING_AWAY) {
+    return ERR_SESSION_GOING_AWAY;
+  }
+
   int ret = OK;
   if (!can_send_early) {
     ret = session_->ConfirmHandshake(
         base::BindOnce(&WebSocketHttp2HandshakeStream::OnHandshakeConfirmed,
                        weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+    if (ret != OK && ret != ERR_IO_PENDING) {
+      ret = session_handle_.MaybeMapLocalGoingAwayError(ret);
+    }
   }
   return ret;
 }
@@ -102,6 +110,9 @@ int WebSocketHttp2HandshakeStream::InitializeStream(
 void WebSocketHttp2HandshakeStream::OnHandshakeConfirmed(
     CompletionOnceCallback callback,
     int rv) {
+  if (rv != OK) {
+    rv = session_handle_.MaybeMapLocalGoingAwayError(rv);
+  }
   std::move(callback).Run(rv);
 }
 
@@ -119,7 +130,7 @@ int WebSocketHttp2HandshakeStream::SendRequest(
 
   if (!session_) {
     const int rv = session_handle_.GetErrorForClosedSession();
-    if (rv != ERR_HTTP2_SERVER_REFUSED_STREAM) {
+    if (rv != ERR_HTTP2_SERVER_REFUSED_STREAM && rv != ERR_SESSION_GOING_AWAY) {
       OnFailure("Connection closed before sending request.", rv, std::nullopt);
     }
     return rv;
@@ -127,6 +138,11 @@ int WebSocketHttp2HandshakeStream::SendRequest(
 
   if (session_->ShouldRetryPreStreamRequest()) {
     return ERR_HTTP2_SERVER_REFUSED_STREAM;
+  }
+
+  if (session_handle_.MaybeMapLocalGoingAwayError(ERR_FAILED) ==
+      ERR_SESSION_GOING_AWAY) {
+    return ERR_SESSION_GOING_AWAY;
   }
 
   http_response_info_ = response;
@@ -164,6 +180,9 @@ int WebSocketHttp2HandshakeStream::SendRequest(
   if (rv == OK) {
     StartRequestCallback(rv);
     return ERR_IO_PENDING;
+  }
+  if (rv != ERR_IO_PENDING) {
+    rv = session_handle_.MaybeMapLocalGoingAwayError(rv);
   }
   return rv;
 }
@@ -360,7 +379,7 @@ void WebSocketHttp2HandshakeStream::StartRequestCallback(int rv) {
   DCHECK(callback_);
   if (rv != OK) {
     spdy_stream_request_.reset();
-    std::move(callback_).Run(rv);
+    std::move(callback_).Run(session_handle_.MaybeMapLocalGoingAwayError(rv));
     return;
   }
   stream_ = spdy_stream_request_->ReleaseStream();

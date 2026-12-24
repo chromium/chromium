@@ -87,11 +87,24 @@ int WebSocketHttp3HandshakeStream::InitializeStream(
   net_log_ = net_log;
   request_time_ = base::Time::Now();
 
+  if (session_) {
+    if (session_->Http3GoAwayReceived()) {
+      return ERR_QUIC_GOAWAY_REQUEST_CAN_BE_RETRIED;
+    }
+    if (session_->MaybeMapLocalGoingAwayError(ERR_CONNECTION_CLOSED) ==
+        ERR_SESSION_GOING_AWAY) {
+      return ERR_SESSION_GOING_AWAY;
+    }
+  }
+
   int ret = OK;
   if (!can_send_early) {
     ret = session_->WaitForHandshakeConfirmation(
         base::BindOnce(&WebSocketHttp3HandshakeStream::OnHandshakeConfirmed,
                        weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
+    if (ret != OK && ret != ERR_IO_PENDING) {
+      ret = session_->MaybeMapLocalGoingAwayError(ret);
+    }
   }
   return ret;
 }
@@ -99,6 +112,9 @@ int WebSocketHttp3HandshakeStream::InitializeStream(
 void WebSocketHttp3HandshakeStream::OnHandshakeConfirmed(
     CompletionOnceCallback callback,
     int rv) {
+  if (rv != OK && session_) {
+    rv = session_->MaybeMapLocalGoingAwayError(rv);
+  }
   std::move(callback).Run(rv);
 }
 
@@ -118,6 +134,14 @@ int WebSocketHttp3HandshakeStream::SendRequest(
     constexpr int rv = ERR_CONNECTION_CLOSED;
     OnFailure("Connection closed before sending request.", rv, std::nullopt);
     return rv;
+  }
+
+  if (session_->Http3GoAwayReceived()) {
+    return ERR_QUIC_GOAWAY_REQUEST_CAN_BE_RETRIED;
+  }
+  if (session_->MaybeMapLocalGoingAwayError(ERR_CONNECTION_CLOSED) ==
+      ERR_SESSION_GOING_AWAY) {
+    return ERR_SESSION_GOING_AWAY;
   }
 
   http_response_info_ = response;
@@ -250,7 +274,14 @@ int WebSocketHttp3HandshakeStream::GetRemoteEndpoint(IPEndPoint* endpoint) {
     LogMissingSessionAccess("GetRemoteEndpoint");
     return ERR_SOCKET_NOT_CONNECTED;
   }
-  return session_->GetRemoteEndpoint(endpoint);
+  int rv = session_->GetRemoteEndpoint(endpoint);
+  if (rv == ERR_SOCKET_NOT_CONNECTED) {
+    if (session_->Http3GoAwayReceived()) {
+      return ERR_QUIC_GOAWAY_REQUEST_CAN_BE_RETRIED;
+    }
+    return session_->MaybeMapLocalGoingAwayError(rv);
+  }
+  return rv;
 }
 
 // Not reachable for WebSocket streams, but delegate to `Close()` for safety.

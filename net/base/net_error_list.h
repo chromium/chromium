@@ -884,6 +884,11 @@ NET_ERROR(DICTIONARY_LOAD_FAILED, -387)
 // The header of dictionary compressed stream does not match the expected value.
 NET_ERROR(UNEXPECTED_CONTENT_DICTIONARY_HEADER, -388)
 
+// The multiplexed session (HTTP/2 or QUIC) is going away locally (for example,
+// due to a network or certificate/SSL configuration change) before the request
+// was sent, so it is safe to retry on a new connection.
+NET_ERROR(SESSION_GOING_AWAY, -389)
+
 // The cache does not have the requested entry.
 NET_ERROR(CACHE_MISS, -400)
 

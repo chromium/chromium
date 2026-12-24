@@ -351,6 +351,17 @@ bool QuicHttpStream::GetAlternativeService(
   return true;
 }
 
+int QuicHttpStream::GetRemoteEndpoint(IPEndPoint* endpoint) {
+  int rv = MultiplexedHttpStream::GetRemoteEndpoint(endpoint);
+  if (rv == ERR_SOCKET_NOT_CONNECTED) {
+    if (quic_session()->Http3GoAwayReceived()) {
+      return ERR_QUIC_GOAWAY_REQUEST_CAN_BE_RETRIED;
+    }
+    return quic_session()->MaybeMapLocalGoingAwayError(rv);
+  }
+  return rv;
+}
+
 void QuicHttpStream::PopulateNetErrorDetails(NetErrorDetails* details) {
   details->connection_info =
       ConnectionInfoFromQuicVersion(quic_session()->GetQuicVersion());
@@ -552,14 +563,15 @@ int QuicHttpStream::DoRequestStream() {
 int QuicHttpStream::DoRequestStreamComplete(int rv) {
   DCHECK(rv == OK || !stream_);
   if (rv != OK) {
-    session_error_ = rv;
+    session_error_ = quic_session()->MaybeMapLocalGoingAwayError(rv);
     return GetResponseStatus();
   }
 
   stream_ = quic_session()->ReleaseStream();
   DCHECK(stream_);
   if (!stream_->IsOpen()) {
-    session_error_ = ERR_CONNECTION_CLOSED;
+    session_error_ =
+        quic_session()->MaybeMapLocalGoingAwayError(ERR_CONNECTION_CLOSED);
     return GetResponseStatus();
   }
 
@@ -815,13 +827,14 @@ int QuicHttpStream::ComputeResponseStatus() const {
 
   // If `response_info_` is null then the request has not been sent, so return
   // `ERR_QUIC_GOAWAY_REQUEST_CAN_BE_RETRIED` if an HTTP/3 GOAWAY was received,
-  // or `ERR_CONNECTION_CLOSED` otherwise, to permit `HttpNetworkTransaction` to
-  // retry the request.
+  // `ERR_SESSION_GOING_AWAY` if the session went away locally with pre-stream
+  // retries enabled, or `ERR_CONNECTION_CLOSED` otherwise, to permit
+  // `HttpNetworkTransaction` to retry the request.
   if (!response_info_) {
     if (quic_session()->Http3GoAwayReceived()) {
       return ERR_QUIC_GOAWAY_REQUEST_CAN_BE_RETRIED;
     }
-    return ERR_CONNECTION_CLOSED;
+    return quic_session()->MaybeMapLocalGoingAwayError(ERR_CONNECTION_CLOSED);
   }
 
   base::UmaHistogramEnumeration("Net.QuicHttpStream.ResponseStatus",

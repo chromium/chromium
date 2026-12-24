@@ -281,6 +281,29 @@ class SpdySessionTest : public PlatformTest, public WithTaskEnvironment {
                                         net_log_with_source_);
   }
 
+  std::unique_ptr<test::StreamDelegateDoNothing> CreateAndPauseActiveStream(
+      SequencedSocketData& data) {
+    base::WeakPtr<SpdyStream> stream =
+        CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
+                                  test_url_, MEDIUM, NetLogWithSource());
+    auto delegate = std::make_unique<test::StreamDelegateDoNothing>(stream);
+    stream->SetDelegate(delegate.get());
+    quiche::HttpHeaderBlock headers(
+        spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
+    stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
+    data.RunUntilPaused();
+    return delegate;
+  }
+
+  int StartDefaultStreamRequest(
+      SpdyStreamRequest& request,
+      CompletionOnceCallback callback = CompletionOnceCallback()) {
+    return request.StartRequest(
+        SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
+        /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
+        std::move(callback), TRAFFIC_ANNOTATION_FOR_TESTS);
+  }
+
   void StallSessionSend() {
     // Reduce the send window size to 0 to stall.
     while (session_send_window_size() > 0) {
@@ -1380,6 +1403,118 @@ TEST_F(SpdySessionTest, CreateStreamWhenGoingAwayWithoutGoAway) {
   EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
 }
 
+TEST_F(SpdySessionTest, HandleMapsLocalGoingAwayErrorsWithRetryFeature) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRetryPreStreamRequestsOnSessionGoingAway);
+
+  MockRead reads[] = {MockRead(ASYNC, ERR_IO_PENDING, 1),
+                      MockRead(ASYNC, 0, 2)};
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+  CreateNetworkSession();
+  CreateSpdySession();
+
+  SpdySession::Handle handle(session_);
+  std::unique_ptr<test::StreamDelegateDoNothing> delegate =
+      CreateAndPauseActiveStream(data);
+
+  spdy_session_pool_->MakeCurrentSessionsGoingAway(ERR_NETWORK_CHANGED);
+  ASSERT_TRUE(session_->IsGoingAway());
+  EXPECT_TRUE(session_->going_away_locally());
+  EXPECT_TRUE(handle.IsGoingAwayLocally());
+  EXPECT_THAT(handle.MaybeMapLocalGoingAwayError(ERR_FAILED),
+              IsError(ERR_SESSION_GOING_AWAY));
+  EXPECT_THAT(handle.MaybeMapLocalGoingAwayError(ERR_NETWORK_CHANGED),
+              IsError(ERR_SESSION_GOING_AWAY));
+
+  // `SpdySession` itself continues returning `ERR_FAILED` so non-retrying
+  // callers are unaffected.
+  SpdyStreamRequest request_while_going_away;
+  EXPECT_THAT(StartDefaultStreamRequest(request_while_going_away),
+              IsError(ERR_FAILED));
+
+  data.Resume();
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_TRUE(handle.IsGoingAwayLocally());
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_SESSION_GOING_AWAY));
+  IPEndPoint endpoint;
+  EXPECT_THAT(handle.GetRemoteEndpoint(&endpoint),
+              IsError(ERR_SESSION_GOING_AWAY));
+}
+
+TEST_F(SpdySessionTest, LocalGoingAwayDoesNotOverrideErrorGoAway) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRetryPreStreamRequestsOnSessionGoingAway);
+
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(
+      1, spdy::ERROR_CODE_ENHANCE_YOUR_CALM, "Slow down"));
+  MockRead reads[] = {
+      MockRead(ASYNC, ERR_IO_PENDING, 1), CreateMockRead(goaway, 2),
+      MockRead(ASYNC, ERR_IO_PENDING, 3), MockRead(ASYNC, 0, 4)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+  CreateNetworkSession();
+  CreateSpdySession();
+  SpdySession::Handle handle(session_);
+
+  std::unique_ptr<test::StreamDelegateDoNothing> delegate =
+      CreateAndPauseActiveStream(data);
+  data.Resume();
+  data.RunUntilPaused();
+  ASSERT_TRUE(session_->IsGoingAway());
+
+  spdy_session_pool_->MakeCurrentSessionsGoingAway(ERR_NETWORK_CHANGED);
+  EXPECT_FALSE(session_->going_away_locally());
+  EXPECT_FALSE(handle.IsGoingAwayLocally());
+  EXPECT_THAT(handle.MaybeMapLocalGoingAwayError(ERR_FAILED),
+              IsError(ERR_FAILED));
+
+  data.Resume();
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_CONNECTION_CLOSED));
+}
+
+TEST_F(SpdySessionTest, FatalDrainAfterLocalGoingAwayRevokesRetryability) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kRetryPreStreamRequestsOnSessionGoingAway);
+
+  MockRead reads[] = {MockRead(ASYNC, ERR_IO_PENDING, 1),
+                      MockRead(ASYNC, 0, 2)};
+  spdy::SpdySerializedFrame req(spdy_util_.ConstructSpdyGet(
+      base::span<const std::string_view>(), 1, MEDIUM));
+  MockWrite writes[] = {CreateMockWrite(req, 0)};
+  SequencedSocketData data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+  AddSSLSocketData();
+  CreateNetworkSession();
+  CreateSpdySession();
+  SpdySession::Handle handle(session_);
+
+  std::unique_ptr<test::StreamDelegateDoNothing> delegate =
+      CreateAndPauseActiveStream(data);
+
+  spdy_session_pool_->MakeCurrentSessionsGoingAway(ERR_NETWORK_CHANGED);
+  EXPECT_TRUE(session_->going_away_locally());
+
+  session_->CloseSessionOnError(ERR_ABORTED, "Aborted");
+  EXPECT_FALSE(session_->going_away_locally());
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));
+  EXPECT_FALSE(handle.IsGoingAwayLocally());
+  EXPECT_THAT(handle.GetErrorForClosedSession(),
+              IsError(ERR_CONNECTION_CLOSED));
+}
+
 // Local invalidation after a graceful GOAWAY revokes retryability.
 TEST_F(SpdySessionTest, CreateStreamAfterGoAwayThenLocalGoingAway) {
   spdy::SpdySerializedFrame goaway(spdy_util_.ConstructSpdyGoAway(1));
@@ -1393,42 +1528,24 @@ TEST_F(SpdySessionTest, CreateStreamAfterGoAwayThenLocalGoingAway) {
   SequencedSocketData data(reads, writes);
   session_deps_.socket_factory->AddSocketDataProvider(&data);
   AddSSLSocketData();
-
   CreateNetworkSession();
   CreateSpdySession();
 
-  base::WeakPtr<SpdyStream> spdy_stream =
-      CreateStreamSynchronously(SPDY_REQUEST_RESPONSE_STREAM, session_,
-                                test_url_, MEDIUM, NetLogWithSource());
-  test::StreamDelegateDoNothing delegate(spdy_stream);
-  spdy_stream->SetDelegate(&delegate);
-
-  quiche::HttpHeaderBlock headers(
-      spdy_util_.ConstructGetHeaderBlock(kDefaultUrl));
-  spdy_stream->SendRequestHeaders(std::move(headers), NO_MORE_DATA_TO_SEND);
-  data.RunUntilPaused();
-
+  std::unique_ptr<test::StreamDelegateDoNothing> delegate =
+      CreateAndPauseActiveStream(data);
   data.Resume();
   data.RunUntilPaused();
   ASSERT_TRUE(session_->IsGoingAway());
 
   SpdyStreamRequest request_after_goaway;
-  EXPECT_THAT(
-      request_after_goaway.StartRequest(
-          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
-          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
-          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
-      IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
+  EXPECT_THAT(StartDefaultStreamRequest(request_after_goaway),
+              IsError(ERR_HTTP2_SERVER_REFUSED_STREAM));
 
   spdy_session_pool_->MakeCurrentSessionsGoingAway(ERR_NETWORK_CHANGED);
 
   SpdyStreamRequest request_after_local;
-  EXPECT_THAT(
-      request_after_local.StartRequest(
-          SPDY_REQUEST_RESPONSE_STREAM, session_, test_url_,
-          /*can_send_early=*/true, MEDIUM, SocketTag(), NetLogWithSource(),
-          CompletionOnceCallback(), TRAFFIC_ANNOTATION_FOR_TESTS),
-      IsError(ERR_FAILED));
+  EXPECT_THAT(StartDefaultStreamRequest(request_after_local),
+              IsError(ERR_FAILED));
 
   data.Resume();
   EXPECT_TRUE(base::test::RunUntil([&] { return !session_; }));

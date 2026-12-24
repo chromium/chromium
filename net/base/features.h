@@ -1354,6 +1354,22 @@ NET_EXPORT BASE_DECLARE_FEATURE(kCleanupLegacyNetworkAnonymizationKeys);
 NET_EXPORT BASE_DECLARE_FEATURE(kDisableNtlmV1);
 #endif  // !BUILDFLAG(IS_WIN)
 
+// When enabled, pre-stream requests on a locally going-away HTTP/2 or QUIC
+// session fail with `ERR_SESSION_GOING_AWAY` so `HttpNetworkTransaction` can
+// retry them on a fresh connection.
+NET_EXPORT BASE_DECLARE_FEATURE(kRetryPreStreamRequestsOnSessionGoingAway);
+
+// When enabled, `HttpNetworkTransaction` retries requests that fail with
+// `ERR_NETWORK_CHANGED` before any request bytes are sent on the network.
+NET_EXPORT BASE_DECLARE_FEATURE(kRetryBeforeSendingOnNetworkChanged);
+// Delay before retrying a transaction after a pre-send `ERR_NETWORK_CHANGED`.
+NET_EXPORT BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
+                                      kRetryBeforeSendingOnNetworkChangedDelay);
+// Maximum number of retries after a pre-send `ERR_NETWORK_CHANGED`.
+NET_EXPORT BASE_DECLARE_FEATURE_PARAM(
+    size_t,
+    kRetryBeforeSendingOnNetworkChangedMaxRetries);
+
 }  // namespace net::features
 
 #endif  // NET_BASE_FEATURES_H_

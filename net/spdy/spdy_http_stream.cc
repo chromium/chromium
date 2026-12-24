@@ -85,6 +85,9 @@ int SpdyHttpStream::InitializeStream(bool can_send_early,
   if (rv == OK) {
     stream_ = stream_request_.ReleaseStream().get();
     InitializeStreamHelper();
+  } else if (rv != ERR_IO_PENDING) {
+    rv = static_cast<SpdySession::Handle*>(session())
+             ->MaybeMapLocalGoingAwayError(rv);
   }
 
   return rv;
@@ -386,6 +389,11 @@ void SpdyHttpStream::OnTrailers(const quiche::HttpHeaderBlock& trailers) {}
 void SpdyHttpStream::OnClose(int status) {
   DCHECK(stream_);
 
+  if (stream_->stream_id() == 0) {
+    status = static_cast<SpdySession::Handle*>(session())
+                 ->MaybeMapLocalGoingAwayError(status);
+  }
+
   // Cancel any pending reads from the upload data stream.
   if (request_info_ && request_info_->upload_data_stream)
     request_info_->upload_data_stream->Reset();
@@ -440,6 +448,9 @@ void SpdyHttpStream::OnStreamCreated(CompletionOnceCallback callback, int rv) {
   if (rv == OK) {
     stream_ = stream_request_.ReleaseStream().get();
     InitializeStreamHelper();
+  } else {
+    rv = static_cast<SpdySession::Handle*>(session())
+             ->MaybeMapLocalGoingAwayError(rv);
   }
   std::move(callback).Run(rv);
 }
@@ -627,9 +638,12 @@ int SpdyHttpStream::GetRemoteEndpoint(IPEndPoint* endpoint) {
   }
 
   int rv = spdy_session_->GetPeerAddress(endpoint);
-  if (rv == ERR_SOCKET_NOT_CONNECTED &&
-      spdy_session_->ShouldRetryPreStreamRequest()) {
-    return ERR_HTTP2_SERVER_REFUSED_STREAM;
+  if (rv == ERR_SOCKET_NOT_CONNECTED) {
+    if (spdy_session_->ShouldRetryPreStreamRequest()) {
+      return ERR_HTTP2_SERVER_REFUSED_STREAM;
+    }
+    return static_cast<SpdySession::Handle*>(session())
+        ->MaybeMapLocalGoingAwayError(rv);
   }
   return rv;
 }

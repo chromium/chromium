@@ -73,6 +73,34 @@ class NET_EXPORT_PRIVATE HttpNetworkTransaction
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/net/enums.xml:HttpNetworkTransactionTerminalState)
 
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  //
+  // LINT.IfChange(RetryReason)
+  enum class RetryReason {
+    kHttpRequestTimeout = 0,
+    kHttpMisdirectedRequest = 1,
+    kHttp11Required = 2,
+    kSslClientAuthSignatureFailed = 3,
+    kConnectionReset = 4,
+    kConnectionClosed = 5,
+    kConnectionAborted = 6,
+    kSocketNotConnected = 7,
+    kEmptyResponse = 8,
+    kEarlyDataRejected = 9,
+    kWrongVersionOnEarlyData = 10,
+    kHttp2PingFailed = 11,
+    kHttp2ServerRefusedStream = 12,
+    // Entries 13, 14, 15 are removed.
+    kQuicHandshakeFailed = 16,
+    kQuicGoawayRequestCanBeRetried = 17,
+    kQuicProtocolError = 18,
+    kSessionGoingAway = 19,
+    kNetworkChangedBeforeSending = 20,
+    kMaxValue = kNetworkChangedBeforeSending,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/net/enums.xml:HttpNetworkTransactionRetryReason)
+
   static constexpr char kAsyncRetryOnTooManyConnectionErrorsFirstHistogram[] =
       "Net.NetworkTransaction.AsyncRetryOnTooManyConnectionErrors.First";
 
@@ -319,32 +347,18 @@ class NET_EXPORT_PRIVATE HttpNetworkTransaction
   // HTTP2 or QUIC network errors, and no further retries should be attempted.
   bool HasExceededMaxRetries() const;
 
+  // Returns true if `kRetryBeforeSendingOnNetworkChanged` is enabled and the
+  // pre-send `ERR_NETWORK_CHANGED` retry budget has not been exhausted.
+  bool ShouldRetryBeforeSendingOnNetworkChanged() const;
+
+  // Resets the transaction and schedules an asynchronous retry for a pre-send
+  // `ERR_NETWORK_CHANGED` error. Always returns `ERR_IO_PENDING`.
+  int RetryBeforeSendingOnNetworkChanged();
+
   // Increments the number of restarts and returns true if the restart may
   // proceed.
   bool CheckMaxRestarts();
 
-  // These values are persisted to logs. Entries should not be renumbered and
-  // numeric values should never be reused.
-  enum class RetryReason {
-    kHttpRequestTimeout = 0,
-    kHttpMisdirectedRequest = 1,
-    kHttp11Required = 2,
-    kSslClientAuthSignatureFailed = 3,
-    kConnectionReset = 4,
-    kConnectionClosed = 5,
-    kConnectionAborted = 6,
-    kSocketNotConnected = 7,
-    kEmptyResponse = 8,
-    kEarlyDataRejected = 9,
-    kWrongVersionOnEarlyData = 10,
-    kHttp2PingFailed = 11,
-    kHttp2ServerRefusedStream = 12,
-    // Entries 13, 14, 15 are removed.
-    kQuicHandshakeFailed = 16,
-    kQuicGoawayRequestCanBeRetried = 17,
-    kQuicProtocolError = 18,
-    kMaxValue = kQuicProtocolError,
-  };
   static std::optional<RetryReason> GetRetryReasonForIOError(int error);
 
   // Returns the suffix of the TimeBeforeRetry histograms for `retry_reason`.
@@ -626,6 +640,10 @@ class NET_EXPORT_PRIVATE HttpNetworkTransaction
   // If this count reaches kMaxRetryAttemptsOnConnectionErrors, we crash via
   // NOTREACHED() as it indicates a potential infinite retry loop.
   size_t retry_attempts_on_connection_errors_ = 0;
+
+  // Number of retries made for pre-send `ERR_NETWORK_CHANGED` errors when
+  // `kRetryBeforeSendingOnNetworkChanged` is enabled.
+  size_t retry_attempts_on_network_changed_ = 0;
 
   // The initial connection error encountered by this transaction. Stored on the
   // first retry attempt.

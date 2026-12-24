@@ -507,15 +507,21 @@ void SpdySessionPool::CloseAllSessions() {
 
 void SpdySessionPool::MakeCurrentSessionsGoingAway(Error error) {
   WeakSessionList current_sessions = GetCurrentSessions();
+  // Mark all current sessions unavailable before invoking any stream-failure
+  // callbacks so synchronous callers cannot re-pool onto a sibling session.
   for (base::WeakPtr<SpdySession>& session : current_sessions) {
     if (!session) {
       continue;
     }
-
-    session->MakeUnavailable(error);
+    session->MarkGoingAwayLocally(error);
+    DCHECK(!IsSessionAvailable(session));
+  }
+  for (base::WeakPtr<SpdySession>& session : current_sessions) {
+    if (!session) {
+      continue;
+    }
     session->StartGoingAway(kLastStreamId, error);
     session->MaybeFinishGoingAway();
-    DCHECK(!IsSessionAvailable(session));
   }
 }
 
@@ -565,6 +571,7 @@ void SpdySessionPool::OnSSLConfigChanged(
 void SpdySessionPool::OnSSLConfigForServersChanged(
     const base::flat_set<HostPortPair>& servers) {
   WeakSessionList current_sessions = GetCurrentSessions();
+  WeakSessionList matching_sessions;
   for (base::WeakPtr<SpdySession>& session : current_sessions) {
     bool session_matches = false;
     if (!session) {
@@ -588,15 +595,22 @@ void SpdySessionPool::OnSSLConfigForServersChanged(
     }
 
     if (session_matches) {
-      session->MakeUnavailable(ERR_NETWORK_CHANGED);
-      // Note this call preserves active streams but fails any streams that are
-      // waiting on a stream ID.
-      // TODO(crbug.com/40768859): This is not ideal, but SpdySession
-      // does not have a state that supports this.
-      session->StartGoingAway(kLastStreamId, ERR_NETWORK_CHANGED);
-      session->MaybeFinishGoingAway();
+      session->MarkGoingAwayLocally(ERR_NETWORK_CHANGED);
       DCHECK(!IsSessionAvailable(session));
+      matching_sessions.push_back(session);
     }
+  }
+
+  for (base::WeakPtr<SpdySession>& session : matching_sessions) {
+    if (!session) {
+      continue;
+    }
+    // Note this call preserves active streams but fails any streams that are
+    // waiting on a stream ID.
+    // TODO(crbug.com/40768859): This is not ideal, but SpdySession
+    // does not have a state that supports this.
+    session->StartGoingAway(kLastStreamId, ERR_NETWORK_CHANGED);
+    session->MaybeFinishGoingAway();
   }
 }
 

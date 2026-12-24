@@ -30805,6 +30805,291 @@ TEST_P(HttpNetworkTransactionTest,
       1);
 }
 
+namespace {
+
+HttpRequestInfo MakeTestGetRequest(
+    std::string_view url = "http://www.example.org/") {
+  HttpRequestInfo request;
+  request.method = "GET";
+  request.url = GURL(url);
+  request.traffic_annotation =
+      MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
+  return request;
+}
+
+struct SimpleOkHttp11SocketData {
+  explicit SimpleOkHttp11SocketData(IoMode mode = ASYNC)
+      : writes(std::to_array<MockWrite>(
+            {MockWrite(mode,
+                       "GET / HTTP/1.1\r\n"
+                       "Host: www.example.org\r\n"
+                       "Connection: keep-alive\r\n\r\n")})),
+        reads(std::to_array<MockRead>(
+            {MockRead(mode, "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n"),
+             MockRead(mode, "hello")})),
+        provider(reads, writes) {
+    if (mode == SYNCHRONOUS) {
+      provider.set_connect_data(MockConnect(SYNCHRONOUS, OK));
+    }
+  }
+
+  std::array<MockWrite, 1> writes;
+  std::array<MockRead, 2> reads;
+  StaticSocketDataProvider provider;
+};
+
+struct NetworkChangedConnectData : public StaticSocketDataProvider {
+  explicit NetworkChangedConnectData(IoMode mode = ASYNC) {
+    set_connect_data(MockConnect(mode, ERR_NETWORK_CHANGED));
+  }
+};
+
+}  // namespace
+
+TEST_P(HttpNetworkTransactionTest,
+       RetryBeforeSendingOnNetworkChangedDuringConnect) {
+  AddScopedFeatureList().InitAndEnableFeature(
+      features::kRetryBeforeSendingOnNetworkChanged);
+
+  // Synchronous failure + default 0ms delay must still post asynchronously.
+  NetworkChangedConnectData data1(SYNCHRONOUS);
+  SimpleOkHttp11SocketData data2(SYNCHRONOUS);
+  session_deps_.socket_factory->AddSocketDataProvider(&data1);
+  session_deps_.socket_factory->AddSocketDataProvider(&data2.provider);
+
+  std::unique_ptr<HttpNetworkSession> session = CreateSession(&session_deps_);
+  HttpRequestInfo request = MakeTestGetRequest();
+  TestCompletionCallback callback;
+  auto trans =
+      std::make_unique<HttpNetworkTransaction>(DEFAULT_PRIORITY, session.get());
+  ASSERT_THAT(trans->Start(&request, callback.callback(), NetLogWithSource()),
+              IsError(ERR_IO_PENDING));
+  EXPECT_FALSE(callback.have_result());
+  ASSERT_THAT(callback.WaitForResult(), IsOk());
+
+  std::string response_data;
+  ASSERT_THAT(ReadTransaction(trans.get(), &response_data), IsOk());
+  EXPECT_EQ("hello", response_data);
+  trans.reset();
+
+  histogram_tester_.ExpectUniqueSample(
+      "Net.NetworkTransaction.RetryReason",
+      HttpNetworkTransaction::RetryReason::kNetworkChangedBeforeSending, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "Net.NetworkTransaction.RetryReason.Unknown",
+      HttpNetworkTransaction::RetryReason::kNetworkChangedBeforeSending, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "Net.NetworkTransaction.TerminalState",
+      HttpNetworkTransaction::TerminalState::kSuccess, 1);
+  // First-attempt stream request histograms must not be double-recorded.
+  histogram_tester_.ExpectTotalCount(
+      "Net.NetworkTransaction.StreamRequestCompleteTime4.Failure", 1);
+  histogram_tester_.ExpectTotalCount(
+      "Net.NetworkTransaction.StreamRequestCompleteTime4.Success", 0);
+}
+
+TEST_P(HttpNetworkTransactionTest,
+       RetryBeforeSendingOnNetworkChangedWithDelay) {
+  AddScopedFeatureList().InitAndEnableFeatureWithParameters(
+      features::kRetryBeforeSendingOnNetworkChanged,
+      {{features::kRetryBeforeSendingOnNetworkChangedDelay.name, "100ms"}});
+
+  NetworkChangedConnectData data1;
+  SimpleOkHttp11SocketData data2;
+  session_deps_.socket_factory->AddSocketDataProvider(&data1);
+  session_deps_.socket_factory->AddSocketDataProvider(&data2.provider);
+
+  std::unique_ptr<HttpNetworkSession> session = CreateSession(&session_deps_);
+  HttpRequestInfo request = MakeTestGetRequest();
+  TestCompletionCallback callback;
+  auto trans =
+      std::make_unique<HttpNetworkTransaction>(DEFAULT_PRIORITY, session.get());
+  EXPECT_THAT(trans->Start(&request, callback.callback(), NetLogWithSource()),
+              IsError(ERR_IO_PENDING));
+
+  // Retry has not fired before the delay elapses.
+  FastForwardBy(base::Milliseconds(50));
+  EXPECT_FALSE(callback.have_result());
+
+  FastForwardBy(base::Milliseconds(50));
+  ASSERT_THAT(callback.WaitForResult(), IsOk());
+
+  std::string response_data;
+  ASSERT_THAT(ReadTransaction(trans.get(), &response_data), IsOk());
+  EXPECT_EQ("hello", response_data);
+  trans.reset();
+
+  histogram_tester_.ExpectUniqueSample(
+      "Net.NetworkTransaction.RetryReason",
+      HttpNetworkTransaction::RetryReason::kNetworkChangedBeforeSending, 1);
+}
+
+TEST_P(HttpNetworkTransactionTest,
+       RetryBeforeSendingOnNetworkChangedExhaustsMaxRetries) {
+  AddScopedFeatureList().InitAndEnableFeature(
+      features::kRetryBeforeSendingOnNetworkChanged);
+
+  NetworkChangedConnectData data1;
+  NetworkChangedConnectData data2;
+  session_deps_.socket_factory->AddSocketDataProvider(&data1);
+  session_deps_.socket_factory->AddSocketDataProvider(&data2);
+
+  std::unique_ptr<HttpNetworkSession> session = CreateSession(&session_deps_);
+  HttpRequestInfo request = MakeTestGetRequest();
+  TestCompletionCallback callback;
+  auto trans =
+      std::make_unique<HttpNetworkTransaction>(DEFAULT_PRIORITY, session.get());
+  EXPECT_THAT(callback.GetResult(trans->Start(&request, callback.callback(),
+                                              NetLogWithSource())),
+              IsError(ERR_NETWORK_CHANGED));
+  trans.reset();
+
+  histogram_tester_.ExpectUniqueSample(
+      "Net.NetworkTransaction.RetryReason",
+      HttpNetworkTransaction::RetryReason::kNetworkChangedBeforeSending, 1);
+  histogram_tester_.ExpectUniqueSample("Net.NetworkTransaction.TerminalState",
+                                       HttpNetworkTransaction::TerminalState::
+                                           kNetworkChangedBeforeSendingRequest,
+                                       1);
+}
+
+TEST_P(HttpNetworkTransactionTest, NoRetryAfterSendingOnNetworkChanged) {
+  AddScopedFeatureList().InitAndEnableFeature(
+      features::kRetryBeforeSendingOnNetworkChanged);
+
+  MockWrite writes[] = {
+      MockWrite("GET / HTTP/1.1\r\n"
+                "Host: www.example.org\r\n"
+                "Connection: keep-alive\r\n\r\n")};
+  MockRead reads[] = {MockRead(ASYNC, ERR_NETWORK_CHANGED)};
+  StaticSocketDataProvider data(reads, writes);
+  session_deps_.socket_factory->AddSocketDataProvider(&data);
+
+  std::unique_ptr<HttpNetworkSession> session = CreateSession(&session_deps_);
+  HttpRequestInfo request = MakeTestGetRequest();
+  TestCompletionCallback callback;
+  auto trans =
+      std::make_unique<HttpNetworkTransaction>(DEFAULT_PRIORITY, session.get());
+  EXPECT_THAT(callback.GetResult(trans->Start(&request, callback.callback(),
+                                              NetLogWithSource())),
+              IsError(ERR_NETWORK_CHANGED));
+  trans.reset();
+
+  histogram_tester_.ExpectTotalCount("Net.NetworkTransaction.RetryReason", 0);
+  histogram_tester_.ExpectUniqueSample(
+      "Net.NetworkTransaction.TerminalState",
+      HttpNetworkTransaction::TerminalState::kNetworkChangedAfterSendingRequest,
+      1);
+}
+
+TEST_P(HttpNetworkTransactionTest, NoRetryBeforeSendingOnNetworkChangedGuards) {
+  struct TestCase {
+    bool enable_feature;
+    handles::NetworkHandle target_network;
+    bool ignore_ip_address_changes;
+  };
+  constexpr TestCase kCases[] = {
+      {/*enable_feature=*/false, handles::kInvalidNetworkHandle, false},
+      {/*enable_feature=*/true, /*target_network=*/123, false},
+      {/*enable_feature=*/true, handles::kInvalidNetworkHandle, true},
+  };
+
+  for (const TestCase& tc : kCases) {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatureState(
+        features::kRetryBeforeSendingOnNetworkChanged, tc.enable_feature);
+
+    NetworkChangedConnectData data;
+    session_deps_.socket_factory->AddSocketDataProvider(&data);
+    session_deps_.ignore_ip_address_changes = tc.ignore_ip_address_changes;
+
+    std::unique_ptr<HttpNetworkSession> session = CreateSession(&session_deps_);
+    HttpRequestInfo request = MakeTestGetRequest();
+    request.target_network = tc.target_network;
+
+    TestCompletionCallback callback;
+    auto trans = std::make_unique<HttpNetworkTransaction>(DEFAULT_PRIORITY,
+                                                          session.get());
+    EXPECT_THAT(callback.GetResult(trans->Start(&request, callback.callback(),
+                                                NetLogWithSource())),
+                IsError(ERR_NETWORK_CHANGED));
+    trans.reset();
+  }
+  session_deps_.ignore_ip_address_changes = false;
+
+  histogram_tester_.ExpectTotalCount("Net.NetworkTransaction.RetryReason", 0);
+  histogram_tester_.ExpectUniqueSample("Net.NetworkTransaction.TerminalState",
+                                       HttpNetworkTransaction::TerminalState::
+                                           kNetworkChangedBeforeSendingRequest,
+                                       std::size(kCases));
+}
+
+TEST_P(HttpNetworkTransactionTest, RetryReasonRecordedByProtocolForHttpsH1) {
+  MockWrite writes1[] = {
+      MockWrite("GET /1 HTTP/1.1\r\n"
+                "Host: www.example.org\r\n"
+                "Connection: keep-alive\r\n\r\n"),
+      MockWrite("GET /2 HTTP/1.1\r\n"
+                "Host: www.example.org\r\n"
+                "Connection: keep-alive\r\n\r\n"),
+  };
+  MockRead reads1[] = {
+      MockRead("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n"),
+      MockRead("ok"),
+      MockRead(ASYNC, ERR_CONNECTION_CLOSED),
+  };
+  StaticSocketDataProvider data1(reads1, writes1);
+  MockWrite writes2[] = {
+      MockWrite("GET /2 HTTP/1.1\r\n"
+                "Host: www.example.org\r\n"
+                "Connection: keep-alive\r\n\r\n"),
+  };
+  MockRead reads2[] = {
+      MockRead("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n"),
+      MockRead("retry"),
+  };
+  StaticSocketDataProvider data2(reads2, writes2);
+  session_deps_.socket_factory->AddSocketDataProvider(&data1);
+  session_deps_.socket_factory->AddSocketDataProvider(&data2);
+
+  SSLSocketDataProvider ssl1(ASYNC, OK);
+  ssl1.next_proto = NextProto::kProtoHTTP11;
+  SSLSocketDataProvider ssl2(ASYNC, OK);
+  ssl2.next_proto = NextProto::kProtoHTTP11;
+  session_deps_.socket_factory->AddSSLSocketDataProvider(&ssl1);
+  session_deps_.socket_factory->AddSSLSocketDataProvider(&ssl2);
+
+  std::unique_ptr<HttpNetworkSession> session = CreateSession(&session_deps_);
+
+  for (const auto& [url, expected_body] :
+       std::initializer_list<std::pair<std::string_view, std::string_view>>{
+           {"https://www.example.org/1", "ok"},
+           {"https://www.example.org/2", "retry"}}) {
+    HttpRequestInfo request = MakeTestGetRequest(url);
+    TestCompletionCallback callback;
+    HttpNetworkTransaction trans(DEFAULT_PRIORITY, session.get());
+    ASSERT_THAT(callback.GetResult(trans.Start(&request, callback.callback(),
+                                               NetLogWithSource())),
+                IsOk());
+    std::string body;
+    ASSERT_THAT(ReadTransaction(&trans, &body), IsOk());
+    EXPECT_EQ(expected_body, body);
+  }
+
+  histogram_tester_.ExpectUniqueSample(
+      "Net.NetworkTransaction.RetryReason",
+      HttpNetworkTransaction::RetryReason::kConnectionClosed, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "Net.NetworkTransaction.RetryReason.H1",
+      HttpNetworkTransaction::RetryReason::kConnectionClosed, 1);
+  histogram_tester_.ExpectTotalCount("Net.NetworkTransaction.RetryReason.H2",
+                                     0);
+  histogram_tester_.ExpectTotalCount("Net.NetworkTransaction.RetryReason.H3",
+                                     0);
+  histogram_tester_.ExpectTotalCount(
+      "Net.NetworkTransaction.RetryReason.Unknown", 0);
+}
+
 TEST_P(HttpNetworkTransactionTest, TerminalStateOtherErrorAfterSendingRequest) {
   MockWrite writes[] = {
       MockWrite("GET / HTTP/1.1\r\n"

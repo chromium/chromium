@@ -1050,6 +1050,8 @@ historical analysis. -->
   <int value="6" label="CantConditionalize"/>
 </enum>
 
+<!-- LINT.IfChange(HttpNetworkTransactionRetryReason) -->
+
 <enum name="HttpNetworkTransactionRetryReason">
   <int value="0" label="HttpRequestTimeout"/>
   <int value="1" label="HttpMisdirectedRequest"/>
@@ -1070,7 +1072,11 @@ historical analysis. -->
   <int value="16" label="QuicHandshakeFailed"/>
   <int value="17" label="QuicGoawayRequestCanBeRetried"/>
   <int value="18" label="QuicProtocolError"/>
+  <int value="19" label="SessionGoingAway"/>
+  <int value="20" label="NetworkChangedBeforeSending"/>
 </enum>
+
+<!-- LINT.ThenChange(//net/http/http_network_transaction.h:RetryReason) -->
 
 <!-- LINT.IfChange(HttpNetworkTransactionTerminalState) -->
 
