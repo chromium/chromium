@@ -248,6 +248,7 @@ source_set("unit_tests") {
     "history_menu_bridge_unittest.mm",
     "history_menu_cocoa_controller_unittest.mm",
     "history_overlay_controller_unittest.mm",
+    "l10n_util_unittest.mm",
     "main_menu_builder_unittest.mm",
     "profiles/profile_menu_controller_unittest.mm",
     "renderer_context_menu/render_view_context_menu_mac_unittest.mm",
