@@ -29,11 +29,12 @@ constexpr int kTabHandleResId = 1;
 constexpr int kTabOutlineResId = 2;
 constexpr int kFocusRingResId = 3;
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateJavaSceneLayer(JNIEnv* env) {
+jni_zero::ScopedJavaLocalRef<JSceneLayer> CreateJavaSceneLayer(JNIEnv* env) {
   jni_zero::ScopedJavaLocalRef<jclass> clazz = jni_zero::GetClass(
       env, "org.chromium.chrome.browser.layouts.scene_layer.SceneLayer");
-  return jni_zero::ScopedJavaLocalRef<jobject>::Adopt(
-      env, env->AllocObject(clazz.obj()));
+  // `AllocObject` returns an untyped `jobject` for `SceneLayer`.
+  return jni_zero::AdoptRef(env, env->AllocObject(clazz.obj()))
+      .As<JSceneLayer>();
 }
 
 }  // namespace
@@ -60,7 +61,7 @@ class TabStripSceneLayerTest : public testing::Test {
 
   FakeResourceManager fake_resource_manager_;
   std::unique_ptr<LayerTitleCache> layer_title_cache_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_scene_layer_;
+  jni_zero::ScopedJavaGlobalRef<JSceneLayer> java_scene_layer_;
   std::unique_ptr<TabStripSceneLayer> scene_layer_;
 };
 
@@ -229,7 +230,7 @@ TEST_F(TabStripSceneLayerTest, UnshownTabAndGroupResourcesSkippedSafely) {
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   layer_title_cache_ = std::make_unique<LayerTitleCache>(
-      env, jni_zero::JavaRef<jobject>(), /*fade_width=*/10,
+      env, /*obj=*/nullptr, /*fade_width=*/10,
       /*icon_start_padding=*/2, /*icon_end_padding=*/2,
       /*spinner_resource_id=*/0, /*spinner_incognito_resource_id=*/0,
       /*bubble_inner_dimension=*/6, /*bubble_outer_dimension=*/10,

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/android/omnibox/composebox_query_controller_bridge.h"
 
+#include <stdint.h>
+
 #include <memory>
 #include <optional>
 #include <utility>
@@ -138,9 +140,10 @@ IdentityState GetIdentityState(Profile* profile) {
 }  // namespace
 
 static jni_zero::JniUniquePtr<ComposeboxQueryControllerBridge>
-JNI_ComposeboxQueryControllerBridge_Init(jni_zero::JavaRef<jobject> java_obj,
-                                         Profile* profile,
-                                         content::WebContents* web_contents) {
+JNI_ComposeboxQueryControllerBridge_Init(
+    jni_zero::JavaRef<JComposeboxQueryControllerBridge> java_obj,
+    Profile* profile,
+    content::WebContents* web_contents) {
   auto* aim_service = AimEligibilityServiceFactory::GetForProfile(profile);
   if (!aim_service || !aim_service->IsAimEligible()) {
     return nullptr;
@@ -158,7 +161,7 @@ JNI_ComposeboxQueryControllerBridge_Init(jni_zero::JavaRef<jobject> java_obj,
 }
 
 ComposeboxQueryControllerBridge::ComposeboxQueryControllerBridge(
-    jni_zero::JavaRef<jobject> java_obj,
+    jni_zero::JavaRef<JComposeboxQueryControllerBridge> java_obj,
     Profile* profile,
     content::WebContents* web_contents)
     : profile_{profile},
@@ -316,7 +319,7 @@ std::string ComposeboxQueryControllerBridge::AddFile(
     JNIEnv* env,
     const std::string& file_name,
     const std::string& file_type,
-    jni_zero::JavaRef<jbyteArray> file_data) {
+    jni_zero::JavaRef<JArray<int8_t>> file_data) {
   std::optional<lens::ImageEncodingOptions> image_options;
   if (file_type.find("image") != std::string::npos) {
     image_options = lens::ImageEncodingOptions{.max_size = 1500000,
@@ -672,9 +675,9 @@ void ComposeboxQueryControllerBridge::NotifyJavaContextUploadStatusChanged(
     contextual_search::ContextUploadStatus context_upload_status,
     contextual_search::ContextUploadErrorType error_type) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ComposeboxQueryControllerBridge_onContextUploadStatusChanged(
-      env, java_obj_, context_token.ToString(),
-      static_cast<int>(context_upload_status), static_cast<int>(error_type));
+  java_obj_->onContextUploadStatusChanged(
+      env, context_token.ToString(), static_cast<int>(context_upload_status),
+      static_cast<int>(error_type));
 }
 
 void ComposeboxQueryControllerBridge::OnControllerDestroyed() {
@@ -837,19 +840,16 @@ void ComposeboxQueryControllerBridge::OnInputStateChanged(
   }
 
   base::TimeTicks start_time = base::TimeTicks::Now();
-  jni_zero::ScopedJavaLocalRef<jobject> j_input_state =
-      contextual_search::Java_InputState_Constructor(
-          env, state.hint_text, state.allowed_input_types,
-          state.disabled_input_types, state.max_total_inputs,
-          state.max_inputs_by_type, input_type_configs, state.active_tool,
-          state.allowed_tools, state.disabled_tools,
-          state.image_gen_upload_active, tool_configs, tools_section_config,
-          state.active_model, state.GetDefaultModel(), state.allowed_models,
-          state.disabled_models, model_configs, model_section_config,
-          state.will_fulfill_in_aim);
+  jni_zero::ScopedJavaLocalRef<JInputState> j_input_state = InputStateJni::New(
+      env, state.hint_text, state.allowed_input_types,
+      state.disabled_input_types, state.max_total_inputs,
+      state.max_inputs_by_type, input_type_configs, state.active_tool,
+      state.allowed_tools, state.disabled_tools, state.image_gen_upload_active,
+      tool_configs, tools_section_config, state.active_model,
+      state.GetDefaultModel(), state.allowed_models, state.disabled_models,
+      model_configs, model_section_config, state.will_fulfill_in_aim);
 
-  Java_ComposeboxQueryControllerBridge_onInputStateChanged(env, java_obj_,
-                                                           j_input_state);
+  java_obj_->onInputStateChanged(env, j_input_state);
   base::UmaHistogramTimes(
       "Android.ComposeboxQueryController.OnInputStateChangedDuration",
       base::TimeTicks::Now() - start_time);
@@ -882,15 +882,12 @@ void ComposeboxQueryControllerBridge::UpdateSuggestedTabContext(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<jni_zero::ScopedJavaLocalRef<JSuggestedTabInfo>> j_suggested_tabs;
   if (suggested_tab) {
-    j_suggested_tabs.push_back(
-        contextual_tasks::Java_SuggestedTabInfo_Constructor(
-            env, suggested_tab->tab_id, suggested_tab->title,
-            suggested_tab->url,
-            suggested_tab->last_active.since_origin().InMilliseconds()));
+    j_suggested_tabs.push_back(SuggestedTabInfoJni::New(
+        env, suggested_tab->tab_id, suggested_tab->title, suggested_tab->url,
+        suggested_tab->last_active.since_origin().InMilliseconds()));
   }
 
-  Java_ComposeboxQueryControllerBridge_onSuggestedTabsUpdated(env, java_obj_,
-                                                              j_suggested_tabs);
+  java_obj_->onSuggestedTabsUpdated(env, j_suggested_tabs);
 }
 
 void ComposeboxQueryControllerBridge::OnTaskChanged() {
@@ -943,7 +940,7 @@ ComposeboxQueryControllerBridge::CreateForTesting(
   CHECK_IS_TEST();
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return std::make_unique<ComposeboxQueryControllerBridge>(
-      Java_ComposeboxQueryControllerBridge_Constructor(env),  // IN-TEST
+      ComposeboxQueryControllerBridgeJni::New(env),  // IN-TEST
       profile, web_contents);
 }
 

@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "chrome/android/chrome_jni_headers/ContextualSearchSceneLayer_shared_jni.h"
 #include "chrome/browser/bitmap_fetcher/bitmap_fetcher.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -38,7 +39,9 @@ class ContextualSearchLayer;
 class ContextualSearchSceneLayer : public SceneLayer,
                                    public BitmapFetcherDelegate {
  public:
-  ContextualSearchSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
+  ContextualSearchSceneLayer(
+      JNIEnv* env,
+      jni_zero::JavaRef<JContextualSearchSceneLayer> jobj);
 
   ContextualSearchSceneLayer(const ContextualSearchSceneLayer&) = delete;
   ContextualSearchSceneLayer& operator=(const ContextualSearchSceneLayer&) =

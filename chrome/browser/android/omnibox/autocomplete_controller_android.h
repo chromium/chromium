@@ -14,6 +14,7 @@
 #include "base/no_destructor.h"
 #include "chrome/browser/android/omnibox/composebox_query_controller_bridge.h"
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
+#include "chrome/browser/ui/android/omnibox/jni_headers/AutocompleteController_shared_jni.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/autocomplete_input.h"
@@ -62,8 +63,9 @@ class AutocompleteControllerAndroid : public AutocompleteController::Observer,
       content::WebContents* web_contents,
       const GURL& current_url,
       ::metrics::OmniboxEventProto::PageClassification page_classification);
-  jni_zero::ScopedJavaLocalRef<jobject> Classify(JNIEnv* env,
-                                                 const std::u16string& text);
+  jni_zero::ScopedJavaLocalRef<JAutocompleteMatch> Classify(
+      JNIEnv* env,
+      const std::u16string& text);
   void OnOmniboxFocused(
       content::WebContents* web_contents,
       const std::u16string& omnibox_text,
@@ -124,10 +126,10 @@ class AutocompleteControllerAndroid : public AutocompleteController::Observer,
   // corresponding TemplateURL. This handles text splitting (extracting the
   // first word) and checks if it matches a valid, active keyword.
   // Returns nullptr if no valid keyword is found.
-  jni_zero::ScopedJavaLocalRef<jobject> GetTemplateUrlForText(
+  jni_zero::ScopedJavaLocalRef<JTemplateUrl> GetTemplateUrlForText(
       const std::u16string& text);
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const;
+  jni_zero::ScopedJavaLocalRef<JAutocompleteController> GetJavaObject() const;
 
   template <typename T>
   T* SetAutocompleteControllerForTesting(
@@ -196,7 +198,7 @@ class AutocompleteControllerAndroid : public AutocompleteController::Observer,
   // Destruction of Profile triggers destruction of both
   // C++ AutocompleteControllerAndroid and Java AutocompleteController objects.
   // Guaranteed to be non-null.
-  const jni_zero::ScopedJavaGlobalRef<jobject> java_controller_;
+  const jni_zero::ScopedJavaGlobalRef<JAutocompleteController> java_controller_;
 
   // AutocompleteController associated with this client. As this is directly
   // associated with the |provider_client_| and indirectly with |profile_|

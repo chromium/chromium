@@ -19,7 +19,7 @@ namespace android {
 
 EdgeToEdgeTopScalpSceneLayer::EdgeToEdgeTopScalpSceneLayer(
     JNIEnv* env,
-    JavaRef<jobject> jobj)
+    JavaRef<JSceneLayer> jobj)
     : SceneLayer(env, jobj),
       view_container_(cc::slim::Layer::Create()),
       view_layer_(cc::slim::SolidColorLayer::Create()) {
@@ -78,9 +78,13 @@ bool EdgeToEdgeTopScalpSceneLayer::ShouldShowBackground() {
 }
 
 static jni_zero::JniRawPtr<EdgeToEdgeTopScalpSceneLayer>
-JNI_EdgeToEdgeTopScalpSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
+JNI_EdgeToEdgeTopScalpSceneLayer_Init(
+    JNIEnv* env,
+    JavaRef<JEdgeToEdgeTopScalpSceneLayer> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
-  return jni_zero::MakeRaw(new EdgeToEdgeTopScalpSceneLayer(env, jobj));
+  // `EdgeToEdgeTopScalpSceneLayer` extends `SceneLayer`; JNI mirrors are flat.
+  return jni_zero::MakeRaw(
+      new EdgeToEdgeTopScalpSceneLayer(env, jobj.As<JSceneLayer>()));
 }
 
 }  // namespace android

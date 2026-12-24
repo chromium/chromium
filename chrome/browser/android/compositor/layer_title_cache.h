@@ -35,10 +35,11 @@ class DecorationIconTitle;
 // the Java class.
 class LayerTitleCache {
  public:
-  static LayerTitleCache* FromJavaObject(jni_zero::JavaRef<jobject> jobj);
+  static LayerTitleCache* FromJavaObject(
+      jni_zero::JavaRef<JLayerTitleCache> jobj);
 
   LayerTitleCache(JNIEnv* env,
-                  jni_zero::JavaRef<jobject> obj,
+                  jni_zero::JavaRef<JLayerTitleCache> obj,
                   int32_t fade_width,
                   int32_t icon_start_padding,
                   int32_t icon_end_padding,

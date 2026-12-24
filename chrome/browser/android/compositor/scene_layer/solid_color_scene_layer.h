@@ -14,7 +14,7 @@ namespace android {
 // A SceneLayer to render a solid color.
 class SolidColorSceneLayer : public SceneLayer {
  public:
-  SolidColorSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
+  SolidColorSceneLayer(JNIEnv* env, jni_zero::JavaRef<JSceneLayer> jobj);
   ~SolidColorSceneLayer() override;
 
   SolidColorSceneLayer(const SolidColorSceneLayer&) = delete;

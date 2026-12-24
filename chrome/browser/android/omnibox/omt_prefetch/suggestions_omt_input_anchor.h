@@ -6,10 +6,11 @@
 #define CHROME_BROWSER_ANDROID_OMNIBOX_OMT_PREFETCH_SUGGESTIONS_OMT_INPUT_ANCHOR_H_
 
 #include <android/input.h>
-#include <jni.h>
+#include <stdint.h>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr_exclusion.h"
+#include "chrome/browser/ui/android/omnibox/jni_headers/SuggestionsOmtInputAnchor_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 struct AInputReceiver;
@@ -38,11 +39,11 @@ struct ScopedSurfaceControl {
 // and enable multi-window support.
 struct OmtInputReceiverState {
   // Global reference to the Java InputTransferToken of the overlay SurfaceView.
-  jni_zero::ScopedJavaGlobalRef<jobject> overlay_token;
+  jni_zero::ScopedJavaGlobalRef<JInputTransferToken> overlay_token;
   // Global reference to the Java InputTransferToken of the main Chrome window.
-  jni_zero::ScopedJavaGlobalRef<jobject> main_window_token;
+  jni_zero::ScopedJavaGlobalRef<JInputTransferToken> main_window_token;
   // Global reference to a Java Runnable invoked when touch transfer succeeds.
-  jni_zero::ScopedJavaGlobalRef<jobject> transfer_callback;
+  jni_zero::ScopedJavaGlobalRef<JRunnable> transfer_callback;
   // Callback invoked when a hover event is detected on the overlay surface.
   base::RepeatingClosure hover_callback;
 

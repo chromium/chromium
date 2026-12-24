@@ -12,7 +12,7 @@
 namespace android {
 
 SolidColorSceneLayer::SolidColorSceneLayer(JNIEnv* env,
-                                           jni_zero::JavaRef<jobject> jobj)
+                                           jni_zero::JavaRef<JSceneLayer> jobj)
     : SceneLayer(env, jobj), background_color_(SK_ColorWHITE) {}
 
 SolidColorSceneLayer::~SolidColorSceneLayer() = default;
@@ -31,9 +31,11 @@ void SolidColorSceneLayer::SetBackgroundColor(int32_t background_color) {
 
 static jni_zero::JniRawPtr<SolidColorSceneLayer> JNI_SolidColorSceneLayer_Init(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jobj) {
+    jni_zero::JavaRef<JSolidColorSceneLayer> jobj) {
   // This binds to the Java jobject and gives it ownership.
-  return jni_zero::MakeRaw(new SolidColorSceneLayer(env, jobj));
+  // `SolidColorSceneLayer` extends `SceneLayer`; JNI mirrors are flat.
+  return jni_zero::MakeRaw(
+      new SolidColorSceneLayer(env, jobj.As<JSceneLayer>()));
 }
 
 }  // namespace android

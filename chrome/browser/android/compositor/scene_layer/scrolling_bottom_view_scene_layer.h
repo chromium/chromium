@@ -25,7 +25,8 @@ namespace android {
 
 class ScrollingBottomViewSceneLayer : public SceneLayer {
  public:
-  ScrollingBottomViewSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
+  ScrollingBottomViewSceneLayer(JNIEnv* env,
+                                jni_zero::JavaRef<JSceneLayer> jobj);
 
   ScrollingBottomViewSceneLayer(const ScrollingBottomViewSceneLayer&) = delete;
   ScrollingBottomViewSceneLayer& operator=(

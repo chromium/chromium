@@ -45,10 +45,11 @@ class TabContentManager : public thumbnail::ThumbnailCacheObserver {
  public:
   using BitmapCallback = base::OnceCallback<void(SkBitmap)>;
 
-  static TabContentManager* FromJavaObject(jni_zero::JavaRef<jobject> jobj);
+  static TabContentManager* FromJavaObject(
+      jni_zero::JavaRef<JTabContentManager> jobj);
 
   TabContentManager(JNIEnv* env,
-                    jni_zero::JavaRef<jobject> obj,
+                    jni_zero::JavaRef<JTabContentManager> obj,
                     int32_t default_cache_size,
                     int32_t compression_queue_max_size,
                     int32_t write_queue_max_size,

@@ -22,7 +22,8 @@ using jni_zero::JavaRef;
 
 namespace android {
 
-BookmarkBarSceneLayer::BookmarkBarSceneLayer(JNIEnv* env, JavaRef<jobject> jobj)
+BookmarkBarSceneLayer::BookmarkBarSceneLayer(JNIEnv* env,
+                                             JavaRef<JSceneLayer> jobj)
     : SceneLayer(env, jobj),
       container_(cc::slim::SolidColorLayer::Create()),
       snapshot_(cc::slim::UIResourceLayer::Create()),
@@ -163,9 +164,12 @@ SkColor BookmarkBarSceneLayer::GetBackgroundColor() {
 }
 
 static jni_zero::JniRawPtr<BookmarkBarSceneLayer>
-JNI_BookmarkBarSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
+JNI_BookmarkBarSceneLayer_Init(JNIEnv* env,
+                               JavaRef<JBookmarkBarSceneLayer> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
-  return jni_zero::MakeRaw(new BookmarkBarSceneLayer(env, jobj));
+  // `BookmarkBarSceneLayer` extends `SceneLayer`; JNI mirrors are flat.
+  return jni_zero::MakeRaw(
+      new BookmarkBarSceneLayer(env, jobj.As<JSceneLayer>()));
 }
 
 }  // namespace android

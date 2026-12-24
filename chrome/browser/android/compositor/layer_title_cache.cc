@@ -30,15 +30,15 @@ using jni_zero::JavaRef;
 namespace android {
 
 // static
-LayerTitleCache* LayerTitleCache::FromJavaObject(JavaRef<jobject> jobj) {
+LayerTitleCache* LayerTitleCache::FromJavaObject(
+    JavaRef<JLayerTitleCache> jobj) {
   if (jobj.is_null())
     return nullptr;
-  return Java_LayerTitleCache_getNativePtr(jni_zero::AttachCurrentThread(),
-                                           jobj);
+  return jobj->getNativePtr(jni_zero::AttachCurrentThread());
 }
 
 LayerTitleCache::LayerTitleCache(JNIEnv* env,
-                                 JavaRef<jobject> obj,
+                                 JavaRef<JLayerTitleCache> obj,
                                  int32_t fade_width,
                                  int32_t icon_start_padding,
                                  int32_t icon_end_padding,
@@ -147,8 +147,9 @@ void LayerTitleCache::UpdateTabBubble(int32_t tab_id, bool show_bubble) {
 DecorationTabTitle* LayerTitleCache::GetTitleLayer(int tab_id) {
   if (!layer_cache_.Lookup(tab_id)) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_LayerTitleCache_buildUpdatedTitle(env, weak_java_title_cache_.get(env),
-        tab_id);
+    // `ScopedJavaGlobalWeakRef` is untyped.
+    weak_java_title_cache_.get(env).As<JLayerTitleCache>()->buildUpdatedTitle(
+        env, tab_id);
   }
 
   return layer_cache_.Lookup(tab_id);
@@ -163,8 +164,10 @@ DecorationIconTitle* LayerTitleCache::GetGroupTitleLayer(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_LayerTitleCache_buildUpdatedGroupTitle(
-      env, weak_java_title_cache_.get(env), group_id, incognito);
+  // `ScopedJavaGlobalWeakRef` is untyped.
+  weak_java_title_cache_.get(env)
+      .As<JLayerTitleCache>()
+      ->buildUpdatedGroupTitle(env, group_id, incognito);
 
   // Retry the find.
   it = group_layer_cache_.find(group_id);
@@ -179,7 +182,7 @@ LayerTitleCache::~LayerTitleCache() = default;
 
 static jni_zero::JniUniquePtr<LayerTitleCache> JNI_LayerTitleCache_Init(
     JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JLayerTitleCache> obj,
     int32_t fade_width,
     int32_t icon_start_padding,
     int32_t icon_end_padding,

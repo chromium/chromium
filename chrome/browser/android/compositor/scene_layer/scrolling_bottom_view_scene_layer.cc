@@ -21,7 +21,7 @@ namespace android {
 
 ScrollingBottomViewSceneLayer::ScrollingBottomViewSceneLayer(
     JNIEnv* env,
-    JavaRef<jobject> jobj)
+    JavaRef<JSceneLayer> jobj)
     : SceneLayer(env, jobj),
       should_show_background_(false),
       background_color_(SK_ColorWHITE),
@@ -110,9 +110,13 @@ bool ScrollingBottomViewSceneLayer::ShouldShowBackground() {
 }
 
 static jni_zero::JniRawPtr<ScrollingBottomViewSceneLayer>
-JNI_ScrollingBottomViewSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
+JNI_ScrollingBottomViewSceneLayer_Init(
+    JNIEnv* env,
+    JavaRef<JScrollingBottomViewSceneLayer> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
-  return jni_zero::MakeRaw(new ScrollingBottomViewSceneLayer(env, jobj));
+  // `ScrollingBottomViewSceneLayer` extends `SceneLayer`; JNI mirrors are flat.
+  return jni_zero::MakeRaw(
+      new ScrollingBottomViewSceneLayer(env, jobj.As<JSceneLayer>()));
 }
 
 }  // namespace android

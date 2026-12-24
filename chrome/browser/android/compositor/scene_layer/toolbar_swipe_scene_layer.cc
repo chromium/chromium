@@ -18,7 +18,7 @@ using jni_zero::JavaRef;
 namespace android {
 
 ToolbarSwipeSceneLayer::ToolbarSwipeSceneLayer(JNIEnv* env,
-                                               JavaRef<jobject> jobj)
+                                               JavaRef<JSceneLayer> jobj)
     : SceneLayer(env, jobj),
       left_content_layer_(nullptr),
       right_content_layer_(nullptr),
@@ -70,9 +70,12 @@ SkColor ToolbarSwipeSceneLayer::GetBackgroundColor() {
 }
 
 static jni_zero::JniRawPtr<ToolbarSwipeSceneLayer>
-JNI_ToolbarSwipeSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
+JNI_ToolbarSwipeSceneLayer_Init(JNIEnv* env,
+                                JavaRef<JToolbarSwipeSceneLayer> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
-  return jni_zero::MakeRaw(new ToolbarSwipeSceneLayer(env, jobj));
+  // `ToolbarSwipeSceneLayer` extends `SceneLayer`; JNI mirrors are flat.
+  return jni_zero::MakeRaw(
+      new ToolbarSwipeSceneLayer(env, jobj.As<JSceneLayer>()));
 }
 
 }  // namespace android

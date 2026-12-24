@@ -5,18 +5,17 @@
 #ifndef CHROME_BROWSER_ANDROID_COMPOSITOR_COMPOSITOR_VIEW_H_
 #define CHROME_BROWSER_ANDROID_COMPOSITOR_COMPOSITOR_VIEW_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "cc/resources/ui_resource_client.h"
+#include "chrome/android/chrome_jni_headers/CompositorView_shared_jni.h"
 #include "content/public/browser/android/compositor_client.h"
 #include "content/public/browser/browser_child_process_observer.h"
 #include "content/public/browser/gpu_feature_checker.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
-#include "ui/gl/surface_jni_headers/InputTransferToken_shared_jni.h"
-#include "ui/gl/surface_jni_headers/Surface_shared_jni.h"
 
 namespace cc::slim {
 class SolidColorLayer;
@@ -42,8 +41,7 @@ class TabContentManager;
 class CompositorView : public content::CompositorClient,
                        public content::BrowserChildProcessObserver {
  public:
-  CompositorView(JNIEnv* env,
-                 jni_zero::JavaRef<jobject> obj,
+  CompositorView(jni_zero::JavaRef<JCompositorView> obj,
                  ui::WindowAndroid* window_android,
                  TabContentManager* tab_content_manager);
 
@@ -112,13 +110,12 @@ class CompositorView : public content::CompositorClient,
   void UpdateBackgroundColor();
 
   // Constructor for testing.
-  CompositorView(JNIEnv* env,
-                 jni_zero::JavaRef<jobject> obj,
+  CompositorView(jni_zero::JavaRef<JCompositorView> obj,
                  ui::WindowAndroid* window_android,
                  TabContentManager* tab_content_manager,
                  std::unique_ptr<content::Compositor> compositor);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> obj_;
+  jni_zero::ScopedJavaGlobalRef<JCompositorView> obj_;
   std::unique_ptr<content::Compositor> compositor_;
 
   // TODO(crbug.com/324196360): One of these is triggering Dangling Pointer

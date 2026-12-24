@@ -53,7 +53,7 @@ class FakeTabContentManager : public TabContentManager {
  public:
   FakeTabContentManager()
       : TabContentManager(jni_zero::AttachCurrentThread(),
-                          jni_zero::JavaRef<jobject>(),
+                          /*obj=*/nullptr,
                           /*default_cache_size=*/1,
                           /*compression_queue_max_size=*/1,
                           /*write_queue_max_size=*/1,

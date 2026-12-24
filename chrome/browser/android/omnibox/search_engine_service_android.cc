@@ -28,8 +28,7 @@
 using jni_zero::ScopedJavaLocalRef;
 
 SearchEngineServiceAndroid::SearchEngineServiceAndroid(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<JSearchEngineService> obj,
     Profile* profile)
     : java_ref_(obj), profile_(profile) {
   if (auto* ai_mode_button_service =
@@ -66,8 +65,7 @@ void SearchEngineServiceAndroid::OnAiModeButtonConfigChanged(
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
   if (!config) {
-    Java_SearchEngineService_onAiModeButtonUiConfigChanged(env, java_ref_,
-                                                           nullptr);
+    java_ref_->onAiModeButtonUiConfigChanged(env, nullptr);
     return;
   }
 
@@ -81,27 +79,24 @@ void SearchEngineServiceAndroid::OnAiModeButtonConfigChanged(
   if (!OmniboxFieldTrial::IsAimOmniboxEntrypointEnabled(aim_eligibility_service,
                                                         ai_mode_button_service,
                                                         template_url_service)) {
-    Java_SearchEngineService_onAiModeButtonUiConfigChanged(env, java_ref_,
-                                                           nullptr);
+    java_ref_->onAiModeButtonUiConfigChanged(env, nullptr);
     return;
   }
 
-  ScopedJavaLocalRef<jobject> java_config =
-      Java_AiModeButtonUiConfig_Constructor(
+  ScopedJavaLocalRef<JAiModeButtonUiConfig> java_config =
+      AiModeButtonUiConfigJni::New(
           env, config->text, config->tooltip, config->a11y_label,
           config->context_menu_label, config->placeholder_text,
           GURL(config->favicon_url), std::string(config->navigation_url),
           GURL(config->navigation_url_empty));
 
-  Java_SearchEngineService_onAiModeButtonUiConfigChanged(env, java_ref_,
-                                                         java_config);
+  java_ref_->onAiModeButtonUiConfigChanged(env, java_config);
 }
 
 static jni_zero::JniUniquePtr<SearchEngineServiceAndroid>
-JNI_SearchEngineService_Init(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> caller,
+JNI_SearchEngineService_Init(jni_zero::JavaRef<JSearchEngineService> caller,
                              Profile* profile) {
-  return jni_zero::MakeUnique<SearchEngineServiceAndroid>(env, caller, profile);
+  return jni_zero::MakeUnique<SearchEngineServiceAndroid>(caller, profile);
 }
 
 DEFINE_JNI(SearchEngineService)

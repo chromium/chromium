@@ -29,7 +29,7 @@ class StaticTabSceneLayer : public SceneLayer {
   // `UpdateTabLayer`). When `can_use_live_layer` is false (e.g., native or sad
   // pages), cached static thumbnails are still used as fallback.
   StaticTabSceneLayer(JNIEnv* env,
-                      jni_zero::JavaRef<jobject> jobj,
+                      jni_zero::JavaRef<JSceneLayer> jobj,
                       bool can_use_thumbnail);
 
   StaticTabSceneLayer(const StaticTabSceneLayer&) = delete;

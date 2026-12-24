@@ -21,7 +21,7 @@ namespace android {
 
 class StatusIndicatorSceneLayer : public SceneLayer {
  public:
-  StatusIndicatorSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
+  StatusIndicatorSceneLayer(JNIEnv* env, jni_zero::JavaRef<JSceneLayer> jobj);
 
   StatusIndicatorSceneLayer(const StatusIndicatorSceneLayer&) = delete;
   StatusIndicatorSceneLayer& operator=(const StatusIndicatorSceneLayer&) =

@@ -17,7 +17,7 @@ std::optional<std::string> GetGeolocationHeaderIfAllowed(const GURL& url,
                                                          Profile* profile) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  return Java_GeolocationHeader_getGeoHeader(
+  return GeolocationHeaderJni::getGeoHeader(
       env, url.spec(), profile ? profile->GetJavaObject() : nullptr);
 }
 

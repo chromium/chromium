@@ -5,13 +5,14 @@
 #ifndef CHROME_BROWSER_ANDROID_NTP_MOST_VISITED_SITES_BRIDGE_H_
 #define CHROME_BROWSER_ANDROID_NTP_MOST_VISITED_SITES_BRIDGE_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 #include <string>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/android/chrome_jni_headers/MostVisitedSitesBridge_shared_jni.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
@@ -34,11 +35,11 @@ class MostVisitedSitesBridge {
 
   void OnHomepageStateChanged();
 
-  void SetObserver(JNIEnv* env,
-                   jni_zero::JavaRef<jobject> j_observer,
+  void SetObserver(jni_zero::JavaRef<JMostVisitedSitesBridge> j_observer,
                    int32_t num_sites);
 
-  void SetHomepageClient(JNIEnv* env, jni_zero::JavaRef<jobject> j_client);
+  void SetHomepageClient(
+      jni_zero::JavaRef<JMostVisitedSites_HomepageClient> j_client);
 
   bool AddCustomLinkTo(const std::u16string& name,
                        const GURL& url,

@@ -19,7 +19,7 @@ class ToolbarLayer;
 
 class TopToolbarSceneLayer : public SceneLayer {
  public:
-  TopToolbarSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
+  TopToolbarSceneLayer(JNIEnv* env, jni_zero::JavaRef<JSceneLayer> jobj);
 
   TopToolbarSceneLayer(const TopToolbarSceneLayer&) = delete;
   TopToolbarSceneLayer& operator=(const TopToolbarSceneLayer&) = delete;

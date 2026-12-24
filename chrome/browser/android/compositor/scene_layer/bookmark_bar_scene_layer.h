@@ -22,7 +22,7 @@ namespace android {
 
 class BookmarkBarSceneLayer : public SceneLayer {
  public:
-  BookmarkBarSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
+  BookmarkBarSceneLayer(JNIEnv* env, jni_zero::JavaRef<JSceneLayer> jobj);
 
   BookmarkBarSceneLayer(const BookmarkBarSceneLayer&) = delete;
   BookmarkBarSceneLayer& operator=(const BookmarkBarSceneLayer&) = delete;

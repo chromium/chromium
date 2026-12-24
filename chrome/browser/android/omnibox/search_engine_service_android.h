@@ -8,6 +8,7 @@
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/ui/android/omnibox/jni_headers/SearchEngineService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
@@ -21,8 +22,7 @@ struct AiModeButtonUiConfig;
 // eligibility changes.
 class SearchEngineServiceAndroid {
  public:
-  SearchEngineServiceAndroid(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> obj,
+  SearchEngineServiceAndroid(jni_zero::JavaRef<JSearchEngineService> obj,
                              Profile* profile);
   ~SearchEngineServiceAndroid();
   SearchEngineServiceAndroid(const SearchEngineServiceAndroid&) = delete;
@@ -33,7 +33,7 @@ class SearchEngineServiceAndroid {
   void OnAiModeButtonConfigChanged(const AiModeButtonUiConfig* config);
   void OnEligibilityChanged();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JSearchEngineService> java_ref_;
   raw_ptr<Profile> profile_;
   base::CallbackListSubscription ai_mode_config_subscription_;
   base::CallbackListSubscription aim_eligibility_subscription_;

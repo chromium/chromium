@@ -19,7 +19,7 @@ class TabContentManager;
 
 class ToolbarSwipeSceneLayer : public SceneLayer {
  public:
-  ToolbarSwipeSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
+  ToolbarSwipeSceneLayer(JNIEnv* env, jni_zero::JavaRef<JSceneLayer> jobj);
 
   ~ToolbarSwipeSceneLayer() override;
 

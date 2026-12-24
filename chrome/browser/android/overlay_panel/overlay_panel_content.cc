@@ -41,7 +41,7 @@ void OverlayPanelContent::OnPhysicalBackingSizeChanged(
 void OverlayPanelContent::SetWebContents(
     JNIEnv* env,
     content::WebContents* web_contents,
-    JavaRef<jobject> jweb_contents_delegate) {
+    JavaRef<JWebContentsDelegateAndroid> jweb_contents_delegate) {
   // NOTE(pedrosimonetti): Takes ownership of the WebContents. This is to make
   // sure that the WebContens and the Compositor are in the same process.
   // TODO(pedrosimonetti): Confirm with dtrainor@ if the comment above
@@ -54,7 +54,7 @@ void OverlayPanelContent::SetWebContents(
   web_contents_->SetIsOverlayContent(true);
   web_contents_delegate_ = std::make_unique<
       web_contents_delegate_android::WebContentsDelegateAndroid>(
-      env, jweb_contents_delegate.As<JWebContentsDelegateAndroid>());
+      env, jweb_contents_delegate);
   web_contents_->SetDelegate(web_contents_delegate_.get());
 }
 
@@ -72,12 +72,12 @@ void OverlayPanelContent::DestroyWebContents() {
 
 void OverlayPanelContent::SetInterceptNavigationDelegate(
     JNIEnv* env,
-    JavaRef<jobject> delegate,
+    JavaRef<JInterceptNavigationDelegate> delegate,
     content::WebContents* web_contents) {
   navigation_interception::InterceptNavigationDelegate::Associate(
       web_contents,
       std::make_unique<navigation_interception::InterceptNavigationDelegate>(
-          env, delegate.As<JInterceptNavigationDelegate>()));
+          env, delegate));
 }
 
 void OverlayPanelContent::UpdateBrowserControlsState(bool are_controls_hidden) {

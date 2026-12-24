@@ -5,6 +5,7 @@
 #include "chrome/browser/android/compositor/compositor_view.h"
 
 #include <android/bitmap.h>
+#include <jni.h>
 
 #include <memory>
 #include <vector>
@@ -53,15 +54,14 @@ static bool JNI_CompositorView_IsSurfaceControlEnabled() {
 }
 
 static jni_zero::JniUniquePtr<CompositorView> JNI_CompositorView_Init(
-    JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JCompositorView> obj,
     ui::WindowAndroid* window_android,
     TabContentManager* tab_content_manager) {
   CHECK(tab_content_manager, base::NotFatalUntil::M161);
 
   // TODO(clholgat): Remove the compositor tabstrip flag.
-  auto view = jni_zero::MakeUnique<CompositorView>(
-      env, obj, window_android, tab_content_manager);
+  auto view = jni_zero::MakeUnique<CompositorView>(obj, window_android,
+                                                   tab_content_manager);
 
   if (tab_content_manager) {
     tab_content_manager->SetUIResourceProvider(view->GetUIResourceProvider());
@@ -74,8 +74,7 @@ static bool JNI_CompositorView_PreferRgb565ForDisplay() {
   return features::PreferRGB565ResourcesForDisplay();
 }
 
-CompositorView::CompositorView(JNIEnv* env,
-                               JavaRef<jobject> obj,
+CompositorView::CompositorView(JavaRef<JCompositorView> obj,
                                ui::WindowAndroid* window_android,
                                TabContentManager* tab_content_manager)
     : tab_content_manager_(tab_content_manager),
@@ -88,7 +87,7 @@ CompositorView::CompositorView(JNIEnv* env,
       overlay_immersive_ar_mode_(false),
       overlay_xr_full_screen_mode_(false) {
   content::BrowserChildProcessObserver::Add(this);
-  obj_.Reset(env, obj);
+  obj_.Reset(obj);
   compositor_.reset(content::Compositor::Create(this, window_android));
 
   root_layer_->SetIsDrawable(true);
@@ -96,8 +95,7 @@ CompositorView::CompositorView(JNIEnv* env,
 }
 
 // Constructor for testing.
-CompositorView::CompositorView(JNIEnv* env,
-                               JavaRef<jobject> obj,
+CompositorView::CompositorView(JavaRef<JCompositorView> obj,
                                ui::WindowAndroid* window_android,
                                TabContentManager* tab_content_manager,
                                std::unique_ptr<content::Compositor> compositor)
@@ -111,7 +109,7 @@ CompositorView::CompositorView(JNIEnv* env,
       overlay_immersive_ar_mode_(false),
       overlay_xr_full_screen_mode_(false) {
   content::BrowserChildProcessObserver::Add(this);
-  obj_.Reset(env, obj);
+  obj_.Reset(obj);
   compositor_ = std::move(compositor);
 
   root_layer_->SetIsDrawable(true);
@@ -130,7 +128,7 @@ ui::ResourceManager* CompositorView::GetResourceManager() {
 void CompositorView::RecreateSurface() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   compositor_->SetSurface(nullptr, false, nullptr);
-  Java_CompositorView_recreateSurface(env, obj_);
+  obj_->recreateSurface(env);
 }
 
 void CompositorView::UpdateLayerTreeHost() {
@@ -141,7 +139,7 @@ void CompositorView::UpdateLayerTreeHost() {
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   // TODO(wkorman): Rename JNI interface to onCompositorUpdateLayerTreeHost.
-  Java_CompositorView_onCompositorLayout(env, obj_);
+  obj_->onCompositorLayout(env);
 
   if (timer) {
     base::UmaHistogramCustomMicrosecondsTimes(
@@ -152,14 +150,14 @@ void CompositorView::UpdateLayerTreeHost() {
 
 void CompositorView::DidSwapFrame() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CompositorView_didSwapFrame(env, obj_);
+  obj_->didSwapFrame(env);
 }
 
 void CompositorView::DidSwapBuffers(const gfx::Size& swap_size) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   bool swapped_current_size =
       swap_size == gfx::Size(content_width_, content_height_);
-  Java_CompositorView_didSwapBuffers(env, obj_, swapped_current_size);
+  obj_->didSwapBuffers(env, swapped_current_size);
 }
 
 base::WeakPtr<ui::UIResourceProvider> CompositorView::GetUIResourceProvider() {
@@ -392,7 +390,7 @@ void CompositorView::BrowserChildProcessKilled(
   if (data.process_type == content::PROCESS_TYPE_GPU) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     compositor_->SetSurface(nullptr, false, nullptr);
-    Java_CompositorView_recreateSurface(env, obj_);
+    obj_->recreateSurface(env);
   }
 }
 

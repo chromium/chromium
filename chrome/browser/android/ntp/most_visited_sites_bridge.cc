@@ -4,6 +4,8 @@
 
 #include "chrome/browser/android/ntp/most_visited_sites_bridge.h"
 
+#include <jni.h>
+
 #include <map>
 #include <memory>
 #include <utility>
@@ -49,7 +51,8 @@ namespace {
 
 class JavaHomepageClient : public MostVisitedSites::HomepageClient {
  public:
-  JavaHomepageClient(JNIEnv* env, JavaRef<jobject> obj, Profile* profile);
+  JavaHomepageClient(JavaRef<JMostVisitedSites_HomepageClient> obj,
+                     Profile* profile);
 
   JavaHomepageClient(const JavaHomepageClient&) = delete;
   JavaHomepageClient& operator=(const JavaHomepageClient&) = delete;
@@ -62,17 +65,17 @@ class JavaHomepageClient : public MostVisitedSites::HomepageClient {
   void OnTitleEntryFound(TitleCallback title_callback,
                          history::QueryURLResult result);
 
-  ScopedJavaGlobalRef<jobject> client_;
+  ScopedJavaGlobalRef<JMostVisitedSites_HomepageClient> client_;
   raw_ptr<Profile> profile_;
 
   // Used in loading titles.
   base::CancelableTaskTracker task_tracker_;
 };
 
-JavaHomepageClient::JavaHomepageClient(JNIEnv* env,
-                                       JavaRef<jobject> obj,
-                                       Profile* profile)
-    : client_(env, obj), profile_(profile) {
+JavaHomepageClient::JavaHomepageClient(
+    JavaRef<JMostVisitedSites_HomepageClient> obj,
+    Profile* profile)
+    : client_(obj), profile_(profile) {
   CHECK(profile, base::NotFatalUntil::M161);
 }
 
@@ -109,20 +112,18 @@ void JavaHomepageClient::OnTitleEntryFound(TitleCallback title_callback,
 }
 
 bool JavaHomepageClient::IsHomepageTileEnabled() const {
-  return Java_HomepageClient_isHomepageTileEnabled(AttachCurrentThread(),
-                                                   client_);
+  return client_->isHomepageTileEnabled(AttachCurrentThread());
 }
 
 GURL JavaHomepageClient::GetHomepageUrl() const {
-  return GURL(
-      Java_HomepageClient_getHomepageUrl(AttachCurrentThread(), client_));
+  return GURL(client_->getHomepageUrl(AttachCurrentThread()));
 }
 
 }  // namespace
 
 class MostVisitedSitesBridge::JavaObserver : public MostVisitedSites::Observer {
  public:
-  JavaObserver(JNIEnv* env, JavaRef<jobject> obj);
+  explicit JavaObserver(JavaRef<JMostVisitedSitesBridge> obj);
 
   JavaObserver(const JavaObserver&) = delete;
   JavaObserver& operator=(const JavaObserver&) = delete;
@@ -134,12 +135,12 @@ class MostVisitedSitesBridge::JavaObserver : public MostVisitedSites::Observer {
   void OnIconMadeAvailable(const GURL& site_url) override;
 
  private:
-  ScopedJavaGlobalRef<jobject> observer_;
+  ScopedJavaGlobalRef<JMostVisitedSitesBridge> observer_;
 };
 
-MostVisitedSitesBridge::JavaObserver::JavaObserver(JNIEnv* env,
-                                                   JavaRef<jobject> obj)
-    : observer_(env, obj) {}
+MostVisitedSitesBridge::JavaObserver::JavaObserver(
+    JavaRef<JMostVisitedSitesBridge> obj)
+    : observer_(obj) {}
 
 void MostVisitedSitesBridge::JavaObserver::OnURLsAvailable(
     bool is_user_triggered,
@@ -150,20 +151,19 @@ void MostVisitedSitesBridge::JavaObserver::OnURLsAvailable(
     int32_t section_type = static_cast<int32_t>(section.first);
     const NTPTilesVector& tiles = section.second;
     for (const auto& tile : tiles) {
-      suggestions.push_back(Java_MostVisitedSitesBridge_makeSiteSuggestion(
+      suggestions.push_back(MostVisitedSitesBridgeJni::makeSiteSuggestion(
           env, tile.title, tile.url, static_cast<int32_t>(tile.title_source),
           static_cast<int32_t>(tile.source), section_type, tile.allow_user_edit,
           tile.allow_user_delete));
     }
   }
-  Java_MostVisitedSitesBridge_onURLsAvailable(env, observer_, is_user_triggered,
-                                              suggestions);
+  observer_->onURLsAvailable(env, is_user_triggered, suggestions);
 }
 
 void MostVisitedSitesBridge::JavaObserver::OnIconMadeAvailable(
     const GURL& site_url) {
   JNIEnv* env = AttachCurrentThread();
-  Java_MostVisitedSitesBridge_onIconMadeAvailable(env, observer_, site_url);
+  observer_->onIconMadeAvailable(env, site_url);
 }
 
 MostVisitedSitesBridge::MostVisitedSitesBridge(Profile* profile)
@@ -201,16 +201,16 @@ void MostVisitedSitesBridge::OnHomepageStateChanged() {
   most_visited_->RefreshTiles();
 }
 
-void MostVisitedSitesBridge::SetHomepageClient(JNIEnv* env,
-                                               JavaRef<jobject> j_client) {
+void MostVisitedSitesBridge::SetHomepageClient(
+    JavaRef<JMostVisitedSites_HomepageClient> j_client) {
   most_visited_->SetHomepageClient(
-      std::make_unique<JavaHomepageClient>(env, j_client, profile_));
+      std::make_unique<JavaHomepageClient>(j_client, profile_));
 }
 
-void MostVisitedSitesBridge::SetObserver(JNIEnv* env,
-                                         JavaRef<jobject> j_observer,
-                                         int32_t num_sites) {
-  java_observer_ = std::make_unique<JavaObserver>(env, j_observer);
+void MostVisitedSitesBridge::SetObserver(
+    JavaRef<JMostVisitedSitesBridge> j_observer,
+    int32_t num_sites) {
+  java_observer_ = std::make_unique<JavaObserver>(j_observer);
   most_visited_->AddMostVisitedURLsObserver(java_observer_.get(), num_sites);
 }
 

@@ -15,35 +15,37 @@ using jni_zero::ScopedJavaLocalRef;
 namespace android {
 
 // static
-SceneLayer* SceneLayer::FromJavaObject(JNIEnv* env, JavaRef<jobject> jobj) {
+SceneLayer* SceneLayer::FromJavaObject(JNIEnv* env, JavaRef<JSceneLayer> jobj) {
   if (jobj.is_null()) {
     return nullptr;
   }
-  return reinterpret_cast<SceneLayer*>(Java_SceneLayer_getNativePtr(env, jobj));
+  return reinterpret_cast<SceneLayer*>(jobj->getNativePtr(env));
 }
 
-SceneLayer::SceneLayer(JNIEnv* env, JavaRef<jobject> jobj)
+SceneLayer::SceneLayer(JNIEnv* env, JavaRef<JSceneLayer> jobj)
     : SceneLayer(env, jobj, cc::slim::Layer::Create()) {}
 
 SceneLayer::SceneLayer(JNIEnv* env,
-                       JavaRef<jobject> jobj,
+                       JavaRef<JSceneLayer> jobj,
                        scoped_refptr<cc::slim::Layer> layer)
     : weak_java_scene_layer_(env, jobj), layer_(std::move(layer)) {
-  Java_SceneLayer_setNativePtr(env, jobj, reinterpret_cast<intptr_t>(this));
+  jobj->setNativePtr(env, reinterpret_cast<intptr_t>(this));
 }
 
 SceneLayer::~SceneLayer() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> jobj = weak_java_scene_layer_.get(env);
+  // `ScopedJavaGlobalWeakRef` is untyped.
+  ScopedJavaLocalRef<JSceneLayer> jobj =
+      weak_java_scene_layer_.get(env).As<JSceneLayer>();
   if (jobj.is_null()) {
     return;
   }
 
-  Java_SceneLayer_setNativePtr(
-      env, jobj, reinterpret_cast<intptr_t>(static_cast<SceneLayer*>(nullptr)));
+  jobj->setNativePtr(
+      env, reinterpret_cast<intptr_t>(static_cast<SceneLayer*>(nullptr)));
 }
 
-void SceneLayer::RemoveFromParent(JNIEnv* env) {
+void SceneLayer::RemoveFromParent() {
   layer()->RemoveFromParent();
 }
 
@@ -53,7 +55,7 @@ void SceneLayer::OnDetach() {
   layer()->RemoveFromParent();
 }
 
-void SceneLayer::Destroy(JNIEnv* env) {
+void SceneLayer::Destroy() {
   delete this;
 }
 
@@ -65,7 +67,7 @@ SkColor SceneLayer::GetBackgroundColor() {
   return SK_ColorWHITE;
 }
 
-static int64_t JNI_SceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
+static int64_t JNI_SceneLayer_Init(JNIEnv* env, JavaRef<JSceneLayer> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
   SceneLayer* tree_provider = new SceneLayer(env, jobj);
   return reinterpret_cast<intptr_t>(tree_provider);

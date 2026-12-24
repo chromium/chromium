@@ -16,7 +16,7 @@ using jni_zero::JavaRef;
 namespace android {
 
 OverscrollSceneLayer::OverscrollSceneLayer(JNIEnv* env,
-                                           JavaRef<jobject> jobj,
+                                           JavaRef<JSceneLayer> jobj,
                                            ui::WindowAndroid* window)
     : SceneLayer(env, jobj),
       window_(window),
@@ -100,10 +100,12 @@ void OverscrollSceneLayer::OnReset() {
 
 static jni_zero::JniRawPtr<OverscrollSceneLayer> JNI_OverscrollSceneLayer_Init(
     JNIEnv* env,
-    JavaRef<jobject> jobj,
+    JavaRef<JOverscrollSceneLayer> jobj,
     ui::WindowAndroid* window) {
   // This will automatically bind to the Java object and pass ownership there.
-  return jni_zero::MakeRaw(new OverscrollSceneLayer(env, jobj, window));
+  // `OverscrollSceneLayer` extends `SceneLayer`; JNI mirrors are flat.
+  return jni_zero::MakeRaw(
+      new OverscrollSceneLayer(env, jobj.As<JSceneLayer>(), window));
 }
 
 }  // namespace android

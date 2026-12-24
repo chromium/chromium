@@ -13,6 +13,7 @@
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "cc/slim/layer.h"
+#include "chrome/android/chrome_jni_headers/NtbWebUiCoordinator_shared_jni.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_list_observer.h"
@@ -46,9 +47,10 @@ class TabStripNtbWebUiHost
       public ProfileObserver,
       public TabModelListObserver {
  public:
-  TabStripNtbWebUiHost(Profile* profile,
-                       base::TimeTicks activity_creation_time,
-                       jni_zero::JavaRef<jobject> java_coordinator);
+  TabStripNtbWebUiHost(
+      Profile* profile,
+      base::TimeTicks activity_creation_time,
+      jni_zero::JavaRef<JNtbWebUiCoordinator> java_coordinator);
   TabStripNtbWebUiHost(const TabStripNtbWebUiHost&) = delete;
   TabStripNtbWebUiHost& operator=(const TabStripNtbWebUiHost&) = delete;
   ~TabStripNtbWebUiHost() override;
@@ -117,7 +119,7 @@ class TabStripNtbWebUiHost
   base::TimeTicks navigation_start_time_;
   base::TimeTicks commit_time_;
   base::TimeTicks dom_content_loaded_time_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_coordinator_;
+  jni_zero::ScopedJavaGlobalRef<JNtbWebUiCoordinator> java_coordinator_;
   // Declared before |web_contents_| so that it is destroyed after it. Null
   // once |tab_model_| is destroyed.
   std::unique_ptr<tabs_api::TabStripService> service_;

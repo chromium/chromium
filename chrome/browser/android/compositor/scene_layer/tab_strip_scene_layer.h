@@ -40,7 +40,7 @@ class TabStripNtbWebUiHost;
 // added as a subtree.
 class TabStripSceneLayer : public SceneLayer {
  public:
-  TabStripSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
+  TabStripSceneLayer(JNIEnv* env, jni_zero::JavaRef<JSceneLayer> jobj);
 
   TabStripSceneLayer(const TabStripSceneLayer&) = delete;
   TabStripSceneLayer& operator=(const TabStripSceneLayer&) = delete;

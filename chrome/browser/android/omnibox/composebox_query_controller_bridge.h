@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ANDROID_OMNIBOX_COMPOSEBOX_QUERY_CONTROLLER_BRIDGE_H_
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 #include <optional>
@@ -20,6 +21,7 @@
 #include "base/unguessable_token.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_composebox_handler_interface.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/android/omnibox/jni_headers/ComposeboxQueryControllerBridge_shared_jni.h"
 #include "components/contextual_search/contextual_search_context_controller.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/input_state_model.h"
@@ -49,16 +51,17 @@ class ComposeboxQueryControllerBridge
       public contextual_tasks::ContextualTasksComposeboxHandlerInterface,
       public contextual_tasks::QueryContextualizer::Delegate {
  public:
-  explicit ComposeboxQueryControllerBridge(jni_zero::JavaRef<jobject> java_obj,
-                                           Profile* profile,
-                                           content::WebContents* web_contents);
+  explicit ComposeboxQueryControllerBridge(
+      jni_zero::JavaRef<JComposeboxQueryControllerBridge> java_obj,
+      Profile* profile,
+      content::WebContents* web_contents);
   ~ComposeboxQueryControllerBridge() override;
   void NotifySessionStarted();
   void NotifySessionAbandoned();
   std::string AddFile(JNIEnv* env,
                       const std::string& file_name,
                       const std::string& file_type,
-                      jni_zero::JavaRef<jbyteArray> file_data);
+                      jni_zero::JavaRef<JArray<int8_t>> file_data);
   std::string AddDriveFile(const std::string& drive_id,
                            const std::optional<std::string>& resource_key,
                            const std::string& file_name,
@@ -234,7 +237,7 @@ class ComposeboxQueryControllerBridge
 
   base::flat_set<base::UnguessableToken> pending_tab_context_tokens_;
   std::optional<PendingSearchUrlRequest> pending_search_url_request_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JComposeboxQueryControllerBridge> java_obj_;
   base::WeakPtrFactory<ComposeboxQueryControllerBridge> weak_ptr_factory_{this};
 };
 

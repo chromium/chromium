@@ -110,7 +110,7 @@ class TabStripRootLayer : public cc::slim::Layer {
 
 }  // namespace
 
-TabStripSceneLayer::TabStripSceneLayer(JNIEnv* env, JavaRef<jobject> jobj)
+TabStripSceneLayer::TabStripSceneLayer(JNIEnv* env, JavaRef<JSceneLayer> jobj)
     : SceneLayer(env, jobj, base::MakeRefCounted<TabStripRootLayer>()),
       background_layer_(cc::slim::SolidColorLayer::Create()),
       tab_strip_layer_(cc::slim::SolidColorLayer::Create()),
@@ -1186,9 +1186,10 @@ SkColor TabStripSceneLayer::GetBackgroundColor() {
 
 static jni_zero::JniRawPtr<TabStripSceneLayer> JNI_TabStripSceneLayer_Init(
     JNIEnv* env,
-    JavaRef<jobject> jobj) {
+    JavaRef<JTabStripSceneLayer> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
-  return jni_zero::MakeRaw(new TabStripSceneLayer(env, jobj));
+  // `TabStripSceneLayer` extends `SceneLayer`; JNI mirrors are flat.
+  return jni_zero::MakeRaw(new TabStripSceneLayer(env, jobj.As<JSceneLayer>()));
 }
 
 }  // namespace android

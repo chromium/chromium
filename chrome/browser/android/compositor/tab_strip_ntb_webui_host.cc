@@ -74,7 +74,7 @@ bool IsActivatingInputEvent(const blink::WebInputEvent& event) {
 TabStripNtbWebUiHost::TabStripNtbWebUiHost(
     Profile* profile,
     base::TimeTicks activity_creation_time,
-    jni_zero::JavaRef<jobject> java_coordinator)
+    jni_zero::JavaRef<JNtbWebUiCoordinator> java_coordinator)
     : activity_creation_time_(activity_creation_time),
       java_coordinator_(java_coordinator) {
   TRACE_EVENT("ui", "TabStripNtbWebUiHost::TabStripNtbWebUiHost");
@@ -309,9 +309,8 @@ void TabStripNtbWebUiHost::OnInputEvent(const content::RenderWidgetHost& widget,
   // Assumes the new tab button covers the entire WebUI surface, so any
   // activating input event reaching the WebContents targets the button.
   if (java_coordinator_ && IsActivatingInputEvent(event)) {
-    Java_NtbWebUiCoordinator_onInputInteraction(
-        jni_zero::AttachCurrentThread(), java_coordinator_,
-        event.TimeStamp().ToUptimeMillis());
+    java_coordinator_->onInputInteraction(jni_zero::AttachCurrentThread(),
+                                          event.TimeStamp().ToUptimeMillis());
   }
 }
 
@@ -320,7 +319,7 @@ content::WebContents* TabStripNtbWebUiHost::GetWebContents() {
 }
 
 static jni_zero::JniUniquePtr<TabStripNtbWebUiHost>
-JNI_NtbWebUiCoordinator_Init(jni_zero::JavaRef<jobject> caller,
+JNI_NtbWebUiCoordinator_Init(jni_zero::JavaRef<JNtbWebUiCoordinator> caller,
                              Profile* profile,
                              int64_t activity_creation_uptime_ms) {
   base::TimeTicks activity_creation_time =

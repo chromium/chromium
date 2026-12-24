@@ -302,15 +302,16 @@ class TabContentManager::TabReadbackRequest : public RetryableTask {
 };
 
 // static
-TabContentManager* TabContentManager::FromJavaObject(JavaRef<jobject> jobj) {
+TabContentManager* TabContentManager::FromJavaObject(
+    JavaRef<JTabContentManager> jobj) {
   if (jobj.is_null()) {
     return nullptr;
   }
-  return Java_TabContentManager_getNativePtr(AttachCurrentThread(), jobj);
+  return jobj->getNativePtr(AttachCurrentThread());
 }
 
 TabContentManager::TabContentManager(JNIEnv* env,
-                                     JavaRef<jobject> obj,
+                                     JavaRef<JTabContentManager> obj,
                                      int32_t default_cache_size,
                                      int32_t compression_queue_max_size,
                                      int32_t write_queue_max_size,
@@ -343,8 +344,10 @@ scoped_refptr<cc::slim::Layer> TabContentManager::GetLiveLayer(int tab_id) {
 TabAndroid* TabContentManager::GetTab(int tab_id) {
   CHECK_NE(tab_id, TabAndroid::kInvalidTabId);
   JNIEnv* env = AttachCurrentThread();
-  return Java_TabContentManager_getTabById(
-      env, weak_java_tab_content_manager_.get(env), tab_id);
+  // `ScopedJavaGlobalWeakRef` is untyped.
+  return weak_java_tab_content_manager_.get(env)
+      .As<JTabContentManager>()
+      ->getTabById(env, tab_id);
 }
 
 ThumbnailLayer* TabContentManager::GetStaticLayer(int tab_id) {
@@ -582,8 +585,10 @@ void TabContentManager::OnThumbnailAddedToCache(int tab_id) {
 
 void TabContentManager::OnFinishedThumbnailRead(int tab_id) {
   JNIEnv* env = AttachCurrentThread();
-  Java_TabContentManager_notifyListenersOfThumbnailChange(
-      env, weak_java_tab_content_manager_.get(env), tab_id);
+  // `ScopedJavaGlobalWeakRef` is untyped.
+  weak_java_tab_content_manager_.get(env)
+      .As<JTabContentManager>()
+      ->notifyListenersOfThumbnailChange(env, tab_id);
 }
 
 void TabContentManager::OnTabReadback(int tab_id,
@@ -704,7 +709,7 @@ bool TabContentManager::IsTabCaptureInFlightForTesting(int32_t tab_id) {
 
 static jni_zero::JniUniquePtr<TabContentManager> JNI_TabContentManager_Init(
     JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JTabContentManager> obj,
     int32_t default_cache_size,
     int32_t compression_queue_max_size,
     int32_t write_queue_max_size,

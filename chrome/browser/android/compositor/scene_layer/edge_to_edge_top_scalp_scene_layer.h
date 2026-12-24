@@ -23,7 +23,8 @@ namespace android {
 
 class EdgeToEdgeTopScalpSceneLayer : public SceneLayer {
  public:
-  EdgeToEdgeTopScalpSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
+  EdgeToEdgeTopScalpSceneLayer(JNIEnv* env,
+                               jni_zero::JavaRef<JSceneLayer> jobj);
 
   EdgeToEdgeTopScalpSceneLayer(const EdgeToEdgeTopScalpSceneLayer&) = delete;
   EdgeToEdgeTopScalpSceneLayer& operator=(const EdgeToEdgeTopScalpSceneLayer&) =

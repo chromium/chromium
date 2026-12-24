@@ -9,6 +9,7 @@
 #include <memory>
 
 #include "chrome/browser/glic/browser_ui/tab_underline_controller.h"
+#include "chrome/browser/ui/android/tabstrip/jni_headers/TabUnderlineManager_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class TabAndroid;
@@ -17,7 +18,7 @@ namespace android {
 
 class TabUnderlineManager {
  public:
-  TabUnderlineManager(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  explicit TabUnderlineManager(jni_zero::JavaRef<JTabUnderlineManager> obj);
   ~TabUnderlineManager();
 
   TabUnderlineManager(const TabUnderlineManager&) = delete;
@@ -51,7 +52,7 @@ class TabUnderlineManager {
     std::unique_ptr<glic::TabUnderlineController> controller;
   };
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JTabUnderlineManager> java_obj_;
   std::map<int, TabIndicatorContext> tracked_tabs_;
 };
 

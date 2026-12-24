@@ -39,8 +39,7 @@ OmniboxPrerender::OmniboxPrerender() = default;
 
 OmniboxPrerender::~OmniboxPrerender() = default;
 
-static jni_zero::JniUniquePtr<OmniboxPrerender> JNI_OmniboxPrerender_Init(
-    JNIEnv* env) {
+static jni_zero::JniUniquePtr<OmniboxPrerender> JNI_OmniboxPrerender_Init() {
   return jni_zero::MakeUnique<OmniboxPrerender>();
 }
 

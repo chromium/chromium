@@ -88,7 +88,7 @@ class TabHandleLayerTest : public testing::Test {
         gfx::Rect(kNinePatchSideMargin, 14, 1, 1));
 
     title_cache_ = std::make_unique<LayerTitleCache>(
-        jni_zero::AttachCurrentThread(), jni_zero::JavaRef<jobject>(),
+        jni_zero::AttachCurrentThread(), /*obj=*/nullptr,
         /*fade_width=*/10, /*icon_start_padding=*/0, /*icon_end_padding=*/5,
         /*spinner_resource_id=*/0, /*spinner_incognito_resource_id=*/0,
         /*bubble_inner_dimension=*/0, /*bubble_outer_dimension=*/0,

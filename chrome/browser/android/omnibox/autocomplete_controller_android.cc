@@ -158,9 +158,9 @@ AutocompleteControllerAndroid::AutocompleteControllerAndroid(
     bool is_low_memory_device)
     : is_low_memory_device_{is_low_memory_device},
       profile_{profile},
-      java_controller_{Java_AutocompleteController_Constructor(
-          AttachCurrentThread(),
-          reinterpret_cast<intptr_t>(this))} {
+      java_controller_{
+          AutocompleteControllerJni::New(AttachCurrentThread(),
+                                         reinterpret_cast<intptr_t>(this))} {
   auto autocomplete_provider_client =
       std::make_unique<ChromeAutocompleteProviderClient>(
           profile, base::BindRepeating(&GetContextualTaskSpecificWebContents,
@@ -241,7 +241,7 @@ void AutocompleteControllerAndroid::StartPrefetch(
   autocomplete_controller_->StartPrefetch(input);
 }
 
-ScopedJavaLocalRef<jobject> AutocompleteControllerAndroid::Classify(
+ScopedJavaLocalRef<JAutocompleteMatch> AutocompleteControllerAndroid::Classify(
     JNIEnv* env,
     const std::u16string& text) {
   // The old AutocompleteResult is about to be invalidated.
@@ -254,13 +254,12 @@ ScopedJavaLocalRef<jobject> AutocompleteControllerAndroid::Classify(
   CHECK(autocomplete_controller_->done(), base::NotFatalUntil::M161);
   const AutocompleteResult& result = autocomplete_controller_->result();
   if (result.empty()) {
-    return ScopedJavaLocalRef<jobject>();
+    return nullptr;
   }
 
   TemplateURLService* template_url_service =
       TemplateURLServiceFactory::GetForProfile(profile_);
-  return ScopedJavaLocalRef<jobject>(
-      result.begin()->GetOrCreateJavaObject(env, template_url_service));
+  return result.begin()->GetOrCreateJavaObject(env, template_url_service);
 }
 
 void AutocompleteControllerAndroid::OnOmniboxFocused(
@@ -534,8 +533,7 @@ GURL AutocompleteControllerAndroid::
 void AutocompleteControllerAndroid::Shutdown() {
   // Cancel all pending actions and clear any remaining matches.
   autocomplete_controller_.reset();
-  Java_AutocompleteController_notifyNativeDestroyed(AttachCurrentThread(),
-                                                    java_controller_);
+  java_controller_->notifyNativeDestroyed(AttachCurrentThread());
 }
 
 // static
@@ -611,7 +609,7 @@ void AutocompleteControllerAndroid::CreateNavigationObserver(
       navigation_handle, profile_, input_.text(), match, alternative_nav_match);
 }
 
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JTemplateUrl>
 AutocompleteControllerAndroid::GetTemplateUrlForText(
     const std::u16string& text) {
   if (!autocomplete_controller_ ||
@@ -634,9 +632,9 @@ AutocompleteControllerAndroid::GetTemplateUrlForText(
   return CreateTemplateUrlAndroid(AttachCurrentThread(), template_url);
 }
 
-ScopedJavaLocalRef<jobject> AutocompleteControllerAndroid::GetJavaObject()
-    const {
-  return ScopedJavaLocalRef<jobject>(java_controller_);
+ScopedJavaLocalRef<JAutocompleteController>
+AutocompleteControllerAndroid::GetJavaObject() const {
+  return ScopedJavaLocalRef<JAutocompleteController>(java_controller_);
 }
 
 AutocompleteControllerAndroid::~AutocompleteControllerAndroid() = default;
@@ -661,9 +659,8 @@ void AutocompleteControllerAndroid::NotifySuggestionsReceived(
 
   TemplateURLService* template_url_service =
       TemplateURLServiceFactory::GetForProfile(profile_);
-  Java_AutocompleteController_onSuggestionsReceived(
-      env, java_controller_,
-      autocomplete_result.GetOrCreateJavaObject(env, template_url_service),
+  java_controller_->onSuggestionsReceived(
+      env, autocomplete_result.GetOrCreateJavaObject(env, template_url_service),
       autocomplete_controller_->done());
 }
 
@@ -711,8 +708,8 @@ AutocompleteControllerAndroid::Factory::BuildServiceInstanceForBrowserContext(
   return std::make_unique<AutocompleteControllerAndroid>(profile, false);
 }
 
-static ScopedJavaLocalRef<jobject> JNI_AutocompleteController_GetForProfile(
-    Profile* profile) {
+static ScopedJavaLocalRef<JAutocompleteController>
+JNI_AutocompleteController_GetForProfile(Profile* profile) {
   AutocompleteControllerAndroid* native_bridge =
       AutocompleteControllerAndroid::Factory::GetForProfile(profile);
   if (!native_bridge) {

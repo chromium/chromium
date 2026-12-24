@@ -95,7 +95,7 @@ class CompositorViewTest : public ::testing::Test {
     compositor_ = compositor.get();
     tab_content_manager_ = std::make_unique<FakeTabContentManager>(env);
     compositor_view_ =
-        new CompositorView(env, nullptr, /*window_android=*/nullptr,
+        new CompositorView(/*obj=*/nullptr, /*window_android=*/nullptr,
                            tab_content_manager_.get(), std::move(compositor));
   }
 

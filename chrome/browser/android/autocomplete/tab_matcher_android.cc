@@ -289,13 +289,8 @@ TabMatcherAndroid::EligibleTabs TabMatcherAndroid::GetOpenAndroidTabs(
   // at least once start here and span until the end of this method.
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jclass tab_model_clazz = TabModelJniBridge::GetClazz(env);
-  auto j_tab_model_array = jni_zero::AdoptRef(
-      env, env->NewObjectArray(tab_models.size(), tab_model_clazz, nullptr));
-  // Get all the hidden and non CCT tabs. Filter the tabs in CCT tabmodel first.
-  for (size_t i = 0; i < tab_models.size(); ++i) {
-    env->SetObjectArrayElement(j_tab_model_array.obj(), i,
-                               tab_models[i]->GetJavaObject().obj());
-  }
+  auto j_tab_model_array =
+      jni_zero::NewArray<JTabModel>(env, tab_models, tab_model_clazz);
 
   // Retrieve all Tabs associated with previously built TabModels array.
   int active_tab_id = TabAndroid::kInvalidTabId;
@@ -309,8 +304,8 @@ TabMatcherAndroid::EligibleTabs TabMatcherAndroid::GetOpenAndroidTabs(
     }
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_eligible_tabs =
-      Java_ChromeAutocompleteProviderClient_getAllEligibleTabs(
+  jni_zero::ScopedJavaLocalRef<JChromeAutocompleteProviderClient_EligibleTabs>
+      j_eligible_tabs = ChromeAutocompleteProviderClientJni::getAllEligibleTabs(
           env, j_tab_model_array, input->current_page_classification(),
           active_tab_id);
   if (!j_eligible_tabs) {
@@ -318,15 +313,13 @@ TabMatcherAndroid::EligibleTabs TabMatcherAndroid::GetOpenAndroidTabs(
   }
 
   EligibleTabs result;
-  std::vector<TabAndroid*> raw_tabs =
-      Java_EligibleTabs_getTabs(env, j_eligible_tabs);
+  std::vector<TabAndroid*> raw_tabs = j_eligible_tabs->getTabs(env);
   result.tabs.assign(raw_tabs.begin(), raw_tabs.end());
 
-  if (Java_EligibleTabs_hasPendingLoadTabs(env, j_eligible_tabs)) {
+  if (j_eligible_tabs->hasPendingLoadTabs(env)) {
     std::vector<TabAndroid*> pending_tabs =
-        Java_EligibleTabs_getPendingLoadTabs(env, j_eligible_tabs);
-    std::vector<GURL> pending_urls =
-        Java_EligibleTabs_getPendingLoadUrls(env, j_eligible_tabs);
+        j_eligible_tabs->getPendingLoadTabs(env);
+    std::vector<GURL> pending_urls = j_eligible_tabs->getPendingLoadUrls(env);
     CHECK_EQ(pending_tabs.size(), pending_urls.size());
     std::vector<std::pair<raw_ptr<TabAndroid>, GURL>> entries;
     entries.reserve(pending_tabs.size());

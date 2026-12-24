@@ -30,9 +30,11 @@ using jni_zero::ScopedJavaLocalRef;
 
 namespace android {
 
-ContextualSearchSceneLayer::ContextualSearchSceneLayer(JNIEnv* env,
-                                                       JavaRef<jobject> jobj)
-    : SceneLayer(env, jobj),
+ContextualSearchSceneLayer::ContextualSearchSceneLayer(
+    JNIEnv* env,
+    JavaRef<JContextualSearchSceneLayer> jobj)
+    // `ContextualSearchSceneLayer` extends `SceneLayer`; JNI mirrors are flat.
+    : SceneLayer(env, jobj.As<JSceneLayer>()),
       color_overlay_(cc::slim::SolidColorLayer::Create()),
       content_container_(cc::slim::Layer::Create()) {
   // Responsible for moving the base page without modifying the layer itself.
@@ -236,9 +238,12 @@ void ContextualSearchSceneLayer::OnFetchComplete(const GURL& url,
                                                  const SkBitmap* bitmap) {
   bool success = bitmap && !bitmap->drawsNothing();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> jobj = weak_java_scene_layer_.get(env);
+  // `ScopedJavaGlobalWeakRef` is untyped; the constructor only accepts a
+  // `ContextualSearchSceneLayer`.
+  ScopedJavaLocalRef<JContextualSearchSceneLayer> jobj =
+      weak_java_scene_layer_.get(env).As<JContextualSearchSceneLayer>();
   if (jobj) {
-    Java_ContextualSearchSceneLayer_onThumbnailFetched(env, jobj, success);
+    jobj->onThumbnailFetched(env, success);
   }
   if (success)
     contextual_search_layer_->SetThumbnail(bitmap);
@@ -270,7 +275,8 @@ void ContextualSearchSceneLayer::HideTree() {
 }
 
 static jni_zero::JniRawPtr<ContextualSearchSceneLayer>
-JNI_ContextualSearchSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
+JNI_ContextualSearchSceneLayer_Init(JNIEnv* env,
+                                    JavaRef<JContextualSearchSceneLayer> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
   return jni_zero::MakeRaw(new ContextualSearchSceneLayer(env, jobj));
 }

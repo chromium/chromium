@@ -24,7 +24,7 @@ namespace android {
 
 EdgeToEdgeBottomChinSceneLayer::EdgeToEdgeBottomChinSceneLayer(
     JNIEnv* env,
-    JavaRef<jobject> jobj)
+    JavaRef<JSceneLayer> jobj)
     : SceneLayer(env, jobj),
       view_container_(cc::slim::Layer::Create()),
       view_layer_(cc::slim::SolidColorLayer::Create()),
@@ -110,9 +110,14 @@ bool EdgeToEdgeBottomChinSceneLayer::ShouldShowBackground() {
 }
 
 static jni_zero::JniRawPtr<EdgeToEdgeBottomChinSceneLayer>
-JNI_EdgeToEdgeBottomChinSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
+JNI_EdgeToEdgeBottomChinSceneLayer_Init(
+    JNIEnv* env,
+    JavaRef<JEdgeToEdgeBottomChinSceneLayer> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
-  return jni_zero::MakeRaw(new EdgeToEdgeBottomChinSceneLayer(env, jobj));
+  // `EdgeToEdgeBottomChinSceneLayer` extends `SceneLayer`; JNI mirrors are
+  // flat.
+  return jni_zero::MakeRaw(
+      new EdgeToEdgeBottomChinSceneLayer(env, jobj.As<JSceneLayer>()));
 }
 
 }  // namespace android

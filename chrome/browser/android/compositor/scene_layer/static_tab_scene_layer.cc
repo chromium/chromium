@@ -26,7 +26,7 @@ using jni_zero::JavaRef;
 namespace android {
 
 StaticTabSceneLayer::StaticTabSceneLayer(JNIEnv* env,
-                                         JavaRef<jobject> jobj,
+                                         JavaRef<JSceneLayer> jobj,
                                          bool can_use_thumbnail)
     : SceneLayer(env, jobj),
       tab_content_manager_(nullptr),
@@ -91,11 +91,12 @@ void StaticTabSceneLayer::SetTabContentManager(
 
 static jni_zero::JniRawPtr<StaticTabSceneLayer> JNI_StaticTabSceneLayer_Init(
     JNIEnv* env,
-    JavaRef<jobject> jobj,
+    JavaRef<JStaticTabSceneLayer> jobj,
     bool can_use_thumbnail) {
   // This will automatically bind to the Java object and pass ownership there.
+  // `StaticTabSceneLayer` extends `SceneLayer`; JNI mirrors are flat.
   return jni_zero::MakeRaw(
-      new StaticTabSceneLayer(env, jobj, can_use_thumbnail));
+      new StaticTabSceneLayer(env, jobj.As<JSceneLayer>(), can_use_thumbnail));
 }
 
 }  // namespace android

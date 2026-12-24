@@ -110,7 +110,6 @@ std::string BuildConsentKitUserAgent(const std::string& base_user_agent,
 // Footprints (FACS) backend. The backend is the source of truth, since consent
 // may have been granted or revoked on another device.
 static void JNI_DriveDisclaimerBridge_CheckConsentStatus(
-    JNIEnv* env,
     Profile* profile,
     StatusCallback callback) {
   if (!profile) {
@@ -141,8 +140,7 @@ static void JNI_DriveDisclaimerBridge_CheckConsentStatus(
       &ReportStatus, profile, std::move(callback), std::move(controller)));
 }
 
-static std::string JNI_DriveDisclaimerBridge_GetConsentUrl(JNIEnv* env,
-                                                           Profile* profile,
+static std::string JNI_DriveDisclaimerBridge_GetConsentUrl(Profile* profile,
                                                            bool is_dark_mode) {
   if (!profile) {
     return std::string();
@@ -166,7 +164,6 @@ static std::string JNI_DriveDisclaimerBridge_GetConsentUrl(JNIEnv* env,
 }
 
 static void JNI_DriveDisclaimerBridge_SetConsentKitUserAgent(
-    JNIEnv* env,
     content::WebContents* web_contents,
     bool is_dark_mode) {
   if (!web_contents) {
@@ -182,7 +179,6 @@ static void JNI_DriveDisclaimerBridge_SetConsentKitUserAgent(
 }
 
 static bool JNI_DriveDisclaimerBridge_ParseAndSaveConsentResult(
-    JNIEnv* env,
     Profile* profile,
     content::WebContents* web_contents,
     const std::string& base64_result) {

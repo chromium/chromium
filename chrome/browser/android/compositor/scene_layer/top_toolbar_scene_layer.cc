@@ -21,7 +21,8 @@ using jni_zero::JavaRef;
 
 namespace android {
 
-TopToolbarSceneLayer::TopToolbarSceneLayer(JNIEnv* env, JavaRef<jobject> jobj)
+TopToolbarSceneLayer::TopToolbarSceneLayer(JNIEnv* env,
+                                           JavaRef<JSceneLayer> jobj)
     : SceneLayer(env, jobj),
       should_show_background_(false),
       background_color_(SK_ColorWHITE),
@@ -145,9 +146,11 @@ bool TopToolbarSceneLayer::ShouldShowBackground() {
 
 static jni_zero::JniRawPtr<TopToolbarSceneLayer> JNI_TopToolbarSceneLayer_Init(
     JNIEnv* env,
-    JavaRef<jobject> jobj) {
+    JavaRef<JTopToolbarSceneLayer> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
-  return jni_zero::MakeRaw(new TopToolbarSceneLayer(env, jobj));
+  // `TopToolbarSceneLayer` extends `SceneLayer`; JNI mirrors are flat.
+  return jni_zero::MakeRaw(
+      new TopToolbarSceneLayer(env, jobj.As<JSceneLayer>()));
 }
 
 }  // namespace android

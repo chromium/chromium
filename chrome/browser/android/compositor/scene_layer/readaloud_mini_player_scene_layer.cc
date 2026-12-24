@@ -18,7 +18,7 @@ namespace android {
 
 ReadAloudMiniPlayerSceneLayer::ReadAloudMiniPlayerSceneLayer(
     JNIEnv* env,
-    JavaRef<jobject> jobj)
+    JavaRef<JSceneLayer> jobj)
     : SceneLayer(env, jobj),
       should_show_background_(false),
       background_color_(SK_ColorWHITE),
@@ -67,9 +67,13 @@ bool ReadAloudMiniPlayerSceneLayer::ShouldShowBackground() {
 }
 
 static jni_zero::JniRawPtr<ReadAloudMiniPlayerSceneLayer>
-JNI_ReadAloudMiniPlayerSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
+JNI_ReadAloudMiniPlayerSceneLayer_Init(
+    JNIEnv* env,
+    JavaRef<JReadAloudMiniPlayerSceneLayer> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
-  return jni_zero::MakeRaw(new ReadAloudMiniPlayerSceneLayer(env, jobj));
+  // `ReadAloudMiniPlayerSceneLayer` extends `SceneLayer`; JNI mirrors are flat.
+  return jni_zero::MakeRaw(
+      new ReadAloudMiniPlayerSceneLayer(env, jobj.As<JSceneLayer>()));
 }
 
 }  // namespace android

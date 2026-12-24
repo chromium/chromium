@@ -960,6 +960,9 @@ source_set("profiles_extra_parts_impl") {
       "//chrome/browser/ntp_customization",
       "//chrome/browser/tab",
       "//chrome/browser/ui/android",
+
+      # Needed for the circular include of autocomplete_controller_android.h.
+      "//chrome/browser/ui/android/omnibox:jni_headers",
       "//components/commerce/core:merchant_signal_db_proto",
     ]
     if (enable_webui_ntp) {

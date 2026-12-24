@@ -18,7 +18,8 @@ namespace android {
 
 class EdgeToEdgeBottomChinSceneLayer : public SceneLayer {
  public:
-  EdgeToEdgeBottomChinSceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
+  EdgeToEdgeBottomChinSceneLayer(JNIEnv* env,
+                                 jni_zero::JavaRef<JSceneLayer> jobj);
 
   EdgeToEdgeBottomChinSceneLayer(const EdgeToEdgeBottomChinSceneLayer&) =
       delete;

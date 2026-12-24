@@ -17,7 +17,7 @@ using jni_zero::JavaRef;
 namespace android {
 
 StatusIndicatorSceneLayer::StatusIndicatorSceneLayer(JNIEnv* env,
-                                                     JavaRef<jobject> jobj)
+                                                     JavaRef<JSceneLayer> jobj)
     : SceneLayer(env, jobj),
       view_container_(cc::slim::Layer::Create()),
       view_layer_(cc::slim::UIResourceLayer::Create()) {
@@ -80,9 +80,12 @@ bool StatusIndicatorSceneLayer::ShouldShowBackground() {
 }
 
 static jni_zero::JniRawPtr<StatusIndicatorSceneLayer>
-JNI_StatusIndicatorSceneLayer_Init(JNIEnv* env, JavaRef<jobject> jobj) {
+JNI_StatusIndicatorSceneLayer_Init(JNIEnv* env,
+                                   JavaRef<JStatusIndicatorSceneLayer> jobj) {
   // This will automatically bind to the Java object and pass ownership there.
-  return jni_zero::MakeRaw(new StatusIndicatorSceneLayer(env, jobj));
+  // `StatusIndicatorSceneLayer` extends `SceneLayer`; JNI mirrors are flat.
+  return jni_zero::MakeRaw(
+      new StatusIndicatorSceneLayer(env, jobj.As<JSceneLayer>()));
 }
 
 }  // namespace android
