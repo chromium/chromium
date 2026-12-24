@@ -21,6 +21,8 @@ static_library("renderer") {
 
   sources = [
     "internal_plugin_renderer_helpers.cc",
+    "pdf_accessibility_layout_heuristics.cc",
+    "pdf_accessibility_layout_heuristics.h",
     "pdf_accessibility_run_geometry.cc",
     "pdf_accessibility_run_geometry.h",
     "pdf_accessibility_table_detector.cc",
@@ -89,6 +91,7 @@ static_library("renderer") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "pdf_accessibility_layout_heuristics_unittest.cc",
     "pdf_accessibility_run_geometry_unittest.cc",
     "pdf_accessibility_table_detector_unittest.cc",
     "pdf_accessibility_text_utils_unittest.cc",

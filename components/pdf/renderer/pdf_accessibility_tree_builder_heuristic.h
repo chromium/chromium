@@ -7,7 +7,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -16,18 +15,16 @@
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
-#include "base/memory/raw_span.h"
+#include "components/pdf/renderer/pdf_accessibility_layout_heuristics.h"
 #include "components/pdf/renderer/pdf_accessibility_table_detector.h"
 #include "pdf/accessibility_structs.h"
 #include "services/screen_ai/buildflags/buildflags.h"
 #include "ui/accessibility/ax_enums.mojom-forward.h"
 
 namespace chrome_pdf {
-struct AccessibilityCharInfo;
 struct AccessibilityHighlightInfo;
 struct AccessibilityImageInfo;
 struct AccessibilityLinkInfo;
-struct AccessibilityTextRunInfo;
 }  // namespace chrome_pdf
 
 namespace ui {
@@ -127,58 +124,6 @@ struct PageTables {
   base::flat_set<size_t> above_table_text_run_indices;
 };
 
-// Bundles raw page layout data (text runs, characters, start indices) used by
-// the heuristic tree builder.
-struct PageLayoutData {
-  // All the accessibility text runs on the page.
-  const base::raw_span<const chrome_pdf::AccessibilityTextRunInfo> text_runs;
-
-  // All of the character info for the page.
-  const base::raw_span<const chrome_pdf::AccessibilityCharInfo> chars;
-
-  // The starting character index for each text run on the page.
-  const base::raw_span<const uint32_t> text_run_start_indices;
-
-  // Indices of the text runs in detected tables. See
-  // `PageTables::table_text_run_indices`.
-  const raw_ref<const base::flat_set<size_t>> table_text_run_indices;
-
-  // See `PageTables::above_table_text_run_indices`.
-  const raw_ref<const base::flat_set<size_t>> above_table_text_run_indices;
-
-  // Indices of the text runs in the table cell currently being built, in
-  // ascending order, or empty outside a table cell.
-  base::raw_span<const size_t> active_cell_text_run_indices;
-};
-
-// Bundles a text run with its characters and the runs just before and after
-// it. For a run in a table cell, those are the runs before and after it in the
-// same cell.
-struct TextRunContext {
-  // The text run being evaluated.
-  const raw_ref<const chrome_pdf::AccessibilityTextRunInfo> run;
-
-  // The text run just before `run`, or nullptr if `run` is the first run on
-  // the page or in its cell, or the run before it is on the other side of a
-  // table boundary.
-  raw_ptr<const chrome_pdf::AccessibilityTextRunInfo> previous_run = nullptr;
-
-  // The text run just after `run`, or nullptr if `run` is the last run on the
-  // page or in its cell, or the run after it is on the other side of a table
-  // boundary.
-  raw_ptr<const chrome_pdf::AccessibilityTextRunInfo> next_run = nullptr;
-
-  // The characters belonging to `run`.
-  base::raw_span<const chrome_pdf::AccessibilityCharInfo> chars;
-
-  // The characters belonging to `next_run`, or empty if there is none.
-  base::raw_span<const chrome_pdf::AccessibilityCharInfo> next_chars;
-
-  // Whether `run` is just before a table and sits above it, such as the last
-  // line of a table title. `next_run` is nullptr in this case.
-  bool is_above_table = false;
-};
-
 // Tracks the in-progress static text node being accumulated across consecutive
 // text runs with matching style and text position.
 struct StaticTextState {
@@ -199,64 +144,6 @@ struct StaticTextState {
 
   // The language of `node`.
   std::string language;
-};
-
-// Computed page-specific metrics, styling properties, and classification
-// thresholds used as decision factors by the heuristic tree builder.
-//
-// Every length, coordinate, and font size below uses the same units as
-// `chrome_pdf::AccessibilityTextRunInfo::bounds`: page-relative pixels, with
-// the origin at the top-left corner of the page and y increasing downward.
-struct HeuristicPageProperties {
-  // The line spacing threshold above which a paragraph break is identified.
-  float paragraph_spacing_threshold = 0.0f;
-
-  // The median font size on the page.
-  float median_font_size = 0.0f;
-
-  // The minimum font size threshold required for a run to be considered a
-  // heading.
-  float heading_font_size_threshold = 0.0f;
-
-  // The height of the page.
-  float page_height = 0.0f;
-
-  // The vertical offset of the page in document coordinates.
-  float page_offset_y = 0.0f;
-
-  // The maximum width threshold for page numbers. Runs exceeding this width are
-  // disqualified from being considered page numbers.
-  float max_page_number_width = 0.0f;
-
-  // The Y-coordinate threshold for the header margin (top margin). Runs ending
-  // at or above this Y-coordinate are within the top margin.
-  float top_margin = 0.0f;
-
-  // The Y-coordinate threshold for page-number footers (bottom margin). Runs
-  // starting at or below this Y-coordinate are within the page number bottom
-  // margin.
-  float bottom_page_number_margin = 0.0f;
-
-  // The Y-coordinate threshold for non-page-number footers (bottom margin).
-  // Runs starting at or below this Y-coordinate are within the non-page-number
-  // bottom margin.
-  float bottom_non_page_number_margin = 0.0f;
-
-  // X-coordinate thresholds for the left and right side margins.
-  float left_margin = 0.0f;
-  float right_margin = 0.0f;
-
-  // The dominant body text color on the page (in ARGB format), if multiple
-  // colors exist.
-  std::optional<uint32_t> body_text_color;
-
-  // A mapping from a text run's font size to its heading level (ranges from 1
-  // to 6).
-  std::map<float, int> heading_font_size_mapping;
-
-  // Whether the page's directional horizontal text is predominantly
-  // right-to-left.
-  bool is_rtl = false;
 };
 
 // This class implements the complete heuristic accessibility tree building

@@ -2216,154 +2216,6 @@ TEST_F(PdfAccessibilityTreeTest,
   }
 }
 
-// On a sparse title/cover page (< 250 chars) where a multi-line title (36.0f)
-// has more characters than a subtitle/date line (28.0f), the smaller size is
-// chosen as the median so the title runs are promoted to headings.
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicSparsePageSelectsSmallerFontSizeForTitle) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  // Total chars = 40 + 40 + 15 = 95 (< 250).
-  // top1 = {36.0f, 80}, top2 = {28.0f, 15} (>= 10% of 95).
-  // Median selects smaller_size (28.0f), putting heading threshold at 33.6f, so
-  // the two 36.0f title runs merge into a single heading node followed by the
-  // 28.0f paragraph node.
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{36.0f, 36.0f, 28.0f},
-      /*styles=*/{}, /*custom_chars=*/{}, /*bounds=*/{},
-      /*char_counts=*/{40, 40, 15});
-
-  constexpr std::array<ax::mojom::Role, 2> kExpectedRoles = {
-      ax::mojom::Role::kHeading, ax::mojom::Role::kParagraph};
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(kExpectedRoles.size(), page->GetChildCount());
-
-  for (size_t i = 0; i < kExpectedRoles.size(); ++i) {
-    SCOPED_TRACE(::testing::Message() << "child index " << i);
-    const ui::AXNode* node = page->GetChildAtIndex(i);
-    ASSERT_NE(nullptr, node);
-    EXPECT_EQ(kExpectedRoles[i], node->GetRole());
-  }
-}
-
-// On a text-dense page (>= 250 chars) where a smaller table/footnote font size
-// (8.0f) outnumbers main body prose (10.0f), the larger body size is chosen as
-// the median so body paragraphs are not misclassified as headings.
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicDensePageSelectsLargerBodyFontSizeOverSmallerTable) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  // Total chars = 20 + 150 + 75 + 150 + 75 = 470 (>= 250).
-  // top1 = {8.0f, 300}, top2 = {10.0f, 150} (>= 0.4 * 300).
-  // Since 10.0f is in (8.0f * 1.2, 8.0f * 1.7), median selects 10.0f, so the
-  // 10.0f body runs remain paragraphs and only the 16.0f run is a heading.
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{16.0f, 8.0f, 10.0f, 8.0f, 10.0f},
-      /*styles=*/{}, /*custom_chars=*/{}, /*bounds=*/{},
-      /*char_counts=*/{20, 150, 75, 150, 75});
-
-  constexpr std::array<ax::mojom::Role, 5> kExpectedRoles = {
-      ax::mojom::Role::kHeading, ax::mojom::Role::kParagraph,
-      ax::mojom::Role::kParagraph, ax::mojom::Role::kParagraph,
-      ax::mojom::Role::kParagraph};
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(kExpectedRoles.size(), page->GetChildCount());
-
-  for (size_t i = 0; i < kExpectedRoles.size(); ++i) {
-    SCOPED_TRACE(::testing::Message() << "child index " << i);
-    const ui::AXNode* node = page->GetChildAtIndex(i);
-    ASSERT_NE(nullptr, node);
-    EXPECT_EQ(kExpectedRoles[i], node->GetRole());
-  }
-}
-
-// When the most frequent font size is at or below kMinimumFontSize (5.0f), such
-// as dense 1.5f table-of-contents leader dots, the larger size is chosen so
-// heading detection is not aborted.
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicSubMinimumFontSizeDoesNotBecomeMedian) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  // top1 = {1.5f, 200} (<= kMinimumFontSize), top2 = {10.0f, 100} (>= 0.4 *
-  // 200). Because smaller_size <= 5.0f, SelectMedianFontSize returns 10.0f so
-  // the 16.0f heading is still found.
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{16.0f, 10.0f, 1.5f, 1.5f},
-      /*styles=*/{}, /*custom_chars=*/{}, /*bounds=*/{},
-      /*char_counts=*/{20, 100, 100, 100});
-
-  constexpr std::array<ax::mojom::Role, 4> kExpectedRoles = {
-      ax::mojom::Role::kHeading, ax::mojom::Role::kParagraph,
-      ax::mojom::Role::kParagraph, ax::mojom::Role::kParagraph};
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(kExpectedRoles.size(), page->GetChildCount());
-
-  for (size_t i = 0; i < kExpectedRoles.size(); ++i) {
-    SCOPED_TRACE(::testing::Message() << "child index " << i);
-    const ui::AXNode* node = page->GetChildAtIndex(i);
-    ASSERT_NE(nullptr, node);
-    EXPECT_EQ(kExpectedRoles[i], node->GetRole());
-  }
-}
-
-// On a sparse page (< 250 chars), when the second most frequent font size is at
-// or below kMinimumFontSize (5.0f), the larger dominant size is kept as the
-// median instead of picking the sub-minimum size.
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicSparsePageSubMinimumSecondFontSizeDoesNotBecomeMedian) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  // Total chars = 15 + 100 + 20 = 135 (< 250).
-  // top1 = {10.0f, 100}, top2 = {4.0f, 20} (>= 10% of 135).
-  // Even though sparse pages normally prefer smaller_size (4.0f), 4.0f <= 5.0f
-  // so SelectMedianFontSize returns 10.0f and the 16.0f heading is detected.
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{16.0f, 10.0f, 4.0f},
-      /*styles=*/{}, /*custom_chars=*/{}, /*bounds=*/{},
-      /*char_counts=*/{15, 100, 20});
-
-  constexpr std::array<ax::mojom::Role, 3> kExpectedRoles = {
-      ax::mojom::Role::kHeading, ax::mojom::Role::kParagraph,
-      ax::mojom::Role::kParagraph};
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(kExpectedRoles.size(), page->GetChildCount());
-
-  for (size_t i = 0; i < kExpectedRoles.size(); ++i) {
-    SCOPED_TRACE(::testing::Message() << "child index " << i);
-    const ui::AXNode* node = page->GetChildAtIndex(i);
-    ASSERT_NE(nullptr, node);
-    EXPECT_EQ(kExpectedRoles[i], node->GetRole());
-  }
-}
-
 TEST_F(PdfAccessibilityTreeTest, HeadingToBodySizeRatioMetrics) {
   base::HistogramTester histogram_tester;
   base::test::ScopedFeatureList feature_list;
@@ -2807,59 +2659,6 @@ TEST_F(PdfAccessibilityTreeTest,
 }
 
 TEST_F(PdfAccessibilityTreeTest,
-       HeuristicBoldSameStyleContinuousTextNotHeading) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo bold_style = CreateBoldStyle();
-
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{10.0f, 10.0f, 10.0f},
-      {bold_style, bold_style, bold_style},
-      MakeCharVector({"bold1", "bold2", "end"}));
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-
-  // Bold runs sharing the same style at median font size: remains paragraph.
-  const ui::AXNode* block1 = page->GetChildAtIndex(0u);
-  ASSERT_NE(nullptr, block1);
-  EXPECT_EQ(ax::mojom::Role::kParagraph, block1->GetRole());
-}
-
-TEST_F(PdfAccessibilityTreeTest, HeuristicBoldRunSmallerThanMedianNotPromoted) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-  chrome_pdf::AccessibilityTextStyleInfo bold_style = CreateBoldStyle();
-
-  // 5 runs: 1 bold run (size 8.0f), 4 normal runs (size 10.0f).
-  // Median is 10.0f. Bold run font size 8.0f < median 10.0f.
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{8.0f, 10.0f, 10.0f, 10.0f, 10.0f},
-      {bold_style, normal_style, normal_style, normal_style, normal_style},
-      MakeCharVector({"bold", kLongBodyText, "body2", "body3", "end"}));
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(5u, page->GetChildCount());
-
-  // Bold run is smaller than median, so it remains a paragraph.
-  const ui::AXNode* block1 = page->GetChildAtIndex(0u);
-  ASSERT_NE(nullptr, block1);
-  EXPECT_EQ(ax::mojom::Role::kParagraph, block1->GetRole());
-}
-
-TEST_F(PdfAccessibilityTreeTest,
        HeuristicAllCapsHeadingFollowedByNonAllCapsNewLine) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
@@ -2894,56 +2693,6 @@ TEST_F(PdfAccessibilityTreeTest,
   const ui::AXNode* block2 = page->GetChildAtIndex(1u);
   ASSERT_NE(nullptr, block2);
   EXPECT_EQ(ax::mojom::Role::kParagraph, block2->GetRole());
-}
-
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicAllCapsHeadingSameStyleContinuousText) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{10.0f, 10.0f, 10.0f},
-      {normal_style, normal_style, normal_style},
-      MakeCharVector({"HEADING", "body", "end"}));
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-
-  // All-caps run sharing the same style with the next line: promoted to heading
-  const ui::AXNode* block1 = page->GetChildAtIndex(0u);
-  ASSERT_NE(nullptr, block1);
-  EXPECT_EQ(ax::mojom::Role::kHeading, block1->GetRole());
-}
-
-TEST_F(PdfAccessibilityTreeTest, HeuristicSingleUppercaseLetterNotHeading) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 10.0f},
-      {normal_style, normal_style, normal_style, normal_style},
-      MakeCharVector({"1A", "body1", "body2", "end"}));
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-
-  // A standalone line with a single uppercase letter should remain a paragraph
-  // rather than being promoted to a heading.
-  const ui::AXNode* block1 = page->GetChildAtIndex(0u);
-  ASSERT_NE(nullptr, block1);
-  EXPECT_EQ(ax::mojom::Role::kParagraph, block1->GetRole());
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicSmallCapsHeadingSameLinePromoted) {
@@ -2981,98 +2730,6 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicSmallCapsHeadingSameLinePromoted) {
 }
 
 TEST_F(PdfAccessibilityTreeTest,
-       HeuristicSingleUppercaseFollowedByNonUppercaseSameLineNotHeading) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-
-  // A sub-threshold table row ("8B" followed by a number on the same line),
-  // then body text on later lines.
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{11.5f, 11.5f, 10.0f, 10.0f, 10.0f},
-      {normal_style, normal_style, normal_style, normal_style, normal_style},
-      MakeCharVector({"8B", "0.0550", "body1", "body2", "end"}),
-      {gfx::RectF(0.0f, 0.0f, 20.0f, 10.0f),
-       gfx::RectF(30.0f, 0.0f, 60.0f, 10.0f),
-       gfx::RectF(0.0f, 30.0f, 50.0f, 10.0f),
-       gfx::RectF(0.0f, 60.0f, 50.0f, 10.0f),
-       gfx::RectF(0.0f, 90.0f, 50.0f, 10.0f)});
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-
-  const ui::AXNode* block1 = page->GetChildAtIndex(0u);
-  ASSERT_NE(nullptr, block1);
-  EXPECT_EQ(ax::mojom::Role::kParagraph, block1->GetRole());
-}
-
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicBoldLabelFollowedByTextSameLineNotHeading) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo bold_style = CreateBoldStyle();
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-
-  // A median-size bold paragraph starting with a label run ("A.1 ") followed
-  // by bold text on the same line, then normal text on the next line.
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{10.0f, 10.0f, 10.0f},
-      {bold_style, bold_style, normal_style},
-      MakeCharVector({"A.1 ", "Bold paragraph text", "more body text"}),
-      {gfx::RectF(0.0f, 0.0f, 40.0f, 10.0f),
-       gfx::RectF(40.0f, 0.0f, 190.0f, 10.0f),
-       gfx::RectF(0.0f, 30.0f, 140.0f, 10.0f)});
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-
-  const ui::AXNode* block1 = page->GetChildAtIndex(0u);
-  ASSERT_NE(nullptr, block1);
-  EXPECT_EQ(ax::mojom::Role::kParagraph, block1->GetRole());
-}
-
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicAllCapsFollowedByNonAllCapsSameLineNotHeading) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-
-  // First two runs are on the same line (y = 0.0f), while the third run is on a
-  // different line (y = 30.0f).
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{10.0f, 10.0f, 10.0f},
-      {normal_style, normal_style, normal_style},
-      MakeCharVector({"HEADING", "normal", "end"}),
-      {gfx::RectF(0.0f, 0.0f, 50.0f, 10.0f),
-       gfx::RectF(60.0f, 0.0f, 50.0f, 10.0f),
-       gfx::RectF(0.0f, 30.0f, 50.0f, 10.0f)});
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-
-  // Since all-caps run is on same line as normal run, it is not promoted and
-  // they are grouped in a single paragraph.
-  const ui::AXNode* block1 = page->GetChildAtIndex(0u);
-  ASSERT_NE(nullptr, block1);
-  EXPECT_EQ(ax::mojom::Role::kParagraph, block1->GetRole());
-}
-
-TEST_F(PdfAccessibilityTreeTest,
        HeuristicAllCapsHeadingFollowedByAllCapsDifferentLines) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
@@ -3106,34 +2763,6 @@ TEST_F(PdfAccessibilityTreeTest,
   const ui::AXNode* block2 = page->GetChildAtIndex(1u);
   ASSERT_NE(nullptr, block2);
   EXPECT_EQ(ax::mojom::Role::kHeading, block2->GetRole());
-}
-
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicAllCapsRunSmallerThanMedianNotPromoted) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-
-  // 5 runs: 1 all-caps run (size 8.0f), 4 normal runs (size 10.0f).
-  // Median is 10.0f. All-caps run font size 8.0f < median 10.0f.
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{8.0f, 10.0f, 10.0f, 10.0f, 10.0f},
-      {normal_style, normal_style, normal_style, normal_style, normal_style},
-      MakeCharVector({"CAPS", kLongBodyText, "body2", "body3", "end"}));
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(5u, page->GetChildCount());
-
-  // All-caps run is smaller than median, so it remains a paragraph.
-  const ui::AXNode* block1 = page->GetChildAtIndex(0u);
-  ASSERT_NE(nullptr, block1);
-  EXPECT_EQ(ax::mojom::Role::kParagraph, block1->GetRole());
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicStyledHeadingUsesMappedHeadingLevel) {
@@ -3433,32 +3062,6 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicFontWeightHeading) {
   const ui::AXNode* block1 = page->GetChildAtIndex(0u);
   ASSERT_NE(nullptr, block1);
   EXPECT_EQ(ax::mojom::Role::kHeading, block1->GetRole());
-}
-
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicFontWeightSameStyleContinuousTextNotHeading) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo valid_weight_style = CreateBoldStyle();
-
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{10.0f, 10.0f, 10.0f},
-      {valid_weight_style, valid_weight_style, valid_weight_style},
-      MakeCharVector({"weight1", "weight2", "end"}));
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-
-  // Runs sharing the same font weight style at median font size: remains
-  // paragraph.
-  const ui::AXNode* block1 = page->GetChildAtIndex(0u);
-  ASSERT_NE(nullptr, block1);
-  EXPECT_EQ(ax::mojom::Role::kParagraph, block1->GetRole());
 }
 
 TEST_F(PdfAccessibilityTreeTest, HeuristicFontNameHeading) {
@@ -5263,70 +4866,6 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicRomanPageNumberBesideRunningHead) {
   EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(1u)->GetRole());
 }
 
-// Narrow text starting or ending with a Roman numeral qualifies under the 90%
-// page number margin, like "Page 1".
-TEST_F(
-    PdfAccessibilityTreeTest,
-    HeuristicRomanPageNumberWithTextBetween90And95PercentClassifiedAsFooter) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
-
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 8.0f},
-      {normal_style, normal_style, normal_style, normal_style},
-      MakeCharVector({kLongBodyText, "body2", "end", "Page iv"}),
-      {gfx::RectF(50.0f, 100.0f, 200.0f, 15.0f),
-       gfx::RectF(50.0f, 115.0f, 200.0f, 15.0f),
-       gfx::RectF(50.0f, 130.0f, 200.0f, 15.0f),
-       gfx::RectF(50.0f, 920.0f, 60.0f, 15.0f)});
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(2u, page->GetChildCount());
-
-  EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(0u)->GetRole());
-  EXPECT_EQ(ax::mojom::Role::kSectionFooter,
-            page->GetChildAtIndex(1u)->GetRole());
-}
-
-// Dashes around a Roman numeral page number are skipped.
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicDashedRomanPageNumberBetween90And95PercentClassifiedAsFooter) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
-
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 8.0f},
-      {normal_style, normal_style, normal_style, normal_style},
-      MakeCharVector({kLongBodyText, "body2", "end", "- iv -"}),
-      {gfx::RectF(50.0f, 100.0f, 200.0f, 15.0f),
-       gfx::RectF(50.0f, 115.0f, 200.0f, 15.0f),
-       gfx::RectF(50.0f, 130.0f, 200.0f, 15.0f),
-       gfx::RectF(50.0f, 920.0f, 60.0f, 15.0f)});
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-  ASSERT_EQ(2u, page->GetChildCount());
-
-  EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(0u)->GetRole());
-  EXPECT_EQ(ax::mojom::Role::kSectionFooter,
-            page->GetChildAtIndex(1u)->GetRole());
-}
-
 TEST_F(PdfAccessibilityTreeTest,
        HeuristicBoldRomanPageNumberInMarginClassifiedAsFooterNotHeading) {
   base::test::ScopedFeatureList feature_list;
@@ -5357,45 +4896,6 @@ TEST_F(PdfAccessibilityTreeTest,
   EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(0u)->GetRole());
   EXPECT_EQ(ax::mojom::Role::kSectionFooter,
             page->GetChildAtIndex(1u)->GetRole());
-}
-
-// Text that looks like a Roman numeral but isn't one, or the pronoun "I",
-// doesn't qualify under the 90% page number margin.
-TEST_F(PdfAccessibilityTreeTest,
-       HeuristicRomanLikeTextBetween90And95PercentNotClassifiedAsFooter) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  // Runs 3-5: Narrow lines in the 90-95% band that only a page number could
-  // qualify for. None of them are Roman numerals: "MIX" is above the max,
-  // "iiii" isn't standard, and the pronoun "I" doesn't count.
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-  page_info_.bounds = gfx::Rect(0, 0, 800, 1000);
-
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 8.0f, 8.0f, 8.0f},
-      {normal_style, normal_style, normal_style, normal_style, normal_style,
-       normal_style},
-      MakeCharVector(
-          {kLongBodyText, "body2", "end", "MIX", "iiii", "so did I"}),
-      {gfx::RectF(50.0f, 100.0f, 200.0f, 15.0f),
-       gfx::RectF(50.0f, 115.0f, 200.0f, 15.0f),
-       gfx::RectF(50.0f, 130.0f, 200.0f, 15.0f),
-       gfx::RectF(50.0f, 905.0f, 40.0f, 10.0f),
-       gfx::RectF(50.0f, 920.0f, 40.0f, 10.0f),
-       gfx::RectF(50.0f, 935.0f, 80.0f, 10.0f)});
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-  for (size_t i = 0; i < page->GetChildCount(); ++i) {
-    SCOPED_TRACE(::testing::Message() << "block index " << i);
-    EXPECT_NE(ax::mojom::Role::kSectionFooter,
-              page->GetChildAtIndex(i)->GetRole());
-  }
 }
 
 // Narrow Roman list items (both combined and standalone markers) in the top or
@@ -5460,40 +4960,6 @@ TEST_F(PdfAccessibilityTreeTest,
   EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(0u)->GetRole());
   EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(1u)->GetRole());
   EXPECT_EQ(ax::mojom::Role::kParagraph, page->GetChildAtIndex(2u)->GetRole());
-}
-
-TEST_F(PdfAccessibilityTreeTest, HeuristicMinPageHeightDisablesHeaderFooter) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {::features::kPdfAccessibilityHeuristicEnhancements},
-      {chrome_pdf::features::kPdfTags});
-
-  chrome_pdf::AccessibilityTextStyleInfo normal_style = CreateNormalStyle();
-  // Page height 80 is below kMinHeaderFooterPageHeight (100).
-  page_info_.bounds = gfx::Rect(0, 0, 800, 80);
-
-  // Run 0: "42" at page top (y = 5).
-  // Runs 1-3: Body text at y = 25, 40, 55.
-  // Because page height < 100, "42" must not be classified as a section header.
-  SetUpHeuristicAccessibilityTreeDetailed(
-      /*font_sizes=*/{10.0f, 10.0f, 10.0f, 10.0f},
-      {normal_style, normal_style, normal_style, normal_style},
-      MakeCharVector({"42", "body1", "body2", "end"}),
-      {gfx::RectF(50.0f, 5.0f, 20.0f, 10.0f),
-       gfx::RectF(50.0f, 25.0f, 200.0f, 10.0f),
-       gfx::RectF(50.0f, 40.0f, 200.0f, 10.0f),
-       gfx::RectF(50.0f, 55.0f, 200.0f, 10.0f)});
-
-  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
-  ASSERT_GT(pdf_root->GetChildCount(), 1u);
-  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
-  ASSERT_NE(nullptr, page);
-  for (size_t i = 0; i < page->GetChildCount(); ++i) {
-    SCOPED_TRACE(::testing::Message() << "block index " << i);
-    const ui::AXNode* block = page->GetChildAtIndex(i);
-    ASSERT_NE(nullptr, block);
-    EXPECT_EQ(ax::mojom::Role::kParagraph, block->GetRole());
-  }
 }
 
 TEST_F(PdfAccessibilityTreeTest,
