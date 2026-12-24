@@ -360,7 +360,9 @@ void OverlayProcessorUsingStrategy::ProcessForOverlays(
   }
 
   if (primary_plane) {
-    if (HasSoftwareProtectedQuad(*render_passes)) {
+    if (base::FeatureList::IsEnabled(
+            features::kSoftwareProtectedPrimaryPlaneFallback) &&
+        HasSoftwareProtectedQuad(*render_passes)) {
       primary_plane->protected_video_type =
           gfx::ProtectedVideoType::kSoftwareProtected;
     }

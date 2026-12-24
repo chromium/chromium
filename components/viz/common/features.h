@@ -209,6 +209,8 @@ VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kRenderNonMergedSurfaceAtBackingScale);
 
 VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kSoftwareReadbackIntoBlitDestination);
 
+VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kSoftwareProtectedPrimaryPlaneFallback);
+
 VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(
     kUseSrcOverForFirstQuadInTransparentPass);
 

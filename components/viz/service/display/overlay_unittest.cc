@@ -5869,8 +5869,17 @@ TEST_F(SingleOverlayOnTopTest, SoftwareProtectedPrimaryPlaneFallback) {
     return gfx::ProtectedVideoType::kClear;
   };
 
-  // Frame 1: Demoted L3 quad (opacity < 1) marks primary plane protected.
+  // Default (feature disabled): demoted L3 quad does not mark primary plane
+  // protected so the entire viewport is not blacked out on GPU fallback.
   AggregatedRenderPassList passes;
+  passes.push_back(make_l3_pass(AggregatedRenderPassId(1), /*opacity=*/0.99f));
+  EXPECT_EQ(process(passes, 0u), gfx::ProtectedVideoType::kClear);
+
+  base::test::ScopedFeatureList feature_list(
+      features::kSoftwareProtectedPrimaryPlaneFallback);
+
+  // Frame 1: Demoted L3 quad (opacity < 1) marks primary plane protected.
+  passes.clear();
   passes.push_back(make_l3_pass(AggregatedRenderPassId(1), /*opacity=*/0.99f));
   EXPECT_EQ(process(passes, 0u), gfx::ProtectedVideoType::kSoftwareProtected);
 
