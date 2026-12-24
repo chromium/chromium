@@ -139,7 +139,8 @@ class AwContents : public FindHelper::Listener,
       jni_zero::JavaRef<JAwContentsIoThreadClient> io_thread_client,
       jni_zero::JavaRef<JInterceptNavigationDelegate>
           intercept_navigation_delegate,
-      jni_zero::JavaRef<JAwNavigationClient> navigation_client);
+      jni_zero::JavaRef<JAwNavigationClient> navigation_client,
+      jni_zero::JavaRef<JAwMediaCaptureController> media_capture_controller);
   // Moves the registered header interceptors from this native AwContents to
   // `new_aw_contents` when the Java AwContents is adopting a new native
   // instance (e.g., for popup windows or profile changes).
@@ -296,6 +297,8 @@ class AwContents : public FindHelper::Listener,
   AwMediaCaptureController& media_capture_controller() {
     return *media_capture_controller_;
   }
+  jni_zero::JniRawPtr<AwMediaCaptureController>
+  GetMediaCaptureControllerFromJava();
 
   // Find-in-page API and related methods.
   void FindAllAsync(const std::u16string& search_string);

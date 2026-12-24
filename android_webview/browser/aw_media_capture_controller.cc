@@ -4,15 +4,22 @@
 
 #include "android_webview/browser/aw_media_capture_controller.h"
 
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "base/android/jni_string.h"
+#include "base/functional/bind.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
+
+// Must come after all headers that specialize FromJniType() / ToJniType().
+#include "android_webview/browser_jni_headers/AwMediaCaptureController_jni.h"
 
 namespace android_webview {
 
@@ -112,6 +119,31 @@ void AwMediaCaptureController::SetStateChangedCallback(
     StateChangedCallback callback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   state_changed_callback_ = std::move(callback);
+}
+
+void AwMediaCaptureController::SetJavaPeer(
+    JNIEnv* env,
+    jni_zero::JavaRef<JAwMediaCaptureController> java_peer) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  auto weak_peer = jni_zero::ScopedJavaGlobalWeakRef(env, java_peer);
+  SetStateChangedCallback(base::BindRepeating(
+      [](const jni_zero::ScopedJavaGlobalWeakRef& weak_peer,
+         const std::string& page_url, int media_types) {
+        JNIEnv* env = jni_zero::AttachCurrentThread();
+        if (jni_zero::ScopedJavaLocalRef<JAwMediaCaptureController> obj =
+                weak_peer.get(env)) {
+          obj->onMediaCaptureStateChanged(env, page_url, media_types);
+        }
+      },
+      std::move(weak_peer)));
+
+  if (const int media_types = GetActiveMediaTypes();
+      media_types != kMediaNone) {
+    last_notified_media_types_ = media_types;
+    last_notified_page_url_ = GetActivePageUrl();
+    state_changed_callback_.Run(last_notified_page_url_,
+                                last_notified_media_types_);
+  }
 }
 
 std::unique_ptr<content::MediaStreamUI>
@@ -284,3 +316,5 @@ void AwMediaCaptureController::NotifyIfStateChanged() {
 }
 
 }  // namespace android_webview
+
+DEFINE_JNI(AwMediaCaptureController)

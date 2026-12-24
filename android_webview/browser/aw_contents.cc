@@ -408,7 +408,8 @@ void AwContents::SetJavaPeers(
     JavaRef<JAwContentsClientBridge> contents_client_bridge,
     JavaRef<JAwContentsIoThreadClient> io_thread_client,
     JavaRef<JInterceptNavigationDelegate> intercept_navigation_delegate,
-    JavaRef<JAwNavigationClient> navigation_client) {
+    JavaRef<JAwNavigationClient> navigation_client,
+    JavaRef<JAwMediaCaptureController> media_capture_controller) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   // The |aw_content| param is technically spurious as it duplicates |obj| but
   // is passed over anyway to make the binding more explicit.
@@ -431,6 +432,7 @@ void AwContents::SetJavaPeers(
 
   navigation_client_ =
       std::make_unique<AwNavigationClient>(env, navigation_client);
+  media_capture_controller_->SetJavaPeer(env, media_capture_controller);
 }
 
 void AwContents::MoveHeaderInterceptorsToNewAwContents(
@@ -565,6 +567,11 @@ AwContents::GetBrowserContext() {
 jni_zero::JniRawPtr<AwHeaderInterceptorStore>
 AwContents::GetHeaderInterceptorStoreFromJava() {
   return jni_zero::MakeRaw(&header_interceptor_store_);
+}
+
+jni_zero::JniRawPtr<AwMediaCaptureController>
+AwContents::GetMediaCaptureControllerFromJava() {
+  return jni_zero::MakeRaw(media_capture_controller_.get());
 }
 
 void AwContents::SetCompositorFrameConsumer(int64_t compositor_frame_consumer) {

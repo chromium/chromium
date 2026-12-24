@@ -439,6 +439,8 @@ public class AwContents implements SmartClipProvider {
     private WebContents mWebContents;
     private final AwHeaderInterceptorStore mHeaderInterceptorStore =
             new AwHeaderInterceptorStore(this::supplyNativeHeaderInterceptorStore);
+    private final AwMediaCaptureController mMediaCaptureController =
+            new AwMediaCaptureController(this::supplyNativeMediaCaptureController);
     private ViewEventSink mViewEventSink;
     private WebContentsInternalsHolder mWebContentsInternalsHolder;
     private NavigationController mNavigationController;
@@ -1944,7 +1946,8 @@ public class AwContents implements SmartClipProvider {
                         mContentsClientBridge,
                         mIoThreadClient,
                         mInterceptNavigationDelegate,
-                        mNavigationClient);
+                        mNavigationClient,
+                        mMediaCaptureController);
         GestureListenerManager.fromWebContents(mWebContents)
                 .addListener(new AwGestureStateListener());
 
@@ -2280,6 +2283,7 @@ public class AwContents implements SmartClipProvider {
         }
         mIsDestroyed = true;
         PostTask.postTask(TaskTraits.UI_DEFAULT, () -> destroyNatives());
+        mMediaCaptureController.destroy();
     }
 
     /** Deletes the native counterpart of this object. */
@@ -2352,11 +2356,22 @@ public class AwContents implements SmartClipProvider {
         return mHeaderInterceptorStore;
     }
 
+    public AwMediaCaptureController getMediaCaptureController() {
+        return mMediaCaptureController;
+    }
+
     private @Nullable JniRawPtr<AwHeaderInterceptorStore.Native>
             supplyNativeHeaderInterceptorStore() {
         return mNativeAwContents == null
                 ? null
                 : AwContentsJni.get().getHeaderInterceptorStoreFromJava(mNativeAwContents);
+    }
+
+    private @Nullable JniRawPtr<AwMediaCaptureController.Native>
+            supplyNativeMediaCaptureController() {
+        return mNativeAwContents == null
+                ? null
+                : AwContentsJni.get().getMediaCaptureControllerFromJava(mNativeAwContents);
     }
 
     public AwWebContentsObserver getWebContentsObserverForTesting() {
@@ -5653,7 +5668,8 @@ public class AwContents implements SmartClipProvider {
                 AwContentsClientBridge contentsClientBridge,
                 AwContentsIoThreadClient ioThreadClient,
                 InterceptNavigationDelegate navigationInterceptionDelegate,
-                AwNavigationClient navigationClient);
+                AwNavigationClient navigationClient,
+                AwMediaCaptureController mediaCaptureController);
 
         void moveHeaderInterceptorsToNewAwContents(
                 JniPtr<NativeAwContents> self, JniPtr<NativeAwContents> newAwContents);
@@ -5667,6 +5683,9 @@ public class AwContents implements SmartClipProvider {
         AwBrowserContext getBrowserContext(JniPtr<NativeAwContents> self);
 
         JniRawPtr<AwHeaderInterceptorStore.Native> getHeaderInterceptorStoreFromJava(
+                JniPtr<NativeAwContents> self);
+
+        JniRawPtr<AwMediaCaptureController.Native> getMediaCaptureControllerFromJava(
                 JniPtr<NativeAwContents> self);
 
         void setCompositorFrameConsumer(

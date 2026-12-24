@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 
+#include "android_webview/browser_jni_headers/AwMediaCaptureController_shared_jni.h"
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
@@ -16,6 +17,7 @@
 #include "content/public/browser/media_request_state.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class MediaStreamUI;
@@ -33,7 +35,7 @@ namespace android_webview {
 // Lifetime: WebView (owned by AwContents).
 class AwMediaCaptureController : public content::WebContentsObserver {
  public:
-  // Bitmask values matching MediaCaptureListener.MediaType in AndroidX.
+  // Bitmask values matching MediaCaptureState.MediaType in AndroidX.
   static constexpr int kMediaNone = 0;
   static constexpr int kMediaAudio = 1 << 0;
   static constexpr int kMediaVideo = 1 << 1;
@@ -52,6 +54,14 @@ class AwMediaCaptureController : public content::WebContentsObserver {
   // Sets or clears the callback invoked whenever active media capture types or
   // the associated top-level page URL change.
   void SetStateChangedCallback(StateChangedCallback callback);
+
+  // Binds this controller to its Java AwMediaCaptureController peer so state
+  // changes are forwarded to Java. Retains `java_peer` weakly (does not keep
+  // the Java object alive) and replaces any callback installed via
+  // SetStateChangedCallback(). If capture is already active, notifies the peer
+  // immediately.
+  void SetJavaPeer(JNIEnv* env,
+                   jni_zero::JavaRef<JAwMediaCaptureController> java_peer);
 
   // Registers a newly granted media stream and returns a MediaStreamUI handle
   // whose lifecycle tracks the stream. Returns nullptr if `devices` contains
