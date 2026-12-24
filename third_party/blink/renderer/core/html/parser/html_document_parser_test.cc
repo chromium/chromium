@@ -4,8 +4,11 @@
 
 #include "third_party/blink/renderer/core/html/parser/html_document_parser.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "base/containers/span.h"
@@ -22,6 +25,7 @@
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/dom/processing_instruction.h"
 #include "third_party/blink/renderer/core/dom/qualified_name.h"
+#include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/html/custom/custom_element_registry.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
@@ -43,6 +47,8 @@
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
@@ -116,6 +122,7 @@ class HTMLDocumentParserTest
 };
 
 class HTMLDocumentParserFastElementInsertSimTest : public SimTest {};
+class HTMLDocumentParserReleasePendingTextSimTest : public SimTest {};
 
 // Calls DocumentParser::Detach() in the destructor. Used to ensure detach is
 // called, as otherwise some assertions may be triggered.
@@ -1449,6 +1456,280 @@ TEST_P(HTMLDocumentParserTest, BuiltinElementFastPathMatchesBaseline) {
   ASSERT_NO_FATAL_FAILURE(ParseAndVerify(true, fast_path));
 
   EXPECT_EQ(fast_path, baseline);
+}
+
+// Verifies DOM parity, 8-bit vs. 16-bit string representation across element
+// types, and canonical NewlineThenWhitespaceStringsTable identity across both
+// unchunked and 17-byte chunked streaming (table identity is guaranteed in the
+// unchunked case where "\n    " arrives as a single token).
+TEST_F(HTMLDocumentParserReleasePendingTextSimTest,
+       ParityAndStringRepresentation) {
+  const std::string long_script(320, 'a');
+  const std::string html =
+      "<!doctype html><html><head><meta charset='utf-8'>\n  \t  </head><body>"
+      "\n    <p id='ws'>   \t  </p>"
+      "<p id='nl'>\n    </p>"
+      "<p id='ascii'>plain ascii text</p>"
+      "<p id='wide'>caf\xc3\xa9 \xe2\x98\x83</p>"
+      "<pre id='pre'>\nhello</pre>"
+      "<svg><text id='svgtext'>svg body</text></svg>"
+      "<table id='tbl'>foster<tr><td>cell</td></tr></table>after"
+      "<script id='scr'>var s = '" +
+      long_script + "';</script>" + "<style id='sty'>.c { content: '" +
+      long_script + "'; }</style>" + "</body></html>";
+
+  struct ParseResult {
+    String inner_html;
+    bool nl_canonical = false;
+    bool script_8bit = false;
+    bool style_8bit = false;
+    bool ascii_8bit = false;
+    bool wide_8bit = false;
+  };
+
+  auto parse = [&](bool enable_flag, bool chunked,
+                   const char* url) -> ParseResult {
+    ScopedHTMLParserReleasePendingTextForTest scoped_feature(enable_flag);
+    SimRequest request(url, "text/html");
+    LoadURL(url);
+    if (chunked) {
+      for (size_t offset = 0; offset < html.size(); offset += 17) {
+        Vector<char> chunk;
+        chunk.append_range(base::span(html).subspan(
+            offset, std::min<size_t>(17, html.size() - offset)));
+        request.Write(chunk);
+      }
+      request.Finish();
+    } else {
+      Vector<char> full;
+      full.append_range(base::span(html));
+      request.Write(full);
+      request.Finish();
+    }
+    Compositor().BeginFrame();
+
+    Document& doc = GetDocument();
+    ParseResult result;
+    result.inner_html = doc.body()->GetInnerHTMLString();
+    auto* nl_text =
+        To<Text>(doc.getElementById(AtomicString("nl"))->firstChild());
+    result.nl_canonical =
+        nl_text->data().Impl() ==
+        NewlineThenWhitespaceStringsTable::GetStringForLength(5).Impl();
+    auto* ascii_text =
+        To<Text>(doc.getElementById(AtomicString("ascii"))->firstChild());
+    result.ascii_8bit = ascii_text->data().Is8Bit();
+    auto* wide_text =
+        To<Text>(doc.getElementById(AtomicString("wide"))->firstChild());
+    EXPECT_EQ(wide_text->data(), String(u"caf\u00e9 \u2603"));
+    result.wide_8bit = wide_text->data().Is8Bit();
+    auto* scr_text =
+        To<Text>(doc.getElementById(AtomicString("scr"))->firstChild());
+    result.script_8bit = scr_text->data().Is8Bit();
+    auto* sty_text =
+        To<Text>(doc.getElementById(AtomicString("sty"))->firstChild());
+    result.style_8bit = sty_text->data().Is8Bit();
+    return result;
+  };
+
+  for (bool chunked : {false, true}) {
+    const ParseResult base =
+        parse(false, chunked,
+              chunked ? "https://example.test/zc-base-c.html"
+                      : "https://example.test/zc-base.html");
+    const ParseResult opt = parse(true, chunked,
+                                  chunked ? "https://example.test/zc-opt-c.html"
+                                          : "https://example.test/zc-opt.html");
+
+    EXPECT_EQ(opt.inner_html, base.inner_html);
+    EXPECT_TRUE(chunked || opt.nl_canonical);
+    EXPECT_EQ(opt.nl_canonical, base.nl_canonical);
+    EXPECT_TRUE(opt.ascii_8bit);
+    EXPECT_EQ(opt.ascii_8bit, base.ascii_8bit);
+    EXPECT_FALSE(opt.wide_8bit);
+    EXPECT_EQ(opt.wide_8bit, base.wide_8bit);
+    EXPECT_TRUE(opt.script_8bit);
+    EXPECT_EQ(opt.script_8bit, base.script_8bit);
+    EXPECT_TRUE(opt.style_8bit);
+    EXPECT_EQ(opt.style_8bit, base.style_8bit);
+  }
+}
+
+// Exercises the non-empty PendingText::AppendFast() path by emitting
+// consecutive kCharacter tokens within a single PumpTokenizer() pass without
+// flushing (via `<1` in kTagOpenState and `</>` in kEndTagOpenState).
+TEST_F(HTMLDocumentParserReleasePendingTextSimTest,
+       ConsecutiveCharacterTokensInPendingText) {
+  const std::string html =
+      "<!doctype html><html><head><meta charset='utf-8'></head><body>"
+      "<p id='c1'>\n  <1</p>"
+      "<p id='c2'>a<1b</p>"
+      "<p id='c3'>\n  <\xe2\x98\x83</p>"
+      "<p id='c4'>\xe2\x98\x83<1</p>"
+      "</body></html>";
+
+  struct ParityResult {
+    String body_html;
+    bool c1_8bit = false;
+    bool c2_8bit = false;
+    bool c3_8bit = false;
+    bool c4_8bit = false;
+  };
+
+  auto run_parity = [&](bool enable_flag, const char* url) -> ParityResult {
+    ScopedHTMLParserReleasePendingTextForTest scoped_feature(enable_flag);
+    SimRequest request(url, "text/html");
+    LoadURL(url);
+    Vector<char> bytes;
+    bytes.append_range(base::span(html));
+    request.Complete(bytes);
+    Compositor().BeginFrame();
+    Document& doc = GetDocument();
+    ParityResult r;
+    r.body_html = doc.body()->GetInnerHTMLString();
+    r.c1_8bit = To<Text>(doc.getElementById(AtomicString("c1"))->firstChild())
+                    ->data()
+                    .Is8Bit();
+    r.c2_8bit = To<Text>(doc.getElementById(AtomicString("c2"))->firstChild())
+                    ->data()
+                    .Is8Bit();
+    r.c3_8bit = To<Text>(doc.getElementById(AtomicString("c3"))->firstChild())
+                    ->data()
+                    .Is8Bit();
+    r.c4_8bit = To<Text>(doc.getElementById(AtomicString("c4"))->firstChild())
+                    ->data()
+                    .Is8Bit();
+    return r;
+  };
+
+  const ParityResult base =
+      run_parity(false, "https://example.test/concat-base.html");
+  const ParityResult opt =
+      run_parity(true, "https://example.test/concat-opt.html");
+  EXPECT_EQ(opt.body_html, base.body_html);
+  EXPECT_TRUE(opt.c1_8bit);
+  EXPECT_EQ(opt.c1_8bit, base.c1_8bit);
+  EXPECT_TRUE(opt.c2_8bit);
+  EXPECT_EQ(opt.c2_8bit, base.c2_8bit);
+  EXPECT_FALSE(opt.c3_8bit);
+  EXPECT_EQ(opt.c3_8bit, base.c3_8bit);
+  EXPECT_FALSE(opt.c4_8bit);
+  EXPECT_EQ(opt.c4_8bit, base.c4_8bit);
+
+  // Two consecutive kNewlineThenWhitespace appends in PendingText without
+  // flushing (`</>` is dropped in kEndTagOpenState). Joining them must yield
+  // kAllWhitespace rather than keeping kNewlineThenWhitespace (which would
+  // corrupt the second newline into a space via GetStringForLength(6)).
+  for (bool enable_flag : {false, true}) {
+    ScopedHTMLParserReleasePendingTextForTest scoped_feature(enable_flag);
+    const char* url = enable_flag ? "https://example.test/ws-opt.html"
+                                  : "https://example.test/ws-base.html";
+    SimRequest request(url, "text/html");
+    LoadURL(url);
+    request.Complete(
+        "<!doctype html><html><head id='h'>\n  </>\n  </head>"
+        "<body></body></html>");
+    Compositor().BeginFrame();
+    Element* head = GetDocument().getElementById(AtomicString("h"));
+    ASSERT_NE(head, nullptr);
+    Node* head_text = head->firstChild();
+    ASSERT_TRUE(head_text && head_text->IsTextNode());
+    EXPECT_EQ(To<Text>(head_text)->data(), "\n  \n  ");
+    EXPECT_TRUE(To<Text>(head_text)->data().Is8Bit());
+  }
+}
+
+// Covers kTableSize (31 vs 32) and kInlineBufferSize (256 vs 257) boundaries,
+// multi-chunk kInTableTextMode coalescing across 8-bit/16-bit combinations,
+// and <pre> leading newline skipping.
+TEST_F(HTMLDocumentParserReleasePendingTextSimTest,
+       BoundariesTableCoalescingAndPreLeadingNewline) {
+  const std::string nl_31 = "\n" + std::string(30, ' ');
+  const std::string nl_32 = "\n" + std::string(31, ' ');
+  const std::string ws_256(256, ' ');
+  const std::string ws_257(257, ' ');
+  const std::string lead_256 = "\n " + std::string(254, 'x');
+  const std::string lead_257 = "\n " + std::string(255, 'x');
+  const std::string pre_300 = "\n" + std::string(300, 'p');
+
+  struct Result {
+    String body_html;
+    bool nl31_canonical = false;
+    bool nl32_canonical = false;
+    bool pre_8bit = false;
+    bool t1_8bit = false;
+    bool t2_8bit = false;
+    bool t3_8bit = false;
+  };
+
+  auto run = [&](bool enable_flag, const char* url) -> Result {
+    ScopedHTMLParserReleasePendingTextForTest scoped_feature(enable_flag);
+    SimRequest request(url, "text/html");
+    LoadURL(url);
+    auto write_str = [&](const std::string& s) {
+      Vector<char> chunk;
+      chunk.append_range(base::span(s));
+      request.Write(chunk);
+    };
+    write_str("<!doctype html><html><head><meta charset='utf-8'></head><body>");
+    write_str("<p id='nl31'>" + nl_31 + "</p><p id='nl32'>" + nl_32 + "</p>");
+    write_str("<p id='ws256'>" + ws_256 + "</p><p id='ws257'>" + ws_257 +
+              "</p>");
+    write_str("<p id='l256'>" + lead_256 + "</p><p id='l257'>" + lead_257 +
+              "</p>");
+    write_str("<pre id='pre300'>" + pre_300 + "</pre>");
+    // Multi-chunk coalescing in kInTableTextMode (8+8, 8+16, 16+8).
+    write_str("<div id='t1'><table>ab");
+    write_str("cd<tr><td>1</td></tr></table></div>");
+    write_str("<div id='t2'><table>ab");
+    write_str("\xe2\x98\x83<tr><td>2</td></tr></table></div>");
+    write_str("<div id='t3'><table>\xe2\x98\x83");
+    write_str("cd<tr><td>3</td></tr></table></div></body></html>");
+    request.Finish();
+    Compositor().BeginFrame();
+
+    Document& doc = GetDocument();
+    Result r;
+    r.body_html = doc.body()->GetInnerHTMLString();
+    auto* nl31_text =
+        To<Text>(doc.getElementById(AtomicString("nl31"))->firstChild());
+    auto* nl32_text =
+        To<Text>(doc.getElementById(AtomicString("nl32"))->firstChild());
+    r.nl31_canonical =
+        nl31_text->data().Impl() ==
+        NewlineThenWhitespaceStringsTable::GetStringForLength(31).Impl();
+    r.nl32_canonical = nl32_text->data().Impl()->IsAtomic();
+    auto* pre_text =
+        To<Text>(doc.getElementById(AtomicString("pre300"))->firstChild());
+    EXPECT_EQ(pre_text->data().length(), 300u);
+    r.pre_8bit = pre_text->data().Is8Bit();
+    r.t1_8bit = To<Text>(doc.getElementById(AtomicString("t1"))->firstChild())
+                    ->data()
+                    .Is8Bit();
+    r.t2_8bit = To<Text>(doc.getElementById(AtomicString("t2"))->firstChild())
+                    ->data()
+                    .Is8Bit();
+    r.t3_8bit = To<Text>(doc.getElementById(AtomicString("t3"))->firstChild())
+                    ->data()
+                    .Is8Bit();
+    return r;
+  };
+
+  const Result base = run(false, "https://example.test/bounds-base.html");
+  const Result opt = run(true, "https://example.test/bounds-opt.html");
+  EXPECT_EQ(opt.body_html, base.body_html);
+  EXPECT_TRUE(opt.nl31_canonical);
+  EXPECT_EQ(opt.nl31_canonical, base.nl31_canonical);
+  EXPECT_TRUE(opt.nl32_canonical);
+  EXPECT_EQ(opt.nl32_canonical, base.nl32_canonical);
+  EXPECT_TRUE(opt.pre_8bit);
+  EXPECT_EQ(opt.pre_8bit, base.pre_8bit);
+  EXPECT_TRUE(opt.t1_8bit);
+  EXPECT_EQ(opt.t1_8bit, base.t1_8bit);
+  EXPECT_FALSE(opt.t2_8bit);
+  EXPECT_EQ(opt.t2_8bit, base.t2_8bit);
+  EXPECT_FALSE(opt.t3_8bit);
+  EXPECT_EQ(opt.t3_8bit, base.t3_8bit);
 }
 
 }  // namespace blink

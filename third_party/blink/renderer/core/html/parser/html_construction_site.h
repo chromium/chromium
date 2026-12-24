@@ -43,8 +43,9 @@
 
 namespace blink {
 
-// Note: These are intentionally ordered so that when we concatonate strings and
-// whitespaces the resulting whitespace is ws = min(ws1, ws2).
+// Tracks whitespace properties of accumulated pending text. Joining two
+// whitespace segments (including two kNewlineThenWhitespace segments) yields
+// kAllWhitespace rather than kNewlineThenWhitespace.
 enum class WhitespaceMode {
   kWhitespaceUnknown,
   kNotAllWhitespace,
@@ -292,27 +293,29 @@ class HTMLConstructionSite final {
    public:
     PendingText() : whitespace_mode(WhitespaceMode::kWhitespaceUnknown) {}
 
+    // Appends `new_string` and updates `whitespace_mode` (no-op if empty).
     void Append(ContainerNode* new_parent,
                 Node* new_next_child,
                 const StringView& new_string,
-                WhitespaceMode new_whitespace_mode) {
-      DCHECK(!parent || parent == new_parent);
-      parent = new_parent;
-      DCHECK(!next_child || next_child == new_next_child);
-      next_child = new_next_child;
-      string_builder.Append(new_string);
-      whitespace_mode = std::min(whitespace_mode, new_whitespace_mode);
-    }
+                WhitespaceMode new_whitespace_mode);
+
+    // Appends a non-empty `new_string`, eagerly classifying single-segment text
+    // and fast-pathing short newline-and-whitespace segments via
+    // NewlineThenWhitespaceStringsTable.
+    void AppendFast(ContainerNode* new_parent,
+                    Node* new_next_child,
+                    const StringView& new_string,
+                    WhitespaceMode new_whitespace_mode);
+
+    // Resets all pending text fields unconditionally (unlike Discard()).
+    void Clear();
 
     void Discard() {
       if (IsEmpty()) {
         return;
       }
 
-      parent.Clear();
-      next_child.Clear();
-      string_builder.Clear();
-      whitespace_mode = WhitespaceMode::kWhitespaceUnknown;
+      Clear();
     }
 
     bool IsEmpty() const {

@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <optional>
 #include <ranges>
+#include <utility>
 
 #include "base/check.h"
 #include "base/compiler_specific.h"
@@ -95,6 +96,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/character_visitor.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_uchar.h"
 #include "v8/include/v8-isolate.h"
 
 namespace blink {
@@ -181,7 +183,7 @@ static inline WhitespaceMode RecomputeWhiteSpaceMode(
 
   return VisitCharacters(string_view, [](auto chars) {
     WhitespaceMode result = WhitespaceMode::kNewlineThenWhitespace;
-    for (auto ch : chars) {
+    for (auto ch : chars.subspan(1u)) {
       if (ch == ' ') [[likely]] {
         continue;
       } else if (IsHTMLSpecialWhitespace(ch)) {
@@ -199,37 +201,68 @@ enum class RecomputeMode {
   kRecomputeIfNeeded,
 };
 
+namespace {
+
+enum class BufferOwnership {
+  kKeep,
+  kRelease,
+};
+
+WhitespaceMode CombineWhitespaceModes(WhitespaceMode current,
+                                      WhitespaceMode added) {
+  if (current == WhitespaceMode::kNotAllWhitespace ||
+      added == WhitespaceMode::kNotAllWhitespace) {
+    return WhitespaceMode::kNotAllWhitespace;
+  }
+  if (current == WhitespaceMode::kWhitespaceUnknown ||
+      added == WhitespaceMode::kWhitespaceUnknown) {
+    return WhitespaceMode::kWhitespaceUnknown;
+  }
+  // Joining two whitespace segments (including two kNewlineThenWhitespace
+  // segments) is all whitespace, never a single leading newline + spaces.
+  return WhitespaceMode::kAllWhitespace;
+}
+
+}  // namespace
+
 // Strings composed entirely of whitespace are likely to be repeated. Turn them
 // into AtomicString so we share a single string for each.
-static String CheckWhitespaceAndConvertToString(const StringView& string,
-                                                WhitespaceMode whitespace_mode,
-                                                RecomputeMode recompute_mode) {
+static String CheckWhitespaceAndConvertToString(
+    StringBuilder& string,
+    WhitespaceMode whitespace_mode,
+    RecomputeMode recompute_mode,
+    BufferOwnership buffer_ownership) {
   switch (whitespace_mode) {
     case WhitespaceMode::kNewlineThenWhitespace:
-      DCHECK(
-          NewlineThenWhitespaceStringsTable::IsNewlineThenWhitespaces(string));
+      DCHECK(NewlineThenWhitespaceStringsTable::IsNewlineThenWhitespaces(
+          StringView(string)));
       if (string.length() < NewlineThenWhitespaceStringsTable::kTableSize) {
         return NewlineThenWhitespaceStringsTable::GetStringForLength(
             string.length());
       }
       [[fallthrough]];
     case WhitespaceMode::kAllWhitespace:
-      return string.ToAtomicString().GetString();
+      return buffer_ownership == BufferOwnership::kRelease
+                 ? string.ToAtomicString().GetString()
+                 : StringView(string).ToAtomicString().GetString();
     case WhitespaceMode::kNotAllWhitespace:
       // Other strings are pretty random and unlikely to repeat.
-      return string.ToString();
+      return buffer_ownership == BufferOwnership::kRelease
+                 ? string.ReleaseString()
+                 : StringView(string).ToString();
     case WhitespaceMode::kWhitespaceUnknown:
       DCHECK_EQ(RecomputeMode::kRecomputeIfNeeded, recompute_mode);
-      return CheckWhitespaceAndConvertToString(string,
-                                               RecomputeWhiteSpaceMode(string),
-                                               RecomputeMode::kDontRecompute);
+      return CheckWhitespaceAndConvertToString(
+          string, RecomputeWhiteSpaceMode(StringView(string)),
+          RecomputeMode::kDontRecompute, buffer_ownership);
   }
 }
 
-static String TryCanonicalizeString(const StringView& string,
-                                    WhitespaceMode mode) {
-  return CheckWhitespaceAndConvertToString(string, mode,
-                                           RecomputeMode::kRecomputeIfNeeded);
+static String TryCanonicalizeString(StringBuilder& string,
+                                    WhitespaceMode mode,
+                                    BufferOwnership buffer_ownership) {
+  return CheckWhitespaceAndConvertToString(
+      string, mode, RecomputeMode::kRecomputeIfNeeded, buffer_ownership);
 }
 
 void HTMLConstructionSite::Insert(
@@ -314,12 +347,81 @@ static inline bool RemoveChildIfValidForRemoval(ContainerNode* parent,
   return false;
 }
 
+void HTMLConstructionSite::PendingText::Clear() {
+  parent.Clear();
+  next_child.Clear();
+  string_builder.Clear();
+  whitespace_mode = WhitespaceMode::kWhitespaceUnknown;
+}
+
+void HTMLConstructionSite::PendingText::Append(
+    ContainerNode* new_parent,
+    Node* new_next_child,
+    const StringView& new_string,
+    WhitespaceMode new_whitespace_mode) {
+  if (new_string.empty()) {
+    return;
+  }
+  // Hot parser loop: keep as DCHECKs.
+  DCHECK(!parent || parent == new_parent);
+  parent = new_parent;
+  DCHECK(!next_child || next_child == new_next_child);
+  next_child = new_next_child;
+  whitespace_mode =
+      string_builder.empty()
+          ? new_whitespace_mode
+          : CombineWhitespaceModes(whitespace_mode, new_whitespace_mode);
+  string_builder.Append(new_string);
+}
+
+void HTMLConstructionSite::PendingText::AppendFast(
+    ContainerNode* new_parent,
+    Node* new_next_child,
+    const StringView& new_string,
+    WhitespaceMode new_whitespace_mode) {
+  // Hot parser loop: keep as DCHECKs (matching PendingText::Append).
+  DCHECK(!new_string.empty());
+  DCHECK(!parent || parent == new_parent);
+  parent = new_parent;
+  DCHECK(!next_child || next_child == new_next_child);
+  next_child = new_next_child;
+
+  if (string_builder.empty()) {
+    const wtf_size_t len = new_string.length();
+    const UChar first =
+        new_string.Is8Bit() ? new_string.Span8()[0] : new_string.Span16()[0];
+    if (len < NewlineThenWhitespaceStringsTable::kTableSize &&
+        (new_whitespace_mode == WhitespaceMode::kNewlineThenWhitespace ||
+         (new_whitespace_mode == WhitespaceMode::kWhitespaceUnknown &&
+          first == '\n' &&
+          NewlineThenWhitespaceStringsTable::IsNewlineThenWhitespaces(
+              new_string)))) {
+      DCHECK(NewlineThenWhitespaceStringsTable::IsNewlineThenWhitespaces(
+          new_string));
+      string_builder.Append(
+          NewlineThenWhitespaceStringsTable::GetStringForLength(len));
+      whitespace_mode = WhitespaceMode::kNewlineThenWhitespace;
+      return;
+    }
+    if (!IsHTMLSpace(first)) {
+      new_whitespace_mode = WhitespaceMode::kNotAllWhitespace;
+    }
+    string_builder.Append(new_string);
+    whitespace_mode = new_whitespace_mode;
+    return;
+  }
+
+  string_builder.Append(new_string);
+  whitespace_mode =
+      CombineWhitespaceModes(whitespace_mode, new_whitespace_mode);
+}
+
 void HTMLConstructionSite::FlushPendingText() {
   if (pending_text_.IsEmpty()) {
     return;
   }
 
-  const StringBuilder& string = pending_text_.string_builder;
+  StringBuilder& string = pending_text_.string_builder;
   if (string.empty() || !pending_text_.parent) {
     pending_text_.Discard();
     return;
@@ -332,9 +434,18 @@ void HTMLConstructionSite::FlushPendingText() {
     return;
   }
 
-  Text* child = Text::Create(
-      location.parent->GetDocument(),
-      TryCanonicalizeString(string, pending_text_.whitespace_mode));
+  const bool should_release_pending_text =
+      RuntimeEnabledFeatures::HTMLParserReleasePendingTextEnabled();
+  String text = TryCanonicalizeString(string, pending_text_.whitespace_mode,
+                                      should_release_pending_text
+                                          ? BufferOwnership::kRelease
+                                          : BufferOwnership::kKeep);
+  if (should_release_pending_text) {
+    // ReleaseString() may have already emptied `string_builder`, so clear
+    // unconditionally (also prevents re-entrant flushing during insert).
+    pending_text_.Clear();
+  }
+  Text* child = Text::Create(location.parent->GetDocument(), std::move(text));
   Node* previous_child = location.next_child
                              ? location.next_child->previousSibling()
                              : location.parent->lastChild();
@@ -346,7 +457,9 @@ void HTMLConstructionSite::FlushPendingText() {
   } else {
     Insert(location, child);
   }
-  pending_text_.Discard();
+  if (!should_release_pending_text) {
+    pending_text_.Discard();
+  }
 }
 
 bool HTMLConstructionSite::ShouldInsertChild(const InsertionLocation& location,
@@ -1291,8 +1404,15 @@ void HTMLConstructionSite::InsertTextNode(const StringView& string,
        pending_text_.next_child != location.next_child)) {
     FlushPendingText();
   }
-  pending_text_.Append(location.parent, location.next_child, string,
-                       whitespace_mode);
+  if (RuntimeEnabledFeatures::HTMLParserReleasePendingTextEnabled()) {
+    if (!string.empty()) {
+      pending_text_.AppendFast(location.parent, location.next_child, string,
+                               whitespace_mode);
+    }
+  } else {
+    pending_text_.Append(location.parent, location.next_child, string,
+                         whitespace_mode);
+  }
 }
 
 void HTMLConstructionSite::Reparent(HTMLStackItem* new_parent,

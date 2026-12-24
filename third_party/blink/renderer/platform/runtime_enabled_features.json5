@@ -4223,6 +4223,14 @@
       status: "experimental",
     },
     {
+      // Maps short newline-and-whitespace pending text segments directly to the
+      // static table and moves non-whitespace pending text out via
+      // StringBuilder::ReleaseString() on flush.
+      // https://crbug.com/599322771
+      name: "HTMLParserReleasePendingText",
+      status: "test",
+    },
+    {
       name: "HTMLParserSearchIsSpecialElement",
       status: "stable",
     },
