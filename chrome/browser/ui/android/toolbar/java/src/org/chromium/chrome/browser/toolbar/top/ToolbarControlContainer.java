@@ -1216,6 +1216,9 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
         }
 
         public void onPageLoadStopped() {
+            if (isCapturingDisabled()) {
+                return;
+            }
             // With capture suppression, we don't capture after navigating. Instead, we schedule
             // a capture to happen when the controls become unlocked. With BCIV, there is no
             // surface sync, so it's more likely to scroll before the capture is complete. To
@@ -1232,6 +1235,9 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
         }
 
         public void onContentViewScrollingStateChanged(boolean scrolling) {
+            if (isCapturingDisabled()) {
+                return;
+            }
             if (scrolling
                     && mControlsToken == TokenHolder.INVALID_TOKEN
                     && !mConstraintsObserver.areControlsLocked()
@@ -1259,6 +1265,14 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
             if (mToolbar == null
                     || mBrowserStateBrowserControlsVisibilityDelegate == null
                     || mControlContainerIsVisibleSupplier == null) {
+                return;
+            }
+            if (isCapturingDisabled()) {
+                if (mControlsToken != TokenHolder.INVALID_TOKEN) {
+                    mBrowserStateBrowserControlsVisibilityDelegate.releasePersistentShowingToken(
+                            mControlsToken);
+                    mControlsToken = TokenHolder.INVALID_TOKEN;
+                }
                 return;
             }
 

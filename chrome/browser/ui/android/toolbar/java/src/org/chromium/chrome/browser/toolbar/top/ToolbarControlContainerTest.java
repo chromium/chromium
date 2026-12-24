@@ -58,6 +58,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
@@ -2448,5 +2449,78 @@ public class ToolbarControlContainerTest {
         assertEquals(0, layoutParams.topMargin);
         mControlContainer.setTopMargin(48);
         assertEquals(48, layoutParams.topMargin);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_TOOLBAR_CAPTURE_ON_DESKTOP)
+    public void testCapturingDisabled_SkipsPageLoadAndCompositorInMotionCaptures() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        when(mTopControlsStacker.isScrollingDisabled()).thenReturn(true);
+        makeAndInitAdapter();
+        when(mToolbar.isReadyForTextureCapture())
+                .thenReturn(
+                        CaptureReadinessResult.notReady(
+                                TopToolbarBlockCaptureReason
+                                        .OPTIONAL_BUTTON_ANIMATION_IN_PROGRESS));
+        when(mTab.isNativePage()).thenReturn(false);
+        mIsVisible = true;
+
+        mAdapter.onPageLoadStopped();
+        assertEquals(0, mOnResourceRequestedCount.get());
+
+        try (var ignored =
+                HistogramWatcher.newBuilder().expectNoRecords(MOTION_STAGE_NAME).build()) {
+            mCompositorInMotionSupplier.set(true);
+            mCompositorInMotionSupplier.set(false);
+            RobolectricUtil.runAllBackgroundAndUi();
+        }
+        assertEquals(0, mOnResourceRequestedCount.get());
+        assertFalse(didAdapterLockControls());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_TOOLBAR_CAPTURE_ON_DESKTOP)
+    public void testCapturingDisabled_SkipsStaleCapturedUrlOnScrollHistogram() {
+        ResettersForTesting.register(
+                ToolbarControlContainer.forceStaleCaptureHistogramForTesting());
+        DeviceInfo.setIsDesktopForTesting(true);
+        when(mTopControlsStacker.isScrollingDisabled()).thenReturn(true);
+        makeAndInitAdapter();
+        mConstraintsSupplier.set(BrowserControlsState.BOTH);
+        when(mToolbarDataProvider.getUrlBarData())
+                .thenReturn(UrlBarData.forUrl(JUnitTestGURLs.RED_1));
+
+        try (var ignored =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.Toolbar.StaleCapturedUrlOnScroll.Subsampled")
+                        .build()) {
+            mAdapter.onContentViewScrollingStateChanged(true);
+        }
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_TOOLBAR_CAPTURE_ON_DESKTOP)
+    public void testCapturingDisabled_ReleasesPreviouslyAcquiredControlsToken() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        when(mTopControlsStacker.isScrollingDisabled()).thenReturn(false);
+        makeAndInitAdapter();
+        when(mToolbar.isReadyForTextureCapture())
+                .thenReturn(
+                        CaptureReadinessResult.notReady(
+                                TopToolbarBlockCaptureReason
+                                        .OPTIONAL_BUTTON_ANIMATION_IN_PROGRESS));
+        when(mTab.isNativePage()).thenReturn(false);
+        mIsVisible = true;
+
+        verifyRequestsOnInMotionChange(/* inMotion= */ true, /* expectResourceRequested= */ false);
+        assertTrue(didAdapterLockControls());
+
+        when(mTopControlsStacker.isScrollingDisabled()).thenReturn(true);
+        try (var ignored =
+                HistogramWatcher.newBuilder().expectNoRecords(MOTION_STAGE_NAME).build()) {
+            mCompositorInMotionSupplier.set(false);
+            RobolectricUtil.runAllBackgroundAndUi();
+        }
+        assertFalse(didAdapterLockControls());
     }
 }
