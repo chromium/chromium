@@ -4,13 +4,21 @@
 
 #include "chrome/browser/ui/tab_contents/core_tab_helper.h"
 
-#include "base/test/scoped_feature_list.h"
+#include <cstddef>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/run_loop.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
-#include "components/lens/lens_features.h"
 #include "components/lens/lens_metadata.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/libwebp/src/src/webp/decode.h"
 #include "ui/gfx/codec/jpeg_codec.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_unittest_util.h"
 
 namespace {
