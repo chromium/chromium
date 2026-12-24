@@ -414,6 +414,13 @@ class TabSearchPageHandlerTest : public InProcessBrowserTest,
     testing::Mock::VerifyAndClearExpectations(&page_);
   }
 
+  // Default favicons are refreshed whenever a window's activation changes,
+  // which can happen asynchronously at any point in a test. Allows the
+  // resulting TabUpdated() calls.
+  void AllowFaviconUpdates() {
+    EXPECT_CALL(page_, TabUpdated(_)).Times(testing::AnyNumber());
+  }
+
   content::TestWebUI* web_ui() { return &web_ui_; }
   Profile* profile1() { return browser()->GetProfile(); }
   Profile* profile2() { return profile2_; }
@@ -543,14 +550,9 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, GetTabs) {
   ClearSetupExpectations();
 
   EXPECT_CALL(page_, TabsChanged(_)).Times(1);
-  EXPECT_CALL(page_, TabUpdated(_)).Times(0);
+  AllowFaviconUpdates();
   EXPECT_CALL(page_, TabsRemoved(_)).Times(0);
   handler()->mock_debounce_timer()->Fire();
-  // Flush and clear expectations before SwitchToTab activates another window
-  // (which triggers default-favicon refresh updates).
-  page_.receiver_.FlushForTesting();
-  testing::Mock::VerifyAndClearExpectations(&page_);
-  EXPECT_CALL(page_, TabUpdated(_)).Times(testing::AnyNumber());
 
   int32_t tab_id2 = 0;
   int32_t tab_id3 = 0;
@@ -627,7 +629,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
 
   ClearSetupExpectations();
 
-  EXPECT_CALL(page_, TabUpdated(_)).Times(0);
+  AllowFaviconUpdates();
   EXPECT_CALL(page_, TabsRemoved(_)).Times(0);
 
   base::TimeTicks tab1_ticks;
@@ -1055,9 +1057,9 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
   TabStripModel* tab_strip_model = browser1()->tab_strip_model();
   tab_groups::TabGroupId group = tab_strip_model->AddToNewGroup({0});
   FireTimer();
+  HideWebContents();
   ClearSetupExpectations();
   ASSERT_FALSE(IsTimerRunning());
-  HideWebContents();
 
   sessions::TabRestoreService* tab_restore_service =
       TabRestoreServiceFactory::GetForProfile(profile1());
@@ -1178,6 +1180,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, TabsChanged) {
 IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
                        EventsDoNotPropagatedWhenWebUIIsHidden) {
   HideWebContents();
+  ClearSetupExpectations();
   EXPECT_CALL(page_, TabsChanged(_)).Times(0);
   EXPECT_CALL(page_, TabUpdated(_)).Times(0);
   EXPECT_CALL(page_, TabsRemoved(_)).Times(0);
@@ -1199,17 +1202,17 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
 
 // Ensure that tab model changes in a browser with a different profile
 // will not call TabsChanged().
-// TODO(crbug.com/599996303): Failing on Linux Wayland/Mutter and flaky on Linux
-// and Windows.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
-#define MAYBE_TabsNotChanged DISABLED_TabsNotChanged
-#else
-#define MAYBE_TabsNotChanged TabsNotChanged
-#endif
-IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, MAYBE_TabsNotChanged) {
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, TabsNotChanged) {
   ClearSetupExpectations();
   EXPECT_CALL(page_, TabsChanged(_)).Times(1);
-  EXPECT_CALL(page_, TabUpdated(_)).Times(0);
+  AllowFaviconUpdates();
+  EXPECT_CALL(page_, TabUpdated(Truly([&](const auto& info) {
+                const tabs::TabInterface* const tab =
+                    tabs::TabHandle(info->tab->tab_id).Get();
+                return tab && tab->GetBrowserWindowInterface()->GetProfile() !=
+                                  profile1();
+              })))
+      .Times(0);
   FireTimer();  // Will call TabsChanged().
   ASSERT_FALSE(IsTimerRunning());
   AddTabWithTitle(browser3(), tab_url1_,
@@ -1553,7 +1556,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
   ClearSetupExpectations();
 
   EXPECT_CALL(page_, TabsRemoved(_)).Times(1);
-  EXPECT_CALL(page_, TabUpdated(_)).Times(0);
+  AllowFaviconUpdates();
 
   const int tab_id =
       browser1()->tab_strip_model()->GetTabAtIndex(0)->GetHandle().raw_value();
@@ -1647,7 +1650,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, RecentlyClosedTabInFuture) {
   ClearSetupExpectations();
 
   EXPECT_CALL(page_, TabsRemoved(_)).Times(1);
-  EXPECT_CALL(page_, TabUpdated(_)).Times(0);
+  AllowFaviconUpdates();
 
   int tab_id =
       browser1()->tab_strip_model()->GetTabAtIndex(0)->GetHandle().raw_value();
@@ -1703,7 +1706,7 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, ReplaceActiveSplitTab) {
 
   ClearSetupExpectations();
 
-  EXPECT_CALL(page_, TabUpdated(_)).Times(0);
+  AllowFaviconUpdates();
   EXPECT_CALL(page_, TabsRemoved(_)).Times(1);
 
   // Invalid, already-split, and cross-window replacement tabs should be
@@ -2381,7 +2384,12 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
   events.push_back(tabs_api::mojom::TabsEvent::NewDataChangedEvent(
       tabs_api::mojom::OnDataChangedEvent::NewTab(std::move(tab_change))));
 
-  EXPECT_CALL(page_, TabUpdated(_)).Times(0);
+  const int32_t detached_tab_id = detached_tab->GetHandle().raw_value();
+  AllowFaviconUpdates();
+  EXPECT_CALL(page_, TabUpdated(Truly([detached_tab_id](const auto& info) {
+                return info->tab->tab_id == detached_tab_id;
+              })))
+      .Times(0);
   handler()->OnTabEvents(events);
   page_.receiver_.FlushForTesting();
 }
