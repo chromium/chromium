@@ -141,8 +141,9 @@ interface BookmarksPageHandler {
   GetIncognitoAvailableCount(array<string> side_panel_ids)
       => (int32 incognito_count);
 
-  // Opens the bookmark specified by node_id. Passes the parent folder
-  // depth for metrics collection.
+  // Opens the bookmark specified by node_id, ignoring javascript: URLs
+  // (including when opening a folder). Passes the parent folder depth for
+  // metrics collection.
   OpenBookmark(int64 node_id,
                int32 parent_folder_depth,
                ui.mojom.ClickModifiers click_modifiers);

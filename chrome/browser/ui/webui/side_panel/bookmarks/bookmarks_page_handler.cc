@@ -59,6 +59,8 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/window_open_disposition_utils.h"
 #include "ui/views/widget/widget.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace {
 
@@ -528,6 +530,23 @@ void BookmarksPageHandler::OpenBookmark(
     return;
   }
 
+  // Disallow javascript: URLs in the side panel: the panel stays open across
+  // tab switches and focuses on pointer press, so a current-tab bookmarklet
+  // could run against a page swapped in during click handling.
+  std::vector<const bookmarks::BookmarkNode*> nodes_to_open;
+  if (bookmark_node->is_folder()) {
+    for (const bookmarks::BookmarkNode* child : bookmark_node->children()) {
+      if (child->is_url() && !child->url().SchemeIs(url::kJavaScriptScheme)) {
+        nodes_to_open.push_back(child);
+      }
+    }
+  } else if (!bookmark_node->url().SchemeIs(url::kJavaScriptScheme)) {
+    nodes_to_open.push_back(bookmark_node);
+  }
+  if (nodes_to_open.empty()) {
+    return;
+  }
+
   ui::mojom::WindowOpenDisposition open_location = ui::DispositionFromClick(
       click_modifiers->middle_button, click_modifiers->alt_key,
       click_modifiers->ctrl_key, click_modifiers->meta_key,
@@ -551,7 +570,7 @@ void BookmarksPageHandler::OpenBookmark(
       },
       launch_location, profile_type);
   bookmarks::OpenAllIfAllowed(
-      browser_window_interface_, {bookmark_node}, open_location,
+      browser_window_interface_, nodes_to_open, open_location,
       bookmarks::OpenAllBookmarksContext::kNone,
       /*navigation_initiator=*/std::nullopt,
       /*launch_action=*/std::nullopt, std::move(on_bookmarks_opened));

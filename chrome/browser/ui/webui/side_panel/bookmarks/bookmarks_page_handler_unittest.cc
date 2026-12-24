@@ -31,6 +31,7 @@
 #include "chrome/browser/extensions/api/bookmark_manager_private/bookmark_manager_private_api.h"
 #include "chrome/browser/ui/bookmarks/bookmark_stats.h"
 #include "chrome/browser/ui/bookmarks/bookmark_utils_desktop.h"
+#include "chrome/browser/ui/bookmarks/test_bookmark_navigation_wrapper.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -56,6 +57,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/views/widget/any_widget_observer.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -135,8 +137,7 @@ class MockBookmarksPage : public side_panel::mojom::BookmarksPage {
   mojo::Receiver<side_panel::mojom::BookmarksPage> receiver_{this};
 };
 
-class TestBookmarkNavigationWrapper
-    : public bookmarks::BookmarkNavigationWrapper {
+class TestBookmarkNavigationWrapper : public TestingBookmarkNavigationWrapper {
  public:
   TestBookmarkNavigationWrapper() = default;
   explicit TestBookmarkNavigationWrapper(base::RepeatingClosure on_navigate)
@@ -145,7 +146,7 @@ class TestBookmarkNavigationWrapper
 
   base::WeakPtr<content::NavigationHandle> NavigateTo(
       NavigateParams* params) override {
-    ++navigate_count_;
+    TestingBookmarkNavigationWrapper::NavigateTo(params);
     if (on_navigate_) {
       on_navigate_.Run();
     }
@@ -159,7 +160,7 @@ class TestBookmarkNavigationWrapper
     prompt_callback_ = std::move(callback);
   }
 
-  size_t navigate_count() const { return navigate_count_; }
+  size_t navigate_count() const { return urls().size(); }
   bool has_pending_prompt() const { return !prompt_callback_.is_null(); }
   std::optional<size_t> prompt_child_count() const {
     return prompt_child_count_;
@@ -172,7 +173,6 @@ class TestBookmarkNavigationWrapper
 
  private:
   base::RepeatingClosure on_navigate_;
-  size_t navigate_count_ = 0;
   std::optional<size_t> prompt_child_count_;
   base::OnceCallback<void(bool)> prompt_callback_;
 };
@@ -1408,6 +1408,10 @@ TEST_F(BookmarksPageHandlerTest, OpenBookmarkDoesNotLogWhenNoBookmarksOpened) {
       model()->AddFolder(bookmark_bar, 0, u"Empty Folder");
   const bookmarks::BookmarkNode* js_bookmark = model()->AddURL(
       bookmark_bar, 1, u"Bookmarklet", GURL("javascript:void(0)"));
+  const bookmarks::BookmarkNode* js_only_folder =
+      model()->AddFolder(bookmark_bar, 2, u"JS Folder");
+  model()->AddURL(js_only_folder, 0, u"Nested Bookmarklet",
+                  GURL("javascript:void(0)"));
 
   TestBookmarkNavigationWrapper wrapper;
   bookmarks::BookmarkNavigationWrapper::SetInstanceForTesting(&wrapper);
@@ -1432,10 +1436,48 @@ TEST_F(BookmarksPageHandlerTest, OpenBookmarkDoesNotLogWhenNoBookmarksOpened) {
       0, user_action_tester.GetActionCount("SidePanel.Bookmarks.Navigation"));
   histogram_tester.ExpectTotalCount("Bookmarks.LaunchLocation", 0);
 
-  // Javascript bookmarklets opened in the current tab do navigate and log.
+  // Javascript bookmarklets are also blocked in the current tab from the side
+  // panel, both directly and inside folders.
   handler()->OpenBookmark(js_bookmark->id(), /*parent_folder_depth=*/0,
                           ui::mojom::ClickModifiers::New());
-  EXPECT_EQ(1u, wrapper.navigate_count());
+  handler()->OpenBookmark(js_only_folder->id(), /*parent_folder_depth=*/0,
+                          ui::mojom::ClickModifiers::New());
+  EXPECT_EQ(0u, wrapper.navigate_count());
+  EXPECT_EQ(
+      0, user_action_tester.GetActionCount("SidePanel.Bookmarks.Navigation"));
+  histogram_tester.ExpectTotalCount("Bookmarks.LaunchLocation", 0);
+}
+
+TEST_F(BookmarksPageHandlerTest, OpenBookmarkFiltersJavascriptUrlsInFolder) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  base::AutoReset<size_t> prompt_threshold(
+      &bookmarks::kNumBookmarkUrlsBeforePrompting, 3);
+
+  const bookmarks::BookmarkNode* folder =
+      model()->AddFolder(model()->bookmark_bar_node(), 0, u"Mixed Folder");
+  model()->AddURL(folder, 0, u"Bookmarklet", GURL("javascript:void(0)"));
+  model()->AddURL(folder, 1, u"Site 1", GURL("https://example.com/1"));
+  model()->AddURL(folder, 2, u"Site 2", GURL("https://example.com/2"));
+  const bookmarks::BookmarkNode* subfolder =
+      model()->AddFolder(folder, 3, u"Subfolder");
+  model()->AddURL(subfolder, 0, u"Nested Site",
+                  GURL("https://example.com/nested"));
+
+  TestBookmarkNavigationWrapper wrapper;
+  bookmarks::BookmarkNavigationWrapper::SetInstanceForTesting(&wrapper);
+  base::ScopedClosureRunner reset_nav_wrapper(base::BindOnce(
+      &bookmarks::BookmarkNavigationWrapper::SetInstanceForTesting, nullptr));
+
+  // Opening a mixed folder skips javascript: URLs (and does not count them
+  // toward the confirmation prompt threshold) and ignores nested subfolders,
+  // opening only the direct non-javascript: URLs.
+  handler()->OpenBookmark(folder->id(), /*parent_folder_depth=*/0,
+                          ui::mojom::ClickModifiers::New());
+
+  EXPECT_FALSE(wrapper.has_pending_prompt());
+  EXPECT_THAT(wrapper.urls(), ElementsAre(GURL("https://example.com/1"),
+                                          GURL("https://example.com/2")));
   EXPECT_EQ(
       1, user_action_tester.GetActionCount("SidePanel.Bookmarks.Navigation"));
   histogram_tester.ExpectUniqueSample(
