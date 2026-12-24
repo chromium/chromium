@@ -168,7 +168,9 @@ ModifierKeyboardHookWinImpl::~ModifierKeyboardHookWinImpl() {
   if (!enable_hook_registration())
     return;
 
-  CHECK_EQ(instance_, this, base::NotFatalUntil::M163);
+  // TODO(crbug.com/597362747): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_EQ(instance_, this);
   instance_ = nullptr;
 
   KeyboardHookMonitorImpl::GetInstance()->NotifyHookUnregistered();
