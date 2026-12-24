@@ -345,7 +345,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling ANGLE
   # and whatever else without interference from each other.
-  'angle_revision': '46e42b99ce8f90ebac02fc80e78d19b55410d8a7',
+  'angle_revision': '21308bf0c1fd6f65095e5017a05a8ac0701dc2b8',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling SwiftShader
   # and whatever else without interference from each other.
