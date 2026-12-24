@@ -19,6 +19,12 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
+#if BUILDFLAG(IS_OZONE)
+#include "base/environment.h"
+#include "base/scoped_environment_variable_override.h"
+#include "ui/ozone/public/ozone_platform.h"
+#endif
+
 namespace {
 
 using ::testing::IsEmpty;
@@ -92,5 +98,20 @@ IN_PROC_BROWSER_TEST_F(ChromeMainDelegateHangWatcherTest, MonitorsProcess) {
 
   EXPECT_THAT(histograms_left_to_observe, IsEmpty());
 }
+
+#if BUILDFLAG(IS_OZONE)
+class ChromeMainDelegateWaylandEnvTest : public InProcessBrowserTest {
+ private:
+  base::ScopedEnvironmentVariableOverride unset_egl_platform_{"EGL_PLATFORM"};
+};
+
+IN_PROC_BROWSER_TEST_F(ChromeMainDelegateWaylandEnvTest,
+                       BrowserDoesNotSetEglPlatform) {
+  if (!ui::OzonePlatform::RunningOnWaylandForTest()) {
+    GTEST_SKIP();
+  }
+  EXPECT_FALSE(base::Environment::Create()->HasVar("EGL_PLATFORM"));
+}
+#endif  // BUILDFLAG(IS_OZONE)
 
 }  // namespace

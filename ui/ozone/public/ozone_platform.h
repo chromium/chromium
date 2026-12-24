@@ -249,10 +249,10 @@ class COMPONENT_EXPORT(OZONE) OzonePlatform {
   // the MessageLoop. Please note that this methods must be run on the browser'
   // UI thread.
   //
-  // Creates OzonePlatform and does PreSandboxStartup (internally, sets
-  // error handlers if supported so that we can print errors during the browser
-  // process' start up).
+  // Creates OzonePlatform before threads are created and the sandbox is
+  // entered.
   static void PreSandboxStartup();
+
   // Sets error handlers if supported for the browser process, and provides a
   // task_runner suitable for handling user input after the message loop
   // started. It's required to call this so that we can exit cleanly if the
@@ -408,12 +408,6 @@ class COMPONENT_EXPORT(OZONE) OzonePlatform {
   // See https://crbug.com/1280138.
   static void SetFailInitializeUIForTest(bool fail);
 
-  // Optional method for pre-sandbox startup. It is called before entering the
-  // sandbox and threads have not been created at the moment. It is useful for
-  // setting up things that must be done before creating threads and entering
-  // the sandbox.
-  virtual void OnPreSandboxStartup();
-
   // Initialises the platform in the UI process.  Returns whether that completed
   // successfully, i. e., the startup process may proceed further.
   // The platform implementation must check all conditions critical for normal
@@ -424,7 +418,6 @@ class COMPONENT_EXPORT(OZONE) OzonePlatform {
 
   bool initialized_ui_ = false;
   bool initialized_gpu_ = false;
-  bool presandboxstartup_initialized_ = false;
 
   // This value is checked on multiple threads. Declaring it volatile makes
   // modifications to |single_process_| visible by other threads. Mutex is not

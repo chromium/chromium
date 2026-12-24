@@ -319,6 +319,9 @@ if (!is_android) {
       "//testing/gtest",
       "//third_party/abseil-cpp:absl",
     ]
+    if (use_ozone) {
+      deps += [ "//ui/ozone" ]
+    }
   }
 }
 

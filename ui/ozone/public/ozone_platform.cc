@@ -66,11 +66,6 @@ OzonePlatform::~OzonePlatform() = default;
 // static
 void OzonePlatform::PreSandboxStartup() {
   EnsureInstance();
-  if (g_instance->presandboxstartup_initialized_) {
-    return;
-  }
-  g_instance->presandboxstartup_initialized_ = true;
-  g_instance->OnPreSandboxStartup();
 }
 
 // static
@@ -217,7 +212,5 @@ bool OzonePlatform::ShouldFailInitializeUIForTest() {
 void OzonePlatform::SetFailInitializeUIForTest(bool fail) {
   g_fail_initialize_ui_for_test = fail;
 }
-
-void OzonePlatform::OnPreSandboxStartup() {}
 
 }  // namespace ui

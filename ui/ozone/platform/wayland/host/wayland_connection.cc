@@ -4,6 +4,7 @@
 
 #include "ui/ozone/platform/wayland/host/wayland_connection.h"
 
+#include <EGL/eglext.h>
 #include <content-type-v1-client-protocol.h>
 #include <extended-drag-unstable-v1-client-protocol.h>
 #include <presentation-time-client-protocol.h>
@@ -833,7 +834,8 @@ struct wl_callback* WaylandConnection::GetSyncCallback() {
 
 gl::EGLDisplayPlatform WaylandConnection::GetNativeDisplay() {
   return gl::EGLDisplayPlatform(
-      reinterpret_cast<EGLNativeDisplayType>(display()));
+      reinterpret_cast<EGLNativeDisplayType>(display()),
+      EGL_PLATFORM_WAYLAND_KHR);
 }
 
 struct wl_registry* WaylandConnection::GetRegistry() {
