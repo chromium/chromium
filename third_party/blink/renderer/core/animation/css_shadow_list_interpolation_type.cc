@@ -91,7 +91,7 @@ class InheritedShadowListChecker
     return *inherited_shadow_list == *shadow_list_;
   }
 
-  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
+  const raw_ref<const CSSProperty> property_;
   Member<const ShadowList> shadow_list_;
 };
 

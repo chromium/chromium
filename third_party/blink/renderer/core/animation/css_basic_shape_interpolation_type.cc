@@ -89,7 +89,7 @@ class InheritedShapeChecker
            inherited_box_ == info.box;
   }
 
-  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
+  const raw_ref<const CSSProperty> property_;
   Member<const BasicShape> inherited_shape_;
   const ShapeReferenceBox inherited_box_;
 };

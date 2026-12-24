@@ -115,7 +115,7 @@ class InheritedLengthListChecker final
     return inherited_length_list_ == inherited_length_list;
   }
 
-  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
+  const raw_ref<const CSSProperty> property_;
   Vector<Length> inherited_length_list_;
 };
 

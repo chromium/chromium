@@ -86,7 +86,7 @@ class InheritedPathChecker : public CSSInterpolationType::CSSConversionChecker {
     return parent_info.shape == style_path_.Get() && parent_info.box == box_;
   }
 
-  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
+  const raw_ref<const CSSProperty> property_;
   const Member<const StylePath> style_path_;
   const ShapeReferenceBox box_;
 };

@@ -105,7 +105,7 @@ class InheritedFilterListChecker
   }
 
  private:
-  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
+  const raw_ref<const CSSProperty> property_;
   Member<FilterOperationsWrapper> filter_operations_wrapper_;
 };
 

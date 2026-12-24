@@ -208,7 +208,7 @@ class InheritedSideTypesChecker
            SideTypes(GetBorderImageLengthBox(*property_, *state.ParentStyle()));
   }
 
-  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
+  const raw_ref<const CSSProperty> property_;
   const SideTypes inherited_side_types_;
 };
 

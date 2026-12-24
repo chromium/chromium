@@ -96,7 +96,7 @@ class InheritedImageListChecker final
     return inherited_image_list_ == inherited_image_list;
   }
 
-  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
+  const raw_ref<const CSSProperty> property_;
   Member<const StyleImageList> inherited_image_list_;
 };
 

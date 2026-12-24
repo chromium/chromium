@@ -119,7 +119,7 @@ class InheritedSuperellipseChecker
            ExtractSuperellipseValueFromStyle(*property_, *state.ParentStyle());
   }
 
-  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
+  const raw_ref<const CSSProperty> property_;
   const std::optional<Superellipse> value_;
 };
 

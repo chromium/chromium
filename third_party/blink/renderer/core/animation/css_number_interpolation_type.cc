@@ -34,7 +34,7 @@ class InheritedNumberChecker
     return number_ == parent_number;
   }
 
-  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
+  const raw_ref<const CSSProperty> property_;
   const std::optional<double> number_;
 };
 
