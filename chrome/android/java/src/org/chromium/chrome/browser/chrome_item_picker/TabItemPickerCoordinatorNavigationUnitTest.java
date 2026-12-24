@@ -14,6 +14,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -562,76 +563,40 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
     @Test
     @EnableFeatures({OPTIMIZATION_CANCEL_AND_FIRST_PAINT})
     public void testOffscreenRendering_StartedOnSelectionAndStoppedOnCaptureComplete() {
-        OffscreenRenderingManager mockOffscreenManager =
-                Mockito.mock(OffscreenRenderingManager.class);
-        OffscreenRenderingManager.setInstanceForTesting(mockOffscreenManager);
+        OffscreenRenderingManager.Hold mockHold = stubOffscreenHold();
 
-        int tabId = 101;
-        Tab tab = mockTabActiveState(tabId, false);
-        when(tab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(tab.loadIfNeeded(anyBoolean())).thenReturn(true);
-        when(tab.isLoading()).thenReturn(true);
+        Tab tab = selectLoadableTab(101);
 
-        WebContents webContents = Mockito.mock(WebContents.class);
-        when(tab.getWebContents()).thenReturn(webContents);
-        when(webContents.isDestroyed()).thenReturn(false);
+        verify(mOffscreenRenderingManager).acquire(eq(mWebContents), anyInt(), anyInt());
 
-        createNavigationProvider();
-
-        TabListEditorItemSelectionId id = TabListEditorItemSelectionId.createTabId(tabId);
-        Set<TabListEditorItemSelectionId> selection = new HashSet<>();
-        selection.add(id);
-
-        mNavigationProvider.onSelectionStateChange(selection);
-
-        verify(mockOffscreenManager).startOffscreenRendering(eq(tab), anyInt(), anyInt());
-
-        verify(tab).addObserver(mTabObserverCaptor.capture());
-        TabObserver observer = mTabObserverCaptor.getValue();
+        verify(tab, times(2)).addObserver(mTabObserverCaptor.capture());
+        TabObserver observer = mTabObserverCaptor.getAllValues().get(0);
 
         observer.didFirstVisuallyNonEmptyPaint(tab);
 
         verify(mTabContentManager)
                 .cacheTabThumbnailWithCallback(eq(tab), eq(true), mCallbackCaptor.capture());
-        verify(mockOffscreenManager, never()).stopOffscreenRendering(tab);
+        verify(mockHold, never()).close();
 
         mCallbackCaptor.getValue().onResult(null);
-        verify(mockOffscreenManager).stopOffscreenRendering(tab);
+        verify(mockHold).close();
     }
 
     @Test
     @EnableFeatures({ChromeFeatureList.ON_DEMAND_BACKGROUND_TAB_CONTEXT_CAPTURE_OPTIMIZATION})
     public void testOffscreenRendering_StoppedOnLoadFailure() {
-        OffscreenRenderingManager mockOffscreenManager =
-                Mockito.mock(OffscreenRenderingManager.class);
-        OffscreenRenderingManager.setInstanceForTesting(mockOffscreenManager);
+        OffscreenRenderingManager.Hold mockHold = stubOffscreenHold();
 
-        int tabId = 101;
-        Tab tab = mockTabActiveState(tabId, false);
-        when(tab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(tab.loadIfNeeded(anyBoolean())).thenReturn(true);
-        when(tab.isLoading()).thenReturn(true);
+        Tab tab = selectLoadableTab(101);
 
-        WebContents webContents = Mockito.mock(WebContents.class);
-        when(tab.getWebContents()).thenReturn(webContents);
-        when(webContents.isDestroyed()).thenReturn(false);
+        verify(mOffscreenRenderingManager).acquire(eq(mWebContents), anyInt(), anyInt());
 
-        createNavigationProvider();
-
-        TabListEditorItemSelectionId id = TabListEditorItemSelectionId.createTabId(tabId);
-        Set<TabListEditorItemSelectionId> selection = new HashSet<>();
-        selection.add(id);
-
-        mNavigationProvider.onSelectionStateChange(selection);
-
-        verify(mockOffscreenManager).startOffscreenRendering(eq(tab), anyInt(), anyInt());
-
-        verify(tab).addObserver(mTabObserverCaptor.capture());
-        TabObserver observer = mTabObserverCaptor.getValue();
+        verify(tab, times(2)).addObserver(mTabObserverCaptor.capture());
+        TabObserver observer = mTabObserverCaptor.getAllValues().get(0);
 
         observer.onPageLoadFailed(tab, 500);
 
-        verify(mockOffscreenManager).stopOffscreenRendering(tab);
+        verify(mockHold).close();
         verify(mTabContentManager, never())
                 .cacheTabThumbnailWithCallback(any(), anyBoolean(), any());
     }
@@ -639,41 +604,74 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
     @Test
     @EnableFeatures({ChromeFeatureList.ON_DEMAND_BACKGROUND_TAB_CONTEXT_CAPTURE_OPTIMIZATION})
     public void testOffscreenRendering_CleanedUpOnDestroy() {
-        OffscreenRenderingManager mockOffscreenManager =
-                Mockito.mock(OffscreenRenderingManager.class);
-        OffscreenRenderingManager.setInstanceForTesting(mockOffscreenManager);
+        OffscreenRenderingManager.Hold mockHold = stubOffscreenHold();
 
-        int tabId = 101;
-        Tab tab = mockTabActiveState(tabId, false);
-        when(tab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(tab.loadIfNeeded(anyBoolean())).thenReturn(true);
-        when(tab.isLoading()).thenReturn(true);
+        Tab tab = selectLoadableTab(101);
 
-        WebContents webContents = Mockito.mock(WebContents.class);
-        when(tab.getWebContents()).thenReturn(webContents);
-        when(webContents.isDestroyed()).thenReturn(false);
+        verify(mOffscreenRenderingManager).acquire(eq(mWebContents), anyInt(), anyInt());
 
-        createNavigationProvider();
-
-        TabListEditorItemSelectionId id = TabListEditorItemSelectionId.createTabId(tabId);
-        Set<TabListEditorItemSelectionId> selection = new HashSet<>();
-        selection.add(id);
-
-        mNavigationProvider.onSelectionStateChange(selection);
-
-        verify(mockOffscreenManager).startOffscreenRendering(eq(tab), anyInt(), anyInt());
-
-        verify(tab).addObserver(mTabObserverCaptor.capture());
-        TabObserver observer = mTabObserverCaptor.getValue();
+        verify(tab, times(2)).addObserver(mTabObserverCaptor.capture());
+        TabObserver observer = mTabObserverCaptor.getAllValues().get(0);
 
         // Load finishes and thumbnail capture is in flight.
         observer.didFirstVisuallyNonEmptyPaint(tab);
-        verify(mockOffscreenManager, never()).stopOffscreenRendering(tab);
+        verify(mockHold, never()).close();
 
         // Picker destroyed while thumbnail capture is in flight.
         mNavigationProvider.destroy();
 
-        verify(mockOffscreenManager).stopOffscreenRendering(tab);
+        verify(mockHold).close();
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.ON_DEMAND_BACKGROUND_TAB_CONTEXT_CAPTURE_OPTIMIZATION})
+    public void testOffscreenRendering_StoppedOnTabClosing() {
+        OffscreenRenderingManager.Hold mockHold = stubOffscreenHold();
+
+        Tab tab = selectLoadableTab(101);
+        TabItemPickerOffscreenRenderer renderer =
+                mNavigationProvider.getOffscreenRendererForTesting();
+        assertTrue(renderer.getOffscreenRenderingTabsForTesting().contains(tab));
+
+        verify(tab, times(2)).addObserver(mTabObserverCaptor.capture());
+        TabObserver offscreenObserver = mTabObserverCaptor.getAllValues().get(1);
+
+        offscreenObserver.onClosingStateChanged(tab, /* closing= */ false);
+        verify(mockHold, never()).close();
+        assertTrue(renderer.getOffscreenRenderingTabsForTesting().contains(tab));
+
+        offscreenObserver.onClosingStateChanged(tab, /* closing= */ true);
+        verify(mockHold).close();
+        verify(tab).removeObserver(offscreenObserver);
+        assertFalse(renderer.getOffscreenRenderingTabsForTesting().contains(tab));
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.ON_DEMAND_BACKGROUND_TAB_CONTEXT_CAPTURE_OPTIMIZATION})
+    public void testOffscreenRendering_RepeatedStartSkipsActiveAndReacquiresInactive() {
+        OffscreenRenderingManager.Hold firstHold = mock(OffscreenRenderingManager.Hold.class);
+        OffscreenRenderingManager.Hold secondHold = mock(OffscreenRenderingManager.Hold.class);
+        when(firstHold.isActive()).thenReturn(true);
+        when(mOffscreenRenderingManager.acquire(eq(mWebContents), anyInt(), anyInt()))
+                .thenReturn(firstHold, secondHold);
+
+        Tab tab = selectLoadableTab(101);
+        TabItemPickerOffscreenRenderer renderer =
+                mNavigationProvider.getOffscreenRendererForTesting();
+
+        renderer.startOffscreenRenderingIfNeeded(tab);
+        verify(mOffscreenRenderingManager, times(1)).acquire(eq(mWebContents), anyInt(), anyInt());
+        verify(firstHold, never()).close();
+
+        when(firstHold.isActive()).thenReturn(false);
+        renderer.startOffscreenRenderingIfNeeded(tab);
+        verify(firstHold).close();
+        verify(mOffscreenRenderingManager, times(2)).acquire(eq(mWebContents), anyInt(), anyInt());
+        assertTrue(renderer.getOffscreenRenderingTabsForTesting().contains(tab));
+
+        renderer.stopOffscreenRenderingIfNeeded(tab);
+        verify(secondHold).close();
+        assertFalse(renderer.getOffscreenRenderingTabsForTesting().contains(tab));
     }
 
     @Test
@@ -963,5 +961,12 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
 
         mNavigationProvider.onSelectionStateChange(selectionFor(tabId));
         return tab;
+    }
+
+    private OffscreenRenderingManager.Hold stubOffscreenHold() {
+        OffscreenRenderingManager.Hold mockHold = mock(OffscreenRenderingManager.Hold.class);
+        when(mOffscreenRenderingManager.acquire(eq(mWebContents), anyInt(), anyInt()))
+                .thenReturn(mockHold);
+        return mockHold;
     }
 }
