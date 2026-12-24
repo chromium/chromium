@@ -569,7 +569,9 @@ void AuthenticatorRequestDialogController::
   CHECK(model_->step() == Step::kBlePowerOnManual ||
             model_->step() == Step::kBlePowerOnAutomatic,
         base::NotFatalUntil::M163);
-  CHECK(model_->ble_adapter_is_powered, base::NotFatalUntil::M163);
+  // TODO(crbug.com/597472885): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(model_->ble_adapter_is_powered);
 
   std::move(after_ble_adapter_powered_).Run();
 }
