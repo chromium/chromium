@@ -69,9 +69,9 @@ void BreadcrumbManager::AddEvent(const std::string& event) {
 
 void BreadcrumbManager::SetPreviousSessionEvents(
     const std::vector<std::string>& events) {
-  // Insert `events` before the oldest events in the event log), skipping the
-  // oldest events (which are at the front) if needed to keep the event log
-  // below `kMaxBreadcrumbs`.
+  // Insert `events` before the oldest event in the log, preserving their order.
+  // If adding all valid events would exceed `kMaxBreadcrumbs`, skip the
+  // oldest ones at the front of `events`.
   for (const std::string& event : base::Reversed(events)) {
     if (breadcrumbs_.size() >= kMaxBreadcrumbs) {
       break;
