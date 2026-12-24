@@ -4,6 +4,9 @@
 
 #include "chrome/updater/policy/win/group_policy_manager.h"
 
+#include <stdint.h>
+
+#include <array>
 #include <optional>
 #include <string>
 
@@ -14,6 +17,7 @@
 #include "base/time/time.h"
 #include "base/win/registry.h"
 #include "base/win/win_util.h"
+#include "base/win/windows_types.h"
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/win_constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -232,6 +236,42 @@ TEST_F(GroupPolicyManagerTests, WrongPolicyValueType) {
             std::nullopt);
   EXPECT_EQ(policy_manager->IsRollbackToTargetVersionAllowed("non-exist-app"),
             std::nullopt);
+}
+
+TEST_F(GroupPolicyManagerTests, InvalidDwordSize) {
+  ASSERT_NO_FATAL_FAILURE(
+      registry_override_.OverrideRegistry(HKEY_LOCAL_MACHINE));
+  base::win::RegKey key(HKEY_LOCAL_MACHINE, UPDATER_POLICIES_KEY,
+                        Wow6432(KEY_ALL_ACCESS));
+
+  // Populate a non-empty string alongside malformed `REG_DWORD` entries so a
+  // reused iterator buffer contains stale nonzero bytes.
+  EXPECT_EQ(ERROR_SUCCESS, key.WriteValue(L"DownloadPreference", L"cacheable"));
+  static constexpr std::array<uint8_t, 8> kBytes = {0x01, 0x02, 0x03, 0x04,
+                                                    0x05, 0x06, 0x07, 0x08};
+  EXPECT_EQ(ERROR_SUCCESS,
+            key.WriteValue(L"Dword0", kBytes.data(), 0, REG_DWORD));
+  EXPECT_EQ(ERROR_SUCCESS,
+            key.WriteValue(L"Dword1", kBytes.data(), 1, REG_DWORD));
+  EXPECT_EQ(ERROR_SUCCESS,
+            key.WriteValue(L"Dword2", kBytes.data(), 2, REG_DWORD));
+  EXPECT_EQ(ERROR_SUCCESS,
+            key.WriteValue(L"Dword3", kBytes.data(), 3, REG_DWORD));
+  EXPECT_EQ(ERROR_SUCCESS,
+            key.WriteValue(L"Dword8", kBytes.data(), 8, REG_DWORD));
+  EXPECT_EQ(ERROR_SUCCESS, key.WriteValue(L"Dword4", DWORD{0x04030201}));
+  EXPECT_EQ(ERROR_SUCCESS, key.WriteValue(L"DwordNeg1", DWORD{0xFFFFFFFF}));
+
+  auto policy_manager = base::MakeRefCounted<GroupPolicyManager>(
+      /*override_is_managed_device=*/true);
+  EXPECT_EQ(policy_manager->GetDownloadPreference(), "cacheable");
+  EXPECT_EQ(policy_manager->GetIntegerPolicy("dword0"), std::nullopt);
+  EXPECT_EQ(policy_manager->GetIntegerPolicy("dword1"), std::nullopt);
+  EXPECT_EQ(policy_manager->GetIntegerPolicy("dword2"), std::nullopt);
+  EXPECT_EQ(policy_manager->GetIntegerPolicy("dword3"), std::nullopt);
+  EXPECT_EQ(policy_manager->GetIntegerPolicy("dword8"), std::nullopt);
+  EXPECT_EQ(policy_manager->GetIntegerPolicy("dword4"), 0x04030201);
+  EXPECT_EQ(policy_manager->GetIntegerPolicy("dwordneg1"), -1);
 }
 
 }  // namespace updater

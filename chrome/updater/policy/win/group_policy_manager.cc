@@ -27,6 +27,7 @@
 #include "base/time/time.h"
 #include "base/values.h"
 #include "base/win/registry.h"
+#include "base/win/windows_types.h"
 #include "chrome/updater/policy/platform_policy_manager.h"
 #include "chrome/updater/win/win_constants.h"
 
@@ -97,6 +98,11 @@ base::DictValue LoadGroupPolicies() {
   }
 
   base::DictValue policies;
+  const base::win::RegKey key(HKEY_LOCAL_MACHINE, UPDATER_POLICIES_KEY,
+                              KEY_READ);
+  if (!key.Valid()) {
+    return policies;
+  }
 
   for (base::win::RegistryValueIterator it(HKEY_LOCAL_MACHINE,
                                            UPDATER_POLICIES_KEY);
@@ -109,7 +115,10 @@ base::DictValue LoadGroupPolicies() {
         break;
 
       case REG_DWORD:
-        policies.Set(key_name, *(reinterpret_cast<const int*>(it.Value())));
+        if (DWORD value = 0;
+            key.ReadValueDW(it.Name(), &value) == ERROR_SUCCESS) {
+          policies.Set(key_name, static_cast<int>(value));
+        }
         break;
 
       default:
