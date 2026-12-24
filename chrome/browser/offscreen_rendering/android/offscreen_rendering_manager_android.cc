@@ -8,6 +8,7 @@
 
 #include "base/check.h"
 #include "base/memory/scoped_refptr.h"
+#include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/offscreen_rendering/android/jni_headers/OffscreenRenderingManager_jni.h"
 #include "content/public/browser/android/compositor.h"
 #include "content/public/browser/web_contents.h"
@@ -70,7 +71,9 @@ void OffscreenRenderingManagerAndroid::StartOffscreenRendering(
   web_contents->Resize(gfx::Rect(size));
   view->OnPhysicalBackingSizeChanged(size);
 
-  root_layer_->AddChild(view->GetLayer());
+  if (view->GetLayer()->parent() != root_layer_) {
+    root_layer_->AddChild(view->GetLayer());
+  }
   offscreen_compositor_->SetNeedsComposite();
   frame_rate_throttler_.SetThrottled(web_contents, /*should_throttle=*/true);
 }
@@ -81,8 +84,7 @@ void OffscreenRenderingManagerAndroid::StopOffscreenRendering(
   frame_rate_throttler_.SetThrottled(web_contents, /*should_throttle=*/false);
 
   ui::ViewAndroid* view = web_contents->GetNativeView();
-  CHECK(view && view->GetLayer());
-  if (view->GetLayer()->parent() == root_layer_) {
+  if (view && view->GetLayer() && view->GetLayer()->parent() == root_layer_) {
     view->GetLayer()->RemoveFromParent();
   }
 }
@@ -98,6 +100,15 @@ JNI_OffscreenRenderingManager_Init(ui::WindowAndroid* window,
   return jni_zero::MakeUnique<
       offscreen_rendering::OffscreenRenderingManagerAndroid>(window, width,
                                                              height);
+}
+
+static TabAndroid* JNI_OffscreenRenderingManager_GetTabForWebContents(
+    JNIEnv* env,
+    content::WebContents* web_contents) {
+  if (!web_contents) {
+    return nullptr;
+  }
+  return TabAndroid::FromWebContents(web_contents);
 }
 
 DEFINE_JNI(OffscreenRenderingManager)

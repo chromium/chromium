@@ -37,6 +37,7 @@ source_set("android") {
     ":jni_headers",
     "//base",
     "//cc/slim",
+    "//chrome/browser/android:tabs_public",
     "//components/actor/core:features",
     "//content/public/browser",
     "//ui/android",
