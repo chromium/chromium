@@ -795,14 +795,8 @@ public class ToolbarPhone extends ToolbarLayout
                     mLastUrlFocusOnNtp = currentUrlFocus;
                 }
             }
-            int priorVisibleWidth =
-                    mLocationBar.getPhoneCoordinator().getOffsetOfFirstVisibleFocusedView();
-            width =
-                    getFocusedLocationBarWidth(
-                            containerWidth, priorVisibleWidth, mLayoutLocationBarInFocusedMode);
-            leftMargin =
-                    getFocusedLocationBarLeftMargin(
-                            priorVisibleWidth, mLayoutLocationBarInFocusedMode);
+            width = getFocusedLocationBarWidth(containerWidth, mLayoutLocationBarInFocusedMode);
+            leftMargin = getFocusedLocationBarLeftMargin(mLayoutLocationBarInFocusedMode);
         } else {
             width = mUnfocusedLocationBarLayoutWidth;
             leftMargin = mUnfocusedLocationBarLayoutLeft;
@@ -825,32 +819,20 @@ public class ToolbarPhone extends ToolbarLayout
 
     /**
      * @param containerWidth The width of the view containing the location bar.
-     * @param priorVisibleWidth The width of any visible views prior to the location bar.
      * @param isInFocusedMode Whether the current location bar is in focused mode.
      * @return The width of the location bar when it has focus.
      */
-    private int getFocusedLocationBarWidth(
-            int containerWidth, int priorVisibleWidth, boolean isInFocusedMode) {
-        int width =
-                containerWidth
-                        - (2 * (isInFocusedMode ? mToolbarSidePadding : mToolbarSidePaddingForNtp))
-                        + priorVisibleWidth;
-
-        return width;
+    private int getFocusedLocationBarWidth(int containerWidth, boolean isInFocusedMode) {
+        return containerWidth
+                - (2 * (isInFocusedMode ? mToolbarSidePadding : mToolbarSidePaddingForNtp));
     }
 
     /**
-     * @param priorVisibleWidth The width of any visible views prior to the location bar.
      * @param isInFocusedMode Whether the current location bar is in focused mode.
      * @return The left margin of the location bar when it has focus.
      */
-    private int getFocusedLocationBarLeftMargin(int priorVisibleWidth, boolean isInFocusedMode) {
-        int baseMargin = (isInFocusedMode ? mToolbarSidePadding : mToolbarSidePaddingForNtp);
-        if (mLocationBar.getPhoneCoordinator().getLayoutDirection() == LAYOUT_DIRECTION_RTL) {
-            return baseMargin;
-        } else {
-            return baseMargin - priorVisibleWidth;
-        }
+    private int getFocusedLocationBarLeftMargin(boolean isInFocusedMode) {
+        return isInFocusedMode ? mToolbarSidePadding : mToolbarSidePaddingForNtp;
     }
 
     /**
@@ -2763,12 +2745,10 @@ public class ToolbarPhone extends ToolbarLayout
         // properties, such as left margin, are dependent on the visibility of buttons.
         updateUnfocusedLocationBarLayoutParams();
         int locationBarLeftMargin =
-                hasFocus
-                        ? getFocusedLocationBarLeftMargin(0, true)
-                        : mUnfocusedLocationBarLayoutLeft;
+                hasFocus ? getFocusedLocationBarLeftMargin(true) : mUnfocusedLocationBarLayoutLeft;
         int locationBarWidth =
                 hasFocus
-                        ? getFocusedLocationBarWidth(getWidth(), 0, true)
+                        ? getFocusedLocationBarWidth(getWidth(), true)
                         : mUnfocusedLocationBarLayoutWidth;
         MarginLayoutParams layoutParams =
                 mLocationBar.getPhoneCoordinator().getMarginLayoutParams();

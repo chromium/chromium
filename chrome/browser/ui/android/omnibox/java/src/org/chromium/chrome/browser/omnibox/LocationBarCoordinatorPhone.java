@@ -26,15 +26,6 @@ public class LocationBarCoordinatorPhone implements LocationBarCoordinator.SubCo
     }
 
     /**
-     * Returns the total width of child views before the first view that would be visible when
-     * location bar is focused. The first visible, focused view should be either url bar or status
-     * icon.
-     */
-    public int getOffsetOfFirstVisibleFocusedView() {
-        return mLocationBarPhone.getOffsetOfFirstVisibleFocusedView();
-    }
-
-    /**
      * Returns {@link MarginLayoutParams} of the LocationBar view.
      *
      * <p>TODO(crbug.com/40151029): Hide this View interaction if possible.

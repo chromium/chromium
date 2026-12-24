@@ -480,10 +480,6 @@ class LocationBarPhone extends LocationBarLayout {
         return (MarginLayoutParams) getLayoutParams();
     }
 
-    int getOffsetOfFirstVisibleFocusedView() {
-        return 0;
-    }
-
     @Override
     public void destroy() {
         if (mUrlObserver != null) {
