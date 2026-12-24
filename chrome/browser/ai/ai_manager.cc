@@ -285,29 +285,30 @@ bool HasToolCallType(
                          blink::mojom::AILanguageModelPromptType::kToolCall);
 }
 
-// Returns whether `options` use Thinking Mode, by setting a thinking effort
-// other than none or by expecting thought inputs or outputs.
-bool UsesThinkingMode(
+// Returns whether `options` only requests Thinking Mode, thought inputs, and
+// thought outputs that are enabled and valid together.
+bool AreThinkingOptionsSupported(
     const blink::mojom::AILanguageModelCreateOptions& options) {
-  const bool sets_effort =
-      options.thinking_effort.has_value() &&
-      *options.thinking_effort !=
-          blink::mojom::AILanguageModelThinkingEffort::kNone;
-  return sets_effort || HasThoughtType(options.expected_inputs) ||
-         HasThoughtType(options.expected_outputs);
-}
-
-// Returns whether streaming thought outputs to the page is enabled. Gated
-// behind `enable_thought_outputs` separately from hidden thinking effort.
-bool IsThoughtOutputsEnabled() {
-  // Keep `const` (not `constexpr`): `kAIPromptAPIThinkingMode` is `dllimport`
-  // on Windows component builds, so its address is not a constant expression.
-  const base::FeatureParam<bool> kEnableThoughtOutputs{
-      &blink::features::kAIPromptAPIThinkingMode, "enable_thought_outputs",
-      false};
-  return base::FeatureList::IsEnabled(
-             blink::features::kAIPromptAPIThinkingMode) &&
-         kEnableThoughtOutputs.Get();
+  using blink::mojom::AILanguageModelThinkingEffort;
+  const bool has_thinking_effort =
+      options.thinking_effort.value_or(AILanguageModelThinkingEffort::kNone) !=
+      AILanguageModelThinkingEffort::kNone;
+  const bool has_thought_outputs = HasThoughtType(options.expected_outputs);
+  if (has_thought_outputs && !has_thinking_effort) {
+    return false;
+  }
+  if (!has_thinking_effort && !HasThoughtType(options.expected_inputs)) {
+    return true;
+  }
+  if (!base::FeatureList::IsEnabled(
+          blink::features::kAIPromptAPIThinkingMode)) {
+    return false;
+  }
+  // Streaming thought outputs to the page is gated separately from hidden
+  // thinking effort.
+  return !has_thought_outputs || base::GetFieldTrialParamByFeatureAsBool(
+                                     blink::features::kAIPromptAPIThinkingMode,
+                                     "enable_thought_outputs", false);
 }
 
 on_device_model::Capabilities GetExpectedInputCapabilities(
@@ -993,12 +994,7 @@ void AIManager::CanCreateLanguageModel(
                                   kUnavailableModelAdaptationNotAvailable);
       return;
     }
-    // Check if Thinking Mode or thought outputs are used without their flags.
-    if ((UsesThinkingMode(*options) &&
-         !base::FeatureList::IsEnabled(
-             blink::features::kAIPromptAPIThinkingMode)) ||
-        (HasThoughtType(options->expected_outputs) &&
-         !IsThoughtOutputsEnabled())) {
+    if (!AreThinkingOptionsSupported(*options)) {
       std::move(callback).Run(blink::mojom::ModelAvailabilityCheckResult::
                                   kUnavailableModelAdaptationNotAvailable);
       return;
@@ -1057,6 +1053,14 @@ void AIManager::CreateLanguageModel(
       receivers_.ReportBadMessage(*error);
       return;
     }
+  }
+  if (!AreThinkingOptionsSupported(*options)) {
+    mojo::Remote<blink::mojom::AIManagerCreateLanguageModelClient>
+        client_remote(std::move(client));
+    on_device_ai::SendClientRemoteError(
+        client_remote,
+        blink::mojom::AIManagerCreateClientError::kUnableToCreateSession);
+    return;
   }
 
   CheckAndLogEligibility(
@@ -1209,15 +1213,9 @@ void AIManager::CreateLanguageModelInternal(
     receivers_.ReportBadMessage("Invalid output types");
     return;
   }
-  // Check if Thinking Mode, thought outputs, or tool call outputs are used
-  // without their flags.
-  if ((UsesThinkingMode(*options) &&
-       !base::FeatureList::IsEnabled(
-           blink::features::kAIPromptAPIThinkingMode)) ||
-      (HasThoughtType(options->expected_outputs) &&
-       !IsThoughtOutputsEnabled()) ||
-      (HasToolCallType(options->expected_outputs) &&
-       !base::FeatureList::IsEnabled(blink::features::kAIPromptAPIToolUse))) {
+  // Check if tool call outputs are used without their feature flag.
+  if (HasToolCallType(options->expected_outputs) &&
+      !base::FeatureList::IsEnabled(blink::features::kAIPromptAPIToolUse)) {
     mojo::Remote<blink::mojom::AIManagerCreateLanguageModelClient>
         client_remote(std::move(client));
     on_device_ai::SendClientRemoteError(

@@ -1285,6 +1285,14 @@ void AILanguageModel::Prompt(
     receiver_.ReportBadMessage(*error);
     return;
   }
+  if (thinking_effort &&
+      (*thinking_effort ==
+       blink::mojom::AILanguageModelThinkingEffort::kNone) !=
+          (thinking_effort_ ==
+           blink::mojom::AILanguageModelThinkingEffort::kNone)) {
+    receiver_.ReportBadMessage("Cannot toggle thinking mode mid-session.");
+    return;
+  }
   AddToQueue(base::BindOnce(&AILanguageModel::PromptInternal,
                             weak_ptr_factory_.GetWeakPtr(), std::move(prompts),
                             std::move(constraint), thinking_effort,
@@ -1545,13 +1553,7 @@ void AILanguageModel::PromptInternal(
           optimization_guide::mojom::OnDeviceFeature::kPromptApi,
           model_client_->base_model());
   auto input = ConvertToInputForExecute(prompts, session_params_->capabilities);
-  // A thinking effort other than none requires Thinking Mode.
-  bool thinking_allowed =
-      thinking_effort.value_or(
-          blink::mojom::AILanguageModelThinkingEffort::kNone) ==
-          blink::mojom::AILanguageModelThinkingEffort::kNone ||
-      base::FeatureList::IsEnabled(blink::features::kAIPromptAPIThinkingMode);
-  if (!input || !thinking_allowed) {
+  if (!input) {
     logger->set_result(optimization_guide::OnDeviceRequestTelemetryLogger::
                            Result::kFailedConstructingMessage);
     mojo::Remote<blink::mojom::ModelStreamingResponder> responder(

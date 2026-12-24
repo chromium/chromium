@@ -407,6 +407,34 @@ class AILanguageModelTest : public AITestUtils::AITestBase {
     }
   }
 
+  void ExpectCreateOptionsUnavailable(
+      blink::mojom::AILanguageModelCreateOptionsPtr options) {
+    TestFuture<blink::mojom::ModelAvailabilityCheckResult> availability;
+    GetAIManagerInterface()->CanCreateLanguageModel(options.Clone(),
+                                                    availability.GetCallback());
+    EXPECT_EQ(availability.Get(), blink::mojom::ModelAvailabilityCheckResult::
+                                      kUnavailableModelAdaptationNotAvailable);
+
+    TestCreateLanguageModelClient client;
+    GetAIManagerRemote()->CreateLanguageModel(client.BindNewPipeAndPassRemote(),
+                                              std::move(options),
+                                              /*monitor=*/mojo::NullRemote());
+    auto result = client.result().Take();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error().error,
+              blink::mojom::AIManagerCreateClientError::kUnableToCreateSession);
+  }
+
+  void ExpectThinkingToggleBadMessage(blink::mojom::AILanguageModel& session,
+                                      ThinkingEffort thinking_effort) {
+    AITestUtils::TestStreamingResponder responder;
+    mojo::test::BadMessageObserver observer;
+    session.Prompt(MakeInput("foo"), /*constraint=*/nullptr, thinking_effort,
+                   responder.BindRemote());
+    EXPECT_EQ(observer.WaitForBadMessage(),
+              "Cannot toggle thinking mode mid-session.");
+  }
+
  protected:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
@@ -5006,31 +5034,16 @@ TEST_F(AILanguageModelTest, ThinkingModeRequiresFeature) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndDisableFeature(blink::features::kAIPromptAPIThinkingMode);
 
-  // A thinking effort or thought inputs/outputs need the Thinking Mode feature.
+  // A thinking effort or thought inputs need the Thinking Mode feature.
   std::pair<const char*, blink::mojom::AILanguageModelCreateOptionsPtr>
       test_cases[] = {
           {"thinking_effort", MakeThinkingOptions(ThinkingEffort::kLow,
                                                   /*include_thoughts=*/false)},
-          {"thought_outputs", MakeThinkingOptions(ThinkingEffort::kNone,
-                                                  /*include_thoughts=*/true)},
           {"thought_inputs", MakeThoughtInputOptions()},
       };
   for (auto& [name, options] : test_cases) {
     SCOPED_TRACE(name);
-    TestFuture<blink::mojom::ModelAvailabilityCheckResult> availability;
-    GetAIManagerInterface()->CanCreateLanguageModel(options.Clone(),
-                                                    availability.GetCallback());
-    EXPECT_EQ(availability.Get(), blink::mojom::ModelAvailabilityCheckResult::
-                                      kUnavailableModelAdaptationNotAvailable);
-
-    TestCreateLanguageModelClient client;
-    GetAIManagerRemote()->CreateLanguageModel(client.BindNewPipeAndPassRemote(),
-                                              std::move(options),
-                                              /*monitor=*/mojo::NullRemote());
-    auto result = client.result().Take();
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().error,
-              blink::mojom::AIManagerCreateClientError::kUnableToCreateSession);
+    ExpectCreateOptionsUnavailable(std::move(options));
   }
 
   // Explicit kNone without thought outputs is allowed.
@@ -5062,16 +5075,8 @@ TEST_F(AILanguageModelTest, ThinkingModeRequiresFeature) {
               blink::mojom::ModelStreamingResponseStatus::kErrorInvalidRequest);
   }
 
-  // Per prompt thinking effort other than `kNone` requires the feature; `kNone`
-  // is allowed.
-  {
-    AITestUtils::TestStreamingResponder responder;
-    session->Prompt(MakeInput("foo"), /*constraint=*/nullptr,
-                    ThinkingEffort::kLow, responder.BindRemote());
-    EXPECT_FALSE(responder.WaitForCompletion());
-    EXPECT_EQ(responder.error_status(),
-              blink::mojom::ModelStreamingResponseStatus::kErrorInvalidRequest);
-  }
+  // Explicit `kNone` is allowed; enabling thinking mid-session reports a bad
+  // message.
   {
     AITestUtils::TestStreamingResponder responder;
     session->Prompt(MakeInput("foo"), /*constraint=*/nullptr,
@@ -5079,6 +5084,7 @@ TEST_F(AILanguageModelTest, ThinkingModeRequiresFeature) {
     EXPECT_TRUE(responder.WaitForCompletion());
     EXPECT_THAT(responder.responses(), ElementsAre("UfooEM"));
   }
+  ExpectThinkingToggleBadMessage(*session, ThinkingEffort::kLow);
 }
 
 TEST_F(AILanguageModelTest, ThoughtOutputsRequireFeatureParam) {
@@ -5108,26 +5114,9 @@ TEST_F(AILanguageModelTest, ThoughtOutputsRequireFeatureParam) {
   }
 
   // Requesting thought outputs is rejected unless `enable_thought_outputs` is
-  // explicitly enabled, regardless of whether a thinking effort is set.
-  for (ThinkingEffort effort : {ThinkingEffort::kLow, ThinkingEffort::kNone}) {
-    SCOPED_TRACE(testing::Message() << effort);
-    auto visible_options =
-        MakeThinkingOptions(effort, /*include_thoughts=*/true);
-    TestFuture<blink::mojom::ModelAvailabilityCheckResult> availability;
-    GetAIManagerInterface()->CanCreateLanguageModel(visible_options.Clone(),
-                                                    availability.GetCallback());
-    EXPECT_EQ(availability.Get(), blink::mojom::ModelAvailabilityCheckResult::
-                                      kUnavailableModelAdaptationNotAvailable);
-
-    TestCreateLanguageModelClient client;
-    GetAIManagerRemote()->CreateLanguageModel(client.BindNewPipeAndPassRemote(),
-                                              std::move(visible_options),
-                                              /*monitor=*/mojo::NullRemote());
-    auto result = client.result().Take();
-    ASSERT_FALSE(result.has_value());
-    EXPECT_EQ(result.error().error,
-              blink::mojom::AIManagerCreateClientError::kUnableToCreateSession);
-  }
+  // explicitly enabled, even when a thinking effort is set.
+  ExpectCreateOptionsUnavailable(
+      MakeThinkingOptions(ThinkingEffort::kLow, /*include_thoughts=*/true));
 }
 
 class AILanguageModelThinkingModeTest : public AILanguageModelTest {
@@ -5169,7 +5158,7 @@ TEST_F(AILanguageModelThinkingModeTest, CanCreateWithThinkingOptions) {
       test_cases[] = {
           {"thinking_effort", MakeThinkingOptions(ThinkingEffort::kLow,
                                                   /*include_thoughts=*/false)},
-          {"thought_outputs", MakeThinkingOptions(ThinkingEffort::kNone,
+          {"thought_outputs", MakeThinkingOptions(ThinkingEffort::kLow,
                                                   /*include_thoughts=*/true)},
           {"thought_inputs", MakeThoughtInputOptions()},
       };
@@ -5183,6 +5172,21 @@ TEST_F(AILanguageModelThinkingModeTest, CanCreateWithThinkingOptions) {
   }
 }
 
+TEST_F(AILanguageModelThinkingModeTest, ThoughtOutputsRequireThinkingEffort) {
+  EnsureModelIsReady();
+  auto options =
+      MakeThinkingOptions(ThinkingEffort::kNone, /*include_thoughts=*/true);
+  {
+    SCOPED_TRACE("none");
+    ExpectCreateOptionsUnavailable(options.Clone());
+  }
+  options->thinking_effort.reset();
+  {
+    SCOPED_TRACE("omitted");
+    ExpectCreateOptionsUnavailable(std::move(options));
+  }
+}
+
 TEST_F(AILanguageModelThinkingModeTest, EffortAndThoughtVisibility) {
   // Leave room for the default budgets and the answer.
   SetTokenLimits(/*max_context_tokens=*/4096, /*max_output_tokens=*/4096);
@@ -5192,7 +5196,7 @@ TEST_F(AILanguageModelThinkingModeTest, EffortAndThoughtVisibility) {
     bool include_thoughts;
     std::vector<std::string> expected_thoughts;
   } kTestCases[] = {
-      {ThinkingEffort::kNone, true, {}},
+      {ThinkingEffort::kNone, false, {}},
       {ThinkingEffort::kLow, true, {"Thinking (budget=512)"}},
       {ThinkingEffort::kMedium, true, {"Thinking (budget=1024)"}},
       {ThinkingEffort::kHigh, true, {"Thinking (budget=2048)"}},
@@ -5368,12 +5372,13 @@ TEST_F(AILanguageModelThinkingModeTest, PromptOverridesThinkingEffort) {
   feature_list.InitAndEnableFeatureWithParameters(
       blink::features::kAIPromptAPIThinkingMode,
       {{"enable_thought_outputs", "true"},
+       {"thinking_effort_low_tokens", "3"},
        {"thinking_effort_medium_tokens", "6"},
        {"thinking_effort_high_tokens", "11"}});
   auto session = CreateSession(
       MakeThinkingOptions(ThinkingEffort::kMedium, /*include_thoughts=*/true));
-  // A prompt can raise the session effort or turn thinking off, for that
-  // prompt only.
+  // A prompt on a thinking session can adjust between active efforts for that
+  // prompt only, without changing the session default.
   const struct {
     const char* name;
     std::optional<ThinkingEffort> effort;
@@ -5381,13 +5386,33 @@ TEST_F(AILanguageModelThinkingModeTest, PromptOverridesThinkingEffort) {
   } kTestCases[] = {
       {"default_first", std::nullopt, {"Thinking (budget=6)"}},
       {"override_high", ThinkingEffort::kHigh, {"Thinking (budget=11)"}},
-      {"override_none", ThinkingEffort::kNone, {}},
+      {"override_low", ThinkingEffort::kLow, {"Thinking (budget=3)"}},
       {"default_again", std::nullopt, {"Thinking (budget=6)"}},
   };
   for (const auto& test_case : kTestCases) {
     SCOPED_TRACE(test_case.name);
     EXPECT_EQ(PromptAndGetThoughts(*session, test_case.effort),
               test_case.expected_thoughts);
+  }
+
+  // Disabling thinking mid-session reports a bad message.
+  ExpectThinkingToggleBadMessage(*session, ThinkingEffort::kNone);
+
+  // On a non-thinking session (default or explicit `kNone`), explicit `kNone`
+  // is allowed and enabling thinking mid-session reports a bad message.
+  std::pair<const char*, blink::mojom::AILanguageModelCreateOptionsPtr>
+      non_thinking_cases[] = {
+          {"default", blink::mojom::AILanguageModelCreateOptions::New()},
+          {"none", MakeThinkingOptions(ThinkingEffort::kNone,
+                                       /*include_thoughts=*/false)},
+      };
+  for (auto& [name, options] : non_thinking_cases) {
+    SCOPED_TRACE(name);
+    auto non_thinking_session = CreateSession(std::move(options));
+    EXPECT_THAT(
+        PromptAndGetThoughts(*non_thinking_session, ThinkingEffort::kNone),
+        testing::IsEmpty());
+    ExpectThinkingToggleBadMessage(*non_thinking_session, ThinkingEffort::kLow);
   }
 }
 
@@ -5515,7 +5540,8 @@ TEST_F(AILanguageModelThinkingModeTest, ThinkingEffortTelemetry) {
   {
     AITestUtils::TestStreamingResponder rejected_responder;
     default_session->Prompt(MakeInput(std::string(kTestMaxTokens + 1, 'a')),
-                            /*constraint=*/nullptr, ThinkingEffort::kLow,
+                            /*constraint=*/nullptr,
+                            /*thinking_effort=*/std::nullopt,
                             rejected_responder.BindRemote());
     EXPECT_FALSE(rejected_responder.WaitForCompletion());
     EXPECT_EQ(rejected_responder.error_status(),
@@ -5529,7 +5555,6 @@ TEST_F(AILanguageModelThinkingModeTest, ThinkingEffortTelemetry) {
       MakeThinkingOptions(ThinkingEffort::kMedium, /*include_thoughts=*/false));
   Prompt(*thinking_session, MakeInput("foo"));
   PromptAndGetThoughts(*thinking_session, ThinkingEffort::kHigh);
-  PromptAndGetThoughts(*thinking_session, ThinkingEffort::kNone);
   auto cloned_session = Fork(*thinking_session);
   Prompt(*cloned_session, MakeInput("baz"));
 
@@ -5541,7 +5566,7 @@ TEST_F(AILanguageModelThinkingModeTest, ThinkingEffortTelemetry) {
   EXPECT_TRUE(overflow_responder.WaitForCompletion());
 
   histogram_tester.ExpectBucketCount("AI.Session.LanguageModel.ThinkingEffort",
-                                     ThinkingEffort::kNone, 2);
+                                     ThinkingEffort::kNone, 1);
   histogram_tester.ExpectBucketCount("AI.Session.LanguageModel.ThinkingEffort",
                                      ThinkingEffort::kLow, 1);
   histogram_tester.ExpectBucketCount("AI.Session.LanguageModel.ThinkingEffort",
@@ -5549,7 +5574,7 @@ TEST_F(AILanguageModelThinkingModeTest, ThinkingEffortTelemetry) {
   histogram_tester.ExpectBucketCount("AI.Session.LanguageModel.ThinkingEffort",
                                      ThinkingEffort::kHigh, 1);
   histogram_tester.ExpectTotalCount("AI.Session.LanguageModel.ThinkingEffort",
-                                    6);
+                                    5);
 }
 
 TEST_F(AILanguageModelThinkingModeTest, SessionParamsThinkingCapabilityGating) {
@@ -5585,6 +5610,7 @@ TEST_F(AILanguageModelThinkingModeTest, ForkPreservesSessionThinking) {
   auto cloned = Fork(*session);
   EXPECT_THAT(PromptAndGetThoughts(*cloned),
               ElementsAre("Thinking (budget=512)"));
+  ExpectThinkingToggleBadMessage(*cloned, ThinkingEffort::kNone);
 }
 
 TEST_F(AILanguageModelThinkingModeTest,

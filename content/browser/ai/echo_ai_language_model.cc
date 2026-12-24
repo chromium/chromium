@@ -8,7 +8,6 @@
 #include <string_view>
 
 #include "base/containers/to_vector.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
@@ -18,9 +17,9 @@
 #include "base/time/time.h"
 #include "content/browser/ai/echo_ai_manager_impl.h"
 #include "content/public/browser/browser_thread.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
-#include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/ai/ai_common.mojom.h"
 #include "third_party/blink/public/mojom/ai/ai_language_model.mojom.h"
 #include "third_party/blink/public/mojom/ai/model_streaming_responder.mojom.h"
@@ -236,15 +235,12 @@ void EchoAILanguageModel::Prompt(
     std::optional<blink::mojom::AILanguageModelThinkingEffort> thinking_effort,
     mojo::PendingRemote<blink::mojom::ModelStreamingResponder>
         pending_responder) {
-  if (thinking_effort.has_value() &&
-      *thinking_effort != blink::mojom::AILanguageModelThinkingEffort::kNone &&
-      !base::FeatureList::IsEnabled(
-          blink::features::kAIPromptAPIThinkingMode)) {
-    mojo::Remote<blink::mojom::ModelStreamingResponder> responder(
-        std::move(pending_responder));
-    responder->OnError(
-        blink::mojom::ModelStreamingResponseStatus::kErrorInvalidRequest,
-        /*quota_error_info=*/nullptr);
+  if (thinking_effort &&
+      (*thinking_effort ==
+       blink::mojom::AILanguageModelThinkingEffort::kNone) !=
+          (thinking_effort_ ==
+           blink::mojom::AILanguageModelThinkingEffort::kNone)) {
+    mojo::ReportBadMessage("Cannot toggle thinking mode mid-session.");
     return;
   }
   AppendOrPrompt(std::move(prompts), std::move(constraint),
