@@ -312,6 +312,8 @@ source_set("test_support") {
     "omnibox_popup_view_views_test.h",
     "test_location_bar.cc",
     "test_location_bar.h",
+    "test_omnibox_popup_webui_pool_host.cc",
+    "test_omnibox_popup_webui_pool_host.h",
   ]
 
   public_deps = [
@@ -335,6 +337,7 @@ source_set("test_support") {
 
   deps = [
     "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/browser/ui/webui/omnibox_popup",
     "//content/test:test_support",
     "//ui/base",
     "//ui/base/interaction:test_support",

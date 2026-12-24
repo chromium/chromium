@@ -6,7 +6,9 @@
 #include <string>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -36,14 +38,18 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_client.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_factory.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool_host.h"
+#include "chrome/browser/ui/views/omnibox/test_omnibox_popup_webui_pool_host.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
+#include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/common/omnibox_features.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/reload_type.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_controller.h"
@@ -197,6 +203,46 @@ class OmniboxPopupShareAcrossWindowsBrowserTest : public InProcessBrowserTest {
 
   static std::string GetPageResultInput(content::WebContents* contents) {
     return content::EvalJs(contents, kPageResultInputScript).ExtractString();
+  }
+
+  static OmniboxPopupWebUIPool* GetPool(Profile* profile) {
+    return OmniboxPopupWebUIPoolFactory::GetForProfile(profile);
+  }
+
+  // Opens a second window without taking `browser()`'s idle classic popup,
+  // keeps a separate-profile window active so closing `browser()` cannot bounce
+  // activation onto the second window, and closes `browser()`. Returns the
+  // second window.
+  BrowserWindowInterface* CloseIdleHolderWithSecondWindowOpen() {
+    CHECK(GetPresenter(browser())->CanReleaseWebUIContents());
+
+    base::ScopedClosureRunner blocker =
+        GetPresenter(browser())->BlockReleaseForTesting();
+    BrowserWindowInterface* other_browser = CreateActiveBrowser();
+    FlushPostedTasks();
+    CHECK(!GetPopupContents(other_browser));
+    // Keep a separate-profile window active so closing inactive `browser()`
+    // cannot trigger an X11/Wayland activation bounce on `other_browser` that
+    // adopts the parked popup before the test inspects it.
+    BrowserWindowInterface* active_incognito = CreateIncognitoBrowser();
+    ui_test_utils::WaitUntilBrowserBecomeActive(active_incognito);
+    FlushPostedTasks();
+    blocker.RunAndReset();
+
+    CloseBrowserSynchronously(browser());
+    return other_browser;
+  }
+
+  // Opens a loaded idle classic popup in `browser()` and closes `browser()`
+  // with a second empty window open. Returns the second window and sets
+  // `*original_contents` to the closed window's popup `WebContents` (which is
+  // still alive iff parked).
+  BrowserWindowInterface* CloseHolderWithSecondWindowOpen(
+      base::WeakPtr<content::WebContents>* original_contents) {
+    content::WebContents* contents = OpenLoadedPopup(browser());
+    ClosePopup(browser());
+    *original_contents = contents->GetWeakPtr();
+    return CloseIdleHolderWithSecondWindowOpen();
   }
 
  private:
@@ -1667,4 +1713,571 @@ IN_PROC_BROWSER_TEST_P(OmniboxPopupShareFullPopupAcrossWindowsBrowserTest,
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return GetPopupContents(other_browser) != nullptr; }));
   GetPopupHost(browser())->Hide();
+}
+
+// Tests parking a closing window's idle popup in `OmniboxPopupWebUIPool` when
+// `omnibox::kOmniboxWebUIPopupShareParkOnClose` is enabled or disabled.
+class OmniboxPopupParkOnCloseBrowserTest
+    : public OmniboxPopupShareAcrossWindowsBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  OmniboxPopupParkOnCloseBrowserTest() {
+    park_feature_list_.InitAndEnableFeatureWithParameters(
+        omnibox::kOmniboxWebUIPopupShareAcrossWindows,
+        {{omnibox::kOmniboxWebUIPopupShareParkOnClose.name,
+          IsParkOnCloseEnabled() ? "true" : "false"}});
+  }
+
+ protected:
+  bool IsParkOnCloseEnabled() const { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList park_feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         OmniboxPopupParkOnCloseBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "ParkOnCloseOn"
+                                             : "ParkOnCloseOff";
+                         });
+
+// Closing a window holding an idle popup parks it when `park_on_close` is on
+// (so the remaining window adopts it without reloading) and destroys it when
+// `park_on_close` is off.
+IN_PROC_BROWSER_TEST_P(OmniboxPopupParkOnCloseBrowserTest,
+                       ClosingWindowParksOrDropsIdlePopup) {
+  base::WeakPtr<content::WebContents> original_contents;
+  BrowserWindowInterface* other_browser =
+      CloseHolderWithSecondWindowOpen(&original_contents);
+  OmniboxPopupWebUIPool* pool = GetPool(other_browser->GetProfile());
+
+  EXPECT_EQ(pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic),
+            IsParkOnCloseEnabled());
+  EXPECT_EQ(static_cast<bool>(original_contents), IsParkOnCloseEnabled());
+
+  base::HistogramTester histograms;
+  StartAutocomplete(other_browser, u"bar");
+
+  content::WebContents* adopted_contents = GetPopupContents(other_browser);
+  ASSERT_TRUE(adopted_contents);
+  if (IsParkOnCloseEnabled()) {
+    EXPECT_EQ(adopted_contents, original_contents.get());
+    EXPECT_FALSE(
+        pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+    histograms.ExpectUniqueSample(
+        "Omnibox.Popup.WebUI.Shared.ContentSource",
+        OmniboxPopupWebUIPoolClient::ContentSource::kTakenFromParked, 1);
+  } else {
+    histograms.ExpectUniqueSample(
+        "Omnibox.Popup.WebUI.Shared.ContentSource",
+        OmniboxPopupWebUIPoolClient::ContentSource::kCreatedAfterHolderClosed,
+        1);
+  }
+  WaitForPopupPage(adopted_contents);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return GetPageResultInput(adopted_contents) == "bar"; }));
+}
+
+// Tests behavior specific to parked popups when `park_on_close` is enabled.
+class OmniboxPopupParkedLifecycleBrowserTest
+    : public OmniboxPopupShareAcrossWindowsBrowserTest {
+ public:
+  OmniboxPopupParkedLifecycleBrowserTest() {
+    park_feature_list_.InitAndEnableFeatureWithParameters(
+        omnibox::kOmniboxWebUIPopupShareAcrossWindows,
+        {{omnibox::kOmniboxWebUIPopupShareParkOnClose.name, "true"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList park_feature_list_;
+};
+
+// Activating a remaining empty window adopts the parked popup and records
+// `kTakenFromParked` and `kAdopted`.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
+                       ActivationAdoptsParkedPopup) {
+  base::WeakPtr<content::WebContents> original_contents;
+  BrowserWindowInterface* other_browser =
+      CloseHolderWithSecondWindowOpen(&original_contents);
+  OmniboxPopupWebUIPool* pool = GetPool(other_browser->GetProfile());
+  ASSERT_TRUE(
+      pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+  ASSERT_TRUE(original_contents);
+
+  base::HistogramTester histograms;
+  ActivateBrowser(other_browser);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return GetPopupContents(other_browser) == original_contents.get();
+  }));
+  EXPECT_FALSE(
+      pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.WebUI.Shared.ContentSource",
+      OmniboxPopupWebUIPoolClient::ContentSource::kTakenFromParked, 1);
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.WebUI.Shared.ParkedOutcome",
+      OmniboxPopupWebUIPool::ParkedPopupOutcome::kAdopted, 1);
+}
+
+// `OmniboxPopupWebUIPool::Shutdown()` drops any parked popup and records
+// `kDroppedOnShutdown`.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
+                       ShutdownDropsParkedPopup) {
+  content::WebContents* contents = OpenLoadedPopup(browser());
+  ClosePopup(browser());
+  ASSERT_TRUE(GetPresenter(browser())->CanReleaseWebUIContents());
+  base::WeakPtr<content::WebContents> weak_contents = contents->GetWeakPtr();
+
+  OmniboxPopupWebUIPool local_pool;
+  local_pool.ParkWebUIContentsForTesting(
+      OmniboxPopupState::kClassic,
+      GetPresenter(browser())->ReleaseWebUIContents());
+  ASSERT_TRUE(
+      local_pool.HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+
+  base::HistogramTester histograms;
+  local_pool.Shutdown();
+
+  EXPECT_FALSE(weak_contents);
+  EXPECT_FALSE(
+      local_pool.HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.WebUI.Shared.ParkedOutcome",
+      OmniboxPopupWebUIPool::ParkedPopupOutcome::kDroppedOnShutdown, 1);
+}
+
+// Taking an idle popup prefers a parked popup in the pool over stealing an
+// idle popup attached to another window.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
+                       TakePrefersParkedPopupOverOtherWindow) {
+  content::WebContents* attached_contents = OpenLoadedPopup(browser());
+  ClosePopup(browser());
+  ASSERT_TRUE(GetPresenter(browser())->CanReleaseWebUIContents());
+
+  // Pin `browser()`'s popup so `other_browser` creates a second popup, then
+  // park `other_browser`'s popup directly in the pool.
+  base::ScopedClosureRunner blocker =
+      GetPresenter(browser())->BlockReleaseForTesting();
+  BrowserWindowInterface* other_browser = CreateActiveBrowser();
+  content::WebContents* parked_contents = OpenLoadedPopup(other_browser);
+  ASSERT_NE(parked_contents, attached_contents);
+  ClosePopup(other_browser);
+  ASSERT_TRUE(GetPresenter(other_browser)->CanReleaseWebUIContents());
+  OmniboxPopupWebUIPool* pool = GetPool(browser()->GetProfile());
+  pool->ParkWebUIContentsForTesting(
+      OmniboxPopupState::kClassic,
+      GetPresenter(other_browser)->ReleaseWebUIContents());
+  blocker.RunAndReset();
+  ASSERT_TRUE(GetPresenter(browser())->CanReleaseWebUIContents());
+  ASSERT_EQ(pool->GetParkedWebContentsForTesting(OmniboxPopupState::kClassic),
+            parked_contents);
+
+  base::HistogramTester histograms;
+  StartAutocomplete(other_browser, u"bar");
+
+  EXPECT_EQ(GetPopupContents(other_browser), parked_contents);
+  EXPECT_EQ(GetPopupContents(browser()), attached_contents);
+  EXPECT_FALSE(
+      pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.WebUI.Shared.ContentSource",
+      OmniboxPopupWebUIPoolClient::ContentSource::kTakenFromParked, 1);
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.WebUI.Shared.ParkedOutcome",
+      OmniboxPopupWebUIPool::ParkedPopupOutcome::kAdopted, 1);
+}
+
+// Memory pressure drops parked popups and includes them in the dropped count.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
+                       MemoryPressureDropsParkedPopup) {
+  base::WeakPtr<content::WebContents> weak_contents;
+  BrowserWindowInterface* other_browser =
+      CloseHolderWithSecondWindowOpen(&weak_contents);
+
+  OmniboxPopupWebUIPool* pool = GetPool(other_browser->GetProfile());
+  ASSERT_TRUE(
+      pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+
+  base::HistogramTester histograms;
+  EXPECT_EQ(pool->DropIdleWebUIContents(), 1u);
+  EXPECT_FALSE(
+      pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+  EXPECT_FALSE(weak_contents);
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.WebUI.Shared.ParkedOutcome",
+      OmniboxPopupWebUIPool::ParkedPopupOutcome::kDroppedOnMemoryPressure, 1);
+}
+
+// A parked popup whose renderer crashes is dropped immediately so the next
+// window loads a fresh popup instead of adopting a crashed page.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
+                       CrashedParkedPopupIsDropped) {
+  base::WeakPtr<content::WebContents> weak_contents;
+  BrowserWindowInterface* other_browser =
+      CloseHolderWithSecondWindowOpen(&weak_contents);
+
+  OmniboxPopupWebUIPool* pool = GetPool(other_browser->GetProfile());
+  content::WebContents* contents = weak_contents.get();
+  ASSERT_TRUE(contents);
+  ASSERT_EQ(pool->GetParkedWebContentsForTesting(OmniboxPopupState::kClassic),
+            contents);
+
+  base::HistogramTester histograms;
+  content::CrashTab(contents);
+
+  // Immediately unusable before the deferred destruction task runs, and
+  // destroyed once posted tasks drain.
+  EXPECT_FALSE(
+      pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_contents; }));
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.WebUI.Shared.ParkedOutcome",
+      OmniboxPopupWebUIPool::ParkedPopupOutcome::kDroppedOnProcessExit, 1);
+
+  StartAutocomplete(other_browser, u"bar");
+  content::WebContents* new_contents = GetPopupContents(other_browser);
+  ASSERT_TRUE(new_contents);
+  WaitForPopupPage(new_contents);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return GetPageResultInput(new_contents) == "bar"; }));
+}
+
+// Closing the profile's last window drops any parked popup cleanly before
+// profile teardown (`KeyedService::Shutdown()` and `TopChromeWebUIProfile`).
+IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
+                       ClosingLastIncognitoWindowDropsParkedPopup) {
+  BrowserWindowInterface* incognito_first = CreateIncognitoBrowser();
+  ui_test_utils::WaitUntilBrowserBecomeActive(incognito_first);
+  content::WebContents* contents = OpenLoadedPopup(incognito_first);
+  ClosePopup(incognito_first);
+  base::WeakPtr<content::WebContents> weak_contents = contents->GetWeakPtr();
+
+  base::ScopedClosureRunner blocker =
+      GetPresenter(incognito_first)->BlockReleaseForTesting();
+  BrowserWindowInterface* incognito_second =
+      CreateBrowser(incognito_first->GetProfile());
+  ui_test_utils::WaitUntilBrowserBecomeActive(incognito_second);
+  FlushPostedTasks();
+  // Keep a regular-profile window active while closing `incognito_first` so
+  // `incognito_second` does not adopt the parked popup on activation.
+  CreateActiveBrowser();
+  FlushPostedTasks();
+  blocker.RunAndReset();
+
+  // Closing the first incognito window parks the popup while the second stays
+  // open.
+  CloseBrowserSynchronously(incognito_first);
+  OmniboxPopupWebUIPool* incognito_pool =
+      GetPool(incognito_second->GetProfile());
+  ASSERT_TRUE(incognito_pool->HasParkedWebUIContentForTesting(
+      OmniboxPopupState::kClassic));
+  ASSERT_TRUE(weak_contents);
+
+  // Closing the last incognito window drops the parked popup and tears down
+  // the OTR profile cleanly.
+  base::HistogramTester histograms;
+  CloseBrowserSynchronously(incognito_second);
+  EXPECT_FALSE(weak_contents);
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.WebUI.Shared.ParkedOutcome",
+      OmniboxPopupWebUIPool::ParkedPopupOutcome::kDroppedOnLastWindowClose, 1);
+}
+
+// Removing the last remaining host of a kind (which holds no content itself)
+// drops the parked popup and still marks `holder_closed_kinds_` so a later
+// window records `kCreatedAfterHolderClosed`.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
+                       LastHostClosingDropsParkedPopupAndMarksHolderClosed) {
+  OpenLoadedPopup(browser());
+  ClosePopup(browser());
+  ASSERT_TRUE(GetPresenter(browser())->CanReleaseWebUIContents());
+
+  OmniboxPopupWebUIPool local_pool;
+  TestOmniboxPopupWebUIPoolHost empty_host(OmniboxPopupState::kClassic);
+  local_pool.AddHost(&empty_host);
+  local_pool.ParkWebUIContentsForTesting(
+      OmniboxPopupState::kClassic,
+      GetPresenter(browser())->ReleaseWebUIContents());
+  ASSERT_TRUE(
+      local_pool.HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+
+  base::HistogramTester histograms;
+  local_pool.RemoveHost(&empty_host, OmniboxPopupState::kClassic);
+
+  EXPECT_FALSE(
+      local_pool.HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+  EXPECT_TRUE(local_pool.ConsumeHolderClosed(OmniboxPopupState::kClassic));
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.WebUI.Shared.ParkedOutcome",
+      OmniboxPopupWebUIPool::ParkedPopupOutcome::kDroppedOnLastWindowClose, 1);
+}
+
+// Closing a window holding an idle popup still parks it when the only other
+// remaining window's popup is busy.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
+                       ClosingWindowParksIdlePopupWhenOtherWindowBusy) {
+  content::WebContents* idle_contents = OpenLoadedPopup(browser());
+  base::WeakPtr<content::WebContents> weak_parked = idle_contents->GetWeakPtr();
+  ClosePopup(browser());
+  ASSERT_TRUE(GetPresenter(browser())->CanReleaseWebUIContents());
+
+  base::ScopedClosureRunner blocker =
+      GetPresenter(browser())->BlockReleaseForTesting();
+  BrowserWindowInterface* other_browser = CreateActiveBrowser();
+  content::WebContents* busy_contents = OpenLoadedPopup(other_browser);
+  ASSERT_NE(busy_contents, idle_contents);
+  // Keep `other_browser`'s popup busy across `browser()`'s close (as with an
+  // open file picker) so closing `browser()` cannot hide `other_browser`'s
+  // popup and trim the parked copy.
+  std::unique_ptr<OmniboxPopupDeactivationBlocker> busy_blocker =
+      GetPresenter(other_browser)->CreateDeactivationBlocker();
+  ASSERT_TRUE(busy_blocker);
+  ASSERT_FALSE(GetPresenter(other_browser)->CanReleaseWebUIContents());
+  blocker.RunAndReset();
+
+  CloseBrowserSynchronously(browser());
+
+  OmniboxPopupWebUIPool* pool = GetPool(other_browser->GetProfile());
+  EXPECT_FALSE(GetPresenter(other_browser)->CanReleaseWebUIContents());
+  ASSERT_EQ(pool->GetParkedWebContentsForTesting(OmniboxPopupState::kClassic),
+            idle_contents);
+  ASSERT_TRUE(weak_parked);
+
+  // Hiding `other_browser`'s popup trims the redundant parked copy and records
+  // `CopiesDroppedOnHide`.
+  base::HistogramTester histograms;
+  busy_blocker.reset();
+  ClosePopup(other_browser);
+  FlushPostedTasks();
+
+  EXPECT_FALSE(
+      pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+  EXPECT_FALSE(weak_parked);
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.WebUI.Shared.CopiesDroppedOnHide", 1, 1);
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.WebUI.Shared.ParkedOutcome",
+      OmniboxPopupWebUIPool::ParkedPopupOutcome::kDroppedOnHide, 1);
+}
+
+// Closing a window holding an idle popup destroys it instead of parking it when
+// another remaining window already holds an idle popup.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
+                       ClosingWindowDoesNotParkWhenOtherWindowHasIdlePopup) {
+  content::WebContents* first_contents = OpenLoadedPopup(browser());
+  ClosePopup(browser());
+  ASSERT_TRUE(GetPresenter(browser())->CanReleaseWebUIContents());
+  base::WeakPtr<content::WebContents> weak_first = first_contents->GetWeakPtr();
+
+  base::ScopedClosureRunner blocker =
+      GetPresenter(browser())->BlockReleaseForTesting();
+  BrowserWindowInterface* other_browser = CreateActiveBrowser();
+  content::WebContents* second_contents = OpenLoadedPopup(other_browser);
+  ASSERT_NE(second_contents, first_contents);
+  ClosePopup(other_browser);
+  // Drain hide-trimming while `blocker` keeps `browser()`'s popup alive, so
+  // both windows hold idle popups when `browser()` closes.
+  FlushPostedTasks();
+  ASSERT_TRUE(GetPresenter(other_browser)->CanReleaseWebUIContents());
+  blocker.RunAndReset();
+  ASSERT_TRUE(GetPresenter(browser())->CanReleaseWebUIContents());
+
+  CloseBrowserSynchronously(browser());
+
+  OmniboxPopupWebUIPool* pool = GetPool(other_browser->GetProfile());
+  EXPECT_FALSE(
+      pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kClassic));
+  EXPECT_FALSE(weak_first);
+  EXPECT_EQ(GetPopupContents(other_browser), second_contents);
+}
+
+// Tests prewarm-skipping against a parked popup when windows prewarm eagerly.
+class OmniboxPopupParkOnCloseEagerBrowserTest
+    : public OmniboxPopupShareAcrossWindowsEagerBrowserTest {
+ public:
+  OmniboxPopupParkOnCloseEagerBrowserTest() {
+    park_feature_list_.InitAndEnableFeatureWithParameters(
+        omnibox::kOmniboxWebUIPopupShareAcrossWindows,
+        {{omnibox::kOmniboxWebUIPopupShareParkOnClose.name, "true"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList park_feature_list_;
+};
+
+// A new window skips prewarming when the profile's only popup of that kind is
+// parked in the pool.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupParkOnCloseEagerBrowserTest,
+                       NewWindowSkipsPrewarmWhenOnlyPopupIsParked) {
+  content::WebContents* contents = GetPopupContents(browser());
+  ASSERT_TRUE(contents);
+  WaitForPopupPage(contents);
+
+  BrowserWindowInterface* other_browser = CloseIdleHolderWithSecondWindowOpen();
+  OmniboxPopupWebUIPool* pool = GetPool(other_browser->GetProfile());
+  ASSERT_EQ(pool->GetParkedWebContentsForTesting(OmniboxPopupState::kClassic),
+            contents);
+  ASSERT_FALSE(GetPopupContents(other_browser));
+
+  base::HistogramTester histograms;
+  BrowserWindowInterface* third_browser =
+      CreateBrowser(other_browser->GetProfile());
+  ui_test_utils::WaitUntilBrowserBecomeActive(third_browser);
+  FlushPostedTasks();
+
+  histograms.ExpectBucketCount(
+      "Omnibox.Popup.WebUI.Shared.ContentSource",
+      OmniboxPopupWebUIPoolClient::ContentSource::kPrewarmSkipped, 1);
+  histograms.ExpectBucketCount(
+      "Omnibox.Popup.WebUI.Shared.ContentSource",
+      OmniboxPopupWebUIPoolClient::ContentSource::kCreated, 0);
+  histograms.ExpectBucketCount(
+      "Omnibox.Popup.WebUI.Shared.ContentSource",
+      OmniboxPopupWebUIPoolClient::ContentSource::kCreatedAfterHolderClosed, 0);
+  content::WebContents* third_contents = GetPopupContents(third_browser);
+  EXPECT_TRUE(!third_contents || third_contents == contents);
+}
+
+// Tests parking a closing window's idle full WebUI popup, both in
+// `OmniboxPopupFullPresenter` and `OmniboxPopupLocationBarHost`.
+class OmniboxPopupParkFullPopupOnCloseBrowserTest
+    : public OmniboxPopupShareFullPopupAcrossWindowsBrowserTest {
+ public:
+  OmniboxPopupParkFullPopupOnCloseBrowserTest() {
+    park_feature_list_.InitAndEnableFeatureWithParameters(
+        omnibox::kOmniboxWebUIPopupShareAcrossWindows,
+        {{omnibox::kOmniboxWebUIPopupShareParkOnClose.name, "true"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList park_feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         OmniboxPopupParkFullPopupOnCloseBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "LocationBarHost"
+                                             : "PopupWidget";
+                         });
+
+// Closing a window holding an idle full popup parks it so the remaining window
+// adopts it, becomes ready without loading a new page, and answers queries.
+IN_PROC_BROWSER_TEST_P(OmniboxPopupParkFullPopupOnCloseBrowserTest,
+                       ClosingWindowParksFullPopup) {
+  BrowserWindowInterface* other_browser = CreateBrowserWithSkippedFullPopup();
+  content::WebContents* contents = GetPopupContents(browser());
+  ASSERT_TRUE(contents);
+  ASSERT_TRUE(GetPoolHost(browser())->CanReleaseWebUIContents());
+  // Keep a separate-profile window active while closing inactive `browser()`
+  // so `other_browser` does not adopt the parked popup on activation. Hold a
+  // release blocker across `CreateIncognitoBrowser()` so any X11/Wayland
+  // activation bounce on `other_browser` before `active_incognito` settles
+  // cannot steal `contents` before `browser()` closes.
+  base::ScopedClosureRunner blocker = BlockRelease(browser());
+  BrowserWindowInterface* active_incognito = CreateIncognitoBrowser();
+  ui_test_utils::WaitUntilBrowserBecomeActive(active_incognito);
+  FlushPostedTasks();
+  blocker.RunAndReset();
+  ASSERT_EQ(GetPopupContents(browser()), contents);
+  ASSERT_FALSE(GetPopupContents(other_browser));
+  ASSERT_TRUE(GetPoolHost(browser())->CanReleaseWebUIContents());
+
+  CloseBrowserSynchronously(browser());
+
+  OmniboxPopupWebUIPool* pool = GetPool(other_browser->GetProfile());
+  ASSERT_EQ(pool->GetParkedWebContentsForTesting(OmniboxPopupState::kFull),
+            contents);
+
+  base::HistogramTester histograms;
+  LocationBarView* other_location_bar = GetLocationBarView(other_browser);
+  other_location_bar->OnOmniboxFocused();
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return GetPopupContents(other_browser) == contents &&
+           other_location_bar->IsFullWebUiOmniboxReady();
+  }));
+  EXPECT_FALSE(pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kFull));
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.FullWebUI.Shared.ContentSource",
+      OmniboxPopupWebUIPoolClient::ContentSource::kTakenFromParked, 1);
+  histograms.ExpectUniqueSample(
+      "Omnibox.Popup.FullWebUI.Shared.ParkedOutcome",
+      OmniboxPopupWebUIPool::ParkedPopupOutcome::kAdopted, 1);
+  ExpectRebuiltPopupHandlersRespond(contents);
+  QueryFullSearchboxAndWaitForResult(contents, "bar");
+}
+
+// A window waiting on a loading parked full popup is woken instead of stranded
+// when memory pressure drops the parked popup.
+IN_PROC_BROWSER_TEST_P(OmniboxPopupParkFullPopupOnCloseBrowserTest,
+                       WaitingClientWokenWhenLoadingParkedPopupDropped) {
+  BrowserWindowInterface* other_browser = CreateBrowserWithSkippedFullPopup();
+  content::WebContents* loading_contents =
+      ReplaceWithLoadingFullPopup(browser());
+  base::WeakPtr<content::WebContents> weak_loading =
+      loading_contents->GetWeakPtr();
+  OmniboxPopupWebUIPool* pool = GetPool(other_browser->GetProfile());
+  pool->ParkWebUIContentsForTesting(
+      OmniboxPopupState::kFull, GetPoolHost(browser())->ReleaseWebUIContents());
+  ASSERT_TRUE(loading_contents->IsLoading());
+
+  GetLocationBarView(other_browser)->OnOmniboxFocused();
+  EXPECT_FALSE(GetPopupContents(other_browser));
+
+  EXPECT_EQ(pool->DropIdleWebUIContents(), 1u);
+  EXPECT_FALSE(weak_loading);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return GetPopupContents(other_browser) != nullptr; }));
+}
+
+// A window waiting on a loading parked full popup is woken instead of stranded
+// when the parked popup's renderer crashes.
+IN_PROC_BROWSER_TEST_P(OmniboxPopupParkFullPopupOnCloseBrowserTest,
+                       WaitingClientWokenWhenLoadingParkedPopupCrashes) {
+  BrowserWindowInterface* other_browser = CreateBrowserWithSkippedFullPopup();
+  content::WebContents* contents = GetPopupContents(browser());
+  ASSERT_TRUE(contents);
+  base::WeakPtr<content::WebContents> weak_contents = contents->GetWeakPtr();
+  OmniboxPopupWebUIPool* pool = GetPool(other_browser->GetProfile());
+  pool->ParkWebUIContentsForTesting(
+      OmniboxPopupState::kFull, GetPoolHost(browser())->ReleaseWebUIContents());
+  // Reload the already-committed parked page so it is loading in a live
+  // renderer process when `CrashTab()` terminates it.
+  contents->GetController().Reload(content::ReloadType::NORMAL,
+                                   /*check_for_repost=*/false);
+  ASSERT_TRUE(contents->IsLoading());
+
+  GetLocationBarView(other_browser)->OnOmniboxFocused();
+  EXPECT_FALSE(GetPopupContents(other_browser));
+
+  content::CrashTab(contents);
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_contents; }));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return GetPopupContents(other_browser) != nullptr; }));
+}
+
+// A window waiting on a loading parked full popup is woken by
+// `ParkedPopup::DidStopLoading()` and adopts it once the reload finishes.
+IN_PROC_BROWSER_TEST_P(OmniboxPopupParkFullPopupOnCloseBrowserTest,
+                       WaitingClientAdoptsLoadingParkedPopupWhenLoadFinishes) {
+  BrowserWindowInterface* other_browser = CreateBrowserWithSkippedFullPopup();
+  content::WebContents* contents = GetPopupContents(browser());
+  ASSERT_TRUE(contents);
+  OmniboxPopupWebUIPool* pool = GetPool(other_browser->GetProfile());
+  pool->ParkWebUIContentsForTesting(
+      OmniboxPopupState::kFull, GetPoolHost(browser())->ReleaseWebUIContents());
+  contents->GetController().Reload(content::ReloadType::NORMAL,
+                                   /*check_for_repost=*/false);
+  ASSERT_TRUE(contents->IsLoading());
+
+  GetLocationBarView(other_browser)->OnOmniboxFocused();
+  EXPECT_FALSE(GetPopupContents(other_browser));
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return GetPopupContents(other_browser) == contents; }));
+  EXPECT_FALSE(pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kFull));
 }
