@@ -17,6 +17,7 @@ def CheckUnitTests(input_api, output_api):
   tests = [
     './icon_utils_test.py',
     './normalize_icon_test.py',
+    './generate_gallery_test.py',
   ]
   checkxmlstyle_test = input_api.os_path.normpath(
     input_api.os_path.join(

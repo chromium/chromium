@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<!-- Note: AI-generated developer tool (not shipped production code); always verify produced output. -->
+<html lang="en" data-theme="light" data-palette="baseline">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chrome on Android Icon Gallery</title>
+<style>
+__GALLERY_CSS__
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-top">
+    <div class="title-block">
+      <h1>Chrome on Android Icon Gallery</h1>
+      <p class="subtitle" id="subtitle-text"></p>
+    </div>
+    <div class="hero-right">
+      <nav class="tab-bar" role="tablist" aria-label="Gallery mode">
+        <button type="button" class="tab-btn active" role="tab"
+            aria-selected="true" data-tab="browse">Browse</button>
+        <button type="button" class="tab-btn" role="tab"
+            aria-selected="false" data-tab="migration">
+          Migration &amp; Audit
+        </button>
+      </nav>
+      <button type="button" class="primary-pill-btn" id="add-icon-btn">
+        + Add new icon
+      </button>
+    </div>
+  </div>
+  <div class="controls-bar">
+    <div class="search-row">
+      <div class="search-wrap">
+        <input id="search-input" type="search"
+            placeholder="Search by icon name, symbol, path, or GN target..."
+            autocomplete="off">
+        <button type="button" class="search-clear" id="search-clear"
+            aria-label="Clear search" title="Clear search" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor"
+                d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+        <span class="search-kbd" id="search-kbd">/</span>
+      </div>
+      <div class="toolbar-actions">
+        <div class="palette-picker" id="palette-picker" role="group"
+            aria-label="Dynamic color palette">
+          <button type="button" class="swatch-dot active"
+              data-palette="baseline" title="Baseline Blue"
+              aria-label="Baseline Blue" aria-pressed="true"></button>
+          <button type="button" class="swatch-dot"
+              data-palette="green" title="Dynamic Green"
+              aria-label="Dynamic Green" aria-pressed="false"></button>
+          <button type="button" class="swatch-dot"
+              data-palette="pink" title="Dynamic Pink"
+              aria-label="Dynamic Pink" aria-pressed="false"></button>
+          <button type="button" class="swatch-dot"
+              data-palette="amber" title="Dynamic Amber"
+              aria-label="Dynamic Amber" aria-pressed="false"></button>
+        </div>
+        <button type="button" class="pill-btn" id="theme-toggle">
+          Theme: Light
+        </button>
+        <button type="button" class="pill-btn" id="rtl-toggle"
+            aria-pressed="false">RTL</button>
+        <label class="size-slider" for="size-slider">
+          <span class="size-slider-label">Preview</span>
+          <input id="size-slider" type="range" min="16" max="48" step="4"
+              value="24">
+          <span class="size-slider-value" id="size-value">24dp</span>
+        </label>
+      </div>
+    </div>
+    <div class="subbar" id="tab-subbar"></div>
+  </div>
+</header>
+
+<main id="content-root"></main>
+
+<dialog class="detail-dialog" id="detail-dialog">
+  <div class="dialog-inner">
+    <div class="dialog-head">
+      <div>
+        <h2 id="dlg-name"></h2>
+        <p class="dialog-path" id="dlg-path"></p>
+      </div>
+      <button type="button" class="pill-btn" id="dlg-close">Close</button>
+    </div>
+    <div class="dialog-body" id="dlg-body"></div>
+  </div>
+</dialog>
+
+<dialog class="detail-dialog" id="add-icon-dialog">
+  <div class="dialog-inner">
+    <div class="dialog-head">
+      <div>
+        <h2>Add a new Android icon</h2>
+        <p class="dialog-path">
+          Target: //components/browser_ui/icons/android:java_resources
+        </p>
+      </div>
+      <button type="button" class="pill-btn" id="add-dlg-close">Close</button>
+    </div>
+    <div class="dialog-body" id="add-dlg-body"></div>
+  </div>
+</dialog>
+
+<script id="gallery-data" type="application/json">__GALLERY_PAYLOAD__</script>
+<script>
+__GALLERY_JS__
+</script>
+</body>
+</html>
