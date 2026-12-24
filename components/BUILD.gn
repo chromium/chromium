@@ -1294,6 +1294,7 @@ if (use_blink) {
       "//components/url_rewrite/browser",
       "//components/wallet/content/renderer:browser_tests",
       "//components/web_distiller/content/browser",
+      "//components/web_distiller/content/renderer:browser_tests",
       "//components/web_distiller/core",
       "//components/web_distiller/core:test_support",
       "//content/public/browser",
