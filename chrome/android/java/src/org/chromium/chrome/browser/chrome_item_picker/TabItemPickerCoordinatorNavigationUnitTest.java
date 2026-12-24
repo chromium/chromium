@@ -54,6 +54,7 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.chrome_item_picker.TabItemPickerCoordinator.ItemPickerNavigationProvider;
 import org.chromium.chrome.browser.chrome_item_picker.TabItemPickerCoordinator.ThumbnailCaptureResult;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingCaller;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -567,7 +568,12 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
 
         Tab tab = selectLoadableTab(101);
 
-        verify(mOffscreenRenderingManager).acquire(eq(mWebContents), anyInt(), anyInt());
+        verify(mOffscreenRenderingManager)
+                .acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.TAB_PICKER));
 
         verify(tab, times(2)).addObserver(mTabObserverCaptor.capture());
         TabObserver observer = mTabObserverCaptor.getAllValues().get(0);
@@ -589,7 +595,12 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
 
         Tab tab = selectLoadableTab(101);
 
-        verify(mOffscreenRenderingManager).acquire(eq(mWebContents), anyInt(), anyInt());
+        verify(mOffscreenRenderingManager)
+                .acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.TAB_PICKER));
 
         verify(tab, times(2)).addObserver(mTabObserverCaptor.capture());
         TabObserver observer = mTabObserverCaptor.getAllValues().get(0);
@@ -608,7 +619,12 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
 
         Tab tab = selectLoadableTab(101);
 
-        verify(mOffscreenRenderingManager).acquire(eq(mWebContents), anyInt(), anyInt());
+        verify(mOffscreenRenderingManager)
+                .acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.TAB_PICKER));
 
         verify(tab, times(2)).addObserver(mTabObserverCaptor.capture());
         TabObserver observer = mTabObserverCaptor.getAllValues().get(0);
@@ -652,7 +668,11 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
         OffscreenRenderingManager.Hold firstHold = mock(OffscreenRenderingManager.Hold.class);
         OffscreenRenderingManager.Hold secondHold = mock(OffscreenRenderingManager.Hold.class);
         when(firstHold.isActive()).thenReturn(true);
-        when(mOffscreenRenderingManager.acquire(eq(mWebContents), anyInt(), anyInt()))
+        when(mOffscreenRenderingManager.acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.TAB_PICKER)))
                 .thenReturn(firstHold, secondHold);
 
         Tab tab = selectLoadableTab(101);
@@ -660,13 +680,23 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
                 mNavigationProvider.getOffscreenRendererForTesting();
 
         renderer.startOffscreenRenderingIfNeeded(tab);
-        verify(mOffscreenRenderingManager, times(1)).acquire(eq(mWebContents), anyInt(), anyInt());
+        verify(mOffscreenRenderingManager, times(1))
+                .acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.TAB_PICKER));
         verify(firstHold, never()).close();
 
         when(firstHold.isActive()).thenReturn(false);
         renderer.startOffscreenRenderingIfNeeded(tab);
         verify(firstHold).close();
-        verify(mOffscreenRenderingManager, times(2)).acquire(eq(mWebContents), anyInt(), anyInt());
+        verify(mOffscreenRenderingManager, times(2))
+                .acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.TAB_PICKER));
         assertTrue(renderer.getOffscreenRenderingTabsForTesting().contains(tab));
 
         renderer.stopOffscreenRenderingIfNeeded(tab);
@@ -965,7 +995,11 @@ public class TabItemPickerCoordinatorNavigationUnitTest {
 
     private OffscreenRenderingManager.Hold stubOffscreenHold() {
         OffscreenRenderingManager.Hold mockHold = mock(OffscreenRenderingManager.Hold.class);
-        when(mOffscreenRenderingManager.acquire(eq(mWebContents), anyInt(), anyInt()))
+        when(mOffscreenRenderingManager.acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.TAB_PICKER)))
                 .thenReturn(mockHold);
         return mockHold;
     }

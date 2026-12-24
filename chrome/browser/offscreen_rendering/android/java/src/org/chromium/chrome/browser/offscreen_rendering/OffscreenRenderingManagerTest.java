@@ -337,14 +337,17 @@ public class OffscreenRenderingManagerTest {
         when(mWebContents1.getViewAndroidDelegate()).thenReturn(mViewAndroidDelegate);
         when(mWebContents1.getTopLevelNativeWindow()).thenReturn(mOtherWindow);
 
-        OffscreenRenderingManager.Hold standaloneHold = mManager.acquire(mWebContents1, 800, 600);
+        OffscreenRenderingManager.Hold standaloneHold =
+                mManager.acquire(mWebContents1, 800, 600, OffscreenRenderingCaller.GLIC);
         assertNotNull(standaloneHold);
         verify(mTab, never()).startOffscreenRendering();
 
         // Adopt the standalone WebContents into a Tab, then re-acquire with matching size.
         when(mNativeMock.getTabForWebContents(mWebContents1)).thenReturn(mTab);
         when(mTab.getWebContents()).thenReturn(mWebContents1);
-        OffscreenRenderingManager.Hold tabHold = mManager.acquire(mWebContents1, 800, 600);
+        OffscreenRenderingManager.Hold tabHold =
+                mManager.acquire(
+                        mWebContents1, 800, 600, OffscreenRenderingCaller.ACTOR_BACKGROUND);
         assertNotNull(tabHold);
         verify(mTab, times(1)).startOffscreenRendering();
         verify(mWebContents1, times(2)).setTopLevelNativeWindow(mManager.getOffscreenWindow());
@@ -365,7 +368,8 @@ public class OffscreenRenderingManagerTest {
         when(mWebContents1.getViewAndroidDelegate()).thenReturn(mViewAndroidDelegate);
         when(mWebContents1.getTopLevelNativeWindow()).thenReturn(offscreenWindow);
 
-        try (OffscreenRenderingManager.Hold hold = mManager.acquire(mWebContents1, 800, 600)) {
+        try (OffscreenRenderingManager.Hold hold =
+                mManager.acquire(mWebContents1, 800, 600, OffscreenRenderingCaller.GLIC)) {
             assertNotNull(hold);
             InOrder inOrder = inOrder(mWebContents1);
             inOrder.verify(mWebContents1).setTopLevelNativeWindow(isNull());

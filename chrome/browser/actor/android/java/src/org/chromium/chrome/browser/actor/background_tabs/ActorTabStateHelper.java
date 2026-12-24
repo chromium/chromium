@@ -21,6 +21,7 @@ import org.chromium.chrome.browser.actor.ActorUtils;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutType;
+import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingCaller;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -144,7 +145,12 @@ public class ActorTabStateHelper {
             return;
         }
         OffscreenRenderingManager.Hold hold =
-                OffscreenRenderingManager.getInstance().acquire(webContents, width, height);
+                OffscreenRenderingManager.getInstance()
+                        .acquire(
+                                webContents,
+                                width,
+                                height,
+                                OffscreenRenderingCaller.ACTOR_BACKGROUND);
         if (hold != null) {
             if (tab.isDestroyed()) {
                 hold.close();
@@ -194,7 +200,10 @@ public class ActorTabStateHelper {
         WebContents webContents = tab.getWebContents();
         OffscreenRenderingManager.Hold newHold = null;
         if (webContents != null && !webContents.isDestroyed()) {
-            newHold = OffscreenRenderingManager.getInstance().acquire(webContents, width, height);
+            newHold =
+                    OffscreenRenderingManager.getInstance()
+                            .acquire(
+                                    webContents, width, height, OffscreenRenderingCaller.ACTOR_PIP);
         }
         if (tab.isDestroyed()) {
             if (newHold != null) {

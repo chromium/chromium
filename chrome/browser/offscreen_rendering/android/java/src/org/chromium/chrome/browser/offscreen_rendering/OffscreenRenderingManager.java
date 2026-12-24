@@ -81,8 +81,6 @@ public class OffscreenRenderingManager {
     private static final String HISTOGRAM_HOLD_CLOSE_REASON_PREFIX =
             "Android.OffscreenRendering.HoldCloseReason.";
     private static final long NO_COMPOSITOR_START_TIME = -1L;
-    // TODO(crbug.com/560179581): Remove once callers pass explicit caller.
-    private static final int UNSPECIFIED_CALLER = -1;
 
     @JniType("::offscreen_rendering::OffscreenRenderingManagerAndroid")
     interface NativeOffscreenRenderingManagerAndroid extends JniTypeToken {}
@@ -167,16 +165,6 @@ public class OffscreenRenderingManager {
             sInstance = new OffscreenRenderingManager();
         }
         return sInstance;
-    }
-
-    /**
-     * Temporary overload until all callers pass an explicit {@link OffscreenRenderingCaller} in a
-     * follow-up CL. Holds acquired via this overload skip per-caller UMA histograms.
-     */
-    // TODO(crbug.com/560179581): Remove once callers pass explicit caller.
-    @SuppressWarnings("WrongConstant")
-    public @Nullable Hold acquire(@Nullable WebContents webContents, int width, int height) {
-        return acquire(webContents, width, height, UNSPECIFIED_CALLER);
     }
 
     /**
@@ -304,13 +292,6 @@ public class OffscreenRenderingManager {
             @JniType("offscreen_rendering::OffscreenRenderingCaller") @OffscreenRenderingCaller
                     int caller) {
         return getInstance().acquire(webContents, width, height, caller);
-    }
-
-    // TODO(crbug.com/560179581): Remove once callers pass explicit caller.
-    @CalledByNative
-    private static @Nullable Hold acquireHoldFromNativeWithoutCaller(
-            WebContents webContents, int width, int height) {
-        return getInstance().acquire(webContents, width, height);
     }
 
     @CalledByNative
@@ -628,10 +609,9 @@ public class OffscreenRenderingManager {
         }
     }
 
-    @SuppressWarnings("WrongConstant")
     private static void recordHoldMetrics(
             HoldImpl hold, @OffscreenRenderingHoldCloseReason int closeReason) {
-        if (!hold.mCommitted || hold.mCaller == UNSPECIFIED_CALLER) {
+        if (!hold.mCommitted) {
             return;
         }
         String callerSuffix = getCallerHistogramSuffix(hold.mCaller);

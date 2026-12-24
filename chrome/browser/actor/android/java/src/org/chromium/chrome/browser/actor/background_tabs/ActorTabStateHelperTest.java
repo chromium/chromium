@@ -57,6 +57,7 @@ import org.chromium.chrome.browser.glic.GlicKeyedService;
 import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutType;
+import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingCaller;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
@@ -1692,12 +1693,14 @@ public class ActorTabStateHelperTest {
         when(hold.isActive()).thenReturn(true);
         when(mTab.getUserDataHost()).thenReturn(userDataHost);
         when(mTab.getWebContents()).thenReturn(webContents);
-        when(mockManager.acquire(webContents, 800, 600)).thenReturn(hold);
+        when(mockManager.acquire(webContents, 800, 600, OffscreenRenderingCaller.ACTOR_BACKGROUND))
+                .thenReturn(hold);
 
         ActorTabStateHelper.acquireOffscreenHold(mTab, 800, 600);
         ActorTabStateHelper.acquireOffscreenHold(mTab, 800, 600);
 
-        verify(mockManager, times(1)).acquire(webContents, 800, 600);
+        verify(mockManager, times(1))
+                .acquire(webContents, 800, 600, OffscreenRenderingCaller.ACTOR_BACKGROUND);
         verify(hold, never()).close();
 
         ActorTabStateHelper.releaseOffscreenHold(mTab);
@@ -1716,14 +1719,15 @@ public class ActorTabStateHelperTest {
         when(secondHold.isActive()).thenReturn(true);
         when(mTab.getUserDataHost()).thenReturn(userDataHost);
         when(mTab.getWebContents()).thenReturn(webContents);
-        when(mockManager.acquire(webContents, 800, 600))
+        when(mockManager.acquire(webContents, 800, 600, OffscreenRenderingCaller.ACTOR_BACKGROUND))
                 .thenReturn(firstHold)
                 .thenReturn(secondHold);
 
         ActorTabStateHelper.acquireOffscreenHold(mTab, 800, 600);
         ActorTabStateHelper.acquireOffscreenHold(mTab, 800, 600);
 
-        verify(mockManager, times(2)).acquire(webContents, 800, 600);
+        verify(mockManager, times(2))
+                .acquire(webContents, 800, 600, OffscreenRenderingCaller.ACTOR_BACKGROUND);
         verify(firstHold, times(1)).close();
         verify(secondHold, never()).close();
 
@@ -1740,7 +1744,8 @@ public class ActorTabStateHelperTest {
         OffscreenRenderingManager.Hold hold = mock(OffscreenRenderingManager.Hold.class);
         when(mTab.getUserDataHost()).thenReturn(userDataHost);
         when(mTab.getWebContents()).thenReturn(webContents);
-        when(mockManager.acquire(webContents, 800, 600)).thenReturn(hold);
+        when(mockManager.acquire(webContents, 800, 600, OffscreenRenderingCaller.ACTOR_BACKGROUND))
+                .thenReturn(hold);
 
         ActorTabStateHelper.acquireOffscreenHold(mTab, 800, 600);
         userDataHost.destroy();
@@ -1760,8 +1765,10 @@ public class ActorTabStateHelperTest {
         TabDelegateFactory tabDelegateFactory = mock(TabDelegateFactory.class);
         when(mTab.getUserDataHost()).thenReturn(userDataHost);
         when(mTab.getWebContents()).thenReturn(webContents);
-        when(mockManager.acquire(webContents, 800, 600)).thenReturn(bgHold);
-        when(mockManager.acquire(webContents, 1920, 1080)).thenReturn(pipHold);
+        when(mockManager.acquire(webContents, 800, 600, OffscreenRenderingCaller.ACTOR_BACKGROUND))
+                .thenReturn(bgHold);
+        when(mockManager.acquire(webContents, 1920, 1080, OffscreenRenderingCaller.ACTOR_PIP))
+                .thenReturn(pipHold);
 
         ActorTabStateHelper.acquireOffscreenHold(mTab, 800, 600);
         ActorTabStateHelper.acquirePipOffscreenHold(mTab, 1920, 1080);

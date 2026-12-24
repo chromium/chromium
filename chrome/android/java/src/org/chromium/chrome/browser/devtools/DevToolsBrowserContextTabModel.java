@@ -19,6 +19,7 @@ import org.chromium.chrome.browser.app.tabmodel.HeadlessBrowserControlsStateProv
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.externalnav.ExternalNavigationDelegateImpl;
 import org.chromium.chrome.browser.flags.ActivityType;
+import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingCaller;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.offscreen_rendering.TabOffscreenRenderingHold;
 import org.chromium.chrome.browser.pdf.PdfInfo;
@@ -231,7 +232,11 @@ class DevToolsBrowserContextTabModel {
             // TabObserver on TabOffscreenRenderingHold closes the discarded handle on tab
             // close/destroy.
             TabOffscreenRenderingHold.acquire(
-                    tab, /* width= */ 0, /* height= */ 0, /* onClosed= */ null);
+                    tab,
+                    /* width= */ 0,
+                    /* height= */ 0,
+                    OffscreenRenderingCaller.DEV_TOOLS,
+                    /* onClosed= */ null);
             tab.loadUrl(loadUrlParams);
             mTabModel.addTab(tab, position, type, TabCreationState.LIVE_IN_FOREGROUND);
             return tab;
@@ -293,7 +298,11 @@ class DevToolsBrowserContextTabModel {
             }
             TabOffscreenRenderingHold hold =
                     TabOffscreenRenderingHold.acquire(
-                            tab, /* width= */ 0, /* height= */ 0, /* onClosed= */ null);
+                            tab,
+                            /* width= */ 0,
+                            /* height= */ 0,
+                            OffscreenRenderingCaller.DEV_TOOLS,
+                            /* onClosed= */ null);
 
             if (addTabToModel.isDone()) {
                 mTabModel.addTab(tab, index, type, creationState);

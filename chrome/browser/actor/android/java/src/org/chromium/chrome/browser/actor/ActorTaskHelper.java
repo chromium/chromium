@@ -20,6 +20,7 @@ import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServi
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceManager;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.StartStopWithNativeObserver;
+import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingCaller;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -119,7 +120,8 @@ public class ActorTaskHelper implements ActorKeyedService.Observer, StartStopWit
                                             mActivity.findViewById(android.R.id.content).getWidth(),
                                             mActivity
                                                     .findViewById(android.R.id.content)
-                                                    .getHeight());
+                                                    .getHeight(),
+                                            OffscreenRenderingCaller.ACTOR_WINDOW_STOPPED);
                 }
             }
             OffscreenRenderingManager.Hold previousHold = mOffscreenHold;

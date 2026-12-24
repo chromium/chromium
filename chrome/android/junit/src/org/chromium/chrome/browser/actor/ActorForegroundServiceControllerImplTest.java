@@ -55,6 +55,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicIntentConstants;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
+import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingCaller;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -719,7 +720,12 @@ public class ActorForegroundServiceControllerImplTest {
             assertNotNull(
                     "provisionBackgroundTabForTask should lazily initialize the manager.",
                     mController.getBackgroundActuationManager());
-            verify(mockOffscreenManager).acquire(eq(mockWebContents), anyInt(), anyInt());
+            verify(mockOffscreenManager)
+                    .acquire(
+                            eq(mockWebContents),
+                            anyInt(),
+                            anyInt(),
+                            eq(OffscreenRenderingCaller.ACTOR_BACKGROUND));
         } finally {
             TabBuilder.setTabForTesting(null);
             OffscreenRenderingManager.setInstanceForTesting(null);

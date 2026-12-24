@@ -6,7 +6,6 @@
 #define CHROME_BROWSER_OFFSCREEN_RENDERING_ANDROID_OFFSCREEN_RENDERING_MANAGER_ANDROID_H_
 
 #include <memory>
-#include <optional>
 
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -90,7 +89,7 @@ class ScopedOffscreenRenderingHold {
   friend ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
       content::WebContents* web_contents,
       const gfx::Size& size,
-      std::optional<OffscreenRenderingCaller> caller);
+      OffscreenRenderingCaller caller);
 
   ScopedOffscreenRenderingHold(
       jni_zero::ScopedJavaGlobalRef<jobject> java_hold,
@@ -106,13 +105,10 @@ class ScopedOffscreenRenderingHold {
 // If `size` is empty (width <= 0 or height <= 0), Java falls back to the
 // current display metrics size. Returns an inactive hold if `web_contents` is
 // null, destroyed, or Java is unavailable.
-// Temporary default `std::nullopt` until all native callers pass an explicit
-// `OffscreenRenderingCaller` in a follow-up CL.
-// TODO(crbug.com/560179581): Remove default once callers pass caller.
 ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
     content::WebContents* web_contents,
     const gfx::Size& size,
-    std::optional<OffscreenRenderingCaller> caller = std::nullopt);
+    OffscreenRenderingCaller caller);
 
 // Manages an offscreen compositor and window for rendering WebContents
 // outside of the normal view hierarchy. This is primarily used for Actor

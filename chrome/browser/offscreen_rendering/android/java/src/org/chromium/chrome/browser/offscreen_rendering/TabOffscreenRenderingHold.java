@@ -30,6 +30,7 @@ public final class TabOffscreenRenderingHold implements AutoCloseable {
      * @param tab The {@link Tab} to render offscreen.
      * @param width The desired viewport width in pixels, or {@code <= 0} for display default.
      * @param height The desired viewport height in pixels, or {@code <= 0} for display default.
+     * @param caller The feature acquiring the hold, used for UMA attribution.
      * @param onClosed Optional callback invoked once when {@link #close()} runs (on explicit close,
      *     tab close, or tab destroy), not when {@link OffscreenRenderingManager} revokes the
      *     underlying hold while the tab stays open.
@@ -37,7 +38,11 @@ public final class TabOffscreenRenderingHold implements AutoCloseable {
      *     destroyed, has no live {@link WebContents}, or acquiring the underlying hold failed.
      */
     public static @Nullable TabOffscreenRenderingHold acquire(
-            Tab tab, int width, int height, @Nullable Runnable onClosed) {
+            Tab tab,
+            int width,
+            int height,
+            @OffscreenRenderingCaller int caller,
+            @Nullable Runnable onClosed) {
         ThreadUtils.assertOnUiThread();
         if (tab.isDestroyed() || tab.isClosing()) {
             return null;
@@ -47,7 +52,7 @@ public final class TabOffscreenRenderingHold implements AutoCloseable {
             return null;
         }
         OffscreenRenderingManager.Hold hold =
-                OffscreenRenderingManager.getInstance().acquire(webContents, width, height);
+                OffscreenRenderingManager.getInstance().acquire(webContents, width, height, caller);
         if (hold == null) {
             return null;
         }

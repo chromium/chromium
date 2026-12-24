@@ -50,29 +50,41 @@ public class TabOffscreenRenderingHoldTest {
 
     private void stubAcquireSuccess() {
         when(mTab.getWebContents()).thenReturn(mWebContents);
-        when(mManager.acquire(mWebContents, 800, 600)).thenReturn(mHold);
+        when(mManager.acquire(mWebContents, 800, 600, OffscreenRenderingCaller.TAB_PICKER))
+                .thenReturn(mHold);
     }
 
     @Test
     public void testAcquire_returnsNullWhenInvalidOrManagerReturnsNull() {
         when(mTab.isDestroyed()).thenReturn(true);
-        assertNull(TabOffscreenRenderingHold.acquire(mTab, 800, 600, mOnClosed));
+        assertNull(
+                TabOffscreenRenderingHold.acquire(
+                        mTab, 800, 600, OffscreenRenderingCaller.TAB_PICKER, mOnClosed));
 
         when(mTab.isDestroyed()).thenReturn(false);
         when(mTab.isClosing()).thenReturn(true);
-        assertNull(TabOffscreenRenderingHold.acquire(mTab, 800, 600, mOnClosed));
+        assertNull(
+                TabOffscreenRenderingHold.acquire(
+                        mTab, 800, 600, OffscreenRenderingCaller.TAB_PICKER, mOnClosed));
 
         when(mTab.isClosing()).thenReturn(false);
         when(mTab.getWebContents()).thenReturn(null);
-        assertNull(TabOffscreenRenderingHold.acquire(mTab, 800, 600, mOnClosed));
+        assertNull(
+                TabOffscreenRenderingHold.acquire(
+                        mTab, 800, 600, OffscreenRenderingCaller.TAB_PICKER, mOnClosed));
 
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mWebContents.isDestroyed()).thenReturn(true);
-        assertNull(TabOffscreenRenderingHold.acquire(mTab, 800, 600, mOnClosed));
+        assertNull(
+                TabOffscreenRenderingHold.acquire(
+                        mTab, 800, 600, OffscreenRenderingCaller.TAB_PICKER, mOnClosed));
 
         when(mWebContents.isDestroyed()).thenReturn(false);
-        when(mManager.acquire(mWebContents, 800, 600)).thenReturn(null);
-        assertNull(TabOffscreenRenderingHold.acquire(mTab, 800, 600, mOnClosed));
+        when(mManager.acquire(mWebContents, 800, 600, OffscreenRenderingCaller.TAB_PICKER))
+                .thenReturn(null);
+        assertNull(
+                TabOffscreenRenderingHold.acquire(
+                        mTab, 800, 600, OffscreenRenderingCaller.TAB_PICKER, mOnClosed));
 
         verify(mTab, never()).addObserver(any());
         verify(mOnClosed, never()).run();
@@ -82,9 +94,11 @@ public class TabOffscreenRenderingHoldTest {
     public void testAcquire_returnsNullWhenTabAlreadyClosing() {
         when(mTab.isClosing()).thenReturn(true);
 
-        assertNull(TabOffscreenRenderingHold.acquire(mTab, 800, 600, mOnClosed));
+        assertNull(
+                TabOffscreenRenderingHold.acquire(
+                        mTab, 800, 600, OffscreenRenderingCaller.TAB_PICKER, mOnClosed));
 
-        verify(mManager, never()).acquire(any(), anyInt(), anyInt());
+        verify(mManager, never()).acquire(any(), anyInt(), anyInt(), anyInt());
         verify(mTab, never()).addObserver(any());
         verify(mOnClosed, never()).run();
     }
@@ -94,7 +108,9 @@ public class TabOffscreenRenderingHoldTest {
         stubAcquireSuccess();
         when(mTab.isClosing()).thenReturn(false, true);
 
-        assertNull(TabOffscreenRenderingHold.acquire(mTab, 800, 600, mOnClosed));
+        assertNull(
+                TabOffscreenRenderingHold.acquire(
+                        mTab, 800, 600, OffscreenRenderingCaller.TAB_PICKER, mOnClosed));
 
         verify(mHold).close();
         verify(mTab, never()).addObserver(any());
@@ -106,7 +122,8 @@ public class TabOffscreenRenderingHoldTest {
         stubAcquireSuccess();
         when(mHold.isActive()).thenReturn(true);
         TabOffscreenRenderingHold tabHold =
-                TabOffscreenRenderingHold.acquire(mTab, 800, 600, mOnClosed);
+                TabOffscreenRenderingHold.acquire(
+                        mTab, 800, 600, OffscreenRenderingCaller.TAB_PICKER, mOnClosed);
         assertNotNull(tabHold);
         assertTrue(tabHold.isActive());
         verify(mTab).addObserver(mTabObserverCaptor.capture());
@@ -125,7 +142,8 @@ public class TabOffscreenRenderingHoldTest {
         stubAcquireSuccess();
         when(mHold.isActive()).thenReturn(true);
         TabOffscreenRenderingHold tabHold =
-                TabOffscreenRenderingHold.acquire(mTab, 800, 600, /* onClosed= */ null);
+                TabOffscreenRenderingHold.acquire(
+                        mTab, 800, 600, OffscreenRenderingCaller.TAB_PICKER, /* onClosed= */ null);
         assertNotNull(tabHold);
         assertTrue(tabHold.isActive());
 
@@ -141,7 +159,8 @@ public class TabOffscreenRenderingHoldTest {
         stubAcquireSuccess();
         when(mHold.isActive()).thenReturn(true);
         TabOffscreenRenderingHold tabHold =
-                TabOffscreenRenderingHold.acquire(mTab, 800, 600, mOnClosed);
+                TabOffscreenRenderingHold.acquire(
+                        mTab, 800, 600, OffscreenRenderingCaller.TAB_PICKER, mOnClosed);
         assertNotNull(tabHold);
         verify(mTab).addObserver(mTabObserverCaptor.capture());
         TabObserver observer = mTabObserverCaptor.getValue();
@@ -162,7 +181,8 @@ public class TabOffscreenRenderingHoldTest {
     public void testOnDestroyed_closesHoldAndRemovesObserver() {
         stubAcquireSuccess();
         TabOffscreenRenderingHold tabHold =
-                TabOffscreenRenderingHold.acquire(mTab, 800, 600, mOnClosed);
+                TabOffscreenRenderingHold.acquire(
+                        mTab, 800, 600, OffscreenRenderingCaller.TAB_PICKER, mOnClosed);
         assertNotNull(tabHold);
         verify(mTab).addObserver(mTabObserverCaptor.capture());
         TabObserver observer = mTabObserverCaptor.getValue();
@@ -173,6 +193,6 @@ public class TabOffscreenRenderingHoldTest {
         verify(mTab).removeObserver(observer);
         verify(mHold).close();
         verify(mOnClosed).run();
-        verify(mManager, times(1)).acquire(any(), anyInt(), anyInt());
+        verify(mManager, times(1)).acquire(any(), anyInt(), anyInt(), anyInt());
     }
 }

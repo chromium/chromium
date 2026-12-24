@@ -83,8 +83,9 @@ void GlicOffscreenRenderingController::UpdateState() {
   if (!ShouldRenderOffscreen() || !contents) {
     return;
   }
-  offscreen_hold_ =
-      offscreen_rendering::AcquireOffscreenRenderingHold(contents, gfx::Size());
+  offscreen_hold_ = offscreen_rendering::AcquireOffscreenRenderingHold(
+      contents, gfx::Size(),
+      offscreen_rendering::OffscreenRenderingCaller::kGlic);
 #endif  // BUILDFLAG(IS_ANDROID)
 }
 

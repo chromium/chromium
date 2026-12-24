@@ -78,6 +78,7 @@ import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
 import org.chromium.chrome.browser.notifications.permissions.NotificationPermissionChangeNotifier;
 import org.chromium.chrome.browser.notifications.permissions.NotificationPermissionChangeReceiver;
+import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingCaller;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
@@ -179,7 +180,11 @@ public class ActorPictureInPictureControllerTest {
         when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
         when(mWebContents.getTopLevelNativeWindow()).thenReturn(mWindowAndroid);
         when(mTabModelSelector.getTabById(anyInt())).thenReturn(mTab);
-        when(mOffscreenRenderingManager.acquire(eq(mWebContents), anyInt(), anyInt()))
+        when(mOffscreenRenderingManager.acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.ACTOR_PIP)))
                 .thenReturn(mOffscreenHold);
 
         mActivityController.start().resume();
@@ -536,7 +541,8 @@ public class ActorPictureInPictureControllerTest {
         mActivity.onPictureInPictureModeChanged(true, new Configuration());
         ShadowLooper.idleMainLooper();
         verify(mOnPipChangedCallback, times(1)).onResult(true);
-        verify(mOffscreenRenderingManager, times(1)).acquire(mWebContents, 1920, 1080);
+        verify(mOffscreenRenderingManager, times(1))
+                .acquire(mWebContents, 1920, 1080, OffscreenRenderingCaller.ACTOR_PIP);
         verify(mActorService, times(1)).addObserver(mController);
 
         mController.destroy();
@@ -544,7 +550,8 @@ public class ActorPictureInPictureControllerTest {
         mActivity.onPictureInPictureModeChanged(true, new Configuration());
         ShadowLooper.idleMainLooper();
         verify(mOnPipChangedCallback, times(1)).onResult(true);
-        verify(mOffscreenRenderingManager, times(1)).acquire(mWebContents, 1920, 1080);
+        verify(mOffscreenRenderingManager, times(1))
+                .acquire(mWebContents, 1920, 1080, OffscreenRenderingCaller.ACTOR_PIP);
         verify(mActorService, times(1)).addObserver(mController);
     }
 
@@ -820,7 +827,8 @@ public class ActorPictureInPictureControllerTest {
         createMockActorTask(101, "Test Title", ActorTaskState.ACTING);
         mController.onPictureInPictureEvent(PictureInPictureDelegate.Event.ENTERED, null);
 
-        verify(mOffscreenRenderingManager).acquire(mWebContents, 1920, 1080);
+        verify(mOffscreenRenderingManager)
+                .acquire(mWebContents, 1920, 1080, OffscreenRenderingCaller.ACTOR_PIP);
         verify(mOnPipChangedCallback).onResult(true);
     }
 
@@ -828,7 +836,8 @@ public class ActorPictureInPictureControllerTest {
     public void testEnterPip_ConsecutiveEvents_AcquiresNewHoldBeforeClosingPrevious() {
         OffscreenRenderingManager.Hold firstHold = mock(OffscreenRenderingManager.Hold.class);
         OffscreenRenderingManager.Hold secondHold = mock(OffscreenRenderingManager.Hold.class);
-        when(mOffscreenRenderingManager.acquire(mWebContents, 1920, 1080))
+        when(mOffscreenRenderingManager.acquire(
+                        mWebContents, 1920, 1080, OffscreenRenderingCaller.ACTOR_PIP))
                 .thenReturn(firstHold)
                 .thenReturn(secondHold);
 
@@ -837,7 +846,8 @@ public class ActorPictureInPictureControllerTest {
         mController.onPictureInPictureEvent(PictureInPictureDelegate.Event.ENTERED, null);
 
         InOrder inOrder = inOrder(mOffscreenRenderingManager, firstHold);
-        inOrder.verify(mOffscreenRenderingManager, times(2)).acquire(mWebContents, 1920, 1080);
+        inOrder.verify(mOffscreenRenderingManager, times(2))
+                .acquire(mWebContents, 1920, 1080, OffscreenRenderingCaller.ACTOR_PIP);
         inOrder.verify(firstHold).close();
         verify(secondHold, never()).close();
     }

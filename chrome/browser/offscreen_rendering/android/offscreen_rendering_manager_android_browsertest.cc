@@ -133,7 +133,8 @@ IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
   // 2. Acquire offscreen rendering hold -> Viz throttles BeginFrame to ~200ms
   // cadence.
   ScopedOffscreenRenderingHold hold =
-      AcquireOffscreenRenderingHold(web_contents(), gfx::Size(800, 600));
+      AcquireOffscreenRenderingHold(web_contents(), gfx::Size(800, 600),
+                                    OffscreenRenderingCaller::kActorBackground);
   ASSERT_TRUE(hold.IsActive());
 
   EXPECT_GE(content::EvalJs(web_contents(), kMeasureMinFrameIntervalScript)
@@ -179,14 +180,14 @@ IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
   EXPECT_EQ(empty_hold.web_contents(), nullptr);
   empty_hold.Release();
 
-  ScopedOffscreenRenderingHold null_hold =
-      AcquireOffscreenRenderingHold(nullptr, gfx::Size(800, 600));
+  ScopedOffscreenRenderingHold null_hold = AcquireOffscreenRenderingHold(
+      nullptr, gfx::Size(800, 600), OffscreenRenderingCaller::kGlic);
   EXPECT_FALSE(null_hold.IsActive());
 
   // Move construction and move assignment transfer ownership cleanly.
   {
-    ScopedOffscreenRenderingHold hold1 =
-        AcquireOffscreenRenderingHold(web_contents(), gfx::Size(800, 600));
+    ScopedOffscreenRenderingHold hold1 = AcquireOffscreenRenderingHold(
+        web_contents(), gfx::Size(800, 600), OffscreenRenderingCaller::kGlic);
     ASSERT_TRUE(hold1.IsActive());
     EXPECT_EQ(hold1.web_contents(), web_contents());
     EXPECT_NE(web_contents()->GetTopLevelNativeWindow(), original_window);
@@ -200,8 +201,9 @@ IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
     EXPECT_TRUE(moved_constructed.IsActive());
     EXPECT_EQ(moved_constructed.web_contents(), web_contents());
 
-    ScopedOffscreenRenderingHold hold2 =
-        AcquireOffscreenRenderingHold(web_contents(), gfx::Size(640, 480));
+    ScopedOffscreenRenderingHold hold2 = AcquireOffscreenRenderingHold(
+        web_contents(), gfx::Size(640, 480),
+        OffscreenRenderingCaller::kActorBackground);
     ASSERT_TRUE(hold2.IsActive());
     EXPECT_EQ(web_contents()->GetNativeView()->GetPhysicalBackingSize(),
               gfx::Size(640, 480));
@@ -221,14 +223,15 @@ IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
   EXPECT_EQ(web_contents()->GetTopLevelNativeWindow(), original_window);
 
   // Explicit Release() is idempotent and clears active state immediately.
-  ScopedOffscreenRenderingHold hold3 =
-      AcquireOffscreenRenderingHold(web_contents(), gfx::Size(800, 600));
+  ScopedOffscreenRenderingHold hold3 = AcquireOffscreenRenderingHold(
+      web_contents(), gfx::Size(800, 600), OffscreenRenderingCaller::kGlic);
   ASSERT_TRUE(hold3.IsActive());
   hold3.Release();
   EXPECT_FALSE(hold3.IsActive());
   EXPECT_EQ(hold3.web_contents(), nullptr);
   EXPECT_EQ(web_contents()->GetTopLevelNativeWindow(), original_window);
   hold3.Release();
+
   // Destroying a standalone WebContents auto-revokes its active hold.
   {
     std::unique_ptr<content::WebContents> standalone_contents =
@@ -236,7 +239,8 @@ IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
             web_contents()->GetBrowserContext()));
     ScopedOffscreenRenderingHold standalone_hold =
         AcquireOffscreenRenderingHold(standalone_contents.get(),
-                                      gfx::Size(800, 600));
+                                      gfx::Size(800, 600),
+                                      OffscreenRenderingCaller::kGlic);
     ASSERT_TRUE(standalone_hold.IsActive());
     EXPECT_EQ(standalone_hold.web_contents(), standalone_contents.get());
 

@@ -50,6 +50,7 @@ import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.init.AsyncInitializationActivity;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
+import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingCaller;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -127,7 +128,11 @@ public class ActorBackgroundActuationManagerTest {
                         WebContents.class,
                         withSettings().extraInterfaces(WebContentsObserver.Observable.class));
         when(mOffscreenRenderingManager.getOffscreenWindow()).thenReturn(mWindowAndroid);
-        when(mOffscreenRenderingManager.acquire(eq(mWebContents), anyInt(), anyInt()))
+        when(mOffscreenRenderingManager.acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.ACTOR_BACKGROUND)))
                 .thenReturn(mOffscreenHold);
         TabBuilder.setTabForTesting(mTab);
         when(mTab.getId()).thenReturn(TAB_ID);
@@ -206,7 +211,12 @@ public class ActorBackgroundActuationManagerTest {
         mManager.startBackgroundActuation(mProfile, MESSAGE_ID_SUCCESS);
 
         // Verify offscreen rendering started
-        verify(mOffscreenRenderingManager).acquire(eq(mWebContents), anyInt(), anyInt());
+        verify(mOffscreenRenderingManager)
+                .acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.ACTOR_BACKGROUND));
 
         // Capture and trigger page load success
         ArgumentCaptor<TabObserver> captor = ArgumentCaptor.forClass(TabObserver.class);
@@ -340,7 +350,12 @@ public class ActorBackgroundActuationManagerTest {
         watcher.assertExpected();
 
         // Verify offscreen rendering was started for the transitioned tab
-        verify(mOffscreenRenderingManager).acquire(eq(mWebContents), anyInt(), anyInt());
+        verify(mOffscreenRenderingManager)
+                .acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.ACTOR_BACKGROUND));
 
         // Verify the transitioned tab was ingested into BackgroundTabPool
         BackgroundTabPool pool = BackgroundTabPoolManager.acquire(mProfile);
@@ -625,7 +640,11 @@ public class ActorBackgroundActuationManagerTest {
         when(tab2.getId()).thenReturn(200);
         when(tab2.getWebContents()).thenReturn(webContents2);
         when(tab2.getUserDataHost()).thenReturn(new UserDataHost());
-        when(mOffscreenRenderingManager.acquire(eq(webContents2), anyInt(), anyInt()))
+        when(mOffscreenRenderingManager.acquire(
+                        eq(webContents2),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.ACTOR_BACKGROUND)))
                 .thenReturn(hold2);
         when(mTabModel.indexOf(tab2)).thenReturn(1);
 
@@ -650,8 +669,18 @@ public class ActorBackgroundActuationManagerTest {
         mManager.transitionActiveTasksToBackground(mTabModelSelector);
 
         // Verify offscreen rendering is started for both tabs
-        verify(mOffscreenRenderingManager).acquire(eq(mWebContents), anyInt(), anyInt());
-        verify(mOffscreenRenderingManager).acquire(eq(webContents2), anyInt(), anyInt());
+        verify(mOffscreenRenderingManager)
+                .acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.ACTOR_BACKGROUND));
+        verify(mOffscreenRenderingManager)
+                .acquire(
+                        eq(webContents2),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.ACTOR_BACKGROUND));
 
         // Verify both transitioned tabs were ingested into BackgroundTabPool
         BackgroundTabPool pool2 = BackgroundTabPoolManager.acquire(mProfile);
@@ -682,7 +711,12 @@ public class ActorBackgroundActuationManagerTest {
         mManager.provisionBackgroundTabForTask(mProfile, 123, callback);
 
         // Verify offscreen rendering started
-        verify(mOffscreenRenderingManager).acquire(eq(mWebContents), anyInt(), anyInt());
+        verify(mOffscreenRenderingManager)
+                .acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.ACTOR_BACKGROUND));
 
         // Capture and trigger page load success
         ArgumentCaptor<TabObserver> captor = ArgumentCaptor.forClass(TabObserver.class);
@@ -729,7 +763,11 @@ public class ActorBackgroundActuationManagerTest {
         mManager.provisionBackgroundTabForTask(mProfile, 123, callback);
 
         verify(mOffscreenRenderingManager, atLeastOnce())
-                .acquire(eq(mWebContents), anyInt(), anyInt());
+                .acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.ACTOR_BACKGROUND));
 
         ArgumentCaptor<TabObserver> captor = ArgumentCaptor.forClass(TabObserver.class);
         verify(mTab, atLeastOnce()).addObserver(captor.capture());
@@ -899,7 +937,12 @@ public class ActorBackgroundActuationManagerTest {
         mManager.startBackgroundActuation(mProfile, "test_msg_id");
 
         // Verify offscreen rendering started
-        verify(mOffscreenRenderingManager).acquire(eq(mWebContents), anyInt(), anyInt());
+        verify(mOffscreenRenderingManager)
+                .acquire(
+                        eq(mWebContents),
+                        anyInt(),
+                        anyInt(),
+                        eq(OffscreenRenderingCaller.ACTOR_BACKGROUND));
 
         // Capture observer and complete page load to ingest session into BackgroundTabPool
         ArgumentCaptor<TabObserver> captor = ArgumentCaptor.forClass(TabObserver.class);

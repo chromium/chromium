@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.Window;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingCaller;
 import org.chromium.chrome.browser.offscreen_rendering.TabOffscreenRenderingHold;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxTabUtils;
 import org.chromium.chrome.browser.tab.Tab;
@@ -68,7 +69,11 @@ public class TabItemPickerOffscreenRenderer {
         Size size = getOffscreenRenderingSize(mActivity);
         TabOffscreenRenderingHold hold =
                 TabOffscreenRenderingHold.acquire(
-                        tab, size.getWidth(), size.getHeight(), () -> mOffscreenHolds.remove(tab));
+                        tab,
+                        size.getWidth(),
+                        size.getHeight(),
+                        OffscreenRenderingCaller.TAB_PICKER,
+                        () -> mOffscreenHolds.remove(tab));
         if (hold != null) {
             mOffscreenHolds.put(tab, hold);
         }
