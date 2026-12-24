@@ -14,7 +14,7 @@ const kMaxActionIconSize = 160;
 // Remove invalid characters from |text| so that it is suitable to use
 // for |AutocompleteMatch::contents|.
 function sanitizeString(text, shouldTrim) {
-  // NOTE: This logic mirrors |AutocompleteMatch::SanitizeString()|.
+  // NOTE: This logic mirrors |AutocompleteInput::SanitizeString()|.
   // 0x2028 = line separator; 0x2029 = paragraph separator.
   const kRemoveChars = /(\r|\n|\t|\u2028|\u2029)/gm;
   if (shouldTrim) {

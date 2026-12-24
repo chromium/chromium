@@ -33,6 +33,7 @@
 #include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "components/omnibox/browser/autocomplete_classifier.h"
+#include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_process_host.h"
@@ -614,7 +615,7 @@ std::optional<GURL> BrowserRootView::GetPasteAndGoURL(
   if (!text_result.has_value() || text_result->empty()) {
     return std::nullopt;
   }
-  std::u16string text = AutocompleteMatch::SanitizeString(*text_result);
+  std::u16string text = AutocompleteInput::SanitizeString(*text_result);
 
   AutocompleteMatch match;
   AutocompleteClassifierFactory::GetForProfile(

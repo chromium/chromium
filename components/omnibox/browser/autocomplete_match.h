@@ -416,12 +416,6 @@ struct AutocompleteMatch {
       size_t offset,
       int style);
 
-  // Removes invalid characters from |text|. Should be called on strings coming
-  // from external sources (such as extensions) before assigning to |contents|
-  // or |description|.
-  // TODO(b/383296714): Deprecated; use AutocompleteInput::SanitizeString.
-  static std::u16string SanitizeString(std::u16string_view text);
-
   // Convenience function to check if `type` is featured Enterprise search.
   static bool IsFeaturedEnterpriseSearchType(Type type);
 

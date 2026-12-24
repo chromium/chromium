@@ -934,11 +934,6 @@ void AutocompleteMatch::AddLastClassificationIfNecessary(
 }
 
 // static
-std::u16string AutocompleteMatch::SanitizeString(std::u16string_view text) {
-  return AutocompleteInput::SanitizeString(text);
-}
-
-// static
 bool AutocompleteMatch::IsFeaturedEnterpriseSearchType(Type type) {
   return type == omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch;
 }
