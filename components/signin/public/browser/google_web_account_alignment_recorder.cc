@@ -497,26 +497,24 @@ void GoogleWebAccountAlignmentRecorder::RecordUnparameterizedActiveDay(
 GoogleWebAccountAlignmentRecorder::AlignmentSnapshot
 GoogleWebAccountAlignmentRecorder::BuildAlignmentSnapshot(
     base::Time now,
-    std::optional<AccountPreviewDataService::AccountPreviewPreference>
-        switching_candidate) const {
+    std::optional<GaiaId> cross_device_candidate) const {
   CHECK(identity_manager_->AreRefreshTokensLoaded());
   const CoreAccountInfo primary_account =
       identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin);
   const GaiaId& primary_gaia_id = primary_account.gaia;
   CHECK(!primary_gaia_id.empty());
 
-  GaiaId switching_candidate_gaia_id;
-  if (switching_candidate.has_value() &&
-      !switching_candidate->gaia_id.empty() &&
-      switching_candidate->gaia_id != primary_gaia_id) {
-    switching_candidate_gaia_id = switching_candidate->gaia_id;
+  GaiaId cross_device_candidate_gaia_id;
+  if (cross_device_candidate.has_value() && !cross_device_candidate->empty() &&
+      *cross_device_candidate != primary_gaia_id) {
+    cross_device_candidate_gaia_id = std::move(*cross_device_candidate);
   }
 
   AlignmentSnapshot snapshot;
   snapshot.primary_active_days = GetActiveDaysLast28Days(primary_gaia_id, now);
-  if (!switching_candidate_gaia_id.empty()) {
-    snapshot.switching_candidate_active_days =
-        GetActiveDaysLast28Days(switching_candidate_gaia_id, now);
+  if (!cross_device_candidate_gaia_id.empty()) {
+    snapshot.cross_device_candidate_active_days =
+        GetActiveDaysLast28Days(cross_device_candidate_gaia_id, now);
   }
   snapshot.unparameterized_non_search_active_days =
       GetUnparameterizedNonSearchActiveDaysLast28Days(now);
@@ -528,7 +526,7 @@ GoogleWebAccountAlignmentRecorder::BuildAlignmentSnapshot(
   int max_other_active_days = 0;
   auto update_max_other = [&](const GaiaId& gaia_id) {
     if (gaia_id.empty() || gaia_id == primary_gaia_id ||
-        gaia_id == switching_candidate_gaia_id) {
+        gaia_id == cross_device_candidate_gaia_id) {
       return;
     }
     max_other_active_days =
@@ -544,13 +542,13 @@ GoogleWebAccountAlignmentRecorder::BuildAlignmentSnapshot(
     update_max_other(account.gaia_id);
   }
 
-  const int switching_candidate_days =
-      snapshot.switching_candidate_active_days.value_or(0);
+  const int cross_device_candidate_days =
+      snapshot.cross_device_candidate_active_days.value_or(0);
   const int max_active_days =
-      std::max({snapshot.primary_active_days, switching_candidate_days,
+      std::max({snapshot.primary_active_days, cross_device_candidate_days,
                 max_other_active_days});
 
-  // Break ties deterministically in favor of Primary > SwitchingCandidate >
+  // Break ties deterministically in favor of Primary > CrossDeviceCandidate >
   // Other so ties default to Chrome's current primary account.
   // TODO(crbug.com/595878992): Consider distinguishing clear dominance (e.g.
   // 20 vs 0 active days) from close ties (e.g. 20 vs 19) if needed for
@@ -559,10 +557,10 @@ GoogleWebAccountAlignmentRecorder::BuildAlignmentSnapshot(
     snapshot.most_active_account = GoogleWebMostActiveAccount::kNoUsage;
   } else if (snapshot.primary_active_days == max_active_days) {
     snapshot.most_active_account = GoogleWebMostActiveAccount::kPrimaryAccount;
-  } else if (snapshot.switching_candidate_active_days.has_value() &&
-             switching_candidate_days == max_active_days) {
+  } else if (snapshot.cross_device_candidate_active_days.has_value() &&
+             cross_device_candidate_days == max_active_days) {
     snapshot.most_active_account =
-        GoogleWebMostActiveAccount::kSwitchingCandidate;
+        GoogleWebMostActiveAccount::kCrossDeviceCandidate;
   } else {
     snapshot.most_active_account = GoogleWebMostActiveAccount::kOtherAccount;
   }
@@ -575,29 +573,28 @@ void GoogleWebAccountAlignmentRecorder::EmitDailyMetrics() {
     return;
   }
 
-  auto do_emit = base::BindOnce(
-      &GoogleWebAccountAlignmentRecorder::OnSwitchingCandidateReadyForEmission,
-      weak_ptr_factory_.GetWeakPtr());
+  auto do_emit = base::BindOnce(&GoogleWebAccountAlignmentRecorder::
+                                    OnCrossDeviceCandidateReadyForEmission,
+                                weak_ptr_factory_.GetWeakPtr());
 
   if (account_preview_data_service_) {
     // Wait for any in-flight `AccountPreviewDataService` batch refresh (such as
-    // a cold-startup 24h periodic refresh that clears the stored switching
+    // a cold-startup 24h periodic refresh that clears the stored cross-device
     // candidate pref while fetching) before recording daily histograms.
-    account_preview_data_service_->GetPreferredAccountForSwitchingWhenReady(
-        std::move(do_emit), kSwitchingCandidateFetchTimeout);
+    account_preview_data_service_->GetBestCrossDeviceAccountWhenReady(
+        std::move(do_emit), kCrossDeviceCandidateFetchTimeout);
     return;
   }
 
-  // Post asynchronously to match `GetPreferredAccountForSwitchingWhenReady()`
-  // and avoid invoking `before_emit_callback_` synchronously during
-  // construction or inside `PersistentRepeatingTimer::OnTimerFired()`.
+  // Post asynchronously to match `GetBestCrossDeviceAccountWhenReady()` and
+  // avoid invoking `before_emit_callback_` synchronously during construction or
+  // inside `PersistentRepeatingTimer::OnTimerFired()`.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(std::move(do_emit), std::nullopt));
 }
 
-void GoogleWebAccountAlignmentRecorder::OnSwitchingCandidateReadyForEmission(
-    std::optional<AccountPreviewDataService::AccountPreviewPreference>
-        switching_candidate) {
+void GoogleWebAccountAlignmentRecorder::OnCrossDeviceCandidateReadyForEmission(
+    std::optional<GaiaId> cross_device_candidate) {
   if (!identity_manager_->HasPrimaryAccount(ConsentLevel::kSignin)) {
     return;
   }
@@ -606,8 +603,8 @@ void GoogleWebAccountAlignmentRecorder::OnSwitchingCandidateReadyForEmission(
     before_emit_callback_.Run();
   }
 
-  const AlignmentSnapshot snapshot =
-      BuildAlignmentSnapshot(base::Time::Now(), std::move(switching_candidate));
+  const AlignmentSnapshot snapshot = BuildAlignmentSnapshot(
+      base::Time::Now(), std::move(cross_device_candidate));
 
   // LINT.IfChange(GoogleWebAccountAlignmentHistograms)
   profile_metrics_service_->UmaHistogramEnumeration(
@@ -622,23 +619,23 @@ void GoogleWebAccountAlignmentRecorder::OnSwitchingCandidateReadyForEmission(
       snapshot.unparameterized_non_search_active_days,
       kActiveDaysHistogramExclusiveMax);
 
-  if (snapshot.switching_candidate_active_days.has_value()) {
+  if (snapshot.cross_device_candidate_active_days.has_value()) {
     profile_metrics_service_->UmaHistogramEnumeration(
         "Signin.GoogleWebAccountAlignment.MostActiveAccount."
-        "WithSwitchingCandidate.Last28Days",
+        "WithCrossDeviceCandidate.Last28Days",
         snapshot.most_active_account);
     profile_metrics_service_->UmaHistogramExactLinear(
         "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount."
-        "WithSwitchingCandidate.Last28Days",
+        "WithCrossDeviceCandidate.Last28Days",
         snapshot.primary_active_days, kActiveDaysHistogramExclusiveMax);
     profile_metrics_service_->UmaHistogramExactLinear(
-        "Signin.GoogleWebAccountAlignment.ActiveDays.SwitchingCandidate."
+        "Signin.GoogleWebAccountAlignment.ActiveDays.CrossDeviceCandidate."
         "Last28Days",
-        *snapshot.switching_candidate_active_days,
+        *snapshot.cross_device_candidate_active_days,
         kActiveDaysHistogramExclusiveMax);
     profile_metrics_service_->UmaHistogramExactLinear(
         "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
-        "WithSwitchingCandidate.Last28Days",
+        "WithCrossDeviceCandidate.Last28Days",
         snapshot.unparameterized_non_search_active_days,
         kActiveDaysHistogramExclusiveMax);
   }

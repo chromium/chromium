@@ -15,14 +15,13 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
-#include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "google_apis/gaia/gaia_id.h"
 
 static_assert(BUILDFLAG(ENABLE_DICE_SUPPORT));
 
-class GaiaId;
 class GURL;
 class PrefRegistrySimple;
 class PrefService;
@@ -33,6 +32,7 @@ class ProfileMetricsService;
 
 namespace signin {
 
+class AccountPreviewDataService;
 class PersistentRepeatingTimer;
 
 // Which signed-in account had the most active UTC days on Google domain URLs
@@ -43,7 +43,7 @@ class PersistentRepeatingTimer;
 enum class GoogleWebMostActiveAccount {
   kNoUsage = 0,
   kPrimaryAccount = 1,
-  kSwitchingCandidate = 2,
+  kCrossDeviceCandidate = 2,
   kOtherAccount = 3,
   kMaxValue = kOtherAccount,
 };
@@ -58,9 +58,9 @@ class GoogleWebAccountAlignmentRecorder : public IdentityManager::Observer {
  public:
   // Maximum time to wait for an in-flight `AccountPreviewDataService` batch
   // refresh (e.g., a cold-startup periodic refresh that clears the stored
-  // switching candidate pref while fetching) before emitting daily UMA without
-  // a switching candidate.
-  static constexpr base::TimeDelta kSwitchingCandidateFetchTimeout =
+  // cross-device candidate pref while fetching) before emitting daily UMA
+  // without a cross-device candidate.
+  static constexpr base::TimeDelta kCrossDeviceCandidateFetchTimeout =
       base::Seconds(30);
 
   // `account_preview_data_service` may be null when the preview service is
@@ -96,7 +96,7 @@ class GoogleWebAccountAlignmentRecorder : public IdentityManager::Observer {
     GoogleWebMostActiveAccount most_active_account =
         GoogleWebMostActiveAccount::kNoUsage;
     int primary_active_days = 0;
-    std::optional<int> switching_candidate_active_days;
+    std::optional<int> cross_device_candidate_active_days;
     int unparameterized_non_search_active_days = 0;
   };
 
@@ -114,12 +114,10 @@ class GoogleWebAccountAlignmentRecorder : public IdentityManager::Observer {
   void RecordUnparameterizedActiveDay(base::Time now);
   AlignmentSnapshot BuildAlignmentSnapshot(
       base::Time now,
-      std::optional<AccountPreviewDataService::AccountPreviewPreference>
-          switching_candidate) const;
+      std::optional<GaiaId> cross_device_candidate) const;
   void EmitDailyMetrics();
-  void OnSwitchingCandidateReadyForEmission(
-      std::optional<AccountPreviewDataService::AccountPreviewPreference>
-          switching_candidate);
+  void OnCrossDeviceCandidateReadyForEmission(
+      std::optional<GaiaId> cross_device_candidate);
 
   const raw_ref<PrefService> pref_service_;
   SigninPrefs signin_prefs_;

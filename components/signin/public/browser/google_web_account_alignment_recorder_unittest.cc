@@ -17,7 +17,6 @@
 #include "components/metrics/profile_metrics_service.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/testing_pref_service.h"
-#include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -545,9 +544,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
       {"candidate@gmail.com", gaia_candidate},
       {"other@example.com", gaia_other},
   });
-  account_preview_data_service_.SetPreferredAccountForSwitching(
-      AccountPreviewDataService::AccountPreviewPreference{.gaia_id =
-                                                              gaia_candidate});
+  account_preview_data_service_.SetBestCrossDeviceAccount(gaia_candidate);
 
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
@@ -572,22 +569,22 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   // other=1, candidate=1, primary=0 -> tie breaks to candidate.
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/u/1/#inbox"));
-  expect_next_daily_emission(GoogleWebMostActiveAccount::kSwitchingCandidate);
+  expect_next_daily_emission(GoogleWebMostActiveAccount::kCrossDeviceCandidate);
 
   // other=1, candidate=1, primary=1 -> three-way tie breaks to primary.
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/u/0/#inbox"));
   expect_next_daily_emission(GoogleWebMostActiveAccount::kPrimaryAccount);
 
-  // candidate=2, other=1, primary=1 -> kSwitchingCandidate.
+  // candidate=2, other=1, primary=1 -> kCrossDeviceCandidate.
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/u/1/#inbox"));
-  expect_next_daily_emission(GoogleWebMostActiveAccount::kSwitchingCandidate);
+  expect_next_daily_emission(GoogleWebMostActiveAccount::kCrossDeviceCandidate);
 
   // candidate=2, other=2, primary=1 -> tie breaks to candidate.
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/u/2/#inbox"));
-  expect_next_daily_emission(GoogleWebMostActiveAccount::kSwitchingCandidate);
+  expect_next_daily_emission(GoogleWebMostActiveAccount::kCrossDeviceCandidate);
 
   // other=3, candidate=2, primary=1 -> kOtherAccount.
   recorder.RecordUrlInteraction(
@@ -711,7 +708,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
       SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
   identity_test_env_.SetCookieAccounts(
       {{"primary@gmail.com", primary.GetGaiaId()}});
-  account_preview_data_service_.SetPreferredAccountForSwitching(std::nullopt);
+  account_preview_data_service_.SetBestCrossDeviceAccount(std::nullopt);
 
   base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder* recorder_ptr = nullptr;
@@ -757,27 +754,28 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
       "Last28Days",
       1, 1);
 
-  // Switching-candidate cohort histograms are not emitted without a candidate.
+  // Cross-device candidate cohort histograms are not emitted without a
+  // candidate.
   histogram_tester.ExpectTotalCount(
       "Signin.GoogleWebAccountAlignment.MostActiveAccount."
-      "WithSwitchingCandidate.Last28Days",
+      "WithCrossDeviceCandidate.Last28Days",
       0);
   histogram_tester.ExpectTotalCount(
       "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount."
-      "WithSwitchingCandidate.Last28Days",
+      "WithCrossDeviceCandidate.Last28Days",
       0);
   histogram_tester.ExpectTotalCount(
-      "Signin.GoogleWebAccountAlignment.ActiveDays.SwitchingCandidate."
+      "Signin.GoogleWebAccountAlignment.ActiveDays.CrossDeviceCandidate."
       "Last28Days",
       0);
   histogram_tester.ExpectTotalCount(
       "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
-      "WithSwitchingCandidate.Last28Days",
+      "WithCrossDeviceCandidate.Last28Days",
       0);
 }
 
 TEST_F(GoogleWebAccountAlignmentRecorderTest,
-       DailyTimerEmitsSwitchingCandidateSliceOnlyForNonPrimaryCandidate) {
+       DailyTimerEmitsCrossDeviceCandidateSliceOnlyForNonPrimaryCandidate) {
   const AccountInfo primary =
       SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
   const GaiaId gaia_candidate("gaia_candidate");
@@ -798,11 +796,9 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   recorder.RecordUrlInteraction(
       GURL("https://docs.google.com/document/d/abc/edit"));
 
-  // A candidate equal to the primary account must NOT trigger the switching
+  // A candidate equal to the primary account must NOT trigger the cross-device
   // candidate slice.
-  account_preview_data_service_.SetPreferredAccountForSwitching(
-      AccountPreviewDataService::AccountPreviewPreference{
-          .gaia_id = primary.GetGaiaId()});
+  account_preview_data_service_.SetBestCrossDeviceAccount(primary.GetGaiaId());
   {
     base::HistogramTester histogram_tester;
     task_environment_.FastForwardBy(base::Days(1));
@@ -811,57 +807,55 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
         GoogleWebMostActiveAccount::kPrimaryAccount, 1);
     histogram_tester.ExpectTotalCount(
         "Signin.GoogleWebAccountAlignment.MostActiveAccount."
-        "WithSwitchingCandidate.Last28Days",
+        "WithCrossDeviceCandidate.Last28Days",
         0);
     histogram_tester.ExpectTotalCount(
         "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount."
-        "WithSwitchingCandidate.Last28Days",
+        "WithCrossDeviceCandidate.Last28Days",
         0);
     histogram_tester.ExpectTotalCount(
-        "Signin.GoogleWebAccountAlignment.ActiveDays.SwitchingCandidate."
+        "Signin.GoogleWebAccountAlignment.ActiveDays.CrossDeviceCandidate."
         "Last28Days",
         0);
     histogram_tester.ExpectTotalCount(
         "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
-        "WithSwitchingCandidate.Last28Days",
+        "WithCrossDeviceCandidate.Last28Days",
         0);
   }
 
   // Day 1: candidate gains a second day (primary=1, candidate=2) and becomes
-  // the preferred non-primary switching candidate.
+  // the non-primary cross-device candidate.
   recorder.RecordUrlInteraction(
       GURL("https://mail.google.com/mail/u/1/#inbox"));
-  account_preview_data_service_.SetPreferredAccountForSwitching(
-      AccountPreviewDataService::AccountPreviewPreference{.gaia_id =
-                                                              gaia_candidate});
+  account_preview_data_service_.SetBestCrossDeviceAccount(gaia_candidate);
   {
     base::HistogramTester histogram_tester;
     task_environment_.FastForwardBy(base::Days(1));
 
     histogram_tester.ExpectUniqueSample(
         "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
-        GoogleWebMostActiveAccount::kSwitchingCandidate, 1);
+        GoogleWebMostActiveAccount::kCrossDeviceCandidate, 1);
     histogram_tester.ExpectUniqueSample(
         "Signin.GoogleWebAccountAlignment.MostActiveAccount."
-        "WithSwitchingCandidate.Last28Days",
-        GoogleWebMostActiveAccount::kSwitchingCandidate, 1);
+        "WithCrossDeviceCandidate.Last28Days",
+        GoogleWebMostActiveAccount::kCrossDeviceCandidate, 1);
     histogram_tester.ExpectUniqueSample(
         "Signin.GoogleWebAccountAlignment.MostActiveAccount."
-        "WithSwitchingCandidate.Last28Days.Profile1",
-        GoogleWebMostActiveAccount::kSwitchingCandidate, 1);
+        "WithCrossDeviceCandidate.Last28Days.Profile1",
+        GoogleWebMostActiveAccount::kCrossDeviceCandidate, 1);
     histogram_tester.ExpectUniqueSample(
         "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount.Last28Days",
         1, 1);
     histogram_tester.ExpectUniqueSample(
         "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount."
-        "WithSwitchingCandidate.Last28Days",
+        "WithCrossDeviceCandidate.Last28Days",
         1, 1);
     histogram_tester.ExpectUniqueSample(
-        "Signin.GoogleWebAccountAlignment.ActiveDays.SwitchingCandidate."
+        "Signin.GoogleWebAccountAlignment.ActiveDays.CrossDeviceCandidate."
         "Last28Days",
         2, 1);
     histogram_tester.ExpectUniqueSample(
-        "Signin.GoogleWebAccountAlignment.ActiveDays.SwitchingCandidate."
+        "Signin.GoogleWebAccountAlignment.ActiveDays.CrossDeviceCandidate."
         "Last28Days.Profile1",
         2, 1);
     histogram_tester.ExpectUniqueSample(
@@ -870,7 +864,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
         1, 1);
     histogram_tester.ExpectUniqueSample(
         "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
-        "WithSwitchingCandidate.Last28Days",
+        "WithCrossDeviceCandidate.Last28Days",
         1, 1);
   }
 }
@@ -1019,7 +1013,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
 }
 
 TEST_F(GoogleWebAccountAlignmentRecorderTest,
-       ColdStartupWaitsForInFlightSwitchingCandidateRefreshBeforeEmitting) {
+       ColdStartupWaitsForInFlightCrossDeviceCandidateRefreshBeforeEmitting) {
   const AccountInfo primary =
       SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
   const GaiaId gaia_candidate("gaia_candidate");
@@ -1028,10 +1022,9 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
       {"candidate@gmail.com", gaia_candidate},
   });
 
-  // Simulate a >=24h cold startup where primary has 3 active days, switching
+  // Simulate a >=24h cold startup where primary has 3 active days, cross-device
   // candidate has 15 active days, and `AccountPreviewDataService`'s 24h
-  // refresh cleared the stored switching preference while its batch fetch is
-  // in flight.
+  // refresh cleared the stored preference while its batch fetch is in flight.
   const base::Time today = base::Time::Now().UTCMidnight();
   SigninPrefs(pref_service_)
       .SetGoogleWebActiveDays(primary.GetGaiaId(), 0b111, today);
@@ -1043,8 +1036,9 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
   pref_service_.SetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime,
                         base::Time::Now() - base::Days(1));
 
-  account_preview_data_service_.SetPreferredAccountForSwitching(std::nullopt);
-  account_preview_data_service_.set_defer_switching_account_requests(true);
+  account_preview_data_service_.SetBestCrossDeviceAccount(std::nullopt);
+  account_preview_data_service_.set_defer_best_cross_device_account_requests(
+      true);
 
   base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder recorder(
@@ -1052,62 +1046,62 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
       &account_preview_data_service_, profile_metrics_service_);
 
   // Emission must wait for the in-flight batch fetch rather than emitting
-  // `kOtherAccount` with zero `.WithSwitchingCandidate` samples.
+  // `kOtherAccount` with zero `.WithCrossDeviceCandidate` samples.
   EXPECT_TRUE(
-      account_preview_data_service_.HasPendingSwitchingAccountRequests());
+      account_preview_data_service_.HasPendingBestCrossDeviceAccountRequests());
   EXPECT_EQ(
-      account_preview_data_service_.last_switching_account_request_timeout(),
-      GoogleWebAccountAlignmentRecorder::kSwitchingCandidateFetchTimeout);
+      account_preview_data_service_
+          .last_best_cross_device_account_request_timeout(),
+      GoogleWebAccountAlignmentRecorder::kCrossDeviceCandidateFetchTimeout);
   histogram_tester.ExpectTotalCount(
       "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days", 0);
 
-  // Once the batch refresh completes, emission uses the resolved switching
-  // candidate and populates all `.WithSwitchingCandidate` histograms.
-  account_preview_data_service_.RunPendingSwitchingAccountRequests(
-      AccountPreviewDataService::AccountPreviewPreference{.gaia_id =
-                                                              gaia_candidate});
+  // Once the batch refresh completes, emission uses the resolved cross-device
+  // candidate and populates all `.WithCrossDeviceCandidate` histograms.
+  account_preview_data_service_.RunPendingBestCrossDeviceAccountRequests(
+      gaia_candidate);
 
   histogram_tester.ExpectUniqueSample(
       "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days",
-      GoogleWebMostActiveAccount::kSwitchingCandidate, 1);
+      GoogleWebMostActiveAccount::kCrossDeviceCandidate, 1);
   histogram_tester.ExpectUniqueSample(
       "Signin.GoogleWebAccountAlignment.MostActiveAccount."
-      "WithSwitchingCandidate.Last28Days",
-      GoogleWebMostActiveAccount::kSwitchingCandidate, 1);
+      "WithCrossDeviceCandidate.Last28Days",
+      GoogleWebMostActiveAccount::kCrossDeviceCandidate, 1);
   histogram_tester.ExpectUniqueSample(
       "Signin.GoogleWebAccountAlignment.ActiveDays.PrimaryAccount."
-      "WithSwitchingCandidate.Last28Days",
+      "WithCrossDeviceCandidate.Last28Days",
       3, 1);
   histogram_tester.ExpectUniqueSample(
-      "Signin.GoogleWebAccountAlignment.ActiveDays.SwitchingCandidate."
+      "Signin.GoogleWebAccountAlignment.ActiveDays.CrossDeviceCandidate."
       "Last28Days",
       15, 1);
   histogram_tester.ExpectUniqueSample(
       "Signin.GoogleWebAccountAlignment.ActiveDays.UnparameterizedNonSearch."
-      "WithSwitchingCandidate.Last28Days",
+      "WithCrossDeviceCandidate.Last28Days",
       2, 1);
 }
 
 TEST_F(GoogleWebAccountAlignmentRecorderTest,
-       SignOutCancelsPendingSwitchingCandidateEmission) {
+       SignOutCancelsPendingCrossDeviceCandidateEmission) {
   const AccountInfo primary =
       SignInPrimaryAccount("primary@gmail.com", GaiaId("gaia_primary"));
   const GaiaId gaia_candidate("gaia_candidate");
   pref_service_.SetTime(prefs::kGoogleWebAccountAlignmentLastRecordedTime,
                         base::Time::Now() - base::Days(1));
-  account_preview_data_service_.set_defer_switching_account_requests(true);
+  account_preview_data_service_.set_defer_best_cross_device_account_requests(
+      true);
 
   base::HistogramTester histogram_tester;
   GoogleWebAccountAlignmentRecorder recorder(
       pref_service_, *identity_test_env_.identity_manager(),
       &account_preview_data_service_, profile_metrics_service_);
   ASSERT_TRUE(
-      account_preview_data_service_.HasPendingSwitchingAccountRequests());
+      account_preview_data_service_.HasPendingBestCrossDeviceAccountRequests());
 
   identity_test_env_.ClearPrimaryAccount();
-  account_preview_data_service_.RunPendingSwitchingAccountRequests(
-      AccountPreviewDataService::AccountPreviewPreference{.gaia_id =
-                                                              gaia_candidate});
+  account_preview_data_service_.RunPendingBestCrossDeviceAccountRequests(
+      gaia_candidate);
 
   histogram_tester.ExpectTotalCount(
       "Signin.GoogleWebAccountAlignment.MostActiveAccount.Last28Days", 0);
@@ -1154,7 +1148,7 @@ TEST_F(GoogleWebAccountAlignmentRecorderTest,
       1, 1);
   histogram_tester.ExpectTotalCount(
       "Signin.GoogleWebAccountAlignment.MostActiveAccount."
-      "WithSwitchingCandidate.Last28Days",
+      "WithCrossDeviceCandidate.Last28Days",
       0);
 }
 

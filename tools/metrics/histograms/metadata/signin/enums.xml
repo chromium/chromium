@@ -905,7 +905,7 @@ chromium-metrics-reviews@google.com.
 <enum name="GoogleWebMostActiveAccount">
   <int value="0" label="NoUsage"/>
   <int value="1" label="PrimaryAccount"/>
-  <int value="2" label="SwitchingCandidate"/>
+  <int value="2" label="CrossDeviceCandidate"/>
   <int value="3" label="OtherAccount"/>
 </enum>
 

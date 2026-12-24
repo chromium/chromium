@@ -3048,29 +3048,30 @@ prefs when the profile is loaded.  -->
     Recorded once per 24 hours after refresh tokens load (starting 24 hours
     after initial rollout/profile creation) for signed-in regular Desktop
     profiles when kMeasureGoogleWebAccountAlignment is enabled. Note that the
-    .WithSwitchingCandidate variants reflect AccountPreviewDataService's
-    non-primary candidate without applying AccountSwitchingManager's additional
-    promo-eligibility gates.
+    CrossDeviceCandidate and .WithCrossDeviceCandidate variants use a relaxed
+    version of AccountPreviewDataService's switching heuristic (see
+    ComputeBestCrossDeviceAccount() for the full rules) and do not apply
+    AccountSwitchingManager's additional promo-eligibility gates.
 
     {ProfileIndex}
   </summary>
   <token key="WebUsageAccountType">
+    <variant name="CrossDeviceCandidate"
+        summary="the best regular cross-device secondary candidate returned
+                 by AccountPreviewDataService (only profiles with such a
+                 candidate)"/>
     <variant name="PrimaryAccount"
         summary="Chrome's primary account (all signed-in regular profiles)"/>
-    <variant name="PrimaryAccount.WithSwitchingCandidate"
+    <variant name="PrimaryAccount.WithCrossDeviceCandidate"
         summary="Chrome's primary account (only profiles with a non-primary
-                 preferred switching candidate)"/>
-    <variant name="SwitchingCandidate"
-        summary="the preferred non-primary switching candidate returned by
-                 AccountPreviewDataService (only profiles with such a
-                 candidate)"/>
+                 cross-device secondary candidate)"/>
     <variant name="UnparameterizedNonSearch"
         summary="unparameterized non-Search, non-Homepage Google domain URLs
                  (excluding accounts.google.com)"/>
-    <variant name="UnparameterizedNonSearch.WithSwitchingCandidate"
+    <variant name="UnparameterizedNonSearch.WithCrossDeviceCandidate"
         summary="unparameterized non-Search, non-Homepage Google domain URLs
                  (excluding accounts.google.com; only profiles with a
-                 non-primary preferred switching candidate)"/>
+                 non-primary cross-device secondary candidate)"/>
   </token>
   <token key="ProfileIndex" variants="ProfileIndex"/>
 </histogram>
@@ -3083,22 +3084,24 @@ prefs when the profile is loaded.  -->
   <summary>
     Records which signed-in Google account had the most active UTC days on
     visible Google domain HTTPS URLs over the rolling 28-day window (with ties
-    defaulting to Primary &gt; SwitchingCandidate &gt; Other), used to measure
+    defaulting to Primary &gt; CrossDeviceCandidate &gt; Other), used to measure
     alignment between Chrome's primary account and Google web account usage so
     account-switching prompts do not unnecessarily bother aligned users.
     Recorded once per 24 hours after refresh tokens load (starting 24 hours
     after initial rollout/profile creation) for signed-in regular Desktop
-    profiles when kMeasureGoogleWebAccountAlignment is enabled. {Cohort}
+    profiles when kMeasureGoogleWebAccountAlignment is enabled. The
+    CrossDeviceCandidate bucket and .WithCrossDeviceCandidate cohort use a
+    relaxed version of AccountPreviewDataService's switching heuristic (see
+    ComputeBestCrossDeviceAccount() for the full rules) and do not apply
+    AccountSwitchingManager's additional promo-eligibility gates. {Cohort}
 
     {ProfileIndex}
   </summary>
   <token key="Cohort">
     <variant name="" summary="Recorded for all signed-in regular profiles."/>
-    <variant name=".WithSwitchingCandidate"
+    <variant name=".WithCrossDeviceCandidate"
         summary="Recorded only when AccountPreviewDataService returns a
-                 non-primary preferred switching candidate (without applying
-                 AccountSwitchingManager's additional promo-eligibility
-                 gates)."/>
+                 non-primary cross-device secondary candidate."/>
   </token>
   <token key="ProfileIndex" variants="ProfileIndex"/>
 </histogram>
