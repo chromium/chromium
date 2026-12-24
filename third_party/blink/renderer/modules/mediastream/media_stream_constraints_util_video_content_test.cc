@@ -7,8 +7,11 @@
 #include <cmath>
 #include <string>
 
+#include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "media/base/limits.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/platform/modules/mediastream/web_platform_media_stream_source.h"
 #include "third_party/blink/renderer/modules/mediastream/media_constraints.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_constraints_util.h"
@@ -2307,6 +2310,30 @@ TEST_F(MediaStreamConstraintsUtilVideoContentTest, ResolutionChangePolicy) {
     EXPECT_EQ(1.0 / 4000, result.track_adapter_settings().min_aspect_ratio());
     EXPECT_EQ(4000.0, result.track_adapter_settings().max_aspect_ratio());
     CheckTrackAdapterSettingsEqualsFormat(result);
+  }
+}
+
+TEST_F(MediaStreamConstraintsUtilVideoContentTest,
+       ZeroCopyTabCapturePixelFormat) {
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(blink::features::kZeroCopyTabCapture);
+    constraint_factory_.Reset();
+    auto result = SelectSettings();
+    ASSERT_TRUE(result.HasValue());
+    EXPECT_EQ(media::PIXEL_FORMAT_I420, result.Format().pixel_format);
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(blink::features::kZeroCopyTabCapture);
+    constraint_factory_.Reset();
+    auto result = SelectSettings();
+    ASSERT_TRUE(result.HasValue());
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
+    EXPECT_EQ(media::PIXEL_FORMAT_UNKNOWN, result.Format().pixel_format);
+#else
+    EXPECT_EQ(media::PIXEL_FORMAT_I420, result.Format().pixel_format);
+#endif
   }
 }
 

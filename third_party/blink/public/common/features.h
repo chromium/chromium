@@ -1905,6 +1905,10 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(
 // Enables certain features which are not needed on other platforms.
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kXrDevice);
 
+// If enabled, content capture requests PIXEL_FORMAT_UNKNOWN so
+// FrameSinkVideoCaptureDevice can select zero-copy NV12 mappable SharedImages
+// when supported by the GPU.
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kZeroCopyTabCapture);
 // When adding new features or constants for features, please keep the features
 // sorted by identifier name (e.g. `kAwesomeFeature`), and the constants for
 // that feature grouped with the associated feature.

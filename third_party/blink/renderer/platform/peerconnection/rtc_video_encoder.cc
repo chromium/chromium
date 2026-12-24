@@ -652,7 +652,14 @@ void RecordEncoderStatusUMA(const media::EncoderStatus& status,
 
 bool IsZeroCopyEnabled(webrtc::VideoContentType content_type) {
   if (content_type == webrtc::VideoContentType::SCREENSHARE) {
+#if BUILDFLAG(IS_CHROMEOS)
+    return base::FeatureList::IsEnabled(blink::features::kZeroCopyTabCapture);
+#else
+    // On Windows/macOS, ShouldCheckIncomingFrameStorage() dynamically enables
+    // native encoding per incoming SharedImage frame, so VEA can stay
+    // initialized for SHMEM by default (handles window/screen capture too).
     return false;
+#endif
   }
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kDisableVideoCaptureUseGpuMemoryBuffer)) {

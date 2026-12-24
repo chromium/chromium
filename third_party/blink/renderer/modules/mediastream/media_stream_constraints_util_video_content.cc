@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/feature_list.h"
+#include "build/build_config.h"
 #include "media/base/limits.h"
 #include "media/base/video_types.h"
 #include "third_party/blink/public/common/features.h"
@@ -213,9 +214,20 @@ media::VideoCaptureParams SelectVideoCaptureParamsFromCandidates(
       candidates.resolution_set().SelectClosestPointToIdeal(
           basic_constraint_set, default_height, default_width);
   media::VideoCaptureParams params;
+  // When zero-copy tab capture is enabled on supported platforms, request
+  // PIXEL_FORMAT_UNKNOWN so FrameSinkVideoCaptureDevice can auto-select NV12
+  // mappable SharedImages when GPU capabilities support it and fall back to
+  // I420 otherwise. Linux X11 lacks GBM buffers on many GPUs, so keep Linux on
+  // I420.
+  media::VideoPixelFormat pixel_format = media::PIXEL_FORMAT_I420;
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
+  if (base::FeatureList::IsEnabled(blink::features::kZeroCopyTabCapture)) {
+    pixel_format = media::PIXEL_FORMAT_UNKNOWN;
+  }
+#endif
   params.requested_format = media::VideoCaptureFormat(
       ToGfxSize(requested_resolution), static_cast<float>(requested_frame_rate),
-      media::PIXEL_FORMAT_I420);
+      pixel_format);
   params.resolution_change_policy = SelectResolutionPolicyFromCandidates(
       candidates.resolution_set(), default_resolution_policy);
   // Content capture always uses default power-line frequency.
