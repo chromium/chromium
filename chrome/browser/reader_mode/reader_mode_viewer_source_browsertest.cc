@@ -427,36 +427,53 @@ IN_PROC_BROWSER_TEST_F(ReaderModeViewerSourceBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ReaderModeViewerSourceBrowserTest,
-                       DISABLED_DistillerJavaScriptExposed) {
-  // Navigate to a distiller URL.
-  GURL url(std::string(kWebDistillerScheme) + "://url");
-  NavigateParams params(browser(), url, ui::PAGE_TRANSITION_TYPED);
-  Navigate(&params);
+                       DistillerJavaScriptExposed) {
+  // Navigate to a valid distiller URL; invalid chrome-distiller:// error pages
+  // intentionally do not inject the distiller JS object.
+  expect_distillation_ = true;
+  expect_distiller_page_ = true;
+  const GURL view_url = url_utils::GetDistillerViewUrlFromUrl(
+      kWebDistillerScheme, GURL("http://www.example.com/1"), "Title");
+  ViewSingleDistilledPage(view_url, "text/html");
 
   content::WebContents* contents =
       browser()->tab_strip_model()->GetActiveWebContents();
 
-  // Wait for the page load to complete (this will be a distiller error page).
+  // Wait for the page load to complete.
   EXPECT_TRUE(content::WaitForLoadStop(contents));
 
   // Execute in isolated world; where all distiller scripts are run.
-  EXPECT_EQ(true, content::EvalJs(contents, kTestDistillerObject,
-                                  content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
-                                  ISOLATED_WORLD_ID_CHROME_INTERNAL));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(contents, kTestDistillerObject,
+                           content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                           ISOLATED_WORLD_ID_CHROME_INTERNAL)
+        .ExtractBool();
+  }));
 }
 
 IN_PROC_BROWSER_TEST_F(ReaderModeViewerSourceBrowserTest,
                        DistillerJavaScriptNotInMainWorld) {
-  // Navigate to a distiller URL.
-  GURL url(std::string(kWebDistillerScheme) + "://url");
-  NavigateParams params(browser(), url, ui::PAGE_TRANSITION_TYPED);
-  Navigate(&params);
+  // Navigate to a valid distiller URL so the distiller object is injected in
+  // the isolated world before verifying it is absent from the main world.
+  expect_distillation_ = true;
+  expect_distiller_page_ = true;
+  const GURL view_url = url_utils::GetDistillerViewUrlFromUrl(
+      kWebDistillerScheme, GURL("http://www.example.com/1"), "Title");
+  ViewSingleDistilledPage(view_url, "text/html");
 
   content::WebContents* contents =
       browser()->tab_strip_model()->GetActiveWebContents();
 
-  // Wait for the page load to complete (this will be a distiller error page).
+  // Wait for the page load to complete.
   EXPECT_TRUE(content::WaitForLoadStop(contents));
+
+  // Confirm the distiller object is present in the isolated world.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(contents, kTestDistillerObject,
+                           content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                           ISOLATED_WORLD_ID_CHROME_INTERNAL)
+        .ExtractBool();
+  }));
 
   // Execute in main world, the distiller object should not be here.
   EXPECT_EQ(false, content::EvalJs(contents, kTestDistillerObject));
