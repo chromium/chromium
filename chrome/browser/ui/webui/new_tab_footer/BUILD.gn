@@ -62,7 +62,10 @@ source_set("impl") {
     "//chrome/common",
     "//components/search",
     "//content/public/browser",
+    "//third_party/blink/public/common:headers",
     "//ui/base",
+    "//ui/gfx/geometry",
+    "//ui/views",
     "//ui/webui/tracked_element",
     "//url",
   ]
@@ -102,6 +105,34 @@ source_set("browser_tests") {
   ]
 }
 
+source_set("interactive_ui_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [ "new_tab_footer_handler_interactive_uitest.cc" ]
+  deps = [
+    ":test_support",
+    "//base/test:test_support",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/search/background",
+    "//chrome/browser/ui/webui/top_chrome",
+    "//chrome/test:test_support",
+    "//chrome/test/base:chrome_test_utils",
+    "//components/search",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//mojo/public/cpp/bindings",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//third_party/blink/public/common:headers",
+    "//ui/base",
+    "//ui/base/interaction",
+    "//ui/base/mojom:ui_base_types",
+    "//ui/gfx/geometry",
+    "//ui/menus",
+    "//ui/views",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [ "new_tab_footer_handler_unittest.cc" ]
@@ -128,6 +159,7 @@ source_set("unit_tests") {
     "//content/test:test_support",
     "//extensions:test_support",
     "//ui/gfx:test_support",
+    "//ui/gfx/geometry",
   ]
 }
 

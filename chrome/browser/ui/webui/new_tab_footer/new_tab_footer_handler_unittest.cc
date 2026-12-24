@@ -34,6 +34,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/theme_provider.h"
+#include "ui/gfx/geometry/point.h"
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 #include "base/test/scoped_feature_list.h"
@@ -370,6 +371,23 @@ TEST_F(NewTabFooterHandlerExtensionTest,
   observer.WaitForExtensionUnloaded();
 
   document_.FlushForTesting();
+}
+
+TEST_F(NewTabFooterHandlerExtensionTest, ShowContextMenu_NoBrowserNoOp) {
+  CreateHandler(/*is_inline=*/true);
+
+  handler().ShowContextMenu(gfx::Point(10, 20));
+}
+
+TEST_F(NewTabFooterHandlerExtensionTest, ShowContextMenu_NoWidgetNoOp) {
+  CreateHandler(/*is_inline=*/true);
+
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser_interface;
+  webui::SetBrowserWindowInterface(web_contents_.get(),
+                                   &mock_browser_interface);
+
+  handler().ShowContextMenu(gfx::Point(10, 20));
+  webui::SetBrowserWindowInterface(web_contents_.get(), nullptr);
 }
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)

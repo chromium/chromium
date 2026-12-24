@@ -5,7 +5,11 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_NEW_TAB_FOOTER_NEW_TAB_FOOTER_HANDLER_H_
 #define CHROME_BROWSER_UI_WEBUI_NEW_TAB_FOOTER_NEW_TAB_FOOTER_HANDLER_H_
 
+#include <memory>
+#include <string>
+
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/search/background/ntp_custom_background_service.h"
 #include "chrome/browser/ui/webui/new_tab_footer/new_tab_footer.mojom.h"
@@ -20,11 +24,15 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 
+class FooterContextMenu;
 class Profile;
 class NewTabPageFeaturePromoHelper;
 namespace ui {
 class ThemeProvider;
 }  // namespace ui
+namespace views {
+class MenuRunner;
+}  // namespace views
 
 class NewTabFooterHandler : public new_tab_footer::mojom::NewTabFooterHandler,
                             public extensions::ExtensionRegistryObserver,
@@ -70,12 +78,16 @@ class NewTabFooterHandler : public new_tab_footer::mojom::NewTabFooterHandler,
   void OnEnterpriseLogoUpdatedForBrowser() override;
 
   void SetThemeProviderForTesting(ui::ThemeProvider* theme_provider);
+  bool HasContextMenuForTesting() const {
+    return context_menu_model_ != nullptr;
+  }
 
  private:
   std::string GetManagementNoticeText();
   std::string GetManagementNoticeIconDataUrl();
 
   void OpenUrlInCurrentTabInternal(const GURL& url);
+  void HideContextMenu();
 
   // extensions::ExtensionRegistryObserver.
   void OnExtensionUnloaded(content::BrowserContext* browser_context,
@@ -99,6 +111,8 @@ class NewTabFooterHandler : public new_tab_footer::mojom::NewTabFooterHandler,
   PrefChangeRegistrar local_state_pref_change_registrar_;
   GURL last_source_url_;
   const bool is_inline_;
+  std::unique_ptr<FooterContextMenu> context_menu_model_;
+  std::unique_ptr<views::MenuRunner> context_menu_runner_;
 
   base::ScopedObservation<extensions::ExtensionRegistry,
                           extensions::ExtensionRegistryObserver>
@@ -114,6 +128,7 @@ class NewTabFooterHandler : public new_tab_footer::mojom::NewTabFooterHandler,
   // WebUI page is disconnected before other members are destroyed.
   mojo::Remote<new_tab_footer::mojom::NewTabFooterDocument> document_;
   mojo::Receiver<new_tab_footer::mojom::NewTabFooterHandler> handler_;
+  base::WeakPtrFactory<NewTabFooterHandler> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_NEW_TAB_FOOTER_NEW_TAB_FOOTER_HANDLER_H_
