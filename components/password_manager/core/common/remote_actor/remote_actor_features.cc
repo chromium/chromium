@@ -66,12 +66,12 @@ BASE_FEATURE(kRemoteActorCredentialSharingOriginIsolation,
 BASE_FEATURE(kRemoteActorCredentialSharingSearchIframe,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// When enabled, skips device reauthentication when auto-sharing a single
+// Kill switch for skipping device reauthentication when auto-sharing a single
 // credential for pre-consented (`user_has_already_consented`) remote actor
-// requests on Desktop. Disabled by default so device reauthentication is
-// preserved when enabled by the user.
+// requests on Desktop. Enabled by default; disabling restores device
+// reauthentication when enabled by the user.
 BASE_FEATURE(kRemoteActorCredentialSharingSkipReauthAlreadyConsented,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Gates the Desktop manual authentication flow for Gemini
 // (`RemoteActorType::kGemini`). Disabled by default.

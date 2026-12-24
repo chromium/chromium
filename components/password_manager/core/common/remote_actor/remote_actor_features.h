@@ -89,10 +89,10 @@ bool RemoteActorCredentialSharingOriginIsolationEnabled();
 // false on Android and iOS.
 bool RemoteActorCredentialSharingSearchIframeEnabled();
 
-// Returns whether device reauthentication should be skipped during
+// Kill switch controlling whether device reauthentication is skipped during
 // pre-consented remote actor credential sharing on Desktop
-// (`kRemoteActorCredentialSharingSkipReauthAlreadyConsented`). Always returns
-// false on platforms where the feature is not available.
+// (`kRemoteActorCredentialSharingSkipReauthAlreadyConsented`, enabled by
+// default). Always returns false on Android and iOS.
 bool RemoteActorCredentialSharingSkipReauthAlreadyConsentedEnabled();
 
 // Returns whether remote actor manual authentication is enabled for Gemini
