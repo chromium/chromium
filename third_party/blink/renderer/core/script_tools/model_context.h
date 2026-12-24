@@ -45,7 +45,6 @@ class ModelContextTool;
 class ModelContextToolInvocation;
 class Tool;
 class ToolManagerTool;
-class ToolSchema;
 class V8ToolExecuteCallback;
 
 class DeclarativeWebMCPTool : public GarbageCollectedMixin {
@@ -81,19 +80,16 @@ class DeclarativeWebMCPTool : public GarbageCollectedMixin {
 
 class CORE_EXPORT ToolData : public GarbageCollected<ToolData> {
  public:
-  // Creates a JS-backed tool. `input_schema_for_validation` is null if the
-  // tool's input isn't validated.
+  // Creates a JS-backed tool.
   ToolData(base::PassKey<ModelContext>,
            mojo::StructPtr<mojom::blink::ScriptTool> script_tool,
            V8ToolExecuteCallback* v8_tool_function,
            SourceLocation* source_location,
-           AbortSignal::AlgorithmHandle* abort_handle,
-           const ToolSchema* input_schema_for_validation)
+           AbortSignal::AlgorithmHandle* abort_handle)
       : script_tool_(std::move(script_tool)),
         v8_tool_function_(v8_tool_function),
         source_location_(source_location),
-        abort_algorithm_handle_(abort_handle),
-        input_schema_for_validation_(input_schema_for_validation) {}
+        abort_algorithm_handle_(abort_handle) {}
 
   // Creates a declarative (<form>-backed) tool.
   ToolData(base::PassKey<ModelContext>,
@@ -133,9 +129,6 @@ class CORE_EXPORT ToolData : public GarbageCollected<ToolData> {
     return v8_tool_function_;
   }
   DeclarativeWebMCPTool* DeclarativeTool() const { return declarative_tool_; }
-  const ToolSchema* InputSchemaForValidation() const {
-    return input_schema_for_validation_;
-  }
 
   bool RefreshDeclarativeInputSchema();
 
@@ -148,10 +141,6 @@ class CORE_EXPORT ToolData : public GarbageCollected<ToolData> {
   Member<SourceLocation> source_location_;
   // Keeps the abort algorithm handle alive as long as the tool is registered.
   Member<AbortSignal::AlgorithmHandle> abort_algorithm_handle_ = nullptr;
-  // The compiled form of `script_tool_`'s `input_schema`, which tool input is
-  // validated against. Never exposed to script or sent to the browser; they
-  // only see `script_tool_`'s `input_schema` string.
-  Member<const ToolSchema> input_schema_for_validation_;
 };
 
 // The IDL types that a remote tool execution's promise resolves with:
@@ -305,13 +294,11 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   DOMException* RecheckCanRegisterTool(const String& name) const;
   // Registers a tool that passed the checks above, and returns the promise that
   // `registerTool()` returns. `natural_language_properties` is null if the tool
-  // has none. `input_schema_for_validation` is the compiled form of the tool's
-  // input schema, or null if the tool's input isn't validated.
+  // has none.
   ScriptPromise<IDLUndefined> FinishRegisteringTool(
       ScriptState* script_state,
       const String& name,
       mojom::blink::NaturalLanguagePropertiesPtr natural_language_properties,
-      const ToolSchema* input_schema_for_validation,
       V8ToolExecuteCallback* execute,
       const Vector<String>& exposed_to,
       const Vector<String>& composition_under_ancestors,
@@ -370,15 +357,13 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
                               AbortController* abort_controller,
                               ToolExecutedWithPayloadCallback tool_executed_cb);
   // Returns false, without invoking `tool_function`, if `input` is not a JSON
-  // object (or, when `input_schema_for_validation` is non-null, doesn't match
-  // it), or a structured clone of an object that can be deserialized in
+  // object, or a structured clone of an object that can be deserialized in
   // `tool_function`'s realm. The result uses the same encoding as `input`.
   bool ExecuteV8Tool(V8ToolExecuteCallback* tool_function,
                      ToolInvocationToken invocation_id,
                      std::optional<ScriptToolToken> tool_id,
                      const String& name,
                      ToolPayload input,
-                     const ToolSchema* input_schema_for_validation,
                      AbortController* abort_controller,
                      bool is_resumed,
                      ToolExecutedWithPayloadCallback tool_executed_cb);

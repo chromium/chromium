@@ -21,8 +21,6 @@ blink_core_sources_script_tools = [
   "tool.h",
   "tool_execution_error.cc",
   "tool_execution_error.h",
-  "tool_schema.cc",
-  "tool_schema.h",
   "tool_source.cc",
   "tool_source.h",
   "tool_source_manager.cc",
@@ -33,6 +31,5 @@ blink_core_sources_script_tools = [
 
 blink_core_tests_script_tools = [
   "model_context_test.cc",
-  "tool_schema_test.cc",
   "tool_source_manager_test.cc",
 ]

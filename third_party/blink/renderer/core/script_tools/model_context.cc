@@ -59,7 +59,6 @@
 #include "third_party/blink/renderer/core/script_tools/script_tool_context.h"
 #include "third_party/blink/renderer/core/script_tools/tool.h"
 #include "third_party/blink/renderer/core/script_tools/tool_execution_error.h"
-#include "third_party/blink/renderer/core/script_tools/tool_schema.h"
 #include "third_party/blink/renderer/core/script_tools/tool_source_manager.h"
 #include "third_party/blink/renderer/core/script_tools/utils.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -101,7 +100,7 @@ const char kTargetFrameNotAccessibleErrorMessage[] =
     "Target frame is not accessible.";
 const char kNotFoundErrorMessage[] =
     "The requested tool was not found or is not accessible.";
-const char kDataErrorMessage[] = "Invalid tool input arguments.";
+const char kDataErrorMessage[] = "Failed to parse tool input arguments.";
 const char kDataCloneErrorMessage[] =
     "The tool's document could not deserialize the input.";
 const char kLockedToAgentClusterErrorMessage[] =
@@ -120,54 +119,54 @@ const char kWaitForToolsPromiseExpiredMessage[] =
     "WebMCP: A promise passed to waitForToolsUntil() did not settle within 10 "
     "seconds, so it no longer keeps this page's tools not ready.";
 
-// A schema from a tool's `naturalLanguageProperties`, as `SerializeSchema()`
-// produces it.
-struct SerializedSchema {
-  // The schema's JSON serialization, which is stored, and exposed to agents.
-  String json;
-  // `json`, parsed into a `JSONValue` that script can't observe or change.
-  // Registration runs all of its checks on this, so that they check exactly
-  // what agents see. Always a JSON object.
-  std::unique_ptr<JSONValue> value;
-};
+// `input` must be a non-empty, non-null object.
+String ValidateAndStringifyValue(ScriptState* script_state,
+                                 ExceptionState& exception_state,
+                                 const ScriptObject& input,
+                                 const String& value_name) {
+  v8::Local<v8::String> value;
+  TryRethrowScope rethrow_scope(script_state->GetIsolate(), exception_state);
+  if (!v8::JSON::Stringify(script_state->GetContext(), input.V8Object())
+           .ToLocal(&value)) {
+    CHECK(rethrow_scope.HasCaught());
+    return String();
+  }
+  String result = ToBlinkString<String>(script_state->GetIsolate(), value,
+                                        kDoNotExternalize);
+  // JSON.stringify() can fail to produce a string in one of two ways:
+  //   1. It can throw an exception (as with unserializable objects), which is
+  //   handled by `rethrow_scope` above; or
+  //   2. It can return the `undefined` JavaScript value, which stringifies as
+  //   the String literal "undefined". We need to check for this, and consider
+  //   it a failure.
+  // This matches the semantics of
+  // https://infra.spec.whatwg.org/#serialize-a-javascript-value-to-a-json-string,
+  // which the spec uses in
+  // https://webmachinelearning.github.io/webmcp/#dom-modelcontext-registertool.
+  if (result == "undefined") {
+    exception_state.ThrowTypeError("invalid " + value_name +
+                                   ": toJSON() returns undefined");
+    return String();
+  }
 
-// Serializes `schema` (the only step that can run script) and parses that
-// serialization into a `JSONValue` with Blink's JSON parser rather than
-// `JSON.parse()`, so that nothing after serialization touches a script object.
-// Returns `std::nullopt`, after throwing on `exception_state`, if `schema`
-// doesn't serialize to a JSON object, is nested too deeply, or contains a
-// string that isn't well-formed UTF-16 (which Blink's parser rejects, unlike
-// `JSON.parse()`).
-std::optional<SerializedSchema> SerializeSchema(ScriptState* script_state,
-                                                ExceptionState& exception_state,
-                                                const ScriptObject& schema,
-                                                const String& schema_name) {
-  String json =
-      SerializeToJSONString(script_state, exception_state, schema, schema_name);
-  if (!json) {
-    return std::nullopt;
+  // `input` is an object, but its `toJSON()` can return a primitive, which
+  // `JSON.stringify()` above serializes to a non-object JSON value (e.g.,
+  // `true`, `1`, or `"str"`), captured in `value` and `result`. Consumers of
+  // the serialized value, like `getTools()`, parse it back with
+  // `JSONStringToScriptObject()` and can't use a value that isn't an object,
+  // so reject it here with that same check. That way, if registration
+  // succeeds, those consumers can always parse the value.
+  if (JSONStringToScriptObject(script_state, result).IsEmpty()) {
+    // Parsing can throw, e.g., on stack overflow, in which case `rethrow_scope`
+    // rethrows that exception.
+    if (!rethrow_scope.HasCaught()) {
+      exception_state.ThrowTypeError("invalid " + value_name +
+                                     ": does not serialize to a JSON object");
+    }
+    return String();
   }
-  JSONParseErrorType error;
-  std::unique_ptr<JSONValue> value = ParseSerializedJSON(json, &error);
-  if (!value) {
-    // `json` is `JSON.stringify()` output, so parsing only fails for these.
-    // The limit on a schema's own nesting (`kMaxSchemaDepth`) is lower, and
-    // `ToolSchema::Compile()` checks it; this is the JSON parser's backstop,
-    // which data in a schema (e.g., a "const") can hit.
-    exception_state.ThrowTypeError(
-        "invalid " + schema_name +
-        (error == JSONParseErrorType::kTooMuchNesting
-             ? ": is nested too deeply"
-             : ": contains a string that isn't well-formed UTF-16"));
-    return std::nullopt;
-  }
-  // A tool schema's root must be an object; `toJSON()` can return anything.
-  if (value->GetType() != JSONValue::kTypeObject) {
-    exception_state.ThrowTypeError("invalid " + schema_name +
-                                   ": does not serialize to a JSON object");
-    return std::nullopt;
-  }
-  return SerializedSchema{std::move(json), std::move(value)};
+
+  return result;
 }
 
 mojom::blink::ToolEffect ToMojoToolEffect(const V8ToolEffect& effect) {
@@ -217,24 +216,25 @@ mojom::blink::ScriptToolAnnotationsPtr ToMojoAnnotations(
       ToMojoToolAudience(annotations.audienceHint()));
 }
 
-// Returns the promise that `registerTool()` returns when the tool's
-// `schema_name` (so far, only "inputSchema") is not a valid WebMCP JSON schema
-// (which accepts a subset of the ordinary JSON Schema vocabulary).
-ScriptPromise<IDLUndefined> RejectWithInvalidSchema(
-    ScriptState* script_state,
-    const char* schema_name,
-    const ToolSchema::CompileError& error) {
-  const String message = ToolSchema::FormatCompileError(schema_name, error);
-  // A keyword or dialect that WebMCP does not support is not necessarily a
-  // mistake (it may be valid JSON Schema), so it gets its own exception type.
-  if (error.type == ToolSchema::CompileErrorType::kUnsupported) {
-    return ScriptPromise<IDLUndefined>::RejectWithDOMException(
-        script_state, MakeGarbageCollected<DOMException>(
-                          DOMExceptionCode::kNotSupportedError, message));
+// Returns whether `input_schema`, the JSON serialization of a tool's
+// `inputSchema`, has `"type": "object"` at its root.
+bool HasObjectTypeAtRoot(ScriptState* script_state,
+                         const String& input_schema) {
+  v8::Isolate* isolate = script_state->GetIsolate();
+  v8::TryCatch try_catch(isolate);
+  ScriptObject schema = JSONStringToScriptObject(script_state, input_schema);
+  if (schema.IsEmpty()) {
+    return false;
   }
-  return ScriptPromise<IDLUndefined>::Reject(
-      script_state,
-      V8ThrowException::CreateTypeError(script_state->GetIsolate(), message));
+  // Objects created by `JSON.parse()` only have own data properties, so reading
+  // one runs no script. Ignore an inherited `type`, whose getter could.
+  v8::Local<v8::Context> context = script_state->GetContext();
+  v8::Local<v8::Object> object = schema.V8Object();
+  v8::Local<v8::String> key = V8AtomicString(isolate, "type");
+  v8::Local<v8::Value> type;
+  return object->HasOwnProperty(context, key).FromMaybe(false) &&
+         object->Get(context, key).ToLocal(&type) && type->IsString() &&
+         ToCoreString(isolate, type.As<v8::String>()) == "object";
 }
 
 String ComputeScriptToolResult(const Document& document) {
@@ -920,7 +920,6 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
   if (!tool->hasNaturalLanguageProperties()) {
     return FinishRegisteringTool(script_state, name,
                                  /*natural_language_properties=*/nullptr,
-                                 /*input_schema_for_validation=*/nullptr,
                                  tool->execute(), exposed_to,
                                  composition_under_ancestors, signal);
   }
@@ -936,21 +935,19 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
                                            "Description is required"));
   }
 
-  std::optional<SerializedSchema> input_schema = SerializeSchema(
+  const String input_schema = ValidateAndStringifyValue(
       script_state, PassThroughException(script_state->GetIsolate()),
       natural_language_properties->inputSchema(), "input schema");
   if (!input_schema) {
-    // Exception already thrown by `SerializeSchema()`.
+    // Exception already thrown by `ValidateAndStringifyValue()`.
     return EmptyPromise();
   }
 
-  // TODO(crbug.com/548055072): Check the `outputSchema` too, with the CL that
-  // validates tool output against it.
-  const String output_schema = StringifyAndValidateInputIsJSONObject(
+  const String output_schema = ValidateAndStringifyValue(
       script_state, PassThroughException(script_state->GetIsolate()),
       natural_language_properties->outputSchema(), "output schema");
   if (!output_schema) {
-    // Exception already thrown by `StringifyAndValidateInputIsJSONObject()`.
+    // Exception already thrown by `ValidateAndStringifyValue()`.
     return EmptyPromise();
   }
 
@@ -959,16 +956,16 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
                                                                exception);
   }
 
-  // Check the `inputSchema` against the subset of JSON Schema that WebMCP
-  // supports. This reads its parsed serialization, rather than the object that
-  // script passed in, so it checks exactly the schema that agents see, and
-  // runs no script.
-  auto compiled_input_schema =
-      ToolSchema::Compile(script_state->GetIsolate(), *input_schema->value,
-                          ToolSchema::RootRequirement::kObjectType);
-  if (!compiled_input_schema.has_value()) {
-    return RejectWithInvalidSchema(script_state, "inputSchema",
-                                   compiled_input_schema.error());
+  // MCP requires a tool's `inputSchema` to have `"type": "object"` at its root,
+  // since tool arguments are always objects. Check the serialization above, so
+  // that this checks exactly the schema that agents see.
+  if (!HasObjectTypeAtRoot(script_state, input_schema)) {
+    return ScriptPromise<IDLUndefined>::Reject(
+        script_state,
+        V8ThrowException::CreateTypeError(
+            script_state->GetIsolate(),
+            "Invalid inputSchema: The root schema must have \"type\": "
+            "\"object\", since tool arguments are always objects."));
   }
 
   auto mojo_natural_language_properties =
@@ -981,16 +978,15 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
           : String();
   mojo_natural_language_properties->description =
       natural_language_properties->description();
-  mojo_natural_language_properties->input_schema = input_schema->json;
+  mojo_natural_language_properties->input_schema = input_schema;
   mojo_natural_language_properties->output_schema = output_schema;
   if (natural_language_properties->hasAnnotations()) {
     mojo_natural_language_properties->annotations =
         ToMojoAnnotations(*natural_language_properties->annotations());
   }
-  return FinishRegisteringTool(script_state, name,
-                               std::move(mojo_natural_language_properties),
-                               compiled_input_schema.value(), tool->execute(),
-                               exposed_to, composition_under_ancestors, signal);
+  return FinishRegisteringTool(
+      script_state, name, std::move(mojo_natural_language_properties),
+      tool->execute(), exposed_to, composition_under_ancestors, signal);
 }
 
 ScriptPromise<IDLUndefined> ModelContext::LegacyRegisterTool(
@@ -1014,22 +1010,22 @@ ScriptPromise<IDLUndefined> ModelContext::LegacyRegisterTool(
   // Unlike `ToolManager`'s, legacy tools' schemas are optional.
   String input_schema;
   if (tool->hasInputSchema()) {
-    input_schema = StringifyAndValidateInputIsJSONObject(
+    input_schema = ValidateAndStringifyValue(
         script_state, PassThroughException(script_state->GetIsolate()),
         tool->inputSchema(), "input schema");
     if (!input_schema) {
-      // Exception already thrown by `StringifyAndValidateInputIsJSONObject()`.
+      // Exception already thrown by `ValidateAndStringifyValue()`.
       return EmptyPromise();
     }
   }
 
   String output_schema;
   if (tool->hasOutputSchema()) {
-    output_schema = StringifyAndValidateInputIsJSONObject(
+    output_schema = ValidateAndStringifyValue(
         script_state, PassThroughException(script_state->GetIsolate()),
         tool->outputSchema(), "output schema");
     if (!output_schema) {
-      // Exception already thrown by `StringifyAndValidateInputIsJSONObject()`.
+      // Exception already thrown by `ValidateAndStringifyValue()`.
       return EmptyPromise();
     }
   }
@@ -1050,7 +1046,7 @@ ScriptPromise<IDLUndefined> ModelContext::LegacyRegisterTool(
   natural_language_properties->output_schema = output_schema;
   return FinishRegisteringTool(
       script_state, name, std::move(natural_language_properties),
-      /*input_schema_for_validation=*/nullptr, tool->execute(), exposed_to,
+      tool->execute(), exposed_to,
       // `document.modelContext` tools can be composed under any ancestor.
       /*composition_under_ancestors=*/{"*"}, signal);
 }
@@ -1099,7 +1095,6 @@ ScriptPromise<IDLUndefined> ModelContext::FinishRegisteringTool(
     ScriptState* script_state,
     const String& name,
     mojom::blink::NaturalLanguagePropertiesPtr natural_language_properties,
-    const ToolSchema* input_schema_for_validation,
     V8ToolExecuteCallback* execute,
     const Vector<String>& exposed_to,
     const Vector<String>& composition_under_ancestors,
@@ -1155,8 +1150,8 @@ ScriptPromise<IDLUndefined> ModelContext::FinishRegisteringTool(
   auto* tool_data = MakeGarbageCollected<ToolData>(
       base::PassKey<ModelContext>(), std::move(script_tool),
       /*v8_tool_function=*/execute,
-      CaptureSourceLocation(ExecutionContext::From(script_state)), abort_handle,
-      input_schema_for_validation);
+      CaptureSourceLocation(ExecutionContext::From(script_state)),
+      abort_handle);
 
   tool_map_.insert(tool_id, tool_data);
   model_context_host_remote_->RegisterScriptTool(
@@ -1358,9 +1353,8 @@ bool ModelContext::ExecuteToolInternal(
   if (V8ToolExecuteCallback* v8_tool_function =
           it->value->GetV8ToolExecuteCallback()) {
     if (!ExecuteV8Tool(v8_tool_function, invocation_id, tool_id, name,
-                       std::move(input), it->value->InputSchemaForValidation(),
-                       abort_controller, /*is_resumed=*/false,
-                       std::move(tool_executed_cb))) {
+                       std::move(input), abort_controller,
+                       /*is_resumed=*/false, std::move(tool_executed_cb))) {
       return false;
     }
   } else {
@@ -1562,7 +1556,6 @@ bool ModelContext::ExecuteV8Tool(
     std::optional<ScriptToolToken> tool_id,
     const String& name,
     ToolPayload input,
-    const ToolSchema* input_schema_for_validation,
     AbortController* abort_controller,
     bool is_resumed,
     ToolExecutedWithPayloadCallback tool_executed_cb) {
@@ -1601,34 +1594,6 @@ bool ModelContext::ExecuteV8Tool(
                                    : "Failed to parse input arguments"),
         is_natural_language_tool);
     return false;
-  }
-
-  // Validate exactly the value that `tool_function` would be invoked with, so
-  // that the two can never disagree about what the input is.
-  if (input_schema_for_validation) {
-    CHECK(!structured);
-    Vector<ToolSchema::ValidationError> errors =
-        input_schema_for_validation->Validate(script_state,
-                                              script_value.V8Value());
-    if (!errors.empty()) {
-      const String details = ToolSchema::FormatValidationErrors(errors);
-      GetExecutionContext()->AddConsoleMessage(
-          MakeGarbageCollected<ConsoleMessage>(
-              mojom::blink::ConsoleMessageSource::kJavaScript,
-              mojom::blink::ConsoleMessageLevel::kWarning,
-              StrCat({"WebMCP: The tool \"", name,
-                      "\" was not executed, because its input does not match "
-                      "its inputSchema: ",
-                      details})));
-      OnToolFailed(
-          std::move(tool_executed_cb), invocation_id,
-          ScriptToolError(ScriptToolErrorCode::kInvalidInputArguments,
-                          StrCat({"Input arguments do not match the tool's "
-                                  "inputSchema: ",
-                                  details})),
-          is_natural_language_tool);
-      return false;
-    }
   }
 
   std::optional<scheduler::TaskAttributionTracker::TaskScope> task_scope;
@@ -1902,12 +1867,9 @@ void ModelContext::RunResumedScriptTool(
   probe::WebMCPToolExecuted(document_, tool_name, /*tool_id=*/std::nullopt,
                             input_arguments, invocation_id);
 
-  // The input already matched the `inputSchema` of the tool that was invoked
-  // in the first step, if it has one, so it isn't validated again here.
   ExecuteV8Tool(v8_tool_function, invocation_id,
                 /*tool_id=*/std::nullopt, tool_name, input_arguments,
-                /*input_schema_for_validation=*/nullptr, abort_controller,
-                /*is_resumed=*/true,
+                abort_controller, /*is_resumed=*/true,
                 ToJSONResultCallback(blink::BindOnce(
                     [](ResumeScriptToolCallback callback,
                        base::expected<String, ScriptToolError> result) {
@@ -2095,11 +2057,11 @@ ScriptPromise<IDLResolvedType> ModelContext::ExecuteRemoteTool(
       return EmptyPromise();
     }
   } else {
-    input_arguments = StringifyAndValidateInputIsJSONObject(
-        script_state, PassThroughException(isolate), input_object,
-        "input object");
+    input_arguments =
+        ValidateAndStringifyValue(script_state, PassThroughException(isolate),
+                                  input_object, "input object");
     if (!input_arguments) {
-      // Exception already thrown by `StringifyAndValidateInputIsJSONObject()`.
+      // Exception already thrown by `ValidateAndStringifyValue()`.
       return EmptyPromise();
     }
   }
@@ -2459,7 +2421,6 @@ void ToolData::Trace(Visitor* visitor) const {
   visitor->Trace(declarative_tool_);
   visitor->Trace(source_location_);
   visitor->Trace(abort_algorithm_handle_);
-  visitor->Trace(input_schema_for_validation_);
 }
 
 bool ToolData::RefreshDeclarativeInputSchema() {
