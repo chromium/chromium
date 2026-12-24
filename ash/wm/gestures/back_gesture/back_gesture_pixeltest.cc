@@ -3,16 +3,11 @@
 // found in the LICENSE file.
 
 #include <memory>
-#include <optional>
-#include <string>
-#include <tuple>
 
-#include "ash/style/dark_light_mode_controller_impl.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_util.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "ash/wm/gestures/back_gesture/back_gesture_affordance.h"
 #include "ash/wm/gestures/back_gesture/back_gesture_contextual_nudge.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller_test_api.h"
@@ -31,38 +26,13 @@
 namespace ash {
 namespace {
 
-class BackGesturePixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface<
-          std::tuple</*enable_dark_mode=*/bool, /*enable_system_blur=*/bool>> {
+class BackGesturePixelTest : public AshPixelTestBase {
  public:
-  BackGesturePixelTest() = default;
-  BackGesturePixelTest(const BackGesturePixelTest&) = delete;
-  BackGesturePixelTest& operator=(const BackGesturePixelTest&) = delete;
-  ~BackGesturePixelTest() override = default;
-
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = IsSystemBlurEnabled();
-    return init_params;
-  }
-
+  // AshPixelTestBase:
   void SetUp() override {
-    AshTestBase::SetUp();
-    DarkLightModeControllerImpl::Get()->SetDarkModeEnabledForTest(
-        IsDarkModeEnabled());
+    AshPixelTestBase::SetUp();
     TabletModeControllerTestApi().EnterTabletMode();
   }
-
-  std::string GenerateScreenshotName(const std::string& title) override {
-    return pixel_test_helper()->GenerateScreenshotName(
-        title + (IsDarkModeEnabled() ? "_dark_mode" : "_light_mode"));
-  }
-
-  bool IsDarkModeEnabled() const { return std::get<0>(GetParam()); }
-  bool IsSystemBlurEnabled() const { return std::get<1>(GetParam()); }
 
   std::unique_ptr<aura::Window> CreateBackgroundWindow() {
     std::unique_ptr<aura::Window> window = CreateWindowWithAppType(
@@ -72,11 +42,8 @@ class BackGesturePixelTest
   }
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    BackGesturePixelTest,
-    testing::Combine(/*enable_dark_mode=*/testing::Bool(),
-                     /*enable_system_blur=*/testing::Bool()));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(BackGesturePixelTest,
+                                   pixel_test::DefaultUiVariants());
 
 // Verifies BackGestureAffordance rendered in its activated drag state over a
 // contrasting window.
@@ -89,8 +56,8 @@ TEST_P(BackGesturePixelTest, AffordanceActivated) {
   ASSERT_TRUE(affordance.IsActivated());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("back_gesture_affordance_activated"),
-      /*revision_number=*/0, background_window.get()));
+      "back_gesture_affordance_activated", /*revision_number=*/0,
+      background_window.get()));
 }
 
 // Verifies BackGestureContextualNudge positioned at its visible on-screen
@@ -109,8 +76,8 @@ TEST_P(BackGesturePixelTest, ContextualNudge) {
   contents_view->layer()->SetTransform(gfx::Transform::MakeTranslation(300, 0));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("back_gesture_contextual_nudge"),
-      /*revision_number=*/0, background_window.get()));
+      "back_gesture_contextual_nudge", /*revision_number=*/0,
+      background_window.get()));
 
   nudge.CancelAnimationOrFadeOutToHide();
 }

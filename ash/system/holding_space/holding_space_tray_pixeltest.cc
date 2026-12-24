@@ -4,8 +4,6 @@
 
 #include <memory>
 #include <optional>
-#include <string>
-#include <tuple>
 #include <utility>
 
 #include "ash/public/cpp/holding_space/holding_space_file.h"
@@ -15,15 +13,14 @@
 #include "ash/public/cpp/holding_space/holding_space_test_api.h"
 #include "ash/public/cpp/holding_space/holding_space_util.h"
 #include "ash/shelf/shelf.h"
-#include "ash/style/dark_light_mode_controller_impl.h"
 #include "ash/system/holding_space/holding_space_ash_test_base.h"
 #include "ash/system/holding_space/holding_space_tray.h"
 #include "ash/system/status_area_widget.h"
 #include "ash/system/tray/tray_bubble_view.h"
 #include "ash/test/ash_test_util.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -39,9 +36,7 @@ namespace {
 
 // Pixel tests for the Holding Space tray and bubble UI.
 class HoldingSpaceTrayPixelTest
-    : public HoldingSpaceAshTestBase,
-      public testing::WithParamInterface<
-          std::tuple</*enable_dark_mode=*/bool, /*enable_system_blur=*/bool>> {
+    : public AshPixelTestBaseT<HoldingSpaceAshTestBase> {
  public:
   HoldingSpaceTrayPixelTest() = default;
   HoldingSpaceTrayPixelTest(const HoldingSpaceTrayPixelTest&) = delete;
@@ -50,18 +45,9 @@ class HoldingSpaceTrayPixelTest
   ~HoldingSpaceTrayPixelTest() override = default;
 
   // HoldingSpaceAshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = IsSystemBlurEnabled();
-    return init_params;
-  }
-
   void SetUp() override {
     HoldingSpaceAshTestBase::SetUp();
 
-    DarkLightModeControllerImpl::Get()->SetDarkModeEnabledForTest(
-        IsDarkModeEnabled());
     MarkTimeOfFirstAdd();
     test_api_ = std::make_unique<HoldingSpaceTestApi>();
   }
@@ -70,15 +56,6 @@ class HoldingSpaceTrayPixelTest
     test_api_.reset();
     HoldingSpaceAshTestBase::TearDown();
   }
-
-  std::string GenerateScreenshotName(const std::string& title) override {
-    const std::string suffix =
-        IsDarkModeEnabled() ? "_dark_mode" : "_light_mode";
-    return pixel_test_helper()->GenerateScreenshotName(title + suffix);
-  }
-
-  bool IsDarkModeEnabled() const { return std::get<0>(GetParam()); }
-  bool IsSystemBlurEnabled() const { return std::get<1>(GetParam()); }
 
   HoldingSpaceTestApi* test_api() { return test_api_.get(); }
 
@@ -121,11 +98,8 @@ class HoldingSpaceTrayPixelTest
   std::unique_ptr<HoldingSpaceTestApi> test_api_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    HoldingSpaceTrayPixelTest,
-    testing::Combine(/*enable_dark_mode=*/testing::Bool(),
-                     /*enable_system_blur=*/testing::Bool()));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(HoldingSpaceTrayPixelTest,
+                                   pixel_test::DefaultUiVariants());
 
 // Verifies the holding space tray and both child bubbles (pinned files with
 // suggestions, and recent files with screen captures and downloads).
@@ -153,8 +127,8 @@ TEST_P(HoldingSpaceTrayPixelTest, PopulatedBubble) {
   ASSERT_TRUE(test_api()->RecentFilesBubbleShown());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("holding_space_populated_bubble"),
-      /*revision_number=*/1, tray, tray->GetBubbleView()));
+      "holding_space_populated_bubble", /*revision_number=*/0, tray,
+      tray->GetBubbleView()));
 }
 
 // Verifies the holding space tray when only the pinned files child bubble is
@@ -173,8 +147,8 @@ TEST_P(HoldingSpaceTrayPixelTest, PinnedFilesOnly) {
   ASSERT_FALSE(test_api()->RecentFilesBubbleShown());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("holding_space_pinned_files_only"),
-      /*revision_number=*/1, tray, tray->GetBubbleView()));
+      "holding_space_pinned_files_only", /*revision_number=*/0, tray,
+      tray->GetBubbleView()));
 }
 
 }  // namespace

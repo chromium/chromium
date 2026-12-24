@@ -3,9 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
-#include <optional>
 #include <string>
-#include <tuple>
 
 #include "ash/capture_mode/action_button_container_view.h"
 #include "ash/capture_mode/base_capture_mode_session.h"
@@ -28,17 +26,14 @@
 #include "ash/shelf/shelf.h"
 #include "ash/shell.h"
 #include "ash/strings/grit/ash_strings.h"
-#include "ash/style/dark_light_mode_controller_impl.h"
 #include "ash/system/notification_center/message_popup_animation_waiter.h"
 #include "ash/system/notification_center/notification_center_test_api.h"
 #include "ash/system/notification_center/notification_center_tray.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_util.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "ash/test/test_ash_web_view_factory.h"
-#include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/ui/base/app_types.h"
@@ -73,57 +68,14 @@ namespace {
 
 constexpr char kScreenCaptureNotificationId[] = "capture_mode_notification";
 
-// The types of the primary display size.
-enum class DisplayType {
-  // The display size is the default one.
-  kNormal,
-
-  // The display's height is much greater than its width.
-  kUltraHeight,
-
-  // The display's width is much greater than its height.
-  kUltraWidth,
-};
-
-// Returns the name of `type`.
-std::string GetDisplayTypeName(DisplayType type) {
-  switch (type) {
-    case DisplayType::kNormal:
-      return "normal";
-    case DisplayType::kUltraWidth:
-      return "ultra_width";
-    case DisplayType::kUltraHeight:
-      return "ultra_height";
-  }
-}
-
 }  // namespace
 
-class DisplayParameterizedCaptureModePixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface<DisplayType> {
+class DisplayParameterizedCaptureModePixelTest : public AshPixelTestBase {
  public:
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    return pixel_test::InitParams();
-  }
-
+  // AshPixelTestBase:
   void SetUp() override {
-    AshTestBase::SetUp();
+    AshPixelTestBase::SetUp();
     test_api_ = std::make_unique<NotificationCenterTestApi>();
-
-    // Change the display size depending on the test param.
-    switch (GetDisplayType()) {
-      case DisplayType::kNormal:
-        break;
-      case DisplayType::kUltraWidth:
-        UpdateDisplay("1200x600");
-        break;
-      case DisplayType::kUltraHeight:
-        UpdateDisplay("600x1200");
-        break;
-    }
 
     // Create windows so that the screenshot has more contents.
     window1_ = CreateWindowWithAppType(AppType::SYSTEM_APP,
@@ -138,12 +90,10 @@ class DisplayParameterizedCaptureModePixelTest
   void TearDown() override {
     window2_.reset();
     window1_.reset();
-    AshTestBase::TearDown();
+    AshPixelTestBase::TearDown();
   }
 
   NotificationCenterTestApi* test_api() { return test_api_.get(); }
-
-  DisplayType GetDisplayType() const { return GetParam(); }
 
  private:
   std::unique_ptr<aura::Window> window1_;
@@ -152,11 +102,12 @@ class DisplayParameterizedCaptureModePixelTest
   std::unique_ptr<NotificationCenterTestApi> test_api_;
 };
 
-INSTANTIATE_TEST_SUITE_P(DisplaySize,
-                         DisplayParameterizedCaptureModePixelTest,
-                         testing::ValuesIn({DisplayType::kNormal,
-                                            DisplayType::kUltraWidth,
-                                            DisplayType::kUltraHeight}));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(DisplayParameterizedCaptureModePixelTest,
+                                   pixel_test::VariantBuilder()
+                                       .AddVariant({})
+                                       .AddVariant({.display_spec = "1200x600"})
+                                       .AddVariant({.display_spec = "600x1200"})
+                                       .Build());
 
 TEST_P(DisplayParameterizedCaptureModePixelTest,
        ScreenCaptureNotificationPopup) {
@@ -173,9 +124,7 @@ TEST_P(DisplayParameterizedCaptureModePixelTest,
 
   // Get the notification view.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      base::StrCat({"screen_capture_popup_notification_",
-                    GetDisplayTypeName(GetDisplayType())}),
-      /*revision_number=*/11,
+      "screen_capture_popup_notification", /*revision_number=*/0,
       test_api()->GetPopupViewForId(kScreenCaptureNotificationId)));
 }
 
@@ -207,17 +156,15 @@ TEST_P(DisplayParameterizedCaptureModePixelTest,
       test_api()->GetPopupViewForId(notification_id);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      base::StrCat({"video_capture_notification_popup_",
-                    GetDisplayTypeName(GetDisplayType())}),
-      /*revision_number=*/11, notification_popup_view));
+      "video_capture_notification_popup", /*revision_number=*/0,
+      notification_popup_view));
 
   test_api()->ToggleBubble();
   auto* notification_view =
       test_api()->GetNotificationViewForId(notification_id);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      base::StrCat({"video_capture_notification_view_",
-                    GetDisplayTypeName(GetDisplayType())}),
-      /*revision_number=*/11, notification_view));
+      "video_capture_notification_view", /*revision_number=*/0,
+      notification_view));
 }
 
 namespace {
@@ -225,10 +172,7 @@ namespace {
 // Pixel tests for Capture Mode session overlays, bars, menus, action buttons,
 // search results panel, and demo tools UI across dark/light mode and system
 // blur configurations.
-class CaptureModeUiPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface<
-          std::tuple</*enable_dark_mode=*/bool, /*enable_system_blur=*/bool>> {
+class CaptureModeUiPixelTest : public AshPixelTestBase {
  public:
   CaptureModeUiPixelTest() {
     // Enable Sunfish and Game Dashboard record-game UI, while disabling
@@ -243,31 +187,14 @@ class CaptureModeUiPixelTest
   CaptureModeUiPixelTest& operator=(const CaptureModeUiPixelTest&) = delete;
   ~CaptureModeUiPixelTest() override = default;
 
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = IsSystemBlurEnabled();
-    return init_params;
-  }
-
+  // AshPixelTestBase:
   void SetUp() override {
-    AshTestBase::SetUp();
+    AshPixelTestBase::SetUp();
 
-    DarkLightModeControllerImpl::Get()->SetDarkModeEnabledForTest(
-        IsDarkModeEnabled());
     // Disable the repeating Sunfish region nudge animation so session UI stays
     // deterministic.
     CaptureModeController::Get()->DisableSunfishRegionNudgeForever();
   }
-
-  std::string GenerateScreenshotName(const std::string& title) override {
-    return pixel_test_helper()->GenerateScreenshotName(
-        title + (IsDarkModeEnabled() ? "_dark_mode" : "_light_mode"));
-  }
-
-  bool IsDarkModeEnabled() const { return std::get<0>(GetParam()); }
-  bool IsSystemBlurEnabled() const { return std::get<1>(GetParam()); }
 
   std::unique_ptr<aura::Window> CreateContrastingWindow(
       const gfx::Rect& bounds,
@@ -291,11 +218,8 @@ class CaptureModeUiPixelTest
   TestAshWebViewFactory test_web_view_factory_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    CaptureModeUiPixelTest,
-    testing::Combine(/*enable_dark_mode=*/testing::Bool(),
-                     /*enable_system_blur=*/testing::Bool()));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(CaptureModeUiPixelTest,
+                                   pixel_test::DefaultUiVariants());
 
 // Verifies region image capture UI: dimmed capture shield, region border and
 // drag handles, CaptureLabelView button, multi-button ActionButtonContainerView
@@ -328,8 +252,8 @@ TEST_P(CaptureModeUiPixelTest, RegionCaptureImage) {
   ASSERT_TRUE(test_api.GetCaptureModeBarWidget());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("capture_mode_region_image"),
-      /*revision_number=*/1, Shell::GetPrimaryRootWindow()));
+      "capture_mode_region_image", /*revision_number=*/0,
+      Shell::GetPrimaryRootWindow()));
 
   controller->Stop();
 }
@@ -356,9 +280,9 @@ TEST_P(CaptureModeUiPixelTest, RecordingTypeMenu) {
   ASSERT_TRUE(recording_type_menu_widget);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("capture_mode_recording_type_menu"),
-      /*revision_number=*/2, recording_type_menu_widget,
-      test_api.GetCaptureLabelWidget(), test_api.GetCaptureModeBarWidget()));
+      "capture_mode_recording_type_menu", /*revision_number=*/0,
+      recording_type_menu_widget, test_api.GetCaptureLabelWidget(),
+      test_api.GetCaptureModeBarWidget()));
 
   controller->Stop();
 }
@@ -379,8 +303,8 @@ TEST_P(CaptureModeUiPixelTest, WindowCapture) {
   ASSERT_TRUE(test_api.GetCaptureModeBarWidget());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("capture_mode_window"), /*revision_number=*/1,
-      window1.get(), window2.get(), test_api.GetCaptureModeBarWidget()));
+      "capture_mode_window", /*revision_number=*/0, window1.get(),
+      window2.get(), test_api.GetCaptureModeBarWidget()));
 
   controller->Stop();
 }
@@ -411,9 +335,9 @@ TEST_P(CaptureModeUiPixelTest, ActionContainerError) {
   ASSERT_TRUE(test_api.GetActionContainerErrorView());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("capture_mode_action_container_error"),
-      /*revision_number=*/1, action_container_widget,
-      test_api.GetCaptureLabelWidget(), test_api.GetCaptureModeBarWidget()));
+      "capture_mode_action_container_error", /*revision_number=*/0,
+      action_container_widget, test_api.GetCaptureLabelWidget(),
+      test_api.GetCaptureModeBarWidget()));
 
   controller->Stop();
 }
@@ -437,8 +361,7 @@ TEST_P(CaptureModeUiPixelTest, GameCaptureBar) {
   ASSERT_TRUE(test_api.GetCaptureModeBarWidget());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("capture_mode_game_bar"), /*revision_number=*/1,
-      game_window.get()));
+      "capture_mode_game_bar", /*revision_number=*/0, game_window.get()));
 
   controller->Stop();
 }
@@ -465,9 +388,8 @@ TEST_P(CaptureModeUiPixelTest, SunfishCaptureBar) {
   ASSERT_TRUE(test_api.GetCaptureLabelWidget());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("capture_mode_sunfish_bar"),
-      /*revision_number=*/1, test_api.GetCaptureModeBarWidget(),
-      test_api.GetCaptureLabelWidget()));
+      "capture_mode_sunfish_bar", /*revision_number=*/0,
+      test_api.GetCaptureModeBarWidget(), test_api.GetCaptureLabelWidget()));
 
   controller->Stop();
 }
@@ -491,8 +413,8 @@ TEST_P(CaptureModeUiPixelTest, SearchResultsPanel) {
   panel->Navigate(GURL("https://example.com"));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("capture_mode_search_results_panel"),
-      /*revision_number=*/1, background_window.get(), panel_widget.get()));
+      "capture_mode_search_results_panel", /*revision_number=*/0,
+      background_window.get(), panel_widget.get()));
 }
 
 // Verifies demo tools KeyComboView and KeyItemView rendering for modifier text
@@ -522,8 +444,8 @@ TEST_P(CaptureModeUiPixelTest, KeyComboView) {
   key_combo_widget->Show();
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("capture_mode_key_combo_view"),
-      /*revision_number=*/1, key_combo_widget.get()));
+      "capture_mode_key_combo_view", /*revision_number=*/0,
+      key_combo_widget.get()));
 }
 
 }  // namespace

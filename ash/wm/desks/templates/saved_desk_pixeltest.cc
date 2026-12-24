@@ -2,21 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <memory>
-#include <optional>
-#include <string>
-#include <tuple>
 #include <vector>
 
 #include "ash/constants/ash_features.h"
 #include "ash/public/cpp/desk_template.h"
 #include "ash/shell.h"
-#include "ash/style/dark_light_mode_controller_impl.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_helper.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "ash/wm/desks/templates/saved_desk_item_view.h"
 #include "ash/wm/desks/templates/saved_desk_library_view.h"
 #include "ash/wm/desks/templates/saved_desk_test_helper.h"
@@ -34,10 +28,7 @@
 namespace ash {
 namespace {
 
-class SavedDeskPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface<
-          std::tuple</*enable_dark_mode=*/bool, /*enable_system_blur=*/bool>> {
+class SavedDeskPixelTest : public AshPixelTestBase {
  public:
   SavedDeskPixelTest() {
     scoped_feature_list_.InitAndEnableFeature(features::kDesksTemplates);
@@ -46,28 +37,11 @@ class SavedDeskPixelTest
   SavedDeskPixelTest& operator=(const SavedDeskPixelTest&) = delete;
   ~SavedDeskPixelTest() override = default;
 
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = IsSystemBlurEnabled();
-    return init_params;
-  }
-
+  // AshPixelTestBase:
   void SetUp() override {
-    AshTestBase::SetUp();
-    DarkLightModeControllerImpl::Get()->SetDarkModeEnabledForTest(
-        IsDarkModeEnabled());
+    AshPixelTestBase::SetUp();
     ash_test_helper()->saved_desk_test_helper()->WaitForDeskModels();
   }
-
-  std::string GenerateScreenshotName(const std::string& title) override {
-    return pixel_test_helper()->GenerateScreenshotName(
-        title + (IsDarkModeEnabled() ? "_dark_mode" : "_light_mode"));
-  }
-
-  bool IsDarkModeEnabled() const { return std::get<0>(GetParam()); }
-  bool IsSystemBlurEnabled() const { return std::get<1>(GetParam()); }
 
   views::Widget* OpenSavedDeskLibrary() {
     base::Time created_time;
@@ -102,11 +76,8 @@ class SavedDeskPixelTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    SavedDeskPixelTest,
-    testing::Combine(/*enable_dark_mode=*/testing::Bool(),
-                     /*enable_system_blur=*/testing::Bool()));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(SavedDeskPixelTest,
+                                   pixel_test::DefaultUiVariants());
 
 // Verifies SavedDeskItemView cards in the saved desk library grid (rounded
 // background, drop shadow, title, timestamp, and icons) across light/dark mode
@@ -121,8 +92,7 @@ TEST_P(SavedDeskPixelTest, LibraryGrid) {
                     .size());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("saved_desk_library_grid"),
-      /*revision_number=*/1, library_widget));
+      "saved_desk_library_grid", /*revision_number=*/0, library_widget));
 }
 
 // Verifies SavedDeskItemView in its hovered state (launch and delete buttons).
@@ -138,8 +108,7 @@ TEST_P(SavedDeskPixelTest, ItemHovered) {
   GetEventGenerator()->MoveMouseTo(items[0]->GetBoundsInScreen().CenterPoint());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("saved_desk_item_hovered"),
-      /*revision_number=*/1, library_widget));
+      "saved_desk_item_hovered", /*revision_number=*/0, library_widget));
 }
 
 }  // namespace
