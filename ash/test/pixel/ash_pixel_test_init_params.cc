@@ -116,11 +116,6 @@ std::string ToParamName(const InitParams& params) {
   return base::JoinString(tokens, "_");
 }
 
-std::string ParamNameGenerator::operator()(
-    const testing::TestParamInfo<InitParams>& info) const {
-  return ToParamName(info.param);
-}
-
 void PrintTo(const InitParams& params, std::ostream* os) {
   *os << "InitParams{wallpaper="
       << (params.wallpaper_init_type == WallpaperInitType::kRegular

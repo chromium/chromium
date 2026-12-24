@@ -5261,7 +5261,6 @@ static_library("test_support") {
     "test/failing_local_time_converter.cc",
     "test/failing_local_time_converter.h",
     "test/login_info.h",
-    "test/pixel/ash_pixel_test_base.cc",
     "test/pixel/ash_pixel_test_base.h",
     "test/pixel/ash_pixel_test_helper.cc",
     "test/pixel/ash_pixel_test_helper.h",

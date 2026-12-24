@@ -4,15 +4,19 @@
 
 #include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 
+#include <optional>
 #include <string>
 #include <tuple>
 #include <vector>
 
 #include "ash/public/cpp/shelf_types.h"
 #include "ash/style/dark_light_mode_controller_impl.h"
+#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_test_base.h"
 #include "ash/test/pixel/ash_pixel_test_init_params.h"
 #include "base/i18n/rtl.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/gtest_util.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -96,6 +100,51 @@ TEST(AshPixelTestParamNameTest, SelectiveSlicesPreserveExistingBaselineNames) {
       ElementsAre("Dark_Blur", "Dark_NoBlur", "Light_Blur", "Light_NoBlur",
                   "Dark_Blur_RTL", "Dark_Blur_800x600_2x", "Dark_Blur_Tablet",
                   "Dark_Blur_LeftShelf"));
+}
+
+std::string FormatSizeToken(int size) {
+  return base::StrCat({"Size", base::NumberToString(size)});
+}
+
+TEST(AshPixelTestParamNameTest, CombinedParamNameGenerator) {
+  const auto fn_ptr_gen = ParamNameGenerator(FormatSizeToken);
+  EXPECT_EQ("Blur_Size16",
+            fn_ptr_gen(testing::TestParamInfo<std::tuple<InitParams, int>>(
+                std::tuple{InitParams{.system_blur_enabled = true}, 16}, 0)));
+
+  const auto format_bool = [](bool enabled) {
+    return enabled ? "Enabled" : "Disabled";
+  };
+  const auto bool_gen = ParamNameGenerator(format_bool);
+  EXPECT_EQ("Dark_Blur_Enabled",
+            bool_gen(testing::TestParamInfo<std::tuple<InitParams, bool>>(
+                std::tuple{InitParams{.color_mode = ColorMode::kDark,
+                                      .system_blur_enabled = true},
+                           true},
+                0)));
+
+  const auto multi_gen = ParamNameGenerator([](int size, bool active) {
+    return base::StrCat(
+        {"Size", base::NumberToString(size), active ? "_Active" : "_Inactive"});
+  });
+  EXPECT_EQ(
+      "NoBlur_Size32_Active",
+      multi_gen(testing::TestParamInfo<std::tuple<InitParams, int, bool>>(
+          std::tuple{InitParams{.system_blur_enabled = false}, 32, true}, 0)));
+
+  const auto empty_gen = ParamNameGenerator([](bool) { return ""; });
+  EXPECT_EQ(
+      "Blur",
+      empty_gen(testing::TestParamInfo<std::tuple<InitParams, bool>>(
+          std::tuple{InitParams{.system_blur_enabled = true}, false}, 0)));
+
+  const auto leading_underscore_gen =
+      ParamNameGenerator([](bool) { return "_Custom"; });
+  EXPECT_EQ(
+      "Blur_Custom",
+      leading_underscore_gen(
+          testing::TestParamInfo<std::tuple<InitParams, bool>>(
+              std::tuple{InitParams{.system_blur_enabled = true}, false}, 0)));
 }
 
 TEST(AshPixelTestVariantBuilderTest, EmptyBuilderReturnsEmpty) {
@@ -230,18 +279,17 @@ TEST(AshPixelTestVariantBuilderDeathTest,
 
 using AshPixelTestBaseSmokeTest = AshPixelTestBase;
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     AshPixelTestBaseSmokeTest,
-    testing::ValuesIn(VariantBuilder::DefaultUiVariants()
-                          .AddVariant({.color_mode = ColorMode::kDark,
-                                       .system_blur_enabled = true,
-                                       .under_rtl = true})
-                          .Build()),
-    ParamNameGenerator());
+    VariantBuilder::DefaultUiVariants()
+        .AddVariant({.color_mode = ColorMode::kDark,
+                     .system_blur_enabled = true,
+                     .under_rtl = true})
+        .Build());
 
 TEST_P(AshPixelTestBaseSmokeTest, AppliesConfiguredVariantAndGeneratesName) {
   const InitParams& params = GetParam();
+  EXPECT_EQ(params, GetPixelTestInitParams());
   const testing::TestInfo* info =
       testing::UnitTest::GetInstance()->current_test_info();
   ASSERT_TRUE(info);
@@ -254,6 +302,102 @@ TEST_P(AshPixelTestBaseSmokeTest, AppliesConfiguredVariantAndGeneratesName) {
   EXPECT_EQ(params.system_blur_enabled.value_or(true),
             chromeos::features::IsSystemBlurEnabled());
   EXPECT_EQ(params.under_rtl.value_or(false), base::i18n::IsRTL());
+}
+
+class AshPixelTestWithParamsSmokeTest
+    : public AshPixelTestWithParamsBase<bool> {
+ public:
+  void SetUp() override { AshPixelTestWithParamsBase::SetUp(); }
+};
+
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
+    AshPixelTestWithParamsSmokeTest,
+    pixel_test::CombineVariants(VariantBuilder().WithSystemBlur().Build(),
+                                testing::Bool()),
+    [](bool enabled) { return enabled ? "Enabled" : "Disabled"; });
+
+TEST_P(AshPixelTestWithParamsSmokeTest,
+       AppliesVariantAndGeneratesCombinedName) {
+  const InitParams& params = GetPixelTestInitParams();
+  const bool enabled = GetExtraParam();
+  EXPECT_EQ(enabled, GetExtraParam<0>());
+  EXPECT_EQ(enabled, GetExtraParam<bool>());
+  const testing::TestInfo* info =
+      testing::UnitTest::GetInstance()->current_test_info();
+  ASSERT_TRUE(info);
+  EXPECT_THAT(info->name(),
+              EndsWith(base::StrCat({"/", ToParamName(params),
+                                     enabled ? "_Enabled" : "_Disabled"})));
+  EXPECT_EQ(params.system_blur_enabled.value_or(true),
+            chromeos::features::IsSystemBlurEnabled());
+}
+
+using AshPixelTestWithMultiParamsSmokeTest =
+    AshPixelTestWithParamsBase<int, bool>;
+
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
+    AshPixelTestWithMultiParamsSmokeTest,
+    pixel_test::CombineVariants(VariantBuilder().WithSystemBlur({true}).Build(),
+                                testing::Values(16, 32),
+                                testing::Bool()),
+    [](int size, bool active) {
+      return base::StrCat({"Size", base::NumberToString(size),
+                           active ? "_Active" : "_Inactive"});
+    });
+
+TEST_P(AshPixelTestWithMultiParamsSmokeTest, UnpacksMultipleExtraParams) {
+  const auto [size, active] = GetExtraParams();
+  EXPECT_EQ(size, GetExtraParam<0>());
+  EXPECT_EQ(active, GetExtraParam<1>());
+  EXPECT_EQ(size, GetExtraParam<int>());
+  EXPECT_EQ(active, GetExtraParam<bool>());
+  EXPECT_EQ(std::get<0>(GetParam()), GetPixelTestInitParams());
+  EXPECT_TRUE(chromeos::features::IsSystemBlurEnabled());
+}
+
+class CustomAshTestBaseForPixelTest : public AshTestBase {
+ public:
+  CustomAshTestBaseForPixelTest() = default;
+  explicit CustomAshTestBaseForPixelTest(int custom_value)
+      : custom_value_(custom_value) {}
+
+  int custom_value() const { return custom_value_; }
+
+ private:
+  const int custom_value_ = 0;
+};
+
+using AshPixelTestCustomBaseSmokeTest =
+    AshPixelTestBaseT<CustomAshTestBaseForPixelTest>;
+
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(AshPixelTestCustomBaseSmokeTest,
+                                   VariantBuilder().WithSystemBlur().Build());
+
+TEST_P(AshPixelTestCustomBaseSmokeTest, SupportsCustomBaseWithoutExtraParams) {
+  EXPECT_EQ(0, custom_value());
+  EXPECT_EQ(GetParam(), GetPixelTestInitParams());
+  EXPECT_EQ(GetPixelTestInitParams().system_blur_enabled.value_or(true),
+            chromeos::features::IsSystemBlurEnabled());
+}
+
+class AshPixelTestCustomBaseWithParamsSmokeTest
+    : public AshPixelTestBaseT<CustomAshTestBaseForPixelTest, int> {
+ public:
+  AshPixelTestCustomBaseWithParamsSmokeTest()
+      : AshPixelTestBaseT(GetExtraParam()) {}
+};
+
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
+    AshPixelTestCustomBaseWithParamsSmokeTest,
+    pixel_test::CombineVariants(
+        VariantBuilder().WithSystemBlur({false}).Build(),
+        testing::Values(42, 99)),
+    FormatSizeToken);
+
+TEST_P(AshPixelTestCustomBaseWithParamsSmokeTest,
+       ForwardsExtraParamToCustomBaseConstructor) {
+  EXPECT_EQ(GetExtraParam(), custom_value());
+  EXPECT_FALSE(chromeos::features::IsSystemBlurEnabled());
 }
 
 }  // namespace

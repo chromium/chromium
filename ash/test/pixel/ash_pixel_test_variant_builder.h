@@ -7,11 +7,13 @@
 
 #include <initializer_list>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "ash/public/cpp/shelf_types.h"
 #include "ash/test/pixel/ash_pixel_test_init_params.h"
 #include "base/location.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash::pixel_test {
 
@@ -82,6 +84,44 @@ class VariantBuilder {
 // {Dark, Light} x {Blur, NoBlur}.
 std::vector<InitParams> DefaultUiVariants();
 
+// Combines `variants` with one or more GTest parameter generators for suites
+// parameterized by `std::tuple<InitParams, ExtraArgs...>`.
+template <typename... Generators>
+auto CombineVariants(std::vector<InitParams> variants,
+                     Generators&&... extra_generators) {
+  return ::testing::Combine(::testing::ValuesIn(std::move(variants)),
+                            std::forward<Generators>(extra_generators)...);
+}
+
 }  // namespace ash::pixel_test
+
+// Instantiates a parameterized Ash pixel test suite whose param type is
+// `ash::pixel_test::InitParams`, using `All` as the instantiation prefix and
+// `ash::pixel_test::ParamNameGenerator()` for index-free baseline naming.
+//
+// Example:
+//   INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(MyFeaturePixelTest,
+//                                      pixel_test::DefaultUiVariants());
+#define INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(TestSuiteName, ...) \
+  INSTANTIATE_TEST_SUITE_P(All, TestSuiteName,                 \
+                           ::testing::ValuesIn(__VA_ARGS__),   \
+                           ::ash::pixel_test::ParamNameGenerator())
+
+// Instantiates a parameterized Ash pixel test suite whose param type is
+// `std::tuple<ash::pixel_test::InitParams, ExtraArgs...>`, using `All` as the
+// instantiation prefix and `ash::pixel_test::ParamNameGenerator(...)` to
+// prepend `ToParamName(init_params)` to the name returned for the extra args.
+//
+// Example:
+//   INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
+//       MyFeaturePixelTest,
+//       pixel_test::CombineVariants(
+//           pixel_test::VariantBuilder().WithSystemBlur().Build(),
+//           testing::Bool()),
+//       [](bool enabled) { return enabled ? "Enabled" : "Disabled"; });
+#define INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(TestSuiteName,        \
+                                                       combined_params, ...) \
+  INSTANTIATE_TEST_SUITE_P(All, TestSuiteName, combined_params,              \
+                           ::ash::pixel_test::ParamNameGenerator(__VA_ARGS__))
 
 #endif  // ASH_TEST_PIXEL_ASH_PIXEL_TEST_VARIANT_BUILDER_H_
