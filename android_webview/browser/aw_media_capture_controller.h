@@ -80,6 +80,8 @@ class AwMediaCaptureController : public content::WebContentsObserver {
   // no capture is active.
   std::string GetActivePageUrl() const;
 
+  base::WeakPtr<AwMediaCaptureController> GetWeakPtr();
+
   // content::WebContentsObserver:
   void DidFinishNavigation(
       content::NavigationHandle* navigation_handle) override;

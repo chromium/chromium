@@ -8,8 +8,10 @@
 #include <utility>
 
 #include "android_webview/browser/aw_browser_context.h"
+#include "android_webview/browser/aw_media_capture_controller.h"
 #include "android_webview/browser/permission/aw_permission_request.h"
 #include "android_webview/common/aw_features.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/media_capture_devices.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 
@@ -46,11 +48,13 @@ MediaAccessPermissionRequest::MediaAccessPermissionRequest(
     const content::MediaStreamRequest& request,
     content::MediaResponseCallback callback,
     AwPermissionManager& permission_manager,
-    bool can_cache_file_url_permissions)
+    bool can_cache_file_url_permissions,
+    base::WeakPtr<AwMediaCaptureController> media_capture_controller)
     : request_(request),
       callback_(std::move(callback)),
       permission_manager_(permission_manager),
-      can_cache_file_url_permissions_(can_cache_file_url_permissions) {}
+      can_cache_file_url_permissions_(can_cache_file_url_permissions),
+      media_capture_controller_(std::move(media_capture_controller)) {}
 
 MediaAccessPermissionRequest::~MediaAccessPermissionRequest() {}
 
@@ -112,6 +116,11 @@ void MediaAccessPermissionRequest::NotifyRequestResult(bool allowed) {
       !devices.audio_device.has_value() && !devices.video_device.has_value();
   if (has_no_hardware) {
     stream_devices_set.stream_devices.clear();
+  } else if (media_capture_controller_) {
+    ui = media_capture_controller_->RegisterMediaStream(
+        content::GlobalRenderFrameHostId(request_.render_process_id,
+                                         request_.render_frame_id),
+        request_.page_request_id, devices);
   }
   std::move(callback_).Run(
       stream_devices_set,

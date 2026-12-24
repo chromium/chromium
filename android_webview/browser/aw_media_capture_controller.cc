@@ -217,6 +217,11 @@ std::string AwMediaCaptureController::GetActivePageUrl() const {
   return web_contents()->GetLastCommittedURL().spec();
 }
 
+base::WeakPtr<AwMediaCaptureController> AwMediaCaptureController::GetWeakPtr() {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  return weak_ptr_factory_.GetWeakPtr();
+}
+
 void AwMediaCaptureController::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);

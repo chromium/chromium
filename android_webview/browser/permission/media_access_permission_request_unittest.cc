@@ -7,10 +7,13 @@
 #include <memory>
 
 #include "android_webview/browser/aw_context_permissions_delegate.h"
+#include "android_webview/browser/aw_media_capture_controller.h"
 #include "android_webview/browser/aw_permission_manager.h"
 #include "android_webview/common/aw_features.h"
 #include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/test/scoped_feature_list.h"
+#include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
@@ -25,11 +28,14 @@ class TestMediaAccessPermissionRequest : public MediaAccessPermissionRequest {
       const blink::MediaStreamDevices& audio_devices,
       const blink::MediaStreamDevices& video_devices,
       AwPermissionManager& aw_permission_manager_,
-      bool can_cache_file_url_permissions_)
+      bool can_cache_file_url_permissions_,
+      base::WeakPtr<AwMediaCaptureController> media_capture_controller =
+          nullptr)
       : MediaAccessPermissionRequest(request,
                                      std::move(callback),
                                      aw_permission_manager_,
-                                     can_cache_file_url_permissions_) {
+                                     can_cache_file_url_permissions_,
+                                     std::move(media_capture_controller)) {
     audio_test_devices_ = audio_devices;
     video_test_devices_ = video_devices;
   }
@@ -55,7 +61,9 @@ class MediaAccessPermissionRequestTest : public testing::Test {
 
   std::unique_ptr<TestMediaAccessPermissionRequest> CreateRequest(
       std::string audio_id,
-      std::string video_id) {
+      std::string video_id,
+      base::WeakPtr<AwMediaCaptureController> media_capture_controller =
+          nullptr) {
     blink::MediaStreamDevices audio_devices;
     audio_devices.push_back(blink::MediaStreamDevice(
         blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE,
@@ -87,7 +95,8 @@ class MediaAccessPermissionRequestTest : public testing::Test {
         request,
         base::BindOnce(&MediaAccessPermissionRequestTest::Callback,
                        base::Unretained(this)),
-        audio_devices, video_devices, aw_permission_manager_, false);
+        audio_devices, video_devices, aw_permission_manager_, false,
+        std::move(media_capture_controller));
     return permission_request;
   }
 
@@ -97,6 +106,7 @@ class MediaAccessPermissionRequestTest : public testing::Test {
   std::string first_video_device_id_;
   blink::MediaStreamDevices devices_;
   blink::mojom::MediaStreamRequestResult result_;
+  std::unique_ptr<content::MediaStreamUI> ui_;
   MockContextPermissionDelegate mock_permission_delegate_;
   AwPermissionManager aw_permission_manager_{mock_permission_delegate_};
   base::test::ScopedFeatureList feature_list_;
@@ -107,6 +117,7 @@ class MediaAccessPermissionRequestTest : public testing::Test {
                 std::unique_ptr<content::MediaStreamUI> ui) {
     devices_ = blink::ToMediaStreamDevicesList(stream_devices_set);
     result_ = result;
+    ui_ = std::move(ui);
   }
 };
 
@@ -180,6 +191,17 @@ TEST_F(MediaAccessPermissionRequestTest,
       aw_permission_manager_.ShouldShowEnumerateDevicesAudioLabels(origin));
   EXPECT_TRUE(
       aw_permission_manager_.ShouldShowEnumerateDevicesVideoLabels(origin));
+}
+
+TEST_F(MediaAccessPermissionRequestTest, TestGrantReturnsMediaStreamUI) {
+  content::BrowserTaskEnvironment task_environment;
+  AwMediaCaptureController controller(/*web_contents=*/nullptr);
+  std::unique_ptr<TestMediaAccessPermissionRequest> request = CreateRequest(
+      audio_device_id_, video_device_id_, controller.GetWeakPtr());
+  request->NotifyRequestResult(true);
+  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::OK, result_);
+  EXPECT_NE(nullptr, ui_);
+  ui_.reset();
 }
 
 }  // namespace android_webview

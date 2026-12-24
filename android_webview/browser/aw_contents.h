@@ -59,6 +59,7 @@ struct ManageAccountsParams;
 namespace android_webview {
 
 class AwContentsClientBridge;
+class AwMediaCaptureController;
 class AwPdfExporter;
 class AwPicture;
 class AwWebContentsDelegate;
@@ -292,6 +293,10 @@ class AwContents : public FindHelper::Listener,
   jni_zero::JniRawPtr<AwHeaderInterceptorStore>
   GetHeaderInterceptorStoreFromJava();
 
+  AwMediaCaptureController& media_capture_controller() {
+    return *media_capture_controller_;
+  }
+
   // Find-in-page API and related methods.
   void FindAllAsync(const std::u16string& search_string);
   void FindNext(bool forward);
@@ -428,6 +433,7 @@ class AwContents : public FindHelper::Listener,
   std::unique_ptr<AwContents> pending_contents_;
   std::unique_ptr<AwPdfExporter> pdf_exporter_;
   std::unique_ptr<PermissionRequestHandler> permission_request_handler_;
+  std::unique_ptr<AwMediaCaptureController> media_capture_controller_;
   std::unique_ptr<payments::WebPaymentsObserver> web_payments_observer_;
   std::unique_ptr<js_injection::JsCommunicationHost> js_communication_host_;
   AwHeaderInterceptorStore header_interceptor_store_;

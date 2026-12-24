@@ -10,6 +10,7 @@
 #include "android_webview/browser/aw_contents.h"
 #include "android_webview/browser/aw_contents_io_thread_client.h"
 #include "android_webview/browser/aw_javascript_dialog_manager.h"
+#include "android_webview/browser/aw_media_capture_controller.h"
 #include "android_webview/browser/aw_permission_manager.h"
 #include "android_webview/browser/permission/media_access_permission_request.h"
 #include "android_webview/browser/permission/permission_request_handler.h"
@@ -401,7 +402,8 @@ void AwWebContentsDelegate::RequestMediaAccessPermission(
           request, std::move(callback),
           *AwBrowserContext::FromWebContents(web_contents)
                ->GetPermissionControllerDelegate(),
-          allow_file_access_from_file_urls));
+          allow_file_access_from_file_urls,
+          aw_contents->media_capture_controller().GetWeakPtr()));
 }
 
 bool AwWebContentsDelegate::CheckMediaAccessPermission(

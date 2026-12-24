@@ -19,6 +19,7 @@
 #include "android_webview/browser/aw_browser_permission_request_delegate.h"
 #include "android_webview/browser/aw_contents_client_bridge.h"
 #include "android_webview/browser/aw_contents_io_thread_client.h"
+#include "android_webview/browser/aw_media_capture_controller.h"
 #include "android_webview/browser/aw_navigation_ui_data.h"
 #include "android_webview/browser/aw_pdf_exporter.h"
 #include "android_webview/browser/aw_render_process.h"
@@ -344,6 +345,8 @@ AwContents::AwContents(std::unique_ptr<WebContents> web_contents)
 
   permission_request_handler_ =
       std::make_unique<PermissionRequestHandler>(this, web_contents_.get());
+  media_capture_controller_ =
+      std::make_unique<AwMediaCaptureController>(web_contents_.get());
 
   if (base::FeatureList::IsEnabled(
           payments::features::kThreeDSecureTelemetry)) {
