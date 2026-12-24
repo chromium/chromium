@@ -2281,3 +2281,68 @@ IN_PROC_BROWSER_TEST_P(OmniboxPopupParkFullPopupOnCloseBrowserTest,
       [&]() { return GetPopupContents(other_browser) == contents; }));
   EXPECT_FALSE(pool->HasParkedWebUIContentForTesting(OmniboxPopupState::kFull));
 }
+
+// Closing a window with an idle popup does not park it when another window
+// already has a hidden popup of the same kind still loading.
+IN_PROC_BROWSER_TEST_P(
+    OmniboxPopupParkFullPopupOnCloseBrowserTest,
+    ClosingWindowDoesNotParkWhenOtherHostHasHiddenLoadingPopup) {
+  BrowserWindowInterface* other_browser = CreateBrowserWithSkippedFullPopup();
+  ASSERT_TRUE(GetPoolHost(browser())->CanReleaseWebUIContents());
+  // Hold a release blocker while creating a hidden popup in `other_browser` so
+  // it starts loading a fresh WebContents instead of adopting `browser()`'s.
+  {
+    base::ScopedClosureRunner blocker = BlockRelease(browser());
+    ASSERT_TRUE(GetOrCreateFullPopupContent(other_browser));
+  }
+  content::WebContents* other_contents = GetPopupContents(other_browser);
+  ASSERT_TRUE(other_contents);
+  ASSERT_FALSE(GetPoolHost(other_browser)->IsShown());
+  ASSERT_TRUE(other_contents->IsLoading());
+  ASSERT_FALSE(GetPoolHost(other_browser)->CanReleaseWebUIContents());
+
+  OmniboxPopupWebUIPool local_pool;
+  local_pool.AddHost(GetPoolHost(browser()));
+  local_pool.AddHost(GetPoolHost(other_browser));
+  ASSERT_TRUE(GetPoolHost(browser())->CanReleaseWebUIContents());
+
+  local_pool.RemoveHost(GetPoolHost(browser()), OmniboxPopupState::kFull);
+
+  EXPECT_FALSE(
+      local_pool.HasParkedWebUIContentForTesting(OmniboxPopupState::kFull));
+  EXPECT_TRUE(GetPoolHost(browser())->GetWebUIContent());
+  local_pool.RemoveHost(GetPoolHost(other_browser), OmniboxPopupState::kFull);
+}
+
+// Closing a window with an idle popup still parks it when the other window's
+// loading popup is shown, since a shown popup stays in use by its window.
+IN_PROC_BROWSER_TEST_P(OmniboxPopupParkFullPopupOnCloseBrowserTest,
+                       ClosingWindowParksWhenOtherHostHasShownLoadingPopup) {
+  BrowserWindowInterface* other_browser = CreateBrowserWithSkippedFullPopup();
+  content::WebContents* idle_contents = GetPopupContents(browser());
+  ASSERT_TRUE(idle_contents);
+  ASSERT_TRUE(GetPoolHost(browser())->CanReleaseWebUIContents());
+  {
+    base::ScopedClosureRunner blocker = BlockRelease(browser());
+    ASSERT_TRUE(GetOrCreateFullPopupContent(other_browser));
+  }
+  GetPopupHost(other_browser)->Show();
+  content::WebContents* other_contents = GetPopupContents(other_browser);
+  ASSERT_TRUE(other_contents);
+  ASSERT_TRUE(GetPoolHost(other_browser)->IsShown());
+  ASSERT_TRUE(other_contents->IsLoading());
+  ASSERT_FALSE(GetPoolHost(other_browser)->CanReleaseWebUIContents());
+
+  OmniboxPopupWebUIPool local_pool;
+  local_pool.AddHost(GetPoolHost(browser()));
+  local_pool.AddHost(GetPoolHost(other_browser));
+  ASSERT_TRUE(GetPoolHost(browser())->CanReleaseWebUIContents());
+
+  local_pool.RemoveHost(GetPoolHost(browser()), OmniboxPopupState::kFull);
+
+  EXPECT_EQ(local_pool.GetParkedWebContentsForTesting(OmniboxPopupState::kFull),
+            idle_contents);
+  EXPECT_FALSE(GetPopupContents(browser()));
+  GetPopupHost(other_browser)->Hide();
+  local_pool.RemoveHost(GetPoolHost(other_browser), OmniboxPopupState::kFull);
+}

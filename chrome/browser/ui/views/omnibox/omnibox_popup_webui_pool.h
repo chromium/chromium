@@ -149,6 +149,9 @@ class OmniboxPopupWebUIPool : public KeyedService, public base::MemoryConsumer {
 
   // Returns whether `parked_popups_` holds a usable popup for `kind`.
   bool HasUsableParkedPopup(OmniboxPopupState kind) const;
+  // Returns whether any host of `kind` has an idle attached popup, or a
+  // non-crashed hidden attached popup that is still loading.
+  bool HasIdleOrLoadingHiddenAttachedPopup(OmniboxPopupState kind) const;
   // Stores `contents` in `parked_popups_` for `kind`, replacing any prior
   // parked entry.
   void ParkWebUIContents(

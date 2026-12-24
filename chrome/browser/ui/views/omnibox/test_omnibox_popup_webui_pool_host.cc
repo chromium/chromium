@@ -28,6 +28,10 @@ OmniboxPopupWebUIBaseContent* TestOmniboxPopupWebUIPoolHost::GetWebUIContent() {
   return nullptr;
 }
 
+bool TestOmniboxPopupWebUIPoolHost::IsShown() const {
+  return false;
+}
+
 bool TestOmniboxPopupWebUIPoolHost::CanReleaseWebUIContents() {
   return false;
 }

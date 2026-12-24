@@ -42,6 +42,9 @@ class OmniboxPopupWebUIPoolHost {
   // Returns the WebUI content view, or null if the host has none.
   virtual OmniboxPopupWebUIBaseContent* GetWebUIContent() = 0;
 
+  // Returns whether the host's popup is currently shown or mid-show.
+  virtual bool IsShown() const = 0;
+
   // Returns whether `ReleaseWebUIContents()` or
   // `ReleaseWebUIContentsForClose()` may move the popup now.
   // `OmniboxPopupWebUIPool::RemoveHost()` may call this while the host is

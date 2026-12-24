@@ -32,6 +32,7 @@ class TestOmniboxPopupWebUIPoolHost : public OmniboxPopupWebUIPoolHost {
   // OmniboxPopupWebUIPoolHost:
   OmniboxPopupState GetSharedPopupKind() const override;
   OmniboxPopupWebUIBaseContent* GetWebUIContent() override;
+  bool IsShown() const override;
   bool CanReleaseWebUIContents() override;
   std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> ReleaseWebUIContents()
       override;

@@ -248,18 +248,12 @@ void OmniboxPopupWebUIPool::RemoveHost(OmniboxPopupWebUIPoolHost* host,
     return;
   }
   if (!shutting_down && omnibox::kOmniboxWebUIPopupShareParkOnClose.Get() &&
-      host->CanReleaseWebUIContents()) {
-    const bool other_host_has_idle =
-        std::ranges::any_of(hosts_, [&](const auto& other) {
-          return other->GetSharedPopupKind() == kind &&
-                 other->CanReleaseWebUIContents();
-        });
-    if (!other_host_has_idle) {
-      if (std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents =
-              host->ReleaseWebUIContentsForClose()) {
-        ParkWebUIContents(kind, std::move(contents));
-        return;
-      }
+      host->CanReleaseWebUIContents() &&
+      !HasIdleOrLoadingHiddenAttachedPopup(kind)) {
+    if (std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents =
+            host->ReleaseWebUIContentsForClose()) {
+      ParkWebUIContents(kind, std::move(contents));
+      return;
     }
   }
   if (std::ranges::none_of(hosts_, [&](const auto& other) {
@@ -432,6 +426,26 @@ size_t OmniboxPopupWebUIPool::ClientCountForTesting() const {
 bool OmniboxPopupWebUIPool::HasUsableParkedPopup(OmniboxPopupState kind) const {
   auto it = parked_popups_.find(kind);
   return it != parked_popups_.end() && it->second->IsUsable();
+}
+
+bool OmniboxPopupWebUIPool::HasIdleOrLoadingHiddenAttachedPopup(
+    OmniboxPopupState kind) const {
+  return std::ranges::any_of(hosts_, [&](OmniboxPopupWebUIPoolHost* host) {
+    if (host->GetSharedPopupKind() != kind) {
+      return false;
+    }
+    if (host->CanReleaseWebUIContents()) {
+      return true;
+    }
+    if (host->IsShown()) {
+      return false;
+    }
+    OmniboxPopupWebUIBaseContent* content = host->GetWebUIContent();
+    content::WebContents* web_contents =
+        content ? content->GetWrappedWebContents() : nullptr;
+    return web_contents && !web_contents->IsCrashed() &&
+           web_contents->IsLoading();
+  });
 }
 
 void OmniboxPopupWebUIPool::ParkWebUIContents(
