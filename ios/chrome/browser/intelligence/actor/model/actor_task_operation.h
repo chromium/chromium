@@ -56,6 +56,10 @@ class ActorTaskOperation {
   // Returns whether a tab observation is currently in flight.
   bool IsObserving() const;
 
+  // Returns whether the action results or interrupt reply are ready to send
+  // once observation finishes.
+  virtual bool HasReplyPayload() const = 0;
+
   // Clears any completed payload held while awaiting loads or observation.
   virtual void ClearPayload() = 0;
 
@@ -82,9 +86,6 @@ class ActorTaskOperation {
 
   // Stores the completed engine results for an `Act()` operation.
   virtual void SetActResults(std::vector<ActionResult> results);
-
-  // Returns whether this is an `Act()` operation with deferred engine results.
-  virtual bool HasDeferredActResults() const;
 
   // Overwrites the last deferred `Act()` result when an implicit navigation is
   // blocked before observation starts.

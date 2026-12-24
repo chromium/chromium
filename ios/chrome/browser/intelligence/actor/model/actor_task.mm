@@ -194,6 +194,15 @@ InterventionError ToInterventionError(InterventionDelegateError error) {
   NOTREACHED();
 }
 
+// Returns the action failure reported when a controlled tab reloads to enter
+// the sustained page mode.
+ActionResult MakeReloadActionResult() {
+  return ActionResult(ToolExecutionResult(
+      mojom::ActionResultCode::kFrameWentAway,
+      /*requires_page_stabilization=*/false,
+      "The page reloaded; retry with the updated observation."));
+}
+
 // Sends `observer` the snapshot of a task taken when it registered.
 void SendRegistrationSnapshot(
     id<ActorTaskUpdatesObserver> observer,
@@ -353,19 +362,31 @@ void ActorTask::Act(std::vector<std::unique_ptr<ActorToolRequest>> actions,
     return;
   }
 
+  active_operation_ = ActorTaskOperation::ForAct(std::move(callback));
   // Held without executing the actions: the reply tells the caller the task
   // was paused once the user resumes it.
   if (state_ == ActorTaskState::kPausedByUser) {
-    active_operation_ = ActorTaskOperation::ForAct(std::move(callback));
     return;
   }
-  if (owes_pause_notice_) {
-    active_operation_ = ActorTaskOperation::ForAct(std::move(callback));
-    CompleteWithPauseNotice();
-    return;
+  switch (pending_notice_) {
+    case PendingNotice::kNone:
+      break;
+    case PendingNotice::kPause:
+      CompleteWithPauseNotice();
+      return;
+    case PendingNotice::kReload: {
+      // An empty batch already requests a new observation.
+      if (actions.empty()) {
+        break;
+      }
+      std::vector<ActionResult> results;
+      results.push_back(MakeReloadActionResult());
+      active_operation_->SetActResults(std::move(results));
+      WaitForLoadsOrObserve();
+      return;
+    }
   }
 
-  active_operation_ = ActorTaskOperation::ForAct(std::move(callback));
   if (!task_update.empty()) {
     last_task_update_ = task_update;
   }
@@ -376,8 +397,9 @@ void ActorTask::Act(std::vector<std::unique_ptr<ActorToolRequest>> actions,
                               operation_weak_ptr_factory_.GetWeakPtr()));
 }
 
-bool ActorTask::WillSkipNextActions() const {
-  return state_ == ActorTaskState::kPausedByUser || owes_pause_notice_;
+bool ActorTask::HasPendingPauseNotice() const {
+  return state_ == ActorTaskState::kPausedByUser ||
+         pending_notice_ == PendingNotice::kPause;
 }
 
 bool ActorTask::HasPendingOperation() const {
@@ -438,6 +460,42 @@ void ActorTask::RemoveControlledWebState(web::WebState* web_state) {
   ReleaseWebState(web_state);
 }
 
+void ActorTask::OnControlledWebStateReloaded(web::WebState* web_state) {
+  const bool should_ignore = IsCompleted() || HasPendingPauseNotice() ||
+                             !IsControllingWebState(web_state);
+  if (should_ignore) {
+    return;
+  }
+
+  // An interrupt can fail without returning a new observation. Keep the
+  // notice until the next observation in that case.
+  pending_notice_ = PendingNotice::kReload;
+  if (!active_operation_) {
+    return;
+  }
+
+  if (!active_operation_->HasReplyPayload()) {
+    engine_->FailActiveBatch(mojom::ActionResultCode::kFrameWentAway);
+    return;
+  }
+
+  if (active_operation_->IsObserving()) {
+    active_operation_->CancelObservation();
+    WaitForLoadsOrObserve();
+    return;
+  }
+
+  // Join an existing wait without extending its deadline. If resumption after
+  // a user decision is still queued, it will check for loads itself.
+  // TODO(crbug.com/587358758): Also cover reloads that have not yet surfaced
+  // in `IsLoading()` when deciding whether to start observation.
+  const bool join_wait =
+      !pending_loading_web_states_.empty() && web_state->IsLoading();
+  if (join_wait) {
+    pending_loading_web_states_.insert(web_state->GetUniqueIdentifier());
+  }
+}
+
 void ActorTask::Stop(ActorTaskStoppedReason stop_reason) {
   if (IsCompleted()) {
     return;
@@ -473,7 +531,7 @@ void ActorTask::Pause() {
   if (!CanBePaused()) {
     return;
   }
-  owes_pause_notice_ = true;
+  pending_notice_ = PendingNotice::kPause;
   AbortOperationWork();
   SetState(ActorTaskState::kPausedByUser);
 }
@@ -520,7 +578,7 @@ void ActorTask::Interrupt(
         base::unexpected(InterventionError::kTaskRejected));
     return;
   }
-  if (owes_pause_notice_) {
+  if (pending_notice_ == PendingNotice::kPause) {
     active_operation_ =
         ActorTaskOperation::ForInterrupt(std::move(on_response));
     CompleteWithPauseNotice();
@@ -571,7 +629,7 @@ bool ActorTask::CanBeInterrupted() const {
 
 bool ActorTask::CanObserveAct() const {
   return state_ == ActorTaskState::kActing && active_operation_ &&
-         active_operation_->HasDeferredActResults() &&
+         active_operation_->HasReplyPayload() &&
          !active_operation_->IsObserving();
 }
 
@@ -921,7 +979,7 @@ CreateActorWebStateResult ActorTask::CreateActorWebState(
     return base::unexpected(
         mojom::ActionResultCode::kExecutionEngineExistingAction);
   }
-  if (WillSkipNextActions()) {
+  if (HasPendingPauseNotice()) {
     return base::unexpected(mojom::ActionResultCode::kTaskPaused);
   }
   // No Browser means that `initiator_web_state` was closed, or that it is in
@@ -1143,10 +1201,8 @@ void ActorTask::OnToolTakeoverResolved(
 
 void ActorTask::CompleteWithPauseNotice() {
   CHECK(active_operation_);
-  CHECK(owes_pause_notice_);
-  // The reply carries an observation taken after resuming, which supersedes
-  // the pause notice.
-  owes_pause_notice_ = false;
+  CHECK_EQ(pending_notice_, PendingNotice::kPause);
+  pending_notice_ = PendingNotice::kNone;
   // Like Desktop, the reply reports the pause instead of any pre-pause results,
   // as the user may have changed the page.
   active_operation_->SetPausedPayload();
@@ -1204,6 +1260,10 @@ void ActorTask::ObserveForOperation() {
   CHECK(active_operation_);
   CHECK(!waiting_on_user_);
   CHECK(!active_operation_->IsObserving());
+
+  // An observation for either `Act()` or `Interrupt()` supersedes the page
+  // context invalidated by a reload between operations.
+  pending_notice_ = PendingNotice::kNone;
 
   // Like Desktop, the task observes the tab in `kReflecting`.
   if (state_ != ActorTaskState::kReflecting) {

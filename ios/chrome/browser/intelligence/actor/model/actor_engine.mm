@@ -466,6 +466,7 @@ void ActorEngine::Act(std::vector<std::unique_ptr<ActorToolRequest>> actions,
   completion_callback_ = std::move(callback);
   next_action_index_ = 0;
   action_results_.clear();
+  pending_batch_failure_.reset();
 
   LogActStart(GetJournal(), GetTaskId(), action_sequence_);
 
@@ -479,11 +480,9 @@ void ActorEngine::Act(std::vector<std::unique_ptr<ActorToolRequest>> actions,
 void ActorEngine::CancelOngoingAndPendingActions(
     ActorEngine::EngineResult reason) {
   weak_ptr_factory_.InvalidateWeakPtrs();
-  if (in_flight_page_action_gating_context_) {
-    in_flight_page_action_gating_context_->is_cancelled = true;
-    in_flight_page_action_gating_context_.reset();
-  }
+  CancelInFlightPageActionGating();
   deferred_finish_tool_invoke_.Reset();
+  pending_batch_failure_.reset();
   action_sequence_.clear();
 
   tool_controller_->Cancel();
@@ -514,6 +513,37 @@ void ActorEngine::FailCurrentTool(mojom::ActionResultCode reason) {
   tool_controller_->FailCurrentTool(reason);
 }
 
+void ActorEngine::FailActiveBatch(mojom::ActionResultCode reason) {
+  CHECK_NE(reason, mojom::ActionResultCode::kOk);
+  switch (state_) {
+    case State::kUnknown:
+    case State::kInit:
+    case State::kCompleted:
+    case State::kFailed:
+      return;
+    case State::kToolInvoke:
+      // A tool result already queued or held for user input wins over a batch
+      // failure. In that case only the next action, if any, should fail.
+      pending_batch_failure_ = reason;
+      if (!deferred_finish_tool_invoke_) {
+        // TODO(crbug.com/587358758): Preserve the tool's result if execution
+        // finished and `ToolController` is only waiting for page stability.
+        tool_controller_->FailCurrentTool(reason);
+      }
+      return;
+    case State::kPreExecutionChecks:
+    case State::kToolVerify:
+    case State::kUiPreInvoke:
+    case State::kUiPostInvoke:
+      break;
+  }
+
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  CancelInFlightPageActionGating();
+  tool_controller_->Cancel();
+  CompleteActions(ActionResult(ToolExecutionResult(reason)));
+}
+
 void ActorEngine::PauseOngoingActions() {
   tool_controller_->Pause();
 }
@@ -536,6 +566,13 @@ void ActorEngine::FlushDeferredFinishToolInvoke() {
   if (deferred_finish_tool_invoke_ &&
       owner_task_->GetState() == ActorTaskState::kActing) {
     std::move(deferred_finish_tool_invoke_).Run();
+  }
+}
+
+void ActorEngine::CancelInFlightPageActionGating() {
+  if (in_flight_page_action_gating_context_) {
+    in_flight_page_action_gating_context_->is_cancelled = true;
+    in_flight_page_action_gating_context_.reset();
   }
 }
 
@@ -744,6 +781,11 @@ void ActorEngine::ExecuteNextAction() {
 
   next_action_index_++;
 
+  if (pending_batch_failure_) {
+    CompleteActions(ActionResult(ToolExecutionResult(*pending_batch_failure_)));
+    return;
+  }
+
   SetState(State::kPreExecutionChecks);
   const ActorToolRequest* action =
       action_sequence_[InProgressActionIndex()].get();
@@ -815,8 +857,7 @@ void ActorEngine::FinishedUiPreInvoke(ActionResult result) {
     return;
   }
 
-  SetState(State::kToolInvoke);
-
+  SetState(State::kToolVerify);
   const ActorToolRequest* action =
       action_sequence_[InProgressActionIndex()].get();
   tool_controller_->CreateToolAndValidate(
@@ -825,6 +866,7 @@ void ActorEngine::FinishedUiPreInvoke(ActionResult result) {
 }
 
 void ActorEngine::OnToolValidationComplete(ToolExecutionResult result) {
+  SetState(State::kToolInvoke);
   if (!result.IsOk()) {
     OnToolExecutionComplete(std::move(result));
     return;
@@ -905,6 +947,7 @@ void ActorEngine::CompleteActions(ActionResult result) {
 
   SetState(success ? State::kCompleted : State::kFailed);
 
+  pending_batch_failure_.reset();
   action_sequence_.clear();
 
   if (completion_callback_) {
@@ -996,9 +1039,7 @@ void ActorEngine::OnPreExecutionContentRecheckComplete(
 }
 
 void ActorEngine::OnPreExecutionChecksComplete() {
-  // TODO(crbug.com/503072595): Add tool verification.
-  SetState(State::kToolVerify);
-
+  // TODO(crbug.com/503072595): Add tool verification before UI pre-invoke.
   UiPreInvoke();
 }
 

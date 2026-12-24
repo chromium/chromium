@@ -6,6 +6,7 @@
 #define IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_MODEL_ACTOR_ENGINE_H_
 
 #import <memory>
+#import <optional>
 #import <vector>
 
 #import "base/memory/raw_ptr.h"
@@ -76,11 +77,12 @@ class ActorEngine : public ToolDelegate {
     kInit,
     // Safety and verification checks.
     kPreExecutionChecks,
-    // Verifies the tool payload.
+    // Creates and validates the tool before execution.
     kToolVerify,
     // Invokes UI updates or prompts prior to tool execution.
     kUiPreInvoke,
-    // Executes the core logic of the tool asynchronously.
+    // Executes the tool or handles its result, including a validation error
+    // deferred while the task waits for user input.
     kToolInvoke,
     // Invokes UI updates after tool execution.
     kUiPostInvoke,
@@ -123,6 +125,12 @@ class ActorEngine : public ToolDelegate {
   // Asynchronously fails the current in-flight tool with `reason` and
   // completes the action.
   void FailCurrentTool(mojom::ActionResultCode reason);
+
+  // Stops the active batch with a non-`kOk` `reason`. Preserves execution
+  // results queued for delivery or deferred pending user input, failing the
+  // next action if any. Otherwise fails the current action, including during
+  // validation. No-op without an active batch.
+  void FailActiveBatch(mojom::ActionResultCode reason);
 
   // Pauses any ongoing actions being executed by the engine.
   void PauseOngoingActions();
@@ -214,8 +222,7 @@ class ActorEngine : public ToolDelegate {
       std::unique_ptr<origin_gating::GatingDecisionContext> context,
       origin_gating::GatingDecision decision);
 
-  // Proceeds to tool verification and UI pre-invoke after pre-execution checks
-  // pass.
+  // Proceeds to UI pre-invoke after pre-execution checks pass.
   void OnPreExecutionChecksComplete();
 
   // Completes pre-execution checks after re-evaluating protected page content
@@ -236,6 +243,10 @@ class ActorEngine : public ToolDelegate {
   // Runs `deferred_finish_tool_invoke_` if it is still pending and
   // `owner_task_` is in `kActing`.
   void FlushDeferredFinishToolInvoke();
+
+  // Marks any in-flight `kPageAction` origin-gating evaluation cancelled so it
+  // stops without querying Optimization Guide, prompting, or seeding the cache.
+  void CancelInFlightPageActionGating();
 
   // The current state of the execution engine.
   State state_;
@@ -291,8 +302,12 @@ class ActorEngine : public ToolDelegate {
   base::OnceClosure deferred_finish_tool_invoke_;
 
   // Tracks the active `kPageAction` gating context so
-  // `CancelOngoingAndPendingActions()` can cancel in-flight evaluations.
+  // `CancelInFlightPageActionGating()` can cancel in-flight evaluations.
   base::WeakPtr<PageActionGatingContext> in_flight_page_action_gating_context_;
+
+  // Failure set by `FailActiveBatch()` while a tool is in flight, reported for
+  // the next action of the batch if the tool's own result comes first.
+  std::optional<mojom::ActionResultCode> pending_batch_failure_;
 
   // Weak pointer factory.
   base::WeakPtrFactory<ActorEngine> weak_ptr_factory_{this};

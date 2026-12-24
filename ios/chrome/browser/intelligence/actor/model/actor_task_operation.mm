@@ -61,6 +61,8 @@ class ActOperation final : public ActorTaskOperation {
     CHECK(callback_);
   }
 
+  bool HasReplyPayload() const override { return results_.has_value(); }
+
   void ClearPayload() override {
     results_.reset();
     observations_.clear();
@@ -109,8 +111,6 @@ class ActOperation final : public ActorTaskOperation {
     results_ = std::move(results);
   }
 
-  bool HasDeferredActResults() const override { return results_.has_value(); }
-
   void OverrideLastActResult(mojom::ActionResultCode code) override {
     // Once observation starts, the action results and batch journal span code
     // are finalized.
@@ -145,6 +145,8 @@ class InterruptOperation final : public ActorTaskOperation {
       : callback_(std::move(callback)) {
     CHECK(callback_);
   }
+
+  bool HasReplyPayload() const override { return reply_.has_value(); }
 
   void ClearPayload() override {
     reply_.reset();
@@ -254,10 +256,6 @@ bool ActorTaskOperation::IsObserving() const {
 
 void ActorTaskOperation::SetActResults(std::vector<ActionResult> results) {
   NOTREACHED();
-}
-
-bool ActorTaskOperation::HasDeferredActResults() const {
-  return false;
 }
 
 void ActorTaskOperation::OverrideLastActResult(mojom::ActionResultCode code) {

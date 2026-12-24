@@ -164,7 +164,13 @@ class ActorTask : public web::WebStateObserver,
   //   requesting direct takeover similarly holds the reply in `kPausedByActor`
   //   until the user hands control back and replies `kTaskPaused` + a fresh
   //   observation (or the tool's fallback error if no supporting intervention
-  //   delegate is available).
+  //   delegate is available);
+  // - for a non-empty `actions` list, with a single `kFrameWentAway` result and
+  //   a fresh observation without executing the actions (once loading
+  //   controlled `WebState`s finish or the ordinary page-load timeout expires),
+  //   if a controlled `WebState` reloaded for sustained page mode since the
+  //   last observation and no pause notice applies. An empty batch consumes
+  //   the notice by requesting a new observation.
   void Act(std::vector<std::unique_ptr<ActorToolRequest>> actions,
            const std::string& task_update,
            PerformActionsCallback callback);
@@ -185,6 +191,12 @@ class ActorTask : public web::WebStateObserver,
   CreateActorWebStateResult CreateActorWebState(
       web::WebState* initiator_web_state,
       CreateActorWebStateOptions options);
+
+  // Stops stale actions and restarts any pending observation after a sustained
+  // page mode reload. Skips the next non-empty batch unless the client gets
+  // a new observation first. Ignored for completed or user-paused tasks, or
+  // if `web_state` is null or not controlled by the task.
+  void OnControlledWebStateReloaded(web::WebState* web_state);
 
   // Stops the task, cancels any pending actions or observations, and runs
   // `on_stopped`. No-op if the task is already stopped.
@@ -291,6 +303,20 @@ class ActorTask : public web::WebStateObserver,
   friend class ActorServiceTest;
   friend class ActorTaskTest;
 
+  // Why the client's last observation is stale and what the task owes it
+  // until a reply provides a fresh observation.
+  enum class PendingNotice {
+    // No pause or reload notice is due.
+    kNone,
+    // Reports `kTaskPaused` for `Act()` or `kPausedAndResumed` for
+    // `Interrupt()`. A pause supersedes a reload because both invalidate
+    // the client's view.
+    kPause,
+    // Skips the next non-empty `Act()` with `kFrameWentAway` unless another
+    // operation returns a fresh observation first.
+    kReload,
+  };
+
   // State of the task while it waits on the user (`kWaitingOnUser`, or
   // `kPausedByActor` while the user takes over).
   struct WaitingOnUser {
@@ -314,7 +340,7 @@ class ActorTask : public web::WebStateObserver,
 
   // Returns whether the next `Act()` replies `kTaskPaused` without executing
   // its actions, as the user paused the task since the last reply.
-  bool WillSkipNextActions() const;
+  bool HasPendingPauseNotice() const;
 
   // Removes a WebState from the set of controlled WebStates. No-op if the task
   // does not control `web_state`.
@@ -617,9 +643,8 @@ class ActorTask : public web::WebStateObserver,
   // Token of the active `InterruptForTool()` wait, if any.
   std::optional<uint64_t> tool_wait_id_;
 
-  // Whether the user paused the task since the last reply. The next reply then
-  // tells the caller the task was paused, as the pages may have changed.
-  bool owes_pause_notice_ = false;
+  // Notice owed until the next reply with a new observation.
+  PendingNotice pending_notice_ = PendingNotice::kNone;
 
   // Run once by `Stop()`.
   base::OnceClosure on_stopped_;
