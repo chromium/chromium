@@ -3,9 +3,6 @@
 // found in the LICENSE file.
 
 #include <memory>
-#include <optional>
-#include <string>
-#include <tuple>
 
 #include "ash/curtain/remote_maintenance_curtain_view.h"
 #include "ash/curtain/security_curtain_controller.h"
@@ -15,11 +12,9 @@
 #include "ash/public/cpp/oobe_dialog_util.h"
 #include "ash/root_window_controller.h"
 #include "ash/shell.h"
-#include "ash/style/dark_light_mode_controller_impl.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "ash/test/test_ash_web_view.h"
 #include "base/functional/bind.h"
 #include "base/time/time.h"
@@ -88,50 +83,14 @@ class FakeCurtainWebViewFactory : public AshWebViewFactory {
   }
 };
 
-class RemoteMaintenanceCurtainViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface<
-          std::tuple</*enable_dark_mode=*/bool, /*enable_system_blur=*/bool>> {
- public:
-  RemoteMaintenanceCurtainViewPixelTest() = default;
-  RemoteMaintenanceCurtainViewPixelTest(
-      const RemoteMaintenanceCurtainViewPixelTest&) = delete;
-  RemoteMaintenanceCurtainViewPixelTest& operator=(
-      const RemoteMaintenanceCurtainViewPixelTest&) = delete;
-  ~RemoteMaintenanceCurtainViewPixelTest() override = default;
-
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = IsSystemBlurEnabled();
-    return init_params;
-  }
-
-  void SetUp() override {
-    AshTestBase::SetUp();
-    DarkLightModeControllerImpl::Get()->SetDarkModeEnabledForTest(
-        IsDarkModeEnabled());
-  }
-
-  std::string GenerateScreenshotName(const std::string& title) override {
-    return pixel_test_helper()->GenerateScreenshotName(
-        title + (IsDarkModeEnabled() ? "_dark_mode" : "_light_mode"));
-  }
-
-  bool IsDarkModeEnabled() const { return std::get<0>(GetParam()); }
-  bool IsSystemBlurEnabled() const { return std::get<1>(GetParam()); }
-
+class RemoteMaintenanceCurtainViewPixelTest : public AshPixelTestBase {
  private:
   FakeOobeDialogUtil oobe_dialog_util_;
   FakeCurtainWebViewFactory web_view_factory_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    RemoteMaintenanceCurtainViewPixelTest,
-    testing::Combine(/*enable_dark_mode=*/testing::Bool(),
-                     /*enable_system_blur=*/testing::Bool()));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(RemoteMaintenanceCurtainViewPixelTest,
+                                   pixel_test::DefaultUiVariants());
 
 // Verifies RemoteMaintenanceCurtainView rendering: blurred wallpaper, centered
 // rounded curtain webview surface, and its ViewDecoration drop shadow.
@@ -155,8 +114,8 @@ TEST_P(RemoteMaintenanceCurtainViewPixelTest, DefaultCurtain) {
   ASSERT_TRUE(widget_controller);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("remote_maintenance_curtain"),
-      /*revision_number=*/0, &widget_controller->GetWidget()));
+      "remote_maintenance_curtain", /*revision_number=*/0,
+      &widget_controller->GetWidget()));
 
   controller.Disable();
 }

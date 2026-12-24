@@ -3,9 +3,6 @@
 // found in the LICENSE file.
 
 #include <memory>
-#include <optional>
-#include <string>
-#include <tuple>
 
 #include "ash/capture_mode/base_capture_mode_session.h"
 #include "ash/capture_mode/capture_mode_controller.h"
@@ -14,12 +11,10 @@
 #include "ash/capture_mode/capture_mode_settings_view.h"
 #include "ash/capture_mode/capture_mode_test_util.h"
 #include "ash/capture_mode/capture_mode_types.h"
-#include "ash/style/dark_light_mode_controller_impl.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_util.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "chromeos/ui/base/app_types.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -31,41 +26,8 @@ namespace ash {
 namespace {
 
 // Pixel tests for the Capture Mode settings menu UI.
-class CaptureModeSettingsViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface<
-          std::tuple</*enable_dark_mode=*/bool, /*enable_system_blur=*/bool>> {
+class CaptureModeSettingsViewPixelTest : public AshPixelTestBase {
  public:
-  CaptureModeSettingsViewPixelTest() = default;
-  CaptureModeSettingsViewPixelTest(const CaptureModeSettingsViewPixelTest&) =
-      delete;
-  CaptureModeSettingsViewPixelTest& operator=(
-      const CaptureModeSettingsViewPixelTest&) = delete;
-  ~CaptureModeSettingsViewPixelTest() override = default;
-
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = IsSystemBlurEnabled();
-    return init_params;
-  }
-
-  void SetUp() override {
-    AshTestBase::SetUp();
-
-    DarkLightModeControllerImpl::Get()->SetDarkModeEnabledForTest(
-        IsDarkModeEnabled());
-  }
-
-  std::string GenerateScreenshotName(const std::string& title) override {
-    return pixel_test_helper()->GenerateScreenshotName(
-        title + (IsDarkModeEnabled() ? "_dark_mode" : "_light_mode"));
-  }
-
-  bool IsDarkModeEnabled() const { return std::get<0>(GetParam()); }
-  bool IsSystemBlurEnabled() const { return std::get<1>(GetParam()); }
-
   void OpenSettingsMenu() {
     CaptureModeController* controller = StartCaptureSession(
         CaptureModeSource::kFullscreen, CaptureModeType::kVideo);
@@ -76,11 +38,8 @@ class CaptureModeSettingsViewPixelTest
   }
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    CaptureModeSettingsViewPixelTest,
-    testing::Combine(/*enable_dark_mode=*/testing::Bool(),
-                     /*enable_system_blur=*/testing::Bool()));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(CaptureModeSettingsViewPixelTest,
+                                   pixel_test::DefaultUiVariants());
 
 // Verifies the capture mode settings menu at its full preferred height above
 // the capture bar, positioned over a contrasting window/wallpaper boundary so
@@ -103,9 +62,8 @@ TEST_P(CaptureModeSettingsViewPixelTest, FullHeight) {
             settings_view->GetPreferredSize().height());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("capture_mode_settings_full_height"),
-      /*revision_number=*/1, settings_widget,
-      test_api.GetCaptureModeBarWidget()));
+      "capture_mode_settings_full_height", /*revision_number=*/0,
+      settings_widget, test_api.GetCaptureModeBarWidget()));
 
   controller->Stop();
 }
@@ -132,9 +90,8 @@ TEST_P(CaptureModeSettingsViewPixelTest, ConstrainedHeight) {
             settings_view->GetPreferredSize().height());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("capture_mode_settings_constrained_height"),
-      /*revision_number=*/1, settings_widget,
-      test_api.GetCaptureModeBarWidget()));
+      "capture_mode_settings_constrained_height", /*revision_number=*/0,
+      settings_widget, test_api.GetCaptureModeBarWidget()));
 
   controller->Stop();
 }

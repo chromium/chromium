@@ -3,17 +3,12 @@
 // found in the LICENSE file.
 
 #include <memory>
-#include <optional>
-#include <string>
-#include <tuple>
 
 #include "ash/style/combobox.h"
-#include "ash/style/dark_light_mode_controller_impl.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_util.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/strings/string_number_conversions.h"
 #include "chromeos/ui/base/app_types.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -42,44 +37,10 @@ class TestComboboxModel : public ui::ComboboxModel {
   }
 };
 
-class ComboboxPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface<
-          std::tuple</*enable_dark_mode=*/bool, /*enable_system_blur=*/bool>> {
- public:
-  ComboboxPixelTest() = default;
-  ComboboxPixelTest(const ComboboxPixelTest&) = delete;
-  ComboboxPixelTest& operator=(const ComboboxPixelTest&) = delete;
-  ~ComboboxPixelTest() override = default;
+class ComboboxPixelTest : public AshPixelTestBase {};
 
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = IsSystemBlurEnabled();
-    return init_params;
-  }
-
-  void SetUp() override {
-    AshTestBase::SetUp();
-    DarkLightModeControllerImpl::Get()->SetDarkModeEnabledForTest(
-        IsDarkModeEnabled());
-  }
-
-  std::string GenerateScreenshotName(const std::string& title) override {
-    return pixel_test_helper()->GenerateScreenshotName(
-        title + (IsDarkModeEnabled() ? "_dark_mode" : "_light_mode"));
-  }
-
-  bool IsDarkModeEnabled() const { return std::get<0>(GetParam()); }
-  bool IsSystemBlurEnabled() const { return std::get<1>(GetParam()); }
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    ComboboxPixelTest,
-    testing::Combine(/*enable_dark_mode=*/testing::Bool(),
-                     /*enable_system_blur=*/testing::Bool()));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(ComboboxPixelTest,
+                                   pixel_test::DefaultUiVariants());
 
 // Verifies Combobox and its open dropdown menu widget (blurred background,
 // rounded corners, highlight border, drop shadow, and selected option) over a
@@ -105,8 +66,8 @@ TEST_P(ComboboxPixelTest, DropDownMenu) {
   ASSERT_TRUE(menu_widget);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("combobox_dropdown_menu"), /*revision_number=*/1,
-      background_window.get(), widget.get(), menu_widget));
+      "combobox_dropdown_menu", /*revision_number=*/0, background_window.get(),
+      widget.get(), menu_widget));
 }
 
 }  // namespace
