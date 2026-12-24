@@ -43,23 +43,25 @@ enum ConnectivityCheckResult {
   CONNECTIVITY_CHECK_RESULT_END = 5
 };
 
-void ExecuteCallback(JavaRef<jobject> callback,
-                     ConnectivityCheckResult result) {
+void ExecuteCallback(
+    JavaRef<JConnectivityChecker_ConnectivityCheckerCallback> callback,
+    ConnectivityCheckResult result) {
   CHECK(result >= CONNECTIVITY_CHECK_RESULT_UNKNOWN);
   CHECK(result < CONNECTIVITY_CHECK_RESULT_END);
-  Java_ConnectivityChecker_executeCallback(jni_zero::AttachCurrentThread(),
-                                           callback, result);
+  ConnectivityCheckerJni::executeCallback(jni_zero::AttachCurrentThread(),
+                                          callback, result);
 }
 
 static void JNI_ConnectivityChecker_PostCallback(
-    JNIEnv* env,
-    JavaRef<jobject> j_callback,
+    JavaRef<JConnectivityChecker_ConnectivityCheckerCallback> j_callback,
     ConnectivityCheckResult result) {
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
-      base::BindOnce(&ExecuteCallback,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(j_callback),
-                     result));
+      base::BindOnce(
+          &ExecuteCallback,
+          jni_zero::ScopedJavaGlobalRef<
+              JConnectivityChecker_ConnectivityCheckerCallback>(j_callback),
+          result));
 }
 
 // A utility class for checking if the device is currently connected to the
@@ -70,7 +72,7 @@ class ConnectivityChecker {
       Profile* profile,
       const GURL& url,
       const base::TimeDelta& timeout,
-      JavaRef<jobject> java_callback,
+      JavaRef<JConnectivityChecker_ConnectivityCheckerCallback> java_callback,
       const net::NetworkTrafficAnnotationTag& traffic_annotation);
 
   // Kicks off the asynchronous connectivity check. When the request has
@@ -93,7 +95,9 @@ class ConnectivityChecker {
   const base::TimeDelta timeout_;
 
   // Holds the Java object which will get the callback with the result.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_callback_;
+  jni_zero::ScopedJavaGlobalRef<
+      JConnectivityChecker_ConnectivityCheckerCallback>
+      java_callback_;
 
   // Holds the traffic annotation that is created in Java for all the
   // connectivity checks. The same annotation is used for the Chrome network
@@ -131,7 +135,7 @@ ConnectivityChecker::ConnectivityChecker(
     Profile* profile,
     const GURL& url,
     const base::TimeDelta& timeout,
-    JavaRef<jobject> java_callback,
+    JavaRef<JConnectivityChecker_ConnectivityCheckerCallback> java_callback,
     const net::NetworkTrafficAnnotationTag& traffic_annotation)
     : shared_url_loader_factory_(profile->GetDefaultStoragePartition()
                                      ->GetURLLoaderFactoryForBrowserProcess()),
@@ -170,20 +174,19 @@ void ConnectivityChecker::OnTimeout() {
 }  // namespace
 
 static void JNI_ConnectivityChecker_CheckConnectivity(
-    JNIEnv* env,
     Profile* profile,
     const std::string& j_url,
     int64_t j_timeout_ms,
-    JavaRef<jobject> j_callback,
+    JavaRef<JConnectivityChecker_ConnectivityCheckerCallback> j_callback,
     int32_t j_network_annotation_hash_code) {
   if (!profile) {
-    JNI_ConnectivityChecker_PostCallback(env, j_callback,
+    JNI_ConnectivityChecker_PostCallback(j_callback,
                                          CONNECTIVITY_CHECK_RESULT_ERROR);
     return;
   }
   GURL url(j_url);
   if (!url.is_valid()) {
-    JNI_ConnectivityChecker_PostCallback(env, j_callback,
+    JNI_ConnectivityChecker_PostCallback(j_callback,
                                          CONNECTIVITY_CHECK_RESULT_ERROR);
     return;
   }
@@ -196,8 +199,7 @@ static void JNI_ConnectivityChecker_CheckConnectivity(
   connectivity_checker->StartAsyncCheck();
 }
 
-static bool JNI_ConnectivityChecker_IsUrlValid(JNIEnv* env,
-                                               const std::string& j_url) {
+static bool JNI_ConnectivityChecker_IsUrlValid(const std::string& j_url) {
   GURL url(j_url);
   return url.is_valid();
 }

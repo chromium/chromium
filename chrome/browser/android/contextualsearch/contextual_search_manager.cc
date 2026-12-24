@@ -4,6 +4,8 @@
 
 #include "chrome/browser/android/contextualsearch/contextual_search_manager.h"
 
+#include <jni.h>
+
 #include <memory>
 #include <set>
 
@@ -46,9 +48,9 @@ const int kHistoryDeletionWindowSeconds = 2;
 // Instances of this class are owned by the Java ContextualSearchManager.
 // Most of the work is actually done in an associated delegate to this class:
 // the ContextualSearchDelegate.
-ContextualSearchManager::ContextualSearchManager(JNIEnv* env,
-                                                 JavaRef<jobject> obj,
-                                                 Profile* profile)
+ContextualSearchManager::ContextualSearchManager(
+    JavaRef<JContextualSearchManager> obj,
+    Profile* profile)
     : profile_(profile) {
   java_manager_.Reset(obj);
   delegate_ = std::make_unique<ContextualSearchDelegateImpl>(
@@ -59,7 +61,6 @@ ContextualSearchManager::ContextualSearchManager(JNIEnv* env,
 ContextualSearchManager::~ContextualSearchManager() = default;
 
 void ContextualSearchManager::StartSearchTermResolutionRequest(
-    JNIEnv* env,
     NativeContextualSearchContext* contextual_search_context,
     JavaRef<JWebContents> j_base_web_contents) {
   WebContents* base_web_contents =
@@ -77,7 +78,6 @@ void ContextualSearchManager::StartSearchTermResolutionRequest(
 }
 
 void ContextualSearchManager::GatherSurroundingText(
-    JNIEnv* env,
     NativeContextualSearchContext* contextual_search_context,
     JavaRef<JWebContents> j_base_web_contents) {
   WebContents* base_web_contents =
@@ -94,7 +94,6 @@ void ContextualSearchManager::GatherSurroundingText(
 }
 
 void ContextualSearchManager::RemoveLastHistoryEntry(
-    JNIEnv* env,
     const std::string& search_url,
     int64_t search_start_time_ms) {
   // The deletion window is from the time a search URL was put in history, up
@@ -122,11 +121,11 @@ void ContextualSearchManager::OnSearchTermResolutionResponse(
     const ResolvedSearchTerm& resolved_search_term) {
   // Notify the Java UX of the result.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextualSearchManager_onSearchTermResolutionResponse(
-      env, java_manager_, resolved_search_term.is_invalid,
-      resolved_search_term.response_code, resolved_search_term.search_term,
-      resolved_search_term.display_text, resolved_search_term.alternate_term,
-      resolved_search_term.mid, resolved_search_term.prevent_preload,
+  java_manager_->onSearchTermResolutionResponse(
+      env, resolved_search_term.is_invalid, resolved_search_term.response_code,
+      resolved_search_term.search_term, resolved_search_term.display_text,
+      resolved_search_term.alternate_term, resolved_search_term.mid,
+      resolved_search_term.prevent_preload,
       resolved_search_term.selection_start_adjust,
       resolved_search_term.selection_end_adjust,
       resolved_search_term.context_language, resolved_search_term.thumbnail_url,
@@ -144,19 +143,17 @@ void ContextualSearchManager::OnTextSurroundingSelectionAvailable(
     size_t start_offset,
     size_t end_offset) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextualSearchManager_onTextSurroundingSelectionAvailable(
-      env, java_manager_, encoding, surrounding_text, start_offset, end_offset);
+  java_manager_->onTextSurroundingSelectionAvailable(
+      env, encoding, surrounding_text, start_offset, end_offset);
 }
 
 static jni_zero::JniUniquePtr<ContextualSearchManager>
-JNI_ContextualSearchManager_Init(JNIEnv* env,
-                                 JavaRef<jobject> obj,
+JNI_ContextualSearchManager_Init(JavaRef<JContextualSearchManager> obj,
                                  Profile* profile) {
-  return jni_zero::MakeUnique<ContextualSearchManager>(env, obj, profile);
+  return jni_zero::MakeUnique<ContextualSearchManager>(obj, profile);
 }
 
 static bool JNI_ContextualSearchPolicy_IsContextualSearchResolutionUrlValid(
-    JNIEnv* env,
     Profile* profile) {
   // Attempt to resolve a (empty) query. Return whether resulting URL is
   // navigable.

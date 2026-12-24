@@ -19,8 +19,8 @@ void WebappRegistry::UnregisterWebappsForUrls(
   // |filter_bridge| is destroyed from its Java counterpart.
   UrlFilterBridge* filter_bridge = new UrlFilterBridge(url_filter);
 
-  Java_WebappRegistry_unregisterWebappsForUrls(jni_zero::AttachCurrentThread(),
-                                               filter_bridge->j_bridge());
+  WebappRegistryJni::unregisterWebappsForUrls(jni_zero::AttachCurrentThread(),
+                                              filter_bridge->j_bridge());
 }
 
 void WebappRegistry::ClearWebappHistoryForUrls(
@@ -28,8 +28,8 @@ void WebappRegistry::ClearWebappHistoryForUrls(
   // |filter_bridge| is destroyed from its Java counterpart.
   UrlFilterBridge* filter_bridge = new UrlFilterBridge(url_filter);
 
-  Java_WebappRegistry_clearWebappHistoryForUrls(jni_zero::AttachCurrentThread(),
-                                                filter_bridge->j_bridge());
+  WebappRegistryJni::clearWebappHistoryForUrls(jni_zero::AttachCurrentThread(),
+                                               filter_bridge->j_bridge());
 }
 
 std::vector<std::string> WebappRegistry::GetOriginsWithWebApk() {

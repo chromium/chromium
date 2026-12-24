@@ -4,15 +4,13 @@
 
 #include "chrome/browser/android/mojo/chrome_interface_registrar_android.h"
 
-#include <jni.h>
-
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/ChromeInterfaceRegistrar_jni.h"
 
 void RegisterChromeJavaMojoInterfaces() {
-  Java_ChromeInterfaceRegistrar_registerMojoInterfaces(
+  ChromeInterfaceRegistrarJni::registerMojoInterfaces(
       jni_zero::AttachCurrentThread());
 }
 

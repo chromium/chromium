@@ -53,7 +53,7 @@ class MediaCaptureDevicesDispatcherObserverAndroid
   void OnIsCapturingTabChanged(content::WebContents* web_contents,
                                bool is_capturing_tab) override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_MediaCaptureDevicesDispatcherAndroid_onIsCapturingTabChanged(
+    MediaCaptureDevicesDispatcherAndroidJni::onIsCapturingTabChanged(
         env, web_contents, is_capturing_tab);
   }
 };
@@ -182,7 +182,7 @@ void NotifyStopped(content::WebContents* web_contents) {
       !indicator->IsCapturingDisplay(web_contents)) {
     return;
   }
-  Java_MediaCaptureDevicesDispatcherAndroid_notifyStopped(
+  MediaCaptureDevicesDispatcherAndroidJni::notifyStopped(
       jni_zero::AttachCurrentThread(), web_contents);
 }
 

@@ -25,21 +25,21 @@ namespace android {
 
 static void JNI_ScreenshotTask_SnapshotCallback(
     JNIEnv* env,
-    JavaRef<jobject> callback,
+    JavaRef<JScreenshotTask> callback,
     scoped_refptr<base::RefCountedMemory> png_data) {
   if (png_data.get()) {
     size_t size = png_data->size();
     auto jbytes = jni_zero::AdoptRef(env, env->NewByteArray(size));
     env->SetByteArrayRegion(jbytes.obj(), 0, size, (int8_t*)png_data->front());
-    Java_ScreenshotTask_onBytesReceived(env, callback, jbytes);
+    callback->onBytesReceived(env, jbytes);
   } else {
-    Java_ScreenshotTask_onBytesReceived(env, callback, nullptr);
+    callback->onBytesReceived(env, /*pngBytes=*/nullptr);
   }
 }
 
 static void JNI_ScreenshotTask_GrabWindowSnapshotAsync(
     JNIEnv* env,
-    JavaRef<jobject> jcallback,
+    JavaRef<JScreenshotTask> jcallback,
     ui::WindowAndroid* window_android,
     int32_t window_width,
     int32_t window_height) {
@@ -47,7 +47,7 @@ static void JNI_ScreenshotTask_GrabWindowSnapshotAsync(
   ui::GrabWindowSnapshotAsPNG(
       window_android, window_bounds,
       base::BindOnce(&JNI_ScreenshotTask_SnapshotCallback, env,
-                     ScopedJavaGlobalRef<jobject>(env, jcallback)));
+                     ScopedJavaGlobalRef<JScreenshotTask>(env, jcallback)));
 }
 
 }  // namespace android

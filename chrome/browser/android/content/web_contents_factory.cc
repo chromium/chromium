@@ -17,8 +17,8 @@
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
-static ScopedJavaLocalRef<jobject> JNI_WebContentsFactory_CreateWebContents(
-    JNIEnv* env,
+static ScopedJavaLocalRef<JWebContents>
+JNI_WebContentsFactory_CreateWebContents(
     Profile* profile,
     bool initially_hidden,
     bool initialize_renderer,
@@ -40,9 +40,8 @@ static ScopedJavaLocalRef<jobject> JNI_WebContentsFactory_CreateWebContents(
   return content::WebContents::Create(params).release()->GetJavaWebContents();
 }
 
-static ScopedJavaLocalRef<jobject>
+static ScopedJavaLocalRef<JWebContents>
 JNI_WebContentsFactory_CreateWebContentsWithSeparateStoragePartitionForExperiment(
-    JNIEnv* env,
     Profile* profile,
     JavaRef<jthrowable> j_creator_location) {
   auto partition_config = content::StoragePartitionConfig::Create(

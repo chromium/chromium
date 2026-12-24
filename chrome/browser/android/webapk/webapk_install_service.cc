@@ -152,7 +152,7 @@ void WebApkInstallService::HandleFinishInstallNotificationsAndMaybeLaunch(
                                   result);
   } else {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_WebApkInstallService_cancelNotification(env, notification_id.spec());
+    WebApkInstallServiceJni::cancelNotification(env, notification_id.spec());
   }
 }
 
@@ -164,10 +164,10 @@ void WebApkInstallService::ShowInstallInProgressNotification(
     const SkBitmap& primary_icon,
     bool is_primary_icon_maskable) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_primary_icon =
+  jni_zero::ScopedJavaLocalRef<JBitmap> java_primary_icon =
       !primary_icon.isNull() ? gfx::ConvertToJavaBitmap(primary_icon) : nullptr;
 
-  Java_WebApkInstallService_showInstallInProgressNotification(
+  WebApkInstallServiceJni::showInstallInProgressNotification(
       env, notification_id.spec(), short_name, url.spec(), java_primary_icon,
       is_primary_icon_maskable);
 }
@@ -183,16 +183,16 @@ void WebApkInstallService::ShowInstalledNotificationAndMaybeLaunch(
     bool is_primary_icon_maskable,
     const std::string& webapk_package_name) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_primary_icon =
+  jni_zero::ScopedJavaLocalRef<JBitmap> java_primary_icon =
       !primary_icon.isNull() ? gfx::ConvertToJavaBitmap(primary_icon) : nullptr;
 
   // Resolve Java Tab directly from WebContents pointer
   TabAndroid* tab =
       web_contents ? TabAndroid::FromWebContents(web_contents) : nullptr;
-  jni_zero::ScopedJavaLocalRef<jobject> java_tab =
+  jni_zero::ScopedJavaLocalRef<JTab> java_tab =
       tab ? tab->GetJavaObject() : nullptr;
 
-  Java_WebApkInstallService_showInstalledNotificationAndMaybeLaunch(
+  WebApkInstallServiceJni::showInstalledNotificationAndMaybeLaunch(
       env, java_tab, webapk_package_name, notification_id.spec(), short_name,
       url.spec(), scope.spec(), java_primary_icon, is_primary_icon_maskable);
 }
@@ -206,10 +206,10 @@ void WebApkInstallService::ShowInstallFailedNotification(
     bool is_primary_icon_maskable,
     webapps::WebApkInstallResult result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_primary_icon =
+  jni_zero::ScopedJavaLocalRef<JBitmap> java_primary_icon =
       !primary_icon.isNull() ? gfx::ConvertToJavaBitmap(primary_icon) : nullptr;
 
-  Java_WebApkInstallService_showInstallFailedNotification(
+  WebApkInstallServiceJni::showInstallFailedNotification(
       env, notification_id.spec(), short_name, url.spec(), java_primary_icon,
       is_primary_icon_maskable, static_cast<int>(result));
 }

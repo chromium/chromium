@@ -25,9 +25,9 @@ source_set("webapk_sources") {
   ]
   public_deps = [
     "//base",
+    "//chrome/android:chrome_jni_headers",
     "//components/keyed_service/core",
     "//components/webapps/browser",
-    "//content/public/android:content_public_browser_jni",
     "//skia",
     "//url",
   ]

@@ -6,12 +6,10 @@ if (is_android) {
   source_set("webapks") {
     sources = [
       "webapks_handler.cc",
+      "webapks_handler.h",
       "webapks_ui.cc",
     ]
-    public = [
-      "webapks_handler.h",
-      "webapks_ui.h",
-    ]
+    public = [ "webapks_ui.h" ]
     public_deps = [
       "//chrome/common",
       "//content/public/browser",

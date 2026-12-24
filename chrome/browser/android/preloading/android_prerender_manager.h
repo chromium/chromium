@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_ANDROID_PRELOADING_ANDROID_PRERENDER_MANAGER_H_
 #define CHROME_BROWSER_ANDROID_PRELOADING_ANDROID_PRERENDER_MANAGER_H_
 
-#include <jni.h>
-
 #include "chrome/browser/preloading/new_tab_page_preload/new_tab_page_preload_pipeline_manager.h"
 #include "chrome/browser/preloading/prerender/prerender_manager.h"
 #include "url/android/gurl_android.h"
@@ -24,11 +22,9 @@ class AndroidPrerenderManager {
   AndroidPrerenderManager(const AndroidPrerenderManager&) = delete;
   AndroidPrerenderManager& operator=(const AndroidPrerenderManager&) = delete;
 
-  static void StartPrerendering(JNIEnv* env,
-                                const GURL& prerender_url,
-                                TabAndroid* tab);
+  static void StartPrerendering(const GURL& prerender_url, TabAndroid* tab);
 
-  static void StopPrerendering(JNIEnv* env, TabAndroid* tab);
+  static void StopPrerendering(TabAndroid* tab);
 
   static void StartPrewarm(content::WebContents* web_contents);
 

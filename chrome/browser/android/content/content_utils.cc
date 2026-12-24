@@ -13,12 +13,11 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/android/content/jni_headers/ContentUtils_jni.h"
 
-static std::string JNI_ContentUtils_GetBrowserUserAgent(JNIEnv* env) {
+static std::string JNI_ContentUtils_GetBrowserUserAgent() {
   return embedder_support::GetUserAgent();
 }
 
 static void JNI_ContentUtils_SetUserAgentOverride(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents,
     bool j_override_in_new_tabs) {
   constexpr char kLinuxInfoStr[] = "X11; Linux x86_64";

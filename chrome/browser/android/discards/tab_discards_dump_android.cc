@@ -335,7 +335,7 @@ std::string DumpTabDiscardsInfo(Graph* graph) {
   return output;
 }
 
-static std::string JNI_TabDiscardState_GetTabDiscardsDump(JNIEnv* env) {
+static std::string JNI_TabDiscardState_GetTabDiscardsDump() {
   if (!PerformanceManager::IsAvailable()) {
     return "PerformanceManager not available.\n";
   }

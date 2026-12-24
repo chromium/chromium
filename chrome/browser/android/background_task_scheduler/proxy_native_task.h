@@ -5,8 +5,9 @@
 #ifndef CHROME_BROWSER_ANDROID_BACKGROUND_TASK_SCHEDULER_PROXY_NATIVE_TASK_H_
 #define CHROME_BROWSER_ANDROID_BACKGROUND_TASK_SCHEDULER_PROXY_NATIVE_TASK_H_
 
+#include <memory>
+
 #include "components/background_task_scheduler/background_task.h"
-#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 class ProfileKey;
@@ -24,15 +25,13 @@ class ProxyNativeTask {
 
   ~ProxyNativeTask();
 
-  void StartBackgroundTaskInReducedMode(JNIEnv* env, ProfileKey* key);
+  void StartBackgroundTaskInReducedMode(ProfileKey* key);
 
-  void StartBackgroundTaskWithFullBrowser(JNIEnv* env,
-                                          Profile* profile);
+  void StartBackgroundTaskWithFullBrowser(Profile* profile);
 
-  void OnFullBrowserLoaded(JNIEnv* env,
-                           Profile* profile);
+  void OnFullBrowserLoaded(Profile* profile);
 
-  bool StopBackgroundTask(JNIEnv* env);
+  bool StopBackgroundTask();
 
  private:
   std::unique_ptr<background_task::BackgroundTask> background_task_;

@@ -26,7 +26,6 @@ namespace metrics {
 enum class HomeScreenLaunchType { STANDALONE = 0, SHORTCUT = 1, COUNT = 2 };
 
 static void JNI_LaunchMetrics_RecordLaunch(
-    JNIEnv* env,
     bool is_shortcut,
     const std::string& jurl,
     int source,
@@ -84,7 +83,6 @@ static void JNI_LaunchMetrics_RecordLaunch(
 }
 
 static void JNI_LaunchMetrics_RecordHomePageLaunchMetrics(
-    JNIEnv* env,
     bool show_home_button,
     bool homepage_is_ntp) {
   PrefMetricsService::RecordHomePageLaunchMetrics(show_home_button,

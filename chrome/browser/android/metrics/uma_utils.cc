@@ -23,25 +23,24 @@ namespace android {
 base::TimeTicks GetApplicationStartTime() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::TimeTicks::FromUptimeMillis(
-      Java_UmaUtils_getApplicationStartTime(env));
+      UmaUtilsJni::getApplicationStartTime(env));
 }
 
 base::TimeTicks GetProcessStartTime() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::TimeTicks::FromUptimeMillis(
-      Java_UmaUtils_getProcessStartTime(env));
+      UmaUtilsJni::getProcessStartTime(env));
 }
 
-static bool JNI_UmaUtils_IsClientInSampleForMetrics(JNIEnv* env) {
+static bool JNI_UmaUtils_IsClientInSampleForMetrics() {
   return ChromeMetricsServicesManagerClient::IsClientInSampleForMetrics();
 }
 
-static bool JNI_UmaUtils_IsClientInSampleForCrashes(JNIEnv* env) {
+static bool JNI_UmaUtils_IsClientInSampleForCrashes() {
   return ChromeMetricsServicesManagerClient::IsClientInSampleForCrashes();
 }
 
-static void JNI_UmaUtils_RecordMetricsReportingDefaultOptIn(JNIEnv* env,
-                                                            bool opt_in) {
+static void JNI_UmaUtils_RecordMetricsReportingDefaultOptIn(bool opt_in) {
   CHECK(g_browser_process, base::NotFatalUntil::M161);
   PrefService* local_state = g_browser_process->local_state();
 

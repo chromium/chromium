@@ -14,7 +14,7 @@ namespace chrome::android {
 
 bool IsJavaDrivenFeatureEnabled(const base::Feature& feature) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_ChromeCachedFlags_isEnabled(env, feature.name);
+  return ChromeCachedFlagsJni::isEnabled(env, feature.name);
 }
 
 ScopedJavaDrivenFeatureForTesting::ScopedJavaDrivenFeatureForTesting(
@@ -22,23 +22,23 @@ ScopedJavaDrivenFeatureForTesting::ScopedJavaDrivenFeatureForTesting(
     bool enabled)
     : feature_(feature) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  if (Java_ChromeCachedFlags_hasOverrideForTesting(  // IN-TEST
+  if (ChromeCachedFlagsJni::hasOverrideForTesting(  // IN-TEST
           env, feature.name)) {
     previous_override_ =
-        Java_ChromeCachedFlags_getOverrideForTesting(  // IN-TEST
+        ChromeCachedFlagsJni::getOverrideForTesting(  // IN-TEST
             env, feature.name);
   }
-  Java_ChromeCachedFlags_setOverrideForTesting(  // IN-TEST
+  ChromeCachedFlagsJni::setOverrideForTesting(  // IN-TEST
       env, feature.name, enabled);
 }
 
 ScopedJavaDrivenFeatureForTesting::~ScopedJavaDrivenFeatureForTesting() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (previous_override_.has_value()) {
-    Java_ChromeCachedFlags_setOverrideForTesting(  // IN-TEST
+    ChromeCachedFlagsJni::setOverrideForTesting(  // IN-TEST
         env, feature_->name, *previous_override_);
   } else {
-    Java_ChromeCachedFlags_removeOverrideForTesting(  // IN-TEST
+    ChromeCachedFlagsJni::removeOverrideForTesting(  // IN-TEST
         env, feature_->name);
   }
 }

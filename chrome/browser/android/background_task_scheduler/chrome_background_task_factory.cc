@@ -17,7 +17,7 @@
 // static
 void ChromeBackgroundTaskFactory::SetAsDefaultForTesting() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ChromeBackgroundTaskFactory_setAsDefaultForTesting(env);
+  ChromeBackgroundTaskFactoryJni::setAsDefaultForTesting(env);  // IN-TEST
 }
 
 std::unique_ptr<background_task::BackgroundTask>

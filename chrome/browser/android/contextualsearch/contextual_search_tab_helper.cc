@@ -42,19 +42,16 @@ ContextualSearchTabHelper::~ContextualSearchTabHelper() {
 
 void ContextualSearchTabHelper::OnContextualSearchPrefChanged() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextualSearchTabHelper_onContextualSearchPrefChanged(
-      env, GetJavaObject(env));
+  GetJavaObject(env)->onContextualSearchPrefChanged(env);
 }
 
 void ContextualSearchTabHelper::OnShowUnhandledTapUIIfNeeded(int x_px,
                                                              int y_px) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContextualSearchTabHelper_onShowUnhandledTapUiIfNeeded(
-      env, GetJavaObject(env), x_px, y_px);
+  GetJavaObject(env)->onShowUnhandledTapUiIfNeeded(env, x_px, y_px);
 }
 
 void ContextualSearchTabHelper::InstallUnhandledTapNotifierIfNeeded(
-    JNIEnv* env,
     JavaRef<JWebContents> j_base_web_contents,
     float device_scale_factor) {
   CHECK(j_base_web_contents, base::NotFatalUntil::M161);
@@ -79,18 +76,17 @@ void ContextualSearchTabHelper::InstallUnhandledTapNotifierIfNeeded(
   }
 }
 
-void ContextualSearchTabHelper::Destroy(JNIEnv* env) {
+void ContextualSearchTabHelper::Destroy() {
   delete this;
 }
 
-ScopedJavaLocalRef<jobject> ContextualSearchTabHelper::GetJavaObject(
-    JNIEnv* env) const {
-  return Java_ContextualSearchTabHelper_getJavaObject(
+ScopedJavaLocalRef<JContextualSearchTabHelper>
+ContextualSearchTabHelper::GetJavaObject(JNIEnv* env) const {
+  return ContextualSearchTabHelperJni::getJavaObject(
       env, reinterpret_cast<intptr_t>(this));
 }
 
-static int64_t JNI_ContextualSearchTabHelper_Init(JNIEnv* env,
-                                                  Profile* profile) {
+static int64_t JNI_ContextualSearchTabHelper_Init(Profile* profile) {
   CHECK(profile);
   ContextualSearchTabHelper* helper =
       new ContextualSearchTabHelper(profile);

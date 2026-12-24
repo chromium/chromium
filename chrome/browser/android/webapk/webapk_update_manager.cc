@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 #include <string>
@@ -42,13 +43,13 @@ using jni_zero::ScopedJavaGlobalRef;
 namespace {
 
 // Called after the update either succeeds or fails.
-void OnUpdated(JavaRef<jobject> java_callback,
+void OnUpdated(JavaRef<JWebApkUpdateManager_WebApkUpdateCallback> java_callback,
                webapps::WebApkInstallResult result,
                bool relax_updates,
                const std::string& webapk_package) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_WebApkUpdateCallback_onResultFromNative(
-      env, java_callback, static_cast<int>(result), relax_updates);
+  java_callback->onResultFromNative(env, static_cast<int>(result),
+                                    relax_updates);
 }
 
 std::unique_ptr<webapps::WebappIcon> MakeWebAppIcon(
@@ -90,10 +91,10 @@ static void JNI_WebApkUpdateManager_StoreWebApkUpdateRequestToFile(
     const std::string& java_manifest_id,
     const std::string& java_app_key,
     const std::string& java_primary_icon_url,
-    JavaRef<jbyteArray> java_primary_icon_data,
+    JavaRef<JArray<int8_t>> java_primary_icon_data,
     bool java_is_primary_icon_maskable,
     const std::string& java_splash_icon_url,
-    JavaRef<jbyteArray> java_splash_icon_data,
+    JavaRef<JArray<int8_t>> java_splash_icon_data,
     bool java_is_splash_icon_maskable,
     const std::vector<std::string>& java_icon_urls,
     const std::vector<std::string>& java_icon_hashes,
@@ -240,10 +241,11 @@ static void JNI_WebApkUpdateManager_StoreWebApkUpdateRequestToFile(
 // static JNI method.
 static void JNI_WebApkUpdateManager_UpdateWebApkFromFile(
     const std::string& update_request_path,
-    JavaRef<jobject> java_callback) {
+    JavaRef<JWebApkUpdateManager_WebApkUpdateCallback> java_callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
 
-  ScopedJavaGlobalRef<jobject> callback_ref(java_callback);
+  ScopedJavaGlobalRef<JWebApkUpdateManager_WebApkUpdateCallback> callback_ref(
+      java_callback);
 
   Profile* profile = ProfileManager::GetLastUsedProfile();
   if (profile == nullptr) {

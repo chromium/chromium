@@ -20,7 +20,6 @@
 #include "chrome/android/chrome_jni_headers/DictPrefBackupSerializer_jni.h"
 
 static std::string JNI_DictPrefBackupSerializer_GetSerializedDict(
-    JNIEnv* env,
     PrefService* pref_service,
     const std::string& pref_name) {
   return dict_pref_backup_serializer::GetSerializedDict(pref_service,
@@ -28,7 +27,6 @@ static std::string JNI_DictPrefBackupSerializer_GetSerializedDict(
 }
 
 static void JNI_DictPrefBackupSerializer_SetDict(
-    JNIEnv* env,
     PrefService* pref_service,
     const std::string& pref_name,
     const std::string& serialized_dict) {

@@ -15,7 +15,6 @@
 
 namespace webapps {
 static void JNI_WebAppLaunchHandler_PrepareForLaunch(
-    JNIEnv* env,
     content::WebContents* web_contents,
     int64_t launch_token,
     const std::string& start_url,
@@ -54,7 +53,6 @@ static void JNI_WebAppLaunchHandler_PrepareForLaunch(
 }
 
 static void JNI_WebAppLaunchHandler_OnLaunchVerified(
-    JNIEnv* env,
     content::WebContents* web_contents,
     int64_t launch_token,
     bool success) {
@@ -66,7 +64,6 @@ static void JNI_WebAppLaunchHandler_OnLaunchVerified(
 }
 
 static void JNI_WebAppLaunchHandler_EnqueueNonNavigating(
-    JNIEnv* env,
     content::WebContents* web_contents,
     const std::string& start_url,
     const std::string& package_name,

@@ -57,7 +57,6 @@ CustomTabSessionStateTracker::~CustomTabSessionStateTracker() = default;
 }  // namespace chrome
 
 static void JNI_CustomTabsOpenTimeRecorder_RecordCustomTabSession(
-    JNIEnv* env,
     int64_t j_time,
     const std::string& package_name,
     int64_t j_session_duration,

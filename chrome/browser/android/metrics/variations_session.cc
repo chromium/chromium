@@ -51,7 +51,6 @@ void NotifyVariationsSessionStartedForTesting() {
 }  // namespace chrome::android
 
 static void JNI_VariationsSession_StartVariationsSession(
-    JNIEnv* env,
     const std::string& restrict_mode) {
   CHECK(g_browser_process, base::NotFatalUntil::M161);
 
@@ -71,7 +70,7 @@ static void JNI_VariationsSession_StartVariationsSession(
   }
 }
 
-static std::string JNI_VariationsSession_GetLatestCountry(JNIEnv* env) {
+static std::string JNI_VariationsSession_GetLatestCountry() {
   std::string latest_country;
 
   variations::VariationsService* variations_service =

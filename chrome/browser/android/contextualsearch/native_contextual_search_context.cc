@@ -31,46 +31,10 @@ NativeContextualSearchContext::AsWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
 
-void NativeContextualSearchContext::SetResolveProperties(
-    JNIEnv* env,
-    const std::string& home_country,
-    bool j_may_send_base_page_url) {
-  ContextualSearchContext::SetResolveProperties(home_country,
-                                                j_may_send_base_page_url);
-}
-
-void NativeContextualSearchContext::AdjustSelection(JNIEnv* env,
-                                                    int32_t j_start_adjust,
-                                                    int32_t j_end_adjust) {
-  ContextualSearchContext::AdjustSelection(j_start_adjust, j_end_adjust);
-}
-
-void NativeContextualSearchContext::PrepareToResolve(
-    JNIEnv* env,
-    bool j_is_exact_resolve,
-    const std::string& related_searches_stamp) {
-  ContextualSearchContext::PrepareToResolve(j_is_exact_resolve,
-                                            related_searches_stamp);
-}
-
-std::string NativeContextualSearchContext::DetectLanguage(JNIEnv* env) const {
-  std::string language = ContextualSearchContext::DetectLanguage();
-  return language;
-}
-
-void NativeContextualSearchContext::SetTranslationLanguages(
-    JNIEnv* env,
-    const std::string& detected_language,
-    const std::string& target_language,
-    const std::string& fluent_languages) {
-  ContextualSearchContext::SetTranslationLanguages(
-      detected_language, target_language, fluent_languages);
-}
-
 // Java wrapper boilerplate
 
 static jni_zero::JniUniquePtr<NativeContextualSearchContext>
-JNI_ContextualSearchContext_Init(JNIEnv* env) {
+JNI_ContextualSearchContext_Init() {
   return jni_zero::MakeUnique<NativeContextualSearchContext>();
 }
 

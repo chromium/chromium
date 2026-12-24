@@ -722,6 +722,7 @@ if (is_android) {
       "//chrome/browser/accessibility/accessibility_prefs",
       "//chrome/browser/android/httpclient:jni_headers",
       "//chrome/browser/android/webapk:webapk_sources",
+      "//chrome/browser/contextmenu:jni_headers",
       "//chrome/browser/glic/browser_ui",
       "//chrome/browser/history:jni_headers",
       "//chrome/browser/quick_delete:jni_headers",

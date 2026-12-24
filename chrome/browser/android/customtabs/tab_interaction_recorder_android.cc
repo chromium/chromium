@@ -147,7 +147,7 @@ bool FormInteractionData::GetHasFormInteractionData() {
 TabInteractionRecorderAndroid::~TabInteractionRecorderAndroid() {
   if (!java_obj_.is_null()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_TabInteractionRecorder_onNativeDestroyed(env, java_obj_);
+    java_obj_->onNativeDestroyed(env);
   }
 }
 
@@ -158,11 +158,12 @@ TabInteractionRecorderAndroid::TabInteractionRecorderAndroid(
           *web_contents) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(
-      Java_TabInteractionRecorder_create(env, jni_zero::MakeRaw(this)));
+      TabInteractionRecorderJni::create(env, jni_zero::MakeRaw(this)));
 }
 
-ScopedJavaLocalRef<jobject> TabInteractionRecorderAndroid::GetJavaObject() {
-  return ScopedJavaLocalRef<jobject>(java_obj_);
+ScopedJavaLocalRef<JTabInteractionRecorder>
+TabInteractionRecorderAndroid::GetJavaObject() {
+  return ScopedJavaLocalRef<JTabInteractionRecorder>(java_obj_);
 }
 
 bool TabInteractionRecorderAndroid::HasNavigatedFromFirstPage() const {
@@ -264,32 +265,28 @@ void TabInteractionRecorderAndroid::StartObservingFrame(
 WEB_CONTENTS_USER_DATA_KEY_IMPL(TabInteractionRecorderAndroid);
 
 // JNI methods
-bool TabInteractionRecorderAndroid::DidGetUserInteraction(JNIEnv* env) const {
+bool TabInteractionRecorderAndroid::DidGetUserInteraction() const {
   return did_get_user_interaction_;
 }
 
-bool TabInteractionRecorderAndroid::HadFormInteractionInSession(
-    JNIEnv* env) const {
+bool TabInteractionRecorderAndroid::HadFormInteractionInSession() const {
   return has_form_interactions_in_session();
 }
 
-bool TabInteractionRecorderAndroid::HadNavigationInteraction(
-    JNIEnv* env) const {
+bool TabInteractionRecorderAndroid::HadNavigationInteraction() const {
   return did_get_user_interaction_ && HasNavigatedFromFirstPage();
 }
 
-bool TabInteractionRecorderAndroid::HadFormInteractionInActivePage(
-    JNIEnv* env) const {
+bool TabInteractionRecorderAndroid::HadFormInteractionInActivePage() const {
   return HasActiveFormInteraction();
 }
 
-void TabInteractionRecorderAndroid::Reset(JNIEnv* env) {
+void TabInteractionRecorderAndroid::Reset() {
   ResetImpl();
 }
 
-static ScopedJavaLocalRef<jobject> JNI_TabInteractionRecorder_GetFromTab(
-    JNIEnv* env,
-    TabAndroid* tab) {
+static ScopedJavaLocalRef<JTabInteractionRecorder>
+JNI_TabInteractionRecorder_GetFromTab(TabAndroid* tab) {
   if (!tab || !tab->web_contents() || tab->web_contents()->IsBeingDestroyed()) {
     return nullptr;
   }
@@ -299,9 +296,8 @@ static ScopedJavaLocalRef<jobject> JNI_TabInteractionRecorder_GetFromTab(
   return recorder ? recorder->GetJavaObject() : nullptr;
 }
 
-static ScopedJavaLocalRef<jobject> JNI_TabInteractionRecorder_CreateForTab(
-    JNIEnv* env,
-    TabAndroid* tab) {
+static ScopedJavaLocalRef<JTabInteractionRecorder>
+JNI_TabInteractionRecorder_CreateForTab(TabAndroid* tab) {
   if (!tab || !tab->web_contents() || tab->web_contents()->IsBeingDestroyed()) {
     return nullptr;
   }

@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ANDROID_CONTEXT_MENU_CONTEXT_MENU_NATIVE_DELEGATE_IMPL_H_
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/contextmenu/jni_headers/ContextMenuNativeDelegateImpl_shared_jni.h"
 #include "chrome/common/chrome_render_frame.mojom.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/render_frame_host.h"
@@ -29,39 +30,36 @@ class ContextMenuNativeDelegateImpl {
 
   ~ContextMenuNativeDelegateImpl();
 
-  void RetrieveImageForContextMenu(JNIEnv* env,
-                                   content::RenderFrameHost* render_frame_host,
-                                   jni_zero::JavaRef<jobject> jcallback,
-                                   int32_t max_width_px,
-                                   int32_t max_height_px);
-  void RetrieveImageForShare(JNIEnv* env,
-                             content::RenderFrameHost* render_frame_host,
-                             jni_zero::JavaRef<jobject> jcallback,
-                             int32_t max_width_px,
-                             int32_t max_height_px,
-                             int32_t j_image_type);
-  void StartDownload(JNIEnv* env,
-                     content::RenderFrameHost* render_frame_host,
+  void RetrieveImageForContextMenu(
+      content::RenderFrameHost* render_frame_host,
+      jni_zero::JavaRef<JCallback<JBitmap>> jcallback,
+      int32_t max_width_px,
+      int32_t max_height_px);
+  void RetrieveImageForShare(
+      content::RenderFrameHost* render_frame_host,
+      jni_zero::JavaRef<
+          JCallback<JContextMenuNativeDelegateImpl_ImageCallbackResult>>
+          jcallback,
+      int32_t max_width_px,
+      int32_t max_height_px,
+      int32_t j_image_type);
+  void StartDownload(content::RenderFrameHost* render_frame_host,
                      const GURL& gurl,
                      bool jis_media);
-  void SearchForImage(JNIEnv* env, content::RenderFrameHost* render_frame_host);
-  void InspectElement(JNIEnv* env,
-                      content::RenderFrameHost* render_frame_host,
+  void SearchForImage(content::RenderFrameHost* render_frame_host);
+  void InspectElement(content::RenderFrameHost* render_frame_host,
                       int32_t x,
                       int32_t y);
-  void SetPictureInPicture(JNIEnv* env,
-                           content::RenderFrameHost* render_frame_host,
+  void SetPictureInPicture(content::RenderFrameHost* render_frame_host,
                            bool enter_pip);
-  void CopyVideoFrame(JNIEnv* env, content::RenderFrameHost* render_frame_host);
-  void DownloadVideoFrame(JNIEnv* env,
-                          content::RenderFrameHost* render_frame_host);
-  void ShowInterestInElement(JNIEnv* env);
+  void CopyVideoFrame(content::RenderFrameHost* render_frame_host);
+  void DownloadVideoFrame(content::RenderFrameHost* render_frame_host);
+  void ShowInterestInElement();
 
  protected:
   using ImageRetrieveCallback = base::OnceCallback<void(
       mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame>
           chrome_render_frame_ptr,
-      jni_zero::JavaRef<jobject> jcallback,
       const std::vector<uint8_t>& thumbnail_data,
       const gfx::Size& original_size,
       const gfx::Size& downscaled_size,
@@ -69,10 +67,8 @@ class ContextMenuNativeDelegateImpl {
       const std::vector<lens::mojom::LatencyLogPtr>)>;
 
  private:
-  void RetrieveImageInternal(JNIEnv* env,
-                             ImageRetrieveCallback retrieve_callback,
+  void RetrieveImageInternal(ImageRetrieveCallback retrieve_callback,
                              content::RenderFrameHost* render_frame_host,
-                             jni_zero::JavaRef<jobject> jcallback,
                              int32_t max_width_px,
                              int32_t max_height_px,
                              chrome::mojom::ImageFormat image_format);

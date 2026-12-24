@@ -20,8 +20,8 @@ void ShowBadFlagsSnackbar(content::WebContents* web_contents,
   ui::WindowAndroid* window_android = view_android->GetWindowAndroid();
   if (!window_android)
     return;
-  chrome::Java_BadFlagsSnackbarManager_show(
-      env, window_android->GetJavaObject(), message);
+  BadFlagsSnackbarManagerJni::show(env, window_android->GetJavaObject(),
+                                   message);
 }
 
 DEFINE_JNI(BadFlagsSnackbarManager)

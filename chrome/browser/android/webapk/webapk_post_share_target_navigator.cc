@@ -512,7 +512,7 @@ static void JNI_WebApkPostShareTargetNavigator_NativeLoadViewForShareTargetPost(
     const bool java_is_multipart_encoding,
     const std::vector<std::string>& names,
     const std::vector<std::string>& values,
-    JavaRef<jbooleanArray> java_is_value_file_uris,
+    JavaRef<JArray<bool>> java_is_value_file_uris,
     const std::vector<std::string>& filenames,
     const std::vector<std::string>& types,
     const std::string& url,

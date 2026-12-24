@@ -22,8 +22,7 @@
 #include "chrome/browser/ui/android/preloading/jni_headers/AndroidPrerenderManager_jni.h"
 
 // static
-void AndroidPrerenderManager::StartPrerendering(JNIEnv* env,
-                                                const GURL& prerender_url,
+void AndroidPrerenderManager::StartPrerendering(const GURL& prerender_url,
                                                 TabAndroid* tab) {
   auto* const preload_manager = GetNewTabPagePreloadPipelineManager(tab);
   if (!preload_manager) {
@@ -34,7 +33,7 @@ void AndroidPrerenderManager::StartPrerendering(JNIEnv* env,
 }
 
 // static
-void AndroidPrerenderManager::StopPrerendering(JNIEnv* env, TabAndroid* tab) {
+void AndroidPrerenderManager::StopPrerendering(TabAndroid* tab) {
   auto* const preload_manager = GetNewTabPagePreloadPipelineManager(tab);
   if (!preload_manager) {
     return;
@@ -60,15 +59,13 @@ AndroidPrerenderManager::GetNewTabPagePreloadPipelineManager(TabAndroid* tab) {
 }
 
 static void JNI_AndroidPrerenderManager_StartPrerendering(
-    JNIEnv* env,
     const GURL& prerender_url,
     TabAndroid* tab) {
-  AndroidPrerenderManager::StartPrerendering(env, prerender_url, tab);
+  AndroidPrerenderManager::StartPrerendering(prerender_url, tab);
 }
 
-static void JNI_AndroidPrerenderManager_StopPrerendering(JNIEnv* env,
-                                                         TabAndroid* tab) {
-  AndroidPrerenderManager::StopPrerendering(env, tab);
+static void JNI_AndroidPrerenderManager_StopPrerendering(TabAndroid* tab) {
+  AndroidPrerenderManager::StopPrerendering(tab);
 }
 
 static void JNI_AndroidPrerenderManager_StartPrewarm(

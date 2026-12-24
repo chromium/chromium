@@ -65,11 +65,10 @@ void AndroidAtomsLogger::LogAtom(int atom_id,
                                  base::HistogramBase::Sample32 sample) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (type == MetricType::kInt) {
-    ::metrics::Java_ChromeStatsLogHelper_logHistogramAsIntTypeAtom(env, atom_id,
-                                                                   sample);
+    ChromeStatsLogHelperJni::logHistogramAsIntTypeAtom(env, atom_id, sample);
   } else if (type == MetricType::kBoolean) {
-    ::metrics::Java_ChromeStatsLogHelper_logHistogramAsBooleanTypeAtom(
-        env, atom_id, sample != 0);
+    ChromeStatsLogHelperJni::logHistogramAsBooleanTypeAtom(env, atom_id,
+                                                           sample != 0);
   }
 }
 

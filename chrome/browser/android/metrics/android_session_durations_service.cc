@@ -226,7 +226,7 @@ void AndroidSessionDurationsService::RestoreIncognitoSession(
 // Returns a java object consisting of data required to restore the service.
 // This function only covers Incognito and Isolated profiles.
 // static
-static jni_zero::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<JAndroidSessionDurationsServiceState>
 JNI_AndroidSessionDurationsServiceState_GetAndroidSessionDurationsServiceState(
     JNIEnv* env,
     Profile* profile) {
@@ -239,7 +239,7 @@ JNI_AndroidSessionDurationsServiceState_GetAndroidSessionDurationsServiceState(
   duration_service->GetIncognitoSessionData(session_start_time,
                                             last_reported_duration);
 
-  return Java_AndroidSessionDurationsServiceState_Constructor(
+  return AndroidSessionDurationsServiceStateJni::New(
       env, session_start_time.InMillisecondsSinceUnixEpoch(),
       last_reported_duration.InMinutes());
 }
@@ -251,18 +251,17 @@ static void
 JNI_AndroidSessionDurationsServiceState_RestoreAndroidSessionDurationsServiceState(
     JNIEnv* env,
     Profile* profile,
-    jni_zero::JavaRef<jobject> j_duration_service) {
+    jni_zero::JavaRef<JAndroidSessionDurationsServiceState>
+        j_duration_service) {
   CHECK(profile->IsPrimaryOTRProfileWithRegularParent());
 
   AndroidSessionDurationsService* duration_service =
       AndroidSessionDurationsServiceFactory::GetForProfile(profile);
 
   base::Time session_start_time = base::Time::FromMillisecondsSinceUnixEpoch(
-      Java_AndroidSessionDurationsServiceState_getSessionStartTime(
-          env, j_duration_service));
-  base::TimeDelta last_reported_duration = base::Minutes(
-      Java_AndroidSessionDurationsServiceState_getLastReportedDuration(
-          env, j_duration_service));
+      j_duration_service->getSessionStartTime(env));
+  base::TimeDelta last_reported_duration =
+      base::Minutes(j_duration_service->getLastReportedDuration(env));
 
   duration_service->RestoreIncognitoSession(session_start_time,
                                             last_reported_duration);

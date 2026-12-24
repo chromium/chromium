@@ -96,7 +96,6 @@ std::vector<uint8_t> ExtractPageContext(content::WebContents* web_contents) {
 }
 
 static std::vector<uint8_t> JNI_HandoffBridge_ExtractPageContext(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   return ExtractPageContext(web_contents);
 }

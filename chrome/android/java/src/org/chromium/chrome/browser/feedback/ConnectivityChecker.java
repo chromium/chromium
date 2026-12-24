@@ -203,8 +203,8 @@ public final class ConnectivityChecker {
     }
 
     @CalledByNative
-    private static void executeCallback(Object callback, int result) {
-        ((ConnectivityCheckerCallback) callback).onResult(result);
+    private static void executeCallback(ConnectivityCheckerCallback callback, int result) {
+        callback.onResult(result);
     }
 
     private ConnectivityChecker() {}

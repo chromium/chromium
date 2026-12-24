@@ -24,20 +24,19 @@ namespace customtabs {
 namespace {
 
 void NotifyClientOfDetachedRequestCompletion(
-    const jni_zero::ScopedJavaGlobalRef<jobject>& session,
+    const jni_zero::ScopedJavaGlobalRef<JSessionHolder>& session,
     const GURL& url,
     int net_error) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CustomTabsConnection_notifyClientOfDetachedRequestCompletion(
+  CustomTabsConnectionJni::notifyClientOfDetachedRequestCompletion(
       env, session, url.spec(), net_error);
 }
 
 }  // namespace
 
 static void JNI_CustomTabsConnection_CreateAndStartDetachedResourceRequest(
-    JNIEnv* env,
     Profile* native_profile,
-    jni_zero::JavaRef<jobject> session,
+    jni_zero::JavaRef<JSessionHolder> session,
     const std::string& package_name,
     const std::string& url,
     const std::string& origin,
@@ -60,9 +59,10 @@ static void JNI_CustomTabsConnection_CreateAndStartDetachedResourceRequest(
   DetachedResourceRequest::OnResultCallback cb =
       session.is_null()
           ? base::DoNothing()
-          : base::BindOnce(&NotifyClientOfDetachedRequestCompletion,
-                           jni_zero::ScopedJavaGlobalRef<jobject>(session),
-                           native_url);
+          : base::BindOnce(
+                &NotifyClientOfDetachedRequestCompletion,
+                jni_zero::ScopedJavaGlobalRef<JSessionHolder>(session),
+                native_url);
 
   DetachedResourceRequest::CreateAndStart(
       native_profile, native_url, native_origin, url_request_referrer_policy,
@@ -70,7 +70,6 @@ static void JNI_CustomTabsConnection_CreateAndStartDetachedResourceRequest(
 }
 
 static void JNI_CustomTabsConnection_SetClientDataHeader(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents,
     const std::string& jheader) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);

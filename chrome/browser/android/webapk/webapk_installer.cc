@@ -4,6 +4,8 @@
 
 #include "chrome/browser/android/webapk/webapk_installer.h"
 
+#include <jni.h>
+
 #include <memory>
 #include <optional>
 #include <set>
@@ -128,7 +130,7 @@ scoped_refptr<base::TaskRunner> GetBackgroundTaskRunner() {
 
 WebApkInstaller::~WebApkInstaller() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_WebApkInstaller_destroy(env, java_ref_);
+  java_ref_->destroy(env);
   java_ref_.Reset();
 }
 
@@ -178,7 +180,7 @@ void WebApkInstaller::SetTimeoutMs(int timeout_ms) {
   webapk_server_timeout_ms_ = timeout_ms;
 }
 
-void WebApkInstaller::OnInstallFinished(JNIEnv* env, int32_t result) {
+void WebApkInstaller::OnInstallFinished(int32_t result) {
   OnResult(static_cast<webapps::WebApkInstallResult>(result));
 }
 
@@ -216,13 +218,13 @@ void WebApkInstaller::InstallOrUpdateWebApk(const std::string& package_name,
   if (task_type_ == WebApkInstaller::INSTALL) {
     webapk::TrackRequestTokenDuration(install_duration_timer_->Elapsed(),
                                       package_name);
-    Java_WebApkInstaller_installWebApkAsync(
-        env, java_ref_, webapk_package_, webapk_version_, short_name_, token,
+    java_ref_->installWebApkAsync(
+        env, webapk_package_, webapk_version_, short_name_, token,
         webapps::ShortcutInfo::SOURCE_ADD_TO_HOMESCREEN_PWA,
         manifest_id_.spec());
   } else {
-    Java_WebApkInstaller_updateAsync(env, java_ref_, webapk_package_,
-                                     webapk_version_, short_name_, token);
+    java_ref_->updateAsync(env, webapk_package_, webapk_version_, short_name_,
+                           token);
   }
 }
 
@@ -265,7 +267,7 @@ WebApkInstaller::WebApkInstaller(content::BrowserContext* browser_context)
 
 void WebApkInstaller::CreateJavaRef() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_ref_.Reset(Java_WebApkInstaller_create(env, jni_zero::MakeRaw(this)));
+  java_ref_.Reset(WebApkInstallerJni::create(env, jni_zero::MakeRaw(this)));
 }
 
 void WebApkInstaller::InstallAsync(content::WebContents* web_contents,
@@ -284,7 +286,7 @@ void WebApkInstaller::InstallAsync(content::WebContents* web_contents,
   manifest_id_ = install_shortcut_info_->manifest_id;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_WebApkInstaller_registerPending(env, java_ref_, manifest_id_.spec());
+  java_ref_->registerPending(env, manifest_id_.spec());
 
   install_source_ = install_source;
   task_type_ = INSTALL;
@@ -299,10 +301,10 @@ void WebApkInstaller::InstallAsync(content::WebContents* web_contents,
 
 void WebApkInstaller::CheckFreeSpace() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_WebApkInstaller_checkFreeSpace(env, java_ref_);
+  java_ref_->checkFreeSpace(env);
 }
 
-void WebApkInstaller::OnGotSpaceStatus(JNIEnv* env, int32_t status) {
+void WebApkInstaller::OnGotSpaceStatus(int32_t status) {
   SpaceStatus space_status = static_cast<SpaceStatus>(status);
   if (space_status == SpaceStatus::NOT_ENOUGH_SPACE) {
     OnResult(webapps::WebApkInstallResult::NOT_ENOUGH_SPACE);
@@ -565,7 +567,7 @@ GURL WebApkInstaller::GetServerUrl() {
     return command_line_url;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return GURL(Java_WebApkInstaller_getWebApkServerUrl(env, java_ref_));
+  return GURL(java_ref_->getWebApkServerUrl(env));
 }
 
 DEFINE_JNI(WebApkInstaller)

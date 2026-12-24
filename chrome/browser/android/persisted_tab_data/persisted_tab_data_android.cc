@@ -266,13 +266,13 @@ bool PersistedTabDataAndroid::deferred_startup_complete_ = false;
 static void JNI_PersistedTabData_OnTabClose(JNIEnv* env,
                                             jni_zero::JavaRef<JTab> j_tab);
 
-static void JNI_PersistedTabData_OnDeferredStartup(JNIEnv* env);
+static void JNI_PersistedTabData_OnDeferredStartup();
 
 class PersistedTabDataAndroidHelper {
  private:
   friend void ::JNI_PersistedTabData_OnTabClose(JNIEnv* env,
                                                 jni_zero::JavaRef<JTab> j_tab);
-  friend void ::JNI_PersistedTabData_OnDeferredStartup(JNIEnv* env);
+  friend void ::JNI_PersistedTabData_OnDeferredStartup();
 
   static void OnTabClose(TabAndroid* tab_android) {
     PersistedTabDataAndroid::OnTabClose(tab_android);
@@ -289,7 +289,7 @@ static void JNI_PersistedTabData_OnTabClose(JNIEnv* env,
   PersistedTabDataAndroidHelper::OnTabClose(tab_android);
 }
 
-static void JNI_PersistedTabData_OnDeferredStartup(JNIEnv* env) {
+static void JNI_PersistedTabData_OnDeferredStartup() {
   PersistedTabDataAndroidHelper::OnDeferredStartup();
 }
 

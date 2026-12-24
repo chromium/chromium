@@ -5,9 +5,10 @@
 #ifndef CHROME_BROWSER_ANDROID_WEBAPK_WEBAPK_HANDLER_DELEGATE_H_
 #define CHROME_BROWSER_ANDROID_WEBAPK_WEBAPK_HANDLER_DELEGATE_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include "base/functional/callback.h"
+#include "chrome/android/chrome_jni_headers/WebApkHandlerDelegate_shared_jni.h"
 #include "chrome/browser/android/webapk/webapk_info.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -54,7 +55,7 @@ class WebApkHandlerDelegate {
  private:
   WebApkInfoCallback callback_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> j_obj_;
+  jni_zero::ScopedJavaGlobalRef<JWebApkHandlerDelegate> j_obj_;
 };
 
 #endif  // CHROME_BROWSER_ANDROID_WEBAPK_WEBAPK_HANDLER_DELEGATE_H_

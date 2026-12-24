@@ -10,6 +10,7 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/android/chrome_jni_headers/TabInteractionRecorder_shared_jni.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -117,12 +118,12 @@ class TabInteractionRecorderAndroid
   void DidGetUserInteraction(const blink::WebInputEvent& event) override;
 
   // JNI methods
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
-  bool DidGetUserInteraction(JNIEnv* env) const;
-  bool HadFormInteractionInSession(JNIEnv* env) const;
-  bool HadFormInteractionInActivePage(JNIEnv* env) const;
-  bool HadNavigationInteraction(JNIEnv* env) const;
-  void Reset(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JTabInteractionRecorder> GetJavaObject();
+  bool DidGetUserInteraction() const;
+  bool HadFormInteractionInSession() const;
+  bool HadFormInteractionInActivePage() const;
+  bool HadNavigationInteraction() const;
+  void Reset();
 
 #ifdef UNIT_TEST
   void SetAutofillManagerForTest(
@@ -148,7 +149,7 @@ class TabInteractionRecorderAndroid
       rfh_observer_map_;
   raw_ptr<autofill::AutofillManager> test_autofill_manager_ = nullptr;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JTabInteractionRecorder> java_obj_;
 
   // content::WebContentsUserData<TabInteractionRecorderAndroid>
   friend class content::WebContentsUserData<TabInteractionRecorderAndroid>;

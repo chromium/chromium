@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
-
 #include <vector>
 
 #include "base/containers/extend.h"
@@ -40,8 +38,7 @@ std::vector<Profile*> GetActiveProfiles(Profile* profile) {
 }
 }  // namespace
 
-static void JNI_NavigationPredictorBridge_OnColdStart(JNIEnv* env,
-                                                      Profile* profile) {
+static void JNI_NavigationPredictorBridge_OnColdStart(Profile* profile) {
   for (auto* target : GetActiveProfiles(profile)) {
     SearchEnginePreconnector* search_engine_preconnector =
         GetSearchEnginePreconnector(target);
@@ -53,7 +50,6 @@ static void JNI_NavigationPredictorBridge_OnColdStart(JNIEnv* env,
 }
 
 static void JNI_NavigationPredictorBridge_OnActivityWarmResumed(
-    JNIEnv* env,
     Profile* profile) {
   for (auto* target : GetActiveProfiles(profile)) {
     SearchEnginePreconnector* search_engine_preconnector =
@@ -66,8 +62,7 @@ static void JNI_NavigationPredictorBridge_OnActivityWarmResumed(
   }
 }
 
-static void JNI_NavigationPredictorBridge_OnPause(JNIEnv* env,
-                                                  Profile* profile) {
+static void JNI_NavigationPredictorBridge_OnPause(Profile* profile) {
   for (auto* target : GetActiveProfiles(profile)) {
     SearchEnginePreconnector* search_engine_preconnector =
         GetSearchEnginePreconnector(target);

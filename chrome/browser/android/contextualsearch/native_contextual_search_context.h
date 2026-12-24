@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_ANDROID_CONTEXTUALSEARCH_NATIVE_CONTEXTUAL_SEARCH_CONTEXT_H_
 #define CHROME_BROWSER_ANDROID_CONTEXTUALSEARCH_NATIVE_CONTEXTUAL_SEARCH_CONTEXT_H_
 
-#include <jni.h>
-
 #include "components/touch_to_search/core/browser/contextual_search_context.h"
 
 // A ContextualSearchContext subclass that is modifiable via JNI. This is the
@@ -24,37 +22,6 @@ class NativeContextualSearchContext final : public ContextualSearchContext {
 
   // ContextualSearchContext
   base::WeakPtr<ContextualSearchContext> AsWeakPtr() override;
-
-  // Sets the properties needed to resolve a context.
-  void SetResolveProperties(JNIEnv* env,
-                            const std::string& home_country,
-                            bool j_may_send_base_page_url);
-
-  // Adjust the current selection offsets by the given signed amounts.
-  void AdjustSelection(JNIEnv* env,
-                       int32_t j_start_adjust,
-                       int32_t j_end_adjust);
-
-  // Prepares the context to be used in a resolve request by supplying last
-  // minute parameters.
-  // |j_is_exact_resolve| indicates if the resolved term should be an exact
-  // match for the selection range instead of an expandable selection.
-  // |j_related_searches_stamp| is a value to stamp onto search URLs to
-  // identify related searches. If the string is empty then Related Searches
-  // are not being requested.
-  void PrepareToResolve(JNIEnv* env,
-                        bool j_is_exact_resolve,
-                        const std::string& related_searches_stamp);
-
-  // Detects the language of the context using CLD from the translate utility.
-  std::string DetectLanguage(JNIEnv* env) const;
-
-  // Sets the languages to remember for use in translation.
-  // See |GetTranslationLanguages|.
-  void SetTranslationLanguages(JNIEnv* env,
-                               const std::string& detected_language,
-                               const std::string& target_language,
-                               const std::string& fluent_languages);
 
  private:
   base::WeakPtrFactory<NativeContextualSearchContext> weak_ptr_factory_{this};

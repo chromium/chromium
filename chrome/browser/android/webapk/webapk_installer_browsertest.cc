@@ -95,7 +95,7 @@ class TestWebApkInstaller : public WebApkInstaller {
 
  private:
   void CheckFreeSpace() override {
-    OnGotSpaceStatus(nullptr, static_cast<int>(test_space_status_));
+    OnGotSpaceStatus(static_cast<int>(test_space_status_));
   }
 
   // The space status used in tests.

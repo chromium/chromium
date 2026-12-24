@@ -167,8 +167,8 @@ class ChromeSelectionDropdownMenuModel : public BaseSelectionDropdownMenuModel
         CHECK(web_contents);
         if (TabAndroid* tab = TabAndroid::FromWebContents(web_contents)) {
           JNIEnv* env = jni_zero::AttachCurrentThread();
-          printing::Java_TabPrinter_printSelection(
-              env, tab->GetJavaObject(), rfh->GetJavaRenderFrameHost());
+          TabPrinterJni::printSelection(env, tab->GetJavaObject(),
+                                        rfh->GetJavaRenderFrameHost());
         }
       }
       return;
