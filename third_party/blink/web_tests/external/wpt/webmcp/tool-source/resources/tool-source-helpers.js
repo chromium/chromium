@@ -3,12 +3,13 @@
 const kToolsFramePath = '/webmcp/tool-source/resources/tools-frame.html';
 
 // Returns the URL of a test frame on `origin` that registers `tools`, exposed
-// to `exposedTo`.
-function toolsFrameUrl(origin = self.origin, tools = [], exposedTo = []) {
+// to `exposedToOrigins`.
+function toolsFrameUrl(origin = self.origin, tools = [],
+                       exposedToOrigins = []) {
   const params = new URLSearchParams();
   params.set('tools', tools.join(','));
-  for (const exposed of exposedTo) {
-    params.append('exposedTo', exposed);
+  for (const exposed of exposedToOrigins) {
+    params.append('exposedToOrigins', exposed);
   }
   return `${origin}${kToolsFramePath}?${params}`;
 }

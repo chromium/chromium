@@ -185,7 +185,7 @@ promise_test(async t => {
       inputSchema: {type: 'object'},
       outputSchema: {type: 'object'},
     },
-    exposedTo: [HTTPS_NOTSAMESITE_ORIGIN],
+    exposedToOrigins: [HTTPS_NOTSAMESITE_ORIGIN],
     signal: controller.signal,
   });
 

@@ -87,7 +87,7 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
     blink::mojom::ScriptToolPtr tool;
     std::vector<url::Origin> exposed_origins;
     // Whether every ancestor of this document is allowed by the tool's
-    // `compositionUnderAncestors`, so that the tool can be composed with the
+    // `composedUnderAncestorOrigins`, so that the tool can be composed with the
     // tools and content of other frames. The ancestors of a document don't
     // change: a parent's navigation *must* destroy all child Documents. So this
     // state is computed at registration.

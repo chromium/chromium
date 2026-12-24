@@ -8,11 +8,11 @@ dictionary ToolManagerTool {
   required DOMString name;
   required ToolExecuteCallback execute;
   NaturalLanguageProperties naturalLanguageProperties;
-  sequence<USVString> exposedTo = [];
+  sequence<USVString> exposedToOrigins = [];
   // The origins that the ancestors of this document can have for the tool to
   // be composed with the tools and content of other frames, besides this
   // document's own origin. A list with only `*` allows any origin.
-  sequence<USVString> compositionUnderAncestors = [];
+  sequence<USVString> composedUnderAncestorOrigins = [];
   AbortSignal signal;
 };
 

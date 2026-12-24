@@ -171,7 +171,8 @@ class ScriptToolUserDataBrowserTest : public ContentBrowserTest {
   // Registers a tool named `name` in `rfh` from script, and waits for the
   // browser to register it. The tool has natural language properties if
   // `natural_language` is true. `exposed_to` and `composition_under_ancestors`
-  // are passed as the tool's `exposedTo` and `compositionUnderAncestors`.
+  // are passed as the tool's `exposedToOrigins` and
+  // `composedUnderAncestorOrigins`.
   [[nodiscard]] bool RegisterToolFromScript(
       RenderFrameHost* rfh,
       std::string_view name,
@@ -188,8 +189,8 @@ class ScriptToolUserDataBrowserTest : public ContentBrowserTest {
       for (const std::string& entry : composition_under_ancestors) {
         composition_list.Append(entry);
       }
-      options.Set("exposedTo", std::move(exposed_to_list));
-      options.Set("compositionUnderAncestors", std::move(composition_list));
+      options.Set("exposedToOrigins", std::move(exposed_to_list));
+      options.Set("composedUnderAncestorOrigins", std::move(composition_list));
     }
     if (natural_language) {
       return ExecJs(rfh, JsReplace(R"(
@@ -455,8 +456,8 @@ IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
   }
 }
 
-// Without `compositionUnderAncestors`, a subframe's tools are only returned if
-// every ancestor is same-origin with it.
+// Without `composedUnderAncestorOrigins`, a subframe's tools are only returned
+// if every ancestor is same-origin with it.
 IN_PROC_BROWSER_TEST_F(
     ScriptToolUserDataBrowserTest,
     ScriptToolsForHostedAgentsCompositionUnderAncestorsDefault) {
@@ -483,8 +484,8 @@ IN_PROC_BROWSER_TEST_F(
               testing::IsEmpty());
 }
 
-// With `compositionUnderAncestors: ['*']`, a cross-origin subframe's tools are
-// returned.
+// With `composedUnderAncestorOrigins: ['*']`, a cross-origin subframe's tools
+// are returned.
 IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
                        ScriptToolsForHostedAgentsCompositionUnderAnyAncestor) {
   ASSERT_TRUE(embedded_https_test_server().Start());
@@ -505,8 +506,8 @@ IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
               testing::ElementsAre("any_ancestor"));
 }
 
-// In a subframe two levels deep, `compositionUnderAncestors` must allow every
-// ancestor, not only the parent.
+// In a subframe two levels deep, `composedUnderAncestorOrigins` must allow
+// every ancestor, not only the parent.
 IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
                        ScriptToolsForHostedAgentsCompositionUnderAllAncestors) {
   ASSERT_TRUE(embedded_https_test_server().Start());
@@ -599,7 +600,7 @@ IN_PROC_BROWSER_TEST_F(
               testing::ElementsAre("main_origin"));
 }
 
-// Declarative tools can't set `compositionUnderAncestors`, so like
+// Declarative tools can't set `composedUnderAncestorOrigins`, so like
 // `document.modelContext` tools, they can be composed under any ancestor.
 IN_PROC_BROWSER_TEST_F(ScriptToolUserDataBrowserTest,
                        ScriptToolsForHostedAgentsDeclarativeToolAnyAncestor) {

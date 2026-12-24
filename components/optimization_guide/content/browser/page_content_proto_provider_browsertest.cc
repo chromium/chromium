@@ -2137,7 +2137,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestPaidContentDisabled,
         outputSchema: {type: 'object'},
         annotations: {debugging: $2},
       },
-      compositionUnderAncestors: ['*'],
+      composedUnderAncestorOrigins: ['*'],
     });
   )",
                                                  name, debugging));

@@ -35,7 +35,7 @@ for (const [description, origin] of [
     await window.toolManager.registerTool({
       name: 'opener_tool',
       execute: () => 'r',
-      exposedTo: [origin],
+      exposedToOrigins: [origin],
       signal: controller.signal,
     });
     assert_array_equals(await names, ['opener_tool']);

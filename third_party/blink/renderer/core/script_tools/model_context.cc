@@ -576,9 +576,9 @@ void ResolveWithToolResult(ScriptPromiseResolver<IDLAny>* resolver,
   resolver->Resolve(value);
 }
 
-// Converts the `compositionUnderAncestors` registration option to mojom. `*` is
-// only allowed as the list's only entry. Returns null if the list has an entry
-// that isn't a secure origin.
+// Converts the `composedUnderAncestorOrigins` registration option to mojom. `*`
+// is only allowed as the list's only entry. Returns null if the list has an
+// entry that isn't a secure origin.
 mojom::blink::CompositionUnderAncestorsPtr ToCompositionUnderAncestors(
     const Vector<String>& composition_under_ancestors) {
   if (composition_under_ancestors.empty()) {
@@ -1085,7 +1085,7 @@ ScriptPromise<IDLUndefined> ModelContext::FinishRegisteringTool(
   if (!exposed_origins) {
     resolver->RejectWithDOMException(
         DOMExceptionCode::kSecurityError,
-        "Only secure origins are allowed in the exposedTo list.");
+        "Only secure origins are allowed in the exposedToOrigins list.");
     return promise;
   }
 
@@ -1094,7 +1094,7 @@ ScriptPromise<IDLUndefined> ModelContext::FinishRegisteringTool(
   if (!composition) {
     resolver->RejectWithDOMException(DOMExceptionCode::kSecurityError,
                                      "Only secure origins are allowed in the "
-                                     "compositionUnderAncestors list.");
+                                     "composedUnderAncestorOrigins list.");
     return promise;
   }
 
