@@ -11,6 +11,7 @@ struct CoreAccountInfo;
 
 namespace trusted_vault {
 
+struct HashedGpmPin;
 class KeyStorage;
 class RecoveryKeyStoreConnection;
 class TrustedVaultConnection;
@@ -37,7 +38,7 @@ class GpmPinRecoveryFactorImpl : public GpmPinRecoveryFactor {
 
   // GpmPinRecoveryFactor:
   void FetchPinState(FetchPinStateCallback callback) override;
-  void UploadPin(HashedPin hashed_pin, UploadPinCallback callback) override;
+  void UploadPin(HashedGpmPin hashed_pin, UploadPinCallback callback) override;
   int RecordFailedAttempt() override;
   void ResetFailedAttempts() override;
 };

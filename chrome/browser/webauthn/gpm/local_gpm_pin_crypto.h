@@ -6,7 +6,10 @@
 #define CHROME_BROWSER_WEBAUTHN_GPM_LOCAL_GPM_PIN_CRYPTO_H_
 
 #include "chrome/browser/webauthn/gpm/gpm_pin.h"
-#include "components/trusted_vault/gpm_pin_recovery_factor.h"
+
+namespace trusted_vault {
+struct HashedGpmPin;
+}  // namespace trusted_vault
 
 namespace webauthn {
 
@@ -17,10 +20,9 @@ enum class GpmPinVerificationResult {
 };
 
 // Hashes `pin` using scrypt with a fresh random 16-byte salt and infers
-// `PinForm` (6 ASCII digits vs. arbitrary). `pin` must be non-empty. Must be
+// `GpmPinForm` (6 ASCII digits vs. arbitrary). `pin` must be non-empty. Must be
 // called on a thread that allows long CPU work.
-trusted_vault::GpmPinRecoveryFactor::HashedPin HashGpmPinSlowly(
-    const GpmPin& pin);
+trusted_vault::HashedGpmPin HashGpmPinSlowly(const GpmPin& pin);
 
 // Verifies `pin` against `expected` using scrypt and a constant-time hash
 // comparison. `pin` must be non-empty. Must be called on a thread that allows
@@ -29,7 +31,7 @@ trusted_vault::GpmPinRecoveryFactor::HashedPin HashGpmPinSlowly(
 // difficulty).
 GpmPinVerificationResult VerifyGpmPinSlowly(
     const GpmPin& pin,
-    const trusted_vault::GpmPinRecoveryFactor::HashedPin& expected);
+    const trusted_vault::HashedGpmPin& expected);
 
 }  // namespace webauthn
 

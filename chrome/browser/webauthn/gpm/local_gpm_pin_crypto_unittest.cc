@@ -16,7 +16,7 @@
 #include "base/strings/string_view_util.h"
 #include "chrome/browser/webauthn/gpm/gpm_pin.h"
 #include "chrome/browser/webauthn/gpm_pin_crypto.h"
-#include "components/trusted_vault/gpm_pin_recovery_factor.h"
+#include "components/trusted_vault/gpm_pin_state.h"
 #include "crypto/kdf.h"
 #include "crypto/process_bound_string.h"
 #include "crypto/subtle_passkey.h"
@@ -25,8 +25,8 @@
 namespace webauthn {
 namespace {
 
-using HashedPin = trusted_vault::GpmPinRecoveryFactor::HashedPin;
-using PinForm = trusted_vault::GpmPinRecoveryFactor::PinForm;
+using HashedPin = trusted_vault::HashedGpmPin;
+using PinForm = trusted_vault::GpmPinForm;
 
 GpmPin MakePin(const std::string& pin) {
   return GpmPin(crypto::ProcessBoundString(pin));

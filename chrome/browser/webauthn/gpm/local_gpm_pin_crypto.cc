@@ -16,7 +16,7 @@
 #include "base/containers/span.h"
 #include "base/threading/thread_restrictions.h"
 #include "chrome/browser/webauthn/gpm_pin_crypto.h"
-#include "components/trusted_vault/gpm_pin_recovery_factor.h"
+#include "components/trusted_vault/gpm_pin_state.h"
 #include "crypto/kdf.h"
 #include "crypto/process_bound_string.h"
 #include "crypto/random.h"
@@ -41,8 +41,7 @@ constexpr int kMaxScryptDifficulty = 1 << 17;
 
 }  // namespace
 
-trusted_vault::GpmPinRecoveryFactor::HashedPin HashGpmPinSlowly(
-    const GpmPin& pin) {
+trusted_vault::HashedGpmPin HashGpmPinSlowly(const GpmPin& pin) {
   base::AssertLongCPUWorkAllowed();
   CHECK(!pin->empty());
   std::vector<uint8_t> salt = crypto::RandBytesAsVector(kScryptSaltSize);
@@ -65,15 +64,15 @@ trusted_vault::GpmPinRecoveryFactor::HashedPin HashGpmPinSlowly(
   crypto::ProcessBoundString bound_hash(hash_bytes);
   crypto::SecureZeroBuffer(base::as_writable_byte_span(hash_bytes));
 
-  return trusted_vault::GpmPinRecoveryFactor::HashedPin(
+  return trusted_vault::HashedGpmPin(
       std::move(bound_hash), std::move(salt), kDefaultScryptDifficulty,
-      is_six_digits ? trusted_vault::GpmPinRecoveryFactor::PinForm::kSixDigits
-                    : trusted_vault::GpmPinRecoveryFactor::PinForm::kArbitrary);
+      is_six_digits ? trusted_vault::GpmPinForm::kSixDigits
+                    : trusted_vault::GpmPinForm::kArbitrary);
 }
 
 GpmPinVerificationResult VerifyGpmPinSlowly(
     const GpmPin& pin,
-    const trusted_vault::GpmPinRecoveryFactor::HashedPin& expected) {
+    const trusted_vault::HashedGpmPin& expected) {
   base::AssertLongCPUWorkAllowed();
   CHECK(!pin->empty());
   if (expected.scrypt_hash.size() != kScryptHashSize ||

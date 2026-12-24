@@ -12,6 +12,7 @@
 #include "base/functional/callback.h"
 #include "base/task/bind_post_task.h"
 #include "components/signin/public/identity_manager/account_info.h"
+#include "components/trusted_vault/gpm_pin_state.h"
 
 namespace trusted_vault {
 
@@ -36,7 +37,7 @@ void GpmPinRecoveryFactorImpl::FetchPinState(FetchPinStateCallback callback) {
       .Run();
 }
 
-void GpmPinRecoveryFactorImpl::UploadPin(HashedPin hashed_pin,
+void GpmPinRecoveryFactorImpl::UploadPin(HashedGpmPin hashed_pin,
                                          UploadPinCallback callback) {
   // TODO(crbug.com/570170982): Upload to Vault, register on SDS, and persist in
   // local storage.
@@ -47,7 +48,7 @@ void GpmPinRecoveryFactorImpl::UploadPin(HashedPin hashed_pin,
 
 int GpmPinRecoveryFactorImpl::RecordFailedAttempt() {
   // TODO(crbug.com/570170982): Increment and persist in local storage.
-  return kMaxFailedAttempts;
+  return GpmPinState::kMaxFailedAttempts;
 }
 
 void GpmPinRecoveryFactorImpl::ResetFailedAttempts() {
