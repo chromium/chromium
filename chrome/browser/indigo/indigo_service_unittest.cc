@@ -39,10 +39,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_MAC)
-#include "base/mac/mac_util.h"
-#endif
-
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 #include "base/enterprise_util.h"
 #elif BUILDFLAG(IS_CHROMEOS)
@@ -439,13 +435,6 @@ TEST_F(IndigoServiceTest, GlicRequirementEnabledAndDisabled) {
 }
 
 TEST_F(IndigoServiceTest, AnchoredMessageTrigger) {
-#if BUILDFLAG(IS_MAC)
-  // TODO(crbug.com/434660312): Re-enable on macOS 26 once issues with
-  // unexpected test timeout failures are resolved.
-  if (base::mac::MacOSMajorVersion() == 26) {
-    GTEST_SKIP() << "Disabled on macOS Tahoe.";
-  }
-#endif
   CreateService();
 
   EXPECT_TRUE(service_->CanShowContextualCue());
