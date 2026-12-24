@@ -614,4 +614,7 @@ public class Features {
     // WebChromeClientCompat.onRequestScreenOrientationLock
     // WebChromeClientCompat.onRequestScreenOrientationUnlock
     public static final String SCREEN_ORIENTATION_LOCK = "SCREEN_ORIENTATION_LOCK";
+
+    // DownloadHandler.onDangerousDownloadRequested
+    public static final String DANGEROUS_DOWNLOAD_HANDLER = "DANGEROUS_DOWNLOAD_HANDLER";
 }
