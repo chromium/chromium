@@ -58,6 +58,8 @@
 #include "third_party/blink/renderer/core/imagebitmap/image_bitmap.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/inspector/console_message_storage.h"
+#include "third_party/blink/renderer/core/inspector/inspector_issue_storage.h"
+#include "third_party/blink/renderer/core/inspector/protocol/audits.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
@@ -2409,8 +2411,24 @@ TEST_F(LanguageModelTest, MeteredNetworkAvailabilityAndCreateRejection) {
   base::ScopedClosureRunner unbind_ai_manager =
       BindMockAIManager(scope, mock_ai_manager);
 
-  // 1. `LanguageModel.availability()` resolves to "unavailable" and logs a
-  // DevTools console warning explaining the metered network block.
+  auto expect_metered_network_issue = [&]() {
+    EXPECT_TRUE(GetConsoleWarnings(scope).empty());
+    auto& issues = scope.GetPage().GetInspectorIssueStorage();
+    ASSERT_EQ(issues.size(), 1u);
+    auto* details =
+        issues.at(0)->getDetails()->getBuiltInAIIssueDetails(nullptr);
+    ASSERT_TRUE(details);
+    EXPECT_EQ(details->getApi(),
+              protocol::Audits::BuiltInAIApiEnum::LanguageModel);
+    EXPECT_EQ(
+        details->getReason(),
+        protocol::Audits::BuiltInAIIssueReasonEnum::MeteredConnectionBlocked);
+    issues.Clear();
+  };
+
+  // 1. `LanguageModel.availability()` resolves to "unavailable" and reports a
+  // DevTools BuiltInAIIssue explaining the metered network block without
+  // logging a duplicate console warning.
   {
     auto promise = LanguageModel::availability(
         script_state, LanguageModelCreateCoreOptions::Create(),
@@ -2420,17 +2438,13 @@ TEST_F(LanguageModelTest, MeteredNetworkAvailabilityAndCreateRejection) {
     tester.WaitUntilSettled();
     ASSERT_TRUE(tester.IsFulfilled());
     EXPECT_EQ(tester.ValueAsString(), "unavailable");
-
-    Vector<String> warnings = GetConsoleWarnings(scope);
-    ASSERT_EQ(warnings.size(), 1u);
-    EXPECT_EQ(warnings[0],
-              "The on-device model is not available because the device is on a "
-              "metered network connection.");
+    expect_metered_network_issue();
   }
 
   // 2. `LanguageModel.create()` rejects with `NotSupportedError` and
-  // `kExceptionMessageModelNotAvailable` while logging the detailed metered
-  // network diagnostic as a DevTools console warning.
+  // `kExceptionMessageModelNotAvailable` while reporting the metered network
+  // diagnostic as a DevTools BuiltInAIIssue without a duplicate console
+  // warning.
   {
     auto promise = LanguageModel::create(script_state,
                                          LanguageModelCreateOptions::Create(),
@@ -2442,12 +2456,7 @@ TEST_F(LanguageModelTest, MeteredNetworkAvailabilityAndCreateRejection) {
     EXPECT_EQ(static_cast<DOMExceptionCode>(dom_exception->code()),
               DOMExceptionCode::kNotSupportedError);
     EXPECT_EQ(dom_exception->message(), kExceptionMessageModelNotAvailable);
-
-    Vector<String> warnings = GetConsoleWarnings(scope);
-    ASSERT_EQ(warnings.size(), 2u);
-    EXPECT_EQ(warnings[1],
-              "The on-device model is not available because the device is on a "
-              "metered network connection.");
+    expect_metered_network_issue();
   }
 }
 

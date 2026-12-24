@@ -9,7 +9,6 @@
 #include "third_party/blink/public/mojom/ai/ai_manager.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/ai/ai_manager.mojom-blink.h"
 #include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom-blink.h"
-#include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/modules/ai/ai_metrics.h"
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
 
@@ -94,13 +93,7 @@ Availability HandleModelAvailabilityCheckResult(
     ModelAvailabilityCheckResult result) {
   Availability availability = ConvertModelAvailabilityCheckResult(result);
   if (execution_context && availability == Availability::kUnavailable) {
-    ReportModelUnavailableIssue(execution_context, session_type, result);
-    // TODO(crbug.com/589758623): Remove this console warning once the DevTools
-    // frontend UI for BuiltInAIIssue lands.
-    execution_context->AddConsoleMessage(
-        mojom::blink::ConsoleMessageSource::kJavaScript,
-        mojom::blink::ConsoleMessageLevel::kWarning,
-        ConvertModelAvailabilityCheckResultToDebugString(result));
+    ReportModelUnavailable(execution_context, session_type, result);
   }
   base::UmaHistogramEnumeration(
       AIMetrics::GetAvailabilityMetricName(session_type), availability);

@@ -361,28 +361,6 @@ class OnDeviceTranslationBrowserTest : public InProcessBrowserTest {
         .ExtractString();
   }
 
-  // Creates a console observer for the given pattern. When `target_browser`
-  // is not nullptr, the observer is created in the context of the given
-  // browser, otherwise the observer is created in the context of the default
-  // browser.
-  std::unique_ptr<content::WebContentsConsoleObserver> CreateConsoleObserver(
-      const std::string_view pattern,
-      BrowserWindowInterface* target_browser = nullptr) {
-    auto observer = std::make_unique<content::WebContentsConsoleObserver>(
-        (target_browser ? target_browser : browser())
-            ->GetTabStripModel()
-            ->GetActiveWebContents());
-    observer->SetPattern(std::string(pattern));
-    return observer;
-  }
-
-  // Waits for the console observer to receive a message.
-  void WaitForConsoleObserver(
-      content::WebContentsConsoleObserver& console_observer) {
-    ASSERT_TRUE(console_observer.Wait());
-    EXPECT_FALSE(console_observer.messages().empty());
-  }
-
   void ClearSiteContentSettings() {
     content::BrowsingDataRemover* remover =
         browser()->GetProfile()->GetBrowsingDataRemover();
@@ -692,9 +670,6 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
   // Any promise should not be resolved yet.
   EXPECT_FALSE(EvalJs("window._testPromisesResolved").ExtractBool());
 
-  auto console_observer =
-      CreateConsoleObserver("Too many Translator API requests are queued.");
-
   // Calling create() one more time fails.
   EXPECT_EQ(EvalJsCatchingError(R"(
       await Translator.create({
@@ -704,9 +679,6 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
       return 'OK';
   )"),
             "OperationError: Failed to initialize the translation service.");
-
-  // The console message should be logged.
-  WaitForConsoleObserver(*console_observer);
 
   // The all 1024 promises should not be resolved yet.
   EXPECT_FALSE(EvalJs("window._testPromisesResolved").ExtractBool());
@@ -809,6 +781,7 @@ class OnDeviceTranslationCrashBrowserTest
 // Tests the behavior of failing to load the library
 IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrashBrowserTest,
                        CreateTranslatorErrorLibraryLoadFailed) {
+  base::HistogramTester histogram_tester;
   MockComponentManager mock_component_manager(GetTempDir());
   EXPECT_CALL(mock_component_manager, RegisterTranslateKitComponentImpl())
       .Times(1);
@@ -817,15 +790,6 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrashBrowserTest,
       {LanguagePackKey::kEn_Ja});
   NavigateToEmptyPage();
 
-  auto console_observer =
-#if BUILDFLAG(IS_WIN)
-      // On Windows, the service crashes when failed to preload the library
-      // in PreLockdownSandboxHook().
-      CreateConsoleObserver("The translation service crashed.");
-#else
-      CreateConsoleObserver("Failed to load the translation library.");
-#endif  // BUILDFLAG(IS_WIN)
-
   EXPECT_EQ(EvalJsCatchingError(R"(
             const translator = await Translator.create({
               sourceLanguage: 'en',
@@ -833,9 +797,16 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrashBrowserTest,
             });
       )"),
             "OperationError: Failed to initialize the translation service.");
-
-  // The console message should be logged.
-  WaitForConsoleObserver(*console_observer);
+  histogram_tester.ExpectUniqueSample(
+      "Translate.TranslatorApi.CreateTranslatorError",
+#if BUILDFLAG(IS_WIN)
+      // On Windows, the service crashes when failed to preload the library
+      // in PreLockdownSandboxHook().
+      blink::mojom::CreateTranslatorError::kServiceCrashed,
+#else
+      blink::mojom::CreateTranslatorError::kInvalidBinary,
+#endif  // BUILDFLAG(IS_WIN)
+      1);
 }
 
 // Tests that a relative library path counts as "not installed". Earlier
@@ -876,9 +847,6 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
       {LanguagePackKey::kEn_Ja});
   NavigateToEmptyPage();
 
-  auto console_observer =
-      CreateConsoleObserver("The translation library is not compatible.");
-
   EXPECT_EQ(EvalJsCatchingError(R"(
             const translator = await Translator.create({
               sourceLanguage: 'en',
@@ -890,15 +858,13 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
   histogram_tester.ExpectUniqueSample(
       "Translate.TranslatorApi.CreateTranslatorError",
       blink::mojom::CreateTranslatorError::kInvalidFunctionPointer, 1);
-
-  // The console message should be logged.
-  WaitForConsoleObserver(*console_observer);
 }
 
 // Tests the behavior of failing to load the library as a result of the
 // initialization failure of the library.
 IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
                        CreateTranslatorErrorLibraryFailedToInitialize) {
+  base::HistogramTester histogram_tester;
   MockComponentManager mock_component_manager(GetTempDir());
   EXPECT_CALL(mock_component_manager, RegisterTranslateKitComponentImpl())
       .Times(1);
@@ -907,9 +873,6 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
       {LanguagePackKey::kEn_Ja});
   NavigateToEmptyPage();
 
-  auto console_observer =
-      CreateConsoleObserver("Failed to initialize the translation library.");
-
   EXPECT_EQ(EvalJsCatchingError(R"(
             const translator = await Translator.create({
               sourceLanguage: 'en',
@@ -917,22 +880,20 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
             });
       )"),
             "OperationError: Failed to initialize the translation service.");
-
-  // The console message should be logged.
-  WaitForConsoleObserver(*console_observer);
+  histogram_tester.ExpectUniqueSample(
+      "Translate.TranslatorApi.CreateTranslatorError",
+      blink::mojom::CreateTranslatorError::kFailedToInitialize, 1);
 }
 
 // Tests the behavior of failure of translator creation in the library.
 IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
                        CreateTranslatorErrorLibraryTranslatorCreationFailed) {
+  base::HistogramTester histogram_tester;
   MockComponentManager mock_component_manager(GetTempDir());
   mock_component_manager.ExpectCallRegisterTranslateKitComponentAndInstall();
   mock_component_manager.ExpectCallRegisterLanguagePackComponentAndInstall(
       {LanguagePackKey::kEn_Ja});
   NavigateToEmptyPage();
-
-  auto console_observer = CreateConsoleObserver(
-      "The translation library failed to create a translator.");
 
   EXPECT_EQ(EvalJsCatchingError(R"(
             const translator = await Translator.create({
@@ -941,9 +902,9 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
             });
       )"),
             "OperationError: Failed to initialize the translation service.");
-
-  // The console message should be logged.
-  WaitForConsoleObserver(*console_observer);
+  histogram_tester.ExpectUniqueSample(
+      "Translate.TranslatorApi.CreateTranslatorError",
+      blink::mojom::CreateTranslatorError::kFailedToCreateTranslator, 1);
 }
 
 // Tests that non-ASCII whitespace and C1 control input returns unchanged from
@@ -1330,13 +1291,10 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrashingLangBrowserTest,
       g_browser_process->component_updater());
   manager.SetCrashesAllowed(true);
 
-  // TODO(crbug.com/489429610): make the mock lib crash.
-  auto console_observer =
-      CreateConsoleObserver("The language pair is unsupported.");
-
   // Tries to create a translator for the fake language code `crash`. This
   // causes a crash in the mock TranslateKit component. See comments in
   // mock_translate_kit_lib.cc.
+  // TODO(crbug.com/489429610): make the mock lib crash.
   EXPECT_EQ(EvalJsCatchingError(R"(
             const translator = await Translator.create({
               sourceLanguage: 'crash',
@@ -1345,9 +1303,6 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrashingLangBrowserTest,
       )"),
             "NotSupportedError: Unable to create translator for the given "
             "source and target language.");
-
-  // The console message should be logged.
-  WaitForConsoleObserver(*console_observer);
 }
 
 // Tests the behavior of the crash of calling availability().
@@ -1401,16 +1356,10 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
 
   NavigateToEmptyPage();
 
-  auto console_observer =
-      CreateConsoleObserver("The language pair is unsupported.");
-
   // Create a translator for unsupported language.
   TestCreateTranslator(browser(), "en", "xx",
                        "NotSupportedError: Unable to create translator for the "
                        "given source and target language.");
-
-  // The console message should be logged.
-  WaitForConsoleObserver(*console_observer);
 }
 
 // Tests that the service is terminated once idle even while a JS translator
@@ -2011,10 +1960,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrossOriginBrowserTest,
   // While all slots are busy, a third origin cannot create a translator.
   content::RenderFrameHost* iframe2 =
       AddIframe(2, browser(), /*permission_policy_enabled=*/true);
-  auto console_observer = CreateConsoleObserver(
-      "The translation service count exceeded the limitation.");
   EXPECT_EQ(CheckTranslateInIframe(iframe2), "NotSupportedError");
-  WaitForConsoleObserver(*console_observer);
   EXPECT_EQ(TryCanTranslateInIframe(iframe2), "unavailable");
 
   // Finish the pending downloads and translate in both iframes so both
@@ -2156,12 +2102,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrossOriginBrowserTest,
     content::RenderFrameHost* iframe = AddIframe(
         limit_count, target_browser, /*permission_policy_enabled=*/true);
     iframes.push_back(iframe);
-    auto console_observer = CreateConsoleObserver(
-        "The translation service count exceeded the limitation.",
-        target_browser);
     EXPECT_EQ(CheckTranslateInIframe(iframe), "NotSupportedError");
-    // The console message should be logged.
-    WaitForConsoleObserver(*console_observer);
   }
 
   ASSERT_EQ(iframes.size(), browsers.size());

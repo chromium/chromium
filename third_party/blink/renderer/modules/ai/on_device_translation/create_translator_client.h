@@ -51,7 +51,6 @@ class CreateTranslatorClient
  private:
   void RejectUnavailable(mojom::blink::CanCreateTranslatorResult result);
   void RejectWithError(BuiltInAIIssueReason reason,
-                       const String& debug_message,
                        DOMExceptionCode exception_code,
                        const String& exception_message);
 

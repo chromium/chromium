@@ -104,10 +104,6 @@ class OnDeviceTranslationPlatformBrowserTest : public PlatformBrowserTest {
   // Waits for the translator of `StartCreate()`, and translates `input`.
   content::EvalJsResult TranslateWithStartedCreate(std::string_view input);
 
-  // Observes console messages of the main frame that match `pattern`.
-  std::unique_ptr<content::WebContentsConsoleObserver> ObserveConsole(
-      std::string_view pattern);
-
   // Adds a cross-origin iframe to the test page. `index` picks the origin and
   // is the index of the frame among the children of the main frame.
   content::RenderFrameHost* AddIframe(size_t index);

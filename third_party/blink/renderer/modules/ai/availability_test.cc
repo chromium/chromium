@@ -6,9 +6,7 @@
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/ai/ai_manager.mojom-blink.h"
-#include "third_party/blink/public/mojom/devtools/console_message.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
-#include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/inspector/console_message_storage.h"
 #include "third_party/blink/renderer/core/inspector/inspector_issue_storage.h"
 #include "third_party/blink/renderer/core/inspector/protocol/audits.h"
@@ -27,7 +25,7 @@ TEST(AvailabilityTest, HandleModelAvailabilityCheckResultNullExecutionContext) {
       Availability::kUnavailable);
 }
 
-TEST(AvailabilityTest, MeteredNetworkReturnsUnavailableAndLogsConsoleWarning) {
+TEST(AvailabilityTest, MeteredNetworkReturnsUnavailableAndReportsIssue) {
   test::TaskEnvironment task_environment;
   V8TestingScope scope;
 
@@ -40,12 +38,7 @@ TEST(AvailabilityTest, MeteredNetworkReturnsUnavailableAndLogsConsoleWarning) {
 
   const ConsoleMessageStorage& message_storage =
       scope.GetPage().GetConsoleMessageStorage();
-  ASSERT_EQ(message_storage.size(), 1u);
-  const auto* message = message_storage.at(0);
-  EXPECT_EQ(message->GetLevel(), mojom::blink::ConsoleMessageLevel::kWarning);
-  EXPECT_EQ(message->Message(),
-            "The on-device model is not available because the device is on a "
-            "metered network connection.");
+  EXPECT_EQ(message_storage.size(), 0u);
 
   const auto& issues = scope.GetPage().GetInspectorIssueStorage();
   ASSERT_EQ(issues.size(), 1u);

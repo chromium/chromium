@@ -221,26 +221,23 @@ void RejectPromiseWithModelNotAvailable(
     mojom::blink::ModelAvailabilityCheckResult result) {
   CHECK(resolver);
   if (ExecutionContext* execution_context = resolver->GetExecutionContext()) {
-    ReportModelUnavailableIssue(execution_context, session_type, result);
-    // TODO(crbug.com/589758623): Remove this console warning once the DevTools
-    // frontend UI for BuiltInAIIssue lands.
-    execution_context->AddConsoleMessage(
-        mojom::blink::ConsoleMessageSource::kJavaScript,
-        mojom::blink::ConsoleMessageLevel::kWarning,
-        ConvertModelAvailabilityCheckResultToDebugString(result));
+    ReportModelUnavailable(execution_context, session_type, result);
   }
   resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
                                    kExceptionMessageModelNotAvailable);
 }
 
-void ReportModelUnavailableIssue(
-    ExecutionContext* execution_context,
-    AIMetrics::AISessionType session_type,
-    mojom::blink::ModelAvailabilityCheckResult result) {
+void ReportModelUnavailable(ExecutionContext* execution_context,
+                            AIMetrics::AISessionType session_type,
+                            mojom::blink::ModelAvailabilityCheckResult result) {
   std::optional<BuiltInAIApi> api = SessionTypeToBuiltInAIApi(session_type);
   std::optional<BuiltInAIIssueReason> reason =
       ModelAvailabilityCheckResultToIssueReason(result);
   if (!api || !reason) {
+    execution_context->AddConsoleMessage(
+        mojom::blink::ConsoleMessageSource::kJavaScript,
+        mojom::blink::ConsoleMessageLevel::kWarning,
+        ConvertModelAvailabilityCheckResultToDebugString(result));
     return;
   }
   AuditsIssue::ReportBuiltInAIIssue(execution_context, *api, *reason,

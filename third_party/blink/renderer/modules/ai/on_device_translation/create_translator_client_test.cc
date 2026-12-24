@@ -296,7 +296,7 @@ class CreateTranslatorClientTest : public SimTest {
     auto* details = ExpectIssue(reason, target);
     ASSERT_TRUE(details);
     EXPECT_FALSE(details->hasSourceCodeLocation());
-    EXPECT_EQ(WarningCount(), 1u);
+    EXPECT_EQ(WarningCount(), 0u);
   }
 
   ScopedTranslationAPIForTest translation_api_enabled_{true};

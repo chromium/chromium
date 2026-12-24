@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
 
+#include <optional>
+
 #include "base/functional/callback_helpers.h"
 #include "base/notreached.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -95,7 +97,8 @@ Vector<String> GetConsoleWarnings(V8TestingScope& scope) {
 void ExpectGenericModelNotAvailableRejection(
     V8TestingScope& scope,
     ScriptPromiseTester& tester,
-    mojom::blink::ModelAvailabilityCheckResult result) {
+    std::optional<mojom::blink::ModelAvailabilityCheckResult> expected_warning =
+        std::nullopt) {
   ASSERT_TRUE(tester.IsRejected());
   auto* dom_exception =
       V8DOMException::ToWrappable(scope.GetIsolate(), tester.Value().V8Value());
@@ -104,9 +107,13 @@ void ExpectGenericModelNotAvailableRejection(
   EXPECT_EQ(dom_exception->message(), kExceptionMessageModelNotAvailable);
 
   Vector<String> warnings = GetConsoleWarnings(scope);
+  if (!expected_warning) {
+    EXPECT_TRUE(warnings.empty());
+    return;
+  }
   ASSERT_EQ(warnings.size(), 1u);
-  EXPECT_EQ(warnings[0],
-            ConvertModelAvailabilityCheckResultToDebugString(result));
+  EXPECT_EQ(warnings[0], ConvertModelAvailabilityCheckResultToDebugString(
+                             *expected_warning));
 }
 
 [[nodiscard]] base::ScopedClosureRunner BindMockAIManager(
@@ -166,7 +173,7 @@ TEST(ConvertModelStreamingResponseErrorToDOMException,
             exception->message());
 }
 
-TEST(ExceptionHelpersTest, RejectPromiseWithModelNotAvailableLogsDebugWarning) {
+TEST(ExceptionHelpersTest, RejectPromiseWithModelNotAvailableReportsIssue) {
   test::TaskEnvironment task_environment;
   V8TestingScope scope;
 
@@ -180,13 +187,12 @@ TEST(ExceptionHelpersTest, RejectPromiseWithModelNotAvailableLogsDebugWarning) {
       resolver, AIMetrics::AISessionType::kLanguageModel, kResult);
   tester.WaitUntilSettled();
 
-  ExpectGenericModelNotAvailableRejection(scope, tester, kResult);
+  ExpectGenericModelNotAvailableRejection(scope, tester);
 
   // The Chrome-specific reason goes to DevTools as a BuiltInAIIssue.
   const auto& issues = scope.GetPage().GetInspectorIssueStorage();
   ASSERT_EQ(issues.size(), 1u);
-  auto* details =
-      issues.at(0)->getDetails()->getBuiltInAIIssueDetails(nullptr);
+  auto* details = issues.at(0)->getDetails()->getBuiltInAIIssueDetails(nullptr);
   ASSERT_TRUE(details);
   EXPECT_EQ(details->getApi(),
             protocol::Audits::BuiltInAIApiEnum::LanguageModel);
@@ -194,7 +200,7 @@ TEST(ExceptionHelpersTest, RejectPromiseWithModelNotAvailableLogsDebugWarning) {
             protocol::Audits::BuiltInAIIssueReasonEnum::InsufficientDiskSpace);
 }
 
-TEST(ExceptionHelpersTest, ReportModelUnavailableIssueMapsReasons) {
+TEST(ExceptionHelpersTest, ReportModelUnavailableMapsReasons) {
   test::TaskEnvironment task_environment;
   V8TestingScope scope;
   auto& issues = scope.GetPage().GetInspectorIssueStorage();
@@ -220,9 +226,9 @@ TEST(ExceptionHelpersTest, ReportModelUnavailableIssueMapsReasons) {
   };
   for (const auto& test_case : kCases) {
     issues.Clear();
-    ReportModelUnavailableIssue(scope.GetExecutionContext(),
-                                AIMetrics::AISessionType::kSummarizer,
-                                test_case.result);
+    ReportModelUnavailable(scope.GetExecutionContext(),
+                           AIMetrics::AISessionType::kSummarizer,
+                           test_case.result);
     ASSERT_EQ(issues.size(), 1u);
     auto* details =
         issues.at(0)->getDetails()->getBuiltInAIIssueDetails(nullptr);
@@ -234,7 +240,7 @@ TEST(ExceptionHelpersTest, ReportModelUnavailableIssueMapsReasons) {
 
   // No issue for results without an actionable reason.
   issues.Clear();
-  ReportModelUnavailableIssue(
+  ReportModelUnavailable(
       scope.GetExecutionContext(), AIMetrics::AISessionType::kLanguageModel,
       ModelAvailabilityCheckResult::kUnavailableFeatureNotEnabled);
   EXPECT_EQ(issues.size(), 0u);
@@ -243,7 +249,7 @@ TEST(ExceptionHelpersTest, ReportModelUnavailableIssueMapsReasons) {
   for (auto session_type : {AIMetrics::AISessionType::kTranslator,
                             AIMetrics::AISessionType::kSemanticEmbedder,
                             AIMetrics::AISessionType::kDecisionModel}) {
-    ReportModelUnavailableIssue(
+    ReportModelUnavailable(
         scope.GetExecutionContext(), session_type,
         ModelAvailabilityCheckResult::kUnavailableEnterprisePolicyDisabled);
   }
@@ -268,7 +274,7 @@ TEST(ExceptionHelpersTest,
   ScriptPromiseTester tester(scope.GetScriptState(), promise);
   tester.WaitUntilSettled();
 
-  ExpectGenericModelNotAvailableRejection(scope, tester, kResult);
+  ExpectGenericModelNotAvailableRejection(scope, tester);
 }
 
 TEST(ExceptionHelpersTest,
@@ -289,7 +295,7 @@ TEST(ExceptionHelpersTest,
   ScriptPromiseTester tester(scope.GetScriptState(), promise);
   tester.WaitUntilSettled();
 
-  ExpectGenericModelNotAvailableRejection(scope, tester, kResult);
+  ExpectGenericModelNotAvailableRejection(scope, tester);
 }
 
 TEST(ExceptionHelpersTest,
@@ -311,6 +317,7 @@ TEST(ExceptionHelpersTest,
   ScriptPromiseTester tester(scope.GetScriptState(), promise);
   tester.WaitUntilSettled();
 
+  // SemanticEmbedder does not report a BuiltInAIIssue, so it keeps the warning.
   ExpectGenericModelNotAvailableRejection(scope, tester, kResult);
 }
 

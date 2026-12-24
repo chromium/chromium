@@ -52,10 +52,11 @@ MODULES_EXPORT void RejectPromiseWithModelNotAvailable(
     AIMetrics::AISessionType session_type,
     mojom::blink::ModelAvailabilityCheckResult result);
 
-// Reports an unavailable `result` to DevTools as an Audits.BuiltInAIIssue.
-// No-op for results that have no matching issue reason, and for session types
-// without a BuiltInAIApi value or that report their own issues (Translator).
-MODULES_EXPORT void ReportModelUnavailableIssue(
+// Reports an unavailable `result` to DevTools as an Audits.BuiltInAIIssue, or
+// falls back to a console warning for results that have no matching issue
+// reason and for session types without a BuiltInAIApi value or that report
+// their own issues (Translator).
+MODULES_EXPORT void ReportModelUnavailable(
     ExecutionContext* execution_context,
     AIMetrics::AISessionType session_type,
     mojom::blink::ModelAvailabilityCheckResult result);
