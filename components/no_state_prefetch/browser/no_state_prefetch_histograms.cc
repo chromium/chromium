@@ -28,8 +28,6 @@ std::string GetHistogramName(Origin origin, const std::string& name) {
 // //tools/metrics/histograms/metadata/navigation/histograms.xml.
 std::string NoStatePrefetchHistograms::GetHistogramPrefix(Origin origin) {
   switch (origin) {
-    case ORIGIN_NONE:
-      return "none";
     case ORIGIN_LINK_REL_PRERENDER_SAMEDOMAIN:
       return "websame";
     case ORIGIN_LINK_REL_PRERENDER_CROSSDOMAIN:
@@ -37,9 +35,7 @@ std::string NoStatePrefetchHistograms::GetHistogramPrefix(Origin origin) {
     case ORIGIN_MAX:
       NOTREACHED();
   }
-
-  // Fake return value to make the compiler happy.
-  return "none";
+  NOTREACHED();
 }
 
 void NoStatePrefetchHistograms::RecordFinalStatus(

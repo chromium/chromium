@@ -16,11 +16,11 @@ namespace {
 constexpr auto kOriginNames = std::to_array<const char*>({
     "[Deprecated] Link Rel Prerender (original)",
     "[Deprecated] Omnibox (original)",
-    "GWS Prerender",
+    "[Deprecated] GWS Prerender",
     "[Deprecated] Omnibox (conservative)",
     "[Deprecated] Omnibox (exact)",
-    "Omnibox",
-    "None",
+    "[Deprecated] Omnibox",
+    "[Deprecated] None",
     "Link Rel Prerender (same domain)",
     "Link Rel Prerender (cross domain)",
     "[Deprecated] Local Predictor",
@@ -31,7 +31,7 @@ constexpr auto kOriginNames = std::to_array<const char*>({
     "[Deprecated] Offline",
     "[Deprecated] Navigation Predictor",
     "[Deprecated] Isolated Prerender",
-    "Speculation Rules Same Origin Prerender",
+    "[Deprecated] Speculation Rules Same Origin Prerender",
     "Max",
 });
 static_assert(std::size(kOriginNames) == ORIGIN_MAX + 1,

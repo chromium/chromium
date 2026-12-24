@@ -105,6 +105,24 @@ void SetPreloadingEligibility(PreloadingAttempt* attempt,
   attempt->SetEligibility(eligibility);
 }
 
+// Cleans up records older than `max_age`.
+template <typename Record>
+void CleanUpOldRecords(std::vector<Record>& records,
+                       base::TimeTicks now,
+                       base::TimeDelta max_age) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+
+  // Cutoff. Records before this cutoff can be discarded.
+  base::TimeTicks cutoff = now - max_age;
+  auto it = records.begin();
+  for (; it != records.end(); ++it) {
+    if (it->time > cutoff) {
+      break;
+    }
+  }
+  records.erase(records.begin(), it);
+}
+
 }  // namespace
 
 class NoStatePrefetchManager::OnCloseWebContentsDeleter final
@@ -147,8 +165,21 @@ class NoStatePrefetchManager::OnCloseWebContentsDeleter final
 
 NoStatePrefetchManagerObserver::~NoStatePrefetchManagerObserver() = default;
 
+// Records a recently committed primary-page navigation in a non-prefetching
+// WebContents, used to avoid prefetching URLs that were just visited.
 struct NoStatePrefetchManager::NavigationRecord {
-  NavigationRecord(const GURL& url, base::TimeTicks time, Origin origin)
+  NavigationRecord(const GURL& url, base::TimeTicks time)
+      : url(url), time(time) {}
+
+  GURL url;
+  base::TimeTicks time;
+};
+
+// Records a recently started NoStatePrefetch attempt and its outcome, used to
+// suppress duplicate prefetches and to log UKM metrics on subsequent
+// navigations.
+struct NoStatePrefetchManager::PrefetchRecord {
+  PrefetchRecord(const GURL& url, base::TimeTicks time, Origin origin)
       : url(url), time(time), origin(origin) {}
 
   GURL url;
@@ -340,8 +371,8 @@ NoStatePrefetchManager::GetAllNoStatePrefetchingContentsForTesting() const {
 bool NoStatePrefetchManager::HasRecentlyBeenNavigatedTo(const GURL& url) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  CleanUpOldNavigations(&navigations_,
-                        base::Milliseconds(kNavigationRecordWindowMs));
+  CleanUpOldRecords(navigations_, GetCurrentTimeTicks(),
+                    base::Milliseconds(kNavigationRecordWindowMs));
   for (const NavigationRecord& navigation : std::views::reverse(navigations_)) {
     if (navigation.url == url) {
       return true;
@@ -392,9 +423,10 @@ void NoStatePrefetchManager::RecordFinalStatus(Origin origin,
 void NoStatePrefetchManager::RecordNavigation(const GURL& url) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  navigations_.emplace_back(url, GetCurrentTimeTicks(), ORIGIN_NONE);
-  CleanUpOldNavigations(&navigations_,
-                        base::Milliseconds(kNavigationRecordWindowMs));
+  const base::TimeTicks now = GetCurrentTimeTicks();
+  navigations_.emplace_back(url, now);
+  CleanUpOldRecords(navigations_, now,
+                    base::Milliseconds(kNavigationRecordWindowMs));
 }
 
 struct NoStatePrefetchManager::NoStatePrefetchData::OrderByExpiryTime {
@@ -671,7 +703,7 @@ void NoStatePrefetchManager::PeriodicCleanup() {
 
   DeleteToDeletePrerenders();
 
-  CleanUpOldNavigations(&prefetches_, base::Minutes(30));
+  CleanUpOldRecords(prefetches_, GetCurrentTimeTicks(), base::Minutes(30));
 }
 
 void NoStatePrefetchManager::PostCleanupTask() {
@@ -797,7 +829,7 @@ bool NoStatePrefetchManager::GetPrefetchInformation(
     base::TimeDelta* prefetch_age,
     FinalStatus* final_status,
     Origin* origin) {
-  CleanUpOldNavigations(&prefetches_, base::Minutes(30));
+  CleanUpOldRecords(prefetches_, GetCurrentTimeTicks(), base::Minutes(30));
 
   if (prefetch_age) {
     *prefetch_age = base::TimeDelta();
@@ -806,10 +838,10 @@ bool NoStatePrefetchManager::GetPrefetchInformation(
     *final_status = FINAL_STATUS_MAX;
   }
   if (origin) {
-    *origin = ORIGIN_NONE;
+    *origin = ORIGIN_MAX;
   }
 
-  for (const NavigationRecord& prefetch : std::views::reverse(prefetches_)) {
+  for (const PrefetchRecord& prefetch : std::views::reverse(prefetches_)) {
     if (prefetch.url == url) {
       if (prefetch_age) {
         *prefetch_age = GetCurrentTimeTicks() - prefetch.time;
@@ -829,7 +861,7 @@ bool NoStatePrefetchManager::GetPrefetchInformation(
 void NoStatePrefetchManager::SetPrefetchFinalStatusForUrl(
     const GURL& url,
     FinalStatus final_status) {
-  for (NavigationRecord& prefetch : std::views::reverse(prefetches_)) {
+  for (PrefetchRecord& prefetch : std::views::reverse(prefetches_)) {
     if (prefetch.url == url) {
       prefetch.final_status = final_status;
       break;
@@ -841,23 +873,7 @@ void NoStatePrefetchManager::OnPrefetchUsed(const GURL& url) {
   // Loading a prefetched URL resets the revalidation bypass. Remove all
   // matching urls from the prefetch list for more accurate metrics.
   std::erase_if(prefetches_,
-                [url](const NavigationRecord& r) { return r.url == url; });
-}
-
-void NoStatePrefetchManager::CleanUpOldNavigations(
-    std::vector<NavigationRecord>* navigations,
-    base::TimeDelta max_age) {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-
-  // Cutoff. Navigations before this cutoff can be discarded.
-  base::TimeTicks cutoff = GetCurrentTimeTicks() - max_age;
-  auto it = navigations->begin();
-  for (; it != navigations->end(); ++it) {
-    if (it->time > cutoff) {
-      break;
-    }
-  }
-  navigations->erase(navigations->begin(), it);
+                [url](const PrefetchRecord& r) { return r.url == url; });
 }
 
 void NoStatePrefetchManager::ScheduleDeleteOldWebContents(

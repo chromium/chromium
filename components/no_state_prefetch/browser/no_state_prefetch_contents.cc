@@ -182,7 +182,6 @@ NoStatePrefetchContents::NoStatePrefetchContents(
     case ORIGIN_LINK_REL_PRERENDER_CROSSDOMAIN:
       DCHECK(initiator_origin_.has_value());
       break;
-    case ORIGIN_NONE:
     case ORIGIN_MAX:
       NOTREACHED();
   }

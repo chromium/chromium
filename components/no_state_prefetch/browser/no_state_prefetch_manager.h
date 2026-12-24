@@ -309,6 +309,7 @@ class NoStatePrefetchManager : public content::RenderProcessHostObserver,
 
   class OnCloseWebContentsDeleter;
   struct NavigationRecord;
+  struct PrefetchRecord;
   using NoStatePrefetchDataVector =
       std::vector<std::unique_ptr<NoStatePrefetchData>>;
 
@@ -397,10 +398,6 @@ class NoStatePrefetchManager : public content::RenderProcessHostObserver,
   // only once.
   void OnPrefetchUsed(const GURL& url);
 
-  // Cleans up old NavigationRecord's.
-  void CleanUpOldNavigations(std::vector<NavigationRecord>* navigations,
-                             base::TimeDelta max_age);
-
   // Arrange for the given WebContents to be deleted asap. Delete |deleter| as
   // well.
   void ScheduleDeleteOldWebContents(std::unique_ptr<content::WebContents> tab,
@@ -445,7 +442,7 @@ class NoStatePrefetchManager : public content::RenderProcessHostObserver,
   std::vector<NavigationRecord> navigations_;
 
   // List of recent prefetches, sorted by ascending navigate time.
-  std::vector<NavigationRecord> prefetches_;
+  std::vector<PrefetchRecord> prefetches_;
 
   std::unique_ptr<NoStatePrefetchContents::Factory>
       no_state_prefetch_contents_factory_;

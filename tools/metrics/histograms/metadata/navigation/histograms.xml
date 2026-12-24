@@ -3946,9 +3946,6 @@ chromium-metrics-reviews@google.com.
   </summary>
   <token key="PrerenderSource">
     <variant name="" summary="All prerenders."/>
-    <variant name="none_"
-        summary="No origin; in the case of prefetch TTFCP this is when no
-                 prefetch was involved."/>
     <variant name="webcross_"
         summary="Link triggered prerender, rel=prerender, cross domain."/>
     <variant name="websame_"
