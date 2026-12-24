@@ -50,6 +50,7 @@ class BrowsingHistoryDriver {
   // items. But notably, this call is only used for deletions initiated by a
   // DIFFERENT tab.  Deletions initiated by the tab that owns this instance are
   // notified using `OnRemoveVisitsComplete()` or `OnRemoveVisitsFailed()`.
+  // Automatic expiration of old visits doesn't trigger this call.
   // TODO(tommycli): Investigate consolidating the deletion callbacks.
   virtual void HistoryDeleted() {}
 

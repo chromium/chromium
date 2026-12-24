@@ -1376,6 +1376,11 @@ void BrowsingHistoryService::OnSyncShutdown(syncer::SyncService* sync) {
 void BrowsingHistoryService::OnHistoryDeletions(
     HistoryService* history_service,
     const DeletionInfo& deletion_info) {
+  // Old visits may expire automatically every few minutes. Automatic
+  // expirations shouldn't reload the UI and reset the scroll position.
+  if (deletion_info.is_from_expiration()) {
+    return;
+  }
   // TODO(calamity): Only ignore history deletions when they are actually
   // initiated by us, rather than ignoring them whenever we are deleting.
   if (!delete_task_tracker_.HasTrackedTasks() && driver_) {

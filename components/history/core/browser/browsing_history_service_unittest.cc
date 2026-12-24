@@ -5,6 +5,7 @@
 #include "components/history/core/browser/browsing_history_service.h"
 
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -36,7 +37,9 @@
 #include "components/history/core/browser/features.h"
 #include "components/history/core/browser/history_backend.h"
 #include "components/history/core/browser/history_service.h"
+#include "components/history/core/browser/history_service_observer.h"
 #include "components/history/core/browser/history_types.h"
+#include "components/history/core/browser/url_row.h"
 #include "components/history/core/test/fake_web_history_service.h"
 #include "components/history/core/test/history_service_test_util.h"
 #include "components/sync/base/features.h"
@@ -1561,6 +1564,22 @@ TEST_F(BrowsingHistoryServiceTest, ObservingWebHistory) {
                device_info_tracker(), /*critical_action_provider=*/nullptr);
 
   web_history()->TriggerOnWebHistoryDeleted();
+  EXPECT_EQ(1, driver()->GetHistoryDeletedCount());
+}
+
+TEST_F(BrowsingHistoryServiceTest, IgnoresExpirationDeletions) {
+  HistoryServiceObserver* observer = service();
+
+  // Automatic expiration of old visits doesn't notify the UI.
+  observer->OnHistoryDeletions(
+      local_history(),
+      DeletionInfo(DeletionTimeRange::Invalid(), /*is_from_expiration=*/true,
+                   URLRows(), std::set<GURL>(), std::nullopt));
+  EXPECT_EQ(0, driver()->GetHistoryDeletedCount());
+
+  // Other deletions still do.
+  observer->OnHistoryDeletions(
+      local_history(), DeletionInfo::ForUrls(URLRows(), std::set<GURL>()));
   EXPECT_EQ(1, driver()->GetHistoryDeletedCount());
 }
 
