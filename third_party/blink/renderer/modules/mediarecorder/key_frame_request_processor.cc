@@ -8,7 +8,7 @@
 
 #include "base/logging.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
-#include "third_party/blink/renderer/core/timing/time_clamper.h"
+#include "third_party/blink/public/common/performance/time_clamper.h"
 
 namespace blink {
 KeyFrameRequestProcessor::KeyFrameRequestProcessor(

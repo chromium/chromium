@@ -2,23 +2,19 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_TIME_CLAMPER_H_
-#define THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_TIME_CLAMPER_H_
+#ifndef THIRD_PARTY_BLINK_PUBLIC_COMMON_PERFORMANCE_TIME_CLAMPER_H_
+#define THIRD_PARTY_BLINK_PUBLIC_COMMON_PERFORMANCE_TIME_CLAMPER_H_
 
 #include <stdint.h>
 
 #include <type_traits>
 
 #include "base/time/time.h"
-#include "build/build_config.h"
-#include "third_party/blink/renderer/core/core_export.h"
-#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+#include "third_party/blink/public/common/common_export.h"
 
 namespace blink {
 
-class CORE_EXPORT TimeClamper {
-  DISALLOW_NEW();
-
+class BLINK_COMMON_EXPORT TimeClamper {
  public:
   static constexpr int kCoarseResolutionMicroseconds = 100;
   static constexpr int kFineResolutionMicroseconds = 5;
@@ -53,4 +49,4 @@ static_assert(std::is_trivially_destructible<TimeClamper>::value);
 
 }  // namespace blink
 
-#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_TIMING_TIME_CLAMPER_H_
+#endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_PERFORMANCE_TIME_CLAMPER_H_

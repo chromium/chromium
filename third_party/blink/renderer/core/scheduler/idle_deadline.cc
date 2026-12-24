@@ -7,9 +7,9 @@
 #include <algorithm>
 
 #include "base/time/time.h"
+#include "third_party/blink/public/common/performance/time_clamper.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/core/timing/performance.h"
-#include "third_party/blink/renderer/core/timing/time_clamper.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 
 namespace blink {

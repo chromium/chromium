@@ -16,7 +16,7 @@ interface is tied to its DOM via [DOMWindowPerformance](./dom_window_performance
 
 Any new high resolution timestamps exposed through the web need to be set to the correct resolution to prevent privacy or security
 issues, and hence should go through the MonotonicTimeTo* methods in [Performance](./performance.h), which will delegate the
-rounding details to the [TimeClamper](./time_clamper.h).
+rounding details to the [TimeClamper](../../../public/common/performance/time_clamper.h).
 
 # Performance Timeline
 

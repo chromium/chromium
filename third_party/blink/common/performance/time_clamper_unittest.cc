@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "third_party/blink/renderer/core/timing/time_clamper.h"
+#include "third_party/blink/public/common/performance/time_clamper.h"
 
 #include <array>
 #include <cmath>
 
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/renderer/platform/testing/task_environment.h"
 
 namespace blink {
 namespace {
@@ -16,10 +15,7 @@ const int64_t kIntervalInMicroseconds =
     TimeClamper::kFineResolutionMicroseconds;
 }
 
-class TimeClamperTest : public testing::Test {
- protected:
-  test::TaskEnvironment task_environment_;
-};
+class TimeClamperTest : public testing::Test {};
 
 TEST_F(TimeClamperTest, TimeStampsAreNonNegative) {
   TimeClamper clamper;
