@@ -5,8 +5,8 @@
             "full_remote_path": "perfetto-luci-artifacts/1203dab58b0dc230e8281771281e43bfcd334bea/linux-arm64/trace_processor_shell"
         },
         "win": {
-            "hash": "e9c83851f1822c36550b734725a1b8da8894dc99",
-            "full_remote_path": "chromium-telemetry/perfetto_binaries/trace_processor_shell/win/1203dab58b0dc230e8281771281e43bfcd334bea/trace_processor_shell.exe"
+            "hash": "0217dcf227a85af562a8847e28f2c695af56d5ff",
+            "full_remote_path": "chromium-telemetry/perfetto_binaries/trace_processor_shell/win/98385f4420d2ba8159173daf6e4c0e952462b12e/trace_processor_shell.exe"
         },
         "linux_arm": {
             "hash": "e76b613556dd23a28b2a00aa336fff9944895a4f",
