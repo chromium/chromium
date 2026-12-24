@@ -41,14 +41,6 @@ DOMModelContext* ModelContextSupplement::DOMModelContextIfExists(
 }
 
 // static
-DOMToolManager* ModelContextSupplement::DOMToolManagerIfExists(
-    Document& document) {
-  ModelContextSupplement* supplement =
-      Supplement<Document>::From<ModelContextSupplement>(document);
-  return supplement ? supplement->dom_tool_manager_.Get() : nullptr;
-}
-
-// static
 ModelContext* ModelContextSupplement::modelContext(Document& document) {
   return From(document).modelContext();
 }
@@ -96,8 +88,7 @@ DOMModelContext* ModelContextSupplement::domModelContext() {
 DOMToolManager* ModelContextSupplement::toolManager() {
   if (!dom_tool_manager_) {
     ModelContext* model_context = modelContext();
-    dom_tool_manager_ = MakeGarbageCollected<DOMToolManager>(
-        *GetSupplementable(), *model_context);
+    dom_tool_manager_ = MakeGarbageCollected<DOMToolManager>(*model_context);
   }
   return dom_tool_manager_.Get();
 }

@@ -53,7 +53,6 @@
 #include "third_party/blink/renderer/core/messaging/blink_cloneable_message.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/core/script_tools/dom_model_context.h"
-#include "third_party/blink/renderer/core/script_tools/dom_tool_manager.h"
 #include "third_party/blink/renderer/core/script_tools/json_helpers.h"
 #include "third_party/blink/renderer/core/script_tools/model_context_supplement.h"
 #include "third_party/blink/renderer/core/script_tools/model_context_tool_invocation.h"
@@ -1868,22 +1867,12 @@ void ModelContext::DispatchToolActivatedEvent(const String& tool_name) {
     dom_model_context->DispatchEvent(*ToolActivatedEvent::Create(
         event_type_names::kToolactivated, tool_name));
   }
-  if (DOMToolManager* dom_tool_manager =
-          ModelContextSupplement::DOMToolManagerIfExists(*document_)) {
-    dom_tool_manager->DispatchEvent(*ToolActivatedEvent::Create(
-        event_type_names::kToolactivated, tool_name));
-  }
 }
 
 void ModelContext::DispatchToolCancelEvent(const String& tool_name) {
   if (DOMModelContext* dom_model_context =
           ModelContextSupplement::DOMModelContextIfExists(*document_)) {
     dom_model_context->DispatchEvent(
-        *ToolCancelEvent::Create(event_type_names::kToolcancel, tool_name));
-  }
-  if (DOMToolManager* dom_tool_manager =
-          ModelContextSupplement::DOMToolManagerIfExists(*document_)) {
-    dom_tool_manager->DispatchEvent(
         *ToolCancelEvent::Create(event_type_names::kToolcancel, tool_name));
   }
 }

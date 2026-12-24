@@ -56,7 +56,6 @@
     "CloseWatcher",
     "PreferenceObject",
     "ModelContext",
-    "ToolManager",
     "ToolSource"
   ],
 }

@@ -81,13 +81,12 @@ function sendCommand(win, command) {
   });
 }
 
-// Resolves with the next `toolEvent` message from the test frame `win` with
-// the given event `type`.
-function nextToolEvent(win, type) {
+// Resolves with the data of the next message from the test frame `win` with
+// the given `action`, and whose data matches `filter`.
+function nextFrameMessage(win, action, filter = () => true) {
   return new Promise(resolve => {
     window.addEventListener('message', function listener(e) {
-      if (e.source === win && e.data?.action === 'toolEvent' &&
-          e.data.type === type) {
+      if (e.source === win && e.data?.action === action && filter(e.data)) {
         window.removeEventListener('message', listener);
         resolve(e.data);
       }

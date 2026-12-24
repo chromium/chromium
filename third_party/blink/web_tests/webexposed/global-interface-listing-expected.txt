@@ -10862,16 +10862,12 @@ interface ToolExecutionError : DOMException
     attribute @@toStringTag
     getter cause
     method constructor
-interface ToolManager : EventTarget
+interface ToolManager
     attribute @@toStringTag
-    getter ontoolactivated
-    getter ontoolcancel
     method constructor
     method registerTool
     method resumeTool
     method waitForToolsUntil
-    setter ontoolactivated
-    setter ontoolcancel
 interface ToolSource : EventTarget
     attribute @@toStringTag
     getter onchange

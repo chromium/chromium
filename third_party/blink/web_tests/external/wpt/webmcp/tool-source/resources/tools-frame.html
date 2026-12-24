@@ -4,12 +4,12 @@
 // Registers the comma-separated tools in the `tools` query parameter, exposed
 // to the origins in `exposedTo`, tells the parent (or opener) when they're
 // registered, and then follows the commands that it posts. Replies to each
-// command with its `id` and, for some commands, a `result`. Also tells the
-// parent about the `toolactivated` and `toolcancel` events fired at
-// `window.toolManager`.
+// command with its `id` and, for some commands, a `result`.
 //
 // What a tool does depends on its name:
-//  - "pending*": never settles.
+//  - "pending*": never settles. Tells the parent (or opener) with a
+//    `toolStarted` message when it starts executing, and with a `toolAborted`
+//    message when its execution's signal is aborted.
 //  - "return*": returns its input's `value`.
 //  - "structured*": has no natural language properties, so `Tool.execute()`
 //    structured-clones its input and result; returns its input.
@@ -46,8 +46,13 @@ async function registerTool(name, exposedTo) {
   }
   await window.toolManager.registerTool({
     name,
-    execute: input => {
+    execute: (input, {signal}) => {
       if (name.startsWith('pending')) {
+        const creator = opener ?? parent;
+        signal.addEventListener('abort', () => {
+          creator.postMessage({action: 'toolAborted', name}, '*');
+        });
+        creator.postMessage({action: 'toolStarted', name}, '*');
         return new Promise(() => {});
       }
       if (name.startsWith('return')) {
@@ -62,18 +67,6 @@ async function registerTool(name, exposedTo) {
     },
     exposedTo,
     signal: controller.signal,
-  });
-}
-
-for (const type of ['toolactivated', 'toolcancel']) {
-  window.toolManager.addEventListener(type, e => {
-    parent.postMessage({
-      action: 'toolEvent',
-      type: e.type,
-      toolName: e.toolName,
-      isTrusted: e.isTrusted,
-      targetIsToolManager: e.target === window.toolManager,
-    }, '*');
   });
 }
 

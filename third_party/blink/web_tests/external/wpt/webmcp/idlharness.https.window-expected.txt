@@ -1,0 +1,12 @@
+This is a testharness.js-based test.
+Found 4 FAIL, 0 TIMEOUT, 0 NOTRUN.
+[FAIL] ToolManager interface: existence and properties of interface object
+  assert_equals: prototype of ToolManager is not EventTarget expected function "function EventTarget() { [native code] }" but got function "function () { [native code] }"
+[FAIL] ToolManager interface: existence and properties of interface prototype object
+  assert_equals: prototype of ToolManager.prototype is not EventTarget.prototype expected object "[object EventTarget]" but got object "[object Object]"
+[FAIL] ToolManager interface: attribute ontoolactivated
+  assert_true: The prototype object must have a property "ontoolactivated" expected true got false
+[FAIL] ToolManager interface: attribute ontoolcancel
+  assert_true: The prototype object must have a property "ontoolcancel" expected true got false
+Harness: the test ran to completion.
+

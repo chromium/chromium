@@ -32,9 +32,6 @@ class CORE_EXPORT ModelContextSupplement final
   // Returns the `DOMToolManager` of the window's associated document, creating
   // it if needed.
   static DOMToolManager* toolManager(LocalDOMWindow&);
-  // Returns the `DOMToolManager` of `document`, or null if it hasn't been
-  // created.
-  static DOMToolManager* DOMToolManagerIfExists(Document&);
 
   explicit ModelContextSupplement(Document&);
   ModelContextSupplement(const ModelContextSupplement&) = delete;
