@@ -7,11 +7,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <algorithm>
 #include <memory>
 #include <tuple>
 
 #include "base/bits.h"
-#include "base/compiler_specific.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -127,9 +127,7 @@ TEST_F(VideoFramePoolTest, FrameValidAfterPoolDestruction) {
 
   // Write to the Y plane. The memory tools should detect a
   // use-after-free if the storage was actually removed by pool destruction.
-  UNSAFE_TODO(memset(frame->writable_data(VideoFrame::Plane::kY), 0xff,
-                     frame->rows(VideoFrame::Plane::kY) *
-                         frame->stride(VideoFrame::Plane::kY)));
+  std::ranges::fill(frame->writable_span(VideoFrame::Plane::kY), 0xff);
 }
 
 TEST_F(VideoFramePoolTest, StaleFramesAreExpired) {
