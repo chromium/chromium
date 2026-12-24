@@ -22,7 +22,9 @@ import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.TimeUtils;
 import org.chromium.base.lifetime.LifetimeAssert;
+import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
@@ -70,6 +72,18 @@ import java.util.Map;
 @JNINamespace("offscreen_rendering")
 @NullMarked
 public class OffscreenRenderingManager {
+    private static final String HISTOGRAM_HOLD_DURATION_PREFIX =
+            "Android.OffscreenRendering.HoldDuration.";
+    private static final String HISTOGRAM_CONCURRENT_PAGES =
+            "Android.OffscreenRendering.ConcurrentPages";
+    private static final String HISTOGRAM_COMPOSITOR_ACTIVE_DURATION =
+            "Android.OffscreenRendering.CompositorActiveDuration";
+    private static final String HISTOGRAM_HOLD_CLOSE_REASON_PREFIX =
+            "Android.OffscreenRendering.HoldCloseReason.";
+    private static final long NO_COMPOSITOR_START_TIME = -1L;
+    // TODO(crbug.com/560179581): Remove once callers pass explicit caller.
+    private static final int UNSPECIFIED_CALLER = -1;
+
     @JniType("::offscreen_rendering::OffscreenRenderingManagerAndroid")
     interface NativeOffscreenRenderingManagerAndroid extends JniTypeToken {}
 
@@ -87,13 +101,23 @@ public class OffscreenRenderingManager {
         @Nullable PageEntry mPageEntry;
         final int mWidth;
         final int mHeight;
+        final @OffscreenRenderingCaller int mCaller;
+        final long mAcquireTimeMs;
         boolean mActive = true;
+        boolean mCommitted;
         final @Nullable LifetimeAssert mLifetimeAssert;
 
-        private HoldImpl(PageEntry pageEntry, int width, int height) {
+        private HoldImpl(
+                PageEntry pageEntry,
+                int width,
+                int height,
+                @OffscreenRenderingCaller int caller,
+                long acquireTimeMs) {
             mPageEntry = pageEntry;
             mWidth = width;
             mHeight = height;
+            mCaller = caller;
+            mAcquireTimeMs = acquireTimeMs;
             mLifetimeAssert = LifetimeAssert.create(this);
         }
 
@@ -131,6 +155,7 @@ public class OffscreenRenderingManager {
 
     private @Nullable JniUniquePtr<NativeOffscreenRenderingManagerAndroid> mNativePtr;
     private @Nullable WindowAndroid mOffscreenWindow;
+    private long mCompositorStartTimeMs = NO_COMPOSITOR_START_TIME;
     private final Map<WebContents, PageEntry> mActivePages = new HashMap<>();
 
     private OffscreenRenderingManager() {}
@@ -145,6 +170,16 @@ public class OffscreenRenderingManager {
     }
 
     /**
+     * Temporary overload until all callers pass an explicit {@link OffscreenRenderingCaller} in a
+     * follow-up CL. Holds acquired via this overload skip per-caller UMA histograms.
+     */
+    // TODO(crbug.com/560179581): Remove once callers pass explicit caller.
+    @SuppressWarnings("WrongConstant")
+    public @Nullable Hold acquire(@Nullable WebContents webContents, int width, int height) {
+        return acquire(webContents, width, height, UNSPECIFIED_CALLER);
+    }
+
+    /**
      * Acquires a scoped offscreen rendering hold for {@code webContents}.
      *
      * <p>If {@code width <= 0} or {@code height <= 0}, both dimensions fall back to the current
@@ -155,10 +190,15 @@ public class OffscreenRenderingManager {
      * @param webContents The {@link WebContents} to render offscreen.
      * @param width The desired viewport width in pixels, or {@code <= 0} for display default.
      * @param height The desired viewport height in pixels, or {@code <= 0} for display default.
+     * @param caller The feature acquiring the hold, used for UMA attribution.
      * @return A scoped {@link Hold}, or {@code null} if {@code webContents} is null, destroyed, or
      *     belongs to a destroyed or stale {@link Tab}.
      */
-    public @Nullable Hold acquire(@Nullable WebContents webContents, int width, int height) {
+    public @Nullable Hold acquire(
+            @Nullable WebContents webContents,
+            int width,
+            int height,
+            @OffscreenRenderingCaller int caller) {
         ThreadUtils.assertOnUiThread();
         if (webContents == null || webContents.isDestroyed()) {
             return null;
@@ -191,7 +231,8 @@ public class OffscreenRenderingManager {
             entry = new PageEntry(webContents, tab);
         }
 
-        HoldImpl hold = new HoldImpl(entry, width, height);
+        HoldImpl hold =
+                new HoldImpl(entry, width, height, caller, TimeUtils.elapsedRealtimeMillis());
         entry.mHolds.add(hold);
 
         if (isNewPage) {
@@ -208,6 +249,14 @@ public class OffscreenRenderingManager {
         if (!hold.mActive) {
             return null;
         }
+        if (mCompositorStartTimeMs == NO_COMPOSITOR_START_TIME) {
+            mCompositorStartTimeMs = TimeUtils.elapsedRealtimeMillis();
+        }
+        if (isNewPage) {
+            RecordHistogram.recordCount100Histogram(
+                    HISTOGRAM_CONCURRENT_PAGES, mActivePages.size());
+        }
+        hold.mCommitted = true;
         return hold;
     }
 
@@ -217,11 +266,15 @@ public class OffscreenRenderingManager {
      */
     public void resetForTesting() {
         ThreadUtils.assertOnUiThread();
+        mCompositorStartTimeMs = NO_COMPOSITOR_START_TIME;
         for (PageEntry entry : new ArrayList<>(mActivePages.values())) {
-            revokeAllHoldsForEntry(entry);
+            revokeAllHoldsForEntry(
+                    entry,
+                    OffscreenRenderingHoldCloseReason.CLEAN_CLOSE,
+                    /* recordMetrics= */ false);
         }
         mActivePages.clear();
-        shutdownNativeCompositor();
+        shutdownNativeCompositor(/* recordDuration= */ false);
         if (mOffscreenWindow != null) {
             mOffscreenWindow.destroy();
             mOffscreenWindow = null;
@@ -245,6 +298,17 @@ public class OffscreenRenderingManager {
 
     @CalledByNative
     private static @Nullable Hold acquireHoldFromNative(
+            WebContents webContents,
+            int width,
+            int height,
+            @JniType("offscreen_rendering::OffscreenRenderingCaller") @OffscreenRenderingCaller
+                    int caller) {
+        return getInstance().acquire(webContents, width, height, caller);
+    }
+
+    // TODO(crbug.com/560179581): Remove once callers pass explicit caller.
+    @CalledByNative
+    private static @Nullable Hold acquireHoldFromNativeWithoutCaller(
             WebContents webContents, int width, int height) {
         return getInstance().acquire(webContents, width, height);
     }
@@ -328,8 +392,15 @@ public class OffscreenRenderingManager {
         mNativePtr = OffscreenRenderingManagerJni.get().init(mOffscreenWindow, 1, 1);
     }
 
-    private void shutdownNativeCompositor() {
+    private void shutdownNativeCompositor(boolean recordDuration) {
         if (mNativePtr == null) return;
+        if (recordDuration && mCompositorStartTimeMs != NO_COMPOSITOR_START_TIME) {
+            long durationMs =
+                    Math.max(0L, TimeUtils.elapsedRealtimeMillis() - mCompositorStartTimeMs);
+            RecordHistogram.recordLongTimesHistogram(
+                    HISTOGRAM_COMPOSITOR_ACTIVE_DURATION, durationMs);
+        }
+        mCompositorStartTimeMs = NO_COMPOSITOR_START_TIME;
         mNativePtr.destroy();
         mNativePtr = null;
     }
@@ -398,7 +469,10 @@ public class OffscreenRenderingManager {
                 new TabObserver() {
                     @Override
                     public void onDestroyed(Tab observedTab) {
-                        revokeAllHoldsForEntry(entry);
+                        revokeAllHoldsForEntry(
+                                entry,
+                                OffscreenRenderingHoldCloseReason.PAGE_DESTROYED,
+                                /* recordMetrics= */ true);
                     }
                 };
         tab.addObserver(entry.mTabObserver);
@@ -409,7 +483,10 @@ public class OffscreenRenderingManager {
             return true;
         }
         if (webContents.isDestroyed() || (entry.mTab != null && entry.mTab.isDestroyed())) {
-            revokeAllHoldsForEntry(entry);
+            revokeAllHoldsForEntry(
+                    entry,
+                    OffscreenRenderingHoldCloseReason.PAGE_DESTROYED,
+                    /* recordMetrics= */ true);
             return true;
         }
         return false;
@@ -424,7 +501,10 @@ public class OffscreenRenderingManager {
                     @Override
                     public void webContentsDestroyed() {
                         if (entry.mWebContents == webContents) {
-                            revokeAllHoldsForEntry(entry);
+                            revokeAllHoldsForEntry(
+                                    entry,
+                                    OffscreenRenderingHoldCloseReason.PAGE_DESTROYED,
+                                    /* recordMetrics= */ true);
                         }
                     }
                 };
@@ -454,7 +534,10 @@ public class OffscreenRenderingManager {
             return;
         }
         if (webContents.isDestroyed()) {
-            revokeAllHoldsForEntry(entry);
+            revokeAllHoldsForEntry(
+                    entry,
+                    OffscreenRenderingHoldCloseReason.PAGE_DESTROYED,
+                    /* recordMetrics= */ true);
             return;
         }
         entry.mAppliedWidth = width;
@@ -477,6 +560,7 @@ public class OffscreenRenderingManager {
         }
         PageEntry entry = hold.mPageEntry;
         deactivateHold(hold, /* markLifetimeSafe= */ false);
+        recordHoldMetrics(hold, OffscreenRenderingHoldCloseReason.CLEAN_CLOSE);
         if (entry == null) {
             return;
         }
@@ -494,10 +578,16 @@ public class OffscreenRenderingManager {
         detachPage(entry);
     }
 
-    private void revokeAllHoldsForEntry(PageEntry entry) {
+    private void revokeAllHoldsForEntry(
+            PageEntry entry,
+            @OffscreenRenderingHoldCloseReason int closeReason,
+            boolean recordMetrics) {
         for (HoldImpl hold : new ArrayList<>(entry.mHolds)) {
             if (hold.mActive) {
                 deactivateHold(hold, /* markLifetimeSafe= */ true);
+                if (recordMetrics) {
+                    recordHoldMetrics(hold, closeReason);
+                }
             }
         }
         entry.mHolds.clear();
@@ -534,9 +624,47 @@ public class OffscreenRenderingManager {
         }
 
         if (mActivePages.isEmpty()) {
-            shutdownNativeCompositor();
+            shutdownNativeCompositor(/* recordDuration= */ true);
         }
     }
+
+    @SuppressWarnings("WrongConstant")
+    private static void recordHoldMetrics(
+            HoldImpl hold, @OffscreenRenderingHoldCloseReason int closeReason) {
+        if (!hold.mCommitted || hold.mCaller == UNSPECIFIED_CALLER) {
+            return;
+        }
+        String callerSuffix = getCallerHistogramSuffix(hold.mCaller);
+        if (callerSuffix == null) {
+            return;
+        }
+        long durationMs = Math.max(0L, TimeUtils.elapsedRealtimeMillis() - hold.mAcquireTimeMs);
+        RecordHistogram.recordLongTimesHistogram(
+                HISTOGRAM_HOLD_DURATION_PREFIX + callerSuffix, durationMs);
+        RecordHistogram.recordEnumeratedHistogram(
+                HISTOGRAM_HOLD_CLOSE_REASON_PREFIX + callerSuffix,
+                closeReason,
+                OffscreenRenderingHoldCloseReason.MAX_VALUE + 1);
+    }
+
+    // LINT.IfChange(OffscreenRenderingCaller)
+    private static @Nullable String getCallerHistogramSuffix(@OffscreenRenderingCaller int caller) {
+        return switch (caller) {
+            case OffscreenRenderingCaller.ACTOR_BACKGROUND -> "ActorBackground";
+            case OffscreenRenderingCaller.ACTOR_PIP -> "ActorPip";
+            case OffscreenRenderingCaller.ACTOR_WINDOW_STOPPED -> "ActorWindowStopped";
+            case OffscreenRenderingCaller.ACTOR_HEADLESS_PAGE -> "ActorHeadlessPage";
+            case OffscreenRenderingCaller.GLIC -> "Glic";
+            case OffscreenRenderingCaller.TAB_PICKER -> "TabPicker";
+            case OffscreenRenderingCaller.DEV_TOOLS -> "DevTools";
+            default -> {
+                assert false : "Unknown OffscreenRenderingCaller: " + caller;
+                yield null;
+            }
+        };
+    }
+
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/android/histograms.xml:OffscreenRenderingCaller)
 
     @NativeMethods
     interface Natives {

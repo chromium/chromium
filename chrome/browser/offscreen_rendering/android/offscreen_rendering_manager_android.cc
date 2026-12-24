@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
@@ -85,7 +86,8 @@ ScopedOffscreenRenderingHold::operator bool() const {
 
 ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
     content::WebContents* web_contents,
-    const gfx::Size& size) {
+    const gfx::Size& size,
+    std::optional<OffscreenRenderingCaller> caller) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI);
   if (!web_contents || web_contents->IsBeingDestroyed() ||
       jni_zero::GetVM() == nullptr) {
@@ -101,8 +103,11 @@ ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<jobject> local_hold =
-      Java_OffscreenRenderingManager_acquireHoldFromNative(
-          env, java_web_contents, size.width(), size.height());
+      caller.has_value()
+          ? Java_OffscreenRenderingManager_acquireHoldFromNative(
+                env, java_web_contents, size.width(), size.height(), *caller)
+          : Java_OffscreenRenderingManager_acquireHoldFromNativeWithoutCaller(
+                env, java_web_contents, size.width(), size.height());
   if (!local_hold) {
     return ScopedOffscreenRenderingHold();
   }

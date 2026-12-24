@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_OFFSCREEN_RENDERING_ANDROID_OFFSCREEN_RENDERING_MANAGER_ANDROID_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -25,6 +26,36 @@ class WindowAndroid;
 }  // namespace ui
 
 namespace offscreen_rendering {
+
+// Identifies the browser feature acquiring an Android offscreen rendering hold.
+// Mapped to histogram suffix strings; not logged numerically.
+//
+// GENERATED_JAVA_ENUM_PACKAGE: org.chromium.chrome.browser.offscreen_rendering
+// LINT.IfChange(OffscreenRenderingCaller)
+enum class OffscreenRenderingCaller {
+  kActorBackground = 0,
+  kActorPip = 1,
+  kActorWindowStopped = 2,
+  kActorHeadlessPage = 3,
+  kGlic = 4,
+  kTabPicker = 5,
+  kDevTools = 6,
+  kMaxValue = kDevTools,
+};
+// LINT.ThenChange(//chrome/browser/offscreen_rendering/android/java/src/org/chromium/chrome/browser/offscreen_rendering/OffscreenRenderingManager.java:OffscreenRenderingCaller)
+
+// Records why an Android offscreen rendering hold ended.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// GENERATED_JAVA_ENUM_PACKAGE: org.chromium.chrome.browser.offscreen_rendering
+// LINT.IfChange(OffscreenRenderingHoldCloseReason)
+enum class OffscreenRenderingHoldCloseReason {
+  kCleanClose = 0,
+  kPageDestroyed = 1,
+  kMaxValue = kPageDestroyed,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:OffscreenRenderingHoldCloseReason)
 
 // Move-only RAII token that keeps a WebContents attached to Android's shared
 // offscreen compositor until released, destroyed, or the page dies.
@@ -58,7 +89,8 @@ class ScopedOffscreenRenderingHold {
  private:
   friend ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
       content::WebContents* web_contents,
-      const gfx::Size& size);
+      const gfx::Size& size,
+      std::optional<OffscreenRenderingCaller> caller);
 
   ScopedOffscreenRenderingHold(
       jni_zero::ScopedJavaGlobalRef<jobject> java_hold,
@@ -74,9 +106,13 @@ class ScopedOffscreenRenderingHold {
 // If `size` is empty (width <= 0 or height <= 0), Java falls back to the
 // current display metrics size. Returns an inactive hold if `web_contents` is
 // null, destroyed, or Java is unavailable.
+// Temporary default `std::nullopt` until all native callers pass an explicit
+// `OffscreenRenderingCaller` in a follow-up CL.
+// TODO(crbug.com/560179581): Remove default once callers pass caller.
 ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
     content::WebContents* web_contents,
-    const gfx::Size& size);
+    const gfx::Size& size,
+    std::optional<OffscreenRenderingCaller> caller = std::nullopt);
 
 // Manages an offscreen compositor and window for rendering WebContents
 // outside of the normal view hierarchy. This is primarily used for Actor

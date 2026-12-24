@@ -257,6 +257,21 @@ chromium-metrics-reviews@google.com.
                the navigation and waiting for the renderer process to start"/>
 </variants>
 
+<!-- LINT.IfChange(OffscreenRenderingCaller) -->
+
+<variants name="OffscreenRenderingCaller">
+  <variant name="ActorBackground" summary="Actor background actuation tab"/>
+  <variant name="ActorHeadlessPage" summary="Actor tabless headless page"/>
+  <variant name="ActorPip" summary="Actor Picture-in-Picture"/>
+  <variant name="ActorWindowStopped"
+      summary="Actor desktop Android window stop"/>
+  <variant name="DevTools" summary="DevTools offscreen OTR tab"/>
+  <variant name="Glic" summary="Glic hidden client"/>
+  <variant name="TabPicker" summary="Omnibox tab picker thumbnail capture"/>
+</variants>
+
+<!-- LINT.ThenChange(//chrome/browser/offscreen_rendering/android/offscreen_rendering_manager_android.h:OffscreenRenderingCaller) -->
+
 <variants name="PageContentProvider_Consumer">
   <variant name="" summary="an external app"/>
   <variant name=".Aga" summary="the Google App (AGA)"/>
@@ -4560,6 +4575,56 @@ chromium-metrics-reviews@google.com.
     closure leaves totalTabCount == 0 without closing the window or finishing
     Chrome for homepage.
   </summary>
+</histogram>
+
+<histogram name="Android.OffscreenRendering.CompositorActiveDuration"
+    units="ms" expires_after="2027-06-01">
+  <owner>ritikagup@google.com</owner>
+  <owner>ssid@chromium.org</owner>
+  <summary>
+    Duration that Chrome Android's shared offscreen GPU compositor stayed active
+    continuously from initialization until all holds closed or were auto-revoked
+    on page destruction and the compositor shut down. Capped at 1 hour
+    (recordLongTimesHistogram); leaked holds on live pages prevent shutdown and
+    are not recorded.
+  </summary>
+</histogram>
+
+<histogram name="Android.OffscreenRendering.ConcurrentPages" units="pages"
+    expires_after="2027-06-01">
+  <owner>ritikagup@google.com</owner>
+  <owner>ssid@chromium.org</owner>
+  <summary>
+    Number of pages concurrently attached to Chrome Android's shared offscreen
+    compositor, recorded whenever a new page enters offscreen rendering.
+  </summary>
+</histogram>
+
+<histogram
+    name="Android.OffscreenRendering.HoldCloseReason.{OffscreenRenderingCaller}"
+    enum="OffscreenRenderingHoldCloseReason" expires_after="2027-06-01">
+  <owner>ritikagup@google.com</owner>
+  <owner>ssid@chromium.org</owner>
+  <summary>
+    Records how an Android offscreen rendering hold acquired by
+    {OffscreenRenderingCaller} ended (clean close or page destruction). Leaked
+    holds on live pages that are never closed or revoked are not recorded.
+  </summary>
+  <token key="OffscreenRenderingCaller" variants="OffscreenRenderingCaller"/>
+</histogram>
+
+<histogram
+    name="Android.OffscreenRendering.HoldDuration.{OffscreenRenderingCaller}"
+    units="ms" expires_after="2027-06-01">
+  <owner>ritikagup@google.com</owner>
+  <owner>ssid@chromium.org</owner>
+  <summary>
+    Time from acquiring to releasing or auto-revoking an Android offscreen
+    rendering hold for {OffscreenRenderingCaller}. Recorded when the hold ends,
+    capped at 1 hour (recordLongTimesHistogram). Leaked holds on live pages are
+    not recorded.
+  </summary>
+  <token key="OffscreenRenderingCaller" variants="OffscreenRenderingCaller"/>
 </histogram>
 
 <histogram name="Android.Omnibox.ActionInSuggest.IntentResult"

@@ -2304,6 +2304,15 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="potential NTP impression - no open tab"/>
 </enum>
 
+<!-- LINT.IfChange(OffscreenRenderingHoldCloseReason) -->
+
+<enum name="OffscreenRenderingHoldCloseReason">
+  <int value="0" label="Clean close"/>
+  <int value="1" label="Page destroyed"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/offscreen_rendering/android/offscreen_rendering_manager_android.h:OffscreenRenderingHoldCloseReason) -->
+
 <!-- LINT.IfChange(OmniboxFocusReason) -->
 
 <enum name="OmniboxFocusReason">

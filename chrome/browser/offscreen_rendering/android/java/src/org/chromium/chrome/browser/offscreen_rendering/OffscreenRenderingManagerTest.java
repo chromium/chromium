@@ -41,7 +41,9 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.content_public.browser.Visibility;
@@ -54,6 +56,7 @@ import org.chromium.ui.base.WindowAndroid;
 @RunWith(BaseRobolectricTestRunner.class)
 public class OffscreenRenderingManagerTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public FakeTimeTestRule mFakeTime = new FakeTimeTestRule();
 
     @Mock private OffscreenRenderingManager.Natives mNativeMock;
 
@@ -93,9 +96,14 @@ public class OffscreenRenderingManagerTest {
     public void testAcquireAndCloseForStandaloneWebContents() {
         when(mWebContents1.getViewAndroidDelegate()).thenReturn(mViewAndroidDelegate);
 
-        OffscreenRenderingManager.Hold hold = mManager.acquire(mWebContents1, 800, 600);
+        HistogramWatcher acquireWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.OffscreenRendering.ConcurrentPages", 1);
+        OffscreenRenderingManager.Hold hold =
+                mManager.acquire(mWebContents1, 800, 600, OffscreenRenderingCaller.GLIC);
         assertNotNull(hold);
         assertTrue(hold.isActive());
+        acquireWatcher.assertExpected();
 
         WindowAndroid window = mManager.getOffscreenWindow();
         verify(mNativeMock).init(eq(window), eq(1), eq(1));
@@ -105,9 +113,20 @@ public class OffscreenRenderingManagerTest {
         verify(mWebContents1).setTopLevelNativeWindow(window);
         verify(mWebContents1).updateWebContentsVisibility(Visibility.VISIBLE);
 
+        mFakeTime.advanceMillis(1500);
         when(mWebContents1.getTopLevelNativeWindow()).thenReturn(window);
+        HistogramWatcher closeWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.OffscreenRendering.HoldCloseReason.Glic",
+                                OffscreenRenderingHoldCloseReason.CLEAN_CLOSE)
+                        .expectIntRecord("Android.OffscreenRendering.HoldDuration.Glic", 1500)
+                        .expectIntRecord(
+                                "Android.OffscreenRendering.CompositorActiveDuration", 1500)
+                        .build();
         hold.close();
         assertFalse(hold.isActive());
+        closeWatcher.assertExpected();
 
         verify(mNativeMock).stopOffscreenRendering(eq(mNativePtr), eq(mWebContents1));
         verify(mWebContents1).setTopLevelNativeWindow(isNull());
@@ -120,7 +139,8 @@ public class OffscreenRenderingManagerTest {
     public void testCloseForStandaloneWebContents_skipsClearingDifferentWindow() {
         when(mWebContents1.getViewAndroidDelegate()).thenReturn(mViewAndroidDelegate);
 
-        OffscreenRenderingManager.Hold hold = mManager.acquire(mWebContents1, 800, 600);
+        OffscreenRenderingManager.Hold hold =
+                mManager.acquire(mWebContents1, 800, 600, OffscreenRenderingCaller.GLIC);
         assertNotNull(hold);
 
         when(mWebContents1.getTopLevelNativeWindow()).thenReturn(mOtherWindow);
@@ -136,7 +156,9 @@ public class OffscreenRenderingManagerTest {
     public void testAcquireForStandaloneWebContents_setsDelegatesWhenNull() {
         when(mWebContents1.getViewAndroidDelegate()).thenReturn(null);
 
-        try (OffscreenRenderingManager.Hold hold = mManager.acquire(mWebContents1, 400, 300)) {
+        try (OffscreenRenderingManager.Hold hold =
+                mManager.acquire(
+                        mWebContents1, 400, 300, OffscreenRenderingCaller.ACTOR_HEADLESS_PAGE)) {
             assertNotNull(hold);
             verify(mWebContents1).setDelegates(eq(""), any(), isNull(), any(), any());
             verify(mNativeMock)
@@ -146,20 +168,24 @@ public class OffscreenRenderingManagerTest {
 
     @Test
     public void testAcquire_nullDestroyedOrStaleTabWebContentsReturnsNull() {
-        assertNull(mManager.acquire(null, 400, 300));
+        assertNull(mManager.acquire(null, 400, 300, OffscreenRenderingCaller.GLIC));
 
         when(mWebContents1.isDestroyed()).thenReturn(true);
-        assertNull(mManager.acquire(mWebContents1, 400, 300));
+        assertNull(mManager.acquire(mWebContents1, 400, 300, OffscreenRenderingCaller.GLIC));
 
         when(mWebContents1.isDestroyed()).thenReturn(false);
         when(mNativeMock.getTabForWebContents(mWebContents1)).thenReturn(mTab);
         when(mTab.isDestroyed()).thenReturn(true);
-        assertNull(mManager.acquire(mWebContents1, 400, 300));
+        assertNull(
+                mManager.acquire(
+                        mWebContents1, 400, 300, OffscreenRenderingCaller.ACTOR_BACKGROUND));
 
         // Live Tab whose current WebContents no longer matches the requested WebContents.
         when(mTab.isDestroyed()).thenReturn(false);
         when(mTab.getWebContents()).thenReturn(mWebContents2);
-        assertNull(mManager.acquire(mWebContents1, 400, 300));
+        assertNull(
+                mManager.acquire(
+                        mWebContents1, 400, 300, OffscreenRenderingCaller.ACTOR_BACKGROUND));
 
         verify(mNativeMock, never()).startOffscreenRendering(any(), any(), anyInt(), anyInt());
         verify(mTab, never()).startOffscreenRendering();
@@ -173,7 +199,8 @@ public class OffscreenRenderingManagerTest {
         int expectedWidth = Math.max(1, metrics.widthPixels);
         int expectedHeight = Math.max(1, metrics.heightPixels);
 
-        try (OffscreenRenderingManager.Hold hold = mManager.acquire(mWebContents1, 0, 0)) {
+        try (OffscreenRenderingManager.Hold hold =
+                mManager.acquire(mWebContents1, 0, 0, OffscreenRenderingCaller.DEV_TOOLS)) {
             assertNotNull(hold);
             verify(mWebContents1).setSize(expectedWidth, expectedHeight);
             verify(mNativeMock)
@@ -190,8 +217,16 @@ public class OffscreenRenderingManagerTest {
         when(mNativeMock.getTabForWebContents(mWebContents1)).thenReturn(mTab);
         when(mTab.getWebContents()).thenReturn(mWebContents1);
 
-        OffscreenRenderingManager.Hold hold1 = mManager.acquire(mWebContents1, 800, 600);
-        OffscreenRenderingManager.Hold hold2 = mManager.acquire(mWebContents1, 1080, 1920);
+        HistogramWatcher concurrentWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.OffscreenRendering.ConcurrentPages", 1);
+        OffscreenRenderingManager.Hold hold1 =
+                mManager.acquire(
+                        mWebContents1, 800, 600, OffscreenRenderingCaller.ACTOR_BACKGROUND);
+        mFakeTime.advanceMillis(1000);
+        OffscreenRenderingManager.Hold hold2 =
+                mManager.acquire(mWebContents1, 1080, 1920, OffscreenRenderingCaller.ACTOR_PIP);
+        concurrentWatcher.assertExpected();
         assertNotNull(hold1);
         assertNotNull(hold2);
 
@@ -201,12 +236,34 @@ public class OffscreenRenderingManagerTest {
                 .startOffscreenRendering(eq(mNativePtr), eq(mWebContents1), eq(1080), eq(1920));
 
         // Closing newest hold restores previous active hold's size.
+        mFakeTime.advanceMillis(500);
+        HistogramWatcher hold2CloseWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.OffscreenRendering.HoldCloseReason.ActorPip",
+                                OffscreenRenderingHoldCloseReason.CLEAN_CLOSE)
+                        .expectIntRecord("Android.OffscreenRendering.HoldDuration.ActorPip", 500)
+                        .expectNoRecords("Android.OffscreenRendering.CompositorActiveDuration")
+                        .build();
         hold2.close();
+        hold2CloseWatcher.assertExpected();
         verify(mTab, never()).stopOffscreenRendering();
         verify(mNativePtr, never()).destroy();
         verify(mWebContents1, times(2)).setSize(800, 600);
 
+        mFakeTime.advanceMillis(2000);
+        HistogramWatcher hold1CloseWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.OffscreenRendering.HoldCloseReason.ActorBackground",
+                                OffscreenRenderingHoldCloseReason.CLEAN_CLOSE)
+                        .expectIntRecord(
+                                "Android.OffscreenRendering.HoldDuration.ActorBackground", 3500)
+                        .expectIntRecord(
+                                "Android.OffscreenRendering.CompositorActiveDuration", 3500)
+                        .build();
         hold1.close();
+        hold1CloseWatcher.assertExpected();
         verify(mTab, times(1)).stopOffscreenRendering();
         verify(mNativePtr, times(1)).destroy();
     }
@@ -216,8 +273,11 @@ public class OffscreenRenderingManagerTest {
         when(mNativeMock.getTabForWebContents(mWebContents1)).thenReturn(mTab);
         when(mTab.getWebContents()).thenReturn(mWebContents1);
 
-        OffscreenRenderingManager.Hold hold1 = mManager.acquire(mWebContents1, 800, 600);
-        OffscreenRenderingManager.Hold hold2 = mManager.acquire(mWebContents1, 1080, 1920);
+        OffscreenRenderingManager.Hold hold1 =
+                mManager.acquire(
+                        mWebContents1, 800, 600, OffscreenRenderingCaller.ACTOR_BACKGROUND);
+        OffscreenRenderingManager.Hold hold2 =
+                mManager.acquire(mWebContents1, 1080, 1920, OffscreenRenderingCaller.ACTOR_PIP);
         assertNotNull(hold1);
         assertNotNull(hold2);
 
@@ -241,16 +301,34 @@ public class OffscreenRenderingManagerTest {
         when(mTab.getWebContents()).thenReturn(mWebContents1);
         when(mWebContents2.getViewAndroidDelegate()).thenReturn(mViewAndroidDelegate);
 
-        OffscreenRenderingManager.Hold standaloneHold = mManager.acquire(mWebContents2, 800, 600);
-        OffscreenRenderingManager.Hold tabHold = mManager.acquire(mWebContents1, 800, 600);
+        HistogramWatcher concurrentWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecords("Android.OffscreenRendering.ConcurrentPages", 1, 2)
+                        .build();
+        OffscreenRenderingManager.Hold standaloneHold =
+                mManager.acquire(mWebContents2, 800, 600, OffscreenRenderingCaller.GLIC);
+        mFakeTime.advanceMillis(1000);
+        OffscreenRenderingManager.Hold tabHold =
+                mManager.acquire(
+                        mWebContents1, 800, 600, OffscreenRenderingCaller.ACTOR_BACKGROUND);
         assertNotNull(standaloneHold);
         assertNotNull(tabHold);
+        concurrentWatcher.assertExpected();
 
+        mFakeTime.advanceMillis(1000);
         tabHold.close();
         verify(mNativePtr, never()).destroy();
 
+        mFakeTime.advanceMillis(500);
         when(mWebContents2.getTopLevelNativeWindow()).thenReturn(mManager.getOffscreenWindow());
+        HistogramWatcher finalCloseWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.OffscreenRendering.CompositorActiveDuration", 2500)
+                        .expectIntRecord("Android.OffscreenRendering.HoldDuration.Glic", 2500)
+                        .build();
         standaloneHold.close();
+        finalCloseWatcher.assertExpected();
         verify(mNativePtr, times(1)).destroy();
     }
 
@@ -299,17 +377,28 @@ public class OffscreenRenderingManagerTest {
     public void testWebContentsDestroyed_autoRevokesHold() {
         when(mWebContents1.getViewAndroidDelegate()).thenReturn(mViewAndroidDelegate);
 
-        OffscreenRenderingManager.Hold hold = mManager.acquire(mWebContents1, 800, 600);
+        OffscreenRenderingManager.Hold hold =
+                mManager.acquire(mWebContents1, 800, 600, OffscreenRenderingCaller.GLIC);
         assertNotNull(hold);
         verify((WebContentsObserver.Observable) mWebContents1)
                 .addObserver(mWebContentsObserverCaptor.capture());
 
+        mFakeTime.advanceMillis(750);
+        HistogramWatcher destroyWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.OffscreenRendering.HoldCloseReason.Glic",
+                                OffscreenRenderingHoldCloseReason.PAGE_DESTROYED)
+                        .expectIntRecord("Android.OffscreenRendering.HoldDuration.Glic", 750)
+                        .expectIntRecord("Android.OffscreenRendering.CompositorActiveDuration", 750)
+                        .build();
         when(mWebContents1.isDestroyed()).thenReturn(true);
         mWebContentsObserverCaptor.getValue().webContentsDestroyed();
 
         assertFalse(hold.isActive());
         verify(mNativePtr).destroy();
         hold.close();
+        destroyWatcher.assertExpected();
     }
 
     @Test
@@ -317,10 +406,20 @@ public class OffscreenRenderingManagerTest {
         when(mNativeMock.getTabForWebContents(mWebContents1)).thenReturn(mTab);
         when(mTab.getWebContents()).thenReturn(mWebContents1);
 
-        OffscreenRenderingManager.Hold hold = mManager.acquire(mWebContents1, 800, 600);
+        OffscreenRenderingManager.Hold hold =
+                mManager.acquire(mWebContents1, 800, 600, OffscreenRenderingCaller.TAB_PICKER);
         assertNotNull(hold);
         verify(mTab).addObserver(mTabObserverCaptor.capture());
 
+        mFakeTime.advanceMillis(420);
+        HistogramWatcher destroyWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Android.OffscreenRendering.HoldCloseReason.TabPicker",
+                                OffscreenRenderingHoldCloseReason.PAGE_DESTROYED)
+                        .expectIntRecord("Android.OffscreenRendering.HoldDuration.TabPicker", 420)
+                        .expectIntRecord("Android.OffscreenRendering.CompositorActiveDuration", 420)
+                        .build();
         when(mTab.isDestroyed()).thenReturn(true);
         mTabObserverCaptor.getValue().onDestroyed(mTab);
 
@@ -328,6 +427,7 @@ public class OffscreenRenderingManagerTest {
         verify(mTab, never()).stopOffscreenRendering();
         verify(mNativePtr).destroy();
         hold.close();
+        destroyWatcher.assertExpected();
     }
 
     @Test
@@ -345,9 +445,40 @@ public class OffscreenRenderingManagerTest {
 
         doAnswer(invocation -> null).when(mTab).addObserver(mTabObserverCaptor.capture());
 
-        assertNull(mManager.acquire(mWebContents1, 800, 600));
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.OffscreenRendering.HoldDuration.ActorBackground")
+                        .expectNoRecords(
+                                "Android.OffscreenRendering.HoldCloseReason.ActorBackground")
+                        .expectNoRecords("Android.OffscreenRendering.ConcurrentPages")
+                        .expectNoRecords("Android.OffscreenRendering.CompositorActiveDuration")
+                        .build();
+        assertNull(
+                mManager.acquire(
+                        mWebContents1, 800, 600, OffscreenRenderingCaller.ACTOR_BACKGROUND));
+        watcher.assertExpected();
         verify(mWebContents1, never()).setTopLevelNativeWindow(any());
         verify(mNativePtr).destroy();
+    }
+
+    @Test
+    public void testResetForTesting_recordsNoHoldOrCompositorDurationMetrics() {
+        when(mWebContents1.getViewAndroidDelegate()).thenReturn(mViewAndroidDelegate);
+
+        OffscreenRenderingManager.Hold hold =
+                mManager.acquire(mWebContents1, 800, 600, OffscreenRenderingCaller.GLIC);
+        assertNotNull(hold);
+        mFakeTime.advanceMillis(1000);
+
+        HistogramWatcher resetWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.OffscreenRendering.HoldDuration.Glic")
+                        .expectNoRecords("Android.OffscreenRendering.HoldCloseReason.Glic")
+                        .expectNoRecords("Android.OffscreenRendering.CompositorActiveDuration")
+                        .build();
+        mManager.resetForTesting();
+        assertFalse(hold.isActive());
+        resetWatcher.assertExpected();
     }
 
     @Test
@@ -355,16 +486,34 @@ public class OffscreenRenderingManagerTest {
         when(mWebContents1.getViewAndroidDelegate()).thenReturn(mViewAndroidDelegate);
 
         WindowAndroid firstWindow;
-        try (OffscreenRenderingManager.Hold hold1 = mManager.acquire(mWebContents1, 800, 600)) {
+        try (OffscreenRenderingManager.Hold hold1 =
+                mManager.acquire(
+                        mWebContents1, 800, 600, OffscreenRenderingCaller.ACTOR_WINDOW_STOPPED)) {
             assertNotNull(hold1);
             firstWindow = mManager.getOffscreenWindow();
+            mFakeTime.advanceMillis(300);
         }
         verify(mNativePtr, times(1)).destroy();
 
-        try (OffscreenRenderingManager.Hold hold2 = mManager.acquire(mWebContents1, 800, 600)) {
+        mFakeTime.advanceMillis(5000);
+
+        try (OffscreenRenderingManager.Hold hold2 =
+                mManager.acquire(
+                        mWebContents1, 800, 600, OffscreenRenderingCaller.ACTOR_WINDOW_STOPPED)) {
             assertNotNull(hold2);
             assertSame(firstWindow, mManager.getOffscreenWindow());
             verify(mNativeMock, times(2)).init(eq(firstWindow), eq(1), eq(1));
+            mFakeTime.advanceMillis(700);
+            HistogramWatcher secondCloseWatcher =
+                    HistogramWatcher.newBuilder()
+                            .expectIntRecord(
+                                    "Android.OffscreenRendering.HoldDuration.ActorWindowStopped",
+                                    700)
+                            .expectIntRecord(
+                                    "Android.OffscreenRendering.CompositorActiveDuration", 700)
+                            .build();
+            hold2.close();
+            secondCloseWatcher.assertExpected();
         }
     }
 
