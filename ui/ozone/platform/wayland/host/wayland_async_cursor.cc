@@ -4,6 +4,8 @@
 
 #include "ui/ozone/platform/wayland/host/wayland_async_cursor.h"
 
+#include <utility>
+
 namespace ui {
 
 // static
@@ -32,10 +34,10 @@ void WaylandAsyncCursor::SetBitmapCursor(
   CHECK(!loaded_, base::NotFatalUntil::M163);
   bitmap_cursor_ = bitmap_cursor;
   loaded_ = true;
-  for (auto& callback : callbacks_) {
-    std::move(callback).Run(bitmap_cursor_);
+  auto callbacks = std::exchange(callbacks_, {});
+  for (auto& callback : callbacks) {
+    std::move(callback).Run(bitmap_cursor);
   }
-  callbacks_.clear();
 }
 
 WaylandAsyncCursor::~WaylandAsyncCursor() = default;

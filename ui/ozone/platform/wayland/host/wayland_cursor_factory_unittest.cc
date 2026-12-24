@@ -5,11 +5,26 @@
 #include "ui/ozone/platform/wayland/host/wayland_cursor_factory.h"
 
 #include <wayland-cursor.h>
+#include <wayland-server-protocol.h>
+
+#include <memory>
+#include <string>
+#include <utility>
 
 #include "base/containers/flat_map.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/cursor/platform_cursor.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/ozone/common/bitmap_cursor.h"
+#include "ui/ozone/platform/wayland/host/wayland_seat.h"
+#include "ui/ozone/platform/wayland/host/wayland_surface.h"
+#include "ui/ozone/platform/wayland/test/mock_pointer.h"
+#include "ui/ozone/platform/wayland/test/mock_surface.h"
+#include "ui/ozone/platform/wayland/test/test_seat.h"
+#include "ui/ozone/platform/wayland/test/test_wayland_server_thread.h"
 #include "ui/ozone/platform/wayland/test/wayland_test.h"
 
 using ::testing::Values;
@@ -73,6 +88,35 @@ class WaylandCursorFactoryTest : public WaylandTestSimple {
     loop_quit_closure_ = loop.QuitClosure();
     loop.Run();
     ASSERT_FALSE(theme_loading_in_progress_);
+  }
+
+  bool HasUnloadedTheme(const WaylandCursorFactory* cursor_factory) const {
+    return cursor_factory->unloaded_theme_ != nullptr;
+  }
+
+  void NotifyCursorThemeNameChanged(WaylandCursorFactory* cursor_factory,
+                                    const std::string& cursor_theme_name) {
+    cursor_factory->OnCursorThemeNameChanged(cursor_theme_name);
+  }
+
+  void FocusPointerOnWindow() {
+    PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+      wl_seat_send_capabilities(server->seat()->resource(),
+                                WL_SEAT_CAPABILITY_POINTER);
+    });
+    ASSERT_TRUE(connection_->seat()->pointer());
+
+    PostToServerAndWait(
+        [surface_id = window_->root_surface()->get_surface_id()](
+            wl::TestWaylandServerThread* server) {
+          auto* const pointer = server->seat()->pointer()->resource();
+          auto* const surface =
+              server->GetObject<wl::MockSurface>(surface_id)->resource();
+          wl_pointer_send_enter(pointer, server->GetNextSerial(), surface,
+                                wl_fixed_from_int(0), wl_fixed_from_int(0));
+          wl_pointer_send_frame(pointer);
+        });
+    ASSERT_TRUE(window_->HasPointerFocus());
   }
 
  private:
@@ -262,6 +306,119 @@ TEST_F(WaylandCursorFactoryTest, CachesSizesUntilThemeNameIsChanged) {
 
     EXPECT_EQ(cursor_factory->unloaded_theme_.get(), nullptr);
   }
+}
+
+// Resetting `unloaded_theme_` from a `ThemeData::SetLoadedTheme()` callback
+// must stop iterating safely and finish remaining pending cursors without a
+// bitmap.
+TEST_F(WaylandCursorFactoryTest, ResetUnloadedThemeDuringSetLoadedTheme) {
+  FocusPointerOnWindow();
+
+  std::unique_ptr<WaylandCursorFactory> cursor_factory =
+      std::make_unique<DryRunningWaylandCursorFactory>(connection_.get());
+
+  // Queue kPointer -> kNone -> kCross -> kNone while the initial theme load is
+  // pending on the thread pool.
+  auto pointer_cursor = WaylandAsyncCursor::FromPlatformCursor(
+      cursor_factory->GetDefaultCursor(mojom::CursorType::kPointer));
+  window_->SetCursor(pointer_cursor);
+
+  auto none_cursor = WaylandAsyncCursor::FromPlatformCursor(
+      cursor_factory->GetDefaultCursor(mojom::CursorType::kNone));
+  window_->SetCursor(none_cursor);
+
+  auto cross_cursor = WaylandAsyncCursor::FromPlatformCursor(
+      cursor_factory->GetDefaultCursor(mojom::CursorType::kCross));
+  window_->SetCursor(cross_cursor);
+
+  window_->SetCursor(none_cursor);
+
+  ASSERT_FALSE(pointer_cursor->loaded());
+  ASSERT_FALSE(none_cursor->loaded());
+  ASSERT_FALSE(cross_cursor->loaded());
+
+  base::RunLoop loop;
+  none_cursor->AddCursorLoadedCallback(
+      base::IgnoreArgs<scoped_refptr<BitmapCursor>>(loop.QuitClosure()));
+
+  // Changing the theme name moves the pending theme cache into
+  // `unloaded_theme_`.
+  NotifyCursorThemeNameChanged(cursor_factory.get(), "Theme1");
+  ASSERT_TRUE(HasUnloadedTheme(cursor_factory.get()));
+
+  // Completing the initial theme load runs `kNone`'s callback, hiding the
+  // cursor on `window_` and resetting `unloaded_theme_` mid-iteration.
+  loop.Run();
+
+  EXPECT_FALSE(HasUnloadedTheme(cursor_factory.get()));
+  EXPECT_TRUE(pointer_cursor->loaded());
+  ASSERT_NE(pointer_cursor->bitmap_cursor(), nullptr);
+  EXPECT_EQ(pointer_cursor->bitmap_cursor()->platform_data(), nullptr);
+  EXPECT_TRUE(none_cursor->loaded());
+  EXPECT_TRUE(cross_cursor->loaded());
+  EXPECT_EQ(cross_cursor->bitmap_cursor(), nullptr);
+  EXPECT_TRUE(cross_cursor->HasOneRef());
+
+  // Verify subsequent cursor requests against the active theme ("Theme1")
+  // succeed.
+  auto active_cross_cursor = WaylandAsyncCursor::FromPlatformCursor(
+      cursor_factory->GetDefaultCursor(mojom::CursorType::kCross));
+  base::RunLoop active_loop;
+  active_cross_cursor->AddCursorLoadedCallback(
+      base::IgnoreArgs<scoped_refptr<BitmapCursor>>(active_loop.QuitClosure()));
+  active_loop.Run();
+
+  EXPECT_TRUE(active_cross_cursor->loaded());
+  ASSERT_NE(active_cross_cursor->bitmap_cursor(), nullptr);
+  EXPECT_NE(active_cross_cursor->bitmap_cursor()->platform_data(), nullptr);
+}
+
+// Tests that `WaylandCursor` clears its `wl_cursor*` reference before notifying
+// the buffer listener when hiding the cursor or attaching a bitmap buffer.
+TEST_F(WaylandCursorFactoryTest,
+       ClearsPlatformCursorBeforeNotifyingNullBufferAttached) {
+  class ScopedCursorListener : public WaylandCursorBufferListener {
+   public:
+    wl_cursor* AllocateCursor() {
+      active_cursor_ = std::make_unique<wl_cursor>();
+      active_cursor_->image_count = 1;
+      active_cursor_->images = nullptr;
+      active_cursor_->name = nullptr;
+      return active_cursor_.get();
+    }
+
+    void OnCursorBufferAttached(wl_cursor* cursor_data) override {
+      if (!cursor_data) {
+        active_cursor_.reset();
+      }
+    }
+
+    bool has_cursor() const { return active_cursor_ != nullptr; }
+
+   private:
+    std::unique_ptr<wl_cursor> active_cursor_;
+  };
+
+  FocusPointerOnWindow();
+
+  ScopedCursorListener listener;
+  connection_->SetCursorBufferListener(&listener);
+
+  // Transition from platform cursor to hidden cursor (`HideCursor`).
+  connection_->SetPlatformCursor(listener.AllocateCursor(), 1);
+  ASSERT_TRUE(listener.has_cursor());
+  connection_->SetCursorBitmap({}, gfx::Point(), 1);
+  EXPECT_FALSE(listener.has_cursor());
+
+  // Transition from platform cursor to bitmap cursor (`UpdateBitmap`).
+  connection_->SetPlatformCursor(listener.AllocateCursor(), 1);
+  ASSERT_TRUE(listener.has_cursor());
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(16, 16);
+  connection_->SetCursorBitmap({bitmap}, gfx::Point(), 1);
+  EXPECT_FALSE(listener.has_cursor());
+
+  connection_->SetCursorBufferListener(nullptr);
 }
 
 }  // namespace ui

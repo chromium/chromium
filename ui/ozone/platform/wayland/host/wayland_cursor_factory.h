@@ -13,6 +13,7 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "ui/linux/cursor_theme_manager_observer.h"
 #include "ui/ozone/common/bitmap_cursor_factory.h"
@@ -103,7 +104,7 @@ class WaylandCursorFactory : public BitmapCursorFactory,
     ~ThemeData();
 
     void AddThemeLoadedCallback(Callback callback);
-    void SetLoadedTheme(wl_cursor_theme* theme);
+    void SetLoadedTheme(wl::Object<wl_cursor_theme> theme);
 
     base::WeakPtr<ThemeData> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
 

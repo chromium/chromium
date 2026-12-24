@@ -41,6 +41,11 @@ void WaylandCursor::UpdateBitmap(const std::vector<SkBitmap>& cursor_image,
     return;
   }
 
+  // `OnCursorBufferAttached(nullptr)` may free the unloaded theme backing
+  // `cursor_data_`.
+  animation_timer_.Stop();
+  cursor_data_ = nullptr;
+
   if (!cursor_image.size())
     return HideCursor();
 

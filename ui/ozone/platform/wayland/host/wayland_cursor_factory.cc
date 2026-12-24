@@ -7,6 +7,8 @@
 #include <wayland-cursor.h>
 
 #include <cmath>
+#include <string>
+#include <utility>
 
 #include "base/numerics/safe_conversions.h"
 #include "base/task/task_traits.h"
@@ -42,7 +44,11 @@ WaylandCursorFactory::ThemeData::~ThemeData() {
   for (auto& [cursor_type, cursor] : cache()) {
     // Avoids Dangling raw_ptr of wl_cursor*.
     if (cursor->bitmap_cursor()) {
-        cursor->bitmap_cursor()->clear_platform_data();
+      cursor->bitmap_cursor()->clear_platform_data();
+    } else if (!cursor->loaded()) {
+      // Runs and drops pending callbacks, which may hold a reference to
+      // `cursor`.
+      cursor->SetBitmapCursor(nullptr);
     }
   }
 }
@@ -56,14 +62,21 @@ void WaylandCursorFactory::ThemeData::AddThemeLoadedCallback(
   }
 }
 
-void WaylandCursorFactory::ThemeData::SetLoadedTheme(wl_cursor_theme* theme) {
+void WaylandCursorFactory::ThemeData::SetLoadedTheme(
+    wl::Object<wl_cursor_theme> theme) {
   CHECK(!loaded_, base::NotFatalUntil::M163);
-  theme_.reset(theme);
+  theme_ = std::move(theme);
   loaded_ = true;
-  for (auto& callback : callbacks_) {
-    std::move(callback).Run(theme);
+  // Running a callback can synchronously attach or hide a cursor buffer and
+  // reset `unloaded_theme_`, destroying `this` and `theme_`.
+  auto callbacks = std::exchange(callbacks_, {});
+  base::WeakPtr<ThemeData> weak_this = GetWeakPtr();
+  for (auto& callback : callbacks) {
+    if (!weak_this) {
+      return;
+    }
+    std::move(callback).Run(theme_.get());
   }
-  callbacks_.clear();
 }
 
 WaylandCursorFactory::WaylandCursorFactory(WaylandConnection* connection)
@@ -244,8 +257,15 @@ WaylandCursorFactory::ThemeData* WaylandCursorFactory::GetThemeForScale(
       FROM_HERE,
       {base::MayBlock(), base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
       base::BindOnce(
-          wl_cursor_theme_load, name_.empty() ? nullptr : name_.c_str(),
-          GetScaledSize(scale), connection_->buffer_factory()->shm()),
+          // Return a raw pointer rather than a wl::Object: if the reply is
+          // cancelled at shutdown, the connection may already be gone, and
+          // destroying the theme then would touch a disconnected display.
+          // Leaking the theme in that case is harmless.
+          [](const std::string& name, int size, wl_shm* shm) {
+            return wl_cursor_theme_load(name.empty() ? nullptr : name.c_str(),
+                                        size, shm);
+          },
+          name_, GetScaledSize(scale), connection_->buffer_factory()->shm()),
       base::BindOnce(&WaylandCursorFactory::FinishThemeLoad,
                      weak_factory_.GetWeakPtr(), cache_entry->GetWeakPtr()));
 
@@ -279,12 +299,11 @@ int WaylandCursorFactory::GetScaledSize(float scale) const {
 
 void WaylandCursorFactory::FinishThemeLoad(base::WeakPtr<ThemeData> cache_entry,
                                            wl_cursor_theme* loaded_theme) {
-  // wl_cursor_theme_load() can return nullptr.  We don't check that here but
-  // have to be cautious when we actually load the shape.
+  // wl_cursor_theme_load() can return nullptr. Don't check that here, but be
+  // cautious when actually loading the shape.
+  wl::Object<wl_cursor_theme> theme(loaded_theme);
   if (cache_entry) {
-    cache_entry->SetLoadedTheme(loaded_theme);
-  } else {
-    wl_cursor_theme_destroy(loaded_theme);
+    cache_entry->SetLoadedTheme(std::move(theme));
   }
 }
 
