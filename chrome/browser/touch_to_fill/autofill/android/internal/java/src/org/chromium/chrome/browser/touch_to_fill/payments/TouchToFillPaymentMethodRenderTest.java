@@ -18,8 +18,8 @@ import static org.chromium.chrome.browser.autofill.AutofillTestHelper.createVirt
 import static org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils.tearDownNightModeAfterChromeActivityDestroyed;
 import static org.chromium.ui.base.LocalizationUtils.setRtlForTesting;
 
+import android.content.res.Configuration;
 import android.view.View;
-import android.view.ViewGroup;
 
 import androidx.test.filters.MediumTest;
 
@@ -55,6 +55,7 @@ import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.autofill.AutofillFeatures;
 import org.chromium.components.autofill.AutofillSuggestion;
@@ -66,7 +67,6 @@ import org.chromium.components.autofill.payments.Iban;
 import org.chromium.components.autofill.payments.LegalMessageLine;
 import org.chromium.components.autofill.payments.TouchToFillDisplayOptions;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.ui.test.util.RenderTestRule.Component;
 import org.chromium.url.GURL;
 
@@ -74,6 +74,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * These tests render screenshots of touch to fill for credit cards/IBANs sheet and compare them to
@@ -452,9 +453,9 @@ public class TouchToFillPaymentMethodRenderTest {
                     /* legalMessageLines= */ Arrays.asList(
                             new LegalMessageLine("Affirm legal message line")));
 
-    private BottomSheetController mBottomSheetController;
     private TouchToFillPaymentMethodCoordinator mCoordinator;
     private WebPageStation mPage;
+    private Configuration mOriginalConfiguration;
 
     private final boolean mNightModeEnabled;
     private final boolean mUseRtlLayout;
@@ -472,8 +473,24 @@ public class TouchToFillPaymentMethodRenderTest {
         mRenderTestRule.setVariantPrefix(mUseRtlLayout ? "RTL" : "LTR");
         mPage = mActivityTestRule.startOnBlankPage();
         mActivityTestRule.waitForActivityCompletelyLoaded();
+        if (mUseRtlLayout) {
+            runOnUiThreadBlocking(
+                    () -> {
+                        var activity = mPage.getActivity();
+                        mOriginalConfiguration =
+                                new Configuration(activity.getResources().getConfiguration());
+                        Configuration config = new Configuration(mOriginalConfiguration);
+                        config.setLayoutDirection(Locale.forLanguageTag("ar"));
+                        activity.getResources()
+                                .updateConfiguration(
+                                        config, activity.getResources().getDisplayMetrics());
+                        activity.getWindow()
+                                .getDecorView()
+                                .setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                    });
+        }
         PersonalDataManagerFactory.setInstanceForTesting(mPersonalDataManager);
-        mBottomSheetController =
+        BottomSheetController bottomSheetController =
                 mActivityTestRule
                         .getActivity()
                         .getRootUiCoordinatorForTesting()
@@ -486,7 +503,7 @@ public class TouchToFillPaymentMethodRenderTest {
                                     mActivityTestRule.getProfile(/* incognito= */ false),
                                     AutofillImageFetcherFactory.getForProfile(
                                             mActivityTestRule.getProfile(/* incognito= */ false)),
-                                    mBottomSheetController,
+                                    bottomSheetController,
                                     mDelegateMock,
                                     mBottomSheetFocusHelper);
                     mCoordinator.getViewForTesting().applyRtlLayoutForTesting();
@@ -495,7 +512,23 @@ public class TouchToFillPaymentMethodRenderTest {
 
     @After
     public void tearDown() {
-        runOnUiThreadBlocking(() -> mCoordinator.hideSheet());
+        runOnUiThreadBlocking(
+                () -> {
+                    try {
+                        if (mCoordinator != null) {
+                            mCoordinator.hideSheet();
+                        }
+                    } finally {
+                        if (mOriginalConfiguration != null) {
+                            var activity = mActivityTestRule.getActivity();
+                            activity.getResources()
+                                    .updateConfiguration(
+                                            mOriginalConfiguration,
+                                            activity.getResources().getDisplayMetrics());
+                            mOriginalConfiguration = null;
+                        }
+                    }
+                });
         setRtlForTesting(false);
         try {
             finishActivity(mActivityTestRule.getActivity());
@@ -505,19 +538,24 @@ public class TouchToFillPaymentMethodRenderTest {
         runOnUiThreadBlocking(() -> tearDownNightModeAfterChromeActivityDestroyed());
     }
 
+    /** Runs {@code trigger} on the UI thread and waits for the bottom sheet to settle open. */
+    private BottomSheetFacility<WebPageStation> openSheet(Runnable trigger) {
+        return mPage.runOnUiThreadTo(trigger).enterFacility(new BottomSheetFacility<>());
+    }
+
     @Test
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsOneCard() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(VISA_SUGGESTION),
-                            new TouchToFillDisplayOptions().showScanCreditCard(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(VISA_SUGGESTION),
+                                    new TouchToFillDisplayOptions().showScanCreditCard(true));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_credit_card_sheet_one_card");
     }
 
@@ -525,17 +563,15 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsOneCardHalfState() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(VISA_SUGGESTION),
-                            new TouchToFillDisplayOptions().showScanCreditCard(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(VISA_SUGGESTION),
+                                    new TouchToFillDisplayOptions().showScanCreditCard(true));
+                        });
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
+        View bottomSheetParentView = sheet.bottomSheetElement.value();
         mRenderTestRule.render(
                 bottomSheetParentView, "touch_to_fill_credit_card_sheet_one_card_half_state");
     }
@@ -544,15 +580,15 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsTwoCards() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(VISA_SUGGESTION, MASTERCARD_SUGGESTION),
-                            new TouchToFillDisplayOptions().showScanCreditCard(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(VISA_SUGGESTION, MASTERCARD_SUGGESTION),
+                                    new TouchToFillDisplayOptions().showScanCreditCard(true));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_credit_card_sheet_two_cards");
     }
 
@@ -560,17 +596,15 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsTwoCardsHalfState() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(VISA_SUGGESTION, MASTERCARD_SUGGESTION),
-                            new TouchToFillDisplayOptions().showScanCreditCard(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(VISA_SUGGESTION, MASTERCARD_SUGGESTION),
+                                    new TouchToFillDisplayOptions().showScanCreditCard(true));
+                        });
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
+        View bottomSheetParentView = sheet.bottomSheetElement.value();
         mRenderTestRule.render(
                 bottomSheetParentView, "touch_to_fill_credit_card_sheet_two_cards_half_state");
     }
@@ -579,15 +613,18 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsThreeCards() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(VISA_SUGGESTION, MASTERCARD_SUGGESTION, DISCOVER_SUGGESTION),
-                            new TouchToFillDisplayOptions().showScanCreditCard(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(
+                                            VISA_SUGGESTION,
+                                            MASTERCARD_SUGGESTION,
+                                            DISCOVER_SUGGESTION),
+                                    new TouchToFillDisplayOptions().showScanCreditCard(true));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_credit_card_sheet_three_cards");
     }
 
@@ -595,17 +632,18 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsThreeCardsHalfState() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(VISA_SUGGESTION, MASTERCARD_SUGGESTION, DISCOVER_SUGGESTION),
-                            new TouchToFillDisplayOptions().showScanCreditCard(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(
+                                            VISA_SUGGESTION,
+                                            MASTERCARD_SUGGESTION,
+                                            DISCOVER_SUGGESTION),
+                                    new TouchToFillDisplayOptions().showScanCreditCard(true));
+                        });
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
+        View bottomSheetParentView = sheet.bottomSheetElement.value();
         mRenderTestRule.render(
                 bottomSheetParentView, "touch_to_fill_credit_card_sheet_three_cards_half_state");
     }
@@ -614,19 +652,19 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsFourCards() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(
-                                    VISA_SUGGESTION,
-                                    MASTERCARD_SUGGESTION,
-                                    DISCOVER_SUGGESTION,
-                                    AMERICAN_EXPRESS_SUGGESTION),
-                            new TouchToFillDisplayOptions().showScanCreditCard(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(
+                                            VISA_SUGGESTION,
+                                            MASTERCARD_SUGGESTION,
+                                            DISCOVER_SUGGESTION,
+                                            AMERICAN_EXPRESS_SUGGESTION),
+                                    new TouchToFillDisplayOptions().showScanCreditCard(true));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_credit_card_sheet_four_cards");
     }
 
@@ -634,21 +672,19 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsFourCardsHalfState() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(
-                                    VISA_SUGGESTION,
-                                    MASTERCARD_SUGGESTION,
-                                    DISCOVER_SUGGESTION,
-                                    AMERICAN_EXPRESS_SUGGESTION),
-                            new TouchToFillDisplayOptions().showScanCreditCard(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(
+                                            VISA_SUGGESTION,
+                                            MASTERCARD_SUGGESTION,
+                                            DISCOVER_SUGGESTION,
+                                            AMERICAN_EXPRESS_SUGGESTION),
+                                    new TouchToFillDisplayOptions().showScanCreditCard(true));
+                        });
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
+        View bottomSheetParentView = sheet.bottomSheetElement.value();
         mRenderTestRule.render(
                 bottomSheetParentView, "touch_to_fill_credit_card_sheet_four_cards_half_state");
     }
@@ -657,20 +693,20 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsLocalAndServerAndVirtualCards() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(
-                                    VISA_SUGGESTION,
-                                    ACCEPTABLE_MASTERCARD_VIRTUAL_CARD_SUGGESTION,
-                                    SERVER_MASTERCARD_SUGGESTION),
-                            new TouchToFillDisplayOptions()
-                                    .showScanCreditCard(true)
-                                    .showGPayLogo(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(
+                                            VISA_SUGGESTION,
+                                            ACCEPTABLE_MASTERCARD_VIRTUAL_CARD_SUGGESTION,
+                                            SERVER_MASTERCARD_SUGGESTION),
+                                    new TouchToFillDisplayOptions()
+                                            .showScanCreditCard(true)
+                                            .showGPayLogo(true));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(
                 bottomSheetView,
                 "touch_to_fill_credit_card_sheet_shows_local_and_server_and_virtual_cards");
@@ -680,20 +716,20 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsLocalAndServerAndNonAcceptableVirtualCards() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(
-                                    VISA_SUGGESTION,
-                                    NON_ACCEPTABLE_MASTERCARD_VIRTUAL_CARD_SUGGESTION,
-                                    SERVER_MASTERCARD_SUGGESTION),
-                            new TouchToFillDisplayOptions()
-                                    .showScanCreditCard(true)
-                                    .showGPayLogo(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(
+                                            VISA_SUGGESTION,
+                                            NON_ACCEPTABLE_MASTERCARD_VIRTUAL_CARD_SUGGESTION,
+                                            SERVER_MASTERCARD_SUGGESTION),
+                                    new TouchToFillDisplayOptions()
+                                            .showScanCreditCard(true)
+                                            .showGPayLogo(true));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(
                 bottomSheetView,
                 "touch_to_fill_credit_card_sheet_shows_local_and_server_and_non_acceptable_virtual_cards");
@@ -703,19 +739,19 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsServerAndVirtualCardsWithCardBenefits() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(
-                                    VISA_SUGGESTION_WITH_CARD_BENEFITS,
-                                    MASTERCARD_VIRTUAL_CARD_SUGGESTION_WITH_CARD_BENEFITS),
-                            new TouchToFillDisplayOptions()
-                                    .showScanCreditCard(true)
-                                    .showGPayLogo(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(
+                                            VISA_SUGGESTION_WITH_CARD_BENEFITS,
+                                            MASTERCARD_VIRTUAL_CARD_SUGGESTION_WITH_CARD_BENEFITS),
+                                    new TouchToFillDisplayOptions()
+                                            .showScanCreditCard(true)
+                                            .showGPayLogo(true));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(
                 bottomSheetView,
                 "touch_to_fill_credit_card_sheet_shows_real_and_virtual_cards_with_card_benefits");
@@ -725,17 +761,17 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsServerCardWithLongName() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(LONG_CARD_NAME_CARD_SUGGESTION),
-                            new TouchToFillDisplayOptions()
-                                    .showScanCreditCard(true)
-                                    .showGPayLogo(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(LONG_CARD_NAME_CARD_SUGGESTION),
+                                    new TouchToFillDisplayOptions()
+                                            .showScanCreditCard(true)
+                                            .showGPayLogo(true));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(
                 bottomSheetView, "touch_to_fill_credit_card_sheet_server_card_with_long_name");
     }
@@ -745,17 +781,17 @@ public class TouchToFillPaymentMethodRenderTest {
     @Feature({"RenderTest"})
     @DisableFeatures({ChromeFeatureList.AUTOFILL_ENABLE_PAY_NOW_PAY_LATER_TABS})
     public void testShowsBnplSuggestion() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(VISA_SUGGESTION, BNPL_SUGGESTION),
-                            new TouchToFillDisplayOptions()
-                                    .showScanCreditCard(true)
-                                    .showGPayLogo(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(VISA_SUGGESTION, BNPL_SUGGESTION),
+                                    new TouchToFillDisplayOptions()
+                                            .showScanCreditCard(true)
+                                            .showGPayLogo(true));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_credit_card_sheet_bnpl_suggestion");
     }
 
@@ -764,17 +800,17 @@ public class TouchToFillPaymentMethodRenderTest {
     @Feature({"RenderTest"})
     @DisableFeatures({ChromeFeatureList.AUTOFILL_ENABLE_PAY_NOW_PAY_LATER_TABS})
     public void testShowsDeactivatedBnplSuggestion() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(VISA_SUGGESTION, DEACTIVATED_BNPL_SUGGESTION),
-                            new TouchToFillDisplayOptions()
-                                    .showScanCreditCard(true)
-                                    .showGPayLogo(true));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(VISA_SUGGESTION, DEACTIVATED_BNPL_SUGGESTION),
+                                    new TouchToFillDisplayOptions()
+                                            .showScanCreditCard(true)
+                                            .showGPayLogo(true));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(
                 bottomSheetView, "touch_to_fill_credit_card_sheet_deactivated_bnpl_suggestion");
     }
@@ -784,13 +820,13 @@ public class TouchToFillPaymentMethodRenderTest {
     @Feature({"RenderTest"})
     @DisableFeatures({AutofillFeatures.AUTOFILL_ENABLE_AI_BASED_AMOUNT_EXTRACTION})
     public void testShowsBnplProgressScreen() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showProgressScreen();
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showProgressScreen();
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_bnpl_progress_screen");
     }
 
@@ -799,13 +835,13 @@ public class TouchToFillPaymentMethodRenderTest {
     @Feature({"RenderTest"})
     @EnableFeatures({AutofillFeatures.AUTOFILL_ENABLE_AI_BASED_AMOUNT_EXTRACTION})
     public void testShowsBnplProgressScreenWithAiTerms() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showProgressScreen();
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showProgressScreen();
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_bnpl_progress_screen_with_ai_terms");
     }
 
@@ -814,17 +850,17 @@ public class TouchToFillPaymentMethodRenderTest {
     @Feature({"RenderTest"})
     @DisableFeatures({AutofillFeatures.AUTOFILL_ENABLE_AI_BASED_AMOUNT_EXTRACTION})
     public void testShowsBnplIssuerSelectionScreenWithLinkedIssuers() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showBnplIssuers(
-                            List.of(
-                                    BNPL_ISSUER_CONTEXT_AFFIRM_LINKED,
-                                    BNPL_ISSUER_CONTEXT_KLARNA_LINKED,
-                                    BNPL_ISSUER_CONTEXT_ZIP_LINKED));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showBnplIssuers(
+                                    List.of(
+                                            BNPL_ISSUER_CONTEXT_AFFIRM_LINKED,
+                                            BNPL_ISSUER_CONTEXT_KLARNA_LINKED,
+                                            BNPL_ISSUER_CONTEXT_ZIP_LINKED));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(
                 bottomSheetView, "touch_to_fill_bnpl_issuer_selection_screen_with_linked_issuers");
     }
@@ -834,17 +870,17 @@ public class TouchToFillPaymentMethodRenderTest {
     @Feature({"RenderTest"})
     @DisableFeatures({AutofillFeatures.AUTOFILL_ENABLE_AI_BASED_AMOUNT_EXTRACTION})
     public void testShowsBnplIssuerSelectionScreenWithUnlinkedIssuers() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showBnplIssuers(
-                            List.of(
-                                    BNPL_ISSUER_CONTEXT_AFFIRM_UNLINKED,
-                                    BNPL_ISSUER_CONTEXT_KLARNA_UNLINKED,
-                                    BNPL_ISSUER_CONTEXT_ZIP_UNLINKED));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showBnplIssuers(
+                                    List.of(
+                                            BNPL_ISSUER_CONTEXT_AFFIRM_UNLINKED,
+                                            BNPL_ISSUER_CONTEXT_KLARNA_UNLINKED,
+                                            BNPL_ISSUER_CONTEXT_ZIP_UNLINKED));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(
                 bottomSheetView,
                 "touch_to_fill_bnpl_issuer_selection_screen_with_unlinked_issuers");
@@ -858,13 +894,14 @@ public class TouchToFillPaymentMethodRenderTest {
         when(mPersonalDataManager.isAutofillAmountExtractionAiTermsSeenPrefEnabled())
                 .thenReturn(true);
 
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showBnplIssuers(List.of(BNPL_ISSUER_CONTEXT_AFFIRM_UNLINKED));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showBnplIssuers(
+                                    List.of(BNPL_ISSUER_CONTEXT_AFFIRM_UNLINKED));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(
                 bottomSheetView, "touch_to_fill_bnpl_issuer_selection_screen_with_ai_terms");
     }
@@ -877,13 +914,14 @@ public class TouchToFillPaymentMethodRenderTest {
         when(mPersonalDataManager.isAutofillAmountExtractionAiTermsSeenPrefEnabled())
                 .thenReturn(false);
 
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showBnplIssuers(List.of(BNPL_ISSUER_CONTEXT_AFFIRM_UNLINKED));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showBnplIssuers(
+                                    List.of(BNPL_ISSUER_CONTEXT_AFFIRM_UNLINKED));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(
                 bottomSheetView, "touch_to_fill_bnpl_issuer_selection_screen_with_bolded_ai_terms");
     }
@@ -892,13 +930,13 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsBnplIssuerTosScreen() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showBnplIssuerTos(BNPL_ISSUER_TOS_DETAIL);
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showBnplIssuerTos(BNPL_ISSUER_TOS_DETAIL);
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_bnpl_issuer_tos_screen");
     }
 
@@ -906,16 +944,17 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsErrorScreen() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showErrorScreen(
-                            /* title= */ "Something went wrong",
-                            /* description= */ "Pay later is unavailable at this time. Try again or"
-                                    + " choose another payment method.");
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showErrorScreen(
+                                    /* title= */ "Something went wrong",
+                                    /* description= */ "Pay later is unavailable at this time. Try"
+                                            + " again or choose another payment"
+                                            + " method.");
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_error_screen");
     }
 
@@ -923,14 +962,14 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testScanNewCardButtonIsHidden() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(VISA_SUGGESTION), new TouchToFillDisplayOptions());
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(VISA_SUGGESTION), new TouchToFillDisplayOptions());
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(
                 bottomSheetView, "touch_to_fill_credit_card_sheet_scan_credit_card_hidden");
     }
@@ -940,15 +979,15 @@ public class TouchToFillPaymentMethodRenderTest {
     @Feature({"RenderTest"})
     @EnableFeatures({ChromeFeatureList.AUTOFILL_ENABLE_PAY_NOW_PAY_LATER_TABS})
     public void testRenderTabbedHomeScreen() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPaymentMethods(
-                            List.of(VISA_SUGGESTION, BNPL_SUGGESTION),
-                            new TouchToFillDisplayOptions());
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showPaymentMethods(
+                                    List.of(VISA_SUGGESTION, BNPL_SUGGESTION),
+                                    new TouchToFillDisplayOptions());
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_payment_method_tabbed_home_screen");
     }
 
@@ -956,13 +995,13 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsOneIban() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showIbans(List.of(LOCAL_IBAN));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showIbans(List.of(LOCAL_IBAN));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_iban_sheet_one_iban");
     }
 
@@ -970,15 +1009,13 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsOneIbanHalfState() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showIbans(List.of(LOCAL_IBAN));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showIbans(List.of(LOCAL_IBAN));
+                        });
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
+        View bottomSheetParentView = sheet.bottomSheetElement.value();
         mRenderTestRule.render(
                 bottomSheetParentView, "touch_to_fill_iban_sheet_one_iban_half_state");
     }
@@ -987,13 +1024,13 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsTwoIbans() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showIbans(List.of(LOCAL_IBAN, LOCAL_IBAN_NO_NICKNAME));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showIbans(List.of(LOCAL_IBAN, LOCAL_IBAN_NO_NICKNAME));
+                        });
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = sheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_iban_sheet_two_ibans");
     }
 
@@ -1001,15 +1038,13 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsTwoIbansHalfState() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showIbans(List.of(LOCAL_IBAN, LOCAL_IBAN_NO_NICKNAME));
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showIbans(List.of(LOCAL_IBAN, LOCAL_IBAN_NO_NICKNAME));
+                        });
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
+        View bottomSheetParentView = sheet.bottomSheetElement.value();
         mRenderTestRule.render(
                 bottomSheetParentView, "touch_to_fill_iban_sheet_two_ibans_half_state");
     }
@@ -1018,18 +1053,16 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsOneLoyaltyCard() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showAffiliatedLoyaltyCards(
-                            List.of(CVS_LOYALTY_CARD),
-                            List.of(CVS_LOYALTY_CARD, DB_LOYALTY_CARD),
-                            /* firstTimeUsage= */ false);
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showAffiliatedLoyaltyCards(
+                                    List.of(CVS_LOYALTY_CARD),
+                                    List.of(CVS_LOYALTY_CARD, DB_LOYALTY_CARD),
+                                    /* firstTimeUsage= */ false);
+                        });
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
+        View bottomSheetParentView = sheet.bottomSheetElement.value();
         mRenderTestRule.render(
                 bottomSheetParentView, "touch_to_fill_loyalty_card_sheet_one_loyalty_card");
     }
@@ -1038,18 +1071,16 @@ public class TouchToFillPaymentMethodRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsOneLoyaltyCardWithFirstTimeUse() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showAffiliatedLoyaltyCards(
-                            List.of(CVS_LOYALTY_CARD),
-                            List.of(CVS_LOYALTY_CARD, DB_LOYALTY_CARD),
-                            /* firstTimeUsage= */ true);
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showAffiliatedLoyaltyCards(
+                                    List.of(CVS_LOYALTY_CARD),
+                                    List.of(CVS_LOYALTY_CARD, DB_LOYALTY_CARD),
+                                    /* firstTimeUsage= */ true);
+                        });
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
+        View bottomSheetParentView = sheet.bottomSheetElement.value();
         mRenderTestRule.render(
                 bottomSheetParentView,
                 "touch_to_fill_loyalty_card_sheet_one_loyalty_card_first_time_use");
@@ -1060,20 +1091,18 @@ public class TouchToFillPaymentMethodRenderTest {
     @Feature({"RenderTest"})
     @DisabledTest(message = "crbug.com/428186413")
     public void testShowsAllLoyaltyCardsScreen() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showAffiliatedLoyaltyCards(
-                            List.of(CVS_LOYALTY_CARD),
-                            List.of(CVS_LOYALTY_CARD, DB_LOYALTY_CARD),
-                            /* firstTimeUsage= */ false);
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            mCoordinator.showAffiliatedLoyaltyCards(
+                                    List.of(CVS_LOYALTY_CARD),
+                                    List.of(CVS_LOYALTY_CARD, DB_LOYALTY_CARD),
+                                    /* firstTimeUsage= */ false);
+                        });
 
         onView(withId(R.id.all_loyalty_cards_item_title)).perform(click());
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
+        View bottomSheetParentView = sheet.bottomSheetElement.value();
         mRenderTestRule.render(
                 bottomSheetParentView, "touch_to_fill_loyalty_card_all_loyalty_cards_screen");
     }

@@ -12,9 +12,11 @@ import static org.chromium.ui.base.LocalizationUtils.setRtlForTesting;
 
 import static java.util.Collections.emptyList;
 
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Bitmap.Config;
 import android.graphics.Color;
+import android.view.View;
 
 import androidx.test.filters.LargeTest;
 
@@ -35,8 +37,8 @@ import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
+import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.components.payments.PaymentApp.PaymentEntityLogo;
 import org.chromium.ui.test.util.RenderTestRule;
 import org.chromium.ui.test.util.RenderTestRule.Component;
@@ -44,6 +46,7 @@ import org.chromium.ui.test.util.RenderTestRule.Component;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 @RunWith(ParameterizedRunner.class)
@@ -132,8 +135,10 @@ public class SecurePaymentConfirmationRenderTest {
         }
     }
 
-    private BottomSheetController mBottomSheetController;
+    private WebPageStation mPage;
+    private Configuration mOriginalConfiguration;
     private final boolean mInformOnly;
+    private final boolean mUseRtlLayout;
 
     public SecurePaymentConfirmationRenderTest(
             boolean darkModeEnabled,
@@ -141,8 +146,8 @@ public class SecurePaymentConfirmationRenderTest {
             boolean informOnly,
             String variantPrefix) {
         ChromeNightModeTestUtils.setUpNightModeForChromeActivity(darkModeEnabled);
-        setRtlForTesting(useRtlLayout);
         mInformOnly = informOnly;
+        mUseRtlLayout = useRtlLayout;
 
         mRenderTestRule.setNightModeEnabled(darkModeEnabled);
         mRenderTestRule.setVariantPrefix(variantPrefix);
@@ -150,17 +155,41 @@ public class SecurePaymentConfirmationRenderTest {
 
     @Before
     public void setUp() throws InterruptedException {
-        mActivityTestRule.startOnBlankPage();
+        setRtlForTesting(mUseRtlLayout);
+        mPage = mActivityTestRule.startOnBlankPage();
         mActivityTestRule.waitForActivityCompletelyLoaded();
-        mBottomSheetController =
-                mActivityTestRule
-                        .getActivity()
-                        .getRootUiCoordinatorForTesting()
-                        .getBottomSheetController();
+        if (mUseRtlLayout) {
+            runOnUiThreadBlocking(
+                    () -> {
+                        var activity = mPage.getActivity();
+                        mOriginalConfiguration =
+                                new Configuration(activity.getResources().getConfiguration());
+                        Configuration config = new Configuration(mOriginalConfiguration);
+                        config.setLayoutDirection(Locale.forLanguageTag("ar"));
+                        activity.getResources()
+                                .updateConfiguration(
+                                        config, activity.getResources().getDisplayMetrics());
+                        activity.getWindow()
+                                .getDecorView()
+                                .setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                    });
+        }
     }
 
     @After
     public void tearDown() {
+        if (mOriginalConfiguration != null) {
+            runOnUiThreadBlocking(
+                    () -> {
+                        var activity = mActivityTestRule.getActivity();
+                        activity.getResources()
+                                .updateConfiguration(
+                                        mOriginalConfiguration,
+                                        activity.getResources().getDisplayMetrics());
+                        mOriginalConfiguration = null;
+                    });
+        }
+        setRtlForTesting(false);
         try {
             finishActivity(mActivityTestRule.getActivity());
         } catch (Exception e) {
@@ -173,93 +202,90 @@ public class SecurePaymentConfirmationRenderTest {
     @LargeTest
     @Feature({"RenderTest"})
     public void testShow() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    createController(
-                                    /* showOptOut= */ false,
-                                    /* primaryLabelsOnly= */ false,
-                                    /* numberOfPaymentEntitiesLogos= */ 2)
-                            .show();
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            createController(
+                                            /* showOptOut= */ false,
+                                            /* primaryLabelsOnly= */ false,
+                                            /* numberOfPaymentEntitiesLogos= */ 2)
+                                    .show();
+                        });
 
-        mRenderTestRule.render(
-                mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet), "default");
+        mRenderTestRule.render(sheet.bottomSheetViewElement.value(), "default");
     }
 
     @Test
     @LargeTest
     @Feature({"RenderTest"})
     public void testShowOnePaymentEntityLogos() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    createController(
-                                    /* showOptOut= */ false,
-                                    /* primaryLabelsOnly= */ false,
-                                    /* numberOfPaymentEntitiesLogos= */ 1)
-                            .show();
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            createController(
+                                            /* showOptOut= */ false,
+                                            /* primaryLabelsOnly= */ false,
+                                            /* numberOfPaymentEntitiesLogos= */ 1)
+                                    .show();
+                        });
 
-        mRenderTestRule.render(
-                mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet),
-                "one_payment_entity_logo");
+        mRenderTestRule.render(sheet.bottomSheetViewElement.value(), "one_payment_entity_logo");
     }
 
     @Test
     @LargeTest
     @Feature({"RenderTest"})
     public void testShowZeroPaymentEntityLogos() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    createController(
-                                    /* showOptOut= */ false,
-                                    /* primaryLabelsOnly= */ false,
-                                    /* numberOfPaymentEntitiesLogos= */ 0)
-                            .show();
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            createController(
+                                            /* showOptOut= */ false,
+                                            /* primaryLabelsOnly= */ false,
+                                            /* numberOfPaymentEntitiesLogos= */ 0)
+                                    .show();
+                        });
 
-        mRenderTestRule.render(
-                mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet),
-                "zero_payment_entities_logos");
+        mRenderTestRule.render(sheet.bottomSheetViewElement.value(), "zero_payment_entities_logos");
     }
 
     @Test
     @LargeTest
     @Feature({"RenderTest"})
     public void testShowOptOut() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    createController(
-                                    /* showOptOut= */ true,
-                                    /* primaryLabelsOnly= */ false,
-                                    /* numberOfPaymentEntitiesLogos= */ 2)
-                            .show();
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            createController(
+                                            /* showOptOut= */ true,
+                                            /* primaryLabelsOnly= */ false,
+                                            /* numberOfPaymentEntitiesLogos= */ 2)
+                                    .show();
+                        });
 
-        mRenderTestRule.render(
-                mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet), "opt_out");
+        mRenderTestRule.render(sheet.bottomSheetViewElement.value(), "opt_out");
     }
 
     @Test
     @LargeTest
     @Feature({"RenderTest"})
     public void testShowInformOnlyPrimaryLabelsOnly() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    createController(
-                                    /* showOptOut= */ false,
-                                    /* primaryLabelsOnly= */ true,
-                                    /* numberOfPaymentEntitiesLogos= */ 2)
-                            .show();
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet =
+                openSheet(
+                        () -> {
+                            createController(
+                                            /* showOptOut= */ false,
+                                            /* primaryLabelsOnly= */ true,
+                                            /* numberOfPaymentEntitiesLogos= */ 2)
+                                    .show();
+                        });
 
-        mRenderTestRule.render(
-                mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet),
-                "primary_labels_only");
+        mRenderTestRule.render(sheet.bottomSheetViewElement.value(), "primary_labels_only");
+    }
+
+    /** Runs {@code trigger} on the UI thread and waits for the bottom sheet to settle open. */
+    private BottomSheetFacility<WebPageStation> openSheet(Runnable trigger) {
+        return mPage.runOnUiThreadTo(trigger).enterFacility(new BottomSheetFacility<>());
     }
 
     private SecurePaymentConfirmationController createController(
