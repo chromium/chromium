@@ -537,5 +537,29 @@ TEST(AutofillTypesMojomTraitsTest, EmailVerificationParamsRejectsOversized) {
   }
 }
 
+TEST(AutofillTypesMojomTraitsTest, FormFieldDataFillData) {
+  for (bool is_sensitive : {false, true}) {
+    FormFieldData::FillData original;
+    original.value = u"4111111111111111";
+    original.selected_option_text = u"05";
+    original.renderer_id = FieldRendererId(42);
+    original.host_form_id = FormRendererId(7);
+    original.is_autofilled = true;
+    original.force_override = true;
+    original.is_sensitive = is_sensitive;
+
+    FormFieldData::FillData copy;
+    EXPECT_TRUE(mojo::test::SerializeAndDeserialize<
+                autofill::mojom::FormFieldData_FillData>(original, copy));
+    EXPECT_EQ(copy.value, original.value);
+    EXPECT_EQ(copy.selected_option_text, original.selected_option_text);
+    EXPECT_EQ(copy.renderer_id, original.renderer_id);
+    EXPECT_EQ(copy.host_form_id, original.host_form_id);
+    EXPECT_EQ(copy.is_autofilled, original.is_autofilled);
+    EXPECT_EQ(copy.force_override, original.force_override);
+    EXPECT_EQ(copy.is_sensitive, original.is_sensitive);
+  }
+}
+
 }  // namespace
 }  // namespace autofill

@@ -348,5 +348,109 @@ TEST_F(AutofillDriverRouterTest, IsSafeToFill_TriggeredFromMainOrigin) {
                                      main_origin, trigger_origin));
 }
 
+TEST_F(AutofillDriverRouterTest, ApplyFormAction_SetsIsSensitive) {
+  FakeAutofillDriver& main_driver = CreateDriver(Origin(kMainUrl));
+  RegisterDriver(main_driver);
+
+  FormFieldData cc_field = CreateField(main_driver);
+  cc_field.set_renderer_id(FieldRendererId(1));
+  cc_field.set_value(u"4111111111111111");
+
+  FormFieldData empty_cvc_field = CreateField(main_driver);
+  empty_cvc_field.set_renderer_id(FieldRendererId(2));
+  empty_cvc_field.set_value(u"");
+
+  FormFieldData name_field = CreateField(main_driver);
+  name_field.set_renderer_id(FieldRendererId(3));
+  name_field.set_value(u"Jane Doe");
+
+  FormFieldData empty_select_with_stale_text = CreateField(main_driver);
+  empty_select_with_stale_text.set_renderer_id(FieldRendererId(4));
+  empty_select_with_stale_text.set_form_control_type(
+      FormControlType::kSelectOne);
+  empty_select_with_stale_text.set_value(u"");
+  empty_select_with_stale_text.set_selected_option_text(u"05");
+
+  FormData form;
+  form.set_host_frame(main_driver.GetFrameToken());
+  form.set_fields(
+      {cc_field, empty_cvc_field, name_field, empty_select_with_stale_text});
+  router().FormsSeen(
+      [](AutofillDriver&, std::vector<FormData>, std::vector<FormGlobalId>) {},
+      main_driver, {form}, {});
+
+  const url::Origin origin = Origin(kMainUrl);
+  const absl::flat_hash_map<FieldGlobalId, FieldType> field_type_map = {
+      {cc_field.global_id(), CREDIT_CARD_NUMBER},
+      {empty_cvc_field.global_id(), CREDIT_CARD_VERIFICATION_CODE},
+      {name_field.global_id(), NAME_FULL},
+      {empty_select_with_stale_text.global_id(), CREDIT_CARD_EXP_MONTH},
+  };
+
+  // Fill: non-empty sensitive field gets is_sensitive = true; empty sensitive
+  // field, empty select with stale selected_option_text, and non-sensitive
+  // field get is_sensitive = false.
+  std::vector<FormFieldData::FillData> captured_fields;
+  router().ApplyFormAction(
+      [&](AutofillDriver&, mojom::FormActionType, mojom::ActionPersistence,
+          const std::vector<FormFieldData::FillData>& fields, const FillId&,
+          bool) { captured_fields = fields; },
+      mojom::FormActionType::kFill, mojom::ActionPersistence::kFill,
+      form.fields(), FillId::Create(), /*supports_refill=*/false, origin,
+      origin, field_type_map);
+  ASSERT_EQ(captured_fields.size(), 4u);
+  EXPECT_TRUE(captured_fields[0].is_sensitive);
+  EXPECT_FALSE(captured_fields[1].is_sensitive);
+  EXPECT_FALSE(captured_fields[2].is_sensitive);
+  EXPECT_FALSE(captured_fields[3].is_sensitive);
+
+  // Preview: is_sensitive is always false.
+  captured_fields.clear();
+  router().ApplyFormAction(
+      [&](AutofillDriver&, mojom::FormActionType, mojom::ActionPersistence,
+          const std::vector<FormFieldData::FillData>& fields, const FillId&,
+          bool) { captured_fields = fields; },
+      mojom::FormActionType::kFill, mojom::ActionPersistence::kPreview,
+      form.fields(), FillId::Create(), /*supports_refill=*/false, origin,
+      origin, field_type_map);
+  ASSERT_EQ(captured_fields.size(), 4u);
+  EXPECT_FALSE(captured_fields[0].is_sensitive);
+  EXPECT_FALSE(captured_fields[1].is_sensitive);
+  EXPECT_FALSE(captured_fields[2].is_sensitive);
+  EXPECT_FALSE(captured_fields[3].is_sensitive);
+
+  // Undo with empty field_type_map does not crash and marks all fields
+  // non-sensitive.
+  captured_fields.clear();
+  router().ApplyFormAction(
+      [&](AutofillDriver&, mojom::FormActionType, mojom::ActionPersistence,
+          const std::vector<FormFieldData::FillData>& fields, const FillId&,
+          bool) { captured_fields = fields; },
+      mojom::FormActionType::kUndo, mojom::ActionPersistence::kFill,
+      form.fields(), FillId::Create(), /*supports_refill=*/false, origin,
+      url::Origin(), /*field_type_map=*/{});
+  ASSERT_EQ(captured_fields.size(), 4u);
+  EXPECT_FALSE(captured_fields[0].is_sensitive);
+  EXPECT_FALSE(captured_fields[1].is_sensitive);
+  EXPECT_FALSE(captured_fields[2].is_sensitive);
+  EXPECT_FALSE(captured_fields[3].is_sensitive);
+
+  // Undo restoring a previously autofilled credit card preserves sensitivity.
+  captured_fields.clear();
+  router().ApplyFormAction(
+      [&](AutofillDriver&, mojom::FormActionType, mojom::ActionPersistence,
+          const std::vector<FormFieldData::FillData>& fields, const FillId&,
+          bool) { captured_fields = fields; },
+      mojom::FormActionType::kUndo, mojom::ActionPersistence::kFill,
+      form.fields(), FillId::Create(), /*supports_refill=*/false, origin,
+      url::Origin(),
+      /*field_type_map=*/{{cc_field.global_id(), CREDIT_CARD_NUMBER}});
+  ASSERT_EQ(captured_fields.size(), 4u);
+  EXPECT_TRUE(captured_fields[0].is_sensitive);
+  EXPECT_FALSE(captured_fields[1].is_sensitive);
+  EXPECT_FALSE(captured_fields[2].is_sensitive);
+  EXPECT_FALSE(captured_fields[3].is_sensitive);
+}
+
 }  // namespace
 }  // namespace autofill

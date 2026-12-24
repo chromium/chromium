@@ -338,6 +338,7 @@ struct FormFieldData_FillData {
   FormRendererId host_form_id;
   bool is_autofilled;
   bool force_override;
+  bool is_sensitive;
 };
 
 // autofill::ButtonTitleInfo (components/autofill/core/common/form_data.h)

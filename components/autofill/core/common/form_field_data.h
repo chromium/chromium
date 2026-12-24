@@ -589,6 +589,10 @@ struct FormFieldData::FillData {
   // user modified.
   // TODO(crbug.com/40943206): Remove.
   bool force_override = false;
+
+  // Whether the filled value is sensitive (e.g., credit card, CVC, IBAN, OTP,
+  // or password) and should be redacted from agentic surfaces.
+  bool is_sensitive = false;
 };
 
 std::string_view FormControlTypeToString(FormControlType type);

@@ -1373,14 +1373,18 @@ void FillFormField(const FormFieldData::FillData& data,
           form_control.DynamicTo<WebSelectElement>()) {
     if (WebOptionElement new_option =
             FindOptionToSelect(select_element, data)) {
-      select_element.SetAutofillOption(&new_option, new_autofill_state);
+      select_element.SetAutofillOption(
+          &new_option, new_autofill_state,
+          blink::IsSensitiveAutofillValue(data.is_sensitive));
     } else {
-      select_element.SetAutofillValue(WebString::FromUtf16(data.value),
-                                      new_autofill_state);
+      select_element.SetAutofillValue(
+          WebString::FromUtf16(data.value), new_autofill_state,
+          blink::IsSensitiveAutofillValue(data.is_sensitive));
     }
   } else {
-    form_control.SetAutofillValue(WebString::FromUtf16(data.value),
-                                  new_autofill_state);
+    form_control.SetAutofillValue(
+        WebString::FromUtf16(data.value), new_autofill_state,
+        blink::IsSensitiveAutofillValue(data.is_sensitive));
   }
   // Changing the field's value might trigger JavaScript, which is capable
   // of destroying the frame.

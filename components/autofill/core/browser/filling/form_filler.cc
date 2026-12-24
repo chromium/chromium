@@ -918,6 +918,7 @@ void FormFiller::UndoAutofill(mojom::ActionPersistence action_persistence,
         cached_fields[field.global_id()]->filling_product() != filling_product;
   });
 
+  absl::flat_hash_map<FieldGlobalId, FieldType> field_type_map;
   for (FormFieldData& field : result_fields) {
     AutofillField& autofill_field =
         CHECK_DEREF(cached_fields[field.global_id()]);
@@ -934,6 +935,15 @@ void FormFiller::UndoAutofill(mojom::ActionPersistence action_persistence,
     // is able to fill them and update the background accordingly.
     field.set_is_autofilled_according_to_renderer(
         previous_state.is_autofilled_according_to_renderer);
+
+    // If Undo restores a previously autofilled sensitive value (including one
+    // the user partially edited, which cleared `is_autofilled` in Blink while
+    // keeping `sensitive_value_filled_` set), keep its type in `field_type_map`
+    // so the renderer preserves sensitivity tracking.
+    if (previous_state.autofilled_type.has_value() &&
+        !previous_state.value.empty()) {
+      field_type_map[field.global_id()] = *previous_state.autofilled_type;
+    }
 
     // Update the cached AutofillField in the browser if the operation isn't a
     // preview.
@@ -967,11 +977,13 @@ void FormFiller::UndoAutofill(mojom::ActionPersistence action_persistence,
   // Since Undo only affects fields that were already filled, and only sets
   // values to fields to something that already existed in it prior to the
   // filling, it is okay to bypass the filling security checks and hence passing
-  // dummy values for `triggered_origin` and `field_type_map`.
+  // a dummy `triggered_origin`. `field_type_map` carries the restored type of
+  // previously autofilled fields so sensitivity tracking is preserved or
+  // cleared accurately.
   manager_->driver().ApplyFormAction(
       mojom::FormActionType::kUndo, action_persistence, result_fields,
       FillId::Create(), /*supports_refill=*/false, url::Origin(),
-      /*field_type_map=*/{});
+      field_type_map);
 }
 
 void FormFiller::FillOrPreviewField(mojom::ActionPersistence action_persistence,

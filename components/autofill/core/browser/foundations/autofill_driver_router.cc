@@ -20,6 +20,7 @@
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/map_util.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
@@ -30,6 +31,7 @@
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/foundations/form_forest.h"
+#include "components/autofill/core/browser/integrators/actor/field_redaction.h"
 #include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/email_verification_params.h"
 #include "components/autofill/core/common/form_data_predictions.h"
@@ -572,11 +574,18 @@ base::flat_set<FieldGlobalId> AutofillDriverRouter::ApplyFormAction(
   for (FormData& renderer_form : renderer_forms) {
     if (auto* target = DriverOfFrame(renderer_form.host_frame())) {
       for (const FormFieldData& field : renderer_form.fields()) {
+        const FieldType* field_type =
+            base::FindOrNull(field_type_map, field.global_id());
         // Skip unsafe fields so that they do not get filled in the renderer.
         if (action_type == mojom::FormActionType::kUndo ||
-            IsSafeToFill(field, field_type_map.at(field.global_id()),
-                         main_origin, triggered_origin)) {
-          fields_of_driver[target].emplace_back(field);
+            IsSafeToFill(field, CHECK_DEREF(field_type), main_origin,
+                         triggered_origin)) {
+          FormFieldData::FillData fill_data(field);
+          fill_data.is_sensitive =
+              action_persistence == mojom::ActionPersistence::kFill &&
+              !field.value().empty() && field_type &&
+              ShouldRedactFilledValueForAgents(*field_type);
+          fields_of_driver[target].push_back(std::move(fill_data));
           safe_fields.push_back(field.global_id());
         }
       }

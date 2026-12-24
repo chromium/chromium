@@ -8386,5 +8386,76 @@ TEST_F(FormAutofillUtilsCrossDocumentTest, ApplyFieldsAction) {
   EXPECT_EQ(iframe_owned.Value().Utf16(), u"");
 }
 
+TEST_F(FormAutofillUtilsTest, ApplyFieldsActionSetsSensitiveValueFilled) {
+  LoadHTML(R"(
+    <form id="f">
+      <input id="cc" type="text">
+      <input id="name" type="text">
+      <textarea id="notes"></textarea>
+      <select id="exp_month">
+        <option value="">Month</option>
+        <option value="05">May</option>
+      </select>
+      <select id="exp_year">
+        <option value="">Year</option>
+        <option value="2030">2030</option>
+      </select>
+    </form>
+  )");
+
+  WebDocument doc = GetMainFrame()->GetDocument();
+  WebFormControlElement cc = GetFormControlElementById(doc, "cc");
+  WebFormControlElement name = GetFormControlElementById(doc, "name");
+  WebFormControlElement notes = GetFormControlElementById(doc, "notes");
+  WebFormControlElement exp_month = GetFormControlElementById(doc, "exp_month");
+  WebFormControlElement exp_year = GetFormControlElementById(doc, "exp_year");
+
+  auto make_fill = [](const WebFormControlElement& el, std::u16string value,
+                      bool is_sensitive,
+                      std::optional<std::u16string> option_text =
+                          std::nullopt) {
+    FormFieldData::FillData fill;
+    fill.renderer_id = GetFieldRendererId(el);
+    fill.value = std::move(value);
+    fill.selected_option_text = std::move(option_text);
+    fill.is_autofilled = true;
+    fill.is_sensitive = is_sensitive;
+    return fill;
+  };
+
+  form_util::ApplyFieldsAction(
+      doc,
+      {
+          make_fill(cc, u"4111111111111111", /*is_sensitive=*/true),
+          make_fill(name, u"Jane Doe", /*is_sensitive=*/false),
+          make_fill(notes, u"123", /*is_sensitive=*/true),
+          // Select filled via SetAutofillOption() (matching value/text):
+          make_fill(exp_month, u"05", /*is_sensitive=*/true, u"May"),
+          // Select filled via value match:
+          make_fill(exp_year, u"2030", /*is_sensitive=*/true),
+      },
+      mojom::FormActionType::kFill, mojom::ActionPersistence::kFill,
+      field_data_manager());
+
+  EXPECT_TRUE(cc.SensitiveValueFilled());
+  EXPECT_FALSE(name.SensitiveValueFilled());
+  EXPECT_TRUE(notes.SensitiveValueFilled());
+  EXPECT_TRUE(exp_month.SensitiveValueFilled());
+  EXPECT_TRUE(exp_year.SensitiveValueFilled());
+
+  // Undo with is_sensitive = false clears SensitiveValueFilled on <select> and
+  // empty text controls.
+  FormFieldData::FillData undo_cc = make_fill(cc, u"", /*is_sensitive=*/false);
+  undo_cc.is_autofilled = false;
+  FormFieldData::FillData undo_month =
+      make_fill(exp_month, u"", /*is_sensitive=*/false);
+  undo_month.is_autofilled = false;
+  form_util::ApplyFieldsAction(
+      doc, {undo_cc, undo_month}, mojom::FormActionType::kUndo,
+      mojom::ActionPersistence::kFill, field_data_manager());
+  EXPECT_FALSE(cc.SensitiveValueFilled());
+  EXPECT_FALSE(exp_month.SensitiveValueFilled());
+}
+
 }  // namespace
 }  // namespace autofill::form_util

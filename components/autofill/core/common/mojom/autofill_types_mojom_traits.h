@@ -358,6 +358,10 @@ struct StructTraits<autofill::mojom::FormFieldData_FillDataDataView,
   static bool force_override(const autofill::FormFieldData::FillData& r) {
     return r.force_override;
   }
+
+  static bool is_sensitive(const autofill::FormFieldData::FillData& r) {
+    return r.is_sensitive;
+  }
 };
 
 template <>

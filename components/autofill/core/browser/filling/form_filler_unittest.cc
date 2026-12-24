@@ -752,6 +752,97 @@ TEST_F(FormFillerTest,
                                    FillingProduct::kAddress, NAME_FULL);
 }
 
+TEST_F(FormFillerTest, UndoAutofill_PopulatesFieldTypeMapForRestoredFill) {
+  FormData form =
+      test::GetFormData({.fields = {{.role = CREDIT_CARD_NUMBER,
+                                     .autocomplete_attribute = "cc-number"}}});
+  FormsSeen({form});
+  const FieldGlobalId field_id = form.fields().front().global_id();
+  const CreditCard card1 = test::GetCreditCard();
+  const CreditCard card2 = test::GetCreditCard2();
+
+  // First credit card fill records initial non-autofilled state.
+  form = AutofillForm(form, form.fields().front(), &card1);
+  // Second credit card fill (swap) records the previous autofilled credit card
+  // state with autofilled_type = CREDIT_CARD_NUMBER.
+  form = AutofillForm(form, form.fields().front(), &card2);
+
+  // Undoing the swap restores card1, so field_type_map includes
+  // CREDIT_CARD_NUMBER.
+  absl::flat_hash_map<FieldGlobalId, FieldType> undo_swap_map;
+  EXPECT_CALL(autofill_driver(),
+              ApplyFormAction(mojom::FormActionType::kUndo,
+                              mojom::ActionPersistence::kFill, _, _, _, _, _))
+      .WillOnce(
+          [&](mojom::FormActionType, mojom::ActionPersistence,
+              base::span<const FormFieldData>, const FillId&, bool,
+              const url::Origin&,
+              const absl::flat_hash_map<FieldGlobalId, FieldType>& type_map) {
+            undo_swap_map = type_map;
+            return base::flat_set<FieldGlobalId>{field_id};
+          });
+  autofill_manager().UndoAutofill(mojom::ActionPersistence::kFill,
+                                  form.global_id(), field_id);
+  EXPECT_THAT(undo_swap_map, testing::ElementsAre(
+                                 testing::Pair(field_id, CREDIT_CARD_NUMBER)));
+
+  // Undoing the initial fill restores empty non-autofilled state, so
+  // field_type_map is empty.
+  absl::flat_hash_map<FieldGlobalId, FieldType> undo_initial_map;
+  EXPECT_CALL(autofill_driver(),
+              ApplyFormAction(mojom::FormActionType::kUndo,
+                              mojom::ActionPersistence::kFill, _, _, _, _, _))
+      .WillOnce(
+          [&](mojom::FormActionType, mojom::ActionPersistence,
+              base::span<const FormFieldData>, const FillId&, bool,
+              const url::Origin&,
+              const absl::flat_hash_map<FieldGlobalId, FieldType>& type_map) {
+            undo_initial_map = type_map;
+            return base::flat_set<FieldGlobalId>{field_id};
+          });
+  autofill_manager().UndoAutofill(mojom::ActionPersistence::kFill,
+                                  form.global_id(), field_id);
+  EXPECT_TRUE(undo_initial_map.empty());
+}
+
+TEST_F(FormFillerTest,
+       UndoAutofill_PopulatesFieldTypeMapForUserEditedSensitiveFill) {
+  FormData form =
+      test::GetFormData({.fields = {{.role = CREDIT_CARD_NUMBER,
+                                     .autocomplete_attribute = "cc-number"}}});
+  FormsSeen({form});
+  const FieldGlobalId field_id = form.fields().front().global_id();
+  const CreditCard card1 = test::GetCreditCard();
+  const CreditCard card2 = test::GetCreditCard2();
+
+  // Fill card1, then simulate a user edit (which clears `is_autofilled` in the
+  // renderer while leaving `autofilled_type` and a non-empty value).
+  form = AutofillForm(form, form.fields().front(), &card1);
+  test_api(form).field(0).set_is_autofilled_according_to_renderer(false);
+  test_api(form).field(0).set_value(u"4111111111111112");
+  test_api(*GetFormStructure(form)).UpdateFormData(form);
+
+  // Swap to card2, then Undo: restoring the user-edited card1 value must still
+  // populate CREDIT_CARD_NUMBER in `field_type_map`.
+  form = AutofillForm(form, form.fields().front(), &card2);
+  absl::flat_hash_map<FieldGlobalId, FieldType> undo_swap_map;
+  EXPECT_CALL(autofill_driver(),
+              ApplyFormAction(mojom::FormActionType::kUndo,
+                              mojom::ActionPersistence::kFill, _, _, _, _, _))
+      .WillOnce(
+          [&](mojom::FormActionType, mojom::ActionPersistence,
+              base::span<const FormFieldData>, const FillId&, bool,
+              const url::Origin&,
+              const absl::flat_hash_map<FieldGlobalId, FieldType>& type_map) {
+            undo_swap_map = type_map;
+            return base::flat_set<FieldGlobalId>{field_id};
+          });
+  autofill_manager().UndoAutofill(mojom::ActionPersistence::kFill,
+                                  form.global_id(), field_id);
+  EXPECT_THAT(undo_swap_map, testing::ElementsAre(
+                                 testing::Pair(field_id, CREDIT_CARD_NUMBER)));
+}
+
 // Tests that credit card form filling and previewing are blocked on an
 // insecure context unless triggered via DevTools, while non-sensitive forms
 // such as addresses can still fill.

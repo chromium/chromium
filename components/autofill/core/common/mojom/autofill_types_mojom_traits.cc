@@ -389,6 +389,7 @@ bool StructTraits<autofill::mojom::FormFieldData_FillDataDataView,
   }
   out->is_autofilled = data.is_autofilled();
   out->force_override = data.force_override();
+  out->is_sensitive = data.is_sensitive();
   return true;
 }
 
