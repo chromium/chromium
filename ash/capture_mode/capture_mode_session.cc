@@ -894,8 +894,7 @@ void CaptureModeSession::UpdateCursor(const gfx::Point& location_in_screen,
   // If the current mouse event is on an action button, show the hand mouse
   // cursor.
   const bool is_event_on_action_button =
-      action_container_widget_ &&
-      action_container_widget_->GetLayer()->GetTargetOpacity() &&
+      action_container_widget_ && action_container_widget_->IsVisible() &&
       action_container_widget_->GetWindowBoundsInScreen().Contains(
           location_in_screen);
   if (is_event_on_action_button) {

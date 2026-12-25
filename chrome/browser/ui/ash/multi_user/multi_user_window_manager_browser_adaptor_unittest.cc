@@ -76,6 +76,7 @@
 #include "ui/display/manager/display_manager.h"
 #include "ui/display/screen.h"
 #include "ui/display/test/display_manager_test_api.h"
+#include "ui/gfx/animation/animation_test_api.h"
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
 #include "ui/wm/core/window_modality_controller.h"
 #include "ui/wm/core/window_util.h"
@@ -1530,13 +1531,13 @@ TEST_F(MultiUserWindowManagerBrowserAdaptorTest, AnimationSteps) {
   SwitchActiveUser(kAccountIdB);
   EXPECT_EQ(kArrowBAccountIdString, GetWallpaperUserIdForTest());
   EXPECT_EQ("H[a], S[b], H[c]", GetStatus());
-  EXPECT_EQ(0.0f, window(0)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
   EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 
   AdvanceUserTransitionAnimation();
   EXPECT_EQ(kArrowBAccountIdString, GetWallpaperUserIdForTest());
   EXPECT_EQ("H[a], S[b], H[c]", GetStatus());
-  EXPECT_EQ(0.0f, window(0)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
   EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 
   // After the finalize the animation of the wallpaper should be finished.
@@ -1590,21 +1591,21 @@ TEST_F(MultiUserWindowManagerBrowserAdaptorTest,
   SwitchActiveUser(kAccountIdB);
   EXPECT_EQ("H[a], S[b], H[c]", GetStatus());
   EXPECT_EQ(kBAccountIdString, GetWallpaperUserIdForTest());
-  EXPECT_EQ(0.0f, window(0)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
   EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 
   // The next step will not change anything.
   AdvanceUserTransitionAnimation();
   EXPECT_EQ("H[a], S[b], H[c]", GetStatus());
   EXPECT_EQ(kBAccountIdString, GetWallpaperUserIdForTest());
-  EXPECT_EQ(0.0f, window(0)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
   EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 
   // The final step will also not have any visible impact.
   AdvanceUserTransitionAnimation();
   EXPECT_EQ("H[a], S[b], H[c]", GetStatus());
   EXPECT_EQ(kBAccountIdString, GetWallpaperUserIdForTest());
-  EXPECT_EQ(0.0f, window(0)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
   EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 }
 
@@ -1635,21 +1636,21 @@ TEST_F(MultiUserWindowManagerBrowserAdaptorTest,
   SwitchActiveUser(kAccountIdB);
   EXPECT_EQ("H[a], S[b], H[c]", GetStatus());
   EXPECT_EQ("", GetWallpaperUserIdForTest());
-  EXPECT_EQ(0.0f, window(0)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
   EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 
   // The next step will not change anything.
   AdvanceUserTransitionAnimation();
   EXPECT_EQ("H[a], S[b], H[c]", GetStatus());
   EXPECT_EQ("", GetWallpaperUserIdForTest());
-  EXPECT_EQ(0.0f, window(0)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
   EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 
   // The final step however will switch the background.
   AdvanceUserTransitionAnimation();
   EXPECT_EQ("H[a], S[b], H[c]", GetStatus());
   EXPECT_EQ(kBAccountIdString, GetWallpaperUserIdForTest());
-  EXPECT_EQ(0.0f, window(0)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
   EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 }
 
@@ -1681,21 +1682,21 @@ TEST_F(MultiUserWindowManagerBrowserAdaptorTest,
   SwitchActiveUser(kAccountIdB);
   EXPECT_EQ("H[a], S[b], H[c]", GetStatus());
   EXPECT_EQ(kBAccountIdString, GetWallpaperUserIdForTest());
-  EXPECT_EQ(0.0f, window(0)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
   EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 
   // The next step will not change anything.
   AdvanceUserTransitionAnimation();
   EXPECT_EQ("H[a], S[b], H[c]", GetStatus());
   EXPECT_EQ(kBAccountIdString, GetWallpaperUserIdForTest());
-  EXPECT_EQ(0.0f, window(0)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
   EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 
   // The final step however will hide the old window.
   AdvanceUserTransitionAnimation();
   EXPECT_EQ("H[a], S[b], H[c]", GetStatus());
   EXPECT_EQ(kBAccountIdString, GetWallpaperUserIdForTest());
-  EXPECT_EQ(0.0f, window(0)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
   EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 
   // Switching back will do the exact same thing.
@@ -1703,21 +1704,57 @@ TEST_F(MultiUserWindowManagerBrowserAdaptorTest,
   EXPECT_EQ("S[a], H[b], H[c]", GetStatus());
   EXPECT_EQ(kAAccountIdString, GetWallpaperUserIdForTest());
   EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
-  EXPECT_EQ(0.0f, window(1)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 
   // The next step will not change anything.
   AdvanceUserTransitionAnimation();
   EXPECT_EQ("S[a], H[b], H[c]", GetStatus());
   EXPECT_EQ(kAAccountIdString, GetWallpaperUserIdForTest());
   EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
-  EXPECT_EQ(0.0f, window(1)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
 
   // The final step is also not changing anything to the status.
   AdvanceUserTransitionAnimation();
   EXPECT_EQ("S[a], H[b], H[c]", GetStatus());
   EXPECT_EQ(kAAccountIdString, GetWallpaperUserIdForTest());
   EXPECT_EQ(1.0f, window(0)->layer()->GetTargetOpacity());
-  EXPECT_EQ(0.0f, window(1)->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window(1)->layer()->GetTargetOpacity());
+}
+
+// Regression test for crbug.com/369849261: switching away from a user whose
+// windows are hidden with animations enabled and switching back after reduced
+// motion is enabled must leave the user's windows visible and opaque.
+TEST_F(MultiUserWindowManagerBrowserAdaptorTest,
+       SwitchUsersWithMismatchedReducedMotion) {
+  AddLoggedInUsers({kAccountIdB, kAccountIdA});
+  SetUpForThisManyWindows(2);
+
+  MultiUserWindowManager::Get()->SetAnimationSpeedForTest(
+      MultiUserWindowManager::ANIMATION_SPEED_FAST);
+  multi_user_window_manager()->SetWindowOwner(window(0), kAccountIdA);
+  multi_user_window_manager()->SetWindowOwner(window(1), kAccountIdB);
+  ASSERT_EQ("S[a], H[b]", GetStatus());
+  ASSERT_EQ(1.0f, window(0)->layer()->opacity());
+
+  {
+    const auto reduced_motion_off =
+        gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(false);
+    SwitchActiveUser(kAccountIdB);
+    AdvanceUserTransitionAnimation();
+    AdvanceUserTransitionAnimation();
+    ASSERT_EQ("H[a], S[b]", GetStatus());
+  }
+
+  {
+    const auto reduced_motion_on =
+        gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(true);
+    SwitchActiveUser(kAccountIdA);
+    AdvanceUserTransitionAnimation();
+    AdvanceUserTransitionAnimation();
+    EXPECT_EQ("S[a], H[b]", GetStatus());
+    EXPECT_TRUE(window(0)->layer()->visible());
+    EXPECT_EQ(1.0f, window(0)->layer()->opacity());
+  }
 }
 
 // Test that showing a window for another user also switches the desktop.

@@ -1602,13 +1602,14 @@ TEST_F(SunfishTest, ShowSearchButtonOnRegionAdjusted) {
 
   // During the drag, the buttons are hidden.
   ASSERT_TRUE(session->is_drag_in_progress());
-  EXPECT_EQ(container_widget->GetLayer()->GetTargetOpacity(), 0.f);
+  EXPECT_FALSE(container_widget->IsVisible());
   EXPECT_EQ(session_test_api.GetActionButtons().size(), 0u);
 
   // Release the drag. Test the buttons are re-shown.
   event_generator->ReleaseLeftButton();
   WaitForCaptureModeWidgetsVisible();
   EXPECT_NE(controller->user_capture_region(), old_region);
+  EXPECT_TRUE(container_widget->IsVisible());
   EXPECT_EQ(container_widget->GetLayer()->GetTargetOpacity(), 1.f);
   ASSERT_EQ(session_test_api.GetActionButtons().size(), 1u);
   EXPECT_TRUE(session_test_api.GetActionButtons()[0]->GetVisible());
@@ -1619,13 +1620,14 @@ TEST_F(SunfishTest, ShowSearchButtonOnRegionAdjusted) {
   event_generator->PressLeftButton();
   event_generator->MoveMouseTo(gfx::Point(200, 200));
   ASSERT_TRUE(session->is_drag_in_progress());
-  EXPECT_EQ(container_widget->GetLayer()->GetTargetOpacity(), 0.f);
+  EXPECT_FALSE(container_widget->IsVisible());
   EXPECT_EQ(session_test_api.GetActionButtons().size(), 0u);
 
   // Release the drag. Test the buttons are re-shown.
   event_generator->ReleaseLeftButton();
   WaitForCaptureModeWidgetsVisible();
   EXPECT_NE(controller->user_capture_region(), old_region);
+  EXPECT_TRUE(container_widget->IsVisible());
   EXPECT_EQ(container_widget->GetLayer()->GetTargetOpacity(), 1.f);
   ASSERT_EQ(session_test_api.GetActionButtons().size(), 1u);
   EXPECT_TRUE(session_test_api.GetActionButtons()[0]->GetVisible());

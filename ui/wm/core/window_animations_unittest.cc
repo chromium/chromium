@@ -8,12 +8,16 @@
 #include <memory>
 
 #include "base/time/time.h"
+#include "ui/aura/client/aura_constants.h"
 #include "ui/aura/test/aura_test_base.h"
 #include "ui/aura/test/test_windows.h"
 #include "ui/aura/window.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_animator.h"
+#include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_container_element.h"
+#include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/transform.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/wm/core/transient_window_manager.h"
@@ -68,17 +72,15 @@ TEST_F(WindowAnimationsTest, LayerTargetVisibility) {
 }
 
 TEST_F(WindowAnimationsTest, LayerTargetVisibility_AnimateShow) {
-  // Tests if opacity and transform are reset when only show animation is
-  // enabled.  See also LayerTargetVisibility_AnimateHide.
-  // Since the window is not visible after Hide() is called, opacity and
-  // transform shouldn't matter in case of ANIMATE_SHOW, but we reset them
-  // to keep consistency.
+  // Tests that opacity is preserved at its target value and transform is reset
+  // when only show animation is enabled.
 
   std::unique_ptr<aura::Window> window =
       aura::test::CreateTestWindow({.bounds = {100, 100}, .window_id = 0});
   SetWindowVisibilityAnimationTransition(window.get(), ANIMATE_SHOW);
 
-  // Layer target visibility and opacity change according to Show/Hide.
+  // Layer target visibility changes according to Show/Hide while retaining
+  // full target opacity.
   window->Show();
   AnimateOnChildWindowVisibilityChanged(window.get(), true);
   EXPECT_TRUE(window->layer()->GetTargetVisibility());
@@ -87,7 +89,7 @@ TEST_F(WindowAnimationsTest, LayerTargetVisibility_AnimateShow) {
   window->Hide();
   AnimateOnChildWindowVisibilityChanged(window.get(), false);
   EXPECT_FALSE(window->layer()->GetTargetVisibility());
-  EXPECT_EQ(0, window->layer()->opacity());
+  EXPECT_EQ(1, window->layer()->opacity());
   EXPECT_EQ(gfx::Transform(), window->layer()->transform());
 
   window->Show();
@@ -97,16 +99,14 @@ TEST_F(WindowAnimationsTest, LayerTargetVisibility_AnimateShow) {
 }
 
 TEST_F(WindowAnimationsTest, LayerTargetVisibility_AnimateHide) {
-  // Tests if opacity and transform are reset when only hide animation is
-  // enabled.  Hide animation changes opacity and transform in addition to
-  // visibility, so we need to reset not only visibility but also opacity
-  // and transform to show the window.
+  // Tests that hiding with animation preserves pre-hide opacity and resets
+  // transform on the hidden window's recreated layer so showing without an
+  // animation keeps the window opaque and untransformed.
 
   std::unique_ptr<aura::Window> window =
       aura::test::CreateTestWindow({.bounds = {100, 100}, .window_id = 0});
   SetWindowVisibilityAnimationTransition(window.get(), ANIMATE_HIDE);
 
-  // Layer target visibility and opacity change according to Show/Hide.
   window->Show();
   AnimateOnChildWindowVisibilityChanged(window.get(), true);
   EXPECT_TRUE(window->layer()->GetTargetVisibility());
@@ -116,7 +116,8 @@ TEST_F(WindowAnimationsTest, LayerTargetVisibility_AnimateHide) {
   window->Hide();
   AnimateOnChildWindowVisibilityChanged(window.get(), false);
   EXPECT_FALSE(window->layer()->GetTargetVisibility());
-  EXPECT_EQ(0, window->layer()->opacity());
+  EXPECT_EQ(1, window->layer()->opacity());
+  EXPECT_EQ(gfx::Transform(), window->layer()->transform());
 
   window->Show();
   AnimateOnChildWindowVisibilityChanged(window.get(), true);
@@ -350,6 +351,190 @@ TEST_F(WindowAnimationsTest, RotateHideNoCrash) {
                                        base::Seconds(5));
   AnimateOnChildWindowVisibilityChanged(window.get(), false);
   animating_layer->GetAnimator()->StopAnimating();
+}
+
+// A hide animation animates the detached layer to opacity 0 while preserving
+// pre-hide opacity (including custom opacity) on the window's recreated layer.
+TEST_F(WindowAnimationsTest, HideAnimationPreservesOpacityOnRecreatedLayer) {
+  const gfx::AnimationTestApi::RenderModeResetter enable_rich_animations =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  gfx::ScopedAnimationDurationScaleMode scale_mode(
+      gfx::ScopedAnimationDurationScaleMode::FAST_DURATION);
+
+  std::unique_ptr<aura::Window> window =
+      aura::test::CreateTestWindow({.bounds = {100, 100}, .window_id = 0});
+  SetWindowVisibilityAnimationType(window.get(),
+                                   WINDOW_VISIBILITY_ANIMATION_TYPE_FADE);
+  window->layer()->SetOpacity(0.5f);
+  window->Show();
+
+  ui::Layer* animating_layer = window->layer();
+  window->Hide();
+  EXPECT_TRUE(AnimateOnChildWindowVisibilityChanged(window.get(), false));
+  EXPECT_NE(animating_layer, window->layer());
+  EXPECT_EQ(0.0f, animating_layer->GetTargetOpacity());
+  EXPECT_FALSE(window->layer()->visible());
+  EXPECT_EQ(0.5f, window->layer()->opacity());
+
+  animating_layer->GetAnimator()->StopAnimating();
+}
+
+// Showing a window after animations are disabled must keep its pre-hide
+// opacity instead of remaining transparent from an earlier animated hide.
+TEST_F(WindowAnimationsTest, ShowAfterHideWhenAnimationsDisabled) {
+  std::unique_ptr<aura::Window> window =
+      aura::test::CreateTestWindow({.bounds = {100, 100}, .window_id = 0});
+  SetWindowVisibilityAnimationType(window.get(),
+                                   WINDOW_VISIBILITY_ANIMATION_TYPE_FADE);
+  window->Show();
+  ASSERT_EQ(1.0f, window->layer()->opacity());
+
+  {
+    const gfx::AnimationTestApi::RenderModeResetter enable_rich_animations =
+        gfx::AnimationTestApi::SetRichAnimationRenderMode(
+            gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+    window->Hide();
+    EXPECT_TRUE(AnimateOnChildWindowVisibilityChanged(window.get(), false));
+    EXPECT_EQ(1.0f, window->layer()->opacity());
+  }
+
+  {
+    const gfx::AnimationTestApi::RenderModeResetter disable_rich_animations =
+        gfx::AnimationTestApi::SetRichAnimationRenderMode(
+            gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+    window->Show();
+    EXPECT_FALSE(AnimateOnChildWindowVisibilityChanged(window.get(), true));
+    EXPECT_EQ(1.0f, window->layer()->opacity());
+  }
+
+  // A window with custom opacity keeps its opacity across an animated hide and
+  // a disabled-animation show.
+  std::unique_ptr<aura::Window> custom_opacity_window =
+      aura::test::CreateTestWindow({.bounds = {100, 100}, .window_id = 1});
+  SetWindowVisibilityAnimationType(custom_opacity_window.get(),
+                                   WINDOW_VISIBILITY_ANIMATION_TYPE_FADE);
+  custom_opacity_window->layer()->SetOpacity(0.5f);
+  custom_opacity_window->Show();
+  {
+    const gfx::AnimationTestApi::RenderModeResetter enable_rich_animations =
+        gfx::AnimationTestApi::SetRichAnimationRenderMode(
+            gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+    custom_opacity_window->Hide();
+    EXPECT_TRUE(AnimateOnChildWindowVisibilityChanged(
+        custom_opacity_window.get(), false));
+    EXPECT_EQ(0.5f, custom_opacity_window->layer()->opacity());
+  }
+
+  custom_opacity_window->SetProperty(aura::client::kAnimationsDisabledKey,
+                                     true);
+  custom_opacity_window->Show();
+  EXPECT_FALSE(
+      AnimateOnChildWindowVisibilityChanged(custom_opacity_window.get(), true));
+  EXPECT_EQ(0.5f, custom_opacity_window->layer()->opacity());
+}
+
+// Interrupting an `ANIMATE_SHOW`-only animation with `Hide()` must settle on
+// target opacity and identity transform so a later disabled-animation show
+// leaves the window visible and opaque.
+TEST_F(WindowAnimationsTest, ShowOnlyTransitionPreservesOpacityWhenDisabled) {
+  std::unique_ptr<aura::Window> window =
+      aura::test::CreateTestWindow({.bounds = {100, 100}, .window_id = 0});
+  SetWindowVisibilityAnimationType(window.get(),
+                                   WINDOW_VISIBILITY_ANIMATION_TYPE_DROP);
+  SetWindowVisibilityAnimationTransition(window.get(), ANIMATE_SHOW);
+
+  {
+    const gfx::AnimationTestApi::RenderModeResetter enable_rich_animations =
+        gfx::AnimationTestApi::SetRichAnimationRenderMode(
+            gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+    gfx::ScopedAnimationDurationScaleMode scale_mode(
+        gfx::ScopedAnimationDurationScaleMode::FAST_DURATION);
+    window->Show();
+    EXPECT_TRUE(AnimateOnChildWindowVisibilityChanged(window.get(), true));
+    ASSERT_TRUE(window->layer()->GetAnimator()->is_animating());
+
+    window->Hide();
+    EXPECT_FALSE(AnimateOnChildWindowVisibilityChanged(window.get(), false));
+    EXPECT_EQ(1.0f, window->layer()->opacity());
+    EXPECT_TRUE(window->layer()->transform().IsIdentity());
+  }
+
+  const gfx::AnimationTestApi::RenderModeResetter disable_rich_animations =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  window->Show();
+  EXPECT_FALSE(AnimateOnChildWindowVisibilityChanged(window.get(), true));
+  EXPECT_EQ(1.0f, window->layer()->opacity());
+  EXPECT_TRUE(window->layer()->transform().IsIdentity());
+}
+
+// Both animated and immediate `WINDOW_VISIBILITY_ANIMATION_TYPE_ROTATE` hides
+// must preserve pre-hide opacity and identity transform on the hidden window.
+TEST_F(WindowAnimationsTest, RotateHidePreservesOpacityWhenDisabled) {
+  // Immediate rotate hide (skips `DetachAndRecreateLayers()`).
+  {
+    std::unique_ptr<aura::Window> window =
+        aura::test::CreateTestWindow({.bounds = {100, 100}, .window_id = 0});
+    SetWindowVisibilityAnimationType(window.get(),
+                                     WINDOW_VISIBILITY_ANIMATION_TYPE_ROTATE);
+    window->Show();
+    ASSERT_EQ(1.0f, window->layer()->opacity());
+
+    {
+      const gfx::AnimationTestApi::RenderModeResetter enable_rich_animations =
+          gfx::AnimationTestApi::SetRichAnimationRenderMode(
+              gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+      ui::Layer* original_layer = window->layer();
+      window->Hide();
+      EXPECT_TRUE(AnimateOnChildWindowVisibilityChanged(window.get(), false));
+      ASSERT_EQ(original_layer, window->layer());
+      EXPECT_EQ(1.0f, window->layer()->opacity());
+      EXPECT_TRUE(window->layer()->transform().IsIdentity());
+    }
+
+    const gfx::AnimationTestApi::RenderModeResetter disable_rich_animations =
+        gfx::AnimationTestApi::SetRichAnimationRenderMode(
+            gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+    window->Show();
+    EXPECT_FALSE(AnimateOnChildWindowVisibilityChanged(window.get(), true));
+    EXPECT_EQ(1.0f, window->layer()->opacity());
+    EXPECT_TRUE(window->layer()->transform().IsIdentity());
+  }
+
+  // Animated rotate hide (uses `RotateHidingWindowAnimationObserver`).
+  {
+    std::unique_ptr<aura::Window> window =
+        aura::test::CreateTestWindow({.bounds = {100, 100}, .window_id = 1});
+    SetWindowVisibilityAnimationType(window.get(),
+                                     WINDOW_VISIBILITY_ANIMATION_TYPE_ROTATE);
+    window->Show();
+    ASSERT_EQ(1.0f, window->layer()->opacity());
+
+    {
+      const gfx::AnimationTestApi::RenderModeResetter enable_rich_animations =
+          gfx::AnimationTestApi::SetRichAnimationRenderMode(
+              gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+      gfx::ScopedAnimationDurationScaleMode scale_mode(
+          gfx::ScopedAnimationDurationScaleMode::FAST_DURATION);
+      ui::Layer* animating_layer = window->layer();
+      window->Hide();
+      EXPECT_TRUE(AnimateOnChildWindowVisibilityChanged(window.get(), false));
+      ASSERT_NE(animating_layer, window->layer());
+      EXPECT_EQ(0.0f, animating_layer->GetTargetOpacity());
+      EXPECT_EQ(1.0f, window->layer()->opacity());
+      EXPECT_TRUE(window->layer()->transform().IsIdentity());
+      animating_layer->GetAnimator()->StopAnimating();
+    }
+
+    const gfx::AnimationTestApi::RenderModeResetter disable_rich_animations =
+        gfx::AnimationTestApi::SetRichAnimationRenderMode(
+            gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+    window->Show();
+    EXPECT_FALSE(AnimateOnChildWindowVisibilityChanged(window.get(), true));
+    EXPECT_EQ(1.0f, window->layer()->opacity());
+    EXPECT_TRUE(window->layer()->transform().IsIdentity());
+  }
 }
 
 }  // namespace wm

@@ -554,10 +554,15 @@ TEST_F(KeyboardControllerAnimationTest, ContainerAnimation) {
   EXPECT_TRUE(notified_is_visible());
 
   // Directly hide keyboard without delay.
-  float hide_start_opacity = layer->opacity();
+  ui::Layer* detached_layer = layer;
+  float hide_start_opacity = detached_layer->opacity();
   controller().HideKeyboardExplicitlyBySystem();
   EXPECT_FALSE(keyboard_window()->IsVisible());
   EXPECT_FALSE(keyboard_window()->layer()->visible());
+  // The hiding animation runs on the detached layer while the window gets a
+  // newly recreated hidden layer preserving its pre-hide opacity.
+  EXPECT_NE(detached_layer, keyboard_window()->layer());
+  EXPECT_GT(hide_start_opacity, detached_layer->GetTargetOpacity());
   layer = keyboard_window()->layer();
   // KeyboardController should notify the bounds of keyboard window to its
   // observers before hide animation starts.
@@ -565,11 +570,10 @@ TEST_F(KeyboardControllerAnimationTest, ContainerAnimation) {
   EXPECT_EQ(gfx::Rect(), notified_occluding_bounds());
   EXPECT_FALSE(notified_is_visible());
 
-  RunAnimationForLayer(layer);
+  RunAnimationForLayer(detached_layer);
   EXPECT_FALSE(keyboard_window()->IsVisible());
   EXPECT_FALSE(keyboard_window()->layer()->visible());
-  float hide_end_opacity = layer->opacity();
-  EXPECT_GT(hide_start_opacity, hide_end_opacity);
+  EXPECT_EQ(1.0f, layer->opacity());
   EXPECT_EQ(gfx::Rect(), notified_visible_bounds());
   EXPECT_EQ(gfx::Rect(), notified_occluding_bounds());
   EXPECT_FALSE(notified_is_visible());

@@ -174,9 +174,9 @@ TEST_F(PipControllerTest, TuckDimsWindow) {
   EXPECT_TRUE(test_api.dimmer()->window()->IsVisible());
   EXPECT_EQ(test_api.dimmer()->window()->layer()->opacity(), 1.f);
 
-  // Untuck the window and confirm that the dimmer's opacity is now 0.
+  // Untuck the window and confirm that the dimmer is hidden.
   controller->UntuckWindow();
-  EXPECT_EQ(test_api.dimmer()->window()->layer()->opacity(), 0.f);
+  EXPECT_FALSE(test_api.dimmer()->window()->IsVisible());
 }
 
 TEST_F(PipControllerTest, TuckHandleIsShownAtCorrectPosition) {

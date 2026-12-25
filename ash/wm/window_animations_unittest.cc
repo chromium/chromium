@@ -4,6 +4,7 @@
 
 #include "ash/wm/window_animations.h"
 
+#include <memory>
 #include <tuple>
 
 #include "ash/constants/ash_features.h"
@@ -36,10 +37,13 @@
 #include "ui/compositor/test/layer_animation_stopped_waiter.h"
 #include "ui/compositor/test/layer_animator_test_controller.h"
 #include "ui/compositor/test/test_utils.h"
+#include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/widget/unique_widget_ptr.h"
 #include "ui/views/widget/widget.h"
+#include "ui/wm/core/scoped_animation_disabler.h"
+#include "ui/wm/core/window_animations.h"
 #include "ui/wm/core/window_util.h"
 
 using aura::Window;
@@ -186,10 +190,13 @@ TEST_F(WindowAnimationsTest, HideShowBrightnessGrayscaleAnimation) {
   EXPECT_TRUE(window->layer()->visible());
 
   // Hiding.
+  ui::Layer* detached_layer = window->layer();
   wm::SetWindowVisibilityAnimationType(
       window.get(), WINDOW_VISIBILITY_ANIMATION_TYPE_BRIGHTNESS_GRAYSCALE);
   AnimateOnChildWindowVisibilityChanged(window.get(), false);
-  EXPECT_EQ(0.0f, window->layer()->GetTargetOpacity());
+  EXPECT_NE(detached_layer, window->layer());
+  EXPECT_EQ(0.0f, detached_layer->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window->layer()->GetTargetOpacity());
   EXPECT_FALSE(window->layer()->GetTargetVisibility());
   EXPECT_FALSE(window->layer()->visible());
 
@@ -1075,7 +1082,7 @@ TEST_F(WindowAnimationsTest, SlideOutAnimation) {
       window.get(), WINDOW_VISIBILITY_ANIMATION_TYPE_FADE_IN_SLIDE_OUT);
   AnimateOnChildWindowVisibilityChanged(window.get(), false);
 
-  EXPECT_EQ(0.0f, window->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window->layer()->GetTargetOpacity());
   EXPECT_FALSE(window->layer()->GetTargetVisibility());
   EXPECT_FALSE(window->layer()->visible());
   EXPECT_EQ(gfx::Rect(-150, 0, 100, 100), window->layer()->GetTargetBounds());
@@ -1120,7 +1127,7 @@ TEST_F(WindowAnimationsTest, SlideOutAnimationPlaysTwiceForPipWindow) {
   EXPECT_EQ(gfx::Rect(8, 8, 100, 100), window->layer()->GetTargetBounds());
 
   window->Hide();
-  EXPECT_EQ(0.0f, window->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window->layer()->GetTargetOpacity());
   EXPECT_FALSE(window->layer()->GetTargetVisibility());
   EXPECT_FALSE(window->layer()->visible());
   EXPECT_EQ(gfx::Rect(-142, 8, 100, 100), window->layer()->GetTargetBounds());
@@ -1132,7 +1139,7 @@ TEST_F(WindowAnimationsTest, SlideOutAnimationPlaysTwiceForPipWindow) {
   EXPECT_EQ(gfx::Rect(8, 8, 100, 100), window->layer()->GetTargetBounds());
 
   window->Hide();
-  EXPECT_EQ(0.0f, window->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window->layer()->GetTargetOpacity());
   EXPECT_FALSE(window->layer()->GetTargetVisibility());
   EXPECT_FALSE(window->layer()->visible());
   EXPECT_EQ(gfx::Rect(-142, 8, 100, 100), window->layer()->GetTargetBounds());
@@ -1157,7 +1164,7 @@ TEST_F(WindowAnimationsTest, ResetAnimationAfterDismissingArcPip) {
 
   // Ensure the window is slided out.
   WindowState::Get(window.get())->Minimize();
-  EXPECT_EQ(0.0f, window->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window->layer()->GetTargetOpacity());
   EXPECT_FALSE(window->layer()->GetTargetVisibility());
   EXPECT_FALSE(window->layer()->visible());
   EXPECT_EQ(gfx::Rect(-142, 8, 100, 100), window->layer()->GetTargetBounds());
@@ -1170,7 +1177,7 @@ TEST_F(WindowAnimationsTest, ResetAnimationAfterDismissingArcPip) {
 
   // Ensure the window is not slided out.
   window->Hide();
-  EXPECT_EQ(0.0f, window->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window->layer()->GetTargetOpacity());
   EXPECT_FALSE(window->layer()->GetTargetVisibility());
   EXPECT_FALSE(window->layer()->visible());
   EXPECT_EQ(gfx::Rect(0, 0, 800, 600 - ShelfConfig::Get()->shelf_size()),
@@ -1254,6 +1261,56 @@ TEST_F(WindowAnimationsTest, NoMinimizedShowAnimation) {
   // The window should have the same layer because layer animation will recreate
   // layer.
   EXPECT_EQ(layer, widget->GetNativeWindow()->layer());
+}
+
+// Regression test for crbug.com/369849261: hiding a window while animations are
+// enabled and showing it after reduced motion is enabled (e.g. switching back
+// to a user with Reduced Animations on) must keep full layer opacity.
+TEST_F(WindowAnimationsTest, ShowAfterFadeHideWithReducedMotion) {
+  std::unique_ptr<aura::Window> window(
+      CreateTestWindowInShell({.window_id = 0}));
+  ::wm::SetWindowVisibilityAnimationType(
+      window.get(), ::wm::WINDOW_VISIBILITY_ANIMATION_TYPE_FADE);
+  window->Show();
+  ASSERT_TRUE(window->layer()->visible());
+  ASSERT_EQ(1.0f, window->layer()->opacity());
+
+  {
+    const auto reduced_motion_off =
+        gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(false);
+    window->Hide();
+    ASSERT_FALSE(window->layer()->visible());
+    EXPECT_EQ(1.0f, window->layer()->opacity());
+  }
+
+  {
+    const auto reduced_motion_on =
+        gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(true);
+    window->Show();
+    EXPECT_TRUE(window->layer()->visible());
+    EXPECT_EQ(1.0f, window->layer()->opacity());
+  }
+}
+
+// Hiding a window with animation and later showing it while animations are
+// disabled via `ScopedAnimationDisabler` must keep full layer opacity.
+TEST_F(WindowAnimationsTest, ShowAfterHideWithScopedAnimationDisabler) {
+  std::unique_ptr<aura::Window> window(
+      CreateTestWindowInShell({.window_id = 0}));
+  ::wm::SetWindowVisibilityAnimationType(
+      window.get(), ::wm::WINDOW_VISIBILITY_ANIMATION_TYPE_FADE);
+  window->Show();
+  ASSERT_TRUE(window->layer()->visible());
+  ASSERT_EQ(1.0f, window->layer()->opacity());
+
+  window->Hide();
+  ASSERT_FALSE(window->layer()->visible());
+  EXPECT_EQ(1.0f, window->layer()->opacity());
+
+  ::wm::ScopedAnimationDisabler disabler(window.get());
+  window->Show();
+  EXPECT_TRUE(window->layer()->visible());
+  EXPECT_EQ(1.0f, window->layer()->opacity());
 }
 
 }  // namespace ash

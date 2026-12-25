@@ -472,14 +472,14 @@ TEST_P(OverviewSessionTest, ActivateMinimized) {
   WMEvent minimize_event(WM_EVENT_MINIMIZE);
   window_state->OnWMEvent(&minimize_event);
   EXPECT_FALSE(window->IsVisible());
-  EXPECT_EQ(0.f, window->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window->layer()->GetTargetOpacity());
   EXPECT_EQ(WindowStateType::kMinimized,
             WindowState::Get(window.get())->GetStateType());
 
   ToggleOverview();
 
   EXPECT_FALSE(window->IsVisible());
-  EXPECT_EQ(0.f, window->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window->layer()->GetTargetOpacity());
   EXPECT_EQ(WindowStateType::kMinimized, window_state->GetStateType());
   WindowPreviewView* preview_view =
       GetPreviewView(GetOverviewItemForWindow(window.get()));
@@ -3853,7 +3853,7 @@ TEST_P(OverviewSessionTest,
   WindowState::Get(window.get())->OnWMEvent(&minimize_event);
   ASSERT_TRUE(WindowState::Get(window.get())->IsMinimized());
   EXPECT_FALSE(window->IsVisible());
-  EXPECT_EQ(0.f, window->layer()->GetTargetOpacity());
+  EXPECT_EQ(1.0f, window->layer()->GetTargetOpacity());
 
   CrostiniWindowVisibilityObserver visibility_observer(window.get());
 

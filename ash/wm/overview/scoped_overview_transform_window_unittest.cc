@@ -278,7 +278,7 @@ TEST_F(ScopedOverviewTransformWindowTest, InvisibleTransients) {
   scoped_window.SetOpacity(0.5f);
   EXPECT_EQ(0.5f, window->layer()->opacity());
   EXPECT_EQ(0.5f, child->layer()->opacity());
-  EXPECT_EQ(0.f, child2->layer()->opacity());
+  EXPECT_EQ(1.0f, child2->layer()->opacity());
   EXPECT_TRUE(window->IsVisible());
   EXPECT_TRUE(child->IsVisible());
   EXPECT_FALSE(child2->IsVisible());

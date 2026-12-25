@@ -227,8 +227,9 @@ TEST_F(OverviewButtonTrayTest, PerformDoubleTapAction) {
   ASSERT_TRUE(!Shell::Get()->overview_controller()->InOverviewSession());
   ASSERT_TRUE(wm::IsActiveWindow(window1.get()));
   WindowState::Get(window2.get())->Minimize();
-  ASSERT_EQ(window2->layer()->GetTargetOpacity(), 0.0);
+  ASSERT_FALSE(window2->IsVisible());
   PerformDoubleTap();
+  EXPECT_TRUE(window2->IsVisible());
   EXPECT_EQ(window2->layer()->GetTargetOpacity(), 1.0);
   EXPECT_TRUE(wm::IsActiveWindow(window2.get()));
 

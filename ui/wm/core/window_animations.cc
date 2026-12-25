@@ -32,6 +32,7 @@
 #include "ui/compositor/scoped_layer_animation_settings.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/geometry/rect_conversions.h"
+#include "ui/gfx/geometry/transform.h"
 #include "ui/gfx/geometry/transform_util.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/geometry/vector3d_f.h"
@@ -61,8 +62,9 @@ DEFINE_OWNED_UI_CLASS_PROPERTY_KEY(wm::WindowVisibilityAnimationCallback,
 // The subclass will determine when the animation is completed.
 class HidingWindowAnimationObserverBase : public aura::WindowObserver {
  public:
-  explicit HidingWindowAnimationObserverBase(aura::Window* window)
-      : window_(window) {
+  HidingWindowAnimationObserverBase(aura::Window* window,
+                                    float original_opacity)
+      : window_(window), original_opacity_(original_opacity) {
     window_->SetProperty(
         kWindowHidingAnimationCountKey,
         window_->GetProperty(kWindowHidingAnimationCountKey) + 1);
@@ -120,11 +122,12 @@ class HidingWindowAnimationObserverBase : public aura::WindowObserver {
             layer_owner_->root(), topmost_transient_child->layer());
       }
     }
-    // Reset the transform for the |window_|. Because the animation may have
-    // changed the transform, when recreating the layers we need to reset the
-    // transform otherwise the recreated layer has the transform installed
-    // for the animation.
+    // Reset the transform and restore pre-hide opacity for `window_`. Because
+    // `RecreateLayers()` clones the hiding animation's target properties onto
+    // the new layer, leaving them installed would leave the hidden window
+    // transformed or transparent if it is later shown without an animation.
     window_->layer()->SetTransform(gfx::Transform());
+    window_->layer()->SetOpacity(original_opacity_);
   }
 
  protected:
@@ -151,6 +154,9 @@ class HidingWindowAnimationObserverBase : public aura::WindowObserver {
   }
 
   raw_ptr<aura::Window> window_;
+
+  // The target opacity of `window_->layer()` prior to the hiding animation.
+  const float original_opacity_;
 
   // The owner of detached layers.
   std::unique_ptr<ui::LayerTreeOwner> layer_owner_;
@@ -432,8 +438,9 @@ class RotateHidingWindowAnimationObserver
     : public HidingWindowAnimationObserverBase,
       public ui::LayerAnimationObserver {
  public:
-  explicit RotateHidingWindowAnimationObserver(aura::Window* window)
-      : HidingWindowAnimationObserverBase(window) {}
+  RotateHidingWindowAnimationObserver(aura::Window* window,
+                                      float original_opacity)
+      : HidingWindowAnimationObserverBase(window, original_opacity) {}
 
   RotateHidingWindowAnimationObserver(
       const RotateHidingWindowAnimationObserver&) = delete;
@@ -460,6 +467,7 @@ class RotateHidingWindowAnimationObserver
 };
 
 void AddLayerAnimationsForRotate(aura::Window* window, bool show) {
+  const float original_opacity = window->layer()->GetTargetOpacity();
   if (show)
     window->layer()->SetOpacity(kWindowAnimation_HideOpacity);
 
@@ -520,12 +528,20 @@ void AddLayerAnimationsForRotate(aura::Window* window, bool show) {
   // deleted.
   last_sequence = nullptr;
 
-  if (!show && weak_last_sequence) {
-    // RotateHidingWindowAnimationObserver deletes itself when no longer
-    // needed.
-    auto* observer = new RotateHidingWindowAnimationObserver(window);
-    observer->SetLastSequence(weak_last_sequence.get());
-    observer->DetachAndRecreateLayers();
+  if (!show) {
+    if (weak_last_sequence) {
+      // `RotateHidingWindowAnimationObserver` deletes itself when no longer
+      // needed.
+      auto* observer =
+          new RotateHidingWindowAnimationObserver(window, original_opacity);
+      observer->SetLastSequence(weak_last_sequence.get());
+      observer->DetachAndRecreateLayers();
+    } else {
+      // Immediate hide skips `DetachAndRecreateLayers()`, so reset the
+      // animation transform and restore pre-hide opacity on `window`.
+      window->layer()->SetTransform(gfx::Transform());
+      window->layer()->SetOpacity(original_opacity);
+    }
   }
 
   window->layer()->SetVisible(show);
@@ -577,9 +593,10 @@ bool AnimateShowWindow(aura::Window* window) {
 bool AnimateHideWindow(aura::Window* window) {
   if (!HasWindowVisibilityAnimationTransition(window, ANIMATE_HIDE)) {
     if (HasWindowVisibilityAnimationTransition(window, ANIMATE_SHOW)) {
-      // Since show animation may have changed opacity and transform,
-      // reset them, though the change should be hidden.
-      window->layer()->SetOpacity(kWindowAnimation_HideOpacity);
+      // Since a show animation may still be in progress, jump to its target
+      // opacity and reset transform rather than leaving the hidden layer
+      // transparent if it is later shown without an animation.
+      window->layer()->SetOpacity(window->layer()->GetTargetOpacity());
       window->layer()->SetTransform(gfx::Transform());
     }
     return false;
@@ -617,7 +634,8 @@ bool AnimateHideWindow(aura::Window* window) {
 ImplicitHidingWindowAnimationObserver::ImplicitHidingWindowAnimationObserver(
     aura::Window* window,
     ui::ScopedLayerAnimationSettings* settings)
-    : HidingWindowAnimationObserverBase(window) {
+    : HidingWindowAnimationObserverBase(window,
+                                        window->layer()->GetTargetOpacity()) {
   settings->AddObserver(this);
 }
 
