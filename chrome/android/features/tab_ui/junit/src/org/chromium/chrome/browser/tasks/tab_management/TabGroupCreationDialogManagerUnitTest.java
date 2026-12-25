@@ -20,10 +20,10 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
@@ -35,10 +35,10 @@ import org.chromium.ui.modaldialog.ModalDialogProperties;
 public class TabGroupCreationDialogManagerUnitTest {
     private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ModalDialogManager mModalDialogManager;
-    @Mock private Profile mProfile;
     @Mock private TabModel mTabModel;
     @Mock private TabGroupVisualDataDialogManager mTabGroupVisualDataDialogManager;
     @Mock private Runnable mOnTabGroupCreation;
@@ -52,7 +52,6 @@ public class TabGroupCreationDialogManagerUnitTest {
                 new TabGroupCreationDialogManager(
                         activity, mModalDialogManager, mOnTabGroupCreation);
 
-        when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
     }
 
