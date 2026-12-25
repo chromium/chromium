@@ -582,7 +582,9 @@ void TouchDispositionGestureFilter::EndScrollIfNecessary(
   }
 
   SendGesture(gesture, packet_being_sent);
-  CHECK(!needs_scroll_ending_event_, base::NotFatalUntil::M163);
+  // TODO(crbug.com/598398633): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!needs_scroll_ending_event_);
 }
 
 void TouchDispositionGestureFilter::PopGestureSequence() {
