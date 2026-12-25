@@ -418,6 +418,38 @@ class HistoryClustersServiceTest : public testing::Test {
   int64_t next_navigation_id_ = 0;
 };
 
+// The HistoryClustersVisible policy-to-pref mapping is covered by
+// components/policy/test/data/pref_mapping/HistoryClustersVisible.json.
+TEST_F(HistoryClustersServiceTest, VisibilityFollowsManagedPref) {
+  // Visible by default.
+  EXPECT_TRUE(pref_service_->GetBoolean(prefs::kVisible));
+  EXPECT_FALSE(pref_service_->IsManagedPreference(prefs::kVisible));
+  EXPECT_TRUE(history_clusters_service_->IsJourneysEnabledAndVisible());
+
+  // A user-set (unmanaged) pref does not hide Journeys. The user pref is
+  // left `false` for the remainder of the test so the RemoveManagedPref
+  // check below also covers that an unmanaged `false` user value no longer
+  // hides Journeys.
+  pref_service_->SetBoolean(prefs::kVisible, false);
+  EXPECT_TRUE(history_clusters_service_->IsJourneysEnabledAndVisible());
+
+  // A managed false pref hides Journeys.
+  pref_service_->SetManagedPref(prefs::kVisible, base::Value(false));
+  EXPECT_TRUE(pref_service_->IsManagedPreference(prefs::kVisible));
+  EXPECT_FALSE(history_clusters_service_->IsJourneysEnabledAndVisible());
+
+  // A managed true pref shows Journeys.
+  pref_service_->SetManagedPref(prefs::kVisible, base::Value(true));
+  EXPECT_TRUE(history_clusters_service_->IsJourneysEnabledAndVisible());
+
+  // Removing the policy restores visibility even though the user pref is
+  // still `false`.
+  pref_service_->RemoveManagedPref(prefs::kVisible);
+  EXPECT_FALSE(pref_service_->IsManagedPreference(prefs::kVisible));
+  EXPECT_FALSE(pref_service_->GetBoolean(prefs::kVisible));
+  EXPECT_TRUE(history_clusters_service_->IsJourneysEnabledAndVisible());
+}
+
 TEST_F(HistoryClustersServiceTest, HardCapOnVisitsFetchedFromHistory) {
   Config config;
   config.is_journeys_enabled_no_locale_check = true;

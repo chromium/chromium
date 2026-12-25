@@ -749,7 +749,6 @@ source_set("browser_tests") {
       "test/content_settings_policy_browsertest.cc",
       "test/default_notifications_setting_browsertest.cc",
       "test/default_search_provider_policy_browsertest.cc",
-      "test/history_clusters_policy_browsertest.cc",
       "test/incognito_mode_url_blocklist_policy_browsertest.cc",
       "test/jit_policy_browsertest.cc",
       "test/platform_management_service_browsertest.cc",
