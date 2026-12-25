@@ -77,6 +77,30 @@ namespace internal {
 
 #if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 constinit std::atomic<bool> g_mte_enabled{false};
+
+#if PA_BUILDFLAG(IS_APPLE)
+constinit std::atomic<size_t> g_dc_gva_block_size{0};
+
+void InitializeDcGvaBlockSize() noexcept {
+  if (g_dc_gva_block_size.load(std::memory_order_relaxed) != 0) {
+    return;
+  }
+  if (!internal::base::CPU::GetInstanceNoAllocation().has_mte()) {
+    return;
+  }
+  uint64_t dczid = 0;
+  asm volatile("mrs %0, dczid_el0" : "=r"(dczid));
+  // Bit 4 (DZP) == 0 permits EL0 execution of DC ZVA / DC GVA / DC GZVA.
+  // Bits [3:0] (BS) encode block size as 4 << BS bytes (typically 64 bytes).
+  // Require at least 64 bytes (shift >= 4) since ST2G already covers 32 bytes.
+  if ((dczid & (uint64_t{1} << 4)) == 0) {
+    const size_t shift = static_cast<size_t>(dczid & 0xfu);
+    if (shift >= 4 && shift <= 9) {
+      g_dc_gva_block_size.store(size_t{4} << shift, std::memory_order_relaxed);
+    }
+  }
+}
+#endif  // PA_BUILDFLAG(IS_APPLE)
 #endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
 
 #if PA_BUILDFLAG(IS_ANDROID)

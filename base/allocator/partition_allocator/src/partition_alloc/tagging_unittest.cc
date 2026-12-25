@@ -93,6 +93,85 @@ TEST(PartitionAllocMemoryTaggingTest,
   FreePages(buffer, PageAllocationGranularity());
 }
 
+TEST(PartitionAllocMemoryTaggingTest,
+     AssignTagToMemoryRangeBulkAllSizesAndAlignments) {
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+  if (!base::CPU::GetInstanceNoAllocation().has_mte()) {
+    GTEST_SKIP() << "Requires hardware MTE";
+  }
+  const size_t page_size = PageAllocationGranularity();
+  uintptr_t buffer =
+      AllocPages(page_size, page_size,
+                 PageAccessibilityConfiguration(
+                     PageAccessibilityConfiguration::kReadWriteTagged),
+                 PageTag::kChromium);
+  ASSERT_TRUE(buffer);
+
+  ScopedEnableMemoryTaggingForTesting enable_mte(true);
+#if PA_BUILDFLAG(IS_APPLE)
+  const size_t saved_dc_gva =
+      g_dc_gva_block_size.load(std::memory_order_relaxed);
+  const size_t kDcGvaModes[] = {saved_dc_gva, size_t{0}};
+#else
+  const size_t kDcGvaModes[] = {size_t{0}};
+#endif
+  constexpr size_t kOffsets[] = {16, 32, 48, 64};
+  constexpr size_t kSizes[] = {16,  32,  48,  64,  80,  96,
+                               112, 128, 144, 192, 256, 1024};
+
+  for (const size_t dc_gva_mode : kDcGvaModes) {
+#if PA_BUILDFLAG(IS_APPLE)
+    g_dc_gva_block_size.store(dc_gva_mode, std::memory_order_relaxed);
+#endif
+    for (const size_t offset : kOffsets) {
+      for (const size_t size : kSizes) {
+        // Pre-fill `[buffer, buffer + offset + size + 16)` with sentinel tag 3.
+        const size_t guard_total = offset + size + kMemTagGranuleSize;
+        const auto base_untagged =
+            tagging::UntaggedAddr::FromUntaggedValue(buffer);
+        ASSERT_TRUE(
+            tagging::AssignTagToMemoryRange(base_untagged, guard_total, 3u));
+
+        // Retag only `[buffer + offset, buffer + offset + size)` to tag 5.
+        const auto target_untagged =
+            tagging::UntaggedAddr::FromUntaggedValue(buffer + offset);
+        void* tagged =
+            tagging::AssignTagToMemoryRange(target_untagged, size, 5u);
+        EXPECT_EQ(tagging::ExtractTag(tagged), 5u);
+
+        // Guard granule immediately before must still carry tag 3.
+        const auto before_untagged = tagging::UntaggedAddr::FromUntaggedValue(
+            buffer + offset - kMemTagGranuleSize);
+        EXPECT_EQ(tagging::ExtractTag(before_untagged.LoadTagFromMemory()), 3u)
+            << "dc_gva=" << dc_gva_mode << " offset=" << offset
+            << " size=" << size;
+
+        // Every granule inside `[offset, offset + size)` must carry tag 5.
+        for (size_t i = 0; i < size; i += kMemTagGranuleSize) {
+          const auto g =
+              tagging::UntaggedAddr::FromUntaggedValue(buffer + offset + i);
+          EXPECT_EQ(tagging::ExtractTag(g.LoadTagFromMemory()), 5u)
+              << "dc_gva=" << dc_gva_mode << " offset=" << offset
+              << " size=" << size << " i=" << i;
+        }
+
+        // Guard granule immediately after must still carry tag 3.
+        const auto after_untagged =
+            tagging::UntaggedAddr::FromUntaggedValue(buffer + offset + size);
+        EXPECT_EQ(tagging::ExtractTag(after_untagged.LoadTagFromMemory()), 3u)
+            << "dc_gva=" << dc_gva_mode << " offset=" << offset
+            << " size=" << size;
+      }
+    }
+  }
+
+#if PA_BUILDFLAG(IS_APPLE)
+  g_dc_gva_block_size.store(saved_dc_gva, std::memory_order_relaxed);
+#endif
+  FreePages(buffer, page_size);
+#endif
+}
+
 TEST(PartitionAllocMemoryTaggingTest, ShouldTagSlotsOfSizeChecks) {
 #if !PA_BUILDFLAG(MEMORY_TOOL_REPLACES_ALLOCATOR)
   PartitionOptions opts;

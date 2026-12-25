@@ -14,6 +14,7 @@
 
 #include "partition_alloc/build_config.h"
 #include "partition_alloc/buildflags.h"
+#include "partition_alloc/partition_alloc_base/bits.h"
 #include "partition_alloc/partition_alloc_base/compiler_specific.h"
 #include "partition_alloc/partition_alloc_base/component_export.h"
 #include "partition_alloc/partition_alloc_check.h"
@@ -52,11 +53,31 @@ namespace internal {
 PA_COMPONENT_EXPORT(PARTITION_ALLOC)
 extern std::atomic<bool> g_mte_enabled;
 
+#if PA_BUILDFLAG(IS_APPLE)
+// Cached `DC GVA` block size in bytes (from `DCZID_EL0`, at least 64 bytes), or
+// 0 when `DC GVA` is prohibited at EL0 or not yet initialized.
+//
+// Currently restricted to Apple platforms: on Pixel 8/9 Cortex cores (X3/X4,
+// A715/A720, A510/A520), `DC GVA` has significantly lower tagging throughput
+// than `ST2G` (arXiv:2601.11786, Figure 8).
+PA_COMPONENT_EXPORT(PARTITION_ALLOC)
+extern std::atomic<size_t> g_dc_gva_block_size;
+
+PA_ALWAYS_INLINE size_t GetDcGvaBlockSize() noexcept {
+  return g_dc_gva_block_size.load(std::memory_order_relaxed);
+}
+
+PA_COMPONENT_EXPORT(PARTITION_ALLOC) void InitializeDcGvaBlockSize() noexcept;
+#endif  // PA_BUILDFLAG(IS_APPLE)
+
 PA_ALWAYS_INLINE bool IsMemoryTaggingEnabled() noexcept {
   return g_mte_enabled.load(std::memory_order_relaxed);
 }
 
 PA_ALWAYS_INLINE void EnableMemoryTagging() noexcept {
+#if PA_BUILDFLAG(IS_APPLE)
+  InitializeDcGvaBlockSize();
+#endif
   g_mte_enabled.store(true, std::memory_order_relaxed);
 }
 
@@ -65,7 +86,13 @@ PA_ALWAYS_INLINE void EnableMemoryTagging() noexcept {
 class ScopedEnableMemoryTaggingForTesting {
  public:
   explicit ScopedEnableMemoryTaggingForTesting(bool enabled) noexcept
-      : previous_(g_mte_enabled.exchange(enabled, std::memory_order_relaxed)) {}
+      : previous_(g_mte_enabled.exchange(enabled, std::memory_order_relaxed)) {
+#if PA_BUILDFLAG(IS_APPLE)
+    if (enabled) {
+      InitializeDcGvaBlockSize();
+    }
+#endif
+  }
   ~ScopedEnableMemoryTaggingForTesting() {
     g_mte_enabled.store(previous_, std::memory_order_relaxed);
   }
@@ -248,9 +275,87 @@ ChooseRandomTag(TagExclusionMask exclusion = TagExclusionMask::Empty()) {
 #endif
 }
 
+#if PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+// Writes the logical tag in `tagged_addr` to MTE tag RAM across
+// `[tagged_addr, tagged_addr + size)` using `DC GVA` (on Apple platforms, when
+// permitted by `DCZID_EL0`), `ST2G` (32-byte granule pair), and `STG` (16-byte
+// single granule).
+PA_ALWAYS_INLINE void SetMemoryTagRange(uintptr_t tagged_addr, size_t size) {
+  uintptr_t cur = tagged_addr;
+  const uintptr_t end = tagged_addr + size;
+
+#if PA_BUILDFLAG(IS_APPLE)
+  // Check the minimum cached block size (64 B) before loading the global so
+  // 16/32/48-byte slots skip the load.
+  if (size >= 64) {
+    const size_t dc_gva_block =
+        ::partition_alloc::internal::GetDcGvaBlockSize();
+    if (dc_gva_block != 0 && size >= dc_gva_block) {
+      // Align `cur` up to `dc_gva_block` using `ST2G` / `STG`.
+      const uintptr_t aligned_start =
+          ::partition_alloc::internal::base::bits::AlignUp<uintptr_t>(
+              cur, dc_gva_block);
+      if (aligned_start + dc_gva_block <= end) {
+        while (cur + 2 * kMemTagGranuleSize <= aligned_start) {
+          asm volatile(
+              ".arch_extension memtag\n"
+              "st2g %0, [%0]"
+              :
+              : "r"(cur)
+              : "memory");
+          cur += 2 * kMemTagGranuleSize;
+        }
+        if (cur < aligned_start) {
+          asm volatile(
+              ".arch_extension memtag\n"
+              "stg %0, [%0]"
+              :
+              : "r"(cur)
+              : "memory");
+          cur += kMemTagGranuleSize;
+        }
+
+        // Bulk-tag full `dc_gva_block`-aligned interior blocks via `DC GVA`.
+        while (cur + dc_gva_block <= end) {
+          asm volatile(
+              ".arch_extension memtag\n"
+              "dc gva, %0"
+              :
+              : "r"(cur)
+              : "memory");
+          cur += dc_gva_block;
+        }
+      }
+    }
+  }
+#endif  // PA_BUILDFLAG(IS_APPLE)
+
+  // Tag remaining 32-byte pairs via `ST2G`.
+  while (cur + 2 * kMemTagGranuleSize <= end) {
+    asm volatile(
+        ".arch_extension memtag\n"
+        "st2g %0, [%0]"
+        :
+        : "r"(cur)
+        : "memory");
+    cur += 2 * kMemTagGranuleSize;
+  }
+
+  // Tag any trailing 16-byte granule via `STG`.
+  if (cur < end) {
+    asm volatile(
+        ".arch_extension memtag\n"
+        "stg %0, [%0]"
+        :
+        : "r"(cur)
+        : "memory");
+  }
+}
+#endif  // PA_BUILDFLAG(HAS_MEMORY_TAGGING)
+
 // Writes `tag` into MTE tag RAM for every 16-byte granule in `[addr, addr +
-// size)` (`STG` on MTE hardware) and returns a pointer carrying `tag` (or
-// untagged when MTE is unavailable).
+// size)` (`DC GVA` / `ST2G` / `STG` on MTE hardware) and returns a pointer
+// carrying `tag` (or untagged when MTE is unavailable).
 [[nodiscard]] PA_ALWAYS_INLINE void* AssignTagToMemoryRange(UntaggedAddr addr,
                                                             size_t size,
                                                             uint8_t tag) {
@@ -264,15 +369,7 @@ ChooseRandomTag(TagExclusionMask exclusion = TagExclusionMask::Empty()) {
   PA_CHECK((tag & ~kMteTagValueMask) == 0);
   const uintptr_t tagged_addr = static_cast<uintptr_t>(MteTagSpec::Attach(
       addr.value(), static_cast<uint8_t>(tag & kMteTagValueMask)));
-  for (size_t i = 0; i < size; i += kMemTagGranuleSize) {
-    uintptr_t granule = tagged_addr + i;
-    asm volatile(
-        ".arch_extension memtag\n"
-        "stg %0, [%0]"
-        :
-        : "r"(granule)
-        : "memory");
-  }
+  SetMemoryTagRange(tagged_addr, size);
   return reinterpret_cast<void*>(tagged_addr);
 #else
 #if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
@@ -285,8 +382,8 @@ ChooseRandomTag(TagExclusionMask exclusion = TagExclusionMask::Empty()) {
 
 // Randomly selects a non-zero MTE tag (excluding tag 0 and any tags in
 // `exclusion`), writes it into MTE tag RAM for every 16-byte granule in
-// `[addr, addr + size)` (`IRG` + `STG`), and returns a pointer carrying the
-// newly assigned tag.
+// `[addr, addr + size)` (`IRG` + `DC GVA` / `ST2G` / `STG`), and returns a
+// pointer carrying the newly assigned tag.
 [[nodiscard]] PA_ALWAYS_INLINE void* AssignRandomTagToMemoryRange(
     UntaggedAddr addr,
     size_t size,
@@ -298,8 +395,7 @@ ChooseRandomTag(TagExclusionMask exclusion = TagExclusionMask::Empty()) {
   }
   // Randomly tag a region (MTE-enabled systems only). The first 16-byte
   // granule is randomly tagged (always excluding tag 0, reserved for untagged
-  // memory), and all granules in the region are assigned that initial tag via
-  // STG.
+  // memory), and all granules in the region are assigned that initial tag.
   PA_CHECK(internal::CheckTagRegionParameters(addr.value(), size));
   const uintptr_t addr_val = addr.value();
   const uint64_t effective_mask = exclusion.value() | uint64_t{1};
@@ -309,15 +405,7 @@ ChooseRandomTag(TagExclusionMask exclusion = TagExclusionMask::Empty()) {
       "irg %0, %1, %2"
       : "=r"(tagged_addr)
       : "r"(addr_val), "r"(effective_mask));
-  for (size_t i = 0; i < size; i += kMemTagGranuleSize) {
-    uintptr_t granule = tagged_addr + i;
-    asm volatile(
-        ".arch_extension memtag\n"
-        "stg %0, [%0]"
-        :
-        : "r"(granule)
-        : "memory");
-  }
+  SetMemoryTagRange(tagged_addr, size);
   return reinterpret_cast<void*>(tagged_addr);
 #else
 #if PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)
