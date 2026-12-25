@@ -83,6 +83,7 @@ public class XrSceneCoreSessionManagerImpl implements XrSceneCoreSessionManager 
     private final SettableNonNullObservableSupplier<Boolean> mIsFullSpaceModeNowSupplier;
     private final Consumer<FloatSize3d> mBoundsChangedListener = this::boundsChangeCallback;
     private final XrPixelDensity mPixelDensity;
+    private final XrSpatialContinuityHintHelper mHintHelper;
 
     public XrSceneCoreSessionManagerImpl(Activity activity) {
         this(activity, createSession(activity));
@@ -103,6 +104,8 @@ public class XrSceneCoreSessionManagerImpl implements XrSceneCoreSessionManager 
         mIsFullSpaceModeNowSupplier = ObservableSuppliers.createNonNull(isXrFullSpaceMode);
         mPixelDensity =
                 XrPixelDensityImpl.create(activity.getResources().getDisplayMetrics().density);
+        mHintHelper =
+                new XrSpatialContinuityHintHelper(activity, scene, mIsFullSpaceModeNowSupplier);
     }
 
     private static Session createSession(Activity activity) {
@@ -171,6 +174,7 @@ public class XrSceneCoreSessionManagerImpl implements XrSceneCoreSessionManager 
         if (requestFullSpaceMode) {
             scene.requestFullSpaceMode();
         } else {
+            mHintHelper.onBeforeHomeSpaceModeRequest();
             scene.requestHomeSpaceMode();
         }
 
@@ -268,6 +272,7 @@ public class XrSceneCoreSessionManagerImpl implements XrSceneCoreSessionManager 
 
     @Override
     public void setKeyEntity(@Nullable XrEntityHolder entityHolder) {
+        mHintHelper.onKeyEntityOverridden();
         Scene scene = getScene();
         if (entityHolder != null && entityHolder.getEntity() instanceof BaseEntity entity) {
             scene.setKeyEntity(entity);
@@ -287,6 +292,7 @@ public class XrSceneCoreSessionManagerImpl implements XrSceneCoreSessionManager 
         stopHeadPoseTracking();
         if (mActivitySpace != null) {
             mActivitySpace.removeOnBoundsChangedListener(mBoundsChangedListener);
+            mHintHelper.destroy();
             mActivitySpace = null;
         }
         mIsFullSpaceModeRequested = TriState.NOT_SET;
