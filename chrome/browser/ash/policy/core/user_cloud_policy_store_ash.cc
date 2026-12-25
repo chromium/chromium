@@ -17,6 +17,7 @@
 #include "chromeos/ash/components/cryptohome/cryptohome_util.h"
 #include "chromeos/ash/components/dbus/session_manager/policy_descriptor.h"
 #include "chromeos/ash/components/policy/value_validation/onc_user_policy_value_validator.h"
+#include "chromeos/dbus/common/blocking_method_caller.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/proto/device_management_backend.pb.h"
 #include "components/session_manager/core/session_manager.h"
@@ -132,6 +133,11 @@ void UserCloudPolicyStoreAsh::LoadImmediately() {
   RetrievePolicyResponseType response_type =
       session_manager_client_->BlockingRetrievePolicy(descriptor, &policy_blob);
 
+  if (chromeos::BlockingMethodCaller::IsAbortedForShutdown()) {
+    // Do not call `NotifyStoreLoaded()` with empty policy while shutting down.
+    return;
+  }
+
   if (response_type == RetrievePolicyResponseType::GET_SERVICE_FAIL) {
     LOG(ERROR)
         << "Session manager claims that session doesn't exist; signing out";
@@ -155,6 +161,11 @@ void UserCloudPolicyStoreAsh::LoadImmediately() {
   }
 
   if (!cached_policy_key_loader_->LoadPolicyKeyImmediately()) {
+    if (chromeos::BlockingMethodCaller::IsAbortedForShutdown()) {
+      // Do not call `NotifyStoreError()` if Cryptohome's blocking lookup was
+      // aborted by shutdown.
+      return;
+    }
     status_ = STATUS_LOAD_ERROR;
     NotifyStoreError();
     return;

@@ -13,6 +13,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "chromeos/ash/components/dbus/session_manager/policy_descriptor.h"
 #include "chromeos/ash/components/policy/value_validation/onc_user_policy_value_validator.h"
+#include "chromeos/dbus/common/blocking_method_caller.h"
 #include "components/ownership/owner_key_util.h"
 #include "components/policy/core/common/cloud/cloud_policy_util.h"
 #include "components/policy/core/common/cloud/device_management_service.h"
@@ -93,6 +94,10 @@ void DeviceLocalAccountPolicyStore::LoadImmediately() {
       login_manager::POLICY_DOMAIN_CHROME, account_id_);
   RetrievePolicyResponseType response =
       session_manager_client_->BlockingRetrievePolicy(descriptor, &policy_blob);
+  if (chromeos::BlockingMethodCaller::IsAbortedForShutdown()) {
+    // Do not call `NotifyStoreError()` while shutting down.
+    return;
+  }
   ValidateLoadedPolicyBlob(false /*validate_in_background*/, response,
                            policy_blob);
 }

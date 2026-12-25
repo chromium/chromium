@@ -26,6 +26,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chromeos/ash/components/dbus/session_manager/fake_session_manager_client.h"
 #include "chromeos/ash/components/policy/device_policy/device_policy_builder.h"
+#include "chromeos/dbus/common/blocking_method_caller.h"
 #include "components/ownership/mock_owner_key_util.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/cloud_policy_validator.h"
@@ -206,6 +207,22 @@ TEST_F(SessionManagerOperationTest, LoadImmediately) {
   ASSERT_TRUE(op.device_settings().get());
   EXPECT_EQ(policy_.payload().SerializeAsString(),
             op.device_settings()->SerializeAsString());
+}
+
+TEST_F(SessionManagerOperationTest, LoadImmediatelyAbortedForShutdown) {
+  base::ScopedClosureRunner reset_shutdown(
+      base::BindOnce(&chromeos::BlockingMethodCaller::ResetShutdownForTesting));
+  owner_key_util_->SetPublicKeyFromPrivateKey(*policy_.GetSigningKey());
+  chromeos::BlockingMethodCaller::AbortPendingCallsForShutdown();
+  LoadSettingsOperation op(
+      /*force_key_load=*/false, /*force_immediate_load=*/true,
+      base::BindOnce(&SessionManagerOperationTest::OnOperationCompleted,
+                     base::Unretained(this)));
+
+  EXPECT_CALL(*this, OnOperationCompleted(_, _)).Times(0);
+  op.Start(&session_manager_client_, owner_key_util_, nullptr);
+  content::RunAllTasksUntilIdle();
+  Mock::VerifyAndClearExpectations(this);
 }
 
 TEST_F(SessionManagerOperationTest, RestartLoad) {

@@ -8,6 +8,8 @@
 #include <memory>
 
 #include "base/check_deref.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
@@ -25,6 +27,7 @@
 #include "chromeos/ash/components/dbus/session_manager/session_manager_client.h"
 #include "chromeos/ash/components/install_attributes/stub_install_attributes.h"
 #include "chromeos/ash/components/policy/device_policy/device_policy_builder.h"
+#include "chromeos/dbus/common/blocking_method_caller.h"
 #include "components/ownership/mock_owner_key_util.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/cloud_policy_store.h"
@@ -403,6 +406,20 @@ TEST_F(DeviceLocalAccountPolicyStoreTest, NoRetryWhenFeatureDisabled) {
             policy_store.validation_status());
   EXPECT_FALSE(policy_store.HasPendingOwnerKeyRotationRetryForTesting());
   EXPECT_FALSE(policy_store.has_policy());
+}
+
+TEST_F(DeviceLocalAccountPolicyStoreTest, LoadImmediatelyAbortedForShutdown) {
+  base::ScopedClosureRunner reset_shutdown(
+      base::BindOnce(&chromeos::BlockingMethodCaller::ResetShutdownForTesting));
+  chromeos::BlockingMethodCaller::AbortPendingCallsForShutdown();
+
+  auto policy_store = CreateMainThreadPolicyStore();
+  StoreNotificationCounter counter(policy_store);
+  policy_store.LoadImmediately();
+
+  EXPECT_EQ(0, counter.total_count());
+  EXPECT_FALSE(policy_store.has_policy());
+  EXPECT_FALSE(policy_store.is_initialized());
 }
 
 }  // namespace policy

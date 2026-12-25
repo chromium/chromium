@@ -8,23 +8,27 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
 #include "chromeos/ash/components/cryptohome/cryptohome_parameters.h"
+#include "chromeos/ash/components/dbus/cryptohome/UserDataAuth.pb.h"
 #include "chromeos/ash/components/dbus/cryptohome/account_identifier_operators.h"
 #include "chromeos/ash/components/dbus/login_manager/policy_descriptor.pb.h"
 #include "chromeos/ash/components/dbus/session_manager/fake_session_manager_client.h"
 #include "chromeos/ash/components/dbus/userdataauth/fake_cryptohome_misc_client.h"
 #include "chromeos/ash/components/dbus/userdataauth/userdataauth_client.h"
 #include "chromeos/components/onc/onc_test_utils.h"
+#include "chromeos/dbus/common/blocking_method_caller.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/mock_cloud_policy_store.h"
 #include "components/policy/core/common/cloud/test/policy_builder.h"
@@ -118,6 +122,26 @@ class FakeSessionManagerClient : public ash::FakeSessionManagerClient {
   std::map<cryptohome::AccountIdentifier, std::string> public_key_map_;
 
   base::WeakPtrFactory<FakeSessionManagerClient> weak_ptr_factory_{this};
+};
+
+class TestCryptohomeMiscClient : public ash::FakeCryptohomeMiscClient {
+ public:
+  void set_abort_blocking_get_sanitized_username(bool abort) {
+    abort_blocking_get_sanitized_username_ = abort;
+  }
+
+  std::optional<::user_data_auth::GetSanitizedUsernameReply>
+  BlockingGetSanitizedUsername(
+      const ::user_data_auth::GetSanitizedUsernameRequest& request) override {
+    if (abort_blocking_get_sanitized_username_) {
+      chromeos::BlockingMethodCaller::AbortPendingCallsForShutdown();
+      return std::nullopt;
+    }
+    return ash::FakeCryptohomeMiscClient::BlockingGetSanitizedUsername(request);
+  }
+
+ private:
+  bool abort_blocking_get_sanitized_username_ = false;
 };
 
 class UserCloudPolicyStoreAshTest : public testing::Test {
@@ -260,7 +284,7 @@ class UserCloudPolicyStoreAshTest : public testing::Test {
   }
 
   base::test::SingleThreadTaskEnvironment task_environment_;
-  ash::FakeCryptohomeMiscClient cryptohome_misc_client_;
+  TestCryptohomeMiscClient cryptohome_misc_client_;
   std::unique_ptr<FakeSessionManagerClient> session_manager_client_;
   UserPolicyBuilder policy_;
   MockCloudPolicyStoreObserver observer_;
@@ -611,6 +635,37 @@ TEST_F(UserCloudPolicyStoreAshTest, LoadImmediatelyNoUserPolicyKey) {
   EXPECT_TRUE(store_->policy_map().empty());
   EXPECT_EQ(CloudPolicyStore::STATUS_VALIDATION_ERROR, store_->status());
   EXPECT_EQ(std::string(), store_->policy_signature_public_key());
+}
+
+TEST_F(UserCloudPolicyStoreAshTest, LoadImmediatelyAbortedForShutdown) {
+  base::ScopedClosureRunner reset_shutdown(
+      base::BindOnce(&chromeos::BlockingMethodCaller::ResetShutdownForTesting));
+  chromeos::BlockingMethodCaller::AbortPendingCallsForShutdown();
+
+  EXPECT_CALL(observer_, OnStoreLoaded(_)).Times(0);
+  EXPECT_CALL(observer_, OnStoreError(_)).Times(0);
+  store_->LoadImmediately();
+  Mock::VerifyAndClearExpectations(&observer_);
+
+  EXPECT_FALSE(store_->policy());
+  EXPECT_FALSE(store_->is_initialized());
+}
+
+TEST_F(UserCloudPolicyStoreAshTest,
+       LoadImmediatelyAbortedForShutdownDuringPolicyKeyLoad) {
+  base::ScopedClosureRunner reset_shutdown(
+      base::BindOnce(&chromeos::BlockingMethodCaller::ResetShutdownForTesting));
+  session_manager_client_->set_user_policy(
+      cryptohome_id_, login_manager::POLICY_DOMAIN_CHROME, policy_.GetBlob());
+  cryptohome_misc_client_.set_abort_blocking_get_sanitized_username(true);
+
+  EXPECT_CALL(observer_, OnStoreLoaded(_)).Times(0);
+  EXPECT_CALL(observer_, OnStoreError(_)).Times(0);
+  store_->LoadImmediately();
+  Mock::VerifyAndClearExpectations(&observer_);
+
+  EXPECT_FALSE(store_->policy());
+  EXPECT_FALSE(store_->is_initialized());
 }
 
 }  // namespace

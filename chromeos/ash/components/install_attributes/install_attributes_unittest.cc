@@ -5,6 +5,7 @@
 #include "chromeos/ash/components/install_attributes/install_attributes.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -15,7 +16,10 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "chromeos/ash/components/dbus/cryptohome/rpc.pb.h"
+#include "chromeos/ash/components/dbus/device_management/device_management_interface.pb.h"
+#include "chromeos/ash/components/dbus/device_management/fake_install_attributes_client.h"
 #include "chromeos/ash/components/dbus/device_management/install_attributes_util.h"
+#include "chromeos/dbus/common/blocking_method_caller.h"
 #include "chromeos/dbus/constants/dbus_paths.h"
 #include "chromeos/dbus/tpm_manager/tpm_manager_client.h"
 #include "components/policy/proto/install_attributes.pb.h"
@@ -32,6 +36,23 @@ void CopyLockResult(base::RunLoop* loop,
   *out = result;
   loop->Quit();
 }
+
+class AbortingInstallAttributesClient : public FakeInstallAttributesClient {
+ public:
+  std::optional<::device_management::InstallAttributesGetReply>
+  BlockingInstallAttributesGet(
+      const ::device_management::InstallAttributesGetRequest& request)
+      override {
+    ++get_call_count_;
+    chromeos::BlockingMethodCaller::AbortPendingCallsForShutdown();
+    return std::nullopt;
+  }
+
+  int get_call_count() const { return get_call_count_; }
+
+ private:
+  int get_call_count_ = 0;
+};
 
 }  // namespace
 
@@ -320,6 +341,31 @@ TEST_F(InstallAttributesTest, ConsistencyCheckNotTriggeredDBusError) {
   // The expectation is "8" when TPM is not reachable.
   histogram_tester.ExpectUniqueSample("Enterprise.AttributesTPMConsistency", 8,
                                       1);
+}
+
+TEST_F(InstallAttributesTest,
+       ReadImmutableAttributesSkipsDecodeWhenAbortedForShutdown) {
+  base::ScopedClosureRunner reset_shutdown(
+      base::BindOnce(&chromeos::BlockingMethodCaller::ResetShutdownForTesting));
+  install_attributes_.reset();
+  InstallAttributesClient::Shutdown();
+  {
+    AbortingInstallAttributesClient client;
+    InstallAttributes install_attributes(&client);
+    // Finalize install attributes so `InstallAttributesGetStatus()` returns
+    // `VALID` and reaches the `InstallAttributesGet()` loop in
+    // `ReadAttributesIfReady()`.
+    ASSERT_TRUE(install_attributes_util::InstallAttributesFinalize());
+
+    base::RunLoop run_loop;
+    install_attributes.ReadImmutableAttributes(run_loop.QuitClosure());
+    run_loop.Run();
+
+    EXPECT_EQ(1, client.get_call_count());
+    EXPECT_FALSE(install_attributes.IsDeviceLocked());
+    EXPECT_EQ(policy::DEVICE_MODE_PENDING, install_attributes.GetMode());
+  }
+  InstallAttributesClient::InitializeFake();
 }
 
 }  // namespace ash

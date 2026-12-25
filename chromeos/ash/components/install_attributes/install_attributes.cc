@@ -26,6 +26,7 @@
 #include "chromeos/ash/components/dbus/device_management/device_management_interface.pb.h"
 #include "chromeos/ash/components/dbus/device_management/install_attributes_client.h"
 #include "chromeos/ash/components/dbus/device_management/install_attributes_util.h"
+#include "chromeos/dbus/common/blocking_method_caller.h"
 #include "chromeos/dbus/constants/dbus_paths.h"
 #include "chromeos/dbus/tpm_manager/tpm_manager.pb.h"
 #include "chromeos/dbus/tpm_manager/tpm_manager_client.h"
@@ -188,34 +189,42 @@ void InstallAttributes::ReadAttributesIfReady(
     return;
   }
 
-  // Can't proceed if not ready.
-  if (reply->state() == ::device_management::InstallAttributesState::UNKNOWN ||
-      reply->state() ==
-          ::device_management::InstallAttributesState::TPM_NOT_OWNED) {
+  switch (reply->state()) {
+    case ::device_management::InstallAttributesState::UNKNOWN:
+    case ::device_management::InstallAttributesState::TPM_NOT_OWNED:
+      return;
+    case ::device_management::InstallAttributesState::INVALID:
+    case ::device_management::InstallAttributesState::FIRST_INSTALL:
+      registration_mode_ = policy::DEVICE_MODE_NOT_SET;
+      return;
+    case ::device_management::InstallAttributesState::VALID:
+      break;
+    default:
+      return;
+  }
+
+  if (chromeos::BlockingMethodCaller::IsAbortedForShutdown()) {
     return;
   }
 
-  registration_mode_ = policy::DEVICE_MODE_NOT_SET;
-  // TODO(b/183608597): Migrate this to check reply->state() to avoid the
-  // blocking calls below.
-  if (!install_attributes_util::InstallAttributesIsInvalid() &&
-      !install_attributes_util::InstallAttributesIsFirstInstall()) {
-    device_locked_ = true;
-
-    static const char* const kEnterpriseAttributes[] = {
-        kAttrEnterpriseDeviceId, kAttrEnterpriseDomain, kAttrEnterpriseRealm,
-        kAttrEnterpriseMode,     kAttrEnterpriseOwned,
-    };
-    std::map<std::string, std::string> attr_map;
-    for (const char* attribute : kEnterpriseAttributes) {
-      std::string value;
-      if (install_attributes_util::InstallAttributesGet(attribute, &value)) {
-        attr_map[attribute] = value;
-      }
+  static const char* const kEnterpriseAttributes[] = {
+      kAttrEnterpriseDeviceId, kAttrEnterpriseDomain, kAttrEnterpriseRealm,
+      kAttrEnterpriseMode,     kAttrEnterpriseOwned,
+  };
+  std::map<std::string, std::string> attr_map;
+  for (const char* attribute : kEnterpriseAttributes) {
+    std::string value;
+    if (install_attributes_util::InstallAttributesGet(attribute, &value)) {
+      attr_map[attribute] = value;
+    } else if (chromeos::BlockingMethodCaller::IsAbortedForShutdown()) {
+      // Do not lock with partial or empty attributes if a blocking D-Bus call
+      // was aborted by shutdown.
+      return;
     }
-
-    DecodeInstallAttributes(attr_map);
   }
+
+  device_locked_ = true;
+  DecodeInstallAttributes(attr_map);
 }
 
 void InstallAttributes::SetBlockDevmodeInTpm(

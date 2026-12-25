@@ -15,6 +15,7 @@
 #include "base/task/thread_pool.h"
 #include "chromeos/ash/components/dbus/session_manager/policy_descriptor.h"
 #include "chromeos/ash/components/install_attributes/install_attributes.h"
+#include "chromeos/dbus/common/blocking_method_caller.h"
 #include "components/ownership/owner_key_util.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/proto/chrome_device_policy.pb.h"
@@ -164,6 +165,12 @@ void SessionManagerOperation::BlockingRetrieveDeviceSettings() {
   RetrievePolicyResponseType response =
       session_manager_client()->BlockingRetrievePolicy(descriptor,
                                                        &policy_blob);
+  if (chromeos::BlockingMethodCaller::IsAbortedForShutdown()) {
+    // Match `DeviceSettingsService::LoadImmediately()` when `session_stopping_`
+    // is set: skip `ValidateDeviceSettings()` so observers do not treat a
+    // shutdown-aborted read as `STORE_NO_POLICY`.
+    return;
+  }
   ValidateDeviceSettings(response, policy_blob);
 }
 
