@@ -272,7 +272,9 @@ void TransientWindowManager::OnWindowVisibilityChanged(Window* window,
     show_on_parent_visible_ = true;
     window_->Hide();
   } else if (!visible) {
-    CHECK(!show_on_parent_visible_, base::NotFatalUntil::M163);
+    // TODO(crbug.com/590506928): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK(!show_on_parent_visible_);
   }
 }
 
