@@ -1394,7 +1394,6 @@ video::-webkit-media-text-track-region-container.scrolling {
 
 video::-webkit-media-text-track-display {
     position: absolute;
-    overflow: hidden;
     white-space: pre-wrap;
     box-sizing: border-box;
     flex: 0 0 auto;

@@ -1632,8 +1632,6 @@ crbug.com/1012242 external/wpt/webvtt/rendering/cues-with-video/processing-model
 crbug.com/1012242 external/wpt/webvtt/rendering/cues-with-video/processing-model/regions/viewportanchor_y_50_percent.html [ Failure ]
 crbug.com/1012242 external/wpt/webvtt/rendering/cues-with-video/processing-model/regions/width_50_percent.html [ Failure ]
 crbug.com/1012242 external/wpt/webvtt/rendering/cues-with-video/processing-model/bidi/start_alignment.html [ Failure ]
-crbug.com/1012242 external/wpt/webvtt/rendering/cues-with-video/processing-model/bidi/vertical_rl.html [ Failure ]
-crbug.com/1012242 external/wpt/webvtt/rendering/cues-with-video/processing-model/bidi/vertical_lr.html [ Failure ]
 
 # Cross-product delta: these pass on content_shell but fail on headless shell
 # (cue rendering differs). TODO(crbug.com/1012242): file dedicated headless bug.
@@ -3042,11 +3040,6 @@ crbug.com/588504737 external/wpt/webdriver/tests/bidi/script/evaluate/window_pro
 crbug.com/588507009 external/wpt/webmessaging/broadcastchannel/messageerror-listener-gc.html [ Timeout ]
 crbug.com/588508352 [ Mac ] external/wpt/webrtc-stats/getStats-RTCAudioSourceStats.https.html [ Skip Timeout ]
 crbug.com/588508355 external/wpt/webvtt/rendering/cues-with-video/processing-model/selectors/cue/text-wrap_not_allowed.html [ Failure ]
-crbug.com/588508355 external/wpt/webvtt/rendering/cues-with-video/processing-model/selectors/cue/white-space_pre_wrapped.html [ Failure ]
-crbug.com/588508355 external/wpt/webvtt/rendering/cues-with-video/processing-model/selectors/cue_function/class_object/class_white-space_pre_wrapped.html [ Failure ]
-crbug.com/588508355 external/wpt/webvtt/rendering/cues-with-video/processing-model/selectors/cue_function/italic_object/italic_white-space_pre_wrapped.html [ Failure ]
-crbug.com/588508355 external/wpt/webvtt/rendering/cues-with-video/processing-model/selectors/cue_function/underline_object/underline_white-space_pre_wrapped.html [ Failure ]
-crbug.com/588508355 external/wpt/webvtt/rendering/cues-with-video/processing-model/selectors/cue_function/voice_object/voice_white-space_pre_wrapped.html [ Failure ]
 crbug.com/588511568 virtual/threaded/external/wpt/css/css-view-transitions/paint-holding-in-iframe-ancestor-opacity.html [ Failure ]
 crbug.com/588511568 virtual/view-transition-mpa-serialization/external/wpt/css/css-view-transitions/paint-holding-in-iframe-ancestor-opacity.html [ Failure ]
 crbug.com/588511568 virtual/view-transition-wide-gamut/external/wpt/css/css-view-transitions/paint-holding-in-iframe-ancestor-opacity.html [ Failure ]
