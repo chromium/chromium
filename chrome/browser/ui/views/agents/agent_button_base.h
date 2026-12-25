@@ -121,6 +121,7 @@ class AgentButtonBase {
   const raw_ptr<BrowserWindowInterface> browser_;
   const extensions::ExtensionId extension_id_;
   std::u16string title_;
+  std::u16string badge_tooltip_;
   ui::ImageModel icon_;
   Agent::Status status_ = Agent::Status::kIdle;
   const raw_ref<AgentToolbarButtonsContainer> container_;

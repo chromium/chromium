@@ -38,6 +38,7 @@
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
+#include "chrome/browser/extensions/api/agent/agent_action_api.h"
 #include "chrome/browser/extensions/api/agent/agent_api_utils.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/profiles/profile.h"
@@ -943,6 +944,25 @@ api::agent::PaneInfo ToApiPaneInfo(const agents::AgentPaneInfo& info) {
   api_info.conversation_id = info.conversation_id;
   return api_info;
 }
+
+void MaybeGrantPendingTabAuthorization(content::BrowserContext* browser_context,
+                                       agents::AgentPaneManager* pane_manager,
+                                       const ExtensionId& extension_id,
+                                       std::optional<int> tab_id) {
+  if (!pane_manager || !tab_id) {
+    return;
+  }
+  content::WebContents* contents = nullptr;
+  if (!ExtensionTabUtil::GetTabById(*tab_id, browser_context,
+                                    /*include_incognito=*/false, &contents) ||
+      !contents) {
+    return;
+  }
+  if (tabs::TabInterface* tab =
+          tabs::TabInterface::MaybeGetFromContents(contents)) {
+    pane_manager->GrantPendingTabAuthorization(extension_id, tab->GetHandle());
+  }
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
@@ -1018,19 +1038,10 @@ void AgentAPI::OnFlyoutAction(
     const agents::AgentService::FlyoutAction& action) {
 #if !BUILDFLAG(IS_ANDROID)
   if (action.type == agents::AgentService::FlyoutAction::Type::kChatAboutTab &&
-      action.tab_id && pane_manager_observation_.IsObserving()) {
-    content::WebContents* contents = nullptr;
-    if (ExtensionTabUtil::GetTabById(*action.tab_id, browser_context_,
-                                     /*include_incognito=*/false,
-                                     /*window_out=*/nullptr, &contents,
-                                     /*tab_index=*/nullptr) &&
-        contents) {
-      if (tabs::TabInterface* tab =
-              tabs::TabInterface::MaybeGetFromContents(contents)) {
-        pane_manager_observation_.GetSource()->GrantPendingTabAuthorization(
-            extension_id, tab->GetHandle());
-      }
-    }
+      pane_manager_observation_.IsObserving()) {
+    MaybeGrantPendingTabAuthorization(browser_context_,
+                                      pane_manager_observation_.GetSource(),
+                                      extension_id, action.tab_id);
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
   api::agent::FlyoutAction api_action;
@@ -1052,6 +1063,21 @@ void AgentAPI::OnFlyoutAction(
   // in it are that agent's own.
   EventRouter::Get(browser_context_)
       ->DispatchEventToExtension(extension_id, std::move(event));
+}
+
+void AgentAPI::OnEntryPointAction(
+    const ExtensionId& extension_id,
+    const agents::AgentService::EntryPointAction& action) {
+#if !BUILDFLAG(IS_ANDROID)
+  if (action.type ==
+          agents::AgentService::EntryPointAction::Type::kChatAboutTab &&
+      pane_manager_observation_.IsObserving()) {
+    MaybeGrantPendingTabAuthorization(browser_context_,
+                                      pane_manager_observation_.GetSource(),
+                                      extension_id, action.tab_id);
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+  DispatchAgentActionEntryPointAction(browser_context_, extension_id, action);
 }
 
 #if !BUILDFLAG(IS_ANDROID)

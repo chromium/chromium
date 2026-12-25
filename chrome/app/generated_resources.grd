@@ -9318,6 +9318,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_TOOLBAR_BUTTON_FAILED" desc="Placeholder tooltip and accessible name for an agent toolbar button when an agent task has failed." translateable="false">
           <ph name="AGENT_NAME">$1<ex>Claude</ex></ph> - Failed
         </message>
+        <message name="IDS_AGENTS_TOOLBAR_BUTTON_CUSTOM_TOOLTIP" desc="Placeholder tooltip and accessible name for an agent toolbar button displaying a custom status tooltip provided by the agent extension. Here 'agent' refers to an AI browser assistant extension, not a person." translateable="false">
+          <ph name="AGENT_NAME">$1<ex>Claude</ex></ph> - <ph name="TOOLTIP">$2<ex>2 tasks ready</ex></ph>
+        </message>
         <message name="IDS_AGENTS_SIDE_PANEL_TITLE" desc="Placeholder default title for the agent co-browse side panel." translateable="false">
           Agent
         </message>

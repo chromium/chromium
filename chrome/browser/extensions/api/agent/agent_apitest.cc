@@ -45,6 +45,7 @@
 #include "base/functional/callback_helpers.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/devtools/devtools_window_testing.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace extensions {
@@ -2748,6 +2749,14 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
   EXPECT_EQ(
       "Agents are not available.",
       CallAgentFunction(extension->id(), "attachSession", "'session-1', 'c1'"));
+  EXPECT_EQ(
+      "Agents are not available.",
+      CallAgentFunction(extension->id(), "action.setFlyout", "'flyout.html'"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "action.setBadge",
+                              "{type: 'working'}"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "action.clearBadge", ""));
 #if !BUILDFLAG(IS_ANDROID)
   EXPECT_EQ("Agents are not available.",
             CallAgentFunction(extension->id(), "createPane",
@@ -2794,12 +2803,27 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
-// Tests that `chrome.agent.action` is exposed alongside legacy flat
-// `chrome.agent` methods and its stubs reject with "Not implemented.".
-IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentActionSubNamespaceAvailable) {
-  const Extension* extension = LoadAgentExtension();
+// Tests `chrome.agent.action` end to end: `setFlyout`, `setBadge`,
+// `clearBadge`, validation, and `onEntryPointAction` delivery with user
+// gesture.
+IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentActionSubNamespaceBehavior) {
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Agent Action Test",
+    "manifest_version": 3,
+    "version": "0.1",
+    "background": {"service_worker": "background.js"},
+    "agent": {}
+  })");
+  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"), "");
+  test_dir.WriteFile(FILE_PATH_LITERAL("panel.html"), "<!doctype html>");
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
   ASSERT_TRUE(extension);
 
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+
+  // Coexistence with legacy flat methods.
   EXPECT_EQ(
       true,
       ExecuteScriptInBackgroundPage(
@@ -2809,14 +2833,116 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentActionSubNamespaceAvailable) {
           "typeof chrome.agent.action === 'object' && "
           "typeof chrome.agent.action.onEntryPointAction?.addListener === "
           "'function');"));
-  EXPECT_EQ(
-      "Not implemented.",
-      CallAgentFunction(extension->id(), "action.setFlyout", "'flyout.html'"));
-  EXPECT_EQ("Not implemented.",
+
+  // setFlyout sets a resolved extension URL, rejects external URLs, and clears
+  // on empty string.
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "action.setFlyout",
+                                    "'flyout.html'"));
+  EXPECT_EQ(extension->GetResourceURL("flyout.html"),
+            service->GetAgent(extension->id())->flyout_url);
+  EXPECT_EQ("Flyout path must be an extension-relative resource path.",
+            CallAgentFunction(extension->id(), "action.setFlyout",
+                              "'https://evil.example/flyout.html'"));
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "action.setFlyout", "''"));
+  EXPECT_TRUE(service->GetAgent(extension->id())->flyout_url.is_empty());
+
+  // setBadge validates count and tooltip, ignores count on "working", and
+  // clearBadge resets badge state.
+  EXPECT_EQ("Badge count must be positive.",
             CallAgentFunction(extension->id(), "action.setBadge",
-                              "{type: 'working'}"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "action.clearBadge", ""));
+                              "{type: 'done', count: 0}"));
+  EXPECT_EQ("ok", CallAgentFunction(
+                      extension->id(), "action.setBadge",
+                      "{type: 'needs_attention', count: 2, tooltip: 'Ready'}"));
+  ASSERT_TRUE(service->GetAgent(extension->id())->badge.has_value());
+  EXPECT_EQ(Agent::Badge::Type::kNeedsAttention,
+            service->GetAgent(extension->id())->badge->type);
+  EXPECT_EQ(2, service->GetAgent(extension->id())->badge->count);
+  EXPECT_EQ(u"Ready", service->GetAgent(extension->id())->badge->tooltip);
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "action.setBadge",
+                                    "{type: 'working', count: 5}"));
+  EXPECT_FALSE(service->GetAgent(extension->id())->badge->count.has_value());
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "action.clearBadge", ""));
+  EXPECT_FALSE(service->GetAgent(extension->id())->badge.has_value());
+
+  // onEntryPointAction dispatches windowId, type, and optional tabId with a
+  // user gesture, and `chat_about_tab` grants pending co-browse authorization
+  // for a real HTTP(S) tab on desktop.
+#if !BUILDFLAG(IS_ANDROID)
+  ASSERT_TRUE(embedded_test_server()->Start());
+  content::RenderFrameHost* target_rfh =
+      NavigateToURLInNewTab(embedded_test_server()->GetURL("/empty.html"));
+  ASSERT_NE(nullptr, target_rfh);
+  const TabInfo target_tab =
+      GetTabInfo(content::WebContents::FromRenderFrameHost(target_rfh));
+  ASSERT_NE(api::tabs::TAB_ID_NONE, target_tab.id);
+  service->SetAutoApprovePermissions(false);
+  ASSERT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'c1', title: 'Chat', status: 'ongoing', lastActivityTime: 1000}
+  ])"));
+  ExpectQueryTaskPermissionsResult(
+      CallAgentFunctionForResult(
+          extension->id(), "queryTaskPermissions",
+          base::StringPrintf("'c1', {allowedReadTabs: [%d]}", target_tab.id)),
+      /*expected_granted=*/{},
+      /*expected_not_granted=*/{.read_tabs = {target_tab.id}});
+#else
+  const TabInfo target_tab = OpenTab();
+  ASSERT_NE(api::tabs::TAB_ID_NONE, target_tab.id);
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+  EXPECT_EQ("registered", ExecuteScriptInBackgroundPage(extension->id(), R"(
+    globalThis.entryPointActionPromise = new Promise((resolve) => {
+      chrome.agent.action.onEntryPointAction.addListener((action) => {
+        const gesture = chrome.test.isProcessingUserGesture();
+        resolve(`${action.type}:${action.windowId}:${action.tabId}:${gesture}`);
+      });
+    });
+    chrome.test.sendScriptResult('registered');
+  )"));
+  ASSERT_TRUE(service->NotifyEntryPointAction(
+      extension->id(),
+      {.type = AgentService::EntryPointAction::Type::kChatAboutTab,
+       .window_id = 7,
+       .tab_id = target_tab.id}));
+  EXPECT_EQ(base::StringPrintf("chat_about_tab:7:%d:true", target_tab.id),
+            ExecuteScriptInBackgroundPage(
+                extension->id(),
+                "globalThis.entryPointActionPromise.then("
+                "  (v) => chrome.test.sendScriptResult(v));"));
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Opening a co-browse pane without a user gesture consumes the pending
+  // authorization recorded by `OnEntryPointAction()`.
+  EXPECT_EQ("ok", ExecuteScriptInBackgroundPage(
+                      extension->id(), base::StringPrintf(R"(
+                  setTimeout(async () => {
+                    try {
+                      if (chrome.test.isProcessingUserGesture()) {
+                        throw new Error('Unexpected user gesture');
+                      }
+                      await chrome.agent.createPane({
+                        url: 'panel.html',
+                        mode: 'cobrowse',
+                        targetTabs: [%d],
+                        conversationId: 'c1',
+                      });
+                      chrome.test.sendScriptResult('ok');
+                    } catch (e) {
+                      chrome.test.sendScriptResult('error:' + (e.message || e));
+                    }
+                  }, 0);
+                )",
+                                                          target_tab.id)));
+  ExpectQueryTaskPermissionsResult(
+      CallAgentFunctionForResult(
+          extension->id(), "queryTaskPermissions",
+          base::StringPrintf("'c1', {allowedReadTabs: [%d]}", target_tab.id)),
+      /*expected_granted=*/{.read_tabs = {target_tab.id}},
+      /*expected_not_granted=*/{});
+#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 // Tests that `chrome.agent.notifications` is exposed alongside legacy flat

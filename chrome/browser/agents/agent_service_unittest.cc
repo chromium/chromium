@@ -4245,5 +4245,113 @@ TEST_F(AgentServiceTest, ExtensionSystemReadyPrunesStaleUnpinnedPrefEntries) {
       prefs::IsAgentPinned(profile_.GetPrefs(), prefs_only_agent->id()));
 }
 
+TEST_F(AgentServiceTest, FlyoutUrlBadgeAndEntryPointAction) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId agent_id =
+      LoadAgentWithConversations(service, {"c1"}, "Action Agent");
+
+  // SetFlyoutUrl accepts valid same-extension chrome-extension:// URLs and
+  // empty GURL, and rejects non-extension or cross-extension URLs.
+  EXPECT_FALSE(
+      service->SetFlyoutUrl(agent_id, GURL("https://evil.example/flyout")));
+  const std::string other_extension_id = agent_id == std::string(32, 'b')
+                                             ? std::string(32, 'c')
+                                             : std::string(32, 'b');
+  EXPECT_FALSE(service->SetFlyoutUrl(
+      agent_id,
+      GURL("chrome-extension://" + other_extension_id + "/flyout.html")));
+  EXPECT_FALSE(service->SetFlyoutUrl("unknown-agent", GURL()));
+  const GURL flyout_url("chrome-extension://" + agent_id + "/flyout.html");
+  EXPECT_TRUE(service->SetFlyoutUrl(agent_id, flyout_url));
+  EXPECT_EQ(flyout_url, service->GetAgent(agent_id)->flyout_url);
+  EXPECT_TRUE(service->SetFlyoutUrl(agent_id, GURL()));
+  EXPECT_TRUE(service->GetAgent(agent_id)->flyout_url.is_empty());
+
+  // Clear initial conversation so badge drives idle agent status.
+  ASSERT_TRUE(service->SetConversations(agent_id, {}));
+
+  // SetBadge rejects non-positive counts and ignores count for kWorking.
+  Agent::Badge invalid_badge;
+  invalid_badge.type = Agent::Badge::Type::kDone;
+  invalid_badge.count = 0;
+  EXPECT_FALSE(service->SetBadge(agent_id, invalid_badge));
+
+  Agent::Badge working_badge;
+  working_badge.type = Agent::Badge::Type::kWorking;
+  working_badge.count = 3;
+  working_badge.tooltip = u"Running";
+  EXPECT_TRUE(service->SetBadge(agent_id, working_badge));
+  ASSERT_TRUE(service->GetAgent(agent_id)->badge.has_value());
+  EXPECT_FALSE(service->GetAgent(agent_id)->badge->count.has_value());
+  EXPECT_EQ(Agent::Status::kOngoing, service->GetAgent(agent_id)->GetStatus());
+  EXPECT_EQ(u"Running",
+            service->GetAgent(agent_id)->GetEffectiveBadgeTooltip());
+
+  Agent::Badge error_badge;
+  error_badge.type = Agent::Badge::Type::kError;
+  error_badge.count = 2;
+  EXPECT_TRUE(service->SetBadge(agent_id, error_badge));
+  EXPECT_EQ(2, service->GetAgent(agent_id)->badge->count);
+  EXPECT_EQ(Agent::Status::kFailed, service->GetAgent(agent_id)->GetStatus());
+
+  // Chrome's active-actuation indicator takes precedence over ClearBadge() and
+  // lower-priority badges.
+  Agent::Conversation conv;
+  conv.id = "c1";
+  conv.title = u"Work";
+  conv.status = Agent::Conversation::Status::kFinished;
+  conv.unseen = false;
+  ASSERT_TRUE(service->SetConversations(agent_id, {conv}));
+  ASSERT_TRUE(service->MarkConversationsSeen(agent_id));
+  Agent::Conversation::Task task;
+  task.title = u"Actuate";
+  task.permissions.allowed_write_tabs = {tabs::TabHandle(1)};
+  ASSERT_TRUE(service->StartTask(agent_id, "c1", task));
+  // Even if the agent sets a badge with a custom tooltip while actuating,
+  // Chrome's active-actuation status takes precedence and suppresses the
+  // partner tooltip.
+  Agent::Badge spoof_badge;
+  spoof_badge.type = Agent::Badge::Type::kDone;
+  spoof_badge.tooltip = u"Idle";
+  ASSERT_TRUE(service->SetBadge(agent_id, spoof_badge));
+  EXPECT_EQ(Agent::Status::kOngoing, service->GetAgent(agent_id)->GetStatus());
+  EXPECT_TRUE(service->GetAgent(agent_id)->GetEffectiveBadgeTooltip().empty());
+  ASSERT_TRUE(service->ClearBadge(agent_id));
+  EXPECT_EQ(Agent::Status::kOngoing, service->GetAgent(agent_id)->GetStatus());
+  ASSERT_TRUE(service->StopTask(agent_id, "c1"));
+  EXPECT_EQ(Agent::Status::kIdle, service->GetAgent(agent_id)->GetStatus());
+
+  // NotifyEntryPointAction validates window_id and tab_id constraints.
+  EXPECT_FALSE(service->NotifyEntryPointAction(
+      agent_id,
+      {.type = AgentService::EntryPointAction::Type::kClick, .window_id = -1}));
+  EXPECT_FALSE(service->NotifyEntryPointAction(
+      agent_id, {.type = AgentService::EntryPointAction::Type::kClick,
+                 .window_id = 1,
+                 .tab_id = 42}));
+  EXPECT_TRUE(service->NotifyEntryPointAction(
+      agent_id, {.type = AgentService::EntryPointAction::Type::kChatAboutTab,
+                 .window_id = 1,
+                 .tab_id = 42}));
+}
+
+TEST_F(AgentServiceTest, DefaultFlyoutUrlSeededFromManifest) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  base::DictValue agent_manifest;
+  agent_manifest.Set("default_flyout", "panel/flyout.html");
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Flyout Agent")
+          .SetManifestKey("agent", std::move(agent_manifest))
+          .Build();
+  LoadExtension(extension);
+
+  const Agent* agent = service->GetAgent(extension->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_EQ(extension->GetResourceURL("panel/flyout.html"), agent->flyout_url);
+}
+
 }  // namespace
 }  // namespace agents

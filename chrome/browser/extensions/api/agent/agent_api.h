@@ -56,6 +56,9 @@ class AgentAPI : public KeyedService,
   void OnFlyoutAction(
       const ExtensionId& extension_id,
       const agents::AgentService::FlyoutAction& action) override;
+  void OnEntryPointAction(
+      const ExtensionId& extension_id,
+      const agents::AgentService::EntryPointAction& action) override;
 
 #if !BUILDFLAG(IS_ANDROID)
   // agents::AgentPaneManager::Observer:

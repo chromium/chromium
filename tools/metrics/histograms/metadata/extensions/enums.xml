@@ -838,6 +838,7 @@ Called by update_extension_histograms.py.-->
   <int value="593" label="AGENT_ON_PANE_PRESENTATION_CHANGED"/>
   <int value="594" label="AGENT_ON_NAVIGATION_REVIEW_REQUESTED"/>
   <int value="595" label="AGENT_PANES_ON_PANE_PRESENTATION_CHANGED"/>
+  <int value="596" label="AGENT_ACTION_ON_ENTRY_POINT_ACTION"/>
 </enum>
 
 <!-- LINT.ThenChange(//extensions/browser/extension_event_histogram_value.h:HistogramValue) -->

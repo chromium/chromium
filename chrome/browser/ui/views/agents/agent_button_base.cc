@@ -59,7 +59,12 @@ namespace agents {
 namespace {
 
 std::u16string FormatButtonLabel(const std::u16string& title,
-                                 Agent::Status status) {
+                                 Agent::Status status,
+                                 const std::u16string& badge_tooltip) {
+  if (!badge_tooltip.empty()) {
+    return l10n_util::GetStringFUTF16(IDS_AGENTS_TOOLBAR_BUTTON_CUSTOM_TOOLTIP,
+                                      title, badge_tooltip);
+  }
   switch (status) {
     case Agent::Status::kIdle:
       return title;
@@ -294,6 +299,7 @@ class AgentButtonBase::StatusOverlayView
                            primary_color);
   }
 
+  // TODO(crbug.com/593046030): Render `Agent::Badge::count` when set.
   void PaintCornerBadge(gfx::Canvas* canvas,
                         const ui::ColorProvider& color_provider,
                         Agent::Status status) const {
@@ -375,6 +381,7 @@ AgentButtonBase::AgentButtonBase(BrowserWindowInterface* browser,
     : browser_(browser),
       extension_id_(agent.extension_id),
       title_(agent.title),
+      badge_tooltip_(agent.GetEffectiveBadgeTooltip()),
       icon_(agent.icon),
       status_(agent.GetStatus()),
       container_(container) {}
@@ -390,7 +397,8 @@ AgentButtonBase::~AgentButtonBase() {
 
 void AgentButtonBase::InitLabelButton() {
   views::LabelButton* button = GetLabelButton();
-  const std::u16string label = FormatButtonLabel(title_, status_);
+  const std::u16string label =
+      FormatButtonLabel(title_, status_, badge_tooltip_);
   button->SetTooltipText(label);
   button->GetViewAccessibility().SetName(label);
   // Agent icons are brand icons and must not be mirrored in RTL.
@@ -423,13 +431,17 @@ void AgentButtonBase::UpdateFromAgent(const Agent& agent) {
   CHECK_EQ(extension_id_, agent.extension_id);
   views::LabelButton* button = GetLabelButton();
   const Agent::Status new_status = agent.GetStatus();
+  const std::u16string new_badge_tooltip = agent.GetEffectiveBadgeTooltip();
   const bool status_changed = status_ != new_status;
   const bool title_changed = agent.title != title_;
+  const bool tooltip_changed = new_badge_tooltip != badge_tooltip_;
   status_ = new_status;
   title_ = agent.title;
+  badge_tooltip_ = new_badge_tooltip;
 
-  if (title_changed || status_changed) {
-    const std::u16string label = FormatButtonLabel(title_, status_);
+  if (title_changed || status_changed || tooltip_changed) {
+    const std::u16string label =
+        FormatButtonLabel(title_, status_, badge_tooltip_);
     button->SetTooltipText(label);
     button->GetViewAccessibility().SetName(label);
   }
@@ -545,6 +557,12 @@ void AgentButtonBase::HandleButtonPressed(const ui::Event& event) {
       container_->NotifyFlyoutAction(
           extension_id_,
           {.type = AgentService::FlyoutAction::Type::kNewConversation});
+      if (browser_ && browser_->GetSessionID().is_valid()) {
+        container_->NotifyEntryPointAction(
+            extension_id_,
+            {.type = AgentService::EntryPointAction::Type::kNewConversation,
+             .window_id = browser_->GetSessionID().id()});
+      }
       return;
     case prefs::LeftClickAction::kChatAboutCurrentTab: {
       container_->CloseFlyout();
@@ -562,6 +580,13 @@ void AgentButtonBase::HandleButtonPressed(const ui::Event& event) {
           extension_id_,
           {.type = AgentService::FlyoutAction::Type::kChatAboutTab,
            .tab_id = tab_id});
+      if (browser_ && browser_->GetSessionID().is_valid()) {
+        container_->NotifyEntryPointAction(
+            extension_id_,
+            {.type = AgentService::EntryPointAction::Type::kChatAboutTab,
+             .window_id = browser_->GetSessionID().id(),
+             .tab_id = tab_id});
+      }
       return;
     }
   }

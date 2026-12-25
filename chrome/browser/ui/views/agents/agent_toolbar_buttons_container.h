@@ -102,6 +102,11 @@ class AgentToolbarButtonsContainer : public views::View,
   void NotifyFlyoutAction(const extensions::ExtensionId& extension_id,
                           const AgentService::FlyoutAction& action);
 
+  // Forwards an entry-point action on the agent's toolbar/tabstrip icon to
+  // `chrome.agent.action.onEntryPointAction`.
+  void NotifyEntryPointAction(const extensions::ExtensionId& extension_id,
+                              const AgentService::EntryPointAction& action);
+
   // Marks all unseen completed and failed conversations for `extension_id` as
   // seen.
   void MarkConversationsSeen(const extensions::ExtensionId& extension_id);

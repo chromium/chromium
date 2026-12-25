@@ -122,6 +122,27 @@ class AgentService : public KeyedService,
     std::optional<int> tab_id;
   };
 
+  // An entry-point action the user took on an agent's toolbar/tabstrip icon,
+  // dispatched to `chrome.agent.action.onEntryPointAction`.
+  struct EntryPointAction {
+    enum class Type {
+      kClick,
+      kNewConversation,
+      kChatAboutTab,
+    };
+
+    friend bool operator==(const EntryPointAction&,
+                           const EntryPointAction&) = default;
+
+    Type type = Type::kClick;
+    // Serialized `SessionID` of the browser window whose agent icon was
+    // clicked.
+    int window_id = -1;
+    // The extension API ID of the active tab for `kChatAboutTab` (unset if
+    // none or for other types).
+    std::optional<int> tab_id;
+  };
+
   class Observer : public base::CheckedObserver {
    public:
     // Called when an agent is added, removed, or updated.
@@ -131,6 +152,11 @@ class AgentService : public KeyedService,
     // `extension_id`.
     virtual void OnFlyoutAction(const extensions::ExtensionId& extension_id,
                                 const FlyoutAction& action) {}
+
+    // Called when the user triggers `action` on the toolbar/tabstrip icon of
+    // the agent backed by `extension_id`.
+    virtual void OnEntryPointAction(const extensions::ExtensionId& extension_id,
+                                    const EntryPointAction& action) {}
   };
 
   explicit AgentService(content::BrowserContext* context);
@@ -364,6 +390,33 @@ class AgentService : public KeyedService,
   // observers if they changed. Returns false if there is no such agent.
   bool SetShortcuts(const extensions::ExtensionId& extension_id,
                     std::vector<Agent::Shortcut> shortcuts);
+
+  // Sets the extension flyout URL for the agent backed by `extension_id`
+  // (overrides `agent.default_flyout`), or clears it when `flyout_url` is
+  // empty. Returns false without changing state if there is no such agent or if
+  // a non-empty `flyout_url` is not a valid `chrome-extension://` URL.
+  bool SetFlyoutUrl(const extensions::ExtensionId& extension_id,
+                    GURL flyout_url);
+
+  // Sets the partner-controlled toolbar badge for the agent backed by
+  // `extension_id`. Rejects non-positive `count`, clears `count` when
+  // `badge.type` is `kWorking`, and notifies observers if changed. Returns
+  // false without changing state if there is no such agent or `badge` is
+  // invalid.
+  bool SetBadge(const extensions::ExtensionId& extension_id,
+                Agent::Badge badge);
+
+  // Clears the partner-controlled toolbar badge for the agent backed by
+  // `extension_id`, notifying observers if changed. Returns false if there is
+  // no such agent.
+  bool ClearBadge(const extensions::ExtensionId& extension_id);
+
+  // Notifies observers that the user triggered `action` on the toolbar/tabstrip
+  // icon of the agent backed by `extension_id`. Returns false without notifying
+  // if there is no such agent, `action.window_id` is negative, or
+  // `action.tab_id` is set for a type other than `kChatAboutTab`.
+  bool NotifyEntryPointAction(const extensions::ExtensionId& extension_id,
+                              const EntryPointAction& action);
 
   // Notifies observers that the user took `action` in the flyout of the agent
   // backed by `extension_id`. Returns false without notifying if there is no

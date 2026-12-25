@@ -5,10 +5,23 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_ACTION_API_H_
 #define CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_ACTION_API_H_
 
+#include "chrome/browser/agents/agent_service.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_function_histogram_value.h"
+#include "extensions/common/extension_id.h"
+
+namespace content {
+class BrowserContext;
+}  // namespace content
 
 namespace extensions {
+
+// Dispatches `chrome.agent.action.onEntryPointAction` with a user gesture to
+// the owning agent extension.
+void DispatchAgentActionEntryPointAction(
+    content::BrowserContext* browser_context,
+    const ExtensionId& extension_id,
+    const agents::AgentService::EntryPointAction& action);
 
 // Implements `chrome.agent.action.setFlyout()`.
 class AgentActionSetFlyoutFunction : public ExtensionFunction {

@@ -618,6 +618,7 @@ enum HistogramValue {
   AGENT_ON_PANE_PRESENTATION_CHANGED = 593,
   AGENT_ON_NAVIGATION_REVIEW_REQUESTED = 594,
   AGENT_PANES_ON_PANE_PRESENTATION_CHANGED = 595,
+  AGENT_ACTION_ON_ENTRY_POINT_ACTION = 596,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY

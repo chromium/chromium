@@ -193,6 +193,12 @@ void AgentToolbarButtonsContainer::NotifyFlyoutAction(
   agent_service_->NotifyFlyoutAction(extension_id, action);
 }
 
+void AgentToolbarButtonsContainer::NotifyEntryPointAction(
+    const extensions::ExtensionId& extension_id,
+    const AgentService::EntryPointAction& action) {
+  agent_service_->NotifyEntryPointAction(extension_id, action);
+}
+
 void AgentToolbarButtonsContainer::MarkConversationsSeen(
     const extensions::ExtensionId& extension_id) {
   agent_service_->MarkConversationsSeen(extension_id);

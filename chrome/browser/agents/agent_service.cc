@@ -344,6 +344,7 @@ Agent CreateAgent(const extensions::Extension& extension) {
   if (!agent.website_url.is_valid()) {
     agent.website_url = extensions::OptionsPageInfo::GetOptionsPage(&extension);
   }
+  agent.flyout_url = extensions::AgentInfo::GetDefaultFlyoutURL(extension);
   return agent;
 }
 
@@ -1470,6 +1471,72 @@ bool AgentService::SetShortcuts(const extensions::ExtensionId& extension_id,
     agent->shortcuts = std::move(shortcuts);
     observers_.Notify(&Observer::OnAgentsChanged);
   }
+  return true;
+}
+
+bool AgentService::SetFlyoutUrl(const extensions::ExtensionId& extension_id,
+                                GURL flyout_url) {
+  Agent* agent = GetMutableAgent(extension_id);
+  if (!agent) {
+    return false;
+  }
+  if (!flyout_url.is_empty() &&
+      (!flyout_url.is_valid() ||
+       !flyout_url.SchemeIs(extensions::kExtensionScheme) ||
+       flyout_url.host() != extension_id)) {
+    return false;
+  }
+  if (agent->flyout_url != flyout_url) {
+    agent->flyout_url = std::move(flyout_url);
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+  return true;
+}
+
+bool AgentService::SetBadge(const extensions::ExtensionId& extension_id,
+                            Agent::Badge badge) {
+  Agent* agent = GetMutableAgent(extension_id);
+  if (!agent) {
+    return false;
+  }
+  if (badge.count && *badge.count <= 0) {
+    return false;
+  }
+  if (badge.type == Agent::Badge::Type::kWorking) {
+    badge.count.reset();
+    // TODO(crbug.com/593046030): Also clear `kWorking` if the extension's
+    // service worker process crashes while the extension remains loaded
+    // (currently cleared only on extension unload/shutdown).
+  }
+  if (agent->badge != badge) {
+    agent->badge = std::move(badge);
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+  return true;
+}
+
+bool AgentService::ClearBadge(const extensions::ExtensionId& extension_id) {
+  Agent* agent = GetMutableAgent(extension_id);
+  if (!agent) {
+    return false;
+  }
+  if (agent->badge.has_value()) {
+    agent->badge.reset();
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+  return true;
+}
+
+bool AgentService::NotifyEntryPointAction(
+    const extensions::ExtensionId& extension_id,
+    const EntryPointAction& action) {
+  if (!GetAgent(extension_id) || action.window_id < 0) {
+    return false;
+  }
+  if (action.tab_id && action.type != EntryPointAction::Type::kChatAboutTab) {
+    return false;
+  }
+  observers_.Notify(&Observer::OnEntryPointAction, extension_id, action);
   return true;
 }
 

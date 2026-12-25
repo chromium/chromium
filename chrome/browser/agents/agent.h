@@ -219,6 +219,34 @@ struct Agent {
     std::u16string title;
   };
 
+  // Optional toolbar/tabstrip icon badge set via
+  // `chrome.agent.action.setBadge`.
+  struct Badge {
+    enum class Type {
+      kWorking,
+      kNeedsAttention,
+      kDone,
+      kError,
+    };
+
+    Badge();
+    Badge(const Badge&);
+    Badge& operator=(const Badge&);
+    Badge(Badge&&) noexcept;
+    Badge& operator=(Badge&&) noexcept;
+    ~Badge();
+
+    friend bool operator==(const Badge&, const Badge&) = default;
+
+    Type type = Type::kWorking;
+    // Optional positive count (>= 1; unset for `kWorking`).
+    // TODO(crbug.com/593046030): Render numeric badge counts in
+    // `AgentButtonBase`.
+    std::optional<int> count;
+    // Optional sanitized tooltip suffix (max 256 chars).
+    std::u16string tooltip;
+  };
+
   // Highest-priority status across an agent's conversations, used to drive
   // toolbar iconography and notifications.
   enum class Status {
@@ -246,15 +274,28 @@ struct Agent {
   Agent& operator=(Agent&&);
   ~Agent();
 
-  // Returns the highest-priority status across `conversations`:
-  // kFailed > kNeedsHumanInput > kOngoing > kUnseenCompleted > kIdle.
+  // Returns the highest-priority status across `conversations` and `badge`:
+  // Chrome's active-actuation indicator and non-idle conversation states take
+  // precedence over `badge`.
   Status GetStatus() const;
+
+  // Returns `badge->tooltip` only when `badge` is driving the button's status
+  // (i.e. Chrome's active-actuation indicator and conversations are idle).
+  // Returns an empty string otherwise so partner tooltips cannot override
+  // Chrome-owned working/attention labels.
+  std::u16string GetEffectiveBadgeTooltip() const;
 
   extensions::ExtensionId extension_id;
   ui::ImageModel icon = GetPlaceholderIcon();
   std::u16string title;
   // The agent's homepage URL derived from its manifest (if any).
   GURL website_url;
+  // Effective extension flyout URL initialized from `agent.default_flyout` and
+  // overridable at runtime via `chrome.agent.action.setFlyout()`. Empty when
+  // no partner flyout page is configured.
+  GURL flyout_url;
+  // Optional partner-controlled badge set via `chrome.agent.action.setBadge()`.
+  std::optional<Badge> badge;
   std::vector<Conversation> conversations;
   std::vector<Shortcut> shortcuts;
 };

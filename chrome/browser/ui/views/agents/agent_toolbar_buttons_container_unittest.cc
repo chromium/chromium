@@ -27,11 +27,13 @@
 #include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
+#include "components/sessions/core/session_id.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
@@ -41,6 +43,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
@@ -88,6 +91,8 @@ class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
     SetShowNotificationCenterButton(true);
     ON_CALL(browser_, GetProfile())
         .WillByDefault(testing::Return(profile_.get()));
+    ON_CALL(browser_, GetSessionID())
+        .WillByDefault(testing::ReturnRef(session_id_));
     service_ = std::make_unique<AgentService>(profile_.get());
     Agent agent_a(kExtensionIdA);
     agent_a.title = u"Agent A";
@@ -168,6 +173,7 @@ class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
 
   std::unique_ptr<TestingProfile> profile_;
   std::unique_ptr<AgentService> service_;
+  const SessionID session_id_ = SessionID::NewUnique();
   testing::NiceMock<MockBrowserWindowInterface> browser_;
   std::unique_ptr<views::Widget> widget_;
 };
@@ -571,6 +577,12 @@ class TestActionObserver : public AgentService::Observer {
     last_extension_id_ = extension_id;
     last_action_ = action;
   }
+  void OnEntryPointAction(
+      const extensions::ExtensionId& extension_id,
+      const AgentService::EntryPointAction& action) override {
+    last_entry_point_extension_id_ = extension_id;
+    last_entry_point_action_ = action;
+  }
 
   const extensions::ExtensionId& last_extension_id() const {
     return last_extension_id_;
@@ -578,10 +590,19 @@ class TestActionObserver : public AgentService::Observer {
   const std::optional<AgentService::FlyoutAction>& last_action() const {
     return last_action_;
   }
+  const extensions::ExtensionId& last_entry_point_extension_id() const {
+    return last_entry_point_extension_id_;
+  }
+  const std::optional<AgentService::EntryPointAction>& last_entry_point_action()
+      const {
+    return last_entry_point_action_;
+  }
 
  private:
   extensions::ExtensionId last_extension_id_;
   std::optional<AgentService::FlyoutAction> last_action_;
+  extensions::ExtensionId last_entry_point_extension_id_;
+  std::optional<AgentService::EntryPointAction> last_entry_point_action_;
 };
 
 TEST_F(AgentToolbarButtonsContainerTest, ClickDispatchesNewFullScreenChat) {
@@ -602,6 +623,12 @@ TEST_F(AgentToolbarButtonsContainerTest, ClickDispatchesNewFullScreenChat) {
   ASSERT_TRUE(observer.last_action().has_value());
   EXPECT_EQ(AgentService::FlyoutAction::Type::kNewConversation,
             observer.last_action()->type);
+  EXPECT_EQ(kExtensionIdA, observer.last_entry_point_extension_id());
+  ASSERT_TRUE(observer.last_entry_point_action().has_value());
+  EXPECT_EQ(AgentService::EntryPointAction::Type::kNewConversation,
+            observer.last_entry_point_action()->type);
+  EXPECT_EQ(session_id_.id(), observer.last_entry_point_action()->window_id);
+  EXPECT_EQ(std::nullopt, observer.last_entry_point_action()->tab_id);
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, ClickDispatchesChatAboutCurrentTab) {
@@ -639,6 +666,12 @@ TEST_F(AgentToolbarButtonsContainerTest, ClickDispatchesChatAboutCurrentTab) {
   EXPECT_EQ(AgentService::FlyoutAction::Type::kChatAboutTab,
             observer.last_action()->type);
   EXPECT_EQ(expected_tab_id.id(), observer.last_action()->tab_id);
+  EXPECT_EQ(kExtensionIdA, observer.last_entry_point_extension_id());
+  ASSERT_TRUE(observer.last_entry_point_action().has_value());
+  EXPECT_EQ(AgentService::EntryPointAction::Type::kChatAboutTab,
+            observer.last_entry_point_action()->type);
+  EXPECT_EQ(session_id_.id(), observer.last_entry_point_action()->window_id);
+  EXPECT_EQ(expected_tab_id.id(), observer.last_entry_point_action()->tab_id);
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, SetFlyoutArrowUpdatesControllerArrow) {
@@ -1702,6 +1735,51 @@ TEST_F(AgentToolbarButtonsContainerTest,
   // visibility, so it must not override the layout-driven hidden state.
   container->SetActiveSidePanelExtensionId(kExtensionIdA);
   EXPECT_FALSE(container->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       BadgeTooltipAppliesWhenIdleAndYieldsToActiveActuation) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  AgentToolbarButton* button = GetButton(container, 0);
+
+  Agent::Badge badge;
+  badge.type = Agent::Badge::Type::kDone;
+  badge.tooltip = u"2 tasks ready";
+  ASSERT_TRUE(service_->SetBadge(kExtensionIdA, badge));
+  const std::u16string expected_custom_label = l10n_util::GetStringFUTF16(
+      IDS_AGENTS_TOOLBAR_BUTTON_CUSTOM_TOOLTIP, u"Agent A", u"2 tasks ready");
+  EXPECT_EQ(expected_custom_label, button->GetTooltipText());
+  EXPECT_EQ(expected_custom_label,
+            button->GetViewAccessibility().GetCachedName());
+
+  // While Chrome has an active-actuation task, its working label takes
+  // precedence over any partner badge tooltip.
+  Agent::Conversation conv;
+  conv.id = "c1";
+  conv.title = u"Actuate";
+  conv.status = Agent::Conversation::Status::kFinished;
+  conv.unseen = false;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {conv}));
+  ASSERT_TRUE(service_->MarkConversationsSeen(kExtensionIdA));
+  Agent::Conversation::Task task;
+  task.title = u"Actuate";
+  task.permissions.allowed_write_tabs = {tabs::TabHandle(1)};
+  ASSERT_TRUE(service_->StartTask(kExtensionIdA, "c1", task));
+
+  badge.tooltip = u"Idle";
+  ASSERT_TRUE(service_->SetBadge(kExtensionIdA, badge));
+  const std::u16string expected_working_label =
+      l10n_util::GetStringFUTF16(IDS_AGENTS_TOOLBAR_BUTTON_WORKING, u"Agent A");
+  EXPECT_EQ(expected_working_label, button->GetTooltipText());
+  EXPECT_EQ(expected_working_label,
+            button->GetViewAccessibility().GetCachedName());
+
+  ASSERT_TRUE(service_->StopTask(kExtensionIdA, "c1"));
+  const std::u16string expected_restored_label = l10n_util::GetStringFUTF16(
+      IDS_AGENTS_TOOLBAR_BUTTON_CUSTOM_TOOLTIP, u"Agent A", u"Idle");
+  EXPECT_EQ(expected_restored_label, button->GetTooltipText());
+  EXPECT_EQ(expected_restored_label,
+            button->GetViewAccessibility().GetCachedName());
 }
 
 }  // namespace
