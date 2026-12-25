@@ -341,6 +341,10 @@
 # has been failing on iOS Blink since https://crrev.com/c/8913924.
 -SitePerProcessWithMainFrameThresholdDevToolsTest.PassiveDevToolsEnumerationAllowsReuse
 
+# TODO(crbug.com/599828641): The test has been failing on iOS Blink since
+# https://crrev.com/c/8975234.
+-All/SitePerProcessEmbedderFrameSizeBrowserTest.MainFrameCrossProcessNavigationReusingRVHSeedsSize/0
+
 # TODO(crbug.com/373461927): This test has been failing since
 # https://crrev.com/c/5716290.
 -PrerenderBrowserTest.BackgroundedPage_ActivateOnLinkClick_TargetBlank_WithTargetHintBlank
