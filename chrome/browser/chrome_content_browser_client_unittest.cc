@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <initializer_list>
 #include <list>
 #include <map>
 #include <memory>
@@ -312,6 +313,9 @@
 #include "base/memory/scoped_refptr.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "content/public/test/test_utils.h"
+#include "extensions/browser/api/web_request/web_request_api.h"
+#include "extensions/browser/event_router.h"
+#include "extensions/browser/event_router_factory.h"
 #include "extensions/browser/extension_config_map.h"
 #include "extensions/browser/extension_config_map_factory.h"
 #include "extensions/browser/extension_prefs.h"
@@ -320,7 +324,14 @@
 #include "extensions/browser/script_injection_tracker.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
+#include "extensions/common/extension_features.h"
+#include "extensions/common/mojom/api_permission_id.mojom-shared.h"
 #include "extensions/common/mojom/context_type.mojom.h"
+#include "extensions/common/permissions/api_permission_set.h"
+#include "extensions/common/permissions/manifest_permission_set.h"
+#include "extensions/common/permissions/permission_set.h"
+#include "extensions/common/permissions/permissions_data.h"
+#include "extensions/common/url_pattern_set.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/filename_util.h"
 #include "net/base/net_errors.h"
@@ -513,6 +524,115 @@ TEST_F(ChromeContentBrowserClientIsPopupBypassAllowedTest, NormalWebPage) {
   ChromeContentBrowserClient client;
   NavigateAndCommit(GURL("https://example.com"));
   EXPECT_FALSE(client.IsPopupBypassAllowed(main_rfh()));
+}
+
+class ChromeContentBrowserClientShouldPreconnectNavigationTest
+    : public ChromeRenderViewHostTestHarness {
+ public:
+  void SetUp() override {
+    ChromeRenderViewHostTestHarness::SetUp();
+    extensions::EventRouterFactory::GetInstance()->SetTestingFactory(
+        profile(), base::BindRepeating([](content::BrowserContext* context)
+                                           -> std::unique_ptr<KeyedService> {
+          return std::make_unique<extensions::EventRouter>(
+              context, extensions::ExtensionPrefs::Get(context));
+        }));
+    extensions::WebRequestAPI::GetFactoryInstance()->SetTestingFactoryAndUse(
+        profile(), base::BindRepeating([](content::BrowserContext* context)
+                                           -> std::unique_ptr<KeyedService> {
+          return std::make_unique<extensions::WebRequestAPI>(context);
+        }));
+    NavigateAndCommit(GURL("https://example.com"));
+  }
+  scoped_refptr<const extensions::Extension> LoadExtensionWithPermissions(
+      const std::string& name,
+      std::initializer_list<std::string> permissions) {
+    extensions::ExtensionBuilder builder(name);
+    for (const std::string& perm : permissions) {
+      builder.AddAPIPermission(perm);
+    }
+    auto ext = builder.Build();
+    extensions::ExtensionRegistry::Get(profile())->AddEnabled(ext);
+    extensions::ExtensionRegistry::Get(profile())->TriggerOnLoaded(ext.get());
+    return ext;
+  }
+};
+
+TEST_F(ChromeContentBrowserClientShouldPreconnectNavigationTest,
+       PassiveWebRequestAllowsPreconnectWhenEnabled) {
+  ChromeContentBrowserClient client;
+  ASSERT_TRUE(client.ShouldPreconnectNavigation(main_rfh()));
+  LoadExtensionWithPermissions("Passive", {"webRequest"});
+
+  {
+    base::test::ScopedFeatureList off;
+    off.InitAndDisableFeature(
+        features::kOptimizeWebRequestProxyForNavigationPreconnect);
+    EXPECT_FALSE(client.ShouldPreconnectNavigation(main_rfh()));
+  }
+
+  base::test::ScopedFeatureList on(
+      features::kOptimizeWebRequestProxyForNavigationPreconnect);
+  EXPECT_TRUE(client.ShouldPreconnectNavigation(main_rfh()));
+}
+
+TEST_F(ChromeContentBrowserClientShouldPreconnectNavigationTest,
+       BlockingWebRequestAndRuntimePermissionChanges) {
+  base::test::ScopedFeatureList on(
+      features::kOptimizeWebRequestProxyForNavigationPreconnect);
+  ChromeContentBrowserClient client;
+
+  auto ext = LoadExtensionWithPermissions("Passive", {"webRequest"});
+  EXPECT_TRUE(client.ShouldPreconnectNavigation(main_rfh()));
+
+  auto set_apis =
+      [&](std::initializer_list<extensions::mojom::APIPermissionID> ids) {
+        extensions::APIPermissionSet apis;
+        for (auto id : ids) {
+          apis.insert(id);
+        }
+        ext->permissions_data()->SetPermissions(
+            std::make_unique<extensions::PermissionSet>(
+                std::move(apis), extensions::ManifestPermissionSet(),
+                extensions::URLPatternSet(), extensions::URLPatternSet()),
+            std::make_unique<extensions::PermissionSet>());
+      };
+
+  set_apis({extensions::mojom::APIPermissionID::kWebRequest,
+            extensions::mojom::APIPermissionID::kWebRequestBlocking});
+  EXPECT_FALSE(client.ShouldPreconnectNavigation(main_rfh()));
+
+  set_apis({extensions::mojom::APIPermissionID::kWebRequest});
+  EXPECT_TRUE(client.ShouldPreconnectNavigation(main_rfh()));
+}
+
+TEST_F(ChromeContentBrowserClientShouldPreconnectNavigationTest,
+       ForceProxyDisablesPreconnect) {
+  base::test::ScopedFeatureList on(
+      features::kOptimizeWebRequestProxyForNavigationPreconnect);
+  ChromeContentBrowserClient client;
+
+  {
+    base::test::ScopedFeatureList force(
+        extensions_features::kForceWebRequestProxyForTest);
+    EXPECT_FALSE(client.ShouldPreconnectNavigation(main_rfh()));
+  }
+
+  auto* web_request_api =
+      extensions::BrowserContextKeyedAPIFactory<extensions::WebRequestAPI>::Get(
+          profile());
+  ASSERT_TRUE(web_request_api);
+  web_request_api->ForceProxyForTesting();
+  EXPECT_FALSE(client.ShouldPreconnectNavigation(main_rfh()));
+}
+
+TEST_F(ChromeContentBrowserClientShouldPreconnectNavigationTest,
+       DeclarativeNetRequestDisablesPreconnect) {
+  base::test::ScopedFeatureList on(
+      features::kOptimizeWebRequestProxyForNavigationPreconnect);
+  ChromeContentBrowserClient client;
+  LoadExtensionWithPermissions("DNR", {"declarativeNetRequest"});
+  EXPECT_FALSE(client.ShouldPreconnectNavigation(main_rfh()));
 }
 
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)

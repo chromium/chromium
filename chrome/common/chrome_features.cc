@@ -1591,6 +1591,11 @@ BASE_FEATURE(kOnConnectNative, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kOomIntervention, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 
+// When enabled, navigation preconnect is only skipped when an active extension
+// may block or redirect requests, rather than for passive webRequest observers.
+BASE_FEATURE(kOptimizeWebRequestProxyForNavigationPreconnect,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 #if BUILDFLAG(IS_WIN)
 // Changes behavior of App Launch Prefetch to ignore chrome browser launches
 // after acquiry of the singleton.

@@ -1032,6 +1032,7 @@ void WebRequestAPI::OnOTRBrowserContextShutdown(
 }
 
 void WebRequestAPI::ForceProxyForTesting() {
+  force_proxy_for_testing_ = true;
   ++web_request_extension_count_;
   UpdateMayHaveProxies();
 }
@@ -1061,6 +1062,31 @@ bool WebRequestAPI::MayHaveProxiesForFrame(
            IsAvailableToWebViewEmbedderWebPageFrame(render_frame_host) ||
            IsAvailableToWebViewEmbedderWebUIFrame(render_frame_host);
   }
+}
+
+bool WebRequestAPI::MayBlockRequestsForFrame(
+    content::RenderFrameHost* render_frame_host) const {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (force_proxy_for_testing_ ||
+      base::FeatureList::IsEnabled(
+          extensions_features::kForceWebRequestProxyForTest) ||
+      declarative_request_extension_count_ > 0 ||
+      IsAvailableToWebViewEmbedderWebPageFrame(render_frame_host) ||
+      IsAvailableToWebViewEmbedderWebUIFrame(render_frame_host) ||
+      IsAvailableToWebViewEmbedderExtensionFrame(render_frame_host)) {
+    return true;
+  }
+  if (web_request_extension_count_ == 0) {
+    return false;
+  }
+  // Check live permissions rather than maintaining a load/unload counter,
+  // since `kWebRequestBlocking` can be granted or revoked at runtime.
+  return std::ranges::any_of(
+      ExtensionRegistry::Get(browser_context_)->enabled_extensions(),
+      [](const scoped_refptr<const Extension>& extension) {
+        return extension->permissions_data()->HasAPIPermission(
+            APIPermissionID::kWebRequestBlocking);
+      });
 }
 
 bool WebRequestAPI::HasWebRequestOrDeclarativeWebRequestExtension() const {

@@ -9352,20 +9352,29 @@ bool ChromeContentBrowserClient::ShouldPreconnectNavigation(
     content::RenderFrameHost* render_frame_host) {
   content::BrowserContext* browser_context =
       render_frame_host->GetBrowserContext();
+  if (prefetch::IsSomePreloadingEnabled(
+          *Profile::FromBrowserContext(browser_context)->GetPrefs()) !=
+      content::PreloadingEligibility::kEligible) {
+    return false;
+  }
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   // An extension could be blocking connections for privacy reasons, so skip
-  // optimization if there are any extensions with WebRequest permissions.
+  // optimization if an extension may block or redirect the navigation. Check
+  // `MayHaveProxiesForFrame` before querying the feature flag to avoid
+  // activating the trial on unaffected navigations.
   const auto* web_request_api =
       extensions::BrowserContextKeyedAPIFactory<extensions::WebRequestAPI>::Get(
           browser_context);
-  if (!web_request_api ||
-      web_request_api->MayHaveProxiesForFrame(render_frame_host)) {
+  if (!web_request_api) {
     return false;
   }
+  if (web_request_api->MayHaveProxiesForFrame(render_frame_host)) {
+    return base::FeatureList::IsEnabled(
+               features::kOptimizeWebRequestProxyForNavigationPreconnect) &&
+           !web_request_api->MayBlockRequestsForFrame(render_frame_host);
+  }
 #endif
-  return prefetch::IsSomePreloadingEnabled(
-             *Profile::FromBrowserContext(browser_context)->GetPrefs()) ==
-         content::PreloadingEligibility::kEligible;
+  return true;
 }
 
 bool ChromeContentBrowserClient::ShouldDisableOriginAgentClusterDefault(

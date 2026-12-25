@@ -364,6 +364,16 @@ class WebRequestAPI : public BrowserContextKeyedAPI,
   bool MayHaveProxiesForFrame(
       content::RenderFrameHost* render_frame_host) const;
 
+  // Returns true if requests from `render_frame_host` may be blocked or
+  // redirected before a network connection is established. `render_frame_host`
+  // may be null, in which case frame-specific `<webview>` checks are skipped.
+  // This check is conservative: it returns true whenever any enabled extension
+  // holds `webRequestBlocking` (regardless of active listeners), or any
+  // declarative{Web,Net}Request permission is present, or `render_frame_host`
+  // is embedded in a `<webview>` (including WebUI and web-page embedders).
+  bool MayBlockRequestsForFrame(
+      content::RenderFrameHost* render_frame_host) const;
+
   bool HasExtraHeadersListenerForTesting();
 
  private:
@@ -459,6 +469,7 @@ class WebRequestAPI : public BrowserContextKeyedAPI,
   // Stores the last result of |MayHaveProxies()|, so it can be used in
   // |UpdateMayHaveProxies()|.
   bool may_have_proxies_;
+  bool force_proxy_for_testing_ = false;
 
   base::ScopedObservation<ExtensionRegistry, ExtensionRegistryObserver>
       extension_registry_observation_{this};
