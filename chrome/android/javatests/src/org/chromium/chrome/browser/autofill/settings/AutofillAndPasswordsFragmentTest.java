@@ -28,6 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForNoView;
+import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.chrome.browser.settings.SettingsSearchTestUtils.assertPreferenceScreenMatchesIndex;
 
 import android.app.PendingIntent;
@@ -189,7 +190,7 @@ public class AutofillAndPasswordsFragmentTest {
 
         mSettingsTestRule.startSettingsActivity();
 
-        onView(withId(R.id.menu_id_targeted_help)).perform(click());
+        waitForView(withId(R.id.menu_id_targeted_help)).click();
 
         verify(mHelpAndFeedbackLauncher)
                 .show(
