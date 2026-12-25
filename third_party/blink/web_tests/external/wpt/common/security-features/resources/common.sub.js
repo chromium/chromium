@@ -1351,7 +1351,11 @@ function invokeFromWorker(workerType, isDataUrl, workerOptions,
                             sourceContextList: sourceContextList.slice(1)});
         return bindEvents2(worker, "message", worker, "error", window, "error");
       } else if (workerType === "sharedworker") {
-        const worker = new SharedWorker(url, workerOptions);
+        // Use a unique name so tests with identical worker URLs (e.g. data:
+        // URLs) don't attach to a SharedWorker kept alive from an earlier test
+        // (such as one frozen in BFCache with a different inherited policy).
+        const options = Object.assign({name: guid()}, workerOptions);
+        const worker = new SharedWorker(url, options);
         worker.port.start();
         worker.port.postMessage({subresource: subresource,
                                  sourceContextList: sourceContextList.slice(1)});
