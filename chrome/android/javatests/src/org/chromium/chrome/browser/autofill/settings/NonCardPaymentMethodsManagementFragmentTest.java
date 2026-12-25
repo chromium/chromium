@@ -27,7 +27,6 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.DisableIf;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.RequiresRestart;
@@ -106,6 +105,7 @@ public class NonCardPaymentMethodsManagementFragmentTest {
                             specs.getResolvedIconUrl(FINANCIAL_ACCOUNT_DISPLAY_ICON_URL),
                             FINANCIAL_ACCOUNT_DISPLAY_ICON_BITMAP);
                     getPrefService().setBoolean(Pref.FACILITATED_PAYMENTS_EWALLET, true);
+                    getPrefService().setBoolean(Pref.FACILITATED_PAYMENTS_A2A_ENABLED, true);
                     // Set the A2A flow to have been shown at least once.
                     getPrefService().setBoolean(Pref.FACILITATED_PAYMENTS_A2A_TRIGGERED_ONCE, true);
                 });
@@ -114,6 +114,12 @@ public class NonCardPaymentMethodsManagementFragmentTest {
     @After
     public void tearDown() throws TimeoutException {
         mAutofillTestHelper.clearAllDataForTesting();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    getPrefService().clearPref(Pref.FACILITATED_PAYMENTS_EWALLET);
+                    getPrefService().clearPref(Pref.FACILITATED_PAYMENTS_A2A_ENABLED);
+                    getPrefService().clearPref(Pref.FACILITATED_PAYMENTS_A2A_TRIGGERED_ONCE);
+                });
     }
 
     // Test that when the A2A flow has been triggered at least once, the A2A preference toggle is
@@ -185,7 +191,6 @@ public class NonCardPaymentMethodsManagementFragmentTest {
     // Test that when the A2A preference is set to false, the A2A toggle is not checked.
     @Test
     @MediumTest
-    @DisabledTest(message = "Flaky. See crbug.com/514670265")
     public void testA2aPrefDisabled_a2aSwitchDisabled() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -295,7 +300,6 @@ public class NonCardPaymentMethodsManagementFragmentTest {
     // off.
     @Test
     @MediumTest
-    @DisabledTest(message = "Flaky. See crbug.com/514670265")
     public void testEwalletSwitchDisabled_eWalletRowItemsRemoved() throws TimeoutException {
         AutofillTestHelper.addEwallet(EWALLET_ACCOUNT);
         SettingsActivityInterface activity = mSettingsActivityTestRule.startSettingsActivity(new Bundle());
@@ -312,7 +316,6 @@ public class NonCardPaymentMethodsManagementFragmentTest {
     // Test that eWallet accounts are added when the eWallet toggle is turned on.
     @Test
     @MediumTest
-    @DisabledTest(message = "Flaky. See crbug.com/514670265")
     public void testEwalletSwitchEnabled_eWalletRowItemsAdded() throws TimeoutException {
         AutofillTestHelper.addEwallet(EWALLET_ACCOUNT);
         ThreadUtils.runOnUiThreadBlocking(
