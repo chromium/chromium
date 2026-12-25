@@ -9,9 +9,9 @@
 #include <algorithm>
 #include <memory>
 #include <numeric>
+#include <ranges>
 
 #include "base/auto_reset.h"
-#include "base/containers/adapters.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
@@ -331,7 +331,7 @@ void InfoBarContainerView::UpdateQueuedIndicator(
   bool has_staying_eligible_bar = false;
   InfoBarView* host = nullptr;
 
-  for (infobars::InfoBar* infobar : base::Reversed(infobars())) {
+  for (infobars::InfoBar* infobar : std::views::reverse(infobars())) {
     if (infobar == removing || !infobar->owner()) {
       continue;
     }

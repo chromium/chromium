@@ -5,6 +5,7 @@
 #include "chrome/browser/actor/task_ui/actor_task_ui_model_impl.h"
 
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -12,7 +13,6 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/containers/adapters.h"
 #include "base/containers/enum_set.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -307,7 +307,7 @@ std::vector<ActorTaskUiModel::TaskView> ActorTaskUiModelImpl::GetTasks() const {
   tasks.reserve(tasks_.size());
   // Most recently started first. IDs increase as tasks are added, so that is
   // the reverse of the `tasks_` order.
-  for (const auto& [_, task_view] : base::Reversed(tasks_)) {
+  for (const auto& [_, task_view] : std::views::reverse(tasks_)) {
     tasks.push_back(task_view);
   }
   return tasks;

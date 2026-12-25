@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -18,7 +19,6 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/containers/adapters.h"
 #include "base/containers/circular_deque.h"
 #include "base/containers/span.h"
 #include "base/json/json_writer.h"
@@ -570,7 +570,7 @@ bool SessionStreamRecorder::UpdateUpstreamResponseCode(
     int64_t client_sequence_number, int http_response_code,
     int32_t resend_attempt) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  for (Entry& entry : base::Reversed(entries_)) {
+  for (Entry& entry : std::views::reverse(entries_)) {
     if (std::holds_alternative<browser_actuator::ActuatorUpstreamMessage>(
             entry.message)) {
       const auto& upstream =

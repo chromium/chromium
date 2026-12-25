@@ -6,11 +6,11 @@
 
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "base/containers/adapters.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/values_test_util.h"
@@ -139,7 +139,7 @@ class SignInInternalsHandlerTest : public testing::Test {
   //   - arg1(): event_name ("signin-info-changed")
   //   - arg2(): data (the `signin_status` dictionary)
   const base::ListValue* GetLatestBoundSessionInfoFromListener() {
-    for (const auto& call_data_ptr : base::Reversed(web_ui_.call_data())) {
+    for (const auto& call_data_ptr : std::views::reverse(web_ui_.call_data())) {
       const content::TestWebUI::CallData& call_data = *call_data_ptr;
       if (call_data.function_name() == "cr.webUIListenerCallback" &&
           call_data.arg1() && call_data.arg1()->is_string() &&
@@ -161,7 +161,7 @@ class SignInInternalsHandlerTest : public testing::Test {
   //   - arg3(): data (the `signin_status` dictionary)
   const base::ListValue* GetLatestBoundSessionInfoFromCallback(
       std::string_view callback_id) {
-    for (const auto& call_data_ptr : base::Reversed(web_ui_.call_data())) {
+    for (const auto& call_data_ptr : std::views::reverse(web_ui_.call_data())) {
       const content::TestWebUI::CallData& call_data = *call_data_ptr;
       if (call_data.function_name() == "cr.webUIResponse" && call_data.arg1() &&
           call_data.arg1()->is_string() &&
@@ -184,7 +184,7 @@ class SignInInternalsHandlerTest : public testing::Test {
   //   - arg3(): data (the `signin_status` dictionary)
   const base::ListValue* GetLatestBoundSessionFeatureStatusFromCallback(
       std::string_view callback_id) {
-    for (const auto& call_data_ptr : base::Reversed(web_ui_.call_data())) {
+    for (const auto& call_data_ptr : std::views::reverse(web_ui_.call_data())) {
       const content::TestWebUI::CallData& call_data = *call_data_ptr;
       if (call_data.function_name() == "cr.webUIResponse" && call_data.arg1() &&
           call_data.arg1()->is_string() &&

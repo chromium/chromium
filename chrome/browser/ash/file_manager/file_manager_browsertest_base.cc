@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <ostream>
+#include <ranges>
 #include <set>
 #include <string_view>
 #include <utility>
@@ -28,7 +29,6 @@
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
-#include "base/containers/adapters.h"
 #include "base/containers/circular_deque.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/map_util.h"
@@ -799,7 +799,7 @@ class TestVolume {
   // (since every ancestor path is a strict prefix of its descendants).
   static bool FlushDirectoryModifiedTimes(
       const std::map<base::FilePath, base::Time>& dirs_to_touch) {
-    for (const auto& [dir_path, mtime] : base::Reversed(dirs_to_touch)) {
+    for (const auto& [dir_path, mtime] : std::views::reverse(dirs_to_touch)) {
       if (!base::TouchFile(dir_path, mtime, mtime)) {
         return false;
       }

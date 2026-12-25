@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
@@ -15,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/containers/adapters.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
@@ -587,7 +587,7 @@ std::optional<uint64_t> FindDispatchedEventRequestId(
     const std::vector<std::unique_ptr<Event>>& events,
     std::string_view event_name,
     const GURL& url) {
-  for (const auto& event : base::Reversed(events)) {
+  for (const auto& event : std::views::reverse(events)) {
     if (event->event_name != event_name || event->args().empty() ||
         !event->args()[0].is_dict()) {
       continue;

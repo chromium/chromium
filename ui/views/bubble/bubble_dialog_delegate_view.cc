@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
@@ -14,7 +15,6 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/containers/adapters.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -1345,7 +1345,7 @@ BubbleDialogDelegate* BubbleDialogDelegate::GetAnchoredDialog(
   }
   if (ui::TrackedElement* element = anchor.GetIfElement()) {
     for (BubbleDialogDelegate* delegate :
-         base::Reversed(GetAnchoredTrackedElementDelegates())) {
+         std::views::reverse(GetAnchoredTrackedElementDelegates())) {
       if (delegate->anchor_tracked_element_.get() == element) {
         return delegate;
       }

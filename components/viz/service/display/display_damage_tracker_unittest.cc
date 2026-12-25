@@ -5,10 +5,10 @@
 #include "components/viz/service/display/display_damage_tracker.h"
 
 #include <memory>
+#include <ranges>
 #include <utility>
 #include <vector>
 
-#include "base/containers/adapters.h"
 #include "base/test/null_task_runner.h"
 #include "components/viz/common/quads/compositor_frame.h"
 #include "components/viz/common/quads/compositor_render_pass.h"
@@ -380,7 +380,7 @@ class DisplayDamageTrackerLowLatencyTest : public DisplayDamageTrackerTest {
  protected:
   void TearDown() override {
     for (const auto& [parent, child] :
-         base::Reversed(registered_hierarchies_)) {
+         std::views::reverse(registered_hierarchies_)) {
       manager_.UnregisterFrameSinkHierarchy(parent, child);
     }
     DisplayDamageTrackerTest::TearDown();

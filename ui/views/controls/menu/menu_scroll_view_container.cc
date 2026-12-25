@@ -9,12 +9,12 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <utility>
 #include <variant>
 #include <vector>
 
 #include "base/check.h"
-#include "base/containers/adapters.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/not_fatal_until.h"
@@ -366,7 +366,7 @@ void MenuScrollViewContainer::UpdatePinnedItems() {
   // then move it and everything after it. New items are inserted before any
   // existing footers, since they sat above them in the SubmenuView.
   View* first_pinned_footer = nullptr;
-  for (View* child : base::Reversed(content_view_->children())) {
+  for (View* child : std::views::reverse(content_view_->children())) {
     if (auto* item = AsViewClass<MenuItemView>(child)) {
       if (!item->IsPinned()) {
         break;

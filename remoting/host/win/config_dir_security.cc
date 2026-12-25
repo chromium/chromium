@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,7 +17,6 @@
 
 #include "base/base_paths_win.h"
 #include "base/check_is_test.h"
-#include "base/containers/adapters.h"
 #include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
@@ -911,7 +911,7 @@ bool ReplacePreExistingConfigDirectory(
         std::move(opened_restore_dir).value();
 
     bool all_restored = true;
-    for (const auto& name : base::Reversed(moved_names)) {
+    for (const auto& name : std::views::reverse(moved_names)) {
       BY_HANDLE_FILE_INFORMATION current_info = {};
       if (!::GetFileInformationByHandle(restore_dir_handle.Get(),
                                         &current_info) ||
@@ -1147,7 +1147,7 @@ bool SecureConfigDirectory(const base::FilePath& config_dir,
     // directories cannot be removed while they are open.
     dir_handle.Close();
     pinned_handles.clear();
-    for (const auto& dir : base::Reversed(created_dirs)) {
+    for (const auto& dir : std::views::reverse(created_dirs)) {
       ::RemoveDirectoryW(dir.value().c_str());
     }
   };

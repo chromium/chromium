@@ -10,6 +10,7 @@
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -23,7 +24,6 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
-#include "base/containers/adapters.h"
 #include "base/containers/extend.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/to_vector.h"
@@ -2413,7 +2413,7 @@ void NetworkContext::SetSocketLayerNetworkConditions(
   // recently used first, so the new session's HttpServerProperties ends up
   // with the same recency order.
   for (const auto& [origin, network_anonymization_key] :
-       base::Reversed(quic_hints_)) {
+       std::views::reverse(quic_hints_)) {
     session->http_server_properties->SetQuicAlternativeService(
         origin, network_anonymization_key,
         net::AlternativeService(net::NextProto::kProtoQUIC, "", origin.port()),

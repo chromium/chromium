@@ -7,13 +7,13 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <ranges>
 #include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
 #include "base/command_line.h"
-#include "base/containers/adapters.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -566,7 +566,7 @@ GURL GetLastWorkforceAuthPortalUrl(
   content::BrowserContext* browser_context =
       navigation_handle.GetWebContents()->GetBrowserContext();
   const std::vector<GURL>& chain = navigation_handle.GetRedirectChain();
-  for (const GURL& url : base::Reversed(chain)) {
+  for (const GURL& url : std::views::reverse(chain)) {
     if (url.SchemeIsHTTPOrHTTPS() &&
         IsPairedWorkforceAuthOrigin(url::Origin::Create(url),
                                     browser_context)) {

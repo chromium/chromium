@@ -10,12 +10,12 @@
 #include <algorithm>
 #include <limits>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-#include "base/containers/adapters.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "ui/accessibility/ax_computed_node_data.h"
@@ -285,7 +285,7 @@ Run Collect(const AXNode& box, const AXNode& root) {
       if (forward) {
         result.append_range(seg.boxes);
       } else {
-        result.append_range(base::Reversed(seg.boxes));
+        result.append_range(std::views::reverse(seg.boxes));
       }
       if (!(forward ? seg.reaches_end : seg.reaches_start)) {
         break;

@@ -7,11 +7,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "base/containers/adapters.h"
 #include "base/containers/circular_deque.h"
 #include "base/format_macros.h"
 #include "base/observer_list.h"
@@ -77,7 +77,7 @@ void BreadcrumbManager::SetPreviousSessionEvents(
   // Insert `events` before the oldest event in the log, preserving their order.
   // If adding all valid events would exceed `kMaxBreadcrumbs`, skip the
   // oldest ones at the front of `events`.
-  for (const std::string& event : base::Reversed(events)) {
+  for (const std::string& event : std::views::reverse(events)) {
     if (breadcrumbs_.size() >= kMaxBreadcrumbs) {
       break;
     }

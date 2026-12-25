@@ -11,13 +11,13 @@
 #include <array>
 #include <initializer_list>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
-#include "base/containers/adapters.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -502,7 +502,7 @@ TEST_F(FileSecurityUtilTest, OpenEntryNoFollow_OpensPathLongerThanMaxPath) {
   std::vector<base::FilePath> created_dirs;
   // `ScopedTempDir` may not be able to remove paths longer than `MAX_PATH`.
   base::ScopedClosureRunner remove_long_dirs(base::BindLambdaForTesting([&] {
-    for (const base::FilePath& dir : base::Reversed(created_dirs)) {
+    for (const base::FilePath& dir : std::views::reverse(created_dirs)) {
       ::RemoveDirectoryW(dir.value().c_str());
     }
   }));

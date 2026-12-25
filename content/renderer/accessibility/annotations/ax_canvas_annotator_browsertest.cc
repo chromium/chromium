@@ -5,12 +5,12 @@
 #include "content/renderer/accessibility/annotations/ax_canvas_annotator.h"
 
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
-#include "base/containers/adapters.h"
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
@@ -256,7 +256,7 @@ class AXCanvasAnnotatorTest : public RenderAccessibilityImplTest {
 
   std::string GetLatestCanvasAnnotation() {
     const auto& updates = GetHandledAccUpdates();
-    for (const auto& update : base::Reversed(updates)) {
+    for (const auto& update : std::views::reverse(updates)) {
       if (const ui::AXNodeData* canvas = FindCanvasNode(update)) {
         return canvas->GetStringAttribute(
             ax::mojom::StringAttribute::kCanvasAnnotation);

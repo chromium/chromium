@@ -5,11 +5,11 @@
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 
 #include <optional>
+#include <ranges>
 #include <vector>
 
 #include "base/auto_reset.h"
 #include "base/callback_list.h"
-#include "base/containers/adapters.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -458,7 +458,7 @@ void SaveAllWindowPlacements() {
         return true;
       });
   for (const base::WeakPtr<BrowserWindowInterface>& browser :
-       base::Reversed(browsers)) {
+       std::views::reverse(browsers)) {
     if (browser) {
       SaveWindowPlacement(browser.get());
     }

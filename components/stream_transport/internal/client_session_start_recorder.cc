@@ -9,12 +9,12 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-#include "base/containers/adapters.h"
 #include "base/sequence_checker.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
 #include "components/stream_transport/internal/session_stream_recorder.h"
@@ -152,7 +152,7 @@ ClientSessionStartRecorder::GetAllStarts(size_t max_message_bytes) const {
   std::vector<ClientSessionStartSnapshot> snapshots;
   snapshots.reserve(records_.size());
 
-  for (const StartRecord& record : base::Reversed(records_)) {
+  for (const StartRecord& record : std::views::reverse(records_)) {
     SessionSnapshot session_snapshot = record.recorder->BuildSnapshot(
         record.recorder->entries().size(), max_message_bytes);
     ClientSessionStartSnapshot snapshot;
@@ -184,7 +184,7 @@ void ClientSessionStartRecorder::HandleUpstreamResponse(
   // `CloseSession` message sent just before `OnClientSessionStartAborted`).
   // Stop as soon as a `kGraduated` record is reached so a retried session's
   // post-close `seq=2` completion cannot overwrite an earlier aborted attempt.
-  for (StartRecord& record : base::Reversed(records_)) {
+  for (StartRecord& record : std::views::reverse(records_)) {
     if (record.session_id != session_id) {
       continue;
     }
@@ -211,7 +211,7 @@ ClientSessionStartRecorder::StartRecord*
 ClientSessionStartRecorder::FindNewestPendingRecord(
     std::string_view session_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  for (StartRecord& record : base::Reversed(records_)) {
+  for (StartRecord& record : std::views::reverse(records_)) {
     if (record.session_id == session_id &&
         record.status == ClientSessionStartStatus::kPending) {
       return &record;

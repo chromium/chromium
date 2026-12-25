@@ -14,12 +14,12 @@
 #include <windows.h>
 
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/base_paths_win.h"
-#include "base/containers/adapters.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -145,7 +145,7 @@ void SecureConfigDirWorkItem::RollbackImpl() {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
 
-  for (const auto& dir : base::Reversed(created_dirs_)) {
+  for (const auto& dir : std::views::reverse(created_dirs_)) {
     ::RemoveDirectoryW(dir.value().c_str());
   }
   created_dirs_.clear();
@@ -298,7 +298,7 @@ void DeployFilesWorkItem::RollbackImpl() {
                                                 base::BlockingType::MAY_BLOCK);
 
   // Delete newly installed files that did not previously exist in LIFO order.
-  for (const auto& file : base::Reversed(created_files_)) {
+  for (const auto& file : std::views::reverse(created_files_)) {
     if (!DeleteFileForSetup(file)) {
       LOG(WARNING) << "Failed to delete newly created file during rollback: "
                    << file.value();
@@ -312,7 +312,8 @@ void DeployFilesWorkItem::RollbackImpl() {
   }
 
   // Restore previously existing files that were renamed to .old in LIFO order.
-  for (const auto& [dest_file, old_file] : base::Reversed(renamed_files_)) {
+  for (const auto& [dest_file, old_file] :
+       std::views::reverse(renamed_files_)) {
     if (base::PathExists(dest_file) && !DeleteFileForSetup(dest_file)) {
       LOG(WARNING) << "Failed to delete staged file during rollback: "
                    << dest_file.value();

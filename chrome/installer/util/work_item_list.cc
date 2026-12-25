@@ -4,7 +4,8 @@
 
 #include "chrome/installer/util/work_item_list.h"
 
-#include "base/containers/adapters.h"
+#include <ranges>
+
 #include "base/files/file_path.h"
 #include "base/logging.h"
 #include "chrome/installer/util/callback_work_item.h"
@@ -20,7 +21,7 @@
 
 WorkItemList::~WorkItemList() {
   // Delete the items in the opposite order of addition.
-  for (WorkItem* item : base::Reversed(list_)) {
+  for (WorkItem* item : std::views::reverse(list_)) {
     delete item;
   }
   for (WorkItem* item : executed_list_) {

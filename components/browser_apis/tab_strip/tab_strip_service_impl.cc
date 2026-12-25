@@ -6,9 +6,9 @@
 
 #include <algorithm>
 #include <optional>
+#include <ranges>
 #include <utility>
 
-#include "base/containers/adapters.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/to_string.h"
 #include "base/types/expected.h"
@@ -292,7 +292,7 @@ void TabStripServiceImpl::CloseTabs(
   // bypass libc++'s pre-instantiated sort for arithmetic types and inflate
   // binary size.
   std::ranges::sort(tab_strip_indices);
-  for (auto idx : base::Reversed(tab_strip_indices)) {
+  for (auto idx : std::views::reverse(tab_strip_indices)) {
     tab_strip_model_adapter().CloseTab(idx);
   }
 }

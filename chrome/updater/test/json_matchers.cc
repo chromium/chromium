@@ -9,13 +9,13 @@
 #include <algorithm>
 #include <optional>
 #include <ostream>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
-#include "base/containers/adapters.h"
 #include "base/json/json_writer.h"
 #include "base/memory/stack_allocated.h"
 #include "base/strings/strcat.h"
@@ -581,7 +581,7 @@ ValueMatcher HasPathMatcher(std::string_view path,
             keys, [](const std::string& key) { return key.empty(); }))
       << "Invalid path: \"" << path << "\"";
   std::optional<ValueMatcher> result = std::move(matcher);
-  for (std::string& key : base::Reversed(keys)) {
+  for (std::string& key : std::views::reverse(keys)) {
     result = HasKeyMatcher(std::move(key), std::move(result));
   }
   return *std::move(result);

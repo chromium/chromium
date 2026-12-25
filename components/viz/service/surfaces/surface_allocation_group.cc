@@ -6,10 +6,10 @@
 
 #include <algorithm>
 #include <numeric>
+#include <ranges>
 #include <utility>
 #include <vector>
 
-#include "base/containers/adapters.h"
 #include "base/memory/raw_ptr.h"
 #include "components/viz/common/quads/compositor_frame_metadata.h"
 #include "components/viz/common/surfaces/surface_id.h"
@@ -82,7 +82,7 @@ bool SurfaceAllocationGroup::HasActiveEmbedderAwaitingNewerSurface() const {
   const Surface* latest_active = nullptr;
   // Normally there is at most one pending surface, so this loop shouldn't take
   // more than two iterations.
-  for (const Surface* surface : base::Reversed(surfaces_)) {
+  for (const Surface* surface : std::views::reverse(surfaces_)) {
     if (surface->HasActiveFrame()) {
       latest_active = surface;
       break;

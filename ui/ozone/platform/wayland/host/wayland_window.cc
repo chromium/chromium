@@ -10,10 +10,10 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <utility>
 
 #include "base/auto_reset.h"
-#include "base/containers/adapters.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
@@ -571,7 +571,7 @@ std::optional<int64_t> WaylandWindow::GetInFlightAppliedVizSeq() {
       applied_state_.window_state == PlatformWindowState::kMinimized) {
     return std::nullopt;
   }
-  for (const auto& req : base::Reversed(in_flight_requests_)) {
+  for (const auto& req : std::views::reverse(in_flight_requests_)) {
     if (req.applied) {
       return req.viz_seq;
     }

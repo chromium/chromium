@@ -11,13 +11,13 @@
 
 #include <initializer_list>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
 
 #include "base/base_paths_win.h"
-#include "base/containers/adapters.h"
 #include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
@@ -1359,7 +1359,7 @@ TEST_F(ConfigDirSecurityTest,
     EXPECT_EQ(*vendor_bu_mask, static_cast<ACCESS_MASK>(FILE_GENERIC_READ |
                                                         FILE_GENERIC_EXECUTE));
 
-    for (const auto& dir : base::Reversed(created_dirs)) {
+    for (const auto& dir : std::views::reverse(created_dirs)) {
       EXPECT_TRUE(::RemoveDirectoryW(dir.value().c_str()));
     }
     EXPECT_FALSE(base::DirectoryExists(real_program_data.Append(L"Google")));

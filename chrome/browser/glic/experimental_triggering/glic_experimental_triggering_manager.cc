@@ -3,9 +3,9 @@
 // found in the LICENSE file.
 #include "chrome/browser/glic/experimental_triggering/glic_experimental_triggering_manager.h"
 
+#include <ranges>
 #include <utility>
 
-#include "base/containers/adapters.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
@@ -162,7 +162,7 @@ tabs::TabInterface* GlicExperimentalTriggeringManager::GetLastDeferredUnpinTab()
   if (!instance_ || !sharing_manager_) {
     return nullptr;
   }
-  for (tabs::TabHandle tab_handle : base::Reversed(deferred_unpin_tabs_)) {
+  for (tabs::TabHandle tab_handle : std::views::reverse(deferred_unpin_tabs_)) {
     tabs::TabInterface* tab = tab_handle.Get();
     if (!tab || !sharing_manager_->IsTabPinned(tab_handle)) {
       continue;

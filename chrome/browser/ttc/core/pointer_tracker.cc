@@ -9,9 +9,9 @@
 #include <algorithm>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <vector>
 
-#include "base/containers/adapters.h"
 #include "base/containers/circular_deque.h"
 #include "base/containers/span.h"
 #include "base/time/time.h"
@@ -372,7 +372,7 @@ std::optional<PointerTracker::ResolvedTarget> PointerTracker::ResolveAt(
       active_begin, upper_end, window_start, {}, &Sample::time);
   std::vector<Sample> window(lower_start, upper_end);
 
-  for (const Sample& sample : base::Reversed(window)) {
+  for (const Sample& sample : std::views::reverse(window)) {
     if (sample.is_press) {
       return ResolvedTarget{.point = sample.point, .is_press = true};
     }

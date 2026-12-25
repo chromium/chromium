@@ -12,6 +12,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <utility>
 #include <vector>
@@ -3081,7 +3082,7 @@ ElementId LayerTreeImpl::PointHitsNonCompositedScroll(
   if (!hit_test_rects) {
     return ElementId();
   }
-  for (const ScrollHitTestRect& rect : base::Reversed(*hit_test_rects)) {
+  for (const ScrollHitTestRect& rect : std::views::reverse(*hit_test_rects)) {
     if (PointHitsRect(screen_space_point, layer.ScreenSpaceTransform(),
                       rect.hit_test_rect, /*distance_to_camera=*/nullptr)) {
       return rect.scroll_element_id;

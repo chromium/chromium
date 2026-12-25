@@ -10,13 +10,13 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/check_op.h"
-#include "base/containers/adapters.h"
 #include "base/containers/span.h"
 #include "base/memory/stack_allocated.h"
 #include "base/strings/string_util.h"
@@ -83,7 +83,8 @@ std::string CollectText(const ContentNode& root,
       }
       text += piece;
     }
-    for (const ContentNode& child : base::Reversed(node->children_nodes())) {
+    for (const ContentNode& child :
+         std::views::reverse(node->children_nodes())) {
       stack.push_back(&child);
     }
   }
@@ -202,7 +203,7 @@ const ContentNode* FindControlOrSelf(const ContentNode& root,
     // TODO(crbug.com/596137853): `point` may be only next to `target`, where
     // `target` is a link or text that wraps. Start this walk where
     // FindControlAt() starts its own.
-    for (const ContentNode* ancestor : base::Reversed(path)) {
+    for (const ContentNode* ancestor : std::views::reverse(path)) {
       switch (ancestor->content_attributes().attribute_type()) {
         case optimization_guide::proto::CONTENT_ATTRIBUTE_ANCHOR:
         case optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL:
@@ -398,7 +399,8 @@ AreaNodeMatch FindCoveringNodeInDocument(
         optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME) {
       continue;
     }
-    for (const ContentNode& child : base::Reversed(node->children_nodes())) {
+    for (const ContentNode& child :
+         std::views::reverse(node->children_nodes())) {
       stack.push_back(&child);
     }
   }
