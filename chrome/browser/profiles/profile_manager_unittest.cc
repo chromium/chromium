@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -106,6 +107,7 @@
 #include "chromeos/ash/experiences/arc/arc_features.h"
 #include "chromeos/ash/experiences/arc/arc_prefs.h"
 #include "chromeos/ash/experiences/arc/session/arc_management_transition.h"
+#include "chromeos/dbus/common/blocking_method_caller.h"
 #include "components/user_manager/fake_user_manager.h"
 #include "components/user_manager/scoped_user_manager.h"
 #include "components/user_manager/test_helper.h"
@@ -3467,3 +3469,132 @@ TEST_F(ProfileManagerTest, LifecycleStateTracking) {
   ASSERT_TRUE(profile);
   EXPECT_EQ(profile->lifecycle_state(), Profile::LifecycleState::kRegistered);
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+namespace {
+
+class ProfileAddedCounter : public ProfileManagerObserver {
+ public:
+  explicit ProfileAddedCounter(ProfileManager* profile_manager) {
+    observation_.Observe(profile_manager);
+  }
+
+  int added_count() const { return added_count_; }
+  int creation_started_count() const { return creation_started_count_; }
+
+  // ProfileManagerObserver:
+  void OnProfileAdded(Profile* profile) override { ++added_count_; }
+  void OnProfileCreationStarted(Profile* profile) override {
+    ++creation_started_count_;
+  }
+
+ private:
+  int added_count_ = 0;
+  int creation_started_count_ = 0;
+  base::ScopedObservation<ProfileManager, ProfileManagerObserver> observation_{
+      this};
+};
+
+class AbortingOnCreateProfileManager : public FakeProfileManager {
+ public:
+  explicit AbortingOnCreateProfileManager(const base::FilePath& user_data_dir)
+      : FakeProfileManager(user_data_dir) {}
+
+  void set_report_creation_aborted(bool report_creation_aborted) {
+    report_creation_aborted_ = report_creation_aborted;
+  }
+
+ protected:
+  // FakeProfileManager:
+  std::unique_ptr<TestingProfile> BuildTestingProfile(
+      const base::FilePath& path,
+      Delegate* delegate,
+      Profile::CreateMode create_mode) override {
+    std::unique_ptr<TestingProfile> profile =
+        FakeProfileManager::BuildTestingProfile(path, delegate, create_mode);
+    chromeos::BlockingMethodCaller::AbortPendingCallsForShutdown();
+    if (report_creation_aborted_ && delegate) {
+      delegate->OnProfileCreationFinished(profile.get(), create_mode,
+                                          /*success=*/false,
+                                          /*is_new_profile=*/false);
+    }
+    return profile;
+  }
+
+ private:
+  bool report_creation_aborted_ = true;
+};
+
+class ProfileManagerShutdownAbortTest : public ProfileManagerTest {
+ protected:
+  // ProfileManagerTest:
+  std::unique_ptr<ProfileManager> CreateProfileManagerForTest() override {
+    return std::make_unique<AbortingOnCreateProfileManager>(
+        temp_dir_.GetPath());
+  }
+
+  AbortingOnCreateProfileManager* aborting_profile_manager() {
+    return static_cast<AbortingOnCreateProfileManager*>(
+        g_browser_process->profile_manager());
+  }
+};
+
+}  // namespace
+
+TEST_F(ProfileManagerTest, GetProfileAbortsBeforeCreationOnShutdown) {
+  base::ScopedClosureRunner reset_shutdown(
+      base::BindOnce(&chromeos::BlockingMethodCaller::ResetShutdownForTesting));
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  ProfileAddedCounter observer(profile_manager);
+
+  chromeos::BlockingMethodCaller::AbortPendingCallsForShutdown();
+  base::FilePath dest_path =
+      temp_dir_.GetPath().Append(FILE_PATH_LITERAL("ProfileShutdownBefore"));
+  EXPECT_EQ(nullptr, profile_manager->GetProfile(dest_path));
+  EXPECT_EQ(nullptr, ProfileManager::CreateInitialProfile());
+  EXPECT_EQ(nullptr, ProfileManager::GetPrimaryUserProfile());
+  EXPECT_EQ(nullptr, ProfileManager::GetActiveUserProfile());
+  EXPECT_EQ(0, observer.creation_started_count());
+  EXPECT_EQ(0, observer.added_count());
+  EXPECT_TRUE(profile_manager->GetLoadedProfiles().empty());
+}
+
+// Verifies that when `ProfileImpl::OnPrefsLoaded()` reports a synchronous
+// creation failure on shutdown abort, `GetProfile()` discards the profile
+// before `DoFinalInit()`.
+TEST_F(ProfileManagerShutdownAbortTest,
+       GetProfileAbortsBeforeDoFinalInitWhenOnPrefsLoadedAborts) {
+  base::ScopedClosureRunner reset_shutdown(
+      base::BindOnce(&chromeos::BlockingMethodCaller::ResetShutdownForTesting));
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  ProfileAddedCounter observer(profile_manager);
+
+  base::FilePath dest_path =
+      temp_dir_.GetPath().Append(FILE_PATH_LITERAL("ProfileShutdownMid"));
+  EXPECT_EQ(nullptr, profile_manager->GetProfile(dest_path));
+  EXPECT_EQ(1, observer.creation_started_count());
+  EXPECT_EQ(0, observer.added_count());
+  EXPECT_TRUE(profile_manager->GetLoadedProfiles().empty());
+}
+
+// Verifies that if shutdown is signaled after `ProfileImpl::OnPrefsLoaded()`
+// already proceeded past its bailout check (so no failure was reported),
+// `GetProfile()` keeps the profile owned for normal teardown rather than
+// erasing it synchronously while services hold raw pointers to it.
+TEST_F(ProfileManagerShutdownAbortTest,
+       GetProfileKeepsProfileWhenShutdownAfterOnPrefsLoaded) {
+  base::ScopedClosureRunner reset_shutdown(
+      base::BindOnce(&chromeos::BlockingMethodCaller::ResetShutdownForTesting));
+  aborting_profile_manager()->set_report_creation_aborted(false);
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  ProfileAddedCounter observer(profile_manager);
+
+  base::FilePath dest_path =
+      temp_dir_.GetPath().Append(FILE_PATH_LITERAL("ProfileShutdownLate"));
+  Profile* profile = profile_manager->GetProfile(dest_path);
+  EXPECT_NE(nullptr, profile);
+  EXPECT_EQ(1, observer.creation_started_count());
+  EXPECT_EQ(1, observer.added_count());
+  EXPECT_EQ(1u, profile_manager->GetLoadedProfiles().size());
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)

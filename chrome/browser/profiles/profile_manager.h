@@ -473,6 +473,17 @@ class ProfileManager : public Profile::Delegate {
     // prefs are loaded.
     Profile* GetRawProfile() const;
 
+#if BUILDFLAG(IS_CHROMEOS)
+    // Records that synchronous creation aborted in
+    // `ProfileImpl::OnPrefsLoaded()` before keyed services were initialized.
+    void MarkSynchronousCreationAborted() {
+      synchronous_creation_aborted_ = true;
+    }
+    bool synchronous_creation_aborted() const {
+      return synchronous_creation_aborted_;
+    }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
     // TODO(nicolaso): Make |keep_alives| and |callbacks| private with
     // accessors.
 
@@ -506,6 +517,9 @@ class ProfileManager : public Profile::Delegate {
     // Whether profile has been fully loaded (created and initialized). See
     // MarkProfileAsCreated().
     bool created_ = false;
+#if BUILDFLAG(IS_CHROMEOS)
+    bool synchronous_creation_aborted_ = false;
+#endif  // BUILDFLAG(IS_CHROMEOS)
   };
 
   // Increments/decrements the refcount on a |profile|. It must not be an

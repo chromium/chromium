@@ -152,6 +152,7 @@
 #include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
 #include "chromeos/ash/experiences/arc/arc_prefs.h"
 #include "chromeos/ash/experiences/arc/session/arc_management_transition.h"
+#include "chromeos/dbus/common/blocking_method_caller.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
 #include "components/user_manager/user_type.h"
@@ -748,6 +749,11 @@ Profile* ProfileManager::GetActiveUserProfile(
 #endif
 
   Profile* profile = profile_manager->GetActiveUserOrOffTheRecordProfile();
+#if BUILDFLAG(IS_CHROMEOS)
+  if (!profile && chromeos::BlockingMethodCaller::IsAbortedForShutdown()) {
+    return nullptr;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
   // |profile| could be null if the user doesn't have a profile yet and the path
   // is on a read-only volume (preventing Chrome from making a new one).
   // However, most callers of this function immediately dereference the result
@@ -762,6 +768,9 @@ Profile* ProfileManager::CreateInitialProfile() {
   ProfileManager* const profile_manager = g_browser_process->profile_manager();
   Profile* profile = profile_manager->GetProfile(
       profile_manager->user_data_dir().Append(GetInitialProfileDir()));
+  if (!profile) {
+    return nullptr;
+  }
 
   if (ShouldGoOffTheRecord(profile)) {
     return profile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
@@ -1741,6 +1750,9 @@ Profile* ProfileManager::GetActiveUserOrOffTheRecordProfile() {
     base::FilePath default_profile_dir =
         profiles::GetDefaultProfileDir(user_data_dir_);
     Profile* profile = GetProfile(default_profile_dir);
+    if (!profile) {
+      return nullptr;
+    }
     // For cros, return the OTR profile so we never accidentally keep
     // user data in an unencrypted profile. But doing this makes
     // many of the browser and ui tests fail. We do return the OTR profile
@@ -1761,6 +1773,9 @@ Profile* ProfileManager::GetActiveUserOrOffTheRecordProfile() {
     default_profile_dir = profiles::GetDefaultProfileDir(user_data_dir_);
 
   Profile* profile = GetProfile(default_profile_dir);
+  if (!profile) {
+    return nullptr;
+  }
   // Some unit tests didn't initialize the UserManager.
   if (user_manager::UserManager::IsInitialized() &&
       user_manager::UserManager::Get()->IsLoggedInAsGuest())
@@ -1821,6 +1836,12 @@ Profile* ProfileManager::CreateAndInitializeProfile(
     return nullptr;
   }
 
+#if BUILDFLAG(IS_CHROMEOS)
+  if (chromeos::BlockingMethodCaller::IsAbortedForShutdown()) {
+    return nullptr;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
   // CHECK that we are not trying to load the same profile twice, to prevent
   // profile corruption. Note that this check also covers the case when we have
   // already started loading the profile but it is not fully initialized yet,
@@ -1855,9 +1876,23 @@ Profile* ProfileManager::CreateAndInitializeProfile(
 
   // Place the unique_ptr inside ProfileInfo, which was added by
   // OnProfileCreationStarted().
-  info = GetProfileInfoByPath(profile->GetPath());
+  const base::FilePath profile_path = profile->GetPath();
+  info = GetProfileInfoByPath(profile_path);
   CHECK(info, base::NotFatalUntil::M162);
   TakeOwnershipOfProfile(std::move(profile), info);
+
+#if BUILDFLAG(IS_CHROMEOS)
+  if (info->synchronous_creation_aborted()) {
+    // Discard the profile before `DoFinalInit()` only when
+    // `ProfileImpl::OnPrefsLoaded()` aborted synchronous initialization before
+    // building keyed services. Leave profiles that completed `OnPrefsLoaded()`
+    // to normal teardown so observers such as `ArcServiceLauncher` clear their
+    // pointers first.
+    profiles_info_.erase(profile_path);
+    return nullptr;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
   info->MarkProfileAsCreated(info->GetRawProfile());
   Profile* profile_ptr = info->GetCreatedProfile();
 
@@ -1880,6 +1915,11 @@ void ProfileManager::OnProfileCreationFinished(Profile* profile,
   ProfileInfo* info = iter->second.get();
 
   if (create_mode == Profile::CreateMode::kSynchronous) {
+#if BUILDFLAG(IS_CHROMEOS)
+    if (!success) {
+      info->MarkSynchronousCreationAborted();
+    }
+#endif  // BUILDFLAG(IS_CHROMEOS)
     // Already initialized in OnProfileCreationStarted().
     // TODO(nicolaso): Figure out why this would break browser tests:
     //     DCHECK_EQ(profile, profiles_info_->GetCreatedProfile());

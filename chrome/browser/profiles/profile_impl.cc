@@ -216,6 +216,7 @@
 #include "chrome/browser/signin/chrome_device_id_helper.h"
 #include "chromeos/ash/components/account_manager/account_manager_factory.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
+#include "chromeos/dbus/common/blocking_method_caller.h"
 #include "components/account_manager_core/chromeos/account_manager.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/user_manager/user.h"
@@ -1259,7 +1260,14 @@ void ProfileImpl::OnPrefsLoaded(CreateMode create_mode, bool success) {
   // Fail fast if the browser is shutting down. We want to avoid launching new
   // UI, finalising profile creation, etc. which would trigger a crash down the
   // the line. See crbug.com/40475418
-  if (g_browser_process->IsShuttingDown()) {
+  bool is_shutting_down = g_browser_process->IsShuttingDown();
+#if BUILDFLAG(IS_CHROMEOS)
+  // Also bail if `SIGTERM` already aborted blocking policy reads during
+  // `LoadPrefsForNormalStartup()`, before `ExitWhenPossibleOnUIThread()` sets
+  // `IsShuttingDown()`, so services never initialize with empty policies.
+  is_shutting_down |= chromeos::BlockingMethodCaller::IsAbortedForShutdown();
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  if (is_shutting_down) {
     if (delegate_)
       delegate_->OnProfileCreationFinished(this, create_mode, false, false);
     return;

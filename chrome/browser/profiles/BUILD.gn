@@ -266,6 +266,7 @@ source_set("misc") {
       "//chromeos/ash/components/browser_context_helper",
       "//chromeos/ash/components/demo_mode",
       "//chromeos/components/kiosk",
+      "//chromeos/dbus/common",
     ]
   }
 
@@ -581,6 +582,7 @@ source_set("profile_manager_impl") {
       "//chrome/browser/chromeos/extensions/desk_api",
       "//chromeos/ash/components/browser_context_helper",
       "//chromeos/ash/experiences/arc/session:arc_base_enums",
+      "//chromeos/dbus/common",
     ]
   }
 }
@@ -1241,6 +1243,7 @@ source_set("unit_tests") {
       "//chrome/browser/ui/ash/wallpaper",
       "//chrome/browser/ui/ash/wallpaper:test_support",
       "//chromeos/ash/components/system",
+      "//chromeos/dbus/common",
       "//components/live_caption:constants",
     ]
   }
