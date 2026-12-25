@@ -67,7 +67,9 @@ uint32_t DomKeyboardLayoutMapWin::GetKeyboardLayoutCount() {
     DPLOG(ERROR) << "GetKeyboardLayoutList failed: ";
     return false;
   }
-  CHECK_EQ(keyboard_layout_count, copy_count, base::NotFatalUntil::M163);
+  // TODO(crbug.com/598893600): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_EQ(keyboard_layout_count, copy_count);
 
   // The set of layouts returned from GetKeyboardLayoutList does not follow the
   // the order of the layouts in the control panel so we use GetKeyboardLayout
