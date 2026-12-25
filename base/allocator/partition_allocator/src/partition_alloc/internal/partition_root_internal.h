@@ -1731,9 +1731,9 @@ PA_ALWAYS_INLINE void* PartitionRoot::ReallocInPlaceOrMove(
       if (!no_hooks && PartitionAllocHooks::IsReallocObserverHookEnabled())
           [[unlikely]] {
         PartitionAllocHooks::ReallocObserverHookIfEnabled(
-            CreateFreeNotificationData(ptr),
-            CreateAllocationNotificationData(ptr, new_size, type_name,
-                                             alloc_flags));
+            old_root->CreateFreeNotificationData(ptr),
+            old_root->CreateAllocationNotificationData(ptr, new_size, type_name,
+                                                       alloc_flags));
       }
       return ptr;
     }
