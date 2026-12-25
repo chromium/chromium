@@ -379,8 +379,10 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
                       actionWithTitle:@"Manage Google pay cards"
                                 style:UIAlertActionStyleDefault
                               handler:^(UIAlertAction* action) {
-                                __weak ShellViewController* strongSelf =
-                                    weakSelf;
+                                ShellViewController* strongSelf = weakSelf;
+                                if (!strongSelf) {
+                                  return;
+                                }
                                 NSString* URL;
                                 if ([CWVFlags sharedInstance]
                                         .usesSyncAndWalletSandbox) {
@@ -411,6 +413,10 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
       _webView.configuration.autofillDataManager;
   [dataManager fetchPasswordsWithCompletionHandler:^(
                    NSArray<CWVPassword*>* _Nonnull passwords) {
+    ShellViewController* strongSelf = weakSelf;
+    if (!strongSelf) {
+      return;
+    }
     NSMutableArray<NSString*>* descriptions = [NSMutableArray array];
     for (CWVPassword* password in passwords) {
       NSString* description = [NSString
@@ -420,8 +426,8 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
     }
     NSString* message = [descriptions componentsJoinedByString:@"\n\n"];
 
-    UIAlertController* alertController = [self actionSheetWithTitle:@"Passwords"
-                                                            message:message];
+    UIAlertController* alertController =
+        [strongSelf actionSheetWithTitle:@"Passwords" message:message];
     [alertController
         addAction:[UIAlertAction actionWithTitle:@"Add new"
                                            style:UIAlertActionStyleDefault
@@ -444,7 +450,9 @@ NSString* const kWebViewShellJavaScriptDialogTextFieldAccessibilityIdentifier =
         addAction:[UIAlertAction actionWithTitle:@"Done"
                                            style:UIAlertActionStyleCancel
                                          handler:nil]];
-    [self presentViewController:alertController animated:YES completion:nil];
+    [strongSelf presentViewController:alertController
+                             animated:YES
+                           completion:nil];
   }];
 }
 

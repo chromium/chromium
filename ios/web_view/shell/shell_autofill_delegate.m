@@ -75,8 +75,8 @@ typedef struct {
                          message:nil
                   preferredStyle:UIAlertControllerStyleActionSheet];
     alertController.popoverPresentationController.sourceView =
-        [self anyKeyWindow];
-    CGRect bounds = [self anyKeyWindow].bounds;
+        [strongSelf anyKeyWindow];
+    CGRect bounds = [strongSelf anyKeyWindow].bounds;
     alertController.popoverPresentationController.sourceRect =
         CGRectMake(CGRectGetWidth(bounds) / 2, 60, 1, 1);
     UIAlertAction* cancelAction =
@@ -86,11 +86,11 @@ typedef struct {
     [alertController addAction:cancelAction];
     for (NSUInteger i = 0; i < suggestions.count; ++i) {
       CWVAutofillSuggestion* suggestion = suggestions[i];
-      [alertController addAction:[self actionForSuggestion:suggestion
-                                                   atIndex:i]];
+      [alertController addAction:[strongSelf actionForSuggestion:suggestion
+                                                         atIndex:i]];
     }
 
-    [[self anyKeyWindow].rootViewController
+    [[strongSelf anyKeyWindow].rootViewController
         presentViewController:alertController
                      animated:YES
                    completion:nil];
@@ -454,7 +454,7 @@ typedef struct {
                                        acceptSuggestion:suggestion
                                                 atIndex:index
                                       completionHandler:nil];
-                                  [[self anyKeyWindow] endEditing:YES];
+                                  [[strongSelf anyKeyWindow] endEditing:YES];
                                 }];
 }
 
