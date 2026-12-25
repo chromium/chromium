@@ -274,6 +274,7 @@ bool IsOnDeviceHeadSuggestEnabledForAnyMode();
 bool IsOnDeviceHeadSuggestEnabledForLocale(
     const base::i18n::LanguageTag& locale);
 bool IsOnDeviceTailSuggestEnabled(const std::string& locale);
+bool IsOnDeviceTailSuggestEnabled(const base::i18n::LanguageTag& locale);
 bool ShouldEncodeLeadingSpaceForOnDeviceTailSuggest();
 // Functions can be used in both non-incognito and incognito.
 std::string OnDeviceHeadModelLocaleConstraint(bool is_incognito);

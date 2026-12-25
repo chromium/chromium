@@ -72,8 +72,10 @@ source_set("impl") {
   deps = [
     ":aim_eligibility_service",
     ":autocomplete",
+    "//base/i18n:language_tag",
     "//chrome/browser:browser_process",
     "//chrome/browser:browser_process_platform_part",
+    "//chrome/browser:global_features",
     "//chrome/browser/bitmap_fetcher",
     "//chrome/browser/bookmarks",
     "//chrome/browser/contextual_search",
@@ -104,6 +106,7 @@ source_set("impl") {
     "//chrome/common",
     "//chrome/common:chrome_features",
     "//chrome/common:constants",
+    "//components/application_locale_storage",
     "//components/bookmarks/browser",
     "//components/contextual_search:public",
     "//components/custom_handlers",

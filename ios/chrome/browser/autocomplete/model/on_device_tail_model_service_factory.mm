@@ -7,6 +7,7 @@
 #import <memory>
 #import <utility>
 
+#import "base/i18n/language_tag.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/omnibox/browser/omnibox_field_trial.h"
 #import "components/omnibox/browser/on_device_tail_model_service.h"
@@ -27,10 +28,8 @@ OnDeviceTailModelServiceFactory::OnDeviceTailModelServiceFactory(PassKey key)
 std::unique_ptr<KeyedService>
 OnDeviceTailModelServiceFactory::BuildServiceInstanceFor(
     ProfileIOS& profile) const {
-  const std::string locale(GetApplicationContext()
-                               ->GetApplicationLocaleStorage()
-                               ->GetTag()
-                               .tag_string());
+  const base::i18n::LanguageTag& locale =
+      GetApplicationContext()->GetApplicationLocaleStorage()->GetTag();
   if (!OmniboxFieldTrial::IsOnDeviceTailSuggestEnabled(locale)) {
     return nullptr;
   }

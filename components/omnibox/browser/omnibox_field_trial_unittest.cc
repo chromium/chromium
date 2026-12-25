@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/test/scoped_feature_list.h"
@@ -366,4 +367,40 @@ TEST_F(OmniboxFieldTrialTest, IsMobileContextualSuggestionsEligible) {
   EXPECT_FALSE(OmniboxFieldTrial::IsMobileContextualSuggestionsEligible(
       OmniboxEventProto::OTHER, template_url_service));
 #endif
+}
+
+TEST_F(OmniboxFieldTrialTest, IsOnDeviceTailSuggestEnabledLanguageTag) {
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatures(
+        {omnibox::kOnDeviceHeadProviderNonIncognito,
+         omnibox::kOnDeviceTailEnableEnglishModel},
+        {omnibox::kOnDeviceTailModel});
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+    EXPECT_TRUE(OmniboxFieldTrial::IsOnDeviceTailSuggestEnabled(
+        base::i18n::GetKnownLanguageTag("en-US")));
+#else
+    EXPECT_FALSE(OmniboxFieldTrial::IsOnDeviceTailSuggestEnabled(
+        base::i18n::GetKnownLanguageTag("en-US")));
+#endif
+    EXPECT_FALSE(OmniboxFieldTrial::IsOnDeviceTailSuggestEnabled(
+        base::i18n::GetKnownLanguageTag("fr-FR")));
+  }
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatures(
+        {omnibox::kOnDeviceHeadProviderNonIncognito,
+         omnibox::kOnDeviceTailModel},
+        {omnibox::kOnDeviceTailEnableEnglishModel});
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+    EXPECT_FALSE(OmniboxFieldTrial::IsOnDeviceTailSuggestEnabled(
+        base::i18n::GetKnownLanguageTag("en-US")));
+#else
+    EXPECT_TRUE(OmniboxFieldTrial::IsOnDeviceTailSuggestEnabled(
+        base::i18n::GetKnownLanguageTag("en-US")));
+#endif
+    EXPECT_TRUE(OmniboxFieldTrial::IsOnDeviceTailSuggestEnabled(
+        base::i18n::GetKnownLanguageTag("fr-FR")));
+  }
 }

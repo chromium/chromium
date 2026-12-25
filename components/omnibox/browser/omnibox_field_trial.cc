@@ -111,11 +111,30 @@ bool IsKoreanLocale(const base::i18n::LanguageTag& locale) {
   return locale.language_subtag() == "ko";
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 bool IsEnglishLocale(const std::string& locale) {
   return base::StartsWith(locale, "en", base::CompareCase::SENSITIVE);
 }
+
+bool IsEnglishLocale(const base::i18n::LanguageTag& locale) {
+  return locale.language_subtag() == "en";
+}
+
+bool IsOnDeviceTailSuggestEnabledImpl(bool is_english_locale) {
+  // Tail model will only be enabled when head provider is also enabled.
+  if (!OmniboxFieldTrial::IsOnDeviceHeadSuggestEnabledForAnyMode()) {
+    return false;
+  }
+
+// On Desktop the model is only launched for English locales.
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  if (is_english_locale) {
+    return base::FeatureList::IsEnabled(
+        omnibox::kOnDeviceTailEnableEnglishModel);
+  }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+
+  return base::FeatureList::IsEnabled(omnibox::kOnDeviceTailModel);
+}
 
 }  // namespace
 
@@ -451,20 +470,12 @@ bool OmniboxFieldTrial::IsOnDeviceHeadSuggestEnabledForAnyMode() {
 
 bool OmniboxFieldTrial::IsOnDeviceTailSuggestEnabled(
     const std::string& locale) {
-  // Tail model will only be enabled when head provider is also enabled.
-  if (!IsOnDeviceHeadSuggestEnabledForAnyMode()) {
-    return false;
-  }
+  return IsOnDeviceTailSuggestEnabledImpl(IsEnglishLocale(locale));
+}
 
-// On Desktop the model is only launched for English locales.
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-  if (IsEnglishLocale(locale)) {
-    return base::FeatureList::IsEnabled(
-        omnibox::kOnDeviceTailEnableEnglishModel);
-  }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-
-  return base::FeatureList::IsEnabled(omnibox::kOnDeviceTailModel);
+bool OmniboxFieldTrial::IsOnDeviceTailSuggestEnabled(
+    const base::i18n::LanguageTag& locale) {
+  return IsOnDeviceTailSuggestEnabledImpl(IsEnglishLocale(locale));
 }
 
 bool OmniboxFieldTrial::ShouldEncodeLeadingSpaceForOnDeviceTailSuggest() {
