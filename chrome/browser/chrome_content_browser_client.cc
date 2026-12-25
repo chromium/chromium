@@ -4275,8 +4275,10 @@ GetPreferredColorScheme(const WebPreferences& web_prefs,
       !security_principal.IsWebUI()) {
     preferred_color_scheme = blink::mojom::PreferredColorScheme::kLight;
   } else {
-    if (profile.IsIncognitoProfile() && !security_principal.IsWebUI()) {
+    if (profile.IsIncognitoProfile() && !security_principal.IsWebUI() &&
+        !security_principal.SchemeIs(content::kChromeErrorScheme)) {
       // Incognito contents follow the device color mode by default.
+      // WebUI and error pages follow the incognito theme instead.
       preferred_color_scheme = ToBlinkPreferredColorScheme(
           ui::NativeTheme::GetInstanceForWeb()->preferred_color_scheme());
     } else {

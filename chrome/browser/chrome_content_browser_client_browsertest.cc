@@ -660,6 +660,27 @@ IN_PROC_BROWSER_TEST_P(PrefersColorSchemeTest, ChromeSearchTheme) {
              "window.matchMedia('(prefers-color-scheme: dark)').matches"));
 }
 
+// Incognito error pages follow the incognito theme, not the device.
+IN_PROC_BROWSER_TEST_P(PrefersColorSchemeTest, IncognitoErrorPage) {
+  BrowserWindowInterface* incognito_browser =
+      CreateIncognitoBrowser(GetBrowser()->GetProfile());
+  const GURL url("https://error.test/");
+  auto interceptor = content::URLLoaderInterceptor::SetupRequestFailForURL(
+      url, net::ERR_NAME_NOT_RESOLVED);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(incognito_browser, url));
+
+  auto* web_contents =
+      TabListInterface::From(incognito_browser)->GetActiveTab()->GetContents();
+  ASSERT_TRUE(web_contents->GetPrimaryMainFrame()
+                  ->GetSiteInstance()
+                  ->GetSecurityPrincipal()
+                  .SchemeIs(content::kChromeErrorScheme));
+  EXPECT_EQ(
+      true,
+      EvalJs(web_contents,
+             "window.matchMedia('(prefers-color-scheme: dark)').matches"));
+}
+
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 IN_PROC_BROWSER_TEST_P(PrefersColorSchemeTest, FeatureOverridesPdfUI) {
   std::string pdf_extension_url(extensions::kExtensionScheme);
