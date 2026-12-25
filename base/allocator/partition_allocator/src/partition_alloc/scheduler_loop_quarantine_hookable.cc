@@ -86,7 +86,11 @@ class BatchFreeQueueInternal {
   PA_ALWAYS_INLINE explicit BatchFreeQueueInternal(
       HookableQuarantineTraits::Allocator* root)
       : root_(root) {}
-  PA_ALWAYS_INLINE ~BatchFreeQueueInternal() { Purge(); }
+  PA_ALWAYS_INLINE ~BatchFreeQueueInternal() {
+    if (size_) {
+      Purge();
+    }
+  }
 
   PA_ALWAYS_INLINE void Queue(void* slot_start) {
     Entry& entry = queue_[size_];
@@ -96,24 +100,12 @@ class BatchFreeQueueInternal {
         .slot_start = slot_start,
     };
 
-    if (size_ == kQueueSize) {
+    if (size_ == kQueueSize) [[unlikely]] {
       Purge();
     }
   }
 
-  PA_ALWAYS_INLINE void Purge() {
-    if (!size_) {
-      return;
-    }
-
-    const SchedulerLoopQuarantineBranchHooks& hook =
-        SchedulerLoopQuarantineBranchHooks::Get();
-    do {
-      --size_;
-      Entry& entry = queue_[size_];
-      hook.free_object(root_, entry.slot_start);
-    } while (size_);
-  }
+  PA_NOINLINE void Purge();
 
  private:
   struct Entry {
@@ -125,6 +117,20 @@ class BatchFreeQueueInternal {
 
   std::array<Entry, kQueueSize> queue_;
 };
+
+PA_NOINLINE void BatchFreeQueueInternal::Purge() {
+  if (!size_) {
+    return;
+  }
+
+  const SchedulerLoopQuarantineBranchHooks& hook =
+      SchedulerLoopQuarantineBranchHooks::Get();
+  do {
+    --size_;
+    Entry& entry = queue_[size_];
+    hook.free_object(root_, entry.slot_start);
+  } while (size_);
+}
 
 }  // namespace
 
@@ -140,20 +146,25 @@ class HookableQuarantineTraits::LazyBatchFreeQueue {
       : root_(root) {}
 
   PA_ALWAYS_INLINE void Queue(void* slot_start) {
-    if (!queue_.has_value()) {
-      queue_.emplace(root_);
-    }
-    queue_->Queue(slot_start);
+    BatchFreeQueueInternal& queue =
+        queue_.has_value() ? *queue_ : EmplaceSlow();
+    queue.Queue(slot_start);
   }
 
  private:
+  PA_NOINLINE BatchFreeQueueInternal& EmplaceSlow() {
+    return queue_.emplace(root_);
+  }
+
   HookableQuarantineTraits::Allocator* const root_;
   std::optional<BatchFreeQueueInternal> queue_;
 };
 
-PA_ALWAYS_INLINE void HookableQuarantineTraits::AllocatorInterface::Free(
+template <bool thread_bound>
+PA_NOINLINE void HookableQuarantineTraits::AllocatorInterface::Free(
     HookableQuarantineTraits::Allocator* allocator,
-    HookableQuarantineTraits::QuarantineUnit unit) {
+    HookableQuarantineTraits::QuarantineUnit unit,
+    [[maybe_unused]] HookableQuarantineTraits::AllocatorThreadCache* tcache) {
   const SchedulerLoopQuarantineBranchHooks& hook =
       SchedulerLoopQuarantineBranchHooks::Get();
   hook.free_object(allocator, unit.ptr);

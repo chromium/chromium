@@ -226,19 +226,24 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     Quarantine(Traits::QuarantineUnit unit) {
 #if PA_BUILDFLAG(DCHECKS_ARE_ON)
   PA_DCHECK(!being_destructed_);
-#endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
-  if (!IsActive()) [[unlikely]] {
-    return Traits::AllocatorInterface::Free(allocator_root_, unit);
+  if constexpr (kThreadBound && Traits::kEnablePartitionRootChecks) {
+    PA_DCHECK(Traits::AllocatorInterface::IsValidThreadCache(allocator_root_,
+                                                             tcache_));
   }
+#endif  // PA_BUILDFLAG(DCHECKS_ARE_ON)
   if constexpr (!Traits::kEnablePartitionRootChecks) {
     // Note: Not to quarantine 0-byte memory regions.
-    if (unit.slot_size() == 0) {
-      return Traits::AllocatorInterface::Free(allocator_root_, unit);
+    if (unit.slot_size() == 0) [[unlikely]] {
+      return Traits::AllocatorInterface::template Free<kThreadBound>(
+          allocator_root_, unit, tcache_);
     }
   }
-  if (unit.slot_size() > BucketIndexLookup::kMaxBucketSize ||
+  if (!IsActive() || unit.slot_size() > BucketIndexLookup::kMaxBucketSize ||
       largest_bucket_index_ < unit.bucket_index()) [[unlikely]] {
-    return Traits::AllocatorInterface::Free(allocator_root_, unit);
+    // Quarantine is disabled/paused, or the allocation is direct-mapped or
+    // larger than `largest_bucket_index_`.
+    return Traits::AllocatorInterface::template Free<kThreadBound>(
+        allocator_root_, unit, tcache_);
   }
   if constexpr (Traits::kEnablePartitionRootChecks) {
     PA_DCHECK(!allocator_root_->IsDirectMapped(unit.slot_span));
@@ -273,9 +278,9 @@ void SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
     if (capacity_in_bytes < slot_size) [[unlikely]] {
       // Even if this branch dequarantines all entries held by it, this entry
       // cannot fit within the capacity.
-      Traits::AllocatorInterface::Free(allocator_root_, unit);
       root_->quarantine_miss_count_.fetch_add(1u, std::memory_order_relaxed);
-      return;
+      return Traits::AllocatorInterface::template Free<kThreadBound>(
+          allocator_root_, unit, tcache_);
     }
 
     ScopedGuardIfNeeded<kThreadBound> guard(lock_);
@@ -453,6 +458,14 @@ SchedulerLoopQuarantineBranch<thread_bound, quarantine_target, Traits>::
       };
 
   {
+    // Suppress `-ftrivial-auto-var-init` pattern-filling of the inactive
+    // `std::optional` storage inside `BatchFreeQueue` (`LazyBatchFreeQueue`).
+    // Without this, the compiler emits an unconditional `memset` (280 bytes on
+    // 64-bit) on every purge even when `ThreadCache` absorbs all freed slots
+    // and the inner queue is never emplaced. Explicitly initialized members
+    // (`root_` and `std::optional`'s engaged flag) are unaffected, and entries
+    // are only read after being written in `Queue()`.
+    PA_STACK_UNINITIALIZED
     typename Traits::template BatchFreeQueue<quarantine_target> queue(
         allocator_root_);
     // During a bulk full purge (e.g. end-of-task), once `ThreadCache` buckets

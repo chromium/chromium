@@ -32,7 +32,11 @@ class BatchFreeQueue {
       PartitionAllocQuarantineTraits::kBatchFreeQueueSize;
 
   PA_ALWAYS_INLINE explicit BatchFreeQueue(PartitionRoot* root) : root_(root) {}
-  PA_ALWAYS_INLINE ~BatchFreeQueue() { Purge(); }
+  PA_ALWAYS_INLINE ~BatchFreeQueue() {
+    if (size_) {
+      Purge();
+    }
+  }
 
   PA_ALWAYS_INLINE void Queue(SlotStart slot_start) {
     auto* slot_span =
@@ -51,12 +55,12 @@ class BatchFreeQueue {
         .slot_span = slot_span,
     };
 
-    if (size_ == kQueueSize) {
+    if (size_ == kQueueSize) [[unlikely]] {
       Purge();
     }
   }
 
-  PA_ALWAYS_INLINE void Purge();
+  PA_NOINLINE void Purge();
 
  private:
   struct Entry {
@@ -71,8 +75,7 @@ class BatchFreeQueue {
 };
 
 template <>
-PA_ALWAYS_INLINE void
-BatchFreeQueue<QuarantineTarget::kMiracleObjects>::Purge() {
+PA_NOINLINE void BatchFreeQueue<QuarantineTarget::kMiracleObjects>::Purge() {
   if (!size_) {
     return;
   }
@@ -98,8 +101,7 @@ BatchFreeQueue<QuarantineTarget::kMiracleObjects>::Purge() {
 }
 
 template <>
-PA_ALWAYS_INLINE void
-BatchFreeQueue<QuarantineTarget::kSanitizedObjects>::Purge() {
+PA_NOINLINE void BatchFreeQueue<QuarantineTarget::kSanitizedObjects>::Purge() {
   if (!size_) {
     return;
   }
@@ -158,13 +160,18 @@ class LazyBatchFreeQueue {
       : root_(root) {}
 
   PA_ALWAYS_INLINE void Queue(SlotStart slot_start) {
-    if (!queue_.has_value()) {
-      queue_.emplace(root_);
-    }
-    queue_->Queue(slot_start);
+    BatchFreeQueue<quarantine_target>& queue =
+        queue_.has_value() ? *queue_ : EmplaceSlow();
+    queue.Queue(slot_start);
   }
 
+  PA_NOINLINE void QueueSlow(SlotStart slot_start) { Queue(slot_start); }
+
  private:
+  PA_NOINLINE BatchFreeQueue<quarantine_target>& EmplaceSlow() {
+    return queue_.emplace(root_);
+  }
+
   PartitionRoot* const root_;
   std::optional<BatchFreeQueue<quarantine_target>> queue_;
 };
@@ -176,11 +183,19 @@ PA_ALWAYS_INLINE PartitionAllocQuarantineTraits::QuarantineUnit::QuarantineUnit(
       size_details(slot.bucket_index,
                    BucketIndexLookup::GetBucketSize(slot.bucket_index)) {}
 
-PA_ALWAYS_INLINE void PartitionAllocQuarantineTraits::AllocatorInterface::Free(
+template <bool thread_bound>
+PA_NOINLINE void PartitionAllocQuarantineTraits::AllocatorInterface::Free(
     PartitionAllocQuarantineTraits::Allocator* allocator,
-    PartitionAllocQuarantineTraits::QuarantineUnit unit) {
-  allocator->RawFreeWithThreadCache(unit.slot_start, unit.size_details,
-                                    unit.slot_span);
+    PartitionAllocQuarantineTraits::QuarantineUnit unit,
+    PartitionAllocQuarantineTraits::AllocatorThreadCache* tcache) {
+  if constexpr (thread_bound) {
+    allocator->RawFreeWithThreadCache(
+        unit.slot_start, unit.size_details, unit.slot_span, tcache,
+        ThreadCache::LoadActiveBucketCount(tcache));
+  } else {
+    allocator->RawFreeWithThreadCache(unit.slot_start, unit.size_details,
+                                      unit.slot_span);
+  }
 }
 
 PA_ALWAYS_INLINE void PartitionAllocQuarantineTraits::AllocatorInterface::Zap(
@@ -269,7 +284,11 @@ PartitionAllocQuarantineTraits::AllocatorInterface::ReleaseDequarantinedSlot(
     const size_t usable_size =
         root->AdjustSizeForExtrasSubtract(unit.slot_size());
     tcache->RecordDeallocation(usable_size);
-    queue.Queue(slot_start);
+    if constexpr (fill_policy == CacheFillPolicy::kClearOnOverflow) {
+      queue.QueueSlow(slot_start);
+    } else {
+      queue.Queue(slot_start);
+    }
   }
 }
 

@@ -672,4 +672,14 @@ inline constexpr bool AnalyzerAssumeTrue(bool arg) {
 #define PA_ENABLE_IF_ATTR(cond, msg)
 #endif
 
+// Annotates a variable with automatic storage duration to indicate that it
+// should not be initialized with a pattern by `-ftrivial-auto-var-init`.
+#if __has_cpp_attribute(clang::uninitialized)
+#define PA_STACK_UNINITIALIZED [[clang::uninitialized]]
+#elif __has_cpp_attribute(gnu::uninitialized)
+#define PA_STACK_UNINITIALIZED [[gnu::uninitialized]]
+#else
+#define PA_STACK_UNINITIALIZED
+#endif
+
 #endif  // PARTITION_ALLOC_PARTITION_ALLOC_BASE_COMPILER_SPECIFIC_H_

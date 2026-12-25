@@ -114,8 +114,10 @@ struct PartitionAllocQuarantineTraits {
   };
 
   struct AllocatorInterface {
-    PA_ALWAYS_INLINE static void Free(Allocator* allocator,
-                                      QuarantineUnit unit);
+    template <bool thread_bound>
+    PA_NOINLINE static void Free(Allocator* allocator,
+                                 QuarantineUnit unit,
+                                 AllocatorThreadCache* tcache);
     PA_ALWAYS_INLINE static void Zap(Allocator* allocator,
                                      QuarantineUnit unit,
                                      size_t zap_max);
