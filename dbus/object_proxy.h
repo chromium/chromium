@@ -92,6 +92,16 @@ class CHROME_DBUS_EXPORT ObjectProxy
   using ResponseOrErrorCallback =
       base::OnceCallback<void(Response*, ErrorResponse*)>;
 
+  // Called on the D-Bus thread when a method call sent via
+  // `CallMethodWithDBusThreadCallback()` finishes or fails. Failures outside
+  // libdbus (for example connection setup failures or bus shutdown) deliver an
+  // invalid `Error`. New callers should prefer parsing and destroying the
+  // `Response` on the D-Bus thread (destroying a raw transport-backed
+  // `Response` on another thread can hit `Bus::AssertOnDBusThread()` if live
+  // incoming messages exceed libdbus's counter threshold).
+  using DBusThreadResultCallback = base::OnceCallback<void(
+      base::expected<std::unique_ptr<Response>, Error>)>;
+
   // Called when a signal is received. Signal* is the incoming signal.
   using SignalCallback = base::RepeatingCallback<void(Signal*)>;
 
@@ -152,6 +162,33 @@ class CHROME_DBUS_EXPORT ObjectProxy
   virtual void CallMethodWithErrorResponse(MethodCall* method_call,
                                            int timeout_ms,
                                            ResponseOrErrorCallback callback);
+
+  // Requests to call the method of the remote object without blocking the
+  // D-Bus thread, invoking `callback` directly on the D-Bus thread when the
+  // reply or error arrives (never synchronously inside this call). Unlike
+  // `CallMethodWithErrorResponse()`, when the bus has a dedicated D-Bus thread
+  // (`Bus::HasDBusThread()`), this does not require the origin thread's message
+  // loop to run to deliver the result, and D-Bus error replies are logged via
+  // `LogMethodCallFailure()` (matching `CallMethod()` and
+  // `CallMethodAndBlock()`).
+  //
+  // Failures outside libdbus (such as connection failure or a call starting
+  // after bus shutdown) invoke `callback` on the D-Bus thread with an invalid
+  // `Error`. If `Detach()` cancels the pending call or the D-Bus task runner
+  // drops the posted task at shutdown, `callback` is destroyed without being
+  // run; waiters must handle callback destruction and bind only state safe to
+  // destroy on either the D-Bus or origin thread.
+  //
+  // `method_call` must be non-null and is not retained beyond the return of
+  // this call (the underlying `DBusMessage` is ref-counted synchronously on
+  // the origin thread). Callers may destroy `method_call` after return, but
+  // must not read or mutate it because libdbus `DBusMessage` is not
+  // thread-safe and concurrent access races with sending on the D-Bus thread.
+  // Must be called on the origin thread.
+  virtual void CallMethodWithDBusThreadCallback(
+      MethodCall* method_call,
+      int timeout_ms,
+      DBusThreadResultCallback callback);
 
   // Requests to connect to the signal from the remote object.
   //
@@ -242,15 +279,50 @@ class CHROME_DBUS_EXPORT ObjectProxy
     ResponseOrErrorCallback callback_;
   };
 
-  // Starts the async method call. This is a helper function to implement
-  // CallMethod().
-  void StartAsyncMethodCall(int timeout_ms,
-                            DBusMessage* request_message,
-                            ReplyCallbackHolder callback_holder);
+  // Invoked on the D-Bus thread when an async method call finishes or fails.
+  // At most one of `response` or `error_response` is non-null; both are null
+  // on pre-send failures or missing replies.
+  using DBusThreadResponseOrErrorCallback =
+      base::OnceCallback<void(std::unique_ptr<Response> response,
+                              std::unique_ptr<ErrorResponse> error_response)>;
 
-  // Called when the pending call is complete.
-  void OnPendingCallIsComplete(ReplyCallbackHolder callback_holder,
+  // Shared origin-thread setup for `CallMethodWithErrorResponse()` and
+  // `CallMethodWithDBusThreadCallback()`. `method_call` must be non-null and is
+  // not retained past return. Validates `timeout_ms`, sets the
+  // destination/path, ref-counts the underlying `DBusMessage`, records stats,
+  // and posts `StartAsyncMethodCall()` to the D-Bus thread.
+  void CallMethodInternal(MethodCall* method_call,
+                          int timeout_ms,
+                          DBusThreadResponseOrErrorCallback callback);
+
+  // Starts an async method call on the D-Bus thread and runs `callback` on the
+  // D-Bus thread when the call completes or fails before sending. `method_call`
+  // must be non-null.
+  void StartAsyncMethodCall(int timeout_ms,
+                            std::unique_ptr<MethodCall> method_call,
+                            DBusThreadResponseOrErrorCallback callback);
+
+  // Called on the D-Bus thread when a pending call is complete. Removes
+  // `pending_call` from `pending_calls_` and unrefs it before invoking
+  // `callback`.
+  void OnPendingCallIsComplete(DBusThreadResponseOrErrorCallback callback,
                                DBusPendingCall* pending_call);
+
+  // Adapter for `CallMethodWithErrorResponse()` that forwards the D-Bus-thread
+  // reply to the origin thread while ensuring non-null replies are destroyed on
+  // the D-Bus thread.
+  void PostResponseOrErrorToOriginThread(
+      ReplyCallbackHolder callback_holder,
+      std::unique_ptr<Response> response,
+      std::unique_ptr<ErrorResponse> error_response);
+
+  // Adapter for `CallMethodWithDBusThreadCallback()` that logs D-Bus error
+  // replies and delivers the result directly on the D-Bus thread.
+  void DeliverDBusThreadResult(std::string interface_name,
+                               std::string member_name,
+                               DBusThreadResultCallback callback,
+                               std::unique_ptr<Response> response,
+                               std::unique_ptr<ErrorResponse> error_response);
 
   // Runs the ResponseOrErrorCallback with the given response object.
   void RunResponseOrErrorCallback(ReplyCallbackHolder callback_holder,

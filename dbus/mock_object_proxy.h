@@ -39,6 +39,11 @@ class MockObjectProxy : public ObjectProxy {
                     int timeout_ms,
                     ResponseOrErrorCallback callback));
 
+  MOCK_METHOD3(CallMethodWithDBusThreadCallback,
+               void(MethodCall* method_call,
+                    int timeout_ms,
+                    DBusThreadResultCallback callback));
+
   MOCK_METHOD1(WaitForServiceToBeAvailable,
                void(WaitForServiceToBeAvailableCallback callback));
 

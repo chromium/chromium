@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <dbus/dbus.h>
 #include <stddef.h>
 
 #include <algorithm>
@@ -9,21 +10,27 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/message_loop/message_pump_type.h"
 #include "base/run_loop.h"
+#include "base/synchronization/waitable_event.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/thread.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "dbus/bus.h"
+#include "dbus/error.h"
 #include "dbus/message.h"
 #include "dbus/object_path.h"
 #include "dbus/object_proxy.h"
@@ -168,6 +175,58 @@ class EndToEndAsyncTest : public testing::Test {
         method_call, timeout_ms,
         base::BindOnce(&EndToEndAsyncTest::OnResponseOrError,
                        base::Unretained(this)));
+  }
+
+  // Calls `CallMethodWithDBusThreadCallback()` with a stack-local `MethodCall`
+  // destroyed while `dbus_thread_` is parked, verifying `MethodCall` is not
+  // retained past return and that the callback runs on `dbus_thread_`.
+  base::expected<std::unique_ptr<Response>, Error> CallOnDBusThreadAndWait(
+      std::string_view member,
+      std::optional<std::string_view> payload = std::nullopt,
+      ObjectProxy* proxy = nullptr) {
+    base::WaitableEvent release_dbus_thread;
+    dbus_thread_->task_runner()->PostTask(
+        FROM_HERE, release_dbus_thread.GetWaitCallbackForTesting());
+
+    base::WaitableEvent on_complete;
+    bool on_dbus = false;
+    std::optional<base::expected<std::unique_ptr<Response>, Error>> result;
+    base::ScopedClosureRunner signal_on_complete(base::BindOnce(
+        &base::WaitableEvent::Signal, base::Unretained(&on_complete)));
+    {
+      MethodCall method_call("org.chromium.TestInterface", std::string(member));
+      if (payload) {
+        MessageWriter writer(&method_call);
+        writer.AppendString(std::string(*payload));
+      }
+      (proxy ? proxy : object_proxy_.get())
+          ->CallMethodWithDBusThreadCallback(
+              &method_call, ObjectProxy::TIMEOUT_USE_DEFAULT,
+              base::BindOnce(
+                  [](scoped_refptr<base::SequencedTaskRunner> runner,
+                     bool* on_dbus_thread,
+                     std::optional<base::expected<std::unique_ptr<Response>,
+                                                  Error>>* out_result,
+                     base::ScopedClosureRunner /*signal_on_complete*/,
+                     base::expected<std::unique_ptr<Response>, Error>
+                         call_result) {
+                    *on_dbus_thread = runner->RunsTasksInCurrentSequence();
+                    out_result->emplace(std::move(call_result));
+                  },
+                  dbus_thread_->task_runner(), &on_dbus, &result,
+                  std::move(signal_on_complete)));
+    }
+    release_dbus_thread.Signal();
+
+    on_complete.Wait();
+    if (!on_dbus) {
+      // Ensure `release_dbus_thread` outlives its posted wait callback even if
+      // the callback was dropped or invoked on the wrong thread.
+      dbus_thread_->FlushForTesting();
+    }
+    EXPECT_TRUE(on_dbus);
+    EXPECT_TRUE(result.has_value());
+    return result ? std::move(*result) : base::unexpected(Error());
   }
 
   // Wait for the give number of responses.
@@ -556,6 +615,90 @@ TEST_F(EndToEndAsyncTest, EmptyResponseCallback) {
   run_loop_->Run();
   // We cannot tell if the empty callback is called, but at least we can
   // check if the test does not crash.
+}
+
+// `CallMethodWithDBusThreadCallback()` must deliver replies directly on the
+// D-Bus thread even while the origin thread is blocked in `WaitableEvent`.
+TEST_F(EndToEndAsyncTest, CallMethodWithDBusThreadCallbackEcho) {
+  base::expected<std::unique_ptr<Response>, Error> result =
+      CallOnDBusThreadAndWait("Echo", "Hello");
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE(result->get());
+  MessageReader reader(result->get());
+  std::string echoed;
+  ASSERT_TRUE(reader.PopString(&echoed));
+  EXPECT_EQ("Hello", echoed);
+}
+
+TEST_F(EndToEndAsyncTest, CallMethodWithDBusThreadCallbackError) {
+  base::expected<std::unique_ptr<Response>, Error> result =
+      CallOnDBusThreadAndWait("NonExistentMethod");
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(DBUS_ERROR_UNKNOWN_METHOD, result.error().name());
+}
+
+// `Bus::ShutdownAndBlock()` must detach and cancel a pending
+// `CallMethodWithDBusThreadCallback()` without waiting for the slow reply.
+TEST_F(EndToEndAsyncTest, CallMethodWithDBusThreadCallbackCancelledOnShutdown) {
+  // Park `dbus_thread_` so starting the call and running `ShutdownAndBlock()`
+  // execute back to back without racing `SlowEcho`'s reply timer.
+  base::WaitableEvent release_dbus_thread;
+  dbus_thread_->task_runner()->PostTask(
+      FROM_HERE, release_dbus_thread.GetWaitCallbackForTesting());
+
+  MethodCall method_call("org.chromium.TestInterface", "SlowEcho");
+  MessageWriter writer(&method_call);
+  writer.AppendString("Hello");
+
+  bool callback_invoked = false;
+  bool callback_destroyed = false;
+  base::ScopedClosureRunner on_destroy(base::BindOnce(
+      [](bool* destroyed) { *destroyed = true; }, &callback_destroyed));
+  object_proxy_->CallMethodWithDBusThreadCallback(
+      &method_call, ObjectProxy::TIMEOUT_USE_DEFAULT,
+      base::BindOnce(
+          [](bool* invoked, base::ScopedClosureRunner /*on_destroy*/,
+             base::expected<std::unique_ptr<Response>, Error> /*result*/) {
+            *invoked = true;
+          },
+          &callback_invoked, std::move(on_destroy)));
+
+  dbus_thread_->task_runner()->PostTask(
+      FROM_HERE, base::BindOnce(&Bus::ShutdownAndBlock, bus_));
+  // Clear `raw_ptr`s before releasing the D-Bus thread so `ShutdownAndBlock()`
+  // does not free `ObjectProxy` while members still point to it.
+  object_proxy_ = nullptr;
+  root_object_proxy_ = nullptr;
+  release_dbus_thread.Signal();
+
+  dbus_thread_->FlushForTesting();
+  EXPECT_TRUE(callback_destroyed);
+  EXPECT_FALSE(callback_invoked);
+}
+
+// Connection failure before sending must invoke `callback` on the D-Bus thread
+// with an invalid `Error` so a waiting origin thread unblocks.
+TEST_F(EndToEndAsyncTest, CallMethodWithDBusThreadCallbackConnectFailure) {
+  SetUpBrokenBus();
+
+  base::expected<std::unique_ptr<Response>, Error> result =
+      CallOnDBusThreadAndWait("Echo");
+  ASSERT_FALSE(result.has_value());
+  EXPECT_FALSE(result.error().IsValid());
+}
+
+// Starting a call after `Bus::ShutdownOnDBusThreadAndBlock()` must fail fast
+// with an invalid `Error` on the D-Bus thread instead of reconnecting.
+TEST_F(EndToEndAsyncTest, CallMethodWithDBusThreadCallbackAfterShutdown) {
+  scoped_refptr<ObjectProxy> proxy = object_proxy_.get();
+  object_proxy_ = nullptr;
+  root_object_proxy_ = nullptr;
+  bus_->ShutdownOnDBusThreadAndBlock();
+
+  base::expected<std::unique_ptr<Response>, Error> result =
+      CallOnDBusThreadAndWait("Echo", std::nullopt, proxy.get());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_FALSE(result.error().IsValid());
 }
 
 TEST_F(EndToEndAsyncTest, TestSignal) {

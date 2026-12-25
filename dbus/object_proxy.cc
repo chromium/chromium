@@ -4,22 +4,29 @@
 
 #include "dbus/object_proxy.h"
 
+#include <dbus/dbus.h>
 #include <stddef.h>
 
+#include <memory>
+#include <string>
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/debug/alias.h"
 #include "base/debug/crash_logging.h"
 #include "base/debug/leak_annotations.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "base/threading/thread.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/types/expected.h"
 #include "build/build_config.h"
 #include "dbus/bus.h"
 #include "dbus/dbus_statistics.h"
@@ -174,43 +181,30 @@ void ObjectProxy::CallMethodWithErrorResponse(
     int timeout_ms,
     ResponseOrErrorCallback callback) {
   bus_->AssertOnOriginThread();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // ChromeOS system daemon has `reply_timeout` configured.
-  CHECK_LE(timeout_ms, TIMEOUT_MAX);
-#endif  // BUILDFLAG(IS_CHROMEOS)
+  CHECK(method_call);
 
   ReplyCallbackHolder callback_holder(bus_->GetOriginTaskRunner(),
                                       std::move(callback));
-
-  if (!method_call->SetDestination(service_name_) ||
-      !method_call->SetPath(object_path_)) {
-    // In case of a failure, run the error callback with nullptr.
-    base::OnceClosure task =
-        base::BindOnce(&ObjectProxy::RunResponseOrErrorCallback, this,
-                       std::move(callback_holder), nullptr /* response */,
-                       nullptr /* error_response */);
-    bus_->GetOriginTaskRunner()->PostTask(FROM_HERE, std::move(task));
-    return;
-  }
-
-  // Increment the reference count so we can safely reference the
-  // underlying request message until the method call is complete. This
-  // will be unref'ed in StartAsyncMethodCall().
-  DBusMessage* request_message = method_call->raw_message();
-  dbus_message_ref(request_message);
-
-  statistics::AddSentMethodCall(service_name_, method_call->GetInterface(),
-                                method_call->GetMember());
-
-  // Wait for the response in the D-Bus thread.
-  base::OnceClosure task =
-      base::BindOnce(&ObjectProxy::StartAsyncMethodCall, this, timeout_ms,
-                     request_message, std::move(callback_holder));
-  bus_->GetDBusTaskRunner()->PostTask(FROM_HERE, std::move(task));
+  CallMethodInternal(
+      method_call, timeout_ms,
+      base::BindOnce(&ObjectProxy::PostResponseOrErrorToOriginThread, this,
+                     std::move(callback_holder)));
 }
 
+void ObjectProxy::CallMethodWithDBusThreadCallback(
+    MethodCall* method_call,
+    int timeout_ms,
+    DBusThreadResultCallback callback) {
+  bus_->AssertOnOriginThread();
+  CHECK(method_call);
+  CHECK(callback);
 
+  CallMethodInternal(
+      method_call, timeout_ms,
+      base::BindOnce(&ObjectProxy::DeliverDBusThreadResult, this,
+                     method_call->GetInterface(), method_call->GetMember(),
+                     std::move(callback)));
+}
 
 void ObjectProxy::ConnectToSignal(const std::string& interface_name,
                                   const std::string& signal_name,
@@ -292,37 +286,75 @@ void ObjectProxy::Detach() {
   }
   match_rules_.clear();
 
-  for (DBusPendingCall* pending_call : pending_calls_) {
+  // Move `pending_calls_` out before cancelling so a callback destructor
+  // cannot re-entrantly observe or double-cancel in-progress entries.
+  for (DBusPendingCall* pending_call : std::exchange(pending_calls_, {})) {
     base::ScopedBlockingCall scoped_blocking_call(
         FROM_HERE, base::BlockingType::MAY_BLOCK);
 
     dbus_pending_call_cancel(pending_call);
     dbus_pending_call_unref(pending_call);
   }
-  pending_calls_.clear();
 }
 
-void ObjectProxy::StartAsyncMethodCall(int timeout_ms,
-                                       DBusMessage* request_message,
-                                       ReplyCallbackHolder callback_holder) {
+void ObjectProxy::CallMethodInternal(
+    MethodCall* method_call,
+    int timeout_ms,
+    DBusThreadResponseOrErrorCallback callback) {
+  bus_->AssertOnOriginThread();
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // ChromeOS system daemon has `reply_timeout` configured.
+  CHECK_LE(timeout_ms, TIMEOUT_MAX);
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+  if (!method_call->SetDestination(service_name_) ||
+      !method_call->SetPath(object_path_)) {
+    bus_->GetDBusTaskRunner()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), nullptr, nullptr));
+    return;
+  }
+
+  // Increment the reference count so we can safely reference the
+  // underlying request message until the method call is complete.
+  DBusMessage* raw_message = method_call->raw_message();
+  CHECK(raw_message);
+  dbus_message_ref(raw_message);
+  std::unique_ptr<MethodCall> owned_call =
+      MethodCall::FromRawMessage(raw_message);
+
+  statistics::AddSentMethodCall(service_name_, method_call->GetInterface(),
+                                method_call->GetMember());
+
+  // Wait for the response in the D-Bus thread.
+  bus_->GetDBusTaskRunner()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&ObjectProxy::StartAsyncMethodCall, this, timeout_ms,
+                     std::move(owned_call), std::move(callback)));
+}
+
+void ObjectProxy::StartAsyncMethodCall(
+    int timeout_ms,
+    std::unique_ptr<MethodCall> method_call,
+    DBusThreadResponseOrErrorCallback callback) {
   bus_->AssertOnDBusThread();
+  CHECK(method_call);
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
 
-  if (!bus_->Connect() || !bus_->SetUpAsyncOperations()) {
-    // In case of a failure, run the error callback with nullptr.
-    base::OnceClosure task =
-        base::BindOnce(&ObjectProxy::RunResponseOrErrorCallback, this,
-                       std::move(callback_holder), nullptr /* response */,
-                       nullptr /* error_response */);
-    bus_->GetOriginTaskRunner()->PostTask(FROM_HERE, std::move(task));
-
-    dbus_message_unref(request_message);
+  if (bus_->shutdown_completed() || !bus_->Connect() ||
+      !bus_->SetUpAsyncOperations()) {
+    std::move(callback).Run(nullptr, nullptr);
     return;
   }
 
   DBusPendingCall* dbus_pending_call = nullptr;
-  bus_->SendWithReply(request_message, &dbus_pending_call, timeout_ms);
+  bus_->SendWithReply(method_call->raw_message(), &dbus_pending_call,
+                      timeout_ms);
+  if (!dbus_pending_call) {
+    std::move(callback).Run(nullptr, nullptr);
+    return;
+  }
 
   using PendingCallback =
       base::OnceCallback<void(DBusPendingCall * pending_call)>;
@@ -334,36 +366,54 @@ void ObjectProxy::StartAsyncMethodCall(int timeout_ms,
       },
       // PendingCallback instance is owned by libdbus.
       new PendingCallback(base::BindOnce(&ObjectProxy::OnPendingCallIsComplete,
-                                         this, std::move(callback_holder))),
+                                         this, std::move(callback))),
       [](void* user_data) { delete static_cast<PendingCallback*>(user_data); });
   CHECK(success) << "Unable to allocate memory";
   pending_calls_.insert(dbus_pending_call);
-
-  // It's now safe to unref the request message.
-  dbus_message_unref(request_message);
 }
 
-void ObjectProxy::OnPendingCallIsComplete(ReplyCallbackHolder callback_holder,
-                                          DBusPendingCall* pending_call) {
+void ObjectProxy::OnPendingCallIsComplete(
+    DBusThreadResponseOrErrorCallback callback,
+    DBusPendingCall* pending_call) {
   bus_->AssertOnDBusThread();
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
-
-  DBusMessage* response_message = dbus_pending_call_steal_reply(pending_call);
 
   // Either |response| or |error_response| takes ownership of the
   // |response_message|.
   std::unique_ptr<Response> response;
   std::unique_ptr<ErrorResponse> error_response;
-  if (dbus_message_get_type(response_message) == DBUS_MESSAGE_TYPE_ERROR) {
-    error_response = ErrorResponse::FromRawMessage(response_message);
-  } else {
-    response = Response::FromRawMessage(response_message);
+  if (DBusMessage* response_message =
+          dbus_pending_call_steal_reply(pending_call)) {
+    if (dbus_message_get_type(response_message) == DBUS_MESSAGE_TYPE_ERROR) {
+      error_response = ErrorResponse::FromRawMessage(response_message);
+    } else {
+      response = Response::FromRawMessage(response_message);
+    }
   }
+
+  // Remove and unref `pending_call` before invoking `callback` so any
+  // re-entrant `Detach()` cannot cancel/unref this completed call again.
+  pending_calls_.erase(pending_call);
+  dbus_pending_call_unref(pending_call);
+
+  std::move(callback).Run(std::move(response), std::move(error_response));
+}
+
+void ObjectProxy::PostResponseOrErrorToOriginThread(
+    ReplyCallbackHolder callback_holder,
+    std::unique_ptr<Response> response,
+    std::unique_ptr<ErrorResponse> error_response) {
+  bus_->AssertOnDBusThread();
 
   base::OnceClosure task = base::BindOnce(
       &ObjectProxy::RunResponseOrErrorCallback, this,
       std::move(callback_holder), response.get(), error_response.get());
+
+  if (!response && !error_response) {
+    bus_->GetOriginTaskRunner()->PostTask(FROM_HERE, std::move(task));
+    return;
+  }
 
   // The message should be deleted on the D-Bus thread for a complicated
   // reason:
@@ -384,16 +434,34 @@ void ObjectProxy::OnPendingCallIsComplete(ReplyCallbackHolder callback_holder,
   // class in bus.cc), hence we should stop the monitoring on D-Bus thread.
   bus_->GetOriginTaskRunner()->PostTaskAndReply(
       FROM_HERE, std::move(task),
-      base::BindOnce(
-          [](Response* response, ErrorResponse* error_response) {
-            // Do nothing.
-          },
-          base::Owned(response.release()),
-          base::Owned(error_response.release())));
+      base::DoNothingWithBoundArgs(std::move(response),
+                                   std::move(error_response)));
+}
 
-  // Remove the pending call from the set.
-  pending_calls_.erase(pending_call);
-  dbus_pending_call_unref(pending_call);
+void ObjectProxy::DeliverDBusThreadResult(
+    std::string interface_name,
+    std::string member_name,
+    DBusThreadResultCallback callback,
+    std::unique_ptr<Response> response,
+    std::unique_ptr<ErrorResponse> error_response) {
+  bus_->AssertOnDBusThread();
+
+  if (response) {
+    std::move(callback).Run(base::ok(std::move(response)));
+    return;
+  }
+  if (error_response) {
+    std::string error_name = error_response->GetErrorName();
+    std::string error_message;
+    MessageReader reader(error_response.get());
+    reader.PopString(&error_message);
+    LogMethodCallFailure(interface_name, member_name, error_name,
+                         error_message);
+    std::move(callback).Run(base::unexpected(
+        Error(std::move(error_name), std::move(error_message))));
+    return;
+  }
+  std::move(callback).Run(base::unexpected(Error()));
 }
 
 void ObjectProxy::RunResponseOrErrorCallback(
