@@ -102,7 +102,6 @@ source_set("impl") {
   if (!is_android) {
     deps += [
       ":pane_manager",
-      ":tab_group_coordinator",
       "//chrome/browser/ui/views/agents:task_permission_dialog",
       "//components/constrained_window",
       "//ui/base/mojom",
@@ -177,26 +176,6 @@ if (!is_android) {
       "//ui/display",
     ]
   }
-
-  source_set("tab_group_coordinator") {
-    sources = [
-      "agent_tab_group_coordinator.cc",
-      "agent_tab_group_coordinator.h",
-    ]
-
-    public_deps = [
-      "//base",
-      "//components/tabs:public",
-      "//extensions/common",
-    ]
-
-    deps = [
-      "//chrome/browser/profiles:profile",
-      "//chrome/browser/ui/browser_window",
-      "//chrome/browser/ui/tabs:tab_strip",
-      "//components/tab_groups",
-    ]
-  }
 }
 
 source_set("unit_tests") {
@@ -241,22 +220,18 @@ source_set("unit_tests") {
   ]
 
   if (!is_android) {
-    sources += [
-      "agent_pane_manager_unittest.cc",
-      "agent_tab_group_coordinator_unittest.cc",
-    ]
+    sources += [ "agent_pane_manager_unittest.cc" ]
     deps += [
       ":pane_manager",
-      ":tab_group_coordinator",
       "//chrome/browser/pwc",
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/browser/ui/tabs:tab_enums",
+      "//chrome/browser/ui/tabs:tab_group",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/tabs:test_support",
       "//components/sessions:session_id",
-      "//components/split_tabs",
       "//components/tab_groups",
       "//content/public/browser",
       "//extensions/common:mojom",
@@ -291,10 +266,12 @@ if (!is_android) {
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/side_panel",
+      "//chrome/browser/ui/tabs:tab_group",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/common:chrome_features",
       "//chrome/test:test_support",
       "//components/sessions:session_id",
+      "//components/tab_groups",
       "//components/tabs:public",
       "//content/public/browser",
       "//content/test:test_support",

@@ -184,14 +184,6 @@ struct Agent {
     // Whether this completed (`kFinished`) or failed (`kFailed`) conversation
     // has not yet been seen by the user. Managed by `AgentService`.
     bool unseen = false;
-    // Tab group collection associated with this conversation, if one has been
-    // created. At most one group is tracked per conversation; managed by
-    // `AgentService`.
-    tabs::TabCollectionHandle tab_group_handle;
-    // Active task write tabs that could not be pulled into `tab_group_handle`
-    // (for example, pinned, split, already grouped, or in another window) and
-    // are tracked individually instead. Managed by `AgentService`.
-    base::flat_set<tabs::TabHandle> standalone_tabs;
     // Tabs marked as done when this conversation's task stopped, cleared when
     // the user activates or closes the tab or when a new task starts. Managed
     // by `AgentService`.
@@ -298,6 +290,9 @@ struct Agent {
   std::optional<Badge> badge;
   std::vector<Conversation> conversations;
   std::vector<Shortcut> shortcuts;
+  // Tab groups created by this agent via `chrome.tabs.group()`. Managed by
+  // `AgentService` so tab-strip UI can render the agent's icon and styling.
+  base::flat_set<tabs::TabCollectionHandle> tab_group_handles;
 };
 
 }  // namespace agents

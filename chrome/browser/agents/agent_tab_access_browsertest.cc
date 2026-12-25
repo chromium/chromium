@@ -9,12 +9,18 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "chrome/browser/agents/agent_capabilities.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/chrome_features.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "components/tabs/public/tab_group.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "extensions/browser/browsertest_util.h"
 #include "extensions/browser/service_worker/service_worker_test_utils.h"
@@ -244,6 +250,75 @@ IN_PROC_BROWSER_TEST_F(AgentTabAccessBrowserTest, PrefGatesWorkerWakeUp) {
   SetTabAccessAllowed(agent->id(), true);
   ASSERT_TRUE(AddTabAtIndex(2, GURL("about:blank"), ui::PAGE_TRANSITION_LINK));
   EXPECT_EQ(1, worker_observer.GetRequestedWorkerStartedCount(agent->id()));
+}
+
+// Creating a new tab group via `chrome.tabs.group()` associates it with the
+// calling agent in `AgentService`, while adding tabs to a pre-existing user
+// group or grouping from a non-agent extension does not.
+IN_PROC_BROWSER_TEST_F(AgentTabAccessBrowserTest,
+                       TabsGroupRegistersNewAgentTabGroupOnly) {
+  extensions::TestExtensionDir agent_dir;
+  const extensions::Extension* agent =
+      LoadExtensionWithWorker(agent_dir, R"("agent": {},)");
+  ASSERT_TRUE(agent);
+  extensions::TestExtensionDir regular_dir;
+  const extensions::Extension* regular =
+      LoadExtensionWithWorker(regular_dir, "");
+  ASSERT_TRUE(regular);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+
+  ASSERT_TRUE(AddTabAtIndex(1, GURL("about:blank"), ui::PAGE_TRANSITION_LINK));
+  ASSERT_TRUE(AddTabAtIndex(2, GURL("about:blank"), ui::PAGE_TRANSITION_LINK));
+  ASSERT_TRUE(AddTabAtIndex(3, GURL("about:blank"), ui::PAGE_TRANSITION_LINK));
+
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* tab0 = tab_strip->GetTabAtIndex(0);
+  tabs::TabInterface* tab3 = tab_strip->GetTabAtIndex(3);
+  const int tab0_id =
+      extensions::ExtensionTabUtil::GetTabId(tab0->GetContents());
+  const int tab2_id =
+      extensions::ExtensionTabUtil::GetTabId(tab_strip->GetWebContentsAt(2));
+  const int tab3_id =
+      extensions::ExtensionTabUtil::GetTabId(tab3->GetContents());
+
+  // 1. Agent creating a new group via `chrome.tabs.group()` registers it.
+  EXPECT_EQ("ok", Call(agent->id(),
+                       base::StringPrintf("chrome.tabs.group({tabIds: [%d]})",
+                                          tab0_id)));
+  std::optional<tab_groups::TabGroupId> agent_group_id = tab0->GetGroup();
+  ASSERT_TRUE(agent_group_id.has_value());
+  TabGroup* agent_group =
+      tab_strip->group_model()->GetTabGroup(*agent_group_id);
+  ASSERT_NE(nullptr, agent_group);
+  EXPECT_EQ(service->GetAgent(agent->id()),
+            service->GetAgentForTabGroup(agent_group->GetCollectionHandle()));
+
+  // 2. Agent adding a tab to an existing user-created group does not claim it.
+  const tab_groups::TabGroupId user_group_id = tab_strip->AddToNewGroup({1});
+  TabGroup* user_group = tab_strip->group_model()->GetTabGroup(user_group_id);
+  ASSERT_NE(nullptr, user_group);
+  const int user_ext_group_id =
+      extensions::ExtensionTabUtil::GetGroupId(user_group_id);
+  EXPECT_EQ("ok", Call(agent->id(),
+                       base::StringPrintf(
+                           "chrome.tabs.group({groupId: %d, tabIds: [%d]})",
+                           user_ext_group_id, tab2_id)));
+  EXPECT_EQ(nullptr,
+            service->GetAgentForTabGroup(user_group->GetCollectionHandle()));
+
+  // 3. Regular (non-agent) extension creating a group does not register it.
+  EXPECT_EQ("ok", Call(regular->id(),
+                       base::StringPrintf("chrome.tabs.group({tabIds: [%d]})",
+                                          tab3_id)));
+  std::optional<tab_groups::TabGroupId> regular_group_id = tab3->GetGroup();
+  ASSERT_TRUE(regular_group_id.has_value());
+  TabGroup* regular_group =
+      tab_strip->group_model()->GetTabGroup(*regular_group_id);
+  ASSERT_NE(nullptr, regular_group);
+  EXPECT_EQ(nullptr,
+            service->GetAgentForTabGroup(regular_group->GetCollectionHandle()));
 }
 
 }  // namespace

@@ -116,10 +116,7 @@ TEST_F(TabGroupDataObserverTest, TracksAgentIconOnLinkUpdateAndRemoval) {
       ui::ImageModel::FromImage(gfx::test::CreateImage(16, 16));
   agents::Agent agent(std::string(32, 'a'));
   agent.icon = first_icon;
-  agents::Agent::Conversation conv;
-  conv.id = "conv-1";
-  conv.tab_group_handle = group->GetCollectionHandle();
-  agent.conversations.push_back(std::move(conv));
+  agent.tab_group_handles.insert(group->GetCollectionHandle());
 
   service->SetAgentsForTesting({agent});
   EXPECT_EQ(1, notify_count);
@@ -159,10 +156,7 @@ TEST_F(TabGroupDataObserverTest, InitializesAgentIconForAlreadyLinkedGroup) {
       ui::ImageModel::FromImage(gfx::test::CreateImage(16, 16));
   agents::Agent agent(std::string(32, 'b'));
   agent.icon = icon;
-  agents::Agent::Conversation conv;
-  conv.id = "conv-1";
-  conv.tab_group_handle = group->GetCollectionHandle();
-  agent.conversations.push_back(std::move(conv));
+  agent.tab_group_handles.insert(group->GetCollectionHandle());
   service->SetAgentsForTesting({agent});
 
   TabGroupDataObserver observer(group);
@@ -193,10 +187,7 @@ TEST_F(TabGroupDataObserverTest, LazilyObservesAgentServiceOnGroupChanged) {
       ui::ImageModel::FromImage(gfx::test::CreateImage(16, 16));
   agents::Agent agent(std::string(32, 'c'));
   agent.icon = first_icon;
-  agents::Agent::Conversation conv;
-  conv.id = "conv-1";
-  conv.tab_group_handle = group->GetCollectionHandle();
-  agent.conversations.push_back(std::move(conv));
+  agent.tab_group_handles.insert(group->GetCollectionHandle());
   service->SetAgentsForTesting({agent});
 
   TabGroupDataObserver observer(group);

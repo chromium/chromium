@@ -71,7 +71,6 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
-#include "chrome/browser/agents/agent_tab_group_coordinator.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
@@ -456,18 +455,6 @@ void MergeAllowedOrigin(
   }
 }
 
-void PruneStandaloneTabs(Agent::Conversation& conversation) {
-  if (!conversation.active_task) {
-    conversation.standalone_tabs.clear();
-    return;
-  }
-  const base::flat_set<tabs::TabHandle>& allowed_write_tabs =
-      conversation.active_task->permissions.allowed_write_tabs;
-  base::EraseIf(conversation.standalone_tabs, [&](tabs::TabHandle tab) {
-    return tab == tabs::TabHandle::Null() || !allowed_write_tabs.contains(tab);
-  });
-}
-
 // Returns true if `handle` is a live tab in a normal, non-closing window with
 // `extension_id`'s legacy tab-scoped `chrome.sidePanel` entry active (kept
 // while agents migrate to `chrome.agent` panes). For the active tab, the panel
@@ -655,7 +642,6 @@ AgentService::AgentService(content::BrowserContext* context)
                             base::Unretained(this)));
   }
 #if !BUILDFLAG(IS_ANDROID)
-  tab_group_coordinator_ = std::make_unique<AgentTabGroupCoordinator>(profile);
   pane_manager_ = std::make_unique<AgentPaneManager>(
       profile,
       base::BindRepeating(&AgentService::GetAgent, base::Unretained(this)));
@@ -688,13 +674,32 @@ const Agent* AgentService::GetAgentForTabGroup(
     return nullptr;
   }
   for (const Agent& agent : agents_) {
-    for (const Agent::Conversation& conversation : agent.conversations) {
-      if (conversation.tab_group_handle == group_handle) {
-        return &agent;
-      }
+    if (agent.tab_group_handles.contains(group_handle)) {
+      return &agent;
     }
   }
   return nullptr;
+}
+
+bool AgentService::RegisterTabGroup(const extensions::ExtensionId& extension_id,
+                                    tabs::TabCollectionHandle group_handle) {
+  if (group_handle == tabs::TabCollectionHandle::Null() ||
+      group_handle.Get() == nullptr) {
+    return false;
+  }
+  Agent* agent = GetMutableAgent(extension_id);
+  if (!agent) {
+    return false;
+  }
+  // Prune handles for groups that have already been closed so long-lived
+  // sessions do not accumulate stale entries.
+  base::EraseIf(agent->tab_group_handles, [](tabs::TabCollectionHandle handle) {
+    return handle.Get() == nullptr;
+  });
+  if (agent->tab_group_handles.insert(group_handle).second) {
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+  return true;
 }
 
 AgentPermissionsManager* AgentService::GetPermissionsManager(
@@ -736,13 +741,6 @@ bool AgentService::SetConversations(
                conversation.active_task) {
       replaced_task_ids.insert(conversation.id);
     }
-    if (conversation.tab_group_handle == tabs::TabCollectionHandle::Null() &&
-        it != previous.end()) {
-      conversation.tab_group_handle = it->second->tab_group_handle;
-    }
-    if (preserved_active_task && conversation.standalone_tabs.empty()) {
-      conversation.standalone_tabs = it->second->standalone_tabs;
-    }
     if (!conversation.active_task && conversation.done_tabs.empty() &&
         it != previous.end()) {
       conversation.done_tabs = it->second->done_tabs;
@@ -761,7 +759,6 @@ bool AgentService::SetConversations(
       PruneAllowedOriginSources(conversation.active_task->permissions);
       PruneTaskTabStates(*conversation.active_task);
     }
-    PruneStandaloneTabs(conversation);
     conversation.unseen =
         it == previous.end()
             ? CanBeUnseen(conversation.status)
@@ -774,8 +771,6 @@ bool AgentService::SetConversations(
     PrunePausedActuationTabs();
     SyncDoneTabSubscriptions();
 #if !BUILDFLAG(IS_ANDROID)
-    SyncReplacedConversationsTabGroups(extension_id, previous_conversations,
-                                       replaced_task_ids);
     if (pane_manager_) {
       pane_manager_->PruneStaleConversations(extension_id);
       pane_manager_->SyncActiveTaskProtection();
@@ -898,7 +893,6 @@ bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
   conversation->active_task = std::move(task);
   SyncDoneTabSubscriptions();
 #if !BUILDFLAG(IS_ANDROID)
-  SyncConversationTabGroup(extension_id, conversation_id);
   if (pane_manager_) {
     pane_manager_->SyncActiveTaskProtection();
   }
@@ -920,11 +914,7 @@ bool AgentService::UpdateTaskPermissions(
   if (conversation->active_task->permissions != permissions) {
     conversation->active_task->permissions = std::move(permissions);
     PruneTaskTabStates(*conversation->active_task);
-    PruneStandaloneTabs(*conversation);
     PrunePausedActuationTabs();
-#if !BUILDFLAG(IS_ANDROID)
-    SyncConversationTabGroup(extension_id, conversation_id);
-#endif  // !BUILDFLAG(IS_ANDROID)
     if (AgentPermissionsManager* manager =
             GetPermissionsManager(extension_id)) {
       manager->ReconcileSessions(conversation_id,
@@ -1244,14 +1234,9 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
       ComputeTaskAllowedOrigins(extension_id, *conversation->active_task);
   conversation->active_task.reset();
   conversation->done_tabs = std::move(persisted_done_tabs);
-  PruneStandaloneTabs(*conversation);
   PrunePausedActuationTabs();
   SyncDoneTabSubscriptions();
 #if !BUILDFLAG(IS_ANDROID)
-  if (tab_group_coordinator_) {
-    tab_group_coordinator_->ClearConversationState(extension_id,
-                                                   conversation_id);
-  }
   if (pane_manager_) {
     pane_manager_->SyncActiveTaskProtection();
   }
@@ -1627,11 +1612,6 @@ void AgentService::RecordAgentCreatedTab(
   auto& permissions = conversation->active_task->permissions;
   const bool inserted = permissions.allowed_write_tabs.insert(tab).second;
   const bool erased = permissions.allowed_read_tabs.erase(tab) > 0;
-  if (inserted) {
-#if !BUILDFLAG(IS_ANDROID)
-    SyncConversationTabGroup(extension_id, conversation_id);
-#endif  // !BUILDFLAG(IS_ANDROID)
-  }
   if (inserted || erased) {
     observers_.Notify(&Observer::OnAgentsChanged);
   }
@@ -2343,9 +2323,6 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
     }
     pane_manager_->SyncActiveTaskProtection();
   }
-  if (tab_group_coordinator_) {
-    tab_group_coordinator_->ClearAllState();
-  }
 #endif  // !BUILDFLAG(IS_ANDROID)
   for (const auto& [extension_id, manager] : permissions_managers_) {
     manager->ReconcileSessions(std::nullopt, std::nullopt);
@@ -2637,80 +2614,6 @@ void AgentService::OnAlwaysDisallowedOriginsChanged() {
   }
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-void AgentService::SyncConversationTabGroup(
-    const extensions::ExtensionId& extension_id,
-    std::string_view conversation_id) {
-  if (!tab_group_coordinator_) {
-    return;
-  }
-  const Agent* agent = GetAgent(extension_id);
-  const Agent::Conversation* conversation =
-      GetConversation(extension_id, conversation_id);
-  if (!agent || !conversation || !conversation->active_task) {
-    return;
-  }
-
-  std::u16string default_title = conversation->title;
-  if (default_title.empty()) {
-    default_title = conversation->active_task->title;
-  }
-  if (default_title.empty()) {
-    default_title = agent->title;
-  }
-
-  base::flat_set<tabs::TabHandle> allowed_write_tabs =
-      conversation->active_task->permissions.allowed_write_tabs;
-  tabs::TabCollectionHandle group_handle = conversation->tab_group_handle;
-  base::flat_set<tabs::TabHandle> standalone_tabs =
-      conversation->standalone_tabs;
-
-  const bool changed = tab_group_coordinator_->SyncConversation(
-      extension_id, conversation_id, default_title, allowed_write_tabs,
-      group_handle, standalone_tabs);
-  if (!changed) {
-    return;
-  }
-
-  Agent::Conversation* updated_conversation =
-      GetMutableConversation(extension_id, conversation_id);
-  if (!updated_conversation) {
-    return;
-  }
-  updated_conversation->tab_group_handle = group_handle;
-  updated_conversation->standalone_tabs = std::move(standalone_tabs);
-  PruneStandaloneTabs(*updated_conversation);
-}
-
-void AgentService::SyncReplacedConversationsTabGroups(
-    const extensions::ExtensionId& extension_id,
-    const std::vector<Agent::Conversation>& previous_conversations,
-    const base::flat_set<std::string>& replaced_task_ids) {
-  if (!tab_group_coordinator_) {
-    return;
-  }
-  const Agent* agent = GetAgent(extension_id);
-  if (!agent) {
-    return;
-  }
-  base::flat_set<std::string> incoming_active_ids;
-  for (const Agent::Conversation& conversation : agent->conversations) {
-    if (conversation.active_task) {
-      incoming_active_ids.insert(conversation.id);
-    }
-  }
-  for (const Agent::Conversation& existing : previous_conversations) {
-    if (!incoming_active_ids.contains(existing.id) ||
-        replaced_task_ids.contains(existing.id)) {
-      tab_group_coordinator_->ClearConversationState(extension_id, existing.id);
-    }
-  }
-  for (const std::string& active_id : incoming_active_ids) {
-    SyncConversationTabGroup(extension_id, active_id);
-  }
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 void AgentService::Shutdown() {
   pref_change_registrar_.Reset();
   registry_observation_.Reset();
@@ -2730,7 +2633,6 @@ void AgentService::Shutdown() {
     active_permission_banner_widget_.reset();
   }
   pane_manager_.reset();
-  tab_group_coordinator_.reset();
 #endif  // !BUILDFLAG(IS_ANDROID)
   // Destroying the managers drops their pending `RequestAccess()` replies. The
   // managers go first because their conversation lookup reads `agents_`.
@@ -2781,9 +2683,6 @@ void AgentService::OnExtensionUnloaded(
 #if !BUILDFLAG(IS_ANDROID)
     if (pane_manager_) {
       pane_manager_->RemovePanesForAgent(extension->id());
-    }
-    if (tab_group_coordinator_) {
-      tab_group_coordinator_->ClearAgentState(extension->id());
     }
 #endif  // !BUILDFLAG(IS_ANDROID)
     CancelPendingNavigationReviewsForAgent(extension->id());

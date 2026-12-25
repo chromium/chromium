@@ -48,7 +48,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/sync/model/string_ordinal.h"
 #include "components/tabs/public/mock_tab_interface.h"
-#include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/navigation_simulator.h"
@@ -80,7 +79,8 @@
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
-#include "components/tab_groups/tab_group_visual_data.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_group.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/test_renderer_host.h"
@@ -3267,168 +3267,8 @@ TEST_F(AgentServiceTest, DoneTabsClearOnLiveTabActivateOrDelete) {
   EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(handle));
 }
 
-TEST_F(AgentServiceTest, GetAgentForTabGroup) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  ASSERT_NE(nullptr, service);
-
-  const tabs::TabCollectionHandle group_a(101);
-  const tabs::TabCollectionHandle group_b(202);
-  const tabs::TabCollectionHandle unknown_group(303);
-
-  EXPECT_EQ(nullptr,
-            service->GetAgentForTabGroup(tabs::TabCollectionHandle::Null()));
-  EXPECT_EQ(nullptr, service->GetAgentForTabGroup(group_a));
-
-  const extensions::ExtensionId id_a =
-      LoadAgentWithConversations(service, {"c1", "c2"}, "Agent A");
-  const extensions::ExtensionId id_b =
-      LoadAgentWithConversations(service, {"c3"}, "Agent B");
-
-  Agent::Conversation c1;
-  c1.id = "c1";
-  c1.tab_group_handle = group_a;
-  Agent::Conversation c2;
-  c2.id = "c2";
-  ASSERT_TRUE(service->SetConversations(id_a, {c1, c2}));
-
-  Agent::Conversation c3;
-  c3.id = "c3";
-  c3.tab_group_handle = group_b;
-  ASSERT_TRUE(service->SetConversations(id_b, {c3}));
-
-  EXPECT_EQ(nullptr,
-            service->GetAgentForTabGroup(tabs::TabCollectionHandle::Null()));
-  EXPECT_EQ(nullptr, service->GetAgentForTabGroup(unknown_group));
-  EXPECT_EQ(service->GetAgent(id_a), service->GetAgentForTabGroup(group_a));
-  EXPECT_EQ(service->GetAgent(id_b), service->GetAgentForTabGroup(group_b));
-
-  // Dropping the conversation disassociates the tab group.
-  ASSERT_TRUE(service->SetConversations(id_a, {c2}));
-  EXPECT_EQ(nullptr, service->GetAgentForTabGroup(group_a));
-  EXPECT_EQ(service->GetAgent(id_b), service->GetAgentForTabGroup(group_b));
-
-  // Unloading the extension disassociates its tab groups.
-  scoped_refptr<const extensions::Extension> extension_b =
-      extensions::ExtensionRegistry::Get(&profile_)
-          ->enabled_extensions()
-          .GetByID(id_b);
-  ASSERT_TRUE(extension_b);
-  UnloadExtension(extension_b);
-  EXPECT_EQ(nullptr, service->GetAgentForTabGroup(group_b));
-}
-
-TEST_F(AgentServiceTest, ConversationTabGroupAndStandaloneTabLifecycle) {
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  ASSERT_NE(nullptr, service);
-  const extensions::ExtensionId id =
-      LoadAgentWithConversations(service, {"c1"});
-
-  const tabs::TabCollectionHandle group(77);
-  const tabs::TabHandle tab1(10);
-  const tabs::TabHandle tab2(20);
-  const tabs::TabHandle unpermitted_tab(30);
-
-  // Incoming standalone tabs without an active task are cleared while
-  // `tab_group_handle` is preserved across metadata updates.
-  Agent::Conversation without_task;
-  without_task.id = "c1";
-  without_task.title = u"Title";
-  without_task.tab_group_handle = group;
-  without_task.standalone_tabs = {tab1};
-  ASSERT_TRUE(service->SetConversations(id, {without_task}));
-  const Agent* agent = service->GetAgent(id);
-  ASSERT_NE(nullptr, agent);
-  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
-  EXPECT_TRUE(agent->conversations[0].standalone_tabs.empty());
-
-  Agent::Conversation metadata_only;
-  metadata_only.id = "c1";
-  metadata_only.title = u"Title";
-  ASSERT_TRUE(service->SetConversations(id, {metadata_only}));
-  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
-
-  // Incoming standalone tabs are pruned to the active task's write set, and
-  // null handles are always rejected. On desktop, syncing an active task also
-  // clears a synthetic (non-existent) `tab_group_handle`.
-  Agent::Conversation with_task;
-  with_task.id = "c1";
-  with_task.title = u"Title";
-  with_task.tab_group_handle = group;
-  with_task.active_task = MakeTask({tab1, tab2, tabs::TabHandle::Null()});
-  with_task.standalone_tabs = {tab1, tab2, unpermitted_tab,
-                               tabs::TabHandle::Null()};
-  ASSERT_TRUE(service->SetConversations(id, {with_task}));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
-#else
-  EXPECT_EQ(tabs::TabCollectionHandle::Null(),
-            agent->conversations[0].tab_group_handle);
-#endif  // BUILDFLAG(IS_ANDROID)
-  EXPECT_THAT(agent->conversations[0].standalone_tabs,
-              testing::UnorderedElementsAre(tab1, tab2));
-
-  TestObserver observer;
-  base::ScopedObservation<AgentService, AgentService::Observer> observation(
-      &observer);
-  observation.Observe(service);
-
-  // SetConversations with unset handles preserves standalone_tabs (and
-  // tab_group_handle on Android; desktop live-handle preservation is covered by
-  // StartUpdateAndStopTaskCoordinateDefaultTabGroup) without notifying when
-  // nothing changed.
-  Agent::Conversation unchanged_metadata;
-  unchanged_metadata.id = "c1";
-  unchanged_metadata.title = u"Title";
-  ASSERT_TRUE(service->SetConversations(id, {unchanged_metadata}));
-  EXPECT_EQ(0, observer.change_count());
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
-#endif  // BUILDFLAG(IS_ANDROID)
-  EXPECT_THAT(agent->conversations[0].standalone_tabs,
-              testing::UnorderedElementsAre(tab1, tab2));
-
-  // Replacing active_task in SetConversations does not carry over the previous
-  // task's standalone_tabs.
-  Agent::Conversation replaced_task;
-  replaced_task.id = "c1";
-  replaced_task.title = u"Title";
-  replaced_task.active_task = MakeTask({tab1, tab2});
-  ASSERT_TRUE(service->SetConversations(id, {replaced_task}));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
-#endif  // BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(agent->conversations[0].standalone_tabs.empty());
-
-  // Re-attach standalone_tabs for the UpdateTaskPermissions / StopTask checks.
-  ASSERT_TRUE(service->SetConversations(id, {with_task}));
-  EXPECT_THAT(agent->conversations[0].standalone_tabs,
-              testing::UnorderedElementsAre(tab1, tab2));
-  const int changes_before_update = observer.change_count();
-
-  // UpdateTaskPermissions prunes standalone tabs removed from write access.
-  Agent::Conversation::Permissions updated_permissions;
-  updated_permissions.allowed_read_tabs = {tab1};
-  updated_permissions.allowed_write_tabs = {tab2};
-  ASSERT_TRUE(service->UpdateTaskPermissions(id, "c1", updated_permissions));
-  EXPECT_EQ(changes_before_update + 1, observer.change_count());
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
-#endif  // BUILDFLAG(IS_ANDROID)
-  EXPECT_THAT(agent->conversations[0].standalone_tabs,
-              testing::UnorderedElementsAre(tab2));
-
-  // StopTask clears standalone_tabs while preserving tab_group_handle so the
-  // conversation remains linked to its tab group.
-  ASSERT_TRUE(service->StopTask(id, "c1"));
-  EXPECT_EQ(changes_before_update + 2, observer.change_count());
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
-#endif  // BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(agent->conversations[0].standalone_tabs.empty());
-}
-
 #if !BUILDFLAG(IS_ANDROID)
-TEST_F(AgentServiceTest, StartUpdateAndStopTaskCoordinateDefaultTabGroup) {
+TEST_F(AgentServiceTest, RegisterAndGetAgentForTabGroup) {
   content::RenderViewHostTestEnabler rvh_test_enabler;
   const tabs::TabModel::PreventFeatureInitializationForTesting prevent;
 
@@ -3446,118 +3286,130 @@ TEST_F(AgentServiceTest, StartUpdateAndStopTaskCoordinateDefaultTabGroup) {
       .WillByDefault(testing::Return(&tab_strip));
   delegate.SetBrowserWindowInterface(&browser);
 
-  auto append_tab = [&]() -> tabs::TabInterface* {
+  auto append_grouped_tab = [&]() -> tabs::TabCollectionHandle {
     auto tab = std::make_unique<tabs::TabModel>(
         content::WebContents::Create(
             content::WebContents::CreateParams(&profile_)),
         &tab_strip);
-    tabs::TabInterface* raw_tab = tab.get();
+    const int index = tab_strip.count();
     tab_strip.AppendTab(std::move(tab), /*foreground=*/true);
-    return raw_tab;
+    const tab_groups::TabGroupId group_id = tab_strip.AddToNewGroup({index});
+    return tab_strip.group_model()
+        ->GetTabGroup(group_id)
+        ->GetCollectionHandle();
   };
 
-  tabs::TabInterface* tab1 = append_tab();
-  tabs::TabInterface* tab2 = append_tab();
-  tabs::TabInterface* pinned_tab = append_tab();
-  tab_strip.SetTabPinned(tab_strip.GetIndexOfTab(pinned_tab), true);
+  const tabs::TabCollectionHandle group_a = append_grouped_tab();
+  const tabs::TabCollectionHandle group_b = append_grouped_tab();
+  const tabs::TabCollectionHandle unknown_group = append_grouped_tab();
+  const tabs::TabCollectionHandle dead_group(999);
+  ASSERT_EQ(nullptr, dead_group.Get());
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  EXPECT_EQ(nullptr,
+            service->GetAgentForTabGroup(tabs::TabCollectionHandle::Null()));
+  EXPECT_EQ(nullptr, service->GetAgentForTabGroup(group_a));
+  EXPECT_FALSE(service->RegisterTabGroup("unknown-agent", group_a));
+
+  const extensions::ExtensionId id_a =
+      LoadAgentWithConversations(service, {"c1", "c2"}, "Agent A");
+  const extensions::ExtensionId id_b =
+      LoadAgentWithConversations(service, {"c3"}, "Agent B");
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  EXPECT_FALSE(
+      service->RegisterTabGroup(id_a, tabs::TabCollectionHandle::Null()));
+  EXPECT_FALSE(service->RegisterTabGroup(id_a, dead_group));
+  EXPECT_EQ(0, observer.change_count());
+
+  EXPECT_TRUE(service->RegisterTabGroup(id_a, group_a));
+  EXPECT_EQ(1, observer.change_count());
+  // Re-registering the same group handle is a no-op and does not notify.
+  EXPECT_TRUE(service->RegisterTabGroup(id_a, group_a));
+  EXPECT_EQ(1, observer.change_count());
+
+  EXPECT_TRUE(service->RegisterTabGroup(id_b, group_b));
+  EXPECT_EQ(2, observer.change_count());
+
+  EXPECT_EQ(nullptr,
+            service->GetAgentForTabGroup(tabs::TabCollectionHandle::Null()));
+  EXPECT_EQ(nullptr, service->GetAgentForTabGroup(unknown_group));
+  EXPECT_EQ(service->GetAgent(id_a), service->GetAgentForTabGroup(group_a));
+  EXPECT_EQ(service->GetAgent(id_b), service->GetAgentForTabGroup(group_b));
+
+  // Updating or dropping conversations preserves registered tab groups.
+  ASSERT_TRUE(service->SetConversations(id_a, {}));
+  EXPECT_EQ(service->GetAgent(id_a), service->GetAgentForTabGroup(group_a));
+  EXPECT_EQ(service->GetAgent(id_b), service->GetAgentForTabGroup(group_b));
+
+  // Unloading the extension disassociates its tab groups.
+  scoped_refptr<const extensions::Extension> extension_b =
+      extensions::ExtensionRegistry::Get(&profile_)
+          ->enabled_extensions()
+          .GetByID(id_b);
+  ASSERT_TRUE(extension_b);
+  UnloadExtension(extension_b);
+  EXPECT_EQ(nullptr, service->GetAgentForTabGroup(group_b));
+  EXPECT_EQ(service->GetAgent(id_a), service->GetAgentForTabGroup(group_a));
+
+  tab_strip.CloseAllTabs();
+}
+
+TEST_F(AgentServiceTest, RegisterTabGroupPrunesStaleHandles) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  const tabs::TabModel::PreventFeatureInitializationForTesting prevent;
+
+  testing::NiceMock<MockBrowserWindowInterface> browser;
+  TestTabStripModelDelegate delegate;
+  TabStripModel tab_strip(&delegate, &profile_);
+  ON_CALL(browser, GetProfile()).WillByDefault(testing::Return(&profile_));
+  ON_CALL(std::as_const(browser), GetProfile())
+      .WillByDefault(testing::Return(&profile_));
+  ON_CALL(browser, GetType())
+      .WillByDefault(testing::Return(BrowserWindowInterface::TYPE_NORMAL));
+  ON_CALL(browser, GetTabStripModel())
+      .WillByDefault(testing::Return(&tab_strip));
+  ON_CALL(std::as_const(browser), GetTabStripModel())
+      .WillByDefault(testing::Return(&tab_strip));
+  delegate.SetBrowserWindowInterface(&browser);
+
+  auto append_grouped_tab = [&]() -> tabs::TabCollectionHandle {
+    auto tab = std::make_unique<tabs::TabModel>(
+        content::WebContents::Create(
+            content::WebContents::CreateParams(&profile_)),
+        &tab_strip);
+    const int index = tab_strip.count();
+    tab_strip.AppendTab(std::move(tab), /*foreground=*/true);
+    const tab_groups::TabGroupId group_id = tab_strip.AddToNewGroup({index});
+    return tab_strip.group_model()
+        ->GetTabGroup(group_id)
+        ->GetCollectionHandle();
+  };
+
+  const tabs::TabCollectionHandle group1_handle = append_grouped_tab();
+  const tabs::TabCollectionHandle group2_handle = append_grouped_tab();
 
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
   const extensions::ExtensionId id =
-      LoadAgentWithConversations(service, {"c1"}, "Travel Agent");
-  Agent::Conversation c1;
-  c1.id = "c1";
-  c1.title = u"Tokyo Trip";
-  ASSERT_TRUE(service->SetConversations(id, {c1}));
+      LoadAgentWithConversations(service, {}, "Travel Agent");
 
-  // Starting a task groups eligible write tabs and links the handle on the
-  // conversation.
-  ASSERT_TRUE(service->StartTask(id, "c1", MakeTask({tab1->GetHandle()})));
-  const Agent* agent = service->GetAgent(id);
-  ASSERT_NE(nullptr, agent);
-  const tabs::TabCollectionHandle group_handle =
-      agent->conversations[0].tab_group_handle;
-  EXPECT_NE(tabs::TabCollectionHandle::Null(), group_handle);
-  EXPECT_EQ(agent, service->GetAgentForTabGroup(group_handle));
-  EXPECT_TRUE(agent->conversations[0].standalone_tabs.empty());
-  ASSERT_TRUE(tab1->GetGroup().has_value());
-  TabGroup* group = tab_strip.group_model()->GetTabGroup(*tab1->GetGroup());
-  ASSERT_NE(nullptr, group);
-  EXPECT_EQ(u"Tokyo Trip", group->visual_data()->title());
+  ASSERT_TRUE(service->RegisterTabGroup(id, group1_handle));
+  EXPECT_EQ(service->GetAgent(id), service->GetAgentForTabGroup(group1_handle));
 
-  // Expanding permissions pulls eligible tabs into the same group and records
-  // ineligible tabs (pinned) in `standalone_tabs`.
-  Agent::Conversation::Permissions expanded;
-  expanded.allowed_write_tabs = {tab1->GetHandle(), tab2->GetHandle(),
-                                 pinned_tab->GetHandle()};
-  ASSERT_TRUE(service->UpdateTaskPermissions(id, "c1", expanded));
-  EXPECT_EQ(group_handle, agent->conversations[0].tab_group_handle);
-  EXPECT_EQ(tab1->GetGroup(), tab2->GetGroup());
-  EXPECT_FALSE(pinned_tab->GetGroup().has_value());
-  EXPECT_THAT(agent->conversations[0].standalone_tabs,
-              testing::UnorderedElementsAre(pinned_tab->GetHandle()));
+  tab_strip.RemoveFromGroup({0});
+  EXPECT_EQ(nullptr, group1_handle.Get());
+  EXPECT_FALSE(service->RegisterTabGroup(id, group1_handle));
 
-  // Replacing conversation metadata via `SetConversations()` preserves the
-  // live `tab_group_handle` and `standalone_tabs`.
-  Agent::Conversation renamed = c1;
-  renamed.title = u"Tokyo Trip Updated";
-  ASSERT_TRUE(service->SetConversations(id, {renamed}));
-  EXPECT_EQ(group_handle, agent->conversations[0].tab_group_handle);
-  EXPECT_THAT(agent->conversations[0].standalone_tabs,
-              testing::UnorderedElementsAre(pinned_tab->GetHandle()));
-
-  // Stopping the task clears `standalone_tabs` and resets coordinator tracking
-  // while keeping the group handle linked for the conversation. Unpinning
-  // `pinned_tab` and starting a follow-up task re-evaluates it and pulls it
-  // into the existing group.
-  ASSERT_TRUE(service->StopTask(id, "c1"));
-  EXPECT_EQ(group_handle, agent->conversations[0].tab_group_handle);
-  EXPECT_EQ(agent, service->GetAgentForTabGroup(group_handle));
-  EXPECT_TRUE(agent->conversations[0].standalone_tabs.empty());
-
-  tab_strip.SetTabPinned(tab_strip.GetIndexOfTab(pinned_tab), false);
-  tabs::TabInterface* tab3 = append_tab();
-  ASSERT_TRUE(service->StartTask(
-      id, "c1", MakeTask({pinned_tab->GetHandle(), tab3->GetHandle()})));
-  EXPECT_EQ(group_handle, agent->conversations[0].tab_group_handle);
-  EXPECT_EQ(tab1->GetGroup(), pinned_tab->GetGroup());
-  EXPECT_EQ(tab1->GetGroup(), tab3->GetGroup());
-
-  // Replacing `active_task` via `SetConversations()` resets coordinator state
-  // so a manually ungrouped tab from the old task joins the group under the
-  // replacement task.
-  tab_strip.RemoveFromGroup({tab_strip.GetIndexOfTab(tab3)});
-  ASSERT_FALSE(tab3->GetGroup().has_value());
-  Agent::Conversation replaced = c1;
-  replaced.active_task = MakeTask({tab3->GetHandle()});
-  replaced.active_task->title = u"Replacement Task";
-  ASSERT_TRUE(service->SetConversations(id, {replaced}));
-  EXPECT_EQ(tab1->GetGroup(), tab3->GetGroup());
-
-  // Default group title falls back to `active_task->title` when
-  // `conversation->title` is empty, and to `agent->title` when both are empty.
-  tabs::TabInterface* tab4 = append_tab();
-  tabs::TabInterface* tab5 = append_tab();
-  Agent::Conversation task_titled;
-  task_titled.id = "c2";
-  task_titled.active_task = MakeTask({tab4->GetHandle()});
-  task_titled.active_task->title = u"Task Fallback Title";
-  Agent::Conversation agent_titled;
-  agent_titled.id = "c3";
-  agent_titled.active_task = MakeTask({tab5->GetHandle()});
-  agent_titled.active_task->title.clear();
-  ASSERT_TRUE(
-      service->SetConversations(id, {replaced, task_titled, agent_titled}));
-  ASSERT_TRUE(tab4->GetGroup().has_value());
-  ASSERT_TRUE(tab5->GetGroup().has_value());
-  EXPECT_EQ(u"Task Fallback Title", tab_strip.group_model()
-                                        ->GetTabGroup(*tab4->GetGroup())
-                                        ->visual_data()
-                                        ->title());
-  EXPECT_EQ(u"Travel Agent", tab_strip.group_model()
-                                 ->GetTabGroup(*tab5->GetGroup())
-                                 ->visual_data()
-                                 ->title());
+  ASSERT_TRUE(service->RegisterTabGroup(id, group2_handle));
+  EXPECT_EQ(nullptr, service->GetAgentForTabGroup(group1_handle));
+  EXPECT_EQ(service->GetAgent(id), service->GetAgentForTabGroup(group2_handle));
 
   tab_strip.CloseAllTabs();
 }

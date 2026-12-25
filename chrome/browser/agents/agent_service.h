@@ -58,7 +58,6 @@ namespace agents {
 class AgentPermissionsManager;
 #if !BUILDFLAG(IS_ANDROID)
 class AgentPaneManager;
-class AgentTabGroupCoordinator;
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 // Maximum number of entries permitted in a single per-agent allow or disallow
@@ -172,12 +171,27 @@ class AgentService : public KeyedService,
   // on `Shutdown()`.
   const Agent* GetAgent(const extensions::ExtensionId& extension_id) const;
 
-  // Returns the agent owning a conversation linked to `group_handle`, or
-  // nullptr if `group_handle` is null or not associated with any conversation.
+  // Returns the agent associated with `group_handle`, or nullptr if
+  // `group_handle` is null or not associated with any agent.
   // The returned pointer is invalidated when an agent is added or removed, or
   // on `Shutdown()`.
   const Agent* GetAgentForTabGroup(
       tabs::TabCollectionHandle group_handle) const;
+
+  // Associates a live, newly created tab group (`group_handle`) with the agent
+  // backed by `extension_id` (for example, when the agent creates a group via
+  // `chrome.tabs.group()`), prunes handles for already-closed groups, and
+  // notifies observers if the set changed. Returns false if `group_handle` is
+  // null or no longer refers to a live collection, or if there is no such
+  // agent.
+  //
+  // Registrations are in-memory only and are cleared on extension unload/update
+  // and browser restart, leaving the underlying tab group unbranded.
+  // TODO(crbug.com/593046030): Decide whether an existing group should be able
+  // to regain agent branding after unload/restart (e.g., when the agent adds a
+  // tab to it or via persistence).
+  bool RegisterTabGroup(const extensions::ExtensionId& extension_id,
+                        tabs::TabCollectionHandle group_handle);
 
   // Returns the permissions manager of the agent backed by `extension_id`, or
   // nullptr if there is none. The returned pointer is invalidated when the
@@ -194,13 +208,12 @@ class AgentService : public KeyedService,
 
   // Replaces the conversations for the agent backed by `extension_id`, and
   // notifies observers if they changed. For each incoming conversation,
-  // preserves any existing `active_task`, `last_task_allowed_origins`,
-  // `tab_group_handle`, `standalone_tabs`, and `done_tabs` from the previously
-  // stored conversation with the same ID when left unset/empty, and prunes any
-  // `standalone_tabs` without active write access. Completed (`kFinished`) and
-  // failed (`kFailed`) conversations are marked unseen unless an existing
-  // conversation with the same ID, status, and `last_activity_time` was already
-  // seen. Returns false if there is no such agent.
+  // preserves any existing `active_task`, `last_task_allowed_origins`, and
+  // `done_tabs` from the previously stored conversation with the same ID when
+  // left unset/empty. Completed (`kFinished`) and failed (`kFailed`)
+  // conversations are marked unseen unless an existing conversation with the
+  // same ID, status, and `last_activity_time` was already seen. Returns false
+  // if there is no such agent.
   bool SetConversations(const extensions::ExtensionId& extension_id,
                         std::vector<Agent::Conversation> conversations);
 
@@ -230,10 +243,10 @@ class AgentService : public KeyedService,
 
   // Replaces the permissions of the active task on the conversation identified
   // by `conversation_id` for the agent backed by `extension_id`, prunes any
-  // `tab_states` and `standalone_tabs` entries no longer permitted by the new
-  // permissions, and notifies observers if the permissions changed. The task's
-  // title and description stay unchanged. Returns false if there is no such
-  // agent or conversation, or if the conversation has no active task.
+  // `tab_states` entries no longer permitted by the new permissions, and
+  // notifies observers if the permissions changed. The task's title and
+  // description stay unchanged. Returns false if there is no such agent or
+  // conversation, or if the conversation has no active task.
   bool UpdateTaskPermissions(const extensions::ExtensionId& extension_id,
                              std::string_view conversation_id,
                              Agent::Conversation::Permissions permissions);
@@ -302,13 +315,13 @@ class AgentService : public KeyedService,
                                     tabs::TabHandle tab);
 
   // Snapshots the stopping task's effective allowed origins onto the
-  // conversation, clears the active task, its permissions, and
-  // `standalone_tabs` on the conversation identified by `conversation_id` for
-  // the agent backed by `extension_id` (preserving `tab_group_handle`), marks
-  // any eligible `done_tabs` as done (skipping tabs that are already active),
-  // and notifies observers. Returns false without changing state if there is
-  // no such agent, conversation, or active task, or if any entry in
-  // `done_tabs` is null or lacks read/write permission in the stopping task.
+  // conversation, clears the active task and its permissions on the
+  // conversation identified by `conversation_id` for the agent backed by
+  // `extension_id`, marks any eligible `done_tabs` as done (skipping tabs that
+  // are already active), and notifies observers. Returns false without changing
+  // state if there is no such agent, conversation, or active task, or if any
+  // entry in `done_tabs` is null or lacks read/write permission in the stopping
+  // task.
   bool StopTask(const extensions::ExtensionId& extension_id,
                 std::string_view conversation_id,
                 base::flat_set<tabs::TabHandle> done_tabs = {});
@@ -634,20 +647,6 @@ class AgentService : public KeyedService,
   // Prunes any newly disallowed origins from `persisted_permissions_` when
   // `prefs::kAgentsAlwaysDisallowedOrigins` changes.
   void OnAlwaysDisallowedOriginsChanged();
-#if !BUILDFLAG(IS_ANDROID)
-  // Groups newly added active-task write tabs for `(extension_id,
-  // conversation_id)` into the conversation's tab group (or records ineligible
-  // live tabs in `standalone_tabs`).
-  void SyncConversationTabGroup(const extensions::ExtensionId& extension_id,
-                                std::string_view conversation_id);
-  // Clears coordinator state for conversations dropped, stopped, or whose
-  // `active_task` was replaced by `SetConversations()`, then syncs all active
-  // conversations of `extension_id`.
-  void SyncReplacedConversationsTabGroups(
-      const extensions::ExtensionId& extension_id,
-      const std::vector<Agent::Conversation>& previous_conversations,
-      const base::flat_set<std::string>& replaced_task_ids);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   class AgentCreatedTabObserver;
   struct PendingNavigationReview;
@@ -760,9 +759,6 @@ class AgentService : public KeyedService,
   // Tracks the default prototype permission modal so we never stack multiple
   // browser-modal dialogs concurrently or leave one stranded after teardown.
   base::WeakPtr<views::Widget> active_permission_banner_widget_;
-  // Coordinates default tab grouping for newly actuated tabs across windows
-  // using `tabs::TabCollectionHandle`.
-  std::unique_ptr<AgentTabGroupCoordinator> tab_group_coordinator_;
   // Manages agent-owned `WebContents` panes across side panels and tab strips.
   std::unique_ptr<AgentPaneManager> pane_manager_;
 #endif  // !BUILDFLAG(IS_ANDROID)

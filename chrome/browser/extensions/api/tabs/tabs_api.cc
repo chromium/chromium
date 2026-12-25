@@ -91,9 +91,12 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/initial_webui/initial_webui_utils.h"  // nogncheck
 #include "chrome/browser/ui/initial_webui/initial_webui_window_metrics_manager.h"
+#include "chrome/browser/ui/tabs/tab_group_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/unload_controller.h"
 #include "chrome/browser/ui/web_applications/web_app_launch_utils.h"
 #include "components/split_tabs/split_tab_visual_data.h"
+#include "components/tabs/public/tab_group.h"
 #include "components/webapps/isolated_web_apps/scheme.h"
 #endif
 
@@ -430,6 +433,36 @@ void MaybeRecordAgentCreatedBlankTab(const Extension* extension,
       ::tabs::TabInterface::GetFromContents(new_contents);
   agent_service->RecordAgentCreatedTab(extension->id(), tab->GetHandle());
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+// Associates a newly created tab group with `extension` in `AgentService` when
+// `extension` is a registered agent in `target_browser`'s profile, so the tab
+// strip can display the agent's icon and styling. Uses `target_browser`'s
+// profile so incognito windows from spanning extensions are skipped.
+void MaybeRegisterAgentTabGroup(const Extension* extension,
+                                BrowserWindowInterface* target_browser,
+                                const tab_groups::TabGroupId& group_id) {
+  if (!base::FeatureList::IsEnabled(features::kAgents) || !extension ||
+      !target_browser) {
+    return;
+  }
+  Profile* tab_profile = target_browser->GetProfile();
+  agents::AgentService* agent_service =
+      agents::AgentServiceFactory::GetForProfile(tab_profile);
+  if (!agent_service) {
+    return;
+  }
+  TabStripModel* tab_strip = target_browser->GetTabStripModel();
+  TabGroupModel* group_model = tab_strip ? tab_strip->group_model() : nullptr;
+  TabGroup* tab_group =
+      group_model ? group_model->GetTabGroup(group_id) : nullptr;
+  if (!tab_group) {
+    return;
+  }
+  agent_service->RegisterTabGroup(extension->id(),
+                                  tab_group->GetCollectionHandle());
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(FULL_SAFE_BROWSING)
 // Notifies the safe browsing telemetry service of a relevant extension action.
@@ -2402,6 +2435,11 @@ ExtensionFunction::ResponseAction TabsGroupFunction::Run() {
     return RespondNow(
         Error(ExtensionTabUtil::kTabStripDoesNotSupportTabGroupsError));
   }
+#if !BUILDFLAG(IS_ANDROID)
+  if (!existing_group.has_value()) {
+    MaybeRegisterAgentTabGroup(extension(), target_browser, *final_group);
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
   group_id = ExtensionTabUtil::GetGroupId(*final_group);
   CHECK_GT(group_id, 0, base::NotFatalUntil::M161);
 
