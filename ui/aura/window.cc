@@ -712,7 +712,9 @@ void Window::AddChild(Window* child) {
 
   Window* old_root = child->GetRootWindow();
 
-  CHECK(!std::ranges::contains(children_, child), base::NotFatalUntil::M163);
+  // TODO(crbug.com/591095155): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!std::ranges::contains(children_, child));
   if (layout_manager_) {
     CHECK(child->layer_managed_by_parent());
   }
