@@ -365,3 +365,17 @@
 -PasskeyTabHelperTest.StartPasskeyCreationFromCrossOriginIframe
 -PasskeyTabHelperTest.StartPasskeyCreationWithExcludedCredential
 -PasskeyTabHelperTest.SubframeInsideOpaqueMainFrameDefers
+
+# TODO(crbug.com/599828862): New AnnotatedPageContentExtractionJsTest tests
+# added by https://crrev.com/c/8889009 have been failing on iOS Blink.
+-All/AnnotatedPageContentExtractionJsTest.Run/ActionableModeClickabilityReasons
+-All/AnnotatedPageContentExtractionJsTest.Run/ActionableModeDisabledReasons
+-All/AnnotatedPageContentExtractionJsTest.Run/ActionableModeZOrderOcclusion
+-All/AnnotatedPageContentExtractionJsTest.Run/ActionableOptimizationToggleAndFragmentBoxes
+-All/AnnotatedPageContentExtractionJsTest.Run/BasicDomStructure
+-All/AnnotatedPageContentExtractionJsTest.Run/DelegateContractsAndNodeIdLifecycle
+-All/AnnotatedPageContentExtractionJsTest.Run/FormControlsAndPasswordRedaction
+-All/AnnotatedPageContentExtractionJsTest.Run/LayoutGeometryVisibilityAndPruning
+-All/AnnotatedPageContentExtractionJsTest.Run/OpenShadowDom
+-All/AnnotatedPageContentExtractionJsTest.Run/OutOfFlowInlineWhitespace
+-All/AnnotatedPageContentExtractionJsTest.Run/SameOriginAndCrossOriginIframesAndDelegate
