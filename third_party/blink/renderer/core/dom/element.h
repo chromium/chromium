@@ -1556,10 +1556,15 @@ class CORE_EXPORT Element : public ContainerNode {
   bool ContainsKeyboardFocusableElementsSlow(
       UpdateBehavior update_behavior) const;
 
-  // The implementations of |innerText()| and |GetInnerTextWithoutUpdate()| are
-  // found in "element_inner_text.cc".
-  // Avoids layout update.
+  // The implementations of `innerText()` and `GetInnerTextWithoutUpdate()` are
+  // found in "element_inner_text.cc". `GetRedactedInnerTextWithoutUpdate()` is
+  // also found in that file, behaving similarly to
+  // `GetInnerTextWithoutUpdate()` (avoiding a layout update) but omitting text
+  // from elements where `ShouldRedactSensitiveContent()` is true (and their
+  // descendants), as well as light-DOM nodes assigned to a slot under a
+  // sensitive shadow ancestor.
   String GetInnerTextWithoutUpdate(TextVisitor* visitor = nullptr);
+  String GetRedactedInnerTextWithoutUpdate();
   // `visitor` is called as each node is considered. Note that this is not
   // called for nodes that are not considered in generating the text. For
   // example, all descendants of hidden nodes are not considered.

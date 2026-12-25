@@ -142,25 +142,24 @@ v8::MaybeLocal<v8::Object> CreateFrozenRectObject(v8::Isolate* isolate,
   return obj;
 }
 
-bool IsPasswordInput(const Element* element) {
-  auto* input = DynamicTo<HTMLInputElement>(element);
-  return input && input->FormControlType() ==
-                      mojom::blink::FormControlType::kInputPassword;
-}
-
 bool IsNodeOrAncestorSensitive(const Node& node) {
   const Node* current = &node;
   if (const auto* attr = DynamicTo<Attr>(current)) {
     current = attr->ownerElement();
   }
-  // Walk DOM / shadow-host ancestors rather than the flat tree to avoid
-  // forcing slot-assignment recalculation; a `-webkit-text-security` ancestor
-  // wrapping `<slot>` inside a shadow tree is therefore not visited for direct
-  // slotted light-DOM text nodes.
-  for (; current; current = current->ParentOrShadowHostNode()) {
+  // Walk DOM, shadow-host, and assigned-slot ancestors. Node::AssignedSlot()
+  // runs Pass 1 slot-assignment recalculation only (no script, events, DOM
+  // mutation, or style/layout update), ensuring newly appended or re-slotted
+  // light-DOM nodes do not escape redaction before the next lifecycle update.
+  while (current) {
     if (const auto* element = DynamicTo<Element>(current);
         element && element->ShouldRedactSensitiveContent()) {
       return true;
+    }
+    if (HTMLSlotElement* slot = current->AssignedSlot()) {
+      current = slot;
+    } else {
+      current = current->ParentOrShadowHostNode();
     }
   }
   return false;
@@ -220,13 +219,19 @@ String SandboxWorldNode::textContent(ExceptionState& exception_state) const {
   StringBuilder content;
   const Node* node = NodeTraversal::FirstChild(*node_);
   while (node) {
-    if (const auto* element = DynamicTo<Element>(node);
-        element && element->ShouldRedactSensitiveContent()) {
-      node = NodeTraversal::NextSkippingChildren(*node, node_.Get());
-      continue;
+    if (const auto* element = DynamicTo<Element>(node)) {
+      HTMLSlotElement* slot = element->AssignedSlot();
+      if (element->ShouldRedactSensitiveContent() ||
+          (slot && IsNodeOrAncestorSensitive(*slot))) {
+        node = NodeTraversal::NextSkippingChildren(*node, node_.Get());
+        continue;
+      }
     }
     if (const auto* text_node = DynamicTo<Text>(node)) {
-      content.Append(text_node->data());
+      HTMLSlotElement* slot = text_node->AssignedSlot();
+      if (!slot || !IsNodeOrAncestorSensitive(*slot)) {
+        content.Append(text_node->data());
+      }
     }
     node = NodeTraversal::Next(*node, node_.Get());
   }
@@ -241,9 +246,14 @@ String SandboxWorldNode::innerText(ExceptionState& exception_state) const {
   if (!html_element) {
     return String();
   }
+  // Update style and layout before checking sensitivity so
+  // `-webkit-text-security` latching and assigned-slot data are up to date.
   html_element->GetDocument().UpdateStyleAndLayoutForNode(
       html_element, DocumentUpdateReason::kInspector);
-  String value = html_element->GetInnerTextWithoutUpdate();
+  if (IsNodeOrAncestorSensitive(*html_element)) {
+    return g_empty_string;
+  }
+  String value = html_element->GetRedactedInnerTextWithoutUpdate();
   return value.IsNull() ? g_empty_string : value;
 }
 
@@ -819,7 +829,14 @@ std::optional<bool> SandboxWorldNode::selected(
     return std::nullopt;
   }
   auto* option = DynamicTo<HTMLOptionElement>(node_.Get());
-  return option ? std::optional<bool>(option->Selected()) : std::nullopt;
+  if (!option || IsNodeOrAncestorSensitive(*option)) {
+    return std::nullopt;
+  }
+  if (HTMLSelectElement* select = option->OwnerSelectElement();
+      select && IsNodeOrAncestorSensitive(*select)) {
+    return std::nullopt;
+  }
+  return option->Selected();
 }
 
 std::optional<int32_t> SandboxWorldNode::selectedIndex(
@@ -828,8 +845,10 @@ std::optional<int32_t> SandboxWorldNode::selectedIndex(
     return std::nullopt;
   }
   auto* select = DynamicTo<HTMLSelectElement>(node_.Get());
-  return select ? std::optional<int32_t>(select->selectedIndex())
-                : std::nullopt;
+  if (!select || IsNodeOrAncestorSensitive(*select)) {
+    return std::nullopt;
+  }
+  return select->selectedIndex();
 }
 
 HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::options(
@@ -855,7 +874,7 @@ HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::selectedOptions(
     return result;
   }
   auto* select = DynamicTo<HTMLSelectElement>(node_.Get());
-  if (!select) {
+  if (!select || IsNodeOrAncestorSensitive(*select)) {
     return result;
   }
   for (HTMLOptionElement& option : select->GetOptionList()) {
@@ -1215,8 +1234,8 @@ std::optional<int32_t> SandboxWorldNode::scrollWidth(
   }
   element->GetDocument().UpdateStyleAndLayoutForNode(
       element, DocumentUpdateReason::kInspector);
-  return IsPasswordInput(element) ? element->clientWidth()
-                                  : element->scrollWidth();
+  return IsNodeOrAncestorSensitive(*element) ? element->clientWidth()
+                                             : element->scrollWidth();
 }
 
 std::optional<int32_t> SandboxWorldNode::scrollHeight(
@@ -1230,8 +1249,8 @@ std::optional<int32_t> SandboxWorldNode::scrollHeight(
   }
   element->GetDocument().UpdateStyleAndLayoutForNode(
       element, DocumentUpdateReason::kInspector);
-  return IsPasswordInput(element) ? element->clientHeight()
-                                  : element->scrollHeight();
+  return IsNodeOrAncestorSensitive(*element) ? element->clientHeight()
+                                             : element->scrollHeight();
 }
 
 std::optional<double> SandboxWorldNode::scrollTop(
@@ -1243,11 +1262,13 @@ std::optional<double> SandboxWorldNode::scrollTop(
   if (!element) {
     return std::nullopt;
   }
-  if (IsPasswordInput(element)) {
-    return 0.0;
-  }
+  // Update style and layout before checking sensitivity so
+  // `-webkit-text-security` latching and assigned-slot data are up to date.
   element->GetDocument().UpdateStyleAndLayoutForNode(
       element, DocumentUpdateReason::kInspector);
+  if (IsNodeOrAncestorSensitive(*element)) {
+    return 0.0;
+  }
   return element->scrollTop();
 }
 
@@ -1260,11 +1281,13 @@ std::optional<double> SandboxWorldNode::scrollLeft(
   if (!element) {
     return std::nullopt;
   }
-  if (IsPasswordInput(element)) {
-    return 0.0;
-  }
+  // Update style and layout before checking sensitivity so
+  // `-webkit-text-security` latching and assigned-slot data are up to date.
   element->GetDocument().UpdateStyleAndLayoutForNode(
       element, DocumentUpdateReason::kInspector);
+  if (IsNodeOrAncestorSensitive(*element)) {
+    return 0.0;
+  }
   return element->scrollLeft();
 }
 

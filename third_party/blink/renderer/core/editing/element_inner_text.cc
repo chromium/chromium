@@ -2,11 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "third_party/blink/renderer/core/dom/element.h"
-
 #include <algorithm>
 
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
+#include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/node_traversal.h"
 #include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/dom/text_visitor.h"
@@ -17,6 +16,8 @@
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/html_br_element.h"
 #include "third_party/blink/renderer/core/html/html_paragraph_element.h"
+#include "third_party/blink/renderer/core/html/html_slot_element.h"
+#include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_cursor.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_node_data.h"
 #include "third_party/blink/renderer/core/layout/inline/offset_mapping.h"
@@ -28,11 +29,63 @@
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/text/character_names.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_uchar.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
 namespace {
+
+enum class RedactionMode {
+  kNone,
+  kRedactSensitiveContent,
+};
+
+bool IsNodeOrFlatAncestorSensitive(const Node& node) {
+  const Node* current = &node;
+  while (current) {
+    if (const auto* element = DynamicTo<Element>(current);
+        element && element->ShouldRedactSensitiveContent()) {
+      return true;
+    }
+    if (HTMLSlotElement* slot = current->AssignedSlot()) {
+      current = slot;
+    } else {
+      current = current->ParentOrShadowHostNode();
+    }
+  }
+  return false;
+}
+
+bool IsSlottedIntoSensitiveAncestor(const Node& node) {
+  HTMLSlotElement* slot = node.AssignedSlot();
+  return slot && IsNodeOrFlatAncestorSensitive(*slot);
+}
+
+String CollectRedactedOptionText(const HTMLOptionElement& option_element) {
+  StringBuilder text;
+  const Node* node = NodeTraversal::FirstChild(option_element);
+  while (node) {
+    if (const auto* element = DynamicTo<Element>(node)) {
+      // Text nodes inside script elements are not part of option text
+      // (matching HTMLOptionElement::CollectOptionInnerText()), and sensitive
+      // descendants (or nodes slotted into sensitive ancestors) are redacted.
+      if (element->IsScriptElement() ||
+          element->ShouldRedactSensitiveContent() ||
+          IsSlottedIntoSensitiveAncestor(*element)) {
+        node = NodeTraversal::NextSkippingChildren(*node, &option_element);
+        continue;
+      }
+    } else if (const auto* text_node = DynamicTo<Text>(node);
+               text_node && !IsSlottedIntoSensitiveAncestor(*text_node)) {
+      text.Append(text_node->data());
+    }
+    node = NodeTraversal::Next(*node, &option_element);
+  }
+  return text.ReleaseString()
+      .StripWhiteSpace(IsHTMLSpace<UChar>)
+      .SimplifyWhiteSpace(IsHTMLSpace<UChar>);
+}
 
 // The implementation of Element#innerText algorithm[1].
 // [1]
@@ -41,8 +94,10 @@ class ElementInnerTextCollector final {
   STACK_ALLOCATED();
 
  public:
-  explicit ElementInnerTextCollector(TextVisitor* visitor)
-      : visitor_(visitor) {}
+  explicit ElementInnerTextCollector(
+      TextVisitor* visitor,
+      RedactionMode redaction_mode = RedactionMode::kNone)
+      : visitor_(visitor), redaction_mode_(redaction_mode) {}
   ElementInnerTextCollector(const ElementInnerTextCollector&) = delete;
   ElementInnerTextCollector& operator=(const ElementInnerTextCollector&) =
       delete;
@@ -50,6 +105,9 @@ class ElementInnerTextCollector final {
   String RunOn(const Element& element);
 
  private:
+  bool ShouldRedactSensitiveContent() const {
+    return redaction_mode_ == RedactionMode::kRedactSensitiveContent;
+  }
   // Result characters of innerText collection steps.
   class Result final {
    public:
@@ -94,6 +152,7 @@ class ElementInnerTextCollector final {
   // Result character buffer.
   Result result_;
   TextVisitor* visitor_;
+  const RedactionMode redaction_mode_;
 };
 
 String ElementInnerTextCollector::RunOn(const Element& element) {
@@ -101,6 +160,11 @@ String ElementInnerTextCollector::RunOn(const Element& element) {
 
   if (visitor_) {
     visitor_->WillVisit(element, result_.length());
+  }
+
+  if (ShouldRedactSensitiveContent() &&
+      IsNodeOrFlatAncestorSensitive(element)) {
+    return {};
   }
 
   // 1. If this element is locked or a part of a locked subtree, then it is
@@ -117,6 +181,24 @@ String ElementInnerTextCollector::RunOn(const Element& element) {
   // "being rendered".
   // [1] https://github.com/whatwg/html/issues/1837
   if (!IsBeingRendered(element) && !HasDisplayContentsStyle(element)) {
+    if (ShouldRedactSensitiveContent()) {
+      StringBuilder content;
+      const Node* node = NodeTraversal::FirstChild(element);
+      while (node) {
+        if (const auto* child_element = DynamicTo<Element>(node);
+            child_element && (child_element->ShouldRedactSensitiveContent() ||
+                              IsSlottedIntoSensitiveAncestor(*child_element))) {
+          node = NodeTraversal::NextSkippingChildren(*node, &element);
+          continue;
+        }
+        if (const auto* text_node = DynamicTo<Text>(node);
+            text_node && !IsSlottedIntoSensitiveAncestor(*text_node)) {
+          content.Append(text_node->data());
+        }
+        node = NodeTraversal::Next(*node, &element);
+      }
+      return content.ReleaseString();
+    }
     const bool convert_brs_to_newlines = false;
     return element.textContent(convert_brs_to_newlines, visitor_);
   }
@@ -276,6 +358,16 @@ wtf_size_t ElementInnerTextCollector::ProcessFirstLineAndGetOffset(
 
 // The "inner text collection steps".
 void ElementInnerTextCollector::ProcessNode(const Node& node) {
+  if (ShouldRedactSensitiveContent()) {
+    if (const auto* element = DynamicTo<Element>(node);
+        element && element->ShouldRedactSensitiveContent()) {
+      return;
+    }
+    if (IsSlottedIntoSensitiveAncestor(node)) {
+      return;
+    }
+  }
+
   // 1. Let items be the result of running the inner text collection steps with
   // each child node of node in tree order, and then concatenating the results
   // to a single list.
@@ -376,7 +468,11 @@ void ElementInnerTextCollector::ProcessNode(const Node& node) {
 void ElementInnerTextCollector::ProcessOptionElement(
     const HTMLOptionElement& option_element) {
   result_.EmitRequiredLineBreak(1);
-  result_.EmitText(option_element.text());
+  if (ShouldRedactSensitiveContent()) {
+    result_.EmitText(CollectRedactedOptionText(option_element));
+  } else {
+    result_.EmitText(option_element.text());
+  }
   result_.EmitRequiredLineBreak(1);
 }
 
@@ -389,6 +485,13 @@ void ElementInnerTextCollector::ProcessOptGroupElement(
   while (descendant) {
     if (visitor_) {
       visitor_->WillVisit(*descendant, result_.length());
+    }
+    if (ShouldRedactSensitiveContent() &&
+        (descendant->ShouldRedactSensitiveContent() ||
+         IsSlottedIntoSensitiveAncestor(*descendant))) {
+      descendant =
+          ElementTraversal::NextSkippingChildren(*descendant, &optgroup);
+      continue;
     }
     // TODO(crbug.com/389573453): Consider handling <hr> elements here.
     if (auto* option = DynamicTo<HTMLOptionElement>(descendant)) {
@@ -415,6 +518,13 @@ void ElementInnerTextCollector::ProcessSelectElement(
   while (descendant) {
     if (visitor_) {
       visitor_->WillVisit(*descendant, result_.length());
+    }
+    if (ShouldRedactSensitiveContent() &&
+        (descendant->ShouldRedactSensitiveContent() ||
+         IsSlottedIntoSensitiveAncestor(*descendant))) {
+      descendant =
+          ElementTraversal::NextSkippingChildren(*descendant, &select_element);
+      continue;
     }
     // TODO(crbug.com/389573453): Consider handling <hr> elements here.
     if (auto* option = DynamicTo<HTMLOptionElement>(descendant)) {
@@ -519,6 +629,12 @@ String Element::GetInnerTextWithoutUpdate(TextVisitor* visitor) {
   //            DocumentLifecycle::kLayoutClean)
   //     << "Layout must be clean when GetInnerTextWithoutUpdate() is called.";
   return ElementInnerTextCollector(visitor).RunOn(*this);
+}
+
+String Element::GetRedactedInnerTextWithoutUpdate() {
+  return ElementInnerTextCollector(/*visitor=*/nullptr,
+                                   RedactionMode::kRedactSensitiveContent)
+      .RunOn(*this);
 }
 
 }  // namespace blink

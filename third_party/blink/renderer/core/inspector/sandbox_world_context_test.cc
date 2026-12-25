@@ -1455,4 +1455,325 @@ TEST_F(SandboxWorldContextTest, SandboxWorldNodeRedactsSensitiveCssMaskedDiv) {
     ].join(':');
   )JS"));
 }
+
+TEST_F(SandboxWorldContextTest,
+       SandboxWorldNodeRedactsSelectInnerTextSlottedAndScroll) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #ccScroll, #pwFlipped, #pubInput { width: 30px; }
+      #taScroll, #pubTa { width: 40px; height: 20px; }
+      #customSel { appearance: base-select; }
+    </style>
+    <div id='selectWrap'>before<select id='sensSel'><option id='sOptA' value='01'>01</option><optgroup label='g'><option id='sOptB' value='12'>12</option></optgroup></select>after</div>
+    <select id='pubSel'><option id='pOpt1' value='a'>A</option><option id='pOpt2' value='b' selected>B</option></select>
+    <div id='customSelectWrap'>start<select id='customSel' size='2'><option id='customOpt'>before <span id='customOptSecret' style='-webkit-text-security: disc'>opt-secret</span><script>/*ignored*/</script> after</option></select>end</div>
+    <div id='cssOuter'>start<div id='maskedDiv' style='-webkit-text-security: disc'>lead<span id='maskedChild'>nested-secret</span>tail</div>end</div>
+    <div id='hiddenWrap' style='display:none'>visible-hidden<select id='hiddenSensSel'><option value='99'>secret-opt</option></select>done</div>
+    <div id='slotHost'><span id='slottedSecret' slot='secret'>slotted-span</span><span id='slottedHiddenSecret' slot='secret' style='display:none'>hidden-slotted</span><span id='slottedPublic' slot='public'>slotted-ok</span></div>
+    <div id='rawTextSlotHost'>slotted-raw-text</div>
+    <input id='ccScroll' type='text'>
+    <input id='pwFlipped' type='password' value='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'>
+    <textarea id='taScroll' wrap='off'></textarea>
+    <input id='pubInput' type='text' value='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'>
+    <textarea id='pubTa' wrap='off'>aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+cccccccccccccccccccccccccccccc
+dddddddddddddddddddddddddddddd</textarea>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* sens_sel = To<HTMLSelectElement>(GetElementById("sensSel"));
+  sens_sel->SetAutofillValue("12", WebAutofillState::kAutofilled,
+                             IsSensitiveAutofillValue(true));
+
+  auto* hidden_sens_sel =
+      To<HTMLSelectElement>(GetElementById("hiddenSensSel"));
+  hidden_sens_sel->SetAutofillValue("99", WebAutofillState::kAutofilled,
+                                    IsSensitiveAutofillValue(true));
+
+  auto* cc_scroll = To<HTMLInputElement>(GetElementById("ccScroll"));
+  cc_scroll->SetAutofillValue("41111111111111114111111111111111",
+                              WebAutofillState::kAutofilled,
+                              IsSensitiveAutofillValue(true));
+
+  auto* pw_flipped = To<HTMLInputElement>(GetElementById("pwFlipped"));
+  pw_flipped->setType(input_type_names::kText);
+
+  auto* ta_scroll = To<HTMLTextAreaElement>(GetElementById("taScroll"));
+  ta_scroll->SetAutofillValue(
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n"
+      "cccccccccccccccccccccccccccccc\n"
+      "dddddddddddddddddddddddddddddd",
+      WebAutofillState::kAutofilled, IsSensitiveAutofillValue(true));
+
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    const slotHost = document.getElementById('slotHost');
+    slotHost.attachShadow({mode: 'open'}).innerHTML =
+        '<div style="-webkit-text-security: disc">shadow-latch' +
+        '<slot name="secret"></slot></div>' +
+        '<div><slot name="public"></slot></div>';
+    const rawTextSlotHost = document.getElementById('rawTextSlotHost');
+    rawTextSlotHost.attachShadow({mode: 'open'}).innerHTML =
+        '<div style="-webkit-text-security: disc"><slot></slot></div>';
+    for (const id of ['ccScroll', 'pwFlipped', 'pubInput']) {
+      document.getElementById(id).scrollLeft = 50;
+    }
+    for (const id of ['taScroll', 'pubTa']) {
+      const ta = document.getElementById(id);
+      ta.scrollLeft = 50;
+      ta.scrollTop = 20;
+    }
+    'setup';
+  )JS"));
+  UpdateAllLifecyclePhasesForTest();
+
+  ASSERT_TRUE(GetElementById("customOptSecret"));
+  EXPECT_TRUE(
+      GetElementById("customOptSecret")->ShouldRedactSensitiveContent());
+  EXPECT_FALSE(GetElementById("customOpt")->ShouldRedactSensitiveContent());
+  EXPECT_FALSE(GetElementById("customSel")->ShouldRedactSensitiveContent());
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("", Run(context, R"JS(
+    (() => {
+      const selectWrap = document.getElementById('selectWrap');
+      const sensSel = document.getElementById('sensSel');
+      const sOptA = document.getElementById('sOptA');
+      const sOptB = document.getElementById('sOptB');
+      const pubSel = document.getElementById('pubSel');
+      const pOpt2 = document.getElementById('pOpt2');
+      const customSelectWrap = document.getElementById('customSelectWrap');
+      const customSel = document.getElementById('customSel');
+      const customOpt = document.getElementById('customOpt');
+      const customOptSecret = document.getElementById('customOptSecret');
+      const cssOuter = document.getElementById('cssOuter');
+      const maskedDiv = document.getElementById('maskedDiv');
+      const maskedChild = document.getElementById('maskedChild');
+      const hiddenWrap = document.getElementById('hiddenWrap');
+      const slotHost = document.getElementById('slotHost');
+      const slottedSecret = document.getElementById('slottedSecret');
+      const slottedHiddenSecret =
+          document.getElementById('slottedHiddenSecret');
+      const slottedPublic = document.getElementById('slottedPublic');
+      const rawTextSlotHost = document.getElementById('rawTextSlotHost');
+      const rawSlottedText = rawTextSlotHost.firstChild;
+      const ccScroll = document.getElementById('ccScroll');
+      const pwFlipped = document.getElementById('pwFlipped');
+      const taScroll = document.getElementById('taScroll');
+      const pubInput = document.getElementById('pubInput');
+      const pubTa = document.getElementById('pubTa');
+
+      const checks = [
+        ['sensSelSelectedIndex', sensSel.selectedIndex === null],
+        ['sensSelSelectedOptions',
+         Object.isFrozen(sensSel.selectedOptions) &&
+         sensSel.selectedOptions.length === 0],
+        ['sensSelOptionsSelected',
+         sOptA.selected === null && sOptB.selected === null],
+        ['sensSelInnerText',
+         sensSel.innerText === '' && sOptB.innerText === ''],
+        ['selectWrapInnerText', selectWrap.innerText === 'beforeafter'],
+        ['customSelInnerText', customSel.innerText === 'before after'],
+        ['customOptInnerText', customOpt.innerText === 'before after'],
+        ['customOptSecretInnerText', customOptSecret.innerText === ''],
+        ['customSelectWrapInnerText',
+         customSelectWrap.innerText === 'start\nbefore after\nend'],
+        ['pubSelUnredacted',
+         pubSel.selectedIndex === 1 &&
+         pubSel.selectedOptions.length === 1 &&
+         pubSel.selectedOptions[0] === pOpt2 &&
+         pOpt2.selected === true &&
+         pubSel.innerText.includes('B')],
+        ['maskedInnerText',
+         maskedDiv.innerText === '' && maskedChild.innerText === ''],
+        ['cssOuterInnerText',
+         cssOuter.innerText.includes('start') &&
+         cssOuter.innerText.includes('end') &&
+         !cssOuter.innerText.includes('lead') &&
+         !cssOuter.innerText.includes('nested-secret') &&
+         !cssOuter.innerText.includes('tail')],
+        ['hiddenWrapInnerText', hiddenWrap.innerText === 'visible-hiddendone'],
+        ['rawSlottedTextRedacted',
+         rawSlottedText.nodeValue === null &&
+         rawSlottedText.textContent === null &&
+         rawTextSlotHost.textContent === null &&
+         rawTextSlotHost.innerText === ''],
+        ['slottedSecretRedacted',
+         slottedSecret.textContent === null &&
+         slottedSecret.innerText === '' &&
+         slottedHiddenSecret.textContent === null &&
+         slottedHiddenSecret.firstChild.nodeValue === null &&
+         slottedHiddenSecret.innerText === ''],
+        ['slottedPublicVisible',
+         slottedPublic.textContent === 'slotted-ok' &&
+         slottedPublic.innerText === 'slotted-ok'],
+        ['slotHostTextContent', slotHost.textContent === 'slotted-ok'],
+        ['slotHostInnerText', slotHost.innerText === 'slotted-ok'],
+        ['ccScrollClamped',
+         ccScroll.scrollWidth === ccScroll.clientWidth &&
+         ccScroll.scrollHeight === ccScroll.clientHeight &&
+         ccScroll.scrollLeft === 0 &&
+         ccScroll.scrollTop === 0],
+        ['pwFlippedClamped',
+         pwFlipped.scrollWidth === pwFlipped.clientWidth &&
+         pwFlipped.scrollHeight === pwFlipped.clientHeight &&
+         pwFlipped.scrollLeft === 0 &&
+         pwFlipped.scrollTop === 0],
+        ['taScrollClamped',
+         taScroll.scrollWidth === taScroll.clientWidth &&
+         taScroll.scrollHeight === taScroll.clientHeight &&
+         taScroll.scrollLeft === 0 &&
+         taScroll.scrollTop === 0],
+        ['pubInputScrollUnredacted',
+         pubInput.scrollWidth > pubInput.clientWidth &&
+         pubInput.scrollLeft > 0],
+        ['pubTaScrollUnredacted',
+         pubTa.scrollWidth > pubTa.clientWidth &&
+         pubTa.scrollHeight > pubTa.clientHeight &&
+         pubTa.scrollLeft > 0 &&
+         pubTa.scrollTop > 0],
+      ];
+      return checks.filter(([, ok]) => !ok).map(([name]) => name).join(',');
+    })();
+  )JS"));
+}
+
+TEST_F(SandboxWorldContextTest, SandboxWorldNodeRedactsDirtySlotAssignments) {
+  SetBodyInnerHTML(R"HTML(
+    <div id='slotHost'><span id='slottedMoveToSecret' slot='public'>move-me</span><span id='slottedStayPublic' slot='public'>stay-public</span></div>
+    <div id='rawTextSlotHost'>initial-raw</div>
+  )HTML");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    (() => {
+      const slotHost = document.getElementById('slotHost');
+      slotHost.attachShadow({mode: 'open'}).innerHTML =
+          '<div style="-webkit-text-security: disc">shadow-latch' +
+          '<slot name="secret"></slot></div>' +
+          '<div><slot name="public"></slot></div>';
+      const rawTextSlotHost = document.getElementById('rawTextSlotHost');
+      rawTextSlotHost.attachShadow({mode: 'open'}).innerHTML =
+          '<div style="-webkit-text-security: disc">shadow-latch' +
+          '<slot></slot></div>';
+      return 'setup';
+    })();
+  )JS"));
+  UpdateAllLifecyclePhasesForTest();
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("", Run(context, R"JS(
+    (() => {
+      const slottedMoveToSecret =
+          document.getElementById('slottedMoveToSecret');
+      const slotHost = document.getElementById('slotHost');
+      const checks = [
+        ['baselineMoveText', slottedMoveToSecret.textContent === 'move-me'],
+        ['baselineHostText', slotHost.textContent === 'move-mestay-public'],
+      ];
+      return checks.filter(([, ok]) => !ok).map(([name]) => name).join(',');
+    })();
+  )JS"));
+
+  // Mutate light DOM and slot attributes in the main world without running a
+  // lifecycle update so slot assignment stays dirty.
+  EXPECT_EQ("mutated", Run(main_context, R"JS(
+    (() => {
+      const slotHost = document.getElementById('slotHost');
+      const appendedSecret = document.createElement('span');
+      appendedSecret.id = 'appendedSecret';
+      appendedSecret.slot = 'secret';
+      appendedSecret.textContent = 'appended-secret';
+      slotHost.appendChild(appendedSecret);
+
+      const appendedInput = document.createElement('input');
+      appendedInput.id = 'appendedInput';
+      appendedInput.slot = 'secret';
+      appendedInput.setAttribute('value', 'appended-input-secret');
+      slotHost.appendChild(appendedInput);
+
+      const appendedCheckbox = document.createElement('input');
+      appendedCheckbox.id = 'appendedCheckbox';
+      appendedCheckbox.type = 'checkbox';
+      appendedCheckbox.checked = true;
+      appendedCheckbox.slot = 'secret';
+      slotHost.appendChild(appendedCheckbox);
+
+      const appendedSelect = document.createElement('select');
+      appendedSelect.id = 'appendedSelect';
+      appendedSelect.slot = 'secret';
+      const appendedOpt = document.createElement('option');
+      appendedOpt.id = 'appendedOpt';
+      appendedOpt.value = 's';
+      appendedOpt.selected = true;
+      appendedOpt.textContent = 'S';
+      appendedSelect.appendChild(appendedOpt);
+      slotHost.appendChild(appendedSelect);
+
+      document.getElementById('slottedMoveToSecret').slot = 'secret';
+
+      const rawTextSlotHost = document.getElementById('rawTextSlotHost');
+      rawTextSlotHost.appendChild(document.createTextNode('appended-raw-secret'));
+      return 'mutated';
+    })();
+  )JS"));
+
+  EXPECT_EQ("", Run(context, R"JS(
+    (() => {
+      const slotHost = document.getElementById('slotHost');
+      const appendedSecret = document.getElementById('appendedSecret');
+      const appendedInput = document.getElementById('appendedInput');
+      const appendedCheckbox = document.getElementById('appendedCheckbox');
+      const appendedSelect = document.getElementById('appendedSelect');
+      const appendedOpt = document.getElementById('appendedOpt');
+      const slottedMoveToSecret =
+          document.getElementById('slottedMoveToSecret');
+      const slottedStayPublic = document.getElementById('slottedStayPublic');
+      const rawTextSlotHost = document.getElementById('rawTextSlotHost');
+
+      const checks = [
+        ['appendedSecretRedacted',
+         appendedSecret.textContent === null &&
+         appendedSecret.firstChild.nodeValue === null],
+        ['appendedInputRedacted',
+         appendedInput.value === null &&
+         appendedInput.getAttribute('value') === null],
+        ['appendedCheckboxRedacted', appendedCheckbox.checked === null],
+        ['appendedSelectRedacted',
+         appendedSelect.value === null &&
+         appendedSelect.selectedIndex === null &&
+         appendedSelect.selectedOptions.length === 0 &&
+         appendedOpt.selected === null],
+        ['reslottedRedacted',
+         slottedMoveToSecret.textContent === null &&
+         slottedMoveToSecret.firstChild.nodeValue === null],
+        ['publicSiblingVisible',
+         slottedStayPublic.textContent === 'stay-public' &&
+         slotHost.textContent === 'stay-public'],
+        ['rawTextAppendedRedacted',
+         rawTextSlotHost.lastChild.nodeValue === null &&
+         rawTextSlotHost.lastChild.textContent === null &&
+         rawTextSlotHost.textContent === null],
+      ];
+      return checks.filter(([, ok]) => !ok).map(([name]) => name).join(',');
+    })();
+  )JS"));
+}
 }  // namespace blink
