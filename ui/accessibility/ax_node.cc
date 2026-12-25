@@ -685,7 +685,9 @@ AXNode* AXNode::ComputePreviousUnignoredSiblingUnchecked(bool crossing) const {
 }
 
 AXNode* AXNode::GetNextUnignoredSiblingCrossingTreeBoundary() const {
-  CHECK(!tree_->GetTreeUpdateInProgressState(), base::NotFatalUntil::M163);
+  // TODO(crbug.com/598444935): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!tree_->GetTreeUpdateInProgressState());
   // This node takes the place of its host, thus it walks from the host.
   const AXNode* start = this;
   if (AXNode* host = GetIgnoredChildTreeHost()) {
