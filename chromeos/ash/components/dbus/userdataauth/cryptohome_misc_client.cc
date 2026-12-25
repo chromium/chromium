@@ -68,8 +68,6 @@ class CryptohomeMiscClientImpl : public CryptohomeMiscClient {
     proxy_ = bus->GetObjectProxy(
         ::user_data_auth::kUserDataAuthServiceName,
         dbus::ObjectPath(::user_data_auth::kUserDataAuthServicePath));
-    blocking_method_caller_ =
-        std::make_unique<chromeos::BlockingMethodCaller>(bus, proxy_);
   }
 
   // CryptohomeMiscClient override:
@@ -196,7 +194,7 @@ class CryptohomeMiscClientImpl : public CryptohomeMiscClient {
     }
 
     std::unique_ptr<dbus::Response> response(
-        blocking_method_caller_->CallMethodAndBlock(&method_call)
+        chromeos::BlockingMethodCaller::CallMethodAndBlock(proxy_, &method_call)
             .value_or(nullptr));
 
     if (!response) {
@@ -218,9 +216,6 @@ class CryptohomeMiscClientImpl : public CryptohomeMiscClient {
 
   // D-Bus proxy for cryptohomed, not owned.
   raw_ptr<dbus::ObjectProxy> proxy_ = nullptr;
-
-  // For making blocking dbus calls.
-  std::unique_ptr<chromeos::BlockingMethodCaller> blocking_method_caller_;
 
   base::WeakPtrFactory<CryptohomeMiscClientImpl> weak_factory_{this};
 };

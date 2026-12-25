@@ -9,13 +9,14 @@
 
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
-#include "base/notimplemented.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
+#include "base/types/expected.h"
 #include "chromeos/ash/components/dbus/cryptohome/UserDataAuth.pb.h"
 #include "dbus/mock_bus.h"
 #include "dbus/mock_object_proxy.h"
 #include "dbus/object_path.h"
+#include "dbus/object_proxy.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/cros_system_api/dbus/cryptohome/dbus-constants.h"
@@ -43,39 +44,6 @@ bool ProtobufEquals(const google::protobuf::MessageLite& a,
   b.SerializeToString(&b_serialized);
   return a_serialized == b_serialized;
 }
-
-// FakeTaskRunner will run all tasks posted to it immediately in the PostTask()
-// call. This class is a helper to ensure that BlockingMethodCaller would work
-// correctly in the unit test. Note that Mock is not used because
-// SingleThreadTaskRunner is refcounted and it doesn't play well with Mock.
-class FakeTaskRunner : public base::SingleThreadTaskRunner {
- public:
-  // Yes, this task runner runs everything in sequence.
-  bool RunsTasksInCurrentSequence() const override { return true; }
-
-  // Run all tasks immediately, no delay is allowed.
-  bool PostDelayedTask(const base::Location& location,
-                       base::OnceClosure closure,
-                       base::TimeDelta delta) override {
-    // Since we are running it now, we can't accept any delay.
-    CHECK(delta.is_zero());
-    std::move(closure).Run();
-    return true;
-  }
-
-  // Non nestable task not supported.
-  bool PostNonNestableDelayedTask(const base::Location& location,
-                                  base::OnceClosure closure,
-                                  base::TimeDelta delta) override {
-    // Can't run non-nested stuff.
-    NOTIMPLEMENTED();
-    return false;
-  }
-
- private:
-  // For reference counting.
-  ~FakeTaskRunner() override {}
-};
 
 // Create a callback that would copy the input argument passed to it into |out|.
 // This is used mostly to create a callback that would catch the reply from
@@ -112,7 +80,7 @@ class CryptohomeMiscClientTest : public testing::Test {
 
     EXPECT_CALL(*proxy_.get(), CallMethod(_, _, _))
         .WillRepeatedly(Invoke(this, &CryptohomeMiscClientTest::OnCallMethod));
-    EXPECT_CALL(*proxy_.get(), CallMethodAndBlock(_, _))
+    EXPECT_CALL(*proxy_.get(), CallMethodWithDBusThreadCallback(_, _, _))
         .WillRepeatedly(
             Invoke(this, &CryptohomeMiscClientTest::OnBlockingCallMethod));
 
@@ -188,9 +156,11 @@ class CryptohomeMiscClientTest : public testing::Test {
                                   std::move(response)));
   }
 
-  // Handles blocking call to |proxy_|'s `CallMethodAndBlock`.
-  base::expected<std::unique_ptr<dbus::Response>, dbus::Error>
-  OnBlockingCallMethod(dbus::MethodCall* method_call, int timeout_ms) {
+  // Handles blocking call to `proxy_`'s `CallMethodWithDBusThreadCallback()`.
+  void OnBlockingCallMethod(
+      dbus::MethodCall* method_call,
+      int timeout_ms,
+      dbus::ObjectProxy::DBusThreadResultCallback callback) {
     std::unique_ptr<dbus::Response> response(dbus::Response::CreateEmpty());
     dbus::MessageWriter writer(response.get());
     if (shall_message_parsing_fail_) {
@@ -207,7 +177,7 @@ class CryptohomeMiscClientTest : public testing::Test {
     } else {
       LOG(FATAL) << "Unrecognized member: " << method_call->GetMember();
     }
-    return base::ok(std::move(response));
+    std::move(callback).Run(base::ok(std::move(response)));
   }
 };
 
@@ -295,14 +265,9 @@ TEST_F(CryptohomeMiscClientTest, BlockingGetSanitizedUsername) {
   constexpr char kAccountId[] = "test1234@example.com";
   expected_blocking_get_sanitized_username_reply_.set_sanitized_username(
       std::string(kAccountId));
-  std::optional<::user_data_auth::GetSanitizedUsernameReply> result_reply;
-
-  scoped_refptr<FakeTaskRunner> runner = new FakeTaskRunner;
-  EXPECT_CALL(*bus_.get(), GetDBusTaskRunner())
-      .WillRepeatedly(Return(runner.get()));
-
-  result_reply = client_->BlockingGetSanitizedUsername(
-      ::user_data_auth::GetSanitizedUsernameRequest());
+  std::optional<::user_data_auth::GetSanitizedUsernameReply> result_reply =
+      client_->BlockingGetSanitizedUsername(
+          ::user_data_auth::GetSanitizedUsernameRequest());
 
   ASSERT_NE(result_reply, std::nullopt);
   EXPECT_TRUE(ProtobufEquals(result_reply.value(),
@@ -312,14 +277,8 @@ TEST_F(CryptohomeMiscClientTest, BlockingGetSanitizedUsername) {
 TEST_F(CryptohomeMiscClientTest, BlockingGetSanitizedUsernameInvalidProtobuf) {
   shall_message_parsing_fail_ = true;
   std::optional<::user_data_auth::GetSanitizedUsernameReply> result_reply =
-      ::user_data_auth::GetSanitizedUsernameReply();
-
-  scoped_refptr<FakeTaskRunner> runner = new FakeTaskRunner;
-  EXPECT_CALL(*bus_.get(), GetDBusTaskRunner())
-      .WillRepeatedly(Return(runner.get()));
-
-  result_reply = client_->BlockingGetSanitizedUsername(
-      ::user_data_auth::GetSanitizedUsernameRequest());
+      client_->BlockingGetSanitizedUsername(
+          ::user_data_auth::GetSanitizedUsernameRequest());
 
   EXPECT_EQ(result_reply, std::nullopt);
 }

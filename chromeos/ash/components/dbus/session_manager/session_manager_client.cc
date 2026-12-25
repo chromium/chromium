@@ -627,8 +627,6 @@ class SessionManagerClientImpl : public SessionManagerClient {
     session_manager_proxy_ = bus->GetObjectProxy(
         login_manager::kSessionManagerServiceName,
         dbus::ObjectPath(login_manager::kSessionManagerServicePath));
-    blocking_method_caller_ = std::make_unique<chromeos::BlockingMethodCaller>(
-        bus, session_manager_proxy_);
 
     // Signals emitted on the session manager's interface.
     session_manager_proxy_->ConnectToSignal(
@@ -715,7 +713,8 @@ class SessionManagerClientImpl : public SessionManagerClient {
     const std::string descriptor_blob = descriptor.SerializeAsString();
     // static_cast does not work due to signedness.
     writer.AppendArrayOfBytes(base::as_byte_span(descriptor_blob));
-    auto result = blocking_method_caller_->CallMethodAndBlock(&method_call);
+    auto result = chromeos::BlockingMethodCaller::CallMethodAndBlock(
+        session_manager_proxy_, &method_call);
     RetrievePolicyResponseType response_type =
         RetrievePolicyResponseType::SUCCESS;
     if (!result.has_value() && result.error().IsValid()) {
@@ -1098,7 +1097,6 @@ class SessionManagerClientImpl : public SessionManagerClient {
   }
 
   raw_ptr<dbus::ObjectProxy> session_manager_proxy_ = nullptr;
-  std::unique_ptr<chromeos::BlockingMethodCaller> blocking_method_caller_;
   base::ObserverList<Observer> observers_{
       SessionManagerClient::kObserverListPolicy};
 

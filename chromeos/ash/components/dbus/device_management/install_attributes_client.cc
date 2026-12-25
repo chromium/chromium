@@ -68,8 +68,6 @@ class InstallAttributesClientImpl : public InstallAttributesClient {
     proxy_ = bus->GetObjectProxy(
         ::device_management::kDeviceManagementServiceName,
         dbus::ObjectPath(::device_management::kDeviceManagementServicePath));
-    blocking_method_caller_ =
-        std::make_unique<chromeos::BlockingMethodCaller>(bus, proxy_);
   }
 
   // InstallAttributesClient override:
@@ -237,7 +235,7 @@ class InstallAttributesClientImpl : public InstallAttributesClient {
     }
 
     std::unique_ptr<dbus::Response> response(
-        blocking_method_caller_->CallMethodAndBlock(&method_call)
+        chromeos::BlockingMethodCaller::CallMethodAndBlock(proxy_, &method_call)
             .value_or(nullptr));
 
     if (!response) {
@@ -259,9 +257,6 @@ class InstallAttributesClientImpl : public InstallAttributesClient {
 
   // D-Bus proxy for device_managementd, not owned.
   raw_ptr<dbus::ObjectProxy> proxy_ = nullptr;
-
-  // For making blocking dbus calls.
-  std::unique_ptr<chromeos::BlockingMethodCaller> blocking_method_caller_;
 
   base::WeakPtrFactory<InstallAttributesClientImpl> weak_factory_{this};
 };
