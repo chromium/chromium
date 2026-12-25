@@ -259,8 +259,9 @@ bool GetScrollOffsets(const PlatformEvent& platform_event,
              base::NotFatalUntil::M163);
     *momentum_phase = EventMomentumPhase::END;
   } else if (event.momentumPhase != NSEventPhaseNone) {
-    CHECK_EQ(EventMomentumPhase::NONE, *momentum_phase,
-             base::NotFatalUntil::M163);
+    // TODO(crbug.com/598896234): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK_EQ(EventMomentumPhase::NONE, *momentum_phase);
     *momentum_phase = EventMomentumPhase::INERTIAL_UPDATE;
   }
 
