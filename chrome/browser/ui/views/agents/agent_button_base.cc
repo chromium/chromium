@@ -382,6 +382,8 @@ AgentButtonBase::AgentButtonBase(BrowserWindowInterface* browser,
       extension_id_(agent.extension_id),
       title_(agent.title),
       badge_tooltip_(agent.GetEffectiveBadgeTooltip()),
+      flyout_url_(agent.flyout_url),
+      flyout_disabled_(agent.flyout_disabled),
       icon_(agent.icon),
       status_(agent.GetStatus()),
       container_(container) {}
@@ -435,9 +437,18 @@ void AgentButtonBase::UpdateFromAgent(const Agent& agent) {
   const bool status_changed = status_ != new_status;
   const bool title_changed = agent.title != title_;
   const bool tooltip_changed = new_badge_tooltip != badge_tooltip_;
+  const bool flyout_changed = agent.flyout_url != flyout_url_ ||
+                              agent.flyout_disabled != flyout_disabled_;
   status_ = new_status;
   title_ = agent.title;
   badge_tooltip_ = new_badge_tooltip;
+  flyout_url_ = agent.flyout_url;
+  flyout_disabled_ = agent.flyout_disabled;
+
+  if (flyout_changed) {
+    show_flyout_timer_.Stop();
+    container_->CloseFlyoutForAgent(extension_id_);
+  }
 
   if (title_changed || status_changed || tooltip_changed) {
     const std::u16string label =
@@ -501,6 +512,9 @@ views::View* AgentButtonBase::StatusOverlayForTesting() {
 }
 
 void AgentButtonBase::HandleMouseEntered() {
+  if (flyout_disabled_) {
+    return;
+  }
   // Only show the flyout if the pointer rests on the button in the active
   // window, so that brushing past the button or hovering over an inactive
   // window doesn't pop it up.
@@ -547,6 +561,16 @@ void AgentButtonBase::HandleButtonPressed(const ui::Event& event) {
     case prefs::LeftClickAction::kOpenFlyout:
       if (suppress_toggle && (event.IsMouseEvent() || event.IsGestureEvent())) {
         container_->CloseFlyout();
+        return;
+      }
+      if (flyout_disabled_) {
+        container_->CloseFlyout();
+        if (browser_ && browser_->GetSessionID().is_valid()) {
+          container_->NotifyEntryPointAction(
+              extension_id_,
+              {.type = AgentService::EntryPointAction::Type::kClick,
+               .window_id = browser_->GetSessionID().id()});
+        }
         return;
       }
       container_->ToggleFlyout(this);
@@ -608,6 +632,9 @@ void AgentButtonBase::OnHoverTimerFired() {
 }
 
 void AgentButtonBase::ShowFlyoutForHover() {
+  if (flyout_disabled_) {
+    return;
+  }
   // The hosting container hides the agent buttons when switching locations or
   // running out of space, and the window may have lost focus while the hover
   // delay timer was running. Don't show a flyout if the button isn't drawn or

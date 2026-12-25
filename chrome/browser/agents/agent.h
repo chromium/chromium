@@ -286,6 +286,11 @@ struct Agent {
   // overridable at runtime via `chrome.agent.action.setFlyout()`. Empty when
   // no partner flyout page is configured.
   GURL flyout_url;
+  // True when the agent explicitly disabled its flyout via
+  // `chrome.agent.action.setFlyout("")` so toolbar clicks fire
+  // `chrome.agent.action.onEntryPointAction({type: "click"})` instead of
+  // opening a flyout.
+  bool flyout_disabled = false;
   // Optional partner-controlled badge set via `chrome.agent.action.setBadge()`.
   std::optional<Badge> badge;
   std::vector<Conversation> conversations;

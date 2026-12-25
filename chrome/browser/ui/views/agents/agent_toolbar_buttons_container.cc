@@ -211,6 +211,14 @@ void AgentToolbarButtonsContainer::CloseFlyout() {
   flyout_.Close();
 }
 
+void AgentToolbarButtonsContainer::CloseFlyoutForAgent(
+    const extensions::ExtensionId& extension_id) {
+  if (flyout_.IsShowingFor(
+          AgentFlyoutBubbleController::Target::ForAgent(extension_id))) {
+    flyout_.Close();
+  }
+}
+
 bool AgentToolbarButtonsContainer::HandlesAgent(
     const extensions::ExtensionId& extension_id) const {
   return agent_service_->GetAgent(extension_id) != nullptr;
@@ -311,10 +319,7 @@ void AgentToolbarButtonsContainer::UpdateButtons() {
     // Close only the removed agent's flyout here so surviving buttons keep
     // their hover timers; UpdateNotificationCenterButton() handles the
     // all-agents flyout separately.
-    if (flyout_.IsShowingFor(
-            AgentFlyoutBubbleController::Target::ForAgent(removed_id))) {
-      flyout_.Close();
-    }
+    CloseFlyoutForAgent(removed_id);
     RemoveChildViewT(button->GetLabelButton());
   }
 
@@ -452,10 +457,7 @@ void AgentToolbarButtonsContainer::UpdateButtonVisibilities() {
     }
     if (!should_show) {
       button->CancelPendingFlyout();
-      if (flyout_.IsShowingFor(AgentFlyoutBubbleController::Target::ForAgent(
-              button->extension_id()))) {
-        flyout_.Close();
-      }
+      CloseFlyoutForAgent(button->extension_id());
     }
     label_button->SetVisible(should_show);
     any_changed = true;

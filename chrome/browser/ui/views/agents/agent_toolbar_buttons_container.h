@@ -115,6 +115,9 @@ class AgentToolbarButtonsContainer : public views::View,
   // flyout if it is showing.
   void CloseFlyout();
 
+  // Closes the flyout if it is currently showing for `extension_id`.
+  void CloseFlyoutForAgent(const extensions::ExtensionId& extension_id);
+
   // AgentButtonsContainerInterface:
   bool HandlesAgent(const extensions::ExtensionId& extension_id) const override;
   const std::optional<extensions::ExtensionId>& GetActiveSidePanelExtensionId()

@@ -21,7 +21,12 @@
 
 class BrowserWindowInterface;
 class ExtensionPopup;
+class GURL;
 class WebUIBubbleManager;
+
+namespace extensions {
+class Extension;
+}  // namespace extensions
 
 namespace gfx {
 class Point;
@@ -127,6 +132,13 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
   // Shows the action popup of `target_`. Returns false if the agent's
   // action is hidden or has no popup for the active tab.
   bool ShowExtensionPopup(views::View* anchor, bool for_hover);
+
+  // Shows `popup_url` for `extension` inside an `ExtensionPopup` bubble
+  // anchored to `anchor`.
+  bool ShowExtensionPopupForUrl(views::View* anchor,
+                                const extensions::Extension& extension,
+                                const GURL& popup_url,
+                                bool for_hover);
 
   // Closes the extension popup or WebUI bubble, whichever is showing.
   void CloseFlyoutContent();

@@ -1471,8 +1471,10 @@ bool AgentService::SetFlyoutUrl(const extensions::ExtensionId& extension_id,
        flyout_url.host() != extension_id)) {
     return false;
   }
-  if (agent->flyout_url != flyout_url) {
+  const bool disabled = flyout_url.is_empty();
+  if (agent->flyout_url != flyout_url || agent->flyout_disabled != disabled) {
     agent->flyout_url = std::move(flyout_url);
+    agent->flyout_disabled = disabled;
     observers_.Notify(&Observer::OnAgentsChanged);
   }
   return true;

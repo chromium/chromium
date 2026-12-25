@@ -407,7 +407,8 @@ class AgentService : public KeyedService,
   // Sets the extension flyout URL for the agent backed by `extension_id`
   // (overrides `agent.default_flyout`), or clears it when `flyout_url` is
   // empty. Returns false without changing state if there is no such agent or if
-  // a non-empty `flyout_url` is not a valid `chrome-extension://` URL.
+  // a non-empty `flyout_url` is not a valid `chrome-extension://` URL belonging
+  // to `extension_id`.
   bool SetFlyoutUrl(const extensions::ExtensionId& extension_id,
                     GURL flyout_url);
 

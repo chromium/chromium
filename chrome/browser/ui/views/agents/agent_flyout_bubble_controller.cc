@@ -10,7 +10,10 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ref.h"
 #include "base/strings/strcat.h"
+#include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_prefs.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/extensions/extension_view_host.h"
 #include "chrome/browser/extensions/extension_view_host_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -28,6 +31,7 @@
 #include "extensions/browser/extension_action.h"
 #include "extensions/browser/extension_action_manager.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "net/base/url_util.h"
 #include "ui/gfx/geometry/point.h"
@@ -37,6 +41,7 @@
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace agents {
 
@@ -249,6 +254,28 @@ void AgentFlyoutBubbleController::BeforeBubbleWidgetShowed(
 
 bool AgentFlyoutBubbleController::ShowFlyoutContent(views::View* anchor,
                                                     bool for_hover) {
+  if (target_->extension_id) {
+    Profile* profile = browser_->GetProfile();
+    if (const AgentService* service =
+            AgentServiceFactory::GetForProfile(profile)) {
+      if (const Agent* agent = service->GetAgent(*target_->extension_id)) {
+        if (agent->flyout_disabled) {
+          return false;
+        }
+        if (agent->flyout_url.is_valid()) {
+          const extensions::Extension* extension =
+              extensions::ExtensionRegistry::Get(profile)
+                  ->enabled_extensions()
+                  .GetByID(*target_->extension_id);
+          if (extension &&
+              ShowExtensionPopupForUrl(anchor, *extension, agent->flyout_url,
+                                       for_hover)) {
+            return true;
+          }
+        }
+      }
+    }
+  }
   switch (prefs::GetFlyoutContent(browser_->GetProfile()->GetPrefs())) {
     case prefs::FlyoutContent::kAgent:
       if (ShowExtensionPopup(anchor, for_hover)) {
@@ -287,9 +314,23 @@ bool AgentFlyoutBubbleController::ShowExtensionPopup(views::View* anchor,
   if (!action->GetIsVisible(tab_id) || !action->HasPopup(tab_id)) {
     return false;
   }
+  return ShowExtensionPopupForUrl(anchor, *extension,
+                                  action->GetPopupUrl(tab_id), for_hover);
+}
+
+bool AgentFlyoutBubbleController::ShowExtensionPopupForUrl(
+    views::View* anchor,
+    const extensions::Extension& extension,
+    const GURL& popup_url,
+    bool for_hover) {
+  if (!popup_url.is_valid() ||
+      !popup_url.SchemeIs(extensions::kExtensionScheme) ||
+      url::Origin::Create(popup_url) != extension.origin()) {
+    return false;
+  }
   std::unique_ptr<extensions::ExtensionViewHost> host =
       extensions::ExtensionViewHostFactory::CreatePopupHost(
-          *extension, action->GetPopupUrl(tab_id), browser_);
+          extension, popup_url, browser_);
   if (!host) {
     return false;
   }

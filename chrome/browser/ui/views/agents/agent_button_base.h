@@ -17,6 +17,7 @@
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_id.h"
 #include "ui/views/controls/button/button.h"
+#include "url/gurl.h"
 
 class BrowserWindowInterface;
 class PrefService;
@@ -122,6 +123,8 @@ class AgentButtonBase {
   const extensions::ExtensionId extension_id_;
   std::u16string title_;
   std::u16string badge_tooltip_;
+  GURL flyout_url_;
+  bool flyout_disabled_ = false;
   ui::ImageModel icon_;
   Agent::Status status_ = Agent::Status::kIdle;
   const raw_ref<AgentToolbarButtonsContainer> container_;
