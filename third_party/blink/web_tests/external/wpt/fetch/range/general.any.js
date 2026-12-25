@@ -83,9 +83,13 @@ promise_test(async () => {
   for (const rangeHeader of rangeHeaders) {
     changeToken();
 
-    await fetch(wavURL, {
+    const wavResponse = await fetch(wavURL, {
       headers: { Range: rangeHeader }
     });
+    // Cancel the throttled body so it doesn't exhaust HTTP/1.1 connections.
+    if (wavResponse.body) {
+      await wavResponse.body.cancel();
+    }
 
     const response = await fetch(stashTakeURL);
     assert_equals(await response.json(), 'identity', `Expect identity accept-encoding if range header is ${JSON.stringify(rangeHeader)}`);
@@ -132,6 +136,10 @@ promise_test(async () => {
 
   for (const rangeHeader of rangeHeaders) {
     changeToken();
-    await fetch(wavURL, { headers: { Range: rangeHeader } }).then(() => { }, () => { throw "failed load with range header " + rangeHeader });
+    const wavResponse = await fetch(wavURL, { headers: { Range: rangeHeader } }).catch(() => { throw "failed load with range header " + rangeHeader });
+    // Cancel the throttled body so it doesn't exhaust HTTP/1.1 connections.
+    if (wavResponse.body) {
+      await wavResponse.body.cancel();
+    }
   }
 }, `Cross Origin Fetch with safe range header`);
