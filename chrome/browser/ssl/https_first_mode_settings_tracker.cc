@@ -683,9 +683,11 @@ void HttpsFirstModeService::ProcessEngagedSitesList(
   for (const site_engagement::mojom::SiteEngagementDetails& detail : details) {
     const GURL& origin = detail.origin;
     CHECK(origin.SchemeIsHTTPOrHTTPS(), base::NotFatalUntil::M163);
-    CHECK_GE(detail.total_score,
-             site_engagement::SiteEngagementScore::GetHighEngagementBoundary(),
-             base::NotFatalUntil::M163);
+    // TODO(crbug.com/600279601): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK_GE(
+        detail.total_score,
+        site_engagement::SiteEngagementScore::GetHighEngagementBoundary());
     if (origin.SchemeIsCryptographic() && origin.port().empty() &&
         detail.total_score >= kHttpsAddThreshold.Get() &&
         engagement_service->GetScore(GetHttpUrlFromHttps(origin)) <=
