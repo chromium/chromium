@@ -155,7 +155,7 @@ class CORE_EXPORT GapSegmentStateAggregator {
                              wtf_size_t end_line);
 
   wtf_size_t cell_count_ = 0;
-  HashMap<wtf_size_t, CellEndLines, blink::IntWithZeroKeyHashTraits<int>>
+  HashMap<wtf_size_t, CellEndLines, IntWithZeroKeyHashTraits<wtf_size_t>>
       track_to_cell_end_lines_;
 };
 }  // namespace blink
