@@ -2501,6 +2501,28 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </token>
 </histogram>
 
+<histogram name="Omnibox.Latency.ActivationToReady.FullWebUI.WaitForReady"
+    units="ms" expires_after="2027-10-22">
+  <owner>ryanakiyama@chromium.org</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <improvement direction="LOWER_IS_BETTER"/>
+  <summary>
+    Time from the Full WebUI omnibox's popup page applying the state with the
+    ActivationToReady journey until the popup document reaches the visible and
+    focused state for the frame that ends the journey. 0 if it was already
+    visible and focused and stayed so until that frame. If the document hides or
+    loses focus before the frame, this includes the wait until it becomes
+    visible and focused again. This is part of
+    Omnibox.Latency.ActivationToReady.FullWebUI, and its tail shows how long
+    journeys wait for the popup's focus.
+
+    Both times come from the popup page's clock. Recorded at most once per
+    browser process, when the frame that ends the journey resolves (whether or
+    not it is presented). Not recorded for journeys dropped before then; see
+    Omnibox.Latency.ActivationToReady.FullWebUI.Outcome.
+  </summary>
+</histogram>
+
 <histogram name="Omnibox.Latency.ActivationToReady.{UI}" units="ms"
     expires_after="2027-10-22">
   <owner>ryanakiyama@chromium.org</owner>
@@ -2508,34 +2530,40 @@ Keep consistent with active providers. Doesn't need to include every provider in
   <improvement direction="LOWER_IS_BETTER"/>
   <summary>
     Time from the startup window's first activation to the first presented frame
-    (viz presentation feedback) that shows its omnibox focused with its caret,
-    i.e. ready for input.
+    (viz presentation feedback) showing its omnibox focused with a caret (ready
+    for input).
 
-    Start: the omnibox's first focus for an NTP in the startup window, which
-    normally comes from the focus restore on the window's first activation
-    (during Show() on Windows and ChromeOS). Time before that activation, e.g.
-    while the window waits behind another app, isn't included.
-    Omnibox.Latency.ShowToActivation records the time from Show() to that
-    activation.
+    Start: first omnibox focus for an NTP in the startup window, normally from
+    focus restore on first activation (during Show() on Windows/ChromeOS).
+    Excludes time before activation (e.g. waiting behind another app); see
+    Omnibox.Latency.ShowToActivation.
 
     Recorded at most once per browser process, for the first browser window
-    shown, and only if that's a normal browser window shown active whose omnibox
-    is focused for an NTP during the startup: before or during the focus
-    restored on the window's first activation or, with the Full WebUI omnibox,
-    when the Views omnibox hands that focus off to it once it's ready. Not
-    recorded if the first browser window is shown inactive or isn't a normal
-    browser window (e.g. a popup or app window), if that focus restore ends
-    without focusing the omnibox, if the Full WebUI popup was already open
-    before that focus, if the Views omnibox loses that focus before the Full
-    WebUI omnibox is ready or the handoff doesn't show the Full WebUI omnibox
-    focused, if other UI, e.g. the profile picker, the first run UI or a message
-    box, interrupted the startup, if the startup has no application start (as on
-    ChromeOS without a browser window restore), or with the WebUI location bar
-    (including the WebUI toolbar). Only the Full WebUI variant waits for its
-    omnibox to become ready after the activation, so only it can lose slow
-    startups to these rules. It also drops a startup whose frame isn't
-    presented, while the Views variant ends it with the next frame that is. Keep
-    both in mind when comparing the variants.
+    shown. A startup is not measured if that window is shown inactive or isn't
+    normal (e.g. popup/app), has no application start (e.g. ChromeOS without
+    window restore), or is interrupted by other UI (profile picker, first run,
+    message box).
+
+    Recorded if the omnibox is focused for an NTP before or during the first
+    activation's focus restore (including if the Views omnibox holds focus and
+    hands it off to the Full WebUI omnibox once ready).
+
+    Not recorded if:
+
+    - Focus restore ends without focusing the omnibox.
+
+    - The Full WebUI popup was already open beforehand.
+
+    - The Views omnibox loses focus while holding it for the Full WebUI omnibox.
+
+    - The handoff from the Views omnibox doesn't focus the Full WebUI omnibox.
+
+    - The WebUI location bar (including WebUI toolbar) is used.
+
+    Comparison caveat: only FullWebUI can drop slow startups while waiting for
+    readiness after activation, which its Outcome histogram counts as Held focus
+    lost and No focus handoff. It also drops unpresented frames, while Views
+    waits for the next presented frame.
 
     {UI}
   </summary>
@@ -2571,6 +2599,47 @@ Keep consistent with active providers. Doesn't need to include every provider in
                  frame, as on macOS for a window on a Space that isn't
                  visible; or if the window isn't shown or is closed when it's
                  presented."/>
+  </token>
+</histogram>
+
+<histogram name="Omnibox.Latency.ActivationToReady.{UI}.Outcome"
+    enum="OmniboxLatencyJourneyOutcome" expires_after="2027-10-22">
+  <owner>ryanakiyama@chromium.org</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <summary>
+    Whether an Omnibox.Latency.ActivationToReady.{{UI}} journey was recorded in
+    that histogram, or why it was dropped. A journey runs from the startup
+    window's first activation to the omnibox showing its caret on an NTP. The
+    drop buckets show which started journeys that histogram leaves out.
+
+    Recorded at most once per browser process, when the journey ends.
+
+    Not recorded if:
+
+    - The startup isn't measured (see Omnibox.Latency.ActivationToReady.{{UI}}).
+
+    - The startup window's focus restore doesn't focus the omnibox.
+
+    - The Full WebUI popup was already open before that focus.
+
+    - The active tab isn't an NTP (including at the Full WebUI handoff).
+
+    - Other UI interrupted the startup (including at the Full WebUI handoff).
+
+    - The WebUI location bar (including WebUI toolbar) is used.
+
+    - The UI goes away while the journey waits.
+
+    {UI}
+  </summary>
+  <token key="UI">
+    <variant name="FullWebUI"
+        summary="Full WebUI omnibox. The popup page records the journeys that
+                 the browser hands to it, and the browser records Held focus
+                 lost and No focus handoff for the ones that it drops while
+                 the Views omnibox holds the focus for it."/>
+    <variant name="Views"
+        summary="Views omnibox input, recorded by the browser."/>
   </token>
 </histogram>
 

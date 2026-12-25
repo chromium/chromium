@@ -5,12 +5,63 @@
 import {MetricsReporterImpl} from '//resources/js/metrics_reporter/metrics_reporter.js';
 import type {LatencyJourney, OmniboxInputState} from 'chrome://omnibox-popup.top-chrome/shared/omnibox_popup.mojom-webui.js';
 
+// How a journey ended once it started: recorded, or why it was dropped.
+// Recorded in `${histogramName}.Outcome`, as in
+// Omnibox.Latency.ActivationToReady.FullWebUI.Outcome. These values are
+// persisted to logs. Entries should not be renumbered and numeric values should
+// never be reused.
+// LINT.IfChange(LatencyJourneyOutcome)
+export enum LatencyJourneyOutcome {
+  RECORDED = 0,
+  // The frame was presented before the journey started.
+  ENDED_BEFORE_START = 1,
+  // The browser blurred the input or sent a state with the input blurred
+  // before the frame.
+  FOCUS_WITHDRAWN = 2,
+  // `chrome.requestPresentationTime()` resolved null some time after the
+  // request, since the frame wasn't presented or its commit had no visual
+  // update.
+  FRAME_NOT_PRESENTED = 3,
+  ANOTHER_TAB = 4,
+  REPLACED_BY_NEWER_JOURNEY = 5,
+  USER_INPUT_STARTED = 6,
+  KEYWORD_MODE_ENTERED = 7,
+  POPUP_CLEARED = 8,
+  // Only recorded by the browser, for the Views omnibox.
+  COMPOSITOR_HIDDEN = 9,
+  NO_COMPOSITOR = 10,
+  WINDOW_NOT_SHOWN = 11,
+  // Recorded with the ready frame, since the journey's own state drew no new
+  // frame.
+  RECORDED_WITH_READY_FRAME = 12,
+  // Only recorded by the browser, before it hands the journey to the page.
+  HELD_FOCUS_LOST = 13,
+  NO_FOCUS_HANDOFF = 14,
+  // `chrome.requestPresentationTime()` resolved null right away, since the
+  // task requested no frame.
+  NO_FRAME_REQUESTED = 15,
+  MAX_VALUE = NO_FRAME_REQUESTED,
+}
+// LINT.ThenChange(//chrome/browser/ui/views/omnibox/omnibox_latency_tracker.h:OmniboxLatencyJourneyOutcome,
+// //tools/metrics/histograms/metadata/omnibox/enums.xml:OmniboxLatencyJourneyOutcome)
+
+// What `requestNextPresentationTime_()` resolves with if its task requested no
+// frame. `chrome.requestPresentationTime()` then resolves null right away,
+// while it resolves null later for a frame that isn't presented.
+const NO_FRAME_REQUESTED = Symbol('noFrameRequested');
+
+// A frame's presentation time, null if it wasn't presented, or
+// `NO_FRAME_REQUESTED`.
+type FrameTime = bigint|null|typeof NO_FRAME_REQUESTED;
+
 // A journey whose frame hasn't been presented yet, with what the recorder
 // needs to know of the state that it ends on.
 interface PendingJourney {
   journey: LatencyJourney;
   tabId: number;
   userInputInProgress: boolean;
+  // When the page applied the state, from `chrome.timeTicks`.
+  appliedTime: bigint;
   // The `ReadyFrame` that this journey last started watching, or null before
   // it has watched one. While it matches `readyFrame_`, the journey is
   // observing a frame.
@@ -21,7 +72,25 @@ interface PendingJourney {
 // the document was visible and had focus, which paints the input's caret.
 interface ReadyFrame {
   tabId: number;
-  presentationTime: Promise<bigint|null>;
+  presentationTime: Promise<FrameTime>;
+}
+
+// Records how `journey` ended, in `${journey.histogramName}.Outcome`.
+function recordOutcome(
+    journey: LatencyJourney, outcome: LatencyJourneyOutcome) {
+  chrome.histograms.recordEnumerationValue(
+      `${journey.histogramName}.Outcome`, outcome,
+      LatencyJourneyOutcome.MAX_VALUE + 1);
+}
+
+// Records how long `journey` waited for the document to be visible and have
+// focus, from `appliedTime` until `readyTime`, in
+// `${journey.histogramName}.WaitForReady`. Both times come from the page's
+// clock.
+function recordWaitForReady(
+    journey: LatencyJourney, appliedTime: bigint, readyTime: bigint) {
+  MetricsReporterImpl.getInstance().umaReportLongTimeSpan(
+      `${journey.histogramName}.WaitForReady`, appliedTime, readyTime);
 }
 
 /**
@@ -33,7 +102,8 @@ interface ReadyFrame {
  * or loses focus before the frame, the old frame request is ignored and the
  * journey waits for the next ready frame. A journey is dropped if the browser
  * replaces its state or stops showing its tab focused. Journeys are reported to
- * the browser with `MetricsReporter.umaReportLongTimeSpan()`.
+ * the browser with `MetricsReporter.umaReportLongTimeSpan()`. How each journey
+ * ended, and how long it waited for the document, are recorded too.
  *
  * Its owner tells it when a state is applied, when the browser replaces the
  * input's state or focus, when the document is shown or hidden, and when the
@@ -76,8 +146,9 @@ export class LatencyJourneyRecorder {
    * frame shows it.
    */
   onInputStateApplied(state: OmniboxInputState) {
-    if (this.shouldDropPendingJourney_(state)) {
-      this.dropPendingJourney_();
+    const dropOutcome = this.getDropOutcome_(state);
+    if (dropOutcome !== null) {
+      this.dropPendingJourney_(dropOutcome);
     }
     const focusedTabId = state.isFocused ? state.tabId : null;
     // Refine an unknown tab ID (0) in place rather than discarding the
@@ -95,6 +166,10 @@ export class LatencyJourneyRecorder {
     }
     this.focusedTabId_ = focusedTabId;
     if (this.focusedTabId_ === null) {
+      if (state.latencyJourney !== null) {
+        recordOutcome(
+            state.latencyJourney, LatencyJourneyOutcome.FOCUS_WITHDRAWN);
+      }
       return;
     }
     if (state.latencyJourney === null) {
@@ -103,23 +178,27 @@ export class LatencyJourneyRecorder {
       this.observePendingJourney_();
       return;
     }
+    const appliedTime = chrome.timeTicks.nowInMicroseconds();
     this.pendingJourney_ = {
       journey: state.latencyJourney,
       tabId: state.tabId,
       userInputInProgress: state.userInputInProgress,
+      appliedTime,
       readyFrame: null,
     };
     if (this.isDocumentVisibleAndFocused_()) {
-      this.observePendingJourney_(this.requestNextPresentationTime_());
+      this.observePendingJourney_(
+          this.requestNextPresentationTime_(), appliedTime);
     }
   }
 
   /**
    * Called when the browser blurs the input, enters keyword mode or clears the
-   * popup, which replaces the state that the pending journey ends on.
+   * popup, with that `outcome`, which replaces the state that the pending
+   * journey ends on.
    */
-  onInputStateReplaced() {
-    this.dropPendingJourney_();
+  onInputStateReplaced(outcome: LatencyJourneyOutcome) {
+    this.dropPendingJourney_(outcome);
     this.focusedTabId_ = null;
     this.forgetReadyFrame_();
   }
@@ -162,7 +241,8 @@ export class LatencyJourneyRecorder {
    * next frame for `pendingJourney_` if it isn't already watching
    * `readyFrame_`.
    */
-  private observePendingJourney_(statePresentationTime?: Promise<bigint|null>) {
+  private observePendingJourney_(
+      statePresentationTime?: Promise<FrameTime>, readyTime?: bigint) {
     if (!this.isDocumentVisibleAndFocused_()) {
       return;
     }
@@ -176,14 +256,16 @@ export class LatencyJourneyRecorder {
     pending.readyFrame = readyFrame;
     const presentationTime =
         statePresentationTime ?? readyFrame.presentationTime;
-    this.reportWhenPresented_(pending, presentationTime, readyFrame);
+    this.reportWhenPresented_(
+        pending, presentationTime, readyFrame,
+        readyTime ?? chrome.timeTicks.nowInMicroseconds());
   }
 
   /**
    * Keeps the frame of `presentationTime`, or else the next frame, as the ready
    * frame if the input is ready and there's none yet.
    */
-  private keepReadyFrameIfReady_(presentationTime?: Promise<bigint|null>) {
+  private keepReadyFrameIfReady_(presentationTime?: Promise<FrameTime>) {
     if (this.readyFrame_ !== null || this.focusedTabId_ === null ||
         !this.isDocumentVisibleAndFocused_()) {
       return;
@@ -198,7 +280,7 @@ export class LatencyJourneyRecorder {
     this.readyFrame_ = null;
   }
 
-  private dropPendingJourney_() {
+  private dropPendingJourney_(outcome: LatencyJourneyOutcome) {
     const pending = this.pendingJourney_;
     if (pending === null) {
       return;
@@ -207,28 +289,39 @@ export class LatencyJourneyRecorder {
       // Marks in traces why the journey got no time.
       performance.mark('LatencyJourneyRecorder::reportWhenPresented_:NotReady');
     }
+    recordOutcome(pending.journey, outcome);
     this.pendingJourney_ = null;
   }
 
   /**
-   * Whether `state` replaces the state that the pending journey ends on. Other
-   * states, e.g. a focus restored right after a tab change, only refine it.
+   * Returns why applying `state` replaces the state that the pending journey
+   * ends on, or null if it doesn't. Other states, e.g. a focus restored right
+   * after a tab change, only refine it.
    */
-  private shouldDropPendingJourney_(state: OmniboxInputState): boolean {
+  private getDropOutcome_(state: OmniboxInputState): LatencyJourneyOutcome
+      |null {
     const pending = this.pendingJourney_;
     if (pending === null) {
-      return false;
+      return null;
+    }
+    if (!state.isFocused) {
+      return LatencyJourneyOutcome.FOCUS_WITHDRAWN;
+    }
+    if (state.latencyJourney !== null) {
+      return LatencyJourneyOutcome.REPLACED_BY_NEWER_JOURNEY;
     }
     // `isTabSwitch` is false for the first state of a tab without a saved
     // omnibox state that takes focus, e.g. a new NTP (see
     // `OmniboxPopupViewFullWebUI::OnTabChanged()`), so also compare the tab
     // IDs, unless the pending journey's tab is unknown (ID 0).
-    const showsAnotherTab = state.isTabSwitch ||
-        (pending.tabId !== 0 && state.tabId !== pending.tabId);
-    const startsUserInput =
-        state.userInputInProgress && !pending.userInputInProgress;
-    return state.latencyJourney !== null || !state.isFocused ||
-        showsAnotherTab || startsUserInput;
+    if (state.isTabSwitch ||
+        (pending.tabId !== 0 && state.tabId !== pending.tabId)) {
+      return LatencyJourneyOutcome.ANOTHER_TAB;
+    }
+    if (state.userInputInProgress && !pending.userInputInProgress) {
+      return LatencyJourneyOutcome.USER_INPUT_STARTED;
+    }
+    return null;
   }
 
   /**
@@ -238,32 +331,45 @@ export class LatencyJourneyRecorder {
    * frame resolves, this call returns without reporting.
    */
   private async reportWhenPresented_(
-      pending: PendingJourney, presentationTime: Promise<bigint|null>,
-      readyFrame: ReadyFrame) {
+      pending: PendingJourney, presentationTime: Promise<FrameTime>,
+      readyFrame: ReadyFrame, readyTime: bigint) {
     let time = await presentationTime;
     if (readyFrame !== this.readyFrame_ || pending !== this.pendingJourney_) {
       return;
     }
-    if (time === null && readyFrame.presentationTime !== presentationTime) {
+    let outcome = LatencyJourneyOutcome.RECORDED;
+    let sawFrameNotPresented = time === null;
+    if (typeof time !== 'bigint' &&
+        readyFrame.presentationTime !== presentationTime) {
       time = await readyFrame.presentationTime;
       if (readyFrame !== this.readyFrame_ || pending !== this.pendingJourney_) {
         return;
       }
+      sawFrameNotPresented = sawFrameNotPresented || time === null;
+      outcome = LatencyJourneyOutcome.RECORDED_WITH_READY_FRAME;
     }
     this.pendingJourney_ = null;
-    if (time === null) {
+    recordWaitForReady(pending.journey, pending.appliedTime, readyTime);
+    if (typeof time !== 'bigint') {
       // Marks in traces why the journey got no time.
-      // TODO(b/578627841): Also record dropped journeys in UMA, with a
-      // per-journey outcome, including the journeys dropped while they wait
-      // for the document to be visible and have focus or for their frame, so
-      // that field data shows whether drops skew the histograms.
       performance.mark(
           'LatencyJourneyRecorder::reportWhenPresented_:NotPresented');
+      recordOutcome(
+          pending.journey,
+          sawFrameNotPresented ? LatencyJourneyOutcome.FRAME_NOT_PRESENTED :
+                                 LatencyJourneyOutcome.NO_FRAME_REQUESTED);
+      return;
+    }
+    // `MetricsReporter` would drop this span without a trace. It can only
+    // happen if the clocks of the processes involved disagree.
+    if (time < pending.journey.startTime.internalValue) {
+      recordOutcome(pending.journey, LatencyJourneyOutcome.ENDED_BEFORE_START);
       return;
     }
     MetricsReporterImpl.getInstance().umaReportLongTimeSpan(
         pending.journey.histogramName, pending.journey.startTime.internalValue,
         time);
+    recordOutcome(pending.journey, outcome);
   }
 
   /**
@@ -271,12 +377,20 @@ export class LatencyJourneyRecorder {
    * changes made in this task, including the owner's pending renders. Must be
    * called in that task, while the document is visible, since
    * `chrome.requestPresentationTime()` doesn't request a frame. Resolves to
-   * null if this task changed nothing, or if the frame isn't presented.
+   * `NO_FRAME_REQUESTED` if this task requested no frame, or to null if the
+   * frame isn't presented or its commit has no visual update.
    */
-  private async requestNextPresentationTime_(): Promise<bigint|null> {
+  private async requestNextPresentationTime_(): Promise<FrameTime> {
     // Lit renders property changes in a microtask, so wait for the renders,
     // still in this task.
     await this.waitForRender_();
-    return chrome.requestPresentationTime();
+    const presentationTime = chrome.requestPresentationTime();
+    // It resolves null right away if this task requested no frame, and later
+    // if the frame isn't presented. A promise that's already settled wins.
+    const pending = Symbol();
+    if (await Promise.race([presentationTime, pending]) === null) {
+      return NO_FRAME_REQUESTED;
+    }
+    return presentationTime;
   }
 }

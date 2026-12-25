@@ -36,7 +36,7 @@ import type {OmniboxInputState, PageCallbackRouter as PopupPageCallbackRouter, P
 import type {OmniboxPopupContextualEntrypointElement} from 'chrome://omnibox-popup.top-chrome/shared/omnibox_popup_contextual_entrypoint.js';
 import type {OmniboxPopupContextualEntrypointButtonElement} from 'chrome://omnibox-popup.top-chrome/shared/omnibox_popup_contextual_entrypoint_button.js';
 
-import {LatencyJourneyRecorder} from './latency_journey_recorder.js';
+import {LatencyJourneyOutcome, LatencyJourneyRecorder} from './latency_journey_recorder.js';
 import {getCss} from './omnibox_popup_searchbox.css.js';
 import {getHtml} from './omnibox_popup_searchbox.html.js';
 import {TextfieldModel} from './textfield_model.js';
@@ -2263,7 +2263,8 @@ export class OmniboxPopupSearchboxElement extends
       this.handleFocusLost_();
       // The input no longer shows the focus that a latency journey ends on,
       // whether the journey still waits for the document or for its frame.
-      this.latencyJourneyRecorder_.onInputStateReplaced();
+      this.latencyJourneyRecorder_.onInputStateReplaced(
+          LatencyJourneyOutcome.FOCUS_WITHDRAWN);
     }
   }
 
@@ -2278,7 +2279,8 @@ export class OmniboxPopupSearchboxElement extends
     }
     // The input no longer shows the state that a latency journey ends on,
     // whether the journey still waits for the document or for its frame.
-    this.latencyJourneyRecorder_.onInputStateReplaced();
+    this.latencyJourneyRecorder_.onInputStateReplaced(
+        LatencyJourneyOutcome.KEYWORD_MODE_ENTERED);
 
     if (!this.userInputInProgress_) {
       // Clear permanent URL text and transition to user input mode with empty
@@ -2308,7 +2310,8 @@ export class OmniboxPopupSearchboxElement extends
    * callback to complete the hide handshake.
    */
   private async onClearPopup_(): Promise<void> {
-    this.latencyJourneyRecorder_.onInputStateReplaced();
+    this.latencyJourneyRecorder_.onInputStateReplaced(
+        LatencyJourneyOutcome.POPUP_CLEARED);
     this.hasReceivedInitialInputState_ = false;
     this.hasDirectUserDomInput_ = false;
     this.lastSelectedMatch_ = null;

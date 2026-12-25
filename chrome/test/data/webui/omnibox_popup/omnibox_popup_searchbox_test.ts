@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {isMac} from '//resources/js/platform.js';
-import {MatchesUpdate, MetricsReporterImpl, OmniboxEscapeAction, omniboxPopupBrowserProxyFactory, OmniboxPopupPageHandlerRemote, PlaceholderType, sanitizeTextForPaste, SearchboxBrowserProxy, stripJavascriptSchemas, UrlDeemphasisMode, ZPS_PENDING_MAX_FOCUS_RING_DELAY_MS} from 'chrome://omnibox-popup.top-chrome/omnibox_popup_full.js';
+import {LatencyJourneyOutcome, MatchesUpdate, MetricsReporterImpl, OmniboxEscapeAction, omniboxPopupBrowserProxyFactory, OmniboxPopupPageHandlerRemote, PlaceholderType, sanitizeTextForPaste, SearchboxBrowserProxy, stripJavascriptSchemas, UrlDeemphasisMode, ZPS_PENDING_MAX_FOCUS_RING_DELAY_MS} from 'chrome://omnibox-popup.top-chrome/omnibox_popup_full.js';
 import type {OmniboxInputState, OmniboxPopupContextualEntrypointButtonElement, OmniboxPopupPageRemote, OmniboxPopupSearchboxElement, UrlEmphasis} from 'chrome://omnibox-popup.top-chrome/omnibox_popup_full.js';
 import type {ContextualEntrypointAndMenuElement} from 'chrome://resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import {KeywordModeEntryMethod} from 'chrome://resources/cr_components/searchbox/keyword_mode_manager.js';
@@ -11600,13 +11600,22 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
         'LatencyJourneyRecorder::reportWhenPresented_:NotReady';
     let originalRequestPresentationTime: typeof chrome.requestPresentationTime;
     // Fake `chrome.requestPresentationTime()`: counts the calls, and settles
-    // their promises on `resolvePresentationTime()`.
+    // their promises on `resolvePresentationTime()`, unless `noFramePending`
+    // is set, in which case it resolves null right away.
     let presentationTimeRequests: number;
     let presentationTimeResolvers: Array<(time: bigint|null) => void>;
+    let noFramePending: boolean;
     // Fake `document.hasFocus()`, which is only true while the page is active
     // too. The browser gives the popup's document focus in a later task than
     // the state, and can change whether the page is active without an event.
     let documentHasFocus: boolean;
+    // Fake `chrome.timeTicks.nowInMicroseconds()`.
+    let nowInMicroseconds: bigint;
+    let originalNowInMicroseconds: typeof chrome.timeTicks.nowInMicroseconds;
+    // Fake `chrome.histograms.recordEnumerationValue()`: keeps the samples.
+    let enumerationSamples: Array<[string, number]>;
+    let originalRecordEnumerationValue:
+        typeof chrome.histograms.recordEnumerationValue;
 
     // Records the spans that the page reports.
     class TestMetricsReporter extends MockedMetricsReporter {
@@ -11664,10 +11673,27 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
 
     // Returns the latencies of the spans reported for `histogram`.
     function getRecordedLatencies(): bigint[] {
-      return metricsReporter.spans.map(span => {
-        assertEquals(histogram, span[0]);
-        return span[2] - span[1];
-      });
+      return metricsReporter.spans
+          .filter(span => span[0] !== `${histogram}.WaitForReady`)
+          .map(span => {
+            assertEquals(histogram, span[0]);
+            return span[2] - span[1];
+          });
+    }
+
+    // Returns how long the journeys waited for the document to be visible and
+    // have focus, in microseconds.
+    function getRecordedWaits(): bigint[] {
+      return metricsReporter.spans
+          .filter(span => span[0] === `${histogram}.WaitForReady`)
+          .map(span => span[2] - span[1]);
+    }
+
+    // Returns how the journeys ended.
+    function getRecordedOutcomes(): number[] {
+      return enumerationSamples
+          .filter(([name]) => name === `${histogram}.Outcome`)
+          .map(([, sample]) => sample);
     }
 
     // Returns how many journeys the page dropped because the input stopped
@@ -11679,6 +11705,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
     setup(() => {
       presentationTimeRequests = 0;
       presentationTimeResolvers = [];
+      noFramePending = false;
       Object.defineProperty(
           document, 'hasFocus',
           {value: () => documentHasFocus, configurable: true});
@@ -11686,10 +11713,24 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // so that each test starts with a document that is visible and has
       // focus.
       focusDocument();
+      nowInMicroseconds = 0n;
+      originalNowInMicroseconds = chrome.timeTicks.nowInMicroseconds;
+      Object.assign(
+          chrome.timeTicks, {nowInMicroseconds: () => nowInMicroseconds});
+      enumerationSamples = [];
+      originalRecordEnumerationValue = chrome.histograms.recordEnumerationValue;
+      Object.assign(chrome.histograms, {
+        recordEnumerationValue: (name: string, sample: number) => {
+          enumerationSamples.push([name, sample]);
+        },
+      });
       originalRequestPresentationTime = chrome.requestPresentationTime;
       Object.assign(chrome, {
         requestPresentationTime: () => {
           presentationTimeRequests++;
+          if (noFramePending) {
+            return Promise.resolve(null);
+          }
           return new Promise<bigint|null>(
               resolve => presentationTimeResolvers.push(resolve));
         },
@@ -11709,6 +11750,11 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       Object.defineProperty(
           document, 'visibilityState', {value: 'visible', configurable: true});
       Reflect.deleteProperty(document, 'hasFocus');
+      Object.assign(
+          chrome.timeTicks, {nowInMicroseconds: originalNowInMicroseconds});
+      Object.assign(
+          chrome.histograms,
+          {recordEnumerationValue: originalRecordEnumerationValue});
       MetricsReporterImpl.setInstanceForTest(originalMetricsReporter);
     });
 
@@ -11731,6 +11777,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       assertEquals(searchbox.$.input, searchbox.shadowRoot.activeElement);
       assertEquals(1, presentationTimeRequests);
       assertDeepEquals([234n], getRecordedLatencies());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+      assertDeepEquals([0n], getRecordedWaits());
     });
 
     test('DoesNotRecordStateWithoutJourney', async () => {
@@ -11756,7 +11804,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
     test('DoesNotRecordWhenFrameNotPresented', async () => {
       // Arrange: nothing beyond `setup()`.
 
-      // Act: the frame isn't presented, e.g. the change had no visible effect.
+      // Act: the compositor doesn't present the frame.
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         text: url,
         isFocused: true,
@@ -11768,6 +11816,79 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
 
       // Assert.
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.FRAME_NOT_PRESENTED], getRecordedOutcomes());
+    });
+
+    test('CountsStateThatRequestedNoFrame', async () => {
+      // Arrange: no main frame is pending when the state's task ends.
+      noFramePending = true;
+
+      // Act: the state arrives with a journey, and `requestPresentationTime()`
+      // resolves null right away.
+      callbackRouter.setInputState(createDefaultOmniboxInputState({
+        text: url,
+        isFocused: true,
+        latencyJourney: createLatencyJourney(1000n),
+      }));
+      await microtasksFinished();
+
+      // Assert.
+      assertEquals(1, presentationTimeRequests);
+      assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.NO_FRAME_REQUESTED], getRecordedOutcomes());
+    });
+
+    test('CountsFrameNotPresentedWhenReadyFrameRequestedNoFrame', async () => {
+      // Arrange: the ready frame's task requested no frame, then a later state
+      // requests a frame.
+      noFramePending = true;
+      callbackRouter.setInputState(createDefaultOmniboxInputState({
+        tabId: 1,
+        text: url,
+        isFocused: true,
+      }));
+      await microtasksFinished();
+      noFramePending = false;
+
+      // Act: a state of the same tab arrives with a journey, and the compositor
+      // doesn't present its frame.
+      callbackRouter.setInputState(createDefaultOmniboxInputState({
+        tabId: 1,
+        text: 'https://other.example/',
+        isFocused: true,
+        latencyJourney: createLatencyJourney(1000n),
+      }));
+      await microtasksFinished();
+      resolvePresentationTime(null);
+      await microtasksFinished();
+
+      // Assert: the journey's own frame wasn't presented, so that outcome wins
+      // over the ready frame's no-frame result.
+      assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.FRAME_NOT_PRESENTED], getRecordedOutcomes());
+    });
+
+    test('DoesNotRecordFrameFromBeforeStart', async () => {
+      // Arrange: nothing beyond `setup()`.
+
+      // Act: the frame's presentation time comes before the journey's start,
+      // which only happens if the processes' clocks disagree.
+      callbackRouter.setInputState(createDefaultOmniboxInputState({
+        text: url,
+        isFocused: true,
+        latencyJourney: createLatencyJourney(1000n),
+      }));
+      await microtasksFinished();
+      resolvePresentationTime(999n);
+      await microtasksFinished();
+
+      // Assert: counted, rather than dropped silently by `MetricsReporter`.
+      assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.ENDED_BEFORE_START], getRecordedOutcomes());
     });
 
     test('DefersJourneyUntilVisible', async () => {
@@ -11805,6 +11926,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       blurDocument();
 
       // Act: the state arrives before the document has focus.
+      nowInMicroseconds = 10000n;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         text: url,
         isFocused: true,
@@ -11816,15 +11938,19 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // once the document has focus.
       assertEquals(0, presentationTimeRequests);
 
-      // Act: the document gets focus.
+      // Act: the document gets focus 25 ms later.
+      nowInMicroseconds = 35000n;
       focusDocument();
       await microtasksFinished();
       resolvePresentationTime(4000n);
       await microtasksFinished();
 
-      // Assert: the journey ends with the first frame after the focus.
+      // Assert: the journey ends with the first frame after the focus, and its
+      // wait for the focus is recorded.
       assertEquals(1, presentationTimeRequests);
       assertDeepEquals([3000n], getRecordedLatencies());
+      assertDeepEquals([25000n], getRecordedWaits());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
     });
 
     test('WaitsForDocumentFocusAfterShow', async () => {
@@ -11883,6 +12009,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // for a `focus` event that never comes.
       assertEquals(1, presentationTimeRequests);
       assertDeepEquals([3000n], getRecordedLatencies());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+      assertDeepEquals([0n], getRecordedWaits());
     });
 
     test('DoesNotWaitForPageActivationAfterShow', async () => {
@@ -11909,6 +12037,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // Assert: the journey ends with the first frame of the show.
       assertEquals(1, presentationTimeRequests);
       assertDeepEquals([7000n], getRecordedLatencies());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+      assertDeepEquals([0n], getRecordedWaits());
     });
 
     test('EndsJourneyOnFocusFrameWhenSameStateArrivesAfterShow', async () => {
@@ -11971,12 +12101,16 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // doesn't show the input focused.
       assertEquals(0, presentationTimeRequests);
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.FOCUS_WITHDRAWN], getRecordedOutcomes());
+      assertDeepEquals([], getRecordedWaits());
     });
 
     test('KeepsWaitingJourneyWhenHiddenWithoutFocus', async () => {
       // Arrange: a journey waits while the popup's document is visible but
       // doesn't have focus.
       blurDocument();
+      nowInMicroseconds = 10000n;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         tabId: 1,
         text: url,
@@ -11990,6 +12124,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // document becomes visible and focused, and the next frame is presented.
       setVisibilityState('hidden');
       await microtasksFinished();
+      nowInMicroseconds = 25000n;
       setVisibilityState('visible');
       focusDocument();
       await microtasksFinished();
@@ -12000,6 +12135,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // with the first frame after the document is visible and has focus.
       assertEquals(1, presentationTimeRequests);
       assertDeepEquals([8000n], getRecordedLatencies());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+      assertDeepEquals([15000n], getRecordedWaits());
     });
 
     test('EndsJourneyOnReadyFrameWhenFocusComesBeforeSameState', async () => {
@@ -12022,6 +12159,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       await microtasksFinished();
 
       // Act: the same state arrives with the journey, and draws no frame.
+      noFramePending = true;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         tabId: 1,
         text: url,
@@ -12029,11 +12167,13 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
         latencyJourney: createLatencyJourney(1000n),
       }));
       await microtasksFinished();
-      resolvePresentationTime(null);
-      await microtasksFinished();
 
       // Assert: the journey ends with the frame that painted the caret.
       assertDeepEquals([5000n], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.RECORDED_WITH_READY_FRAME],
+          getRecordedOutcomes());
+      assertDeepEquals([0n], getRecordedWaits());
     });
 
     test('EndsJourneyOnReadyFrameWhenFocusComesBeforeFirstState', async () => {
@@ -12052,6 +12192,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       await microtasksFinished();
 
       // Act: the same state arrives with the journey, and draws no frame.
+      noFramePending = true;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         tabId: 1,
         text: url,
@@ -12059,12 +12200,14 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
         latencyJourney: createLatencyJourney(1000n),
       }));
       await microtasksFinished();
-      resolvePresentationTime(null);
-      await microtasksFinished();
 
       // Assert: the journey ends with the frame of the first state, which
       // painted the caret.
       assertDeepEquals([5000n], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.RECORDED_WITH_READY_FRAME],
+          getRecordedOutcomes());
+      assertDeepEquals([0n], getRecordedWaits());
     });
 
     test('DoesNotReuseReadyFrameOfAnotherTab', async () => {
@@ -12096,6 +12239,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
 
       // Assert: the journey doesn't end with the frame that showed tab 1.
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.FRAME_NOT_PRESENTED], getRecordedOutcomes());
     });
 
     test('DoesNotReuseReadyFrameAfterBlur', async () => {
@@ -12119,6 +12264,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       await microtasksFinished();
 
       // Act: the same state arrives with a journey, and draws no frame.
+      noFramePending = true;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         tabId: 1,
         text: url,
@@ -12126,12 +12272,13 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
         latencyJourney: createLatencyJourney(1000n),
       }));
       await microtasksFinished();
-      resolvePresentationTime(null);
-      await microtasksFinished();
 
       // Assert: the journey ends with the frame after the focus came back,
       // not with the one before the blur.
       assertDeepEquals([7000n], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.RECORDED_WITH_READY_FRAME],
+          getRecordedOutcomes());
     });
 
     test('DoesNotReuseReadyFrameAfterHide', async () => {
@@ -12155,6 +12302,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       await microtasksFinished();
 
       // Act: the same state arrives with a journey, and draws no frame.
+      noFramePending = true;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         tabId: 1,
         text: url,
@@ -12162,12 +12310,13 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
         latencyJourney: createLatencyJourney(1000n),
       }));
       await microtasksFinished();
-      resolvePresentationTime(null);
-      await microtasksFinished();
 
       // Assert: the journey ends with the frame after the show, not with the
       // one before the hide.
       assertDeepEquals([7000n], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.RECORDED_WITH_READY_FRAME],
+          getRecordedOutcomes());
     });
 
     test('EndsJourneyOnNextShowWhenHiddenBeforeItsFrame', async () => {
@@ -12188,6 +12337,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // Act: a changed state of the same tab arrives with a journey, then the
       // popup is hidden before that state's frame, and shown again. A hidden
       // page's request stays queued, so the show observes a new frame.
+      nowInMicroseconds = 10000n;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         tabId: 1,
         text: 'https://other.example/',
@@ -12198,6 +12348,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       setVisibilityState('hidden');
       await microtasksFinished();
       const requestsBeforeShow = presentationTimeRequests;
+      nowInMicroseconds = 25000n;
       setVisibilityState('visible');
       await microtasksFinished();
       resolveNextPresentationTime(5000n);
@@ -12210,6 +12361,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       assertEquals(0, countNotReadyDrops());
       assertEquals(requestsBeforeShow + 1, presentationTimeRequests);
       assertDeepEquals([8000n], getRecordedLatencies());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+      assertDeepEquals([15000n], getRecordedWaits());
     });
 
     test('EndsJourneyAfterRefocusWhenBlurredBeforeItsFrame', async () => {
@@ -12231,6 +12384,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // document loses focus before that state's frame. A frame presented while
       // blurred has no caret and must be ignored. Then the document gets focus
       // back and presents a frame.
+      nowInMicroseconds = 10000n;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         tabId: 1,
         text: 'https://other.example/',
@@ -12243,6 +12397,9 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       resolvePresentationTime(5000n);
       await microtasksFinished();
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals([], getRecordedOutcomes());
+      assertDeepEquals([], getRecordedWaits());
+      nowInMicroseconds = 30000n;
       focusDocument();
       await microtasksFinished();
       resolvePresentationTime(9000n);
@@ -12252,6 +12409,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // ends with the first frame after the focus came back.
       assertEquals(0, countNotReadyDrops());
       assertDeepEquals([8000n], getRecordedLatencies());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+      assertDeepEquals([20000n], getRecordedWaits());
     });
 
     test('DropsJourneyWhenInputBlurredBeforeItsFrame', async () => {
@@ -12276,6 +12435,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // Assert: the frame no longer shows the input focused.
       assertEquals(1, countNotReadyDrops());
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.FOCUS_WITHDRAWN], getRecordedOutcomes());
     });
 
     test('DropsJourneyWhenAnotherTabsStateArrivesBeforeItsFrame', async () => {
@@ -12302,6 +12463,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // Assert: the frame shows tab 2.
       assertEquals(1, countNotReadyDrops());
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.ANOTHER_TAB], getRecordedOutcomes());
     });
 
     test('KeepsJourneyWhenSameTabStateChangesBeforeItsFrame', async () => {
@@ -12329,6 +12492,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
 
       // Assert: the input is still ready, so the frame ends the journey.
       assertDeepEquals([5000n], getRecordedLatencies());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
     });
 
     test('EndsLaterJourneyOnEarlierJourneysFrame', async () => {
@@ -12352,14 +12516,13 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       const requestsBeforeSecondJourney = presentationTimeRequests;
 
       // Act: the same state arrives with another journey, and draws no frame.
+      noFramePending = true;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         tabId: 1,
         text: url,
         isFocused: true,
         latencyJourney: createLatencyJourney(2000n),
       }));
-      await microtasksFinished();
-      resolvePresentationTime(null);
       await microtasksFinished();
 
       // Assert: the first journey's frame became the ready frame, so the state
@@ -12368,6 +12531,12 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       assertEquals(0, countNotReadyDrops());
       assertEquals(1, requestsBeforeSecondJourney);
       assertDeepEquals([5000n, 4000n], getRecordedLatencies());
+      assertDeepEquals(
+          [
+            LatencyJourneyOutcome.RECORDED,
+            LatencyJourneyOutcome.RECORDED_WITH_READY_FRAME,
+          ],
+          getRecordedOutcomes());
     });
 
     test('DoesNotReuseReadyFrameAcrossTabSwitchWithUnknownTab', async () => {
@@ -12396,6 +12565,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       await microtasksFinished();
 
       // Act: the same state arrives with a journey, and draws no frame.
+      noFramePending = true;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         tabId: 0,
         text: 'https://other.example/',
@@ -12403,18 +12573,20 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
         latencyJourney: createLatencyJourney(1000n),
       }));
       await microtasksFinished();
-      resolvePresentationTime(null);
-      await microtasksFinished();
 
       // Assert: the journey ends with the frame after the tab switch, not with
       // the one that showed the other tab.
       assertDeepEquals([7000n], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.RECORDED_WITH_READY_FRAME],
+          getRecordedOutcomes());
     });
 
     test('EndsWaitingJourneyOnNextShowWhenHiddenBeforeItsFrame', async () => {
       // Arrange: a focused state arrives with a journey before the document
       // has focus, as at startup, so the journey waits.
       blurDocument();
+      nowInMicroseconds = 10000n;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         tabId: 1,
         text: url,
@@ -12425,10 +12597,13 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
 
       // Act: the document gets focus, which reports the journey with the next
       // frame, then the popup is hidden before that frame, and shown again.
+      nowInMicroseconds = 15000n;
       focusDocument();
       await microtasksFinished();
+      nowInMicroseconds = 20000n;
       setVisibilityState('hidden');
       await microtasksFinished();
+      nowInMicroseconds = 35000n;
       setVisibilityState('visible');
       await microtasksFinished();
       resolveNextPresentationTime(5000n);
@@ -12438,10 +12613,12 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
 
       // Assert: the hide didn't drop the journey. The show observed a new
       // ready frame, the stale queued frame is ignored, and the journey ends
-      // with the new frame.
+      // with the new frame and a single wait sample.
       assertEquals(0, countNotReadyDrops());
       assertEquals(2, presentationTimeRequests);
       assertDeepEquals([8000n], getRecordedLatencies());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+      assertDeepEquals([25000n], getRecordedWaits());
     });
 
     test('DropsJourneyWhenInputBlurredWhileHiddenBeforeItsFrame', async () => {
@@ -12472,6 +12649,9 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // dropping while hidden doesn't mark it as dropped while observing.
       assertEquals(0, countNotReadyDrops());
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.FOCUS_WITHDRAWN], getRecordedOutcomes());
+      assertDeepEquals([], getRecordedWaits());
     });
 
     test('DropsJourneyWhenUserInputStartsBeforeItsFrame', async () => {
@@ -12501,6 +12681,9 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // Assert: the frame shows the edit, so the journey is dropped.
       assertEquals(1, countNotReadyDrops());
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.USER_INPUT_STARTED], getRecordedOutcomes());
+      assertDeepEquals([], getRecordedWaits());
     });
 
     test('RecordsOnlyNewerJourneyWhenReplacedBeforeItsFrame', async () => {
@@ -12529,6 +12712,13 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // Assert: the first journey is dropped and only the newer one records.
       assertEquals(1, countNotReadyDrops());
       assertDeepEquals([4000n], getRecordedLatencies());
+      assertDeepEquals(
+          [
+            LatencyJourneyOutcome.REPLACED_BY_NEWER_JOURNEY,
+            LatencyJourneyOutcome.RECORDED,
+          ],
+          getRecordedOutcomes());
+      assertDeepEquals([0n], getRecordedWaits());
     });
 
     test(
@@ -12536,6 +12726,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
         async () => {
           // Arrange: a focused state arrives with a journey while visible and
           // focused.
+          nowInMicroseconds = 10000n;
           callbackRouter.setInputState(createDefaultOmniboxInputState({
             tabId: 1,
             text: url,
@@ -12546,6 +12737,7 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
 
           // Act: the popup is hidden and shown again in the same task before
           // its first frame resolves, then the stale and new frames settle.
+          nowInMicroseconds = 15000n;
           setVisibilityState('hidden');
           setVisibilityState('visible');
           await microtasksFinished();
@@ -12559,6 +12751,9 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
           assertEquals(0, countNotReadyDrops());
           assertEquals(2, presentationTimeRequests);
           assertDeepEquals([8000n], getRecordedLatencies());
+          assertDeepEquals(
+              [LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+          assertDeepEquals([5000n], getRecordedWaits());
         });
 
     test('DropsJourneyWhenRefinedTabChangesBeforeItsFrame', async () => {
@@ -12594,11 +12789,15 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // Assert: the refined tab ID (1) is enforced, so tab 2 drops the journey.
       assertEquals(1, countNotReadyDrops());
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.ANOTHER_TAB], getRecordedOutcomes());
+      assertDeepEquals([], getRecordedWaits());
     });
 
     test('KeepsJourneyWhenUnknownTabRefinedBeforeItsFrame', async () => {
       // Arrange: a focused state with an unknown tab ID (0) arrives with a
       // journey while visible and focused.
+      nowInMicroseconds = 10000n;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         tabId: 0,
         text: url,
@@ -12607,8 +12806,10 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       }));
       await microtasksFinished();
 
-      // Act: a state refines the unknown tab ID to 1 without switching tabs,
-      // then the original frame is presented.
+      // Act: a state refines the unknown tab ID to 1 without switching tabs or
+      // requesting a new frame, then the original frame is presented.
+      nowInMicroseconds = 15000n;
+      noFramePending = true;
       callbackRouter.setInputState(createDefaultOmniboxInputState({
         tabId: 1,
         text: url,
@@ -12619,10 +12820,13 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       resolveNextPresentationTime(6000n);
       await microtasksFinished();
 
-      // Assert: refining the tab ID in place keeps the in-flight caret frame.
+      // Assert: refining the tab ID in place keeps the in-flight caret frame
+      // and records 0 wait.
       assertEquals(1, presentationTimeRequests);
       assertEquals(0, countNotReadyDrops());
       assertDeepEquals([5000n], getRecordedLatencies());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+      assertDeepEquals([0n], getRecordedWaits());
     });
 
     test('DoesNotReRecordFinishedJourneyAfterHideAndShow', async () => {
@@ -12650,11 +12854,114 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // Assert: the finished journey was cleared and isn't recorded again.
       assertEquals(0, countNotReadyDrops());
       assertDeepEquals([5000n], getRecordedLatencies());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+      assertDeepEquals([0n], getRecordedWaits());
+    });
+
+    test('RecordsSingleWaitForReadyAcrossHideAndBlur', async () => {
+      // Arrange: a journey arrives while hidden and blurred, mirroring macOS
+      // startup before the popup becomes visible and focused.
+      setVisibilityState('hidden');
+      blurDocument();
+      nowInMicroseconds = 10000n;
+      callbackRouter.setInputState(createDefaultOmniboxInputState({
+        tabId: 1,
+        text: url,
+        isFocused: true,
+        latencyJourney: createLatencyJourney(1000n),
+      }));
+      await microtasksFinished();
+
+      // Act: the popup becomes visible and focused, briefly hides and shows,
+      // then blurs and refocuses before the final frame is presented.
+      nowInMicroseconds = 17000n;
+      setVisibilityState('visible');
+      focusDocument();
+      await microtasksFinished();
+      nowInMicroseconds = 24000n;
+      setVisibilityState('hidden');
+      await microtasksFinished();
+      nowInMicroseconds = 25000n;
+      setVisibilityState('visible');
+      await microtasksFinished();
+      nowInMicroseconds = 180000n;
+      blurDocument();
+      await microtasksFinished();
+      nowInMicroseconds = 210000n;
+      focusDocument();
+      await microtasksFinished();
+      resolveNextPresentationTime(50000n);
+      await microtasksFinished();
+      resolveNextPresentationTime(100000n);
+      await microtasksFinished();
+      resolveNextPresentationTime(330000n);
+      await microtasksFinished();
+
+      // Assert: WaitForReady is recorded once, covering the bounces until the
+      // final ready state.
+      assertEquals(0, countNotReadyDrops());
+      assertEquals(3, presentationTimeRequests);
+      assertDeepEquals([329000n], getRecordedLatencies());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+      assertDeepEquals([200000n], getRecordedWaits());
+    });
+
+    test('DropsJourneyWhenKeywordModeEnteredBeforeItsFrame', async () => {
+      // Arrange: the default search engine has a keyword.
+      testProxy.page.setAvailableKeywordModels(
+          [{
+            type: KeywordType.kChip,
+            keyword: 'google.com',
+            displayText: 'Search Google',
+            iconPath: '',
+            placeholder: 'Search Google',
+          }],
+          'google.com');
+      await microtasksFinished();
+
+      // Act: the first focused state arrives with a journey, then the keyword
+      // mode shortcut is used before that state's frame.
+      callbackRouter.setInputState(createDefaultOmniboxInputState({
+        text: '',
+        isFocused: true,
+        latencyJourney: createLatencyJourney(1000n),
+      }));
+      await microtasksFinished();
+      callbackRouter.focusSearchWithDefaultSearchEngineKeywordMode();
+      await microtasksFinished();
+      resolvePresentationTime(6000n);
+      await microtasksFinished();
+
+      // Assert: the frame shows keyword mode, so the journey is dropped.
+      assertEquals('google.com', searchbox.inputKeywordModel?.keyword);
+      assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.KEYWORD_MODE_ENTERED], getRecordedOutcomes());
+    });
+
+    test('DropsJourneyWhenPopupClearedBeforeItsFrame', async () => {
+      // Arrange: nothing beyond `setup()`.
+
+      // Act: the first focused state arrives with a journey, then the popup is
+      // cleared before that state's frame.
+      callbackRouter.setInputState(createDefaultOmniboxInputState({
+        tabId: 1,
+        text: url,
+        isFocused: true,
+        latencyJourney: createLatencyJourney(1000n),
+      }));
+      await microtasksFinished();
+      await callbackRouter.clearPopup();
+      resolvePresentationTime(6000n);
+      await microtasksFinished();
+
+      // Assert.
+      assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.POPUP_CLEARED], getRecordedOutcomes());
     });
 
     test('DoesNotObserveFrameForUnfocusedJourney', async () => {
-      // Arrange: nothing beyond `setup()`.
-
       // Act: a state whose input isn't focused arrives with a journey while the
       // document is visible and has focus, followed by a focused state of the
       // same tab without a journey.
@@ -12675,12 +12982,51 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       resolvePresentationTime(6000n);
       await microtasksFinished();
 
-      // Assert: an unfocused journey is ignored rather than observed or stored
-      // for a later focused state.
+      // Assert: an unfocused journey is dropped as FOCUS_WITHDRAWN rather than
+      // observed or stored for a later focused state.
       assertEquals(1, presentationTimeRequests);
       assertEquals(0, countNotReadyDrops());
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.FOCUS_WITHDRAWN], getRecordedOutcomes());
+      assertDeepEquals([], getRecordedWaits());
     });
+
+    test(
+        'DropsJourneyAsFocusWithdrawnWhenUnfocusedStateHasJourney',
+        async () => {
+          // Arrange: a focused state starts a pending journey while hidden.
+          setVisibilityState('hidden');
+          callbackRouter.setInputState(createDefaultOmniboxInputState({
+            tabId: 1,
+            text: url,
+            isFocused: true,
+            latencyJourney: createLatencyJourney(1000n),
+          }));
+          await microtasksFinished();
+
+          // Act: an unfocused state carrying a journey arrives.
+          callbackRouter.setInputState(createDefaultOmniboxInputState({
+            tabId: 1,
+            text: url,
+            isFocused: false,
+            latencyJourney: createLatencyJourney(2000n),
+          }));
+          await microtasksFinished();
+
+          // Assert: the pending journey is dropped as FOCUS_WITHDRAWN (not
+          // REPLACED_BY_NEWER_JOURNEY), and the incoming unfocused journey is
+          // dropped as FOCUS_WITHDRAWN too.
+          assertEquals(0, presentationTimeRequests);
+          assertDeepEquals([], getRecordedLatencies());
+          assertDeepEquals(
+              [
+                LatencyJourneyOutcome.FOCUS_WITHDRAWN,
+                LatencyJourneyOutcome.FOCUS_WITHDRAWN,
+              ],
+              getRecordedOutcomes());
+          assertDeepEquals([], getRecordedWaits());
+        });
 
     test('IgnoresStaleReadyFrameFallbackAfterHideAndShow', async () => {
       // Arrange: the document gets focus while it shows tab 1's focused input,
@@ -12723,6 +13069,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       assertEquals(0, countNotReadyDrops());
       assertEquals(3, presentationTimeRequests);
       assertDeepEquals([8000n], getRecordedLatencies());
+      assertDeepEquals([LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+      assertDeepEquals([0n], getRecordedWaits());
     });
 
     test(
@@ -12767,6 +13115,9 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
           assertEquals(2, presentationTimeRequests);
           assertEquals(0, countNotReadyDrops());
           assertDeepEquals([8000n], getRecordedLatencies());
+          assertDeepEquals(
+              [LatencyJourneyOutcome.RECORDED], getRecordedOutcomes());
+          assertDeepEquals([0n], getRecordedWaits());
         });
 
     test('RecordsOnlyNewerJourneyWhenStateReplacedWhileHidden', async () => {
@@ -12799,6 +13150,12 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // Assert.
       assertEquals(1, presentationTimeRequests);
       assertDeepEquals([3000n], getRecordedLatencies());
+      assertDeepEquals(
+          [
+            LatencyJourneyOutcome.REPLACED_BY_NEWER_JOURNEY,
+            LatencyJourneyOutcome.RECORDED,
+          ],
+          getRecordedOutcomes());
     });
 
     test('DropsDeferredJourneyWhenBlurredWhileHidden', async () => {
@@ -12825,6 +13182,9 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       assertEquals(0, countNotReadyDrops());
       assertEquals(0, presentationTimeRequests);
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.FOCUS_WITHDRAWN], getRecordedOutcomes());
+      assertDeepEquals([], getRecordedWaits());
     });
 
     test('DropsDeferredJourneyWhenUnfocusedStateArrives', async () => {
@@ -12850,6 +13210,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // Assert.
       assertEquals(0, presentationTimeRequests);
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.FOCUS_WITHDRAWN], getRecordedOutcomes());
     });
 
     test('ClearPopupDropsDeferredJourney', async () => {
@@ -12871,6 +13233,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // doesn't show its state.
       assertEquals(0, presentationTimeRequests);
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.POPUP_CLEARED], getRecordedOutcomes());
     });
 
     test('KeepsDeferredJourneyWhenFocusRefinedWhileHidden', async () => {
@@ -12957,6 +13321,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // show only asks for the ready frame, which no journey ends with.
       assertEquals(1, presentationTimeRequests);
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.ANOTHER_TAB], getRecordedOutcomes());
     });
 
     test('DropsDeferredJourneyOnAnotherTabsStateWhileHidden', async () => {
@@ -12989,6 +13355,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // show only asks for the ready frame, which no journey ends with.
       assertEquals(1, presentationTimeRequests);
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.ANOTHER_TAB], getRecordedOutcomes());
     });
 
     test('DropsDeferredJourneyWhenUserInputStartsWhileHidden', async () => {
@@ -13019,6 +13387,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       // show only asks for the ready frame, which no journey ends with.
       assertEquals(1, presentationTimeRequests);
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.USER_INPUT_STARTED], getRecordedOutcomes());
     });
 
     test('KeywordModeShortcutDropsDeferredJourney', async () => {
@@ -13053,6 +13423,8 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
       assertEquals('google.com', searchbox.inputKeywordModel?.keyword);
       assertEquals(0, presentationTimeRequests);
       assertDeepEquals([], getRecordedLatencies());
+      assertDeepEquals(
+          [LatencyJourneyOutcome.KEYWORD_MODE_ENTERED], getRecordedOutcomes());
     });
 
     test('RequestsPresentationTimeAfterLitRender', async () => {

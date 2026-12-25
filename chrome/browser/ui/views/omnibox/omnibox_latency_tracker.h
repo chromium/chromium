@@ -49,8 +49,9 @@ class WebContents;
 //   kAwaitingFullWebUIHandoff
 //     -> kEnded                     the handoff shows the Full WebUI omnibox
 //                                   focused for the NTP
-//     -> kDropped                   held_focus_lost, no_focus_handoff,
-//                                   not_ntp, startup_interrupted
+//     -> kDropped                   held_focus_lost, no_focus_handoff (both
+//                                   record an outcome), not_ntp,
+//                                   startup_interrupted
 //
 // `kNotMeasured`, `kEnded` and `kDropped` are terminal.
 class OmniboxLatencyTracker {
@@ -90,6 +91,51 @@ class OmniboxLatencyTracker {
     const char* histogram_name = nullptr;
     base::TimeTicks start_time;
   };
+
+  // How a journey ended once it started: recorded, or why it was dropped.
+  // Recorded in `<histogram_name>.Outcome`, as in
+  // Omnibox.Latency.ActivationToReady.Views.Outcome. The UI records most
+  // values, and the tracker records `kHeldFocusLost` and `kNoFocusHandoff` for
+  // Full WebUI journeys that it drops while the Views omnibox holds the focus.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(OmniboxLatencyJourneyOutcome)
+  enum class JourneyOutcome {
+    kRecorded = 0,
+    // The frame was presented before the journey started.
+    kEndedBeforeStart = 1,
+    // The omnibox was blurred before the frame, or the browser sent a state
+    // with the Full WebUI omnibox blurred.
+    kFocusWithdrawn = 2,
+    // Only recorded by the Full WebUI omnibox's popup page.
+    kFrameNotPresented = 3,
+    kAnotherTab = 4,
+    kReplacedByNewerJourney = 5,
+    kUserInputStarted = 6,
+    kKeywordModeEntered = 7,
+    kPopupCleared = 8,
+    // Views only: the window's compositor was hidden before the frame.
+    kCompositorHidden = 9,
+    // The omnibox had no compositor to wait on.
+    kNoCompositor = 10,
+    // The window wasn't shown, or was closed, when the frame was presented.
+    kWindowNotShown = 11,
+    // Only recorded by the Full WebUI omnibox's popup page: recorded with the
+    // ready frame, the first frame that showed the input ready, since the
+    // journey's own state drew no new frame.
+    kRecordedWithReadyFrame = 12,
+    // Full WebUI only, recorded by the tracker while the Views omnibox holds
+    // the focus for the Full WebUI omnibox.
+    kHeldFocusLost = 13,
+    kNoFocusHandoff = 14,
+    // Only recorded by the Full WebUI omnibox's popup page:
+    // `chrome.requestPresentationTime()` resolved null right away, since the
+    // task requested no frame.
+    kNoFrameRequested = 15,
+    kMaxValue = kNoFrameRequested,
+  };
+  // LINT.ThenChange(//chrome/browser/resources/omnibox_popup/full/latency_journey_recorder.ts:LatencyJourneyOutcome,
+  // //tools/metrics/histograms/metadata/omnibox/enums.xml:OmniboxLatencyJourneyOutcome)
 
   explicit OmniboxLatencyTracker(BrowserWindowInterface& browser);
   OmniboxLatencyTracker(const OmniboxLatencyTracker&) = delete;
@@ -154,9 +200,14 @@ class OmniboxLatencyTracker {
   // `MetricsReporter::OnUmaReportLongTimeSpan()` records the Full WebUI
   // omnibox's journeys: with the same buckets, and with a trace slice named
   // after the histogram. Like it, drops spans with a null start or that end
-  // before they start.
+  // before they start, but records the `kEndedBeforeStart` outcome for the
+  // latter. Records the `kRecorded` outcome otherwise.
   // TODO(b/578627841): Share one implementation with `MetricsReporter`.
   static void RecordJourney(const EndingJourney& journey, base::TimeTicks end);
+
+  // Records how `journey` ended, in `<histogram_name>.Outcome`.
+  static void RecordJourneyOutcome(const EndingJourney& journey,
+                                   JourneyOutcome outcome);
 
   State GetStateForTesting() const { return state_; }
   // Returns why the journey was dropped, e.g. "not_auto_focused", or null if it
@@ -198,6 +249,11 @@ class OmniboxLatencyTracker {
   // Whether `contents` is the window's active tab.
   bool IsActiveTab(const content::WebContents* contents);
   bool HasApplicationStart() const;
+
+  // Drops the journey that the Views omnibox holds for the Full WebUI omnibox
+  // with `reason`. It started at that focus, so `outcome` is recorded in
+  // Omnibox.Latency.ActivationToReady.FullWebUI.Outcome.
+  void DropHeldJourney(const char* reason, JourneyOutcome outcome);
 
   // Moves to `state`, which must be one of the transitions above, and
   // traces it. `reason` says why the journey is dropped, and must be set if and

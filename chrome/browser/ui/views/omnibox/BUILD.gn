@@ -514,6 +514,7 @@ if (!is_chromeos_device) {
       "//components/content_settings/core/browser",
       "//components/content_settings/core/common",
       "//components/keyed_service/content",
+      "//components/metrics:content",
       "//components/omnibox/browser",
       "//components/omnibox/browser:test_support",
       "//components/permissions",

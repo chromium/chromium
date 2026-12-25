@@ -421,6 +421,7 @@ TEST_F(OmniboxLatencyTrackerTest, HandoffToFullWebUIEndsActivationToReady) {
 
 TEST_F(OmniboxLatencyTrackerTest, HandoffWithoutOmniboxFocusDropsJourney) {
   // Arrange: the Views omnibox holds the focus for the Full WebUI omnibox.
+  base::HistogramTester histograms;
   ShowStartupWindow();
   OmniboxLatencyTracker::OnFocusHeldForFullWebUI(&window_, ntp_.get());
 
@@ -431,10 +432,14 @@ TEST_F(OmniboxLatencyTrackerTest, HandoffWithoutOmniboxFocusDropsJourney) {
   // Assert
   EXPECT_EQ(state(), State::kDropped);
   EXPECT_STREQ(drop_reason(), "no_focus_handoff");
+  histograms.ExpectUniqueSample(
+      base::StrCat({kFullWebUIActivationToReady, ".Outcome"}),
+      OmniboxLatencyTracker::JourneyOutcome::kNoFocusHandoff, 1);
 }
 
 TEST_F(OmniboxLatencyTrackerTest, HeldFocusLostDropsJourney) {
   // Arrange: the Views omnibox holds the restored focus for the handoff.
+  base::HistogramTester histograms;
   ShowStartupWindow();
   OmniboxLatencyTracker::OnFocusHeldForFullWebUI(&window_, ntp_.get());
   OmniboxLatencyTracker::OnFocusRestoreEnded(&window_);
@@ -447,6 +452,9 @@ TEST_F(OmniboxLatencyTrackerTest, HeldFocusLostDropsJourney) {
   // Assert: the journey was dropped when the focus was lost.
   EXPECT_EQ(state(), State::kDropped);
   EXPECT_STREQ(drop_reason(), "held_focus_lost");
+  histograms.ExpectUniqueSample(
+      base::StrCat({kFullWebUIActivationToReady, ".Outcome"}),
+      OmniboxLatencyTracker::JourneyOutcome::kHeldFocusLost, 1);
 }
 
 TEST_F(OmniboxLatencyTrackerTest, ReadyBeforeActivationKeepsJourney) {
@@ -910,12 +918,14 @@ std::vector<Step> AllSteps() {
   return steps;
 }
 
-// A step that changes the state, and why it drops the journey, if it does.
+// A step that changes the state, why it drops the journey, if it does, and the
+// outcome it records, if any.
 struct Transition {
   State from;
   Step step;
   State to;
   const char* drop_reason = nullptr;
+  std::optional<OmniboxLatencyTracker::JourneyOutcome> outcome;
 };
 
 class OmniboxLatencyTrackerTransitionTest : public OmniboxLatencyTrackerTest {
@@ -1076,11 +1086,13 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
       // The held focus is gone before the handoff, so a later focus would be
       // the user's.
       {State::kAwaitingFullWebUIHandoff, HeldFocusLost(), State::kDropped,
-       "held_focus_lost"},
+       "held_focus_lost",
+       OmniboxLatencyTracker::JourneyOutcome::kHeldFocusLost},
       // Readiness comes after any handoff, so the handoff didn't show the Full
       // WebUI omnibox focused.
       {State::kAwaitingFullWebUIHandoff, FullWebUIOmniboxReady(),
-       State::kDropped, "no_focus_handoff"},
+       State::kDropped, "no_focus_handoff",
+       OmniboxLatencyTracker::JourneyOutcome::kNoFocusHandoff},
       // ActivationToReady only covers startups to the NTP.
       {State::kAwaitingFullWebUIHandoff, FocusHeldForFullWebUI(Tab::kPage),
        State::kDropped, "not_ntp"},
@@ -1118,6 +1130,8 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
           transition ? transition->drop_reason
                      : window->tracker().GetLastDropReasonForTesting();
 
+      base::HistogramTester histograms;
+
       // Act
       const std::optional<EndingJourney> journey = Apply(*window, step);
 
@@ -1126,6 +1140,16 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
           << ToString(window->tracker().GetStateForTesting());
       EXPECT_STREQ(window->tracker().GetLastDropReasonForTesting(),
                    expected_drop_reason);
+      const std::string full_webui_outcome =
+          base::StrCat({kFullWebUIActivationToReady, ".Outcome"});
+      if (transition && transition->outcome) {
+        histograms.ExpectUniqueSample(full_webui_outcome, *transition->outcome,
+                                      1);
+      } else {
+        histograms.ExpectTotalCount(full_webui_outcome, 0);
+      }
+      histograms.ExpectTotalCount(
+          base::StrCat({kViewsActivationToReady, ".Outcome"}), 0);
       EXPECT_EQ(journey.has_value(),
                 from != State::kEnded && expected_state == State::kEnded);
       if (journey) {
@@ -1163,6 +1187,9 @@ TEST_F(OmniboxLatencyTrackerTest, RecordJourneyRecordsTimeUntilEnd) {
   EXPECT_TRUE(histogram->HasConstructionArguments(
       /*expected_minimum=*/1, /*expected_maximum=*/3'600'000,
       /*expected_bucket_count=*/100));
+  histograms.ExpectUniqueSample(
+      base::StrCat({kViewsActivationToReady, ".Outcome"}),
+      OmniboxLatencyTracker::JourneyOutcome::kRecorded, 1);
 }
 
 TEST_F(OmniboxLatencyTrackerTest, RecordJourneyRecordsZeroDuration) {
@@ -1196,8 +1223,12 @@ TEST_F(OmniboxLatencyTrackerTest, RecordJourneyDropsInvalidSpans) {
                     .start_time = base::TimeTicks()},
       now);
 
-  // Assert
+  // Assert: only the span that ends before it starts records an outcome, which
+  // `MetricsReporter` would drop without a trace.
   histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+  histograms.ExpectUniqueSample(
+      base::StrCat({kViewsActivationToReady, ".Outcome"}),
+      OmniboxLatencyTracker::JourneyOutcome::kEndedBeforeStart, 1);
 }
 
 #if defined(TEST_TRACE_PROCESSOR_ENABLED)

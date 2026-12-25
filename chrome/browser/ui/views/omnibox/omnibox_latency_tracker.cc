@@ -10,6 +10,7 @@
 #include "base/check_op.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
+#include "base/strings/strcat.h"
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/trace_id_helper.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -200,11 +201,17 @@ OmniboxLatencyTracker::OnOmniboxFocused(BrowserWindowInterface* browser,
 void OmniboxLatencyTracker::RecordJourney(const EndingJourney& journey,
                                           base::TimeTicks end) {
   CHECK(journey.histogram_name);
-  if (journey.start_time.is_null() || end < journey.start_time) {
+  if (journey.start_time.is_null()) {
+    return;
+  }
+  // Only possible if the clocks of the processes involved disagree.
+  if (end < journey.start_time) {
+    RecordJourneyOutcome(journey, JourneyOutcome::kEndedBeforeStart);
     return;
   }
   const base::TimeDelta time = end - journey.start_time;
   base::UmaHistogramLongTimes100(journey.histogram_name, time);
+  RecordJourneyOutcome(journey, JourneyOutcome::kRecorded);
 
   // Each journey gets its own track, named after the histogram, so that
   // overlapping journeys can't mis-nest.
@@ -215,6 +222,13 @@ void OmniboxLatencyTracker::RecordJourney(const EndingJourney& journey,
                     track, journey.start_time, "latency_ms",
                     time.InMillisecondsF());
   TRACE_EVENT_END("ui", track, end);
+}
+
+void OmniboxLatencyTracker::RecordJourneyOutcome(const EndingJourney& journey,
+                                                 JourneyOutcome outcome) {
+  CHECK(journey.histogram_name);
+  base::UmaHistogramEnumeration(
+      base::StrCat({journey.histogram_name, ".Outcome"}), outcome);
 }
 
 void OmniboxLatencyTracker::SetHasApplicationStartForTesting(
@@ -301,7 +315,7 @@ void OmniboxLatencyTracker::OnHeldFocusLost() {
   // so a later focus would be the user's. The Views omnibox drops its journey
   // the same way when it's blurred before its frame.
   if (state_ == State::kAwaitingFullWebUIHandoff) {
-    TransitionTo(State::kDropped, "held_focus_lost");
+    DropHeldJourney("held_focus_lost", JourneyOutcome::kHeldFocusLost);
   }
 }
 
@@ -312,7 +326,7 @@ void OmniboxLatencyTracker::OnFullWebUIOmniboxReady() {
   // Before the window's first activation, the journey keeps waiting: the focus
   // restore will focus the ready Full WebUI omnibox directly.
   if (state_ == State::kAwaitingFullWebUIHandoff) {
-    TransitionTo(State::kDropped, "no_focus_handoff");
+    DropHeldJourney("no_focus_handoff", JourneyOutcome::kNoFocusHandoff);
   }
 }
 
@@ -394,6 +408,14 @@ bool OmniboxLatencyTracker::HasApplicationStart() const {
   return !startup_metric_utils::GetBrowser()
               .GetApplicationStartTicksForStartup()
               .is_null();
+}
+
+void OmniboxLatencyTracker::DropHeldJourney(const char* reason,
+                                            JourneyOutcome outcome) {
+  TransitionTo(State::kDropped, reason);
+  RecordJourneyOutcome({.histogram_name = GetHistogramName(Ui::kFullWebUI),
+                        .start_time = start_time_},
+                       outcome);
 }
 
 void OmniboxLatencyTracker::TransitionTo(State state, const char* reason) {

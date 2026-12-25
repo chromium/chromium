@@ -1934,10 +1934,11 @@ void OmniboxViewViews::OnBlur() {
   // The frame that a pending latency journey ends on would no longer show the
   // omnibox focused. Deactivating, minimizing or hiding the window all blur
   // it, and its compositor may not present again until the window is shown.
-  if (latency_journey_weak_factory_.HasWeakPtrs()) {
+  if (pending_latency_journey_) {
     TRACE_EVENT_INSTANT("omnibox", "OmniboxViewViews::LatencyJourneyDiscarded",
                         "reason", "omnibox_blurred");
-    latency_journey_weak_factory_.InvalidateWeakPtrs();
+    DropPendingLatencyJourney(
+        OmniboxLatencyTracker::JourneyOutcome::kFocusWithdrawn);
   }
   views::Textfield::OnBlur();
   is_user_initiated_focus_ = false;
@@ -2133,6 +2134,8 @@ void OmniboxViewViews::RecordLatencyJourneyOnNextPresentation(
     TRACE_EVENT_INSTANT("omnibox", "OmniboxViewViews::LatencyJourneyDiscarded",
                         "histogram", journey.histogram_name, "reason",
                         "no_compositor");
+    OmniboxLatencyTracker::RecordJourneyOutcome(
+        journey, OmniboxLatencyTracker::JourneyOutcome::kNoCompositor);
     return;
   }
   // A hidden compositor produces no frames until it's shown again, which can be
@@ -2142,8 +2145,11 @@ void OmniboxViewViews::RecordLatencyJourneyOnNextPresentation(
     TRACE_EVENT_INSTANT("omnibox", "OmniboxViewViews::LatencyJourneyDiscarded",
                         "histogram", journey.histogram_name, "reason",
                         "compositor_hidden");
+    OmniboxLatencyTracker::RecordJourneyOutcome(
+        journey, OmniboxLatencyTracker::JourneyOutcome::kCompositorHidden);
     return;
   }
+  pending_latency_journey_ = journey;
   // Make sure that a frame is produced even if nothing visibly changed.
   SchedulePaint();
   compositor->RequestSuccessfulPresentationTimeForNextFrame(
@@ -2154,6 +2160,7 @@ void OmniboxViewViews::RecordLatencyJourneyOnNextPresentation(
 void OmniboxViewViews::OnLatencyJourneyFramePresented(
     const OmniboxLatencyTracker::EndingJourney& journey,
     const viz::FrameTimingDetails& frame_timing_details) {
+  pending_latency_journey_.reset();
   // The window can stop being shown without blurring the omnibox first, e.g.
   // when it's closed.
   const views::Widget* const widget = GetWidget();
@@ -2162,10 +2169,20 @@ void OmniboxViewViews::OnLatencyJourneyFramePresented(
     TRACE_EVENT_INSTANT("omnibox", "OmniboxViewViews::LatencyJourneyDiscarded",
                         "histogram", journey.histogram_name, "reason",
                         "window_not_shown");
+    OmniboxLatencyTracker::RecordJourneyOutcome(
+        journey, OmniboxLatencyTracker::JourneyOutcome::kWindowNotShown);
     return;
   }
   OmniboxLatencyTracker::RecordJourney(
       journey, frame_timing_details.presentation_feedback.timestamp);
+}
+
+void OmniboxViewViews::DropPendingLatencyJourney(
+    OmniboxLatencyTracker::JourneyOutcome outcome) {
+  OmniboxLatencyTracker::RecordJourneyOutcome(*pending_latency_journey_,
+                                              outcome);
+  pending_latency_journey_.reset();
+  latency_journey_weak_factory_.InvalidateWeakPtrs();
 }
 
 bool OmniboxViewViews::SupportsEmoji() const {
@@ -2746,10 +2763,11 @@ void OmniboxViewViews::OnCompositorVisibilityChanged(ui::Compositor* compositor,
   // macOS when the window's Space stops being visible. The frame that a pending
   // latency journey waits for would only come once the compositor is shown
   // again.
-  if (!visible && latency_journey_weak_factory_.HasWeakPtrs()) {
+  if (!visible && pending_latency_journey_) {
     TRACE_EVENT_INSTANT("omnibox", "OmniboxViewViews::LatencyJourneyDiscarded",
                         "reason", "compositor_hidden");
-    latency_journey_weak_factory_.InvalidateWeakPtrs();
+    DropPendingLatencyJourney(
+        OmniboxLatencyTracker::JourneyOutcome::kCompositorHidden);
   }
 }
 

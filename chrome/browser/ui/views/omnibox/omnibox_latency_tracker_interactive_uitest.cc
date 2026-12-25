@@ -51,6 +51,7 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/viz/common/frame_timing_details.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
@@ -77,6 +78,8 @@ constexpr char kFullWebUIActivationToReady[] =
     "Omnibox.Latency.ActivationToReady.FullWebUI";
 constexpr char kViewsActivationToReady[] =
     "Omnibox.Latency.ActivationToReady.Views";
+constexpr char kFullWebUIActivationToReadyOutcome[] =
+    "Omnibox.Latency.ActivationToReady.FullWebUI.Outcome";
 
 LocationBarView* GetLocationBarView(BrowserWindowInterface* browser) {
   return BrowserView::GetBrowserViewForBrowser(browser)->GetLocationBarView();
@@ -97,14 +100,6 @@ std::string DescribeLatencyState(BrowserWindowInterface* browser) {
                        ", window active: ", browser->IsActive() ? "yes" : "no",
                        ", popup open: ", popup_open ? "yes" : "no"});
 }
-
-// The trace marks that `LatencyJourneyRecorder` makes when it drops a
-// journey: the compositor didn't present its frame, or the input stopped
-// being ready before it.
-constexpr char kNotPresentedMark[] =
-    "LatencyJourneyRecorder::reportWhenPresented_:NotPresented";
-constexpr char kNotReadyMark[] =
-    "LatencyJourneyRecorder::reportWhenPresented_:NotReady";
 
 // Returns `browser`'s Full WebUI omnibox popup page, if it has one.
 content::WebContents* GetPopupPage(BrowserWindowInterface* browser) {
@@ -157,51 +152,47 @@ std::string DescribePopupPage(BrowserWindowInterface* browser) {
   return result.is_ok() ? result.ExtractString() : result.ExtractError();
 }
 
-// Returns how many journeys `browser`'s Full WebUI omnibox popup page
-// dropped.
-int CountDroppedJourneys(BrowserWindowInterface* browser) {
-  content::WebContents* page = GetPopupPage(browser);
-  if (!page) {
-    return 0;
-  }
-  const content::EvalJsResult result = content::EvalJs(
-      page, content::JsReplace("performance.getEntriesByName($1).length + "
-                               "performance.getEntriesByName($2).length",
-                               kNotPresentedMark, kNotReadyMark));
-  return result.is_ok() ? result.ExtractInt() : 0;
+// Merges the child processes' histograms into this process's, since the
+// popup page records its journeys' outcomes in its renderer.
+void MergeChildHistograms() {
+  content::FetchHistogramsFromChildProcesses();
+  metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
 }
 
-// Forgets the journeys that `browser`'s Full WebUI omnibox popup page dropped
-// so far, so that `CountDroppedJourneys()` only counts later ones.
-void ForgetDroppedJourneys(BrowserWindowInterface* browser) {
-  if (content::WebContents* page = GetPopupPage(browser)) {
-    ASSERT_TRUE(content::ExecJs(
-        page, content::JsReplace(
-                  "performance.clearMarks($1); performance.clearMarks($2)",
-                  kNotPresentedMark, kNotReadyMark)));
-  }
-}
-
-// Waits until process-wide `histogram` has a sample, or `browser`'s Full WebUI
-// omnibox popup page dropped the journey, e.g. because the compositor didn't
-// present its frame, which happens now and then on the bots for the first
-// frames after the popup opens. Sets `*recorded`, if not null, to whether
-// there's a sample. Logs `browser`'s latency state and its popup page's if
-// neither happens.
+// Waits until the journey of process-wide `histogram` recorded how it ended,
+// in `<histogram>.Outcome`, and if it was recorded, until `histogram` has the
+// sample, which the browser records. The page drops the journey e.g. if the
+// compositor doesn't present its frame, which happens now and then on the bots
+// for the first frames after the popup opens. Sets `*recorded`, if not null,
+// to whether the journey was recorded. Logs `browser`'s latency state and its
+// popup page's if neither happens.
 void WaitForJourneyToEnd(const base::HistogramTester& histograms,
                          const std::string& histogram,
                          BrowserWindowInterface* browser,
                          bool* recorded = nullptr) {
-  // `base::test::RunUntil()` can't run script in the page, so poll.
+  using Outcome = OmniboxLatencyTracker::JourneyOutcome;
+  const std::string outcome_histogram = base::StrCat({histogram, ".Outcome"});
+  // Page outcomes come from the popup page's renderer, so poll.
   const base::TimeTicks deadline =
       base::TimeTicks::Now() + TestTimeouts::action_max_timeout();
   while (true) {
+    MergeChildHistograms();
+    const bool ended =
+        histograms.GetHistogramSamplesSinceCreation(outcome_histogram)
+            ->TotalCount() > 0;
+    const bool page_recorded =
+        histograms.GetBucketCount(outcome_histogram,
+                                  static_cast<int>(Outcome::kRecorded)) +
+            histograms.GetBucketCount(
+                outcome_histogram,
+                static_cast<int>(Outcome::kRecordedWithReadyFrame)) >
+        0;
     const bool has_sample =
         histograms.GetHistogramSamplesSinceCreation(histogram)->TotalCount() >
         0;
-    if (has_sample || CountDroppedJourneys(browser) > 0) {
+    if (ended && (!page_recorded || has_sample)) {
       if (recorded) {
-        *recorded = has_sample;
+        *recorded = page_recorded;
       }
       return;
     }
@@ -343,14 +334,28 @@ class OmniboxLatencyTrackerFullWebUIStartupTest
 IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUIStartupTest,
                        StartupWindowRecordsActivationToReadyOnce) {
   // Arrange: the test harness opened the startup window with an NTP, and
-  // activated it, which auto-focuses its omnibox. If the popup page dropped
-  // the journey (see `WaitForJourneyToEnd()`), the rest of the test still
-  // runs, and then it skips, since a startup can't be retried.
+  // activated it, which auto-focuses its omnibox. The popup page can drop
+  // the journey if the compositor doesn't present its frame (see
+  // `WaitForJourneyToEnd()`), and a startup can't be retried, so accept only
+  // that drop here. A frame that's never presented fails the handoff tests
+  // (`HandOffUntilRecorded()`) instead.
   bool recorded = false;
   ASSERT_NO_FATAL_FAILURE(WaitForJourneyToEnd(
       histograms_, kFullWebUIActivationToReady, browser(), &recorded));
   const int startup_samples = recorded ? 1 : 0;
   histograms_.ExpectTotalCount(kFullWebUIActivationToReady, startup_samples);
+  if (!recorded) {
+    using Outcome = OmniboxLatencyTracker::JourneyOutcome;
+    EXPECT_EQ(histograms_.GetBucketCount(
+                  kFullWebUIActivationToReadyOutcome,
+                  static_cast<int>(Outcome::kFrameNotPresented)) +
+                  histograms_.GetBucketCount(
+                      kFullWebUIActivationToReadyOutcome,
+                      static_cast<int>(Outcome::kNoFrameRequested)),
+              1)
+        << DescribeLatencyState(browser())
+        << ", popup page: " << DescribePopupPage(browser());
+  }
 
   // Act: close the popup and open a second NTP, which focuses and presents the
   // Full WebUI omnibox again.
@@ -426,15 +431,14 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUIStartupTest,
                               "new Promise(r => setTimeout(r, 0))"));
   base::RunLoop().RunUntilIdle();
 
-  // Assert: no sample beyond the startup's, if it recorded one.
+  // Assert: no other journey ended, and no sample beyond the startup's, if it
+  // recorded one.
+  MergeChildHistograms();
+  histograms_.ExpectTotalCount(kFullWebUIActivationToReadyOutcome, 1);
   histograms_.ExpectTotalCount(kFullWebUIActivationToReady, startup_samples);
   histograms_.ExpectTotalCount(kViewsActivationToReady, 0);
   EXPECT_EQ(OmniboxLatencyTracker::From(browser())->GetStateForTesting(),
             State::kEnded);
-  if (!recorded) {
-    GTEST_SKIP() << "The popup page dropped the startup's journey, so only "
-                    "the second NTP was checked";
-  }
 }
 
 // When the Full WebUI omnibox is already ready, focusing it starts the journey
@@ -522,11 +526,11 @@ class OmniboxLatencyTrackerFullWebUIHandoffTest
   // omnibox holds the focus until the page is ready again. The journey then
   // waits for the handoff.
   void HoldFocusForHandoff() {
-    // The startup's journey is over once it's recorded or the popup page
-    // dropped it. Then forget that drop, so that only a later one counts.
+    // The startup's journey is over once its outcome is recorded, which
+    // `WaitForJourneyToEnd()` merges into this process, so that a
+    // `base::HistogramTester` created later only sees later outcomes.
     ASSERT_NO_FATAL_FAILURE(WaitForJourneyToEnd(
         histograms_, kFullWebUIActivationToReady, browser()));
-    ASSERT_NO_FATAL_FAILURE(ForgetDroppedJourneys(browser()));
     // Click the page, which closes the omnibox popup that the auto-focus
     // opened, since the popup's page can only be released while it's hidden.
     WaitForPopupHandlerReady(browser());
@@ -631,6 +635,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUIHandoffTest,
                        HeldFocusLostDropsJourney) {
   // Arrange.
   ASSERT_NO_FATAL_FAILURE(HoldFocusForHandoff());
+  base::HistogramTester histograms;
   LocationBarView* location_bar = GetLocationBarView(browser());
   OmniboxLatencyTracker* tracker = OmniboxLatencyTracker::From(browser());
 
@@ -641,6 +646,9 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUIHandoffTest,
   ASSERT_FALSE(location_bar->omnibox_view()->HasFocus());
   EXPECT_EQ(tracker->GetStateForTesting(), State::kDropped);
   EXPECT_STREQ(tracker->GetLastDropReasonForTesting(), "held_focus_lost");
+  histograms.ExpectUniqueSample(
+      kFullWebUIActivationToReadyOutcome,
+      OmniboxLatencyTracker::JourneyOutcome::kHeldFocusLost, 1);
 }
 
 // Typing into the Views omnibox while it holds the focus for the Full WebUI

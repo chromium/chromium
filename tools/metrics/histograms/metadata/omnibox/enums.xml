@@ -553,6 +553,73 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/fusebox/FuseboxMetrics.java:InputSource) -->
 
+<!-- LINT.IfChange(OmniboxLatencyJourneyOutcome) -->
+
+<enum name="OmniboxLatencyJourneyOutcome">
+  <int value="0" label="Recorded"/>
+  <int value="1" label="Ended before it started">
+    The frame was presented before the journey started, which is only possible
+    if the clocks of the processes involved disagree.
+  </int>
+  <int value="2" label="Focus withdrawn">
+    The omnibox was blurred before the frame, or, with the Full WebUI omnibox,
+    the browser sent a state with the input blurred before the frame.
+  </int>
+  <int value="3" label="Frame not presented">
+    Full WebUI only: chrome.requestPresentationTime() resolved null some time
+    after the request, since the frame wasn't presented or its commit had no
+    visual update, and the popup had no ready frame to end with.
+  </int>
+  <int value="4" label="Another tab">
+    Full WebUI only: the browser showed another tab before the journey's frame.
+  </int>
+  <int value="5" label="Replaced by a newer journey">
+    Full WebUI only: a state with another journey arrived before the journey's
+    frame.
+  </int>
+  <int value="6" label="User input started">
+    Full WebUI only: the user started editing before the journey's frame.
+  </int>
+  <int value="7" label="Keyword mode entered">
+    Full WebUI only: the keyword mode shortcut was used before the journey's
+    frame.
+  </int>
+  <int value="8" label="Popup cleared">
+    Full WebUI only: the popup was cleared before the journey's frame.
+  </int>
+  <int value="9" label="Compositor hidden">
+    Views only: the window's compositor was hidden before the frame.
+  </int>
+  <int value="10" label="No compositor">
+    Views only: the omnibox had no compositor to wait on.
+  </int>
+  <int value="11" label="Window not shown">
+    Views only: the window wasn't shown, or was closed, when the frame was
+    presented.
+  </int>
+  <int value="12" label="Recorded with the ready frame">
+    Full WebUI only: recorded with the ready frame, the first frame that showed
+    the input ready, since the journey's own state drew no new frame.
+  </int>
+  <int value="13" label="Held focus lost">
+    Full WebUI only, recorded by the browser: the Views omnibox lost the focus
+    that it held for the Full WebUI omnibox before that was ready, so the
+    journey never reached the popup page.
+  </int>
+  <int value="14" label="No focus handoff">
+    Full WebUI only, recorded by the browser: the Full WebUI omnibox became
+    ready, but the handoff didn't show it focused, so the journey never reached
+    the popup page.
+  </int>
+  <int value="15" label="No frame requested">
+    Full WebUI only: chrome.requestPresentationTime() resolved null right away,
+    since the state, or the focus or show that the ready frame waited for,
+    requested no frame, and the popup had no other ready frame to end with.
+  </int>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/views/omnibox/omnibox_latency_tracker.h:OmniboxLatencyJourneyOutcome, //chrome/browser/resources/omnibox_popup/full/latency_journey_recorder.ts:LatencyJourneyOutcome) -->
+
 <!-- LINT.IfChange(OmniboxModelMode) -->
 
 <enum name="OmniboxModelMode">

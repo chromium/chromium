@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -228,7 +229,7 @@ class OmniboxViewViews
   bool IsContextMenuTextEditingCommandEnabled(int command_id) const override;
 
   bool HasPendingLatencyJourneyForTesting() const {
-    return latency_journey_weak_factory_.HasWeakPtrs();
+    return pending_latency_journey_.has_value();
   }
 
  protected:
@@ -338,6 +339,9 @@ class OmniboxViewViews
   void OnLatencyJourneyFramePresented(
       const OmniboxLatencyTracker::EndingJourney& journey,
       const viz::FrameTimingDetails& frame_timing_details);
+  // Drops the pending latency journey, recording `outcome`, and cancels its
+  // frame's callback.
+  void DropPendingLatencyJourney(OmniboxLatencyTracker::JourneyOutcome outcome);
 
   void SetAccessibilityLabel(const std::u16string& display_text,
                              const AutocompleteMatch& match,
@@ -594,9 +598,14 @@ class OmniboxViewViews
 
   PrefChangeRegistrar pref_change_registrar_;
 
-  // Invalidated when the omnibox is blurred or its compositor is hidden, which
-  // drops the latency journey whose frame is pending. Do not bind non-journey
-  // callbacks to this factory.
+  // The latency journey whose frame is pending, if any, so that its outcome
+  // can be recorded if it's dropped.
+  std::optional<OmniboxLatencyTracker::EndingJourney> pending_latency_journey_;
+
+  // Invalidated when `pending_latency_journey_` is dropped, which cancels its
+  // frame callback, so that a later frame can't record a dropped journey.
+  // `pending_latency_journey_` says whether a journey is pending. Do not bind
+  // non-journey callbacks to this factory.
   base::WeakPtrFactory<OmniboxViewViews> latency_journey_weak_factory_{this};
   base::WeakPtrFactory<OmniboxViewViews> weak_factory_{this};
 };

@@ -2489,6 +2489,9 @@ namespace {
 
 constexpr char kViewsActivationToReady[] =
     "Omnibox.Latency.ActivationToReady.Views";
+constexpr char kViewsActivationToReadyOutcome[] =
+    "Omnibox.Latency.ActivationToReady.Views.Outcome";
+using JourneyOutcome = OmniboxLatencyTracker::JourneyOutcome;
 
 // A Views journey that started a second ago.
 OmniboxLatencyTracker::EndingJourney MakeViewsJourney() {
@@ -2528,6 +2531,11 @@ TEST_F(OmniboxViewViewsTest, RecordLatencyJourneyDropsWithoutWidget) {
   // Assert
   EXPECT_FALSE(pending);
   histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+  histograms.ExpectBucketCount(kViewsActivationToReadyOutcome,
+                               JourneyOutcome::kNoCompositor, 1);
+  histograms.ExpectBucketCount(kViewsActivationToReadyOutcome,
+                               JourneyOutcome::kWindowNotShown, 1);
+  histograms.ExpectTotalCount(kViewsActivationToReadyOutcome, 2);
 }
 
 // A frame presented while the window is hidden records nothing.
@@ -2546,6 +2554,8 @@ TEST_F(OmniboxViewViewsTest, RecordLatencyJourneyDropsWhenWidgetHidden) {
 
   // Assert
   histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+  histograms.ExpectUniqueSample(kViewsActivationToReadyOutcome,
+                                JourneyOutcome::kWindowNotShown, 1);
 }
 
 // A frame presented while the window is minimized records nothing.
@@ -2569,6 +2579,8 @@ TEST_F(OmniboxViewViewsTest, RecordLatencyJourneyDropsWhenWidgetMinimized) {
 
   // Assert
   histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+  histograms.ExpectUniqueSample(kViewsActivationToReadyOutcome,
+                                JourneyOutcome::kWindowNotShown, 1);
 #endif
 }
 
@@ -2588,6 +2600,8 @@ TEST_F(OmniboxViewViewsTest, RecordLatencyJourneyDropsWhenWidgetClosed) {
 
   // Assert
   histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+  histograms.ExpectUniqueSample(kViewsActivationToReadyOutcome,
+                                JourneyOutcome::kWindowNotShown, 1);
 }
 
 // A compositor that's hidden before the frame, as on macOS when the window's
@@ -2614,6 +2628,8 @@ TEST_F(OmniboxViewViewsTest,
   // Assert
   EXPECT_FALSE(pending_while_hidden);
   histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+  histograms.ExpectUniqueSample(kViewsActivationToReadyOutcome,
+                                JourneyOutcome::kCompositorHidden, 1);
 }
 
 // A journey that ends while the compositor is hidden doesn't wait for the
@@ -2635,6 +2651,66 @@ TEST_F(OmniboxViewViewsTest,
   // Assert
   EXPECT_FALSE(pending);
   histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+  histograms.ExpectUniqueSample(kViewsActivationToReadyOutcome,
+                                JourneyOutcome::kCompositorHidden, 1);
+}
+
+// A blur before the frame, as when the window is deactivated, drops the
+// journey, since that frame wouldn't show the omnibox focused.
+TEST_F(OmniboxViewViewsTest, RecordLatencyJourneyDropsWhenBlurredBeforeFrame) {
+  // Arrange
+  base::HistogramTester histograms;
+  omnibox_view()->RequestFocus();
+  ASSERT_TRUE(omnibox_view()->HasFocus());
+  omnibox_view()->RecordLatencyJourneyOnNextPresentation(MakeViewsJourney());
+  ASSERT_TRUE(omnibox_view()->HasPendingLatencyJourneyForTesting());
+
+  // Act: blur the omnibox, then present a frame. No timeout: with this
+  // fixture's mock time, a timeout's timer would fire as soon as the main
+  // thread is idle.
+  omnibox_view()->GetFocusManager()->ClearFocus();
+  const bool pending = omnibox_view()->HasPendingLatencyJourneyForTesting();
+  omnibox_view()->SchedulePaint();
+  ASSERT_TRUE(ui::WaitForNextFrameToBePresented(
+      omnibox_view()->GetWidget()->GetCompositor()));
+
+  // Assert
+  EXPECT_FALSE(pending);
+  histograms.ExpectTotalCount(kViewsActivationToReady, 0);
+  histograms.ExpectUniqueSample(kViewsActivationToReadyOutcome,
+                                JourneyOutcome::kFocusWithdrawn, 1);
+}
+
+// A dropped journey's frame callback is cancelled, so the next frame only
+// records the journey that's pending then.
+TEST_F(OmniboxViewViewsTest, RecordLatencyJourneyCancelsDroppedJourneysFrame) {
+  // Arrange: a journey for another histogram is dropped by a blur before its
+  // frame, and the omnibox is focused again with a new journey.
+  constexpr char kDropped[] = "Omnibox.Latency.ActivationToReady.FullWebUI";
+  constexpr char kDroppedOutcome[] =
+      "Omnibox.Latency.ActivationToReady.FullWebUI.Outcome";
+  base::HistogramTester histograms;
+  omnibox_view()->RequestFocus();
+  omnibox_view()->RecordLatencyJourneyOnNextPresentation(
+      {.histogram_name = kDropped,
+       .start_time = base::TimeTicks::Now() - base::Seconds(10)});
+  omnibox_view()->GetFocusManager()->ClearFocus();
+  omnibox_view()->RequestFocus();
+  omnibox_view()->RecordLatencyJourneyOnNextPresentation(MakeViewsJourney());
+
+  // Act: present a frame. No timeout, as in the tests above.
+  omnibox_view()->SchedulePaint();
+  ASSERT_TRUE(ui::WaitForNextFrameToBePresented(
+      omnibox_view()->GetWidget()->GetCompositor()));
+
+  // Assert
+  histograms.ExpectTotalCount(kDropped, 0);
+  histograms.ExpectUniqueSample(kDroppedOutcome,
+                                JourneyOutcome::kFocusWithdrawn, 1);
+  histograms.ExpectTotalCount(kViewsActivationToReady, 1);
+  histograms.ExpectUniqueSample(kViewsActivationToReadyOutcome,
+                                JourneyOutcome::kRecorded, 1);
+  EXPECT_FALSE(omnibox_view()->HasPendingLatencyJourneyForTesting());
 }
 
 TEST_F(OmniboxViewViewsTest,
@@ -2666,8 +2742,9 @@ TEST_F(OmniboxViewViewsTest,
   ASSERT_TRUE(ui::WaitForNextFrameToBePresented(extra_widget->GetCompositor()));
   extra_widget.reset();
 
-  // Assert
+  // Assert: the journey goes away with the view, without an outcome.
   histograms.ExpectTotalCount(kHistogram, 0);
+  histograms.ExpectTotalCount(kViewsActivationToReadyOutcome, 0);
 }
 
 TEST_F(OmniboxViewViewsTest,
@@ -2686,6 +2763,8 @@ TEST_F(OmniboxViewViewsTest,
 
   // Assert: records 42 ms from `presentation_feedback.timestamp`, not `Now()`.
   histograms.ExpectUniqueTimeSample(kHistogram, base::Milliseconds(42), 1);
+  histograms.ExpectUniqueSample(kViewsActivationToReadyOutcome,
+                                JourneyOutcome::kRecorded, 1);
 }
 
 TEST_F(OmniboxViewViewsTest,
@@ -2710,4 +2789,7 @@ TEST_F(OmniboxViewViewsTest,
 
   // Assert
   histograms.ExpectTotalCount(kHistogram, 1);
+  histograms.ExpectUniqueSample(kViewsActivationToReadyOutcome,
+                                JourneyOutcome::kRecorded, 1);
+  EXPECT_FALSE(omnibox_view()->HasPendingLatencyJourneyForTesting());
 }
