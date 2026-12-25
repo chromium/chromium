@@ -22381,27 +22381,6 @@
             ]
         }
     ],
-    "V8Icu4xNormalizer": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "android_webview",
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled_20261221",
-                    "enable_features": [
-                        "V8Flag_use_icu4x_normalizer"
-                    ]
-                }
-            ]
-        }
-    ],
     "V8IdleCodeCacheProduction": [
         {
             "platforms": [
