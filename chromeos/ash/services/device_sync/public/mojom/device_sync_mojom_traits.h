@@ -7,10 +7,13 @@
 
 #include "chromeos/ash/services/device_sync/feature_status_change.h"
 #include "chromeos/ash/services/device_sync/group_private_key_and_better_together_metadata_status.h"
-#include "chromeos/ash/services/device_sync/proto/cryptauth_common.pb.h"
-#include "chromeos/ash/services/device_sync/proto/cryptauth_devicesync.pb.h"
 #include "chromeos/ash/services/device_sync/public/mojom/device_sync.mojom-shared.h"
 #include "mojo/public/cpp/bindings/enum_traits.h"
+
+namespace cryptauthv2 {
+enum ConnectivityStatus : int;
+enum TargetService : int;
+}  // namespace cryptauthv2
 
 namespace mojo {
 

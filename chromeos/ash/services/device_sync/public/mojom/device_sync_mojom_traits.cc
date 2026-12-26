@@ -5,6 +5,8 @@
 #include "chromeos/ash/services/device_sync/public/mojom/device_sync_mojom_traits.h"
 
 #include "base/notreached.h"
+#include "chromeos/ash/services/device_sync/proto/cryptauth_common.pb.h"
+#include "chromeos/ash/services/device_sync/proto/cryptauth_devicesync.pb.h"
 
 namespace mojo {
 
