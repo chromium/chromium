@@ -1932,7 +1932,7 @@ void BrowserActions::InitializeChromeMenuActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                chrome::ShowExtensions(bwi);
+                chrome::ShowExtensions(webui::GetBrowserForOpeningWebUi(bwi));
               },
               bwi))
           .SetActionId(kActionExtensionsSubmenuManageExtensions)
@@ -3642,8 +3642,9 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                chrome::ShowHistorySubPage(bwi,
-                                           chrome::kChromeUIHistorySyncedTabs);
+                chrome::ShowHistorySubPage(
+                    webui::GetBrowserForOpeningWebUi(bwi),
+                    chrome::kChromeUIHistorySyncedTabs);
               },
               bwi))
           .SetActionId(kActionRecentTabsSeeDeviceTabs)
@@ -4223,7 +4224,7 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                chrome::ShowSettings(bwi);
+                chrome::ShowSettings(webui::GetBrowserForOpeningWebUi(bwi));
               },
               bwi))
           .SetActionId(kActionOptions)
@@ -4261,7 +4262,8 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                chrome::ShowSearchEngineSettings(bwi);
+                chrome::ShowSearchEngineSettings(
+                    webui::GetBrowserForOpeningWebUi(bwi));
               },
               bwi))
           .SetActionId(kActionEditSearchEngines)
@@ -4273,7 +4275,7 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
                 NavigateToManagePasswordsPage(
-                    bwi,
+                    webui::GetBrowserForOpeningWebUi(bwi),
                     password_manager::ManagePasswordsReferrer::kChromeMenuItem);
               },
               bwi))
@@ -4660,7 +4662,8 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                chrome::ShowBookmarkManager(bwi);
+                chrome::ShowBookmarkManager(
+                    webui::GetBrowserForOpeningWebUi(bwi));
               },
               bwi))
           .SetActionId(kActionShowBookmarkManager)
@@ -4681,7 +4684,7 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                chrome::ShowAboutChrome(bwi);
+                chrome::ShowAboutChrome(webui::GetBrowserForOpeningWebUi(bwi));
               },
               bwi))
           .SetActionId(kActionAbout)
@@ -4902,7 +4905,7 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                chrome::ShowHistory(bwi);
+                chrome::ShowHistory(webui::GetBrowserForOpeningWebUi(bwi));
               },
               bwi))
           .SetActionId(kActionShowHistory)
@@ -4993,7 +4996,7 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                chrome::ShowExtensions(bwi);
+                chrome::ShowExtensions(webui::GetBrowserForOpeningWebUi(bwi));
               },
               bwi))
           .SetActionId(kActionManageExtensions)
@@ -5015,7 +5018,7 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
                 MaybeLogSafetyHubNotificationClicked(bwi, context);
-                chrome::ShowExtensions(bwi);
+                chrome::ShowExtensions(webui::GetBrowserForOpeningWebUi(bwi));
               },
               bwi),
           kActionSafetyHubManageExtensions, IDS_MANAGE_EXTENSIONS,
@@ -5050,7 +5053,9 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
                 MaybeLogSafetyHubNotificationClicked(bwi, context);
-                chrome::ShowSettingsSubPage(bwi, chrome::kSafetyHubSubPage);
+                chrome::ShowSettingsSubPage(
+                    webui::GetBrowserForOpeningWebUi(bwi),
+                    chrome::kSafetyHubSubPage);
               },
               bwi),
           kActionOpenSafetyHub, IDS_SETTINGS_SAFETY_HUB,
@@ -5259,7 +5264,9 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                chrome::ShowSettingsSubPage(bwi, chrome::kPerformanceSubPage);
+                chrome::ShowSettingsSubPage(
+                    webui::GetBrowserForOpeningWebUi(bwi),
+                    chrome::kPerformanceSubPage);
               },
               bwi))
           .SetActionId(kActionPerformance)

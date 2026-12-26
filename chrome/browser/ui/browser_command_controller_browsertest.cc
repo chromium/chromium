@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/files/file_path.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
@@ -29,6 +30,7 @@
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
@@ -64,9 +66,12 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/incognito_clear_browsing_data_dialog_coordinator.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
+#include "chrome/common/webui_url_constants.h"
+#include "chrome/test/base/chrome_test_path_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -586,6 +591,69 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
   BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
   EXPECT_TRUE(
       chrome::IsCommandEnabled(incognito_browser, IDC_CLEAR_BROWSING_DATA));
+}
+
+// Runs with document picture-in-picture windows that are backed by a browser,
+// which have their own command controller.
+class BrowserCommandControllerDocumentPipBrowserTest
+    : public BrowserCommandControllerBrowserTest {
+ public:
+  BrowserCommandControllerDocumentPipBrowserTest() {
+    feature_list_.InitAndDisableFeature(features::kDocumentPipStandaloneWindow);
+  }
+
+ protected:
+  // Opens a document picture-in-picture window from the active tab of `opener`
+  // and returns its browser.
+  BrowserWindowInterface* OpenDocumentPip(BrowserWindowInterface* opener) {
+    const GURL url = chrome_test_utils::GetTestUrl(
+        base::FilePath(base::FilePath::kCurrentDirectory),
+        base::FilePath(
+            FILE_PATH_LITERAL("media/picture-in-picture/document-pip.html")));
+    EXPECT_TRUE(ui_test_utils::NavigateToURL(opener, url));
+    EXPECT_EQ(true, content::EvalJs(
+                        opener->GetTabStripModel()->GetActiveWebContents(),
+                        "createDocumentPipWindow()"));
+    return GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
+        PictureInPictureWindowManager::GetInstance()->GetChildWebContents());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(BrowserCommandControllerDocumentPipBrowserTest,
+                       WebUiCommandsOpenInOpener) {
+  BrowserWindowInterface* pip_browser = OpenDocumentPip(browser());
+  ASSERT_TRUE(pip_browser);
+  ASSERT_NE(browser(), pip_browser);
+
+  TabStripModel* tab_strip_model = browser()->GetTabStripModel();
+  ASSERT_EQ(1, tab_strip_model->count());
+
+  EXPECT_TRUE(chrome::ExecuteCommand(pip_browser, IDC_SHOW_HISTORY));
+  ASSERT_EQ(2, tab_strip_model->count());
+  EXPECT_EQ(GURL(chrome::kChromeUIHistoryURL),
+            tab_strip_model->GetActiveWebContents()->GetVisibleURL());
+
+  EXPECT_TRUE(chrome::ExecuteCommand(pip_browser, IDC_SHOW_BOOKMARK_MANAGER));
+  ASSERT_EQ(3, tab_strip_model->count());
+  EXPECT_EQ(GURL(chrome::kChromeUIBookmarksURL),
+            tab_strip_model->GetActiveWebContents()->GetVisibleURL());
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserCommandControllerDocumentPipBrowserTest,
+                       IncognitoHistoryDisclaimerShowsInOpener) {
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  BrowserWindowInterface* pip_browser = OpenDocumentPip(incognito_browser);
+  ASSERT_TRUE(pip_browser);
+  ASSERT_NE(incognito_browser, pip_browser);
+
+  EXPECT_TRUE(chrome::ExecuteCommand(pip_browser, IDC_SHOW_HISTORY));
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return IncognitoClearBrowsingDataDialogCoordinator::From(incognito_browser)
+        ->IsShowing();
+  }));
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest, AppFullScreen) {
