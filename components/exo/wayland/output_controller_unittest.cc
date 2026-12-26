@@ -6,7 +6,6 @@
 
 #include <wayland-server-core.h>
 
-#include "ash/shell.h"
 #include "components/exo/wayland/output_controller_test_api.h"
 #include "components/exo/wayland/test/wayland_server_test.h"
 #include "components/exo/wayland/wayland_display_output.h"

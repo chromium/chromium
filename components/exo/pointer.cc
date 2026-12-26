@@ -10,7 +10,6 @@
 #include "ash/constants/ash_features.h"
 #include "ash/drag_drop/drag_drop_controller.h"
 #include "ash/public/cpp/shell_window_ids.h"
-#include "ash/shell.h"
 #include "ash/wm/window_util.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"

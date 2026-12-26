@@ -9,13 +9,10 @@
 #include <memory>
 #include <variant>
 
-#include "ash/ime/ime_controller_impl.h"
-#include "ash/public/mojom/input_device_settings.mojom.h"
 #include "ash/shell.h"
 #include "ash/wm/window_util.h"
 #include "base/auto_reset.h"
 #include "base/barrier_closure.h"
-#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -32,7 +29,6 @@
 #include "components/exo/shell_surface_base.h"
 #include "components/exo/shell_surface_util.h"
 #include "components/exo/surface.h"
-#include "components/exo/ui_lock_controller.h"
 #include "components/exo/wm_helper.h"
 #include "components/exo/xkb_tracker.h"
 #include "services/data_decoder/public/cpp/decode_image.h"

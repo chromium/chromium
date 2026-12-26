@@ -6,7 +6,6 @@
 
 #include <algorithm>
 
-#include "ash/shell.h"
 #include "base/trace_event/trace_event.h"
 #include "components/exo/input_trace.h"
 #include "components/exo/seat.h"

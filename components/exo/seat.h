@@ -7,14 +7,17 @@
 
 #include <array>
 
-#include "ash/public/cpp/ime_controller.h"
+#include "ash/ime/ime_controller_impl.h"
+#include "ash/public/mojom/input_device_settings.mojom.h"
+#include "base/check.h"
 #include "base/containers/flat_map.h"
-#include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "components/exo/data_source_observer.h"
 #include "components/exo/key_state.h"
+#include "components/exo/ui_lock_controller.h"
+#include "ui/aura/client/drag_drop_delegate.h"
 #include "ui/aura/client/focus_change_observer.h"
 #include "ui/base/clipboard/clipboard_observer.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
@@ -34,7 +37,6 @@ class Pointer;
 class ScopedDataSource;
 class SeatObserver;
 class Surface;
-class UILockController;
 class XkbTracker;
 
 // Seat object represent a group of input devices such as keyboard, pointer and
