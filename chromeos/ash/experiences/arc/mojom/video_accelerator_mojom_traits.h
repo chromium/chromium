@@ -45,21 +45,6 @@ struct StructTraits<arc::mojom::VideoFramePlaneDataView, arc::VideoFramePlane> {
 };
 
 template <>
-struct StructTraits<arc::mojom::SizeDataView, gfx::Size> {
-  static int width(const gfx::Size& r) {
-    DCHECK_GE(r.width(), 0);
-    return r.width();
-  }
-
-  static int height(const gfx::Size& r) {
-    DCHECK_GE(r.height(), 0);
-    return r.height();
-  }
-
-  static bool Read(arc::mojom::SizeDataView data, gfx::Size* out);
-};
-
-template <>
 struct EnumTraits<arc::mojom::VideoPixelFormat, media::VideoPixelFormat> {
   static arc::mojom::VideoPixelFormat ToMojom(media::VideoPixelFormat input);
 

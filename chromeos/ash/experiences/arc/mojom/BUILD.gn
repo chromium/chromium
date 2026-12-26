@@ -283,20 +283,24 @@ mojom("media") {
           mojom = "arc.mojom.Range"
           cpp = "::gfx::Range"
         },
+        {
+          mojom = "arc.mojom.Size"
+          cpp = "::gfx::Size"
+        },
       ]
       traits_headers = [ "arc_gfx_mojom_traits.h" ]
       traits_sources = [ "arc_gfx_mojom_traits.cc" ]
-      traits_public_deps = [ "//ui/gfx" ]
+      traits_public_deps = [
+        "//base",
+        "//ui/gfx",
+        "//ui/gfx/geometry",
+      ]
     },
     {
       types = [
         {
           mojom = "arc.mojom.ColorPlaneLayout"
           cpp = "::media::ColorPlaneLayout"
-        },
-        {
-          mojom = "arc.mojom.Size"
-          cpp = "::gfx::Size"
         },
         {
           mojom = "arc.mojom.VideoCodecProfile"

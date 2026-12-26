@@ -26,4 +26,15 @@ bool StructTraits<arc::mojom::RangeDataView, gfx::Range>::Read(
   return true;
 }
 
+bool StructTraits<arc::mojom::SizeDataView, gfx::Size>::Read(
+    arc::mojom::SizeDataView data,
+    gfx::Size* out) {
+  if (data.width() < 0 || data.height() < 0) {
+    return false;
+  }
+
+  out->SetSize(data.width(), data.height());
+  return true;
+}
+
 }  // namespace mojo

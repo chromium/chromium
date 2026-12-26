@@ -6,6 +6,7 @@
 
 #include "base/notimplemented.h"
 #include "base/notreached.h"
+#include "chromeos/ash/experiences/arc/mojom/arc_gfx_mojom_traits.h"
 
 namespace mojo {
 
@@ -216,18 +217,6 @@ bool StructTraits<arc::mojom::VideoFramePlaneDataView, arc::VideoFramePlane>::
 
   out->offset = data.offset();
   out->stride = data.stride();
-  return true;
-}
-
-// static
-bool StructTraits<arc::mojom::SizeDataView, gfx::Size>::Read(
-    arc::mojom::SizeDataView data,
-    gfx::Size* out) {
-  if (data.width() < 0 || data.height() < 0) {
-    return false;
-  }
-
-  out->SetSize(data.width(), data.height());
   return true;
 }
 
