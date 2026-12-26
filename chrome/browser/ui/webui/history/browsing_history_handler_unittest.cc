@@ -593,8 +593,7 @@ TEST_F(BrowsingHistoryHandlerTest, DateRelativeDay) {
 
 TEST_F(BrowsingHistoryHandlerTest, DateRelativeDayWithHistoryPageRefresh) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {features::kWebuiRefresh2026, features::kHistoryPageRefresh}, {});
+  feature_list.InitAndEnableFeature(features::kHistoryPageRefresh);
 
   // Late in the year, so that there are older days of the same year.
   const base::Time now = PretendNow() + base::Days(300);

@@ -8,21 +8,21 @@
  * #css_wrapper_metadata_end */
 
 html {
-  --card-border-color: rgba(0, 0, 0, 0.14);
+  --card-border-color: var(--color-history-page-separator);
   --card-first-last-item-padding: 8px;
   --card-padding-between: 16px;
   --first-card-padding-top: 24px;
-  --history-item-time-color: #646464;
-  --interactive-color: var(--google-blue-500);
+  --history-item-time-color: var(--color-history-page-text);
+  --interactive-color: var(--color-history-page-bookmark-star);
   --item-height: 36px;
-  --separator-color: rgba(0, 0, 0, 0.08);
+  --separator-color: var(--color-history-page-separator);
 <if expr="not is_android">
   --side-bar-width: 256px;
 </if>
 <if expr="is_android">
   --side-bar-width: 284px;
 </if>
-  --sidebar-footer-text-color: var(--google-grey-700);
+  --sidebar-footer-text-color: var(--color-history-page-text);
   --toolbar-height: 56px;
 <if expr="not is_android">
   --card-max-width: 960px;
@@ -39,24 +39,6 @@ html {
   --cr-card-border-radius: 0;
   --cr-card-shadow: none;
 </if>
-}
-
-@media (prefers-color-scheme: dark) {
-  html {
-    --card-border-color: var(--cr-separator-color);
-    --history-item-time-color: var(--cr-secondary-text-color);
-    --interactive-color: var(--google-blue-300);
-    --separator-color: var(--cr-separator-color);
-    --sidebar-footer-text-color: rgba(255, 255, 255, 0.6);
-  }
-}
-
-html[webui-refresh-2026] {
-  --card-border-color: var(--color-history-page-separator);
-  --history-item-time-color: var(--color-history-page-text);
-  --interactive-color: var(--color-history-page-bookmark-star);
-  --separator-color: var(--color-history-page-separator);
-  --sidebar-footer-text-color: var(--cr-color-history-page-text);
 }
 
 <if expr="not is_android">

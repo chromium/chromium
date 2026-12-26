@@ -7,14 +7,13 @@ import 'chrome://history/history.js';
 
 import type {CrChipElement, HistoryAppElement, HistoryFilterChipsElement} from 'chrome://history/history.js';
 import {BrowserProxyImpl, CrRouter, historyClustersBrowserProxyFactory, PageHandlerRemote, TimePeriodOptionId} from 'chrome://history/history.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {TestMock} from 'chrome://webui-test/test_mock.js';
-import {eventToPromise, isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {COLORS_CSS_SELECTOR} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
 // <if expr="not is_chromeos">
 import {AccessPoint, HistorySignInState, SyncState} from 'chrome://history/history.js';
 // </if>
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {TestMock} from 'chrome://webui-test/test_mock.js';
+import {eventToPromise, isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
 import {createHistoryInfo} from './test_util.js';
@@ -800,45 +799,6 @@ suite('HistoryFilterChipsVisibility', function() {
   });
 });
 
-suite('WebuiRefresh2026', function() {
-  const WEBUI_REFRESH_ATTR = 'webui-refresh-2026';
-  let element: HistoryAppElement;
-  let browserProxy: TestHistoryBrowserProxy;
-
-  setup(() => {
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
-
-    browserProxy = new TestHistoryBrowserProxy();
-    BrowserProxyImpl.setInstance(browserProxy);
-
-    window.history.replaceState({}, '', '/');
-    CrRouter.resetForTesting();
-  });
-
-  function createPage() {
-    element = document.createElement('history-app');
-    document.body.appendChild(element);
-    return microtasksFinished();
-  }
-
-  test('Enabled', async () => {
-    loadTimeData.overrideValues({webuiRefresh2026: WEBUI_REFRESH_ATTR});
-    await createPage();
-
-    assertNotEquals(null, document.body.querySelector(COLORS_CSS_SELECTOR));
-  });
-
-  // Android links colors.css whether or not the refresh is enabled.
-  // <if expr="not is_android">
-  test('Disabled', async () => {
-    loadTimeData.overrideValues({webuiRefresh2026: ''});
-    await createPage();
-
-    assertEquals(null, document.body.querySelector(COLORS_CSS_SELECTOR));
-  });
-  // </if>
-});
-
 // Tests the group view button, which switches between the by-date and the
 // by-group view when HistoryPageRefresh is enabled.
 suite('GroupViewButton', function() {
@@ -965,40 +925,10 @@ suite('HistoryAppTestAndroid', function() {
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
-    loadTimeData.overrideValues({
-      webuiRefresh2026: 'webui-refresh-2026',
-    });
-
     BrowserProxyImpl.setInstance(new TestHistoryBrowserProxy());
 
     window.history.replaceState({}, '', '/');
     CrRouter.resetForTesting();
-  });
-
-  test('ColorsCssLinkedOnce', async () => {
-    loadTimeData.overrideValues({webuiRefresh2026: ''});
-    // Count the page's insertions. ColorChangeUpdater can replace the link
-    // with one that has a version parameter, so those are not counted.
-    let added = 0;
-    const count = (records: MutationRecord[]) => {
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (node instanceof Element && node.matches(COLORS_CSS_SELECTOR) &&
-              !new URL(node.getAttribute('href')!, location.href)
-                   .searchParams.has('version')) {
-            added++;
-          }
-        }
-      }
-    };
-    const observer = new MutationObserver(count);
-    observer.observe(document.body, {childList: true});
-    document.body.appendChild(document.createElement('history-app'));
-    await microtasksFinished();
-    count(observer.takeRecords());
-    observer.disconnect();
-
-    assertEquals(1, added);
   });
 
   test('FontFamily', async () => {

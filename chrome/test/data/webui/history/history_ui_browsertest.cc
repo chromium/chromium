@@ -22,8 +22,6 @@ class HistoryUIBrowserTest : public WebUIMochaBrowserTest {
     set_test_loader_host(chrome::kChromeUIHistoryHost);
     scoped_feature_list_.InitWithFeatures(
         {
-            // IsHistoryPageRefreshEnabled() also requires kWebuiRefresh2026.
-            features::kWebuiRefresh2026,
             features::kHistoryPageRefresh,
 #if BUILDFLAG(IS_DESKTOP_ANDROID)
             // On Desktop Android the History WebUI is still behind a flag, so
@@ -109,10 +107,6 @@ IN_PROC_BROWSER_TEST_F(HistoryTest, HistoryFilterChipsVisibility) {
 
 IN_PROC_BROWSER_TEST_F(HistoryTest, HistoryFilterChip) {
   RunTest("history/history_filter_chips_test.js", "mocha.run()");
-}
-
-IN_PROC_BROWSER_TEST_F(HistoryTest, WebuiRefresh2026) {
-  RunTest("history/history_app_test.js", "runMochaSuite('WebuiRefresh2026')");
 }
 
 #if BUILDFLAG(IS_ANDROID)

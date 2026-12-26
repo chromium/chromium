@@ -171,10 +171,6 @@ content::WebUIDataSource* CreateAndAddHistoryUIHTMLSource(Profile* profile) {
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-  source->AddString("webuiRefresh2026", features::IsWebuiRefresh2026Enabled()
-                                            ? "webui-refresh-2026"
-                                            : "");
-
   history::PopulateGlicDataSource(source, profile);
 
   // Platform-specific data sources (e.g. history clusters).

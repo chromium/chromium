@@ -26,7 +26,7 @@ import './side_bar.js';
 import './synced_device_manager.js';
 import '/strings.m.js';
 
-import {ColorChangeUpdater, COLORS_CSS_SELECTOR} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
+import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
 import {HelpBubbleMixinLit} from 'chrome://resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
 import {HistoryResultType} from 'chrome://resources/cr_components/history/constants.js';
 import type {ForeignSession, ForeignSessionPageCallbackRouter} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
@@ -275,19 +275,7 @@ export class HistoryAppElement extends HistoryAppElementBase {
   override connectedCallback() {
     super.connectedCallback();
 
-    // <if expr="is_android">
-    this.addThemedColors_();
     ColorChangeUpdater.forDocument().start();
-    // </if>
-
-    // <if expr="not is_android">
-    const enableWebuiRefresh2026 =
-        loadTimeData.getString('webuiRefresh2026') !== '';
-    if (enableWebuiRefresh2026) {
-      this.addThemedColors_();
-      ColorChangeUpdater.forDocument().start();
-    }
-    // </if>
 
     this.eventTracker_.add(document, 'click', onDocumentClick);
     this.eventTracker_.add(document, 'auxclick', onDocumentClick);
@@ -921,15 +909,6 @@ export class HistoryAppElement extends HistoryAppElementBase {
         this.selectedTab_ === TABBED_PAGES.indexOf(Page.HISTORY_CLUSTERS) ?
         TABBED_PAGES.indexOf(Page.HISTORY) :
         TABBED_PAGES.indexOf(Page.HISTORY_CLUSTERS);
-  }
-
-  // TODO(crub.com/509908129): Add static stylesheet in history.html
-  private addThemedColors_() {
-    assert(document.body.querySelector(COLORS_CSS_SELECTOR) === null);
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'chrome://theme/colors.css?sets=ui,chrome';
-    document.body.appendChild(link);
   }
 }
 
