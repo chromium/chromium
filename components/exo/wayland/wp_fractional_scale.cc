@@ -8,6 +8,7 @@
 #include "components/exo/surface.h"
 #include "components/exo/surface_observer.h"
 #include "components/exo/wayland/server_util.h"
+#include "ui/display/display.h"
 
 namespace exo::wayland {
 namespace {

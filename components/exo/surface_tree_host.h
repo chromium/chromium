@@ -5,9 +5,11 @@
 #ifndef COMPONENTS_EXO_SURFACE_TREE_HOST_H_
 #define COMPONENTS_EXO_SURFACE_TREE_HOST_H_
 
+#include <list>
 #include <memory>
 #include <set>
 
+#include "base/containers/flat_map.h"
 #include "base/containers/queue.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -26,6 +28,10 @@
 namespace aura {
 class Window;
 }  // namespace aura
+
+namespace cc::mojo_embedder {
+class AsyncLayerTreeFrameSink;
+}  // namespace cc::mojo_embedder
 
 namespace viz {
 class RasterContextProvider;
@@ -90,7 +96,7 @@ class SurfaceTreeHost : public SurfaceDelegate,
     return layer_tree_frame_sink_holder_.get();
   }
 
-  using PresentationCallbacks = LayerTreeFrameSinkHolder::PresentationCallbacks;
+  using PresentationCallbacks = std::list<Surface::PresentationCallback>;
 
   base::queue<std::list<Surface::FrameCallback>>&
   GetFrameCallbacksForTesting() {

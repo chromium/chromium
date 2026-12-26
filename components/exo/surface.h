@@ -18,13 +18,13 @@
 #include "cc/base/region.h"
 #include "chromeos/ui/frame/caption_buttons/snap_controller.h"
 #include "components/exo/buffer.h"
-#include "components/exo/layer_tree_frame_sink_holder.h"
 #include "components/exo/surface_delegate.h"
 #include "components/viz/common/frame_sinks/begin_frame_source.h"
 #include "components/viz/common/resources/transferable_resource.h"
 #include "components/viz/common/surfaces/surface_id.h"
 #include "third_party/skia/include/core/SkBlendMode.h"
 #include "ui/aura/window.h"
+#include "ui/display/types/display_constants.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rrect_f.h"
 #include "ui/gfx/geometry/size_f.h"
@@ -42,6 +42,10 @@ namespace trace_event {
 class TracedValue;
 }
 }  // namespace base
+
+namespace display {
+class Display;
+}  // namespace display
 
 namespace gfx {
 class ColorSpace;

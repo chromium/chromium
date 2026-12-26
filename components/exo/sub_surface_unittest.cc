@@ -5,6 +5,7 @@
 #include "components/exo/sub_surface.h"
 
 #include "components/exo/buffer.h"
+#include "components/exo/layer_tree_frame_sink_holder.h"
 #include "components/exo/shell_surface.h"
 #include "components/exo/surface.h"
 #include "components/exo/test/exo_test_base.h"

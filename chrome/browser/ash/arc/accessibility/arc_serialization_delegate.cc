@@ -5,6 +5,7 @@
 
 #include "chrome/browser/ash/arc/accessibility/geometry_util.h"
 #include "components/exo/shell_surface.h"
+#include "components/exo/wm_helper.h"
 #include "ui/aura/window.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/display.h"

@@ -9,6 +9,7 @@
 #include "base/memory/raw_ptr.h"
 #include "components/exo/vsync_timing_manager.h"
 #include "components/exo/wayland/server_util.h"
+#include "components/exo/wm_helper.h"
 
 namespace exo {
 namespace wayland {
