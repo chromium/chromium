@@ -9898,9 +9898,13 @@ chromium-metrics-reviews@google.com.
   <owner>alexmitra@chromium.org</owner>
   <owner>src/android_webview/OWNERS</owner>
   <summary>
-    Records true if a WebView is running while the synthetic variations file is
-    modified. This metric never records false. The value is recorded after the
-    variations file is successfully modified.
+    Records true when a process that has initialized WebView is alive (and
+    receives the broadcast) while the synthetic variations file is modified.
+    Prior to M162, this was only recorded while at least one WebView instance
+    was active; it now remains registered for the lifetime of the process,
+    including unfrozen processes that still hold the old seed in memory after
+    all WebView instances are destroyed. This metric never records false. The
+    value is recorded after the variations file is successfully modified.
   </summary>
 </histogram>
 
