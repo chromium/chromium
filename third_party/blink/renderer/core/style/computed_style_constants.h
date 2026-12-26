@@ -644,6 +644,7 @@ enum class TryTactic : uint8_t {
   kFlipStart,
   kFlipX,
   kFlipY,
+  kMaxValue = kFlipY,
 };
 
 typedef V8AnimationTriggerBehavior::Enum EAnimationTriggerBehavior;

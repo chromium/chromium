@@ -17,11 +17,18 @@ namespace blink {
 // https://drafts.csswg.org/css-anchor-position-1/#typedef-position-try-fallbacks-try-tactic
 //
 // Note that we have to preserve the individual "flips"
-// in the order they were specified.
-using TryTacticList = std::array<TryTactic, 3>;
+// in the order they were specified. Each of the five flips (flip-block,
+// flip-inline, flip-start, flip-x and flip-y) can be specified once.
+using TryTacticList = std::array<TryTactic, 5>;
 
 static inline constexpr TryTacticList kNoTryTactics = {
-    TryTactic::kNone, TryTactic::kNone, TryTactic::kNone};
+    TryTactic::kNone, TryTactic::kNone, TryTactic::kNone, TryTactic::kNone,
+    TryTactic::kNone};
+
+// TryTacticList has one slot for each tactic except kNone. Make it bigger when
+// a new tactic is added.
+static_assert(kNoTryTactics.size() == static_cast<size_t>(TryTactic::kMaxValue),
+              "TryTacticList needs room for every tactic except kNone");
 
 class CORE_EXPORT PositionTryFallback {
   DISALLOW_NEW();
