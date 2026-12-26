@@ -1,7 +1,7 @@
 timestamp: {
-  seconds: 1798206080
+  seconds: 1798292613
 }
-version: "10.0.7"
+version: "10.0.8"
 compatibility_version: 1
 operators: {
   name: "mtcs.dev Test CA Operator"
