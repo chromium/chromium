@@ -5,21 +5,22 @@
 #ifndef COMPONENTS_EXO_WAYLAND_SERVER_UTIL_H_
 #define COMPONENTS_EXO_WAYLAND_SERVER_UTIL_H_
 
+#include <stdint.h>
 #include <wayland-server-core.h>
 #include <wayland-server-protocol-core.h>
+
 #include <memory>
 
 #include "base/memory/ptr_util.h"
 #include "base/time/time.h"
-#include "components/exo/surface.h"
-#include "ui/base/class_property.h"
 
 struct wl_resource;
 
 namespace exo {
 
-class SecurityDelegate;
 class DataOffer;
+class SecurityDelegate;
+class Surface;
 
 namespace wayland {
 

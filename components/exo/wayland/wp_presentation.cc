@@ -9,8 +9,10 @@
 #include <memory>
 #include <utility>
 
+#include "base/cancelable_callback.h"
 #include "base/functional/bind.h"
 #include "base/time/time.h"
+#include "components/exo/surface.h"
 #include "components/exo/wayland/server_util.h"
 #include "ui/gfx/presentation_feedback.h"
 

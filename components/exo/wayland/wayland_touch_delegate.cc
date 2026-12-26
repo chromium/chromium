@@ -10,6 +10,7 @@
 #include "components/exo/touch.h"
 #include "components/exo/wayland/serial_tracker.h"
 #include "components/exo/wayland/server_util.h"
+#include "ui/gfx/geometry/point_f.h"
 
 namespace exo {
 namespace wayland {

@@ -9,8 +9,10 @@
 #include <wayland-server-protocol-core.h>
 
 #include "base/memory/raw_ptr.h"
+#include "components/exo/surface.h"
 #include "components/exo/surface_observer.h"
 #include "components/exo/wayland/server_util.h"
+#include "ui/base/class_property.h"
 
 namespace exo {
 namespace wayland {
