@@ -8940,3 +8940,6 @@ crbug.com/593964991 [ Mac ] virtual/gpu-rasterization/images/yuv-decode-eligible
 # Gardener 2026-12-25
 crbug.com/593964991 [ Linux ] virtual/exotic-color-space/images/color-profile-image-filter-all.html [ Failure Pass ]
 crbug.com/593964991 [ Mac ] virtual/exotic-color-space/images/color-profile-image-filter-all.html [ Failure Pass ]
+
+# Gardener 2026-12-26
+crbug.com/600700962 [ Mac ] external/wpt/css/css-writing-modes/sizing-orthog-htb-in-vrl-001.xht [ Failure Pass ]
