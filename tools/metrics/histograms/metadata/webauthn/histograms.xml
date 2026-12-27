@@ -457,7 +457,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebAuthentication.CredentialExchange.PasskeyConflictsCount"
-    units="passkeys" expires_after="2027-02-01">
+    units="passkeys" expires_after="2027-11-01">
   <owner>rgod@google.com</owner>
   <owner>chrome-webauthn@google.com</owner>
   <summary>
@@ -469,7 +469,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="WebAuthentication.CredentialExchange.PasskeyConflictsResolvedCount"
-    units="passkeys" expires_after="2027-02-01">
+    units="passkeys" expires_after="2027-11-01">
   <owner>rgod@google.com</owner>
   <owner>chrome-webauthn@google.com</owner>
   <summary>
@@ -480,7 +480,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebAuthentication.CredentialExchange.PasskeyDuplicatesCount"
-    units="passkeys" expires_after="2027-02-01">
+    units="passkeys" expires_after="2027-11-01">
   <owner>rgod@google.com</owner>
   <owner>chrome-webauthn@google.com</owner>
   <summary>
@@ -500,7 +500,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="WebAuthentication.CredentialExchange.PasskeysImportedCount"
-    units="passkeys" expires_after="2027-02-01">
+    units="passkeys" expires_after="2027-11-01">
   <owner>rgod@google.com</owner>
   <owner>chrome-webauthn@google.com</owner>
   <summary>
