@@ -962,7 +962,11 @@ bool RenderWidgetHostImpl::ShouldShowStaleContentOnEviction() {
 }
 
 void RenderWidgetHostImpl::ShutdownAndDestroyWidget(bool also_delete) {
+  base::WeakPtr<RenderWidgetHostImpl> weak_ptr = weak_factory_.GetWeakPtr();
   CancelKeyboardLock();
+  if (!weak_ptr) {
+    return;
+  }
   RejectPointerLockOrUnlockIfNecessary(
       blink::mojom::PointerLockResult::kElementDestroyed);
   Destroy(also_delete);
@@ -1759,7 +1763,11 @@ void RenderWidgetHostImpl::SendPointerLockLost() {
 }
 
 void RenderWidgetHostImpl::ViewDestroyed() {
+  base::WeakPtr<RenderWidgetHostImpl> weak_ptr = weak_factory_.GetWeakPtr();
   CancelKeyboardLock();
+  if (!weak_ptr) {
+    return;
+  }
   RejectPointerLockOrUnlockIfNecessary(
       blink::mojom::PointerLockResult::kElementDestroyed);
 
@@ -4302,7 +4310,11 @@ void RenderWidgetHostImpl::RequestKeyboardLock(
 
 void RenderWidgetHostImpl::CancelKeyboardLock() {
   if (delegate_) {
+    base::WeakPtr<RenderWidgetHostImpl> weak_ptr = weak_factory_.GetWeakPtr();
     delegate_->CancelKeyboardLock(this);
+    if (!weak_ptr) {
+      return;
+    }
   }
 
   UnlockKeyboard();

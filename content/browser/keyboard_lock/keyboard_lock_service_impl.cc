@@ -113,8 +113,8 @@ void KeyboardLockServiceImpl::RequestKeyboardLock(
   // codes, then exit without enabling keyboard lock.  Also cancel any previous
   // keyboard lock request since the most recent request failed.
   if (invalid_key_code_found) {
-    frame_host_impl.GetRenderWidgetHost()->CancelKeyboardLock();
     feature_handle_.Reset();
+    frame_host_impl.GetRenderWidgetHost()->CancelKeyboardLock();
     std::move(callback).Run(KeyboardLockRequestResult::kNoValidKeyCodesError);
     return;
   }
@@ -148,10 +148,10 @@ void KeyboardLockServiceImpl::RequestKeyboardLock(
 
 void KeyboardLockServiceImpl::CancelKeyboardLock() {
   LogKeyboardLockMethodCalled(KeyboardLockMethods::kCancelLock);
+  feature_handle_.Reset();
   auto& frame_host_impl =
       static_cast<RenderFrameHostImpl&>(render_frame_host());
   frame_host_impl.GetRenderWidgetHost()->CancelKeyboardLock();
-  feature_handle_.Reset();
 }
 
 void KeyboardLockServiceImpl::GetKeyboardLayoutMap(

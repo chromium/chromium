@@ -5218,7 +5218,7 @@ void WebContentsImpl::EnterFullscreenMode(
   // that can destroy this object. For example, activating the window
   // synchronously notifies window activation observers, which can end up
   // closing this WebContents (see crbug.com/591405838). See also
-  // crbug.com/1506535 and crbug.com/498752242.
+  // crbug.com/1506535, crbug.com/498752242, and crbug.com/584266897.
   base::WeakPtr<WebContents> weak_ptr = GetWeakPtr();
 
   // Ensure the window is made active to take input focus. The window may be
@@ -5245,6 +5245,9 @@ void WebContentsImpl::EnterFullscreenMode(
 
     if (keyboard_lock_widget_) {
       delegate_->RequestKeyboardLock(this, esc_key_locked_);
+      if (!weak_ptr) {
+        return;
+      }
     }
   }
 
@@ -5269,8 +5272,9 @@ void WebContentsImpl::ExitFullscreenMode(bool will_cause_resize) {
                          base::TimeTicks::Now());
 
   if (delegate_) {
-    // ExitFullscreenModeForTab() runs embedder code that can destroy this
-    // object. See crbug.com/1506535.
+    // ExitFullscreenModeForTab() and CancelKeyboardLockRequest() run embedder
+    // code that can destroy this object. See crbug.com/1506535 and
+    // crbug.com/584266897.
     base::WeakPtr<WebContents> weak_ptr = GetWeakPtr();
     delegate_->ExitFullscreenModeForTab(this);
     if (!weak_ptr) {
@@ -5279,6 +5283,9 @@ void WebContentsImpl::ExitFullscreenMode(bool will_cause_resize) {
 
     if (keyboard_lock_widget_) {
       delegate_->CancelKeyboardLockRequest(this);
+      if (!weak_ptr) {
+        return;
+      }
     }
   }
 
@@ -5832,14 +5839,21 @@ void WebContentsImpl::CancelKeyboardLock(
     return;
   }
 
-  RenderWidgetHostImpl* old_keyboard_lock_widget = keyboard_lock_widget_;
+  base::WeakPtr<RenderWidgetHostImpl> old_keyboard_lock_widget =
+      keyboard_lock_widget_->GetWeakPtr();
   keyboard_lock_widget_ = nullptr;
 
   if (delegate_) {
+    base::WeakPtr<WebContents> weak_ptr = GetWeakPtr();
     delegate_->CancelKeyboardLockRequest(this);
+    if (!weak_ptr) {
+      return;
+    }
   }
 
-  old_keyboard_lock_widget->CancelKeyboardLock();
+  if (old_keyboard_lock_widget) {
+    old_keyboard_lock_widget->CancelKeyboardLock();
+  }
 }
 
 RenderWidgetHostImpl* WebContentsImpl::GetKeyboardLockWidget() {
@@ -10816,7 +10830,11 @@ void WebContentsImpl::RenderViewTerminated(RenderViewHost* rvh,
   // Ensure fullscreen mode is exited in the |delegate_| since a crashed
   // renderer may not have made a clean exit.
   if (IsFullscreen()) {
+    base::WeakPtr<WebContentsImpl> weak_ptr = weak_factory_.GetWeakPtr();
     ExitFullscreenMode(false);
+    if (!weak_ptr) {
+      return;
+    }
   }
 
   // Ensure any video or document in Picture-in-Picture is exited in the
