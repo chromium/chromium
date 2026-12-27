@@ -2,7 +2,7 @@ Name: Eigen
 Short Name: eigen3
 URL: https://gitlab.com/libeigen/eigen
 Version: N/A
-Revision: 7f962421c9086201470cbae99923adc336400385
+Revision: cec4a4a2faaae722f6a2593923d2a47c02b640bb
 Update Mechanism: Autoroll
 License: MPL-2.0
 License Android Compatible: yes
