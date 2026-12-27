@@ -21,6 +21,7 @@
 #include "components/signin/public/base/signin_switches.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "testing/gtest_mac.h"
 #include "ui/base/l10n/l10n_util_mac.h"
 
@@ -89,7 +90,10 @@ class ProfileMenuControllerTest : public CocoaTest {
   NSMenuItem* menu_item() { return item_; }
 
  protected:
+  void ClearControllerWithoutDeinitialize() { controller_ = nil; }
+
   void RebuildController() {
+    [controller_ deinitialize];
     item_ = [[NSMenuItem alloc] initWithTitle:@"Users"
                                        action:nil
                                 keyEquivalent:@""];
@@ -354,4 +358,18 @@ TEST_F(ProfileMenuControllerTest, ProfilesOrderChanged) {
   EXPECT_NSEQ(@"Profile 2", [dock_menu itemAtIndex:1].title);
   EXPECT_NSEQ(@"Profile 3", [dock_menu itemAtIndex:2].title);
   EXPECT_NSEQ(@"Profile 1", [dock_menu itemAtIndex:3].title);
+}
+
+TEST_F(ProfileMenuControllerTest, DeallocatesWithoutDeinitialize) {
+  ProfileMenuController* __weak weak_controller = nil;
+  @autoreleasepool {
+    RebuildController();
+    weak_controller = controller();
+    ASSERT_TRUE(weak_controller);
+    ClearControllerWithoutDeinitialize();
+  }
+  EXPECT_FALSE(weak_controller);
+  if (weak_controller) {
+    [weak_controller deinitialize];
+  }
 }

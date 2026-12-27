@@ -81,7 +81,7 @@ class Observer : public BrowserCollectionObserver, public AvatarMenuObserver {
   }
 
  private:
-  ProfileMenuController* controller_;  // Weak; owns this.
+  ProfileMenuController* __weak controller_;  // Owns this.
 
   // TODO(crbug.com/495683109): remove when the Observer is no
   // longer outliving the GlobalBrowserCollection it observes.
@@ -99,7 +99,9 @@ class Observer : public BrowserCollectionObserver, public AvatarMenuObserver {
   // menu model changes.
   std::unique_ptr<ProfileMenuControllerInternal::Observer> _observer;
 
-  // The controller for the profile submenu.
+  // The controller for the profile submenu. Declared after `_observer` so
+  // `.cxx_destruct` destroys `_avatarMenu` (which holds a raw pointer to
+  // `_observer`) first.
   std::unique_ptr<AvatarMenu> _avatarMenu;
 
   // The main menu item to which the profile menu is attached.
