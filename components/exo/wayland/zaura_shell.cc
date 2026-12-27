@@ -53,6 +53,7 @@
 #include "components/exo/wayland/wl_output.h"
 #include "components/exo/wayland/xdg_shell.h"
 #include "components/exo/wayland/zaura_output_manager.h"
+#include "components/exo/wm_helper.h"
 #include "components/version_info/version_info.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/env.h"

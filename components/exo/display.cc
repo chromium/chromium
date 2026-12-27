@@ -31,6 +31,7 @@
 #include "components/exo/surface.h"
 #include "components/exo/toast_surface.h"
 #include "components/exo/toast_surface_manager.h"
+#include "components/exo/wm_helper.h"
 #include "components/exo/xdg_shell_surface.h"
 #include "third_party/angle/include/GLES2/gl2.h"
 #include "third_party/angle/include/GLES2/gl2ext.h"

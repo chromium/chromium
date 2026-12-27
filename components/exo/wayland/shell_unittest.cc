@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "ash/shell.h"
+
 #include <xdg-shell-client-protocol.h>
 
 #include <cstdint>
