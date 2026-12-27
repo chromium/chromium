@@ -117,9 +117,9 @@ autoninja -C out/Default components_unittests unit_tests browser_tests
 # Browser tests (verifies page load, LitElement DOM, Mojo wiring, and Task Ingress E2E flows)
 out/Default/browser_tests --gtest_filter="BrowserActuatorInternalsUIBrowserTest*.*:BrowserActuatorInternalsAppBrowserTest.*"
 
-# Backend unit tests (verifies Mojo interface implementation, config, and typemap traits)
+# Backend unit tests (verifies Mojo interface implementation and config)
 out/Default/unit_tests --gtest_filter="BrowserActuatorInternals*"
 
-# Component unit tests (verifies task ingress payload decoding and stream session recording)
-out/Default/components_unittests --gtest_filter="TaskIngressTransportHandler*:SessionStreamRecorder*:ClientSessionStartRecorderTest.*"
+# Component unit tests (verifies typemap traits, task ingress payload decoding, and stream session recording)
+out/Default/components_unittests --gtest_filter="BrowserActuatorInternalsMojomTraitsTest.*:TaskIngressTransportHandler*:SessionStreamRecorder*:ClientSessionStartRecorderTest.*"
 ```

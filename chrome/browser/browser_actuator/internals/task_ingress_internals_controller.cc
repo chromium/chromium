@@ -18,8 +18,8 @@
 #include "base/strings/string_util.h"
 #include "base/types/expected.h"
 #include "chrome/browser/browser_actuator/agent_browser_service_factory.h"
-#include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/browser_actuator/internals/browser_actuator_internals.mojom.h"
 #include "components/browser_actuator/public/agent_browser_service.h"
 #include "components/browser_actuator/public/browser_actuator_task_client.h"
 #include "components/browser_actuator/public/proto/auto_password_change.pb.h"
@@ -60,7 +60,8 @@ BrowserActuatorTaskClient::ExecutionMode ToClientExecutionMode(
 }  // namespace
 
 TaskIngressInternalsController::TaskIngressInternalsController(
-    Profile* profile, StatusChangedCallback on_status_changed)
+    Profile* profile,
+    StatusChangedCallback on_status_changed)
     : profile_(profile), on_status_changed_(std::move(on_status_changed)) {
   if (profile_) {
     profile_observation_.Observe(profile_);
@@ -68,7 +69,8 @@ TaskIngressInternalsController::TaskIngressInternalsController(
 }
 
 TaskIngressInternalsController::TaskIngressInternalsController(
-    ClientFactory client_factory, StatusChangedCallback on_status_changed)
+    ClientFactory client_factory,
+    StatusChangedCallback on_status_changed)
     : client_factory_(std::move(client_factory)),
       on_status_changed_(std::move(on_status_changed)) {}
 

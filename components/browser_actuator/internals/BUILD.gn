@@ -1,0 +1,63 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//mojo/public/tools/bindings/mojom.gni")
+
+mojom("mojo_bindings") {
+  sources = [ "browser_actuator_internals.mojom" ]
+  webui_module_path = "/"
+  public_deps = [
+    "//mojo/public/mojom/base",
+    "//url/mojom:url_mojom_gurl",
+  ]
+
+  cpp_typemaps = [
+    {
+      types = [
+        {
+          mojom = "browser_actuator_internals.mojom.RecordedEvent"
+          cpp = "::stream_transport::SessionEventSnapshot"
+        },
+        {
+          mojom = "browser_actuator_internals.mojom.SessionSummary"
+          cpp = "::stream_transport::SessionSnapshot"
+        },
+        {
+          mojom = "browser_actuator_internals.mojom.DownstreamDeliveryStatus"
+          cpp = "::stream_transport::DownstreamDeliveryStatus"
+        },
+        {
+          mojom = "browser_actuator_internals.mojom.ClientSessionStartStatus"
+          cpp = "::stream_transport::ClientSessionStartStatus"
+        },
+        {
+          mojom = "browser_actuator_internals.mojom.ClientSessionStartSummary"
+          cpp = "::stream_transport::ClientSessionStartSnapshot"
+        },
+      ]
+      traits_headers = [ "browser_actuator_internals_mojom_traits.h" ]
+      traits_sources = [ "browser_actuator_internals_mojom_traits.cc" ]
+      traits_public_deps = [
+        "//base",
+        "//components/stream_transport/internal:client_session_start_recorder",
+        "//components/stream_transport/internal:session_stream_recorder",
+        "//mojo/public/cpp/base",
+      ]
+    },
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "browser_actuator_internals_mojom_traits_unittest.cc" ]
+  deps = [
+    ":mojo_bindings",
+    "//base",
+    "//components/stream_transport/internal:client_session_start_recorder",
+    "//components/stream_transport/internal:session_stream_recorder",
+    "//mojo/public/cpp/test_support:test_utils",
+    "//testing/gmock",
+    "//testing/gtest",
+  ]
+}

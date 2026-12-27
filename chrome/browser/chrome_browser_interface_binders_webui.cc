@@ -6,7 +6,6 @@
 
 #include "base/feature_list.h"
 #include "build/android_buildflags.h"
-#include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom.h"
 #include "chrome/browser/browser_actuator/internals/browser_actuator_internals_ui.h"
 #include "chrome/browser/chrome_browser_interface_binders.h"
 #include "chrome/browser/chrome_browser_interface_binders_webui_parts.h"
@@ -43,6 +42,7 @@
 #include "chrome/browser/ui/webui/usb_internals/usb_internals_ui.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/public/mojom/actor_internals.mojom.h"
+#include "components/browser_actuator/internals/browser_actuator_internals.mojom.h"
 #include "components/commerce/content/browser/commerce_internals_ui.h"
 #include "components/commerce/core/internals/mojom/commerce_internals.mojom.h"
 #include "components/contextual_tasks/public/features.h"

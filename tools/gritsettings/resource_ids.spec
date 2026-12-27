@@ -258,7 +258,7 @@
     "META": {"sizes": {"includes": [50],}},
     "includes": [2900],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/browser_actuator_internals/resources.grd": {
+  "<(SHARED_INTERMEDIATE_DIR)/components/browser_actuator/internals/resources/resources.grd": {
     "META": {"sizes": {"includes": [10],}},
     "includes": [2910],
   },

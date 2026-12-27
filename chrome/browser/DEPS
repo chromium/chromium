@@ -66,6 +66,7 @@ include_rules = [
   "+components/bookmarks/managed",
   "+components/bookmarks/test",
   "+components/breadcrumbs/core",
+  "+components/browser_actuator/internals",
   "+components/browser_actuator/public",
   "+components/browser_apis/bookmarks",
   "+components/browser_apis/browser_controls",
