@@ -14,6 +14,12 @@ BASE_FEATURE(kExpandMediaFoundationEncodingResolutions,
 BASE_FEATURE(kMediaFoundationEncodeColorSpace,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Negotiates a large CODECAPI_AVEncMPVGOPSize (up to 65520) on Intel VP9
+// HMFTs so MFVEA's software keyframe tracking controls periodic keyframes
+// without colliding with an internal MFT GOP timer.
+BASE_FEATURE(kMediaFoundationIntelVp9LargeGopForSoftwareControl,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 #ifndef ARCH_CPU_X86
 // Temporal layers are reported to be supported by the Intel driver, but are
 // only considered supported by MediaFoundation depending on these flags. This

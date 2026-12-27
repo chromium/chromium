@@ -3443,6 +3443,19 @@
       "features": [
         "disable_d3d12_h264_l1t3_encoding"
       ]
+    },
+    {
+      "id": 520,
+      "cr_bugs": [593427049],
+      "description": "Use a large GOP size on Intel VP9 HMFT so MFVEA software keyframe tracking does not collide with the internal MFT GOP timer.",
+      "os": {
+        "type": "win"
+      },
+      "vendor_id": "0x8086",
+      "multi_gpu_category": "any",
+      "features": [
+        "use_large_vp9_hmft_gop_size"
+      ]
     }
   ]
 }

@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "base/containers/circular_deque.h"
+#include "base/containers/flat_map.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
@@ -453,6 +454,12 @@ class FakeMFTransform
         mean_bitrate = value->ulVal;
       } else if (IsEqualGUID(*api, CODECAPI_AVEncCommonMaxBitRate)) {
         max_bitrate = value->ulVal;
+      } else if (IsEqualGUID(*api, CODECAPI_AVEncMPVGOPSize)) {
+        gop_size_attempts.push_back(value->ulVal);
+        auto it = gop_size_set_results.find(value->ulVal);
+        if (it != gop_size_set_results.end()) {
+          return it->second;
+        }
       }
     }
     return S_OK;
@@ -484,6 +491,8 @@ class FakeMFTransform
 
   bool reject_full_range_input = false;
   int reject_next_process_input_count = 0;
+  base::flat_map<uint32_t, HRESULT> gop_size_set_results;
+  std::vector<uint32_t> gop_size_attempts;
   ComMFMediaType current_input_type;
   ComMFMediaType current_output_type;
   std::optional<uint32_t> rate_control_mode;
@@ -894,7 +903,9 @@ class MediaFoundationVideoEncodeAcceleratorFakeMftTest
   void SetUpEncoder(DriverVendor vendor = DriverVendor::kAMD,
                     int num_temporal_layers = 1,
                     VideoCodecProfile profile = H264PROFILE_BASELINE,
-                    int num_bitstream_buffers = 4) {
+                    int num_bitstream_buffers = 4,
+                    gpu::GpuDriverBugWorkarounds workarounds =
+                        gpu::GpuDriverBugWorkarounds()) {
     ASSERT_TRUE(InitializeMediaFoundation());
 
     fake_encoder_ = Microsoft::WRL::Make<FakeMFTransform>();
@@ -919,8 +930,7 @@ class MediaFoundationVideoEncodeAcceleratorFakeMftTest
         output_type->SetGUID(MF_MT_SUBTYPE, output_subtype));
 
     encoder_ = std::make_unique<TestMediaFoundationVideoEncodeAccelerator>(
-        gpu::GpuPreferences(), gpu::GpuDriverBugWorkarounds(),
-        CHROME_LUID{0, 0});
+        gpu::GpuPreferences(), workarounds, CHROME_LUID{0, 0});
     encoder_->InitializeForTesting(&client_, std::make_unique<NullMediaLog>(),
                                    kFrameSize, /*dxgi_device_manager=*/nullptr);
     encoder_->SetEncoderForTesting(
@@ -2003,6 +2013,118 @@ TEST_F(MediaFoundationVideoEncodeAcceleratorIntelVp9UmaTest,
   DestroyEncoder();
   histogram_tester.ExpectUniqueSample(
       "Media.VideoEncode.MFVEA.Intel.VP9.UnsolicitedKeyFrameCount", 1, 1);
+}
+
+struct GopNegotiationTestCase {
+  const char* name;
+  DriverVendor vendor = DriverVendor::kIntel;
+  VideoCodecProfile profile = VP9PROFILE_PROFILE0;
+  uint32_t gop_length = 3000;
+  bool use_large_vp9_hmft_gop_size = true;
+  std::vector<std::pair<uint32_t, HRESULT>> set_results;
+  std::vector<uint32_t> expected_attempts;
+  bool expect_success = true;
+};
+
+class MediaFoundationVideoEncodeAcceleratorGopNegotiationTest
+    : public MediaFoundationVideoEncodeAcceleratorFakeMftTest,
+      public ::testing::WithParamInterface<GopNegotiationTestCase> {};
+
+TEST_P(MediaFoundationVideoEncodeAcceleratorGopNegotiationTest,
+       NegotiatesMftGopSize) {
+  const GopNegotiationTestCase& tc = GetParam();
+  gpu::GpuDriverBugWorkarounds workarounds;
+  workarounds.use_large_vp9_hmft_gop_size = tc.use_large_vp9_hmft_gop_size;
+  SetUpEncoder(tc.vendor, /*num_temporal_layers=*/1, tc.profile,
+               /*num_bitstream_buffers=*/4, workarounds);
+  encoder_->set_gop_length_for_testing(tc.gop_length);
+  fake_encoder_->gop_size_set_results =
+      base::flat_map<uint32_t, HRESULT>(tc.set_results);
+
+  EXPECT_EQ(
+      encoder_->ConfigureEncoderModesAndParametersForTesting(
+          Bitrate::ConstantBitrate(1'000'000u), /*framerate=*/30u, tc.profile),
+      tc.expect_success);
+  EXPECT_EQ(fake_encoder_->gop_size_attempts, tc.expected_attempts);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    MediaFoundationVideoEncodeAcceleratorGopNegotiationTest,
+    ::testing::Values(
+        GopNegotiationTestCase{
+            .name = "SetsMaxGopSize",
+            .expected_attempts = {65520},
+        },
+        GopNegotiationTestCase{
+            .name = "RejectedMaxGopFallsBackToGopLength",
+            .set_results = {{65520, E_INVALIDARG}},
+            .expected_attempts = {65520, 3000},
+        },
+        GopNegotiationTestCase{
+            .name = "SFalseMaxGopFallsBackToGopLength",
+            .set_results = {{65520, S_FALSE}},
+            .expected_attempts = {65520, 3000},
+        },
+        GopNegotiationTestCase{
+            .name = "MaxAndFallbackRejectedReturnsFalse",
+            .set_results = {{65520, E_INVALIDARG}, {3000, E_INVALIDARG}},
+            .expected_attempts = {65520, 3000},
+            .expect_success = false,
+        },
+        GopNegotiationTestCase{
+            .name = "ZeroGopPassesThrough",
+            .gop_length = 0,
+            .expected_attempts = {0},
+        },
+        GopNegotiationTestCase{
+            .name = "GopAtMaxPassesThrough",
+            .gop_length = 65520,
+            .set_results = {{65520, E_INVALIDARG}},
+            .expected_attempts = {65520},
+            .expect_success = false,
+        },
+        GopNegotiationTestCase{
+            .name = "GopAboveMaxPassesThrough",
+            .gop_length = 70000,
+            .expected_attempts = {70000},
+        },
+        GopNegotiationTestCase{
+            .name = "WorkaroundDisabledUsesBaselineGop",
+            .use_large_vp9_hmft_gop_size = false,
+            .expected_attempts = {3000},
+        },
+        GopNegotiationTestCase{
+            .name = "NonIntelVp9UsesBaselineGop",
+            .vendor = DriverVendor::kAMD,
+            .profile = VP9PROFILE_PROFILE0,
+            .expected_attempts = {3000},
+        },
+        GopNegotiationTestCase{
+            .name = "IntelH264UsesBaselineGop",
+            .vendor = DriverVendor::kIntel,
+            .profile = H264PROFILE_BASELINE,
+            .expected_attempts = {3000},
+        }),
+    [](const ::testing::TestParamInfo<GopNegotiationTestCase>& info) {
+      return info.param.name;
+    });
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorFakeMftTest,
+       GopNegotiationRespectsKillSwitchFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      kMediaFoundationIntelVp9LargeGopForSoftwareControl);
+  gpu::GpuDriverBugWorkarounds workarounds;
+  workarounds.use_large_vp9_hmft_gop_size = true;
+  SetUpEncoder(DriverVendor::kIntel, /*num_temporal_layers=*/1,
+               VP9PROFILE_PROFILE0, /*num_bitstream_buffers=*/4, workarounds);
+  encoder_->set_gop_length_for_testing(3000);
+
+  EXPECT_TRUE(encoder_->ConfigureEncoderModesAndParametersForTesting(
+      Bitrate::ConstantBitrate(1'000'000u), /*framerate=*/30u,
+      VP9PROFILE_PROFILE0));
+  EXPECT_THAT(fake_encoder_->gop_size_attempts, testing::ElementsAre(3000));
 }
 
 }  // namespace media

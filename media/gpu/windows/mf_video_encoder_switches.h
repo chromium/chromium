@@ -19,6 +19,8 @@ namespace media {
 
 BASE_DECLARE_FEATURE(kExpandMediaFoundationEncodingResolutions);
 MEDIA_GPU_EXPORT BASE_DECLARE_FEATURE(kMediaFoundationEncodeColorSpace);
+MEDIA_GPU_EXPORT BASE_DECLARE_FEATURE(
+    kMediaFoundationIntelVp9LargeGopForSoftwareControl);
 
 #ifndef ARCH_CPU_X86
 BASE_DECLARE_FEATURE(kMediaFoundationVP9L1T2Support);

@@ -22,6 +22,7 @@
 
 #include "base/containers/fixed_flat_set.h"
 #include "base/containers/heap_array.h"
+#include "base/feature_list.h"
 #include "base/features.h"
 #include "base/memory/shared_memory_mapping.h"
 #include "base/memory/unsafe_shared_memory_region.h"
@@ -2147,9 +2148,29 @@ bool MediaFoundationVideoEncodeAccelerator::SetEncoderModes() {
     RETURN_ON_HR_FAILURE(hr, "Couldn't set adaptive mode", false);
   }
 
-  var.ulVal = gop_length_;
+  // Raise smaller nonzero MFT GOP sizes to 65520 (~36 minutes at 30 fps) so
+  // MFVEA's software keyframe tracking governs periodic keyframes; 0 and
+  // values >= 65520 pass through unchanged. 65520 is even and divisible by
+  // 2/4/8/16/30/60 for L1T2/L1T3 temporal patterns, and below uint16_t max
+  // (65535) to match Intel HuC BRC firmware (uint16_t INIT_GopPicSize /
+  // UPD_GopPicSize) and oneVPL (uint16_t mfxInfoMFX::GopPicSize) without
+  // risking +1 wrap.
+  constexpr uint32_t kMaxGopSize = 65520;
+  const bool use_large_gop =
+      codec_ == VideoCodec::kVP9 && vendor_ == DriverVendor::kIntel &&
+      workarounds_.use_large_vp9_hmft_gop_size &&
+      base::FeatureList::IsEnabled(
+          kMediaFoundationIntelVp9LargeGopForSoftwareControl) &&
+      gop_length_ > 0 && gop_length_ < kMaxGopSize;
+  var.ulVal = use_large_gop ? kMaxGopSize : gop_length_;
   DVLOG(3) << "Setting CODECAPI_AVEncMPVGOPSize to " << var.ulVal;
   hr = codec_api_->SetValue(&CODECAPI_AVEncMPVGOPSize, &var);
+  if (use_large_gop && hr != S_OK) {
+    DVLOG(1) << "Couldn't set CODECAPI_AVEncMPVGOPSize to " << kMaxGopSize
+             << ": " << PrintHr(hr) << "; falling back to " << gop_length_;
+    var.ulVal = gop_length_;
+    hr = codec_api_->SetValue(&CODECAPI_AVEncMPVGOPSize, &var);
+  }
   RETURN_ON_HR_FAILURE(hr, "Couldn't set keyframe interval", false);
 
   if (S_OK == codec_api_->IsModifiable(&CODECAPI_AVLowLatencyMode)) {
