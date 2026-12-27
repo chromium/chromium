@@ -236,6 +236,13 @@ struct BrowserViewTabbedLayoutImpl::TransientLayoutData {
   SeparatorInfo separator_info;
   SidePanelContentAnimation side_panel_content_animation;
 
+  int GetToolbarMinimumWidth(const views::View& toolbar) {
+    if (!cached_toolbar_minimum_width_.has_value()) {
+      cached_toolbar_minimum_width_ = toolbar.GetMinimumSize().width();
+    }
+    return *cached_toolbar_minimum_width_;
+  }
+
   double vertical_tabs_top_corner() const {
     double top_corner = vertical_tab_strip_animation.top_corner;
     if (organizer_panel_animation.blend_with_vertical_tabs) {
@@ -270,6 +277,9 @@ struct BrowserViewTabbedLayoutImpl::TransientLayoutData {
                ? horizontal_layout.vertical_tab_strip_width
                : 0;
   }
+
+ private:
+  std::optional<int> cached_toolbar_minimum_width_;
 };
 
 BrowserViewTabbedLayoutImpl::BrowserViewTabbedLayoutImpl(
@@ -458,7 +468,6 @@ BrowserViewTabbedLayoutImpl::CalculateHorizontalLayout(
   layout.min_content_width = kContentsContainerMinimumWidth;
 
   // Get information about the vertical tabstrip, if present.
-  const int toolbar_minimum_width = views().toolbar->GetMinimumSize().width();
   int min_vertical_tab_strip_width = 0;
   int preferred_vertical_tab_strip_width = 0;
   if (layout_data_->tab_strip_type == TabStripType::kVertical) {
@@ -506,7 +515,8 @@ BrowserViewTabbedLayoutImpl::CalculateHorizontalLayout(
       // Subtract everything that must go to the right of the vertical tabstrip
       // from the available width.
       const int remainder =
-          params.visual_client_area.width() - toolbar_minimum_width -
+          params.visual_client_area.width() -
+          layout_data_->GetToolbarMinimumWidth(*views().toolbar) -
           base::ClampCeil(
               params.trailing_exclusion.ContentWithPadding().width());
       preferred_vertical_tab_strip_width =
@@ -548,6 +558,8 @@ BrowserViewTabbedLayoutImpl::CalculateHorizontalLayout(
     // See if the toolbar-height side panel can fit next to the toolbar. If not,
     // it is forced into content height.
     if (!layout.force_top_container_to_top) {
+      const int toolbar_minimum_width =
+          layout_data_->GetToolbarMinimumWidth(*views().toolbar);
       const int remainder = params.visual_client_area.width() -
                             (toolbar_minimum_width + layout.side_panel_padding);
       layout.force_top_container_to_top = remainder < min_side_panel_width;
@@ -557,17 +569,12 @@ BrowserViewTabbedLayoutImpl::CalculateHorizontalLayout(
       if (!layout.force_top_container_to_top) {
         preferred_side_panel_width =
             std::min(preferred_side_panel_width, remainder);
+        // The toolbar shares a row with the side panel, so the content area
+        // must be at least as wide as the toolbar.
+        layout.min_content_width =
+            std::max(layout.min_content_width, toolbar_minimum_width);
       }
     }
-  }
-
-  // If the top container is not forced to the top, it occupies the same
-  // horizontal row as the side panel. In this case, ensure that the minimum
-  // width of the content area includes the minimum width of the toolbar.
-  if (IsParentedToAndVisible(views().side_panel.get(), views().browser_view) &&
-      !layout.force_top_container_to_top) {
-    layout.min_content_width =
-        std::max(layout.min_content_width, toolbar_minimum_width);
   }
 
   // Start with the minimum values for each element.
@@ -631,6 +638,10 @@ BrowserViewTabbedLayoutImpl::CalculateOrganizerPanelAnimation() const {
 
 BrowserViewTabbedLayoutImpl::VerticalTabStripAnimation
 BrowserViewTabbedLayoutImpl::CalculateVerticalTabStripAnimation() {
+  if (layout_data_->tab_strip_type != TabStripType::kVertical) {
+    return {};
+  }
+
   // Since the state of the side panel and bookmarks can change outside of
   // tabstrip animations, maybe update the top corner animation value for a
   // collapsed tabstrip. This must be done before layout is calculated.
@@ -647,47 +658,46 @@ BrowserViewTabbedLayoutImpl::CalculateVerticalTabStripAnimation() {
 
   auto* const controller = delegate().GetAnimationController();
 
-  if (layout_data_->tab_strip_type == TabStripType::kVertical) {
-    double top_corner_collapsed_state = 1.0;
-    const bool would_have_separator = has_infobar || !is_split_view;
-    switch (layout_data_->window_state) {
-      case WindowState::kFullscreen:
-        top_corner_collapsed_state = 1.0;
-        break;
-      case WindowState::kFullscreenWithToolbar:
+  double top_corner_collapsed_state = 1.0;
+  const bool would_have_separator = has_infobar || !is_split_view;
+  switch (layout_data_->window_state) {
+    case WindowState::kFullscreen:
+      top_corner_collapsed_state = 1.0;
+      break;
+    case WindowState::kFullscreenWithToolbar:
+      top_corner_collapsed_state =
+          would_have_separator ? side_panel_corner_value : -1.0;
+      max_uncollapsed_top_corner = top_corner_collapsed_state;
+      break;
+    case WindowState::kNormal:
+    case WindowState::kMaximized:
+      if (layout_data_->revised_params.leading_exclusion.ContentWithPadding()
+              .height() > 0) {
         top_corner_collapsed_state =
-            would_have_separator ? side_panel_corner_value : -1.0;
-        max_uncollapsed_top_corner = top_corner_collapsed_state;
-        break;
-      case WindowState::kNormal:
-      case WindowState::kMaximized:
-        if (layout_data_->revised_params.leading_exclusion.ContentWithPadding()
-                .height() > 0) {
-          top_corner_collapsed_state =
-              delegate().IsBookmarkBarVisible() || !would_have_separator
-                  ? -1.0
-                  : side_panel_corner_value;
-        }
-        break;
-    }
-
-    auto* const animations =
-        controller->GetAnimationProvider<TabStripAnimations>();
-    animations->UpdateDefaultValue(TabStripAnimations::kVerticalTabStrip,
-                                   TabStripAnimations::kTopCorner,
-                                   top_corner_collapsed_state);
+            delegate().IsBookmarkBarVisible() || !would_have_separator
+                ? -1.0
+                : side_panel_corner_value;
+      }
+      break;
   }
+
+  auto* const animations =
+      controller->GetAnimationProvider<TabStripAnimations>();
+  animations->UpdateDefaultValue(TabStripAnimations::kVerticalTabStrip,
+                                 TabStripAnimations::kTopCorner,
+                                 top_corner_collapsed_state);
 
   // Now that the proper default value is set, calculate all of the corner
   // animation values.
-  int leading_exclusion_height = GetCollapsedVerticalTabStripRelativeTop();
   VerticalTabStripAnimation animation;
   animation.current_motion =
       controller->GetCurrentMotion(TabStripAnimations::kVerticalTabStrip);
-  animation.top_offset = base::ClampRound(
-      leading_exclusion_height *
-      *controller->GetCurrentValue(TabStripAnimations::kVerticalTabStrip,
-                                   TabStripAnimations::kTabStripTop));
+  const double tab_strip_top = *controller->GetCurrentValue(
+      TabStripAnimations::kVerticalTabStrip, TabStripAnimations::kTabStripTop);
+  if (tab_strip_top > 0.0) {
+    animation.top_offset = base::ClampRound(
+        tab_strip_top * GetCollapsedVerticalTabStripRelativeTop());
+  }
   animation.expand_on_hover_width =
       *controller->GetCurrentValue(TabStripAnimations::kVerticalTabStrip,
                                    TabStripAnimations::kTabStripHoverWidth);
