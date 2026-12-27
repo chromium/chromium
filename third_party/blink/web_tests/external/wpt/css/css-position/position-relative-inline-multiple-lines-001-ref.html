@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Position reference</title>
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<style>
+  .container { width: 100px; margin-bottom: 10px; font: 20px/20px Ahem; color: green; }
+  .outer { background-color: lightblue; }
+  .inner { color: blue; }
+</style>
+
+<div class="container">X <span class="positioned outer">XX XX <span class="positioned inner">XX XX</span> XX</span> X</div>
+<div class="container" style="direction: rtl">X <span class="positioned outer">XX XX <span class="positioned inner">XX XX</span> XX</span> X</div>
+<div class="container">X <span class="positioned outer">XX <div>XX</div> <span class="positioned inner">XX</span></span> X</div>
