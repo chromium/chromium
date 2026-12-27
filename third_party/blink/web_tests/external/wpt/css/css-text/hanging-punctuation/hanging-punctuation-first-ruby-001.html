@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Text: hanging-punctuation: first hangs only the first line in content with ruby</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#valdef-hanging-punctuation-first">
+<link rel="match" href="reference/hanging-punctuation-first-ruby-001-ref.html">
+<meta name="assert" content="hanging-punctuation: first hangs the opening quote on the first formatted line only. The lines after it start at the start edge.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+div {
+    font: 20px/2 Ahem;
+    margin-left: 40px;
+    hanging-punctuation: first;
+}
+</style>
+<div>"X<br><ruby>XX<rt>X</rt></ruby><br><ruby>XX<rt>X</rt></ruby></div>

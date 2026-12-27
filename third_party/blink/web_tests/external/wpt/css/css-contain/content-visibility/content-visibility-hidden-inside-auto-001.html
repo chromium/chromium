@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Containment: content-visibility: hidden box inside a content-visibility: auto box</title>
+<link rel="help" href="https://drafts.csswg.org/css-contain/#content-visibility">
+<link rel="match" href="content-visibility-hidden-inside-auto-001-ref.html">
+<meta name="assert" content="A content-visibility: hidden box inside an on-screen content-visibility: auto box paints its own border, also when the auto box was content-visibility: hidden before.">
+<script src="/common/reftest-wait.js"></script>
+<style>
+  .container {
+    width: 200px;
+    margin-bottom: 10px;
+    background-color: blue;
+  }
+  .hidden {
+    content-visibility: hidden;
+    width: 100px;
+    height: 50px;
+    border: 10px solid green;
+  }
+</style>
+<p>The test passes if it matches the reference.</p>
+<div class="container" style="content-visibility: auto"><div class="hidden">FAIL</div></div>
+<div class="container" id="hiddenToAuto" style="content-visibility: hidden"><div class="hidden">FAIL</div></div>
+<script>
+  window.onload = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+    hiddenToAuto.style.contentVisibility = "auto";
+    requestAnimationFrame(() => requestAnimationFrame(takeScreenshot));
+  }));
+</script>
+</html>
