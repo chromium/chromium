@@ -16,19 +16,24 @@ promise_test(async t => {
   form.action = wEndingURL;
 
   const wStartingCode = `
-    window.onload = () => { window.onloadFired = true; };
-    opener.postMessage({ historyLength: history.length, locationHref: location.href }, "*");
     opener.document.querySelector("form").submit();
+    opener.postMessage({
+      historyLength: history.length,
+      locationHref: location.href,
+      readyState: document.readyState
+    }, "*");
   `;
 
-  const wStartingURL = codeInjectorURL(wStartingCode);
+  const wStartingURL = absoluteURL(
+      "resources/slow-code-injector.html?pipe=sub(none)&code=" +
+      encodeURIComponent(wStartingCode));
   const w = window.open(wStartingURL, "the-window");
   t.add_cleanup(() => w.close());
 
   const wBeforeLoadedMessage = await waitForMessage();
   assert_equals(wBeforeLoadedMessage.historyLength, 1, "window's starting history.length");
   assert_equals(wBeforeLoadedMessage.locationHref, wStartingURL, "window's starting location.href");
-  assert_equals(w.onloadFired, undefined, "window's onload not fired yet");
+  assert_equals(wBeforeLoadedMessage.readyState, "loading", "window's document must still be loading");
 
   const wAfterFormSubmitMessage = await waitForMessage();
   assert_equals(wAfterFormSubmitMessage.historyLength, 2, "window's after-submit history.length");
