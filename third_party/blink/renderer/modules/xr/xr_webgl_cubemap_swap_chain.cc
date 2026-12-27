@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/modules/xr/xr_webgl_cubemap_swap_chain.h"
 
+#include <vector>
+
+#include "base/logging.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_framebuffer.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_texture.h"
@@ -60,7 +63,7 @@ constexpr char kFragmentShader[] = R"(#version 100
     gl_FragColor = textureCube(u_Cubemap, v_TexCoord3D);
   })";
 
-void VerifyShader(gpu::gles2::GLES2Interface* gl, GLuint shader_id) {
+bool VerifyShader(gpu::gles2::GLES2Interface* gl, GLuint shader_id) {
   GLint compile_status = 0;
   gl->GetShaderiv(shader_id, GL_COMPILE_STATUS, &compile_status);
 
@@ -73,12 +76,13 @@ void VerifyShader(gpu::gles2::GLES2Interface* gl, GLuint shader_id) {
     std::vector<char> info_log(log_length);
     gl->GetShaderInfoLog(shader_id, log_length, nullptr, info_log.data());
 
-    CHECK(compile_status != GL_FALSE) << "Shader compilation failed:\n"
-                                      << info_log.data();
+    DLOG(ERROR) << "Shader compilation failed:\n" << info_log.data();
+    return false;
   }
+  return true;
 }
 
-void VerifyProgram(gpu::gles2::GLES2Interface* gl, GLuint program_id) {
+bool VerifyProgram(gpu::gles2::GLES2Interface* gl, GLuint program_id) {
   GLint link_status = 0;
   gl->GetProgramiv(program_id, GL_LINK_STATUS, &link_status);
 
@@ -91,12 +95,13 @@ void VerifyProgram(gpu::gles2::GLES2Interface* gl, GLuint program_id) {
     std::vector<char> info_log(log_length);
     gl->GetProgramInfoLog(program_id, log_length, nullptr, info_log.data());
 
-    CHECK(link_status != GL_FALSE) << "Program linking failed:\n"
-                                   << info_log.data();
+    DLOG(ERROR) << "Program linking failed:\n" << info_log.data();
+    return false;
   }
+  return true;
 }
 
-void AttachShader(gpu::gles2::GLES2Interface* gl,
+bool AttachShader(gpu::gles2::GLES2Interface* gl,
                   GLuint program_id,
                   const char* shader_source,
                   GLenum shader_type) {
@@ -105,11 +110,18 @@ void AttachShader(gpu::gles2::GLES2Interface* gl,
   const GLint shader_length = base::checked_cast<GLint>(source.length());
 
   GLuint shader = gl->CreateShader(shader_type);
+  if (!shader) {
+    return false;
+  }
   gl->ShaderSource(shader, 1, &shader_data, &shader_length);
   gl->CompileShader(shader);
-  VerifyShader(gl, shader);
+  if (!VerifyShader(gl, shader)) {
+    gl->DeleteShader(shader);
+    return false;
+  }
   gl->AttachShader(program_id, shader);
   gl->DeleteShader(shader);
+  return true;
 }
 
 XRWebGLSwapChain::Descriptor MakeLayerDescriptor(
@@ -130,10 +142,30 @@ XRWebGLCubemapSwapChain::XRWebGLCubemapSwapChain(
                        wrapped_swapchain->webgl2()),
       wrapped_swapchain_(wrapped_swapchain) {}
 
+void XRWebGLCubemapSwapChain::OnContextGenerationChanged() {
+  owned_texture_ = 0;
+  vao_ = 0;
+  vertex_buffer_ = 0;
+  index_buffer_ = 0;
+  copy_program_ = 0;
+  texture_uniform_ = -1;
+  face_index_uniform_ = -1;
+  position_handle_ = -1;
+  wrapped_swapchain_->SyncContextGeneration();
+}
+
 void XRWebGLCubemapSwapChain::Dispose() {
+  if (!IsContextGenerationValid()) {
+    return;
+  }
+  InvalidateCurrentTexture();
   gpu::gles2::GLES2Interface* gl = context()->ContextGL();
   if (!gl) {
     return;
+  }
+  if (owned_texture_) {
+    gl->DeleteTextures(1, &owned_texture_);
+    owned_texture_ = 0;
   }
   if (vao_) {
     gl->DeleteVertexArraysOES(1, &vao_);
@@ -154,8 +186,9 @@ void XRWebGLCubemapSwapChain::Dispose() {
 }
 
 WebGLUnownedTexture* XRWebGLCubemapSwapChain::ProduceTexture() {
-  if (owned_texture_) {
-    return owned_texture_;
+  if (owned_texture_ && IsContextGenerationValid()) {
+    return MakeGarbageCollected<WebGLUnownedTexture>(context(), owned_texture_,
+                                                     GL_TEXTURE_CUBE_MAP);
   }
 
   gpu::gles2::GLES2Interface* gl = context()->ContextGL();
@@ -167,6 +200,9 @@ WebGLUnownedTexture* XRWebGLCubemapSwapChain::ProduceTexture() {
 
   GLuint cubemap_texture = 0;
   gl->GenTextures(1, &cubemap_texture);
+  if (!cubemap_texture) {
+    return nullptr;
+  }
   gl->BindTexture(GL_TEXTURE_CUBE_MAP, cubemap_texture);
   gl->TexStorage2DEXT(GL_TEXTURE_CUBE_MAP, 1, descriptor().internal_format,
                       descriptor().width, descriptor().height);
@@ -179,45 +215,84 @@ WebGLUnownedTexture* XRWebGLCubemapSwapChain::ProduceTexture() {
       static_cast<DrawingBuffer::Client*>(context());
   client->DrawingBufferClientRestoreTextureCubeMapBinding();
 
-  owned_texture_ = MakeGarbageCollected<WebGLUnownedTexture>(
-      context(), cubemap_texture, GL_TEXTURE_CUBE_MAP);
+  GLuint program = gl->CreateProgram();
+  if (!program || !AttachShader(gl, program, kVertexShader, GL_VERTEX_SHADER) ||
+      !AttachShader(gl, program, kFragmentShader, GL_FRAGMENT_SHADER)) {
+    if (program) {
+      gl->DeleteProgram(program);
+    }
+    gl->DeleteTextures(1, &cubemap_texture);
+    return nullptr;
+  }
 
-  copy_program_ = gl->CreateProgram();
+  gl->LinkProgram(program);
+  if (!VerifyProgram(gl, program)) {
+    gl->DeleteProgram(program);
+    gl->DeleteTextures(1, &cubemap_texture);
+    return nullptr;
+  }
 
-  AttachShader(gl, copy_program_, kVertexShader, GL_VERTEX_SHADER);
-  AttachShader(gl, copy_program_, kFragmentShader, GL_FRAGMENT_SHADER);
-
-  gl->LinkProgram(copy_program_);
-  VerifyProgram(gl, copy_program_);
-
-  position_handle_ = gl->GetAttribLocation(copy_program_, "a_Position");
-  CHECK_NE(position_handle_, -1);
-  face_index_uniform_ = gl->GetUniformLocation(copy_program_, "u_FaceIndex");
-  CHECK_NE(face_index_uniform_, -1);
-  texture_uniform_ = gl->GetUniformLocation(copy_program_, "u_Cubemap");
-  CHECK_NE(texture_uniform_, -1);
+  GLint position_handle = gl->GetAttribLocation(program, "a_Position");
+  GLint face_index_uniform = gl->GetUniformLocation(program, "u_FaceIndex");
+  GLint texture_uniform = gl->GetUniformLocation(program, "u_Cubemap");
+  if (position_handle == -1 || face_index_uniform == -1 ||
+      texture_uniform == -1) {
+    gl->DeleteProgram(program);
+    gl->DeleteTextures(1, &cubemap_texture);
+    return nullptr;
+  }
 
   // Generate an internal VAO to more easily handle the default vertex state
   // needed for this copy.
-  gl->GenVertexArraysOES(1, &vao_);
-  gl->BindVertexArrayOES(vao_);
+  GLuint vao = 0;
+  gl->GenVertexArraysOES(1, &vao);
+  gl->BindVertexArrayOES(vao);
+  if (!vao) {
+    gl->DeleteProgram(program);
+    gl->DeleteTextures(1, &cubemap_texture);
+    return nullptr;
+  }
 
-  gl->GenBuffers(1, &vertex_buffer_);
-  gl->GenBuffers(1, &index_buffer_);
+  GLuint vertex_buffer = 0;
+  GLuint index_buffer = 0;
+  gl->GenBuffers(1, &vertex_buffer);
+  gl->GenBuffers(1, &index_buffer);
+  if (!vertex_buffer || !index_buffer) {
+    if (vertex_buffer) {
+      gl->DeleteBuffers(1, &vertex_buffer);
+    }
+    if (index_buffer) {
+      gl->DeleteBuffers(1, &index_buffer);
+    }
+    gl->DeleteProgram(program);
+    gl->DeleteTextures(1, &cubemap_texture);
+    gl->DeleteVertexArraysOES(1, &vao);
+    return nullptr;
+  }
 
-  gl->BindBuffer(GL_ARRAY_BUFFER, vertex_buffer_);
+  gl->BindBuffer(GL_ARRAY_BUFFER, vertex_buffer);
   gl->BufferData(GL_ARRAY_BUFFER, sizeof(kQuadVertices), kQuadVertices,
                  GL_STATIC_DRAW);
 
-  gl->BindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer_);
+  gl->BindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer);
   gl->BufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(kQuadIndices), kQuadIndices,
                  GL_STATIC_DRAW);
 
   // Set up position attribute.
-  gl->VertexAttribPointer(position_handle_, 2, GL_FLOAT, false, 0, nullptr);
-  gl->EnableVertexAttribArray(position_handle_);
+  gl->VertexAttribPointer(position_handle, 2, GL_FLOAT, false, 0, nullptr);
+  gl->EnableVertexAttribArray(position_handle);
 
-  return owned_texture_;
+  owned_texture_ = cubemap_texture;
+  copy_program_ = program;
+  position_handle_ = position_handle;
+  face_index_uniform_ = face_index_uniform;
+  texture_uniform_ = texture_uniform;
+  vao_ = vao;
+  vertex_buffer_ = vertex_buffer;
+  index_buffer_ = index_buffer;
+
+  return MakeGarbageCollected<WebGLUnownedTexture>(context(), owned_texture_,
+                                                   GL_TEXTURE_CUBE_MAP);
 }
 
 void XRWebGLCubemapSwapChain::SetLayer(XRCompositionLayer* layer) {
@@ -226,26 +301,41 @@ void XRWebGLCubemapSwapChain::SetLayer(XRCompositionLayer* layer) {
 }
 
 void XRWebGLCubemapSwapChain::OnFrameStart() {
+  XRWebGLSwapChain::OnFrameStart();
   wrapped_swapchain_->OnFrameStart();
 }
 
 void XRWebGLCubemapSwapChain::OnFrameEnd() {
+  SyncContextGeneration();
   if (!texture_was_queried()) {
     wrapped_swapchain_->OnFrameEnd();
     return;
   }
 
   gpu::gles2::GLES2Interface* gl = context()->ContextGL();
-  if (!gl) {
+  WebGLFramebuffer* framebuffer = gl ? GetFramebuffer() : nullptr;
+  if (!framebuffer) {
+    ResetTextureQueried();
     wrapped_swapchain_->OnFrameEnd();
     return;
   }
 
-  // Copy from the layers texture to the side-by-side wrapped texture.
+  // Copy from the layer's texture to the side-by-side wrapped texture.
   WebGLUnownedTexture* source_texture = GetCurrentTexture();
-  WebGLUnownedTexture* target_texture = wrapped_swapchain_->GetCurrentTexture();
+  if (!source_texture || !source_texture->Validate(context()) ||
+      !source_texture->HasObject() || !copy_program_ || !vertex_buffer_ ||
+      !index_buffer_ || position_handle_ < 0 || face_index_uniform_ < 0 ||
+      texture_uniform_ < 0) {
+    ResetTextureQueried();
+    wrapped_swapchain_->OnFrameEnd();
+    return;
+  }
 
-  if (!source_texture || !target_texture) {
+  WebGLUnownedTexture* target_texture = wrapped_swapchain_->GetCurrentTexture();
+  if (!target_texture || !target_texture->Validate(context()) ||
+      !target_texture->HasObject()) {
+    ResetTextureQueried();
+    wrapped_swapchain_->OnFrameEnd();
     return;
   }
 
@@ -265,7 +355,7 @@ void XRWebGLCubemapSwapChain::OnFrameEnd() {
 
     gl->BindVertexArrayOES(vao_);
 
-    gl->BindFramebuffer(GL_FRAMEBUFFER, GetFramebuffer()->Object());
+    gl->BindFramebuffer(GL_FRAMEBUFFER, framebuffer->Object());
     gl->FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                              GL_TEXTURE_2D, target_texture->Object(), 0);
 
@@ -280,6 +370,9 @@ void XRWebGLCubemapSwapChain::OnFrameEnd() {
       gl->DrawElements(GL_TRIANGLES, std::size(kQuadIndices), GL_UNSIGNED_SHORT,
                        nullptr);
     }
+
+    gl->FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                             GL_TEXTURE_2D, 0, 0);
   }
 
   wrapped_swapchain_->OnFrameEnd();
@@ -290,11 +383,11 @@ void XRWebGLCubemapSwapChain::OnFrameEnd() {
 
 std::unique_ptr<SharedImageHolder>
 XRWebGLCubemapSwapChain::TransferToSharedImageHolder() {
+  SyncContextGeneration();
   return {};
 }
 
 void XRWebGLCubemapSwapChain::Trace(Visitor* visitor) const {
-  visitor->Trace(owned_texture_);
   visitor->Trace(wrapped_swapchain_);
   XRWebGLSwapChain::Trace(visitor);
 }

@@ -28,10 +28,11 @@ class XRSwapChain : public GarbageCollected<XRSwapChain<Texture>> {
   virtual ~XRSwapChain() = default;
 
   Texture* GetCurrentTexture() {
+    OnBeforeGetCurrentTexture();
     if (!current_texture_) {
       current_texture_ = ProduceTexture();
     }
-    if (!was_texture_queried_) {
+    if (current_texture_ && !was_texture_queried_) {
       was_texture_queried_ = true;
       OnTextureQueried();
     }
@@ -42,7 +43,7 @@ class XRSwapChain : public GarbageCollected<XRSwapChain<Texture>> {
 
   // Manage the XRCompositorLayer this swap chain is associated with.
   virtual void SetLayer(XRCompositionLayer* layer) { layer_ = layer; }
-  XRCompositionLayer* layer() { return layer_.Get(); }
+  XRCompositionLayer* layer() const { return layer_.Get(); }
 
   // Indicates if the texture was queried during the most recent frame.
   bool texture_was_queried() const { return was_texture_queried_; }
@@ -56,7 +57,10 @@ class XRSwapChain : public GarbageCollected<XRSwapChain<Texture>> {
   // Produces a new Texture for the swap chain. Will not be called again unless
   // the current texture is reset.
   virtual Texture* ProduceTexture() = 0;
+  virtual void OnBeforeGetCurrentTexture() {}
   virtual void OnTextureQueried() {}
+
+  void ResetTextureQueried() { was_texture_queried_ = false; }
 
   // Resets the cached texture so that next GetCurrentTexture call will trigger
   // a ProduceTexture call.
@@ -67,7 +71,7 @@ class XRSwapChain : public GarbageCollected<XRSwapChain<Texture>> {
   }
 
   // Return the current texture if one has been produced and not reset.
-  Texture* current_texture() { return current_texture_; }
+  Texture* current_texture() const { return current_texture_; }
 
  private:
   Member<Texture> current_texture_;

@@ -7,6 +7,7 @@
 
 #include "third_party/blink/renderer/modules/xr/xr_webgl_swap_chain.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/xr_webgl_drawing_buffer.h"
+#include "third_party/blink/renderer/platform/heap/prefinalizer.h"
 
 namespace blink {
 
@@ -16,11 +17,15 @@ namespace blink {
 // TODO(crbug.com/40700985): This swap chain variant can be removed once
 // DRAW_INTO_TEXTURE_MAILBOX is the only remaining transport method.
 class XRWebGLDrawingBufferSwapChain final : public XRWebGLSwapChain {
+  USING_PRE_FINALIZER(XRWebGLDrawingBufferSwapChain, Dispose);
+
  public:
   XRWebGLDrawingBufferSwapChain(WebGLRenderingContextBase*,
                                 const XRWebGLSwapChain::Descriptor&,
                                 bool webgl2);
   ~XRWebGLDrawingBufferSwapChain() override;
+
+  void Dispose();
 
   WebGLUnownedTexture* ProduceTexture() override;
 
@@ -30,7 +35,13 @@ class XRWebGLDrawingBufferSwapChain final : public XRWebGLSwapChain {
 
   void Trace(Visitor* visitor) const override;
 
+ protected:
+  bool ShouldDetachAfterClear() const override { return false; }
+  void OnContextGenerationChanged() override;
+
  private:
+  bool EnsureDrawingBuffer();
+
   scoped_refptr<XRWebGLDrawingBuffer> drawing_buffer_;
 };
 

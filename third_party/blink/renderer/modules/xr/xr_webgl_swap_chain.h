@@ -5,8 +5,10 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_XR_XR_WEBGL_SWAP_CHAIN_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_XR_XR_WEBGL_SWAP_CHAIN_H_
 
+#include <cstdint>
 #include <memory>
 
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "gpu/command_buffer/common/sync_token.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h"
@@ -75,6 +77,12 @@ class XRWebGLSwapChain : public XRSwapChain<WebGLUnownedTexture> {
   const XRWebGLSwapChain::Descriptor& descriptor() const { return descriptor_; }
   bool webgl2() const { return webgl2_; }
 
+  void OnFrameStart() override;
+
+  // Synchronizes cached WebGL objects and subclass GL handles with the owning
+  // WebGL context's current context generation.
+  void SyncContextGeneration();
+
   void Trace(Visitor* visitor) const override;
 
   void ClearCurrentTexture();
@@ -89,12 +97,23 @@ class XRWebGLSwapChain : public XRSwapChain<WebGLUnownedTexture> {
   virtual gpu::SyncToken GetSyncToken() const { return gpu::SyncToken(); }
 
  protected:
+  void OnBeforeGetCurrentTexture() override;
   void OnTextureQueried() override;
+  virtual bool ShouldDetachAfterClear() const { return true; }
+
+  bool IsContextGenerationValid() const;
+  void InvalidateCurrentTexture();
+  virtual void OnContextGenerationChanged() {}
+
+  // Returns an internal scratch framebuffer valid for the current WebGL
+  // context generation, or nullptr if unavailable (e.g., when the context is
+  // lost).
   WebGLFramebuffer* GetFramebuffer();
 
  private:
   Member<WebGLRenderingContextBase> webgl_context_;
   Member<WebGLFramebuffer> framebuffer_;
+  uint64_t context_generation_ = 0;
 
   XRWebGLSwapChain::Descriptor descriptor_;
   bool webgl2_;
@@ -116,6 +135,9 @@ class XRWebGLStaticSwapChain final : public XRWebGLSwapChain {
   WebGLUnownedTexture* ProduceTexture() override;
 
   void OnFrameEnd() override;
+
+ protected:
+  void OnContextGenerationChanged() override;
 
  private:
   GLuint owned_texture_ = 0;
@@ -148,10 +170,14 @@ class XRWebGLSharedImageSwapChain final
 
   gpu::SyncToken GetSyncToken() const override { return sync_token_; }
 
+ protected:
+  void OnContextGenerationChanged() override;
+
  private:
   void EndTextureAccess(bool verify_sync_token);
 
   base::WeakPtr<WebGraphicsContext3DProviderWrapper> context_provider_wrapper_;
+  scoped_refptr<gpu::ClientSharedImage> scoped_shared_image_;
   std::unique_ptr<gpu::SharedImageTexture> shared_image_texture_;
   std::unique_ptr<gpu::SharedImageTexture::ScopedAccess>
       shared_image_scoped_access_;
