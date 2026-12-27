@@ -40,7 +40,7 @@ const CGFloat kTrackingAreaAdditionalThreshold = 50;
   // area if |_controller| has a window).
   NSView* __strong _contentView;
 
-  FullscreenToolbarController* _controller;  // weak
+  FullscreenToolbarController* __weak _controller;
 }
 
 - (instancetype)initWithFullscreenToolbarController:
