@@ -1067,6 +1067,7 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="AGSA version below minimum"/>
   <int value="6" label="Service previously refused"/>
   <int value="7" label="AGSA invalid package"/>
+  <int value="8" label="Signed out"/>
 </enum>
 
 <enum name="VoicePlateResult">
