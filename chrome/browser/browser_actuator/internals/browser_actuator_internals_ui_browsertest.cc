@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/browser_actuator/internals/browser_actuator_internals_ui.h"
-
 #include <memory>
 #include <optional>
 #include <string>
@@ -17,6 +15,8 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "chrome/browser/browser_actuator/agent_browser_service_factory.h"
+#include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom.h"
+#include "chrome/browser/browser_actuator/internals/browser_actuator_internals_ui.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
@@ -25,7 +25,6 @@
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/browser_actuator/internals/browser_actuator_internals.mojom.h"
 #include "components/browser_actuator/public/browser_actuator_task_client.h"
 #include "components/browser_actuator/public/features.h"
 #include "components/browser_actuator/public/proto/auto_password_change.pb.h"
@@ -60,8 +59,7 @@ using browser_actuator_internals::mojom::TaskIngressExecutionMode;
 // to exist (and optionally match `expected_text`) using a `MutationObserver`
 // rather than polling/sleeping.
 testing::AssertionResult WaitForShadowState(
-    content::WebContents* web_contents,
-    std::string_view selector,
+    content::WebContents* web_contents, std::string_view selector,
     std::optional<std::string_view> expected_text = std::nullopt) {
   static constexpr std::string_view kWaitScriptTemplate = R"(
     (async () => {
@@ -104,8 +102,7 @@ testing::AssertionResult WaitForShadowState(
 }
 
 testing::AssertionResult WaitForShadowSelector(
-    content::WebContents* web_contents,
-    std::string_view selector) {
+    content::WebContents* web_contents, std::string_view selector) {
   return WaitForShadowState(web_contents, selector);
 }
 
@@ -116,10 +113,8 @@ testing::AssertionResult WaitForStatusBadge(content::WebContents* web_contents,
 }
 
 testing::AssertionResult FillAndStartTask(
-    content::WebContents* web_contents,
-    std::string_view change_password_url,
-    std::string_view domain,
-    TaskIngressExecutionMode execution_mode) {
+    content::WebContents* web_contents, std::string_view change_password_url,
+    std::string_view domain, TaskIngressExecutionMode execution_mode) {
   static constexpr std::string_view kFillScriptTemplate = R"(
     (async () => {
       const app = document.querySelector('browser-actuator-internals-app');

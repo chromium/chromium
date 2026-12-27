@@ -7,7 +7,7 @@
 
 #include <memory>
 
-#include "components/browser_actuator/internals/browser_actuator_internals.mojom.h"
+#include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom.h"
 #include "content/public/browser/internal_webui_config.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"

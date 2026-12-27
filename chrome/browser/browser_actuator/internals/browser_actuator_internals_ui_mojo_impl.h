@@ -10,8 +10,8 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom.h"
 #include "chrome/browser/browser_actuator/internals/task_ingress_internals_controller.h"
-#include "components/browser_actuator/internals/browser_actuator_internals.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -43,9 +43,9 @@ class BrowserActuatorInternalsUIMojoImpl
           browser_actuator_internals::mojom::BrowserActuatorInternalsUI>
           receiver,
       mojo::PendingRemote<
-          browser_actuator_internals::mojom::BrowserActuatorInternalsPage> page,
-      Profile* profile,
-      content::WebContents* web_contents,
+          browser_actuator_internals::mojom::BrowserActuatorInternalsPage>
+          page,
+      Profile* profile, content::WebContents* web_contents,
       TaskIngressInternalsController::ClientFactory client_factory = {});
   BrowserActuatorInternalsUIMojoImpl(
       const BrowserActuatorInternalsUIMojoImpl&) = delete;

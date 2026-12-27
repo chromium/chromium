@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_BROWSER_ACTUATOR_INTERNALS_BROWSER_ACTUATOR_INTERNALS_MOJOM_TRAITS_H_
-#define COMPONENTS_BROWSER_ACTUATOR_INTERNALS_BROWSER_ACTUATOR_INTERNALS_MOJOM_TRAITS_H_
+#ifndef CHROME_BROWSER_BROWSER_ACTUATOR_INTERNALS_BROWSER_ACTUATOR_INTERNALS_MOJOM_TRAITS_H_
+#define CHROME_BROWSER_BROWSER_ACTUATOR_INTERNALS_BROWSER_ACTUATOR_INTERNALS_MOJOM_TRAITS_H_
 
 #include <cstdint>
 #include <optional>
@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "base/time/time.h"
-#include "components/browser_actuator/internals/browser_actuator_internals.mojom-shared.h"
+#include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom-shared.h"
 #include "components/stream_transport/internal/client_session_start_recorder.h"
 #include "components/stream_transport/internal/session_stream_recorder.h"
 #include "components/stream_transport/internal/transport_message_observer.h"
@@ -138,4 +138,4 @@ struct StructTraits<
 
 }  // namespace mojo
 
-#endif  // COMPONENTS_BROWSER_ACTUATOR_INTERNALS_BROWSER_ACTUATOR_INTERNALS_MOJOM_TRAITS_H_
+#endif  // CHROME_BROWSER_BROWSER_ACTUATOR_INTERNALS_BROWSER_ACTUATOR_INTERNALS_MOJOM_TRAITS_H_

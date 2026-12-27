@@ -17,8 +17,8 @@
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
 #include "base/types/expected.h"
+#include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom-forward.h"
 #include "chrome/browser/profiles/profile_observer.h"
-#include "components/browser_actuator/internals/browser_actuator_internals.mojom-forward.h"
 #include "components/browser_actuator/public/browser_actuator_task_client.h"
 
 class Profile;

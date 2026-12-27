@@ -77,7 +77,7 @@ struct SessionEventSnapshot {
   DownstreamDeliveryStatus downstream_status =
       DownstreamDeliveryStatus::kUnknown;
 };
-// LINT.ThenChange(//components/browser_actuator/internals/browser_actuator_internals_mojom_traits.cc)
+// LINT.ThenChange(//chrome/browser/browser_actuator/internals/browser_actuator_internals_mojom_traits.cc)
 
 // One active or closed session.
 // LINT.IfChange(SessionSnapshot)
@@ -100,7 +100,7 @@ struct SessionSnapshot {
   // The newest `max_events` events, oldest first.
   std::vector<SessionEventSnapshot> events;
 };
-// LINT.ThenChange(//components/browser_actuator/internals/browser_actuator_internals_mojom_traits.cc)
+// LINT.ThenChange(//chrome/browser/browser_actuator/internals/browser_actuator_internals_mojom_traits.cc)
 
 // Records canonical protobuf messages (ActuatorDownstreamMessage and
 // ActuatorUpstreamMessage) for a single TransportSession using a bounded

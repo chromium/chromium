@@ -82,7 +82,6 @@ source_set("session_stream_recorder") {
     ":*",
     "//chrome/browser/browser_actuator/internals:*",
     "//chrome/browser/sharing/browser_actuator:unit_tests",
-    "//components/browser_actuator/internals:*",
   ]
 
   sources = [
@@ -112,7 +111,6 @@ source_set("client_session_start_recorder") {
   visibility = [
     ":*",
     "//chrome/browser/browser_actuator/internals:*",
-    "//components/browser_actuator/internals:*",
   ]
 
   sources = [

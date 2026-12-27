@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/browser_actuator/internals/browser_actuator_internals_mojom_traits.h"
+#include "chrome/browser/browser_actuator/internals/browser_actuator_internals_mojom_traits.h"
 
 #include <cstdint>
 #include <limits>
 
 #include "base/time/time.h"
-#include "components/browser_actuator/internals/browser_actuator_internals.mojom.h"
+#include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom.h"
 #include "components/stream_transport/internal/client_session_start_recorder.h"
 #include "components/stream_transport/internal/session_stream_recorder.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
