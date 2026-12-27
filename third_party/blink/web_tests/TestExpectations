@@ -2544,8 +2544,8 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
-external/wpt/css/css-text/hanging-punctuation/hanging-punctuation-first-bidi-001.html [ Failure ]
-external/wpt/css/css-text/hanging-punctuation/hanging-punctuation-first-ruby-001.html [ Failure ]
+crbug.com/600930146 external/wpt/css/css-text/hanging-punctuation/hanging-punctuation-first-bidi-001.html [ Failure ]
+crbug.com/600930146 external/wpt/css/css-text/hanging-punctuation/hanging-punctuation-first-ruby-001.html [ Failure ]
 crbug.com/600724654 external/wpt/webdriver/tests/bidi/browsing_context/get_tree/frame_ids.py [ Failure ]
 crbug.com/600724654 external/wpt/webdriver/tests/bidi/browsing_context/navigate/hash.py [ Failure ]
 crbug.com/600638391 [ Android ] external/wpt/webdriver/tests/bidi/browsing_context/capture_screenshot/frame_tentative.py [ Failure ]
