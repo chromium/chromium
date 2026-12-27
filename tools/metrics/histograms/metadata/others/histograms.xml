@@ -6200,17 +6200,20 @@ regressions. -->
 </histogram>
 
 <histogram name="VoiceInteraction.DismissedEventSource"
-    enum="VoiceInteractionEventSource" expires_after="2026-06-08">
+    enum="VoiceInteractionEventSource" expires_after="2027-06-30">
   <owner>basiaz@google.com</owner>
   <owner>chrome-language@google.com</owner>
   <summary>
     Android: The source of a dismissed voice search, such as omnibox or NTP.
     This is recorded after the dismissed intent returns to Chrome.
+
+    Warning: this histogram was expired from 2026-06-08 to 2026-12-23; data may
+    be missing.
   </summary>
 </histogram>
 
 <histogram name="VoiceInteraction.FailureEventSource"
-    enum="VoiceInteractionEventSource" expires_after="2026-06-28">
+    enum="VoiceInteractionEventSource" expires_after="2027-06-30">
   <owner>basiaz@google.com</owner>
   <owner>chrome-language@google.com</owner>
   <summary>
@@ -6218,6 +6221,9 @@ regressions. -->
     is recorded after any intent failure, which could occur before an intent is
     sent (if the send fails) or after the intent returns unsuccessfully. It will
     only be recorded once.
+
+    Warning: this histogram was expired from 2026-06-28 to 2026-12-23; data may
+    be missing.
   </summary>
 </histogram>
 
