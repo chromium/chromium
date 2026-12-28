@@ -998,6 +998,48 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   GREYAssertNil(foregroundError, @"Histogram error: %@", foregroundError);
 }
 
+// Tests that presenting a JavaScript dialog overlay while in fullscreen exits
+// fullscreen and records `kDisabledByOverlay`.
+- (void)testOverlayExitsFullscreen {
+  _responses["/tallpage"] =
+      base::StringPrintf("<p style='height:%dem'>Tall page</p>", kPageHeightEM);
+
+  const GURL URL = self.testServer->GetURL("/tallpage");
+  [ChromeEarlGrey loadURL:URL withTimeout:kWaitForPageLoadTimeout];
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+  [ChromeEarlGrey waitForPageToFinishLoading];
+
+  HideToolbarUsingUI();
+  [ChromeEarlGreyUI waitForToolbarVisible:NO];
+
+  GREYAssertNil([MetricsAppInterface setupHistogramTester],
+                @"Failed to set up histogram tester.");
+  [self addTeardownBlock:^{
+    GREYAssertNil([MetricsAppInterface releaseHistogramTester],
+                  @"Failed to release histogram tester.");
+  }];
+
+  // Defer `alert()` to the next macrotask so `evaluateJavaScriptForSideEffect:`
+  // returns instead of blocking on the modal JavaScript dialog.
+  [ChromeEarlGrey evaluateJavaScriptForSideEffect:
+                      @"setTimeout(() => alert('overlay'), 0);"];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      chrome_test_util::OKButton()];
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+
+  NSError* exitError = [MetricsAppInterface
+      expectUniqueSampleWithCount:1
+                        forBucket:static_cast<int>(
+                                      FullscreenModeTransitionTrigger::
+                                          kDisabledByOverlay)
+                     forHistogram:
+                         @(kExitFullscreenModeTransitionTriggerHistogram)];
+  GREYAssertNil(exitError, @"Histogram error: %@", exitError);
+
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::OKButton()]
+      performAction:grey_tap()];
+}
+
 // Tests that tapping on the collapsed primary toolbar exits force fullscreen
 // mode.
 - (void)testTapOnCollapsedToolbarExitsForceFullscreenMode {

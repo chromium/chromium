@@ -6,6 +6,10 @@
 
 #import <WebKit/WebKit.h>
 
+#import <optional>
+
+#import "base/check_op.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_config.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
@@ -35,6 +39,10 @@ DEFINE_STATELESS_OVERLAY_REQUEST_CONFIG(kConfig);
 // Fake handler tracking fullscreen disable/re-enable commands.
 @interface FakeOverlayFullscreenCommandsHandler : NSObject <FullscreenCommands>
 @property(nonatomic, assign) NSInteger disabledCount;
+@property(nonatomic, assign) std::optional<FullscreenModeTransitionTrigger>
+    lastDisableTrigger;
+@property(nonatomic, assign, getter=isLastDisableAnimated)
+    BOOL lastDisableAnimated;
 @end
 
 @implementation FakeOverlayFullscreenCommandsHandler
@@ -50,6 +58,8 @@ DEFINE_STATELESS_OVERLAY_REQUEST_CONFIG(kConfig);
 - (void)disableFullscreenWithTrigger:(FullscreenModeTransitionTrigger)trigger
                             animated:(BOOL)animated {
   self.disabledCount++;
+  self.lastDisableTrigger = trigger;
+  self.lastDisableAnimated = animated;
 }
 
 - (void)reenableFullscreen {
@@ -114,6 +124,35 @@ class OverlayPresentationContextFullscreenDisablerTest : public PlatformTest {
         browser_->GetWebStateList()->GetActiveWebState(), kModality);
   }
 
+  // Presents a dummy overlay at `modality` (distinct from `kModality`),
+  // verifies fullscreen is disabled with `expected_trigger` and animation,
+  // then cancels the request and verifies fullscreen is re-enabled.
+  void VerifyDisableTriggerForModality(
+      OverlayModality modality,
+      FullscreenModeTransitionTrigger expected_trigger) {
+    CHECK_NE(modality, kModality);
+    EXPECT_TRUE(fullscreen_enabled());
+    fake_fullscreen_handler_.lastDisableTrigger = std::nullopt;
+    fake_fullscreen_handler_.lastDisableAnimated = NO;
+
+    FakeOverlayPresentationContext presentation_context;
+    OverlayPresenter* presenter =
+        OverlayPresenter::FromBrowser(browser_.get(), modality);
+    OverlayContainerFullscreenDisabler disabler(browser_.get(), modality);
+    presenter->SetPresentationContext(&presentation_context);
+
+    OverlayRequestQueue* modality_queue = OverlayRequestQueue::FromWebState(
+        browser_->GetWebStateList()->GetActiveWebState(), modality);
+    modality_queue->AddRequest(OverlayRequest::CreateWithConfig<kConfig>());
+    EXPECT_FALSE(fullscreen_enabled());
+    EXPECT_EQ(expected_trigger, fake_fullscreen_handler_.lastDisableTrigger);
+    EXPECT_TRUE(fake_fullscreen_handler_.lastDisableAnimated);
+
+    modality_queue->CancelAllRequests();
+    EXPECT_TRUE(fullscreen_enabled());
+    presenter->SetPresentationContext(nullptr);
+  }
+
  protected:
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
@@ -132,11 +171,25 @@ TEST_F(OverlayPresentationContextFullscreenDisablerTest,
   ASSERT_TRUE(fullscreen_enabled());
 
   // Add an OverlayRequest to the active WebState's queue and verify that
-  // fullscreen is disabled.
+  // fullscreen is disabled with `kDisabledByOverlay`.
   queue()->AddRequest(OverlayRequest::CreateWithConfig<kConfig>());
   EXPECT_FALSE(fullscreen_enabled());
+  EXPECT_EQ(FullscreenModeTransitionTrigger::kDisabledByOverlay,
+            fake_fullscreen_handler_.lastDisableTrigger);
+  EXPECT_TRUE(fake_fullscreen_handler_.lastDisableAnimated);
 
   // Cancel the request and verify that fullscreen is re-enabled.
   queue()->CancelAllRequests();
   EXPECT_TRUE(fullscreen_enabled());
+}
+
+// Tests that infobar overlays do not use `kDisabledByOverlay`.
+TEST_F(OverlayPresentationContextFullscreenDisablerTest,
+       DisableForInfobarOverlayDoesNotUseDisabledByOverlay) {
+  VerifyDisableTriggerForModality(
+      OverlayModality::kInfobarBanner,
+      FullscreenModeTransitionTrigger::kForcedByCode);
+  VerifyDisableTriggerForModality(
+      OverlayModality::kInfobarModal,
+      FullscreenModeTransitionTrigger::kForcedByCode);
 }

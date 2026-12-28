@@ -5,10 +5,34 @@
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_presentation_context_fullscreen_disabler.h"
 
 #import "base/check.h"
+#import "base/notreached.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
+
+namespace {
+
+// Returns the fullscreen transition trigger for overlays presented at
+// `modality`.
+FullscreenModeTransitionTrigger FullscreenTriggerForModality(
+    OverlayModality modality) {
+  switch (modality) {
+    case OverlayModality::kWebContentArea:
+      return FullscreenModeTransitionTrigger::kDisabledByOverlay;
+    case OverlayModality::kInfobarBanner:
+    case OverlayModality::kInfobarModal:
+    case OverlayModality::kTesting:
+      return FullscreenModeTransitionTrigger::kForcedByCode;
+    case OverlayModality::kWatermark:
+      // Watermarks never disable fullscreen (guarded in the constructor).
+      NOTREACHED();
+  }
+  NOTREACHED();
+}
+
+}  // namespace
 
 #pragma mark - OverlayContainerFullscreenDisabler
 
@@ -46,7 +70,8 @@ void OverlayContainerFullscreenDisabler::FullscreenDisabler::WillShowOverlay(
     bool initial_presentation) {
   id<FullscreenCommands> handler =
       HandlerForProtocol(browser_->GetCommandDispatcher(), FullscreenCommands);
-  disabler_ = std::make_unique<ScopedFullscreenDisabler>(handler);
+  disabler_ = std::make_unique<ScopedFullscreenDisabler>(
+      handler, FullscreenTriggerForModality(presenter->GetModality()));
 }
 
 void OverlayContainerFullscreenDisabler::FullscreenDisabler::DidHideOverlay(
