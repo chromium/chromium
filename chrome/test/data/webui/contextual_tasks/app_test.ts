@@ -492,42 +492,45 @@ suite('ContextualTasksAppPageStateTest', function() {
     assertEquals('', currentUrl.hash);
   });
 
-  // Disabled: crbug.com/507859340
-  test.skip('cs param updates dark mode only on commit', async () => {
+  test('cs param updates dark mode only on commit', async () => {
     const {appElement} =
         await createContextualTasksAppElement(/*url=*/ fixtureUrl);
-    // Initial state should be light mode (or whatever default is).
-    assertFalse(appElement.getDarkModeForTesting());
-    const urlWithCs1 = `${fixtureUrl}?cs=1`;
+    // Detach the real <webview> load listeners so late guest events from the
+    // initial navigation cannot reset the simulated load start below.
+    appElement.removeThreadFrameListenersForTesting();
+    // The initial theme follows the host color scheme (dark on ChromeOS), so
+    // navigate to the opposite `cs` value.
+    const initialDarkMode = appElement.getDarkModeForTesting();
+    const urlWithCs = `${fixtureUrl}?cs=${initialDarkMode ? '0' : '1'}`;
     // 1. Test that loadstart alone does NOT update theme.
     const eventStart = {
-      url: urlWithCs1,
+      url: urlWithCs,
       isTopLevel: true,
     } as unknown as chrome.webviewTag.LoadStartEvent;
     appElement.onThreadFrameLoadStartForTesting(eventStart);
     await microtasksFinished();
-    // Should still be false because logic moved to
-    // maybeOnThreadFrameTopLevelNavigation which is called on commit/redirect.
-    assertFalse(appElement.getDarkModeForTesting());
+    // The theme is unchanged because maybeOnThreadFrameTopLevelNavigation
+    // applies it only on commit/redirect.
+    assertEquals(initialDarkMode, appElement.getDarkModeForTesting());
     // 2. Test that loadabort prevents update.
     const eventAbort = {
-      url: urlWithCs1,
+      url: urlWithCs,
       isTopLevel: true,
     } as unknown as chrome.webviewTag.LoadAbortEvent;
     await appElement.onThreadFrameLoadAbortForTesting(eventAbort);
     await microtasksFinished();
-    assertFalse(appElement.getDarkModeForTesting());
+    assertEquals(initialDarkMode, appElement.getDarkModeForTesting());
     // 3. Test that loadcommit updates theme.
     // Need to call loadstart again to set lastThreadFrameLoadStartEvent_
     appElement.onThreadFrameLoadStartForTesting(eventStart);
     await microtasksFinished();
     const eventCommit = {
-      url: urlWithCs1,
+      url: urlWithCs,
       isTopLevel: true,
     } as unknown as chrome.webviewTag.LoadCommitEvent;
     appElement.onThreadFrameLoadCommitForTesting(eventCommit);
     await microtasksFinished();
-    assertTrue(appElement.getDarkModeForTesting());
+    assertEquals(!initialDarkMode, appElement.getDarkModeForTesting());
   });
 });
 
