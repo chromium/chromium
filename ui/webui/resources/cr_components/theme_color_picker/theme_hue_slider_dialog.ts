@@ -79,6 +79,11 @@ export class ThemeHueSliderDialogElement extends
   protected accessor knobHue_: number = minHue;
   private eventTracker_: EventTracker = new EventTracker();
 
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.eventTracker_.removeAll();
+  }
+
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
 
@@ -92,6 +97,7 @@ export class ThemeHueSliderDialogElement extends
   }
 
   showAt(anchor: HTMLElement) {
+    this.eventTracker_.removeAll();
     this.$.dialog.showModal();
 
     const anchorBoundingClientRect = anchor.getBoundingClientRect();
@@ -110,11 +116,18 @@ export class ThemeHueSliderDialogElement extends
 
     this.eventTracker_.add(
         this.$.dialog, 'pointerdown', this.onPointerdown_.bind(this));
+    this.eventTracker_.add(window, 'resize', () => this.hide());
   }
 
   hide() {
     this.$.dialog.close();
     this.eventTracker_.removeAll();
+  }
+
+  protected onDialogClose_() {
+    if (!this.$.dialog.open) {
+      this.eventTracker_.removeAll();
+    }
   }
 
   private onPointerdown_(e: PointerEvent) {

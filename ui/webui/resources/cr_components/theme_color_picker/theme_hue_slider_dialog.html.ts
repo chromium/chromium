@@ -9,7 +9,7 @@ import type {ThemeHueSliderDialogElement} from './theme_hue_slider_dialog.js';
 export function getHtml(this: ThemeHueSliderDialogElement) {
   // clang-format off
   return html`
-<dialog id="dialog">
+<dialog id="dialog" @close="${this.onDialogClose_}">
   <div id="contentsWrapper">
     <div id="header">
       <h2 id="title">${this.i18n('hueSliderTitle')}</h2>

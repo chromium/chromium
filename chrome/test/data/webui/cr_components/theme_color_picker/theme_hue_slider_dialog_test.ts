@@ -146,4 +146,30 @@ suite('CrComponentsThemeHueSliderDialogTest', () => {
     }));
     assertFalse(element.$.dialog.open);
   });
+
+  test('HidesOnWindowResize', () => {
+    const anchor = document.createElement('div');
+    document.body.appendChild(anchor);
+    element.showAt(anchor);
+    assertTrue(element.$.dialog.open);
+
+    window.dispatchEvent(new Event('resize'));
+    assertFalse(element.$.dialog.open);
+  });
+
+  test('HidesOnWindowResizeAfterReopen', async () => {
+    const anchor = document.createElement('div');
+    document.body.appendChild(anchor);
+    const closeEvent = eventToPromise('close', element.$.dialog);
+
+    element.showAt(anchor);
+    element.hide();
+    element.showAt(anchor);
+
+    await closeEvent;
+    assertTrue(element.$.dialog.open);
+
+    window.dispatchEvent(new Event('resize'));
+    assertFalse(element.$.dialog.open);
+  });
 });
