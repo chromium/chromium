@@ -7,13 +7,12 @@
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "components/media_router/common/providers/cast/cast_media_source.h"
-#include "content/public/browser/browser_task_traits.h"
-#include "content/public/browser/media_session.h"
-#include "content/public/browser/navigation_entry.h"
+#include "components/media_router/browser/presentation/start_presentation_context.h"
+#include "components/media_router/browser/presentation/web_contents_presentation_manager.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"

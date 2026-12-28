@@ -4,17 +4,21 @@
 
 #include "chrome/browser/ui/global_media_controls/media_notification_device_monitor.h"
 
+#include <memory>
+
+#include "base/observer_list.h"
+#include "build/build_config.h"
+
+#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && defined(USE_UDEV)
 #include <algorithm>
 #include <iterator>
 
 #include "base/functional/bind.h"
-#include "base/hash/hash.h"
 #include "base/memory/weak_ptr.h"
-#include "base/observer_list.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
-#include "build/build_config.h"
 #include "chrome/browser/ui/global_media_controls/media_notification_device_provider.h"
+#endif
 
 // MediaNotificationDeviceMonitor
 MediaNotificationDeviceMonitor::~MediaNotificationDeviceMonitor() = default;

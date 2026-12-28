@@ -4,7 +4,8 @@
 
 #include "chrome/browser/ui/global_media_controls/media_toolbar_button_controller.h"
 
-#include "base/unguessable_token.h"
+#include <memory>
+
 #include "chrome/browser/ui/global_media_controls/media_toolbar_button_controller_delegate.h"
 #include "components/global_media_controls/public/test/mock_media_item_manager.h"
 #include "testing/gmock/include/gmock/gmock.h"

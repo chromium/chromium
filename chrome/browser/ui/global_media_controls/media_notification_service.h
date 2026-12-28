@@ -6,24 +6,20 @@
 #define CHROME_BROWSER_UI_GLOBAL_MEDIA_CONTROLS_MEDIA_NOTIFICATION_SERVICE_H_
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
-#include "base/gtest_prod_util.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/scoped_observation.h"
-#include "chrome/browser/ui/global_media_controls/cast_media_notification_producer.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/global_media_controls/media_item_ui_device_selector_delegate.h"
 #include "chrome/browser/ui/global_media_controls/media_notification_device_provider.h"
-#include "chrome/browser/ui/global_media_controls/presentation_request_notification_producer.h"
-#include "components/global_media_controls/public/media_session_item_producer.h"
 #include "components/global_media_controls/public/media_session_item_producer_observer.h"
 #include "components/global_media_controls/public/mojom/device_service.mojom.h"
-#include "components/global_media_controls/public/supplemental_device_picker_producer.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "content/public/browser/presentation_observer.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -33,12 +29,22 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/system/media/media_notification_provider.h"
 #include "ash/system/media/media_notification_provider_observer.h"
+#include "base/scoped_observation.h"
 #else
 #include "base/containers/flat_map.h"
 #include "base/time/time.h"
 
 class BrowserWindowInterface;
 #endif
+
+class CastMediaNotificationProducer;
+class PresentationRequestNotificationProducer;
+class Profile;
+
+namespace global_media_controls {
+class MediaSessionItemProducer;
+class SupplementalDevicePickerProducer;
+}  // namespace global_media_controls
 
 namespace ash {
 class GlobalMediaControlsCastStartTest;

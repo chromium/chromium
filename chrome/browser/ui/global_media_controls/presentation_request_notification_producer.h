@@ -9,15 +9,24 @@
 #include <optional>
 #include <string>
 
-#include "base/memory/raw_ptr.h"
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/ui/global_media_controls/presentation_request_notification_item.h"
 #include "components/global_media_controls/public/mojom/device_service.mojom.h"
-#include "components/media_router/browser/presentation/web_contents_presentation_manager.h"
 #include "content/public/browser/presentation_observer.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+
+namespace content {
+class WebContents;
+}  // namespace content
+
+namespace media_router {
+class StartPresentationContext;
+class WebContentsPresentationManager;
+}  // namespace media_router
 
 // An object that creates and manages media notifications related to
 // presentation requests by delegating to the implementer of

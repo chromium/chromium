@@ -4,11 +4,8 @@
 
 #include "chrome/browser/ui/global_media_controls/test_helper.h"
 
-#include <memory>
-#include <string>
 
 #include "content/public/browser/presentation_observer.h"
-#include "testing/gmock/include/gmock/gmock.h"
 
 MockWebContentsPresentationManager::MockWebContentsPresentationManager() =
     default;

@@ -9,7 +9,6 @@
 #include "chrome/browser/ui/global_media_controls/media_item_ui_metrics.h"
 #include "chrome/browser/ui/media_router/cast_dialog_model.h"
 #include "chrome/browser/ui/media_router/ui_media_sink.h"
-#include "components/global_media_controls/public/constants.h"
 #include "components/global_media_controls/public/mojom/device_service.mojom.h"
 #include "components/media_router/browser/media_router_metrics.h"
 #include "components/media_router/common/media_sink.h"

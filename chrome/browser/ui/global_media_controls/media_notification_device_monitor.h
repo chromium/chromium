@@ -5,12 +5,23 @@
 #ifndef CHROME_BROWSER_UI_GLOBAL_MEDIA_CONTROLS_MEDIA_NOTIFICATION_DEVICE_MONITOR_H_
 #define CHROME_BROWSER_UI_GLOBAL_MEDIA_CONTROLS_MEDIA_NOTIFICATION_DEVICE_MONITOR_H_
 
+#include <memory>
+
+#include "base/observer_list.h"
+#include "build/build_config.h"
+
+#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && defined(USE_UDEV)
+#include <string>
+#include <vector>
+
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
-#include "base/observer_list.h"
-#include "base/system/system_monitor.h"
-#include "build/build_config.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "media/audio/audio_device_description.h"
+#else
+#include "base/system/system_monitor.h"
+#endif
 
 class MediaNotificationDeviceProvider;
 

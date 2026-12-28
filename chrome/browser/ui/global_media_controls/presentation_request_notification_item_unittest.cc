@@ -4,9 +4,13 @@
 
 #include "chrome/browser/ui/global_media_controls/presentation_request_notification_item.h"
 
+#include <memory>
+#include <utility>
+
 #include "base/functional/callback_helpers.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/global_media_controls/public/test/mock_device_service.h"
+#include "components/media_router/browser/presentation/start_presentation_context.h"
 #include "components/media_router/common/mojom/media_router.mojom.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/mock_media_session.h"

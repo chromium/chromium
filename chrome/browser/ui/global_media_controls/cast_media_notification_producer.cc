@@ -7,10 +7,8 @@
 #include <algorithm>
 #include <map>
 
-#include "chrome/browser/feature_engagement/tracker_factory.h"
-#include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/profiles/profile.h"
-#include "components/feature_engagement/public/tracker.h"
+#include "chrome/browser/ui/global_media_controls/cast_media_session_controller.h"
 #include "components/global_media_controls/public/media_item_manager.h"
 #include "components/media_message_center/media_notification_util.h"
 #include "components/media_router/browser/media_router.h"
@@ -18,7 +16,6 @@
 #include "components/media_router/common/pref_names.h"
 #include "components/media_router/common/providers/cast/cast_media_source.h"
 #include "components/prefs/pref_service.h"
-#include "media/base/media_switches.h"
 
 namespace {
 

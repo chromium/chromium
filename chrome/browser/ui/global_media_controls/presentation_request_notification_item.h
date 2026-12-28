@@ -6,19 +6,25 @@
 #define CHROME_BROWSER_UI_GLOBAL_MEDIA_CONTROLS_PRESENTATION_REQUEST_NOTIFICATION_ITEM_H_
 
 #include <memory>
-#include <string>
+#include <optional>
+#include <utility>
+#include <vector>
 
-#include "base/memory/raw_ptr_exclusion.h"
+#include "base/containers/flat_map.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "components/global_media_controls/public/mojom/device_service.mojom.h"
-#include "components/media_message_center/media_notification_item.h"
-#include "components/media_router/browser/presentation/start_presentation_context.h"
 #include "content/public/browser/presentation_request.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "ui/gfx/image/image_skia.h"
+
+class SkBitmap;
+
+namespace media_router {
+class StartPresentationContext;
+}  // namespace media_router
 
 namespace content {
 class MediaSession;

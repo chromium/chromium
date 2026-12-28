@@ -9,7 +9,7 @@
 #include "base/memory/weak_ptr.h"
 #include "components/media_router/common/mojom/media_controller.mojom.h"
 #include "mojo/public/cpp/bindings/remote.h"
-#include "services/media_session/public/mojom/media_session.mojom.h"
+#include "services/media_session/public/mojom/media_session.mojom-forward.h"
 
 namespace base {
 class TimeDelta;
