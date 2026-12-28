@@ -26,19 +26,52 @@ source_set("impl") {
   sources = [
     "actor_task_side_panel_page_handler.cc",
     "actor_task_side_panel_page_handler.h",
+    "actor_task_side_panel_task_selector.cc",
+    "actor_task_side_panel_task_selector.h",
     "actor_task_side_panel_ui.cc",
   ]
   public_deps = [ ":side_panel" ]
   deps = [
     "//base",
     "//chrome/browser/actor",
+    "//chrome/browser/actor/task_ui",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/actor_task/side_panel:resources",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/views/side_panel",
     "//chrome/browser/ui/webui:theme_source",
+    "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/ui/webui/actor_task/shared",
     "//chrome/common",
+    "//components/actor/core:actor_surface",
     "//components/strings:components_strings",
+    "//components/tabs:public",
     "//ui/webui",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "actor_task_side_panel_task_selector_unittest.cc" ]
+  deps = [
+    ":impl",
+    "//base",
+    "//chrome/browser/actor",
+    "//chrome/browser/actor/task_ui",
+    "//chrome/browser/actor/task_ui/test:test_support",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/tab_list:test_support",
+    "//chrome/browser/ui/browser_window/test:test_support",
+    "//chrome/browser/ui/webui:webui_util",
+    "//chrome/test/base:chrome_render_view_host_test_harness",
+    "//components/actor/core:actor_surface",
+    "//components/tabs:public",
+    "//components/tabs:test_support",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//ui/base/unowned_user_data",
   ]
 }
