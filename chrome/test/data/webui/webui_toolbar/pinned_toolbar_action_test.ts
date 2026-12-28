@@ -9,6 +9,8 @@ import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {BrowserProxyImpl, DownloadProgressRingStatus, IconTable, IconType, PinnedToolbarActionEngagedIndicatorStyle, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {BrowserProxy, PinnedToolbarActionElement, ToolbarUIServiceInterface} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
+import {createKeyboardReorderEvent} from './test_util.js';
+
 suite('PinnedToolbarAction', function() {
   let action: PinnedToolbarActionElement;
   let startTrackingCalls: Array<[HTMLElement, string]> = [];
@@ -309,22 +311,12 @@ suite('PinnedToolbarAction', function() {
     } as BrowserProxy);
 
     const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
-    button.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'ArrowLeft',
-      ctrlKey: true,
-      bubbles: true,
-      composed: true,
-    }));
+    button.dispatchEvent(createKeyboardReorderEvent('ArrowLeft'));
     assertEquals(1, movedByCalls.length);
     assertEquals(1, movedByCalls[0]![0]);
     assertEquals(-1, movedByCalls[0]![1]);
 
-    button.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'ArrowRight',
-      ctrlKey: true,
-      bubbles: true,
-      composed: true,
-    }));
+    button.dispatchEvent(createKeyboardReorderEvent('ArrowRight'));
     assertEquals(2, movedByCalls.length);
     assertEquals(1, movedByCalls[1]![0]);
     assertEquals(1, movedByCalls[1]![1]);
@@ -350,22 +342,12 @@ suite('PinnedToolbarAction', function() {
       document.documentElement.dir = 'rtl';
 
       const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
-      button.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'ArrowLeft',
-        ctrlKey: true,
-        bubbles: true,
-        composed: true,
-      }));
+      button.dispatchEvent(createKeyboardReorderEvent('ArrowLeft'));
       assertEquals(1, movedByCalls.length);
       assertEquals(1, movedByCalls[0]![0]);
       assertEquals(1, movedByCalls[0]![1]);
 
-      button.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'ArrowRight',
-        ctrlKey: true,
-        bubbles: true,
-        composed: true,
-      }));
+      button.dispatchEvent(createKeyboardReorderEvent('ArrowRight'));
       assertEquals(2, movedByCalls.length);
       assertEquals(1, movedByCalls[1]![0]);
       assertEquals(-1, movedByCalls[1]![1]);
@@ -396,13 +378,7 @@ suite('PinnedToolbarAction', function() {
 
     const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
     for (const key of ['ArrowLeft', 'ArrowRight']) {
-      const event = new KeyboardEvent('keydown', {
-        key,
-        ctrlKey: true,
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-      });
+      const event = createKeyboardReorderEvent(key);
       button.dispatchEvent(event);
       // The event is consumed so it isn't handled as arrow key navigation.
       assertTrue(event.defaultPrevented);
@@ -439,13 +415,7 @@ suite('PinnedToolbarAction', function() {
 
         const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
         for (const key of ['ArrowLeft', 'ArrowRight']) {
-          button.dispatchEvent(new KeyboardEvent('keydown', {
-            key,
-            ctrlKey: true,
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-          }));
+          button.dispatchEvent(createKeyboardReorderEvent(key));
         }
         assertEquals(0, moveByCalls);
         assertEquals(0, reorderEvents);

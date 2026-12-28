@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import {assertNotReached} from '//resources/js/assert.js';
+import {isMac} from '//resources/js/platform.js';
 import {isRTL} from '//resources/js/util.js';
 import type {CrLitElement, PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {HelpBubbleRegistrationTracker} from '/shared/help_bubble_registration_tracker.js';
@@ -213,9 +214,24 @@ export const ToolbarActionMixin =
         }
 
         onKeydown(e: KeyboardEvent) {
-          const isModifier = e.ctrlKey || e.metaKey;
-          if (!isModifier ||
-              (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) {
+          let delta: number|null = null;
+          if (isMac && e.shiftKey && (e.key === 'Home' || e.key === 'End')) {
+            delta = e.key === 'Home' ? -1 : 1;
+          } else {
+            const hasReorderModifier = isMac ? e.metaKey : e.ctrlKey;
+            if (hasReorderModifier &&
+                (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+              // Move the item visually in the direction of the arrow. In RTL
+              // the container lays out items right to left, so ArrowLeft moves
+              // the item toward the end of the model, matching the Views
+              // toolbar.
+              const towardEnd =
+                  e.key === (isRTL() ? 'ArrowLeft' : 'ArrowRight');
+              delta = towardEnd ? 1 : -1;
+            }
+          }
+
+          if (delta === null) {
             return;
           }
           e.preventDefault();
@@ -227,12 +243,6 @@ export const ToolbarActionMixin =
           if (!this.isDraggable()) {
             return;
           }
-
-          // Move the item visually in the direction of the arrow. In RTL the
-          // container lays out items right to left, so ArrowLeft moves the
-          // item toward the end of the model, matching the Views toolbar.
-          const towardEnd = e.key === (isRTL() ? 'ArrowLeft' : 'ArrowRight');
-          const delta = towardEnd ? 1 : -1;
 
           // Notify the parent container that a keyboard reorder is occurring.
           // The container will use this to lock and restore focus to this

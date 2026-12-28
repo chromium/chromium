@@ -13,6 +13,8 @@ import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {AnimationTracker, BrowserProxyImpl, ExtensionHoverCardUpdateType, FlatEdge, helpBubbleBrowserProxyFactory, IconTable, IconType, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {BrowserProxy, ExtensionActionId, ExtensionActionInfo, ExtensionsElement, ToolbarUIServiceInterface} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
+import {createKeyboardReorderEvent} from './test_util.js';
+
 interface DragChannelMessage {
   type: string;
   itemId?: string;
@@ -216,14 +218,10 @@ suite('Extensions', function() {
         firstAction.shadowRoot.activeElement,
         firstAction.shadowRoot.querySelector('toolbar-chip-button'));
 
-    // Trigger keyboard reorder (Ctrl+ArrowRight)
+    // Trigger keyboard reorder (Cmd+ArrowRight on Mac, Ctrl+ArrowRight
+    // elsewhere)
     const button = firstAction.shadowRoot.querySelector('toolbar-chip-button')!;
-    button.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'ArrowRight',
-      ctrlKey: true,
-      bubbles: true,
-      composed: true,
-    }));
+    button.dispatchEvent(createKeyboardReorderEvent('ArrowRight'));
 
     assertEquals(1, moveByCalls.length);
     assertEquals('action-1', moveByCalls[0]!.extensionId);
@@ -299,22 +297,12 @@ suite('Extensions', function() {
       // action visually left by moving it toward the end of the model.
       document.documentElement.dir = 'rtl';
 
-      button.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'ArrowLeft',
-        ctrlKey: true,
-        bubbles: true,
-        composed: true,
-      }));
+      button.dispatchEvent(createKeyboardReorderEvent('ArrowLeft'));
       assertEquals(1, moveByCalls.length);
       assertEquals('action-1', moveByCalls[0]!.extensionId);
       assertEquals(1, moveByCalls[0]!.delta);
 
-      button.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'ArrowRight',
-        ctrlKey: true,
-        bubbles: true,
-        composed: true,
-      }));
+      button.dispatchEvent(createKeyboardReorderEvent('ArrowRight'));
       assertEquals(2, moveByCalls.length);
       assertEquals('action-1', moveByCalls[1]!.extensionId);
       assertEquals(-1, moveByCalls[1]!.delta);
@@ -772,13 +760,7 @@ suite('Extensions', function() {
     const firstButton =
         actionElements[0]!.shadowRoot.querySelector('toolbar-chip-button')!;
     for (const key of ['ArrowLeft', 'ArrowRight']) {
-      firstButton.dispatchEvent(new KeyboardEvent('keydown', {
-        key,
-        ctrlKey: true,
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-      }));
+      firstButton.dispatchEvent(createKeyboardReorderEvent(key));
     }
     assertEquals(0, moveByCalls.length);
     assertEquals(0, reorderEvents);

@@ -6,10 +6,13 @@ import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {CrLitElement, html} from '//resources/lit/v3_0/lit.rollup.js';
 import type {HelpBubbleOptions, Trackable} from 'chrome://resources/cr_components/help_bubble/help_bubble_controller.js';
+import {isMac} from 'chrome://resources/js/platform.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {ToolbarActionMixin, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {ToolbarActionMixinInterface} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+
+import {createKeyboardReorderEvent} from './test_util.js';
 
 interface ActionState {
   id: string|null;
@@ -44,6 +47,8 @@ class TestActionElement extends TestActionBase {
     return 'test-action';
   }
 
+  draggableFlag: boolean = true;
+  movedDeltas: number[] = [];
   registerCalls: Array<[string, Trackable, HelpBubbleOptions|undefined]> = [];
   unregisterCalls: string[] = [];
   lastRegisterOptions?: HelpBubbleOptions;
@@ -54,6 +59,18 @@ class TestActionElement extends TestActionBase {
 
   override getSecondaryElementId(): string|undefined {
     return this.state.secondaryId ?? undefined;
+  }
+
+  override getItemId(): string {
+    return this.state.id ?? 'item';
+  }
+
+  override isDraggable(): boolean {
+    return this.draggableFlag;
+  }
+
+  override moveItemBy(delta: number) {
+    this.movedDeltas.push(delta);
   }
 
   override registerHelpBubble(
@@ -90,6 +107,7 @@ suite('ToolbarActionMixinTest', function() {
 
   setup(async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    document.documentElement.removeAttribute('dir');
     startTrackingCalls = [];
     stopTrackingCalls = [];
 
@@ -111,6 +129,7 @@ suite('ToolbarActionMixinTest', function() {
 
   teardown(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    document.documentElement.removeAttribute('dir');
     TrackedElementManager.setInstance(undefined);
   });
 
@@ -415,5 +434,106 @@ suite('ToolbarActionMixinTest', function() {
     assertEquals('action-2', element.registerCalls[1]![0]);
     assertEquals('sec-2', element.registerCalls[1]![2]!.secondaryId);
     assertEquals(2, startTrackingCalls.length);
+  });
+
+  test('KeyboardReorderRespectsPlatformModifiersAndDraggable', function() {
+    const wrongModifier = isMac ? 'ctrlKey' : 'metaKey';
+    const reorderItemIds: string[] = [];
+    element.addEventListener('toolbar-action-keyboard-reorder', (e: Event) => {
+      reorderItemIds.push((e as CustomEvent<{itemId: string}>).detail.itemId);
+    });
+    element.state = {id: 'action-1'};
+
+    // Unmodified arrow keys do not reorder or consume the event.
+    const unmodifiedEvent = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      cancelable: true,
+    });
+    element.onKeydown(unmodifiedEvent);
+    assertFalse(unmodifiedEvent.defaultPrevented);
+    assertEquals(0, element.movedDeltas.length);
+    assertEquals(0, reorderItemIds.length);
+
+    // Wrong platform modifier does not reorder or consume the event.
+    const wrongModifierEvent = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      [wrongModifier]: true,
+      cancelable: true,
+    });
+    element.onKeydown(wrongModifierEvent);
+    assertFalse(wrongModifierEvent.defaultPrevented);
+    assertEquals(0, element.movedDeltas.length);
+    assertEquals(0, reorderItemIds.length);
+
+    // LTR: platform modifier + ArrowRight moves +1, ArrowLeft moves -1.
+    const rightEvent = createKeyboardReorderEvent('ArrowRight');
+    const leftEvent = createKeyboardReorderEvent('ArrowLeft');
+    element.onKeydown(rightEvent);
+    element.onKeydown(leftEvent);
+    assertTrue(rightEvent.defaultPrevented);
+    assertTrue(leftEvent.defaultPrevented);
+    assertEquals(2, element.movedDeltas.length);
+    assertEquals(1, element.movedDeltas[0]);
+    assertEquals(-1, element.movedDeltas[1]);
+    assertEquals(2, reorderItemIds.length);
+    assertEquals('action-1', reorderItemIds[0]);
+    assertEquals('action-1', reorderItemIds[1]);
+
+    // Non-draggable actions consume the shortcut without reordering.
+    element.movedDeltas = [];
+    reorderItemIds.length = 0;
+    element.draggableFlag = false;
+    const blockedEvent = createKeyboardReorderEvent('ArrowRight');
+    element.onKeydown(blockedEvent);
+    assertTrue(blockedEvent.defaultPrevented);
+    assertEquals(0, element.movedDeltas.length);
+    assertEquals(0, reorderItemIds.length);
+  });
+
+  test('KeyboardReorderMirrorsInRtl', function() {
+    // Document-level dir="rtl": ArrowRight moves -1, ArrowLeft moves +1.
+    document.documentElement.setAttribute('dir', 'rtl');
+    element.onKeydown(createKeyboardReorderEvent('ArrowRight'));
+    element.onKeydown(createKeyboardReorderEvent('ArrowLeft'));
+    assertEquals(2, element.movedDeltas.length);
+    assertEquals(-1, element.movedDeltas[0]);
+    assertEquals(1, element.movedDeltas[1]);
+  });
+
+  test('KeyboardReorderShiftHomeEndOnlyOnMac', function() {
+    // Unmodified Home/End never reorders on any platform.
+    const plainHome = new KeyboardEvent('keydown', {
+      key: 'Home',
+      cancelable: true,
+    });
+    element.onKeydown(plainHome);
+    assertFalse(plainHome.defaultPrevented);
+    assertEquals(0, element.movedDeltas.length);
+
+    // Shift+Home / Shift+End reorders only on macOS (and does not mirror in
+    // RTL, matching Views event_utils::GetReorderCommandForKeyboardEvent).
+    document.documentElement.setAttribute('dir', 'rtl');
+    const shiftHome = new KeyboardEvent('keydown', {
+      key: 'Home',
+      shiftKey: true,
+      cancelable: true,
+    });
+    const shiftEnd = new KeyboardEvent('keydown', {
+      key: 'End',
+      shiftKey: true,
+      cancelable: true,
+    });
+    element.onKeydown(shiftHome);
+    element.onKeydown(shiftEnd);
+
+    assertEquals(isMac, shiftHome.defaultPrevented);
+    assertEquals(isMac, shiftEnd.defaultPrevented);
+    if (isMac) {
+      assertEquals(2, element.movedDeltas.length);
+      assertEquals(-1, element.movedDeltas[0]);
+      assertEquals(1, element.movedDeltas[1]);
+    } else {
+      assertEquals(0, element.movedDeltas.length);
+    }
   });
 });

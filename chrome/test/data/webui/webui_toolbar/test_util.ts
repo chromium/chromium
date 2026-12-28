@@ -2,6 +2,25 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import {isMac} from 'chrome://resources/js/platform.js';
+
+/**
+ * Creates a `keydown` KeyboardEvent with the platform's reorder modifier
+ * (`metaKey` on macOS, `ctrlKey` elsewhere). `options` can override or add
+ * KeyboardEventInit fields.
+ */
+export function createKeyboardReorderEvent(
+    key: string, options?: KeyboardEventInit): KeyboardEvent {
+  return new KeyboardEvent('keydown', {
+    key,
+    [isMac ? 'metaKey' : 'ctrlKey']: true,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    ...options,
+  });
+}
+
 /**
  * Simulates a pointer press (pointerdown followed by pointerup, without a
  * `click` event) at the center of `target` to exercise PressHandler logic.

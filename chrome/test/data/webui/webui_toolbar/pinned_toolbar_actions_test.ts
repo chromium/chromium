@@ -9,6 +9,8 @@ import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {AnimationTracker, BrowserProxyImpl, PinnedToolbarAction, PinnedToolbarActionEngagedIndicatorStyle, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {BrowserProxy, PinnedToolbarActionsElement, ToolbarUIServiceInterface} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
+import {createKeyboardReorderEvent} from './test_util.js';
+
 interface DragChannelMessage {
   type: string;
   itemId?: string;
@@ -577,13 +579,7 @@ suite('PinnedToolbarActions', function() {
 
     // Keyboard reordering is ignored.
     actionElements[0]!.shadowRoot.querySelector('toolbar-chip-button')!
-        .dispatchEvent(new KeyboardEvent('keydown', {
-          key: 'ArrowRight',
-          ctrlKey: true,
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-        }));
+        .dispatchEvent(createKeyboardReorderEvent('ArrowRight'));
     assertEquals(0, moveByCalls.length);
 
     // Dragging an action over another one doesn't reorder them.
@@ -632,14 +628,10 @@ suite('PinnedToolbarActions', function() {
         firstAction.shadowRoot.activeElement,
         firstAction.shadowRoot.querySelector('toolbar-chip-button'));
 
-    // Trigger keyboard reorder (Ctrl+ArrowRight)
+    // Trigger keyboard reorder (Cmd+ArrowRight on Mac, Ctrl+ArrowRight
+    // elsewhere)
     const button = firstAction.shadowRoot.querySelector('toolbar-chip-button')!;
-    button.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'ArrowRight',
-      ctrlKey: true,
-      bubbles: true,
-      composed: true,
-    }));
+    button.dispatchEvent(createKeyboardReorderEvent('ArrowRight'));
 
     assertEquals(1, moveByCalls.length);
     assertEquals(1, moveByCalls[0]!.itemId);
