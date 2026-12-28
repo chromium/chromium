@@ -378,7 +378,7 @@ NSCollectionLayoutSection* SuggestedActionsSection(
 - (instancetype)init {
   // Use a `futureSelf` variable as the super init requires a closure, and as
   // `self` is not instantiated yet, it can't be used.
-  __block __typeof(self) futureSelf;
+  __block __weak __typeof(self) futureSelf;
   self = [super initWithSectionProvider:^(
                     NSInteger sectionIndex,
                     id<NSCollectionLayoutEnvironment> layoutEnvironment) {
