@@ -623,6 +623,11 @@ IN_PROC_BROWSER_TEST_P(WebRtcScreenCaptureBrowserTestWithPicker,
 #elif BUILDFLAG(IS_LINUX) && \
     (defined(ADDRESS_SANITIZER) || defined(MEMORY_SANITIZER))
 #define MAYBE_ScreenCaptureVideoAndAudio DISABLED_ScreenCaptureVideoAndAudio
+// TODO(crbug.com/600679440): On Mac in browser_tests, desktop capture tests
+// time out in teardown (crbug.com/590645673; moved to interactive_ui_tests on
+// main in crrev.com/c/8889428).
+#elif BUILDFLAG(IS_MAC)
+#define MAYBE_ScreenCaptureVideoAndAudio DISABLED_ScreenCaptureVideoAndAudio
 #else
 #define MAYBE_ScreenCaptureVideoAndAudio ScreenCaptureVideoAndAudio
 #endif
