@@ -13,7 +13,6 @@
 #include <string>
 
 #include "base/apple/foundation_util.h"
-#include "base/enterprise_util.h"
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/updater/constants.h"
 #include "chrome/updater/policy/manager.h"
@@ -23,7 +22,7 @@
 namespace updater {
 
 TEST(CRUManagedPreferencePolicyManagerTest, TestPolicyValues) {
-  CRUUpdatePolicyDictionary* policyDict = @{
+  CRUUpdatePolicyDictionary* policy_dict = @{
     @"global" : @{
       @"UpdateDefault" : @3,  // Update disabled
       @"DownloadPreference" : @"cacheable",
@@ -40,68 +39,74 @@ TEST(CRUManagedPreferencePolicyManagerTest, TestPolicyValues) {
       @"TargetVersionPrefix" : @"82.",
     },
   };
-  CRUManagedPreferencePolicyManager* policyManager =
-      [[CRUManagedPreferencePolicyManager alloc] initWithDictionary:policyDict];
-  EXPECT_NSEQ([policyManager source], @"Managed Preferences");
-  EXPECT_TRUE(policyManager.hasActivePolicy);
+  CRUManagedPreferencePolicyManager* policy_manager =
+      [[CRUManagedPreferencePolicyManager alloc]
+          initWithDictionary:policy_dict];
+  EXPECT_NSEQ([policy_manager source], @"Managed Preferences");
+  EXPECT_TRUE(policy_manager.hasActivePolicy);
 
   // Verify global level policies.
-  EXPECT_EQ(policyManager.lastCheckPeriodMinutes, kPolicyNotSet);
-  EXPECT_EQ(policyManager.defaultUpdatePolicy, kPolicyDisabled);
-  EXPECT_NSEQ(policyManager.downloadPreference, @"cacheable");
-  EXPECT_EQ(policyManager.updatesSuppressed.start_hour_, 12);
-  EXPECT_EQ(policyManager.updatesSuppressed.start_minute_, 15);
-  EXPECT_EQ(policyManager.updatesSuppressed.duration_minute_, 30);
-  EXPECT_EQ(policyManager.proxyMode, nil);
-  EXPECT_EQ(policyManager.proxyServer, nil);
-  EXPECT_EQ(policyManager.proxyPacURL, nil);
+  EXPECT_EQ(policy_manager.lastCheckPeriodMinutes, kPolicyNotSet);
+  EXPECT_EQ(policy_manager.defaultUpdatePolicy, kPolicyDisabled);
+  EXPECT_NSEQ(policy_manager.downloadPreference, @"cacheable");
+  EXPECT_EQ(policy_manager.updatesSuppressed.start_hour_, 12);
+  EXPECT_EQ(policy_manager.updatesSuppressed.start_minute_, 15);
+  EXPECT_EQ(policy_manager.updatesSuppressed.duration_minute_, 30);
+  EXPECT_EQ(policy_manager.proxyMode, nil);
+  EXPECT_EQ(policy_manager.proxyServer, nil);
+  EXPECT_EQ(policy_manager.proxyPacURL, nil);
 
   // App-level policies.
-  NSString* keystoneID = @"com.google.Keystone";
-  EXPECT_EQ([policyManager appUpdatePolicy:keystoneID], kPolicyDisabled);
-  EXPECT_EQ([policyManager rollbackToTargetVersion:keystoneID], kPolicyNotSet);
-  EXPECT_EQ([policyManager targetVersionPrefix:keystoneID], nil);
+  NSString* keystone_id = @"com.google.Keystone";
+  EXPECT_EQ([policy_manager appUpdatePolicy:keystone_id], kPolicyDisabled);
+  EXPECT_EQ([policy_manager rollbackToTargetVersion:keystone_id],
+            kPolicyNotSet);
+  EXPECT_EQ([policy_manager targetVersionPrefix:keystone_id], nil);
 
-  NSString* chromeID = @"com.google.Chrome";
-  EXPECT_EQ([policyManager appUpdatePolicy:chromeID], kPolicyManualUpdatesOnly);
-  EXPECT_EQ([policyManager rollbackToTargetVersion:chromeID], 1);
-  EXPECT_NSEQ([policyManager targetVersionPrefix:chromeID], @"82.");
+  NSString* chrome_id = @"com.google.Chrome";
+  EXPECT_EQ([policy_manager appUpdatePolicy:chrome_id],
+            kPolicyManualUpdatesOnly);
+  EXPECT_EQ([policy_manager rollbackToTargetVersion:chrome_id], 1);
+  EXPECT_NSEQ([policy_manager targetVersionPrefix:chrome_id], @"82.");
 
-  NSString* nonExistApp = @"com.google.NonexistProduct";
-  EXPECT_EQ([policyManager appUpdatePolicy:nonExistApp], kPolicyNotSet);
-  EXPECT_EQ([policyManager rollbackToTargetVersion:nonExistApp], kPolicyNotSet);
-  EXPECT_EQ([policyManager targetVersionPrefix:nonExistApp], nil);
+  NSString* nonexistent_app = @"com.google.NonexistProduct";
+  EXPECT_EQ([policy_manager appUpdatePolicy:nonexistent_app], kPolicyNotSet);
+  EXPECT_EQ([policy_manager rollbackToTargetVersion:nonexistent_app],
+            kPolicyNotSet);
+  EXPECT_EQ([policy_manager targetVersionPrefix:nonexistent_app], nil);
 }
 
 TEST(CRUManagedPreferencePolicyManagerTest, TestEmptyPolicyValues) {
-  CRUUpdatePolicyDictionary* policyDict = @{};
-  CRUManagedPreferencePolicyManager* policyManager =
-      [[CRUManagedPreferencePolicyManager alloc] initWithDictionary:policyDict];
-  EXPECT_FALSE(policyManager.hasActivePolicy);
+  CRUUpdatePolicyDictionary* policy_dict = @{};
+  CRUManagedPreferencePolicyManager* policy_manager =
+      [[CRUManagedPreferencePolicyManager alloc]
+          initWithDictionary:policy_dict];
+  EXPECT_FALSE(policy_manager.hasActivePolicy);
 }
 
 TEST(CRUManagedPreferencePolicyManagerTest, TestNoGlobalPolicy) {
-  CRUUpdatePolicyDictionary* policyDict = @{@"some.app" : @{}};
-  CRUManagedPreferencePolicyManager* policyManager =
-      [[CRUManagedPreferencePolicyManager alloc] initWithDictionary:policyDict];
-  EXPECT_NSEQ(policyManager.source, @"Managed Preferences");
-  EXPECT_TRUE(policyManager.hasActivePolicy);
+  CRUUpdatePolicyDictionary* policy_dict = @{@"some.app" : @{}};
+  CRUManagedPreferencePolicyManager* policy_manager =
+      [[CRUManagedPreferencePolicyManager alloc]
+          initWithDictionary:policy_dict];
+  EXPECT_NSEQ(policy_manager.source, @"Managed Preferences");
+  EXPECT_TRUE(policy_manager.hasActivePolicy);
 
   // Verify global level policies are set to default.
-  EXPECT_EQ(policyManager.lastCheckPeriodMinutes, kPolicyNotSet);
-  EXPECT_EQ(policyManager.defaultUpdatePolicy, kPolicyNotSet);
-  EXPECT_NSEQ(policyManager.downloadPreference, nil);
-  EXPECT_EQ(policyManager.updatesSuppressed.start_hour_, kPolicyNotSet);
-  EXPECT_EQ(policyManager.updatesSuppressed.start_minute_, kPolicyNotSet);
-  EXPECT_EQ(policyManager.updatesSuppressed.duration_minute_, kPolicyNotSet);
-  EXPECT_EQ(policyManager.proxyMode, nil);
-  EXPECT_EQ(policyManager.proxyServer, nil);
-  EXPECT_EQ(policyManager.proxyPacURL, nil);
+  EXPECT_EQ(policy_manager.lastCheckPeriodMinutes, kPolicyNotSet);
+  EXPECT_EQ(policy_manager.defaultUpdatePolicy, kPolicyNotSet);
+  EXPECT_NSEQ(policy_manager.downloadPreference, nil);
+  EXPECT_EQ(policy_manager.updatesSuppressed.start_hour_, kPolicyNotSet);
+  EXPECT_EQ(policy_manager.updatesSuppressed.start_minute_, kPolicyNotSet);
+  EXPECT_EQ(policy_manager.updatesSuppressed.duration_minute_, kPolicyNotSet);
+  EXPECT_EQ(policy_manager.proxyMode, nil);
+  EXPECT_EQ(policy_manager.proxyServer, nil);
+  EXPECT_EQ(policy_manager.proxyPacURL, nil);
 }
 
 TEST(CRUManagedPreferencePolicyManagerTest, TestInvalidPolicyValues) {
   // Verify that unexpected policy settings are ignored.
-  NSDictionary* policyDict = @{
+  NSDictionary* policy_dict = @{
     @"global" : @{
       @"UpdateDefault" : @"ExpectNumber",
       @"DownloadPreference" : @1,
@@ -120,34 +125,36 @@ TEST(CRUManagedPreferencePolicyManagerTest, TestInvalidPolicyValues) {
     },
     @"com.google.Foo" : @"PolicyValueIsNotDictionary",
   };
-  CRUManagedPreferencePolicyManager* policyManager =
-      [[CRUManagedPreferencePolicyManager alloc] initWithDictionary:policyDict];
-  EXPECT_NSEQ(policyManager.source, @"Managed Preferences");
-  EXPECT_TRUE(policyManager.hasActivePolicy);
+  CRUManagedPreferencePolicyManager* policy_manager =
+      [[CRUManagedPreferencePolicyManager alloc]
+          initWithDictionary:policy_dict];
+  EXPECT_NSEQ(policy_manager.source, @"Managed Preferences");
+  EXPECT_TRUE(policy_manager.hasActivePolicy);
 
   // Verify global level policies.
-  EXPECT_EQ(policyManager.lastCheckPeriodMinutes, kPolicyNotSet);
-  EXPECT_EQ(policyManager.defaultUpdatePolicy, kPolicyNotSet);
-  EXPECT_EQ(policyManager.downloadPreference, nil);
-  EXPECT_EQ(policyManager.updatesSuppressed.start_hour_, kPolicyNotSet);
-  EXPECT_EQ(policyManager.updatesSuppressed.start_minute_, kPolicyNotSet);
-  EXPECT_EQ(policyManager.updatesSuppressed.duration_minute_, kPolicyNotSet);
-  EXPECT_EQ(policyManager.proxyMode, nil);
-  EXPECT_EQ(policyManager.proxyServer, nil);
-  EXPECT_EQ(policyManager.proxyPacURL, nil);
+  EXPECT_EQ(policy_manager.lastCheckPeriodMinutes, kPolicyNotSet);
+  EXPECT_EQ(policy_manager.defaultUpdatePolicy, kPolicyNotSet);
+  EXPECT_EQ(policy_manager.downloadPreference, nil);
+  EXPECT_EQ(policy_manager.updatesSuppressed.start_hour_, kPolicyNotSet);
+  EXPECT_EQ(policy_manager.updatesSuppressed.start_minute_, kPolicyNotSet);
+  EXPECT_EQ(policy_manager.updatesSuppressed.duration_minute_, kPolicyNotSet);
+  EXPECT_EQ(policy_manager.proxyMode, nil);
+  EXPECT_EQ(policy_manager.proxyServer, nil);
+  EXPECT_EQ(policy_manager.proxyPacURL, nil);
 
   // App-level policies.
-  NSString* keystoneID = @"com.google.Keystone";
-  EXPECT_EQ([policyManager appUpdatePolicy:keystoneID], kPolicyNotSet);
-  EXPECT_EQ([policyManager rollbackToTargetVersion:keystoneID], kPolicyNotSet);
-  EXPECT_EQ([policyManager targetVersionPrefix:keystoneID], nil);
+  NSString* keystone_id = @"com.google.Keystone";
+  EXPECT_EQ([policy_manager appUpdatePolicy:keystone_id], kPolicyNotSet);
+  EXPECT_EQ([policy_manager rollbackToTargetVersion:keystone_id],
+            kPolicyNotSet);
+  EXPECT_EQ([policy_manager targetVersionPrefix:keystone_id], nil);
 
-  NSString* chromeID = @"com.google.Chrome";
-  EXPECT_EQ([policyManager appUpdatePolicy:chromeID], kPolicyNotSet);
-  EXPECT_EQ([policyManager rollbackToTargetVersion:chromeID], kPolicyNotSet);
-  EXPECT_EQ([policyManager targetVersionPrefix:chromeID], nil);
+  NSString* chrome_id = @"com.google.Chrome";
+  EXPECT_EQ([policy_manager appUpdatePolicy:chrome_id], kPolicyNotSet);
+  EXPECT_EQ([policy_manager rollbackToTargetVersion:chrome_id], kPolicyNotSet);
+  EXPECT_EQ([policy_manager targetVersionPrefix:chrome_id], nil);
 
-  EXPECT_EQ([policyManager appUpdatePolicy:@"com.google.Foo"], kPolicyNotSet);
+  EXPECT_EQ([policy_manager appUpdatePolicy:@"com.google.Foo"], kPolicyNotSet);
 }
 
 TEST(CRUManagedPreferencePolicyManagerTest, TestOutOfRangePolicyValues) {

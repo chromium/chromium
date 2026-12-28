@@ -11,7 +11,6 @@
 #include <string_view>
 
 #include "base/apple/foundation_util.h"
-#include "base/enterprise_util.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/sys_string_conversions.h"
@@ -78,8 +77,6 @@ int ReadPolicyInteger(id value) {
   return kPolicyNotSet;
 }
 
-}  // namespace
-
 // For historical reasons, "update" policy has different enum values in Manage
 // Preferences from the Device Management. This function converts the former
 // to latter.
@@ -113,6 +110,7 @@ int TranslateUpdatePolicyValue(int update_policy_from_managed_preferences) {
   }
 }
 
+}  // namespace
 }  // namespace updater
 
 /// Class that manages Mac global-level policies.

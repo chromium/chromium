@@ -67,9 +67,13 @@ class PolicyManagerInterface
   // 0 indicates updates are disabled.
   virtual std::optional<base::TimeDelta> GetLastCheckPeriod() const = 0;
 
-  // Returns the daily period in which updates are suppressed, or `std::nullopt`
-  // if its start hour, start minute, or duration is missing or isn't an `int`.
-  // The period may be invalid; check it with `UpdatesSuppressedTimes::valid()`.
+  // Returns the daily period in which updates are suppressed, or
+  // `std::nullopt` if its start hour, start minute, or duration is missing,
+  // can't be read as an `int`, or (in macOS Managed Preferences) resolves
+  // to `kPolicyNotSet`. Parsing depends on the implementation (for example,
+  // Windows Group Policy reinterprets `REG_DWORD` values >= 2^31 as negative
+  // `int`s). The period may be invalid; check it with
+  // `UpdatesSuppressedTimes::valid()`.
   virtual std::optional<UpdatesSuppressedTimes> GetUpdatesSuppressedTimes()
       const = 0;
 
@@ -87,9 +91,16 @@ class PolicyManagerInterface
   virtual std::optional<int> GetEffectivePolicyForAppInstalls(
       const std::string& app_id) const = 0;
 
-  // Returns kPolicyEnabled if updates of the specified app is allowed.
-  // Otherwise, returns one of kPolicyDisabled, kPolicyManualUpdatesOnly, or
-  // kPolicyAutomaticUpdatesOnly.
+  // Returns the update policy for `app_id`, else the default update policy
+  // (where supported). Returns `std::nullopt` if neither is set, readable, and
+  // (where validated) recognized. Known values are `kPolicyEnabled`,
+  // `kPolicyDisabled`, `kPolicyManualUpdatesOnly`,
+  // `kPolicyAutomaticUpdatesOnly`, and `kPolicyEnabledMachineOnly` (mapped only
+  // by macOS Managed Preferences). Implementations differ on unrecognized
+  // values (for example, macOS Managed Preferences and parsed Device Management
+  // policies treat them as unset, dict- and Group Policy-backed managers return
+  // any `int` as-is without falling back, and unchecked invalid in-memory
+  // Device Management values return `kPolicyEnabled` without falling back).
   virtual std::optional<int> GetEffectivePolicyForAppUpdates(
       const std::string& app_id) const = 0;
 
