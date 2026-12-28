@@ -80,7 +80,7 @@ bool SupportsVSyncAlignedScrolling(bool supports_delayed_commit) {
 // Delays CoreAnimation commits within a short post-VSync window to avoid
 // racing with CoreAnimation's presentation latch. This is only for
 // CADisplayLink.
-BASE_FEATURE(kCADisplayLinkDelayedCommit, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kCADisplayLinkDelayedCommit, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool SupportsDelayedCommit(bool has_post_vsync_latch_window) {
   return has_post_vsync_latch_window &&
