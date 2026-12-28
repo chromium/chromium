@@ -46,6 +46,7 @@ bool g_allow_capture_exclusion_failure_for_testing = false;
 bool g_force_layered_capture_exclusion_retry_for_testing = false;
 std::optional<DWORD> g_simulated_affinity_readback_for_testing;
 std::optional<bool> g_hotkey_registration_override_for_testing;
+int* g_hotkey_unregister_count_for_testing = nullptr;
 std::optional<double> g_text_scale_override_for_testing;
 std::optional<UINT> g_dialog_template_dpi_override_for_testing;
 const std::vector<std::wstring>* g_ui_languages_override_for_testing = nullptr;
@@ -588,7 +589,13 @@ bool RegisterDisconnectHotKey(HWND hwnd) {
 }
 
 void UnregisterDisconnectHotKey(HWND hwnd) {
-  if (!hwnd || g_hotkey_registration_override_for_testing.has_value()) {
+  if (!hwnd) {
+    return;
+  }
+  if (g_hotkey_unregister_count_for_testing) {
+    ++(*g_hotkey_unregister_count_for_testing);
+  }
+  if (g_hotkey_registration_override_for_testing.has_value()) {
     return;
   }
   UnregisterHotKey(hwnd, kDisconnectHotkeyId);
@@ -598,6 +605,11 @@ base::AutoReset<std::optional<bool>> ScopedOverrideHotKeyRegistrationForTesting(
     bool succeed) {
   return base::AutoReset<std::optional<bool>>(
       &g_hotkey_registration_override_for_testing, succeed);
+}
+
+base::AutoReset<int*> ScopedCountHotKeyUnregistrationsForTesting(int* count) {
+  CHECK(count);
+  return base::AutoReset<int*>(&g_hotkey_unregister_count_for_testing, count);
 }
 
 std::vector<RECT> GetActiveMonitorRects() {

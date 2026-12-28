@@ -569,6 +569,36 @@ TEST_F(PrivacyOverlayWinTest,
 }
 
 TEST_F(PrivacyOverlayWinTest,
+       RaisesVisibleButtonAboveNewTopmostWindowOnLocalInput) {
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  pointer_callback_.Run(webrtc::DesktopVector(100, 100),
+                        ui::EventType::kMouseMoved);
+  pointer_callback_.Run(webrtc::DesktopVector(250, 250),
+                        ui::EventType::kMouseMoved);
+  ASSERT_TRUE(IsWindowVisible(windows.button_hwnd));
+
+  // Another topmost window opened above the visible button must not stay above
+  // it after the next local input.
+  HWND other_topmost =
+      CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                      L"STATIC", L"Other Topmost", WS_POPUP, 0, 0, 10, 10,
+                      nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
+  ASSERT_NE(other_topmost, nullptr);
+  SetWindowPos(other_topmost, HWND_TOPMOST, 0, 0, 0, 0,
+               SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+  ASSERT_TRUE(IsWindowAbove(other_topmost, windows.button_hwnd));
+
+  pointer_callback_.Run(webrtc::DesktopVector(260, 260),
+                        ui::EventType::kMouseMoved);
+  EXPECT_TRUE(IsWindowAbove(windows.button_hwnd, other_topmost));
+
+  DestroyWindow(other_topmost);
+}
+
+TEST_F(PrivacyOverlayWinTest,
        IgnoresOnePixelCursorDriftAndWakesOnTwoPixelMoveOrKeyboardInput) {
   StartOverlay();
 
@@ -876,10 +906,14 @@ TEST_F(PrivacyOverlayWinTest,
   SendMessage(windows.button_hwnd, WM_HOTKEY, kDisconnectHotkeyId, 0);
   testing::Mock::VerifyAndClearExpectations(&client_session_control_);
 
-  // Destroying the button window while the disconnect is pending neither
-  // removes the backdrops nor disconnects the session again.
+  // Destroying the button window while the disconnect is pending unregisters
+  // the hotkey, keeps the backdrops up, and does not disconnect again.
+  int unregister_count = 0;
+  base::AutoReset<int*> count_unregisters =
+      ScopedCountHotKeyUnregistrationsForTesting(&unregister_count);
   EXPECT_CALL(client_session_control_, DisconnectSession(_, _, _)).Times(0);
   DestroyWindow(windows.button_hwnd);
+  EXPECT_EQ(unregister_count, 1);
   EXPECT_FALSE(IsWindow(windows.button_hwnd));
   for (HWND backdrop_hwnd : windows.backdrop_hwnds) {
     EXPECT_TRUE(IsWindow(backdrop_hwnd));
@@ -965,7 +999,11 @@ TEST_F(PrivacyOverlayWinTest,
 
   // Simulate `DisconnectSession()` synchronously tearing down the session and
   // deleting `overlay_` while `DestroyWindow()` is still dispatching
-  // `WM_DESTROY` / `WM_NCDESTROY`.
+  // `WM_DESTROY` / `WM_NCDESTROY`, and verify the hotkey was unregistered with
+  // the non-null dialog handle before `hwnd_` was cleared.
+  int unregister_count = 0;
+  base::AutoReset<int*> count_unregisters =
+      ScopedCountHotKeyUnregistrationsForTesting(&unregister_count);
   EXPECT_CALL(
       client_session_control_,
       DisconnectSession(ErrorCode::OK,
@@ -974,6 +1012,7 @@ TEST_F(PrivacyOverlayWinTest,
   DestroyWindow(windows.button_hwnd);
   testing::Mock::VerifyAndClearExpectations(&client_session_control_);
 
+  EXPECT_EQ(unregister_count, 1);
   EXPECT_EQ(overlay_, nullptr);
   EXPECT_FALSE(IsWindow(windows.button_hwnd));
   for (HWND backdrop_hwnd : windows.backdrop_hwnds) {
@@ -1638,9 +1677,27 @@ TEST_F(PrivacyOverlayWinTest, LoadsTemplateInSessionUserUILanguage) {
   ASSERT_FALSE(windows.backdrop_hwnds.empty());
   EXPECT_NE(
       GetWindowLongPtr(windows.button_hwnd, GWL_EXSTYLE) & WS_EX_RTLREADING, 0);
+  const std::wstring expected_wrapped_email =
+      std::wstring(
+          1, static_cast<wchar_t>(base::i18n::kLeftToRightEmbeddingMark)) +
+      L"user@domain" +
+      std::wstring(1,
+                   static_cast<wchar_t>(base::i18n::kPopDirectionalFormatting));
   for (HWND backdrop_hwnd : windows.backdrop_hwnds) {
     EXPECT_NE(GetWindowLongPtr(backdrop_hwnd, GWL_EXSTYLE) & WS_EX_RTLREADING,
               0);
+    // Under an LTR ICU locale, `FormatEmailForDisplay()` does not wrap the
+    // email, so `BuildSharingWithText()` must wrap it in a single LRE/PDF pair.
+    std::wstring backdrop_title = GetWindowTextOrEmpty(backdrop_hwnd);
+    EXPECT_NE(backdrop_title.find(expected_wrapped_email), std::wstring::npos);
+    EXPECT_EQ(std::ranges::count(
+                  backdrop_title,
+                  static_cast<wchar_t>(base::i18n::kLeftToRightEmbeddingMark)),
+              1);
+    EXPECT_EQ(std::ranges::count(
+                  backdrop_title,
+                  static_cast<wchar_t>(base::i18n::kPopDirectionalFormatting)),
+              1);
   }
 
   // The thread's own preferred UI languages are restored afterwards.
@@ -1718,6 +1775,12 @@ TEST_F(PrivacyOverlayWinTest,
     std::wstring backdrop_title;
     EXPECT_TRUE(GetWindowTextString(backdrop_hwnd, &backdrop_title));
     EXPECT_NE(backdrop_title.find(expected_wrapped_email), std::wstring::npos);
+    // `FormatEmailForDisplay()` already LTR-embeds the email under an RTL ICU
+    // locale; the overlay must not add a second embedding.
+    EXPECT_EQ(std::ranges::count(
+                  backdrop_title,
+                  static_cast<wchar_t>(base::i18n::kLeftToRightEmbeddingMark)),
+              1);
   }
 
   HWND backdrop_hwnd = windows.backdrop_hwnds.front();

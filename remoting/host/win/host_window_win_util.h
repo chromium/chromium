@@ -195,6 +195,12 @@ bool IsHighContrastEnabled();
 // exclusion fails or cannot be confirmed so `PrivacyOverlayWin` fails closed
 // rather than displaying an opaque curtain that would be captured and streamed
 // to the remote client.
+//
+// The exclusion is system-wide, not specific to the host's capturer: the
+// window is displayed only on a monitor and is omitted from every capture
+// path, including local screenshot and recording tools (PrintScreen, Snipping
+// Tool, Game Bar). Those local tools therefore capture the desktop beneath the
+// overlay. `SetWindowDisplayAffinity()` has no per-capturer form.
 bool ApplyCaptureExclusion(HWND hwnd);
 
 // Allows `ApplyCaptureExclusion()` to succeed in unit tests running on headless
@@ -233,6 +239,11 @@ void UnregisterDisconnectHotKey(HWND hwnd);
 // full `RegisterDisconnectHotKey()` / `UnregisterDisconnectHotKey()` lifetime.
 base::AutoReset<std::optional<bool>> ScopedOverrideHotKeyRegistrationForTesting(
     bool succeed);
+
+// Counts non-null `UnregisterDisconnectHotKey()` calls into `*count` while
+// active (including when hotkey registration is overridden for testing).
+// `count` must be non-null and outlive the returned `AutoReset`.
+base::AutoReset<int*> ScopedCountHotKeyUnregistrationsForTesting(int* count);
 
 // Enumerates the virtual-screen bounding rectangles of all active physical
 // displays, falling back to `GetSystemMetrics` virtual/primary screen metrics

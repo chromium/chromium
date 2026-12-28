@@ -100,6 +100,9 @@ bool RegisterPrivacyOverlayClass(WNDPROC wnd_proc) {
 //    Ctrl+Alt+Esc disconnect shortcut hint), while WebRTC/DXGI desktop capture
 //    sees right through the overlay to the underlying desktop applications, and
 //    remote mouse/touch inputs pass straight through without obstruction.
+//    `WDA_EXCLUDEFROMCAPTURE` is system-wide, so local screenshot and
+//    recording tools on the host also capture the desktop beneath the
+//    overlay (see `ApplyCaptureExclusion()`).
 // 2. On-Demand Floating Disconnect Button Dialog (`hwnd_`):
 //    A single topmost dialog created from the localized `IDD_DISCONNECT`
 //    resource and resized to wrap only the "Stop Sharing" button
@@ -136,8 +139,6 @@ class PrivacyOverlayWin : public DisconnectWindowBase {
   // `WM_PAINT`.
   struct BackdropDpiResources {
     BackdropDpiResources();
-    BackdropDpiResources(BackdropDpiResources&&);
-    BackdropDpiResources& operator=(BackdropDpiResources&&);
     ~BackdropDpiResources();
 
     // Note: `base::win::ScopedGDIObject<HICON>` is specialized in
@@ -355,8 +356,12 @@ class PrivacyOverlayWin : public DisconnectWindowBase {
   base::win::ScopedGDIObject<HBRUSH> google_blue_brush_;
 
   // Per-DPI cache of backdrop GDI resources (`HICON` and `HFONT`s), preventing
-  // GDI object thrashing on mixed-DPI multi-monitor hosts.
-  base::flat_map<UINT, BackdropDpiResources> backdrop_dpi_cache_;
+  // GDI object thrashing on mixed-DPI multi-monitor hosts. Values are
+  // heap-allocated so references returned by `GetBackdropResourcesForDpi()`
+  // stay valid when a later call inserts another DPI into the vector-backed
+  // `flat_map`.
+  base::flat_map<UINT, std::unique_ptr<BackdropDpiResources>>
+      backdrop_dpi_cache_;
 
   // Localized strings loaded from the embedded Windows resource table and
   // `IDD_DISCONNECT` dialog template.
@@ -373,11 +378,6 @@ class PrivacyOverlayWin : public DisconnectWindowBase {
 };
 
 PrivacyOverlayWin::BackdropDpiResources::BackdropDpiResources() = default;
-PrivacyOverlayWin::BackdropDpiResources::BackdropDpiResources(
-    BackdropDpiResources&&) = default;
-PrivacyOverlayWin::BackdropDpiResources&
-PrivacyOverlayWin::BackdropDpiResources::operator=(BackdropDpiResources&&) =
-    default;
 PrivacyOverlayWin::BackdropDpiResources::~BackdropDpiResources() = default;
 
 PrivacyOverlayWin::PrivacyOverlayWin(
@@ -486,15 +486,17 @@ BOOL PrivacyOverlayWin::OnDialogMessage(HWND hwnd,
     // the dialog window is destroyed externally.
     case WM_DESTROY:
       SetWindowLongPtr(hwnd, DWLP_USER, 0);
+      // Both `EndOverlay()` and the early return below leave `hwnd` unreachable
+      // through `hwnd_`, so unregister the hotkey before clearing `hwnd_`.
+      if (hotkey_registered_) {
+        UnregisterDisconnectHotKey(hwnd);
+        hotkey_registered_ = false;
+      }
       hwnd_ = nullptr;
       if (is_awaiting_session_teardown()) {
         // A local disconnect is already pending. Keep the backdrops until
         // session teardown destroys `this` or the teardown timeout ends the
-        // overlay; only release what belonged to the button window.
-        if (hotkey_registered_) {
-          UnregisterDisconnectHotKey(hwnd);
-          hotkey_registered_ = false;
-        }
+        // overlay.
         return TRUE;
       }
       EndOverlay();
@@ -1087,10 +1089,10 @@ PrivacyOverlayWin::GetBackdropResourcesForDpi(UINT dpi) {
 
   auto it = backdrop_dpi_cache_.find(dpi);
   if (it != backdrop_dpi_cache_.end()) {
-    return it->second;
+    return *it->second;
   }
 
-  BackdropDpiResources resources;
+  auto resources = std::make_unique<BackdropDpiResources>();
   // Keep the branding icon DPI-only while scaling font heights by both `dpi`
   // and `cached_text_scale_`.
   int icon_size = ScaleForDpi(kBaseIconSize, dpi);
@@ -1101,16 +1103,16 @@ PrivacyOverlayWin::GetBackdropResourcesForDpi(UINT dpi) {
   int hint_height =
       ScaleForDpiAndTextScale(kBaseHintFontSize, dpi, cached_text_scale_);
 
-  resources.crd_icon.reset(static_cast<HICON>(
+  resources->crd_icon.reset(static_cast<HICON>(
       LoadImageW(CURRENT_MODULE(), MAKEINTRESOURCEW(IDI_CHROME_REMOTE_DESKTOP),
                  IMAGE_ICON, icon_size, icon_size, LR_DEFAULTCOLOR)));
-  resources.title_font = CreateOverlayFont(title_height, FW_SEMIBOLD);
-  resources.body_font = CreateOverlayFont(body_height, FW_NORMAL);
-  resources.hint_font = CreateOverlayFont(hint_height, FW_NORMAL);
+  resources->title_font = CreateOverlayFont(title_height, FW_SEMIBOLD);
+  resources->body_font = CreateOverlayFont(body_height, FW_NORMAL);
+  resources->hint_font = CreateOverlayFont(hint_height, FW_NORMAL);
 
   auto [inserted_it, _] =
       backdrop_dpi_cache_.emplace(dpi, std::move(resources));
-  return inserted_it->second;
+  return *inserted_it->second;
 }
 
 BackdropContentLayout PrivacyOverlayWin::ComputeBackdropLayout(HDC dc,
@@ -1580,9 +1582,15 @@ std::wstring PrivacyOverlayWin::BuildSharingWithText(
   // Wrap the formatted client email in explicit LTR directional formatting
   // marks (LRE/PDF) when rendering in an RTL context so neutral characters
   // (such as a leading ellipsis or `@`) are not reordered by the BiDi
-  // algorithm.
+  // algorithm. `FormatEmailForDisplay()` already applies that wrapping when the
+  // ICU locale is RTL and the email has no strong RTL characters, so only wrap
+  // an email that is not already LTR-embedded.
   std::u16string email_for_display = formatted_email();
-  if (is_rtl_) {
+  bool is_ltr_embedded =
+      email_for_display.size() >= 2 &&
+      email_for_display.front() == base::i18n::kLeftToRightEmbeddingMark &&
+      email_for_display.back() == base::i18n::kPopDirectionalFormatting;
+  if (is_rtl_ && !is_ltr_embedded) {
     base::i18n::WrapStringWithLTRFormatting(&email_for_display);
   }
   return base::AsWString(base::ReplaceStringPlaceholders(

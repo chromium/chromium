@@ -224,6 +224,10 @@ BOOL DisconnectWindowWin::OnDialogMessage(HWND hwnd,
 
     // Ensure we don't try to use the HWND anymore.
     case WM_DESTROY:
+      if (has_hotkey_) {
+        UnregisterDisconnectHotKey(hwnd);
+        has_hotkey_ = false;
+      }
       hwnd_ = nullptr;
       hwnd_toggle_button_ = nullptr;
 
@@ -404,9 +408,11 @@ void DisconnectWindowWin::HideDialog() {
 
   if (!AnimateWindow(hwnd_, kAnimationDurationMs, AW_BLEND | AW_HIDE)) {
     PLOG(ERROR) << "AnimateWindow() failed to hide dialog: ";
-  } else {
-    was_auto_hidden_ = true;
+    // Fall back to hiding the dialog without animation, mirroring
+    // `ShowDialog()`'s `SW_SHOW` fallback.
+    ShowWindow(hwnd_, SW_HIDE);
   }
+  was_auto_hidden_ = !IsWindowVisible(hwnd_);
 }
 
 void DisconnectWindowWin::StopAutoHideBehavior() {
