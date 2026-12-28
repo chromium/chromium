@@ -8,6 +8,7 @@
 #include <list>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -63,6 +64,9 @@ bool FakeProfileOAuth2TokenServiceDelegate::RefreshTokenIsAvailable(
 #if BUILDFLAG(IS_IOS)
 bool FakeProfileOAuth2TokenServiceDelegate::RefreshTokenIsAvailableOnDevice(
     const CoreAccountId& account_id) const {
+  if (device_account_ids_.has_value()) {
+    return std::ranges::contains(*device_account_ids_, account_id);
+  }
   return RefreshTokenIsAvailable(account_id);
 }
 #endif  //  BUILDFLAG(IS_IOS)
@@ -170,16 +174,29 @@ std::vector<CoreAccountId> FakeProfileOAuth2TokenServiceDelegate::GetAccounts()
 #if BUILDFLAG(IS_IOS)
 std::vector<AccountInfo>
 FakeProfileOAuth2TokenServiceDelegate::GetAccountsOnDevice() const {
-  // TODO(crbug.com/368409110): Add the capability to set accounts-on-device
-  // separate from accounts-for-profile.
   std::vector<AccountInfo> accounts;
-  for (const auto& account_id : account_ids_) {
+  auto append_account = [&accounts](const CoreAccountId& account_id) {
     CoreAccountInfo core_account_info;
     core_account_info.account_id = account_id;
     core_account_info.gaia = GaiaId(account_id.ToString());
     accounts.push_back(AccountInfo::Builder(core_account_info).Build());
+  };
+  if (device_account_ids_.has_value()) {
+    for (const auto& account_id : *device_account_ids_) {
+      append_account(account_id);
+    }
+  } else {
+    for (const auto& account_id : account_ids_) {
+      append_account(account_id);
+    }
   }
   return accounts;
+}
+
+void FakeProfileOAuth2TokenServiceDelegate::SetAccountsOnDeviceForTesting(
+    std::vector<CoreAccountId> account_ids) {
+  device_account_ids_ = std::move(account_ids);
+  FireAccountsOnDeviceChanged();
 }
 #endif  // BUILDFLAG(IS_IOS)
 

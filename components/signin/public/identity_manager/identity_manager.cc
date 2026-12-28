@@ -409,7 +409,18 @@ DeviceAccountsSynchronizer* IdentityManager::GetDeviceAccountsSynchronizer() {
 
 #if BUILDFLAG(IS_IOS)
 std::vector<AccountInfo> IdentityManager::GetAccountsOnDevice() const {
-  return token_service_->GetAccountsOnDevice();
+  std::vector<AccountInfo> accounts = token_service_->GetAccountsOnDevice();
+  if (!switches::IsTrackAllDeviceAccountsIosEnabled()) {
+    return accounts;
+  }
+  for (AccountInfo& account : accounts) {
+    AccountInfo tracked_account =
+        account_tracker_service_->GetAccountInfo(account.GetAccountId());
+    if (!tracked_account.IsEmpty()) {
+      account = std::move(tracked_account);
+    }
+  }
+  return accounts;
 }
 
 std::optional<AccountInfo> IdentityManager::FindAccountInfoOnDeviceByGaiaId(
@@ -809,8 +820,12 @@ void IdentityManager::OnAccountUpdated(const AccountInfo& info) {
 }
 
 void IdentityManager::OnAccountRemoved(const AccountInfo& info) {
-#if (BUILDFLAG(IS_ANDROID))
+#if BUILDFLAG(IS_ANDROID)
   account_fetcher_service_->DestroyFetchers(info.GetAccountId());
+#elif BUILDFLAG(IS_IOS)
+  if (switches::IsTrackAllDeviceAccountsIosEnabled()) {
+    account_fetcher_service_->DestroyFetchers(info.GetAccountId());
+  }
 #endif
   for (auto& observer : observer_list_) {
     observer.OnExtendedAccountInfoRemoved(info);

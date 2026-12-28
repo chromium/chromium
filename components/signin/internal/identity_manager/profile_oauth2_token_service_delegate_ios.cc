@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/notreached.h"
@@ -38,9 +39,12 @@ using TokenResponseBuilder = OAuth2AccessTokenConsumer::TokenResponse::Builder;
 // Converts a DeviceAccountInfo to an AccountInfo.
 AccountInfo AccountInfoFromDeviceAccount(const DeviceAccountInfo& account) {
   AccountInfo::Builder builder(account.GetGaiaId(), account.GetEmail());
-  if (std::string hosted_domain = account.GetHostedDomain();
-      !base::FeatureList::IsEnabled(switches::kUseAccountInfoFetcherIos) &&
-      !hosted_domain.empty()) {
+  if (switches::IsTrackAllDeviceAccountsIosEnabled()) {
+    builder.SetAccountId(CoreAccountId::FromGaiaId(account.GetGaiaId()));
+  } else if (std::string hosted_domain = account.GetHostedDomain();
+             !base::FeatureList::IsEnabled(
+                 switches::kUseAccountInfoFetcherIos) &&
+             !hosted_domain.empty()) {
     builder.SetHostedDomain(hosted_domain);
   }
   return builder.Build();
@@ -203,6 +207,9 @@ void ProfileOAuth2TokenServiceIOSDelegate::ReloadCredentials(
     const CoreAccountId& primary_account_id) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
+  const bool track_all_device_accounts =
+      switches::IsTrackAllDeviceAccountsIosEnabled();
+
   // Get the list of new account ids.
   std::set<CoreAccountId> new_account_ids;
   base::flat_map<CoreAccountId, DeviceAccountInfo> new_accounts =
@@ -222,6 +229,11 @@ void ProfileOAuth2TokenServiceIOSDelegate::ReloadCredentials(
     new_account_ids.insert(account_id);
   }
 
+  base::flat_set<CoreAccountId> device_account_ids;
+  if (track_all_device_accounts) {
+    device_account_ids = SeedDeviceAccountsToTracker();
+  }
+
   // Get the list of existing account ids.
   std::vector<CoreAccountId> old_account_ids = GetAccounts();
   std::sort(old_account_ids.begin(), old_account_ids.end());
@@ -232,28 +244,61 @@ void ProfileOAuth2TokenServiceIOSDelegate::ReloadCredentials(
   std::set<CoreAccountId> accounts_to_remove =
       base::STLSetDifference<std::set<CoreAccountId>>(old_account_ids,
                                                       new_account_ids);
-  if (accounts_to_add.empty() && accounts_to_remove.empty()) {
-    return;
-  }
+  if (!accounts_to_add.empty() || !accounts_to_remove.empty()) {
+    // Remove all old accounts that do not appear in |new_accounts| and then
+    // load |new_accounts|.
+    ScopedBatchChange batch(this);
+    for (const auto& account_to_remove : accounts_to_remove) {
+      if (account_to_remove == primary_account_id) {
+        UpdateAuthError(
+            account_to_remove,
+            GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+                GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+                    CREDENTIALS_MISSING));
+      } else {
+        RemoveAccount(account_to_remove);
+      }
+    }
 
-  // Remove all old accounts that do not appear in |new_accounts| and then
-  // load |new_accounts|.
-  ScopedBatchChange batch(this);
-  for (const auto& account_to_remove : accounts_to_remove) {
-    if (account_to_remove == primary_account_id) {
-      UpdateAuthError(account_to_remove,
-                      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
-                          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
-                              CREDENTIALS_MISSING));
-    } else {
-      RemoveAccount(account_to_remove);
+    // Load all new_accounts.
+    for (const auto& account_to_add : accounts_to_add) {
+      AddOrUpdateAccount(account_to_add,
+                         GoogleServiceAuthErrorFromDeviceAccount(
+                             new_accounts.at(account_to_add)));
     }
   }
 
-  // Load all new_accounts.
-  for (const auto& account_to_add : accounts_to_add) {
-    AddOrUpdateAccount(account_to_add, GoogleServiceAuthErrorFromDeviceAccount(
-                                           new_accounts.at(account_to_add)));
+  if (track_all_device_accounts) {
+    RemoveStaleTrackedAccounts(device_account_ids, primary_account_id);
+  }
+}
+
+base::flat_set<CoreAccountId>
+ProfileOAuth2TokenServiceIOSDelegate::SeedDeviceAccountsToTracker() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  const std::vector<DeviceAccountInfo> device_accounts =
+      provider_->GetAccountsOnDevice();
+  base::flat_set<CoreAccountId> device_account_ids;
+  device_account_ids.reserve(device_accounts.size());
+  for (const DeviceAccountInfo& device_account : device_accounts) {
+    CoreAccountId account_id = account_tracker_service_->SeedAccountInfo(
+        AccountInfoFromDeviceAccount(device_account));
+    device_account_ids.insert(std::move(account_id));
+  }
+  return device_account_ids;
+}
+
+void ProfileOAuth2TokenServiceIOSDelegate::RemoveStaleTrackedAccounts(
+    const base::flat_set<CoreAccountId>& device_account_ids,
+    const CoreAccountId& primary_account_id) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  for (const AccountInfo& tracked_account :
+       account_tracker_service_->GetAccounts()) {
+    const CoreAccountId& account_id = tracked_account.GetAccountId();
+    if (account_id != primary_account_id && !accounts_.contains(account_id) &&
+        !device_account_ids.contains(account_id)) {
+      account_tracker_service_->RemoveAccount(account_id);
+    }
   }
 }
 
@@ -413,18 +458,44 @@ void ProfileOAuth2TokenServiceIOSDelegate::AddOrUpdateAccount(
 }
 
 void ProfileOAuth2TokenServiceIOSDelegate::OnAccountsOnDeviceChanged() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  if (switches::IsTrackAllDeviceAccountsIosEnabled()) {
+    const base::flat_set<CoreAccountId> device_account_ids =
+        SeedDeviceAccountsToTracker();
+    // Avoid pruning accounts persisted in prefs (such as a missing primary
+    // account) before `LoadCredentials()` has finished.
+    if (load_credentials_state() !=
+            signin::LoadCredentialsState::LOAD_CREDENTIALS_NOT_STARTED &&
+        load_credentials_state() !=
+            signin::LoadCredentialsState::LOAD_CREDENTIALS_IN_PROGRESS) {
+      RemoveStaleTrackedAccounts(device_account_ids, CoreAccountId());
+    }
+  }
   FireAccountsOnDeviceChanged();
 }
 
 void ProfileOAuth2TokenServiceIOSDelegate::OnAccountOnDeviceUpdated(
     const DeviceAccountInfo& device_account) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  AccountInfo account_info = AccountInfoFromDeviceAccount(device_account);
+  if (switches::IsTrackAllDeviceAccountsIosEnabled()) {
+    const CoreAccountId account_id = account_info.GetAccountId();
+    if (account_id.empty() || !RefreshTokenIsAvailableOnDevice(account_id)) {
+      return;
+    }
+    account_tracker_service_->SeedAccountInfo(account_info);
+    account_info = account_tracker_service_->GetAccountInfo(account_id);
+    if (account_info.IsEmpty()) {
+      return;
+    }
+  }
   // Note: Ideally, only notifications about accounts that are *not* in the
   // current profile would be forwarded here, since AccountTrackerService takes
   // care of notifying observers about accounts in the profile anyway. But
   // currently, AccountTrackerService doesn't know about some account
   // properties, specifically about the account avatar, and those notifications
   // would otherwise not get propagated at all.
-  FireAccountOnDeviceUpdated(AccountInfoFromDeviceAccount(device_account));
+  FireAccountOnDeviceUpdated(account_info);
 }
 
 void ProfileOAuth2TokenServiceIOSDelegate::RemoveAccount(
@@ -436,5 +507,9 @@ void ProfileOAuth2TokenServiceIOSDelegate::RemoveAccount(
     accounts_.erase(it);
     ClearAuthError(account_id);
     FireRefreshTokenRevoked(account_id);
+    if (switches::IsTrackAllDeviceAccountsIosEnabled() &&
+        !RefreshTokenIsAvailableOnDevice(account_id)) {
+      account_tracker_service_->RemoveAccount(account_id);
+    }
   }
 }

@@ -1050,6 +1050,20 @@ BASE_DECLARE_FEATURE(kSupportWebSigninAddSession);
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kSyncEnableBookmarksInTransportMode);
 
+#if BUILDFLAG(IS_IOS)
+// When enabled, `AccountTrackerService` tracks all accounts on the device
+// rather than only accounts assigned to the current profile. Requires
+// `kUseAccountInfoFetcherIos` to be enabled as well.
+// Do not check this feature directly; use
+// `IsTrackAllDeviceAccountsIosEnabled()` instead.
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+BASE_DECLARE_FEATURE(kTrackAllDeviceAccountsIos);
+// Returns whether both `kUseAccountInfoFetcherIos` and
+// `kTrackAllDeviceAccountsIos` are enabled.
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+bool IsTrackAllDeviceAccountsIosEnabled();
+#endif  // BUILDFLAG(IS_IOS)
+
 #if BUILDFLAG(IS_CHROMEOS)
 // If enabled, undoes the effect of kChromeOsUseConsentLevelSigninForNewUsers
 // by reverting the consent level to kSync.

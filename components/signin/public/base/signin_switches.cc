@@ -1005,6 +1005,14 @@ BASE_FEATURE(kSupportWebSigninAddSession, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kSyncEnableBookmarksInTransportMode,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+#if BUILDFLAG(IS_IOS)
+BASE_FEATURE(kTrackAllDeviceAccountsIos, base::FEATURE_DISABLED_BY_DEFAULT);
+bool IsTrackAllDeviceAccountsIosEnabled() {
+  return base::FeatureList::IsEnabled(kUseAccountInfoFetcherIos) &&
+         base::FeatureList::IsEnabled(kTrackAllDeviceAccountsIos);
+}
+#endif  // BUILDFLAG(IS_IOS)
+
 #if BUILDFLAG(IS_CHROMEOS)
 BASE_FEATURE(kUndoChromeOsUseConsentLevelSignin,
              base::FEATURE_DISABLED_BY_DEFAULT);

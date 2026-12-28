@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/gtest_prod_util.h"
 #include "base/scoped_observation.h"
 #include "base/threading/thread_checker.h"
@@ -94,6 +95,17 @@ class ProfileOAuth2TokenServiceIOSDelegate
   // each new account. Fires |OnRefreshTokenRevoked| for each account that was
   // removed.
   void ReloadCredentials(const CoreAccountId& primary_account_id);
+
+  // Seeds all accounts currently on the device into `account_tracker_service_`
+  // and returns their `CoreAccountId`s.
+  base::flat_set<CoreAccountId> SeedDeviceAccountsToTracker();
+
+  // Removes accounts from `account_tracker_service_` that are not in
+  // `device_account_ids`, not in `accounts_`, and not equal to
+  // `primary_account_id`.
+  void RemoveStaleTrackedAccounts(
+      const base::flat_set<CoreAccountId>& device_account_ids,
+      const CoreAccountId& primary_account_id);
 
   // Adds `account_id` to `accounts_` if it does not exist or updates the auth
   // error state of `account_id` to match `error` if it exists. Fires

@@ -156,4 +156,75 @@ TEST_F(AccountInfoFetcherIosTest, FetchAccountInfoIdentityNotFound) {
   EXPECT_FALSE(result_info.has_value());
 }
 
+// Tests that fetching info for an identity on the device assigned to another
+// profile returns `std::nullopt` when `kTrackAllDeviceAccountsIos` is disabled.
+TEST_F(AccountInfoFetcherIosTest,
+       FetchAccountInfoOtherProfileIdentityReturnsNulloptWhenFlagDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(switches::kTrackAllDeviceAccountsIos);
+
+  FakeSystemIdentity* managed_identity =
+      [FakeSystemIdentity fakeManagedIdentity];
+  system_identity_manager_->AddIdentity(managed_identity);
+  ASSERT_EQ(
+      account_manager_service_->GetIdentityWithGaiaID(managed_identity.gaiaId),
+      nil);
+  ASSERT_NE(account_manager_service_->GetIdentityOnDeviceWithGaiaID(
+                managed_identity.gaiaId),
+            nil);
+
+  std::optional<AccountInfo> result_info;
+  bool callback_called = false;
+  auto fetcher = std::make_unique<AccountInfoFetcherIos>(
+      account_manager_service_, managed_identity.gaiaId,
+      base::BindOnce(
+          [](std::optional<AccountInfo>* result_info, bool* callback_called,
+             std::optional<AccountInfo> info) {
+            *callback_called = true;
+            *result_info = std::move(info);
+          },
+          &result_info, &callback_called));
+  fetcher->Start();
+
+  EXPECT_TRUE(callback_called);
+  EXPECT_FALSE(result_info.has_value());
+}
+
+// Tests that fetching info for an identity on the device assigned to another
+// profile succeeds and returns its `AccountInfo` when
+// `kTrackAllDeviceAccountsIos` is enabled.
+TEST_F(AccountInfoFetcherIosTest,
+       FetchAccountInfoOtherProfileIdentityReturnsInfoWhenFlagEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      switches::kTrackAllDeviceAccountsIos);
+
+  FakeSystemIdentity* managed_identity =
+      [FakeSystemIdentity fakeManagedIdentity];
+  system_identity_manager_->AddIdentity(managed_identity);
+  ASSERT_EQ(
+      account_manager_service_->GetIdentityWithGaiaID(managed_identity.gaiaId),
+      nil);
+  ASSERT_NE(account_manager_service_->GetIdentityOnDeviceWithGaiaID(
+                managed_identity.gaiaId),
+            nil);
+
+  std::optional<AccountInfo> result_info;
+  auto fetcher = std::make_unique<AccountInfoFetcherIos>(
+      account_manager_service_, managed_identity.gaiaId,
+      base::BindOnce(
+          [](std::optional<AccountInfo>* result_info,
+             std::optional<AccountInfo> info) {
+            *result_info = std::move(info);
+          },
+          &result_info));
+  fetcher->Start();
+
+  ASSERT_TRUE(result_info.has_value());
+  EXPECT_EQ(result_info->GetGaiaId(), managed_identity.gaiaId);
+  EXPECT_EQ(result_info->GetEmail(), "foo@google.com");
+  EXPECT_EQ(result_info->GetFullName(), "foo");
+  EXPECT_EQ(result_info->GetGivenName(), "foo");
+  EXPECT_EQ(result_info->GetHostedDomain(), "google.com");
+}
+
 }  // namespace ios

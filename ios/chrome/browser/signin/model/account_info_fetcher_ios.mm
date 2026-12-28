@@ -6,6 +6,7 @@
 
 #import "base/check_op.h"
 #import "base/strings/sys_string_conversions.h"
+#import "components/signin/public/base/signin_switches.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/signin/model/system_identity.h"
@@ -27,7 +28,9 @@ AccountInfoFetcherIos::~AccountInfoFetcherIos() = default;
 
 void AccountInfoFetcherIos::Start() {
   id<SystemIdentity> identity =
-      account_manager_service_->GetIdentityWithGaiaID(gaia_id_);
+      switches::IsTrackAllDeviceAccountsIosEnabled()
+          ? account_manager_service_->GetIdentityOnDeviceWithGaiaID(gaia_id_)
+          : account_manager_service_->GetIdentityWithGaiaID(gaia_id_);
   if (!identity) {
     std::move(callback_).Run(std::nullopt);
     return;

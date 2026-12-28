@@ -6,6 +6,7 @@
 
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/feature_list.h"
@@ -40,6 +41,10 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
+#endif
+
+#if BUILDFLAG(IS_IOS)
+#include "base/containers/to_vector.h"
 #endif
 namespace {
 
@@ -186,8 +191,18 @@ AccountFetcherService::GetAccountFetcherFactoryForTest() {
   return account_fetcher_factory_.get();
 }
 
+std::vector<CoreAccountId> AccountFetcherService::GetAccountsToFetch() const {
+#if BUILDFLAG(IS_IOS)
+  if (switches::IsTrackAllDeviceAccountsIosEnabled()) {
+    return base::ToVector(token_service_->GetAccountsOnDevice(),
+                          &AccountInfo::GetAccountId);
+  }
+#endif
+  return token_service_->GetAccounts();
+}
+
 void AccountFetcherService::RefreshAllAccountInfo(bool only_fetch_if_invalid) {
-  for (const auto& account : token_service_->GetAccounts()) {
+  for (const auto& account : GetAccountsToFetch()) {
     RefreshAccountInfo(account, only_fetch_if_invalid);
   }
 }
@@ -206,7 +221,7 @@ void AccountFetcherService::ForceRefreshUserInfo(
 }
 
 void AccountFetcherService::RefreshAllAccountCapabilities() {
-  for (const auto& account : token_service_->GetAccounts()) {
+  for (const auto& account : GetAccountsToFetch()) {
     // No-op if a capabilities fetch is already in progress for `account`.
     StartFetchingAccountCapabilities(
         account_tracker_service_->GetAccountInfo(account).GetCoreAccountInfo());
@@ -476,6 +491,14 @@ void AccountFetcherService::OnRefreshTokenRevoked(
                account_id.ToString());
   DVLOG(1) << "REVOKED " << account_id;
 
+#if BUILDFLAG(IS_IOS)
+  if (switches::IsTrackAllDeviceAccountsIosEnabled() &&
+      token_service_->RefreshTokenIsAvailableOnDevice(account_id)) {
+    // Keep tracking the account while it remains on the device.
+    return;
+  }
+#endif
+
   // Short-circuit out if network fetches are not enabled.
   if (!network_fetches_enabled_) {
     if (enable_account_removal_for_test_) {
@@ -493,6 +516,17 @@ void AccountFetcherService::OnRefreshTokensLoaded() {
   refresh_tokens_loaded_ = true;
   MaybeEnableNetworkFetches();
 }
+
+#if BUILDFLAG(IS_IOS)
+void AccountFetcherService::OnAccountsOnDeviceChanged() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!switches::IsTrackAllDeviceAccountsIosEnabled() ||
+      !network_fetches_enabled_) {
+    return;
+  }
+  RefreshAllAccountInfo(/*only_fetch_if_invalid=*/true);
+}
+#endif  // BUILDFLAG(IS_IOS)
 
 void AccountFetcherService::OnImageFetched(
     const CoreAccountId& account_id,

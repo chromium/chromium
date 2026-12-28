@@ -7,6 +7,7 @@
 
 #include <list>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -96,6 +97,9 @@ class FakeProfileOAuth2TokenServiceDelegate
 
 #if BUILDFLAG(IS_IOS)
   std::vector<AccountInfo> GetAccountsOnDevice() const override;
+  // Overrides the list of accounts reported as present on the device
+  // independently from profile accounts and notifies observers.
+  void SetAccountsOnDeviceForTesting(std::vector<CoreAccountId> account_ids);
 #endif  // BUILDFLAG(IS_IOS)
 
   scoped_refptr<network::SharedURLLoaderFactory> GetURLLoaderFactory()
@@ -143,6 +147,12 @@ class FakeProfileOAuth2TokenServiceDelegate
   // The account IDs, in the order they were first added.
   // A given account ID appears at most once in this list.
   std::list<CoreAccountId> account_ids_;
+
+#if BUILDFLAG(IS_IOS)
+  // Optional override for accounts on the device, independent from
+  // `account_ids_`. When unset, `account_ids_` is used.
+  std::optional<std::vector<CoreAccountId>> device_account_ids_;
+#endif  // BUILDFLAG(IS_IOS)
 
   // Maps account ids to tokens.
   std::map<CoreAccountId, std::string> refresh_tokens_;

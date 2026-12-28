@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/memory/raw_ptr.h"
@@ -114,9 +115,15 @@ class AccountFetcherService : public ProfileOAuth2TokenServiceObserver {
   void OnRefreshTokenAvailable(const CoreAccountId& account_id) override;
   void OnRefreshTokenRevoked(const CoreAccountId& account_id) override;
   void OnRefreshTokensLoaded() override;
+#if BUILDFLAG(IS_IOS)
+  void OnAccountsOnDeviceChanged() override;
+#endif
 
  private:
   class AccountImageRequest;
+
+  // Returns the accounts whose info and capabilities should be fetched.
+  std::vector<CoreAccountId> GetAccountsToFetch() const;
 
   void RefreshAllAccountInfo(bool only_fetch_if_invalid);
 

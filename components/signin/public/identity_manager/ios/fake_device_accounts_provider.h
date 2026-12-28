@@ -38,16 +38,30 @@ class FakeDeviceAccountsProvider : public DeviceAccountsProvider {
 
   // Methods to configure this fake provider.
   DeviceAccountInfo AddAccount(const GaiaId& gaia, const std::string& email);
+  // Adds an account that exists on the device (returned by
+  // `GetAccountsOnDevice()`), but is not assigned to the current profile
+  // (omitted from `GetAccountsForProfile()`).
+  DeviceAccountInfo AddAccountOnDeviceOnly(const GaiaId& gaia,
+                                           const std::string& email);
   // An account with this `gaia` must have previously been added via
-  // `AddAccount`.
+  // `AddAccount` or `AddAccountOnDeviceOnly`.
   DeviceAccountInfo UpdateAccount(const GaiaId& gaia, const std::string& email);
+  // Removes the account with `gaia` from the device and notifies observers.
+  void RemoveAccount(const GaiaId& gaia);
+  // Updates whether the account with `gaia` is assigned to the current profile
+  // without firing `OnAccountsOnDeviceChanged()`.
+  void SetAccountInProfile(const GaiaId& gaia, bool in_profile);
   void ClearAccounts();
+  // Fires `OnAccountOnDeviceUpdated()` directly for testing edge cases such as
+  // updates for accounts not currently returned by `GetAccountsOnDevice()`.
+  void FireAccountOnDeviceUpdatedForTesting(const DeviceAccountInfo& account);
 
   // Issues access token responses.
   void IssueAccessTokenForAllRequests();
   void IssueAccessTokenErrorForAllRequests();
 
  private:
+  struct AccountEntry;
   using AccessTokenRequest = std::pair<GaiaId, AccessTokenCallback>;
 
   void FireOnAccountsOnDeviceChanged();
@@ -59,7 +73,7 @@ class FakeDeviceAccountsProvider : public DeviceAccountsProvider {
       true,
       base::ObserverListReentrancyPolicy::kAllowReentrancyUntriaged>
       observer_list_;
-  std::vector<DeviceAccountInfo> accounts_;
+  std::vector<AccountEntry> accounts_;
   std::vector<AccessTokenRequest> requests_;
 };
 

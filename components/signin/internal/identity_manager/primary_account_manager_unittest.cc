@@ -1713,3 +1713,31 @@ TEST_F(PrimaryAccountManagerClearPrefsOnSignoutTest,
   EXPECT_EQ(user_prefs_.GetString(kClearOnSignoutPref), "managed");
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_IOS)
+// Tests that `OnRefreshTokensLoaded` keeps non-profile device accounts in
+// `AccountTrackerService` while removing accounts no longer on the device when
+// `kTrackAllDeviceAccountsIos` is enabled.
+TEST_F(PrimaryAccountManagerTest,
+       OnRefreshTokensLoadedPreservesDeviceAccounts) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                            switches::kUseAccountInfoFetcherIos},
+      /*disabled_features=*/{});
+
+  CoreAccountId device_account_id =
+      AddToAccountTracker(GaiaId("device_gaia"), "device@gmail.com");
+  CoreAccountId stale_account_id =
+      AddToAccountTracker(GaiaId("stale_gaia"), "stale@gmail.com");
+
+  token_service_->GetDelegate()
+      ->AsFakeProfileOAuth2TokenServiceDelegateForTesting()
+      ->SetAccountsOnDeviceForTesting({device_account_id});
+
+  CreatePrimaryAccountManager();
+
+  EXPECT_FALSE(account_tracker_->GetAccountInfo(device_account_id).IsEmpty());
+  EXPECT_TRUE(account_tracker_->GetAccountInfo(stale_account_id).IsEmpty());
+}
+#endif  // BUILDFLAG(IS_IOS)

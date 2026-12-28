@@ -4,10 +4,19 @@
 
 #include "components/signin/public/identity_manager/ios/fake_device_accounts_provider.h"
 
+#include <cstddef>
+
 #include "base/check.h"
+#include "base/check_op.h"
+#include "base/notreached.h"
 #include "base/strings/stringprintf.h"
 #include "base/time/time.h"
 #include "google_apis/gaia/gaia_id.h"
+
+struct FakeDeviceAccountsProvider::AccountEntry {
+  DeviceAccountInfo account_info;
+  bool in_profile = true;
+};
 
 FakeDeviceAccountsProvider::FakeDeviceAccountsProvider() = default;
 
@@ -31,21 +40,39 @@ void FakeDeviceAccountsProvider::GetAccessToken(
 
 std::vector<DeviceAccountsProvider::DeviceAccountInfo>
 FakeDeviceAccountsProvider::GetAccountsForProfile() const {
-  return accounts_;
+  std::vector<DeviceAccountInfo> profile_accounts;
+  for (const AccountEntry& entry : accounts_) {
+    if (entry.in_profile) {
+      profile_accounts.push_back(entry.account_info);
+    }
+  }
+  return profile_accounts;
 }
 
 std::vector<DeviceAccountsProvider::DeviceAccountInfo>
 FakeDeviceAccountsProvider::GetAccountsOnDevice() const {
-  // TODO(crbug.com/368409110): Add the capability to set accounts-on-device
-  // separate from accounts-for-profile.
-  return accounts_;
+  std::vector<DeviceAccountInfo> device_accounts;
+  device_accounts.reserve(accounts_.size());
+  for (const AccountEntry& entry : accounts_) {
+    device_accounts.push_back(entry.account_info);
+  }
+  return device_accounts;
 }
 
 DeviceAccountsProvider::DeviceAccountInfo
 FakeDeviceAccountsProvider::AddAccount(const GaiaId& gaia,
                                        const std::string& email) {
   DeviceAccountsProvider::DeviceAccountInfo account(gaia, email, "");
-  accounts_.push_back(account);
+  accounts_.push_back({account, /*in_profile=*/true});
+  FireOnAccountsOnDeviceChanged();
+  return account;
+}
+
+DeviceAccountsProvider::DeviceAccountInfo
+FakeDeviceAccountsProvider::AddAccountOnDeviceOnly(const GaiaId& gaia,
+                                                   const std::string& email) {
+  DeviceAccountsProvider::DeviceAccountInfo account(gaia, email, "");
+  accounts_.push_back({account, /*in_profile=*/false});
   FireOnAccountsOnDeviceChanged();
   return account;
 }
@@ -53,13 +80,33 @@ FakeDeviceAccountsProvider::AddAccount(const GaiaId& gaia,
 DeviceAccountsProvider::DeviceAccountInfo
 FakeDeviceAccountsProvider::UpdateAccount(const GaiaId& gaia,
                                           const std::string& email) {
-  for (DeviceAccountInfo& account : accounts_) {
-    if (account.GetGaiaId() != gaia) {
+  for (AccountEntry& entry : accounts_) {
+    if (entry.account_info.GetGaiaId() != gaia) {
       continue;
     }
-    account = DeviceAccountInfo(gaia, email, account.GetHostedDomain());
-    FireAccountOnDeviceUpdated(account);
-    return account;
+    entry.account_info =
+        DeviceAccountInfo(gaia, email, entry.account_info.GetHostedDomain());
+    FireAccountOnDeviceUpdated(entry.account_info);
+    return entry.account_info;
+  }
+  NOTREACHED() << "Account with Gaia ID " << gaia << " not found";
+}
+
+void FakeDeviceAccountsProvider::RemoveAccount(const GaiaId& gaia) {
+  size_t erased = std::erase_if(accounts_, [&gaia](const AccountEntry& entry) {
+    return entry.account_info.GetGaiaId() == gaia;
+  });
+  CHECK_EQ(erased, 1u) << "Account with Gaia ID " << gaia << " not found";
+  FireOnAccountsOnDeviceChanged();
+}
+
+void FakeDeviceAccountsProvider::SetAccountInProfile(const GaiaId& gaia,
+                                                     bool in_profile) {
+  for (AccountEntry& entry : accounts_) {
+    if (entry.account_info.GetGaiaId() == gaia) {
+      entry.in_profile = in_profile;
+      return;
+    }
   }
   NOTREACHED() << "Account with Gaia ID " << gaia << " not found";
 }
@@ -67,6 +114,11 @@ FakeDeviceAccountsProvider::UpdateAccount(const GaiaId& gaia,
 void FakeDeviceAccountsProvider::ClearAccounts() {
   accounts_.clear();
   FireOnAccountsOnDeviceChanged();
+}
+
+void FakeDeviceAccountsProvider::FireAccountOnDeviceUpdatedForTesting(
+    const DeviceAccountInfo& account) {
+  FireAccountOnDeviceUpdated(account);
 }
 
 void FakeDeviceAccountsProvider::IssueAccessTokenForAllRequests() {

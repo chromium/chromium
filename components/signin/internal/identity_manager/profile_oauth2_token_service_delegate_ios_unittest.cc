@@ -4,17 +4,22 @@
 
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service_delegate_ios.h"
 
+#include <optional>
+
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/signin/internal/identity_manager/account_tracker_service.h"
 #include "components/signin/internal/identity_manager/mock_profile_oauth2_token_service_observer.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service_observer.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/base/test_signin_client.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/ios/fake_device_accounts_provider.h"
 #include "google_apis/gaia/gaia_urls.h"
 #include "google_apis/gaia/oauth2_access_token_consumer.h"
@@ -88,6 +93,7 @@ class ProfileOAuth2TokenServiceIOSDelegateTest
 
   void OnAccountOnDeviceUpdated(const AccountInfo& account_info) override {
     ++account_on_device_updated_count_;
+    last_account_on_device_updated_ = account_info;
   }
 
   void ResetObserverCounts() {
@@ -99,6 +105,7 @@ class ProfileOAuth2TokenServiceIOSDelegateTest
     auth_error_changed_count_ = 0;
     accounts_on_device_changed_count_ = 0;
     account_on_device_updated_count_ = 0;
+    last_account_on_device_updated_ = AccountInfo();
   }
 
   CoreAccountId GetAccountId(const ProviderAccount& provider_account) {
@@ -122,6 +129,7 @@ class ProfileOAuth2TokenServiceIOSDelegateTest
   int auth_error_changed_count_ = 0;
   int accounts_on_device_changed_count_ = 0;
   int account_on_device_updated_count_ = 0;
+  AccountInfo last_account_on_device_updated_;
   GoogleServiceAuthError last_access_token_error_;
   base::ScopedObservation<ProfileOAuth2TokenServiceIOSDelegate,
                           ProfileOAuth2TokenServiceObserver>
@@ -427,4 +435,266 @@ TEST_F(ProfileOAuth2TokenServiceIOSDelegateTest, LoadCredentialWhenSignedOut) {
       oauth2_delegate_->RefreshTokenIsAvailable(GetAccountId(account1)));
   EXPECT_TRUE(
       oauth2_delegate_->RefreshTokenIsAvailable(GetAccountId(account2)));
+}
+
+// Tests that when `kTrackAllDeviceAccountsIos` is disabled, device-only
+// accounts are not seeded into `AccountTrackerService` and
+// `OnAccountOnDeviceUpdated` preserves the legacy `AccountInfo` shape without
+// populating `account_id` when `kGaiaAccountIdEnforcement` is disabled.
+TEST_F(ProfileOAuth2TokenServiceIOSDelegateTest,
+       TrackAllDeviceAccountsDisabled_PreservesLegacyBehavior) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{},
+      /*disabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                             switches::kGaiaAccountIdEnforcement});
+
+  ProviderAccount profile_account =
+      fake_provider_->AddAccount(GaiaId("gaia_1"), "email_1@x");
+  ProviderAccount device_only_account =
+      fake_provider_->AddAccountOnDeviceOnly(GaiaId("gaia_2"), "email_2@x");
+
+  oauth2_delegate_->LoadCredentials(GetAccountId(profile_account));
+
+  EXPECT_EQ(1U, account_tracker_->GetAccounts().size());
+  EXPECT_TRUE(
+      account_tracker_->GetAccountInfo(GetAccountId(device_only_account))
+          .IsEmpty());
+
+  ResetObserverCounts();
+  fake_provider_->UpdateAccount(profile_account.GetGaiaId(), "email_1_new@x");
+  EXPECT_EQ(1, account_on_device_updated_count_);
+  EXPECT_TRUE(last_account_on_device_updated_.GetAccountId().empty());
+  EXPECT_EQ(last_account_on_device_updated_.GetEmail(), "email_1_new@x");
+}
+
+// Tests that `LoadCredentials` itself seeds all device accounts (including
+// accounts not in the current profile) and prunes stale accounts when
+// `kTrackAllDeviceAccountsIos` is enabled.
+TEST_F(ProfileOAuth2TokenServiceIOSDelegateTest,
+       TrackAllDeviceAccounts_LoadCredentialsSeedsDeviceAccounts) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                            switches::kUseAccountInfoFetcherIos},
+      /*disabled_features=*/{});
+
+  CoreAccountId stale_account_id =
+      account_tracker_->SeedAccountInfo(GaiaId("gaia_stale"), "stale@x");
+  ProviderAccount profile_account =
+      fake_provider_->AddAccount(GaiaId("gaia_1"), "email_1@x");
+  ProviderAccount device_only_account =
+      fake_provider_->AddAccountOnDeviceOnly(GaiaId("gaia_2"), "email_2@x");
+
+  // Clear accounts seeded during `AddAccount*()` so `LoadCredentials()` itself
+  // is responsible for seeding pre-existing device accounts at startup.
+  account_tracker_->RemoveAccount(GetAccountId(profile_account));
+  account_tracker_->RemoveAccount(GetAccountId(device_only_account));
+  ASSERT_EQ(1U, account_tracker_->GetAccounts().size());
+
+  oauth2_delegate_->LoadCredentials(GetAccountId(profile_account));
+
+  EXPECT_EQ(1U, oauth2_delegate_->GetAccounts().size());
+  EXPECT_TRUE(
+      oauth2_delegate_->RefreshTokenIsAvailable(GetAccountId(profile_account)));
+  EXPECT_FALSE(oauth2_delegate_->RefreshTokenIsAvailable(
+      GetAccountId(device_only_account)));
+  EXPECT_TRUE(oauth2_delegate_->RefreshTokenIsAvailableOnDevice(
+      GetAccountId(device_only_account)));
+
+  EXPECT_EQ(2U, account_tracker_->GetAccounts().size());
+  EXPECT_EQ(account_tracker_->GetAccountInfo(GetAccountId(profile_account))
+                .GetEmail(),
+            "email_1@x");
+  EXPECT_EQ(account_tracker_->GetAccountInfo(GetAccountId(device_only_account))
+                .GetEmail(),
+            "email_2@x");
+  EXPECT_TRUE(account_tracker_->GetAccountInfo(stale_account_id).IsEmpty());
+}
+
+// Tests that `OnAccountsOnDeviceChanged` seeds newly added device-only accounts
+// and prunes removed device-only accounts, without prematurely removing
+// accounts that still have profile refresh tokens.
+TEST_F(ProfileOAuth2TokenServiceIOSDelegateTest,
+       TrackAllDeviceAccounts_OnAccountsOnDeviceChangedSeedsAndPrunes) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                            switches::kUseAccountInfoFetcherIos},
+      /*disabled_features=*/{});
+
+  ProviderAccount profile_account =
+      fake_provider_->AddAccount(GaiaId("gaia_1"), "email_1@x");
+  ProviderAccount device_only_1 =
+      fake_provider_->AddAccountOnDeviceOnly(GaiaId("gaia_2"), "email_2@x");
+  oauth2_delegate_->LoadCredentials(GetAccountId(profile_account));
+
+  // Adding a device-only account seeds it immediately.
+  ProviderAccount device_only_2 =
+      fake_provider_->AddAccountOnDeviceOnly(GaiaId("gaia_3"), "email_3@x");
+  EXPECT_EQ(
+      account_tracker_->GetAccountInfo(GetAccountId(device_only_2)).GetEmail(),
+      "email_3@x");
+
+  // Removing a device-only account prunes it immediately.
+  fake_provider_->RemoveAccount(device_only_1.GetGaiaId());
+  EXPECT_TRUE(
+      account_tracker_->GetAccountInfo(GetAccountId(device_only_1)).IsEmpty());
+  EXPECT_FALSE(
+      account_tracker_->GetAccountInfo(GetAccountId(device_only_2)).IsEmpty());
+
+  // Removing a profile account from the device keeps it tracked until profile
+  // credentials are reloaded (matching `AccountProfileMapper` event ordering).
+  fake_provider_->RemoveAccount(profile_account.GetGaiaId());
+  EXPECT_TRUE(
+      oauth2_delegate_->RefreshTokenIsAvailable(GetAccountId(profile_account)));
+  EXPECT_FALSE(account_tracker_->GetAccountInfo(GetAccountId(profile_account))
+                   .IsEmpty());
+
+  // Reloading profile credentials revokes and removes the removed account.
+  oauth2_delegate_->ReloadAllAccountsFromSystemWithPrimaryAccount(std::nullopt);
+  EXPECT_FALSE(
+      oauth2_delegate_->RefreshTokenIsAvailable(GetAccountId(profile_account)));
+  EXPECT_TRUE(account_tracker_->GetAccountInfo(GetAccountId(profile_account))
+                  .IsEmpty());
+  EXPECT_EQ(1U, account_tracker_->GetAccounts().size());
+}
+
+// Tests that a missing primary account seeded in prefs is preserved across
+// early `OnAccountsOnDeviceChanged` events and `LoadCredentials`.
+TEST_F(ProfileOAuth2TokenServiceIOSDelegateTest,
+       TrackAllDeviceAccounts_LoadCredentialsPrimaryAccountMissing) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                            switches::kUseAccountInfoFetcherIos},
+      /*disabled_features=*/{});
+
+  CoreAccountId primary_account =
+      account_tracker_->SeedAccountInfo(GaiaId("gaia_1"), "email_1@x");
+  // Fires `OnAccountsOnDeviceChanged` before `LoadCredentials`.
+  ProviderAccount device_only =
+      fake_provider_->AddAccountOnDeviceOnly(GaiaId("gaia_2"), "email_2@x");
+
+  oauth2_delegate_->LoadCredentials(primary_account);
+
+  EXPECT_TRUE(oauth2_delegate_->RefreshTokenIsAvailable(primary_account));
+  EXPECT_FALSE(account_tracker_->GetAccountInfo(primary_account).IsEmpty());
+  EXPECT_FALSE(
+      account_tracker_->GetAccountInfo(GetAccountId(device_only)).IsEmpty());
+
+  // Revoking all credentials removes the missing primary account (since it is
+  // not on device) while keeping the device-only account tracked.
+  oauth2_delegate_->RevokeAllCredentials();
+  EXPECT_TRUE(account_tracker_->GetAccountInfo(primary_account).IsEmpty());
+  EXPECT_FALSE(
+      account_tracker_->GetAccountInfo(GetAccountId(device_only)).IsEmpty());
+}
+
+// Tests that `RevokeAllCredentials` keeps accounts that remain on the device
+// tracked in `AccountTrackerService`.
+TEST_F(ProfileOAuth2TokenServiceIOSDelegateTest,
+       TrackAllDeviceAccounts_RevokeAllCredentialsKeepsDeviceAccounts) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                            switches::kUseAccountInfoFetcherIos},
+      /*disabled_features=*/{});
+
+  ProviderAccount profile_account =
+      fake_provider_->AddAccount(GaiaId("gaia_1"), "email_1@x");
+  ProviderAccount device_only =
+      fake_provider_->AddAccountOnDeviceOnly(GaiaId("gaia_2"), "email_2@x");
+  oauth2_delegate_->LoadCredentials(GetAccountId(profile_account));
+
+  oauth2_delegate_->RevokeAllCredentials();
+
+  EXPECT_TRUE(oauth2_delegate_->GetAccounts().empty());
+  EXPECT_FALSE(account_tracker_->GetAccountInfo(GetAccountId(profile_account))
+                   .IsEmpty());
+  EXPECT_FALSE(
+      account_tracker_->GetAccountInfo(GetAccountId(device_only)).IsEmpty());
+}
+
+// Tests that reassigning an account out of the current profile while it stays
+// on the device revokes its profile refresh token but keeps it tracked.
+TEST_F(ProfileOAuth2TokenServiceIOSDelegateTest,
+       TrackAllDeviceAccounts_ReassignAccountOutOfProfileKeepsTracked) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                            switches::kUseAccountInfoFetcherIos},
+      /*disabled_features=*/{});
+
+  ProviderAccount primary_account =
+      fake_provider_->AddAccount(GaiaId("gaia_1"), "email_1@x");
+  ProviderAccount moved_account =
+      fake_provider_->AddAccount(GaiaId("gaia_2"), "email_2@x");
+  oauth2_delegate_->LoadCredentials(GetAccountId(primary_account));
+
+  fake_provider_->SetAccountInProfile(moved_account.GetGaiaId(), false);
+  oauth2_delegate_->ReloadAllAccountsFromSystemWithPrimaryAccount(
+      GetAccountId(primary_account));
+
+  EXPECT_FALSE(
+      oauth2_delegate_->RefreshTokenIsAvailable(GetAccountId(moved_account)));
+  EXPECT_TRUE(oauth2_delegate_->RefreshTokenIsAvailableOnDevice(
+      GetAccountId(moved_account)));
+  EXPECT_FALSE(
+      account_tracker_->GetAccountInfo(GetAccountId(moved_account)).IsEmpty());
+}
+
+// Tests that `OnAccountOnDeviceUpdated` updates `AccountTrackerService` and
+// forwards the full tracked `AccountInfo` for accounts on the device, while
+// ignoring accounts not on the device.
+TEST_F(ProfileOAuth2TokenServiceIOSDelegateTest,
+       TrackAllDeviceAccounts_OnAccountOnDeviceUpdated) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                            switches::kUseAccountInfoFetcherIos},
+      /*disabled_features=*/{});
+
+  ProviderAccount device_only =
+      fake_provider_->AddAccountOnDeviceOnly(GaiaId("gaia_1"), "email_1@x");
+  oauth2_delegate_->LoadCredentials(CoreAccountId());
+  account_tracker_->SeedAccountInfo(
+      AccountInfo::Builder(device_only.GetGaiaId(), device_only.GetEmail())
+          .SetAccountId(GetAccountId(device_only))
+          .SetFullName("Tracked Name")
+          .SetGivenName("Tracked")
+          .SetHostedDomain("example.com")
+          .Build());
+  ResetObserverCounts();
+
+  // Firing a device update with unchanged email (e.g. avatar update) forwards
+  // the full tracked `AccountInfo`.
+  fake_provider_->UpdateAccount(device_only.GetGaiaId(),
+                                device_only.GetEmail());
+  EXPECT_EQ(1, account_on_device_updated_count_);
+  EXPECT_EQ(last_account_on_device_updated_.GetAccountId(),
+            GetAccountId(device_only));
+  EXPECT_EQ(last_account_on_device_updated_.GetEmail(), "email_1@x");
+  EXPECT_EQ(last_account_on_device_updated_.GetFullName(), "Tracked Name");
+  EXPECT_EQ(last_account_on_device_updated_.GetHostedDomain(), "example.com");
+
+  // Firing a device update with a new email updates `AccountTrackerService` and
+  // forwards the updated email along with existing tracked fields.
+  fake_provider_->UpdateAccount(device_only.GetGaiaId(), "email_1_new@x");
+  EXPECT_EQ(2, account_on_device_updated_count_);
+  EXPECT_EQ(last_account_on_device_updated_.GetAccountId(),
+            GetAccountId(device_only));
+  EXPECT_EQ(last_account_on_device_updated_.GetEmail(), "email_1_new@x");
+  EXPECT_EQ(last_account_on_device_updated_.GetFullName(), "Tracked Name");
+  EXPECT_EQ(
+      account_tracker_->GetAccountInfo(GetAccountId(device_only)).GetEmail(),
+      "email_1_new@x");
+
+  // Updates for an account not present in `GetAccountsOnDevice()` (for example,
+  // filtered out by account restrictions) are ignored.
+  ProviderAccount unknown_account(GaiaId("gaia_unknown"), "unknown@x", "");
+  fake_provider_->FireAccountOnDeviceUpdatedForTesting(unknown_account);
+  EXPECT_TRUE(account_tracker_->GetAccountInfo(GetAccountId(unknown_account))
+                  .IsEmpty());
+  EXPECT_EQ(2, account_on_device_updated_count_);
 }

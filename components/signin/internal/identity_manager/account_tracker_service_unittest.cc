@@ -66,6 +66,10 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #endif
 
+#if BUILDFLAG(IS_IOS)
+#include "components/signin/internal/identity_manager/fake_profile_oauth2_token_service_delegate.h"
+#endif
+
 using signin::constants::kNoHostedDomainFound;
 using ::testing::ElementsAre;
 using ::testing::IsEmpty;
@@ -2475,3 +2479,137 @@ TEST_F(AccountTrackerServiceTest, RemoveAccountDuringAccountUpdates) {
   ResetAccountTracker();
   ASSERT_TRUE(scoped_user_data_dir.Delete());
 }
+
+#if BUILDFLAG(IS_IOS)
+// Tests that `AccountFetcherService` starts a user info fetch and fetches
+// capabilities for accounts that are on the device but not in the current
+// profile.
+TEST_F(AccountTrackerServiceTest,
+       TrackAllDeviceAccounts_StartsInfoAndFetchesCapabilitiesForDeviceOnly) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                            switches::kUseAccountInfoFetcherIos},
+      /*disabled_features=*/{});
+
+  const CoreAccountId account_id = AccountKeyToAccountId(kAccountKeyAlpha);
+  account_tracker()->SeedAccountInfo(AccountKeyToGaiaId(kAccountKeyAlpha),
+                                     AccountKeyToEmail(kAccountKeyAlpha));
+  token_service()
+      ->GetDelegate()
+      ->AsFakeProfileOAuth2TokenServiceDelegateForTesting()
+      ->SetAccountsOnDeviceForTesting({account_id});
+
+  EXPECT_FALSE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+  // `FakeAccountFetcherFactory` always creates `AccountInfoFetcherGaia`, which
+  // cannot complete without a profile refresh token, so only verify that the
+  // user info fetch starts here (`AccountInfoFetcherIos` is covered in
+  // `account_info_fetcher_ios_unittest.mm`).
+  EXPECT_FALSE(account_fetcher()->IsAllUserInfoFetched());
+
+  AccountCapabilities capabilities;
+  AccountCapabilitiesTestMutator mutator(&capabilities);
+  mutator.SetAllSupportedCapabilities(
+      AccountKeyToAccountCapability(kAccountKeyAlpha));
+  static_cast<FakeAccountFetcherFactory*>(
+      account_fetcher()->GetAccountFetcherFactoryForTest())
+      ->CompleteAccountCapabilitiesFetch(account_id, capabilities);
+
+  EXPECT_TRUE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+  CheckAccountCapabilities(kAccountKeyAlpha,
+                           account_tracker()->GetAccountInfo(account_id));
+}
+
+// Tests that revoking a profile refresh token keeps the account tracked when it
+// is still present on the device and preserves any in-flight user info and
+// capabilities fetches.
+TEST_F(AccountTrackerServiceTest,
+       TrackAllDeviceAccounts_RevokeRefreshTokenKeepsDeviceAccountTracked) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                            switches::kUseAccountInfoFetcherIos},
+      /*disabled_features=*/{});
+
+  const CoreAccountId account_id = AccountKeyToAccountId(kAccountKeyAlpha);
+  account_tracker()->SeedAccountInfo(AccountKeyToGaiaId(kAccountKeyAlpha),
+                                     AccountKeyToEmail(kAccountKeyAlpha));
+  // Add the account to the device before granting a profile refresh token,
+  // matching iOS `AccountProfileMapper` ordering (and avoiding
+  // `FakeAccountFetcherFactory`'s GAIA fetcher registering an access-token
+  // request that `FakeOAuth2AccessTokenManager` cancels on revocation).
+  token_service()
+      ->GetDelegate()
+      ->AsFakeProfileOAuth2TokenServiceDelegateForTesting()
+      ->SetAccountsOnDeviceForTesting({account_id});
+  SimulateTokenAvailable(kAccountKeyAlpha);
+  ClearAccountTrackerEvents();
+
+  ASSERT_FALSE(account_fetcher()->IsAllUserInfoFetched());
+  ASSERT_FALSE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+
+  SimulateTokenRevoked(kAccountKeyAlpha);
+
+  EXPECT_FALSE(account_fetcher()->IsAllUserInfoFetched());
+  EXPECT_FALSE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+  EXPECT_FALSE(account_tracker()->GetAccountInfo(account_id).IsEmpty());
+  EXPECT_TRUE(CheckAccountTrackerEvents({}));
+}
+
+// Tests that `OnAccountsOnDeviceChanged` refreshes newly added device accounts
+// without re-fetching capabilities for accounts whose capabilities are already
+// known.
+TEST_F(AccountTrackerServiceTest,
+       TrackAllDeviceAccounts_OnAccountsOnDeviceChangedRefreshesAccounts) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                            switches::kUseAccountInfoFetcherIos},
+      /*disabled_features=*/{});
+
+  const CoreAccountId alpha_id = AccountKeyToAccountId(kAccountKeyAlpha);
+  const CoreAccountId beta_id = AccountKeyToAccountId(kAccountKeyBeta);
+  account_tracker()->SeedAccountInfo(AccountKeyToGaiaId(kAccountKeyAlpha),
+                                     AccountKeyToEmail(kAccountKeyAlpha));
+  auto* fake_delegate =
+      token_service()
+          ->GetDelegate()
+          ->AsFakeProfileOAuth2TokenServiceDelegateForTesting();
+  fake_delegate->SetAccountsOnDeviceForTesting({alpha_id});
+
+  EXPECT_FALSE(account_fetcher()->IsAllUserInfoFetched());
+  EXPECT_FALSE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+
+  auto* fake_factory = static_cast<FakeAccountFetcherFactory*>(
+      account_fetcher()->GetAccountFetcherFactoryForTest());
+  AccountCapabilities alpha_capabilities;
+  AccountCapabilitiesTestMutator(&alpha_capabilities)
+      .SetAllSupportedCapabilities(
+          AccountKeyToAccountCapability(kAccountKeyAlpha));
+  fake_factory->CompleteAccountCapabilitiesFetch(alpha_id, alpha_capabilities);
+  account_fetcher()->DestroyFetchers(alpha_id);
+  EXPECT_TRUE(account_fetcher()->IsAllUserInfoFetched());
+  EXPECT_TRUE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+
+  // Adding beta should start user info and capabilities fetches for beta, while
+  // skipping capabilities for alpha since its capabilities are already known.
+  account_tracker()->SeedAccountInfo(AccountKeyToGaiaId(kAccountKeyBeta),
+                                     AccountKeyToEmail(kAccountKeyBeta));
+  fake_delegate->SetAccountsOnDeviceForTesting({alpha_id, beta_id});
+
+  EXPECT_FALSE(account_fetcher()->IsAllUserInfoFetched());
+  EXPECT_FALSE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+
+  AccountCapabilities beta_capabilities;
+  AccountCapabilitiesTestMutator(&beta_capabilities)
+      .SetAllSupportedCapabilities(
+          AccountKeyToAccountCapability(kAccountKeyBeta));
+  fake_factory->CompleteAccountCapabilitiesFetch(beta_id, beta_capabilities);
+
+  EXPECT_TRUE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+  CheckAccountCapabilities(kAccountKeyAlpha,
+                           account_tracker()->GetAccountInfo(alpha_id));
+  CheckAccountCapabilities(kAccountKeyBeta,
+                           account_tracker()->GetAccountInfo(beta_id));
+}
+#endif  // BUILDFLAG(IS_IOS)

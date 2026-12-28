@@ -72,6 +72,10 @@
 #include "components/signin/internal/identity_manager/test_profile_oauth2_token_service_delegate_chromeos.h"
 #endif
 
+#if BUILDFLAG(IS_IOS)
+#include "components/signin/internal/identity_manager/fake_profile_oauth2_token_service_delegate.h"
+#endif
+
 namespace signin {
 namespace {
 
@@ -310,6 +314,10 @@ class IdentityManagerTest : public testing::Test {
 
   AccountTrackerService* account_tracker() {
     return identity_manager()->GetAccountTrackerService();
+  }
+
+  AccountFetcherService* account_fetcher() {
+    return identity_manager()->GetAccountFetcherService();
   }
 
   CustomFakeProfileOAuth2TokenService* token_service() {
@@ -2632,6 +2640,102 @@ TEST_F(IdentityManagerTest, FindAccountInfoOnDeviceByGaiaIdMissing) {
   EXPECT_FALSE(identity_manager()
                    ->FindAccountInfoOnDeviceByGaiaId(unknown_gaia_id)
                    .has_value());
+}
+
+// Tests that `GetAccountsOnDevice()` returns tracked `AccountInfo`s in device
+// order and that `FindExtendedAccountInfoBy*()` finds device-only accounts.
+TEST_F(IdentityManagerTest,
+       GetAccountsOnDeviceReturnsTrackedAccountInfoInDeviceOrder) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                            switches::kUseAccountInfoFetcherIos},
+      /*disabled_features=*/{});
+
+  const CoreAccountId account1_id =
+      identity_manager()->PickAccountIdForAccount(kTestGaiaId, kTestEmail);
+  const CoreAccountId account2_id =
+      identity_manager()->PickAccountIdForAccount(kTestGaiaId2, kTestEmail2);
+
+  account_tracker()->SeedAccountInfo(
+      AccountInfo::Builder(kTestGaiaId, kTestEmail)
+          .SetAccountId(account1_id)
+          .SetFullName("Account One")
+          .SetGivenName("One")
+          .SetHostedDomain(kTestHostedDomain)
+          .Build());
+  account_tracker()->SeedAccountInfo(
+      AccountInfo::Builder(kTestGaiaId2, kTestEmail2)
+          .SetAccountId(account2_id)
+          .SetFullName("Account Two")
+          .SetGivenName("Two")
+          .SetHostedDomain(kTestHostedDomain)
+          .Build());
+
+  // Only account1 has a profile refresh token; both are on the device in
+  // reverse order.
+  token_service()->UpdateCredentials(account1_id, "refresh_token");
+  token_service()
+      ->GetDelegate()
+      ->AsFakeProfileOAuth2TokenServiceDelegateForTesting()
+      ->SetAccountsOnDeviceForTesting({account2_id, account1_id});
+
+  std::vector<AccountInfo> device_accounts =
+      identity_manager()->GetAccountsOnDevice();
+  ASSERT_EQ(device_accounts.size(), 2u);
+  EXPECT_EQ(device_accounts[0].GetAccountId(), account2_id);
+  EXPECT_EQ(device_accounts[0].GetEmail(), kTestEmail2);
+  EXPECT_EQ(device_accounts[0].GetFullName(), "Account Two");
+  EXPECT_EQ(device_accounts[0].GetGivenName(), "Two");
+  EXPECT_EQ(device_accounts[1].GetAccountId(), account1_id);
+  EXPECT_EQ(device_accounts[1].GetEmail(), kTestEmail);
+  EXPECT_EQ(device_accounts[1].GetFullName(), "Account One");
+
+  EXPECT_EQ(identity_manager()
+                ->FindExtendedAccountInfoByAccountId(account2_id)
+                .GetFullName(),
+            "Account Two");
+  EXPECT_EQ(identity_manager()
+                ->FindExtendedAccountInfoByEmailAddress(kTestEmail2)
+                .GetFullName(),
+            "Account Two");
+  EXPECT_EQ(identity_manager()
+                ->FindExtendedAccountInfoByGaiaId(kTestGaiaId2)
+                .GetFullName(),
+            "Account Two");
+}
+
+// Tests that removing a tracked device-only account from
+// `AccountTrackerService` destroys its in-flight fetchers on iOS.
+TEST_F(IdentityManagerTest, OnAccountRemovedDestroysFetchersOnIos) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kTrackAllDeviceAccountsIos,
+                            switches::kUseAccountInfoFetcherIos},
+      /*disabled_features=*/{});
+
+  identity_manager()->OnNetworkInitialized();
+  const CoreAccountId account2_id =
+      identity_manager()->PickAccountIdForAccount(kTestGaiaId2, kTestEmail2);
+  account_tracker()->SeedAccountInfo(kTestGaiaId2, kTestEmail2);
+  token_service()
+      ->GetDelegate()
+      ->AsFakeProfileOAuth2TokenServiceDelegateForTesting()
+      ->SetAccountsOnDeviceForTesting({account2_id});
+
+  ASSERT_FALSE(account_fetcher()->IsAllUserInfoFetched());
+  ASSERT_FALSE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+
+  account_tracker()->RemoveAccount(account2_id);
+
+  EXPECT_TRUE(account_fetcher()->IsAllUserInfoFetched());
+  EXPECT_TRUE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+  EXPECT_TRUE(
+      identity_manager_observer()->WasCalledAccountRemovedWithInfoCallback());
+  EXPECT_EQ(identity_manager_observer()
+                ->AccountFromAccountRemovedWithInfoCallback()
+                .GetAccountId(),
+            account2_id);
 }
 #endif  // BUILDFLAG(IS_IOS)
 

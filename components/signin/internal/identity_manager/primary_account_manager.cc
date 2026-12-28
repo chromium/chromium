@@ -927,11 +927,20 @@ void PrimaryAccountManager::OnRefreshTokensLoaded() {
     const CoreAccountId primary_account_id_ =
         GetPrimaryAccountId(signin::ConsentLevel::kSignin);
     for (const auto& account : accounts_in_tracker_service) {
-      if (primary_account_id_ != account.GetAccountId() &&
-          !token_service_->RefreshTokenIsAvailable(account.GetAccountId())) {
+      const CoreAccountId& account_id = account.GetAccountId();
+      bool is_account_available =
+          token_service_->RefreshTokenIsAvailable(account_id);
+#if BUILDFLAG(IS_IOS)
+      if (switches::IsTrackAllDeviceAccountsIosEnabled()) {
+        is_account_available =
+            is_account_available ||
+            token_service_->RefreshTokenIsAvailableOnDevice(account_id);
+      }
+#endif
+      if (primary_account_id_ != account_id && !is_account_available) {
         VLOG(0) << "Removed account from account tracker service: "
-                << account.GetAccountId();
-        account_tracker_service_->RemoveAccount(account.GetAccountId());
+                << account_id;
+        account_tracker_service_->RemoveAccount(account_id);
       }
     }
   }
