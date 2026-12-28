@@ -25,11 +25,18 @@
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/test_renderer_host.h"
 #include "net/http/http_response_headers.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/scheme_host_port.h"
@@ -451,6 +458,221 @@ TEST_F(ActorUtilHeadlessTest, IsRunningBackgroundActorTask_HeadlessSurface) {
 
   actor_service->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
   EXPECT_FALSE(IsRunningBackgroundActorTask(*contents));
+}
+
+TEST_F(ActorUtilHeadlessTest,
+       NewWebContentsActions_DispositionsAndRendererInitiated) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+  ScopedHeadlessActorSurface headless =
+      actor_service->CreateHeadlessActorSurface();
+  content::WebContents* contents =
+      headless.actor_surface_handle().Get()->GetWebContents();
+  ASSERT_TRUE(contents);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents, GURL("https://example.com"));
+  content::RenderFrameHost* rfh = contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(rfh);
+
+  auto make_params = [](content::RenderFrameHost* initiator,
+                        ::ui::mojom::WindowOpenDisposition disposition,
+                        bool is_renderer_initiated, bool use_frame_token) {
+    content::OpenURLParams params(
+        GURL("https://target.example.com"), content::Referrer(), disposition,
+        ::ui::PAGE_TRANSITION_LINK, is_renderer_initiated);
+    if (initiator) {
+      if (use_frame_token) {
+        params.initiator_frame_token = initiator->GetFrameToken();
+        params.initiator_process_id =
+            initiator->GetProcess()->GetID().GetUnsafeValue();
+      } else {
+        params.source_render_process_id =
+            initiator->GetProcess()->GetID().GetUnsafeValue();
+        params.source_render_frame_id = initiator->GetRoutingID();
+      }
+    }
+    return params;
+  };
+
+  // Without an active actor task, all dispositions are allowed.
+  EXPECT_FALSE(ShouldForceSameTabForActor(nullptr));
+  EXPECT_FALSE(ShouldForceSameTabForActor(rfh));
+  EXPECT_EQ(GetActorNewWebContentsAction(
+                rfh, ::ui::mojom::WindowOpenDisposition::kNewForegroundTab),
+            ActorNewWebContentsAction::kAllow);
+  EXPECT_EQ(GetActorOpenURLAction(
+                contents,
+                make_params(
+                    rfh, ::ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+                    /*is_renderer_initiated=*/true,
+                    /*use_frame_token=*/true)),
+            ActorNewWebContentsAction::kAllow);
+
+  TaskId task_id = actor_service->CreateTask(TestTaskSourceInfo(),
+                                             NoEnterprisePolicyChecker());
+  ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->AddActorSurface(headless.actor_surface_handle(),
+                        /*stop_task_on_detach=*/true, base::DoNothing());
+  ASSERT_TRUE(HasActorTaskPreventingNewWebContents(rfh));
+  EXPECT_TRUE(ShouldForceSameTabForActor(rfh));
+
+  struct DispositionExpectation {
+    ::ui::mojom::WindowOpenDisposition disposition;
+    ActorNewWebContentsAction expected;
+  };
+  const DispositionExpectation kCases[] = {
+      {::ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+       ActorNewWebContentsAction::kForceCurrentTab},
+      {::ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+       ActorNewWebContentsAction::kForceCurrentTab},
+      {::ui::mojom::WindowOpenDisposition::kNewPopup,
+       ActorNewWebContentsAction::kForceCurrentTab},
+      {::ui::mojom::WindowOpenDisposition::kNewWindow,
+       ActorNewWebContentsAction::kForceCurrentTab},
+      {::ui::mojom::WindowOpenDisposition::kOffTheRecord,
+       ActorNewWebContentsAction::kSuppress},
+      {::ui::mojom::WindowOpenDisposition::kNewPictureInPicture,
+       ActorNewWebContentsAction::kSuppress},
+      {::ui::mojom::WindowOpenDisposition::kNewSplitView,
+       ActorNewWebContentsAction::kSuppress},
+      {::ui::mojom::WindowOpenDisposition::kUnknown,
+       ActorNewWebContentsAction::kAllow},
+      {::ui::mojom::WindowOpenDisposition::kCurrentTab,
+       ActorNewWebContentsAction::kAllow},
+      {::ui::mojom::WindowOpenDisposition::kSingletonTab,
+       ActorNewWebContentsAction::kAllow},
+      {::ui::mojom::WindowOpenDisposition::kSaveToDisk,
+       ActorNewWebContentsAction::kAllow},
+      {::ui::mojom::WindowOpenDisposition::kIgnoreAction,
+       ActorNewWebContentsAction::kAllow},
+      {::ui::mojom::WindowOpenDisposition::kSwitchToTab,
+       ActorNewWebContentsAction::kAllow},
+  };
+
+  for (const auto& test_case : kCases) {
+    EXPECT_EQ(GetActorNewWebContentsAction(rfh, test_case.disposition),
+              test_case.expected);
+    EXPECT_EQ(GetActorOpenURLAction(contents,
+                                    make_params(rfh, test_case.disposition,
+                                                /*is_renderer_initiated=*/true,
+                                                /*use_frame_token=*/true)),
+              test_case.expected);
+    EXPECT_EQ(GetActorOpenURLAction(contents,
+                                    make_params(rfh, test_case.disposition,
+                                                /*is_renderer_initiated=*/true,
+                                                /*use_frame_token=*/false)),
+              test_case.expected);
+    // Browser-initiated OpenURLFromTab requests are never overridden.
+    EXPECT_EQ(GetActorOpenURLAction(contents,
+                                    make_params(rfh, test_case.disposition,
+                                                /*is_renderer_initiated=*/false,
+                                                /*use_frame_token=*/true)),
+              ActorNewWebContentsAction::kAllow);
+  }
+
+  actor_service->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorUtilHeadlessTest,
+       NewWebContentsActions_TopNavigationSandboxAndMissingInitiator) {
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+  ScopedHeadlessActorSurface headless =
+      actor_service->CreateHeadlessActorSurface();
+  content::WebContents* contents =
+      headless.actor_surface_handle().Get()->GetWebContents();
+  ASSERT_TRUE(contents);
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents, GURL("https://example.com"));
+  content::RenderFrameHost* main_frame = contents->GetPrimaryMainFrame();
+  ASSERT_FALSE(
+      main_frame->IsSandboxed(network::mojom::WebSandboxFlags::kTopNavigation));
+
+  content::RenderFrameHost* sandboxed_child =
+      content::RenderFrameHostTester::For(main_frame)->AppendChild("child");
+  auto child_simulator = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://sandboxed.example.com"), sandboxed_child);
+  auto headers =
+      base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK");
+  headers->AddHeader("Content-Security-Policy", "sandbox allow-popups");
+  child_simulator->SetResponseHeaders(headers);
+  child_simulator->Commit();
+  sandboxed_child = child_simulator->GetFinalRenderFrameHost();
+  ASSERT_TRUE(sandboxed_child->IsSandboxed(
+      network::mojom::WebSandboxFlags::kTopNavigation));
+
+  TaskId task_id = actor_service->CreateTask(TestTaskSourceInfo(),
+                                             NoEnterprisePolicyChecker());
+  ActorTask* task = actor_service->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->AddActorSurface(headless.actor_surface_handle(),
+                        /*stop_task_on_detach=*/true, base::DoNothing());
+  ASSERT_TRUE(HasActorTaskPreventingNewWebContents(sandboxed_child));
+
+  // Sandboxed frames restricted from top-level navigation must not be forced
+  // into the current tab, while suppress-only dispositions stay suppressed.
+  EXPECT_FALSE(ShouldForceSameTabForActor(sandboxed_child));
+  EXPECT_EQ(GetActorNewWebContentsAction(
+                sandboxed_child,
+                ::ui::mojom::WindowOpenDisposition::kNewForegroundTab),
+            ActorNewWebContentsAction::kAllow);
+  EXPECT_EQ(GetActorNewWebContentsAction(
+                sandboxed_child,
+                ::ui::mojom::WindowOpenDisposition::kNewPictureInPicture),
+            ActorNewWebContentsAction::kSuppress);
+
+  content::OpenURLParams sandboxed_tab_params(
+      GURL("https://target.example.com"), content::Referrer(),
+      ::ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ::ui::PAGE_TRANSITION_LINK, /*is_renderer_initiated=*/true);
+  sandboxed_tab_params.initiator_frame_token = sandboxed_child->GetFrameToken();
+  sandboxed_tab_params.initiator_process_id =
+      sandboxed_child->GetProcess()->GetID().GetUnsafeValue();
+  EXPECT_EQ(GetActorOpenURLAction(contents, sandboxed_tab_params),
+            ActorNewWebContentsAction::kAllow);
+
+  content::OpenURLParams sandboxed_split_params = sandboxed_tab_params;
+  sandboxed_split_params.disposition =
+      ::ui::mojom::WindowOpenDisposition::kNewSplitView;
+  EXPECT_EQ(GetActorOpenURLAction(contents, sandboxed_split_params),
+            ActorNewWebContentsAction::kSuppress);
+
+  // Detached or invalid initiators must not fall back to the primary main frame
+  // for same-tab redirection (preserving sandbox guarantees), but suppress-only
+  // dispositions are still safely suppressed.
+  content::OpenURLParams invalid_id_params(
+      GURL("https://target.example.com"), content::Referrer(),
+      ::ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ::ui::PAGE_TRANSITION_LINK, /*is_renderer_initiated=*/true);
+  invalid_id_params.source_render_process_id =
+      main_frame->GetProcess()->GetID().GetUnsafeValue();
+  invalid_id_params.source_render_frame_id = 0;
+  EXPECT_EQ(GetActorOpenURLAction(contents, invalid_id_params),
+            ActorNewWebContentsAction::kAllow);
+
+  content::OpenURLParams invalid_id_split_params = invalid_id_params;
+  invalid_id_split_params.disposition =
+      ::ui::mojom::WindowOpenDisposition::kNewSplitView;
+  EXPECT_EQ(GetActorOpenURLAction(contents, invalid_id_split_params),
+            ActorNewWebContentsAction::kSuppress);
+
+  content::OpenURLParams detached_token_params(
+      GURL("https://target.example.com"), content::Referrer(),
+      ::ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ::ui::PAGE_TRANSITION_LINK, /*is_renderer_initiated=*/true);
+  detached_token_params.initiator_frame_token = blink::LocalFrameToken();
+  detached_token_params.initiator_process_id =
+      main_frame->GetProcess()->GetID().GetUnsafeValue();
+  detached_token_params.source_render_process_id =
+      main_frame->GetProcess()->GetID().GetUnsafeValue();
+  detached_token_params.source_render_frame_id = main_frame->GetRoutingID();
+  EXPECT_EQ(GetActorOpenURLAction(contents, detached_token_params),
+            ActorNewWebContentsAction::kAllow);
+
+  actor_service->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
 }
 
 }  // namespace

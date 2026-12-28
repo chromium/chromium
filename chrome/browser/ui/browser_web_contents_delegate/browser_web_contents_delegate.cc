@@ -623,6 +623,12 @@ content::WebContents* BrowserWebContentsDelegate::OpenURLFromTab(
                                   std::move(navigation_handle_callback));
   }
 
+  const actor::ActorNewWebContentsAction actor_action =
+      actor::GetActorOpenURLAction(source, params);
+  if (actor_action == actor::ActorNewWebContentsAction::kSuppress) {
+    return nullptr;
+  }
+
   tabs::TabInterface* const source_tab =
       source ? tabs::TabInterface::MaybeGetFromContents(source) : nullptr;
   const bool is_already_split =
@@ -633,6 +639,19 @@ content::WebContents* BrowserWebContentsDelegate::OpenURLFromTab(
       MaybeBlockPopupOrGetDelegate(&browser_.get(), source, params);
   if (!popup_delegate) {
     return nullptr;
+  }
+
+  if (actor_action == actor::ActorNewWebContentsAction::kForceCurrentTab) {
+    // If an ExecutionEngine is acting on the source tab and disallows opening
+    // new WebContents (for example a renderer-initiated modifier click without
+    // `RequiresOpeningWebContents()`), redirect the navigation into the same
+    // tab (matching `CreateCustomWebContents()`). Clear `frame_tree_node_id`
+    // so a subframe navigation redirects the main tab, and clear
+    // `should_replace_current_entry` so it pushes a new history entry.
+    NavigateParams* nav_params = popup_delegate->nav_params();
+    nav_params->disposition = ui::mojom::WindowOpenDisposition::kCurrentTab;
+    nav_params->frame_tree_node_id = content::FrameTreeNodeId();
+    nav_params->should_replace_current_entry = false;
   }
 
   const bool is_popup =
@@ -1088,21 +1107,13 @@ bool BrowserWebContentsDelegate::IsWebContentsCreationOverridden(
     const GURL& opener_url,
     const std::string& frame_name,
     const GURL& target_url) {
-  if (actor::HasActorTaskPreventingNewWebContents(opener)) {
+  if (actor::ShouldForceSameTabForActor(opener)) {
     // If an ExecutionEngine is acting on the opener, prevent it from creating a
     // new WebContents. We'll instead force the navigation to happen in the same
-    // tab. Note, we do this even if the task isn't active (e.g. paused) so that
-    // a user action on behalf of the actor has the same behavior since the
+    // tab (or suppress unsupported dispositions in CreateCustomWebContents).
+    // Note, we do this even if the task isn't active (e.g. paused) so that a
+    // user action on behalf of the actor has the same behavior since the
     // resumed task will still be fixed to the tab.
-
-    // However, if the opener is sandboxed and restricted from top-level
-    // navigation, we cannot force a same-tab redirection as it would violate
-    // the sandbox. Instead, we decline to override creation, allowing the
-    // browser to safely open a new popup window (since kPopups is allowed).
-    if (opener &&
-        opener->IsSandboxed(network::mojom::WebSandboxFlags::kTopNavigation)) {
-      return false;
-    }
     return true;
   }
 
@@ -1124,8 +1135,13 @@ content::WebContents* BrowserWebContentsDelegate::CreateCustomWebContents(
     const blink::mojom::WindowFeatures& window_features,
     const content::StoragePartitionConfig& partition_config,
     content::SessionStorageNamespaceHandle* session_storage_namespace) {
-  if (auto* opener_contents = content::WebContents::FromRenderFrameHost(opener);
-      actor::HasActorTaskPreventingNewWebContents(opener)) {
+  const actor::ActorNewWebContentsAction actor_action =
+      actor::GetActorNewWebContentsAction(opener, disposition);
+  if (actor_action == actor::ActorNewWebContentsAction::kSuppress) {
+    return nullptr;
+  }
+  if (actor_action == actor::ActorNewWebContentsAction::kForceCurrentTab) {
+    auto* opener_contents = content::WebContents::FromRenderFrameHost(opener);
     // If an ExecutionEngine is acting on the opener, we force the navigation
     // to happen in the same tab.
     content::NavigationController::LoadURLParams params(target_url);

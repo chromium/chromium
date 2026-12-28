@@ -13,13 +13,15 @@
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "url/gurl.h"
 
 namespace content {
 class NavigationHandle;
+struct OpenURLParams;
 class Page;
 class WebContents;
-}
+}  // namespace content
 
 namespace glic {
 class GlicInstance;
@@ -91,6 +93,39 @@ bool IsRunningBackgroundActorTask(content::WebContents& source_contents);
 // contents.
 // TODO(b/420669167): Remove this.
 bool HasActorTaskPreventingNewWebContents(content::RenderFrameHost* rfh);
+
+// Action to take when a tab controlled by an actor task attempts to open a new
+// WebContents.
+// TODO(b/420669167): Remove this.
+enum class ActorNewWebContentsAction {
+  // Allow the navigation to proceed normally.
+  kAllow,
+  // Redirect the navigation into the current tab's primary main frame.
+  kForceCurrentTab,
+  // Suppress the navigation without creating a new WebContents or navigating
+  // the current tab (for example, picture-in-picture, split view, or
+  // off-the-record requests).
+  kSuppress,
+};
+
+// Returns true if an actor task controlling `rfh` prevents opening a new
+// WebContents and `rfh` is not sandboxed against top-level navigation.
+// TODO(b/420669167): Remove this.
+bool ShouldForceSameTabForActor(content::RenderFrameHost* rfh);
+
+// Returns the action `CreateCustomWebContents()` should take for a
+// new-WebContents request with `disposition` from `opener`.
+// TODO(b/420669167): Remove this.
+ActorNewWebContentsAction GetActorNewWebContentsAction(
+    content::RenderFrameHost* opener,
+    ::ui::mojom::WindowOpenDisposition disposition);
+
+// Returns the action `OpenURLFromTab()` should take for a navigation in
+// `params` from `source`.
+// TODO(b/420669167): Remove this.
+ActorNewWebContentsAction GetActorOpenURLAction(
+    content::WebContents* source,
+    const content::OpenURLParams& params);
 
 // Returns an encoded screenshot, which is a copy of `screenshot_data` with
 // bounding boxes drawn around iframes, as specified in `screenshot_info`.

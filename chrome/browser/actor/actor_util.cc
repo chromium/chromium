@@ -28,18 +28,22 @@
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/url_constants.h"
 #include "net/base/filename_util.h"
 #include "net/base/url_util.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom.h"
 #include "skia/ext/font_utils.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkFont.h"
 #include "third_party/skia/include/core/SkPaint.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/gfx/codec/jpeg_codec.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "url/gurl.h"
@@ -54,6 +58,32 @@
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace actor {
+
+namespace {
+
+ActorNewWebContentsAction ClassifyNewWebContentsDisposition(
+    ::ui::mojom::WindowOpenDisposition disposition) {
+  switch (disposition) {
+    case ::ui::mojom::WindowOpenDisposition::kNewForegroundTab:
+    case ::ui::mojom::WindowOpenDisposition::kNewBackgroundTab:
+    case ::ui::mojom::WindowOpenDisposition::kNewPopup:
+    case ::ui::mojom::WindowOpenDisposition::kNewWindow:
+      return ActorNewWebContentsAction::kForceCurrentTab;
+    case ::ui::mojom::WindowOpenDisposition::kOffTheRecord:
+    case ::ui::mojom::WindowOpenDisposition::kNewPictureInPicture:
+    case ::ui::mojom::WindowOpenDisposition::kNewSplitView:
+      return ActorNewWebContentsAction::kSuppress;
+    case ::ui::mojom::WindowOpenDisposition::kUnknown:
+    case ::ui::mojom::WindowOpenDisposition::kCurrentTab:
+    case ::ui::mojom::WindowOpenDisposition::kSingletonTab:
+    case ::ui::mojom::WindowOpenDisposition::kSaveToDisk:
+    case ::ui::mojom::WindowOpenDisposition::kIgnoreAction:
+    case ::ui::mojom::WindowOpenDisposition::kSwitchToTab:
+      return ActorNewWebContentsAction::kAllow;
+  }
+}
+
+}  // namespace
 
 content::WebContents* GetWebContentsIfSurfaceAlive(
     const ActorSurface* actor_surface) {
@@ -216,6 +246,80 @@ bool HasActorTaskPreventingNewWebContents(content::RenderFrameHost* rfh) {
   }
 
   return !task->GetExecutionEngine().TabsCanOpenNewWebContents();
+}
+
+bool ShouldForceSameTabForActor(content::RenderFrameHost* rfh) {
+  if (!rfh || !HasActorTaskPreventingNewWebContents(rfh)) {
+    return false;
+  }
+
+  // If the initiating frame is sandboxed and restricted from top-level
+  // navigation, forcing a same-tab redirection would violate the sandbox. Allow
+  // the browser to open a new popup/tab instead (since kPopups is allowed).
+  if (rfh->IsSandboxed(network::mojom::WebSandboxFlags::kTopNavigation)) {
+    return false;
+  }
+  return true;
+}
+
+ActorNewWebContentsAction GetActorNewWebContentsAction(
+    content::RenderFrameHost* opener,
+    ::ui::mojom::WindowOpenDisposition disposition) {
+  switch (ClassifyNewWebContentsDisposition(disposition)) {
+    case ActorNewWebContentsAction::kAllow:
+      return ActorNewWebContentsAction::kAllow;
+    case ActorNewWebContentsAction::kForceCurrentTab:
+      return ShouldForceSameTabForActor(opener)
+                 ? ActorNewWebContentsAction::kForceCurrentTab
+                 : ActorNewWebContentsAction::kAllow;
+    case ActorNewWebContentsAction::kSuppress:
+      return HasActorTaskPreventingNewWebContents(opener)
+                 ? ActorNewWebContentsAction::kSuppress
+                 : ActorNewWebContentsAction::kAllow;
+  }
+}
+
+ActorNewWebContentsAction GetActorOpenURLAction(
+    content::WebContents* source,
+    const content::OpenURLParams& params) {
+  if (!params.is_renderer_initiated) {
+    return ActorNewWebContentsAction::kAllow;
+  }
+
+  const ActorNewWebContentsAction disposition_action =
+      ClassifyNewWebContentsDisposition(params.disposition);
+  if (disposition_action == ActorNewWebContentsAction::kAllow) {
+    return ActorNewWebContentsAction::kAllow;
+  }
+
+  // Do not default to `source->GetPrimaryMainFrame()` when forcing a same-tab
+  // navigation: a detached or unknown subframe must not bypass
+  // `kTopNavigation` sandboxing.
+  content::RenderFrameHost* initiator_rfh = nullptr;
+  if (params.initiator_frame_token.has_value()) {
+    initiator_rfh = content::RenderFrameHost::FromFrameToken(
+        content::GlobalRenderFrameHostToken(params.initiator_process_id,
+                                            *params.initiator_frame_token));
+  } else {
+    initiator_rfh = content::RenderFrameHost::FromID(
+        params.source_render_process_id, params.source_render_frame_id);
+  }
+
+  if (disposition_action == ActorNewWebContentsAction::kSuppress) {
+    // Suppressing drops the request without performing a top-level navigation,
+    // so checking the primary main frame when the initiator is detached cannot
+    // violate `kTopNavigation` sandboxing.
+    content::RenderFrameHost* target_rfh =
+        initiator_rfh ? initiator_rfh
+                      : (source ? source->GetPrimaryMainFrame() : nullptr);
+    return HasActorTaskPreventingNewWebContents(target_rfh)
+               ? ActorNewWebContentsAction::kSuppress
+               : ActorNewWebContentsAction::kAllow;
+  }
+
+  return ShouldForceSameTabForActor(initiator_rfh)
+             ? ActorNewWebContentsAction::kForceCurrentTab
+             : ActorNewWebContentsAction::kAllow;
 }
 
 std::optional<std::vector<uint8_t>> GetScreenshotWithIframeBoundingBoxes(

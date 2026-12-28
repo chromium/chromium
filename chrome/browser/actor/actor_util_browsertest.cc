@@ -10,9 +10,11 @@
 
 #include "base/callback_list.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task_metadata.h"
@@ -27,14 +29,21 @@
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/common/actor_webui.mojom.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
@@ -43,6 +52,9 @@
 #include "mojo/public/cpp/system/message_pipe.h"
 #include "net/dns/mock_host_resolver.h"
 #include "pdf/buildflags.h"
+#include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -195,6 +207,211 @@ IN_PROC_BROWSER_TEST_F(ActorUtilBrowserTest, AllowsNewWebContents) {
 
   // Verify that the task does NOT prevent opening new web contents.
   EXPECT_FALSE(actor::HasActorTaskPreventingNewWebContents(main_frame()));
+}
+
+// Tests that renderer-initiated OpenURLFromTab navigations with a new-tab
+// disposition (e.g. modifier-clicked links) are forced into the current tab
+// when an actor task disallows opening new WebContents.
+IN_PROC_BROWSER_TEST_F(ActorUtilBrowserTest,
+                       PreventsNewWebContentsViaOpenURLFromTab) {
+  const GURL initial_url = embedded_test_server()->GetURL("/title1.html");
+  const GURL new_url = embedded_test_server()->GetURL("/title2.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), initial_url));
+
+  TabListInterface* tab_list =
+      TabListInterface::From(active_tab()->GetBrowserWindowInterface());
+  ASSERT_TRUE(tab_list);
+  ASSERT_EQ(tab_list->GetTabCount(), 1);
+
+  TaskId task_id = actor_keyed_service()->CreateTask(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker());
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  actor::AddTabToTask(*active_tab(), *task);
+
+  auto test_request = std::make_unique<TestToolRequest>(
+      /*requires_opening_web_contents=*/false);
+  PerformActionsFuture result_future;
+  actor_keyed_service()->PerformActions(
+      task_id,
+      ToRequestList<std::unique_ptr<ToolRequest>>(std::move(test_request)),
+      ActorTaskMetadata(), result_future.GetCallback());
+
+  base::RunLoop run_loop;
+  ExecutionEngineStateWaiter waiter(run_loop.QuitClosure(),
+                                    task->GetExecutionEngine(),
+                                    ExecutionEngine::State::kToolInvoke);
+  run_loop.Run();
+
+  EXPECT_TRUE(actor::HasActorTaskPreventingNewWebContents(main_frame()));
+
+  content::TestNavigationObserver observer(web_contents());
+  ASSERT_TRUE(content::ExecJs(
+      main_frame(),
+      content::JsReplace(
+          "const a = document.createElement('a');"
+          "a.href = $1;"
+          "document.body.appendChild(a);"
+          "a.dispatchEvent(new MouseEvent('click', {"
+          "  bubbles: true, cancelable: true, ctrlKey: true, metaKey: true"
+          "}));",
+          new_url)));
+  observer.Wait();
+
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), new_url);
+  EXPECT_EQ(tab_list->GetTabCount(), 1);
+}
+
+// Tests that renderer-initiated OpenURLFromTab and CreateCustomWebContents
+// requests with off-the-record, picture-in-picture, or split-view dispositions
+// are suppressed without navigating the current tab or opening a new tab when
+// an actor task disallows new WebContents.
+IN_PROC_BROWSER_TEST_F(ActorUtilBrowserTest,
+                       SuppressesSpecialDispositionsForActor) {
+  const GURL initial_url = embedded_test_server()->GetURL("/title1.html");
+  const GURL target_url = embedded_test_server()->GetURL("/title2.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), initial_url));
+
+  TabListInterface* tab_list =
+      TabListInterface::From(active_tab()->GetBrowserWindowInterface());
+  ASSERT_TRUE(tab_list);
+  ASSERT_EQ(tab_list->GetTabCount(), 1);
+
+  TaskId task_id = actor_keyed_service()->CreateTask(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker());
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  actor::AddTabToTask(*active_tab(), *task);
+
+  auto test_request = std::make_unique<TestToolRequest>(
+      /*requires_opening_web_contents=*/false);
+  PerformActionsFuture result_future;
+  actor_keyed_service()->PerformActions(
+      task_id,
+      ToRequestList<std::unique_ptr<ToolRequest>>(std::move(test_request)),
+      ActorTaskMetadata(), result_future.GetCallback());
+
+  base::RunLoop run_loop;
+  ExecutionEngineStateWaiter waiter(run_loop.QuitClosure(),
+                                    task->GetExecutionEngine(),
+                                    ExecutionEngine::State::kToolInvoke);
+  run_loop.Run();
+
+  EXPECT_TRUE(actor::HasActorTaskPreventingNewWebContents(main_frame()));
+
+  class StartedNavigationsObserver : public content::WebContentsObserver {
+   public:
+    explicit StartedNavigationsObserver(content::WebContents* contents)
+        : content::WebContentsObserver(contents) {}
+
+    void DidStartNavigation(
+        content::NavigationHandle* navigation_handle) override {
+      started_urls_.push_back(navigation_handle->GetURL());
+    }
+
+    const std::vector<GURL>& started_urls() const { return started_urls_; }
+
+   private:
+    std::vector<GURL> started_urls_;
+  };
+
+  StartedNavigationsObserver started_observer(web_contents());
+  const ::ui::mojom::WindowOpenDisposition kSuppressedDispositions[] = {
+      ::ui::mojom::WindowOpenDisposition::kOffTheRecord,
+      ::ui::mojom::WindowOpenDisposition::kNewPictureInPicture,
+      ::ui::mojom::WindowOpenDisposition::kNewSplitView,
+  };
+
+  for (auto disposition : kSuppressedDispositions) {
+    content::OpenURLParams params(target_url, content::Referrer(), disposition,
+                                  ::ui::PAGE_TRANSITION_LINK,
+                                  /*is_renderer_initiated=*/true);
+    params.user_gesture = true;
+    params.initiator_frame_token = main_frame()->GetFrameToken();
+    params.initiator_process_id =
+        main_frame()->GetProcess()->GetID().GetUnsafeValue();
+    params.initiator_origin = main_frame()->GetLastCommittedOrigin();
+    params.source_site_instance = main_frame()->GetSiteInstance();
+    params.source_render_process_id =
+        main_frame()->GetProcess()->GetID().GetUnsafeValue();
+    params.source_render_frame_id = main_frame()->GetRoutingID();
+    EXPECT_EQ(
+        web_contents()->OpenURL(params, /*navigation_handle_callback=*/{}),
+        nullptr);
+  }
+
+  content::WebContentsDelegate* delegate = web_contents()->GetDelegate();
+  ASSERT_TRUE(delegate);
+  for (auto disposition : kSuppressedDispositions) {
+    EXPECT_EQ(delegate->CreateCustomWebContents(
+                  main_frame(), main_frame()->GetSiteInstance(),
+                  /*is_new_browsing_instance=*/false, initial_url, "",
+                  target_url, disposition, blink::mojom::WindowFeatures(),
+                  content::StoragePartitionConfig::CreateDefault(GetProfile()),
+                  nullptr),
+              nullptr);
+  }
+
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), initial_url);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(tab_list->GetTabCount(), 1);
+  EXPECT_TRUE(started_observer.started_urls().empty());
+}
+
+// Tests that renderer-initiated OpenURLFromTab navigations open a new tab when
+// the active actor tool explicitly allows opening new WebContents.
+IN_PROC_BROWSER_TEST_F(ActorUtilBrowserTest,
+                       AllowsNewWebContentsViaOpenURLFromTab) {
+  const GURL initial_url = embedded_test_server()->GetURL("/title1.html");
+  const GURL new_url = embedded_test_server()->GetURL("/title2.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), initial_url));
+
+  tabs::TabInterface* source_tab = active_tab();
+  TabListInterface* tab_list =
+      TabListInterface::From(source_tab->GetBrowserWindowInterface());
+  ASSERT_TRUE(tab_list);
+  ASSERT_EQ(tab_list->GetTabCount(), 1);
+
+  TaskId task_id = actor_keyed_service()->CreateTask(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker());
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  actor::AddTabToTask(*source_tab, *task);
+
+  auto test_request = std::make_unique<TestToolRequest>(
+      /*requires_opening_web_contents=*/true);
+  PerformActionsFuture result_future;
+  actor_keyed_service()->PerformActions(
+      task_id,
+      ToRequestList<std::unique_ptr<ToolRequest>>(std::move(test_request)),
+      ActorTaskMetadata(), result_future.GetCallback());
+
+  base::RunLoop run_loop;
+  ExecutionEngineStateWaiter waiter(run_loop.QuitClosure(),
+                                    task->GetExecutionEngine(),
+                                    ExecutionEngine::State::kToolInvoke);
+  run_loop.Run();
+
+  EXPECT_FALSE(actor::HasActorTaskPreventingNewWebContents(main_frame()));
+
+  ASSERT_TRUE(content::ExecJs(
+      main_frame(),
+      content::JsReplace(
+          "const a = document.createElement('a');"
+          "a.href = $1;"
+          "document.body.appendChild(a);"
+          "a.dispatchEvent(new MouseEvent('click', {"
+          "  bubbles: true, cancelable: true, ctrlKey: true, metaKey: true"
+          "}));",
+          new_url)));
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return tab_list->GetTabCount() == 2; }));
+  tabs::TabInterface* new_tab = tab_list->GetTab(0) == source_tab
+                                    ? tab_list->GetTab(1)
+                                    : tab_list->GetTab(0);
+  ASSERT_NE(new_tab, nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(new_tab->GetContents()));
+
+  EXPECT_EQ(source_tab->GetContents()->GetLastCommittedURL(), initial_url);
+  EXPECT_EQ(new_tab->GetContents()->GetLastCommittedURL(), new_url);
 }
 
 // Tests that HasActorTaskPreventingNewWebContents returns false when no task is

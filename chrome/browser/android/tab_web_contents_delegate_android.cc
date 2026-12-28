@@ -103,7 +103,6 @@
 #include "media/mojo/mojom/media_types.mojom.h"
 #include "net/base/filename_util.h"
 #include "net/base/mime_util.h"
-#include "services/network/public/mojom/web_sandbox_flags.mojom.h"
 #include "skia/ext/region_ops.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
@@ -188,23 +187,6 @@ void ShowFramebustBlockMessageInternal(
       HostContentSettingsMapFactory::GetForProfile(
           web_contents->GetBrowserContext()),
       base::NullCallback());
-}
-
-// Returns whether an active actor task should redirect a new-tab navigation
-// from `rfh` into the same tab.
-bool ShouldForceSameTabForActor(content::RenderFrameHost* rfh) {
-  if (!rfh || !actor::HasActorTaskPreventingNewWebContents(rfh)) {
-    return false;
-  }
-
-  // If the initiating frame is sandboxed and restricted from top-level
-  // navigation, we cannot force a same-tab redirection as it would violate the
-  // sandbox. Instead, allow the browser to safely open a new popup/tab (since
-  // kPopups is allowed).
-  if (rfh->IsSandboxed(network::mojom::WebSandboxFlags::kTopNavigation)) {
-    return false;
-  }
-  return true;
 }
 
 constexpr char kPdfPageUrlPrefix[] = "chrome-native://pdf/link?url=";
@@ -559,11 +541,12 @@ bool TabWebContentsDelegateAndroid::IsWebContentsCreationOverridden(
     const GURL& opener_url,
     const std::string& frame_name,
     const GURL& target_url) {
-  if (ShouldForceSameTabForActor(opener)) {
+  if (actor::ShouldForceSameTabForActor(opener)) {
     // If an ExecutionEngine is acting on the opener, prevent it from creating a
     // new WebContents. We'll instead force the navigation to happen in the same
-    // tab. Note, we do this even if the task isn't active (e.g. paused) so that
-    // a user action on behalf of the actor has the same behavior since the
+    // tab (or suppress unsupported dispositions in CreateCustomWebContents).
+    // Note, we do this even if the task isn't active (e.g. paused) so that a
+    // user action on behalf of the actor has the same behavior since the
     // resumed task will still be fixed to the tab.
     return true;
   }
@@ -586,7 +569,12 @@ content::WebContents* TabWebContentsDelegateAndroid::CreateCustomWebContents(
     const blink::mojom::WindowFeatures& window_features,
     const content::StoragePartitionConfig& partition_config,
     content::SessionStorageNamespaceHandle* session_storage_namespace) {
-  if (ShouldForceSameTabForActor(opener)) {
+  const actor::ActorNewWebContentsAction actor_action =
+      actor::GetActorNewWebContentsAction(opener, disposition);
+  if (actor_action == actor::ActorNewWebContentsAction::kSuppress) {
+    return nullptr;
+  }
+  if (actor_action == actor::ActorNewWebContentsAction::kForceCurrentTab) {
     // If an ExecutionEngine is acting on the opener, we force the navigation
     // to happen in the same tab.
     content::NavigationController::LoadURLParams params(target_url);
@@ -678,6 +666,12 @@ WebContents* TabWebContentsDelegateAndroid::OpenURLFromTab(
                                   std::move(navigation_handle_callback));
   }
 
+  const actor::ActorNewWebContentsAction actor_action =
+      actor::GetActorOpenURLAction(source, params);
+  if (actor_action == actor::ActorNewWebContentsAction::kSuppress) {
+    return nullptr;
+  }
+
   ui::mojom::WindowOpenDisposition disposition = params.disposition;
   if (!source ||
       (disposition != ui::mojom::WindowOpenDisposition::kCurrentTab &&
@@ -711,24 +705,16 @@ WebContents* TabWebContentsDelegateAndroid::OpenURLFromTab(
     }
   }
 
-  if (disposition != ui::mojom::WindowOpenDisposition::kCurrentTab &&
-      params.is_renderer_initiated) {
-    // Do not fall back to `source->GetPrimaryMainFrame()`: a detached or
-    // unknown subframe must not bypass `kTopNavigation` sandboxing.
-    content::RenderFrameHost* source_rfh = content::RenderFrameHost::FromID(
-        params.source_render_process_id, params.source_render_frame_id);
-    if (ShouldForceSameTabForActor(source_rfh)) {
-      content::OpenURLParams updated_params(params);
-      updated_params.disposition =
-          ui::mojom::WindowOpenDisposition::kCurrentTab;
-      // Clear `frame_tree_node_id` so a subframe navigation redirects the main
-      // tab, matching `CreateCustomWebContents`, and ensure it pushes a new
-      // history entry rather than replacing the current one.
-      updated_params.frame_tree_node_id = content::FrameTreeNodeId();
-      updated_params.should_replace_current_entry = false;
-      return WebContentsDelegateAndroid::OpenURLFromTab(
-          source, updated_params, std::move(navigation_handle_callback));
-    }
+  if (actor_action == actor::ActorNewWebContentsAction::kForceCurrentTab) {
+    content::OpenURLParams updated_params(params);
+    updated_params.disposition = ui::mojom::WindowOpenDisposition::kCurrentTab;
+    // Clear `frame_tree_node_id` so a subframe navigation redirects the main
+    // tab, matching `CreateCustomWebContents`, and ensure it pushes a new
+    // history entry rather than replacing the current one.
+    updated_params.frame_tree_node_id = content::FrameTreeNodeId();
+    updated_params.should_replace_current_entry = false;
+    return WebContentsDelegateAndroid::OpenURLFromTab(
+        source, updated_params, std::move(navigation_handle_callback));
   }
 
   if (disposition == ui::mojom::WindowOpenDisposition::kCurrentTab) {
