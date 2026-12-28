@@ -165,14 +165,10 @@ class Responder final {
   Responder(
       SessionImpl* owning_session_impl,
       mojo::PendingRemote<on_device_model::mojom::StreamingResponder> responder,
-      base::OnceClosure on_complete,
-      SessionAccessor::Ptr session,
-      bool add_output_tokens_to_context)
+      base::OnceCallback<void(bool session_invalidated)> on_complete)
       : responder_(std::move(responder)),
-        session_(std::move(session)),
         on_complete_(std::move(on_complete)),
-        owning_session_impl_(owning_session_impl),
-        add_output_tokens_to_context_(add_output_tokens_to_context) {
+        owning_session_impl_(owning_session_impl) {
     responder_.set_disconnect_handler(
         base::BindOnce(&Responder::Cancel, base::Unretained(this)));
   }
@@ -287,6 +283,7 @@ class Responder final {
     CHECK(responder_);
     responder_.ResetWithReason(static_cast<uint32_t>(error), "Error");
     Cancel();
+    // `this` may be deleted.
   }
 
  private:
@@ -304,7 +301,6 @@ class Responder final {
                std::optional<std::string> thought,
                std::vector<on_device_model::mojom::ToolCallPtr> tool_calls) {
     CHECK(responder_);
-    CHECK(session_);
     // Validate tool calls before emitting accompanying text or thought so an
     // invalid mixed chunk fails without forwarding partial output.
     if (!tool_calls.empty()) {
@@ -349,7 +345,6 @@ class Responder final {
 
   void OnComplete(int tokens_decoded) {
     CHECK(responder_);
-    CHECK(session_);
     if (first_token_time_ == base::TimeTicks()) {
       // Ends the `TTFT` trace if no visible text or tool call token was ever
       // emitted.
@@ -357,18 +352,6 @@ class Responder final {
     }
     // Ends the `Decode` trace.
     TRACE_EVENT_END("optimization_guide", perfetto_id());
-
-    if (add_output_tokens_to_context_) {
-      // The context of `session_` contains all the tokens of the original
-      // session it was cloned from, plus the newly-generated output tokens.
-      // "Add" the generated tokens to the `SessionImpl` by swapping out its
-      // original session with ours.
-      owning_session_impl_->ReplaceSession(std::move(session_),
-                                           base::PassKey<Responder>());
-    } else {
-      // Delete the session immediately to free up any resources.
-      session_ = nullptr;
-    }
 
     if (!emitted_tool_calls_.empty()) {
       CHECK(owning_session_impl_->pending_tool_calls_.empty());
@@ -397,7 +380,7 @@ class Responder final {
     summary->execution_duration = TakeElapsedSinceLastReport();
     responder_->OnComplete(std::move(summary));
     if (!on_complete_.is_null()) {
-      std::move(on_complete_).Run();
+      std::move(on_complete_).Run(/*session_invalidated=*/false);
     }
   }
 
@@ -405,14 +388,15 @@ class Responder final {
     // Drop any queued model-thread output tasks so they cannot run after
     // cancellation or error.
     weak_ptr_factory_.InvalidateWeakPtrs();
-    // Must call `cancel_` before `session_` is destroyed or else `session_`'s
-    // destructor will block cancel until the decode task is complete.
+    // Must call `cancel_` before `on_complete_`, which may destroy the owning
+    // `SessionImpl` and its `SessionAccessor` and block cancellation behind
+    // `~SessionAccessor()`.
     if (cancel_) {
       std::exchange(cancel_, {})();
     }
-    session_ = nullptr;
     if (!on_complete_.is_null()) {
-      std::move(on_complete_).Run();
+      std::move(on_complete_).Run(/*session_invalidated=*/true);
+      // `this` may be deleted.
     }
   }
 
@@ -430,14 +414,12 @@ class Responder final {
   int num_output_tokens_ = 0;
   std::string output_so_far_;
   mojo::Remote<on_device_model::mojom::StreamingResponder> responder_;
-  SessionAccessor::Ptr session_;
   ChromeMLCancelFn cancel_;
-  base::OnceClosure on_complete_;
+  base::OnceCallback<void(bool session_invalidated)> on_complete_;
   // Tool calls (call_id -> tool name) emitted during this generation.
   absl::flat_hash_map<std::string, std::string> emitted_tool_calls_;
   // `raw_ptr` is safe here because `owning_session_impl_` owns `this`.
   raw_ptr<SessionImpl> owning_session_impl_;
-  bool add_output_tokens_to_context_;
   base::WeakPtrFactory<Responder> weak_ptr_factory_{this};
 };
 
@@ -862,28 +844,26 @@ void SessionImpl::Append(
 void SessionImpl::Generate(
     on_device_model::mojom::GenerateOptionsPtr options,
     mojo::PendingRemote<on_device_model::mojom::StreamingResponder> response,
-    base::OnceClosure on_complete) {
+    base::OnceCallback<void(bool session_invalidated)> on_complete) {
   TRACE_EVENT("optimization_guide", "SessionImpl::Generate");
   // Reject generation if tool responses are still expected.
-  // The responder pipe is dropped, signaling the error to the client.
+  // The responder pipe is dropped, signaling the error to the client. The
+  // backend session is untouched, so keep it open.
   if (!pending_tool_calls_.empty()) {
     TRACE_EVENT("optimization_guide",
                 "SessionImpl::Generate rejected: awaiting tool responses");
-    std::move(on_complete).Run();
+    std::move(on_complete).Run(/*session_invalidated=*/false);
     return;
   }
-  auto cloned = session_->Clone();
-  auto cloned_raw = cloned.get();  // For Generate after std::move
 
-  responder_ = std::make_unique<Responder>(
-      this, std::move(response), std::move(on_complete), std::move(cloned),
-      options->add_output_tokens_to_context);
+  responder_ = std::make_unique<Responder>(this, std::move(response),
+                                           std::move(on_complete));
 
   TRACE_EVENT_BEGIN("optimization_guide", "Decode", responder_->perfetto_id());
   TRACE_EVENT_BEGIN("optimization_guide", "TTFT", responder_->perfetto_id());
   ChromeMLExecutionOutputFn output_fn = responder_->CreateOutputFn();
 
-  *responder_->GetCancelFn() = cloned_raw->Generate(
+  *responder_->GetCancelFn() = session_->Generate(
       responder_->perfetto_id(), std::move(options),
       executor_->GetConstraintFactory(), model_response_prefix_, output_fn);
 }
@@ -968,11 +948,6 @@ std::unique_ptr<on_device_model::BackendSession> SessionImpl::Clone() {
   clone->declared_tool_names_ = declared_tool_names_;
   clone->pending_tool_calls_ = pending_tool_calls_;
   return clone;
-}
-
-void SessionImpl::ReplaceSession(SessionAccessor::Ptr new_session,
-                                 base::PassKey<Responder> /*pass_key*/) {
-  session_ = std::move(new_session);
 }
 
 SessionAccessor::Ptr SessionImpl::CloneAccessor(

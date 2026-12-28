@@ -125,8 +125,21 @@ class SessionWrapper final : public mojom::Session {
   void GenerateInternal(mojom::GenerateOptionsPtr input,
                         mojo::PendingRemote<mojom::StreamingResponder> response,
                         base::OnceClosure on_complete) {
-    session_->Generate(std::move(input), std::move(response),
-                       std::move(on_complete));
+    session_->Generate(
+        std::move(input), std::move(response),
+        base::BindOnce(&SessionWrapper::OnGenerateComplete,
+                       weak_ptr_factory_.GetWeakPtr(), std::move(on_complete)));
+  }
+
+  void OnGenerateComplete(base::OnceClosure on_complete,
+                          bool session_invalidated) {
+    std::move(on_complete).Run();
+    if (session_invalidated && model_) {
+      // An in-flight Generate() failed or was cancelled, so the backend session
+      // may be partially mutated. Close the pipe to prevent reuse. Note this
+      // deletes `this`.
+      model_->RemoveSession(this);
+    }
   }
 
   void GetSizeInTokensInternal(

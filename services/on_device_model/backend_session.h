@@ -30,12 +30,18 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL) BackendSession {
       mojo::ReportBadMessageCallback bad_message_callback,
       base::OnceClosure on_complete) = 0;
 
-  // Generates output for this session. Calls `on_complete` when all output has
-  // completed.
+  // Generates output for this session, appending generated tokens to the
+  // session's context in place. Calls `on_complete` when generation finishes,
+  // fails, or is cancelled; `session_invalidated` is true if an in-flight
+  // generation failed or was cancelled (leaving the session in an unspecified
+  // state so the caller should close it), and false on success or when the
+  // backend session remains valid. Must only be true when
+  // `StreamingResponder::OnComplete()` was not called. `on_complete` may delete
+  // `this`.
   virtual void Generate(
       on_device_model::mojom::GenerateOptionsPtr input,
       mojo::PendingRemote<on_device_model::mojom::StreamingResponder> response,
-      base::OnceClosure on_complete) = 0;
+      base::OnceCallback<void(bool session_invalidated)> on_complete) = 0;
 
   // Calls `callback` for the size of `input` in tokens.
   virtual void SizeInTokens(on_device_model::mojom::InputPtr input,

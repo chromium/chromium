@@ -95,7 +95,7 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) SessionImpl final
   void Generate(
       on_device_model::mojom::GenerateOptionsPtr input,
       mojo::PendingRemote<on_device_model::mojom::StreamingResponder> response,
-      base::OnceClosure on_complete) override;
+      base::OnceCallback<void(bool session_invalidated)> on_complete) override;
   void SizeInTokens(on_device_model::mojom::InputPtr input,
                     mojo::ReportBadMessageCallback bad_message_callback,
                     base::OnceCallback<void(uint32_t)> callback) override;
@@ -116,9 +116,6 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) SessionImpl final
   void AsrEndStream() override;
   void Hint(on_device_model::mojom::HintOptionsPtr options) override;
 
-  // Replace the underlying SessionAccessor backing this instance.
-  void ReplaceSession(SessionAccessor::Ptr new_session,
-                      base::PassKey<Responder> pass_key);
   SessionAccessor::Ptr CloneAccessor(base::PassKey<BatchScorer> pass_key);
 
  private:
@@ -128,6 +125,9 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) SessionImpl final
   void RemoveBatchScorer(BatchScorer* scorer);
 
   const raw_ref<OnDeviceModelExecutor> executor_;
+  // Must be declared before `responder_` and `context_holders_` so their cancel
+  // callbacks are posted before `~SessionAccessor()` runs on the model task
+  // runner.
   SessionAccessor::Ptr session_;
   const uint32_t max_tokens_;
   std::unique_ptr<Responder> responder_;

@@ -303,9 +303,8 @@ struct GenerateOptions {
   [MinVersion=2]
   ResponseConstraint? constraint;
 
-  // Whether or not the tokens output from a successful call to Generate()
-  // should be appended to the session context. If Generate() fails or is
-  // cancelled, no tokens will be added to the session context.
+  // Deprecated and ignored. Generate() now always appends generated output
+  // tokens to the session context in place.
   [MinVersion=3]
   bool add_output_tokens_to_context = false;
 
@@ -353,6 +352,12 @@ interface Session {
   // Generates output from the model on top of any input added from Append().
   // The response will be streamed to `responder`. To cancel the request, close
   // the `responder` pipe.
+  //
+  // Generated output tokens are appended to this session's context in place.
+  // If an in-flight Generate() fails or is cancelled, the session may be left
+  // in an unspecified state and the Session pipe is closed; callers that need
+  // isolation or rollback should Clone() the session first. (Note that ChromeOS
+  // odmld has not yet synced this behavior.)
   [MinVersion=1]
   Generate@7(
       GenerateOptions options, pending_remote<StreamingResponder> responder);

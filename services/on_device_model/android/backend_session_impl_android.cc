@@ -142,14 +142,13 @@ void BackendSessionImplAndroid::OnAppendSizeInTokensResult(
 void BackendSessionImplAndroid::Generate(
     on_device_model::mojom::GenerateOptionsPtr input,
     mojo::PendingRemote<on_device_model::mojom::StreamingResponder> response,
-    base::OnceClosure on_complete) {
+    base::OnceCallback<void(bool session_invalidated)> on_complete) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!responder_.is_bound()) << "Caller should not call Generate() again "
                                    "before OnComplete() is received.";
   CHECK(generate_on_complete_.is_null());
   responder_.Bind(std::move(response));
   response_text_.clear();
-  add_output_tokens_to_context_ = input->add_output_tokens_to_context;
   generate_on_complete_ = std::move(on_complete);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
@@ -290,8 +289,8 @@ void BackendSessionImplAndroid::OnCompleteOnSequence(
 void BackendSessionImplAndroid::FinishGenerate(bool succeeded,
                                                uint32_t output_token_count) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (succeeded && responder_.is_connected() && add_output_tokens_to_context_ &&
-      !response_text_.empty()) {
+  const bool responder_connected = responder_.is_connected();
+  if (succeeded && responder_connected && !response_text_.empty()) {
     context_input_pieces_.push_back(
         on_device_model::mojom::InputPiece::NewText(response_text_));
     context_input_pieces_.push_back(
@@ -302,13 +301,16 @@ void BackendSessionImplAndroid::FinishGenerate(bool succeeded,
   summary->output_token_count = output_token_count;
   // TODO(crbug.com/477033510): Populate `ResponseSummary::execution_duration`
   // once AiCore exposes inference timing on Android.
-  if (responder_.is_connected()) {
+  if (responder_connected) {
     responder_->OnComplete(std::move(summary));
   }
+  // Failures leave the context unmodified and still invoke `OnComplete()`, so
+  // keep the session open; only invalidate if the responder disconnected.
+  const bool session_invalidated = !responder_connected;
   responder_.reset();
   response_text_.clear();
-  add_output_tokens_to_context_ = false;
-  std::move(generate_on_complete_).Run();
+  std::move(generate_on_complete_).Run(session_invalidated);
+  // `this` may be deleted.
 }
 
 void BackendSessionImplAndroid::OnSizeInTokensResult(uint32_t size) {

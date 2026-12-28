@@ -69,7 +69,7 @@ class BackendSessionImplAndroid : public BackendSession {
   void Generate(
       on_device_model::mojom::GenerateOptionsPtr input,
       mojo::PendingRemote<on_device_model::mojom::StreamingResponder> response,
-      base::OnceClosure on_complete) override;
+      base::OnceCallback<void(bool session_invalidated)> on_complete) override;
   void SizeInTokens(on_device_model::mojom::InputPtr input,
                     mojo::ReportBadMessageCallback bad_message_callback,
                     base::OnceCallback<void(uint32_t)> callback) override;
@@ -130,8 +130,7 @@ class BackendSessionImplAndroid : public BackendSession {
 
   // State for the current `Generate` call.
   std::string response_text_;
-  base::OnceClosure generate_on_complete_;
-  bool add_output_tokens_to_context_ = false;
+  base::OnceCallback<void(bool session_invalidated)> generate_on_complete_;
 
   // Callback for the current GetSizeInTokens call.
   base::OnceCallback<void(uint32_t)> size_in_tokens_callback_;

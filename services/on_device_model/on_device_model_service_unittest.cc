@@ -1295,10 +1295,14 @@ TEST_F(OnDeviceModelServiceTest, ScoreTokensRejectsInvalidBatches) {
 // sessions and temporary clones are destroyed before `DestroyModel`.
 class StatefulScoreChromeML {
  public:
-  explicit StatefulScoreChromeML(bool hold_scores = false)
+  explicit StatefulScoreChromeML(bool hold_scores = false,
+                                 bool hold_generate = false)
       : hold_scores_(hold_scores),
+        hold_generate_(hold_generate),
         on_score_held_(base::BindPostTaskToCurrentDefault(
             held_scores_future_.GetCallback())),
+        on_generate_held_(base::BindPostTaskToCurrentDefault(
+            held_generate_future_.GetCallback())),
         on_model_destroyed_(base::BindPostTaskToCurrentDefault(
             model_destroyed_future_.GetCallback())) {
     CHECK_EQ(g_instance_, nullptr);
@@ -1340,6 +1344,10 @@ class StatefulScoreChromeML {
   size_t NumModels() const { return service_impl_->NumModelsForTesting(); }
 
   ChromeMLScoreFn TakeHeldScoreCallback() { return held_scores_future_.Take(); }
+
+  ChromeMLExecutionOutputFn TakeHeldGenerateCallback() {
+    return held_generate_future_.Take();
+  }
 
   void PrepareZeroSessionsWaiter() {
     zero_sessions_future_.emplace();
@@ -1385,6 +1393,7 @@ class StatefulScoreChromeML {
       api.CloneSession = &CloneSession;
       api.DestroySession = &DestroySession;
       api.SessionScore = &SessionScore;
+      api.SessionGenerate = &SessionGenerate;
       return api;
     }();
     static const base::NoDestructor<std::unique_ptr<ml::ChromeML>> kChromeML(
@@ -1502,11 +1511,33 @@ class StatefulScoreChromeML {
     base_api->SessionScore(session, text, fn);
   }
 
+  static bool SessionGenerate(ChromeMLSession session,
+                              const ChromeMLGenerateOptions* options,
+                              ChromeMLCancel cancel) {
+    bool hold = false;
+    base::RepeatingCallback<void(ChromeMLExecutionOutputFn)> on_held;
+    {
+      base::AutoLock auto_lock(g_instance_->lock_);
+      EXPECT_FALSE(g_instance_->model_destroyed_);
+      hold = g_instance_->hold_generate_;
+      on_held = g_instance_->on_generate_held_;
+    }
+    if (hold) {
+      on_held.Run(*options->output_fn);
+      return true;
+    }
+    return fake_ml::GetFakeMlApi()->SessionGenerate(session, options, cancel);
+  }
+
   static inline StatefulScoreChromeML* g_instance_ = nullptr;
 
   const bool hold_scores_;
+  const bool hold_generate_;
   base::test::RepeatingTestFuture<ChromeMLScoreFn> held_scores_future_;
   base::RepeatingCallback<void(ChromeMLScoreFn)> on_score_held_;
+  base::test::RepeatingTestFuture<ChromeMLExecutionOutputFn>
+      held_generate_future_;
+  base::RepeatingCallback<void(ChromeMLExecutionOutputFn)> on_generate_held_;
   std::optional<base::test::TestFuture<void>> zero_sessions_future_;
   base::test::TestFuture<void> model_destroyed_future_;
 
@@ -1687,6 +1718,63 @@ TEST_F(OnDeviceModelServiceTest,
   EXPECT_THAT(helper.scored_contexts(), ElementsAre("init"));
   EXPECT_FALSE(in_flight_called);
   EXPECT_FALSE(queued_called);
+}
+
+TEST_F(OnDeviceModelServiceTest, GenerateDoesNotCloneBackendSession) {
+  StatefulScoreChromeML helper;
+  mojo::Remote<mojom::OnDeviceModel> model = helper.LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+  AppendAndFlush(session, "hi")->WaitForCompletion();
+  ASSERT_EQ(helper.live_sessions(), 1u);
+
+  {
+    TestResponseHolder response;
+    session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+    response.WaitForCompletion();
+    EXPECT_TRUE(response.complete());
+    EXPECT_THAT(response.responses(), ElementsAre("hi"));
+  }
+
+  // Closing the responder after completion must not close the session, and
+  // neither Generate() call should clone the backend session.
+  TestResponseHolder response2;
+  session->Generate(mojom::GenerateOptions::New(), response2.BindRemote());
+  response2.WaitForCompletion();
+  EXPECT_TRUE(response2.complete());
+  EXPECT_EQ(helper.max_live_sessions(), 1u);
+  EXPECT_EQ(helper.live_sessions(), 1u);
+}
+
+TEST_F(OnDeviceModelServiceTest, CancelledGenerateClosesSession) {
+  StatefulScoreChromeML helper(/*hold_scores=*/false, /*hold_generate=*/true);
+  mojo::Remote<mojom::OnDeviceModel> model = helper.LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+  base::RunLoop session_disconnected_loop;
+  session.set_disconnect_handler(session_disconnected_loop.QuitClosure());
+
+  TestResponseHolder response;
+  session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+  ChromeMLExecutionOutputFn held_fn = helper.TakeHeldGenerateCallback();
+  ASSERT_EQ(helper.live_sessions(), 1u);
+
+  helper.PrepareZeroSessionsWaiter();
+  response.Disconnect();
+  session_disconnected_loop.Run();
+  ASSERT_TRUE(helper.WaitForZeroSessions());
+  EXPECT_EQ(helper.max_live_sessions(), 1u);
+  EXPECT_FALSE(helper.model_destroyed());
+
+  // Late model-thread output after cancellation must be safely ignored.
+  ChromeMLExecutionOutput output{.status = ChromeMLExecutionStatus::kComplete};
+  held_fn(&output);
+  base::RunLoop flush_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
 }
 
 TEST_F(OnDeviceModelServiceTest, AppendWithTokens) {
@@ -2732,9 +2820,6 @@ TEST_F(OnDeviceModelServiceTest, GenerateRejectedWhileAwaitingToolResponses) {
 TEST_F(OnDeviceModelServiceTest, RejectMalformedToolCallFields) {
   auto model = LoadModel();
 
-  mojo::Remote<mojom::Session> session;
-  SetupToolSession(*model, session);
-
   const fake_ml::FakeToolCall kInvalidCalls[] = {
       fake_ml::FakeToolCall("call_bad_json", fake_ml::kFakeToolName,
                             "not json"),
@@ -2745,6 +2830,8 @@ TEST_F(OnDeviceModelServiceTest, RejectMalformedToolCallFields) {
   for (const auto& invalid_call : kInvalidCalls) {
     SCOPED_TRACE(invalid_call.call_id + ":" + invalid_call.name + ":" +
                  invalid_call.arguments_json);
+    mojo::Remote<mojom::Session> session;
+    SetupToolSession(*model, session);
     fake_ml::ScopedFakeToolCalls override({{invalid_call}});
     TestResponseHolder response;
     session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
@@ -2782,6 +2869,11 @@ TEST_F(OnDeviceModelServiceTest, RejectDuplicateToolCallIdAcrossCallbacks) {
 
   mojo::Remote<mojom::Session> session;
   SetupToolSession(*model, session);
+  mojo::Remote<mojom::Session> retry_session;
+  session->Clone(retry_session.BindNewPipeAndPassReceiver());
+
+  base::RunLoop session_disconnected_loop;
+  session.set_disconnect_handler(session_disconnected_loop.QuitClosure());
 
   {
     fake_ml::ScopedFakeToolCalls override({
@@ -2799,12 +2891,14 @@ TEST_F(OnDeviceModelServiceTest, RejectDuplicateToolCallIdAcrossCallbacks) {
     EXPECT_EQ(response.tool_calls()[0]->call_id, "dup_id");
   }
 
-  // Because the errored generation did not complete, the session must not have
-  // entered awaiting-tool-responses state.
+  // A failed in-flight Generate() closes the session pipe; retrying on a
+  // previously cloned session succeeds unaffected.
+  session_disconnected_loop.Run();
   fake_ml::ScopedFakeToolCalls retry_override(
       {{fake_ml::FakeToolCall("dup_id", fake_ml::kFakeToolName)}});
   TestResponseHolder retry_response;
-  session->Generate(mojom::GenerateOptions::New(), retry_response.BindRemote());
+  retry_session->Generate(mojom::GenerateOptions::New(),
+                          retry_response.BindRemote());
   retry_response.WaitForCompletion();
   EXPECT_TRUE(retry_response.complete());
   ASSERT_EQ(retry_response.tool_calls().size(), 1u);
@@ -2897,12 +2991,12 @@ TEST_F(OnDeviceModelServiceTest, MixedTextThoughtAndToolCallChunks) {
 
 TEST_F(OnDeviceModelServiceTest, InvalidMixedToolCallChunkDropsTextAndThought) {
   auto model = LoadModel();
-  mojo::Remote<mojom::Session> session;
-  SetupToolSession(*model, session);
 
   // Invalid JSON on the model thread must fail without emitting accompanying
   // text or thought from the same chunk.
   {
+    mojo::Remote<mojom::Session> session;
+    SetupToolSession(*model, session);
     std::vector<fake_ml::FakeToolCallBatch> batches;
     batches.emplace_back(
         std::vector<fake_ml::FakeToolCall>{fake_ml::FakeToolCall(
@@ -2926,6 +3020,8 @@ TEST_F(OnDeviceModelServiceTest, InvalidMixedToolCallChunkDropsTextAndThought) {
   // Duplicate call_id on the owning sequence must likewise fail without
   // emitting accompanying text or thought from the same chunk.
   {
+    mojo::Remote<mojom::Session> session;
+    SetupToolSession(*model, session);
     std::vector<fake_ml::FakeToolCallBatch> batches;
     batches.emplace_back(
         std::vector<fake_ml::FakeToolCall>{

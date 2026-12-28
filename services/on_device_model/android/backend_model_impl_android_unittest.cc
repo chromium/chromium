@@ -198,11 +198,14 @@ TEST_F(BackendModelImplAndroidTest, GenerateWithUnknownError) {
   java_helper_.settings().SetGenerateResult(
       BackendSessionImplAndroid::GenerateResult::kUnknownError);
 
+  base::test::TestFuture<bool> generate_complete;
   TestResponseHolder response_holder;
   session->Generate(MakeGenerateOptions(/*max_output_tokens=*/100),
                     response_holder.BindRemote(),
-                    /*on_complete=*/base::DoNothing());
+                    generate_complete.GetCallback());
   response_holder.WaitForCompletion();
+  ASSERT_TRUE(generate_complete.Wait());
+  EXPECT_FALSE(generate_complete.Get());
   EXPECT_THAT(response_holder.responses(), ElementsAre(""));
   histogram_tester_.ExpectUniqueSample(
       "OnDeviceModel.Android.GenerateResult",
@@ -245,10 +248,9 @@ TEST_F(BackendModelImplAndroidTest, GenerateAddsOutputToContext) {
                   /*on_complete=*/base::DoNothing());
 
   {
-    auto options = MakeGenerateOptions(/*max_output_tokens=*/100);
-    options->add_output_tokens_to_context = true;
     TestResponseHolder response_holder;
-    session->Generate(std::move(options), response_holder.BindRemote(),
+    session->Generate(MakeGenerateOptions(/*max_output_tokens=*/100),
+                      response_holder.BindRemote(),
                       /*on_complete=*/base::DoNothing());
     response_holder.WaitForCompletion();
     EXPECT_THAT(response_holder.responses(), ElementsAre("mock input"));
@@ -275,7 +277,7 @@ TEST_F(BackendModelImplAndroidTest, GenerateCompletionIsDeferred) {
       /*adaptation=*/nullptr, /*has_post_processor=*/false,
       MakeSessionParams(/*top_k=*/3, /*temperature=*/1.0f));
 
-  base::test::TestFuture<void> generate_complete;
+  base::test::TestFuture<bool> generate_complete;
   TestResponseHolder response_holder;
   session->Generate(MakeGenerateOptions(/*max_output_tokens=*/100),
                     response_holder.BindRemote(),
@@ -290,6 +292,7 @@ TEST_F(BackendModelImplAndroidTest, GenerateCompletionIsDeferred) {
 
   java_helper_.ResumeTokenCount();
   ASSERT_TRUE(generate_complete.Wait());
+  EXPECT_FALSE(generate_complete.Get());
   response_holder.WaitForCompletion();
   EXPECT_EQ(response_holder.output_token_count(), 13u);
 }
@@ -324,7 +327,8 @@ TEST_F(BackendModelImplAndroidTest, ContextIsNotClearedOnNewGenerate) {
                       response_holder.BindRemote(),
                       /*on_complete=*/base::DoNothing());
     response_holder.WaitForCompletion();
-    EXPECT_THAT(response_holder.responses(), ElementsAre("mock input"));
+    EXPECT_THAT(response_holder.responses(),
+                ElementsAre("mock inputmock input<end>"));
   }
   histogram_tester_.ExpectUniqueSample(
       "OnDeviceModel.Android.GenerateResult",
@@ -433,14 +437,17 @@ TEST_F(BackendModelImplAndroidTest, CloneSession) {
                 ElementsAre("mock input more context"));
   }
 
-  // Generate with the cloned session again to ensure its context is unchanged.
+  // Generate with the cloned session again to ensure the original session's
+  // appended context did not leak into it (only its own prior output was
+  // appended).
   {
     TestResponseHolder response_holder;
     cloned_session->Generate(MakeGenerateOptions(/*max_output_tokens=*/100),
                              response_holder.BindRemote(),
                              /*on_complete=*/base::DoNothing());
     response_holder.WaitForCompletion();
-    EXPECT_THAT(response_holder.responses(), ElementsAre("mock input"));
+    EXPECT_THAT(response_holder.responses(),
+                ElementsAre("mock inputmock input<end>"));
   }
 }
 
@@ -589,7 +596,7 @@ TEST_F(BackendModelImplAndroidTest, CancelledGenerateDoesNotBufferLateChunks) {
 
   BackendSessionImplAndroid session(
       kFeature, MakeSessionParams(/*top_k=*/3, /*temperature=*/1.0f));
-  base::test::TestFuture<void> generate_complete;
+  base::test::TestFuture<bool> generate_complete;
   TestResponseHolder response_holder;
   session.Generate(MakeGenerateOptions(/*max_output_tokens=*/100),
                    response_holder.BindRemote(),
@@ -606,6 +613,7 @@ TEST_F(BackendModelImplAndroidTest, CancelledGenerateDoesNotBufferLateChunks) {
 
   java_helper_.ResumeOnCompleteCallback();
   ASSERT_TRUE(generate_complete.Wait());
+  EXPECT_TRUE(generate_complete.Get());
 }
 
 TEST_F(BackendModelImplAndroidTest, CancelledGenerateDoesNotModifyContext) {
@@ -617,11 +625,10 @@ TEST_F(BackendModelImplAndroidTest, CancelledGenerateDoesNotModifyContext) {
       /*adaptation=*/nullptr, /*has_post_processor=*/false,
       MakeSessionParams(/*top_k=*/3, /*temperature=*/1.0f));
 
-  base::test::TestFuture<void> generate_complete;
+  base::test::TestFuture<bool> generate_complete;
   TestResponseHolder cancelled_response;
-  auto options = MakeGenerateOptions(/*max_output_tokens=*/100);
-  options->add_output_tokens_to_context = true;
-  session->Generate(std::move(options), cancelled_response.BindRemote(),
+  session->Generate(MakeGenerateOptions(/*max_output_tokens=*/100),
+                    cancelled_response.BindRemote(),
                     generate_complete.GetCallback());
   ASSERT_TRUE(base::test::RunUntil(
       [&] { return java_helper_.HasPendingTokenCount(); }));
@@ -629,6 +636,7 @@ TEST_F(BackendModelImplAndroidTest, CancelledGenerateDoesNotModifyContext) {
   base::RunLoop().RunUntilIdle();
   java_helper_.ResumeTokenCount();
   ASSERT_TRUE(generate_complete.Wait());
+  EXPECT_TRUE(generate_complete.Get());
 
   java_helper_.settings().SetDelayTokenCount(false);
   java_helper_.settings().SetExecuteResult({});
