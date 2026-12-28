@@ -247,8 +247,16 @@ content::WebUIDataSource* CreateAndAddPasswordsUIHTMLSource(
       {"editPasswordFootnote", IDS_PASSWORD_MANAGER_UI_PASSWORD_EDIT_FOOTNOTE},
       {"editPasswordTitle", IDS_PASSWORD_MANAGER_UI_EDIT_PASSWORD},
       {"emptyNote", IDS_PASSWORD_MANAGER_UI_NO_NOTE_ADDED},
+      {"emptyStateAddPasswordButton",
+       IDS_PASSWORD_MANAGER_UI_EMPTY_STATE_ADD_PASSWORD_BUTTON},
+      {"emptyStateImportPasswordsButton",
+       IDS_PASSWORD_MANAGER_UI_EMPTY_STATE_IMPORT_PASSWORDS_BUTTON},
       {"emptyStateImportSyncing",
        IDS_PASSWORD_MANAGER_UI_EMPTY_STATE_SYNCING_USERS},
+      {"emptyStateManageValueProp",
+       IDS_PASSWORD_MANAGER_UI_EMPTY_STATE_MANAGE_VALUE_PROP},
+      {"emptyStateSyncValueProp",
+       IDS_PASSWORD_MANAGER_UI_EMPTY_STATE_SYNC_VALUE_PROP},
       {"emptyUsername", IDS_PASSWORD_MANAGER_UI_NO_USERNAME},
       {"exportPasswords", IDS_PASSWORD_MANAGER_UI_EXPORT_TITLE},
       {"exportPasswordsDescription",
@@ -653,6 +661,14 @@ content::WebUIDataSource* CreateAndAddPasswordsUIHTMLSource(
   source->AddString("emptyStateImportDevice",
                     InsertBrandedPasswordManager(
                         IDS_PASSWORD_MANAGER_UI_EMPTY_STATE_SIGNEDOUT_USERS));
+  // Use `AddLocalizedString()` directly instead of
+  // `webui::AddLocalizedString()` so the literal `&` in the heading is
+  // preserved.
+  source->AddLocalizedString("emptyStateTitle",
+                             IDS_PASSWORD_MANAGER_UI_EMPTY_STATE_TITLE);
+  source->AddString("emptyStateSubtitle",
+                    InsertBrandedPasswordManager(
+                        IDS_PASSWORD_MANAGER_UI_EMPTY_STATE_SUBTITLE));
   webui::AddLocalizedString(
       source, "emptyStateTrustedVaultKeyNeeded",
       IDS_PASSWORD_MANAGER_UI_EMPTY_STATE_TRUSTED_VAULT_KEY_NEEDED);

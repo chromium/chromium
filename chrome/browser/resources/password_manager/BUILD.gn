@@ -33,6 +33,7 @@ build_webui("build") {
       "images/password_checkup_promo_dark.svg",
       "images/password_shortcut_promo.svg",
       "images/password_shortcut_promo_dark.svg",
+      "images/passwords_empty_state.svg",
       "images/passwords_on_web_promo.svg",
       "images/passwords_on_web_promo_dark.svg",
       "images/relaunch_chrome_promo.svg",
@@ -42,6 +43,7 @@ build_webui("build") {
     ]
   } else {
     static_files += [
+      "images/passwords_empty_state_non_branded.svg",
       "images/relaunch_chrome_promo_dark_non_branded.svg",
       "images/relaunch_chrome_promo_non_branded.svg",
       "manifest.webmanifest",
@@ -108,6 +110,8 @@ build_webui("build") {
     "password_manager_app.html.ts",
     "password_manager_app.ts",
     "password_manager_proxy.ts",
+    "passwords_empty_state.html.ts",
+    "passwords_empty_state.ts",
     "passwords_exporter.html.ts",
     "passwords_exporter.ts",
     "passwords_importer.html.ts",
@@ -183,6 +187,7 @@ build_webui("build") {
     "password_details_section.css",
     "password_list_item.css",
     "password_manager_app.css",
+    "passwords_empty_state.css",
     "passwords_exporter.css",
     "passwords_importer.css",
     "passwords_section.css",

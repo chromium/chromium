@@ -92,6 +92,10 @@ IN_PROC_BROWSER_TEST_F(PasswordManagerUITest, PasswordDetailsSection) {
   RunTest("password_manager/password_details_section_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(PasswordManagerUITest, PasswordsEmptyState) {
+  RunTest("password_manager/passwords_empty_state_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(PasswordManagerUITest, PasswordsExporter) {
   RunTest("password_manager/passwords_exporter_test.js", "mocha.run()");
 }

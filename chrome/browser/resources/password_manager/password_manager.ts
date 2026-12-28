@@ -40,6 +40,7 @@ export {ExportPasswordsResult, ExportProgressStatus, ImportEntryStatus, ImportRe
 export {PasswordManagerAppElement} from './password_manager_app.js';
 export type {AccountStorageActiveStateChangedListener, BlockedSite, BlockedSitesListChangedListener, CredentialsChangedListener, PasswordCheckStatusChangedListener, PasswordManagerActionableErrorChangedListener, PasswordManagerAuthTimeoutListener, PasswordManagerProxy} from './password_manager_proxy.js';
 export {PasswordCheckInteraction, PasswordManagerImpl, PasswordViewPageInteractions} from './password_manager_proxy.js';
+export {PasswordsEmptyStateElement} from './passwords_empty_state.js';
 export {PasswordsExporterElement} from './passwords_exporter.js';
 export {PasswordsImporterElement} from './passwords_importer.js';
 export {PasswordsSectionElement} from './passwords_section.js';
