@@ -10,13 +10,9 @@
 #define CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_ACTION_CHIPS_ACTION_CHIPS_ELIGIBILITY_H_
 
 #include <optional>
-#include <vector>
 
 #include "components/omnibox/browser/autocomplete_provider_client.h"
-#include "third_party/omnibox_proto/input_type.pb.h"
-#include "third_party/omnibox_proto/tool_mode.pb.h"
 
-class AimEligibilityService;
 class Profile;
 
 namespace content {
@@ -51,14 +47,6 @@ bool AreActionChipsEligible(Profile* profile);
 bool CanZeroSuggestPrefetchCarryActionChips(
     Profile* profile,
     const AutocompleteProviderClient* client);
-
-// Returns the allowed AI Mode tools and input types from
-// `aim_eligibility_service` for action chips requests. Returns an empty vector
-// if `aim_eligibility_service` is nullptr.
-std::vector<omnibox::ToolMode> GetAllowedTools(
-    const AimEligibilityService* aim_eligibility_service);
-std::vector<omnibox::InputType> GetAllowedInputs(
-    const AimEligibilityService* aim_eligibility_service);
 
 // Returns the most recently active valid tab in the browser window hosting
 // `web_contents`, or nullptr if `web_contents` is nullptr, on Android, or if no

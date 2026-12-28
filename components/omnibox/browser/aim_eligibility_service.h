@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/i18n/language_tag.h"
@@ -30,6 +31,8 @@
 #include "net/base/network_change_notifier.h"
 #include "third_party/omnibox_proto/aim_eligibility_client_request.pb.h"
 #include "third_party/omnibox_proto/aim_eligibility_response.pb.h"
+#include "third_party/omnibox_proto/input_type.pb.h"
+#include "third_party/omnibox_proto/tool_mode.pb.h"
 
 class PrefRegistrySimple;
 class PrefService;
@@ -275,6 +278,11 @@ class AimEligibilityService
 
   // Returns the `SearchboxConfig` from the AIMEligibilityResponse.
   virtual const omnibox::SearchboxConfig* GetSearchboxConfig() const;
+
+  // Returns the allowed AI Mode tools and input types from
+  // `GetSearchboxConfig`.
+  std::vector<omnibox::ToolMode> GetAllowedTools() const;
+  std::vector<omnibox::InputType> GetAllowedInputs() const;
 
   // Returns the `LhsRailConfig` from the AIMEligibilityResponse, or nullptr if
   // not present.

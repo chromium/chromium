@@ -48,9 +48,11 @@
 #include "components/url_formatter/url_formatter.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/omnibox_proto/groups.pb.h"
+#include "third_party/omnibox_proto/input_type.pb.h"
 #include "third_party/omnibox_proto/page_vertical.pb.h"
 #include "third_party/omnibox_proto/suggest_inventory.pb.h"
 #include "third_party/omnibox_proto/suggest_template_info.pb.h"
+#include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "third_party/omnibox_proto/types.pb.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/url_util.h"
@@ -507,9 +509,14 @@ void ActionChipsGeneratorImpl::GenerateActionChipsFromNewEndpoint(
 
   auto [title, url] = GetTitleAndUrl(tab);
   const base::TimeTicks request_start_time = base::TimeTicks::Now();
+  const std::vector<omnibox::ToolMode> allowed_tools =
+      aim_eligibility_service_ ? aim_eligibility_service_->GetAllowedTools()
+                               : std::vector<omnibox::ToolMode>{};
+  const std::vector<omnibox::InputType> allowed_inputs =
+      aim_eligibility_service_ ? aim_eligibility_service_->GetAllowedInputs()
+                               : std::vector<omnibox::InputType>{};
   loader_ = remote_suggestions_service_simple_->GetActionChipSuggestions(
-      title, url, action_chips::GetAllowedTools(aim_eligibility_service_),
-      action_chips::GetAllowedInputs(aim_eligibility_service_), page_vertical,
+      title, url, allowed_tools, allowed_inputs, page_vertical,
       base::BindOnce(
           &ActionChipsGeneratorImpl::GenerateActionChipsFromRemoteResponse,
           this->weak_factory_.GetWeakPtr(), request_start_time,

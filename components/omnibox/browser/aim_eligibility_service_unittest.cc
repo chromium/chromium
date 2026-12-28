@@ -1204,3 +1204,27 @@ TEST_F(AimEligibilityServiceTest, SaveCookies_OAuthModeAndFallback) {
   EXPECT_EQ(fallback_request.load_flags, net::LOAD_NORMAL);
   EXPECT_TRUE(fallback_request.SavesCookies());
 }
+
+TEST_F(AimEligibilityServiceTest, GetAllowedToolsAndInputs) {
+  EXPECT_TRUE(aim_eligibility_service_->GetAllowedTools().empty());
+  EXPECT_TRUE(aim_eligibility_service_->GetAllowedInputs().empty());
+
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  auto* config = response.mutable_searchbox_config();
+  config->add_tool_configs()->set_tool(
+      omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  config->add_tool_configs()->set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  config->add_input_type_configs()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
+  config->add_input_type_configs()->set_input_type(
+      omnibox::InputType::INPUT_TYPE_LENS_FILE);
+  aim_eligibility_service_->SetAimEligibilityResponse(std::move(response));
+
+  EXPECT_THAT(aim_eligibility_service_->GetAllowedTools(),
+              testing::ElementsAre(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH,
+                                   omnibox::ToolMode::TOOL_MODE_IMAGE_GEN));
+  EXPECT_THAT(aim_eligibility_service_->GetAllowedInputs(),
+              testing::ElementsAre(omnibox::InputType::INPUT_TYPE_LENS_IMAGE,
+                                   omnibox::InputType::INPUT_TYPE_LENS_FILE));
+}

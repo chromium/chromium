@@ -720,6 +720,33 @@ const omnibox::SearchboxConfig* AimEligibilityService::GetSearchboxConfig()
   return &omnibox::SearchboxConfig::default_instance();
 }
 
+std::vector<omnibox::ToolMode> AimEligibilityService::GetAllowedTools() const {
+  std::vector<omnibox::ToolMode> tools;
+  const omnibox::SearchboxConfig* searchbox_config = GetSearchboxConfig();
+  if (!searchbox_config) {
+    return tools;
+  }
+  tools.reserve(searchbox_config->tool_configs_size());
+  for (const auto& tool_config : searchbox_config->tool_configs()) {
+    tools.push_back(tool_config.tool());
+  }
+  return tools;
+}
+
+std::vector<omnibox::InputType> AimEligibilityService::GetAllowedInputs()
+    const {
+  std::vector<omnibox::InputType> inputs;
+  const omnibox::SearchboxConfig* searchbox_config = GetSearchboxConfig();
+  if (!searchbox_config) {
+    return inputs;
+  }
+  inputs.reserve(searchbox_config->input_type_configs_size());
+  for (const auto& input_type_config : searchbox_config->input_type_configs()) {
+    inputs.push_back(input_type_config.input_type());
+  }
+  return inputs;
+}
+
 const omnibox::LhsRailConfig* AimEligibilityService::GetLhsRailConfig() const {
   if (most_recent_response_.has_lhs_rail_config()) {
     return &most_recent_response_.lhs_rail_config();

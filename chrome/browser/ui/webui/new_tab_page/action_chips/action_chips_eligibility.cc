@@ -35,9 +35,6 @@
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 #include "third_party/omnibox_proto/input_type.pb.h"
-#include "third_party/omnibox_proto/input_type_config.pb.h"
-#include "third_party/omnibox_proto/searchbox_config.pb.h"
-#include "third_party/omnibox_proto/tool_config.pb.h"
 #include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "url/gurl.h"
 
@@ -168,40 +165,6 @@ bool CanZeroSuggestPrefetchCarryActionChips(
   return result_type != ZeroSuggestProvider::ResultType::kNone && eligible;
 }
 
-std::vector<omnibox::ToolMode> GetAllowedTools(
-    const AimEligibilityService* aim_eligibility_service) {
-  std::vector<omnibox::ToolMode> tools;
-  if (aim_eligibility_service == nullptr) {
-    return tools;
-  }
-  const omnibox::SearchboxConfig* searchbox_config =
-      aim_eligibility_service->GetSearchboxConfig();
-  if (!searchbox_config) {
-    return tools;
-  }
-  for (const auto& tool_config : searchbox_config->tool_configs()) {
-    tools.push_back(tool_config.tool());
-  }
-  return tools;
-}
-
-std::vector<omnibox::InputType> GetAllowedInputs(
-    const AimEligibilityService* aim_eligibility_service) {
-  std::vector<omnibox::InputType> inputs;
-  if (aim_eligibility_service == nullptr) {
-    return inputs;
-  }
-  const omnibox::SearchboxConfig* searchbox_config =
-      aim_eligibility_service->GetSearchboxConfig();
-  if (!searchbox_config) {
-    return inputs;
-  }
-  for (const auto& input_type_config : searchbox_config->input_type_configs()) {
-    inputs.push_back(input_type_config.input_type());
-  }
-  return inputs;
-}
-
 tabs::TabInterface* FindMostRecentTab(content::WebContents* web_contents) {
 #if !BUILDFLAG(IS_ANDROID)
   if (!web_contents) {
@@ -262,9 +225,11 @@ GetActionChipsPrefetchParams(Profile* profile,
   const auto* aim_eligibility_service =
       AimEligibilityServiceFactory::GetForProfile(profile);
   const std::vector<omnibox::ToolMode> allowed_tools =
-      GetAllowedTools(aim_eligibility_service);
+      aim_eligibility_service ? aim_eligibility_service->GetAllowedTools()
+                              : std::vector<omnibox::ToolMode>{};
   const std::vector<omnibox::InputType> allowed_inputs =
-      GetAllowedInputs(aim_eligibility_service);
+      aim_eligibility_service ? aim_eligibility_service->GetAllowedInputs()
+                              : std::vector<omnibox::InputType>{};
 
   std::optional<std::u16string> tab_title;
   std::string tab_url;
