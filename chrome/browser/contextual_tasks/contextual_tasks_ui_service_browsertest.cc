@@ -5,9 +5,15 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 
 #include <algorithm>
+#include <memory>
+#include <string>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -55,12 +61,16 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/mock_media_session.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "net/base/url_util.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/base_window.h"
@@ -69,6 +79,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/webui/os_feedback_ui/url_constants.h"
@@ -725,6 +736,10 @@ class ContextualTasksUiServiceRearchitectureEnabledTest
   void SetUpOnMainThread() override {
     ContextualTasksUiServiceZeroStateTestBase::SetUpOnMainThread();
     EnsureMinimumBrowserBounds(browser());
+    host_resolver()->AddRule("panel.test", "127.0.0.1");
+    host_resolver()->AddRule("merchant.test", "127.0.0.1");
+    host_resolver()->AddRule("attacker.test", "127.0.0.1");
+    host_resolver()->AddRule("subframe.test", "127.0.0.1");
   }
 
   void EnsureMinimumBrowserBounds(BrowserWindowInterface* target_browser) {
@@ -1264,6 +1279,240 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(controller->GetCurrentTask().has_value());
   EXPECT_EQ(controller->GetCurrentTask()->GetTaskId(),
             initial_task->GetTaskId());
+}
+
+namespace {
+
+std::unique_ptr<net::test_server::HttpResponse> HandleWindowOpenTestRequest(
+    const net::test_server::HttpRequest& request) {
+  auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+  response->set_code(net::HTTP_OK);
+  response->set_content_type("text/html");
+  if (request.GetURL().GetPath() == "/panel") {
+    response->set_content(
+        "<!doctype html><html><body>panel"
+        "<a id=\"cite\" href=\"/article#:~:text=highlight\" "
+        "target=\"_blank\">cite</a></body></html>");
+    return response;
+  }
+  if (request.GetURL().GetPath() == "/article") {
+    response->set_content(
+        "<!doctype html><html><body>some text to highlight</body></html>");
+    return response;
+  }
+  if (request.GetURL().GetPath() == "/child") {
+    response->set_content(
+        "<!doctype html><html><body>child<script>"
+        "if (window.opener) { window.opener.postMessage('phoenix_ack', '*'); }"
+        "</script></body></html>");
+    return response;
+  }
+  if (request.GetURL().GetPath() == "/hijacked") {
+    response->set_content("<!doctype html><html><body>hijacked</body></html>");
+    return response;
+  }
+  return nullptr;
+}
+
+void FlushCurrentSequence() {
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+}
+
+}  // namespace
+
+// Verifies that a child tab opened from the side panel cannot navigate
+// `window.opener` to `about:blank` to inject script and hijack the panel. The
+// navigation is canceled before commit, leaving the side panel URL and tab
+// count unchanged (https://crbug.com/595190491).
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksUiServiceRearchitectureEnabledTest,
+    SidePanelWindowOpen_ChildOpenerAboutBlankPivot_IsBlocked) {
+  embedded_test_server()->RegisterRequestHandler(
+      base::BindRepeating(&HandleWindowOpenTestRequest));
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL panel_url = embedded_test_server()->GetURL("panel.test", "/panel");
+  const GURL child_url =
+      embedded_test_server()->GetURL("merchant.test", "/child");
+  const GURL hijacked_url =
+      embedded_test_server()->GetURL("attacker.test", "/hijacked");
+
+  ContextualTasksUiService* ui_service =
+      ContextualTasksUiServiceFactory::GetForBrowserContext(
+          browser()->GetProfile());
+  tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
+  ui_service->StartTaskUiInSidePanel(browser(), tab, panel_url, nullptr);
+
+  auto* controller = ContextualTasksPanelController::From(browser());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return controller && controller->IsPanelOpenForContextualTask();
+  }));
+
+  content::WebContents* panel_contents = controller->GetActiveWebContents();
+  ASSERT_TRUE(panel_contents);
+  content::WaitForLoadStop(panel_contents);
+  const GURL committed_panel_url = panel_contents->GetLastCommittedURL();
+
+  auto* aim_service = static_cast<MockAimEligibilityService*>(
+      AimEligibilityServiceFactory::GetForProfile(browser()->GetProfile()));
+  ON_CALL(*aim_service, IsAimUrl(testing::_, testing::_))
+      .WillByDefault(testing::Return(false));
+
+  static constexpr char kWindowOpenAndAwaitAckScript[] = R"(
+    new Promise((resolve) => {
+      window.addEventListener('message', (event) => {
+        if (event.data === 'phoenix_ack') {
+          resolve('ack');
+        }
+      });
+      const child = window.open($1, '_blank', $2);
+      if (!child) {
+        resolve('null_window');
+      }
+    });
+  )";
+  const int initial_tab_count = browser()->GetTabStripModel()->count();
+  ASSERT_EQ("ack",
+            content::EvalJs(panel_contents,
+                            content::JsReplace(kWindowOpenAndAwaitAckScript,
+                                               child_url, "")));
+  ASSERT_EQ(browser()->GetTabStripModel()->count(), initial_tab_count + 1);
+
+  content::WebContents* child_contents =
+      browser()->GetTabStripModel()->GetActiveTab()->GetContents();
+  ASSERT_EQ(child_contents->GetLastCommittedURL(), child_url);
+
+  // Attempting to navigate the side panel to `about:blank` via
+  // `window.opener.location` must be canceled before commit. Without the
+  // commit-without-URLLoader throttle, `about:blank` commits with the child
+  // tab's origin, allowing the child tab to inject script into `window.opener`
+  // and navigate from within `panel_contents` past the cross-WebContents check.
+  const GURL about_blank_url(url::kAboutBlankURL);
+  content::TestNavigationManager about_blank_nav_manager(panel_contents,
+                                                         about_blank_url);
+  ASSERT_TRUE(content::ExecJs(child_contents,
+                              "window.opener.location = 'about:blank';",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  ASSERT_TRUE(about_blank_nav_manager.WaitForNavigationFinished());
+  FlushCurrentSequence();
+
+  const std::string pivot_result =
+      content::EvalJs(child_contents,
+                      content::JsReplace(
+                          "(() => {"
+                          "  try {"
+                          "    const doc = window.opener.document;"
+                          "    const script = doc.createElement('script');"
+                          "    script.textContent = 'window.location.href = ' +"
+                          "        JSON.stringify($1) + ';';"
+                          "    doc.body.appendChild(script);"
+                          "    return 'pivoted';"
+                          "  } catch (e) {"
+                          "    return 'blocked';"
+                          "  }"
+                          "})()",
+                          hijacked_url),
+                      content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+          .ExtractString();
+  if (pivot_result == "pivoted") {
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return browser()->GetTabStripModel()->count() > initial_tab_count + 1;
+    }));
+  }
+
+  EXPECT_FALSE(about_blank_nav_manager.was_committed());
+  EXPECT_EQ("blocked", pivot_result);
+  EXPECT_EQ(panel_contents->GetLastCommittedURL(), committed_panel_url);
+  EXPECT_EQ(browser()->GetTabStripModel()->count(), initial_tab_count + 1);
+}
+
+// Verifies that a cross-origin subframe inside the side panel cannot navigate
+// the primary main frame to `about:blank` or a `blob:` URL. Both attempts are
+// canceled before commit, keeping the side panel on its original URL
+// (https://crbug.com/595190491).
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksUiServiceRearchitectureEnabledTest,
+    SidePanelNavigation_SubframeAboutBlankAndBlobPivot_IsBlocked) {
+  embedded_test_server()->RegisterRequestHandler(
+      base::BindRepeating(&HandleWindowOpenTestRequest));
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL panel_url = embedded_test_server()->GetURL("panel.test", "/panel");
+  const GURL subframe_url =
+      embedded_test_server()->GetURL("subframe.test", "/article");
+
+  ContextualTasksUiService* ui_service =
+      ContextualTasksUiServiceFactory::GetForBrowserContext(
+          browser()->GetProfile());
+  tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
+  ui_service->StartTaskUiInSidePanel(browser(), tab, panel_url, nullptr);
+
+  auto* controller = ContextualTasksPanelController::From(browser());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return controller && controller->IsPanelOpenForContextualTask();
+  }));
+
+  content::WebContents* panel_contents = controller->GetActiveWebContents();
+  ASSERT_TRUE(panel_contents);
+  content::WaitForLoadStop(panel_contents);
+  const GURL committed_panel_url = panel_contents->GetLastCommittedURL();
+
+  auto* aim_service = static_cast<MockAimEligibilityService*>(
+      AimEligibilityServiceFactory::GetForProfile(browser()->GetProfile()));
+  ON_CALL(*aim_service, IsAimUrl(testing::_, testing::_))
+      .WillByDefault(testing::Return(false));
+
+  // Embed a cross-origin subframe inside the side panel.
+  ASSERT_EQ(true,
+            content::EvalJs(panel_contents,
+                            content::JsReplace(
+                                "new Promise((resolve) => {"
+                                "  const f = document.createElement('iframe');"
+                                "  f.onload = () => resolve(true);"
+                                "  f.src = $1;"
+                                "  document.body.appendChild(f);"
+                                "});",
+                                subframe_url)));
+
+  content::RenderFrameHost* subframe_rfh =
+      content::ChildFrameAt(panel_contents->GetPrimaryMainFrame(), 0);
+  ASSERT_NE(subframe_rfh, nullptr);
+  ASSERT_EQ(subframe_rfh->GetLastCommittedURL(), subframe_url);
+  ASSERT_FALSE(subframe_rfh->IsErrorDocument());
+
+  // Attempting to pivot the side panel's primary main frame from the subframe
+  // to `about:blank` or a `blob:` URL must be canceled.
+  {
+    const GURL about_blank_url(url::kAboutBlankURL);
+    content::TestNavigationManager nav_manager(panel_contents, about_blank_url);
+    ASSERT_TRUE(
+        content::ExecJs(subframe_rfh, "window.top.location = 'about:blank';"));
+    ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+    FlushCurrentSequence();
+    EXPECT_FALSE(nav_manager.was_committed());
+    EXPECT_EQ(panel_contents->GetLastCommittedURL(), committed_panel_url);
+  }
+  {
+    const std::string blob_url_str =
+        content::EvalJs(
+            subframe_rfh,
+            "URL.createObjectURL(new Blob(['<html><body>spoof</body></html>'],"
+            "  {type: 'text/html'}))")
+            .ExtractString();
+    const GURL blob_url(blob_url_str);
+    ASSERT_TRUE(blob_url.SchemeIsBlob());
+    content::TestNavigationManager nav_manager(panel_contents, blob_url);
+    ASSERT_TRUE(content::ExecJs(
+        subframe_rfh,
+        content::JsReplace("window.top.location = $1;", blob_url)));
+    ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
+    FlushCurrentSequence();
+    EXPECT_FALSE(nav_manager.was_committed());
+    EXPECT_EQ(panel_contents->GetLastCommittedURL(), committed_panel_url);
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(

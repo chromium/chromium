@@ -547,6 +547,7 @@ class ContextualTasksUiService : public KeyedService {
                                                  bool enabled);
 
  protected:
+  friend class ContextualTasksNavigationThrottle;
   friend class ContextualTasksUiServiceTest;
 
   virtual void StartTaskUiInSidePanelImpl(

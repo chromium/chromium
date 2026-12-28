@@ -656,11 +656,8 @@ void CreateAndAddChromeThrottlesForNavigation(
 
 void CreateAndAddChromeThrottlesForCommitWithoutUrlLoader(
     content::NavigationThrottleRegistry& registry) {
-  if (contextual_tasks::GuestOpenerUserData::IsGuestOpener(
-          registry.GetNavigationHandle().GetWebContents())) {
-    contextual_tasks::ContextualTasksNavigationThrottle::MaybeCreateAndAdd(
-        registry);
-  }
+  contextual_tasks::ContextualTasksNavigationThrottle::
+      MaybeCreateAndAddForCommitWithoutUrlLoader(registry);
 
   actor::ActorNavigationThrottle::MaybeCreateAndAdd(registry);
 

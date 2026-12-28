@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -16,6 +17,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_test_base.h"
 #include "chrome/browser/contextual_tasks/guest_opener_user_data.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
@@ -27,11 +29,14 @@
 #include "components/contextual_tasks/public/features.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/site_instance.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/mock_navigation_throttle_registry.h"
 #include "content/public/test/test_renderer_host.h"
@@ -41,6 +46,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 using testing::_;
 using testing::Return;
@@ -438,6 +444,315 @@ TEST_F(ContextualTasksNavigationThrottleTest,
 
   run_nav_expecting_open_url(/*expect_open_url=*/true);
   run_nav_expecting_open_url(/*expect_open_url=*/false);
+}
+
+namespace {
+
+std::unique_ptr<content::WebContents> CreateCommittedWebContents(
+    content::BrowserContext* browser_context,
+    std::string_view url) {
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(
+          browser_context, content::SiteInstance::Create(browser_context));
+  content::WebContentsTester::For(web_contents.get())
+      ->NavigateAndCommit(GURL(url));
+  return web_contents;
+}
+
+content::RenderFrameHost* AppendSubframe(content::WebContents* web_contents) {
+  content::RenderFrameHostTester* rfh_tester =
+      content::RenderFrameHostTester::For(web_contents->GetPrimaryMainFrame());
+  rfh_tester->InitializeRenderFrameIfNeeded();
+  return rfh_tester->AppendChild("subframe");
+}
+
+void SetRendererInitiator(content::MockNavigationHandle& handle,
+                          content::RenderFrameHost* initiator_rfh,
+                          std::string_view origin_url) {
+  const content::GlobalRenderFrameHostToken token =
+      initiator_rfh->GetGlobalFrameToken();
+  handle.set_is_renderer_initiated(true);
+  handle.set_initiator_origin(url::Origin::Create(GURL(origin_url)));
+  handle.set_initiator_frame_token(&token.frame_token);
+  handle.set_initiator_process_id(initiator_rfh->GetProcess()->GetID());
+}
+
+ContextualTasksNavigationThrottle* AttachSingleThrottle(
+    content::MockNavigationThrottleRegistry& registry) {
+  ContextualTasksNavigationThrottle::MaybeCreateAndAdd(registry);
+  if (registry.throttles().size() != 1u) {
+    return nullptr;
+  }
+  return static_cast<ContextualTasksNavigationThrottle*>(
+      registry.throttles().back().get());
+}
+
+}  // namespace
+
+TEST_F(ContextualTasksNavigationThrottleTest,
+       SidePanel_CrossWebContentsMainFrame_Cancelled) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kContextualTasksSidePanelRearchitecture);
+  std::unique_ptr<content::WebContents> panel_contents =
+      CreateCommittedWebContents(profile_.get(),
+                                 "https://www.google.com/search?q=shoes&gsc=2");
+  std::unique_ptr<content::WebContents> child_contents =
+      CreateCommittedWebContents(profile_.get(), "https://merchant.test/child");
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+
+  for (const GURL& url :
+       {GURL("about:blank"), GURL("about:blank#blocked"),
+        GURL("data:text/html,hi"), GURL("blob:https://merchant.test/1234")}) {
+    content::MockNavigationHandle handle(url,
+                                         panel_contents->GetPrimaryMainFrame());
+    handle.set_is_in_primary_main_frame(true);
+    SetRendererInitiator(handle, child_contents->GetPrimaryMainFrame(),
+                         "https://merchant.test");
+
+    content::MockNavigationThrottleRegistry registry(
+        &handle,
+        content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+    ContextualTasksNavigationThrottle* throttle =
+        AttachSingleThrottle(registry);
+    ASSERT_NE(throttle, nullptr);
+    EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+              throttle->WillCommitWithoutUrlLoader().action())
+        << url;
+    EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+              throttle->WillStartRequest().action())
+        << url;
+  }
+}
+
+TEST_F(ContextualTasksNavigationThrottleTest,
+       SidePanel_CrossWebContentsSubframe_Cancelled) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kContextualTasksSidePanelRearchitecture);
+  std::unique_ptr<content::WebContents> panel_contents =
+      CreateCommittedWebContents(profile_.get(),
+                                 "https://www.google.com/search?q=shoes&gsc=2");
+  std::unique_ptr<content::WebContents> child_contents =
+      CreateCommittedWebContents(profile_.get(), "https://merchant.test/child");
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+
+  content::RenderFrameHost* panel_subframe =
+      AppendSubframe(panel_contents.get());
+  content::MockNavigationHandle handle(GURL("about:blank"), panel_subframe);
+  SetRendererInitiator(handle, child_contents->GetPrimaryMainFrame(),
+                       "https://merchant.test");
+  ASSERT_FALSE(handle.IsInOutermostMainFrame());
+
+  content::MockNavigationThrottleRegistry registry(
+      &handle,
+      content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+  ContextualTasksNavigationThrottle* throttle = AttachSingleThrottle(registry);
+  ASSERT_NE(throttle, nullptr);
+  EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+            throttle->WillCommitWithoutUrlLoader().action());
+  EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+            throttle->WillStartRequest().action());
+}
+
+TEST_F(ContextualTasksNavigationThrottleTest,
+       SidePanel_SameWebContentsSubframe_Proceeds) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kContextualTasksSidePanelRearchitecture);
+  std::unique_ptr<content::WebContents> panel_contents =
+      CreateCommittedWebContents(profile_.get(),
+                                 "https://www.google.com/search?q=shoes&gsc=2");
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+
+  content::RenderFrameHost* panel_subframe =
+      AppendSubframe(panel_contents.get());
+  content::MockNavigationHandle handle(GURL("about:blank"), panel_subframe);
+  SetRendererInitiator(handle, panel_contents->GetPrimaryMainFrame(),
+                       "https://www.google.com");
+  ASSERT_FALSE(handle.IsInOutermostMainFrame());
+
+  content::MockNavigationThrottleRegistry registry(
+      &handle,
+      content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+  ContextualTasksNavigationThrottle* throttle = AttachSingleThrottle(registry);
+  ASSERT_NE(throttle, nullptr);
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            throttle->WillCommitWithoutUrlLoader().action());
+  EXPECT_EQ(content::NavigationThrottle::PROCEED,
+            throttle->WillStartRequest().action());
+}
+
+TEST_F(ContextualTasksNavigationThrottleTest,
+       SidePanel_SubframeToMainFramePivot_Cancelled) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kContextualTasksSidePanelRearchitecture);
+  std::unique_ptr<content::WebContents> panel_contents =
+      CreateCommittedWebContents(profile_.get(),
+                                 "https://www.google.com/search?q=shoes&gsc=2");
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+
+  content::RenderFrameHost* panel_subframe =
+      AppendSubframe(panel_contents.get());
+  for (const GURL& url :
+       {GURL("about:blank"), GURL("blob:https://attacker.test/1234")}) {
+    content::MockNavigationHandle handle(url,
+                                         panel_contents->GetPrimaryMainFrame());
+    handle.set_is_in_primary_main_frame(true);
+    SetRendererInitiator(handle, panel_subframe, "https://attacker.test");
+
+    content::MockNavigationThrottleRegistry registry(
+        &handle,
+        content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+    ContextualTasksNavigationThrottle* throttle =
+        AttachSingleThrottle(registry);
+    ASSERT_NE(throttle, nullptr);
+    EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+              throttle->WillCommitWithoutUrlLoader().action())
+        << url;
+    EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+              throttle->WillStartRequest().action())
+        << url;
+  }
+}
+
+TEST_F(ContextualTasksNavigationThrottleTest,
+       SidePanel_SameDocumentAndBrowserInitiated_Proceeds) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kContextualTasksSidePanelRearchitecture);
+  std::unique_ptr<content::WebContents> panel_contents =
+      CreateCommittedWebContents(profile_.get(),
+                                 "https://www.google.com/search?q=shoes&gsc=2");
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+
+  {
+    content::MockNavigationHandle handle(
+        GURL("https://www.google.com/search?q=shoes&gsc=2#section"),
+        panel_contents->GetPrimaryMainFrame());
+    handle.set_is_in_primary_main_frame(true);
+    handle.set_is_same_document(true);
+    SetRendererInitiator(handle, panel_contents->GetPrimaryMainFrame(),
+                         "https://www.google.com");
+
+    content::MockNavigationThrottleRegistry registry(
+        &handle,
+        content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+    ContextualTasksNavigationThrottle* throttle =
+        AttachSingleThrottle(registry);
+    ASSERT_NE(throttle, nullptr);
+    EXPECT_EQ(content::NavigationThrottle::PROCEED,
+              throttle->WillCommitWithoutUrlLoader().action());
+  }
+  {
+    content::MockNavigationHandle handle(GURL("about:blank"),
+                                         panel_contents->GetPrimaryMainFrame());
+    handle.set_is_in_primary_main_frame(true);
+    handle.set_is_renderer_initiated(false);
+
+    content::MockNavigationThrottleRegistry registry(
+        &handle,
+        content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+    ContextualTasksNavigationThrottle* throttle =
+        AttachSingleThrottle(registry);
+    ASSERT_NE(throttle, nullptr);
+    EXPECT_EQ(content::NavigationThrottle::PROCEED,
+              throttle->WillCommitWithoutUrlLoader().action());
+  }
+}
+
+TEST_F(ContextualTasksNavigationThrottleTest,
+       MaybeCreateAndAddForCommitWithoutUrlLoader_MainFrameGating) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kContextualTasksSidePanelRearchitecture);
+
+  // Regular-tab main frame is skipped when no UI service exists yet.
+  {
+    ASSERT_EQ(nullptr,
+              ContextualTasksUiServiceFactory::GetForBrowserContextIfExists(
+                  browser_context()));
+    std::unique_ptr<content::WebContents> tab_contents =
+        CreateCommittedWebContents(browser_context(), "https://example.com");
+    content::MockNavigationHandle handle(GURL("about:blank"),
+                                         tab_contents->GetPrimaryMainFrame());
+    handle.set_is_in_primary_main_frame(true);
+    handle.set_is_renderer_initiated(true);
+
+    content::MockNavigationThrottleRegistry registry(
+        &handle,
+        content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+    ContextualTasksNavigationThrottle::
+        MaybeCreateAndAddForCommitWithoutUrlLoader(registry);
+    EXPECT_TRUE(registry.throttles().empty());
+  }
+
+  // Regular-tab main frame is skipped when the service reports not in panel.
+  {
+    std::unique_ptr<content::WebContents> tab_contents =
+        CreateCommittedWebContents(profile_.get(), "https://example.com");
+    service_for_nav_->SetIsWebContentsInSidePanelForTesting(false);
+    content::MockNavigationHandle handle(GURL("about:blank"),
+                                         tab_contents->GetPrimaryMainFrame());
+    handle.set_is_in_primary_main_frame(true);
+    handle.set_is_renderer_initiated(true);
+
+    content::MockNavigationThrottleRegistry registry(
+        &handle,
+        content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+    ContextualTasksNavigationThrottle::
+        MaybeCreateAndAddForCommitWithoutUrlLoader(registry);
+    EXPECT_TRUE(registry.throttles().empty());
+  }
+
+  // Side-panel main frame attaches when the service reports in panel.
+  {
+    std::unique_ptr<content::WebContents> panel_contents =
+        CreateCommittedWebContents(
+            profile_.get(), "https://www.google.com/search?q=shoes&gsc=2");
+    service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+    content::MockNavigationHandle handle(GURL("about:blank"),
+                                         panel_contents->GetPrimaryMainFrame());
+    handle.set_is_in_primary_main_frame(true);
+    handle.set_is_renderer_initiated(true);
+
+    content::MockNavigationThrottleRegistry registry(
+        &handle,
+        content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+    ContextualTasksNavigationThrottle::
+        MaybeCreateAndAddForCommitWithoutUrlLoader(registry);
+    EXPECT_EQ(1u, registry.throttles().size());
+  }
+}
+
+TEST_F(ContextualTasksNavigationThrottleTest,
+       SidePanel_MailtoAndTel_RequireUserGesture) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kContextualTasks, kContextualTasksSidePanelRearchitecture}, {});
+  std::unique_ptr<content::WebContents> panel_contents =
+      CreateCommittedWebContents(profile_.get(),
+                                 "https://www.google.com/search?q=shoes&gsc=2");
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+
+  for (const GURL& url :
+       {GURL("mailto:support@example.com"), GURL("tel:+15550100")}) {
+    for (bool has_user_gesture : {true, false}) {
+      content::MockNavigationHandle handle(
+          url, panel_contents->GetPrimaryMainFrame());
+      handle.set_is_in_primary_main_frame(true);
+      ON_CALL(handle, HasUserGesture()).WillByDefault(Return(has_user_gesture));
+      SetRendererInitiator(handle, panel_contents->GetPrimaryMainFrame(),
+                           "https://www.google.com");
+
+      content::MockNavigationThrottleRegistry registry(
+          &handle,
+          content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
+      ContextualTasksNavigationThrottle* throttle =
+          AttachSingleThrottle(registry);
+      ASSERT_NE(throttle, nullptr);
+      EXPECT_EQ(has_user_gesture
+                    ? content::NavigationThrottle::PROCEED
+                    : content::NavigationThrottle::CANCEL_AND_IGNORE,
+                throttle->WillStartRequest().action())
+          << url << " has_user_gesture=" << has_user_gesture;
+    }
+  }
 }
 
 }  // namespace contextual_tasks

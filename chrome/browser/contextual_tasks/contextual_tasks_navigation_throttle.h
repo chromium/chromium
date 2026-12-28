@@ -40,9 +40,20 @@ class ContextualTasksNavigationThrottle : public content::NavigationThrottle {
   // details.
   static void MaybeCreateAndAdd(content::NavigationThrottleRegistry& registry);
 
+  // Adds the navigation throttle for commits without a URL loader when
+  // targeting a guest opener or a renderer-initiated non-prerender navigation
+  // inside a rearchitected side panel.
+  static void MaybeCreateAndAddForCommitWithoutUrlLoader(
+      content::NavigationThrottleRegistry& registry);
+
  private:
   // A helper to handle both normal navigation and reidrects.
   ThrottleCheckResult ProcessNavigation();
+
+  // Returns whether a renderer-initiated navigation targeting the side panel
+  // must be canceled (cross-WebContents hijacking or disallowed empty/non-HTTP
+  // outermost main-frame commits).
+  bool ShouldCancelSidePanelNavigation(bool is_commit_without_url_loader) const;
 };
 
 }  // namespace contextual_tasks
