@@ -133,17 +133,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram
-    name="ContextualTasks.BackButton.UserAction.NavigatedFromSidePanelToFullTab"
-    enum="Boolean" expires_after="2027-03-07">
-  <owner>sophiechang@chromium.org</owner>
-  <owner>chrome-contextual-tasks-eng@google.com</owner>
-  <summary>
-    Recorded every time a user navigates from side panel to full tab using the
-    back button in the browser. Always recorded as true.
-  </summary>
-</histogram>
-
 <histogram name="ContextualTasks.ClusterInfo.HttpStatus"
     enum="HttpResponseCode" expires_after="2027-03-07">
   <owner>hujasonx@google.com</owner>
@@ -591,18 +580,6 @@ chromium-metrics-reviews@google.com.
     layer (either successfully or with an error). Records the network error
     code. Not recorded if the upload failed before a network request was made,
     e.g. due to an authentication failure.
-  </summary>
-</histogram>
-
-<histogram
-    name="ContextualTasks.HistoryNavigation.UserAction.NavigatedInFullTab"
-    enum="Boolean" expires_after="2027-12-22">
-  <owner>hujasonx@google.com</owner>
-  <owner>chrome-contextual-tasks-eng@google.com</owner>
-  <summary>
-    Logged when the back or forward button is clicked while the user is viewing
-    the Contextual Tasks full tab, causing a task switch. Always recorded as
-    true.
   </summary>
 </histogram>
 
@@ -1680,18 +1657,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram
-    name="ContextualTasks.ToolbarCloseTabButton.UserAction.CloseTabAndExpandSidePanel"
-    enum="Boolean" expires_after="2027-06-18">
-  <owner>yuhengh@chromium.org</owner>
-  <owner>nguyenbryan@google.com</owner>
-  <owner>chrome-contextual-tasks-eng@google.com</owner>
-  <summary>
-    Recorded when the user interacts with the contextual tasks toolbar close tab
-    button. Always recorded as true.
-  </summary>
-</histogram>
-
 <histogram name="ContextualTasks.UploadChunk.HttpStatus"
     enum="HttpResponseCode" expires_after="2027-03-07">
   <owner>hujasonx@google.com</owner>
@@ -1766,8 +1731,6 @@ chromium-metrics-reviews@google.com.
                  avatar button."/>
     <variant name=".OpenFeedback" summary="The user opened the feedback page."/>
     <variant name=".OpenHelp" summary="The user opened the help page."/>
-    <variant name=".OpenInNewTab"
-        summary="The user opened the task in a new tab."/>
     <variant name=".OpenMyActivity"
         summary="The user opened the My Activity page."/>
     <variant name=".OpenNewThread" summary="The user opened a new thread."/>

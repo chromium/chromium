@@ -10467,16 +10467,6 @@ should be able to be added at any place in this file.
 </action>
 
 <action
-    name="ContextualTasks.BackButton.UserAction.NavigatedFromSidePanelToFullTab">
-  <owner>sophiechang@chromium.org</owner>
-  <owner>chrome-contextual-tasks-eng@google.com</owner>
-  <description>
-    The user navigated from the contextual tasks side panel back to the full tab
-    using the back button.
-  </description>
-</action>
-
-<action
     name="ContextualTasks.Composebox.UserAction.AddedActiveTabAfterDeletingAutoSuggestion">
   <owner>sophiechang@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
@@ -10566,15 +10556,6 @@ should be able to be added at any place in this file.
   <description>
     Recorded when the user removes the ephemeral contextual tasks toolbar button
     for the current task via its context menu.
-  </description>
-</action>
-
-<action name="ContextualTasks.HistoryNavigation.UserAction.NavigatedInFullTab">
-  <owner>hujasonx@google.com</owner>
-  <owner>chrome-contextual-tasks-eng@google.com</owner>
-  <description>
-    Logged when the back or forward button is clicked in the Contextual Tasks
-    full tab and results in a task switch.
   </description>
 </action>
 
@@ -10882,21 +10863,10 @@ should be able to be added at any place in this file.
     <variant name=".ChangedThreads"
         summary="The user changed the active thread."/>
     <variant name=".CloseSidePanel" summary="The user closed the side panel."/>
-    <variant name=".OpenFullTab" summary="The user opened the full tab."/>
     <variant name=".OpenSidePanel" summary="The user opened the side panel."/>
     <variant name=".StayedOnThread"
         summary="The user stayed on the same thread."/>
   </token>
-</action>
-
-<action
-    name="ContextualTasks.ToolbarCloseTabButton.UserAction.CloseTabAndExpandSidePanel">
-  <owner>yuhengh@chromium.org</owner>
-  <owner>chrome-contextual-tasks-eng@google.com</owner>
-  <description>
-    The user interacted with the contextual tasks toolbar close tab button. The
-    current tab will be closed and side panel will expand to a new tab.
-  </description>
 </action>
 
 <action name="ContextualTasks.WebUI.UserAction{ActionType}">
@@ -10918,8 +10888,6 @@ should be able to be added at any place in this file.
                  avatar button."/>
     <variant name=".OpenFeedback" summary="The user opened the feedback page."/>
     <variant name=".OpenHelp" summary="The user opened the help page."/>
-    <variant name=".OpenInNewTab"
-        summary="The user opened the task in a new tab."/>
     <variant name=".OpenMyActivity"
         summary="The user opened the My Activity page."/>
     <variant name=".OpenNewThread" summary="The user opened a new thread."/>
