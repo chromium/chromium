@@ -17,6 +17,7 @@
 #include <string>
 #include <utility>
 
+#include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/threading/scoped_blocking_call.h"
@@ -89,7 +90,9 @@ bool ConditionEventExists::ShouldRun() const {
   return DoesEventExist(name);
 }
 
-StopServiceWorkItem::StopServiceWorkItem() = default;
+StopServiceWorkItem::StopServiceWorkItem(
+    scoped_refptr<base::RefCountedData<bool>> was_running_out)
+    : was_running_out_(std::move(was_running_out)) {}
 
 StopServiceWorkItem::~StopServiceWorkItem() = default;
 
@@ -104,6 +107,13 @@ bool StopServiceWorkItem::DoImpl() {
   if (state != ServiceStateQueryResult::kNotInstalled &&
       state != ServiceStateQueryResult::kStopped) {
     was_running_ = true;
+    // Do not mark `kStopPending` as running: `StopDaemon()` sets the service to
+    // demand-start before stopping it, so an update starting mid-shutdown must
+    // not restart a host the user just turned off (enabled hosts are still
+    // restarted via the `SERVICE_AUTO_START` check in `StartServiceWorkItem`).
+    if (was_running_out_ && state != ServiceStateQueryResult::kStopPending) {
+      was_running_out_->data = true;
+    }
     return GetServiceManager().StopService();
   }
   return true;
@@ -157,13 +167,55 @@ void InstallOrUpdateServiceWorkItem::RollbackImpl() {
   }
 }
 
-StartServiceWorkItem::StartServiceWorkItem() = default;
+StartServiceWorkItem::StartServiceWorkItem(
+    base::FilePath required_config_path,
+    bool require_enabled_or_running,
+    scoped_refptr<base::RefCountedData<bool>> was_running_before_setup,
+    bool restore_auto_start)
+    : required_config_path_(std::move(required_config_path)),
+      require_enabled_or_running_(require_enabled_or_running),
+      was_running_before_setup_(std::move(was_running_before_setup)),
+      restore_auto_start_(restore_auto_start) {}
 
 StartServiceWorkItem::~StartServiceWorkItem() = default;
 
 bool StartServiceWorkItem::DoImpl() {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
+
+  const bool was_running =
+      was_running_before_setup_ && was_running_before_setup_->data;
+
+  if (!required_config_path_.empty() &&
+      (!base::PathExists(required_config_path_) ||
+       base::DirectoryExists(required_config_path_))) {
+    if (was_running || restore_auto_start_ ||
+        GetServiceManager().IsServiceAutoStart() ==
+            ServiceAutoStartQueryResult::kAutoStart) {
+      LOG(WARNING) << "Skipping host service start because configuration file "
+                      "is missing or not a regular file: "
+                   << required_config_path_.value();
+    } else {
+      VLOG(1) << "Skipping host service start because configuration file is "
+                 "missing or not a regular file: "
+              << required_config_path_.value();
+    }
+    return true;
+  }
+
+  if (require_enabled_or_running_ && !was_running && !restore_auto_start_) {
+    const ServiceAutoStartQueryResult auto_start =
+        GetServiceManager().IsServiceAutoStart();
+    if (auto_start == ServiceAutoStartQueryResult::kError) {
+      LOG(ERROR) << "Failed to query host service start type before starting.";
+      return false;
+    }
+    if (auto_start != ServiceAutoStartQueryResult::kAutoStart) {
+      VLOG(1) << "Skipping host service start because the service was neither "
+                 "running nor configured for automatic start.";
+      return true;
+    }
+  }
 
   ServiceStateQueryResult state = GetServiceManager().GetServiceState();
   if (state == ServiceStateQueryResult::kError ||

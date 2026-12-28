@@ -6,7 +6,9 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
+#include "base/memory/ref_counted.h"
 #include "chrome/installer/util/work_item.h"
 #include "chrome/installer/util/work_item_list.h"
 #include "remoting/host/installer/win/setup/file_work_items.h"
@@ -20,20 +22,25 @@ namespace remoting::installer {
 std::unique_ptr<WorkItemList> CreateInstallWorkItemList(
     const base::FilePath& source_dir,
     const base::FilePath& install_dir,
-    const base::FilePath& host_config_path) {
+    const base::FilePath& host_config_path,
+    bool restore_auto_start) {
   std::unique_ptr<WorkItemList> list(WorkItem::CreateWorkItemList());
+  auto was_running_before_setup =
+      base::MakeRefCounted<base::RefCountedData<bool>>(false);
 
   list->AddCreateDirWorkItem(install_dir);
   list->AddWorkItem(new GrantInstallDirAppContainerAccessWorkItem(install_dir));
   list->AddWorkItem(new SecureConfigDirWorkItem(host_config_path.DirName()));
-  list->AddWorkItem(new StopServiceWorkItem());
+  list->AddWorkItem(new StopServiceWorkItem(was_running_before_setup));
   list->AddWorkItem(new DeployFilesWorkItem(source_dir, install_dir));
   list->AddWorkItem(new HostRegistryWorkItem(install_dir));
   list->AddWorkItem(new AddFirewallRulesWorkItem(install_dir));
   base::FilePath host_binary = install_dir.Append(kHostBinaryName);
   list->AddWorkItem(
       new InstallOrUpdateServiceWorkItem(host_binary, host_config_path));
-  list->AddWorkItem(new StartServiceWorkItem());
+  list->AddWorkItem(new StartServiceWorkItem(
+      host_config_path, /*require_enabled_or_running=*/true,
+      std::move(was_running_before_setup), restore_auto_start));
 
   return list;
 }
@@ -57,7 +64,8 @@ std::unique_ptr<WorkItemList> CreateUpdatePendingWorkItemList(
   list->AddWorkItem(WorkItem::CreateConditionalWorkItem(
       std::make_unique<ConditionEventExists>(event_name_for_testing),
       std::make_unique<SignalUpdatePendingWorkItem>(event_name_for_testing),
-      std::make_unique<StartServiceWorkItem>()));
+      std::make_unique<StartServiceWorkItem>(
+          host_config_path, /*require_enabled_or_running=*/true)));
 
   return list;
 }

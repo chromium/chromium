@@ -22,6 +22,7 @@
 #include <string>
 
 #include "base/files/file_path.h"
+#include "base/memory/ref_counted.h"
 #include "chrome/installer/util/work_item.h"
 #include "remoting/host/installer/win/setup/service_util.h"
 
@@ -74,10 +75,16 @@ class ConditionEventExists : public WorkItem::Condition {
 
 // A WorkItem that stops the Chrome Remote Desktop service if it is running.
 // On rollback, restarts the service if it was running before this WorkItem
-// executed.
+// executed. If `was_running_out` is provided, sets `was_running_out->data` to
+// true when `DoImpl()` observes an active service (`kRunning` or
+// `kStartPending`, excluding `kStopPending` so a host already shutting down is
+// not restarted unless auto-start is enabled) so a downstream
+// `StartServiceWorkItem` can distinguish upgrades of a running host from fresh
+// installs or stopped hosts.
 class StopServiceWorkItem : public WorkItem {
  public:
-  StopServiceWorkItem();
+  explicit StopServiceWorkItem(
+      scoped_refptr<base::RefCountedData<bool>> was_running_out = nullptr);
   StopServiceWorkItem(const StopServiceWorkItem&) = delete;
   StopServiceWorkItem& operator=(const StopServiceWorkItem&) = delete;
   ~StopServiceWorkItem() override;
@@ -87,6 +94,7 @@ class StopServiceWorkItem : public WorkItem {
   void RollbackImpl() override;
 
   bool was_running_ = false;
+  scoped_refptr<base::RefCountedData<bool>> was_running_out_;
 };
 
 // A WorkItem that installs or updates the chromoting Windows service. On
@@ -112,11 +120,28 @@ class InstallOrUpdateServiceWorkItem : public WorkItem {
   std::wstring previous_binary_path_name_;
 };
 
-// A WorkItem that starts the Chrome Remote Desktop Windows service. On
-// rollback, stops the service if started by this WorkItem.
+// A WorkItem that starts the Chrome Remote Desktop Windows service.
+//
+// If `required_config_path` is non-empty and does not exist as a regular file
+// (e.g., on a fresh install before the host has been configured), starting is
+// skipped cleanly.
+//
+// When `require_enabled_or_running` is true, starting is also skipped unless
+// the service was running before setup (`was_running_before_setup->data`), is
+// configured for `SERVICE_AUTO_START`, or `restore_auto_start` is true (used
+// during legacy MSI migration because `SetServiceAutoStart()` runs after the
+// install pipeline finishes). This prevents updates or reinstalls from
+// restarting a host the user previously turned off.
+//
+// Pass an empty `FilePath` with `require_enabled_or_running = false` to start
+// unconditionally. On rollback, stops the service if started by this WorkItem.
 class StartServiceWorkItem : public WorkItem {
  public:
-  StartServiceWorkItem();
+  StartServiceWorkItem(base::FilePath required_config_path,
+                       bool require_enabled_or_running,
+                       scoped_refptr<base::RefCountedData<bool>>
+                           was_running_before_setup = nullptr,
+                       bool restore_auto_start = false);
   StartServiceWorkItem(const StartServiceWorkItem&) = delete;
   StartServiceWorkItem& operator=(const StartServiceWorkItem&) = delete;
   ~StartServiceWorkItem() override;
@@ -125,6 +150,10 @@ class StartServiceWorkItem : public WorkItem {
   bool DoImpl() override;
   void RollbackImpl() override;
 
+  base::FilePath required_config_path_;
+  bool require_enabled_or_running_ = false;
+  scoped_refptr<base::RefCountedData<bool>> was_running_before_setup_;
+  bool restore_auto_start_ = false;
   bool started_by_us_ = false;
 };
 

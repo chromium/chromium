@@ -188,6 +188,8 @@ source_set("unit_tests") {
     "service_util_unittest.cc",
     "service_work_items_unittest.cc",
     "setup_runner_unittest.cc",
+    "setup_test_util.cc",
+    "setup_test_util.h",
     "setup_work_items_unittest.cc",
   ]
 

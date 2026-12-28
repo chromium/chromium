@@ -10,7 +10,9 @@
 #include <string>
 
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/memory/ref_counted.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/unguessable_token.h"
@@ -53,10 +55,13 @@ class FakeServiceManager : public ServiceManager {
   }
 
   ServiceAutoStartQueryResult IsServiceAutoStart() const override {
-    return ServiceAutoStartQueryResult::kNotInstalled;
+    return auto_start_;
   }
 
-  bool SetServiceAutoStart() override { return true; }
+  bool SetServiceAutoStart() override {
+    auto_start_ = ServiceAutoStartQueryResult::kAutoStart;
+    return true;
+  }
 
   bool StartService() override {
     start_called_ = true;
@@ -79,6 +84,9 @@ class FakeServiceManager : public ServiceManager {
 
   void set_state(ServiceStateQueryResult state) { state_ = state; }
   ServiceStateQueryResult state() const { return state_; }
+  void set_auto_start(ServiceAutoStartQueryResult auto_start) {
+    auto_start_ = auto_start;
+  }
 
   void set_binary_path_name(std::optional<std::wstring> binary_path_name) {
     binary_path_name_ = std::move(binary_path_name);
@@ -95,6 +103,8 @@ class FakeServiceManager : public ServiceManager {
 
  private:
   ServiceStateQueryResult state_ = ServiceStateQueryResult::kNotInstalled;
+  ServiceAutoStartQueryResult auto_start_ =
+      ServiceAutoStartQueryResult::kNotInstalled;
   std::optional<std::wstring> binary_path_name_;
   bool install_called_ = false;
   bool set_binary_path_called_ = false;
@@ -124,9 +134,11 @@ class ServiceWorkItemsTest : public testing::Test {
 
 TEST_F(ServiceWorkItemsTest, StopServiceWorkItem_RollbackRestartsIfWasRunning) {
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  auto was_running = base::MakeRefCounted<base::RefCountedData<bool>>(false);
 
-  StopServiceWorkItem item;
+  StopServiceWorkItem item(was_running);
   EXPECT_TRUE(item.Do());
+  EXPECT_TRUE(was_running->data);
   EXPECT_TRUE(fake_service_manager_.stop_called());
   EXPECT_FALSE(fake_service_manager_.start_called());
   EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kStopped);
@@ -139,9 +151,11 @@ TEST_F(ServiceWorkItemsTest, StopServiceWorkItem_RollbackRestartsIfWasRunning) {
 TEST_F(ServiceWorkItemsTest,
        StopServiceWorkItem_DoesNotRestartOnRollbackWhenAlreadyStopped) {
   fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  auto was_running = base::MakeRefCounted<base::RefCountedData<bool>>(false);
 
-  StopServiceWorkItem item;
+  StopServiceWorkItem item(was_running);
   EXPECT_TRUE(item.Do());
+  EXPECT_FALSE(was_running->data);
   EXPECT_FALSE(fake_service_manager_.stop_called());
 
   item.Rollback();
@@ -159,6 +173,18 @@ TEST_F(ServiceWorkItemsTest,
 
   item.Rollback();
   EXPECT_FALSE(fake_service_manager_.start_called());
+}
+
+TEST_F(ServiceWorkItemsTest,
+       StopServiceWorkItem_DoesNotSetWasRunningFlagWhenStopPending) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopPending);
+  auto was_running = base::MakeRefCounted<base::RefCountedData<bool>>(false);
+
+  StopServiceWorkItem item(was_running);
+  EXPECT_TRUE(item.Do());
+  EXPECT_FALSE(was_running->data);
+  EXPECT_TRUE(fake_service_manager_.stop_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kStopped);
 }
 
 TEST_F(ServiceWorkItemsTest,
@@ -214,7 +240,8 @@ TEST_F(ServiceWorkItemsTest,
 TEST_F(ServiceWorkItemsTest, StartServiceWorkItem_RollbackStops) {
   fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
 
-  StartServiceWorkItem item;
+  StartServiceWorkItem item(base::FilePath(),
+                            /*require_enabled_or_running=*/false);
   EXPECT_TRUE(item.Do());
   EXPECT_TRUE(fake_service_manager_.start_called());
   EXPECT_FALSE(fake_service_manager_.stop_called());
@@ -226,10 +253,133 @@ TEST_F(ServiceWorkItemsTest, StartServiceWorkItem_RollbackStops) {
 }
 
 TEST_F(ServiceWorkItemsTest,
+       StartServiceWorkItem_SkipsWhenRequiredConfigMissing) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+
+  StartServiceWorkItem item(config_dir_.Append(L"missing_host.json"),
+                            /*require_enabled_or_running=*/false);
+  EXPECT_TRUE(item.Do());
+  EXPECT_FALSE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kStopped);
+
+  item.Rollback();
+  EXPECT_FALSE(fake_service_manager_.stop_called());
+}
+
+TEST_F(ServiceWorkItemsTest,
+       StartServiceWorkItem_SkipsWhenRequiredConfigIsDirectory) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  base::FilePath config_as_dir = config_dir_.Append(L"host.json");
+  ASSERT_TRUE(base::CreateDirectory(config_as_dir));
+
+  StartServiceWorkItem item(config_as_dir,
+                            /*require_enabled_or_running=*/false);
+  EXPECT_TRUE(item.Do());
+  EXPECT_FALSE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kStopped);
+
+  item.Rollback();
+  EXPECT_FALSE(fake_service_manager_.stop_called());
+}
+
+TEST_F(ServiceWorkItemsTest,
+       StartServiceWorkItem_StartsWhenRequiredConfigExists) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  ASSERT_TRUE(base::CreateDirectory(config_dir_));
+  base::FilePath config_file = config_dir_.Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(config_file, "{}"));
+
+  StartServiceWorkItem item(config_file, /*require_enabled_or_running=*/false);
+  EXPECT_TRUE(item.Do());
+  EXPECT_TRUE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kRunning);
+}
+
+TEST_F(ServiceWorkItemsTest,
+       StartServiceWorkItem_SkipsWhenEnabledRequiredAndStoppedDemandStart) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(
+      ServiceAutoStartQueryResult::kNotAutoStart);
+  ASSERT_TRUE(base::CreateDirectory(config_dir_));
+  base::FilePath config_file = config_dir_.Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(config_file, "{}"));
+
+  auto was_running = base::MakeRefCounted<base::RefCountedData<bool>>(false);
+  StartServiceWorkItem item(config_file, /*require_enabled_or_running=*/true,
+                            was_running, /*restore_auto_start=*/false);
+  EXPECT_TRUE(item.Do());
+  EXPECT_FALSE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kStopped);
+}
+
+TEST_F(ServiceWorkItemsTest,
+       StartServiceWorkItem_StartsWhenEnabledRequiredAndAutoStart) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
+  ASSERT_TRUE(base::CreateDirectory(config_dir_));
+  base::FilePath config_file = config_dir_.Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(config_file, "{}"));
+
+  StartServiceWorkItem item(config_file, /*require_enabled_or_running=*/true);
+  EXPECT_TRUE(item.Do());
+  EXPECT_TRUE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kRunning);
+}
+
+TEST_F(ServiceWorkItemsTest,
+       StartServiceWorkItem_StartsWhenEnabledRequiredAndWasRunningFlagSet) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(
+      ServiceAutoStartQueryResult::kNotAutoStart);
+  ASSERT_TRUE(base::CreateDirectory(config_dir_));
+  base::FilePath config_file = config_dir_.Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(config_file, "{}"));
+
+  auto was_running = base::MakeRefCounted<base::RefCountedData<bool>>(true);
+  StartServiceWorkItem item(config_file, /*require_enabled_or_running=*/true,
+                            was_running, /*restore_auto_start=*/false);
+  EXPECT_TRUE(item.Do());
+  EXPECT_TRUE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kRunning);
+}
+
+TEST_F(ServiceWorkItemsTest,
+       StartServiceWorkItem_StartsWhenEnabledRequiredAndRestoreAutoStartSet) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(
+      ServiceAutoStartQueryResult::kNotAutoStart);
+  ASSERT_TRUE(base::CreateDirectory(config_dir_));
+  base::FilePath config_file = config_dir_.Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(config_file, "{}"));
+
+  StartServiceWorkItem item(config_file, /*require_enabled_or_running=*/true,
+                            /*was_running_before_setup=*/nullptr,
+                            /*restore_auto_start=*/true);
+  EXPECT_TRUE(item.Do());
+  EXPECT_TRUE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kRunning);
+}
+
+TEST_F(ServiceWorkItemsTest,
+       StartServiceWorkItem_FailsWhenAutoStartQueryErrors) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kError);
+  ASSERT_TRUE(base::CreateDirectory(config_dir_));
+  base::FilePath config_file = config_dir_.Append(L"host.json");
+  ASSERT_TRUE(base::WriteFile(config_file, "{}"));
+
+  StartServiceWorkItem item(config_file, /*require_enabled_or_running=*/true);
+  EXPECT_FALSE(item.Do());
+  EXPECT_FALSE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kStopped);
+}
+
+TEST_F(ServiceWorkItemsTest,
        StartServiceWorkItem_DoesNotStopOnRollbackWhenAlreadyRunning) {
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
 
-  StartServiceWorkItem item;
+  StartServiceWorkItem item(base::FilePath(),
+                            /*require_enabled_or_running=*/false);
   EXPECT_TRUE(item.Do());
   EXPECT_FALSE(fake_service_manager_.start_called());
 
@@ -242,7 +392,8 @@ TEST_F(ServiceWorkItemsTest,
        StartServiceWorkItem_DoesNotStopOnRollbackWhenStartPending) {
   fake_service_manager_.set_state(ServiceStateQueryResult::kStartPending);
 
-  StartServiceWorkItem item;
+  StartServiceWorkItem item(base::FilePath(),
+                            /*require_enabled_or_running=*/false);
   EXPECT_TRUE(item.Do());
   EXPECT_FALSE(fake_service_manager_.start_called());
 
@@ -256,7 +407,8 @@ TEST_F(ServiceWorkItemsTest,
        StartServiceWorkItem_StartsWhenStopPendingAndStopsOnRollback) {
   fake_service_manager_.set_state(ServiceStateQueryResult::kStopPending);
 
-  StartServiceWorkItem item;
+  StartServiceWorkItem item(base::FilePath(),
+                            /*require_enabled_or_running=*/false);
   EXPECT_TRUE(item.Do());
   EXPECT_TRUE(fake_service_manager_.start_called());
   EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kRunning);

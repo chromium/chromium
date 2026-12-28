@@ -16,6 +16,7 @@
 #include "base/base_paths.h"
 #include "base/check.h"
 #include "base/command_line.h"
+#include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
@@ -531,7 +532,9 @@ SetupExitCode RunSetupWithConfig(const base::CommandLine& command_line,
       HasPendingAutoStartRestore();
 
   // After a legacy MSI migration the old service is gone, so always run the
-  // full install pipeline to install and start the new service.
+  // full install pipeline (which starts the new service only when `host.json`
+  // exists and the legacy service was `SERVICE_AUTO_START`, matching legacy
+  // MSI upgrade behavior).
   std::unique_ptr<WorkItemList> list;
   if (!migrated_from_legacy_msi &&
       IsHostSessionActive(config.session_active_event_name.c_str())) {
@@ -539,7 +542,8 @@ SetupExitCode RunSetupWithConfig(const base::CommandLine& command_line,
                                            host_config_path,
                                            config.update_pending_event_name);
   } else {
-    list = CreateInstallWorkItemList(source_dir, install_dir, host_config_path);
+    list = CreateInstallWorkItemList(source_dir, install_dir, host_config_path,
+                                     restore_auto_start);
   }
 
   if (!list->Do()) {
@@ -549,13 +553,21 @@ SetupExitCode RunSetupWithConfig(const base::CommandLine& command_line,
   }
 
   // The new service is created as demand-start; restore the legacy service's
-  // automatic start so an enabled host keeps starting at boot. Always clear
-  // the marker once the installation succeeds so a failure to update the start
-  // type cannot cause a future background update to override a user who later
-  // disables the host.
+  // automatic start when `host.json` exists as a regular file so an enabled
+  // host keeps starting at boot without triggering boot-time startup failures
+  // on an unconfigured host. Always clear the marker once the installation
+  // succeeds so a later background update cannot override a user who disables
+  // the host.
   if (restore_auto_start) {
-    if (!GetServiceManager().SetServiceAutoStart()) {
-      LOG(ERROR) << "Failed to restore automatic start of the host service.";
+    if (base::PathExists(host_config_path) &&
+        !base::DirectoryExists(host_config_path)) {
+      if (!GetServiceManager().SetServiceAutoStart()) {
+        LOG(ERROR) << "Failed to restore automatic start of the host service.";
+      }
+    } else {
+      LOG(WARNING) << "Skipping automatic start restore because configuration "
+                      "file is missing or not a regular file: "
+                   << host_config_path.value();
     }
     ClearPendingAutoStartRestore();
   }

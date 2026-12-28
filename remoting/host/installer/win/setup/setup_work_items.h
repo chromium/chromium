@@ -26,13 +26,16 @@ namespace remoting::installer {
 // - Registers COM & Native Messaging registry entries.
 // - Adds Windows Firewall allow rules for network and peer connection binaries.
 // - Configures host Windows service.
-// - Starts host Windows service.
+// - Starts host Windows service if `host_config_path` exists as a regular file
+//   and the service was running before setup, is configured for automatic
+//   start, or `restore_auto_start` is true (legacy MSI migration).
 // On failure, `work_item_list->Rollback()` rolls back all completed actions
 // in reverse order.
 std::unique_ptr<WorkItemList> CreateInstallWorkItemList(
     const base::FilePath& source_dir,
     const base::FilePath& install_dir,
-    const base::FilePath& host_config_path);
+    const base::FilePath& host_config_path,
+    bool restore_auto_start = false);
 
 // Builds the WorkItemList for staging an update when a host desktop session is
 // currently active.
@@ -47,7 +50,8 @@ std::unique_ptr<WorkItemList> CreateInstallWorkItemList(
 // - Updates the host Windows service configuration (applied on next service
 //   start).
 // - Signals the global CrdHostUpdatePending event if it exists, or starts the
-//   host service if the daemon exited during the update.
+//   host service (when `host_config_path` exists and the service is configured
+//   for automatic start) if the daemon exited during the update.
 // The host service is NOT stopped, allowing the active session to continue.
 std::unique_ptr<WorkItemList> CreateUpdatePendingWorkItemList(
     const base::FilePath& source_dir,

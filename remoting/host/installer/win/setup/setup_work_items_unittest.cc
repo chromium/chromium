@@ -35,6 +35,7 @@
 #include "remoting/host/installer/win/setup/installer_constants.h"
 #include "remoting/host/installer/win/setup/service_util.h"
 #include "remoting/host/installer/win/setup/service_work_items.h"
+#include "remoting/host/installer/win/setup/setup_test_util.h"
 #include "remoting/host/win/config_dir_security.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -61,6 +62,7 @@ class FakeServiceManager : public ServiceManager {
     install_called_ = true;
     if (state_ == ServiceStateQueryResult::kNotInstalled) {
       state_ = ServiceStateQueryResult::kStopped;
+      auto_start_ = ServiceAutoStartQueryResult::kNotAutoStart;
     }
     binary_path_name_ = host_binary_path.value();
     return true;
@@ -72,10 +74,13 @@ class FakeServiceManager : public ServiceManager {
   }
 
   ServiceAutoStartQueryResult IsServiceAutoStart() const override {
-    return ServiceAutoStartQueryResult::kNotInstalled;
+    return auto_start_;
   }
 
-  bool SetServiceAutoStart() override { return true; }
+  bool SetServiceAutoStart() override {
+    auto_start_ = ServiceAutoStartQueryResult::kAutoStart;
+    return true;
+  }
 
   bool StartService() override {
     if (!start_succeeds_) {
@@ -95,12 +100,16 @@ class FakeServiceManager : public ServiceManager {
   bool UninstallService() override {
     uninstall_called_ = true;
     state_ = ServiceStateQueryResult::kNotInstalled;
+    auto_start_ = ServiceAutoStartQueryResult::kNotInstalled;
     binary_path_name_.reset();
     return true;
   }
 
   void set_state(ServiceStateQueryResult state) { state_ = state; }
   ServiceStateQueryResult state() const { return state_; }
+  void set_auto_start(ServiceAutoStartQueryResult auto_start) {
+    auto_start_ = auto_start;
+  }
   void set_start_succeeds(bool succeeds) { start_succeeds_ = succeeds; }
 
   bool install_called() const { return install_called_; }
@@ -110,6 +119,8 @@ class FakeServiceManager : public ServiceManager {
 
  private:
   ServiceStateQueryResult state_ = ServiceStateQueryResult::kNotInstalled;
+  ServiceAutoStartQueryResult auto_start_ =
+      ServiceAutoStartQueryResult::kNotInstalled;
   std::optional<std::wstring> binary_path_name_;
   bool start_succeeds_ = true;
   bool install_called_ = false;
@@ -206,9 +217,11 @@ class SetupWorkItemsTest : public testing::Test {
 
 TEST_F(SetupWorkItemsTest, CreateInstallWorkItemList_Success) {
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  base::FilePath host_config = config_dir_.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(CreateTrustedHostConfigFile(host_config));
 
-  std::unique_ptr<WorkItemList> list = CreateInstallWorkItemList(
-      source_dir_, install_dir_, config_dir_.Append(L"host.json"));
+  std::unique_ptr<WorkItemList> list =
+      CreateInstallWorkItemList(source_dir_, install_dir_, host_config);
   ASSERT_TRUE(list);
 
   EXPECT_TRUE(list->Do());
@@ -232,11 +245,107 @@ TEST_F(SetupWorkItemsTest, CreateInstallWorkItemList_Success) {
       kProductName, install_dir_.Append(kPeerConnectionBinaryName)));
 }
 
-TEST_F(SetupWorkItemsTest, CreateInstallWorkItemList_FailureRollback) {
-  fake_service_manager_.set_start_succeeds(false);
+TEST_F(SetupWorkItemsTest,
+       CreateInstallWorkItemList_SkipsStartWhenHostConfigMissing) {
+  std::unique_ptr<WorkItemList> list = CreateInstallWorkItemList(
+      source_dir_, install_dir_, config_dir_.Append(L"host.json"));
+  ASSERT_TRUE(list);
+
+  EXPECT_TRUE(list->Do());
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.start_called());
+  EXPECT_TRUE(base::PathExists(install_dir_.Append(kHostBinaryName)));
+}
+
+TEST_F(SetupWorkItemsTest,
+       CreateInstallWorkItemList_SkipsStartAfterStoppingRunningWhenNoConfig) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
 
   std::unique_ptr<WorkItemList> list = CreateInstallWorkItemList(
       source_dir_, install_dir_, config_dir_.Append(L"host.json"));
+  ASSERT_TRUE(list);
+
+  EXPECT_TRUE(list->Do());
+  EXPECT_TRUE(fake_service_manager_.stop_called());
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kStopped);
+}
+
+TEST_F(SetupWorkItemsTest,
+       CreateInstallWorkItemList_SkipsStartWhenStoppedAndNotAutoStart) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(
+      ServiceAutoStartQueryResult::kNotAutoStart);
+  base::FilePath host_config = config_dir_.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(CreateTrustedHostConfigFile(host_config));
+
+  std::unique_ptr<WorkItemList> list =
+      CreateInstallWorkItemList(source_dir_, install_dir_, host_config);
+  ASSERT_TRUE(list);
+
+  EXPECT_TRUE(list->Do());
+  EXPECT_FALSE(fake_service_manager_.stop_called());
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kStopped);
+}
+
+TEST_F(SetupWorkItemsTest,
+       CreateInstallWorkItemList_StartsWhenStoppedAndAutoStart) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
+  base::FilePath host_config = config_dir_.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(CreateTrustedHostConfigFile(host_config));
+
+  std::unique_ptr<WorkItemList> list =
+      CreateInstallWorkItemList(source_dir_, install_dir_, host_config);
+  ASSERT_TRUE(list);
+
+  EXPECT_TRUE(list->Do());
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_TRUE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kRunning);
+}
+
+TEST_F(SetupWorkItemsTest,
+       CreateInstallWorkItemList_SkipsStartOnReinstallWithExistingConfig) {
+  base::FilePath host_config = config_dir_.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(CreateTrustedHostConfigFile(host_config));
+
+  std::unique_ptr<WorkItemList> list =
+      CreateInstallWorkItemList(source_dir_, install_dir_, host_config);
+  ASSERT_TRUE(list);
+
+  EXPECT_TRUE(list->Do());
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kStopped);
+}
+
+TEST_F(SetupWorkItemsTest,
+       CreateInstallWorkItemList_StartsWhenRestoreAutoStartAndConfigExists) {
+  base::FilePath host_config = config_dir_.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(CreateTrustedHostConfigFile(host_config));
+
+  std::unique_ptr<WorkItemList> list = CreateInstallWorkItemList(
+      source_dir_, install_dir_, host_config, /*restore_auto_start=*/true);
+  ASSERT_TRUE(list);
+
+  EXPECT_TRUE(list->Do());
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_TRUE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kRunning);
+}
+
+TEST_F(SetupWorkItemsTest, CreateInstallWorkItemList_FailureRollback) {
+  fake_service_manager_.set_start_succeeds(false);
+  base::FilePath host_config = config_dir_.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(CreateTrustedHostConfigFile(host_config));
+
+  std::unique_ptr<WorkItemList> list = CreateInstallWorkItemList(
+      source_dir_, install_dir_, host_config, /*restore_auto_start=*/true);
   ASSERT_TRUE(list);
 
   EXPECT_FALSE(list->Do());
@@ -291,11 +400,14 @@ TEST_F(
     SetupWorkItemsTest,
     CreateUpdatePendingWorkItemList_StartsServiceWhenEventMissingAndStopsOnRollback) {
   fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
+  base::FilePath host_config = config_dir_.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(CreateTrustedHostConfigFile(host_config));
   std::wstring event_name =
       CreateUniqueEventName(L"Local\\TestUpdatePendingEventMissing");
 
   std::unique_ptr<WorkItemList> list = CreateUpdatePendingWorkItemList(
-      source_dir_, install_dir_, config_dir_.Append(L"host.json"), event_name);
+      source_dir_, install_dir_, host_config, event_name);
   ASSERT_TRUE(list);
 
   EXPECT_TRUE(list->Do());
@@ -306,6 +418,45 @@ TEST_F(
 
   list->Rollback();
   EXPECT_TRUE(fake_service_manager_.stop_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kStopped);
+}
+
+TEST_F(
+    SetupWorkItemsTest,
+    CreateUpdatePendingWorkItemList_SkipsStartWhenEventMissingAndNotAutoStart) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(
+      ServiceAutoStartQueryResult::kNotAutoStart);
+  base::FilePath host_config = config_dir_.Append(L"host.json");
+  ASSERT_NO_FATAL_FAILURE(CreateTrustedHostConfigFile(host_config));
+  std::wstring event_name =
+      CreateUniqueEventName(L"Local\\TestUpdatePendingDisabledHost");
+
+  std::unique_ptr<WorkItemList> list = CreateUpdatePendingWorkItemList(
+      source_dir_, install_dir_, host_config, event_name);
+  ASSERT_TRUE(list);
+
+  EXPECT_TRUE(list->Do());
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.start_called());
+  EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kStopped);
+}
+
+TEST_F(
+    SetupWorkItemsTest,
+    CreateUpdatePendingWorkItemList_SkipsStartWhenEventAndHostConfigMissing) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
+  std::wstring event_name =
+      CreateUniqueEventName(L"Local\\TestUpdatePendingNoConfig");
+
+  std::unique_ptr<WorkItemList> list = CreateUpdatePendingWorkItemList(
+      source_dir_, install_dir_, config_dir_.Append(L"host.json"), event_name);
+  ASSERT_TRUE(list);
+
+  EXPECT_TRUE(list->Do());
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.start_called());
   EXPECT_EQ(fake_service_manager_.state(), ServiceStateQueryResult::kStopped);
 }
 

@@ -47,6 +47,7 @@
 #include "remoting/host/installer/win/setup/legacy_msi_util.h"
 #include "remoting/host/installer/win/setup/service_util.h"
 #include "remoting/host/installer/win/setup/service_work_items.h"
+#include "remoting/host/installer/win/setup/setup_test_util.h"
 #include "remoting/host/win/config_dir_security.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -79,6 +80,9 @@ class FakeServiceManager : public ServiceManager {
                               const base::FilePath& host_config_path) override {
     if (on_install_callback_) {
       on_install_callback_.Run();
+    }
+    if (!install_succeeds_) {
+      return false;
     }
     install_called_ = true;
     if (state_ == ServiceStateQueryResult::kNotInstalled) {
@@ -134,6 +138,7 @@ class FakeServiceManager : public ServiceManager {
   void QueueState(ServiceStateQueryResult state) {
     state_sequence_.push_back(state);
   }
+  void set_install_succeeds(bool succeeds) { install_succeeds_ = succeeds; }
   void set_start_succeeds(bool succeeds) { start_succeeds_ = succeeds; }
   void set_auto_start(ServiceAutoStartQueryResult auto_start) {
     auto_start_ = auto_start;
@@ -159,6 +164,7 @@ class FakeServiceManager : public ServiceManager {
   std::optional<std::wstring> binary_path_name_;
   ServiceAutoStartQueryResult auto_start_ =
       ServiceAutoStartQueryResult::kNotInstalled;
+  bool install_succeeds_ = true;
   bool start_succeeds_ = true;
   bool set_auto_start_succeeds_ = true;
   bool install_called_ = false;
@@ -550,6 +556,8 @@ TEST_F(SetupRunnerTest, LegacyMsiIsMigratedBeforeInstall) {
   ASSERT_TRUE(base::WriteFile(
       config_.legacy_install_dir.Append(kHostBinaryName), "legacy"));
   ASSERT_NO_FATAL_FAILURE(SeedLegacySawbuckProviderKey());
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
 
   EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
   EXPECT_TRUE(registry_migration_state_.do_called);
@@ -561,12 +569,16 @@ TEST_F(SetupRunnerTest, LegacyMsiIsMigratedBeforeInstall) {
   EXPECT_FALSE(base::PathExists(config_.legacy_install_dir));
   EXPECT_FALSE(LegacySawbuckProviderKeyExists());
   EXPECT_TRUE(fake_service_manager_.install_called());
-  EXPECT_TRUE(fake_service_manager_.start_called());
+  // Legacy service was not configured for auto-start, so setup keeps it
+  // stopped and demand-start.
+  EXPECT_FALSE(fake_service_manager_.start_called());
   EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
   EXPECT_TRUE(base::PathExists(config_.install_dir.Append(kHostBinaryName)));
 }
 
 TEST_F(SetupRunnerTest, LegacyMsiServiceAutoStartIsPreserved) {
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
   fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   fake_legacy_msi_delegate_.set_related_products(
@@ -574,6 +586,7 @@ TEST_F(SetupRunnerTest, LegacyMsiServiceAutoStartIsPreserved) {
 
   EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
   EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_TRUE(fake_service_manager_.start_called());
   EXPECT_TRUE(fake_service_manager_.set_auto_start_called());
   EXPECT_EQ(fake_service_manager_.IsServiceAutoStart(),
             ServiceAutoStartQueryResult::kAutoStart);
@@ -588,7 +601,35 @@ TEST_F(SetupRunnerTest, LegacyMsiServiceAutoStartIsPreserved) {
   EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
 }
 
+TEST_F(SetupRunnerTest, LegacyMsiAutoStartNotRestoredWhenHostConfigMissing) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
+  fake_legacy_msi_delegate_.set_related_products(
+      std::vector<std::wstring>{kLegacyProductCode});
+
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.start_called());
+  EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
+  EXPECT_EQ(fake_service_manager_.IsServiceAutoStart(),
+            ServiceAutoStartQueryResult::kNotAutoStart);
+
+  // Verify the pending auto-start marker was cleared even though auto-start
+  // restore was skipped, so creating `host.json` before a later background
+  // update does not unexpectedly enable auto-start.
+  fake_legacy_msi_delegate_.set_related_products(std::vector<std::wstring>());
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_FALSE(fake_service_manager_.start_called());
+  EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
+  EXPECT_EQ(fake_service_manager_.IsServiceAutoStart(),
+            ServiceAutoStartQueryResult::kNotAutoStart);
+}
+
 TEST_F(SetupRunnerTest, LegacyMsiServiceDemandStartIsNotChanged) {
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
   fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
   fake_service_manager_.set_auto_start(
       ServiceAutoStartQueryResult::kNotAutoStart);
@@ -597,10 +638,13 @@ TEST_F(SetupRunnerTest, LegacyMsiServiceDemandStartIsNotChanged) {
 
   EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
   EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.start_called());
   EXPECT_FALSE(fake_service_manager_.set_auto_start_called());
 }
 
 TEST_F(SetupRunnerTest, LegacyMsiAutoStartRestoredOnRetryAfterInstallFailure) {
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
   fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   fake_service_manager_.set_start_succeeds(false);
@@ -622,6 +666,8 @@ TEST_F(SetupRunnerTest, LegacyMsiAutoStartRestoredOnRetryAfterInstallFailure) {
 }
 
 TEST_F(SetupRunnerTest, LegacyMsiSetAutoStartFailureDoesNotFailInstall) {
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
   fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   fake_service_manager_.set_set_auto_start_succeeds(false);
@@ -646,6 +692,10 @@ TEST_F(SetupRunnerTest, LegacyMsiSetAutoStartFailureDoesNotFailInstall) {
 }
 
 TEST_F(SetupRunnerTest, LegacyMsiMigrationRunsFullInstallEvenIfSessionActive) {
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
+  fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   base::win::ScopedHandle session_event(
       ::CreateEventW(nullptr, /*bManualReset=*/TRUE, /*bInitialState=*/TRUE,
                      config_.session_active_event_name.c_str()));
@@ -738,6 +788,8 @@ TEST_F(SetupRunnerTest, LegacyMsiUninstallFailureAbortsInstall) {
 
 TEST_F(SetupRunnerTest,
        LegacyMsiUninstallFailureAfterServiceRemovalPreservesMigration) {
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
   fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   fake_legacy_msi_delegate_.set_related_products(
@@ -765,6 +817,8 @@ TEST_F(SetupRunnerTest,
 
 TEST_F(SetupRunnerTest,
        LegacyMsiUninstallFailureWithServiceQueryErrorPreservesMigration) {
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
   fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   fake_legacy_msi_delegate_.set_related_products(
@@ -791,6 +845,8 @@ TEST_F(SetupRunnerTest,
 
 TEST_F(SetupRunnerTest,
        LegacyMsiRetryWithDemandStartClearsStalePendingAutoStartMarker) {
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
   fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   fake_legacy_msi_delegate_.set_related_products(
@@ -821,6 +877,8 @@ TEST_F(SetupRunnerTest,
 
 TEST_F(SetupRunnerTest,
        LegacyMsiUninstallFailureAfterProductUnregistrationPreservesMigration) {
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
   fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
   fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   fake_legacy_msi_delegate_.set_related_products(
@@ -850,6 +908,8 @@ TEST_F(SetupRunnerTest,
 }
 
 TEST_F(SetupRunnerTest, LegacyMsiWaitsForServiceDeletionAcrossMultiplePolls) {
+  fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   fake_legacy_msi_delegate_.set_related_products(
       std::vector<std::wstring>{kLegacyProductCode});
   fake_legacy_msi_delegate_.set_post_uninstall_poll_states({
@@ -857,6 +917,8 @@ TEST_F(SetupRunnerTest, LegacyMsiWaitsForServiceDeletionAcrossMultiplePolls) {
       ServiceStateQueryResult::kStopPending,
   });
   config_.legacy_service_deletion_poll_interval = base::TimeDelta();
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
 
   EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
   EXPECT_FALSE(fake_service_manager_.has_queued_states());
@@ -923,6 +985,10 @@ TEST_F(SetupRunnerTest, InstallFromInstallDirAliasReturnsInvalidArguments) {
 }
 
 TEST_F(SetupRunnerTest, InstallWhenHostIdleRunsFullInstallPipeline) {
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
+  fake_service_manager_.set_state(ServiceStateQueryResult::kRunning);
+  fake_service_manager_.set_auto_start(ServiceAutoStartQueryResult::kAutoStart);
   const base::FilePath legacy_file =
       config_.legacy_install_dir.Append(kHostBinaryName);
   ASSERT_TRUE(base::CreateDirectory(config_.legacy_install_dir));
@@ -945,9 +1011,31 @@ TEST_F(SetupRunnerTest, DefaultNoSwitchRunsInstallPipeline) {
 
   EXPECT_EQ(RunSetupWithConfig(cmd_line, config_), SetupExitCode::kSuccess);
   EXPECT_TRUE(fake_service_manager_.install_called());
-  EXPECT_TRUE(fake_service_manager_.start_called());
+  // Fresh install without host.json must not start the unconfigured service.
+  EXPECT_FALSE(fake_service_manager_.start_called());
   EXPECT_TRUE(base::PathExists(config_.install_dir.Append(kHostBinaryName)));
   EXPECT_TRUE(base::DirectoryExists(config_.host_config_path.DirName()));
+}
+
+TEST_F(SetupRunnerTest, UpdateDoesNotRestartDisabledHostWithExistingConfig) {
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
+  fake_service_manager_.set_state(ServiceStateQueryResult::kStopped);
+  fake_service_manager_.set_auto_start(
+      ServiceAutoStartQueryResult::kNotAutoStart);
+
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.start_called());
+}
+
+TEST_F(SetupRunnerTest, ReinstallDoesNotStartHostWithLeftoverConfig) {
+  ASSERT_NO_FATAL_FAILURE(
+      CreateTrustedHostConfigFile(config_.host_config_path));
+
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_TRUE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.start_called());
 }
 
 TEST_F(SetupRunnerTest, UpdateWhenSessionActiveRunsUpdatePendingPipeline) {
@@ -975,7 +1063,7 @@ TEST_F(SetupRunnerTest, UpdateWhenSessionActiveRunsUpdatePendingPipeline) {
 }
 
 TEST_F(SetupRunnerTest, InstallFailureRollsBackAndReturnsInstallFailed) {
-  fake_service_manager_.set_start_succeeds(false);
+  fake_service_manager_.set_install_succeeds(false);
 
   EXPECT_EQ(RunInstall(), SetupExitCode::kInstallFailed);
   EXPECT_TRUE(fake_service_manager_.uninstall_called());
@@ -1158,7 +1246,7 @@ TEST_F(SetupRunnerTest, MutexHeldDuringPipelineWithAdminOnlyDaclAndReleased) {
 
   // Verify mutex is also released on early-return failure paths.
   fake_service_manager_.set_on_install_callback({});
-  fake_service_manager_.set_start_succeeds(false);
+  fake_service_manager_.set_install_succeeds(false);
   EXPECT_EQ(RunInstall(), SetupExitCode::kInstallFailed);
 
   EXPECT_EQ(TryAcquireOnBackgroundThread(post_run_probe->mutex.get()),
