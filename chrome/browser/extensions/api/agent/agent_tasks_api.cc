@@ -14,6 +14,7 @@
 
 #include "base/check.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/map_util.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
@@ -25,6 +26,7 @@
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_navigation_review.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
 #include "chrome/browser/extensions/api/agent/agent_api_utils.h"
@@ -203,6 +205,20 @@ struct SplitTabPermissions {
   agents::Agent::Conversation::Permissions prompted;
 };
 
+// Returns whether `tab` may be granted at `require_write` without prompting.
+bool IsTabImplicitlyAllowed(
+    const Profile* profile,
+    agents::AgentService& service,
+    const ExtensionId& extension_id,
+    bool auto_approve,
+    const agents::Agent::Conversation::Permissions& existing,
+    tabs::TabHandle tab,
+    bool require_write) {
+  return auto_approve ||
+         agent_api_utils::IsTabAuthorizedWithoutPrompt(
+             profile, service, extension_id, existing, tab, require_write);
+}
+
 // Splits requested normal tabs into implicitly authorized vs. prompted tabs.
 // `allowed_origins` is handled separately because origins never trigger a
 // Chrome permission prompt in `chrome.agent.tasks`.
@@ -214,32 +230,23 @@ SplitTabPermissions SplitRequestedTabs(
     const agents::Agent::Conversation::Permissions& existing,
     const agents::Agent::Conversation::Permissions& requested) {
   SplitTabPermissions split;
-  if (auto_approve) {
-    split.implicit.allowed_write_tabs = requested.allowed_write_tabs;
-    for (tabs::TabHandle handle : requested.allowed_read_tabs) {
-      if (!requested.allowed_write_tabs.contains(handle)) {
-        split.implicit.allowed_read_tabs.insert(handle);
-      }
-    }
-    return split;
-  }
   for (tabs::TabHandle handle : requested.allowed_write_tabs) {
-    const bool skip_prompt = agent_api_utils::IsTabAuthorizedWithoutPrompt(
-        profile, service, extension_id, existing, handle,
-        /*require_write=*/true);
-    auto& target = skip_prompt ? split.implicit.allowed_write_tabs
-                               : split.prompted.allowed_write_tabs;
+    auto& target = IsTabImplicitlyAllowed(profile, service, extension_id,
+                                          auto_approve, existing, handle,
+                                          /*require_write=*/true)
+                       ? split.implicit.allowed_write_tabs
+                       : split.prompted.allowed_write_tabs;
     target.insert(handle);
   }
   for (tabs::TabHandle handle : requested.allowed_read_tabs) {
     if (requested.allowed_write_tabs.contains(handle)) {
       continue;
     }
-    const bool skip_prompt = agent_api_utils::IsTabAuthorizedWithoutPrompt(
-        profile, service, extension_id, existing, handle,
-        /*require_write=*/false);
-    auto& target = skip_prompt ? split.implicit.allowed_read_tabs
-                               : split.prompted.allowed_read_tabs;
+    auto& target = IsTabImplicitlyAllowed(profile, service, extension_id,
+                                          auto_approve, existing, handle,
+                                          /*require_write=*/false)
+                       ? split.implicit.allowed_read_tabs
+                       : split.prompted.allowed_read_tabs;
     target.insert(handle);
   }
   return split;
@@ -273,6 +280,25 @@ void AddRequestedOrigins(agents::AgentService& service,
   }
 }
 
+// Eliminates redundant same-level removals when an entry appears in both
+// `remove_perms` and `add_perms` so already-held tabs are not unnecessarily
+// re-prompted and `kUser` origins are not downgraded to `kAgent`.
+// Cross-level write->read downgrades (`remove.write` + `add.read`) are
+// preserved so `remove` drops write while `add` grants read without prompting.
+void NormalizeDeltaOverlap(
+    agents::Agent::Conversation::Permissions& remove_perms,
+    const agents::Agent::Conversation::Permissions& add_perms) {
+  for (tabs::TabHandle tab : add_perms.allowed_write_tabs) {
+    remove_perms.allowed_write_tabs.erase(tab);
+  }
+  for (tabs::TabHandle tab : add_perms.allowed_read_tabs) {
+    remove_perms.allowed_read_tabs.erase(tab);
+  }
+  for (const url::Origin& origin : add_perms.allowed_origins) {
+    remove_perms.allowed_origins.erase(origin);
+  }
+}
+
 void RefreshCommittedPersistedTabPermissions(
     agents::AgentService& service,
     const ExtensionId& extension_id,
@@ -285,6 +311,96 @@ void RefreshCommittedPersistedTabPermissions(
     service.HasPersistedTabPermission(extension_id, tab,
                                       /*require_write=*/false,
                                       /*refresh_ttl=*/true);
+  }
+}
+
+// Returns whether `origin` is already held on `existing` by a non-agent source
+// (user, Chrome, or enterprise policy).
+bool IsOriginTrustedInTask(
+    const agents::Agent::Conversation::Permissions& existing,
+    const url::Origin& origin) {
+  if (!existing.allowed_origins.contains(origin)) {
+    return false;
+  }
+  const agents::OriginPermissionSource* tracked =
+      base::FindOrNull(existing.allowed_origin_sources, origin);
+  return !tracked || *tracked != agents::OriginPermissionSource::kAgent;
+}
+
+// Applies removals, live-validated origins, live-validated implicit tabs, and
+// optional user-approved tabs onto `live_permissions`, recording the
+// actually-applied implicit tabs in `applied_implicit` for persisted-TTL
+// refresh.
+void ApplyPermissionsDelta(
+    const Profile* profile,
+    agents::AgentService& service,
+    const ExtensionId& extension_id,
+    const agents::Agent::Conversation::Permissions& remove_perms,
+    const base::flat_set<url::Origin>& requested_origins,
+    const agents::Agent::Conversation::Permissions& implicit_add,
+    const agents::Agent::Conversation::Permissions* user_approved,
+    agents::Agent::Conversation::Permissions& live_permissions,
+    agents::Agent::Conversation::Permissions& applied_implicit) {
+  const bool auto_approve = service.GetAutoApprovePermissions();
+  // Re-validate implicit tabs against `live_permissions` BEFORE applying
+  // `remove_perms` so a live write->read downgrade remains authorized without
+  // re-prompting, while tabs revoked concurrently while a dialog was open are
+  // not resurrected.
+  for (tabs::TabHandle tab : implicit_add.allowed_write_tabs) {
+    if (tab.Get() && IsTabImplicitlyAllowed(profile, service, extension_id,
+                                            auto_approve, live_permissions, tab,
+                                            /*require_write=*/true)) {
+      applied_implicit.allowed_write_tabs.insert(tab);
+    }
+  }
+  for (tabs::TabHandle tab : implicit_add.allowed_read_tabs) {
+    if (tab.Get() && IsTabImplicitlyAllowed(profile, service, extension_id,
+                                            auto_approve, live_permissions, tab,
+                                            /*require_write=*/false)) {
+      applied_implicit.allowed_read_tabs.insert(tab);
+    }
+  }
+
+  for (tabs::TabHandle tab : remove_perms.allowed_read_tabs) {
+    live_permissions.allowed_read_tabs.erase(tab);
+  }
+  // TODO(crbug.com/593046030): Removing a user-paused write tab drops the pause
+  // in `AgentService::PrunePausedActuationTabs()`, while the persisted tab
+  // grant still allows a subsequent `add` to re-add it without prompting. Keep
+  // the pause or revoke the persisted grant so an agent cannot clear a pause.
+  for (tabs::TabHandle tab : remove_perms.allowed_write_tabs) {
+    live_permissions.allowed_write_tabs.erase(tab);
+  }
+  for (const url::Origin& origin : remove_perms.allowed_origins) {
+    live_permissions.allowed_origins.erase(origin);
+    live_permissions.allowed_origin_sources.erase(origin);
+  }
+
+  AddRequestedOrigins(service, extension_id, requested_origins,
+                      live_permissions);
+
+  for (tabs::TabHandle tab : applied_implicit.allowed_write_tabs) {
+    live_permissions.allowed_write_tabs.insert(tab);
+    live_permissions.allowed_read_tabs.erase(tab);
+  }
+  for (tabs::TabHandle tab : applied_implicit.allowed_read_tabs) {
+    if (!live_permissions.allowed_write_tabs.contains(tab)) {
+      live_permissions.allowed_read_tabs.insert(tab);
+    }
+  }
+
+  if (user_approved) {
+    for (tabs::TabHandle tab : user_approved->allowed_write_tabs) {
+      if (tab.Get()) {
+        live_permissions.allowed_write_tabs.insert(tab);
+        live_permissions.allowed_read_tabs.erase(tab);
+      }
+    }
+    for (tabs::TabHandle tab : user_approved->allowed_read_tabs) {
+      if (tab.Get() && !live_permissions.allowed_write_tabs.contains(tab)) {
+        live_permissions.allowed_read_tabs.insert(tab);
+      }
+    }
   }
 }
 
@@ -315,6 +431,37 @@ api::agent_tasks::TaskPermissionsResult BuildPermissionsResult(
   result.not_granted =
       ToApiTaskPermissions(withheld_read, withheld_write, withheld_origins);
   return result;
+}
+
+base::expected<api::agent_tasks::TaskPermissionsResult, std::string>
+CommitPermissionsDelta(
+    const Profile* profile,
+    agents::AgentService& service,
+    const ExtensionId& extension_id,
+    const std::string& task_id,
+    const agents::Agent::Conversation::Permissions& remove_perms,
+    const agents::Agent::Conversation::Permissions& requested_add,
+    const agents::Agent::Conversation::Permissions& implicit_add,
+    const agents::Agent::Conversation::Permissions* user_approved,
+    agents::Agent::Conversation::Permissions live_permissions) {
+  agents::Agent::Conversation::Permissions applied_implicit;
+  ApplyPermissionsDelta(profile, service, extension_id, remove_perms,
+                        requested_add.allowed_origins, implicit_add,
+                        user_approved, live_permissions, applied_implicit);
+  if (!service.UpdateTaskPermissions(extension_id, task_id,
+                                     std::move(live_permissions))) {
+    return base::unexpected(
+        ErrorUtils::FormatErrorMessage(kNoActiveTaskError, task_id));
+  }
+  if (user_approved) {
+    service.RecordGrantedPermissions(extension_id, *user_approved);
+  }
+  RefreshCommittedPersistedTabPermissions(service, extension_id,
+                                          applied_implicit);
+  std::optional<agents::TaskPermissionsSnapshot> snapshot =
+      service.GetTaskPermissionsSnapshot(extension_id, task_id);
+  return BuildPermissionsResult(
+      snapshot.value_or(agents::TaskPermissionsSnapshot()), requested_add);
 }
 
 }  // namespace
@@ -458,45 +605,14 @@ void AgentTasksStartTaskFunction::OnPermissionDecision(
   agents::Agent::Conversation::Task task;
   task.title = std::move(title);
   task.description = std::move(description);
-  AddRequestedOrigins(*context->service, extension_id(),
-                      requested.allowed_origins, task.permissions);
-
   agents::Agent::Conversation::Permissions user_granted;
   user_granted.allowed_write_tabs = decision_result.allowed_write_tabs;
   user_granted.allowed_read_tabs = decision_result.allowed_read_tabs;
-
-  for (tabs::TabHandle tab : decision_result.allowed_write_tabs) {
-    if (tab.Get()) {
-      task.permissions.allowed_write_tabs.insert(tab);
-    }
-  }
-  const bool auto_approve = context->service->GetAutoApprovePermissions();
   agents::Agent::Conversation::Permissions applied_implicit;
-  for (tabs::TabHandle tab : implicit_permissions.allowed_write_tabs) {
-    if (tab.Get() &&
-        (auto_approve || agent_api_utils::IsTabAuthorizedWithoutPrompt(
-                             profile, *context->service, extension_id(),
-                             agents::Agent::Conversation::Permissions(), tab,
-                             /*require_write=*/true))) {
-      task.permissions.allowed_write_tabs.insert(tab);
-      applied_implicit.allowed_write_tabs.insert(tab);
-    }
-  }
-  for (tabs::TabHandle tab : decision_result.allowed_read_tabs) {
-    if (tab.Get() && !task.permissions.allowed_write_tabs.contains(tab)) {
-      task.permissions.allowed_read_tabs.insert(tab);
-    }
-  }
-  for (tabs::TabHandle tab : implicit_permissions.allowed_read_tabs) {
-    if (tab.Get() && !task.permissions.allowed_write_tabs.contains(tab) &&
-        (auto_approve || agent_api_utils::IsTabAuthorizedWithoutPrompt(
-                             profile, *context->service, extension_id(),
-                             agents::Agent::Conversation::Permissions(), tab,
-                             /*require_write=*/false))) {
-      task.permissions.allowed_read_tabs.insert(tab);
-      applied_implicit.allowed_read_tabs.insert(tab);
-    }
-  }
+  ApplyPermissionsDelta(profile, *context->service, extension_id(),
+                        /*remove_perms=*/{}, requested.allowed_origins,
+                        implicit_permissions, &user_granted, task.permissions,
+                        applied_implicit);
 
   if (!context->service->StartStandaloneTask(extension_id(), context->task_id,
                                              std::move(task))) {
@@ -531,11 +647,136 @@ AgentTasksSetTaskPermissionsFunction::AgentTasksSetTaskPermissionsFunction() =
 AgentTasksSetTaskPermissionsFunction::~AgentTasksSetTaskPermissionsFunction() =
     default;
 
+bool AgentTasksSetTaskPermissionsFunction::ShouldKeepWorkerAliveIndefinitely() {
+  return true;
+}
+
 ExtensionFunction::ResponseAction AgentTasksSetTaskPermissionsFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
   std::optional<api::agent_tasks::SetTaskPermissions::Params> params =
       api::agent_tasks::SetTaskPermissions::Params::Create(args());
   EXTENSION_FUNCTION_VALIDATE(params);
-  return RespondNow(Error(kNotImplementedError));
+
+  ASSIGN_OR_RETURN(
+      TaskCallContext context,
+      ResolveTaskCallContext(browser_context(), extension_id(),
+                             params->task_id),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  const agents::Agent::Conversation* conversation =
+      agent_api_utils::FindConversation(*context.agent, context.task_id);
+  if (!conversation || !conversation->active_task.has_value()) {
+    return RespondNow(Error(kNoActiveTaskError, context.task_id));
+  }
+
+  agents::Agent::Conversation::Permissions remove_perms;
+  if (params->delta.remove) {
+    ASSIGN_OR_RETURN(
+        remove_perms,
+        ParseTaskPermissions(*params->delta.remove, browser_context(),
+                             extension(), /*ignore_missing_tabs=*/true),
+        [&](std::string error) { return RespondNow(Error(std::move(error))); });
+  }
+  agents::Agent::Conversation::Permissions add_perms;
+  if (params->delta.add) {
+    ASSIGN_OR_RETURN(
+        add_perms,
+        ParseTaskPermissions(*params->delta.add, browser_context(), extension(),
+                             /*ignore_missing_tabs=*/false),
+        [&](std::string error) { return RespondNow(Error(std::move(error))); });
+  }
+  NormalizeDeltaOverlap(remove_perms, add_perms);
+
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  const agents::Agent::Conversation::Permissions& existing =
+      conversation->active_task->permissions;
+  SplitTabPermissions split = SplitRequestedTabs(
+      profile, *context.service, extension_id(),
+      context.service->GetAutoApprovePermissions(), existing, add_perms);
+
+  if (split.prompted.allowed_read_tabs.empty() &&
+      split.prompted.allowed_write_tabs.empty()) {
+    ASSIGN_OR_RETURN(
+        api::agent_tasks::TaskPermissionsResult result,
+        CommitPermissionsDelta(profile, *context.service, extension_id(),
+                               context.task_id, remove_perms, add_perms,
+                               split.implicit, /*user_approved=*/nullptr,
+                               existing),
+        [&](std::string error) { return RespondNow(Error(std::move(error))); });
+    return RespondNow(ArgumentList(
+        api::agent_tasks::SetTaskPermissions::Results::Create(result)));
+  }
+
+  agents::AgentTaskPermissionRequest request =
+      agent_api_utils::BuildPermissionRequest(
+          *context.agent, conversation->active_task->title,
+          conversation->active_task->description, split.prompted);
+  if (!agent_api_utils::RequestTaskPermission(
+          profile, std::move(request),
+          base::BindOnce(
+              &AgentTasksSetTaskPermissionsFunction::OnPermissionDecision, this,
+              context.task_id, remove_perms, add_perms, split.implicit))) {
+    // When the prompt cannot be shown, apply the rest of the delta (removals,
+    // non-disallowed origins, and implicit tabs) and withhold the prompted
+    // tabs in `notGranted`, matching `OnPermissionDecision()` on denial.
+    ASSIGN_OR_RETURN(
+        api::agent_tasks::TaskPermissionsResult result,
+        CommitPermissionsDelta(profile, *context.service, extension_id(),
+                               context.task_id, remove_perms, add_perms,
+                               split.implicit, /*user_approved=*/nullptr,
+                               existing),
+        [&](std::string error) { return RespondNow(Error(std::move(error))); });
+    return RespondNow(ArgumentList(
+        api::agent_tasks::SetTaskPermissions::Results::Create(result)));
+  }
+  return RespondLater();
+}
+
+void AgentTasksSetTaskPermissionsFunction::OnPermissionDecision(
+    std::string task_id,
+    agents::Agent::Conversation::Permissions remove_perms,
+    agents::Agent::Conversation::Permissions requested_add,
+    agents::Agent::Conversation::Permissions implicit_add,
+    agents::AgentTaskPermissionResult decision_result) {
+  base::expected<TaskCallContext, std::string> context =
+      ResolveTaskCallContext(browser_context(), extension_id(), task_id);
+  if (!context.has_value()) {
+    Respond(Error(std::move(context.error())));
+    return;
+  }
+  const agents::Agent::Conversation* conversation =
+      agent_api_utils::FindConversation(*context->agent, context->task_id);
+  if (!conversation || !conversation->active_task.has_value()) {
+    Respond(Error(kNoActiveTaskError, context->task_id));
+    return;
+  }
+
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  agents::Agent::Conversation::Permissions user_granted;
+  const agents::Agent::Conversation::Permissions* user_approved = nullptr;
+  // On user denial/cancel, withhold the prompted tabs while still applying
+  // removals, non-disallowed origins, and live implicit tabs.
+  if (decision_result.decision ==
+      agents::AgentTaskPermissionDecision::kAllowed) {
+    user_granted.allowed_write_tabs = decision_result.allowed_write_tabs;
+    user_granted.allowed_read_tabs = decision_result.allowed_read_tabs;
+    user_approved = &user_granted;
+  }
+
+  // Re-read live permissions so concurrent changes while the dialog was open
+  // (e.g. user revocations, closed tabs, self-critic origin grants, or another
+  // setTaskPermissions call) are never clobbered.
+  base::expected<api::agent_tasks::TaskPermissionsResult, std::string> result =
+      CommitPermissionsDelta(profile, *context->service, extension_id(),
+                             context->task_id, remove_perms, requested_add,
+                             implicit_add, user_approved,
+                             conversation->active_task->permissions);
+  if (!result.has_value()) {
+    Respond(Error(std::move(result.error())));
+    return;
+  }
+  Respond(ArgumentList(
+      api::agent_tasks::SetTaskPermissions::Results::Create(*result)));
 }
 
 AgentTasksQueryTaskPermissionsFunction::
@@ -545,10 +786,108 @@ AgentTasksQueryTaskPermissionsFunction::
 
 ExtensionFunction::ResponseAction
 AgentTasksQueryTaskPermissionsFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
   std::optional<api::agent_tasks::QueryTaskPermissions::Params> params =
       api::agent_tasks::QueryTaskPermissions::Params::Create(args());
   EXTENSION_FUNCTION_VALIDATE(params);
-  return RespondNow(Error(kNotImplementedError));
+
+  ASSIGN_OR_RETURN(
+      TaskCallContext context,
+      ResolveTaskCallContext(browser_context(), extension_id(),
+                             params->task_id),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  if (params->permissions.allowed_read_tabs &&
+      params->permissions.allowed_read_tabs->size() > kMaxTaskTabs) {
+    return RespondNow(
+        Error(kTooManyReadTabsError, base::NumberToString(kMaxTaskTabs)));
+  }
+  if (params->permissions.allowed_write_tabs &&
+      params->permissions.allowed_write_tabs->size() > kMaxTaskTabs) {
+    return RespondNow(
+        Error(kTooManyWriteTabsError, base::NumberToString(kMaxTaskTabs)));
+  }
+  if (params->permissions.allowed_origins &&
+      params->permissions.allowed_origins->size() > kMaxTaskOrigins) {
+    return RespondNow(
+        Error(kTooManyOriginsError, base::NumberToString(kMaxTaskOrigins)));
+  }
+
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  const bool auto_approve = context.service->GetAutoApprovePermissions();
+  const agents::Agent::Conversation::Permissions empty_existing;
+  const agents::Agent::Conversation* conversation =
+      agent_api_utils::FindConversation(*context.agent, context.task_id);
+  const agents::Agent::Conversation::Permissions& existing =
+      (conversation && conversation->active_task.has_value())
+          ? conversation->active_task->permissions
+          : empty_existing;
+
+  api::agent_tasks::QueryTaskPermissionsResult result;
+  auto query_tab = [&](int tab_id, bool require_write) {
+    api::agent_tasks::TabPermissionStatus status;
+    status.tab_id = tab_id;
+    base::expected<tabs::TabHandle, std::string> handle =
+        agent_api_utils::ResolveTabHandle(tab_id, browser_context(),
+                                          extension());
+    if (!handle.has_value()) {
+      status.state = api::agent_tasks::PermissionQueryState::kBlocked;
+      return status;
+    }
+    const bool granted =
+        IsTabImplicitlyAllowed(profile, *context.service, extension_id(),
+                               auto_approve, existing, *handle, require_write);
+    status.state =
+        granted ? api::agent_tasks::PermissionQueryState::kGranted
+                : api::agent_tasks::PermissionQueryState::kNeedsChromeGrant;
+    return status;
+  };
+
+  if (params->permissions.allowed_read_tabs) {
+    result.read_tabs.reserve(params->permissions.allowed_read_tabs->size());
+    for (int tab_id : *params->permissions.allowed_read_tabs) {
+      result.read_tabs.push_back(query_tab(tab_id, /*require_write=*/false));
+    }
+  }
+  if (params->permissions.allowed_write_tabs) {
+    result.write_tabs.reserve(params->permissions.allowed_write_tabs->size());
+    for (int tab_id : *params->permissions.allowed_write_tabs) {
+      result.write_tabs.push_back(query_tab(tab_id, /*require_write=*/true));
+    }
+  }
+  if (params->permissions.allowed_origins) {
+    result.origins.reserve(params->permissions.allowed_origins->size());
+    for (const std::string& raw_origin : *params->permissions.allowed_origins) {
+      api::agent_tasks::OriginPermissionStatus status;
+      status.origin = raw_origin;
+      base::expected<url::Origin, std::string> origin =
+          agent_api_utils::ParseOrigin(raw_origin);
+      if (!origin.has_value()) {
+        status.state = api::agent_tasks::PermissionQueryState::kBlocked;
+      } else if (!auto_approve && context.service->IsOriginDisallowedForAgent(
+                                      extension_id(), *origin)) {
+        status.state = api::agent_tasks::PermissionQueryState::kBlocked;
+      } else if (auto_approve ||
+                 context.service->IsOriginAllowedByEnterprisePolicy(*origin) ||
+                 (profile && profile->GetPrefs() &&
+                  agents::prefs::IsOriginAlwaysAllowed(profile->GetPrefs(),
+                                                       *origin)) ||
+                 context.service->HasPersistedOriginPermission(extension_id(),
+                                                               *origin) ||
+                 IsOriginTrustedInTask(existing, *origin)) {
+        status.state = api::agent_tasks::PermissionQueryState::kGranted;
+      } else {
+        // Valid, non-disallowed origin without user/enterprise approval yet;
+        // requesting it records an agent fast-path entry while reporting it in
+        // `notGranted.allowedOrigins` until trusted by user/enterprise policy.
+        status.state =
+            api::agent_tasks::PermissionQueryState::kNeedsChromeGrant;
+      }
+      result.origins.push_back(std::move(status));
+    }
+  }
+  return RespondNow(ArgumentList(
+      api::agent_tasks::QueryTaskPermissions::Results::Create(result)));
 }
 
 AgentTasksGetTaskPermissionsFunction::AgentTasksGetTaskPermissionsFunction() =

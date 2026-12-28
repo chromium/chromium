@@ -16,7 +16,7 @@ namespace extensions {
 
 // PROTOTYPE ONLY -- SECURITY REVIEW REQUIRED BEFORE ANY FEATURE FLAG FLIP:
 // `AgentTasksGetTaskPermissionsFunction`, `AgentTasksGetTasksFunction`, and
-// `AgentTasksRespondToNavigationReviewFunction` (along with origin-provenance
+// `AgentTasksRespondToNavigationReviewFunction` (along with granted-origin
 // results in `AgentTasksStartTaskFunction` and
 // `AgentTasksSetTaskPermissionsFunction`) exist strictly for prototyping and
 // exploring the trust boundary across user, enterprise policy, Chrome, and
@@ -59,7 +59,15 @@ class AgentTasksSetTaskPermissionsFunction : public ExtensionFunction {
 
  private:
   ~AgentTasksSetTaskPermissionsFunction() override;
+  bool ShouldKeepWorkerAliveIndefinitely() override;
   ResponseAction Run() override;
+
+  void OnPermissionDecision(
+      std::string task_id,
+      agents::Agent::Conversation::Permissions remove_perms,
+      agents::Agent::Conversation::Permissions requested_add,
+      agents::Agent::Conversation::Permissions implicit_add,
+      agents::AgentTaskPermissionResult result);
 };
 
 // Implements `chrome.agent.tasks.queryTaskPermissions()`.

@@ -1718,5 +1718,259 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
   EXPECT_EQ(4, prompts);
 }
 
+// Verifies `chrome.agent.tasks.startTask()` and `setTaskPermissions()`
+// permission dialog flows: `startTask()` denial creates no active task,
+// `setTaskPermissions()` denial withholds only the declined prompted tabs while
+// still applying removals and non-prompted deltas, concurrent revocations /
+// self-critic origin grants while a dialog is open are preserved (no
+// stale-snapshot clobber), partial approval reports unchecked tabs in
+// `notGranted`, and same-item add/remove + write->read downgrades skip
+// re-prompting.
+IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
+                       AgentTasksDialogFlowDenyPartialAndConcurrentChanges) {
+  const extensions::Extension* agent = LoadAgent();
+  ASSERT_TRUE(agent);
+  const GURL url_a = embedded_test_server()->GetURL("a.test", "/title1.html");
+  const GURL url_b = embedded_test_server()->GetURL("b.test", "/title1.html");
+  const GURL url_c = embedded_test_server()->GetURL("c.test", "/title1.html");
+
+  tabs::TabInterface* tab1 =
+      tabs::TabInterface::GetFromContents(GetActiveWebContents());
+  ASSERT_TRUE(content::NavigateToURL(tab1->GetContents(), url_a));
+  tabs::TabInterface* tab2 = OpenTab(url_b);
+  tabs::TabInterface* tab3 = OpenTab(url_c);
+  ASSERT_TRUE(tab2);
+  ASSERT_TRUE(tab3);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+
+  auto call_tasks_json = [&](const std::string& method,
+                             const std::string& args_js) -> base::Value {
+    return ExecuteScriptInBackgroundPage(
+        agent->id(), base::StringPrintf(
+                         "(async () => {"
+                         "  try {"
+                         "    const res = await chrome.agent.tasks.%s(%s);"
+                         "    chrome.test.sendScriptResult(res ?? 'ok');"
+                         "  } catch (e) {"
+                         "    chrome.test.sendScriptResult('ERR:' + e.message);"
+                         "  }"
+                         "})();",
+                         method.c_str(), args_js.c_str()));
+  };
+
+  // 1) User denying startTask returns status "denied_by_user" and creates no
+  // active task.
+  {
+    int prompts = 0;
+    auto deny = DenyPrompts(&prompts);
+    base::Value res = call_tasks_json(
+        "startTask",
+        base::StringPrintf(
+            "'v4-t1', {title: 'Work', permissions: {allowedWriteTabs: [%d], "
+            "allowedOrigins: ['https://orig-a.example']}}",
+            TabId(tab1)));
+    ASSERT_TRUE(res.is_dict()) << res;
+    EXPECT_EQ("denied_by_user", *res.GetDict().FindString("status"));
+    EXPECT_EQ(1, prompts);
+    EXPECT_TRUE(service->GetActiveTasks(agent->id()).empty());
+  }
+
+  // 2) Approving startTask grants tab1 and orig-a.
+  {
+    auto allow = SetPermissionPromptCallbackForTesting(
+        base::BindLambdaForTesting([&](AgentTaskPermissionRequest request,
+                                       AgentTaskPermissionCallback callback) {
+          AgentTaskPermissionResult result;
+          result.decision = AgentTaskPermissionDecision::kAllowed;
+          result.allowed_write_tabs.insert(tab1->GetHandle());
+          std::move(callback).Run(std::move(result));
+        }));
+    base::Value res = call_tasks_json(
+        "startTask",
+        base::StringPrintf(
+            "'v4-t1', {title: 'Work', permissions: {allowedWriteTabs: [%d], "
+            "allowedOrigins: ['https://orig-a.example']}}",
+            TabId(tab1)));
+    ASSERT_TRUE(res.is_dict()) << res;
+    EXPECT_EQ("started", *res.GetDict().FindString("status"));
+  }
+
+  // 3) User denying setTaskPermissions withholds only the declined prompted tab
+  // while still applying removals and non-prompted origins.
+  {
+    int prompts = 0;
+    auto deny = DenyPrompts(&prompts);
+    base::Value res = call_tasks_json(
+        "setTaskPermissions",
+        base::StringPrintf("'v4-t1', {remove: {allowedWriteTabs: [%d]}, "
+                           "add: {allowedWriteTabs: [%d], "
+                           "allowedOrigins: ['https://orig-b.example']}}",
+                           TabId(tab1), TabId(tab2)));
+    ASSERT_TRUE(res.is_dict()) << res;
+    EXPECT_EQ(1, prompts);
+    const base::ListValue* not_granted_write =
+        res.GetDict().FindListByDottedPath("notGranted.allowedWriteTabs");
+    ASSERT_TRUE(not_granted_write);
+    ASSERT_EQ(1u, not_granted_write->size());
+    EXPECT_EQ(TabId(tab2), (*not_granted_write)[0].GetInt());
+    auto snap = service->GetTaskPermissionsSnapshot(agent->id(), "v4-t1");
+    ASSERT_TRUE(snap.has_value());
+    EXPECT_THAT(snap->allowed_write_tabs, IsEmpty());
+    // Neither origin has user/enterprise trust yet, so the v4 snapshot omits
+    // them while `GetTaskAllowedOrigins()` confirms `orig-b` was still added as
+    // a `kAgent` fast-path entry.
+    EXPECT_THAT(snap->allowed_origins, IsEmpty());
+    auto all_origins = service->GetTaskAllowedOrigins(agent->id(), "v4-t1");
+    ASSERT_TRUE(all_origins.has_value());
+    EXPECT_THAT(
+        *all_origins,
+        testing::UnorderedElementsAre(
+            testing::Field(&AllowedOriginEntry::origin,
+                           url::Origin::Create(GURL("https://orig-a.example"))),
+            testing::Field(
+                &AllowedOriginEntry::origin,
+                url::Origin::Create(GURL("https://orig-b.example")))));
+
+    // Restore tab1 and orig-a.example (tab1's persisted grant from step 2
+    // remains) so step 4 can test concurrent revocation while prompting for
+    // tab2 and tab3.
+    Agent::Conversation::Permissions restored;
+    restored.allowed_write_tabs.insert(tab1->GetHandle());
+    restored.allowed_origins.insert(
+        url::Origin::Create(GURL("https://orig-a.example")));
+    ASSERT_TRUE(service->UpdateTaskPermissions(agent->id(), "v4-t1",
+                                               std::move(restored)));
+  }
+
+  // 4) Concurrent tab revocation and self-critic origin grant while the dialog
+  // is open are preserved on approval, and partial approval puts unchecked tab3
+  // in `notGranted`.
+  {
+    const url::Origin critic_origin =
+        url::Origin::Create(GURL("https://critic.example"));
+    auto concurrent_partial = SetPermissionPromptCallbackForTesting(
+        base::BindLambdaForTesting([&](AgentTaskPermissionRequest request,
+                                       AgentTaskPermissionCallback callback) {
+          // Simulate user revoking tab1 and self-critic granting critic.example
+          // while the dialog is open.
+          Agent::Conversation::Permissions revoked;
+          revoked.allowed_origins.insert(
+              url::Origin::Create(GURL("https://orig-a.example")));
+          ASSERT_TRUE(service->UpdateTaskPermissions(agent->id(), "v4-t1",
+                                                     std::move(revoked)));
+          service->RevokePersistedTabPermission(agent->id(), tab1->GetHandle());
+          ASSERT_TRUE(service->GrantTaskOriginPermission(
+              agent->id(), "v4-t1", critic_origin,
+              OriginPermissionSource::kAgent));
+
+          // Approve only tab2, leaving tab3 unchecked.
+          AgentTaskPermissionResult result;
+          result.decision = AgentTaskPermissionDecision::kAllowed;
+          result.allowed_write_tabs.insert(tab2->GetHandle());
+          std::move(callback).Run(std::move(result));
+        }));
+    base::Value res = call_tasks_json(
+        "setTaskPermissions",
+        base::StringPrintf("'v4-t1', {add: {allowedWriteTabs: [%d, %d, %d], "
+                           "allowedOrigins: ['https://orig-b.example']}}",
+                           TabId(tab1), TabId(tab2), TabId(tab3)));
+    ASSERT_TRUE(res.is_dict()) << res;
+    const base::ListValue* not_granted_write =
+        res.GetDict().FindListByDottedPath("notGranted.allowedWriteTabs");
+    ASSERT_TRUE(not_granted_write);
+    std::vector<int> not_granted_write_ids;
+    for (const base::Value& entry : *not_granted_write) {
+      ASSERT_TRUE(entry.is_int());
+      not_granted_write_ids.push_back(entry.GetInt());
+    }
+    EXPECT_THAT(not_granted_write_ids,
+                UnorderedElementsAre(TabId(tab1), TabId(tab3)));
+
+    auto snap = service->GetTaskPermissionsSnapshot(agent->id(), "v4-t1");
+    ASSERT_TRUE(snap.has_value());
+    // tab1 was NOT resurrected; tab2 was approved; tab3 stayed withheld.
+    EXPECT_THAT(snap->allowed_write_tabs, ElementsAre(tab2->GetHandle()));
+    // Only user-trusted `orig-a.example` appears in the v4 snapshot;
+    // `critic.example` and `orig-b.example` remain on the task as `kAgent`.
+    EXPECT_THAT(
+        snap->allowed_origins,
+        ElementsAre(url::Origin::Create(GURL("https://orig-a.example"))));
+    auto all_origins = service->GetTaskAllowedOrigins(agent->id(), "v4-t1");
+    ASSERT_TRUE(all_origins.has_value());
+    EXPECT_THAT(
+        *all_origins,
+        testing::UnorderedElementsAre(
+            testing::Field(&AllowedOriginEntry::origin,
+                           url::Origin::Create(GURL("https://critic.example"))),
+            testing::Field(&AllowedOriginEntry::origin,
+                           url::Origin::Create(GURL("https://orig-a.example"))),
+            testing::Field(
+                &AllowedOriginEntry::origin,
+                url::Origin::Create(GURL("https://orig-b.example")))));
+  }
+
+  // 5) Downgrading tab2 from write->read (after revoking its persisted grant
+  // so `ApplyPermissionsDelta()` must validate live permissions before applying
+  // removals) and listing both a `kUser` origin (`orig-a.example`) and a
+  // `kAgent` origin (`critic.example`) in both add and remove succeeds without
+  // prompting and preserves each origin's provenance.
+  {
+    service->RevokePersistedTabPermission(agent->id(), tab2->GetHandle());
+    int prompts = 0;
+    auto deny = DenyPrompts(&prompts);
+    base::Value res = call_tasks_json(
+        "setTaskPermissions",
+        base::StringPrintf("'v4-t1', {remove: {allowedWriteTabs: [%d], "
+                           "allowedOrigins: ['https://orig-a.example', "
+                           "'https://critic.example']}, "
+                           "add: {allowedReadTabs: [%d], "
+                           "allowedOrigins: ['https://orig-a.example', "
+                           "'https://critic.example']}}",
+                           TabId(tab2), TabId(tab2)));
+    ASSERT_TRUE(res.is_dict()) << res;
+    EXPECT_EQ(0, prompts);
+    auto snap = service->GetTaskPermissionsSnapshot(agent->id(), "v4-t1");
+    ASSERT_TRUE(snap.has_value());
+    EXPECT_THAT(snap->allowed_write_tabs, IsEmpty());
+    EXPECT_THAT(snap->allowed_read_tabs, ElementsAre(tab2->GetHandle()));
+    EXPECT_THAT(
+        snap->allowed_origins,
+        ElementsAre(url::Origin::Create(GURL("https://orig-a.example"))));
+    auto all_origins = service->GetTaskAllowedOrigins(agent->id(), "v4-t1");
+    ASSERT_TRUE(all_origins.has_value());
+    EXPECT_THAT(
+        *all_origins,
+        testing::IsSupersetOf({
+            testing::AllOf(testing::Field(&AllowedOriginEntry::origin,
+                                          url::Origin::Create(
+                                              GURL("https://orig-a.example"))),
+                           testing::Field(&AllowedOriginEntry::granted_by,
+                                          OriginPermissionSource::kUser)),
+            testing::AllOf(testing::Field(&AllowedOriginEntry::origin,
+                                          url::Origin::Create(
+                                              GURL("https://critic.example"))),
+                           testing::Field(&AllowedOriginEntry::granted_by,
+                                          OriginPermissionSource::kAgent)),
+        }));
+
+    // Same-level tab add/remove also skips re-prompting without a persisted
+    // grant.
+    base::Value same_tab_res = call_tasks_json(
+        "setTaskPermissions",
+        base::StringPrintf("'v4-t1', {remove: {allowedReadTabs: [%d]}, "
+                           "add: {allowedReadTabs: [%d]}}",
+                           TabId(tab2), TabId(tab2)));
+    ASSERT_TRUE(same_tab_res.is_dict()) << same_tab_res;
+    EXPECT_EQ(0, prompts);
+    snap = service->GetTaskPermissionsSnapshot(agent->id(), "v4-t1");
+    ASSERT_TRUE(snap.has_value());
+    EXPECT_THAT(snap->allowed_read_tabs, ElementsAre(tab2->GetHandle()));
+  }
+
+  EXPECT_EQ("ok", call_tasks_json("stopTask", "'v4-t1'"));
+}
+
 }  // namespace
 }  // namespace agents

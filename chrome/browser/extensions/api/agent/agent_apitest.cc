@@ -3431,14 +3431,10 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
   const int tab_id = ExtensionTabUtil::GetTabId(GetActiveWebContents());
   ASSERT_GT(tab_id, 0);
 
-  // Remaining stubs to be wired in follow-up CLs.
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "tasks.setTaskPermissions",
-                              "'t1', {}"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "tasks.queryTaskPermissions",
-                              "'t1', {}"));
-
+  // Preflight query works before startTask() and matches startTask()'s
+  // granted-origin model (enterprise/trusted origins -> "granted", unlisted
+  // non-disallowed origins -> "needs_chrome_grant", uppercase/default-port
+  // canonicalized; unknown tabs & disallowed origins -> "blocked").
   AgentService* service = AgentServiceFactory::GetForProfile(profile());
   ASSERT_NE(nullptr, service);
   service->SetEnterprisePolicyAllowedOriginsForTesting(
@@ -3449,12 +3445,41 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
   agents::prefs::AddAlwaysDisallowedOrigin(
       profile()->GetPrefs(),
       url::Origin::Create(GURL("https://blocked.example")));
+  base::Value preflight = CallAgentFunctionForResult(
+      extension->id(), "tasks.queryTaskPermissions",
+      base::StringPrintf(
+          "'t1', {allowedReadTabs: [%d, 999999], allowedWriteTabs: [%d], "
+          "allowedOrigins: ['https://Allowed.Example:443', "
+          "'https://corp.example', 'https://blocked.example']}",
+          tab_id, tab_id));
+  ASSERT_TRUE(preflight.is_dict()) << preflight;
   auto expect_string = [](const base::DictValue& dict, std::string_view key,
                           std::string_view expected) {
     const std::string* value = dict.FindString(key);
     ASSERT_NE(nullptr, value) << "missing key " << key;
     EXPECT_EQ(expected, *value);
   };
+  const base::ListValue* read_tabs = preflight.GetDict().FindList("readTabs");
+  ASSERT_TRUE(read_tabs);
+  ASSERT_EQ(2u, read_tabs->size());
+  ASSERT_TRUE((*read_tabs)[0].is_dict());
+  ASSERT_TRUE((*read_tabs)[1].is_dict());
+  ASSERT_NO_FATAL_FAILURE(
+      expect_string((*read_tabs)[0].GetDict(), "state", "needs_chrome_grant"));
+  ASSERT_NO_FATAL_FAILURE(
+      expect_string((*read_tabs)[1].GetDict(), "state", "blocked"));
+  const base::ListValue* origins = preflight.GetDict().FindList("origins");
+  ASSERT_TRUE(origins);
+  ASSERT_EQ(3u, origins->size());
+  ASSERT_TRUE((*origins)[0].is_dict());
+  ASSERT_TRUE((*origins)[1].is_dict());
+  ASSERT_TRUE((*origins)[2].is_dict());
+  ASSERT_NO_FATAL_FAILURE(
+      expect_string((*origins)[0].GetDict(), "state", "needs_chrome_grant"));
+  ASSERT_NO_FATAL_FAILURE(
+      expect_string((*origins)[1].GetDict(), "state", "granted"));
+  ASSERT_NO_FATAL_FAILURE(
+      expect_string((*origins)[2].GetDict(), "state", "blocked"));
 
   // With auto-approve still OFF, an allowedOrigins-only startTask() succeeds
   // without prompting, omits unrequested allowlisted origins and agent-only
@@ -3550,6 +3575,23 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
   ASSERT_TRUE(live_write);
   ASSERT_EQ(1u, live_write->size());
   EXPECT_EQ(tab_id, (*live_write)[0].GetInt());
+
+  // setTaskPermissions() applies additive/subtractive deltas (removing
+  // `allowed.example`, adding `extra.example`, and preserving `keep.example`
+  // which appears in both add and remove).
+  base::Value updated = CallAgentFunctionForResult(
+      extension->id(), "tasks.setTaskPermissions",
+      "'t1', {add: {allowedOrigins: ['https://extra.example', "
+      "'https://keep.example']}, "
+      "remove: {allowedOrigins: ['https://allowed.example', "
+      "'https://keep.example']}}");
+  ASSERT_TRUE(updated.is_dict()) << updated;
+  const base::ListValue* updated_origins =
+      updated.GetDict().FindListByDottedPath("granted.allowedOrigins");
+  ASSERT_TRUE(updated_origins);
+  ASSERT_EQ(2u, updated_origins->size());
+  EXPECT_EQ("https://extra.example", (*updated_origins)[0].GetString());
+  EXPECT_EQ("https://keep.example", (*updated_origins)[1].GetString());
 
   // setTabInputLocked() toggles scrim lock on the writeable tab.
   EXPECT_EQ("ok",
