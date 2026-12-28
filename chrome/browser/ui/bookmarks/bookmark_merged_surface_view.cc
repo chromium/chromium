@@ -15,6 +15,7 @@
 #include "components/bookmarks/browser/scoped_group_bookmark_actions.h"
 #include "components/bookmarks/managed/managed_bookmark_service.h"
 #include "components/browser_apis/bookmarks/bookmark_event_translator.h"
+#include "components/browser_apis/bookmarks/bookmarks_api.mojom.h"
 #include "components/browser_apis/bookmarks/bookmarks_view_observer.h"
 #include "url/gurl.h"
 

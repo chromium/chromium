@@ -7,7 +7,7 @@
 
 #include "chrome/browser/bookmarks/bookmark_node_types.h"
 #include "components/browser_apis/bookmarks/bookmarks_api.mojom-forward.h"
-#include "components/browser_apis/ui_controllers/bookmark_bar/bookmark_bar_api.mojom.h"
+#include "components/browser_apis/ui_controllers/bookmark_bar/bookmark_bar_api.mojom-forward.h"
 
 // Converts chrome's bookmark node IDs to the bookmark bar UI controller's.
 bookmark_bar_api::mojom::NodeIdPtr ToMojoNodeId(

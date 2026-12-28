@@ -4,11 +4,15 @@
 
 #include "chrome/browser/ui/bookmarks/bookmark_stats.h"
 
+#include <ostream>
+
+#include "base/check.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/user_metrics.h"
+#include "base/metrics/user_metrics_action.h"
+#include "base/not_fatal_until.h"
 #include "base/notreached.h"
 #include "chrome/browser/profiles/profile.h"
-#include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node_data.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
 #include "extensions/buildflags/buildflags.h"

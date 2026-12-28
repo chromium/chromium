@@ -9,16 +9,20 @@
 #include <memory>
 #include <string>
 #include <type_traits>
-#include <variant>
+#include <vector>
 
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
-#include "base/notreached.h"
 #include "base/pickle.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"

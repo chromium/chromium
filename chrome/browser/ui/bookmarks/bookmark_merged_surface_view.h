@@ -10,19 +10,26 @@
 #include <string>
 #include <vector>
 
-#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "base/scoped_observation.h"
 #include "base/uuid.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service_observer.h"
-#include "chrome/browser/bookmarks/bookmark_parent_folder.h"
-#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
 #include "components/browser_apis/bookmarks/bookmark_event_translator.h"
-#include "components/browser_apis/bookmarks/bookmarks_api.mojom.h"
+#include "components/browser_apis/bookmarks/bookmarks_api.mojom-forward.h"
 #include "components/browser_apis/bookmarks/bookmarks_view.h"
-#include "url/gurl.h"
+
+class GURL;
+struct BookmarkParentFolder;
+
+namespace base {
+class Location;
+}  // namespace base
+
+namespace bookmarks {
+class BookmarkNode;
+}  // namespace bookmarks
 
 class BookmarkMergedSurfaceService;
 

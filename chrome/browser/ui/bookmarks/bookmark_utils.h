@@ -5,14 +5,14 @@
 #ifndef CHROME_BROWSER_UI_BOOKMARKS_BOOKMARK_UTILS_H_
 #define CHROME_BROWSER_UI_BOOKMARKS_BOOKMARK_UTILS_H_
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
-#include "third_party/skia/include/core/SkColor.h"
+#include "base/memory/raw_ptr.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom-forward.h"
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_variant.h"
-#include "ui/gfx/native_ui_types.h"
 
 class GURL;
 class Profile;

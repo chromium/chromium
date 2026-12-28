@@ -7,10 +7,16 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <optional>
+#include <set>
+#include <string>
 
+#include "base/check_op.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/user_metrics.h"
-#include "base/observer_list.h"
+#include "base/metrics/user_metrics_action.h"
+#include "base/not_fatal_until.h"
+#include "base/notreached.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_utils.h"

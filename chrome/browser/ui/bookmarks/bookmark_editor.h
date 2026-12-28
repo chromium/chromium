@@ -5,23 +5,23 @@
 #ifndef CHROME_BROWSER_UI_BOOKMARKS_BOOKMARK_EDITOR_H_
 #define CHROME_BROWSER_UI_BOOKMARKS_BOOKMARK_EDITOR_H_
 
+#include <cstddef>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "base/containers/flat_set.h"
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
-#include "components/bookmarks/browser/bookmark_node.h"
 #include "ui/gfx/native_ui_types.h"
+#include "url/gurl.h"
 
-class GURL;
 class Profile;
 
 namespace bookmarks {
 class BookmarkModel;
+class BookmarkNode;
 }
 
 // Small, cross platform interface that shows the correct platform specific

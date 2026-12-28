@@ -4,8 +4,9 @@
 
 #include "chrome/browser/ui/bookmarks/controllers/desktop_bookmark_bar_injector.h"
 
+#include <memory>
+
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/bookmarks/controllers/bookmark_bar_model_adapter.h"
 #include "chrome/browser/ui/bookmarks/controllers/bookmark_bar_preferences_adapter.h"
 #include "chrome/browser/ui/bookmarks/controllers/desktop_bookmark_bar_action_adapter.h"

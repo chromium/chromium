@@ -8,6 +8,7 @@
 
 #include "base/notreached.h"
 #include "components/browser_apis/bookmarks/bookmarks_api.mojom.h"
+#include "components/browser_apis/ui_controllers/bookmark_bar/bookmark_bar_api.mojom.h"
 
 namespace {
 
