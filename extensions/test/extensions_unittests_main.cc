@@ -102,7 +102,6 @@ void ExtensionsTestSuite::Shutdown() {
   extensions::ExtensionsClient::Set(nullptr);
   client_.reset();
 
-  ui::ResourceBundle::CleanupSharedInstance();
   content::ContentTestSuiteBase::Shutdown();
 }
 
