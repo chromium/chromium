@@ -3795,6 +3795,128 @@ TEST_F(RequestGeneratorProfileSecuritySignalsReportSchedulerTest,
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
+// Tests that disabling status reporting during a signals-only upload lets the
+// upload complete and restart the periodic signals timer.
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       StatusReportingDisabledDuringSignalsOnlyUploadKeepsTimer) {
+  TestingProfile* profile = CreateStatusAndSignalsProfile();
+  SetLastUploadInHour(base::Hours(1), profile);
+  profile->GetTestingPrefService()->SetString(kLastUploadVersion,
+                                              chrome::kChromeVersion);
+
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  EXPECT_CALL(*uploader_,
+              SetRequestAndUpload(
+                  ProfileReportConfig(ReportTrigger::kTriggerProfileOpened,
+                                      SecuritySignalsMode::kSignalsAttached),
+                  _, _))
+      .WillOnce(RunOnceCallback<2>(ReportUploader::kSuccess));
+
+  CreateSchedulerForProfileReporting(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ::testing::Mock::VerifyAndClearExpectations(profile_request_generator_);
+
+  ReportUploader::ReportCallback signals_upload_callback;
+  auto second_uploader = std::make_unique<MockReportUploader>();
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  EXPECT_CALL(*second_uploader,
+              SetRequestAndUpload(
+                  ProfileReportConfig(ReportTrigger::kTriggerSecurity,
+                                      SecuritySignalsMode::kSignalsOnly),
+                  _, _))
+      .WillOnce([&](const ReportGenerationConfig&, ReportRequestQueue,
+                    ReportUploader::ReportCallback callback) {
+        signals_upload_callback = std::move(callback);
+      });
+  scheduler_->QueueReportUploaderForTesting(std::move(second_uploader));
+
+  task_environment_.FastForwardBy(
+      UserSecuritySignalsService::GetSecurityUploadCadence());
+  ASSERT_TRUE(signals_upload_callback);
+  ::testing::Mock::VerifyAndClearExpectations(profile_request_generator_);
+
+  // Disabling status reporting while a signals-only upload is in progress
+  // must preserve the upload and allow it to re-arm the periodic timer.
+  SetCloudProfileReportingPolicy(profile, false);
+
+  auto third_uploader = std::make_unique<MockReportUploader>();
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  EXPECT_CALL(*third_uploader,
+              SetRequestAndUpload(
+                  ProfileReportConfig(ReportTrigger::kTriggerSecurity,
+                                      SecuritySignalsMode::kSignalsOnly),
+                  _, _))
+      .WillOnce(RunOnceCallback<2>(ReportUploader::kSuccess));
+  scheduler_->QueueReportUploaderForTesting(std::move(third_uploader));
+
+  std::move(signals_upload_callback).Run(ReportUploader::kSuccess);
+  EXPECT_FALSE(scheduler_->IsNextReportScheduledForTesting());
+
+  task_environment_.FastForwardBy(
+      UserSecuritySignalsService::GetSecurityUploadCadence());
+
+  ::testing::Mock::VerifyAndClearExpectations(client_);
+  ::testing::Mock::VerifyAndClearExpectations(profile_request_generator_);
+}
+
+// Tests that a security trigger queued behind a status report without signals
+// still runs after disabling status reporting abandons that report.
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       StatusReportingDisabledDuringStatusUploadPreservesPendingSecurity) {
+  TestingProfile* profile = profile_manager_.CreateTestingProfile("profile");
+  SetCloudProfileReportingPolicy(profile, true);
+  SetUserSecuritySignalsPolicy(profile, /*enabled=*/false);
+  SetLastUploadInHour(base::Hours(1), profile);
+  profile->GetTestingPrefService()->SetString(kLastUploadVersion,
+                                              chrome::kChromeVersion);
+
+  ReportUploader::ReportCallback status_upload_callback;
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  EXPECT_CALL(*uploader_,
+              SetRequestAndUpload(
+                  ProfileReportConfig(ReportTrigger::kTriggerProfileOpened,
+                                      SecuritySignalsMode::kNoSignals),
+                  _, _))
+      .WillOnce([&](const ReportGenerationConfig&, ReportRequestQueue,
+                    ReportUploader::ReportCallback callback) {
+        status_upload_callback = std::move(callback);
+      });
+
+  CreateSchedulerForProfileReporting(profile);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(status_upload_callback);
+  ::testing::Mock::VerifyAndClearExpectations(profile_request_generator_);
+
+  // Enabling signals while a no-signals status upload is in progress queues
+  // a pending security trigger.
+  SetUserSecuritySignalsPolicy(profile, /*enabled=*/true);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  auto second_uploader = std::make_unique<MockReportUploader>();
+  EXPECT_CALL(*second_uploader,
+              SetRequestAndUpload(
+                  ProfileReportConfig(ReportTrigger::kTriggerSecurity,
+                                      SecuritySignalsMode::kSignalsOnly),
+                  _, _))
+      .WillOnce(RunOnceCallback<2>(ReportUploader::kSuccess));
+  scheduler_->QueueReportUploaderForTesting(std::move(second_uploader));
+
+  // Disabling status reporting aborts the status upload while preserving and
+  // running the pending security trigger.
+  SetCloudProfileReportingPolicy(profile, false);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(scheduler_->IsNextReportScheduledForTesting());
+
+  ::testing::Mock::VerifyAndClearExpectations(client_);
+  ::testing::Mock::VerifyAndClearExpectations(profile_request_generator_);
+}
+
 #if !BUILDFLAG(IS_ANDROID)
 TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
        IsolatedProfile_BlocksStatusReportsAndProfileOpenedTrigger) {

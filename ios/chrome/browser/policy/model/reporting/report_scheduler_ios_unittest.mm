@@ -962,4 +962,143 @@ TEST_F(ProfileReportSchedulerIOSTest,
   ::testing::Mock::VerifyAndClearExpectations(client_);
   ::testing::Mock::VerifyAndClearExpectations(profile_request_generator_);
 }
+
+// Flipping `kPoliciesEverFetchedWithProfileId` from false to true while
+// status reporting stays disabled must not cancel an in-flight signals-only
+// upload.
+TEST_F(ProfileReportSchedulerIOSTest,
+       PoliciesEverFetchedWithProfileIdFlipDoesNotCancelSignalsOnlyUpload) {
+  base::test::ScopedFeatureList signals_feature_list(
+      enterprise_reporting::kIOSSignalSharingEnabled);
+
+  EXPECT_CALL_SetupRegistrationWithSetDMToken();
+  ReportUploader::ReportCallback upload_callback;
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  EXPECT_CALL(*uploader_,
+              SetRequestAndUpload(
+                  ReportGenerationConfig(ReportTrigger::kTriggerProfileOpened,
+                                         ReportType::kProfileReport,
+                                         SecuritySignalsMode::kSignalsOnly,
+                                         /*use_cookies=*/false),
+                  _, _))
+      .WillOnce([&](const ReportGenerationConfig&, ReportRequestQueue,
+                    ReportUploader::ReportCallback callback) {
+        upload_callback = std::move(callback);
+      });
+
+  ToggleCloudReport(false);
+  profile_->GetPrefs()->SetBoolean(kPoliciesEverFetchedWithProfileId, false);
+  profile_->GetPrefs()->SetBoolean(kUserSecuritySignalsReporting, true);
+  SetLastUploadTimeAgo(base::Hours(1));
+  CreateSchedulerForProfileReporting(
+      /*require_policy_fetch_with_profile_id=*/true);
+
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(upload_callback);
+  ::testing::Mock::VerifyAndClearExpectations(profile_request_generator_);
+
+  // Simulate initial policy fetch completing while status reporting stays off.
+  profile_->GetPrefs()->SetBoolean(kPoliciesEverFetchedWithProfileId, true);
+
+  auto second_uploader = std::make_unique<MockReportUploader>();
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  EXPECT_CALL(*second_uploader,
+              SetRequestAndUpload(
+                  ReportGenerationConfig(ReportTrigger::kTriggerSecurity,
+                                         ReportType::kProfileReport,
+                                         SecuritySignalsMode::kSignalsOnly,
+                                         /*use_cookies=*/false),
+                  _, _))
+      .WillOnce(RunOnceCallback<2>(ReportUploader::kSuccess));
+  scheduler_->QueueReportUploaderForTesting(std::move(second_uploader));
+
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetTime(kLastSignalsUploadSucceededTimestamp)
+                  .is_null());
+  std::move(upload_callback).Run(ReportUploader::kSuccess);
+  EXPECT_EQ(base::Time::Now(), profile_->GetPrefs()->GetTime(
+                                   kLastSignalsUploadSucceededTimestamp));
+  EXPECT_FALSE(scheduler_->IsNextReportScheduledForTesting());
+
+  task_environment_.FastForwardBy(base::Hours(4));
+
+  ::testing::Mock::VerifyAndClearExpectations(client_);
+  ::testing::Mock::VerifyAndClearExpectations(profile_request_generator_);
+}
+
+// Disabling cloud profile reporting during a signals-only upload must preserve
+// the upload and keep the periodic signals timer running.
+TEST_F(ProfileReportSchedulerIOSTest,
+       StatusReportingDisabledDuringSignalsOnlyUploadKeepsPeriodicTimer) {
+  base::test::ScopedFeatureList signals_feature_list(
+      enterprise_reporting::kIOSSignalSharingEnabled);
+
+  EXPECT_CALL_SetupRegistrationWithSetDMToken();
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  EXPECT_CALL(*uploader_,
+              SetRequestAndUpload(
+                  ReportGenerationConfig(ReportTrigger::kTriggerProfileOpened,
+                                         ReportType::kProfileReport,
+                                         SecuritySignalsMode::kSignalsAttached,
+                                         /*use_cookies=*/false),
+                  _, _))
+      .WillOnce(RunOnceCallback<2>(ReportUploader::kSuccess));
+
+  ToggleCloudReport(true);
+  profile_->GetPrefs()->SetBoolean(kPoliciesEverFetchedWithProfileId, true);
+  profile_->GetPrefs()->SetBoolean(kUserSecuritySignalsReporting, true);
+  SetLastUploadTimeAgo(base::Hours(1));
+  CreateSchedulerForProfileReporting(
+      /*require_policy_fetch_with_profile_id=*/true);
+
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ::testing::Mock::VerifyAndClearExpectations(profile_request_generator_);
+
+  ReportUploader::ReportCallback signals_upload_callback;
+  auto second_uploader = std::make_unique<MockReportUploader>();
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  EXPECT_CALL(*second_uploader,
+              SetRequestAndUpload(
+                  ReportGenerationConfig(ReportTrigger::kTriggerSecurity,
+                                         ReportType::kProfileReport,
+                                         SecuritySignalsMode::kSignalsOnly,
+                                         /*use_cookies=*/false),
+                  _, _))
+      .WillOnce([&](const ReportGenerationConfig&, ReportRequestQueue,
+                    ReportUploader::ReportCallback callback) {
+        signals_upload_callback = std::move(callback);
+      });
+  scheduler_->QueueReportUploaderForTesting(std::move(second_uploader));
+
+  task_environment_.FastForwardBy(base::Hours(4));
+  ASSERT_TRUE(signals_upload_callback);
+  ::testing::Mock::VerifyAndClearExpectations(profile_request_generator_);
+
+  ToggleCloudReport(false);
+
+  auto third_uploader = std::make_unique<MockReportUploader>();
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+  EXPECT_CALL(*third_uploader,
+              SetRequestAndUpload(
+                  ReportGenerationConfig(ReportTrigger::kTriggerSecurity,
+                                         ReportType::kProfileReport,
+                                         SecuritySignalsMode::kSignalsOnly,
+                                         /*use_cookies=*/false),
+                  _, _))
+      .WillOnce(RunOnceCallback<2>(ReportUploader::kSuccess));
+  scheduler_->QueueReportUploaderForTesting(std::move(third_uploader));
+
+  std::move(signals_upload_callback).Run(ReportUploader::kSuccess);
+  EXPECT_FALSE(scheduler_->IsNextReportScheduledForTesting());
+
+  task_environment_.FastForwardBy(base::Hours(4));
+
+  ::testing::Mock::VerifyAndClearExpectations(client_);
+  ::testing::Mock::VerifyAndClearExpectations(profile_request_generator_);
+}
 }  // namespace enterprise_reporting
