@@ -681,6 +681,17 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="HasPrototypeSession"/>
   <int value="5" label="NotFirstRun"/>
   <int value="6" label="NeedsUpgrade"/>
+  <int value="7" label="NoAccountsToUpgrade">
+    The other upgrade preconditions are met, but there is no account to send to
+    OAuthMultilogin, for example because the primary account is in a persistent
+    auth error state. Recorded as NeedsUpgrade before M161.
+  </int>
+  <int value="8" label="NoBoundAccountsToUpgrade">
+    The other upgrade preconditions are met and there are accounts to send to
+    OAuthMultilogin, but none of them has a bound refresh token, for example
+    because the bound primary account is in a persistent auth error state.
+    Recorded as NeedsUpgrade before M161.
+  </int>
 </enum>
 
 <!-- LINT.ThenChange(//components/signin/core/browser/account_reconcilor.h:CookieBindingUpgradeStatus) -->
