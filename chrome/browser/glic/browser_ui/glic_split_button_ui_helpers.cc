@@ -16,6 +16,7 @@
 
 namespace glic {
 
+// LINT.IfChange
 const gfx::VectorIcon& GetGlicSecondaryButtonVectorIcon(
     const GlicSplitButtonUiState& state) {
   switch (state.secondary_action) {
@@ -36,6 +37,7 @@ const gfx::VectorIcon& GetGlicSecondaryButtonVectorIcon(
   }
   NOTREACHED();
 }
+// LINT.ThenChange(//chrome/browser/ui/webui/webui_toolbar/icon_table.cc)
 
 int GetGlicSecondaryButtonDefaultTooltipMessageId(Profile* profile) {
   return GetGlicProviderSpec(profile).SupportsFeature(GlicFeature::kActivityHub)

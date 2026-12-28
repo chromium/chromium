@@ -7,9 +7,15 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
+#include "base/memory/raw_ref.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/user_action_tester.h"
+#include "base/test/scoped_feature_list.h"
+#include "chrome/browser/glic/browser_ui/glic_split_button_delegate.h"
+#include "chrome/browser/glic/browser_ui/glic_split_button_ui_state.h"
+#include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
@@ -26,6 +32,7 @@
 #include "ui/base/interaction/element_test_util.h"
 #include "ui/base/interaction/safe_castable.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/view.h"
@@ -69,10 +76,52 @@ std::string DefaultTooltip() {
   return l10n_util::GetStringUTF8(IDS_ACTOR_TASK_INDICATOR_TOOLTIP);
 }
 
+std::string HubTooltip() {
+  return l10n_util::GetStringUTF8(IDS_GLIC_ACTIVITY_INDICATOR_TOOLTIP);
+}
+
+// Applies secondary button requests to `control` the way ToolbarView does.
+class FakeGlicSplitButtonDelegate : public glic::GlicSplitButtonDelegate {
+ public:
+  explicit FakeGlicSplitButtonDelegate(WebUIGlicActorTaskIconControl& control)
+      : control_(control) {}
+
+  void ShowGlicSecondaryButton() override { control_->SetVisible(true); }
+
+  void HideGlicSecondaryButton() override {
+    control_->SetIsShowingNudge(false);
+    control_->SetVisible(false);
+  }
+
+  bool GetIsShowingGlicSecondaryNudge() override {
+    return control_->GetIsShowingNudge();
+  }
+
+  void SetGlicSecondaryNudgeLabel(const std::u16string& nudge_label) override {
+    control_->ShowNudgeLabel(nudge_label);
+  }
+
+  void TriggerGlicSecondaryNudge(const std::u16string& nudge_label) override {
+    control_->SetVisible(true);
+    control_->ShowNudgeLabel(nudge_label);
+    control_->SetIsShowingNudge(true);
+  }
+
+ private:
+  const raw_ref<WebUIGlicActorTaskIconControl> control_;
+};
+
 }  // namespace
 
 class WebUIGlicActorTaskIconControlTest : public testing::Test {
  public:
+  explicit WebUIGlicActorTaskIconControlTest(
+      const std::vector<base::test::FeatureRef>& enabled_features = {},
+      const std::vector<base::test::FeatureRef>& disabled_features = {
+          features::kGlicActivityHub}) {
+    feature_list_.InitWithFeatures(enabled_features, disabled_features);
+  }
+
   void SetUp() override {
     testing::Test::SetUp();
     profile_ = std::make_unique<TestingProfile>();
@@ -103,6 +152,20 @@ class WebUIGlicActorTaskIconControlTest : public testing::Test {
   }
 
  protected:
+  std::string IconNameForHandle(const toolbar_ui_api::IconHandle& icon) const {
+    if (icon.is_null()) {
+      return {};
+    }
+    const uint64_t handle_id = icon.HandleId().value();
+    for (const auto& update : delegate_->GetIconTable().GetFullState()) {
+      if (update->handle_id == handle_id) {
+        return update->icon_url_or_name.value_or("");
+      }
+    }
+    return {};
+  }
+
+  base::test::ScopedFeatureList feature_list_;
   content::BrowserTaskEnvironment task_environment_;
   views::View anchor_view_;
   ui::UnownedUserDataHost unowned_user_data_host_;
@@ -128,14 +191,7 @@ TEST_F(WebUIGlicActorTaskIconControlTest, InitPushesCursorSparkIcon) {
       });
   control_->Init();
   ASSERT_FALSE(icon.is_null());
-
-  std::optional<std::string> icon_name;
-  for (const auto& update : delegate_->GetIconTable().GetFullState()) {
-    if (update->handle_id == icon.HandleId().value()) {
-      icon_name = update->icon_url_or_name;
-    }
-  }
-  EXPECT_EQ("webui-toolbar:cursor_spark", icon_name);
+  EXPECT_EQ("webui-toolbar:cursor_spark", IconNameForHandle(icon));
 }
 
 TEST_F(WebUIGlicActorTaskIconControlTest, NoStateUpdatesBeforeInit) {
@@ -412,8 +468,8 @@ TEST_F(WebUIGlicActorTaskIconControlTest, OnClickedBeforeInitIsNoOp) {
 }
 
 TEST_F(WebUIGlicActorTaskIconControlTest, OnClickedWhenHiddenIsNoOp) {
-  EXPECT_CALL(*delegate_, GetBrowser()).Times(0);
   control_->Init();
+  EXPECT_CALL(*delegate_, GetBrowser()).Times(0);
   control_->OnClicked();
 }
 
@@ -491,4 +547,134 @@ TEST_F(WebUIGlicActorTaskIconControlTest, SetCanShowFalseHidesActorTaskIcon) {
   EXPECT_CALL(*delegate_, OnPreferredSizeChanged()).Times(0);
   control_->SetVisible(true);
   EXPECT_FALSE(control_->ShouldShow());
+}
+
+class WebUIGlicActorTaskIconControlActivityHubTest
+    : public WebUIGlicActorTaskIconControlTest {
+ public:
+  explicit WebUIGlicActorTaskIconControlActivityHubTest(
+      const std::vector<base::test::FeatureRef>& enabled_features =
+          {features::kGlicActivityHub, features::kRoundedIcons},
+      const std::vector<base::test::FeatureRef>& disabled_features = {})
+      : WebUIGlicActorTaskIconControlTest(enabled_features, disabled_features) {
+  }
+
+ protected:
+  const GlicActorTaskIconState& last_state() const { return *last_state_; }
+
+  std::string LastIconName() const {
+    return IconNameForHandle(last_state().icon);
+  }
+
+  void InitAndRecordState() {
+    ON_CALL(*delegate_, OnGlicActorTaskIconStateChanged)
+        .WillByDefault(
+            [this](toolbar_ui_api::mojom::GlicActorTaskIconStatePtr state) {
+              last_state_ = std::move(state);
+            });
+    control_->Init();
+  }
+
+ private:
+  toolbar_ui_api::mojom::GlicActorTaskIconStatePtr last_state_;
+};
+
+TEST_F(WebUIGlicActorTaskIconControlActivityHubTest,
+       UpdateSplitButtonUiBeforeInitRegistersUpdatedIcon) {
+  FakeGlicSplitButtonDelegate split_button_delegate(*control_);
+  glic::GlicSplitButtonUiState state;
+  state.secondary_action =
+      glic::GlicSplitButtonUiState::SecondaryAction::kChevron;
+
+  EXPECT_CALL(*delegate_, OnGlicActorTaskIconStateChanged).Times(0);
+  control_->UpdateSplitButtonUi(state, split_button_delegate);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  InitAndRecordState();
+  EXPECT_TRUE(last_state().should_show);
+  EXPECT_EQ("webui-toolbar:keyboard_arrow_down", LastIconName());
+  EXPECT_EQ(HubTooltip(), last_state().tooltip);
+}
+
+TEST_F(WebUIGlicActorTaskIconControlActivityHubTest,
+       UpdateSplitButtonUiSetsIconLabelAndTooltip) {
+  InitAndRecordState();
+  FakeGlicSplitButtonDelegate split_button_delegate(*control_);
+  EXPECT_FALSE(last_state().should_show);
+  EXPECT_EQ("webui-toolbar:cursor_spark", LastIconName());
+  EXPECT_EQ(HubTooltip(), last_state().tooltip);
+
+  // A chevron shows the icon without a label.
+  glic::GlicSplitButtonUiState state;
+  state.secondary_action =
+      glic::GlicSplitButtonUiState::SecondaryAction::kChevron;
+  control_->UpdateSplitButtonUi(state, split_button_delegate);
+  EXPECT_TRUE(last_state().should_show);
+  EXPECT_EQ("webui-toolbar:keyboard_arrow_down", LastIconName());
+  EXPECT_EQ(std::nullopt, last_state().nudge_label);
+  EXPECT_EQ(HubTooltip(), last_state().tooltip);
+
+  // A text alert shows its icon with the label as nudge and tooltip.
+  state.secondary_action = glic::GlicSplitButtonUiState::SecondaryAction::kText;
+  state.secondary_icon =
+      glic::GlicSplitButtonUiState::SecondaryIcon::kCursorSpark;
+  state.secondary_label = u"Check task";
+  control_->UpdateSplitButtonUi(state, split_button_delegate);
+  EXPECT_EQ("webui-toolbar:cursor_spark", LastIconName());
+  EXPECT_EQ("Check task", last_state().nudge_label);
+  EXPECT_EQ("Check task", last_state().tooltip);
+
+  // Another text alert replaces the icon and the label of the showing nudge.
+  state.secondary_icon =
+      glic::GlicSplitButtonUiState::SecondaryIcon::kTaskSpark;
+  state.secondary_label = u"Task complete";
+  control_->UpdateSplitButtonUi(state, split_button_delegate);
+  EXPECT_EQ("webui-toolbar:task_spark", LastIconName());
+  EXPECT_EQ("Task complete", last_state().nudge_label);
+
+  state.secondary_icon =
+      glic::GlicSplitButtonUiState::SecondaryIcon::kChatSpark;
+  state.secondary_label = u"Response ready";
+  control_->UpdateSplitButtonUi(state, split_button_delegate);
+  EXPECT_EQ("webui-toolbar:chat_spark", LastIconName());
+  EXPECT_EQ("Response ready", last_state().nudge_label);
+
+  // Going back to a chevron hides the nudge.
+  state = glic::GlicSplitButtonUiState();
+  state.secondary_action =
+      glic::GlicSplitButtonUiState::SecondaryAction::kChevron;
+  control_->UpdateSplitButtonUi(state, split_button_delegate);
+  EXPECT_TRUE(last_state().should_show);
+  EXPECT_EQ("webui-toolbar:keyboard_arrow_down", LastIconName());
+  EXPECT_EQ(std::nullopt, last_state().nudge_label);
+  EXPECT_EQ(HubTooltip(), last_state().tooltip);
+
+  // No secondary action hides the icon.
+  state.secondary_action = glic::GlicSplitButtonUiState::SecondaryAction::kNone;
+  control_->UpdateSplitButtonUi(state, split_button_delegate);
+  EXPECT_FALSE(last_state().should_show);
+}
+
+class WebUIGlicActorTaskIconControlActivityHubLegacyIconsTest
+    : public WebUIGlicActorTaskIconControlActivityHubTest {
+ public:
+  WebUIGlicActorTaskIconControlActivityHubLegacyIconsTest()
+      : WebUIGlicActorTaskIconControlActivityHubTest(
+            {features::kGlicActivityHub},
+            {features::kRoundedIcons}) {}
+};
+
+TEST_F(WebUIGlicActorTaskIconControlActivityHubLegacyIconsTest,
+       TaskSparkUsesOldIconWhenRoundedIconsDisabled) {
+  InitAndRecordState();
+  FakeGlicSplitButtonDelegate split_button_delegate(*control_);
+
+  glic::GlicSplitButtonUiState state;
+  state.secondary_action = glic::GlicSplitButtonUiState::SecondaryAction::kText;
+  state.secondary_icon =
+      glic::GlicSplitButtonUiState::SecondaryIcon::kTaskSpark;
+  state.secondary_label = u"Task complete";
+  control_->UpdateSplitButtonUi(state, split_button_delegate);
+  EXPECT_EQ("webui-toolbar:task_spark_old", LastIconName());
+  EXPECT_EQ("Task complete", last_state().nudge_label);
 }

@@ -8,9 +8,13 @@
 
 #include "base/check.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/actor/ui/actor_ui_metrics.h"
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble_controller.h"
+#include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
+#include "chrome/browser/glic/browser_ui/glic_split_button_ui_helpers.h"
+#include "chrome/browser/glic/browser_ui/glic_split_button_ui_state.h"
+#include "chrome/browser/glic/public/glic_feature.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/service/legacy_glic_activity_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -18,14 +22,15 @@
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
 #include "chrome/browser/ui/webui/webui_toolbar/icon_table.h"
-#include "chrome/grit/generated_resources.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 
 WebUIGlicActorTaskIconControl::WebUIGlicActorTaskIconControl(
     WebUIToolbarControlDelegate* delegate)
-    : delegate_(delegate) {
+    : delegate_(delegate),
+      vector_icon_(glic::GetGlicSecondaryButtonVectorIcon(
+          glic::GlicSplitButtonUiState{})) {
   CHECK(delegate_);
 }
 
@@ -37,7 +42,7 @@ void WebUIGlicActorTaskIconControl::Init() {
   // Registered without an ImageModel, so the handle carries no color and
   // glic_actor_task_icon.css colors the icon.
   icon_handle_ =
-      delegate_->GetIconTable().RegisterVectorIcon(kCursorSparkIcon).value();
+      delegate_->GetIconTable().RegisterVectorIcon(*vector_icon_).value();
   UpdateState();
 }
 
@@ -46,6 +51,14 @@ void WebUIGlicActorTaskIconControl::OnClicked() {
     return;
   }
   BrowserWindowInterface* const browser = delegate_->GetBrowser();
+  if (glic::GetGlicProviderSpec(browser->GetProfile())
+          .SupportsFeature(glic::GlicFeature::kActivityHub)) {
+    if (auto* controller = glic::GlicSplitButtonController::From(browser)) {
+      controller->OnSecondaryButtonClicked();
+    }
+    return;
+  }
+
   auto* activity_manager =
       glic::LegacyGlicActivityManager::Get(browser->GetProfile());
   if (!activity_manager) {
@@ -180,6 +193,30 @@ void WebUIGlicActorTaskIconControl::GetBubbleAnchorAsync(
               base::Unretained(this)));
 }
 
+void WebUIGlicActorTaskIconControl::UpdateSplitButtonUi(
+    const glic::GlicSplitButtonUiState& state,
+    glic::GlicSplitButtonDelegate& delegate) {
+  glic::ApplyGlicSplitButtonUiState(
+      state, delegate,
+      [this](const gfx::VectorIcon& icon) { SetVectorIcon(icon); },
+      [this]() { SetTaskIconToDefault(); });
+}
+
+void WebUIGlicActorTaskIconControl::SetVectorIcon(const gfx::VectorIcon& icon) {
+  if (&*vector_icon_ == &icon) {
+    return;
+  }
+  vector_icon_ = raw_ref<const gfx::VectorIcon>(icon);
+  if (is_initialized_) {
+    // IconTable's KnownIcons() has an entry for every icon that
+    // glic::GetGlicSecondaryButtonVectorIcon() returns. Registering an icon
+    // without an entry returns no handle.
+    icon_handle_ =
+        delegate_->GetIconTable().RegisterVectorIcon(*vector_icon_).value();
+    UpdateState();
+  }
+}
+
 void WebUIGlicActorTaskIconControl::OnAnchorElementShown(
     ui::TrackedElement* element) {
   anchor_element_shown_subscription_ = {};
@@ -202,7 +239,9 @@ void WebUIGlicActorTaskIconControl::UpdateState() {
     state->tooltip = label;
     state->nudge_label = std::move(label);
   } else {
-    state->tooltip = l10n_util::GetStringUTF8(IDS_ACTOR_TASK_INDICATOR_TOOLTIP);
+    state->tooltip = l10n_util::GetStringUTF8(
+        glic::GetGlicSecondaryButtonDefaultTooltipMessageId(
+            delegate_->GetBrowser()->GetProfile()));
   }
   state->is_pressed = is_pressed_;
   state->icon = icon_handle_;

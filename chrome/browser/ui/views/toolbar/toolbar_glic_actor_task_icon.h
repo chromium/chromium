@@ -34,6 +34,8 @@ class ToolbarGlicActorTaskIcon : public GlicActorTaskIcon<ToolbarButton>,
   bool CanShowActivityListBubble() const override;
   void GetBubbleAnchorAsync(
       base::OnceCallback<void(views::BubbleAnchor)> callback) override;
+  void UpdateSplitButtonUi(const GlicSplitButtonUiState& state,
+                           GlicSplitButtonDelegate& delegate) override;
 
   void AddedToWidget() override;
   gfx::Size GetMinimumSize() const override;

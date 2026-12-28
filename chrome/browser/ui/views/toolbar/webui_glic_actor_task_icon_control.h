@@ -10,11 +10,16 @@
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_glic_actor_task_icon_interface.h"
 #include "components/browser_apis/ui_controllers/toolbar/icon_handle.h"
 #include "ui/views/bubble/bubble_anchor.h"
 
 class WebUIToolbarControlDelegate;
+
+namespace gfx {
+struct VectorIcon;
+}  // namespace gfx
 
 namespace ui {
 class TrackedElement;
@@ -22,8 +27,9 @@ class TrackedElement;
 
 // Manages the state of the WebUI Glic actor task icon (the autobrowse task
 // indicator), which is the WebUI counterpart of glic::ToolbarGlicActorTaskIcon.
-// The icon is shown next to the Glic button while an actor task is active; the
-// two are styled as a split button.
+// The icon is shown next to the Glic button while an actor task is active, or
+// with `GlicFeature::kActivityHub` while there are Glic activities. The icon
+// and the Glic button are styled as a split button.
 class WebUIGlicActorTaskIconControl final
     : public glic::ToolbarGlicActorTaskIconInterface {
  public:
@@ -35,8 +41,11 @@ class WebUIGlicActorTaskIconControl final
 
   void Init();
 
-  // Called when the WebUI icon is clicked. Shows the actor task list bubble if
-  // not already pressed, matching ToolbarView::OnGlicSecondaryButtonClicked().
+  // Called when the WebUI icon is clicked. With `GlicFeature::kActivityHub`,
+  // forwards to GlicSplitButtonController::OnSecondaryButtonClicked(), which
+  // toggles the activity list bubble. Otherwise shows the actor task list
+  // bubble if the icon is not pressed. Matches
+  // ToolbarView::OnGlicSecondaryButtonClicked().
   void OnClicked();
 
   // Whether the icon is allowed to show. The icon is half of the Glic split
@@ -66,8 +75,11 @@ class WebUIGlicActorTaskIconControl final
   // reported the element's bounds.
   void GetBubbleAnchorAsync(
       base::OnceCallback<void(views::BubbleAnchor)> callback) override;
+  void UpdateSplitButtonUi(const glic::GlicSplitButtonUiState& state,
+                           glic::GlicSplitButtonDelegate& delegate) override;
 
  private:
+  void SetVectorIcon(const gfx::VectorIcon& icon);
   void UpdateState();
   void OnAnchorElementShown(ui::TrackedElement* element);
   void CancelPendingBubbleAnchorRequest();
@@ -78,6 +90,7 @@ class WebUIGlicActorTaskIconControl final
   bool can_show_ = true;
   bool is_showing_nudge_ = false;
   bool is_pressed_ = false;
+  raw_ref<const gfx::VectorIcon> vector_icon_;
   toolbar_ui_api::IconHandle icon_handle_;
   std::u16string nudge_label_;
   base::OnceCallback<void(views::BubbleAnchor)> pending_bubble_anchor_callback_;

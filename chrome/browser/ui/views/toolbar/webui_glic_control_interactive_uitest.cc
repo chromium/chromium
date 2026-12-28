@@ -15,6 +15,7 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
@@ -23,9 +24,11 @@
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_delegate.h"
+#include "chrome/browser/glic/browser_ui/glic_split_button_ui_state.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/public/service/legacy_glic_activity_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -56,6 +59,7 @@
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/views/controls/menu/menu_controller.h"
+#include "ui/views/mouse_watcher.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/constants/chromeos_features.h"
@@ -77,7 +81,7 @@ class WebUIGlicControlInteractiveTest : public WebUIToolbarWebViewTestBase {
 #endif
              features::kSkipIPCChannelPausingForNonGuests,
              features::kWebUIInProcessResourceLoadingV2},
-            {}) {
+            {features::kGlicActivityHub}) {
   }
 
   void SetUpOnMainThread() override {
@@ -803,7 +807,7 @@ class WebUIGlicControlActorUiDisabledInteractiveTest
 #endif
              features::kSkipIPCChannelPausingForNonGuests,
              features::kWebUIInProcessResourceLoadingV2},
-            {features::kGlicActorUi}) {
+            {features::kGlicActorUi, features::kGlicActivityHub}) {
   }
 };
 
@@ -814,4 +818,255 @@ IN_PROC_BROWSER_TEST_F(WebUIGlicControlActorUiDisabledInteractiveTest,
   WebUIToolbarControlDelegate* toolbar_delegate = webui_toolbar;
   EXPECT_TRUE(
       toolbar_delegate->GetState().glic_actor_task_icon_state->tooltip.empty());
+}
+
+class WebUIGlicControlActivityHubInteractiveTest
+    : public WebUIGlicControlInteractiveTest {
+ public:
+  WebUIGlicControlActivityHubInteractiveTest() {
+    feature_list_.InitAndEnableFeature(features::kGlicActivityHub);
+  }
+
+ protected:
+  static bool IsRunningOnWayland() {
+#if BUILDFLAG(IS_OZONE)
+    return ::ui::OzonePlatform::RunningOnWaylandForTest();
+#else
+    return false;
+#endif
+  }
+
+  static std::string HubTooltip() {
+    return l10n_util::GetStringUTF8(IDS_GLIC_ACTIVITY_INDICATOR_TOOLTIP);
+  }
+
+  static glic::GlicSplitButtonUiState ChevronState() {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kChevron;
+    return state;
+  }
+
+  static glic::GlicSplitButtonUiState TextAlertState(
+      const std::u16string& label) {
+    glic::GlicSplitButtonUiState state;
+    state.secondary_action =
+        glic::GlicSplitButtonUiState::SecondaryAction::kText;
+    state.secondary_icon =
+        glic::GlicSplitButtonUiState::SecondaryIcon::kCursorSpark;
+    state.secondary_label = label;
+    return state;
+  }
+
+  void UpdateGlicSplitButtonUi(const glic::GlicSplitButtonUiState& state) {
+    ToolbarView* toolbar = GetToolbarView();
+    toolbar->UpdateGlicSplitButtonUi(state);
+    // Runs a nudge show or hide that was deferred because the cursor rests over
+    // the toolbar.
+    static_cast<views::MouseWatcherListener*>(toolbar)->MouseMovedOutOfHost();
+  }
+
+  [[nodiscard]] bool LeaveToolbar() {
+    ToolbarView* toolbar = GetToolbarView();
+    if (!MoveMouseOffToolbar() ||
+        !base::test::RunUntil([&]() { return !toolbar->IsMouseHovered(); })) {
+      return false;
+    }
+    static_cast<views::MouseWatcherListener*>(toolbar)->MouseMovedOutOfHost();
+    return true;
+  }
+
+  std::string ActorIconName() {
+    const toolbar_ui_api::IconHandle& icon = ActorIconState().icon;
+    if (icon.is_null()) {
+      return {};
+    }
+    const uint64_t handle_id = icon.HandleId().value();
+    auto* delegate =
+        static_cast<WebUIToolbarControlDelegate*>(GetWebUIToolbar());
+    for (const auto& update : delegate->GetIconTable().GetFullState()) {
+      if (update->handle_id == handle_id) {
+        return update->icon_url_or_name.value_or("");
+      }
+    }
+    return {};
+  }
+
+  // Waits for the WebUI actor task icon to render `icon`.
+  [[nodiscard]] bool WaitForRenderedIcon(const std::string& icon) {
+    return base::test::RunUntil([&]() {
+      return content::EvalJs(
+                 GetWebUIWebContents(),
+                 base::StrCat({GetButtonAppJS("#glic-actor-task-icon"),
+                               ".shadowRoot.querySelector('#icon').shadowRoot."
+                               "querySelector('cr-icon')?.icon ?? ''"}))
+                 .ExtractString() == icon;
+    });
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(WebUIGlicControlActivityHubInteractiveTest,
+                       UpdateGlicSplitButtonUiDrivesActorTaskIcon) {
+  ASSERT_TRUE(ShowGlicButton());
+  ASSERT_TRUE(GetActorControl());
+  EXPECT_FALSE(ActorIconState().should_show);
+
+  // 1. A chevron shows the icon without a label and splits the Glic button.
+  UpdateGlicSplitButtonUi(ChevronState());
+  EXPECT_TRUE(ActorIconState().should_show);
+  EXPECT_EQ(std::nullopt, ActorIconState().nudge_label);
+  EXPECT_EQ(HubTooltip(), ActorIconState().tooltip);
+  EXPECT_TRUE(GlicState().is_split);
+  EXPECT_TRUE(WaitForRenderedIcon("webui-toolbar:keyboard_arrow_down"));
+
+  // 2. A text alert shows its icon and label.
+  UpdateGlicSplitButtonUi(TextAlertState(u"Check task"));
+  EXPECT_TRUE(GetToolbarView()->GetIsShowingGlicSecondaryNudge());
+  EXPECT_EQ("Check task", ActorIconState().nudge_label);
+  EXPECT_EQ("Check task", ActorIconState().tooltip);
+  EXPECT_TRUE(WaitForRenderedIcon("webui-toolbar:cursor_spark"));
+
+  // 3. Going back to a chevron hides the nudge and keeps the icon.
+  UpdateGlicSplitButtonUi(ChevronState());
+  EXPECT_FALSE(GetToolbarView()->GetIsShowingGlicSecondaryNudge());
+  EXPECT_TRUE(ActorIconState().should_show);
+  EXPECT_EQ("webui-toolbar:keyboard_arrow_down", ActorIconName());
+  EXPECT_EQ(std::nullopt, ActorIconState().nudge_label);
+  EXPECT_EQ(HubTooltip(), ActorIconState().tooltip);
+  EXPECT_TRUE(GlicState().is_split);
+
+  // 4. No secondary action hides the icon and unsplits the Glic button.
+  UpdateGlicSplitButtonUi(glic::GlicSplitButtonUiState());
+  EXPECT_FALSE(ActorIconState().should_show);
+  EXPECT_FALSE(GlicState().is_split);
+}
+
+// A paused actor task shows its alert on the actor task icon and opens the
+// activity list bubble. Activating the pressed icon closes the bubble, and
+// activating it again reopens it. A scripted click() activates the icon the
+// way the keyboard does.
+IN_PROC_BROWSER_TEST_F(WebUIGlicControlActivityHubInteractiveTest,
+                       ClickTogglesActivityListBubble) {
+  if (IsRunningOnWayland()) {
+    GTEST_SKIP()
+        << "Wayland does not update global cursor screen position in tests";
+  }
+
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  ASSERT_TRUE(MoveMouseOffToolbar());
+  ASSERT_TRUE(ShowGlicButton());
+
+  const actor::TaskId task_id = CreatePausedTask();
+  ASSERT_TRUE(WaitForTaskListBubble(/*showing=*/true));
+  EXPECT_EQ(base::UTF16ToUTF8(l10n_util::GetPluralStringFUTF16(
+                IDS_ACTOR_TASK_NUDGE_CHECK_TASK_LABEL, 1)),
+            ActorIconState().nudge_label);
+  EXPECT_EQ("webui-toolbar:cursor_spark", ActorIconName());
+
+  const std::string click_icon =
+      base::StrCat({GetButtonAppJS("#glic-actor-task-icon"),
+                    ".shadowRoot.querySelector('#button').click();"});
+  ASSERT_TRUE(content::ExecJs(GetWebUIWebContents(), click_icon));
+  ASSERT_TRUE(WaitForTaskListBubble(/*showing=*/false));
+
+  // The bubble is only shown in an active browser window, and the window is
+  // reactivated asynchronously after the bubble closes.
+  ASSERT_TRUE(base::test::RunUntil([&]() { return browser()->IsActive(); }));
+  base::UserActionTester user_action_tester;
+  ASSERT_TRUE(content::ExecJs(GetWebUIWebContents(), click_icon));
+  ASSERT_TRUE(WaitForTaskListBubble(/*showing=*/true));
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "Actor.Ui.GlobalTaskIndicator.NeedsAttention.Click"));
+
+  GetToolbarView()->CloseActivityListBubble();
+  ASSERT_TRUE(WaitForTaskListBubble(/*showing=*/false));
+
+  StopTask(task_id);
+}
+
+// ToolbarView defers showing a nudge while the toolbar is hovered. A text alert
+// replaced by a chevron before the cursor leaves does not show its label.
+IN_PROC_BROWSER_TEST_F(WebUIGlicControlActivityHubInteractiveTest,
+                       ChevronDropsNudgeLabelDeferredByHover) {
+  if (IsRunningOnWayland()) {
+    GTEST_SKIP()
+        << "Wayland does not update global cursor screen position in tests";
+  }
+
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  ASSERT_TRUE(ShowGlicButton());
+  ASSERT_TRUE(HoverToolbar());
+
+  ToolbarView* toolbar = GetToolbarView();
+  toolbar->UpdateGlicSplitButtonUi(TextAlertState(u"Check task"));
+  EXPECT_TRUE(ActorIconState().should_show);
+  EXPECT_EQ(std::nullopt, ActorIconState().nudge_label);
+
+  toolbar->UpdateGlicSplitButtonUi(ChevronState());
+
+  ASSERT_TRUE(LeaveToolbar());
+  EXPECT_TRUE(ActorIconState().should_show);
+  EXPECT_EQ("webui-toolbar:keyboard_arrow_down", ActorIconName());
+  EXPECT_EQ(std::nullopt, ActorIconState().nudge_label);
+  EXPECT_EQ(HubTooltip(), ActorIconState().tooltip);
+}
+
+// ToolbarView defers hiding a nudge while the toolbar is hovered. A chevron
+// that replaces a showing text alert clears the label and the tooltip while the
+// cursor is still over the toolbar.
+IN_PROC_BROWSER_TEST_F(WebUIGlicControlActivityHubInteractiveTest,
+                       ChevronClearsShowingNudgeLabelWhileHovered) {
+  if (IsRunningOnWayland()) {
+    GTEST_SKIP()
+        << "Wayland does not update global cursor screen position in tests";
+  }
+
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  ASSERT_TRUE(ShowGlicButton());
+
+  ToolbarView* toolbar = GetToolbarView();
+  UpdateGlicSplitButtonUi(TextAlertState(u"Check task"));
+  ASSERT_TRUE(toolbar->GetIsShowingGlicSecondaryNudge());
+  ASSERT_EQ("Check task", ActorIconState().nudge_label);
+
+  ASSERT_TRUE(HoverToolbar());
+  toolbar->UpdateGlicSplitButtonUi(ChevronState());
+  EXPECT_TRUE(toolbar->IsMouseHovered());
+  EXPECT_TRUE(ActorIconState().should_show);
+  EXPECT_EQ("webui-toolbar:keyboard_arrow_down", ActorIconName());
+  EXPECT_EQ(std::nullopt, ActorIconState().nudge_label);
+  EXPECT_EQ(HubTooltip(), ActorIconState().tooltip);
+  EXPECT_TRUE(GlicState().is_split);
+
+  ASSERT_TRUE(LeaveToolbar());
+  EXPECT_EQ(std::nullopt, ActorIconState().nudge_label);
+  EXPECT_TRUE(WaitForRenderedIcon("webui-toolbar:keyboard_arrow_down"));
+}
+
+// With `kGlicActivityHub`, the actor task icon does not depend on
+// `kGlicActorUi`.
+class WebUIGlicControlActivityHubActorUiDisabledInteractiveTest
+    : public WebUIGlicControlActivityHubInteractiveTest {
+ public:
+  WebUIGlicControlActivityHubActorUiDisabledInteractiveTest() {
+    feature_list_.InitAndDisableFeature(features::kGlicActorUi);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    WebUIGlicControlActivityHubActorUiDisabledInteractiveTest,
+    ChevronShowsActorTaskIcon) {
+  ASSERT_TRUE(ShowGlicButton());
+
+  UpdateGlicSplitButtonUi(ChevronState());
+  ASSERT_TRUE(ActorIconState().should_show);
+  EXPECT_EQ(HubTooltip(), ActorIconState().tooltip);
+  EXPECT_TRUE(GlicState().is_split);
+  EXPECT_TRUE(WaitForRenderedIcon("webui-toolbar:keyboard_arrow_down"));
 }

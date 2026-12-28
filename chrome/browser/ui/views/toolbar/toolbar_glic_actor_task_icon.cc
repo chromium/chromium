@@ -78,6 +78,12 @@ void ToolbarGlicActorTaskIcon::GetBubbleAnchorAsync(
   std::move(callback).Run(views::BubbleAnchor(this));
 }
 
+void ToolbarGlicActorTaskIcon::UpdateSplitButtonUi(
+    const GlicSplitButtonUiState& state,
+    GlicSplitButtonDelegate& delegate) {
+  GlicActorTaskIcon<ToolbarButton>::UpdateSplitButtonUi(state, delegate);
+}
+
 void ToolbarGlicActorTaskIcon::AddedToWidget() {
   SetDefaultBackgroundColorId(kColorToolbarGlicButtonBackgroundDefault);
   if (GetColorProvider()) {

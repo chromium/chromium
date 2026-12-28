@@ -12,6 +12,9 @@
 
 namespace glic {
 
+class GlicSplitButtonDelegate;
+struct GlicSplitButtonUiState;
+
 // Abstract interface for controlling the toolbar Glic actor task icon (the
 // autobrowse task indicator), implemented by both the Views
 // (`ToolbarGlicActorTaskIcon`) and WebUI (`WebUIGlicActorTaskIconControl`)
@@ -39,6 +42,10 @@ class ToolbarGlicActorTaskIconInterface {
   // becomes hidden first, or a new request is made.
   virtual void GetBubbleAnchorAsync(
       base::OnceCallback<void(views::BubbleAnchor)> callback) = 0;
+  // Applies the Activity Hub `state` to the icon and tells `delegate` to show
+  // or hide the icon, or to show or update its nudge.
+  virtual void UpdateSplitButtonUi(const GlicSplitButtonUiState& state,
+                                   GlicSplitButtonDelegate& delegate) = 0;
 
  protected:
   ~ToolbarGlicActorTaskIconInterface() = default;

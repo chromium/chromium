@@ -35,6 +35,9 @@
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/external_protocol/external_protocol_handler.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_feature.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_tuning_utils.h"
 #include "chrome/browser/profiles/profile.h"
@@ -704,10 +707,13 @@ void WebUIToolbarWebView::AddedToWidget() {
     if (features::IsWebUIPinnedToolbarActionsEnabled()) {
       pinned_toolbar_actions_.Init();
     }
-    if (features::IsWebUIGlicButtonEnabled()) {
+    if (features::IsWebUIGlicButtonEnabled() &&
+        glic::GlicEnabling::IsProfileEligible(browser_->GetProfile())) {
       glic_control_.Init();
-      if (base::FeatureList::IsEnabled(features::kGlicActorUi) &&
-          features::kGlicActorUiTaskIcon.Get()) {
+      if ((base::FeatureList::IsEnabled(features::kGlicActorUi) &&
+           features::kGlicActorUiTaskIcon.Get()) ||
+          glic::GetGlicProviderSpec(browser_->GetProfile())
+              .SupportsFeature(glic::GlicFeature::kActivityHub)) {
         glic_actor_task_icon_control_.Init();
       }
     }

@@ -513,8 +513,10 @@ void ToolbarView::Init() {
 
   if (features::IsWebUIGlicButtonEnabled() && toolbar_webview_ &&
       glic::GlicEnabling::IsProfileEligible(browser_view_->GetProfile()) &&
-      base::FeatureList::IsEnabled(features::kGlicActorUi) &&
-      features::kGlicActorUiTaskIcon.Get()) {
+      ((base::FeatureList::IsEnabled(features::kGlicActorUi) &&
+        features::kGlicActorUiTaskIcon.Get()) ||
+       glic::GetGlicProviderSpec(browser_view_->GetProfile())
+           .SupportsFeature(glic::GlicFeature::kActivityHub))) {
     glic_secondary_button_ = toolbar_webview_->GetGlicActorTaskIconControl();
   }
 
@@ -1053,11 +1055,8 @@ void ToolbarView::SetGlicSecondaryButtonPressedState(bool pressed) {
 
 void ToolbarView::UpdateGlicSplitButtonUi(
     const glic::GlicSplitButtonUiState& state) {
-  // TODO(crbug.com/585185281): Route this through
-  // `ToolbarGlicActorTaskIconInterface` so the WebUI toolbar supports Activity
-  // Hub.
-  if (glic_secondary_button_view_) {
-    glic_secondary_button_view_->UpdateSplitButtonUi(state, *this);
+  if (glic_secondary_button_) {
+    glic_secondary_button_->UpdateSplitButtonUi(state, *this);
   }
 }
 

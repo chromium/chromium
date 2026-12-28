@@ -736,6 +736,7 @@ if (!is_android && !is_chromeos_device) {
       "//chrome/browser/glic",
       "//chrome/browser/glic/browser_ui/activity_list_bubble:controller",
       "//chrome/browser/glic/browser_ui/activity_list_bubble:ui",
+      "//chrome/browser/glic/public:provider_features",
       "//chrome/browser/history",
       "//chrome/browser/performance_manager/public/user_tuning",
       "//chrome/browser/preloading",

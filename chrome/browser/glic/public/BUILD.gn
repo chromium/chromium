@@ -47,6 +47,7 @@ source_set("provider_features") {
     "//chrome/browser/ui/views/profiles/feature_showcase:unit_tests",
     "//chrome/browser/ui/views/tabs:unit_tests",
     "//chrome/browser/ui/views/tabs/glic:browser_tests",
+    "//chrome/browser/ui/views/toolbar:interactive_ui_tests",
     "//chrome/browser/ui/views/toolbar:unit_tests",
     "//chrome/browser/ui/webui/drive_picker_host:unit_tests",
     "//chrome/browser/ui/webui/drive_picker_host/untrusted:unit_tests",
