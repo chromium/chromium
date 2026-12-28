@@ -16341,6 +16341,25 @@
             ]
         }
     ],
+    "OptimizeWebRequestProxyForNavigationPreconnect": [
+        {
+            "platforms": [
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "OptimizeWebRequestProxyForNavigationPreconnect"
+                    ]
+                }
+            ]
+        }
+    ],
     "OptimizeWebRequestProxyForServiceWorkerAutoPreload": [
         {
             "platforms": [
