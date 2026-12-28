@@ -1861,6 +1861,13 @@ bool ContextualTasksUiService::ShouldAddRequiredSidePanelUrlChanges(
           << " value mismatch";
       return true;
     }
+    if (key == "gl" && contextual_tasks::ShouldForceCountryCodeUS() &&
+        current_val != value) {
+      OMNIBOX_LOG("nav_trace")
+          << "ShouldAddRequiredSidePanelUrlChanges: gl value mismatch "
+             "(forcing US)";
+      return true;
+    }
   }
 
   return false;
@@ -1918,8 +1925,11 @@ GURL ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
   GURL new_url = url;
   for (const auto& [key, value] : common_params) {
     std::string current_val;
-    // Skip existing keys except `gsc` and `cs`.
-    if (key != lens::kChromeSidePanelParameterKey && key != "cs" &&
+    // Skip existing keys unless they are forced.
+    const bool is_forced_param =
+        key == lens::kChromeSidePanelParameterKey || key == "cs" ||
+        (key == "gl" && contextual_tasks::ShouldForceCountryCodeUS());
+    if (!is_forced_param &&
         net::GetValueForKeyInQuery(new_url, key, &current_val)) {
       continue;
     }

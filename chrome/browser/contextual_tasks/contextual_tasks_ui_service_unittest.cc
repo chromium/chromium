@@ -7013,4 +7013,47 @@ TEST_F(ContextualTasksUiServiceTest,
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+TEST_F(ContextualTasksUiServiceTest,
+       AddRequiredSidePanelUrlChanges_ForcesGlUs) {
+  base::test::ScopedFeatureList country_feature_list;
+  country_feature_list.InitAndEnableFeature(kContextualTasksForceCountryCodeUS);
+
+  // URL with no gl param should have gl=us added.
+  {
+    GURL url("https://www.google.com/search?q=test");
+    GURL updated_url = ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+        url, web_contents());
+    std::string gl_val;
+    EXPECT_TRUE(net::GetValueForKeyInQuery(updated_url, "gl", &gl_val));
+    EXPECT_EQ(gl_val, "us");
+  }
+
+  // URL with gl=ca should be overridden to gl=us.
+  {
+    GURL url("https://www.google.com/search?q=test&gl=ca");
+    GURL updated_url = ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+        url, web_contents());
+    std::string gl_val;
+    EXPECT_TRUE(net::GetValueForKeyInQuery(updated_url, "gl", &gl_val));
+    EXPECT_EQ(gl_val, "us");
+  }
+
+  // ShouldAddRequiredSidePanelUrlChanges should detect gl mismatch when
+  // forcing US country code.
+  {
+    service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+    GURL base_url = ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+        GURL("https://www.google.com/search?q=test"), web_contents());
+    EXPECT_FALSE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+        CreateOpenUrlParams(base_url, /*is_renderer_initiated=*/false),
+        web_contents()));
+
+    GURL mismatched_gl_url =
+        net::AppendOrReplaceQueryParameter(base_url, "gl", "ca");
+    EXPECT_TRUE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
+        CreateOpenUrlParams(mismatched_gl_url, /*is_renderer_initiated=*/false),
+        web_contents()));
+  }
+}
+
 }  // namespace contextual_tasks
