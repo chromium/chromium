@@ -57,13 +57,11 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.FakeProfileAttributesStorage;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
 import org.chromium.chrome.browser.settings.SettingsActivity;
-import org.chromium.chrome.browser.settings.SettingsInTab;
 import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
@@ -1086,8 +1084,7 @@ public class SigninBridgeTest {
     }
 
     @Test
-    @EnableFeatures(SigninFeatures.OPEN_SYSTEM_ACCOUNT_SETTINGS_DIRECTLY)
-    public void testOpenAccountManagementScreen_desktop_flagEnabled() {
+    public void testOpenAccountManagementScreen_desktop() {
         DeviceInfo.setIsDesktopForTesting(true);
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         when(mWindowAndroidMock.getActivity()).thenReturn(new WeakReference<>(activity));
@@ -1103,30 +1100,7 @@ public class SigninBridgeTest {
     }
 
     @Test
-    @DisableFeatures(SigninFeatures.OPEN_SYSTEM_ACCOUNT_SETTINGS_DIRECTLY)
-    public void testOpenAccountManagementScreen_desktop_flagDisabled() {
-        DeviceInfo.setIsDesktopForTesting(true);
-
-        SigninBridge.openAccountManagementScreen(
-                mWindowAndroidMock, GAIAServiceType.GAIA_SERVICE_TYPE_NONE);
-
-        Intent intent =
-                shadowOf((Application) ApplicationProvider.getApplicationContext())
-                        .getNextStartedActivity();
-        Assert.assertNotNull(intent);
-        Assert.assertNotEquals(Settings.ACTION_SYNC_SETTINGS, intent.getAction());
-        // When SettingsInTab is enabled on desktop, settings opens in a browser tab via
-        // ChromeLauncherActivity (chrome://settings) instead of starting SettingsActivity.
-        Assert.assertEquals(
-                SettingsInTab.shouldOpenSettingsInTab()
-                        ? ChromeLauncherActivity.class.getName()
-                        : SettingsActivity.class.getName(),
-                intent.getComponent().getClassName());
-    }
-
-    @Test
-    @EnableFeatures(SigninFeatures.OPEN_SYSTEM_ACCOUNT_SETTINGS_DIRECTLY)
-    public void testOpenAccountManagementScreen_nonDesktop_flagEnabled() {
+    public void testOpenAccountManagementScreen_nonDesktop() {
         DeviceInfo.setIsDesktopForTesting(false);
 
         SigninBridge.openAccountManagementScreen(

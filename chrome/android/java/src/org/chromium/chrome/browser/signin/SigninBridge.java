@@ -283,9 +283,7 @@ final class SigninBridge {
         ThreadUtils.assertOnUiThread();
         // TODO(crbug.com/8225307): Allowlist DeviceInfo.isDesktop() for this use case or branch
         // in native code for desktop.
-        if (DeviceInfo.isDesktop()
-                && SigninFeatureMap.isEnabled(
-                        SigninFeatures.OPEN_SYSTEM_ACCOUNT_SETTINGS_DIRECTLY)) {
+        if (DeviceInfo.isDesktop()) {
             Activity activity = windowAndroid.getActivity().get();
             if (activity != null) {
                 SigninUtils.openDeviceSettingsForAllAccounts(activity);

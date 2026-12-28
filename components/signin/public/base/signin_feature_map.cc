@@ -33,7 +33,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &switches::kEnableAiSubscriptionAvatarRing,
     &switches::kForceStartupSigninPromo,
     &switches::kForceHistoryOptInScreen,
-    &switches::kOpenSystemAccountSettingsDirectly,
     &switches::kSyncEnableBookmarksInTransportMode,
     &switches::kMakeIdentityManagerSourceOfAccounts,
     &switches::kMakeIdentityManagerSourceOfAccountsPart2,
