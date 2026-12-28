@@ -309,7 +309,7 @@ export class ComposeboxDropdownElement extends CrLitElement {
   }
 
   /**
-   * @returns Unique suggestion group IDs in natural order of appearance in
+   * @return Unique suggestion group IDs in natural order of appearance in
    *     matches.
    */
   protected groupIds_(): number[] {
