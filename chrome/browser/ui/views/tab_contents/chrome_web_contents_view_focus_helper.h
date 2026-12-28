@@ -32,6 +32,10 @@ class ChromeWebContentsViewFocusHelper
   void StoreFocus();
   bool RestoreFocus();
   void ResetStoredFocus();
+  // Resets the stored focus view only if the underlying tracker still holds
+  // `view`, even when `view` is currently hidden or detached. A null `view` is
+  // a no-op; `view` is not retained.
+  void ResetStoredFocusIfMatching(const views::View* view);
   bool Focus();
   bool TakeFocus(bool reverse);
   // Returns the View that will be focused if RestoreFocus() is called.

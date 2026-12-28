@@ -13,6 +13,7 @@
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
@@ -22,6 +23,7 @@
 #include "extensions/common/extension_id.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+#include "ui/views/widget/widget_observer.h"
 
 class BrowserWindowInterface;
 class SidePanelEntry;
@@ -33,6 +35,7 @@ class WebContents;
 
 namespace views {
 class View;
+class Widget;
 }  // namespace views
 
 namespace agents {
@@ -62,7 +65,8 @@ class AgentSidePanelView;
 //     the hosted `views::WebView` detaches it synchronously.
 class AgentSidePanelCoordinator : public AgentService::Observer,
                                   public TabStripModelObserver,
-                                  public SidePanelEntryObserver {
+                                  public SidePanelEntryObserver,
+                                  public views::WidgetObserver {
  public:
   DECLARE_USER_DATA(AgentSidePanelCoordinator);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kOpenInPipButtonElementId);
@@ -107,11 +111,18 @@ class AgentSidePanelCoordinator : public AgentService::Observer,
   void OnEntryHidden(SidePanelEntry* entry,
                      SidePanelEntryHideReason reason) override;
 
+  // views::WidgetObserver:
+  void OnWidgetTreeActivated(views::Widget* root_widget,
+                             views::Widget* active_widget) override;
+  void OnWidgetDestroying(views::Widget* widget) override;
+
  private:
   class PaneHost;
 
   void DetachPaneWebContents(content::WebContents* web_contents);
   void ClearDisplayedPaneView();
+  void StoreFocusForActiveTab();
+  void ClearPendingTabStoredFocus();
   void SyncSidePanelToActiveTab(AgentPaneFocusBehavior focus_behavior);
   bool IsDisplayingPane(std::string_view pane_id) const;
   bool IsPaneShadowed(std::string_view pane_id) const;
@@ -145,6 +156,13 @@ class AgentSidePanelCoordinator : public AgentService::Observer,
       agent_service_observation_{this};
   base::ScopedObservation<SidePanelEntry, SidePanelEntryObserver>
       side_panel_entry_observation_{this};
+  // Tracks the tab whose `ChromeWebContentsViewFocusHelper` was updated by
+  // `StoreFocusForActiveTab()` so the deferred pane focus is cleared on
+  // activation, hide, detach, or tab switch without leaking across cached view
+  // reuse.
+  base::WeakPtr<content::WebContents> pending_tab_focus_contents_;
+  base::ScopedObservation<views::Widget, views::WidgetObserver>
+      pending_tab_focus_widget_observation_{this};
 
   ui::ScopedUnownedUserData<AgentSidePanelCoordinator>
       scoped_unowned_user_data_;

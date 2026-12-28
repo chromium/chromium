@@ -11,8 +11,10 @@
 #include "base/scoped_observation.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/types/expected.h"
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
@@ -25,6 +27,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_focus_helper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -40,9 +43,11 @@
 #include "net/test/embedded_test_server/http_response.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/interaction/polling_state_observer.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
@@ -194,6 +199,30 @@ class AgentSidePanelCoordinatorInteractiveTest : public InteractiveBrowserTest {
     return std::move(*pane);
   }
 
+  // Opens and activates a second browser window so `browser()` loses activation
+  // before exercising inactive-window focus deferral.
+  BrowserWindowInterface* OpenAndActivateSecondBrowser() {
+    BrowserView* browser_view =
+        BrowserView::GetBrowserViewForBrowser(browser());
+    CHECK(browser_view->IsActive());
+    BrowserWindowInterface* other_browser =
+        CreateBrowser(browser()->GetProfile());
+    CHECK(ui_test_utils::BringBrowserWindowToFront(other_browser));
+    CHECK(BrowserView::GetBrowserViewForBrowser(other_browser)->IsActive());
+    CHECK(base::test::RunUntil(
+        [browser_view]() { return !browser_view->IsActive(); }));
+    return other_browser;
+  }
+
+  // Closes the foreground window so `browser()` regains activation without
+  // programmatic cross-window reactivation (unsupported on bundled Weston; see
+  // crbug.com/40863331).
+  void CloseForegroundBrowserAndWaitForMainActive(
+      BrowserWindowInterface* other_browser) {
+    CloseBrowserSynchronously(other_browser);
+    ui_test_utils::WaitUntilBrowserBecomeActive(browser());
+  }
+
  private:
   base::test::ScopedFeatureList feature_list_{features::kAgents};
 };
@@ -318,22 +347,18 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorInteractiveTest,
                        BindToTabsOnInactiveWindowStoresFocusWithoutActivating) {
   tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
-  ASSERT_TRUE(browser_view->IsActive());
-
-  BrowserWindowInterface* other_browser =
-      CreateBrowser(browser()->GetProfile());
-  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(other_browser));
+  BrowserWindowInterface* other_browser = OpenAndActivateSecondBrowser();
   BrowserView* other_view =
       BrowserView::GetBrowserViewForBrowser(other_browser);
-  ASSERT_TRUE(other_view->IsActive());
-  ASSERT_TRUE(base::test::RunUntil(
-      [browser_view]() { return !browser_view->IsActive(); }));
 
   AgentPaneInfo pane =
       CreateLoadedHiddenPane(kAgentIdA, "agent-a.example", "/onfocus");
   content::WebContents* wc = pane_manager()->GetWebContents(pane.pane_id);
   views::FocusManager* focus_manager = browser_view->GetFocusManager();
   SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  auto* focus_helper =
+      ChromeWebContentsViewFocusHelper::FromWebContents(tab->GetContents());
+  ASSERT_NE(nullptr, focus_helper);
 
   {
     ActivationRecorder recorder(browser_view->GetWidget());
@@ -347,6 +372,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorInteractiveTest,
         views::AsViewClass<views::WebView>(focus_manager->GetStoredFocusView());
     ASSERT_NE(nullptr, stored_web_view);
     EXPECT_EQ(wc, stored_web_view->web_contents());
+    EXPECT_EQ(stored_web_view, focus_helper->GetStoredFocus());
 
     // Unbinding while inactive clears stored panel focus without triggering
     // `ClearNativeFocus()` or post-close tab focus restore.
@@ -360,6 +386,8 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorInteractiveTest,
     ASSERT_TRUE(pane_manager()
                     ->BindToTabs(kAgentIdA, pane.pane_id, {tab->GetHandle()})
                     .has_value());
+    EXPECT_EQ(focus_manager->GetStoredFocusView(),
+              focus_helper->GetStoredFocus());
     views::View* resize_area =
         views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
             kSidePanelResizeAreaElementId,
@@ -390,6 +418,7 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorInteractiveTest,
         views::AsViewClass<views::WebView>(focus_manager->GetStoredFocusView());
     ASSERT_NE(nullptr, rebound_web_view);
     EXPECT_EQ(wc, rebound_web_view->web_contents());
+    EXPECT_EQ(rebound_web_view, focus_helper->GetStoredFocus());
 
     // Round-trip a native pointer event to the foreground window before
     // checking `recorder` so queued async activation requests are observed.
@@ -401,9 +430,128 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorInteractiveTest,
     EXPECT_TRUE(other_view->IsActive());
   }
 
-  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  CloseForegroundBrowserAndWaitForMainActive(other_browser);
   EXPECT_TRUE(WaitForWebContentsFocused(wc));
   EXPECT_TRUE(WaitForPromptFocused(wc));
+  // Even without an armed `restore_focus_on_activation_` flag, activation
+  // clears the per-tab mirror so a later `RestoreFocus()` cannot reuse it.
+  EXPECT_EQ(nullptr, focus_helper->GetStoredFocus());
+}
+
+// Regression test for crbug.com/593046030: detaching the active tab via
+// `CreatePaneFromTab()` in an inactive window switches the active tab and arms
+// `BrowserView::restore_focus_on_activation_`. Verifies the window stays
+// inactive, deferred focus is mirrored to the target tab's focus helper,
+// subsequent activation focuses the pane and its prompt input, and the per-tab
+// mirror is cleared afterward.
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorInteractiveTest,
+                       CreatePaneFromTabOnInactiveWindowFocusesOnActivation) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* target_tab = tab_strip->GetActiveTab();
+  auto* target_helper = ChromeWebContentsViewFocusHelper::FromWebContents(
+      target_tab->GetContents());
+  ASSERT_NE(nullptr, target_helper);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), embedded_test_server()->GetURL("agent-a.example", "/onfocus"),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  tabs::TabInterface* source_tab = tab_strip->GetActiveTab();
+  ASSERT_NE(target_tab, source_tab);
+
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  BrowserWindowInterface* other_browser = OpenAndActivateSecondBrowser();
+  BrowserView* other_view =
+      BrowserView::GetBrowserViewForBrowser(other_browser);
+
+  CreatePaneFromTabOptions opts;
+  opts.target_tabs = {target_tab->GetHandle()};
+  std::string pane_id;
+  {
+    ActivationRecorder recorder(browser_view->GetWidget());
+    // Detaching the active `source_tab` switches to `target_tab` while inactive
+    // and arms `BrowserView::restore_focus_on_activation_`.
+    base::expected<AgentPaneInfo, std::string> pane =
+        pane_manager()->CreatePaneFromTab(kAgentIdA, source_tab->GetHandle(),
+                                          std::move(opts));
+    ASSERT_TRUE(pane.has_value()) << pane.error();
+    pane_id = pane->pane_id;
+    EXPECT_EQ(target_tab, tab_strip->GetActiveTab());
+    // Flush queued input/events to `other_view` before checking `recorder`.
+    ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+        other_view->GetBoundsInScreen().CenterPoint(),
+        other_view->GetWidget()->GetNativeWindow()));
+    EXPECT_FALSE(recorder.activated());
+    EXPECT_FALSE(browser_view->IsActive());
+    EXPECT_TRUE(other_view->IsActive());
+    EXPECT_NE(nullptr, target_helper->GetStoredFocus());
+    EXPECT_EQ(browser_view->GetFocusManager()->GetStoredFocusView(),
+              target_helper->GetStoredFocus());
+  }
+
+  content::WebContents* wc = pane_manager()->GetWebContents(pane_id);
+  ASSERT_NE(nullptr, wc);
+  CloseForegroundBrowserAndWaitForMainActive(other_browser);
+  EXPECT_TRUE(WaitForWebContentsFocused(wc));
+  EXPECT_TRUE(WaitForPromptFocused(wc));
+  EXPECT_EQ(nullptr, target_helper->GetStoredFocus());
+}
+
+// Regression test for crbug.com/593046030: replacing the agent side panel while
+// the window is inactive clears the per-tab focus mirror via
+// `ResetStoredFocusIfMatching()` so re-showing the cached view without focus
+// does not resurrect the stale stored view or pull focus on activation.
+IN_PROC_BROWSER_TEST_F(
+    AgentSidePanelCoordinatorInteractiveTest,
+    ReplacingPanelWhileInactiveClearsDeferredPaneFocusMirror) {
+  tabs::TabInterface* target_tab =
+      browser()->GetTabStripModel()->GetActiveTab();
+  auto* target_helper = ChromeWebContentsViewFocusHelper::FromWebContents(
+      target_tab->GetContents());
+  ASSERT_NE(nullptr, target_helper);
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  BrowserWindowInterface* other_browser = OpenAndActivateSecondBrowser();
+
+  AgentPaneInfo pane =
+      CreateLoadedHiddenPane(kAgentIdA, "agent-a.example", "/onfocus");
+  content::WebContents* wc = pane_manager()->GetWebContents(pane.pane_id);
+  ASSERT_NE(nullptr, wc);
+  ASSERT_TRUE(
+      pane_manager()
+          ->BindToTabs(kAgentIdA, pane.pane_id, {target_tab->GetHandle()})
+          .has_value());
+  views::ViewTracker pending_web_view_tracker(target_helper->GetStoredFocus());
+  ASSERT_NE(nullptr, pending_web_view_tracker.view());
+
+  // Replace with Bookmarks while inactive so `AgentSidePanelView` stays cached
+  // instead of being destroyed and `OnEntryWillHide()` clears the mirror.
+  SidePanelUI::ShowOptions no_focus(
+      SidePanelOpenTrigger::kPinnedEntryToolbarButton);
+  no_focus.focus_on_show = false;
+  no_focus.suppress_animations = true;
+  side_panel_ui->Show(SidePanelEntryId::kBookmarks, no_focus);
+  ASSERT_TRUE(side_panel_ui->IsSidePanelEntryShowing(
+      SidePanelEntryKey(SidePanelEntryId::kBookmarks)));
+  ASSERT_NE(nullptr, pending_web_view_tracker.view());
+
+  // Re-show the same cached view with `kPreserve` so it becomes focusable again
+  // without storing focus; `GetStoredFocus()` is null only if it was cleared.
+  AgentPaneHost::From(browser())->SyncSidePanelToActiveTab(
+      AgentPaneFocusBehavior::kPreserve);
+  ASSERT_TRUE(side_panel_ui->IsSidePanelEntryShowing(
+      SidePanelEntryKey(SidePanelEntryId::kAgentPane)));
+  ASSERT_NE(nullptr, pending_web_view_tracker.view());
+  EXPECT_TRUE(pending_web_view_tracker.view()->IsFocusable());
+  EXPECT_EQ(nullptr, target_helper->GetStoredFocus());
+  EXPECT_EQ(nullptr, browser_view->GetFocusManager()->GetStoredFocusView());
+
+  // Restore focus to `target_tab` on activation and confirm the pane stays out.
+  browser_view->GetFocusManager()->SetStoredFocusView(
+      browser_view->GetActiveContentsWebView());
+  CloseForegroundBrowserAndWaitForMainActive(other_browser);
+  EXPECT_TRUE(WaitForWebContentsFocused(target_tab->GetContents()));
+  EXPECT_FALSE(HasRenderWidgetFocus(wc));
 }
 
 }  // namespace

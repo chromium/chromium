@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
@@ -23,6 +24,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_view_delegate.h"
 #include "content/public/test/test_web_contents_factory.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/context_menu_data/edit_flags.h"
 #include "ui/base/clipboard/test/test_clipboard.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -480,5 +482,25 @@ TEST_F(ChromeWebContentsViewFocusHelperTest,
   EXPECT_TRUE(observer.activation_restore_result());
   EXPECT_TRUE(widget_->IsActive());
   EXPECT_TRUE(focusable_view_->HasFocus());
+  EXPECT_EQ(focus_helper()->GetStoredFocus(), nullptr);
+}
+
+TEST_F(ChromeWebContentsViewFocusHelperTest, ResetStoredFocusIfMatching) {
+  focus_helper()->SetStoredFocusView(focusable_view_);
+  focus_helper()->ResetStoredFocusIfMatching(nullptr);
+  focus_helper()->ResetStoredFocusIfMatching(web_view_);
+  EXPECT_EQ(focus_helper()->GetStoredFocus(), focusable_view_);
+
+  // Still matches and resets while the tracked view is hidden (when
+  // `GetStoredFocus()` returns nullptr).
+  focusable_view_->SetVisible(false);
+  ASSERT_EQ(focus_helper()->GetStoredFocus(), nullptr);
+  focus_helper()->ResetStoredFocusIfMatching(web_view_);
+  focusable_view_->SetVisible(true);
+  EXPECT_EQ(focus_helper()->GetStoredFocus(), focusable_view_);
+
+  focusable_view_->SetVisible(false);
+  focus_helper()->ResetStoredFocusIfMatching(focusable_view_);
+  focusable_view_->SetVisible(true);
   EXPECT_EQ(focus_helper()->GetStoredFocus(), nullptr);
 }

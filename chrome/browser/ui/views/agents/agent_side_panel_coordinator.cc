@@ -18,6 +18,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -42,6 +43,7 @@
 #include "chrome/browser/ui/views/agents/agent_shared_tabs_chip.h"
 #include "chrome/browser/ui/views/agents/agent_shared_tabs_controller.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+#include "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_focus_helper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/input/native_web_keyboard_event.h"
@@ -551,6 +553,7 @@ class AgentSidePanelView : public views::View {
   }
 
   AgentSharedTabsChip* shared_tabs_chip() { return shared_tabs_chip_; }
+  views::View* web_view() { return web_view_.get(); }
 
   void RequestFocus() override {
     if (web_view_) {
@@ -559,12 +562,6 @@ class AgentSidePanelView : public views::View {
   }
 
   void StoreFocus() {
-    // TODO(crbug.com/593046030): After a tab switch in an inactive window
-    // (such as `CreatePaneFromTab()` or `BindToTabs()` detaching an active
-    // `tab` pane) or a window's first `Show()`, `BrowserView` restores the
-    // selected tab's `ChromeWebContentsViewFocusHelper` over `FocusManager`'s
-    // stored view on activation. Mirror and cancel deferred pane focus on that
-    // helper per tab and binding (and on activation) once tracked.
     if (views::FocusManager* focus_manager = GetFocusManager();
         focus_manager && web_view_) {
       focus_manager->SetStoredFocusView(web_view_);
@@ -695,6 +692,7 @@ AgentSidePanelCoordinator::~AgentSidePanelCoordinator() {
   displayed_web_contents_ = nullptr;
   displayed_pane_.reset();
   shared_tabs_controller_.reset();
+  ClearPendingTabStoredFocus();
 
   if (view_) {
     view_->ClearWebContents();
@@ -751,12 +749,52 @@ void AgentSidePanelCoordinator::DetachPaneWebContents(
 }
 
 void AgentSidePanelCoordinator::ClearDisplayedPaneView() {
+  ClearPendingTabStoredFocus();
   if (shared_tabs_controller_) {
     shared_tabs_controller_->SetPane({}, std::nullopt);
     shared_tabs_controller_->CloseBubble();
   }
   if (view_) {
     view_->ClearWebContents();
+  }
+}
+
+void AgentSidePanelCoordinator::StoreFocusForActiveTab() {
+  ClearPendingTabStoredFocus();
+  CHECK(view_);
+  view_->StoreFocus();
+
+  tabs::TabInterface* active_tab = browser_->GetActiveTabInterface();
+  content::WebContents* active_tab_contents =
+      active_tab ? active_tab->GetContents() : nullptr;
+  views::Widget* widget = view_->GetWidget();
+  views::Widget* top_level_widget =
+      widget ? widget->GetTopLevelWidget() : nullptr;
+  if (!active_tab_contents || !top_level_widget ||
+      top_level_widget->IsActive()) {
+    return;
+  }
+  // Mirror deferred focus onto the active tab's focus helper so
+  // `BrowserView::OnWidgetActivationChanged()` does not override `web_view()`
+  // with the tab or omnibox when `restore_focus_on_activation_` is armed.
+  if (auto* focus_helper = ChromeWebContentsViewFocusHelper::FromWebContents(
+          active_tab_contents)) {
+    focus_helper->SetStoredFocusView(view_->web_view());
+    pending_tab_focus_contents_ = active_tab_contents->GetWeakPtr();
+    pending_tab_focus_widget_observation_.Observe(top_level_widget);
+  }
+}
+
+void AgentSidePanelCoordinator::ClearPendingTabStoredFocus() {
+  pending_tab_focus_widget_observation_.Reset();
+  base::WeakPtr<content::WebContents> contents =
+      std::exchange(pending_tab_focus_contents_, nullptr);
+  if (!contents || !view_) {
+    return;
+  }
+  if (auto* focus_helper =
+          ChromeWebContentsViewFocusHelper::FromWebContents(contents.get())) {
+    focus_helper->ResetStoredFocusIfMatching(view_->web_view());
   }
 }
 
@@ -842,7 +880,7 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab(
     if (should_focus && view_ && side_panel_ui->IsSidePanelEntryShowing(key) &&
         !is_hiding_) {
       if (!is_window_active) {
-        view_->StoreFocus();
+        StoreFocusForActiveTab();
       } else if (was_showing && !was_hiding) {
         // `Show()` is not called when `kAgentPane` stays active in place.
         view_->RequestFocus();
@@ -892,9 +930,11 @@ void AgentSidePanelCoordinator::OnTabStripModelChanged(
     const TabStripModelChange& change,
     const TabStripSelectionChange& selection) {
   if (tab_strip_model->closing_all()) {
+    ClearPendingTabStoredFocus();
     return;
   }
   if (selection.active_tab_changed()) {
+    ClearPendingTabStoredFocus();
     SyncSidePanelToActiveTab(AgentPaneFocusBehavior::kPreserve);
   }
 }
@@ -903,6 +943,7 @@ void AgentSidePanelCoordinator::OnEntryWillHide(
     SidePanelEntry* entry,
     SidePanelEntryHideReason reason) {
   is_hiding_ = true;
+  ClearPendingTabStoredFocus();
   if (shared_tabs_controller_) {
     shared_tabs_controller_->CloseBubble();
   }
@@ -942,6 +983,21 @@ void AgentSidePanelCoordinator::OnEntryHidden(SidePanelEntry* entry,
   if (closing_pane_id.has_value()) {
     pane_manager_->ClosePaneFromUserAction(*closing_pane_id);
   }
+}
+
+void AgentSidePanelCoordinator::OnWidgetTreeActivated(
+    views::Widget* root_widget,
+    views::Widget* active_widget) {
+  // Runs after all `OnWidgetActivationChanged()` observers, so `BrowserView`
+  // has already consumed the stored view when `restore_focus_on_activation_`
+  // was armed; clear any unconsumed entry from ordinary activations.
+  if (active_widget == pending_tab_focus_widget_observation_.GetSource()) {
+    ClearPendingTabStoredFocus();
+  }
+}
+
+void AgentSidePanelCoordinator::OnWidgetDestroying(views::Widget* widget) {
+  ClearPendingTabStoredFocus();
 }
 
 std::unique_ptr<views::View> AgentSidePanelCoordinator::CreateSidePanelView(
@@ -1023,6 +1079,7 @@ void AgentSidePanelCoordinator::ClearToolbarActiveAgent() {
 }
 
 void AgentSidePanelCoordinator::OnViewDestroyed() {
+  ClearPendingTabStoredFocus();
   shared_tabs_controller_.reset();
   view_ = nullptr;
 }

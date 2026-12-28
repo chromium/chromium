@@ -143,6 +143,13 @@ void ChromeWebContentsViewFocusHelper::ResetStoredFocus() {
   last_focused_view_tracker_.SetView(nullptr);
 }
 
+void ChromeWebContentsViewFocusHelper::ResetStoredFocusIfMatching(
+    const views::View* view) {
+  if (view && last_focused_view_tracker_.view() == view) {
+    last_focused_view_tracker_.SetView(nullptr);
+  }
+}
+
 views::View* ChromeWebContentsViewFocusHelper::GetStoredFocus() {
   views::View* last_focused_view = last_focused_view_tracker_.view();
   views::FocusManager* focus_manager = GetFocusManager();

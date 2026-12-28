@@ -224,6 +224,7 @@ source_set("side_panel_coordinator") {
     "//extensions/common",
     "//ui/base/interaction",
     "//ui/base/unowned_user_data",
+    "//ui/views",
   ]
 
   deps = [
@@ -240,6 +241,7 @@ source_set("side_panel_coordinator") {
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/views/frame:toolbar_button_provider",
+    "//chrome/browser/ui/views/tab_contents",
     "//chrome/common:chrome_features",
     "//components/input",
     "//components/tabs:public",
@@ -251,7 +253,6 @@ source_set("side_panel_coordinator") {
     "//ui/base/mojom",
     "//ui/gfx",
     "//ui/gfx/geometry",
-    "//ui/views",
     "//ui/views/controls/webview",
     "//url",
   ]
@@ -409,6 +410,7 @@ source_set("interactive_ui_tests") {
     "//chrome/browser/ui/views/bubble",
     "//chrome/browser/ui/views/extensions:extension_popup",
     "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/browser/ui/views/tab_contents",
     "//chrome/browser/ui/views/toolbar",
     "//chrome/common:chrome_features",
     "//chrome/test:test_support",
@@ -423,6 +425,7 @@ source_set("interactive_ui_tests") {
     "//net:test_support",
     "//testing/gtest",
     "//ui/base:test_support",
+    "//ui/base/mojom",
     "//ui/events:test_support",
     "//ui/gfx",
     "//ui/views",
