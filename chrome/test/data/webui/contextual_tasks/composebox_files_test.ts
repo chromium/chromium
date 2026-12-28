@@ -643,13 +643,13 @@ suite('ContextualTasksComposeboxForkFilesTest', () => {
     });
 
     test(
-        'attachedContext changes fire on-context-files-changed and update ' +
+        'attachedContext changes fire context-files-changed and update ' +
             'tooltip visibility',
         async () => {
           const {wrapper, innerComposebox} = parts;
           let contextFilesChangedCount = 0;
           let tooltipVisibilityCount = 0;
-          innerComposebox.addEventListener('on-context-files-changed', () => {
+          innerComposebox.addEventListener('context-files-changed', () => {
             contextFilesChangedCount++;
           });
           wrapper.addEventListener('update-tooltip-visibility', () => {
@@ -669,7 +669,7 @@ suite('ContextualTasksComposeboxForkFilesTest', () => {
           assertEquals(2, contextFilesChangedCount);
           assertTrue(tooltipVisibilityCount > tooltipCountBeforeDelete);
 
-          // Unrelated updates must not fire on-context-files-changed.
+          // Unrelated updates must not fire context-files-changed.
           innerComposebox.input = 'hello';
           await innerComposebox.updateComplete;
           assertEquals(2, contextFilesChangedCount);

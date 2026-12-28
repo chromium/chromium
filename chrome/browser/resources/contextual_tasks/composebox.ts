@@ -320,7 +320,7 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
           });
 
       this.eventTracker_.add(
-          composebox.getDropTarget(), 'on-context-files-changed', () => {
+          composebox.getDropTarget(), 'context-files-changed', () => {
             this.revalidatePendingSubmit_();
             this.fire('update-tooltip-visibility');
           });

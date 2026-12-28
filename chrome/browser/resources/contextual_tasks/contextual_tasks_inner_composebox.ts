@@ -274,7 +274,7 @@ export class
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
     if (changedProperties.has('attachedContext')) {
-      this.dispatchEvent(new CustomEvent('on-context-files-changed'));
+      this.dispatchEvent(new CustomEvent('context-files-changed'));
     }
     if (changedProperties.has('input') || changedProperties.has('result') ||
         changedProperties.has('showDropdown')) {
