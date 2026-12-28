@@ -2844,4 +2844,44 @@ TEST_F(InputStateModelTest, UpdateConfig_PopulatedToEmptyClearsState) {
   EXPECT_EQ(1, notify_count);
 }
 
+// Regression test for crbug.com/487733624: verifies `image_gen_upload_active`
+// stays synchronized with uploaded image context changes via
+// `OnContextChanged()` when `TOOL_MODE_IMAGE_GEN` is active.
+TEST_F(InputStateModelTest, Regression_Bug487733624_ImageGenUploadActiveSync) {
+  omnibox::SearchboxConfig config;
+  auto* rule_set = config.mutable_rule_set();
+  rule_set->add_allowed_tools(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+
+  input_state_model_ = std::make_unique<InputStateModel>(
+      session_handle_, config, active_url_, /*is_off_the_record=*/false,
+      /*is_signed_in=*/false,
+      /*browser_identity_matches_aim_identity=*/false);
+  input_state_model_->SetActiveTool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+
+  // Initially no images, so image_gen_upload_active should be false.
+  EXPECT_FALSE(
+      input_state_model_->get_state_for_testing().image_gen_upload_active);
+
+  // Simulate adding an image and trigger OnContextChanged.
+  std::vector<FileInfo> file_infos;
+  file_infos.emplace_back();
+  file_infos.back().mime_type = lens::MimeType::kImage;
+  ON_CALL(session_handle_, GetUploadedContextFileInfos())
+      .WillByDefault(testing::Return(file_infos));
+  input_state_model_->OnContextChanged();
+
+  // image_gen_upload_active should now be true.
+  EXPECT_TRUE(
+      input_state_model_->get_state_for_testing().image_gen_upload_active);
+
+  // Remove image and trigger OnContextChanged again.
+  ON_CALL(session_handle_, GetUploadedContextFileInfos())
+      .WillByDefault(testing::Return(std::vector<FileInfo>()));
+  input_state_model_->OnContextChanged();
+
+  // image_gen_upload_active should now be false.
+  EXPECT_FALSE(
+      input_state_model_->get_state_for_testing().image_gen_upload_active);
+}
+
 }  // namespace contextual_search
