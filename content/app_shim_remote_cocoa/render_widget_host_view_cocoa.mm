@@ -742,6 +742,10 @@ static NSWindow* __weak _deferredResignKeyWindow;
 
 - (void)dealloc {
   DCHECK([self hostIsDisconnected]);
+  if (_endWheelMonitor) {
+    [NSEvent removeMonitor:_endWheelMonitor];
+    _endWheelMonitor = nil;
+  }
   [[NSNotificationCenter defaultCenter] removeObserver:self];
 
   // Update and cache the new input context. Otherwise,
@@ -1310,6 +1314,10 @@ static NSWindow* __weak _deferredResignKeyWindow;
   _unmatchedKeyDownEvents.clear();
   _directTouchEventBuilder.CancelAllActiveTouches();
   _directTouchGestureRecognizer.enabled = NO;
+  if (_endWheelMonitor) {
+    [NSEvent removeMonitor:_endWheelMonitor];
+    _endWheelMonitor = nil;
+  }
 
   // |responderDelegate_| may attempt to access the RenderWidgetHostViewMac
   // through its internal pointers, so detach it here.
@@ -2361,11 +2369,14 @@ static NSWindow* __weak _deferredResignKeyWindow;
   // when the scrolling ends (e.g. if the tab was switched). This is necessary
   // for ending rubber-banding in such cases.
   if (event.phase == NSEventPhaseBegan && !_endWheelMonitor) {
+    RenderWidgetHostViewCocoa* __weak weakSelf = self;
     _endWheelMonitor = [NSEvent
         addLocalMonitorForEventsMatchingMask:NSEventMaskScrollWheel
                                      handler:^(NSEvent* blockEvent) {
-                                       [self shortCircuitScrollWheelEvent:
-                                                 blockEvent];
+                                       RenderWidgetHostViewCocoa* strongSelf =
+                                           weakSelf;
+                                       [strongSelf shortCircuitScrollWheelEvent:
+                                                       blockEvent];
                                        return blockEvent;
                                      }];
   }
