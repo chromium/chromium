@@ -471,8 +471,7 @@ ActivityLog* SafeGetActivityLog(content::BrowserContext* browser_context) {
 
 bool IsExtensionAllowlisted(const std::string& extension_id) {
   // TODO(devlin): Pass in a HashedExtensionId to avoid this conversion.
-  return FeatureProvider::GetPermissionFeatures()
-      ->GetFeature("activityLogPrivate")
+  return FeatureProvider::GetPermissionFeature("activityLogPrivate")
       ->IsIdInAllowlist(HashedExtensionId(extension_id));
 }
 
