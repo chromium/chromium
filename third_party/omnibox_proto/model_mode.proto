@@ -46,14 +46,8 @@ enum ModelMode {
   MODEL_MODE_GEMINI_PRO_LATEST = 6;
 
   /////////////////////////////////////////////////////////////////////////////
-  // Unused model types.
+  // Generic preemptively reserved model slots (Alfa through Zulu).
   /////////////////////////////////////////////////////////////////////////////
-
-  // Gemini Preview model mode, could be XS, S or M (currently unused as of
-  // Oct 2026).
-
-  // Merged into AGA 17.50, iGA 435, Chrome Desktop/Android 153, Bling 158.
-  MODEL_MODE_GEMINI_PREVIEW = 7;
 
   // Merged into AGA 17.67, iGA 443, Chrome Desktop/Android 157, Bling 158.
   MODEL_MODE_AIM_MODEL_ALFA = 8;      // arv=4
@@ -86,5 +80,12 @@ enum ModelMode {
   MODEL_MODE_AIM_MODEL_XRAY = 31;      // arv=27
   MODEL_MODE_AIM_MODEL_YANKEE = 32;    // arv=28
   MODEL_MODE_AIM_MODEL_ZULU = 33;      // arv=29
+
+  /////////////////////////////////////////////////////////////////////////////
+  // Unused model types.
+  /////////////////////////////////////////////////////////////////////////////
+
+  // Merged into AGA 17.50, iGA 435, Chrome Desktop/Android 153, Bling 158.
+  MODEL_MODE_GEMINI_PREVIEW = 7;
 }
 // LINT.ThenChange(//components/omnibox/composebox/composebox_query.mojom:ModelMode, //components/omnibox/common/omnibox_metrics_utils.cc:ModelMode, //tools/metrics/histograms/metadata/omnibox/histograms.xml:OmniboxModelMode)
