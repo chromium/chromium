@@ -4,11 +4,14 @@
 
 #include <csignal>
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "base/base_paths.h"
+#include "base/json/string_escape.h"
 #include "base/path_service.h"
 #include "base/strings/escape.h"
+#include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -47,6 +50,12 @@ class JsInProcessFuzzer : public InProcessFuzzer {
   int Fuzz(const uint8_t* data, size_t size) override;
 
  private:
+  // Handles running a Mojo program. Navigates to the Mojo scripts page if
+  // needed and runs the program in isolation.
+  int FuzzMojoProgram(content::WebContents* contents,
+                      std::string_view page_path,
+                      std::string_view js);
+
   // Runs `js` in the main frame of `contents`, sharing the document with the
   // programs run before it.
   int RunInMainFrame(content::WebContents* contents, std::string_view js);
@@ -235,23 +244,35 @@ int JsInProcessFuzzer::Fuzz(const uint8_t* data, size_t size) {
   content::WebContents* contents =
       browser()->tab_strip_model()->GetActiveWebContents();
 
-  // Try navigating if the page is still the default one, or if its is an error
-  // document left by a failed navigation in an earlier iteration.
-  if (contents->GetPrimaryMainFrame()->IsErrorDocument() ||
-      contents->GetLastCommittedURL().path() == kSimplePagePath) {
-    // Load the page the program asks for, unless it is already loaded, so that
-    // consecutive programs for the same interface don't pay for a navigation.
-    if (std::optional<std::string_view> page_path =
-            GetMojoScriptsPagePath(js_str)) {
-      GURL page_url = embedded_https_test_server().GetURL("a.test", *page_path);
-      if (!content::NavigateToURL(contents, page_url)) {
-        // Tell Fuzzilli that the program could not run.
-        return kIsFuzzilli ? -1 : 0;
-      }
-    }
+  if (std::optional<std::string_view> page_path =
+          GetMojoScriptsPagePath(js_str)) {
+    return FuzzMojoProgram(contents, *page_path, js_str);
   }
 
   return RunInMainFrame(contents, js_str);
+}
+
+int JsInProcessFuzzer::FuzzMojoProgram(content::WebContents* contents,
+                                       std::string_view page_path,
+                                       std::string_view js) {
+  // Navigate to the scripts page if not already on it, or if an earlier
+  // navigation failed and left an error page. An error page can arise if the
+  // `mojo-scripts-page` is invalid or if the program navigates to an
+  // unreachable URL.
+  if (contents->GetPrimaryMainFrame()->IsErrorDocument() ||
+      contents->GetLastCommittedURL().path() != page_path) {
+    GURL page_url = embedded_https_test_server().GetURL("a.test", page_path);
+    if (!content::NavigateToURL(contents, page_url)) {
+      return kIsFuzzilli ? -1 : 0;
+    }
+  }
+
+  // Direct `eval` in a function keeps the program's `var` and function
+  // declarations out of the global scope while returning its completion value
+  // so `ExecJs()` awaits a trailing promise.
+  std::string wrapped_js =
+      base::StrCat({"(() => eval(", base::GetQuotedJSONString(js), "))()"});
+  return RunInMainFrame(contents, wrapped_js);
 }
 
 int JsInProcessFuzzer::RunInMainFrame(content::WebContents* contents,
