@@ -31,7 +31,6 @@ import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
@@ -56,6 +55,14 @@ import java.util.List;
 @Restriction(DeviceFormFactor.DESKTOP_FREEFORM)
 @MinAndroidSdkLevel(Build.VERSION_CODES.CINNAMON_BUN)
 public class SimulatedDisplayHelpersTest {
+    /**
+     * Unscaled time to wait for the test's windows to close. A window can't close until the
+     * transition that moved it has finished, which can take longer than the default timeout.
+     */
+    private static final long TEARDOWN_TIMEOUT_MS = 15000;
+
+    private static final long CHECK_INTERVAL_MS = 50;
+
     @Rule public SimulatedDisplayRule mDisplays = new SimulatedDisplayRule();
 
     @After
@@ -65,7 +72,11 @@ public class SimulatedDisplayHelpersTest {
                 () -> {
                     for (Activity activity : blankActivities()) activity.finishAndRemoveTask();
                 });
-        CriteriaHelper.pollUiThread(() -> blankActivities().isEmpty());
+        CriteriaHelper.pollUiThread(
+                () -> blankActivities().isEmpty(),
+                "BlankUiTestActivity windows are left after finishing them",
+                TEARDOWN_TIMEOUT_MS,
+                CHECK_INTERVAL_MS);
     }
 
     @Test
@@ -102,7 +113,6 @@ public class SimulatedDisplayHelpersTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "https://crbug.com/599972394")
     public void testMoveToDisplayWithDifferentDensity() {
         Activity activity = startBlankActivityOnDefaultDisplay();
         int primaryDensity = primaryDensityDpi();
@@ -120,7 +130,6 @@ public class SimulatedDisplayHelpersTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "https://crbug.com/599964803")
     public void testMoveToDisplayWithSameDensity() {
         Activity activity = startBlankActivityOnDefaultDisplay();
         SimulatedDisplay display = mDisplays.addDisplay(DisplaySpec.sameAsPrimary());
@@ -136,7 +145,6 @@ public class SimulatedDisplayHelpersTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "https://crbug.com/599897560")
     public void testStartMoveToDisplay() {
         Activity activity = startBlankActivityOnDefaultDisplay();
         int taskId = ThreadUtils.runOnUiThreadBlocking(activity::getTaskId);
