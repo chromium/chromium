@@ -51,7 +51,6 @@ export class OverflowMenuElement extends OverflowMenuElementBase {
 
   static override get properties() {
     return {
-      enableOpenInNewTabButton: {type: Boolean, reflect: true},
       isSmallDeviceFormFactor: {type: Boolean},
       isPinned: {type: Boolean},
       isPinButtonEnabled: {type: Boolean},
@@ -65,7 +64,6 @@ export class OverflowMenuElement extends OverflowMenuElementBase {
     };
   }
 
-  accessor enableOpenInNewTabButton: boolean = false;
   accessor isSmallDeviceFormFactor: boolean =
       loadTimeData.getBoolean('isSmallDeviceFormFactor');
   accessor isPinned: boolean =
@@ -197,12 +195,6 @@ export class OverflowMenuElement extends OverflowMenuElementBase {
     this.toolbarBrowserProxy_.handler.showThreadHistory();
   }
 
-  protected onOpenInNewTabClick_() {
-    this.close();
-    recordAction('ContextualTasks.WebUI.UserAction.OpenInNewTab');
-    this.toolbarBrowserProxy_.handler.moveTaskUiToNewTab();
-  }
-
   protected onMyActivityClick_() {
     this.close();
     recordAction('ContextualTasks.WebUI.UserAction.OpenMyActivity');
@@ -241,16 +233,9 @@ export class OverflowMenuElement extends OverflowMenuElementBase {
         (this.contextualTasksEnableSpatialModelToolbarLayout && this.isAiPage);
   }
 
-  protected shouldShowOpenInNewTabInMenu_(): boolean {
-    return !this.isSmallDeviceFormFactor &&
-        !this.contextualTasksEnableSpatialModelToolbarLayout &&
-        !this.contextualTasksEnableSpatialModelToolbarLayoutNewThreadInOverflow;
-  }
-
   protected shouldShowMenuHeaderDivider_(): boolean {
-    return this.shouldShowOpenInNewTabInMenu_() ||
-        this.shouldShowThreadHistoryInMenu_() ||
-        this.shouldShowPinButton_();
+    return this.shouldShowNewThreadInMenu_() ||
+        this.shouldShowThreadHistoryInMenu_() || this.shouldShowPinButton_();
   }
 }
 

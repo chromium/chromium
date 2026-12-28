@@ -85,10 +85,6 @@ export class TopToolbarElement extends TopToolbarElementBase {
         reflect: true,
         attribute: 'is-ai-page',
       },
-      enableOpenInNewTabButton: {
-        type: Boolean,
-        reflect: true,
-      },
       title: {type: String},
       hideOverflowMenuButton_: {type: Boolean},
       isPinButtonEnabled: {type: Boolean},
@@ -139,7 +135,6 @@ export class TopToolbarElement extends TopToolbarElementBase {
   protected accessor isSidePanelRearchitectureEnabled_: boolean =
       loadTimeData.getBoolean('contextualTasksSidePanelRearchitectureEnabled');
   accessor isUserSignedIn: boolean = true;
-  accessor enableOpenInNewTabButton: boolean = false;
   accessor onboardingTooltipShowing: boolean = false;
   private toolbarBrowserProxy_: ToolbarBrowserProxyImpl =
       ToolbarBrowserProxyImpl.getInstance();

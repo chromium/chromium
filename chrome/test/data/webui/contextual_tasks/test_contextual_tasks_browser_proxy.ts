@@ -347,7 +347,6 @@ export class TestToolbarPageHandler extends TestBrowserProxy implements
       'openLogOutFlow',
       'openFeedbackUi',
       'openDogfoodFeedback',
-      'moveTaskUiToNewTab',
       'showThreadHistory',
       'onFileClickedFromSourcesMenu',
       'onImageClickedFromSourcesMenu',
@@ -390,10 +389,6 @@ export class TestToolbarPageHandler extends TestBrowserProxy implements
 
   openDogfoodFeedback() {
     this.methodCalled('openDogfoodFeedback');
-  }
-
-  moveTaskUiToNewTab() {
-    this.methodCalled('moveTaskUiToNewTab');
   }
 
   showThreadHistory() {

@@ -423,11 +423,6 @@ class ContextualTasksUiService : public KeyedService {
   void AssociateWebContentsToTask(content::WebContents* web_contents,
                                   const base::Uuid& task_id);
 
-  // Move the WebContents for the given task to a new tab.
-  virtual void MoveTaskUiToNewTab(const base::Uuid& task_id,
-                                  BrowserWindowInterface* browser,
-                                  const GURL& inner_frame_url);
-
   // Called when a tab in the sources menu is clicked. Switches to the tab or
   // reopens the tab depending on whether the tab is already open on tab strip.
   virtual void OnTabClickedFromSourcesMenu(int32_t tab_id,

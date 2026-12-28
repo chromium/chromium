@@ -242,7 +242,6 @@ class ContextualTasksSidePanelCoordinator
             contextual_search::ContextualSearchSessionHandle*>
   GetSessionHandleForActiveTabOrPanel() override;
   size_t GetNumberOfActiveTasks() const override;
-  void MoveTaskUiToNewTab() override;
   void NotifyResultsPageChanged() override;
   void ShowPageInfoBubble(bool is_pointer_interaction) override;
   void OnLogoPointerDown() override;

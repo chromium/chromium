@@ -3773,19 +3773,6 @@ void ContextualTasksSidePanelCoordinator::
   StartShownDurationSegment();
 }
 
-void ContextualTasksSidePanelCoordinator::MoveTaskUiToNewTab() {
-  if (IsContextualTasksSidePanelRearchitectureEnabled()) {
-    return;
-  }
-  content::WebContents* web_contents = GetActiveWebContents();
-  if (!web_contents) {
-    return;
-  }
-  if (auto* web_ui_interface = GetWebUiInterface(web_contents)) {
-    web_ui_interface->MoveTaskUiToNewTab();
-  }
-}
-
 void ContextualTasksSidePanelCoordinator::SetErrorPageVisible(bool visible) {
   if (!contextual_tasks_panel_host_) {
     return;

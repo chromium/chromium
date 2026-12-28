@@ -711,7 +711,6 @@ base::DictValue ContextualTasksUIBase::GetContextualTasksLoadTimeData(
        IDS_CONTEXTUAL_TASKS_SIDE_PANEL_MORE_OPTIONS_TOOL_TIP},
       {"myActivity", IDS_CONTEXTUAL_TASKS_MENU_MY_ACTIVITY},
       {"newThreadTooltip", IDS_CONTEXTUAL_TASKS_SIDE_PANEL_NEW_THREAD_TOOL_TIP},
-      {"openInNewTab", IDS_CONTEXTUAL_TASKS_MENU_OPEN_IN_NEW_TAB},
       {"pinTooltip", IDS_SIDE_PANEL_HEADER_PIN_BUTTON_TOOLTIP},
       {"protectedErrorPageBottomLine",
        IDS_SIDE_PANEL_LENS_OVERLAY_PROTECTED_PAGE_ERROR_SECOND_LINE},
@@ -987,36 +986,6 @@ void ContextualTasksUIBase::OpenDogfoodFeedback() {
     ui_service->OpenDogfoodFeedbackUi(
         browser, GetFeedbackPageUrl(browser, GetWebUIWebContents()));
   }
-}
-
-void ContextualTasksUIBase::MoveTaskUiToNewTab() {
-  ContextualTasksPanelController* panel_controller = GetPanelController();
-  if (!panel_controller) {
-    return;
-  }
-  content::WebContents* active_contents =
-      panel_controller->GetActiveWebContents();
-  if (!active_contents) {
-    return;
-  }
-  std::optional<base::Uuid> task_id;
-  if (std::optional<ContextualTask> current_task =
-          panel_controller->GetCurrentTask()) {
-    task_id = current_task->GetTaskId();
-  } else if (ContextualSearchWebContentsHelper* helper =
-                 ContextualSearchWebContentsHelper::FromWebContents(
-                     active_contents)) {
-    task_id = helper->task_id();
-  }
-  if (!task_id.has_value()) {
-    return;
-  }
-  ContextualTasksUiService* ui_service = GetUiService();
-  if (!ui_service) {
-    return;
-  }
-  ui_service->MoveTaskUiToNewTab(task_id.value(), GetBrowser(),
-                                 active_contents->GetLastCommittedURL());
 }
 
 void ContextualTasksUIBase::ShowThreadHistory() {

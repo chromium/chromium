@@ -209,7 +209,6 @@ class ContextualTasksUI
   void OnVoiceTranscribed(const std::string& query) override;
   void OnPageContextEligibilityChecked(bool is_page_context_eligible) override;
   bool IsActiveTabContextSuggestionShowing() const override;
-  void MoveTaskUiToNewTab() override;
   void ShowThreadHistory() override;
   void PostAimMessage(const lens::ClientToAimMessage& message) override;
   contextual_search::ContextualSearchSessionHandle*

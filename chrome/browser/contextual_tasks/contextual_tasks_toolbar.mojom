@@ -78,9 +78,6 @@ interface PageHandler {
   // if the dogfood feedback button is disabled.
   OpenDogfoodFeedback();
 
-  // Moves the contents of the side panel to a new tab.
-  MoveTaskUiToNewTab();
-
   // Invoked when the user clicks Thread History button to show the full list
   // of threads from history. In response, the backend will send a
   // OPEN_THREADS_VIEW message to search to open the thread history natively.

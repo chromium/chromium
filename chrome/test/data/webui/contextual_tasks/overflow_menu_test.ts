@@ -40,26 +40,9 @@ suite('OverflowMenuTest', () => {
     await microtasksFinished();
   });
 
-  test('handles open in new tab click', async () => {
-    overflowMenu.enableOpenInNewTabButton = true;
-    await microtasksFinished();
-
-    const buttons = overflowMenu.shadowRoot.querySelectorAll('button');
-    const openInNewTabButton = buttons[0];
-    assertTrue(!!openInNewTabButton);
-    assertFalse(openInNewTabButton.disabled);
-
-    openInNewTabButton.click();
-    await toolbarProxy.handler.whenCalled('moveTaskUiToNewTab');
-
-    overflowMenu.enableOpenInNewTabButton = false;
-    await microtasksFinished();
-    assertTrue(openInNewTabButton.disabled);
-  });
-
   test('handles my activity click', async () => {
     const buttons = overflowMenu.shadowRoot.querySelectorAll('button');
-    const myActivityButton = buttons[1];
+    const myActivityButton = buttons[0];
     assertTrue(!!myActivityButton);
 
     myActivityButton.click();
@@ -68,7 +51,7 @@ suite('OverflowMenuTest', () => {
 
   test('handles feedback click', async () => {
     const buttons = overflowMenu.shadowRoot.querySelectorAll('button');
-    const feedbackButton = buttons[2];
+    const feedbackButton = buttons[1];
     assertTrue(!!feedbackButton);
 
     feedbackButton.click();
@@ -135,7 +118,7 @@ suite('OverflowMenuTest', () => {
 
     test('hides feedback button', () => {
       const buttons = overflowMenu.shadowRoot.querySelectorAll('button');
-      assertEquals(2, buttons.length);
+      assertEquals(1, buttons.length);
       const iconName = loadTimeData.getBoolean('webuiRoundedIconsEnabled') ?
           'contextual_tasks:feedback' :
           'contextual_tasks:feedback-old';
@@ -436,7 +419,6 @@ suite('OverflowMenuTest', () => {
       // 2. My Activity
       // 3. Help button
       // 4. Feedback button
-      // No open in new tab (hidden by flag).
       assertEquals(4, buttons.length);
 
       const threadHistoryButton = buttons[0];
@@ -532,40 +514,26 @@ suite('OverflowMenuTest', () => {
             assertTrue(
                 clickEventFired, 'new-thread-click event should be emitted');
           });
-    });
-  });
 
-  suite('SpatialModelOpenInNewTabSuppression', () => {
-    function getOpenInNewTabButton() {
-      const iconName = loadTimeData.getBoolean('webuiRoundedIconsEnabled') ?
-          'contextual_tasks:open-in-full' :
-          'contextual_tasks:open_in_full_tab-old';
-      return overflowMenu.shadowRoot.querySelector(
-          `button cr-icon[icon="${iconName}"]`);
-    }
+      test(
+          'shows header divider when only new thread is shown on non-AI page',
+          async () => {
+            overflowMenu.isAiPage = false;
+            await microtasksFinished();
 
-    test('shown when both spatial model flags are false', async () => {
-      overflowMenu.contextualTasksEnableSpatialModelToolbarLayout = false;
-      overflowMenu.contextualTasksEnableSpatialModelToolbarLayoutNewThreadInOverflow = false;
-      await microtasksFinished();
+            assertTrue(
+                !!overflowMenu.shadowRoot.querySelector('#newThreadButton'));
+            assertFalse(!!overflowMenu.shadowRoot.querySelector('#pinButton'));
+            assertEquals(
+                4, overflowMenu.shadowRoot.querySelectorAll('button').length);
+            assertTrue(
+                !!overflowMenu.shadowRoot.querySelector('.dropdown-divider'));
 
-      assertTrue(!!getOpenInNewTabButton());
-    });
-
-    test('hidden when contextualTasksEnableSpatialModelToolbarLayout is true', async () => {
-      overflowMenu.contextualTasksEnableSpatialModelToolbarLayout = true;
-      overflowMenu.contextualTasksEnableSpatialModelToolbarLayoutNewThreadInOverflow = false;
-      await microtasksFinished();
-
-      assertFalse(!!getOpenInNewTabButton());
-    });
-
-    test('hidden when contextualTasksEnableSpatialModelToolbarLayoutNewThreadInOverflow is true', async () => {
-      overflowMenu.contextualTasksEnableSpatialModelToolbarLayout = false;
-      overflowMenu.contextualTasksEnableSpatialModelToolbarLayoutNewThreadInOverflow = true;
-      await microtasksFinished();
-
-      assertFalse(!!getOpenInNewTabButton());
+            overflowMenu.isAimEligible = false;
+            await microtasksFinished();
+            assertFalse(
+                !!overflowMenu.shadowRoot.querySelector('.dropdown-divider'));
+          });
     });
   });
 });

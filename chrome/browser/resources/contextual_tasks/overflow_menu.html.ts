@@ -30,18 +30,6 @@ export function getHtml(this: OverflowMenuElement) {
       $i18n{threadHistoryTooltip}
     </button>
   ` : ''}
-  ${this.shouldShowOpenInNewTabInMenu_() ? html`
-    <button class="dropdown-item" id="openInNewTabButton"
-        @click="${this.onOpenInNewTabClick_}"
-        ?disabled="${!this.enableOpenInNewTabButton}">
-      <cr-icon
-          icon="${this.webuiRoundedIconsEnabled_ ?
-              'contextual_tasks:open-in-full' :
-              'contextual_tasks:open_in_full_tab-old'}">
-      </cr-icon>
-      $i18n{openInNewTab}
-    </button>
-  ` : ''}
   ${this.shouldShowPinButton_() ? html`
     <button class="dropdown-item" id="pinButton" role="menuitemcheckbox"
         aria-checked="${this.isPinned}" @click="${this.onPinClick_}">

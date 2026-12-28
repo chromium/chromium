@@ -113,9 +113,6 @@ class ContextualTasksUIInterface : public TaskInfoDelegate,
   // Returns whether the active tab context suggestion is currently showing.
   virtual bool IsActiveTabContextSuggestionShowing() const = 0;
 
-  // Moves the UI associated with this WebUI to a new tab.
-  virtual void MoveTaskUiToNewTab() = 0;
-
   virtual GURL GetWebUiUrl() = 0;
 
   // Mojo & Session.

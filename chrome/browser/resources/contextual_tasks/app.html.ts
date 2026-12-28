@@ -18,8 +18,7 @@ ${!this.isShownInTab_ ? html`
     <top-toolbar id="toolbar" .title="${this.threadTitle_}"
         .darkMode="${this.darkMode_}" .isAiPage="${this.isAiPage_}"
         .isAimEligible="${this.isAimEligible_}"
-        .isUserSignedIn="${this.isUserSignedIn_}" .enableOpenInNewTabButton="${
-            this.isAiPage_ && !this.isErrorPageVisible_}"
+        .isUserSignedIn="${this.isUserSignedIn_}"
         .onboardingTooltipShowing="${this.onboardingTooltipShowing_}"
         @new-thread-click="${this.onNewThreadClick_}">
     </top-toolbar>

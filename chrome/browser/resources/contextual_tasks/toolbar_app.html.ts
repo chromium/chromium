@@ -15,7 +15,6 @@ export function getHtml(this: ContextualTasksToolbarAppElement) {
 <top-toolbar id="toolbar" .title="${this.threadTitle_}"
     .isAiPage="${this.isAiPage_}" .isAimEligible="${this.isAimEligible_}"
     .isUserSignedIn="${this.isUserSignedIn_}"
-    .enableOpenInNewTabButton="${this.isAiPage_}"
     .onboardingTooltipShowing="${this.onboardingTooltipShowing_}"
     @new-thread-click="${this.onNewThreadClick_}">
 </top-toolbar>

@@ -3762,31 +3762,6 @@ TEST_F(ContextualTasksUiTest, OpenDogfoodFeedback_NoBrowser_SafeNoOp) {
   base_ui->OpenDogfoodFeedback();
 }
 
-TEST_F(ContextualTasksUiTest, MoveTaskUiToNewTab_NoBrowser_SafeNoOp) {
-  content::TestWebUI web_ui;
-  web_ui.set_web_contents(embedded_web_contents_.get());
-  ContextualTasksUIConfig config;
-  std::unique_ptr<content::WebUIController> controller =
-      config.CreateWebUIController(&web_ui, GURL("chrome://contextual-tasks"));
-  ASSERT_TRUE(controller);
-  auto* base_ui = static_cast<ContextualTasksUIBase*>(controller.get());
-  ASSERT_NE(base_ui, nullptr);
-
-  base_ui->MoveTaskUiToNewTab();
-}
-
-TEST_F(ContextualTasksUiTest, MoveTaskUiToNewTab_CallsUiService) {
-  content::TestWebUI web_ui;
-  web_ui.set_web_contents(embedded_web_contents_.get());
-  auto contextual_tasks_ui = std::make_unique<ContextualTasksUI>(&web_ui);
-  base::Uuid task_id = base::Uuid::GenerateRandomV4();
-  contextual_tasks_ui->SetTaskId(task_id);
-
-  EXPECT_CALL(*service_for_nav_, MoveTaskUiToNewTab(task_id, _, _)).Times(1);
-
-  contextual_tasks_ui->MoveTaskUiToNewTab();
-}
-
 TEST_F(ContextualTasksUiTest, OnAiPageStatusChanged) {
   content::TestWebUI web_ui;
   web_ui.set_web_contents(embedded_web_contents_.get());

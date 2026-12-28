@@ -3927,54 +3927,6 @@ void ContextualTasksUiService::TurnOnSmartTabSharing(
   }
 }
 
-void ContextualTasksUiService::MoveTaskUiToNewTab(
-    const base::Uuid& task_id,
-    BrowserWindowInterface* browser,
-    const GURL& inner_frame_url) {
-  auto* controller = ContextualTasksPanelController::From(browser);
-  CHECK(controller);
-
-  // If the side panel wasn't showing an AI page, don't embed the page in the
-  // webui - navigate directly to the link instead.
-  if (!IsAiUrl(inner_frame_url)) {
-    // Since the web content will no longer be hosted in the side panel, make
-    // sure to remove the param that makes the page render for it.
-    NavigateParams params(browser,
-                          lens::RemoveSidePanelURLParameters(inner_frame_url),
-                          ui::PAGE_TRANSITION_LINK);
-    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
-    Navigate(&params);
-
-  } else {
-    std::unique_ptr<content::WebContents> web_contents =
-        controller->DetachWebContentsForTask(task_id);
-    if (!web_contents) {
-      return;
-    }
-
-    // Make sure to acquire a raw pointer handle to the WebContents prior to
-    // std::moving it below since it's used later in this function.
-    auto* web_contents_ptr = web_contents.get();
-    NavigateParams params(browser, std::move(web_contents));
-    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
-    params.transition = ui::PAGE_TRANSITION_LINK;
-    Navigate(&params);
-
-    // Notify the WebUI that the tab status has changed only after the contents
-    // has been moved to a tab.
-    if (auto* web_ui_interface = GetWebUiInterface(web_contents_ptr)) {
-      web_ui_interface->OnSidePanelStateChanged();
-    }
-  }
-
-  controller->Close();
-
-  ContextualTasksService* task_service =
-      ContextualTasksServiceFactory::GetForProfile(browser->GetProfile());
-  CHECK(task_service);
-  task_service->DisassociateAllTabsFromTask(task_id);
-}
-
 void ContextualTasksUiService::StartTaskUiInSidePanel(
     BrowserWindowInterface* browser_window_interface,
     tabs::TabInterface* tab_interface,

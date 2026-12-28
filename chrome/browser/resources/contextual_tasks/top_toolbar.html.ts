@@ -116,9 +116,7 @@ ${this.isSidePanelRearchitectureEnabled_ && this.profileAvatarUrl ? html`
 </cr-lazy-render-lit>
 <cr-lazy-render-lit id="overflowMenu"
     .template="${() => html`
-      <contextual-tasks-overflow-menu
-          .enableOpenInNewTabButton="${this.enableOpenInNewTabButton}"
-          .isPinned="${this.isPinned}"
+      <contextual-tasks-overflow-menu .isPinned="${this.isPinned}"
           .isPinButtonEnabled="${this.isPinButtonEnabled}"
           .isAiPage="${this.isAiPage}" .isAimEligible="${this.isAimEligible}"
           .isCobrowseEligible="${this.isCobrowseEligible}"

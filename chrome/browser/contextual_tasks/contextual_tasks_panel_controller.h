@@ -238,9 +238,6 @@ class ContextualTasksPanelController {
   // Returns the number of active tasks tracked by `this`.
   virtual size_t GetNumberOfActiveTasks() const = 0;
 
-  // Move the side panel WebContents to new tab.
-  virtual void MoveTaskUiToNewTab() = 0;
-
   // Notifies observers that the page shown in the panel changed. See
   // `Observer::OnResultsPageChanged()`.
   virtual void NotifyResultsPageChanged() = 0;

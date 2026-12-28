@@ -66,10 +66,6 @@ class MockContextualTasksUiService : public ContextualTasksUiService {
               (const base::Uuid&, base::OnceCallback<void(GURL)>),
               (override));
   MOCK_METHOD(void,
-              MoveTaskUiToNewTab,
-              (const base::Uuid&, BrowserWindowInterface*, const GURL&),
-              (override));
-  MOCK_METHOD(void,
               OnTabClickedFromSourcesMenu,
               (int32_t, const GURL&, BrowserWindowInterface*),
               (override));

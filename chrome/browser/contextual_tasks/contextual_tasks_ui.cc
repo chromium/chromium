@@ -463,7 +463,6 @@ base::DictValue ContextualTasksUI::GetContextualTasksLoadTimeData(
        IDS_CONTEXTUAL_TASKS_SIDE_PANEL_MORE_OPTIONS_TOOL_TIP},
       {"myActivity", IDS_CONTEXTUAL_TASKS_MENU_MY_ACTIVITY},
       {"newThreadTooltip", IDS_CONTEXTUAL_TASKS_SIDE_PANEL_NEW_THREAD_TOOL_TIP},
-      {"openInNewTab", IDS_CONTEXTUAL_TASKS_MENU_OPEN_IN_NEW_TAB},
       {"pinTooltip", IDS_SIDE_PANEL_HEADER_PIN_BUTTON_TOOLTIP},
       {"reopenTab", IDS_CONTEXTUAL_TASKS_REOPEN_TABS_BUTTON_TEXT},
       {"sourcesMenuTitle", IDS_CONTEXTUAL_TASKS_SOURCES_MENU_TITLE},
@@ -1239,16 +1238,6 @@ void ContextualTasksUI::SetInnerWebContentsForTesting(  // IN-TEST
     content::WebContents* inner_contents) {
   CHECK_IS_TEST();
   OnInnerWebContentsCreated(inner_contents);
-}
-
-void ContextualTasksUI::MoveTaskUiToNewTab() {
-  auto* browser = GetBrowser();
-  if (!task_id_.has_value()) {
-    return;
-  }
-
-  ui_service_->MoveTaskUiToNewTab(task_id_.value(), browser,
-                                  GetInnerFrameUrl());
 }
 
 void ContextualTasksUI::ShowThreadHistory() {

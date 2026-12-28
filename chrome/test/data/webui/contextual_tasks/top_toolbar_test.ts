@@ -762,33 +762,6 @@ suite('TopToolbarTest', () => {
       assertFalse(closeButton.hasAttribute('rounded-corner'));
     });
 
-    (isPhone ? test.skip : test)(
-        'handles open in new tab click in menu', async () => {
-          topToolbar.enableOpenInNewTabButton = true;
-          await microtasksFinished();
-
-          const overflowMenuButton =
-              topToolbar.shadowRoot.querySelector<CrIconButtonElement>(
-                  '#overflowMenuButton');
-          assertTrue(!!overflowMenuButton);
-          overflowMenuButton.click();
-          await microtasksFinished();
-
-          const menu = topToolbar.$.overflowMenu.get();
-          assertTrue(menu.shadowRoot.querySelector('cr-action-menu')!.open);
-
-          const buttons = menu.shadowRoot.querySelectorAll('button');
-          const openInNewTabButton = buttons[0];
-          assertTrue(!!openInNewTabButton);
-          assertFalse(openInNewTabButton.disabled);
-          openInNewTabButton.click();
-          await toolbarProxy.handler.whenCalled('moveTaskUiToNewTab');
-
-          topToolbar.enableOpenInNewTabButton = false;
-          await microtasksFinished();
-          assertTrue(openInNewTabButton.disabled);
-        });
-
     test('handles my activity click', async () => {
       const overflowMenuButton =
           topToolbar.shadowRoot.querySelector<CrIconButtonElement>(
@@ -799,7 +772,7 @@ suite('TopToolbarTest', () => {
 
       const menu = topToolbar.$.overflowMenu.get();
       const buttons = menu.shadowRoot.querySelectorAll('button');
-      const myActivityButton = buttons[1];
+      const myActivityButton = buttons[isPhone ? 1 : 0];
       assertTrue(!!myActivityButton);
       myActivityButton.click();
       await toolbarProxy.handler.whenCalled('openMyActivityUi');
@@ -815,7 +788,7 @@ suite('TopToolbarTest', () => {
 
       const menu = topToolbar.$.overflowMenu.get();
       const buttons = menu.shadowRoot.querySelectorAll('button');
-      const helpButton = buttons[2];
+      const helpButton = buttons[isPhone ? 2 : 1];
       assertTrue(!!helpButton);
       helpButton.click();
       await toolbarProxy.handler.whenCalled('openFeedbackUi');

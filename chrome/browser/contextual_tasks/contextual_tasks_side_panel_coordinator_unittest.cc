@@ -3031,7 +3031,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   histogram_tester.ExpectUniqueSample("ContextualTasks.Session.LinkClickCount",
                                       1, 1);
 
-  // Follow-up Close() (as in MoveTaskUiToNewTab) must not double-record.
+  // A follow-up Close() after detaching must not double-record.
   task_environment_.FastForwardBy(base::Seconds(5));
   coordinator_->Close();
 
