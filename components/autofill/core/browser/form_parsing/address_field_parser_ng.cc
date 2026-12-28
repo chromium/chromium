@@ -259,6 +259,7 @@ struct AddressFieldParserNG::PatternCache {
     kCountry,
     kCountryLocation,
     kDependentLocality,
+    kDependentSubLocality,
     kEmailAddress,
     kHouseNumber,
     kInDependentLocality,
@@ -316,6 +317,8 @@ struct AddressFieldParserNG::PatternCache {
         return "COUNTRY_LOCATION";
       case Pattern::kDependentLocality:
         return "ADDRESS_HOME_DEPENDENT_LOCALITY";
+      case Pattern::kDependentSubLocality:
+        return "ADDRESS_HOME_DEPENDENT_SUB_LOCALITY";
       case Pattern::kEmailAddress:
         return "EMAIL_ADDRESS";
       case Pattern::kHouseNumber:
@@ -686,9 +689,7 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
       }
       return Match(Pattern::kDependentLocality, 1.0);
     case ADDRESS_HOME_DEPENDENT_SUB_LOCALITY:
-      // TODO(crbug.com/589718241): Add a Match call once a regex is added to
-      // legacy_patterns.
-      return std::nullopt;
+      return Match(Pattern::kDependentSubLocality, 1.0);
     case ADDRESS_HOME_STREET_NAME:
       // A bit >1.0 to prefer a street name over address line 1.
       return Match(Pattern::kStreetName, 1.1);

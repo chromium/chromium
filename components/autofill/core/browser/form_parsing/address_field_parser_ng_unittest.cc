@@ -157,6 +157,15 @@ TEST_F(AddressFieldParserTestNG, ParseDependentLocality) {
   ClassifyAndVerify();
 }
 
+// Tests that a dependent sub-locality field is classified when the type is
+// enabled for the country.
+TEST_F(AddressFieldParserTestNG, ParseDependentSubLocality) {
+  base::test::ScopedFeatureList features(features::kAutofillUseCOAddressModel);
+  AddTextFormFieldData("barrio", "Barrio", ADDRESS_HOME_DEPENDENT_SUB_LOCALITY);
+  ClassifyAndVerify(ParseResult::kParsed, GeoIpCountryCode("CO"),
+                    LanguageCode("es"));
+}
+
 // Tests that the landmark is correctly classified.
 TEST_F(AddressFieldParserTestNG, ParseLandmark) {
   AddTextFormFieldData("landmark", "Landmark", ADDRESS_HOME_LANDMARK);

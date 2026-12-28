@@ -104,8 +104,8 @@ class AddressFieldParser : public FormFieldParser {
 
   // Parses the current field pointed to by `scanner`, if it exists, and tries
   // to determine if the field's type corresponds to one of the following:
-  // dependent locality, city, state, country, zip, landmark, between streets,
-  // admin level 2 or none of those.
+  // dependent sub-locality, dependent locality, city, state, country, zip,
+  // landmark, between streets, admin level 2 or none of those.
   bool ParseAddressField(ParsingContext& context, AutofillScanner& scanner);
 
   // Starting from the current field pointed to by `scanner`, tries to parse
@@ -139,6 +139,10 @@ class AddressFieldParser : public FormFieldParser {
                                                    AutofillScanner& scanner);
 
   ParseNameLabelResult ParseNameAndLabelForZipCodeSuffix(
+      ParsingContext& context,
+      AutofillScanner& scanner);
+
+  ParseNameLabelResult ParseNameAndLabelForDependentSubLocality(
       ParsingContext& context,
       AutofillScanner& scanner);
 
@@ -211,6 +215,7 @@ class AddressFieldParser : public FormFieldParser {
   std::optional<FieldAndMatchInfo> address3_;
   std::optional<FieldAndMatchInfo> street_address_;
   std::optional<FieldAndMatchInfo> apartment_number_;
+  std::optional<FieldAndMatchInfo> dependent_sub_locality_;
   std::optional<FieldAndMatchInfo> dependent_locality_;
   std::optional<FieldAndMatchInfo> city_;
   std::optional<FieldAndMatchInfo> state_;

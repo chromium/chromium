@@ -110,7 +110,9 @@ std::unique_ptr<FormFieldParser> AddressFieldParser::Parse(
       address_field->state_ || address_field->zip_ ||
       address_field->zip_suffix_ || address_field->street_name_ ||
       address_field->house_number_ || address_field->country_ ||
-      address_field->apartment_number_ || address_field->dependent_locality_ ||
+      address_field->apartment_number_ ||
+      address_field->dependent_sub_locality_ ||
+      address_field->dependent_locality_ ||
       address_field->landmark_ || address_field->between_streets_ ||
       address_field->between_streets_line_1_ ||
       address_field->between_streets_line_2_ || address_field->admin_level2_ ||
@@ -183,6 +185,9 @@ void AddressFieldParser::AddClassifications(
   AddClassification(street_location_, ADDRESS_HOME_STREET_LOCATION,
                     HeuristicParser::kAddress, field_candidates);
   AddClassification(street_address_, ADDRESS_HOME_STREET_ADDRESS,
+                    HeuristicParser::kAddress, field_candidates);
+  AddClassification(dependent_sub_locality_,
+                    ADDRESS_HOME_DEPENDENT_SUB_LOCALITY,
                     HeuristicParser::kAddress, field_candidates);
   AddClassification(dependent_locality_, ADDRESS_HOME_DEPENDENT_LOCALITY,
                     HeuristicParser::kAddress, field_candidates);
@@ -783,6 +788,11 @@ bool AddressFieldParser::ParseAddressField(ParsingContext& context,
   if (overflow_result == RESULT_MATCH_NAME_LABEL) {
     return true;
   }
+  ParseNameLabelResult dependent_sub_locality_result =
+      ParseNameAndLabelForDependentSubLocality(context, scanner);
+  if (dependent_sub_locality_result == RESULT_MATCH_NAME_LABEL) {
+    return true;
+  }
   ParseNameLabelResult landmark_result =
       ParseNameAndLabelForLandmark(context, scanner);
   if (landmark_result == RESULT_MATCH_NAME_LABEL) {
@@ -823,7 +833,8 @@ bool AddressFieldParser::ParseAddressField(ParsingContext& context,
 
   int num_of_matches = 0;
   for (const auto result :
-       {dependent_locality_result, city_result, state_result, country_result,
+       {dependent_sub_locality_result, dependent_locality_result, city_result,
+        state_result, country_result,
         zip_result, zip_suffix_result, landmark_result, between_streets_result,
         between_street_lines12_result, admin_level2_result,
         between_streets_or_landmark_result, overflow_and_landmark_result,
@@ -854,6 +865,10 @@ bool AddressFieldParser::ParseAddressField(ParsingContext& context,
     }
     if (overflow_result != RESULT_MATCH_NONE) {
       return SetFieldAndAdvanceCursor(scanner, overflow_result, &overflow_);
+    }
+    if (dependent_sub_locality_result != RESULT_MATCH_NONE) {
+      return SetFieldAndAdvanceCursor(scanner, dependent_sub_locality_result,
+                                      &dependent_sub_locality_);
     }
     if (landmark_result != RESULT_MATCH_NONE) {
       return SetFieldAndAdvanceCursor(scanner, landmark_result, &landmark_);
@@ -939,6 +954,10 @@ bool AddressFieldParser::ParseAddressField(ParsingContext& context,
     }
     if (overflow_result == result) {
       return SetFieldAndAdvanceCursor(scanner, overflow_result, &overflow_);
+    }
+    if (dependent_sub_locality_result == result) {
+      return SetFieldAndAdvanceCursor(scanner, dependent_sub_locality_result,
+                                      &dependent_sub_locality_);
     }
     if (landmark_result == result) {
       return SetFieldAndAdvanceCursor(scanner, landmark_result, &landmark_);
@@ -1049,6 +1068,20 @@ AddressFieldParser::ParseNameAndLabelForZipCodeSuffix(
     return RESULT_MATCH_NAME_LABEL;
   }
   return result;
+}
+
+AddressFieldParser::ParseNameLabelResult
+AddressFieldParser::ParseNameAndLabelForDependentSubLocality(
+    ParsingContext& context,
+    AutofillScanner& scanner) {
+  if (!base::FeatureList::IsEnabled(features::kAutofillUseCOAddressModel) ||
+      dependent_sub_locality_) {
+    return RESULT_MATCH_NONE;
+  }
+
+  return ParseNameAndLabelSeparately(context, scanner,
+                                     "ADDRESS_HOME_DEPENDENT_SUB_LOCALITY",
+                                     &dependent_sub_locality_);
 }
 
 AddressFieldParser::ParseNameLabelResult

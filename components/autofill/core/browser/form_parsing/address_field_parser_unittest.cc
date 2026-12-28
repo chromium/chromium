@@ -9,10 +9,12 @@
 
 #include "base/memory/ptr_util.h"
 #include "base/test/scoped_feature_list.h"
+#include "components/autofill/core/browser/country_type.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/form_parsing/parsing_test_util.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/form_field_data.h"
+#include "components/autofill/core/common/language_code.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace autofill {
@@ -171,6 +173,14 @@ TEST_F(AddressFieldParserTest, ParseDependentLocality) {
   AddTextFormFieldData("neighborhood", "Neighborhood",
                        ADDRESS_HOME_DEPENDENT_LOCALITY);
   ClassifyAndVerify();
+}
+
+// Tests that a dependent sub-locality field is classified.
+TEST_F(AddressFieldParserTest, ParseDependentSubLocality) {
+  base::test::ScopedFeatureList features(features::kAutofillUseCOAddressModel);
+  AddTextFormFieldData("barrio", "Barrio", ADDRESS_HOME_DEPENDENT_SUB_LOCALITY);
+  ClassifyAndVerify(ParseResult::kParsed, GeoIpCountryCode("CO"),
+                    LanguageCode("es"));
 }
 
 // Tests that the landmark is correctly classified.
