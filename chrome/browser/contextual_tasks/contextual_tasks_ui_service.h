@@ -795,14 +795,6 @@ class ContextualTasksUiService : public KeyedService {
                                        const base::Uuid& task_id,
                                        BrowserWindowInterface* browser);
 
-#if !BUILDFLAG(IS_ANDROID)
-  // Called when back button expands side panel.
-  // TODO(crbug.com/533072235): Deprecated. This method is being deprecated and
-  // should not be used. It is only used by the legacy HandleNavigationImpl
-  // which will be cleaned up (see comment there).
-  void OnBackButtonExpandsSidePanel(base::WeakPtr<tabs::TabInterface> weak_tab);
-#endif
-
   // A callback for checking whether text fragments from a URL are on a page.
   void OnTextFinderLookupComplete(
       base::WeakPtr<tabs::TabInterface> tab,

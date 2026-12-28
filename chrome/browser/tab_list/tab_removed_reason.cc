@@ -7,7 +7,6 @@
 bool TabRemoveReasonUtils::WillDeleteTab(TabRemovedReason removed_reason) {
   switch (removed_reason) {
     case TabRemovedReason::kDeleted:
-    case TabRemovedReason::kDeletedAndExpandSidePanel:
     case TabRemovedReason::kInsertedIntoSidePanel:
       return true;
     case TabRemovedReason::kInsertedIntoOtherTabStrip:
@@ -19,7 +18,6 @@ bool TabRemoveReasonUtils::WillDeleteWebContents(
     TabRemovedReason removed_reason) {
   switch (removed_reason) {
     case TabRemovedReason::kDeleted:
-    case TabRemovedReason::kDeletedAndExpandSidePanel:
       return true;
     case TabRemovedReason::kInsertedIntoSidePanel:
     case TabRemovedReason::kInsertedIntoOtherTabStrip:

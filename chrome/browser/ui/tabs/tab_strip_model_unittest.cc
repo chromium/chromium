@@ -325,7 +325,6 @@ class MockTabStripModelObserver : public TabStripModelObserver {
           EXPECT_EQ(contents.handle, contents.tab->GetHandle());
           switch (contents.remove_reason) {
             case TabRemovedReason::kDeleted:
-            case TabRemovedReason::kDeletedAndExpandSidePanel:
             case TabRemovedReason::kInsertedIntoSidePanel:
               PushCloseState(contents.contents, contents.index);
               break;

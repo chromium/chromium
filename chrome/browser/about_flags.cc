@@ -11852,15 +11852,6 @@ const FeatureEntry kFeatureEntries[] = {
      kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(contextual_tasks::kContextualTasksContextLibrary)},
 
-    {"contextual-tasks-back-button-expands-side-panel",
-     contextual_tasks::flag_descriptions::
-         kContextualTasksBackButtonExpandsSidePanelName,
-     contextual_tasks::flag_descriptions::
-         kContextualTasksBackButtonExpandsSidePanelDescription,
-     kOsDesktop | kOsAndroid,
-     FEATURE_VALUE_TYPE(
-         contextual_tasks::kContextualTasksBackButtonExpandsSidePanel)},
-
     {"contextual-tasks-cookie-prefetch",
      contextual_tasks::flag_descriptions::kContextualTasksCookiePrefetchName,
      contextual_tasks::flag_descriptions::

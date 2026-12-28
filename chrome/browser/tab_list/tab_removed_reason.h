@@ -15,9 +15,6 @@ enum class TabRemovedReason {
 
   // Insert the WebContents into side panel.
   kInsertedIntoSidePanel,
-
-  // Tab will be deleted and side panel will be expanded.
-  kDeletedAndExpandSidePanel,
 };
 
 class TabRemoveReasonUtils {

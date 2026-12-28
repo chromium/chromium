@@ -92,7 +92,6 @@
 #include "components/url_formatter/url_formatter.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_controller.h"
-#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/site_instance.h"
@@ -114,7 +113,6 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/lens/lens_media_link_handler.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
 #endif
@@ -2791,34 +2789,6 @@ bool ContextualTasksUiService::HandleNavigationImpl(
       return true;
     }
 
-#if !BUILDFLAG(IS_ANDROID)
-    // If the navigation is a back/forward navigation, the resulting URL is a
-    // contextual tasks URL, and the panel is open, this indicates that the user
-    // is navigating back to the full tab contextual tasks page. Instead of
-    // allowing the navigation, move contextual tasks from the panel to a full
-    // tab and close the current tab.
-    bool is_forward_back_navigation =
-        url_params.transition & ui::PAGE_TRANSITION_FORWARD_BACK;
-    if (base::FeatureList::IsEnabled(
-            kContextualTasksBackButtonExpandsSidePanel) &&
-        !url_params.is_renderer_initiated && is_forward_back_navigation &&
-        tab) {
-      auto* controller = contextual_tasks::ContextualTasksPanelController::From(
-          tab->GetBrowserWindowInterface());
-      if (controller->IsPanelOpenForContextualTask()) {
-        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE,
-            base::BindOnce(
-                &ContextualTasksUiService::OnBackButtonExpandsSidePanel,
-                weak_ptr_factory_.GetWeakPtr(), tab->GetWeakPtr()));
-        OMNIBOX_LOG("nav_trace")
-            << "ContextualTasks navigation trace: HandleNavigationImpl "
-               "closing tab and expanding side panel";
-        return true;
-      }
-    }
-#endif
-
     // Else, allow any navigation to the contextual tasks host.
     OMNIBOX_LOG("nav_trace")
         << "ContextualTasks navigation trace: HandleNavigationImpl "
@@ -3338,82 +3308,6 @@ bool ContextualTasksUiService::HandleNavigationImpl(
   // Allow anything else.
   return false;
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-// TODO(crbug.com/533072235): Deprecated. This method is being deprecated and
-// should not be used. It is only used by the legacy HandleNavigationImpl which
-// will be cleaned up (see comment there).
-void ContextualTasksUiService::OnBackButtonExpandsSidePanel(
-    base::WeakPtr<tabs::TabInterface> weak_tab) {
-  if (!weak_tab) {
-    return;
-  }
-  auto* browser = weak_tab->GetBrowserWindowInterface();
-  if (!browser) {
-    return;
-  }
-  auto* controller =
-      contextual_tasks::ContextualTasksPanelController::From(browser);
-  if (controller && controller->IsPanelOpenForContextualTask()) {
-    base::RecordAction(
-        base::UserMetricsAction("ContextualTasks.BackButton.UserAction."
-                                "NavigatedFromSidePanelToFullTab"));
-    base::UmaHistogramBoolean(
-        "ContextualTasks.BackButton.UserAction."
-        "NavigatedFromSidePanelToFullTab",
-        true);
-
-    // `MoveTaskUiToNewTab()` may synchronously destroy the side panel
-    // `WebContents` (e.g. when the panel is not showing an AI page, the page is
-    // opened in a new tab and the panel is closed, which frees the cached
-    // `WebContents`). Hold a `base::WeakPtr` so that it is not used after being
-    // freed.
-    base::WeakPtr<content::WebContents> side_panel_contents;
-    if (content::WebContents* active_contents =
-            controller->GetActiveWebContents()) {
-      side_panel_contents = active_contents->GetWeakPtr();
-    }
-    controller->MoveTaskUiToNewTab();
-    auto* tab_strip_model = browser->GetTabStripModel();
-    if (tab_strip_model) {
-      int index = tab_strip_model->GetIndexOfTab(weak_tab.get());
-      if (index != TabStripModel::kNoTab) {
-        // Append last committed URL of the original tab to the
-        // side panel WebContents to make the forward navigation
-        // work.
-        if (side_panel_contents) {
-          GURL last_committed_url =
-              weak_tab->GetContents()->GetLastCommittedURL();
-          if (last_committed_url.is_valid() && !last_committed_url.is_empty()) {
-            std::vector<std::unique_ptr<content::NavigationEntry>> entries;
-            entries.push_back(
-                content::NavigationController::CreateNavigationEntry(
-                    last_committed_url, content::Referrer(), std::nullopt,
-                    std::nullopt, ui::PAGE_TRANSITION_LINK, false,
-                    std::string(), browser->GetProfile(), nullptr));
-            side_panel_contents->GetController().PruneAllButLastCommitted();
-            side_panel_contents->GetController().Restore(
-                side_panel_contents->GetController()
-                    .GetLastCommittedEntryIndex(),
-                content::RestoreType::kRestored, &entries);
-
-            // Calling Restore() marks the NavigationController with
-            // NeedsReload() = true. Since side_panel_contents is already live
-            // and committed, consume and stop the reload immediately so it does
-            // not refresh when subsequently shown.
-            if (side_panel_contents->GetController().NeedsReload()) {
-              side_panel_contents->GetController().LoadIfNecessary();
-              side_panel_contents->Stop();
-            }
-          }
-        }
-        tab_strip_model->CloseWebContentsAt(
-            index, TabCloseTypes::CLOSE_EXPAND_SIDE_PANEL);
-      }
-    }
-  }
-}
-#endif
 
 // TODO(crbug.com/533072235): Deprecated. This method is being deprecated and
 // should not be used. It is only used by the legacy HandleNavigationImpl which

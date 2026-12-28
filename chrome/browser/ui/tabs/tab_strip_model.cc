@@ -5052,12 +5052,9 @@ bool TabStripModel::CloseWebContentses(
     bool create_historical_tab =
         close_types & TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB;
 
-    auto dt =
-        DetachTabImpl(original_indices[i], current_index, create_historical_tab,
-                      close_types & TabCloseTypes::CLOSE_EXPAND_SIDE_PANEL
-                          ? TabRemovedReason::kDeletedAndExpandSidePanel
-                          : TabRemovedReason::kDeleted,
-                      tabs::TabInterface::DetachReason::kDelete);
+    auto dt = DetachTabImpl(original_indices[i], current_index,
+                            create_historical_tab, TabRemovedReason::kDeleted,
+                            tabs::TabInterface::DetachReason::kDelete);
     detached_tab.push_back(std::move(dt));
   }
 

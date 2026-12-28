@@ -573,9 +573,7 @@ void BrowserTabStripController::OnTabStripModelChanged(
                                contents.tab->GetHandle() ==
                                    selection.old_state.active_tab_handle());
         if (contents.remove_reason ==
-                TabRemovedReason::kInsertedIntoSidePanel ||
-            contents.remove_reason ==
-                TabRemovedReason::kDeletedAndExpandSidePanel) {
+            TabRemovedReason::kInsertedIntoSidePanel) {
           tabstrip_->StopAnimating();
         }
       }
