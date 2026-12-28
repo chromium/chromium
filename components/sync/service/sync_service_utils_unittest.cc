@@ -9,7 +9,9 @@
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
+#include "components/sync/test/mock_sync_service.h"
 #include "components/sync/test/test_sync_service.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace syncer {
@@ -334,6 +336,51 @@ TEST(SyncServiceUtilsTest,
       &service, {UserSelectableType::kHistory}));
   EXPECT_TRUE(IsSyncingUserSelectableTypesAllowedByPolicy(
       &service, UserSelectableTypeSet()));
+}
+
+TEST(SyncServiceUtilsTest, HasUserActionableErrorBlockingSync) {
+  testing::NiceMock<MockSyncService> service;
+  static constexpr SyncService::UserActionableError kNonBlockingErrors[] = {
+      SyncService::UserActionableError::kNone,
+      SyncService::UserActionableError::kNeedsTrustedVaultKeyForPasswords,
+      SyncService::UserActionableError::
+          kTrustedVaultRecoverabilityDegradedForPasswords,
+      SyncService::UserActionableError::
+          kTrustedVaultRecoverabilityDegradedForEverything,
+      SyncService::UserActionableError::kBookmarksLimitExceeded,
+#if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
+      SyncService::UserActionableError::kPasskeysLocked,
+#endif
+#if BUILDFLAG(IS_ANDROID)
+      SyncService::UserActionableError::kNeedsUPMBackendUpgrade,
+#endif
+  };
+  for (SyncService::UserActionableError error : kNonBlockingErrors) {
+    SCOPED_TRACE(static_cast<int>(error));
+    ON_CALL(service, GetUserActionableError())
+        .WillByDefault(testing::Return(error));
+    EXPECT_FALSE(HasUserActionableErrorBlockingSync(service));
+  }
+
+  static constexpr SyncService::UserActionableError kBlockingErrors[] = {
+      SyncService::UserActionableError::kSignInNeedsUpdate,
+      SyncService::UserActionableError::kNeedsPassphrase,
+      SyncService::UserActionableError::kNeedsTrustedVaultKeyForEverything,
+      SyncService::UserActionableError::kNeedsClientUpgrade,
+#if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
+      SyncService::UserActionableError::kNeedsSettingsConfirmation,
+      SyncService::UserActionableError::kUnrecoverableError,
+#endif
+#if BUILDFLAG(IS_IOS) || BUILDFLAG(IS_ANDROID)
+      SyncService::UserActionableError::kDeviceManagementError,
+#endif
+  };
+  for (SyncService::UserActionableError error : kBlockingErrors) {
+    SCOPED_TRACE(static_cast<int>(error));
+    ON_CALL(service, GetUserActionableError())
+        .WillByDefault(testing::Return(error));
+    EXPECT_TRUE(HasUserActionableErrorBlockingSync(service));
+  }
 }
 
 }  // namespace syncer

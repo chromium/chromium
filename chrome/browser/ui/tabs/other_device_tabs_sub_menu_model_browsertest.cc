@@ -71,6 +71,8 @@
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/engine/commit_and_get_updates_types.h"
 #include "components/sync/engine/data_type_activation_response.h"
+#include "components/sync/engine/sync_protocol_error.h"
+#include "components/sync/engine/sync_status.h"
 #include "components/sync/model/data_type_activation_request.h"
 #include "components/sync/model/data_type_controller_delegate.h"
 #include "components/sync/protocol/data_type_state.pb.h"
@@ -632,6 +634,11 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
   signin::MakePrimaryAccountAvailable(
       IdentityManagerFactory::GetForProfile(browser()->GetProfile()),
       "test@gmail.com", signin::ConsentLevel::kSync);
+#if !BUILDFLAG(IS_CHROMEOS)
+  SyncServiceFactory::GetForProfile(browser()->GetProfile())
+      ->GetUserSettings()
+      ->SetInitialSyncFeatureSetupComplete();
+#endif  // !BUILDFLAG(IS_CHROMEOS)
   StartSessionSync();
   RegisterDevices({1});
   EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
@@ -648,6 +655,11 @@ IN_PROC_BROWSER_TEST_F(
   signin::MakePrimaryAccountAvailable(
       IdentityManagerFactory::GetForProfile(browser()->GetProfile()),
       "test@gmail.com", signin::ConsentLevel::kSync);
+#if !BUILDFLAG(IS_CHROMEOS)
+  SyncServiceFactory::GetForProfile(browser()->GetProfile())
+      ->GetUserSettings()
+      ->SetInitialSyncFeatureSetupComplete();
+#endif  // !BUILDFLAG(IS_CHROMEOS)
   StartSessionSync();
   RegisterDevices({1});
   EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
@@ -671,7 +683,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(2u, CreateModel()->GetItemCount());
 }
 
-class OtherDeviceTabsSubMenuModelPassphraseTest
+class OtherDeviceTabsSubMenuModelSyncErrorTest
     : public OtherDeviceTabsSubMenuModelTest {
  public:
   void SetUpBrowserContextKeyedServices(
@@ -691,7 +703,7 @@ class OtherDeviceTabsSubMenuModelPassphraseTest
   }
 };
 
-IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelPassphraseTest,
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelSyncErrorTest,
                        AppMenuRowHiddenWhenPassphraseRequired) {
   SetUpSignedInWithTabSync();
   RegisterDevices({1});
@@ -720,7 +732,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelPassphraseTest,
 }
 
 IN_PROC_BROWSER_TEST_F(
-    OtherDeviceTabsSubMenuModelPassphraseTest,
+    OtherDeviceTabsSubMenuModelSyncErrorTest,
     AppMenuRowHiddenWhenPassphraseRequiredAndHistorySyncOff) {
   SignIn();
   SetHistorySyncSelected(false);
@@ -753,7 +765,7 @@ IN_PROC_BROWSER_TEST_F(
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
 
-IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelPassphraseTest,
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelSyncErrorTest,
                        AppMenuRowHiddenWhenSyncingUserNeedsPassphrase) {
   signin::MakePrimaryAccountAvailable(
       IdentityManagerFactory::GetForProfile(browser()->GetProfile()),
@@ -783,6 +795,94 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelPassphraseTest,
                 browser()->GetProfile()));
   EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
   EXPECT_EQ(2u, CreateModel()->GetItemCount());
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelSyncErrorTest,
+                       AppMenuRowHiddenWhenUnrecoverableErrorInTransportMode) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+  ASSERT_TRUE(VerifyMenuVisibility(/*expected_visible=*/true));
+
+  test_sync_service()->SetHasUnrecoverableError(true);
+  ASSERT_FALSE(test_sync_service()->HasSyncConsent());
+  ASSERT_EQ(syncer::SyncService::UserActionableError::kNone,
+            test_sync_service()->GetUserActionableError());
+  EXPECT_TRUE(VerifyMenuVisibility(/*expected_visible=*/false));
+
+  test_sync_service()->SetHasUnrecoverableError(false);
+  EXPECT_TRUE(VerifyMenuVisibility(/*expected_visible=*/true));
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelSyncErrorTest,
+                       AppMenuRowHiddenWhenClientUpgradeRequired) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+  ASSERT_TRUE(VerifyMenuVisibility(/*expected_visible=*/true));
+
+  syncer::SyncStatus status;
+  status.sync_protocol_error.action = syncer::UPGRADE_CLIENT;
+  test_sync_service()->SetDetailedSyncStatus(/*engine_available=*/true, status);
+  ASSERT_EQ(syncer::SyncService::UserActionableError::kNeedsClientUpgrade,
+            test_sync_service()->GetUserActionableError());
+  EXPECT_TRUE(VerifyMenuVisibility(/*expected_visible=*/false));
+
+  test_sync_service()->SetDetailedSyncStatus(/*engine_available=*/true,
+                                             syncer::SyncStatus());
+  EXPECT_TRUE(VerifyMenuVisibility(/*expected_visible=*/true));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    OtherDeviceTabsSubMenuModelSyncErrorTest,
+    AppMenuRowHiddenWhenTrustedVaultKeyRequiredForEverything) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+  ASSERT_TRUE(VerifyMenuVisibility(/*expected_visible=*/true));
+
+  // `TestSyncUserSettings` derives `IsEncryptEverythingEnabled()` from the
+  // explicit passphrase type without marking a passphrase as required.
+  test_sync_service()->GetUserSettings()->SetIsUsingExplicitPassphrase(true);
+  test_sync_service()->SetTrustedVaultKeyRequired(true);
+  ASSERT_FALSE(test_sync_service()->GetUserSettings()->IsPassphraseRequired());
+  ASSERT_EQ(syncer::SyncService::UserActionableError::
+                kNeedsTrustedVaultKeyForEverything,
+            test_sync_service()->GetUserActionableError());
+  EXPECT_TRUE(VerifyMenuVisibility(/*expected_visible=*/false));
+
+  test_sync_service()->SetTrustedVaultKeyRequired(false);
+  EXPECT_TRUE(VerifyMenuVisibility(/*expected_visible=*/true));
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelSyncErrorTest,
+                       AppMenuRowHiddenWhenSettingsConfirmationRequired) {
+  signin::MakePrimaryAccountAvailable(
+      IdentityManagerFactory::GetForProfile(browser()->GetProfile()),
+      "test@gmail.com", signin::ConsentLevel::kSync);
+  test_sync_service()->SetSignedIn(signin::ConsentLevel::kSync);
+  StartSessionSync();
+  RegisterDevices({1});
+  ASSERT_TRUE(VerifyMenuVisibility(/*expected_visible=*/true));
+
+  test_sync_service()->SetInitialSyncFeatureSetupComplete(false);
+  ASSERT_EQ(
+      syncer::SyncService::UserActionableError::kNeedsSettingsConfirmation,
+      test_sync_service()->GetUserActionableError());
+  EXPECT_TRUE(VerifyMenuVisibility(/*expected_visible=*/false));
+
+  test_sync_service()->SetInitialSyncFeatureSetupComplete(true);
+  EXPECT_TRUE(VerifyMenuVisibility(/*expected_visible=*/true));
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelSyncErrorTest,
+                       AppMenuRowShownWhenTrustedVaultKeyRequiredForPasswords) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+  ASSERT_TRUE(VerifyMenuVisibility(/*expected_visible=*/true));
+
+  test_sync_service()->SetTrustedVaultKeyRequired(true);
+  ASSERT_EQ(syncer::SyncService::UserActionableError::
+                kNeedsTrustedVaultKeyForPasswords,
+            test_sync_service()->GetUserActionableError());
+  EXPECT_TRUE(VerifyMenuVisibility(/*expected_visible=*/true));
 }
 
 IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest, EmptyWhenNotEligible) {

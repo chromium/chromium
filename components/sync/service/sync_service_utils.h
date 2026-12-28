@@ -61,6 +61,12 @@ bool IsSyncingUserSelectableTypesAllowedByPolicy(
     const SyncService* sync_service,
     UserSelectableTypeSet types);
 
+// Returns true if `sync_service` has a user-actionable error that blocks
+// general syncable or encryptable data types (excluding single-type errors such
+// as passwords, passkeys, and bookmarks, as well as recoverability-degraded
+// warnings).
+bool HasUserActionableErrorBlockingSync(const SyncService& sync_service);
+
 #if BUILDFLAG(IS_IOS)
 // Indicates the UI surface where an identity error is displayed to the user.
 // Since this enum is used for logging histograms, entries must not be removed

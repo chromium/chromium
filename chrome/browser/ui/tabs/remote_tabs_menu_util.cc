@@ -303,9 +303,11 @@ OtherDeviceTabsMenuState GetBaseOtherDeviceTabsMenuState(Profile* profile) {
     return OtherDeviceTabsMenuState::kHidden;
   }
 
-  // Checked before `kHistorySyncOff` using `IsPassphraseRequired()` so the
-  // opt-in prompt is not shown when SESSIONS would still need a passphrase.
-  if (sync_service->GetUserSettings()->IsPassphraseRequired()) {
+  // Checked before `kHistorySyncOff` so the opt-in prompt is not shown when
+  // sync is blocked. `HasUnrecoverableError()` also covers transport-mode
+  // users (unlike `GetUserActionableError()`).
+  if (sync_service->HasUnrecoverableError() ||
+      syncer::HasUserActionableErrorBlockingSync(*sync_service)) {
     return OtherDeviceTabsMenuState::kHidden;
   }
 

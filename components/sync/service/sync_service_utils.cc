@@ -143,6 +143,38 @@ bool IsSyncingUserSelectableTypesAllowedByPolicy(
   return true;
 }
 
+bool HasUserActionableErrorBlockingSync(const SyncService& sync_service) {
+  switch (sync_service.GetUserActionableError()) {
+    case SyncService::UserActionableError::kNone:
+    case SyncService::UserActionableError::kNeedsTrustedVaultKeyForPasswords:
+    case SyncService::UserActionableError::
+        kTrustedVaultRecoverabilityDegradedForPasswords:
+    case SyncService::UserActionableError::
+        kTrustedVaultRecoverabilityDegradedForEverything:
+    case SyncService::UserActionableError::kBookmarksLimitExceeded:
+#if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
+    case SyncService::UserActionableError::kPasskeysLocked:
+#endif
+#if BUILDFLAG(IS_ANDROID)
+    case SyncService::UserActionableError::kNeedsUPMBackendUpgrade:
+#endif
+      return false;
+
+    case SyncService::UserActionableError::kSignInNeedsUpdate:
+    case SyncService::UserActionableError::kNeedsPassphrase:
+    case SyncService::UserActionableError::kNeedsTrustedVaultKeyForEverything:
+    case SyncService::UserActionableError::kNeedsClientUpgrade:
+#if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
+    case SyncService::UserActionableError::kNeedsSettingsConfirmation:
+    case SyncService::UserActionableError::kUnrecoverableError:
+#endif
+#if BUILDFLAG(IS_IOS) || BUILDFLAG(IS_ANDROID)
+    case SyncService::UserActionableError::kDeviceManagementError:
+#endif
+      return true;
+  }
+}
+
 #if BUILDFLAG(IS_IOS)
 void MaybeRecordIdentityErrorShown(IdentityErrorDisplaySurface surface,
                                    SyncService::UserActionableError error) {
