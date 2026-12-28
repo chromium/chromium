@@ -238,17 +238,14 @@ API_AVAILABLE(macos(14.0))
 
   _selfRetain = self;
 
-  _timeoutTimer->Start(FROM_HERE, kScreenshotTimeout,
-                       base::BindOnce(
-                           [](EphemeralFrameGrabber* grabber) {
-                             [grabber finishWithBitmap:SkBitmap()];
-                           },
-                           base::Unretained(self)));
+  EphemeralFrameGrabber* __weak weakSelf = self;
+  _timeoutTimer->Start(FROM_HERE, kScreenshotTimeout, base::BindOnce(^{
+                         [weakSelf finishWithBitmap:SkBitmap()];
+                       }));
 
-  __block EphemeralFrameGrabber* strongSelf = self;
   [_stream startCaptureWithCompletionHandler:^(NSError* _Nullable startError) {
     if (startError) {
-      [strongSelf finishWithBitmap:SkBitmap()];
+      [self finishWithBitmap:SkBitmap()];
     }
   }];
 }
@@ -300,11 +297,10 @@ API_AVAILABLE(macos(14.0))
 
 - (void)finishWithBitmap:(const SkBitmap&)bitmap {
   if (!_taskRunner->RunsTasksInCurrentSequence()) {
-    _taskRunner->PostTask(
-        FROM_HERE,
-        base::BindOnce([](EphemeralFrameGrabber* grabber,
-                          SkBitmap bmp) { [grabber finishWithBitmap:bmp]; },
-                       base::Unretained(self), bitmap));
+    SkBitmap bitmapCopy = bitmap;
+    _taskRunner->PostTask(FROM_HERE, base::BindOnce(^{
+                            [self finishWithBitmap:bitmapCopy];
+                          }));
     return;
   }
 
