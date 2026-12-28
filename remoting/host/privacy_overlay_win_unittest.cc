@@ -1134,6 +1134,44 @@ TEST_F(PrivacyOverlayWinTest, ScalesAndRecentersButtonOnDpiChanged) {
   }
 }
 
+TEST_F(PrivacyOverlayWinTest,
+       NormalizesButtonTemplateMetricsWithDialogTemplateDpi) {
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  const UINT template_dpi = GetDialogTemplateDpi(windows.button_hwnd);
+  ASSERT_GT(template_dpi, 0u);
+
+  // Lay the button out at a fixed DPI so that only the template normalization
+  // differs between the two overlays below.
+  SendMessage(windows.button_hwnd, WM_DPICHANGED, MAKEWPARAM(192, 192), 0);
+  RECT actual_rect = {};
+  ASSERT_TRUE(GetWindowRect(windows.button_hwnd, &actual_rect));
+  const int actual_height = actual_rect.bottom - actual_rect.top;
+  ASSERT_GT(actual_height, 0);
+
+  // Report twice the DPI at which the template was actually laid out, as a
+  // PMv1 process would if it normalized with a monitor DPI that differs from
+  // its system DPI. The template-derived margin and height are then halved,
+  // which shows that `BeginOverlay()` normalizes with
+  // `GetDialogTemplateDpi()`.
+  {
+    base::AutoReset<std::optional<UINT>> doubled_template_dpi =
+        ScopedOverrideDialogTemplateDpiForTesting(template_dpi * 2);
+    ResetAndStartOverlay();
+  }
+
+  windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  SendMessage(windows.button_hwnd, WM_DPICHANGED, MAKEWPARAM(192, 192), 0);
+  RECT halved_rect = {};
+  ASSERT_TRUE(GetWindowRect(windows.button_hwnd, &halved_rect));
+  const int halved_height = halved_rect.bottom - halved_rect.top;
+  // Allow for per-value rounding of the margin and height.
+  EXPECT_NEAR(halved_height * 2, actual_height, 6);
+}
+
 TEST_F(PrivacyOverlayWinTest, HandlesSysColorChangeAndControlColorMessages) {
   StartOverlay();
 

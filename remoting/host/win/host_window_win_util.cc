@@ -45,6 +45,7 @@ bool g_force_layered_capture_exclusion_retry_for_testing = false;
 std::optional<DWORD> g_simulated_affinity_readback_for_testing;
 std::optional<bool> g_hotkey_registration_override_for_testing;
 std::optional<double> g_text_scale_override_for_testing;
+std::optional<UINT> g_dialog_template_dpi_override_for_testing;
 
 std::optional<double> ReadTextScaleFactorFromKey(HKEY root_key,
                                                  const wchar_t* subkey) {
@@ -328,6 +329,40 @@ UINT GetMonitorDpi(HMONITOR monitor, HWND hwnd) {
     }
   }
   return USER_DEFAULT_SCREEN_DPI;
+}
+
+UINT GetDialogTemplateDpi(HWND dialog) {
+  if (g_dialog_template_dpi_override_for_testing.has_value()) {
+    return *g_dialog_template_dpi_override_for_testing;
+  }
+
+  // Per-Monitor (V1) dialogs are laid out at the process's system DPI, while
+  // `GetDpiForWindow()` reports the monitor's DPI. `remoting_desktop.exe`
+  // declares PMv1 (`dpi_aware.manifest`). System-aware dialogs also lay out at
+  // the system DPI, Per-Monitor V2 dialogs at their monitor's DPI, and unaware
+  // dialogs at 96 DPI—all of which `GetDpiForWindow()` already returns
+  // regardless of the calling thread's awareness context.
+  DPI_AWARENESS_CONTEXT context =
+      dialog ? GetWindowDpiAwarenessContext(dialog) : nullptr;
+  if (context && AreDpiAwarenessContextsEqual(
+                     context, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE)) {
+    // `GetDpiForSystem()` (Windows 10 1607) returns the system DPI for the
+    // calling thread, which shares `dialog`'s awareness context because
+    // dialogs are created and used on the same thread.
+    UINT system_dpi = GetDpiForSystem();
+    if (system_dpi > 0) {
+      return system_dpi;
+    }
+  }
+
+  UINT window_dpi = dialog ? GetDpiForWindow(dialog) : 0;
+  return window_dpi > 0 ? window_dpi : USER_DEFAULT_SCREEN_DPI;
+}
+
+base::AutoReset<std::optional<UINT>> ScopedOverrideDialogTemplateDpiForTesting(
+    UINT dpi) {
+  return base::AutoReset<std::optional<UINT>>(
+      &g_dialog_template_dpi_override_for_testing, dpi);
 }
 
 bool IsHighContrastEnabled() {

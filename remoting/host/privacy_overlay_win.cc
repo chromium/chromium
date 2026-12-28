@@ -739,10 +739,12 @@ bool PrivacyOverlayWin::BeginOverlay() {
 
   // Measure the base control dimensions and normalize them to 96-DPI logical
   // units so `UpdateButtonLayoutForDpi()` can scale them cleanly to any
-  // monitor.
-  UINT initial_dpi = GetMonitorDpi(nullptr, hwnd_);
+  // monitor. Normalize with the DPI at which the dialog manager laid out the
+  // `IDD_DISCONNECT` template (the system DPI for this PMv1 process), not the
+  // DPI of the monitor `hwnd_` is on, which can differ.
+  UINT template_dpi = GetDialogTemplateDpi(hwnd_);
   RECT margin_rect = {0, 0, kWindowTextMargin, 0};
-  int margin_px = kDefaultControlMarginPx;
+  int margin_px = ScaleForDpi(kDefaultControlMarginPx, template_dpi);
   if (MapDialogRect(hwnd_, &margin_rect) && margin_rect.right > 0) {
     margin_px = margin_rect.right;
   }
@@ -754,13 +756,13 @@ bool PrivacyOverlayWin::BeginOverlay() {
 
   int button_height_px = button_rect.bottom - button_rect.top;
   if (button_height_px <= 0) {
-    button_height_px = ScaleForDpi(kDefaultButtonHeightPx, initial_dpi);
+    button_height_px = ScaleForDpi(kDefaultButtonHeightPx, template_dpi);
   }
 
   base_button_margin_ =
-      std::max(1, MulDiv(margin_px, USER_DEFAULT_SCREEN_DPI, initial_dpi));
+      std::max(1, MulDiv(margin_px, USER_DEFAULT_SCREEN_DPI, template_dpi));
   base_button_height_ = std::max(
-      1, MulDiv(button_height_px, USER_DEFAULT_SCREEN_DPI, initial_dpi));
+      1, MulDiv(button_height_px, USER_DEFAULT_SCREEN_DPI, template_dpi));
   cached_text_scale_ = GetSystemTextScaleFactor();
 
   if (!UpdateBackdrops()) {

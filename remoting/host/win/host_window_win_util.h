@@ -123,6 +123,21 @@ base::AutoReset<std::optional<double>> ScopedOverrideTextScaleFactorForTesting(
 // window DPI of `hwnd` or `USER_DEFAULT_SCREEN_DPI` (96) if unavailable.
 UINT GetMonitorDpi(HMONITOR monitor, HWND hwnd);
 
+// Returns the DPI at which the dialog manager laid out `dialog`'s template
+// (dialog units, template font, and control sizes): the system DPI
+// (`GetDpiForSystem()`) for Per-Monitor (V1) dialogs, or `GetDpiForWindow()`
+// for system-aware (which returns the system DPI), Per-Monitor V2, and
+// DPI-unaware dialogs. Falls back to `USER_DEFAULT_SCREEN_DPI` (96).
+// For Per-Monitor (V1) dialogs, the calling thread must share `dialog`'s DPI
+// awareness context (not DPI-unaware), because `GetDpiForSystem()` returns 96
+// on a DPI-unaware thread.
+UINT GetDialogTemplateDpi(HWND dialog);
+
+// Overrides `GetDialogTemplateDpi()` in unit tests so a template DPI that
+// differs from the monitor DPI can be simulated.
+base::AutoReset<std::optional<UINT>> ScopedOverrideDialogTemplateDpiForTesting(
+    UINT dpi);
+
 // Queries whether a Windows High Contrast accessibility theme is currently
 // active. When active, system colors (`COLOR_WINDOW` / `COLOR_WINDOWTEXT`) must
 // be used instead of hardcoded branding colors.

@@ -161,6 +161,85 @@ TEST(HostWindowWinUtilTest, QueriesMonitorAndWindowDpiWithFallback) {
   EXPECT_GT(GetMonitorDpi(primary, nullptr), 0u);
 }
 
+TEST(HostWindowWinUtilTest, ReturnsDialogTemplateDpiForWindowDpiAwareness) {
+  EXPECT_EQ(GetDialogTemplateDpi(nullptr),
+            static_cast<UINT>(USER_DEFAULT_SCREEN_DPI));
+
+  class ScopedThreadDpiAwarenessContext {
+   public:
+    explicit ScopedThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT context)
+        : previous_(SetThreadDpiAwarenessContext(context)) {}
+    ScopedThreadDpiAwarenessContext(const ScopedThreadDpiAwarenessContext&) =
+        delete;
+    ScopedThreadDpiAwarenessContext& operator=(
+        const ScopedThreadDpiAwarenessContext&) = delete;
+    ~ScopedThreadDpiAwarenessContext() {
+      if (previous_) {
+        SetThreadDpiAwarenessContext(previous_);
+      }
+    }
+
+    bool is_valid() const { return previous_ != nullptr; }
+
+   private:
+    DPI_AWARENESS_CONTEXT previous_ = nullptr;
+  };
+
+  auto create_test_window = []() {
+    return ScopedHwnd(CreateWindowExW(0, L"STATIC", L"Template DPI", WS_POPUP,
+                                      0, 0, 100, 100, nullptr, nullptr,
+                                      CURRENT_MODULE(), nullptr));
+  };
+
+  {
+    ScopedThreadDpiAwarenessContext unaware(DPI_AWARENESS_CONTEXT_UNAWARE);
+    ASSERT_TRUE(unaware.is_valid());
+    ScopedHwnd hwnd = create_test_window();
+    ASSERT_NE(hwnd.get(), nullptr);
+    EXPECT_EQ(GetDialogTemplateDpi(hwnd.get()),
+              static_cast<UINT>(USER_DEFAULT_SCREEN_DPI));
+  }
+
+  {
+    ScopedThreadDpiAwarenessContext system_aware(
+        DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+    ASSERT_TRUE(system_aware.is_valid());
+    ScopedHwnd hwnd = create_test_window();
+    ASSERT_NE(hwnd.get(), nullptr);
+    const UINT system_window_dpi = GetDpiForWindow(hwnd.get());
+    EXPECT_EQ(GetDialogTemplateDpi(hwnd.get()), system_window_dpi);
+
+    // Even when queried from a DPI-unaware thread, a system-aware window's
+    // template DPI is obtained via `GetDpiForWindow()` rather than
+    // `GetDpiForSystem()`.
+    ScopedThreadDpiAwarenessContext unaware(DPI_AWARENESS_CONTEXT_UNAWARE);
+    ASSERT_TRUE(unaware.is_valid());
+    EXPECT_EQ(GetDialogTemplateDpi(hwnd.get()), system_window_dpi);
+  }
+
+  {
+    ScopedThreadDpiAwarenessContext pm_v1(
+        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE);
+    ASSERT_TRUE(pm_v1.is_valid());
+    ScopedHwnd hwnd = create_test_window();
+    ASSERT_NE(hwnd.get(), nullptr);
+    EXPECT_EQ(GetDialogTemplateDpi(hwnd.get()), GetDpiForSystem());
+  }
+
+  {
+    ScopedThreadDpiAwarenessContext pm_v2(
+        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    ASSERT_TRUE(pm_v2.is_valid());
+    ScopedHwnd hwnd = create_test_window();
+    ASSERT_NE(hwnd.get(), nullptr);
+    EXPECT_EQ(GetDialogTemplateDpi(hwnd.get()), GetDpiForWindow(hwnd.get()));
+
+    base::AutoReset<std::optional<UINT>> override_dpi =
+        ScopedOverrideDialogTemplateDpiForTesting(144);
+    EXPECT_EQ(GetDialogTemplateDpi(hwnd.get()), 144u);
+  }
+}
+
 TEST(HostWindowWinUtilTest, ReturnsNonEmptyActiveMonitorRects) {
   std::vector<RECT> rects = GetActiveMonitorRects();
   ASSERT_FALSE(rects.empty());
