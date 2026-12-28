@@ -4,18 +4,21 @@
 
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller_state_test.h"
 
+#include <array>
 #include <iomanip>
 #include <iostream>
+#include <sstream>
+#include <string>
 
+#include "base/logging.h"
+#include "base/notreached.h"
 #include "build/build_config.h"
-#include "chrome/browser/fullscreen.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_test.h"
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/url_constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace {

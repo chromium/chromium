@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_UI_EXCLUSIVE_ACCESS_FULLSCREEN_CONTROLLER_STATE_TESTS_H_
 #define CHROME_BROWSER_UI_EXCLUSIVE_ACCESS_FULLSCREEN_CONTROLLER_STATE_TESTS_H_
 
-#include "build/build_config.h"
 
 // Macros used to create individual tests for all state and event pairs.
 // To be included in the middle of a test .cc file just after a definition for

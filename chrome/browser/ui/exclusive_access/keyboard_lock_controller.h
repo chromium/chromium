@@ -23,7 +23,6 @@ struct NativeWebKeyboardEvent;
 }  // namespace input
 
 namespace content {
-struct NativeWebKeyboardEvent;
 class WebContents;
 }  // namespace content
 

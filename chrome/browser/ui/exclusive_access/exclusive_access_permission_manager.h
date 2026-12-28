@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_UI_EXCLUSIVE_ACCESS_EXCLUSIVE_ACCESS_PERMISSION_MANAGER_H_
 #define CHROME_BROWSER_UI_EXCLUSIVE_ACCESS_EXCLUSIVE_ACCESS_PERMISSION_MANAGER_H_
 
+#include <cstddef>
+#include <map>
 #include <vector>
 
 #include "base/functional/callback.h"

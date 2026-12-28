@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_EXCLUSIVE_ACCESS_FULLSCREEN_CONTROLLER_H_
 #define CHROME_BROWSER_UI_EXCLUSIVE_ACCESS_FULLSCREEN_CONTROLLER_H_
 
+#include <cstdint>
 #include <optional>
 
 #include "base/callback_list.h"
@@ -13,12 +14,17 @@
 #include "base/memory/weak_ptr.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_controller_base.h"
 #include "chrome/browser/ui/exclusive_access/fullscreen_tab_params.h"
-#include "components/content_settings/core/common/content_settings.h"
 #include "content/public/browser/fullscreen_types.h"
 #include "ui/display/types/display_constants.h"
+#include "url/gurl.h"
 #include "url/origin.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include <memory>
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 class BookmarkBarController;
 

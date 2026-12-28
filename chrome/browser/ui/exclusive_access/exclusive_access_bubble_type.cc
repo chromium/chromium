@@ -4,11 +4,13 @@
 
 #include "chrome/browser/ui/exclusive_access/exclusive_access_bubble_type.h"
 
-#include "base/strings/utf_string_conversions.h"
+#include <optional>
+#include <string>
+
+#include "base/feature_list.h"
+#include "base/notreached.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "components/fullscreen_control/fullscreen_features.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/url_formatter/elide_url.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace exclusive_access_bubble {

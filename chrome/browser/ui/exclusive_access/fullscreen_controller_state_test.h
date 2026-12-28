@@ -6,8 +6,8 @@
 #define CHROME_BROWSER_UI_EXCLUSIVE_ACCESS_FULLSCREEN_CONTROLLER_STATE_TEST_H_
 
 #include <array>
-#include <memory>
 #include <sstream>
+#include <string>
 
 #include "build/build_config.h"
 
