@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_metrics.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/side_panel/side_panel_util.h"
@@ -41,6 +42,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
+#include "ui/gfx/vector_icon_types.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/button/image_button_factory.h"
@@ -204,13 +206,25 @@ SidePanelHeaderController::CreateMoreInfoButton() {
   CHECK(!more_info_button_);
   CHECK(side_panel_entry_);
 
+  const gfx::VectorIcon* icon = nullptr;
+  int tooltip_id = 0;
+  switch (side_panel_entry_->header_menu_button_type()) {
+    case SidePanelHeaderMenuButtonType::kMoreInfo:
+      icon = features::IsRoundedIconsEnabled() ? &kHelpCustomIcon
+                                               : &kHelpMenuOldIcon;
+      tooltip_id = IDS_SIDE_PANEL_HEADER_MORE_INFO_BUTTON_TOOLTIP;
+      break;
+    case SidePanelHeaderMenuButtonType::kSettings:
+      icon = features::IsRoundedIconsEnabled() ? &kSettingsIcon
+                                               : &kSettingsMenuOldIcon;
+      tooltip_id = IDS_SIDE_PANEL_HEADER_SETTINGS_BUTTON_TOOLTIP;
+      break;
+  }
+
   // Callback will not be used since a button controller is being set.
-  auto button = CreateImageButton(
-      base::RepeatingClosure(),
-      features::IsRoundedIconsEnabled() ? kHelpCustomIcon : kHelpMenuOldIcon);
+  auto button = CreateImageButton(base::RepeatingClosure(), *icon);
   button->SetVisible(side_panel_entry_->SupportsMoreInfoButton());
-  button->SetTooltipText(l10n_util::GetStringUTF16(
-      IDS_SIDE_PANEL_HEADER_MORE_INFO_BUTTON_TOOLTIP));
+  button->SetTooltipText(l10n_util::GetStringUTF16(tooltip_id));
   button->SetProperty(views::kElementIdentifierKey,
                       kSidePanelMoreInfoButtonElementId);
   button->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);

@@ -128,6 +128,16 @@ class SidePanelEntry final : public ui::PropertyHandler {
   }
   bool should_show_header() const { return should_show_header_; }
 
+  // Selects the icon and tooltip for the header menu button; must be set before
+  // the header is created.
+  void set_header_menu_button_type(SidePanelHeaderMenuButtonType type) {
+    header_menu_button_type_ = type;
+  }
+
+  SidePanelHeaderMenuButtonType header_menu_button_type() const {
+    return header_menu_button_type_;
+  }
+
   void AddObserver(SidePanelEntryObserver* observer);
   void RemoveObserver(SidePanelEntryObserver* observer);
 
@@ -177,6 +187,9 @@ class SidePanelEntry final : public ui::PropertyHandler {
 
   // Whether the side panel header will be visible when this entry is showing.
   bool should_show_header_ = true;
+
+  SidePanelHeaderMenuButtonType header_menu_button_type_ =
+      SidePanelHeaderMenuButtonType::kMoreInfo;
 
   // Scope of this entry, will outlive the entry and its content.
   raw_ptr<SidePanelEntryScope> scope_ = nullptr;

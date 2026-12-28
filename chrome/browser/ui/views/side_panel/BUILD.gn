@@ -220,6 +220,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/extensions:test_support",
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/browser/ui/tabs",
+    "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/ui/views/agents",
     "//chrome/browser/ui/views/animations",
     "//chrome/browser/ui/views/extensions:extensions_toolbar_button",
@@ -252,6 +253,7 @@ source_set("browser_tests") {
     "//extensions/browser:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/gfx:test_support",
   ]
 }
 

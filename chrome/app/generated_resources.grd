@@ -9224,6 +9224,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_SIDE_PANEL_HEADER_MORE_INFO_BUTTON_TOOLTIP" desc="The tooltip for the side panel more info button.">
         More info
       </message>
+      <message name="IDS_SIDE_PANEL_HEADER_SETTINGS_BUTTON_TOOLTIP" desc="Tooltip for the settings button in the side panel header.">
+        Settings
+      </message>
 
       <!-- Agents flyout strings -->
       <if expr="not is_android">

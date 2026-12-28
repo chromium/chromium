@@ -29,6 +29,7 @@
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "chrome/app/chrome_command_ids.h"
+#include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/extensions/api/side_panel/side_panel_api.h"
 #include "chrome/browser/extensions/api/side_panel/side_panel_service.h"
 #include "chrome/browser/extensions/extension_service_test_base.h"
@@ -42,6 +43,7 @@
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/extensions/extension_action_test_helper.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/side_panel/side_panel_content_proxy.h"
@@ -62,6 +64,7 @@
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/animations/side_panel_animations.h"
+#include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/layout/browser_view_layout.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
@@ -96,10 +99,19 @@
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/compositor/layer.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/image/image.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_unittest_util.h"
+#include "ui/gfx/vector_icon_types.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/controls/button/button.h"
+#include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/separator.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/focus/focus_manager.h"
@@ -2677,6 +2689,56 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLensOverlayTest,
                                SidePanelEntry::Id::kLens);
   views::ImageButton* more_info_button = GetHeader()->header_more_info_button();
   EXPECT_FALSE(more_info_button->GetVisible());
+}
+
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLensOverlayTest,
+                       MoreInfoButtonUsesHeaderMenuButtonType) {
+  coordinator()->DisableAnimationsForTesting();
+  Init();
+  SidePanelEntry* const entry = GetActiveTabRegistry()->GetEntryForKey(
+      SidePanelEntry::Key(SidePanelEntry::Id::kLensOverlayResults));
+  ASSERT_TRUE(entry);
+  EXPECT_EQ(entry->header_menu_button_type(),
+            SidePanelHeaderMenuButtonType::kMoreInfo);
+
+  const int dip_size = ChromeLayoutProvider::Get()->GetDistanceMetric(
+      ChromeDistanceMetric::DISTANCE_SIDE_PANEL_HEADER_VECTOR_ICON_SIZE);
+  const gfx::VectorIcon& default_icon =
+      features::IsRoundedIconsEnabled() ? kHelpCustomIcon : kHelpMenuOldIcon;
+  const std::u16string default_tooltip =
+      l10n_util::GetStringUTF16(IDS_SIDE_PANEL_HEADER_MORE_INFO_BUTTON_TOOLTIP);
+  const gfx::VectorIcon& settings_icon =
+      features::IsRoundedIconsEnabled() ? kSettingsIcon : kSettingsMenuOldIcon;
+  const std::u16string settings_tooltip =
+      l10n_util::GetStringUTF16(IDS_SIDE_PANEL_HEADER_SETTINGS_BUTTON_TOOLTIP);
+
+  auto show_and_expect = [&](const gfx::VectorIcon& expected_icon,
+                             const std::u16string& expected_tooltip) {
+    coordinator()->Show(SidePanelEntry::Id::kLensOverlayResults);
+    views::ImageButton* const button = GetHeader()->header_more_info_button();
+    const gfx::ImageSkia expected_image =
+        ui::ImageModel::FromVectorIcon(
+            expected_icon, kColorSidePanelHeaderButtonIcon, dip_size)
+            .Rasterize(button->GetColorProvider());
+    EXPECT_FALSE(expected_image.isNull());
+    EXPECT_TRUE(gfx::test::AreImagesEqual(
+        gfx::Image(button->GetImage(views::Button::STATE_NORMAL)),
+        gfx::Image(expected_image)));
+    EXPECT_EQ(button->GetRenderedTooltipText(gfx::Point()), expected_tooltip);
+    coordinator()->Close();
+    EXPECT_EQ(GetSidePanel()->state(), SidePanel::State::kClosed);
+  };
+
+  // Default icon and tooltip when type is unset.
+  show_and_expect(default_icon, default_tooltip);
+
+  // Settings icon and tooltip set before showing.
+  entry->set_header_menu_button_type(SidePanelHeaderMenuButtonType::kSettings);
+  show_and_expect(settings_icon, settings_tooltip);
+
+  // Restoring kMoreInfo restores the default icon and tooltip.
+  entry->set_header_menu_button_type(SidePanelHeaderMenuButtonType::kMoreInfo);
+  show_and_expect(default_icon, default_tooltip);
 }
 
 // Test that the SidePanelCoordinator behaves and updates corrected when dealing

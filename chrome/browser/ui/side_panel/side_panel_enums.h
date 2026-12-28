@@ -109,4 +109,10 @@ enum class SidePanelState {
   kClosing = 3,
 };
 
+// Icon and tooltip style for the side panel header menu button.
+enum class SidePanelHeaderMenuButtonType {
+  kMoreInfo = 0,
+  kSettings = 1,
+};
+
 #endif  // CHROME_BROWSER_UI_SIDE_PANEL_SIDE_PANEL_ENUMS_H_
