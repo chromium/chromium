@@ -34,6 +34,7 @@
 #include "chrome/browser/sync/tab_context_sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/webui/context_hub/context_hub.mojom-features.h"
+#include "chrome/common/chrome_features.h"
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
 #include "components/optimization_guide/core/model_execution/remote_model_executor.h"
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
@@ -86,7 +87,11 @@ ContextHubServiceFactory::ContextHubServiceFactory()
 ContextHubServiceFactory::~ContextHubServiceFactory() = default;
 
 bool ContextHubServiceFactory::ServiceIsCreatedWithBrowserContext() const {
-  return true;
+  return !features::IsLazyGlicKeyedServicesEnabled();
+}
+
+bool ContextHubServiceFactory::ServiceIsCreatedAfterStartup() const {
+  return features::IsLazyGlicKeyedServicesEnabled();
 }
 
 std::unique_ptr<KeyedService>

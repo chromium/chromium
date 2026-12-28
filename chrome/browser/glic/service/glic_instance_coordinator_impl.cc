@@ -50,6 +50,7 @@
 #include "chrome/browser/glic/service/metrics/glic_instance_coordinator_metrics.h"
 #include "chrome/browser/glic/service/metrics/glic_instance_metrics.h"
 #include "chrome/browser/glic/service/metrics/glic_invoke_metrics.h"
+#include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
 #include "chrome/browser/glic/widget/browser_conditions.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -1595,9 +1596,16 @@ std::unique_ptr<GlicInstanceImpl>
 GlicInstanceCoordinatorImpl::CreateInstanceImpl(std::optional<InstanceId> id) {
   InstanceId instance_id =
       id ? *id : InstanceId::Create(coordinator_uid_, next_instance_index_++);
+  ContextualCueingService* contextual_cueing_service =
+      contextual_cueing_service_;
+  if (!contextual_cueing_service &&
+      features::IsLazyGlicKeyedServicesEnabled()) {
+    contextual_cueing_service =
+        ContextualCueingServiceFactory::GetForProfile(profile_);
+  }
   return std::make_unique<GlicInstanceImpl>(profile_, instance_id,
                                             weak_ptr_factory_.GetWeakPtr(),
-                                            contextual_cueing_service_);
+                                            contextual_cueing_service);
 }
 
 GlicInstanceImpl*

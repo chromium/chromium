@@ -16,6 +16,7 @@
 #include "chrome/browser/predictors/loading_predictor_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/common/chrome_features.h"
 #include "components/keyed_service/core/keyed_service.h"
 
 namespace glic {
@@ -77,7 +78,12 @@ ContextualCueingServiceFactory::BuildServiceInstanceForBrowserContext(
 
 bool ContextualCueingServiceFactory::ServiceIsCreatedWithBrowserContext()
     const {
-  return base::FeatureList::IsEnabled(glic::kContextualCueing);
+  return !features::IsLazyGlicKeyedServicesEnabled() &&
+         base::FeatureList::IsEnabled(glic::kContextualCueing);
+}
+
+bool ContextualCueingServiceFactory::ServiceIsCreatedAfterStartup() const {
+  return features::IsLazyGlicKeyedServicesEnabled();
 }
 
 bool ContextualCueingServiceFactory::ServiceIsNULLWhileTesting() const {

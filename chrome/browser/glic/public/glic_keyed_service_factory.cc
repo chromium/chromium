@@ -18,6 +18,7 @@
 #include "chrome/browser/stream_transport/transport_service_factory.h"
 #include "chrome/browser/subscription_eligibility/subscription_eligibility_service_factory.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
+#include "chrome/common/chrome_features.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -84,10 +85,14 @@ std::unique_ptr<KeyedService>
 GlicKeyedServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   Profile* profile = Profile::FromBrowserContext(context);
+  ContextualCueingService* contextual_cueing_service =
+      features::IsLazyGlicKeyedServicesEnabled()
+          ? nullptr
+          : ContextualCueingServiceFactory::GetForProfile(profile);
   return std::make_unique<GlicKeyedService>(
       profile, IdentityManagerFactory::GetForProfile(profile),
       g_browser_process->profile_manager(), GlicProfileManager::GetInstance(),
-      ContextualCueingServiceFactory::GetForProfile(profile),
+      contextual_cueing_service,
       actor::ActorKeyedServiceFactory::GetActorKeyedService(profile));
 }
 

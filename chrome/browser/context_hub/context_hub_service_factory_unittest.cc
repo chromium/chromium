@@ -4,9 +4,12 @@
 
 #include "chrome/browser/context_hub/context_hub_service_factory.h"
 
+#include <memory>
+
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -18,13 +21,16 @@
 #include "chrome/browser/page_content_annotations/page_content_extraction_service_factory.h"
 #include "chrome/browser/personal_context/personal_context_service_factory.h"
 #include "chrome/browser/sync/tab_context_sync_service_factory.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/page_content_annotations/content/page_content_extraction_service.h"
 #include "components/sync_tab_context/mock_tab_context_sync_service.h"
 #include "components/sync_tab_context/tab_context_sync_service.h"
 #include "components/sync_tab_context/upload_outcome.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -290,6 +296,42 @@ TEST_F(ContextHubServiceFactoryTest, DeleteDatabaseWhenFeaturesDisabled) {
 
   task_environment_.RunUntilIdle();
   EXPECT_FALSE(base::PathExists(db_path));
+}
+
+TEST_F(ContextHubServiceFactoryTest,
+       LazyGlicParamDefersCreationUntilAfterStartup) {
+  for (bool lazy_enabled : {true, false}) {
+    scoped_feature_list_.Reset();
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{features::kContextHub, {}},
+         {::features::kLazyKeyedServiceInstantiation,
+          {{::features::kLazyKeyedServiceInstantiationGlic.name,
+            lazy_enabled ? "true" : "false"}}}},
+        {});
+    bool created = false;
+    auto subscription =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(
+                base::BindLambdaForTesting(
+                    [&](content::BrowserContext* browser_context) {
+                      ContextHubServiceFactory::GetInstance()
+                          ->SetTestingFactory(
+                              browser_context,
+                              base::BindLambdaForTesting(
+                                  [&](content::BrowserContext*)
+                                      -> std::unique_ptr<KeyedService> {
+                                    created = true;
+                                    return nullptr;
+                                  }));
+                    }));
+    TestingProfile profile;
+    EXPECT_EQ(created, !lazy_enabled);
+    if (lazy_enabled) {
+      BrowserContextDependencyManager::GetInstance()
+          ->CreateBrowserContextServicesAfterStartup(&profile);
+      EXPECT_TRUE(created);
+    }
+  }
 }
 
 }  // namespace context_hub

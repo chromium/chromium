@@ -65,6 +65,7 @@
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
+#include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/prefs/browser_prefs.h"
@@ -83,6 +84,7 @@
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/actor/core/aggregated_journal.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/metrics/metrics_state_manager.h"
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
@@ -5871,6 +5873,49 @@ TEST_F(GlicEnablingGeicFreTest, BypassRespectsGeicProviderSpecForShareImage) {
   feature_list.InitAndEnableFeature(features::kGlicShareImage);
 
   EXPECT_FALSE(GlicEnabling::IsShareImageEnabledForProfile(profile()));
+}
+
+class GlicKeyedServiceFactoryLazyTest
+    : public GlicEnablingProfileEligibilityTest {
+ public:
+  GlicKeyedServiceFactoryLazyTest() {
+    lazy_feature_list_.InitWithFeatures(
+        {kContextualCueing, features::kLazyKeyedServiceInstantiation}, {});
+  }
+
+  void SetUp() override {
+    create_services_subscription_ =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(
+                base::BindLambdaForTesting(
+                    [this](content::BrowserContext* browser_context) {
+                      ContextualCueingServiceFactory::GetInstance()
+                          ->SetTestingFactory(
+                              browser_context,
+                              base::BindLambdaForTesting(
+                                  [this](content::BrowserContext*)
+                                      -> std::unique_ptr<KeyedService> {
+                                    contextual_cueing_created_ = true;
+                                    return nullptr;
+                                  }));
+                    }));
+    GlicEnablingProfileEligibilityTest::SetUp();
+  }
+
+ protected:
+  bool contextual_cueing_created_ = false;
+
+ private:
+  base::test::ScopedFeatureList lazy_feature_list_;
+  base::CallbackListSubscription create_services_subscription_;
+};
+
+TEST_F(GlicKeyedServiceFactoryLazyTest,
+       DoesNotInstantiateContextualCueingDuringProfileCreation) {
+  EXPECT_NE(
+      GlicKeyedServiceFactory::GetGlicKeyedService(profile(), /*create=*/false),
+      nullptr);
+  EXPECT_FALSE(contextual_cueing_created_);
 }
 
 }  // namespace

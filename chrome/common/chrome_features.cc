@@ -1515,6 +1515,19 @@ BASE_FEATURE_PARAM(bool,
                    &kLazyKeyedServiceInstantiation,
                    true);
 
+// When enabled, Glic companion keyed services (`ContextHubService` and
+// `ContextualCueingService`) are instantiated after browser startup completes
+// (or on first use) rather than eagerly during BrowserContext creation.
+BASE_FEATURE_PARAM(bool,
+                   kLazyKeyedServiceInstantiationGlic,
+                   &kLazyKeyedServiceInstantiation,
+                   true);
+
+bool IsLazyGlicKeyedServicesEnabled() {
+  return base::FeatureList::IsEnabled(kLazyKeyedServiceInstantiation) &&
+         kLazyKeyedServiceInstantiationGlic.Get();
+}
+
 #if BUILDFLAG(IS_CHROMEOS)
 // When enabled, ChromeOS extension API resource manager and dispatcher keyed
 // services (which do not register startup observers or perform proactive

@@ -4,9 +4,13 @@
 
 #include "chrome/browser/glic/suggestions/contextual_cueing_service.h"
 
+#include <memory>
+#include <vector>
+
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -14,6 +18,7 @@
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_features.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_prefs.h"
+#include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
 #include "chrome/browser/glic/suggestions/zero_state_suggestions_page_data.h"
 #include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
@@ -23,10 +28,13 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/content_extraction/content/browser/inner_text.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/optimization_guide/core/model_execution/remote_model_execution_common.h"
 #include "components/optimization_guide/core/optimization_guide_permissions_util.h"
 #include "components/page_content_annotations/core/page_content_extraction_types.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
@@ -724,6 +732,50 @@ TEST_F(ContextualCueingServiceTestZeroStateSuggestions,
                                        future.GetCallback());
 
   EXPECT_EQ(nullptr, future.Get());
+}
+
+TEST(ContextualCueingServiceFactoryLazyTest,
+     LazyGlicParamDefersCreationUntilAfterStartup) {
+  content::BrowserTaskEnvironment task_environment;
+  struct TestCase {
+    bool lazy_enabled;
+    bool enable_cueing_feature;
+  };
+  for (const TestCase& test_case :
+       {TestCase{true, false}, TestCase{true, true}, TestCase{false, true}}) {
+    base::test::ScopedFeatureList feature_list;
+    std::vector<base::test::FeatureRefAndParams> enabled_features = {
+        {features::kLazyKeyedServiceInstantiation,
+         {{features::kLazyKeyedServiceInstantiationGlic.name,
+           test_case.lazy_enabled ? "true" : "false"}}}};
+    if (test_case.enable_cueing_feature) {
+      enabled_features.push_back({glic::kContextualCueing, {}});
+    }
+    feature_list.InitWithFeaturesAndParameters(enabled_features, {});
+    bool created = false;
+    auto subscription =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(
+                base::BindLambdaForTesting(
+                    [&](content::BrowserContext* browser_context) {
+                      ContextualCueingServiceFactory::GetInstance()
+                          ->SetTestingFactory(
+                              browser_context,
+                              base::BindLambdaForTesting(
+                                  [&](content::BrowserContext*)
+                                      -> std::unique_ptr<KeyedService> {
+                                    created = true;
+                                    return nullptr;
+                                  }));
+                    }));
+    TestingProfile profile;
+    EXPECT_EQ(created, !test_case.lazy_enabled);
+    if (test_case.lazy_enabled) {
+      BrowserContextDependencyManager::GetInstance()
+          ->CreateBrowserContextServicesAfterStartup(&profile);
+      EXPECT_TRUE(created);
+    }
+  }
 }
 
 }  // namespace glic
