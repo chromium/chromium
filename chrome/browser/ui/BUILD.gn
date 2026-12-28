@@ -1837,6 +1837,7 @@ if (!is_android) {
       "//testing/gtest",
       "//third_party/blink/public/common:headers",
       "//ui/native_window_tracker",
+      "//ui/views",
     ]
     if (use_aura) {
       sources += [ "overscroll_pref_manager_browsertest.cc" ]
@@ -1863,7 +1864,6 @@ if (!is_android) {
         "//components/account_id:test_support",
         "//components/lens",
         "//ui/chromeos",
-        "//ui/views",
       ]
     }
 

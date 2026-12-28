@@ -66,6 +66,7 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/incognito_clear_browsing_data_dialog.h"
 #include "chrome/browser/ui/views/incognito_clear_browsing_data_dialog_coordinator.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
@@ -106,6 +107,8 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/views/widget/any_widget_observer.h"
+#include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/signin/dice_tab_helper.h"
@@ -140,7 +143,6 @@
 #include "content/public/browser/browser_context.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/window.h"
-#include "ui/views/widget/widget.h"
 #endif
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
@@ -649,11 +651,21 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandControllerDocumentPipBrowserTest,
   ASSERT_TRUE(pip_browser);
   ASSERT_NE(incognito_browser, pip_browser);
 
+  // Observe the dialog synchronously when shown rather than polling with
+  // RunUntil: the bubble closes on deactivation, so pumping the message loop
+  // while the PiP window's async activation settles can dismiss it before the
+  // idle callback runs.
+  views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
+                                       "IncognitoClearBrowsingDataDialog");
   EXPECT_TRUE(chrome::ExecuteCommand(pip_browser, IDC_SHOW_HISTORY));
-  EXPECT_TRUE(base::test::RunUntil([&] {
-    return IncognitoClearBrowsingDataDialogCoordinator::From(incognito_browser)
-        ->IsShowing();
-  }));
+  views::Widget* dialog_widget = waiter.WaitIfNeededAndGet();
+  ASSERT_TRUE(dialog_widget);
+  auto* coordinator =
+      IncognitoClearBrowsingDataDialogCoordinator::From(incognito_browser);
+  ASSERT_TRUE(coordinator->IsShowing());
+  EXPECT_EQ(dialog_widget,
+            coordinator->GetIncognitoClearBrowsingDataDialogForTesting()
+                ->GetWidget());
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest, AppFullScreen) {
