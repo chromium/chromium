@@ -197,6 +197,8 @@ suite('ContextLibraryTest', () => {
         assertTrue(!!stsCoin);
         assertEquals(
             'composebox:screensaverAuto', stsCoin.getAttribute('icon'));
+        const stsSvg = stsCoin.shadowRoot?.querySelector('svg');
+        assertTrue(Boolean(stsSvg && stsSvg.querySelector('g')));
         assertTrue(app.$.faviconGroup.hidden);
 
         browserProxy.callbackRouterRemote.onTabContextUpdated(

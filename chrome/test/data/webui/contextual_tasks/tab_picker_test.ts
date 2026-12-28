@@ -11,6 +11,7 @@ import {TabPickerBrowserProxyImpl, TabPickerUnboundedPresentationResult} from 'c
 import type {TabPickerBrowserProxy} from 'chrome://contextual-tasks/contextual_tasks_extension/tab_picker.js';
 import {SingleTabMenuItemAction} from 'chrome://resources/cr_components/composebox/common.js';
 import {assert} from 'chrome://resources/js/assert.js';
+import {getUrlForCss} from 'chrome://resources/js/icon.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {PageCallbackRouter as SearchboxPageCallbackRouter} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
@@ -35,6 +36,10 @@ class TestTabPickerBrowserProxy extends TestBrowserProxy implements
   readonly callbackRouterRemote: SearchboxPageRemote =
       this.callbackRouter_.$.bindNewPipeAndPassRemote();
   private smartTabSharingActive_: boolean = false;
+  private waitForTabFaviconLoadHandler_:
+      (tabId: number) => Promise<{faviconDataUrl: string | null}> = () => {
+        return Promise.resolve({faviconDataUrl: null});
+      };
 
   constructor() {
     super([
@@ -45,6 +50,7 @@ class TestTabPickerBrowserProxy extends TestBrowserProxy implements
       'getInputState',
       'setSmartTabSharingActive',
       'getSmartTabSharingActive',
+      'waitForTabFaviconLoad',
     ]);
   }
 
@@ -95,6 +101,16 @@ class TestTabPickerBrowserProxy extends TestBrowserProxy implements
   getSmartTabSharingActive() {
     this.methodCalled('getSmartTabSharingActive');
     return Promise.resolve({active: this.smartTabSharingActive_});
+  }
+
+  setWaitForTabFaviconLoadHandler(
+      handler: (tabId: number) => Promise<{faviconDataUrl: string | null}>) {
+    this.waitForTabFaviconLoadHandler_ = handler;
+  }
+
+  waitForTabFaviconLoad(tabId: number) {
+    this.methodCalled('waitForTabFaviconLoad', tabId);
+    return this.waitForTabFaviconLoadHandler_(tabId);
   }
 }
 
@@ -2125,6 +2141,42 @@ suite('TabPickerTest', () => {
       assertTrue(isVisible(app.$.shareTabsTrigger));
     });
 
+    test('Forwards wait-for-tab-load for singleTabItem favicon', async () => {
+      const liveFaviconDataUrl =
+          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfF' +
+          'cSJAAAAC0lEQVQI12NgAAIAAAUAAeImBZsAAAAASUVORK5CYII=';
+      let bubbledEvents = 0;
+      const bodyListener = () => {
+        bubbledEvents++;
+      };
+      document.body.addEventListener('wait-for-tab-load', bodyListener);
+      try {
+        testProxy.resetResolver('waitForTabFaviconLoad');
+        testProxy.setWaitForTabFaviconLoadHandler(
+            () => Promise.resolve({faviconDataUrl: liveFaviconDataUrl}));
+        testProxy.setRecentTabs([createTabInfo(
+            77, 'Single Tab', 'https://example.com/single',
+            /*recentTab=*/ true)]);
+
+        await createSingleTabApp(/*enabled=*/ true);
+
+        assertEquals(77, await testProxy.whenCalled('waitForTabFaviconLoad'));
+        // Only one IPC fires while #tabMenu is closed (flyout row deferred).
+        assertEquals(1, testProxy.getCallCount('waitForTabFaviconLoad'));
+        assertEquals(0, bubbledEvents);
+        await microtasksFinished();
+
+        const favicon = app.shadowRoot.querySelector<HTMLElement>(
+            '#singleTabItem cr-composebox-tab-favicon');
+        assertTrue(isVisible(favicon));
+        assertEquals(
+            `url("${liveFaviconDataUrl}")`,
+            favicon!.style.getPropertyValue('background-image').trim());
+      } finally {
+        document.body.removeEventListener('wait-for-tab-load', bodyListener);
+      }
+    });
+
     test('Item rendered above Add tabs trigger when enabled', async () => {
       await createSingleTabApp(/*enabled=*/ true);
 
@@ -2616,5 +2668,278 @@ suite('TabPickerTest', () => {
           enabledApp.remove();
           loadTimeData.overrideValues({debugUiBordersEnabled: false});
         }
+      });
+
+  test(
+      'Renders inline SVGs and explicit chrome://resources icon URLs',
+      async () => {
+        app.dogfoodFeedbackEnabled = true;
+        app.smartTabSharingVisible = true;
+        app.tabSuggestions = mockTabs;
+        app.selectedTabs = [tab0];
+        await app.openTabMenuForTesting();
+        await microtasksFinished();
+
+        const expectedIcons = [
+          app.$.shareTabsTrigger.querySelector(
+              'cr-icon[icon="composebox:tab"]'),
+          app.$.shareTabsTrigger.querySelector(
+              'cr-icon[icon="cr:chevron-right"]'),
+          app.$.tabMenu.querySelector(
+              'cr-icon[icon="composebox:screensaverAuto"]'),
+          app.$.tabMenu.querySelector('cr-icon[icon="cr:check"]'),
+        ];
+        for (const icon of expectedIcons) {
+          assertTrue(isVisible(icon));
+          const svg = icon!.shadowRoot?.querySelector('svg');
+          assertTrue(Boolean(svg && svg.querySelector('g')));
+        }
+
+        const dogfoodButton =
+            app.shadowRoot.querySelector<HTMLElement>('#dogfoodFeedbackButton');
+        assertTrue(isVisible(dogfoodButton));
+        assertEquals(
+            'url(chrome://resources/cr_components/searchbox/icons/dogfood.svg)',
+            getComputedStyle(dogfoodButton!)
+                .getPropertyValue('--cr-icon-image')
+                .trim());
+      });
+
+  test(
+      'Forwards wait-for-tab-load and applies live favicon data URL',
+      async () => {
+        const liveFaviconDataUrl =
+            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfF' +
+            'cSJAAAAC0lEQVQI12NgAAIAAAUAAeImBZsAAAAASUVORK5CYII=';
+        let bubbledEvents = 0;
+        const bodyListener = () => {
+          bubbledEvents++;
+        };
+        document.body.addEventListener('wait-for-tab-load', bodyListener);
+        try {
+          testProxy.resetResolver('waitForTabFaviconLoad');
+          testProxy.setWaitForTabFaviconLoadHandler(
+              () => Promise.resolve({faviconDataUrl: liveFaviconDataUrl}));
+
+          const liveTab = createTabInfo(
+              42, 'Live Tab', 'https://en.wikipedia.org/wiki/Cat');
+          app.selectedTabs = [liveTab];
+          await microtasksFinished();
+
+          assertEquals(42, await testProxy.whenCalled('waitForTabFaviconLoad'));
+          assertEquals(0, bubbledEvents);
+          await microtasksFinished();
+
+          const faviconGroup =
+              app.$.shareTabsTrigger.querySelector('composebox-favicon-group');
+          assert(faviconGroup);
+          const groupItem = faviconGroup.shadowRoot.querySelector<HTMLElement>(
+              '.favicon-item');
+          assert(groupItem);
+          assertEquals(
+              getUrlForCss(liveFaviconDataUrl),
+              groupItem.style.getPropertyValue('--favicon-image').trim());
+
+          // Flyout requests are deferred while #tabMenu is closed and flushed
+          // once opened.
+          testProxy.resetResolver('waitForTabFaviconLoad');
+          const flyoutTab =
+              createTabInfo(99, 'Flyout Tab', 'https://example.com/flyout');
+          app.tabSuggestions = [flyoutTab];
+          await microtasksFinished();
+          assertEquals(0, testProxy.getCallCount('waitForTabFaviconLoad'));
+          assertEquals(0, bubbledEvents);
+
+          testProxy.setRecentTabs([flyoutTab]);
+          await app.openTabMenuForTesting();
+          await microtasksFinished();
+          assertEquals(99, await testProxy.whenCalled('waitForTabFaviconLoad'));
+          assertEquals(0, bubbledEvents);
+          await microtasksFinished();
+
+          const flyoutFavicon = app.$.tabMenu.querySelector<HTMLElement>(
+              'cr-composebox-tab-favicon');
+          assertTrue(isVisible(flyoutFavicon));
+          // Unlike custom properties, CSSOM serializes standard `url(...)`
+          // values without the comma escape produced by `getUrlForCss()`.
+          assertEquals(
+              `url("${liveFaviconDataUrl}")`,
+              flyoutFavicon!.style.getPropertyValue('background-image').trim());
+        } finally {
+          document.body.removeEventListener('wait-for-tab-load', bodyListener);
+        }
+      });
+
+  test(
+      'Passes undefined to onTabLoaded on null, empty string, or rejection',
+      async () => {
+        const faviconGroup =
+            app.$.shareTabsTrigger.querySelector('composebox-favicon-group');
+        assert(faviconGroup);
+
+        const cases: Array<() => Promise<{faviconDataUrl: string | null}>> = [
+          () => Promise.resolve({faviconDataUrl: null}),
+          () => Promise.resolve({faviconDataUrl: ''}),
+          () => Promise.reject(new Error('No live favicon')),
+        ];
+        for (const handler of cases) {
+          testProxy.resetResolver('waitForTabFaviconLoad');
+          testProxy.setWaitForTabFaviconLoadHandler(handler);
+          const received: Array<string|undefined> = [];
+          faviconGroup.fire('wait-for-tab-load', {
+            tabId: 55,
+            onTabLoaded: (url?: string) => received.push(url),
+          });
+          assertEquals(55, await testProxy.whenCalled('waitForTabFaviconLoad'));
+          await microtasksFinished();
+          assertEquals(1, received.length);
+          assertEquals(undefined, received[0]);
+        }
+      });
+
+  test('Ignores wait-for-tab-load completion after disconnect', async () => {
+    const liveFaviconDataUrl =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfF' +
+        'cSJAAAAC0lEQVQI12NgAAIAAAUAAeImBZsAAAAASUVORK5CYII=';
+
+    for (const shouldReject of [false, true]) {
+      const resolver = new PromiseResolver<{faviconDataUrl: string | null}>();
+      testProxy.resetResolver('waitForTabFaviconLoad');
+      testProxy.setWaitForTabFaviconLoadHandler(() => resolver.promise);
+
+      const isolatedApp = document.createElement('tab-picker-app');
+      document.body.appendChild(isolatedApp);
+      await microtasksFinished();
+
+      const faviconGroup = isolatedApp.$.shareTabsTrigger.querySelector(
+          'composebox-favicon-group');
+      assert(faviconGroup);
+      let callbackCount = 0;
+      faviconGroup.fire('wait-for-tab-load', {
+        tabId: 66,
+        onTabLoaded: () => callbackCount++,
+      });
+      assertEquals(66, await testProxy.whenCalled('waitForTabFaviconLoad'));
+      isolatedApp.remove();
+
+      if (shouldReject) {
+        resolver.reject(new Error('disconnected'));
+      } else {
+        resolver.resolve({faviconDataUrl: liveFaviconDataUrl});
+      }
+      await microtasksFinished();
+      assertEquals(0, callbackCount);
+    }
+  });
+
+  test(
+      'Deduplicates concurrent in-flight waitForTabFaviconLoad IPCs',
+      async () => {
+        const liveFaviconDataUrl =
+            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfF' +
+            'cSJAAAAC0lEQVQI12NgAAIAAAUAAeImBZsAAAAASUVORK5CYII=';
+        const resolver = new PromiseResolver<{faviconDataUrl: string | null}>();
+        testProxy.resetResolver('waitForTabFaviconLoad');
+        testProxy.setWaitForTabFaviconLoadHandler(() => resolver.promise);
+
+        const faviconGroup =
+            app.$.shareTabsTrigger.querySelector('composebox-favicon-group');
+        assert(faviconGroup);
+        const results: Array<string|undefined> = [];
+        for (let i = 0; i < 2; i++) {
+          faviconGroup.fire('wait-for-tab-load', {
+            tabId: 88,
+            onTabLoaded: (url?: string) => results.push(url),
+          });
+        }
+        await testProxy.whenCalled('waitForTabFaviconLoad');
+        assertEquals(1, testProxy.getCallCount('waitForTabFaviconLoad'));
+
+        resolver.resolve({faviconDataUrl: liveFaviconDataUrl});
+        await microtasksFinished();
+        assertEquals(2, results.length);
+        assertEquals(liveFaviconDataUrl, results[0]);
+        assertEquals(liveFaviconDataUrl, results[1]);
+      });
+
+  test(
+      'Preserves submitted tab favicons while updating unsubmitted tabs',
+      async () => {
+        const liveFaviconDataUrl =
+            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfF' +
+            'cSJAAAAC0lEQVQI12NgAAIAAAUAAeImBZsAAAAASUVORK5CYII=';
+        const requestedIds: number[] = [];
+        testProxy.resetResolver('waitForTabFaviconLoad');
+        testProxy.setWaitForTabFaviconLoadHandler((tabId: number) => {
+          requestedIds.push(tabId);
+          return Promise.resolve({faviconDataUrl: liveFaviconDataUrl});
+        });
+
+        const submittedSnapshot =
+            createTabInfo(101, 'Submitted Tab', 'https://site-a.example/');
+        const unsubmittedSelected =
+            createTabInfo(102, 'Unsubmitted Tab', 'https://site-b.example/');
+        extensionBrowserProxy.callbackRouterRemote.onTabContextUpdated(
+            [submittedSnapshot, unsubmittedSelected], [101],
+            {active: false, visible: false});
+        await extensionBrowserProxy.callbackRouterRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        const faviconGroup =
+            app.$.shareTabsTrigger.querySelector('composebox-favicon-group');
+        assert(faviconGroup);
+        assertTrue(faviconGroup.submittedTabIds.has(101));
+        assertFalse(faviconGroup.submittedTabIds.has(102));
+        // Submitted snapshot coin does not request live favicon; unsubmitted
+        // selected tab does.
+        assertFalse(requestedIds.includes(101));
+        assertTrue(requestedIds.includes(102));
+
+        // Same-tab URL mismatch does not reuse the stale in-flight IPC and
+        // drops the stale onTabLoaded response on the flyout row.
+        const staleResolver =
+            new PromiseResolver<{faviconDataUrl: string | null}>();
+        const afterResolver =
+            new PromiseResolver<{faviconDataUrl: string | null}>();
+        let navCallCount = 0;
+        testProxy.setWaitForTabFaviconLoadHandler(() => {
+          navCallCount++;
+          return navCallCount === 1 ? staleResolver.promise :
+                                      afterResolver.promise;
+        });
+        const tabBeforeNav =
+            createTabInfo(202, 'Before Nav', 'https://before.example/');
+        testProxy.setRecentTabs([tabBeforeNav]);
+        await app.openTabMenuForTesting();
+        await microtasksFinished();
+        assertEquals(1, navCallCount);
+
+        const tabAfterNav =
+            createTabInfo(202, 'After Nav', 'https://after.example/');
+        app.tabSuggestions = [tabAfterNav];
+        await microtasksFinished();
+        assertEquals(2, navCallCount);
+
+        staleResolver.resolve({faviconDataUrl: liveFaviconDataUrl});
+        await microtasksFinished();
+
+        const flyoutFavicon = app.$.tabMenu.querySelector<HTMLElement>(
+            'cr-composebox-tab-favicon');
+        assertTrue(isVisible(flyoutFavicon));
+        assertFalse(
+            flyoutFavicon!.style.getPropertyValue('background-image')
+                .includes(liveFaviconDataUrl));
+        assertTrue(
+            flyoutFavicon!.style.getPropertyValue('background-image')
+                .includes(encodeURIComponent('https://after.example/')));
+
+        const afterFaviconDataUrl =
+            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfF' +
+            'cSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+        afterResolver.resolve({faviconDataUrl: afterFaviconDataUrl});
+        await microtasksFinished();
+        assertEquals(
+            `url("${afterFaviconDataUrl}")`,
+            flyoutFavicon!.style.getPropertyValue('background-image'));
       });
 });

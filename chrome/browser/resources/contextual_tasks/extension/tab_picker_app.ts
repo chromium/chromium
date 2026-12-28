@@ -70,6 +70,7 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
     return {
       tabSuggestions: {type: Array},
       selectedTabs: {type: Array},
+      submittedTabIds: {type: Object},
       tabMenuOpen: {type: Boolean},
       recentTabId: {type: Number},
       smartTabSharingActive: {type: Boolean},
@@ -101,6 +102,7 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
 
   accessor tabSuggestions: TabInfo[] = [];
   accessor selectedTabs: TabInfo[] = [];
+  accessor submittedTabIds: Set<number> = new Set();
   accessor tabMenuOpen: boolean = false;
   accessor recentTabId: number|null = null;
   accessor smartTabSharingActive: boolean = false;
@@ -145,6 +147,14 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
   private unboundedInitPromise_: Promise<boolean>|null = null;
   private menuOpenStartTime_: number|null = null;
   private wasSmartTabSharingOptionShown_: boolean = false;
+  // Flyout favicon requests deferred while `#tabMenu` is closed so hidden rows
+  // do not issue eager IPCs on initial mount.
+  private deferredFlyoutFaviconLoads_: Map<number, (url?: string) => void> =
+      new Map();
+  // Deduplicates concurrent in-flight `waitForTabFaviconLoad` requests by
+  // `(tabId, url)` so same-tab navigations do not reuse a stale IPC.
+  private pendingFaviconLoads_: Map<string, Promise<string|undefined>> =
+      new Map();
 
   override connectedCallback() {
     super.connectedCallback();
@@ -199,6 +209,8 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
     ++this.fetchSuggestionsRequestId_;
     ++this.inputStateVersion_;
     this.cancelCloseTimer_();
+    this.deferredFlyoutFaviconLoads_.clear();
+    this.pendingFaviconLoads_.clear();
     this.inputState = null;
     this.resizeObserver_?.disconnect();
     this.resizeObserver_ = null;
@@ -252,6 +264,10 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
       this.initializeUnboundedMenu_();
     }
 
+    if (changedProperties.has('tabMenuOpen') && this.tabMenuOpen) {
+      this.flushDeferredFlyoutFaviconLoads_();
+    }
+
     const isSmartTabSharingOptionVisibleDirectly =
         this.smartTabSharingVisible && this.smartTabSharingActive;
     const isSmartTabSharingOptionVisibleInFlyout =
@@ -268,9 +284,10 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
   }
 
   private async onTabContextUpdated_(
-      tabs: TabInfo[], _submittedTabIds: number[],
+      tabs: TabInfo[], submittedTabIds: number[],
       smartTabSharingState: SmartTabSharingState) {
     this.selectedTabs = tabs;
+    this.submittedTabIds = new Set(submittedTabIds);
     this.smartTabSharingActive = smartTabSharingState.active;
     this.smartTabSharingVisible = smartTabSharingState.visible;
     if (this.isStsActiveRow_()) {
@@ -412,6 +429,14 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
 
   protected isTabSelected_(tab: TabInfo): boolean {
     return this.selectedTabs.some(t => t.tabId === tab.tabId);
+  }
+
+  protected isTabSubmitted_(tab: TabInfo): boolean {
+    if (!this.submittedTabIds.has(tab.tabId)) {
+      return false;
+    }
+    const selected = this.selectedTabs.find(t => t.tabId === tab.tabId);
+    return !selected || selected.url === tab.url;
   }
 
   protected isTabDisabled_(tab: TabInfo): boolean {
@@ -781,6 +806,69 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
     this.setFocusOutlineVisible_(false);
     this.cancelAndCloseTabMenu_();
     ExtensionBrowserProxyImpl.getInstance().handler.openDogfoodFeedback();
+  }
+
+  // Handles live favicon requests from visible `<cr-composebox-tab-favicon>`
+  // and `<composebox-favicon-group>` elements so loading, navigated, or
+  // uncached tabs upgrade from the default fallback favicon.
+  protected onWaitForTabLoad_(
+      e: CustomEvent<{tabId: number, onTabLoaded: (url?: string) => void}>) {
+    e.stopPropagation();
+    const url =
+        (e.target && 'url' in e.target && typeof e.target.url === 'string') ?
+        e.target.url :
+        (this.selectedTabs.find(t => t.tabId === e.detail.tabId)?.url ?? '');
+    void this.loadTabFavicon_(e.detail.tabId, url, e.detail.onTabLoaded);
+  }
+
+  // Defers live favicon requests from `#tabMenu` rows until the flyout opens.
+  protected onFlyoutWaitForTabLoad_(
+      e: CustomEvent<{tabId: number, onTabLoaded: (url?: string) => void}>) {
+    e.stopPropagation();
+    if (!this.tabMenuOpen) {
+      this.deferredFlyoutFaviconLoads_.set(
+          e.detail.tabId, e.detail.onTabLoaded);
+      return;
+    }
+    const url =
+        this.tabSuggestions.find(t => t.tabId === e.detail.tabId)?.url ?? '';
+    void this.loadTabFavicon_(e.detail.tabId, url, e.detail.onTabLoaded);
+  }
+
+  private flushDeferredFlyoutFaviconLoads_() {
+    if (this.deferredFlyoutFaviconLoads_.size === 0) {
+      return;
+    }
+    const activeUrls = new Map(this.tabSuggestions.map(t => [t.tabId, t.url]));
+    for (const [tabId, onTabLoaded] of this.deferredFlyoutFaviconLoads_) {
+      const url = activeUrls.get(tabId);
+      if (url !== undefined) {
+        void this.loadTabFavicon_(tabId, url, onTabLoaded);
+      }
+    }
+    this.deferredFlyoutFaviconLoads_.clear();
+  }
+
+  private async loadTabFavicon_(
+      tabId: number, url: string, onTabLoaded: (url?: string) => void) {
+    const key = `${tabId}\0${url}`;
+    let pending = this.pendingFaviconLoads_.get(key);
+    if (!pending) {
+      pending = this.browserProxy_.waitForTabFaviconLoad(tabId)
+                    .then(
+                        ({faviconDataUrl}) => faviconDataUrl || undefined,
+                        () => undefined)
+                    .finally(() => {
+                      if (this.pendingFaviconLoads_.get(key) === pending) {
+                        this.pendingFaviconLoads_.delete(key);
+                      }
+                    });
+      this.pendingFaviconLoads_.set(key, pending);
+    }
+    const faviconUrl = await pending;
+    if (this.isConnected) {
+      onTabLoaded(faviconUrl);
+    }
   }
 
   private async openTabMenu_(focusFirstItem: boolean = false) {

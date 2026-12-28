@@ -62,6 +62,10 @@ suite('LensChipTest', () => {
     assertTrue(!!closeButton);
     assertTrue(isVisible(closeButton));
     assertEquals('cr:close', closeButton.getAttribute('iron-icon'));
+    const closeIcon = closeButton.shadowRoot?.querySelector('cr-icon') ?? null;
+    assertTrue(isVisible(closeIcon));
+    const closeSvg = closeIcon?.shadowRoot?.querySelector('svg');
+    assertTrue(Boolean(closeSvg && closeSvg.querySelector('g')));
     assertEquals(
         'Remove selected region', closeButton.getAttribute('aria-label'));
     assertEquals('Remove selected region', closeButton.getAttribute('title'));

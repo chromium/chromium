@@ -17,6 +17,8 @@ export interface TabPickerBrowserProxy {
   deleteTabContext(tabId: number): void;
   setSmartTabSharingActive(active: boolean): void;
   getSmartTabSharingActive(): Promise<{active: boolean}>;
+  waitForTabFaviconLoad(tabId: number):
+      Promise<{faviconDataUrl: string | null}>;
 }
 
 let instance: TabPickerBrowserProxy|null = null;
@@ -57,6 +59,12 @@ export class TabPickerBrowserProxyImpl implements TabPickerBrowserProxy {
 
   getSmartTabSharingActive(): Promise<{active: boolean}> {
     return ComposeboxProxyImpl.getInstance().handler.getSmartTabSharingActive();
+  }
+
+  waitForTabFaviconLoad(tabId: number):
+      Promise<{faviconDataUrl: string | null}> {
+    return ComposeboxProxyImpl.getInstance()
+        .searchboxHandler.waitForTabFaviconLoad(tabId);
   }
 
   static getInstance(): TabPickerBrowserProxy {

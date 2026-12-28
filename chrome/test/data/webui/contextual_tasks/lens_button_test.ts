@@ -40,6 +40,9 @@ suite('LensButtonTest', () => {
     assertTrue(isVisible(button));
     assertEquals('Search with Google Lens', button.getAttribute('aria-label'));
     assertEquals('Search with Google Lens', button.getAttribute('title'));
+    assertEquals(
+        'url(chrome://resources/cr_components/searchbox/icons/camera.svg)',
+        getComputedStyle(button).getPropertyValue('--cr-icon-image').trim());
   });
 
   test('Host omits hover background layer', () => {

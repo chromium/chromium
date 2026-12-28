@@ -4,6 +4,9 @@
 
 import '//resources/cr_elements/cr_icon/cr_iconset.js';
 
+// <if expr="_google_chrome">
+import {resolveSchemeRelativeUrl} from '//resources/js/icon.js';
+// </if>
 import {getTrustedHTML} from '//resources/js/static_types.js';
 
 // This iconset contains SVG icons keyed by numeric integer IDs matching
@@ -204,14 +207,21 @@ ptmToolDiv.innerHTML = getTrustedHTML`
         }
       }
     </style>
-    <image class="ptm-tool-light" width="140" height="140"
-        href="//resources/cr_components/searchbox/icons/ptm_tool_light.svg">
-    </image>
-    <image class="ptm-tool-dark" width="140" height="140"
-        href="//resources/cr_components/searchbox/icons/ptm_tool_dark.svg">
-    </image>
+    <image class="ptm-tool-light" width="140" height="140"></image>
+    <image class="ptm-tool-dark" width="140" height="140"></image>
   </g>
 </svg>`;
+// Resolve scheme-relative URLs after parsing so no detached fetch targets
+// chrome-extension://resources/ on extension pages, while keeping
+// scheme-relative URLs on chrome:// and chrome-untrusted:// pages.
+ptmToolDiv.querySelector('.ptm-tool-light')!.setAttribute(
+    'href',
+    resolveSchemeRelativeUrl(
+        '//resources/cr_components/searchbox/icons/ptm_tool_light.svg'));
+ptmToolDiv.querySelector('.ptm-tool-dark')!.setAttribute(
+    'href',
+    resolveSchemeRelativeUrl(
+        '//resources/cr_components/searchbox/icons/ptm_tool_dark.svg'));
 div.querySelector('cr-iconset > svg > defs')!.appendChild(
     ptmToolDiv.querySelector('g')!);
 // </if>

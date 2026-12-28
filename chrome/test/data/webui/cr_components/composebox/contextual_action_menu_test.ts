@@ -936,6 +936,16 @@ suite('ContextualActionMenu', () => {
               `Icon for integer ID ${
                   intId} exists in searchbox_config iconset`);
         }
+        // <if expr="_google_chrome">
+        const ptmIcon = searchboxConfigIconset.createIcon('109');
+        assertTrue(!!ptmIcon);
+        assertEquals(
+            '//resources/cr_components/searchbox/icons/ptm_tool_light.svg',
+            ptmIcon.querySelector('.ptm-tool-light')?.getAttribute('href'));
+        assertEquals(
+            '//resources/cr_components/searchbox/icons/ptm_tool_dark.svg',
+            ptmIcon.querySelector('.ptm-tool-dark')?.getAttribute('href'));
+        // </if>
       });
   // LINT.ThenChange(//ui/webui/resources/cr_components/composebox/searchbox_config_icons.html.ts:SearchboxConfigIcons)
 

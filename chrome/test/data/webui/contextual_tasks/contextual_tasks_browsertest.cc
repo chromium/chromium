@@ -30,11 +30,13 @@
 #if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/i18n/rtl.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/synchronization/lock.h"
 #include "base/test/bind.h"
@@ -42,6 +44,7 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "build/branding_buildflags.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -51,8 +54,10 @@
 #include "content/public/test/url_loader_interceptor.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension_features.h"
+#include "third_party/blink/public/mojom/devtools/console_message.mojom.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/base/ui_base_switches.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
@@ -440,7 +445,8 @@ class ContextualTasksExtensionBrowserTestBase
     extension_feature_list_.InitWithFeatures(
         {contextual_tasks::kContextualTasksRearchitecture,
          contextual_tasks::kContextualTasksSidePanelRearchitecture,
-         extensions_features::kApiContextualTasksPrivate},
+         extensions_features::kApiContextualTasksPrivate,
+         features::kWebUIRoundedIcons},
         {});
   }
 
@@ -852,6 +858,347 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionBrowserTestBase,
   const std::string lower_body_font = base::ToLowerASCII(body_font);
   EXPECT_NE(lower_body_font, "serif");
   EXPECT_EQ(lower_body_font.find("times"), std::string::npos);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionBrowserTestBase,
+                       AllExtensionIconsAndStylesheetsLoad) {
+  const std::string host_page_url = "https://www.google.com/search?udm=50&cs=0";
+  const std::string host_page_html = base::ReplaceStringPlaceholders(
+      "<!DOCTYPE html><html><body>"
+      "<iframe src='chrome-extension://$1/tab_picker.html?cs=0'></iframe>"
+      "<iframe src='chrome-extension://$1/context_library.html?cs=0'></iframe>"
+      "<iframe src='chrome-extension://$1/lens_button.html?cs=0'></iframe>"
+      "<iframe src='chrome-extension://$1/lens_chip.html?cs=0'></iframe>"
+      "</body></html>",
+      {extension_misc::kContextualTasksExtensionId}, nullptr);
+
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        if (params->url_request.url.spec() != host_page_url) {
+          return false;
+        }
+        content::URLLoaderInterceptor::WriteResponse(
+            "HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\n\n",
+            host_page_html, params->client.get());
+        return true;
+      }));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::WebContentsConsoleObserver console_observer(web_contents);
+  console_observer.SetFilter(base::BindRepeating(
+      [](const content::WebContentsConsoleObserver::Message& message) {
+        return message.log_level == blink::mojom::ConsoleMessageLevel::kError;
+      }));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL(host_page_url)));
+  content::RenderFrameHost* main_rfh = web_contents->GetPrimaryMainFrame();
+
+  ASSERT_TRUE(features::IsWebUIRoundedIconsEnabled());
+
+  content::RenderFrameHost* tab_picker_rfh = content::ChildFrameAt(main_rfh, 0);
+  content::RenderFrameHost* context_library_rfh =
+      content::ChildFrameAt(main_rfh, 1);
+  content::RenderFrameHost* lens_button_rfh =
+      content::ChildFrameAt(main_rfh, 2);
+  content::RenderFrameHost* lens_chip_rfh = content::ChildFrameAt(main_rfh, 3);
+  ASSERT_NE(tab_picker_rfh, nullptr);
+  ASSERT_NE(context_library_rfh, nullptr);
+  ASSERT_NE(lens_button_rfh, nullptr);
+  ASSERT_NE(lens_chip_rfh, nullptr);
+  ASSERT_TRUE(content::WaitForRenderFrameReady(tab_picker_rfh));
+  ASSERT_TRUE(content::WaitForRenderFrameReady(context_library_rfh));
+  ASSERT_TRUE(content::WaitForRenderFrameReady(lens_button_rfh));
+  ASSERT_TRUE(content::WaitForRenderFrameReady(lens_chip_rfh));
+
+  // Shared helpers for image loads, inline SVG iconsets, CSS URL extraction,
+  // i18n attribute checks, and double-rAF settling inside chrome-extension://.
+  constexpr std::string_view kIconHelperJs = R"js(
+    const loadImage = (url, crossOrigin = null) => new Promise(resolve => {
+      if (!url) {
+        resolve(false);
+        return;
+      }
+      const img = new Image();
+      if (crossOrigin) {
+        img.crossOrigin = crossOrigin;
+      }
+      img.onload = () => resolve(img.naturalWidth > 0 && img.naturalHeight > 0);
+      img.onerror = () => resolve(false);
+      img.src = url;
+    });
+    const hasInlineSvg = (crIcon) => {
+      const svg = crIcon?.shadowRoot?.querySelector('svg');
+      return Boolean(svg && svg.querySelector('g'));
+    };
+    const hasUnreplacedI18nAttr = () =>
+        Array.from(document.documentElement.attributes).some(
+            attr => attr.name.startsWith('$i18n') ||
+                attr.value.startsWith('$i18n'));
+    const extractFirstCssUrl = (cssValue) => {
+      const match = cssValue.match(
+          /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)/);
+      const raw = match ? (match[1] ?? match[2] ?? match[3] ?? '') : '';
+      return raw.replace(/\\(.)/g, '$1');
+    };
+    const settleFrame = () => new Promise(
+        resolve => requestAnimationFrame(
+            () => requestAnimationFrame(resolve)));
+  )js";
+  auto eval_icon_check = [&](content::RenderFrameHost* rfh,
+                             std::string_view body) {
+    return content::EvalJs(
+        rfh, base::StrCat({"(async () => {", kIconHelperJs, body, "})()"}));
+  };
+
+  // Tab picker frame.
+  {
+    content::EvalJsResult eval_result = eval_icon_check(tab_picker_rfh, R"js(
+      await customElements.whenDefined('tab-picker-app');
+      const el = document.querySelector('tab-picker-app');
+      await el.updateComplete;
+      await settleFrame();
+      el.dogfoodFeedbackEnabled = true;
+      el.smartTabSharingVisible = true;
+      el.smartTabSharingActive = false;
+      el.selectedTabs = [{
+        tabId: 1, title: 'Example', url: 'https://example.com/',
+        showInCurrentTabChip: false, showInPreviousTabChip: false,
+        isLoading: false, recentTab: false, lastActive: {internalValue: 0n},
+      }];
+      el.submittedTabIds = new Set([1]);
+      el.tabSuggestions = el.selectedTabs;
+      await el.updateComplete;
+
+      const textDefaultsLink = document.head.querySelector(
+          'link[rel="stylesheet"][href*="text_defaults_md.css"]');
+      const dogfoodBtn = el.shadowRoot.querySelector('#dogfoodFeedbackButton');
+      const faviconGroup = el.shadowRoot.querySelector(
+          '#shareTabsTrigger composebox-favicon-group');
+      const tabIcon = el.shadowRoot.querySelector(
+          '#shareTabsTrigger cr-icon[icon="composebox:tab"]');
+      const arrowIcon = el.shadowRoot.querySelector(
+          '#shareTabsTrigger cr-icon[icon="cr:chevron-right"]');
+      const stsFlyoutIcon = el.shadowRoot.querySelector(
+          '#smartTabSharingItemFlyout ' +
+          'cr-icon[icon="composebox:screensaverAuto"]');
+      const checkFlyoutIcon = el.shadowRoot.querySelector(
+          '#tabMenu cr-icon[icon="cr:check"]');
+      await Promise.all([
+        dogfoodBtn?.updateComplete,
+        faviconGroup?.updateComplete,
+        tabIcon?.updateComplete,
+        arrowIcon?.updateComplete,
+        stsFlyoutIcon?.updateComplete,
+        checkFlyoutIcon?.updateComplete,
+      ]);
+
+      const dogfoodMask = getComputedStyle(
+          dogfoodBtn.shadowRoot.querySelector('#maskedImage')).webkitMaskImage;
+      const dogfoodUrl =
+          'chrome://resources/cr_components/searchbox/icons/dogfood.svg';
+      const faviconItem =
+          faviconGroup?.shadowRoot?.querySelector('.favicon-item');
+      const faviconCss =
+          faviconItem?.style.getPropertyValue('--favicon-image') ?? '';
+      const extractedFaviconUrl = extractFirstCssUrl(faviconCss);
+
+      return {
+        hasRoundedAttr:
+            document.documentElement.hasAttribute('webui-rounded-icons'),
+        hasUnreplacedI18n: hasUnreplacedI18nAttr(),
+        textDefaultsHref: textDefaultsLink?.getAttribute('href') ?? '',
+        textDefaultsLoaded: Boolean(textDefaultsLink?.sheet),
+        tabIconLoaded: hasInlineSvg(tabIcon),
+        arrowIconLoaded: hasInlineSvg(arrowIcon),
+        stsFlyoutIconLoaded: hasInlineSvg(stsFlyoutIcon),
+        checkFlyoutIconLoaded: hasInlineSvg(checkFlyoutIcon),
+        dogfoodMaskHasUrl: dogfoodMask.includes(dogfoodUrl),
+        dogfoodSvgLoaded: await loadImage(dogfoodUrl, 'anonymous'),
+        faviconCss,
+        faviconLoaded: await loadImage(extractedFaviconUrl),
+      };
+    )js");
+    const base::DictValue& result = eval_result.ExtractDict();
+    EXPECT_EQ(true, result.FindBool("hasRoundedAttr"));
+    EXPECT_EQ(false, result.FindBool("hasUnreplacedI18n"));
+    EXPECT_EQ("chrome://resources/css/text_defaults_md.css",
+              result.FindStr("textDefaultsHref").value_or(""));
+    EXPECT_EQ(true, result.FindBool("textDefaultsLoaded"));
+    EXPECT_EQ(true, result.FindBool("tabIconLoaded"));
+    EXPECT_EQ(true, result.FindBool("arrowIconLoaded"));
+    EXPECT_EQ(true, result.FindBool("stsFlyoutIconLoaded"));
+    EXPECT_EQ(true, result.FindBool("checkFlyoutIconLoaded"));
+    EXPECT_EQ(true, result.FindBool("dogfoodMaskHasUrl"));
+    EXPECT_EQ(true, result.FindBool("dogfoodSvgLoaded"));
+    const std::string_view favicon_css =
+        result.FindStr("faviconCss").value_or("");
+    EXPECT_NE(favicon_css.find("/_favicon/"), std::string_view::npos)
+        << favicon_css;
+    EXPECT_EQ(favicon_css.find("chrome://favicon2/"), std::string_view::npos)
+        << favicon_css;
+    EXPECT_EQ(true, result.FindBool("faviconLoaded"));
+  }
+
+  // Context library frame.
+  {
+    content::EvalJsResult eval_result =
+        eval_icon_check(context_library_rfh, R"js(
+      await customElements.whenDefined('context-library');
+      const el = document.querySelector('context-library');
+      await el.updateComplete;
+      await settleFrame();
+      el.tabs = [{
+        tabId: 1, title: 'Example', url: 'https://example.com/',
+        showInCurrentTabChip: false, showInPreviousTabChip: false,
+        isLoading: false, recentTab: false, lastActive: {internalValue: 0n},
+      }];
+      el.submittedTabIds = new Set([1]);
+      el.smartTabSharingActive = true;
+      await el.updateComplete;
+      const stsCoin = el.shadowRoot.querySelector('#stsCoin');
+      const faviconGroup = el.shadowRoot.querySelector('#faviconGroup');
+      await Promise.all([
+        stsCoin?.updateComplete,
+        faviconGroup?.updateComplete,
+      ]);
+      const textDefaultsLink = document.head.querySelector(
+          'link[rel="stylesheet"][href*="text_defaults_md.css"]');
+      const faviconItem =
+          faviconGroup?.shadowRoot?.querySelector('.favicon-item');
+      const faviconCss =
+          faviconItem?.style.getPropertyValue('--favicon-image') ?? '';
+      return {
+        hasRoundedAttr:
+            document.documentElement.hasAttribute('webui-rounded-icons'),
+        hasUnreplacedI18n: hasUnreplacedI18nAttr(),
+        textDefaultsHref: textDefaultsLink?.getAttribute('href') ?? '',
+        textDefaultsLoaded: Boolean(textDefaultsLink?.sheet),
+        stsCoinLoaded: hasInlineSvg(stsCoin),
+        faviconCss,
+      };
+    )js");
+    const base::DictValue& result = eval_result.ExtractDict();
+    EXPECT_EQ(true, result.FindBool("hasRoundedAttr"));
+    EXPECT_EQ(false, result.FindBool("hasUnreplacedI18n"));
+    EXPECT_EQ("chrome://resources/css/text_defaults_md.css",
+              result.FindStr("textDefaultsHref").value_or(""));
+    EXPECT_EQ(true, result.FindBool("textDefaultsLoaded"));
+    EXPECT_EQ(true, result.FindBool("stsCoinLoaded"));
+    const std::string_view favicon_css =
+        result.FindStr("faviconCss").value_or("");
+    EXPECT_NE(favicon_css.find("/_favicon/"), std::string_view::npos)
+        << favicon_css;
+    EXPECT_EQ(favicon_css.find("chrome://favicon2/"), std::string_view::npos)
+        << favicon_css;
+  }
+
+  // Lens button frame.
+  {
+    content::EvalJsResult eval_result = eval_icon_check(lens_button_rfh, R"js(
+      await customElements.whenDefined('lens-button-app');
+      const el = document.querySelector('lens-button-app');
+      await el.updateComplete;
+      await settleFrame();
+      const btn = el.shadowRoot.querySelector('#lensButton');
+      await btn.updateComplete;
+      const cameraMask = getComputedStyle(
+          btn.shadowRoot.querySelector('#maskedImage')).webkitMaskImage;
+      const cameraUrl =
+          'chrome://resources/cr_components/searchbox/icons/camera.svg';
+      return {
+        hasRoundedAttr:
+            document.documentElement.hasAttribute('webui-rounded-icons'),
+        hasUnreplacedI18n: hasUnreplacedI18nAttr(),
+        cameraMaskHasUrl: cameraMask.includes(cameraUrl),
+        cameraSvgLoaded: await loadImage(cameraUrl, 'anonymous'),
+      };
+    )js");
+    const base::DictValue& result = eval_result.ExtractDict();
+    EXPECT_EQ(true, result.FindBool("hasRoundedAttr"));
+    EXPECT_EQ(false, result.FindBool("hasUnreplacedI18n"));
+    EXPECT_EQ(true, result.FindBool("cameraMaskHasUrl"));
+    EXPECT_EQ(true, result.FindBool("cameraSvgLoaded"));
+  }
+
+  // Lens chip frame.
+  {
+    content::EvalJsResult eval_result = eval_icon_check(lens_chip_rfh, R"js(
+      await customElements.whenDefined('lens-chip-app');
+      const el = document.querySelector('lens-chip-app');
+      await el.updateComplete;
+      await settleFrame();
+      const dataUri =
+          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfF' +
+          'cSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      el.setDataUriForTesting(dataUri);
+      await el.updateComplete;
+      const closeBtn = el.shadowRoot.querySelector('#closeButton');
+      await closeBtn?.updateComplete;
+      const closeIcon = closeBtn?.shadowRoot?.querySelector('cr-icon');
+      await closeIcon?.updateComplete;
+      const cropImg = el.shadowRoot.querySelector('#cropImage');
+      if (cropImg && !cropImg.complete) {
+        await new Promise(resolve => {
+          cropImg.addEventListener('load', resolve, {once: true});
+          cropImg.addEventListener('error', resolve, {once: true});
+        });
+      }
+      return {
+        hasRoundedAttr:
+            document.documentElement.hasAttribute('webui-rounded-icons'),
+        hasUnreplacedI18n: hasUnreplacedI18nAttr(),
+        cropImageLoaded:
+            Boolean(cropImg && cropImg.naturalWidth > 0),
+        closeIconLoaded: hasInlineSvg(closeIcon),
+      };
+    )js");
+    const base::DictValue& result = eval_result.ExtractDict();
+    EXPECT_EQ(true, result.FindBool("hasRoundedAttr"));
+    EXPECT_EQ(false, result.FindBool("hasUnreplacedI18n"));
+    EXPECT_EQ(true, result.FindBool("cropImageLoaded"));
+    EXPECT_EQ(true, result.FindBool("closeIconLoaded"));
+  }
+
+  // Shared searchbox_config iconset executed inside a real chrome-extension://
+  // origin. Reuses lens_button_rfh, which does not bundle cr-iconset so the
+  // unbundled module import cannot collide on customElements.define().
+  {
+    content::EvalJsResult eval_result = eval_icon_check(lens_button_rfh, R"js(
+      await import(
+          'chrome://resources/cr_components/composebox/' +
+          'searchbox_config_icons.html.js');
+      const iconset = document.head.querySelector(
+          'cr-iconset[name="searchbox_config"]');
+      const lightHref = iconset?.querySelector(
+          'g[id="109"] .ptm-tool-light')?.getAttribute('href') ?? '';
+      const darkHref = iconset?.querySelector(
+          'g[id="109"] .ptm-tool-dark')?.getAttribute('href') ?? '';
+      return {
+        hasIconset: Boolean(iconset),
+        lightHref,
+        darkHref,
+        ptmLightLoaded: lightHref ? await loadImage(lightHref) : false,
+        ptmDarkLoaded: darkHref ? await loadImage(darkHref) : false,
+      };
+    )js");
+    const base::DictValue& result = eval_result.ExtractDict();
+    EXPECT_EQ(true, result.FindBool("hasIconset"));
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+    EXPECT_EQ(
+        "chrome://resources/cr_components/searchbox/icons/ptm_tool_light.svg",
+        result.FindStr("lightHref").value_or(""));
+    EXPECT_EQ(
+        "chrome://resources/cr_components/searchbox/icons/ptm_tool_dark.svg",
+        result.FindStr("darkHref").value_or(""));
+    EXPECT_EQ(true, result.FindBool("ptmLightLoaded"));
+    EXPECT_EQ(true, result.FindBool("ptmDarkLoaded"));
+#endif
+  }
+
+  EXPECT_TRUE(console_observer.messages().empty())
+      << "Unexpected error console message: "
+      << console_observer.GetMessageAt(0);
 }
 
 class ContextualTasksForcedDarkModeBrowserTest

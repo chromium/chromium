@@ -55,10 +55,12 @@ export class TabFaviconElement extends CrLitElement {
     if ((changedProperties.has('url') || changedProperties.has('tabId')) &&
         this.url && this.tabId && !this.isSubmitted) {
       const capturedTabId = this.tabId;
+      const capturedUrl = this.url;
       this.fire('wait-for-tab-load', {
         tabId: capturedTabId,
         onTabLoaded: (faviconDataUrl?: string) => {
-          if (faviconDataUrl && this.url && this.tabId === capturedTabId) {
+          if (faviconDataUrl && this.tabId === capturedTabId &&
+              this.url === capturedUrl && !this.isSubmitted) {
             this.style.setProperty(
                 'background-image', getUrlForCss(faviconDataUrl));
           }
