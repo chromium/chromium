@@ -4,10 +4,13 @@
 
 #import "ios/chrome/browser/shared/ui/elements/fade_truncating_label.h"
 
+#import <CoreFoundation/CoreFoundation.h>
 #import <CoreText/CoreText.h>
 
 #import <algorithm>
 
+#import "base/apple/bridging.h"
+#import "base/apple/scoped_cftyperef.h"
 #import "base/i18n/rtl.h"
 #import "base/notreached.h"
 #import "base/numerics/safe_conversions.h"
@@ -80,20 +83,20 @@ UIImage* CreateLinearGradient(CGRect rect, GradientEdge gradient_edge) {
 NSArray<NSValue*>* StringRangeInLines(NSAttributedString* attributed_string,
                                       CGFloat limited_width) {
   NSMutableArray<NSValue*>* line_ranges = [[NSMutableArray alloc] init];
-  CTFramesetterRef frame_setter = CTFramesetterCreateWithAttributedString(
-      (CFAttributedStringRef)attributed_string);
+  base::apple::ScopedCFTypeRef<CTFramesetterRef> frame_setter(
+      CTFramesetterCreateWithAttributedString(
+          base::apple::NSToCFPtrCast(attributed_string)));
   UIBezierPath* path = [UIBezierPath
       bezierPathWithRect:CGRectMake(0, 0, limited_width, FLT_MAX)];
-  CTFrameRef frame = CTFramesetterCreateFrame(frame_setter, CFRangeMake(0, 0),
-                                              path.CGPath, NULL);
-  NSArray* lines = CFBridgingRelease(CTFrameGetLines(frame));
+  base::apple::ScopedCFTypeRef<CTFrameRef> frame(CTFramesetterCreateFrame(
+      frame_setter.get(), CFRangeMake(0, 0), path.CGPath, nullptr));
+  NSArray* lines = base::apple::CFToNSPtrCast(CTFrameGetLines(frame.get()));
   for (id line in lines) {
     CTLineRef line_ref = (__bridge CTLineRef)line;
     CFRange line_range = CTLineGetStringRange(line_ref);
     NSRange range = NSMakeRange(line_range.location, line_range.length);
     [line_ranges addObject:[NSValue valueWithRange:range]];
   }
-  CFRelease(frame_setter);
   return line_ranges;
 }
 
