@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -29,6 +30,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -43,7 +45,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 /** Unit tests for the {@link TabSwitcherPaneDrawableMediator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabSwitcherPaneDrawableMediatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private TabModel mTabModel;
@@ -63,9 +65,8 @@ public class TabSwitcherPaneDrawableMediatorUnitTest {
         mContext = ApplicationProvider.getApplicationContext();
         mModel = new PropertyModel.Builder(TabSwitcherPaneDrawableProperties.ALL_KEYS).build();
 
-        when(mTabModelSelector.getModel(false)).thenReturn(mTabModel);
-        when(mTabModel.getTabCountSupplier()).thenReturn(mTabCountSupplier);
-        when(mTabModel.isIncognito()).thenReturn(false);
+        lenient().when(mTabModelSelector.getModel(false)).thenReturn(mTabModel);
+        lenient().when(mTabModel.getTabCountSupplier()).thenReturn(mTabCountSupplier);
 
         mTabCountSupplier.set(1);
     }

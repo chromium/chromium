@@ -16,6 +16,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tasks.tab_management.tab_group_share_notice.TabGroupShareNoticeBottomSheetCoordinator.TabGroupShareNoticeBottomSheetCoordinatorDelegate;
@@ -28,7 +29,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 /** Unit tests for {@link TabGroupShareNoticeBottomSheetMediator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabGroupShareNoticeBottomSheetMediatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private TabGroupShareNoticeBottomSheetCoordinatorDelegate mDelegate;
     private TabGroupShareNoticeBottomSheetMediator mMediator;
@@ -36,11 +37,11 @@ public class TabGroupShareNoticeBottomSheetMediatorUnitTest {
     @Before
     public void setUp() {
         mMediator = new TabGroupShareNoticeBottomSheetMediator(mBottomSheetController, mDelegate);
-        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
     }
 
     @Test
     public void testRequestShowContent() {
+        when(mDelegate.requestShowContent()).thenReturn(ShowContentResult.SHOWN);
         mMediator.requestShowContent();
         verify(mDelegate).requestShowContent();
         verify(mBottomSheetController).addObserver(mMediator.getBottomSheetObserverForTesting());

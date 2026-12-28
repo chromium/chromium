@@ -18,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -32,7 +33,7 @@ import org.chromium.chrome.tab_ui.R;
  */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabSwitcherPaneDrawableCoordinatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private final SettableNonNullObservableSupplier<TabModelDotInfo> mNotificationDotSupplier =
             ObservableSuppliers.createNonNull(TabModelDotInfo.HIDE);

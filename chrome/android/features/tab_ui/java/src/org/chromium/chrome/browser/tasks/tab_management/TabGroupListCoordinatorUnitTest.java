@@ -28,6 +28,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -47,7 +48,7 @@ import org.chromium.url.JUnitTestGURLs;
 public class TabGroupListCoordinatorUnitTest {
     public static final long FAKE_NATIVE_PTR = 1L;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Rule
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
@@ -66,7 +67,6 @@ public class TabGroupListCoordinatorUnitTest {
     @Before
     public void setUp() {
         FaviconHelperJni.setInstanceForTesting(mFaviconHelperJniMock);
-        when(mFaviconHelperJniMock.init()).thenReturn(FAKE_NATIVE_PTR);
 
         mActivityScenarioRule.getScenario().onActivity(this::onActivity);
     }
@@ -88,6 +88,7 @@ public class TabGroupListCoordinatorUnitTest {
 
     private void verifyFaviconLookup(
             boolean isLocal, boolean started, @Nullable Bitmap resolvedBitmap) {
+        when(mFaviconHelperJniMock.init()).thenReturn(FAKE_NATIVE_PTR);
         if (isLocal) {
             when(mFaviconHelperJniMock.getLocalFaviconImageForURL(
                             eq(FAKE_NATIVE_PTR), any(), any(), anyInt(), anyBoolean(), any()))
