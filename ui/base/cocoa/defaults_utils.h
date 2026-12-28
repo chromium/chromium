@@ -18,8 +18,6 @@ namespace ui {
 COMPONENT_EXPORT(UI_BASE)
 std::optional<base::TimeDelta> TextInsertionCaretBlinkPeriodFromDefaults();
 
-COMPONENT_EXPORT(UI_BASE)
-bool& BlinkPeriodRefreshFlagForTesting();
-}
+}  // namespace ui
 
 #endif  // UI_BASE_COCOA_DEFAULTS_UTILS_H_
