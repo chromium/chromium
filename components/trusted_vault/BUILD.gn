@@ -49,6 +49,8 @@ static_library("trusted_vault") {
       "legacy_standalone_trusted_vault_storage_adapter.h",
       "local_domains_storage.cc",
       "local_domains_storage.h",
+      "passkeys_enrollment_handler.cc",
+      "passkeys_enrollment_handler.h",
       "physical_device_recovery_factor.cc",
       "physical_device_recovery_factor.h",
       "proto_string_bytes_conversion.cc",
