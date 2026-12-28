@@ -127,6 +127,14 @@ void OrderChildWindow(NSWindow* child_window,
   }
 }
 
+void RemoveActiveSpaceObserver(id __strong& observer) {
+  if (!observer) {
+    return;
+  }
+  [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:observer];
+  observer = nil;
+}
+
 }  // namespace
 
 @interface NSNextStepFrame (Private)
@@ -237,6 +245,7 @@ struct NSEdgeAndCornerThicknesses {
   DefaultCommandDispatcherDelegate* __strong _defaultCommandDispatcherDelegate;
   id<UserInterfaceItemCommandHandler> __strong _commandHandler;
   id<WindowTouchBarDelegate> __weak _touchBarDelegate;
+  id __strong _activeSpaceObserver;
   NSData* __strong _lastSavedRestorableState;
   uint64_t _bridgedNativeWidgetId;
   // This field is not a raw_ptr<> because it requires @property rewrite.
@@ -338,6 +347,7 @@ struct NSEdgeAndCornerThicknesses {
 // inserting a symbol on NativeWidgetMacNSWindow and should be kept even if it
 // does nothing.
 - (void)dealloc {
+  RemoveActiveSpaceObserver(_activeSpaceObserver);
   if (_isEnforcingNeverMadeVisible) {
     [self removeObserver:self forKeyPath:@"visible"];
   }
@@ -466,14 +476,19 @@ struct NSEdgeAndCornerThicknesses {
   // Temporarily prevent the window from becoming the key window until after
   // the space change completes.
   _preventKeyWindow = ![self isKeyWindow];
-  __block id observer = [NSWorkspace.sharedWorkspace.notificationCenter
+  RemoveActiveSpaceObserver(_activeSpaceObserver);
+  NativeWidgetMacNSWindow* __weak weakSelf = self;
+  _activeSpaceObserver = [NSWorkspace.sharedWorkspace.notificationCenter
       addObserverForName:NSWorkspaceActiveSpaceDidChangeNotification
                   object:[NSWorkspace sharedWorkspace]
                    queue:[NSOperationQueue mainQueue]
               usingBlock:^(NSNotification* notification) {
-                self->_preventKeyWindow = NO;
-                [NSWorkspace.sharedWorkspace.notificationCenter
-                    removeObserver:observer];
+                NativeWidgetMacNSWindow* strongSelf = weakSelf;
+                if (!strongSelf) {
+                  return;
+                }
+                strongSelf->_preventKeyWindow = NO;
+                RemoveActiveSpaceObserver(strongSelf->_activeSpaceObserver);
               }];
   [self orderWindow:NSWindowAbove relativeTo:0];
 }
