@@ -4290,7 +4290,7 @@ void ContextualTasksUiService::AssociateWebContentsToTask(
     content::WebContents* web_contents,
     const base::Uuid& task_id) {
   SessionID session_id = SessionTabHelper::IdForTab(web_contents);
-  if (session_id.is_valid()) {
+  if (contextual_tasks_service_ && session_id.is_valid()) {
     contextual_tasks_service_->AssociateTabWithTask(task_id, session_id);
   }
 }

@@ -1029,6 +1029,7 @@ source_set("unit_tests") {
       "//components/lens:features",
       "//components/omnibox/browser:test_support",
       "//components/passage_embeddings/core",
+      "//components/sessions",
       "//services/network/public/cpp",
       "//ui/views",
       "//ui/views:test_support",

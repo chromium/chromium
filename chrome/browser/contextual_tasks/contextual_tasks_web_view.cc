@@ -11,12 +11,14 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_scrim_view.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_base.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
@@ -35,9 +37,13 @@
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
+#include "components/contextual_tasks/public/contextual_task.h"
+#include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/infobars/content/content_infobar_manager.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
+#include "components/sessions/content/session_tab_helper.h"
+#include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "components/zoom/page_zoom.h"
@@ -779,6 +785,8 @@ content::WebContents* ContextualTasksWebView::AddNewContents(
   // Only pre-associate tab dispositions that open in this browser window so
   // activating the new tab keeps the side panel open; popups and separate
   // windows do not host the side panel.
+  std::optional<ContextualTask> current_task;
+  SessionID pre_associated_tab_id = SessionID::InvalidValue();
   const bool opens_in_tab_strip =
       disposition == ui::mojom::WindowOpenDisposition::kNewForegroundTab ||
       disposition == ui::mojom::WindowOpenDisposition::kNewBackgroundTab;
@@ -788,18 +796,59 @@ content::WebContents* ContextualTasksWebView::AddNewContents(
         source->GetBrowserContext());
     auto* controller = ContextualTasksPanelController::From(browser_window_);
     if (ui_service && controller) {
-      if (std::optional<ContextualTask> current_task =
-              controller->GetCurrentTask()) {
+      current_task = controller->GetCurrentTask();
+      if (current_task) {
         CreateSessionServiceTabHelper(new_contents.get());
+        pre_associated_tab_id =
+            sessions::SessionTabHelper::IdForTab(new_contents.get());
         ui_service->AssociateWebContentsToTask(new_contents.get(),
                                                current_task->GetTaskId());
       }
     }
   }
 
-  return tab_contents->GetDelegate()->AddNewContents(
-      tab_contents, std::move(new_contents), target_url, disposition,
-      window_features, user_gesture, was_blocked);
+  // Capture weak pointers before invoking the delegate, which may destroy the
+  // browser window or profile synchronously. Pass a local
+  // `delegate_was_blocked` flag because `was_blocked` is optional and
+  // write-on-block-only.
+  base::WeakPtr<Profile> weak_profile =
+      browser_window_->GetProfile()
+          ? browser_window_->GetProfile()->GetWeakPtr()
+          : nullptr;
+  base::WeakPtr<BrowserWindowInterface> weak_browser =
+      browser_window_->GetWeakPtr();
+  bool delegate_was_blocked = false;
+  content::WebContents* added_contents =
+      tab_contents->GetDelegate()->AddNewContents(
+          tab_contents, std::move(new_contents), target_url, disposition,
+          window_features, user_gesture, &delegate_was_blocked);
+  if (delegate_was_blocked && was_blocked) {
+    *was_blocked = true;
+  }
+
+  // Disassociate the pre-associated session ID if the delegate blocked or
+  // dropped the new window.
+  if (!added_contents || delegate_was_blocked) {
+    if (pre_associated_tab_id.is_valid() && current_task && weak_profile) {
+      if (auto* tasks_service = ContextualTasksServiceFactory::GetForProfile(
+              weak_profile.get())) {
+        tasks_service->DisassociateTabFromTask(current_task->GetTaskId(),
+                                               pre_associated_tab_id);
+      }
+    }
+    return added_contents;
+  }
+
+  // Record link-click metrics and notify the panel controller only after the
+  // delegate accepts the new window.
+  RecordSidePanelLinkClickedMetrics(disposition);
+  if (weak_browser) {
+    if (auto* controller =
+            ContextualTasksPanelController::From(weak_browser.get())) {
+      controller->OnLinkClicked();
+    }
+  }
+  return added_contents;
 }
 
 void ContextualTasksWebView::RunFileChooser(

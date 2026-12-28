@@ -14,7 +14,9 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/uuid.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
@@ -24,9 +26,11 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_scrim_view.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_base.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service_delegate.h"
@@ -53,6 +57,7 @@
 #include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
 #include "components/permissions/test/permission_test_util.h"
+#include "components/sessions/core/session_id.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/file_select_listener.h"
@@ -159,6 +164,12 @@ class ContextualTasksWebViewTest : public testing::Test {
         .WillByDefault(ReturnRef(browser_window_features_));
     ON_CALL(*browser_window_, GetUnownedUserDataHost())
         .WillByDefault(ReturnRef(unowned_user_data_host_));
+    browser_window_weak_factory_ =
+        std::make_unique<base::WeakPtrFactory<BrowserWindowInterface>>(
+            browser_window_.get());
+    ON_CALL(*browser_window_, GetWeakPtr()).WillByDefault([this]() {
+      return browser_window_weak_factory_->GetWeakPtr();
+    });
 
     ContextualTasksUiServiceFactory::GetInstance()->SetTestingFactory(
         profile_, base::BindRepeating(
@@ -174,6 +185,7 @@ class ContextualTasksWebViewTest : public testing::Test {
 
   void TearDown() override {
     web_view_.reset();
+    browser_window_weak_factory_.reset();
     browser_window_.reset();
     profile_ = nullptr;
   }
@@ -191,6 +203,8 @@ class ContextualTasksWebViewTest : public testing::Test {
   BrowserWindowFeatures browser_window_features_;
   ui::UnownedUserDataHost unowned_user_data_host_;
   std::unique_ptr<NiceMock<MockBrowserWindowInterface>> browser_window_;
+  std::unique_ptr<base::WeakPtrFactory<BrowserWindowInterface>>
+      browser_window_weak_factory_;
   std::unique_ptr<ContextualTasksWebView> web_view_;
 };
 
@@ -2300,6 +2314,278 @@ TEST_F(ContextualTasksWebViewTest,
                            /*user_gesture=*/true, &was_blocked));
     EXPECT_TRUE(was_blocked);
   }
+
+  tab_contents->SetDelegate(nullptr);
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       AddNewContents_RecordsLinkClickedMetricsAndNotifiesController) {
+  tabs::MockTabInterface mock_tab;
+  std::unique_ptr<content::WebContents> tab_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  NiceMock<MockTabWebContentsDelegate> tab_delegate;
+  tab_contents->SetDelegate(&tab_delegate);
+  ON_CALL(mock_tab, GetContents()).WillByDefault(Return(tab_contents.get()));
+  ON_CALL(*browser_window_, GetActiveTabInterface())
+      .WillByDefault(Return(&mock_tab));
+
+  NiceMock<MockContextualTasksPanelController> panel_controller(
+      browser_window_.get());
+  ON_CALL(panel_controller, GetCurrentTask())
+      .WillByDefault(Return(ContextualTask(base::Uuid::GenerateRandomV4())));
+
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  panel_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+  web_view_->SetWebContents(panel_contents.get());
+
+  std::unique_ptr<content::WebContents> new_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  content::WebContents* raw_new_contents = new_contents.get();
+  const GURL target_url("https://example.com/");
+
+  EXPECT_CALL(panel_controller, OnLinkClicked()).Times(1);
+  EXPECT_CALL(
+      tab_delegate,
+      AddNewContents(tab_contents.get(), _, target_url,
+                     ui::mojom::WindowOpenDisposition::kNewForegroundTab, _,
+                     true, _))
+      .WillOnce(Return(raw_new_contents));
+
+  base::HistogramTester histogram_tester;
+  bool was_blocked = false;
+  EXPECT_EQ(
+      raw_new_contents,
+      web_view_->AddNewContents(
+          panel_contents.get(), std::move(new_contents), target_url,
+          ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+          blink::mojom::WindowFeatures(), /*user_gesture=*/true, &was_blocked));
+  EXPECT_FALSE(was_blocked);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel", true, 1);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel.OpenDisposition",
+      ContextualTasksLinkOpenDisposition::kNewForegroundTab, 1);
+
+  tab_contents->SetDelegate(nullptr);
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       AddNewContents_DisassociatesTaskWhenBlockedOrDropped) {
+  NiceMock<MockContextualTasksService>* mock_tasks_service = nullptr;
+  ContextualTasksServiceFactory::GetInstance()->SetTestingFactory(
+      profile_,
+      base::BindRepeating(
+          [](NiceMock<MockContextualTasksService>** out_service,
+             content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            auto service =
+                std::make_unique<NiceMock<MockContextualTasksService>>();
+            *out_service = service.get();
+            return service;
+          },
+          &mock_tasks_service));
+  ContextualTasksUiServiceFactory::GetInstance()->SetTestingFactory(
+      profile_, base::BindRepeating([](content::BrowserContext* context)
+                                        -> std::unique_ptr<KeyedService> {
+        Profile* p = Profile::FromBrowserContext(context);
+        return std::make_unique<FakeContextualTasksUiService>(
+            p, ContextualTasksServiceFactory::GetForProfile(p));
+      }));
+  ASSERT_TRUE(ContextualTasksServiceFactory::GetForProfile(profile_));
+  ASSERT_NE(mock_tasks_service, nullptr);
+
+  tabs::MockTabInterface mock_tab;
+  std::unique_ptr<content::WebContents> tab_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  NiceMock<MockTabWebContentsDelegate> tab_delegate;
+  tab_contents->SetDelegate(&tab_delegate);
+  ON_CALL(mock_tab, GetContents()).WillByDefault(Return(tab_contents.get()));
+  ON_CALL(*browser_window_, GetActiveTabInterface())
+      .WillByDefault(Return(&mock_tab));
+
+  NiceMock<MockContextualTasksPanelController> panel_controller(
+      browser_window_.get());
+  const base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  ON_CALL(panel_controller, GetCurrentTask())
+      .WillByDefault(Return(ContextualTask(task_id)));
+
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  panel_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+  web_view_->SetWebContents(panel_contents.get());
+
+  SessionID associated_id = SessionID::InvalidValue();
+  EXPECT_CALL(*mock_tasks_service, AssociateTabWithTask(task_id, _))
+      .WillOnce([&](const base::Uuid&, SessionID id) {
+        ASSERT_TRUE(id.is_valid());
+        associated_id = id;
+      });
+  EXPECT_CALL(*mock_tasks_service, DisassociateTabFromTask(task_id, _))
+      .WillOnce([&](const base::Uuid&, SessionID id) {
+        EXPECT_EQ(id, associated_id);
+      });
+  EXPECT_CALL(panel_controller, OnLinkClicked()).Times(0);
+  EXPECT_CALL(tab_delegate, AddNewContents(_, _, _, _, _, _, _))
+      .WillOnce([](content::WebContents*, std::unique_ptr<content::WebContents>,
+                   const GURL&, ui::mojom::WindowOpenDisposition,
+                   const blink::mojom::WindowFeatures&, bool, bool* blocked) {
+        if (blocked) {
+          *blocked = true;
+        }
+        return nullptr;
+      });
+
+  base::HistogramTester histogram_tester;
+  bool was_blocked = false;
+  EXPECT_EQ(
+      nullptr,
+      web_view_->AddNewContents(
+          panel_contents.get(),
+          content::WebContentsTester::CreateTestWebContents(profile_, nullptr),
+          GURL("https://example.com/"),
+          ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+          blink::mojom::WindowFeatures(), /*user_gesture=*/true, &was_blocked));
+  EXPECT_TRUE(was_blocked);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel", 0);
+
+  tab_contents->SetDelegate(nullptr);
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       AddNewContents_LeavesCallerWasBlockedUnchangedWhenAccepted) {
+  tabs::MockTabInterface mock_tab;
+  std::unique_ptr<content::WebContents> tab_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  NiceMock<MockTabWebContentsDelegate> tab_delegate;
+  tab_contents->SetDelegate(&tab_delegate);
+  ON_CALL(mock_tab, GetContents()).WillByDefault(Return(tab_contents.get()));
+  ON_CALL(*browser_window_, GetActiveTabInterface())
+      .WillByDefault(Return(&mock_tab));
+
+  NiceMock<MockContextualTasksPanelController> panel_controller(
+      browser_window_.get());
+  ON_CALL(panel_controller, GetCurrentTask())
+      .WillByDefault(Return(ContextualTask(base::Uuid::GenerateRandomV4())));
+
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  panel_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+  web_view_->SetWebContents(panel_contents.get());
+
+  std::unique_ptr<content::WebContents> new_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  content::WebContents* raw_new_contents = new_contents.get();
+  const GURL target_url("https://example.com/");
+
+  EXPECT_CALL(panel_controller, OnLinkClicked()).Times(1);
+  EXPECT_CALL(tab_delegate, AddNewContents(_, _, _, _, _, _, _))
+      .WillOnce(Return(raw_new_contents));
+
+  base::HistogramTester histogram_tester;
+  // `was_blocked` is write-on-block-only; pre-setting it to true must neither
+  // treat an accepted window as blocked nor clear the caller's value.
+  bool was_blocked = true;
+  EXPECT_EQ(
+      raw_new_contents,
+      web_view_->AddNewContents(
+          panel_contents.get(), std::move(new_contents), target_url,
+          ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+          blink::mojom::WindowFeatures(), /*user_gesture=*/true, &was_blocked));
+  EXPECT_TRUE(was_blocked);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel", true, 1);
+
+  tab_contents->SetDelegate(nullptr);
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       AddNewContents_DetectsBlockedDelegateWhenWasBlockedIsNull) {
+  NiceMock<MockContextualTasksService>* mock_tasks_service = nullptr;
+  ContextualTasksServiceFactory::GetInstance()->SetTestingFactory(
+      profile_,
+      base::BindRepeating(
+          [](NiceMock<MockContextualTasksService>** out_service,
+             content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            auto service =
+                std::make_unique<NiceMock<MockContextualTasksService>>();
+            *out_service = service.get();
+            return service;
+          },
+          &mock_tasks_service));
+  ContextualTasksUiServiceFactory::GetInstance()->SetTestingFactory(
+      profile_, base::BindRepeating([](content::BrowserContext* context)
+                                        -> std::unique_ptr<KeyedService> {
+        Profile* p = Profile::FromBrowserContext(context);
+        return std::make_unique<FakeContextualTasksUiService>(
+            p, ContextualTasksServiceFactory::GetForProfile(p));
+      }));
+  ASSERT_TRUE(ContextualTasksServiceFactory::GetForProfile(profile_));
+  ASSERT_NE(mock_tasks_service, nullptr);
+
+  tabs::MockTabInterface mock_tab;
+  std::unique_ptr<content::WebContents> tab_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  NiceMock<MockTabWebContentsDelegate> tab_delegate;
+  tab_contents->SetDelegate(&tab_delegate);
+  ON_CALL(mock_tab, GetContents()).WillByDefault(Return(tab_contents.get()));
+  ON_CALL(*browser_window_, GetActiveTabInterface())
+      .WillByDefault(Return(&mock_tab));
+
+  NiceMock<MockContextualTasksPanelController> panel_controller(
+      browser_window_.get());
+  const base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  ON_CALL(panel_controller, GetCurrentTask())
+      .WillByDefault(Return(ContextualTask(task_id)));
+
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  panel_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+  web_view_->SetWebContents(panel_contents.get());
+
+  std::unique_ptr<content::WebContents> new_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  content::WebContents* raw_new_contents = new_contents.get();
+  std::unique_ptr<content::WebContents> retained_contents;
+
+  SessionID associated_id = SessionID::InvalidValue();
+  EXPECT_CALL(*mock_tasks_service, AssociateTabWithTask(task_id, _))
+      .WillOnce([&](const base::Uuid&, SessionID id) {
+        ASSERT_TRUE(id.is_valid());
+        associated_id = id;
+      });
+  EXPECT_CALL(*mock_tasks_service, DisassociateTabFromTask(task_id, _))
+      .WillOnce([&](const base::Uuid&, SessionID id) {
+        EXPECT_EQ(id, associated_id);
+      });
+  EXPECT_CALL(panel_controller, OnLinkClicked()).Times(0);
+  EXPECT_CALL(tab_delegate, AddNewContents(_, _, _, _, _, _, _))
+      .WillOnce([&](content::WebContents*,
+                    std::unique_ptr<content::WebContents> created, const GURL&,
+                    ui::mojom::WindowOpenDisposition,
+                    const blink::mojom::WindowFeatures&, bool, bool* blocked) {
+        EXPECT_NE(blocked, nullptr);
+        if (blocked) {
+          *blocked = true;
+        }
+        retained_contents = std::move(created);
+        return retained_contents.get();
+      });
+
+  base::HistogramTester histogram_tester;
+  EXPECT_EQ(raw_new_contents,
+            web_view_->AddNewContents(
+                panel_contents.get(), std::move(new_contents),
+                GURL("https://example.com/"),
+                ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+                blink::mojom::WindowFeatures(), /*user_gesture=*/true,
+                /*was_blocked=*/nullptr));
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel", 0);
 
   tab_contents->SetDelegate(nullptr);
 }
