@@ -7,11 +7,13 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/auto_reset.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
@@ -65,12 +67,16 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/themes.mojom.h"
 #include "ui/base/ui_base_types.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/test_event.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/label_button.h"
@@ -82,6 +88,7 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/any_widget_observer.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/window/client_view.h"
 
 namespace {
 
@@ -973,6 +980,266 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
   avatar_accessor.Click();
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return ProfileMenuCoordinator::From(browser())->IsShowing(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
+                       CloseNowInvokesOnCloseAndClearsControllerState) {
+  SetUpEligibleAccounts();
+
+  base::HistogramTester histogram_tester;
+  SigninViewController* controller = SigninViewController::From(browser());
+  views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
+                                       kBubbleWidgetName);
+  base::test::TestFuture<signin::AccountSwitchingPromoResult> result_future;
+  base::ScopedClosureRunner close_handle =
+      controller->ShowAccountSwitchingBubble(MakeBubbleData(),
+                                             result_future.GetCallback());
+  views::Widget* bubble_widget = waiter.WaitIfNeededAndGet();
+  ASSERT_TRUE(bubble_widget);
+  base::WeakPtr<views::Widget> weak_widget = bubble_widget->GetWeakPtr();
+  ExpectAvatarPillExpanded(true);
+  EXPECT_TRUE(controller->ShowsOrHasPendingBubble());
+
+  // `Widget::CloseNow()` destroys the delegate before invoking
+  // `override_close_`, and must still invoke `on_close` so
+  // `SigninViewController` releases and deletes the widget.
+  bubble_widget->CloseNow();
+  EXPECT_FALSE(controller->ShowsOrHasPendingBubble());
+  ExpectAvatarPillExpanded(false);
+  EXPECT_EQ(result_future.Get(), signin::AccountSwitchingPromoResult::kIgnored);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.BubbleDismissReason",
+      signin::AccountSwitchingPromoBubbleDismissReason::kOther, 1);
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_widget; }));
+}
+
+IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
+                       LateInteractionsBeforeDeferredDeletionDoNotCrash) {
+  SetUpEligibleAccounts();
+
+  enum class CloseTrigger { kAvatarPill, kAccountInvalidation };
+  enum class LateAction { kEscape, kAccept, kDecline, kCloseButton };
+  using DismissReason = signin::AccountSwitchingPromoBubbleDismissReason;
+
+  SigninViewController* controller = SigninViewController::From(browser());
+  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
+
+  for (CloseTrigger trigger :
+       {CloseTrigger::kAvatarPill, CloseTrigger::kAccountInvalidation}) {
+    for (LateAction action : {LateAction::kEscape, LateAction::kAccept,
+                              LateAction::kDecline, LateAction::kCloseButton}) {
+      SCOPED_TRACE(testing::Message()
+                   << "trigger=" << static_cast<int>(trigger)
+                   << " action=" << static_cast<int>(action));
+      base::HistogramTester histogram_tester;
+      views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
+                                           kBubbleWidgetName);
+      base::test::TestFuture<signin::AccountSwitchingPromoResult> result_future;
+      base::ScopedClosureRunner close_handle =
+          controller->ShowAccountSwitchingBubble(MakeBubbleData(),
+                                                 result_future.GetCallback());
+      views::Widget* bubble_widget = waiter.WaitIfNeededAndGet();
+      ASSERT_TRUE(bubble_widget);
+      base::WeakPtr<views::Widget> weak_widget = bubble_widget->GetWeakPtr();
+      ExpectAvatarPillExpanded(true);
+
+      // Look up buttons before closing because hiding the widget removes them
+      // from `ElementTrackerViews`.
+      ui::ElementContext context =
+          views::ElementTrackerViews::GetContextForWidget(bubble_widget);
+      auto* tracker = views::ElementTrackerViews::GetInstance();
+      auto* accept_button =
+          views::AsViewClass<views::LabelButton>(tracker->GetUniqueView(
+              kAccountSwitchingBubbleAcceptButtonElementId, context));
+      auto* decline_button =
+          views::AsViewClass<views::LabelButton>(tracker->GetUniqueView(
+              kAccountSwitchingBubbleDeclineButtonElementId, context));
+      ASSERT_TRUE(accept_button);
+      ASSERT_TRUE(decline_button);
+
+      views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+      switch (trigger) {
+        case CloseTrigger::kAvatarPill:
+          avatar_accessor.Click();
+          break;
+        case CloseTrigger::kAccountInvalidation:
+          identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+              target_account_.GetAccountId(),
+              GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+                  GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+                      UNKNOWN));
+          break;
+      }
+
+      // `SigninViewController` hides the widget synchronously and defers
+      // destruction via `DeleteSoon()`, while `ui::DialogModel` stays alive.
+      ASSERT_TRUE(weak_widget);
+      EXPECT_FALSE(weak_widget->IsVisible());
+      ASSERT_FALSE(weak_widget->IsClosed());
+      EXPECT_FALSE(controller->ShowsOrHasPendingBubble());
+      EXPECT_TRUE(result_future.IsReady());
+
+      switch (action) {
+        case LateAction::kEscape:
+          EXPECT_TRUE(weak_widget->client_view()->AcceleratorPressed(
+              ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE)));
+          break;
+        case LateAction::kAccept:
+          views::test::ButtonTestApi(accept_button)
+              .NotifyClick(ui::test::TestEvent());
+          break;
+        case LateAction::kDecline:
+          views::test::ButtonTestApi(decline_button)
+              .NotifyClick(ui::test::TestEvent());
+          break;
+        case LateAction::kCloseButton:
+          weak_widget->CloseWithReason(
+              views::Widget::ClosedReason::kCloseButtonClicked);
+          break;
+      }
+      if (weak_widget) {
+        EXPECT_TRUE(weak_widget->IsClosed());
+      }
+
+      destroyed_waiter.Wait();
+      EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_widget; }));
+
+      const bool is_pill = trigger == CloseTrigger::kAvatarPill;
+      EXPECT_EQ(result_future.Get(),
+                is_pill ? signin::AccountSwitchingPromoResult::kDismissed
+                        : signin::AccountSwitchingPromoResult::kIgnored);
+      histogram_tester.ExpectUniqueSample(
+          "Signin.AccountSwitchingPromo.BubbleDismissReason",
+          is_pill ? DismissReason::kAvatarPill
+                  : DismissReason::kAccountInvalidated,
+          1);
+      ExpectAvatarPillExpanded(false, /*expect_empty_when_collapsed=*/is_pill);
+
+      if (!is_pill) {
+        identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+            target_account_.GetAccountId(),
+            GoogleServiceAuthError::AuthErrorNone());
+      }
+    }
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(
+    AccountSwitchingBubbleBrowserTest,
+    SynchronousWidgetDestructionInOnCloseReportsExpectedResult) {
+  SetUpEligibleAccounts();
+
+  using DismissReason = signin::AccountSwitchingPromoBubbleDismissReason;
+  AvatarToolbarButtonInterface* avatar_button = GetAvatarButton();
+  ASSERT_TRUE(avatar_button);
+
+  auto run_case = [&](const char* label, auto trigger_close,
+                      views::Widget::ClosedReason expected_close_reason,
+                      signin::AccountSwitchingPromoResult expected_result,
+                      DismissReason expected_dismiss_reason,
+                      bool expect_destroyed_before_result,
+                      bool expect_empty_pill_when_collapsed = true) {
+    SCOPED_TRACE(label);
+    base::HistogramTester histogram_tester;
+    base::test::TestFuture<views::BubbleAnchor, base::ScopedClosureRunner>
+        anchor_future;
+    avatar_button->RunWhenVisible(anchor_future.GetCallback());
+    auto [anchor, keep_visible] = anchor_future.Take();
+    ASSERT_FALSE(anchor.IsNull());
+
+    std::unique_ptr<views::Widget> widget;
+    std::optional<views::Widget::ClosedReason> observed_close_reason;
+    std::optional<signin::AccountSwitchingPromoResult> observed_result;
+    bool widget_destroyed_when_result_ran = false;
+
+    widget = CreateAccountSwitchingBubble(
+        *identity_manager(), *avatar_button, anchor, std::move(keep_visible),
+        MakeBubbleData(),
+        base::BindLambdaForTesting(
+            [&](signin::AccountSwitchingPromoResult result) {
+              widget_destroyed_when_result_ran = (widget == nullptr);
+              observed_result = result;
+            }),
+        base::BindLambdaForTesting([&](views::Widget::ClosedReason reason) {
+          observed_close_reason = reason;
+          widget.reset();
+        }));
+    ASSERT_TRUE(widget);
+    widget->Show();
+    ExpectAvatarPillExpanded(true);
+
+    trigger_close(widget.get());
+
+    EXPECT_EQ(widget, nullptr);
+    EXPECT_EQ(observed_close_reason, expected_close_reason);
+    EXPECT_EQ(observed_result, expected_result);
+    EXPECT_EQ(widget_destroyed_when_result_ran, expect_destroyed_before_result);
+    ExpectAvatarPillExpanded(false, expect_empty_pill_when_collapsed);
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitchingPromo.BubbleDismissReason",
+        expected_dismiss_reason, 1);
+  };
+
+  run_case(
+      "avatar_pill",
+      [&](views::Widget*) {
+        avatar_button->ButtonPressed(/*is_source_accelerator=*/false);
+      },
+      views::Widget::ClosedReason::kUnspecified,
+      signin::AccountSwitchingPromoResult::kDismissed,
+      DismissReason::kAvatarPill, /*expect_destroyed_before_result=*/true);
+
+  run_case(
+      "account_invalidation",
+      [&](views::Widget*) {
+        identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+            target_account_.GetAccountId(),
+            GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+                GoogleServiceAuthError::InvalidGaiaCredentialsReason::UNKNOWN));
+      },
+      views::Widget::ClosedReason::kUnspecified,
+      signin::AccountSwitchingPromoResult::kIgnored,
+      DismissReason::kAccountInvalidated,
+      /*expect_destroyed_before_result=*/true,
+      /*expect_empty_pill_when_collapsed=*/false);
+  identity_test_env()->UpdatePersistentErrorOfRefreshTokenForAccount(
+      target_account_.GetAccountId(), GoogleServiceAuthError::AuthErrorNone());
+
+  run_case(
+      "close_button",
+      [](views::Widget* widget) {
+        widget->CloseWithReason(
+            views::Widget::ClosedReason::kCloseButtonClicked);
+      },
+      views::Widget::ClosedReason::kCloseButtonClicked,
+      signin::AccountSwitchingPromoResult::kDismissed,
+      DismissReason::kCloseButton, /*expect_destroyed_before_result=*/true);
+
+  run_case(
+      "escape_key",
+      [](views::Widget* widget) {
+        widget->CloseWithReason(views::Widget::ClosedReason::kEscKeyPressed);
+      },
+      views::Widget::ClosedReason::kEscKeyPressed,
+      signin::AccountSwitchingPromoResult::kDismissed,
+      DismissReason::kEscapeKey, /*expect_destroyed_before_result=*/true);
+
+  run_case(
+      "unspecified",
+      [](views::Widget* widget) {
+        widget->CloseWithReason(views::Widget::ClosedReason::kUnspecified);
+      },
+      views::Widget::ClosedReason::kUnspecified,
+      signin::AccountSwitchingPromoResult::kIgnored, DismissReason::kOther,
+      /*expect_destroyed_before_result=*/true);
+
+  // `CloseNow()` fires `OnDialogDestroying()` (and therefore `result_callback`)
+  // before `OnNativeWidgetDestroyed()` invokes `on_close`.
+  run_case(
+      "close_now", [](views::Widget* widget) { widget->CloseNow(); },
+      views::Widget::ClosedReason::kUnspecified,
+      signin::AccountSwitchingPromoResult::kIgnored, DismissReason::kOther,
+      /*expect_destroyed_before_result=*/false);
 }
 
 class AccountSwitchingBubbleNewProfileArmCreationBrowserTest

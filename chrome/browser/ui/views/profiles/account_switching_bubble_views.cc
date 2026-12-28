@@ -211,36 +211,44 @@ class AccountSwitchingBubbleDelegate
 
   void OnPillPressed() {
     dismissed_by_pill_ = true;
-    identity_manager_observation_.Reset();
-    clear_avatar_button_effects_.RunAndReset();
-    if (dialog_model() && dialog_model()->host()) {
-      dialog_model()->host()->Close();
+    if (CloseWidget()) {
       return;
     }
     RecordDismissReasonIfNeeded(views::Widget::ClosedReason::kUnspecified);
     NotifyResult(signin::AccountSwitchingPromoResult::kDismissed);
   }
 
-  void OnWidgetClosed(views::Widget::ClosedCallback on_close,
-                      views::Widget::ClosedReason reason) {
-    identity_manager_observation_.Reset();
-    clear_avatar_button_effects_.RunAndReset();
-    keep_visible_.RunAndReset();
-    ResultCallback callback = std::move(result_callback_);
-    // Record the dismiss reason and compute the result before invoking
-    // `on_close`, which may synchronously destroy the widget and this delegate.
-    RecordDismissReasonIfNeeded(reason);
-    const signin::AccountSwitchingPromoResult result =
-        (dismissed_by_pill_ ||
-         reason == views::Widget::ClosedReason::kCloseButtonClicked ||
-         reason == views::Widget::ClosedReason::kEscKeyPressed)
-            ? signin::AccountSwitchingPromoResult::kDismissed
-            : signin::AccountSwitchingPromoResult::kIgnored;
+  // Runs synchronously when the bubble widget closes via
+  // `MakeCloseSynchronous()`. Static so `base::BindOnce()` does not cancel the
+  // call when `delegate` is null, ensuring `on_close` still runs if
+  // `Widget::CloseNow()` or direct native destruction destroys the delegate
+  // first.
+  static void OnWidgetClosed(
+      base::WeakPtr<AccountSwitchingBubbleDelegate> delegate,
+      views::Widget::ClosedCallback on_close,
+      views::Widget::ClosedReason reason) {
+    ResultCallback result_callback;
+    signin::AccountSwitchingPromoResult result =
+        signin::AccountSwitchingPromoResult::kIgnored;
+    if (delegate) {
+      delegate->identity_manager_observation_.Reset();
+      delegate->clear_avatar_button_effects_.RunAndReset();
+      delegate->keep_visible_.RunAndReset();
+      // Record the dismiss reason and extract the result before invoking
+      // `on_close`, which may synchronously destroy the widget and `delegate`.
+      delegate->RecordDismissReasonIfNeeded(reason);
+      result_callback = std::move(delegate->result_callback_);
+      if (delegate->dismissed_by_pill_ ||
+          reason == views::Widget::ClosedReason::kCloseButtonClicked ||
+          reason == views::Widget::ClosedReason::kEscKeyPressed) {
+        result = signin::AccountSwitchingPromoResult::kDismissed;
+      }
+    }
     if (on_close) {
       std::move(on_close).Run(reason);
     }
-    if (callback) {
-      std::move(callback).Run(result);
+    if (result_callback) {
+      std::move(result_callback).Run(result);
     }
   }
 
@@ -328,15 +336,34 @@ class AccountSwitchingBubbleDelegate
         GetDismissReason(reason));
   }
 
+  // Closes the bubble widget via `Widget::CloseWithReason()`, returning true if
+  // a close was initiated. `this` may be destroyed before this returns if
+  // `on_close` synchronously resets the widget.
+  bool CloseWidget() {
+    identity_manager_observation_.Reset();
+    clear_avatar_button_effects_.RunAndReset();
+    if (outcome_recorded_ || !dialog_model() || !dialog_model()->host()) {
+      return false;
+    }
+    auto* host =
+        static_cast<views::BubbleDialogModelHost*>(dialog_model()->host());
+    views::Widget* widget = host->GetWidget();
+    if (!widget || widget->IsClosed()) {
+      return false;
+    }
+    // Close via `Widget::CloseWithReason()` rather than
+    // `dialog_model()->host()->Close()` because
+    // `BubbleDialogModelHost::Close()` resets `model_` synchronously while
+    // `MakeCloseSynchronous()` + `DeleteSoon()` keeps the widget alive until
+    // the next task, and accesses `this` after `GetWidget()->Close()` if
+    // `on_close` destroys the widget synchronously.
+    widget->CloseWithReason(views::Widget::ClosedReason::kUnspecified);
+    return true;
+  }
+
   void CloseForInvalidation() {
     closed_for_invalidation_ = true;
-    identity_manager_observation_.Reset();
-    if (dialog_model() && dialog_model()->host()) {
-      // `Close()` synchronously invokes `OnWidgetClosed()`, which clears state,
-      // schedules widget destruction via `on_close`, and notifies the result
-      // callback.
-      dialog_model()->host()->Close();
-    }
+    CloseWidget();
   }
 
   void NotifyResult(signin::AccountSwitchingPromoResult result) {
