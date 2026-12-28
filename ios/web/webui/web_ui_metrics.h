@@ -16,7 +16,9 @@ enum class WebUIMojoActions {
   kFailure = 1,
   kMaxValue = kFailure,
 };
-// LINT.ThenChange(tools/metrics/histograms/metadata/ios/enums.xml:WebUIMojoActions)
+// LINT.ThenChange(
+//     //tools/metrics/histograms/metadata/ios/enums.xml:WebUIMojoActions
+// )
 
 // Records the success/failure outcome of a Mojo bridge action.
 void RecordWebUIMojoActionOutcome(std::string_view action_name,
