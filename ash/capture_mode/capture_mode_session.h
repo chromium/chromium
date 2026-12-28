@@ -508,6 +508,9 @@ class ASH_EXPORT CaptureModeSession
   // to the image search (e.g. capture type, source, bounds) change.
   void InvalidateImageSearch();
 
+  // Restores the saved mouse warp status and clears it.
+  void RestoreMouseWarpStatusIfNeeded();
+
   // BaseCaptureModeSession:
   void InitInternal() override;
   void ShutdownInternal() override;
