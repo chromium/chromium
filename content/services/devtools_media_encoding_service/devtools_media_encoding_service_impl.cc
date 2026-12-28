@@ -7,8 +7,10 @@
 #include <ranges>
 #include <vector>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
 #include "media/audio/audio_opus_encoder.h"
 #include "media/base/audio_buffer.h"
@@ -18,15 +20,39 @@
 #include "media/base/video_frame.h"
 #include "media/media_buildflags.h"
 #include "media/mojo/common/media_type_converters.h"
+#include "media/muxers/live_webm_muxer_delegate.h"
 #include "media/muxers/mp4_muxer.h"
 #include "media/muxers/mp4_muxer_delegate.h"
+#include "media/muxers/muxer.h"
 #include "media/muxers/muxer_timestamp_adapter.h"
+#include "media/muxers/webm_muxer.h"
+#include "media/video/offloading_video_encoder.h"
 #if BUILDFLAG(ENABLE_LIBAOM)
 #include "media/video/av1_video_encoder.h"
-#include "media/video/offloading_video_encoder.h"
+#endif
+#if BUILDFLAG(ENABLE_LIBVPX)
+#include "media/video/vpx_video_encoder.h"
 #endif
 
 namespace content {
+
+namespace {
+
+using devtools_media_encoding_service::mojom::Output;
+
+// Whether this build has the video encoder that `output` needs.
+bool IsOutputSupported(Output output) {
+  switch (output) {
+    case Output::kWebm:
+      return BUILDFLAG(ENABLE_LIBVPX);
+    case Output::kMp4:
+    case Output::kEncodedFrames:
+      return BUILDFLAG(ENABLE_LIBAOM);
+  }
+  NOTREACHED();
+}
+
+}  // namespace
 
 DevToolsMediaEncodingServiceImpl::DevToolsMediaEncodingServiceImpl(
     mojo::PendingReceiver<
@@ -36,42 +62,48 @@ DevToolsMediaEncodingServiceImpl::DevToolsMediaEncodingServiceImpl(
 
 DevToolsMediaEncodingServiceImpl::~DevToolsMediaEncodingServiceImpl() {
   StopRecording();
-  screencast_mp4_muxer_.reset();
+  screencast_muxer_.reset();
 }
 
 void DevToolsMediaEncodingServiceImpl::StartRecording(
     mojo::PendingRemote<devtools_media_encoding_service::mojom::
                             DevToolsMediaEncodingServiceClient> client,
     devtools_media_encoding_service::mojom::RecordingOptionsPtr options) {
-#if !BUILDFLAG(ENABLE_LIBAOM)
-  receiver_.ReportBadMessage("Video encoding is not supported");
-#else
+  // The browser checks the support before it starts the service.
+  if (!IsOutputSupported(options->output)) {
+    receiver_.ReportBadMessage("Video encoding is not supported");
+    return;
+  }
   if (client_.is_bound()) {
     receiver_.ReportBadMessage("Recording is already active");
     return;
   }
-  if (options->output ==
-          devtools_media_encoding_service::mojom::Output::kEncodedFrames &&
-      options->record_audio) {
+  if (options->output == Output::kEncodedFrames && options->record_audio) {
     receiver_.ReportBadMessage("Audio is not supported with kEncodedFrames");
     return;
   }
 
   output_ = options->output;
+  switch (output_) {
+    case Output::kWebm:
+      video_codec_ = media::VideoCodec::kVP9;
+      video_profile_ = media::VP9PROFILE_PROFILE0;
+      break;
+    case Output::kMp4:
+    case Output::kEncodedFrames:
+      video_codec_ = media::VideoCodec::kAV1;
+      video_profile_ = media::AV1PROFILE_PROFILE_MAIN;
+      break;
+  }
   latency_mode_ = options->latency_mode;
-  screencast_frame_rate_ =
-      options->frame_rate != 0
-          ? options->frame_rate
-          : (output_ == devtools_media_encoding_service::mojom::Output::kMp4
-                 ? 30
-                 : 60);
+  screencast_frame_rate_ = options->frame_rate != 0
+                               ? options->frame_rate
+                               : (IsMuxedOutput() ? 30 : 60);
   record_audio_ = options->record_audio;
   keyframe_interval_ =
       options->keyframe_interval != 0
           ? options->keyframe_interval
-          : (output_ == devtools_media_encoding_service::mojom::Output::kMp4
-                 ? screencast_frame_rate_ * 2
-                 : 60);
+          : (IsMuxedOutput() ? screencast_frame_rate_ * 2 : 60);
 
   client_.Bind(std::move(client));
   stopping_ = false;
@@ -80,41 +112,87 @@ void DevToolsMediaEncodingServiceImpl::StartRecording(
   video_encoder_initializing_ = false;
   video_encoder_flushing_ = false;
   last_surface_size_ = gfx::Size();
-  screencast_mp4_muxer_.reset();
+  screencast_muxer_.reset();
   screencast_video_encoder_.reset();
 
-  if (output_ == devtools_media_encoding_service::mojom::Output::kMp4) {
-    auto delegate = std::make_unique<media::Mp4MuxerDelegate>(
-        media::AudioCodec::kOpus, media::VideoCodec::kAV1,
-        media::AV1PROFILE_PROFILE_MAIN, media::kNoVideoCodecLevel, false,
-        base::BindRepeating(
-            [](base::WeakPtr<DevToolsMediaEncodingServiceImpl> self,
-               base::span<const uint8_t> data) {
-              if (self && self->client_.is_bound()) {
-                self->client_->OnData(
-                    std::vector<uint8_t>(std::from_range, data));
-              }
-            },
-            weak_factory_.GetWeakPtr()));
-
-    screencast_mp4_muxer_ = std::make_unique<media::MuxerTimestampAdapter>(
-        std::make_unique<media::Mp4Muxer>(media::AudioCodec::kOpus, true,
-                                          record_audio_, std::move(delegate),
-                                          std::nullopt),
-        true, record_audio_);
+  if (IsMuxedOutput()) {
+    screencast_muxer_ = CreateMuxer();
   }
+}
+
+bool DevToolsMediaEncodingServiceImpl::IsMuxedOutput() const {
+  switch (output_) {
+    case Output::kMp4:
+    case Output::kWebm:
+      return true;
+    case Output::kEncodedFrames:
+      return false;
+  }
+  NOTREACHED();
+}
+
+std::unique_ptr<media::MuxerTimestampAdapter>
+DevToolsMediaEncodingServiceImpl::CreateMuxer() {
+  CHECK(IsMuxedOutput());
+  media::Muxer::WriteDataCB write_data = base::BindRepeating(
+      [](base::WeakPtr<DevToolsMediaEncodingServiceImpl> self,
+         base::span<const uint8_t> data) {
+        if (self && self->client_.is_bound()) {
+          self->client_->OnData(std::vector<uint8_t>(std::from_range, data));
+        }
+      },
+      weak_factory_.GetWeakPtr());
+
+  std::unique_ptr<media::Muxer> muxer;
+  switch (output_) {
+    case Output::kWebm:
+      // The data goes to the client as a stream that cannot be rewritten. Thus
+      // the muxer writes a live WebM, without a duration and without cues in
+      // the header.
+      muxer = std::make_unique<media::WebmMuxer>(
+          media::AudioCodec::kOpus, true, record_audio_,
+          std::make_unique<media::LiveWebmMuxerDelegate>(std::move(write_data)),
+          std::nullopt);
+      break;
+    case Output::kMp4:
+      muxer = std::make_unique<media::Mp4Muxer>(
+          media::AudioCodec::kOpus, true, record_audio_,
+          std::make_unique<media::Mp4MuxerDelegate>(
+              media::AudioCodec::kOpus, video_codec_, video_profile_,
+              media::kNoVideoCodecLevel, false, std::move(write_data)),
+          std::nullopt);
+      break;
+    case Output::kEncodedFrames:
+      NOTREACHED();
+  }
+  return std::make_unique<media::MuxerTimestampAdapter>(std::move(muxer), true,
+                                                        record_audio_);
+}
+
+std::unique_ptr<media::VideoEncoder>
+DevToolsMediaEncodingServiceImpl::CreateVideoEncoder() {
+  std::unique_ptr<media::VideoEncoder> encoder;
+  if (video_codec_ == media::VideoCodec::kVP9) {
+#if BUILDFLAG(ENABLE_LIBVPX)
+    encoder = std::make_unique<media::VpxVideoEncoder>();
 #endif
+  } else {
+#if BUILDFLAG(ENABLE_LIBAOM)
+    encoder = std::make_unique<media::Av1VideoEncoder>();
+#endif
+  }
+  if (!encoder) {
+    return nullptr;
+  }
+  return std::make_unique<media::OffloadingVideoEncoder>(std::move(encoder));
 }
 
 void DevToolsMediaEncodingServiceImpl::InitializeVideoEncoder() {
-#if BUILDFLAG(ENABLE_LIBAOM)
-  video_encoder_initializing_ = true;
-  screencast_video_encoder_ = std::make_unique<media::OffloadingVideoEncoder>(
-      std::make_unique<media::Av1VideoEncoder>());
-#endif
+  screencast_video_encoder_ = CreateVideoEncoder();
   if (!screencast_video_encoder_) {
     return;
   }
+  video_encoder_initializing_ = true;
 
   media::VideoEncoder::Options options;
   options.frame_size = last_surface_size_;
@@ -128,7 +206,7 @@ void DevToolsMediaEncodingServiceImpl::InitializeVideoEncoder() {
   options.content_hint = media::VideoEncoder::ContentHint::Screen;
 
   screencast_video_encoder_->Initialize(
-      media::AV1PROFILE_PROFILE_MAIN, options, base::DoNothing(),
+      video_profile_, options, base::DoNothing(),
       base::BindRepeating(
           &DevToolsMediaEncodingServiceImpl::OnScreencastEncodedFrame,
           weak_factory_.GetWeakPtr()),
@@ -237,7 +315,7 @@ void DevToolsMediaEncodingServiceImpl::OnVideoEncoderFlushedAndRecreate(
 
 void DevToolsMediaEncodingServiceImpl::RecordAudioBuffer(
     media::mojom::AudioBufferPtr buffer) {
-  if (!screencast_mp4_muxer_ || stopping_ || wait_for_queues_to_finish_ ||
+  if (!screencast_muxer_ || stopping_ || wait_for_queues_to_finish_ ||
       !buffer || !record_audio_) {
     return;
   }
@@ -248,13 +326,27 @@ void DevToolsMediaEncodingServiceImpl::RecordAudioBuffer(
     return;
   }
 
+  const int sample_rate = audio_buffer->sample_rate();
+  base::TimeTicks capture_time = base::TimeTicks() + audio_buffer->timestamp();
+  auto audio_bus =
+      media::AudioBuffer::WrapOrCopyToAudioBus(std::move(audio_buffer));
+  if (!audio_bus) {
+    return;
+  }
+  EncodeAudio(std::move(audio_bus), sample_rate, capture_time);
+}
+
+void DevToolsMediaEncodingServiceImpl::EncodeAudio(
+    std::unique_ptr<media::AudioBus> audio_bus,
+    int sample_rate,
+    base::TimeTicks capture_time) {
   if (!screencast_audio_encoder_) {
     screencast_audio_encoder_ = std::make_unique<media::OffloadingAudioEncoder>(
         std::make_unique<media::AudioOpusEncoder>());
     media::AudioEncoder::Options audio_options;
     audio_options.codec = media::AudioCodec::kOpus;
-    audio_options.sample_rate = audio_buffer->sample_rate();
-    audio_options.channels = audio_buffer->channel_count();
+    audio_options.sample_rate = sample_rate;
+    audio_options.channels = audio_bus->channels();
     audio_options.bitrate = 128000;
 
     screencast_audio_encoder_->Initialize(
@@ -263,13 +355,6 @@ void DevToolsMediaEncodingServiceImpl::RecordAudioBuffer(
             &DevToolsMediaEncodingServiceImpl::OnScreencastEncodedAudio,
             weak_factory_.GetWeakPtr()),
         base::DoNothing());
-  }
-
-  base::TimeTicks capture_time = base::TimeTicks() + audio_buffer->timestamp();
-  auto audio_bus =
-      media::AudioBuffer::WrapOrCopyToAudioBus(std::move(audio_buffer));
-  if (!audio_bus) {
-    return;
   }
 
   screencast_audio_encoder_->Encode(
@@ -290,6 +375,21 @@ void DevToolsMediaEncodingServiceImpl::RecordAudioBuffer(
           },
           weak_factory_.GetWeakPtr()));
   TryFlushEncoders();
+}
+
+void DevToolsMediaEncodingServiceImpl::EncodeSilenceIfNoAudio() {
+  if (output_ != Output::kWebm || !record_audio_ || !screencast_muxer_ ||
+      screencast_audio_encoder_ || !last_video_frame_) {
+    return;
+  }
+  constexpr int kSampleRate = 48000;
+  constexpr int kChannels = 2;
+  // 20 ms, one Opus frame.
+  constexpr int kFrames = kSampleRate / 50;
+  auto audio_bus = media::AudioBus::Create(kChannels, kFrames);
+  audio_bus->Zero();
+  EncodeAudio(std::move(audio_bus), kSampleRate,
+              base::TimeTicks() + last_video_frame_->timestamp());
 }
 
 void DevToolsMediaEncodingServiceImpl::TryFlushEncoders() {
@@ -329,7 +429,7 @@ void DevToolsMediaEncodingServiceImpl::TryFlushEncoders() {
   }
 
   if (expected_flushes == 0) {
-    screencast_mp4_muxer_.reset();
+    screencast_muxer_.reset();
     screencast_video_encoder_.reset();
     screencast_audio_encoder_.reset();
     if (client_.is_bound()) {
@@ -345,8 +445,13 @@ void DevToolsMediaEncodingServiceImpl::StopRecording() {
     return;
   }
 
-  if (output_ == devtools_media_encoding_service::mojom::Output::kMp4 &&
-      last_video_frame_) {
+  // WebmMuxer writes no frames until each of its tracks has one, and drops the
+  // frames that it holds when it is flushed. Thus without this a WebM
+  // recording with audio would be empty if no audio arrived, for example when
+  // the recording stops early or the audio capture fails.
+  EncodeSilenceIfNoAudio();
+
+  if (IsMuxedOutput() && last_video_frame_) {
     base::TimeDelta delay =
         base::TimeTicks::Now() - last_video_frame_receive_time_;
     if (delay.is_positive()) {
@@ -370,7 +475,7 @@ void DevToolsMediaEncodingServiceImpl::OnEncoderFlushed(
   encoders_flushing_--;
   if (encoders_flushing_ <= 0) {
     encoders_flushing_ = 0;
-    screencast_mp4_muxer_.reset();
+    screencast_muxer_.reset();
     screencast_video_encoder_.reset();
     screencast_audio_encoder_.reset();
     if (client_.is_bound()) {
@@ -384,7 +489,7 @@ void DevToolsMediaEncodingServiceImpl::OnEncoderFlushed(
 void DevToolsMediaEncodingServiceImpl::OnScreencastEncodedAudio(
     media::EncodedAudioBuffer encoded_audio,
     std::optional<media::AudioEncoder::CodecDescription> description) {
-  if (!screencast_mp4_muxer_ || encoded_audio.encoded_data.empty()) {
+  if (!screencast_muxer_ || encoded_audio.encoded_data.empty()) {
     return;
   }
 
@@ -397,7 +502,7 @@ void DevToolsMediaEncodingServiceImpl::OnScreencastEncodedAudio(
   decoder_buffer->set_duration(encoded_audio.duration);
   decoder_buffer->set_is_key_frame(is_key_frame);
 
-  screencast_mp4_muxer_->OnEncodedAudio(
+  screencast_muxer_->OnEncodedAudio(
       encoded_audio.params, std::move(decoder_buffer), std::move(description),
       encoded_audio.timestamp);
 }
@@ -409,14 +514,13 @@ void DevToolsMediaEncodingServiceImpl::OnScreencastEncodedFrame(
     return;
   }
 
-  if (output_ ==
-      devtools_media_encoding_service::mojom::Output::kEncodedFrames) {
+  if (!IsMuxedOutput()) {
     client_->OnEncodedVideoFrame(
         std::vector<uint8_t>(std::from_range, output.data), output.key_frame,
         output.timestamp);
     return;
   }
-  if (!screencast_mp4_muxer_) {
+  if (!screencast_muxer_) {
     return;
   }
 
@@ -429,11 +533,11 @@ void DevToolsMediaEncodingServiceImpl::OnScreencastEncodedFrame(
 
   media::Muxer::VideoParameters params(
       output.encoded_size.value_or(last_surface_size_), screencast_frame_rate_,
-      media::VideoCodec::kAV1, output.color_space, std::nullopt);
+      video_codec_, output.color_space, std::nullopt);
 
-  screencast_mp4_muxer_->OnEncodedVideo(params, std::move(decoder_buffer),
-                                        std::move(description),
-                                        base::TimeTicks() + timestamp);
+  screencast_muxer_->OnEncodedVideo(params, std::move(decoder_buffer),
+                                    std::move(description),
+                                    base::TimeTicks() + timestamp);
 }
 
 }  // namespace content

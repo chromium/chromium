@@ -95,7 +95,16 @@ class CONTENT_EXPORT MediaRecorder
     : public devtools_media_encoding_service::mojom::
           DevToolsMediaEncodingServiceClient {
  public:
+  // The container and the codecs of the recording.
+  enum class Format {
+    // AV1 video and Opus audio in MP4.
+    kMp4,
+    // VP9 video and Opus audio in WebM.
+    kWebm,
+  };
+
   MediaRecorder(DevToolsIOContext* io_context,
+                Format format,
                 base::RepeatingClosure on_stop_recording);
   ~MediaRecorder() override;
 
@@ -176,6 +185,7 @@ class CONTENT_EXPORT MediaRecorder
   void OnClosed() override;
 
   raw_ptr<DevToolsIOContext> io_context_;
+  const Format format_;
   base::RepeatingClosure on_stop_recording_;
 
   int max_width_ = -1;

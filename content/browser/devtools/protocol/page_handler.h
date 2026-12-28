@@ -166,6 +166,7 @@ class PageHandler : public DevToolsDomainHandler,
       std::optional<int> max_height,
       std::optional<int> frame_rate,
       std::optional<std::string> capture_area,
+      std::optional<std::string> format,
       std::unique_ptr<StartScreenRecordingCallback> callback) override;
   void StopScreenRecording(
       std::unique_ptr<StopScreenRecordingCallback> callback) override;

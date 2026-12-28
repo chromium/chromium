@@ -59,7 +59,7 @@ class MediaRecorderTest : public RenderViewHostTestHarness {
     RenderViewHostTestHarness::SetUp();
     NavigateAndCommit(GURL("https://example.test/"));
     recorder_ = std::make_unique<MediaRecorder>(
-        &io_context_,
+        &io_context_, MediaRecorder::Format::kMp4,
         base::BindRepeating(&MediaRecorderTest::OnStopRecording,
                             base::Unretained(this)));
   }
@@ -112,6 +112,19 @@ TEST_F(MediaRecorderTest, StartWithoutLibaom) {
       /*max_height=*/600, /*frame_rate=*/30);
   EXPECT_TRUE(response.IsError());
   EXPECT_EQ("Video recording is not supported without AV1/libaom enabled.",
+            response.Message());
+}
+#endif
+
+#if !BUILDFLAG(ENABLE_LIBVPX)
+TEST_F(MediaRecorderTest, StartWebmWithoutLibvpx) {
+  MediaRecorder recorder(&io_context_, MediaRecorder::Format::kWebm,
+                         base::DoNothing());
+  Response response = recorder.Start(contents()->GetPrimaryMainFrame(),
+                                     /*audio=*/false, /*max_width=*/800,
+                                     /*max_height=*/600, /*frame_rate=*/30);
+  EXPECT_TRUE(response.IsError());
+  EXPECT_EQ("WebM video recording is not supported without VP9/libvpx enabled.",
             response.Message());
 }
 #endif

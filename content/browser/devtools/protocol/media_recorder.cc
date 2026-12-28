@@ -5,6 +5,7 @@
 #include "content/browser/devtools/protocol/media_recorder.h"
 
 #include "base/functional/bind.h"
+#include "base/notreached.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/timer/timer.h"
@@ -202,7 +203,28 @@ class MediaRecorderVideoFrameReceiver : public media::VideoFrameReceiver {
   base::WeakPtrFactory<MediaRecorderVideoFrameReceiver> weak_factory_{this};
 };
 
-#if BUILDFLAG(ENABLE_LIBAOM) && BUILDFLAG(ENABLE_SCREEN_CAPTURE)
+// Returns an error if this build does not have the video encoder of `format`.
+Response CheckFormatSupported(MediaRecorder::Format format) {
+  switch (format) {
+    case MediaRecorder::Format::kMp4:
+#if BUILDFLAG(ENABLE_LIBAOM)
+      return Response::Success();
+#else
+      return Response::ServerError(
+          "Video recording is not supported without AV1/libaom enabled.");
+#endif
+    case MediaRecorder::Format::kWebm:
+#if BUILDFLAG(ENABLE_LIBVPX)
+      return Response::Success();
+#else
+      return Response::ServerError(
+          "WebM video recording is not supported without VP9/libvpx enabled.");
+#endif
+  }
+  NOTREACHED();
+}
+
+#if BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 // Determines the snapshot size that best-fits the Surface's content to the
 // remote's requested image size.
 gfx::Size DetermineSnapshotSize(const gfx::Size& surface_size,
@@ -223,7 +245,7 @@ gfx::Size DetermineSnapshotSize(const gfx::Size& surface_size,
   }
   return gfx::ToRoundedSize(gfx::ScaleSize(gfx::SizeF(surface_size), scale));
 }
-#endif  // BUILDFLAG(ENABLE_LIBAOM) && BUILDFLAG(ENABLE_SCREEN_CAPTURE)
+#endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }  // namespace
 
 MediaRecorder::ClientBuffer::ClientBuffer() = default;
@@ -273,8 +295,10 @@ void MediaRecorderAudioForwarder::OnCaptureError(
 void MediaRecorderAudioForwarder::OnCaptureMuted(bool is_muted) {}
 
 MediaRecorder::MediaRecorder(DevToolsIOContext* io_context,
+                             Format format,
                              base::RepeatingClosure on_stop_recording)
     : io_context_(io_context),
+      format_(format),
       on_stop_recording_(std::move(on_stop_recording)) {}
 
 MediaRecorder::~MediaRecorder() {
@@ -286,10 +310,10 @@ Response MediaRecorder::Start(RenderFrameHostImpl* host,
                               int max_width,
                               int max_height,
                               int frame_rate) {
-#if !BUILDFLAG(ENABLE_LIBAOM)
-  return Response::ServerError(
-      "Video recording is not supported without AV1/libaom enabled.");
-#elif !BUILDFLAG(ENABLE_SCREEN_CAPTURE)
+  if (Response response = CheckFormatSupported(format_); response.IsError()) {
+    return response;
+  }
+#if !BUILDFLAG(ENABLE_SCREEN_CAPTURE)
   return Response::ServerError(
       "Video recording is not supported without screen capture enabled.");
 #else
@@ -352,7 +376,7 @@ Response MediaRecorder::Start(RenderFrameHostImpl* host,
   }
 
   return Response::Success();
-#endif
+#endif  // !BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 }
 
 void MediaRecorder::StartDisplayCapture(
@@ -364,10 +388,11 @@ void MediaRecorder::StartDisplayCapture(
     int max_height,
     int frame_rate,
     base::OnceCallback<void(Response)> callback) {
-#if !BUILDFLAG(ENABLE_LIBAOM)
-  std::move(callback).Run(Response::ServerError(
-      "Video recording is not supported without AV1/libaom enabled."));
-#elif BUILDFLAG(IS_ANDROID)
+  if (Response response = CheckFormatSupported(format_); response.IsError()) {
+    std::move(callback).Run(std::move(response));
+    return;
+  }
+#if BUILDFLAG(IS_ANDROID)
   // On Android, the display capture device needs a MediaProjection that the
   // user grants in a system dialog for each capture, and it fails without it.
   // A CDP client cannot get that grant.
@@ -439,7 +464,7 @@ void MediaRecorder::StartDisplayCapture(
   first_frame_timer_.Start(FROM_HERE, kFirstFrameTimeout,
                            base::BindOnce(&MediaRecorder::AnswerPendingStart,
                                           base::Unretained(this)));
-#endif  // BUILDFLAG(ENABLE_LIBAOM)
+#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void MediaRecorder::OnVideoCaptureError() {
@@ -530,7 +555,9 @@ void MediaRecorder::StartEncodingService(int max_width,
 
   auto options =
       devtools_media_encoding_service::mojom::RecordingOptions::New();
-  options->output = devtools_media_encoding_service::mojom::Output::kMp4;
+  options->output = format_ == Format::kWebm
+                        ? devtools_media_encoding_service::mojom::Output::kWebm
+                        : devtools_media_encoding_service::mojom::Output::kMp4;
   options->frame_rate = frame_rate;
   options->record_audio = has_audio;
   options->latency_mode =

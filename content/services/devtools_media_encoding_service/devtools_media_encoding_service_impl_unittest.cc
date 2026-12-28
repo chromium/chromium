@@ -4,6 +4,7 @@
 
 #include "content/services/devtools_media_encoding_service/devtools_media_encoding_service_impl.h"
 
+#include <algorithm>
 #include <string_view>
 #include <vector>
 
@@ -68,6 +69,19 @@ class DummyClient : public devtools_media_encoding_service::mojom::
     std::string_view str(reinterpret_cast<const char*>(raw_data_.data()),
                          raw_data_.size());
     return str.find(box_type) != std::string_view::npos;
+  }
+
+  // Whether the data starts with the EBML header of a WebM file.
+  bool IsWebm() const {
+    static constexpr uint8_t kEbmlMagic[] = {0x1A, 0x45, 0xDF, 0xA3};
+    return std::ranges::starts_with(raw_data_, kEbmlMagic) &&
+           ContainsBox("webm");
+  }
+
+  // Whether the data has a WebM Cluster element, which holds the frames.
+  bool ContainsCluster() const {
+    static constexpr uint8_t kClusterId[] = {0x1F, 0x43, 0xB6, 0x75};
+    return !std::ranges::search(raw_data_, kClusterId).empty();
   }
 
   struct EncodedFrame {
@@ -529,5 +543,179 @@ TEST_F(DevToolsMediaEncodingServiceImplTest, VideoEncodingNotSupported) {
 }
 
 #endif
+
+#if BUILDFLAG(ENABLE_LIBVPX)
+
+TEST_F(DevToolsMediaEncodingServiceImplTest, RecordWebmVideoFrame) {
+  mojo::Remote<
+      devtools_media_encoding_service::mojom::DevToolsMediaEncodingService>
+      server_remote;
+  DevToolsMediaEncodingServiceImpl server(
+      server_remote.BindNewPipeAndPassReceiver());
+
+  mojo::Remote<devtools_media_encoding_service::mojom::
+                   DevToolsMediaEncodingServiceClient>
+      client_remote;
+  DummyClient client(client_remote.BindNewPipeAndPassReceiver());
+
+  server_remote->StartRecording(
+      client_remote.Unbind(),
+      MakeOptions(devtools_media_encoding_service::mojom::Output::kWebm));
+
+  base::TimeTicks timestamp = base::TimeTicks::Now();
+  for (int i = 0; i < 5; ++i) {
+    auto frame = media::VideoFrame::CreateBlackFrame(gfx::Size(800, 600));
+    frame->set_timestamp(timestamp - base::TimeTicks() +
+                         base::Milliseconds(i * 33));
+    server_remote->RecordVideoFrame(frame);
+  }
+
+  server_remote->StopRecording();
+
+  client.WaitUntilClosed();
+  EXPECT_TRUE(client.is_closed());
+  EXPECT_TRUE(client.encoded_frames().empty());
+  EXPECT_TRUE(client.IsWebm());
+  EXPECT_TRUE(client.ContainsBox("V_VP9"));
+  EXPECT_FALSE(client.ContainsBox("A_OPUS"));
+  EXPECT_FALSE(client.ContainsBox("ftyp"));
+}
+
+TEST_F(DevToolsMediaEncodingServiceImplTest, RecordWebmVideoAndAudio) {
+  mojo::Remote<
+      devtools_media_encoding_service::mojom::DevToolsMediaEncodingService>
+      server_remote;
+  DevToolsMediaEncodingServiceImpl server(
+      server_remote.BindNewPipeAndPassReceiver());
+
+  mojo::Remote<devtools_media_encoding_service::mojom::
+                   DevToolsMediaEncodingServiceClient>
+      client_remote;
+  DummyClient client(client_remote.BindNewPipeAndPassReceiver());
+
+  server_remote->StartRecording(
+      client_remote.Unbind(),
+      MakeOptions(devtools_media_encoding_service::mojom::Output::kWebm, 30,
+                  true));
+
+  base::TimeTicks timestamp = base::TimeTicks::Now();
+  for (int i = 0; i < 5; ++i) {
+    auto frame = media::VideoFrame::CreateBlackFrame(gfx::Size(800, 600));
+    frame->set_timestamp(timestamp - base::TimeTicks() +
+                         base::Milliseconds(i * 33));
+    server_remote->RecordVideoFrame(frame);
+
+    auto buffer = media::MakeAudioBuffer<float>(
+        media::kSampleFormatF32, media::CHANNEL_LAYOUT_STEREO, 2, 48000, 0.0f,
+        0.0f, 480, timestamp - base::TimeTicks() + base::Milliseconds(i * 10));
+    server_remote->RecordAudioBuffer(media::mojom::AudioBuffer::From(*buffer));
+  }
+
+  server_remote->StopRecording();
+
+  client.WaitUntilClosed();
+  EXPECT_TRUE(client.is_closed());
+  EXPECT_TRUE(client.IsWebm());
+  EXPECT_TRUE(client.ContainsBox("V_VP9"));
+  EXPECT_TRUE(client.ContainsBox("A_OPUS"));
+}
+
+// WebmMuxer holds the video until it has an audio frame. Checks that the video
+// is still recorded when audio was requested and none arrived.
+TEST_F(DevToolsMediaEncodingServiceImplTest,
+       RecordWebmWithAudioThatNeverArrives) {
+  mojo::Remote<
+      devtools_media_encoding_service::mojom::DevToolsMediaEncodingService>
+      server_remote;
+  DevToolsMediaEncodingServiceImpl server(
+      server_remote.BindNewPipeAndPassReceiver());
+
+  mojo::Remote<devtools_media_encoding_service::mojom::
+                   DevToolsMediaEncodingServiceClient>
+      client_remote;
+  DummyClient client(client_remote.BindNewPipeAndPassReceiver());
+
+  server_remote->StartRecording(
+      client_remote.Unbind(),
+      MakeOptions(devtools_media_encoding_service::mojom::Output::kWebm, 30,
+                  true));
+
+  base::TimeTicks timestamp = base::TimeTicks::Now();
+  for (int i = 0; i < 5; ++i) {
+    auto frame = media::VideoFrame::CreateBlackFrame(gfx::Size(800, 600));
+    frame->set_timestamp(timestamp - base::TimeTicks() +
+                         base::Milliseconds(i * 33));
+    server_remote->RecordVideoFrame(frame);
+  }
+
+  server_remote->StopRecording();
+
+  client.WaitUntilClosed();
+  EXPECT_TRUE(client.is_closed());
+  EXPECT_TRUE(client.IsWebm());
+  EXPECT_TRUE(client.ContainsBox("V_VP9"));
+  EXPECT_TRUE(client.ContainsBox("A_OPUS"));
+  // The data has the frames, and not only the headers.
+  EXPECT_TRUE(client.ContainsCluster());
+}
+
+TEST_F(DevToolsMediaEncodingServiceImplTest, ChangeWebmVideoSurfaceSize) {
+  mojo::Remote<
+      devtools_media_encoding_service::mojom::DevToolsMediaEncodingService>
+      server_remote;
+  DevToolsMediaEncodingServiceImpl server(
+      server_remote.BindNewPipeAndPassReceiver());
+
+  mojo::Remote<devtools_media_encoding_service::mojom::
+                   DevToolsMediaEncodingServiceClient>
+      client_remote;
+  DummyClient client(client_remote.BindNewPipeAndPassReceiver());
+
+  server_remote->StartRecording(
+      client_remote.Unbind(),
+      MakeOptions(devtools_media_encoding_service::mojom::Output::kWebm));
+
+  base::TimeTicks timestamp = base::TimeTicks::Now();
+  for (int i = 0; i < 6; ++i) {
+    // The size changes after the third frame, which recreates the encoder.
+    auto frame = media::VideoFrame::CreateBlackFrame(
+        i < 3 ? gfx::Size(800, 600) : gfx::Size(400, 300));
+    frame->set_timestamp(timestamp - base::TimeTicks() +
+                         base::Milliseconds(i * 33));
+    server_remote->RecordVideoFrame(frame);
+  }
+
+  server_remote->StopRecording();
+
+  client.WaitUntilClosed();
+  EXPECT_TRUE(client.is_closed());
+  EXPECT_TRUE(client.IsWebm());
+  EXPECT_TRUE(client.ContainsBox("V_VP9"));
+}
+
+#else
+
+TEST_F(DevToolsMediaEncodingServiceImplTest, WebmEncodingNotSupported) {
+  mojo::Remote<
+      devtools_media_encoding_service::mojom::DevToolsMediaEncodingService>
+      server_remote;
+  DevToolsMediaEncodingServiceImpl server(
+      server_remote.BindNewPipeAndPassReceiver());
+
+  mojo::Remote<devtools_media_encoding_service::mojom::
+                   DevToolsMediaEncodingServiceClient>
+      client_remote;
+  DummyClient client(client_remote.BindNewPipeAndPassReceiver());
+
+  mojo::test::BadMessageObserver bad_message_observer;
+  server_remote->StartRecording(
+      client_remote.Unbind(),
+      MakeOptions(devtools_media_encoding_service::mojom::Output::kWebm));
+
+  EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
+            "Video encoding is not supported");
+}
+
+#endif  // BUILDFLAG(ENABLE_LIBVPX)
 
 }  // namespace content

@@ -10,6 +10,7 @@
     {maxWidth: 40000},
     {maxWidth: 30000, maxHeight: 30000},
     {frameRate: 1001},
+    {format: 'ogg'},
   ];
   for (const params of cases) {
     testRunner.log(`Parameters: ${JSON.stringify(params)}`);

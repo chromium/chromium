@@ -18,6 +18,7 @@
 #include "content/services/devtools_media_encoding_service/public/mojom/devtools_media_encoding_service.mojom.h"
 #include "media/base/audio_encoder.h"
 #include "media/base/encoder_status.h"
+#include "media/base/video_codecs.h"
 #include "media/base/video_encoder.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -27,6 +28,7 @@
 
 namespace media {
 class AudioBuffer;
+class AudioBus;
 class MuxerTimestampAdapter;
 }  // namespace media
 
@@ -57,7 +59,22 @@ class CONTENT_EXPORT DevToolsMediaEncodingServiceImpl
   void StopRecording() override;
 
  private:
+  // Whether `output_` is a container that has a muxer, and not single encoded
+  // frames.
+  bool IsMuxedOutput() const;
+  // Creates the encoder for `video_codec_`. Returns null if this build does
+  // not have that encoder.
+  std::unique_ptr<media::VideoEncoder> CreateVideoEncoder();
+  // Creates the muxer of `output_`, which sends its data to the client.
+  std::unique_ptr<media::MuxerTimestampAdapter> CreateMuxer();
   void InitializeVideoEncoder();
+  void EncodeAudio(std::unique_ptr<media::AudioBus> audio_bus,
+                   int sample_rate,
+                   base::TimeTicks capture_time);
+  // Encodes a short silent audio buffer if a WebM recording with audio got
+  // video but no audio. WebmMuxer needs a frame of each track to write the
+  // video.
+  void EncodeSilenceIfNoAudio();
   void OnScreencastEncodedFrame(
       media::VideoEncoderOutput output,
       std::optional<media::VideoEncoder::CodecDescription> description);
@@ -83,6 +100,9 @@ class CONTENT_EXPORT DevToolsMediaEncodingServiceImpl
       devtools_media_encoding_service::mojom::Output::kMp4;
   devtools_media_encoding_service::mojom::LatencyMode latency_mode_ =
       devtools_media_encoding_service::mojom::LatencyMode::kRealtime;
+  // AV1, or VP9 when `output_` is `kWebm`.
+  media::VideoCodec video_codec_ = media::VideoCodec::kAV1;
+  media::VideoCodecProfile video_profile_ = media::AV1PROFILE_PROFILE_MAIN;
   uint32_t keyframe_interval_ = 0;
   uint32_t screencast_frame_rate_ = 0;
   bool record_audio_ = false;
@@ -90,7 +110,7 @@ class CONTENT_EXPORT DevToolsMediaEncodingServiceImpl
 
   std::unique_ptr<media::VideoEncoder> screencast_video_encoder_;
   std::unique_ptr<media::AudioEncoder> screencast_audio_encoder_;
-  std::unique_ptr<media::MuxerTimestampAdapter> screencast_mp4_muxer_;
+  std::unique_ptr<media::MuxerTimestampAdapter> screencast_muxer_;
 
   bool video_encoder_initializing_ = false;
   bool video_encoder_flushing_ = false;

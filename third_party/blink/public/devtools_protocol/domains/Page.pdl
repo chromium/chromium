@@ -1256,6 +1256,12 @@ domain Page
         # window, the window shows DevTools and the inspected page. Only
         # available to trusted clients and to embedders that support it.
         browserWindow
+      # The container and the codecs of the recording. Defaults to `mp4`.
+      experimental optional enum format
+        # AV1 video and Opus audio in an MP4 container.
+        mp4
+        # VP9 video and Opus audio in a WebM container.
+        webm
     returns
       # A handle of the stream that holds resulting screencast data.
       experimental IO.StreamHandle stream

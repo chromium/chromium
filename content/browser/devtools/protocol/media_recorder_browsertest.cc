@@ -105,8 +105,8 @@ DesktopMediaID WindowId() {
 class MediaRecorderBrowserTest : public ContentBrowserTest {
  protected:
   void SetUpOnMainThread() override {
-    recorder_ =
-        std::make_unique<MediaRecorder>(&io_context_, base::DoNothing());
+    recorder_ = std::make_unique<MediaRecorder>(
+        &io_context_, MediaRecorder::Format::kMp4, base::DoNothing());
   }
   void TearDownOnMainThread() override {
     recorder_.reset();
@@ -223,8 +223,8 @@ IN_PROC_BROWSER_TEST_F(MediaRecorderBrowserTest, DisplayCaptureStartsUI) {
   run_loop.Run();
 
   FakeMediaStreamUIState other_state;
-  auto other_recorder =
-      std::make_unique<MediaRecorder>(&io_context_, base::DoNothing());
+  auto other_recorder = std::make_unique<MediaRecorder>(
+      &io_context_, MediaRecorder::Format::kMp4, base::DoNothing());
   other_recorder->StartDisplayCapture(
       WindowId(), shell()->web_contents(),
       std::make_unique<FakeMediaStreamUI>(&other_state), /*audio=*/false,

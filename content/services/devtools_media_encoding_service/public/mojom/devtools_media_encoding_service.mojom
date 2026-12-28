@@ -11,7 +11,8 @@ import "sandbox/policy/mojom/sandbox.mojom";
 // Client interface to receive encoded and multiplexed media chunks from the
 // encoding server, as well as a lifecycle notification when the recording stops.
 interface DevToolsMediaEncodingServiceClient {
-  // Receives a chunk of encoded and multiplexed media stream data (e.g., MP4).
+  // Receives a chunk of encoded and multiplexed media stream data (MP4 or
+  // WebM).
   OnData(array<uint8> data);
 
   // Receives a single encoded video frame chunk when encoding with
@@ -30,9 +31,13 @@ interface DevToolsMediaEncodingServiceClient {
 
 // Output format produced by DevToolsMediaEncodingService.
 enum Output {
-  // Multiplexed MP4 chunks delivered via
+  // Multiplexed MP4 chunks with AV1 video and Opus audio, delivered via
   // DevToolsMediaEncodingServiceClient.OnData().
   kMp4,
+  // Multiplexed WebM chunks with VP9 video and Opus audio, delivered via
+  // DevToolsMediaEncodingServiceClient.OnData(). The WebM is written in live
+  // mode: it has no duration and no cues in its header.
+  kWebm,
   // Containerless encoded video frames delivered via OnEncodedVideoFrame().
   // Used by DevTools tracing (devtools.video_screenshot) so each frame retains
   // its 1:1 compositor metadata without an MP4 muxer or the 1s idle keep-alive
@@ -52,7 +57,7 @@ struct RecordingOptions {
   // Expected frames per second (0 uses an output-specific default).
   uint32 frame_rate = 0;
   // Whether audio buffers will be recorded and multiplexed (only valid when
-  // `output` is `kMp4`).
+  // `output` is `kMp4` or `kWebm`).
   bool record_audio = false;
   LatencyMode latency_mode = LatencyMode.kRealtime;
   // Maximum frames between keyframes (0 uses an output-specific default).
@@ -60,8 +65,8 @@ struct RecordingOptions {
 };
 
 // A utility-process service used by DevTools to encode raw video frames and
-// audio buffers into compressed formats (e.g., AV1, Opus) and multiplex them
-// into a media container (e.g., MP4).
+// audio buffers into compressed formats (AV1 or VP9, Opus) and multiplex them
+// into a media container (MP4 or WebM).
 //
 // Trust boundary: This interface is implemented in the utility process and
 // called by the browser process. DevToolsMediaEncodingServiceClient is

@@ -554,6 +554,20 @@ std::string GetFrameStartedNavigatingNavigationTypeString(
       NOTREACHED();
   }
 }
+
+// Returns the format of a screen recording, MP4 when none is given, or nullopt
+// for an unknown format.
+std::optional<MediaRecorder::Format> ParseScreenRecordingFormat(
+    const std::optional<std::string>& format) {
+  if (!format || *format == Page::StartScreenRecording::FormatEnum::Mp4) {
+    return MediaRecorder::Format::kMp4;
+  }
+  if (*format == Page::StartScreenRecording::FormatEnum::Webm) {
+    return MediaRecorder::Format::kWebm;
+  }
+  return std::nullopt;
+}
+
 }  // namespace
 
 struct PageHandler::PendingScreenshotRequest {
@@ -1828,6 +1842,7 @@ void PageHandler::StartScreenRecording(
     std::optional<int> max_height,
     std::optional<int> frame_rate,
     std::optional<std::string> capture_area,
+    std::optional<std::string> format,
     std::unique_ptr<StartScreenRecordingCallback> callback) {
   if (screencast_encoder_ || media_recorder_) {
     callback->sendFailure(
@@ -1842,6 +1857,12 @@ void PageHandler::StartScreenRecording(
   if (area != Page::StartScreenRecording::CaptureAreaEnum::Target &&
       !record_browser_window) {
     callback->sendFailure(Response::InvalidParams("Unknown captureArea"));
+    return;
+  }
+  const std::optional<MediaRecorder::Format> recording_format =
+      ParseScreenRecordingFormat(format);
+  if (!recording_format) {
+    callback->sendFailure(Response::InvalidParams("Unknown format"));
     return;
   }
   // Invalid sizes or frame rates would fail checks in the capture device and
@@ -1885,8 +1906,9 @@ void PageHandler::StartScreenRecording(
   }
 
   media_recorder_ = std::make_unique<MediaRecorder>(
-      io_context_, base::BindRepeating(&PageHandler::OnMediaRecorderFlushed,
-                                       weak_factory_.GetWeakPtr()));
+      io_context_, *recording_format,
+      base::BindRepeating(&PageHandler::OnMediaRecorderFlushed,
+                          weak_factory_.GetWeakPtr()));
 
   bool has_audio = audio.value_or(false);
   int fps = frame_rate.value_or(30);
