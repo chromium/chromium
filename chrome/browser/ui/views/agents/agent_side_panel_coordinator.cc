@@ -820,8 +820,6 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab(
   const SidePanelEntryKey key(SidePanelEntryId::kAgentPane);
   if (desired_wc) {
     const bool was_showing = side_panel_ui->IsSidePanelEntryShowing(key);
-    const bool had_other_entry =
-        !was_showing && side_panel_ui->IsSidePanelShowing();
     const bool was_hiding = is_hiding_;
     const bool should_focus = focus_behavior == AgentPaneFocusBehavior::kFocus;
     ui::BaseWindow* base_window = browser_->GetWindow();
@@ -845,10 +843,8 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab(
         !is_hiding_) {
       if (!is_window_active) {
         view_->StoreFocus();
-      } else if (was_showing || had_other_entry) {
-        // `SidePanelCoordinator::Show()` only requests focus when opening from
-        // a closed state, so forward focus here when replacing another entry,
-        // cancelling an in-progress close, or updating an already-showing pane.
+      } else if (was_showing && !was_hiding) {
+        // `Show()` is not called when `kAgentPane` stays active in place.
         view_->RequestFocus();
       }
     }

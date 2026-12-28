@@ -2,22 +2,30 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+
+#include "base/files/file_path.h"
+#include "base/test/run_until.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/extensions/extension_side_panel_coordinator.h"
 #include "chrome/browser/ui/extensions/extension_side_panel_manager.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/test_extension_dir.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/interaction/polling_state_observer.h"
 
 namespace extensions {
@@ -158,6 +166,58 @@ IN_PROC_BROWSER_TEST_F(ExtensionSidePanelInteractiveTest,
                   WaitForState(kOmniboxFocused, true));
 
   side_panel_ui->Close();
+}
+
+// Test that an extension side panel receives focus when replacing another open
+// side panel entry.
+IN_PROC_BROWSER_TEST_F(ExtensionSidePanelInteractiveTest,
+                       SidePanelWebContentsFocusedWhenReplacingOtherEntry) {
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  SidePanelUI* const side_panel_ui = GetSidePanelUI();
+  side_panel_ui->SetNoDelaysForTesting(true);
+  side_panel_ui->Show(SidePanelEntryId::kBookmarks,
+                      SidePanelOpenTrigger::kPinnedEntryToolbarButton,
+                      /*suppress_animations=*/true);
+  ASSERT_TRUE(side_panel_ui->IsSidePanelEntryShowing(
+      SidePanelEntry::Key(SidePanelEntryId::kBookmarks)));
+
+  TestExtensionDir dir;
+  dir.WriteManifest(R"({
+    "name": "Autofocus Replace Test",
+    "version": "1.0",
+    "manifest_version": 3,
+    "permissions": ["sidePanel"],
+    "side_panel": {
+      "default_path": "panel.html"
+    }
+  })");
+  dir.WriteFile(FILE_PATH_LITERAL("panel.html"), R"(
+    <html><body><input id="autofocus-input" autofocus></body></html>
+  )");
+  const Extension* extension = LoadExtension(dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  side_panel_ui->Show(GetKey(extension->id()), SidePanelOpenTrigger::kExtension,
+                      /*suppress_animations=*/true);
+  ExtensionSidePanelCoordinator* coordinator =
+      GetCoordinator(extension->id(), /*web_contents=*/nullptr);
+  ASSERT_TRUE(coordinator);
+  content::WebContents* side_panel_contents =
+      coordinator->GetHostWebContentsForTesting();
+  ASSERT_TRUE(side_panel_contents);
+  ASSERT_TRUE(content::WaitForLoadStop(side_panel_contents));
+
+  EXPECT_TRUE(base::test::RunUntil([side_panel_contents]() {
+    content::RenderWidgetHostView* rwhv =
+        side_panel_contents->GetRenderWidgetHostView();
+    return rwhv && rwhv->HasFocus();
+  }));
+  EXPECT_TRUE(base::test::RunUntil([side_panel_contents]() {
+    return content::EvalJs(side_panel_contents,
+                           "document.hasFocus() && "
+                           "document.activeElement?.id === 'autofocus-input'")
+        .ExtractBool();
+  }));
 }
 
 }  // namespace extensions

@@ -112,10 +112,13 @@ class SidePanelCoordinator final : public SidePanelUIBase,
 
   SidePanel* GetSidePanel();
 
+  // When `restore_focus_to_contents` is `std::nullopt`, computes whether focus
+  // is inside the active side panel after resetting any in-flight animation
+  // wrapper and before `NotifyEntryWillHide()` clears focus.
   void CloseInternal(SidePanelEntryHideReason reason,
                      bool suppress_animations,
                      bool notify_will_hide,
-                     bool restore_focus_to_contents);
+                     std::optional<bool> restore_focus_to_contents);
 
   bool NotifyEntryWillHide(SidePanel* side_panel,
                            SidePanelEntry* entry,

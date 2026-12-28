@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
@@ -25,6 +26,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_metrics.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui_base.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
@@ -50,6 +52,11 @@ namespace {
 bool IsSidePanelWidgetActive(const SidePanel* side_panel) {
   const views::Widget* widget = side_panel ? side_panel->GetWidget() : nullptr;
   return widget && widget->IsActive();
+}
+
+bool ShouldFocusOnShow(bool focus_on_show,
+                       std::optional<SidePanelOpenTrigger> open_trigger) {
+  return focus_on_show && open_trigger != SidePanelOpenTrigger::kTabChanged;
 }
 
 }  // namespace
@@ -194,6 +201,13 @@ void SidePanelCoordinator::Show(
     CHECK(side_panel);
     // If the side panel is in the process of closing, show it instead.
     if (side_panel->state() == SidePanel::State::kClosing) {
+      views::View* content_wrapper = side_panel->GetContentParentView();
+      // Track the content view before `Open()`, because `ShowFrom()` reparents
+      // it into `SidePanelAnimationContentView` during the transition.
+      views::ViewTracker content_tracker(
+          content_wrapper && !content_wrapper->children().empty()
+              ? content_wrapper->children().front()
+              : nullptr);
       pending_hide_reason_.reset();
       side_panel->Open(/*animated=*/!options.suppress_animations);
       // The zoom commands can target the side panel again.
@@ -203,6 +217,11 @@ void SidePanelCoordinator::Show(
           side_panel_toolbar_pinning_controller_->ShouldShowActiveInToolbar(
               entry));
       entry->OnEntryHideCancelled();
+      if (ShouldFocusOnShow(options.focus_on_show, open_trigger) &&
+          IsSidePanelShowing() && *current_key() == input &&
+          !side_panel->IsClosing() && content_tracker.view()) {
+        content_tracker.view()->RequestFocus();
+      }
     }
     return;
   }
@@ -237,20 +256,15 @@ void SidePanelCoordinator::Show(
 //   mechanism, this method is not called.
 void SidePanelCoordinator::Close(SidePanelEntryHideReason reason,
                                  bool suppress_animations) {
-  SidePanel* const side_panel = GetSidePanel();
-  views::FocusManager* focus_manager =
-      side_panel ? side_panel->GetFocusManager() : nullptr;
-  const bool restore_focus_to_contents =
-      IsSidePanelWidgetActive(side_panel) && focus_manager &&
-      side_panel->Contains(focus_manager->GetStoredFocusView());
   CloseInternal(reason, suppress_animations, /*notify_will_hide=*/true,
-                restore_focus_to_contents);
+                /*restore_focus_to_contents=*/std::nullopt);
 }
 
-void SidePanelCoordinator::CloseInternal(SidePanelEntryHideReason reason,
-                                         bool suppress_animations,
-                                         bool notify_will_hide,
-                                         bool restore_focus_to_contents) {
+void SidePanelCoordinator::CloseInternal(
+    SidePanelEntryHideReason reason,
+    bool suppress_animations,
+    bool notify_will_hide,
+    std::optional<bool> restore_focus_to_contents) {
   AssertReentrancyAllowed();
   SidePanel* const side_panel = GetSidePanel();
   if (!IsSidePanelShowing()) {
@@ -267,8 +281,16 @@ void SidePanelCoordinator::CloseInternal(SidePanelEntryHideReason reason,
 
   // If we are currently animating the side panel contents so it is parented to
   // the BrowserView, reparent it now so that the entry will be notified it is
-  // hidden.
+  // hidden and `Contains()` sees focus retained across the reparent.
   side_panel->ResetSidePanelAnimationContent();
+
+  bool should_restore_focus = restore_focus_to_contents.value_or(false);
+  if (!restore_focus_to_contents.has_value()) {
+    views::FocusManager* focus_manager = side_panel->GetFocusManager();
+    should_restore_focus =
+        IsSidePanelWidgetActive(side_panel) && focus_manager &&
+        side_panel->Contains(focus_manager->GetStoredFocusView());
+  }
 
   const UniqueKey closing_key = *current_key();
   auto* toolbar_button_provider = ToolbarButtonProvider::From(&*browser_);
@@ -290,7 +312,7 @@ void SidePanelCoordinator::CloseInternal(SidePanelEntryHideReason reason,
     zoom_helper_.UpdateZoomCommands();
   }
 
-  if (restore_focus_to_contents && IsSidePanelWidgetActive(side_panel) &&
+  if (should_restore_focus && IsSidePanelWidgetActive(side_panel) &&
       (!IsSidePanelShowing() || side_panel->IsClosing())) {
     tabs::TabInterface* active_tab = browser_->GetActiveTabInterface();
     if (active_tab && active_tab->GetContents()) {
@@ -418,7 +440,6 @@ void SidePanelCoordinator::PopulateSidePanel(
           previous_key->key, false);
     }
   }
-  const bool had_previous_entry = previous_entry != nullptr;
   entry->OnEntryShown();
   if (previous_entry) {
     previous_entry->OnEntryHidden(hide_reason);
@@ -427,7 +448,8 @@ void SidePanelCoordinator::PopulateSidePanel(
       side_panel->IsClosing()) {
     return;
   }
-  if (options.focus_on_show && !had_previous_entry && content_tracker.view()) {
+  if (ShouldFocusOnShow(options.focus_on_show, open_trigger) &&
+      content_tracker.view()) {
     content_tracker.view()->RequestFocus();
   }
 

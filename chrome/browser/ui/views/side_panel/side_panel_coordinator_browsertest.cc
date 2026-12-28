@@ -5,12 +5,14 @@
 #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
@@ -96,6 +98,7 @@
 #include "extensions/common/extension_builder.h"
 #include "extensions/test/test_extension_dir.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -103,6 +106,8 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/compositor/layer.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
@@ -3906,4 +3911,150 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   EXPECT_TRUE(observer.hide_cancelled());
   EXPECT_EQ(GetSidePanel()->state(), SidePanel::State::kOpen);
   EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(bookmarks_key));
+}
+
+namespace {
+
+bool RegisterFocusableTestEntry(SidePanelRegistry* registry,
+                                const SidePanelEntry::Key& key) {
+  return registry->Register(std::make_unique<SidePanelEntry>(
+      key, base::BindRepeating([](SidePanelEntryScope&) {
+        auto view = std::make_unique<views::View>();
+        view->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+        view->GetViewAccessibility().SetRole(ax::mojom::Role::kRegion);
+        view->GetViewAccessibility().SetName(u"Test side panel");
+        return SidePanelNativeView(std::move(view));
+      }),
+      /*default_content_width_callback=*/base::NullCallback()));
+}
+
+}  // namespace
+
+// Verifies crbug.com/593046030: opening an entry from a closed state via
+// `kTabChanged` does not steal focus from the active tab.
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
+                       ShowFromClosedWithTabChangedPreservesFocus) {
+  Init();
+  coordinator()->DisableAnimationsForTesting();
+
+  const SidePanelEntry::Key key(SidePanelEntry::Id::kAboutThisSite);
+  ASSERT_TRUE(RegisterFocusableTestEntry(global_registry(), key));
+
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+  views::FocusManager* const focus_manager = browser_view->GetFocusManager();
+  views::View* const contents_web_view =
+      browser_view->GetActiveContentsWebView();
+  contents_web_view->RequestFocus();
+  ASSERT_FALSE(coordinator()->IsSidePanelShowing());
+
+  coordinator()->Show(
+      key, SidePanelUI::ShowOptions(SidePanelOpenTrigger::kTabChanged));
+  ASSERT_TRUE(coordinator()->IsSidePanelEntryShowing(key));
+  EXPECT_EQ(focus_manager->GetStoredFocusView(), contents_web_view);
+}
+
+// Verifies crbug.com/593046030: replacing an open entry focuses the new entry
+// only for non-tab-change opens with `focus_on_show` enabled.
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
+                       ShowFocusesOnReplaceUnlessSuppressed) {
+  Init();
+  coordinator()->DisableAnimationsForTesting();
+
+  const SidePanelEntry::Key key(SidePanelEntry::Id::kAboutThisSite);
+  ASSERT_TRUE(RegisterFocusableTestEntry(global_registry(), key));
+
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+  views::FocusManager* const focus_manager = browser_view->GetFocusManager();
+  views::View* const contents_web_view =
+      browser_view->GetActiveContentsWebView();
+
+  // `focus_on_show = false` preserves focus on the active tab.
+  coordinator()->Show(SidePanelEntry::Id::kBookmarks,
+                      SidePanelOpenTrigger::kPinnedEntryToolbarButton,
+                      /*suppress_animations=*/true);
+  contents_web_view->RequestFocus();
+  SidePanelUI::ShowOptions no_focus(SidePanelOpenTrigger::kActorTask);
+  no_focus.focus_on_show = false;
+  coordinator()->Show(key, no_focus);
+  EXPECT_EQ(focus_manager->GetStoredFocusView(), contents_web_view);
+
+  // `kTabChanged` preserves focus on the active tab.
+  coordinator()->Show(SidePanelEntry::Id::kBookmarks,
+                      SidePanelOpenTrigger::kPinnedEntryToolbarButton,
+                      /*suppress_animations=*/true);
+  contents_web_view->RequestFocus();
+  coordinator()->Show(
+      key, SidePanelUI::ShowOptions(SidePanelOpenTrigger::kTabChanged));
+  EXPECT_EQ(focus_manager->GetStoredFocusView(), contents_web_view);
+
+  // Default `focus_on_show = true` with a non-tab-change trigger focuses the
+  // replacement entry.
+  coordinator()->Show(SidePanelEntry::Id::kBookmarks,
+                      SidePanelOpenTrigger::kPinnedEntryToolbarButton,
+                      /*suppress_animations=*/true);
+  contents_web_view->RequestFocus();
+  coordinator()->Show(key,
+                      SidePanelUI::ShowOptions(
+                          SidePanelOpenTrigger::kPinnedEntryToolbarButton));
+  EXPECT_TRUE(GetSidePanel()->Contains(focus_manager->GetStoredFocusView()));
+}
+
+// Verifies crbug.com/593046030: cancelling an animated close focuses the entry
+// (including across `ShowFrom()` reparenting) only for non-tab-change opens
+// with `focus_on_show` enabled.
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
+                       ShowFocusesOnCancelCloseAndShowFrom) {
+  const auto enable_rich_animation =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  Init();
+
+  const SidePanelEntry::Key key(SidePanelEntry::Id::kAboutThisSite);
+  ASSERT_TRUE(RegisterFocusableTestEntry(global_registry(), key));
+
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+  views::FocusManager* const focus_manager = browser_view->GetFocusManager();
+  views::View* const contents_web_view =
+      browser_view->GetActiveContentsWebView();
+
+  coordinator()->Show(key, SidePanelOpenTrigger::kPinnedEntryToolbarButton,
+                      /*suppress_animations=*/true);
+
+  // `focus_on_show = false` and `kTabChanged` preserve focus on the active tab.
+  SidePanelUI::ShowOptions no_focus(SidePanelOpenTrigger::kActorTask);
+  no_focus.focus_on_show = false;
+  contents_web_view->RequestFocus();
+  coordinator()->Close();
+  ASSERT_EQ(GetSidePanel()->state(), SidePanel::State::kClosing);
+  coordinator()->Show(key, no_focus);
+  EXPECT_EQ(focus_manager->GetStoredFocusView(), contents_web_view);
+
+  coordinator()->Close();
+  ASSERT_EQ(GetSidePanel()->state(), SidePanel::State::kClosing);
+  coordinator()->Show(
+      key, SidePanelUI::ShowOptions(SidePanelOpenTrigger::kTabChanged));
+  EXPECT_EQ(focus_manager->GetStoredFocusView(), contents_web_view);
+
+  // Default `focus_on_show = true` with a non-tab-change trigger focuses it.
+  coordinator()->Close();
+  ASSERT_EQ(GetSidePanel()->state(), SidePanel::State::kClosing);
+  coordinator()->Show(key,
+                      SidePanelUI::ShowOptions(
+                          SidePanelOpenTrigger::kPinnedEntryToolbarButton));
+  EXPECT_TRUE(GetSidePanel()->Contains(focus_manager->GetStoredFocusView()));
+
+  // Cancelling via `ShowFrom()` still focuses the tracked content view after
+  // `Open()` reparents it into `SidePanelAnimationContentView`.
+  views::View* content_parent = GetSidePanel()->GetContentParentView();
+  ASSERT_TRUE(content_parent && !content_parent->children().empty());
+  views::ViewTracker entry_view_tracker(content_parent->children().front());
+  contents_web_view->RequestFocus();
+  coordinator()->Close();
+  ASSERT_EQ(GetSidePanel()->state(), SidePanel::State::kClosing);
+  coordinator()->ShowFrom(key, gfx::Rect(0, 0, 100, 100));
+  ASSERT_NE(nullptr, entry_view_tracker.view());
+  EXPECT_EQ(focus_manager->GetStoredFocusView(), entry_view_tracker.view());
 }

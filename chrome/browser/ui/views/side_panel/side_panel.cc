@@ -71,12 +71,28 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_observer.h"
+#include "ui/views/view_tracker.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/agents/agent_prefs.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 namespace {
+
+// Reparents `child` within the same widget without letting
+// `FocusManager::ViewRemoved()` drop focus on `child` or its descendants.
+void ReparentRetainingFocus(views::View* new_parent, views::View* child) {
+  views::ViewTracker child_tracker(child);
+  const bool had_property =
+      child->GetProperty(views::kRetainsFocusWhenReparented);
+  if (!had_property) {
+    child->SetProperty(views::kRetainsFocusWhenReparented, true);
+  }
+  new_parent->AddChildView(child);
+  if (!had_property && child_tracker.view()) {
+    child_tracker.view()->ClearProperty(views::kRetainsFocusWhenReparented);
+  }
+}
 
 constexpr BrowserAnimationGroup kAnimationGroup =
     SidePanelAnimations::kSidePanel;
@@ -495,7 +511,8 @@ void SidePanel::OnAnimationProgressed(
         if (motion == SidePanelAnimations::kOpenWithContentTransition) {
           if (auto* anim_view = browser_view_->GetSidePanelAnimationContent()) {
             CHECK_EQ(anim_view->children().size(), 1u);
-            content_parent_view_->AddChildView(anim_view->children()[0]);
+            ReparentRetainingFocus(content_parent_view_,
+                                   anim_view->children()[0]);
             browser_view_->SetSidePanelAnimationContent(nullptr);
           }
           content_starting_bounds_.reset();
@@ -596,7 +613,7 @@ void SidePanel::ResetSidePanelAnimationContent() {
     CHECK(content_parent_view_->children().size() == 0);
     content_starting_bounds_.reset();
     CHECK_EQ(anim_view->children().size(), 1u);
-    content_parent_view_->AddChildView(anim_view->children()[0]);
+    ReparentRetainingFocus(content_parent_view_, anim_view->children()[0]);
     browser_view_->SetSidePanelAnimationContent(nullptr);
     auto* const controller =
         BrowserAnimationController::From(browser_view_->browser());
@@ -708,7 +725,7 @@ void SidePanel::UpdateVisibility(bool should_be_open, bool animate_transition) {
         views::View* const content = content_parent_view_->children()[0];
         auto* anim_view = browser_view_->SetSidePanelAnimationContent(
             std::make_unique<SidePanelAnimationContentView>());
-        anim_view->AddChildView(content);
+        ReparentRetainingFocus(anim_view, content);
         motion = SidePanelAnimations::kOpenWithContentTransition;
       } else if (state_ != State::kOpen) {
         motion = SidePanelAnimations::kOpen;

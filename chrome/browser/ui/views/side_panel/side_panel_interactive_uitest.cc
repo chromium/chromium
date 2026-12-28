@@ -6,14 +6,19 @@
 
 #include <memory>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -35,7 +40,9 @@
 #include "chrome/browser/ui/toolbar/bookmark_sub_menu_model.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/animations/side_panel_animations.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/side_panel/side_panel_animation_content_view.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_resize_area.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_zoom_helper.h"
@@ -76,7 +83,10 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/events/event.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_container.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_state.h"
@@ -1282,4 +1292,158 @@ IN_PROC_BROWSER_TEST_F(SidePanelInteractiveTest,
 
   registry->Deregister(key_a);
   registry->Deregister(key_b);
+}
+
+namespace {
+
+bool RegisterFocusableSidePanelEntry(SidePanelRegistry* registry,
+                                     const SidePanelEntry::Key& key,
+                                     views::ViewTracker* out_view_tracker) {
+  registry->Deregister(key);
+  return registry->Register(std::make_unique<SidePanelEntry>(
+      key,
+      base::BindRepeating(
+          [](views::ViewTracker* out, SidePanelEntryScope&) {
+            auto view = std::make_unique<views::View>();
+            view->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+            view->GetViewAccessibility().SetRole(ax::mojom::Role::kRegion);
+            view->GetViewAccessibility().SetName(u"Test side panel");
+            out->SetView(view.get());
+            return view;
+          },
+          base::Unretained(out_view_tracker)),
+      /*default_content_width_callback=*/base::NullCallback()));
+}
+
+}  // namespace
+
+// Verifies crbug.com/593046030: `ShowFrom()` preserves live focus across
+// reparenting into and out of `SidePanelAnimationContentView` (clearing
+// `kRetainsFocusWhenReparented` when initially unset), and closing
+// mid-transition restores focus to the active tab's WebContents.
+IN_PROC_BROWSER_TEST_F(SidePanelInteractiveTest,
+                       ShowFromRetainsFocusAcrossTransitionAndRestoresOnClose) {
+  const auto enable_rich_animation =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  ASSERT_TRUE(browser_view->IsActive());
+  views::FocusManager* focus_manager = browser_view->GetFocusManager();
+  views::View* contents_web_view = browser_view->GetActiveContentsWebView();
+  SidePanel* side_panel = browser_view->side_panel();
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  side_panel_ui->SetNoDelaysForTesting(true);
+
+  scoped_refptr<gfx::AnimationContainer> container =
+      base::MakeRefCounted<gfx::AnimationContainer>();
+  BrowserAnimationController::From(browser())->SetAnimationContainerForTesting(
+      SidePanelAnimations::kSidePanel, container.get());
+  gfx::AnimationContainerTestApi animation_api(container.get());
+
+  SidePanelRegistry* registry = SidePanelRegistry::From(browser());
+  const SidePanelEntry::Key key(SidePanelEntryId::kAboutThisSite);
+  views::ViewTracker entry_view_tracker;
+  ASSERT_TRUE(
+      RegisterFocusableSidePanelEntry(registry, key, &entry_view_tracker));
+
+  side_panel_ui->Show(key, SidePanelOpenTrigger::kPinnedEntryToolbarButton,
+                      /*suppress_animations=*/true);
+  ASSERT_NE(nullptr, entry_view_tracker.view());
+
+  // Cancel an animated close via `ShowFrom()` and verify live focus survives
+  // the return reparent from `SidePanelAnimationContentView` back into
+  // `SidePanel`.
+  contents_web_view->RequestFocus();
+  side_panel_ui->Close(SidePanelEntryHideReason::kSidePanelClosed,
+                       /*suppress_animations=*/false);
+  ASSERT_EQ(SidePanel::State::kClosing, side_panel->state());
+  side_panel_ui->ShowFrom(key, gfx::Rect(0, 0, 100, 100));
+  animation_api.IncrementTime(base::Milliseconds(150));
+  ASSERT_NE(nullptr, browser_view->GetSidePanelAnimationContent());
+  ASSERT_TRUE(side_panel->GetContentParentView()->children().empty());
+  EXPECT_EQ(entry_view_tracker.view(), focus_manager->GetFocusedView());
+  EXPECT_EQ(entry_view_tracker.view(), focus_manager->GetStoredFocusView());
+
+  animation_api.IncrementTime(base::Milliseconds(350));
+  ASSERT_EQ(nullptr, browser_view->GetSidePanelAnimationContent());
+  ASSERT_EQ(1u, side_panel->GetContentParentView()->children().size());
+  ASSERT_EQ(SidePanel::State::kOpen, side_panel->state());
+  EXPECT_EQ(entry_view_tracker.view(), focus_manager->GetFocusedView());
+  EXPECT_EQ(entry_view_tracker.view(), focus_manager->GetStoredFocusView());
+  EXPECT_FALSE(entry_view_tracker.view()->GetProperty(
+      views::kRetainsFocusWhenReparented));
+
+  // Closing mid-transition while the animating view holds focus restores focus
+  // to the active tab's WebContents.
+  contents_web_view->RequestFocus();
+  side_panel_ui->Close(SidePanelEntryHideReason::kSidePanelClosed,
+                       /*suppress_animations=*/false);
+  ASSERT_EQ(SidePanel::State::kClosing, side_panel->state());
+  side_panel_ui->ShowFrom(key, gfx::Rect(0, 0, 100, 100));
+  animation_api.IncrementTime(base::Milliseconds(150));
+  ASSERT_NE(nullptr, browser_view->GetSidePanelAnimationContent());
+  ASSERT_EQ(entry_view_tracker.view(), focus_manager->GetFocusedView());
+
+  side_panel_ui->Close(SidePanelEntryHideReason::kSidePanelClosed,
+                       /*suppress_animations=*/true);
+  EXPECT_EQ(nullptr, browser_view->GetSidePanelAnimationContent());
+  EXPECT_FALSE(side_panel_ui->IsSidePanelShowing());
+  EXPECT_EQ(contents_web_view, focus_manager->GetFocusedView());
+  EXPECT_EQ(contents_web_view, focus_manager->GetStoredFocusView());
+
+  registry->Deregister(key);
+}
+
+// Verifies crbug.com/593046030: `ShowFrom()` does not clear a pre-existing
+// `kRetainsFocusWhenReparented = true` property when reparenting the content
+// view into and out of `SidePanelAnimationContentView`.
+IN_PROC_BROWSER_TEST_F(SidePanelInteractiveTest,
+                       ShowFromPreservesExistingRetainsFocusProperty) {
+  const auto enable_rich_animation =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  ASSERT_TRUE(browser_view->IsActive());
+  views::FocusManager* focus_manager = browser_view->GetFocusManager();
+  SidePanel* side_panel = browser_view->side_panel();
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser());
+  side_panel_ui->SetNoDelaysForTesting(true);
+
+  scoped_refptr<gfx::AnimationContainer> container =
+      base::MakeRefCounted<gfx::AnimationContainer>();
+  BrowserAnimationController::From(browser())->SetAnimationContainerForTesting(
+      SidePanelAnimations::kSidePanel, container.get());
+  gfx::AnimationContainerTestApi animation_api(container.get());
+
+  SidePanelRegistry* registry = SidePanelRegistry::From(browser());
+  const SidePanelEntry::Key key(SidePanelEntryId::kAboutThisSite);
+  views::ViewTracker entry_view_tracker;
+  ASSERT_TRUE(
+      RegisterFocusableSidePanelEntry(registry, key, &entry_view_tracker));
+
+  side_panel_ui->Show(key, SidePanelOpenTrigger::kPinnedEntryToolbarButton,
+                      /*suppress_animations=*/true);
+  ASSERT_NE(nullptr, entry_view_tracker.view());
+  entry_view_tracker.view()->SetProperty(views::kRetainsFocusWhenReparented,
+                                         true);
+
+  side_panel_ui->Close(SidePanelEntryHideReason::kSidePanelClosed,
+                       /*suppress_animations=*/false);
+  ASSERT_EQ(SidePanel::State::kClosing, side_panel->state());
+  side_panel_ui->ShowFrom(key, gfx::Rect(0, 0, 100, 100));
+  animation_api.IncrementTime(base::Milliseconds(150));
+  ASSERT_NE(nullptr, browser_view->GetSidePanelAnimationContent());
+  EXPECT_TRUE(entry_view_tracker.view()->GetProperty(
+      views::kRetainsFocusWhenReparented));
+
+  animation_api.IncrementTime(base::Milliseconds(350));
+  ASSERT_EQ(nullptr, browser_view->GetSidePanelAnimationContent());
+  ASSERT_EQ(SidePanel::State::kOpen, side_panel->state());
+  EXPECT_EQ(entry_view_tracker.view(), focus_manager->GetFocusedView());
+  EXPECT_TRUE(entry_view_tracker.view()->GetProperty(
+      views::kRetainsFocusWhenReparented));
+
+  registry->Deregister(key);
 }

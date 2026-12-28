@@ -39,10 +39,12 @@ class SidePanelUI {
 
     SidePanelOpenTrigger open_trigger;
     bool suppress_animations = false;
-    // Whether to move keyboard focus into the side panel view when opening from
-    // a closed state. Set to false for automated opens that must not steal
-    // focus from the active tab or omnibox. Currently honored only by the Views
-    // `SidePanelCoordinator` (ignored on Android and WebUI browser).
+    // Whether to move keyboard focus into the side panel view on a
+    // non-tab-change open (when opening from a closed state, replacing another
+    // entry, or cancelling an in-progress close). Set to false for automated
+    // opens that must not steal focus from the active tab or omnibox. Currently
+    // honored only by the Views `SidePanelCoordinator` (ignored on Android and
+    // WebUI browser).
     bool focus_on_show = true;
   };
 
