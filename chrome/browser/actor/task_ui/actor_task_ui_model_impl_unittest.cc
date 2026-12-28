@@ -1508,5 +1508,23 @@ TEST_F(ActorTaskUiModelImplTest, PassiveUserRequestsKeepNullRequestId) {
             UserRequest::Kind::kActOnPage);
 }
 
+TEST_F(ActorTaskUiModelImplTest, AnswerUserRequestIgnoresPassivePrompt) {
+  ActorTask& task = CreateRunningTask();
+  const TaskUiId id = TaskViewOf(task.id()).id;
+  task.Interrupt(/*retain_user_control=*/false,
+                 ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ASSERT_TRUE(model().GetTask(id)->user_request.has_value());
+  EXPECT_TRUE(model().GetTask(id)->user_request->id.is_null());
+
+  // Passive `ActorTask` interrupts carry a null request ID, so
+  // `AnswerUserRequest()` ignores answers and leaves the task unchanged.
+  model().AnswerUserRequest(
+      id, ActorTaskUiModel::UserResponse{
+              .request_id = ActorTaskUiModel::UserRequestId::FromUnsafeValue(1),
+              .action = ActorTaskUiModel::UserResponse::Action::kConfirm});
+  RunPostedTasks();
+  EXPECT_EQ(model().GetTask(id)->lifecycle, Lifecycle::kNeedsUser);
+}
+
 }  // namespace
 }  // namespace actor

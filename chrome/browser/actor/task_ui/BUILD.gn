@@ -65,6 +65,7 @@ source_set("unit_tests") {
   sources = [
     "actor_task_client_ui_config_unittest.cc",
     "actor_task_ui_model_impl_unittest.cc",
+    "actor_task_ui_model_unittest.cc",
   ]
   deps = [
     ":impl",

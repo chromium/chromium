@@ -74,6 +74,7 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel,
   void TakeOver(TaskUiId id) override;
   void Resume(TaskUiId id) override;
   void FocusTab(TaskUiId id) override;
+  void AnswerUserRequest(TaskUiId id, UserResponse response) override;
 
  private:
   // Called by `ActorKeyedService` on every state change of every task,
@@ -112,6 +113,8 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel,
   // Selects `id`'s acting tab and raises its window without changing task
   // state.
   void RunFocusTab(TaskUiId id);
+  // Delivers a validated user response for `id` on a posted task.
+  void RunAnswerUserRequest(TaskUiId id, UserResponse response);
 
   // Per-task metrics state tracked alongside `tasks_`.
   struct TaskMetricsState {

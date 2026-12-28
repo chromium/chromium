@@ -17,6 +17,7 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
@@ -137,6 +138,22 @@ void FakeActorTaskUiModel::FocusTab(TaskUiId id) {
   ++control_counts_[id].focus_tab;
 }
 
+void FakeActorTaskUiModel::AnswerUserRequest(TaskUiId id,
+                                             UserResponse response) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  answered_user_requests_[id].push_back(response);
+  auto it = tasks_.find(id);
+  if (it == tasks_.end() || it->second.lifecycle != Lifecycle::kNeedsUser ||
+      !it->second.user_request.has_value() ||
+      !IsValidUserResponse(*it->second.user_request, response)) {
+    return;
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&FakeActorTaskUiModel::ApplyUserResponse,
+                     weak_factory_.GetWeakPtr(), id, std::move(response)));
+}
+
 ActorTaskUiModel::TaskUiId FakeActorTaskUiModel::AddTask(TaskView task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (task.id.is_null()) {
@@ -252,6 +269,14 @@ int FakeActorTaskUiModel::focus_tab_call_count(TaskUiId id) const {
   return it == control_counts_.end() ? 0 : it->second.focus_tab;
 }
 
+const std::vector<ActorTaskUiModel::UserResponse>&
+FakeActorTaskUiModel::answered_user_requests(TaskUiId id) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  static const base::NoDestructor<std::vector<UserResponse>> kEmpty;
+  auto it = answered_user_requests_.find(id);
+  return it == answered_user_requests_.end() ? *kEmpty : it->second;
+}
+
 void FakeActorTaskUiModel::ScheduleControl(TaskUiId id, Control control) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = tasks_.find(id);
@@ -293,22 +318,23 @@ void FakeActorTaskUiModel::ApplyControl(TaskUiId id, Control control) {
   NotifyTaskUpdated(view);
 }
 
-namespace {
-
-bool ShouldAutoAssignRequestId(ActorTaskUiModel::UserRequest::Kind kind) {
-  switch (kind) {
-    case ActorTaskUiModel::UserRequest::Kind::kConfirmation:
-    case ActorTaskUiModel::UserRequest::Kind::kSignIn:
-    case ActorTaskUiModel::UserRequest::Kind::kReply:
-      return true;
-    case ActorTaskUiModel::UserRequest::Kind::kActOnPage:
-    case ActorTaskUiModel::UserRequest::Kind::kOther:
-      return false;
+void FakeActorTaskUiModel::ApplyUserResponse(TaskUiId id,
+                                             UserResponse response) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  if (it == tasks_.end() || it->second.lifecycle != Lifecycle::kNeedsUser ||
+      !it->second.user_request.has_value() ||
+      !IsValidUserResponse(*it->second.user_request, response)) {
+    return;
   }
-  NOTREACHED();
+  // Transition back to `kRunning` for all valid actions (including `kDismiss`)
+  // to mirror a task resuming after receiving the user's decision.
+  TaskView& view = it->second;
+  view.lifecycle = Lifecycle::kRunning;
+  view.allowed_controls = DefaultControlsForLifecycle(view.lifecycle);
+  NormalizeView(view);
+  NotifyTaskUpdated(view);
 }
-
-}  // namespace
 
 void FakeActorTaskUiModel::NormalizeView(TaskView& view) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -316,7 +342,7 @@ void FakeActorTaskUiModel::NormalizeView(TaskView& view) {
     view.user_request.reset();
   } else if (view.user_request.has_value()) {
     if (view.user_request->id.is_null()) {
-      if (ShouldAutoAssignRequestId(view.user_request->kind)) {
+      if (IsAnswerableUserRequest(*view.user_request)) {
         view.user_request->id =
             UserRequestId::FromUnsafeValue(next_user_request_id_++);
       }

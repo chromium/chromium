@@ -292,6 +292,51 @@ TEST_F(FakeActorTaskUiModelTest,
   EXPECT_FALSE(observer.updated[0].user_request.has_value());
 }
 
+TEST_F(FakeActorTaskUiModelTest,
+       AnswerUserRequestRecordsCallsTransitionsAndDedupesDoubleSubmit) {
+  FakeActorTaskUiModel model;
+  TaskView view;
+  view.lifecycle = Lifecycle::kNeedsUser;
+  view.user_request = UserRequest{.kind = UserRequest::Kind::kReply,
+                                  .title = "Select address",
+                                  .message = "Which shipping address?",
+                                  .options = {"Home", "Work"}};
+  const TaskUiId id = model.AddTask(std::move(view));
+  const ActorTaskUiModel::UserRequestId request_id =
+      model.GetTask(id)->user_request->id;
+  ASSERT_FALSE(request_id.is_null());
+
+  // Invalid / stale answer is recorded for test inspection but does not
+  // transition the task.
+  model.AnswerUserRequest(
+      id, ActorTaskUiModel::UserResponse{
+              .request_id = ActorTaskUiModel::UserRequestId::FromUnsafeValue(
+                  request_id.value() + 1),
+              .action = ActorTaskUiModel::UserResponse::Action::kReply,
+              .selected_option_index = 0});
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kNeedsUser);
+  EXPECT_EQ(model.answered_user_requests(id).size(), 1u);
+
+  // Queuing a valid answer twice before posted tasks run transitions only once.
+  RecordingObserver observer;
+  base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
+      observation(&observer);
+  observation.Observe(&model);
+
+  const ActorTaskUiModel::UserResponse valid{
+      .request_id = request_id,
+      .action = ActorTaskUiModel::UserResponse::Action::kReply,
+      .selected_option_index = 1};
+  model.AnswerUserRequest(id, valid);
+  model.AnswerUserRequest(id, valid);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kRunning);
+  EXPECT_FALSE(model.GetTask(id)->user_request.has_value());
+  EXPECT_EQ(observer.updated.size(), 1u);
+  EXPECT_EQ(model.answered_user_requests(id).size(), 3u);
+}
+
 TEST_F(FakeActorTaskUiModelTest, ConflictingQueuedControlDoesNotOverrideStop) {
   FakeActorTaskUiModel model;
   RecordingObserver observer;
@@ -397,9 +442,11 @@ TEST_F(FakeActorTaskUiModelTest,
   EXPECT_EQ(model.GetTask(id)->user_request->id, first_id);
 
   // A subsequent prompt with a null ID gets a strictly greater ID.
-  model.SetUserRequest(
-      id, UserRequest{.kind = UserRequest::Kind::kReply, .message = "Second"},
-      {Control::kStop});
+  model.SetUserRequest(id,
+                       UserRequest{.kind = UserRequest::Kind::kReply,
+                                   .message = "Second",
+                                   .allows_free_text = true},
+                       {Control::kStop});
   ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
   const ActorTaskUiModel::UserRequestId second_id =
       model.GetTask(id)->user_request->id;
@@ -430,6 +477,14 @@ TEST_F(FakeActorTaskUiModelTest,
                        UserRequest{.kind = UserRequest::Kind::kActOnPage,
                                    .message = "Solve CAPTCHA on page"},
                        {Control::kStop, Control::kTakeOver});
+  ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
+  EXPECT_TRUE(model.GetTask(id)->user_request->id.is_null());
+
+  // Passive `kReply` (no options and no free text) also keeps a null ID.
+  model.SetUserRequest(id,
+                       UserRequest{.kind = UserRequest::Kind::kReply,
+                                   .message = "Answer in caller surface"},
+                       {Control::kStop});
   ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
   EXPECT_TRUE(model.GetTask(id)->user_request->id.is_null());
 }

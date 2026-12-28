@@ -494,5 +494,107 @@ TEST_F(FakeScriptedActorTaskUiModelTest, FocusTabDoesNotSuspendScriptPlayback) {
   EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kSucceeded);
 }
 
+TEST_F(FakeScriptedActorTaskUiModelTest,
+       AnswerUserRequestResumesScriptPlayback) {
+  TaskScript script;
+  script.initial_task.caller_id = "gemini";
+  script.initial_task.lifecycle = Lifecycle::kNeedsUser;
+  ActorTaskUiModel::UserRequest request;
+  request.kind = ActorTaskUiModel::UserRequest::Kind::kConfirmation;
+  request.message = "Confirm action?";
+  script.initial_task.user_request = std::move(request);
+  script.steps = {
+      Step::AppendWorklog("Confirmed and finished", base::Seconds(1)),
+      Step::Finish(Lifecycle::kSucceeded, "ok", base::Seconds(1)),
+  };
+
+  FakeScriptedActorTaskUiModel model;
+  model.StartScenario({std::move(script)});
+  ASSERT_EQ(model.GetTasks().size(), 1u);
+  const TaskUiId id = model.GetTasks()[0].id;
+  ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
+  const ActorTaskUiModel::UserRequestId request_id =
+      model.GetTask(id)->user_request->id;
+  ASSERT_FALSE(request_id.is_null());
+
+  model.AnswerUserRequest(
+      id, ActorTaskUiModel::UserResponse{
+              .request_id = request_id,
+              .action = ActorTaskUiModel::UserResponse::Action::kConfirm});
+
+  task_environment_.FastForwardBy(base::Seconds(5));
+  ASSERT_TRUE(model.GetTask(id).has_value());
+  EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kSucceeded);
+  ASSERT_EQ(model.GetTask(id)->worklog.size(), 1u);
+  EXPECT_EQ(model.GetTask(id)->worklog[0].text, "Confirmed and finished");
+}
+
+TEST_F(FakeScriptedActorTaskUiModelTest,
+       StartScenarioCancelsQueuedAnswerUserRequest) {
+  constexpr TaskUiId kExplicitId(77);
+  const ActorTaskUiModel::UserRequestId kRequestId =
+      ActorTaskUiModel::UserRequestId::FromUnsafeValue(9);
+  TaskScript first_script;
+  first_script.initial_task.id = kExplicitId;
+  first_script.initial_task.lifecycle = Lifecycle::kNeedsUser;
+  first_script.initial_task.user_request = ActorTaskUiModel::UserRequest{
+      .id = kRequestId,
+      .kind = ActorTaskUiModel::UserRequest::Kind::kConfirmation};
+
+  FakeScriptedActorTaskUiModel model;
+  model.StartScenario({std::move(first_script)});
+
+  model.AnswerUserRequest(
+      kExplicitId,
+      ActorTaskUiModel::UserResponse{
+          .request_id = kRequestId,
+          .action = ActorTaskUiModel::UserResponse::Action::kConfirm});
+
+  TaskScript second_script;
+  second_script.initial_task.id = kExplicitId;
+  second_script.initial_task.lifecycle = Lifecycle::kNeedsUser;
+  second_script.initial_task.user_request = ActorTaskUiModel::UserRequest{
+      .id = kRequestId,
+      .kind = ActorTaskUiModel::UserRequest::Kind::kConfirmation};
+  model.StartScenario({std::move(second_script)});
+
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(model.GetTask(kExplicitId).has_value());
+  EXPECT_EQ(model.GetTask(kExplicitId)->lifecycle, Lifecycle::kNeedsUser);
+}
+
+TEST_F(FakeScriptedActorTaskUiModelTest,
+       AnswerUserRequestIgnoresStaleOrInvalidResponse) {
+  TaskScript script;
+  script.initial_task.lifecycle = Lifecycle::kNeedsUser;
+  script.initial_task.user_request = ActorTaskUiModel::UserRequest{
+      .kind = ActorTaskUiModel::UserRequest::Kind::kConfirmation};
+  script.steps = {
+      Step::Finish(Lifecycle::kSucceeded, "ok", base::Seconds(1)),
+  };
+
+  FakeScriptedActorTaskUiModel model;
+  model.StartScenario({std::move(script)});
+  const TaskUiId id = model.GetTasks()[0].id;
+  const ActorTaskUiModel::UserRequestId request_id =
+      model.GetTask(id)->user_request->id;
+  ASSERT_FALSE(request_id.is_null());
+
+  // Stale ID and mismatched action both leave the script paused in kNeedsUser.
+  model.AnswerUserRequest(
+      id, ActorTaskUiModel::UserResponse{
+              .request_id = ActorTaskUiModel::UserRequestId::FromUnsafeValue(
+                  request_id.value() + 1),
+              .action = ActorTaskUiModel::UserResponse::Action::kConfirm});
+  model.AnswerUserRequest(
+      id, ActorTaskUiModel::UserResponse{
+              .request_id = request_id,
+              .action = ActorTaskUiModel::UserResponse::Action::kReply,
+              .reply_text = "invalid"});
+  task_environment_.FastForwardBy(base::Seconds(5));
+  ASSERT_TRUE(model.GetTask(id).has_value());
+  EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kNeedsUser);
+}
+
 }  // namespace
 }  // namespace actor

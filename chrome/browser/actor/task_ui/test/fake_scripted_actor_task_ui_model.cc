@@ -137,9 +137,12 @@ constexpr NamedScenario kNamedScenarios[] = {
              base::StrCat({"Working on step ", base::NumberToString(i)}),
              base::Milliseconds(800)));
        }
-       steps.push_back(Step::RequestUser(
+       Step reply_step = Step::RequestUser(
            UserRequest::Kind::kReply, "Which option would you like to choose?",
-           {Control::kStop, Control::kResume}, base::Seconds(1)));
+           {Control::kStop, Control::kResume}, base::Seconds(1));
+       reply_step.user_request->options = {"Option A", "Option B"};
+       reply_step.user_request->allows_free_text = true;
+       steps.push_back(std::move(reply_step));
        steps.push_back(
            Step::AppendWorklog("Applying your choice", base::Seconds(1)));
        steps.push_back(
@@ -458,6 +461,22 @@ void FakeScriptedActorTaskUiModel::FocusTab(TaskUiId id) {
   fake_.FocusTab(id);
 }
 
+void FakeScriptedActorTaskUiModel::AnswerUserRequest(TaskUiId id,
+                                                     UserResponse response) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::optional<TaskView> task = fake_.GetTask(id);
+  if (!task.has_value() || task->lifecycle != Lifecycle::kNeedsUser ||
+      !task->user_request.has_value() ||
+      !IsValidUserResponse(*task->user_request, response)) {
+    return;
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&FakeScriptedActorTaskUiModel::ApplyUserResponse,
+                     scenario_weak_factory_.GetWeakPtr(), id,
+                     std::move(response)));
+}
+
 void FakeScriptedActorTaskUiModel::BeginScenario(Scenario scenario) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::WeakPtr<FakeScriptedActorTaskUiModel> weak_self =
@@ -625,6 +644,37 @@ void FakeScriptedActorTaskUiModel::ApplyControl(TaskUiId id, Control control) {
   base::WeakPtr<FakeScriptedActorTaskUiModel> weak_self =
       scenario_weak_factory_.GetWeakPtr();
   fake_.SetLifecycle(id, next_lifecycle);
+  if (!weak_self) {
+    return;
+  }
+  if (should_schedule) {
+    ScheduleNextStep(id);
+  }
+}
+
+void FakeScriptedActorTaskUiModel::ApplyUserResponse(TaskUiId id,
+                                                     UserResponse response) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::optional<TaskView> task = fake_.GetTask(id);
+  if (!task.has_value() || task->lifecycle != Lifecycle::kNeedsUser ||
+      !task->user_request.has_value() ||
+      !IsValidUserResponse(*task->user_request, response)) {
+    return;
+  }
+
+  // Resume playback for all valid actions (including `kDismiss`) so scripted
+  // demos mirror a task continuing after receiving the user's decision.
+  auto script_it = scripts_.find(id);
+  bool should_schedule = false;
+  if (script_it != scripts_.end()) {
+    ++script_it->second.generation;
+    script_it->second.waiting_for_resume = false;
+    should_schedule = true;
+  }
+
+  base::WeakPtr<FakeScriptedActorTaskUiModel> weak_self =
+      scenario_weak_factory_.GetWeakPtr();
+  fake_.SetLifecycle(id, Lifecycle::kRunning);
   if (!weak_self) {
     return;
   }

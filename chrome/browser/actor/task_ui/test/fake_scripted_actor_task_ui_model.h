@@ -146,6 +146,7 @@ class FakeScriptedActorTaskUiModel : public ActorTaskUiModel {
   void TakeOver(TaskUiId id) override;
   void Resume(TaskUiId id) override;
   void FocusTab(TaskUiId id) override;
+  void AnswerUserRequest(TaskUiId id, UserResponse response) override;
 
  private:
   // Per-task playback state for an active `TaskScript`.
@@ -169,6 +170,7 @@ class FakeScriptedActorTaskUiModel : public ActorTaskUiModel {
   void RunNextStep(TaskUiId id, uint64_t generation);
   void ScheduleControl(TaskUiId id, Control control);
   void ApplyControl(TaskUiId id, Control control);
+  void ApplyUserResponse(TaskUiId id, UserResponse response);
 
   SEQUENCE_CHECKER(sequence_checker_);
 

@@ -351,6 +351,23 @@ void ActorTaskUiModelImpl::FocusTab(TaskUiId id) {
                                 weak_ptr_factory_.GetWeakPtr(), id));
 }
 
+void ActorTaskUiModelImpl::AnswerUserRequest(TaskUiId id,
+                                             UserResponse response) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  if (it == tasks_.end() || it->second.lifecycle != Lifecycle::kNeedsUser ||
+      !it->second.user_request.has_value() ||
+      !IsValidUserResponse(*it->second.user_request, response)) {
+    return;
+  }
+  // Posted so a surface can answer from an observer callback without
+  // re-entering model notifications.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&ActorTaskUiModelImpl::RunAnswerUserRequest,
+                     weak_ptr_factory_.GetWeakPtr(), id, std::move(response)));
+}
+
 void ActorTaskUiModelImpl::OnTaskStateChanged(ActorTask& task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!SupportsTaskType(task)) {
@@ -656,6 +673,19 @@ void ActorTaskUiModelImpl::RunFocusTab(TaskUiId id) {
     }
   }
   ActivateTab(actor_surface_handle);
+}
+
+void ActorTaskUiModelImpl::RunAnswerUserRequest(TaskUiId id,
+                                                UserResponse response) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(id);
+  if (it == tasks_.end() || it->second.lifecycle != Lifecycle::kNeedsUser ||
+      !it->second.user_request.has_value() ||
+      !IsValidUserResponse(*it->second.user_request, response)) {
+    return;
+  }
+  // TODO(crbug.com/600112279): Forward the validated response to the active
+  // local dialog / yield resolver once the dialog bridge lands.
 }
 
 }  // namespace actor

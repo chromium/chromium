@@ -60,6 +60,7 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
   void TakeOver(TaskUiId id) override;
   void Resume(TaskUiId id) override;
   void FocusTab(TaskUiId id) override;
+  void AnswerUserRequest(TaskUiId id, UserResponse response) override;
 
   // Manual test mutators. Each one updates state, clears `user_request` unless
   // `lifecycle == Lifecycle::kNeedsUser`, and notifies observers synchronously.
@@ -102,13 +103,15 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
                       Controls allowed_controls);
   void RemoveTask(TaskUiId id);
 
-  // Inspection helpers for tests. Call counts increment whenever the control
-  // method is invoked for `id`, even if `allowed_controls` did not allow it.
+  // Inspection helpers for tests. Call counts and `answered_user_requests()`
+  // record every invocation for `id`, even if the action was disallowed or
+  // failed validation.
   int stop_call_count(TaskUiId id) const;
   int pause_call_count(TaskUiId id) const;
   int take_over_call_count(TaskUiId id) const;
   int resume_call_count(TaskUiId id) const;
   int focus_tab_call_count(TaskUiId id) const;
+  const std::vector<UserResponse>& answered_user_requests(TaskUiId id) const;
 
  private:
   // Per-task invocation counts for control and navigation methods, kept for
@@ -123,6 +126,7 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
 
   void ScheduleControl(TaskUiId id, Control control);
   void ApplyControl(TaskUiId id, Control control);
+  void ApplyUserResponse(TaskUiId id, UserResponse response);
   // Clears `user_request` whenever `lifecycle != Lifecycle::kNeedsUser` to
   // match `ActorTaskUiModel::TaskView`'s invariant, and assigns a monotonic
   // non-null `UserRequest::id` for inline-answerable `kNeedsUser` requests
@@ -143,6 +147,8 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
   base::flat_set<TaskUiId> issued_ids_ GUARDED_BY_CONTEXT(sequence_checker_);
   std::map<TaskUiId, TaskView> tasks_ GUARDED_BY_CONTEXT(sequence_checker_);
   std::map<TaskUiId, ControlCounts> control_counts_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  std::map<TaskUiId, std::vector<UserResponse>> answered_user_requests_
       GUARDED_BY_CONTEXT(sequence_checker_);
   // Observers must stop observing before this model is destroyed, matching
   // `ActorTaskUiModelImpl`.

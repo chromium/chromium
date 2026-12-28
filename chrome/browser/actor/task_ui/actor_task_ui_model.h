@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_ACTOR_TASK_UI_ACTOR_TASK_UI_MODEL_H_
 #define CHROME_BROWSER_ACTOR_TASK_UI_ACTOR_TASK_UI_MODEL_H_
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -92,9 +94,10 @@ class ActorTaskUiModel {
   };
 
   // What the task needs from the user before it can continue: a confirmation,
-  // a sign-in, a reply, an action on the page, or something else. The
-  // task writes it, not the user. Responding to it is a separate action, added
-  // once the task protocol for it is agreed.
+  // a sign-in, a reply, an action on the page, or something else. The task
+  // writes it, not the user. When `id` is non-null, surfaces can respond
+  // through `AnswerUserRequest()`; when `id` is null, the prompt is passive
+  // (answered in another surface or directly on the page).
   struct UserRequest {
     enum class Kind {
       // Approve or reject an action before it runs.
@@ -138,6 +141,33 @@ class ActorTaskUiModel {
     bool allows_free_text = false;
 
     friend bool operator==(const UserRequest&, const UserRequest&) = default;
+  };
+
+  // A user's answer to an active `UserRequest`, sent from a surface via
+  // `AnswerUserRequest()`.
+  struct UserResponse {
+    enum class Action {
+      // Approve or accept a `kConfirmation` or `kSignIn` request.
+      kConfirm,
+      // Decline or dismiss a `kConfirmation`, `kSignIn`, or `kReply` request.
+      kDismiss,
+      // Submit a reply (either a selected option or free text) for a `kReply`
+      // request.
+      kReply,
+    };
+
+    // Must match `TaskView::user_request->id` for the response to apply.
+    UserRequestId request_id;
+    // Defaults to `kDismiss` so an uninitialized response fails safe rather
+    // than approving an action.
+    Action action = Action::kDismiss;
+    // Zero-based index into `UserRequest::options` when the user selected an
+    // option.
+    std::optional<uint32_t> selected_option_index;
+    // Free-text reply when `UserRequest::allows_free_text` is true.
+    std::optional<std::string> reply_text;
+
+    friend bool operator==(const UserResponse&, const UserResponse&) = default;
   };
 
   // A snapshot of one task. Surfaces render it as is; they don't keep it.
@@ -209,6 +239,27 @@ class ActorTaskUiModel {
     virtual void OnTaskRemoved(TaskUiId id) {}
   };
 
+  // Maximum UTF-8 byte length accepted for `UserResponse::reply_text`.
+  static constexpr size_t kMaxUserReplyTextBytes = 4096;
+
+  // Returns true iff `request` has a shape that surfaces can answer inline
+  // via `AnswerUserRequest()` (`kConfirmation`, `kSignIn`, or `kReply` with
+  // at least one option or `allows_free_text`). `kActOnPage`, `kOther`, and
+  // passive `kReply` prompts are answered outside inline controls.
+  static bool IsAnswerableUserRequest(const UserRequest& request);
+
+  // Returns true iff `response` is a well-formed answer to `request`:
+  // - `request.id` is non-null and equals `response.request_id`.
+  // - `kConfirmation` / `kSignIn`: accepts `kConfirm` (requiring a valid
+  //   `selected_option_index` iff `request.options` is non-empty, and never
+  //   `reply_text`) or `kDismiss` (no option or text).
+  // - `kReply`: accepts `kReply` (either a valid `selected_option_index` or
+  //   non-empty valid UTF-8 `reply_text` within `kMaxUserReplyTextBytes` when
+  //   `allows_free_text` is true, not both) or `kDismiss` (no option or text).
+  // - `kActOnPage` / `kOther`: not answerable via `AnswerUserRequest()`.
+  static bool IsValidUserResponse(const UserRequest& request,
+                                  const UserResponse& response);
+
   virtual ~ActorTaskUiModel() = default;
 
   // Running and finished tasks, most recently started first.
@@ -243,6 +294,13 @@ class ActorTaskUiModel {
   // surface, has no window available for promotion, or its tab is not in a
   // window's tab list.
   virtual void FocusTab(TaskUiId id) = 0;
+
+  // Submits the user's answer to the active `TaskView::user_request` for `id`.
+  // Does nothing when `id` is unknown, the task is not in `kNeedsUser`, there
+  // is no active `user_request`, or `IsValidUserResponse()` returns false. Any
+  // resulting state change arrives asynchronously through
+  // `Observer::OnTaskUpdated()`.
+  virtual void AnswerUserRequest(TaskUiId id, UserResponse response) = 0;
 };
 
 }  // namespace actor
