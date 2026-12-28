@@ -21,17 +21,25 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/process/process_info.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/test/file_path_reparse_point_win.h"
 #include "base/test/scoped_path_override.h"
 #include "base/test/test_reg_util_win.h"
+#include "base/threading/simple_thread.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
+#include "base/win/access_control_list.h"
 #include "base/win/registry.h"
 #include "base/win/scoped_handle.h"
+#include "base/win/security_descriptor.h"
+#include "base/win/sid.h"
 #include "chrome/installer/util/work_item.h"
 #include "remoting/host/installer/win/setup/file_util.h"
 #include "remoting/host/installer/win/setup/firewall_work_items.h"
@@ -69,6 +77,9 @@ class FakeServiceManager : public ServiceManager {
 
   bool InstallOrUpdateService(const base::FilePath& host_binary_path,
                               const base::FilePath& host_config_path) override {
+    if (on_install_callback_) {
+      on_install_callback_.Run();
+    }
     install_called_ = true;
     if (state_ == ServiceStateQueryResult::kNotInstalled) {
       state_ = ServiceStateQueryResult::kStopped;
@@ -131,6 +142,9 @@ class FakeServiceManager : public ServiceManager {
     set_auto_start_succeeds_ = succeeds;
   }
   void reset_set_auto_start_called() { set_auto_start_called_ = false; }
+  void set_on_install_callback(base::RepeatingClosure callback) {
+    on_install_callback_ = std::move(callback);
+  }
 
   bool install_called() const { return install_called_; }
   bool start_called() const { return start_called_; }
@@ -152,6 +166,7 @@ class FakeServiceManager : public ServiceManager {
   bool stop_called_ = false;
   bool uninstall_called_ = false;
   bool set_auto_start_called_ = false;
+  base::RepeatingClosure on_install_callback_;
 };
 
 struct FakeRegistryMigrationState {
@@ -307,6 +322,143 @@ class FakeFirewallManager : public FirewallManager {
   std::set<std::pair<std::wstring, std::wstring>> rules_;
 };
 
+class ClosureDelegate : public base::DelegateSimpleThread::Delegate {
+ public:
+  explicit ClosureDelegate(base::OnceClosure task) : task_(std::move(task)) {}
+  void Run() override { std::move(task_).Run(); }
+
+ private:
+  base::OnceClosure task_;
+};
+
+struct ScopedTestPrivateMutex {
+  HANDLE private_namespace = nullptr;
+  base::win::ScopedHandle mutex;
+
+  ScopedTestPrivateMutex() = default;
+  ScopedTestPrivateMutex(const ScopedTestPrivateMutex&) = delete;
+  ScopedTestPrivateMutex& operator=(const ScopedTestPrivateMutex&) = delete;
+  ScopedTestPrivateMutex(ScopedTestPrivateMutex&& other) noexcept
+      : private_namespace(std::exchange(other.private_namespace, nullptr)),
+        mutex(std::move(other.mutex)) {}
+  ~ScopedTestPrivateMutex() {
+    mutex.Close();
+    if (private_namespace) {
+      ::ClosePrivateNamespace(private_namespace, /*Flags=*/0);
+    }
+  }
+
+  bool is_valid() const { return mutex.is_valid(); }
+};
+
+ScopedTestPrivateMutex OpenOrCreateTestPrivateMutex(
+    const std::wstring& boundary_name,
+    bool create_if_missing) {
+  ScopedTestPrivateMutex result;
+  HANDLE boundary =
+      ::CreateBoundaryDescriptorW(boundary_name.c_str(), /*Flags=*/0);
+  if (!boundary) {
+    return result;
+  }
+  const base::win::Sid admin_sid(
+      base::win::WellKnownSid::kBuiltinAdministrators);
+  if (!::AddSIDToBoundaryDescriptor(&boundary, admin_sid.GetPSID())) {
+    ::DeleteBoundaryDescriptor(boundary);
+    return result;
+  }
+  const std::wstring alias = base::StrCat(
+      {L"TestCrdNs_",
+       base::ASCIIToWide(base::UnguessableToken::Create().ToString())});
+  if (create_if_missing) {
+    result.private_namespace =
+        ::CreatePrivateNamespaceW(nullptr, boundary, alias.c_str());
+    if (!result.private_namespace && ::GetLastError() == ERROR_ALREADY_EXISTS) {
+      result.private_namespace =
+          ::OpenPrivateNamespaceW(boundary, alias.c_str());
+    }
+  } else {
+    result.private_namespace = ::OpenPrivateNamespaceW(boundary, alias.c_str());
+  }
+  ::DeleteBoundaryDescriptor(boundary);
+  if (!result.private_namespace) {
+    return result;
+  }
+  const std::wstring mutex_path =
+      base::StrCat({alias, L"\\", kSetupMutexObjectName});
+  if (create_if_missing) {
+    result.mutex.Set(
+        ::CreateMutexW(nullptr, /*bInitialOwner=*/FALSE, mutex_path.c_str()));
+  } else {
+    result.mutex.Set(::OpenMutexW(SYNCHRONIZE | READ_CONTROL,
+                                  /*bInheritHandle=*/FALSE,
+                                  mutex_path.c_str()));
+  }
+  return result;
+}
+
+void RunOnBackgroundThread(base::OnceClosure task) {
+  ClosureDelegate delegate(std::move(task));
+  base::DelegateSimpleThread thread(&delegate, "SetupMutexTestWorker");
+  thread.Start();
+  thread.Join();
+}
+
+DWORD TryAcquireOnBackgroundThread(HANDLE mutex_handle) {
+  DWORD wait_result = WAIT_FAILED;
+  RunOnBackgroundThread(base::BindOnce(
+      [](HANDLE handle, DWORD* wait_out) {
+        *wait_out = ::WaitForSingleObject(handle, 0);
+        if (*wait_out == WAIT_OBJECT_0 || *wait_out == WAIT_ABANDONED) {
+          ::ReleaseMutex(handle);
+        }
+      },
+      mutex_handle, &wait_result));
+  return wait_result;
+}
+
+void ExpectAdminOnlyProtectedKernelDacl(HANDLE handle,
+                                        DWORD required_access = 0) {
+  std::optional<base::win::SecurityDescriptor> sd =
+      base::win::SecurityDescriptor::FromHandle(
+          handle, base::win::SecurityObjectType::kKernel,
+          DACL_SECURITY_INFORMATION);
+  ASSERT_TRUE(sd.has_value());
+  EXPECT_TRUE(sd->dacl_protected());
+  ASSERT_TRUE(sd->dacl().has_value());
+  ASSERT_FALSE(sd->dacl()->is_null());
+
+  PACL dacl = sd->dacl()->get();
+  ACL_SIZE_INFORMATION acl_info = {};
+  ASSERT_TRUE(::GetAclInformation(dacl, &acl_info, sizeof(acl_info),
+                                  AclSizeInformation));
+  ASSERT_EQ(acl_info.AceCount, 2u);
+
+  const base::win::Sid system_sid(base::win::WellKnownSid::kLocalSystem);
+  const base::win::Sid admins_sid(
+      base::win::WellKnownSid::kBuiltinAdministrators);
+  bool found_system = false;
+  bool found_admins = false;
+  for (DWORD i = 0; i < acl_info.AceCount; ++i) {
+    void* raw_ace = nullptr;
+    ASSERT_TRUE(::GetAce(dacl, i, &raw_ace));
+    const auto* header = static_cast<const ACE_HEADER*>(raw_ace);
+    ASSERT_EQ(header->AceType, ACCESS_ALLOWED_ACE_TYPE);
+    auto* allow = static_cast<ACCESS_ALLOWED_ACE*>(raw_ace);
+    PSID sid = reinterpret_cast<SID*>(&allow->SidStart);
+    if (system_sid.Equal(sid)) {
+      EXPECT_EQ(allow->Mask & required_access, required_access);
+      found_system = true;
+    } else if (admins_sid.Equal(sid)) {
+      EXPECT_EQ(allow->Mask & required_access, required_access);
+      found_admins = true;
+    } else {
+      ADD_FAILURE() << "Unexpected non-admin ACE on setup mutex object.";
+    }
+  }
+  EXPECT_TRUE(found_system);
+  EXPECT_TRUE(found_admins);
+}
+
 }  // namespace
 
 class SetupRunnerTest : public testing::Test {
@@ -332,6 +484,7 @@ class SetupRunnerTest : public testing::Test {
         CreateUniqueEventName(L"Local\\TestSetupRunnerSessionActive");
     config_.update_pending_event_name =
         CreateUniqueEventName(L"Local\\TestSetupRunnerUpdatePending");
+    config_.setup_mutex_name = CreateUniqueEventName(L"TestSetupRunnerMutex");
     config_.legacy_msi_delegate = &fake_legacy_msi_delegate_;
     config_.create_legacy_registry_migration_work_item = base::BindRepeating(
         [](FakeRegistryMigrationState* state) -> std::unique_ptr<WorkItem> {
@@ -886,6 +1039,159 @@ TEST_F(SetupRunnerTest, UninstallRemovesFilesAndService) {
             SetupExitCode::kSuccess);
   EXPECT_TRUE(fake_service_manager_.uninstall_called());
   EXPECT_FALSE(base::PathExists(config_.install_dir.Append(kHostBinaryName)));
+}
+
+TEST_F(SetupRunnerTest, ConcurrentInstanceReturnsAlreadyRunning) {
+  // Windows mutexes are re-entrant on the owning thread, so hold the private
+  // namespace mutex on a background thread while invoking RunSetupWithConfig
+  // on the test thread.
+  base::WaitableEvent mutex_acquired(
+      base::WaitableEvent::ResetPolicy::MANUAL,
+      base::WaitableEvent::InitialState::NOT_SIGNALED);
+  base::WaitableEvent release_mutex(
+      base::WaitableEvent::ResetPolicy::MANUAL,
+      base::WaitableEvent::InitialState::NOT_SIGNALED);
+  bool acquired_ok = false;
+
+  ClosureDelegate delegate(base::BindOnce(
+      [](std::wstring boundary_name, base::WaitableEvent* acquired,
+         base::WaitableEvent* release, bool* acquired_ok_out) {
+        base::ScopedClosureRunner signal_done(base::BindOnce(
+            &base::WaitableEvent::Signal, base::Unretained(acquired)));
+        ScopedTestPrivateMutex holder = OpenOrCreateTestPrivateMutex(
+            boundary_name, /*create_if_missing=*/true);
+        if (!holder.is_valid()) {
+          return;
+        }
+        DWORD wait = ::WaitForSingleObject(holder.mutex.get(), INFINITE);
+        if (wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED) {
+          return;
+        }
+        *acquired_ok_out = true;
+        signal_done.RunAndReset();
+        release->Wait();
+        ::ReleaseMutex(holder.mutex.get());
+      },
+      config_.setup_mutex_name, &mutex_acquired, &release_mutex, &acquired_ok));
+
+  base::DelegateSimpleThread thread(&delegate, "SetupMutexHolder");
+  thread.Start();
+  mutex_acquired.Wait();
+  base::ScopedClosureRunner join_holder(base::BindOnce(
+      [](base::WaitableEvent* release, base::DelegateSimpleThread* worker) {
+        release->Signal();
+        worker->Join();
+      },
+      &release_mutex, &thread));
+  ASSERT_TRUE(acquired_ok);
+
+  // Seed legacy MSI state to verify contended invocations fail before any
+  // migration, service, or filesystem side effects occur.
+  fake_legacy_msi_delegate_.set_related_products(
+      std::vector<std::wstring>{kLegacyProductCode});
+
+  EXPECT_EQ(RunInstall(), SetupExitCode::kAlreadyRunning);
+
+  base::CommandLine uninstall_cmd(base::CommandLine::NO_PROGRAM);
+  uninstall_cmd.AppendSwitch(kUninstallSwitch);
+  EXPECT_EQ(RunSetupWithConfig(uninstall_cmd, config_),
+            SetupExitCode::kAlreadyRunning);
+
+  EXPECT_TRUE(fake_legacy_msi_delegate_.uninstalled().empty());
+  EXPECT_FALSE(registry_migration_state_.do_called);
+  EXPECT_FALSE(fake_service_manager_.install_called());
+  EXPECT_FALSE(fake_service_manager_.uninstall_called());
+  EXPECT_FALSE(base::PathExists(config_.install_dir));
+
+  join_holder.RunAndReset();
+
+  // Once the other instance releases the mutex, setup proceeds normally.
+  fake_legacy_msi_delegate_.set_related_products(std::vector<std::wstring>{});
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+}
+
+TEST_F(SetupRunnerTest, MutexHeldDuringPipelineWithAdminOnlyDaclAndReleased) {
+  bool probed_mid_pipeline = false;
+  DWORD mid_pipeline_wait_result = WAIT_FAILED;
+  // Keep a non-owning reference alive after mid-pipeline so we can probe
+  // post-return mutex release from a separate thread.
+  std::optional<ScopedTestPrivateMutex> post_run_probe;
+
+  fake_service_manager_.set_on_install_callback(base::BindRepeating(
+      [](std::wstring boundary_name, bool* probed_out, DWORD* wait_out,
+         std::optional<ScopedTestPrivateMutex>* keep_alive_out) {
+        *probed_out = true;
+        RunOnBackgroundThread(base::BindOnce(
+            [](std::wstring name, DWORD* wait_result_out) {
+              ScopedTestPrivateMutex probe = OpenOrCreateTestPrivateMutex(
+                  name, /*create_if_missing=*/false);
+              ASSERT_TRUE(probe.is_valid());
+              ASSERT_NO_FATAL_FAILURE(
+                  ExpectAdminOnlyProtectedKernelDacl(probe.private_namespace));
+              ASSERT_NO_FATAL_FAILURE(ExpectAdminOnlyProtectedKernelDacl(
+                  probe.mutex.get(), MUTEX_ALL_ACCESS));
+              *wait_result_out = ::WaitForSingleObject(probe.mutex.get(), 0);
+              if (*wait_result_out == WAIT_OBJECT_0 ||
+                  *wait_result_out == WAIT_ABANDONED) {
+                ::ReleaseMutex(probe.mutex.get());
+              }
+            },
+            boundary_name, wait_out));
+        if (!keep_alive_out->has_value()) {
+          keep_alive_out->emplace(OpenOrCreateTestPrivateMutex(
+              boundary_name, /*create_if_missing=*/false));
+        }
+      },
+      config_.setup_mutex_name, &probed_mid_pipeline, &mid_pipeline_wait_result,
+      &post_run_probe));
+
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_TRUE(probed_mid_pipeline);
+  EXPECT_EQ(mid_pipeline_wait_result, static_cast<DWORD>(WAIT_TIMEOUT));
+  ASSERT_TRUE(post_run_probe.has_value());
+  ASSERT_TRUE(post_run_probe->is_valid());
+
+  // After `RunInstall()` returns, another thread must be able to acquire the
+  // mutex immediately (verifying `ReleaseMutex` ran).
+  EXPECT_EQ(TryAcquireOnBackgroundThread(post_run_probe->mutex.get()),
+            static_cast<DWORD>(WAIT_OBJECT_0));
+
+  // Verify mutex is also released on early-return failure paths.
+  fake_service_manager_.set_on_install_callback({});
+  fake_service_manager_.set_start_succeeds(false);
+  EXPECT_EQ(RunInstall(), SetupExitCode::kInstallFailed);
+
+  EXPECT_EQ(TryAcquireOnBackgroundThread(post_run_probe->mutex.get()),
+            static_cast<DWORD>(WAIT_OBJECT_0));
+}
+
+TEST_F(SetupRunnerTest, RecoversFromAbandonedSetupMutex) {
+  // Keep the private namespace and mutex handle alive in the test process while
+  // the owning thread exits without calling ReleaseMutex, putting the mutex
+  // into WAIT_ABANDONED.
+  ScopedTestPrivateMutex kept_alive = OpenOrCreateTestPrivateMutex(
+      config_.setup_mutex_name, /*create_if_missing=*/true);
+  ASSERT_TRUE(kept_alive.is_valid());
+
+  RunOnBackgroundThread(base::BindOnce(
+      [](std::wstring boundary_name) {
+        ScopedTestPrivateMutex abandoner = OpenOrCreateTestPrivateMutex(
+            boundary_name, /*create_if_missing=*/false);
+        ASSERT_TRUE(abandoner.is_valid());
+        ASSERT_EQ(::WaitForSingleObject(abandoner.mutex.get(), INFINITE),
+                  static_cast<DWORD>(WAIT_OBJECT_0));
+        // Intentionally exit without calling ReleaseMutex.
+      },
+      config_.setup_mutex_name));
+
+  EXPECT_EQ(RunInstall(), SetupExitCode::kSuccess);
+  EXPECT_EQ(TryAcquireOnBackgroundThread(kept_alive.mutex.get()),
+            static_cast<DWORD>(WAIT_OBJECT_0));
+}
+
+TEST_F(SetupRunnerTest, EmptyMutexNameReturnsMutexAcquisitionFailed) {
+  config_.setup_mutex_name.clear();
+  EXPECT_EQ(RunInstall(), SetupExitCode::kMutexAcquisitionFailed);
 }
 
 }  // namespace remoting::installer

@@ -43,6 +43,14 @@ inline constexpr wchar_t kProductName[] = L"Chromoting Host";
 inline constexpr wchar_t kManufacturer[] = L"The Chromium Authors";
 #endif
 
+// Admin-only Windows private-namespace boundary name and leaf mutex object name
+// protecting the single-instance setup mutex. Shared across branded and
+// unbranded builds because both manage the `chromoting` service and legacy MSI
+// UpgradeCode.
+inline constexpr wchar_t kSetupMutexName[] =
+    L"GoogleChromeRemoteDesktopHostSetup";
+inline constexpr wchar_t kSetupMutexObjectName[] = L"SetupMutex";
+
 // Registry key path under `HKLM\SOFTWARE\`, shared with
 // `//remoting/host/win:config_dir_security` (switches on `OFFICIAL_BUILD` to
 // match the host runtime readers and `chromoting.wxs`) so installer

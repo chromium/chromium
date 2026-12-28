@@ -13,6 +13,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "remoting/base/branding.h"
+#include "remoting/host/installer/win/setup/installer_constants.h"
 
 class WorkItem;
 
@@ -32,6 +33,8 @@ enum class SetupExitCode : int {
   kInstallFailed = 3,
   kUninstallFailed = 4,
   kLegacyMigrationFailed = 5,
+  kAlreadyRunning = 6,
+  kMutexAcquisitionFailed = 7,
 };
 
 // Optional path and event overrides for executing setup pipelines in tests.
@@ -54,6 +57,10 @@ struct SetupConfig {
   base::FilePath legacy_install_dir;
   std::wstring session_active_event_name = kHostSessionActiveEventName;
   std::wstring update_pending_event_name = kHostUpdatePendingEventName;
+  // Admin-only private-namespace boundary name protecting the single-instance
+  // setup mutex acquired for the duration of install/uninstall. Must be
+  // non-empty.
+  std::wstring setup_mutex_name = kSetupMutexName;
 
   // Delegate used to detect and remove the legacy WiX MSI before installing.
   // Must be non-null for `--install`; `RunSetup()` provides the production

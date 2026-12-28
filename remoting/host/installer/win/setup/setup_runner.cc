@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/base_paths.h"
@@ -20,7 +21,11 @@
 #include "base/strings/strcat.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "base/win/registry.h"
+#include "base/win/scoped_handle.h"
+#include "base/win/security_descriptor.h"
+#include "base/win/sid.h"
 #include "chrome/installer/util/work_item.h"
 #include "chrome/installer/util/work_item_list.h"
 #include "remoting/base/registry_util_win.h"
@@ -32,6 +37,7 @@
 #include "remoting/host/installer/win/setup/service_util.h"
 #include "remoting/host/installer/win/setup/service_work_items.h"
 #include "remoting/host/installer/win/setup/setup_work_items.h"
+#include "remoting/host/win/security_descriptor.h"
 
 namespace remoting::installer {
 
@@ -39,6 +45,183 @@ namespace {
 
 constexpr wchar_t kPendingAutoStartRestoreValueName[] =
     L"PendingAutoStartRestore";
+constexpr wchar_t kSetupMutexNamespaceAlias[] = L"CrdSetupNs";
+
+struct ScopedBoundaryDescriptor {
+  explicit ScopedBoundaryDescriptor(HANDLE handle) : handle(handle) {}
+  ScopedBoundaryDescriptor(const ScopedBoundaryDescriptor&) = delete;
+  ScopedBoundaryDescriptor& operator=(const ScopedBoundaryDescriptor&) = delete;
+  ~ScopedBoundaryDescriptor() {
+    if (handle) {
+      ::DeleteBoundaryDescriptor(handle);
+    }
+  }
+
+  HANDLE handle = nullptr;
+};
+
+struct ScopedPrivateNamespace {
+  ScopedPrivateNamespace() = default;
+  explicit ScopedPrivateNamespace(HANDLE handle) : handle(handle) {}
+  ScopedPrivateNamespace(const ScopedPrivateNamespace&) = delete;
+  ScopedPrivateNamespace& operator=(const ScopedPrivateNamespace&) = delete;
+  ScopedPrivateNamespace(ScopedPrivateNamespace&& other) noexcept
+      : handle(std::exchange(other.handle, nullptr)) {}
+  ScopedPrivateNamespace& operator=(ScopedPrivateNamespace&& other) noexcept {
+    if (this != &other) {
+      Reset();
+      handle = std::exchange(other.handle, nullptr);
+    }
+    return *this;
+  }
+  ~ScopedPrivateNamespace() { Reset(); }
+
+  void Reset() {
+    if (handle) {
+      ::ClosePrivateNamespace(handle, /*Flags=*/0);
+      handle = nullptr;
+    }
+  }
+
+  explicit operator bool() const { return handle != nullptr; }
+
+  HANDLE handle = nullptr;
+};
+
+// RAII guard for a single-instance Windows mutex hosted inside an admin-only
+// private namespace (`CreatePrivateNamespaceW` with a `BUILTIN\Administrators`
+// boundary SID) so non-admin local users cannot squat the mutex name to block
+// installs, updates, or uninstalls.
+class ScopedSetupMutex {
+ public:
+  ScopedSetupMutex(const ScopedSetupMutex&) = delete;
+  ScopedSetupMutex& operator=(const ScopedSetupMutex&) = delete;
+  ScopedSetupMutex(ScopedSetupMutex&& other) noexcept
+      : private_namespace_(std::move(other.private_namespace_)),
+        handle_(std::move(other.handle_)) {}
+  ScopedSetupMutex& operator=(ScopedSetupMutex&&) = delete;
+  ~ScopedSetupMutex() { Release(); }
+
+  static base::expected<ScopedSetupMutex, SetupExitCode> Acquire(
+      const std::wstring& boundary_name) {
+    if (boundary_name.empty()) {
+      LOG(ERROR) << "Setup mutex boundary name must not be empty.";
+      return base::unexpected(SetupExitCode::kMutexAcquisitionFailed);
+    }
+
+    std::optional<base::win::SecurityDescriptor> sd =
+        base::win::SecurityDescriptor::FromSddl(kAdminOnlyProtectedSddl);
+    if (!sd.has_value()) {
+      LOG(ERROR) << "Failed to parse setup mutex security descriptor.";
+      return base::unexpected(SetupExitCode::kMutexAcquisitionFailed);
+    }
+    std::optional<base::win::SecurityDescriptor::SelfRelative> relative_sd =
+        sd->ToSelfRelative();
+    if (!relative_sd.has_value()) {
+      LOG(ERROR) << "Failed to serialize setup mutex security descriptor.";
+      return base::unexpected(SetupExitCode::kMutexAcquisitionFailed);
+    }
+
+    SECURITY_ATTRIBUTES sa = {};
+    sa.nLength = sizeof(sa);
+    sa.lpSecurityDescriptor = relative_sd->get();
+    sa.bInheritHandle = FALSE;
+
+    ScopedBoundaryDescriptor boundary(
+        ::CreateBoundaryDescriptorW(boundary_name.c_str(), /*Flags=*/0));
+    if (!boundary.handle) {
+      PLOG(ERROR) << "Failed to create boundary descriptor " << boundary_name;
+      return base::unexpected(SetupExitCode::kMutexAcquisitionFailed);
+    }
+
+    const base::win::Sid admin_sid(
+        base::win::WellKnownSid::kBuiltinAdministrators);
+    if (!::AddSIDToBoundaryDescriptor(&boundary.handle, admin_sid.GetPSID())) {
+      PLOG(ERROR) << "Failed to add Administrators SID to boundary descriptor "
+                  << boundary_name;
+      return base::unexpected(SetupExitCode::kMutexAcquisitionFailed);
+    }
+
+    ScopedPrivateNamespace private_namespace;
+    for (int attempt = 0; attempt < 2; ++attempt) {
+      private_namespace = ScopedPrivateNamespace(::CreatePrivateNamespaceW(
+          &sa, boundary.handle, kSetupMutexNamespaceAlias));
+      if (private_namespace) {
+        break;
+      }
+      if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+        private_namespace = ScopedPrivateNamespace(::OpenPrivateNamespaceW(
+            boundary.handle, kSetupMutexNamespaceAlias));
+        if (private_namespace) {
+          break;
+        }
+        if (::GetLastError() == ERROR_FILE_NOT_FOUND) {
+          // The prior owner closed the namespace between Create and Open;
+          // retry once.
+          continue;
+        }
+      }
+      break;
+    }
+    if (!private_namespace) {
+      PLOG(ERROR) << "Failed to create or open private setup namespace "
+                  << boundary_name;
+      return base::unexpected(SetupExitCode::kMutexAcquisitionFailed);
+    }
+
+    const std::wstring mutex_path =
+        base::StrCat({kSetupMutexNamespaceAlias, L"\\", kSetupMutexObjectName});
+    base::win::ScopedHandle handle(
+        ::CreateMutexW(&sa, /*bInitialOwner=*/FALSE, mutex_path.c_str()));
+    if (!handle.is_valid()) {
+      PLOG(ERROR) << "Failed to create or open setup mutex in namespace "
+                  << boundary_name;
+      return base::unexpected(SetupExitCode::kMutexAcquisitionFailed);
+    }
+
+    const DWORD wait_result =
+        ::WaitForSingleObject(handle.get(), /*dwMilliseconds=*/0);
+    if (wait_result == WAIT_ABANDONED) {
+      LOG(WARNING) << "Acquired abandoned setup mutex in namespace "
+                   << boundary_name
+                   << "; a previous setup process may have exited abruptly.";
+    } else if (wait_result != WAIT_OBJECT_0) {
+      const SetupExitCode exit_code =
+          wait_result == WAIT_TIMEOUT ? SetupExitCode::kAlreadyRunning
+                                      : SetupExitCode::kMutexAcquisitionFailed;
+      if (wait_result == WAIT_TIMEOUT) {
+        LOG(WARNING) << "Another setup instance already holds mutex in "
+                        "namespace "
+                     << boundary_name;
+      } else {
+        PLOG(ERROR) << "WaitForSingleObject failed for setup mutex in "
+                       "namespace "
+                    << boundary_name;
+      }
+      handle.Close();
+      return base::unexpected(exit_code);
+    }
+
+    return ScopedSetupMutex(std::move(private_namespace), std::move(handle));
+  }
+
+ private:
+  ScopedSetupMutex(ScopedPrivateNamespace private_namespace,
+                   base::win::ScopedHandle handle)
+      : private_namespace_(std::move(private_namespace)),
+        handle_(std::move(handle)) {}
+
+  void Release() {
+    if (handle_.is_valid()) {
+      ::ReleaseMutex(handle_.get());
+      handle_.Close();
+    }
+    private_namespace_.Reset();
+  }
+
+  ScopedPrivateNamespace private_namespace_;
+  base::win::ScopedHandle handle_;
+};
 
 enum class LegacyMigrationResult {
   kNotNeeded,
@@ -277,6 +460,12 @@ SetupExitCode RunSetupWithConfig(const base::CommandLine& command_line,
   if (has_install && has_uninstall) {
     LOG(ERROR) << "Cannot combine --install with --uninstall.";
     return SetupExitCode::kInvalidArguments;
+  }
+
+  base::expected<ScopedSetupMutex, SetupExitCode> setup_mutex =
+      ScopedSetupMutex::Acquire(config.setup_mutex_name);
+  if (!setup_mutex.has_value()) {
+    return setup_mutex.error();
   }
 
   base::FilePath install_dir =
