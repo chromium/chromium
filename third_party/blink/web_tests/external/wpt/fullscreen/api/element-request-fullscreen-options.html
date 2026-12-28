@@ -18,8 +18,10 @@
             }
         });
 
+        let navigationUIGetterInvoked = false;
         const invalidDict = {
             get navigationUI() {
+                navigationUIGetterInvoked = true;
                 return "invalid-value";
             },
         };
@@ -28,6 +30,8 @@
             TypeError,
             document.body.requestFullscreen(invalidDict)
         );
+        assert_true(navigationUIGetterInvoked,
+            "navigationUI getter is invoked on requestFullscreen");
         await promise_rejects_js(
             t,
             TypeError,
