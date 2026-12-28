@@ -106,6 +106,7 @@ class MEDIA_EXPORT AudioFileReader {
   bool OpenDecoder();
   bool ReadPacket(AVPacket* output_packet);
   bool DecodePacket(const ScopedAVPacket& packet);
+  base::TimeDelta ComputePacketTimestamp(const AVPacket& packet);
   void FinalizeDecodedBuffer(scoped_refptr<AudioBuffer> buffer,
                              bool is_final_output);
   void MaybeTrimAacFinalBuffer(AudioBuffer* buffer);
@@ -132,6 +133,7 @@ class MEDIA_EXPORT AudioFileReader {
   // Last timestamp starts at a valid value of zero.
   base::TimeDelta last_packet_timestamp_;
   base::TimeDelta last_packet_duration_ = kNoTimestamp;
+  base::TimeDelta timestamp_offset_;
 
   // Used in `OnOutput` to report errors that should cause the entire Read() to
   // to stop.

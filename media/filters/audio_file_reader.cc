@@ -440,13 +440,7 @@ bool AudioFileReader::ReadPacket(AVPacket* output_packet) {
 bool AudioFileReader::DecodePacket(const ScopedAVPacket& packet) {
   auto buffer = DecoderBuffer::CopyFrom(AVPacketData(*packet));
 
-  base::TimeDelta stream_timestamp =
-      ConvertStreamTimestamp(stream()->time_base, packet->pts);
-  if (stream_timestamp == kNoTimestamp ||
-      stream_timestamp == kInfiniteDuration) {
-    stream_timestamp = last_packet_timestamp_;
-  }
-  buffer->set_timestamp(stream_timestamp);
+  buffer->set_timestamp(ComputePacketTimestamp(*packet));
 
   // Malformed files can make FFmpeg report packet durations that overflow to
   // kInfiniteDuration (or are negative). Treat those as zero, which is how
@@ -485,6 +479,31 @@ bool AudioFileReader::DecodePacket(const ScopedAVPacket& packet) {
                         DecoderStatus status) { decode_status = status; },
                      std::ref(decode_status)));
   return decode_status->is_ok();
+}
+
+base::TimeDelta AudioFileReader::ComputePacketTimestamp(
+    const AVPacket& packet) {
+  base::TimeDelta stream_timestamp =
+      ConvertStreamTimestamp(stream()->time_base, packet.pts);
+  if (stream_timestamp == kNoTimestamp ||
+      stream_timestamp == kInfiniteDuration) {
+    return last_packet_timestamp_;
+  }
+
+  const bool is_first_packet = last_packet_duration_ == kNoTimestamp;
+  const bool is_webm =
+      glue_->container() == container_names::MediaContainerName::kContainerWEBM;
+  if (is_first_packet && is_webm && config_->codec_delay() > 0 &&
+      stream_timestamp.is_negative()) {
+    timestamp_offset_ = stream_timestamp;
+  }
+
+  stream_timestamp -= timestamp_offset_;
+  if (stream_timestamp == kInfiniteDuration) {
+    return last_packet_timestamp_;
+  }
+
+  return stream_timestamp;
 }
 
 bool AudioFileReader::IsMp3File() {

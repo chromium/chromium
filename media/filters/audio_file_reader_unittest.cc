@@ -344,6 +344,12 @@ TEST_F(AudioFileReaderTest, OpusTrimmingTestWebm) {
           48000, base::Microseconds(12720001), 610561, 545026);
 }
 
+TEST_F(AudioFileReaderTest, OpusSmallCodecDelayWebm) {
+  // Hash should match PipelineIntegrationTest::kOpusSmallCodecDelayHash_1
+  RunTest("bear-opus.webm", "-0.47,-0.09,1.28,1.07,1.55,-0.22,", 2, 48000,
+          base::Microseconds(2741001), 131569, 131200);
+}
+
 TEST_F(AudioFileReaderTest, OpusDecodeTest) {
   RunTest("opus-test.opus", "0.67,-0.92,4.13,1.95,4.16,-1.02,", 2, 48000,
           base::Microseconds(1016480), 48792, 48479);
