@@ -63,6 +63,7 @@ import org.chromium.ui.test.util.multidisplay.SimulatedDisplayRule;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Tests {@link SimulatedDisplayRule} setup and teardown by applying it by hand, with a method
@@ -95,6 +96,9 @@ public class SimulatedDisplayRuleScopeTest {
     private static final long WINDOW_TIMEOUT_MS = 15000;
 
     private static final long CHECK_INTERVAL_MS = 50;
+
+    private static final String GET_ACTIVE_DESK_COMMAND = "wm shell desktopmode getActiveDeskId 0";
+    private static final String GET_DESKS_COMMAND = "wm shell desktopmode getDeskIds 0";
 
     /** Output of WM Shell on an image without the desk commands. */
     private static final String INVALID_DESK_COMMAND_OUTPUT = "Invalid command: getDeskIds";
@@ -309,6 +313,57 @@ public class SimulatedDisplayRuleScopeTest {
             apply(new SimulatedDisplayRule(), METHOD_SCOPE, () -> {});
             waitForOverlayDisplayCount(0);
         }
+    }
+
+    @Test
+    @MediumTest
+    public void testTransientEmptyActiveDeskIdRetriesAndSucceeds() throws Throwable {
+        AtomicInteger reads = new AtomicInteger();
+        SimulatedDisplayRule rule =
+                SimulatedDisplayRule.createForTesting(
+                        command -> {
+                            // WM Shell prints nothing while SystemUI restarts.
+                            if (command.equals(GET_ACTIVE_DESK_COMMAND)
+                                    && reads.getAndIncrement() < 2) {
+                                return "";
+                            }
+                            return shell(command);
+                        });
+        AtomicBoolean bodyRan = new AtomicBoolean();
+
+        apply(rule, METHOD_SCOPE, () -> bodyRan.set(true));
+
+        assertTrue("The body should run", bodyRan.get());
+        assertTrue("The rule should have retried", reads.get() > 2);
+    }
+
+    @Test
+    @MediumTest
+    public void testDesksRestoredLateAreNotRemoved() throws Throwable {
+        List<Integer> baselineDesks = getDeskIds(Display.DEFAULT_DISPLAY);
+        AtomicInteger listReads = new AtomicInteger();
+        SimulatedDisplayRule rule =
+                SimulatedDisplayRule.createForTesting(
+                        command -> {
+                            // After a restart, WM Shell answers before it has restored the desks.
+                            if (command.equals(GET_DESKS_COMMAND)
+                                    && listReads.getAndIncrement() < 3) {
+                                return "";
+                            }
+                            if (command.equals(GET_ACTIVE_DESK_COMMAND) && listReads.get() < 3) {
+                                return "-1";
+                            }
+                            return shell(command);
+                        });
+        AtomicBoolean bodyRan = new AtomicBoolean();
+
+        apply(rule, METHOD_SCOPE, () -> bodyRan.set(true));
+
+        assertTrue("The body should run", bodyRan.get());
+        assertEquals(
+                "The default display's own desks should not be removed",
+                baselineDesks,
+                getDeskIds(Display.DEFAULT_DISPLAY));
     }
 
     private static void apply(SimulatedDisplayRule rule, Description scope, ThrowingRunnable body)

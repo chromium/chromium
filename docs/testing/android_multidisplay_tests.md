@@ -186,6 +186,11 @@ helper waits for the result it needs with `CriteriaHelper`; nothing sleeps for
 a fixed time. The device must be awake and unlocked when the tests start: the
 OS keeps a new display off while the device is asleep.
 
+The rule also works around these WM Shell problems:
+
+* While SystemUI restarts, WM Shell's commands print nothing. The rule retries
+  them, in setup and teardown, until WM Shell is up again.
+
 ### Desks left by a removed display
 
 When a display that still has a window is removed, the OS moves its desk to the
