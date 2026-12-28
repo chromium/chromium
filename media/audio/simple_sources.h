@@ -61,7 +61,7 @@ class MEDIA_EXPORT SineWaveAudioSource
     base::AutoLock auto_lock(lock_);
     return pos_samples_;
   }
-  int errors() { return errors_; }
+  int errors() const { return errors_; }
 
  protected:
   const int channels_;

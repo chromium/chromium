@@ -69,10 +69,10 @@ class PannerHandler final : public AudioHandler {
   double ConeOuterAngle() const { return cone_effect_.OuterAngle(); }
   double ConeOuterGain() const { return cone_effect_.OuterGain(); }
   V8DistanceModelType::Enum DistanceModel() const;
-  double MaxDistance() { return distance_effect_.MaxDistance(); }
+  double MaxDistance() const { return distance_effect_.MaxDistance(); }
   V8PanningModelType::Enum PanningModel() const;
-  double RefDistance() { return distance_effect_.RefDistance(); }
-  double RolloffFactor() { return distance_effect_.RolloffFactor(); }
+  double RefDistance() const { return distance_effect_.RefDistance(); }
+  double RolloffFactor() const { return distance_effect_.RolloffFactor(); }
 
   void SetConeInnerAngle(double angles_in_degrees);
   void SetConeOuterAngle(double angles_in_degrees);
@@ -111,7 +111,7 @@ class PannerHandler final : public AudioHandler {
   // Returns a combined gain attenuation for distance and sound cone.
   float CalculateDistanceConeGain(const gfx::Point3F& position,
                                   const gfx::Vector3dF& orientation,
-                                  const gfx::Point3F& listener_position);
+                                  const gfx::Point3F& listener_position) const;
 
   // Returns a combined gain attenuation for distance and sound cone in k-rate.
   float DistanceConeGain();

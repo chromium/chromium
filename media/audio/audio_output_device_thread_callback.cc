@@ -126,7 +126,7 @@ void AudioOutputDeviceThreadCallback::OnSocketError() {
   render_callback_->OnRenderError();
 }
 
-bool AudioOutputDeviceThreadCallback::CurrentThreadIsAudioDeviceThread() {
+bool AudioOutputDeviceThreadCallback::CurrentThreadIsAudioDeviceThread() const {
   return thread_checker_.CalledOnValidThread();
 }
 

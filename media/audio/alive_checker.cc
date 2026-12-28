@@ -95,7 +95,7 @@ void AliveChecker::Start() {
   DCHECK(check_alive_timer_->IsRunning());
 }
 
-bool AliveChecker::DetectedDead() {
+bool AliveChecker::DetectedDead() const {
   DCHECK(task_runner_->RunsTasksInCurrentSequence());
   return detected_dead_;
 }

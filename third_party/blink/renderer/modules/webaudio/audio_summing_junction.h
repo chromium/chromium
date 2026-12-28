@@ -54,7 +54,9 @@ class AudioSummingJunction {
   unsigned NumberOfRenderingConnections() const {
     return rendering_outputs_.size();
   }
-  AudioNodeOutput* RenderingOutput(unsigned i) { return rendering_outputs_[i]; }
+  AudioNodeOutput* RenderingOutput(unsigned i) const {
+    return rendering_outputs_[i];
+  }
   bool IsConnected() const { return NumberOfRenderingConnections() > 0; }
 
   virtual void DidUpdate() = 0;

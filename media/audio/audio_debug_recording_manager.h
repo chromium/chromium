@@ -100,7 +100,7 @@ class MEDIA_EXPORT AudioDebugRecordingManager {
   // Unregisters a source.
   void UnregisterDebugRecordingSource(uint32_t id);
 
-  bool IsDebugRecordingEnabled();
+  bool IsDebugRecordingEnabled() const;
 
   // Recorders, one per source.
   DebugRecordingHelperMap debug_recording_helpers_

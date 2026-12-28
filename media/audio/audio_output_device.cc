@@ -452,7 +452,7 @@ void AudioOutputDevice::OnIPCClosed() {
   OnAuthSignal();
 }
 
-OutputDeviceInfo AudioOutputDevice::GetOutputDeviceInfo_Signaled() {
+OutputDeviceInfo AudioOutputDevice::GetOutputDeviceInfo_Signaled() const {
   DCHECK(did_receive_auth_.IsSignaled());
   OutputDeviceInfo info(AudioDeviceDescription::UseSessionIdToSelectDevice(
                             session_id_, device_id_)

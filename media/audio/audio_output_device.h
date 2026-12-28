@@ -130,7 +130,7 @@ class MEDIA_EXPORT AudioOutputDevice : public AudioRendererSink,
                        bool play_automatically) override;
   void OnIPCClosed() override;
 
-  AudioOutputIPC* GetIpcForTesting() { return ipc_.get(); }
+  AudioOutputIPC* GetIpcForTesting() const { return ipc_.get(); }
 
  private:
   // Required by ref_counted.h to avoid any code deleting the object
@@ -173,7 +173,7 @@ class MEDIA_EXPORT AudioOutputDevice : public AudioRendererSink,
 
   void NotifyRenderCallbackOfError();
 
-  OutputDeviceInfo GetOutputDeviceInfo_Signaled();
+  OutputDeviceInfo GetOutputDeviceInfo_Signaled() const;
   void OnAuthSignal();
 
   const scoped_refptr<base::SingleThreadTaskRunner> io_task_runner_;

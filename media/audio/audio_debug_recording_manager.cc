@@ -88,7 +88,7 @@ AudioDebugRecordingManager::CreateAudioDebugRecordingHelper(
       params, std::move(on_destruction_closure));
 }
 
-bool AudioDebugRecordingManager::IsDebugRecordingEnabled() {
+bool AudioDebugRecordingManager::IsDebugRecordingEnabled() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return !create_file_callback_.is_null();
 }

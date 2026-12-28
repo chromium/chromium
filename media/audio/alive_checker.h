@@ -77,7 +77,7 @@ class MEDIA_EXPORT AliveChecker {
   void Start();
 
   // Returns whether dead was detected.
-  bool DetectedDead();
+  bool DetectedDead() const;
 
   // Called regularly by the client to inform that it's alive. Can be called on
   // any thread.

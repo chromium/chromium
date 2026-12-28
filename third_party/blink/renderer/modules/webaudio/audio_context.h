@@ -105,7 +105,7 @@ class MODULES_EXPORT AudioContext final
     // Detaches the resolver without resolving or rejecting.
     void Detach();
 
-    ScriptPromise<IDLUndefined> GetPromise();
+    ScriptPromise<IDLUndefined> GetPromise() const;
 
    private:
     // Will decide whether to resolve or reject the promise based on `status`.
@@ -269,7 +269,7 @@ class MODULES_EXPORT AudioContext final
 
   // A helper function to validate the given sink descriptor. See:
   // webaudio.github.io/web-audio-api/#validating-sink-identifier
-  bool IsValidSinkDescriptor(const WebAudioSinkDescriptor&);
+  bool IsValidSinkDescriptor(const WebAudioSinkDescriptor&) const;
 
   void OnRenderError();
 
@@ -281,7 +281,7 @@ class MODULES_EXPORT AudioContext final
   // Get the number of pending device list updates, to allow waiting until the
   // device list is refrehsed before using it.  A value of 0 means no updates
   // are pending.
-  int PendingDeviceListUpdates();
+  int PendingDeviceListUpdates() const;
 
   void StartContextInterruption();
   void EndContextInterruption();
@@ -460,7 +460,8 @@ class MODULES_EXPORT AudioContext final
       VALID_CONTEXT_REQUIRED(main_thread_sequence_checker_);
 
   // https://chromium.googlesource.com/chromium/src/+/refs/heads/main/docs/media/capture/README.md#logs
-  void SendLogMessage(const char* const function_name, const String& message);
+  void SendLogMessage(const char* const function_name,
+                      const String& message) const;
 
   LocalFrame* GetLocalFrame() const;
 

@@ -45,7 +45,7 @@ class MEDIA_EXPORT AudioOutputDeviceThreadCallback
 
   // Returns whether the current thread is the audio device thread or not.
   // Will always return true if DCHECKs are not enabled.
-  bool CurrentThreadIsAudioDeviceThread();
+  bool CurrentThreadIsAudioDeviceThread() const;
 
   // Sets |first_play_start_time_| to the current time unless it's already set,
   // in which case it's a no-op. The first call to this method MUST have

@@ -649,7 +649,7 @@ void PannerHandler::SetOrientation(float x,
 float PannerHandler::CalculateDistanceConeGain(
     const gfx::Point3F& position,
     const gfx::Vector3dF& orientation,
-    const gfx::Point3F& listener_position) {
+    const gfx::Point3F& listener_position) const {
   double listener_distance = (position - listener_position).Length();
   double distance_gain = distance_effect_.Gain(listener_distance);
   double cone_gain =

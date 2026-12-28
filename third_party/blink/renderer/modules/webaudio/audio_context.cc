@@ -342,7 +342,8 @@ void AudioContext::SetSinkIdResolver::Detach() {
   }
 }
 
-ScriptPromise<IDLUndefined> AudioContext::SetSinkIdResolver::GetPromise() {
+ScriptPromise<IDLUndefined> AudioContext::SetSinkIdResolver::GetPromise()
+    const {
   DCHECK(IsMainThread());
   DCHECK(resolver_);
   return resolver_->Promise();
@@ -2349,7 +2350,7 @@ void AudioContext::UpdateV8SinkId() {
 }
 
 bool AudioContext::IsValidSinkDescriptor(
-    const WebAudioSinkDescriptor& sink_descriptor) {
+    const WebAudioSinkDescriptor& sink_descriptor) const {
   return sink_descriptor.Type() ==
              WebAudioSinkDescriptor::AudioSinkType::kSilent ||
          output_device_ids_.Contains(sink_descriptor.SinkId());
@@ -2402,7 +2403,7 @@ void AudioContext::TransferAudioFrameStatsTo(
   receiver.Absorb(audio_frame_stats_);
 }
 
-int AudioContext::PendingDeviceListUpdates() {
+int AudioContext::PendingDeviceListUpdates() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_thread_sequence_checker_);
 
   return pending_device_list_updates_;
@@ -2496,7 +2497,7 @@ void AudioContext::set_clock_for_testing(const base::TickClock* clock) {
 }
 
 void AudioContext::SendLogMessage(const char* const function_name,
-                                  const String& message) {
+                                  const String& message) const {
   WebRtcLogMessage(base::StrCat(
       {"[WA]AC::", function_name, " ", message.Utf8(),
        " [state=", GetStateStringForLogMessage(),

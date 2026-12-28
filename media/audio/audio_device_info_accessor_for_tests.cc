@@ -15,62 +15,64 @@ AudioDeviceInfoAccessorForTests::AudioDeviceInfoAccessorForTests(
   DCHECK(audio_manager_);
 }
 
-bool AudioDeviceInfoAccessorForTests::HasAudioOutputDevices() {
+bool AudioDeviceInfoAccessorForTests::HasAudioOutputDevices() const {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   return audio_manager_->HasAudioOutputDevices();
 }
 
-bool AudioDeviceInfoAccessorForTests::HasAudioInputDevices() {
+bool AudioDeviceInfoAccessorForTests::HasAudioInputDevices() const {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   return audio_manager_->HasAudioInputDevices();
 }
 
 void AudioDeviceInfoAccessorForTests::GetAudioInputDeviceDescriptions(
-    AudioDeviceDescriptions* device_descriptions) {
+    AudioDeviceDescriptions* device_descriptions) const {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   audio_manager_->GetAudioInputDeviceDescriptions(device_descriptions);
 }
 
 void AudioDeviceInfoAccessorForTests::GetAudioOutputDeviceDescriptions(
-    AudioDeviceDescriptions* device_descriptions) {
+    AudioDeviceDescriptions* device_descriptions) const {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   audio_manager_->GetAudioOutputDeviceDescriptions(device_descriptions);
 }
 
 AudioParameters AudioDeviceInfoAccessorForTests::GetOutputStreamParameters(
-    const std::string& device_id) {
+    const std::string& device_id) const {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   return audio_manager_->GetOutputStreamParameters(device_id);
 }
 
 AudioParameters AudioDeviceInfoAccessorForTests::GetInputStreamParameters(
-    const std::string& device_id) {
+    const std::string& device_id) const {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   return audio_manager_->GetInputStreamParameters(device_id);
 }
 
 std::string AudioDeviceInfoAccessorForTests::GetAssociatedOutputDeviceID(
-    const std::string& input_device_id) {
+    const std::string& input_device_id) const {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   return audio_manager_->GetAssociatedOutputDeviceID(input_device_id);
 }
 
-std::string AudioDeviceInfoAccessorForTests::GetDefaultInputDeviceID() {
+std::string AudioDeviceInfoAccessorForTests::GetDefaultInputDeviceID() const {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   return audio_manager_->GetDefaultInputDeviceID();
 }
 
-std::string AudioDeviceInfoAccessorForTests::GetDefaultOutputDeviceID() {
+std::string AudioDeviceInfoAccessorForTests::GetDefaultOutputDeviceID() const {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   return audio_manager_->GetDefaultOutputDeviceID();
 }
 
-std::string AudioDeviceInfoAccessorForTests::GetCommunicationsInputDeviceID() {
+std::string AudioDeviceInfoAccessorForTests::GetCommunicationsInputDeviceID()
+    const {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   return audio_manager_->GetCommunicationsInputDeviceID();
 }
 
-std::string AudioDeviceInfoAccessorForTests::GetCommunicationsOutputDeviceID() {
+std::string AudioDeviceInfoAccessorForTests::GetCommunicationsOutputDeviceID()
+    const {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   return audio_manager_->GetCommunicationsOutputDeviceID();
 }

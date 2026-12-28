@@ -26,29 +26,30 @@ class AudioDeviceInfoAccessorForTests {
   AudioDeviceInfoAccessorForTests& operator=(
       const AudioDeviceInfoAccessorForTests&) = delete;
 
-  bool HasAudioOutputDevices();
+  bool HasAudioOutputDevices() const;
 
-  bool HasAudioInputDevices();
+  bool HasAudioInputDevices() const;
 
   void GetAudioInputDeviceDescriptions(
-      AudioDeviceDescriptions* device_descriptions);
+      AudioDeviceDescriptions* device_descriptions) const;
 
   void GetAudioOutputDeviceDescriptions(
-      AudioDeviceDescriptions* device_descriptions);
+      AudioDeviceDescriptions* device_descriptions) const;
 
-  AudioParameters GetOutputStreamParameters(const std::string& device_id);
+  AudioParameters GetOutputStreamParameters(const std::string& device_id) const;
 
-  AudioParameters GetInputStreamParameters(const std::string& device_id);
+  AudioParameters GetInputStreamParameters(const std::string& device_id) const;
 
-  std::string GetAssociatedOutputDeviceID(const std::string& input_device_id);
+  std::string GetAssociatedOutputDeviceID(
+      const std::string& input_device_id) const;
 
-  std::string GetDefaultInputDeviceID();
+  std::string GetDefaultInputDeviceID() const;
 
-  std::string GetDefaultOutputDeviceID();
+  std::string GetDefaultOutputDeviceID() const;
 
-  std::string GetCommunicationsInputDeviceID();
+  std::string GetCommunicationsInputDeviceID() const;
 
-  std::string GetCommunicationsOutputDeviceID();
+  std::string GetCommunicationsOutputDeviceID() const;
 
  private:
   const raw_ptr<AudioManager> audio_manager_;

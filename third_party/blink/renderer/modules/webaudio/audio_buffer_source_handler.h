@@ -41,7 +41,7 @@ class MODULES_EXPORT AudioBufferSourceHandler final
   // setBuffer() is called on the main thread. This is the buffer we use for
   // playback.
   void SetBuffer(AudioBuffer*, ExceptionState&);
-  SharedAudioBuffer* Buffer() { return shared_buffer_.get(); }
+  SharedAudioBuffer* Buffer() const { return shared_buffer_.get(); }
 
   // numberOfChannels() returns the number of output channels.  This value
   // equals the number of channels from the buffer.  If a new buffer is set with
