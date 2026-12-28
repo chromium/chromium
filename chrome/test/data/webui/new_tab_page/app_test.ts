@@ -78,6 +78,12 @@ suite('NewTabPageAppTest', () => {
 
   setup(async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    // Match new_tab_page.html so <ntp-app> fills the layout viewport without
+    // creating a root scrollbar.
+    document.documentElement.style.height = '100%';
+    document.body.style.height = '100%';
+    document.body.style.margin = '0';
+    document.body.style.overflow = 'hidden';
 
     windowProxy = installMock(WindowProxy);
     handler = installMock(PageHandlerRemote, mock => {
@@ -169,6 +175,13 @@ suite('NewTabPageAppTest', () => {
         '#customizeButtons');
     assertTrue(!!buttons);
     customizeButtons = buttons;
+  });
+
+  teardown(() => {
+    document.documentElement.style.height = '';
+    document.body.style.height = '';
+    document.body.style.margin = '';
+    document.body.style.overflow = '';
   });
 
   async function recreateApp() {
@@ -4659,16 +4672,12 @@ suite('NewTabPageAppTest', () => {
 
   suite('LeftHandSide', () => {
     setup(() => {
-      // Like new_tab_page.html, so that the LHS and RHS span the window, which
-      // position: fixed elements in the RHS rely on.
-      document.body.style.margin = '0';
       // So that LHS width changes apply immediately instead of transitioning.
       document.documentElement.style.setProperty(
           '--cr-animations-disabled', '1');
     });
 
     teardown(() => {
-      document.body.style.margin = '';
       document.documentElement.style.removeProperty('--cr-animations-disabled');
       document.documentElement.dir = '';
     });
@@ -4683,8 +4692,9 @@ suite('NewTabPageAppTest', () => {
 
     // Returns the subpixel fixed-viewport rect. Avoids window.innerWidth/Height
     // (integer-rounded, exceeding LAYOUT_TOLERANCE_PX under fractional
-    // devicePixelRatio on Android) and #content (100vh = large viewport height,
-    // which includes Android's top browser controls unlike position: fixed).
+    // devicePixelRatio on Android) and #content (layout viewport height, which
+    // can differ from position: fixed when Android's browser controls do not
+    // shrink Blink).
     function getViewportRect(): DOMRect {
       const probe = document.createElement('div');
       probe.style.cssText = 'position: fixed; inset: 0; pointer-events: none;';
@@ -4801,6 +4811,22 @@ suite('NewTabPageAppTest', () => {
       assertTrue(!!rhsContent);
       assertEquals(rhsWrapper.clientHeight, rhsContent.offsetHeight);
     });
+
+    test(
+        'content matches the layout viewport without root overflow',
+        async () => {
+          await setThreadsRailEnabled(true);
+
+          const content = $$<HTMLElement>(app, '#content');
+          assertTrue(!!content);
+          assertGT(content.clientHeight, 0);
+          assertEquals(
+              document.documentElement.clientHeight, content.clientHeight);
+          assertEquals(
+              document.documentElement.clientHeight,
+              document.documentElement.scrollHeight);
+          assertStyle(document.body, 'overflow-y', 'hidden');
+        });
 
     test('RHS scrolls horizontally when its content is wider', async () => {
       await setThreadsRailEnabled(true);

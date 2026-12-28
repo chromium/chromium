@@ -37,6 +37,7 @@
   /* Distance of the fixed controls at the bottom of the page (the customize
    * buttons and the background image attribution) from the page edges. */
   --ntp-bottom-controls-inset_: 16px;
+  display: block;
 
 <if expr="is_android">
   /* Use Google Sans Text for the NTP realbox on Android. The @font-face
@@ -44,6 +45,7 @@
    * AndroidFontLookupImpl downloads them from GMSCore. */
   font-family: 'Google Sans Text', 'Google Sans', Arial, sans-serif;
 </if>
+  height: 100%;
 }
 
 /**
@@ -206,7 +208,7 @@ cr-most-visited {
 #content {
   display: flex;
   flex-direction: row;
-  height: 100vh;
+  height: 100%;
 }
 
 /* Without Realbox Next, #scrim is outside #rhsContent. Drop the stacking
