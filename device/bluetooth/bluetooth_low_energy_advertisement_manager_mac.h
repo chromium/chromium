@@ -5,6 +5,8 @@
 #ifndef DEVICE_BLUETOOTH_BLUETOOTH_LOW_ENERGY_ADVERTISEMENT_MANAGER_MAC_H_
 #define DEVICE_BLUETOOTH_BLUETOOTH_LOW_ENERGY_ADVERTISEMENT_MANAGER_MAC_H_
 
+#import <CoreBluetooth/CoreBluetooth.h>
+
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "device/bluetooth/bluetooth_advertisement_mac.h"
@@ -52,7 +54,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothLowEnergyAdvertisementManagerMac {
 
   scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner_;
 
-  CBPeripheralManager* peripheral_manager_;
+  CBPeripheralManager* __weak peripheral_manager_ = nil;
 
   scoped_refptr<BluetoothAdvertisementMac> active_advertisement_;
 };

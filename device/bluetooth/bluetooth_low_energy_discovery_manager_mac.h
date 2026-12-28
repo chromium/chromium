@@ -78,7 +78,7 @@ class BluetoothLowEnergyDiscoveryManagerMac {
   raw_ptr<Observer> observer_;
 
   // Underlying CoreBluetooth central manager, owned by |observer_|.
-  CBCentralManager* central_manager_ = nil;
+  CBCentralManager* __weak central_manager_ = nil;
 
   // Discovery has been initiated by calling the API StartDiscovery().
   bool discovering_ = false;
