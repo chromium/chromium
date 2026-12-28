@@ -208,12 +208,5 @@ if (!is_android) {
       "//testing/gtest",
       "//third_party/blink/public/common",
     ]
-
-    # Some of these tests have pre-existing size_t-vs-int comparisons that only
-    # compiled in //chrome/test because it transitively depends on
-    # //third_party/fuzztest, whose public config propagates -Wno-sign-compare.
-    # Depend on it here to inherit that suppression. Remove once
-    # crbug.com/527094632 is fixed.
-    deps += [ "//third_party/fuzztest" ]
   }
 }

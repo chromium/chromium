@@ -59,7 +59,7 @@ class AdNavigationEntryBrowserTest : public SubresourceFilterBrowserTest {
         ui_test_utils::NavigateToURL(browser(), GetURL("frame_factory.html")));
 
     // History now contains: [new tab page, frame_factory.html*].
-    ASSERT_EQ(GetWebContents()->GetController().GetEntryCount(), 2u);
+    ASSERT_EQ(GetWebContents()->GetController().GetEntryCount(), 2);
   }
 
   content::WebContents* GetWebContents() {
