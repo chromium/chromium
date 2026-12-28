@@ -283,9 +283,6 @@ public final class ProductionSupportedFlagList {
                 "When enabled, fetches the Android autofill service component name on a"
                         + " background thread instead of blocking the UI thread."),
         Flag.baseFeature(
-                AndroidAutofillFeatures.ANDROID_AUTOFILL_FIELDS_UPDATED_ON_SELECT_NAME,
-                "Enable updating autofill field origin on select control change."),
-        Flag.baseFeature(
                 "AndroidAutofillFillNonSensitiveCardFieldsInMainFrame",
                 "When filling from a cross-origin payment iframe, lets cardholder name and"
                         + " expiration date fields in the main frame be filled if their values"

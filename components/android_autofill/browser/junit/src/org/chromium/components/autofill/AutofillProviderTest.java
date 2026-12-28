@@ -1801,10 +1801,7 @@ public class AutofillProviderTest {
     }
 
     @Test
-    @Features.EnableFeatures({
-        AndroidAutofillFeatures.ANDROID_AUTOFILL_FIELDS_UPDATED_ON_SELECT_NAME
-    })
-    public void testOnFormFieldDidChange_unfocusedFieldChanged_featureEnabled() {
+    public void testOnFormFieldDidChange_unfocusedFieldChanged() {
         int sessionId = 123;
         FormFieldDataBuilder field1Builder = new FormFieldDataBuilder();
         FormFieldDataBuilder field2Builder = new FormFieldDataBuilder();
@@ -1842,50 +1839,7 @@ public class AutofillProviderTest {
     }
 
     @Test
-    @Features.DisableFeatures({
-        AndroidAutofillFeatures.ANDROID_AUTOFILL_FIELDS_UPDATED_ON_SELECT_NAME
-    })
-    public void testOnFormFieldDidChange_unfocusedFieldChanged_featureDisabled() {
-        int sessionId = 123;
-        FormFieldDataBuilder field1Builder = new FormFieldDataBuilder();
-        FormFieldDataBuilder field2Builder = new FormFieldDataBuilder();
-        FormData formData =
-                new FormData(
-                        sessionId,
-                        /* name= */ null,
-                        /* host= */ null,
-                        Arrays.asList(field1Builder.build(), field2Builder.build()));
-
-        int field0VirtualId = FormData.toFieldVirtualId(sessionId, (short) 0);
-        int field1VirtualId = FormData.toFieldVirtualId(sessionId, (short) 1);
-
-        // Start session focused on field 0.
-        mAutofillProvider.startAutofillSession(
-                formData,
-                /* focus= */ 0,
-                /* x= */ 0,
-                /* y= */ 0,
-                /* width= */ 50,
-                /* height= */ 20,
-                /* hasServerPrediction= */ false);
-
-        assertEquals(field0VirtualId, mFocusVirtualId);
-
-        // Mutate unfocused field 1.
-        mAutofillProvider.onFormFieldDidChange(
-                /* index= */ 1, /* x= */ 0, /* y= */ 0, /* width= */ 50, /* height= */ 20);
-
-        // With the feature disabled (killswitch), focus shifts to field 1.
-        assertEquals(field1VirtualId, mFocusVirtualId);
-        verify(mAutofillManager).notifyViewExited(eq(mContainerView), eq(field0VirtualId));
-        verify(mAutofillManager).notifyViewEntered(eq(mContainerView), eq(field1VirtualId), any());
-    }
-
-    @Test
-    @Features.EnableFeatures({
-        AndroidAutofillFeatures.ANDROID_AUTOFILL_FIELDS_UPDATED_ON_SELECT_NAME
-    })
-    public void testOnFormFieldDidChange_noFocusedField_featureEnabled() {
+    public void testOnFormFieldDidChange_noFocusedField() {
         int sessionId = 123;
         FormFieldDataBuilder field1Builder = new FormFieldDataBuilder();
         FormFieldDataBuilder field2Builder = new FormFieldDataBuilder();

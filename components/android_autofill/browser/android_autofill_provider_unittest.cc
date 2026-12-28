@@ -1847,13 +1847,10 @@ TEST_F(AndroidAutofillProviderTest, CancelSessionOnSessionIdWraparound) {
   Mock::VerifyAndClearExpectations(&provider_bridge());
 }
 
-// Tests that OnSelectControlSelectionChanged updates the current field's origin
-// when the feature flag is enabled.
+// Tests that OnSelectControlSelectionChanged updates the current field's
+// origin.
 TEST_F(AndroidAutofillProviderTest,
        OnSelectControlSelectionChangedUpdatesOrigin) {
-  base::test::ScopedFeatureList scoped_feature_list{
-      features::kAndroidAutofillFieldsUpdatedOnSelect};
-
   FormData form = CreateFormDataForFrame(
       CreateTestPersonalInformationFormData(), main_frame_token());
   android_autofill_manager().OnFormsSeen({form}, /*removed_forms=*/{},
@@ -1875,9 +1872,6 @@ TEST_F(AndroidAutofillProviderTest,
 // selection change occurs on the currently focused field.
 TEST_F(AndroidAutofillProviderTest,
        OnSelectControlSelectionChangedUpdatesOriginForFocusedField) {
-  base::test::ScopedFeatureList scoped_feature_list{
-      features::kAndroidAutofillFieldsUpdatedOnSelect};
-
   FormData form = CreateFormDataForFrame(
       CreateTestPersonalInformationFormData(), main_frame_token());
   android_autofill_manager().OnFormsSeen({form}, /*removed_forms=*/{},
@@ -1906,9 +1900,6 @@ TEST_F(AndroidAutofillProviderTest,
 // does not overwrite the active session's focused field origin (b/552440317).
 TEST_F(AndroidAutofillProviderTest,
        UnfocusedSelectDoesNotOverwriteFocusedFieldOrigin) {
-  base::test::ScopedFeatureList scoped_feature_list{
-      features::kAndroidAutofillFieldsUpdatedOnSelect};
-
   FormData form = CreateFormDataForFrame(
       CreateTestPersonalInformationFormData(), main_frame_token());
   url::Origin iframe_origin =
@@ -1934,44 +1925,6 @@ TEST_F(AndroidAutofillProviderTest,
       &android_autofill_manager(), form, form.fields()[1]);
 
   // The active session origin must remain iframe_origin.
-  EXPECT_EQ(test_api(autofill_provider()).last_focused_field_origin(),
-            iframe_origin);
-}
-
-// Tests that when kAndroidAutofillFieldsUpdatedOnSelect is disabled
-// (killswitch), an unfocused select control does NOT overwrite the active
-// session origin.
-TEST_F(AndroidAutofillProviderTest,
-       UnfocusedSelectWithFeatureDisabledPreservesFocusedFieldOrigin) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(
-      features::kAndroidAutofillFieldsUpdatedOnSelect);
-
-  FormData form = CreateFormDataForFrame(
-      CreateTestPersonalInformationFormData(), main_frame_token());
-  url::Origin iframe_origin =
-      url::Origin::Create(GURL("https://iframe-payment.example"));
-  url::Origin parent_origin =
-      url::Origin::Create(GURL("https://parent-attacker.example"));
-
-  test_api(form).field(0).set_origin(iframe_origin);
-  test_api(form).field(1).set_origin(parent_origin);
-
-  android_autofill_manager().OnFormsSeen({form}, /*removed_forms=*/{},
-                                         AutofillManagerTestApi::pass_key());
-
-  // 1. User taps and focuses field 0 inside the iframe.
-  android_autofill_manager().OnAskForValuesToFillTest(
-      form, form.fields()[0].global_id());
-
-  ASSERT_EQ(test_api(autofill_provider()).last_focused_field_origin(),
-            iframe_origin);
-
-  // 2. Parent page mutates unfocused select field 1.
-  autofill_provider().OnSelectControlSelectionChanged(
-      &android_autofill_manager(), form, form.fields()[1]);
-
-  // With the feature disabled, the active session origin is preserved.
   EXPECT_EQ(test_api(autofill_provider()).last_focused_field_origin(),
             iframe_origin);
 }
@@ -2915,9 +2868,6 @@ TEST_F(AndroidAutofillProviderWithCredManMultiFrameTest,
 // active (see crbug.com/518115316).
 TEST_F(AndroidAutofillProviderWithCredManMultiFrameTest,
        CredManActiveBlocksSpoofedSelectControlSelectionChanged) {
-  base::test::ScopedFeatureList scoped_feature_list{
-      features::kAndroidAutofillFieldsUpdatedOnSelect};
-
   // 1. Start session on main frame (origin https://foo.com) and trigger
   // CredMan.
   android_autofill_manager().OnFormsSeen({test_form()}, {},
@@ -2950,8 +2900,6 @@ TEST_F(AndroidAutofillProviderWithCredManMultiFrameTest,
 // preserve the session origin.
 TEST_F(AndroidAutofillProviderWithCredManMultiFrameTest,
        LongPressCredManBlocksCrossOriginUpdates) {
-  base::test::ScopedFeatureList scoped_feature_list{
-      features::kAndroidAutofillFieldsUpdatedOnSelect};
   FormData multi_frame_form = CreateMultiFrameForm();
   const FormFieldData& foo_field = multi_frame_form.fields()[0];
   const FormFieldData& bar_field = multi_frame_form.fields()[1];

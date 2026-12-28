@@ -574,13 +574,10 @@ void AndroidAutofillProvider::OnSelectControlSelectionChanged(
     // crbug.com/518115316).
     return;
   }
-  if (base::FeatureList::IsEnabled(
-          features::kAndroidAutofillFieldsUpdatedOnSelect)) {
-    if (!IsLinkedForm(form) ||
-        (session_state_ &&
-         session_state_->current_field.id == field.global_id())) {
-      UpdateCurrentField(manager, form, field);
-    }
+  if (!IsLinkedForm(form) ||
+      (session_state_ &&
+       session_state_->current_field.id == field.global_id())) {
+    UpdateCurrentField(manager, form, field);
   }
   if (!IsLinkedForm(form)) {
     StartNewSession(manager, form, field);

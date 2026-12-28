@@ -21,7 +21,6 @@ namespace {
 constexpr std::array kFeaturesExposedToJava = {
     &kAndroidAutofillLazyFrameworkWrapper,
     &kAndroidAutofillImprovedVisibilityDetection,
-    &kAndroidAutofillFieldsUpdatedOnSelect,
     &kAndroidAutofillSuppressOffscreenDatalist,
     &kAndroidAutofillIncludeAddressSelectOptionValues,
     &kAndroidAutofillRefetchManagerIfDisabled,
@@ -49,11 +48,6 @@ BASE_FEATURE(kAndroidAutofillImprovedVisibilityDetection,
 // them be filled when the user fills from a cross-origin payment iframe.
 BASE_FEATURE(kAndroidAutofillFillNonSensitiveCardFieldsInMainFrame,
              base::FEATURE_DISABLED_BY_DEFAULT);
-
-// If enabled, fields are updated whenever a user interacts with a <select>.
-// TODO(crbug.com/502346855): Remove in M157 or later.
-BASE_FEATURE(kAndroidAutofillFieldsUpdatedOnSelect,
-             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // If enabled, datalist popups are suppressed when the field is outside the
 // container view's visible bounds.
