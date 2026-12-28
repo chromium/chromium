@@ -4,6 +4,8 @@
 
 #include "chrome/browser/extensions/api/tabs/tabs_api.h"
 
+#include <utility>
+
 #include "base/feature_list.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -965,8 +967,9 @@ ExtensionFunction::ResponseAction TabsCreateFunction::Run() {
       tabs::Create::Params::Create(args());
   EXTENSION_FUNCTION_VALIDATE(params);
 
-  const tabs::Create::Params::CreateProperties& create_properties =
-      params->create_properties;
+  tabs::Create::Params::CreateProperties create_properties =
+      std::move(params->create_properties)
+          .value_or(tabs::Create::Params::CreateProperties());
 
   // The 'active' property has replaced the 'selected' property.
   active_ = create_properties.active ? create_properties.active

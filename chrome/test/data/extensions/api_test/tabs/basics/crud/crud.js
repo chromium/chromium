@@ -78,6 +78,25 @@ const tests = [
         }));
   },
 
+  function createNoProps() {
+    function verifyDefault(tab) {
+      assertTrue(tab.active);
+      // "selected" is deprecated, but still supported.
+      assertTrue(tab.selected);
+      assertFalse(tab.discarded);
+      assertFalse(tab.pinned);
+      chrome.windows.getCurrent(pass(function(win) {
+        assertEq(win.id, tab.windowId);
+      }));
+    }
+    chrome.tabs.create(pass(verifyDefault));
+    chrome.tabs.create().then(pass(verifyDefault));
+    for (const arg of [null, undefined, {}]) {
+      chrome.tabs.create(arg, pass(verifyDefault));
+      chrome.tabs.create(arg).then(pass(verifyDefault));
+    }
+  },
+
   function createInOtherWindow() {
     chrome.windows.create(
         {}, pass(function(win) {

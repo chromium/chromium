@@ -98,8 +98,8 @@ declare global {
       export function getCurrent(callback: (tab?: Tab) => void): void;
 
       export function create(
-          createProperties: CreateProperties,
-          callback?: (p1: Tab) => void): void;
+          createProperties?: CreateProperties,
+          callback?: (tab: Tab) => void): void;
 
       export function update(
           tabId: number|undefined, updateProperties: UpdateProperties,

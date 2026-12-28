@@ -552,6 +552,92 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, DefaultToIncognitoWhenItIsForced) {
   EXPECT_TRUE(api_test_utils::GetBoolean(result, "incognito"));
 }
 
+IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, CreateFunctionOptionalArguments) {
+  scoped_refptr<const Extension> extension = ExtensionBuilder("Test").Build();
+  // This test does not test tabs.create(undefined) since JSON can not express
+  // undefined. This case is covered in `ExtensionApiNewTabTest.Tabs` which runs
+  // chrome/test/data/extensions/api_test/tabs/basics/crud/crud.js with
+  // createNoProps test.
+  for (const char* argument : {
+           "[]",
+           "[null]",
+           "[{}]",
+       }) {
+    SCOPED_TRACE(testing::Message() << "Create argument: " << argument);
+    int tab_id = 0;
+
+    // Call tabs.create() with a variant of omitted argument.
+    {
+      auto function = base::MakeRefCounted<TabsCreateFunction>();
+      function->set_extension(extension);
+      base::DictValue result =
+          utils::ToDict(utils::RunFunctionAndReturnSingleResult(
+              function.get(), argument, profile()));
+
+      std::optional<int> result_tab_id = result.FindInt(extension_misc::kId);
+      ASSERT_TRUE(result_tab_id.has_value());
+      tab_id = *result_tab_id;
+    }
+
+    // Check the tab URL.
+    {
+      content::WebContents* tab = nullptr;
+      ASSERT_TRUE(ExtensionTabUtil::GetTabById(
+          tab_id, profile(), /*include_incognito=*/false, &tab));
+      ASSERT_TRUE(tab);
+      EXPECT_TRUE(content::WaitForLoadStop(tab));
+      GURL chrome_newtab_url =
+          (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_DESKTOP)
+              ? GURL("chrome://new-tab-page/")
+              : GURL("chrome-native://newtab/");
+      EXPECT_EQ(chrome_newtab_url,
+                tab->GetPrimaryMainFrame()->GetLastCommittedURL());
+    }
+
+    // Call tabs.get(tabId) and ensure the tab has correct defaults.
+    {
+      std::string args = base::StringPrintf("[%d]", tab_id);
+      auto function = base::MakeRefCounted<TabsGetFunction>();
+      function->set_extension(extension);
+      base::DictValue result =
+          utils::ToDict(utils::RunFunctionAndReturnSingleResult(
+              function.get(), args, profile()));
+
+      // Check the defaults of all attributes that can be passed to
+      // tabs.create(). `url` is checked above on the WebContents, since it is
+      // not exposed to an extension without the "tabs" permission.
+
+      // `windowId` defaults to the current window.
+      EXPECT_EQ(result.FindInt("windowId"),
+                ExtensionTabUtil::GetWindowId(browser_window_interface()));
+      // `index` defaults to the end of the tab strip.
+      EXPECT_EQ(result.FindInt("index"),
+                GetTabListInterface()->GetTabCount() - 1);
+      // `active` and the deprecated `selected` default to true.
+      EXPECT_EQ(result.FindBool("active"), true);
+      EXPECT_EQ(result.FindBool("selected"), true);
+      EXPECT_EQ(result.FindBool("highlighted"), true);
+      // `pinned` defaults to false.
+      EXPECT_EQ(result.FindBool("pinned"), false);
+      // `openerTabId` is absent, as the tab has no opener.
+      EXPECT_FALSE(result.contains("openerTabId"));
+      // Without `splitWithTabId` the tab is not in a split view
+      // (SPLIT_VIEW_ID_NONE).
+      EXPECT_EQ(result.FindInt("splitViewId"), -1);
+    }
+
+    // Remove the tab via tabs.remove(tabId).
+    {
+      auto function = base::MakeRefCounted<TabsRemoveFunction>();
+      function->set_extension(extension);
+      const std::string args = base::StringPrintf("[%d]", tab_id);
+
+      EXPECT_TRUE(utils::RunFunction(function.get(), args, profile(),
+                                     utils::FunctionMode::kNone));
+    }
+  }
+}
+
 // Regression test for crbug.com/427147470. Verifies that opening
 // chrome-extension:// URLs using chrome.tabs.create() from non-extension
 // contexts (e.g. WebUI pages) works as expected.
@@ -4803,7 +4889,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
   function->set_extension(extension_with_tabs_permission.get());
 
   EXPECT_EQ(ExtensionTabUtil::kLockedFullscreenModeNewTabError,
-            utils::RunFunctionAndReturnError(function.get(), "[{}]", profile(),
+            utils::RunFunctionAndReturnError(function.get(), "[]", profile(),
                                              utils::FunctionMode::kNone));
 
   // Unpin for cleanup.
@@ -5791,7 +5877,7 @@ IN_PROC_BROWSER_TEST_F(
 
 // Verifies that when one extension overrides `chrome://newtab` without listing
 // its page in `web_accessible_resources`, another extension calling
-// `chrome.tabs.create({})` can still open the overridden new tab page.
+// `chrome.tabs.create()` can still open the overridden new tab page.
 IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
                        TabsCreate_NewTabOverrideFromAnotherExtension) {
   TestExtensionDir ntp_dir;
@@ -5813,9 +5899,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
   auto function = base::MakeRefCounted<TabsCreateFunction>();
   function->set_extension(caller_extension.get());
 
-  base::DictValue result =
-      utils::ToDict(utils::RunFunctionAndReturnSingleResult(function.get(),
-                                                            "[{}]", profile()));
+  base::DictValue result = utils::ToDict(
+      utils::RunFunctionAndReturnSingleResult(function.get(), "[]", profile()));
   std::optional<int> tab_id = result.FindInt(extension_misc::kId);
   ASSERT_TRUE(tab_id.has_value());
 

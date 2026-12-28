@@ -363,6 +363,7 @@
         "parameters": [
           {
             "type": "object",
+            "optional": true,
             "name": "createProperties",
             "properties": {
               "windowId": {

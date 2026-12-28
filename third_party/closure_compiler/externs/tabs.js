@@ -257,7 +257,7 @@ chrome.tabs.getAllInWindow = function(windowId, callback) {};
  *   pinned: (boolean|undefined),
  *   openerTabId: (number|undefined),
  *   splitWithTabId: (number|undefined)
- * }} createProperties
+ * }=} createProperties
  * @param {function(!chrome.tabs.Tab): void=} callback
  * @see https://developer.chrome.com/extensions/tabs#method-create
  */
