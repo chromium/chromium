@@ -83,8 +83,6 @@ class UrlBarViewBinder {
                     model.get(UrlBarProperties.MANAGE_SEARCH_ENGINES_CALLBACK));
         } else if (propertyKey == UrlBarProperties.RICH_TEXT_CHANGE_LISTENER) {
             view.setRichTextChangeListener(model.get(UrlBarProperties.RICH_TEXT_CHANGE_LISTENER));
-        } else if (propertyKey == UrlBarProperties.SELECT_ALL_ON_FOCUS) {
-            view.setSelectAllOnFocus(model.get(UrlBarProperties.SELECT_ALL_ON_FOCUS));
         } else if (propertyKey == UrlBarProperties.SHOW_HINT_TEXT) {
             view.setHint(getHintForModelState(model));
         } else if (propertyKey == UrlBarProperties.TEXT_CHANGE_LISTENER) {

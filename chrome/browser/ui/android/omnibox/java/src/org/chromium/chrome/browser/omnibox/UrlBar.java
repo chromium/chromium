@@ -517,17 +517,6 @@ public class UrlBar extends AutocompleteEditText {
         return super.onKeyDown(keyCode, event);
     }
 
-    /**
-     * See {@link AutocompleteEditText#setIgnoreTextChangesForAutocomplete(boolean)}.
-     *
-     * <p>{@link #setDelegate(UrlBarDelegate)} must be called with a non-null instance prior to
-     * enabling autocomplete.
-     */
-    @Override
-    public void setIgnoreTextChangesForAutocomplete(boolean ignoreAutocomplete) {
-        super.setIgnoreTextChangesForAutocomplete(ignoreAutocomplete);
-    }
-
     @Override
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     public void onFocusChanged(

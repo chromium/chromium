@@ -16,7 +16,6 @@ import org.chromium.chrome.browser.omnibox.UrlBar.UrlBarDelegate;
 import org.chromium.chrome.browser.omnibox.UrlBar.UrlBarTextContextMenuDelegate;
 import org.chromium.components.omnibox.TextSelection;
 import org.chromium.ui.modelutil.PropertyKey;
-import org.chromium.ui.modelutil.PropertyModel.ReadableBooleanPropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.ReadableObjectPropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.WritableBooleanPropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.WritableIntPropertyKey;
@@ -170,10 +169,6 @@ class UrlBarProperties {
     public static final WritableObjectPropertyKey<Callback<UrlBarTextChangeInfo>>
             RICH_TEXT_CHANGE_LISTENER = new WritableObjectPropertyKey<>();
 
-    /** Specifies whether the text should be selected when the URL bar is focused. */
-    public static final ReadableBooleanPropertyKey SELECT_ALL_ON_FOCUS =
-            new ReadableBooleanPropertyKey();
-
     /** Whether the hint text should be shown in the view. */
     public static final WritableBooleanPropertyKey SHOW_HINT_TEXT =
             new WritableBooleanPropertyKey();
@@ -238,7 +233,6 @@ class UrlBarProperties {
                 LONG_CLICK_LISTENER,
                 MANAGE_SEARCH_ENGINES_CALLBACK,
                 RICH_TEXT_CHANGE_LISTENER,
-                SELECT_ALL_ON_FOCUS,
                 SHOW_HINT_TEXT,
                 TEXT_CHANGE_LISTENER,
                 TEXT_COLOR,
