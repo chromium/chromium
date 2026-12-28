@@ -360,7 +360,12 @@ const CGFloat kSidePanelHorizontalOcclusionInset = 24.0f;
   [self resultsPagePresentationWillDismiss];
 
   if ([self useCustomBottomSheet]) {
-    [_baseViewController dismissBottomSheetAnimated:YES completion:completion];
+    if (_baseViewController.bottomSheet.bottomSheetPresented) {
+      [_baseViewController dismissBottomSheetAnimated:YES
+                                           completion:completion];
+    } else if (completion) {
+      completion();
+    }
   } else {
     UIViewController* presentedVC = _baseViewController.presentedViewController;
     [presentedVC dismissViewControllerAnimated:YES completion:completion];

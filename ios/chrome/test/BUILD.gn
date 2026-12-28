@@ -481,6 +481,7 @@ test("ios_chrome_unittests") {
     "//ios/chrome/browser/lens_overlay/coordinator:unit_tests",
     "//ios/chrome/browser/lens_overlay/model:unit_tests",
     "//ios/chrome/browser/lens_overlay/public:unit_tests",
+    "//ios/chrome/browser/lens_overlay/ui:unit_tests",
     "//ios/chrome/browser/level_up/coordinator:unit_tests",
     "//ios/chrome/browser/level_up/model:unit_tests",
     "//ios/chrome/browser/live_activity/model:unit_tests",

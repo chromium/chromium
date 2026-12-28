@@ -209,6 +209,25 @@ source_set("lvf_transition_manager") {
   deps = []
 }
 
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "lens_overlay_bottom_sheet_view_controller_unittest.mm",
+    "lens_overlay_results_page_presenter_unittest.mm",
+  ]
+  deps = [
+    ":protocols",
+    ":results_page_presenter",
+    ":view_controller",
+    "//base",
+    "//base/test:test_support",
+    "//ios/chrome/browser/lens_overlay/model",
+    "//ios/chrome/browser/shared/public/features",
+    "//testing/gtest",
+  ]
+  frameworks = [ "UIKit.framework" ]
+}
+
 source_set("eg2_tests") {
   configs += [ "//build/config/ios:xctest_config" ]
   testonly = true

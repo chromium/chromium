@@ -127,9 +127,6 @@ NSString* const kDefaultDetentIdentifier = @"kDefaultDetentIdentifier";
 - (instancetype)init {
   self = [super init];
   if (self) {
-    TouchDelegatingView* view = [[TouchDelegatingView alloc] init];
-    self.view = view;
-    view.delegate = self;
     _disabledScrollViews = [[NSMutableArray alloc] init];
 
     __weak __typeof(self) weakSelf = self;
@@ -145,6 +142,12 @@ NSString* const kDefaultDetentIdentifier = @"kDefaultDetentIdentifier";
   }
 
   return self;
+}
+
+- (void)loadView {
+  TouchDelegatingView* view = [[TouchDelegatingView alloc] init];
+  view.delegate = self;
+  self.view = view;
 }
 
 - (void)viewDidLoad {
@@ -262,6 +265,13 @@ NSString* const kDefaultDetentIdentifier = @"kDefaultDetentIdentifier";
 - (void)dismissAnimated:(BOOL)animated
           gestureDriven:(BOOL)gestureDriven
              completion:(ProceduralBlock)completion {
+  if (!self.bottomSheetPresented) {
+    if (completion) {
+      completion();
+    }
+    return;
+  }
+
   [_panTracker stopTracking];
 
   [self.sheetDelegate lensOverlayBottomSheetWillDismiss:self
