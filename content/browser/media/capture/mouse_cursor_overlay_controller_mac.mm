@@ -50,9 +50,11 @@ using LocationUpdateCallback = base::RepeatingCallback<void(const NSPoint&)>;
                                     userInfo:nil];
     _trackingArea.reset(trackingArea);
     [nsView addTrackingArea:trackingArea];
+    MouseCursorOverlayTracker* __weak weakSelf = self;
     NSEvent* (^mouseDragged)(NSEvent*) = ^NSEvent*(NSEvent* event) {
-      if (self->_callback) {
-        self->_callback.Run([event locationInWindow]);
+      MouseCursorOverlayTracker* strongSelf = weakSelf;
+      if (strongSelf && strongSelf->_callback) {
+        strongSelf->_callback.Run([event locationInWindow]);
       }
       return event;
     };
@@ -66,6 +68,13 @@ using LocationUpdateCallback = base::RepeatingCallback<void(const NSPoint&)>;
   return self;
 }
 
+- (void)dealloc {
+  if (_monitorId) {
+    [NSEvent removeMonitor:_monitorId];
+    _monitorId = nil;
+  }
+}
+
 - (void)stopTracking:(NSView*)nsView {
   // Tracking is managed by the lifetime of ::Observer which is reset each time
   // a target view is set through the public API of the overlay controller. This
@@ -73,7 +82,10 @@ using LocationUpdateCallback = base::RepeatingCallback<void(const NSPoint&)>;
   // initWithCallback() call.
   CHECK(_trackingArea.get());
   CHECK(_callback);
-  [NSEvent removeMonitor:_monitorId];
+  if (_monitorId) {
+    [NSEvent removeMonitor:_monitorId];
+    _monitorId = nil;
+  }
   [nsView removeTrackingArea:_trackingArea.get()];
   _trackingArea.reset();
   _callback.Reset();
