@@ -14,7 +14,6 @@
 
 #include "base/dcheck_is_on.h"
 #include "base/memory/raw_ptr.h"
-#include "base/scoped_multi_source_observation.h"
 #include "base/types/pass_key.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/geometry/insets.h"
@@ -25,6 +24,11 @@
 #include "ui/views/layout/proposed_layout.h"
 #include "ui/views/view_observer.h"
 #include "ui/views/views_export.h"
+
+namespace base {
+template <class Source, class Observer>
+class ScopedMultiSourceObservation;
+}  // namespace base
 
 namespace views {
 
@@ -238,9 +242,9 @@ class VIEWS_EXPORT LayoutManagerBase : public LayoutManager,
   // Monitors child views so we will be notified if their "ignored by layout"
   // state changes. This should only ever be observing anything for the root
   // layout manager, which in turn will propagate changes to owned layout
-  // managers as needed.
-  base::ScopedMultiSourceObservation<View, ViewObserver> view_observations_{
-      this};
+  // managers as needed. Always non-null.
+  std::unique_ptr<base::ScopedMultiSourceObservation<View, ViewObserver>>
+      view_observations_;
 
   std::map<const View*, ChildInfo> child_infos_;
   std::vector<std::unique_ptr<LayoutManagerBase>> owned_layouts_;

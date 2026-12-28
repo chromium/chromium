@@ -4,12 +4,14 @@
 
 #include "ui/views/layout/layout_manager_base.h"
 
+#include <memory>
 #include <utility>
 
 #include "base/auto_reset.h"
 #include "base/check_op.h"
 #include "base/dcheck_is_on.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_multi_source_observation.h"
 #include "base/trace_event/trace_event.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/views/view.h"
@@ -160,7 +162,10 @@ ProposedLayout LayoutManagerBase::GetProposedLayout(
   return CalculateProposedLayout(size_bounds);
 }
 
-LayoutManagerBase::LayoutManagerBase() = default;
+LayoutManagerBase::LayoutManagerBase()
+    : view_observations_(
+          std::make_unique<
+              base::ScopedMultiSourceObservation<View, ViewObserver>>(this)) {}
 
 SizeBounds LayoutManagerBase::GetAvailableHostSize() const {
   CHECK(host_view(), base::NotFatalUntil::M163);
@@ -315,7 +320,7 @@ void LayoutManagerBase::Installed(View* host_view) {
   CHECK_EQ(GetRootLayoutManager(), this, base::NotFatalUntil::M163);
 
   for (View* child : host_view->children()) {
-    view_observations_.AddObservation(child);
+    view_observations_->AddObservation(child);
   }
 
   base::AutoReset<bool> setter(&avoid_reentrancy_, true);
@@ -327,7 +332,7 @@ void LayoutManagerBase::ViewAdded(View* host, View* view) {
   CHECK(!child_infos_.contains(view), base::NotFatalUntil::M163);
   CHECK_EQ(GetRootLayoutManager(), this, base::NotFatalUntil::M163);
 
-  view_observations_.AddObservation(view);
+  view_observations_->AddObservation(view);
 
   base::AutoReset<bool> setter(&avoid_reentrancy_, true);
   const bool invalidate = PropagateViewAdded(host, view);
@@ -346,7 +351,7 @@ void LayoutManagerBase::ViewRemoved(View* host, View* view) {
   const bool removed_visible =
       it->second.can_be_visible && it->second.included_in_layout;
 
-  view_observations_.RemoveObservation(view);
+  view_observations_->RemoveObservation(view);
 
   base::AutoReset<bool> setter(&avoid_reentrancy_, true);
   const bool invalidate = PropagateViewRemoved(host, view);
@@ -385,12 +390,12 @@ void LayoutManagerBase::AddOwnedLayoutInternal(
   // go wrong.
   const LayoutManagerBase* const root_layout = GetRootLayoutManager();
   std::ranges::for_each(
-      owned_layout->view_observations_.sources(), [&](View* source) {
-        CHECK(root_layout->view_observations_.IsObservingSource(source),
+      owned_layout->view_observations_->sources(), [&](View* source) {
+        CHECK(root_layout->view_observations_->IsObservingSource(source),
               base::NotFatalUntil::M163);
       });
 #endif
-  owned_layout->view_observations_.RemoveAllObservations();
+  owned_layout->view_observations_->RemoveAllObservations();
 
   // Inform `owned_layout` about `host_view_` and its children.
   if (host_view_) {
