@@ -14,6 +14,7 @@
 
 @class ComposeboxMenuSharedTab;
 @class ComposeboxModelItem;
+@class ComposeboxToolItem;
 @class ComposeboxUIConfig;
 
 // State object containing all UI input state for the composebox.
@@ -38,6 +39,13 @@
 
 /// The set of tools that should be disabled.
 @property(nonatomic, assign) std::unordered_set<ComposeboxMode> disabledTools;
+
+/// The tool items to display in the menu, including AI Mode when available
+/// followed by server-provided tools in order. Tools without a label are
+/// excluded.
+// TODO(crbug.com/584254458): Populate in ComposeboxInputStateManager and
+// consume in the composebox menus.
+@property(nonatomic, copy) NSArray<ComposeboxToolItem*>* toolItems;
 
 /// The model items to display in the picker, in server order. Models without a
 /// label are excluded.

@@ -35,12 +35,16 @@ NSString* const kComposeboxImageGenerationButtonAccessibilityIdentifier =
     @"kComposeboxImageGenerationButtonAccessibilityIdentifier";
 NSString* const kComposeboxPTMButtonAccessibilityIdentifier =
     @"kComposeboxPTMButtonAccessibilityIdentifier";
+NSString* const kComposeboxToolButtonAccessibilityIdentifierPrefix =
+    @"kComposeboxToolButtonAccessibilityIdentifier";
 NSString* const kComposeboxAIMActionAccessibilityIdentifier =
     @"kComposeboxAIMActionAccessibilityIdentifier";
 NSString* const kComposeboxImageGenerationActionAccessibilityIdentifier =
     @"kComposeboxImageGenerationActionAccessibilityIdentifier";
 NSString* const kComposeboxPTMActionAccessibilityIdentifier =
     @"kComposeboxPTMActionAccessibilityIdentifier";
+NSString* const kComposeboxToolActionAccessibilityIdentifierPrefix =
+    @"kComposeboxToolActionAccessibilityIdentifier";
 NSString* const kComposeboxAttachFileActionAccessibilityIdentifier =
     @"kComposeboxAttachFileActionAccessibilityIdentifier";
 NSString* const kComposeboxGalleryActionAccessibilityIdentifier =

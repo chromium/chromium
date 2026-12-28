@@ -43,6 +43,10 @@ extern NSString* const kComposeboxAIMButtonAccessibilityIdentifier;
 extern NSString* const kComposeboxImageGenerationButtonAccessibilityIdentifier;
 // Accessibility identifier for the PTM button in the composebox.
 extern NSString* const kComposeboxPTMButtonAccessibilityIdentifier;
+// Accessibility identifier prefix for server-driven tool buttons in the
+// composebox.
+// TODO(crbug.com/584254458): Used by the unified input plate pill button.
+extern NSString* const kComposeboxToolButtonAccessibilityIdentifierPrefix;
 
 // ==== Actions in the plus menu.
 // Accessibility identifier for the AI mode action in the plus menu.
@@ -51,6 +55,10 @@ extern NSString* const kComposeboxAIMActionAccessibilityIdentifier;
 extern NSString* const kComposeboxImageGenerationActionAccessibilityIdentifier;
 // Accessibility identifier for the PTM action in the plus menu.
 extern NSString* const kComposeboxPTMActionAccessibilityIdentifier;
+// Accessibility identifier prefix for server-driven tool actions in the plus
+// menu.
+// TODO(crbug.com/584254458): Used by composebox menu tool actions.
+extern NSString* const kComposeboxToolActionAccessibilityIdentifierPrefix;
 // Accessibility identifier for the Attach File button in the plus menu.
 extern NSString* const kComposeboxAttachFileActionAccessibilityIdentifier;
 // Accessibility identifier for the Gallery button in the plus menu.
