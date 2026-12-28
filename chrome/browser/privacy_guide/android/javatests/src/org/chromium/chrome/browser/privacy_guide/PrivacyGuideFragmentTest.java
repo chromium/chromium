@@ -36,7 +36,6 @@ import android.app.Instrumentation;
 import android.content.Intent;
 import android.view.View;
 
-import androidx.test.espresso.ViewInteraction;
 import androidx.test.espresso.intent.Intents;
 import androidx.test.espresso.intent.matcher.IntentMatchers;
 import androidx.test.filters.LargeTest;
@@ -296,8 +295,14 @@ public class PrivacyGuideFragmentTest {
         waaButton.click();
     }
 
-    private ViewInteraction onInternalRadioButtonOfViewWithId(int viewId) {
-        return onView(allOf(withId(R.id.radio_button), isDescendantOfA(withId(viewId))));
+    private void scrollToAndSelectRadioButton(int radioOptionId) {
+        waitForView(withId(radioOptionId), displayingAtLeastOption(0))
+                .performViewAction(scrollTo());
+        var radioButton =
+                waitForView(
+                        allOf(withId(R.id.radio_button), isDescendantOfA(withId(radioOptionId))));
+        radioButton.click();
+        radioButton.check(matches(isChecked()));
     }
 
     @Test
@@ -391,13 +396,11 @@ public class PrivacyGuideFragmentTest {
 
         navigateFromCardToNext(FragmentType.HISTORY_SYNC);
         testButtonVisibility(true, true, false);
-        onView(withId(R.id.enhanced_option)).perform(click());
-        onInternalRadioButtonOfViewWithId(R.id.enhanced_option).check(matches(isChecked()));
+        scrollToAndSelectRadioButton(R.id.enhanced_option);
 
         navigateFromCardToNext(FragmentType.SAFE_BROWSING);
         testButtonVisibility(false, true, true);
-        onView(withId(R.id.block_third_party)).perform(click());
-        onInternalRadioButtonOfViewWithId(R.id.block_third_party).check(matches(isChecked()));
+        scrollToAndSelectRadioButton(R.id.block_third_party);
 
         navigateFromCardToNext(FragmentType.COOKIES);
         testButtonVisibility(false, false, false);
@@ -416,14 +419,10 @@ public class PrivacyGuideFragmentTest {
         goToCard(FragmentType.DONE);
 
         navigateBackFromCard(FragmentType.DONE);
-        waitForView(withId(R.id.block_third_party), displayingAtLeastOption(100));
-        onInternalRadioButtonOfViewWithId(R.id.block_third_party).perform(click());
-        onInternalRadioButtonOfViewWithId(R.id.block_third_party).check(matches(isChecked()));
+        scrollToAndSelectRadioButton(R.id.block_third_party);
 
         navigateBackFromCard(FragmentType.COOKIES);
-        waitForView(withId(R.id.enhanced_option), displayingAtLeastOption(100));
-        onInternalRadioButtonOfViewWithId(R.id.enhanced_option).perform(click());
-        onInternalRadioButtonOfViewWithId(R.id.enhanced_option).check(matches(isChecked()));
+        scrollToAndSelectRadioButton(R.id.enhanced_option);
 
         navigateBackFromCard(FragmentType.SAFE_BROWSING);
         waitForView(withId(R.id.history_sync_switch), displayingAtLeastOption(100));
@@ -908,7 +907,7 @@ public class PrivacyGuideFragmentTest {
                         SETTINGS_STATES_HISTOGRAM,
                         PrivacyGuideSettingsStates.SAFE_BROWSING_STANDARD_TO_ENHANCED);
 
-        onView(withId(R.id.enhanced_option)).perform(click());
+        scrollToAndSelectRadioButton(R.id.enhanced_option);
         navigateFromCardToNext(FragmentType.SAFE_BROWSING);
 
         histogram.assertExpected();
@@ -945,7 +944,7 @@ public class PrivacyGuideFragmentTest {
                         SETTINGS_STATES_HISTOGRAM,
                         PrivacyGuideSettingsStates.SAFE_BROWSING_ENHANCED_TO_STANDARD);
 
-        onView(withId(R.id.standard_option)).perform(scrollTo(), click());
+        scrollToAndSelectRadioButton(R.id.standard_option);
         navigateFromCardToNext(FragmentType.SAFE_BROWSING);
 
         histogram.assertExpected();
@@ -964,7 +963,7 @@ public class PrivacyGuideFragmentTest {
                         SETTINGS_STATES_HISTOGRAM,
                         PrivacyGuideSettingsStates.SAFE_BROWSING_STANDARD_TO_ENHANCED);
 
-        onView(withId(R.id.enhanced_option)).perform(click());
+        scrollToAndSelectRadioButton(R.id.enhanced_option);
         mPrivacyGuideTestRule.recreateActivity();
         navigateFromCardToNext(FragmentType.SAFE_BROWSING);
 
@@ -1076,7 +1075,7 @@ public class PrivacyGuideFragmentTest {
                         SETTINGS_STATES_HISTOGRAM,
                         PrivacyGuideSettingsStates.BLOCK3P_INCOGNITO_TO3P);
 
-        onView(withId(R.id.block_third_party)).perform(scrollTo(), click());
+        scrollToAndSelectRadioButton(R.id.block_third_party);
         navigateFromCardToNext(FragmentType.COOKIES);
 
         histogram.assertExpected();
@@ -1095,7 +1094,7 @@ public class PrivacyGuideFragmentTest {
                         SETTINGS_STATES_HISTOGRAM,
                         PrivacyGuideSettingsStates.BLOCK3P_TO3P_INCOGNITO);
 
-        onView(withId(R.id.allow_third_party)).perform(click());
+        scrollToAndSelectRadioButton(R.id.allow_third_party);
         navigateFromCardToNext(FragmentType.COOKIES);
 
         histogram.assertExpected();
@@ -1131,7 +1130,7 @@ public class PrivacyGuideFragmentTest {
                         SETTINGS_STATES_HISTOGRAM,
                         PrivacyGuideSettingsStates.BLOCK3P_INCOGNITO_TO3P);
 
-        onView(withId(R.id.block_third_party)).perform(scrollTo(), click());
+        scrollToAndSelectRadioButton(R.id.block_third_party);
         mPrivacyGuideTestRule.recreateActivity();
         navigateFromCardToNext(FragmentType.COOKIES);
 
