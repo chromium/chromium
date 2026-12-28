@@ -71,14 +71,16 @@ KeyDispatcher::KeyDispatcher(std::vector<KeyParams> key_sequence,
                              const TypeTool& type_tool,
                              ToolBase::ToolFinishedCallback on_complete,
                              TaskId task_id,
-                             Journal& journal)
+                             Journal& journal,
+                             WebElement initial_focused_element)
     : key_sequence_(std::move(key_sequence)),
       action_(std::move(action)),
       resolved_target_(resolved_target),
       type_tool_(type_tool),
       on_complete_(std::move(on_complete)),
       task_id_(task_id),
-      journal_(journal) {
+      journal_(journal),
+      initial_focused_element_(std::move(initial_focused_element)) {
   base::TimeDelta input_delay = features::kGlicActorKeyUpDuration.Get();
   WebElement focused_element = FindFocusedElement(*type_tool_->frame());
 
@@ -126,6 +128,11 @@ bool KeyDispatcher::ShouldRestartOnFocusSwap(
   }
 
   if (!focused_element || !focused_element.IsEditable()) {
+    return false;
+  }
+
+  if (!initial_focused_element_.IsNull() &&
+      focused_element == initial_focused_element_) {
     return false;
   }
 

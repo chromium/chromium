@@ -329,5 +329,112 @@ IN_PROC_BROWSER_TEST_F(ActorUafRegressionTypeToolCancelBrowserTest,
   EXPECT_TRUE(main_frame()->IsRenderFrameLive());
 }
 
+class ActorUafRegressionTypeToolKeyboardSelectAllBrowserTest
+    : public ActorUafRegressionBrowserTest {
+ public:
+  ActorUafRegressionTypeToolKeyboardSelectAllBrowserTest() {
+    features_.InitAndEnableFeatureWithParameters(
+        kActorTypeToolKeyboardSelectAll,
+        {{kActorTypeToolKeyboardSelectAllScope.name, "all_editable"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList features_;
+};
+
+IN_PROC_BROWSER_TEST_F(ActorUafRegressionTypeToolKeyboardSelectAllBrowserTest,
+                       DetachOnSelectAllKeyDown) {
+  SetupAbaFrames("/actor/input.html");
+  RenderFrameHost* inner_rfh = GetInnerRfh();
+  ASSERT_TRUE(inner_rfh);
+
+  ASSERT_TRUE(ExecJs(inner_rfh, R"JS(
+    const input = document.getElementById('input');
+    input.value = 'existing';
+    input.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
+        parent.parent.window.detachedOn = 'chord_keydown';
+        parent.parent.document.getElementById('mid').remove();
+      }
+    });
+  )JS"));
+
+  const int32_t target_id = GetDOMNodeId(*inner_rfh, "#input").value();
+  std::unique_ptr<ToolRequest> action = MakeTypeRequest(
+      *inner_rfh, target_id, "hello", /*follow_by_enter=*/false);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+
+  ASSERT_TRUE(result.Wait());
+  ASSERT_TRUE(main_frame()->IsRenderFrameLive());
+  EXPECT_EQ(true, content::EvalJs(main_frame(),
+                                  "document.getElementById('mid') === null"));
+  EXPECT_EQ("chord_keydown",
+            content::EvalJs(main_frame(), "window.detachedOn"));
+}
+
+IN_PROC_BROWSER_TEST_F(ActorUafRegressionTypeToolKeyboardSelectAllBrowserTest,
+                       DetachOnSelectAllKeyUp) {
+  SetupAbaFrames("/actor/input.html");
+  RenderFrameHost* inner_rfh = GetInnerRfh();
+  ASSERT_TRUE(inner_rfh);
+
+  ASSERT_TRUE(ExecJs(inner_rfh, R"JS(
+    const input = document.getElementById('input');
+    input.value = 'existing';
+    input.addEventListener('keyup', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
+        parent.parent.window.detachedOn = 'chord_keyup';
+        parent.parent.document.getElementById('mid').remove();
+      }
+    });
+  )JS"));
+
+  const int32_t target_id = GetDOMNodeId(*inner_rfh, "#input").value();
+  std::unique_ptr<ToolRequest> action = MakeTypeRequest(
+      *inner_rfh, target_id, "hello", /*follow_by_enter=*/false);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+
+  ASSERT_TRUE(result.Wait());
+  ASSERT_TRUE(main_frame()->IsRenderFrameLive());
+  EXPECT_EQ(true, content::EvalJs(main_frame(),
+                                  "document.getElementById('mid') === null"));
+  EXPECT_EQ("chord_keyup", content::EvalJs(main_frame(), "window.detachedOn"));
+}
+
+IN_PROC_BROWSER_TEST_F(ActorUafRegressionTypeToolKeyboardSelectAllBrowserTest,
+                       DetachOnPasteFallbackBackspaceKeyDown) {
+  SetupAbaFrames("/actor/input.html");
+  RenderFrameHost* inner_rfh = GetInnerRfh();
+  ASSERT_TRUE(inner_rfh);
+
+  ASSERT_TRUE(ExecJs(inner_rfh, R"JS(
+    const input = document.getElementById('input');
+    input.value = 'existing';
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Backspace') {
+        parent.parent.window.detachedOn = 'backspace_keydown';
+        parent.parent.document.getElementById('mid').remove();
+      }
+    });
+  )JS"));
+
+  const int32_t target_id = GetDOMNodeId(*inner_rfh, "#input").value();
+  // Multiline text forces PasteTextFallback, which sends Backspace first when
+  // the Select-All chord ran on a non-empty native editable.
+  std::unique_ptr<ToolRequest> action = MakeTypeRequest(
+      *inner_rfh, target_id, "line1\nline2", /*follow_by_enter=*/false);
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+
+  ASSERT_TRUE(result.Wait());
+  ASSERT_TRUE(main_frame()->IsRenderFrameLive());
+  EXPECT_EQ(true, content::EvalJs(main_frame(),
+                                  "document.getElementById('mid') === null"));
+  EXPECT_EQ("backspace_keydown",
+            content::EvalJs(main_frame(), "window.detachedOn"));
+}
+
 }  // namespace
 }  // namespace actor

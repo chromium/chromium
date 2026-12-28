@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, minimum-scale=1.0">
+    <title>Virtual editor and keyboard Select-All test page</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 4px;
+        font-family: monospace;
+        font-size: 11px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: repeat(3, 210px);
+        gap: 6px;
+        align-items: start;
+      }
+      .editor, .surface, .box {
+        position: relative;
+        width: 200px;
+        height: 28px;
+        border: 1px solid #444;
+        overflow: hidden;
+        background: #f7f7f7;
+      }
+      .lines, .lines > span {
+        display: block;
+        width: 100%;
+        height: 100%;
+        line-height: 26px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      /* Focusable, non-display:none hidden proxy matching Monaco/CodeMirror. */
+      .proxy {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: 0;
+        border: 0;
+        opacity: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      #canvas-wrapper {
+        position: relative;
+        width: 180px;
+        height: 28px;
+        padding: 0;
+        border: 0;
+      }
+      #canvas-surface {
+        display: block;
+        width: 180px;
+        height: 28px;
+        background: #dde;
+      }
+      #grid-surface {
+        position: relative;
+        display: flex;
+        width: 200px;
+        height: 28px;
+        border: 1px solid #444;
+      }
+      #grid-only-span, #grid-cell, #grid-detach-cell {
+        flex: 1;
+        height: 100%;
+        line-height: 26px;
+        border-right: 1px solid #999;
+        overflow: hidden;
+      }
+      #grid-detach-span {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #input-wrapper {
+        width: 180px;
+        height: 28px;
+        padding: 0;
+        border: 0;
+      }
+      #wrapped-input {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .row {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        height: 28px;
+      }
+      .row input, .row textarea {
+        width: 95px;
+        height: 26px;
+      }
+      #digit-label {
+        display: inline-block;
+        width: 70px;
+        height: 26px;
+        line-height: 26px;
+        background: #eee;
+        border: 1px solid #666;
+      }
+      #cross-frame-iframe {
+        width: 1px;
+        height: 1px;
+        border: 0;
+        opacity: 0;
+        pointer-events: none;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      td {
+        padding: 0;
+      }
+      #direct-input, #direct-textarea, #direct-ce, #second-textarea {
+        width: 180px;
+        height: 26px;
+        border: 1px solid #444;
+      }
+      #non-editable-sink {
+        width: 90px;
+        height: 26px;
+        border: 1px solid #444;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <!-- 1. Empty hidden textarea proxy (Monaco/Mathcha shape) -->
+      <div id="ve-empty" class="editor">
+        <div class="lines"><span id="ve-empty-line">initial line</span></div>
+        <textarea id="ve-empty-proxy" class="proxy" aria-label="empty-proxy"></textarea>
+      </div>
+
+      <!-- 2. Non-empty hidden textarea proxy (CodeMirror 5 / 0018 shape) -->
+      <div id="ve-nonempty" class="editor">
+        <div class="lines"><span id="ve-nonempty-line">&lt;form&gt;old&lt;/form&gt;</span></div>
+        <textarea id="ve-nonempty-proxy" class="proxy" aria-label="nonempty-proxy">scratch buffer</textarea>
+      </div>
+
+      <!-- 3. Virtual editor that detaches/re-renders clicked line span -->
+      <div id="ve-detach" class="editor">
+        <div class="lines"><span id="ve-detach-line">detach me</span></div>
+        <textarea id="ve-detach-proxy" class="proxy" aria-label="detach-proxy"></textarea>
+      </div>
+
+      <!-- 4. Handlerless hidden textarea proxy -->
+      <div id="handlerless-surface" class="surface">
+        <span>handlerless</span>
+        <textarea id="handlerless-proxy" class="proxy" aria-label="handlerless-proxy">old proxy text</textarea>
+      </div>
+
+      <!-- 5. Canvas surface (+ wrapper for DOMNodeId test) -->
+      <div id="canvas-wrapper">
+        <canvas id="canvas-surface" width="180" height="28"></canvas>
+        <textarea id="canvas-proxy" class="proxy" aria-label="canvas-proxy"></textarea>
+      </div>
+
+      <!-- 6. ARIA grid / gridcell + detaching child span -->
+      <div id="grid-surface" role="grid">
+        <span id="grid-only-span">grid</span>
+        <div id="grid-cell" role="gridcell">A1</div>
+        <div id="grid-detach-cell" role="gridcell"><span id="grid-detach-span">B1</span></div>
+        <textarea id="grid-proxy" class="proxy" aria-label="grid-proxy"></textarea>
+      </div>
+
+      <!-- 7. Legacy table/tr/td wrapping a virtual editor (must NOT be excluded) -->
+      <table><tr><td>
+        <div id="ve-table" class="editor">
+          <div class="lines"><span id="ve-table-line">table editor</span></div>
+          <textarea id="ve-table-proxy" class="proxy" aria-label="table-proxy"></textarea>
+        </div>
+      </td></tr></table>
+
+      <!-- 8. Cross-frame same-origin iframe focus (Docs-style proxy) -->
+      <div class="row">
+        <div id="cross-frame-surface" class="surface" style="width: 180px;">cross-frame</div>
+        <iframe id="cross-frame-iframe" srcdoc="<!DOCTYPE html><body style='margin:0'><div id='inner-ce' contenteditable='true'></div><script>const ce=document.getElementById('inner-ce');ce.addEventListener('keydown',e=>{const s=parent.window.crossFrameState;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){s.chordCount++;s.selectedAll=true;e.preventDefault();}else if(e.key==='Backspace'&&s.selectedAll){s.modelText='';s.selectedAll=false;e.preventDefault();}});</script></body>"></iframe>
+      </div>
+
+      <!-- 9a. Wrapper div containing a plain input -->
+      <div id="input-wrapper">
+        <input id="wrapped-input" type="text" value="old">
+      </div>
+
+      <!-- 9b. Sibling label pointing to a naive digit-only input -->
+      <div class="row">
+        <label id="digit-label" for="digit-input">Digits</label>
+        <input id="digit-input" type="text" value="12345">
+      </div>
+
+      <!-- 10a. Directly-clicked non-contenteditable role="textbox" (handled) -->
+      <div id="role-tb-handled" class="box" tabindex="0" role="textbox">hello world</div>
+
+      <!-- 10b. Directly-clicked non-contenteditable role="textbox" (unhandled) -->
+      <div id="role-tb-unhandled" class="box" tabindex="0" role="textbox">keep</div>
+
+      <!-- 10c. Readonly & disabled form controls -->
+      <div class="row">
+        <input id="readonly-role-textbox" type="text" readonly role="textbox" value="keep">
+        <input id="readonly-input" type="text" readonly value="keep">
+      </div>
+      <div class="row">
+        <input id="disabled-input" type="text" disabled value="keep">
+        <span id="selection-text">selectable</span>
+      </div>
+
+      <!-- 11. Directly-clicked native editables -->
+      <input id="direct-input" type="text" value="old input">
+      <textarea id="direct-textarea">old textarea</textarea>
+      <div id="direct-ce" contenteditable="true">old ce</div>
+
+      <!-- 12. Helpers for post-chord focus-change tests -->
+      <div class="row">
+        <div id="non-editable-sink" tabindex="0">sink</div>
+        <textarea id="second-textarea" aria-label="second"></textarea>
+      </div>
+
+      <!-- 13. Hidden-proxy EditContext virtual editor -->
+      <div id="ve-editcontext" class="editor">
+        <div class="lines"><span id="ve-editcontext-line">initial ec</span></div>
+        <div id="ve-editcontext-proxy" class="proxy" tabindex="0" aria-label="editcontext-proxy"></div>
+      </div>
+
+      <!-- 14. Directly-clicked EditContext host -->
+      <div id="direct-editcontext" class="editor" tabindex="0">
+        <div class="lines"><span id="direct-editcontext-line">initial direct ec</span></div>
+      </div>
+    </div>
+
+    <script>
+      function isSelectAll(e) {
+        return (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a';
+      }
+
+      function serializeKeyEvent(e) {
+        return {
+          type: e.type,
+          key: e.key,
+          code: e.code,
+          keyCode: e.keyCode,
+          ctrlKey: e.ctrlKey,
+          metaKey: e.metaKey,
+          shiftKey: e.shiftKey,
+          altKey: e.altKey,
+          isTrusted: e.isTrusted,
+        };
+      }
+
+      window.editors = {};
+
+      function setupVirtualEditor(name, containerId, initialText, initialCaret,
+                                  options = {}) {
+        const container = document.getElementById(containerId);
+        const lines = container.querySelector('.lines');
+        const proxy = container.querySelector('textarea');
+        const state = {
+          modelText: initialText,
+          caret: initialCaret,
+          selectedAll: false,
+          chordCount: 0,
+          chordKeypressCount: 0,
+          clickCount: 0,
+          pasteCount: 0,
+          selectCount: 0,
+          selectStartCount: 0,
+          proxySelectedDuringChord: false,
+          proxySelectedBeforeBackspace: false,
+          modelWhenBackslashSeen: null,
+          backslashSawNonEmpty: null,
+          modelWhenPasteSeen: null,
+          detachedLine: false,
+          keyLog: [],
+          render() {
+            const span = lines.querySelector('span');
+            if (span) {
+              span.textContent = state.modelText.length ? state.modelText : '\u00a0';
+            }
+          },
+          reset(text, caret, proxyValue = '') {
+            state.modelText = text;
+            state.caret = caret;
+            state.selectedAll = false;
+            state.chordCount = 0;
+            state.chordKeypressCount = 0;
+            state.clickCount = 0;
+            state.pasteCount = 0;
+            state.selectCount = 0;
+            state.selectStartCount = 0;
+            state.proxySelectedDuringChord = false;
+            state.proxySelectedBeforeBackspace = false;
+            state.modelWhenBackslashSeen = null;
+            state.backslashSawNonEmpty = null;
+            state.modelWhenPasteSeen = null;
+            state.detachedLine = false;
+            state.keyLog = [];
+            proxy.value = proxyValue;
+            state.render();
+          },
+        };
+
+        container.addEventListener('mousedown', e => {
+          e.preventDefault();
+          if (options.detachOnMousedown) {
+            const oldSpan = lines.querySelector('span');
+            if (oldSpan) {
+              oldSpan.remove();
+            }
+            const newSpan = document.createElement('span');
+            newSpan.id = containerId + '-line-rerendered';
+            lines.appendChild(newSpan);
+            state.detachedLine = true;
+            state.render();
+          }
+          state.selectedAll = false;
+          state.caret = Math.min(state.caret, state.modelText.length);
+          proxy.focus();
+        });
+
+        container.addEventListener('click', () => {
+          state.clickCount++;
+        });
+
+        proxy.addEventListener('select', () => {
+          if (proxy.selectionStart !== proxy.selectionEnd) {
+            state.selectCount++;
+          }
+        });
+        proxy.addEventListener('selectstart', () => {
+          state.selectStartCount++;
+        });
+
+        proxy.addEventListener('keydown', e => {
+          state.keyLog.push(serializeKeyEvent(e));
+          if (isSelectAll(e)) {
+            state.chordCount++;
+            state.proxySelectedDuringChord =
+                proxy.selectionStart !== proxy.selectionEnd;
+            state.selectedAll = true;
+            e.preventDefault();
+            return;
+          }
+          if (e.key === 'Backspace') {
+            state.proxySelectedBeforeBackspace =
+                proxy.selectionStart !== proxy.selectionEnd;
+            e.preventDefault();
+            if (state.selectedAll) {
+              state.modelText = '';
+              state.caret = 0;
+              state.selectedAll = false;
+              proxy.value = '';
+            } else if (state.caret > 0) {
+              state.modelText =
+                  state.modelText.slice(0, state.caret - 1) +
+                  state.modelText.slice(state.caret);
+              state.caret--;
+            }
+            state.render();
+            return;
+          }
+          if (e.key === '\\') {
+            state.modelWhenBackslashSeen = state.modelText;
+            state.backslashSawNonEmpty = state.modelText.length > 0;
+          }
+        });
+
+        proxy.addEventListener('keypress', e => {
+          state.keyLog.push(serializeKeyEvent(e));
+          if (e.ctrlKey || e.metaKey) {
+            state.chordKeypressCount++;
+          }
+        });
+
+        proxy.addEventListener('keyup', e => {
+          state.keyLog.push(serializeKeyEvent(e));
+        });
+
+        proxy.addEventListener('input', e => {
+          const inserted = (e.data !== null && e.data !== undefined)
+              ? e.data
+              : proxy.value;
+          proxy.value = '';
+          if (!inserted) {
+            return;
+          }
+          state.modelText =
+              state.modelText.slice(0, state.caret) +
+              inserted +
+              state.modelText.slice(state.caret);
+          state.caret += inserted.length;
+          state.selectedAll = false;
+          state.render();
+        });
+
+        proxy.addEventListener('paste', e => {
+          e.preventDefault();
+          const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+          state.pasteCount++;
+          state.modelWhenPasteSeen = state.modelText;
+          state.keyLog.push({type: 'paste', text});
+          // Intentionally splice at caret (without clearing on selectedAll) so
+          // tests prove Backspace cleared the model before paste ran.
+          state.modelText =
+              state.modelText.slice(0, state.caret) +
+              text +
+              state.modelText.slice(state.caret);
+          state.caret += text.length;
+          state.selectedAll = false;
+          state.render();
+        });
+
+        window.editors[name] = state;
+      }
+
+      setupVirtualEditor('empty', 've-empty', 'initial line', 7);
+      setupVirtualEditor('nonempty', 've-nonempty', '<form>old</form>', 6);
+      setupVirtualEditor('detach', 've-detach', 'detach me', 3,
+                         {detachOnMousedown: true});
+      setupVirtualEditor('table', 've-table', 'table editor', 5);
+
+      // 4. Handlerless proxy.
+      window.handlerlessState = {chordCount: 0, keyLog: []};
+      const handlerlessProxy = document.getElementById('handlerless-proxy');
+      document.getElementById('handlerless-surface')
+          .addEventListener('mousedown', e => {
+            e.preventDefault();
+            handlerlessProxy.focus();
+          });
+      handlerlessProxy.addEventListener('keydown', e => {
+        window.handlerlessState.keyLog.push(serializeKeyEvent(e));
+        if (isSelectAll(e)) {
+          window.handlerlessState.chordCount++;
+        }
+      });
+
+      // 5. Canvas surface.
+      window.canvasState = {chordCount: 0, selectedAllCells: false, cells: 'A1,B1'};
+      const canvasProxy = document.getElementById('canvas-proxy');
+      document.getElementById('canvas-surface')
+          .addEventListener('mousedown', e => {
+            e.preventDefault();
+            canvasProxy.focus();
+          });
+      canvasProxy.addEventListener('keydown', e => {
+        if (isSelectAll(e)) {
+          window.canvasState.chordCount++;
+          window.canvasState.selectedAllCells = true;
+          e.preventDefault();
+        } else if (e.key === 'Backspace' && window.canvasState.selectedAllCells) {
+          window.canvasState.cells = '';
+          e.preventDefault();
+        }
+      });
+
+      // 6. ARIA grid / gridcell.
+      window.gridState = {
+        chordCount: 0,
+        selectedAllCells: false,
+        cells: 'A1,B1',
+        detachedSpan: false,
+      };
+      const gridProxy = document.getElementById('grid-proxy');
+      document.getElementById('grid-surface')
+          .addEventListener('mousedown', e => {
+            e.preventDefault();
+            if (e.target.id === 'grid-detach-span') {
+              e.target.remove();
+              window.gridState.detachedSpan = true;
+            }
+            gridProxy.focus();
+          });
+      gridProxy.addEventListener('keydown', e => {
+        if (isSelectAll(e)) {
+          window.gridState.chordCount++;
+          window.gridState.selectedAllCells = true;
+          e.preventDefault();
+        } else if (e.key === 'Backspace' && window.gridState.selectedAllCells) {
+          window.gridState.cells = '';
+          e.preventDefault();
+        }
+      });
+
+      // 8. Cross-frame iframe proxy.
+      window.crossFrameState = {
+        chordCount: 0,
+        selectedAll: false,
+        modelText: 'doc text',
+      };
+      document.getElementById('cross-frame-surface')
+          .addEventListener('mousedown', e => {
+            e.preventDefault();
+            const iframe = document.getElementById('cross-frame-iframe');
+            iframe.contentDocument.getElementById('inner-ce').focus();
+          });
+
+      // 9b. Naive digit-only input.
+      window.digitState = {chordCount: 0, preventedChord: false};
+      const digitInput = document.getElementById('digit-input');
+      digitInput.addEventListener('focus', () => {
+        // Ensure a collapsed caret so the kHandledApplication fallback is
+        // exercised even if focusing via <label> would otherwise select all.
+        if (digitInput.value.length >= 2) {
+          digitInput.setSelectionRange(2, 2);
+        }
+      });
+      digitInput.addEventListener('keydown', e => {
+        if (isSelectAll(e)) {
+          window.digitState.chordCount++;
+        }
+        if (!/^[0-9]$/.test(e.key) && e.key !== 'Backspace') {
+          if (isSelectAll(e)) {
+            window.digitState.preventedChord = true;
+          }
+          e.preventDefault();
+        }
+      });
+
+      // 10a. Handled non-contenteditable role="textbox".
+      window.roleTbHandled = {
+        modelText: 'hello world',
+        selectedAll: false,
+        selectDomOnChord: false,
+        chordCount: 0,
+        clickCount: 0,
+      };
+      const roleTbHandledEl = document.getElementById('role-tb-handled');
+      roleTbHandledEl.addEventListener('click', () => {
+        window.roleTbHandled.clickCount++;
+      });
+      roleTbHandledEl.addEventListener('keydown', e => {
+        const s = window.roleTbHandled;
+        if (isSelectAll(e)) {
+          s.chordCount++;
+          s.selectedAll = true;
+          if (s.selectDomOnChord && roleTbHandledEl.firstChild) {
+            const range = document.createRange();
+            range.selectNodeContents(roleTbHandledEl);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          e.preventDefault();
+        } else if (e.key === 'Backspace') {
+          e.preventDefault();
+          if (s.selectedAll) {
+            s.modelText = '';
+            s.selectedAll = false;
+            window.getSelection().removeAllRanges();
+          } else {
+            s.modelText = s.modelText.slice(0, -1);
+          }
+          roleTbHandledEl.textContent = s.modelText;
+        } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          s.modelText += e.key;
+          s.selectedAll = false;
+          roleTbHandledEl.textContent = s.modelText;
+        }
+      });
+
+      // 10b. Unhandled non-contenteditable role="textbox".
+      window.roleTbUnhandled = {chordCount: 0, backspaceCount: 0, clickCount: 0};
+      const roleTbUnhandledEl = document.getElementById('role-tb-unhandled');
+      roleTbUnhandledEl.addEventListener('click', () => {
+        window.roleTbUnhandled.clickCount++;
+      });
+      roleTbUnhandledEl.addEventListener('keydown', e => {
+        if (isSelectAll(e)) {
+          window.roleTbUnhandled.chordCount++;
+        } else if (e.key === 'Backspace') {
+          window.roleTbUnhandled.backspaceCount++;
+        }
+      });
+
+      // Track chords on direct/wrapped/readonly/disabled controls.
+      window.directChords = {};
+      for (const id of [
+        'wrapped-input',
+        'readonly-role-textbox',
+        'readonly-input',
+        'disabled-input',
+        'direct-input',
+        'direct-textarea',
+        'direct-ce',
+      ]) {
+        window.directChords[id] = 0;
+        document.getElementById(id).addEventListener('keydown', e => {
+          if (isSelectAll(e)) {
+            window.directChords[id]++;
+          }
+        });
+      }
+
+      // 13 & 14. EditContext virtual editors (requires a secure context):
+      // hidden-proxy (#ve-editcontext) and directly-clicked host
+      // (#direct-editcontext).
+      if (window.EditContext) {
+        function setupEditContextEditor(
+            containerId, hostId, lineId, initialText, initialCaret,
+            useProxyFocus) {
+          const container = document.getElementById(containerId);
+          const host = document.getElementById(hostId);
+          const line = document.getElementById(lineId);
+          const ec = new EditContext({
+            text: initialText,
+            selectionStart: initialCaret,
+            selectionEnd: initialCaret,
+          });
+          host.editContext = ec;
+          const state = {
+            modelText: ec.text,
+            selectedAll: false,
+            chordCount: 0,
+            pasteCount: 0,
+            modelWhenPasteSeen: null,
+            render() {
+              line.textContent =
+                  state.modelText.length ? state.modelText : '\u00a0';
+            },
+            reset(text, caret) {
+              ec.updateText(0, ec.text.length, text);
+              ec.updateSelection(caret, caret);
+              state.modelText = ec.text;
+              state.selectedAll = false;
+              state.chordCount = 0;
+              state.pasteCount = 0;
+              state.modelWhenPasteSeen = null;
+              state.render();
+            },
+          };
+          container.addEventListener('mousedown', e => {
+            if (useProxyFocus) {
+              e.preventDefault();
+            }
+            state.selectedAll = false;
+            if (useProxyFocus) {
+              host.focus();
+            }
+          });
+          host.addEventListener('keydown', e => {
+            if (isSelectAll(e)) {
+              state.chordCount++;
+              state.selectedAll = true;
+              e.preventDefault();
+              return;
+            }
+            if (e.key === 'Backspace') {
+              e.preventDefault();
+              if (state.selectedAll) {
+                ec.updateText(0, ec.text.length, '');
+                ec.updateSelection(0, 0);
+                state.modelText = '';
+                state.selectedAll = false;
+              } else if (ec.selectionStart > 0) {
+                const pos = ec.selectionStart;
+                ec.updateText(pos - 1, pos, '');
+                ec.updateSelection(pos - 1, pos - 1);
+                state.modelText = ec.text;
+              }
+              state.render();
+            }
+          });
+          ec.addEventListener('textupdate', () => {
+            state.modelText = ec.text;
+            state.selectedAll = false;
+            state.render();
+          });
+          host.addEventListener('paste', e => {
+            e.preventDefault();
+            const text =
+                e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+            state.pasteCount++;
+            state.modelWhenPasteSeen = state.modelText;
+            // Intentionally splice at the EditContext caret (without clearing
+            // on selectedAll) so tests prove Backspace cleared the model first.
+            const pos = ec.selectionStart;
+            ec.updateText(pos, ec.selectionEnd, text);
+            ec.updateSelection(pos + text.length, pos + text.length);
+            state.modelText = ec.text;
+            state.selectedAll = false;
+            state.render();
+          });
+          return state;
+        }
+        window.editContextEditor = setupEditContextEditor(
+            've-editcontext', 've-editcontext-proxy', 've-editcontext-line',
+            'initial ec', 7, /*useProxyFocus=*/ true);
+        window.directEditContextEditor = setupEditContextEditor(
+            'direct-editcontext', 'direct-editcontext',
+            'direct-editcontext-line', 'initial direct ec', 7,
+            /*useProxyFocus=*/ false);
+      }
+    </script>
+  </body>
+</html>
