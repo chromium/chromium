@@ -240,8 +240,9 @@ TEST_F(PageActionMenuViewControllerTest, HideReaderModeButtonTapped) {
   OCMExpect([mock_page_action_menu_handler_
                 dismissPageActionMenuWithCompletion:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
-        void (^completion)(void);
-        [invocation getArgument:&completion atIndex:2];
+        void* raw_completion = nullptr;
+        [invocation getArgument:&raw_completion atIndex:2];
+        void (^completion)(void) = (__bridge void (^)(void))raw_completion;
         if (completion) {
           completion();
         }
@@ -267,8 +268,9 @@ TEST_F(PageActionMenuViewControllerTest, ShowReaderModeButtonTapped) {
   OCMExpect([mock_page_action_menu_handler_
                 dismissPageActionMenuWithCompletion:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
-        void (^completion)(void);
-        [invocation getArgument:&completion atIndex:2];
+        void* raw_completion = nullptr;
+        [invocation getArgument:&raw_completion atIndex:2];
+        void (^completion)(void) = (__bridge void (^)(void))raw_completion;
         if (completion) {
           completion();
         }
@@ -295,8 +297,9 @@ TEST_F(PageActionMenuViewControllerTest, LensButtonTapped) {
   OCMExpect([mock_page_action_menu_handler_
                 dismissPageActionMenuWithCompletion:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
-        void (^completion)(void);
-        [invocation getArgument:&completion atIndex:2];
+        void* raw_completion = nullptr;
+        [invocation getArgument:&raw_completion atIndex:2];
+        void (^completion)(void) = (__bridge void (^)(void))raw_completion;
         if (completion) {
           completion();
         }

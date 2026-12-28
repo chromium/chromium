@@ -3305,8 +3305,9 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonDisabledWhenLensOverlayVisible) {
         [invocation getArgument:&highlighted atIndex:3];
         BOOL enabled;
         [invocation getArgument:&enabled atIndex:4];
-        UIImage* avatar;
-        [invocation getArgument:&avatar atIndex:5];
+        void* raw_avatar = nullptr;
+        [invocation getArgument:&raw_avatar atIndex:5];
+        UIImage* avatar = (__bridge UIImage*)raw_avatar;
         BOOL signedIn;
         [invocation getArgument:&signedIn atIndex:6];
 

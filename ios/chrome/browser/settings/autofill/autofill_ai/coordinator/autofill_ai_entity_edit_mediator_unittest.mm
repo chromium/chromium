@@ -200,8 +200,10 @@ TEST_F(AutofillAIEntityEditMediatorTest, OpensPassport) {
                                          canReusePreviousAuth:YES
                                                       handler:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
-        void (^handler)(ReauthenticationResult);
-        [invocation getArgument:&handler atIndex:4];
+        void* raw_handler = nullptr;
+        [invocation getArgument:&raw_handler atIndex:4];
+        void (^handler)(ReauthenticationResult) =
+            (__bridge void (^)(ReauthenticationResult))raw_handler;
         handler(ReauthenticationResult::kSuccess);
       });
 

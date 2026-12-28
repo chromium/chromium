@@ -467,9 +467,12 @@ TEST_F(AssistantContainerViewControllerTest,
   OCMStub([mock_coordinator animateAlongsideTransition:[OCMArg any]
                                             completion:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
+        void* raw_completion = nullptr;
+        [invocation getArgument:&raw_completion atIndex:3];
         void (^completion)(id<UIViewControllerTransitionCoordinatorContext>) =
-            nil;
-        [invocation getArgument:&completion atIndex:3];
+            (__bridge void (^)(
+                id<UIViewControllerTransitionCoordinatorContext>))
+                raw_completion;
         if (completion) {
           completion(nil);
         }

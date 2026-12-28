@@ -841,8 +841,9 @@ TEST_F(BrowserModalHostTest, StartsAndStopsStoreKitCoordinator) {
                 clearPresentedStateWithCompletion:[OCMArg any]
                                    dismissOmnibox:YES])
       .andDo(^(NSInvocation* invocation) {
-        ProceduralBlock completion;
-        [invocation getArgument:&completion atIndex:2];
+        void* raw_completion = nullptr;
+        [invocation getArgument:&raw_completion atIndex:2];
+        ProceduralBlock completion = (__bridge ProceduralBlock)raw_completion;
         if (completion) {
           completion();
         }

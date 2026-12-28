@@ -665,8 +665,10 @@ TEST_F(GeminiSessionHandlerTest,
                 startGeminiLiveFirstRunWithBaseViewController:[OCMArg any]
                                                    completion:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
-        void (^completion)(BOOL success);
-        [invocation getArgument:&completion atIndex:3];
+        void* raw_completion = nullptr;
+        [invocation getArgument:&raw_completion atIndex:3];
+        void (^completion)(BOOL success) =
+            (__bridge void (^)(BOOL))raw_completion;
         if (completion) {
           completion(NO);
         }

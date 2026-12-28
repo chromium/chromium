@@ -449,9 +449,9 @@ TEST_F(DownloadListTableViewControllerTest,
   id mockMutator = OCMProtocolMock(@protocol(DownloadListMutator));
   OCMExpect([mockMutator filterRecordsWithKeyword:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
-        __weak NSString* keyword;
-        [invocation getArgument:&keyword atIndex:2];
-        lastKeyword = keyword;
+        void* raw_keyword = nullptr;
+        [invocation getArgument:&raw_keyword atIndex:2];
+        lastKeyword = (__bridge NSString*)raw_keyword;
       });
   OCMStub([mockMutator loadDownloadRecords]);
   controller_.mutator = mockMutator;

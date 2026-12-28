@@ -138,8 +138,10 @@ TEST_F(ImageSaverTest, SaveInvalidImagePresentsErrorAlert) {
   OCMStub([mock_photo_library_ performChanges:[OCMArg any]
                             completionHandler:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
-        void (^completion_handler)(BOOL, NSError*);
-        [invocation getArgument:&completion_handler atIndex:3];
+        void* raw_handler = nullptr;
+        [invocation getArgument:&raw_handler atIndex:3];
+        void (^completion_handler)(BOOL, NSError*) =
+            (__bridge void (^)(BOOL, NSError*))raw_handler;
         if (completion_handler) {
           NSError* error = [NSError errorWithDomain:PHPhotosErrorDomain
                                                code:PHPhotosErrorInvalidResource
@@ -198,8 +200,10 @@ TEST_F(ImageSaverTest,
   OCMStub([mock_photo_library_ performChanges:[OCMArg any]
                             completionHandler:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
-        void (^completion_handler)(BOOL, NSError*);
-        [invocation getArgument:&completion_handler atIndex:3];
+        void* raw_handler = nullptr;
+        [invocation getArgument:&raw_handler atIndex:3];
+        void (^completion_handler)(BOOL, NSError*) =
+            (__bridge void (^)(BOOL, NSError*))raw_handler;
         if (completion_handler) {
           NSError* error = [NSError errorWithDomain:@"TestPhotoErrorDomain"
                                                code:1
@@ -238,8 +242,10 @@ TEST_F(ImageSaverTest,
   OCMStub([mock_photo_library_ performChanges:[OCMArg any]
                             completionHandler:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
-        void (^completion_handler)(BOOL, NSError*);
-        [invocation getArgument:&completion_handler atIndex:3];
+        void* raw_handler = nullptr;
+        [invocation getArgument:&raw_handler atIndex:3];
+        void (^completion_handler)(BOOL, NSError*) =
+            (__bridge void (^)(BOOL, NSError*))raw_handler;
         if (completion_handler) {
           NSError* error = [NSError errorWithDomain:@"TestPhotoErrorDomain"
                                                code:1
@@ -278,8 +284,10 @@ TEST_F(ImageSaverTest,
   OCMStub([mock_photo_library_ performChanges:[OCMArg any]
                             completionHandler:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
-        void (^completion_handler)(BOOL, NSError*);
-        [invocation getArgument:&completion_handler atIndex:3];
+        void* raw_handler = nullptr;
+        [invocation getArgument:&raw_handler atIndex:3];
+        void (^completion_handler)(BOOL, NSError*) =
+            (__bridge void (^)(BOOL, NSError*))raw_handler;
         if (completion_handler) {
           NSError* error = [NSError errorWithDomain:@"TestPhotoErrorDomain"
                                                code:2
@@ -313,8 +321,10 @@ TEST_F(ImageSaverTest, SaveImageSuccessPresentsNoAlert) {
                             completionHandler:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
         *perform_changes_called = true;
-        void (^completion_handler)(BOOL, NSError*);
-        [invocation getArgument:&completion_handler atIndex:3];
+        void* raw_handler = nullptr;
+        [invocation getArgument:&raw_handler atIndex:3];
+        void (^completion_handler)(BOOL, NSError*) =
+            (__bridge void (^)(BOOL, NSError*))raw_handler;
         if (completion_handler) {
           completion_handler(YES, nil);
         }

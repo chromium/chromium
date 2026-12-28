@@ -630,8 +630,9 @@ TEST_F(ComposeboxPickerPresenterTest,
   OCMExpect([mock_modal dismissViewControllerAnimated:YES
                                            completion:[OCMArg any]])
       .andDo(^(NSInvocation* invocation) {
-        void (^completion)(void);
-        [invocation getArgument:&completion atIndex:3];
+        void* raw_completion = nullptr;
+        [invocation getArgument:&raw_completion atIndex:3];
+        void (^completion)(void) = (__bridge void (^)(void))raw_completion;
         dismissalCompletion = [completion copy];
       });
 

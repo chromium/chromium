@@ -510,8 +510,10 @@ class CredentialSuggestionBottomSheetMediatorTest : public PlatformTest {
                                                [OCMArg anyPointer])
                          completionHandler:[OCMArg any]])
         .andDo(^(NSInvocation* invocation) {
-          SuggestionsReadyCompletion completionHandler;
-          [invocation getArgument:&completionHandler atIndex:4];
+          void* raw_handler = nullptr;
+          [invocation getArgument:&raw_handler atIndex:4];
+          SuggestionsReadyCompletion completionHandler =
+              (__bridge SuggestionsReadyCompletion)raw_handler;
           completionHandler(suggestions, mockController);
         });
 

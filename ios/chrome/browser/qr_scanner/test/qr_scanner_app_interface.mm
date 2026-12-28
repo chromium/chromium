@@ -238,9 +238,9 @@ using scanner::CameraState;
   OCMStub([handler showComposeboxFromEntrypoint:ComposeboxEntrypoint::kOther
                                       withQuery:[OCMArg any]])
       .andDo(^(NSInvocation* inv) {
-        NSString* query;
-        [inv getArgument:&query atIndex:3];
-        resultHandler.lastQuery = query;
+        void* rawQuery = nullptr;
+        [inv getArgument:&rawQuery atIndex:3];
+        resultHandler.lastQuery = (__bridge NSString*)rawQuery;
       });
 }
 
