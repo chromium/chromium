@@ -4,6 +4,8 @@
 
 #include "chromeos/ash/components/boca/boca_session_util.h"
 
+#include <string>
+
 #include "chromeos/ash/components/boca/proto/roster.pb.h"
 #include "chromeos/ash/components/boca/session_api/constants.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -73,6 +75,58 @@ TEST_F(BocaSessionUtilTest, TestGetRosterWithNullInputShouldNotCrash) {
   ::boca::Session session;
   session.mutable_roster()->set_roster_id("123");
   ASSERT_EQ("123", GetRosterSafe(&session).roster_id());
+}
+
+TEST_F(BocaSessionUtilTest, SanitizeReceiverNamePreservesValidText) {
+  EXPECT_EQ("Classroom 101", SanitizeReceiverName("Classroom 101"));
+  EXPECT_EQ("教室 101", SanitizeReceiverName("教室 101"));
+  EXPECT_EQ("Café TV 😀", SanitizeReceiverName("Café TV 😀"));
+}
+
+TEST_F(BocaSessionUtilTest,
+       SanitizeReceiverNameStripsFormatAndCollapsesControlAndWhitespace) {
+  // Strips BiDi overrides/embeddings/isolates/marks and zero-width format
+  // chars.
+  EXPECT_EQ("Room101",
+            SanitizeReceiverName("Room\u202e\u202d\u202a\u202b\u202c"
+                                 "\u2066\u2067\u2068\u2069"
+                                 "\u200e\u200f\u061c\u200b\ufeff101"));
+  // Collapses ASCII/C1 control chars, line/paragraph separators, and Unicode
+  // whitespace into single spaces and trims ends.
+  EXPECT_EQ("Room 101",
+            SanitizeReceiverName(" \t\r\nRoom\x1b\x7f\u0085\u2028\u2029\u00a0"
+                                 "\u3000101\n "));
+  // Drops invalid UTF-8 bytes and Unicode non-characters.
+  EXPECT_EQ("Room101",
+            SanitizeReceiverName(std::string("Room\xff\xfe\xef\xb7\x90"
+                                             "\xef\xbf\xbf"
+                                             "101",
+                                             15)));
+  // Inputs with only whitespace/control/format chars become empty.
+  EXPECT_EQ("", SanitizeReceiverName(" \t\r\n\u202e\u200b\x07\u2028"));
+}
+
+TEST_F(BocaSessionUtilTest, SanitizeReceiverNameTruncatesByCodePoint) {
+  std::string long_emoji;
+  for (size_t i = 0; i < kMaxReceiverNameLength + 5; ++i) {
+    long_emoji += "😀";
+  }
+  std::string expected_emoji;
+  for (size_t i = 0; i < kMaxReceiverNameLength; ++i) {
+    expected_emoji += "😀";
+  }
+  EXPECT_EQ(expected_emoji, SanitizeReceiverName(long_emoji));
+
+  // Avoid leaving a trailing space right at the truncation boundary.
+  std::string boundary_space(kMaxReceiverNameLength - 1, 'a');
+  boundary_space += " b";
+  EXPECT_EQ(std::string(kMaxReceiverNameLength - 1, 'a'),
+            SanitizeReceiverName(boundary_space));
+
+  // Only the first `kMaxRawReceiverNameBytes` bytes are read.
+  std::string past_byte_limit(kMaxRawReceiverNameBytes, ' ');
+  past_byte_limit += "Room";
+  EXPECT_EQ("", SanitizeReceiverName(past_byte_limit));
 }
 }  // namespace
 }  // namespace ash::boca

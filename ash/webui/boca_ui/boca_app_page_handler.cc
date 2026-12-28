@@ -4,6 +4,7 @@
 
 #include "ash/webui/boca_ui/boca_app_page_handler.h"
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -36,6 +37,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "chromeos/ash/components/boca/boca_app_client.h"
 #include "chromeos/ash/components/boca/boca_metrics_util.h"
 #include "chromeos/ash/components/boca/boca_role_util.h"
@@ -86,6 +88,10 @@ constexpr char kOwnCoursesFilterValue[] = "me";
 // CreateSessionRequestValidator.kt.
 constexpr LazyRE2 kMaxStudentsExceededErrorMsgRegex = {
     "session\\.roster may not contain more than \\d+ students"};
+
+// Maximum number of kiosk receivers exchanged with the renderer. This is above
+// the app's limit so that editing a larger synced dictionary still works.
+constexpr size_t kMaxKioskReceiverEntries = 50;
 
 std::string GetReceiverName(std::string receiver_id,
                             PrefService* pref_service) {
@@ -337,6 +343,25 @@ mojom::CrdConnectionState GetMojomCrdConnectionState(CrdConnectionState state) {
 
 bool IsValidReceiverId(const std::string& receiver_id) {
   return receiver_id.find_first_of("/\\.?#%") == std::string::npos;
+}
+
+// Returns the kiosk receivers that `SetUserPref()` accepts, with sanitized
+// names. Synced entries can come from devices without these checks, and the
+// app writes the whole dictionary back on every change.
+base::DictValue GetSanitizedKioskReceiverCodes(
+    const base::DictValue& receiver_codes) {
+  base::DictValue sanitized;
+  for (const auto [receiver_id, entry_value] : receiver_codes) {
+    if (sanitized.size() >= kMaxKioskReceiverEntries) {
+      break;
+    }
+    if (receiver_id.empty() || !IsValidReceiverId(receiver_id) ||
+        !entry_value.is_string()) {
+      continue;
+    }
+    sanitized.Set(receiver_id, SanitizeReceiverName(entry_value.GetString()));
+  }
+  return sanitized;
 }
 
 bool IsConnectionCodeInSession(const ::boca::Session* session,
@@ -785,6 +810,11 @@ void BocaAppHandler::SetViewScreenSessionActive(
 
 void BocaAppHandler::GetUserPref(mojom::BocaValidPref pref,
                                  GetUserPrefCallback callback) {
+  if (pref == mojom::BocaValidPref::kKioskReceiverCodes) {
+    std::move(callback).Run(base::Value(GetSanitizedKioskReceiverCodes(
+        pref_service_->GetDict(GetPrefName(pref)))));
+    return;
+  }
   const auto& value = pref_service_->GetValue(GetPrefName(pref));
   std::move(callback).Run(value.Clone());
 }
@@ -803,6 +833,33 @@ void BocaAppHandler::SetUserPref(mojom::BocaValidPref pref,
       pref_service_->FindPreference(GetPrefName(pref));
   if (!preference || preference->GetType() != value.type()) {
     receiver_.ReportBadMessage("Using disallowed type for pref.");
+    return;
+  }
+
+  if (pref == mojom::BocaValidPref::kKioskReceiverCodes) {
+    const base::DictValue& dict = value.GetDict();
+    if (dict.size() > kMaxKioskReceiverEntries) {
+      receiver_.ReportBadMessage("Too many kiosk receiver entries.");
+      return;
+    }
+    base::DictValue sanitized_dict;
+    for (const auto [receiver_id, entry_value] : dict) {
+      if (receiver_id.empty() || !IsValidReceiverId(receiver_id)) {
+        receiver_.ReportBadMessage("Invalid receiver_id in pref.");
+        return;
+      }
+      if (!entry_value.is_string()) {
+        receiver_.ReportBadMessage("Invalid receiver name type in pref.");
+        return;
+      }
+      // Sanitize names instead of rejecting them, so entries that were synced
+      // before this check existed and are sent back by the app keep working.
+      sanitized_dict.Set(receiver_id,
+                         SanitizeReceiverName(entry_value.GetString()));
+    }
+    pref_service_->Set(GetPrefName(pref),
+                       base::Value(std::move(sanitized_dict)));
+    std::move(callback).Run();
     return;
   }
 

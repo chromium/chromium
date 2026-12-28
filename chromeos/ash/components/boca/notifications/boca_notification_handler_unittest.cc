@@ -4,6 +4,8 @@
 
 #include "chromeos/ash/components/boca/notifications/boca_notification_handler.h"
 
+#include <string>
+
 #include "chromeos/ash/components/boca/boca_app_client.h"
 #include "chromeos/resources/grit/chromeos_strings.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -216,6 +218,71 @@ TEST_F(BocaNotificationHandlerTest,
   EXPECT_TRUE(notification);
   EXPECT_EQ(u"Class Tools is sharing your screen to an unknown receiver",
             notification->message());
+}
+
+TEST_F(BocaNotificationHandlerTest,
+       HandleShareStartShouldSanitizeReceiverNameOnAddAndUpdate) {
+  handler_.HandleScreenShareStartedNotification(&test_message_center_,
+                                                "Room\n\u202e101\u200b\tTV");
+  auto* notification = test_message_center_.FindVisibleNotificationById(
+      handler_.kScreenShareNotificationId);
+  ASSERT_TRUE(notification);
+  EXPECT_EQ(u"Class Tools is sharing your screen to Room 101 TV",
+            notification->message());
+
+  // Update path must also sanitize and fall back when empty after stripping.
+  handler_.HandleScreenShareStartedNotification(&test_message_center_,
+                                                " \n\u202e\u2066\u200b ");
+  notification = test_message_center_.FindVisibleNotificationById(
+      handler_.kScreenShareNotificationId);
+  ASSERT_TRUE(notification);
+  EXPECT_EQ(u"Class Tools is sharing your screen to an unknown receiver",
+            notification->message());
+}
+
+TEST_F(BocaNotificationHandlerTest,
+       HandleShareStartShouldShortenLongReceiverName) {
+  constexpr size_t kMaxLength =
+      BocaNotificationHandler::kMaxNotificationReceiverNameLength;
+  // A name that fits is shown in full.
+  handler_.HandleScreenShareStartedNotification(&test_message_center_,
+                                                std::string(kMaxLength, 'A'));
+  auto* notification = test_message_center_.FindVisibleNotificationById(
+      handler_.kScreenShareNotificationId);
+  ASSERT_TRUE(notification);
+  EXPECT_EQ(u"Class Tools is sharing your screen to " +
+                std::u16string(kMaxLength, u'A'),
+            notification->message());
+
+  // A longer name keeps whole characters and ends in an ellipsis.
+  std::string long_name;
+  std::u16string expected_name;
+  for (size_t i = 0; i < kMaxLength + 1; ++i) {
+    long_name += "😀";
+    if (i < kMaxLength - 1) {
+      expected_name += u"😀";
+    }
+  }
+  handler_.HandleScreenShareStartedNotification(&test_message_center_,
+                                                long_name);
+  notification = test_message_center_.FindVisibleNotificationById(
+      handler_.kScreenShareNotificationId);
+  ASSERT_TRUE(notification);
+  EXPECT_EQ(
+      u"Class Tools is sharing your screen to " + expected_name + u"\u2026",
+      notification->message());
+}
+
+TEST_F(BocaNotificationHandlerTest,
+       HandleShareStartShouldIsolateRtlReceiverName) {
+  handler_.HandleScreenShareStartedNotification(&test_message_center_,
+                                                "غرفة ١");
+  auto* notification = test_message_center_.FindVisibleNotificationById(
+      handler_.kScreenShareNotificationId);
+  ASSERT_TRUE(notification);
+  EXPECT_EQ(
+      u"Class Tools is sharing your screen to \u200e\u202bغرفة ١\u202c\u200e",
+      notification->message());
 }
 
 TEST_F(BocaNotificationHandlerTest, HandleShareEndedShouldRemoveNotification) {

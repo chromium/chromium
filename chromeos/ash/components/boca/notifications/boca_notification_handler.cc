@@ -7,8 +7,11 @@
 #include "ash/constants/ash_constants.h"
 #include "ash/public/cpp/notification_utils.h"
 #include "ash/resources/vector_icons/vector_icons.h"
+#include "base/i18n/char_iterator.h"
+#include "base/i18n/rtl.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chromeos/ash/components/boca/boca_app_client.h"
+#include "chromeos/ash/components/boca/boca_session_util.h"
 #include "chromeos/resources/grit/chromeos_strings.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/message_center/public/cpp/notification.h"
@@ -45,6 +48,25 @@ std::unique_ptr<message_center::Notification> CreateBaseNotificationForMessage(
             BocaAppClient::Get()->LaunchApp();
           })),
       kSecurityIcon, message_center::SystemNotificationWarningLevel::NORMAL);
+}
+
+// Returns `receiver_name` cut to at most
+// `BocaNotificationHandler::kMaxNotificationReceiverNameLength` code points,
+// ending in an ellipsis if it is longer.
+std::u16string ShortenReceiverName(const std::u16string& receiver_name) {
+  constexpr size_t kMaxLength =
+      BocaNotificationHandler::kMaxNotificationReceiverNameLength;
+  base::i18n::UTF16CharIterator iter(receiver_name);
+  size_t cut_pos = 0;
+  for (size_t code_points = 0; !iter.end(); ++code_points) {
+    if (code_points == kMaxLength - 1) {
+      cut_pos = iter.array_pos();
+    } else if (code_points == kMaxLength) {
+      return receiver_name.substr(0, cut_pos) + u"\u2026";
+    }
+    iter.Advance();
+  }
+  return receiver_name;
 }
 }  // namespace
 
@@ -110,11 +132,15 @@ void BocaNotificationHandler::HandleScreenShareStartedNotification(
     return;
   }
 
+  const std::string sanitized_receiver_name =
+      SanitizeReceiverName(receiver_name);
   std::u16string receiver_name_utf16;
-  if (receiver_name.empty()) {
+  if (sanitized_receiver_name.empty()) {
     receiver_name_utf16 = l10n_util::GetStringUTF16(IDS_BOCA_UNKNOWN_RECEIVER);
   } else {
-    receiver_name_utf16 = base::UTF8ToUTF16(receiver_name);
+    receiver_name_utf16 =
+        ShortenReceiverName(base::UTF8ToUTF16(sanitized_receiver_name));
+    base::i18n::AdjustStringForLocaleDirection(&receiver_name_utf16);
   }
 
   if (message_center->FindNotificationById(kScreenShareNotificationId)) {

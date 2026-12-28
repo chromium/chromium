@@ -27,6 +27,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
@@ -40,6 +41,7 @@
 #include "chromeos/ash/components/boca/boca_app_client.h"
 #include "chromeos/ash/components/boca/boca_role_util.h"
 #include "chromeos/ash/components/boca/boca_session_manager.h"
+#include "chromeos/ash/components/boca/boca_session_util.h"
 #include "chromeos/ash/components/boca/gemini/gemini_status_fetcher.h"
 #include "chromeos/ash/components/boca/on_task/on_task_system_web_app_manager.h"
 #include "chromeos/ash/components/boca/proto/bundle.pb.h"
@@ -3048,6 +3050,125 @@ TEST_F(BocaAppPageHandlerProducerTest, TestSetUserPrefDisallowedType) {
   ASSERT_TRUE(
       base::test::RunUntil([&bad_message]() { return !bad_message.empty(); }));
   EXPECT_EQ("Using disallowed type for pref.", bad_message);
+}
+
+TEST_F(BocaAppPageHandlerProducerTest,
+       TestSetKioskReceiverCodesSanitizesReceiverNames) {
+  ash::boca_util::RegisterPrefs(pref_service()->registry());
+  boca_app_handler()->SetPrefForTesting(pref_service());
+  base::DictValue receivers;
+  receivers.Set("AB12", "  Room\n\u202e101\u200b\tTV  ");
+  receivers.Set("CD34", " \n\u202e\u2066 ");
+  // Longer than `kMaxRawReceiverNameBytes`: truncated, not rejected.
+  receivers.Set("EF56", std::string(kMaxRawReceiverNameBytes + 1, 'A'));
+
+  base::test::TestFuture<void> future;
+  boca_app_handler()->SetUserPref(mojom::BocaValidPref::kKioskReceiverCodes,
+                                  base::Value(std::move(receivers)),
+                                  future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+
+  const base::DictValue& stored = pref_service()->GetDict(
+      ash::prefs::kClassManagementToolsKioskReceiverCodes);
+  EXPECT_EQ("Room 101 TV", *stored.FindString("AB12"));
+  EXPECT_EQ("", *stored.FindString("CD34"));
+  EXPECT_EQ(std::string(kMaxReceiverNameLength, 'A'),
+            *stored.FindString("EF56"));
+}
+
+TEST_F(BocaAppPageHandlerProducerTest,
+       TestSetKioskReceiverCodesRejectsNonStringValue) {
+  ash::boca_util::RegisterPrefs(pref_service()->registry());
+  boca_app_handler()->SetPrefForTesting(pref_service());
+  std::string bad_message;
+  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler(
+      base::BindLambdaForTesting(
+          [&bad_message](const std::string& error) { bad_message = error; }));
+
+  base::DictValue non_string_entry;
+  non_string_entry.Set("AB12", 123);
+  remote()->SetUserPref(mojom::BocaValidPref::kKioskReceiverCodes,
+                        base::Value(std::move(non_string_entry)),
+                        base::DoNothing());
+  ASSERT_TRUE(
+      base::test::RunUntil([&bad_message]() { return !bad_message.empty(); }));
+  EXPECT_EQ("Invalid receiver name type in pref.", bad_message);
+}
+
+TEST_F(BocaAppPageHandlerProducerTest,
+       TestSetKioskReceiverCodesRejectsInvalidKey) {
+  ash::boca_util::RegisterPrefs(pref_service()->registry());
+  boca_app_handler()->SetPrefForTesting(pref_service());
+  std::string bad_message;
+  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler(
+      base::BindLambdaForTesting(
+          [&bad_message](const std::string& error) { bad_message = error; }));
+
+  base::DictValue invalid_key;
+  invalid_key.Set("../bad", "Room 101");
+  remote()->SetUserPref(mojom::BocaValidPref::kKioskReceiverCodes,
+                        base::Value(std::move(invalid_key)), base::DoNothing());
+  ASSERT_TRUE(
+      base::test::RunUntil([&bad_message]() { return !bad_message.empty(); }));
+  EXPECT_EQ("Invalid receiver_id in pref.", bad_message);
+}
+
+TEST_F(BocaAppPageHandlerProducerTest,
+       TestSetKioskReceiverCodesRejectsTooManyEntries) {
+  ash::boca_util::RegisterPrefs(pref_service()->registry());
+  boca_app_handler()->SetPrefForTesting(pref_service());
+  std::string bad_message;
+  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler(
+      base::BindLambdaForTesting(
+          [&bad_message](const std::string& error) { bad_message = error; }));
+
+  base::DictValue too_many;
+  for (int i = 0; i < 51; ++i) {
+    too_many.Set("R" + base::NumberToString(i), "Room");
+  }
+  remote()->SetUserPref(mojom::BocaValidPref::kKioskReceiverCodes,
+                        base::Value(std::move(too_many)), base::DoNothing());
+  ASSERT_TRUE(
+      base::test::RunUntil([&bad_message]() { return !bad_message.empty(); }));
+  EXPECT_EQ("Too many kiosk receiver entries.", bad_message);
+}
+
+TEST_F(BocaAppPageHandlerProducerTest,
+       TestGetKioskReceiverCodesSanitizesStoredEntries) {
+  ash::boca_util::RegisterPrefs(pref_service()->registry());
+  boca_app_handler()->SetPrefForTesting(pref_service());
+  // Entries synced from a device that did not check them.
+  base::DictValue stored;
+  stored.Set("AB12", "Room\n\u202e101");
+  stored.Set("../bad", "Room 102");
+  stored.Set("CD34", 123);
+  pref_service()->SetDict(ash::prefs::kClassManagementToolsKioskReceiverCodes,
+                          std::move(stored));
+
+  base::test::TestFuture<base::Value> future;
+  boca_app_handler()->GetUserPref(mojom::BocaValidPref::kKioskReceiverCodes,
+                                  future.GetCallback());
+
+  base::DictValue expected;
+  expected.Set("AB12", "Room 101");
+  EXPECT_EQ(future.Get(), base::Value(std::move(expected)));
+}
+
+TEST_F(BocaAppPageHandlerProducerTest, TestGetKioskReceiverCodesCapsEntries) {
+  ash::boca_util::RegisterPrefs(pref_service()->registry());
+  boca_app_handler()->SetPrefForTesting(pref_service());
+  base::DictValue stored;
+  for (int i = 0; i < 60; ++i) {
+    stored.Set("R" + base::NumberToString(i), "Room");
+  }
+  pref_service()->SetDict(ash::prefs::kClassManagementToolsKioskReceiverCodes,
+                          std::move(stored));
+
+  base::test::TestFuture<base::Value> future;
+  boca_app_handler()->GetUserPref(mojom::BocaValidPref::kKioskReceiverCodes,
+                                  future.GetCallback());
+
+  EXPECT_EQ(50u, future.Get().GetDict().size());
 }
 
 TEST_F(BocaAppPageHandlerProducerTest, EndViewScreenSessionSucceeded) {

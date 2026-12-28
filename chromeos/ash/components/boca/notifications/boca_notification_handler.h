@@ -5,6 +5,8 @@
 #ifndef CHROMEOS_ASH_COMPONENTS_BOCA_NOTIFICATIONS_BOCA_NOTIFICATION_HANDLER_H_
 #define CHROMEOS_ASH_COMPONENTS_BOCA_NOTIFICATIONS_BOCA_NOTIFICATION_HANDLER_H_
 
+#include <cstddef>
+
 #include "ui/message_center/message_center.h"
 
 namespace ash::boca {
@@ -15,6 +17,11 @@ class BocaNotificationHandler {
   inline static constexpr char kCaptionNotificationId[] = "class-tools-caption";
   inline static constexpr char kScreenShareNotificationId[] =
       "class-tools-screen-share";
+  // Maximum number of code points of the receiver name shown in the screen
+  // share notification. The notification shows two lines, and some locales put
+  // the name before the text saying that the screen is being shared, so a
+  // longer name could push that text out of view.
+  inline static constexpr size_t kMaxNotificationReceiverNameLength = 24;
 
   // Handle session started notification.
   void HandleSessionStartedNotification(
@@ -29,7 +36,7 @@ class BocaNotificationHandler {
   // Handle screen share started notification.
   void HandleScreenShareStartedNotification(
       message_center::MessageCenter* message_center,
-      std::string receiver_id);
+      std::string receiver_name);
   // Handle screen share ended notification.
   void HandleScreenShareEndedNotification(
       message_center::MessageCenter* message_center);
