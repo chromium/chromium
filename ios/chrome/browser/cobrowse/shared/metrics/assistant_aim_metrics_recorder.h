@@ -12,6 +12,7 @@ enum class AssistantAimEntrypoint;
 enum class AssistantAimFRENoticeAction;
 enum class AssistantAimHeaderAction;
 enum class AssistantContainerDetent : NSInteger;
+enum class AssistantPresentationContext;
 
 // Metrics recorder for user activity and session lifecycle during an Assistant
 // AIM bottom sheet session.
@@ -35,10 +36,14 @@ enum class AssistantContainerDetent : NSInteger;
 - (void)recordHeaderAction:(AssistantAimHeaderAction)action;
 
 // Finalizes and flushes all session-level metrics when the session ends due to
-// `reason` while the sheet is at `detent`.
+// `reason` while presented in `presentationContext` at `detent`.
+// `DetentAtDismissal` is only logged for `kSheet` presentations, as side panel
+// presentations do not have user-visible sheet detents.
 - (void)recordSessionEndedWithDismissalReason:
             (AssistantAimDismissalReason)reason
-                                       detent:(AssistantContainerDetent)detent;
+                                       detent:(AssistantContainerDetent)detent
+                          presentationContext:
+                              (AssistantPresentationContext)presentationContext;
 
 // Records an outbound link click from the Assistant AIM.
 - (void)recordLinkClicked;

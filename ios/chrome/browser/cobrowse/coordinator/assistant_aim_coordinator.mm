@@ -7,7 +7,9 @@
 #import <memory>
 #import <vector>
 
+#import "base/check.h"
 #import "base/ios/block_types.h"
+#import "base/not_fatal_until.h"
 #import "components/contextual_search/contextual_search_session_handle.h"
 #import "components/prefs/pref_service.h"
 #import "components/strings/grit/components_strings.h"
@@ -15,6 +17,7 @@
 #import "ios/chrome/browser/assistant/ui/assistant_container_delegate.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_layout_utils.h"
+#import "ios/chrome/browser/assistant/ui/assistant_container_presentation_context.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_view_controller.h"
 #import "ios/chrome/browser/cobrowse/coordinator/assistant_aim_mediator.h"
 #import "ios/chrome/browser/cobrowse/debugger/aim_srp_debugger_breadcrumbs_view_controller.h"
@@ -116,6 +119,7 @@ class AssistantAIMUIStateProvider
   AlertCoordinator* _tabSharingConsentAlertCoordinator;
   std::unique_ptr<AssistantAIMUIStateProvider> _uiStateProvider;
   AssistantContainerDetent _currentDetent;
+  AssistantPresentationContext _presentationContext;
   BOOL _isHiding;
 
   // Whether the coordinator is currently in the middle of stopping.
@@ -132,6 +136,7 @@ class AssistantAIMUIStateProvider
   CHECK(IsAimCobrowseEligible(browser->GetProfile()));
   self = [super initWithBaseViewController:viewController browser:browser];
   if (self) {
+    _presentationContext = AssistantPresentationContext::kSheet;
     _activityReporter =
         [[ActivityReporter alloc] initWithDomain:ActivityReportDomainAssistant];
     _metricsRecorder = [[AssistantAIMMetricsRecorder alloc] init];
@@ -267,7 +272,8 @@ class AssistantAIMUIStateProvider
   }
   _isStopping = YES;
   [_metricsRecorder recordSessionEndedWithDismissalReason:reason
-                                                   detent:_currentDetent];
+                                                   detent:_currentDetent
+                                      presentationContext:_presentationContext];
   _metricsRecorder = nil;
 
   [self stopTabSharingConsentAlert];
@@ -739,6 +745,20 @@ class AssistantAIMUIStateProvider
 }
 
 #pragma mark - AssistantContainerDelegate
+
+- (void)assistantContainer:(AssistantContainerViewController*)container
+        willAppearAnimated:(BOOL)animated {
+  CHECK(container, base::NotFatalUntil::M165);
+  if (!container) {
+    return;
+  }
+  _presentationContext = container.presentationContext;
+}
+
+- (void)assistantContainer:(AssistantContainerViewController*)container
+          didChangeContext:(AssistantPresentationContext)newContext {
+  _presentationContext = newContext;
+}
 
 - (void)assistantContainer:(AssistantContainerViewController*)container
       didDisappearAnimated:(BOOL)animated {

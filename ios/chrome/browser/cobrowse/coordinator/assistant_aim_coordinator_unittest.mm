@@ -16,6 +16,8 @@
 #import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_delegate.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
+#import "ios/chrome/browser/assistant/ui/assistant_container_presentation_context.h"
+#import "ios/chrome/browser/assistant/ui/assistant_container_view_controller.h"
 #import "ios/chrome/browser/cobrowse/coordinator/assistant_aim_mediator.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_browser_agent.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
@@ -266,7 +268,9 @@ TEST_F(AssistantAIMCoordinatorTest, MetricsReporting_VisibilityAndDetent) {
   OCMExpect([mock_recorder
       recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
                                                 kUnknown
-                                     detent:AssistantContainerDetent::kLarge]);
+                                     detent:AssistantContainerDetent::kLarge
+                        presentationContext:AssistantPresentationContext::
+                                                kSheet]);
   [coordinator_ stop];
   EXPECT_OCMOCK_VERIFY(mock_recorder);
 }
@@ -286,7 +290,9 @@ TEST_F(AssistantAIMCoordinatorTest, MetricsReporting_StopForwardsMediumDetent) {
   OCMExpect([mock_recorder
       recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
                                                 kUnknown
-                                     detent:AssistantContainerDetent::kMedium]);
+                                     detent:AssistantContainerDetent::kMedium
+                        presentationContext:AssistantPresentationContext::
+                                                kSheet]);
   [coordinator_ stop];
   EXPECT_OCMOCK_VERIFY(mock_recorder);
   [mock_recorder stopMocking];
@@ -748,11 +754,73 @@ TEST_F(AssistantAIMCoordinatorTest, StopForwardsDismissalReasonAndDetent) {
   OCMExpect([mock_recorder
       recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
                                                 kNewSessionStarted
-                                     detent:AssistantContainerDetent::kMedium]);
+                                     detent:AssistantContainerDetent::kMedium
+                        presentationContext:AssistantPresentationContext::
+                                                kSheet]);
   [coordinator_
       stopWithDismissalReason:AssistantAimDismissalReason::kNewSessionStarted];
 
   EXPECT_OCMOCK_VERIFY(mock_recorder);
+  [mock_recorder stopMocking];
+}
+
+// Tests that `stopWithDismissalReason:` forwards `kPanel` when the container
+// transitioned to side panel presentation.
+TEST_F(AssistantAIMCoordinatorTest, StopForwardsPanelPresentationContext) {
+  id mock_recorder = OCMClassMock([AssistantAIMMetricsRecorder class]);
+  [coordinator_ setValue:mock_recorder forKey:@"metricsRecorder"];
+
+  [static_cast<id<AssistantContainerDelegate>>(coordinator_)
+      assistantContainer:nil
+         didChangeDetent:AssistantContainerDetent::kMedium];
+  [static_cast<id<AssistantContainerDelegate>>(coordinator_)
+      assistantContainer:nil
+        didChangeContext:AssistantPresentationContext::kPanel];
+
+  OCMExpect([mock_recorder
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kCloseButton
+                                     detent:AssistantContainerDetent::kMedium
+                        presentationContext:AssistantPresentationContext::
+                                                kPanel]);
+  [coordinator_
+      stopWithDismissalReason:AssistantAimDismissalReason::kCloseButton];
+
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
+  [mock_recorder stopMocking];
+}
+
+// Tests that `assistantContainer:willAppearAnimated:` resets the tracked
+// presentation context to the newly presented container's context.
+TEST_F(AssistantAIMCoordinatorTest,
+       ContainerWillAppear_ResetsPresentationContextFromContainer) {
+  id mock_recorder = OCMClassMock([AssistantAIMMetricsRecorder class]);
+  [coordinator_ setValue:mock_recorder forKey:@"metricsRecorder"];
+
+  [static_cast<id<AssistantContainerDelegate>>(coordinator_)
+      assistantContainer:nil
+         didChangeDetent:AssistantContainerDetent::kMedium];
+  [static_cast<id<AssistantContainerDelegate>>(coordinator_)
+      assistantContainer:nil
+        didChangeContext:AssistantPresentationContext::kPanel];
+
+  id mock_container = OCMClassMock([AssistantContainerViewController class]);
+  OCMStub([mock_container presentationContext])
+      .andReturn(AssistantPresentationContext::kSheet);
+  [static_cast<id<AssistantContainerDelegate>>(coordinator_)
+      assistantContainer:mock_container
+      willAppearAnimated:YES];
+
+  OCMExpect([mock_recorder
+      recordSessionEndedWithDismissalReason:AssistantAimDismissalReason::
+                                                kUnknown
+                                     detent:AssistantContainerDetent::kMedium
+                        presentationContext:AssistantPresentationContext::
+                                                kSheet]);
+  [coordinator_ stop];
+
+  EXPECT_OCMOCK_VERIFY(mock_recorder);
+  [mock_container stopMocking];
   [mock_recorder stopMocking];
 }
 

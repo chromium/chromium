@@ -8804,9 +8804,12 @@ chromium-metrics-reviews@google.com.
   <owner>bling-search@google.com</owner>
   <summary>
     Records the sheet detent (minimized, medium, or large) at the moment an
-    Assistant AIM bottom sheet session ends. Logged once when the session ends.
-    For Close button dismissals, the recorded detent is the sheet's detent at
-    the time the close button was tapped (before hiding for the undo snackbar).
+    Assistant AIM bottom sheet session ends. Logged once when the session ends
+    while presented as a bottom sheet. Not logged when presented as an iPad side
+    panel (`kAssistantSidePanel`), as side panel presentations do not have
+    user-visible sheet detents. For Close button dismissals, the recorded detent
+    is the sheet's detent at the time the close button was tapped (before hiding
+    for the undo snackbar).
   </summary>
 </histogram>
 

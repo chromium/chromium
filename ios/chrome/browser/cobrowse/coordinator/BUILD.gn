@@ -10,6 +10,7 @@ source_set("coordinator") {
     "assistant_aim_mediator.mm",
   ]
   deps = [
+    "//base",
     "//components/content_settings/core/browser",
     "//components/contextual_search:public",
     "//components/contextual_tasks/public",
@@ -22,6 +23,7 @@ source_set("coordinator") {
     "//ios/chrome/browser/assistant/coordinator:commands",
     "//ios/chrome/browser/assistant/ui",
     "//ios/chrome/browser/assistant/ui:detent",
+    "//ios/chrome/browser/assistant/ui:presentation_context",
     "//ios/chrome/browser/cobrowse/debugger",
     "//ios/chrome/browser/cobrowse/model",
     "//ios/chrome/browser/cobrowse/model:factory",
@@ -98,6 +100,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/assistant/coordinator:commands",
     "//ios/chrome/browser/assistant/ui",
     "//ios/chrome/browser/assistant/ui:detent",
+    "//ios/chrome/browser/assistant/ui:presentation_context",
     "//ios/chrome/browser/cobrowse/debugger:unit_tests",
     "//ios/chrome/browser/cobrowse/model",
     "//ios/chrome/browser/cobrowse/shared/metrics",

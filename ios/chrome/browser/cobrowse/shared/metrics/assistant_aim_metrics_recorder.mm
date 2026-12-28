@@ -10,6 +10,7 @@
 #import "base/time/time.h"
 #import "base/timer/elapsed_timer.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
+#import "ios/chrome/browser/assistant/ui/assistant_container_presentation_context.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 
@@ -177,9 +178,11 @@ AssistantAimDetent AssistantAimDetentFromContainerDetent(
   base::UmaHistogramEnumeration(kAssistantAimFRENoticeActionHistogram, action);
 }
 
-- (void)recordSessionEndedWithDismissalReason:
-            (AssistantAimDismissalReason)reason
-                                       detent:(AssistantContainerDetent)detent {
+- (void)
+    recordSessionEndedWithDismissalReason:(AssistantAimDismissalReason)reason
+                                   detent:(AssistantContainerDetent)detent
+                      presentationContext:
+                          (AssistantPresentationContext)presentationContext {
   if (!_sessionActive) {
     return;
   }
@@ -192,11 +195,11 @@ AssistantAimDetent AssistantAimDetentFromContainerDetent(
   base::UmaHistogramEnumeration(kAssistantAimStateTransitionHistogram,
                                 dismissalState);
   base::UmaHistogramEnumeration(kAssistantAimDismissalReasonHistogram, reason);
-  // TODO(crbug.com/578950210): Revisit `DetentAtDismissal` when the iPad side
-  // panel (`kAssistantSidePanel`) ships, as side panel presentations do not
-  // have user-visible sheet detents.
-  base::UmaHistogramEnumeration(kAssistantAimDetentAtDismissalHistogram,
-                                AssistantAimDetentFromContainerDetent(detent));
+  if (presentationContext == AssistantPresentationContext::kSheet) {
+    base::UmaHistogramEnumeration(
+        kAssistantAimDetentAtDismissalHistogram,
+        AssistantAimDetentFromContainerDetent(detent));
+  }
   if (_awaitingReturnFromLinkClick) {
     base::UmaHistogramBoolean(kAssistantAimReturnedAfterLinkClickHistogram,
                               false);
