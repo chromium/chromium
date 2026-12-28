@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "build/build_config.h"
 #include "chrome/common/request_header_integrity/buildflags.h"
 #include "chrome/services/file_util/buildflags.h"
@@ -27,13 +28,20 @@
 #include "components/user_data_importer/mojom/bookmark_html_parser.mojom.h"
 #include "content/public/utility/utility_thread.h"
 #include "extensions/buildflags/buildflags.h"
+#include "media/base/media_switches.h"
 #include "media/media_buildflags.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/service_factory.h"
 #include "pdf/buildflags.h"
 #include "printing/buildflags/buildflags.h"
 #include "services/passage_embeddings/passage_embeddings_service.h"
 #include "ui/accessibility/accessibility_features.h"
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#include "components/services/font/public/cpp/font_loader.h"
+#include "third_party/skia/include/ports/SkFontConfigInterface.h"
+#endif
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/services/readaloud/read_aloud_playback_controller.h"  // nogncheck
@@ -52,6 +60,7 @@
 #include "components/device_signals/core/common/mojom/system_signals.mojom.h"  // nogncheck
 #include "components/services/quarantine/public/mojom/quarantine.mojom.h"  // nogncheck
 #include "components/services/quarantine/quarantine_impl.h"  // nogncheck
+#include "content/public/child/font_integration_init.h"
 #include "services/proxy_resolver/public/mojom/system_proxy_resolver.mojom.h"
 #include "services/proxy_resolver_win/windows_system_proxy_resolver_impl.h"
 #endif  // BUILDFLAG(IS_WIN)
@@ -281,6 +290,17 @@ auto RunProfileImporter(
 
 auto RunMirroringService(
     mojo::PendingReceiver<mirroring::mojom::MirroringService> receiver) {
+  if (base::FeatureList::IsEnabled(media::kCastStreamingPerformanceOverlay)) {
+#if BUILDFLAG(IS_WIN)
+    content::InitializeFontIntegration();
+#elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+    mojo::PendingRemote<font_service::mojom::FontService> font_service;
+    content::UtilityThread::Get()->BindHostReceiver(
+        font_service.InitWithNewPipeAndPassReceiver());
+    SkFontConfigInterface::SetGlobal(
+        sk_make_sp<font_service::FontLoader>(std::move(font_service)));
+#endif
+  }
   return std::make_unique<mirroring::MirroringService>(
       std::move(receiver), content::UtilityThread::Get()->GetIOTaskRunner());
 }
@@ -493,8 +513,8 @@ auto RunBabelOrcaTachyonParsingService(
 #if BUILDFLAG(IS_ANDROID)
 std::unique_ptr<readaloud::ReadAloudPlaybackController>
 RunReadAloudPlaybackControllerFactory(
-    mojo::PendingReceiver<
-        read_aloud::mojom::ReadAloudPlaybackControllerFactory> receiver) {
+    mojo::PendingReceiver<read_aloud::mojom::ReadAloudPlaybackControllerFactory>
+        receiver) {
   if (!features::IsReadAloudNativeEnabled()) {
     return nullptr;
   }

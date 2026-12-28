@@ -168,9 +168,13 @@ VideoSender::VideoSender(
       max_playout_delay_(video_config.max_playout_delay),
       playout_delay_change_cb_(std::move(playout_delay_change_cb)),
       feedback_cb_(feedback_cb),
+      video_codec_(video_config.video_codec()),
       is_hardware_encoder_(video_config.use_hardware_encoder) {
   CHECK(video_encoder_);
   CHECK_GE(max_bitrate_, min_bitrate_);
+  if (base::FeatureList::IsEnabled(media::kCastStreamingPerformanceOverlay)) {
+    performance_overlay_.emplace();
+  }
 }
 
 VideoSender::~VideoSender() {
@@ -354,8 +358,9 @@ void VideoSender::InsertRawVideoFrame(
     return;
   }
 
+  const uint32_t estimated_bandwidth = get_bandwidth_cb_.Run();
   const uint32_t suggested_bitrate =
-      std::clamp(get_bandwidth_cb_.Run(), min_bitrate_, max_bitrate_);
+      std::clamp(estimated_bandwidth, min_bitrate_, max_bitrate_);
 
   // To avoid thrashing the encoder, which can cause dropped frames, only update
   // the encoder if the suggested bitrate has changed by a significant amount.
@@ -383,18 +388,32 @@ void VideoSender::InsertRawVideoFrame(
   TRACE_COUNTER_ID1("cast.stream", "Video Target Bitrate", this,
                     suggested_bitrate);
 
-  if (base::FeatureList::IsEnabled(media::kCastStreamingPerformanceOverlay)) {
-    video_frame = RenderPerformanceMetricsOverlay(
-        frame_sender_->GetTargetPlayoutDelay(), low_latency_mode_,
-        suggested_bitrate, frames_in_encoder_ + 1,
-        last_reported_encoder_utilization_,
-        last_reported_lossiness_.value_or(-1.0), std::move(video_frame));
+  if (performance_overlay_.has_value()) {
+    video_frame = performance_overlay_->Render(
+        cast_environment_->NowTicks(),
+        {
+            .video_codec = video_codec_,
+            .is_hardware_encoder = is_hardware_encoder_,
+            .in_low_latency_mode = low_latency_mode_,
+            .target_bitrate_bps = base::saturated_cast<int>(suggested_bitrate),
+            .estimated_bandwidth_bps =
+                base::saturated_cast<int>(estimated_bandwidth),
+            .rtt = frame_sender_->CurrentRoundTripTime(),
+            .target_playout_delay = frame_sender_->GetTargetPlayoutDelay(),
+            .in_flight_frames = frame_sender_->GetUnacknowledgedFrameCount(),
+            .frames_in_encoder = frames_in_encoder_,
+            .dropped_frames = GetFramesDropped() + GetFramesDroppedByEncoder(),
+            .encoder_utilization = last_reported_encoder_utilization_,
+            .lossiness = last_reported_lossiness_,
+        },
+        std::move(video_frame));
   }
 
+  const base::TimeTicks encode_start_time = cast_environment_->NowTicks();
   if (video_encoder_->EncodeVideoFrame(
           video_frame, reference_time,
           base::BindOnce(&VideoSender::OnEncodedVideoFrame, AsWeakPtr(),
-                         video_frame, reference_time))) {
+                         video_frame, reference_time, encode_start_time))) {
     TRACE_EVENT_BEGIN("cast.stream", "Video Encode",
                       GetTracingTrack(video_frame.get()), "rtp_timestamp",
                       rtp_timestamp.lower_32_bits());
@@ -478,6 +497,7 @@ base::TimeDelta VideoSender::GetEncoderBacklogDuration() const {
 void VideoSender::OnEncodedVideoFrame(
     scoped_refptr<media::VideoFrame> video_frame,
     const base::TimeTicks reference_time,
+    const base::TimeTicks encode_start_time,
     std::unique_ptr<SenderEncodedFrame> encoded_frame) {
   CHECK(cast_environment_->CurrentlyOn(CastEnvironment::ThreadId::kMain));
 
@@ -531,6 +551,13 @@ void VideoSender::OnEncodedVideoFrame(
   ReportResourceUtilization(std::max(last_reported_encoder_utilization_,
                                      last_reported_lossiness_.value_or(-1.0)),
                             encoded_frame->is_key_frame);
+
+  if (performance_overlay_.has_value()) {
+    performance_overlay_->OnFrameEncoded(
+        cast_environment_->NowTicks(), encode_start_time,
+        encoded_frame->encode_completion_time,
+        base::saturated_cast<int>(encoded_frame->data.size()));
+  }
 
   const RtpTimeTicks rtp_timestamp = encoded_frame->rtp_timestamp;
   const CastStreamingFrameDropReason reason =

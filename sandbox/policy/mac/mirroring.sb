@@ -4,6 +4,12 @@
 
 ; --- The contents of common.sb implicitly included here. ---
 
+; Allows font access when kCastStreamingPerformanceOverlay is enabled
+; (https://crbug.com/598290147).
+(define allow-mirroring-font-access "ALLOW_MIRRORING_FONT_ACCESS")
+(if (param-true? allow-mirroring-font-access)
+  (allow-font-access))
+
 ; Needed for IOSurface GpuMemoryBuffer video frame access
 ; https://crbug.com/1204603
 (allow iokit-open

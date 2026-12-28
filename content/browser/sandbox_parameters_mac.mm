@@ -27,6 +27,7 @@
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
+#include "media/base/media_switches.h"
 #include "sandbox/mac/sandbox_serializer.h"
 #include "sandbox/policy/features.h"
 #include "sandbox/policy/mac/params.h"
@@ -232,6 +233,12 @@ bool SetupGpuSandboxParameters(sandbox::SandboxSerializer* serializer,
   return true;
 }
 
+void SetupMirroringSandboxParameters(sandbox::SandboxSerializer* serializer) {
+  CHECK(serializer->SetBooleanParameter(
+      sandbox::policy::kParamAllowMirroringFontAccess,
+      base::FeatureList::IsEnabled(media::kCastStreamingPerformanceOverlay)));
+}
+
 void SetupRendererSandboxParameters(sandbox::SandboxSerializer* serializer) {
   CHECK(serializer->SetBooleanParameter(
       sandbox::policy::kParamAllowRendererPidinfo,
@@ -254,7 +261,6 @@ bool SetupSandboxParameters(sandbox::mojom::Sandbox sandbox_type,
   switch (sandbox_type) {
     case sandbox::mojom::Sandbox::kAudio:
     case sandbox::mojom::Sandbox::kCdm:
-    case sandbox::mojom::Sandbox::kMirroring:
     case sandbox::mojom::Sandbox::kPrintBackend:
     case sandbox::mojom::Sandbox::kPrintCompositor:
     case sandbox::mojom::Sandbox::kProxyResolver:
@@ -263,6 +269,9 @@ bool SetupSandboxParameters(sandbox::mojom::Sandbox sandbox_type,
     case sandbox::mojom::Sandbox::kPlatformRuntime:
     case sandbox::mojom::Sandbox::kUtility:
       // No specialized setup required.
+      break;
+    case sandbox::mojom::Sandbox::kMirroring:
+      SetupMirroringSandboxParameters(serializer);
       break;
     case sandbox::mojom::Sandbox::kRenderer:
       SetupRendererSandboxParameters(serializer);

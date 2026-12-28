@@ -13,11 +13,13 @@
 #include "base/memory/weak_ptr.h"
 #include "base/time/tick_clock.h"
 #include "base/time/time.h"
+#include "media/base/video_codecs.h"
 #include "media/capture/video/video_capture_feedback.h"
 #include "media/cast/cast_callbacks.h"
 #include "media/cast/cast_config.h"
 #include "media/cast/common/rtp_time.h"
 #include "media/cast/sender/frame_sender.h"
+#include "media/cast/sender/performance_metrics_overlay.h"
 
 namespace openscreen::cast {
 class Sender;
@@ -30,7 +32,6 @@ class VideoFrame;
 namespace media::cast {
 
 class VideoEncoder;
-
 
 // Not thread safe. Only called from the main cast thread.
 // This class owns all objects related to sending video, objects that create RTP
@@ -97,6 +98,7 @@ class VideoSender : public FrameSender::Client {
   // Called by the `video_encoder_` with the next EncodedFrame to send.
   void OnEncodedVideoFrame(scoped_refptr<media::VideoFrame> video_frame,
                            const base::TimeTicks reference_time,
+                           const base::TimeTicks encode_start_time,
                            std::unique_ptr<SenderEncodedFrame> encoded_frame);
 
   // Handles a frame the encoder dropped (e.g., due to rate control), producing
@@ -178,10 +180,15 @@ class VideoSender : public FrameSender::Client {
   // Used to report the session-average encoder utilization and the percentage
   // of encoded frames with utilization above 100%. Hardware and software
   // utilization are modeled differently, so they are reported separately.
+  VideoCodec video_codec_ = VideoCodec::kUnknown;
   bool is_hardware_encoder_ = false;
   double encoder_utilization_sum_ = 0.0;
   int encoder_utilization_samples_ = 0;
   int encoder_overutilized_frames_ = 0;
+
+  // Tracks and renders per-frame telemetry when
+  // kCastStreamingPerformanceOverlay is enabled.
+  std::optional<PerformanceOverlay> performance_overlay_;
 
   // The number of frames dropped by the encoder itself (empty outputs).
   int number_of_frames_dropped_by_encoder_ = 0;

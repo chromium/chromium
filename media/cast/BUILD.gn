@@ -137,6 +137,7 @@ source_set("sender") {
     "//components/openscreen_platform",
     "//media",
     "//media/capture:capture_base",
+    "//skia",
     "//third_party/libyuv",
     "//third_party/openscreen/src/cast/streaming:sender",
     "//third_party/openscreen/src/platform:api",
@@ -200,6 +201,7 @@ test("cast_unittests") {
     "logging/stats_event_subscriber_unittest.cc",
     "sender/audio_sender_unittest.cc",
     "sender/openscreen_frame_sender_unittest.cc",
+    "sender/performance_metrics_overlay_unittest.cc",
     "sender/video_sender_unittest.cc",
   ]
 
@@ -228,6 +230,11 @@ test("cast_unittests") {
       "//media/base/android:media_java",
       "//testing/android/native_test:native_test_native_code",
     ]
+  }
+
+  if (is_fuchsia) {
+    additional_manifest_fragments =
+        [ "//build/config/fuchsia/test/fonts.shard.test-cml" ]
   }
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and

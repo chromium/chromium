@@ -64,6 +64,7 @@ include_rules = [
   "+components/safe_browsing/buildflags.h",
   "+components/sampling_profiler",
   "+components/on_device_translation/service",
+  "+components/services/font/public/cpp",
   "+components/services/paint_preview_compositor",
   "+components/services/patch",
   "+components/services/print_compositor",
@@ -88,5 +89,6 @@ include_rules = [
   "+services/screen_ai",
   "+skia/ext",
   "+third_party/blink/public/common",
+  "+third_party/skia/include/ports/SkFontConfigInterface.h",
   "+third_party/zlib/google",
 ]

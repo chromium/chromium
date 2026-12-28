@@ -117,6 +117,9 @@ static_library("utility") {
         "importer/safari_importer.mm",
       ]
     }
+    if (is_linux || is_chromeos) {
+      deps += [ "//components/services/font/public/cpp" ]
+    }
     if (!is_mac && !is_chromeos) {
       # NSS decryptor is not needed on ChromeOS. Additionally, it depends on
       # system NSS that is unavailable on MacOS/Fuchsia.
