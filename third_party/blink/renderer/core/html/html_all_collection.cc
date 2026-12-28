@@ -29,6 +29,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_element_htmlcollection.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 
 namespace blink {
 
@@ -46,6 +47,17 @@ V8UnionElementOrHTMLCollection* HTMLAllCollection::item(
     v8::Isolate* isolate,
     v8::Local<v8::Value> nameOrIndex,
     ExceptionState& exception_state) {
+  // Both ToArrayIndex() and the string conversion below call ToString() on
+  // their argument. Convert objects to a string once here, so user code such
+  // as toString() or Symbol.toPrimitive only runs once.
+  if (nameOrIndex->IsObject()) {
+    TryRethrowScope rethrow_scope(isolate, exception_state);
+    v8::Local<v8::String> string;
+    if (!nameOrIndex->ToString(isolate->GetCurrentContext()).ToLocal(&string)) {
+      return nullptr;
+    }
+    nameOrIndex = string;
+  }
   v8::Local<v8::Uint32> index;
   if (nameOrIndex->ToArrayIndex(isolate->GetCurrentContext()).ToLocal(&index)) {
     if (Element* element = AnonymousIndexedGetter(index->Value())) {

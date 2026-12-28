@@ -224,6 +224,23 @@ test(function() {
   assert_equals(document.all(), null);
 }, "legacy caller with no argument");
 
+function keyWithHints(string, hints) {
+  return {
+    [Symbol.toPrimitive](hint) {
+      hints.push(hint);
+      return string;
+    }
+  };
+}
+
+test(function() {
+  var hints = [];
+  assert_equals(document.all(keyWithHints("noname", hints)), null);
+  assert_equals(document.all(keyWithHints("root", hints)), document.documentElement);
+  assert_equals(document.all(keyWithHints("0", hints)), document.documentElement);
+  assert_array_equals(hints, ["string", "string", "string"]);
+}, "legacy caller with object argument converts it to a string once");
+
 test(function() {
   assert_throws_js(TypeError, function() {
     new document.all("picture");
@@ -304,6 +321,31 @@ test(function() {
   assert_equals(document.all.item.length, 0);
   assert_equals(document.all.item(), null);
 }, "item method with no argument");
+
+test(function() {
+  var hints = [];
+  assert_equals(document.all.item(keyWithHints("noname", hints)), null);
+  assert_equals(document.all.item(keyWithHints("root", hints)), document.documentElement);
+  assert_equals(document.all.item(keyWithHints("0", hints)), document.documentElement);
+  assert_array_equals(hints, ["string", "string", "string"]);
+}, "item method with object argument converts it to a string once");
+
+test(function() {
+  var calls = 0;
+  var key = {
+    [Symbol.toPrimitive]() {
+      calls++;
+      throw new RangeError();
+    }
+  };
+  assert_throws_js(RangeError, function() {
+    document.all(key);
+  });
+  assert_throws_js(RangeError, function() {
+    document.all.item(key);
+  });
+  assert_equals(calls, 2);
+}, "legacy caller and item method with throwing object argument");
 
 // live HTMLCollection
 
