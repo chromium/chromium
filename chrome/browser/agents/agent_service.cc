@@ -724,6 +724,11 @@ bool AgentService::SetConversations(
   if (!agent) {
     return false;
   }
+  // An agent's first call restores its existing conversations rather than
+  // reporting live status changes.
+  const bool reports_status_changes =
+      !agents_with_initialized_conversations_.insert(extension_id).second;
+  std::vector<ConversationStatusChange> status_changes;
   base::flat_map<std::string_view, const Agent::Conversation*> previous;
   previous.reserve(agent->conversations.size());
   for (const Agent::Conversation& existing : agent->conversations) {
@@ -732,6 +737,10 @@ bool AgentService::SetConversations(
   base::flat_set<std::string> replaced_task_ids;
   for (Agent::Conversation& conversation : conversations) {
     auto it = previous.find(conversation.id);
+    if (reports_status_changes &&
+        (it == previous.end() || it->second->status != conversation.status)) {
+      status_changes.push_back({conversation.id, conversation.status});
+    }
     const bool preserved_active_task = !conversation.active_task &&
                                        it != previous.end() &&
                                        it->second->active_task;
@@ -802,15 +811,21 @@ bool AgentService::SetConversations(
         canceled_conversation_ids.push_back(existing.id);
       }
     }
+    // Copied because observers may mutate `agents_`.
+    const extensions::ExtensionId extension_id_copy(extension_id);
     base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
     for (const std::string& canceled_id : canceled_conversation_ids) {
       if (!weak_this) {
         return true;
       }
-      CancelPendingNavigationReviewsForTask(extension_id, canceled_id);
+      CancelPendingNavigationReviewsForTask(extension_id_copy, canceled_id);
     }
+    if (!weak_this) {
+      return true;
+    }
+    observers_.Notify(&Observer::OnAgentsChanged);
     if (weak_this) {
-      observers_.Notify(&Observer::OnAgentsChanged);
+      NotifyConversationStatusChanges(extension_id_copy, status_changes);
     }
   }
   return true;
@@ -827,6 +842,8 @@ bool AgentService::UpdateConversation(
   }
   const Agent::Conversation::Status previous_status = conversation->status;
   const base::Time previous_activity_time = conversation->last_activity_time;
+  const bool reports_status_change =
+      update.status && *update.status != previous_status;
   bool changed = false;
   if (update.title && conversation->title != *update.title) {
     conversation->title = std::move(*update.title);
@@ -853,7 +870,20 @@ bool AgentService::UpdateConversation(
     changed = true;
   }
   if (changed) {
+    // Copied because observers may mutate `agents_`.
+    extensions::ExtensionId extension_id_copy;
+    std::optional<ConversationStatusChange> status_change;
+    if (reports_status_change) {
+      extension_id_copy = extension_id;
+      status_change = ConversationStatusChange{std::string(conversation_id),
+                                               conversation->status};
+    }
+    base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
     observers_.Notify(&Observer::OnAgentsChanged);
+    if (weak_this && status_change) {
+      NotifyConversationStatusChanges(std::move(extension_id_copy),
+                                      {*std::move(status_change)});
+    }
   }
   return true;
 }
@@ -2299,11 +2329,17 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
                 [this](const auto& entry) { return !GetAgent(entry.first); });
   base::EraseIf(persisted_permissions_,
                 [this](const auto& entry) { return !GetAgent(entry.first); });
+  absl::erase_if(
+      agents_with_initialized_conversations_,
+      [this](const extensions::ExtensionId& id) { return !GetAgent(id); });
   PruneAgentCreatedTabObservers();
   for (const Agent& agent : agents_) {
     if (!permissions_managers_.contains(agent.extension_id)) {
       permissions_managers_.emplace(
           agent.extension_id, CreatePermissionsManager(agent.extension_id));
+    }
+    if (!agent.conversations.empty()) {
+      agents_with_initialized_conversations_.insert(agent.extension_id);
     }
   }
   PrunePausedActuationTabs();
@@ -2363,6 +2399,19 @@ void AgentService::AddObserver(Observer* observer) {
 
 void AgentService::RemoveObserver(Observer* observer) {
   observers_.RemoveObserver(observer);
+}
+
+void AgentService::NotifyConversationStatusChanges(
+    extensions::ExtensionId extension_id,
+    const std::vector<ConversationStatusChange>& status_changes) {
+  base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
+  for (const ConversationStatusChange& status_change : status_changes) {
+    if (!weak_this) {
+      return;
+    }
+    observers_.Notify(&Observer::OnConversationStatusChanged, extension_id,
+                      status_change.conversation_id, status_change.status);
+  }
 }
 
 void AgentService::AddAgent(const extensions::Extension& extension) {
@@ -2644,6 +2693,7 @@ void AgentService::Shutdown() {
   done_tab_subscriptions_.clear();
   persisted_tab_subscriptions_.clear();
   persisted_permissions_.clear();
+  agents_with_initialized_conversations_.clear();
   paused_actuation_tabs_.clear();
   enterprise_policy_allowed_origins_.clear();
   enterprise_policy_disallowed_origins_.clear();
@@ -2678,6 +2728,7 @@ void AgentService::OnExtensionUnloaded(
     permissions_managers_.erase(extension->id());
     agent_created_tabs_.erase(extension->id());
     persisted_permissions_.erase(extension->id());
+    agents_with_initialized_conversations_.erase(extension->id());
     PruneAgentCreatedTabObservers();
     PrunePausedActuationTabs();
     SyncDoneTabSubscriptions();

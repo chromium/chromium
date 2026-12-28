@@ -21,6 +21,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
@@ -123,6 +124,73 @@ class TestObserver : public AgentService::Observer {
 
  private:
   int change_count_ = 0;
+};
+
+// Records conversation status changes and the order of notifications.
+class StatusChangeObserver : public AgentService::Observer {
+ public:
+  using StatusChange = std::
+      tuple<extensions::ExtensionId, std::string, Agent::Conversation::Status>;
+
+  explicit StatusChangeObserver(AgentService& service) {
+    observation_.Observe(&service);
+  }
+
+  void OnAgentsChanged() override { events_.push_back("changed"); }
+  void OnConversationStatusChanged(
+      const extensions::ExtensionId& extension_id,
+      const std::string& conversation_id,
+      Agent::Conversation::Status status) override {
+    events_.push_back("status");
+    status_changes_.emplace_back(extension_id, conversation_id, status);
+  }
+
+  const std::vector<StatusChange>& status_changes() const {
+    return status_changes_;
+  }
+  const std::vector<std::string>& events() const { return events_; }
+
+ private:
+  std::vector<StatusChange> status_changes_;
+  std::vector<std::string> events_;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation_{
+      this};
+};
+
+// Shuts down the service from the first notification of the given kind.
+class ShutdownObserver : public StatusChangeObserver {
+ public:
+  enum class ShutdownOn { kAgentsChanged, kConversationStatusChanged };
+
+  ShutdownObserver(AgentService& service, ShutdownOn shutdown_on)
+      : StatusChangeObserver(service),
+        service_(service),
+        shutdown_on_(shutdown_on) {}
+
+  void OnAgentsChanged() override {
+    StatusChangeObserver::OnAgentsChanged();
+    MaybeShutdown(ShutdownOn::kAgentsChanged);
+  }
+  void OnConversationStatusChanged(
+      const extensions::ExtensionId& extension_id,
+      const std::string& conversation_id,
+      Agent::Conversation::Status status) override {
+    StatusChangeObserver::OnConversationStatusChanged(extension_id,
+                                                      conversation_id, status);
+    MaybeShutdown(ShutdownOn::kConversationStatusChanged);
+  }
+
+ private:
+  void MaybeShutdown(ShutdownOn notification) {
+    if (notification == shutdown_on_ && !shut_down_) {
+      shut_down_ = true;
+      static_cast<KeyedService&>(*service_).Shutdown();
+    }
+  }
+
+  const raw_ref<AgentService> service_;
+  const ShutdownOn shutdown_on_;
+  bool shut_down_ = false;
 };
 
 class AgentServiceTest : public testing::Test {
@@ -1685,6 +1753,202 @@ TEST_F(AgentServiceTest, MarkConversationsSeenClearsUnseenFailedConversation) {
 
   EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
   EXPECT_EQ(Agent::Status::kIdle, service->GetAgent(id)->GetStatus());
+}
+
+TEST_F(AgentServiceTest,
+       SetConversationsDoesNotReportStatusChangesForFirstConversations) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(extension);
+  StatusChangeObserver observer(*service);
+
+  ASSERT_TRUE(service->SetConversations(
+      extension->id(),
+      {MakeConversation("c1", Agent::Conversation::Status::kNeedsHumanInput)}));
+
+  EXPECT_TRUE(observer.status_changes().empty());
+}
+
+TEST_F(AgentServiceTest, SetConversationsReportsAddedOngoingConversation) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  StatusChangeObserver observer(*service);
+
+  ASSERT_TRUE(service->SetConversations(
+      id, {MakeConversation("c1", Agent::Conversation::Status::kOngoing)}));
+
+  EXPECT_THAT(observer.status_changes(),
+              testing::ElementsAre(
+                  std::tuple(id, "c1", Agent::Conversation::Status::kOngoing)));
+}
+
+TEST_F(AgentServiceTest, SetConversationsReportsAddedNeedsInputConversation) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  StatusChangeObserver observer(*service);
+
+  ASSERT_TRUE(service->SetConversations(
+      id,
+      {MakeConversation("c1", Agent::Conversation::Status::kNeedsHumanInput)}));
+
+  EXPECT_THAT(observer.status_changes(),
+              testing::ElementsAre(std::tuple(
+                  id, "c1", Agent::Conversation::Status::kNeedsHumanInput)));
+}
+
+TEST_F(AgentServiceTest, SetConversationsReportsConversationFinishing) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+  StatusChangeObserver observer(*service);
+
+  ASSERT_TRUE(service->SetConversations(
+      id, {MakeConversation("c1", Agent::Conversation::Status::kFinished)}));
+
+  EXPECT_THAT(observer.status_changes(),
+              testing::ElementsAre(std::tuple(
+                  id, "c1", Agent::Conversation::Status::kFinished)));
+}
+
+TEST_F(AgentServiceTest, SetConversationsReportsConversationFailing) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+  StatusChangeObserver observer(*service);
+
+  ASSERT_TRUE(service->SetConversations(
+      id, {MakeConversation("c1", Agent::Conversation::Status::kFailed)}));
+
+  EXPECT_THAT(observer.status_changes(),
+              testing::ElementsAre(
+                  std::tuple(id, "c1", Agent::Conversation::Status::kFailed)));
+}
+
+TEST_F(AgentServiceTest, SetConversationsDoesNotReportUnchangedStatus) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  ASSERT_TRUE(service->SetConversations(
+      id, {MakeConversation("c1", Agent::Conversation::Status::kFinished)}));
+  StatusChangeObserver observer(*service);
+
+  ASSERT_TRUE(service->SetConversations(
+      id,
+      {MakeConversation("c1", Agent::Conversation::Status::kFinished, 1000)}));
+
+  EXPECT_TRUE(observer.status_changes().empty());
+}
+
+TEST_F(AgentServiceTest,
+       SetConversationsReportsStatusChangeAfterNotifyingAgentsChanged) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  StatusChangeObserver observer(*service);
+
+  ASSERT_TRUE(service->SetConversations(
+      id, {MakeConversation("c1", Agent::Conversation::Status::kFinished)}));
+
+  EXPECT_THAT(observer.events(), testing::ElementsAre("changed", "status"));
+}
+
+TEST_F(AgentServiceTest,
+       SetConversationsDoesNotReportFirstConversationsAfterReload) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Test Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(extension);
+  ASSERT_TRUE(service->SetConversations(extension->id(), {}));
+  UnloadExtension(extension);
+  LoadExtension(extension);
+  StatusChangeObserver observer(*service);
+
+  ASSERT_TRUE(service->SetConversations(
+      extension->id(),
+      {MakeConversation("c1", Agent::Conversation::Status::kNeedsHumanInput)}));
+
+  EXPECT_TRUE(observer.status_changes().empty());
+}
+
+TEST_F(AgentServiceTest, UpdateConversationReportsStatusChange) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+  StatusChangeObserver observer(*service);
+
+  AgentService::ConversationUpdate update;
+  update.status = Agent::Conversation::Status::kNeedsHumanInput;
+  ASSERT_TRUE(service->UpdateConversation(id, "c1", update));
+
+  EXPECT_THAT(observer.status_changes(),
+              testing::ElementsAre(std::tuple(
+                  id, "c1", Agent::Conversation::Status::kNeedsHumanInput)));
+}
+
+TEST_F(AgentServiceTest, UpdateConversationDoesNotReportUnchangedStatus) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  ASSERT_TRUE(service->SetConversations(
+      id,
+      {MakeConversation("c1", Agent::Conversation::Status::kNeedsHumanInput)}));
+  StatusChangeObserver observer(*service);
+
+  AgentService::ConversationUpdate update;
+  update.status = Agent::Conversation::Status::kNeedsHumanInput;
+  update.title = u"New title";
+  ASSERT_TRUE(service->UpdateConversation(id, "c1", update));
+
+  EXPECT_TRUE(observer.status_changes().empty());
+}
+
+TEST_F(AgentServiceTest, UpdateConversationReportsStatusChangeForSeededAgent) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id(32, 'a');
+  std::vector<Agent> agents;
+  agents.emplace_back(id).conversations.push_back(
+      MakeConversation("c1", Agent::Conversation::Status::kOngoing));
+  service->SetAgentsForTesting(std::move(agents));
+  StatusChangeObserver observer(*service);
+
+  AgentService::ConversationUpdate update;
+  update.status = Agent::Conversation::Status::kFinished;
+  ASSERT_TRUE(service->UpdateConversation(id, "c1", update));
+
+  EXPECT_THAT(observer.status_changes(),
+              testing::ElementsAre(std::tuple(
+                  id, "c1", Agent::Conversation::Status::kFinished)));
+}
+
+TEST_F(AgentServiceTest,
+       SetConversationsSkipsStatusChangesAfterShutdownInAgentsChanged) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  ShutdownObserver observer(*service,
+                            ShutdownObserver::ShutdownOn::kAgentsChanged);
+
+  ASSERT_TRUE(service->SetConversations(
+      id, {MakeConversation("c1", Agent::Conversation::Status::kFinished)}));
+
+  EXPECT_TRUE(observer.status_changes().empty());
+}
+
+TEST_F(AgentServiceTest,
+       SetConversationsStopsStatusChangesAfterShutdownInStatusChanged) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
+  ShutdownObserver observer(
+      *service, ShutdownObserver::ShutdownOn::kConversationStatusChanged);
+
+  ASSERT_TRUE(service->SetConversations(
+      id, {MakeConversation("c1", Agent::Conversation::Status::kFinished),
+           MakeConversation("c2", Agent::Conversation::Status::kFailed)}));
+
+  EXPECT_THAT(observer.status_changes(),
+              testing::ElementsAre(std::tuple(
+                  id, "c1", Agent::Conversation::Status::kFinished)));
 }
 
 TEST_F(AgentServiceTest,
