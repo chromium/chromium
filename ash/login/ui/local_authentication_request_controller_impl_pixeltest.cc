@@ -18,7 +18,8 @@
 #include "ash/shell.h"
 #include "ash/style/dark_light_mode_controller_impl.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/run_until.h"
@@ -36,6 +37,7 @@
 #include "components/session_manager/session_manager_types.h"
 #include "components/session_manager/test/user_session_test_environment.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/chromeos/resources/grit/ui_chromeos_resources.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/views/controls/button/label_button.h"
@@ -54,8 +56,7 @@ constexpr AccountId::Literal kTestAccountId =
 constexpr char kExpectedPassword[] = "qwerty";
 
 class LocalAuthenticationRequestControllerImplPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
+    : public AshPixelTestBase {
  public:
   LocalAuthenticationRequestControllerImplPixelTest(
       const LocalAuthenticationRequestControllerImplPixelTest&) = delete;
@@ -69,16 +70,9 @@ class LocalAuthenticationRequestControllerImplPixelTest
   }
   ~LocalAuthenticationRequestControllerImplPixelTest() override = default;
 
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
-  }
-
-  // AshTestBase:
+  // AshPixelTestBase:
   void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
-    AshTestBase::SetUpInitParams(init_params);
+    AshPixelTestBase::SetUpInitParams(init_params);
     // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn(). SetUp()
     // creates its own UserSessionTestEnvironment.
     init_params.use_legacy_login = true;
@@ -89,7 +83,7 @@ class LocalAuthenticationRequestControllerImplPixelTest
         std::make_unique<ash::test::UserSessionTestEnvironment>(local_state());
     ASSERT_TRUE(user_session_test_environment_->AddRegularUser(kTestAccountId));
 
-    AshTestBase::SetUp();
+    AshPixelTestBase::SetUp();
     UpdateDisplay("600x800");
     auto* dark_light_mode_controller = DarkLightModeControllerImpl::Get();
     dark_light_mode_controller->SetAutoScheduleEnabled(false);
@@ -117,7 +111,7 @@ class LocalAuthenticationRequestControllerImplPixelTest
     SystemSaltGetter::Shutdown();
     UserDataAuthClient::Shutdown();
     CryptohomeMiscClient::Shutdown();
-    AshTestBase::TearDown();
+    AshPixelTestBase::TearDown();
     user_session_test_environment_.reset();
   }
 
@@ -231,10 +225,9 @@ class LocalAuthenticationRequestControllerImplPixelTest
   std::pair<std::string, std::string> session_ids_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     LocalAuthenticationRequestControllerImplPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 // Tests local authentication dialog showing/hiding and focus behavior for
 // password field
@@ -256,16 +249,12 @@ TEST_P(LocalAuthenticationRequestControllerImplPixelTest, FailedValidation) {
 
   // Verify the UI.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("Ready"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 4,
-      view));
+      "Ready", /*revision_number=*/0, view));
 
   SimulateValidation(false);
   // Verify the UI.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("Fail"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 4,
-      view));
+      "Fail", /*revision_number=*/0, view));
 }
 
 // Tests local authentication dialog theme change
@@ -287,9 +276,7 @@ TEST_P(LocalAuthenticationRequestControllerImplPixelTest, ThemeChange) {
   DarkLightModeControllerImpl::Get()->SetDarkModeEnabledForTest(false);
   // Verify the UI.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("Light"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 8 : 4,
-      view));
+      "Light", /*revision_number=*/0, view));
 }
 
 }  // namespace

@@ -2,29 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <optional>
-
 #include "ash/constants/ash_features.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "ash/user_education/user_education_ash_test_base.h"
 #include "ash/user_education/welcome_tour/welcome_tour_dialog.h"
 #include "base/test/scoped_feature_list.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash {
 
 class WelcomeTourDialogPixelTest
-    : public UserEducationAshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
+    : public AshPixelTestBaseT<UserEducationAshTestBase> {
  private:
   // UserEducationAshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
-  }
-
   void SetUp() override {
     scoped_feature_list_.InitAndEnableFeature(
         features::kWelcomeTourForceUserEligibility);
@@ -35,19 +27,16 @@ class WelcomeTourDialogPixelTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     WelcomeTourDialogPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 TEST_P(WelcomeTourDialogPixelTest, Appearance) {
   ASSERT_TRUE(WelcomeTourDialog::Get());
 
   // Take a screenshot of the Welcome Tour dialog.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("welcome_tour_dialog"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 7 : 2,
-      WelcomeTourDialog::Get()));
+      "welcome_tour_dialog", /*revision_number=*/0, WelcomeTourDialog::Get()));
 }
 
 }  // namespace ash

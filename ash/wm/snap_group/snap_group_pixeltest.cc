@@ -9,7 +9,8 @@
 #include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_util.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "ash/wm/overview/overview_item_base.h"
 #include "ash/wm/overview/overview_test_util.h"
 #include "ash/wm/overview/overview_utils.h"
@@ -23,6 +24,7 @@
 #include "ash/wm/window_cycle/window_cycle_list.h"
 #include "ash/wm/window_cycle/window_cycle_view.h"
 #include "chromeos/constants/chromeos_features.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/events/test/event_generator.h"
@@ -51,31 +53,11 @@ class SnapGroupPixelTest : public AshTestBase {
   }
 };
 
-class SnapGroupWindowCyclePixelTest
-    : public SnapGroupPixelTest,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
- public:
-  SnapGroupWindowCyclePixelTest() = default;
+using SnapGroupWindowCyclePixelTest = AshPixelTestBase;
 
-  SnapGroupWindowCyclePixelTest(const SnapGroupPixelTest&) = delete;
-  SnapGroupWindowCyclePixelTest& operator=(const SnapGroupPixelTest&) = delete;
-
-  ~SnapGroupWindowCyclePixelTest() override = default;
-
- private:
-  // SnapGroupPixelTest:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
-  }
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     SnapGroupWindowCyclePixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 // -----------------------------------------------------------------------------
 // Landscape:
@@ -217,15 +199,13 @@ TEST_P(SnapGroupWindowCyclePixelTest, WindowCycleView) {
 
   // Verify the visuals with secondary-snapped window gets focused.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("window_cycle_with_snap_group_secondary_focused"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 8 : 2,
+      "window_cycle_with_snap_group_secondary_focused", /*revision_number=*/0,
       window_cycle_widget));
 
   // Verify the visuals with primary-snapped window gets focused.
   event_generator->PressAndReleaseKey(ui::VKEY_TAB, ui::EF_ALT_DOWN);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("window_cycle_with_snap_group_primary_focused"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 8 : 2,
+      "window_cycle_with_snap_group_primary_focused", /*revision_number=*/0,
       window_cycle_widget));
 
   // Verify the visuals after one of the windows in the group got destroyed
@@ -241,8 +221,7 @@ TEST_P(SnapGroupWindowCyclePixelTest, WindowCycleView) {
   ASSERT_TRUE(updated_window_cycle_widget);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("window_cycle_with_snap_group_window_destruction"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 3,
+      "window_cycle_with_snap_group_window_destruction", /*revision_number=*/0,
       updated_window_cycle_widget));
 }
 
@@ -357,18 +336,14 @@ TEST_P(SnapGroupWindowCyclePixelTest, WindowCycleViewInPortrait) {
 
   // Verify the visuals with secondary-snapped window gets focused.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(
-          "window_cycle_with_snap_group_secondary_focused_in_portrait"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 3,
-      window_cycle_widget));
+      "window_cycle_with_snap_group_secondary_focused_in_portrait",
+      /*revision_number=*/0, window_cycle_widget));
 
   // Verify the visuals with primary-snapped window gets focused.
   event_generator->PressAndReleaseKey(ui::VKEY_TAB, ui::EF_ALT_DOWN);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(
-          "window_cycle_with_snap_group_primary_focused_in_portrait"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 3,
-      window_cycle_widget));
+      "window_cycle_with_snap_group_primary_focused_in_portrait",
+      /*revision_number=*/0, window_cycle_widget));
 }
 
 }  // namespace ash

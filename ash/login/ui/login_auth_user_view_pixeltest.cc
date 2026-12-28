@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <optional>
 #include <utility>
 
 #include "ash/login/login_screen_controller.h"
@@ -17,8 +16,8 @@
 #include "ash/login/ui/login_test_utils.h"
 #include "ash/login/ui/login_user_view.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -75,9 +74,7 @@ constexpr InputFieldVisibility GetExpectedVisibility(
 
 }  // namespace
 
-class LoginAuthUserViewTestBase
-    : public LoginTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
+class LoginAuthUserViewTestBase : public AshPixelTestBaseT<LoginTestBase> {
  public:
   LoginAuthUserViewTestBase(const LoginAuthUserViewTestBase&) = delete;
   LoginAuthUserViewTestBase& operator=(const LoginAuthUserViewTestBase&) =
@@ -105,13 +102,6 @@ class LoginAuthUserViewTestBase
     view_->CaptureStateForAnimationPreLayout();
     view_->SetAuthMethods(auth_methods, auth_metadata);
     view_->ApplyAnimationPostLayout(true);
-  }
-
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
   }
 
   // Enables password and pin with the given length.
@@ -192,10 +182,9 @@ class LoginAuthUserViewPixelTest : public LoginAuthUserViewTestBase {
   }
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     LoginAuthUserViewPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 // Verifies the PIN and password look a like option.
 TEST_P(LoginAuthUserViewPixelTest,
@@ -213,7 +202,7 @@ TEST_P(LoginAuthUserViewPixelTest,
 
   views::test::RunScheduledLayout(container_);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      "PinWithToggleAutosubmitOff", /*revision_number=*/2, view_));
+      "PinWithToggleAutosubmitOff", /*revision_number=*/0, view_));
 
   const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
                              gfx::Point(), ui::EventTimeForNow(), 0, 0);
@@ -223,9 +212,7 @@ TEST_P(LoginAuthUserViewPixelTest,
   ExpectModeVisibility(LoginAuthUserView::InputFieldMode::kPasswordWithToggle);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("PasswordWithToggle"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 2,
-      view_));
+      "PasswordWithToggle", /*revision_number=*/0, view_));
 }
 
 // Verifies the PIN only with auto submit case before entering the pin.
@@ -242,9 +229,7 @@ TEST_P(LoginAuthUserViewPixelTest, PinOnlyModeWithAutosubmitEnabled) {
 
   views::test::RunScheduledLayout(container_);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("PinOnlyEmpty"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 1,
-      view_));
+      "PinOnlyEmpty", /*revision_number=*/0, view_));
 }
 
 // Verifies the PIN only with auto submit case after all six pin character
@@ -270,9 +255,7 @@ TEST_P(LoginAuthUserViewPixelTest,
 
   views::test::RunScheduledLayout(container_);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("PinOnlyFilled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 0 : 0,
-      view_));
+      "PinOnlyFilled", /*revision_number=*/0, view_));
 }
 
 // Verifies the PIN only with auto submit off case before entering the pin.
@@ -290,9 +273,7 @@ TEST_P(LoginAuthUserViewPixelTest, PinOnlyModeWithAutosubmitDisabled) {
 
   views::test::RunScheduledLayout(container_);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("PinOnlyEmpty"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 1,
-      view_));
+      "PinOnlyEmpty", /*revision_number=*/0, view_));
 }
 
 // Verifies the PIN only with auto submit off case after all six pin character
@@ -319,9 +300,7 @@ TEST_P(LoginAuthUserViewPixelTest,
 
   views::test::RunScheduledLayout(container_);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("PinOnlyFilled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 0 : 0,
-      view_));
+      "PinOnlyFilled", /*revision_number=*/0, view_));
 }
 
 // Verifies the challenge-response (smart card) auth view in its initial and
@@ -338,8 +317,7 @@ TEST_P(LoginAuthUserViewPixelTest, ChallengeResponse) {
 
   views::test::RunScheduledLayout(container_);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("ChallengeResponseInitial"),
-      /*revision_number=*/1, view_));
+      "ChallengeResponseInitial", /*revision_number=*/0, view_));
 
   EXPECT_CALL(*client, AuthenticateUserWithChallengeResponse_(_, _))
       .WillOnce([](const AccountId& /*account_id*/,
@@ -353,8 +331,7 @@ TEST_P(LoginAuthUserViewPixelTest, ChallengeResponse) {
 
   views::test::RunScheduledLayout(container_);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("ChallengeResponseFailure"),
-      /*revision_number=*/1, view_));
+      "ChallengeResponseFailure", /*revision_number=*/0, view_));
 }
 
 }  // namespace ash

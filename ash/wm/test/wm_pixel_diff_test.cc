@@ -10,10 +10,10 @@
 #include "ash/public/cpp/test/shell_test_api.h"
 #include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_util.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "ash/wm/desks/desk.h"
 #include "ash/wm/desks/desks_controller.h"
 #include "ash/wm/overview/overview_controller.h"
@@ -32,6 +32,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "components/app_constants/constants.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/window.h"
 #include "ui/gfx/geometry/rect.h"
@@ -46,23 +47,11 @@ using chromeos::AppType;
 // needed to determine the location of the test files, whether the tests should
 // cover more user journeys and whether we should parameterize for RTL,
 // dark/light mode, tablet mode, etc.
-class WmPixelDiffTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
- public:
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
-  }
-};
+using WmPixelDiffTest = AshPixelTestBase;
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     WmPixelDiffTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 // A basic overview pixel test that shows three overview windows and the virtual
 // desks bar.
@@ -100,9 +89,8 @@ TEST_P(WmPixelDiffTest, OverviewAndDesksBarBasic) {
       GetOverviewItemForWindow(window3.get())->item_widget();
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("overview_and_desks_bar_basic"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 24 : 4,
-      desk_widget, overview_widget1, overview_widget2, overview_widget3));
+      "overview_and_desks_bar_basic", /*revision_number=*/0, desk_widget,
+      overview_widget1, overview_widget2, overview_widget3));
 }
 
 // TODO(crbug.com/40929874): Test is flaky.
@@ -138,9 +126,8 @@ TEST_P(WmPixelDiffTest, DISABLED_OverviewTabletSnap) {
       GetOverviewItemForWindow(window3.get())->item_widget();
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("overview_tablet_snap"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 1,
-      snapped_window_widget, overview_widget2, overview_widget3));
+      "overview_tablet_snap", /*revision_number=*/0, snapped_window_widget,
+      overview_widget2, overview_widget3));
 }
 
 // A basic window cycle pixel test that shows three windows and the window cycle
@@ -179,9 +166,7 @@ TEST_P(WmPixelDiffTest, WindowCycleBasic) {
   views::Widget* widget = const_cast<views::Widget*>(cycle_view->GetWidget());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("window_cycle_basic"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 32 : 5,
-      widget));
+      "window_cycle_basic", /*revision_number=*/0, widget));
 }
 
 TEST_P(WmPixelDiffTest, InformedRestoreNoScreenshotDialog) {
@@ -219,9 +204,7 @@ TEST_P(WmPixelDiffTest, InformedRestoreNoScreenshotDialog) {
   ASSERT_TRUE(widget);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("informed_restore_no_screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 4 : 3,
-      widget));
+      "informed_restore_no_screenshot", /*revision_number=*/0, widget));
 }
 
 TEST_P(WmPixelDiffTest, InformedRestoreWithScreenshotDialog) {
@@ -251,9 +234,7 @@ TEST_P(WmPixelDiffTest, InformedRestoreWithScreenshotDialog) {
   ASSERT_TRUE(widget);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("informed_restore_with_screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 2,
-      widget));
+      "informed_restore_with_screenshot", /*revision_number=*/0, widget));
 }
 
 }  // namespace ash

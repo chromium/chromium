@@ -15,13 +15,13 @@
 #include "ash/system/unified/date_tray.h"
 #include "ash/system/unified/glanceable_tray_bubble.h"
 #include "ash/system/unified/glanceable_tray_bubble_view.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/time/time.h"
 #include "base/time/time_override.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/views/controls/scroll_view.h"
 
 namespace {
@@ -30,9 +30,7 @@ constexpr char kDueDate[] = "2 Aug 2025 10:00 GMT";
 
 namespace ash {
 
-class GlanceablesTasksPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
+class GlanceablesTasksPixelTest : public AshPixelTestBase {
  public:
   GlanceablesTasksPixelTest() {
     time_override_ = std::make_unique<base::subtle::ScopedTimeClockOverrides>(
@@ -46,9 +44,9 @@ class GlanceablesTasksPixelTest
         /*thread_ticks_override=*/nullptr);
   }
 
-  // AshTestBase:
+  // AshPixelTestBase:
   void SetUp() override {
-    AshTestBase::SetUp();
+    AshPixelTestBase::SetUp();
     SimulateUserLogin(account_id_);
 
     base::Time date;
@@ -60,19 +58,11 @@ class GlanceablesTasksPixelTest
                          .tasks_client = fake_glanceables_tasks_client_.get()});
   }
 
-  // AshTestBase:
+  // AshPixelTestBase:
   void TearDown() override {
     Shell::Get()->glanceables_controller()->UpdateClientsRegistration(
         account_id_, GlanceablesController::ClientsRegistration{});
-    AshTestBase::TearDown();
-  }
-
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
+    AshPixelTestBase::TearDown();
   }
 
   DateTray* GetDateTray() {
@@ -90,10 +80,9 @@ class GlanceablesTasksPixelTest
   std::unique_ptr<base::subtle::ScopedTimeClockOverrides> time_override_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     GlanceablesTasksPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 // Pixel test for default / basic glanceables functionality.
 TEST_P(GlanceablesTasksPixelTest, Smoke) {
@@ -102,8 +91,7 @@ TEST_P(GlanceablesTasksPixelTest, Smoke) {
   ASSERT_TRUE(GetDateTray()->is_active());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("glanceables_smoke"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 2 : 2,
+      "glanceables_smoke", /*revision_number=*/0,
       GetDateTray()->glanceables_bubble_for_test()->GetBubbleView()));
 }
 
@@ -161,36 +149,31 @@ class GlanceablesTimeManagementPixelTest : public GlanceablesTasksPixelTest {
   raw_ptr<GlanceableTrayBubbleView> view_ = nullptr;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     GlanceablesTimeManagementPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 // Pixel test for default / basic glanceables functionality.
 TEST_P(GlanceablesTimeManagementPixelTest, Smoke) {
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("expanded_tasks_top"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 2,
+      "expanded_tasks_top", /*revision_number=*/0,
       GetDateTray()->glanceables_bubble_for_test()->GetBubbleView()));
 
   GetTasksScrollView()->ScrollToPosition(
       GetTasksScrollView()->vertical_scroll_bar(), INT_MAX);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("expanded_tasks_bottom"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 2,
+      "expanded_tasks_bottom", /*revision_number=*/0,
       GetDateTray()->glanceables_bubble_for_test()->GetBubbleView()));
 
   GetClassroomView()->SetExpandState(true, /*expand_by_overscroll=*/false);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("expanded_classroom_top"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 2,
+      "expanded_classroom_top", /*revision_number=*/0,
       GetDateTray()->glanceables_bubble_for_test()->GetBubbleView()));
 
   GetClassroomScrollView()->ScrollToPosition(
       GetClassroomScrollView()->vertical_scroll_bar(), INT_MAX);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("expanded_classroom_bottom"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 2,
+      "expanded_classroom_bottom", /*revision_number=*/0,
       GetDateTray()->glanceables_bubble_for_test()->GetBubbleView()));
 }
 
