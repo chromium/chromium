@@ -6,6 +6,9 @@
 
 #include <windows.h>
 
+#include <oleauto.h>
+#include <wrl/client.h>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -364,6 +367,28 @@ TEST(GetBoundedRdpDesktopSizeTest, BoundsDimensionsAndHandlesInvalidInputs) {
 
 namespace {
 
+constexpr DISPID kDispidOnDisconnected = 4;
+
+HRESULT InvokeNoArgEvent(IDispatch* dispatch, DISPID dispid) {
+  DISPPARAMS params = {};
+  return dispatch->Invoke(dispid, IID_NULL, LOCALE_USER_DEFAULT,
+                          DISPATCH_METHOD, &params, /*pVarResult=*/nullptr,
+                          /*pExcepInfo=*/nullptr, /*puArgErr=*/nullptr);
+}
+
+HRESULT InvokeLongArgEvent(IDispatch* dispatch, DISPID dispid, long arg_value) {
+  VARIANT arg;
+  ::VariantInit(&arg);
+  V_VT(&arg) = VT_I4;
+  V_I4(&arg) = arg_value;
+  DISPPARAMS params = {};
+  params.rgvarg = &arg;
+  params.cArgs = 1;
+  return dispatch->Invoke(dispid, IID_NULL, LOCALE_USER_DEFAULT,
+                          DISPATCH_METHOD, &params, /*pVarResult=*/nullptr,
+                          /*pExcepInfo=*/nullptr, /*puArgErr=*/nullptr);
+}
+
 class RdpClientWindowTest : public testing::Test {
  public:
   RdpClientWindowTest() = default;
@@ -389,6 +414,14 @@ class RdpClientWindowTest : public testing::Test {
   static ScreenResolution MakeDefaultResolution() {
     return ScreenResolution(webrtc::DesktopSize(kDefaultWidth, kDefaultHeight),
                             webrtc::DesktopVector(kDefaultDpi, kDefaultDpi));
+  }
+
+  static void GetEventsDispatch(RdpClientWindow& window,
+                                REFIID riid,
+                                void** ppv) {
+    IUnknown* sink = window.GetEventsSinkForTesting();
+    ASSERT_NE(sink, nullptr);
+    ASSERT_HRESULT_SUCCEEDED(sink->QueryInterface(riid, ppv));
   }
 
   // The ATL module instance required by the ATL code.
@@ -535,6 +568,106 @@ TEST_F(RdpClientWindowTest, DestroyWhileConnectedCleansUpWindow) {
   window.reset();
   EXPECT_FALSE(::IsWindow(hwnd));
   EXPECT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+}
+
+TEST_F(RdpClientWindowTest, EventsSinkDispatchesOnConnected) {
+  testing::StrictMock<MockRdpClientWindowEventHandler> handler;
+  EXPECT_CALL(handler, OnConnected()).Times(1);
+
+  RdpClientWindow window(MakeTestEndpoint(), "test-terminal-id", &handler);
+  ASSERT_TRUE(window.Connect(MakeDefaultResolution()));
+
+  Microsoft::WRL::ComPtr<IDispatch> dispatch;
+  ASSERT_NO_FATAL_FAILURE(GetEventsDispatch(window, IID_PPV_ARGS(&dispatch)));
+
+  constexpr DISPID kDispidOnConnected = 2;
+  EXPECT_HRESULT_SUCCEEDED(
+      InvokeNoArgEvent(dispatch.Get(), kDispidOnConnected));
+}
+
+TEST_F(RdpClientWindowTest, EventsSinkDispatchesOnDisconnected) {
+  testing::StrictMock<MockRdpClientWindowEventHandler> handler;
+  EXPECT_CALL(handler, OnDisconnected()).Times(1);
+
+  RdpClientWindow window(MakeTestEndpoint(), "test-terminal-id", &handler);
+  ASSERT_TRUE(window.Connect(MakeDefaultResolution()));
+
+  Microsoft::WRL::ComPtr<IDispatch> dispatch;
+  ASSERT_NO_FATAL_FAILURE(GetEventsDispatch(window, IID_PPV_ARGS(&dispatch)));
+
+  constexpr long kDisconnectReasonLocalNotError = 1;
+  EXPECT_HRESULT_SUCCEEDED(InvokeLongArgEvent(
+      dispatch.Get(), kDispidOnDisconnected, kDisconnectReasonLocalNotError));
+}
+
+TEST_F(RdpClientWindowTest, EventsSinkDispatchesOnDisconnectedWithErrorReason) {
+  testing::StrictMock<MockRdpClientWindowEventHandler> handler;
+  EXPECT_CALL(handler, OnDisconnected()).Times(1);
+
+  RdpClientWindow window(MakeTestEndpoint(), "test-terminal-id", &handler);
+  ASSERT_TRUE(window.Connect(MakeDefaultResolution()));
+
+  Microsoft::WRL::ComPtr<IDispatch> dispatch;
+  ASSERT_NO_FATAL_FAILURE(GetEventsDispatch(window, IID_PPV_ARGS(&dispatch)));
+
+  constexpr long kDisconnectReasonError = 516;
+  EXPECT_HRESULT_SUCCEEDED(InvokeLongArgEvent(
+      dispatch.Get(), kDispidOnDisconnected, kDisconnectReasonError));
+}
+
+TEST_F(RdpClientWindowTest, EventsSinkDispatchesOnFatalError) {
+  testing::StrictMock<MockRdpClientWindowEventHandler> handler;
+  EXPECT_CALL(handler, OnDisconnected()).Times(1);
+
+  RdpClientWindow window(MakeTestEndpoint(), "test-terminal-id", &handler);
+  ASSERT_TRUE(window.Connect(MakeDefaultResolution()));
+
+  Microsoft::WRL::ComPtr<IDispatch> dispatch;
+  ASSERT_NO_FATAL_FAILURE(GetEventsDispatch(window, IID_PPV_ARGS(&dispatch)));
+
+  constexpr DISPID kDispidOnFatalError = 10;
+  constexpr long kFatalErrorCode = 1;
+  EXPECT_HRESULT_SUCCEEDED(
+      InvokeLongArgEvent(dispatch.Get(), kDispidOnFatalError, kFatalErrorCode));
+}
+
+TEST_F(RdpClientWindowTest, EventsSinkDispatchesOnConfirmClose) {
+  testing::StrictMock<MockRdpClientWindowEventHandler> handler;
+  EXPECT_CALL(handler, OnDisconnected()).Times(1);
+
+  RdpClientWindow window(MakeTestEndpoint(), "test-terminal-id", &handler);
+  ASSERT_TRUE(window.Connect(MakeDefaultResolution()));
+
+  Microsoft::WRL::ComPtr<IDispatch> dispatch;
+  ASSERT_NO_FATAL_FAILURE(GetEventsDispatch(window, IID_PPV_ARGS(&dispatch)));
+
+  constexpr DISPID kDispidOnConfirmClose = 15;
+  VARIANT_BOOL allow_close = VARIANT_FALSE;
+  VARIANT arg;
+  ::VariantInit(&arg);
+  V_VT(&arg) = VT_BYREF | VT_BOOL;
+  V_BOOLREF(&arg) = &allow_close;
+  DISPPARAMS params = {};
+  params.rgvarg = &arg;
+  params.cArgs = 1;
+
+  EXPECT_HRESULT_SUCCEEDED(dispatch->Invoke(
+      kDispidOnConfirmClose, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD,
+      &params, /*pVarResult=*/nullptr, /*pExcepInfo=*/nullptr,
+      /*puArgErr=*/nullptr));
+  EXPECT_EQ(allow_close, VARIANT_TRUE);
+}
+
+TEST_F(RdpClientWindowTest, EventsSinkIgnoresUnknownDispid) {
+  testing::StrictMock<MockRdpClientWindowEventHandler> handler;
+  RdpClientWindow window(MakeTestEndpoint(), "test-terminal-id", &handler);
+  ASSERT_TRUE(window.Connect(MakeDefaultResolution()));
+
+  Microsoft::WRL::ComPtr<IDispatch> dispatch;
+  ASSERT_NO_FATAL_FAILURE(GetEventsDispatch(window, IID_PPV_ARGS(&dispatch)));
+
+  constexpr DISPID kUnknownDispid = 9999;
+  EXPECT_HRESULT_SUCCEEDED(InvokeNoArgEvent(dispatch.Get(), kUnknownDispid));
 }
 
 }  // namespace remoting

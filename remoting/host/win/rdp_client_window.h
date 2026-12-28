@@ -97,6 +97,10 @@ class RDP_WINDOW_EXPORT RdpClientWindow
   // Change the resolution of the desktop.
   void ChangeResolution(const ScreenResolution& resolution);
 
+  // Returns the COM object receiving mstsc::IMsTscAxEvents notifications, or
+  // nullptr if the window has not been created.
+  IUnknown* GetEventsSinkForTesting();
+
  private:
   typedef IDispEventImpl<1,
                          RdpClientWindow,

@@ -304,6 +304,11 @@ void RdpClientWindow::ChangeResolution(const ScreenResolution& resolution) {
   }
 }
 
+IUnknown* RdpClientWindow::GetEventsSinkForTesting() {
+  return hwnd_ ? reinterpret_cast<IUnknown*>(static_cast<RdpEventsSink*>(this))
+               : nullptr;
+}
+
 // static
 LRESULT CALLBACK RdpClientWindow::WndProc(HWND hwnd,
                                           UINT message,
