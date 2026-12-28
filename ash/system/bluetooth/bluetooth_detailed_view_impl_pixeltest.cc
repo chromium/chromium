@@ -10,11 +10,10 @@
 #include "ash/system/unified/unified_system_tray.h"
 #include "ash/system/unified/unified_system_tray_bubble.h"
 #include "ash/system/unified/unified_system_tray_controller.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_helper.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/auto_reset.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -23,6 +22,7 @@
 #include "chromeos/ash/services/bluetooth_config/scoped_bluetooth_config_test_helper.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash {
 namespace {
@@ -75,18 +75,8 @@ class SystemPropertiesUpdateWaiter
 };
 
 // Pixel tests for the quick settings Bluetooth detailed view.
-class BluetoothDetailedViewImplPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
+class BluetoothDetailedViewImplPixelTest : public AshPixelTestBase {
  public:
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
-  }
-
   // Sets the list of paired devices in the device cache.
   void SetPairedDevices(
       std::vector<PairedBluetoothDevicePropertiesPtr> paired_devices) {
@@ -97,9 +87,9 @@ class BluetoothDetailedViewImplPixelTest
   }
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         BluetoothDetailedViewImplPixelTest,
-                         /*enable_system_blur=*/testing::Bool());
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
+    BluetoothDetailedViewImplPixelTest,
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 TEST_P(BluetoothDetailedViewImplPixelTest, Basics) {
   // Create test devices.
@@ -137,9 +127,7 @@ TEST_P(BluetoothDetailedViewImplPixelTest, Basics) {
 
   // Compare pixels.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("check_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 13 : 3,
-      detailed_view));
+      "check_view", /*revision_number=*/0, detailed_view));
 }
 
 }  // namespace

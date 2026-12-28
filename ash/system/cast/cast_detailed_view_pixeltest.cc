@@ -7,34 +7,23 @@
 #include "ash/system/tray/tray_detailed_view.h"
 #include "ash/system/unified/unified_system_tray.h"
 #include "ash/system/unified/unified_system_tray_bubble.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/views/view.h"
 
 namespace ash {
 namespace {
 
-class CastDetailedViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
+class CastDetailedViewPixelTest : public AshPixelTestBase {
  public:
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
-  }
-
   TestCastConfigController cast_config_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     CastDetailedViewPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 TEST_P(CastDetailedViewPixelTest, Basics) {
   // Set up the cast view with "Connect with a code", an inactive sink, and an
@@ -68,9 +57,7 @@ TEST_P(CastDetailedViewPixelTest, Basics) {
           ->GetDetailedViewForTest<TrayDetailedView>();
   ASSERT_TRUE(detailed_view);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("check_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 14 : 3,
-      detailed_view));
+      "check_view", /*revision_number=*/0, detailed_view));
 }
 
 }  // namespace

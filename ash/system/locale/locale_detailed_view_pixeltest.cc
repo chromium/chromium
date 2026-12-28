@@ -12,31 +12,19 @@
 #include "ash/system/unified/quick_settings_view.h"
 #include "ash/system/unified/unified_system_tray.h"
 #include "ash/system/unified/unified_system_tray_bubble.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash {
 namespace {
 
-class LocaleDetailedViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
- public:
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
-  }
-};
+using LocaleDetailedViewPixelTest = AshPixelTestBase;
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     LocaleDetailedViewPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 TEST_P(LocaleDetailedViewPixelTest, Basics) {
   // Setup two locales in the locale list.
@@ -61,9 +49,7 @@ TEST_P(LocaleDetailedViewPixelTest, Basics) {
           ->GetDetailedViewForTest<TrayDetailedView>();
   ASSERT_TRUE(detailed_view);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("check_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 13 : 2,
-      detailed_view));
+      "check_view", /*revision_number=*/0, detailed_view));
 }
 
 }  // namespace

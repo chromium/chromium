@@ -5,33 +5,21 @@
 #include "ash/system/tray/tray_detailed_view.h"
 #include "ash/system/unified/unified_system_tray.h"
 #include "ash/system/unified/unified_system_tray_bubble.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/display/test/display_manager_test_api.h"
 #include "ui/views/view.h"
 
 namespace ash {
 
 // Pixel tests for the quick settings display detailed view.
-class DisplayDetailedViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
- public:
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
-  }
-};
+using DisplayDetailedViewPixelTest = AshPixelTestBase;
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     DisplayDetailedViewPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 TEST_P(DisplayDetailedViewPixelTest, Basics) {
   // In the detailed view, the UnifiedBrightnessSliderView is disabled for
@@ -53,9 +41,7 @@ TEST_P(DisplayDetailedViewPixelTest, Basics) {
   ASSERT_TRUE(detailed_view);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("qs_display_detailed_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 15 : 2,
-      detailed_view));
+      "qs_display_detailed_view", /*revision_number=*/0, detailed_view));
 }
 
 }  // namespace ash

@@ -7,19 +7,18 @@
 #include "ash/system/unified/quick_settings_header.h"
 #include "ash/system/unified/unified_system_tray_controller.h"
 #include "ash/system/unified/unified_system_tray_model.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "ash/test_shell_delegate.h"
 #include "base/memory/raw_ptr.h"
 #include "components/version_info/channel.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/views/widget/widget.h"
 
 namespace ash {
 
-class ChannelIndicatorQuickSettingsViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
+class ChannelIndicatorQuickSettingsViewPixelTest : public AshPixelTestBase {
  public:
   ChannelIndicatorQuickSettingsViewPixelTest() = default;
   ChannelIndicatorQuickSettingsViewPixelTest(
@@ -28,9 +27,9 @@ class ChannelIndicatorQuickSettingsViewPixelTest
       const ChannelIndicatorQuickSettingsViewPixelTest&) = delete;
   ~ChannelIndicatorQuickSettingsViewPixelTest() override = default;
 
-  // AshTestBase:
+  // AshPixelTestBase:
   void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
-    AshTestBase::SetUpInitParams(init_params);
+    AshPixelTestBase::SetUpInitParams(init_params);
     // Install a test delegate to allow overriding channel version.
     auto delegate = std::make_unique<TestShellDelegate>();
     delegate->set_channel(version_info::Channel::BETA);
@@ -38,7 +37,7 @@ class ChannelIndicatorQuickSettingsViewPixelTest
   }
 
   void SetUp() override {
-    AshTestBase::SetUp();
+    AshPixelTestBase::SetUp();
 
     GetSystemTrayClient()->set_user_feedback_enabled(true);
 
@@ -53,19 +52,12 @@ class ChannelIndicatorQuickSettingsViewPixelTest
     widget_->SetContentsView(std::move(header));
   }
 
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
-  }
-
   void TearDown() override {
     header_ = nullptr;
     controller_.reset();
     model_.reset();
     widget_.reset();
-    AshTestBase::TearDown();
+    AshPixelTestBase::TearDown();
   }
 
   QuickSettingsHeader* header() { return header_; }
@@ -80,10 +72,9 @@ class ChannelIndicatorQuickSettingsViewPixelTest
   raw_ptr<QuickSettingsHeader> header_ = nullptr;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     ChannelIndicatorQuickSettingsViewPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 // Verifies the UI when the feedback button is visible.
 TEST_P(ChannelIndicatorQuickSettingsViewPixelTest, FeedbackButtonVisible) {
@@ -98,9 +89,7 @@ TEST_P(ChannelIndicatorQuickSettingsViewPixelTest, FeedbackButtonVisible) {
   // Don't capture any part of the UI except for
   // `ChannelIndicatorQuickSettingsView`.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("feedback_button_visible"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 13 : 0,
-      view()));
+      "feedback_button_visible", /*revision_number=*/0, view()));
 }
 
 }  // namespace ash

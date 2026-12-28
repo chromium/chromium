@@ -14,17 +14,17 @@
 #include "ash/system/mahi/mahi_ui_controller.h"
 #include "ash/system/mahi/mahi_utils.h"
 #include "ash/system/mahi/test/mock_mahi_manager.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_helper.h"
 #include "ash/test/ash_test_util.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/components/mahi/public/cpp/mahi_manager.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/controls/scroll_view.h"
@@ -37,23 +37,13 @@ namespace ash {
 
 // Pixel tests for Chrome OS Status Area. This relates to all tray buttons in
 // the bottom right corner.
-class MahiPanelViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
+class MahiPanelViewPixelTest : public AshPixelTestBase {
  public:
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
-  }
-
-  // AshTestBase:
+  // AshPixelTestBase:
   void SetUp() override {
     scoped_feature_list_.InitWithFeatures(
         {chromeos::features::kFeatureManagementMahi}, {});
-    AshTestBase::SetUp();
+    AshPixelTestBase::SetUp();
 
     scoped_setter_ = std::make_unique<chromeos::ScopedMahiManagerSetter>(
         &mock_mahi_manager_);
@@ -66,7 +56,7 @@ class MahiPanelViewPixelTest
     widget_.reset();
     scoped_setter_.reset();
 
-    AshTestBase::TearDown();
+    AshPixelTestBase::TearDown();
   }
 
   void CreatePanelWidget() {
@@ -112,10 +102,9 @@ class MahiPanelViewPixelTest
   std::unique_ptr<views::Widget> widget_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     MahiPanelViewPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 TEST_P(MahiPanelViewPixelTest, MainPanel) {
   ON_CALL(mock_mahi_manager(), GetContentTitle)
@@ -135,9 +124,7 @@ TEST_P(MahiPanelViewPixelTest, MainPanel) {
   views::test::RunScheduledLayout(widget());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("panel_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 18 : 3,
-      panel_view()));
+      "panel_view", /*revision_number=*/0, panel_view()));
 }
 
 TEST_P(MahiPanelViewPixelTest, ContentSourceButton) {
@@ -152,8 +139,7 @@ TEST_P(MahiPanelViewPixelTest, ContentSourceButton) {
   views::test::RunScheduledLayout(widget());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("content_source"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 0,
+      "content_source", /*revision_number=*/0,
       panel_view()->GetViewByID(mahi_constants::ViewId::kContentSourceButton)));
 }
 
@@ -169,8 +155,7 @@ TEST_P(MahiPanelViewPixelTest, SummaryView) {
   views::test::RunScheduledLayout(widget());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("summary_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 2,
+      "summary_view", /*revision_number=*/0,
       panel_view()->GetViewByID(mahi_constants::ViewId::kScrollView)));
 }
 
@@ -189,13 +174,11 @@ TEST_P(MahiPanelViewPixelTest, PanelWithoutFeedbackButtons) {
   RecreatePanelWidget();
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("scroll_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 2,
+      "scroll_view", /*revision_number=*/0,
       panel_view()->GetViewByID(mahi_constants::ViewId::kScrollView)));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("footer"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 0,
+      "footer", /*revision_number=*/0,
       panel_view()->GetViewByID(mahi_constants::ViewId::kFooterLabel)));
 }
 
@@ -226,8 +209,7 @@ TEST_P(MahiPanelViewPixelTest, QuestionAnswerViewBasic) {
   views::test::RunScheduledLayout(widget());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("question_answer_view_basic"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 1,
+      "question_answer_view_basic", /*revision_number=*/0,
       panel_view()->GetViewByID(mahi_constants::ViewId::kScrollView)));
 }
 
@@ -260,8 +242,7 @@ TEST_P(MahiPanelViewPixelTest, QuestionAnswerViewLongText) {
   views::test::RunScheduledLayout(widget());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("question_answer_view_long_text"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 12 : 2,
+      "question_answer_view_long_text", /*revision_number=*/0,
       panel_view()->GetViewByID(mahi_constants::ViewId::kScrollView)));
 }
 
@@ -279,8 +260,7 @@ TEST_P(MahiPanelViewPixelTest, SummaryViewScrollToBottom) {
   ScrollToBottom();
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("summary_view_bottom"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 8 : 2,
+      "summary_view_bottom", /*revision_number=*/0,
       panel_view()->GetViewByID(mahi_constants::ViewId::kScrollView)));
 }
 
@@ -314,8 +294,7 @@ TEST_P(MahiPanelViewPixelTest, QuestionAnswerViewScrollToBottom) {
   ScrollToBottom();
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("question_answer_bottom"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 2,
+      "question_answer_bottom", /*revision_number=*/0,
       panel_view()->GetViewByID(mahi_constants::ViewId::kScrollView)));
 }
 
