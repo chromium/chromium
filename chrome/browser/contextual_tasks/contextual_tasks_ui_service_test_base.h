@@ -177,7 +177,6 @@ class MockUiServiceForUrlIntercept : public ContextualTasksUiService {
       bool is_from_embedded_page,
       bool from_can_create_window,
       bool is_same_site_or_from_ui,
-      bool is_mobile_ua,
       const std::optional<url::Origin>& initiator_origin,
       const std::optional<content::GlobalRenderFrameHostToken>&
           initiator_frame_token,

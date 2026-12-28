@@ -700,7 +700,6 @@ class TestContextualTasksUiService : public MockContextualTasksUiService {
                bool is_from_embedded_page,
                bool from_can_create_window,
                bool is_same_site_or_from_ui,
-               bool is_mobile_ua,
                const std::optional<url::Origin>& initiator_origin,
                const std::optional<content::GlobalRenderFrameHostToken>&
                    initiator_frame_token,
@@ -880,7 +879,7 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidOpenURLTest,
   params.initiator_process_id = main_frame->GetProcess()->GetDeprecatedID();
 
   EXPECT_CALL(*ui_service_, HandleNavigation(_, panel_contents_.get(), false,
-                                             false, false, false, _, _, _))
+                                             false, false, _, _, _))
       .WillOnce(Return(true));
 
   EXPECT_EQ(nullptr, host_->OpenURLFromTab(panel_contents_.get(), params,
@@ -911,8 +910,7 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidOpenURLTest,
       active_tab_frame->GetProcess()->GetDeprecatedID();
   params.initiator_origin = url::Origin::Create(GURL("https://evil.example"));
 
-  EXPECT_CALL(*ui_service_, HandleNavigation(_, _, _, _, _, _, _, _, _))
-      .Times(0);
+  EXPECT_CALL(*ui_service_, HandleNavigation(_, _, _, _, _, _, _, _)).Times(0);
 
   host_->OpenURLFromTab(panel_contents_.get(), params, base::NullCallback());
 
@@ -958,8 +956,7 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidOpenURLTest,
       /*is_renderer_initiated=*/true);
   params.user_gesture = false;
 
-  EXPECT_CALL(*ui_service_, HandleNavigation(_, _, _, _, _, _, _, _, _))
-      .Times(0);
+  EXPECT_CALL(*ui_service_, HandleNavigation(_, _, _, _, _, _, _, _)).Times(0);
 
   host_->OpenURLFromTab(panel_contents_.get(), params, base::NullCallback());
   EXPECT_EQ(1, active_tab_delegate_.open_url_call_count());

@@ -1468,7 +1468,7 @@ content::WebContents* OpenURLFromSidePanel(
       ui_service->HandleNavigation(
           modified_params, source, /*is_from_embedded_page=*/false,
           /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-          /*is_mobile_ua=*/false, modified_params.initiator_origin,
+          modified_params.initiator_origin,
           source_rfh ? std::make_optional(source_rfh->GetGlobalFrameToken())
                      : std::nullopt,
           blink::mojom::WindowFeatures())) {

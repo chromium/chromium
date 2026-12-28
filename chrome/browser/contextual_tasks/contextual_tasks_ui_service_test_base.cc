@@ -89,15 +89,14 @@ bool MockUiServiceForUrlIntercept::HandleNavigationImpl(
     bool is_from_embedded_page,
     bool from_can_create_window,
     bool is_same_site_or_from_ui,
-    bool is_mobile_ua,
     const std::optional<url::Origin>& initiator_origin,
     const std::optional<content::GlobalRenderFrameHostToken>&
         initiator_frame_token,
     const blink::mojom::WindowFeatures& window_features) {
   return ContextualTasksUiService::HandleNavigationImpl(
       std::move(url_params), source_contents, tab, is_from_embedded_page,
-      from_can_create_window, is_same_site_or_from_ui, is_mobile_ua,
-      initiator_origin, initiator_frame_token, window_features);
+      from_can_create_window, is_same_site_or_from_ui, initiator_origin,
+      initiator_frame_token, window_features);
 }
 
 ContextualTasksUiServiceTestBase::ContextualTasksUiServiceTestBase(

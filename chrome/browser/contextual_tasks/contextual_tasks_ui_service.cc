@@ -1574,7 +1574,6 @@ bool ContextualTasksUiService::HandleNavigation(
     bool is_from_embedded_page,
     bool from_can_create_window,
     bool is_same_site_or_from_ui,
-    bool is_mobile_ua,
     const std::optional<url::Origin>& initiator_origin,
     const std::optional<content::GlobalRenderFrameHostToken>&
         initiator_frame_token,
@@ -1585,13 +1584,13 @@ bool ContextualTasksUiService::HandleNavigation(
         std::move(url_params), source_contents,
         tabs::TabInterface::MaybeGetFromContents(source_contents),
         is_from_embedded_page, from_can_create_window, is_same_site_or_from_ui,
-        is_mobile_ua, initiator_origin, initiator_frame_token, window_features);
+        initiator_origin, initiator_frame_token, window_features);
   }
   return HandleNavigationImpl(
       std::move(url_params), source_contents,
       tabs::TabInterface::MaybeGetFromContents(source_contents),
       is_from_embedded_page, from_can_create_window, is_same_site_or_from_ui,
-      is_mobile_ua, initiator_origin, initiator_frame_token, window_features);
+      initiator_origin, initiator_frame_token, window_features);
 }
 
 bool ContextualTasksUiService::HandleNavigationImplPostRearchitecture(
@@ -1601,7 +1600,6 @@ bool ContextualTasksUiService::HandleNavigationImplPostRearchitecture(
     bool is_from_embedded_page,
     bool from_can_create_window,
     bool is_same_site_or_from_ui,
-    bool is_mobile_ua,
     const std::optional<url::Origin>& initiator_origin,
     const std::optional<content::GlobalRenderFrameHostToken>&
         initiator_frame_token,
@@ -2666,7 +2664,6 @@ bool ContextualTasksUiService::HandleNavigationImpl(
     bool is_from_embedded_page,
     bool from_can_create_window,
     bool is_same_site_or_from_ui,
-    bool is_mobile_ua,
     const std::optional<url::Origin>& initiator_origin,
     const std::optional<content::GlobalRenderFrameHostToken>&
         initiator_frame_token,
@@ -2698,7 +2695,7 @@ bool ContextualTasksUiService::HandleNavigationImpl(
     // redirect standalone tab navigations to AIM.
     // TODO(crbug.com/533072196): Clean up this redirect once the
     // pre-rearchitecture logic is cleaned up.
-    if (!is_mobile_ua && !is_exempt &&
+    if (!is_exempt &&
         !base::FeatureList::IsEnabled(contextual_tasks::kContextualTasks) &&
         contextual_tasks::IsContextualTasksUIEnabled()) {
       ScheduleRedirectWebUIUrlToAim(
@@ -2737,25 +2734,6 @@ bool ContextualTasksUiService::HandleNavigationImpl(
            "returning early, not eligible";
     return false;
   }
-
-#if !BUILDFLAG(IS_ANDROID)
-  if (is_mobile_ua) {
-    // Exit cobrowsing if emulating a mobile device. Cobrowse on mobile is
-    // dependent on Android to function correctly.
-    if (IsContextualTasksUrl(url_params.url)) {
-      // Redirect contextual tasks URL to aim page URL.
-      GURL url = GetAiUrlFromWebUIUrl(GetDefaultAiPageUrl(), url_params.url);
-      // Post a task to open the URL.
-      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(&ContextualTasksUiService::LoadUrlInWebContents,
-                         weak_ptr_factory_.GetWeakPtr(), url,
-                         source_contents->GetWeakPtr()));
-      return true;
-    }
-    return false;
-  }
-#endif
 
   if (IsContextualTasksUrl(url_params.url)) {
     if (is_from_embedded_page) {

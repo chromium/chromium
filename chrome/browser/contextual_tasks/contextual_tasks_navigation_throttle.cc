@@ -30,7 +30,6 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/url_util.h"
-#include "net/http/http_request_headers.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "url/origin.h"
 
@@ -158,12 +157,6 @@ ThrottleCheckResult ContextualTasksNavigationThrottle::ProcessNavigation() {
       !navigation_handle()->IsRendererInitiated() ||
       (site && site->IsSameSiteWithURL(navigation_handle()->GetURL()));
 
-  const net::HttpRequestHeaders& headers =
-      navigation_handle()->GetRequestHeaders();
-  std::optional<std::string> sec_ch_ua_mobile =
-      headers.GetHeader("sec-ch-ua-mobile");
-  bool is_mobile_ua = sec_ch_ua_mobile.has_value() && *sec_ch_ua_mobile == "?1";
-
   std::optional<url::Origin> initiator_origin =
       navigation_handle()->GetInitiatorOrigin();
 
@@ -181,7 +174,7 @@ ThrottleCheckResult ContextualTasksNavigationThrottle::ProcessNavigation() {
                   web_contents->GetResponsibleWebContents() ||
               navigation_handle()->IsGuestViewMainFrame(),
           /*from_can_create_window=*/false, is_same_site_or_from_ui,
-          is_mobile_ua, initiator_origin, initiator_frame_token,
+          initiator_origin, initiator_frame_token,
           blink::mojom::WindowFeatures())) {
     if (verified_initiator_rfh) {
       std::ignore = ConsumeUserActivation(verified_initiator_rfh);

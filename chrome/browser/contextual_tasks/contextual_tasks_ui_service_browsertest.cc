@@ -900,8 +900,7 @@ IN_PROC_BROWSER_TEST_F(
   bool handled = ui_service->HandleNavigation(
       params, panel_contents, /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures());
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures());
   EXPECT_TRUE(handled);
 
   std::string gsc_val;
@@ -954,8 +953,7 @@ IN_PROC_BROWSER_TEST_F(
   bool handled = ui_service->HandleNavigation(
       params, panel_contents, /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures());
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures());
   EXPECT_TRUE(handled);
 
   std::string gsc_val;
@@ -998,8 +996,7 @@ IN_PROC_BROWSER_TEST_F(
   bool handled = ui_service->HandleNavigation(
       params, tab_contents, /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures());
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures());
   EXPECT_FALSE(handled);
 }
 
@@ -1034,8 +1031,7 @@ IN_PROC_BROWSER_TEST_F(
   bool handled = ui_service->HandleNavigation(
       params, panel_contents, /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures());
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures());
   EXPECT_FALSE(handled);
 }
 
@@ -1072,8 +1068,7 @@ IN_PROC_BROWSER_TEST_F(
   bool handled = ui_service->HandleNavigation(
       params, panel_contents, /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures());
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures());
   EXPECT_TRUE(handled);
 
   GURL navigated_url;
@@ -1110,8 +1105,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(ui_service->HandleNavigation(
       rewritten_params, panel_contents, /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceRearchitectureEnabledTest,
@@ -1196,8 +1190,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceRearchitectureEnabledTest,
   bool handled = ui_service->HandleNavigation(
       params, panel_contents, /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures());
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures());
   EXPECT_TRUE(handled);
 
   EXPECT_TRUE(base::test::RunUntil([&]() {
@@ -1305,8 +1298,7 @@ IN_PROC_BROWSER_TEST_F(
   bool handled = ui_service->HandleNavigation(
       params, panel_contents, /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures());
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures());
   EXPECT_TRUE(handled);
 
   ASSERT_TRUE(base::test::RunUntil([&]() {

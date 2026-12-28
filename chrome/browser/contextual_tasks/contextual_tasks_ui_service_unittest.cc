@@ -351,7 +351,7 @@ TEST_P(ContextualTasksUiServiceTestParameterized,
       CreateOpenUrlParams(navigated_url, true), web_contents.get(),
       /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/true,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   const auto& trackers = service_for_nav_->window_trackers_for_testing();
@@ -800,7 +800,7 @@ TEST_F(
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 }
 
@@ -829,7 +829,7 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   run_loop.Run();
@@ -857,7 +857,7 @@ TEST_F(
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 }
 
@@ -887,7 +887,7 @@ TEST_F(
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 }
 
@@ -931,7 +931,7 @@ TEST_F(
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 }
 
@@ -982,7 +982,7 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 }
 
@@ -1062,7 +1062,7 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 }
 
@@ -1100,7 +1100,7 @@ TEST_F(
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   run_loop.Run();
@@ -1132,7 +1132,7 @@ TEST_F(
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 }
 
@@ -1160,7 +1160,7 @@ TEST_F(
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 }
 
@@ -1197,7 +1197,7 @@ TEST_F(
       CreateOpenUrlParams(ai_url, /*is_renderer_initiated=*/true),
       web_contents.get(),
       /*is_from_embedded_page=*/true, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 }
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -1228,7 +1228,7 @@ TEST_F(
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 }
 #endif
@@ -1249,7 +1249,7 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 }
 
@@ -1281,7 +1281,7 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/false, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/false, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   run_loop.Run();
@@ -1316,58 +1316,11 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   run_loop.Run();
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-TEST_F(ContextualTasksUiServiceTest,
-       HandleNavigation_ProceedsWhenMobileUserAgent) {
-  GURL ai_url(kAiPageUrl);
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-
-  EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _))
-      .Times(0);
-
-  EXPECT_FALSE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(ai_url, false), web_contents.get(),
-      /*is_from_embedded_page=*/false,
-      /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/true, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-}
-
-TEST_F(ContextualTasksUiServiceTest,
-       HandleNavigation_RedirectsWhenMobileUserAgentAndContextualTasksUrl) {
-  GURL webui_url(chrome::kChromeUIContextualTasksURL);
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-
-  base::RunLoop run_loop;
-  ON_CALL(*service_for_nav_, LoadUrlInWebContents(_, _))
-      .WillByDefault([&](const GURL& url,
-                         base::WeakPtr<content::WebContents> web_contents) {
-        EXPECT_TRUE(
-            url.spec().starts_with(kAiPageUrl) ||
-            url.spec().starts_with("https://www.google.com/search?udm=50"));
-        run_loop.Quit();
-      });
-
-  EXPECT_TRUE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(webui_url, false), web_contents.get(),
-      /*is_from_embedded_page=*/false,
-      /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/true, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-
-  run_loop.Run();
-}
-#endif
 
 TEST_F(ContextualTasksUiServiceTest, HandleNavigation_AiPage_DebugParam) {
   GURL ai_url(kAiPageUrl);
@@ -1384,7 +1337,7 @@ TEST_F(ContextualTasksUiServiceTest, HandleNavigation_AiPage_DebugParam) {
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
@@ -1414,7 +1367,7 @@ TEST_F(ContextualTasksUiServiceTest, BrowserUiNavigationFromWebUiIgnored) {
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(navigated_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
@@ -1440,7 +1393,7 @@ TEST_F(ContextualTasksUiServiceTest, NormalLinkNotIntercepted) {
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(GURL(kTestUrl), true), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
@@ -1478,7 +1431,7 @@ TEST_F(ContextualTasksUiServiceTest,
       CreateOpenUrlParams(navigated_url, true), web_contents.get(),
       /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/true,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
   if (!base::FeatureList::IsEnabled(
           contextual_tasks::kContextualTasksWindowTracking)) {
@@ -1552,7 +1505,7 @@ TEST_F(ContextualTasksUiServiceTest,
       open_params, web_contents.get(),
       /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/true,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   const auto& trackers = service_for_nav_->window_trackers_for_testing();
@@ -1574,7 +1527,7 @@ TEST_F(ContextualTasksUiServiceTest,
       guest_nav_params, web_contents.get(),
       /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   EXPECT_TRUE(base::test::RunUntil([&]() {
@@ -1612,7 +1565,7 @@ TEST_F(ContextualTasksUiServiceTest,
       CreateOpenUrlParams(navigated_url, true), web_contents.get(),
       /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/true,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
   if (!base::FeatureList::IsEnabled(
           contextual_tasks::kContextualTasksWindowTracking)) {
@@ -1671,7 +1624,7 @@ TEST_F(ContextualTasksUiServiceTest, AiPageNotIntercepted_NotEligible) {
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
@@ -1746,7 +1699,7 @@ TEST_F(ContextualTasksUiServiceTest, AiPageNotIntercepted) {
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(GURL(kAiPageUrl), false), web_contents.get(),
       /*is_from_embedded_page=*/true, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
@@ -1786,7 +1739,7 @@ TEST_F(ContextualTasksUiServiceTest, AiPageNotIntercepted_AccountMismatch) {
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
@@ -1825,7 +1778,7 @@ TEST_F(ContextualTasksUiServiceTest, AiPageNotIntercepted_BrowserSignedOut) {
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
@@ -1864,7 +1817,7 @@ TEST_F(ContextualTasksUiServiceTest, Navigation_ToNewTab_Allowed) {
       std::move(params), web_contents.get(), nullptr,
       /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/true,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
@@ -1904,7 +1857,7 @@ TEST_F(ContextualTasksUiServiceTest, Navigation_ViewedInSidePanel) {
   EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
       CreateOpenUrlParams(navigated_url, true), web_contents.get(), nullptr,
       /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
+      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
       std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
@@ -1942,7 +1895,7 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_FALSE(service_for_nav_->HandleNavigationImpl(
       CreateOpenUrlParams(extension_url, true), web_contents.get(), nullptr,
       /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
+      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
       std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
@@ -1972,7 +1925,7 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_FALSE(service_for_nav_->HandleNavigationImpl(
       CreateOpenUrlParams(extension_url, true), web_contents.get(), nullptr,
       /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
+      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
       std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
@@ -2005,7 +1958,7 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
       CreateOpenUrlParams(navigated_url, true), web_contents.get(), nullptr,
       /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
+      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
       std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
   run_loop.Run();
 
@@ -2018,7 +1971,7 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_FALSE(service_for_nav_->HandleNavigationImpl(
       *intercepted_params, web_contents.get(), nullptr,
       /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
+      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
       std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
@@ -2039,7 +1992,7 @@ TEST_F(ContextualTasksUiServiceTest, CaptchaNavigation_ViewedInSidePanel) {
   EXPECT_FALSE(service_for_nav_->HandleNavigationImpl(
       CreateOpenUrlParams(navigated_url, true), web_contents.get(), nullptr,
       /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
+      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
       std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
@@ -2455,7 +2408,7 @@ TEST_F(ContextualTasksUiServiceTest, SrpHomepage_Intercepted) {
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(navigated_url, true), web_contents.get(),
       /*is_from_embedded_page=*/true, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
   run_loop.Run();
 }
@@ -2479,7 +2432,7 @@ TEST_F(ContextualTasksUiServiceTest, AimHomepage_InSidePanel_Intercepted) {
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(navigated_url, true), web_contents.get(),
       /*is_from_embedded_page=*/true, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
   run_loop.Run();
 }
@@ -2508,7 +2461,7 @@ TEST_F(ContextualTasksUiServiceTest, SrpShoppingMode_InSidePanel_Intercepted) {
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(navigated_url, true), web_contents.get(),
       /*is_from_embedded_page=*/true, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
   run_loop.Run();
 }
@@ -2533,7 +2486,7 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(navigated_url, true), web_contents.get(),
       /*is_from_embedded_page=*/true, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
   run_loop.Run();
 }
@@ -2557,7 +2510,7 @@ TEST_F(ContextualTasksUiServiceTest, LensQuery_Intercepted) {
   EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
       CreateOpenUrlParams(navigated_url, true), web_contents.get(), nullptr,
       /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
+      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
       std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
   run_loop.Run();
 }
@@ -2657,7 +2610,7 @@ TEST_F(ContextualTasksUiServiceTest, ShareUrl_FromEmbeddedPage_Intercepted) {
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(navigated_url, true), web_contents.get(),
       /*is_from_embedded_page=*/true, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
   run_loop.Run();
 }
@@ -3264,8 +3217,7 @@ TEST_F(ContextualTasksUiServiceTest,
       CreateOpenUrlParams(url, /*is_renderer_initiated=*/false),
       web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 
   GURL new_url = ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
       url, web_contents.get());
@@ -3282,8 +3234,7 @@ TEST_F(ContextualTasksUiServiceTest,
       CreateOpenUrlParams(new_url, /*is_renderer_initiated=*/false),
       web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
 TEST_F(ContextualTasksUiServiceTest, IsWebContentsInSidePanel) {
@@ -3419,8 +3370,7 @@ TEST_F(ContextualTasksUiServiceTest,
       CreateOpenUrlParams(external_url, /*is_renderer_initiated=*/true),
       web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
 TEST_F(
@@ -3458,8 +3408,7 @@ TEST_F(
       CreateOpenUrlParams(external_url, /*is_renderer_initiated=*/true),
       web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 
   run_loop.Run();
 
@@ -3511,8 +3460,8 @@ TEST_F(
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       std::move(open_params), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/false, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/false, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 
   run_loop.Run();
 
@@ -3541,16 +3490,14 @@ TEST_F(ContextualTasksUiServiceTest,
       CreateOpenUrlParams(js_url, /*is_renderer_initiated=*/true),
       web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 
   GURL file_url("file:///path/to/test.pdf");
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(file_url, /*is_renderer_initiated=*/true),
       web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
 TEST_F(
@@ -3581,8 +3528,7 @@ TEST_F(
                           /*is_renderer_initiated=*/true),
       web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
 namespace {
@@ -3640,8 +3586,8 @@ TEST_F(ContextualTasksUiServiceTest,
     EXPECT_TRUE(service_for_nav_->HandleNavigation(
         std::move(params), panel_contents.get(),
         /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-        /*is_same_site_or_from_ui=*/false, /*is_mobile_ua=*/false,
-        attacker_origin, child_token, blink::mojom::WindowFeatures()))
+        /*is_same_site_or_from_ui=*/false, attacker_origin, child_token,
+        blink::mojom::WindowFeatures()))
         << "target_url=" << target_url;
   }
 
@@ -3654,8 +3600,8 @@ TEST_F(ContextualTasksUiServiceTest,
     EXPECT_TRUE(service_for_nav_->HandleNavigation(
         std::move(params), panel_contents.get(),
         /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-        /*is_same_site_or_from_ui=*/false, /*is_mobile_ua=*/false,
-        attacker_origin, detached_token, blink::mojom::WindowFeatures()));
+        /*is_same_site_or_from_ui=*/false, attacker_origin, detached_token,
+        blink::mojom::WindowFeatures()));
   }
 
   // Missing initiator frame token with cross-origin initiator fails closed.
@@ -3666,8 +3612,8 @@ TEST_F(ContextualTasksUiServiceTest,
     EXPECT_TRUE(service_for_nav_->HandleNavigation(
         std::move(params), panel_contents.get(),
         /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-        /*is_same_site_or_from_ui=*/false, /*is_mobile_ua=*/false,
-        attacker_origin, std::nullopt, blink::mojom::WindowFeatures()));
+        /*is_same_site_or_from_ui=*/false, attacker_origin, std::nullopt,
+        blink::mojom::WindowFeatures()));
   }
   FlushCurrentSequence();
 }
@@ -3707,8 +3653,8 @@ TEST_F(
     EXPECT_TRUE(service_for_nav_->HandleNavigation(
         std::move(params), panel_contents.get(),
         /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-        /*is_same_site_or_from_ui=*/false, /*is_mobile_ua=*/false, panel_origin,
-        panel_token, blink::mojom::WindowFeatures()))
+        /*is_same_site_or_from_ui=*/false, panel_origin, panel_token,
+        blink::mojom::WindowFeatures()))
         << "blocked_url=" << blocked_url;
   }
 
@@ -3746,8 +3692,8 @@ TEST_F(
     EXPECT_TRUE(citation_service.HandleNavigation(
         std::move(citation_params), panel_contents.get(),
         /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-        /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, panel_origin,
-        panel_token, blink::mojom::WindowFeatures()));
+        /*is_same_site_or_from_ui=*/true, panel_origin, panel_token,
+        blink::mojom::WindowFeatures()));
   }
   content::OpenURLParams allowed_params =
       CreateOpenUrlParams(allowed_url_with_params,
@@ -3755,8 +3701,8 @@ TEST_F(
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       std::move(allowed_params), panel_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, panel_origin,
-      panel_token, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, panel_origin, panel_token,
+      blink::mojom::WindowFeatures()));
   FlushCurrentSequence();
 }
 
@@ -3792,8 +3738,8 @@ TEST_F(
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       std::move(new_tab_srp_params), panel_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, panel_origin,
-      panel_token, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, panel_origin, panel_token,
+      blink::mojom::WindowFeatures()));
 
   content::OpenURLParams can_create_srp_params =
       CreateOpenUrlParams(allowed_url_with_params,
@@ -3804,8 +3750,8 @@ TEST_F(
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       std::move(can_create_srp_params), panel_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/true,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, panel_origin,
-      panel_token, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, panel_origin, panel_token,
+      blink::mojom::WindowFeatures()));
   FlushCurrentSequence();
 }
 
@@ -3833,8 +3779,8 @@ TEST_F(
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       std::move(params), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/true,
-      /*is_same_site_or_from_ui=*/false, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/false, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
   FlushCurrentSequence();
 }
 
@@ -3874,8 +3820,8 @@ TEST_F(
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       std::move(params), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/true,
-      /*is_same_site_or_from_ui=*/false, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/false, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
   FlushCurrentSequence();
 }
 
@@ -3906,8 +3852,8 @@ TEST_F(
     EXPECT_FALSE(service_for_nav_->HandleNavigation(
         std::move(params), web_contents.get(),
         /*is_from_embedded_page=*/false, /*from_can_create_window=*/true,
-        /*is_same_site_or_from_ui=*/false, /*is_mobile_ua=*/false, std::nullopt,
-        std::nullopt, blink::mojom::WindowFeatures()))
+        /*is_same_site_or_from_ui=*/false, std::nullopt, std::nullopt,
+        blink::mojom::WindowFeatures()))
         << "target_url=" << target_url;
   }
   FlushCurrentSequence();
@@ -4126,8 +4072,7 @@ TEST_F(
                             /*user_gesture=*/false),
         panel_contents.get(), /*is_from_embedded_page=*/false,
         /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-        /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-        blink::mojom::WindowFeatures()));
+        std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 
     base::RunLoop flush_loop;
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -4152,8 +4097,7 @@ TEST_F(
       CreateOpenUrlParams(citation_url, /*is_renderer_initiated=*/true),
       panel_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 
   EXPECT_EQ(
       1, histogram_tester.GetBucketCount(
@@ -4224,8 +4168,7 @@ TEST_F(
                           /*user_gesture=*/false),
       panel_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 
   base::RunLoop flush_loop;
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -4326,8 +4269,7 @@ TEST_F(
       CreateOpenUrlParams(citation_url, /*is_renderer_initiated=*/true),
       panel_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 
   run_loop.Run();
 }
@@ -4369,8 +4311,7 @@ TEST_F(
       web_contents.get(), /*tab=*/nullptr,
       /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 
   run_loop.Run();
 }
@@ -4446,8 +4387,7 @@ TEST_F(
       CreateOpenUrlParams(organic_url, /*is_renderer_initiated=*/true),
       panel_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 
   run_loop.Run();
 }
@@ -4587,8 +4527,8 @@ TEST_F(
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       std::move(open_params), panel_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/false, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/false, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 
   run_loop.Run();
 
@@ -4695,8 +4635,7 @@ TEST_F(
       CreateOpenUrlParams(srp_refinement, /*is_renderer_initiated=*/true),
       web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
 TEST_F(
@@ -4719,8 +4658,7 @@ TEST_F(
       CreateOpenUrlParams(captcha_url, /*is_renderer_initiated=*/true),
       web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
 TEST_F(
@@ -4755,8 +4693,7 @@ TEST_F(
       CreateOpenUrlParams(shopping_url, /*is_renderer_initiated=*/true),
       web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 
   run_loop.Run();
 }
@@ -4795,8 +4732,7 @@ TEST_F(
       CreateOpenUrlParams(organic_url, /*is_renderer_initiated=*/true),
       web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 
   run_loop.Run();
 }
@@ -4832,8 +4768,7 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       std::move(params), web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/true, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
 TEST_F(ContextualTasksUiServiceTest,
@@ -4867,8 +4802,7 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       std::move(params), web_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/true, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
   run_loop.Run();
 }
 
@@ -4894,8 +4828,7 @@ TEST_F(ContextualTasksUiServiceTest,
     EXPECT_TRUE(service_for_nav_->HandleNavigation(
         std::move(params), web_contents.get(), /*is_from_embedded_page=*/false,
         /*from_can_create_window=*/true, /*is_same_site_or_from_ui=*/false,
-        /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-        blink::mojom::WindowFeatures()));
+        std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
   }
 
   // Disallowed scheme.
@@ -4907,8 +4840,7 @@ TEST_F(ContextualTasksUiServiceTest,
     EXPECT_TRUE(service_for_nav_->HandleNavigation(
         std::move(params), web_contents.get(), /*is_from_embedded_page=*/false,
         /*from_can_create_window=*/true, /*is_same_site_or_from_ui=*/false,
-        /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-        blink::mojom::WindowFeatures()));
+        std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
   }
 
   // Picture-in-Picture disposition.
@@ -4920,8 +4852,7 @@ TEST_F(ContextualTasksUiServiceTest,
     EXPECT_TRUE(service_for_nav_->HandleNavigation(
         std::move(params), web_contents.get(), /*is_from_embedded_page=*/false,
         /*from_can_create_window=*/true, /*is_same_site_or_from_ui=*/false,
-        /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-        blink::mojom::WindowFeatures()));
+        std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
   }
 
   // Hidden side panel.
@@ -4934,8 +4865,7 @@ TEST_F(ContextualTasksUiServiceTest,
     EXPECT_TRUE(service_for_nav_->HandleNavigation(
         std::move(params), web_contents.get(), /*is_from_embedded_page=*/false,
         /*from_can_create_window=*/true, /*is_same_site_or_from_ui=*/false,
-        /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-        blink::mojom::WindowFeatures()));
+        std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
   }
 }
 
@@ -4958,7 +4888,7 @@ TEST_F(ContextualTasksUiServiceTest,
                           /*is_renderer_initiated=*/true),
       panel_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt,
+      std::nullopt,
       child_contents->GetPrimaryMainFrame()->GetGlobalFrameToken(),
       blink::mojom::WindowFeatures()));
 }
@@ -5094,8 +5024,8 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(ai_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -5114,8 +5044,8 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 
   // Run the message loop to allow the navigation to complete.
   EXPECT_TRUE(base::test::RunUntil([&]() {
@@ -5142,8 +5072,8 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_TRUE(real_service_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 
   // Run the message loop to allow the navigation to complete.
   EXPECT_TRUE(base::test::RunUntil([&]() {
@@ -5168,7 +5098,7 @@ TEST_F(ContextualTasksUiServiceTest, HandleNavigation_WebUI_TokensNotLoaded) {
   identity_test_env_->ResetToAccountsNotYetLoadedFromDiskState();
   EXPECT_FALSE(real_service_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(), false, false,
-      true, false, std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
+      true, std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -5190,8 +5120,8 @@ TEST_F(
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 }
 
 TEST_F(
@@ -5227,8 +5157,8 @@ TEST_F(
   EXPECT_FALSE(real_service_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 }
 
 TEST_F(
@@ -5265,8 +5195,8 @@ TEST_F(
   EXPECT_FALSE(real_service_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 }
 
 TEST_F(
@@ -5298,8 +5228,8 @@ TEST_F(
   EXPECT_FALSE(real_service_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 }
 #else
 TEST_F(
@@ -5342,8 +5272,8 @@ TEST_F(
   EXPECT_TRUE(real_service_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 }
 
 TEST_F(ContextualTasksUiServiceTest,
@@ -5360,8 +5290,8 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_TRUE(real_service_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 
   // Run the message loop to allow the navigation to complete.
   EXPECT_TRUE(base::test::RunUntil([&]() {
@@ -5393,8 +5323,8 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -5425,8 +5355,8 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_TRUE(real_service_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 
   // Run the message loop to allow the navigation to complete.
   EXPECT_TRUE(base::test::RunUntil([&]() {
@@ -5448,8 +5378,8 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -5471,8 +5401,8 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -5502,8 +5432,8 @@ TEST_F(
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 
   EXPECT_TRUE(base::test::RunUntil([&]() {
     content::NavigationEntry* entry =
@@ -5535,8 +5465,8 @@ TEST_F(
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 
   EXPECT_TRUE(base::test::RunUntil([&]() {
     content::NavigationEntry* entry =
@@ -5566,8 +5496,8 @@ TEST_F(
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 }
 
 TEST_F(
@@ -5588,8 +5518,8 @@ TEST_F(
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(webui_url, false), web_contents.get(),
       /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, /*is_mobile_ua=*/false, std::nullopt,
-      std::nullopt, blink::mojom::WindowFeatures()));
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
 
   base::RunLoop run_loop;
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -5622,7 +5552,7 @@ TEST_F(ContextualTasksUiServiceTest, RegisterWindow_UpdatesTracker) {
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(navigated_url, true), web_contents.get(),
       /*is_from_embedded_page=*/true, /*from_can_create_window=*/true,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
   if (!base::FeatureList::IsEnabled(
           contextual_tasks::kContextualTasksWindowTracking)) {
@@ -5664,7 +5594,7 @@ TEST_F(ContextualTasksUiServiceTest, CloseTrackedWindow_ClosesTab) {
   EXPECT_FALSE(service_for_nav_->HandleNavigation(
       CreateOpenUrlParams(navigated_url, true), web_contents.get(),
       /*is_from_embedded_page=*/true, /*from_can_create_window=*/true,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
+      /*is_same_site_or_from_ui=*/true, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
   if (!base::FeatureList::IsEnabled(
           contextual_tasks::kContextualTasksWindowTracking)) {
@@ -5806,8 +5736,7 @@ TEST_F(ContextualTasksUiServiceTest, SearchResultsLink_HandledAsThreadLink) {
       CreateOpenUrlParams(navigated_url, true), outer_contents, nullptr,
       /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
+      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
   run_loop.Run();
 }
 
