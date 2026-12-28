@@ -14,6 +14,7 @@ source_set("reporting") {
     sources += [
       "browser_crash_event_router.h",
       "crash_reporting_context.h",
+      "critical_action_url_resolver.h",
       "enterprise_critical_action_observer.h",
       "enterprise_critical_action_observer_factory.h",
       "event_initiator_utils.h",
@@ -51,6 +52,7 @@ source_set("reporting") {
     "//components/safe_browsing/core/common/proto:csd_proto",
     "//content/public/browser",
     "//net",
+    "//url",
   ]
 
   deps = [
@@ -77,6 +79,7 @@ source_set("impl") {
     sources += [
       "browser_crash_event_router.cc",
       "crash_reporting_context.cc",
+      "critical_action_url_resolver.cc",
       "enterprise_critical_action_observer.cc",
       "enterprise_critical_action_observer_factory.cc",
       "event_initiator_utils.cc",
@@ -116,6 +119,7 @@ source_set("impl") {
     "//chrome/browser/signin",
     "//chrome/common:channel_info",
     "//components/actor/core",
+    "//components/actor/core:actor_surface",
     "//components/crash/core/app",
     "//components/device_signals/core/browser",
     "//components/device_signals/core/common",
@@ -153,6 +157,7 @@ source_set("unit_tests") {
 
   sources = [
     "crash_reporting_context_unittest.cc",
+    "critical_action_url_resolver_unittest.cc",
     "enterprise_critical_action_observer_unittest.cc",
     "realtime_reporting_client_unittest.cc",
     "reporting_event_router_unittest.cc",
@@ -180,12 +185,16 @@ source_set("unit_tests") {
     ":reporting",
     "//base/test:test_support",
     "//chrome/browser",
+    "//chrome/browser/actor",
+    "//chrome/browser/actor:test_support",
     "//chrome/browser/critical_actions",
     "//chrome/browser/enterprise/connectors/test:test_support",
     "//chrome/browser/signin:identity_test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:chrome_test_scoped_utils",
     "//chrome/test/base:testing_browser_process",
+    "//components/actor/core",
+    "//components/actor/core:actor_surface",
     "//components/critical_actions/core/browser",
     "//components/device_signals/core/browser",
     "//components/enterprise",
@@ -200,17 +209,16 @@ source_set("unit_tests") {
     "//components/sessions",
     "//components/sessions:session_id",
     "//components/signin/public/identity_manager:test_support",
+    "//components/tabs:public",
+    "//components/tabs:test_support",
+    "//content/test:test_support",
     "//testing/gtest",
+    "//url",
   ]
 
   if (enterprise_cloud_content_analysis && enable_extensions_core) {
     deps += [
-      "//chrome/browser/actor",
-      "//chrome/browser/actor:test_support",
       "//chrome/browser/extensions:test_support",
-      "//components/actor/core",
-      "//components/tabs:public",
-      "//components/tabs:test_support",
       "//extensions:test_support",
     ]
   }

@@ -803,6 +803,19 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/reporting/enterprise_critical_action_observer.h:EnterpriseCriticalActionReportingOutcome) -->
 
+<!-- LINT.IfChange(EnterpriseCriticalActionUrlResolution) -->
+
+<enum name="EnterpriseCriticalActionUrlResolution">
+  <int value="0" label="Resolved: surface still shows the action's document"/>
+  <int value="1" label="Navigation mismatch: surface shows another document"/>
+  <int value="2" label="Unverified: action has no navigation ID"/>
+  <int value="3" label="No task ID"/>
+  <int value="4" label="Task not found"/>
+  <int value="5" label="No surface"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/reporting/critical_action_url_resolver.h:CriticalActionUrlResolution) -->
+
 <!-- LINT.IfChange(EnterpriseDeviceManagementStatus) -->
 
 <enum name="EnterpriseDeviceManagementStatus">

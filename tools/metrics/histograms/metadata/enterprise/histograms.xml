@@ -1625,6 +1625,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Enterprise.CriticalActionReporting.UrlResolution"
+    enum="EnterpriseCriticalActionUrlResolution" expires_after="2027-11-27">
+  <owner>vsvirski@google.com</owner>
+  <owner>cbe-cep-eng@google.com</owner>
+  <summary>
+    Whether the page URL of a critical action could be taken from the last
+    actuated surface of the action's agent task (a tab or a headless page), and
+    if not, why. The URL counts as resolved only if that surface still shows the
+    document the action was logged for. The URL itself is not recorded. Recorded
+    once for each critical action that is recorded as matched in
+    Enterprise.CriticalActionReporting.Outcome.
+  </summary>
+</histogram>
+
 <histogram name="Enterprise.CwsPromotionBannerEvent"
     enum="CwsPromotionBannerEvent" expires_after="2027-12-21">
   <owner>przybytniowska@google.com</owner>

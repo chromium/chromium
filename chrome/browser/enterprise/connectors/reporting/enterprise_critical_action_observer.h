@@ -8,9 +8,12 @@
 #include <cstdint>
 #include <optional>
 
+#include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "components/critical_actions/core/browser/critical_action_service_observer.h"
 #include "components/keyed_service/core/keyed_service.h"
+
+class Profile;
 
 namespace critical_actions {
 class CriticalActionService;
@@ -40,15 +43,20 @@ enum class EnterpriseCriticalActionReportingOutcome {
 
 // Decides which critical actions from Critical Action History are reported as
 // enterprise security events. For now it only classifies them and records
-// `kCriticalActionReportingOutcomeHistogram`; nothing is uploaded.
+// `kCriticalActionReportingOutcomeHistogram`. For an action that would be
+// reported it also resolves the page URL and records
+// `kCriticalActionUrlResolutionHistogram`. Nothing is uploaded, and the URL is
+// not kept.
 class EnterpriseCriticalActionObserver
     : public KeyedService,
       public critical_actions::CriticalActionServiceObserver {
  public:
-  // `critical_action_service` may be null, in which case nothing is observed.
-  // A non-null `critical_action_service` is observed until `Shutdown()` is
-  // called or this object is destroyed, and must stay alive until then.
-  explicit EnterpriseCriticalActionObserver(
+  // `profile` must not be null and must outlive this object.
+  // `critical_action_service` must not be null. It is observed until
+  // `Shutdown()` is called or this object is destroyed, and must stay alive
+  // until then.
+  EnterpriseCriticalActionObserver(
+      Profile* profile,
       critical_actions::CriticalActionService* critical_action_service);
   EnterpriseCriticalActionObserver(const EnterpriseCriticalActionObserver&) =
       delete;
@@ -67,6 +75,7 @@ class EnterpriseCriticalActionObserver
   bool IsObservingForTesting() const;
 
  private:
+  const raw_ref<Profile> profile_;
   base::ScopedObservation<critical_actions::CriticalActionService,
                           critical_actions::CriticalActionServiceObserver>
       observation_{this};
