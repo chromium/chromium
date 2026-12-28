@@ -2928,11 +2928,25 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
 TEST_F(ContextualTasksWebContentsUserDataTest,
        HandleOnSubmitQueryRequest_WaitsForInFlightManualTabUpload) {
   std::vector<contextual_search::FileInfo> uploaded_files;
+  testing::NiceMock<contextual_search::MockContextualSearchContextController>
+      mock_context_controller;
+  ON_CALL(mock_context_controller, GetFileInfo(testing::_))
+      .WillByDefault([&uploaded_files](const base::UnguessableToken& id)
+                         -> const contextual_search::FileInfo* {
+        for (const auto& info : uploaded_files) {
+          if (info.file_token == id) {
+            return &info;
+          }
+        }
+        return nullptr;
+      });
   auto session_handle = std::make_unique<testing::NiceMock<
       contextual_search::MockContextualSearchSessionHandle>>();
   auto* mock_handle = session_handle.get();
   ON_CALL(*mock_handle, search_session_id())
       .WillByDefault(testing::Return("manual_upload_session"));
+  ON_CALL(*mock_handle, GetController())
+      .WillByDefault(testing::Return(&mock_context_controller));
   ON_CALL(*mock_handle, GetUploadedContextFileInfos())
       .WillByDefault(testing::ReturnPointee(&uploaded_files));
 
@@ -2993,6 +3007,7 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   // `AddedContext` and the original query text is recorded in the thread turn.
   contextual_search::FileInfo file_info;
   file_info.file_token = token;
+  file_info.tab_session_id = SessionID::FromSerializedValue(10);
   lens::LensOverlayRequestId req_id;
   req_id.set_context_id(101);
   file_info.request_id = req_id;
@@ -3028,6 +3043,8 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
       lens::ClientToSearchMessage::OnContextStateChanged::CONTEXT_STATE_NONE);
 
   user_data->SetSearchMessageDispatcherForTesting(base::NullCallback());
+  ON_CALL(*mock_handle, GetController())
+      .WillByDefault(testing::Return(nullptr));
   ON_CALL(*mock_handle, GetUploadedContextFileInfos())
       .WillByDefault(
           testing::Return(std::vector<contextual_search::FileInfo>{}));
@@ -5918,11 +5935,25 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   base::test::ScopedFeatureList feature_list{kContextualTasksRearchitecture};
 
   std::vector<contextual_search::FileInfo> uploaded_files;
+  testing::NiceMock<contextual_search::MockContextualSearchContextController>
+      mock_context_controller;
+  ON_CALL(mock_context_controller, GetFileInfo(testing::_))
+      .WillByDefault([&uploaded_files](const base::UnguessableToken& id)
+                         -> const contextual_search::FileInfo* {
+        for (const auto& info : uploaded_files) {
+          if (info.file_token == id) {
+            return &info;
+          }
+        }
+        return nullptr;
+      });
   auto mock_handle = std::make_unique<testing::NiceMock<
       contextual_search::MockContextualSearchSessionHandle>>();
   auto* session_handle = mock_handle.get();
   ON_CALL(*session_handle, search_session_id())
       .WillByDefault(testing::Return("submit_persist_session"));
+  ON_CALL(*session_handle, GetController())
+      .WillByDefault(testing::Return(&mock_context_controller));
   ON_CALL(*session_handle, GetUploadedContextFileInfos())
       .WillByDefault(testing::ReturnPointee(&uploaded_files));
 
@@ -5962,6 +5993,7 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
 
   contextual_search::FileInfo file1;
   file1.file_token = token1;
+  file1.tab_session_id = SessionID::FromSerializedValue(1);
   lens::LensOverlayRequestId req1;
   req1.set_context_id(101);
   file1.request_id = req1;
@@ -5993,6 +6025,8 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   user_data->DeleteTabContext(tabs::TabHandle(101));
   EXPECT_THAT(reported_tab_counts, testing::ElementsAre(2, 1));
   EXPECT_EQ(user_data->GetContextLibraryTabCount(), 1);
+  ON_CALL(*session_handle, GetController())
+      .WillByDefault(testing::Return(nullptr));
 }
 
 TEST_F(

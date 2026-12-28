@@ -1414,6 +1414,18 @@ class ContextualTasksExtensionHandlerContextualizerBrowserTest
         .WillByDefault([this](auto* observer) {
           upload_observers_.RemoveObserver(observer);
         });
+    ON_CALL(*mock_controller_, GetFileInfo(_))
+        .WillByDefault([this](const base::UnguessableToken& token)
+                           -> const contextual_search::FileInfo* {
+          if (auto it = uploaded_files_.find(token);
+              it != uploaded_files_.end()) {
+            return it->second.get();
+          }
+          if (previous_upload_ && previous_upload_->file_token == token) {
+            return previous_upload_.get();
+          }
+          return nullptr;
+        });
     ON_CALL(*mock_controller_, GetFileInfoList()).WillByDefault([this]() {
       std::vector<raw_ptr<const contextual_search::FileInfo>> infos;
       if (previous_upload_) {
@@ -1428,6 +1440,15 @@ class ContextualTasksExtensionHandlerContextualizerBrowserTest
                    std::unique_ptr<lens::ContextualInputData> data,
                    std::optional<lens::ImageEncodingOptions> options) {
               upload_types_[token] = *data->upload_type;
+              auto info = std::make_unique<contextual_search::FileInfo>();
+              info->file_token = token;
+              info->tab_session_id = data->tab_session_id;
+              info->request_id = lens::LensOverlayRequestId();
+              info->upload_status =
+                  contextual_search::ContextUploadStatus::kUploadSuccessful;
+              info->input_data = std::make_unique<lens::ContextualInputData>();
+              info->input_data->upload_type = *data->upload_type;
+              uploaded_files_[token] = std::move(info);
               // Like the real controller, a re-upload of the tab supersedes
               // its previous upload.
               if (previous_upload_ &&
@@ -1602,8 +1623,10 @@ class ContextualTasksExtensionHandlerContextualizerBrowserTest
                          ContextUploadStatusObserver>
       upload_observers_;
   std::unique_ptr<contextual_search::FileInfo> previous_upload_;
-  // Upload types of the uploaded context tokens.
+  // Upload types and file info of the uploaded context tokens.
   std::map<base::UnguessableToken, UploadType> upload_types_;
+  std::map<base::UnguessableToken, std::unique_ptr<contextual_search::FileInfo>>
+      uploaded_files_;
 };
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerContextualizerBrowserTest,
@@ -4534,6 +4557,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
                        OnWebviewMessage_OnSubmitQueryRequest) {
   contextual_search::FileInfo file_info;
   file_info.file_token = base::UnguessableToken::Create();
+  file_info.tab_session_id = sessions::SessionTabHelper::IdForTab(
+      TabListInterface::From(browser())->GetActiveTab()->GetContents());
   AttachActiveTab(file_info.file_token);
   mock_page_.FlushForTesting();
   lens::LensOverlayRequestId req_id;
@@ -4541,12 +4566,17 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
   file_info.request_id = req_id;
   file_info.upload_status =
       contextual_search::ContextUploadStatus::kUploadSuccessful;
-  file_info.upload_status =
-      contextual_search::ContextUploadStatus::kUploadSuccessful;
   file_info.input_data = std::make_unique<lens::ContextualInputData>();
   file_info.input_data->upload_type =
       lens::LensOverlayContextualInputUploadType::
           CONTEXTUAL_INPUT_UPLOAD_TYPE_EXPLICIT;
+  ON_CALL(*mock_controller_, GetFileInfo(file_info.file_token))
+      .WillByDefault(Return(&file_info));
+  base::ScopedClosureRunner reset_file_info_stub(
+      base::BindLambdaForTesting([this, token = file_info.file_token]() {
+        ON_CALL(*mock_controller_, GetFileInfo(token))
+            .WillByDefault(Return(nullptr));
+      }));
 
   ON_CALL(*mock_session_handle_, GetUploadedContextFileInfos())
       .WillByDefault(
@@ -6039,6 +6069,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
 
   lens::LensOverlayRequestId req_id;
   req_id.set_context_id(777);
+  file_info.tab_session_id = sessions::SessionTabHelper::IdForTab(
+      TabListInterface::From(browser())->GetActiveTab()->GetContents());
   file_info.request_id = req_id;
   file_info.upload_status =
       contextual_search::ContextUploadStatus::kUploadSuccessful;
@@ -6046,6 +6078,13 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
   file_info.input_data->upload_type =
       lens::LensOverlayContextualInputUploadType::
           CONTEXTUAL_INPUT_UPLOAD_TYPE_EXPLICIT;
+  ON_CALL(*mock_controller_, GetFileInfo(file_info.file_token))
+      .WillByDefault(Return(&file_info));
+  base::ScopedClosureRunner reset_file_info_stub(
+      base::BindLambdaForTesting([this, token = file_info.file_token]() {
+        ON_CALL(*mock_controller_, GetFileInfo(token))
+            .WillByDefault(Return(nullptr));
+      }));
 
   ON_CALL(*mock_session_handle_, GetUploadedContextFileInfos())
       .WillByDefault(
@@ -6086,7 +6125,13 @@ IN_PROC_BROWSER_TEST_F(
   // 1. Adding a tab emits CONTEXT_LIBRARY mount followed by
   // OnContextLibraryStateChanged(1) and CONTEXT_STATE_UPLOADING.
   base::RunLoop add_run_loop;
+  base::RunLoop upload_run_loop;
   base::UnguessableToken token;
+  EXPECT_CALL(*mock_session_handle_, StartTabContextUploadFlow(_, _, _))
+      .WillOnce([&](const base::UnguessableToken& file_token, auto, auto) {
+        EXPECT_EQ(file_token, token);
+        upload_run_loop.Quit();
+      });
   EXPECT_CALL(mock_page_, PostSearchMessage(_))
       .WillOnce([&](mojo_base::ProtoWrapper wrapper) {
         auto message = wrapper.As<lens::ClientToSearchMessage>();
@@ -6124,6 +6169,7 @@ IN_PROC_BROWSER_TEST_F(
             token = result.value();
           }));
   add_run_loop.Run();
+  upload_run_loop.Run();
 
   // 2. When the tab finishes uploading, OnContextStateChanged emits
   // CONTEXT_STATE_READY.
@@ -6153,11 +6199,20 @@ IN_PROC_BROWSER_TEST_F(
   // tab is still shown by the context library, so it stays mounted.
   contextual_search::FileInfo file_info;
   file_info.file_token = token;
+  file_info.tab_session_id =
+      sessions::SessionTabHelper::IdForTab(active_tab->GetContents());
   lens::LensOverlayRequestId req_id;
   req_id.set_context_id(999);
   file_info.request_id = req_id;
   file_info.upload_status =
       contextual_search::ContextUploadStatus::kUploadSuccessful;
+  ON_CALL(*mock_controller_, GetFileInfo(token))
+      .WillByDefault(Return(&file_info));
+  base::ScopedClosureRunner reset_file_info_stub(
+      base::BindLambdaForTesting([this, token]() {
+        ON_CALL(*mock_controller_, GetFileInfo(token))
+            .WillByDefault(Return(nullptr));
+      }));
   ON_CALL(*mock_session_handle_, GetUploadedContextFileInfos())
       .WillByDefault(
           Return(std::vector<contextual_search::FileInfo>{file_info}));
@@ -7075,7 +7130,13 @@ IN_PROC_BROWSER_TEST_F(
   // OnContextLibraryStateChanged(1), and CONTEXT_STATE_UPLOADING, but does not
   // emit OnSuggestInputsChanged while the upload is still in flight.
   base::RunLoop add_run_loop;
+  base::RunLoop upload1_run_loop;
   base::UnguessableToken token1;
+  EXPECT_CALL(*mock_session_handle_, StartTabContextUploadFlow(_, _, _))
+      .WillOnce([&](const base::UnguessableToken& file_token, auto, auto) {
+        EXPECT_EQ(file_token, token1);
+        upload1_run_loop.Quit();
+      });
   EXPECT_CALL(mock_page_, PostSearchMessage(_))
       .WillOnce([&](mojo_base::ProtoWrapper wrapper) {
         auto message = wrapper.As<lens::ClientToSearchMessage>();
@@ -7113,6 +7174,7 @@ IN_PROC_BROWSER_TEST_F(
             token1 = result.value();
           }));
   add_run_loop.Run();
+  upload1_run_loop.Run();
 
   // 2. When the explicit tab upload completes with a valid FileInfo and
   // request_id, Chrome emits CONTEXT_STATE_READY followed by
@@ -7205,7 +7267,13 @@ IN_PROC_BROWSER_TEST_F(
   // 4. Re-add the tab and complete upload -> emits OnSuggestInputsChanged, then
   // submitting the query clears suggest inputs back to empty added_contexts.
   base::RunLoop readd_run_loop;
+  base::RunLoop upload2_run_loop;
   base::UnguessableToken token2;
+  EXPECT_CALL(*mock_session_handle_, StartTabContextUploadFlow(_, _, _))
+      .WillOnce([&](const base::UnguessableToken& file_token, auto, auto) {
+        EXPECT_EQ(file_token, token2);
+        upload2_run_loop.Quit();
+      });
   EXPECT_CALL(mock_page_, PostSearchMessage(_))
       .WillOnce([&](mojo_base::ProtoWrapper wrapper) {
         auto message = wrapper.As<lens::ClientToSearchMessage>();
@@ -7236,14 +7304,24 @@ IN_PROC_BROWSER_TEST_F(
             token2 = result.value();
           }));
   readd_run_loop.Run();
+  upload2_run_loop.Run();
 
   contextual_search::FileInfo file_info2;
   file_info2.file_token = token2;
+  file_info2.tab_session_id =
+      sessions::SessionTabHelper::IdForTab(active_tab->GetContents());
   lens::LensOverlayRequestId req_id2;
   req_id2.set_context_id(1000);
   file_info2.request_id = req_id2;
   file_info2.upload_status =
       contextual_search::ContextUploadStatus::kUploadSuccessful;
+  ON_CALL(*mock_controller_, GetFileInfo(token2))
+      .WillByDefault(Return(&file_info2));
+  base::ScopedClosureRunner reset_file_info2_stub(
+      base::BindLambdaForTesting([this, token2]() {
+        ON_CALL(*mock_controller_, GetFileInfo(token2))
+            .WillByDefault(Return(nullptr));
+      }));
   ON_CALL(*mock_session_handle_, GetUploadedContextFileInfos())
       .WillByDefault(
           Return(std::vector<contextual_search::FileInfo>{file_info2}));

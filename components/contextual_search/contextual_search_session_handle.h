@@ -792,6 +792,18 @@ class ContextualSearchSessionHandle {
                                           const GURL& cancelled_url,
                                           const std::string& cancelled_title);
 
+  // Drops all unpromoted non-delayed entries from `pending_attached_tabs_`
+  // whose tokens were consumed on query submission, restoring prior deselection
+  // when applicable.
+  void DropUnpromotedPendingTabs(
+      base::span<const base::UnguessableToken> consumed_tokens);
+
+  // Promotes all tab tokens in `tokens` into `submitted_tabs_`, processing
+  // tokens present in `pending_attached_tabs_` in attach order first so delayed
+  // tabs uploaded out of attach order preserve their original UI slot, while
+  // skipping earlier same-turn tokens for any tab already promoted.
+  void MarkTabsAckByServer(base::span<const base::UnguessableToken> tokens);
+
   // Notifies tab context subscribers if tab context has been updated
   // (`tab_context_dirty_` is set to `true`). Clears the dirty flag via
   // `NotifyTabContextSubscribers()`.
@@ -811,8 +823,11 @@ class ContextualSearchSessionHandle {
   base::UnguessableToken GetActiveTokenForTab(SessionID tab_session_id) const;
 
   // Promotes the tab for `token` into `submitted_tabs_` as `kActive` if it is a
-  // valid, non-superseded tab upload, and rebuilds `tab_context_.attached`.
-  void MarkTabAckByServer(const base::UnguessableToken& token);
+  // valid, non-superseded tab upload. Does not rebuild `tab_context_.attached`
+  // (callers batch via `MarkTabsAckByServer()`). Returns the promoted `tab_id`,
+  // or `std::nullopt` if `token` was not promoted.
+  std::optional<SessionID> MarkTabAckByServer(
+      const base::UnguessableToken& token);
 
   // Returns true if the token corresponds to a tab context.
   bool IsTabToken(const base::UnguessableToken& token) const;

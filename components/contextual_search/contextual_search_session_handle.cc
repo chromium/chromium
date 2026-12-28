@@ -816,11 +816,11 @@ bool ContextualSearchSessionHandle::RemoveUploadedContextToken(
 void ContextualSearchSessionHandle::ClearFiles(bool query_submitted) {
   CancelAllPendingTabContextCaptures();
   if (query_submitted) {
-    // Promote uploaded tab tokens into `submitted_tabs_` before clearing them
-    // from `uploaded_context_tokens_`.
-    for (const auto& token : uploaded_context_tokens_) {
-      MarkTabAckByServer(token);
-    }
+    // Promote uploaded tab tokens into `submitted_tabs_` and drop any
+    // unpromoted non-delayed entries before clearing
+    // `uploaded_context_tokens_`.
+    MarkTabsAckByServer(uploaded_context_tokens_);
+    DropUnpromotedPendingTabs(uploaded_context_tokens_);
   } else {
     // On cancel, drop pending current-turn tabs that were never submitted:
     // tabs whose token is still in `uploaded_context_tokens_` and delayed tabs
@@ -907,9 +907,8 @@ void ContextualSearchSessionHandle::CreateSearchUrl(
                                    search_url_request_info->file_tokens.end());
 
   // Track submitted tabs for the next turn.
-  for (const auto& token : search_url_request_info->file_tokens) {
-    MarkTabAckByServer(token);
-  }
+  MarkTabsAckByServer(search_url_request_info->file_tokens);
+  DropUnpromotedPendingTabs(search_url_request_info->file_tokens);
 
   std::erase_if(submitted_tabs_, [](const SubmittedTabEntry& entry) {
     return entry.is_pending_removal();
@@ -2480,6 +2479,92 @@ bool ContextualSearchSessionHandle::IsTokenTracked(
          IsTokenInSubmittedTabs(token, /*active_only=*/true);
 }
 
+void ContextualSearchSessionHandle::DropUnpromotedPendingTabs(
+    base::span<const base::UnguessableToken> consumed_tokens) {
+  if (pending_attached_tabs_.empty() || consumed_tokens.empty()) {
+    return;
+  }
+  std::vector<TabInfo> dropped_tabs;
+  std::erase_if(pending_attached_tabs_, [&](TabInfo& tab) {
+    if (tab.pending_delayed_upload ||
+        !std::ranges::contains(consumed_tokens, tab.context_token)) {
+      return false;
+    }
+    dropped_tabs.push_back(std::move(tab));
+    return true;
+  });
+  if (dropped_tabs.empty()) {
+    return;
+  }
+  for (const TabInfo& tab : dropped_tabs) {
+    if (tab.tab_id.has_value()) {
+      RestoreDeselectionIfPendingRemoval(*tab.tab_id, tab.url, tab.title);
+    }
+  }
+  if (RebuildAttachedTabSnapshot()) {
+    tab_context_dirty_ = true;
+  }
+}
+
+void ContextualSearchSessionHandle::MarkTabsAckByServer(
+    base::span<const base::UnguessableToken> tokens) {
+  if (tokens.empty()) {
+    return;
+  }
+  struct PendingTokenIndex {
+    base::UnguessableToken token;
+    size_t last_index;
+  };
+  std::vector<PendingTokenIndex> ordered_pending;
+  for (const TabInfo& tab : pending_attached_tabs_) {
+    std::optional<size_t> last_index;
+    for (size_t i = 0; i < tokens.size(); ++i) {
+      if (tokens[i] == tab.context_token) {
+        last_index = i;
+      }
+    }
+    if (last_index.has_value()) {
+      ordered_pending.push_back({tab.context_token, *last_index});
+    }
+  }
+
+  bool mutated = false;
+  base::flat_map<SessionID, size_t> promoted_pending_index;
+  for (const auto& [token, last_index] : ordered_pending) {
+    if (std::optional<SessionID> tab_id = MarkTabAckByServer(token)) {
+      mutated = true;
+      promoted_pending_index[*tab_id] = last_index;
+    }
+  }
+
+  auto* controller = GetController();
+  for (size_t i = 0; i < tokens.size(); ++i) {
+    const base::UnguessableToken& token = tokens[i];
+    if (std::ranges::contains(ordered_pending, token,
+                              &PendingTokenIndex::token)) {
+      continue;
+    }
+    // Skip earlier same-turn tokens for a tab whose newer pending attachment
+    // was already promoted above so stale tokens cannot overwrite newer ones.
+    if (controller && !promoted_pending_index.empty()) {
+      const FileInfo* info = controller->GetFileInfo(token);
+      if (info && info->tab_session_id.has_value()) {
+        auto it = promoted_pending_index.find(*info->tab_session_id);
+        if (it != promoted_pending_index.end() && i < it->second) {
+          continue;
+        }
+      }
+    }
+    if (MarkTabAckByServer(token).has_value()) {
+      mutated = true;
+    }
+  }
+
+  if (mutated && RebuildAttachedTabSnapshot()) {
+    tab_context_dirty_ = true;
+  }
+}
+
 void ContextualSearchSessionHandle::NotifyTabContextSubscribers() {
   if (tab_context_notification_deferral_count_ > 0u) {
     tab_context_dirty_ = true;
@@ -2578,18 +2663,18 @@ base::UnguessableToken ContextualSearchSessionHandle::GetActiveTokenForTab(
   return base::UnguessableToken();
 }
 
-void ContextualSearchSessionHandle::MarkTabAckByServer(
+std::optional<SessionID> ContextualSearchSessionHandle::MarkTabAckByServer(
     const base::UnguessableToken& token) {
   if (!IsTabToken(token)) {
-    return;
+    return std::nullopt;
   }
   auto* controller = GetController();
   if (!controller) {
-    return;
+    return std::nullopt;
   }
   const auto* file_info = controller->GetFileInfo(token);
   if (!file_info || file_info->is_superceded) {
-    return;
+    return std::nullopt;
   }
   // Request ID must exist, as the tab was already submitted to server.
   CHECK(file_info->request_id.has_value());
@@ -2627,20 +2712,42 @@ void ContextualSearchSessionHandle::MarkTabAckByServer(
         {.info = std::move(promoted), .state = SubmittedTabState::kActive});
   } else {
     TabInfo previous = std::move(submitted_it->info);
-    if (promoted.url.is_empty()) {
+    const bool url_originally_empty = promoted.url.is_empty();
+    if (url_originally_empty) {
       promoted.url = previous.url;
     }
-    if (promoted.title.empty()) {
+    const bool is_same_page = url_originally_empty || previous.url.is_empty() ||
+                              AreUrlsEquivalent(previous.url, previous.title,
+                                                promoted.url, promoted.title);
+    if (promoted.title.empty() && is_same_page) {
       promoted.title = previous.title;
     }
-    promoted.uploaded = previous.uploaded || promoted.uploaded ||
-                        !file_info->is_implicit_upload;
+    // Preserve `uploaded` across same-page recontextualization; cross-URL
+    // navigations represent a new page.
+    promoted.uploaded = (is_same_page && previous.uploaded) ||
+                        promoted.uploaded || !file_info->is_implicit_upload;
+    // Retain a replaced non-superseded cross-URL entry as pending removal when
+    // browser tab deletion signaling is enabled, in case a caller invokes
+    // `MarkQuerySubmitted()` without first draining `TakeRemovedContexts()`.
+    const bool retain_previous = [&]() {
+      if (is_same_page || previous.context_token == token ||
+          !previous.request_id.has_value() ||
+          !base::FeatureList::IsEnabled(
+              lens::features::kLensDeleteContextOnPageNavigation)) {
+        return false;
+      }
+      const FileInfo* prev_info =
+          controller->GetFileInfo(previous.context_token);
+      return !prev_info || !prev_info->is_superceded;
+    }();
     submitted_it->info = std::move(promoted);
+    if (retain_previous) {
+      submitted_tabs_.push_back({.info = std::move(previous),
+                                 .state = SubmittedTabState::kPendingRemoval});
+    }
   }
 
-  if (RebuildAttachedTabSnapshot()) {
-    tab_context_dirty_ = true;
-  }
+  return tab_id;
 }
 
 void ContextualSearchSessionHandle::NotifyQuerySubmittedSessionState(
