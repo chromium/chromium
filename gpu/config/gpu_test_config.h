@@ -24,34 +24,18 @@ class GPU_CONFIG_EXPORT GPUTestConfig {
     kOsWin10 = 1 << 1,
     kOsWin = kOsWin10,
     // Jump over a few bits for future Windows versions.
-    // Versions after Sonoma are now at the top of the list, replacing obsolete
-    // versions.
-    kOsMacTahoe = 1 << 10,
-    kOsMacSequoia = 1 << 11,
-    kOsMacLion = 1 << 12,
-    kOsMacMountainLion = 1 << 13,
-    kOsMacMavericks = 1 << 14,
-    kOsMacYosemite = 1 << 15,
-    kOsMacElCapitan = 1 << 16,
-    kOsMacSierra = 1 << 17,
-    kOsMacHighSierra = 1 << 18,
-    kOsMacMojave = 1 << 19,
-    kOsMacCatalina = 1 << 20,
-    kOsMacBigSur = 1 << 21,
-    kOsMacMonterey = 1 << 22,
-    kOsMacVentura = 1 << 23,
-    kOsMacSonoma = 1 << 24,
-    kOsMac = kOsMacTahoe | kOsMacSequoia | kOsMacLion | kOsMacMountainLion |
-             kOsMacMavericks | kOsMacYosemite | kOsMacElCapitan | kOsMacSierra |
-             kOsMacHighSierra | kOsMacMojave | kOsMacCatalina | kOsMacBigSur |
-             kOsMacMonterey | kOsMacVentura | kOsMacSonoma,
+    kOsMacVentura = 1 << 10,
+    kOsMacSonoma = 1 << 11,
+    kOsMacSequoia = 1 << 12,
+    kOsMacTahoe = 1 << 13,
+    kOsMac = kOsMacVentura | kOsMacSonoma | kOsMacSequoia | kOsMacTahoe,
     kOsLinux = 1 << 25,
     kOsChromeOS = 1 << 26,
     kOsAndroid = 1 << 27,
     kOsFuchsia = 1 << 28,
     kOsIOS = 1 << 29,
-    // If we run out of bits, please retire older OS versions, like WinXP,
-    // MacLion, etc., for which we no longer have bots.
+    // If we run out of bits, please retire older OS versions for which we no
+    // longer have bots.
   };
 
   enum BuildType {

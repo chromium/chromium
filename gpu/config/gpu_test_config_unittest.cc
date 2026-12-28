@@ -68,7 +68,7 @@ TEST_F(GPUTestConfigTest, IsValid) {
 
     // Device ID of 0 is valid only on macOS.
     config.set_gpu_device_id(0);
-    config.set_os(GPUTestConfig::kOsMacBigSur);
+    config.set_os(GPUTestConfig::kOsMacVentura);
     EXPECT_TRUE(config.IsValid());
     config.set_os(GPUTestConfig::kOsWin10);
     EXPECT_FALSE(config.IsValid());

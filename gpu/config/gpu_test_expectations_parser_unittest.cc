@@ -23,17 +23,6 @@ static const struct TestOsWithFamily {
   TestOSEntry version;
   TestOSEntry family;
 } kOSVersionsWithFamily[] = {
-    {{"LION", GPUTestConfig::kOsMacLion}, kOsFamilyMac},
-    {{"MOUNTAINLION", GPUTestConfig::kOsMacMountainLion}, kOsFamilyMac},
-    {{"MAVERICKS", GPUTestConfig::kOsMacMavericks}, kOsFamilyMac},
-    {{"YOSEMITE", GPUTestConfig::kOsMacYosemite}, kOsFamilyMac},
-    {{"ELCAPITAN", GPUTestConfig::kOsMacElCapitan}, kOsFamilyMac},
-    {{"SIERRA", GPUTestConfig::kOsMacSierra}, kOsFamilyMac},
-    {{"HIGHSIERRA", GPUTestConfig::kOsMacHighSierra}, kOsFamilyMac},
-    {{"MOJAVE", GPUTestConfig::kOsMacMojave}, kOsFamilyMac},
-    {{"CATALINA", GPUTestConfig::kOsMacCatalina}, kOsFamilyMac},
-    {{"BIGSUR", GPUTestConfig::kOsMacBigSur}, kOsFamilyMac},
-    {{"MONTEREY", GPUTestConfig::kOsMacMonterey}, kOsFamilyMac},
     {{"VENTURA", GPUTestConfig::kOsMacVentura}, kOsFamilyMac},
     {{"SONOMA", GPUTestConfig::kOsMacSonoma}, kOsFamilyMac},
     {{"SEQUOIA", GPUTestConfig::kOsMacSequoia}, kOsFamilyMac},
@@ -171,8 +160,8 @@ TEST_F(GPUTestExpectationsParserTest, ValidUnrelatedTestEntry) {
 
 TEST_F(GPUTestExpectationsParserTest, AllModifiers) {
   const std::string text =
-      "BUG12345 WIN10 SEQUOIA TAHOE LION MOUNTAINLION "
-      "MAVERICKS LINUX CHROMEOS ANDROID "
+      "BUG12345 WIN10 VENTURA SONOMA SEQUOIA TAHOE "
+      "LINUX CHROMEOS ANDROID "
       "NVIDIA INTEL AMD VMWARE RELEASE DEBUG : MyTest = "
       "PASS FAIL FLAKY TIMEOUT SKIP";
 
@@ -200,7 +189,7 @@ TEST_P(GPUTestExpectationsParserParamTest, DuplicateModifiers) {
 
 TEST_F(GPUTestExpectationsParserTest, AllModifiersLowerCase) {
   const std::string text =
-      "BUG12345 win10 sequoia tahoe lion linux "
+      "BUG12345 win10 ventura sonoma sequoia tahoe linux "
       "chromeos android nvidia intel amd vmware release debug : MyTest = "
       "pass fail flaky timeout skip";
 

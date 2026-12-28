@@ -34,17 +34,6 @@ enum Token {
   // os
   kConfigWin10 = 0,
   kConfigWin,
-  kConfigMacLion,
-  kConfigMacMountainLion,
-  kConfigMacMavericks,
-  kConfigMacYosemite,
-  kConfigMacElCapitan,
-  kConfigMacSierra,
-  kConfigMacHighSierra,
-  kConfigMacMojave,
-  kConfigMacCatalina,
-  kConfigMacBigSur,
-  kConfigMacMonterey,
   kConfigMacVentura,
   kConfigMacSonoma,
   kConfigMacSequoia,
@@ -94,20 +83,9 @@ struct TokenInfo {
   int32_t flag;
 };
 
-const std::array<TokenInfo, 42> kTokenData = {{
+constexpr auto kTokenData = std::to_array<TokenInfo>({
     {"win10", GPUTestConfig::kOsWin10},
     {"win", GPUTestConfig::kOsWin},
-    {"lion", GPUTestConfig::kOsMacLion},
-    {"mountainlion", GPUTestConfig::kOsMacMountainLion},
-    {"mavericks", GPUTestConfig::kOsMacMavericks},
-    {"yosemite", GPUTestConfig::kOsMacYosemite},
-    {"elcapitan", GPUTestConfig::kOsMacElCapitan},
-    {"sierra", GPUTestConfig::kOsMacSierra},
-    {"highsierra", GPUTestConfig::kOsMacHighSierra},
-    {"mojave", GPUTestConfig::kOsMacMojave},
-    {"catalina", GPUTestConfig::kOsMacCatalina},
-    {"bigsur", GPUTestConfig::kOsMacBigSur},
-    {"monterey", GPUTestConfig::kOsMacMonterey},
     {"ventura", GPUTestConfig::kOsMacVentura},
     {"sonoma", GPUTestConfig::kOsMacSonoma},
     {"sequoia", GPUTestConfig::kOsMacSequoia},
@@ -137,7 +115,8 @@ const std::array<TokenInfo, 42> kTokenData = {{
     {"skip", GPUTestExpectationsParser::kGpuTestSkip},
     {":", 0},
     {"=", 0},
-}};
+});
+static_assert(kTokenData.size() == kNumberOfExactMatchTokens);
 
 enum ErrorType {
   kErrorFileIO = 0,
@@ -268,17 +247,6 @@ bool GPUTestExpectationsParser::ParseConfig(
     switch (token) {
       case kConfigWin10:
       case kConfigWin:
-      case kConfigMacLion:
-      case kConfigMacMountainLion:
-      case kConfigMacMavericks:
-      case kConfigMacYosemite:
-      case kConfigMacElCapitan:
-      case kConfigMacSierra:
-      case kConfigMacHighSierra:
-      case kConfigMacMojave:
-      case kConfigMacCatalina:
-      case kConfigMacBigSur:
-      case kConfigMacMonterey:
       case kConfigMacVentura:
       case kConfigMacSonoma:
       case kConfigMacSequoia:
@@ -335,17 +303,6 @@ bool GPUTestExpectationsParser::ParseLine(
         break;
       case kConfigWin10:
       case kConfigWin:
-      case kConfigMacLion:
-      case kConfigMacMountainLion:
-      case kConfigMacMavericks:
-      case kConfigMacYosemite:
-      case kConfigMacElCapitan:
-      case kConfigMacSierra:
-      case kConfigMacHighSierra:
-      case kConfigMacMojave:
-      case kConfigMacCatalina:
-      case kConfigMacBigSur:
-      case kConfigMacMonterey:
       case kConfigMacVentura:
       case kConfigMacSonoma:
       case kConfigMacSequoia:
@@ -465,17 +422,6 @@ bool GPUTestExpectationsParser::UpdateTestConfig(GPUTestConfig* config,
   switch (token) {
     case kConfigWin10:
     case kConfigWin:
-    case kConfigMacLion:
-    case kConfigMacMountainLion:
-    case kConfigMacMavericks:
-    case kConfigMacYosemite:
-    case kConfigMacElCapitan:
-    case kConfigMacSierra:
-    case kConfigMacHighSierra:
-    case kConfigMacMojave:
-    case kConfigMacCatalina:
-    case kConfigMacBigSur:
-    case kConfigMacMonterey:
     case kConfigMacVentura:
     case kConfigMacSonoma:
     case kConfigMacSequoia:

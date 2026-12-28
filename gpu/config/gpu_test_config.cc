@@ -9,14 +9,16 @@
 
 #include "base/command_line.h"
 #include "base/logging.h"
-#include "base/system/sys_info.h"
 #include "build/build_config.h"
 #include "gpu/config/gpu_info.h"
 #include "gpu/config/gpu_info_collector.h"
 #include "gpu/config/gpu_test_expectations_parser.h"
 #include "ui/gl/gl_utils.h"
 
-#if BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
+#include "base/mac/mac_util.h"
+#elif BUILDFLAG(IS_WIN)
+#include "base/system/sys_info.h"
 #include "base/win/windows_version.h"
 #endif
 
@@ -39,38 +41,7 @@ GPUTestConfig::OS GetCurrentOS() {
     return GPUTestConfig::kOsWin10;
   return GPUTestConfig::kOsUnknown;
 #elif BUILDFLAG(IS_MAC)
-  int32_t major_version = 0;
-  int32_t minor_version = 0;
-  int32_t bugfix_version = 0;
-  base::SysInfo::OperatingSystemVersionNumbers(
-      &major_version, &minor_version, &bugfix_version);
-  switch (major_version) {
-    case 10:
-      switch (minor_version) {
-        case 7:
-          return GPUTestConfig::kOsMacLion;
-        case 8:
-          return GPUTestConfig::kOsMacMountainLion;
-        case 9:
-          return GPUTestConfig::kOsMacMavericks;
-        case 10:
-          return GPUTestConfig::kOsMacYosemite;
-        case 11:
-          return GPUTestConfig::kOsMacElCapitan;
-        case 12:
-          return GPUTestConfig::kOsMacSierra;
-        case 13:
-          return GPUTestConfig::kOsMacHighSierra;
-        case 14:
-          return GPUTestConfig::kOsMacMojave;
-        case 15:
-          return GPUTestConfig::kOsMacCatalina;
-      }
-      break;
-    case 11:
-      return GPUTestConfig::kOsMacBigSur;
-    case 12:
-      return GPUTestConfig::kOsMacMonterey;
+  switch (base::mac::MacOSMajorVersion()) {
     case 13:
       return GPUTestConfig::kOsMacVentura;
     case 14:
@@ -209,17 +180,6 @@ bool GPUTestBotConfig::SetGPUInfo(const GPUInfo& gpu_info) {
 bool GPUTestBotConfig::IsValid() const {
   switch (os()) {
     case kOsWin10:
-    case kOsMacLion:
-    case kOsMacMountainLion:
-    case kOsMacMavericks:
-    case kOsMacYosemite:
-    case kOsMacElCapitan:
-    case kOsMacSierra:
-    case kOsMacHighSierra:
-    case kOsMacMojave:
-    case kOsMacCatalina:
-    case kOsMacBigSur:
-    case kOsMacMonterey:
     case kOsMacVentura:
     case kOsMacSonoma:
     case kOsMacSequoia:
