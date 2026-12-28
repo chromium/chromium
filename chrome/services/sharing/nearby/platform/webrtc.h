@@ -5,12 +5,10 @@
 #ifndef CHROME_SERVICES_SHARING_NEARBY_PLATFORM_WEBRTC_H_
 #define CHROME_SERVICES_SHARING_NEARBY_PLATFORM_WEBRTC_H_
 
-#include "third_party/nearby/src/internal/platform/implementation/webrtc.h"
-
 #include <memory>
 #include <vector>
 
-#include "base/memory/raw_ptr_exclusion.h"
+#include "base/memory/raw_ptr.h"
 #include "base/synchronization/lock.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/thread.h"
@@ -22,6 +20,7 @@
 #include "services/network/public/mojom/mdns_responder.mojom.h"
 #include "services/network/public/mojom/p2p.mojom.h"
 #include "third_party/abseil-cpp/absl/strings/string_view.h"
+#include "third_party/nearby/src/internal/platform/implementation/webrtc.h"
 #include "third_party/webrtc/api/peer_connection_interface.h"
 
 namespace sharing {
@@ -71,7 +70,7 @@ class WebRtcMedium : public api::WebRtcMedium {
       std::vector<::sharing::mojom::IceServerPtr> ice_servers)
       LOCKS_EXCLUDED(peer_connection_factory_lock_);
 
-  void InitWebRTCThread(webrtc::Thread** thread_to_set);
+  void InitWebRTCThread(raw_ptr<webrtc::Thread>& thread_to_set);
   void InitPeerConnectionFactory()
       EXCLUSIVE_LOCKS_REQUIRED(peer_connection_factory_lock_);
   void InitNetworkThread(base::OnceClosure complete_callback);
@@ -86,9 +85,8 @@ class WebRtcMedium : public api::WebRtcMedium {
   // These webrtc::Thread* are jingle thread wrappers around the corresponding
   // base::Thread. They get cleaned up on thread shutdown so we don't need to
   // manage lifetime.
-  // RAW_PTR_EXCLUSION: Performance.
-  RAW_PTR_EXCLUSION webrtc::Thread* rtc_network_thread_ = nullptr;
-  RAW_PTR_EXCLUSION webrtc::Thread* rtc_signaling_thread_ = nullptr;
+  raw_ptr<webrtc::Thread> rtc_network_thread_ = nullptr;
+  raw_ptr<webrtc::Thread> rtc_signaling_thread_ = nullptr;
 
   // Used to guard access to peer_connection_factory_.
   base::Lock peer_connection_factory_lock_;

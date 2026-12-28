@@ -431,6 +431,7 @@ WebRtcMedium::~WebRtcMedium() {
     // processed before returning. We wait for the above task to finish before
     // letting the the function continue to ensure network_manager_ is cleaned
     // up if it needed to be.
+    rtc_network_thread_ = nullptr;
     chrome_network_thread_.Stop();
     DCHECK(!network_manager_);
     DCHECK(!socket_factory_);
@@ -438,6 +439,7 @@ WebRtcMedium::~WebRtcMedium() {
 
   // Stop is called in thread destructor, but we want to ensure all threads are
   // down before the destructor is complete and we release the lock.
+  rtc_signaling_thread_ = nullptr;
   chrome_signaling_thread_.Stop();
   observer_wrappers_.clear();
   VLOG(1) << "WebRtcMedium destructor is done shutting down threads.";
@@ -470,10 +472,10 @@ void WebRtcMedium::FetchIceServers(webrtc::PeerConnectionObserver* observer,
       base::UnsafeDanglingUntriaged(observer), std::move(callback)));
 }
 
-void WebRtcMedium::InitWebRTCThread(webrtc::Thread** thread_to_set) {
+void WebRtcMedium::InitWebRTCThread(raw_ptr<webrtc::Thread>& thread_to_set) {
   webrtc::ThreadWrapper::EnsureForCurrentMessageLoop();
   webrtc::ThreadWrapper::current()->set_send_allowed(true);
-  *thread_to_set = webrtc::ThreadWrapper::current();
+  thread_to_set = webrtc::ThreadWrapper::current();
 }
 
 void WebRtcMedium::InitPeerConnectionFactory() {
@@ -525,7 +527,7 @@ void WebRtcMedium::InitNetworkThread(base::OnceClosure complete_callback) {
   DCHECK(!network_manager_);
   DCHECK(!socket_factory_);
 
-  InitWebRTCThread(&rtc_network_thread_);
+  InitWebRTCThread(rtc_network_thread_);
 
   // Get a connection to the mdns responder from the factory interface
   mojo::PendingRemote<network::mojom::MdnsResponder> pending_remote;
@@ -566,7 +568,7 @@ void WebRtcMedium::InitSignalingThread(base::OnceClosure complete_callback) {
   DCHECK(chrome_signaling_thread_.task_runner()->BelongsToCurrentThread());
   DCHECK(!rtc_signaling_thread_);
 
-  InitWebRTCThread(&rtc_signaling_thread_);
+  InitWebRTCThread(rtc_signaling_thread_);
 
   std::move(complete_callback).Run();
 }
