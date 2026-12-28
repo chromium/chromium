@@ -2144,7 +2144,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest, TabsWithSplits) {
               new_browser->GetTabStripModel()->GetTabGroupForTab(2).value())
           ->ListTabs()
           .length(),
-      2);
+      2u);
   EXPECT_EQ(new_browser->GetTabStripModel()->ListSplits(),
             std::set<split_tabs::SplitTabId>(
                 {split_pinned, split_group, split_unpinned}));
@@ -2231,7 +2231,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest, SplitVisualDataRestored) {
               new_browser->GetTabStripModel()->GetTabGroupForTab(2).value())
           ->ListTabs()
           .length(),
-      2);
+      2u);
   EXPECT_EQ(new_browser->GetTabStripModel()->ListSplits(),
             std::set<split_tabs::SplitTabId>(
                 {split_pinned, split_group, split_unpinned}));

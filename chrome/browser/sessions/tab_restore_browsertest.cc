@@ -206,7 +206,7 @@ class TabRestoreTest : public InProcessBrowserTest {
       int expected_tabstrip_index) {
     const size_t initial_browser_count =
         GlobalBrowserCollection::GetInstance()->GetSize();
-    CHECK_GT(initial_browser_count, 0);
+    CHECK_GT(initial_browser_count, 0u);
 
     const bool expect_new_window = !target_browser;
     BrowserWindowInterface* browser =
