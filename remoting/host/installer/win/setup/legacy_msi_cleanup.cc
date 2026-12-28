@@ -8,13 +8,11 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <functional>
 #include <initializer_list>
 #include <string>
 #include <vector>
 
 #include "base/base_paths_win.h"
-#include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/location.h"
@@ -203,44 +201,6 @@ bool PathsOverlap(const base::FilePath& a, const base::FilePath& b) {
   return true;
 }
 
-// Schedules whatever remains under `legacy_install_dir` (e.g. files still
-// locked by a lingering process) for deletion on reboot: files first, then
-// child directories before parents, and finally `legacy_install_dir` itself.
-// Never traverses `legacy_install_dir` if it is a reparse point.
-void ScheduleRemainingFilesForRebootDeletion(
-    const base::FilePath& legacy_install_dir) {
-  // `base::FileEnumerator` skips child reparse points but enumerates through
-  // `root_path` unconditionally. Only enumerate when `legacy_install_dir` is
-  // confirmed not to be a reparse point.
-  const DWORD attributes =
-      ::GetFileAttributesW(legacy_install_dir.value().c_str());
-  if (attributes != INVALID_FILE_ATTRIBUTES &&
-      (attributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0) {
-    std::vector<base::FilePath> directories;
-    base::FileEnumerator enumerator(
-        legacy_install_dir, /*recursive=*/true,
-        base::FileEnumerator::FILES | base::FileEnumerator::DIRECTORIES);
-    for (base::FilePath path = enumerator.Next(); !path.empty();
-         path = enumerator.Next()) {
-      if (enumerator.GetInfo().IsDirectory()) {
-        directories.push_back(path);
-      } else {
-        ScheduleDeleteOnReboot(path);
-      }
-    }
-    // Sort longest paths first so child directories are scheduled before
-    // parents.
-    std::ranges::sort(
-        directories, std::ranges::greater(),
-        [](const base::FilePath& path) { return path.value().size(); });
-    for (const base::FilePath& directory : directories) {
-      ScheduleDeleteOnReboot(directory);
-    }
-  }
-  ScheduleDeleteOnReboot(legacy_install_dir);
-  LOG(WARNING) << "Scheduled remaining legacy files for deletion on reboot.";
-}
-
 bool CleanUpLegacyInstallDir(const base::FilePath& legacy_install_dir,
                              const base::FilePath& new_install_dir) {
   if (legacy_install_dir.empty() || !base::PathExists(legacy_install_dir)) {
@@ -258,8 +218,8 @@ bool CleanUpLegacyInstallDir(const base::FilePath& legacy_install_dir,
                << legacy_install_dir.value();
   // Safe to delete recursively: the legacy install tree lives under
   // admin-writable-only `Program Files (x86)`, and neither
-  // `DeletePathRecursively` nor `ScheduleRemainingFilesForRebootDeletion`
-  // follows reparse points.
+  // `DeletePathRecursively` nor `ScheduleSubtreeForRebootDeletion` follows
+  // reparse points.
   if (base::DeletePathRecursively(legacy_install_dir)) {
     // Remove the `Program Files (x86)\Google` vendor directory only if nothing
     // else lives there (the call fails if the directory is not empty).
@@ -271,7 +231,8 @@ bool CleanUpLegacyInstallDir(const base::FilePath& legacy_install_dir,
     return true;
   }
 
-  ScheduleRemainingFilesForRebootDeletion(legacy_install_dir);
+  ScheduleSubtreeForRebootDeletion(legacy_install_dir);
+  LOG(WARNING) << "Scheduled remaining legacy files for deletion on reboot.";
   return false;
 }
 

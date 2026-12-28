@@ -13,7 +13,10 @@
 
 #include <windows.h>
 
+#include <algorithm>
+#include <functional>
 #include <utility>
+#include <vector>
 
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
@@ -79,6 +82,39 @@ bool ScheduleDeleteOnReboot(const base::FilePath& path) {
     return false;
   }
   return true;
+}
+
+void ScheduleSubtreeForRebootDeletion(const base::FilePath& dir) {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  // `base::FileEnumerator` skips child reparse points but enumerates through
+  // `root_path` unconditionally. Only enumerate when `dir` is confirmed not to
+  // be a reparse point.
+  const DWORD attrs = ::GetFileAttributesW(dir.value().c_str());
+  if (attrs != INVALID_FILE_ATTRIBUTES &&
+      (attrs & FILE_ATTRIBUTE_REPARSE_POINT) == 0) {
+    std::vector<base::FilePath> subdirs;
+    base::FileEnumerator enumerator(
+        dir, /*recursive=*/true,
+        base::FileEnumerator::FILES | base::FileEnumerator::DIRECTORIES);
+    for (base::FilePath path = enumerator.Next(); !path.empty();
+         path = enumerator.Next()) {
+      if (enumerator.GetInfo().IsDirectory()) {
+        subdirs.push_back(std::move(path));
+      } else {
+        ScheduleDeleteOnReboot(path);
+      }
+    }
+    // Any descendant path is strictly longer than its ancestor, so sorting by
+    // descending length guarantees deepest-first reboot deletion order.
+    std::ranges::sort(
+        subdirs, std::ranges::greater(),
+        [](const base::FilePath& path) { return path.value().size(); });
+    for (const base::FilePath& subdir : subdirs) {
+      ScheduleDeleteOnReboot(subdir);
+    }
+  }
+  ScheduleDeleteOnReboot(dir);
 }
 
 bool IsSameDirectoryPath(const base::FilePath& a, const base::FilePath& b) {

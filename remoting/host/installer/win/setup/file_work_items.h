@@ -110,7 +110,8 @@ class DeployFilesWorkItem : public WorkItem {
   std::vector<std::pair<base::FilePath, base::FilePath>> renamed_files_;
 };
 
-// A WorkItem that deletes all installed Chrome Remote Desktop files.
+// A WorkItem that deletes all installed Chrome Remote Desktop files and known
+// runtime artifacts (`*.log`, `minidumps/`, `crashpad/`) from `install_dir`.
 class DeleteFilesWorkItem : public WorkItem {
  public:
   explicit DeleteFilesWorkItem(

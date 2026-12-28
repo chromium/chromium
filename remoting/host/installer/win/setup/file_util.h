@@ -12,8 +12,8 @@
 // - Low-level file operation wrappers (`CopyFileForSetup`,
 //   `DeleteFileForSetup`, `MoveFileForSetup`) and test injection callbacks.
 // - Generic locked-file staging helpers (`MoveLockedFileToOldPath`,
-//   `ScheduleDeleteOnReboot`, `CleanupOldFiles`,
-//   `InstallFileWithStagedRename`).
+//   `ScheduleDeleteOnReboot`, `ScheduleSubtreeForRebootDeletion`,
+//   `CleanupOldFiles`, `InstallFileWithStagedRename`).
 //
 // What does NOT belong here:
 // - Chrome Remote Desktop product-specific payload file lists (`kPayloadFiles`)
@@ -51,6 +51,11 @@ bool MoveFileForSetup(const base::FilePath& from,
 // Schedules `path` for deletion on the next reboot using
 // MOVEFILE_DELAY_UNTIL_REBOOT via MoveFileExW. Returns true on success.
 bool ScheduleDeleteOnReboot(const base::FilePath& path);
+
+// Schedules remaining files and subdirectories under `dir` for deletion on the
+// next reboot: files first, then child directories before parents, and finally
+// `dir` itself. Never traverses `dir` if it is a reparse point.
+void ScheduleSubtreeForRebootDeletion(const base::FilePath& dir);
 
 // Returns true if `a` and `b` refer to the same directory. When both paths
 // exist on disk, compares their underlying file identity via `SameFileObject()`

@@ -6,13 +6,16 @@
 
 #include <windows.h>
 
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/test/file_path_reparse_point_win.h"
 #include "base/win/scoped_handle.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -61,6 +64,9 @@ class FileUtilTest : public testing::Test {
   }
 
   int scheduled_reboot_delete_count() const { return reboot_delete_count_; }
+  const std::vector<base::FilePath>& scheduled_reboot_deletes() const {
+    return scheduled_reboot_deletes_;
+  }
 
  private:
   bool OnCopyFile(const base::FilePath& from, const base::FilePath& to) {
@@ -83,6 +89,7 @@ class FileUtilTest : public testing::Test {
     if (flags & MOVEFILE_DELAY_UNTIL_REBOOT) {
       EXPECT_EQ(new_name, nullptr);
       ++reboot_delete_count_;
+      scheduled_reboot_deletes_.emplace_back(existing);
       return TRUE;
     }
     base::FilePath from(existing);
@@ -100,6 +107,7 @@ class FileUtilTest : public testing::Test {
   base::FilePath install_dir_;
   base::flat_set<base::FilePath> locked_files_;
   int reboot_delete_count_ = 0;
+  std::vector<base::FilePath> scheduled_reboot_deletes_;
 };
 
 TEST_F(FileUtilTest, InstallFileWithStagedRename_FreshInstallAndOverwrite) {
@@ -207,6 +215,43 @@ TEST_F(FileUtilTest,
   SimulateFileUnlocked(old_file_1);
   CleanupOldFiles(install_dir_);
   EXPECT_FALSE(base::PathExists(old_file_1));
+}
+
+TEST_F(FileUtilTest, ScheduleSubtreeForRebootDeletion_DeepestFirstOrder) {
+  base::FilePath root = temp_dir_.GetPath().Append(L"subtree");
+  base::FilePath child = root.Append(L"child");
+  base::FilePath grandchild = child.Append(L"grandchild");
+  ASSERT_TRUE(base::CreateDirectory(grandchild));
+  base::FilePath leaf_file = grandchild.Append(L"leaf.dmp");
+  ASSERT_TRUE(base::WriteFile(leaf_file, "data"));
+
+  ScheduleSubtreeForRebootDeletion(root);
+
+  ASSERT_EQ(scheduled_reboot_deletes().size(), 4u);
+  EXPECT_EQ(scheduled_reboot_deletes()[0], leaf_file);
+  EXPECT_EQ(scheduled_reboot_deletes()[1], grandchild);
+  EXPECT_EQ(scheduled_reboot_deletes()[2], child);
+  EXPECT_EQ(scheduled_reboot_deletes()[3], root);
+}
+
+TEST_F(FileUtilTest,
+       ScheduleSubtreeForRebootDeletion_DoesNotTraverseReparsePoint) {
+  base::ScopedTempDir external_target;
+  ASSERT_TRUE(external_target.CreateUniqueTempDir());
+  base::FilePath external_file = external_target.GetPath().Append(L"keep.txt");
+  ASSERT_TRUE(base::WriteFile(external_file, "important"));
+
+  base::FilePath junction = temp_dir_.GetPath().Append(L"junction");
+  ASSERT_TRUE(base::CreateDirectory(junction));
+  std::optional<base::test::FilePathReparsePoint> reparse_point =
+      base::test::FilePathReparsePoint::Create(junction,
+                                               external_target.GetPath());
+  ASSERT_TRUE(reparse_point.has_value());
+
+  ScheduleSubtreeForRebootDeletion(junction);
+
+  ASSERT_EQ(scheduled_reboot_deletes().size(), 1u);
+  EXPECT_EQ(scheduled_reboot_deletes()[0], junction);
 }
 
 }  // namespace remoting::installer

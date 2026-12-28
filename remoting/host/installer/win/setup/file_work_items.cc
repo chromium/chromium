@@ -13,6 +13,7 @@
 
 #include <windows.h>
 
+#include <array>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -21,6 +22,7 @@
 
 #include "base/base_paths_win.h"
 #include "base/files/file.h"
+#include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/location.h"
@@ -127,6 +129,71 @@ bool MoveRunningSetupOutOfInstallDir(const base::FilePath& setup_exe_path) {
                     "moved back.";
   }
   return true;
+}
+
+constexpr auto kRuntimeSubdirectories = std::to_array<const wchar_t*>({
+    L"minidumps",
+    L"crashpad",
+});
+
+// Best-effort removal of known CRD host runtime artifacts (`*.log`, including
+// `latest.log` symlinks, plus `minidumps/` and `crashpad/` subdirectories) in
+// `install_dir` without following reparse points. Assumes `install_dir` is an
+// admin-only-writable directory (e.g., under `%ProgramFiles%`).
+void CleanupRuntimeArtifacts(const base::FilePath& install_dir) {
+  // Remove top-level `*.log` files (including `latest.log` symlinks).
+  // `DeleteFileW` removes a file symlink itself without following its target.
+  base::FileEnumerator log_enum(install_dir, /*recursive=*/false,
+                                base::FileEnumerator::FILES, L"*.log");
+  for (base::FilePath log_file = log_enum.Next(); !log_file.empty();
+       log_file = log_enum.Next()) {
+    // Re-check the long filename extension because Win32 `FindFirstFileEx`
+    // wildcard matching also matches 8.3 short names (e.g. `notes.logbook` ->
+    // `NOTES~1.LOG`).
+    if (!base::FilePath::CompareEqualIgnoreCase(log_file.FinalExtension(),
+                                                L".log")) {
+      continue;
+    }
+    if (!DeleteFileForSetup(log_file)) {
+      base::FilePath old_file;
+      if (MoveLockedFileToOldPath(log_file, &old_file)) {
+        ScheduleDeleteOnReboot(old_file);
+      } else {
+        ScheduleDeleteOnReboot(log_file);
+      }
+    }
+  }
+
+  for (const wchar_t* subdir_name : kRuntimeSubdirectories) {
+    base::FilePath subdir = install_dir.Append(subdir_name);
+    const DWORD attrs = ::GetFileAttributesW(subdir.value().c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES ||
+        (attrs & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+      continue;
+    }
+
+    if ((attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0) {
+      // Unlink a directory junction/symlink directly without traversing into
+      // its target. Clear `FILE_ATTRIBUTE_READONLY` on the reparse point first
+      // so `RemoveDirectoryW` (and any reboot-deletion fallback) does not fail
+      // with `ERROR_ACCESS_DENIED`.
+      if ((attrs & FILE_ATTRIBUTE_READONLY) != 0) {
+        ::SetFileAttributesW(subdir.value().c_str(),
+                             attrs & ~FILE_ATTRIBUTE_READONLY);
+      }
+      if (!::RemoveDirectoryW(subdir.value().c_str())) {
+        const DWORD error = ::GetLastError();
+        if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) {
+          ScheduleDeleteOnReboot(subdir);
+        }
+      }
+      continue;
+    }
+
+    if (!base::DeletePathRecursively(subdir)) {
+      ScheduleSubtreeForRebootDeletion(subdir);
+    }
+  }
 }
 
 }  // namespace
@@ -386,10 +453,11 @@ bool DeleteFilesWorkItem::DoImpl() {
     }
   }
 
-  // Ensure our own working directory does not pin `install_dir_` open. Prefer
-  // `DIR_SYSTEM` (falling back to `DIR_WINDOWS`) since `SetCurrentDirectory`
-  // only needs traverse access, unlike `DIR_SYSTEM_TEMP` which requires write
-  // access.
+  // Ensure our own working directory does not pin `install_dir_` or any of its
+  // runtime subdirectories (such as `crashpad/` or `minidumps/`) open before
+  // deleting runtime artifacts and removing `install_dir_`. Prefer `DIR_SYSTEM`
+  // (falling back to `DIR_WINDOWS`) since `SetCurrentDirectory` only needs
+  // traverse access, unlike `DIR_SYSTEM_TEMP` which requires write access.
   base::FilePath fallback_cwd;
   if ((base::PathService::Get(base::DIR_SYSTEM, &fallback_cwd) &&
        !fallback_cwd.empty()) ||
@@ -397,6 +465,10 @@ bool DeleteFilesWorkItem::DoImpl() {
        !fallback_cwd.empty())) {
     LeaveDirectoryIfCurrentWorkingDirectory(install_dir_, fallback_cwd);
   }
+
+  // Remove host runtime logs and crash dump directories so `install_dir_` can
+  // be removed cleanly without leaving runtime leftovers.
+  CleanupRuntimeArtifacts(install_dir_);
 
   // Attempt non-recursive removal of `install_dir_` if it is now empty. If
   // locked `.old` files remain or another process still holds `install_dir_`

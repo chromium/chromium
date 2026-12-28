@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "base/base_paths_win.h"
+#include "base/features.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -23,6 +24,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/process/process_info.h"
 #include "base/test/file_path_reparse_point_win.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
 #include "base/test/test_reg_util_win.h"
 #include "base/win/access_control_list.h"
@@ -663,6 +665,248 @@ TEST_F(FileWorkItemsTest, DeleteFilesWorkItem_StepsCwdOutOfInstallDirSubdir) {
   base::FilePath after_cwd;
   ASSERT_TRUE(base::GetCurrentDirectory(&after_cwd));
   EXPECT_TRUE(IsSameDirectoryPath(after_cwd, fake_system_dir));
+}
+
+TEST_F(FileWorkItemsTest, DeleteFilesWorkItem_CleansUpRuntimeLogsAndCrashDirs) {
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  ASSERT_TRUE(base::WriteFile(install_dir_.Append(kTestBinary1), "exe_data"));
+  ASSERT_TRUE(base::WriteFile(
+      install_dir_.Append(L"chrome_remote_desktop_20261217.log"), "log"));
+  ASSERT_TRUE(base::WriteFile(install_dir_.Append(L"latest.log"), "log"));
+
+  base::FilePath minidumps_dir = install_dir_.Append(L"minidumps");
+  base::FilePath crashpad_reports =
+      install_dir_.Append(L"crashpad").Append(L"reports");
+  ASSERT_TRUE(base::CreateDirectory(minidumps_dir));
+  ASSERT_TRUE(base::CreateDirectory(crashpad_reports));
+  ASSERT_TRUE(base::WriteFile(minidumps_dir.Append(L"dump.dmp"), "dmp"));
+  ASSERT_TRUE(base::WriteFile(crashpad_reports.Append(L"r.dmp"), "dmp"));
+  ASSERT_TRUE(base::WriteFile(
+      install_dir_.Append(L"crashpad").Append(L"settings.dat"), "settings"));
+
+  DeleteFilesWorkItem item(install_dir_, kTestFiles);
+  EXPECT_TRUE(item.Do());
+  EXPECT_FALSE(base::DirectoryExists(install_dir_));
+  EXPECT_TRUE(reboot_deleted_files_.empty());
+}
+
+TEST_F(FileWorkItemsTest,
+       DeleteFilesWorkItem_PreservesNonLogExtensionAndRegularRuntimeNamedFile) {
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::FilePath lookalike_file = install_dir_.Append(L"notes.logbook");
+  base::FilePath regular_minidumps_file = install_dir_.Append(L"minidumps");
+  ASSERT_TRUE(base::WriteFile(lookalike_file, "user_notes"));
+  ASSERT_TRUE(base::WriteFile(regular_minidumps_file, "not_a_dir"));
+
+  DeleteFilesWorkItem item(install_dir_, kTestFiles);
+  EXPECT_TRUE(item.Do());
+
+  EXPECT_TRUE(base::PathExists(lookalike_file));
+  EXPECT_TRUE(base::PathExists(regular_minidumps_file));
+  ASSERT_EQ(reboot_deleted_files_.size(), 1u);
+  EXPECT_EQ(reboot_deleted_files_[0], install_dir_);
+}
+
+TEST_F(FileWorkItemsTest,
+       DeleteFilesWorkItem_RuntimeLogSymlinkUnlinkedWithoutDeletingTarget) {
+  base::ScopedTempDir external_target;
+  ASSERT_TRUE(external_target.CreateUniqueTempDir());
+  base::FilePath external_file = external_target.GetPath().Append(L"keep.log");
+  ASSERT_TRUE(base::WriteFile(external_file, "external_log"));
+
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::FilePath latest_log = install_dir_.Append(L"latest.log");
+  if (!::CreateSymbolicLinkW(latest_log.value().c_str(),
+                             external_file.value().c_str(),
+                             /*dwFlags=*/0)) {
+    DWORD err = ::GetLastError();
+    if (err == ERROR_PRIVILEGE_NOT_HELD) {
+      GTEST_SKIP() << "Requires SeCreateSymbolicLinkPrivilege.";
+    }
+    FAIL() << "CreateSymbolicLinkW failed with error " << err;
+  }
+
+  DeleteFilesWorkItem item(install_dir_, kTestFiles);
+  EXPECT_TRUE(item.Do());
+
+  EXPECT_FALSE(base::PathExists(latest_log));
+  EXPECT_FALSE(base::DirectoryExists(install_dir_));
+  EXPECT_TRUE(base::PathExists(external_file));
+  std::string content;
+  EXPECT_TRUE(base::ReadFileToString(external_file, &content));
+  EXPECT_EQ(content, "external_log");
+}
+
+TEST_F(FileWorkItemsTest,
+       DeleteFilesWorkItem_LockedRuntimeLogMovedToOldAndScheduledForReboot) {
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::FilePath log_file = install_dir_.Append(L"host.log");
+  ASSERT_TRUE(base::WriteFile(log_file, "log_data"));
+
+  SetDeleteFileCallbackForTesting(
+      base::BindRepeating([](const base::FilePath&) { return false; }));
+
+  DeleteFilesWorkItem item(install_dir_, kTestFiles);
+  EXPECT_TRUE(item.Do());
+
+  base::FilePath old_log = log_file.AddExtension(kOldFileExtension);
+  EXPECT_FALSE(base::PathExists(log_file));
+  EXPECT_TRUE(base::PathExists(old_log));
+  ASSERT_EQ(reboot_deleted_files_.size(), 2u);
+  EXPECT_EQ(reboot_deleted_files_[0], old_log);
+  EXPECT_EQ(reboot_deleted_files_[1], install_dir_);
+}
+
+TEST_F(
+    FileWorkItemsTest,
+    DeleteFilesWorkItem_UnmovableLockedRuntimeLogScheduledDirectlyForReboot) {
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::FilePath log_file = install_dir_.Append(L"host.log");
+  ASSERT_TRUE(base::WriteFile(log_file, "log_data"));
+
+  // Lock without FILE_SHARE_DELETE so both DeleteFile and MoveFileEx fail.
+  base::File lock(log_file, base::File::FLAG_OPEN | base::File::FLAG_READ);
+  ASSERT_TRUE(lock.IsValid());
+
+  DeleteFilesWorkItem item(install_dir_, kTestFiles);
+  EXPECT_TRUE(item.Do());
+
+  EXPECT_TRUE(base::PathExists(log_file));
+  ASSERT_EQ(reboot_deleted_files_.size(), 2u);
+  EXPECT_EQ(reboot_deleted_files_[0], log_file);
+  EXPECT_EQ(reboot_deleted_files_[1], install_dir_);
+
+  lock.Close();
+}
+
+TEST_F(FileWorkItemsTest,
+       DeleteFilesWorkItem_RuntimeSubdirJunctionDoesNotDeleteTarget) {
+  // Disable `//base`'s own reparse-point guard so this test specifically
+  // exercises `CleanupRuntimeArtifacts()`'s explicit reparse-point handling.
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      base::features::kPreventReparsePointTraversal);
+
+  base::ScopedTempDir external_target;
+  ASSERT_TRUE(external_target.CreateUniqueTempDir());
+  base::FilePath external_file = external_target.GetPath().Append(L"keep.txt");
+  ASSERT_TRUE(base::WriteFile(external_file, "important"));
+
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::FilePath crashpad_junction = install_dir_.Append(L"crashpad");
+  ASSERT_TRUE(base::CreateDirectory(crashpad_junction));
+  std::optional<base::test::FilePathReparsePoint> reparse_point =
+      base::test::FilePathReparsePoint::Create(crashpad_junction,
+                                               external_target.GetPath());
+  ASSERT_TRUE(reparse_point.has_value());
+
+  DeleteFilesWorkItem item(install_dir_, kTestFiles);
+  EXPECT_TRUE(item.Do());
+
+  // The junction itself is unlinked while the external target stays intact.
+  // (`reparse_point` holds an open directory handle for its lifetime, so
+  // `install_dir_` removal may defer until the handle closes.)
+  EXPECT_FALSE(base::PathExists(crashpad_junction));
+  EXPECT_TRUE(base::PathExists(external_file));
+  for (const base::FilePath& scheduled : reboot_deleted_files_) {
+    EXPECT_NE(scheduled, crashpad_junction);
+  }
+}
+
+TEST_F(FileWorkItemsTest,
+       DeleteFilesWorkItem_ReadOnlyRuntimeSubdirJunctionUnlinked) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      base::features::kPreventReparsePointTraversal);
+
+  base::ScopedTempDir external_target;
+  ASSERT_TRUE(external_target.CreateUniqueTempDir());
+  base::FilePath external_file = external_target.GetPath().Append(L"keep.txt");
+  ASSERT_TRUE(base::WriteFile(external_file, "important"));
+
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::FilePath crashpad_junction = install_dir_.Append(L"crashpad");
+  ASSERT_TRUE(base::CreateDirectory(crashpad_junction));
+  std::optional<base::test::FilePathReparsePoint> reparse_point =
+      base::test::FilePathReparsePoint::Create(crashpad_junction,
+                                               external_target.GetPath());
+  ASSERT_TRUE(reparse_point.has_value());
+
+  const DWORD attrs = ::GetFileAttributesW(crashpad_junction.value().c_str());
+  ASSERT_NE(attrs, INVALID_FILE_ATTRIBUTES);
+  ASSERT_TRUE(::SetFileAttributesW(crashpad_junction.value().c_str(),
+                                   attrs | FILE_ATTRIBUTE_READONLY));
+
+  DeleteFilesWorkItem item(install_dir_, kTestFiles);
+  EXPECT_TRUE(item.Do());
+
+  EXPECT_FALSE(base::PathExists(crashpad_junction));
+  EXPECT_TRUE(base::PathExists(external_file));
+  for (const base::FilePath& scheduled : reboot_deleted_files_) {
+    EXPECT_NE(scheduled, crashpad_junction);
+  }
+}
+
+TEST_F(FileWorkItemsTest,
+       DeleteFilesWorkItem_StepsCwdOutOfRuntimeSubdirBeforeCleanup) {
+  base::FilePath original_cwd;
+  ASSERT_TRUE(base::GetCurrentDirectory(&original_cwd));
+  base::ScopedClosureRunner restore_cwd(base::BindOnce(
+      [](const base::FilePath& dir) { base::SetCurrentDirectory(dir); },
+      original_cwd));
+
+  base::FilePath fake_system_dir =
+      temp_dir_.GetPath().Append(L"fake_system_dir");
+  ASSERT_TRUE(base::CreateDirectory(fake_system_dir));
+  fake_system_dir = base::MakeLongFilePath(fake_system_dir);
+  ASSERT_FALSE(fake_system_dir.empty());
+  base::ScopedPathOverride system_dir_override(
+      base::DIR_SYSTEM, fake_system_dir, /*is_absolute=*/true,
+      /*create=*/false);
+
+  base::FilePath crashpad_reports =
+      install_dir_.Append(L"crashpad").Append(L"reports");
+  ASSERT_TRUE(base::CreateDirectory(crashpad_reports));
+  ASSERT_TRUE(base::WriteFile(crashpad_reports.Append(L"r.dmp"), "dmp"));
+  ASSERT_TRUE(base::SetCurrentDirectory(crashpad_reports));
+
+  DeleteFilesWorkItem delete_item(install_dir_, kTestFiles);
+  EXPECT_TRUE(delete_item.Do());
+
+  EXPECT_FALSE(base::DirectoryExists(install_dir_));
+  EXPECT_TRUE(reboot_deleted_files_.empty());
+  base::FilePath after_cwd;
+  ASSERT_TRUE(base::GetCurrentDirectory(&after_cwd));
+  EXPECT_TRUE(IsSameDirectoryPath(after_cwd, fake_system_dir));
+}
+
+TEST_F(FileWorkItemsTest,
+       DeleteFilesWorkItem_LockedRuntimeCrashpadFileScheduledForReboot) {
+  ASSERT_TRUE(base::CreateDirectory(install_dir_));
+  base::FilePath crashpad_dir = install_dir_.Append(L"crashpad");
+  base::FilePath reports_dir = crashpad_dir.Append(L"reports");
+  base::FilePath pending_dir = reports_dir.Append(L"pending");
+  ASSERT_TRUE(base::CreateDirectory(pending_dir));
+  base::FilePath locked_report = pending_dir.Append(L"locked.dmp");
+  ASSERT_TRUE(base::WriteFile(locked_report, "dmp"));
+
+  // Lock the file without FILE_SHARE_DELETE so DeletePathRecursively fails.
+  base::File lock(locked_report, base::File::FLAG_OPEN | base::File::FLAG_READ);
+  ASSERT_TRUE(lock.IsValid());
+
+  DeleteFilesWorkItem item(install_dir_, kTestFiles);
+  EXPECT_TRUE(item.Do());
+
+  // Remaining locked file, nested subdirs (deepest first), and `install_dir_`
+  // should all be scheduled for reboot deletion in exact order.
+  ASSERT_EQ(reboot_deleted_files_.size(), 5u);
+  EXPECT_EQ(reboot_deleted_files_[0], locked_report);
+  EXPECT_EQ(reboot_deleted_files_[1], pending_dir);
+  EXPECT_EQ(reboot_deleted_files_[2], reports_dir);
+  EXPECT_EQ(reboot_deleted_files_[3], crashpad_dir);
+  EXPECT_EQ(reboot_deleted_files_[4], install_dir_);
+
+  lock.Close();
 }
 
 // Note: Windows CQ bots (`win-rel`) execute Swarming tasks with UAC disabled
