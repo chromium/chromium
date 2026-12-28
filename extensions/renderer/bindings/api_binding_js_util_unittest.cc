@@ -4,14 +4,19 @@
 
 #include "extensions/renderer/bindings/api_binding_js_util.h"
 
+#include <memory>
 #include <optional>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
+#include "base/test/gtest_util.h"
 #include "extensions/renderer/bindings/api_binding_test_util.h"
 #include "extensions/renderer/bindings/api_bindings_system.h"
 #include "extensions/renderer/bindings/api_bindings_system_unittest.h"
 #include "extensions/renderer/bindings/api_invocation_errors.h"
+#include "extensions/renderer/bindings/api_type_reference_map.h"
+#include "extensions/renderer/bindings/argument_spec.h"
 #include "gin/arguments.h"
 #include "gin/handle.h"
 #include "gin/public/gin_embedders.h"
@@ -443,6 +448,40 @@ TEST_F(APIBindingJSUtilUnittest,
                             args, kInvalidatedError);
   RunFunctionAndExpectError(create_named_event, context, std::size(args), args,
                             kInvalidatedError);
+}
+
+// Tests that re-entrantly registering a colliding spec name during
+// ValidateType crashes on a CHECK instead of freeing the active ArgumentSpec.
+// Here the test registers "alpha.Rule" in the shared APITypeReferenceMap;
+// while validateType('alpha.Rule', obj) is reading obj.prop1, the getter calls
+// createCustomDeclarativeEvent('alpha', ...), whose DeclarativeEvent
+// constructor tries to register "alpha.Rule" again in the same map.
+TEST_F(APIBindingJSUtilUnittest, ValidateTypeReentrantDeclarativeEventCrashes) {
+  v8::HandleScope handle_scope(isolate());
+  v8::Local<v8::Context> context = MainContext();
+
+  auto rule_spec = std::make_unique<ArgumentSpec>(ArgumentType::OBJECT);
+  ArgumentSpec::PropertiesMap properties;
+  properties["prop1"] = std::make_unique<ArgumentSpec>(ArgumentType::STRING);
+  rule_spec->set_properties(std::move(properties));
+  bindings_system()->type_reference_map()->AddSpec("alpha.Rule",
+                                                   std::move(rule_spec));
+
+  v8::Local<v8::Object> v8_util = CreateUtil();
+  v8::Local<v8::Function> v8_function = FunctionFromString(context,
+                                                           R"((function(util) {
+           const obj = {
+             get prop1() {
+               util.createCustomDeclarativeEvent('alpha', [], [], 0);
+               return 123;
+             }
+           };
+           util.validateType('alpha.Rule', obj);
+         }))");
+  v8::Local<v8::Value> args[] = {v8_util};
+  EXPECT_CHECK_DEATH_WITH(
+      RunFunction(v8_function, context, std::size(args), args),
+      "Cannot re-register spec for: alpha.Rule");
 }
 
 }  // namespace extensions
