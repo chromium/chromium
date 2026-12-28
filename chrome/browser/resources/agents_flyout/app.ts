@@ -14,6 +14,7 @@ import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {browserProxyFactory, ConversationStatus} from './agents_flyout.mojom-webui.js';
+import type {Agent} from './agents_flyout.mojom-webui.js';
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
 import {getFlyoutConversations} from './conversation_utils.js';
@@ -43,8 +44,12 @@ export class AgentsFlyoutAppElement extends CrLitElement {
   private accessor hasLoaded_: boolean = false;
 
   private eventTracker_: EventTracker = new EventTracker();
+  private onAgentsChangedListenerId_: number|null = null;
   // Incremented for each fetch so that a superseded fetch is ignored.
   private fetchRequestId_: number = 0;
+  // Incremented for each pushed update, so that a fetch reply that may be older
+  // than the latest update does not replace it.
+  private agentsChangedCount_: number = 0;
 
   constructor() {
     super();
@@ -62,21 +67,47 @@ export class AgentsFlyoutAppElement extends CrLitElement {
         this.fetchConversations_();
       }
     });
+    // Keep the list up to date while the flyout is open.
+    this.onAgentsChangedListenerId_ =
+        browserProxyFactory.getInstance()
+            .callbackRouter.onAgentsChanged.addListener(
+                (agents: Agent[]) => this.onAgentsChanged_(agents));
     this.fetchConversations_();
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.eventTracker_.removeAll();
+    assert(this.onAgentsChangedListenerId_ !== null);
+    browserProxyFactory.getInstance().callbackRouter.removeListener(
+        this.onAgentsChangedListenerId_);
+    this.onAgentsChangedListenerId_ = null;
   }
 
   private async fetchConversations_() {
     const requestId = ++this.fetchRequestId_;
+    const agentsChangedCount = this.agentsChangedCount_;
     const handler = browserProxyFactory.getInstance().handler;
     const {agents} = await handler.getAgents();
     if (requestId !== this.fetchRequestId_ || !this.isConnected) {
       return;
     }
+    if (agentsChangedCount === this.agentsChangedCount_) {
+      this.setAgents_(agents);
+    }
+    await this.updateComplete;
+    if (requestId !== this.fetchRequestId_ || !this.isConnected) {
+      return;
+    }
+    handler.showUI();
+  }
+
+  private onAgentsChanged_(agents: Agent[]) {
+    ++this.agentsChangedCount_;
+    this.setAgents_(agents);
+  }
+
+  private setAgents_(agents: Agent[]) {
     // The embedder selects an agent with the `extension_id` query parameter.
     // Without it, the flyout shows the conversations of all agents.
     const extensionId =
@@ -86,11 +117,6 @@ export class AgentsFlyoutAppElement extends CrLitElement {
             agents :
             agents.filter(agent => agent.extensionId === extensionId));
     this.hasLoaded_ = true;
-    await this.updateComplete;
-    if (requestId !== this.fetchRequestId_ || !this.isConnected) {
-      return;
-    }
-    handler.showUI();
   }
 
   protected shouldShowEmptyState_(): boolean {

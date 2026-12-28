@@ -55,31 +55,43 @@ agents_flyout::mojom::AgentPtr ToMojo(const agents::Agent& agent) {
   return mojo_agent;
 }
 
+// Returns all agents of `profile`'s AgentService, if any.
+std::vector<agents_flyout::mojom::AgentPtr> GetMojoAgents(Profile& profile) {
+  std::vector<agents_flyout::mojom::AgentPtr> agents;
+  if (agents::AgentService* agent_service =
+          agents::AgentServiceFactory::GetForProfile(&profile)) {
+    for (const agents::Agent& agent : agent_service->agents()) {
+      agents.push_back(ToMojo(agent));
+    }
+  }
+  return agents;
+}
+
 }  // namespace
 
 AgentsFlyoutPageHandler::AgentsFlyoutPageHandler(
+    mojo::PendingRemote<agents_flyout::mojom::Page> page,
     mojo::PendingReceiver<agents_flyout::mojom::PageHandler> receiver,
     Profile& profile,
     base::RepeatingClosure show_ui_callback,
     base::RepeatingClosure close_ui_callback,
     base::RepeatingCallback<std::optional<int>()> get_active_tab_id_callback)
-    : receiver_(this, std::move(receiver)),
+    : page_(std::move(page)),
+      receiver_(this, std::move(receiver)),
       profile_(profile),
       show_ui_callback_(std::move(show_ui_callback)),
       close_ui_callback_(std::move(close_ui_callback)),
-      get_active_tab_id_callback_(std::move(get_active_tab_id_callback)) {}
+      get_active_tab_id_callback_(std::move(get_active_tab_id_callback)) {
+  if (agents::AgentService* agent_service =
+          agents::AgentServiceFactory::GetForProfile(&profile_.get())) {
+    agent_service_observation_.Observe(agent_service);
+  }
+}
 
 AgentsFlyoutPageHandler::~AgentsFlyoutPageHandler() = default;
 
 void AgentsFlyoutPageHandler::GetAgents(GetAgentsCallback callback) {
-  std::vector<agents_flyout::mojom::AgentPtr> agents;
-  if (agents::AgentService* service =
-          agents::AgentServiceFactory::GetForProfile(&profile_.get())) {
-    for (const agents::Agent& agent : service->agents()) {
-      agents.push_back(ToMojo(agent));
-    }
-  }
-  std::move(callback).Run(std::move(agents));
+  std::move(callback).Run(GetMojoAgents(profile_.get()));
 }
 
 void AgentsFlyoutPageHandler::ShowUI() {
@@ -116,13 +128,17 @@ void AgentsFlyoutPageHandler::OpenShortcut(const std::string& extension_id,
        .id = shortcut_id});
 }
 
+void AgentsFlyoutPageHandler::OnAgentsChanged() {
+  page_->OnAgentsChanged(GetMojoAgents(profile_.get()));
+}
+
 void AgentsFlyoutPageHandler::NotifyFlyoutActionAndClose(
     const std::string& extension_id,
     agents::AgentService::FlyoutAction action) {
   // AgentService ignores unknown agents and IDs.
-  if (agents::AgentService* service =
+  if (agents::AgentService* agent_service =
           agents::AgentServiceFactory::GetForProfile(&profile_.get())) {
-    service->NotifyFlyoutAction(extension_id, action);
+    agent_service->NotifyFlyoutAction(extension_id, action);
   }
   close_ui_callback_.Run();
 }

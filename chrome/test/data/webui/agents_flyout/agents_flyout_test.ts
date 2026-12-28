@@ -4,7 +4,7 @@
 
 import 'chrome://agents-flyout/app.js';
 
-import type {Agent, Conversation} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
+import type {Agent, Conversation, PageRemote} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
 import {browserProxyFactory, ConversationStatus} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
 import type {AgentsFlyoutAppElement} from 'chrome://agents-flyout/app.js';
 import {formatConversationTime, getFlyoutConversations} from 'chrome://agents-flyout/conversation_utils.js';
@@ -39,12 +39,15 @@ function createAgent(overrides: Partial<Agent> = {}): Agent {
 suite('AgentsFlyoutApp', function() {
   const originalUrl = window.location.href;
   let handler: TestPageHandler;
+  let page: PageRemote;
   let app: AgentsFlyoutAppElement;
 
   setup(function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     handler = new TestPageHandler();
-    browserProxyFactory.setInstance({handler});
+    const {instance, remote} = browserProxyFactory.createForTest(handler);
+    browserProxyFactory.setInstance(instance);
+    page = remote;
   });
 
   teardown(function() {
@@ -238,6 +241,71 @@ suite('AgentsFlyoutApp', function() {
       }),
     ]);
     assertDeepEquals(['A', 'B'], getTitles());
+  });
+
+  test('UpdatesConversationsWhenAgentsChange', async function() {
+    await createApp(
+        [createAgent({conversations: [createConversation({title: 'Old'})]})]);
+
+    page.onAgentsChanged(
+        [createAgent({conversations: [createConversation({title: 'New'})]})]);
+    await page.$.flushForTesting();
+    await microtasksFinished();
+    assertDeepEquals(['New'], getTitles());
+  });
+
+  test('DoesNotShowUIWhenAgentsChange', async function() {
+    await createApp([createAgent()]);
+    await handler.whenCalled('showUI');
+
+    page.onAgentsChanged([createAgent()]);
+    await page.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals(1, handler.getCallCount('showUI'));
+  });
+
+  test('KeepsChangedAgentsOverOlderFetchReply', async function() {
+    handler.setAgents(
+        [createAgent({conversations: [createConversation({title: 'Old'})]})]);
+    handler.deferGetAgents();
+    app = document.createElement('agents-flyout-app');
+    document.body.appendChild(app);
+    await handler.whenCalled('getAgents');
+
+    page.onAgentsChanged(
+        [createAgent({conversations: [createConversation({title: 'New'})]})]);
+    await page.$.flushForTesting();
+    handler.resolveGetAgents();
+    await handler.whenCalled('showUI');
+    assertDeepEquals(['New'], getTitles());
+  });
+
+  test('FiltersChangedAgentsBySelectedExtensionId', async function() {
+    setExtensionId('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+    await createApp([]);
+
+    page.onAgentsChanged([
+      createAgent({conversations: [createConversation({title: 'A'})]}),
+      createAgent({
+        extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        conversations: [createConversation({title: 'B'})],
+      }),
+    ]);
+    await page.$.flushForTesting();
+    await microtasksFinished();
+    assertDeepEquals(['B'], getTitles());
+  });
+
+  test('StopsUpdatingConversationsWhenDisconnected', async function() {
+    await createApp(
+        [createAgent({conversations: [createConversation({title: 'Old'})]})]);
+    app.remove();
+
+    page.onAgentsChanged(
+        [createAgent({conversations: [createConversation({title: 'New'})]})]);
+    await page.$.flushForTesting();
+    await microtasksFinished();
+    assertDeepEquals(['Old'], getTitles());
   });
 
   test('HidesSeenFinishedAndFailedConversations', async function() {

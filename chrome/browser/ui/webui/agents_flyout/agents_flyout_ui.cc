@@ -73,9 +73,10 @@ void AgentsFlyoutUI::BindInterface(
 }
 
 void AgentsFlyoutUI::CreatePageHandler(
+    mojo::PendingRemote<agents_flyout::mojom::Page> page,
     mojo::PendingReceiver<agents_flyout::mojom::PageHandler> receiver) {
   page_handler_ = std::make_unique<AgentsFlyoutPageHandler>(
-      std::move(receiver), *Profile::FromWebUI(web_ui()),
+      std::move(page), std::move(receiver), *Profile::FromWebUI(web_ui()),
       base::BindRepeating(&AgentsFlyoutUI::ShowUI, base::Unretained(this)),
       base::BindRepeating(&AgentsFlyoutUI::CloseUI, base::Unretained(this)),
       base::BindRepeating(&AgentsFlyoutUI::GetActiveTabId,

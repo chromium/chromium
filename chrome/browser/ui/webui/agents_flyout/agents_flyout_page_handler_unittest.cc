@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -23,6 +24,8 @@
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/common/extension_id.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -31,6 +34,41 @@
 namespace {
 
 using MojoStatus = agents_flyout::mojom::ConversationStatus;
+
+// Returns a page remote whose receiver is dropped, for tests that don't check
+// what is pushed to the page.
+mojo::PendingRemote<agents_flyout::mojom::Page> CreateUnusedPage() {
+  mojo::PendingRemote<agents_flyout::mojom::Page> page;
+  std::ignore = page.InitWithNewPipeAndPassReceiver();
+  return page;
+}
+
+// Records the agents pushed to the page.
+class FakePage : public agents_flyout::mojom::Page {
+ public:
+  mojo::PendingRemote<agents_flyout::mojom::Page> BindNewPipeAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void FlushForTesting() { receiver_.FlushForTesting(); }
+
+  // agents_flyout::mojom::Page:
+  void OnAgentsChanged(
+      std::vector<agents_flyout::mojom::AgentPtr> agents) override {
+    ++on_agents_changed_count_;
+    last_agents_ = std::move(agents);
+  }
+
+  int on_agents_changed_count() const { return on_agents_changed_count_; }
+  const std::vector<agents_flyout::mojom::AgentPtr>& last_agents() const {
+    return last_agents_;
+  }
+
+ private:
+  mojo::Receiver<agents_flyout::mojom::Page> receiver_{this};
+  int on_agents_changed_count_ = 0;
+  std::vector<agents_flyout::mojom::AgentPtr> last_agents_;
+};
 
 class AgentsFlyoutPageHandlerTest : public testing::Test {
  protected:
@@ -44,8 +82,8 @@ TEST_F(AgentsFlyoutPageHandlerTest, ReturnsNoAgentsWhenFeatureDisabled) {
 
   mojo::Remote<agents_flyout::mojom::PageHandler> remote;
   AgentsFlyoutPageHandler handler(
-      remote.BindNewPipeAndPassReceiver(), profile, base::DoNothing(),
-      base::DoNothing(),
+      CreateUnusedPage(), remote.BindNewPipeAndPassReceiver(), profile,
+      base::DoNothing(), base::DoNothing(),
       base::BindRepeating([] { return std::optional<int>(); }));
 
   base::test::TestFuture<std::vector<agents_flyout::mojom::AgentPtr>> future;
@@ -80,8 +118,8 @@ TEST_F(AgentsFlyoutPageHandlerTest, ConvertsAgents) {
 
   mojo::Remote<agents_flyout::mojom::PageHandler> remote;
   AgentsFlyoutPageHandler handler(
-      remote.BindNewPipeAndPassReceiver(), profile, base::DoNothing(),
-      base::DoNothing(),
+      CreateUnusedPage(), remote.BindNewPipeAndPassReceiver(), profile,
+      base::DoNothing(), base::DoNothing(),
       base::BindRepeating([] { return std::optional<int>(); }));
 
   base::test::TestFuture<std::vector<agents_flyout::mojom::AgentPtr>> future;
@@ -119,8 +157,8 @@ TEST_F(AgentsFlyoutPageHandlerTest, OmitsInvalidLastActivityTimes) {
 
   mojo::Remote<agents_flyout::mojom::PageHandler> remote;
   AgentsFlyoutPageHandler handler(
-      remote.BindNewPipeAndPassReceiver(), profile, base::DoNothing(),
-      base::DoNothing(),
+      CreateUnusedPage(), remote.BindNewPipeAndPassReceiver(), profile,
+      base::DoNothing(), base::DoNothing(),
       base::BindRepeating([] { return std::optional<int>(); }));
 
   base::test::TestFuture<std::vector<agents_flyout::mojom::AgentPtr>> future;
@@ -149,8 +187,8 @@ TEST_F(AgentsFlyoutPageHandlerTest, ConvertsUnseen) {
 
   mojo::Remote<agents_flyout::mojom::PageHandler> remote;
   AgentsFlyoutPageHandler handler(
-      remote.BindNewPipeAndPassReceiver(), profile, base::DoNothing(),
-      base::DoNothing(),
+      CreateUnusedPage(), remote.BindNewPipeAndPassReceiver(), profile,
+      base::DoNothing(), base::DoNothing(),
       base::BindRepeating([] { return std::optional<int>(); }));
 
   base::test::TestFuture<std::vector<agents_flyout::mojom::AgentPtr>> future;
@@ -178,8 +216,8 @@ TEST_F(AgentsFlyoutPageHandlerTest, ConvertsSeenConversation) {
 
   mojo::Remote<agents_flyout::mojom::PageHandler> remote;
   AgentsFlyoutPageHandler handler(
-      remote.BindNewPipeAndPassReceiver(), profile, base::DoNothing(),
-      base::DoNothing(),
+      CreateUnusedPage(), remote.BindNewPipeAndPassReceiver(), profile,
+      base::DoNothing(), base::DoNothing(),
       base::BindRepeating([] { return std::optional<int>(); }));
 
   base::test::TestFuture<std::vector<agents_flyout::mojom::AgentPtr>> future;
@@ -196,13 +234,69 @@ TEST_F(AgentsFlyoutPageHandlerTest, ShowUIRunsCallback) {
 
   mojo::Remote<agents_flyout::mojom::PageHandler> remote;
   AgentsFlyoutPageHandler handler(
-      remote.BindNewPipeAndPassReceiver(), profile, show_ui.Get(),
-      base::DoNothing(),
+      CreateUnusedPage(), remote.BindNewPipeAndPassReceiver(), profile,
+      show_ui.Get(), base::DoNothing(),
       base::BindRepeating([] { return std::optional<int>(); }));
 
   EXPECT_CALL(show_ui, Run());
   remote->ShowUI();
   remote.FlushForTesting();
+}
+
+class AgentsFlyoutPageHandlerPageTest : public AgentsFlyoutPageHandlerTest {
+ protected:
+  static constexpr char kExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+  AgentsFlyoutPageHandlerPageTest() {
+    feature_list_.InitAndEnableFeature(features::kAgents);
+    profile_ = std::make_unique<TestingProfile>();
+    handler_ = std::make_unique<AgentsFlyoutPageHandler>(
+        page_.BindNewPipeAndPassRemote(), remote_.BindNewPipeAndPassReceiver(),
+        *profile_, base::DoNothing(), base::DoNothing(),
+        base::BindRepeating([] { return std::optional<int>(); }));
+  }
+
+  agents::AgentService* service() {
+    return agents::AgentServiceFactory::GetForProfile(profile_.get());
+  }
+
+  void SetAgent() {
+    std::vector<agents::Agent> agents;
+    agents.emplace_back(kExtensionId);
+    service()->SetAgentsForTesting(std::move(agents));
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  std::unique_ptr<TestingProfile> profile_;
+  FakePage page_;
+  mojo::Remote<agents_flyout::mojom::PageHandler> remote_;
+  std::unique_ptr<AgentsFlyoutPageHandler> handler_;
+};
+
+TEST_F(AgentsFlyoutPageHandlerPageTest, DoesNotPushAgentsBeforeChange) {
+  page_.FlushForTesting();
+  EXPECT_EQ(0, page_.on_agents_changed_count());
+}
+
+TEST_F(AgentsFlyoutPageHandlerPageTest, PushesAgentsWhenAgentsChange) {
+  SetAgent();
+  page_.FlushForTesting();
+  ASSERT_EQ(1u, page_.last_agents().size());
+  EXPECT_EQ(kExtensionId, page_.last_agents()[0]->extension_id);
+}
+
+TEST_F(AgentsFlyoutPageHandlerPageTest, PushesUpdatedConversations) {
+  SetAgent();
+  agents::Agent::Conversation conversation;
+  conversation.id = "conversation-id";
+  conversation.title = u"Title";
+  std::vector<agents::Agent::Conversation> conversations;
+  conversations.push_back(std::move(conversation));
+  ASSERT_TRUE(service()->SetConversations(kExtensionId, conversations));
+  page_.FlushForTesting();
+  ASSERT_EQ(1u, page_.last_agents().size());
+  ASSERT_EQ(1u, page_.last_agents()[0]->conversations.size());
+  EXPECT_EQ("Title", page_.last_agents()[0]->conversations[0]->title);
 }
 
 class TestFlyoutActionObserver : public agents::AgentService::Observer {
@@ -241,8 +335,8 @@ class AgentsFlyoutPageHandlerActionTest : public AgentsFlyoutPageHandlerTest {
     observation_.Observe(service());
 
     handler_ = std::make_unique<AgentsFlyoutPageHandler>(
-        remote_.BindNewPipeAndPassReceiver(), *profile_, base::DoNothing(),
-        close_ui_.Get(),
+        CreateUnusedPage(), remote_.BindNewPipeAndPassReceiver(), *profile_,
+        base::DoNothing(), close_ui_.Get(),
         base::BindRepeating([] { return std::optional<int>(42); }));
   }
 

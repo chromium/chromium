@@ -13,6 +13,7 @@
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 
 class AgentsFlyoutPageHandler;
@@ -48,6 +49,7 @@ class AgentsFlyoutUI : public TopChromeWebUIController,
  private:
   // agents_flyout::mojom::PageHandlerFactory:
   void CreatePageHandler(
+      mojo::PendingRemote<agents_flyout::mojom::Page> page,
       mojo::PendingReceiver<agents_flyout::mojom::PageHandler> receiver)
       override;
 
