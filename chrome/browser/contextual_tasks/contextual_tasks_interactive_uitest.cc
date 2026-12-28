@@ -175,7 +175,6 @@ DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kPrimaryTab);
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kGenericTab);
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kGenericTab2);
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kInnerWebContentsId);
-DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kNewTabId);
 DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kElementExistsEvent);
 DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kElementDoesNotExistEvent);
 using MockContextualTasksEligibilityManager =
@@ -533,31 +532,6 @@ class ContextualTasksInteractiveUiTestBase
         expected_title.c_str());
     change.event = kElementExistsEvent;
     return WaitForStateChange(contents_id, change);
-  }
-
-  auto WaitForInterceptionAndLoad() {
-    return Steps(WaitForWebContentsNavigation(kPrimaryTab),
-                 CheckElement(kPrimaryTab,
-                              [](ui::TrackedElement* el) {
-                                return AsInstrumentedWebContents(el)
-                                           ->web_contents()
-                                           ->GetLastCommittedURL()
-                                           .host() ==
-                                       chrome::kChromeUIContextualTasksHost;
-                              }),
-                 WaitForElementExists(kPrimaryTab, {"contextual-tasks-app"}));
-  }
-
-  auto OpenContextualTasksInCurrentTab(const GURL& interception_url) {
-    return Steps(Do(base::BindLambdaForTesting([this, interception_url]() {
-                   browser()
-                       ->tab_strip_model()
-                       ->GetActiveWebContents()
-                       ->GetController()
-                       .LoadURL(interception_url, content::Referrer(),
-                                ui::PAGE_TRANSITION_TYPED, std::string());
-                 })),
-                 WaitForInterceptionAndLoad());
   }
 
   auto OpenContextualTasksInSidePanel(
@@ -2676,93 +2650,6 @@ class ContextualTasksInteractiveUiTestParameterized
 };
 
 // CUJ covered by this test:
-// 1) Opens Contextual Tasks in a tab.
-// 2) In the Contextual Tasks <webview>, calls window.open() to a URL (not
-// about:blank) with target _blank.
-// 3) Verifies that the call returns a window
-// object.
-// 4) Verifies that the window.open call was successful by verifying the
-// new tab opened.
-// 5) Back in Contextual Tasks, calls window.open with a URL and
-// target _self.
-// 6) Verifies the Contextual Tasks tab navigates to the opened
-// URL.
-IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
-                       WindowOpenCUJ) {
-  // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
-  // logic is cleaned up.
-  const GURL kInterceptionUrl("https://www.google.com/search?udm=50");
-  const GURL kTargetUrl("https://a.google.com/title1.html");
-
-  auto sequence = Steps(
-      InstrumentTab(kPrimaryTab, 0), SelectTab(kTabStripElementId, 0),
-      // 1) Opens Contextual Tasks in a tab.
-      OpenContextualTasksInCurrentTab(kInterceptionUrl),
-      InstrumentInnerWebContents(kInnerWebContentsId, kPrimaryTab, 0),
-
-      WithElement(kInnerWebContentsId, [kTargetUrl](ui::TrackedElement* el) {
-        auto* web_contents = AsInstrumentedWebContents(el)->web_contents();
-        content::TestNavigationObserver nav_observer(kTargetUrl);
-        nav_observer.StartWatchingNewWebContents();
-
-        // 2) In the Contextual Tasks <webview>, calls window.open() to a
-        // URL (not about:blank) with target _blank. 3) Verifies that the
-        // call returns a window object.
-        bool returns_window =
-            content::EvalJs(
-                web_contents,
-                base::StringPrintf("window.open('%s', '_blank') !== null",
-                                   kTargetUrl.spec().c_str()))
-                .ExtractBool();
-        EXPECT_TRUE(returns_window);
-
-        // 4) Verifies that the window.open call was successful by verifying
-        // the new tab opened.
-        nav_observer.Wait();
-      }));
-
-  if (GetAimTriggeredThreadLinksParam()) {
-    // When flag is enabled, the source tab stays open.
-    // Instrument the new tab at index 1.
-    sequence = Steps(
-        std::move(sequence), InstrumentTab(kNewTabId, 1),
-        SelectTab(kTabStripElementId, 0), WaitForShow(kInnerWebContentsId),
-        // 5) Back in Contextual Tasks, calls window.open with a URL and target
-        // _self.
-        Do(base::BindLambdaForTesting([this, kTargetUrl]() {
-          auto* web_contents =
-              browser()->tab_strip_model()->GetActiveWebContents();
-          auto inner_contents = web_contents->GetInnerWebContents();
-          ASSERT_FALSE(inner_contents.empty());
-          auto* guest_contents = inner_contents[0];
-
-          content::ExecuteScriptAsync(
-              guest_contents, base::StringPrintf("window.open('%s', '_self')",
-                                                 kTargetUrl.spec().c_str()));
-        })),
-        // 6) Verifies the Contextual Tasks tab navigates to the opened URL.
-        WaitForWebContentsNavigation(kPrimaryTab, kTargetUrl));
-  } else {
-    // When flag is disabled, the source tab closes and the new tab becomes
-    // index 0.
-    sequence = Steps(
-        std::move(sequence), InstrumentTab(kNewTabId, 0),
-
-        // Verifies the new tab opened and is at the target URL.
-        CheckElement(kNewTabId,
-                     base::BindOnce(
-                         [](const GURL& expected_url, ui::TrackedElement* el) {
-                           return AsInstrumentedWebContents(el)
-                                      ->web_contents()
-                                      ->GetLastCommittedURL() == expected_url;
-                         },
-                         kTargetUrl)));
-  }
-
-  RunTestSequence(std::move(sequence));
-}
-
-// CUJ covered by this test:
 // 1) Opens Contextual Tasks in the side panel.
 // 2) In the Contextual Tasks <webview>, calls window.open() to a URL (not
 // about:blank) with target _blank.
@@ -2802,45 +2689,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
         // new tab opened.
         nav_observer.Wait();
       }));
-}
-
-// CUJ covered by this test:
-// 1) Opens Contextual Tasks in a tab.
-// 2) Back in Contextual Tasks, calls window.open with a URL and target _self.
-// 3) Verifies the Contextual Tasks tab navigates to the opened URL.
-IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
-                       WindowOpenSelf) {
-  // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
-  // logic is cleaned up.
-  if (!GetAimTriggeredThreadLinksParam()) {
-    GTEST_SKIP() << "WindowOpenSelf target=_self tab navigation requires "
-                    "kAimTriggeredThreadLinks";
-  }
-  const GURL kInterceptionUrl("https://www.google.com/search?udm=50");
-  const GURL kTargetUrl("https://a.google.com/title1.html");
-
-  RunTestSequence(
-      InstrumentTab(kPrimaryTab, 0), SelectTab(kTabStripElementId, 0),
-      // 1) Opens Contextual Tasks in a tab.
-      OpenContextualTasksInCurrentTab(kInterceptionUrl),
-      InstrumentInnerWebContents(kInnerWebContentsId, kPrimaryTab, 0),
-
-      // 2) Back in Contextual Tasks, calls window.open with a URL and target
-      // _self.
-      Do(base::BindLambdaForTesting([this, kTargetUrl]() {
-        auto* web_contents =
-            browser()->tab_strip_model()->GetActiveWebContents();
-        auto inner_contents = web_contents->GetInnerWebContents();
-        ASSERT_FALSE(inner_contents.empty());
-        auto* guest_contents = inner_contents[0];
-
-        content::ExecuteScriptAsync(
-            guest_contents, base::StringPrintf("window.open('%s', '_self')",
-                                               kTargetUrl.spec().c_str()));
-      })),
-
-      // 3) Verifies the Contextual Tasks tab navigates to the opened URL.
-      WaitForWebContentsNavigation(kPrimaryTab, kTargetUrl));
 }
 
 // CUJ covered by this test:

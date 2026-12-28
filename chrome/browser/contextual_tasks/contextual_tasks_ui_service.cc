@@ -372,7 +372,7 @@ void LoadUrlInSidePanel(content::WebContents* web_contents, const GURL& url) {
 }
 
 // Returns true if `web_contents` corresponds to an active tab that is attached
-// as context in the current contextual search session.
+// as submitted context in the current contextual search session.
 bool IsActiveTabInContext(content::WebContents* web_contents) {
   if (!contextual_tasks::IsContextualTasksUIEnabled() || !web_contents) {
     return false;
@@ -389,20 +389,7 @@ bool IsActiveTabInContext(content::WebContents* web_contents) {
     return false;
   }
 
-  auto* session_handle = helper->session_handle();
-  for (const auto& file : session_handle->GetSubmittedContextFileInfos()) {
-    if (file.tab_session_id.has_value() &&
-        file.tab_session_id.value() == current_tab_id) {
-      return true;
-    }
-  }
-  for (const auto& file : session_handle->GetUploadedContextFileInfos()) {
-    if (file.tab_session_id.has_value() &&
-        file.tab_session_id.value() == current_tab_id) {
-      return true;
-    }
-  }
-  return false;
+  return helper->session_handle()->IsTabInContext(current_tab_id);
 }
 
 // Returns true if the navigation was initiated by the browser or by a renderer
@@ -549,39 +536,38 @@ void ContextualTasksUiService::RemoveObserver(Observer* observer) {
 // will be cleaned up (see comment there).
 void ContextualTasksUiService::OnNavigationToAiPageIntercepted(
     const GURL& url,
-    base::WeakPtr<tabs::TabInterface> source_tab,
-    bool is_to_new_tab,
-    ui::PageTransition transition) {
+    base::WeakPtr<tabs::TabInterface> source_tab) {
   OMNIBOX_LOG("nav_trace") << "ContextualTasks navigation trace: "
                               "OnNavigationToAiPageIntercepted called for URL: "
                            << url;
   CHECK(contextual_tasks_service_);
+
+  if (!source_tab || !source_tab->GetContents()) {
+    return;
+  }
+
+  // Get the session handle from the source web contents to propagate context
+  // from the source WebUI. Only proceed when the source tab is in submitted
+  // context so the navigation opens in the side panel.
+  auto* source_helper = ContextualSearchWebContentsHelper::FromWebContents(
+      source_tab->GetContents());
+  if (!source_helper || !source_helper->session_handle() ||
+      !IsActiveTabInContext(source_tab->GetContents())) {
+    return;
+  }
 
   // Starts the access token fetch now so it happens in parallel to the WebUI
   // initializing. `StartAccessTokenFetch()` is responsible for skipping the
   // fetch if the user is signed out.
   StartAccessTokenFetch(OAuthFetchTrigger::kAimNavigationInterception);
 
-  // Get the session handle from the source web contents, if provided, to
-  // propagate context from the source WebUI.
   std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
-      session_handle;
-  std::unique_ptr<contextual_search::InputStateModel> input_state_model;
-  std::vector<int32_t> selected_tab_ids;
+      session_handle = source_helper->TakeSessionHandle();
   contextual_search::ContextualSearchSource source =
-      contextual_search::ContextualSearchSource::kUnknown;
-  if (source_tab) {
-    auto* helper = ContextualSearchWebContentsHelper::FromWebContents(
-        source_tab->GetContents());
-    if (helper) {
-      if (helper->session_handle()) {
-        session_handle = helper->TakeSessionHandle();
-        source = session_handle->GetMetricsRecorder()->source();
-      }
-      input_state_model = helper->TakeInputStateModel();
-      selected_tab_ids = helper->GetSelectedTabIds();
-    }
-  }
+      session_handle->GetMetricsRecorder()->source();
+  std::unique_ptr<contextual_search::InputStateModel> input_state_model =
+      source_helper->TakeInputStateModel();
+  std::vector<int32_t> selected_tab_ids = source_helper->GetSelectedTabIds();
   base::UmaHistogramEnumeration(
       "ContextualTasks.AiPage.NavigationInterceptionSource",
       ConvertContextualSearchSourceToEntrypointSource(source));
@@ -590,36 +576,15 @@ void ContextualTasksUiService::OnNavigationToAiPageIntercepted(
   ContextualTask task = contextual_tasks_service_->CreateTaskFromUrl(url);
   const base::Uuid& task_id = task.GetTaskId();
 
-  // Configure AskG specific entry point if enabled.
-  if (base::FeatureList::IsEnabled(omnibox::kWebUIOmniboxAskGAboutThisPage)) {
-    bool has_attached_tab = false;
-    if (session_handle) {
-      auto submitted_files = session_handle->GetSubmittedContextFileInfos();
-      for (const auto& file : submitted_files) {
-        if (file.tab_session_id.has_value()) {
-          has_attached_tab = true;
-          break;
-        }
-      }
-      if (!has_attached_tab) {
-        auto uploaded_files = session_handle->GetUploadedContextFileInfos();
-        for (const auto& file : uploaded_files) {
-          if (file.tab_session_id.has_value()) {
-            has_attached_tab = true;
-            break;
-          }
-        }
-      }
-    }
-
-    if (has_attached_tab &&
-        (source == contextual_search::ContextualSearchSource::kOmnibox ||
-         source ==
-             contextual_search::ContextualSearchSource::kOmniboxEverywhere)) {
-      SetInitialEntryPointForTask(
-          task_id, omnibox::ChromeAimEntryPoint::
-                       DESKTOP_CHROME_COBROWSE_OMNIBOX_TAB_SEARCH);
-    }
+  // Configure the AskG entry point for omnibox sources; `IsActiveTabInContext`
+  // guarantees the source tab is attached as submitted context.
+  if (base::FeatureList::IsEnabled(omnibox::kWebUIOmniboxAskGAboutThisPage) &&
+      (source == contextual_search::ContextualSearchSource::kOmnibox ||
+       source ==
+           contextual_search::ContextualSearchSource::kOmniboxEverywhere)) {
+    SetInitialEntryPointForTask(task_id,
+                                omnibox::ChromeAimEntryPoint::
+                                    DESKTOP_CHROME_COBROWSE_OMNIBOX_TAB_SEARCH);
   }
 
   // Map the task ID to the intercepted url. This is done so the UI knows which
@@ -628,81 +593,31 @@ void ContextualTasksUiService::OnNavigationToAiPageIntercepted(
 
   // Associate all submitted context tabs present in the session handle with
   // the new task.
-  if (session_handle) {
-    AssociateSessionTabsToTask(session_handle.get(), task_id);
-  }
+  AssociateSessionTabsToTask(session_handle.get(), task_id);
 
-  GURL ui_url = GetContextualTaskUrlForTask(task_id);
-  // If the CS param is in the URL, add it to the webui, so the
-  // chrome_content_browser_client.cc code can properly setup the renderer dark
-  // mode preference. This prevents UI flicker.
-  std::optional<bool> is_dark_mode = contextual_tasks::GetDarkModeFromUrl(url);
-  if (is_dark_mode.has_value()) {
-    ui_url = net::AppendOrReplaceQueryParameter(
-        ui_url, "cs", is_dark_mode.value() ? "1" : "0");
-  }
-
+  OMNIBOX_LOG("nav_trace")
+      << "ContextualTasks navigation trace: "
+         "OnNavigationToAiPageIntercepted opening in side panel";
+  AssociateWebContentsToTask(source_tab->GetContents(), task_id);
   content::WebContents* contextual_task_web_contents = nullptr;
-  // If the current tab is included in the context list, this navigation should
-  // open in the side panel.
-  // TODO(crbug.com/462773224): Add test that navigation with current tab in
-  // context leads to side panel.
-  if (session_handle && source_tab &&
-      session_handle->IsTabInContext(
-          SessionTabHelper::IdForTab(source_tab->GetContents()))) {
-    OMNIBOX_LOG("nav_trace")
-        << "ContextualTasks navigation trace: "
-           "OnNavigationToAiPageIntercepted opening in side panel";
-    AssociateWebContentsToTask(source_tab->GetContents(), task_id);
-    BrowserWindowInterface* window =
-        webui::GetBrowserWindowInterface(source_tab->GetContents());
-    if (window) {
-      // The controller may be missing if the tab was reparented to a window
-      // without one between HandleNavigationImpl() and this task.
-      if (auto* controller = ContextualTasksPanelController::From(window)) {
-        controller->Show();
-        contextual_task_web_contents = controller->GetActiveWebContents();
-      }
-    }
-  } else {
-    base::RecordAction(
-        base::UserMetricsAction("ContextualTasks.AimFullTab.Shown"));
-    if (!is_to_new_tab && source_tab) {
-      OMNIBOX_LOG("nav_trace")
-          << "ContextualTasks navigation trace: "
-             "OnNavigationToAiPageIntercepted loading in source tab";
-      content::NavigationController::LoadURLParams load_params(ui_url);
-      // Keep the transition of a new navigation so ActorNavigationThrottle
-      // can confirm user UI navigations. Reloads and history navigations keep
-      // the default.
-      if (ui::PageTransitionIsNewNavigation(transition)) {
-        load_params.transition_type = transition;
-      }
-      source_tab->GetContents()->GetController().LoadURLWithParams(load_params);
-      contextual_task_web_contents = source_tab->GetContents();
-    } else {
-      OMNIBOX_LOG("nav_trace")
-          << "ContextualTasks navigation trace: "
-             "OnNavigationToAiPageIntercepted opening in new tab";
-      NavigateParams params(profile_, ui_url,
-                            ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
-      params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
-
-      Navigate(&params);
-      contextual_task_web_contents = params.navigated_or_inserted_contents;
+  BrowserWindowInterface* window =
+      webui::GetBrowserWindowInterface(source_tab->GetContents());
+  if (window) {
+    // The controller may be missing if the tab was reparented to a window
+    // without one between HandleNavigationImpl() and this task.
+    if (auto* controller = ContextualTasksPanelController::From(window)) {
+      controller->Show();
+      contextual_task_web_contents = controller->GetActiveWebContents();
     }
   }
-  // Associate the web contents with the task and set the session handle if
-  // provided.
+
+  // Associate the web contents with the task and transfer the session handle.
   if (contextual_task_web_contents) {
-    if (session_handle) {
-      auto* helper =
-          ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
-              contextual_task_web_contents);
-      helper->SetTaskSession(task_id, std::move(session_handle),
-                             std::move(input_state_model),
-                             std::move(selected_tab_ids));
-    }
+    auto* helper = ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
+        contextual_task_web_contents);
+    helper->SetTaskSession(task_id, std::move(session_handle),
+                           std::move(input_state_model),
+                           std::move(selected_tab_ids));
     AssociateWebContentsToTask(contextual_task_web_contents, task_id);
   }
 }
@@ -3352,22 +3267,21 @@ bool ContextualTasksUiService::HandleNavigationImpl(
     }
   }
 
-  // Navigations to the AI URL in the topmost frame should always be
-  // intercepted.
+  // Intercept navigations to the AI URL when the active tab is in submitted
+  // context and the window can host the side panel.
   if (is_nav_to_ai) {
-    if ((!aim_eligibility_service_ ||
-         !aim_eligibility_service_->IsCobrowseEligible()) &&
-        !IsActiveTabInContext(source_contents)) {
+    if (!IsActiveTabInContext(source_contents)) {
       OMNIBOX_LOG("nav_trace")
           << "ContextualTasks navigation trace: HandleNavigationImpl "
-             "returning false, nav to AI but not cobrowse eligible";
+             "returning false, nav to AI without active tab in context";
       return false;
     }
 
+    // `IsActiveTabInContext` only holds for real tabs in production, so `tab`
+    // is non-null in production while unit tests may supply a bare WebContents.
     // If the window has no panel controller, or there is no window, do not
     // intercept, since the side panel cannot be opened.
-    if (IsActiveTabInContext(source_contents) &&
-        (!browser || !ContextualTasksPanelController::From(browser))) {
+    if (!browser || !ContextualTasksPanelController::From(browser)) {
       OMNIBOX_LOG("nav_trace")
           << "ContextualTasks navigation trace: HandleNavigationImpl "
              "returning false, no panel controller for window";
@@ -3384,8 +3298,7 @@ bool ContextualTasksUiService::HandleNavigationImpl(
         base::BindOnce(
             &ContextualTasksUiService::OnNavigationToAiPageIntercepted,
             weak_ptr_factory_.GetWeakPtr(), url_params.url,
-            tab ? tab->GetWeakPtr() : nullptr, is_to_new_tab,
-            url_params.transition));
+            tab ? tab->GetWeakPtr() : nullptr));
     return true;
   }
 

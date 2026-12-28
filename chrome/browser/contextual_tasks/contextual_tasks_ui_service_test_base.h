@@ -106,10 +106,7 @@ class MockUiServiceForUrlIntercept : public ContextualTasksUiService {
               (override));
   MOCK_METHOD(void,
               OnNavigationToAiPageIntercepted,
-              (const GURL& url,
-               base::WeakPtr<tabs::TabInterface> tab,
-               bool is_to_new_tab,
-               ui::PageTransition transition),
+              (const GURL& url, base::WeakPtr<tabs::TabInterface> tab),
               (override));
   MOCK_METHOD(void,
               OnThreadLinkClicked,
