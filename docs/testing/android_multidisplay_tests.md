@@ -193,6 +193,10 @@ The rule also works around these WM Shell problems:
 * If the default display has desks but none is active, activities start
   fullscreen there and can't be moved to another display. Setup activates a
   desk, and the rule leaves it active when its scope ends.
+* A race can destroy a new display's desk but leave its id behind, and moving a
+  window to that display then crashes SystemUI (b/524658065, b/583620455).
+  `addDisplay` checks for this, and replaces the display with a new one that has
+  another id.
 
 ### Desks left by a removed display
 

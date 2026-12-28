@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.multidisplay;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
@@ -100,7 +101,9 @@ public class SimulatedDisplayRuleScopeTest {
 
     private static final String GET_ACTIVE_DESK_COMMAND = "wm shell desktopmode getActiveDeskId 0";
     private static final String GET_DESKS_COMMAND = "wm shell desktopmode getDeskIds 0";
+    private static final String GET_DESKS_COMMAND_PREFIX = "wm shell desktopmode getDeskIds ";
     private static final String ACTIVATE_DESK_COMMAND_PREFIX = "wm shell desktopmode activateDesk ";
+    private static final String DUMP_COMMAND = "dumpsys activity service SystemUIService WMShell";
 
     /** Output of WM Shell on an image without the desk commands. */
     private static final String INVALID_DESK_COMMAND_OUTPUT = "Invalid command: getDeskIds";
@@ -399,6 +402,54 @@ public class SimulatedDisplayRuleScopeTest {
         assertTrue(
                 "Activated desk " + activated + ", but the desks were " + baselineDesks,
                 baselineDesks.contains(Integer.parseInt(activated.get(0))));
+    }
+
+    @Test
+    @MediumTest
+    public void testGhostDeskDuringAddDisplayRecoversByRecreatingDisplay() throws Throwable {
+        AtomicReference<String> firstDisplayId = new AtomicReference<>();
+        List<String> ghostDesks = new ArrayList<>();
+        // Hides the root tasks of the first new display's desks from the dump.
+        SimulatedDisplayRule rule =
+                SimulatedDisplayRule.createForTesting(
+                        command -> {
+                            String output = shell(command);
+                            if (command.startsWith(GET_DESKS_COMMAND_PREFIX)
+                                    && !command.equals(GET_DESKS_COMMAND)
+                                    && !output.isEmpty()
+                                    && firstDisplayId.get() == null) {
+                                firstDisplayId.set(
+                                        command.substring(GET_DESKS_COMMAND_PREFIX.length()));
+                                ghostDesks.addAll(List.of(output.split("[,\\s]+")));
+                            }
+                            if (command.equals(DUMP_COMMAND)) {
+                                for (String id : ghostDesks) {
+                                    output = output.replace("#" + id + " visible=", "#0 visible=");
+                                }
+                            }
+                            return output;
+                        });
+        AtomicBoolean bodyRan = new AtomicBoolean();
+
+        apply(
+                rule,
+                METHOD_SCOPE,
+                () -> {
+                    SimulatedDisplay display = rule.addDisplay(DisplaySpec.FHD_LANDSCAPE_160);
+
+                    assertNotNull("A new display should list a desk", firstDisplayId.get());
+                    assertNotEquals(
+                            "The display with the ghost desk should be replaced",
+                            Integer.parseInt(firstDisplayId.get()),
+                            display.getDisplayId());
+                    assertEquals(List.of(display), rule.getDisplays());
+                    assertEquals(1, getOverlayDisplays().size());
+                    assertEquals(
+                            display.getDisplayId(), getOverlayDisplays().get(0).getDisplayId());
+                    bodyRan.set(true);
+                });
+
+        assertTrue("The body should run", bodyRan.get());
     }
 
     private static void apply(SimulatedDisplayRule rule, Description scope, ThrowingRunnable body)

@@ -6,16 +6,27 @@ package org.chromium.ui.test.util.multidisplay;
 
 import android.view.Display;
 
+import androidx.annotation.IntDef;
+
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Reads and changes the state of WM Shell, the part of SystemUI that manages desks, through shell
@@ -38,14 +49,71 @@ final class WmShellWrapper {
 
     private static final String DESK_COMMAND = "wm shell desktopmode ";
 
+    static final String DUMP_COMMAND = "dumpsys activity service SystemUIService WMShell";
+
     /**
      * Unscaled time for the default display to list a desk. After SystemUI restarts, WM Shell
      * answers commands before it has restored the desks.
      */
     private static final long DESK_SETTLE_TIMEOUT_MS = 5000;
 
+    private static final Pattern DISPLAY_ID_PATTERN = Pattern.compile("\\bdisplayId=(\\d+)");
+
+    /** The first line of a desk in WM Shell's dump. */
+    private static final Pattern DESK_ROOT_PATTERN = Pattern.compile("#(\\d+) visible=.*");
+
     /** The most characters of an unreadable desk command's output quoted in the failure. */
     private static final int MAX_QUOTED_OUTPUT_LENGTH = 200;
+
+    /** A desk's root task, from WM Shell's dump. */
+    static final class DeskRoot {
+        int mDisplayId = Display.INVALID_DISPLAY;
+        boolean mHasMinimizationRoot;
+
+        @Override
+        public String toString() {
+            return "{display=" + mDisplayId + ", minimizationRoot=" + mHasMinimizationRoot + "}";
+        }
+    }
+
+    /** The RootTaskDesksOrganizer section of WM Shell's dump. */
+    static final class DeskRootsDump {
+        /** Displays that WM Shell has asked for a desk root on, and not got it yet. */
+        final Set<Integer> mPendingDisplayIds = new TreeSet<>();
+
+        /** Desk roots by desk id. */
+        final Map<Integer, DeskRoot> mRoots = new LinkedHashMap<>();
+
+        @Override
+        public String toString() {
+            return "{roots=" + mRoots + ", pendingDisplays=" + mPendingDisplayIds + "}";
+        }
+    }
+
+    /** What WM Shell's records say about the desks on a new display. */
+    @IntDef({
+        DeskHealth.SHELL_DOWN,
+        DeskHealth.UNREADABLE,
+        DeskHealth.GHOST,
+        DeskHealth.WARMING,
+        DeskHealth.READY
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @interface DeskHealth {
+        /** WM Shell is not up, so there are no records. */
+        int SHELL_DOWN = 0;
+
+        /** WM Shell is up, but the dump has no readable section on desks. */
+        int UNREADABLE = 1;
+
+        /** A desk is listed but its root task is gone, so moving a window to it crashes. */
+        int GHOST = 2;
+
+        /** Desks are still being set up. */
+        int WARMING = 3;
+
+        int READY = 4;
+    }
 
     /** Runs a command and returns its output. */
     private final Function<String, String> mShell;
@@ -137,6 +205,11 @@ final class WmShellWrapper {
         return mShell.apply(DESK_COMMAND + "removeDesk " + deskId).trim();
     }
 
+    /** Reads WM Shell's records of desks once. See {@link #parseDeskRoots}. */
+    @Nullable DeskRootsDump readDeskRoots() {
+        return parseDeskRoots(mShell.apply(DUMP_COMMAND));
+    }
+
     /** Parses the output of getDeskIds: ids separated by commas or whitespace, or nothing. */
     static Set<Integer> parseDeskIds(String command, String output) {
         Set<Integer> ids = new TreeSet<>();
@@ -157,6 +230,100 @@ final class WmShellWrapper {
         } catch (NumberFormatException e) {
             throw new AssertionError(unreadableDesksMessage(command, output), e);
         }
+    }
+
+    /** Compares the desks WM Shell lists on a new display with the root tasks in its dump. */
+    static @DeskHealth int checkDesks(
+            int displayId, Set<Integer> deskIds, @Nullable DeskRootsDump dump) {
+        if (dump == null) return DeskHealth.UNREADABLE;
+        boolean allMinimizationRootsExist = true;
+        for (int deskId : deskIds) {
+            DeskRoot root = dump.mRoots.get(deskId);
+            if (root == null || root.mDisplayId != displayId) return DeskHealth.GHOST;
+            allMinimizationRootsExist &= root.mHasMinimizationRoot;
+        }
+        if (deskIds.isEmpty()
+                || dump.mPendingDisplayIds.contains(displayId)
+                || !allMinimizationRootsExist) {
+            return DeskHealth.WARMING;
+        }
+        return DeskHealth.READY;
+    }
+
+    /**
+     * Parses the RootTaskDesksOrganizer section of WM Shell's dump. Returns null if the section is
+     * missing, as it is while SystemUI restarts, or is not in the format expected.
+     */
+    static @Nullable DeskRootsDump parseDeskRoots(String dump) {
+        List<String> section = findDumpSection(dump, "RootTaskDesksOrganizer");
+        if (section == null) return null;
+        DeskRootsDump result = new DeskRootsDump();
+        boolean inDeskRoots = false;
+        DeskRoot root = null;
+        for (String line : section) {
+            if (!inDeskRoots) {
+                if (line.startsWith("createDeskRootRequests=")) {
+                    Matcher matcher = DISPLAY_ID_PATTERN.matcher(line);
+                    while (matcher.find()) {
+                        result.mPendingDisplayIds.add(Integer.parseInt(matcher.group(1)));
+                    }
+                }
+                inDeskRoots = line.equals("Desk Roots:");
+                continue;
+            }
+            Matcher deskMatcher = DESK_ROOT_PATTERN.matcher(line);
+            if (deskMatcher.matches()) {
+                root = new DeskRoot();
+                result.mRoots.put(Integer.parseInt(deskMatcher.group(1)), root);
+                continue;
+            }
+            if (root == null) continue;
+            Matcher displayMatcher = DISPLAY_ID_PATTERN.matcher(line);
+            if (displayMatcher.matches()) {
+                root.mDisplayId = Integer.parseInt(displayMatcher.group(1));
+            } else if (line.equals("minimization root:")) {
+                root.mHasMinimizationRoot = true;
+            } else if (line.equals("rootId=null")) {
+                // How some versions print a missing minimization root.
+                root.mHasMinimizationRoot = false;
+            }
+        }
+        if (!inDeskRoots) return null;
+        for (DeskRoot parsed : result.mRoots.values()) {
+            // Without its display, every desk would look like a ghost.
+            if (parsed.mDisplayId == Display.INVALID_DISPLAY) return null;
+        }
+        return result;
+    }
+
+    /**
+     * Returns the lines of the first section of {@code dump} with the given header, trimmed, or
+     * null if there is none.
+     *
+     * <p>WM Shell prints a blank line after every section. Indentation can't be used to find the
+     * end: the OS indents the whole dump by 4 spaces, but leaves that out on a line if one of its
+     * reads happened to end just before that line's preceding newline (see TransferPipe).
+     *
+     * <p>WM Shell's dump repeats some sections once per desk, and can be megabytes long, so this
+     * reads no further than the end of the first one.
+     */
+    private static @Nullable List<String> findDumpSection(String dump, String header) {
+        List<String> section = null;
+        int start = 0;
+        while (start < dump.length()) {
+            int end = dump.indexOf('\n', start);
+            if (end == -1) end = dump.length();
+            String line = dump.substring(start, end).trim();
+            start = end + 1;
+            if (section == null) {
+                if (line.equals(header)) section = new ArrayList<>();
+            } else if (line.isEmpty()) {
+                break;
+            } else {
+                section.add(line);
+            }
+        }
+        return section;
     }
 
     private static String unreadableDesksMessage(String command, String output) {

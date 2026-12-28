@@ -28,6 +28,8 @@ import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.ui.test.util.UiRestriction;
+import org.chromium.ui.test.util.multidisplay.WmShellWrapper.DeskHealth;
+import org.chromium.ui.test.util.multidisplay.WmShellWrapper.DeskRootsDump;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -44,6 +46,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 /**
@@ -125,6 +128,12 @@ public class SimulatedDisplayRule implements TestRule {
     /** Unscaled time to wait for the OS to show a home screen on a new display. */
     private static final long HOME_SCREEN_TIMEOUT_MS = 5000;
 
+    /** Unscaled time for WM Shell to set up a desk on a new display. */
+    private static final long DESK_READY_TIMEOUT_MS = 5000;
+
+    /** How often addDisplay() creates the display before it gives up on getting a usable desk. */
+    private static final int MAX_ADD_DISPLAY_ATTEMPTS = 3;
+
     /** Makes unique ids distinct within a process. */
     private static final AtomicInteger sNextUniqueIdIndex = new AtomicInteger();
 
@@ -184,8 +193,9 @@ public class SimulatedDisplayRule implements TestRule {
     }
 
     /**
-     * As the public constructor, with the shell that runs desk commands replaced. Other commands
-     * are not affected. For the framework's own tests only.
+     * As the public constructor, with the shell that runs desk commands ({@code wm shell
+     * desktopmode}) and {@link WmShellWrapper#DUMP_COMMAND} replaced. Other commands are not
+     * affected. For the framework's own tests only.
      */
     public static SimulatedDisplayRule createForTesting(Function<String, String> deskShell) {
         return new SimulatedDisplayRule(deskShell);
@@ -203,7 +213,12 @@ public class SimulatedDisplayRule implements TestRule {
     }
 
     /**
-     * Creates a display and returns once it is announced, valid, and in the display topology.
+     * Creates a display and returns once it is announced, valid, and in the display topology, and
+     * WM Shell has a usable desk on it.
+     *
+     * <p>A race in WM Shell can destroy a new display's desk and leave its id behind (b/524658065).
+     * Moving a window to that display then crashes SystemUI. When that happens, this removes the
+     * display and creates another one, with another id.
      *
      * @throws IllegalStateException if {@link #MAX_DISPLAYS} displays exist already.
      */
@@ -213,19 +228,51 @@ public class SimulatedDisplayRule implements TestRule {
             throw new IllegalStateException(
                     "At most " + MAX_DISPLAYS + " simulated displays can exist at once");
         }
+        for (int attempt = 1; attempt <= MAX_ADD_DISPLAY_ATTEMPTS; attempt++) {
+            String uniqueId = mUniqueIdPrefix + sNextUniqueIdIndex.getAndIncrement();
+            int displayId = createOverlayDisplay(spec, uniqueId);
+            if (!shouldRecreateDisplay(displayId)) {
+                SimulatedDisplay display = new SimulatedDisplay(displayId, spec, uniqueId);
+                mDisplays.add(display);
+                Log.i(TAG, "Added %s", display);
+                return display;
+            }
+            Log.w(
+                    TAG,
+                    "Removing display %d, which has no usable desk (attempt %d of %d)",
+                    displayId,
+                    attempt,
+                    MAX_ADD_DISPLAY_ATTEMPTS);
+            // Safe although the desk is broken: the display has no windows but the home screen.
+            List<Integer> discarded = Collections.singletonList(displayId);
+            getDeskState().mRemovedDisplayIds.add(displayId);
+            writeOverlaySetting(getOverlayEntries());
+            waitForDisplaysGone(discarded);
+            waitForNoDesksOn(discarded);
+        }
+        throw new AssertionError(
+                "WM Shell set up no usable desk on "
+                        + MAX_ADD_DISPLAY_ATTEMPTS
+                        + " new displays in a row for "
+                        + spec
+                        + ". Moving a window to such a display crashes SystemUI (b/524658065,"
+                        + " b/583620455). See the warnings in the log.");
+    }
+
+    /**
+     * Adds an overlay display to the ones in {@link #mDisplays}, waits until it is announced,
+     * valid, in the topology and showing a home screen, and returns its id.
+     */
+    private int createOverlayDisplay(DisplaySpec spec, String uniqueId) {
         DisplayManager displayManager = getDisplayManager();
         DisplayMonitor monitor = getMonitor();
-        String uniqueId = mUniqueIdPrefix + sNextUniqueIdIndex.getAndIncrement();
 
         // The monitor is already listening, so any display announced from now on is recorded.
         Set<Integer> existing = new HashSet<>(monitor.getAnnounced());
         for (Display display : displayManager.getDisplays()) {
             existing.add(display.getDisplayId());
         }
-        List<String> entries = new ArrayList<>();
-        for (SimulatedDisplay display : mDisplays) {
-            entries.add(display.getSpec().toOverlaySetting(display.getUniqueId()));
-        }
+        List<String> entries = getOverlayEntries();
         entries.add(spec.toOverlaySetting(uniqueId));
         writeOverlaySetting(entries);
 
@@ -264,11 +311,76 @@ public class SimulatedDisplayRule implements TestRule {
                 });
 
         waitForHomeScreen(displayId);
+        return displayId;
+    }
 
-        SimulatedDisplay display = new SimulatedDisplay(displayId, spec, uniqueId);
-        mDisplays.add(display);
-        Log.i(TAG, "Added %s", display);
-        return display;
+    /**
+     * Waits until WM Shell has set up a desk on a new display, and returns whether the display must
+     * be replaced because it has no usable one.
+     */
+    private boolean shouldRecreateDisplay(int displayId) {
+        // The state at the last poll.
+        AtomicInteger lastHealth = new AtomicInteger(DeskHealth.SHELL_DOWN);
+        AtomicReference<String> lastDetails = new AtomicReference<>("");
+        try {
+            CriteriaHelper.pollInstrumentationThread(
+                    () -> {
+                        lastHealth.set(DeskHealth.SHELL_DOWN);
+                        // WM Shell records a desk's root before it lists the desk. Reading in the
+                        // opposite order keeps a desk added in between from looking like a ghost.
+                        Set<Integer> deskIds = mWmShell.readDeskIdsOrThrow(displayId);
+                        DeskRootsDump dump = mWmShell.readDeskRoots();
+                        @DeskHealth
+                        int health = WmShellWrapper.checkDesks(displayId, deskIds, dump);
+                        if (health == DeskHealth.UNREADABLE) {
+                            // The dump is also unreadable if WM Shell has just gone down.
+                            mWmShell.readActiveDeskIdOrThrow(displayId);
+                        }
+                        lastHealth.set(health);
+                        lastDetails.set("Desks: " + deskIds + ". Dump: " + dump);
+                        if (health != DeskHealth.READY && health != DeskHealth.GHOST) {
+                            throw new CriteriaNotSatisfiedException(
+                                    "Desks are not ready on display " + displayId);
+                        }
+                    },
+                    DESK_READY_TIMEOUT_MS,
+                    CHECK_INTERVAL_MS);
+        } catch (CriteriaHelper.TimeoutException e) {
+            // Handled below, by the state at the last poll.
+        }
+
+        switch (lastHealth.get()) {
+            case DeskHealth.SHELL_DOWN:
+                Log.w(
+                        TAG,
+                        "WM Shell is not up after adding display %d. SystemUI may have crashed.",
+                        displayId);
+                return true;
+            case DeskHealth.READY:
+                return false;
+            case DeskHealth.GHOST:
+                Log.w(
+                        TAG,
+                        "Display %d has a desk without a root task (b/524658065, b/583620455). %s",
+                        displayId,
+                        lastDetails.get());
+                return true;
+            case DeskHealth.WARMING:
+                Log.w(
+                        TAG,
+                        "WM Shell did not finish setting up a desk on display %d; continuing. %s",
+                        displayId,
+                        lastDetails.get());
+                return false;
+            default:
+                Log.w(
+                        TAG,
+                        "Can't check the desks on display %d; continuing. The format of `%s` may"
+                                + " have changed.",
+                        displayId,
+                        WmShellWrapper.DUMP_COMMAND);
+                return false;
+        }
     }
 
     /**
@@ -287,11 +399,7 @@ public class SimulatedDisplayRule implements TestRule {
         int displayId = display.getDisplayId();
         getDeskState().mRemovedDisplayIds.add(displayId);
         mDisplays.remove(display);
-        List<String> entries = new ArrayList<>();
-        for (SimulatedDisplay remaining : mDisplays) {
-            entries.add(remaining.getSpec().toOverlaySetting(remaining.getUniqueId()));
-        }
-        writeOverlaySetting(entries);
+        writeOverlaySetting(getOverlayEntries());
         waitForDisplaysGone(Collections.singletonList(displayId));
         Log.i(TAG, "Removed %s", display);
     }
@@ -704,6 +812,15 @@ public class SimulatedDisplayRule implements TestRule {
                                         + "\"");
                     }
                 });
+    }
+
+    /** The entries of the overlay setting for the displays in {@link #mDisplays}. */
+    private List<String> getOverlayEntries() {
+        List<String> entries = new ArrayList<>();
+        for (SimulatedDisplay display : mDisplays) {
+            entries.add(display.getSpec().toOverlaySetting(display.getUniqueId()));
+        }
+        return entries;
     }
 
     private void writeOverlaySetting(List<String> entries) {
