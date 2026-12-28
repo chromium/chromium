@@ -124,7 +124,7 @@ test("remoting_unittests") {
     }
   }
 
-  if (is_linux || is_win) {
+  if (is_linux || is_win || is_mac) {
     data_deps += [ "//remoting/host/crash:remoting_crashpad_handler" ]
   }
 

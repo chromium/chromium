@@ -6,24 +6,34 @@ import("//remoting/build/config/remoting_build.gni")
 
 source_set("crash") {
   public_deps = []
-  if (is_linux || is_win) {
+  if (is_linux || is_win || is_mac) {
     public_deps += [ ":crashpad" ]
   }
 }
 
-if (is_linux || is_win) {
+if (is_linux || is_win || is_mac) {
   static_library("crashpad_db_mgr") {
     sources = [
       "crashpad_database_manager.cc",
       "crashpad_database_manager.h",
       "crashpad_database_platform.h",
     ]
+    if (is_linux || is_mac) {
+      sources += [
+        "crashpad_database_posix.cc",
+        "crashpad_database_posix.h",
+      ]
+    }
     if (is_linux) {
       sources += [
         "crashpad_database_linux.cc",
         "crashpad_database_linux.h",
-        "crashpad_database_posix.cc",
-        "crashpad_database_posix.h",
+      ]
+    }
+    if (is_mac) {
+      sources += [
+        "crashpad_database_mac.cc",
+        "crashpad_database_mac.h",
       ]
     }
     if (is_win) {
@@ -45,10 +55,14 @@ if (is_linux || is_win) {
       "crash_reporting_crashpad.cc",
       "crash_reporting_crashpad.h",
     ]
-    if (is_linux) {
+    if (is_linux || is_mac) {
       sources += [
         "crashpad_config_posix.cc",
         "crashpad_config_posix.h",
+      ]
+    }
+    if (is_linux) {
+      sources += [
         "crashpad_linux.cc",
         "crashpad_linux.h",
       ]

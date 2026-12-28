@@ -96,6 +96,7 @@ bool HasTrustedCrashpadDatabaseAncestorsImpl(
     if (lstat(current.value().c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) {
       return false;
     }
+    // Note: POSIX mode bits only; macOS NFSv4 extended ACLs are not evaluated.
     if (st.st_uid == 0) {
       if ((st.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
         return false;

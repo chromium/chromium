@@ -24,17 +24,26 @@
 #include "third_party/crashpad/crashpad/client/crash_report_database.h"
 #include "third_party/crashpad/crashpad/client/settings.h"
 
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #include <errno.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
 
 #include "base/containers/span.h"
-#include "remoting/base/crash/crashpad_database_linux.h"
 #include "remoting/base/crash/crashpad_database_platform.h"
 #include "remoting/base/crash/crashpad_database_posix.h"
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+
+#if BUILDFLAG(IS_LINUX)
+#include "remoting/base/crash/crashpad_database_linux.h"
 #endif  // BUILDFLAG(IS_LINUX)
+
+#if BUILDFLAG(IS_MAC)
+#include <limits.h>
+
+#include "remoting/base/crash/crashpad_database_mac.h"
+#endif  // BUILDFLAG(IS_MAC)
 
 namespace remoting {
 
@@ -123,6 +132,15 @@ TEST_F(CrashpadDatabaseManagerTest, EmptyDatabasePathFailsInitialization) {
   EXPECT_THAT(logger_.logged_errors()[0], testing::HasSubstr("empty"));
   // Failed re-initialization must reset the previously opened database handle.
   EXPECT_FALSE(manager.EnableReportUploads());
+#if BUILDFLAG(IS_MAC)
+  EXPECT_TRUE(internal::ResolveCrashpadDatabasePathFromConfigDirForTesting(
+                  base::FilePath())
+                  .empty());
+  const base::FilePath config_dir = temp_dir_.GetPath();
+  EXPECT_EQ(
+      internal::ResolveCrashpadDatabasePathFromConfigDirForTesting(config_dir),
+      config_dir.Append(FILE_PATH_LITERAL("crashpad")));
+#endif
 }
 
 TEST_F(CrashpadDatabaseManagerTest, LogAndCleanupReportsEmptyDatabase) {
@@ -184,9 +202,15 @@ TEST_F(CrashpadDatabaseManagerTest, GetCrashpadDatabasePathIsNonEmpty) {
 
 TEST_F(CrashpadDatabaseManagerTest, GetCrashpadDatabasePathWithoutCreating) {
   const base::FilePath path = GetCrashpadDatabasePathWithoutCreating();
+#if BUILDFLAG(IS_LINUX)
   if (!path.empty()) {
     EXPECT_FALSE(path.BaseName().AsUTF8Unsafe().starts_with("crd_crashpad."));
   }
+#else
+  EXPECT_FALSE(path.empty());
+  EXPECT_EQ(path, GetCrashpadDatabasePath());
+  EXPECT_EQ(path.BaseName().value(), FILE_PATH_LITERAL("crashpad"));
+#endif
 }
 
 TEST_F(CrashpadDatabaseManagerTest, IsValidCrashpadUploadUrlOverride) {
@@ -275,7 +299,7 @@ TEST_F(CrashpadDatabaseManagerTest,
   EXPECT_FALSE(manager.InitializeCrashpadDatabaseWithoutCreating(empty_dir));
   ASSERT_EQ(logger_.logged_errors().size(), errors_before_empty_dir + 1u);
   bool empty_dir_trusted = true;
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   if (geteuid() == 0 &&
       !HasTrustedCrashpadDatabaseAncestors(empty_dir, geteuid())) {
     empty_dir_trusted = false;
@@ -295,7 +319,7 @@ TEST_F(CrashpadDatabaseManagerTest,
   EXPECT_TRUE(IsInitializedCrashpadDatabase(db_path.AsEndingWithSeparator()));
 
   bool can_open_in_temp_dir = true;
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   // When running as root with temp_dir_ under world-writable /tmp, root
   // ancestor validation intentionally refuses to open the database.
   if (geteuid() == 0 &&
@@ -331,7 +355,7 @@ TEST_F(CrashpadDatabaseManagerTest,
   ASSERT_NE(crashpad::CrashReportDatabase::Initialize(partial_db), nullptr);
   const base::FilePath attachments_path =
       partial_db.Append(FILE_PATH_LITERAL("attachments"));
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   // World-writable database root or subdirectories must be rejected.
   ASSERT_EQ(chmod(attachments_path.value().c_str(), 0777), 0);
   EXPECT_FALSE(IsInitializedCrashpadDatabase(partial_db));
@@ -374,14 +398,14 @@ TEST_F(CrashpadDatabaseManagerTest,
       manager.InitializeCrashpadDatabaseWithoutCreating(symlink_with_dot));
 #endif
 
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   std::optional<ScopedEffectiveCredentials> creds =
       ScopedEffectiveCredentials::SwitchTo(geteuid(), getegid());
   EXPECT_TRUE(creds.has_value());
 #endif
 }
 
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 namespace {
 
 struct OwnerAndModeCase {
@@ -419,11 +443,51 @@ INSTANTIATE_TEST_SUITE_P(
       return info.param.name;
     });
 
+#if BUILDFLAG(IS_MAC)
+struct MacVarAncestorCase {
+  const char* name;
+  const char* path;
+  bool expected;
+};
+
+class MacVarCrashpadDatabaseAncestorsTest
+    : public testing::TestWithParam<MacVarAncestorCase> {};
+
+TEST_P(MacVarCrashpadDatabaseAncestorsTest, MatchesExpected) {
+  // On macOS, `/var` is a root-owned symlink to `private/var`; verify accepted
+  // `/var/...` paths and rejected paths exercising the suffix loop,
+  // `components[1] == "var"`, and `components.size() >= 3` boundary.
+  const MacVarAncestorCase& test_case = GetParam();
+  EXPECT_EQ(HasTrustedCrashpadDatabaseAncestors(base::FilePath(test_case.path),
+                                                /*target_uid=*/0),
+            test_case.expected);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    MacVarCrashpadDatabaseAncestorsTest,
+    testing::Values(MacVarAncestorCase{"VarRootChild",
+                                       "/var/root/nonexistent_crashpad_db",
+                                       true},
+                    MacVarAncestorCase{"VarDirectChild",
+                                       "/var/nonexistent_crashpad_db", true},
+                    MacVarAncestorCase{"VarTmpWorldWritable",
+                                       "/var/tmp/nonexistent_crashpad_db",
+                                       false},
+                    MacVarAncestorCase{"VarMissingIntermediate",
+                                       "/var/nonexistent_dir/crashpad", false},
+                    MacVarAncestorCase{"EtcSymlinkNotRewritten",
+                                       "/etc/nonexistent_crashpad_db", false}),
+    [](const testing::TestParamInfo<MacVarAncestorCase>& info) {
+      return info.param.name;
+    });
+#endif  // BUILDFLAG(IS_MAC)
+
 }  // namespace
 
 TEST_F(CrashpadDatabaseManagerTest, HasTrustedCrashpadDatabaseAncestors) {
   // Top-level path has only `/` as an ancestor. Use `/`'s owner UID so the
-  // positive check works both on standard Linux hosts (UID 0) and inside
+  // positive check works both on standard POSIX hosts (UID 0) and inside
   // user-namespace sandboxes where `/` is mapped to the sandbox UID.
   struct stat root_st = {};
   ASSERT_EQ(lstat("/", &root_st), 0);
@@ -504,6 +568,7 @@ INSTANTIATE_TEST_SUITE_P(
       return info.param.name;
     });
 
+#if BUILDFLAG(IS_LINUX)
 struct ProcTaskLinkCountCase {
   const char* name;
   nlink_t link_count;
@@ -531,6 +596,7 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<ProcTaskLinkCountCase>& info) {
       return info.param.name;
     });
+#endif  // BUILDFLAG(IS_LINUX)
 
 }  // namespace
 
@@ -701,7 +767,30 @@ TEST(ScopedEffectiveCredentialsTest, RestoresXnuEgidOnSetEuidFailure) {
   EXPECT_EQ(fake.egid_, 0u);
   EXPECT_EQ(fake.groups_, (std::vector<gid_t>{0, 80}));
 }
-#endif  // BUILDFLAG(IS_LINUX)
+
+#if BUILDFLAG(IS_MAC)
+TEST(ScopedEffectiveCredentialsTest, ClampsOversizedGroupsToNgroupsMaxOnMac) {
+  EXPECT_TRUE(internal::ClampSupplementaryGroupsForTesting({}).empty());
+
+  std::vector<gid_t> exact_limit(NGROUPS_MAX);
+  for (size_t i = 0; i < exact_limit.size(); ++i) {
+    exact_limit[i] = static_cast<gid_t>(100 + i);
+  }
+  EXPECT_EQ(internal::ClampSupplementaryGroupsForTesting(exact_limit).size(),
+            static_cast<size_t>(NGROUPS_MAX));
+
+  std::vector<gid_t> oversized(NGROUPS_MAX + 5);
+  for (size_t i = 0; i < oversized.size(); ++i) {
+    oversized[i] = static_cast<gid_t>(200 + i);
+  }
+  base::span<const gid_t> clamped =
+      internal::ClampSupplementaryGroupsForTesting(oversized);
+  ASSERT_EQ(clamped.size(), static_cast<size_t>(NGROUPS_MAX));
+  EXPECT_EQ(clamped.front(), 200u);
+  EXPECT_EQ(clamped.back(), static_cast<gid_t>(200 + NGROUPS_MAX - 1));
+}
+#endif  // BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 
 TEST_F(CrashpadDatabaseManagerTest,
        InspectionGuardRemainsLiveUntilInspectionCompletes) {

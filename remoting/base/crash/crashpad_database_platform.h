@@ -6,7 +6,7 @@
 #define REMOTING_BASE_CRASH_CRASHPAD_DATABASE_PLATFORM_H_
 
 // Cross-platform internal hooks implemented by
-// `crashpad_database_{posix,linux,win}` and consumed by
+// `crashpad_database_{posix,linux,mac,win}` and consumed by
 // `CrashpadDatabaseManager`. Keep public APIs in `crashpad_database_manager.h`
 // or platform-specific headers, and keep POSIX-only OS hooks in
 // `crashpad_database_posix.h`.

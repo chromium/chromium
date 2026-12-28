@@ -3,11 +3,12 @@
 # found in the LICENSE file.
 
 import("//build/config/c++/c++.gni")
+import("//build/config/sanitizers/sanitizers.gni")
 import("//remoting/build/config/remoting_build.gni")
 
 source_set("crash_tools") {
   public_deps = []
-  if (is_linux || is_win) {
+  if (is_linux || is_win || is_mac) {
     public_deps += [ ":remoting_crashpad_handler" ]
   }
   if (is_linux) {
@@ -15,7 +16,7 @@ source_set("crash_tools") {
   }
 }
 
-if (is_linux || is_win) {
+if (is_linux || is_win || is_mac) {
   executable("remoting_crashpad_handler") {
     sources = [ "crashpad_handler.cc" ]
 
@@ -26,6 +27,16 @@ if (is_linux || is_win) {
       "//third_party/crashpad/crashpad/client",
       "//third_party/crashpad/crashpad/handler",
     ]
+
+    if (is_mac && !is_component_build && (is_asan || is_tsan || is_ubsan_any)) {
+      ldflags = [
+        # Locate sanitizer runtime libraries in $root_out_dir when executed
+        # from ChromeRemoteDesktopHost.app/Contents/MacOS/ once bundled in
+        # follow-up CLs (component builds already get this rpath from
+        # //build/config/mac:mac_dynamic_flags).
+        "-Wl,-rpath,@loader_path/../../..",
+      ]
+    }
 
     if (is_win) {
       configs -= [ "//build/config/win:console" ]

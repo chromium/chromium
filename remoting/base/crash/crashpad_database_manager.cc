@@ -214,9 +214,10 @@ bool CrashpadDatabaseManager::InspectPreparedCrashpadDatabase(
   // directory and still creates internal subdirectories (reports/attachments on
   // Windows; new/pending/completed/attachments on POSIX). Verify those
   // subdirectories already exist so inspection never creates database
-  // directories in uninitialized locations. Note that on POSIX, Crashpad's
+  // directories in uninitialized locations. Note that on Linux, Crashpad's
   // GetCompletedReports()/GetPendingReports() still creates transient
-  // per-report `<uuid>.lock` files (and may clean corrupt metadata), which is
+  // per-report `<uuid>.lock` files (and may clean corrupt metadata), and on
+  // macOS opening the database may write its initialization xattr, which is
   // why `inspection_guard` holds the database owner's credentials here.
   if (!IsInitializedCrashpadDatabase(target_database_path)) {
     logger_->LogError("Crash database directory is not initialized: " +

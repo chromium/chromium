@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "build/build_config.h"
 #include "third_party/crashpad/crashpad/handler/handler_main.h"
 
 #if BUILDFLAG(IS_WIN)
@@ -166,4 +167,11 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, wchar_t*, int) {
   return wmain(__argc, __wargv);
 }
 
-#endif  // BUILDFLAG(IS_LINUX) / BUILDFLAG(IS_WIN)
+#elif BUILDFLAG(IS_MAC)
+
+int main(int argc, char* argv[]) {
+  return crashpad::HandlerMain(argc, argv,
+                               /*user_stream_sources=*/nullptr);
+}
+
+#endif  // BUILDFLAG(IS_LINUX) / BUILDFLAG(IS_WIN) / BUILDFLAG(IS_MAC)

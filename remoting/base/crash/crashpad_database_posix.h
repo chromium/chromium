@@ -33,9 +33,12 @@ namespace remoting {
 // root-owned files/metadata or following user-controlled symlinks as root.
 // Restores the original effective credentials on destruction. Because
 // `seteuid`/`setegid`/`setgroups` mutate process-wide credentials, only use
-// this in single-threaded CLI tools. When `geteuid() != 0` or the target
-// matches `0:getegid()`, `SwitchTo()` succeeds as a no-op; switching to a
-// non-root UID with GID 0 is rejected.
+// this in single-threaded CLI tools (on macOS, call before starting any threads
+// or dispatch work: the `task_threads()` check is a snapshot and cannot detect
+// workqueue threads XNU starts later, and `setgroups()` restores at most
+// NGROUPS_MAX (16) groups and opts out of `gmuid` dynamic group membership).
+// When `geteuid() != 0` or the target matches `0:getegid()`, `SwitchTo()`
+// succeeds as a no-op; switching to a non-root UID with GID 0 is rejected.
 class ScopedEffectiveCredentials {
  public:
   // Narrow OS-boundary interface for testing credential transitions without
@@ -98,8 +101,10 @@ bool IsTrustedCrashpadDatabaseOwnerAndMode(uid_t uid, gid_t gid, mode_t mode);
 
 // Validates that `database_path` contains no `..` traversal components and that
 // every ancestor directory from `/` down to its parent is a real directory (not
-// a symlink) owned by root (not group- or world-writable) or, when
-// `target_uid != 0`, by `target_uid` (not world-writable). Intended for use by
+// a symlink, except for macOS's root-owned `/var` -> `private/var` system link)
+// owned by root (not group- or world-writable) or, when `target_uid != 0`, by
+// `target_uid` (not world-writable). Mode checks inspect POSIX permission bits
+// only and do not evaluate macOS NFSv4 extended ACLs. Intended for use by
 // processes running with effective UID 0 before adopting `target_uid` or
 // allowing Crashpad to open `database_path` by path string.
 bool HasTrustedCrashpadDatabaseAncestors(const base::FilePath& database_path,

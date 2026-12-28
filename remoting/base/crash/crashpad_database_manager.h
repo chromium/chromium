@@ -83,14 +83,15 @@ class CrashpadDatabaseManager {
   // Opens an existing, initialized Crashpad database at `database_path` (or
   // `GetCrashpadDatabasePathWithoutCreating()` if empty) without creating root
   // or internal database directories (`reports`/`new`/`pending`/`completed`/
-  // `attachments`). On Linux, when running with effective UID 0, validates
-  // ancestor directories and the database directory itself (rejecting group- or
-  // world-writable root-owned directories and non-root directories with GID 0
-  // or world-writable permissions), then temporarily switches to the database
-  // directory owner's UID/GID while loading reports so Crashpad's transient
-  // per-report `.lock` files are owned by the database owner. Because switching
-  // effective credentials mutates process-wide state under glibc, when running
-  // as root on Linux this method must only be called from single-threaded
+  // `attachments`). On Linux and macOS, when running with effective UID 0,
+  // validates ancestor directories and the database directory itself (rejecting
+  // group- or world-writable root-owned directories and non-root directories
+  // with GID 0 or world-writable permissions), then temporarily switches to the
+  // database directory owner's UID/GID while loading reports so Crashpad's
+  // transient per-report `.lock` files or metadata cleanup (on Linux) and
+  // initialization xattr writes (on macOS) run as the database owner. Because
+  // switching effective credentials mutates process-wide state, when running as
+  // root on Linux or macOS this method must only be called from single-threaded
   // processes (and fails closed if additional threads exist, except when the
   // target matches `0:getegid()`). Releases the underlying Crashpad database
   // handle before returning, so only `LogCompletedCrashpadReports()` and

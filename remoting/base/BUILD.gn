@@ -97,7 +97,7 @@ static_library("os_utils") {
     ]
   }
 
-  if (is_linux) {
+  if (is_linux || is_mac) {
     sources += [
       "secure_file_reader.cc",
       "secure_file_reader.h",
@@ -613,7 +613,7 @@ source_set("unit_tests") {
     sources += [ "passwd_utils_unittest.cc" ]
   }
 
-  if (is_linux || is_win) {
+  if (is_linux || is_win || is_mac) {
     sources += [
       "crash/crashpad_database_manager_unittest.cc",
       "crash/test/crashpad_test_utils.cc",
@@ -636,12 +636,15 @@ source_set("unit_tests") {
     ]
   }
 
-  if (is_linux) {
+  if (is_linux || is_mac) {
     sources += [
       "crash/crashpad_config_posix_unittest.cc",
-      "crash/crashpad_linux_unittest.cc",
       "secure_file_reader_unittest.cc",
     ]
+  }
+
+  if (is_linux) {
+    sources += [ "crash/crashpad_linux_unittest.cc" ]
   }
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
