@@ -1929,7 +1929,7 @@ class LensSearchControllerRearchitectureZeroStateUploadTest
          contextual_tasks::kContextualTasksUpdatedEntryPoints,
          contextual_tasks::kContextualTasksForceEntryPointEligibility,
          omnibox::kWebUIOmniboxAskGAboutThisPage},
-        {contextual_tasks::kContextualTasksClobberActiveTab});
+        {});
   }
 
   void SetUpOnMainThread() override {

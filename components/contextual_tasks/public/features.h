@@ -162,10 +162,6 @@ BASE_DECLARE_FEATURE(kContextualTasksSidePanelAllowWindowOpen);
 // Enables sticky conversation UI that follows the user around.
 BASE_DECLARE_FEATURE(kContextualTasksEnableStickyConversation);
 
-// Enables clicking links in contextual tasks side panel to clobber the active
-// tab next to the side panel instead of opening a new tab.
-BASE_DECLARE_FEATURE(kContextualTasksClobberActiveTab);
-
 // Enables tab-specific side panel state and navigation improvements across
 // standard Chrome tab actions.
 BASE_DECLARE_FEATURE(kContextualTasksSidePanelTabState);
@@ -801,7 +797,6 @@ extern bool IsContextualTasksRearchitectureEnabled();
 extern bool IsContextualTasksSidePanelRearchitectureEnabled();
 // Returns whether the rearchitected side panel allows native `window.open()`.
 extern bool IsContextualTasksSidePanelAllowWindowOpenEnabled();
-extern bool IsContextualTasksClobberActiveTabEnabled();
 extern bool IsContextualTasksTabBasedSuggestionsEnabled();
 extern bool IsContextualTasksUnboundedMenuEnabled();
 extern bool IsContextualTasksSingleTabMenuItemEnabled();
@@ -886,8 +881,6 @@ extern const char kContextualTasksUpdatedEntryPointsName[];
 extern const char kContextualTasksUpdatedEntryPointsDescription[];
 extern const char kContextualTasksSidePanelRearchitectureName[];
 extern const char kContextualTasksSidePanelRearchitectureDescription[];
-extern const char kContextualTasksClobberActiveTabName[];
-extern const char kContextualTasksClobberActiveTabDescription[];
 extern const char kContextualTasksTabBasedSuggestionsName[];
 extern const char kContextualTasksTabBasedSuggestionsDescription[];
 extern const char kContextualTasksSingleTabMenuItemName[];

@@ -1201,21 +1201,8 @@ void ContextualTasksUiService::OnThreadLinkClicked(
     if (!contextual_tasks::ShouldOpenNewTabOnSidePanelLinkClick()) {
       existing_tab = MaybeFocusExistingOpenTab(url, tab_list, task_id);
     }
-    tabs::TabInterface* active_tab = tab_list->GetActiveTab();
-    if (contextual_tasks::IsContextualTasksClobberActiveTabEnabled() &&
-        active_tab && active_tab->GetContents()) {
-      if (task_id.is_valid()) {
-        AssociateWebContentsToTask(active_tab->GetContents(), task_id);
-      }
-      OMNIBOX_LOG("nav_trace")
-          << "ContextualTasks navigation trace: OnThreadLinkClicked "
-             "clobbering active tab: "
-          << url;
-      content::NavigationController::LoadURLParams params(url);
-      params.override_user_agent =
-          content::NavigationController::UA_OVERRIDE_TRUE;
-      active_tab->GetContents()->GetController().LoadURLWithParams(params);
-    } else if (!existing_tab) {
+    if (!existing_tab) {
+      tabs::TabInterface* active_tab = tab_list->GetActiveTab();
       if (task_id.is_valid()) {
         AssociateWebContentsToTask(new_contents_ptr, task_id);
       }
@@ -2186,28 +2173,6 @@ bool ContextualTasksUiService::HandleCitationClick(
     existing_tab = MaybeFocusExistingOpenTab(url, tab_list, task_id);
   }
 
-  tabs::TabInterface* active_tab =
-      tab_list ? tab_list->GetActiveTab() : nullptr;
-
-  // Citation clobbering behavior matches pre-rearchitecture: if clobbering is
-  // enabled, load the URL into the active tab.
-  if (can_navigate_existing_tab &&
-      contextual_tasks::IsContextualTasksClobberActiveTabEnabled() &&
-      active_tab && active_tab->GetContents()) {
-    if (task_id.is_valid()) {
-      AssociateWebContentsToTask(active_tab->GetContents(), task_id);
-    }
-    OMNIBOX_LOG("nav_trace")
-        << "ContextualTasks HandleCitationClick: clobbering active tab: "
-        << url;
-    content::NavigationController::LoadURLParams load_params(url);
-    load_params.override_user_agent =
-        content::NavigationController::UA_OVERRIDE_TRUE;
-    load_params.transition_type = ::ui::PAGE_TRANSITION_AUTO_TOPLEVEL;
-    active_tab->GetContents()->GetController().LoadURLWithParams(load_params);
-    return true;
-  }
-
   if (existing_tab) {
     OMNIBOX_LOG("nav_trace")
         << "ContextualTasks HandleCitationClick: existing tab found";
@@ -2326,7 +2291,7 @@ bool ContextualTasksUiService::HandleLensNavigation(
   // 4) An SRP navigation explicitly opened in a new tab/window.
   //
   // Delegate to HandleCitationClick to handle existing open tab matching,
-  // video/PDF citations, active tab clobbering, and routing to the tab strip.
+  // video/PDF citations, and routing to the tab strip.
   return HandleCitationClick(std::move(url_params), source_contents, tab,
                              window_features);
 }
@@ -2554,39 +2519,6 @@ void ContextualTasksUiService::OpenUrl(
   if (nav_params.is_renderer_initiated &&
       !nav_params.initiator_origin.has_value()) {
     nav_params.initiator_origin = url::Origin();
-  }
-
-  if (CanHandleAsUserLinkClick(url_params) &&
-      contextual_tasks::IsContextualTasksClobberActiveTabEnabled() &&
-      (url_params.disposition ==
-           ui::mojom::WindowOpenDisposition::kNewForegroundTab ||
-       url_params.disposition ==
-           ui::mojom::WindowOpenDisposition::kCurrentTab)) {
-    TabListInterface* tab_list =
-        browser ? TabListInterface::From(browser.get()) : nullptr;
-    tabs::TabInterface* active_tab =
-        tab_list ? tab_list->GetActiveTab() : nullptr;
-    if (active_tab && active_tab->GetContents() &&
-        !IsContextualTasksUrl(
-            active_tab->GetContents()->GetLastCommittedURL())) {
-      if (auto* controller =
-              ContextualTasksPanelController::From(browser.get())) {
-        if (auto current_task = controller->GetCurrentTask()) {
-          AssociateWebContentsToTask(active_tab->GetContents(),
-                                     current_task->GetTaskId());
-        }
-      }
-      OMNIBOX_LOG("nav_trace") << "ContextualTasks navigation trace: OpenUrl "
-                                  "clobbering active tab: "
-                               << url;
-      content::NavigationController::LoadURLParams load_params(url_params);
-      load_params.frame_tree_node_id = content::FrameTreeNodeId();
-      load_params.override_user_agent =
-          content::NavigationController::UA_OVERRIDE_TRUE;
-      load_params.transition_type = ::ui::PAGE_TRANSITION_AUTO_TOPLEVEL;
-      active_tab->GetContents()->GetController().LoadURLWithParams(load_params);
-      return;
-    }
   }
 
   // Browser and tab index have no equivalent in OpenURLParams, so add them to

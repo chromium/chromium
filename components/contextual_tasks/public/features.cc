@@ -591,9 +591,6 @@ BASE_FEATURE(kContextualTasksSidePanelAllowWindowOpen,
 BASE_FEATURE(kContextualTasksEnableStickyConversation,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kContextualTasksClobberActiveTab,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kContextualTasksSidePanelTabState,
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
              base::FEATURE_DISABLED_BY_DEFAULT
@@ -1469,10 +1466,6 @@ bool IsContextualTasksSidePanelAllowWindowOpenEnabled() {
          base::FeatureList::IsEnabled(kContextualTasksSidePanelAllowWindowOpen);
 }
 
-bool IsContextualTasksClobberActiveTabEnabled() {
-  return base::FeatureList::IsEnabled(kContextualTasksClobberActiveTab);
-}
-
 bool IsContextualTasksTabBasedSuggestionsEnabled() {
   return base::FeatureList::IsEnabled(kContextualTasksTabBasedSuggestions);
 }
@@ -1637,12 +1630,6 @@ const char kContextualTasksSidePanelRearchitectureName[] =
     "Contextual Tasks Side Panel Rearchitecture";
 const char kContextualTasksSidePanelRearchitectureDescription[] =
     "Enables the side panel rearchitecture for contextual tasks.";
-
-const char kContextualTasksClobberActiveTabName[] =
-    "Contextual Tasks Clobber Active Tab";
-const char kContextualTasksClobberActiveTabDescription[] =
-    "Enables clicking links in the contextual tasks side panel to clobber the "
-    "active tab instead of opening in a new tab.";
 
 const char kContextualTasksTabBasedSuggestionsName[] =
     "Contextual Tasks Tab-Based Suggestions";

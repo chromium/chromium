@@ -3899,8 +3899,7 @@ TEST_F(
     HandleNavigation_PostRearchitecture_SidePanel_CitationLink_ExistingTab_HighlightsText) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasksSidePanelRearchitecture},
-      {contextual_tasks::kContextualTasksClobberActiveTab});
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture}, {});
 
   ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
       .WillByDefault(testing::Return(false));
@@ -4003,8 +4002,7 @@ TEST_F(
     HandleNavigation_PostRearchitecture_Lens_CitationFallback_WithoutUserGesture_Blocked) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasksSidePanelRearchitecture},
-      {contextual_tasks::kContextualTasksClobberActiveTab});
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture}, {});
 
   ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
       .WillByDefault(testing::Return(false));
@@ -4082,7 +4080,7 @@ TEST_F(
   scoped_feature_list.InitWithFeatures(
       {contextual_tasks::kContextualTasksSidePanelRearchitecture,
        contextual_tasks::kContextualTasksSidePanelTabState},
-      {contextual_tasks::kContextualTasksClobberActiveTab});
+      {});
 
   ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
       .WillByDefault(testing::Return(false));
@@ -4219,7 +4217,7 @@ TEST_F(
   scoped_feature_list.InitWithFeatures(
       {contextual_tasks::kContextualTasksSidePanelRearchitecture,
        contextual_tasks::kContextualTasksSidePanelTabState},
-      {contextual_tasks::kContextualTasksClobberActiveTab});
+      {});
 
   ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
       .WillByDefault(testing::Return(false));
@@ -4365,145 +4363,10 @@ TEST_F(ContextualTasksUiServiceTest,
 
 TEST_F(
     ContextualTasksUiServiceTest,
-    HandleNavigation_PostRearchitecture_SidePanel_CitationLink_ExistingTab_ClobberEnabled) {
+    HandleNavigation_PostRearchitecture_SidePanel_CitationLink_NewBackgroundTab_OpensInBackground) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasksSidePanelRearchitecture,
-       contextual_tasks::kContextualTasksClobberActiveTab},
-      {});
-
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(testing::Return(false));
-
-  base::HistogramTester histogram_tester;
-
-  auto panel_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  auto tab_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  sessions::SessionTabHelper::CreateForWebContents(
-      tab_contents.get(),
-      base::BindRepeating([](content::WebContents* contents) {
-        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
-      }));
-
-  base::Uuid task_id = base::Uuid::GenerateRandomV4();
-  ContextualTask task(task_id);
-  contextual_tasks_service_->AssociateTabWithTask(
-      task_id, sessions::SessionTabHelper::IdForTab(tab_contents.get()));
-
-  GURL panel_url = net::AppendOrReplaceQueryParameter(
-      GURL("https://www.google.com/search?udm=50"), "chrome_task_id",
-      task_id.AsLowercaseString());
-  content::WebContentsTester::For(panel_contents.get())
-      ->SetLastCommittedURL(panel_url);
-
-  GURL article_url("https://example.com/article");
-  content::WebContentsTester::For(tab_contents.get())
-      ->SetLastCommittedURL(article_url);
-
-  tabs::MockTabInterface mock_tab;
-  ON_CALL(mock_tab, GetContents).WillByDefault(Return(tab_contents.get()));
-
-  NiceMock<MockBrowserWindowInterface> browser;
-  NiceMock<MockTabListInterface> mock_tab_list;
-  ON_CALL(mock_tab_list, GetTabCount).WillByDefault(Return(1));
-  ON_CALL(mock_tab_list, GetTab(0)).WillByDefault(Return(&mock_tab));
-  ON_CALL(mock_tab_list, GetActiveTab).WillByDefault(Return(&mock_tab));
-  ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
-      browser.GetUnownedUserDataHost(), mock_tab_list);
-
-  webui::SetBrowserWindowInterface(panel_contents.get(), &browser);
-
-  service_for_nav_->SetSidePanelWebContentsForTesting(panel_contents.get());
-
-  GURL citation_url("https://example.com/article#:~:text=sample+text");
-
-  EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _)).Times(0);
-
-  EXPECT_TRUE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(citation_url, /*is_renderer_initiated=*/true),
-      panel_contents.get(), /*is_from_embedded_page=*/false,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-
-  // Active tab was clobbered to the citation URL.
-  EXPECT_EQ(citation_url, tab_contents->GetVisibleURL());
-  EXPECT_EQ(
-      1, histogram_tester.GetBucketCount(
-             "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel", true));
-}
-
-TEST_F(
-    ContextualTasksUiServiceTest,
-    HandleNavigation_PostRearchitecture_SidePanel_CitationLink_NoExistingTab_ClobberEnabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasksSidePanelRearchitecture,
-       contextual_tasks::kContextualTasksClobberActiveTab},
-      {});
-
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(testing::Return(false));
-
-  base::HistogramTester histogram_tester;
-
-  auto panel_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  auto active_tab_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-
-  GURL initial_url("https://start.com/");
-  content::WebContentsTester::For(active_tab_contents.get())
-      ->SetLastCommittedURL(initial_url);
-
-  tabs::MockTabInterface mock_tab;
-  ON_CALL(mock_tab, GetContents)
-      .WillByDefault(Return(active_tab_contents.get()));
-
-  NiceMock<MockBrowserWindowInterface> browser;
-  NiceMock<MockTabListInterface> mock_tab_list;
-  ON_CALL(mock_tab_list, GetTabCount).WillByDefault(Return(1));
-  ON_CALL(mock_tab_list, GetTab(0)).WillByDefault(Return(&mock_tab));
-  ON_CALL(mock_tab_list, GetActiveTab).WillByDefault(Return(&mock_tab));
-  ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
-      browser.GetUnownedUserDataHost(), mock_tab_list);
-
-  webui::SetBrowserWindowInterface(panel_contents.get(), &browser);
-
-  service_for_nav_->SetSidePanelWebContentsForTesting(panel_contents.get());
-
-  GURL new_citation_url(
-      "https://new-citation.example.com/paper#:~:text=sample+citation");
-
-  EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _)).Times(0);
-
-  EXPECT_TRUE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(new_citation_url, /*is_renderer_initiated=*/true),
-      panel_contents.get(), /*is_from_embedded_page=*/false,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-
-  // Active tab was clobbered to the new citation URL.
-  EXPECT_EQ(new_citation_url, active_tab_contents->GetVisibleURL());
-  EXPECT_EQ(
-      1, histogram_tester.GetBucketCount(
-             "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel", true));
-  histogram_tester.ExpectUniqueSample(
-      "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel.OpenDisposition",
-      ContextualTasksLinkOpenDisposition::kCurrentTab, 1);
-}
-
-TEST_F(
-    ContextualTasksUiServiceTest,
-    HandleNavigation_PostRearchitecture_SidePanel_CitationLink_NewBackgroundTab_DoesNotClobberActiveTab) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasksSidePanelRearchitecture,
-       contextual_tasks::kContextualTasksClobberActiveTab},
-      {});
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture}, {});
 
   ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
       .WillByDefault(testing::Return(false));
@@ -4564,7 +4427,7 @@ TEST_F(
 
   run_loop.Run();
 
-  // Active tab was NOT clobbered.
+  // Active tab was not navigated.
   EXPECT_EQ(initial_url, active_tab_contents->GetLastCommittedURL());
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel", true, 1);
@@ -4700,8 +4563,7 @@ TEST_F(
     HandleNavigation_PostRearchitecture_Lens_ShoppingMode_DispatchedToTabStrip) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasksSidePanelRearchitecture},
-      {contextual_tasks::kContextualTasksClobberActiveTab});
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture}, {});
 
   ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
       .WillByDefault(testing::Return(false));
@@ -4739,8 +4601,7 @@ TEST_F(
     HandleNavigation_PostRearchitecture_Lens_OrganicResultClick_DispatchedToTabStrip) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasksSidePanelRearchitecture},
-      {contextual_tasks::kContextualTasksClobberActiveTab});
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture}, {});
 
   ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
       .WillByDefault(testing::Return(false));
@@ -4780,8 +4641,7 @@ TEST_F(ContextualTasksUiServiceTest,
        HandleNavigation_PostRearchitecture_AllowsWindowOpenWithUserGesture) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasksSidePanelRearchitecture},
-      {contextual_tasks::kContextualTasksClobberActiveTab});
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture}, {});
 
   ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
       .WillByDefault(testing::Return(false));
@@ -4816,8 +4676,7 @@ TEST_F(ContextualTasksUiServiceTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {contextual_tasks::kContextualTasksSidePanelRearchitecture},
-      {contextual_tasks::kContextualTasksClobberActiveTab,
-       contextual_tasks::kContextualTasksSidePanelAllowWindowOpen});
+      {contextual_tasks::kContextualTasksSidePanelAllowWindowOpen});
 
   ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
       .WillByDefault(testing::Return(false));
@@ -4852,8 +4711,7 @@ TEST_F(ContextualTasksUiServiceTest,
        HandleNavigation_PostRearchitecture_BlocksDisallowedWindowOpen) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasksSidePanelRearchitecture},
-      {contextual_tasks::kContextualTasksClobberActiveTab});
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture}, {});
 
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
@@ -4920,8 +4778,7 @@ TEST_F(ContextualTasksUiServiceTest,
        HandleNavigation_PostRearchitecture_BlocksCrossWebContentsOpenerNav) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasksSidePanelRearchitecture},
-      {contextual_tasks::kContextualTasksClobberActiveTab});
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture}, {});
 
   auto panel_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
@@ -4941,60 +4798,6 @@ TEST_F(ContextualTasksUiServiceTest,
       blink::mojom::WindowFeatures()));
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
-
-TEST_F(
-    ContextualTasksUiServiceTest,
-    HandleNavigation_PostRearchitecture_Lens_OrganicResultClick_ClobberEnabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {contextual_tasks::kContextualTasksSidePanelRearchitecture,
-       contextual_tasks::kContextualTasksClobberActiveTab},
-      {});
-
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(testing::Return(false));
-
-  auto panel_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(panel_contents.get())
-      ->SetLastCommittedURL(GURL("https://www.google.com/search?q=test"));
-
-  auto active_tab_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  GURL initial_url("https://initial.com/");
-  content::WebContentsTester::For(active_tab_contents.get())
-      ->SetLastCommittedURL(initial_url);
-
-  tabs::MockTabInterface mock_tab;
-  ON_CALL(mock_tab, GetContents)
-      .WillByDefault(Return(active_tab_contents.get()));
-
-  NiceMock<MockBrowserWindowInterface> browser;
-  NiceMock<MockTabListInterface> mock_tab_list;
-  ON_CALL(mock_tab_list, GetTabCount).WillByDefault(Return(1));
-  ON_CALL(mock_tab_list, GetTab(0)).WillByDefault(Return(&mock_tab));
-  ON_CALL(mock_tab_list, GetActiveTab).WillByDefault(Return(&mock_tab));
-  ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
-      browser.GetUnownedUserDataHost(), mock_tab_list);
-
-  webui::SetBrowserWindowInterface(panel_contents.get(), &browser);
-
-  service_for_nav_->SetSidePanelWebContentsForTesting(panel_contents.get());
-
-  GURL organic_url("https://example.com/organic_result");
-
-  EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _)).Times(0);
-
-  EXPECT_TRUE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(organic_url, /*is_renderer_initiated=*/true),
-      panel_contents.get(), /*is_from_embedded_page=*/false,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-
-  // Active tab was clobbered to the organic result URL.
-  EXPECT_EQ(organic_url, active_tab_contents->GetVisibleURL());
-}
 
 // Enter cobrowse if it's forward navigation and is originally from link
 // click.
@@ -6054,39 +5857,6 @@ TEST_F(ContextualTasksUiServiceTest,
 }
 
 TEST_F(ContextualTasksUiServiceTest,
-       OpenUrl_ClobbersActiveTabWhenFeatureEnabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kContextualTasksClobberActiveTab);
-
-  auto source_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  tabs::MockTabInterface active_tab;
-  ON_CALL(active_tab, GetContents).WillByDefault(Return(web_contents.get()));
-
-  NiceMock<MockBrowserWindowInterface> browser;
-  NiceMock<MockTabListInterface> mock_tab_list;
-  ON_CALL(mock_tab_list, GetActiveTab).WillByDefault(Return(&active_tab));
-  ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
-      browser.GetUnownedUserDataHost(), mock_tab_list);
-
-  GURL target_url("https://target.example.com/");
-  content::OpenURLParams params =
-      content::OpenURLParams::CreateBrowserInitiated(
-          target_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-          ui::PAGE_TRANSITION_LINK);
-  params.frame_tree_node_id =
-      source_contents->GetPrimaryMainFrame()->GetFrameTreeNodeId();
-
-  base::WeakPtrFactory<BrowserWindowInterface> weak_browser_factory(&browser);
-  real_service_->OpenUrlForTesting(params, blink::mojom::WindowFeatures(),
-                                   weak_browser_factory.GetWeakPtr());
-
-  EXPECT_EQ(web_contents->GetVisibleURL(), target_url);
-}
-
-TEST_F(ContextualTasksUiServiceTest,
        OpenUrlAsyncAssociatesTabWhenCallbackCompletes) {
   auto popup_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
@@ -6899,9 +6669,6 @@ TEST_F(ContextualTasksUiServiceTest,
 
 TEST_F(ContextualTasksUiServiceTest,
        HandleSidePanelExternalNavigation_BrowserDestroyedBeforeTaskRuns) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kContextualTasksClobberActiveTab);
-
   auto panel_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
   auto active_tab_contents = content::WebContentsTester::CreateTestWebContents(
@@ -6968,9 +6735,6 @@ TEST_F(ContextualTasksUiServiceTest,
 
 TEST_F(ContextualTasksUiServiceTest,
        HandleCitationClick_BrowserDestroyedBeforeTaskRuns) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(kContextualTasksClobberActiveTab);
-
   auto panel_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));
 
