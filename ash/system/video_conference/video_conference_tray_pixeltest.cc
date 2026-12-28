@@ -14,20 +14,18 @@
 #include "ash/system/video_conference/fake_video_conference_tray_controller.h"
 #include "ash/system/video_conference/video_conference_common.h"
 #include "ash/system/video_conference/video_conference_tray.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/constants/chromeos_features.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/events/keycodes/keyboard_codes_posix.h"
 
 namespace ash {
 
-class VideoConferenceTrayPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
+class VideoConferenceTrayPixelTest : public AshPixelTestBase {
  public:
   VideoConferenceTrayPixelTest() = default;
   VideoConferenceTrayPixelTest(const VideoConferenceTrayPixelTest&) = delete;
@@ -35,7 +33,7 @@ class VideoConferenceTrayPixelTest
       delete;
   ~VideoConferenceTrayPixelTest() override = default;
 
-  // AshTestBase:
+  // AshPixelTestBase:
   void SetUp() override {
     scoped_feature_list_.InitAndEnableFeature(
         features::kFeatureManagementVideoConference);
@@ -45,19 +43,12 @@ class VideoConferenceTrayPixelTest
     // ash unit tests).
     controller_ = std::make_unique<FakeVideoConferenceTrayController>();
 
-    AshTestBase::SetUp();
+    AshPixelTestBase::SetUp();
   }
 
   void TearDown() override {
-    AshTestBase::TearDown();
+    AshPixelTestBase::TearDown();
     controller_.reset();
-  }
-
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
   }
 
   // Make the tray and buttons visible by setting `VideoConferenceMediaState`,
@@ -88,10 +79,9 @@ class VideoConferenceTrayPixelTest
   std::unique_ptr<FakeVideoConferenceTrayController> controller_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     VideoConferenceTrayPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 TEST_P(VideoConferenceTrayPixelTest, BasicPixelTest) {
   SetTrayAndButtonsVisible();
@@ -99,8 +89,7 @@ TEST_P(VideoConferenceTrayPixelTest, BasicPixelTest) {
   EXPECT_TRUE(audio_icon()->GetVisible());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_no_focus_not_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 1,
+      "video_conference_tray_no_focus_not_toggled", /*revision_number=*/0,
       video_conference_tray()));
 
   Shell::Get()->focus_cycler()->FocusWidget(
@@ -113,15 +102,13 @@ TEST_P(VideoConferenceTrayPixelTest, BasicPixelTest) {
   }
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_audio_focused_not_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 2,
+      "video_conference_tray_audio_focused_not_toggled", /*revision_number=*/0,
       video_conference_tray()));
 
   PressAndReleaseKey(ui::VKEY_RETURN);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_audio_focused_and_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 8 : 2,
+      "video_conference_tray_audio_focused_and_toggled", /*revision_number=*/0,
       video_conference_tray()));
 
   // Un-toggle the audio icon, then focus the video icon.
@@ -129,15 +116,13 @@ TEST_P(VideoConferenceTrayPixelTest, BasicPixelTest) {
   PressAndReleaseKey(ui::VKEY_TAB);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_video_focused_not_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 2,
+      "video_conference_tray_video_focused_not_toggled", /*revision_number=*/0,
       video_conference_tray()));
 
   PressAndReleaseKey(ui::VKEY_RETURN);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_video_focused_and_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 2,
+      "video_conference_tray_video_focused_and_toggled", /*revision_number=*/0,
       video_conference_tray()));
 
   // Un-toggle the video icon, then focus the screen capture icon.
@@ -148,17 +133,13 @@ TEST_P(VideoConferenceTrayPixelTest, BasicPixelTest) {
   PressAndReleaseKey(ui::VKEY_TAB);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(
-          "video_conference_tray_toggle_bubble_focused_not_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 1,
-      video_conference_tray()));
+      "video_conference_tray_toggle_bubble_focused_not_toggled",
+      /*revision_number=*/0, video_conference_tray()));
 
   PressAndReleaseKey(ui::VKEY_RETURN);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(
-          "video_conference_tray_toggle_bubble_focused_and_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 1,
-      video_conference_tray()));
+      "video_conference_tray_toggle_bubble_focused_and_toggled",
+      /*revision_number=*/0, video_conference_tray()));
 }
 
 TEST_P(VideoConferenceTrayPixelTest, VideoConferenceTrayIconStates) {
@@ -179,14 +160,11 @@ TEST_P(VideoConferenceTrayPixelTest, VideoConferenceTrayIconStates) {
   ASSERT_TRUE(audio_icon);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(
-          "video_conference_tray_camera_icon_with_indicator"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 1,
+      "video_conference_tray_camera_icon_with_indicator", /*revision_number=*/0,
       camera_icon));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_audio_icon_with_indicator"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 1,
+      "video_conference_tray_audio_icon_with_indicator", /*revision_number=*/0,
       audio_icon));
 
   // Toggle to mute the icons.
@@ -197,13 +175,11 @@ TEST_P(VideoConferenceTrayPixelTest, VideoConferenceTrayIconStates) {
   ASSERT_TRUE(audio_icon->toggled());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_camera_icon_muted"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 2 : 2,
+      "video_conference_tray_camera_icon_muted", /*revision_number=*/0,
       camera_icon));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_audio_icon_muted"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 2,
+      "video_conference_tray_audio_icon_muted", /*revision_number=*/0,
       audio_icon));
 
   // Toggle again to unmute.
@@ -215,14 +191,10 @@ TEST_P(VideoConferenceTrayPixelTest, VideoConferenceTrayIconStates) {
   controller()->UpdateWithMediaState(state);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_camera_icon"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 1,
-      camera_icon));
+      "video_conference_tray_camera_icon", /*revision_number=*/0, camera_icon));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_audio_icon"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 1,
-      audio_icon));
+      "video_conference_tray_audio_icon", /*revision_number=*/0, audio_icon));
 }
 
 }  // namespace ash

@@ -18,15 +18,15 @@
 #include "ash/system/video_conference/effects/fake_video_conference_tray_effects_manager.h"
 #include "ash/system/video_conference/fake_video_conference_tray_controller.h"
 #include "ash/system/video_conference/video_conference_tray.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "chromeos/ash/components/dbus/dlcservice/dlcservice_client.h"
 #include "chromeos/constants/chromeos_features.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
 namespace ash::video_conference {
@@ -57,16 +57,14 @@ VideoConferenceMediaAppInfo CreateFakeMediaApp(
 
 }  // namespace
 
-class BubbleViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*IsSystemBlurEnabled=*/bool> {
+class BubbleViewPixelTest : public AshPixelTestBase {
  public:
   BubbleViewPixelTest() = default;
   BubbleViewPixelTest(const BubbleViewPixelTest&) = delete;
   BubbleViewPixelTest& operator=(const BubbleViewPixelTest&) = delete;
   ~BubbleViewPixelTest() override = default;
 
-  // AshTestBase:
+  // AshPixelTestBase:
   void SetUp() override {
     scoped_feature_list_.InitAndEnableFeature(
         features::kFeatureManagementVideoConference);
@@ -93,14 +91,14 @@ class BubbleViewPixelTest
         std::make_unique<FakeVideoConferenceTrayEffectsManager>();
     controller_->SetEffectsManager(fake_effects_manager_.get());
 
-    AshTestBase::SetUp();
+    AshPixelTestBase::SetUp();
 
     // Make the video conference tray visible for testing.
     video_conference_tray()->SetVisiblePreferred(true);
   }
 
   void TearDown() override {
-    AshTestBase::TearDown();
+    AshPixelTestBase::TearDown();
     controller_.reset();
     fake_effects_manager_.reset();
     shaggy_fur_.reset();
@@ -109,15 +107,6 @@ class BubbleViewPixelTest
     office_bunny_.reset();
     DlcserviceClient::Shutdown();
   }
-
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = IsSystemBlurEnabled();
-    return init_params;
-  }
-
-  bool IsSystemBlurEnabled() const { return GetParam(); }
 
   void ModifyDlcDownloadState(bool add_warning, std::u16string warning_label) {
     static_cast<video_conference::BubbleView*>(bubble_view())
@@ -195,7 +184,9 @@ class BubbleViewPixelTest
   std::unique_ptr<fake_video_conference::ShaggyFurEffect> shaggy_fur_;
 };
 
-INSTANTIATE_TEST_SUITE_P(SystemBlur, BubbleViewPixelTest, testing::Bool());
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
+    BubbleViewPixelTest,
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 // Captures the basic bubble view with one media app, 2 toggle effects and 1 set
 // value effects.
@@ -218,8 +209,7 @@ TEST_P(BubbleViewPixelTest, Basic) {
   ASSERT_TRUE(bubble_view());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_bubble_view_basic"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 19 : 2,
+      "video_conference_bubble_view_basic", /*revision_number=*/0,
       bubble_view()));
 }
 
@@ -243,17 +233,14 @@ TEST_P(BubbleViewPixelTest, ToggleButton) {
   auto* toggle_effect_button_container = GetToggleEffectsView()->parent();
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(
-          "video_conference_bubble_view_no_focus_not_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 15 : 1,
-      toggle_effect_button_container));
+      "video_conference_bubble_view_no_focus_not_toggled",
+      /*revision_number=*/0, toggle_effect_button_container));
 
   // Toggle the first button, the UI should change.
   LeftClickOn(first_toggle_effect_button);
   ASSERT_EQ(1, office_bunny()->num_activations_for_testing());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_bubble_view_no_focus_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 12 : 1,
+      "video_conference_bubble_view_no_focus_toggled", /*revision_number=*/0,
       toggle_effect_button_container));
 
   // Un-toggle the button, then keyboard focus it.
@@ -271,10 +258,8 @@ TEST_P(BubbleViewPixelTest, ToggleButton) {
   ASSERT_TRUE(first_toggle_effect_button->HasFocus());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(
-          "video_conference_bubble_view_with_focus_not_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 15 : 2,
-      toggle_effect_button_container));
+      "video_conference_bubble_view_with_focus_not_toggled",
+      /*revision_number=*/0, toggle_effect_button_container));
 
   // Re-toggle the button.
   event_generator->PressAndReleaseKey(ui::KeyboardCode::VKEY_RETURN);
@@ -282,8 +267,7 @@ TEST_P(BubbleViewPixelTest, ToggleButton) {
   ASSERT_TRUE(first_toggle_effect_button->HasFocus());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_bubble_view_with_focus_toggled"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 14 : 2,
+      "video_conference_bubble_view_with_focus_toggled", /*revision_number=*/0,
       toggle_effect_button_container));
 }
 
@@ -307,8 +291,7 @@ TEST_P(BubbleViewPixelTest, ReturnToApp) {
   // Revision numbers bumped because removing `features::kVcBackgroundReplace`
   // makes background replace enabled by default in the VC bubble.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_return_to_app_one_app"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 11 : 2,
+      "video_conference_tray_return_to_app_one_app", /*revision_number=*/0,
       GetReturnToAppPanel()));
 
   controller()->AddMediaApp(CreateFakeMediaApp(
@@ -324,10 +307,8 @@ TEST_P(BubbleViewPixelTest, ReturnToApp) {
   auto* return_to_app_panel = GetReturnToAppPanel();
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(
-          "video_conference_tray_return_to_app_two_apps_collapsed"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 11 : 2,
-      return_to_app_panel));
+      "video_conference_tray_return_to_app_two_apps_collapsed",
+      /*revision_number=*/0, return_to_app_panel));
 
   // Click the summary row to expand the panel.
   auto* summary_row = static_cast<video_conference::ReturnToAppButton*>(
@@ -336,10 +317,8 @@ TEST_P(BubbleViewPixelTest, ReturnToApp) {
   ASSERT_TRUE(summary_row->expanded());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(
-          "video_conference_tray_return_to_app_two_apps_expanded"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 11 : 2,
-      return_to_app_panel));
+      "video_conference_tray_return_to_app_two_apps_expanded",
+      /*revision_number=*/0, return_to_app_panel));
 }
 
 TEST_P(BubbleViewPixelTest, ReturnToAppLinux) {
@@ -357,8 +336,7 @@ TEST_P(BubbleViewPixelTest, ReturnToAppLinux) {
   ASSERT_TRUE(video_conference_tray()->GetBubbleView());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_linux_bubble_one_app"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 12 : 2,
+      "video_conference_tray_linux_bubble_one_app", /*revision_number=*/0,
       video_conference_tray()->GetBubbleView()));
 
   controller()->AddMediaApp(CreateFakeMediaApp(
@@ -372,8 +350,7 @@ TEST_P(BubbleViewPixelTest, ReturnToAppLinux) {
   ASSERT_TRUE(video_conference_tray()->GetBubbleView());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_tray_linux_bubble_two_app"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 12 : 2,
+      "video_conference_tray_linux_bubble_two_app", /*revision_number=*/0,
       video_conference_tray()->GetBubbleView()));
 }
 
@@ -387,8 +364,7 @@ TEST_P(BubbleViewPixelTest, OneToggleEffects) {
   ASSERT_TRUE(GetToggleEffectsView()->GetVisible());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_bubble_view_one_toggle_effect"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 7 : 0,
+      "video_conference_bubble_view_one_toggle_effect", /*revision_number=*/0,
       GetToggleEffectsView()));
 }
 
@@ -403,8 +379,7 @@ TEST_P(BubbleViewPixelTest, TwoToggleEffects) {
   ASSERT_TRUE(GetToggleEffectsView()->GetVisible());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("video_conference_bubble_view_two_toggle_effects"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 7 : 0,
+      "video_conference_bubble_view_two_toggle_effects", /*revision_number=*/0,
       GetToggleEffectsView()));
 }
 
@@ -424,10 +399,8 @@ TEST_P(BubbleViewPixelTest, ThreeToggleEffects) {
   ASSERT_TRUE(GetToggleEffectsView()->GetVisible());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(
-          "video_conference_bubble_view_three_toggle_effects"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 7 : 0,
-      GetToggleEffectsView()));
+      "video_conference_bubble_view_three_toggle_effects",
+      /*revision_number=*/0, GetToggleEffectsView()));
 }
 
 // TODO(crbug.com/575795234, crbug.com/542230794): Re-enable flaky test.
@@ -446,9 +419,7 @@ TEST_P(BubbleViewPixelTest, DISABLED_DLCUIInErrorShowsWarningLabelSingleError) {
   // Revision numbers bumped because removing `features::kVcBackgroundReplace`
   // makes background replace enabled by default in the VC bubble.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("one-toggle-effects-view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 1,
-      bubble_view()));
+      "one-toggle-effects-view", /*revision_number=*/0, bubble_view()));
 
   // Add one set-value effect.
   controller()->GetEffectsManager().RegisterDelegate(shaggy_fur());
@@ -463,9 +434,7 @@ TEST_P(BubbleViewPixelTest, DISABLED_DLCUIInErrorShowsWarningLabelSingleError) {
   ModifyDlcDownloadState(/*add_warning=*/true, u"test-feature-name1");
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("additional-set-value-view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 1,
-      bubble_view()));
+      "additional-set-value-view", /*revision_number=*/0, bubble_view()));
 }
 
 // TODO(crbug.com/575795234, crbug.com/542230794): Re-enable flaky test.
@@ -485,9 +454,7 @@ TEST_P(BubbleViewPixelTest, DISABLED_DLCUIInErrorShowsWarningLabelMaxErrors) {
   // Revision numbers bumped because removing `features::kVcBackgroundReplace`
   // makes background replace enabled by default in the VC bubble.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("one-toggle-effects-view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 1,
-      bubble_view()));
+      "one-toggle-effects-view", /*revision_number=*/0, bubble_view()));
 
   // Add one set-value effect.
   controller()->GetEffectsManager().RegisterDelegate(shaggy_fur());
@@ -503,9 +470,7 @@ TEST_P(BubbleViewPixelTest, DISABLED_DLCUIInErrorShowsWarningLabelMaxErrors) {
   ModifyDlcDownloadState(/*add_warning=*/true, u"test-feature-name2");
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("additional-set-value-view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 7 : 1,
-      bubble_view()));
+      "additional-set-value-view", /*revision_number=*/0, bubble_view()));
 }
 
 }  // namespace ash::video_conference

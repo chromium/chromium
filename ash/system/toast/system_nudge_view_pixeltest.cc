@@ -6,11 +6,11 @@
 
 #include "ash/public/cpp/system/anchored_nudge_data.h"
 #include "ash/system/toast/system_nudge_view.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "components/vector_icons/vector_icons.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
@@ -45,12 +45,10 @@ constexpr char16_t long_body_text[] =
 
 }  // namespace
 
-class SystemNudgeViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
+class SystemNudgeViewPixelTest : public AshPixelTestBase {
  public:
   void SetUp() override {
-    AshTestBase::SetUp();
+    AshPixelTestBase::SetUp();
 
     test_widget_ = CreateFramelessTestWidget();
     // Set a size larger than the nudge max dimensions.
@@ -68,25 +66,16 @@ class SystemNudgeViewPixelTest
 
   void TearDown() override {
     test_widget_.reset();
-    AshTestBase::TearDown();
-  }
-
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
+    AshPixelTestBase::TearDown();
   }
 
  private:
   std::unique_ptr<views::Widget> test_widget_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     SystemNudgeViewPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 TEST_P(SystemNudgeViewPixelTest, TextOnly) {
   // Set up base nudge data, which has an id, a catalog name and a body text.
@@ -96,9 +85,7 @@ TEST_P(SystemNudgeViewPixelTest, TextOnly) {
       std::make_unique<SystemNudgeView>(nudge_data));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 2 : 2,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemNudgeViewPixelTest, TextOnly_LongText) {
@@ -110,9 +97,7 @@ TEST_P(SystemNudgeViewPixelTest, TextOnly_LongText) {
       std::make_unique<SystemNudgeView>(nudge_data));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 2 : 2,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemNudgeViewPixelTest, WithButtons) {
@@ -126,9 +111,7 @@ TEST_P(SystemNudgeViewPixelTest, WithButtons) {
       std::make_unique<SystemNudgeView>(nudge_data));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 2 : 2,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemNudgeViewPixelTest, TitleAndLeadingImage) {
@@ -146,9 +129,7 @@ TEST_P(SystemNudgeViewPixelTest, TitleAndLeadingImage) {
       std::make_unique<SystemNudgeView>(nudge_data));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 3,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemNudgeViewPixelTest, TitleAndLeadingImageWithButtons) {
@@ -168,9 +149,7 @@ TEST_P(SystemNudgeViewPixelTest, TitleAndLeadingImageWithButtons) {
       std::make_unique<SystemNudgeView>(nudge_data));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 3,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemNudgeViewPixelTest, AnchoredNudgeWithPointyCorner) {
@@ -186,9 +165,7 @@ TEST_P(SystemNudgeViewPixelTest, AnchoredNudgeWithPointyCorner) {
       std::make_unique<SystemNudgeView>(nudge_data));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 2 : 2,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 }  // namespace ash

@@ -7,10 +7,10 @@
 #include "ash/constants/ash_features.h"
 #include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/system/toast/system_toast_view.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/paint_vector_icon.h"
@@ -35,12 +35,10 @@ const gfx::VectorIcon* kTestIcon = &kSystemMenuBusinessIcon;
 
 }  // namespace
 
-class SystemToastViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
+class SystemToastViewPixelTest : public AshPixelTestBase {
  public:
   void SetUp() override {
-    AshTestBase::SetUp();
+    AshPixelTestBase::SetUp();
 
     test_widget_ = CreateFramelessTestWidget();
     // Set a size larger than the toast max dimensions.
@@ -58,33 +56,22 @@ class SystemToastViewPixelTest
 
   void TearDown() override {
     test_widget_.reset();
-    AshTestBase::TearDown();
-  }
-
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
+    AshPixelTestBase::TearDown();
   }
 
  private:
   std::unique_ptr<views::Widget> test_widget_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     SystemToastViewPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 TEST_P(SystemToastViewPixelTest, TextOnly) {
   GetContentsView()->AddChildView(std::make_unique<SystemToastView>(kTestText));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 3,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemToastViewPixelTest, WithLeadingIcon) {
@@ -96,9 +83,7 @@ TEST_P(SystemToastViewPixelTest, WithLeadingIcon) {
       /*leading_icon=*/kTestIcon));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 3,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemToastViewPixelTest, WithTextButton) {
@@ -107,9 +92,7 @@ TEST_P(SystemToastViewPixelTest, WithTextButton) {
       /*button_text=*/kTestButtonText));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 3,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemToastViewPixelTest, WithIconButton) {
@@ -118,9 +101,7 @@ TEST_P(SystemToastViewPixelTest, WithIconButton) {
       /*button_text=*/kTestButtonText, /*button_icon=*/kTestIcon));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 3,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemToastViewPixelTest, WithLeadingIconAndTextButton) {
@@ -132,9 +113,7 @@ TEST_P(SystemToastViewPixelTest, WithLeadingIconAndTextButton) {
       /*leading_icon=*/kTestIcon));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 3,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemToastViewPixelTest, Multiline_TextOnly) {
@@ -142,9 +121,7 @@ TEST_P(SystemToastViewPixelTest, Multiline_TextOnly) {
       std::make_unique<SystemToastView>(kTestLongText));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 3,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemToastViewPixelTest, Multiline_WithLeadingIcon) {
@@ -156,9 +133,7 @@ TEST_P(SystemToastViewPixelTest, Multiline_WithLeadingIcon) {
       /*leading_icon=*/kTestIcon));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 3,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemToastViewPixelTest, Multiline_WithTextButton) {
@@ -167,9 +142,7 @@ TEST_P(SystemToastViewPixelTest, Multiline_WithTextButton) {
       /*button_text=*/kTestButtonText));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 3,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 TEST_P(SystemToastViewPixelTest, Multiline_WithLeadingIconAndTextButton) {
@@ -181,9 +154,7 @@ TEST_P(SystemToastViewPixelTest, Multiline_WithLeadingIconAndTextButton) {
       /*leading_icon=*/kTestIcon));
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("screenshot"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 3,
-      GetContentsView()));
+      "screenshot", /*revision_number=*/0, GetContentsView()));
 }
 
 }  // namespace ash

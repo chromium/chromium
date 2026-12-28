@@ -4,18 +4,16 @@
 
 #include "ash/system/notification_center/notification_center_test_api.h"
 #include "ash/system/notification_center/notification_center_tray.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/display/manager/display_manager.h"
 #include "ui/message_center/message_center.h"
 
 namespace ash {
 
-class NotificationCenterTrayPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface</*enable_system_blur=*/bool> {
+class NotificationCenterTrayPixelTest : public AshPixelTestBase {
  public:
   NotificationCenterTrayPixelTest() = default;
   NotificationCenterTrayPixelTest(const NotificationCenterTrayPixelTest&) =
@@ -24,31 +22,22 @@ class NotificationCenterTrayPixelTest
       const NotificationCenterTrayPixelTest&) = delete;
   ~NotificationCenterTrayPixelTest() override = default;
 
-  // AshTestBase:
+  // AshPixelTestBase:
   void SetUp() override {
-    AshTestBase::SetUp();
+    AshPixelTestBase::SetUp();
 
     test_api_ = std::make_unique<NotificationCenterTestApi>();
   }
 
   NotificationCenterTestApi* test_api() { return test_api_.get(); }
 
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = GetParam();
-    return init_params;
-  }
-
  private:
   std::unique_ptr<NotificationCenterTestApi> test_api_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
     NotificationCenterTrayPixelTest,
-    testing::Bool());
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 // Tests the UI of the notification center tray when connecting a secondary
 // display while two notification icons are present. This was added for
@@ -74,9 +63,7 @@ TEST_P(NotificationCenterTrayPixelTest,
 
   // Check the UI of the notification center tray on the secondary display.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnSecondaryScreen(
-      GenerateScreenshotName("check_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 4 : 1,
-      tray));
+      "check_view", /*revision_number=*/0, tray));
 }
 
 }  // namespace ash
