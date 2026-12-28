@@ -4,6 +4,10 @@
 
 #import "ios/chrome/browser/signin/model/signin_test_util.h"
 
+#import "base/values.h"
+#import "components/prefs/pref_service.h"
+#import "components/signin/public/base/signin_pref_names.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios_util.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
@@ -44,6 +48,16 @@ TEST_F(SigninTestUtilTest, CreatesSignedInManagedProfile) {
       AuthenticationServiceFactory::GetForProfile(managed_profile);
   EXPECT_TRUE(authentication_service->HasPrimaryIdentity());
   EXPECT_TRUE(authentication_service->HasPrimaryIdentityManaged());
+}
+
+// Tests that `SetRestrictAccountsToPattern()` sets the
+// `prefs::kRestrictAccountsToPatterns` local-state pref to a single pattern.
+TEST_F(SigninTestUtilTest, SetsRestrictAccountsToPattern) {
+  SetRestrictAccountsToPattern("*@example.com");
+
+  EXPECT_EQ(GetApplicationContext()->GetLocalState()->GetList(
+                prefs::kRestrictAccountsToPatterns),
+            base::ListValue().Append("*@example.com"));
 }
 
 }  // namespace

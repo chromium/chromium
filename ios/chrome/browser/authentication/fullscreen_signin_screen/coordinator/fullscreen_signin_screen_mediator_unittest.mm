@@ -16,7 +16,6 @@
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
-#import "base/values.h"
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/core/browser/test_account_preview_data_service.h"
@@ -45,6 +44,7 @@
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
+#import "ios/chrome/browser/signin/model/signin_test_util.h"
 #import "ios/chrome/browser/signin/model/system_identity.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
@@ -833,10 +833,8 @@ TEST_F(FullscreenSigninScreenMediatorTest,
       [delegate fullscreenSigninScreenMediatorWantsToBeDismissed:mediator]);
   // Simulate an enterprise policy restricting accounts to the primary account's
   // email, which makes the target identity disallowed.
-  GetApplicationContext()->GetLocalState()->SetList(
-      prefs::kRestrictAccountsToPatterns,
-      base::ListValue().Append(
-          base::SysNSStringToUTF8(default_identity_.userEmail)));
+  SetRestrictAccountsToPattern(
+      base::SysNSStringToUTF8(default_identity_.userEmail));
   EXPECT_OCMOCK_VERIFY(delegate);
   [mediator disconnect];
 }

@@ -4,10 +4,14 @@
 
 #import "ios/chrome/browser/signin/model/signin_test_util.h"
 
+#import <string_view>
 #import <utility>
 
 #import "base/check.h"
 #import "base/functional/bind.h"
+#import "base/values.h"
+#import "components/prefs/pref_service.h"
+#import "components/signin/public/base/signin_pref_names.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
@@ -43,4 +47,17 @@ TestProfileIOS* AddManagedProfileWithBuilder(
   CHECK(authentication_service);
   CHECK(authentication_service->HasPrimaryIdentity());
   return managed_profile;
+}
+
+void SetRestrictAccountsToPattern(std::string_view pattern) {
+  // In unit tests, `GetApplicationContext()->GetLocalState()` is owned by a
+  // per-test `IOSChromeScopedTestingLocalState` (the only caller allowed to
+  // set it via `base::PassKey` on
+  // `TestingApplicationContext::SetLocalState()`), and
+  // `IOSChromeUnitTestSuiteInitializer` creates a fresh
+  // `TestingApplicationContext` per test (asserting `!local_state_` on
+  // teardown). The modified pref is therefore destroyed at the end of each test
+  // and does not leak to subsequent tests.
+  GetApplicationContext()->GetLocalState()->SetList(
+      prefs::kRestrictAccountsToPatterns, base::ListValue().Append(pattern));
 }

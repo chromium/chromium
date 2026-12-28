@@ -411,6 +411,8 @@ source_set("test_support") {
     ":system_identity",
     "//base",
     "//components/image_fetcher/core:test_support",
+    "//components/prefs",
+    "//components/signin/public/base:signin_switches",
     "//components/signin/public/base:test_support",
     "//components/signin/public/identity_manager:test_support",
     "//google_apis",

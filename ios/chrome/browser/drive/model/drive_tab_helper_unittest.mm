@@ -15,7 +15,6 @@
 #import "components/enterprise/connectors/core/common.h"
 #import "components/policy/core/common/policy_types.h"
 #import "components/prefs/pref_service.h"
-#import "components/signin/public/base/signin_pref_names.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/drive/model/upload_task.h"
 #import "ios/chrome/browser/enterprise/cloud_content_scanning/model/background_cloud_scanner_manager.h"
@@ -34,6 +33,7 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
+#import "ios/chrome/browser/signin/model/signin_test_util.h"
 #import "ios/chrome/test/fakes/fake_enterprise_commands_handler.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/fakes/fake_download_task.h"
@@ -349,9 +349,7 @@ TEST_F(DriveTabHelperTest, UploadFailsIfIdentityRestrictedBeforeStart) {
   EXPECT_EQ(UploadTask::State::kNotStarted, upload_task->GetState());
 
   // Restrict accounts so `identity` no longer matches.
-  GetApplicationContext()->GetLocalState()->SetList(
-      prefs::kRestrictAccountsToPatterns,
-      base::ListValue().Append("*@restricted.com"));
+  SetRestrictAccountsToPattern("*@restricted.com");
 
   // Simulate completion of the download task (initializes
   // files_request_handler_).
@@ -360,9 +358,6 @@ TEST_F(DriveTabHelperTest, UploadFailsIfIdentityRestrictedBeforeStart) {
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return upload_task->GetState() == UploadTask::State::kFailedNotResumable;
   }));
-
-  GetApplicationContext()->GetLocalState()->SetList(
-      prefs::kRestrictAccountsToPatterns, base::ListValue());
 }
 
 // Tests that a pending non-blocking background DLP clone callback is safely

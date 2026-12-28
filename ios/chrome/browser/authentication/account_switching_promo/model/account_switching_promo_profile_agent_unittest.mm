@@ -28,7 +28,6 @@
 #import "components/signin/core/browser/account_preview_data_service.h"
 #import "components/signin/core/browser/test_account_preview_data_service.h"
 #import "components/signin/public/base/signin_metrics.h"
-#import "components/signin/public/base/signin_pref_names.h"
 #import "components/signin/public/browser/account_switching_promo_metrics.h"
 #import "components/signin/public/browser/account_switching_promo_prefs.h"
 #import "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
@@ -63,6 +62,7 @@
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
+#import "ios/chrome/browser/signin/model/signin_test_util.h"
 #import "ios/chrome/browser/signin/model/system_identity.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
@@ -889,9 +889,7 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   EXPECT_CALL(*promos_manager_,
               DeregisterPromo(promos_manager::Promo::AccountSwitching))
       .Times(testing::AtLeast(1));
-  GetApplicationContext()->GetLocalState()->SetList(
-      prefs::kRestrictAccountsToPatterns,
-      base::ListValue().Append("foo1@gmail.com"));
+  SetRestrictAccountsToPattern("foo1@gmail.com");
   EXPECT_FALSE(agent_.targetIdentity);
 }
 

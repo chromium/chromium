@@ -9,14 +9,13 @@
 #import <vector>
 
 #import "base/memory/raw_ptr.h"
-#import "base/values.h"
-#import "components/signin/public/base/signin_pref_names.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
+#import "ios/chrome/browser/signin/model/signin_test_util.h"
 #import "ios/chrome/browser/signin/model/system_identity.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -75,14 +74,6 @@ class ChromeAccountManagerServiceTest : public PlatformTest {
             GetApplicationContext()->GetSystemIdentityManager());
     system_identity_manager->AddIdentity(foo_managed_identity);
     system_identity_manager->AddIdentity(bar_managed_identity);
-  }
-
-  // Sets a restricted pattern.
-  void SetPattern(const std::string& pattern) {
-    base::ListValue allowed_patterns;
-    allowed_patterns.Append(pattern);
-    GetApplicationContext()->GetLocalState()->SetList(
-        prefs::kRestrictAccountsToPatterns, std::move(allowed_patterns));
   }
 
  protected:
@@ -145,7 +136,7 @@ TEST_F(ChromeAccountManagerServiceTest,
   AddIdentities();
   EXPECT_TRUE(account_manager_->HasIdentities());
 
-  SetPattern("foo1*");
+  SetRestrictAccountsToPattern("foo1*");
   EXPECT_TRUE(account_manager_->IsValidIdentity(foo1_identity.gaiaId));
   EXPECT_FALSE(account_manager_->IsValidIdentity(foo2_identity.gaiaId));
   EXPECT_FALSE(account_manager_->IsValidIdentity(bar1_identity.gaiaId));
@@ -153,7 +144,7 @@ TEST_F(ChromeAccountManagerServiceTest,
   EXPECT_TRUE(account_manager_->HasIdentities());
   EXPECT_EQ((int)[account_manager_->GetAllIdentities() count], 1);
 
-  SetPattern("foo2*");
+  SetRestrictAccountsToPattern("foo2*");
   EXPECT_FALSE(account_manager_->IsValidIdentity(foo1_identity.gaiaId));
   EXPECT_TRUE(account_manager_->IsValidIdentity(foo2_identity.gaiaId));
   EXPECT_FALSE(account_manager_->IsValidIdentity(bar1_identity.gaiaId));
@@ -169,7 +160,7 @@ TEST_F(ChromeAccountManagerServiceTest,
   AddIdentities();
   EXPECT_TRUE(account_manager_->HasIdentities());
 
-  SetPattern("bar*");
+  SetRestrictAccountsToPattern("bar*");
   EXPECT_FALSE(account_manager_->IsValidIdentity(foo1_identity.gaiaId));
   EXPECT_FALSE(account_manager_->IsValidIdentity(foo2_identity.gaiaId));
   EXPECT_TRUE(account_manager_->IsValidIdentity(bar1_identity.gaiaId));
@@ -184,7 +175,7 @@ TEST_F(ChromeAccountManagerServiceTest,
   AddIdentities();
   EXPECT_TRUE(account_manager_->HasIdentities());
 
-  SetPattern("none*");
+  SetRestrictAccountsToPattern("none*");
   EXPECT_FALSE(account_manager_->IsValidIdentity(foo1_identity.gaiaId));
   EXPECT_FALSE(account_manager_->IsValidIdentity(foo2_identity.gaiaId));
   EXPECT_FALSE(account_manager_->IsValidIdentity(bar1_identity.gaiaId));
@@ -199,7 +190,7 @@ TEST_F(ChromeAccountManagerServiceTest,
   AddIdentities();
   EXPECT_TRUE(account_manager_->HasIdentities());
 
-  SetPattern("*");
+  SetRestrictAccountsToPattern("*");
   EXPECT_TRUE(account_manager_->IsValidIdentity(foo1_identity.gaiaId));
   EXPECT_TRUE(account_manager_->IsValidIdentity(foo2_identity.gaiaId));
   EXPECT_TRUE(account_manager_->IsValidIdentity(bar1_identity.gaiaId));
@@ -214,7 +205,7 @@ TEST_F(ChromeAccountManagerServiceTest, TestRestrictionChangeNotifiesLists) {
   ChromeAccountManagerServiceObserver observer;
   account_manager_->AddObserver(&observer);
 
-  SetPattern("bar*");
+  SetRestrictAccountsToPattern("bar*");
   EXPECT_EQ(observer.on_identities_in_profile_changed_called_count, 1);
   EXPECT_EQ(observer.on_identities_on_device_changed_called_count, 1);
   EXPECT_THAT(observer.list_change_events,
@@ -229,7 +220,7 @@ TEST_F(ChromeAccountManagerServiceTest, TestFilterIdentityInProfileUpdate) {
   ChromeAccountManagerServiceObserver observer;
   account_manager_->AddObserver(&observer);
   // Keep only bar identities.
-  SetPattern("bar*");
+  SetRestrictAccountsToPattern("bar*");
   AddIdentities();
   AddManagedIdentities();
   EXPECT_EQ(observer.on_identity_in_profile_updated_called_count, 0);
@@ -257,7 +248,7 @@ TEST_F(ChromeAccountManagerServiceTest, TestFilterIdentityOnDeviceUpdate) {
   ChromeAccountManagerServiceObserver observer;
   account_manager_->AddObserver(&observer);
   // Keep only bar identities.
-  SetPattern("bar*");
+  SetRestrictAccountsToPattern("bar*");
   AddIdentities();
   AddManagedIdentities();
   EXPECT_EQ(observer.on_identity_on_device_updated_called_count, 0);
@@ -286,7 +277,7 @@ TEST_F(ChromeAccountManagerServiceTest, TestFilterAccessTokenRefreshFailed) {
   ChromeAccountManagerServiceObserver observer;
   account_manager_->AddObserver(&observer);
   // Keep only bar identities.
-  SetPattern("bar*");
+  SetRestrictAccountsToPattern("bar*");
   AddIdentities();
   EXPECT_EQ(observer.on_access_token_refresh_failed_called_count, 0);
 
@@ -311,12 +302,12 @@ TEST_F(ChromeAccountManagerServiceTest, TestOnAccountRestrictionChanged) {
   account_manager_->AddObserver(&observer);
   EXPECT_EQ(observer.on_account_restriction_changed_called_count, 0);
 
-  SetPattern("*@example.com");
+  SetRestrictAccountsToPattern("*@example.com");
   EXPECT_EQ(observer.on_account_restriction_changed_called_count, 1);
   EXPECT_TRUE(account_manager_->IsEmailRestricted("foo1@gmail.com"));
   EXPECT_FALSE(account_manager_->IsEmailRestricted("foo1@example.com"));
 
   account_manager_->RemoveObserver(&observer);
-  SetPattern("*@gmail.com");
+  SetRestrictAccountsToPattern("*@gmail.com");
   EXPECT_EQ(observer.on_account_restriction_changed_called_count, 1);
 }

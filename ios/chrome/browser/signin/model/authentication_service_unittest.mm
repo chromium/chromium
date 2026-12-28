@@ -46,6 +46,7 @@
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/signin/model/ios_device_management_error_details.h"
 #import "ios/chrome/browser/signin/model/refresh_access_token_error.h"
+#import "ios/chrome/browser/signin/model/signin_test_util.h"
 #import "ios/chrome/browser/signin/model/system_identity.h"
 #import "ios/chrome/browser/sync/model/mock_sync_service_utils.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
@@ -247,14 +248,6 @@ class AuthenticationServiceTest : public PlatformTest {
     CHECK_LT(index, accountInfos.size());
     return account_manager_->GetIdentityOnDeviceWithGaiaID(
         accountInfos[index].GetGaiaId());
-  }
-
-  // Sets a restricted pattern.
-  void SetPattern(const std::string& pattern) {
-    base::ListValue allowed_patterns;
-    allowed_patterns.Append(pattern);
-    GetApplicationContext()->GetLocalState()->SetList(
-        prefs::kRestrictAccountsToPatterns, std::move(allowed_patterns));
   }
 
   PrefService* local_state() {
@@ -743,7 +736,7 @@ TEST_F(AuthenticationServiceTest, TestHandleRestrictedIdentityPromptSignIn) {
   VerifyLastSigninTimestamp();
 
   // Set the account restriction.
-  SetPattern("foo");
+  SetRestrictAccountsToPattern("foo");
   WaitForPrimaryIdentityToBeRemoved();
   base::RunLoop run_loop;
   task_environment_.GetMainThreadTaskRunner()->PostTask(FROM_HERE,
@@ -1058,10 +1051,10 @@ TEST_F(AuthenticationServiceTest, TestOnAccountRestrictionChanged) {
   authentication_service()->AddObserver(&observer_test);
   EXPECT_EQ(0, observer_test.GetOnAccountRestrictionChangedCounter());
 
-  SetPattern("*@example.com");
+  SetRestrictAccountsToPattern("*@example.com");
   EXPECT_EQ(1, observer_test.GetOnAccountRestrictionChangedCounter());
 
   authentication_service()->RemoveObserver(&observer_test);
-  SetPattern("*@gmail.com");
+  SetRestrictAccountsToPattern("*@gmail.com");
   EXPECT_EQ(1, observer_test.GetOnAccountRestrictionChangedCounter());
 }
