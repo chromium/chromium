@@ -44,6 +44,7 @@
 #include "chrome/browser/ui/exclusive_access/fullscreen_tab_params.h"
 #include "chrome/browser/ui/exclusive_access/keyboard_lock_controller.h"
 #include "chrome/browser/ui/exclusive_access/pointer_lock_controller.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
@@ -118,8 +119,9 @@
 #endif  // defined(USE_AURA)
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/platform_util.h"
 #include "chrome/browser/ui/settings_window_manager_chromeos.h"
-#endif
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_MAC)
 #include "ui/display/display.h"
@@ -888,6 +890,11 @@ void BrowserWebContentsDelegate::SetContentsBounds(content::WebContents* source,
   if ((browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL)) {
     return;
   }
+#if BUILDFLAG(IS_CHROMEOS)
+  if (platform_util::IsBrowserLockedFullscreen(&*browser_)) {
+    return;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
   std::vector<blink::mojom::WebFeature> features = {
       blink::mojom::WebFeature::kMovedOrResizedPopup};
@@ -1256,6 +1263,22 @@ bool BrowserWebContentsDelegate::CanUseWindowingControls(
     requesting_frame->AddMessageToConsole(
         blink::mojom::ConsoleMessageLevel::kWarning,
         "API called from something else than a web_app.");
+    return false;
+  }
+  auto* fullscreen_controller =
+      BrowserWindowFullscreenController::From(&*browser_);
+  bool is_locked_or_forced_fullscreen =
+      fullscreen_controller && fullscreen_controller->IsForceFullscreen();
+#if BUILDFLAG(IS_CHROMEOS)
+  is_locked_or_forced_fullscreen =
+      is_locked_or_forced_fullscreen ||
+      platform_util::IsBrowserLockedFullscreen(&*browser_);
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  if (is_locked_or_forced_fullscreen) {
+    requesting_frame->AddMessageToConsole(
+        blink::mojom::ConsoleMessageLevel::kWarning,
+        "API is unavailable while the window is in locked or forced "
+        "fullscreen.");
     return false;
   }
   return true;

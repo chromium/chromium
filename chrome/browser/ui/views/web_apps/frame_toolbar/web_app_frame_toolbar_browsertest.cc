@@ -187,8 +187,12 @@
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "ash/wm/window_pin_util.h"
+#include "chrome/browser/platform_util.h"
+#include "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view_chromeos.h"
-#endif
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_LINUX)
 #include "chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h"
@@ -3878,6 +3882,79 @@ IN_PROC_BROWSER_TEST_F(
     EXPECT_NE(bounds_before.ToString(), bounds_after.ToString());
   }
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+IN_PROC_BROWSER_TEST_F(
+    WebAppFrameToolbarBrowserTest_AdditionalWindowingControls,
+    LockedFullscreenBlocksWindowingControls) {
+  InstallAndLaunchWebApp();
+  helper()->GrantWindowManagementPermission();
+
+  auto* app_browser = helper()->app_browser();
+  auto* browser_view = helper()->GetBrowserView();
+  auto* web_contents = browser_view->GetActiveWebContents();
+  auto* delegate = BrowserWebContentsDelegate::From(app_browser);
+  aura::Window* native_window = browser_view->GetNativeWindow();
+
+  EXPECT_TRUE(
+      delegate->CanUseWindowingControls(web_contents->GetPrimaryMainFrame()));
+
+  ash::PinWindow(native_window, /*trusted=*/true);
+  ASSERT_TRUE(platform_util::IsBrowserLockedFullscreen(app_browser));
+  EXPECT_TRUE(RunUntil([&]() {
+    return MatchMediaMatches(
+        web_contents,
+        "window.matchMedia('(display-state: fullscreen)').matches");
+  }));
+  EXPECT_FALSE(
+      delegate->CanUseWindowingControls(web_contents->GetPrimaryMainFrame()));
+
+  const gfx::Rect locked_bounds = app_browser->GetWindow()->GetBounds();
+  // `window.restore()` and `window.setResizable()` use independent Blink
+  // callback slots, so both reach the browser gate; the direct
+  // `CanUseWindowingControls()` check above covers the shared gate for
+  // `minimize()` and `maximize()`.
+  EXPECT_EQ(EvalJs(web_contents,
+                   R"(Promise.allSettled([
+                  window.restore(),
+                  window.setResizable(false),
+                ]).then(results =>
+                  results.every(
+                      r => r.status === 'rejected' &&
+                           r.reason.name === 'NotAllowedError'));)"),
+            true);
+  // `window.resizeTo()` and `window.moveTo()` send associated
+  // `LocalMainFrameHost` IPCs on the same channel as `ExecJs`, so returning
+  // from `ExecJs` orders after browser-side `SetContentsBounds()` handling.
+  EXPECT_TRUE(ExecJs(web_contents, "window.resizeTo(200, 200)"));
+  EXPECT_TRUE(ExecJs(web_contents, "window.moveTo(50, 50)"));
+  EXPECT_TRUE(platform_util::IsBrowserLockedFullscreen(app_browser));
+  EXPECT_TRUE(browser_view->IsFullscreen());
+  EXPECT_FALSE(browser_view->IsMinimized());
+  EXPECT_EQ(app_browser->GetWindow()->GetBounds(), locked_bounds);
+  EXPECT_EQ(browser_view->GetWebApiWindowResizable(), std::nullopt);
+
+  ash::UnpinWindow(native_window);
+  ASSERT_FALSE(platform_util::IsBrowserLockedFullscreen(app_browser));
+  EXPECT_TRUE(
+      delegate->CanUseWindowingControls(web_contents->GetPrimaryMainFrame()));
+
+  // Forced fullscreen (e.g. kiosk mode) also disables windowing controls.
+  auto* fullscreen_controller =
+      BrowserWindowFullscreenController::From(app_browser);
+  ASSERT_TRUE(fullscreen_controller);
+  fullscreen_controller->SetForceFullscreen(true);
+  EXPECT_FALSE(
+      delegate->CanUseWindowingControls(web_contents->GetPrimaryMainFrame()));
+  fullscreen_controller->SetForceFullscreen(false);
+  EXPECT_TRUE(
+      delegate->CanUseWindowingControls(web_contents->GetPrimaryMainFrame()));
+
+  MaximizeAndVerifyHasTitleBar(web_contents);
+  EXPECT_EQ(EvalDisplayStateChange(web_contents, "restore", "normal"),
+            "window.restore() succeeded.");
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class IsolatedWebAppFrameToolbarBrowserTest_AdditionalWindowingControls
     : public WebAppFrameToolbarBrowserTest {

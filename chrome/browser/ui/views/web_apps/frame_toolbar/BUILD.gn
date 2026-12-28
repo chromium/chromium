@@ -343,9 +343,12 @@ if (toolkit_views) {
       ":window_controls_overlay_toggle_button",
       "//base",
       "//base/test:test_support",
+      "//chrome/browser:primitives",
       "//chrome/browser/extensions:test_support",
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_window_header",
+      "//chrome/browser/ui/browser_web_contents_delegate",
+      "//chrome/browser/ui/fullscreen",
       "//chrome/browser/ui/test:dialog",
       "//chrome/browser/ui/views/extensions:extensions_menu_view",
       "//chrome/browser/ui/views/extensions:extensions_toolbar_button",
@@ -384,6 +387,7 @@ if (toolkit_views) {
 
     if (is_chromeos) {
       deps += [
+        "//ash",
         "//chrome/browser/ui/views/frame:browser_frame_view_chromeos",
         "//chromeos/ui/frame",
       ]

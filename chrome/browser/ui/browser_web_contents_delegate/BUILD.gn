@@ -14,6 +14,7 @@ if (!is_android) {
     deps = [
       "//base",
       "//chrome/browser:file_select_helper",
+      "//chrome/browser:primitives",
       "//chrome/browser:repost_form_warning_controller",
       "//chrome/browser/actor",
       "//chrome/browser/background",
@@ -34,6 +35,7 @@ if (!is_android) {
       "//chrome/browser/ui:tab_modal_confirm_dialog",
       "//chrome/browser/ui/browser_ui_controller",
       "//chrome/browser/ui/exclusive_access",
+      "//chrome/browser/ui/fullscreen",
       "//chrome/browser/ui/location_bar",
       "//chrome/browser/ui/views:status_bubble",
       "//chrome/browser/ui/views/frame:browser_view_header",
