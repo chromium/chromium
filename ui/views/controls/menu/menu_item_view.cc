@@ -711,8 +711,12 @@ void MenuItemView::SetHighlightRanges(
 }
 
 void MenuItemView::SetSecondaryTitle(const std::u16string& secondary_title) {
+  if (secondary_title_ == secondary_title) {
+    return;
+  }
   secondary_title_ = secondary_title;
   invalidate_dimensions();  // Triggers preferred size recalculation.
+  GetViewAccessibility().SetDescription(secondary_title_);
 }
 
 void MenuItemView::SetIconLabelSpacing(std::optional<int> icon_label_spacing) {
@@ -1853,20 +1857,25 @@ MenuItemView::MenuItemDimensions MenuItemView::CalculateDimensions() const {
 
   const gfx::FontList& font_list = GetFontList();
   const int title_width = gfx::GetStringWidth(title_, font_list);
-  dimensions.standard_width = GetLabelStartForThisItem() + title_width +
+  int badge_width = 0;
+  if (new_badge_type_.has_value()) {
+    badge_width = BadgePainter::kBadgeHorizontalMargin +
+                  views::BadgePainter::GetBadgeSize(
+                      GetBadgeString(new_badge_type_.value()), font_list)
+                      .width();
+  }
+  const int secondary_width =
+      secondary_title_.empty()
+          ? 0
+          : gfx::GetStringWidth(secondary_title_, GetSecondaryFontList());
+  const int label_width = std::max(title_width + badge_width, secondary_width);
+  dimensions.standard_width = GetLabelStartForThisItem() + label_width +
                               GetContainingSubmenu()->trailing_padding();
   // Add additional padding to ensure that titles have enough space between
   // themselves and child views.
-  if (title_width && dimensions.children_width) {
+  if (label_width && dimensions.children_width) {
     dimensions.standard_width += LayoutProvider::Get()->GetDistanceMetric(
         views::DISTANCE_RELATED_LABEL_HORIZONTAL);
-  }
-  if (new_badge_type_.has_value()) {
-    dimensions.standard_width +=
-        BadgePainter::kBadgeHorizontalMargin +
-        views::BadgePainter::GetBadgeSize(
-            GetBadgeString(new_badge_type_.value()), font_list)
-            .width();
   }
 
   if (use_ash_system_ui_layout) {

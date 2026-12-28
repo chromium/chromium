@@ -154,9 +154,6 @@ AppMenuItemView::AppMenuItemView(views::MenuItemView* parent,
           base_action->GetProperty(AppMenuActionItem::kSecondaryTextKey)) {
     default_secondary_text_ = *secondary_text;
     SetSecondaryTitle(default_secondary_text_);
-    // The secondary title is not part of the accessible name, so expose it as
-    // the description for screen readers.
-    GetViewAccessibility().SetDescription(default_secondary_text_);
   }
 
   if (std::vector<gfx::Range>* highlight_ranges =
@@ -198,19 +195,17 @@ void AppMenuItemView::UpdateSecondaryTitle(
     return;
   }
 
-  // The row keeps its bounds, so a repaint is enough; ChildrenChanged() would
-  // move the menu selection back to the root mid-activation.
-  SetSecondaryTitle(secondary_title);
-  SchedulePaint();
-
-  // The secondary title is not part of the accessible name, so expose it as
-  // the description. Guard against the accessibility update destroying this
-  // view before the announcement below.
+  // SetSecondaryTitle() updates the accessible description; guard against an
+  // observer destroying this view before repainting or announcing.
   views::ViewTracker tracker(this);
-  GetViewAccessibility().SetDescription(secondary_title);
+  SetSecondaryTitle(secondary_title);
   if (!tracker.view()) {
     return;
   }
+
+  // The row keeps its bounds, so a repaint is enough; ChildrenChanged() would
+  // move the menu selection back to the root mid-activation.
+  SchedulePaint();
 
   // A description change is not read out on an already focused item, so also
   // announce it like the inline AppMenuZoomView label does. Only the activated

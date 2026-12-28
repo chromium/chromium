@@ -22,6 +22,7 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/models/menu_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/base/themed_vector_icon.h"
 #include "ui/base/ui_base_features.h"
@@ -32,6 +33,7 @@
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/range/range.h"
 #include "ui/gfx/skia_util.h"
+#include "ui/gfx/text_utils.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/actions/action_view_controller.h"
@@ -41,6 +43,7 @@
 #include "ui/views/controls/menu/menu_separator.h"
 #include "ui/views/controls/menu/submenu_view.h"
 #include "ui/views/controls/menu/test_menu_item_view.h"
+#include "ui/views/layout/layout_provider.h"
 #include "ui/views/style/platform_style.h"
 #include "ui/views/test/menu_test_utils.h"
 #include "ui/views/test/views_test_base.h"
@@ -885,6 +888,97 @@ TEST_F(MenuItemViewLayoutTest, IconAlignedWithPrimaryTitle) {
   EXPECT_EQ(asymmetric_y, asymmetric->icon_view()->y());
   EXPECT_EQ(asymmetric_y,
             TestMenuItemView::radio_check_image_view(asymmetric)->y());
+}
+
+TEST_F(MenuItemViewLayoutTest, SecondaryTitleExpandsWidthWithoutDoubleBadge) {
+  const std::u16string title = u"Short";
+  const std::u16string short_secondary = u"S";
+  const std::u16string long_secondary =
+      u"A secondary label that is much wider than the primary title";
+  MenuItemView* plain = root_menu()->AppendMenuItem(2, title);
+  MenuItemView* with_badge = root_menu()->AppendMenuItem(3, title);
+  with_badge->set_new_badge_type(ui::NewBadgeType::kNew);
+  MenuItemView* with_short_secondary_and_badge =
+      root_menu()->AppendMenuItem(4, title);
+  with_short_secondary_and_badge->SetSecondaryTitle(short_secondary);
+  with_short_secondary_and_badge->set_new_badge_type(ui::NewBadgeType::kNew);
+  MenuItemView* with_secondary = root_menu()->AppendMenuItem(5, title);
+  with_secondary->SetSecondaryTitle(long_secondary);
+  MenuItemView* with_secondary_and_badge =
+      root_menu()->AppendMenuItem(6, title);
+  with_secondary_and_badge->SetSecondaryTitle(long_secondary);
+  with_secondary_and_badge->set_new_badge_type(ui::NewBadgeType::kNew);
+
+  PerformLayout();
+
+  const gfx::FontList& font_list = MenuConfig::instance().font_list;
+  const int expected_delta = gfx::GetStringWidth(long_secondary, font_list) -
+                             gfx::GetStringWidth(title, font_list);
+  EXPECT_GT(expected_delta, 0);
+  EXPECT_EQ(with_secondary->GetDimensions().standard_width -
+                plain->GetDimensions().standard_width,
+            expected_delta);
+  EXPECT_EQ(with_secondary_and_badge->GetDimensions().standard_width,
+            with_secondary->GetDimensions().standard_width);
+
+  // When title + badge is wider than the secondary title, neither width is
+  // dropped.
+  EXPECT_LT(gfx::GetStringWidth(short_secondary, font_list),
+            gfx::GetStringWidth(title, font_list));
+  EXPECT_GT(with_badge->GetDimensions().standard_width,
+            plain->GetDimensions().standard_width);
+  EXPECT_EQ(with_short_secondary_and_badge->GetDimensions().standard_width,
+            with_badge->GetDimensions().standard_width);
+}
+
+TEST_F(MenuItemViewLayoutTest, EmptyTitleLabelAddsPaddingBeforeChildren) {
+  // Two non-icon children prevent IsContainer() from returning early when the
+  // title is empty.
+  auto add_children = [](MenuItemView* item) {
+    item->AddChildView(std::make_unique<View>())
+        ->SetPreferredSize(gfx::Size(10, 10));
+    item->AddChildView(std::make_unique<View>())
+        ->SetPreferredSize(gfx::Size(10, 10));
+  };
+
+  MenuItemView* empty_with_children = root_menu()->AppendMenuItem(2, u"");
+  add_children(empty_with_children);
+  MenuItemView* secondary_only = root_menu()->AppendMenuItem(3, u"");
+  secondary_only->SetSecondaryTitle(u"Secondary");
+  MenuItemView* secondary_with_children = root_menu()->AppendMenuItem(4, u"");
+  secondary_with_children->SetSecondaryTitle(u"Secondary");
+  add_children(secondary_with_children);
+  MenuItemView* badge_only = root_menu()->AppendMenuItem(5, u"");
+  badge_only->set_new_badge_type(ui::NewBadgeType::kNew);
+  MenuItemView* badge_with_children = root_menu()->AppendMenuItem(6, u"");
+  badge_with_children->set_new_badge_type(ui::NewBadgeType::kNew);
+  add_children(badge_with_children);
+
+  PerformLayout();
+
+  const int related_spacing = LayoutProvider::Get()->GetDistanceMetric(
+      DISTANCE_RELATED_LABEL_HORIZONTAL);
+  ASSERT_GT(related_spacing, 0);
+  ASSERT_GT(empty_with_children->GetDimensions().children_width, 0);
+  EXPECT_EQ(empty_with_children->GetDimensions().standard_width,
+            test_item()->GetDimensions().standard_width);
+  EXPECT_EQ(secondary_with_children->GetDimensions().standard_width,
+            secondary_only->GetDimensions().standard_width + related_spacing);
+  EXPECT_EQ(badge_with_children->GetDimensions().standard_width,
+            badge_only->GetDimensions().standard_width + related_spacing);
+}
+
+TEST_F(MenuItemViewLayoutTest, SecondaryTitleSetsAccessibleDescription) {
+  MenuItemView* item = root_menu()->AppendMenuItem(2, u"Title");
+  item->GetViewAccessibility().SetDescription(u"Existing");
+  item->SetSecondaryTitle(u"");
+  EXPECT_EQ(item->GetViewAccessibility().GetCachedDescription(), u"Existing");
+
+  item->SetSecondaryTitle(u"Subtitle");
+  EXPECT_EQ(item->GetViewAccessibility().GetCachedDescription(), u"Subtitle");
+
+  item->SetSecondaryTitle(u"");
+  EXPECT_TRUE(item->GetViewAccessibility().GetCachedDescription().empty());
 }
 
 // An item's icon-to-label spacing moves only that item's label.
