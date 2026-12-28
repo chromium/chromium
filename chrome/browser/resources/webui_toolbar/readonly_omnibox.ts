@@ -337,19 +337,12 @@ export class ReadonlyOmniboxElement extends CrLitElement {
   private isDraggingFromSelf_: boolean = false;
   private droppedOnSelf_: boolean = false;
   private onSelectionChangeBound_ = this.onSelectionChange_.bind(this);
-  // Listened on the window, since the release of a press on the input can land
-  // on another element, e.g. after drag-selecting past the end of the input.
-  private onMouseUpBound_ = this.onInputMouseUp.bind(this);
 
   // Bitmap of mouse buttons down. This is using `event.button` as bit position,
   // not their position in `event.buttons`, as that's what's most convenient to
   // use for updates in down/up event. (The two representations are not in the
   // same order).
   private mouseButtonDown_: number = 0;
-
-  // Identifies the latest `adjustOmniboxTextForCopy()` request, so that
-  // responses for older selections are dropped.
-  private adjustedCopyResultRequestId_: number = 0;
 
   // These are the mouse coordinates captured when `selectAllOnMouseRelease_`
   // was set to true.
@@ -384,7 +377,6 @@ export class ReadonlyOmniboxElement extends CrLitElement {
     this.focusRequestHandle_ = this.browserProxy_.addFocusRequestListener(
         this.onFocusRequest.bind(this));
     document.addEventListener('selectionchange', this.onSelectionChangeBound_);
-    window.addEventListener('mouseup', this.onMouseUpBound_);
     // super.connectedCallback() ensures the initial render has completed, so
     // `this.$.textInput` is ready to track on both initial connect and
     // reconnect.
@@ -397,7 +389,6 @@ export class ReadonlyOmniboxElement extends CrLitElement {
     this.browserProxy_.removeFocusRequestListener(this.focusRequestHandle_);
     document.removeEventListener(
         'selectionchange', this.onSelectionChangeBound_);
-    window.removeEventListener('mouseup', this.onMouseUpBound_);
     this.trackedElementManager_.stopTracking(this.$.textInput);
     this.removeInputHighlights_();
   }
@@ -442,6 +433,7 @@ export class ReadonlyOmniboxElement extends CrLitElement {
     textInput.addEventListener(
         'pointercancel', this.onInputPointerCancel_.bind(this));
     textInput.addEventListener('mousedown', this.onInputMouseDown.bind(this));
+    textInput.addEventListener('mouseup', this.onInputMouseUp.bind(this));
     textInput.addEventListener('mousemove', this.onInputMouseMove_.bind(this));
     textInput.addEventListener('keydown', this.onInputKeyDown.bind(this));
     textInput.addEventListener('keyup', this.onInputKeyUp.bind(this));
@@ -526,17 +518,6 @@ export class ReadonlyOmniboxElement extends CrLitElement {
         this.syncedSelection_ = this.getMojoSelection();
       }
 
-      // The browser adjusts the copied text based on the page URL, not just the
-      // selected text, so refresh it when either changes. The selection may be
-      // unchanged, e.g. when navigating between http:// and https:// URLs that
-      // elide to the same text.
-      const oldViewState = changedProperties.get('omniboxViewState');
-      if (textOrInlineChanged || !oldViewState ||
-          oldViewState.formattedFullUrl !==
-              this.omniboxViewState.formattedFullUrl) {
-        this.updateAdjustedCopyResult_();
-      }
-
       // Make sure we set the right view visible. Normally we want the <input>
       // when we have focus, but it's also responsible for drawing the
       // placeholder if it's enabled.
@@ -565,6 +546,7 @@ export class ReadonlyOmniboxElement extends CrLitElement {
       }
 
       const currentTabVersion = this.omniboxViewState.tabSwitchVersion;
+      const oldViewState = changedProperties.get('omniboxViewState');
       if (oldViewState && currentTabVersion !== oldViewState.tabSwitchVersion) {
         this.updateComplete.then(() => {
           this.inputDelegate_.handleTabSwitchRendered(currentTabVersion);
@@ -760,9 +742,6 @@ export class ReadonlyOmniboxElement extends CrLitElement {
   private onInputBlur(): void {
     this.switchView_(/*hasFocus=*/ false);
     this.lastFocusAcquisition_ = null;
-    // A release can be lost while focus is elsewhere, e.g. in a context menu,
-    // so don't let a stale press outlive the focus.
-    this.resetPressedState_();
 
     // If the document lost focus while `#textInput` remains this shadow root's
     // active element, the blur came from the hosting WebView losing focus
@@ -869,11 +848,6 @@ export class ReadonlyOmniboxElement extends CrLitElement {
   }
 
   private onInputMouseUp(event: MouseEvent): void {
-    // Ignore releases of buttons that weren't pressed on the input, e.g. clicks
-    // on other toolbar elements.
-    if ((this.mouseButtonDown_ & (1 << event.button)) === 0) {
-      return;
-    }
     this.mouseButtonDown_ &= ~(1 << event.button);
     const willSelectAll =
         this.selectAllOnMouseRelease_ && isOnlyLeftButton(event);
@@ -1139,12 +1113,6 @@ export class ReadonlyOmniboxElement extends CrLitElement {
   }
 
   private onContextMenu_(event: PointerEvent): void {
-    // On Linux and Mac the context menu opens on mouse press (right button, or
-    // Ctrl+left button on Mac), and the native menu takes the matching release,
-    // so no mouseup follows. The same goes for a touch long press. Clear the
-    // pressed state here, or it stays set, blocking selection updates and
-    // turning later taps into multi-touch.
-    this.resetPressedState_();
     // We want the menu handled on the C++ side, so we let default handling
     // happen, and prevent the toolbar's own handling.
     event.stopPropagation();
@@ -1333,43 +1301,28 @@ export class ReadonlyOmniboxElement extends CrLitElement {
     this.isComposing = false;
   }
 
-  // Drops the copy result and any pending request for it, so that copy and drag
-  // fall back to the selected text until a new result arrives.
-  private clearAdjustedCopyResult_(): void {
-    ++this.adjustedCopyResultRequestId_;
-    this.adjustedCopyResult = null;
-  }
-
   private updateAdjustedCopyResult_(): void {
-    this.clearAdjustedCopyResult_();
     const input = this.$.textInput.inputElement;
     const start = input.selectionStart!;
     const end = input.selectionEnd!;
-    if (start === end) {
-      return;
-    }
-    const requestId = this.adjustedCopyResultRequestId_;
-    const selectedText = input.value.substring(start, end);
-    this.browserProxy_.toolbarUIHandler
-        .adjustOmniboxTextForCopy(selectedText, start)
-        .then(response => {
-          if (requestId === this.adjustedCopyResultRequestId_) {
+    if (start !== end) {
+      const selectedText = input.value.substring(start, end);
+      this.browserProxy_.toolbarUIHandler
+          .adjustOmniboxTextForCopy(selectedText, start)
+          .then(response => {
             this.adjustedCopyResult = response || null;
-          }
-        })
-        .catch(() => {
-          if (requestId === this.adjustedCopyResultRequestId_) {
+          })
+          .catch(() => {
             this.adjustedCopyResult = null;
-          }
-        });
+          });
+    } else {
+      this.adjustedCopyResult = null;
+    }
   }
 
   private onSelectionChange_(): void {
     this.maybeClearAccessibilityPseudoFocus_();
     if (this.mouseButtonDown_ !== 0) {
-      // The copy result no longer matches the selection. A new one is fetched
-      // on mouse release.
-      this.clearAdjustedCopyResult_();
       return;
     }
     if (this.hasFocus()) {
@@ -1381,21 +1334,11 @@ export class ReadonlyOmniboxElement extends CrLitElement {
     this.updateAdjustedCopyResult_();
   }
 
-  // Forgets pressed mouse buttons and touch points, for when their release
-  // won't be seen.
-  private resetPressedState_(): void {
-    this.mouseButtonDown_ = 0;
-    this.selectAllOnMouseRelease_ = false;
-    this.activeTouchIds_.clear();
-    this.wasMultiTouch_ = false;
-    this.selectAllOnTouchRelease_ = false;
-  }
-
   private onDragEnd_(): void {
     this.isDraggingFromSelf_ = false;
-    // The drag consumed the release, so no mouseup follows. Clear the pressed
-    // state, so that selection changes are sent to the browser.
-    this.resetPressedState_();
+    // The drag consumed the mouse release, so no mouseup follows. Clear the
+    // pressed buttons, so that selection changes are sent to the browser.
+    this.mouseButtonDown_ = 0;
     if (this.droppedOnSelf_) {
       this.droppedOnSelf_ = false;
       // Like the native omnibox, put the caret after the dropped text, rather
