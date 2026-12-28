@@ -196,11 +196,8 @@
            configurationHandler:^(HomeCustomizationToggleCell* cell,
                                   NSIndexPath* indexPath,
                                   NSString* itemIdentifier) {
-             CustomizationToggleType toggleType =
-                 (CustomizationToggleType)[itemIdentifier integerValue];
-             BOOL enabled = weakSelf.toggleMap.at(toggleType);
-             [cell configureCellWithType:toggleType enabled:enabled];
-             cell.mutator = weakSelf.mutator;
+             [weakSelf configureToggleCell:cell
+                        withItemIdentifier:itemIdentifier];
            }];
 
   if (!self.customizationDisabledByPolicy) {
@@ -691,6 +688,16 @@
   CGImageRelease(croppedImageRef);
 
   return croppedImage;
+}
+
+// Configures a `HomeCustomizationToggleCell` for the given item identifier.
+- (void)configureToggleCell:(HomeCustomizationToggleCell*)cell
+         withItemIdentifier:(NSString*)itemIdentifier {
+  CustomizationToggleType toggleType =
+      (CustomizationToggleType)[itemIdentifier integerValue];
+  BOOL enabled = _toggleMap.at(toggleType);
+  [cell configureCellWithType:toggleType enabled:enabled];
+  cell.mutator = self.mutator;
 }
 
 // Configures a `HomeCustomizationBackgroundCell` with the provided background

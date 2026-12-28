@@ -103,6 +103,11 @@ const NSTimeInterval kAnimationIntervalSeconds = 0.5;
 @synthesize additionalViewWillTransitionToSizeHandler =
     _additionalViewWillTransitionToSizeHandler;
 
+- (void)dealloc {
+  [_loadingTimer invalidate];
+  _loadingTimer = nil;
+}
+
 - (void)viewDidLoad {
   [super viewDidLoad];
 
@@ -164,12 +169,14 @@ const NSTimeInterval kAnimationIntervalSeconds = 0.5;
                                                 : [self skeletonSnapshot];
   [_diffableDataSource applySnapshot:initialSnapshot animatingDifferences:NO];
 
-  _loadingTimer =
-      [NSTimer scheduledTimerWithTimeInterval:(kAnimationIntervalSeconds)
-                                       target:self
-                                     selector:@selector(updateLoadingAnimation)
-                                     userInfo:nil
-                                      repeats:YES];
+  if (!_backgroundCollectionConfigurations) {
+    _loadingTimer =
+        [NSTimer scheduledTimerWithTimeInterval:kAnimationIntervalSeconds
+                                        repeats:YES
+                                          block:^(NSTimer* timer) {
+                                            [weakSelf updateLoadingAnimation];
+                                          }];
+  }
 
   _collectionView.translatesAutoresizingMaskIntoConstraints = NO;
   [self.view addSubview:_collectionView];

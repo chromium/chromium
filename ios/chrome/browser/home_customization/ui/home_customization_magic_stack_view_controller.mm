@@ -80,11 +80,8 @@
            configurationHandler:^(HomeCustomizationToggleCell* cell,
                                   NSIndexPath* indexPath,
                                   NSString* itemIdentifier) {
-             CustomizationToggleType toggleType =
-                 (CustomizationToggleType)[itemIdentifier integerValue];
-             BOOL enabled = self.toggleMap.at(toggleType);
-             [cell configureCellWithType:toggleType enabled:enabled];
-             cell.mutator = weakSelf.mutator;
+             [weakSelf configureToggleCell:cell
+                        withItemIdentifier:itemIdentifier];
            }];
   _headerRegistration = [UICollectionViewSupplementaryRegistration
       registrationWithSupplementaryClass:[HomeCustomizationHeaderView class]
@@ -94,6 +91,16 @@
                                            NSIndexPath* indexPath) {
                       header.page = CustomizationMenuPage::kMagicStack;
                     }];
+}
+
+// Configures a `HomeCustomizationToggleCell` for the given item identifier.
+- (void)configureToggleCell:(HomeCustomizationToggleCell*)cell
+         withItemIdentifier:(NSString*)itemIdentifier {
+  CustomizationToggleType toggleType =
+      (CustomizationToggleType)[itemIdentifier integerValue];
+  BOOL enabled = _toggleMap.at(toggleType);
+  [cell configureCellWithType:toggleType enabled:enabled];
+  cell.mutator = self.mutator;
 }
 
 // Creates a data snapshot representing the content of the collection view.
