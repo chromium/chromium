@@ -278,6 +278,18 @@ std::string WebUIToolbarLayoutCssHelper::GenerateLayoutConstantsCss() {
   AddFontVariables("--omnibox-chip", CONTEXT_OMNIBOX_PRIMARY,
                    views::style::STYLE_BODY_4_EMPHASIS, typography_provider,
                    css_string);
+  // Keeps <location-icon> security/status chip labels readable to at least 10
+  // characters in narrow windows. Computed from TypographyProvider's
+  // GetExpectedTextWidth(10) rather than CSS `10ch` (which measures the '0'
+  // glyph advance width and is wider than average characters) to match native
+  // LocationIconView::GetMinimumSizeForPreferredSize() exactly.
+  const int location_icon_min_label_width =
+      typography_provider
+          .GetFont(CONTEXT_OMNIBOX_PRIMARY, views::style::STYLE_BODY_4_EMPHASIS)
+          .GetExpectedTextWidth(10);
+  base::StrAppend(&css_string,
+                  {"--location-icon-min-label-width:",
+                   base::NumberToString(location_icon_min_label_width), "px;"});
   AddFontVariables("--permission-chip", views::style::CONTEXT_BUTTON_MD,
                    views::style::STYLE_PRIMARY, typography_provider,
                    css_string);

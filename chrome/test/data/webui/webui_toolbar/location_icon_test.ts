@@ -11,7 +11,7 @@ import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://
 import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {hasStyle, microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {AnimationTracker, BrowserProxyImpl, IconTable, IconType, LhsChipIdentifier, PointerProxyImpl, SecurityChipRole} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {AnimationTracker, BrowserProxyImpl, IconTable, IconType, LhsChipIdentifier, PointerProxyImpl, SecurityChipRole, SecurityLevel} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {IconFromTableElement, LocationIconElement, PointerProxy} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {TestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
@@ -766,6 +766,104 @@ suite('LocationIconTest', function() {
       window.clearTimeout = originalClearTimeout;
     }
   });
+
+  test(
+      'Enforces 10-character minimum label width floor when constrained',
+      async function() {
+        const wrapper = document.createElement('div');
+        wrapper.style.display = 'flex';
+        wrapper.style.width = '60px';
+        wrapper.style.setProperty(
+            '--location-bar-page-info-icon-padding-start', '4px');
+        wrapper.style.setProperty(
+            '--location-bar-page-info-icon-padding-end', '4px');
+        wrapper.style.setProperty(
+            '--location-bar-page-info-icon-padding-top', '4px');
+        wrapper.style.setProperty(
+            '--location-bar-page-info-icon-padding-bottom', '4px');
+        wrapper.style.setProperty(
+            '--location-bar-page-info-icon-dangerous-leading-padding', '6px');
+        wrapper.style.setProperty(
+            '--location-bar-page-info-icon-dangerous-trailing-padding', '10px');
+        wrapper.style.setProperty('--location-bar-leading-icon-size', '16px');
+        wrapper.style.setProperty(
+            '--location-bar-child-internal-spacing', '4px');
+        wrapper.style.setProperty(
+            '--location-bar-page-info-icon-label-extra-trailing-padding',
+            '4px');
+        wrapper.style.setProperty('--location-icon-min-label-width', '70px');
+        wrapper.style.setProperty('--ease-out-cubic-bezier', 'linear');
+        wrapper.appendChild(locationIcon);
+        const filler = document.createElement('div');
+        filler.style.flex = '1 0 200px';
+        wrapper.appendChild(filler);
+        document.body.appendChild(wrapper);
+
+        locationIcon.state = {
+          icon: {handleId: 0n},
+          securityLevel: SecurityLevel.kSecure,
+          text: 'Long Organization Certificate Name Inc.',
+          tooltip: '',
+          isClickable: true,
+          isTextDangerous: false,
+          isVisible: true,
+          isContextMenuVisible: false,
+          accessibilityState:
+              {role: SecurityChipRole.kButton, label: '', description: ''},
+        };
+        await microtasksFinished();
+        const textEl =
+            locationIcon.shadowRoot.querySelector<HTMLElement>('#text');
+        assertTrue(!!textEl);
+        textEl.getAnimations().forEach(animation => animation.finish());
+
+        // Expected floor: 4 + 16 + 4 + 70 + 4 + 4 = 102px.
+        assertEquals(
+            102, Math.round(locationIcon.getBoundingClientRect().width));
+        assertEquals(
+            102,
+            Math.round(locationIcon.$.button.getBoundingClientRect().width));
+
+        // Dangerous state uses its leading/trailing padding instead of the
+        // standard padding + extra trailing padding:
+        // 6 + 16 + 4 + 70 + 10 = 106px.
+        locationIcon.state = {
+          ...locationIcon.state,
+          securityLevel: SecurityLevel.kDangerous,
+        };
+        await microtasksFinished();
+        textEl.getAnimations().forEach(animation => animation.finish());
+        assertEquals(
+            106, Math.round(locationIcon.getBoundingClientRect().width));
+        assertEquals(
+            106,
+            Math.round(locationIcon.$.button.getBoundingClientRect().width));
+
+        // Short labels (< 10 chars) stay at their natural unconstrained width
+        // rather than collapsing to icon-only width (4 + 16 + 4 = 24px) or
+        // being padded up to 102px.
+        locationIcon.state = {
+          ...locationIcon.state,
+          securityLevel: SecurityLevel.kSecure,
+          text: 'File',
+        };
+        await microtasksFinished();
+        textEl.getAnimations().forEach(animation => animation.finish());
+        const constrainedShortWidth =
+            Math.round(locationIcon.getBoundingClientRect().width);
+        assertTrue(constrainedShortWidth > 24);
+        assertTrue(constrainedShortWidth < 102);
+        assertEquals(
+            constrainedShortWidth,
+            Math.round(locationIcon.$.button.getBoundingClientRect().width));
+
+        filler.remove();
+        wrapper.style.width = '400px';
+        assertEquals(
+            Math.round(locationIcon.getBoundingClientRect().width),
+            constrainedShortWidth);
+        wrapper.remove();
+      });
 
   test('Accessibility state properties', async function() {
     locationIcon.state = {

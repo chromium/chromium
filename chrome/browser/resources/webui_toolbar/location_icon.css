@@ -9,18 +9,40 @@
  * #css_wrapper_metadata_end */
 
 :host {
+  --chip-padding-start: var(--location-bar-page-info-icon-padding-start, 0px);
+  --chip-padding-end: var(--location-bar-page-info-icon-padding-end, 0px);
+  --label-padding-end:
+      var(--location-bar-page-info-icon-label-extra-trailing-padding, 0px);
   display: inline-flex;
   interpolate-size: allow-keywords;
-  /* Prevents the default flex 'auto' min-width from resisting compression. If
-   * the omnibox space shrinks (e.g., small browser window), this enables the
-   * chip to safely shrink and crop instead of overflowing the flex layout.
-   *
-   * Note: Native C++ LocationIconView strictly enforces a compression floor
-   * of 10 characters. We map this to 0 instead, because applying a CSS
-   * min-width: min(10ch, max-content) floor would instantly snap the element
-   * to full width upon rendering, irreparably breaking the smooth 150ms
-   * expanding width animation sequence. */
   min-width: 0;
+}
+
+:host([has-text]) {
+  /* Enforces native LocationIconView::GetMinimumSizeForPreferredSize()'s
+   * 10-character compression floor (--location-icon-min-label-width) so
+   * security/status chip labels (e.g. "Not secure", "Dangerous", extension
+   * names) stay readable when the location bar narrows, while keeping short
+   * labels (< 10 chars) and mid-animation widths at max-content. */
+  min-width: calc-size(
+      max-content,
+      min(size,
+          var(--chip-padding-start) +
+              var(--location-bar-leading-icon-size, 0px) +
+              var(--location-bar-child-internal-spacing, 0px) +
+              var(--location-icon-min-label-width, 0px) +
+              var(--label-padding-end) +
+              var(--chip-padding-end)));
+}
+
+:host([has-text][is-dangerous]) {
+  --chip-padding-start:
+      var(--location-bar-page-info-icon-dangerous-leading-padding, 0px);
+  --chip-padding-end:
+      var(--location-bar-page-info-icon-dangerous-trailing-padding, 0px);
+  /* Prevent mathematically double-applying the extra trailing pad. Keep the
+   * px unit so calc-size() addition remains valid. */
+  --label-padding-end: 0px;
 }
 
 /* The chip, defining its shape, size, and base colors.
@@ -40,9 +62,8 @@
       var(--location-bar-page-info-icon-padding-top) +
       var(--location-bar-page-info-icon-padding-bottom));
   --toolbar-chip-icon-size: var(--location-bar-leading-icon-size);
-  --toolbar-chip-padding-start:
-      var(--location-bar-page-info-icon-padding-start);
-  --toolbar-chip-padding-end: var(--location-bar-page-info-icon-padding-end);
+  --toolbar-chip-padding-start: var(--chip-padding-start);
+  --toolbar-chip-padding-end: var(--chip-padding-end);
   /* The spacing around the label is fully managed by #text below (so that it
    * can be animated), so opt out of the chip's implicit label cushion. */
   --toolbar-chip-label-side-spacing: 0px;
@@ -58,6 +79,14 @@
       var(--color-omnibox-icon-pressed, transparent);
 }
 
+:host([has-text]) #button {
+  /* Allow #button and #text (which uses white-space: nowrap and
+   * width: max-content) to shrink and clip to :host's clamped min-width floor
+   * instead of overflowing past :host into the omnibox, while leaving the
+   * icon-only state at min-width: auto. */
+  min-width: 0;
+}
+
 #icon {
   width: var(--location-bar-leading-icon-size);
   height: var(--location-bar-leading-icon-size);
@@ -66,13 +95,6 @@
 :host([is-dangerous]) #button {
   --toolbar-chip-fg-color:
       var(--color-omnibox-security-chip-dangerous, currentColor);
-}
-
-:host([has-text][is-dangerous]) #button {
-  --toolbar-chip-padding-start:
-      var(--location-bar-page-info-icon-dangerous-leading-padding);
-  --toolbar-chip-padding-end:
-      var(--location-bar-page-info-icon-dangerous-trailing-padding);
 }
 
 :host([is-text-dangerous]) #button {
@@ -129,16 +151,10 @@
   margin-inline-start: var(--location-bar-child-internal-spacing);
 
   /* Some expanded states require overriding trailing margin */
-  padding-inline-end:
-      var(--location-bar-page-info-icon-label-extra-trailing-padding);
+  padding-inline-end: var(--label-padding-end);
 
   transition: width 150ms var(--ease-out-cubic-bezier),
               opacity 150ms var(--ease-out-cubic-bezier),
               margin-inline-start 150ms var(--ease-out-cubic-bezier),
               padding-inline-end 150ms var(--ease-out-cubic-bezier);
-}
-
-:host([has-text][is-dangerous]) #text {
-  /* Prevent mathematically double-applying the extra trailing pad */
-  padding-inline-end: 0;
 }

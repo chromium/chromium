@@ -6,11 +6,13 @@
 
 #include "base/containers/span.h"
 #include "base/memory/ref_counted_memory.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/ui/views/chrome_typography.h"
 #include "chrome/common/url_constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/views/style/typography.h"
+#include "ui/views/style/typography_provider.h"
 #include "ui/views/test/test_layout_provider.h"
 
 class WebUIToolbarLayoutCssHelperTest : public testing::Test {
@@ -45,6 +47,15 @@ TEST_F(WebUIToolbarLayoutCssHelperTest, GenerateLayoutConstantsCss) {
   EXPECT_TRUE(css.find("--omnibox-primary-font-weight:400;") !=
               std::string::npos);
   EXPECT_TRUE(css.find("--glic-button-font-family:") != std::string::npos);
+
+  const int expected_min_label_width =
+      views::TypographyProvider::Get()
+          .GetFont(CONTEXT_OMNIBOX_PRIMARY, views::style::STYLE_BODY_4_EMPHASIS)
+          .GetExpectedTextWidth(10);
+  EXPECT_GT(expected_min_label_width, 0);
+  EXPECT_NE(css.find("--location-icon-min-label-width:" +
+                     base::NumberToString(expected_min_label_width) + "px;"),
+            std::string::npos);
 }
 
 TEST_F(WebUIToolbarLayoutCssHelperTest, ShouldHandleRequest) {
