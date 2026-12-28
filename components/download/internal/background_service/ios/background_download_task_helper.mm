@@ -76,7 +76,9 @@ class DownloadTaskInfo {
 
 - (instancetype)initWithTaskRunner:
     (scoped_refptr<base::SingleThreadTaskRunner>)taskRunner {
-  _taskRunner = taskRunner;
+  if ((self = [super init])) {
+    _taskRunner = taskRunner;
+  }
   return self;
 }
 
@@ -257,8 +259,15 @@ namespace download {
 struct URLSessionHelper {
   URLSessionHelper(BackgroundDownloadDelegate* delegate, NSURLSession* session)
       : delegate(delegate), session(session) {}
-  BackgroundDownloadDelegate* delegate = nullptr;
-  NSURLSession* session = nullptr;
+  URLSessionHelper(const URLSessionHelper&) = delete;
+  URLSessionHelper& operator=(const URLSessionHelper&) = delete;
+  ~URLSessionHelper() {
+    if (session) {
+      [session invalidateAndCancel];
+    }
+  }
+  BackgroundDownloadDelegate* delegate = nil;
+  NSURLSession* session = nil;
 };
 
 using CreateUrlSessionCallback =
@@ -326,6 +335,7 @@ class BackgroundDownloadTaskHelperImpl : public BackgroundDownloadTaskHelper {
   void OnNSURLSessionCreated(std::unique_ptr<URLSessionHelper> session_helper) {
     delegate_ = session_helper->delegate;
     session_ = session_helper->session;
+    session_helper->session = nil;
     ProcessDownloadTasks();
   }
 
