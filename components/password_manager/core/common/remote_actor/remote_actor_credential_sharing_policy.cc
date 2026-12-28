@@ -5,6 +5,7 @@
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string_view>
@@ -131,9 +132,15 @@ bool IsRemoteActorCredentialSharingAllowedForOrigin(const url::Origin& origin) {
 }
 
 bool IsAllowedSearchIframeEmbedderOrigin(const url::Origin& origin) {
-  static const base::NoDestructor<url::Origin> kAllowedEmbedderOrigin(
-      url::Origin::Create(GURL("https://www.google.com")));
-  return !origin.opaque() && origin == *kAllowedEmbedderOrigin;
+  static const base::NoDestructor<std::array<url::Origin, 4>>
+      kAllowedEmbedderOrigins({
+          url::Origin::Create(GURL("https://www.google.com")),
+          url::Origin::Create(GURL("https://gws-prod.corp.google.com")),
+          url::Origin::Create(GURL("https://search-latest.corp.google.com")),
+          url::Origin::Create(GURL("https://search-stable.corp.google.com")),
+      });
+  return !origin.opaque() &&
+         std::ranges::contains(*kAllowedEmbedderOrigins, origin);
 }
 
 bool IsAllowedSearchSubframeOriginPair(const url::Origin& origin,

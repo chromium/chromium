@@ -42,7 +42,8 @@ bool IsRemoteActorCredentialSharingAllowedForOrigin(const url::Origin& origin);
 // Returns true if `origin` is allowed to embed a `https://search.google.com`
 // direct child iframe that invokes `chrome.requestAgentAuthentication()` or
 // `chrome.requestAgentManualAuthentication()`. Strictly matches
-// `https://www.google.com` (default HTTPS port 443, non-opaque).
+// `https://www.google.com` and the compiled-in corp/staging Search embedder
+// origins (default HTTPS port 443, non-opaque).
 bool IsAllowedSearchIframeEmbedderOrigin(const url::Origin& origin);
 
 // Returns true if a direct child iframe with `origin` embedded in

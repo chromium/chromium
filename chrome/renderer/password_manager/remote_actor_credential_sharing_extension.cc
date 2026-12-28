@@ -80,8 +80,8 @@ bool ShouldExposeRemoteActorCredentialSharingJavascriptApi(
   }
 
   // Only allow direct child iframes (never nested grandchildren) embedded in
-  // `https://www.google.com`. In an OOPIF, `Parent()` / `Top()` will be a
-  // `blink::WebRemoteFrame`, so never cast them to `WebLocalFrame`.
+  // allowlisted Search embedder origins. In an OOPIF, `Parent()` / `Top()` will
+  // be a `blink::WebRemoteFrame`, so never cast them to `WebLocalFrame`.
   blink::WebFrame* parent = web_frame->Parent();
   if (!parent || parent != web_frame->Top()) {
     return false;

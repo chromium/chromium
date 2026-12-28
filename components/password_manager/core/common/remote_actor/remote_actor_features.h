@@ -80,7 +80,7 @@ bool RemoteActorCredentialSharingRequireUserActivationEnabled();
 bool RemoteActorCredentialSharingOriginIsolationEnabled();
 
 // Returns whether `https://search.google.com` direct child iframes embedded in
-// `https://www.google.com` are allowed to use
+// allowlisted Search embedder origins are allowed to use
 // `chrome.requestAgentAuthentication()` and
 // `chrome.requestAgentManualAuthentication()` on Desktop (the latter is still
 // separately gated by `RemoteActorManualAuthenticationSearchEnabled()`).

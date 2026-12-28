@@ -33,7 +33,7 @@ class Arguments;
 // main frame origins, and `chrome.requestAgentAuthentication` and
 // `chrome.requestAgentManualAuthentication` (when enabled for Search) to
 // isolated `https://search.google.com` direct child iframes embedded in
-// `https://www.google.com`.
+// allowlisted Search embedder origins.
 //
 // clang-format off
 // API                              | Actor  | Iframe* | User activation
@@ -53,7 +53,7 @@ class Arguments;
 // clang-format on
 //
 // * No = primary main frame; Yes = direct, isolated https://search.google.com
-//   child of https://www.google.com (Desktop kill switch).
+//   child of an allowlisted Search embedder origin (Desktop kill switch).
 // + Controlled by the API's RequireUserActivation feature flag (see
 //   `remote_actor_features.cc` for defaults); accepts transient activation or
 //   the one-time same-site popup-opener fallback.

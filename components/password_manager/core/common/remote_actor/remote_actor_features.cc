@@ -60,7 +60,7 @@ BASE_FEATURE(kRemoteActorCredentialSharingOriginIsolation,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Kill switch for allowing `https://search.google.com` direct child iframes
-// embedded in `https://www.google.com` to call
+// embedded in allowlisted Search embedder origins to call
 // `chrome.requestAgentAuthentication()` and
 // `chrome.requestAgentManualAuthentication()` on Desktop. Enabled by default.
 BASE_FEATURE(kRemoteActorCredentialSharingSearchIframe,

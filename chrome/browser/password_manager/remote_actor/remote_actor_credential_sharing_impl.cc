@@ -123,12 +123,12 @@ bool IsAllowedPrimaryMainFrame(content::RenderFrameHost& rfh) {
 
 // Checks the structural, origin, and process-isolation invariants for a direct
 // single-level Search child iframe (`https://search.google.com`) embedded in a
-// top-level `https://www.google.com` document, independent of whether the page
-// is currently active or primary.
+// top-level allowlisted Search embedder document, independent of whether the
+// page is currently active or primary.
 //
-// Only a direct `A -> B` topology (`www.google.com` top-level main frame ->
-// `search.google.com` child) is allowed; any deeper nesting (e.g., `A -> A ->
-// B` or `A -> A -> A -> B`) is rejected.
+// Only a direct `A -> B` topology (allowlisted Search embedder top-level main
+// frame -> `search.google.com` child) is allowed; any deeper nesting (e.g.,
+// `A -> A -> B` or `A -> A -> A -> B`) is rejected.
 bool HasAllowedSearchSubframeOriginAndIsolation(content::RenderFrameHost& rfh) {
   if (!features::RemoteActorCredentialSharingSearchIframeEnabled()) {
     return false;
