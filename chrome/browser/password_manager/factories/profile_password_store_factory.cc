@@ -60,7 +60,7 @@ scoped_refptr<RefcountedKeyedService> BuildPasswordStore(
 
   ps->Init();
   password_manager::SanitizeAndMigrateCredentials(
-      CredentialsCleanerRunnerFactory::GetForProfile(profile), ps,
+      CredentialsCleanerRunnerFactory::GetForProfile(profile), ps.get(),
       password_manager::kProfileStore, profile->GetPrefs(), base::Seconds(60),
       base::BindRepeating(&GetNetworkContext, profile));
 #if !BUILDFLAG(IS_ANDROID)

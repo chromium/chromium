@@ -14,7 +14,6 @@
 
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
 #include "components/password_manager/core/browser/credentials_cleaner.h"
@@ -64,7 +63,7 @@ class HttpCredentialCleaner : public PasswordStoreConsumer,
   // A preference from |prefs| is used to set the last time (in seconds) when
   // the cleaning was performed.
   HttpCredentialCleaner(
-      scoped_refptr<PasswordStoreInterface> store,
+      PasswordStoreInterface* store,
       base::RepeatingCallback<network::mojom::NetworkContext*()>
           network_context_getter,
       PrefService* prefs);
@@ -108,7 +107,7 @@ class HttpCredentialCleaner : public PasswordStoreConsumer,
   void SetPrefIfDone();
 
   // Clean-up is performed on |store_|.
-  scoped_refptr<PasswordStoreInterface> store_;
+  raw_ptr<PasswordStoreInterface> store_;
 
   // Needed to create HSTS request.
   base::RepeatingCallback<network::mojom::NetworkContext*()>

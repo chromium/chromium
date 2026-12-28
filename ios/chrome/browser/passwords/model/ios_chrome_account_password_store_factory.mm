@@ -58,9 +58,9 @@ IOSChromeAccountPasswordStoreFactory::BuildServiceInstanceFor(
           std::make_unique<AffiliatedMatchHelper>(affiliation_service)));
   password_store->Init();
   password_manager::SanitizeAndMigrateCredentials(
-      CredentialsCleanerRunnerFactory::GetForProfile(profile), password_store,
-      password_manager::kAccountStore, profile.GetPrefs(), base::Minutes(1),
-      base::NullCallback());
+      CredentialsCleanerRunnerFactory::GetForProfile(profile),
+      password_store.get(), password_manager::kAccountStore, profile.GetPrefs(),
+      base::Minutes(1), base::NullCallback());
   auto password_affiliation_adapter =
       std::make_unique<password_manager::PasswordAffiliationSourceAdapter>();
   password_affiliation_adapter->RegisterPasswordStore(password_store.get());

@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
 #include "components/password_manager/core/browser/credentials_cleaner.h"
@@ -30,8 +29,7 @@ class OldGoogleCredentialCleaner : public PasswordStoreConsumer,
   // The cleaning will be made for credentials from |store|.
   // A preference from |prefs| is used to set the last time (in seconds) when
   // the cleaning was performed.
-  OldGoogleCredentialCleaner(scoped_refptr<PasswordStoreInterface> store,
-                             PrefService* prefs);
+  OldGoogleCredentialCleaner(PasswordStoreInterface* store, PrefService* prefs);
   ~OldGoogleCredentialCleaner() override;
 
   OldGoogleCredentialCleaner(const OldGoogleCredentialCleaner&) = delete;
@@ -50,7 +48,7 @@ class OldGoogleCredentialCleaner : public PasswordStoreConsumer,
           results_or_error) override;
 
   // Clean-up is performed on |store_|.
-  scoped_refptr<PasswordStoreInterface> store_;
+  raw_ptr<PasswordStoreInterface> store_;
 
   // |prefs_| is not an owning pointer. It is used to record he last time (in
   // seconds) when the cleaning was performed.

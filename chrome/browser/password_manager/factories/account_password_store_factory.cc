@@ -44,9 +44,8 @@ network::mojom::NetworkContext* GetNetworkContext(Profile* profile) {
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-void MaybeClearStatsTableForSyncToSigninMigration(
-    scoped_refptr<PasswordStoreInterface> store,
-    PrefService* prefs) {
+void MaybeClearStatsTableForSyncToSigninMigration(PasswordStoreInterface* store,
+                                                  PrefService* prefs) {
   if (!prefs->GetBoolean(
           syncer::prefs::kCleanUpStatsTableFromAccountPasswordStore)) {
     return;
@@ -91,7 +90,7 @@ scoped_refptr<RefcountedKeyedService> BuildPasswordStore(
 
   ps->Init();
   password_manager::SanitizeAndMigrateCredentials(
-      CredentialsCleanerRunnerFactory::GetForProfile(profile), ps,
+      CredentialsCleanerRunnerFactory::GetForProfile(profile), ps.get(),
       password_manager::kAccountStore, profile->GetPrefs(), base::Seconds(60),
       base::BindRepeating(&GetNetworkContext, profile));
 #if !BUILDFLAG(IS_ANDROID)
@@ -102,7 +101,7 @@ scoped_refptr<RefcountedKeyedService> BuildPasswordStore(
   CHECK(affiliation_service);
   affiliation_service->RegisterSource(std::move(password_affiliation_adapter));
   // Clear the stats table from the account store, if marked.
-  MaybeClearStatsTableForSyncToSigninMigration(ps, profile->GetPrefs());
+  MaybeClearStatsTableForSyncToSigninMigration(ps.get(), profile->GetPrefs());
 #endif  // !BUILDFLAG(IS_ANDROID)
   return ps;
 }

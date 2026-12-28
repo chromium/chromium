@@ -13,11 +13,10 @@
 
 namespace password_manager {
 
-OSCryptAsyncMigrator::OSCryptAsyncMigrator(
-    scoped_refptr<PasswordStoreInterface> store,
-    IsAccountStore is_account_store,
-    PrefService* prefs)
-    : store_(std::move(store)),
+OSCryptAsyncMigrator::OSCryptAsyncMigrator(PasswordStoreInterface* store,
+                                           IsAccountStore is_account_store,
+                                           PrefService* prefs)
+    : store_(store),
       store_pref_name_(is_account_store
                            ? prefs::kAccountStoreMigratedToOSCryptAsync
                            : prefs::kProfileStoreMigratedToOSCryptAsync),

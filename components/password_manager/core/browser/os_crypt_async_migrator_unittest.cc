@@ -58,8 +58,8 @@ class OSCryptAsyncMigratorTest
         prefs::kProfileStoreMigratedToOSCryptAsync, false);
     store_ =
         base::MakeRefCounted<testing::NiceMock<MockPasswordStoreInterface>>();
-    migrator_ =
-        std::make_unique<OSCryptAsyncMigrator>(store_, GetParam(), &prefs_);
+    migrator_ = std::make_unique<OSCryptAsyncMigrator>(store_.get(), GetParam(),
+                                                       &prefs_);
   }
 
   MockPasswordStoreInterface* store() { return store_.get(); }

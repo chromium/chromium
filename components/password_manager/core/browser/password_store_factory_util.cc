@@ -61,7 +61,7 @@ std::unique_ptr<LoginDatabase> CreateLoginDatabase(
 // created.
 void SanitizeAndMigrateCredentials(
     password_manager::CredentialsCleanerRunner* cleaning_tasks_runner,
-    scoped_refptr<password_manager::PasswordStoreInterface> store,
+    password_manager::PasswordStoreInterface* store,
     password_manager::IsAccountStore is_account_store,
     PrefService* prefs,
     base::TimeDelta delay,

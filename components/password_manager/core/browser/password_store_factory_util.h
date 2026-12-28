@@ -53,7 +53,7 @@ std::unique_ptr<LoginDatabase> CreateLoginDatabase(
 // invoking UpdateLogins.
 void SanitizeAndMigrateCredentials(
     CredentialsCleanerRunner* cleaning_tasks_runner,
-    scoped_refptr<PasswordStoreInterface> store,
+    PasswordStoreInterface* store,
     password_manager::IsAccountStore is_account_store,
     PrefService* prefs,
     base::TimeDelta delay,

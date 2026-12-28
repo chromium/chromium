@@ -31,10 +31,9 @@ inline constexpr base::TimeDelta kBackupPasswordCleaningDelay = base::Days(30);
 class PasswordChangeBackupPasswordCleaner : public PasswordStoreConsumer,
                                             public CredentialsCleaner {
  public:
-  PasswordChangeBackupPasswordCleaner(
-      IsAccountStore is_account_store,
-      scoped_refptr<PasswordStoreInterface> store,
-      PrefService* prefs);
+  PasswordChangeBackupPasswordCleaner(IsAccountStore is_account_store,
+                                      PasswordStoreInterface* store,
+                                      PrefService* prefs);
   PasswordChangeBackupPasswordCleaner(
       const PasswordChangeBackupPasswordCleaner&) = delete;
   PasswordChangeBackupPasswordCleaner& operator=(
@@ -53,7 +52,7 @@ class PasswordChangeBackupPasswordCleaner : public PasswordStoreConsumer,
           results_or_error) override;
 
   // Password store for which the cleaning is performed.
-  scoped_refptr<PasswordStoreInterface> store_;
+  raw_ptr<PasswordStoreInterface> store_;
 
   // Used to query and record the last time cleaning happened.
   raw_ptr<PrefService> pref_service_;

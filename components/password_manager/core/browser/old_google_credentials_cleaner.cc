@@ -14,9 +14,9 @@
 namespace password_manager {
 
 OldGoogleCredentialCleaner::OldGoogleCredentialCleaner(
-    scoped_refptr<PasswordStoreInterface> store,
+    PasswordStoreInterface* store,
     PrefService* prefs)
-    : store_(std::move(store)), prefs_(prefs) {}
+    : store_(store), prefs_(prefs) {}
 
 OldGoogleCredentialCleaner::~OldGoogleCredentialCleaner() = default;
 

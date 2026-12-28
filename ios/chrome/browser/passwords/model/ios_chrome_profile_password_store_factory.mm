@@ -60,7 +60,7 @@ IOSChromeProfilePasswordStoreFactory::BuildServiceInstanceFor(
           std::move(backend), &profile);
   store->Init();
   password_manager::SanitizeAndMigrateCredentials(
-      CredentialsCleanerRunnerFactory::GetForProfile(profile), store,
+      CredentialsCleanerRunnerFactory::GetForProfile(profile), store.get(),
       password_manager::kProfileStore, profile.GetPrefs(), base::Seconds(60),
       base::NullCallback());
   auto password_affiliation_adapter =

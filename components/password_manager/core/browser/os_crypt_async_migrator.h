@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
 #include "components/password_manager/core/browser/credentials_cleaner.h"
@@ -27,7 +26,7 @@ namespace password_manager {
 class OSCryptAsyncMigrator : public PasswordStoreConsumer,
                              public CredentialsCleaner {
  public:
-  OSCryptAsyncMigrator(scoped_refptr<PasswordStoreInterface> store,
+  OSCryptAsyncMigrator(PasswordStoreInterface* store,
                        IsAccountStore is_account_store,
                        PrefService* prefs);
   ~OSCryptAsyncMigrator() override;
@@ -48,7 +47,7 @@ class OSCryptAsyncMigrator : public PasswordStoreConsumer,
 
   void MarkMigrationComplete();
 
-  scoped_refptr<PasswordStoreInterface> store_;
+  raw_ptr<PasswordStoreInterface> store_;
   std::string_view store_pref_name_;
 
   // |prefs_| is not an owning pointer. It is used to record he last time (in

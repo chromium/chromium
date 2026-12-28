@@ -111,17 +111,15 @@ TEST_P(PasswordChangeBackupPasswordCleanerTest,
        UpdatesPasswordWithBackupThatReachedTTL) {
   scoped_refptr<MockPasswordStoreInterface> store =
       base::MakeRefCounted<NiceMock<MockPasswordStoreInterface>>();
-  MockPasswordStoreInterface* store_ptr = store.get();
-  PasswordChangeBackupPasswordCleaner cleaner(GetParam(), std::move(store),
-                                              prefs());
+  PasswordChangeBackupPasswordCleaner cleaner(GetParam(), store.get(), prefs());
 
   std::vector<password_manager::StoredCredential> forms;
   forms.push_back(CreateStoredCredential(/*with_backup=*/true));
-  ExpectPasswordStoreReturns(std::move(forms), store_ptr);
+  ExpectPasswordStoreReturns(std::move(forms), store.get());
 
   // Advance the clock to ensure backup password's TTL passed.
   AdvanceClock(kBackupPasswordTTL);
-  EXPECT_CALL(*store_ptr,
+  EXPECT_CALL(*store,
               UpdateLogin(EqStoredCredential(password_manager::ToPasswordForm(
                               CreateStoredCredential(/*with_backup=*/false))),
                           _));
@@ -137,17 +135,15 @@ TEST_P(PasswordChangeBackupPasswordCleanerTest,
        DoesNotUpdatePasswordWithoutBackup) {
   scoped_refptr<MockPasswordStoreInterface> store =
       base::MakeRefCounted<NiceMock<MockPasswordStoreInterface>>();
-  MockPasswordStoreInterface* store_ptr = store.get();
-  PasswordChangeBackupPasswordCleaner cleaner(GetParam(), std::move(store),
-                                              prefs());
+  PasswordChangeBackupPasswordCleaner cleaner(GetParam(), store.get(), prefs());
 
   std::vector<password_manager::StoredCredential> forms;
   forms.push_back(CreateStoredCredential(/*with_backup=*/false));
-  ExpectPasswordStoreReturns(std::move(forms), store_ptr);
+  ExpectPasswordStoreReturns(std::move(forms), store.get());
 
   // Advance the clock to ensure backup password's TTL passed.
   AdvanceClock(kBackupPasswordTTL);
-  EXPECT_CALL(*store_ptr, UpdateLogin).Times(0);
+  EXPECT_CALL(*store, UpdateLogin).Times(0);
   MockCredentialsCleanerObserver observer;
   EXPECT_CALL(observer, CleaningCompleted);
   cleaner.StartCleaning(&observer);
@@ -160,17 +156,15 @@ TEST_P(PasswordChangeBackupPasswordCleanerTest,
        DoesNotUpdatePasswordWithBackupThatDidNotReachTTL) {
   scoped_refptr<MockPasswordStoreInterface> store =
       base::MakeRefCounted<NiceMock<MockPasswordStoreInterface>>();
-  MockPasswordStoreInterface* store_ptr = store.get();
-  PasswordChangeBackupPasswordCleaner cleaner(GetParam(), std::move(store),
-                                              prefs());
+  PasswordChangeBackupPasswordCleaner cleaner(GetParam(), store.get(), prefs());
 
   std::vector<password_manager::StoredCredential> forms;
   forms.push_back(CreateStoredCredential(/*with_backup=*/true));
-  ExpectPasswordStoreReturns(std::move(forms), store_ptr);
+  ExpectPasswordStoreReturns(std::move(forms), store.get());
 
   // Advance time to right before hitting the TTL.
   AdvanceClock(kBackupPasswordTTL - base::Minutes(5));
-  EXPECT_CALL(*store_ptr, UpdateLogin).Times(0);
+  EXPECT_CALL(*store, UpdateLogin).Times(0);
   MockCredentialsCleanerObserver observer;
   EXPECT_CALL(observer, CleaningCompleted);
   cleaner.StartCleaning(&observer);

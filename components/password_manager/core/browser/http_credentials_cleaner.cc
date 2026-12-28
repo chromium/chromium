@@ -18,11 +18,11 @@
 namespace password_manager {
 
 HttpCredentialCleaner::HttpCredentialCleaner(
-    scoped_refptr<PasswordStoreInterface> store,
+    PasswordStoreInterface* store,
     base::RepeatingCallback<network::mojom::NetworkContext*()>
         network_context_getter,
     PrefService* prefs)
-    : store_(std::move(store)),
+    : store_(store),
       network_context_getter_(network_context_getter),
       prefs_(prefs) {}
 

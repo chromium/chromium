@@ -17,9 +17,9 @@ namespace password_manager {
 
 PasswordChangeBackupPasswordCleaner::PasswordChangeBackupPasswordCleaner(
     IsAccountStore is_account_store,
-    scoped_refptr<PasswordStoreInterface> store,
+    PasswordStoreInterface* store,
     PrefService* pref_service)
-    : store_(std::move(store)),
+    : store_(store),
       pref_service_(pref_service),
       store_pref_name_(
           is_account_store

@@ -204,7 +204,7 @@ TEST_P(HttpCredentialCleanerTest, ReportHttpMigrationMetrics) {
 
   MockCredentialsCleanerObserver observer;
   HttpCredentialCleaner cleaner(
-      store_,
+      store_.get(),
       base::BindLambdaForTesting([&]() -> network::mojom::NetworkContext* {
         // This needs to be network_context_remote.get() and
         // not network_context.get() to make HSTS queries asynchronous, which
@@ -291,7 +291,7 @@ TEST(HttpCredentialCleaner, StartCleanUpTest) {
 
     MockCredentialsCleanerObserver observer;
     HttpCredentialCleaner cleaner(
-        password_store,
+        password_store.get(),
         base::BindLambdaForTesting([&]() -> network::mojom::NetworkContext* {
           // This needs to be network_context_remote.get() and
           // not network_context.get() to make HSTS queries asynchronous, which
