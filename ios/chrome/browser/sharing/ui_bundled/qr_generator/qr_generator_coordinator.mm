@@ -27,7 +27,7 @@
 }
 
 // To be used to handle behaviors that go outside the scope of this class.
-@property(nonatomic, strong) id<QRGenerationCommands> handler;
+@property(nonatomic, weak) id<QRGenerationCommands> handler;
 
 // View controller used to display the QR code and actions.
 @property(nonatomic, strong) QRGeneratorViewController* viewController;
