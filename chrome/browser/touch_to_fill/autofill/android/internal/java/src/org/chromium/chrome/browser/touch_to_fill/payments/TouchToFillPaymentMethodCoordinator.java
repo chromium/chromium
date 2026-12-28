@@ -40,8 +40,10 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.autofill.AutofillImageFetcher;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.touch_to_fill.R;
 import org.chromium.chrome.browser.touch_to_fill.common.BottomSheetFocusHelper;
 import org.chromium.chrome.browser.touch_to_fill.common.TouchToFillCommonViewBinder;
+import org.chromium.chrome.browser.touch_to_fill.common.TouchToFillCommonViewBinder.TouchFilteredViewBuilder;
 import org.chromium.components.autofill.AutofillSuggestion;
 import org.chromium.components.autofill.LoyaltyCard;
 import org.chromium.components.autofill.payments.BnplIssuerContext;
@@ -49,6 +51,7 @@ import org.chromium.components.autofill.payments.BnplIssuerTosDetail;
 import org.chromium.components.autofill.payments.Iban;
 import org.chromium.components.autofill.payments.TouchToFillDisplayOptions;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.ui.modelutil.LayoutViewBuilder;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
@@ -179,79 +182,81 @@ public class TouchToFillPaymentMethodCoordinator implements TouchToFillPaymentMe
         SimpleRecyclerViewAdapter adapter = new SimpleRecyclerViewAdapter(model.get(SHEET_ITEMS));
         adapter.registerType(
                 CREDIT_CARD,
-                TouchToFillPaymentMethodViewBinder::createCardItemView,
+                new TouchFilteredViewBuilder<>(R.layout.touch_to_fill_credit_card_sheet_item),
                 TouchToFillPaymentMethodViewBinder::bindCardItemView);
         adapter.registerType(
                 IBAN,
-                TouchToFillPaymentMethodViewBinder::createIbanItemView,
+                new TouchFilteredViewBuilder<>(R.layout.touch_to_fill_iban_sheet_item),
                 TouchToFillPaymentMethodViewBinder::bindIbanItemView);
         adapter.registerType(
                 LOYALTY_CARD,
-                TouchToFillPaymentMethodViewBinder::createLoyaltyCardItemView,
+                new TouchFilteredViewBuilder<>(R.layout.touch_to_fill_loyalty_card_sheet_item),
                 TouchToFillPaymentMethodViewBinder::bindLoyaltyCardItemView);
         adapter.registerType(
                 ALL_LOYALTY_CARDS,
-                TouchToFillPaymentMethodViewBinder::createAllLoyaltyCardsItemView,
+                new TouchFilteredViewBuilder<>(R.layout.touch_to_fill_all_loyalty_cards_item),
                 TouchToFillPaymentMethodViewBinder::bindAllLoyaltyCardsItemView);
         adapter.registerType(
                 HEADER,
-                TouchToFillCommonViewBinder::createHeaderItemView,
+                new LayoutViewBuilder<>(R.layout.touch_to_fill_header_item),
                 TouchToFillCommonViewBinder::bindHeaderView);
         adapter.registerType(
                 FILL_BUTTON,
-                TouchToFillCommonViewBinder::createFillButtonView,
+                new TouchFilteredViewBuilder<>(R.layout.touch_to_fill_fill_button),
                 TouchToFillCommonViewBinder::bindButtonView);
         adapter.registerType(
                 WALLET_SETTINGS_BUTTON,
-                TouchToFillPaymentMethodViewBinder::createWalletSettingsButtonView,
+                new TouchFilteredViewBuilder<>(R.layout.touch_to_fill_wallet_settings_button),
                 TouchToFillCommonViewBinder::bindButtonView);
         adapter.registerType(
                 FOOTER,
-                TouchToFillPaymentMethodViewBinder::createFooterItemView,
+                new LayoutViewBuilder<>(R.layout.touch_to_fill_payment_method_footer_item),
                 TouchToFillPaymentMethodViewBinder::bindFooterView);
         adapter.registerType(
                 TERMS_LABEL,
-                TouchToFillPaymentMethodViewBinder::createTermsLabelView,
+                new LayoutViewBuilder<>(R.layout.touch_to_fill_terms_label_sheet_item),
                 TouchToFillPaymentMethodViewBinder::bindTermsLabelView);
         adapter.registerType(
                 BNPL,
-                TouchToFillPaymentMethodViewBinder::createBnplItemView,
+                new LayoutViewBuilder<>(R.layout.touch_to_fill_bnpl_sheet_item),
                 TouchToFillPaymentMethodViewBinder::bindBnplItemView);
         adapter.registerType(
                 PROGRESS_ICON,
-                TouchToFillPaymentMethodViewBinder::createProgressIconView,
+                new LayoutViewBuilder<>(R.layout.touch_to_fill_progress_icon_sheet_item),
                 TouchToFillPaymentMethodViewBinder::bindProgressIconView);
         adapter.registerType(
                 BNPL_SELECTION_PROGRESS_HEADER,
-                TouchToFillPaymentMethodViewBinder::createBnplSelectionProgressHeaderItemView,
+                new LayoutViewBuilder<>(
+                        R.layout.touch_to_fill_bnpl_selection_and_progress_screen_header_item),
                 TouchToFillPaymentMethodViewBinder::bindBnplSelectionProgressHeaderView);
         adapter.registerType(
                 BNPL_ISSUER,
-                TouchToFillPaymentMethodViewBinder::createBnplIssuerItemView,
+                new LayoutViewBuilder<>(R.layout.touch_to_fill_bnpl_issuer_selection_sheet_item),
                 TouchToFillPaymentMethodViewBinder::bindBnplIssuerItemView);
         adapter.registerType(
                 ERROR_DESCRIPTION,
-                TouchToFillPaymentMethodViewBinder::createErrorDescriptionView,
+                new LayoutViewBuilder<>(R.layout.touch_to_fill_error_description_sheet_item),
                 TouchToFillPaymentMethodViewBinder::bindErrorDescriptionView);
         adapter.registerType(
                 BNPL_TOS_TEXT,
-                TouchToFillPaymentMethodViewBinder::createBnplIssuerTosItemView,
+                new TouchFilteredViewBuilder<>(R.layout.touch_to_fill_bnpl_tos_sheet_item),
                 TouchToFillPaymentMethodViewBinder::bindBnplIssuerTosItemView);
         adapter.registerType(
                 BNPL_SELECTION_PROGRESS_TERMS,
-                TouchToFillPaymentMethodViewBinder::createBnplSelectionProgressTermsItemView,
+                new LayoutViewBuilder<>(
+                        R.layout.touch_to_fill_bnpl_selection_and_progress_screen_terms_item),
                 TouchToFillPaymentMethodViewBinder::bindBnplSelectionProgressTermsView);
         adapter.registerType(
                 TOS_FOOTER,
-                TouchToFillPaymentMethodViewBinder::createLegalMessageItemView,
+                new LayoutViewBuilder<>(R.layout.touch_to_fill_legal_message_item),
                 TouchToFillPaymentMethodViewBinder::bindLegalMessageItemView);
         adapter.registerType(
                 TEXT_BUTTON,
-                TouchToFillCommonViewBinder::createTextButtonView,
+                new TouchFilteredViewBuilder<>(R.layout.touch_to_fill_text_button),
                 TouchToFillCommonViewBinder::bindButtonView);
         adapter.registerType(
                 TOS_HEADER,
-                TouchToFillPaymentMethodViewBinder::createBnplTosHeaderView,
+                new LayoutViewBuilder<>(R.layout.touch_to_fill_bnpl_tos_header_item),
                 TouchToFillPaymentMethodViewBinder::bindBnplTosHeaderView);
         view.setSheetItemListAdapter(adapter);
     }

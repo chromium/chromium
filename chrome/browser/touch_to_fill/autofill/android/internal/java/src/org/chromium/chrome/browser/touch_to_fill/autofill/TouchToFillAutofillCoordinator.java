@@ -12,9 +12,12 @@ import static org.chromium.chrome.browser.touch_to_fill.autofill.TouchToFillAuto
 import android.content.Context;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.touch_to_fill.R;
 import org.chromium.chrome.browser.touch_to_fill.common.BottomSheetFocusHelper;
 import org.chromium.chrome.browser.touch_to_fill.common.TouchToFillCommonViewBinder;
+import org.chromium.chrome.browser.touch_to_fill.common.TouchToFillCommonViewBinder.TouchFilteredViewBuilder;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.ui.modelutil.LayoutViewBuilder;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
@@ -60,15 +63,15 @@ public class TouchToFillAutofillCoordinator implements TouchToFillAutofillCompon
         SimpleRecyclerViewAdapter adapter = new SimpleRecyclerViewAdapter(model.get(SHEET_ITEMS));
         adapter.registerType(
                 HEADER,
-                TouchToFillCommonViewBinder::createHeaderItemView,
+                new LayoutViewBuilder<>(R.layout.touch_to_fill_header_item),
                 TouchToFillCommonViewBinder::bindHeaderView);
         adapter.registerType(
                 FILL_BUTTON,
-                TouchToFillCommonViewBinder::createFillButtonView,
+                new TouchFilteredViewBuilder<>(R.layout.touch_to_fill_fill_button),
                 TouchToFillCommonViewBinder::bindButtonView);
         adapter.registerType(
                 TEXT_BUTTON,
-                TouchToFillCommonViewBinder::createTextButtonView,
+                new TouchFilteredViewBuilder<>(R.layout.touch_to_fill_text_button),
                 TouchToFillCommonViewBinder::bindButtonView);
 
         view.setSheetItemListAdapter(adapter);

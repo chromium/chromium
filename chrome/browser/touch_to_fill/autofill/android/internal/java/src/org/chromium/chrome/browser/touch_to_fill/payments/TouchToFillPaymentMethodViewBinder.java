@@ -68,11 +68,9 @@ import static org.chromium.chrome.browser.touch_to_fill.payments.TouchToFillPaym
 import android.content.res.Resources;
 import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -189,50 +187,6 @@ final class TouchToFillPaymentMethodViewBinder {
 
     private TouchToFillPaymentMethodViewBinder() {}
 
-    /**
-     * Factory used to create a card item inside the ListView inside the
-     * TouchToFillPaymentMethodView.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    static View createCardItemView(ViewGroup parent) {
-        View cardItem =
-                LayoutInflater.from(parent.getContext())
-                        .inflate(R.layout.touch_to_fill_credit_card_sheet_item, parent, false);
-        AutofillUiUtils.setFilterTouchForSecurity(cardItem);
-        return cardItem;
-    }
-
-    /**
-     * Factory used to create an IBAN item inside the ListView inside the
-     * TouchToFillPaymentMethodView.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    static View createIbanItemView(ViewGroup parent) {
-        View ibanItem =
-                LayoutInflater.from(parent.getContext())
-                        .inflate(R.layout.touch_to_fill_iban_sheet_item, parent, false);
-        AutofillUiUtils.setFilterTouchForSecurity(ibanItem);
-        return ibanItem;
-    }
-
-    static View createLoyaltyCardItemView(ViewGroup parent) {
-        View loyaltyCardItem =
-                LayoutInflater.from(parent.getContext())
-                        .inflate(R.layout.touch_to_fill_loyalty_card_sheet_item, parent, false);
-        AutofillUiUtils.setFilterTouchForSecurity(loyaltyCardItem);
-        return loyaltyCardItem;
-    }
-
-    static View createBnplIssuerTosItemView(ViewGroup parent) {
-        View bnplIssuerTosItem =
-                LayoutInflater.from(parent.getContext())
-                        .inflate(R.layout.touch_to_fill_bnpl_tos_sheet_item, parent, false);
-        AutofillUiUtils.setFilterTouchForSecurity(bnplIssuerTosItem);
-        return bnplIssuerTosItem;
-    }
-
     /** Binds the item view to the model properties. */
     static void bindCardItemView(PropertyModel model, View view, PropertyKey propertyKey) {
         TextView mainText = view.findViewById(R.id.main_text);
@@ -338,14 +292,6 @@ final class TouchToFillPaymentMethodViewBinder {
         }
     }
 
-    static View createAllLoyaltyCardsItemView(ViewGroup parent) {
-        View view =
-                LayoutInflater.from(parent.getContext())
-                        .inflate(R.layout.touch_to_fill_all_loyalty_cards_item, parent, false);
-        AutofillUiUtils.setFilterTouchForSecurity(view);
-        return view;
-    }
-
     static void bindAllLoyaltyCardsItemView(
             PropertyModel model, View view, PropertyKey propertyKey) {
         if (propertyKey == AllLoyaltyCardsItemProperties.ON_CLICK_ACTION) {
@@ -354,17 +300,6 @@ final class TouchToFillPaymentMethodViewBinder {
         } else {
             assert false : "Unhandled update to property: " + propertyKey;
         }
-    }
-
-    /**
-     * Factory used to create a new BNPL ToS header inside the ListView inside the {@link
-     * TouchToFillPaymentMethodView}.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    static View createBnplTosHeaderView(ViewGroup parent) {
-        return LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.touch_to_fill_bnpl_tos_header_item, parent, false);
     }
 
     /**
@@ -405,20 +340,6 @@ final class TouchToFillPaymentMethodViewBinder {
     }
 
     /**
-     * Factory used to create a new BNPL header for selection and progress screens inside the
-     * ListView inside the {@link TouchToFillPaymentMethodView}.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    static View createBnplSelectionProgressHeaderItemView(ViewGroup parent) {
-        return LayoutInflater.from(parent.getContext())
-                .inflate(
-                        R.layout.touch_to_fill_bnpl_selection_and_progress_screen_header_item,
-                        parent,
-                        false);
-    }
-
-    /**
      * Called whenever a property in the given model changes. It updates the given view accordingly.
      *
      * @param model The observed {@link PropertyModel}. Its data need to be reflected in the view.
@@ -441,35 +362,6 @@ final class TouchToFillPaymentMethodViewBinder {
     }
 
     /**
-     * Factory used to create a new "Wallet settings" button that redirects the user to the
-     * corresponding Chrome settings page.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    static Button createWalletSettingsButtonView(ViewGroup parent) {
-        Button buttonView =
-                (Button)
-                        LayoutInflater.from(parent.getContext())
-                                .inflate(
-                                        R.layout.touch_to_fill_wallet_settings_button,
-                                        parent,
-                                        false);
-        AutofillUiUtils.setFilterTouchForSecurity(buttonView);
-        return buttonView;
-    }
-
-    /**
-     * Factory used to create a new label inside the TouchToFillPaymentMethodView. This label shows
-     * the `Terms apply for card benefits` message when at least one of the cards has benefits.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    static View createTermsLabelView(ViewGroup parent) {
-        return LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.touch_to_fill_terms_label_sheet_item, parent, false);
-    }
-
-    /**
      * Called whenever a property in the given model changes. It updates the given view accordingly.
      *
      * @param model The observed {@link PropertyModel}. Its data need to be reflected in the view.
@@ -483,17 +375,6 @@ final class TouchToFillPaymentMethodViewBinder {
         } else {
             assert false : "Unhandled update to property: " + propertyKey;
         }
-    }
-
-    /**
-     * Factory used to create a BNPL suggestion item inside the ListView inside the
-     * TouchToFillPaymentMethodView.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    static View createBnplItemView(ViewGroup parent) {
-        return LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.touch_to_fill_bnpl_sheet_item, parent, false);
     }
 
     /**
@@ -540,11 +421,6 @@ final class TouchToFillPaymentMethodViewBinder {
         }
     }
 
-    static View createBnplIssuerItemView(ViewGroup parent) {
-        return LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.touch_to_fill_bnpl_issuer_selection_sheet_item, parent, false);
-    }
-
     static void bindBnplIssuerItemView(PropertyModel model, View view, PropertyKey propertyKey) {
         TextView issuerName = view.findViewById(R.id.bnpl_issuer_name);
         TextView selectionText = view.findViewById(R.id.bnpl_issuer_selection_text);
@@ -582,18 +458,6 @@ final class TouchToFillPaymentMethodViewBinder {
     }
 
     /**
-     * Factory used to create a progress icon item inside the ListView inside the
-     * TouchToFillPaymentMethodView.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     * @return A new {@link View} for the progress icon item.
-     */
-    static View createProgressIconView(ViewGroup parent) {
-        return LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.touch_to_fill_progress_icon_sheet_item, parent, false);
-    }
-
-    /**
      * Called whenever a property in the given model changes. It updates the given view accordingly.
      *
      * @param model The observed {@link PropertyModel}. Its data need to be reflected in the view.
@@ -609,18 +473,6 @@ final class TouchToFillPaymentMethodViewBinder {
         } else {
             assert false : "Unhandled update to property: " + propertyKey;
         }
-    }
-
-    /**
-     * Factory used to create a new error description item inside the ListView inside the
-     * TouchToFillPaymentMethodView.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     * @return A new {@link View} for the error description item.
-     */
-    static View createErrorDescriptionView(ViewGroup parent) {
-        return LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.touch_to_fill_error_description_sheet_item, parent, false);
     }
 
     /**
@@ -662,18 +514,8 @@ final class TouchToFillPaymentMethodViewBinder {
     }
 
     /**
-     * Factory used to create a new footer inside the ListView inside the
-     * TouchToFillPaymentMethodView.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    static View createFooterItemView(ViewGroup parent) {
-        return LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.touch_to_fill_payment_method_footer_item, parent, false);
-    }
-
-    /**
      * Called whenever a property in the given model changes. It updates the given view accordingly.
+     *
      * @param model The observed {@link PropertyModel}. Its data need to be reflected in the view.
      * @param view The {@link View} of the header to update.
      * @param key The {@link PropertyKey} which changed.
@@ -692,17 +534,6 @@ final class TouchToFillPaymentMethodViewBinder {
         } else {
             assert false : "Unhandled update to property: " + propertyKey;
         }
-    }
-
-    /**
-     * Factory used to create a new footer inside the ListView inside the
-     * TouchToFillPaymentMethodView for showing legal messages.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    static View createLegalMessageItemView(ViewGroup parent) {
-        return LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.touch_to_fill_legal_message_item, parent, false);
     }
 
     /**
@@ -727,20 +558,6 @@ final class TouchToFillPaymentMethodViewBinder {
         } else {
             assert false : "Unhandled update to property: " + propertyKey;
         }
-    }
-
-    /**
-     * Factory used to create a new BNPL terms for selection and progress screens inside the
-     * ListView inside the {@link TouchToFillPaymentMethodView}.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    static View createBnplSelectionProgressTermsItemView(ViewGroup parent) {
-        return LayoutInflater.from(parent.getContext())
-                .inflate(
-                        R.layout.touch_to_fill_bnpl_selection_and_progress_screen_terms_item,
-                        parent,
-                        false);
     }
 
     /**

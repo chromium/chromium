@@ -15,17 +15,18 @@ import static org.chromium.chrome.browser.touch_to_fill.common.TouchToFillCommon
 import static org.chromium.chrome.browser.touch_to_fill.common.TouchToFillCommonProperties.HeaderProperties.TITLE_ID;
 import static org.chromium.chrome.browser.touch_to_fill.common.TouchToFillCommonProperties.HeaderProperties.TITLE_STRING;
 
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.LayoutRes;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.autofill.AutofillUiUtils;
+import org.chromium.ui.modelutil.LayoutViewBuilder;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -35,14 +36,17 @@ import org.chromium.ui.modelutil.PropertyModel;
  */
 @NullMarked
 public final class TouchToFillCommonViewBinder {
-    /**
-     * Factory used to create a new header.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    public static View createHeaderItemView(ViewGroup parent) {
-        return LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.touch_to_fill_header_item, parent, false);
+    /** Inflates a view that ignores touches while something is drawn on top of it. */
+    public static class TouchFilteredViewBuilder<T extends View> extends LayoutViewBuilder<T> {
+        public TouchFilteredViewBuilder(@LayoutRes int layoutId) {
+            super(layoutId);
+        }
+
+        @Override
+        protected T postInflationInit(T view) {
+            AutofillUiUtils.setFilterTouchForSecurity(view);
+            return view;
+        }
     }
 
     /**
@@ -97,35 +101,6 @@ public final class TouchToFillCommonViewBinder {
         } else {
             assert false : "Unhandled update to property: " + propertyKey;
         }
-    }
-
-    /**
-     * Factory used to create a new "Continue" or "Autofill" button that fills in data into the
-     * focused field.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    public static Button createFillButtonView(ViewGroup parent) {
-        Button buttonView =
-                (Button)
-                        LayoutInflater.from(parent.getContext())
-                                .inflate(R.layout.touch_to_fill_fill_button, parent, false);
-        AutofillUiUtils.setFilterTouchForSecurity(buttonView);
-        return buttonView;
-    }
-
-    /**
-     * Factory used to create a new "Cancel" button that dismisses the current screen.
-     *
-     * @param parent The parent {@link ViewGroup} of the new item.
-     */
-    public static Button createTextButtonView(ViewGroup parent) {
-        Button buttonView =
-                (Button)
-                        LayoutInflater.from(parent.getContext())
-                                .inflate(R.layout.touch_to_fill_text_button, parent, false);
-        AutofillUiUtils.setFilterTouchForSecurity(buttonView);
-        return buttonView;
     }
 
     /**
