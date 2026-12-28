@@ -192,6 +192,16 @@ class ContextualTasksUiService : public KeyedService {
   // desktop rearchitected side panel.
   static bool IsAllowedWindowOpenTargetUrl(const GURL& url);
 
+  // Returns true if popups without a user gesture are permitted for the side
+  // panel's committed origin (or via `--disable-popup-blocking`). Neither
+  // `profile` nor `source_contents` is retained. Returns false if `profile` is
+  // `nullptr` unless `--disable-popup-blocking` is set. If `source_contents` is
+  // `nullptr` or has no valid committed URL, falls back to the default popup
+  // content setting.
+  static bool IsSidePanelPopupAllowedWithoutGesture(
+      Profile* profile,
+      content::WebContents* source_contents);
+
   // A notification that a navigation is occurring. This method gives the
   // service the opportunity to prevent the navigation from happening in
   // order to handle it manually. Returns true if the navigation is being
@@ -365,6 +375,17 @@ class ContextualTasksUiService : public KeyedService {
   // Returns whether `url` is allowed to commit in the side panel, excluding
   // text-fragment citations routed to the browser tab strip.
   virtual bool CanUrlCommitInSidePanel(const GURL& url);
+
+  // Returns whether a renderer-initiated navigation targeting `source_contents`
+  // in the desktop rearchitected side panel originates from a different
+  // `WebContents` (e.g. `window.opener.location = ...` from a child tab) and
+  // must be canceled. `source_contents` may be null (in which case this returns
+  // false) and is not retained beyond the call. `initiator_origin` and
+  // `initiator_frame_token` are optional and may be null.
+  bool ShouldBlockCrossWebContentsSidePanelNavigation(
+      content::WebContents* source_contents,
+      const url::Origin* initiator_origin,
+      const content::GlobalRenderFrameHostToken* initiator_frame_token) const;
 
   // Returns whether a recreated side panel can load the provided URL again,
   // e.g. for a reopened tab: a Google AI URL, or a valid Google Search results
@@ -604,6 +625,43 @@ class ContextualTasksUiService : public KeyedService {
           initiator_frame_token,
       const blink::mojom::WindowFeatures& window_features);
 
+  // Returns whether a renderer-initiated side-panel navigation must be blocked
+  // (cross-WebContents opener hijacking or hidden-panel tab/citation/sign-in
+  // attempts). `source_contents` must be non-null; `initiator_origin` and
+  // `initiator_frame_token` are optional and may be `nullptr`. None of the
+  // pointer parameters are retained beyond the call.
+  bool ShouldBlockSidePanelNavigation(
+      const content::OpenURLParams& url_params,
+      content::WebContents* source_contents,
+      bool from_can_create_window,
+      const url::Origin* initiator_origin,
+      const content::GlobalRenderFrameHostToken* initiator_frame_token);
+
+  // Gates and routes a side-panel `CanCreateWindow` (`window.open()`) request.
+  // Returns true if the request was blocked or handled via fallback routing, or
+  // false to allow native `CreateNewWindow` to proceed. `source_contents` must
+  // be non-null; `tab` may be `nullptr`. Neither pointer is retained beyond the
+  // call.
+  bool HandleWindowOpenRequest(
+      content::OpenURLParams url_params,
+      content::WebContents* source_contents,
+      tabs::TabInterface* tab,
+      const blink::mojom::WindowFeatures& window_features);
+
+  // Routes a side-panel navigation through the side-panel handlers (URL
+  // parameter updates, Lens, citations, and external links). Returns true if a
+  // handler handled the navigation. When `allow_without_gesture` is true,
+  // external-link routing allows renderer-initiated navigations without a user
+  // gesture while citation handling remains gesture-gated. `source_contents`
+  // must be non-null; `tab` may be `nullptr`. Neither pointer is retained
+  // beyond the call.
+  bool RouteSidePanelNavigation(
+      content::OpenURLParams url_params,
+      content::WebContents* source_contents,
+      tabs::TabInterface* tab,
+      const blink::mojom::WindowFeatures& window_features,
+      bool allow_without_gesture = false);
+
   // Determines if a navigation in the side panel requires URL modifications
   // (e.g. forced host override, gsc=2, hl, cs) to be applied.
   // Only applies when source_contents is explicitly the side panel WebContents.
@@ -638,12 +696,16 @@ class ContextualTasksUiService : public KeyedService {
   // Handles a citation link click originating in the side panel.
   // Routes video and PDF citations to the active tab, activates and scrolls
   // existing tabs matching the citation URL using text fragments, or clobbers
-  // the active tab / opens a new adjacent tab.
+  // the active tab / opens a new adjacent tab. Citation handling always
+  // requires a browser-initiated navigation or a user gesture; when neither is
+  // present, `allow_without_gesture` is forwarded to
+  // `HandleSidePanelExternalNavigation()`.
   virtual bool HandleCitationClick(
       content::OpenURLParams url_params,
       content::WebContents* source_contents,
       tabs::TabInterface* tab,
-      const blink::mojom::WindowFeatures& window_features);
+      const blink::mojom::WindowFeatures& window_features,
+      bool allow_without_gesture);
 
   // Returns whether the given navigation should be treated as a Chromnient or
   // Lens search results navigation within the side panel.
@@ -654,12 +716,15 @@ class ContextualTasksUiService : public KeyedService {
   // Handles a Chromnient or Lens search results navigation originating in the
   // side panel. Preserves valid search results query refinements within the
   // side panel while dispatching external search results and unsupported search
-  // modes (e.g. shopping) to the main browser tab strip.
+  // modes (e.g. shopping) to the main browser tab strip. Forwards
+  // `allow_without_gesture` when delegating to `HandleCitationClick()` for
+  // external-link fallback handling.
   virtual bool HandleLensNavigation(
       content::OpenURLParams url_params,
       content::WebContents* source_contents,
       tabs::TabInterface* tab,
-      const blink::mojom::WindowFeatures& window_features);
+      const blink::mojom::WindowFeatures& window_features,
+      bool allow_without_gesture);
 
   // Returns whether the given navigation should be treated as an external link
   // clicked from within the side panel, routing to the browser tab strip.
@@ -669,12 +734,16 @@ class ContextualTasksUiService : public KeyedService {
 
   // Handles an external link navigation originating in the side panel by
   // routing HTTP(S) links to the main browser tab strip via OpenUrl (converting
-  // CURRENT_TAB to NEW_FOREGROUND_TAB).
+  // CURRENT_TAB to NEW_FOREGROUND_TAB). When `allow_without_gesture` is true,
+  // permits routing a renderer-initiated navigation without a user gesture
+  // (e.g. when popup policy allows unactivated popups); active-tab clobbering
+  // in `OpenUrl()` remains gesture-gated.
   virtual bool HandleSidePanelExternalNavigation(
       content::OpenURLParams url_params,
       content::WebContents* source_contents,
       tabs::TabInterface* tab,
-      const blink::mojom::WindowFeatures& window_features);
+      const blink::mojom::WindowFeatures& window_features,
+      bool allow_without_gesture);
 
   // Helper to build the common search parameters map for Contextual Tasks,
   // matching what was previously provided to app.ts via GetCommonSearchParams.

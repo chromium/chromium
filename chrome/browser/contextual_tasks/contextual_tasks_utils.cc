@@ -55,6 +55,7 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "net/http/http_response_headers.h"
 #if !BUILDFLAG(IS_ANDROID)
@@ -1412,6 +1413,11 @@ content::WebContents* OpenURLFromSidePanel(
   // checking `!params.started_from_context_menu` ensures those IPCs are still
   // validated.
   if (params.is_renderer_initiated || !params.started_from_context_menu) {
+    // Reject requests from hidden side panels before consuming user activation.
+    if (source->GetVisibility() == content::Visibility::HIDDEN) {
+      return nullptr;
+    }
+
     if (!source_rfh) {
       modified_params.initiator_frame_token.reset();
       modified_params.initiator_process_id =

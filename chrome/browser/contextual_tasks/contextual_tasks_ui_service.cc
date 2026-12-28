@@ -25,11 +25,13 @@
 #include "base/supports_user_data.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "base/types/optional_util.h"
 #include "base/uuid.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/companion/text_finder/text_finder_manager.h"
 #include "chrome/browser/companion/text_finder/text_highlighter_manager.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
@@ -63,6 +65,9 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/webui_url_constants.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
@@ -72,6 +77,7 @@
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/utils.h"
+#include "components/embedder_support/switches.h"
 #include "components/lens/lens_url_utils.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/common/logger.h"
@@ -1642,6 +1648,36 @@ bool ContextualTasksUiService::IsAllowedWindowOpenTargetUrl(const GURL& url) {
          url.SchemeIsBlob();
 }
 
+// static
+bool ContextualTasksUiService::IsSidePanelPopupAllowedWithoutGesture(
+    Profile* profile,
+    content::WebContents* source_contents) {
+  // Honor the process-wide popup-blocking override even without a profile.
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+          embedder_support::kDisablePopupBlocking)) {
+    return true;
+  }
+
+  // Fail closed when no profile or content settings map is available.
+  HostContentSettingsMap* settings_map =
+      profile ? HostContentSettingsMapFactory::GetForProfile(profile) : nullptr;
+  if (!settings_map) {
+    return false;
+  }
+
+  // Use the default popup setting when there is no committed opener URL.
+  const GURL opener_url =
+      source_contents ? source_contents->GetLastCommittedURL() : GURL();
+  if (!opener_url.is_valid()) {
+    return settings_map->GetDefaultContentSetting(
+               ContentSettingsType::POPUPS) == CONTENT_SETTING_ALLOW;
+  }
+
+  return settings_map->GetContentSetting(opener_url, opener_url,
+                                         ContentSettingsType::POPUPS) ==
+         CONTENT_SETTING_ALLOW;
+}
+
 bool ContextualTasksUiService::HandleNavigation(
     content::OpenURLParams url_params,
     content::WebContents* source_contents,
@@ -1689,62 +1725,131 @@ bool ContextualTasksUiService::HandleNavigationImplPostRearchitecture(
     return false;
   }
 
+  // Reject disallowed opener and hidden-panel navigations before routing.
+  if (ShouldBlockSidePanelNavigation(
+          url_params, source_contents, from_can_create_window,
+          base::OptionalToPtr(initiator_origin),
+          base::OptionalToPtr(initiator_frame_token))) {
+    return true;
+  }
+
+  // Gate and route rearchitected side-panel `window.open()` requests separately
+  // from in-panel loads.
+  if (from_can_create_window &&
+      IsContextualTasksSidePanelRearchitectureEnabled()) {
+    return HandleWindowOpenRequest(std::move(url_params), source_contents, tab,
+                                   window_features);
+  }
+
+  return RouteSidePanelNavigation(std::move(url_params), source_contents, tab,
+                                  window_features);
+}
+
+bool ContextualTasksUiService::ShouldBlockSidePanelNavigation(
+    const content::OpenURLParams& url_params,
+    content::WebContents* source_contents,
+    bool from_can_create_window,
+    const url::Origin* initiator_origin,
+    const content::GlobalRenderFrameHostToken* initiator_frame_token) {
+  // Only enforce side-panel guards on renderer-initiated navigations when the
+  // rearchitecture is enabled.
+  if (!url_params.is_renderer_initiated ||
+      !IsContextualTasksSidePanelRearchitectureEnabled()) {
+    return false;
+  }
+
+  // Block cross-WebContents navigations targeting the side panel itself.
+  if (!from_can_create_window &&
+      ShouldBlockCrossWebContentsSidePanelNavigation(
+          source_contents, initiator_origin, initiator_frame_token)) {
+    return true;
+  }
+
+  // The remaining guards restrict background activity while the panel is
+  // hidden, so visible panels proceed to normal routing.
+  if (source_contents->GetVisibility() != content::Visibility::HIDDEN) {
+    return false;
+  }
+
+  // Prevent a hidden panel from opening new tabs or windows in the background.
+  if (url_params.disposition != ui::mojom::WindowOpenDisposition::kCurrentTab) {
+    return true;
+  }
+
+  // Keep a hidden panel from leaving its allowlisted URLs or triggering an
+  // external tab navigation.
+  if (!CanUrlCommitInSidePanel(url_params.url)) {
+    return true;
+  }
+
+  // Prevent a hidden panel from invoking citation handling against a browser
+  // tab.
+  if (ShouldHandleCitationClick(url_params, source_contents)) {
+    return true;
+  }
+
+  // Prevent a hidden panel from launching a sign-in flow via Lens navigation
+  // handling.
+  if (ShouldHandleLensNavigation(url_params.url, source_contents) &&
+      IsSignInDomain(url_params.url)) {
+    return true;
+  }
+
+  return false;
+}
+
+bool ContextualTasksUiService::HandleWindowOpenRequest(
+    content::OpenURLParams url_params,
+    content::WebContents* source_contents,
+    tabs::TabInterface* tab,
+    const blink::mojom::WindowFeatures& window_features) {
+  // Block `window.open()` from hidden panels, Picture-in-Picture dispositions,
+  // and disallowed target URL schemes.
+  if (source_contents->GetVisibility() == content::Visibility::HIDDEN ||
+      url_params.disposition ==
+          ui::mojom::WindowOpenDisposition::kNewPictureInPicture ||
+      !IsAllowedWindowOpenTargetUrl(url_params.url)) {
+    return true;
+  }
+
+  // Require a user gesture unless popup policy allows unactivated popups.
+  const bool popup_allowed_without_gesture =
+      IsSidePanelPopupAllowedWithoutGesture(profile_, source_contents);
+  if (!url_params.user_gesture && !popup_allowed_without_gesture) {
+    return true;
+  }
 #if !BUILDFLAG(IS_ANDROID)
   // TODO(crbug.com/595190491): Replace this short-term `window.open()` path
   // with full opener-navigation hardening and `opener_suppressed` plumbing.
-  // Allow desktop rearchitected side-panel `CanCreateWindow` requests with a
-  // user gesture to create a `WebContents` natively so `window.open()` returns
-  // a valid `Window` handle and inserts it via
-  // `ContextualTasksWebView::AddNewContents`. Citation links continue through
-  // `HandleCitationClick`.
-  if (from_can_create_window &&
-      IsContextualTasksSidePanelAllowWindowOpenEnabled()) {
-    if (source_contents->GetVisibility() == content::Visibility::HIDDEN ||
-        url_params.disposition ==
-            ui::mojom::WindowOpenDisposition::kNewPictureInPicture ||
-        !IsAllowedWindowOpenTargetUrl(url_params.url) ||
-        !url_params.user_gesture) {
-      return true;
-    }
-    if (!ShouldHandleCitationClick(url_params, source_contents)) {
-      return false;
-    }
-  }
-
-  // Block cross-WebContents renderer-initiated navigations targeting the side
-  // panel (such as `window.opener.location = ...` from a child tab opened via
-  // `window.open()`). Fail closed if the initiator frame is gone and its
-  // origin differs from the side panel's committed origin (e.g.
-  // `window.opener.location = ...; window.close();`).
-  // TODO(crbug.com/595190491): Also block `about:blank` commit-without-loader
-  // opener navigations in the full hardening follow-up.
-  if (!from_can_create_window && url_params.is_renderer_initiated &&
-      IsContextualTasksSidePanelAllowWindowOpenEnabled() &&
-      initiator_frame_token.has_value()) {
-    if (content::RenderFrameHost* initiator_rfh =
-            content::RenderFrameHost::FromFrameToken(*initiator_frame_token)) {
-      content::WebContents* initiator_contents =
-          content::WebContents::FromRenderFrameHost(initiator_rfh);
-      if (initiator_contents &&
-          initiator_contents->GetResponsibleWebContents() != source_contents) {
-        return true;
-      }
-    } else if (!initiator_origin.has_value() ||
-               !initiator_origin->IsSameOriginWith(
-                   source_contents->GetPrimaryMainFrame()
-                       ->GetLastCommittedOrigin())) {
-      return true;
-    }
+  if (IsContextualTasksSidePanelAllowWindowOpenEnabled() &&
+      !ShouldHandleCitationClick(url_params, source_contents)) {
+    return false;
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+  // Route eligible fallback `window.open()` URLs through existing side-panel
+  // handlers when native window creation is bypassed.
+  RouteSidePanelNavigation(std::move(url_params), source_contents, tab,
+                           window_features, popup_allowed_without_gesture);
+
+  // Fail closed on the fallback `CanCreateWindow` path (Android or kill-switch
+  // disabled) so unhandled URLs do not let `CanCreateWindow` create a native
+  // `WebContents` with a live `window.opener`.
+  return true;
+}
+
+bool ContextualTasksUiService::RouteSidePanelNavigation(
+    content::OpenURLParams url_params,
+    content::WebContents* source_contents,
+    tabs::TabInterface* tab,
+    const blink::mojom::WindowFeatures& window_features,
+    bool allow_without_gesture) {
   // Check if the navigation originates from the side panel WebContents and
   // requires URL changes (e.g. forced host override, missing parameters) to be
   // applied.
   if (ShouldAddRequiredSidePanelUrlChanges(url_params, source_contents)) {
     OMNIBOX_LOG("nav_trace")
-        << "ContextualTasks HandleNavigationImplPostRearchitecture: adding url "
-           "changes";
+        << "ContextualTasks RouteSidePanelNavigation: adding url changes";
     return AddRequiredSidePanelUrlChanges(std::move(url_params),
                                           source_contents);
   }
@@ -1752,13 +1857,14 @@ bool ContextualTasksUiService::HandleNavigationImplPostRearchitecture(
   // Check if the navigation is a Chromnient or Lens search navigation.
   if (ShouldHandleLensNavigation(url_params.url, source_contents)) {
     return HandleLensNavigation(std::move(url_params), source_contents, tab,
-                                window_features);
+                                window_features, allow_without_gesture);
   }
 
   // Check if the navigation is a citation link or scroll-to-text link.
   if (ShouldHandleCitationClick(url_params, source_contents)) {
     return HandleCitationClick(std::move(url_params), source_contents, tab,
-                               window_features);
+                               window_features,
+                               /*allow_without_gesture=*/false);
   }
 
   // Check if the navigation is an external link from the side panel that should
@@ -1766,7 +1872,8 @@ bool ContextualTasksUiService::HandleNavigationImplPostRearchitecture(
   if (ShouldHandleSidePanelExternalNavigation(url_params.url,
                                               source_contents)) {
     return HandleSidePanelExternalNavigation(
-        std::move(url_params), source_contents, tab, window_features);
+        std::move(url_params), source_contents, tab, window_features,
+        allow_without_gesture);
   }
 
   return false;
@@ -2095,16 +2202,18 @@ bool ContextualTasksUiService::HandleCitationClick(
     content::OpenURLParams url_params,
     content::WebContents* source_contents,
     tabs::TabInterface* tab,
-    const blink::mojom::WindowFeatures& window_features) {
+    const blink::mojom::WindowFeatures& window_features,
+    bool allow_without_gesture) {
   // TODO(crbug.com/533072235): Clean up this fallback once HandleCitationClick
   // is only called after ShouldHandleCitationClick has already been checked.
   // Renderer-initiated navigations without a user gesture must not be treated
   // as citation clicks, as focusing existing tabs or running text-fragment
   // lookups would expose a cross-origin side-channel to a compromised
-  // side-panel renderer. Route them as standard external navigations instead.
+  // side-panel renderer. Route them as standard external navigations.
   if (!CanHandleAsUserLinkClick(url_params)) {
     return HandleSidePanelExternalNavigation(
-        std::move(url_params), source_contents, tab, window_features);
+        std::move(url_params), source_contents, tab, window_features,
+        allow_without_gesture);
   }
 
   const GURL url = url_params.url;
@@ -2258,7 +2367,8 @@ bool ContextualTasksUiService::HandleLensNavigation(
     content::OpenURLParams url_params,
     content::WebContents* source_contents,
     tabs::TabInterface* tab,
-    const blink::mojom::WindowFeatures& window_features) {
+    const blink::mojom::WindowFeatures& window_features,
+    bool allow_without_gesture) {
   const GURL url = url_params.url;
   OMNIBOX_LOG("nav_trace") << "ContextualTasks HandleLensNavigation: "
                            << url.spec();
@@ -2298,7 +2408,7 @@ bool ContextualTasksUiService::HandleLensNavigation(
   // Delegate to HandleCitationClick to handle existing open tab matching,
   // video/PDF citations, and routing to the tab strip.
   return HandleCitationClick(std::move(url_params), source_contents, tab,
-                             window_features);
+                             window_features, allow_without_gesture);
 }
 
 bool ContextualTasksUiService::ShouldHandleSidePanelExternalNavigation(
@@ -2324,11 +2434,13 @@ bool ContextualTasksUiService::HandleSidePanelExternalNavigation(
     content::OpenURLParams url_params,
     content::WebContents* source_contents,
     tabs::TabInterface* tab,
-    const blink::mojom::WindowFeatures& window_features) {
+    const blink::mojom::WindowFeatures& window_features,
+    bool allow_without_gesture) {
   // Block renderer-initiated external navigations without a verified user
-  // gesture so a compromised side panel renderer cannot bypass the popup
-  // blocker and spawn tabs programmatically.
-  if (!CanHandleAsUserLinkClick(url_params)) {
+  // gesture unless the caller explicitly allowed unactivated popups, so a
+  // compromised side panel renderer cannot bypass the popup blocker and spawn
+  // tabs programmatically.
+  if (!allow_without_gesture && !CanHandleAsUserLinkClick(url_params)) {
     OMNIBOX_LOG("nav_trace")
         << "ContextualTasks HandleSidePanelExternalNavigation: blocking "
            "renderer-initiated external navigation without user gesture: "
@@ -4298,6 +4410,39 @@ bool ContextualTasksUiService::IsValidSearchResultsPage(const GURL& url) {
 bool ContextualTasksUiService::CanUrlCommitInSidePanel(const GURL& url) {
   return IsAllowedSidePanelUrl(url) &&
          shared_highlighting::ExtractTextFragments(url.GetRef()).empty();
+}
+
+bool ContextualTasksUiService::ShouldBlockCrossWebContentsSidePanelNavigation(
+    content::WebContents* source_contents,
+    const url::Origin* initiator_origin,
+    const content::GlobalRenderFrameHostToken* initiator_frame_token) const {
+  // Only guard rearchitected side-panel WebContents.
+  if (!source_contents || !IsContextualTasksSidePanelRearchitectureEnabled() ||
+      !IsWebContentsInSidePanel(source_contents)) {
+    return false;
+  }
+
+  // Resolve the initiator frame to its outermost WebContents and fail closed
+  // if the frame is gone or belongs to a different WebContents (such as a
+  // child tab).
+  if (initiator_frame_token) {
+    content::RenderFrameHost* initiator_rfh =
+        content::RenderFrameHost::FromFrameToken(*initiator_frame_token);
+    content::WebContents* initiator_contents =
+        initiator_rfh ? content::WebContents::FromRenderFrameHost(initiator_rfh)
+                      : nullptr;
+    return !initiator_contents ||
+           initiator_contents->GetOutermostWebContents() != source_contents;
+  }
+
+  // Without an initiator frame token, block cross-origin initiators from
+  // navigating the side panel.
+  if (initiator_origin && source_contents->GetPrimaryMainFrame() &&
+      !initiator_origin->IsSameOriginWith(
+          source_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin())) {
+    return true;
+  }
+  return false;
 }
 
 bool ContextualTasksUiService::IsRestorableSidePanelUrl(const GURL& url) {

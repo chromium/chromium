@@ -977,6 +977,43 @@ TEST_F(ContextualTasksWebViewTest,
   tab_contents->SetDelegate(nullptr);
 }
 
+TEST_F(ContextualTasksWebViewTest, OpenURLFromTab_RejectsHiddenSidePanel) {
+  tabs::MockTabInterface mock_tab;
+  std::unique_ptr<content::WebContents> tab_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  NiceMock<MockTabWebContentsDelegate> tab_delegate;
+  tab_contents->SetDelegate(&tab_delegate);
+  ON_CALL(mock_tab, GetContents()).WillByDefault(Return(tab_contents.get()));
+  ON_CALL(*browser_window_, GetActiveTabInterface())
+      .WillByDefault(Return(&mock_tab));
+
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  web_view_->SetWebContents(panel_contents.get());
+  panel_contents->WasHidden();
+
+  content::RenderFrameHost* main_rfh = panel_contents->GetPrimaryMainFrame();
+  content::RenderFrameHostTester::For(main_rfh)->SimulateUserActivation();
+
+  content::OpenURLParams renderer_params(
+      GURL("https://example.com/hidden"), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui::PAGE_TRANSITION_LINK, /*is_renderer_initiated=*/true);
+  renderer_params.user_gesture = true;
+  renderer_params.initiator_frame_token = main_rfh->GetFrameToken();
+  renderer_params.initiator_process_id =
+      main_rfh->GetProcess()->GetDeprecatedID();
+
+  EXPECT_CALL(tab_delegate, OpenURLFromTab(_, _, _)).Times(0);
+  EXPECT_EQ(nullptr,
+            web_view_->OpenURLFromTab(panel_contents.get(), renderer_params,
+                                      base::NullCallback()));
+  EXPECT_TRUE(main_rfh->HasTransientUserActivation());
+
+  tab_contents->SetDelegate(nullptr);
+}
+
 TEST_F(ContextualTasksWebViewTest, PropagatesAiPageAndThreadTitleOnNavigation) {
   web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
   auto* toolbar_ui = ContextualTasksUIBase::FromWebContents(
