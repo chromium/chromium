@@ -6,7 +6,6 @@
 #define COMPONENTS_PASSWORD_MANAGER_CORE_BROWSER_PASSWORD_CHANGE_PASSWORD_CHANGE_SERVICE_INTERFACE_H_
 
 #include <cstdint>
-#include <vector>
 
 #include "components/autofill/core/common/language_code.h"
 #include "url/gurl.h"
@@ -46,9 +45,6 @@ class PasswordChangeServiceInterface {
   virtual PasswordChangeCredentialsProvider*
   GetCredentialsProviderForActorSurface(int32_t actor_surface_id) = 0;
 };
-
-// Return overridden change password URL passed to chrome switch.
-std::vector<GURL> GetChangePasswordUrlOverrides();
 
 }  // namespace password_manager
 

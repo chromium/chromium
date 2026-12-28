@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "base/files/file_enumerator.h"
-#include "base/memory/raw_ptr.h"
 #include "base/path_service.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -34,7 +33,6 @@
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/password_manager/core/browser/leak_detection_dialog_utils.h"
 #include "components/password_manager/core/browser/password_form.h"
-#include "components/password_manager/core/browser/password_manager_switches.h"
 #include "components/password_manager/core/browser/password_manager_test_utils.h"
 #include "components/password_manager/core/browser/password_store/fake_password_store_backend.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
@@ -366,12 +364,9 @@ class CapturedSitesAutomatedPasswordChangeBrowserTest
     : public CapturedSitesPasswordManagerBrowserTest {
  protected:
   bool TriggerPasswordChange(const GURL& url) override {
-    // Override change-password-url command line parameter.
-    command_line_->AppendSwitchUTF8(password_manager::kPasswordChangeUrl,
-                                    url.spec());
-
     auto* password_change_service =
         PasswordChangeServiceFactory::GetForProfile(browser()->GetProfile());
+    password_change_service->AddChangePasswordUrlOverride(url);
     password_change_service->OfferPasswordChangeUi(
         password_manager::LeakedPasswordDetails(
             password_manager::CredentialLeakFlags::kHasChangePasswordUrl,
@@ -444,21 +439,18 @@ class CapturedSitesAutomatedPasswordChangeBrowserTest
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
-    command_line_ = command_line;
     command_line->AppendSwitchASCII(
         autofill::test::kAutofillServerBehaviorParam, "ProductionServer");
     CapturedSitesPasswordManagerBrowserTest::SetUpCommandLine(command_line);
   }
 
   void TearDownOnMainThread() override {
-    command_line_ = nullptr;
     CapturedSitesPasswordManagerBrowserTest::TearDownOnMainThread();
     EXPECT_TRUE(web_page_replay_server_wrapper_->Stop())
         << "Cannot stop the local Web Page Replay server.";
   }
 
  private:
-  raw_ptr<base::CommandLine> command_line_;
   std::unique_ptr<captured_sites_test_utils::WebPageReplayServerWrapper>
       web_page_replay_server_wrapper_;
 };

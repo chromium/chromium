@@ -21,11 +21,6 @@ extern const char kEnableShareButtonUnbranded[];
 // chrome/common/chrome_switches.h
 inline constexpr char kUserDataDir[] = "user-data-dir";
 
-// This switch allows testing password change feature on provided URL. Password
-// change will be offered by submitting password form on any URL with matching
-// eTLD+1.
-inline constexpr char kPasswordChangeUrl[] = "password-change-url";
-
 // Switches for testing and evaluations only. When set, both switches must be
 // non-empty; they supply the current (old) and new passwords filled by
 // `ChangePasswordFillingHelper`, overriding any active password change flow

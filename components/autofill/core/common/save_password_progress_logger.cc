@@ -647,9 +647,8 @@ std::string_view SavePasswordProgressLogger::GetStringFromID(
       return "Automated password change: status update";
     case SavePasswordProgressLogger::STRING_PASSWORD_CHANGE_WORKLOG:
       return "Automated password change: worklog";
-    case SavePasswordProgressLogger::
-        STRING_PASSWORD_CHANGE_OVERRIDDEN_BY_SWITCH:
-      return "Automated password change: Overridden by switch";
+    case SavePasswordProgressLogger::STRING_PASSWORD_CHANGE_URL_OVERRIDDEN:
+      return "Automated password change: URL overridden";
     case SavePasswordProgressLogger::
         STRING_PASSWORD_CHANGE_GENERATION_UNAVAILABLE:
       return "Automated password change: Generation unavailable";

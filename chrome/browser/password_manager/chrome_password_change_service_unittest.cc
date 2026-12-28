@@ -35,7 +35,6 @@
 #include "components/password_manager/core/browser/mock_password_feature_manager.h"
 #include "components/password_manager/core/browser/mock_password_manager_settings_service.h"
 #include "components/password_manager/core/browser/password_form.h"
-#include "components/password_manager/core/browser/password_manager_switches.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
@@ -44,6 +43,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
@@ -191,15 +191,6 @@ class ChromePasswordChangeServiceBase {
 
   void AdvanceClock(base::TimeDelta delta) {
     task_environment_.AdvanceClock(delta);
-  }
-
-  void RecreateService() {
-    auto feature_manager = std::make_unique<
-        testing::StrictMock<password_manager::MockPasswordFeatureManager>>();
-    feature_manager_ = feature_manager.get();
-    change_service_ = std::make_unique<ChromePasswordChangeService>(
-        &prefs_, &mock_affiliation_service_, &mock_optimization_service_,
-        &settings_service_, std::move(feature_manager), &log_router_);
   }
 
  private:
@@ -417,27 +408,9 @@ TEST_F(ChromePasswordChangeServiceTest, DifferentLanguage) {
 }
 
 TEST_F(ChromePasswordChangeServiceTest,
-       PasswordChangeSupportedIfCommandLineArgProvided) {
-  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
-      password_manager::kPasswordChangeUrl, "https://test.com/new_password/");
-  RecreateService();
-
-  base::HistogramTester histogram_tester;
-  GURL url("https://test.com/");
-
-  EXPECT_TRUE(change_service()->IsPasswordChangeSupported(
-      CreateLeakDetails(CreateTestForm(url, /*is_signup_form=*/false)),
-      /*is_non_password_login_detected=*/false));
-  histogram_tester.ExpectUniqueSample(
-      "PasswordManager.PasswordChangeAvailability",
-      PasswordChangeAvailability::kAvailable, 1);
-}
-
-TEST_F(ChromePasswordChangeServiceTest,
-       PasswordChangeSupportedIfPSLMatchedInArg) {
-  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
-      password_manager::kPasswordChangeUrl, "https://test.com/new_password/");
-  RecreateService();
+       PasswordChangeSupportedIfPSLMatchedInRuntimeOverride) {
+  change_service()->AddChangePasswordUrlOverride(
+      GURL("https://test.com/new_password/"));
 
   base::HistogramTester histogram_tester;
   GURL url("https://www.test.com/");
@@ -618,7 +591,7 @@ class ChromePasswordChangeServiceAvailabilityTest
   }
 };
 
-TEST_P(ChromePasswordChangeServiceAvailabilityTest, TestWithNoArgs) {
+TEST_P(ChromePasswordChangeServiceAvailabilityTest, TestWithNoOverride) {
 #if !BUILDFLAG(IS_ANDROID)
   EXPECT_CALL(*feature_manager(), IsGenerationEnabled)
       .WillOnce(testing::Return(GetParam().is_generation_available));
@@ -635,10 +608,10 @@ TEST_P(ChromePasswordChangeServiceAvailabilityTest, TestWithNoArgs) {
             GetParam().expected_outcome());
 }
 
-TEST_P(ChromePasswordChangeServiceAvailabilityTest, TestWithChangePwdUrlArg) {
-  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
-      password_manager::kPasswordChangeUrl, "https://test.com/new_password/");
-  RecreateService();
+TEST_P(ChromePasswordChangeServiceAvailabilityTest,
+       TestWithRuntimeUrlOverride) {
+  change_service()->AddChangePasswordUrlOverride(
+      GURL("https://test.com/new_password/"));
 
   EXPECT_CALL(*feature_manager(), IsGenerationEnabled).Times(0);
 #if !BUILDFLAG(IS_ANDROID)

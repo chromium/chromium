@@ -9,7 +9,6 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
@@ -19,7 +18,6 @@
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/password_manager/password_change_delegate.h"
-#include "chrome/common/chrome_switches.h"
 #include "components/affiliations/core/browser/affiliation_service.h"
 #include "components/affiliations/core/browser/affiliation_utils.h"
 #include "components/autofill/core/browser/logging/log_manager.h"
@@ -112,9 +110,7 @@ ChromePasswordChangeService::ChromePasswordChangeService(
       optimization_keyed_service_(optimization_keyed_service),
       settings_service_(settings_service),
       feature_manager_(std::move(feature_manager)),
-      log_router_(log_router) {
-  override_urls_ = password_manager::GetChangePasswordUrlOverrides();
-}
+      log_router_(log_router) {}
 
 ChromePasswordChangeService::~ChromePasswordChangeService() {
 #if !BUILDFLAG(IS_ANDROID)
@@ -384,7 +380,7 @@ PasswordChangeAvailability ChromePasswordChangeService::GetGeneralAvailability()
 
   if (HasChangePasswordUrlOverride()) {
     if (logger) {
-      logger->LogMessage(Logger::STRING_PASSWORD_CHANGE_OVERRIDDEN_BY_SWITCH);
+      logger->LogMessage(Logger::STRING_PASSWORD_CHANGE_URL_OVERRIDDEN);
     }
     return PasswordChangeAvailability::kAvailable;
   }
@@ -479,7 +475,7 @@ PasswordChangeAvailability ChromePasswordChangeService::GetPerSiteAvailability(
 
   if (GetChangePasswordURLOverride(form.url).is_valid()) {
     if (logger) {
-      logger->LogMessage(Logger::STRING_PASSWORD_CHANGE_OVERRIDDEN_BY_SWITCH);
+      logger->LogMessage(Logger::STRING_PASSWORD_CHANGE_URL_OVERRIDDEN);
     }
     return PasswordChangeAvailability::kAvailable;
   }
