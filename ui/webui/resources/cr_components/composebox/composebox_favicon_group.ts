@@ -49,7 +49,14 @@ export class ComposeboxFaviconGroupElement extends CrLitElement {
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
     if (changedProperties.has('tabs')) {
-      this.onTabsChanged_();
+      this.updateVisibleTabs_();
+    }
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+    if (changedProperties.has('tabs')) {
+      this.requestUncachedFavicons_();
     }
   }
 
@@ -78,7 +85,7 @@ export class ComposeboxFaviconGroupElement extends CrLitElement {
     }
   }
 
-  private onTabsChanged_() {
+  private updateVisibleTabs_() {
     this.visibleTabs_ = this.tabs.slice(0, MAX_DISPLAY_COUNT);
     this.remainingCount_ = Math.max(0, this.tabs.length - MAX_DISPLAY_COUNT);
 
@@ -99,7 +106,9 @@ export class ComposeboxFaviconGroupElement extends CrLitElement {
       }
     }
     this.loadedFavicons_ = nextLoadedFavicons;
+  }
 
+  private requestUncachedFavicons_() {
     // Asynchronously request updated favicons from C++ for visible tabs that
     // do not have a cached favicon for their current URL. Firing
     // 'wait-for-tab-load' prompts the C++ backend to observe the tab and

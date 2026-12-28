@@ -36,8 +36,8 @@ export class TabFaviconElement extends CrLitElement {
   accessor tabId: number|null = null;
   accessor isSubmitted: boolean = false;
 
-  override willUpdate(changedProperties: PropertyValues<this>) {
-    super.willUpdate(changedProperties);
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
 
     if (changedProperties.has('url') || changedProperties.has('size') ||
         changedProperties.has('tabId')) {
@@ -51,10 +51,6 @@ export class TabFaviconElement extends CrLitElement {
                 this.size, false, true));
       }
     }
-  }
-
-  override updated(changedProperties: PropertyValues<this>) {
-    super.updated(changedProperties);
 
     if ((changedProperties.has('url') || changedProperties.has('tabId')) &&
         this.url && this.tabId && !this.isSubmitted) {
