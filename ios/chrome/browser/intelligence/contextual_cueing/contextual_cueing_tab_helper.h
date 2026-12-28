@@ -356,9 +356,14 @@ class ContextualCueingTabHelper
   void LogCueShownToPrivateInsights();
 
   // Logs the presentation in `shown_cue_snapshot_` to Private Insights as
-  // CLICKED and ends it, so that it logs at most one CLICKED. No-op without a
-  // presentation.
+  // CLICKED and ends it, so that it logs at most one terminal interaction
+  // event. No-op without a presentation.
   void LogCueClickedToPrivateInsights();
+
+  // Logs the presentation in `shown_cue_snapshot_` to Private Insights as
+  // DISMISSED and ends it, so that it logs at most one terminal interaction
+  // event. No-op without a presentation.
+  void LogCueDismissedToPrivateInsights();
 
   // Notifies the cap tracker of an explicit dismissal when `state` describes an
   // anchored message.
@@ -373,8 +378,9 @@ class ContextualCueingTabHelper
   // dismissing the FET promo.
   void EndCuePresentation();
 
-  // Consumes `settings_sheet_metrics_state_` and records `interaction` for
-  // the cue presentation the settings sheet was opened from.
+  // Consumes `settings_sheet_metrics_state_` and `settings_sheet_snapshot_`
+  // and records `interaction` (UMA and Private Insights) for the cue
+  // presentation the settings sheet was opened from.
   void RecordSettingsSheetInteraction(ContextualCueingInteraction interaction);
 
   raw_ptr<web::WebState> web_state_ = nullptr;
@@ -415,13 +421,14 @@ class ContextualCueingTabHelper
   // its cue is invalidated.
   std::vector<optimization_guide::proto::Tab> cue_request_background_tabs_;
   // Snapshot of the current cue presentation, taken by
-  // `BeginCuePresentation()`. CLICKED is built from it rather than from `cue_`,
-  // so it carries the `cue_id` and page context of SHOWN. It deliberately
-  // survives `InvalidateCue()` and `WasHidden()`: a chip tap starts Gemini
-  // before recording the click, and starting Gemini invalidates the cue (in a
-  // posted task) and could hide the tab. Cleared when the presentation ends: on
-  // click, on dismissal, on the next `BeginCuePresentation()`, on navigation to
-  // a new page, or when the user is no longer eligible for suggestions.
+  // `BeginCuePresentation()`. CLICKED and DISMISSED are built from it rather
+  // than from `cue_`, so they carry the `cue_id`, page context, and
+  // `shown_time` of SHOWN. It deliberately survives `InvalidateCue()` and
+  // `WasHidden()`: a chip tap starts Gemini before recording the click, and
+  // starting Gemini invalidates the cue (in a posted task) and could hide the
+  // tab. Cleared when the presentation ends: on click, on dismissal, on passive
+  // timeout, on the next `BeginCuePresentation()`, on navigation to a new page,
+  // or when the user is no longer eligible for suggestions.
   std::unique_ptr<ContextualCueSnapshot> shown_cue_snapshot_;
   // Metrics state for the currently active cue presentation, set by
   // `BeginCuePresentation()` and consumed on the first terminal interaction.
@@ -431,6 +438,11 @@ class ContextualCueingTabHelper
   // Dropped if the sheet goes away without an action, on navigation to a new
   // page, or when the user is no longer eligible for suggestions.
   std::optional<ShownCueMetricsState> settings_sheet_metrics_state_;
+  // Private Insights snapshot transferred from `shown_cue_snapshot_` when the
+  // user opens the settings sheet, consumed by the first action taken in the
+  // sheet (DISMISSED, CLICKED_SETTINGS, or EDIT_PROMPT). Shares the exact
+  // lifecycle of `settings_sheet_metrics_state_`.
+  std::unique_ptr<ContextualCueSnapshot> settings_sheet_snapshot_;
   // Timestamp when page classification started on a visible tab, used to
   // compute end-to-end latency to `BeginCuePresentation()`.
   base::TimeTicks classification_start_time_;

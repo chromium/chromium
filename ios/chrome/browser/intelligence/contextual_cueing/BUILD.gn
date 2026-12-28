@@ -28,7 +28,6 @@ source_set("contextual_cue_log_event_builder") {
     "contextual_cue_log_event_builder.mm",
   ]
   deps = [
-    "//base",
     "//components/application_locale_storage",
     "//components/private_insights:private_insights_logger",
     "//components/private_insights/events:coarse_system_profile_proto",
@@ -39,6 +38,7 @@ source_set("contextual_cue_log_event_builder") {
     "//ios/web/public",
   ]
   public_deps = [
+    "//base",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/private_insights/events:contextual_cue_log_event_proto",
     "//url",

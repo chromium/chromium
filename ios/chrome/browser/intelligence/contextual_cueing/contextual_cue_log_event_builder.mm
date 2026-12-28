@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cue_log_event_builder.h"
 
+#import <algorithm>
 #import <string_view>
 #import <utility>
 
@@ -78,6 +79,7 @@ ContextualCueSnapshot CreateContextualCueSnapshot(
   snapshot.active_page_url = web_state->GetLastCommittedURL();
   snapshot.active_page_title = base::UTF16ToUTF8(web_state->GetTitle());
   snapshot.background_tabs = std::move(background_tabs);
+  snapshot.shown_time = base::TimeTicks::Now();
   return snapshot;
 }
 
@@ -89,6 +91,13 @@ private_insights::events::ContextualCueLogEvent CreateContextualCueLogEvent(
   event.set_event_type(event_type);
   event.set_event_timestamp_ms(
       base::Time::Now().InMillisecondsSinceUnixEpoch());
+  if (event_type == private_insights::events::ContextualCueLogEvent::SHOWN ||
+      snapshot.shown_time.is_null()) {
+    event.set_shown_duration_ms(0);
+  } else {
+    event.set_shown_duration_ms(std::max<int64_t>(
+        0, (base::TimeTicks::Now() - snapshot.shown_time).InMilliseconds()));
+  }
 
   PopulateSystemProfile(event.mutable_system_profile());
 

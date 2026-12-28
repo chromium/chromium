@@ -61,6 +61,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
+#import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cue_infobar_delegate.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_cap_tracker_service_factory.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_prefs.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/features.h"
@@ -367,6 +368,11 @@ base::FieldTrialParams CreateCuesFeatureParams() {
 
 class ContextualCueingTabHelperTest : public PlatformTest {
  protected:
+  explicit ContextualCueingTabHelperTest(
+      base::test::TaskEnvironment::TimeSource time_source =
+          base::test::TaskEnvironment::TimeSource::SYSTEM_TIME)
+      : task_environment_(time_source) {}
+
   void SetUp() override {
     PlatformTest::SetUp();
     scoped_feature_list_.InitWithFeaturesAndParameters(
@@ -2916,6 +2922,10 @@ base::DictValue CreateRecentPage(std::string_view url, std::string_view title) {
 class ContextualCueingTabHelperPrivateInsightsTest
     : public ContextualCueingTabHelperTest {
  protected:
+  ContextualCueingTabHelperPrivateInsightsTest()
+      : ContextualCueingTabHelperTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
   void SetUp() override {
     ContextualCueingTabHelperTest::SetUp();
     logging_feature_list_.InitWithFeaturesAndParameters(
@@ -2971,21 +2981,37 @@ class ContextualCueingTabHelperPrivateInsightsTest
         [&]() { return tab_helper_->GetContextualCue().has_value(); }));
   }
 
-  // Expects exactly one SHOWN and then one CLICKED to be logged, and saves them
-  // in `shown_event` and `clicked_event`.
-  void ExpectShownThenClicked(ContextualCueLogEvent* shown_event,
-                              ContextualCueLogEvent* clicked_event) {
+  // Expects exactly one SHOWN and then one `interaction_type` event to be
+  // logged, saving them in `shown_event` and `interaction_event`.
+  void ExpectShownThen(ContextualCueLogEvent::EventType interaction_type,
+                       ContextualCueLogEvent* shown_event,
+                       ContextualCueLogEvent* interaction_event) {
     testing::InSequence sequence;
     EXPECT_CALL(*mock_service_,
                 LogContextualCueEvent(IsCueEvent(ContextualCueLogEvent::SHOWN)))
         .WillOnce(testing::SaveArg<0>(shown_event));
-    EXPECT_CALL(*mock_service_, LogContextualCueEvent(
-                                    IsCueEvent(ContextualCueLogEvent::CLICKED)))
-        .WillOnce(testing::SaveArg<0>(clicked_event));
+    EXPECT_CALL(*mock_service_,
+                LogContextualCueEvent(IsCueEvent(interaction_type)))
+        .WillOnce(testing::SaveArg<0>(interaction_event));
   }
 
-  // Expects SHOWN to be logged once and no other event, so that a CLICKED
-  // fails the test.
+  // Expects exactly one SHOWN and then one CLICKED to be logged, and saves them
+  // in `shown_event` and `clicked_event`.
+  void ExpectShownThenClicked(ContextualCueLogEvent* shown_event,
+                              ContextualCueLogEvent* clicked_event) {
+    ExpectShownThen(ContextualCueLogEvent::CLICKED, shown_event, clicked_event);
+  }
+
+  // Expects exactly one SHOWN and then one DISMISSED to be logged, and saves
+  // them in `shown_event` and `dismissed_event`.
+  void ExpectShownThenDismissed(ContextualCueLogEvent* shown_event,
+                                ContextualCueLogEvent* dismissed_event) {
+    ExpectShownThen(ContextualCueLogEvent::DISMISSED, shown_event,
+                    dismissed_event);
+  }
+
+  // Expects SHOWN to be logged once and no other event, so that any interaction
+  // event fails the test.
   void ExpectOnlyShown() {
     EXPECT_CALL(*mock_service_, LogContextualCueEvent(
                                     IsCueEvent(ContextualCueLogEvent::SHOWN)));
@@ -3035,14 +3061,14 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
   }
 }
 
-// Tests that each presentation gets a fresh `cue_id`, and that a click is
-// logged for the latest presentation.
+// Tests that each presentation gets a fresh `cue_id`, and that dismissal and
+// click events carry the `cue_id` of their own presentation.
 TEST_F(ContextualCueingTabHelperPrivateInsightsTest, EachShowHasFreshCueId) {
   tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
 
   std::vector<ContextualCueLogEvent> events;
   EXPECT_CALL(*mock_service_, LogContextualCueEvent)
-      .Times(3)
+      .Times(4)
       .WillRepeatedly([&events](ContextualCueLogEvent event) {
         events.push_back(std::move(event));
       });
@@ -3054,13 +3080,16 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest, EachShowHasFreshCueId) {
 
   ASSERT_THAT(events,
               testing::ElementsAre(IsCueEvent(ContextualCueLogEvent::SHOWN),
+                                   IsCueEvent(ContextualCueLogEvent::DISMISSED),
                                    IsCueEvent(ContextualCueLogEvent::SHOWN),
                                    IsCueEvent(ContextualCueLogEvent::CLICKED)));
-  EXPECT_NE(events[0].cue_id(), events[1].cue_id());
-  EXPECT_EQ(events[2].cue_id(), events[1].cue_id());
+  EXPECT_EQ(events[1].cue_id(), events[0].cue_id());
+  EXPECT_NE(events[0].cue_id(), events[2].cue_id());
+  EXPECT_EQ(events[3].cue_id(), events[2].cue_id());
 }
 
-// Tests that a presentation logs at most one CLICKED.
+// Tests that a presentation logs at most one CLICKED with elapsed
+// `shown_duration_ms`, and that a subsequent dismissal logs nothing.
 TEST_F(ContextualCueingTabHelperPrivateInsightsTest, SecondClickLogsNothing) {
   tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
   ContextualCueLogEvent shown_event;
@@ -3068,19 +3097,76 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest, SecondClickLogsNothing) {
   ExpectShownThenClicked(&shown_event, &clicked_event);
 
   ASSERT_TRUE(tab_helper_->BeginCuePresentation());
+  task_environment_.FastForwardBy(base::Milliseconds(1500));
   tab_helper_->RecordCueClicked();
   tab_helper_->RecordCueClicked();
+  tab_helper_->RecordCueDismissed();
+
+  EXPECT_EQ(shown_event.shown_duration_ms(), 0);
+  EXPECT_EQ(clicked_event.cue_id(), shown_event.cue_id());
+  EXPECT_EQ(clicked_event.shown_duration_ms(), 1500);
 }
 
-// Tests that a dismissal logs nothing and ends the presentation, so that a
-// later click logs nothing either.
-TEST_F(ContextualCueingTabHelperPrivateInsightsTest, DismissLogsNothing) {
+// Tests that an explicit user dismissal logs DISMISSED once with the same
+// `cue_id` as SHOWN and elapsed `shown_duration_ms`, and ends the presentation
+// so that a repeated dismissal or later click logs nothing.
+TEST_F(ContextualCueingTabHelperPrivateInsightsTest, DismissLogsDismissed) {
+  tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
+  ContextualCueLogEvent shown_event;
+  ContextualCueLogEvent dismissed_event;
+  ExpectShownThenDismissed(&shown_event, &dismissed_event);
+
+  ASSERT_TRUE(tab_helper_->BeginCuePresentation());
+  task_environment_.FastForwardBy(base::Milliseconds(2300));
+  tab_helper_->RecordCueDismissed();
+  tab_helper_->RecordCueDismissed();
+  tab_helper_->RecordCueClicked();
+
+  EXPECT_EQ(shown_event.shown_duration_ms(), 0);
+  EXPECT_EQ(dismissed_event.cue_id(), shown_event.cue_id());
+  EXPECT_EQ(dismissed_event.shown_duration_ms(), 2300);
+}
+
+// Tests that a passive timeout does not log DISMISSED and ends the presentation
+// so that a later dismissal or click logs nothing.
+TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
+       TimeoutDoesNotLogDismissed) {
   tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
   ExpectOnlyShown();
 
   ASSERT_TRUE(tab_helper_->BeginCuePresentation());
+  task_environment_.FastForwardBy(base::Seconds(5));
+  tab_helper_->RecordCueTimedOut();
   tab_helper_->RecordCueDismissed();
   tab_helper_->RecordCueClicked();
+}
+
+// Tests that programmatic teardown (hiding the tab or invoking Gemini) does not
+// log DISMISSED even if the UI notifies `RecordCueDismissed()` afterwards.
+TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
+       ProgrammaticInvalidationDoesNotLogDismissed) {
+  // Tab hidden before UI teardown triggers `RecordCueDismissed()`.
+  {
+    tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
+    ExpectOnlyShown();
+    ASSERT_TRUE(tab_helper_->BeginCuePresentation());
+    web_state_->WasHidden();
+    ASSERT_FALSE(tab_helper_->GetContextualCue().has_value());
+    tab_helper_->RecordCueDismissed();
+    testing::Mock::VerifyAndClearExpectations(mock_service_);
+  }
+
+  // Gemini invoked before UI teardown triggers `RecordCueDismissed()`.
+  {
+    web_state_->WasShown();
+    tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
+    ExpectOnlyShown();
+    ASSERT_TRUE(tab_helper_->BeginCuePresentation());
+    tab_helper_->SetGeminiInvoked(true);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return !tab_helper_->GetContextualCue().has_value(); }));
+    tab_helper_->RecordCueDismissed();
+  }
 }
 
 // Tests that a show rejected by the Feature Engagement Tracker still ends the
@@ -3301,6 +3387,160 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
   infobar_delegate->Accept();
 
   EXPECT_EQ(clicked_event.cue_id(), shown_event.cue_id());
+}
+
+// Tests that dismissing an infobar banner by user gesture logs DISMISSED once
+// with elapsed `shown_duration_ms`, whereas passive timeout (`InfoBarDismissed`
+// without `OnBannerDismissedByUser`) logs only SHOWN.
+TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
+       InfobarDismissLogsDismissedAndTimeoutLogsNothing) {
+  web_state_->SetNavigationManager(
+      std::make_unique<web::FakeNavigationManager>());
+  InfoBarManagerImpl::CreateForWebState(web_state_.get());
+  infobars::InfoBarManager* infobar_manager =
+      InfoBarManagerImpl::FromWebState(web_state_.get());
+
+  // Explicit user dismissal via banner swipe.
+  {
+    ContextualCueLogEvent shown_event;
+    ContextualCueLogEvent dismissed_event;
+    ExpectShownThenDismissed(&shown_event, &dismissed_event);
+
+    NotifyContextualCueReceived(tab_helper_, CreatePresentableCue());
+    ASSERT_EQ(infobar_manager->infobars().size(), 1u);
+    auto* infobar_delegate = static_cast<ContextualCueInfobarDelegate*>(
+        infobar_manager->infobars()[0]->delegate());
+    ASSERT_TRUE(infobar_delegate);
+    task_environment_.FastForwardBy(base::Milliseconds(1800));
+    infobar_delegate->OnBannerDismissedByUser();
+    infobar_delegate->InfoBarDismissed();
+    infobar_manager->RemoveAllInfoBars(/*animate=*/false);
+
+    EXPECT_EQ(shown_event.shown_duration_ms(), 0);
+    EXPECT_EQ(dismissed_event.cue_id(), shown_event.cue_id());
+    EXPECT_EQ(dismissed_event.shown_duration_ms(), 1800);
+    testing::Mock::VerifyAndClearExpectations(mock_service_);
+  }
+
+  // Passive timeout (banner disappears without user dismissal).
+  {
+    ExpectOnlyShown();
+
+    NotifyContextualCueReceived(tab_helper_, CreatePresentableCue());
+    ASSERT_EQ(infobar_manager->infobars().size(), 1u);
+    auto* infobar_delegate = static_cast<ContextualCueInfobarDelegate*>(
+        infobar_manager->infobars()[0]->delegate());
+    ASSERT_TRUE(infobar_delegate);
+    task_environment_.FastForwardBy(base::Seconds(5));
+    infobar_delegate->InfoBarDismissed();
+    infobar_manager->RemoveAllInfoBars(/*animate=*/false);
+  }
+}
+
+// Tests that settings-sheet actions (EDIT_PROMPT, CLICKED_SETTINGS, DISMISSED)
+// log once with the originating presentation's `cue_id` and elapsed
+// `shown_duration_ms`, and that repeated or later interactions log nothing.
+TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
+       SettingsSheetInteractionsLogOnceWithOriginalCueIdAndDuration) {
+  // Edit prompt from settings sheet.
+  {
+    tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
+    ContextualCueLogEvent shown_event;
+    ContextualCueLogEvent edit_event;
+    ExpectShownThen(ContextualCueLogEvent::EDIT_PROMPT, &shown_event,
+                    &edit_event);
+
+    ASSERT_TRUE(tab_helper_->BeginCuePresentation());
+    tab_helper_->RecordCueSettingsSheetOpened();
+    task_environment_.FastForwardBy(base::Milliseconds(1700));
+    tab_helper_->RecordCueEditPrompt();
+    // Subsequent actions on the same presentation must log nothing.
+    tab_helper_->RecordCueSuggestionsSettings();
+    tab_helper_->RecordCueSettingsSheetDismissed();
+    tab_helper_->RecordCueClicked();
+
+    EXPECT_EQ(shown_event.shown_duration_ms(), 0);
+    EXPECT_EQ(edit_event.cue_id(), shown_event.cue_id());
+    EXPECT_EQ(edit_event.shown_duration_ms(), 1700);
+    testing::Mock::VerifyAndClearExpectations(mock_service_);
+  }
+
+  // Manage suggestions from settings sheet.
+  {
+    tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
+    ContextualCueLogEvent shown_event;
+    ContextualCueLogEvent settings_event;
+    ExpectShownThen(ContextualCueLogEvent::CLICKED_SETTINGS, &shown_event,
+                    &settings_event);
+
+    ASSERT_TRUE(tab_helper_->BeginCuePresentation());
+    tab_helper_->RecordCueSettingsSheetOpened();
+    task_environment_.FastForwardBy(base::Milliseconds(2100));
+    tab_helper_->RecordCueSuggestionsSettings();
+    tab_helper_->RecordCueSettingsSheetDismissed();
+
+    EXPECT_EQ(settings_event.cue_id(), shown_event.cue_id());
+    EXPECT_EQ(settings_event.shown_duration_ms(), 2100);
+    testing::Mock::VerifyAndClearExpectations(mock_service_);
+  }
+
+  // Dismissing the settings sheet logs DISMISSED.
+  {
+    tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
+    ContextualCueLogEvent shown_event;
+    ContextualCueLogEvent dismissed_event;
+    ExpectShownThenDismissed(&shown_event, &dismissed_event);
+
+    ASSERT_TRUE(tab_helper_->BeginCuePresentation());
+    tab_helper_->RecordCueSettingsSheetOpened();
+    task_environment_.FastForwardBy(base::Milliseconds(2600));
+    tab_helper_->RecordCueSettingsSheetDismissed();
+    tab_helper_->RecordCueEditPrompt();
+
+    EXPECT_EQ(dismissed_event.cue_id(), shown_event.cue_id());
+    EXPECT_EQ(dismissed_event.shown_duration_ms(), 2600);
+    testing::Mock::VerifyAndClearExpectations(mock_service_);
+  }
+}
+
+// Tests that resetting settings-sheet state, navigating to a new page, or
+// opting out drops the settings-sheet Private Insights snapshot so later
+// settings-sheet callbacks log nothing.
+TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
+       SettingsSheetResetNavigationAndOptOutDropSnapshot) {
+  // Explicit reset.
+  {
+    tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
+    ExpectOnlyShown();
+    ASSERT_TRUE(tab_helper_->BeginCuePresentation());
+    tab_helper_->RecordCueSettingsSheetOpened();
+    tab_helper_->ResetCueSettingsSheetState();
+    tab_helper_->RecordCueSettingsSheetDismissed();
+    testing::Mock::VerifyAndClearExpectations(mock_service_);
+  }
+
+  // Navigation to a new page.
+  {
+    tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
+    ExpectOnlyShown();
+    ASSERT_TRUE(tab_helper_->BeginCuePresentation());
+    tab_helper_->RecordCueSettingsSheetOpened();
+    SimulateNavigation(GURL("https://example.com/store/item2"),
+                       /*is_same_document=*/false);
+    tab_helper_->RecordCueEditPrompt();
+    testing::Mock::VerifyAndClearExpectations(mock_service_);
+  }
+
+  // Opting out of Gemini suggestions.
+  {
+    tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
+    ExpectOnlyShown();
+    ASSERT_TRUE(tab_helper_->BeginCuePresentation());
+    tab_helper_->RecordCueSettingsSheetOpened();
+    profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiSuggestionsSetting,
+                                     false);
+    tab_helper_->RecordCueSuggestionsSettings();
+  }
 }
 
 // Tests that the omnibox chip logs SHOWN when it is shown and CLICKED when it
