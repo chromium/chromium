@@ -4,6 +4,12 @@
 
 import("//build/buildflag_header.gni")
 import("//components/optimization_guide/features.gni")
+import("//tools/typescript/ts_library.gni")
+
+ts_library("on_device_llm_internals_ts") {
+  in_files = [ "on_device_llm_internals.ts" ]
+  definitions = [ "//tools/typescript/definitions/chrome_send.d.ts" ]
+}
 
 buildflag_header("on_device_llm_buildflags") {
   _on_device_llm_bundled = ios_on_device_llm_files != []

@@ -39,6 +39,8 @@ web::WebUIIOSDataSource* CreateOnDeviceLlmInternalsUIHTMLSource() {
   web::WebUIIOSDataSource* source =
       web::WebUIIOSDataSource::Create(kChromeUIOnDeviceLlmInternalsHost);
 
+  source->AddResourcePath("on_device_llm_internals.js",
+                          IDR_IOS_ON_DEVICE_LLM_INTERNALS_JS);
   source->SetDefaultResource(IDR_IOS_ON_DEVICE_LLM_INTERNALS_HTML);
   return source;
 }

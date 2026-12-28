@@ -34,6 +34,7 @@ web::WebUIIOSDataSource* CreateTracingUIHTMLSource() {
   web::WebUIIOSDataSource* source =
       web::WebUIIOSDataSource::Create(kChromeUITracingHost);
 
+  source->AddResourcePath("tracing.js", IDR_IOS_TRACING_JS);
   source->SetDefaultResource(IDR_IOS_TRACING_HTML);
   return source;
 }

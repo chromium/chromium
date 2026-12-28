@@ -6,29 +6,7 @@
 <link rel="stylesheet" href="chrome://resources/css/text_defaults.css">
 <title>On-device LLM Internals</title>
 <script src="chrome://resources/js/ios/web_ui.js"></script>
-<script>
-  document.addEventListener('DOMContentLoaded', function() {
-    document.getElementById("llmForm").addEventListener("submit", function (e) {
-      e.preventDefault();
-
-      const formData = new FormData(e.target);
-      var args = [];
-      for (const pair of formData.entries()) {
-        args.push(pair[1]);
-      }
-      chrome.send('initAndGenerateResponse', args);
-    });
-    chrome.send('requestModelInformation', []);
-  });
-
-  function updateModelInformation(information) {
-    document.getElementById("modelName").textContent = information;
-  }
-
-  function showResult(result) {
-    document.getElementById("response").textContent = result;
-  }
-</script>
+<script type="module" src="on_device_llm_internals.js"></script>
 </head>
 <body>
 <h1>chrome://llm-internals</h1>

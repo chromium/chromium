@@ -76,41 +76,7 @@
 
   <div id="status" class="status-stopped">Status: Ready</div>
 
-  <!-- Import iOS WebUI bindings to define chrome.send -->
-  <script type="module">
-    import 'chrome://resources/js/ios/web_ui.js';
-  </script>
-
-  <script>
-    const startButton = document.getElementById('start-button');
-    const stopButton = document.getElementById('stop-button');
-    const statusText = document.getElementById('status');
-
-    startButton.addEventListener('click', () => {
-      startButton.disabled = true;
-      stopButton.disabled = false;
-      chrome.send('startTracing');
-    });
-
-    stopButton.addEventListener('click', () => {
-      startButton.disabled = true;
-      stopButton.disabled = true;
-      statusText.textContent = 'Status: Processing trace...';
-      statusText.className = 'status-processing';
-      chrome.send('stopTracing');
-    });
-
-    window.onRecordingStarted = () => {
-      statusText.textContent = 'Status: Recording';
-      statusText.className = 'status-recording';
-    }
-
-    window.onFinishedProcessingTrace = () => {
-      startButton.disabled = false;
-      stopButton.disabled = true;
-      statusText.textContent = 'Status: Ready';
-      statusText.className = 'status-stopped';
-    }
-  </script>
+  <script src="chrome://resources/js/ios/web_ui.js"></script>
+  <script type="module" src="tracing.js"></script>
 </body>
 </html>

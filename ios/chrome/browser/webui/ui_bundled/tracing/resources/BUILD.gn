@@ -1,0 +1,10 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//tools/typescript/ts_library.gni")
+
+ts_library("tracing_ts") {
+  in_files = [ "tracing.ts" ]
+  definitions = [ "//tools/typescript/definitions/chrome_send.d.ts" ]
+}
