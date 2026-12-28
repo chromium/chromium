@@ -449,6 +449,13 @@ void BocaAppHandler::GetWindowsTabsList(GetWindowsTabsListCallback callback) {
 }
 
 std::vector<mojom::WindowPtr> BocaAppHandler::GetWindowTabInfoSync() {
+  if (!is_producer_ &&
+      (!web_ui_ || !web_ui_->GetWebContents() ||
+       !BocaAppClient::HasInstance() ||
+       !BocaAppClient::Get()->IsBocaAppWindow(
+           web_ui_->GetWebContents()->GetTopLevelNativeWindow()))) {
+    return {};
+  }
   return tab_info_collector_->GetWindowTabInfo(base::BindRepeating(
       &BocaAppHandler::GetTabUrlType, base::Unretained(this)));
 }

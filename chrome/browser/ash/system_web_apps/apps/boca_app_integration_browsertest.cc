@@ -5,8 +5,11 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "ash/constants/ash_features.h"
+#include "ash/webui/boca_ui/boca_ui.h"
+#include "ash/webui/boca_ui/mojom/boca.mojom.h"
 #include "ash/webui/boca_ui/url_constants.h"
 #include "ash/wm/window_state.h"
 #include "base/files/file_path.h"
@@ -19,6 +22,7 @@
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_view.h"
@@ -32,11 +36,16 @@
 #include "chromeos/ash/components/system_web_apps/system_web_app_type.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_ui.h"
+#include "content/public/browser/web_ui_controller.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "extensions/test/test_extension_dir.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/base/base_window.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/gurl.h"
 
@@ -328,6 +337,95 @@ IN_PROC_BROWSER_TEST_P(BocaAppConsumerIntegrationTest,
   ASSERT_THAT(spotlight_manager, NotNull());
   EXPECT_TRUE(
       boca_session_manager()->observers().HasObserver(spotlight_manager));
+}
+
+IN_PROC_BROWSER_TEST_P(BocaAppConsumerIntegrationTest,
+                       ShouldNotLeakNormalBrowserTabsAfterReparenting) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL("https://example.com/secret?token=123#frag")));
+  LaunchAndWait();
+
+  ash::BrowserDelegate* const boca_app_browser = ash::FindSystemWebAppBrowser(
+      profile(), ash::SystemWebAppType::BOCA, ash::BrowserType::kApp);
+  ASSERT_THAT(boca_app_browser, NotNull());
+  content::WebContents* const web_contents =
+      boca_app_browser->GetActiveWebContents();
+  ASSERT_THAT(web_contents, NotNull());
+  auto* const boca_ui =
+      web_contents->GetWebUI()->GetController()->GetAs<ash::boca::BocaUI>();
+  ASSERT_THAT(boca_ui, NotNull());
+
+  mojo::Remote<ash::boca::mojom::PageHandler> page_handler;
+  mojo::PendingRemote<ash::boca::mojom::Page> page;
+  auto page_receiver = page.InitWithNewPipeAndPassReceiver();
+  boca_ui->Create(page_handler.BindNewPipeAndPassReceiver(), std::move(page));
+
+  // Baseline inside the Boca SWA window returns only the Boca SWA window.
+  base::test::TestFuture<std::vector<ash::boca::mojom::WindowPtr>>
+      baseline_future;
+  page_handler->GetWindowsTabsList(baseline_future.GetCallback());
+  EXPECT_EQ(1u, baseline_future.Take().size());
+
+  // Move the Boca tab into the user's normal browser window and activate it;
+  // GetWindowsTabsList must return empty rather than enumerating normal tabs.
+  TabStripModel* const boca_tab_strip =
+      boca_app_browser->GetBrowser().GetTabStripModel();
+  std::unique_ptr<content::WebContents> detached_boca =
+      boca_tab_strip->DetachWebContentsAtForInsertion(0);
+  browser()->tab_strip_model()->AppendWebContents(std::move(detached_boca),
+                                                  /*foreground=*/true);
+  ASSERT_EQ(web_contents->GetTopLevelNativeWindow(),
+            browser()->GetWindow()->GetNativeWindow());
+
+  base::test::TestFuture<std::vector<ash::boca::mojom::WindowPtr>>
+      reparented_future;
+  page_handler->GetWindowsTabsList(reparented_future.GetCallback());
+  EXPECT_TRUE(reparented_future.Take().empty());
+  page_handler.FlushForTesting();
+  EXPECT_TRUE(page_handler.is_connected());
+}
+
+IN_PROC_BROWSER_TEST_P(BocaAppConsumerIntegrationTest,
+                       ShouldNotLeakNormalBrowserTabsAfterMovingToNewWindow) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), GURL("https://example.com/secret?token=123#frag")));
+  LaunchAndWait();
+
+  ash::BrowserDelegate* const boca_app_browser = ash::FindSystemWebAppBrowser(
+      profile(), ash::SystemWebAppType::BOCA, ash::BrowserType::kApp);
+  ASSERT_THAT(boca_app_browser, NotNull());
+  content::WebContents* const web_contents =
+      boca_app_browser->GetActiveWebContents();
+  ASSERT_THAT(web_contents, NotNull());
+  auto* const boca_ui =
+      web_contents->GetWebUI()->GetController()->GetAs<ash::boca::BocaUI>();
+  ASSERT_THAT(boca_ui, NotNull());
+
+  mojo::Remote<ash::boca::mojom::PageHandler> page_handler;
+  mojo::PendingRemote<ash::boca::mojom::Page> page;
+  auto page_receiver = page.InitWithNewPipeAndPassReceiver();
+  boca_ui->Create(page_handler.BindNewPipeAndPassReceiver(), std::move(page));
+
+  // Detach the Boca tab into a fresh normal browser window and move the
+  // victim tab into it; GetWindowsTabsList must return empty.
+  BrowserWindowInterface* const new_normal_browser = CreateBrowser(profile());
+  ASSERT_THAT(new_normal_browser, NotNull());
+  TabStripModel* const new_tab_strip = new_normal_browser->GetTabStripModel();
+  new_tab_strip->AppendWebContents(boca_app_browser->GetBrowser()
+                                       .GetTabStripModel()
+                                       ->DetachWebContentsAtForInsertion(0),
+                                   /*foreground=*/true);
+  new_tab_strip->AppendWebContents(
+      browser()->tab_strip_model()->DetachWebContentsAtForInsertion(0),
+      /*foreground=*/false);
+  ASSERT_EQ(web_contents->GetTopLevelNativeWindow(),
+            new_normal_browser->GetWindow()->GetNativeWindow());
+
+  base::test::TestFuture<std::vector<ash::boca::mojom::WindowPtr>> future;
+  page_handler->GetWindowsTabsList(future.GetCallback());
+  EXPECT_TRUE(future.Take().empty());
+  page_handler.FlushForTesting();
+  EXPECT_TRUE(page_handler.is_connected());
 }
 
 INSTANTIATE_SYSTEM_WEB_APP_MANAGER_TEST_SUITE_REGULAR_PROFILE_P(

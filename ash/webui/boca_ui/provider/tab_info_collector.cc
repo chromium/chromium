@@ -16,6 +16,7 @@
 #include "base/base64.h"
 #include "base/check_is_test.h"
 #include "base/strings/utf_string_conversions.h"
+#include "chromeos/ash/components/boca/boca_app_client.h"
 #include "chromeos/ash/components/boca/boca_role_util.h"
 #include "components/app_constants/constants.h"
 #include "components/app_restore/full_restore_utils.h"
@@ -58,6 +59,10 @@ class TabInfoCollectorImpl : public TabInfoCollector {
       aura::Window* target_window,
       UrlTypeGetter url_type_getter) override {
     if (!Shell::HasInstance()) {
+      return {};
+    }
+    if (!BocaAppClient::HasInstance() ||
+        !BocaAppClient::Get()->IsBocaAppWindow(target_window)) {
       return {};
     }
     auto* delegate = Shell::Get()->tab_strip_delegate();

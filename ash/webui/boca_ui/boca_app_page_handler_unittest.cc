@@ -4315,6 +4315,46 @@ TEST_F(BocaAppPageHandlerConsumerTest, GetWindowsTabsListVerifyUrlType) {
             mojom::UrlType::kGeminiGuidedLearning);
 }
 
+TEST_F(BocaAppPageHandlerConsumerTest,
+       GetWindowsTabsListReturnsEmptyWhenNotInBocaSWAWindow) {
+  auto tab =
+      mojom::TabInfo::New(/*id=*/123, "Victim Tab", GURL("https://victim.com"),
+                          GURL("https://victim.com/favicon.ico"), std::nullopt);
+  std::vector<mojom::TabInfoPtr> tabs;
+  tabs.push_back(std::move(tab));
+  fake_tab_info_collector()->AddWindow(std::move(tabs));
+
+  EXPECT_CALL(*boca_app_client(), IsBocaAppWindow(_)).WillOnce(Return(false));
+
+  base::test::TestFuture<std::vector<mojom::WindowPtr>> future;
+  remote()->GetWindowsTabsList(future.GetCallback());
+  EXPECT_TRUE(future.Take().empty());
+  EXPECT_EQ(fake_tab_info_collector()->get_window_tab_info_count(), 0);
+  remote().FlushForTesting();
+  // Legitimate backgrounded Boca tabs also resolve to a detached native window,
+  // so the Mojo pipe must stay connected rather than terminating the renderer.
+  EXPECT_TRUE(remote().is_connected());
+}
+
+TEST_F(BocaAppPageHandlerProducerTest,
+       GetWindowsTabsListDoesNotRequireBocaSWAWindow) {
+  auto tab = mojom::TabInfo::New(
+      /*id=*/123, "Browser Tab", GURL("https://example.com"),
+      GURL("https://example.com/favicon.ico"), std::nullopt);
+  std::vector<mojom::TabInfoPtr> tabs;
+  tabs.push_back(std::move(tab));
+  fake_tab_info_collector()->AddWindow(std::move(tabs));
+
+  EXPECT_CALL(*boca_app_client(), IsBocaAppWindow(_)).Times(0);
+
+  base::test::TestFuture<std::vector<mojom::WindowPtr>> future;
+  remote()->GetWindowsTabsList(future.GetCallback());
+  auto windows = future.Take();
+  ASSERT_EQ(windows.size(), 1u);
+  ASSERT_EQ(windows[0]->tab_list.size(), 1u);
+  EXPECT_EQ(windows[0]->tab_list[0]->url, GURL("https://example.com"));
+}
+
 class BocaAppPageHandlerProducerMarkerModeTest : public AshTestBase {
  public:
   BocaAppPageHandlerProducerMarkerModeTest() = default;

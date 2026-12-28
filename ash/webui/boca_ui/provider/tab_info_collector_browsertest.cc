@@ -12,23 +12,23 @@
 #include "ash/webui/boca_ui/mojom/boca.mojom-shared.h"
 #include "ash/webui/boca_ui/mojom/boca.mojom.h"
 #include "base/functional/bind.h"
-#include "base/test/bind.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/test/base/ash/util/ash_test_util.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chromeos/ash/components/boca/proto/bundle.pb.h"
+#include "chromeos/ash/components/system_web_apps/system_web_app_type.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "partition_alloc/pointers/raw_ptr.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/base_window.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
-#include "ui/views/widget/any_widget_observer.h"
-#include "ui/views/widget/widget.h"
 
 using ::testing::_;
 using ::testing::Mock;
@@ -175,27 +175,43 @@ IN_PROC_BROWSER_TEST_F(TabInfoCollectorProducerTest,
 IN_PROC_BROWSER_TEST_F(TabInfoCollectorConsumerTest,
                        GetTabListForTargetWindow) {
   ASSERT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
-  views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
-  observer.set_shown_callback(
-      base::BindLambdaForTesting([&](views::Widget* widget) {
-        auto* window = widget->GetNativeWindow();
-        auto window_list = tab_info_collector()->GetWindowTabInfoForTarget(
-            window, GetUrlTypeCallback(mojom::UrlType::kGeminiGuidedLearning));
+  Profile* const profile = ProfileManager::GetActiveUserProfile();
+  test::InstallSystemAppsForTesting(profile);
 
-        // Only target window should be recorded.
-        ASSERT_EQ(1u, window_list.size());
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  test::CreateSystemWebApp(profile, SystemWebAppType::BOCA);
+  BrowserWindowInterface* const swa_browser = browser_created_observer.Wait();
+  ASSERT_TRUE(swa_browser);
 
-        ASSERT_EQ(1u, window_list[0]->tab_list.size());
+  ui_test_utils::NavigateToURLWithDisposition(
+      swa_browser, GURL(kTabUrl1),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
 
-        // Verify tab is listed in non-ascending order inside window based on
-        // last access time.
-        EXPECT_EQ(kTabUrl1, window_list[0]->tab_list[0]->url);
-        EXPECT_EQ(mojom::UrlType::kGeminiGuidedLearning,
-                  window_list[0]->tab_list[0]->url_type);
-      }));
+  auto* const swa_window = swa_browser->GetWindow()->GetNativeWindow();
+  auto window_list = tab_info_collector()->GetWindowTabInfoForTarget(
+      swa_window, GetUrlTypeCallback(mojom::UrlType::kGeminiGuidedLearning));
 
-  // Create browser 1 and navigate to url1 and then url2
-  CreateBrowser({GURL(kTabUrl1)});
+  // Only the Boca SWA window should be recorded.
+  ASSERT_EQ(1u, window_list.size());
+  ASSERT_EQ(2u, window_list[0]->tab_list.size());
+  EXPECT_EQ(kTabUrl1, window_list[0]->tab_list[1]->url);
+  EXPECT_EQ(mojom::UrlType::kGeminiGuidedLearning,
+            window_list[0]->tab_list[1]->url_type);
+}
+
+IN_PROC_BROWSER_TEST_F(TabInfoCollectorConsumerTest,
+                       GetTabListForNonBocaWindowReturnsEmpty) {
+  ASSERT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
+  BrowserWindowInterface* const normal_browser =
+      CreateBrowser({GURL(kTabUrl1), GURL(kTabUrl2)});
+  ASSERT_TRUE(normal_browser);
+
+  auto* const normal_window = normal_browser->GetWindow()->GetNativeWindow();
+  auto window_list = tab_info_collector()->GetWindowTabInfoForTarget(
+      normal_window, GetUrlTypeCallback());
+
+  EXPECT_TRUE(window_list.empty());
 }
 
 }  // namespace ash::boca

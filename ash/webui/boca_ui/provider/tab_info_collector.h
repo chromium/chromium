@@ -32,6 +32,8 @@ class TabInfoCollector {
       UrlTypeGetter url_type_getter) = 0;
 
   // Fetches window tab info for provided `target_window` synchronously.
+  // Returns an empty vector if `target_window` does not belong to the Boca
+  // System Web App.
   virtual std::vector<mojom::WindowPtr> GetWindowTabInfoForTarget(
       aura::Window* target_window,
       UrlTypeGetter url_type_getter) = 0;

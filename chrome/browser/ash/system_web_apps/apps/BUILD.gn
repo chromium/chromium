@@ -229,6 +229,7 @@ source_set("browser_tests") {
     "//ash/strings",
     "//ash/webui/boca_ui",
     "//ash/webui/boca_ui:constants",
+    "//ash/webui/boca_ui/mojom",
     "//ash/webui/demo_mode_app_ui",
     "//ash/webui/diagnostics_ui:url_constants",
     "//ash/webui/eche_app_ui",
