@@ -6,8 +6,14 @@
 
 #include <variant>
 
+#include "base/android/device_info.h"
+#include "base/test/scoped_feature_list.h"
+#include "components/viz/common/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/color_space.h"
 #include "ui/gfx/geometry/test/geometry_util.h"
+#include "ui/gfx/video_types.h"
+#include "ui/gl/gl_features.h"
 
 namespace viz {
 
@@ -159,6 +165,50 @@ TEST(OverlayCandidateValidatorTest, OverlayDamageRectForOutputSurface) {
   EXPECT_RECTF_EQ(candidates.back().display_rect, gfx::RectF(10, 40, 100, 50));
   EXPECT_EQ(processor.GetOverlayDamageRectForOutputSurface(candidates.back()),
             gfx::Rect(10, 10, 50, 100));
+}
+
+TEST(OverlayProcessorSurfaceControlTest,
+     SoftwareProtectedHdrOverlayRequiresSecureSupport) {
+  if (base::android::device_info::is_tv()) {
+    GTEST_SKIP() << "TV always permits HDR overlays";
+  }
+
+  base::test::ScopedFeatureList scoped_features;
+  scoped_features.InitWithFeatures(
+      {features::kAndroidSurfaceControlSetSecure},
+      {features::kAndroidSurfaceControlHdrOverlays});
+
+  OverlayProcessorSurfaceControl processor;
+  auto check_hdr = [&](gfx::ProtectedVideoType protected_type,
+                       const gfx::ColorSpace& color_space) {
+    OverlayCandidate candidate;
+    candidate.display_rect = gfx::RectF(10.0f, 10.0f);
+    candidate.uv_rect = gfx::RectF(1.0f, 1.0f);
+    candidate.color_space = color_space;
+    candidate.protected_video_type = protected_type;
+    OverlayCandidateList candidates{candidate};
+    processor.CheckOverlaySupport(std::nullopt, &candidates);
+    return candidates.back().overlay_handled;
+  };
+
+  const gfx::ColorSpace hdr10 = gfx::ColorSpace::CreateHDR10();
+  processor.set_is_set_secure_supported_for_testing(false);
+  EXPECT_FALSE(check_hdr(gfx::ProtectedVideoType::kSoftwareProtected, hdr10));
+
+  processor.set_is_set_secure_supported_for_testing(true);
+  EXPECT_FALSE(check_hdr(gfx::ProtectedVideoType::kClear, hdr10));
+  EXPECT_TRUE(check_hdr(gfx::ProtectedVideoType::kSoftwareProtected, hdr10));
+  if (!OverlayProcessorSurfaceControl::GetOverrideColorSpace().has_value()) {
+    const gfx::ColorSpace unsupported_hdr(gfx::ColorSpace::PrimaryID::XYZ_D50,
+                                          gfx::ColorSpace::TransferID::PQ);
+    EXPECT_FALSE(check_hdr(gfx::ProtectedVideoType::kSoftwareProtected,
+                           unsupported_hdr));
+  }
+
+  base::test::ScopedFeatureList disable_set_secure;
+  disable_set_secure.InitAndDisableFeature(
+      features::kAndroidSurfaceControlSetSecure);
+  EXPECT_FALSE(check_hdr(gfx::ProtectedVideoType::kSoftwareProtected, hdr10));
 }
 
 }  // namespace viz

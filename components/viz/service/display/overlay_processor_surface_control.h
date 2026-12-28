@@ -38,6 +38,9 @@ class VIZ_SERVICE_EXPORT OverlayProcessorSurfaceControl
       OverlayCandidate& primary_plane) const {
     AdjustPrimaryPlaneForDisplayTransform(primary_plane);
   }
+  void set_is_set_secure_supported_for_testing(bool supported) {
+    is_set_secure_supported_ = supported;
+  }
 
  protected:
   void InsertPrimaryPlane(OverlayCandidate primary_plane,
@@ -49,6 +52,7 @@ class VIZ_SERVICE_EXPORT OverlayProcessorSurfaceControl
  private:
   gfx::OverlayTransform display_transform_ = gfx::OVERLAY_TRANSFORM_NONE;
   gfx::Size viewport_size_;
+  std::optional<bool> is_set_secure_supported_;
 };
 }  // namespace viz
 

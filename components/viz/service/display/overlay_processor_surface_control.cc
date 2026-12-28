@@ -19,6 +19,8 @@
 #include "ui/gfx/android/android_surface_control_compat.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/overlay_transform_utils.h"
+#include "ui/gfx/video_types.h"
+#include "ui/gl/gl_features.h"
 
 namespace viz {
 namespace {
@@ -81,12 +83,22 @@ void OverlayProcessorSurfaceControl::CheckOverlaySupportImpl(
 
   for (auto& candidate : *candidates) {
     // If HDR overlays are disabled, reject HDR candidates unless hardware DRM
-    // requires an overlay.
-    if (candidate.color_space.IsHDR() && !candidate.requires_overlay) {
-      if (!base::FeatureList::IsEnabled(
-              features::kAndroidSurfaceControlHdrOverlays) &&
-          // crbug.com/575527489: TV requires HDR overlays.
-          !base::android::device_info::is_tv()) {
+    // requires an overlay, or software-protected video can use a secure
+    // overlay.
+    if (candidate.color_space.IsHDR() && !candidate.requires_overlay &&
+        !base::FeatureList::IsEnabled(
+            features::kAndroidSurfaceControlHdrOverlays) &&
+        // crbug.com/575527489: TV requires HDR overlays.
+        !base::android::device_info::is_tv()) {
+      const bool can_use_set_secure =
+          candidate.protected_video_type ==
+              gfx::ProtectedVideoType::kSoftwareProtected &&
+          base::FeatureList::IsEnabled(
+              features::kAndroidSurfaceControlSetSecure);
+      if (can_use_set_secure && !is_set_secure_supported_.has_value()) {
+        is_set_secure_supported_ = gfx::SurfaceControl::SupportsSetSecure();
+      }
+      if (!can_use_set_secure || !*is_set_secure_supported_) {
         candidate.overlay_handled = false;
         return;
       }

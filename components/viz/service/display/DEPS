@@ -44,6 +44,7 @@ include_rules = [
   "+ui/gl/ca_renderer_layer_params.h",
   "+ui/gl/dc_layer_overlay_params.h",
   "+ui/gl/direct_composition_support.h",
+  "+ui/gl/gl_features.h",
   "+ui/gl/gl_fence.h",
   "+ui/gl/gl_utils.h",
   "+ui/gl/gl_surface.h",
