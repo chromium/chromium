@@ -51,6 +51,8 @@ DedicatedSystemdUnitType GetDedicatedSystemdUnitType(
 enum class SystemdUnitStatus {
   kUnitStarted,
   kUnitNotNecessary,
+  // The process is bound to a VRF through its cgroup, so it was not moved.
+  kBoundToVrf,
   kInvalidPid,
   kNoSystemdService,
   kFailedToStart,
@@ -75,6 +77,9 @@ using SystemdUnitCallback = base::OnceCallback<void(SystemdUnitStatus)>;
 // stopping the original scope (e.g. when the terminal closes or the session
 // ends) does not kill them while leaving the browser process running.
 // `proc_dir` is the procfs root (normally "/proc") scanned to find them.
+//
+// No scope is created if this process was started with `ip vrf exec`, since
+// leaving the cgroup would unbind its sockets from the VRF.
 void SetSystemdScopeUnitNameForXdgPortal(dbus::Bus* bus,
                                          const base::FilePath& proc_dir,
                                          SystemdUnitCallback callback);

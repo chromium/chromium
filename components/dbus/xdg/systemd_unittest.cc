@@ -734,6 +734,37 @@ TEST_F(SetSystemdScopeUnitNameForXdgPortalTest,
   EXPECT_EQ(attach_calls, 2);
 }
 
+// `ip vrf exec` binds sockets to a VRF through the cgroup, so neither the
+// browser nor its children may be moved to another one (crbug.com/600040400).
+TEST_F(SetSystemdScopeUnitNameForXdgPortalTest, StaysInVrfCgroup) {
+  constexpr char kVrfCgroup[] =
+      "0::/user.slice/user-1000.slice/user@1000.service/app.slice/"
+      "vte-spawn-1.scope/vrf/test_vrf\n";
+  WriteFakeProcess(proc_dir(), getpid(), kInitPid, kVrfCgroup);
+  WriteFakeProcess(proc_dir(), kZygotePid, getpid(), kVrfCgroup);
+
+  auto bus = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
+  auto dbus_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
+      bus.get(), DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS));
+  EXPECT_CALL(
+      *bus, GetObjectProxy(DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS)))
+      .WillRepeatedly(Return(dbus_proxy.get()));
+  EXPECT_CALL(*dbus_proxy, CallMethod(_, _, _))
+      .WillOnce([](dbus::MethodCall* method_call, int timeout_ms,
+                   dbus::ObjectProxy::ResponseCallback callback) {
+        auto response = dbus::Response::CreateEmpty();
+        dbus::MessageWriter writer(response.get());
+        writer.AppendBool(true);
+        std::move(callback).Run(response.get());
+      });
+  EXPECT_CALL(*bus, GetObjectProxy(kServiceNameSystemd, _)).Times(0);
+
+  base::test::TestFuture<SystemdUnitStatus> future;
+  internal::SetSystemdScopeUnitNameForXdgPortal(bus.get(), proc_dir(),
+                                                future.GetCallback());
+  EXPECT_EQ(future.Get(), SystemdUnitStatus::kBoundToVrf);
+}
+
 TEST(SystemdGetDescendantsTest, GetDescendantsOutsideCgroup) {
   base::ScopedTempDir temp_dir;
   ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
