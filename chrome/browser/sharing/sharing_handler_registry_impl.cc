@@ -6,8 +6,8 @@
 
 #include "base/feature_list.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_feature.h"
-#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sharing/browser_actuator/browser_actuator_message_handler.h"
@@ -100,11 +100,10 @@ SharingHandlerRegistryImpl::SharingHandlerRegistryImpl(
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-  // GetGlicProviderSpec() returns the consumer spec for a null `profile`.
-  if (glic::GetGlicProviderSpec(profile).SupportsFeature(
+  if (profile &&
+      glic::GetGlicProviderSpec(profile).SupportsFeature(
           glic::GlicFeature::kExperimentalTriggering) &&
-      glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile,
-                                                         /*create=*/true)) {
+      glic::GlicEnabling::IsProfileEligible(profile)) {
     AddSharingHandler(
         std::make_unique<GlicExperimentalTriggeringMessageHandler>(
             profile, message_sender),

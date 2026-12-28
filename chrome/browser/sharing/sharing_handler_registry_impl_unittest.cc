@@ -144,6 +144,38 @@ TEST_F(SharingHandlerRegistryImplTest, Glic_NotAddedForGeminiEnterprise) {
   EXPECT_FALSE(handler_registry->GetSharingHandler(
       components_sharing_message::SharingMessage::kGlicExperimentalTriggering));
 }
+
+TEST_F(SharingHandlerRegistryImplTest,
+       Glic_DoesNotInstantiateGlicKeyedService) {
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting scoped_glic_bypass;
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kGlicExperimentalTriggering);
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp());
+  TestingProfile::TestingFactories testing_factories;
+  testing_factories.emplace_back(
+      glic::GlicKeyedServiceFactory::GetInstance(),
+      glic::GlicKeyedServiceFactory::TestingFactory());
+  TestingProfile* profile = profile_manager.CreateTestingProfile(
+      "profile", std::move(testing_factories));
+  bool glic_service_created = false;
+  glic::GlicKeyedServiceFactory::GetInstance()->SetTestingFactory(
+      profile,
+      base::BindLambdaForTesting(
+          [&](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            glic_service_created = true;
+            return nullptr;
+          }));
+
+  auto handler_registry = CreateHandlerRegistry(profile);
+  EXPECT_TRUE(handler_registry->GetSharingHandler(
+      components_sharing_message::SharingMessage::kGlicExperimentalTriggering));
+  EXPECT_FALSE(glic_service_created);
+  EXPECT_EQ(glic::GlicKeyedServiceFactory::GetGlicKeyedService(
+                profile, /*create=*/false),
+            nullptr);
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(SharingHandlerRegistryImplTest, AddRemoveManually) {
