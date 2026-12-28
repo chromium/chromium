@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_CONTEXTUAL_TASKS_SEARCH_JOURNEY_TRACKER_H_
 #define CHROME_BROWSER_CONTEXTUAL_TASKS_SEARCH_JOURNEY_TRACKER_H_
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -33,11 +34,10 @@ namespace contextual_tasks {
 // tab. Plaintext is never retained.
 struct CopyRecord {
   base::TimeTicks timestamp;
-  size_t normalized_query_hash = 0;
+  uint64_t normalized_query_hash = 0;
   size_t normalized_length = 0;
   SessionID source_tab_id = SessionID::InvalidValue();
   int source_nav_entry_id = 0;
-  uint64_t nonce = 0;
   // Whether the text was selected for a context-menu search rather than
   // copied.
   bool is_context_menu_search = false;
@@ -223,6 +223,9 @@ struct JourneyState {
 class SearchJourneyTracker : public KeyedService,
                              public TemplateURLServiceObserver {
  public:
+  // Byte length of the per-session 256-bit HMAC-SHA256 key.
+  static constexpr size_t kHashSaltSize = 32;
+
   explicit SearchJourneyTracker(TemplateURLService* template_url_service);
   SearchJourneyTracker(const SearchJourneyTracker&) = delete;
   SearchJourneyTracker& operator=(const SearchJourneyTracker&) = delete;
@@ -237,11 +240,12 @@ class SearchJourneyTracker : public KeyedService,
 
   // Sanitizes `text` the same way the omnibox sanitizes pasted text
   // (`omnibox::SanitizeTextForPaste`), collapses remaining whitespace runs,
-  // lower-cases the result, and returns its `base::FastHash`. Returns
-  // `std::nullopt` if the feature is disabled or the normalized string is
-  // shorter than `GetABASearchJourneysMinQueryMatchLength()`.
-  static std::optional<size_t> NormalizeForJourneyMatchForTesting(
-      std::u16string_view text);
+  // lower-cases the result, and returns its salted 64-bit hash using this
+  // tracker's per-session salt. Returns `std::nullopt` if the feature is
+  // disabled or the normalized string is shorter than
+  // `GetABASearchJourneysMinQueryMatchLength()`.
+  std::optional<uint64_t> NormalizeForJourneyMatchForTesting(
+      std::u16string_view text) const;
 
   // Records a copy of `copied_text` on `source_tab_id` at
   // `source_nav_entry_id`. No-op if the default search provider is not Google,
@@ -407,6 +411,9 @@ class SearchJourneyTracker : public KeyedService,
   base::ScopedObservation<TemplateURLService, TemplateURLServiceObserver>
       template_url_service_observation_{this};
 
+  // Per-session 256-bit key used to HMAC-SHA256 hash normalized copy and query
+  // text. Rotated whenever tracked state is cleared.
+  std::array<uint8_t, kHashSaltSize> hash_salt_{};
   std::deque<CopyRecord> ring_buffer_;
 
   // The tab the user is looking at, if any.

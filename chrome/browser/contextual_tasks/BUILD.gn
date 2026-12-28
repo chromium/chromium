@@ -234,6 +234,7 @@ source_set("impl") {
     "//components/url_deduplication",
     "//components/visited_url_ranking/public",
     "//content/public/browser",
+    "//crypto",
     "//third_party/lens_server_proto:lens_overlay_proto",
     "//ui/color",
   ]

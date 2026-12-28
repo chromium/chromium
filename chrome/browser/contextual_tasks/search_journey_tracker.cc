@@ -5,6 +5,7 @@
 #include "chrome/browser/contextual_tasks/search_journey_tracker.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -18,14 +19,13 @@
 #include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/functional/function_ref.h"
-#include "base/hash/hash.h"
 #include "base/i18n/case_conversion.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/notreached.h"
+#include "base/numerics/byte_conversions.h"
 #include "base/numerics/safe_conversions.h"
-#include "base/rand_util.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -35,6 +35,9 @@
 #include "components/omnibox/browser/omnibox_text_util.h"
 #include "components/search/search.h"
 #include "components/search_engines/template_url.h"
+#include "crypto/hash.h"
+#include "crypto/hmac.h"
+#include "crypto/random.h"
 #include "net/base/url_util.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -47,11 +50,13 @@ namespace {
 // an exact match and `2` means a partial substring match.
 constexpr char kCopyMatchParam[] = "ictfc";
 
-// Upper bound on sliding-window hashes computed per partial-match lookup on the
-// UI thread. The default limits (10 records, 200 UTF-16 code units, 60% ratio)
-// need at most 765 hashes; this caps worst-case work to < 1 MB even if Finch
-// raises the ring-buffer or query-length parameters to their hard caps.
-constexpr size_t kMaxPartialMatchWindowHashes = 1000;
+// Upper bound on sliding-window HMAC-SHA256 hashes computed per partial-match
+// lookup on the UI thread. Each window runs a one-shot HMAC-SHA256 (up to
+// 1 KB of UTF-16 input at the hard cap), so 250 hashes keeps worst-case
+// UI-thread work within a couple of milliseconds even on CPUs without SHA-NI,
+// while still covering typical ASCII (word-boundary-filtered) and CJK queries
+// (longest candidates first).
+constexpr size_t kMaxPartialMatchWindowHashes = 250;
 
 struct CopyMatchResult {
   // Mutually exclusive with `context_menu_record_index.has_value()`.
@@ -77,8 +82,12 @@ std::optional<std::u16string> NormalizeTextForJourneyMatch(
   return normalized;
 }
 
-size_t HashNormalizedText(std::u16string_view normalized) {
-  return base::FastHash(base::as_byte_span(normalized));
+uint64_t HashNormalizedText(
+    base::span<const uint8_t, SearchJourneyTracker::kHashSaltSize> hash_salt,
+    std::u16string_view normalized) {
+  const std::array<uint8_t, crypto::hash::kSha256Size> digest =
+      crypto::hmac::SignSha256(hash_salt, base::as_byte_span(normalized));
+  return base::U64FromNativeEndian(base::span(digest).first<8>());
 }
 
 // Returns true if `[start, start + length)` does not split an ASCII
@@ -104,7 +113,7 @@ bool HasAsciiWordBoundary(std::u16string_view text,
 
 struct CopyCandidate {
   size_t length = 0;
-  size_t hash = 0;
+  uint64_t hash = 0;
 
   bool operator==(const CopyCandidate&) const = default;
 };
@@ -143,10 +152,12 @@ std::vector<CopyCandidate> CollectPartialCopyCandidates(
 // Returns true if any `copy_len`-length window in `query_view` on non-splitting
 // ASCII word boundaries matches a candidate hash in `group`. Decrements
 // `*remaining_hashes` for each hashed window and stops early once it hits `0`.
-bool MatchesAnyWindow(std::u16string_view query_view,
-                      size_t copy_len,
-                      base::span<const CopyCandidate> group,
-                      size_t* remaining_hashes) {
+bool MatchesAnyWindow(
+    std::u16string_view query_view,
+    size_t copy_len,
+    base::span<const CopyCandidate> group,
+    base::span<const uint8_t, SearchJourneyTracker::kHashSaltSize> hash_salt,
+    size_t* remaining_hashes) {
   CHECK_GT(copy_len, 0u);
   CHECK_LE(copy_len, query_view.size());
   CHECK(remaining_hashes);
@@ -160,8 +171,8 @@ bool MatchesAnyWindow(std::u16string_view query_view,
       continue;
     }
     --(*remaining_hashes);
-    const size_t window_hash =
-        HashNormalizedText(query_view.substr(pos, copy_len));
+    const uint64_t window_hash =
+        HashNormalizedText(hash_salt, query_view.substr(pos, copy_len));
     if (std::ranges::any_of(group, [window_hash](const CopyCandidate& c) {
           return c.hash == window_hash;
         })) {
@@ -180,6 +191,7 @@ bool MatchesAnyWindow(std::u16string_view query_view,
 // excluded.
 CopyMatchResult FindPartialCopyMatch(
     const std::deque<CopyRecord>& ring_buffer,
+    base::span<const uint8_t, SearchJourneyTracker::kHashSaltSize> hash_salt,
     std::u16string_view query_view,
     base::FunctionRef<bool(const CopyRecord&)> predicate) {
   const auto is_eligible = [&](const CopyRecord& record) {
@@ -221,7 +233,8 @@ CopyMatchResult FindPartialCopyMatch(
     }
     const base::span<const CopyCandidate> group =
         base::span(candidates).subspan(i, group_end - i);
-    if (MatchesAnyWindow(query_view, copy_len, group, &remaining_hashes)) {
+    if (MatchesAnyWindow(query_view, copy_len, group, hash_salt,
+                         &remaining_hashes)) {
       return {.type = SearchJourneyCopyMatchType::kPartial,
               .ratio_percent = base::checked_cast<int>(
                   (uint64_t{copy_len} * 100) / query_view.size())};
@@ -236,6 +249,7 @@ CopyMatchResult FindPartialCopyMatch(
 // `FindPartialCopyMatch()` (clipboard copies only) when enabled.
 CopyMatchResult FindMatchingCopy(
     const std::deque<CopyRecord>& ring_buffer,
+    base::span<const uint8_t, SearchJourneyTracker::kHashSaltSize> hash_salt,
     std::u16string_view search_terms,
     base::FunctionRef<bool(const CopyRecord&)> predicate) {
   if (std::ranges::none_of(ring_buffer, predicate)) {
@@ -247,7 +261,7 @@ CopyMatchResult FindMatchingCopy(
     return {};
   }
   const std::u16string_view query_view(*normalized);
-  const size_t query_hash = HashNormalizedText(query_view);
+  const uint64_t query_hash = HashNormalizedText(hash_salt, query_view);
 
   for (size_t i = ring_buffer.size(); i > 0; --i) {
     const CopyRecord& record = ring_buffer[i - 1];
@@ -260,7 +274,7 @@ CopyMatchResult FindMatchingCopy(
     }
   }
 
-  return FindPartialCopyMatch(ring_buffer, query_view, predicate);
+  return FindPartialCopyMatch(ring_buffer, hash_salt, query_view, predicate);
 }
 
 size_t CountWords(std::u16string_view text) {
@@ -481,7 +495,8 @@ JourneyState::~JourneyState() = default;
 
 SearchJourneyTracker::SearchJourneyTracker(
     TemplateURLService* template_url_service)
-    : template_url_service_(template_url_service) {
+    : template_url_service_(template_url_service),
+      hash_salt_(crypto::RandBytesAsArray<kHashSaltSize>()) {
   if (template_url_service_) {
     template_url_service_observation_.Observe(template_url_service_);
   }
@@ -507,14 +522,14 @@ void SearchJourneyTracker::OnTemplateURLServiceShuttingDown() {
   ClearState();
 }
 
-// static
-std::optional<size_t> SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
-    std::u16string_view text) {
+std::optional<uint64_t>
+SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
+    std::u16string_view text) const {
   std::optional<std::u16string> normalized = NormalizeTextForJourneyMatch(text);
   if (!normalized.has_value()) {
     return std::nullopt;
   }
-  return HashNormalizedText(*normalized);
+  return HashNormalizedText(hash_salt_, *normalized);
 }
 
 void SearchJourneyTracker::OnCopyRecorded(SessionID source_tab_id,
@@ -641,7 +656,7 @@ GURL SearchJourneyTracker::MaybeAppendCopyMatchParam(const GURL& url) {
 
   EvictExpiredRecords();
   const CopyMatchResult match = FindMatchingCopy(
-      ring_buffer_, search_terms,
+      ring_buffer_, hash_salt_, search_terms,
       [](const CopyRecord& record) { return !record.is_context_menu_search; });
   switch (match.type) {
     case SearchJourneyCopyMatchType::kNone:
@@ -701,7 +716,7 @@ void SearchJourneyTracker::OnSearchNavigationCommitted(
   const SessionID source_tab_id = source_tab_->tab_id;
   const int source_nav_entry_id = source_tab_->nav_entry_id;
   const CopyMatchResult match = FindMatchingCopy(
-      ring_buffer_, search_terms,
+      ring_buffer_, hash_salt_, search_terms,
       [source_tab_id, source_nav_entry_id](const CopyRecord& record) {
         return record.source_tab_id == source_tab_id &&
                (!record.is_context_menu_search ||
@@ -947,6 +962,7 @@ void SearchJourneyTracker::ClearState() {
       });
   ring_buffer_.clear();
   source_tab_.reset();
+  crypto::RandBytes(hash_salt_);
 }
 
 void SearchJourneyTracker::EvictExpiredRecords() {
@@ -1014,11 +1030,10 @@ void SearchJourneyTracker::RecordCopy(SessionID source_tab_id,
 
   CopyRecord record;
   record.timestamp = base::TimeTicks::Now();
-  record.normalized_query_hash = HashNormalizedText(*normalized);
+  record.normalized_query_hash = HashNormalizedText(hash_salt_, *normalized);
   record.normalized_length = normalized->size();
   record.source_tab_id = source_tab_id;
   record.source_nav_entry_id = source_nav_entry_id;
-  record.nonce = base::RandUint64();
   record.is_context_menu_search = is_context_menu_search;
 
   ring_buffer_.push_back(std::move(record));

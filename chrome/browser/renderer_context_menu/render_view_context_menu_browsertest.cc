@@ -6357,10 +6357,9 @@ IN_PROC_BROWSER_TEST_F(ABASearchJourneysContextMenuBrowserTest,
   ASSERT_TRUE(default_provider->ExtractSearchTermsFromURL(
       search_web_contents->GetVisibleURL(),
       template_url_service->search_terms_data(), &extracted_search_terms));
-  EXPECT_EQ(contextual_tasks::SearchJourneyTracker::
-                NormalizeForJourneyMatchForTesting(kRawSelection),
-            contextual_tasks::SearchJourneyTracker::
-                NormalizeForJourneyMatchForTesting(extracted_search_terms));
+  EXPECT_EQ(
+      tracker()->NormalizeForJourneyMatchForTesting(kRawSelection),
+      tracker()->NormalizeForJourneyMatchForTesting(extracted_search_terms));
 
   // Check before `OnSearchNavigationCommitted()` consumes the record: the
   // selection isn't a copy, so an omnibox search for it doesn't get the

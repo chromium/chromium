@@ -5,6 +5,7 @@
 #include "chrome/browser/contextual_tasks/search_journey_tracker.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -118,53 +119,45 @@ class SearchJourneyTrackerTest : public testing::Test {
 TEST_F(SearchJourneyTrackerTest, NormalizeForJourneyMatchMultiLineNoSpaces) {
   // Omnibox StripJavascriptSchemas strips raw \r and \n before collapsing
   // whitespace when no space precedes the line break.
-  const std::optional<size_t> copied =
-      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
-          u"apple\nbanana\r\ncherry");
-  const std::optional<size_t> omnibox =
-      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
-          u"applebananacherry");
+  const std::optional<uint64_t> copied =
+      tracker_.NormalizeForJourneyMatchForTesting(u"apple\nbanana\r\ncherry");
+  const std::optional<uint64_t> omnibox =
+      tracker_.NormalizeForJourneyMatchForTesting(u"applebananacherry");
   ASSERT_TRUE(copied.has_value());
   ASSERT_TRUE(omnibox.has_value());
   EXPECT_EQ(*copied, *omnibox);
 }
 
 TEST_F(SearchJourneyTrackerTest, NormalizeForJourneyMatchMultiLineWithSpaces) {
-  const std::optional<size_t> copied =
-      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
-          u"what is \n photosynthesis");
-  const std::optional<size_t> google_web =
-      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
-          u"what is photosynthesis");
+  const std::optional<uint64_t> copied =
+      tracker_.NormalizeForJourneyMatchForTesting(u"what is \n photosynthesis");
+  const std::optional<uint64_t> google_web =
+      tracker_.NormalizeForJourneyMatchForTesting(u"what is photosynthesis");
   ASSERT_TRUE(copied.has_value());
   ASSERT_TRUE(google_web.has_value());
   EXPECT_EQ(*copied, *google_web);
 }
 
 TEST_F(SearchJourneyTrackerTest, NormalizeForJourneyMatchWhitespaceAndCase) {
-  const std::optional<size_t> padded =
-      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
-          u"  \t  RÉSUMÉ   TIPS  \n ");
-  const std::optional<size_t> canonical =
-      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"résumé tips");
+  const std::optional<uint64_t> padded =
+      tracker_.NormalizeForJourneyMatchForTesting(u"  \t  RÉSUMÉ   TIPS  \n ");
+  const std::optional<uint64_t> canonical =
+      tracker_.NormalizeForJourneyMatchForTesting(u"résumé tips");
   ASSERT_TRUE(padded.has_value());
   ASSERT_TRUE(canonical.has_value());
   EXPECT_EQ(*padded, *canonical);
 }
 
 TEST_F(SearchJourneyTrackerTest, NormalizeForJourneyMatchShortStrings) {
-  EXPECT_FALSE(SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"")
-                   .has_value());
-  EXPECT_FALSE(SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"abcd")
-                   .has_value());
+  EXPECT_FALSE(tracker_.NormalizeForJourneyMatchForTesting(u"").has_value());
   EXPECT_FALSE(
-      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"  a\nb  ")
-          .has_value());
+      tracker_.NormalizeForJourneyMatchForTesting(u"abcd").has_value());
   EXPECT_FALSE(
-      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"ab   c")
-          .has_value());
-  EXPECT_TRUE(SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"abcde")
-                  .has_value());
+      tracker_.NormalizeForJourneyMatchForTesting(u"  a\nb  ").has_value());
+  EXPECT_FALSE(
+      tracker_.NormalizeForJourneyMatchForTesting(u"ab   c").has_value());
+  EXPECT_TRUE(
+      tracker_.NormalizeForJourneyMatchForTesting(u"abcde").has_value());
 
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
@@ -172,11 +165,21 @@ TEST_F(SearchJourneyTrackerTest, NormalizeForJourneyMatchShortStrings) {
       {{"aba_search_journeys_min_query_match_length", "8"}});
   EXPECT_EQ(GetABASearchJourneysMinQueryMatchLength(), 8u);
   EXPECT_FALSE(
-      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"abcdefg")
-          .has_value());
+      tracker_.NormalizeForJourneyMatchForTesting(u"abcdefg").has_value());
   EXPECT_TRUE(
-      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"abcdefgh")
-          .has_value());
+      tracker_.NormalizeForJourneyMatchForTesting(u"abcdefgh").has_value());
+}
+
+TEST_F(SearchJourneyTrackerTest, NormalizedHashUsesPerSessionSalt) {
+  SearchJourneyTracker other_tracker(
+      search_engines_test_environment_.template_url_service());
+  const std::optional<uint64_t> hash1 =
+      tracker_.NormalizeForJourneyMatchForTesting(u"quantum computing");
+  const std::optional<uint64_t> hash2 =
+      other_tracker.NormalizeForJourneyMatchForTesting(u"quantum computing");
+  ASSERT_TRUE(hash1.has_value());
+  ASSERT_TRUE(hash2.has_value());
+  EXPECT_NE(*hash1, *hash2);
 }
 
 TEST_F(SearchJourneyTrackerTest, GetSearchTerms) {
@@ -2063,12 +2066,12 @@ TEST_F(SearchJourneyTrackerTest, PartialCopyMatchRespectsWindowHashBudget) {
        {"aba_search_journeys_partial_copy_match_max_query_length", "500"}});
 
   // Use non-ASCII characters so every sliding-window offset is hashed.
-  // 49 distinct lengths (451..499) require 2 + 3 + ... + 50 = 1274 window
-  // hashes (exceeding the 1000-hash per-lookup budget), so the shorter matching
+  // 23 distinct lengths (477..499) require 2 + 3 + ... + 24 = 299 window
+  // hashes (exceeding the 250-hash per-lookup budget), so the shorter matching
   // copy at length 450 (90% >= 60%) is skipped once the budget runs out.
   const std::u16string query(500, u'あ');
   tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, std::u16string(450, u'あ'));
-  for (size_t length = 451; length <= 499; ++length) {
+  for (size_t length = 477; length <= 499; ++length) {
     tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId,
                             std::u16string(length, u'い'));
   }
@@ -2078,9 +2081,10 @@ TEST_F(SearchJourneyTrackerTest, PartialCopyMatchRespectsWindowHashBudget) {
   EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
 
   // The same length-450 copy still matches when fewer longer non-matching
-  // lengths precede it (490..499 take 65 hashes, well within the budget).
+  // lengths precede it (481..499 take 2 + 3 + ... + 20 = 209 hashes, within
+  // the 250-hash budget).
   tracker_.OnCopyRecorded(kSourceTab2, kNavEntryId, std::u16string(450, u'あ'));
-  for (size_t length = 490; length <= 499; ++length) {
+  for (size_t length = 481; length <= 499; ++length) {
     tracker_.OnCopyRecorded(kSourceTab2, kNavEntryId,
                             std::u16string(length, u'い'));
   }
@@ -2319,8 +2323,7 @@ TEST_F(SearchJourneyTrackerTest, FeatureParamsZeroWhenFeatureDisabled) {
   EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMinRatioPercent(), 0);
   EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMaxQueryLength(), 0u);
   EXPECT_FALSE(
-      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"valid query")
-          .has_value());
+      tracker_.NormalizeForJourneyMatchForTesting(u"valid query").has_value());
 }
 
 TEST_F(SearchJourneyTrackerTest, NonGoogleDseDoesNotRecordOrArm) {
@@ -2337,6 +2340,9 @@ TEST_F(SearchJourneyTrackerTest, NonGoogleDseDoesNotRecordOrArm) {
 
 TEST_F(SearchJourneyTrackerTest, SwitchingToNonGoogleDseClearsTrackedState) {
   const std::u16string kQuery = u"query before dse switch";
+  const std::optional<uint64_t> hash_before =
+      tracker_.NormalizeForJourneyMatchForTesting(kQuery);
+  ASSERT_TRUE(hash_before.has_value());
   tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, kQuery);
   StartJourney(kSourceTab1, kSearchTab1, kQuery);
   ASSERT_EQ(tracker_.GetRingBufferSizeForTesting(), 1u);
@@ -2347,10 +2353,17 @@ TEST_F(SearchJourneyTrackerTest, SwitchingToNonGoogleDseClearsTrackedState) {
 
   EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 0u);
   EXPECT_TRUE(tracker_.GetActiveJourneysForTesting().empty());
+  const std::optional<uint64_t> hash_after =
+      tracker_.NormalizeForJourneyMatchForTesting(kQuery);
+  ASSERT_TRUE(hash_after.has_value());
+  EXPECT_NE(*hash_before, *hash_after);
 }
 
 TEST_F(SearchJourneyTrackerTest, ShutdownClearsAllState) {
   const std::u16string kQuery = u"query before shutdown";
+  const std::optional<uint64_t> hash_before =
+      tracker_.NormalizeForJourneyMatchForTesting(kQuery);
+  ASSERT_TRUE(hash_before.has_value());
   tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, kQuery);
   StartJourney(kSourceTab1, kSearchTab1, kQuery);
   ASSERT_FALSE(tracker_.GetActiveJourneysForTesting().empty());
@@ -2358,6 +2371,10 @@ TEST_F(SearchJourneyTrackerTest, ShutdownClearsAllState) {
   tracker_.Shutdown();
   EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 0u);
   EXPECT_TRUE(tracker_.GetActiveJourneysForTesting().empty());
+  const std::optional<uint64_t> hash_after =
+      tracker_.NormalizeForJourneyMatchForTesting(kQuery);
+  ASSERT_TRUE(hash_after.has_value());
+  EXPECT_NE(*hash_before, *hash_after);
 }
 
 TEST(SearchJourneyTrackerFactoryTest, FeatureDisabled) {
