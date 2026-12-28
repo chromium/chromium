@@ -55,7 +55,7 @@ export class ContextualEntrypointButtonElement extends
       // Whether the menu this button opens is showing, exposed to assistive
       // technology through aria-expanded and reflected for styling. Null when
       // the host doesn't track it, in which case aria-expanded is omitted.
-      menuOpen: {type: Boolean, reflect: true, attribute: 'menu-open'},
+      menuOpen: {type: Boolean, reflect: true},
       applyContextButtonBackground: {type: Boolean, reflect: true},
       isOblongShape: {type: Boolean, reflect: true},
       windowWidthBelowThreshold_: {type: Boolean},

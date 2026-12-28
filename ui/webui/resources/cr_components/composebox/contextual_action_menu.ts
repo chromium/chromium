@@ -130,7 +130,6 @@ export class ContextualActionMenuElement extends
       shareTabsFlyoutOpen: {
         reflect: true,
         type: Boolean,
-        attribute: 'share-tabs-flyout-open',
       },
       shareTabsFlyoutPosition_: {type: String},
       sharingTabsText_: {type: String},
@@ -139,7 +138,6 @@ export class ContextualActionMenuElement extends
       unboundedMenuEnabled: {
         reflect: true,
         type: Boolean,
-        attribute: 'unbounded-menu-enabled',
       },
       isOpen_: {type: Boolean},
       contextMenuTooltipsEnabled: {type: Boolean},

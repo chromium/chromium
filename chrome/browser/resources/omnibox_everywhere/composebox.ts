@@ -80,12 +80,10 @@ export class OmniboxEverywhereComposeboxElement extends
       isScreenshotMenuOpen: {
         type: Boolean,
         reflect: true,
-        attribute: 'is-screenshot-menu-open',
       },
       isContextMenuOpen: {
         type: Boolean,
         reflect: true,
-        attribute: 'is-context-menu-open',
       },
       isPendingContextUpload: {
         type: Boolean,
@@ -93,7 +91,6 @@ export class OmniboxEverywhereComposeboxElement extends
       isActive: {
         type: Boolean,
         reflect: true,
-        attribute: 'is-active',
       },
       isLensHelpBubbleShowing: {type: Boolean},
       omniboxEverywhereUnboundedEnabled: {type: Boolean},

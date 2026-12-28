@@ -88,12 +88,10 @@ export class ComposeboxMatchElement extends CrLitElement {
       suggestStyle: {
         type: String,
         reflect: true,
-        attribute: 'suggest-style',
       },
       baseLayout: {
         type: String,
         reflect: true,
-        attribute: 'base-layout',
       },
 
       /** Where the secondary text is rendered relative to the primary text. */

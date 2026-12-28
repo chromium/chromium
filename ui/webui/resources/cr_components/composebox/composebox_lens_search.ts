@@ -34,7 +34,6 @@ export class ComposeboxLensSearchElement extends I18nMixinLit
     return {
       isIcon: {
         type: Boolean,
-        attribute: 'is-icon',
         reflect: true,
       },
       hasVirtualFocus: {

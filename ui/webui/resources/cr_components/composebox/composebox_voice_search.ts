@@ -228,7 +228,7 @@ export class ComposeboxVoiceSearchElement extends
         reflect: true,
       },
       pageCallbackRouter: {type: Object},
-      metricSource: {type: String, attribute: 'metric-source'},
+      metricSource: {type: String},
       transcript_: {type: String},
       listeningPlaceholder_: {type: String},
       state_: {type: Number},
@@ -242,13 +242,11 @@ export class ComposeboxVoiceSearchElement extends
       hasMultilineTranscript: {
         type: Boolean,
         reflect: true,
-        attribute: 'has-multiline-transcript',
       },
       transcriptLines: {
         type: Number,
         notify: true,
         reflect: true,
-        attribute: 'transcript-lines',
       },
       isPermissionPromptOpen: {
         type: Boolean,

@@ -77,7 +77,6 @@ export class ContextualEntrypointAndMenuElement extends
       unboundedMenuEnabled: {
         reflect: true,
         type: Boolean,
-        attribute: 'unbounded-menu-enabled',
       },
       // Forwarded to the entrypoint button. Reflected so that hosts can style
       // this element the same way they style a bare entrypoint button.
