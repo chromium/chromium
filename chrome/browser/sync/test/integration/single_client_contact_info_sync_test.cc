@@ -40,6 +40,16 @@
 #include "third_party/protobuf/src/google/protobuf/io/zero_copy_stream_impl_lite.h"
 #endif
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include <string_view>
+
+#include "base/test/metrics/histogram_tester.h"
+#include "chrome/browser/browser_process.h"
+#include "chromeos/ash/components/install_attributes/stub_install_attributes.h"
+#include "components/autofill/core/browser/webdata/addresses/contact_info_data_type_controller.h"
+#include "components/variations/service/variations_service.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 namespace {
 
 using autofill::AutofillProfile;
@@ -664,14 +674,214 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest,
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
-IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest,
+class SingleClientContactInfoDasherDisabledSyncTest
+    : public SingleClientContactInfoSyncTest {
+ public:
+  SingleClientContactInfoDasherDisabledSyncTest() {
+    dasher_feature_.InitAndDisableFeature(
+        syncer::kSyncEnableContactInfoDataTypeForDasherUsers);
+  }
+
+ private:
+  base::test::ScopedFeatureList dasher_feature_;
+};
+
+INSTANTIATE_TEST_SUITE_P(,
+                         SingleClientContactInfoDasherDisabledSyncTest,
+                         GetSyncTestModes(),
+                         testing::PrintToStringParamName());
+
+// Tests that CONTACT_INFO stays inactive for managed accounts when the Dasher
+// feature flag is disabled.
+IN_PROC_BROWSER_TEST_P(SingleClientContactInfoDasherDisabledSyncTest,
                        DisabledForManagedAccounts) {
   // Sign in with a managed account.
   ASSERT_TRUE(SetupSync(SyncTestAccount::kEnterpriseAccount1));
-  HideAccountNameEmailProfile();
   EXPECT_FALSE(
       GetSyncService(0)->GetActiveDataTypes().Has(syncer::CONTACT_INFO));
 }
+
+class SingleClientContactInfoDasherSyncTest
+    : public SingleClientContactInfoSyncTest {
+ private:
+  base::test::ScopedFeatureList dasher_feature_{
+      syncer::kSyncEnableContactInfoDataTypeForDasherUsers};
+};
+
+INSTANTIATE_TEST_SUITE_P(,
+                         SingleClientContactInfoDasherSyncTest,
+                         GetSyncTestModes(),
+                         testing::PrintToStringParamName());
+
+// Tests that CONTACT_INFO activates for managed accounts when the Dasher
+// feature flag is enabled.
+IN_PROC_BROWSER_TEST_P(SingleClientContactInfoDasherSyncTest,
+                       EnabledForManagedAccounts) {
+  // Sign in with a managed account.
+  ASSERT_TRUE(SetupSync(SyncTestAccount::kEnterpriseAccount1));
+  EXPECT_TRUE(ContactInfoActiveChecker(GetSyncService(0),
+                                       /*expect_active=*/true)
+                  .Wait());
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+constexpr std::string_view kDasherPreconditionOutcomeHistogram =
+    "Autofill.ContactInfo.DasherPreconditionOutcome";
+
+class SingleClientContactInfoDasherChromeOsDpmSyncTest
+    : public SingleClientContactInfoDasherSyncTest {
+ protected:
+  ash::ScopedStubInstallAttributes stub_install_attributes_{
+      ash::StubInstallAttributes::CreateCloudManaged("managed.com",
+                                                     "device-id")};
+};
+
+INSTANTIATE_TEST_SUITE_P(,
+                         SingleClientContactInfoDasherChromeOsDpmSyncTest,
+                         GetSyncTestModes(),
+                         testing::PrintToStringParamName());
+
+// Tests that CONTACT_INFO activates for managed accounts on an enrolled
+// ChromeOS device in a non-DPM country and records kAllowed.
+IN_PROC_BROWSER_TEST_P(
+    SingleClientContactInfoDasherChromeOsDpmSyncTest,
+    EnabledForManagedAccountsOnManagedDeviceInNonDpmCountry) {
+  ASSERT_TRUE(g_browser_process->variations_service());
+  ASSERT_TRUE(
+      g_browser_process->variations_service()->OverrideStoredPermanentCountry(
+          "us"));
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(SetupSync(SyncTestAccount::kEnterpriseAccount1));
+  EXPECT_TRUE(ContactInfoActiveChecker(GetSyncService(0),
+                                       /*expect_active=*/true)
+                  .Wait());
+  histogram_tester.ExpectUniqueSample(
+      kDasherPreconditionOutcomeHistogram,
+      autofill::ContactInfoDasherPreconditionOutcome::kAllowed, 1);
+}
+
+// Tests that CONTACT_INFO stays inactive for managed accounts on an enrolled
+// ChromeOS device in a DPM country and records kBlockedByChromeOsDpmCountry.
+IN_PROC_BROWSER_TEST_P(SingleClientContactInfoDasherChromeOsDpmSyncTest,
+                       DisabledForManagedAccountsOnManagedDeviceInDpmCountry) {
+  ASSERT_TRUE(g_browser_process->variations_service());
+  ASSERT_TRUE(
+      g_browser_process->variations_service()->OverrideStoredPermanentCountry(
+          "de"));
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(SetupSync(SyncTestAccount::kEnterpriseAccount1));
+  EXPECT_FALSE(
+      GetSyncService(0)->GetActiveDataTypes().Has(syncer::CONTACT_INFO));
+  histogram_tester.ExpectUniqueSample(
+      kDasherPreconditionOutcomeHistogram,
+      autofill::ContactInfoDasherPreconditionOutcome::
+          kBlockedByChromeOsDpmCountry,
+      1);
+}
+
+// Tests that CONTACT_INFO stays inactive for managed accounts on an enrolled
+// ChromeOS device with an unknown country and records
+// kBlockedByChromeOsUnknownCountry.
+IN_PROC_BROWSER_TEST_P(
+    SingleClientContactInfoDasherChromeOsDpmSyncTest,
+    DisabledForManagedAccountsOnManagedDeviceWithUnknownCountry) {
+  ASSERT_TRUE(g_browser_process->variations_service());
+  ASSERT_THAT(
+      g_browser_process->variations_service()->GetStoredPermanentCountry(),
+      IsEmpty());
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(SetupSync(SyncTestAccount::kEnterpriseAccount1));
+  EXPECT_FALSE(
+      GetSyncService(0)->GetActiveDataTypes().Has(syncer::CONTACT_INFO));
+  histogram_tester.ExpectUniqueSample(
+      kDasherPreconditionOutcomeHistogram,
+      autofill::ContactInfoDasherPreconditionOutcome::
+          kBlockedByChromeOsUnknownCountry,
+      1);
+}
+
+// Tests that transitioning an enrolled ChromeOS device from a non-DPM country
+// to a DPM country stops CONTACT_INFO, clears cached account profiles, and
+// records both UMA outcomes.
+IN_PROC_BROWSER_TEST_P(SingleClientContactInfoDasherChromeOsDpmSyncTest,
+                       StopsAndClearsDataWhenCountryTransitionsToDpm) {
+  ASSERT_TRUE(g_browser_process->variations_service());
+  ASSERT_TRUE(
+      g_browser_process->variations_service()->OverrideStoredPermanentCountry(
+          "us"));
+  const AutofillProfile kProfile = BuildTestAccountProfile();
+  AddSpecificsToServer(AsContactInfoSpecifics(kProfile), GetFakeServer());
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(SetupSync(SyncTestAccount::kEnterpriseAccount1));
+  HideAccountNameEmailProfile();
+  ASSERT_TRUE(ContactInfoActiveChecker(GetSyncService(0),
+                                       /*expect_active=*/true)
+                  .Wait());
+  ASSERT_TRUE(AddressDataManagerProfileChecker(
+                  &GetPersonalDataManager()->address_data_manager(),
+                  UnorderedElementsAre(kProfile))
+                  .Wait());
+
+  ASSERT_TRUE(
+      g_browser_process->variations_service()->OverrideStoredPermanentCountry(
+          "de"));
+  GetSyncService(0)->DataTypePreconditionChanged(syncer::CONTACT_INFO);
+
+  EXPECT_TRUE(ContactInfoActiveChecker(GetSyncService(0),
+                                       /*expect_active=*/false)
+                  .Wait());
+  EXPECT_TRUE(AddressDataManagerProfileChecker(
+                  &GetPersonalDataManager()->address_data_manager(), IsEmpty())
+                  .Wait());
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kDasherPreconditionOutcomeHistogram),
+      base::BucketsAre(
+          base::Bucket(autofill::ContactInfoDasherPreconditionOutcome::kAllowed,
+                       1),
+          base::Bucket(autofill::ContactInfoDasherPreconditionOutcome::
+                           kBlockedByChromeOsDpmCountry,
+                       1)));
+}
+
+class SingleClientContactInfoDasherChromeOsUnknownEnrollmentSyncTest
+    : public SingleClientContactInfoDasherSyncTest {
+ protected:
+  // Default constructor creates a locked device with DEVICE_MODE_PENDING.
+  ash::ScopedStubInstallAttributes stub_install_attributes_;
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    SingleClientContactInfoDasherChromeOsUnknownEnrollmentSyncTest,
+    GetSyncTestModes(),
+    testing::PrintToStringParamName());
+
+// Tests that CONTACT_INFO stays inactive for managed accounts when ChromeOS
+// enrollment state is unavailable (locked with DEVICE_MODE_PENDING) and
+// records kBlockedByChromeOsUnknownEnrollment.
+IN_PROC_BROWSER_TEST_P(
+    SingleClientContactInfoDasherChromeOsUnknownEnrollmentSyncTest,
+    DisabledForManagedAccountsWithUnknownEnrollment) {
+  ASSERT_TRUE(g_browser_process->variations_service());
+  ASSERT_TRUE(
+      g_browser_process->variations_service()->OverrideStoredPermanentCountry(
+          "us"));
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(SetupSync(SyncTestAccount::kEnterpriseAccount1));
+  EXPECT_FALSE(
+      GetSyncService(0)->GetActiveDataTypes().Has(syncer::CONTACT_INFO));
+  histogram_tester.ExpectUniqueSample(
+      kDasherPreconditionOutcomeHistogram,
+      autofill::ContactInfoDasherPreconditionOutcome::
+          kBlockedByChromeOsUnknownEnrollment,
+      1);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 #endif
 
 }  // namespace

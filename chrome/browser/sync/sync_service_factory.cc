@@ -109,6 +109,8 @@
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include <optional>
+
 #include "ash/constants/ash_features.h"
 #include "chrome/browser/ash/app_list/app_list_syncable_service_factory.h"
 #include "chrome/browser/ash/app_list/arc/arc_package_syncable_service.h"
@@ -117,7 +119,11 @@
 #include "chrome/browser/ash/printing/synced_printers_manager_factory.h"
 #include "chrome/browser/sync/desk_sync_service_factory.h"
 #include "chrome/browser/sync/wifi_configuration_sync_service_factory.h"
+#include "chromeos/ash/components/install_attributes/install_attributes.h"
 #include "chromeos/ash/experiences/arc/arc_util.h"
+#include "components/autofill/core/browser/webdata/addresses/contact_info_data_type_controller.h"
+#include "components/policy/core/common/cloud/cloud_policy_constants.h"
+#include "components/variations/service/variations_service.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_ANDROID)
@@ -183,6 +189,38 @@ autofill::AddressDataManager* GetAddressDataManager(Profile* profile) {
   return pdm ? &pdm->address_data_manager() : nullptr;
 }
 
+#if BUILDFLAG(IS_CHROMEOS)
+std::optional<autofill::ContactInfoChromeOsDeviceInfo>
+GetContactInfoChromeOsDeviceInfo() {
+  if (g_browser_process->IsShuttingDown()) {
+    return std::nullopt;
+  }
+  CHECK(ash::InstallAttributes::IsInitialized());
+  const ash::InstallAttributes* install_attributes =
+      ash::InstallAttributes::Get();
+  if (install_attributes->IsDeviceLocked() &&
+      install_attributes->GetMode() == policy::DEVICE_MODE_PENDING) {
+    // A locked device with `DEVICE_MODE_PENDING` indicates the install
+    // attributes cache could not be read or parsed; treat enrollment state as
+    // unknown so Dasher sync stays blocked.
+    return autofill::ContactInfoChromeOsDeviceInfo{.is_enterprise_managed =
+                                                       std::nullopt};
+  }
+  if (!install_attributes->IsEnterpriseManaged()) {
+    return autofill::ContactInfoChromeOsDeviceInfo{.is_enterprise_managed =
+                                                       false};
+  }
+  variations::VariationsService* variations_service =
+      g_browser_process->variations_service();
+  return autofill::ContactInfoChromeOsDeviceInfo{
+      .is_enterprise_managed = true,
+      .country_code = variations_service
+                          ? variations_service->GetStoredPermanentCountry()
+                          : std::string(),
+  };
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 #if !BUILDFLAG(IS_ANDROID)
 contextual_tasks::ContextualTasksService* GetContextualTasksService(
     base::WeakPtr<Profile> profile) {
@@ -235,6 +273,13 @@ syncer::DataTypeController::TypeVector CreateCommonControllers(
       LocalOrSyncableBookmarkSyncServiceFactory::GetForProfile(profile),
       AccountBookmarkSyncServiceFactory::GetForProfile(profile));
   builder.SetConsentAuditor(ConsentAuditorFactory::GetForProfile(profile));
+#if BUILDFLAG(IS_CHROMEOS)
+  // A callback is used so `InstallAttributes` and `VariationsService` are only
+  // queried lazily when evaluating Dasher preconditions (and so tests can
+  // override the stored country at runtime).
+  builder.SetContactInfoChromeOsDeviceInfoGetter(
+      base::BindRepeating(&GetContactInfoChromeOsDeviceInfo));
+#endif  // BUILDFLAG(IS_CHROMEOS)
   builder.SetCollaborationService(
       collaboration::CollaborationServiceFactory::GetForProfile(profile));
 #if !BUILDFLAG(IS_ANDROID)

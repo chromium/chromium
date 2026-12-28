@@ -2355,6 +2355,7 @@ source_set("unit_tests") {
     "webdata/addresses/autofill_profile_sync_bridge_unittest.cc",
     "webdata/addresses/autofill_profile_sync_difference_tracker_unittest.cc",
     "webdata/addresses/autofill_profile_sync_util_unittest.cc",
+    "webdata/addresses/contact_info_data_type_controller_unittest.cc",
     "webdata/addresses/contact_info_local_data_batch_uploader_unittest.cc",
     "webdata/addresses/contact_info_sync_bridge_unittest.cc",
     "webdata/addresses/contact_info_sync_util_unittest.cc",

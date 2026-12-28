@@ -32,6 +32,9 @@ class AccountSettingService;
 namespace autofill {
 class AddressDataManager;
 class AutofillWebDataService;
+#if BUILDFLAG(IS_CHROMEOS)
+struct ContactInfoChromeOsDeviceInfo;
+#endif  // BUILDFLAG(IS_CHROMEOS)
 class PersonalContextEntityMetadataManager;
 }  // namespace autofill
 
@@ -166,6 +169,12 @@ class CommonControllerBuilder {
           local_or_syncable_bookmark_sync_service,
       sync_bookmarks::BookmarkSyncService* account_bookmark_sync_service);
   void SetConsentAuditor(consent_auditor::ConsentAuditor* consent_auditor);
+#if BUILDFLAG(IS_CHROMEOS)
+  void SetContactInfoChromeOsDeviceInfoGetter(
+      base::RepeatingCallback<
+          std::optional<autofill::ContactInfoChromeOsDeviceInfo>()>
+          contact_info_chromeos_device_info_getter);
+#endif  // BUILDFLAG(IS_CHROMEOS)
   void SetCollaborationService(
       collaboration::CollaborationService* collaboration_service);
   void SetContextualTasksServiceGetter(
@@ -371,6 +380,11 @@ class CommonControllerBuilder {
       account_setting_service_;
   base::RepeatingCallback<autofill::AddressDataManager*()>
       address_data_manager_getter_;
+#if BUILDFLAG(IS_CHROMEOS)
+  base::RepeatingCallback<
+      std::optional<autofill::ContactInfoChromeOsDeviceInfo>()>
+      contact_info_chromeos_device_info_getter_;
+#endif  // BUILDFLAG(IS_CHROMEOS)
   SafeOptional<raw_ptr<signin::IdentityManager>> identity_manager_;
   SafeOptional<raw_ptr<consent_auditor::ConsentAuditor>> consent_auditor_;
   SafeOptional<raw_ptr<syncer::DeviceInfoSyncService>>

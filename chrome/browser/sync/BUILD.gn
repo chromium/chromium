@@ -277,6 +277,7 @@ source_set("sync") {
       "//chrome/browser/ash/printing",
       "//chrome/browser/ash/profiles",
       "//chrome/browser/ui/ash/multi_user",
+      "//chromeos/ash/components/install_attributes",
       "//chromeos/ash/components/network",
       "//chromeos/ash/components/sync_wifi",
       "//chromeos/ash/components/tether",

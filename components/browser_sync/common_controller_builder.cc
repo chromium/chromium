@@ -261,6 +261,18 @@ void CommonControllerBuilder::SetConsentAuditor(
   consent_auditor_.Set(consent_auditor);
 }
 
+#if BUILDFLAG(IS_CHROMEOS)
+void CommonControllerBuilder::SetContactInfoChromeOsDeviceInfoGetter(
+    base::RepeatingCallback<
+        std::optional<autofill::ContactInfoChromeOsDeviceInfo>()>
+        contact_info_chromeos_device_info_getter) {
+  CHECK(contact_info_chromeos_device_info_getter);
+  CHECK(!contact_info_chromeos_device_info_getter_);
+  contact_info_chromeos_device_info_getter_ =
+      std::move(contact_info_chromeos_device_info_getter);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 void CommonControllerBuilder::SetCollaborationService(
     collaboration::CollaborationService* collaboration_service) {
   collaboration_service_.Set(collaboration_service);
@@ -667,7 +679,12 @@ CommonControllerBuilder::CreateContactInfoDataTypeController(
               base::RetainedRef(profile_autofill_web_data_service_.value()))),
       sync_service,
       std::make_unique<autofill::ContactInfoLocalDataBatchUploader>(
-          address_data_manager_getter_));
+          address_data_manager_getter_)
+#if BUILDFLAG(IS_CHROMEOS)
+          ,
+      contact_info_chromeos_device_info_getter_
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  );
 }
 
 std::unique_ptr<syncer::DataTypeController>

@@ -5243,6 +5243,17 @@ Called by update_autofill_enums.py.-->
   <int value="2" label="Checked"/>
 </enum>
 
+<!-- LINT.IfChange(ContactInfoDasherPreconditionOutcome) -->
+
+<enum name="ContactInfoDasherPreconditionOutcome">
+  <int value="0" label="Allowed"/>
+  <int value="1" label="Blocked by ChromeOS DPM country"/>
+  <int value="2" label="Blocked by ChromeOS unknown country"/>
+  <int value="3" label="Blocked by ChromeOS unknown enrollment"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/autofill/core/browser/webdata/addresses/contact_info_data_type_controller.h:ContactInfoDasherPreconditionOutcome) -->
+
 <enum name="CountedSubmissionType">
   <int value="0" label="HtmlEvent"/>
   <int value="1" label="Programmatic"/>

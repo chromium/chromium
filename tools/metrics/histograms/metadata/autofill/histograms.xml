@@ -4081,6 +4081,24 @@ Called by update_autofill_enums.py. This is a manual comment.-->
   </summary>
 </histogram>
 
+<histogram name="Autofill.ContactInfo.DasherPreconditionOutcome"
+    enum="ContactInfoDasherPreconditionOutcome" expires_after="2027-04-30">
+  <owner>perkowski@google.com</owner>
+  <owner>fleimgruber@google.com</owner>
+  <owner>chrome-autofill-alerts@google.com</owner>
+  <summary>
+    ChromeOS only. Records the precondition evaluation outcome for enabling the
+    CONTACT_INFO Sync data type for non-Google enterprise (Dasher / Google
+    Workspace) accounts when kSyncEnableContactInfoDataTypeForDasherUsers is
+    enabled and the account is not blocked by an explicit Sync passphrase.
+    Logged from ContactInfoDataTypeController::GetPreconditionState() once per
+    profile whenever the evaluated outcome transitions to a different value
+    (e.g., on startup or when Sync preconditions are re-evaluated after state
+    changes, including when the user's Addresses sync toggle is disabled). Does
+    not record for consumer or @google.com accounts.
+  </summary>
+</histogram>
+
 <histogram name="Autofill.CreditCard.DisabledReason.PageLoad"
     enum="AutofillPreferenceSetter" expires_after="2027-04-30">
   <owner>osaul@google.com</owner>
