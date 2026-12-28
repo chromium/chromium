@@ -1559,7 +1559,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="2699911226086014512">Thao tác mã PIN không thành công với mã <ph name="RETRIES" />.</translation>
 <translation id="2701960282717219666">Địa chỉ MAC trên mạng</translation>
 <translation id="2702801445560668637">Danh sách đọc</translation>
-<translation id="2703151507515080771">{NUM_TABS,plural, =1{Xoá tiêu điểm khỏi thẻ}other{Xoá tiêu điểm khỏi các thẻ}}</translation>
+<translation id="2703151507515080771">{NUM_TABS,plural, =1{Ngừng tập trung vào thẻ}other{Ngừng tập trung vào các thẻ}}</translation>
 <translation id="2704184184447774363">Ký Tài liệu của Microsoft</translation>
 <translation id="270903766506716172">Xuất các chính sách về Hỗ trợ trình duyệt cũ</translation>
 <translation id="271033894570825754">Bộ sưu tập mới</translation>
@@ -2349,7 +2349,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="3527740693434122323">Thẻ tín dụng và thẻ ghi nợ, IBAN và thẻ khách hàng thân thiết</translation>
 <translation id="3528498924003805721">Lối tắt</translation>
 <translation id="35296112145429559">Ghim nút cuộn</translation>
-<translation id="3530919970074558307">Xoá tiêu điểm khỏi nhóm</translation>
+<translation id="3530919970074558307">Ngừng tập trung vào nhóm</translation>
 <translation id="3531883061432162622">Tìm danh sách đọc và dấu trang trong phần Dấu trang và danh sách</translation>
 <translation id="353316712352074340"><ph name="WINDOW_TITLE" /> - Đã tắt âm thanh</translation>
 <translation id="3539537154248488260">Bật/tắt gợi ý</translation>
@@ -3174,7 +3174,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="4406308048672435032">Bạn có thể dừng hoạt động của thẻ này hoặc làm mới để xem lại danh sách đầy đủ</translation>
 <translation id="4406883609789734330">Phụ đề trực tiếp</translation>
 <translation id="4406963243402726564">Dữ liệu chưa được lưu</translation>
-<translation id="4408595563209996725">{NUM_TABS,plural, =1{Xoá tiêu điểm khỏi thẻ}other{Xoá tiêu điểm khỏi các thẻ}}</translation>
+<translation id="4408595563209996725">{NUM_TABS,plural, =1{Ngừng tập trung vào thẻ}other{Ngừng tập trung vào các thẻ}}</translation>
 <translation id="4408599188496843485">T&amp;rợ giúp</translation>
 <translation id="4409697491990005945">Lề</translation>
 <translation id="4409779593816003679">Mật khẩu và tính năng tự động điền</translation>
@@ -4925,7 +4925,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="6398765197997659313">Thoát khỏi chế độ toàn màn hình</translation>
 <translation id="639880411171387127">Nội dung bạn chọn để tìm kiếm bằng Google Ống kính. Nhấn phím Enter hoặc phím Backspace để xoá nội dung bạn chọn để tìm kiếm bằng Google Ống kính</translation>
 <translation id="6400360390396538896">Luôn cho phép trên <ph name="ORIGIN" /></translation>
-<translation id="6400714103322134861">Xoá tiêu điểm khỏi nhóm thẻ</translation>
+<translation id="6400714103322134861">Ngừng tập trung vào nhóm thẻ</translation>
 <translation id="6401522392962817913">Bằng việc tiếp tục, bạn đồng ý với Điều khoản dịch vụ của Google Payments. Thông báo về quyền riêng tư mô tả cách dữ liệu của bạn được xử lý. Thông tin thẻ sẽ được lưu vào Tài khoản Google <ph name="ACCOUNT" /> của bạn.</translation>
 <translation id="6402042774506839496">Để tìm hiểu lý do, hãy liên hệ với nhà phát triển ứng dụng</translation>
 <translation id="6402921224457714577">Các trang web có thể yêu cầu cấp quyền điều khiển và lập trình lại thiết bị MIDI của bạn</translation>
@@ -6626,7 +6626,7 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="8239932336306009582">Không được phép gửi thông báo</translation>
 <translation id="8241040075392580210">Bóng mát</translation>
 <translation id="8241338426526905580">Không có chứng chỉ nào</translation>
-<translation id="8241650983304689286">Thêm thẻ vào chế độ xem phân tách mới</translation>
+<translation id="8241650983304689286">Thêm thẻ vào chế độ màn hình chia đôi mới</translation>
 <translation id="8241868517363889229">Đọc và thay đổi dấu trang của bạn</translation>
 <translation id="8243948765190375130">Chất lượng nội dung nghe nhìn có thể bị giảm</translation>
 <translation id="8244724656154470844">Không kiểm tra được bản cập nhật.</translation>
@@ -6738,7 +6738,7 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="8363277452449582220">Đại dương</translation>
 <translation id="8370419414641876532">Nhấp vào "Mật khẩu và tự động điền"</translation>
 <translation id="8371695176452482769">Nói ngay bây giờ</translation>
-<translation id="8371925839118813971">{NUM_TABS,plural, =1{Tắt âm thanh trang web}other{Tắt âm thanh các trang web}}</translation>
+<translation id="8371925839118813971">{NUM_TABS,plural, =1{Tắt tiếng trang web}other{Tắt tiếng các trang web}}</translation>
 <translation id="8372441176515901959">Loại bỏ yêu cầu</translation>
 <translation id="8372678064309688510">Địa chỉ của bạn đã được lưu</translation>
 <translation id="8374243500935816406">Không cho phép các trang web quản lý các cửa sổ trên tất cả màn hình của bạn</translation>

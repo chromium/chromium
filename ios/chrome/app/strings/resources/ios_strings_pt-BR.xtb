@@ -505,7 +505,7 @@
 <translation id="2482878487686419369">Notificações</translation>
 <translation id="2484459871750294497">Como posso ativar esse recurso?</translation>
 <translation id="2485534095078940149">Arquivo anexado {título}</translation>
-<translation id="2493269659028026145">Bloquear imediatamente com o <ph name="BIOMETRIC_AUTHENITCATION_TYPE" /></translation>
+<translation id="2493269659028026145">Bloquear imediatamente com <ph name="BIOMETRIC_AUTHENITCATION_TYPE" /></translation>
 <translation id="2496180316473517155">Histórico de navegação</translation>
 <translation id="2496626742194544812">Ir para a primeira guia</translation>
 <translation id="2499505845365628575">Você pode conferir todo seu histórico de navegação do <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />.</translation>
@@ -1421,7 +1421,7 @@
 <translation id="5415289094036440596">Chaves de acesso não podem ser compartilhadas</translation>
 <translation id="5416455648658732408">Mover para grupo de guias</translation>
 <translation id="542659109038405424">A</translation>
-<translation id="5429624150850059322">As guias ficam embaçadas até que você toque para continuar depois de voltar</translation>
+<translation id="5429624150850059322">Ao retornar, as guias ficam embaçadas até que você toque para continuar</translation>
 <translation id="5431239785743546285">Páginas lidas</translation>
 <translation id="5431252637281434233">Sua conta será desconectada</translation>
 <translation id="543338862236136125">Editar senha</translation>

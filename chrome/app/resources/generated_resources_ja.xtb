@@ -234,8 +234,8 @@
 <translation id="1227260640693522019">城</translation>
 <translation id="1227660082540388410">パスキーの編集</translation>
 <translation id="1227993798763400520">キャストできませんでした。もう一度お試しください。</translation>
-<translation id="1230961867057865279">ページが <ph name="LANGUAGE" /> ではない場合</translation>
-<translation id="1231489110997683307">ページが <ph name="LANGUAGE" /> ではない場合</translation>
+<translation id="1230961867057865279">ページが<ph name="LANGUAGE" />ではない</translation>
+<translation id="1231489110997683307">ページが<ph name="LANGUAGE" />ではない</translation>
 <translation id="1231572247662419826">サイトがマウス入力の取得と使用を要求できるようにする</translation>
 <translation id="1232569758102978740">無題</translation>
 <translation id="1233497634904001272">リクエストを完了するには、セキュリティ キーをもう一度タップしてください。</translation>
@@ -1690,7 +1690,7 @@
 <translation id="2853121255651601031">パスワードが保存されました</translation>
 <translation id="2855243985454069333">同期しているすべてのデバイスから履歴を削除します</translation>
 <translation id="2855812646048059450"><ph name="CREDENTIAL_PROVIDER" /> でログイン</translation>
-<translation id="2857047802954430547">ログインすると、パスワード、ブックマーク、その他の設定を、すべてのデバイスで同期して使用できます</translation>
+<translation id="2857047802954430547">ログインすると、すべてのデバイスでパスワードやブックマークなどの設定を同期して使用できます</translation>
 <translation id="2859741939921354763"><ph name="BRAND" /> にパスワードをインポートします</translation>
 <translation id="2860284453253554297">エンタープライズ ポリシー</translation>
 <translation id="2862986593239703553">このカード</translation>
@@ -4011,7 +4011,7 @@
 <translation id="5372632722660566343">アカウントなしで続行</translation>
 <translation id="5375374982898812658">「<ph name="GROUP_NAME" />」タブグループに直ちにアクセスできなくなり、すべてのデバイスから削除されます</translation>
 <translation id="5375517140689139594">リーディング モード（<ph name="READING_MODE_SHORTCUT" />）</translation>
-<translation id="5375577102295339548">サイトは、あなたが bot でないことを確認する情報を提供できます。</translation>
+<translation id="5375577102295339548">サイトは、あなたが bot でないことを確認できます</translation>
 <translation id="5376094717770783089">アクセスをリクエスト</translation>
 <translation id="5376169624176189338">クリックして前に戻るか、長押しで履歴を表示</translation>
 <translation id="5376931455988532197">ファイル サイズが大きすぎます</translation>
@@ -5447,7 +5447,7 @@
 <translation id="696942486482903620">Google アカウントにパスワードを保存すると、このデバイスやログインしている他のデバイスで使用できるようになります</translation>
 <translation id="6970480684834282392">起動タイプ</translation>
 <translation id="6970543303783413625">パスワードをインポートできません。一度にインポートできるパスワードは最大 <ph name="COUNT" /> 件です。</translation>
-<translation id="6970861306198150268">このサイトの現在のパスワードを保存していることをご確認ください</translation>
+<translation id="6970861306198150268">必ずこのサイトの現在のパスワードを保存してください。</translation>
 <translation id="6971184043765343932">アップロードした画像</translation>
 <translation id="6971570759801670426">ユーザー名 <ph name="USER_EMAIL" /> の <ph name="CREDENTIAL_TYPE" /> を編集</translation>
 <translation id="697312151395002334">ポップアップの送信やリダイレクトの使用を許可するサイト</translation>

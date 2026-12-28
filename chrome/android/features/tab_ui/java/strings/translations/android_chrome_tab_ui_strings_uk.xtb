@@ -177,7 +177,7 @@
 <translation id="6709297274997495821">Вибрати вкладку</translation>
 <translation id="6744956528665271406">Змінити колір групи</translation>
 <translation id="6784585810034073638">{TAB_COUNT,plural, =1{Додати в групу "<ph name="TITLE_OF_GROUP" />" з <ph name="TAB_COUNT1" /> вкладкою}one{Додати в групу "<ph name="TITLE_OF_GROUP" />" з <ph name="TAB_COUNT1" /> вкладкою}few{Додати в групу "<ph name="TITLE_OF_GROUP" />" з <ph name="TAB_COUNT1" /> вкладками}many{Додати в групу "<ph name="TITLE_OF_GROUP" />" з <ph name="TAB_COUNT1" /> вкладками}other{Додати в групу "<ph name="TITLE_OF_GROUP" />" з <ph name="TAB_COUNT1" /> вкладки}}</translation>
-<translation id="6818926723028410516">Виберіть елементи</translation>
+<translation id="6818926723028410516">Вибрати об’єкти</translation>
 <translation id="68541483639528434">Закрити інші вкладки</translation>
 <translation id="6856809498882026482">Вийти з режиму вибору кількох вкладок</translation>
 <translation id="6957436309971790274">Через 21 день без активності</translation>

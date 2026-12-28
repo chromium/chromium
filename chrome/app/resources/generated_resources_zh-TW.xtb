@@ -1239,7 +1239,7 @@
 <translation id="2356070529366658676">詢問</translation>
 <translation id="2357343506242630761">將網站加入許可清單</translation>
 <translation id="2358777858338503863">按一下即可允許存取 <ph name="ORIGIN" />：</translation>
-<translation id="2359345697448000899">如要管理擴充功能，只要按一下 [工具] 選單裡的 [擴充功能] 即可。</translation>
+<translation id="2359345697448000899">點按「工具」選單中的「擴充功能」，即可管理擴充功能。</translation>
 <translation id="2359808026110333948">繼續</translation>
 <translation id="2360047907847684514">善用擴充功能和主題，瀏覽器更實用便利</translation>
 <translation id="2361340419970998028">正在傳送意見回饋…</translation>
@@ -1493,7 +1493,7 @@
 <translation id="2640299212685523844">使用 GTK</translation>
 <translation id="2642206811783203764">一律在 <ph name="SITE_NAME" /> 上執行</translation>
 <translation id="2643379881528582459">如果 Chromium 發現你的密碼曾在公開的資料侵害事件中外洩，可能會在你登入時建議變更密碼</translation>
-<translation id="2643698698624765890">如要管理擴充功能，只要按一下 [視窗] 選單裡的 [擴充功能] 即可。</translation>
+<translation id="2643698698624765890">點按「視窗」選單中的「擴充功能」，即可管理擴充功能。</translation>
 <translation id="2643831649507982404"><ph name="BEGIN_BOLD" />系統會分享分頁內容，以提供更符合需求的答案。<ph name="END_BOLD" />Google 會使用已分享分頁的內容和網址。開啟新對話時，系統會分享目前的分頁，你隨時可以變更這項設定。</translation>
 <translation id="2643967675101729581">結束日期：</translation>
 <translation id="2645047101481282803">你的裝置是由 <ph name="PROFILE_NAME" /> 管理</translation>
@@ -6631,7 +6631,7 @@
 <translation id="8270320981823560179">雲端硬碟</translation>
 <translation id="82706708334564640">近期下載記錄</translation>
 <translation id="827097179112817503">顯示「首頁」按鈕</translation>
-<translation id="8272443605911821513">如要管理擴充功能，只需按一下 [其他工具] 選單裡的 [擴充功能] 即可。</translation>
+<translation id="8272443605911821513">點按「其他工具」選單中的「擴充功能」，即可管理擴充功能。</translation>
 <translation id="8272786333453048167">重新授權</translation>
 <translation id="8273905181216423293">立即下載</translation>
 <translation id="8275038454117074363">匯入</translation>
