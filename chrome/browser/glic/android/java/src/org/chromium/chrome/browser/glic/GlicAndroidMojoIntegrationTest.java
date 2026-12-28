@@ -6,9 +6,13 @@ package org.chromium.chrome.browser.glic;
 
 import static org.junit.Assert.assertEquals;
 
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Intent;
 import android.view.View;
 
 import androidx.test.filters.LargeTest;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -24,22 +28,30 @@ import org.chromium.base.test.util.DisableLeakChecks;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabbed_mode.TabbedRootUiCoordinator;
+import org.chromium.chrome.browser.tabmodel.TabModelSelectorSupplier;
+import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
+import org.chromium.components.browser_ui.util.ChromeItemPickerExtras;
+import org.chromium.components.browser_ui.util.ChromeItemPickerUtils;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
+import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
 import org.chromium.ui.modelutil.PropertyModel;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Java Integration tests for Glic Android native bottom sheet and JNI boundary. */
@@ -309,5 +321,171 @@ public class GlicAndroidMojoIntegrationTest {
                 (TabbedRootUiCoordinator)
                         mActivityTestRule.getActivity().getRootUiCoordinatorForTesting();
         return coordinator.getTabBottomSheetManagerForTesting().isSheetShowing();
+    }
+
+    /**
+     * Stubs the Chrome item picker activity: records its launch intent and returns {@code result}
+     * without starting it.
+     */
+    private static class ItemPickerMonitor extends Instrumentation.ActivityMonitor {
+        private final Instrumentation.ActivityResult mResult;
+        private volatile Intent mLaunchIntent;
+
+        ItemPickerMonitor(Instrumentation.ActivityResult result) {
+            mResult = result;
+        }
+
+        @Override
+        public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+            if (intent.getComponent() == null
+                    || !ChromeItemPickerUtils.ACTIVITY_CLASS_NAME.equals(
+                            intent.getComponent().getClassName())) {
+                return null;
+            }
+            mLaunchIntent = intent;
+            return mResult;
+        }
+    }
+
+    private static Instrumentation.ActivityResult pickerResult(List<Tab> selectedTabs) {
+        ArrayList<Integer> ids = new ArrayList<>();
+        for (Tab tab : selectedTabs) {
+            ids.add(tab.getId());
+        }
+        Intent data = new Intent();
+        data.putIntegerArrayListExtra(ChromeItemPickerExtras.EXTRA_ATTACHMENT_TAB_IDS, ids);
+        return new Instrumentation.ActivityResult(Activity.RESULT_OK, data);
+    }
+
+    /**
+     * Opens a second tab, reselects {@link #mTab}, opens Glic on it and pins only {@link #mTab}.
+     *
+     * @return The second tab, which is unpinned.
+     */
+    private Tab setUpTabPicker() {
+        Tab secondTab = mActivityTestRule.loadUrlInNewTab("about:blank");
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        TabModelUtils.selectTabById(
+                                mActivityTestRule.getActivity().getTabModelSelector(),
+                                mTab.getId(),
+                                TabSelectionType.FROM_USER));
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        getService()
+                                .invokeWithConversation(
+                                        mTab, "test-conv-1", GlicInvocationSource.UNSUPPORTED));
+        waitForWebClientConnected();
+        CriteriaHelper.pollUiThread(
+                () ->
+                        isGlicSheetShowing()
+                                && mTestEnv.getGuestWebContents() != null
+                                && mTestEnv.getGuestWebContents().getTopLevelNativeWindow() != null,
+                MOJO_BINDING_TIMEOUT_MS,
+                MOJO_BINDING_POLLING_INTERVAL_MS);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    GlicKeyedService service = getService();
+                    // The picker resolves tab ids against the window of the Glic web client,
+                    // which is the ThinWebView's own window; it must expose the host activity's
+                    // tab model selector.
+                    Assert.assertSame(
+                            mActivityTestRule.getActivity().getTabModelSelector(),
+                            TabModelSelectorSupplier.getValueOrNullFrom(
+                                    mTestEnv.getGuestWebContents().getTopLevelNativeWindow()));
+
+                    List<ConversationInfo> recent = service.getRecentlyActiveInstances(10);
+                    assertEquals(1, recent.size());
+                    String instanceId = recent.get(0).instanceId;
+                    service.unshareTabs(List.of(mTab, secondTab));
+                    service.shareTabs(
+                            List.of(mTab),
+                            instanceId,
+                            /* newConversation= */ false,
+                            GlicInvocationSource.UNSUPPORTED);
+                    Assert.assertTrue(service.isTabPinnedToAnyInstance(List.of(mTab)));
+                    Assert.assertFalse(service.isTabPinnedToAnyInstance(List.of(secondTab)));
+                });
+        return secondTab;
+    }
+
+    /** Calls openPinnedTabPicker() from the web client and waits for it to resolve. */
+    private void openPinnedTabPicker(ItemPickerMonitor monitor) throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.addMonitor(monitor);
+        try {
+            WebContents guestWebContents =
+                    ThreadUtils.runOnUiThreadBlocking(() -> mTestEnv.getGuestWebContents());
+            String result =
+                    JavaScriptUtils.runJavascriptWithAsyncResult(
+                            guestWebContents,
+                            "(async () => {"
+                                    + "  try {"
+                                    + "    await"
+                                    + " window.glicTestClient.browserHost.openPinnedTabPicker();"
+                                    + "    window.domAutomationController.send('done');"
+                                    + "  } catch (e) {"
+                                    + "    window.domAutomationController.send(String(e));"
+                                    + "  }"
+                                    + "})();");
+            assertEquals("\"done\"", result);
+        } finally {
+            instrumentation.removeMonitor(monitor);
+        }
+        assertEquals(1, monitor.getHits());
+    }
+
+    private boolean isPinned(Tab tab) {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> getService().isTabPinnedToAnyInstance(List.of(tab)));
+    }
+
+    @Test
+    @LargeTest
+    // OpenPinnedTabPicker is a no-op on desktop Android.
+    @Restriction(DeviceFormFactor.PHONE_OR_TABLET)
+    public void testOpenPinnedTabPicker_ConfirmSelection_UpdatesPinnedTabs() throws Exception {
+        Tab secondTab = setUpTabPicker();
+        ItemPickerMonitor monitor = new ItemPickerMonitor(pickerResult(List.of(secondTab)));
+
+        openPinnedTabPicker(monitor);
+
+        assertEquals(
+                List.of(mTab.getId()),
+                monitor.mLaunchIntent.getIntegerArrayListExtra(
+                        ChromeItemPickerExtras.EXTRA_PRESELECTED_TAB_IDS));
+        Assert.assertFalse(isPinned(mTab));
+        Assert.assertTrue(isPinned(secondTab));
+    }
+
+    @Test
+    @LargeTest
+    // OpenPinnedTabPicker is a no-op on desktop Android.
+    @Restriction(DeviceFormFactor.PHONE_OR_TABLET)
+    public void testOpenPinnedTabPicker_Cancel_KeepsPinnedTabs() throws Exception {
+        Tab secondTab = setUpTabPicker();
+        ItemPickerMonitor monitor =
+                new ItemPickerMonitor(
+                        new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null));
+
+        openPinnedTabPicker(monitor);
+
+        Assert.assertTrue(isPinned(mTab));
+        Assert.assertFalse(isPinned(secondTab));
+    }
+
+    @Test
+    @LargeTest
+    // OpenPinnedTabPicker is a no-op on desktop Android.
+    @Restriction(DeviceFormFactor.PHONE_OR_TABLET)
+    public void testOpenPinnedTabPicker_DeselectAll_UnpinsTabs() throws Exception {
+        Tab secondTab = setUpTabPicker();
+        ItemPickerMonitor monitor = new ItemPickerMonitor(pickerResult(List.of()));
+
+        openPinnedTabPicker(monitor);
+
+        Assert.assertFalse(isPinned(mTab));
+        Assert.assertFalse(isPinned(secondTab));
     }
 }
