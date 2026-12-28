@@ -296,6 +296,9 @@ CreateSharedImageInterfaceOnUIThread() {
 
 }  // namespace
 
+BASE_FEATURE(kDesktopCaptureBudgetUseThreadTicks,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 #if BUILDFLAG(IS_WIN)
 BASE_FEATURE(kStopScreenCaptureOnDisplayChange,
              base::FEATURE_ENABLED_BY_DEFAULT);
@@ -344,7 +347,8 @@ class DesktopCaptureDevice::Core : public webrtc::DesktopCapturer::Callback {
 
   void SetMockTimeForTesting(
       scoped_refptr<base::SingleThreadTaskRunner> task_runner,
-      const base::TickClock* tick_clock);
+      const base::TickClock* tick_clock,
+      ThreadTicksCallback thread_ticks_callback);
   void SetSharedImageInterfaceGetterForTesting(
       SharedImageInterfaceGetter getter) {
     CHECK(task_runner_->BelongsToCurrentThread(), base::NotFatalUntil::M160);
@@ -416,6 +420,7 @@ class DesktopCaptureDevice::Core : public webrtc::DesktopCapturer::Callback {
   void RequestWakeLock();
 
   base::TimeTicks NowTicks() const;
+  base::ThreadTicks NowThreadTicks() const;
 
   bool zero_hertz_is_supported() const { return zero_hertz_is_supported_; }
 
@@ -451,6 +456,7 @@ class DesktopCaptureDevice::Core : public webrtc::DesktopCapturer::Callback {
 
   // Records time of last call to CaptureFrame.
   base::TimeTicks capture_start_time_;
+  base::ThreadTicks capture_start_thread_ticks_;
 
   // Size of frame most recently captured from the source (zero-copy path).
   gfx::Size last_frame_size_;
@@ -478,12 +484,14 @@ class DesktopCaptureDevice::Core : public webrtc::DesktopCapturer::Callback {
   media::CaptureResolutionChooser resolution_chooser_;
 
   raw_ptr<const base::TickClock> tick_clock_ = nullptr;
+  ThreadTicksCallback thread_ticks_callback_;
 
   // Timer used to capture the frame.
   std::unique_ptr<base::OneShotTimer> capture_timer_;
 
   // See above description of kDefaultMaximumCpuConsumptionPercentage.
   int max_cpu_consumption_percentage_;
+  const bool use_thread_ticks_budget_;
 
   // True when waiting for |desktop_capturer_| to capture current frame.
   bool capture_in_progress_ = false;
@@ -555,6 +563,8 @@ DesktopCaptureDevice::Core::Core(
       desktop_capturer_(std::move(capturer)),
       capture_timer_(new base::OneShotTimer()),
       max_cpu_consumption_percentage_(kDefaultMaximumCpuConsumptionPercentage),
+      use_thread_ticks_budget_(
+          base::FeatureList::IsEnabled(kDesktopCaptureBudgetUseThreadTicks)),
       capture_in_progress_(false),
       first_capture_returned_(false),
       first_permanent_error_logged(false),
@@ -644,8 +654,11 @@ void DesktopCaptureDevice::Core::RequestRefreshFrame() {
 
 void DesktopCaptureDevice::Core::SetMockTimeForTesting(
     scoped_refptr<base::SingleThreadTaskRunner> task_runner,
-    const base::TickClock* tick_clock) {
+    const base::TickClock* tick_clock,
+    ThreadTicksCallback thread_ticks_callback) {
+  CHECK(thread_ticks_callback);
   tick_clock_ = tick_clock;
+  thread_ticks_callback_ = std::move(thread_ticks_callback);
   capture_timer_ = std::make_unique<base::OneShotTimer>(tick_clock_);
   capture_timer_->SetTaskRunner(task_runner);
 }
@@ -1349,6 +1362,8 @@ void DesktopCaptureDevice::Core::CaptureFrame(bool is_refresh_frame) {
   LogDesktopCaptureFrameIsRefresh(capturer_type_, is_refresh_frame);
 
   capture_start_time_ = NowTicks();
+  capture_start_thread_ticks_ =
+      use_thread_ticks_budget_ ? NowThreadTicks() : base::ThreadTicks();
 
   if (!is_refresh_frame) {
     capture_in_progress_ = true;
@@ -1391,21 +1406,31 @@ void DesktopCaptureDevice::Core::ScheduleNextCaptureFrame() {
   // Make sure CaptureFrame() was called at least once before.
   CHECK(!capture_start_time_.is_null(), base::NotFatalUntil::M160);
 
-  base::TimeDelta last_capture_duration = NowTicks() - capture_start_time_;
+  const base::TimeDelta last_capture_duration =
+      NowTicks() - capture_start_time_;
+  base::TimeDelta budget_duration = last_capture_duration;
+  if (use_thread_ticks_budget_ && !capture_start_thread_ticks_.is_null()) {
+    const base::ThreadTicks now_thread = NowThreadTicks();
+    if (!now_thread.is_null() && now_thread >= capture_start_thread_ticks_) {
+      budget_duration = std::min(last_capture_duration,
+                                 now_thread - capture_start_thread_ticks_);
+    }
+  }
   VLOG(2) << __func__ << " [last_capture_duration="
-          << last_capture_duration.InMilliseconds() << "]";
+          << last_capture_duration.InMilliseconds()
+          << ", budget_duration=" << budget_duration.InMilliseconds() << "]";
 
   // Limit frame-rate to reduce CPU consumption.
-  base::TimeDelta capture_period =
-      std::max((last_capture_duration * 100) / max_cpu_consumption_percentage_,
+  const base::TimeDelta capture_period =
+      std::max((budget_duration * 100) / max_cpu_consumption_percentage_,
                requested_frame_duration_);
+  const base::TimeDelta timer_delay =
+      std::max(base::TimeDelta(), capture_period - last_capture_duration);
   VLOG(2) << "  capture_period=" << capture_period.InMilliseconds();
-  VLOG(2) << "  timer(dT="
-          << (capture_period - last_capture_duration).InMilliseconds() << ")";
+  VLOG(2) << "  timer(dT=" << timer_delay.InMilliseconds() << ")";
 
   // Schedule a task for the next frame.
-  capture_timer_->Start(FROM_HERE, capture_period - last_capture_duration, this,
-                        &Core::OnCaptureTimer);
+  capture_timer_->Start(FROM_HERE, timer_delay, this, &Core::OnCaptureTimer);
 }
 
 void DesktopCaptureDevice::Core::RequestWakeLock() {
@@ -1428,6 +1453,16 @@ void DesktopCaptureDevice::Core::RequestWakeLock() {
 
 base::TimeTicks DesktopCaptureDevice::Core::NowTicks() const {
   return tick_clock_ ? tick_clock_->NowTicks() : base::TimeTicks::Now();
+}
+
+base::ThreadTicks DesktopCaptureDevice::Core::NowThreadTicks() const {
+  if (thread_ticks_callback_) {
+    return thread_ticks_callback_.Run();
+  }
+  if (!base::ThreadTicks::IsSupported()) {
+    return base::ThreadTicks();
+  }
+  return base::ThreadTicks::Now();
 }
 
 // static
@@ -1666,8 +1701,10 @@ DesktopCaptureDevice::DesktopCaptureDevice(
 
 void DesktopCaptureDevice::SetMockTimeForTesting(
     scoped_refptr<base::SingleThreadTaskRunner> task_runner,
-    const base::TickClock* tick_clock) {
-  core_->SetMockTimeForTesting(task_runner, tick_clock);  // IN-TEST
+    const base::TickClock* tick_clock,
+    ThreadTicksCallback thread_ticks_callback) {
+  core_->SetMockTimeForTesting(  // IN-TEST
+      task_runner, tick_clock, std::move(thread_ticks_callback));
 }
 
 void DesktopCaptureDevice::SetSharedImageInterfaceGetterForTesting(

@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/scoped_refptr.h"
@@ -27,7 +28,6 @@
 #endif
 
 #if BUILDFLAG(IS_WIN)
-#include "base/feature_list.h"
 #include "base/win/windows_types.h"
 #endif
 
@@ -48,6 +48,11 @@ namespace content {
 
 media::VideoPixelFormat CONTENT_EXPORT
 FourCCToVideoPixelFormat(webrtc::FourCC fourcc);
+
+// When enabled, desktop capture throttling budgets capture-thread CPU time
+// (base::ThreadTicks) instead of wall-clock elapsed time, so blocking OS/GPU
+// waits do not count against the 50% CPU limit.
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kDesktopCaptureBudgetUseThreadTicks);
 
 #if BUILDFLAG(IS_WIN)
 // Kill switch. When enabled, non-WGC single-screen captures on Windows end if
@@ -110,6 +115,7 @@ class CONTENT_EXPORT DesktopCaptureDevice : public media::VideoCaptureDevice {
 
   using SharedImageInterfaceGetter =
       base::OnceCallback<scoped_refptr<gpu::SharedImageInterface>()>;
+  using ThreadTicksCallback = base::RepeatingCallback<base::ThreadTicks()>;
 
   static webrtc::DesktopCaptureOptions CreateOptions(
       DesktopMediaID::Type source_type);
@@ -122,7 +128,8 @@ class CONTENT_EXPORT DesktopCaptureDevice : public media::VideoCaptureDevice {
   // other testing entities inheriting the common runner and tick interfaces.
   void SetMockTimeForTesting(
       scoped_refptr<base::SingleThreadTaskRunner> task_runner,
-      const base::TickClock* tick_clock);
+      const base::TickClock* tick_clock,
+      ThreadTicksCallback thread_ticks_callback);
 
   void SetSharedImageInterfaceGetterForTesting(
       SharedImageInterfaceGetter getter);

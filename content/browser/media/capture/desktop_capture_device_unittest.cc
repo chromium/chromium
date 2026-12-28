@@ -12,6 +12,7 @@
 #include <atomic>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -365,8 +366,10 @@ class DesktopCaptureDeviceTest : public testing::TestWithParam<bool> {
 
   void SetMockTimeForTesting(
       scoped_refptr<base::SingleThreadTaskRunner> task_runner,
-      const base::TickClock* tick_clock) {
-    capture_device_->SetMockTimeForTesting(std::move(task_runner), tick_clock);
+      const base::TickClock* tick_clock,
+      DesktopCaptureDevice::ThreadTicksCallback thread_ticks_callback) {
+    capture_device_->SetMockTimeForTesting(std::move(task_runner), tick_clock,
+                                           std::move(thread_ticks_callback));
   }
 
   void CopyFrame(media::VideoCaptureDevice::Client::Buffer& buffer,
@@ -1373,7 +1376,9 @@ TEST_P(DesktopCaptureDeviceTest, PermanentError) {
     task_runner = new base::TestMockTimeTaskRunner(
         base::Time::Now(), base::TimeTicks::Now(),
         base::TestMockTimeTaskRunner::Type::kStandalone);
-    SetMockTimeForTesting(task_runner, task_runner->GetMockTickClock());
+    SetMockTimeForTesting(
+        task_runner, task_runner->GetMockTickClock(),
+        base::BindRepeating([]() { return base::ThreadTicks(); }));
   });
   EXPECT_CALL(*client,
               OnError(media::VideoCaptureError::
@@ -1412,9 +1417,20 @@ TEST_P(DesktopCaptureDeviceTest, PermanentError) {
 
 class DesktopCaptureDeviceThrottledTest : public DesktopCaptureDeviceTest {
  public:
+  static constexpr base::TimeDelta kDefaultCaptureDuration =
+      base::Microseconds(static_cast<int64_t>(
+          static_cast<double>(base::Time::kMicrosecondsPerSecond) / kFrameRate +
+          0.5));
+
   // Capture frames at kFrameRate for a duration of total_capture_duration and
-  // return the throttled frame rate.
-  double CaptureFrames() {
+  // return the throttled frame rate. Advances a mock ThreadTicks clock by
+  // `thread_cpu_duration` (defaulting to `device_capture_duration`) per frame,
+  // or invokes `custom_thread_ticks_callback` if set.
+  double CaptureFrames(
+      base::TimeDelta device_capture_duration = kDefaultCaptureDuration,
+      std::optional<base::TimeDelta> thread_cpu_duration = std::nullopt,
+      DesktopCaptureDevice::ThreadTicksCallback custom_thread_ticks_callback =
+          DesktopCaptureDevice::ThreadTicksCallback()) {
     auto capturer = std::make_unique<FakeScreenCapturer>();
     capturer->set_run_callback_asynchronously(run_callback_asynchronously_);
 
@@ -1430,6 +1446,8 @@ class DesktopCaptureDeviceThrottledTest : public DesktopCaptureDeviceTest {
 
     scoped_refptr<base::SingleThreadTaskRunner> message_loop_task_runner;
     scoped_refptr<base::TestMockTimeTaskRunner> task_runner;
+    base::ThreadTicks mock_thread_ticks =
+        base::ThreadTicks() + base::Seconds(1);
     int nb_frames = 0;
     base::TimeDelta final_timestamp;
 
@@ -1438,30 +1456,37 @@ class DesktopCaptureDeviceThrottledTest : public DesktopCaptureDeviceTest {
     EXPECT_CALL(*client, OnError).Times(0);
     // On started is called from the capture thread.
     EXPECT_CALL(*client, OnStarted)
-        .WillOnce([this, &task_runner, &message_loop_task_runner] {
+        .WillOnce([this, &task_runner, &message_loop_task_runner,
+                   &mock_thread_ticks,
+                   custom_thread_ticks_callback =
+                       std::move(custom_thread_ticks_callback)]() mutable {
           message_loop_task_runner =
               base::SingleThreadTaskRunner::GetCurrentDefault();
           task_runner = new base::TestMockTimeTaskRunner(
               base::Time::Now(), base::TimeTicks::Now(),
               base::TestMockTimeTaskRunner::Type::kStandalone);
+          DesktopCaptureDevice::ThreadTicksCallback thread_ticks_cb =
+              custom_thread_ticks_callback
+                  ? std::move(custom_thread_ticks_callback)
+                  : base::BindLambdaForTesting(
+                        [&mock_thread_ticks]() { return mock_thread_ticks; });
           capture_device_->SetMockTimeForTesting(
-              task_runner, task_runner->GetMockTickClock());
+              task_runner, task_runner->GetMockTickClock(),
+              std::move(thread_ticks_cb));
         });
 
     auto on_frame = [&done_event, &nb_frames, &task_runner,
-                     &message_loop_task_runner,
-                     &final_timestamp](base::TimeDelta timestamp) {
+                     &message_loop_task_runner, &final_timestamp,
+                     &mock_thread_ticks, device_capture_duration,
+                     thread_cpu_duration](base::TimeDelta timestamp) {
       ++nb_frames;
 
       // Simulate real device capture time. Indeed the time spent
       // here in DoOnIncomingCapturedBufferExt/OnIncomingCapturedData is taken
-      // into account for the capture duration
-      const base::TimeDelta device_capture_duration =
-          base::Microseconds(static_cast<int64_t>(
-              static_cast<double>(base::Time::kMicrosecondsPerSecond) /
-                  kFrameRate +
-              0.5 /* round to nearest int */));
+      // into account for the capture duration.
       task_runner->FastForwardBy(device_capture_duration);
+      mock_thread_ticks +=
+          thread_cpu_duration.value_or(device_capture_duration);
 
       // Stop advancing the virtual time when reaching the end.
       if (timestamp > kVirtualTestDurationSeconds) {
@@ -1550,6 +1575,101 @@ TEST_P(DesktopCaptureDeviceThrottledTest, ThrottledOn_Async) {
   // The test succeeds if the actual framerate is near the expected_framerate.
   EXPECT_GE(actual_framerate, expected_framerate);
   EXPECT_LE(actual_framerate, expected_framerate + 0.1);
+}
+
+TEST_P(DesktopCaptureDeviceThrottledTest,
+       ThreadTicksBudgetIgnoresBlockingWait) {
+  // With 20 ms wall time (15 ms blocked wait + 5 ms CPU) at 30 fps (33.3 ms),
+  // wall-clock budgeting throttles to 25 fps (40 ms period), while thread-CPU
+  // budgeting keeps the full 30 fps rate.
+  {
+    base::test::ScopedFeatureList features;
+    features.InitAndDisableFeature(kDesktopCaptureBudgetUseThreadTicks);
+    EXPECT_NEAR(CaptureFrames(base::Milliseconds(20), base::Milliseconds(5)),
+                25.0, 0.1);
+  }
+  {
+    base::test::ScopedFeatureList features;
+    features.InitAndEnableFeature(kDesktopCaptureBudgetUseThreadTicks);
+    EXPECT_NEAR(CaptureFrames(base::Milliseconds(20), base::Milliseconds(5)),
+                static_cast<double>(kFrameRate), 0.1);
+  }
+}
+
+TEST_P(DesktopCaptureDeviceThrottledTest, ThreadTicksBudgetEnforcesCpuCap) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(kDesktopCaptureBudgetUseThreadTicks);
+
+  // When actual thread CPU matches the full frame period, the 50% CPU cap
+  // still halves the frame rate.
+  EXPECT_NEAR(CaptureFrames(kDefaultCaptureDuration, kDefaultCaptureDuration),
+              kFrameRate / 2.0, 0.1);
+}
+
+TEST_P(DesktopCaptureDeviceThrottledTest, ThreadTicksBudgetPartialThrottling) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(kDesktopCaptureBudgetUseThreadTicks);
+
+  // With 30 ms wall time and 20 ms CPU time at 30 fps, the 50% CPU cap gives
+  // a 40 ms capture period (10 ms sleep), yielding 25 fps instead of the
+  // wall-clock rate of 16.7 fps.
+  EXPECT_NEAR(CaptureFrames(base::Milliseconds(30), base::Milliseconds(20)),
+              25.0, 0.1);
+}
+
+TEST_P(DesktopCaptureDeviceThrottledTest,
+       ThreadTicksBudgetClampsCpuAboveWallTime) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(kDesktopCaptureBudgetUseThreadTicks);
+
+  // If ThreadTicks ever reports more CPU time than elapsed wall time (30 ms
+  // CPU vs 20 ms wall), budget_duration clamps to wall time (20 ms -> 40 ms
+  // period -> 25 fps) rather than throttling to 16.7 fps.
+  EXPECT_NEAR(CaptureFrames(base::Milliseconds(20), base::Milliseconds(30)),
+              25.0, 0.1);
+}
+
+TEST_P(DesktopCaptureDeviceThrottledTest,
+       ThreadTicksBudgetClampsNegativeTimerDelay) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(kDesktopCaptureBudgetUseThreadTicks);
+
+  // Wall time (50 ms) exceeds the requested 33.3 ms period while CPU time is
+  // only 5 ms, so capture_period - last_capture_duration is negative and must
+  // clamp to 0 ms (yielding 20 fps).
+  EXPECT_NEAR(CaptureFrames(base::Milliseconds(50), base::Milliseconds(5)),
+              20.0, 0.1);
+}
+
+TEST_P(DesktopCaptureDeviceThrottledTest,
+       ThreadTicksBudgetFallsBackToWallClockOnInvalidReading) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(kDesktopCaptureBudgetUseThreadTicks);
+
+  // Null ThreadTicks (e.g., before TSC calibration completes) falls back to
+  // wall-clock budgeting.
+  EXPECT_NEAR(
+      CaptureFrames(kDefaultCaptureDuration, std::nullopt,
+                    base::BindRepeating([]() { return base::ThreadTicks(); })),
+      kFrameRate / 2.0, 0.1);
+
+  // Backwards ThreadTicks reading also falls back to wall-clock budgeting.
+  int call_count = 0;
+  EXPECT_NEAR(CaptureFrames(kDefaultCaptureDuration, std::nullopt,
+                            base::BindLambdaForTesting([&call_count]() {
+                              return base::ThreadTicks() + base::Seconds(10) -
+                                     base::Milliseconds(call_count++);
+                            })),
+              kFrameRate / 2.0, 0.1);
+}
+
+TEST_P(DesktopCaptureDeviceThrottledTest, ThreadTicksBudgetAsyncCallback) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(kDesktopCaptureBudgetUseThreadTicks);
+  run_callback_asynchronously_ = true;
+
+  EXPECT_NEAR(CaptureFrames(base::Milliseconds(20), base::Milliseconds(5)),
+              static_cast<double>(kFrameRate), 0.1);
 }
 
 INSTANTIATE_TEST_SUITE_P(All, DesktopCaptureDeviceTest, testing::Bool());
