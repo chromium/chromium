@@ -1405,16 +1405,8 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerContextualTasksSidePanelBrowserTest,
       base::test::RunUntil([&]() { return tab_observer.request_shown(); }));
 }
 
-// TODO(b/335801964): Test flaky on Mac.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_SidePanelInteractionsAfterRegionSelection \
-  DISABLED_SidePanelInteractionsAfterRegionSelection
-#else
-#define MAYBE_SidePanelInteractionsAfterRegionSelection \
-  SidePanelInteractionsAfterRegionSelection
-#endif
 IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
-                       MAYBE_SidePanelInteractionsAfterRegionSelection) {
+                       SidePanelInteractionsAfterRegionSelection) {
   EXPECT_CALL(*mock_hats_service_, LaunchDelayedSurveyForWebContents(
                                        kHatsSurveyTriggerLensOverlayResults, _,
                                        _, _, _, _, _, _, _, _));
