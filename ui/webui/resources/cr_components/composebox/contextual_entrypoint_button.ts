@@ -97,10 +97,6 @@ export class ContextualEntrypointButtonElement extends
   private metricsSource_: string = loadTimeData.getString('composeboxSource');
   private eventTracker_: EventTracker = new EventTracker();
 
-  constructor() {
-    super();
-  }
-
   // Return reversed lists of restored (historical) and
   // shared tabs (selected tabs).
   protected getTabs_(): TabInfo[] {
