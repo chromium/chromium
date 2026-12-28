@@ -2138,6 +2138,12 @@ bool WebUIToolbarWebView::IsPendingFocusRequestReady() const {
 }
 
 void WebUIToolbarWebView::MaybeFlushPendingFocusRequest() {
+  // Only notify the WebUI once `web_view_` actually holds views focus. On an
+  // inactive widget, `RequestFocus()` only stores the view until activation
+  // rather than focusing it immediately. Notifying the WebUI early would mark
+  // the omnibox edit model focused, and if another focus request later replaces
+  // the stored view, no `Blur()` would arrive to clear it. Wait for
+  // `OnInternalWebViewFocused()` instead, matching `OmniboxViewViews`.
   if (IsPendingFocusRequestReady()) {
     if (state_push_weak_ptr_factory_.HasWeakPtrs()) {
       // Wait for the posted `PushToolbarState()` before adjusting focus, since
@@ -2165,17 +2171,6 @@ void WebUIToolbarWebView::MaybeFlushPendingFocusRequest() {
     // don't try to judge the request before the page is ready.
     return;
   }
-
-  // Only hand the request to the WebUI once the WebView actually holds views
-  // focus. `RequestFocus()` does not grant focus synchronously when the widget
-  // is inactive: the view is merely stored and focused once the widget gets
-  // activated (see `FocusManager::SetFocusedViewWithReason()`). If we told the
-  // WebUI to focus regardless, it would report back that the omnibox has focus
-  // even though views never focused the WebView; and since focus requests on
-  // an inactive widget just replace the stored view, no `Blur()` would ever
-  // arrive to undo that, leaving the edit model stuck in a focused state.
-  // Mirroring Views (where `OmniboxViewViews` only learns about focus via
-  // `OnFocus()`), wait for `OnInternalWebViewFocused()` instead.
 
   // The page is ready but the WebView doesn't hold views focus. Keep waiting
   // only if focus is set to come back to the WebView on its own, i.e. it is
