@@ -2090,6 +2090,88 @@ TEST_F(BocaAppPageHandlerProducerTest,
 }
 
 TEST_F(BocaAppPageHandlerProducerTest,
+       UpdateOnTaskConfigHandlerDestroyedDuringSessionUpdate) {
+  auto session = GetCommonActiveSessionProto();
+  mojo::Remote<mojom::PageHandler> second_remote;
+  std::unique_ptr<FakePage> second_fake_page;
+  MockContentSettingsHandler* saved_mock = mock_content_settings_handler_.get();
+  std::unique_ptr<BocaAppHandler> handler = CreateNewBocaAppHandler(
+      /*is_producer=*/true, &second_remote, &second_fake_page);
+  mock_content_settings_handler_ = saved_mock;
+
+  EXPECT_CALL(*boca_app_client(), GetAppInstanceCount).WillOnce(Return(2));
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .WillRepeatedly(Return(&session));
+  EXPECT_CALL(*session_manager(),
+              UpdateCurrentSession(_, /*dispatch_event=*/true))
+      .WillOnce([&handler](std::unique_ptr<::boca::Session>, bool) {
+        handler.reset();
+      });
+
+  UpdateSessionCallback update_session_cb;
+  EXPECT_CALL(*session_client_impl(), UpdateSession(_))
+      .WillOnce(WithArg<0>(
+          [&](auto request) { update_session_cb = request->callback(); }));
+
+  base::test::TestFuture<std::optional<mojom::UpdateSessionError>> future;
+  handler->UpdateOnTaskConfig(GetCommonTestLockOnTaskConfig(),
+                              future.GetCallback());
+  handler->ExtendSessionDuration(base::Minutes(2), base::DoNothing());
+  ASSERT_TRUE(update_session_cb);
+  std::move(update_session_cb)
+      .Run(std::make_unique<::boca::Session>(GetCommonActiveSessionProto()));
+
+  EXPECT_FALSE(handler);
+  ASSERT_TRUE(future.Wait());
+  EXPECT_FALSE(future.Get().has_value());
+}
+
+TEST_F(BocaAppPageHandlerProducerTest,
+       UpdateCaptionConfigHandlerDestroyedDuringSessionUpdate) {
+  auto session = GetCommonActiveSessionProto();
+  mojo::Remote<mojom::PageHandler> second_remote;
+  std::unique_ptr<FakePage> second_fake_page;
+  MockContentSettingsHandler* saved_mock = mock_content_settings_handler_.get();
+  std::unique_ptr<BocaAppHandler> handler = CreateNewBocaAppHandler(
+      /*is_producer=*/true, &second_remote, &second_fake_page);
+  mock_content_settings_handler_ = saved_mock;
+
+  EXPECT_CALL(*boca_app_client(), GetAppInstanceCount).WillOnce(Return(2));
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .WillRepeatedly(Return(&session));
+  EXPECT_CALL(*session_manager(), NotifyLocalCaptionEvents(_)).Times(1);
+  // Only `~BocaAppHandler()` should notify to disable captions; the destroyed
+  // handler must not re-enable session captions after `UpdateCurrentSession`.
+  EXPECT_CALL(*session_manager(), NotifySessionCaptionProducerEvents(_))
+      .WillOnce([](const ::boca::CaptionsConfig& config) {
+        EXPECT_FALSE(config.captions_enabled());
+      });
+  EXPECT_CALL(*session_manager(),
+              UpdateCurrentSession(_, /*dispatch_event=*/true))
+      .WillOnce([&handler](std::unique_ptr<::boca::Session>, bool) {
+        handler.reset();
+      });
+
+  UpdateSessionCallback update_session_cb;
+  EXPECT_CALL(*session_client_impl(), UpdateSession(_))
+      .WillOnce(WithArg<0>(
+          [&](auto request) { update_session_cb = request->callback(); }));
+
+  SetSessionCaptionInitializer(/*success=*/true);
+  base::test::TestFuture<std::optional<mojom::UpdateSessionError>> future;
+  handler->UpdateCaptionConfig(GetCommonCaptionConfig(), future.GetCallback());
+  handler->UpdateOnTaskConfig(GetCommonTestLockOnTaskConfig(),
+                              base::DoNothing());
+  ASSERT_TRUE(update_session_cb);
+  std::move(update_session_cb)
+      .Run(std::make_unique<::boca::Session>(GetCommonActiveSessionProto()));
+
+  EXPECT_FALSE(handler);
+  ASSERT_TRUE(future.Wait());
+  EXPECT_FALSE(future.Get().has_value());
+}
+
+TEST_F(BocaAppPageHandlerProducerTest,
        ShouldNotUsePreviousSessionCaptionConfig) {
   auto session = GetCommonActiveSessionProto();
   EXPECT_CALL(*session_manager(),

@@ -30,6 +30,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
 #include "base/strings/utf_string_conversions.h"
@@ -567,7 +568,7 @@ void BocaAppHandler::ExtendSessionDuration(
   }
   pending_update_requests_.push(
       base::BindOnce(&BocaAppHandler::SendUpdateSessionRequestForExtendSession,
-                     base::Unretained(this), session->session_id(),
+                     weak_ptr_factory_.GetWeakPtr(), session->session_id(),
                      extended_duration, std::move(callback)));
 }
 
@@ -655,7 +656,7 @@ void BocaAppHandler::UpdateOnTaskConfig(mojom::OnTaskConfigPtr config,
   }
   pending_update_requests_.push(
       base::BindOnce(&BocaAppHandler::SendUpdateSessionRequestForOnTaskConfig,
-                     base::Unretained(this), session->session_id(),
+                     weak_ptr_factory_.GetWeakPtr(), session->session_id(),
                      std::move(config), std::move(callback)));
 }
 
@@ -1288,6 +1289,7 @@ void BocaAppHandler::OnUpdatedSession(
     base::expected<std::unique_ptr<::boca::Session>, google_apis::ApiErrorCode>
         result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  base::WeakPtr<BocaAppHandler> weak_this = weak_ptr_factory_.GetWeakPtr();
   if (!result.has_value()) {
     boca::RecordUpdateSessionErrorCode(result.error());
     std::move(callback).Run(mojom::UpdateSessionError::kHTTPError);
@@ -1297,6 +1299,11 @@ void BocaAppHandler::OnUpdatedSession(
       // Trigger a session reload from session response.
       boca_session_manager_->UpdateCurrentSession(std::move(result.value()),
                                                   /*dispatch_event=*/true);
+      if (!weak_this) {
+        // `UpdateCurrentSession` notifies observers synchronously and may close
+        // the Boca tab or window, destroying `this`.
+        return;
+      }
     }
   }
   OnUpdateSessionBlockingRequestCompleted();
@@ -1309,6 +1316,7 @@ void BocaAppHandler::OnUpdatedCaptionConfig(
     base::expected<std::unique_ptr<::boca::Session>, google_apis::ApiErrorCode>
         result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  base::WeakPtr<BocaAppHandler> weak_this = weak_ptr_factory_.GetWeakPtr();
   if (!result.has_value()) {
     boca::RecordUpdateCaptionErrorCode(result.error());
     VLOG(1) << "[Boca] captions update session request failed with code "
@@ -1337,6 +1345,12 @@ void BocaAppHandler::OnUpdatedCaptionConfig(
       // Trigger a session reload from session response.
       boca_session_manager_->UpdateCurrentSession(std::move(result.value()),
                                                   /*dispatch_event=*/true);
+      if (!weak_this) {
+        // `UpdateCurrentSession` notifies observers synchronously and may close
+        // the Boca tab or window, destroying `this`. Do not re-enable session
+        // captions after `~BocaAppHandler()` has already disabled them.
+        return;
+      }
     }
     boca_session_manager_->NotifySessionCaptionProducerEvents(captions_config);
   }
@@ -1463,8 +1477,8 @@ void BocaAppHandler::UpdateCaptionConfigInternal(
   }
   pending_update_requests_.push(
       base::BindOnce(&BocaAppHandler::SendUpdateSessionRequestForCaptionConfig,
-                     base::Unretained(this), session_id, std::move(config),
-                     std::move(callback)));
+                     weak_ptr_factory_.GetWeakPtr(), session_id,
+                     std::move(config), std::move(callback)));
 }
 
 void BocaAppHandler::ResetProducerSessionCaptionConfig() {
