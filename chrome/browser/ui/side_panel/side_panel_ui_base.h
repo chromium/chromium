@@ -74,6 +74,7 @@ class SidePanelUIBase : public SidePanelUI {
   int GetCurrentEntryDefaultContentWidth() const override;
   bool CanShow() const override;
   bool IsSidePanelShowing() const override;
+  bool IsSidePanelLoading() const override;
   bool IsSidePanelEntryShowing(
       const SidePanelEntry::Key& entry_key) const override;
   bool IsSidePanelEntryShowing(const SidePanelEntry::Key& entry_key,

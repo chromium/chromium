@@ -57,6 +57,7 @@
 #include "chrome/browser/glic/test_support/fake_glic_side_panel_coordinator.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
@@ -945,6 +946,42 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
   histogram_tester.ExpectBucketCount(
       "Glic.Invoke.InvocationSource",
       glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
+                       PassiveOpenPreservesInFlightLoadingSidePanel) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(tab);
+  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
+  ASSERT_TRUE(browser);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
+  ASSERT_TRUE(side_panel_ui);
+  // Restore normal async entry loading so `Show()` enters the loading state
+  // before the panel becomes visible.
+  side_panel_ui->SetNoDelaysForTesting(false);
+
+  side_panel_ui->Show(SidePanelEntryId::kReadingList);
+  ASSERT_FALSE(side_panel_ui->IsSidePanelShowing());
+  ASSERT_TRUE(side_panel_ui->IsSidePanelLoading());
+  ASSERT_TRUE(side_panel_ui->GetLoadingEntryForTesting());
+  ASSERT_EQ(side_panel_ui->GetLoadingEntryForTesting()->key().id(),
+            SidePanelEntryId::kReadingList);
+
+  TaskId gemini_task =
+      CreateTaskWithGeminiConversation("gemini-conv-loading-side-panel");
+  flow_delegate().OnTabAddedToTask(gemini_task, tab->GetHandle());
+
+  // Passive open must not cancel the in-flight Reading List load.
+  EXPECT_TRUE(side_panel_ui->IsSidePanelLoading());
+  ASSERT_TRUE(side_panel_ui->GetLoadingEntryForTesting());
+  EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting()->key().id(),
+            SidePanelEntryId::kReadingList);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return side_panel_ui->GetCurrentEntryId() == SidePanelEntryId::kReadingList;
+  }));
+  EXPECT_FALSE(side_panel_ui->IsSidePanelLoading());
+  EXPECT_FALSE(IsActorTaskSidePanelShowing(browser));
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,

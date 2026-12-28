@@ -129,6 +129,10 @@ class SidePanelUI {
   // shown.
   virtual bool IsSidePanelShowing() const = 0;
 
+  // Returns whether any entry is currently loading to be shown in the side
+  // panel.
+  virtual bool IsSidePanelLoading() const = 0;
+
   // Returns whether `entry_key` is currently being shown in the side panel.
   // Note: this returns false if `entry` is current loading but not actually
   // shown.

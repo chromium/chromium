@@ -134,6 +134,10 @@ bool SidePanelUIBase::IsSidePanelShowing() const {
   return current_key().has_value();
 }
 
+bool SidePanelUIBase::IsSidePanelLoading() const {
+  return waiter()->loading_entry() != nullptr;
+}
+
 bool SidePanelUIBase::IsSidePanelEntryShowing(
     const SidePanelEntry::Key& entry_key) const {
   return panel_data_->current_key.has_value() &&

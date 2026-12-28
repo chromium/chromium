@@ -2948,6 +2948,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
 
   coordinator()->ResetLoadingEntry(loading_content_entry1()->key());
   EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(), nullptr);
+  EXPECT_FALSE(coordinator()->IsSidePanelLoading());
 
   // The panel doesn't open once the content becomes available.
   SidePanelUtil::GetSidePanelContentProxy(
@@ -2955,6 +2956,37 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
       ->SetAvailable(true);
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(coordinator()->IsSidePanelShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
+                       IsSidePanelLoadingTracksWaiterState) {
+  Init();
+  EXPECT_FALSE(coordinator()->IsSidePanelLoading());
+
+  // Loading a first entry from a closed panel sets `IsSidePanelLoading()`.
+  coordinator()->Show(loading_content_entry1()->key().id());
+  EXPECT_FALSE(coordinator()->IsSidePanelShowing());
+  EXPECT_TRUE(coordinator()->IsSidePanelLoading());
+
+  // Completing the load clears `IsSidePanelLoading()`.
+  SidePanelUtil::GetSidePanelContentProxy(
+      loading_content_entry1()->CachedView().get())
+      ->SetAvailable(true);
+  EXPECT_TRUE(coordinator()->IsSidePanelShowing());
+  EXPECT_FALSE(coordinator()->IsSidePanelLoading());
+
+  // Loading a replacement entry while another entry is showing also sets
+  // `IsSidePanelLoading()` until the replacement becomes available.
+  coordinator()->Show(loading_content_entry2()->key().id());
+  EXPECT_TRUE(coordinator()->IsSidePanelShowing());
+  EXPECT_TRUE(coordinator()->IsSidePanelLoading());
+
+  SidePanelUtil::GetSidePanelContentProxy(
+      loading_content_entry2()->CachedView().get())
+      ->SetAvailable(true);
+  EXPECT_FALSE(coordinator()->IsSidePanelLoading());
+  EXPECT_TRUE(
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry2()->key()));
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,

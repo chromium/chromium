@@ -119,11 +119,9 @@ void ShowActorTaskSidePanel(const ActiveTaskTab& active_task_tab,
     return;
   }
   if (open_mode == SidePanelOpenMode::kPassive) {
-    SidePanelRegistry* tab_registry =
-        SidePanelRegistry::From(&*active_task_tab.tab);
     if (!active_task_tab.tab->IsActivated() ||
         side_panel_ui->IsSidePanelShowing() ||
-        (tab_registry && tab_registry->GetActiveEntry().has_value())) {
+        side_panel_ui->IsSidePanelLoading()) {
       return;
     }
   }

@@ -64,6 +64,7 @@ class MockSidePanelUI : public SidePanelUI {
   MOCK_METHOD(void, ResetContentsWidthOverride, (), (override));
   MOCK_METHOD(bool, CanShow, (), (const, override));
   MOCK_METHOD(bool, IsSidePanelShowing, (), (const, override));
+  MOCK_METHOD(bool, IsSidePanelLoading, (), (const, override));
   MOCK_METHOD(bool,
               IsSidePanelEntryShowing,
               (const SidePanelEntryKey& entry_key),
