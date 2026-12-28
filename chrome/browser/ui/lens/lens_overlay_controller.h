@@ -250,6 +250,10 @@ class LensOverlayController : public OverlayBaseController,
   // is just not displayed.
   bool ShouldHideNonBlockingPrivacyNotice() const;
 
+  // Returns true if the "Ask about this page" button should be shown in the
+  // overlay in place of the contextual searchbox.
+  bool ShouldShowAskAboutThisPageButton() const;
+
   // Gets string for invocation source enum, used for logging metrics.
   std::string GetInvocationSourceString();
 
@@ -626,6 +630,7 @@ class LensOverlayController : public OverlayBaseController,
   // lens::mojom::LensPageHandler overrides.
   void ActivityRequestedByOverlay(
       ui::mojom::ClickModifiersPtr click_modifiers) override;
+  void AskAboutThisPageRequestedByOverlay() override;
   void AddBackgroundBlur() override;
   void SetLiveBlur(bool enabled) override;
   void ClosePreselectionBubble() override;

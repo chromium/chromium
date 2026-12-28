@@ -140,6 +140,41 @@
   pointer-events: all;
 }
 
+#askAboutThisPageButton {
+  --cr-button-background-color: rgba(var(--color-scrim-rgb), 0.6);
+  --cr-button-border: none;
+  --cr-button-height: 36px;
+  --cr-button-ripple-color: rgba(255, 255, 255, 0.16);
+  --cr-button-text-color: var(--color-overlay-button-label);
+  --cr-hover-background-color: rgba(255, 255, 255, 0.1);
+  font-size: 13px;
+  padding-block: 6px;
+  white-space: nowrap;
+}
+
+#askAboutThisPageButton:focus-visible {
+  outline: 2px solid var(--cr-focus-outline-color);
+  outline-offset: 2px;
+}
+
+:host(:not([show-ask-about-this-page-button])) #askAboutThisPageButton,
+:host([is-lens-overlay-contextual-searchbox-visible]) #askAboutThisPageButton,
+:host([side-panel-opened]) #askAboutThisPageButton {
+  display: none;
+}
+
+#askAboutThisPageIcon {
+  background-color: var(--color-overlay-icon);
+  display: block;
+  flex-shrink: 0;
+  height: 24px;
+  mask-image: url('//resources/cr_components/searchbox/icons/search_spark.svg');
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: 100%;
+  width: 24px;
+}
+
 #closeButton {
   --cr-icon-image: url('icon_clear.svg');
 }
@@ -209,11 +244,8 @@
 }
 
 #moreOptions {
-  width: 156px;
-}
-
-#moreOptionsButton {
-  margin-inline-start: 120px;
+  display: flex;
+  position: relative;
 }
 
 #moreOptionsMenu {
@@ -222,9 +254,13 @@
   /* Needed to prevent mouse flicker on option hover. */
   cursor: default;
   display: none;
+  inset-inline-end: 0;
   margin-top: 8px;
   padding: 8px 0;
   pointer-events: all;
+  position: absolute;
+  top: 100%;
+  width: 156px;
 }
 
 :host([more-options-menu-visible]) #moreOptionsMenu {
@@ -335,6 +371,14 @@ initial-gradient {
 :host(:not([side-panel-opened]):not([is-lens-overlay-contextual-searchbox-visible]))
   #privacyNotice {
   inset-block-start: 34px;
+  inset-inline-end: 124px;
+}
+
+:host([show-ask-about-this-page-button]:not([side-panel-opened]):not(
+    [is-lens-overlay-contextual-searchbox-visible])) #privacyNotice {
+  /* Match the privacy notice's 18px vertical gap and inline-end alignment
+   * relative to the contextual searchbox (34px top + 36px button + 18px). */
+  inset-block-start: 88px;
   inset-inline-end: 124px;
 }
 
@@ -507,7 +551,8 @@ cr-searchbox-ghost-loader {
 
 /* Set styles for high contrast mode in Windows. */
 @media (forced-colors: active) {
-  .menu-item-icon {
+  .menu-item-icon,
+  #askAboutThisPageIcon {
     /* Set the icon color to hcm (high contrast mode) value. */
     background-color: ButtonText;
   }

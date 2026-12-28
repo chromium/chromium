@@ -433,7 +433,8 @@ bool ContextualTasksOnboardingTooltipController::IsAskGoogleEntryPointEligible()
                            DESKTOP_CHROME_COBROWSE_OMNIBOX_POPUP_BUTTON);
 
   const bool is_updated_entry_point =
-      AreContextualTasksUpdatedEntryPointsEnabled(profile_) &&
+      (AreContextualTasksUpdatedEntryPointsEnabled(profile_) ||
+       IsLensOverlaySideDoorEnabled(profile_)) &&
       (entry_point_ == omnibox::ChromeAimEntryPoint::
                            DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE ||
        entry_point_ ==

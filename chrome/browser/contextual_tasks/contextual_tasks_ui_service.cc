@@ -325,6 +325,7 @@ bool ShouldResetZeroStateForAskGoogleEntryPoint(
   const bool is_updated_entry_point =
       (contextual_tasks::AreContextualTasksUpdatedEntryPointsEnabled(
            service->profile()) ||
+       contextual_tasks::IsLensOverlaySideDoorEnabled(service->profile()) ||
        contextual_tasks::IsContextualTasksEntryPointsEnabled()) &&
       (entry_point == omnibox::ChromeAimEntryPoint::
                           DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE ||

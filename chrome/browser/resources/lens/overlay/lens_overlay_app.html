@@ -73,6 +73,11 @@
     </cr-searchbox-ghost-loader>
   </div>
   <div id="optionsButtonContainer" class="button-container">
+    <cr-button id="askAboutThisPageButton" class="options-button"
+        @click="${this.onAskAboutThisPageClick}">
+      <span id="askAboutThisPageIcon" slot="prefix-icon"></span>
+      $i18n{askAboutThisPageButtonLabel}
+    </cr-button>
     <div id="moreOptions" @focusout="${this.onMoreOptionsFocusout}">
       <cr-icon-button iron-icon="cr:more-vert" id="moreOptionsButton"
           class="options-button" @click="${this.onMoreOptionsButtonClick}"

@@ -35,6 +35,7 @@
 #include "components/contextual_tasks/public/contextual_task_context.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
+#include "components/lens/lens_features.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/common/composebox_features.h"
 #include "components/strings/grit/components_strings.h"
@@ -1147,6 +1148,44 @@ TEST_F(ContextualTasksUtilsTest,
       static_cast<int>(
           contextual_search::SearchContentSharingSettingsValue::kDisabled));
   EXPECT_FALSE(AreContextualTasksUpdatedEntryPointsEnabled(profile_.get()));
+}
+
+TEST_F(ContextualTasksUtilsTest,
+       IsLensOverlaySideDoorEnabled_IndependentAndChecksEligibility) {
+  testing::NiceMock<MockContextualTasksEligibilityManager>
+      mock_eligibility_manager;
+  testing::NiceMock<MockAimEligibilityService>* mock_aim_service = nullptr;
+  SetUpServices(profile_.get(), &mock_eligibility_manager, &mock_aim_service);
+  ASSERT_TRUE(mock_aim_service);
+
+  ON_CALL(mock_eligibility_manager, IsSidePanelAvailable())
+      .WillByDefault(testing::Return(true));
+  ON_CALL(*mock_aim_service, IsAimEligible())
+      .WillByDefault(testing::Return(true));
+  ON_CALL(*mock_aim_service, IsFuseboxEligible())
+      .WillByDefault(testing::Return(true));
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/{kContextualTasksUpdatedEntryPoints},
+        /*disabled_features=*/{lens::features::kLensOverlaySideDoor});
+    EXPECT_TRUE(AreContextualTasksUpdatedEntryPointsEnabled(profile_.get()));
+    EXPECT_FALSE(IsLensOverlaySideDoorEnabled(profile_.get()));
+  }
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/{lens::features::kLensOverlaySideDoor},
+        /*disabled_features=*/{kContextualTasksUpdatedEntryPoints});
+    EXPECT_FALSE(AreContextualTasksUpdatedEntryPointsEnabled(profile_.get()));
+    EXPECT_TRUE(IsLensOverlaySideDoorEnabled(profile_.get()));
+
+    ON_CALL(mock_eligibility_manager, IsSidePanelAvailable())
+        .WillByDefault(testing::Return(false));
+    EXPECT_FALSE(IsLensOverlaySideDoorEnabled(profile_.get()));
+  }
 }
 
 TEST_F(ContextualTasksUtilsTest,

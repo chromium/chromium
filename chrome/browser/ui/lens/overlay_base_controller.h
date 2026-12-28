@@ -272,6 +272,7 @@ class OverlayBaseController
     ui::ColorId bubble_background_color = ui::kUiColorsLast;
     raw_ptr<const gfx::VectorIcon> icon = nullptr;
     std::optional<CancelButtonConfig> cancel_button_config;
+    bool show_more_info_button = false;
   };
 
  protected:

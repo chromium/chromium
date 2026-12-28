@@ -12,6 +12,7 @@ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '//resources/cr_elements/cr_toast/cr_toast.js';
 import '//resources/cr_elements/icons.html.js';
 
+import type {CrButtonElement} from '//resources/cr_elements/cr_button/cr_button.js';
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
@@ -42,6 +43,7 @@ export let INVOCATION_SOURCE: string = 'Unknown';
 
 export interface LensOverlayAppElement {
   $: {
+    askAboutThisPageButton: CrButtonElement,
     backgroundScrim: HTMLElement,
     closeButton: CrIconButtonElement,
     cursorTooltip: CursorTooltipElement,
@@ -148,6 +150,10 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
       },
       isPrivacyNoticeVisible: {type: Boolean},
       hasPermissionsForSession: {type: Boolean},
+      showAskAboutThisPageButton: {
+        type: Boolean,
+        reflect: true,
+      },
     };
   }
 
@@ -176,6 +182,9 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
   // Whether to show the privacy notice.
   protected accessor isPrivacyNoticeVisible: boolean =
       loadTimeData.getBoolean('enablePrivacyNotice');
+  // Whether the "Ask about this page" button should be shown.
+  protected accessor showAskAboutThisPageButton: boolean =
+      loadTimeData.getBoolean('showAskAboutThisPageButton');
   // Whether CSB motion tweaks are enabled via feature flag.
   private accessor enableCsbMotionTweaks: boolean =
       loadTimeData.getBoolean('enableCsbMotionTweaks');
@@ -513,6 +522,12 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
   protected onEscapeSearchbox(
       e: CustomEvent<{event: {preventDefault(): void}, emptyInput: boolean}>) {
     handleEscapeSearchbox(this, this.$.searchbox, e);
+  }
+
+  protected onAskAboutThisPageClick() {
+    recordLensOverlayInteraction(
+        INVOCATION_SOURCE, UserAction.kAskAboutThisPage);
+    this.browserProxy.handler.askAboutThisPageRequestedByOverlay();
   }
 
   protected onBackgroundScrimClick() {

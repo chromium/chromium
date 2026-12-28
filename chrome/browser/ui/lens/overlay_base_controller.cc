@@ -1026,7 +1026,7 @@ void OverlayBaseController::ShowPreselectionBubble() {
             tab_->GetHandle(), preselection_widget_anchor_,
             net::NetworkChangeNotifier::IsOffline(),
             config.bubble_background_color, config.icon,
-            config.cancel_button_config,
+            config.cancel_button_config, config.show_more_info_button,
             /*exit_clicked_callback=*/
             base::BindRepeating(&OverlayBaseController::RequestSyncClose,
                                 weak_factory_.GetWeakPtr(),

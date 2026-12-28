@@ -14848,6 +14848,7 @@ from previous Chrome versions.
       label="ExperimentalAccessibilitySelectToSpeakVoiceSwitching:enabled"/>
   <int value="-96752091"
       label="InitializePoliciesForSignedInUserInNewEntryPoints:disabled"/>
+  <int value="-96510021" label="LensOverlaySideDoor:disabled"/>
   <int value="-95704655" label="CctTabResumption:disabled"/>
   <int value="-95160434" label="AdvancedPeripheralsSupport:disabled"/>
   <int value="-95018838" label="BuiltInHlsPlayer:enabled"/>
@@ -21687,6 +21688,7 @@ from previous Chrome versions.
   <int value="1894208770" label="WebAppMigratePreinstalledChat:enabled"/>
   <int value="1894900449" label="MemorySavingsReportingImprovements:enabled"/>
   <int value="1895993853" label="NtpRealboxRoundedCorners:enabled"/>
+  <int value="1896096606" label="LensOverlaySideDoor:enabled"/>
   <int value="1896456311" label="enable-password-save-in-page-navigation"/>
   <int value="1896527497" label="ImmersiveUiMode:enabled"/>
   <int value="1897898952" label="ScheduleWindowCleaning:disabled"/>

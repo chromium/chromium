@@ -33,6 +33,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service_delegate.h"
+#include "chrome/browser/lens/core/mojom/lens.mojom.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -44,6 +45,7 @@
 #include "chrome/browser/ui/lens/lens_overlay_query_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_side_panel_coordinator.h"
 #include "chrome/browser/ui/lens/lens_overlay_wait_for_paint_utils.h"
+#include "chrome/browser/ui/lens/lens_preselection_bubble.h"
 #include "chrome/browser/ui/lens/lens_search_contextualization_controller.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/lens/lens_search_feature_flag_utils.h"
@@ -103,6 +105,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect_f.h"
+#include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/view_utils.h"
 
@@ -1915,6 +1918,350 @@ IN_PROC_BROWSER_TEST_F(LensSearchControllerUpdatedEntryPointsTest,
   EXPECT_EQ(ui_service->GetInitialEntryPointForTask(task->GetTaskId()),
             omnibox::ChromeAimEntryPoint::
                 DESKTOP_CHROME_CHROMNIENT_HOMEWORK_ACTION_CHIP);
+}
+
+class LensSearchControllerSideDoorTest
+    : public LensSearchControllerStartZeroStateSessionTest {
+ public:
+  LensSearchControllerSideDoorTest() {
+    feature_list_.InitWithFeatures(
+        /*enabled_features=*/{lens::features::kLensOverlaySideDoor},
+        /*disabled_features=*/{
+            contextual_tasks::kContextualTasksUpdatedEntryPoints});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(LensSearchControllerSideDoorTest,
+                       OverlayShowsAskAboutThisPageButtonAndHidesCsb) {
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      lens::prefs::kLensSharingPageScreenshotEnabled, true);
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      lens::prefs::kLensSharingPageContentEnabled, true);
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      contextual_search::kSearchContentSharingSettings,
+      static_cast<int>(
+          contextual_search::SearchContentSharingSettingsValue::kEnabled));
+  search_test_utils::WaitForTemplateURLServiceToLoad(
+      TemplateURLServiceFactory::GetForProfile(browser()->GetProfile()));
+  WaitForPaint();
+
+  auto* search_controller = GetLensSearchController();
+  ASSERT_TRUE(search_controller);
+  auto* overlay_controller = search_controller->lens_overlay_controller();
+  ASSERT_TRUE(overlay_controller);
+
+  // With ContextualTasksUpdatedEntryPoints disabled, ExecLensOverlay passes
+  // should_show_csb=true; LensOverlaySideDoor should still hide the CSB and
+  // show the button.
+  chrome::ExecLensOverlay(browser());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return overlay_controller->state() ==
+           LensOverlayController::State::kOverlay;
+  }));
+
+  EXPECT_TRUE(search_controller->should_show_csb());
+  EXPECT_TRUE(overlay_controller->ShouldShowAskAboutThisPageButton());
+
+  auto* web_contents =
+      overlay_controller->GetOverlayWebViewForTesting()->GetWebContents();
+  content::WaitForLoadStop(web_contents);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(
+               web_contents,
+               "!!document.querySelector('lens-overlay-app')"
+               "?.shadowRoot?.querySelector('#askAboutThisPageButton')"
+               "?.getBoundingClientRect().width")
+        .ExtractBool();
+  }));
+  EXPECT_EQ(
+      "Ask about this page",
+      content::EvalJs(web_contents,
+                      "document.querySelector('lens-overlay-app')"
+                      ".shadowRoot.querySelector('#askAboutThisPageButton')"
+                      ".textContent.trim()"));
+  const content::EvalJsResult rects_result = content::EvalJs(
+      web_contents,
+      "(() => {"
+      "  const app = document.querySelector('lens-overlay-app');"
+      "  const askBtn = app.shadowRoot"
+      "      .querySelector('#askAboutThisPageButton');"
+      "  const searchbox = app.shadowRoot.querySelector('#searchboxContainer');"
+      "  const moreOptions = app.shadowRoot.querySelector('#moreOptions');"
+      "  const moreBtn = app.shadowRoot.querySelector('#moreOptionsButton');"
+      "  const closeBtn = app.shadowRoot.querySelector('#closeButton');"
+      "  const askRect = askBtn.getBoundingClientRect();"
+      "  const moreRect = moreBtn.getBoundingClientRect();"
+      "  const closeRect = closeBtn.getBoundingClientRect();"
+      "  return {"
+      "    csbEnabled: app.isLensOverlayContextualSearchboxEnabled,"
+      "    csbHidden: getComputedStyle(searchbox).display === 'none',"
+      "    askWidth: askBtn.offsetWidth, askHeight: askBtn.offsetHeight,"
+      "    askRight: askRect.right, moreLeft: moreRect.left,"
+      "    moreRight: moreRect.right, closeLeft: closeRect.left,"
+      "    closeWidth: closeBtn.offsetWidth,"
+      "    closeHeight: closeBtn.offsetHeight,"
+      "    moreOptionsVisible: getComputedStyle(moreOptions).display !== "
+      "'none',"
+      "  };"
+      "})()");
+  const base::DictValue& rects = rects_result.ExtractDict();
+  EXPECT_FALSE(*rects.FindBool("csbEnabled"));
+  EXPECT_TRUE(*rects.FindBool("csbHidden"));
+  EXPECT_GT(*rects.FindDouble("askWidth"), *rects.FindDouble("closeWidth"));
+  EXPECT_EQ(*rects.FindDouble("askHeight"), *rects.FindDouble("closeHeight"));
+  EXPECT_LT(*rects.FindDouble("askRight"), *rects.FindDouble("moreLeft"));
+  EXPECT_LT(*rects.FindDouble("moreRight"), *rects.FindDouble("closeLeft"));
+  EXPECT_TRUE(*rects.FindBool("moreOptionsVisible"));
+
+  // The "More options" button should be hidden in the preselection bubble since
+  // it is displayed in the overlay instead.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    auto* preselection_widget =
+        overlay_controller->get_preselection_widget_for_testing();
+    return preselection_widget && preselection_widget->IsVisible();
+  }));
+  auto* preselection_bubble = static_cast<lens::LensPreselectionBubble*>(
+      overlay_controller->get_preselection_widget_for_testing()
+          ->widget_delegate());
+  ASSERT_TRUE(preselection_bubble);
+  EXPECT_EQ(preselection_bubble->more_info_button_for_testing(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    LensSearchControllerSideDoorTest,
+    OverlayAskAboutThisPageButtonClosesOverlayAndOpensSidePanel) {
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      lens::prefs::kLensSharingPageScreenshotEnabled, true);
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      lens::prefs::kLensSharingPageContentEnabled, true);
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      contextual_search::kSearchContentSharingSettings,
+      static_cast<int>(
+          contextual_search::SearchContentSharingSettingsValue::kEnabled));
+  search_test_utils::WaitForTemplateURLServiceToLoad(
+      TemplateURLServiceFactory::GetForProfile(browser()->GetProfile()));
+  WaitForPaint();
+
+  auto* search_controller = GetLensSearchController();
+  ASSERT_TRUE(search_controller);
+  auto* overlay_controller = search_controller->lens_overlay_controller();
+  ASSERT_TRUE(overlay_controller);
+
+  chrome::ExecLensOverlay(browser());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return overlay_controller->state() ==
+           LensOverlayController::State::kOverlay;
+  }));
+
+  auto* web_contents =
+      overlay_controller->GetOverlayWebViewForTesting()->GetWebContents();
+  content::WaitForLoadStop(web_contents);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(
+               web_contents,
+               "!!document.querySelector('lens-overlay-app')"
+               "?.shadowRoot?.querySelector('#askAboutThisPageButton')"
+               "?.getBoundingClientRect().width")
+        .ExtractBool();
+  }));
+
+  base::HistogramTester histogram_tester;
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  content::ExecuteScriptAsync(
+      web_contents,
+      "document.querySelector('lens-overlay-app')"
+      ".shadowRoot.querySelector('#askAboutThisPageButton').click();");
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return IsContextualTasksSidePanelOpen(); }));
+  EXPECT_TRUE(search_controller->IsOff());
+  EXPECT_EQ(overlay_controller->state(), LensOverlayController::State::kOff);
+
+  auto* panel_controller =
+      contextual_tasks::ContextualTasksPanelController::From(browser());
+  ASSERT_TRUE(panel_controller);
+  auto* session_handle =
+      panel_controller->GetContextualSearchSessionHandleForPanel();
+  ASSERT_TRUE(session_handle);
+  EXPECT_EQ(session_handle->invocation_source(),
+            lens::LensOverlayInvocationSource::kAppMenuAskGoogle);
+
+  auto* ui_service =
+      contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
+          browser()->GetProfile());
+  ASSERT_TRUE(ui_service);
+  std::optional<contextual_tasks::ContextualTask> task =
+      panel_controller->GetCurrentTask();
+  ASSERT_TRUE(task.has_value());
+  EXPECT_EQ(ui_service->GetInitialEntryPointForTask(task->GetTaskId()),
+            omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_APP_MENU_ASK_GOOGLE);
+
+  histogram_tester.ExpectUniqueSample(
+      "Lens.Overlay.Dismissed",
+      lens::LensOverlayDismissalSource::kOverlayAskAboutThisPageButton, 1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.AskGoogle.Invoked", 0);
+  const auto ukm_entries = ukm_recorder.GetEntriesByName(
+      ukm::builders::Lens_Overlay_Overlay_UserAction::kEntryName);
+  ASSERT_EQ(ukm_entries.size(), 1u);
+  ukm_recorder.ExpectEntryMetric(
+      ukm_entries[0],
+      ukm::builders::Lens_Overlay_Overlay_UserAction::kUserActionName,
+      static_cast<int64_t>(lens::mojom::UserAction::kAskAboutThisPage));
+
+  // Verify reopening Lens Overlay from the side panel composebox works cleanly.
+  search_controller->OpenLensOverlay(
+      lens::LensOverlayInvocationSource::kContextualTasksComposebox);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return overlay_controller->state() ==
+           LensOverlayController::State::kOverlay;
+  }));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    LensSearchControllerSideDoorTest,
+    OverlayAskAboutThisPageButtonFromContextMenuMapsEntryPoint) {
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      lens::prefs::kLensSharingPageScreenshotEnabled, true);
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      lens::prefs::kLensSharingPageContentEnabled, true);
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      contextual_search::kSearchContentSharingSettings,
+      static_cast<int>(
+          contextual_search::SearchContentSharingSettingsValue::kEnabled));
+  search_test_utils::WaitForTemplateURLServiceToLoad(
+      TemplateURLServiceFactory::GetForProfile(browser()->GetProfile()));
+  WaitForPaint();
+
+  auto* search_controller = GetLensSearchController();
+  ASSERT_TRUE(search_controller);
+  auto* overlay_controller = search_controller->lens_overlay_controller();
+  ASSERT_TRUE(overlay_controller);
+
+  search_controller->OpenLensOverlay(
+      lens::LensOverlayInvocationSource::kContentAreaContextMenuPage);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return overlay_controller->state() ==
+           LensOverlayController::State::kOverlay;
+  }));
+
+  auto* web_contents =
+      overlay_controller->GetOverlayWebViewForTesting()->GetWebContents();
+  content::WaitForLoadStop(web_contents);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(
+               web_contents,
+               "!!document.querySelector('lens-overlay-app')"
+               "?.shadowRoot?.querySelector('#askAboutThisPageButton')"
+               "?.getBoundingClientRect().width")
+        .ExtractBool();
+  }));
+
+  content::ExecuteScriptAsync(
+      web_contents,
+      "document.querySelector('lens-overlay-app')"
+      ".shadowRoot.querySelector('#askAboutThisPageButton').click();");
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return IsContextualTasksSidePanelOpen(); }));
+  EXPECT_TRUE(search_controller->IsOff());
+
+  auto* panel_controller =
+      contextual_tasks::ContextualTasksPanelController::From(browser());
+  ASSERT_TRUE(panel_controller);
+  auto* session_handle =
+      panel_controller->GetContextualSearchSessionHandleForPanel();
+  ASSERT_TRUE(session_handle);
+  EXPECT_EQ(
+      session_handle->invocation_source(),
+      lens::LensOverlayInvocationSource::kContentAreaContextMenuPageAskGoogle);
+
+  auto* ui_service =
+      contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
+          browser()->GetProfile());
+  ASSERT_TRUE(ui_service);
+  std::optional<contextual_tasks::ContextualTask> task =
+      panel_controller->GetCurrentTask();
+  ASSERT_TRUE(task.has_value());
+  EXPECT_EQ(ui_service->GetInitialEntryPointForTask(task->GetTaskId()),
+            omnibox::ChromeAimEntryPoint::
+                DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+}
+
+IN_PROC_BROWSER_TEST_F(LensSearchControllerSideDoorTest,
+                       DoesNotShowOrHideCsbForOtherInvocationSources) {
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      lens::prefs::kLensSharingPageScreenshotEnabled, true);
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      lens::prefs::kLensSharingPageContentEnabled, true);
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      contextual_search::kSearchContentSharingSettings,
+      static_cast<int>(
+          contextual_search::SearchContentSharingSettingsValue::kEnabled));
+  search_test_utils::WaitForTemplateURLServiceToLoad(
+      TemplateURLServiceFactory::GetForProfile(browser()->GetProfile()));
+  WaitForPaint();
+
+  auto* search_controller = GetLensSearchController();
+  ASSERT_TRUE(search_controller);
+  auto* overlay_controller = search_controller->lens_overlay_controller();
+  ASSERT_TRUE(overlay_controller);
+
+  search_controller->OpenLensOverlay(
+      lens::LensOverlayInvocationSource::kOmnibox);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return overlay_controller->state() ==
+           LensOverlayController::State::kOverlay;
+  }));
+
+  EXPECT_FALSE(overlay_controller->ShouldShowAskAboutThisPageButton());
+  auto* web_contents =
+      overlay_controller->GetOverlayWebViewForTesting()->GetWebContents();
+  content::WaitForLoadStop(web_contents);
+  EXPECT_EQ(true, content::EvalJs(web_contents,
+                                  "document.querySelector('lens-overlay-app')."
+                                  "isLensOverlayContextualSearchboxEnabled"));
+}
+
+IN_PROC_BROWSER_TEST_F(LensSearchControllerUpdatedEntryPointsTest,
+                       OverlayHidesAskAboutThisPageButtonWhenSideDoorDisabled) {
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      lens::prefs::kLensSharingPageScreenshotEnabled, true);
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      lens::prefs::kLensSharingPageContentEnabled, true);
+  search_test_utils::WaitForTemplateURLServiceToLoad(
+      TemplateURLServiceFactory::GetForProfile(browser()->GetProfile()));
+  WaitForPaint();
+
+  auto* search_controller = GetLensSearchController();
+  ASSERT_TRUE(search_controller);
+  auto* overlay_controller = search_controller->lens_overlay_controller();
+  ASSERT_TRUE(overlay_controller);
+
+  chrome::ExecLensOverlay(browser());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return overlay_controller->state() ==
+           LensOverlayController::State::kOverlay;
+  }));
+
+  EXPECT_FALSE(overlay_controller->ShouldShowAskAboutThisPageButton());
+
+  auto* web_contents =
+      overlay_controller->GetOverlayWebViewForTesting()->GetWebContents();
+  content::WaitForLoadStop(web_contents);
+  EXPECT_EQ(
+      true,
+      content::EvalJs(
+          web_contents,
+          "(() => {"
+          "  const app = document.querySelector('lens-overlay-app');"
+          "  if (!app) return false;"
+          "  const askBtn = "
+          "app.shadowRoot.querySelector('#askAboutThisPageButton');"
+          "  return !!askBtn && getComputedStyle(askBtn).display === 'none';"
+          "})()"));
 }
 
 class LensSearchControllerRearchitectureZeroStateUploadTest

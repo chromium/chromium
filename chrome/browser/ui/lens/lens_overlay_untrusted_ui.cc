@@ -59,6 +59,8 @@ LensOverlayUntrustedUI::LensOverlayUntrustedUI(content::WebUI* web_ui)
           web_ui->GetWebContents()->GetBrowserContext(),
           chrome::kChromeUILensOverlayUntrustedURL);
   static constexpr webui::LocalizedString kLocalizedStrings[] = {
+      {"askAboutThisPageButtonLabel",
+       IDS_LENS_OVERLAY_ASK_ABOUT_THIS_PAGE_BUTTON_LABEL},
       {"backButton", IDS_ACCNAME_BACK},
       {"close", IDS_CLOSE},
       {"closeButtonAriaLabel",
@@ -185,11 +187,13 @@ LensOverlayUntrustedUI::LensOverlayUntrustedUI(content::WebUI* web_ui)
       "darkMode",
       lens::LensOverlayShouldUseDarkMode(
           ThemeServiceFactory::GetForProfile(Profile::FromWebUI(web_ui))));
+  LensOverlayController& controller = GetLensOverlayController();
   html_source->AddBoolean(
       "enableOverlayContextualSearchbox",
       lens::IsLensOverlayContextualSearchboxEnabled(
           Profile::FromWebUI(web_ui)) &&
-          !lens::features::IsLensOverlayHideContextualSearchboxEnabled());
+          !lens::features::IsLensOverlayHideContextualSearchboxEnabled() &&
+          !controller.ShouldShowAskAboutThisPageButton());
   html_source->AddBoolean(
       "enableGhostLoader",
       lens::features::EnableContextualSearchboxGhostLoader());
@@ -232,7 +236,6 @@ LensOverlayUntrustedUI::LensOverlayUntrustedUI(content::WebUI* web_ui)
   html_source->AddBoolean("enableMultiRegionSelection", false);
   html_source->AddBoolean("lineSelection", false);
 
-  LensOverlayController& controller = GetLensOverlayController();
   html_source->AddDouble("invocationTime",
                          controller.GetInvocationTimeSinceEpoch());
   html_source->AddString("invocationSource",
@@ -241,6 +244,8 @@ LensOverlayUntrustedUI::LensOverlayUntrustedUI(content::WebUI* web_ui)
                           controller.IsResultsSidePanelShowingOrWillOpen());
   html_source->AddBoolean("isCoBrowsePanelWithLensOverlayEnabled",
                           controller.CoBrowsePanelWithLensOverlayEnabled());
+  html_source->AddBoolean("showAskAboutThisPageButton",
+                          controller.ShouldShowAskAboutThisPageButton());
 
   // Allow FrameSrc from all Google subdomains as redirects can occur.
   GURL results_side_panel_url =

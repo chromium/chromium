@@ -110,6 +110,7 @@
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/lens_server_proto/lens_overlay_selection_type.pb.h"
 #include "third_party/lens_server_proto/lens_overlay_service_deps.pb.h"
+#include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -1048,7 +1049,8 @@ void LensOverlayController::InitializeOverlayUI(
   bool is_side_panel_open = IsResultsSidePanelShowingOrWillOpen();
   const bool should_show_csb =
       !is_side_panel_open && lens_search_controller_->should_show_csb() &&
-      !lens::features::IsLensOverlayHideContextualSearchboxEnabled();
+      !lens::features::IsLensOverlayHideContextualSearchboxEnabled() &&
+      !ShouldShowAskAboutThisPageButton();
   if (should_show_csb) {
     lens_session_metrics_logger->OnContextualSearchboxShown();
   }
@@ -1155,6 +1157,16 @@ bool LensOverlayController::ShouldHideNonBlockingPrivacyNotice() const {
          invocation_source_ ==
              lens::LensOverlayInvocationSource::kContextualTasksComposebox ||
          CoBrowsePanelWithLensOverlayEnabled();
+}
+
+bool LensOverlayController::ShouldShowAskAboutThisPageButton() const {
+  Profile* const profile =
+      Profile::FromBrowserContext(tab_->GetContents()->GetBrowserContext());
+  return contextual_tasks::IsLensOverlaySideDoorEnabled(profile) &&
+         (invocation_source_ ==
+              lens::LensOverlayInvocationSource::kContentAreaContextMenuPage ||
+          invocation_source_ == lens::LensOverlayInvocationSource::kAppMenu ||
+          invocation_source_ == lens::LensOverlayInvocationSource::kToolbar);
 }
 
 bool LensOverlayController::ShouldShowPreselectionBubble() {
@@ -1318,16 +1330,22 @@ void LensOverlayController::NotifyTabWillEnterBackground() {
 
 OverlayBaseController::PreselectionUIConfig
 LensOverlayController::GetPreselectionBubbleConfig() {
+  Profile* const profile =
+      Profile::FromBrowserContext(tab_->GetContents()->GetBrowserContext());
   return {
       .message_string_id = IDS_LENS_OVERLAY_INITIAL_TOAST_MESSAGE_SIMPLIFIED,
       .bubble_background_color = kColorLensOverlayToastBackground,
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-      .icon = &vector_icons::kGoogleLensMonochromeLogoIcon
+      .icon = &vector_icons::kGoogleLensMonochromeLogoIcon,
 #else
       .icon = &(features::IsRoundedIconsEnabled()
                     ? vector_icons::kSearchIcon
-                    : vector_icons::kSearchChromeRefreshOldIcon)
+                    : vector_icons::kSearchChromeRefreshOldIcon),
 #endif
+      .show_more_info_button =
+          lens::IsLensOverlayContextualSearchboxEnabled(profile) &&
+          !lens::features::IsLensOverlayHideContextualSearchboxEnabled() &&
+          !ShouldShowAskAboutThisPageButton(),
   };
 }
 
@@ -1351,6 +1369,40 @@ void LensOverlayController::ActivityRequestedByOverlay(
           click_modifiers->ctrl_key, click_modifiers->meta_key,
           click_modifiers->shift_key,
           ui::mojom::WindowOpenDisposition::kNewForegroundTab));
+}
+
+void LensOverlayController::AskAboutThisPageRequestedByOverlay() {
+  if (!tab_->IsActivated() || state_ != State::kOverlay ||
+      !ShouldShowAskAboutThisPageButton()) {
+    return;
+  }
+
+  // TODO(b/600179716): Switch to dedicated LensOverlayInvocationSource and
+  // ChromeAimEntryPoint values once a new ChromeAimEntryPoint is added and
+  // exported from google3.
+  const bool is_context_menu =
+      invocation_source_ ==
+      lens::LensOverlayInvocationSource::kContentAreaContextMenuPage;
+  const lens::LensOverlayInvocationSource ask_google_invocation_source =
+      is_context_menu ? lens::LensOverlayInvocationSource::
+                            kContentAreaContextMenuPageAskGoogle
+                      : lens::LensOverlayInvocationSource::kAppMenuAskGoogle;
+  const omnibox::ChromeAimEntryPoint entry_point =
+      is_context_menu
+          ? omnibox::ChromeAimEntryPoint::
+                DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE
+          : omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_APP_MENU_ASK_GOOGLE;
+
+  // TODO(b/600179716): Investigate optimizing the duplicated startup efforts
+  // from closing the Lens session and reopening the side panel.
+  lens_search_controller_->CloseLensSync(
+      lens::LensOverlayDismissalSource::kOverlayAskAboutThisPageButton);
+  lens_search_controller_->StartZeroStateSessionInSidePanel(
+      entry_point, ask_google_invocation_source,
+      LensSearchController::ZeroStateSidePanelOptions{
+          .open_lens_overlay = false,
+          .upload_active_tab_context_immediately = true,
+      });
 }
 
 void LensOverlayController::AddBackgroundBlur() {

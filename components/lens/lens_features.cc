@@ -35,6 +35,8 @@ BASE_FEATURE(kLensOverlayContextualSearchbox, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kLensOverlayHideContextualSearchbox,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kLensOverlaySideDoor, base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kLensOverlaySuggestionsMigration,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -1017,6 +1019,10 @@ bool IsLensOverlayForceEmptyCsbQueryEnabled() {
 
 bool IsLensOverlayHideContextualSearchboxEnabled() {
   return base::FeatureList::IsEnabled(kLensOverlayHideContextualSearchbox);
+}
+
+bool IsLensOverlaySideDoorEnabled() {
+  return base::FeatureList::IsEnabled(kLensOverlaySideDoor);
 }
 
 bool IsLensVideoCitationsEnabled() {

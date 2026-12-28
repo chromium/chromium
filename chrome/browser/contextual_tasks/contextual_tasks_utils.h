@@ -112,6 +112,12 @@ bool IsTabSharingEligible(Profile* profile);
 // panel is available, and whether tab context can be shared.
 bool AreContextualTasksUpdatedEntryPointsEnabled(Profile* profile);
 
+// Returns true if the Lens Overlay "Ask about this page" button to open the
+// contextual tasks side panel is enabled for `profile`. Checks the feature
+// flag, whether the side panel is available, and whether tab context can be
+// shared.
+bool IsLensOverlaySideDoorEnabled(Profile* profile);
+
 // Returns true if the "Ask Google..." context menu item should be shown.
 bool ShouldShowAskGoogleContextMenu(Profile* profile);
 

@@ -38,6 +38,12 @@ BASE_DECLARE_FEATURE(kLensOverlayContextualSearchbox);
 COMPONENT_EXPORT(LENS_FEATURES)
 BASE_DECLARE_FEATURE(kLensOverlayHideContextualSearchbox);
 
+// Replaces the contextual searchbox in the Lens overlay with an "Ask about this
+// page" button that closes the overlay and opens the Contextual Tasks side
+// panel.
+COMPONENT_EXPORT(LENS_FEATURES)
+BASE_DECLARE_FEATURE(kLensOverlaySideDoor);
+
 // Enables the migration for Lens overlay suggestions URL params, independent
 // of the CSB feature.
 COMPONENT_EXPORT(LENS_FEATURES)
@@ -825,6 +831,11 @@ extern bool IsLensOverlayForceEmptyCsbQueryEnabled();
 // without affecting contextualization behavior.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern bool IsLensOverlayHideContextualSearchboxEnabled();
+
+// Whether to replace the contextual searchbox in the Lens overlay with an "Ask
+// about this page" button that opens the Contextual Tasks side panel.
+COMPONENT_EXPORT(LENS_FEATURES)
+extern bool IsLensOverlaySideDoorEnabled();
 
 // Whether the feature to enable the special handling for video citations is
 // enabled.

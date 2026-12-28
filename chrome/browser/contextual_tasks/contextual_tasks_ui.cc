@@ -563,7 +563,8 @@ base::DictValue ContextualTasksUI::GetContextualTasksLoadTimeData(
       base::FeatureList::IsEnabled(omnibox::kWebUIOmniboxAskGAboutThisPage));
   dict.Set(
       "contextualTasksUpdatedEntryPointsEnabled",
-      contextual_tasks::AreContextualTasksUpdatedEntryPointsEnabled(profile));
+      contextual_tasks::AreContextualTasksUpdatedEntryPointsEnabled(profile) ||
+          contextual_tasks::IsLensOverlaySideDoorEnabled(profile));
 #else
   dict.Set("webUIOmniboxAskGAboutThisPageEnabled", false);
   dict.Set("contextualTasksUpdatedEntryPointsEnabled", false);

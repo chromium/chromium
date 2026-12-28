@@ -42,6 +42,7 @@ enum UserAction {
   kSaveAsImage = 16,
   kMathSelection = 17,
   kFullScreenshotRegionSelection = 18,
+  kAskAboutThisPage = 19,
 };
 
 // LINT.ThenChange(//tools/metrics/histograms/metadata/lens/enums.xml:LensOverlayUserAction)
@@ -65,6 +66,10 @@ interface LensPageHandler {
   // When this method is called, the C++ coordinator will open the link to the
   // My Activity page in a new tab.
   ActivityRequestedByOverlay(ui.mojom.ClickModifiers click_modifiers);
+
+  // When this method is called, the C++ coordinator will close the overlay and
+  // open the Contextual Tasks side panel in zero state.
+  AskAboutThisPageRequestedByOverlay();
 
   // WebUI calls this when the user wants to dismiss the lens overlay using
   // the close button.

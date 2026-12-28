@@ -112,6 +112,11 @@ class LensOverlayTest : public LensOverlayWebUIBrowserTest {
   }
 };
 
+IN_PROC_BROWSER_TEST_F(LensOverlayTest, OverlayAskAboutThisPageButton) {
+  RunOverlayTest("lens/overlay/overlay_ask_about_this_page_button_test.js",
+                 "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(LensOverlayTest, OverlayBackgroundScrim) {
   RunOverlayTest("lens/overlay/overlay_background_scrim_test.js",
                  "mocha.run()");

@@ -12019,6 +12019,10 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kLensOverlayHideContextualSearchboxDescription,
      kOsDesktop,
      FEATURE_VALUE_TYPE(lens::features::kLensOverlayHideContextualSearchbox)},
+
+    {"lens-overlay-side-door", flag_descriptions::kLensOverlaySideDoorName,
+     flag_descriptions::kLensOverlaySideDoorDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(lens::features::kLensOverlaySideDoor)},
 #endif
 
     {"migrate-syncing-user-to-signed-in",

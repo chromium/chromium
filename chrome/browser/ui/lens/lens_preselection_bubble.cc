@@ -15,7 +15,6 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/lens/lens_help_menu_utils.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
-#include "chrome/browser/ui/lens/lens_search_feature_flag_utils.h"
 #include "chrome/grit/branded_strings.h"
 #include "components/lens/lens_features.h"
 #include "components/strings/grit/components_strings.h"
@@ -65,6 +64,7 @@ LensPreselectionBubble::LensPreselectionBubble(
     const gfx::VectorIcon* icon,
     std::optional<OverlayBaseController::CancelButtonConfig>
         cancel_button_config,
+    bool show_more_info_button,
     ExitClickedCallback exit_clicked_callback,
     base::OnceClosure on_cancel_callback)
     : BubbleDialogDelegateView(anchor_view,
@@ -75,6 +75,7 @@ LensPreselectionBubble::LensPreselectionBubble(
       bubble_background_color_(bubble_background_color),
       icon_(icon),
       cancel_button_config_(cancel_button_config),
+      show_more_info_button_(show_more_info_button),
       exit_clicked_callback_(std::move(exit_clicked_callback)) {
   CHECK(icon_);
   SetShowCloseButton(false);
@@ -124,9 +125,7 @@ void LensPreselectionBubble::Init() {
   label_->SetMultiLine(false);
   label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
   label_->SetAllowCharacterBreak(false);
-  if (lens::IsLensOverlayContextualSearchboxEnabled(
-          tab_handle_.Get()->GetBrowserWindowInterface()->GetProfile()) &&
-      !lens::features::IsLensOverlayHideContextualSearchboxEnabled()) {
+  if (show_more_info_button_ && !cancel_button_config_.has_value()) {
     auto button = views::CreateVectorImageButtonWithNativeTheme(
         base::RepeatingClosure(),
         ::features::IsRoundedIconsEnabled() ? kHelpCustomIcon
@@ -138,16 +137,14 @@ void LensPreselectionBubble::Init() {
         std::make_unique<views::CircleHighlightPathGenerator>(gfx::Insets()));
     button->SetTooltipText(
         l10n_util::GetStringUTF16(IDS_LENS_OVERLAY_MORE_OPTIONS_BUTTON_LABEL));
-    if (!cancel_button_config_.has_value()) {
-      more_info_button_ = AddChildView(std::move(button));
-      more_info_button_->SetButtonController(
-          std::make_unique<views::MenuButtonController>(
-              more_info_button_,
-              base::BindRepeating(&LensPreselectionBubble::OpenMoreInfoMenu,
-                                  base::Unretained(this)),
-              std::make_unique<views::Button::DefaultButtonControllerDelegate>(
-                  more_info_button_)));
-    }
+    more_info_button_ = AddChildView(std::move(button));
+    more_info_button_->SetButtonController(
+        std::make_unique<views::MenuButtonController>(
+            more_info_button_,
+            base::BindRepeating(&LensPreselectionBubble::OpenMoreInfoMenu,
+                                base::Unretained(this)),
+            std::make_unique<views::Button::DefaultButtonControllerDelegate>(
+                more_info_button_)));
   }
   layout->set_between_child_spacing(8);
   // Need to set this false so label color token doesn't get changed by

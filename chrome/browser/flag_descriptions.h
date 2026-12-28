@@ -3333,6 +3333,12 @@ inline constexpr char kLensOverlayOmniboxEntryPointName[] =
 inline constexpr char kLensOverlayOmniboxEntryPointDescription[] =
     "Enables icon button for Lens entrypoint in the Omnibox.";
 
+inline constexpr char kLensOverlaySideDoorName[] = "Lens overlay side door";
+inline constexpr char kLensOverlaySideDoorDescription[] =
+    "Replaces the contextual searchbox in the Lens overlay with an \"Ask about "
+    "this page\" button that closes the overlay and opens the Contextual Tasks "
+    "side panel.";
+
 inline constexpr char kLensOverlaySidePanelOpenInNewTabName[] =
     "Lens overlay side panel open in new tab";
 inline constexpr char kLensOverlaySidePanelOpenInNewTabDescription[] =

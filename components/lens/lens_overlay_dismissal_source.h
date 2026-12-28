@@ -160,7 +160,11 @@ enum class LensOverlayDismissalSource {
   // (SRP) to an AI Mode (AIM) page. Only used on Desktop.
   kContextualTasksSrpToAimTransition = 40,
 
-  kMaxValue = kContextualTasksSrpToAimTransition,
+  // The user clicked the "Ask about this page" button in the overlay. Only used
+  // on Desktop.
+  kOverlayAskAboutThisPageButton = 41,
+
+  kMaxValue = kOverlayAskAboutThisPageButton,
 
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/lens/enums.xml:LensOverlayDismissalSource)

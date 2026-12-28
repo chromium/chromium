@@ -92,6 +92,7 @@
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/prefs.h"
 #include "components/contextual_tasks/public/utils.h"
+#include "components/lens/lens_features.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "content/public/browser/child_process_host.h"
 #include "content/public/browser/frame_tree_node_id.h"
@@ -349,16 +350,27 @@ bool IsTabSharingEligible(Profile* profile) {
          aim_service->IsFuseboxEligible();
 }
 
-bool AreContextualTasksUpdatedEntryPointsEnabled(Profile* profile) {
-  if (!base::FeatureList::IsEnabled(kContextualTasksUpdatedEntryPoints)) {
-    return false;
-  }
+namespace {
+
+bool IsSidePanelEntryPointEligible(Profile* profile) {
   if (!CanShareTabContext(profile)) {
     return false;
   }
   auto* eligibility_manager =
       ContextualTasksEligibilityManager::GetForProfile(profile);
   return eligibility_manager && eligibility_manager->IsSidePanelAvailable();
+}
+
+}  // namespace
+
+bool AreContextualTasksUpdatedEntryPointsEnabled(Profile* profile) {
+  return base::FeatureList::IsEnabled(kContextualTasksUpdatedEntryPoints) &&
+         IsSidePanelEntryPointEligible(profile);
+}
+
+bool IsLensOverlaySideDoorEnabled(Profile* profile) {
+  return lens::features::IsLensOverlaySideDoorEnabled() &&
+         IsSidePanelEntryPointEligible(profile);
 }
 
 bool ShouldShowAskGoogleContextMenu(Profile* profile) {

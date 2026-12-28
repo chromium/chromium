@@ -17,6 +17,7 @@ build_webui_tests("build") {
     "overlay/cubic_bezier_test.ts",
     "overlay/find_words_in_region_test.ts",
     "overlay/object_selection_test.ts",
+    "overlay/overlay_ask_about_this_page_button_test.ts",
     "overlay/overlay_background_scrim_test.ts",
     "overlay/overlay_close_button_test.ts",
     "overlay/overlay_cursor_test.ts",

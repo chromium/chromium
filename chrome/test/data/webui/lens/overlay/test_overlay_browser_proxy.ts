@@ -22,6 +22,7 @@ export class TestLensOverlayPageHandler extends TestBrowserProxy implements
   constructor() {
     super([
       'activityRequestedByOverlay',
+      'askAboutThisPageRequestedByOverlay',
       'closeRequestedByOverlayCloseButton',
       'closeRequestedByOverlayBackgroundClick',
       'addBackgroundBlur',
@@ -49,6 +50,10 @@ export class TestLensOverlayPageHandler extends TestBrowserProxy implements
 
   activityRequestedByOverlay(clickModifiers: ClickModifiers) {
     this.methodCalled('activityRequestedByOverlay', clickModifiers);
+  }
+
+  askAboutThisPageRequestedByOverlay() {
+    this.methodCalled('askAboutThisPageRequestedByOverlay');
   }
 
   closeRequestedByOverlayCloseButton() {

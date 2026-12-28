@@ -51,6 +51,7 @@ class LensPreselectionBubble : public views::BubbleDialogDelegateView,
       const gfx::VectorIcon* icon,
       std::optional<OverlayBaseController::CancelButtonConfig>
           cancel_button_config,
+      bool show_more_info_button,
       ExitClickedCallback exit_clicked_callback,
       base::OnceClosure on_cancel_callback);
   ~LensPreselectionBubble() override;
@@ -74,6 +75,10 @@ class LensPreselectionBubble : public views::BubbleDialogDelegateView,
 
   // SimpleMenuModel::Delegate:
   void ExecuteCommand(int command_id, int event_flags) override;
+
+  views::ImageButton* more_info_button_for_testing() const {
+    return more_info_button_;
+  }
 
  protected:
   // views::BubbleDialogDelegateView:
@@ -101,6 +106,8 @@ class LensPreselectionBubble : public views::BubbleDialogDelegateView,
   // Configuration for the cancel button.
   const std::optional<OverlayBaseController::CancelButtonConfig>
       cancel_button_config_;
+  // Whether to show the more info button in the preselection bubble.
+  const bool show_more_info_button_ = false;
   // Callback for exit button which closes the lens overlay.
   ExitClickedCallback exit_clicked_callback_;
   // Model for the more info menu.
