@@ -25,10 +25,7 @@
     // Set up the callback for when the pref to show/hide the debugger changes.
     __weak MemoryDebuggerManager* weakSelf = self;
     base::RepeatingClosure callback = base::BindRepeating(^{
-      MemoryDebuggerManager* strongSelf = weakSelf;
-      if (strongSelf) {
-        [self onShowMemoryDebuggingToolsChange];
-      }
+      [weakSelf onShowMemoryDebuggingToolsChange];
     });
     _showMemoryDebugger.Init(prefs::kShowMemoryDebuggingTools, prefs, callback);
     // Invoke the pref change callback once to show the debugger on start up,

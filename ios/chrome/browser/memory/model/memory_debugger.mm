@@ -65,11 +65,15 @@ const CGFloat kPadding = 10;
   return self;
 }
 
-// NSTimers create a retain cycle so they must be invalidated before this
-// instance can be deallocated.
+- (void)dealloc {
+  [self invalidateTimers];
+}
+
 - (void)invalidateTimers {
   [_refreshTimer invalidate];
+  _refreshTimer = nil;
   [_memoryWarningTimer invalidate];
+  _memoryWarningTimer = nil;
 }
 
 #pragma mark UIView methods
@@ -466,11 +470,12 @@ const CGFloat kPadding = 10;
     return;
   }
   [_refreshTimer invalidate];
+  __weak __typeof(self) weakSelf = self;
   _refreshTimer = [NSTimer scheduledTimerWithTimeInterval:refreshTimerValue
-                                                   target:self
-                                                 selector:@selector(refresh:)
-                                                 userInfo:nil
-                                                  repeats:YES];
+                                                  repeats:YES
+                                                    block:^(NSTimer* timer) {
+                                                      [weakSelf refresh:timer];
+                                                    }];
 }
 
 #pragma mark Memory warning interval methods

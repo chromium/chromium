@@ -15,12 +15,11 @@
 // bringSubviewToFront on it's parent so it should be added as a subview of the
 // the application's window in order to stay visible all the times.
 //
-// The debugger owns some timers that must be invalidated before it can be
-// deallocated so the owner must call `invalidateTimers` before a MemoryDebugger
-// instance can be deallocated.
+// Call `invalidateTimers` to stop the debugger's timers deterministically
+// (timers are also invalidated in `-dealloc`).
 @interface MemoryDebugger : UIView <UITextFieldDelegate>
 
-// Must be called before the object can be deallocated!
+// Stops any active timers owned by the debugger.
 - (void)invalidateTimers;
 
 @end
