@@ -150,7 +150,6 @@ component("views_examples_lib") {
     "//ui/gfx/geometry",
     "//ui/lottie",
     "//ui/menus",
-    "//ui/message_center",
     "//ui/native_theme",
     "//ui/resources",
     "//ui/resources:ui_test_pak",
@@ -161,6 +160,7 @@ component("views_examples_lib") {
   public_deps = [
     "//ui/base/mojom",
     "//ui/base/mojom:ui_base_types",
+    "//ui/message_center",
   ]
 
   if (use_aura) {
@@ -501,6 +501,7 @@ test("views_examples_unittests") {
     "examples_unittest_main.cc",
     "examples_window_unittest.cc",
     "label_example_unittest.cc",
+    "notification_example_unittest.cc",
   ]
 
   deps = [
@@ -521,6 +522,7 @@ test("views_examples_unittests") {
     "//ui/gfx",
     "//ui/gl",
     "//ui/gl/init",
+    "//ui/message_center",
     "//ui/resources:ui_test_pak",
     "//ui/snapshot",
     "//ui/strings:ui_strings",

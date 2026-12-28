@@ -9,7 +9,10 @@
 #include <string>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/task/sequenced_task_runner.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkPaint.h"
@@ -22,13 +25,20 @@
 #include "ui/message_center/public/cpp/notification_types.h"
 #include "ui/message_center/public/cpp/notifier_id.h"
 #include "ui/message_center/views/notification_view.h"
+#include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
+#include "ui/views/layout/box_layout.h"
+#include "ui/views/layout/box_layout_view.h"
+#include "ui/views/layout/layout_provider.h"
 #include "ui/views/metadata/view_factory.h"
 #include "url/gurl.h"
 
 namespace {
+
+constexpr char kNotificationId[] = "id";
 
 gfx::Image CreateTestImage(const gfx::Size& size,
                            const ui::ColorProvider* provider) {
@@ -57,26 +67,76 @@ namespace views::examples {
 
 NotificationExample::NotificationExample() {
   message_center::MessageCenter::Initialize();
+  message_center_observer_.Observe(message_center::MessageCenter::Get());
 }
 
 NotificationExample::~NotificationExample() {
+  message_center_observer_.Reset();
   message_center::MessageCenter::Shutdown();
   observer_.Reset();
 }
 
 void NotificationExample::CreateExampleView(View* container) {
   Builder<View>(container)
-      .AddChild(CreateExampleLayout().CopyAddressTo(&notification_parent_))
+      .AddChild(
+          CreateExampleLayout()
+              .CopyAddressTo(&notification_parent_)
+              .AddChild(Builder<BoxLayoutView>()
+                            .CopyAddressTo(&removed_row_)
+                            .SetVisible(false)
+                            .SetBetweenChildSpacing(
+                                LayoutProvider::Get()->GetDistanceMetric(
+                                    DISTANCE_RELATED_CONTROL_HORIZONTAL))
+                            .SetCrossAxisAlignment(
+                                BoxLayout::CrossAxisAlignment::kCenter)
+                            .AddChildren(
+                                Builder<Label>().SetText(
+                                    u"The notification was closed or blocked."),
+                                Builder<MdTextButton>()
+                                    .SetText(u"Show notification")
+                                    .SetCallback(base::BindRepeating(
+                                        &NotificationExample::ShowNotification,
+                                        base::Unretained(this))))))
       .BuildChildren();
   observer_.Observe(container);
 }
 
 void NotificationExample::OnViewAddedToWidget(View* observed_view) {
-  auto* const cp = observed_view->GetColorProvider();
+  ShowNotification();
+}
+
+void NotificationExample::OnViewIsDeleting(View* observed_view) {
+  observer_.Reset();
+  // These views are descendants of the container being deleted.
+  notification_parent_ = nullptr;
+  notification_view_ = nullptr;
+  removed_row_ = nullptr;
+}
+
+void NotificationExample::OnNotificationRemoved(
+    const std::string& notification_id,
+    bool by_user) {
+  if (notification_id != kNotificationId) {
+    return;
+  }
+  // The notification view may be handling the event that removed the
+  // notification, so delete it later.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&NotificationExample::RemoveNotificationView,
+                                weak_ptr_factory_.GetWeakPtr()));
+}
+
+void NotificationExample::ShowNotification() {
+  if (notification_view_) {
+    return;
+  }
+  removed_row_->SetVisible(false);
+  auto* const cp = notification_parent_->GetColorProvider();
   message_center::RichNotificationData data;
   data.settings_button_handler = message_center::SettingsButtonHandler::INLINE;
   message_center::Notification notification(
-      message_center::NOTIFICATION_TYPE_SIMPLE, "id", u"Title", u"Message",
+      message_center::NOTIFICATION_TYPE_SIMPLE, kNotificationId, u"Title",
+      u"Message",
       ui::ImageModel::FromImage(CreateTestImage(gfx::Size(80, 80), cp)),
       std::u16string(), GURL(),
       message_center::NotifierId(
@@ -92,14 +152,17 @@ void NotificationExample::OnViewAddedToWidget(View* observed_view) {
   notification.set_buttons(buttons);
   message_center::MessageCenter::Get()->AddNotification(
       std::make_unique<message_center::Notification>(notification));
-  notification_parent_->AddChildView(
+  notification_view_ = notification_parent_->AddChildView(
       std::make_unique<message_center::NotificationView>(notification));
 }
 
-void NotificationExample::OnViewIsDeleting(View* observed_view) {
-  observer_.Reset();
-  // `notification_parent_` is a child of the container being deleted.
-  notification_parent_ = nullptr;
+void NotificationExample::RemoveNotificationView() {
+  if (!notification_view_) {
+    return;
+  }
+  notification_parent_->RemoveChildViewT(
+      notification_view_.ExtractAsDangling());
+  removed_row_->SetVisible(true);
 }
 
 }  // namespace views::examples
