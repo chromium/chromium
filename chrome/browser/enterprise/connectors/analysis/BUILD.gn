@@ -171,15 +171,11 @@ if (!is_android && enterprise_cloud_content_analysis) {
       "//chrome/browser/enterprise:impl",
       "//chrome/browser/enterprise/connectors/test:test_support",
       "//chrome/browser/enterprise/test:test_support",
+      "//chrome/browser/ui:browser_commands",
+      "//chrome/browser/ui:browser_tabstrip",
       "//components/enterprise/connectors/core:content_analysis_browser_test_base",
       "//content/test:test_support",
       "//testing/gmock",
-
-      # Inherits -Wno-sign-compare via fuzztest_public_config. See
-      # crbug.com/527094632.
-      "//chrome/browser/ui:browser_commands",
-      "//chrome/browser/ui:browser_tabstrip",
-      "//third_party/fuzztest",
 
       # For extensions::DownloadedByExtension in
       # content_analysis_info_browsertest.cc.

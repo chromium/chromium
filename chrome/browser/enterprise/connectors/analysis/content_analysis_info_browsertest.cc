@@ -548,7 +548,7 @@ IN_PROC_BROWSER_TEST_F(DownloadContentAreaUserProviderTest, FrameUrlChain) {
   // Verify that the iframe url chain contains the initiating iframe despite
   // main frame focus.
   auto frame_url_chain = provider.frame_url_chain();
-  ASSERT_EQ(1u, frame_url_chain.size());
+  ASSERT_EQ(1, frame_url_chain.size());
   EXPECT_EQ(iframe_url.spec(), frame_url_chain[0]);
 }
 
