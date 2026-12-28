@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSSOM - Stylesheets that fail to load are not origin-clean</title>
+<link rel="help" href="https://drafts.csswg.org/cssom/#concept-css-style-sheet-origin-clean-flag">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2098711">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<body>
+<script>
+const PATH = "/css/cssom/stylesheet-same-origin.css";
+const { ORIGIN, HTTP_REMOTE_ORIGIN } = get_host_info();
+const SAME_ORIGIN = ORIGIN + PATH;
+const CROSS_ORIGIN = HTTP_REMOTE_ORIGIN + PATH;
+const CROSS_ORIGIN_CORS = CROSS_ORIGIN + "?pipe=header(Access-Control-Allow-Origin,*)";
+const BAD_INTEGRITY = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+
+function redirect(origin, location) {
+  return `${origin}/common/redirect.py?enable-cors&location=${encodeURIComponent(location)}`;
+}
+
+function load(t, attributes) {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  for (const [name, value] of Object.entries(attributes)) {
+    link.setAttribute(name, value);
+  }
+  t.add_cleanup(() => link.remove());
+  return new Promise(resolve => {
+    link.onload = link.onerror = e => resolve({ link, type: e.type });
+    document.head.appendChild(link);
+  });
+}
+
+for (const [desc, attributes] of [
+  ["CORS failure", { href: CROSS_ORIGIN, crossorigin: "anonymous" }],
+  ["CORS failure after a same-origin to cross-origin redirect",
+   { href: redirect(ORIGIN, CROSS_ORIGIN), crossorigin: "anonymous" }],
+  ["CORS failure after a cross-origin to cross-origin redirect",
+   { href: redirect(HTTP_REMOTE_ORIGIN, CROSS_ORIGIN), crossorigin: "anonymous" }],
+  ["Same-origin 404", { href: SAME_ORIGIN + "?pipe=status(404)" }],
+  ["CORS 404",
+   { href: CROSS_ORIGIN_CORS + "|status(404)", crossorigin: "anonymous" }],
+  ["Same-origin with wrong MIME type",
+   { href: SAME_ORIGIN + "?pipe=header(Content-Type,text/plain)" }],
+  ["Same-origin with integrity mismatch",
+   { href: SAME_ORIGIN + "?integrity", integrity: BAD_INTEGRITY }],
+]) {
+  promise_test(async t => {
+    const { link, type } = await load(t, attributes);
+    assert_equals(type, "error", "Load should fail");
+    const sheet = link.sheet;
+    assert_throws_dom("SecurityError", () => sheet.cssRules, "cssRules");
+    assert_throws_dom("SecurityError", () => sheet.insertRule("a {}", 0), "insertRule");
+    assert_throws_dom("SecurityError", () => sheet.deleteRule(0), "deleteRule");
+  }, `${desc} is not origin-clean`);
+}
+
+for (const [desc, attributes] of [
+  ["Successful CORS load", { href: CROSS_ORIGIN_CORS, crossorigin: "anonymous" }],
+  ["Successful CORS load after a same-origin to cross-origin redirect",
+   { href: redirect(ORIGIN, CROSS_ORIGIN_CORS), crossorigin: "anonymous" }],
+]) {
+  promise_test(async t => {
+    const { link, type } = await load(t, attributes);
+    assert_equals(type, "load", "Load should succeed");
+    assert_equals(link.sheet.cssRules.length, 1, "cssRules should be accessible");
+  }, `${desc} is origin-clean`);
+}
+</script>

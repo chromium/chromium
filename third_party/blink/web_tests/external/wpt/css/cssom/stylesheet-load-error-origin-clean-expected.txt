@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] Same-origin 404 is not origin-clean
+  assert_throws_dom: cssRules function "() => sheet.cssRules" did not throw
+[FAIL] CORS 404 is not origin-clean
+  assert_throws_dom: cssRules function "() => sheet.cssRules" did not throw
+[FAIL] Same-origin with wrong MIME type is not origin-clean
+  assert_equals: Load should fail expected "error" but got "load"
+[FAIL] Same-origin with integrity mismatch is not origin-clean
+  assert_throws_dom: cssRules function "() => sheet.cssRules" threw object "TypeError: Cannot read properties of null (reading 'cssRules')" that is not a DOMException SecurityError: property "code" is equal to undefined, expected 18
+Harness: the test ran to completion.
+
