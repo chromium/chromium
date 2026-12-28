@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_tab_helper.h"
 
 #import <algorithm>
+#import <string_view>
 #import <utility>
 
 #import "base/check.h"
@@ -12,6 +13,7 @@
 #import "base/feature_list.h"
 #import "base/functional/bind.h"
 #import "base/metrics/histogram_functions.h"
+#import "base/metrics/metrics_hashes.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
@@ -36,6 +38,7 @@
 #import "components/signin/public/identity_manager/tribool.h"
 #import "components/sync/service/sync_service.h"
 #import "components/sync/service/sync_user_settings.h"
+#import "components/ukm/ios/ukm_url_recorder.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
@@ -69,13 +72,22 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/web/public/browser_state.h"
 #import "ios/web/public/navigation/navigation_context.h"
+#import "ios/web/public/navigation/navigation_item.h"
+#import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/web_state.h"
+#import "services/metrics/public/cpp/metrics_utils.h"
+#import "services/metrics/public/cpp/ukm_builders.h"
+#import "services/metrics/public/cpp/ukm_recorder.h"
 
 namespace contextual_cueing {
 
 namespace {
 
 using private_insights::events::ContextualCueLogEvent;
+
+// Fallback CUJ name when the server cue omits `suggested_cuj`, matching
+// desktop `ContextualCueingController::ShowCue()` (`GetName(kGlic)`).
+constexpr std::string_view kDefaultSuggestedCuj = "Glic";
 
 // Maps an optional `ContextualCueUiType` to the UMA `CueFormFactor`,
 // defaulting to `kAnchoredMessage` when no UI type was assigned (e.g. in tests
@@ -267,8 +279,7 @@ bool ContextualCueingTabHelper::BeginCuePresentation() {
   if (tracker && !IsIgnoreContextualCueingThresholdsEnabled()) {
     if (!tracker->ShouldTriggerHelpUI(
             feature_engagement::kIPHiOSGeminiContextualCueChip)) {
-      RecordContextualCueingDecision(
-          ContextualCueingDecision::kTargetFeatureNotEligible);
+      RecordDecision(ContextualCueingDecision::kTargetFeatureNotEligible);
       // FET owns promo arbitration; drop the cue so no surface keeps showing a
       // chip that FET has not authorized.
       InvalidateCue();
@@ -283,17 +294,24 @@ bool ContextualCueingTabHelper::BeginCuePresentation() {
   }
 
   RecordContextualCueingDecision(ContextualCueingDecision::kSuccess);
+  const base::TimeTicks now = base::TimeTicks::Now();
+  const ukm::SourceId source_id =
+      web_state_ ? ukm::GetSourceIdForWebStateDocument(web_state_)
+                 : ukm::kInvalidSourceId;
   CueFormFactor form_factor = CueFormFactorForUiType(cue_ui_type_);
   std::optional<base::TimeDelta> latency;
   if (!classification_start_time_.is_null()) {
-    latency = base::TimeTicks::Now() - classification_start_time_;
+    latency = now - classification_start_time_;
     classification_start_time_ = base::TimeTicks();
   }
   shown_cue_metrics_state_ = ShownCueMetricsState{
       .form_factor = form_factor,
       .category = active_category_type_,
+      .source_id = source_id,
+      .shown_time = now,
   };
   RecordContextualCueShown(form_factor, active_category_type_, latency);
+  OnCueShownForUkm(source_id);
 
   ContextualCueingCapTrackerService* cap_service = GetCapTrackerService();
   if (cap_service && web_state_) {
@@ -485,7 +503,7 @@ bool ContextualCueingTabHelper::PresentContextualCue() {
   // stored cue may still exist if the tab becomes visible before it runs. The
   // user is already engaged with Gemini, so drop the cue instead of showing it.
   if (is_gemini_invoked_) {
-    RecordContextualCueingDecision(ContextualCueingDecision::kSidePanelShowing);
+    RecordDecision(ContextualCueingDecision::kSidePanelShowing);
     InvalidateCue();
     return false;
   }
@@ -527,6 +545,18 @@ void ContextualCueingTabHelper::DidFinishNavigation(
   shown_cue_metrics_state_.reset();
   settings_sheet_metrics_state_.reset();
   settings_sheet_snapshot_.reset();
+  // Record cancellation before clearing `ukm_success_source_id_` so a
+  // same-document in-flight request cancelled by a cross-document navigation
+  // does not overwrite `kSuccess` on the originating document's singular UKM
+  // event.
+  if (in_flight_model_execution_source_id_.has_value()) {
+    RecordDecision(
+        ContextualCueingDecision::kNoLongerActiveTabAfterModelExecution,
+        *in_flight_model_execution_source_id_);
+  }
+  if (!navigation_context->IsSameDocument()) {
+    ukm_success_source_id_ = ukm::kInvalidSourceId;
+  }
 
   if (!IsGeminiSuggestionsSettingEnabled()) {
     CancelClassification();
@@ -579,6 +609,11 @@ void ContextualCueingTabHelper::WasShown(web::WebState* web_state) {
 }
 
 void ContextualCueingTabHelper::WasHidden(web::WebState* web_state) {
+  if (in_flight_model_execution_source_id_.has_value()) {
+    RecordDecision(
+        ContextualCueingDecision::kNoLongerActiveTabAfterModelExecution,
+        *in_flight_model_execution_source_id_);
+  }
   CancelClassification();
 }
 
@@ -599,7 +634,7 @@ void ContextualCueingTabHelper::CancelClassification() {
   weak_ptr_factory_.InvalidateWeakPtrs();
   cancelable_task_tracker_.TryCancelAll();
   log_entry_.reset();
-  is_model_execution_in_flight_ = false;
+  in_flight_model_execution_source_id_.reset();
   classification_start_time_ = base::TimeTicks();
 
   DismissFeatureEngagementPromo();
@@ -642,21 +677,20 @@ void ContextualCueingTabHelper::StartClassification() {
   // Unlike the user eligibility checks below, the enterprise policy is
   // enforced even when thresholds are ignored for testing.
   if (!ChromeSuggestionsAllowedByPolicy(profile->GetPrefs())) {
-    RecordContextualCueingDecision(
-        ContextualCueingDecision::kDisabledByEnterprisePolicy);
+    RecordDecision(ContextualCueingDecision::kDisabledByEnterprisePolicy);
     return;
   }
 
   if (!IsIgnoreContextualCueingThresholdsEnabled()) {
     if (!IsUserEligibleForContextualCues(profile)) {
-      RecordContextualCueingDecision(ContextualCueingDecision::kUserIneligible);
+      RecordDecision(ContextualCueingDecision::kUserIneligible);
       return;
     }
 
     // Signed-out users cannot enable history sync; they only reach this point
     // through the "all users" tier, which exempts them from the requirement.
     if (IsUserSignedIn(profile) && !IsHistorySyncEnabled(profile)) {
-      RecordContextualCueingDecision(ContextualCueingDecision::kHistorySyncOff);
+      RecordDecision(ContextualCueingDecision::kHistorySyncOff);
       return;
     }
   }
@@ -672,7 +706,7 @@ void ContextualCueingTabHelper::StartClassification() {
       evaluator.EvaluatePageEligibility(url, mime_type);
   // Check if we are eligible to show a cue before classifying the page.
   if (page_decision != ContextualCueingDecision::kSuccess) {
-    RecordContextualCueingDecision(page_decision);
+    RecordDecision(page_decision);
     return;
   }
 
@@ -781,29 +815,27 @@ void ContextualCueingTabHelper::ProcessClassificationResult(
       ProfileIOS::FromBrowserState(web_state_->GetBrowserState());
   CHECK(profile);
   if (!IsGeminiSuggestionsSettingEnabled()) {
-    RecordContextualCueingDecision(ContextualCueingDecision::kUserOptedOut);
+    RecordDecision(ContextualCueingDecision::kUserOptedOut);
     return;
   }
   if (!ChromeSuggestionsAllowedByPolicy(profile->GetPrefs())) {
-    RecordContextualCueingDecision(
-        ContextualCueingDecision::kDisabledByEnterprisePolicy);
+    RecordDecision(ContextualCueingDecision::kDisabledByEnterprisePolicy);
     return;
   }
   if (!IsIgnoreContextualCueingThresholdsEnabled() &&
       !IsUserEligibleForContextualCues(profile)) {
-    RecordContextualCueingDecision(ContextualCueingDecision::kUserIneligible);
+    RecordDecision(ContextualCueingDecision::kUserIneligible);
     return;
   }
 
   if (!categories_.has_value() || categories_->empty()) {
-    RecordContextualCueingDecision(
-        ContextualCueingDecision::kFailedCategoryClassification);
+    RecordDecision(ContextualCueingDecision::kFailedCategoryClassification);
     return;
   }
 
   // Do not issue duplicate requests if a cue is already available or model
   // execution is already in flight.
-  if (cue_.has_value() || is_model_execution_in_flight_) {
+  if (cue_.has_value() || in_flight_model_execution_source_id_.has_value()) {
     return;
   }
 
@@ -816,7 +848,7 @@ void ContextualCueingTabHelper::ProcessClassificationResult(
   ContextualCueingEvaluator::EvaluationResult evaluation_result =
       evaluator.Evaluate(expected_url, *categories_, mime_type);
   if (!evaluation_result.is_eligible()) {
-    RecordContextualCueingDecision(evaluation_result.decision);
+    RecordDecision(evaluation_result.decision);
     return;
   }
 
@@ -826,7 +858,7 @@ void ContextualCueingTabHelper::ProcessClassificationResult(
 
   // Skips cue generation while Gemini is invoked.
   if (is_gemini_invoked_) {
-    RecordContextualCueingDecision(ContextualCueingDecision::kSidePanelShowing);
+    RecordDecision(ContextualCueingDecision::kSidePanelShowing);
     return;
   }
 
@@ -840,10 +872,12 @@ void ContextualCueingTabHelper::InitiateModelExecutionRequest(
   if (!web_state_ || web_state_->GetLastCommittedURL() != expected_url) {
     return;
   }
-  if (cue_.has_value() || is_model_execution_in_flight_) {
+  if (cue_.has_value() || in_flight_model_execution_source_id_.has_value()) {
     return;
   }
-  is_model_execution_in_flight_ = true;
+
+  const ukm::SourceId request_source_id =
+      ukm::GetSourceIdForWebStateDocument(web_state_);
 
   ProfileIOS* profile =
       ProfileIOS::FromBrowserState(web_state_->GetBrowserState());
@@ -851,8 +885,11 @@ void ContextualCueingTabHelper::InitiateModelExecutionRequest(
   OptimizationGuideService* service =
       OptimizationGuideServiceFactory::GetForProfile(profile);
   if (!service) {
+    RecordDecision(ContextualCueingDecision::kModelExecutionUnavailable,
+                   request_source_id);
     return;
   }
+  in_flight_model_execution_source_id_ = request_source_id;
 
   optimization_guide::proto::ContextualCueingRequest request;
   request.mutable_active_tab_page_context()->set_url(expected_url.spec());
@@ -885,22 +922,26 @@ void ContextualCueingTabHelper::InitiateModelExecutionRequest(
           std::u16string(), options,
           base::BindOnce(&ContextualCueingTabHelper::OnHistoryQueryComplete,
                          weak_ptr_factory_.GetWeakPtr(), expected_url,
-                         std::move(request)),
+                         request_source_id, std::move(request)),
           &cancelable_task_tracker_);
       return;
     }
   }
 
-  OnHistoryQueryComplete(expected_url, std::move(request),
+  OnHistoryQueryComplete(expected_url, request_source_id, std::move(request),
                          history::QueryResults());
 }
 
 void ContextualCueingTabHelper::OnHistoryQueryComplete(
     const GURL& expected_url,
+    ukm::SourceId request_source_id,
     optimization_guide::proto::ContextualCueingRequest request,
     history::QueryResults results) {
   if (!web_state_ || web_state_->GetLastCommittedURL() != expected_url) {
-    is_model_execution_in_flight_ = false;
+    in_flight_model_execution_source_id_.reset();
+    RecordDecision(
+        ContextualCueingDecision::kNoLongerActiveTabAfterModelExecution,
+        request_source_id);
     return;
   }
 
@@ -910,7 +951,9 @@ void ContextualCueingTabHelper::OnHistoryQueryComplete(
   OptimizationGuideService* service =
       OptimizationGuideServiceFactory::GetForProfile(profile);
   if (!service) {
-    is_model_execution_in_flight_ = false;
+    in_flight_model_execution_source_id_.reset();
+    RecordDecision(ContextualCueingDecision::kModelExecutionUnavailable,
+                   request_source_id);
     return;
   }
 
@@ -962,15 +1005,19 @@ void ContextualCueingTabHelper::OnHistoryQueryComplete(
                : optimization_guide::ModelExecutionServiceType::kDefault},
       base::BindOnce(
           &ContextualCueingTabHelper::OnModelExecutionResponseReceived,
-          weak_ptr_factory_.GetWeakPtr(), expected_url));
+          weak_ptr_factory_.GetWeakPtr(), expected_url, request_source_id));
 }
 
 void ContextualCueingTabHelper::OnModelExecutionResponseReceived(
     const GURL& expected_url,
+    ukm::SourceId request_source_id,
     optimization_guide::OptimizationGuideModelExecutionResult result,
     std::unique_ptr<optimization_guide::ModelQualityLogEntry> log_entry) {
-  is_model_execution_in_flight_ = false;
+  in_flight_model_execution_source_id_.reset();
   if (!web_state_ || web_state_->GetLastCommittedURL() != expected_url) {
+    RecordDecision(
+        ContextualCueingDecision::kNoLongerActiveTabAfterModelExecution,
+        request_source_id);
     return;
   }
 
@@ -980,12 +1027,15 @@ void ContextualCueingTabHelper::OnModelExecutionResponseReceived(
   // is already engaged with Gemini, so drop the response instead of storing a
   // cue in `cue_` that can never be shown.
   if (is_gemini_invoked_) {
-    RecordContextualCueingDecision(ContextualCueingDecision::kSidePanelShowing);
+    RecordDecision(ContextualCueingDecision::kSidePanelShowing,
+                   request_source_id);
     NotifyContextualCueReceived(std::nullopt);
     return;
   }
 
   if (!result.response.has_value()) {
+    RecordDecision(ContextualCueingDecision::kModelExecutionFailed,
+                   request_source_id);
     NotifyContextualCueReceived(std::nullopt);
     return;
   }
@@ -993,7 +1043,15 @@ void ContextualCueingTabHelper::OnModelExecutionResponseReceived(
   auto response = optimization_guide::ParsedAnyMetadata<
       optimization_guide::proto::ContextualCueingResponse>(
       result.response.value());
-  if (!response || response->contextual_cues_size() == 0) {
+  if (!response) {
+    RecordDecision(
+        ContextualCueingDecision::kModelExecutionResponseFailedToParse,
+        request_source_id);
+    NotifyContextualCueReceived(std::nullopt);
+    return;
+  }
+  if (response->contextual_cues_size() == 0) {
+    RecordDecision(ContextualCueingDecision::kNoCues, request_source_id);
     NotifyContextualCueReceived(std::nullopt);
     return;
   }
@@ -1006,25 +1064,38 @@ void ContextualCueingTabHelper::OnModelExecutionResponseReceived(
   // surface supported on iOS, and that it contains a valid prepopulated prompt.
   if (cue.fulfillment_surface_case() !=
           optimization_guide::proto::ContextualCue::kGeminiInChromeSurface ||
-      !cue.has_gemini_in_chrome_surface() ||
-      cue.gemini_in_chrome_surface().prompt().empty()) {
+      !cue.has_gemini_in_chrome_surface()) {
+    RecordDecision(ContextualCueingDecision::kUnknownFulfillmentSurface,
+                   request_source_id);
+    NotifyContextualCueReceived(std::nullopt);
+    return;
+  }
+  if (cue.gemini_in_chrome_surface().prompt().empty()) {
+    // Reuse `kMissingAnchoredMessageText` since `ContextualCueingDecision` has
+    // no dedicated missing-prompt bucket.
+    RecordDecision(ContextualCueingDecision::kMissingAnchoredMessageText,
+                   request_source_id);
     NotifyContextualCueReceived(std::nullopt);
     return;
   }
 
   ContextualCueingCapTrackerService* cap_service = GetCapTrackerService();
-  if (cap_service && cap_service->CanShowNudge(expected_url) !=
-                         ContextualCueingDecision::kSuccess) {
-    NotifyContextualCueReceived(std::nullopt);
-    return;
+  if (cap_service) {
+    ContextualCueingDecision cap_decision =
+        cap_service->CanShowNudge(expected_url);
+    if (cap_decision != ContextualCueingDecision::kSuccess) {
+      RecordDecision(cap_decision, request_source_id);
+      NotifyContextualCueReceived(std::nullopt);
+      return;
+    }
   }
 
   feature_engagement::Tracker* tracker = GetFeatureEngagementTracker();
   if (tracker && !IsIgnoreContextualCueingThresholdsEnabled() &&
       !tracker->WouldTriggerHelpUI(
           feature_engagement::kIPHiOSGeminiContextualCueChip)) {
-    RecordContextualCueingDecision(
-        ContextualCueingDecision::kTargetFeatureNotEligible);
+    RecordDecision(ContextualCueingDecision::kTargetFeatureNotEligible,
+                   request_source_id);
     NotifyContextualCueReceived(std::nullopt);
     return;
   }
@@ -1087,7 +1158,8 @@ void ContextualCueingTabHelper::InvalidateCue() {
   }
 }
 
-bool ContextualCueingTabHelper::IsHistorySyncEnabled(ProfileIOS* profile) {
+bool ContextualCueingTabHelper::IsHistorySyncEnabled(
+    ProfileIOS* profile) const {
   syncer::SyncService* sync_service =
       SyncServiceFactory::GetForProfile(profile);
   if (!sync_service) {
@@ -1097,7 +1169,7 @@ bool ContextualCueingTabHelper::IsHistorySyncEnabled(ProfileIOS* profile) {
       syncer::UserSelectableType::kHistory);
 }
 
-bool ContextualCueingTabHelper::IsUserSignedIn(ProfileIOS* profile) {
+bool ContextualCueingTabHelper::IsUserSignedIn(ProfileIOS* profile) const {
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile);
   return identity_manager &&
@@ -1314,6 +1386,98 @@ void ContextualCueingTabHelper::EndCuePresentation() {
   DismissFeatureEngagementPromo();
 }
 
+bool ContextualCueingTabHelper::CanRecordUkm(ukm::SourceId source_id) const {
+  if (source_id == ukm::kInvalidSourceId || !web_state_) {
+    return false;
+  }
+  ProfileIOS* profile =
+      ProfileIOS::FromBrowserState(web_state_->GetBrowserState());
+  if (!profile || profile->IsOffTheRecord()) {
+    return false;
+  }
+  return IsUserSignedIn(profile) && IsHistorySyncEnabled(profile);
+}
+
+void ContextualCueingTabHelper::OnCueShownForUkm(ukm::SourceId source_id) {
+  // `ContextualCueing.CueShown` is singular; emit at most one `kSuccess` per
+  // committed UKM source ID (even across same-document navigations).
+  if (source_id == ukm_success_source_id_ || !CanRecordUkm(source_id)) {
+    return;
+  }
+  ukm_success_source_id_ = source_id;
+  std::string_view cuj =
+      cue_.has_value() ? cue_->suggested_cuj() : std::string_view();
+  if (cuj.empty()) {
+    cuj = kDefaultSuggestedCuj;
+  }
+  ukm::builders::ContextualCueing_CueShown builder(source_id);
+  builder
+      .SetProactiveCueDecision(
+          static_cast<int64_t>(ContextualCueingDecision::kSuccess))
+      .SetSuggestedCujCategory(base::HashMetricName(cuj));
+  // Measure from navigation commit timestamp to match desktop
+  // `ContextualCueingController::ShowCue()` and `ukm.xml`.
+  // `CanRecordUkm(source_id)` above already guarantees `web_state_` is
+  // non-null.
+  if (web::NavigationManager* navigation_manager =
+          web_state_->GetNavigationManager()) {
+    if (web::NavigationItem* item =
+            navigation_manager->GetLastCommittedItem()) {
+      const base::Time commit_time = item->GetTimestamp();
+      if (!commit_time.is_null()) {
+        builder.SetProactiveCueLatencyAfterPageLoad(std::max<int64_t>(
+            0, (base::Time::Now() - commit_time).InMilliseconds()));
+      }
+    }
+  }
+  builder.Record(ukm::UkmRecorder::Get());
+}
+
+void ContextualCueingTabHelper::RecordDecision(
+    ContextualCueingDecision decision,
+    ukm::SourceId source_id) {
+  RecordContextualCueingDecision(decision);
+  // `ContextualCueing.CueShown` is singular; do not overwrite `kSuccess` if a
+  // later non-`kSuccess` decision fires on the same committed UKM source ID
+  // (e.g. after a same-document navigation).
+  if (decision == ContextualCueingDecision::kSuccess ||
+      source_id == ukm_success_source_id_ || !CanRecordUkm(source_id)) {
+    return;
+  }
+  ukm::builders::ContextualCueing_CueShown(source_id)
+      .SetProactiveCueDecision(static_cast<int64_t>(decision))
+      .Record(ukm::UkmRecorder::Get());
+}
+
+void ContextualCueingTabHelper::RecordDecision(
+    ContextualCueingDecision decision) {
+  const ukm::SourceId source_id =
+      web_state_ ? ukm::GetSourceIdForWebStateDocument(web_state_)
+                 : ukm::kInvalidSourceId;
+  RecordDecision(decision, source_id);
+}
+
+void ContextualCueingTabHelper::RecordCueInteractionMetrics(
+    ContextualCueingInteraction interaction,
+    const ShownCueMetricsState& state) {
+  RecordContextualCueInteraction(interaction, state.form_factor,
+                                 state.category);
+  if (!CanRecordUkm(state.source_id)) {
+    return;
+  }
+  const int64_t shown_duration_ms =
+      state.shown_time.is_null()
+          ? 0
+          : std::max<int64_t>(
+                0,
+                (base::TimeTicks::Now() - state.shown_time).InMilliseconds());
+  ukm::builders::ContextualCueing_CueInteraction(state.source_id)
+      .SetProactiveCueInteraction(static_cast<int64_t>(interaction))
+      .SetProactiveCueShownDurationMs(
+          ukm::GetExponentialBucketMinForUserTiming(shown_duration_ms))
+      .Record(ukm::UkmRecorder::Get());
+}
+
 void ContextualCueingTabHelper::RecordTerminalCueInteraction(
     ContextualCueingInteraction interaction) {
   if (!shown_cue_metrics_state_.has_value()) {
@@ -1321,8 +1485,7 @@ void ContextualCueingTabHelper::RecordTerminalCueInteraction(
   }
   ShownCueMetricsState state =
       *std::exchange(shown_cue_metrics_state_, std::nullopt);
-  RecordContextualCueInteraction(interaction, state.form_factor,
-                                 state.category);
+  RecordCueInteractionMetrics(interaction, state);
 }
 
 void ContextualCueingTabHelper::RecordSettingsSheetInteraction(
@@ -1333,8 +1496,7 @@ void ContextualCueingTabHelper::RecordSettingsSheetInteraction(
   }
   ShownCueMetricsState state =
       *std::exchange(settings_sheet_metrics_state_, std::nullopt);
-  RecordContextualCueInteraction(interaction, state.form_factor,
-                                 state.category);
+  RecordCueInteractionMetrics(interaction, state);
   ConsumeSnapshotAndLogToPrivateInsights(
       web_state_, settings_sheet_snapshot_,
       PrivateInsightsEventTypeForInteraction(interaction));
