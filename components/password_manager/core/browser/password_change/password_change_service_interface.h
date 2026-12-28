@@ -34,7 +34,8 @@ class PasswordChangeServiceInterface {
       LogInWithChangedPasswordOutcome outcome,
       const GURL& page_url) const = 0;
 
-  // Add overridden change password URL.
+  // Sets an overridden HTTP(S) change password URL, replacing any previous
+  // runtime override. Invalid or non-HTTP(S) URLs are ignored.
   virtual void AddChangePasswordUrlOverride(const GURL& url) = 0;
 
   // Returns the credentials provider of the active password change flow

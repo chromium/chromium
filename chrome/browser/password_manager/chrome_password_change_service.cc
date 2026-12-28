@@ -19,7 +19,6 @@
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/password_manager/password_change_delegate.h"
 #include "components/affiliations/core/browser/affiliation_service.h"
-#include "components/affiliations/core/browser/affiliation_utils.h"
 #include "components/autofill/core/browser/logging/log_manager.h"
 #include "components/autofill/core/browser/logging/log_router.h"
 #include "components/optimization_guide/core/feature_registry/enterprise_policy_registry.h"
@@ -192,35 +191,22 @@ bool ChromePasswordChangeService::UserIsActivePasswordChangeUser() const {
 
 void ChromePasswordChangeService::AddChangePasswordUrlOverride(
     const GURL& url) {
-  if (url.is_valid()) {
-    override_urls_.emplace_back(url);
+  if (url.is_valid() && url.SchemeIsHTTPOrHTTPS()) {
+    runtime_override_url_ = url;
   }
 }
 
 #if !BUILDFLAG(IS_ANDROID)
 bool ChromePasswordChangeService::HasChangePasswordUrlOverride() const {
-  return !override_urls_.empty();
+  return runtime_override_url_.is_valid();
 }
 
 GURL ChromePasswordChangeService::GetChangePasswordURLOverride(
     const GURL& url) const {
-  if (override_urls_.empty()) {
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
     return GURL();
   }
-
-  if (!url.is_valid()) {
-    return GURL();
-  }
-
-  for (const auto& override_url : override_urls_) {
-    CHECK(override_url.is_valid());
-    if (!affiliations::IsExtendedPublicSuffixDomainMatch(url, override_url,
-                                                         {})) {
-      continue;
-    }
-    return override_url;
-  }
-  return GURL();
+  return runtime_override_url_;
 }
 
 std::optional<GURL> ChromePasswordChangeService::ResolveChangePasswordUrl(

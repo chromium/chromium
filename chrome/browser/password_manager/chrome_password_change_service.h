@@ -16,12 +16,11 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/password_manager/core/browser/leak_detection_dialog_utils.h"
 #include "components/password_manager/core/browser/password_change/password_change_service_interface.h"
+#include "url/gurl.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/password_manager/password_change/password_change_from_checkup_delegate.h"
 #endif  // BUILDFLAG(IS_ANDROID)
-
-class GURL;
 
 namespace autofill {
 class LogRouter;
@@ -124,8 +123,6 @@ class ChromePasswordChangeService
   void RecordLoginAttemptQuality(
       password_manager::LogInWithChangedPasswordOutcome login_outcome,
       const GURL& page_url) const override;
-
-  // Add overridden change password URL.
   void AddChangePasswordUrlOverride(const GURL& url) override;
   password_manager::PasswordChangeCredentialsProvider*
   GetCredentialsProviderForActorSurface(int32_t actor_surface_id) override;
@@ -154,11 +151,12 @@ class ChromePasswordChangeService
 
   bool HasChangePasswordUrlOverride() const;
   GURL GetChangePasswordURLOverride(const GURL& url) const;
-  // Returns the URL at which password change for `details` starts: a matching
-  // URL override, else the fetched change password URL, else
-  // `details.credentials.url` if `kPasswordChangeWithGlic` is enabled (but
-  // Glic also requires affiliations data to have been fetched). Else
-  // `std::nullopt`, i.e. password change isn't supported.
+  // Returns the URL at which password change for `details` starts: the runtime
+  // URL override (when `details.credentials.url` is a valid HTTP(S) URL), else
+  // the fetched change password URL, else `details.credentials.url` if
+  // `kPasswordChangeWithGlic` is enabled (but Glic also requires affiliations
+  // data to have been fetched). Else `std::nullopt`, i.e. password change isn't
+  // supported.
   std::optional<GURL> ResolveChangePasswordUrl(
       const password_manager::LeakedPasswordDetails& details) const;
   // Writes the URL from `ResolveChangePasswordUrl()` into
@@ -193,7 +191,10 @@ class ChromePasswordChangeService
       password_change_from_checkup_delegates_;
 #endif
 
-  std::vector<GURL> override_urls_;
+  // Latest HTTP(S) URL override set at runtime (e.g. via
+  // `chrome://password-manager-internals`). Applies unconditionally to any
+  // valid HTTP(S) login URL.
+  GURL runtime_override_url_;
 
   base::WeakPtrFactory<ChromePasswordChangeService> weak_ptr_factory_{this};
 };

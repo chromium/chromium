@@ -408,19 +408,102 @@ TEST_F(ChromePasswordChangeServiceTest, DifferentLanguage) {
 }
 
 TEST_F(ChromePasswordChangeServiceTest,
-       PasswordChangeSupportedIfPSLMatchedInRuntimeOverride) {
-  change_service()->AddChangePasswordUrlOverride(
-      GURL("https://test.com/new_password/"));
-
+       PasswordChangeSupportedForDifferentDomainWithRuntimeOverride) {
   base::HistogramTester histogram_tester;
-  GURL url("https://www.test.com/");
+  change_service()->AddChangePasswordUrlOverride(
+      GURL("https://account.otherdomain.org/new_password/"));
+
+  password_manager::LeakedPasswordDetails details =
+      CreateLeakDetails(CreateTestForm(GURL("https://login.example.com/"),
+                                       /*is_signup_form=*/false));
 
   EXPECT_TRUE(change_service()->IsPasswordChangeSupported(
-      CreateLeakDetails(CreateTestForm(url, /*is_signup_form=*/false)),
-      /*is_non_password_login_detected=*/false));
+      details, /*is_non_password_login_detected=*/false));
   histogram_tester.ExpectUniqueSample(
       "PasswordManager.PasswordChangeAvailability",
       PasswordChangeAvailability::kAvailable, 1);
+}
+
+TEST_F(ChromePasswordChangeServiceTest,
+       PasswordChangeNotSupportedForInvalidUrlWithRuntimeOverride) {
+  change_service()->AddChangePasswordUrlOverride(
+      GURL("https://account.otherdomain.org/new_password/"));
+
+  password_manager::LeakedPasswordDetails details =
+      CreateLeakDetails(CreateTestForm(GURL(), /*is_signup_form=*/false));
+
+  EXPECT_FALSE(change_service()->IsPasswordChangeSupported(
+      details, /*is_non_password_login_detected=*/false));
+}
+
+TEST_F(ChromePasswordChangeServiceTest,
+       PasswordChangeNotSupportedForNonHttpUrlWithRuntimeOverride) {
+  change_service()->AddChangePasswordUrlOverride(
+      GURL("https://account.otherdomain.org/new_password/"));
+
+  password_manager::LeakedPasswordDetails details = CreateLeakDetails(
+      CreateTestForm(GURL("chrome://settings/"), /*is_signup_form=*/false));
+
+  EXPECT_FALSE(change_service()->IsPasswordChangeSupported(
+      details, /*is_non_password_login_detected=*/false));
+}
+
+TEST_F(ChromePasswordChangeServiceTest,
+       NonHttpRuntimeOverrideDoesNotEnablePasswordChange) {
+  EXPECT_CALL(*feature_manager(), IsGenerationEnabled)
+      .WillOnce(testing::Return(false));
+  change_service()->AddChangePasswordUrlOverride(GURL("chrome://settings/"));
+
+  EXPECT_FALSE(change_service()->IsPasswordChangeAvailable());
+}
+
+TEST_F(ChromePasswordChangeServiceTest, RuntimeOverrideReplacesPrevious) {
+  auto* service = static_cast<ChromePasswordChangeService*>(change_service());
+  service->AddChangePasswordUrlOverride(GURL("https://first.example/password"));
+  service->AddChangePasswordUrlOverride(
+      GURL("https://second.example/password"));
+  password_manager::LeakedPasswordDetails details =
+      CreateLeakDetails(CreateTestForm(GURL("https://login.other.com/"),
+                                       /*is_signup_form=*/false));
+
+  service->PopulateChangePasswordUrlForTesting(details);
+
+  ASSERT_TRUE(details.change_password_url_match.has_value());
+  EXPECT_EQ(details.change_password_url_match->change_password_url,
+            GURL("https://second.example/password"));
+}
+
+TEST_F(ChromePasswordChangeServiceTest,
+       InvalidRuntimeOverrideDoesNotClearPrevious) {
+  auto* service = static_cast<ChromePasswordChangeService*>(change_service());
+  service->AddChangePasswordUrlOverride(GURL("https://first.example/password"));
+  service->AddChangePasswordUrlOverride(GURL());
+  password_manager::LeakedPasswordDetails details =
+      CreateLeakDetails(CreateTestForm(GURL("https://login.other.com/"),
+                                       /*is_signup_form=*/false));
+
+  service->PopulateChangePasswordUrlForTesting(details);
+
+  ASSERT_TRUE(details.change_password_url_match.has_value());
+  EXPECT_EQ(details.change_password_url_match->change_password_url,
+            GURL("https://first.example/password"));
+}
+
+TEST_F(ChromePasswordChangeServiceTest,
+       NonHttpRuntimeOverrideDoesNotReplacePrevious) {
+  auto* service = static_cast<ChromePasswordChangeService*>(change_service());
+  service->AddChangePasswordUrlOverride(GURL("https://first.example/password"));
+  service->AddChangePasswordUrlOverride(GURL("javascript:alert(1)"));
+  service->AddChangePasswordUrlOverride(GURL("localhost:8080/change"));
+  password_manager::LeakedPasswordDetails details =
+      CreateLeakDetails(CreateTestForm(GURL("https://login.other.com/"),
+                                       /*is_signup_form=*/false));
+
+  service->PopulateChangePasswordUrlForTesting(details);
+
+  ASSERT_TRUE(details.change_password_url_match.has_value());
+  EXPECT_EQ(details.change_password_url_match->change_password_url,
+            GURL("https://first.example/password"));
 }
 
 TEST_F(ChromePasswordChangeServiceTest,
