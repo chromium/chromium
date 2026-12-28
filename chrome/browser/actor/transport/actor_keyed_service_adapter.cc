@@ -82,29 +82,6 @@ bool ShouldCaptureYieldScreenshotForPauseReason(
   }
 }
 
-proto::TaskStopped::Reason ToTaskStoppedReason(
-    ActorTask::StoppedReason reason) {
-  switch (reason) {
-    case ActorTask::StoppedReason::kStoppedByUser:
-      return proto::TaskStopped::STOPPED_BY_USER;
-    case ActorTask::StoppedReason::kUserNavigatedAway:
-      return proto::TaskStopped::USER_NAVIGATED_AWAY;
-    case ActorTask::StoppedReason::kTabDetached:
-      return proto::TaskStopped::TAB_DETACHED;
-    case ActorTask::StoppedReason::kShutdown:
-      return proto::TaskStopped::BROWSER_SHUTDOWN;
-    case ActorTask::StoppedReason::kChromeFailure:
-      return proto::TaskStopped::CHROME_FAILURE;
-    case ActorTask::StoppedReason::kTaskComplete:
-    case ActorTask::StoppedReason::kModelError:
-    case ActorTask::StoppedReason::kUserStartedNewChat:
-    case ActorTask::StoppedReason::kUserLoadedPreviousChat:
-    case ActorTask::StoppedReason::kTimeout:
-    case ActorTask::StoppedReason::kAbortedByPolicy:
-      return proto::TaskStopped::REASON_UNSPECIFIED;
-  }
-}
-
 proto::PerformActionsResponse::Status ToPerformActionsStatus(
     int32_t action_result) {
   switch (static_cast<mojom::ActionResultCode>(action_result)) {
@@ -513,8 +490,6 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
   }
 
   SetConversationAnchor(actor_service_->GetProfile(), task_id, request);
-
-  started_task_ids_.insert(task_id);
   response.set_status(proto::StartTaskResponse::STATUS_OK);
   std::move(callback).Run(task_id, std::move(response));
 }
@@ -522,10 +497,6 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
 void ActorKeyedServiceAdapter::StopTask(TaskId task_id,
                                         const proto::StopTaskRequest& request,
                                         StopTaskCallback callback) {
-  started_task_ids_.erase(task_id);
-  if (auto it = stopped_tasks_.Peek(task_id); it != stopped_tasks_.end()) {
-    stopped_tasks_.Erase(it);
-  }
   if (!actor_service_->GetTask(task_id)) {
     std::move(callback).Run(false);
     return;
@@ -539,12 +510,6 @@ void ActorKeyedServiceAdapter::StopTask(TaskId task_id,
 void ActorKeyedServiceAdapter::PauseTask(TaskId task_id,
                                          const proto::PauseTaskRequest& request,
                                          PauseTaskCallback callback) {
-  if (std::optional<proto::TaskStopped> task_stopped =
-          TakeTaskStopped(task_id)) {
-    std::move(callback).Run(base::unexpected(std::move(*task_stopped)));
-    return;
-  }
-
   proto::PauseTaskResponse response;
   ActorTask* task = actor_service_->GetTask(task_id);
   // Reject duplicate confirmation waits (or interrupting an already-waiting
@@ -612,18 +577,11 @@ void ActorKeyedServiceAdapter::PauseTask(TaskId task_id,
   if (weak_this) {
     CancelPendingPauseYieldScreenshot(task_id);
   }
-  if (!weak_this) {
-    return;
-  }
-  // A synchronous observer may have stopped the task inside `Pause()` /
-  // `Interrupt()`.
-  if (std::optional<proto::TaskStopped> task_stopped =
-          TakeTaskStopped(task_id)) {
-    std::move(callback).Run(base::unexpected(std::move(*task_stopped)));
-    return;
-  }
   if (!should_capture_screenshot) {
     std::move(callback).Run(std::move(response));
+    return;
+  }
+  if (!weak_this) {
     return;
   }
 
@@ -653,12 +611,6 @@ void ActorKeyedServiceAdapter::ResumeTask(
     TaskId task_id,
     const proto::ResumeTaskRequest& request,
     ResumeTaskCallback callback) {
-  if (std::optional<proto::TaskStopped> task_stopped =
-          TakeTaskStopped(task_id)) {
-    std::move(callback).Run(base::unexpected(std::move(*task_stopped)));
-    return;
-  }
-
   // The actuation transport reuses `PauseTask`/`ResumeTask` for both full
   // pauses (`Pause()`/`Resume()`) and confirmation waits
   // (`Interrupt()`/`Uninterrupt()`, server wiring tracked in
@@ -692,13 +644,6 @@ void ActorKeyedServiceAdapter::ResumeTask(
   if (!weak_this) {
     return;
   }
-  // A synchronous observer may have stopped the task inside `Uninterrupt()` /
-  // `Resume()`.
-  if (std::optional<proto::TaskStopped> task_stopped =
-          TakeTaskStopped(task_id)) {
-    std::move(callback).Run(base::unexpected(std::move(*task_stopped)));
-    return;
-  }
 
   std::optional<proto::ObservationConfig> observation_config;
   if (request.has_observation_config()) {
@@ -718,12 +663,6 @@ void ActorKeyedServiceAdapter::ResumeTask(
 void ActorKeyedServiceAdapter::Act(TaskId task_id,
                                    const proto::PerformActionsRequest& request,
                                    ActCallback callback) {
-  if (std::optional<proto::TaskStopped> task_stopped =
-          TakeTaskStopped(task_id)) {
-    std::move(callback).Run(base::unexpected(std::move(*task_stopped)));
-    return;
-  }
-
   const proto::ObservationConfig* observation_config =
       request.has_observation_config() ? &request.observation_config()
                                        : nullptr;
@@ -731,9 +670,11 @@ void ActorKeyedServiceAdapter::Act(TaskId task_id,
                  ActuationYieldCoordinator::ActCallback>
       started = yield_coordinator_.TryStartAct(
           task_id, observation_config,
-          base::BindOnce(&ActorKeyedServiceAdapter::OnActResponse,
-                         weak_ptr_factory_.GetWeakPtr(), task_id,
-                         std::move(callback)));
+          base::BindOnce(
+              [](ActCallback callback, proto::PerformActionsResponse response) {
+                std::move(callback).Run(std::move(response));
+              },
+              std::move(callback)));
   if (!started.has_value()) {
     proto::PerformActionsResponse response;
     response.set_status(proto::PerformActionsResponse::STATUS_ACTION_FAILED);
@@ -749,10 +690,6 @@ void ActorKeyedServiceAdapter::Act(TaskId task_id,
           -> ActorKeyedServiceProtoWrapper::PostActionObservationMode {
         using Mode = ActorKeyedServiceProtoWrapper::PostActionObservationMode;
         if (!self) {
-          return Mode::kSkipAll;
-        }
-        ActorTask* task = self->actor_service_->GetTask(id);
-        if (!task || task->stopped_reason()) {
           return Mode::kSkipAll;
         }
         ActuationYieldCoordinator::ObservationPolicy policy =
@@ -786,17 +723,14 @@ void ActorKeyedServiceAdapter::ResolveYield(
     TaskId task_id,
     const proto::ResolveYieldRequest& request,
     ResolveYieldCallback callback) {
-  if (std::optional<proto::TaskStopped> task_stopped =
-          TakeTaskStopped(task_id)) {
-    std::move(callback).Run(base::unexpected(std::move(*task_stopped)));
-    return;
-  }
-
   yield_coordinator_.ResolveYield(
       task_id, request,
-      base::BindOnce(&ActorKeyedServiceAdapter::OnResolveYieldResponse,
-                     weak_ptr_factory_.GetWeakPtr(), task_id,
-                     std::move(callback)));
+      base::BindOnce(
+          [](ResolveYieldCallback callback,
+             proto::ResolveYieldResponse response) {
+            std::move(callback).Run(std::move(response));
+          },
+          std::move(callback)));
 }
 
 // static
@@ -900,22 +834,11 @@ void ActorKeyedServiceAdapter::OnObservationsCollectedForResume(
     std::optional<proto::ObservationConfig> observation_config,
     ResumeTaskCallback callback,
     optimization_guide::proto::ActionsResult result) {
-  if (std::optional<proto::TaskStopped> task_stopped =
-          TakeTaskStopped(task_id)) {
-    std::move(callback).Run(base::unexpected(std::move(*task_stopped)));
-    return;
-  }
-  ActorTask* task = actor_service_->GetTask(task_id);
-  if (!task || task->IsCompleted() || task->stopped_reason()) {
-    proto::ResumeTaskResponse response;
-    response.set_status(proto::ResumeTaskResponse::STATUS_FAILED);
-    std::move(callback).Run(std::move(response));
-    return;
-  }
   const proto::ObservationConfig* config =
       base::OptionalToPtr(observation_config);
   bool upload_started = false;
-  if (!task->IsUnderUserControl()) {
+  ActorTask* task = actor_service_->GetTask(task_id);
+  if (task && !task->IsCompleted() && !task->IsUnderUserControl()) {
     if (ActuationFlowLogger* flow_logger = task->flow_logger()) {
       // A resume performs no actions, so `result` holds only capture steps.
       flow_logger->LogLatencyInfo(result, start_time,
@@ -963,7 +886,6 @@ void ActorKeyedServiceAdapter::OnActionsPerformed(
       static_cast<mojom::ActionResultCode>(result.action_result());
   ActorTask* task = actor_service_->GetTask(task_id);
   const bool log_upload = turn_started && task && !task->IsCompleted() &&
-                          !task->stopped_reason() &&
                           !task->IsUnderUserControl() &&
                           code != mojom::ActionResultCode::kTaskPaused &&
                           code != mojom::ActionResultCode::kTaskWentAway;
@@ -1029,11 +951,6 @@ void ActorKeyedServiceAdapter::OnPauseYieldScreenshotFinished(
     PauseTaskCallback callback,
     proto::YieldScreenshot screenshot) {
   pending_pause_yield_screenshots_.erase(task_id);
-  if (std::optional<proto::TaskStopped> task_stopped =
-          TakeTaskStopped(task_id)) {
-    std::move(callback).Run(base::unexpected(std::move(*task_stopped)));
-    return;
-  }
   *response.mutable_yield_screenshot() = std::move(screenshot);
   std::move(callback).Run(std::move(response));
 }
@@ -1046,12 +963,6 @@ void ActorKeyedServiceAdapter::OnTaskStateChanged(ActorTask& task) {
 
   if (is_completed) {
     yield_screenshot_enabled_tasks_.erase(task_id);
-    // Record the stop before cancelling a pending pause screenshot, which runs
-    // its PauseTask callback synchronously.
-    if (started_task_ids_.erase(task_id)) {
-      stopped_tasks_.Put(task_id,
-                         ToTaskStoppedReason(task.stopped_reason().value()));
-    }
   }
   base::WeakPtr<ActorKeyedServiceAdapter> weak_this =
       weak_ptr_factory_.GetWeakPtr();
@@ -1083,52 +994,4 @@ void ActorKeyedServiceAdapter::OnYieldCancelled(TaskId task_id) {
     flow_logger->CancelUserConfirmation();
   }
 }
-
-std::optional<proto::TaskStopped> ActorKeyedServiceAdapter::TakeTaskStopped(
-    TaskId task_id) {
-  std::optional<proto::TaskStopped::Reason> reason;
-  if (auto it = stopped_tasks_.Peek(task_id); it != stopped_tasks_.end()) {
-    reason = it->second;
-    stopped_tasks_.Erase(it);
-  } else if (started_task_ids_.contains(task_id)) {
-    // ActorTask::Stop() can run an Act callback before OnTaskStateChanged()
-    // records the stop.
-    ActorTask* task = actor_service_->GetTask(task_id);
-    if (task && task->stopped_reason()) {
-      started_task_ids_.erase(task_id);
-      reason = ToTaskStoppedReason(*task->stopped_reason());
-    }
-  }
-  if (!reason) {
-    return std::nullopt;
-  }
-  proto::TaskStopped task_stopped;
-  task_stopped.set_reason(*reason);
-  return task_stopped;
-}
-
-void ActorKeyedServiceAdapter::OnActResponse(
-    TaskId task_id,
-    ActCallback callback,
-    proto::PerformActionsResponse response) {
-  if (std::optional<proto::TaskStopped> task_stopped =
-          TakeTaskStopped(task_id)) {
-    std::move(callback).Run(base::unexpected(std::move(*task_stopped)));
-    return;
-  }
-  std::move(callback).Run(std::move(response));
-}
-
-void ActorKeyedServiceAdapter::OnResolveYieldResponse(
-    TaskId task_id,
-    ResolveYieldCallback callback,
-    proto::ResolveYieldResponse response) {
-  if (std::optional<proto::TaskStopped> task_stopped =
-          TakeTaskStopped(task_id)) {
-    std::move(callback).Run(base::unexpected(std::move(*task_stopped)));
-    return;
-  }
-  std::move(callback).Run(std::move(response));
-}
-
 }  // namespace actor
