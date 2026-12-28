@@ -90,26 +90,31 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
         mTabModel.addObserver(this);
     }
 
-    /** Requests to show the bottom sheet content. */
-    void requestShowContent() {
+    /**
+     * Requests to show the bottom sheet content.
+     *
+     * @return Whether the content is shown. If false, the delegate gets no UI callback: the user
+     *     never saw the prompt, so this is not reported as the prompt being ignored.
+     */
+    boolean requestShowContent() {
         @ShowContentResult
         int showResult =
                 mAutofillSheetUiController.requestShowContentWithResult(
                         mBottomSheetContent, /* animate= */ true);
         if (showResult == ShowContentResult.SHOWN) {
             logSaveIbanPromptOffer(SaveIbanPromptOffer.SHOWN, mIsServerSave);
-            return;
+            return true;
         }
         mFinished = true;
         if (showResult == ShowContentResult.QUEUED) {
             // Retract the queued sheet so it does not remain in the controller's queue after
-            // native is notified that the UI was ignored.
+            // native drops the prompt.
             mAutofillSheetUiController.hideContent(
                     mBottomSheetContent, /* animate= */ false, StateChangeReason.NONE);
         }
         removeObservers();
-        mDelegate.onUiIgnored();
         logSaveIbanPromptResult(SaveIbanPromptResult.UNKNOWN, mIsServerSave);
+        return false;
     }
 
     public void onAccepted(String userProvidedNickname) {

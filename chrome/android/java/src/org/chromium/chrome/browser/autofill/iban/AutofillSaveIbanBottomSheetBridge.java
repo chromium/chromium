@@ -73,7 +73,7 @@ public class AutofillSaveIbanBottomSheetBridge
      * Requests to show the bottom sheet. Called via JNI from C++.
      *
      * @param uiInfo An object providing UI resources to the bottom sheet view.
-     * @return Whether a prompt was created. If false, no UI callback (onUiAccepted, onUiCanceled or
+     * @return Whether the prompt is shown. If false, no UI callback (onUiAccepted, onUiCanceled or
      *     onUiIgnored) will ever be sent to native for this request.
      */
     @CalledByNative
@@ -96,8 +96,7 @@ public class AutofillSaveIbanBottomSheetBridge
                         mAnchoredDialogCoordinator,
                         mLayoutStateProvider,
                         mTabModel);
-        mCoordinator.requestShowContent();
-        return true;
+        return mCoordinator.requestShowContent();
     }
 
     /** Requests to hide the bottom sheet if showing. */

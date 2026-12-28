@@ -71,12 +71,10 @@ void AutofillSaveIbanBottomSheetBridge::RequestShowContent(
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
   save_iban_delegate_ = std::move(delegate);
-  // The delegate is set before the call because Java may synchronously
-  // report the UI as ignored when the bottom sheet controller refuses it.
   if (!java_autofill_save_iban_bottom_sheet_bridge_->requestShowContent(
           env, ConvertUiInfoToJavaObject(env, ui_info))) {
-    // No prompt could be created. Drop the delegate without running its
-    // callback so that later prompts are not blocked.
+    // The prompt is not shown. Drop the delegate without running its callback
+    // (this must not count as a strike) so that later prompts are not blocked.
     ResetSaveIbanDelegate();
   }
 }

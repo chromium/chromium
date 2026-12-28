@@ -5,6 +5,8 @@
 package org.chromium.chrome.browser.autofill.iban;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -85,19 +87,30 @@ public final class AutofillSaveIbanBottomSheetCoordinatorTest {
     }
 
     private void stubShowContentShown() {
+        stubShowContentResult(ShowContentResult.SHOWN);
+    }
+
+    private void stubShowContentResult(@ShowContentResult int result) {
         when(mBottomSheetController.requestShowContentWithResult(
                         any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true)))
-                .thenReturn(ShowContentResult.SHOWN);
+                .thenReturn(result);
     }
 
     @Test
     public void testRequestShowContent() {
         stubShowContentShown();
-        mCoordinator.requestShowContent();
+        assertTrue(mCoordinator.requestShowContent());
 
         verify(mBottomSheetController)
                 .requestShowContentWithResult(
                         any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true));
+    }
+
+    @Test
+    public void testRequestShowContent_whenNotShown_returnsFalse() {
+        stubShowContentResult(ShowContentResult.FAILED);
+
+        assertFalse(mCoordinator.requestShowContent());
     }
 
     @Test

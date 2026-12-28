@@ -96,9 +96,13 @@ public final class AutofillSaveIbanBottomSheetBridgeTest {
     }
 
     private void stubShowContentShown() {
+        stubShowContentResult(ShowContentResult.SHOWN);
+    }
+
+    private void stubShowContentResult(@ShowContentResult int result) {
         when(mBottomSheetController.requestShowContentWithResult(
                         any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true)))
-                .thenReturn(ShowContentResult.SHOWN);
+                .thenReturn(result);
     }
 
     @Test
@@ -127,6 +131,18 @@ public final class AutofillSaveIbanBottomSheetBridgeTest {
 
         verifyNoInteractions(mBridgeNatives);
         verifyNoInteractions(mBottomSheetController);
+    }
+
+    @Test
+    public void testRequestShowContent_whenNotShown_returnsFalse() {
+        // E.g. the omnibox is focused, which suppresses the sheet.
+        stubShowContentResult(ShowContentResult.QUEUED);
+
+        // Native drops its delegate on false; no UI callback must follow, as that would count as a
+        // user decision for a prompt that was never shown.
+        assertFalse(mAutofillSaveIbanBottomSheetBridge.requestShowContent(TEST_IBAN_UI_INFO));
+
+        verifyNoInteractions(mBridgeNatives);
     }
 
     @Test

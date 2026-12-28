@@ -129,9 +129,13 @@ public class AutofillSaveIbanBottomSheetCoordinator {
         mMediator.onCanceled();
     }
 
-    /** Request to show the bottom sheet. */
-    void requestShowContent() {
-        mMediator.requestShowContent();
+    /**
+     * Requests to show the bottom sheet.
+     *
+     * @return Whether the bottom sheet is shown.
+     */
+    boolean requestShowContent() {
+        return mMediator.requestShowContent();
     }
 
     /** Destroys this component, hiding the bottom sheet if needed. */

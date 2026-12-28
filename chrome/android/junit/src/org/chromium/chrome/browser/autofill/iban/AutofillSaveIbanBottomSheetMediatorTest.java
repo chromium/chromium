@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.autofill.iban;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -79,7 +81,7 @@ public final class AutofillSaveIbanBottomSheetMediatorTest {
                         any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true)))
                 .thenReturn(ShowContentResult.SHOWN);
 
-        mMediator.requestShowContent();
+        assertTrue(mMediator.requestShowContent());
 
         verify(mUiController)
                 .requestShowContentWithResult(mBottomSheetContent, /* animate= */ true);
@@ -92,7 +94,7 @@ public final class AutofillSaveIbanBottomSheetMediatorTest {
     }
 
     @Test
-    public void testRequestShowContent_queued_retractsAndIgnores() {
+    public void testRequestShowContent_queued_retractsWithoutReportingIgnored() {
         HistogramWatcher promptResultHistogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         AutofillSaveIbanBottomSheetMediator.SAVE_IBAN_PROMPT_RESULT_HISTOGRAM
@@ -103,9 +105,9 @@ public final class AutofillSaveIbanBottomSheetMediatorTest {
                         any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true)))
                 .thenReturn(ShowContentResult.QUEUED);
 
-        mMediator.requestShowContent();
+        assertFalse(mMediator.requestShowContent());
 
-        InOrder inOrder = inOrder(mUiController, mLayoutStateProvider, mTabModel, mDelegate);
+        InOrder inOrder = inOrder(mUiController, mLayoutStateProvider, mTabModel);
         inOrder.verify(mUiController)
                 .requestShowContentWithResult(mBottomSheetContent, /* animate= */ true);
         inOrder.verify(mUiController)
@@ -113,15 +115,16 @@ public final class AutofillSaveIbanBottomSheetMediatorTest {
         inOrder.verify(mUiController).removeObserver(mMediator);
         inOrder.verify(mLayoutStateProvider).removeObserver(mMediator);
         inOrder.verify(mTabModel).removeObserver(mMediator);
-        inOrder.verify(mDelegate).onUiIgnored();
         promptResultHistogramWatcher.assertExpected();
 
+        // The user never saw the prompt, so it is not reported as ignored, neither now nor by a
+        // later event.
         mMediator.onSheetClosed(StateChangeReason.NONE);
-        verifyNoMoreInteractions(mDelegate);
+        verifyNoInteractions(mDelegate);
     }
 
     @Test
-    public void testRequestShowContent_failed_ignoresWithoutHiding() {
+    public void testRequestShowContent_failed_doesNotReportIgnored() {
         HistogramWatcher promptResultHistogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         AutofillSaveIbanBottomSheetMediator.SAVE_IBAN_PROMPT_RESULT_HISTOGRAM
@@ -132,20 +135,19 @@ public final class AutofillSaveIbanBottomSheetMediatorTest {
                         any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true)))
                 .thenReturn(ShowContentResult.FAILED);
 
-        mMediator.requestShowContent();
+        assertFalse(mMediator.requestShowContent());
 
         verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
-        InOrder inOrder = inOrder(mUiController, mLayoutStateProvider, mTabModel, mDelegate);
+        InOrder inOrder = inOrder(mUiController, mLayoutStateProvider, mTabModel);
         inOrder.verify(mUiController)
                 .requestShowContentWithResult(mBottomSheetContent, /* animate= */ true);
         inOrder.verify(mUiController).removeObserver(mMediator);
         inOrder.verify(mLayoutStateProvider).removeObserver(mMediator);
         inOrder.verify(mTabModel).removeObserver(mMediator);
-        inOrder.verify(mDelegate).onUiIgnored();
         promptResultHistogramWatcher.assertExpected();
 
         mMediator.onSheetClosed(StateChangeReason.NONE);
-        verifyNoMoreInteractions(mDelegate);
+        verifyNoInteractions(mDelegate);
     }
 
     @Test

@@ -38,8 +38,8 @@ class AutofillSaveIbanBottomSheetBridge {
   virtual ~AutofillSaveIbanBottomSheetBridge();
 
   // Requests to show the save IBAN bottom sheet. If a previous prompt is still
-  // pending, the new request is dropped and `delegate` is destroyed without
-  // running its callback.
+  // pending or the sheet is not shown, the new request is dropped and
+  // `delegate` is destroyed without running its callback.
   void RequestShowContent(const AutofillSaveIbanUiInfo& ui_info,
                           std::unique_ptr<AutofillSaveIbanDelegate> delegate);
 
