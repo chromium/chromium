@@ -28,7 +28,6 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/search_engines/template_url_service_observer.h"
 #include "content/public/browser/context_menu_params.h"
-#include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/mojom/base/error.mojom.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "ui/events/keycodes/dom/dom_key.h"
@@ -59,8 +58,7 @@ class WebUIToolbarControlDelegate;
 class WebUIReadOnlyOmnibox
     : public OmniboxView,
       public OmniboxContextMenuMixin<ui::SimpleMenuModel::Delegate>,
-      public TemplateURLServiceObserver,
-      public content::WebContentsObserver {
+      public TemplateURLServiceObserver {
  public:
   // Interface from the omnibox to its embedder (e.g. the location bar).
   class UpdatePropagator {
@@ -236,11 +234,6 @@ class WebUIReadOnlyOmnibox
 
   // TemplateURLServiceObserver:
   void OnTemplateURLServiceChanged() override;
-
-  // content::WebContentsObserver:
-  void DidFinishNavigation(
-      content::NavigationHandle* navigation_handle) override;
-  void TitleWasSet(content::NavigationEntry* entry) override;
 
   raw_ptr<LocationBar> location_bar_;  // owns `this`
   raw_ptr<WebUIToolbarControlDelegate> toolbar_delegate_;  // indirect owner.

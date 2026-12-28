@@ -746,8 +746,8 @@ const char kOmniboxFocusResultedInNavigation[] =
           : std::nullopt,
       _omniboxClient->GetNavigationEntryURL(),
       _omniboxClient->GetAutocompleteClassifier(),
-      _omniboxClient->GetPageClassification(/*is_prefetch=*/false),
-      _omniboxClient->GetContextualTasksInnerFrameURL(), &URL, &writeURL);
+      _omniboxClient->GetPageClassification(/*is_prefetch=*/false), &URL,
+      &writeURL);
 
   // Create the pasteboard item manually because the pasteboard expects a single
   // item with multiple representations.  This is expressed as a single

@@ -56,14 +56,11 @@ std::u16string TruncateUTF16(const std::u16string& input, size_t max_length);
 // Returns the URL that `AdjustTextForCopy()` writes for all of the omnibox's
 // text when the user hasn't modified it, whether that text is elided or not.
 // That's `navigation_entry_url`, the URL of the current page, except that it's
-// the original article's URL for a Reader Mode page, and
-// `contextual_tasks_inner_frame_url` if that isn't empty.
+// the original article's URL for a Reader Mode page.
 //
 // Unlike `AdjustTextForCopy()`, this needs no `AutocompleteClassifier`, so
 // getting this URL doesn't create one.
-GURL GetUrlForCopyOfUnmodifiedText(
-    const GURL& navigation_entry_url,
-    const GURL& contextual_tasks_inner_frame_url);
+GURL GetUrlForCopyOfUnmodifiedText(const GURL& navigation_entry_url);
 
 // Adjusts the copied text before writing it to the clipboard. If the copied
 // text is a URL with the scheme elided, this method reattaches the scheme.
@@ -88,10 +85,6 @@ GURL GetUrlForCopyOfUnmodifiedText(
 //  - |text| is full UTF-16 and not %-escaped. This is because we are not
 //    interpreting |text| as a URL, so we leave the Unicode characters as-is.
 //
-// Copied text that looks like a "contextual tasks" URL will have
-// "origin-swapping" logic applied to it, in order to ensure that users copy a
-// valid, shareable URL.
-//
 void AdjustTextForCopy(
     int sel_min,
     std::u16string* text,
@@ -101,7 +94,6 @@ void AdjustTextForCopy(
     const GURL& navigation_entry_url,
     AutocompleteClassifier* autocomplete_classifier,
     ::metrics::OmniboxEventProto::PageClassification page_classification,
-    const GURL& contextual_tasks_inner_frame_url,
     GURL* url_from_text,
     bool* write_url);
 

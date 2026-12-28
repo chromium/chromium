@@ -85,14 +85,6 @@ int OmniboxClient::GetHttpsPortForTesting() const {
   return 0;
 }
 
-bool OmniboxClient::IsContextualTasksPage() const {
-  return false;
-}
-
-GURL OmniboxClient::GetContextualTasksInnerFrameURL() const {
-  return GURL();
-}
-
 metrics::OmniboxEventProto::PageClassification
 OmniboxClient::GetOmniboxComposeboxPageClassification() const {
   return metrics::OmniboxEventProto::INVALID_SPEC;

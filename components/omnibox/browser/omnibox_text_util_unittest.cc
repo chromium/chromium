@@ -12,11 +12,9 @@
 
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
-#include "components/contextual_tasks/public/features.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
@@ -26,7 +24,6 @@
 #include "components/url_formatter/url_fixer.h"
 #include "components/web_distiller/core/url_constants.h"
 #include "components/web_distiller/core/url_utils.h"
-#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 class OmniboxTextUtilTest : public testing::Test {
@@ -204,8 +201,6 @@ TEST_F(OmniboxTextUtilTest, AdjustTextForCopy) {
     const char* expected_url;
 
     const char* url_for_display = "";
-
-    const bool is_contextual_tasks_page = false;
   };
   auto input = std::to_array<Data>({
       // Test that http:// is inserted if all text is selected.
@@ -297,21 +292,7 @@ TEST_F(OmniboxTextUtilTest, AdjustTextForCopy) {
       {"https://ja.wikipedia.org/wiki/目次", 0, "", false,
        "https://wikipedia.org/wiki/目次", "https://wikipedia.org/wiki/目次",
        false, ""},
-      // "Origin-swapping" logic needs to transform the contextual tasks display
-      // URL into the corresponding AIM URL.
-      {"", 0, "", false, "chrome://googlesearch/?q=hello+world&udm=50",
-       "https://www.google.com/search?q=hello+world&udm=50", false, "",
-       "chrome://googlesearch/?q=hello+world&udm=50", true},
   });
-
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeaturesAndParameters(
-      /*enabled_features=*/
-      {{contextual_tasks::kContextualTasks,
-        {{"ContextualTasksDisplayUrlScheme", "chrome"},
-         {"ContextualTasksDisplayUrlHost", "googlesearch"},
-         {"ContextualTasksDisplayUrlPath", "/"}}}},
-      /*disabled_features=*/{});
 
   for (size_t i = 0; i < std::size(input); ++i) {
     location_bar_model()->set_formatted_full_url(
@@ -321,27 +302,15 @@ TEST_F(OmniboxTextUtilTest, AdjustTextForCopy) {
     // the test case's url_for_editing.
     location_bar_model()->set_url(
         url_formatter::FixupURL(input[i].url_for_editing));
-    location_bar_model()->set_is_contextual_tasks_page(
-        input[i].is_contextual_tasks_page);
 
     bool is_popup_open = input[i].is_match_selected_in_popup;
-    // On-focus Omnibox behavior on the contextual tasks page is such that
-    // `user_input_in_progress` (and thus `has_user_modified_text`) is `true`
-    // when the user attempts to copy the text.
     bool has_user_modified_text = is_popup_open ||
-                                  input[i].is_contextual_tasks_page ||
                                   (input[i].input != input[i].url_for_editing &&
                                    input[i].input != input[i].url_for_display);
 
     AutocompleteMatch match;
     match.type = omnibox::AutocompleteMatchType::kNavsuggest;
     match.destination_url = GURL(input[i].match_destination_url);
-
-    EXPECT_CALL(*client(), GetContextualTasksInnerFrameURL())
-        .WillOnce(testing::Return(
-            input[i].is_contextual_tasks_page
-                ? GURL("https://www.google.com/search?q=hello+world&udm=50")
-                : GURL()));
 
     std::u16string result = base::UTF8ToUTF16(input[i].input);
     GURL url;
@@ -352,8 +321,8 @@ TEST_F(OmniboxTextUtilTest, AdjustTextForCopy) {
         is_popup_open ? std::optional<AutocompleteMatch>(match) : std::nullopt,
         client()->GetNavigationEntryURL(),
         client()->GetAutocompleteClassifier(),
-        client()->GetPageClassification(/*is_prefetch=*/false),
-        client()->GetContextualTasksInnerFrameURL(), &url, &write_url);
+        client()->GetPageClassification(/*is_prefetch=*/false), &url,
+        &write_url);
     EXPECT_EQ(base::UTF8ToUTF16(input[i].expected_output), result)
         << "@: " << i;
     EXPECT_EQ(input[i].write_url, write_url) << " @" << i;
@@ -379,8 +348,7 @@ TEST_F(OmniboxTextUtilTest, AdjustTextForCopyReaderMode) {
   omnibox::AdjustTextForCopy(
       0, &result, false, false, std::nullopt, client()->GetNavigationEntryURL(),
       client()->GetAutocompleteClassifier(),
-      client()->GetPageClassification(/*is_prefetch=*/false),
-      client()->GetContextualTasksInnerFrameURL(), &url, &write_url);
+      client()->GetPageClassification(/*is_prefetch=*/false), &url, &write_url);
 
   EXPECT_EQ(base::ASCIIToUTF16(article_url.spec()), result);
   EXPECT_EQ(article_url, url);
@@ -390,19 +358,12 @@ TEST_F(OmniboxTextUtilTest, AdjustTextForCopyReaderMode) {
 // Tests the URL that a copy of all of the unmodified omnibox text writes.
 TEST_F(OmniboxTextUtilTest, GetUrlForCopyOfUnmodifiedText) {
   const GURL page_url("http://www.example.com/path");
-  EXPECT_EQ(page_url, omnibox::GetUrlForCopyOfUnmodifiedText(page_url, GURL()));
+  EXPECT_EQ(page_url, omnibox::GetUrlForCopyOfUnmodifiedText(page_url));
 
   // The original article's URL for a Reader Mode page.
   const GURL article_url("https://www.example.com/article.html");
   const GURL distiller_url =
       web_distiller::url_utils::GetDistillerViewUrlFromUrl(
           web_distiller::kWebDistillerScheme, article_url, "title");
-  EXPECT_EQ(article_url,
-            omnibox::GetUrlForCopyOfUnmodifiedText(distiller_url, GURL()));
-
-  // The inner frame's URL for a contextual tasks page.
-  const GURL inner_frame_url(
-      "https://www.google.com/search?q=hello+world&udm=50");
-  EXPECT_EQ(inner_frame_url,
-            omnibox::GetUrlForCopyOfUnmodifiedText(page_url, inner_frame_url));
+  EXPECT_EQ(article_url, omnibox::GetUrlForCopyOfUnmodifiedText(distiller_url));
 }

@@ -74,7 +74,6 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/contextual_tasks/public/features.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/omnibox_client.h"
@@ -98,9 +97,6 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/focused_node_details.h"
-#include "content/public/browser/navigation_controller.h"
-#include "content/public/browser/navigation_entry.h"
-#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/common/constants.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
@@ -302,10 +298,6 @@ void OmniboxViewViews::SaveStateToTab(content::WebContents* tab) {
 }
 
 void OmniboxViewViews::OnTabChanged(content::WebContents* web_contents) {
-  // Observe the WebContents for title changes and navigations for updating the
-  // placeholder text.
-  Observe(web_contents);
-
   if (!IsFullWebUIOmnibox()) {
     const OmniboxState* state = static_cast<OmniboxState*>(
         web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
@@ -2773,38 +2765,6 @@ void OmniboxViewViews::OnCompositorVisibilityChanged(ui::Compositor* compositor,
 
 void OmniboxViewViews::OnTemplateURLServiceChanged() {
   InstallPlaceholderText();
-}
-
-void OmniboxViewViews::DidFinishNavigation(
-    content::NavigationHandle* navigation_handle) {
-  // Update the placeholder text after primary main frame navigation of the
-  // currently displayed WebContents to ensure it reflects the current page,
-  // including cases like back/forward navigation between the New Tab Page and
-  // Contextual Tasks page.
-  if (!location_bar_view_ ||
-      location_bar_view_->GetWebContents() != web_contents()) {
-    return;
-  }
-
-  if (navigation_handle->IsInPrimaryMainFrame() &&
-      navigation_handle->HasCommitted()) {
-    InstallPlaceholderText();
-  }
-}
-
-void OmniboxViewViews::TitleWasSet(content::NavigationEntry* entry) {
-  // Update the placeholder text after title changes in the primary main frame
-  // of the currently displayed WebContents.
-  // For Contextual Tasks page, updates the placeholder text to the page title.
-  if (!location_bar_view_ ||
-      location_bar_view_->GetWebContents() != web_contents()) {
-    return;
-  }
-
-  if (entry &&
-      entry == web_contents()->GetController().GetLastCommittedEntry()) {
-    InstallPlaceholderText();
-  }
 }
 
 void OmniboxViewViews::PermitExternalProtocolHandler() {

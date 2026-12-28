@@ -10,10 +10,8 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
-#include "components/contextual_tasks/public/features.h"
 #include "components/omnibox/browser/autocomplete_classifier.h"
 #include "components/omnibox/browser/autocomplete_match.h"
-#include "components/omnibox/browser/location_bar_model_util.h"
 #include "components/omnibox/browser/omnibox_client.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/web_distiller/core/url_constants.h"
@@ -164,9 +162,7 @@ std::u16string TruncateUTF16(const std::u16string& input, size_t max_length) {
   return input.substr(0, it.array_pos());
 }
 
-GURL GetUrlForCopyOfUnmodifiedText(
-    const GURL& navigation_entry_url,
-    const GURL& contextual_tasks_inner_frame_url) {
+GURL GetUrlForCopyOfUnmodifiedText(const GURL& navigation_entry_url) {
   GURL url = navigation_entry_url;
 
   // Don't let users copy Reader Mode page URLs.
@@ -174,11 +170,6 @@ GURL GetUrlForCopyOfUnmodifiedText(
   // expect that to be what is copied to the clipboard.
   if (web_distiller::url_utils::IsDistilledPage(url)) {
     url = web_distiller::url_utils::GetOriginalUrlFromDistillerUrl(url);
-  }
-  // Don't let users copy Contextual Task URLs. We should let them copy the
-  // inner frame URL instead.
-  if (!contextual_tasks_inner_frame_url.is_empty()) {
-    url = contextual_tasks_inner_frame_url;
   }
   return url;
 }
@@ -192,7 +183,6 @@ void AdjustTextForCopy(
     const GURL& navigation_entry_url,
     AutocompleteClassifier* autocomplete_classifier,
     ::metrics::OmniboxEventProto::PageClassification page_classification,
-    const GURL& contextual_tasks_inner_frame_url,
     GURL* url_from_text,
     bool* write_url) {
   DCHECK(text);
@@ -211,8 +201,7 @@ void AdjustTextForCopy(
   // text (whether it's in the elided or unelided form), copy the omnibox
   // contents as a hyperlink to the current page.
   if (!has_user_modified_text) {
-    *url_from_text = GetUrlForCopyOfUnmodifiedText(
-        navigation_entry_url, contextual_tasks_inner_frame_url);
+    *url_from_text = GetUrlForCopyOfUnmodifiedText(navigation_entry_url);
     *write_url = true;
     *text = base::UTF8ToUTF16(url_from_text->spec());
     return;
@@ -246,19 +235,6 @@ void AdjustTextForCopy(
       // current page, since the URL in the Omnibox will be from that match.
       current_page_url = current_match.destination_url;
     }
-  }
-
-  // If `url_from_text` looks like a "contextual tasks" display URL, then apply
-  // "origin-swapping" logic to generate a valid shareable URL.
-  GURL replacement_url = location_bar_model::AdjustContextualTasksURLForCopy(
-      *url_from_text, contextual_tasks_inner_frame_url);
-  if (replacement_url.is_valid()) {
-    *url_from_text = replacement_url;
-    *text = base::UTF8ToUTF16(url_from_text->spec());
-    // In order for "origin-swapping" to work properly, we need to ensure that
-    // callers interpret the copied text as "plain text" content.
-    *write_url = false;
-    return;
   }
 
   // If the user has altered the host piece of the omnibox text, then we cannot

@@ -29,7 +29,6 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_service_observer.h"
-#include "content/public/browser/web_contents_observer.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/compositor/compositor.h"
@@ -95,8 +94,7 @@ class OmniboxViewViews
 #endif
       public views::TextfieldController,
       public ui::CompositorObserver,
-      public TemplateURLServiceObserver,
-      public content::WebContentsObserver {
+      public TemplateURLServiceObserver {
   // TODO(crbug.com/392015004): Remove this macro once it gets fixed.
   //
   // Both `OmniboxView` and `views::Textfield` (*1) have the
@@ -271,13 +269,7 @@ class OmniboxViewViews
   FRIEND_TEST_ALL_PREFIXES(OmniboxViewViewsAIMButtonDynamicTest,
                            QueryShowsArrowIcon);
   FRIEND_TEST_ALL_PREFIXES(OmniboxViewViewsPlaceholderTest,
-                           ContextualTasksPlaceholderForContextualTasksPage);
-  FRIEND_TEST_ALL_PREFIXES(OmniboxViewViewsPlaceholderTest,
                            DefaultSearchEnginePlaceholderForNewTabPage);
-  FRIEND_TEST_ALL_PREFIXES(OmniboxViewViewsPlaceholderTest,
-                           NavigationToAndFromContextualTasks);
-  FRIEND_TEST_ALL_PREFIXES(OmniboxViewViewsPlaceholderTest,
-                           TitleChangeUpdatesPlaceholder);
 
   enum class UnelisionGesture {
     kHomeKeyPressed,
@@ -455,11 +447,6 @@ class OmniboxViewViews
 
   // TemplateURLServiceObserver:
   void OnTemplateURLServiceChanged() override;
-
-  // content::WebContentsObserver:
-  void DidFinishNavigation(
-      content::NavigationHandle* navigation_handle) override;
-  void TitleWasSet(content::NavigationEntry* entry) override;
 
   // Permits launch of the external protocol handler after user actions in
   // the omnibox. The handler needs to be informed that omnibox input should

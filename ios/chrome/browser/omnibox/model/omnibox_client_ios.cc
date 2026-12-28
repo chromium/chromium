@@ -65,7 +65,3 @@ bool OmniboxClientIOS::ShouldSkipZeroSuggestRequest() const {
 bool OmniboxClientIOS::ShouldSuppressVerbatimSuggestion() const {
   return false;
 }
-
-GURL OmniboxClientIOS::GetContextualTasksInnerFrameURL() const {
-  return GURL();
-}

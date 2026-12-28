@@ -1348,15 +1348,6 @@ TEST_F(OmniboxPopupHandlerTest, SetInputStateDragUrl) {
   EXPECT_TRUE(
       set_input_state_and_take_drag_url("view-source:www.example.com/path")
           .is_empty());
-
-  // Like a copy, a drag has the URL of the inner frame of a contextual tasks
-  // page rather than the URL of the page.
-  const GURL inner_frame_url("https://www.google.com/search?q=hello&udm=50");
-  client->location_bar_model()->set_url(url);
-  ON_CALL(*client, GetContextualTasksInnerFrameURL())
-      .WillByDefault(testing::Return(inner_frame_url));
-  EXPECT_EQ(set_input_state_and_take_drag_url("google.com/search?q=hello"),
-            inner_frame_url);
 }
 
 }  // namespace

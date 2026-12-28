@@ -604,18 +604,6 @@ extern std::string GetContextualTasksAiPageUrl();
 // Returns the base URL for a Gemini thread.
 extern std::string GetContextualTasksGeminiBaseUrl();
 
-// Returns scheme component of the "display url" associated with the contextual
-// tasks page.
-extern std::string GetContextualTasksDisplayUrlScheme();
-
-// Returns host component of the "display url" associated with the contextual
-// tasks page.
-extern std::string GetContextualTasksDisplayUrlHost();
-
-// Returns path component of the "display url" associated with the contextual
-// tasks page.
-extern std::string GetContextualTasksDisplayUrlPath();
-
 // Returns the host that all URLs loaded in the embedded page in the Contextual
 // Tasks WebUi should be routed to.
 extern std::optional<HostOverride> GetForcedEmbeddedPageHost();

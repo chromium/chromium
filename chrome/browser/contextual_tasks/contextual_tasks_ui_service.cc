@@ -53,7 +53,6 @@
 #include "chrome/browser/contextual_tasks/guest_opener_user_data.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/search.h"
-#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/sessions/session_tab_helper_factory.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -77,8 +76,6 @@
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/common/logger.h"
 #include "components/omnibox/common/omnibox_features.h"
-#include "components/search_engines/template_url_service.h"
-#include "components/search_engines/util.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
 #include "components/shared_highlighting/core/common/fragment_directives_utils.h"
@@ -2763,26 +2760,6 @@ bool ContextualTasksUiService::HandleNavigationImpl(
   }
 #endif
 
-  // If the target URL is a contextual tasks "display URL", then replace it with
-  // the proper AIM URL.
-  bool original_url_is_virtual = false;
-  if (IsContextualTasksDisplayUrl(url_params.url)) {
-    OMNIBOX_LOG("nav_trace")
-        << "ContextualTasks navigation trace: HandleNavigationImpl "
-           "navigating to contextual tasks display URL";
-    original_url_is_virtual = true;
-    const GURL aim_url =
-        GetUrlForAim(TemplateURLServiceFactory::GetForProfile(profile_.get()),
-                     omnibox::UNKNOWN_AIM_ENTRY_POINT, base::Time::Now(), u"",
-                     std::nullopt, {});
-
-    GURL::Replacements replacements;
-    replacements.SetSchemeStr(aim_url.scheme());
-    replacements.SetHostStr(aim_url.host());
-    replacements.SetPathStr(aim_url.path());
-
-    url_params.url = url_params.url.ReplaceComponents(replacements);
-  }
   if (IsContextualTasksUrl(url_params.url)) {
     if (is_from_embedded_page) {
       DCHECK(false) << "Unexpected URL from embedded page " << url_params.url;
@@ -2818,19 +2795,7 @@ bool ContextualTasksUiService::HandleNavigationImpl(
   }
 
   if (should_bypass_interception) {
-    if (original_url_is_virtual) {
-      OMNIBOX_LOG("nav_trace")
-          << "ContextualTasks navigation trace: HandleNavigationImpl "
-             "posting LoadUrlInWebContents";
-      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(&ContextualTasksUiService::LoadUrlInWebContents,
-                         weak_ptr_factory_.GetWeakPtr(), url_params.url,
-                         source_contents->GetWeakPtr()));
-      return true;
-    } else {
-      return false;
-    }
+    return false;
   }
 
   // Whether signed-out users are allowed to proceed without browser sign-in or
@@ -4279,15 +4244,6 @@ base::Uuid ContextualTasksUiService::GetTaskIdFromUrl(const GURL& url) {
   std::string task_id;
   net::GetValueForKeyInQuery(url, kTaskQueryParam, &task_id);
   return base::Uuid::ParseLowercase(task_id);
-}
-
-// TODO(crbug.com/533072235): Deprecated. This method is being deprecated and
-// should not be used. It is only used by the legacy HandleNavigationImpl which
-// will be cleaned up (see comment there).
-bool ContextualTasksUiService::IsContextualTasksDisplayUrl(const GURL& url) {
-  return url.scheme() == GetContextualTasksDisplayUrlScheme() &&
-         url.host() == GetContextualTasksDisplayUrlHost() &&
-         url.path() == GetContextualTasksDisplayUrlPath();
 }
 
 bool ContextualTasksUiService::IsSearchResultsUrl(const GURL& url) {

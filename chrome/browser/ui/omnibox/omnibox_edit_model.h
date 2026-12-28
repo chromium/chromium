@@ -171,10 +171,6 @@ class OmniboxEditModel {
   //
   // Copied text that looks like a search query will not be modified.
   //
-  // Copied text that looks like a "contextual tasks" URL will have
-  // "origin-swapping" logic applied to it, in order to ensure that users copy a
-  // valid, shareable URL.
-  //
   // |sel_min| gives the minimum of the selection, e.g. min(sel_start, sel_end).
   // |text| is the currently selected text, and may be modified by this method.
   // |url_from_text| is the GURL interpretation of the selected text, and may

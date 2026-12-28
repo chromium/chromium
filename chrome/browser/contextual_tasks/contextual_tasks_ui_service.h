@@ -347,13 +347,6 @@ class ContextualTasksUiService : public KeyedService {
   // Gets the contextual task Id from a contextual task host URL.
   static base::Uuid GetTaskIdFromUrl(const GURL& url);
 
-  // Returns whether the provided URL represents a contextual tasks "display
-  // URL" that should lead to the contextual tasks WebUI page upon navigation.
-  // TODO(crbug.com/533072235): Deprecated. This method is being deprecated and
-  // should not be used. It is only used by the legacy HandleNavigationImpl
-  // which will be cleaned up (see comment there).
-  bool IsContextualTasksDisplayUrl(const GURL& url);
-
   // Returns whether the provided URL is a Google search results page. This
   // method does not check for the validity of any parameters that
   // differentiate different modes or queries.

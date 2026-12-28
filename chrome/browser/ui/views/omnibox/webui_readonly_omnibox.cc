@@ -42,9 +42,6 @@
 #include "components/omnibox/browser/omnibox_text_util.h"
 #include "components/omnibox/browser/searchbox_utils.h"
 #include "components/prefs/pref_change_registrar.h"
-#include "content/public/browser/navigation_controller.h"
-#include "content/public/browser/navigation_entry.h"
-#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "net/cert/cert_status_flags.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -102,10 +99,6 @@ void WebUIReadOnlyOmnibox::SaveStateToTab(content::WebContents* tab) {
 }
 
 void WebUIReadOnlyOmnibox::OnTabChanged(content::WebContents* web_contents) {
-  // Observe the WebContents for title changes and navigations for updating the
-  // placeholder text.
-  Observe(web_contents);
-
   const OmniboxState* state = static_cast<OmniboxState*>(
       web_contents->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
   // Snapshot fields needed after `RestoreState()`, as observer notifications
@@ -1240,34 +1233,4 @@ ui::DomKey WebUIReadOnlyOmnibox::LookupAndCacheDomKey(
 
 void WebUIReadOnlyOmnibox::OnTemplateURLServiceChanged() {
   RequestUpdateWebUI();  // for placeholder text
-}
-
-void WebUIReadOnlyOmnibox::DidFinishNavigation(
-    content::NavigationHandle* navigation_handle) {
-  // Update the placeholder text after primary main frame navigation of the
-  // currently displayed WebContents to ensure it reflects the current page,
-  // including cases like back/forward navigation between the New Tab Page and
-  // Contextual Tasks page.
-  if (!location_bar_ || location_bar_->GetWebContents() != web_contents()) {
-    return;
-  }
-
-  if (navigation_handle->IsInPrimaryMainFrame() &&
-      navigation_handle->HasCommitted()) {
-    RequestUpdateWebUI();  // for placeholder text
-  }
-}
-
-void WebUIReadOnlyOmnibox::TitleWasSet(content::NavigationEntry* entry) {
-  // Update the placeholder text after title changes in the primary main frame
-  // of the currently displayed WebContents.
-  // For Contextual Tasks page, updates the placeholder text to the page title.
-  if (!location_bar_ || location_bar_->GetWebContents() != web_contents()) {
-    return;
-  }
-
-  if (entry &&
-      entry == web_contents()->GetController().GetLastCommittedEntry()) {
-    RequestUpdateWebUI();  // for placeholder text
-  }
 }

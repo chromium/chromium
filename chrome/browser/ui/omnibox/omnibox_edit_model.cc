@@ -537,8 +537,7 @@ void OmniboxEditModel::AdjustTextForCopy(int sel_min,
       controller_->client()->GetNavigationEntryURL(),
       controller_->client()->GetAutocompleteClassifier(),
       controller_->client()->GetPageClassification(/*is_prefetch=*/false),
-      controller_->client()->GetContextualTasksInnerFrameURL(), url_from_text,
-      write_url);
+      url_from_text, write_url);
 }
 
 bool OmniboxEditModel::ShouldShowCurrentPageIcon() const {
@@ -1574,16 +1573,6 @@ bool OmniboxEditModel::OnEscapeKeyPressed() {
   if (view_) {
     view_->RevertAll();
     view_->SelectAll(true);
-  }
-
-  // On the "contextual tasks" page in particular, we need to (implicitly) blur
-  // the omnibox and focus the web contents, in order to ensure that the user
-  // doesn't accidentally copy an "about:blank" URL from the Omnibox.
-  if (controller_->client()->IsContextualTasksPage()) {
-    base::UmaHistogramEnumeration(kOmniboxEscapeHistogramName,
-                                  OmniboxEscapeAction::kBlur);
-    controller_->client()->FocusWebContents();
-    return true;
   }
 
   if (user_input_was_in_progress) {

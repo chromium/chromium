@@ -674,9 +674,8 @@ GURL OmniboxPopupHandler::GetDragUrl(
   // it, since that requests the `AutocompleteClassifier`, which creates it if
   // it doesn't exist yet, and this runs for every input state.
   OmniboxClient* const client = controller_->client();
-  const GURL url = omnibox::GetUrlForCopyOfUnmodifiedText(
-      client->GetNavigationEntryURL(),
-      client->GetContextualTasksInnerFrameURL());
+  const GURL url =
+      omnibox::GetUrlForCopyOfUnmodifiedText(client->GetNavigationEntryURL());
   if (!url.is_valid()) {
     return GURL();
   }

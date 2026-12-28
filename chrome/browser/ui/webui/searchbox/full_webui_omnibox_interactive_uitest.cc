@@ -11427,8 +11427,8 @@ class FullWebUIOmniboxDragInteractiveTest
           /*sel_min=*/0, &text, /*has_user_modified_text=*/true,
           /*is_keyword_selected=*/false, /*current_popup_match=*/std::nullopt,
           client->GetNavigationEntryURL(), client->GetAutocompleteClassifier(),
-          client->GetPageClassification(/*is_prefetch=*/false),
-          client->GetContextualTasksInnerFrameURL(), &url, &write_url);
+          client->GetPageClassification(/*is_prefetch=*/false), &url,
+          &write_url);
       EXPECT_EQ(text, drag_drop_client_->dragged_text());
       EXPECT_EQ(write_url ? url : GURL(), drag_drop_client_->dragged_url());
     });

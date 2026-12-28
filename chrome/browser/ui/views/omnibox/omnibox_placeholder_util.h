@@ -50,11 +50,6 @@ bool ShouldInstallAimPlaceholderText(OmniboxController& controller);
 bool IsAimPlaceholderText(OmniboxController& controller,
                           std::u16string_view text);
 
-// Returns true if the Contextual Tasks placeholder text should be installed
-// instead of the DSE placeholder text.
-bool ShouldInstallContextualTasksPlaceholderText(
-    const OmniboxController& controller);
-
 // Returns true if the AIM hint was shown too often already.
 bool AreAimHintImpressionLimitsReached(const OmniboxController& controller,
                                        bool aim_hint_currently_shown);

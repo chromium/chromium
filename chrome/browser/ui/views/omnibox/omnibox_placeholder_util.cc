@@ -73,9 +73,6 @@ void ComputePlaceholderText(
     // Override the AIM accessibility placeholder text, so that the tab icon is
     // not announced.
     out_a11y_placeholder = config->placeholder_text;
-  } else if (ShouldInstallContextualTasksPlaceholderText(controller)) {
-    // For Contextual Tasks page, use the page title as placeholder text.
-    out_placeholder_text = client->GetTitle();
   } else if (const auto* default_provider =
                  client->GetTemplateURLService()->GetDefaultSearchProvider()) {
     // Otherwise, if a DSE is set, use the DSE placeholder text.
@@ -129,14 +126,13 @@ bool ShouldShowPlaceholderText(const OmniboxController& controller,
 }
 
 bool ShouldUseDimPlaceholderColor(OmniboxController& controller) {
-  // AIM placeholder text, contextual tasks placeholder text, and keyword
-  // placeholders are dim to differentiate from user input. DSE placeholders are
-  // not dim to draw attention to the omnibox and because the omnibox is
-  // unfocused so there's less risk of confusion with user input.
+  // AIM placeholder text and keyword placeholders are dim to differentiate from
+  // user input. DSE placeholders are not dim to draw attention to the omnibox
+  // and because the omnibox is unfocused so there's less risk of confusion with
+  // user input.
   bool dse_placeholder_installed =
       controller.edit_model()->keyword_placeholder().empty() &&
-      !ShouldInstallAimPlaceholderText(controller) &&
-      !ShouldInstallContextualTasksPlaceholderText(controller);
+      !ShouldInstallAimPlaceholderText(controller);
   return !dse_placeholder_installed;
 }
 
@@ -186,11 +182,6 @@ bool IsAimPlaceholderText(OmniboxController& controller,
                           std::u16string_view text) {
   auto* config = GetAiModeUiConfig(controller);
   return config && text == AimPlaceholderText(*config);
-}
-
-bool ShouldInstallContextualTasksPlaceholderText(
-    const OmniboxController& controller) {
-  return controller.client()->IsContextualTasksPage();
 }
 
 void RecordAimHintImpression(OmniboxController& controller) {

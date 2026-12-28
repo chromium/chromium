@@ -16,7 +16,6 @@ source_set("toolbar") {
   deps = [
     "//base",
     "//chrome/browser/autocomplete",
-    "//chrome/browser/contextual_tasks",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/search",
     "//chrome/browser/search_engines",
@@ -24,7 +23,6 @@ source_set("toolbar") {
     "//chrome/browser/ui/login",
     "//chrome/common",
     "//chrome/common:constants",
-    "//components/contextual_tasks/public:feature_list",
     "//components/google/core/common",
     "//components/offline_pages/buildflags",
     "//components/omnibox/browser",

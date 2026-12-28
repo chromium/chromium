@@ -555,7 +555,6 @@ static_library("location_bar") {
     "//url",
   ]
   deps = [
-    "//components/contextual_tasks/public:feature_list",
     "//components/lens/proto/server:proto",
     "//components/safe_browsing/core/common",
     "//components/search_engines",

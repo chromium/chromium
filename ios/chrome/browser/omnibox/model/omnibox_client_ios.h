@@ -194,8 +194,6 @@ class OmniboxClientIOS {
   // Returns whether the omnibox should suppress verbatim suggestions.
   virtual bool ShouldSuppressVerbatimSuggestion() const;
 
-  virtual GURL GetContextualTasksInnerFrameURL() const;
-
   virtual base::WeakPtr<OmniboxClientIOS> AsWeakPtr() = 0;
 };
 

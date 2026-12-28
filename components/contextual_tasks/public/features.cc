@@ -1105,21 +1105,6 @@ const base::FeatureParam<bool> kContextualTasksUseUpdatedLensEntrypointLabel(
 const base::FeatureParam<std::string> kContextualTasksNlmUrlParam{
     &kContextualTasksCustomNlmUi, "ContextualTasksNlmUrlParam", "ajid"};
 
-const base::FeatureParam<std::string> kContextualTasksDisplayUrlScheme(
-    &kContextualTasks,
-    "ContextualTasksDisplayUrlScheme",
-    "chrome");
-
-const base::FeatureParam<std::string> kContextualTasksDisplayUrlHost(
-    &kContextualTasks,
-    "ContextualTasksDisplayUrlHost",
-    "google.com");
-
-const base::FeatureParam<std::string> kContextualTasksDisplayUrlPath(
-    &kContextualTasks,
-    "ContextualTasksDisplayUrlPath",
-    "/search");
-
 const base::FeatureParam<bool>
     kContextualTasksForceBasicModeIfOpeningThreadHistory(
         &kContextualTasks,
@@ -1250,18 +1235,6 @@ std::string GetContextualTasksAiPageUrl() {
 
 std::string GetContextualTasksGeminiBaseUrl() {
   return kContextualTasksGeminiBaseUrl.Get();
-}
-
-std::string GetContextualTasksDisplayUrlScheme() {
-  return kContextualTasksDisplayUrlScheme.Get();
-}
-
-std::string GetContextualTasksDisplayUrlHost() {
-  return kContextualTasksDisplayUrlHost.Get();
-}
-
-std::string GetContextualTasksDisplayUrlPath() {
-  return kContextualTasksDisplayUrlPath.Get();
 }
 
 std::optional<HostOverride> GetForcedEmbeddedPageHost() {
