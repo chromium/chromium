@@ -80,8 +80,15 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
   void ShowForHover(views::View* anchor,
                     const extensions::ExtensionId& extension_id);
 
-  // Like Show(), but for all agents.
+  // Like Show(), but for all agents. Promotes an all-agents flyout showing for
+  // a notification to persistent.
   void ShowAll(views::View* anchor);
+
+  // Shows the flyout for all agents anchored to `anchor` to notify the user of
+  // an alert. The flyout doesn't take activation from the window. Leaves a
+  // showing single-agent flyout alone, and keeps a showing all-agents flyout as
+  // it is. Returns whether the all-agents flyout is showing afterwards.
+  bool ShowAllForNotification(views::View* anchor);
 
   // Closes the flyout if it is showing.
   void Close();
@@ -97,7 +104,11 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
   bool IsShowingFor(const Target& target) const;
 
   bool is_showing_for_hover() const {
-    return IsShowing() && showing_for_hover_;
+    return IsShowing() && show_mode_ == ShowMode::kHover;
+  }
+
+  bool is_showing_for_notification() const {
+    return IsShowing() && show_mode_ == ShowMode::kNotification;
   }
 
   // Returns true if a persistent flyout for `target` is still closing from
@@ -123,22 +134,35 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
  private:
   class HoverArea;
 
-  void ShowImpl(views::View* anchor, const Target& target, bool for_hover);
+  // How the flyout is shown.
+  enum class ShowMode {
+    // Takes activation and stays open until dismissed.
+    kPersistent,
+    // Doesn't take activation, and closes when the pointer leaves the anchor
+    // and the flyout.
+    kHover,
+    // Doesn't take activation.
+    kNotification,
+  };
+
+  void ShowImpl(views::View* anchor, const Target& target, ShowMode show_mode);
+
+  // Makes the showing hover or notification flyout persistent.
+  void PromoteToPersistent();
 
   // Shows the flyout content picked by the flyout content preference for
-  // `target_`. Returns false if nothing was shown.
-  bool ShowFlyoutContent(views::View* anchor, bool for_hover);
+  // `target_` in `show_mode_`. Returns false if nothing was shown.
+  bool ShowFlyoutContent(views::View* anchor);
 
   // Shows the action popup of `target_`. Returns false if the agent's
   // action is hidden or has no popup for the active tab.
-  bool ShowExtensionPopup(views::View* anchor, bool for_hover);
+  bool ShowExtensionPopup(views::View* anchor);
 
   // Shows `popup_url` for `extension` inside an `ExtensionPopup` bubble
   // anchored to `anchor`.
   bool ShowExtensionPopupForUrl(views::View* anchor,
                                 const extensions::Extension& extension,
-                                const GURL& popup_url,
-                                bool for_hover);
+                                const GURL& popup_url);
 
   // Closes the extension popup or WebUI bubble, whichever is showing.
   void CloseFlyoutContent();
@@ -176,8 +200,8 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
   // Closes the flyout when the flyout content preference changes.
   PrefChangeRegistrar pref_change_registrar_;
 
-  // Whether the flyout is being shown for a hover.
-  bool showing_for_hover_ = false;
+  // How the flyout is shown or was last shown.
+  ShowMode show_mode_ = ShowMode::kPersistent;
   views::BubbleBorder::Arrow arrow_ = views::BubbleBorder::TOP_RIGHT;
 
   // Tracks when a persistent flyout was dismissed via deactivation so clicking

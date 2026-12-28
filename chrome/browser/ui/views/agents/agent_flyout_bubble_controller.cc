@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ref.h"
 #include "base/strings/strcat.h"
@@ -22,11 +23,13 @@
 #include "chrome/browser/ui/views/bubble/webui_bubble_manager.h"
 #include "chrome/browser/ui/views/extensions/extension_popup.h"
 #include "chrome/browser/ui/webui/agents_flyout/agents_flyout_ui.h"
+#include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/url_constants.h"
 #include "extensions/browser/extension_action.h"
 #include "extensions/browser/extension_action_manager.h"
@@ -36,6 +39,7 @@
 #include "net/base/url_util.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/views/bubble/bubble_border.h"
+#include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/mouse_constants.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
@@ -107,22 +111,35 @@ AgentFlyoutBubbleController::~AgentFlyoutBubbleController() {
 void AgentFlyoutBubbleController::Show(
     views::View* anchor,
     const extensions::ExtensionId& extension_id) {
-  ShowImpl(anchor, Target::ForAgent(extension_id), /*for_hover=*/false);
+  ShowImpl(anchor, Target::ForAgent(extension_id), ShowMode::kPersistent);
 }
 
 void AgentFlyoutBubbleController::ShowForHover(
     views::View* anchor,
     const extensions::ExtensionId& extension_id) {
-  ShowImpl(anchor, Target::ForAgent(extension_id), /*for_hover=*/true);
+  ShowImpl(anchor, Target::ForAgent(extension_id), ShowMode::kHover);
 }
 
 void AgentFlyoutBubbleController::ShowAll(views::View* anchor) {
-  ShowImpl(anchor, Target::AllAgents(), /*for_hover=*/false);
+  ShowImpl(anchor, Target::AllAgents(), ShowMode::kPersistent);
+}
+
+bool AgentFlyoutBubbleController::ShowAllForNotification(views::View* anchor) {
+  if (IsShowing() && target_ != Target::AllAgents()) {
+    return false;
+  }
+  // A showing all-agents flyout keeps its mode and updates its list in place.
+  ShowImpl(anchor, Target::AllAgents(), ShowMode::kNotification);
+  return IsShowingFor(Target::AllAgents());
 }
 
 void AgentFlyoutBubbleController::ShowImpl(views::View* anchor,
                                            const Target& target,
-                                           bool for_hover) {
+                                           ShowMode show_mode) {
+  // Hovering another agent's button doesn't replace a notification.
+  if (show_mode == ShowMode::kHover && is_showing_for_notification()) {
+    return;
+  }
   if (target_ != target || !bubble_manager_) {
     // The target is part of the WebUI URL, so each target needs its own bubble
     // manager.
@@ -136,19 +153,9 @@ void AgentFlyoutBubbleController::ShowImpl(views::View* anchor,
     bubble_manager_observation_.Observe(bubble_manager_.get());
   }
   if (IsShowing()) {
-    // Promoting a hover flyout to persistent stops mouse-exit dismissal and
-    // activates the bubble so standard click-outside / Escape dismissal works.
-    if (showing_for_hover_ && !for_hover) {
-      StopWatchingHover();
-      showing_for_hover_ = false;
-      if (extension_popup_) {
-        extension_popup_->Activate();
-      } else if (views::Widget* widget = GetBubbleWidget()) {
-        widget->widget_delegate()->SetCanActivate(true);
-        if (widget->IsVisible()) {
-          widget->Activate();
-        }
-      }
+    if (show_mode_ != ShowMode::kPersistent &&
+        show_mode == ShowMode::kPersistent) {
+      PromoteToPersistent();
     }
     return;
   }
@@ -159,11 +166,8 @@ void AgentFlyoutBubbleController::ShowImpl(views::View* anchor,
   bubble_widget_observation_.Reset();
   last_deactivation_close_time_ = base::TimeTicks();
   last_deactivation_close_target_.reset();
-  showing_for_hover_ = for_hover;
-  if (!ShowFlyoutContent(anchor, for_hover)) {
-    return;
-  }
-  if (!for_hover) {
+  show_mode_ = show_mode;
+  if (!ShowFlyoutContent(anchor) || show_mode_ != ShowMode::kHover) {
     return;
   }
   // MouseWatcher watches the pointer in all of Chrome's windows, since the
@@ -173,6 +177,29 @@ void AgentFlyoutBubbleController::ShowImpl(views::View* anchor,
       std::make_unique<views::MouseWatcher>(std::make_unique<HoverArea>(*this),
                                             /*listener=*/this);
   mouse_watcher_->Start(anchor->GetWidget()->GetNativeWindow());
+}
+
+void AgentFlyoutBubbleController::PromoteToPersistent() {
+  // Promoting stops mouse-exit dismissal and activates the bubble so standard
+  // click-outside and Escape dismissal work.
+  StopWatchingHover();
+  show_mode_ = ShowMode::kPersistent;
+  if (extension_popup_) {
+    extension_popup_->Activate();
+    return;
+  }
+  views::Widget* widget = GetBubbleWidget();
+  CHECK(widget);
+  views::BubbleDialogDelegate* bubble =
+      widget->widget_delegate()->AsBubbleDialogDelegate();
+  bubble->SetCanActivate(true);
+  bubble->set_close_on_deactivate(true);
+  // Once the page is ready, the bubble activates and focuses its contents.
+  if (!widget->IsVisible()) {
+    return;
+  }
+  widget->Activate();
+  bubble_manager_->GetContentsWrapper()->web_contents()->Focus();
 }
 
 void AgentFlyoutBubbleController::Close() {
@@ -199,7 +226,7 @@ bool AgentFlyoutBubbleController::IsShowingFor(const Target& target) const {
 
 bool AgentFlyoutBubbleController::WasRecentlyClosedByDeactivation(
     const Target& target) const {
-  if (!showing_for_hover_ && target_ == target) {
+  if (show_mode_ == ShowMode::kPersistent && target_ == target) {
     if (views::Widget* widget = GetBubbleWidget();
         widget && widget->IsClosed() &&
         widget->closed_reason() == views::Widget::ClosedReason::kLostFocus) {
@@ -220,7 +247,7 @@ void AgentFlyoutBubbleController::MouseMovedOutOfHost() {
 }
 
 void AgentFlyoutBubbleController::OnWidgetClosing(views::Widget* widget) {
-  if (!showing_for_hover_ &&
+  if (show_mode_ == ShowMode::kPersistent &&
       widget->closed_reason() == views::Widget::ClosedReason::kLostFocus) {
     last_deactivation_close_time_ = base::TimeTicks::Now();
     last_deactivation_close_target_ = target_;
@@ -228,7 +255,7 @@ void AgentFlyoutBubbleController::OnWidgetClosing(views::Widget* widget) {
 }
 
 void AgentFlyoutBubbleController::OnWidgetDestroying(views::Widget* widget) {
-  if (!showing_for_hover_ &&
+  if (show_mode_ == ShowMode::kPersistent &&
       widget->closed_reason() == views::Widget::ClosedReason::kLostFocus) {
     last_deactivation_close_time_ = base::TimeTicks::Now();
     last_deactivation_close_target_ = target_;
@@ -245,15 +272,24 @@ void AgentFlyoutBubbleController::BeforeBubbleWidgetShowed(
     bubble_widget_observation_.Observe(widget);
   }
   // This runs before the bubble shows, including when the bubble manager
-  // shows cached contents synchronously, so a hover never activates the
-  // flyout.
-  if (showing_for_hover_) {
-    widget->widget_delegate()->SetCanActivate(false);
+  // shows cached contents synchronously, so a hover or notification never
+  // activates the flyout.
+  switch (show_mode_) {
+    case ShowMode::kPersistent:
+      return;
+    case ShowMode::kHover:
+      widget->widget_delegate()->SetCanActivate(false);
+      return;
+    case ShowMode::kNotification:
+      widget->widget_delegate()->SetCanActivate(false);
+      widget->widget_delegate()
+          ->AsBubbleDialogDelegate()
+          ->set_close_on_deactivate(false);
+      return;
   }
 }
 
-bool AgentFlyoutBubbleController::ShowFlyoutContent(views::View* anchor,
-                                                    bool for_hover) {
+bool AgentFlyoutBubbleController::ShowFlyoutContent(views::View* anchor) {
   if (target_->extension_id) {
     Profile* profile = browser_->GetProfile();
     if (const AgentService* service =
@@ -268,8 +304,7 @@ bool AgentFlyoutBubbleController::ShowFlyoutContent(views::View* anchor,
                   ->enabled_extensions()
                   .GetByID(*target_->extension_id);
           if (extension &&
-              ShowExtensionPopupForUrl(anchor, *extension, agent->flyout_url,
-                                       for_hover)) {
+              ShowExtensionPopupForUrl(anchor, *extension, agent->flyout_url)) {
             return true;
           }
         }
@@ -278,7 +313,7 @@ bool AgentFlyoutBubbleController::ShowFlyoutContent(views::View* anchor,
   }
   switch (prefs::GetFlyoutContent(browser_->GetProfile()->GetPrefs())) {
     case prefs::FlyoutContent::kAgent:
-      if (ShowExtensionPopup(anchor, for_hover)) {
+      if (ShowExtensionPopup(anchor)) {
         return true;
       }
       break;
@@ -288,8 +323,7 @@ bool AgentFlyoutBubbleController::ShowFlyoutContent(views::View* anchor,
   return bubble_manager_->ShowBubble(anchor, arrow_);
 }
 
-bool AgentFlyoutBubbleController::ShowExtensionPopup(views::View* anchor,
-                                                     bool for_hover) {
+bool AgentFlyoutBubbleController::ShowExtensionPopup(views::View* anchor) {
   // The all-agents flyout has no single agent, so it always shows the WebUI.
   if (!target_->extension_id) {
     return false;
@@ -315,14 +349,13 @@ bool AgentFlyoutBubbleController::ShowExtensionPopup(views::View* anchor,
     return false;
   }
   return ShowExtensionPopupForUrl(anchor, *extension,
-                                  action->GetPopupUrl(tab_id), for_hover);
+                                  action->GetPopupUrl(tab_id));
 }
 
 bool AgentFlyoutBubbleController::ShowExtensionPopupForUrl(
     views::View* anchor,
     const extensions::Extension& extension,
-    const GURL& popup_url,
-    bool for_hover) {
+    const GURL& popup_url) {
   if (!popup_url.is_valid() ||
       !popup_url.SchemeIs(extensions::kExtensionScheme) ||
       url::Origin::Create(popup_url) != extension.origin()) {
@@ -338,7 +371,8 @@ bool AgentFlyoutBubbleController::ShowExtensionPopupForUrl(
   // doesn't know about this popup and can show another one for the agent.
   extension_popup_ = &ExtensionPopup::ShowPopup(
       browser_, std::move(host), views::BubbleAnchor(anchor), arrow_,
-      PopupShowAction::kShow, ShowPopupCallback(), /*activate=*/!for_hover);
+      PopupShowAction::kShow, ShowPopupCallback(),
+      /*activate=*/show_mode_ == ShowMode::kPersistent);
   bubble_widget_observation_.Observe(extension_popup_->GetWidget());
   return true;
 }

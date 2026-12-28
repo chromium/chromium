@@ -188,7 +188,8 @@ bool AgentToolbarButtonsContainer::IsPersistentFlyoutShowingOrRecentlyDismissed(
 
 bool AgentToolbarButtonsContainer::IsPersistentFlyoutShowingOrRecentlyDismissed(
     const AgentFlyoutBubbleController::Target& target) const {
-  return (flyout_.IsShowingFor(target) && !flyout_.is_showing_for_hover()) ||
+  return (flyout_.IsShowingFor(target) && !flyout_.is_showing_for_hover() &&
+          !flyout_.is_showing_for_notification()) ||
          flyout_.WasRecentlyClosedByDeactivation(target);
 }
 
@@ -444,8 +445,10 @@ void AgentToolbarButtonsContainer::HandleNotificationCenterButtonPressed(
     CloseFlyout();
     return;
   }
-  // The all-agents flyout is never shown for hover.
-  if (flyout_.IsShowingFor(AgentFlyoutBubbleController::Target::AllAgents())) {
+  // The all-agents flyout is never shown for hover. A press while it shows for
+  // a notification makes it persistent instead of closing it.
+  if (flyout_.IsShowingFor(AgentFlyoutBubbleController::Target::AllAgents()) &&
+      !flyout_.is_showing_for_notification()) {
     CloseFlyout();
     return;
   }

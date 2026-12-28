@@ -46,6 +46,7 @@
 #include "extensions/test/test_extension_dir.h"
 #include "net/base/url_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/event_utils.h"
@@ -58,6 +59,7 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace agents {
 namespace {
@@ -76,13 +78,18 @@ class AgentFlyoutBubbleControllerBrowserTest : public InProcessBrowserTest {
     return BrowserView::GetBrowserViewForBrowser(browser());
   }
 
-  // Waits until the page has rendered and asked to be shown.
+  // Waits until the page has rendered and asked to be shown. Returns false
+  // right away if the flyout closes first.
   [[nodiscard]] bool WaitForVisible(AgentFlyoutBubbleController& controller) {
     return base::test::RunUntil([&] {
-      views::Widget* widget =
-          controller.bubble_manager_for_testing()->GetBubbleWidget();
-      return widget && widget->IsVisible();
-    });
+             return !controller.IsShowing() || IsVisible(controller);
+           }) &&
+           IsVisible(controller);
+  }
+
+  bool IsVisible(AgentFlyoutBubbleController& controller) {
+    views::Widget* widget = GetBubbleWidget(controller);
+    return widget && widget->IsVisible();
   }
 
   views::Widget* GetBubbleWidget(AgentFlyoutBubbleController& controller) {
@@ -673,6 +680,49 @@ IN_PROC_BROWSER_TEST_F(AgentPartnerFlyoutBrowserTest,
             observer.actions()[0].second.type);
   EXPECT_EQ(browser()->GetSessionID().id(),
             observer.actions()[0].second.window_id);
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       ShowAllForNotificationKeepsSingleAgentFlyout) {
+  AgentFlyoutBubbleController controller(browser());
+  controller.Show(anchor(), kExtensionIdA);
+
+  controller.ShowAllForNotification(anchor());
+
+  EXPECT_TRUE(controller.IsShowingFor(
+      AgentFlyoutBubbleController::Target::ForAgent(kExtensionIdA)));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       ShowAllForNotificationKeepsPersistentFlyout) {
+  AgentFlyoutBubbleController controller(browser());
+  controller.ShowAll(anchor());
+
+  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+
+  EXPECT_FALSE(controller.is_showing_for_notification());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       NotificationFlyoutClosesOnTabSwitch) {
+  AgentFlyoutBubbleController controller(browser());
+  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+
+  ASSERT_TRUE(
+      AddTabAtIndex(1, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
+
+  EXPECT_FALSE(controller.IsShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       HoverDoesNotReplaceNotificationFlyout) {
+  AgentFlyoutBubbleController controller(browser());
+  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+
+  controller.ShowForHover(anchor(), kExtensionIdA);
+
+  EXPECT_TRUE(controller.IsShowingFor(
+      AgentFlyoutBubbleController::Target::AllAgents()));
 }
 
 }  // namespace

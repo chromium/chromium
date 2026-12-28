@@ -9,6 +9,7 @@
 #include "base/files/file_path.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -28,10 +29,14 @@
 #include "chrome/browser/ui/views/extensions/extension_popup.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/common/url_constants.h"
 #include "content/public/test/browser_test.h"
 #include "extensions/common/extension.h"
 #include "extensions/test/test_extension_dir.h"
@@ -46,12 +51,18 @@
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "url/gurl.h"
 
 namespace agents {
 namespace {
 
 constexpr char kExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 constexpr char kSecondExtensionId[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+GURL GetAllAgentsFlyoutUrl() {
+  return GURL(base::StrCat({content::kChromeUIScheme, "://",
+                            chrome::kChromeUIAgentsFlyoutHost, "/"}));
+}
 
 // Tests the hover flyout with real pointer input and window activation, which
 // browser_tests can't control.
@@ -123,6 +134,42 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
       views::Widget* widget = GetBubbleWidget(flyout);
       return widget && widget->IsVisible();
     });
+  }
+
+  // Shows the all-agents flyout for a notification anchored to `button` and
+  // waits for it.
+  [[nodiscard]] bool ShowAllForNotificationAndWait(views::View* button) {
+    AgentFlyoutBubbleController& flyout = container()->flyout_for_testing();
+    return flyout.ShowAllForNotification(button) && WaitForVisible(flyout);
+  }
+
+  // Waits until the flyout's page has rendered and asked to be shown. Returns
+  // false right away if the flyout closes first.
+  [[nodiscard]] bool WaitForVisible(AgentFlyoutBubbleController& controller) {
+    return base::test::RunUntil([&] {
+             return !controller.IsShowing() || IsVisible(controller);
+           }) &&
+           IsVisible(controller);
+  }
+
+  bool IsVisible(AgentFlyoutBubbleController& controller) {
+    views::Widget* widget = GetBubbleWidget(controller);
+    return widget && widget->IsVisible();
+  }
+
+  GURL GetLoadedUrl(AgentFlyoutBubbleController& controller) {
+    return controller.bubble_manager_for_testing()
+        ->GetContentsWrapper()
+        ->web_contents()
+        ->GetLastCommittedURL();
+  }
+
+  // Clicks the center of `view`.
+  [[nodiscard]] bool ClickCenterOf(views::View* view) {
+    return ui_test_utils::SendMouseMoveSync(
+               view->GetBoundsInScreen().CenterPoint()) &&
+           ui_test_utils::SendMouseEventsSync(
+               ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP);
   }
 
   views::Widget* GetBubbleWidget(AgentFlyoutBubbleController& controller) {
@@ -681,6 +728,63 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   views::test::WaitForWidgetActive(widget, true);
 
   EXPECT_TRUE(widget->IsActive());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       ClickPromotesNotificationFlyout) {
+  AgentNotificationCenterToolbarButton* button =
+      SetUpAgentWithConversation(Agent::Conversation::Status::kNeedsHumanInput);
+  AgentFlyoutBubbleController& flyout = container()->flyout_for_testing();
+  ASSERT_TRUE(ShowAllForNotificationAndWait(button));
+
+  ASSERT_TRUE(ClickCenterOf(button));
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return GetBubbleWidget(flyout)->IsActive(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       SecondClickClosesPromotedNotificationFlyout) {
+  AgentNotificationCenterToolbarButton* button =
+      SetUpAgentWithConversation(Agent::Conversation::Status::kNeedsHumanInput);
+  AgentFlyoutBubbleController& flyout = container()->flyout_for_testing();
+  ASSERT_TRUE(ShowAllForNotificationAndWait(button));
+  ASSERT_TRUE(ClickCenterOf(button));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return GetBubbleWidget(flyout)->IsActive(); }));
+
+  ASSERT_TRUE(ClickCenterOf(button));
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !flyout.IsShowing(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       ShowAllForNotificationLoadsUrlWithoutExtensionId) {
+  AgentFlyoutBubbleController controller(browser());
+  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+  ASSERT_TRUE(WaitForVisible(controller));
+
+  EXPECT_EQ(GetAllAgentsFlyoutUrl(), GetLoadedUrl(controller));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       ShowAllForNotificationDoesNotActivate) {
+  AgentFlyoutBubbleController controller(browser());
+  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+  ASSERT_TRUE(WaitForVisible(controller));
+
+  EXPECT_FALSE(GetBubbleWidget(controller)->CanActivate());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       ShowAllPromotesNotificationFlyout) {
+  AgentFlyoutBubbleController controller(browser());
+  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+  ASSERT_TRUE(WaitForVisible(controller));
+
+  controller.ShowAll(anchor());
+
+  EXPECT_TRUE(GetBubbleWidget(controller)->CanActivate());
 }
 
 }  // namespace
