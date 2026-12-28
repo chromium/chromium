@@ -445,7 +445,7 @@ HTMLMediaElement::HTMLMediaElement(const QualifiedName& tag_name,
     : HTMLElement(tag_name, document),
       ActiveScriptWrappable<HTMLMediaElement>({}),
       ExecutionContextLifecycleStateObserver(GetExecutionContext()),
-      load_timer_(document.GetTaskRunner(TaskType::kInternalMedia),
+      load_timer_(document.GetTaskRunner(TaskType::kMediaElementEvent),
                   this,
                   &HTMLMediaElement::LoadTimerFired),
       audio_tracks_timer_(document.GetTaskRunner(TaskType::kInternalMedia),
@@ -466,7 +466,7 @@ HTMLMediaElement::HTMLMediaElement(const QualifiedName& tag_name,
       async_event_queue_(
           MakeGarbageCollected<EventQueue>(GetExecutionContext(),
                                            TaskType::kMediaElementEvent)),
-      deferred_load_timer_(document.GetTaskRunner(TaskType::kInternalMedia),
+      deferred_load_timer_(document.GetTaskRunner(TaskType::kMediaElementEvent),
                            this,
                            &HTMLMediaElement::DeferredLoadTimerFired),
       audio_tracks_(MakeGarbageCollected<AudioTrackList>(*this)),
@@ -524,7 +524,7 @@ void HTMLMediaElement::DidMoveToNewDocument(Document& old_document) {
   }
 
   load_timer_.MoveToNewTaskRunner(
-      GetDocument().GetTaskRunner(TaskType::kInternalMedia));
+      GetDocument().GetTaskRunner(TaskType::kMediaElementEvent));
   progress_event_timer_.MoveToNewTaskRunner(
       GetDocument().GetTaskRunner(TaskType::kInternalMedia));
   playback_progress_timer_.MoveToNewTaskRunner(
@@ -532,7 +532,7 @@ void HTMLMediaElement::DidMoveToNewDocument(Document& old_document) {
   audio_tracks_timer_.MoveToNewTaskRunner(
       GetDocument().GetTaskRunner(TaskType::kInternalMedia));
   deferred_load_timer_.MoveToNewTaskRunner(
-      GetDocument().GetTaskRunner(TaskType::kInternalMedia));
+      GetDocument().GetTaskRunner(TaskType::kMediaElementEvent));
   removed_from_document_timer_.MoveToNewTaskRunner(
       GetDocument().GetTaskRunner(TaskType::kInternalMedia));
 

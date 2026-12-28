@@ -427,7 +427,8 @@ MediaControlsImpl::MediaControlsImpl(HTMLMediaElement& media_element)
       rotate_to_fullscreen_delegate_(nullptr),
       display_cutout_delegate_(nullptr),
       hide_media_controls_timer_(
-          media_element.GetDocument().GetTaskRunner(TaskType::kInternalMedia),
+          media_element.GetDocument().GetTaskRunner(
+              TaskType::kMediaElementEvent),
           this,
           &MediaControlsImpl::HideMediaControlsTimerFired),
       hide_timer_behavior_flags_(kIgnoreNone),
@@ -437,16 +438,18 @@ MediaControlsImpl::MediaControlsImpl(HTMLMediaElement& media_element)
           media_element.GetDocument().domWindow(),
           MakeGarbageCollected<MediaControlsResizeObserverDelegate>(this))),
       element_size_changed_timer_(
-          media_element.GetDocument().GetTaskRunner(TaskType::kInternalMedia),
+          media_element.GetDocument().GetTaskRunner(
+              TaskType::kMediaElementEvent),
           this,
           &MediaControlsImpl::ElementSizeChangedTimerFired),
       keep_showing_until_timer_fires_(false),
-      tap_timer_(
-          media_element.GetDocument().GetTaskRunner(TaskType::kInternalMedia),
-          this,
-          &MediaControlsImpl::TapTimerFired),
+      tap_timer_(media_element.GetDocument().GetTaskRunner(
+                     TaskType::kMediaElementEvent),
+                 this,
+                 &MediaControlsImpl::TapTimerFired),
       volume_slider_wanted_timer_(
-          media_element.GetDocument().GetTaskRunner(TaskType::kInternalMedia),
+          media_element.GetDocument().GetTaskRunner(
+              TaskType::kMediaElementEvent),
           this,
           &MediaControlsImpl::VolumeSliderWantedTimerFired),
       text_track_manager_(

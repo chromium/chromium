@@ -62,7 +62,7 @@ MediaControlTimelineElement::MediaControlTimelineElement(
     MediaControlsImpl& media_controls)
     : MediaControlSliderElement(media_controls),
       render_timeline_timer_(
-          GetDocument().GetTaskRunner(TaskType::kInternalMedia),
+          GetDocument().GetTaskRunner(TaskType::kMediaElementEvent),
           this,
           &MediaControlTimelineElement::RenderTimelineTimerFired) {
   SetShadowPseudoId(AtomicString("-webkit-media-controls-timeline"));
