@@ -80,6 +80,7 @@
 #include "sql/sqlite_result_code.h"
 #include "sql/sqlite_result_code_values.h"
 #include "sql/transaction.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
@@ -2442,7 +2443,16 @@ std::vector<AnnotatedVisit> HistoryBackend::ToAnnotatedVisitsFromRows(
     GetVisitsSource(visit_rows, &sources);
   }
 
-  base::flat_map<VisitID, VisitRow> redirect_start_cache;
+  struct RedirectStartInfo {
+    VisitID referring_visit = 0;
+    VisitID opener_visit = 0;
+  };
+  // Recent-first queries typically deliver visits in descending `VisitID`
+  // order, where inserting into a sorted-vector `base::flat_map` is O(N^2).
+  absl::flat_hash_map<VisitID, RedirectStartInfo> redirect_start_cache;
+  if (compute_redirect_chain_start_properties) {
+    redirect_start_cache.reserve(visit_rows.size());
+  }
   std::vector<AnnotatedVisit> annotated_visits;
   for (const auto& visit_row : visit_rows) {
     // Add a result row for this visit, get the URL info from the DB.
@@ -2468,14 +2478,15 @@ std::vector<AnnotatedVisit> HistoryBackend::ToAnnotatedVisitsFromRows(
     VisitID referring_visit_of_redirect_chain_start = 0;
     VisitID opener_visit_of_redirect_chain_start = 0;
     if (compute_redirect_chain_start_properties) {
-      VisitRow redirect_start;
+      RedirectStartInfo redirect_start;
       auto it = redirect_start_cache.find(visit_row.visit_id);
       if (it != redirect_start_cache.end()) {
         redirect_start = it->second;
       } else {
         VisitVector redirect_chain = GetRedirectChain(visit_row);
         if (!redirect_chain.empty()) {
-          redirect_start = redirect_chain.front();
+          redirect_start = {redirect_chain.front().referring_visit,
+                            redirect_chain.front().opener_visit};
           for (const auto& chain_visit : redirect_chain) {
             redirect_start_cache[chain_visit.visit_id] = redirect_start;
           }

@@ -7406,6 +7406,69 @@ TEST_F(HistoryBackendTest, GetAnnotatedVisits_LongRedirectChain) {
   EXPECT_EQ(annotated_visits.size(), static_cast<size_t>(kChainLength));
 }
 
+TEST_F(HistoryBackendTest, GetAnnotatedVisits_RedirectChainStartCache) {
+  constexpr int kChainLength = 5;
+  base::Time now = base::Time::Now();
+
+  auto [opener_url_id, opener_visit_id] = backend_->AddPageVisit(
+      GURL("https://example.com/opener"), now - base::Seconds(2),
+      /*referring_visit=*/0, /*external_referrer_url=*/GURL(),
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                ui::PAGE_TRANSITION_CHAIN_START |
+                                ui::PAGE_TRANSITION_CHAIN_END),
+      /*hidden=*/false, SOURCE_BROWSED, VisitResponseCodeCategory::kNot404,
+      /*should_increment_typed_count=*/false, /*opener_visit=*/0,
+      /*consider_for_ntp_most_visited=*/true);
+
+  auto [referrer_url_id, referrer_visit_id] = backend_->AddPageVisit(
+      GURL("https://example.com/referrer"), now - base::Seconds(1),
+      /*referring_visit=*/0, /*external_referrer_url=*/GURL(),
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                ui::PAGE_TRANSITION_CHAIN_START |
+                                ui::PAGE_TRANSITION_CHAIN_END),
+      /*hidden=*/false, SOURCE_BROWSED, VisitResponseCodeCategory::kNot404,
+      /*should_increment_typed_count=*/false, /*opener_visit=*/0,
+      /*consider_for_ntp_most_visited=*/true);
+
+  auto [url_id, prev_visit_id] = backend_->AddPageVisit(
+      GURL("https://example.com/start"), now,
+      /*referring_visit=*/referrer_visit_id,
+      /*external_referrer_url=*/GURL(),
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_LINK |
+                                ui::PAGE_TRANSITION_CHAIN_START |
+                                ui::PAGE_TRANSITION_CHAIN_END),
+      /*hidden=*/false, SOURCE_BROWSED, VisitResponseCodeCategory::kNot404,
+      /*should_increment_typed_count=*/false, /*opener_visit=*/opener_visit_id,
+      /*consider_for_ntp_most_visited=*/true);
+
+  for (int i = 1; i < kChainLength; ++i) {
+    auto [refresh_url_id, next_visit_id] = backend_->AddPageVisit(
+        GURL("https://example.com/refresh"), now + base::Seconds(i),
+        /*referring_visit=*/prev_visit_id,
+        /*external_referrer_url=*/GURL(),
+        ui::PageTransitionFromInt(ui::PAGE_TRANSITION_LINK |
+                                  ui::PAGE_TRANSITION_CLIENT_REDIRECT |
+                                  ui::PAGE_TRANSITION_CHAIN_END),
+        /*hidden=*/false, SOURCE_BROWSED, VisitResponseCodeCategory::kNot404,
+        /*should_increment_typed_count=*/false, /*opener_visit=*/0,
+        /*consider_for_ntp_most_visited=*/true);
+    prev_visit_id = next_visit_id;
+  }
+
+  QueryOptions options;
+  options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
+  options.max_count = kChainLength;
+
+  auto annotated_visits = backend_->GetAnnotatedVisits(
+      options, /*compute_redirect_chain_start_properties=*/true,
+      /*get_unclustered_visits_only=*/false);
+  ASSERT_EQ(annotated_visits.size(), static_cast<size_t>(kChainLength));
+  for (const AnnotatedVisit& visit : annotated_visits) {
+    EXPECT_EQ(visit.referring_visit_of_redirect_chain_start, referrer_visit_id);
+    EXPECT_EQ(visit.opener_visit_of_redirect_chain_start, opener_visit_id);
+  }
+}
+
 TEST_F(HistoryBackendTest, JourneysSyncDisabledByDefault) {
   ASSERT_TRUE(backend_);
   EXPECT_EQ(backend_->GetJourneysSyncControllerDelegate(), nullptr);
