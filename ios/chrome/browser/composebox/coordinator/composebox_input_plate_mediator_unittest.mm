@@ -790,6 +790,7 @@ class ComposeboxInputPlateMediatorTest : public PlatformTest {
   void SetToolAllowed(omnibox::ToolMode tool, bool add_tool_rule = true) {
     auto* tool_config = searchbox_config_.add_tool_configs();
     tool_config->set_tool(tool);
+    tool_config->set_menu_label("Tool");
 
     if (add_tool_rule) {
       auto* rule = tool_config->mutable_rule();

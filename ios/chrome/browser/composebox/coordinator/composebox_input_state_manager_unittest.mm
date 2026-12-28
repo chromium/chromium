@@ -187,6 +187,7 @@ TEST_F(ComposeboxInputStateManagerTest, StateObservation) {
       omnibox::ToolMode::TOOL_MODE_CANVAS);
   omnibox::ToolConfig* tool_config = config.add_tool_configs();
   tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  tool_config->set_menu_label("Canvas");
   omnibox::ToolRule* rule = tool_config->mutable_rule();
   rule->set_allow_all_input_types(true);
   rule->set_allow_all_models(true);
@@ -258,6 +259,7 @@ TEST_F(ComposeboxInputStateManagerTest, Preselection) {
       omnibox::ToolMode::TOOL_MODE_CANVAS);
   omnibox::ToolConfig* tool_config = config.add_tool_configs();
   tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  tool_config->set_menu_label("Canvas");
   omnibox::ToolRule* rule = tool_config->mutable_rule();
   rule->set_allow_all_input_types(true);
   rule->set_allow_all_models(true);
@@ -300,6 +302,7 @@ TEST_F(ComposeboxInputStateManagerTest, PreselectionRestricted) {
       omnibox::ToolMode::TOOL_MODE_CANVAS);
   omnibox::ToolConfig* tool_config = config.add_tool_configs();
   tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  tool_config->set_menu_label("Canvas");
   omnibox::ToolRule* rule = tool_config->mutable_rule();
   rule->set_allow_all_input_types(true);
   rule->set_allow_all_models(true);
@@ -397,6 +400,7 @@ TEST_F(ComposeboxInputStateManagerTest,
   config.mutable_rule_set();
   omnibox::ToolConfig* tool_config = config.add_tool_configs();
   tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  tool_config->set_menu_label("Create Images");
   tool_config->mutable_rule()->set_allow_all_input_types(true);
   EXPECT_CALL(*mock_aim_service_, GetSearchboxConfig())
       .WillRepeatedly(testing::Return(&config));
@@ -494,6 +498,7 @@ TEST_F(ComposeboxInputStateManagerTest,
       omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
   omnibox::ToolConfig* tool_config = config.add_tool_configs();
   tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  tool_config->set_menu_label("Create Images");
   tool_config->mutable_rule()->set_allow_all_input_types(true);
   EXPECT_CALL(*mock_aim_service_, GetSearchboxConfig())
       .WillRepeatedly(testing::Return(&config));
@@ -721,6 +726,7 @@ TEST_F(ComposeboxInputStateManagerTest,
       omnibox::ToolMode::TOOL_MODE_CANVAS);
   omnibox::ToolConfig* tool_config = config.add_tool_configs();
   tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  tool_config->set_menu_label("Canvas");
   tool_config->mutable_rule()->set_allow_all_input_types(true);
   EXPECT_CALL(*mock_aim_service_, GetSearchboxConfig())
       .WillRepeatedly(testing::Return(&config));
@@ -752,6 +758,7 @@ TEST_F(ComposeboxInputStateManagerTest,
       omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
   omnibox::ToolConfig* tool_config = config.add_tool_configs();
   tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+  tool_config->set_menu_label("Pro");
   tool_config->mutable_rule()->set_allow_all_input_types(true);
   EXPECT_CALL(*mock_aim_service_, GetSearchboxConfig())
       .WillRepeatedly(testing::Return(&config));
@@ -813,6 +820,7 @@ TEST_F(ComposeboxInputStateManagerTest,
 
   omnibox::ToolConfig* tool_config = config.add_tool_configs();
   tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  tool_config->set_menu_label("Create image");
   omnibox::ToolRule* rule = tool_config->mutable_rule();
   rule->set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
   rule->set_allow_all_input_types(true);
@@ -1221,6 +1229,7 @@ TEST_F(ComposeboxInputStateManagerTest, Reconcile_NoOpWhenMatching) {
       omnibox::ToolMode::TOOL_MODE_CANVAS);
   omnibox::ToolConfig* tool_config = config.add_tool_configs();
   tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  tool_config->set_menu_label("Canvas");
   tool_config->mutable_rule()->set_allow_all_input_types(true);
   EXPECT_CALL(*mock_aim_service_, GetSearchboxConfig())
       .WillRepeatedly(testing::Return(&config));
@@ -1259,6 +1268,7 @@ TEST_F(ComposeboxInputStateManagerTest,
       omnibox::ToolMode::TOOL_MODE_CANVAS);
   omnibox::ToolConfig* tool_config = config.add_tool_configs();
   tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  tool_config->set_menu_label("Canvas");
   tool_config->mutable_rule()->set_allow_all_input_types(true);
   EXPECT_CALL(*mock_aim_service_, GetSearchboxConfig())
       .WillRepeatedly(testing::Return(&config));
@@ -1296,6 +1306,7 @@ TEST_F(ComposeboxInputStateManagerTest,
       omnibox::ToolMode::TOOL_MODE_CANVAS);
   omnibox::ToolConfig* tool_config = allow_config.add_tool_configs();
   tool_config->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  tool_config->set_menu_label("Canvas");
   tool_config->mutable_rule()->set_allow_all_input_types(true);
   EXPECT_CALL(*mock_aim_service_, GetSearchboxConfig())
       .WillRepeatedly(testing::Return(&allow_config));
@@ -1571,6 +1582,7 @@ TEST_F(ComposeboxInputStateManagerTest,
   config.mutable_rule_set();
   omnibox::ToolConfig* canvas_config = config.add_tool_configs();
   canvas_config->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  canvas_config->set_menu_label("Canvas");
   canvas_config->mutable_rule()->set_allow_all_input_types(true);
   EXPECT_CALL(*mock_aim_service_, GetSearchboxConfig())
       .WillRepeatedly(testing::Return(&config));
@@ -1638,6 +1650,7 @@ TEST_F(ComposeboxInputStateManagerTest,
   config.mutable_rule_set();
   omnibox::ToolConfig* canvas_config = config.add_tool_configs();
   canvas_config->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  canvas_config->set_menu_label("Canvas");
   canvas_config->mutable_rule()->set_allow_all_input_types(true);
   EXPECT_CALL(*mock_aim_service_, GetSearchboxConfig())
       .WillRepeatedly(testing::Return(&config));
@@ -1866,6 +1879,7 @@ TEST_F(ComposeboxInputStateManagerTest,
   config.mutable_rule_set();
   omnibox::ToolConfig* deep_browse_config = config.add_tool_configs();
   deep_browse_config->set_tool(omnibox::ToolMode::TOOL_MODE_DEEP_BROWSE);
+  deep_browse_config->set_menu_label("Deep Browse");
   omnibox::ToolRule* rule = deep_browse_config->mutable_rule();
   rule->set_tool(omnibox::ToolMode::TOOL_MODE_DEEP_BROWSE);
   rule->set_allow_all_input_types(true);
@@ -1914,6 +1928,7 @@ class ComposeboxInputStateManagerDynamicAimFulfillmentTest
 
     omnibox::ToolConfig* image_gen_config = config_.add_tool_configs();
     image_gen_config->set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+    image_gen_config->set_menu_label("Create Images");
     image_gen_config->mutable_rule()->set_allow_all_input_types(true);
     omnibox::UrlParam* imgn = image_gen_config->add_aim_url_params();
     imgn->set_param_key("imgn");
@@ -2214,6 +2229,19 @@ TEST_F(ComposeboxInputStateManagerTest,
   ASSERT_EQ(state.toolItems.count, 2u);
   EXPECT_EQ(state.toolItems[0].toolMode, omnibox::ToolMode::TOOL_MODE_AIM);
   EXPECT_EQ(state.toolItems[1].toolMode, omnibox::ToolMode::TOOL_MODE_CANVAS);
+}
+
+// Tests that a server tool without a `menu_label` cannot be selected.
+TEST_F(ComposeboxInputStateManagerTest, UnlabeledServerToolCannotBeSelected) {
+  omnibox::SearchboxConfig config;
+  config.mutable_rule_set()->add_allowed_tools(
+      omnibox::ToolMode::TOOL_MODE_CANVAS);
+  AddToolConfig(config, omnibox::ToolMode::TOOL_MODE_CANVAS);
+  ApplySearchboxConfig(config);
+
+  [manager_ setActiveToolMode:omnibox::ToolMode::TOOL_MODE_CANVAS];
+
+  EXPECT_EQ(manager_.activeToolMode, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
 }
 
 // Tests that empty `chip_label`, `hint_text`, and `chip_a11y_label` fall back

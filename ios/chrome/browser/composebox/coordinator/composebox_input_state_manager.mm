@@ -8,6 +8,7 @@
 #import <optional>
 #import <ranges>
 #import <unordered_map>
+#import <unordered_set>
 
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
@@ -94,6 +95,12 @@ NSString* FallbackSubtitleForTool(omnibox::ToolMode tool_mode) {
 bool IsPrimaryMenuTool(omnibox::ToolMode tool_mode) {
   return tool_mode == omnibox::ToolMode::TOOL_MODE_AIM ||
          tool_mode == omnibox::ToolMode::TOOL_MODE_GEMINI_PRO;
+}
+
+// Returns whether `config` has the required display fields to expose the tool
+// in the UI.
+bool IsToolValid(const omnibox::ToolConfig* config) {
+  return config && !config->menu_label().empty();
 }
 
 // Returns the local fallback icon for the given `model`, used when the server
@@ -1033,7 +1040,8 @@ omnibox::InputType InputTypeForItemType(ComposeboxInputItemType item_type) {
     case omnibox::ToolMode::TOOL_MODE_UNSPECIFIED:
       return _entrypoint != ComposeboxEntrypoint::kCobrowse;
     default:
-      return std::ranges::contains(_inputState->allowed_tools, toolMode);
+      return std::ranges::contains(_inputState->allowed_tools, toolMode) &&
+             IsToolValid([self toolConfigForToolMode:toolMode]);
   }
 }
 
@@ -1067,7 +1075,7 @@ omnibox::InputType InputTypeForItemType(ComposeboxInputItemType item_type) {
 }
 
 // Builds a `ComposeboxToolItem` for `toolMode`, or returns `nil` if the server
-// tool has no displayable label.
+// tool config is invalid.
 - (ComposeboxToolItem*)toolItemForToolMode:(omnibox::ToolMode)toolMode
                                   selected:(BOOL)selected
                                   disabled:(BOOL)disabled {
@@ -1095,7 +1103,7 @@ omnibox::InputType InputTypeForItemType(ComposeboxInputItemType item_type) {
   }
 
   const omnibox::ToolConfig* config = [self toolConfigForToolMode:toolMode];
-  if (!config || config->menu_label().empty()) {
+  if (!IsToolValid(config)) {
     return nil;
   }
   NSString* title = base::SysUTF8ToNSString(config->menu_label());
@@ -1155,6 +1163,7 @@ omnibox::InputType InputTypeForItemType(ComposeboxInputItemType item_type) {
                                                omnibox::ToolMode::TOOL_MODE_AIM
                                       disabled:NO]];
   }
+  std::unordered_set<omnibox::ToolMode> seenToolModes;
   for (omnibox::ToolKey toolKey : _inputState->allowed_tools) {
     if (!omnibox::ToolMode_IsValid(toolKey)) {
       continue;
@@ -1162,7 +1171,8 @@ omnibox::InputType InputTypeForItemType(ComposeboxInputItemType item_type) {
     omnibox::ToolMode toolMode = static_cast<omnibox::ToolMode>(toolKey);
     if (toolMode == defaultToolMode ||
         toolMode == omnibox::ToolMode::TOOL_MODE_AIM ||
-        toolMode == omnibox::ToolMode::TOOL_MODE_UNSPECIFIED) {
+        toolMode == omnibox::ToolMode::TOOL_MODE_UNSPECIFIED ||
+        !seenToolModes.insert(toolMode).second) {
       continue;
     }
     // TODO(crbug.com/584254458): Remove once the input plate pill, plain-AIM
