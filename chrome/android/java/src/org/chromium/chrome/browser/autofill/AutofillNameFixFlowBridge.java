@@ -131,7 +131,7 @@ final class AutofillNameFixFlowBridge implements AutofillNameFixFlowPromptDelega
             return;
         }
         mNameFixFlowPrompt =
-                AutofillNameFixFlowPrompt.createAsMessageFixFlowPrompt(
+                new AutofillNameFixFlowPrompt(
                         activity, this, mInferredName, mTitle, mIconId, mConfirmButtonLabel);
         mNameFixFlowPrompt.show(activity, modalDialogManager);
     }

@@ -121,7 +121,7 @@ final class AutofillExpirationDateFixFlowBridge
         }
 
         mExpirationDateFixFlowPrompt =
-                AutofillExpirationDateFixFlowPrompt.createAsMessageFixFlowPrompt(
+                new AutofillExpirationDateFixFlowPrompt(
                         activity, this, mTitle, mIconId, mCardLabel, mConfirmButtonLabel);
         mExpirationDateFixFlowPrompt.show(activity, modalDialogManager);
     }

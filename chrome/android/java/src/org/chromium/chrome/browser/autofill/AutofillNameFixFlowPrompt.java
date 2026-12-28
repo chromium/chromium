@@ -48,8 +48,14 @@ public class AutofillNameFixFlowPrompt extends AutofillSaveCardPromptBase
         void onUserAcceptCardholderName(String name);
     }
 
+    private final AutofillNameFixFlowPromptDelegate mDelegate;
+
+    private final EditText mUserNameInput;
+    private final ImageView mNameFixFlowTooltipIcon;
+    private @Nullable PopupWindow mNameFixFlowTooltipPopup;
+
     /**
-     * Create a dialog prompt for the use of infobar. This prompt does not include legal lines.
+     * Fix flow prompt to confirm user name before saving the card to Google.
      *
      * @param context The current context.
      * @param delegate A {@link AutofillNameFixFlowPromptDelegate} to handle events.
@@ -57,34 +63,14 @@ public class AutofillNameFixFlowPrompt extends AutofillSaveCardPromptBase
      * @param title Title of the prompt.
      * @param drawableId Drawable id on the title.
      * @param confirmButtonLabel Label for the confirm button.
-     * @return A {@link AutofillNameFixFlowPrompt} to confirm name.
      */
-    public static AutofillNameFixFlowPrompt createAsMessageFixFlowPrompt(
+    AutofillNameFixFlowPrompt(
             Context context,
             AutofillNameFixFlowPromptDelegate delegate,
             String inferredName,
             String title,
             int drawableId,
             String confirmButtonLabel) {
-        return new AutofillNameFixFlowPrompt(
-                context, delegate, inferredName, title, drawableId, confirmButtonLabel, false);
-    }
-
-    private final AutofillNameFixFlowPromptDelegate mDelegate;
-
-    private final EditText mUserNameInput;
-    private final ImageView mNameFixFlowTooltipIcon;
-    private @Nullable PopupWindow mNameFixFlowTooltipPopup;
-
-    /** Fix flow prompt to confirm user name before saving the card to Google. */
-    private AutofillNameFixFlowPrompt(
-            Context context,
-            AutofillNameFixFlowPromptDelegate delegate,
-            String inferredName,
-            String title,
-            int drawableId,
-            String confirmButtonLabel,
-            boolean filledConfirmButton) {
         super(
                 context,
                 delegate,
@@ -92,8 +78,7 @@ public class AutofillNameFixFlowPrompt extends AutofillSaveCardPromptBase
                 /* customTitleLayoutId= */ Resources.ID_NULL,
                 title,
                 drawableId,
-                confirmButtonLabel,
-                filledConfirmButton);
+                confirmButtonLabel);
         mDelegate = delegate;
         // Dialog of infobar doesn't show any details of the cc.
         mDialogView.findViewById(R.id.cc_details).setVisibility(View.GONE);

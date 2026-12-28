@@ -43,8 +43,7 @@ public class AutofillSaveCardPromptBaseTest {
                     /* customTitleLayoutId= */ Resources.ID_NULL,
                     /* title= */ "Title",
                     /* titleIcon= */ Resources.ID_NULL,
-                    /* confirmButtonLabel= */ "Confirm",
-                    /* filledConfirmButton= */ false);
+                    /* confirmButtonLabel= */ "Confirm");
         }
 
         @Override

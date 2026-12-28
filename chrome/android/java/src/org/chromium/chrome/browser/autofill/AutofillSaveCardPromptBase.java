@@ -64,7 +64,6 @@ public abstract class AutofillSaveCardPromptBase implements ModalDialogPropertie
      * @param title Title of the prompt dialog.
      * @param titleIcon Icon near the title. Set 0 to ignore this icon.
      * @param confirmButtonLabel The text of confirm button.
-     * @param filledConfirmButton Whether to use a button of filled style.
      */
     protected AutofillSaveCardPromptBase(
             Context context,
@@ -73,8 +72,7 @@ public abstract class AutofillSaveCardPromptBase implements ModalDialogPropertie
             @LayoutRes int customTitleLayoutId,
             String title,
             @DrawableRes int titleIcon,
-            String confirmButtonLabel,
-            boolean filledConfirmButton) {
+            String confirmButtonLabel) {
         mBaseDelegate = delegate;
         LayoutInflater inflater = LayoutInflater.from(context);
         mDialogView = inflater.inflate(R.layout.autofill_save_card_base_layout, null);
@@ -105,11 +103,8 @@ public abstract class AutofillSaveCardPromptBase implements ModalDialogPropertie
                         .with(ModalDialogProperties.POSITIVE_BUTTON_DISABLED, true)
                         .with(
                                 ModalDialogProperties.BUTTON_STYLES,
-                                filledConfirmButton
-                                        ? ModalDialogProperties.ButtonStyles
-                                                .PRIMARY_FILLED_NEGATIVE_OUTLINE
-                                        : ModalDialogProperties.ButtonStyles
-                                                .PRIMARY_OUTLINE_NEGATIVE_OUTLINE);
+                                ModalDialogProperties.ButtonStyles
+                                        .PRIMARY_OUTLINE_NEGATIVE_OUTLINE);
 
         updateTitleView(useCustomTitleView, title, titleIcon, builder, context);
         mDialogModel = builder.build();

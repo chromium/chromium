@@ -42,28 +42,6 @@ public class AutofillExpirationDateFixFlowPrompt extends AutofillSaveCardPromptB
         void onUserAcceptExpirationDate(String month, String year);
     }
 
-    /**
-     * Create a prompt dialog for the use of infobar. This dialog does not include legal lines.
-     *
-     * @param context The current context.
-     * @param delegate A {@link AutofillExpirationDateFixFlowPromptDelegate} to handle events.
-     * @param title Title of the dialog prompt.
-     * @param drawableId Drawable id on the title.
-     * @param cardLabel Label representing a card which will be saved.
-     * @param confirmButtonLabel Label for the confirm button.
-     * @return The prompt to confirm expiration data.
-     */
-    public static AutofillExpirationDateFixFlowPrompt createAsMessageFixFlowPrompt(
-            Context context,
-            AutofillExpirationDateFixFlowPromptDelegate delegate,
-            String title,
-            int drawableId,
-            String cardLabel,
-            String confirmButtonLabel) {
-        return new AutofillExpirationDateFixFlowPrompt(
-                context, delegate, title, drawableId, cardLabel, confirmButtonLabel, false);
-    }
-
     private final AutofillExpirationDateFixFlowPromptDelegate mDelegate;
 
     private final EditText mMonthInput;
@@ -73,15 +51,23 @@ public class AutofillExpirationDateFixFlowPrompt extends AutofillSaveCardPromptB
     private boolean mDidFocusOnMonth;
     private boolean mDidFocusOnYear;
 
-    /** Fix flow prompt to confirm expiration date before saving the card to Google. */
-    private AutofillExpirationDateFixFlowPrompt(
+    /**
+     * Fix flow prompt to confirm expiration date before saving the card to Google.
+     *
+     * @param context The current context.
+     * @param delegate A {@link AutofillExpirationDateFixFlowPromptDelegate} to handle events.
+     * @param title Title of the dialog prompt.
+     * @param drawableId Drawable id on the title.
+     * @param cardLabel Label representing a card which will be saved.
+     * @param confirmButtonLabel Label for the confirm button.
+     */
+    AutofillExpirationDateFixFlowPrompt(
             Context context,
             AutofillExpirationDateFixFlowPromptDelegate delegate,
             String title,
             int drawableId,
             String cardLabel,
-            String confirmButtonLabel,
-            boolean filledConfirmButton) {
+            String confirmButtonLabel) {
         super(
                 context,
                 delegate,
@@ -89,8 +75,7 @@ public class AutofillExpirationDateFixFlowPrompt extends AutofillSaveCardPromptB
                 R.layout.icon_after_title_view,
                 title,
                 drawableId,
-                confirmButtonLabel,
-                filledConfirmButton);
+                confirmButtonLabel);
         mDelegate = delegate;
         mErrorMessage = mDialogView.findViewById(R.id.error_message);
         // Infobar: show masked card number only.
