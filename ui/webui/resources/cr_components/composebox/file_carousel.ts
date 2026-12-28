@@ -53,6 +53,8 @@ export class ComposeboxFileCarouselElement extends CrLitElement {
 
   private mutationObserver_: MutationObserver|null = null;
   private fileCarouselContainer_: HTMLElement|null = null;
+  private readonly onContainerScroll_:
+      () => void = this.toggleGradient.bind(this);
 
   getThumbnailElementByUuid(uuid: UnguessableToken):
       ComposeboxFileThumbnailElement|null {
@@ -74,7 +76,7 @@ export class ComposeboxFileCarouselElement extends CrLitElement {
     }
     if (this.fileCarouselContainer_) {
       this.fileCarouselContainer_.removeEventListener(
-          'scroll', this.toggleGradient);
+          'scroll', this.onContainerScroll_);
     }
   }
 
@@ -105,7 +107,7 @@ export class ComposeboxFileCarouselElement extends CrLitElement {
 
     if (this.fileCarouselContainer_) {
       this.fileCarouselContainer_.removeEventListener(
-          'scroll', this.toggleGradient);
+          'scroll', this.onContainerScroll_);
     }
 
     if (!this.enableScrolling) {
@@ -116,9 +118,8 @@ export class ComposeboxFileCarouselElement extends CrLitElement {
     this.fileCarouselContainer_ =
         this.shadowRoot.querySelector('.file-carousel-container');
     if (this.fileCarouselContainer_) {
-      this.toggleGradient = this.toggleGradient.bind(this);
       this.fileCarouselContainer_.addEventListener(
-          'scroll', this.toggleGradient);
+          'scroll', this.onContainerScroll_);
       this.mutationObserver_ = new MutationObserver(() => {
         this.toggleGradient();
       });
