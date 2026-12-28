@@ -329,16 +329,16 @@ suite('ContextualActionMenu', () => {
 
     assertEquals(
         'menuitemradio',
-        $$(actionMenu, `[data-mode="${ToolMode.kDeepSearch}"]`)!
-            .getAttribute('role'));
+        $$(actionMenu,
+           `[data-mode="${ToolMode.kDeepSearch}"]`)!.getAttribute('role'));
     assertEquals(
         'menuitemradio',
-        $$(actionMenu, `[data-model="${ModelMode.kGeminiRegular}"]`)!
-            .getAttribute('role'));
+        $$(actionMenu,
+           `[data-model="${ModelMode.kGeminiRegular}"]`)!.getAttribute('role'));
     assertEquals(
         'menuitemradio',
-        $$(actionMenu, `[data-model="${ModelMode.kGeminiPro}"]`)!
-            .getAttribute('role'));
+        $$(actionMenu,
+           `[data-model="${ModelMode.kGeminiPro}"]`)!.getAttribute('role'));
   });
 
   test('Hides tools and models not allowed', async () => {
@@ -977,8 +977,7 @@ suite('ContextualActionMenu', () => {
     const deepSearch =
         $$(actionMenu, `[data-mode="${ToolMode.kDeepSearch}"]`) as
         HTMLButtonElement;
-    const imageGen =
-        $$(actionMenu, `[data-mode="${ToolMode.kImageGen}"]`) as
+    const imageGen = $$(actionMenu, `[data-mode="${ToolMode.kImageGen}"]`) as
         HTMLButtonElement;
 
     assertEquals('menuitemradio', deepSearch.getAttribute('role'));
@@ -1103,8 +1102,7 @@ suite('ContextualActionMenu', () => {
     await microtasksFinished();
 
     assertTrue(!!$$(actionMenu, `[data-mode="${ToolMode.kDeepSearch}"]`));
-    assertFalse(
-        !!$$(actionMenu, `[data-model="${ModelMode.kGeminiRegular}"]`));
+    assertFalse(!!$$(actionMenu, `[data-model="${ModelMode.kGeminiRegular}"]`));
     assertFalse(!!$$(actionMenu, '#modelHeader'));
   });
 
@@ -1126,8 +1124,7 @@ suite('ContextualActionMenu', () => {
     assertFalse(!!$$(actionMenu, `[data-mode="${ToolMode.kCanvas}"]`));
 
     // Verify no models are shown.
-    assertFalse(
-        !!$$(actionMenu, `[data-model="${ModelMode.kGeminiRegular}"]`));
+    assertFalse(!!$$(actionMenu, `[data-model="${ModelMode.kGeminiRegular}"]`));
     assertFalse(
         !!$$(actionMenu, `[data-model="${ModelMode.kGeminiProAutoroute}"]`));
     assertFalse(!!$$(actionMenu, `[data-model="${ModelMode.kGeminiPro}"]`));
@@ -1182,8 +1179,7 @@ suite('ContextualActionMenu', () => {
 
     assertTrue(
         !!$$(actionMenu, `[data-model="${ModelMode.kGeminiProAutoroute}"]`));
-    assertFalse(
-        !!$$(actionMenu, `[data-model="${ModelMode.kGeminiRegular}"]`));
+    assertFalse(!!$$(actionMenu, `[data-model="${ModelMode.kGeminiRegular}"]`));
   });
 
   test('Renders tools and models outside the Mojom enums', async () => {
@@ -1398,9 +1394,7 @@ suite('ContextualActionMenu', () => {
         `${toolsHeader}: ${deepSearchLabel}`,
         deepSearch!.getAttribute('aria-label'));
     assertTrue(geminiRegular!.textContent.includes(geminiLabel));
-    assertEquals(
-        `${geminiLabel}`,
-        geminiRegular!.getAttribute('aria-label'));
+    assertEquals(`${geminiLabel}`, geminiRegular!.getAttribute('aria-label'));
     assertTrue(imageUpload!.textContent.includes(imageUploadLabel));
   });
 
@@ -1801,39 +1795,40 @@ suite('ContextualActionMenu', () => {
   test(
       'Constrain height if space below plus menu button is < menu height',
       async () => {
-    // Arrange: Provide 20 tab suggestions to ensure height exceeds 540px.
-    actionMenu.tabSuggestions = Array(20).fill(createTabSuggestion({
-      tabId: 1,
-      title: 'Tab Item',
-    }));
-    actionMenu.inputState = new MockInputState({
-      allowedInputTypes: [InputType.kBrowserTab],
-      toolsSectionConfig: {header: ''},
-      modelSectionConfig: {header: ''},
-    });
+        // Arrange: Provide 20 tab suggestions to ensure height exceeds 540px.
+        actionMenu.tabSuggestions = Array(20).fill(createTabSuggestion({
+          tabId: 1,
+          title: 'Tab Item',
+        }));
+        actionMenu.inputState = new MockInputState({
+          allowedInputTypes: [InputType.kBrowserTab],
+          toolsSectionConfig: {header: ''},
+          modelSectionConfig: {header: ''},
+        });
 
-    // Act.
-    actionMenu.showAt(actionMenu);
-    await microtasksFinished();
+        // Act.
+        actionMenu.showAt(actionMenu);
+        await microtasksFinished();
 
-    // Assert: Main menu should be open and its height constrained to 540px (or less if viewport is small).
-    const dialog = actionMenu.$.menu.getDialog();
-    assertTrue(actionMenu.$.menu.open);
+        // Assert: Main menu should be open and its height constrained to 540px
+        // (or less if viewport is small).
+        const dialog = actionMenu.$.menu.getDialog();
+        assertTrue(actionMenu.$.menu.open);
 
-    const expectedMaxHeight = Math.max(
-        MIN_MENU_HEIGHT_PX,
-        Math.min(
-            DEFAULT_MAX_MENU_HEIGHT_PX,
-            window.innerHeight - VIEWPORT_BUFFER_PX * 2));
-    assertEquals(expectedMaxHeight, dialog.offsetHeight);
+        const expectedMaxHeight = Math.max(
+            MIN_MENU_HEIGHT_PX,
+            Math.min(
+                DEFAULT_MAX_MENU_HEIGHT_PX,
+                window.innerHeight - VIEWPORT_BUFFER_PX * 2));
+        assertEquals(expectedMaxHeight, dialog.offsetHeight);
 
-    const style = window.getComputedStyle(dialog);
-    assertEquals('auto', style.overflowY);
-    assertTrue(dialog.scrollHeight > dialog.offsetHeight);
-  });
+        const style = window.getComputedStyle(dialog);
+        assertEquals('auto', style.overflowY);
+        assertTrue(dialog.scrollHeight > dialog.offsetHeight);
+      });
 
   // TODO(crbug.com/512920161): Deflake and reenable this test.
-  // <if expr="not is_linux and not is_macosx and not is_win and not is_chromeos">
+  // <if expr="not (is_linux or is_macosx or is_win or is_chromeos)">
   test('Share tabs flyout keyboard navigation', async () => {
     actionMenu.remove();
     actionMenu = document.createElement('cr-composebox-contextual-action-menu');
@@ -2104,7 +2099,8 @@ suite('ContextualActionMenu', () => {
     });
 
     actionMenu.tabSuggestions = [tab1, tab2, tab3, tab4];
-    // Select 2 tabs to reach the limit of 2, so that unselected tabs (2 & 4) are disabled.
+    // Select 2 tabs to reach the limit of 2, so that unselected tabs (2 & 4)
+    // are disabled.
     actionMenu.selectedTabIds = new Map([[1, 'uuid1'], [3, 'uuid3']]);
     actionMenu.inputState = new MockInputState({
       allowedInputTypes: [InputType.kBrowserTab],
@@ -2133,9 +2129,11 @@ suite('ContextualActionMenu', () => {
         flyout.querySelectorAll<HTMLButtonElement>('button.dropdown-item'));
     assertEquals(4, buttons.length);
     assertFalse(buttons[0]!.disabled);  // tab1 (selected) -> enabled
-    assertTrue(buttons[1]!.disabled);   // tab2 (unselected) -> disabled due to limit
+    assertTrue(
+        buttons[1]!.disabled);  // tab2 (unselected) -> disabled due to limit
     assertFalse(buttons[2]!.disabled);  // tab3 (selected) -> enabled
-    assertTrue(buttons[3]!.disabled);   // tab4 (unselected) -> disabled due to limit
+    assertTrue(
+        buttons[3]!.disabled);  // tab4 (unselected) -> disabled due to limit
 
     const firstItem = buttons[0]!;
     const thirdItem = buttons[2]!;
@@ -2339,7 +2337,8 @@ suite('ContextualActionMenu', () => {
     assertTrue(!!trigger);
     assertTrue(!!flyout);
 
-    Object.defineProperty(flyout, 'offsetWidth', {value: 320, configurable: true});
+    Object.defineProperty(
+        flyout, 'offsetWidth', {value: 320, configurable: true});
 
     // Enough space to the right positions the flyout to the right.
     trigger.getBoundingClientRect = () => {
@@ -2352,7 +2351,8 @@ suite('ContextualActionMenu', () => {
         height: 32,
       } as DOMRect;
     };
-    Object.defineProperty(window, 'innerWidth', {value: 1000, configurable: true});
+    Object.defineProperty(
+        window, 'innerWidth', {value: 1000, configurable: true});
 
     trigger.dispatchEvent(new PointerEvent('pointerenter'));
     await actionMenu.updateComplete;
@@ -2360,7 +2360,8 @@ suite('ContextualActionMenu', () => {
 
     assertEquals('right', flyout.getAttribute('data-position'));
 
-    // When blocked on the right, enough space to the left positions the flyout to the left.
+    // When blocked on the right, enough space to the left positions the flyout
+    // to the left.
     trigger.getBoundingClientRect = () => {
       return {
         left: 400,
@@ -2371,7 +2372,8 @@ suite('ContextualActionMenu', () => {
         height: 32,
       } as DOMRect;
     };
-    Object.defineProperty(window, 'innerWidth', {value: 800, configurable: true});
+    Object.defineProperty(
+        window, 'innerWidth', {value: 800, configurable: true});
 
     trigger.dispatchEvent(new PointerEvent('pointerenter'));
     await actionMenu.updateComplete;
@@ -2544,8 +2546,8 @@ suite('ContextualActionMenu', () => {
     actionMenu.showAt(actionMenu);
     await microtasksFinished();
 
-    const faviconGroup =
-        $$(actionMenu, 'composebox-favicon-group') as ComposeboxFaviconGroupElement;
+    const faviconGroup = $$(actionMenu, 'composebox-favicon-group') as
+        ComposeboxFaviconGroupElement;
     assertTrue(!!faviconGroup);
     assertEquals(1, faviconGroup.tabs.length);
   });
@@ -3350,7 +3352,8 @@ suite('ContextualActionMenu', () => {
       assertTrue(isVisible(mainMenuToggle));
 
       assertTrue(!!mainMenuToggle.querySelector('.share-tabs-check'));
-      const icon = mainMenuToggle.querySelector('cr-icon:not(.share-tabs-check)');
+      const icon =
+          mainMenuToggle.querySelector('cr-icon:not(.share-tabs-check)');
       assertTrue(!!icon);
       assertEquals('composebox:screensaverAuto', icon.getAttribute('icon'));
       // Trigger is NOT visible
@@ -3454,19 +3457,18 @@ suite('ContextualActionMenu', () => {
   });
 
   suite('getSelectedTabs_', () => {
-    test(
-        'returns empty array when selected and restored are empty', () => {
-          actionMenu.selectedTabIds = new Map();
-          actionMenu.aimThreadRestoredTabs = [];
-          actionMenu.tabSuggestions = [
-            createTabSuggestion({
-              tabId: 1,
-              title: 'Tab 1',
-            }),
-          ];
-          const selectedTabs = asInternal(actionMenu).getSelectedTabs_();
-          assertEquals(0, selectedTabs.length);
-        });
+    test('returns empty array when selected and restored are empty', () => {
+      actionMenu.selectedTabIds = new Map();
+      actionMenu.aimThreadRestoredTabs = [];
+      actionMenu.tabSuggestions = [
+        createTabSuggestion({
+          tabId: 1,
+          title: 'Tab 1',
+        }),
+      ];
+      const selectedTabs = asInternal(actionMenu).getSelectedTabs_();
+      assertEquals(0, selectedTabs.length);
+    });
 
     test(
         'returns matched tabs in reverse order of' +
@@ -3554,7 +3556,8 @@ suite('ContextualActionMenu', () => {
         configurable: true,
       });
 
-      // Mock anchor position (rect.bottom = 500px, spaceBelow = 800 - 500 = 300px >= 160px)
+      // Mock anchor position (rect.bottom = 500px, spaceBelow = 800 - 500 =
+      // 300px >= 160px)
       anchor.getBoundingClientRect = () => {
         return {
           bottom: 500,
@@ -3571,7 +3574,8 @@ suite('ContextualActionMenu', () => {
       actionMenu.showAt(anchor);
       await microtasksFinished();
 
-      // showAt is called twice: once for natural measurement, once for finalized positioning.
+      // showAt is called twice: once for natural measurement, once for
+      // finalized positioning.
       assertEquals(2, showAtCalls.length);
       // The second call is the final positioning alignment.
       assertEquals(AnchorAlignment.AFTER_END, showAtCalls[1]!.anchorAlignmentY);
@@ -3587,7 +3591,8 @@ suite('ContextualActionMenu', () => {
       // Suggestions are empty (zero state).
       actionMenu.tabSuggestions = [];
 
-      // Mock anchor position (rect.bottom = 200px, spaceBelow = 800 - 200 = 600px >= 160px)
+      // Mock anchor position (rect.bottom = 200px, spaceBelow = 800 - 200 =
+      // 600px >= 160px)
       anchor.getBoundingClientRect = () => {
         return {
           bottom: 200,
@@ -3623,7 +3628,8 @@ suite('ContextualActionMenu', () => {
         configurable: true,
       });
 
-      // Mock anchor position (rect.bottom = 500px, spaceBelow = 600 - 500 = 100px < 160px)
+      // Mock anchor position (rect.bottom = 500px, spaceBelow = 600 - 500 =
+      // 100px < 160px)
       anchor.getBoundingClientRect = () => {
         return {
           bottom: 500,
@@ -3888,8 +3894,7 @@ suite('ContextualActionMenu', () => {
               AnchorAlignment.AFTER_END, showAtCalls[1]!.anchorAlignmentY);
         });
 
-    test('Does not overlap the button when anchoring from above',
-          async () => {
+    test('Does not overlap the button when anchoring from above', async () => {
       // Mock window innerHeight
       Object.defineProperty(window, 'innerHeight', {
         value: 450,
@@ -3950,8 +3955,8 @@ suite('ContextualActionMenu', () => {
     });
 
     test(
-        'Does not overlap the button when suggestions load asynchronously after'
-            + ' and grows the menu.',
+        'Does not overlap the button when suggestions load asynchronously' +
+            ' after and grows the menu.',
         async () => {
           // Mock window innerHeight
           Object.defineProperty(window, 'innerHeight', {
@@ -4035,7 +4040,8 @@ suite('ContextualActionMenu', () => {
           });
 
           // 1. Below position (spaceBelow = 800 - 500 = 300 >= 136)
-          Object.defineProperty(window, 'innerHeight', {value: 800, configurable: true});
+          Object.defineProperty(
+              window, 'innerHeight', {value: 800, configurable: true});
           anchor.getBoundingClientRect = () => {
             return {
               bottom: 500,
@@ -4055,10 +4061,15 @@ suite('ContextualActionMenu', () => {
           assertEquals(
               AnchorAlignment.AFTER_END,
               showAtCalls[showAtCalls.length - 1]!.anchorAlignmentY);
-          assertEquals('284px', actionMenu.$.menu.style.getPropertyValue('--contextual-menu-max-height'));
+          assertEquals(
+              '284px',
+              actionMenu.$.menu.style.getPropertyValue(
+                  '--contextual-menu-max-height'));
 
-          // 2. Above position (spaceAbove = 200 >= 136, spaceBelow = 300 - 250 = 50 < 136)
-          Object.defineProperty(window, 'innerHeight', {value: 300, configurable: true});
+          // 2. Above position (spaceAbove = 200 >= 136, spaceBelow = 300 - 250
+          // = 50 < 136)
+          Object.defineProperty(
+              window, 'innerHeight', {value: 300, configurable: true});
           anchor.getBoundingClientRect = () => {
             return {
               bottom: 250,
@@ -4078,10 +4089,15 @@ suite('ContextualActionMenu', () => {
           assertEquals(
               AnchorAlignment.BEFORE_START,
               showAtCalls[showAtCalls.length - 1]!.anchorAlignmentY);
-          assertEquals('184px', actionMenu.$.menu.style.getPropertyValue('--contextual-menu-max-height'));
+          assertEquals(
+              '184px',
+              actionMenu.$.menu.style.getPropertyValue(
+                  '--contextual-menu-max-height'));
 
-          // 3. Right position (spaceAbove = 100 < 136, spaceBelow = 100 < 136, right vertical = 250 - 32 >= 120)
-          Object.defineProperty(window, 'innerHeight', {value: 250, configurable: true});
+          // 3. Right position (spaceAbove = 100 < 136, spaceBelow = 100 < 136,
+          // right vertical = 250 - 32 >= 120)
+          Object.defineProperty(
+              window, 'innerHeight', {value: 250, configurable: true});
           anchor.getBoundingClientRect = () => {
             return {
               bottom: 150,
@@ -4104,7 +4120,10 @@ suite('ContextualActionMenu', () => {
           assertEquals(
               AnchorAlignment.AFTER_START,
               showAtCalls[showAtCalls.length - 1]!.anchorAlignmentY);
-          assertEquals('', actionMenu.$.menu.style.getPropertyValue('--contextual-menu-max-height'));
+          assertEquals(
+              '',
+              actionMenu.$.menu.style.getPropertyValue(
+                  '--contextual-menu-max-height'));
         });
 
     test(

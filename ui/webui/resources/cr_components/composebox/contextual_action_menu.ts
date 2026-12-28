@@ -480,8 +480,8 @@ export class ContextualActionMenuElement extends
     };
   }
 
-// Determines where menu can be placed automatically by renderer
-// based on the menu's set max/min heights.
+  // Determines where menu can be placed automatically by renderer
+  // based on the menu's set max/min heights.
   private constrainMenuHeight_(maxHeight: number) {
     // Height limit is either the constant, or viewport/screen size (minus
     // buffer).
@@ -496,7 +496,8 @@ export class ContextualActionMenuElement extends
         Math.max(MIN_MENU_HEIGHT_PX, Math.min(defaultMaxHeight, maxHeight));
     // Always set the max height, even if the current height is smaller
     // than the max height in case later asynchronous suggestion loading
-    // creates larger height, which will cause the menu to overlap with the plus button.
+    // creates larger height, which will cause the menu to overlap with the plus
+    // button.
     this.$.menu.style.setProperty(
         '--contextual-menu-max-height', `${constrainedHeight}px`);
   }
@@ -510,7 +511,8 @@ export class ContextualActionMenuElement extends
     for (const btn of obstacleButtons) {
       const btnRect = btn.getBoundingClientRect();
       if (btnRect.width > 0 && btnRect.height > 0) {
-        // Only consider obstacles that are in the same rough horizontal row/band as the anchor
+        // Only consider obstacles that are in the same rough horizontal
+        // row/band as the anchor
         if (btnRect.bottom > iconRect.top - 20 &&
             btnRect.top < iconRect.bottom + 20) {
           if (btnRect.left > iconRect.left) {
@@ -759,12 +761,13 @@ export class ContextualActionMenuElement extends
 
   private manageShareTabsInitialFocus_(
       changedProperties: PropertyValues<this>) {
-    // Manually manage the initial keyboard focus for the "Share Tabs" menu item.
-    // Because `tabSuggestions` are fetched asynchronously, the
+    // Manually manage the initial keyboard focus for the "Share Tabs" menu
+    // item. Because `tabSuggestions` are fetched asynchronously, the
     // `#shareTabsTrigger` button may not exist in the DOM at the exact moment
     // the menu is opened. This causes the underlying <cr-action-menu> to
     // incorrectly assign the initial focus to the next available item. To fix
-    // this, we reclaim the focus once the tab data arrives and the DOM is updated.
+    // this, we reclaim the focus once the tab data arrives and the DOM is
+    // updated.
     if (changedProperties.has('tabSuggestions')) {
       const isNowPopulated =
           this.tabSuggestions && this.tabSuggestions.length > 0;

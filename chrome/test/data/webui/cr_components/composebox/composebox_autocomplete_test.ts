@@ -297,34 +297,36 @@ suite('ComposeboxAutocomplete', () => {
     test(
         'dropdown does not show when no typed suggestions enabled',
         async () => {
-      loadTimeData.overrideValues(
-          {composeboxShowZps: true, composeboxShowTypedSuggest: false});
-      element = createTestElement();
-      await microtasksFinished();
+          loadTimeData.overrideValues(
+              {composeboxShowZps: true, composeboxShowTypedSuggest: false});
+          element = createTestElement();
+          await microtasksFinished();
 
-      setInputValue(element.getInputElement().inputElement, '');
-      element.getInputElement().inputElement.dispatchEvent(new Event('input'));
-      await microtasksFinished();
+          setInputValue(element.getInputElement().inputElement, '');
+          element.getInputElement().inputElement.dispatchEvent(
+              new Event('input'));
+          await microtasksFinished();
 
-      const composeboxDropdown = element.$.matches;
-      const matches = [
-        createSearchMatch(),
-        createSearchMatch({fillIntoEdit: 'hello world 2'}),
-      ];
-      searchboxCallbackRouterRemote.autocompleteResultChanged(
-          createAutocompleteResult({
-            queryId: element.activeQueryId,
-            matches,
-          }));
-      await microtasksFinished();
-      assertFalse(composeboxDropdown.hidden);
+          const composeboxDropdown = element.$.matches;
+          const matches = [
+            createSearchMatch(),
+            createSearchMatch({fillIntoEdit: 'hello world 2'}),
+          ];
+          searchboxCallbackRouterRemote.autocompleteResultChanged(
+              createAutocompleteResult({
+                queryId: element.activeQueryId,
+                matches,
+              }));
+          await microtasksFinished();
+          assertFalse(composeboxDropdown.hidden);
 
-      setInputValue(element.getInputElement().inputElement, 'Hello');
-      element.getInputElement().inputElement.dispatchEvent(new Event('input'));
-      await microtasksFinished();
+          setInputValue(element.getInputElement().inputElement, 'Hello');
+          element.getInputElement().inputElement.dispatchEvent(
+              new Event('input'));
+          await microtasksFinished();
 
-      assertTrue(composeboxDropdown.hidden);
-    });
+          assertTrue(composeboxDropdown.hidden);
+        });
 
     test('dropdown shows for typed suggest with context', async () => {
       loadTimeData.overrideValues({
@@ -645,9 +647,8 @@ suite('ComposeboxAutocomplete', () => {
       element.getInputElement().inputElement.dispatchEvent(new Event('input'));
       await microtasksFinished();
 
-      element.getInputElement().inputElement.dispatchEvent(
-          new KeyboardEvent(
-              'keydown', {key: 'Escape', bubbles: true, composed: true}));
+      element.getInputElement().inputElement.dispatchEvent(new KeyboardEvent(
+          'keydown', {key: 'Escape', bubbles: true, composed: true}));
       await microtasksFinished();
 
       assertEquals(searchboxHandler.getCallCount('clearFiles'), 1);
@@ -656,9 +657,8 @@ suite('ComposeboxAutocomplete', () => {
 
       element.closeOnEscape = true;
       const whenCloseComposebox = eventToPromise('close-composebox', element);
-      element.getInputElement().inputElement.dispatchEvent(
-          new KeyboardEvent(
-              'keydown', {key: 'Escape', bubbles: true, composed: true}));
+      element.getInputElement().inputElement.dispatchEvent(new KeyboardEvent(
+          'keydown', {key: 'Escape', bubbles: true, composed: true}));
       await whenCloseComposebox;
       assertEquals(searchboxHandler.getCallCount('clearFiles'), 2);
     });
@@ -1477,8 +1477,7 @@ suite('ComposeboxAutocomplete', () => {
       assertFalse(matchEls[0]!.hasAttribute(Attributes.SELECTED));
 
       matchEls[0]!.$.remove.click();
-      const args =
-          await searchboxHandler.whenCalled('deleteAutocompleteMatch');
+      const args = await searchboxHandler.whenCalled('deleteAutocompleteMatch');
       assertEquals(0, args[0]);
       assertEquals(1, searchboxHandler.getCallCount('deleteAutocompleteMatch'));
       assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
@@ -2254,8 +2253,7 @@ suite('ComposeboxAutocomplete', () => {
           assertEquals(searchboxHandler.getCallCount('queryAutocomplete'), 0);
           assertEquals(searchboxHandler.getCallCount('submitQuery'), 1);
           assertEquals(
-              voiceQuery,
-              searchboxHandler.getArgs('submitQuery')[0][0]);
+              voiceQuery, searchboxHandler.getArgs('submitQuery')[0][0]);
         });
   });
 });

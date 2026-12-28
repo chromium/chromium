@@ -736,8 +736,8 @@ export function isContextUploadStatusTerminal(status: ContextUploadStatus):
   }
 }
 
-export function mapUploadErrorToProcessFilesError(errorType: ContextUploadErrorType):
-    ProcessFilesError {
+export function mapUploadErrorToProcessFilesError(
+    errorType: ContextUploadErrorType): ProcessFilesError {
   switch (errorType) {
     case ContextUploadErrorType.kBrowserProcessingFileTooLargeError:
       return ProcessFilesError.FILE_TOO_LARGE;

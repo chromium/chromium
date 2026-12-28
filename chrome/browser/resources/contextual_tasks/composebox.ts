@@ -501,9 +501,9 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
     }
   }
 
-  // TODO(crbug.com/:494603388): This function definition should be updated: It should be
-  // `FocusIn` and use `CustomEvent<number>`. However, this means `composebox_match.ts`
-  // and its event needs to be updated, too.
+  // TODO(crbug.com/:494603388): This function definition should be updated: It
+  // should be `FocusIn` and use `CustomEvent<number>`. However, this means
+  // `composebox_match.ts` and its event needs to be updated, too.
   protected onMatchFocusin_(e: CustomEvent<{index: number}>) {
     this.selectedMatchIndex_ = e.detail.index;
   }

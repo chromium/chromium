@@ -217,7 +217,8 @@ export class ComposeboxElement extends ComposeboxEmbedderMixin
       this.applyContextButtonBackground = hasBackground && !inToolMode;
     }
 
-    // If it is the first render, or 'entrypointName' has changed from its default.
+    // If it is the first render, or 'entrypointName' has changed from its
+    // default.
     if (!this.hasUpdated || changedProperties.has('entrypointName')) {
       this.voiceSearchCoherenceEnabled =
           this.computeVoiceSearchCoherenceEnabled();
@@ -341,8 +342,9 @@ export class ComposeboxElement extends ComposeboxEmbedderMixin
 
   override submitCleanup() {
     if (this.isCollapsible) {
-      this.clearAllInputs(/* querySubmitted= */ true,
-                          /* shouldBlockAutoSuggestedTabs= */ false);
+      this.clearAllInputs(
+          /* querySubmitted= */ true,
+          /* shouldBlockAutoSuggestedTabs= */ false);
     }
 
     super.submitCleanup();

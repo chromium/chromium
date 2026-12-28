@@ -1497,8 +1497,7 @@ suite('ComposeboxMixinTest', () => {
   test(
       'updates state does not toggle off tool mode when already in that mode',
       async () => {
-        const inputState =
-            new MockInputState({activeTool: ToolMode.kImageGen});
+        const inputState = new MockInputState({activeTool: ToolMode.kImageGen});
         searchboxHandler.setPromiseResolveFor('getInputState', {
           state: inputState,
         });
@@ -2844,13 +2843,13 @@ suite('ComposeboxMixinTest', () => {
 
     try {
       mixinView.getContextEntrypointElement = () =>
-        document.createElement('cr-composebox-contextual-entrypoint-button');
+          document.createElement('cr-composebox-contextual-entrypoint-button');
       element.inputState = null;
 
-      const blocked = element.handleFuseboxAction(createInputSourceRequest(
-        InputSource.kInputSourceTabPicker));
+      const blocked = element.handleFuseboxAction(
+          createInputSourceRequest(InputSource.kInputSourceTabPicker));
       assertEquals(
-        inputStateCalls, searchboxHandler.getCallCount('getInputState'));
+          inputStateCalls, searchboxHandler.getCallCount('getInputState'));
       await blocked;
       assertEquals(
           recentTabsCalls, searchboxHandler.getCallCount('getRecentTabs'));
@@ -3152,29 +3151,28 @@ suite('ComposeboxMixinTest', () => {
         assertEquals(1, element.aimThreadRestoredTabs.length);
       });
 
-  test(
-      'resetSession resets submitting, input, tool, and models', async () => {
-        element.submitting = true;
-        element.input = 'previous query';
-        const inputState = new MockInputState();
-        inputState.activeTool = ToolMode.kDeepSearch;
-        inputState.activeModel = ModelMode.kGeminiPro;
-        element.inputState = inputState;
+  test('resetSession resets submitting, input, tool, and models', async () => {
+    element.submitting = true;
+    element.input = 'previous query';
+    const inputState = new MockInputState();
+    inputState.activeTool = ToolMode.kDeepSearch;
+    inputState.activeModel = ModelMode.kGeminiPro;
+    element.inputState = inputState;
 
-        element.resetSession();
-        await microtasksFinished();
+    element.resetSession();
+    await microtasksFinished();
 
-        assertFalse(element.submitting);
-        assertEquals('', element.input);
-        assertTrue(searchboxHandler.getCallCount('setActiveToolMode') >= 1);
-        assertDeepEquals(
-            [ToolMode.kUnspecified, /*isSetByServer=*/ false],
-            searchboxHandler.getArgs('setActiveToolMode').at(-1));
-        assertEquals(1, searchboxHandler.getCallCount('setActiveModelMode'));
-        assertDeepEquals(
-            [ModelMode.kUnspecified, /*isSetByServer=*/ false],
-            searchboxHandler.getArgs('setActiveModelMode')[0]);
-      });
+    assertFalse(element.submitting);
+    assertEquals('', element.input);
+    assertTrue(searchboxHandler.getCallCount('setActiveToolMode') >= 1);
+    assertDeepEquals(
+        [ToolMode.kUnspecified, /*isSetByServer=*/ false],
+        searchboxHandler.getArgs('setActiveToolMode').at(-1));
+    assertEquals(1, searchboxHandler.getCallCount('setActiveModelMode'));
+    assertDeepEquals(
+        [ModelMode.kUnspecified, /*isSetByServer=*/ false],
+        searchboxHandler.getArgs('setActiveModelMode')[0]);
+  });
 
   // <if expr="not is_android">
   test(

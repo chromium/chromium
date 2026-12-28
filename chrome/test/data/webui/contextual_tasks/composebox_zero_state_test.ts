@@ -92,8 +92,9 @@ function installComposeboxZeroStateTestHooks() {
     const win = window as unknown as {
       chrome: {
         histograms?: Pick<
-            typeof chrome.histograms,
-            'recordEnumerationValue' | 'recordUserAction' | 'recordBoolean'>,
+                      typeof chrome.histograms,
+                      'recordEnumerationValue'|'recordUserAction'|
+                      'recordBoolean'>,
       },
     };
 
@@ -482,11 +483,12 @@ suite('ContextualTasksComposeboxZeroStateTest SuggestionsAndAnimations', () => {
         await navPromise;
         await microtasksFinished();
 
-        // Since isDomContentLoaded_ was reset to false, playZeroStateAnimations_
-        // should NOT have been called yet.
+        // Since isDomContentLoaded_ was reset to false,
+        // playZeroStateAnimations_ should NOT have been called yet.
         assertEquals(0, playCount);
 
-        // 3. Now send the domContentLoaded event when the frame finishes loading.
+        // 3. Now send the domContentLoaded event when the frame finishes
+        // loading.
         window.dispatchEvent(new MessageEvent('message', {
           data: 'domContentLoaded',
         }));

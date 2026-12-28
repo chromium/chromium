@@ -326,5 +326,4 @@ declare global {
 }
 
 customElements.define(
-    ContextualEntrypointAndMenuElement.is,
-    ContextualEntrypointAndMenuElement);
+    ContextualEntrypointAndMenuElement.is, ContextualEntrypointAndMenuElement);

@@ -492,7 +492,8 @@ export class ComposeboxVoiceSearchElement extends
   private onOutsideInteraction_ = (e: Event) => {
     if (e.type === 'pointerdown') {
       const host = this.getRootNode() instanceof ShadowRoot ?
-          (this.getRootNode() as ShadowRoot).host : null;
+          (this.getRootNode() as ShadowRoot).host :
+          null;
       if (e.composedPath().includes(this) ||
           (host && e.composedPath().includes(host))) {
         return;
@@ -816,7 +817,8 @@ export class ComposeboxVoiceSearchElement extends
   }
 
   private onEnd_() {
-    if (ComposeboxVoiceSearchElement.activeRecognition_ === this.voiceRecognition_) {
+    if (ComposeboxVoiceSearchElement.activeRecognition_ ===
+        this.voiceRecognition_) {
       ComposeboxVoiceSearchElement.activeRecognition_ = null;
     }
 
@@ -955,9 +957,10 @@ export class ComposeboxVoiceSearchElement extends
         if (metricEnumValue === VoiceSearchAction.CANCELED_BY_USER) {
           legacyMetricEnumValue = 2;
         }
-        // The legacy NewTabPageVoiceAction enum in enums.xml only defines values 0 to 6.
-        // Prevent newly added VoiceSearchAction values (>6, e.g. Stop = 7, Resume = 8)
-        // from leaking into and polluting the legacy NewTabPage.VoiceActions histogram.
+        // The legacy NewTabPageVoiceAction enum in enums.xml only defines
+        // values 0 to 6. Prevent newly added VoiceSearchAction values (>6, e.g.
+        // Stop = 7, Resume = 8) from leaking into and polluting the legacy
+        // NewTabPage.VoiceActions histogram.
         if (legacyMetricEnumValue > 6) {
           return;
         }

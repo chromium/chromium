@@ -117,7 +117,8 @@ export class ComposeboxFileCarouselElement extends CrLitElement {
         this.shadowRoot.querySelector('.file-carousel-container');
     if (this.fileCarouselContainer_) {
       this.toggleGradient = this.toggleGradient.bind(this);
-      this.fileCarouselContainer_.addEventListener('scroll', this.toggleGradient);
+      this.fileCarouselContainer_.addEventListener(
+          'scroll', this.toggleGradient);
       this.mutationObserver_ = new MutationObserver(() => {
         this.toggleGradient();
       });

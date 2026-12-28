@@ -2865,8 +2865,8 @@ suite('OmniboxComposeboxTest', () => {
       if (!shadowRoot) {
         return;
       }
-      const fileThumbnail = shadowRoot.querySelector(
-          'cr-composebox-file-thumbnail');
+      const fileThumbnail =
+          shadowRoot.querySelector('cr-composebox-file-thumbnail');
       assertTrue(!!fileThumbnail);
       const removeImgButton =
           fileThumbnail.shadowRoot.querySelector<HTMLElement>(
@@ -2918,8 +2918,8 @@ suite('OmniboxComposeboxTest', () => {
       if (!shadowRoot) {
         return;
       }
-      const fileThumbnail = shadowRoot.querySelector(
-          'cr-composebox-file-thumbnail');
+      const fileThumbnail =
+          shadowRoot.querySelector('cr-composebox-file-thumbnail');
       assertTrue(!!fileThumbnail);
       const removeImgButton =
           fileThumbnail.shadowRoot.querySelector<HTMLElement>(
@@ -3034,8 +3034,8 @@ suite('OmniboxComposeboxTest', () => {
           if (!shadowRoot) {
             return;
           }
-          const fileThumbnail = shadowRoot.querySelector(
-              'cr-composebox-file-thumbnail');
+          const fileThumbnail =
+              shadowRoot.querySelector('cr-composebox-file-thumbnail');
           assertTrue(!!fileThumbnail);
           const removeImgButton =
               fileThumbnail.shadowRoot.querySelector<HTMLElement>(
@@ -3201,7 +3201,8 @@ suite('OmniboxComposeboxTest', () => {
       const file = new ComposeboxFile(
           mockToken, 'test.png', 'image/png', InputType.kLensImage);
       omniboxComposebox.attachedContext.set(mockToken, file);
-      omniboxComposebox.attachedContext = new Map(omniboxComposebox.attachedContext);
+      omniboxComposebox.attachedContext =
+          new Map(omniboxComposebox.attachedContext);
       await microtasksFinished();
       assertFalse(!!getChip());
     });
@@ -3427,67 +3428,84 @@ suite('OmniboxComposeboxTest', () => {
       assertEquals('Ask AI Mode', omniboxComposebox.inputPlaceholder);
     });
 
-    test('placeholder becomes "Ask about this page" when auto-added tab is present', async () => {
-      await addAutoAddedTab();
-      assertEquals('Ask about this page', omniboxComposebox.inputPlaceholder);
-    });
+    test(
+        'placeholder becomes "Ask about this page" when auto-added tab is' +
+            ' present',
+        async () => {
+          await addAutoAddedTab();
+          assertEquals(
+              'Ask about this page', omniboxComposebox.inputPlaceholder);
+        });
 
-    test('placeholder stays "Ask about this page" after inputState update with auto-added tab', async () => {
-      await addAutoAddedTab();
+    test(
+        'placeholder stays "Ask about this page" after inputState update' +
+            ' with auto-added tab',
+        async () => {
+          await addAutoAddedTab();
 
-      const inputState = createDefaultInputState();
-      inputState.hintText = 'Ask anything';
-      omniboxComposebox.inputState = inputState;
-      await microtasksFinished();
+          const inputState = createDefaultInputState();
+          inputState.hintText = 'Ask anything';
+          omniboxComposebox.inputState = inputState;
+          await microtasksFinished();
 
-      assertEquals('Ask about this page', omniboxComposebox.inputPlaceholder);
-    });
+          assertEquals(
+              'Ask about this page', omniboxComposebox.inputPlaceholder);
+        });
 
-    test('placeholder resets to default when auto-added tab is deleted', async () => {
-      const token = await addAutoAddedTab();
-      assertEquals('Ask about this page', omniboxComposebox.inputPlaceholder);
+    test(
+        'placeholder resets to default when auto-added tab is deleted',
+        async () => {
+          const token = await addAutoAddedTab();
+          assertEquals(
+              'Ask about this page', omniboxComposebox.inputPlaceholder);
 
-      omniboxComposebox.deleteFile(token);
-      await microtasksFinished();
+          omniboxComposebox.deleteFile(token);
+          await microtasksFinished();
 
-      assertEquals('Ask AI Mode', omniboxComposebox.inputPlaceholder);
-    });
+          assertEquals('Ask AI Mode', omniboxComposebox.inputPlaceholder);
+        });
 
-    test('tool mode overrides the placeholder when active even with auto-added tab', async () => {
-      await addAutoAddedTab();
+    test(
+        'tool mode overrides the placeholder when active even with' +
+            ' auto-added tab',
+        async () => {
+          await addAutoAddedTab();
 
-      const inputState = createDefaultInputState();
-      inputState.activeTool = ToolMode.kDeepSearch;
-      inputState.toolConfigs = [{
-        tool: ToolMode.kDeepSearch,
-        hintText: 'Ask Deep Search',
-        menuLabel: 'Deep Search',
-        chipLabel: '',
-        chipA11yLabel: '',
-        disableActiveModelSelection: false,
-        aimUrlParams: [],
-        menuTooltip: '',
-        icon: 0,
-      }];
-      omniboxComposebox.inputState = inputState;
-      await microtasksFinished();
+          const inputState = createDefaultInputState();
+          inputState.activeTool = ToolMode.kDeepSearch;
+          inputState.toolConfigs = [{
+            tool: ToolMode.kDeepSearch,
+            hintText: 'Ask Deep Search',
+            menuLabel: 'Deep Search',
+            chipLabel: '',
+            chipA11yLabel: '',
+            disableActiveModelSelection: false,
+            aimUrlParams: [],
+            menuTooltip: '',
+            icon: 0,
+          }];
+          omniboxComposebox.inputState = inputState;
+          await microtasksFinished();
 
-      assertEquals('Ask Deep Search', omniboxComposebox.inputPlaceholder);
-    });
+          assertEquals('Ask Deep Search', omniboxComposebox.inputPlaceholder);
+        });
 
-    test('uses default placeholder when flag is disabled even with auto-added tab', async () => {
-      loadTimeData.overrideValues({
-        askGComposeboxPlaceholderEnabled: false,
-      });
-      document.body.innerHTML = window.trustedTypes!.emptyHTML;
-      omniboxComposebox = document.createElement('cr-omnibox-composebox');
-      document.body.appendChild(omniboxComposebox);
-      await microtasksFinished();
+    test(
+        'uses default placeholder when flag is disabled even with' +
+            ' auto-added tab',
+        async () => {
+          loadTimeData.overrideValues({
+            askGComposeboxPlaceholderEnabled: false,
+          });
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          omniboxComposebox = document.createElement('cr-omnibox-composebox');
+          document.body.appendChild(omniboxComposebox);
+          await microtasksFinished();
 
-      await addAutoAddedTab();
+          await addAutoAddedTab();
 
-      assertEquals('Ask AI Mode', omniboxComposebox.inputPlaceholder);
-    });
+          assertEquals('Ask AI Mode', omniboxComposebox.inputPlaceholder);
+        });
 
     test(
         'uses Ask Google placeholder when willFulfillInAim is false',

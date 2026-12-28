@@ -225,7 +225,8 @@ suite('ContextualTasksComposeboxSubmitTest BasicModeAndUploads', () => {
         assertTrue(
             !!contextualComposebox,
             'Contextual composebox should exist after enterBasicMode');
-        assertTrue(!!header, 'Composebox header should exist after enterBasicMode');
+        assertTrue(
+            !!header, 'Composebox header should exist after enterBasicMode');
 
         assertTrue(
             header.hidden,

@@ -36,8 +36,8 @@ suite('FileCarouselTest', function() {
     fileCarousel.files = files;
     await microtasksFinished();
 
-    const thumbnails =
-        fileCarousel.shadowRoot.querySelectorAll('cr-composebox-file-thumbnail');
+    const thumbnails = fileCarousel.shadowRoot.querySelectorAll(
+        'cr-composebox-file-thumbnail');
     assertEquals(2, thumbnails.length);
   });
 

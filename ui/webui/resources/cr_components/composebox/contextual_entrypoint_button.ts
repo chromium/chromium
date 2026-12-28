@@ -241,5 +241,4 @@ declare global {
 }
 
 customElements.define(
-    ContextualEntrypointButtonElement.is,
-    ContextualEntrypointButtonElement);
+    ContextualEntrypointButtonElement.is, ContextualEntrypointButtonElement);

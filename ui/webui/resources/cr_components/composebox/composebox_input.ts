@@ -699,7 +699,6 @@ export class ComposeboxInputElement extends I18nMixinLit
       this.anchoredSpan_ = targetSpan;
       caret.classList.toggle('at-start', atStart);
     }
-
   }
 
   resetCaret() {
@@ -734,7 +733,8 @@ export class ComposeboxInputElement extends I18nMixinLit
     this.heightLockGeneration_++;
     this.lockedMinHeight_ = 0;
     this.shadowRoot.querySelector<HTMLElement>('#input')!.style.minHeight = '';
-    const inputWrapper = this.shadowRoot.querySelector<HTMLElement>('#inputWrapper');
+    const inputWrapper =
+        this.shadowRoot.querySelector<HTMLElement>('#inputWrapper');
     if (inputWrapper) {
       inputWrapper.style.minHeight = '';
     }

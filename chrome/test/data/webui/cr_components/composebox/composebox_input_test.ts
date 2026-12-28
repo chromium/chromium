@@ -10,8 +10,8 @@ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-async function pollUntil(predicate: () => boolean, timeoutMs = 1000):
-    Promise<void> {
+async function pollUntil(
+    predicate: () => boolean, timeoutMs = 1000): Promise<void> {
   const start = Date.now();
   while (!predicate()) {
     if (Date.now() - start > timeoutMs) {
@@ -134,29 +134,29 @@ suite('ComposeboxInputTest', () => {
     assertTrue(inputElement.hasAttribute('smart-compose-enabled'));
   });
 
-  test('#smartCompose is hidden when smartComposeEnabled is false',
-    async () => {
-      inputElement.smartComposeInlineHint = 'foo';
-      inputElement.smartComposeEnabled = false;
-      await inputElement.updateComplete;
+  test(
+      '#smartCompose is hidden when smartComposeEnabled is false', async () => {
+        inputElement.smartComposeInlineHint = 'foo';
+        inputElement.smartComposeEnabled = false;
+        await inputElement.updateComplete;
 
-      const smartCompose =
-          inputElement.shadowRoot.querySelector<HTMLElement>('#smartCompose');
-      assertTrue(!!smartCompose);
-      assertEquals('none', getComputedStyle(smartCompose).display);
-  });
+        const smartCompose =
+            inputElement.shadowRoot.querySelector<HTMLElement>('#smartCompose');
+        assertTrue(!!smartCompose);
+        assertEquals('none', getComputedStyle(smartCompose).display);
+      });
 
-  test('#smartCompose is visible when smartComposeEnabled is true',
-    async () => {
-      inputElement.smartComposeInlineHint = 'foo';
-      inputElement.smartComposeEnabled = true;
-      await inputElement.updateComplete;
+  test(
+      '#smartCompose is visible when smartComposeEnabled is true', async () => {
+        inputElement.smartComposeInlineHint = 'foo';
+        inputElement.smartComposeEnabled = true;
+        await inputElement.updateComplete;
 
-      const smartCompose =
-          inputElement.shadowRoot.querySelector<HTMLElement>('#smartCompose');
-      assertTrue(!!smartCompose);
-      assertTrue(getComputedStyle(smartCompose).display !== 'none');
-  });
+        const smartCompose =
+            inputElement.shadowRoot.querySelector<HTMLElement>('#smartCompose');
+        assertTrue(!!smartCompose);
+        assertTrue(getComputedStyle(smartCompose).display !== 'none');
+      });
 
   test('input minHeight extends for multi-line hint', async () => {
     inputElement.smartComposeEnabled = true;
@@ -299,8 +299,8 @@ suite('ComposeboxScrollCaret', () => {
   });
 
   // The caret resize observer should only react to width changes on
-  // #inputWrapper, not height-only changes that can feed back into a layout loop
-  // e.g. Windows non-overlay scrollbar toggling.
+  // #inputWrapper, not height-only changes that can feed back into a layout
+  // loop e.g. Windows non-overlay scrollbar toggling.
   test('CaretAnchorUpdatesOnInputWrapperWidthChange', async () => {
     const input =
         inputElement.shadowRoot.querySelector<HTMLTextAreaElement>('#input')!;
@@ -1211,8 +1211,7 @@ suite('ComposeboxSkills', () => {
       });
 
   test(
-      'InputPropertyClearedRemovesExistingChipsWhenSkillsEnabled',
-      async () => {
+      'InputPropertyClearedRemovesExistingChipsWhenSkillsEnabled', async () => {
         inputElement.composeboxSkillsEnabled = true;
         await inputElement.updateComplete;
 

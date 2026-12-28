@@ -16,7 +16,6 @@ import {getHtml} from './error_scrim.html.js';
 
 export class ErrorScrimElement extends I18nMixinLit
 (CrLitElement) {
-
   static get is() {
     return 'ntp-error-scrim';
   }

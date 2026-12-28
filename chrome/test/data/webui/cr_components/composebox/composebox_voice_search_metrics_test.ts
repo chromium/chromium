@@ -640,7 +640,8 @@ suite('ComposeboxVoiceSearchMetrics', () => {
     // CLOSE_OVERLAY, instead of the new CANCELED_BY_USER.
     const LEGACY_ACTION_CLOSE_OVERLAY = 2;
     assertEquals(
-        1, metrics.count('NewTabPage.VoiceActions', LEGACY_ACTION_CLOSE_OVERLAY));
+        1,
+        metrics.count('NewTabPage.VoiceActions', LEGACY_ACTION_CLOSE_OVERLAY));
     assertEquals(
         0,
         metrics.count(
@@ -684,7 +685,9 @@ suite('ComposeboxVoiceSearchMetrics', () => {
     // Verify: The legacy NTP histograms are completely ignored and not
     // polluted.
     const LEGACY_ACTION_CLOSE_OVERLAY = 2;
-    assertEquals(0, metrics.count('NewTabPage.VoiceActions', LEGACY_ACTION_CLOSE_OVERLAY));
+    assertEquals(
+        0,
+        metrics.count('NewTabPage.VoiceActions', LEGACY_ACTION_CLOSE_OVERLAY));
     assertEquals(
         0, metrics.count('NewTabPage.VoiceErrors', VoiceSearchError.NETWORK));
 
@@ -712,7 +715,8 @@ suite('ComposeboxVoiceSearchMetrics', () => {
         assertEquals(
             1,
             metrics.count(
-                'NewTabPage.VoiceActions', VoiceSearchAction.ACTIVATED_BY_ICON));
+                'NewTabPage.VoiceActions',
+                VoiceSearchAction.ACTIVATED_BY_ICON));
 
         // Verify CANCELED_BY_USER is mapped to CLOSE_OVERLAY in legacy.
         mockVoiceSearch.onCloseClick_();

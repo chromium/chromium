@@ -47,7 +47,8 @@ suite('ComposeboxFaviconGroupTest', () => {
         await element.updateComplete;
 
         const items = element.shadowRoot.querySelectorAll('.favicon-item');
-        // Should show 3 favicon circles. (The +1 counter is checked separately below).
+        // Should show 3 favicon circles. (The +1 counter is checked separately
+        // below).
         assertEquals(3, items.length);
 
         const counter = element.shadowRoot.querySelector('#more-items');

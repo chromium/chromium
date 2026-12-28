@@ -544,8 +544,8 @@ suite('NewTabPageComposeboxContextMenuTest', () => {
 
       // Find the button for Tab 1 (which was index 0 originally, but now
       // index 1 after sorting).
-      const tab1Button = [...items].find(
-          item => item.getAttribute('title') === 'Tab 1');
+      const tab1Button =
+          [...items].find(item => item.getAttribute('title') === 'Tab 1');
       assertTrue(!!tab1Button);
 
       // Reset mock and set promise resolver.

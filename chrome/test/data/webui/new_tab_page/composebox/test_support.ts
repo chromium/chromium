@@ -301,16 +301,16 @@ export async function addTab(
 
 export function getSubmitContainer(testProxy: ComposeboxTestElement):
     HTMLElement {
-  const button = testProxy.element.shadowRoot.querySelector(
-      'cr-composebox-submit');
+  const button =
+      testProxy.element.shadowRoot.querySelector('cr-composebox-submit');
   assertTrue(!!button);
   const container = button.$.submitContainer;
   return container;
 }
 
 export function getSubmitIcon(testProxy: ComposeboxTestElement): HTMLElement {
-  const button = testProxy.element.shadowRoot.querySelector(
-      'cr-composebox-submit');
+  const button =
+      testProxy.element.shadowRoot.querySelector('cr-composebox-submit');
   assertTrue(!!button);
   const submitIcon = button.$.submitIcon;
   return submitIcon;

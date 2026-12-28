@@ -567,8 +567,8 @@ suite('ComposeboxDragAndDrop', () => {
             new File([new Uint8Array(64)], 'EmptyFolder', {type: ''});
         directoryFile.arrayBuffer = () => {
           return Promise.reject(new DOMException(
-              'A requested file or directory could not be found at the time an ' +
-                  'operation was processed.',
+              'A requested file or directory could not be found at the ' +
+                  'time an operation was processed.',
               'NotFoundError'));
         };
 

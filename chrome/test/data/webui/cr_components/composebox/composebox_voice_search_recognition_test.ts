@@ -235,7 +235,6 @@ suite('ComposeboxVoiceSearchRecognition', () => {
             metrics.count(
                 'VoiceSearch.Action.NTP_REALBOX',
                 VoiceSearchAction.QUERY_SUBMITTED));
-
       });
 
   test(
@@ -451,8 +450,7 @@ suite('ComposeboxVoiceSearchRecognition', () => {
   test('idle timeout with final result submits query', async () => {
     loadTimeData.overrideValues({composeboxSource: 'NewTabPage'});
     searchboxHandler.setResultFor(
-        'getPageClassification',
-        Promise.resolve({metricSource: 'NewTabPage'}));
+        'getPageClassification', Promise.resolve({metricSource: 'NewTabPage'}));
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     await createComposeboxElement();
 
@@ -570,8 +568,7 @@ suite('ComposeboxVoiceSearchRecognition', () => {
 
     const voiceSearchElement = getVoiceSearchElement(composeboxElement);
     // Assert: The component should guard against ABORTED and not record it.
-    assertNotEquals(
-        VoiceSearchError.ABORTED, voiceSearchElement.detailedError);
+    assertNotEquals(VoiceSearchError.ABORTED, voiceSearchElement.detailedError);
   });
 
   test('audio wave is rendered when listening', async () => {

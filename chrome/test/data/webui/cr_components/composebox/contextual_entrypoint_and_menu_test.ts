@@ -49,8 +49,8 @@ suite('ContextualEntrypointAndMenu', () => {
 
   test('context menu description hides in tool mode', async () => {
     // Initial state: not in tool mode. Description should be shown.
-    let entrypointButton =
-        $$(entrypointAndMenu, '#entrypointButton') as ContextualEntrypointButtonElement;
+    let entrypointButton = $$(entrypointAndMenu, '#entrypointButton') as
+        ContextualEntrypointButtonElement;
     assertTrue(!!entrypointButton);
     assertTrue(entrypointButton.showContextMenuDescription);
 
@@ -62,8 +62,8 @@ suite('ContextualEntrypointAndMenu', () => {
     await microtasksFinished();
 
     // In tool mode. Description should be hidden.
-    entrypointButton =
-        $$(entrypointAndMenu, '#entrypointButton') as ContextualEntrypointButtonElement;
+    entrypointButton = $$(entrypointAndMenu, '#entrypointButton') as
+        ContextualEntrypointButtonElement;
     assertTrue(!!entrypointButton);
     assertFalse(entrypointButton.showContextMenuDescription);
 
@@ -75,8 +75,8 @@ suite('ContextualEntrypointAndMenu', () => {
     await microtasksFinished();
 
     // Back to unspecified mode. Description should be shown again.
-    entrypointButton =
-        $$(entrypointAndMenu, '#entrypointButton') as ContextualEntrypointButtonElement;
+    entrypointButton = $$(entrypointAndMenu, '#entrypointButton') as
+        ContextualEntrypointButtonElement;
     assertTrue(!!entrypointButton);
     assertTrue(entrypointButton.showContextMenuDescription);
   });
@@ -85,8 +85,9 @@ suite('ContextualEntrypointAndMenu', () => {
     const openedPromise =
         eventToPromise('context-menu-opened', entrypointAndMenu);
     // Act.
-    $$(entrypointAndMenu, '#entrypointButton')!.dispatchEvent(
-        new Event('context-menu-entrypoint-click'));
+    const entrypointButton = $$(entrypointAndMenu, '#entrypointButton');
+    assertTrue(!!entrypointButton);
+    entrypointButton.dispatchEvent(new Event('context-menu-entrypoint-click'));
     await openedPromise;
 
     // Assert.
@@ -150,39 +151,37 @@ suite('ContextualEntrypointAndMenu', () => {
     assertTrue(entrypointAndMenu.$.menu.open);
   });
 
-  test(
-      'invalid input state clears pending menu open request',
-      async () => {
-        entrypointAndMenu.inputState = null;
-        await microtasksFinished();
+  test('invalid input state clears pending menu open request', async () => {
+    entrypointAndMenu.inputState = null;
+    await microtasksFinished();
 
-        assertFalse(!!$$(entrypointAndMenu, '#entrypointButton'));
+    assertFalse(!!$$(entrypointAndMenu, '#entrypointButton'));
 
-        // Attempt to open the menu.
-        entrypointAndMenu.openMenuForMultiSelection();
-        await microtasksFinished();
+    // Attempt to open the menu.
+    entrypointAndMenu.openMenuForMultiSelection();
+    await microtasksFinished();
 
-        // The menu should remain closed when the button is hidden.
-        assertFalse(entrypointAndMenu.$.menu.open);
+    // The menu should remain closed when the button is hidden.
+    assertFalse(entrypointAndMenu.$.menu.open);
 
-        // Provide an invalid inputState by clearing the allowed inputs, tools,
-        // and models.
-        entrypointAndMenu.inputState = {
-          ...createValidInputState(),
-          allowedInputTypes: [],
-          allowedTools: [],
-          allowedModels: [],
-        };
-        await microtasksFinished();
+    // Provide an invalid inputState by clearing the allowed inputs, tools,
+    // and models.
+    entrypointAndMenu.inputState = {
+      ...createValidInputState(),
+      allowedInputTypes: [],
+      allowedTools: [],
+      allowedModels: [],
+    };
+    await microtasksFinished();
 
-        // Provide a valid inputState.
-        entrypointAndMenu.inputState = createValidInputState();
-        await microtasksFinished();
+    // Provide a valid inputState.
+    entrypointAndMenu.inputState = createValidInputState();
+    await microtasksFinished();
 
-        // The menu should remain closed because the pending open request was
-        // cleared.
-        assertFalse(entrypointAndMenu.$.menu.open);
-      });
+    // The menu should remain closed because the pending open request was
+    // cleared.
+    assertFalse(entrypointAndMenu.$.menu.open);
+  });
 
   test('event fired on context menu open and close', async () => {
     // Act open menu.

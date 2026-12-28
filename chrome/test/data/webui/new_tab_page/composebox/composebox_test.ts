@@ -259,53 +259,51 @@ suite('NewTabPageComposeboxTest', () => {
             'cr-composebox-submit'));
       });
 
-  test(
-      'clear functionality', async () => {
-        createComposeboxElement(testProxy, {
-          searchboxNextEnabled: true,
-        });
-        testProxy.searchboxHandler.setPromiseResolveFor(
-            ADD_FILE_CONTEXT_FN, {low: BigInt(1), high: BigInt(2)});
-        await microtasksFinished();
+  test('clear functionality', async () => {
+    createComposeboxElement(testProxy, {
+      searchboxNextEnabled: true,
+    });
+    testProxy.searchboxHandler.setPromiseResolveFor(
+        ADD_FILE_CONTEXT_FN, {low: BigInt(1), high: BigInt(2)});
+    await microtasksFinished();
 
-        // Assert submit button is omitted from DOM.
-        assertFalse(!!testProxy.element.shadowRoot.querySelector(
-            'cr-composebox-submit'));
+    // Assert submit button is omitted from DOM.
+    assertFalse(
+        !!testProxy.element.shadowRoot.querySelector('cr-composebox-submit'));
 
-        // Add input and files.
-        const input =
-            testProxy.element.getInputElement()
-                .shadowRoot.querySelector<HTMLTextAreaElement>('#input')!;
-        input.value = 'test';
-        input.dispatchEvent(new Event('input'));
-        const dataTransfer = new DataTransfer();
-        dataTransfer.items.add(
-            new File(['foo1'], 'foo1.pdf', {type: 'application/pdf'}));
-        const fileInput = testProxy.element.$.fileInputs.shadowRoot
-                              .querySelector<HTMLInputElement>('#fileInput')!;
-        fileInput.files = dataTransfer.files;
-        fileInput.dispatchEvent(new Event('change'));
+    // Add input and files.
+    const input = testProxy.element.getInputElement()
+                      .shadowRoot.querySelector<HTMLTextAreaElement>('#input')!;
+    input.value = 'test';
+    input.dispatchEvent(new Event('input'));
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(
+        new File(['foo1'], 'foo1.pdf', {type: 'application/pdf'}));
+    const fileInput = testProxy.element.$.fileInputs.shadowRoot
+                          .querySelector<HTMLInputElement>('#fileInput')!;
+    fileInput.files = dataTransfer.files;
+    fileInput.dispatchEvent(new Event('change'));
 
-        await testProxy.searchboxHandler.whenCalled(ADD_FILE_CONTEXT_FN);
-        await microtasksFinished();
+    await testProxy.searchboxHandler.whenCalled(ADD_FILE_CONTEXT_FN);
+    await microtasksFinished();
 
-        assertEquals(
-            testProxy.element.shadowRoot
-                .querySelector<ComposeboxFileCarouselElement>(
-                    '#carousel')!.files.length,
-            1);
+    assertEquals(
+        testProxy.element.shadowRoot
+            .querySelector<ComposeboxFileCarouselElement>(
+                '#carousel')!.files.length,
+        1);
 
-        // Clear input.
-        $$<HTMLElement>(
-            testProxy.element.getInputElement(), '#cancelIcon')!.click();
-        await microtasksFinished();
-        assertEquals(testProxy.searchboxHandler.getCallCount('clearFiles'), 1);
+    // Clear input.
+    $$<HTMLElement>(
+        testProxy.element.getInputElement(), '#cancelIcon')!.click();
+    await microtasksFinished();
+    assertEquals(testProxy.searchboxHandler.getCallCount('clearFiles'), 1);
 
-        // Assert button is omitted from DOM after clear.
-        assertFalse(!!testProxy.element.shadowRoot.querySelector(
-            'cr-composebox-submit'));
-        assertFalse(!!$$<HTMLElement>(testProxy.element, '#carousel'));
-      });
+    // Assert button is omitted from DOM after clear.
+    assertFalse(
+        !!testProxy.element.shadowRoot.querySelector('cr-composebox-submit'));
+    assertFalse(!!$$<HTMLElement>(testProxy.element, '#carousel'));
+  });
 
   test(
       'clear functionality preserves restored tabs when context management ' +
@@ -412,61 +410,58 @@ suite('NewTabPageComposeboxTest', () => {
         assertEquals(testProxy.element.aimThreadRestoredTabs.length, 0);
       });
 
-  test(
-      'suggestion activity link triggers navigation', async () => {
-        createComposeboxElement(testProxy);
-        await microtasksFinished();
+  test('suggestion activity link triggers navigation', async () => {
+    createComposeboxElement(testProxy);
+    await microtasksFinished();
 
-        const matches = [createSearchMatch()];
-        testProxy.searchboxCallbackRouterRemote.autocompleteResultChanged(
-            createAutocompleteResult({
-              queryId: testProxy.element.activeQueryId,
-              matches,
-              showAimActivityLink: true,
-            }));
-        await testProxy.searchboxCallbackRouterRemote.$.flushForTesting();
-        await microtasksFinished();
-        await testProxy.element.updateComplete;
+    const matches = [createSearchMatch()];
+    testProxy.searchboxCallbackRouterRemote.autocompleteResultChanged(
+        createAutocompleteResult({
+          queryId: testProxy.element.activeQueryId,
+          matches,
+          showAimActivityLink: true,
+        }));
+    await testProxy.searchboxCallbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+    await testProxy.element.updateComplete;
 
-        const suggestionActivity =
-            testProxy.element.shadowRoot.querySelector('#suggestionActivity');
-        assertTrue(!!suggestionActivity);
-        assertEquals(
-            suggestionActivity,
-            testProxy.element.$.composebox.lastElementChild);
-        const localizedLink =
-            suggestionActivity.querySelector('localized-link');
-        assertTrue(!!localizedLink);
-        const enterEvent = new KeyboardEvent('keydown', {
-          key: 'Enter',
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-        });
-        localizedLink.dispatchEvent(enterEvent);
-        assertFalse(enterEvent.defaultPrevented);
+    const suggestionActivity =
+        testProxy.element.shadowRoot.querySelector('#suggestionActivity');
+    assertTrue(!!suggestionActivity);
+    assertEquals(
+        suggestionActivity, testProxy.element.$.composebox.lastElementChild);
+    const localizedLink = suggestionActivity.querySelector('localized-link');
+    assertTrue(!!localizedLink);
+    const enterEvent = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    localizedLink.dispatchEvent(enterEvent);
+    assertFalse(enterEvent.defaultPrevented);
 
-        const testUrl = 'about:blank?activity';
-        const anchor = document.createElement('a');
-        anchor.href = testUrl;
+    const testUrl = 'about:blank?activity';
+    const anchor = document.createElement('a');
+    anchor.href = testUrl;
 
-        let preventDefaultCalled = false;
-        const linkClickedEvent = new CustomEvent('link-clicked', {
-          detail: {
-            event: {
-              preventDefault: () => {
-                preventDefaultCalled = true;
-              },
-              currentTarget: anchor,
-            },
+    let preventDefaultCalled = false;
+    const linkClickedEvent = new CustomEvent('link-clicked', {
+      detail: {
+        event: {
+          preventDefault: () => {
+            preventDefaultCalled = true;
           },
-        });
-        localizedLink.dispatchEvent(linkClickedEvent);
+          currentTarget: anchor,
+        },
+      },
+    });
+    localizedLink.dispatchEvent(linkClickedEvent);
 
-        const url = await testProxy.handler.whenCalled('navigateUrl');
-        assertEquals(testUrl, url);
-        assertTrue(preventDefaultCalled);
-      });
+    const url = await testProxy.handler.whenCalled('navigateUrl');
+    assertEquals(testUrl, url);
+    assertTrue(preventDefaultCalled);
+  });
 
   test(
       'suggestion activity link hidden when suggestions are non canned',

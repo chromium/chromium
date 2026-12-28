@@ -498,7 +498,8 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
       'composebox remains visible during results-to-results navigation',
       async () => {
         contextualTasksApp.removeThreadFrameListenersForTesting();
-        // Setup: Start in a loaded results state (not initial load, not zero state).
+        // Setup: Start in a loaded results state (not initial load, not zero
+        // state).
         contextualTasksApp.setIsInitialFrameLoadForTesting(false);
         contextualTasksApp.setIsZeroStateForTesting(false);
         window.dispatchEvent(new MessageEvent('message', {
@@ -534,8 +535,7 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
         await contextualTasksApp.updateComplete;
 
         // After check resolves (still results):
-        assertEquals(
-            'visible', window.getComputedStyle(composebox).visibility);
+        assertEquals('visible', window.getComputedStyle(composebox).visibility);
 
         // Simulate DOM load.
         window.dispatchEvent(new MessageEvent('message', {
@@ -544,15 +544,15 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
         await contextualTasksApp.updateComplete;
         await microtasksFinished();
 
-        assertEquals(
-            'visible', window.getComputedStyle(composebox).visibility);
+        assertEquals('visible', window.getComputedStyle(composebox).visibility);
       });
 
   test(
       'composebox is hidden during subsequent navigation to zero-state until DOM loads',
       async () => {
         contextualTasksApp.removeThreadFrameListenersForTesting();
-        // Setup: Start in a loaded results state (not initial load, not zero state).
+        // Setup: Start in a loaded results state (not initial load, not zero
+        // state).
         contextualTasksApp.setIsInitialFrameLoadForTesting(false);
         contextualTasksApp.setIsZeroStateForTesting(false);
         window.dispatchEvent(new MessageEvent('message', {
@@ -600,8 +600,7 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
         await contextualTasksApp.updateComplete;
 
         // Hidden after check resolves to zero-state.
-        assertEquals(
-            'hidden', window.getComputedStyle(composebox).visibility);
+        assertEquals('hidden', window.getComputedStyle(composebox).visibility);
 
         // Even when submit-enabled is set (e.g., from an attached tab chip),
         // the submit container must inherit visibility: hidden rather than
@@ -619,8 +618,7 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
         await contextualTasksApp.updateComplete;
         await microtasksFinished();
 
-        assertEquals(
-            'visible', window.getComputedStyle(composebox).visibility);
+        assertEquals('visible', window.getComputedStyle(composebox).visibility);
         simulateUserInput(inputElement, 'test query');
         await innerComposebox.updateComplete;
         assertTrue(innerComposebox.hasAttribute('submit-enabled'));
@@ -2830,8 +2828,7 @@ suite('ContextualTasksComposeboxResizeTest', () => {
 
         assertEquals(0, firedHeight);
         assertEquals(
-            '0px',
-            innerComposebox.style.getPropertyValue('--carousel-height'));
+            '0px', innerComposebox.style.getPropertyValue('--carousel-height'));
       });
 
   test(
