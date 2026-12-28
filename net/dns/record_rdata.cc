@@ -9,7 +9,6 @@
 #include <string_view>
 #include <utility>
 
-#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/containers/span_reader.h"
 #include "base/logging.h"
@@ -287,24 +286,23 @@ std::unique_ptr<NsecRecordRdata> NsecRecordRdata::Create(
     return nullptr;
   }
 
-  struct BitmapHeader {
-    uint8_t block_number;  // The block number should be zero.
-    uint8_t length;        // Bitmap length in bytes. Between 1 and 32.
-  };
-
-  const BitmapHeader* header = reinterpret_cast<const BitmapHeader*>(
-      UNSAFE_TODO(data.data() + next_domain_length));
+  // The two byte bitmap header is the block number, then the bitmap length in
+  // bytes.
+  base::span<const uint8_t> after_name = data.subspan(next_domain_length);
+  const uint8_t block_number = after_name[0];
+  const uint8_t bitmap_length = after_name[1];
 
   // The block number must be zero in mDns-specific NSEC records. The bitmap
   // length must be between 1 and 32.
-  if (header->block_number != 0 || header->length == 0 || header->length > 32)
+  if (block_number != 0 || bitmap_length == 0 || bitmap_length > 32) {
     return nullptr;
+  }
 
-  base::span<const uint8_t> bitmap_data = data.subspan(next_domain_length + 2);
+  base::span<const uint8_t> bitmap_data = after_name.subspan(2u);
 
   // Since we may only have one block, the data length must be exactly equal
   // to the domain length plus bitmap size.
-  if (bitmap_data.size() != header->length) {
+  if (bitmap_data.size() != bitmap_length) {
     return nullptr;
   }
 
