@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -10,11 +11,13 @@
 #include "base/functional/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -34,18 +37,25 @@
 #include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel_ui.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "components/actor/core/actor_surface_handle.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_browser_interface_broker_registry.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "ui/actions/actions.h"
+#include "ui/base/page_transition_types.h"
+#include "ui/views/controls/webview/webview.h"
 #include "ui/views/view.h"
+#include "ui/views/view_utils.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -407,6 +417,135 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelTaskListBrowserTest,
            client.tasks()[0]->lifecycle ==
                actor_task::mojom::Lifecycle::kCancelled;
   }));
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelTaskListBrowserTest,
+                       ActiveTabSelectsControllingTaskInLivePanel) {
+  actor::ActorKeyedService* actor_service =
+      actor::ActorKeyedService::Get(browser()->GetProfile());
+  ASSERT_TRUE(actor_service);
+
+  // Open two additional tabs so the window has Tab 0, Tab 1, and Tab 2.
+  ASSERT_TRUE(AddTabAtIndex(1, GURL("about:blank"), ui::PAGE_TRANSITION_TYPED));
+  ASSERT_TRUE(AddTabAtIndex(2, GURL("about:blank"), ui::PAGE_TRANSITION_TYPED));
+  TabListInterface* tab_list = TabListInterface::From(browser());
+  ASSERT_TRUE(tab_list);
+  ASSERT_EQ(tab_list->GetTabCount(), 3);
+
+  tabs::TabInterface* tab_0 = tab_list->GetTab(0);
+  tabs::TabInterface* tab_1 = tab_list->GetTab(1);
+  tabs::TabInterface* tab_2 = tab_list->GetTab(2);
+  ASSERT_TRUE(tab_0);
+  ASSERT_TRUE(tab_1);
+  ASSERT_TRUE(tab_2);
+
+  const actor::ActorSurfaceHandle surface_0 =
+      actor::ActorSurfaceHandle::From(tab_0->GetHandle());
+  const actor::ActorSurfaceHandle surface_1 =
+      actor::ActorSurfaceHandle::From(tab_1->GetHandle());
+  ASSERT_FALSE(surface_0.is_null());
+  ASSERT_FALSE(surface_1.is_null());
+
+  auto fake_model = std::make_unique<actor::FakeActorTaskUiModel>();
+  actor::ActorTaskUiModel::TaskView task_0;
+  task_0.title = "Task on tab 0";
+  task_0.lifecycle = actor::ActorTaskUiModel::Lifecycle::kNeedsUser;
+  task_0.start_time = base::Time::FromSecondsSinceUnixEpoch(100);
+  task_0.actor_surface_handle = surface_0;
+  fake_model->AddTask(std::move(task_0));
+
+  actor::ActorTaskUiModel::TaskView task_1;
+  task_1.title = "Task on tab 1";
+  task_1.lifecycle = actor::ActorTaskUiModel::Lifecycle::kRunning;
+  task_1.start_time = base::Time::FromSecondsSinceUnixEpoch(200);
+  task_1.actor_surface_handle = surface_1;
+  fake_model->AddTask(std::move(task_1));
+
+  actor_service->SetActorTaskUiModelForTesting(std::move(fake_model));
+
+  // Start on Tab 1 and open the side panel: it should display Task 1.
+  tab_list->ActivateTab(tab_1->GetHandle());
+  ActorTaskSidePanelCoordinator* coordinator =
+      ActorTaskSidePanelCoordinator::From(browser());
+  ASSERT_TRUE(coordinator);
+  coordinator->Show();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsActorTaskSidePanelShowing(browser()); }));
+
+  SidePanel* side_panel =
+      BrowserView::GetBrowserViewForBrowser(browser())->side_panel();
+  ASSERT_TRUE(side_panel);
+  views::WebView* side_panel_web_view = views::AsViewClass<views::WebView>(
+      side_panel->GetViewByID(SidePanelWebUIView::kSidePanelWebViewId));
+  ASSERT_TRUE(side_panel_web_view);
+  content::WebContents* panel_contents = side_panel_web_view->web_contents();
+  ASSERT_TRUE(panel_contents);
+
+  auto wait_for_panel_title = [&](std::string_view expected) {
+    return content::EvalJs(panel_contents, content::JsReplace(
+                                               R"(new Promise((resolve) => {
+                     const expected = $1;
+                     const getTitle = () =>
+                         document.querySelector('actor-task-app')
+                             ?.shadowRoot?.querySelector('#title')
+                             ?.textContent?.trim() ?? '';
+                     if (getTitle() === expected) {
+                       resolve(true);
+                       return;
+                     }
+                     let shadowObserver = null;
+                     const check = () => {
+                       if (getTitle() === expected) {
+                         docObserver.disconnect();
+                         shadowObserver?.disconnect();
+                         resolve(true);
+                         return true;
+                       }
+                       return false;
+                     };
+                     const attachShadowObserver = () => {
+                       if (shadowObserver) {
+                         return;
+                       }
+                       const root =
+                           document.querySelector('actor-task-app')?.shadowRoot;
+                       if (root) {
+                         shadowObserver = new MutationObserver(check);
+                         shadowObserver.observe(root, {
+                           childList: true,
+                           subtree: true,
+                           characterData: true,
+                         });
+                       }
+                     };
+                     const docObserver = new MutationObserver(() => {
+                       attachShadowObserver();
+                       check();
+                     });
+                     docObserver.observe(document.documentElement, {
+                       childList: true,
+                       subtree: true,
+                     });
+                     attachShadowObserver();
+                     check();
+                   }))",
+                                               expected));
+  };
+
+  EXPECT_EQ(true, wait_for_panel_title("Task on tab 1"));
+
+  // Switching to Tab 0 selects Task 0.
+  tab_list->ActivateTab(tab_0->GetHandle());
+  EXPECT_EQ(true, wait_for_panel_title("Task on tab 0"));
+
+  // Switching back to Tab 1 selects Task 1 again.
+  tab_list->ActivateTab(tab_1->GetHandle());
+  EXPECT_EQ(true, wait_for_panel_title("Task on tab 1"));
+
+  // Switching to Tab 2 (no controlling task) falls back to the kNeedsUser task
+  // on Tab 0.
+  tab_list->ActivateTab(tab_2->GetHandle());
+  EXPECT_EQ(true, wait_for_panel_title("Task on tab 0"));
 }
 
 class ActorTaskSidePanelNoActorServiceBrowserTest
