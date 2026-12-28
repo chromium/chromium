@@ -276,18 +276,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMessagingTest,
   }
 }
 
-class ContextualTasksExtensionMessagingSearchQueryEnabledTest
-    : public ContextualTasksExtensionMessagingTest {
- public:
-  ContextualTasksExtensionMessagingSearchQueryEnabledTest()
-      : ContextualTasksExtensionMessagingTest(
-            /*enabled_features=*/{contextual_tasks::
-                                      kContextualTasksSearchQuery},
-            /*disabled_features=*/{}) {}
-};
-
-IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMessagingSearchQueryEnabledTest,
-                       SendMessageWithQ) {
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMessagingTest,
+                       SendMessageLaunchPanelInNewTab) {
   const Extension* extension =
       ExtensionRegistry::Get(profile())->enabled_extensions().GetByID(
           extension_misc::kContextualTasksExtensionId);
@@ -301,78 +291,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMessagingSearchQueryEnabledTest,
           testing::_, testing::_,
           testing::Property(&GURL::spec,
                             testing::AllOf(testing::HasSubstr("/aim"),
-                                           testing::HasSubstr("q=some_query"),
                                            testing::HasSubstr("mstk=dummy"))),
-          testing::_,
-          testing::AllOf(
-              testing::Field(
-                  &contextual_tasks::StartTaskUiOptions::associate_web_contents,
-                  false),
-              testing::Field(&contextual_tasks::StartTaskUiOptions::
-                                 use_mstk_for_task_association,
-                             true))))
-      .Times(1);
-
-  ASSERT_TRUE(
-      NavigateToURL(GetActiveWebContents(), GURL("https://google.com/search")));
-
-  std::string script = base::StringPrintf(
-      R"(
-      (async () => {
-        return new Promise((resolve) => {
-          chrome.runtime.sendMessage(
-              '%s', {
-                type: 'contextualTasksPrivate.launchPanelInNewTab',
-                args: {
-                  aimParams: {
-                    mstk: 'dummy',
-                    q: 'some_query'
-                  },
-                  targetUrl: 'https://example.com'
-                }
-              }, (response) => {
-                if (chrome.runtime.lastError) {
-                  resolve(chrome.runtime.lastError.message);
-                } else {
-                  resolve('success');
-                }
-              });
-        });
-      })()
-      )",
-      extension_misc::kContextualTasksExtensionId);
-
-  EXPECT_EQ("success", content::EvalJs(GetActiveWebContents(), script));
-}
-
-class ContextualTasksExtensionMessagingSearchQueryDisabledTest
-    : public ContextualTasksExtensionMessagingTest {
- public:
-  ContextualTasksExtensionMessagingSearchQueryDisabledTest()
-      : ContextualTasksExtensionMessagingTest(
-            /*enabled_features=*/{},
-            /*disabled_features=*/{
-                contextual_tasks::kContextualTasksSearchQuery}) {}
-};
-
-IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMessagingSearchQueryDisabledTest,
-                       SendMessageWithoutQ) {
-  const Extension* extension =
-      ExtensionRegistry::Get(profile())->enabled_extensions().GetByID(
-          extension_misc::kContextualTasksExtensionId);
-  ASSERT_TRUE(extension);
-
-  auto* mock_ui_service = GetMockUiService();
-
-  EXPECT_CALL(
-      *mock_ui_service,
-      StartTaskUiInSidePanelImpl(
-          testing::_, testing::_,
-          testing::Property(
-              &GURL::spec,
-              testing::AllOf(testing::HasSubstr("/aim"),
-                             testing::Not(testing::HasSubstr("q=")),
-                             testing::HasSubstr("mstk=dummy"))),
           testing::_,
           testing::AllOf(
               testing::Field(

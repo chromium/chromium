@@ -334,8 +334,6 @@ PinningStringVariant GetContextualTasksPinningStringVariant() {
 // Enables relevant context determination for contextual tasks.
 BASE_FEATURE(kContextualTasksContext, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kContextualTasksSearchQuery, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Enables multi-turn tab relevance model for contextual tasks.
 BASE_FEATURE(kContextualTasksContextMultiTurnTabRelevance,
              base::FEATURE_DISABLED_BY_DEFAULT);
@@ -693,10 +691,6 @@ bool IsContextualTasksEntryPointsEnabled() {
 
 bool GetIsContextualTasksPdfCitationsEnabled() {
   return base::FeatureList::IsEnabled(kContextualTasksPdfCitations);
-}
-
-bool GetIsContextualTasksSearchQueryEnabled() {
-  return base::FeatureList::IsEnabled(kContextualTasksSearchQuery);
 }
 
 bool GetIsContextualTasksLazyFetchClusterInfoEnabled() {
@@ -1506,10 +1500,6 @@ const char kContextualTasksContextMultiTurnTabRelevanceName[] =
     "Contextual Tasks Context Multi-Turn Tab Relevance";
 const char kContextualTasksContextMultiTurnTabRelevanceDescription[] =
     "Enables multi-turn tab relevance model for contextual tasks.";
-
-const char kContextualTasksSearchQueryName[] = "Contextual Tasks Search Query";
-const char kContextualTasksSearchQueryDescription[] =
-    "Enables forwarding the search query parameter 'q' in contextual tasks.";
 
 const char kContextualTasksContextLibraryName[] =
     "Contextual Tasks Context Library";

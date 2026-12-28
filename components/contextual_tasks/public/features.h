@@ -39,7 +39,6 @@ BASE_DECLARE_FEATURE(kEphemeralPinningVisibleWhenPermanentlyPinned);
 BASE_DECLARE_FEATURE(kContextualTasksEphemeralButtonContextMenu);
 BASE_DECLARE_FEATURE(kContextualTasksEphemeralButtonAutoDismiss);
 BASE_DECLARE_FEATURE(kContextualTasksContext);
-BASE_DECLARE_FEATURE(kContextualTasksSearchQuery);
 BASE_DECLARE_FEATURE(kContextualTasksContextMultiTurnTabRelevance);
 BASE_DECLARE_FEATURE(
     kContextualTasksContextSmartTabSharingDefaultOnAvailability);
@@ -308,7 +307,6 @@ extern const base::FeatureParam<OverflowMenuItems>
     kContextualTasksSpatialModelToolbarLayoutOverflowItems;
 
 bool GetIsContextualTasksPdfCitationsEnabled();
-bool GetIsContextualTasksSearchQueryEnabled();
 
 bool GetIsContextualTasksLazyFetchClusterInfoEnabled();
 
@@ -831,8 +829,6 @@ extern const char kContextualTasksContextName[];
 extern const char kContextualTasksContextDescription[];
 extern const char kContextualTasksContextMultiTurnTabRelevanceName[];
 extern const char kContextualTasksContextMultiTurnTabRelevanceDescription[];
-extern const char kContextualTasksSearchQueryName[];
-extern const char kContextualTasksSearchQueryDescription[];
 extern const char kContextualTasksCookiePrefetchName[];
 extern const char kContextualTasksCookiePrefetchDescription[];
 extern const char kEnableContextualTasksPinButtonInToolbarName[];

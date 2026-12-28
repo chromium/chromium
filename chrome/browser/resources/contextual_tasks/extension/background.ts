@@ -73,7 +73,6 @@ interface AimParams {
   cs?: string;
   sxsrf?: string;
   ei?: string;
-  q?: string;
 }
 // LINT.ThenChange(//chrome/common/extensions/api/contextual_tasks_private.webidl:AimParams)
 
@@ -332,7 +331,6 @@ chrome.runtime.onMessageExternal.addListener(
                   cs: aimParams.cs ?? '',
                   sxsrf: aimParams.sxsrf ?? '',
                   ei: aimParams.ei ?? '',
-                  q: aimParams.q ?? '',
                 },
                 targetUrl: details.targetUrl,
                 documentId: sender.documentId,

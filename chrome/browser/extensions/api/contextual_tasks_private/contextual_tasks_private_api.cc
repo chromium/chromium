@@ -68,8 +68,6 @@ GURL AppendAimUrlParams(
     const GURL& base_url,
     const api::contextual_tasks_private::AimParams& aim_params) {
   GURL url = base_url;
-  bool enabled = contextual_tasks::GetIsContextualTasksSearchQueryEnabled();
-  std::optional<std::string> q_val = enabled ? aim_params.q : std::nullopt;
   // LINT.IfChange(AimParamsCpp)
   const struct {
     const char* name;
@@ -77,7 +75,6 @@ GURL AppendAimUrlParams(
   } kParams[] = {
       {"ntc", aim_params.ntc},
       {"mstk", aim_params.mstk},
-      {"q", q_val},
       {"aioh", aim_params.aioh},
       {"csuir", aim_params.csuir},
       {"ved", aim_params.ved},

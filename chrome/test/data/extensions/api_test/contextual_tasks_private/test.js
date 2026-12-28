@@ -199,7 +199,6 @@ function tests_runLaunchPanelInNewTabEligible(documentId) {
           cs: '1',
           sxsrf: 'xyz',
           ei: '456',
-          q: 'some_query',
         },
         targetUrl: 'https://example.com',
         documentId: documentId,
