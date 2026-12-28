@@ -25,7 +25,6 @@ import type {FileAttachment, PageCallbackRouter as SearchboxPageCallbackRouter, 
 import type {UnguessableToken} from '//resources/mojo/mojo/public/mojom/base/unguessable_token.mojom-webui.js';
 
 import {ComposeboxFile, ProcessFilesError} from './common.js';
-import type {TabUpload} from './common.js';
 import {getCss} from './composebox.css.js';
 import {getHtml} from './composebox.html.js';
 import type {PageHandlerRemote} from './composebox.mojom-webui.js';
@@ -366,7 +365,7 @@ export class ComposeboxElement extends ComposeboxEmbedderMixin
 
     const pendingStatus = this.attachedContext.get(fileAttachment.uuid)?.status;
     const composeboxFile = ComposeboxFile.createFromFile(
-        fileAttachment.uuid as unknown as UnguessableToken,
+        fileAttachment.uuid,
         {name: fileAttachment.name, type: fileAttachment.mimeType},
         pendingStatus ?? ContextUploadStatus.kNotUploaded, {
           dataUrl: fileAttachment.imageDataUrl ?? null,
@@ -384,7 +383,7 @@ export class ComposeboxElement extends ComposeboxEmbedderMixin
       url: tabAttachment.url,
       delayUpload: /*delay_upload=*/ false,
       origin: tabAttachment.source,
-    } as TabUpload);
+    });
   }
 }
 // LINT.ThenChange(//ui/webui/resources/cr_components/composebox/Componentization.md)

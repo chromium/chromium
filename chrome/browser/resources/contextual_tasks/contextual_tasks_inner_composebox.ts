@@ -529,7 +529,7 @@ export class
         url: tab.url,
         delayUpload: !askGAndPageAction,
         origin: TabAttachmentSource.kAutoActive,
-      } as TabUpload);
+      });
 
       if (!askGAndPageAction || !attachment) {
         this.clearAutocompleteMatches();

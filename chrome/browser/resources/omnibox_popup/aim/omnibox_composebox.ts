@@ -19,7 +19,6 @@ import '//resources/cr_components/composebox/composebox_lens_search.js';
 import '/strings.m.js';
 
 import {ComposeboxFile, getLoadTimeBoolean, hasAllowedInputs, hasOnlyAutoAddedTabs, isContextUploadStatusTerminal, ProcessFilesError, SingleTabType, SubmitButtonIconType} from '//resources/cr_components/composebox/common.js';
-import type {TabUpload} from '//resources/cr_components/composebox/common.js';
 import type {PageHandlerRemote} from '//resources/cr_components/composebox/composebox.mojom-webui.js';
 import type {ComposeboxDropdownElement} from '//resources/cr_components/composebox/composebox_dropdown.js';
 import type {ComposeboxInputElement} from '//resources/cr_components/composebox/composebox_input.js';
@@ -728,7 +727,7 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
           (tabAttachment.isActiveTab ? SingleTabType.CURRENT_TAB :
                                        SingleTabType.RECENT_TAB) :
           undefined,
-    } as TabUpload);
+    });
   }
 
   private hasGridSuggestionsGroup_(): boolean {

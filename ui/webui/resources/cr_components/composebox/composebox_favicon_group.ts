@@ -155,12 +155,10 @@ export class ComposeboxFaviconGroupElement extends CrLitElement {
   protected getFaviconUrl_(tab: TabInfo|string|{url: string, tabId?: number}):
       string {
     if (typeof tab === 'object' && tab !== null) {
-      const tabObj = tab as {url: string | {url: string}, tabId?: number};
-      const urlStr = this.getTabUrlStr_(tabObj.url);
-      const isSubmitted =
-          tabObj.tabId && this.submittedTabIds.has(tabObj.tabId);
-      const cached = tabObj.tabId && !isSubmitted ?
-          this.loadedFavicons_.get(tabObj.tabId) :
+      const urlStr = this.getTabUrlStr_(tab.url);
+      const isSubmitted = tab.tabId && this.submittedTabIds.has(tab.tabId);
+      const cached = tab.tabId && !isSubmitted ?
+          this.loadedFavicons_.get(tab.tabId) :
           undefined;
       return (cached && this.canReuseCachedFavicon_(cached.url, urlStr) ?
                   cached.cssUrl :

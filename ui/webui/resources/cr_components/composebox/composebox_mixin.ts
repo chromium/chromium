@@ -2934,8 +2934,7 @@ export const ComposeboxEmbedderMixin =
         }
 
         getDropTarget(): {addDroppedFiles(files: FileList): void}&HTMLElement {
-          return this as unknown as {addDroppedFiles(files: FileList): void} &
-              HTMLElement;
+          return this;
         }
 
         addDroppedFiles(files: FileList|null) {
@@ -3343,9 +3342,7 @@ export const ComposeboxEmbedderMixin =
             const {faviconDataUrl} =
                 await this.getSearchboxHandler().waitForTabFaviconLoad(
                     e.detail.tabId);
-            const urlStr = (faviconDataUrl as unknown as {url?: string})?.url ||
-                (faviconDataUrl ? faviconDataUrl : undefined);
-            e.detail.onTabLoaded(urlStr);
+            e.detail.onTabLoaded(faviconDataUrl || undefined);
           } catch (error) {
             e.detail.onTabLoaded(undefined);
           }
