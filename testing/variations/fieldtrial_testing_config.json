@@ -6040,10 +6040,14 @@
             ],
             "experiments": [
                 {
-                    "name": "Enabled",
+                    "name": "EnabledWithSlamsAndEnforce",
+                    "params": {
+                        "CsdEnforceIos": "true"
+                    },
                     "enable_features": [
                         "ClientSideDetectionEnabledIos",
-                        "ClientSideDetectionImageEmbeddingMatch"
+                        "ClientSideDetectionImageEmbeddingMatch",
+                        "ClientSideDetectionServerModelForScamDetectionIos"
                     ]
                 }
             ]
@@ -6196,21 +6200,6 @@
                     },
                     "enable_features": [
                         "ClientSideDetectionSecondForceRequestWithDelay"
-                    ]
-                }
-            ]
-        }
-    ],
-    "ClientSideDetectionServerModelForScamDetectionIos": [
-        {
-            "platforms": [
-                "ios"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "ClientSideDetectionServerModelForScamDetectionIos"
                     ]
                 }
             ]
