@@ -14,6 +14,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/test/allow_check_is_test_for_testing.h"
 #include "base/test/metrics/user_action_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -46,6 +47,7 @@
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/manifest_constants.h"
 #include "extensions/test/permissions_manager_waiter.h"
 #include "extensions/test/test_extension_dir.h"
@@ -919,6 +921,77 @@ IN_PROC_BROWSER_TEST_F(ExtensionsMenuViewModelBrowserTest,
   EXPECT_FALSE(site_permissions.on_site_option.is_on);
   EXPECT_FALSE(site_permissions.on_all_sites_option.is_on);
 }
+
+class ExtensionsMenuViewModelSiteAccessOptionsBrowserTest
+    : public ExtensionsMenuViewModelBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  ExtensionsMenuViewModelSiteAccessOptionsBrowserTest() {
+    if (GetParam()) {
+      feature_list_.InitAndEnableFeature(
+          extensions_features::kExtensionInstallSiteAccessOptions);
+    } else {
+      feature_list_.InitAndDisableFeature(
+          extensions_features::kExtensionInstallSiteAccessOptions);
+    }
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Tests that the site permissions page radio button text and descriptions
+// respect `kExtensionInstallSiteAccessOptions`.
+IN_PROC_BROWSER_TEST_P(ExtensionsMenuViewModelSiteAccessOptionsBrowserTest,
+                       GetExtensionSitePermissionsState_OptionStrings) {
+  scoped_refptr<const extensions::Extension> extension =
+      AddExtensionWithHostPermission("Extension", "<all_urls>");
+  NavigateTo("example.com");
+
+  const bool feature_enabled = GetParam();
+  auto site_permissions = menu_model()->GetExtensionSitePermissionsState(
+      extension->id(), gfx::Size());
+  EXPECT_EQ(
+      site_permissions.on_click_option.text,
+      l10n_util::GetStringUTF16(
+          feature_enabled
+              ? IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_TEXT_V2
+              : IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_TEXT));
+  EXPECT_EQ(
+      site_permissions.on_all_sites_option.text,
+      l10n_util::GetStringUTF16(
+          IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_ALL_SITES_TEXT));
+
+  EXPECT_EQ(
+      ExtensionsMenuViewModel::GetSiteAccessOptionDescription(
+          PermissionsManager::UserSiteAccess::kOnClick),
+      l10n_util::GetStringUTF16(
+          feature_enabled
+              ? IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_DESCRIPTION_V2
+              : IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_DESCRIPTION));
+  EXPECT_EQ(
+      ExtensionsMenuViewModel::GetSiteAccessOptionDescription(
+          PermissionsManager::UserSiteAccess::kOnSite),
+      l10n_util::GetStringUTF16(
+          feature_enabled
+              ? IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_SITE_DESCRIPTION_V2
+              : IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_SITE_DESCRIPTION));
+  EXPECT_EQ(
+      ExtensionsMenuViewModel::GetSiteAccessOptionDescription(
+          PermissionsManager::UserSiteAccess::kOnAllSites),
+      l10n_util::GetStringUTF16(
+          feature_enabled
+              ? IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_ALL_SITES_DESCRIPTION_V2
+              : IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_ALL_SITES_DESCRIPTION));
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ExtensionsMenuViewModelSiteAccessOptionsBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "SiteAccessOptionsEnabled"
+                                             : "SiteAccessOptionsDisabled";
+                         });
 
 // Tests that the extensions menu view model correctly returns the extension's
 // show host access requests toggle.

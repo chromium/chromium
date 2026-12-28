@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/case_conversion.h"
@@ -39,6 +40,7 @@
 #include "extensions/browser/permissions/active_tab_permission_granter.h"
 #include "extensions/browser/permissions/site_permissions_helper.h"
 #include "extensions/buildflags/buildflags.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/strings/grit/ui_strings.h"
@@ -349,6 +351,11 @@ ExtensionsMenuViewModel::ControlState GetSiteAccessToggleState(
   return toggle_state;
 }
 
+bool UseSiteAccessOptionsStrings() {
+  return base::FeatureList::IsEnabled(
+      extensions_features::kExtensionInstallSiteAccessOptions);
+}
+
 // Returns the radio button text for `site_access` option.
 std::u16string GetSiteAccessOptionText(
     PermissionsManager::UserSiteAccess site_access,
@@ -356,7 +363,9 @@ std::u16string GetSiteAccessOptionText(
   switch (site_access) {
     case PermissionsManager::UserSiteAccess::kOnClick:
       return l10n_util::GetStringUTF16(
-          IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_TEXT);
+          UseSiteAccessOptionsStrings()
+              ? IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_TEXT_V2
+              : IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_TEXT);
     case PermissionsManager::UserSiteAccess::kOnSite:
       return l10n_util::GetStringFUTF16(
           IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_SITE_TEXT,
@@ -920,6 +929,30 @@ ExtensionsMenuViewModel::GetExtensionSitePermissionsState(
       GetExtensionShowRequestsToggleState(extension_id);
 
   return extension_site_permissions;
+}
+
+// static
+std::u16string ExtensionsMenuViewModel::GetSiteAccessOptionDescription(
+    PermissionsManager::UserSiteAccess site_access) {
+  const bool use_site_access_options_strings = UseSiteAccessOptionsStrings();
+  switch (site_access) {
+    case PermissionsManager::UserSiteAccess::kOnClick:
+      return l10n_util::GetStringUTF16(
+          use_site_access_options_strings
+              ? IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_DESCRIPTION_V2
+              : IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_DESCRIPTION);
+    case PermissionsManager::UserSiteAccess::kOnSite:
+      return l10n_util::GetStringUTF16(
+          use_site_access_options_strings
+              ? IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_SITE_DESCRIPTION_V2
+              : IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_SITE_DESCRIPTION);
+    case PermissionsManager::UserSiteAccess::kOnAllSites:
+      return l10n_util::GetStringUTF16(
+          use_site_access_options_strings
+              ? IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_ALL_SITES_DESCRIPTION_V2
+              : IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_ALL_SITES_DESCRIPTION);
+  }
+  NOTREACHED();
 }
 
 ExtensionsMenuViewModel::ControlState

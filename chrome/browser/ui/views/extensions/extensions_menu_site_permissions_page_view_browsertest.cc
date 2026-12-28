@@ -17,6 +17,7 @@
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_browsertest.h"
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_button.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -32,14 +33,17 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/events/event.h"
 #include "ui/events/event_utils.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/radio_button.h"
 #include "ui/views/controls/button/toggle_button.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/test/views_test_utils.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 #include "url/gurl.h"
@@ -871,3 +875,132 @@ IN_PROC_BROWSER_TEST_F(ExtensionsSitePermissionsPageViewBrowserTest,
       site_permissions_page()->GetSiteAccessButtonForTesting(
           PermissionsManager::UserSiteAccess::kOnAllSites)));
 }
+
+class ExtensionsSitePermissionsPageViewSiteAccessOptionsBrowserTest
+    : public ExtensionsToolbarBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  ExtensionsSitePermissionsPageViewSiteAccessOptionsBrowserTest()
+      : ExtensionsToolbarBrowserTest(
+            /*enabled_features=*/
+            GetParam()
+                ? std::vector<base::test::FeatureRef>(
+                      {extensions_features::kExtensionsMenuAccessControl,
+                       extensions_features::kExtensionInstallSiteAccessOptions})
+                : std::vector<base::test::FeatureRef>(
+                      {extensions_features::kExtensionsMenuAccessControl}),
+            /*disabled_features=*/
+            GetParam() ? std::vector<base::test::FeatureRef>(
+                             {features::kWebUIExtensionsContainer})
+                       : std::vector<base::test::FeatureRef>(
+                             {features::kWebUIExtensionsContainer,
+                              extensions_features::
+                                  kExtensionInstallSiteAccessOptions})) {}
+
+  void ShowSitePermissionsPage(extensions::ExtensionId extension_id) {
+    std::unique_ptr<views::BubbleDialogDelegate> bubble_delegate =
+        menu_coordinator()->CreateExtensionsMenuBubbleDialogDelegateForTesting(
+            views::BubbleAnchor(extensions_button()), extensions_container());
+    bubble_delegate->set_close_on_deactivate(false);
+    views::BubbleDialogDelegate::CreateBubbleDeprecated(
+        std::move(bubble_delegate),
+        views::Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET)
+        ->Show();
+    menu_coordinator()->GetDelegateForTesting()->OpenSitePermissionsPage(
+        extension_id);
+  }
+
+  ExtensionsMenuSitePermissionsPageView* site_permissions_page() {
+    return menu_coordinator()
+        ->GetDelegateForTesting()
+        ->GetSitePermissionsPageForTesting();
+  }
+
+  void TearDownOnMainThread() override {
+    if (menu_coordinator() && menu_coordinator()->IsShowing()) {
+      menu_coordinator()->Hide();
+    }
+    ExtensionsToolbarBrowserTest::TearDownOnMainThread();
+  }
+};
+
+// Verifies that the site access option titles and descriptions in the site
+// permissions page update when `kExtensionInstallSiteAccessOptions` is enabled.
+IN_PROC_BROWSER_TEST_P(
+    ExtensionsSitePermissionsPageViewSiteAccessOptionsBrowserTest,
+    SiteAccessOptionStrings) {
+  auto extension =
+      InstallExtensionWithHostPermissions("Extension", {"<all_urls>"});
+  NavigateAndCommit(GURL("http://www.url.com"));
+
+  ShowSitePermissionsPage(extension->id());
+  ASSERT_TRUE(site_permissions_page());
+
+  auto get_description_label = [](views::RadioButton* button) -> views::Label* {
+    views::View* container = button->parent();
+    if (!container || container->children().size() < 2) {
+      return nullptr;
+    }
+    return views::AsViewClass<views::Label>(container->children()[1]);
+  };
+
+  auto* on_click_button =
+      site_permissions_page()->GetSiteAccessButtonForTesting(
+          PermissionsManager::UserSiteAccess::kOnClick);
+  auto* on_site_button = site_permissions_page()->GetSiteAccessButtonForTesting(
+      PermissionsManager::UserSiteAccess::kOnSite);
+  auto* on_all_sites_button =
+      site_permissions_page()->GetSiteAccessButtonForTesting(
+          PermissionsManager::UserSiteAccess::kOnAllSites);
+  ASSERT_TRUE(on_click_button);
+  ASSERT_TRUE(on_site_button);
+  ASSERT_TRUE(on_all_sites_button);
+
+  views::Label* on_click_description = get_description_label(on_click_button);
+  views::Label* on_site_description = get_description_label(on_site_button);
+  views::Label* on_all_sites_description =
+      get_description_label(on_all_sites_button);
+  ASSERT_TRUE(on_click_description);
+  ASSERT_TRUE(on_site_description);
+  ASSERT_TRUE(on_all_sites_description);
+
+  const bool feature_enabled = GetParam();
+  EXPECT_EQ(
+      on_click_button->GetText(),
+      l10n_util::GetStringUTF16(
+          feature_enabled
+              ? IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_TEXT_V2
+              : IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_TEXT));
+  EXPECT_EQ(
+      on_all_sites_button->GetText(),
+      l10n_util::GetStringUTF16(
+          IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_ALL_SITES_TEXT));
+
+  EXPECT_EQ(
+      on_click_description->GetText(),
+      l10n_util::GetStringUTF16(
+          feature_enabled
+              ? IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_DESCRIPTION_V2
+              : IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_DESCRIPTION));
+  EXPECT_EQ(
+      on_site_description->GetText(),
+      l10n_util::GetStringUTF16(
+          feature_enabled
+              ? IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_SITE_DESCRIPTION_V2
+              : IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_SITE_DESCRIPTION));
+  EXPECT_EQ(
+      on_all_sites_description->GetText(),
+      l10n_util::GetStringUTF16(
+          feature_enabled
+              ? IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_ALL_SITES_DESCRIPTION_V2
+              : IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_ALL_SITES_DESCRIPTION));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ExtensionsSitePermissionsPageViewSiteAccessOptionsBrowserTest,
+    testing::Bool(),
+    [](const testing::TestParamInfo<bool>& info) {
+      return info.param ? "SiteAccessOptionsEnabled"
+                        : "SiteAccessOptionsDisabled";
+    });

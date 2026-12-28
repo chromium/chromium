@@ -315,6 +315,11 @@ class ExtensionsMenuViewModel : public extensions::PermissionsManager::Observer,
       const extensions::ExtensionId& extension_id,
       const gfx::Size& icon_size);
 
+  // Returns the description text for the `site_access` radio button option in
+  // the site permissions page.
+  static std::u16string GetSiteAccessOptionDescription(
+      extensions::PermissionsManager::UserSiteAccess site_access);
+
   // Returns the show requests toggle state for an extension.
   ControlState GetExtensionShowRequestsToggleState(
       const extensions::ExtensionId& extension_id);

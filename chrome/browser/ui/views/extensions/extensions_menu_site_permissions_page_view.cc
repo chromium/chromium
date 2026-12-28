@@ -76,26 +76,6 @@ std::vector<views::RadioButton*> GetSiteAccessButtons(views::View* page) {
   return site_access_buttons;
 }
 
-
-
-// Returns the radio button description for `site_access` option.
-std::u16string GetSiteAccessRadioButtonDescription(
-    PermissionsManager::UserSiteAccess site_access) {
-  switch (site_access) {
-    case PermissionsManager::UserSiteAccess::kOnClick:
-      return l10n_util::GetStringUTF16(
-          IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_CLICK_DESCRIPTION);
-    case PermissionsManager::UserSiteAccess::kOnSite:
-      return l10n_util::GetStringUTF16(
-          IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_SITE_DESCRIPTION);
-    case PermissionsManager::UserSiteAccess::kOnAllSites:
-      return l10n_util::GetStringUTF16(
-          IDS_EXTENSIONS_MENU_SITE_PERMISSIONS_PAGE_SITE_ACCESS_ON_ALL_SITES_DESCRIPTION);
-    default:
-      NOTREACHED();
-  }
-}
-
 // Returns the button index for `site_access`.
 int GetSiteAccessButtonIndex(PermissionsManager::UserSiteAccess site_access) {
   switch (site_access) {
@@ -216,7 +196,9 @@ ExtensionsMenuSitePermissionsPageView::ExtensionsMenuSitePermissionsPageView(
                         base::Unretained(this), base::Unretained(menu_handler),
                         site_access)),
                 views::Builder<views::Label>()
-                    .SetText(GetSiteAccessRadioButtonDescription(site_access))
+                    .SetText(
+                        ExtensionsMenuViewModel::GetSiteAccessOptionDescription(
+                            site_access))
                     .SetTextStyle(views::style::STYLE_BODY_5)
                     .SetEnabledColor(kColorExtensionsMenuSecondaryText)
                     .SetHorizontalAlignment(gfx::ALIGN_LEFT)
