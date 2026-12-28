@@ -47,7 +47,6 @@
 #include "chrome/browser/ui/views/toolbar/pinned_action_toolbar_button.h"
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-#include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "components/contextual_tasks/public/contextual_task.h"
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
@@ -61,7 +60,6 @@
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/url_constants.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
@@ -72,11 +70,6 @@
 
 namespace {
 constexpr base::TimeDelta kRapidOpenCloseThreshold = base::Seconds(3);
-
-bool IsContextualTasksPage(const GURL& url) {
-  return url.SchemeIs(content::kChromeUIScheme) &&
-         url.host() == chrome::kChromeUIContextualTasksHost;
-}
 
 // Returns true if the Lens overlay is covering `tab`, or is about to.
 bool IsLensOverlayShowingOrInitializing(tabs::TabInterface* tab) {
@@ -469,11 +462,6 @@ bool ContextualTasksEphemeralButtonController::ShouldShowEphemeralButton() {
     return false;
   }
 
-  if (contextual_tasks::IsContextualTasksEphemeralEntryPointEnabled() &&
-      IsContextualTasksPage(tab_interface->GetURL())) {
-    return false;
-  }
-
   if (!contextual_tasks::IsContextualTasksUIEnabled()) {
     return false;
   }
@@ -620,7 +608,7 @@ bool ContextualTasksEphemeralButtonController::
 
   tabs::TabInterface* const tab_interface =
       browser_window_interface_->GetActiveTabInterface();
-  if (!tab_interface || IsContextualTasksPage(tab_interface->GetURL())) {
+  if (!tab_interface) {
     return false;
   }
 

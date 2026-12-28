@@ -412,9 +412,6 @@ BASE_FEATURE(kContextualTasksAccountMenuGoogleComSignOutLabel,
 BASE_FEATURE(kContextualTasksSingleTabMenuItem,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kContextualTasksHideCloseButtonInVerticalTabs,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kContextualTasksVideoCitations, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kContextualTasksPdfCitations, base::FEATURE_ENABLED_BY_DEFAULT);

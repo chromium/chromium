@@ -73,16 +73,6 @@ export function getHtml(this: TopToolbarElement) {
           ?hidden="${!this.shouldShowSourcesMenuButton_()}">
       </contextual-tasks-favicon-group>
     ` : ''}
-    ${this.isExpandButtonEnabled ? html`
-      <cr-icon-button id="openInNewTabButton"
-          iron-icon="${this.webuiRoundedIconsEnabled_ ?
-              'contextual_tasks:open-in-full' :
-              'contextual_tasks:open_in_full_tab-old'}"
-          class="no-overlap" title="$i18n{openInNewTab}"
-          aria-label="$i18n{openInNewTab}" @click="${this.onOpenInNewTabClick_}"
-          ?disabled="${!this.enableOpenInNewTabButton}">
-      </cr-icon-button>
-    ` : ''}
     ${this.isSidePanelRearchitectureEnabled_ && this.profileAvatarUrl ? html`
       <cr-button id="profileIndicator" class="profile-indicator"
           aria-label="$i18n{accountMenuButtonAccessibleName}"

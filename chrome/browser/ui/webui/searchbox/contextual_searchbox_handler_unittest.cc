@@ -235,9 +235,7 @@ class FakeContextualTasksUIInterface
   void OnPageContextEligibilityChecked(bool is_page_context_eligible) override {
   }
   bool IsActiveTabContextSuggestionShowing() const override { return false; }
-  bool CanExpandToFullTab() const override { return false; }
   void MoveTaskUiToNewTab() override {}
-  void UpdateExpandButtonEnabled(bool enabled) override {}
   GURL GetWebUiUrl() override { return GURL(); }
   void PostAimMessage(const lens::ClientToAimMessage& message) override {}
   contextual_search::ContextualSearchSessionHandle*

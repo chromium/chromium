@@ -111,9 +111,6 @@ BASE_DECLARE_FEATURE(kContextualTasksAccountMenuGoogleComSignOutLabel);
 // Tasks context menu and tab picker.
 BASE_DECLARE_FEATURE(kContextualTasksSingleTabMenuItem);
 
-// Enables hiding the close button when in vertical tabs or immersive mode.
-BASE_DECLARE_FEATURE(kContextualTasksHideCloseButtonInVerticalTabs);
-
 // Enables intercepting YouTube links with timestamps to seek video instead of
 // navigating.
 BASE_DECLARE_FEATURE(kContextualTasksVideoCitations);

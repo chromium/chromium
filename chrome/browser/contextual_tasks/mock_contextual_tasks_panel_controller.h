@@ -127,9 +127,7 @@ class MockContextualTasksPanelController
               (override));
   MOCK_METHOD(size_t, GetNumberOfActiveTasks, (), (const, override));
   MOCK_METHOD(void, MoveTaskUiToNewTab, (), (override));
-  MOCK_METHOD(void, NotifyExpandToFullTabStateChanged, (), (override));
   MOCK_METHOD(void, NotifyResultsPageChanged, (), (override));
-  MOCK_METHOD(bool, CanExpandToFullTab, (), (const, override));
   MOCK_METHOD(void,
               ShowPageInfoBubble,
               (bool is_pointer_interaction),

@@ -113,14 +113,8 @@ class ContextualTasksUIInterface : public TaskInfoDelegate,
   // Returns whether the active tab context suggestion is currently showing.
   virtual bool IsActiveTabContextSuggestionShowing() const = 0;
 
-  // Returns whether the UI can be expanded to a full tab.
-  virtual bool CanExpandToFullTab() const = 0;
-
   // Moves the UI associated with this WebUI to a new tab.
   virtual void MoveTaskUiToNewTab() = 0;
-
-  // Notifies the UI that the expand button enabled state should be updated.
-  virtual void UpdateExpandButtonEnabled(bool enabled) = 0;
 
   virtual GURL GetWebUiUrl() = 0;
 

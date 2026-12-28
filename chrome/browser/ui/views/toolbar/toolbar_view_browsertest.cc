@@ -39,7 +39,6 @@
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_manager.h"
-#include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_close_tab_button.h"
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
@@ -472,13 +471,12 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewResponsiveTest,
 
   // Direct ToolbarButton children that intentionally never overflow into the
   // responsive toolbar overflow menu.
-  const std::array<ui::ElementIdentifier, 6> kNonOverflowingButtonIds = {
+  const std::array<ui::ElementIdentifier, 5> kNonOverflowingButtonIds = {
       kToolbarBackButtonElementId,
       kReloadButtonElementId,
       kToolbarPerformanceInterventionButtonElementId,
       kToolbarOverflowButtonElementId,
       kToolbarAppMenuButtonElementId,
-      ContextualTasksCloseTabButton::kContextualTasksCloseTabButton,
   };
 
   const auto& responsive_buttons =

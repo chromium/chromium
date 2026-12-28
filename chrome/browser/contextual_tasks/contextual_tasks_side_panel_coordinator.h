@@ -243,9 +243,7 @@ class ContextualTasksSidePanelCoordinator
   GetSessionHandleForActiveTabOrPanel() override;
   size_t GetNumberOfActiveTasks() const override;
   void MoveTaskUiToNewTab() override;
-  void NotifyExpandToFullTabStateChanged() override;
   void NotifyResultsPageChanged() override;
-  bool CanExpandToFullTab() const override;
   void ShowPageInfoBubble(bool is_pointer_interaction) override;
   void OnLogoPointerDown() override;
   ContextualTasksPermissionController* permission_controller() override;

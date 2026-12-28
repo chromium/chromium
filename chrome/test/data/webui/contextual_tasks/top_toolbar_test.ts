@@ -90,11 +90,9 @@ suite('TopToolbarTest', () => {
 
   (loadTimeData.getBoolean('isSmallDeviceFormFactor') ?
        suite.skip :
-       suite)('Expand button enabled', () => {
+       suite)('Toolbar controls', () => {
     setup(async () => {
       document.body.innerHTML = window.trustedTypes!.emptyHTML;
-
-      loadTimeData.overrideValues({expandButtonEnabled: true});
 
       topToolbar = document.createElement('top-toolbar');
       document.body.appendChild(topToolbar);
@@ -724,12 +722,11 @@ suite('TopToolbarTest', () => {
     });
   });
 
-  suite('Expand button and menu for lens flows disabled', () => {
+  suite('Menu for lens flows disabled', () => {
     setup(async () => {
       document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
       loadTimeData.overrideValues({
-        expandButtonEnabled: false,
         hideMenuOnAiPageEnabled: false,
         isAiPage: true,
         enablePinButton: false,
@@ -864,7 +861,6 @@ suite('TopToolbarTest', () => {
       document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
       loadTimeData.overrideValues({
-        expandButtonEnabled: false,
         hideMenuOnAiPageEnabled: true,
         isAiPage: true,
         contextualTasksEnableSpatialModelToolbarLayout: false,

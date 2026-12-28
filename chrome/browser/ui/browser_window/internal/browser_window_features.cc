@@ -662,9 +662,6 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
 
   // Constructed last, out of alphabetical order:
   //   EphemeralButtonController depends on SidePanelRegistry.
-  //   CloseButtonController depends on SidePanelRegistry.
-  //   CloseButtonController depends on VerticalTabStripStateController.
-  //   CloseButtonController depends on ImmersiveModeController.
   // TODO(crbug.com/481268779): Pass these dependencies explicitly.
   if (contextual_tasks::IsContextualTasksUIEnabled()) {
     contextual_tasks_browser_controller_ =
@@ -1318,9 +1315,7 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
 
   // Owned-by-all members.
   // contextual_tasks_* are reset first because the group is constructed last
-  // in Init (it observes other features such as immersive_mode_controller_
-  // via ScopedObservation), and ContextualTasksCloseButtonController must
-  // outlive nothing observable.
+  // in Init and observes other browser window features via ScopedObservation.
   if (contextual_tasks_browser_controller_) {
     contextual_tasks_browser_controller_->Shutdown();
   }

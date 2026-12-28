@@ -91,7 +91,6 @@ export class TopToolbarElement extends TopToolbarElementBase {
       },
       title: {type: String},
       hideOverflowMenuButton_: {type: Boolean},
-      isExpandButtonEnabled: {type: Boolean},
       isPinButtonEnabled: {type: Boolean},
       isPinned: {type: Boolean},
       isAimEligible: {
@@ -148,8 +147,6 @@ export class TopToolbarElement extends TopToolbarElementBase {
   // <if expr="not is_android">
   private sidePanelToolbarListenerIds_: number[] = [];
   // </if>
-  protected accessor isExpandButtonEnabled: boolean =
-      loadTimeData.getBoolean('expandButtonEnabled');
   accessor isPinButtonEnabled: boolean =
       loadTimeData.getBoolean('enablePinButton');
   private hideOverflowMenuOnAiPageEnabled_: boolean =
@@ -187,10 +184,6 @@ export class TopToolbarElement extends TopToolbarElementBase {
       this.toolbarBrowserProxy_.callbackRouter.onContextUpdated.addListener(
           (contextInfos: ContextInfo[]) => {
             this.contextInfos = contextInfos;
-          }),
-      this.toolbarBrowserProxy_.callbackRouter.setExpandButtonEnabled
-          .addListener((enabled: boolean) => {
-            this.isExpandButtonEnabled = enabled;
           }),
       this.toolbarBrowserProxy_.callbackRouter.setProfileAvatarUrl.addListener(
           (avatarUrl: string) => {
@@ -388,11 +381,6 @@ export class TopToolbarElement extends TopToolbarElementBase {
   protected onSourcesClick_(e: Event) {
     recordAction('ContextualTasks.WebUI.UserAction.OpenSourcesMenu');
     this.$.sourcesMenu.get().showAt(e.target as HTMLElement);
-  }
-
-  protected onOpenInNewTabClick_() {
-    recordAction('ContextualTasks.WebUI.UserAction.OpenInNewTab');
-    this.toolbarBrowserProxy_.handler.moveTaskUiToNewTab();
   }
 
   protected onDogfoodFeedbackClick_() {

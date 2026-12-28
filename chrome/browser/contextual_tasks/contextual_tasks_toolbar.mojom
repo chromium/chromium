@@ -145,10 +145,6 @@ interface Page {
   // for updating the icon shown on the sources menu entry point.
   OnContextUpdated(array<ContextInfo> context);
 
-  // Called by the browser process (C++) to notify the UI whether the expand
-  // button should be enabled.
-  SetExpandButtonEnabled(bool enabled);
-
   // Sets the title of the active thread in the UI.
   SetThreadTitle(string title);
 

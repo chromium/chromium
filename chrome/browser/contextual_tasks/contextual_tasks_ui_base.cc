@@ -793,7 +793,6 @@ base::DictValue ContextualTasksUIBase::GetContextualTasksLoadTimeData(
   dict.Set("isSignedIn", cookie_account.has_value() &&
                              !cookie_account->signed_out &&
                              cookie_account->valid);
-  dict.Set("expandButtonEnabled", false);
   dict.Set("profileAvatarUrl",
            contextual_tasks::IsContextualTasksSidePanelRearchitectureEnabled()
                ? GetProfileAvatarUrl(profile, GURL()).spec()
@@ -1419,17 +1418,6 @@ void ContextualTasksUIBase::SetIsAiPage(bool is_ai_page) {
   // inner-frame and rearchitected panel layouts, so it doubles as the
   // results-page-changed signal.
   panel_controller->NotifyResultsPageChanged();
-}
-
-bool ContextualTasksUIBase::CanExpandToFullTab() const {
-  return false;
-}
-
-void ContextualTasksUIBase::UpdateExpandButtonEnabled(bool enabled) {
-  if (contextual_tasks_toolbar::mojom::Page* toolbar_page =
-          GetToolbarPageRemote()) {
-    toolbar_page->SetExpandButtonEnabled(enabled);
-  }
 }
 
 const std::optional<std::string>& ContextualTasksUIBase::GetThreadTitle() {

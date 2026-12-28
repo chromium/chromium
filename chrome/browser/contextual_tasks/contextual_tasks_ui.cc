@@ -729,12 +729,6 @@ base::DictValue ContextualTasksUI::GetContextualTasksLoadTimeData(
            base::JoinString(contextual_tasks::GetContextualTasksSignInDomains(),
                             ","));
 
-  dict.Set(
-      "expandButtonEnabled",
-      is_eligible &&
-          contextual_tasks::GetExpandButtonOption() ==
-              contextual_tasks::ExpandButtonOption::kSidePanelExpandButton);
-
   dict.Set("caretAnimationEnabled",
            base::FeatureList::IsEnabled(
                contextual_tasks::kContextualTasksAnimatedCaret));
@@ -939,11 +933,6 @@ void ContextualTasksUI::SetIsAiPage(bool is_ai_page) {
     }
   }
   was_ai_page_ = is_ai_page;
-
-  auto* panel_controller = GetPanelController();
-  if (panel_controller) {
-    panel_controller->NotifyExpandToFullTabStateChanged();
-  }
 }
 
 const GURL& ContextualTasksUI::GetInnerFrameUrl() const {
@@ -1778,15 +1767,6 @@ void ContextualTasksUI::PushTaskDetailsToPage(std::optional<base::Uuid> id,
   UpdateZoom();
 }
 
-bool ContextualTasksUI::CanExpandToFullTab() const {
-  // Expanding to a full tab requires the `kContextualTasks` feature flag (other
-  // side panel configurations lack full-tab support), an active AI page, and
-  // initial eligibility. The initialization-time eligibility is cached so the
-  // expand affordance remains static and consistent throughout the session.
-  return base::FeatureList::IsEnabled(contextual_tasks::kContextualTasks) &&
-         was_ai_page_ && is_contextual_tasks_eligible_on_init_;
-}
-
 mojo::Remote<contextual_tasks::mojom::Page>&
 ContextualTasksUI::GetPageRemote() {
   return page_;
@@ -2223,10 +2203,6 @@ void ContextualTasksUI::OnTaskChanged() {
     // Update the suggested tab chip.
     OnActiveTabContextStatusChanged();
   }
-}
-
-void ContextualTasksUI::UpdateExpandButtonEnabled(bool enabled) {
-  ContextualTasksUIBase::UpdateExpandButtonEnabled(enabled);
 }
 
 void ContextualTasksUI::OnRestoredTabsFetched(

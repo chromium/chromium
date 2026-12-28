@@ -21,7 +21,6 @@
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 
 class ContextualTasksEphemeralButtonController;
-class ContextualTasksCloseButtonController;
 #endif
 
 namespace contextual_tasks {
@@ -61,10 +60,6 @@ class ContextualTasksBrowserController
   ContextualTasksEphemeralButtonController* ephemeral_button_controller() {
     return ephemeral_button_controller_.get();
   }
-
-  ContextualTasksCloseButtonController* close_button_controller() {
-    return close_button_controller_.get();
-  }
 #endif
 
  private:
@@ -82,8 +77,6 @@ class ContextualTasksBrowserController
 
   std::unique_ptr<ContextualTasksEphemeralButtonController>
       ephemeral_button_controller_;
-  std::unique_ptr<ContextualTasksCloseButtonController>
-      close_button_controller_;
   base::CallbackListSubscription actions_visibility_subscription_;
   base::ScopedObservation<PinnedToolbarActionsModel,
                           PinnedToolbarActionsModel::Observer>

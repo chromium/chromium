@@ -18,7 +18,6 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
-#include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_close_button_controller.h"
 #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_ephemeral_button_controller.h"
 #include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/browser/user_education/user_education_service_factory.h"
@@ -64,11 +63,6 @@ ContextualTasksBrowserController::ContextualTasksBrowserController(
             browser_window_interface_);
   }
 
-  close_button_controller_ =
-      std::make_unique<ContextualTasksCloseButtonController>(
-          browser_window_interface_, eligibility_manager_.get(),
-          side_panel_coordinator_.get());
-
   Profile* const profile = browser_window_interface_->GetProfile();
   was_pinned_ = GetEffectivePinState(profile);
   if (auto* pinned_model = PinnedToolbarActionsModel::Get(profile)) {
@@ -93,7 +87,6 @@ void ContextualTasksBrowserController::Shutdown() {
   actions_visibility_subscription_ = base::CallbackListSubscription();
   pinned_toolbar_observation_.Reset();
 
-  close_button_controller_.reset();
   ephemeral_button_controller_.reset();
 #endif
   if (side_panel_coordinator_) {

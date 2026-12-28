@@ -48,7 +48,6 @@ class ContextualTasksPanelController {
 
   class Observer : public base::CheckedObserver {
    public:
-    virtual void ExpandToFullTabStateChanged() {}
     virtual void OnSurfaceStateChanged(
         ContextualTasksPanelHost::SurfaceState state,
         ContextualTasksPanelHost::StateChangeReason reason) {}
@@ -242,16 +241,9 @@ class ContextualTasksPanelController {
   // Move the side panel WebContents to new tab.
   virtual void MoveTaskUiToNewTab() = 0;
 
-  // Notify expand to full tab state changed for showing/hiding
-  // ContextualTasksCloseTabButton.
-  virtual void NotifyExpandToFullTabStateChanged() = 0;
-
   // Notifies observers that the page shown in the panel changed. See
   // `Observer::OnResultsPageChanged()`.
   virtual void NotifyResultsPageChanged() = 0;
-
-  // Whether the side panel can expand to full tab.
-  virtual bool CanExpandToFullTab() const = 0;
 
   // Shows the native PageInfo bubble.
   virtual void ShowPageInfoBubble(bool is_pointer_interaction) = 0;

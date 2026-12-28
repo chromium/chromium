@@ -211,7 +211,6 @@ class ContextualTasksUI
   bool IsActiveTabContextSuggestionShowing() const override;
   void MoveTaskUiToNewTab() override;
   void ShowThreadHistory() override;
-  bool CanExpandToFullTab() const override;
   void PostAimMessage(const lens::ClientToAimMessage& message) override;
   contextual_search::ContextualSearchSessionHandle*
   GetOrCreateContextualSessionHandle() override;
@@ -360,8 +359,6 @@ class ContextualTasksUI
   void PushTaskDetailsToPage(std::optional<base::Uuid> id,
                              const GURL& url,
                              bool replace_navigation_entry) override;
-
-  void UpdateExpandButtonEnabled(bool enabled) override;
 
   std::unique_ptr<contextual_tasks::ContextualTasksAutoSuggestionManager>
       auto_suggestion_manager_;

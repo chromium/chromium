@@ -2633,7 +2633,6 @@ bool ContextualTasksSidePanelCoordinator::UpdateWebContentsForActiveTab() {
       onboarding_controller_->SetEntryPoint(next_cache_item->entry_point);
     }
 #endif
-    NotifyExpandToFullTabStateChanged();
     // The panel swapped tasks in place, so the results page changed too.
     NotifyResultsPageChanged();
   }
@@ -3929,27 +3928,9 @@ void ContextualTasksSidePanelCoordinator::RemoveObserver(
   observers_.RemoveObserver(observer);
 }
 
-void ContextualTasksSidePanelCoordinator::NotifyExpandToFullTabStateChanged() {
-  for (auto& observer : observers_) {
-    observer.ExpandToFullTabStateChanged();
-  }
-}
-
 void ContextualTasksSidePanelCoordinator::NotifyResultsPageChanged() {
   observers_.Notify(
       &ContextualTasksPanelController::Observer::OnResultsPageChanged);
-}
-
-bool ContextualTasksSidePanelCoordinator::CanExpandToFullTab() const {
-  content::WebContents* web_contents = GetActiveWebContents();
-  if (!web_contents) {
-    return false;
-  }
-  if (IsContextualTasksSidePanelRearchitectureEnabled()) {
-    return false;
-  }
-  auto* web_ui_interface = GetWebUiInterface(web_contents);
-  return web_ui_interface ? web_ui_interface->CanExpandToFullTab() : false;
 }
 
 void ContextualTasksSidePanelCoordinator::ShowPageInfoBubble(

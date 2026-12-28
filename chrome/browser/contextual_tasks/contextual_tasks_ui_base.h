@@ -225,8 +225,6 @@ class ContextualTasksUIBase
   bool IsContextualTasksEligibleOnInit() const {
     return is_contextual_tasks_eligible_on_init_;
   }
-  virtual bool CanExpandToFullTab() const;
-  virtual void UpdateExpandButtonEnabled(bool enabled);
 
   // The title of the active conversation thread, or nullopt if no thread is
   // active (e.g. on AI zero-state landing pages or non-AI URLs).

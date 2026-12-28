@@ -37,9 +37,6 @@ suite('UnboundedMenuTest', () => {
 
   suite('SourcesMenu', () => {
     setup(async () => {
-      loadTimeData.overrideValues({
-        expandButtonEnabled: true,
-      });
       topToolbar = document.createElement('top-toolbar');
       document.body.appendChild(topToolbar);
       await microtasksFinished();
@@ -134,7 +131,6 @@ suite('UnboundedMenuTest', () => {
   suite('OverflowMenu', () => {
     setup(async () => {
       loadTimeData.overrideValues({
-        expandButtonEnabled: false,
         hideMenuOnAiPageEnabled: false,
         isAiPage: true,
         enablePinButton: false,
