@@ -69,10 +69,10 @@ export class ComposeboxSubmitElement extends ComposeboxSubmitElementBase {
   }
 }
 
-customElements.define(ComposeboxSubmitElement.is, ComposeboxSubmitElement);
-
 declare global {
   interface HTMLElementTagNameMap {
     'cr-composebox-submit': ComposeboxSubmitElement;
   }
 }
+
+customElements.define(ComposeboxSubmitElement.is, ComposeboxSubmitElement);

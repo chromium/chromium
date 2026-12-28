@@ -187,11 +187,11 @@ export class ComposeboxAimButtonElement extends CrLitElement {
   }
 }
 
-customElements.define(
-    ComposeboxAimButtonElement.is, ComposeboxAimButtonElement);
-
 declare global {
   interface HTMLElementTagNameMap {
     'cr-composebox-aim-button': ComposeboxAimButtonElement;
   }
 }
+
+customElements.define(
+    ComposeboxAimButtonElement.is, ComposeboxAimButtonElement);
