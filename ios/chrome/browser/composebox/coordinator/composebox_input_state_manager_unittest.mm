@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/composebox/coordinator/composebox_input_state_manager.h"
 
+#import <string>
+#import <string_view>
+
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
@@ -21,11 +24,13 @@
 #import "ios/chrome/browser/composebox/ui/composebox_input_item.h"
 #import "ios/chrome/browser/composebox/ui/composebox_input_item_collection.h"
 #import "ios/chrome/browser/composebox/ui/composebox_model_item.h"
+#import "ios/chrome/browser/composebox/ui/composebox_tool_item.h"
 #import "ios/chrome/browser/composebox/ui/composebox_ui_config.h"
 #import "ios/chrome/browser/composebox/ui/composebox_ui_input_state.h"
 #import "ios/chrome/browser/shared/model/web_state_list/test/fake_web_state_list_delegate.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_id.h"
@@ -34,6 +39,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/omnibox_proto/aim_eligibility_response.pb.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 
 @interface ComposeboxInputStateManager (Testing)
 - (void)didUpdateInputState:(const contextual_search::InputState&)inputState;
@@ -107,6 +113,39 @@ class ComposeboxInputStateManagerTest : public PlatformTest {
   void TearDown() override {
     [manager_ disconnect];
     PlatformTest::TearDown();
+  }
+
+  // Appends a `ToolConfig` for `tool` to `config`, setting `menu_label` when
+  // non-empty and attaching a matching `ToolRule`.
+  omnibox::ToolConfig* AddToolConfig(omnibox::SearchboxConfig& config,
+                                     omnibox::ToolMode tool,
+                                     std::string_view menu_label = "",
+                                     bool allow_all_input_types = true,
+                                     bool allow_all_models = true) {
+    config.mutable_rule_set();
+    omnibox::ToolConfig* tool_config = config.add_tool_configs();
+    tool_config->set_tool(tool);
+    if (!menu_label.empty()) {
+      tool_config->set_menu_label(std::string(menu_label));
+    }
+    omnibox::ToolRule* rule = tool_config->mutable_rule();
+    rule->set_tool(tool);
+    rule->set_allow_all_input_types(allow_all_input_types);
+    rule->set_allow_all_models(allow_all_models);
+    return tool_config;
+  }
+
+  // Stubs `GetSearchboxConfig()` to return `config` and notifies `manager_`.
+  void ApplySearchboxConfig(const omnibox::SearchboxConfig& config) {
+    EXPECT_CALL(*mock_aim_service_, GetSearchboxConfig())
+        .WillRepeatedly(testing::Return(&config));
+    ASSERT_TRUE(aim_eligibility_callback_);
+    aim_eligibility_callback_.Run();
+  }
+
+  // Computes the UI input state with no favicon or attached tabs.
+  ComposeboxUIInputState* ComputeUIInputState() {
+    return [manager_ computeUIInputStateWithFavicon:nil attachedWebStateIDs:{}];
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -2123,4 +2162,185 @@ TEST_F(ComposeboxInputStateManagerDynamicAimFulfillmentTest,
 
   EXPECT_TRUE([cobrowse_manager willFulfillInAIM]);
   [cobrowse_manager disconnect];
+}
+
+// Tests that `toolItems` prepends `TOOL_MODE_AIM` as a primary menu tool before
+// mapped server `tool_configs` in server order when not in Cobrowse.
+TEST_F(ComposeboxInputStateManagerTest,
+       ToolItemsPrependAIMAndPreserveServerOrder) {
+  omnibox::SearchboxConfig config;
+  AddToolConfig(config, omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH,
+                "Deep search");
+  AddToolConfig(config, omnibox::ToolMode::TOOL_MODE_CANVAS, "Canvas");
+  ApplySearchboxConfig(config);
+
+  ComposeboxUIInputState* state = ComputeUIInputState();
+
+  ASSERT_EQ(state.toolItems.count, 3u);
+  EXPECT_EQ(state.toolItems[0].toolMode, omnibox::ToolMode::TOOL_MODE_AIM);
+  EXPECT_TRUE(state.toolItems[0].primaryMenuTool);
+  EXPECT_FALSE(state.toolItems[0].selected);
+  EXPECT_EQ(state.toolItems[1].toolMode,
+            omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  EXPECT_EQ(state.toolItems[2].toolMode, omnibox::ToolMode::TOOL_MODE_CANVAS);
+}
+
+// Tests that `toolItems` omits unmapped server tools until downstream consumers
+// handle arbitrary `omnibox::ToolMode` values.
+TEST_F(ComposeboxInputStateManagerTest, ToolItemsOmitUnmappedServerTools) {
+  omnibox::SearchboxConfig config;
+  AddToolConfig(config, omnibox::ToolMode::TOOL_MODE_DEEP_BROWSE,
+                "Browse deeply");
+  AddToolConfig(config, omnibox::ToolMode::TOOL_MODE_CANVAS, "Canvas");
+  ApplySearchboxConfig(config);
+
+  ComposeboxUIInputState* state = ComputeUIInputState();
+
+  ASSERT_EQ(state.toolItems.count, 2u);
+  EXPECT_EQ(state.toolItems[0].toolMode, omnibox::ToolMode::TOOL_MODE_AIM);
+  EXPECT_EQ(state.toolItems[1].toolMode, omnibox::ToolMode::TOOL_MODE_CANVAS);
+}
+
+// Tests that `toolItems` omits server tools without a `menu_label`.
+TEST_F(ComposeboxInputStateManagerTest,
+       ToolItemsOmitServerToolsWithoutMenuLabel) {
+  omnibox::SearchboxConfig config;
+  AddToolConfig(config, omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+  AddToolConfig(config, omnibox::ToolMode::TOOL_MODE_CANVAS, "Canvas");
+  ApplySearchboxConfig(config);
+
+  ComposeboxUIInputState* state = ComputeUIInputState();
+
+  ASSERT_EQ(state.toolItems.count, 2u);
+  EXPECT_EQ(state.toolItems[0].toolMode, omnibox::ToolMode::TOOL_MODE_AIM);
+  EXPECT_EQ(state.toolItems[1].toolMode, omnibox::ToolMode::TOOL_MODE_CANVAS);
+}
+
+// Tests that empty `chip_label`, `hint_text`, and `chip_a11y_label` fall back
+// to `menu_label`, the AIM placeholder, and the formatted remove label.
+TEST_F(ComposeboxInputStateManagerTest, ToolItemFallsBackEmptyServerStrings) {
+  omnibox::SearchboxConfig config;
+  AddToolConfig(config, omnibox::ToolMode::TOOL_MODE_CANVAS, "Canvas");
+  ApplySearchboxConfig(config);
+
+  ComposeboxUIInputState* state = ComputeUIInputState();
+
+  ASSERT_EQ(state.toolItems.count, 2u);
+  EXPECT_NSEQ(state.toolItems[1].title, @"Canvas");
+  EXPECT_NSEQ(state.toolItems[1].chipLabel, @"Canvas");
+  EXPECT_NSEQ(
+      state.toolItems[1].hintText,
+      l10n_util::GetNSString(IDS_IOS_COMPOSEBOX_AIM_ENABLED_PLACEHOLDER));
+  EXPECT_NSEQ(
+      state.toolItems[1].removeAccessibilityLabel,
+      l10n_util::GetNSStringF(
+          IDS_IOS_COMPOSEBOX_REMOVE_TOOL_ACCESSIBILITY_LABEL, u"Canvas"));
+}
+
+// Tests that `toolItems` includes server-provided subtitles when
+// `kPlusButtonMenuStringUpdates` is enabled.
+TEST_F(ComposeboxInputStateManagerTest,
+       ToolItemUsesServerSubtitleWhenMenuStringUpdatesEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlusButtonMenuStringUpdates);
+  omnibox::SearchboxConfig config;
+  omnibox::ToolConfig* deep_search_config = AddToolConfig(
+      config, omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH, "Deep search");
+  deep_search_config->set_menu_tooltip("In-depth research");
+  ApplySearchboxConfig(config);
+
+  ComposeboxUIInputState* state = ComputeUIInputState();
+
+  ASSERT_EQ(state.toolItems.count, 2u);
+  EXPECT_NSEQ(state.toolItems[1].subtitle, @"In-depth research");
+}
+
+// Tests that `toolItems` omits subtitles when `kPlusButtonMenuStringUpdates`
+// is disabled.
+TEST_F(ComposeboxInputStateManagerTest,
+       ToolItemSubtitleIsNilWhenMenuStringUpdatesDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kPlusButtonMenuStringUpdates);
+  omnibox::SearchboxConfig config;
+  omnibox::ToolConfig* deep_search_config = AddToolConfig(
+      config, omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH, "Deep search");
+  deep_search_config->set_menu_tooltip("In-depth research");
+  ApplySearchboxConfig(config);
+
+  ComposeboxUIInputState* state = ComputeUIInputState();
+
+  ASSERT_EQ(state.toolItems.count, 2u);
+  EXPECT_NSEQ(state.toolItems[0].subtitle, nil);
+  EXPECT_NSEQ(state.toolItems[1].subtitle, nil);
+}
+
+// Tests that `toolItems` marks tools as disabled when disallowed by the active
+// server rule.
+TEST_F(ComposeboxInputStateManagerTest,
+       ToolItemsAreDisabledForServerDisabledTools) {
+  omnibox::SearchboxConfig config;
+  AddToolConfig(config, omnibox::ToolMode::TOOL_MODE_CANVAS, "Canvas",
+                /*allow_all_input_types=*/false);
+  ApplySearchboxConfig(config);
+
+  ComposeboxInputItemCollection* collection =
+      [[ComposeboxInputItemCollection alloc] init];
+  [collection
+      addItem:[[ComposeboxInputItem alloc]
+                  initWithComposeboxInputItemType:
+                      ComposeboxInputItemType::kComposeboxInputItemTypeImage
+                                           source:ComposeboxInputItemSource::
+                                                      kGalleryPicker]];
+  contextual_search::FileInfo image_file;
+  image_file.mime_type = lens::MimeType::kImage;
+  std::vector<contextual_search::FileInfo> uploaded_files = {image_file};
+  ON_CALL(*session_handle_, GetUploadedContextFileInfos())
+      .WillByDefault(testing::Return(uploaded_files));
+  manager_.items = collection;
+  [manager_ onItemsUpdated];
+  [manager_ onContextChanged];
+
+  ComposeboxUIInputState* state = ComputeUIInputState();
+
+  ASSERT_EQ(state.toolItems.count, 2u);
+  EXPECT_EQ(state.toolItems[1].toolMode, omnibox::ToolMode::TOOL_MODE_CANVAS);
+  EXPECT_TRUE(state.toolItems[1].disabled);
+}
+
+// Tests that `toolItems` is empty when the user is ineligible for AI Mode.
+TEST_F(ComposeboxInputStateManagerTest, ToolItemsAreEmptyWhenIneligibleForAIM) {
+  EXPECT_CALL(*mock_aim_service_, IsFuseboxEligible())
+      .WillRepeatedly(testing::Return(false));
+  omnibox::SearchboxConfig config;
+  AddToolConfig(config, omnibox::ToolMode::TOOL_MODE_CANVAS, "Canvas");
+  ApplySearchboxConfig(config);
+
+  ComposeboxUIInputState* state = ComputeUIInputState();
+
+  EXPECT_EQ(state.toolItems.count, 0u);
+}
+
+// Tests that `toolItems` omits the implicit `TOOL_MODE_AIM` default tool for
+// `ComposeboxEntrypoint::kCobrowse`.
+TEST_F(ComposeboxInputStateManagerTest,
+       ComputeUIInputStateOmitsDefaultAIMToolFromCobrowseToolItems) {
+  omnibox::SearchboxConfig config;
+  AddToolConfig(config, omnibox::ToolMode::TOOL_MODE_CANVAS, "Canvas");
+  [manager_ disconnect];
+  manager_ = [[ComposeboxInputStateManager alloc]
+       initWithWebStateList:&web_state_list_
+                prefService:&pref_service_
+      aimEligibilityService:mock_aim_service_.get()
+            identityManager:identity_test_env_.identity_manager()
+         templateURLService:nullptr
+              sessionHandle:session_handle_.get()
+                 entrypoint:ComposeboxEntrypoint::kCobrowse
+                isIncognito:NO];
+  ApplySearchboxConfig(config);
+
+  ComposeboxUIInputState* state = ComputeUIInputState();
+
+  ASSERT_NE(state, nil);
+  ASSERT_EQ(state.toolItems.count, 1u);
+  EXPECT_EQ(state.toolItems[0].toolMode, omnibox::ToolMode::TOOL_MODE_CANVAS);
 }

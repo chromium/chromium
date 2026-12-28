@@ -30,6 +30,7 @@
 #import "ios/chrome/browser/composebox/ui/composebox_input_item.h"
 #import "ios/chrome/browser/composebox/ui/composebox_input_item_collection.h"
 #import "ios/chrome/browser/composebox/ui/composebox_model_item.h"
+#import "ios/chrome/browser/composebox/ui/composebox_tool_item.h"
 #import "ios/chrome/browser/composebox/ui/composebox_ui_config.h"
 #import "ios/chrome/browser/composebox/ui/composebox_ui_input_state.h"
 #import "ios/chrome/browser/composebox/ui/composebox_ui_util.h"
@@ -41,10 +42,59 @@
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/NSString+Chromium.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_id.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
+
+// Returns the local fallback icon for the given `tool_mode`, used when the
+// server doesn't provide one.
+UIImage* FallbackIconForTool(omnibox::ToolMode tool_mode) {
+  switch (tool_mode) {
+    case omnibox::ToolMode::TOOL_MODE_IMAGE_GEN:
+      return SymbolWithPointSize(SymbolImageCreate, kSymbolActionPointSize);
+    case omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH:
+      return SymbolWithPointSize(SymbolDeepSearch, kSymbolActionPointSize);
+    case omnibox::ToolMode::TOOL_MODE_CANVAS:
+      return SymbolWithPointSize(SymbolDocumentBadgeSpark,
+                                 kSymbolActionPointSize);
+    case omnibox::ToolMode::TOOL_MODE_GEMINI_PRO:
+      return ImageForIconResourceId(omnibox::IconResourceIds::PTM_TOOL,
+                                    kSymbolActionPointSize);
+    case omnibox::ToolMode::TOOL_MODE_AIM:
+    default:
+      return SymbolWithPointSize(SymbolMagnifyingglassSpark,
+                                 kSymbolActionPointSize);
+  }
+}
+
+// Returns the local fallback menu subtitle for `tool_mode` when
+// `IsPlusButtonMenuStringUpdatesEnabled()` is true and the server does not
+// provide `menu_tooltip`.
+NSString* FallbackSubtitleForTool(omnibox::ToolMode tool_mode) {
+  switch (tool_mode) {
+    case omnibox::ToolMode::TOOL_MODE_AIM:
+      return l10n_util::GetNSString(IDS_IOS_COMPOSEBOX_MENU_SUBITITLE_AIM);
+    case omnibox::ToolMode::TOOL_MODE_IMAGE_GEN:
+      return l10n_util::GetNSString(
+          IDS_IOS_COMPOSEBOX_MENU_SUBITITLE_IMAGE_GENERATION);
+    case omnibox::ToolMode::TOOL_MODE_CANVAS:
+      return l10n_util::GetNSString(IDS_IOS_COMPOSEBOX_MENU_SUBITITLE_CANVAS);
+    case omnibox::ToolMode::TOOL_MODE_GEMINI_PRO:
+      return l10n_util::GetNSString(IDS_IOS_COMPOSEBOX_MENU_SUBTITLE_PTM);
+    default:
+      return nil;
+  }
+}
+
+// Returns whether `tool_mode` is shown at the top level of the menu in the
+// split `More options` layout.
+bool IsPrimaryMenuTool(omnibox::ToolMode tool_mode) {
+  return tool_mode == omnibox::ToolMode::TOOL_MODE_AIM ||
+         tool_mode == omnibox::ToolMode::TOOL_MODE_GEMINI_PRO;
+}
 
 // Returns the local fallback icon for the given `model`, used when the server
 // doesn't provide one.
@@ -645,6 +695,8 @@ omnibox::InputType InputTypeForItemType(ComposeboxInputItemType item_type) {
 
   state.allowedTools = allowedTools;
   state.disabledTools = disabledTools;
+  // TODO(crbug.com/584254458): Consumed by the composebox menus.
+  state.toolItems = [self toolItems];
   state.modelItems = [self modelItems];
 
   return state;
@@ -1012,6 +1064,120 @@ omnibox::InputType InputTypeForItemType(ComposeboxInputItemType item_type) {
     return NO;
   }
   return std::ranges::contains(_inputState->disabled_tools, toolMode);
+}
+
+// Builds a `ComposeboxToolItem` for `toolMode`, or returns `nil` if the server
+// tool has no displayable label.
+- (ComposeboxToolItem*)toolItemForToolMode:(omnibox::ToolMode)toolMode
+                                  selected:(BOOL)selected
+                                  disabled:(BOOL)disabled {
+  // Plain AI Mode (`TOOL_MODE_AIM`) is not provided by the server's
+  // `tool_configs` and is synthesized locally.
+  if (toolMode == omnibox::ToolMode::TOOL_MODE_AIM) {
+    NSString* title = l10n_util::GetNSString(IDS_IOS_COMPOSEBOX_AIM_ACTION);
+    NSString* subtitle = IsPlusButtonMenuStringUpdatesEnabled()
+                             ? FallbackSubtitleForTool(toolMode)
+                             : nil;
+    NSString* removeAccessibilityLabel = l10n_util::GetNSString(
+        IDS_IOS_COMPOSEBOX_AIM_BUTTON_DISABLE_ACTION_ACCESSIBILITY_LABEL);
+    return [[ComposeboxToolItem alloc]
+                initWithToolMode:omnibox::ToolMode::TOOL_MODE_AIM
+                           title:title
+                        subtitle:subtitle
+                       chipLabel:title
+                        hintText:l10n_util::GetNSString(
+                                     IDS_IOS_COMPOSEBOX_AIM_ENABLED_PLACEHOLDER)
+        removeAccessibilityLabel:removeAccessibilityLabel
+                            icon:FallbackIconForTool(toolMode)
+                        selected:selected
+                        disabled:disabled
+                 primaryMenuTool:IsPrimaryMenuTool(toolMode)];
+  }
+
+  const omnibox::ToolConfig* config = [self toolConfigForToolMode:toolMode];
+  if (!config || config->menu_label().empty()) {
+    return nil;
+  }
+  NSString* title = base::SysUTF8ToNSString(config->menu_label());
+  NSString* chipLabel = config->chip_label().empty()
+                            ? title
+                            : base::SysUTF8ToNSString(config->chip_label());
+  NSString* subtitle = nil;
+  if (IsPlusButtonMenuStringUpdatesEnabled()) {
+    subtitle = config->menu_tooltip().empty()
+                   ? FallbackSubtitleForTool(toolMode)
+                   : base::SysUTF8ToNSString(config->menu_tooltip());
+  }
+  NSString* hintText =
+      config->hint_text().empty()
+          ? l10n_util::GetNSString(IDS_IOS_COMPOSEBOX_AIM_ENABLED_PLACEHOLDER)
+          : base::SysUTF8ToNSString(config->hint_text());
+  UIImage* icon = nil;
+  if (config->has_icon() && config->icon().has_icon_id()) {
+    icon = ImageForIconResourceId(config->icon().icon_id(),
+                                  kSymbolActionPointSize);
+  }
+  if (!icon) {
+    icon = FallbackIconForTool(toolMode);
+  }
+  NSString* removeAccessibilityLabel =
+      config->chip_a11y_label().empty()
+          ? l10n_util::GetNSStringF(
+                IDS_IOS_COMPOSEBOX_REMOVE_TOOL_ACCESSIBILITY_LABEL,
+                base::SysNSStringToUTF16(chipLabel))
+          : base::SysUTF8ToNSString(config->chip_a11y_label());
+  return
+      [[ComposeboxToolItem alloc] initWithToolMode:toolMode
+                                             title:title
+                                          subtitle:subtitle
+                                         chipLabel:chipLabel
+                                          hintText:hintText
+                          removeAccessibilityLabel:removeAccessibilityLabel
+                                              icon:icon
+                                          selected:selected
+                                          disabled:disabled
+                                   primaryMenuTool:IsPrimaryMenuTool(toolMode)];
+}
+
+// Returns the ordered tool items (AI Mode when not the entrypoint's default
+// tool, followed by server tools) excluding unlabeled server entries.
+- (NSArray<ComposeboxToolItem*>*)toolItems {
+  if (![self isEligibleToAIM] || !_inputState.has_value()) {
+    return @[];
+  }
+  omnibox::ToolMode activeToolMode = self.activeToolMode;
+  omnibox::ToolMode defaultToolMode = [self defaultToolMode];
+  NSMutableArray<ComposeboxToolItem*>* items = [NSMutableArray array];
+  if (defaultToolMode != omnibox::ToolMode::TOOL_MODE_AIM &&
+      [self isToolModeAllowed:omnibox::ToolMode::TOOL_MODE_AIM]) {
+    [items addObject:[self toolItemForToolMode:omnibox::ToolMode::TOOL_MODE_AIM
+                                      selected:activeToolMode ==
+                                               omnibox::ToolMode::TOOL_MODE_AIM
+                                      disabled:NO]];
+  }
+  for (omnibox::ToolKey toolKey : _inputState->allowed_tools) {
+    if (!omnibox::ToolMode_IsValid(toolKey)) {
+      continue;
+    }
+    omnibox::ToolMode toolMode = static_cast<omnibox::ToolMode>(toolKey);
+    if (toolMode == defaultToolMode ||
+        toolMode == omnibox::ToolMode::TOOL_MODE_AIM ||
+        toolMode == omnibox::ToolMode::TOOL_MODE_UNSPECIFIED) {
+      continue;
+    }
+    // TODO(crbug.com/584254458): Remove once the input plate pill, plain-AIM
+    // routing, and metrics handle arbitrary omnibox::ToolMode values.
+    if (!ModeForToolMode(toolMode)) {
+      continue;
+    }
+    if (ComposeboxToolItem* item =
+            [self toolItemForToolMode:toolMode
+                             selected:toolMode == activeToolMode
+                             disabled:[self isToolModeDisabled:toolMode]]) {
+      [items addObject:item];
+    }
+  }
+  return items;
 }
 
 // Whether the given `model` is allowed.

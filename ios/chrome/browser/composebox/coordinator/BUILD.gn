@@ -280,6 +280,7 @@ source_set("input_state_manager") {
     "//components/signin/public/identity_manager",
     "//components/signin/public/identity_manager/objc",
     "//components/strings",
+    "//ios/chrome/app/strings",
     "//ios/chrome/browser/composebox/coordinator:constants",
     "//ios/chrome/browser/composebox/menu/coordinator:shared_tab",
     "//ios/chrome/browser/composebox/public:attachment_options",
@@ -298,6 +299,7 @@ source_set("input_state_manager") {
     "//ios/chrome/browser/shared/ui/symbols",
     "//ios/chrome/common:string_conversions",
     "//ios/web/public",
+    "//ui/base",
   ]
 }
 
@@ -342,6 +344,7 @@ source_set("unit_tests") {
     "//components/variations",
     "//components/variations:test_support",
     "//components/version_info:channel",
+    "//ios/chrome/app/strings",
     "//ios/chrome/browser/cobrowse/model",
     "//ios/chrome/browser/cobrowse/model:factory",
     "//ios/chrome/browser/cobrowse/shared/metrics",
