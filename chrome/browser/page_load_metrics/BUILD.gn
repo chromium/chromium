@@ -290,10 +290,6 @@ source_set("unit_tests") {
     "//net",
     "//testing/gmock",
     "//testing/gtest",
-
-    # Inherits -Wno-sign-compare via fuzztest_public_config. See
-    # crbug.com/527094632.
-    "//third_party/fuzztest",
   ]
 
   if (!is_android) {
@@ -366,8 +362,6 @@ if (!is_android) {
     ]
 
     deps = [
-      # Inherits -Wno-sign-compare via fuzztest_public_config. See
-      # crbug.com/527094632.
       ":page_load_metrics",
       "//base",
       "//chrome/browser:after_startup_task_utils",
@@ -408,11 +402,9 @@ if (!is_android) {
       "//components/page_load_metrics/browser/observers/ad_metrics:test_support",
       "//components/page_load_metrics/common:test_support",
       "//components/webui/chrome_urls",
-      "//content/test:browsertest_support",
       "//content/test:test_support",
       "//pdf:buildflags",
       "//testing/gtest",
-      "//third_party/fuzztest",
     ]
 
     if (is_chromeos) {

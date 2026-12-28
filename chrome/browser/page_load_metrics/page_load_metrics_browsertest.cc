@@ -2390,8 +2390,8 @@ IN_PROC_BROWSER_TEST_F(PageLoadMetricsResourceLoadBrowserTest,
   waiter->Wait();
 
   // Verify that overheads for each chunk are not reported as body bytes.
-  EXPECT_EQ(waiter->current_network_body_bytes().InBytes(),
-            kChunkSize * kNumChunks);
+  EXPECT_EQ(waiter->current_network_body_bytes(),
+            base::ByteSize(kChunkSize * kNumChunks));
 }
 
 IN_PROC_BROWSER_TEST_F(PageLoadMetricsResourceLoadBrowserTest,
