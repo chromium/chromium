@@ -83,11 +83,11 @@ class ExtensionActionDispatcher : public BrowserContextKeyedAPI {
   void OnActionPinnedStateChanged(const ExtensionId& extension_id,
                                   bool is_pinned);
 
-  // Clears the values for all ExtensionActions for the tab associated with the
-  // given `web_contents` (and signals that page actions changed). If
-  // `web_contents_being_destroyed` is true, also clears declarative state,
-  // which is only needed on destruction (the ContentRulesRegistry reverts it
-  // on navigations).
+  // Clears the values for all `ExtensionAction`s for the tab associated with
+  // `web_contents`. When `web_contents_being_destroyed` is false, notifies
+  // observers that action state changed. When true, also clears declarative
+  // state (which `ContentRulesRegistry` reverts on navigations) and skips
+  // observer notifications since the destroyed tab is no longer displayed.
   void ClearAllValuesForTab(content::WebContents* web_contents,
                             bool web_contents_being_destroyed = false);
 

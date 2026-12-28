@@ -140,12 +140,14 @@ void ExtensionActionDispatcher::ClearAllValuesForTab(
         action_manager->GetExtensionAction(*extension);
     if (extension_action) {
       extension_action->ClearAllValuesForTab(tab_id.id());
-      // Declarative state is reverted by the ContentRulesRegistry on
-      // navigations, but must be explicitly cleaned up on destruction.
       if (web_contents_being_destroyed) {
+        // Declarative state is reverted by the `ContentRulesRegistry` on
+        // navigations, but must be explicitly cleaned up on destruction. Skip
+        // `NotifyChange()` since the destroyed tab is no longer displayed.
         extension_action->ClearDeclarativeValuesForTab(tab_id.id());
+      } else {
+        NotifyChange(extension_action, web_contents, browser_context);
       }
-      NotifyChange(extension_action, web_contents, browser_context);
     }
   }
 }

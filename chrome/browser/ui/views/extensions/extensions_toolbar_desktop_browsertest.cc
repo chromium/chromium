@@ -13,13 +13,16 @@
 #include "base/test/metrics/user_action_tester.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
+#include "chrome/browser/extensions/extension_action_dispatcher.h"
 #include "chrome/browser/extensions/extension_action_runner.h"
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/extensions/extension_ui_util.h"
 #include "chrome/browser/ui/extensions/extensions_toolbar_view_model.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
+#include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/browser/ui/views/extensions/browser_action_drag_data.h"
 #include "chrome/browser/ui/views/extensions/extension_view_utils.h"
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_browsertest.h"
@@ -32,6 +35,7 @@
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_action_view.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -42,8 +46,11 @@
 #include "components/policy/policy_constants.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/vector_icons/vector_icons.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "extensions/browser/extension_action.h"
+#include "extensions/browser/extension_action_manager.h"
 #include "extensions/browser/host_access_request_helper.h"
 #include "extensions/browser/pref_names.h"
 #include "extensions/browser/test_extension_registry_observer.h"
@@ -52,16 +59,23 @@
 #include "extensions/test/permissions_manager_waiter.h"
 #include "extensions/test/test_extension_dir.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_skia_rep.h"
+#include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/scoped_paint_lock.h"
 #include "ui/views/view_test_api.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/views_switches.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -1560,6 +1574,89 @@ IN_PROC_BROWSER_TEST_F(ExtensionsToolbarDesktopBrowserTest,
                     .paint_pending_while_locked());
     EXPECT_FALSE(views::ViewTestApi(ext_button).paint_pending_while_locked());
   }
+}
+
+// Verifies that closing the active tab updates the pinned `ToolbarActionView`
+// to the newly activated tab's action and badge state even though
+// `ExtensionActionDispatcher::ClearAllValuesForTab()` skips `NotifyChange()`
+// on tab destruction.
+IN_PROC_BROWSER_TEST_F(ExtensionsToolbarDesktopBrowserTest,
+                       ClosingActiveTabUpdatesToolbarActionForPreviousTab) {
+  auto extension = InstallExtension("Action Extension");
+  ASSERT_TRUE(extension);
+  ToolbarActionsModel::Get(profile())->SetActionVisibility(extension->id(),
+                                                           true);
+  WaitForAnimation();
+
+  ToolbarActionView* action_view =
+      extensions_container()->GetViewForId(extension->id());
+  ASSERT_TRUE(action_view);
+
+  const GURL url1 = embedded_test_server()->GetURL("a.example", "/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("b.example", "/title2.html");
+  NavigateAndCommit(url1);
+  ASSERT_TRUE(AddTabAtIndex(1, url2, ui::PAGE_TRANSITION_TYPED));
+
+  TabStripModel* tab_strip_model = browser()->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 2);
+  content::WebContents* tab1 = tab_strip_model->GetWebContentsAt(0);
+  content::WebContents* tab2 = tab_strip_model->GetWebContentsAt(1);
+  ASSERT_EQ(tab_strip_model->GetActiveWebContents(), tab2);
+  const int tab1_id = extensions::ExtensionTabUtil::GetTabId(tab1);
+  const int tab2_id = extensions::ExtensionTabUtil::GetTabId(tab2);
+
+  extensions::ExtensionAction* action =
+      extensions::ExtensionActionManager::Get(profile())->GetExtensionAction(
+          *extension);
+  ASSERT_TRUE(action);
+  auto* dispatcher = extensions::ExtensionActionDispatcher::Get(profile());
+
+  // Configure distinct per-tab title, badge, and enabled state on each tab.
+  action->SetTitle(tab1_id, "Tab 1 Title");
+  action->SetBadgeText(tab1_id, "1");
+  action->SetBadgeBackgroundColor(tab1_id, SK_ColorRED);
+  action->SetIsVisible(tab1_id, true);
+  dispatcher->NotifyChange(action, tab1, profile());
+
+  action->SetTitle(tab2_id, "Tab 2 Title");
+  action->SetBadgeText(tab2_id, "2");
+  action->SetBadgeBackgroundColor(tab2_id, SK_ColorBLUE);
+  action->SetIsVisible(tab2_id, false);
+  dispatcher->NotifyChange(action, tab2, profile());
+
+  // Snapshot the rendered toolbar button state on tab 1.
+  tab_strip_model->ActivateTabAt(0);
+  ASSERT_EQ(tab_strip_model->GetActiveWebContents(), tab1);
+  EXPECT_EQ(action_view->GetViewAccessibility().GetCachedName(),
+            u"Tab 1 Title");
+  EXPECT_TRUE(action_view->view_model()->IsEnabled(tab1));
+  const SkBitmap tab1_bitmap =
+      action_view->GetIconForTest().GetRepresentation(1.0f).GetBitmap();
+  ASSERT_FALSE(tab1_bitmap.drawsNothing());
+
+  // Switch to tab 2 and verify the toolbar button shows tab 2's state.
+  tab_strip_model->ActivateTabAt(1);
+  ASSERT_EQ(tab_strip_model->GetActiveWebContents(), tab2);
+  EXPECT_EQ(action_view->GetViewAccessibility().GetCachedName(),
+            u"Tab 2 Title");
+  EXPECT_FALSE(action_view->view_model()->IsEnabled(tab2));
+  const SkBitmap tab2_bitmap =
+      action_view->GetIconForTest().GetRepresentation(1.0f).GetBitmap();
+  ASSERT_FALSE(tab2_bitmap.drawsNothing());
+  EXPECT_FALSE(gfx::test::AreBitmapsEqual(tab1_bitmap, tab2_bitmap));
+
+  // Close tab 2 while looking at it. Tab 1 activates and the toolbar button
+  // must reflect tab 1's action title, enabled state, and badge icon.
+  tab_strip_model->CloseWebContentsAt(1, TabCloseTypes::CLOSE_NONE);
+  ASSERT_EQ(tab_strip_model->GetActiveWebContents(), tab1);
+  EXPECT_EQ(action_view->GetViewAccessibility().GetCachedName(),
+            u"Tab 1 Title");
+  EXPECT_TRUE(action_view->view_model()->IsEnabled(tab1));
+  EXPECT_EQ(action->GetDisplayBadgeText(tab1_id), "1");
+  EXPECT_EQ(action->GetDisplayBadgeText(tab2_id), "");
+  const SkBitmap restored_bitmap =
+      action_view->GetIconForTest().GetRepresentation(1.0f).GetBitmap();
+  EXPECT_TRUE(gfx::test::AreBitmapsEqual(tab1_bitmap, restored_bitmap));
 }
 
 class ExtensionsToolbarDesktopAccessControlDisabledBrowserTest

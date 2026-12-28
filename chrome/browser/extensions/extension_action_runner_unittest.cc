@@ -7,31 +7,39 @@
 #include <stddef.h>
 
 #include <map>
+#include <memory>
 #include <utility>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "chrome/browser/extensions/api/extension_action/extension_action_api.h"
+#include "chrome/browser/extensions/extension_action_dispatcher.h"
 #include "chrome/browser/extensions/tab_helper.h"
 #include "chrome/browser/ui/extensions/reload_page_dialog_controller.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/crx_file/id_util.h"
+#include "components/sessions/content/session_tab_helper.h"
+#include "components/sessions/core/session_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/web_contents_tester.h"
+#include "extensions/browser/extension_action.h"
+#include "extensions/browser/extension_action_manager.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/permissions/active_tab_permission_granter.h"
 #include "extensions/browser/permissions/permissions_updater.h"
 #include "extensions/browser/permissions/scripting_permissions_modifier.h"
 #include "extensions/browser/script_injection_tracker.h"
 #include "extensions/buildflags/buildflags.h"
+#include "extensions/common/api/extension_action/action_info.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/extension_features.h"
@@ -49,6 +57,31 @@ namespace extensions {
 namespace {
 
 const char kAllHostsPermission[] = "*://*/*";
+
+class CountingExtensionActionDispatcherObserver
+    : public ExtensionActionDispatcher::Observer {
+ public:
+  explicit CountingExtensionActionDispatcherObserver(
+      ExtensionActionDispatcher* dispatcher) {
+    observation_.Observe(dispatcher);
+  }
+
+  int update_count() const { return update_count_; }
+
+  // ExtensionActionDispatcher::Observer:
+  void OnExtensionActionUpdated(
+      ExtensionAction* extension_action,
+      content::WebContents* web_contents,
+      content::BrowserContext* browser_context) override {
+    ++update_count_;
+  }
+
+ private:
+  int update_count_ = 0;
+  base::ScopedObservation<ExtensionActionDispatcher,
+                          ExtensionActionDispatcher::Observer>
+      observation_{this};
+};
 
 }  // namespace
 
@@ -762,6 +795,52 @@ TEST_F(ExtensionActionRunnerUnitTest,
       base::DoNothing());
   EXPECT_TRUE(ScriptInjectionTracker::DidProcessRunContentScriptFromExtension(
       *main_rfh()->GetProcess(), content_script_extension->id()));
+}
+
+TEST_F(ExtensionActionRunnerUnitTest,
+       WebContentsDestroyedClearsActionValuesWithoutNotifying) {
+  scoped_refptr<const Extension> extension =
+      ExtensionBuilder("action_extension")
+          .SetManifestVersion(2)
+          .SetAction(ActionInfo::Type::kPage)
+          .SetLocation(mojom::ManifestLocation::kInternal)
+          .Build();
+  ASSERT_TRUE(extension);
+  ExtensionRegistry::Get(profile())->AddEnabled(extension);
+
+  ExtensionAction* action =
+      ExtensionActionManager::Get(profile())->GetExtensionAction(*extension);
+  ASSERT_TRUE(action);
+
+  std::unique_ptr<content::WebContents> tab = CreateTestWebContents();
+  TabHelper::CreateForWebContents(tab.get());
+
+  const int tab_id = sessions::SessionTabHelper::IdForTab(tab.get()).id();
+  ASSERT_NE(tab_id, SessionID::InvalidValue().id());
+
+  CountingExtensionActionDispatcherObserver observer(
+      ExtensionActionDispatcher::Get(profile()));
+
+  // Navigation clears per-tab values and notifies observers.
+  action->SetBadgeText(tab_id, "nav");
+  content::WebContentsTester::For(tab.get())->NavigateAndCommit(
+      GURL("https://example.com/"));
+  EXPECT_FALSE(action->HasBadgeText(tab_id));
+  EXPECT_EQ(observer.update_count(), 1);
+
+  // Destruction clears both per-tab and declarative values without notifying
+  // observers, avoiding toolbar fan-out on closed tabs and shutdown.
+  ASSERT_FALSE(action->GetIsVisible(tab_id));
+  action->SetBadgeText(tab_id, "close");
+  action->DeclarativeShow(tab_id);
+  ASSERT_TRUE(action->HasBadgeText(tab_id));
+  ASSERT_TRUE(action->GetIsVisible(tab_id));
+
+  tab.reset();
+
+  EXPECT_FALSE(action->HasBadgeText(tab_id));
+  EXPECT_FALSE(action->GetIsVisible(tab_id));
+  EXPECT_EQ(observer.update_count(), 1);
 }
 
 }  // namespace extensions
