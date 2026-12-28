@@ -42,7 +42,7 @@ class ContentSettingsObserverBridge : public content_settings::Observer {
                                ContentSettingsType content_type) override;
 
  private:
-  ContentSettingBackedBoolean* setting_;  // weak
+  __weak ContentSettingBackedBoolean* setting_;
 };
 
 ContentSettingsObserverBridge::ContentSettingsObserverBridge(
@@ -55,20 +55,24 @@ void ContentSettingsObserverBridge::OnContentSettingChanged(
     const ContentSettingsPattern& primary_pattern,
     const ContentSettingsPattern& secondary_pattern,
     ContentSettingsType content_type) {
+  ContentSettingBackedBoolean* setting = setting_;
+  if (!setting) {
+    return;
+  }
   // Ignore when it's the ContentSettingBackedBoolean that is changing the
   // content setting.
-  if (setting_.isModifyingContentSetting) {
+  if (setting.isModifyingContentSetting) {
     return;
   }
   // Unfortunately, because the ContentSettingsPolicyProvider doesn't publish
   // the specific content setting on policy updates, we must refresh on every
   // ContentSettingsType::DEFAULT notification.
   if (content_type != ContentSettingsType::DEFAULT &&
-      content_type != setting_.settingID) {
+      content_type != setting.settingID) {
     return;
   }
   // Notify the BooleanObserver.
-  [setting_.observer booleanDidChange:setting_];
+  [setting.observer booleanDidChange:setting];
 }
 
 }  // namespace

@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/settings/ui_bundled/utils/content_setting_backed_boolean.h"
 
+#import <Foundation/Foundation.h>
+
 #import "components/content_settings/core/browser/host_content_settings_map.h"
 #import "components/content_settings/core/common/content_settings.h"
 #import "components/content_settings/core/common/content_settings_types.h"
@@ -111,6 +113,29 @@ TEST_F(ContentSettingBackedBooleanTest, ObserverUpdates) {
   EXPECT_EQ(2, observer.updateCount) << "ContentSettingBackedBoolean "
                                         "should update observer even "
                                         "when resetting the same value";
+}
+
+// Tests that a `ContentSettingBackedBoolean` is deallocated without calling
+// `-stop` and stops observing content setting changes.
+TEST_F(ContentSettingBackedBooleanTest, DeallocWithoutStop) {
+  SetSetting(false);
+  __weak ContentSettingBackedBoolean* weak_boolean = nil;
+  TestBooleanObserver* observer = [[TestBooleanObserver alloc] init];
+  @autoreleasepool {
+    NS_VALID_UNTIL_END_OF_SCOPE ContentSettingBackedBoolean* local_boolean =
+        [[ContentSettingBackedBoolean alloc]
+            initWithHostContentSettingsMap:SettingsMap()
+                                 settingID:kTestContentSettingID
+                                  inverted:NO];
+    local_boolean.observer = observer;
+    weak_boolean = local_boolean;
+    ASSERT_NE(nil, weak_boolean);
+  }
+  EXPECT_EQ(nil, weak_boolean);
+
+  // Changing the setting after deallocation should not notify the observer.
+  SetSetting(true);
+  EXPECT_EQ(0, observer.updateCount);
 }
 
 }  // namespace
