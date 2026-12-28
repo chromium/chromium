@@ -11661,15 +11661,6 @@ const FeatureEntry kFeatureEntries[] = {
          kContextualTasksPinningStringVariantsVariations,
          "ContextualTasksPinningStringVariants")},
 
-    {"contextual-tasks-private-api-no-animation",
-     contextual_tasks::flag_descriptions::
-         kContextualTasksPrivateApiNoAnimationName,
-     contextual_tasks::flag_descriptions::
-         kContextualTasksPrivateApiNoAnimationDescription,
-     kOsDesktop,
-     FEATURE_VALUE_TYPE(
-         contextual_tasks::kContextualTasksPrivateApiNoAnimation)},
-
     {"contextual-tasks-side-panel",
      contextual_tasks::flag_descriptions::kContextualTasksSidePanelName,
      contextual_tasks::flag_descriptions::kContextualTasksSidePanelDescription,

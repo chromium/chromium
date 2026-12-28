@@ -324,9 +324,6 @@ ContextualTasksPrivateLaunchPanelInNewTabFunction::Run() {
   load_params.has_user_gesture = user_gesture();
   target_tab->GetContents()->GetController().LoadURLWithParams(load_params);
 
-  bool use_no_animation =
-      contextual_tasks::ShouldContextualTasksPrivateApiUseNoAnimation();
-
   ui_service->StartTaskUiInSidePanel(
       browser, target_tab, aim_url,
       /*session_handle=*/nullptr,
@@ -335,7 +332,6 @@ ContextualTasksPrivateLaunchPanelInNewTabFunction::Run() {
           .entry_point =
               omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_AIO_LINK,
           .use_mstk_for_task_association = true,
-          .use_no_animation = use_no_animation,
           .open_time_ticks = open_time_ticks,
       });
 

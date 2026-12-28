@@ -20,7 +20,6 @@
 namespace contextual_tasks {
 
 BASE_DECLARE_FEATURE(kContextualTasks);
-BASE_DECLARE_FEATURE(kContextualTasksPrivateApiNoAnimation);
 BASE_DECLARE_FEATURE(kContextualTasksSidePanel);
 BASE_DECLARE_FEATURE(kContextualTasksSidePanelContentHeight);
 BASE_DECLARE_FEATURE(kContextualTasksSidePanelDefaultRight);
@@ -309,7 +308,6 @@ extern const base::FeatureParam<OverflowMenuItems>
     kContextualTasksSpatialModelToolbarLayoutOverflowItems;
 
 bool GetIsContextualTasksPdfCitationsEnabled();
-bool ShouldContextualTasksPrivateApiUseNoAnimation();
 bool GetIsContextualTasksSearchQueryEnabled();
 
 bool GetIsContextualTasksLazyFetchClusterInfoEnabled();
@@ -816,8 +814,6 @@ std::string GetContextualTasksSearchCapabilitiesVersion();
 
 namespace flag_descriptions {
 
-extern const char kContextualTasksPrivateApiNoAnimationName[];
-extern const char kContextualTasksPrivateApiNoAnimationDescription[];
 extern const char kContextualTasksName[];
 extern const char kContextualTasksDescription[];
 extern const char kContextualTasksSidePanelName[];

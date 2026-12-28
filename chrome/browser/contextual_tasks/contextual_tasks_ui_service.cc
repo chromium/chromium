@@ -3998,7 +3998,7 @@ void ContextualTasksUiService::StartTaskUiInSidePanelImpl(
       task_state->pending_session_handle = std::move(session_handle);
     }
     controller->Show(/*transition_from_tab=*/false, options.entry_point,
-                     options.use_no_animation, options.open_time_ticks);
+                     /*use_no_animation=*/false, options.open_time_ticks);
 
     InitializeTaskInSidePanel(controller->GetActiveWebContents(), task_id,
                               nullptr);

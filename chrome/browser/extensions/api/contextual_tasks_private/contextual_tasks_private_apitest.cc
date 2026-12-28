@@ -219,10 +219,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPrivateApiEligibleTest,
                                  DESKTOP_CHROME_COBROWSE_AIO_LINK),
               testing::Field(&contextual_tasks::StartTaskUiOptions::
                                  use_mstk_for_task_association,
-                             true),
-              testing::Field(
-                  &contextual_tasks::StartTaskUiOptions::use_no_animation,
-                  false))))
+                             true))))
       .Times(testing::AtLeast(1));
 
   EXPECT_TRUE(RunExtensionTest(
@@ -270,10 +267,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPrivateApiEligibleDisabledTest,
                                  DESKTOP_CHROME_COBROWSE_AIO_LINK),
               testing::Field(&contextual_tasks::StartTaskUiOptions::
                                  use_mstk_for_task_association,
-                             true),
-              testing::Field(
-                  &contextual_tasks::StartTaskUiOptions::use_no_animation,
-                  false))))
+                             true))))
       .Times(testing::AtLeast(1));
 
   EXPECT_TRUE(RunExtensionTest(

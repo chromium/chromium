@@ -310,10 +310,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMessagingSearchQueryEnabledTest,
                   false),
               testing::Field(&contextual_tasks::StartTaskUiOptions::
                                  use_mstk_for_task_association,
-                             true),
-              testing::Field(
-                  &contextual_tasks::StartTaskUiOptions::use_no_animation,
-                  false))))
+                             true))))
       .Times(1);
 
   ASSERT_TRUE(
@@ -383,10 +380,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionMessagingSearchQueryDisabledTest,
                   false),
               testing::Field(&contextual_tasks::StartTaskUiOptions::
                                  use_mstk_for_task_association,
-                             true),
-              testing::Field(
-                  &contextual_tasks::StartTaskUiOptions::use_no_animation,
-                  false))))
+                             true))))
       .Times(1);
 
   ASSERT_TRUE(

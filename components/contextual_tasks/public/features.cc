@@ -108,8 +108,6 @@ namespace contextual_tasks {
 
 // Enables the contextual tasks side panel while browsing.
 BASE_FEATURE(kContextualTasks, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE(kContextualTasksPrivateApiNoAnimation,
-             base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enables the contextual tasks side panel infrastructure without full product
 // capabilities.
@@ -695,10 +693,6 @@ bool IsContextualTasksEntryPointsEnabled() {
 
 bool GetIsContextualTasksPdfCitationsEnabled() {
   return base::FeatureList::IsEnabled(kContextualTasksPdfCitations);
-}
-
-bool ShouldContextualTasksPrivateApiUseNoAnimation() {
-  return base::FeatureList::IsEnabled(kContextualTasksPrivateApiNoAnimation);
 }
 
 bool GetIsContextualTasksSearchQueryEnabled() {
@@ -1488,12 +1482,6 @@ bool IsContextualTasksUIEnabled() {
 }
 
 namespace flag_descriptions {
-
-const char kContextualTasksPrivateApiNoAnimationName[] =
-    "Contextual Tasks Private API No Animation";
-const char kContextualTasksPrivateApiNoAnimationDescription[] =
-    "Disable animation when opening Contextual Tasks side panel from the "
-    "private API.";
 
 const char kContextualTasksName[] = "Contextual Tasks";
 const char kContextualTasksDescription[] =
