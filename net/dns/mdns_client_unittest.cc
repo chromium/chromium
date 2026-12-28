@@ -106,6 +106,7 @@ const uint8_t kSamplePacket1WithCapitalization[] = {
     0x24, 0x75, 0x00, 0x08,  // RDLENGTH is 8 bytes.
     0x05, 'h', 'e', 'l', 'l', 'o', 0xc0, 0x32};
 
+// clang-format off
 const uint8_t kCorruptedPacketBadQuestion[] = {
     // Header
     0x00, 0x00,  // ID is zeroed out
@@ -129,7 +130,9 @@ const uint8_t kCorruptedPacketBadQuestion[] = {
     // Answer 2
     0x08, '_', 'p', 'r',  // Useless trailing data.
 };
+// clang-format on
 
+// clang-format off
 const uint8_t kCorruptedPacketUnsalvagable[] = {
     // Header
     0x00, 0x00,  // ID is zeroed out
@@ -150,7 +153,9 @@ const uint8_t kCorruptedPacketUnsalvagable[] = {
     // Answer 2
     0x08, '_', 'p', 'r',  // Useless trailing data.
 };
+// clang-format on
 
+// clang-format off
 const uint8_t kCorruptedPacketDoubleRecord[] = {
     // Header
     0x00, 0x00,  // ID is zeroed out
@@ -176,6 +181,7 @@ const uint8_t kCorruptedPacketDoubleRecord[] = {
     0x24, 0x74, 0x00, 0x04,  // RDLENGTH is 4
     0x02, 0x03, 0x04, 0x05,
 };
+// clang-format on
 
 const uint8_t kCorruptedPacketSalvagable[] = {
     // Header
@@ -262,6 +268,7 @@ const uint8_t kSamplePacket3[] = {
     0x05, 'h', 'e', 'l', 'l', 'o',  //
     0xc0, 0x32};
 
+// clang-format off
 const uint8_t kQueryPacketPrivet[] = {
     // Header
     0x00, 0x00,  // ID is zeroed out
@@ -277,7 +284,9 @@ const uint8_t kQueryPacketPrivet[] = {
     'l', 'o', 'c', 'a', 'l', 0x00, 0x00, 0x0c,  // TYPE is PTR.
     0x00, 0x01,                                 // CLASS is IN.
 };
+// clang-format on
 
+// clang-format off
 const uint8_t kQueryPacketPrivetWithCapitalization[] = {
     // Header
     0x00, 0x00,  // ID is zeroed out
@@ -293,7 +302,9 @@ const uint8_t kQueryPacketPrivetWithCapitalization[] = {
     'l', 'o', 'c', 'a', 'l', 0x00, 0x00, 0x0c,  // TYPE is PTR.
     0x00, 0x01,                                 // CLASS is IN.
 };
+// clang-format on
 
+// clang-format off
 const uint8_t kQueryPacketPrivetA[] = {
     // Header
     0x00, 0x00,  // ID is zeroed out
@@ -309,7 +320,9 @@ const uint8_t kQueryPacketPrivetA[] = {
     'l', 'o', 'c', 'a', 'l', 0x00, 0x00, 0x01,  // TYPE is A.
     0x00, 0x01,                                 // CLASS is IN.
 };
+// clang-format on
 
+// clang-format off
 const uint8_t kSamplePacketAdditionalOnly[] = {
     // Header
     0x00, 0x00,  // ID is zeroed out
@@ -327,6 +340,7 @@ const uint8_t kSamplePacketAdditionalOnly[] = {
     0x24, 0x74, 0x00, 0x08,  // RDLENGTH is 8 bytes.
     0x05, 'h', 'e', 'l', 'l', 'o', 0xc0, 0x0c,
 };
+// clang-format on
 
 const uint8_t kSamplePacketNsec[] = {
     // Header
@@ -346,6 +360,7 @@ const uint8_t kSamplePacketNsec[] = {
     0xc0, 0x0c, 0x00, 0x02, 0x00, 0x08  // Only A record present
 };
 
+// clang-format off
 const uint8_t kSamplePacketAPrivet[] = {
     // Header
     0x00, 0x00,  // ID is zeroed out
@@ -363,6 +378,7 @@ const uint8_t kSamplePacketAPrivet[] = {
     0x00, 0x05, 0x00, 0x04,                     // RDLENGTH is 4 bytes.
     0xc0, 0x0c, 0x00, 0x02,
 };
+// clang-format on
 
 const uint8_t kSamplePacketAPrivetMaxTTL[] = {
     // Header
@@ -416,6 +432,7 @@ const uint8_t kSamplePacketAPrivetMaxTTL[] = {
     0x02,
 };
 
+// clang-format off
 const uint8_t kSamplePacketGoodbye[] = {
     // Header
     0x00, 0x00,  // ID is zeroed out
@@ -433,6 +450,7 @@ const uint8_t kSamplePacketGoodbye[] = {
     0x00, 0x00, 0x00, 0x08,                     // RDLENGTH is 8 bytes.
     0x05, 'z', 'z', 'z', 'z', 'z', 0xc0, 0x0c,
 };
+// clang-format on
 
 std::string MakeString(base::span<const uint8_t> packet) {
   return std::string(base::as_string_view(packet));
@@ -935,6 +953,7 @@ TEST_F(MDnsTest, TransactionWithCache) {
 TEST_F(MDnsTest, RecordQueryMetric) {
   base::HistogramTester tester;
 
+  // clang-format off
   const uint8_t query_packet_uuid[] = {
       // Header
       0x00, 0x00,  // ID is zeroed out
@@ -952,6 +971,7 @@ TEST_F(MDnsTest, RecordQueryMetric) {
       0x00, 0x00, 0x0c,  // TYPE is PTR.
       0x00, 0x01,        // CLASS is IN.
   };
+  // clang-format on
 
   ExpectPacket(query_packet_uuid);
 

@@ -53,6 +53,7 @@ class NetworkAnonymizationKey;
 
 namespace {
 
+// clang-format off
 constexpr auto kMalformedResponseHeader = std::to_array<uint8_t>({
     // Header
     0x00, 0x14,  // Arbitrary ID
@@ -62,6 +63,7 @@ constexpr auto kMalformedResponseHeader = std::to_array<uint8_t>({
     0x00, 0x00,  // 0 authority RRs
     0x00, 0x00,  // 0 additional RRs
 });
+// clang-format on
 
 // Create a response containing a valid question (as would normally be validated
 // in DnsTransaction) but completely missing a header-declared answer.

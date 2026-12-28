@@ -11,6 +11,7 @@ namespace net {
 namespace {
 
 TEST(HttpByteRangeTest, ValidRanges) {
+  // clang-format off
   const struct {
     int64_t first_byte_position;
     int64_t last_byte_position;
@@ -27,6 +28,7 @@ TEST(HttpByteRangeTest, ValidRanges) {
     {  10, 10000, 0, true },
     {  -1, -1, 100000, true },
   };
+  // clang-format on
 
   for (const auto& test : tests) {
     HttpByteRange range;
@@ -38,6 +40,7 @@ TEST(HttpByteRangeTest, ValidRanges) {
 }
 
 TEST(HttpByteRangeTest, SetInstanceSize) {
+  // clang-format off
   const struct {
     int64_t first_byte_position;
     int64_t last_byte_position;
@@ -59,6 +62,7 @@ TEST(HttpByteRangeTest, SetInstanceSize) {
     {  -1, -1, 500, 1000, true, 500, 999 },
     {  10, 10000, -1, 1000000, true, 10, 10000 },
   };
+  // clang-format on
 
   for (const auto& test : tests) {
     HttpByteRange range;

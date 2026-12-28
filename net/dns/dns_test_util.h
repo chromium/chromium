@@ -52,12 +52,14 @@ namespace net {
 // Query/response set for www.google.com, ID is fixed to 0.
 static const char kT0HostName[] = "www.google.com";
 static const uint16_t kT0Qtype = dns_protocol::kTypeA;
+// clang-format off
 static const char kT0DnsName[] = {
   0x03, 'w', 'w', 'w',
   0x06, 'g', 'o', 'o', 'g', 'l', 'e',
   0x03, 'c', 'o', 'm',
   0x00
 };
+// clang-format on
 static const size_t kT0QuerySize = 32;
 static const uint8_t kT0ResponseDatagram[] = {
     // response contains one CNAME for www.l.google.com and the following
@@ -86,12 +88,14 @@ static const uint32_t kT0RecordCount = std::size(kT0IpAddresses) + 1;
 // Query/response set for codereview.chromium.org, ID is fixed to 1.
 static const char kT1HostName[] = "codereview.chromium.org";
 static const uint16_t kT1Qtype = dns_protocol::kTypeA;
+// clang-format off
 static const char kT1DnsName[] = {
   0x0a, 'c', 'o', 'd', 'e', 'r', 'e', 'v', 'i', 'e', 'w',
   0x08, 'c', 'h', 'r', 'o', 'm', 'i', 'u', 'm',
   0x03, 'o', 'r', 'g',
   0x00
 };
+// clang-format on
 static const size_t kT1QuerySize = 41;
 static const uint8_t kT1ResponseDatagram[] = {
     // response contains one CNAME for ghs.l.google.com and the following
@@ -116,6 +120,7 @@ static const uint32_t kT1RecordCount = std::size(kT1IpAddresses) + 1;
 // Query/response set for www.ccs.neu.edu, ID is fixed to 2.
 static const char kT2HostName[] = "www.ccs.neu.edu";
 static const uint16_t kT2Qtype = dns_protocol::kTypeA;
+// clang-format off
 static const char kT2DnsName[] = {
   0x03, 'w', 'w', 'w',
   0x03, 'c', 'c', 's',
@@ -123,6 +128,7 @@ static const char kT2DnsName[] = {
   0x03, 'e', 'd', 'u',
   0x00
 };
+// clang-format on
 static const size_t kT2QuerySize = 33;
 static const uint8_t kT2ResponseDatagram[] = {
     // response contains one CNAME for vulcan.ccs.neu.edu and the following
@@ -145,12 +151,14 @@ static const uint32_t kT2RecordCount = std::size(kT2IpAddresses) + 1;
 // Query/response set for www.google.az, ID is fixed to 3.
 static const char kT3HostName[] = "www.google.az";
 static const uint16_t kT3Qtype = dns_protocol::kTypeA;
+// clang-format off
 static const char kT3DnsName[] = {
   0x03, 'w', 'w', 'w',
   0x06, 'g', 'o', 'o', 'g', 'l', 'e',
   0x02, 'a', 'z',
   0x00
 };
+// clang-format on
 static const size_t kT3QuerySize = 31;
 static const uint8_t kT3ResponseDatagram[] = {
     // response contains www.google.com as CNAME for www.google.az and

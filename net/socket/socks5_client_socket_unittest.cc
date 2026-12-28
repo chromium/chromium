@@ -116,6 +116,7 @@ TEST_F(SOCKS5ClientSocketTest, CompleteHandshake) {
   const std::string payload_write = "random data";
   const std::string payload_read = "moar random data";
 
+  // clang-format off
   const char kOkRequest[] = {
     0x05,  // Version
     0x01,  // Command (CONNECT)
@@ -126,6 +127,7 @@ TEST_F(SOCKS5ClientSocketTest, CompleteHandshake) {
     'l', 'o', 'c', 'a', 'l', 'h', 'o', 's', 't',
     0x00, 0x50,  // 16-bit port (80)
   };
+  // clang-format on
 
   MockWrite data_writes[] = {MockWrite(ASYNC, kSOCKS5GreetRequest),
                              MockWrite(ASYNC, base::as_byte_span(kOkRequest)),
@@ -234,6 +236,7 @@ TEST_F(SOCKS5ClientSocketTest, LargeHostNameFails) {
 TEST_F(SOCKS5ClientSocketTest, PartialReadWrites) {
   const std::string_view kHostname = "www.google.com";
 
+  // clang-format off
   static constexpr uint8_t kOkRequestData[] = {
       0x05,  // Version
       0x01,  // Command (CONNECT)
@@ -244,6 +247,7 @@ TEST_F(SOCKS5ClientSocketTest, PartialReadWrites) {
       'w', 'w', 'w', '.', 'g', 'o', 'o', 'g', 'l', 'e', '.', 'c', 'o', 'm',
       0x00, 0x50,  // 16-bit port (80)
   };
+  // clang-format on
   static constexpr base::span<const uint8_t> kOkRequest(kOkRequestData);
 
   // Test for partial greet request write

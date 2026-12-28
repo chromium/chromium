@@ -44,6 +44,7 @@ TEST(DnsRecordParserTest, Constructor) {
 }
 
 TEST(DnsRecordParserTest, ReadName) {
+  // clang-format off
   const auto data = std::to_array<uint8_t>({
       // all labels "foo.example.com"
       0x03, 'f', 'o', 'o', 0x07, 'e', 'x', 'a', 'm', 'p', 'l', 'e', 0x03, 'c',
@@ -58,6 +59,7 @@ TEST(DnsRecordParserTest, ReadName) {
       0xc0, 0x11,
       // byte 0x1a
   });
+  // clang-format on
 
   std::string out;
   DnsRecordParser parser(data, 0, /*num_records=*/0);
@@ -326,6 +328,7 @@ TEST(DnsRecordParserTest, RejectsNamesWithInvalidLabelTypeAsLength) {
 }
 
 TEST(DnsRecordParserTest, ReadRecord) {
+  // clang-format off
   const uint8_t data[] = {
       // Type CNAME record.
       0x07, 'e', 'x', 'a', 'm', 'p', 'l', 'e', 0x03, 'c', 'o', 'm', 0x00, 0x00,
@@ -343,6 +346,7 @@ TEST(DnsRecordParserTest, ReadRecord) {
       0x00, 0x04,              // RDLENGTH is 4 bytes.
       0x7f, 0x02, 0x04, 0x01,  // IP is 127.2.4.1
   };
+  // clang-format on
 
   std::string out;
   DnsRecordParser parser(data, 0, /*num_records=*/2);
@@ -641,6 +645,7 @@ TEST(DnsResponseTest, InitParseInvalidFlags) {
   auto query = std::make_unique<DnsQuery>(0xcafe, base::as_byte_span(qname),
                                           dns_protocol::kTypeA);
 
+  // clang-format off
   const uint8_t response_data[] = {
       // Header
       0xca, 0xfe,  // ID
@@ -667,6 +672,7 @@ TEST(DnsResponseTest, InitParseInvalidFlags) {
       0x03, 'g', 'h', 's', 0x01, 'l', 0x06, 'g', 'o', 'o', 'g', 'l', 'e', 0x03,
       'c', 'o', 'm', 0x00,
   };
+  // clang-format on
 
   DnsResponse resp;
   UNSAFE_TODO(
@@ -762,6 +768,7 @@ TEST(DnsResponseTest, InitParseWithoutQuery) {
 }
 
 TEST(DnsResponseTest, InitParseWithoutQueryNoQuestions) {
+  // clang-format off
   const uint8_t response_data[] = {
       // Header
       0xca, 0xfe,  // ID
@@ -781,6 +788,7 @@ TEST(DnsResponseTest, InitParseWithoutQueryNoQuestions) {
       0x4a, 0x7d,              // RDATA is the IP: 74.125.95.121
       0x5f, 0x79,
   };
+  // clang-format on
 
   DnsResponse resp;
   UNSAFE_TODO(
@@ -812,6 +820,7 @@ TEST(DnsResponseTest, InitParseWithoutQueryNoQuestions) {
 }
 
 TEST(DnsResponseTest, InitParseWithoutQueryInvalidFlags) {
+  // clang-format off
   const uint8_t response_data[] = {
       // Header
       0xca, 0xfe,  // ID
@@ -831,6 +840,7 @@ TEST(DnsResponseTest, InitParseWithoutQueryInvalidFlags) {
       0x4a, 0x7d,              // RDATA is the IP: 74.125.95.121
       0x5f, 0x79,
   };
+  // clang-format on
 
   DnsResponse resp;
   UNSAFE_TODO(
@@ -1811,6 +1821,7 @@ void LoadResponse(IOBuffer* buffer, const uint8_t (&packet)[N]) {
 }
 
 TEST(DnsResponseTest, MalformedThenValid_NoTailAccumulated) {
+  // clang-format off
   constexpr uint8_t kMalformedResponse[] = {
       0x00, 0x00,  // ID
       0x81, 0x80,  // flags: standard response, RA, no error
@@ -1825,7 +1836,9 @@ TEST(DnsResponseTest, MalformedThenValid_NoTailAccumulated) {
       // Q2: Malformed
       0x03, 'b', 'a', 'd',  // Missing null terminator and type/class
   };
+  // clang-format on
 
+  // clang-format off
   constexpr uint8_t kValidResponse[] = {
       0x00, 0x01,  // ID
       0x81, 0x80,  // flags: standard response, RA, no error
@@ -1838,6 +1851,7 @@ TEST(DnsResponseTest, MalformedThenValid_NoTailAccumulated) {
       0x01,        // QTYPE=A
       0x00, 0x01,  // QCLASS=IN
   };
+  // clang-format on
 
   size_t buffer_capacity =
       std::max(sizeof(kMalformedResponse), sizeof(kValidResponse));

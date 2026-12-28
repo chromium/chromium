@@ -3271,6 +3271,7 @@ TEST_F(HostResolverManagerTest, AvoidMulticastResolutionParameter) {
 }
 
 #if BUILDFLAG(ENABLE_MDNS)
+// clang-format off
 const uint8_t kMdnsResponseA[] = {
     // Header
     0x00, 0x00,  // ID is zeroed out
@@ -3290,7 +3291,9 @@ const uint8_t kMdnsResponseA[] = {
     0x00, 0x04,              // RDLENGTH is 4 bytes.
     0x01, 0x02, 0x03, 0x04,  // 1.2.3.4
 };
+// clang-format on
 
+// clang-format off
 const uint8_t kMdnsResponseA2[] = {
     // Header
     0x00, 0x00,  // ID is zeroed out
@@ -3310,7 +3313,9 @@ const uint8_t kMdnsResponseA2[] = {
     0x00, 0x04,              // RDLENGTH is 4 bytes.
     0x05, 0x06, 0x07, 0x08,  // 5.6.7.8
 };
+// clang-format on
 
+// clang-format off
 const uint8_t kMdnsResponseA2Goodbye[] = {
     // Header
     0x00, 0x00,  // ID is zeroed out
@@ -3330,6 +3335,7 @@ const uint8_t kMdnsResponseA2Goodbye[] = {
     0x00, 0x04,              // RDLENGTH is 4 bytes.
     0x05, 0x06, 0x07, 0x08,  // 5.6.7.8
 };
+// clang-format on
 
 const uint8_t kMdnsResponseAAAA[] = {
     // Header

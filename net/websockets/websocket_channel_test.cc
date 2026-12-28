@@ -140,6 +140,7 @@ using ::testing::StrictMock;
 
 // A selection of characters that have traditionally been mangled in some
 // environment or other, for testing 8-bit cleanliness.
+// clang-format off
 constexpr auto kBinaryBlob = std::to_array<char>({
     '\n', '\r',      // BACKWARDS CRNL
     '\0',            // nul
@@ -152,6 +153,7 @@ constexpr auto kBinaryBlob = std::to_array<char>({
     '\b',            // backspace
     '\'',            // single-quote, special in PHP
 });
+// clang-format on
 constexpr size_t kBinaryBlobSize = std::size(kBinaryBlob);
 
 constexpr int kVeryBigTimeoutMillis = 60 * 60 * 24 * 1000;

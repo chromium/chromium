@@ -21,6 +21,7 @@ using ::testing::StrictMock;
 
 namespace net {
 
+// clang-format off
 static const uint8_t kTestResponsesDifferentAnswers[] = {
     // Answer 1
     // ghs.l.google.com in DNS format.
@@ -39,7 +40,9 @@ static const uint8_t kTestResponsesDifferentAnswers[] = {
     0, 4,                    // RDLENGTH is 4 bytes.
     74, 125, 95, 122,        // RDATA is the IP: 74.125.95.122
 };
+// clang-format on
 
+// clang-format off
 static const uint8_t kTestResponsesSameAnswers[] = {
     // Answer 1
     // ghs.l.google.com in DNS format.
@@ -58,7 +61,9 @@ static const uint8_t kTestResponsesSameAnswers[] = {
     0, 4,                    // RDLENGTH is 4 bytes.
     74, 125, 95, 121,        // RDATA is the IP: 74.125.95.121
 };
+// clang-format on
 
+// clang-format off
 static const uint8_t kTestResponseTwoRecords[] = {
     // Answer 1
     // ghs.l.google.com in DNS format. (A)
@@ -79,7 +84,9 @@ static const uint8_t kTestResponseTwoRecords[] = {
     0x4a, 0x7d, 0x4a, 0x7d, 0x5f, 0x79, 0x5f, 0x79, 0x5f, 0x79, 0x5f, 0x79,
     0x5f, 0x79, 0x5f, 0x79,
 };
+// clang-format on
 
+// clang-format off
 static const uint8_t kTestResponsesGoodbyePacket[] = {
     // Answer 1
     // ghs.l.google.com in DNS format. (Goodbye packet)
@@ -99,7 +106,9 @@ static const uint8_t kTestResponsesGoodbyePacket[] = {
     0, 4,              // RDLENGTH is 4 bytes.
     74, 125, 95, 121,  // RDATA is the IP: 74.125.95.121
 };
+// clang-format on
 
+// clang-format off
 static const uint8_t kTestResponsesDifferentCapitalization[] = {
     // Answer 1
     // GHS.l.google.com in DNS format.
@@ -119,6 +128,7 @@ static const uint8_t kTestResponsesDifferentCapitalization[] = {
     0, 4,              // RDLENGTH is 4 bytes.
     74, 125, 95, 122,  // RDATA is the IP: 74.125.95.122
 };
+// clang-format on
 
 class RecordRemovalMock {
  public:

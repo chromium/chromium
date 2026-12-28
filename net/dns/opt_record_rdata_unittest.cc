@@ -623,10 +623,12 @@ TEST(OptRecordRdataTest, CreatePaddingOpt) {
 
 TEST(OptRecordRdataTest, ParsePaddingOpt) {
   constexpr uint8_t kPadding[] = {0xb0, 0x03, 0x0f, 0xb0, 0xba, 0xfe, 0x77};
+  // clang-format off
   std::vector<uint8_t> rdata = {
       0x00, 0x0C,                                       // OPT code
       0x00, static_cast<uint8_t>(std::size(kPadding)),  // OPT data size
   };
+  // clang-format on
   rdata.insert_range(rdata.end(), kPadding);
 
   std::unique_ptr<OptRecordRdata> rdata_obj = OptRecordRdata::Create(rdata);

@@ -489,6 +489,7 @@ TEST_F(ProxyConfigServiceLinuxTest, BasicGSettingsTest) {
     GURL pac_url;
     ProxyRulesExpectation proxy_rules;
   };
+  // clang-format off
   const auto tests = std::to_array<Tests>({
       {
           TEST_DESC("No proxying"),
@@ -767,6 +768,7 @@ TEST_F(ProxyConfigServiceLinuxTest, BasicGSettingsTest) {
                                         "*.google.com"),      // bypass rules
       },
   });
+  // clang-format on
 
   for (size_t i = 0; i < std::size(tests); ++i) {
     SCOPED_TRACE(base::StringPrintf("Test[%" PRIuS "] %s", i,
@@ -809,6 +811,7 @@ TEST_F(ProxyConfigServiceLinuxTest, BasicEnvTest) {
     GURL pac_url;
     ProxyRulesExpectation proxy_rules;
   };
+  // clang-format off
   const auto tests = std::to_array<Tests>({
       {
           TEST_DESC("No proxying"),
@@ -1101,6 +1104,7 @@ TEST_F(ProxyConfigServiceLinuxTest, BasicEnvTest) {
               "*.google.com,*foo.com:99,1.2.3.4:22,127.0.0.1/8"),
       },
   });
+  // clang-format on
 
   for (size_t i = 0; i < std::size(tests); ++i) {
     SCOPED_TRACE(base::StringPrintf("Test[%" PRIuS "] %s", i,
@@ -1691,6 +1695,7 @@ TEST_F(ProxyConfigServiceLinuxTest, KDEConfigParser) {
           "[Proxy Settings]\nProxyType=4\nhttpProxy=http_proxy\n"
           "httpsProxy=https_proxy\nftpProxy=ftp_proxy\nNoProxyFor=no_proxy\n"
           "socksProxy=SOCKS_SERVER\n",
+          // clang-format off
           {
               // env_values
               nullptr,                          // DESKTOP_SESSION
@@ -1706,6 +1711,7 @@ TEST_F(ProxyConfigServiceLinuxTest, KDEConfigParser) {
               "socks.comfy.com:1234", nullptr,  // SOCKS
               ".google.com, .kde.org",          // no_proxy
           },
+          // clang-format on
 
           // Expected result.
           ProxyConfigService::CONFIG_VALID,

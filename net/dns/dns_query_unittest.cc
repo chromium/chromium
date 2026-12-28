@@ -57,6 +57,7 @@ const base::span<const uint8_t> kQName = base::as_byte_span(kQNameData);
 
 TEST(DnsQueryTest, Constructor) {
   // This includes \0 at the end.
+  // clang-format off
   const auto query_data = std::to_array<uint8_t>({
       // Header
       0xbe, 0xef, 0x01, 0x00,  // Flags -- set RD (recursion desired) bit.
@@ -71,6 +72,7 @@ TEST(DnsQueryTest, Constructor) {
       0x00, 0x01,  // QTYPE: A query.
       0x00, 0x01,  // QCLASS: IN class.
   });
+  // clang-format on
 
   DnsQuery q1(0xbeef, kQName, dns_protocol::kTypeA);
   EXPECT_EQ(dns_protocol::kTypeA, q1.qtype());
@@ -266,6 +268,7 @@ const auto kQueryInvalidDNSDomainName1 = std::to_array<uint8_t>({
     0x00, 0x01,  // class IN
 });
 
+// clang-format off
 const auto kQueryInvalidDNSDomainName2 = std::to_array<uint8_t>({
     0x12, 0x34,  // ID
     0x00, 0x00,  // flags
@@ -277,6 +280,7 @@ const auto kQueryInvalidDNSDomainName2 = std::to_array<uint8_t>({
     0x00, 0x01,  // type A Record
     0x00, 0x01,  // class IN
 });
+// clang-format on
 
 TEST(DnsQueryParseTest, FailsInvalidQueries) {
   const base::span<const uint8_t> testcases[] = {
