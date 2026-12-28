@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.ui.autofill;
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewStub;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -131,10 +130,6 @@ public class AuthenticatorSelectionDialog implements AuthenticatorOptionsAdapter
                                 ? R.string
                                         .autofill_card_auth_selection_dialog_title_multiple_options
                                 : R.string.autofill_card_unmask_verification_title);
-        ViewStub titleViewStub =
-                mAuthenticatorSelectionDialogView.findViewById(R.id.title_with_icon_stub);
-        titleViewStub.setLayoutResource(R.layout.icon_after_title_view);
-        titleViewStub.inflate();
         TextView titleView = mAuthenticatorSelectionDialogView.findViewById(R.id.title);
         titleView.setText(title);
         ImageView iconView = mAuthenticatorSelectionDialogView.findViewById(R.id.title_icon);

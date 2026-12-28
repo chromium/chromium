@@ -11,7 +11,6 @@ import static org.chromium.chrome.browser.ui.autofill.OtpVerificationDialogPrope
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewStub;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -84,9 +83,6 @@ class OtpVerificationDialogCoordinator {
         mContext = context;
         mDialogView = dialogView;
 
-        ViewStub titleViewStub = mDialogView.findViewById(R.id.title_with_icon_stub);
-        titleViewStub.setLayoutResource(R.layout.icon_after_title_view);
-        titleViewStub.inflate();
         TextView titleView = mDialogView.findViewById(R.id.title);
         titleView.setText(mContext.getString(R.string.autofill_card_unmask_otp_input_dialog_title));
         ImageView iconView = mDialogView.findViewById(R.id.title_icon);

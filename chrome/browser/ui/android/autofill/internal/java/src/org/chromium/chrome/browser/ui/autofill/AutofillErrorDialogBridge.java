@@ -9,7 +9,6 @@ import static org.chromium.build.NullUtil.assertNonNull;
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewStub;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -103,9 +102,6 @@ public class AutofillErrorDialogBridge {
                 LayoutInflater.from(mContext).inflate(R.layout.autofill_error_dialog, null);
         ((TextView) errorDialogContentView.findViewById(R.id.error_message)).setText(description);
 
-        ViewStub titleViewStub = errorDialogContentView.findViewById(R.id.title_with_icon_stub);
-        titleViewStub.setLayoutResource(R.layout.icon_after_title_view);
-        titleViewStub.inflate();
         TextView titleView = errorDialogContentView.findViewById(R.id.title);
         titleView.setText(title);
         ImageView iconView = errorDialogContentView.findViewById(R.id.title_icon);

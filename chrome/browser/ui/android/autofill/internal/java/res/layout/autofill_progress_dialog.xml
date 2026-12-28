@@ -11,11 +11,7 @@ found in the LICENSE file.
     xmlns:tools="http://schemas.android.com/tools"
     xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <ViewStub
-        android:id="@+id/title_with_icon_stub"
-        android:inflatedId="@+id/title_with_icon"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+    <include layout="@layout/icon_after_title_view" />
 
     <RelativeLayout
         android:orientation="vertical"
