@@ -29,6 +29,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -77,6 +78,7 @@
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/autofill/autofill_suggestion_controller.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
@@ -1272,6 +1274,153 @@ IN_PROC_BROWSER_TEST_F(DevToolsBeforeUnloadTest,
   for (auto& close_observer : close_observers) {
     close_observer->Wait();
   }
+}
+
+// Runs `on_browser_created` the first time a browser is created and records the
+// new browser.
+class CloseDevToolsOnBrowserCreated : public BrowserCollectionObserver {
+ public:
+  explicit CloseDevToolsOnBrowserCreated(
+      base::OnceCallback<void(BrowserWindowInterface*)> on_browser_created)
+      : on_browser_created_(std::move(on_browser_created)) {
+    observation_.Observe(GlobalBrowserCollection::GetInstance());
+  }
+
+  // BrowserCollectionObserver:
+  void OnBrowserCreated(BrowserWindowInterface* browser) override {
+    observation_.Reset();
+    created_browser_ = browser->GetWeakPtr();
+    std::move(on_browser_created_).Run(browser);
+    handled_ = true;
+  }
+
+  bool handled() const { return handled_; }
+  base::WeakPtr<BrowserWindowInterface> created_browser() {
+    return created_browser_;
+  }
+
+ private:
+  base::OnceCallback<void(BrowserWindowInterface*)> on_browser_created_;
+  bool handled_ = false;
+  base::WeakPtr<BrowserWindowInterface> created_browser_;
+  base::ScopedObservation<GlobalBrowserCollection, BrowserCollectionObserver>
+      observation_{this};
+};
+
+IN_PROC_BROWSER_TEST_F(DevToolsTest, DevToolsClosedDuringBrowserCreation) {
+  // DevTools can't be docked to app windows, so its browser is created
+  // synchronously.
+  BrowserWindowInterface* const app_browser =
+      CreateBrowserForApp("app", GetProfile());
+  WebContents* const contents =
+      app_browser->GetTabStripModel()->GetActiveWebContents();
+
+  CloseDevToolsOnBrowserCreated closer(
+      base::BindLambdaForTesting([contents](BrowserWindowInterface*) {
+        DevToolsWindow* window =
+            DevToolsWindow::GetInstanceForInspectedWebContents(contents);
+        ASSERT_TRUE(window);
+        DevToolsWindowTesting::Get(window)->main_web_contents()->Close();
+      }));
+  DevToolsWindow::OpenDevToolsWindow(contents,
+                                     DevToolsOpenedByAction::kUnknown);
+  EXPECT_TRUE(closer.handled());
+  EXPECT_FALSE(DevToolsWindow::GetInstanceForInspectedWebContents(contents));
+
+  // The new browser has no tabs, so it should be closed.
+  EXPECT_TRUE(base::test::RunUntil([&] { return !closer.created_browser(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsTest,
+                       DevToolsClosedDuringBrowserCreationOnLoadCompleted) {
+  base::DictValue prefs;
+  prefs.Set("currentDockState", "\"undocked\"");
+  GetProfile()->GetPrefs()->SetDict(prefs::kDevToolsPreferences,
+                                    std::move(prefs));
+
+  WebContents* const contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  CloseDevToolsOnBrowserCreated closer(
+      base::BindLambdaForTesting([contents](BrowserWindowInterface*) {
+        DevToolsWindow* window =
+            DevToolsWindow::GetInstanceForInspectedWebContents(contents);
+        ASSERT_TRUE(window);
+        DevToolsWindowTesting::Get(window)->main_web_contents()->Close();
+      }));
+
+  // Dockable windows defer browser creation until LoadCompleted().
+  DevToolsWindow::OpenDevToolsWindow(contents,
+                                     DevToolsOpenedByAction::kUnknown);
+  DevToolsWindow* window =
+      DevToolsWindow::GetInstanceForInspectedWebContents(contents);
+  ASSERT_TRUE(window);
+  bool load_completed_ran = false;
+  window->SetLoadCompletedCallback(
+      base::BindLambdaForTesting([&] { load_completed_ran = true; }));
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return closer.handled(); }));
+  EXPECT_FALSE(load_completed_ran);
+  EXPECT_FALSE(DevToolsWindow::GetInstanceForInspectedWebContents(contents));
+  EXPECT_TRUE(base::test::RunUntil([&] { return !closer.created_browser(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsTest, DevToolsClosingDuringBrowserCreation) {
+  base::DictValue prefs;
+  prefs.Set("currentDockState", "\"undocked\"");
+  GetProfile()->GetPrefs()->SetDict(prefs::kDevToolsPreferences,
+                                    std::move(prefs));
+
+  // Open a second tab so closing it doesn't close the test browser.
+  ASSERT_TRUE(AddTabAtIndexToBrowser(browser(), 1, GURL("about:blank"),
+                                     ui::PAGE_TRANSITION_TYPED, true));
+  WebContents* const contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  base::WeakPtr<WebContents> devtools_contents;
+  base::RunLoop run_loop;
+  CloseDevToolsOnBrowserCreated closer(
+      base::BindLambdaForTesting([&](BrowserWindowInterface*) {
+        DevToolsWindow* window =
+            DevToolsWindow::GetInstanceForInspectedWebContents(contents);
+        ASSERT_TRUE(window);
+        devtools_contents = DevToolsWindowTesting::Get(window)
+                                ->main_web_contents()
+                                ->GetWeakPtr();
+        // Destroying the inspected tab transitions DevToolsWindow to kClosing
+        // while its frontend WebContents closes asynchronously.
+        browser()->GetTabStripModel()->DetachAndDeleteWebContentsAt(1);
+        EXPECT_TRUE(devtools_contents);
+        run_loop.Quit();
+      }));
+
+  DevToolsWindow::OpenDevToolsWindow(contents,
+                                     DevToolsOpenedByAction::kUnknown);
+  run_loop.Run();
+  EXPECT_TRUE(closer.handled());
+  if (closer.created_browser()) {
+    EXPECT_TRUE(closer.created_browser()->GetTabStripModel()->empty());
+  }
+  EXPECT_TRUE(base::test::RunUntil([&] { return !closer.created_browser(); }));
+  EXPECT_TRUE(base::test::RunUntil([&] { return !devtools_contents; }));
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsTest, DevToolsDockedDuringBrowserCreation) {
+  WebContents* const contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  CloseDevToolsOnBrowserCreated closer(
+      base::BindLambdaForTesting([contents](BrowserWindowInterface*) {
+        DevToolsUIBindings::Delegate* window =
+            DevToolsWindow::GetInstanceForInspectedWebContents(contents);
+        ASSERT_TRUE(window);
+        window->SetIsDocked(true);
+      }));
+
+  DevToolsWindow* window = DevToolsWindowTesting::OpenDevToolsWindowSync(
+      contents, /*is_docked=*/false);
+  EXPECT_TRUE(closer.handled());
+  EXPECT_TRUE(window->IsDocked());
+  EXPECT_FALSE(DevToolsWindowTesting::Get(window)->browser());
+  EXPECT_TRUE(base::test::RunUntil([&] { return !closer.created_browser(); }));
+  DevToolsWindowTesting::CloseDevToolsWindowSync(window);
 }
 
 IN_PROC_BROWSER_TEST_F(DevToolsTest,

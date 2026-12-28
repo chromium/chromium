@@ -3595,7 +3595,11 @@ void DevToolsUIBindings::FrontendLoaded() {
   frontend_loaded_ = true;
 
   // Call delegate first - it seeds importants bit of information.
+  base::WeakPtr<DevToolsUIBindings> weak_this = weak_factory_.GetWeakPtr();
   delegate_->OnLoadCompleted();
+  if (!weak_this) {
+    return;
+  }
 
   if (!initial_target_id_.empty()) {
     CallClientMethod("DevToolsAPI", "setInitialTargetId",

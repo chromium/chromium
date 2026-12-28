@@ -900,9 +900,11 @@ DevToolsWindow* DevToolsWindow::OpenNodeFrontendWindow(
   if (!window) {
     return nullptr;
   }
+  base::WeakPtr<DevToolsWindow> weak_window =
+      window->weak_factory_.GetWeakPtr();
   window->bindings_->AttachTo(DevToolsAgentHost::CreateForDiscovery());
   window->ScheduleShow(DevToolsToggleAction::Show());
-  return window;
+  return weak_window.get();
 }
 
 // static
@@ -1178,7 +1180,11 @@ void DevToolsWindow::Show(const DevToolsToggleAction& action) {
       !browser_ || (action.type() != DevToolsToggleAction::kInspect);
 
   if (!browser_) {
+    base::WeakPtr<DevToolsWindow> weak_this = weak_factory_.GetWeakPtr();
     CreateDevToolsBrowser();
+    if (!weak_this || life_stage_ == kClosing) {
+      return;
+    }
   }
 
   // Ignore action if browser does not exist and could not be created.
@@ -2328,8 +2334,22 @@ void DevToolsWindow::CreateDevToolsBrowser() {
       BrowserWindowInterface::CreationStatus::kOk) {
     return;
   }
-  browser_ = CreateBrowserWindow(
+  // `this` may be closed, destroyed or docked while the browser is created,
+  // e.g. if the inspected contents close.
+  base::WeakPtr<DevToolsWindow> weak_this = weak_factory_.GetWeakPtr();
+  BrowserWindowInterface* const browser = CreateBrowserWindow(
       BrowserWindowCreateParams::CreateForDevTools(profile_));
+  if (!browser) {
+    return;
+  }
+  if (!weak_this || life_stage_ == kClosing || is_docked_ ||
+      !owned_main_web_contents_) {
+    // There is no frontend to show here, so don't leave an empty browser
+    // behind.
+    browser->GetWindow()->Close();
+    return;
+  }
+  browser_ = browser;
   browser_->GetTabStripModel()->AddWebContents(
       OwnedMainWebContents::TakeWebContents(
           std::move(owned_main_web_contents_)),
@@ -2371,8 +2391,13 @@ WebContents* DevToolsWindow::GetInspectedWebContents() {
 }
 
 void DevToolsWindow::LoadCompleted() {
-  Show(action_on_load_);
+  DevToolsToggleAction action = action_on_load_;
   action_on_load_ = DevToolsToggleAction::NoOp();
+  base::WeakPtr<DevToolsWindow> weak_this = weak_factory_.GetWeakPtr();
+  Show(action);
+  if (!weak_this) {
+    return;
+  }
   if (!load_completed_callback_.is_null()) {
     std::move(load_completed_callback_).Run();
   }
