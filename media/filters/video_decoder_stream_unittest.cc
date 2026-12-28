@@ -1659,4 +1659,13 @@ TEST_P(VideoDecoderStreamTest, Destroy_DuringFallbackDecoderSelection) {
   SatisfyPendingCallback(DECODER_REINIT);
 }
 
+TEST_P(VideoDecoderStreamTest, ProtectedVideoMetadata) {
+  Initialize();
+  Read();
+  ASSERT_TRUE(frame_read_);
+  EXPECT_EQ(frame_read_->metadata().protected_video,
+            GetParam().is_encrypted && GetParam().has_decryptor);
+  EXPECT_FALSE(frame_read_->metadata().hw_protected);
+}
+
 }  // namespace media

@@ -322,6 +322,12 @@ void DecoderStreamTraits<DemuxerStream::VIDEO>::OnOutputReady(
     buffer->metadata().transformation = transform_;
   }
 
+  // Decoders downstream of DecryptingDemuxerStream only see unencrypted configs
+  // and cannot tag output frames themselves.
+  if (stats_.video_pipeline_info.has_decrypting_demuxer_stream) {
+    buffer->metadata().protected_video = true;
+  }
+
   if (!buffer->metadata().decode_begin_time.has_value())
     return;
 
