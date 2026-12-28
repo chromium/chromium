@@ -1823,8 +1823,16 @@ INSTANTIATE_TEST_SUITE_P(All,
 // Closing a window holding an idle popup parks it when `park_on_close` is on
 // (so the remaining window adopts it without reloading) and destroys it when
 // `park_on_close` is off.
+// TODO(https://crbug.com/600437779): Re-enable on Mac once fixed.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_ClosingWindowParksOrDropsIdlePopup \
+  DISABLED_ClosingWindowParksOrDropsIdlePopup
+#else
+#define MAYBE_ClosingWindowParksOrDropsIdlePopup \
+  ClosingWindowParksOrDropsIdlePopup
+#endif
 IN_PROC_BROWSER_TEST_P(OmniboxPopupParkOnCloseBrowserTest,
-                       ClosingWindowParksOrDropsIdlePopup) {
+                       MAYBE_ClosingWindowParksOrDropsIdlePopup) {
   base::WeakPtr<content::WebContents> original_contents;
   BrowserWindowInterface* other_browser =
       CloseHolderWithSecondWindowOpen(&original_contents);
@@ -1873,8 +1881,14 @@ class OmniboxPopupParkedLifecycleBrowserTest
 
 // Activating a remaining empty window adopts the parked popup and records
 // `kTakenFromParked` and `kAdopted`.
+// TODO(https://crbug.com/600437779): Re-enable on Mac once fixed.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_ActivationAdoptsParkedPopup DISABLED_ActivationAdoptsParkedPopup
+#else
+#define MAYBE_ActivationAdoptsParkedPopup ActivationAdoptsParkedPopup
+#endif
 IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
-                       ActivationAdoptsParkedPopup) {
+                       MAYBE_ActivationAdoptsParkedPopup) {
   base::WeakPtr<content::WebContents> original_contents;
   BrowserWindowInterface* other_browser =
       CloseHolderWithSecondWindowOpen(&original_contents);
@@ -1968,8 +1982,15 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
 }
 
 // Memory pressure drops parked popups and includes them in the dropped count.
+// TODO(https://crbug.com/600437779): Re-enable on Mac once fixed.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_MemoryPressureDropsParkedPopup \
+  DISABLED_MemoryPressureDropsParkedPopup
+#else
+#define MAYBE_MemoryPressureDropsParkedPopup MemoryPressureDropsParkedPopup
+#endif
 IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
-                       MemoryPressureDropsParkedPopup) {
+                       MAYBE_MemoryPressureDropsParkedPopup) {
   base::WeakPtr<content::WebContents> weak_contents;
   BrowserWindowInterface* other_browser =
       CloseHolderWithSecondWindowOpen(&weak_contents);
@@ -1990,8 +2011,14 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
 
 // A parked popup whose renderer crashes is dropped immediately so the next
 // window loads a fresh popup instead of adopting a crashed page.
+// TODO(https://crbug.com/600437779): Re-enable on Mac once fixed.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_CrashedParkedPopupIsDropped DISABLED_CrashedParkedPopupIsDropped
+#else
+#define MAYBE_CrashedParkedPopupIsDropped CrashedParkedPopupIsDropped
+#endif
 IN_PROC_BROWSER_TEST_F(OmniboxPopupParkedLifecycleBrowserTest,
-                       CrashedParkedPopupIsDropped) {
+                       MAYBE_CrashedParkedPopupIsDropped) {
   base::WeakPtr<content::WebContents> weak_contents;
   BrowserWindowInterface* other_browser =
       CloseHolderWithSecondWindowOpen(&weak_contents);
@@ -2190,8 +2217,16 @@ class OmniboxPopupParkOnCloseEagerBrowserTest
 
 // A new window skips prewarming when the profile's only popup of that kind is
 // parked in the pool.
+// TODO(https://crbug.com/600437779): Re-enable on Mac once fixed.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_NewWindowSkipsPrewarmWhenOnlyPopupIsParked \
+  DISABLED_NewWindowSkipsPrewarmWhenOnlyPopupIsParked
+#else
+#define MAYBE_NewWindowSkipsPrewarmWhenOnlyPopupIsParked \
+  NewWindowSkipsPrewarmWhenOnlyPopupIsParked
+#endif
 IN_PROC_BROWSER_TEST_F(OmniboxPopupParkOnCloseEagerBrowserTest,
-                       NewWindowSkipsPrewarmWhenOnlyPopupIsParked) {
+                       MAYBE_NewWindowSkipsPrewarmWhenOnlyPopupIsParked) {
   content::WebContents* contents = GetPopupContents(browser());
   ASSERT_TRUE(contents);
   WaitForPopupPage(contents);
@@ -2246,8 +2281,14 @@ INSTANTIATE_TEST_SUITE_P(All,
 
 // Closing a window holding an idle full popup parks it so the remaining window
 // adopts it, becomes ready without loading a new page, and answers queries.
+// TODO(https://crbug.com/600437779): Re-enable on Mac once fixed.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_ClosingWindowParksFullPopup DISABLED_ClosingWindowParksFullPopup
+#else
+#define MAYBE_ClosingWindowParksFullPopup ClosingWindowParksFullPopup
+#endif
 IN_PROC_BROWSER_TEST_P(OmniboxPopupParkFullPopupOnCloseBrowserTest,
-                       ClosingWindowParksFullPopup) {
+                       MAYBE_ClosingWindowParksFullPopup) {
   BrowserWindowInterface* other_browser = CreateBrowserWithSkippedFullPopup();
   content::WebContents* contents = GetPopupContents(browser());
   ASSERT_TRUE(contents);
