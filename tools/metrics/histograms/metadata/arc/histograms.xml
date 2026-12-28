@@ -458,7 +458,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Arc.AppCount.{AppType}" units="apps"
-    expires_after="2027-02-07">
+    expires_after="2027-04-01">
   <owner>khmel@google.com</owner>
   <owner>arcvm-eng@google.com</owner>
   <summary>
@@ -666,8 +666,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Arc.ArcOnDemand.ActivationIsDelayed" enum="Boolean"
-    expires_after="2027-02-07">
+    expires_after="2027-04-01">
   <owner>yuholong@google.com</owner>
+  <owner>khmel@google.com</owner>
   <owner>arcvm-eng@google.com</owner>
   <summary>
     Records whether ARC activation is delayed by ARC on Demand or not. Recorded
@@ -676,8 +677,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Arc.ArcOnDemandV2.ActivationShouldBeDelayed" enum="Boolean"
-    expires_after="2027-02-14">
+    expires_after="2027-04-01">
   <owner>yuholong@google.com</owner>
+  <owner>khmel@google.com</owner>
   <owner>arcvm-eng@google.com</owner>
   <summary>
     Recorded during every regular boot, regardless of feature flag. Returns
@@ -909,7 +911,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Arc.ContainerLifetimeEvent" enum="ArcContainerLifetimeEvent"
-    expires_after="2027-03-07">
+    expires_after="2027-04-01">
   <owner>khmel@google.com</owner>
   <owner>arc-core@google.com</owner>
   <summary>
@@ -2372,7 +2374,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Arc.UiAvailable.AlreadyProvisioned.TimeDelta{ArcUserTypes}"
-    units="ms" expires_after="2027-02-07">
+    units="ms" expires_after="2027-04-01">
   <owner>khmel@google.com</owner>
   <owner>arc-performance@google.com</owner>
   <summary>
