@@ -52,6 +52,8 @@ SadTabTabHelper::SadTabTabHelper(web::WebState* web_state,
 
 SadTabTabHelper::~SadTabTabHelper() {
   DCHECK(!web_state_);
+  [[NSNotificationCenter defaultCenter]
+      removeObserver:background_notification_observer_];
 }
 
 void SadTabTabHelper::SetDelegate(id<SadTabTabHelperDelegate> delegate) {

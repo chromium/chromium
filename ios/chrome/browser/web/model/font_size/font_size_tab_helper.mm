@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/web/model/font_size/font_size_tab_helper.h"
 
+#import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
 #import <ranges>
@@ -79,7 +80,9 @@ FontSizeTabHelper::FontSizeTabHelper(web::WebState* web_state)
               usingBlock:base::CallbackToBlock(callback)];
 }
 
-FontSizeTabHelper::~FontSizeTabHelper() {}
+FontSizeTabHelper::~FontSizeTabHelper() {
+  [[NSNotificationCenter defaultCenter] removeObserver:notification_observer_];
+}
 
 // static
 void FontSizeTabHelper::RegisterProfilePrefs(
