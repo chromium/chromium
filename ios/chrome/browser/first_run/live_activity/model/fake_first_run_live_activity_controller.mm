@@ -4,24 +4,77 @@
 
 #import "ios/chrome/browser/first_run/live_activity/model/fake_first_run_live_activity_controller.h"
 
-@interface FakeFirstRunLiveActivityController ()
+#import <utility>
 
-@property(nonatomic, readwrite, getter=isShutdownCalled) BOOL shutdownCalled;
+#import "ios/chrome/browser/first_run/live_activity/public/first_run_live_activity_constants.h"
 
-@end
+namespace {
+
+constexpr NSInteger kFirstRunStepNone =
+    std::to_underlying(FirstRunLiveActivityStep::kNone);
+
+bool IsValidFirstRunLiveActivityStep(NSInteger step) {
+  return step >= std::to_underlying(FirstRunLiveActivityStep::kSignIn) &&
+         step <= std::to_underlying(FirstRunLiveActivityStep::kMaxValue);
+}
+
+}  // namespace
 
 @implementation FakeFirstRunLiveActivityController
 
 @synthesize delegate = _delegate;
 
+- (instancetype)init {
+  self = [super init];
+  if (self) {
+    _previousSessionStep = kFirstRunStepNone;
+    _stagedStep = kFirstRunStepNone;
+    _startedStep = kFirstRunStepNone;
+  }
+  return self;
+}
+
+#pragma mark - Properties
+
+- (void)setPreviousSessionStep:(NSInteger)previousSessionStep {
+  _previousSessionStep = previousSessionStep;
+  _startedStep = IsValidFirstRunLiveActivityStep(previousSessionStep)
+                     ? previousSessionStep
+                     : kFirstRunStepNone;
+}
+
 #pragma mark - FirstRunLiveActivityController
+
+- (void)stageActivityInForegroundWithStep:(NSInteger)step {
+  _stageCount++;
+  if (!IsValidFirstRunLiveActivityStep(step)) {
+    return;
+  }
+  self.previousSessionStep = kFirstRunStepNone;
+  _stagedStep = step;
+}
+
+- (void)startActivityWithConfig:(FirstRunLiveActivityConfig*)config {
+  _startCount++;
+  _lastConfig = config;
+  if (!IsValidFirstRunLiveActivityStep(_stagedStep)) {
+    [self.delegate firstRunLiveActivityController:self
+               didFailToStartWithErrorDescription:@"Simulated staging failure"];
+    return;
+  }
+  _startedStep = _stagedStep;
+  _stagedStep = kFirstRunStepNone;
+  [self.delegate firstRunLiveActivityControllerDidStart:self];
+}
 
 - (NSInteger)restoreStepFromPreviousSession {
   return self.previousSessionStep;
 }
 
 - (void)shutdown {
-  self.shutdownCalled = YES;
+  _shutdownCalled = YES;
+  _stagedStep = kFirstRunStepNone;
+  _startedStep = kFirstRunStepNone;
 }
 
 @end

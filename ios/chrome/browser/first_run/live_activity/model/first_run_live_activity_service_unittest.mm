@@ -5,9 +5,11 @@
 #import "ios/chrome/browser/first_run/live_activity/model/first_run_live_activity_service.h"
 
 #import <memory>
+#import <optional>
 #import <utility>
 
 #import "base/test/scoped_feature_list.h"
+#import "base/time/time.h"
 #import "ios/chrome/browser/first_run/live_activity/model/fake_first_run_live_activity_controller.h"
 #import "ios/chrome/browser/first_run/live_activity/public/features.h"
 #import "ios/chrome/browser/first_run/live_activity/public/first_run_live_activity_constants.h"
@@ -17,6 +19,19 @@
 
 namespace {
 
+// Asserts that `config` is a non-nil dismissing configuration with the expected
+// durations.
+void ExpectDismissingConfig(FirstRunLiveActivityConfig* config,
+                            base::TimeDelta dynamic_island_duration,
+                            base::TimeDelta lock_screen_duration) {
+  ASSERT_NE(config, nil);
+  EXPECT_EQ(config.timeoutBehavior, FirstRunLiveActivityTimeoutBehaviorDismiss);
+  EXPECT_DOUBLE_EQ(config.dynamicIslandDuration,
+                   dynamic_island_duration.InSecondsF());
+  EXPECT_DOUBLE_EQ(config.lockScreenDuration,
+                   lock_screen_duration.InSecondsF());
+}
+
 // Unit tests for `FirstRunLiveActivityService`.
 class FirstRunLiveActivityServiceTest : public PlatformTest {
  public:
@@ -25,6 +40,25 @@ class FirstRunLiveActivityServiceTest : public PlatformTest {
         {kIOSLiveActivityManager, kFreLiveActivity}, {});
   }
 
+  void SetUp() override {
+    PlatformTest::SetUp();
+    controller_ = [[FakeFirstRunLiveActivityController alloc] init];
+    service_.emplace(controller_);
+  }
+
+  void TearDown() override {
+    if (service_.has_value()) {
+      service_->Shutdown();
+      service_.reset();
+    }
+    controller_ = nil;
+    PlatformTest::TearDown();
+  }
+
+ protected:
+  FakeFirstRunLiveActivityController* controller_;
+  std::optional<FirstRunLiveActivityService> service_;
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
@@ -32,13 +66,9 @@ class FirstRunLiveActivityServiceTest : public PlatformTest {
 // Tests that `RestoreStepFromPreviousSession()` passes through valid steps
 // and maps out of enum range raw values to `FirstRunLiveActivityStep::kNone`.
 TEST_F(FirstRunLiveActivityServiceTest, SanitizesOutOfRangeRawStepsToNone) {
-  FakeFirstRunLiveActivityController* controller =
-      [[FakeFirstRunLiveActivityController alloc] init];
-  FirstRunLiveActivityService service(controller);
-
-  controller.previousSessionStep =
+  controller_.previousSessionStep =
       std::to_underlying(FirstRunLiveActivityStep::kSignIn);
-  EXPECT_EQ(service.RestoreStepFromPreviousSession(),
+  EXPECT_EQ(service_->RestoreStepFromPreviousSession(),
             FirstRunLiveActivityStep::kSignIn);
 
   const NSInteger kInvalidRawSteps[] = {
@@ -48,12 +78,10 @@ TEST_F(FirstRunLiveActivityServiceTest, SanitizesOutOfRangeRawStepsToNone) {
   };
   for (NSInteger raw_step : kInvalidRawSteps) {
     SCOPED_TRACE(raw_step);
-    controller.previousSessionStep = raw_step;
-    EXPECT_EQ(service.RestoreStepFromPreviousSession(),
+    controller_.previousSessionStep = raw_step;
+    EXPECT_EQ(service_->RestoreStepFromPreviousSession(),
               FirstRunLiveActivityStep::kNone);
   }
-
-  service.Shutdown();
 }
 
 // Tests that `Shutdown()` forwards to the controller, clears its delegate,
@@ -78,6 +106,72 @@ TEST_F(FirstRunLiveActivityServiceTest,
   }
 
   EXPECT_EQ(weak_controller, nil);
+}
+
+// Tests that `StageActivity()` stages without activating, `StartActivity()`
+// activates the staged step with the default config, ignores duplicate starts
+// while active, updates an active activity after staging a new step, and
+// ignores `FirstRunLiveActivityStep::kNone`.
+TEST_F(FirstRunLiveActivityServiceTest,
+       StageAndStartForwardsDefaultConfigAndIgnoresNone) {
+  service_->StageActivity(FirstRunLiveActivityStep::kNone);
+  EXPECT_EQ(controller_.stageCount, 0);
+
+  service_->StageActivity(FirstRunLiveActivityStep::kSignIn);
+  EXPECT_EQ(controller_.stageCount, 1);
+  EXPECT_EQ(controller_.stagedStep,
+            std::to_underlying(FirstRunLiveActivityStep::kSignIn));
+  EXPECT_EQ(controller_.startedStep,
+            std::to_underlying(FirstRunLiveActivityStep::kNone));
+
+  service_->StartActivity();
+  EXPECT_EQ(controller_.startCount, 1);
+  EXPECT_EQ(controller_.stagedStep,
+            std::to_underlying(FirstRunLiveActivityStep::kNone));
+  EXPECT_EQ(controller_.startedStep,
+            std::to_underlying(FirstRunLiveActivityStep::kSignIn));
+  ExpectDismissingConfig(controller_.lastConfig, base::Seconds(20),
+                         base::Hours(1));
+
+  // Starting again without staging a new step is a no-op.
+  service_->StartActivity();
+  EXPECT_EQ(controller_.startCount, 1);
+
+  // Staging a new step while active allows updating on the next start.
+  service_->StageActivity(FirstRunLiveActivityStep::kHistorySync);
+  service_->StartActivity();
+  EXPECT_EQ(controller_.startCount, 2);
+  EXPECT_EQ(controller_.startedStep,
+            std::to_underlying(FirstRunLiveActivityStep::kHistorySync));
+}
+
+// Tests that `StartActivity()` is a no-op when no step is staged, including
+// after restoring an active step from a previous session.
+TEST_F(FirstRunLiveActivityServiceTest, StartWithoutStagingIsNoOp) {
+  service_->StartActivity();
+  EXPECT_EQ(controller_.startCount, 0);
+  EXPECT_EQ(controller_.startedStep,
+            std::to_underlying(FirstRunLiveActivityStep::kNone));
+
+  controller_.previousSessionStep =
+      std::to_underlying(FirstRunLiveActivityStep::kSignIn);
+  EXPECT_EQ(service_->RestoreStepFromPreviousSession(),
+            FirstRunLiveActivityStep::kSignIn);
+  service_->StartActivity();
+  EXPECT_EQ(controller_.startCount, 0);
+}
+
+// Tests that a late start callback arriving while a new step is staged does not
+// clear the staged state or skip the next `StartActivity()`.
+TEST_F(FirstRunLiveActivityServiceTest,
+       LateDidStartCallbackWhileStagedDoesNotSkipNextStart) {
+  service_->StageActivity(FirstRunLiveActivityStep::kSignIn);
+  [controller_.delegate firstRunLiveActivityControllerDidStart:controller_];
+
+  service_->StartActivity();
+  EXPECT_EQ(controller_.startCount, 1);
+  EXPECT_EQ(controller_.startedStep,
+            std::to_underlying(FirstRunLiveActivityStep::kSignIn));
 }
 
 }  // namespace

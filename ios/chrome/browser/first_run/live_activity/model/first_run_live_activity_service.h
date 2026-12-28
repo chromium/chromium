@@ -30,12 +30,32 @@ class FirstRunLiveActivityService
   // `KeyedService` implementation.
   void Shutdown() override;
 
+  // Stages or updates the First Run Experience Live Activity for `step` while
+  // Chrome is in the foreground. Passing `FirstRunLiveActivityStep::kNone` is a
+  // no-op.
+  void StageActivity(FirstRunLiveActivityStep step);
+
+  // Starts or updates the staged First Run Experience Live Activity when
+  // Chrome enters the background. Does nothing if no step is currently staged.
+  void StartActivity();
+
   // Returns the step restored from an active First Run Experience Live Activity
   // from a previous session, or `FirstRunLiveActivityStep::kNone` if none
   // exists.
   FirstRunLiveActivityStep RestoreStepFromPreviousSession();
 
  private:
+  // Lifecycle state of the FRE Live Activity managed by this service.
+  enum class ActivityState {
+    // No Live Activity is staged or active.
+    kNone,
+    // A step has been staged in the foreground and is waiting to start in the
+    // background.
+    kStaged,
+    // A Live Activity has started with no newly staged step pending.
+    kStarted,
+  };
+
   // `FirstRunLiveActivityControllerDelegateBridgeTarget` implementation.
   void OnLiveActivityDidStart() override;
   void OnLiveActivityDidFailToStart(
@@ -45,6 +65,9 @@ class FirstRunLiveActivityService
       DynamicIslandDismissalOutcome outcome) override;
 
   SEQUENCE_CHECKER(sequence_checker_);
+
+  // Current lifecycle state of the managed Live Activity.
+  ActivityState activity_state_ = ActivityState::kNone;
 
   // Owned Swift controller; non-nil until `Shutdown()`.
   id<FirstRunLiveActivityController> controller_;

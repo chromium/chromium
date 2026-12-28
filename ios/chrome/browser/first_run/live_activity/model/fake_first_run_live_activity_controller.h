@@ -17,6 +17,23 @@
 // `FirstRunLiveActivityStep::kNone`.
 @property(nonatomic, assign) NSInteger previousSessionStep;
 
+// Raw `FirstRunLiveActivityStep` value currently staged in the foreground, or
+// `FirstRunLiveActivityStep::kNone` when nothing is staged.
+@property(nonatomic, readonly) NSInteger stagedStep;
+
+// Raw `FirstRunLiveActivityStep` value currently started, or
+// `FirstRunLiveActivityStep::kNone` when none is started.
+@property(nonatomic, readonly) NSInteger startedStep;
+
+// Number of `-stageActivityInForegroundWithStep:` calls received.
+@property(nonatomic, readonly) NSInteger stageCount;
+
+// Number of `-startActivityWithConfig:` calls received.
+@property(nonatomic, readonly) NSInteger startCount;
+
+// Most recent config passed to `-startActivityWithConfig:`.
+@property(nonatomic, strong, readonly) FirstRunLiveActivityConfig* lastConfig;
+
 // Set to `YES` once `-shutdown` is called.
 @property(nonatomic, readonly, getter=isShutdownCalled) BOOL shutdownCalled;
 

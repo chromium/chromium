@@ -6,6 +6,7 @@ import("//build/config/apple/swift_source_set.gni")
 
 swift_source_set("live_activity_swift") {
   sources = [
+    "first_run_live_activity_config.swift",
     "first_run_live_activity_controller.swift",
     "first_run_live_activity_controller_delegate.swift",
   ]

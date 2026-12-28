@@ -33,6 +33,7 @@ source_set("test_support") {
   ]
   public_deps =
       [ "//ios/chrome/browser/live_activity/model:live_activity_swift" ]
+  deps = [ "//ios/chrome/browser/first_run/live_activity/public" ]
   frameworks = [ "Foundation.framework" ]
 }
 
@@ -46,7 +47,9 @@ source_set("unit_tests") {
   deps = [
     ":model",
     ":test_support",
+    "//base",
     "//base/test:test_support",
+    "//ios/chrome/browser/first_run/live_activity/public",
     "//ios/chrome/browser/first_run/live_activity/public:features",
     "//ios/chrome/browser/live_activity/public:features",
     "//ios/chrome/browser/shared/model/profile/test",
