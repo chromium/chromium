@@ -5,6 +5,8 @@
 #ifndef NET_QUIC_PLATFORM_IMPL_QUIC_TEST_FLAGS_UTILS_H_
 #define NET_QUIC_PLATFORM_IMPL_QUIC_TEST_FLAGS_UTILS_H_
 
+#include <cstdint>
+
 // When constructed, saves the current values of all QUIC flags. When
 // destructed, restores all QUIC flags to the saved values.
 class QuicFlagSaverImpl {

@@ -2,10 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "net/quic/platform/impl/quic_test_flags_utils.h"
+
 #include <cstdint>
 #include <iostream>
-
-#include "net/quic/platform/impl/quic_test_flags_utils.h"
 
 #include "base/check_op.h"
 #include "net/third_party/quiche/src/quiche/common/platform/api/quiche_flags.h"
