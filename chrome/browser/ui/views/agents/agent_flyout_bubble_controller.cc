@@ -9,11 +9,8 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
-#include "base/location.h"
 #include "base/memory/raw_ref.h"
-#include "base/notreached.h"
 #include "base/strings/strcat.h"
-#include "base/timer/timer.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
@@ -32,7 +29,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/tabs/public/tab_interface.h"
-#include "content/public/browser/browser_accessibility_state.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/url_constants.h"
 #include "extensions/browser/extension_action.h"
@@ -41,14 +37,9 @@
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "net/base/url_util.h"
-#include "ui/accessibility/ax_mode.h"
-#include "ui/display/screen.h"
-#include "ui/events/event.h"
-#include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
-#include "ui/views/event_monitor.h"
 #include "ui/views/mouse_constants.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
@@ -59,8 +50,6 @@
 namespace agents {
 
 namespace {
-
-constexpr base::TimeDelta kNotificationDismissDelay = base::Seconds(10);
 
 GURL GetFlyoutUrl(const AgentFlyoutBubbleController::Target& target) {
   GURL url(base::StrCat({content::kChromeUIScheme, "://",
@@ -139,15 +128,8 @@ bool AgentFlyoutBubbleController::ShowAllForNotification(views::View* anchor) {
   if (IsShowing() && target_ != Target::AllAgents()) {
     return false;
   }
-  if (is_showing_for_notification()) {
-    RestartNotificationDismissTimer();
-    return true;
-  }
   // A showing all-agents flyout keeps its mode and updates its list in place.
   ShowImpl(anchor, Target::AllAgents(), ShowMode::kNotification);
-  if (is_showing_for_notification()) {
-    StartNotificationDismissal(anchor);
-  }
   return IsShowingFor(Target::AllAgents());
 }
 
@@ -201,7 +183,6 @@ void AgentFlyoutBubbleController::PromoteToPersistent() {
   // Promoting stops mouse-exit dismissal and activates the bubble so standard
   // click-outside and Escape dismissal work.
   StopWatchingHover();
-  StopNotificationDismissal();
   show_mode_ = ShowMode::kPersistent;
   if (extension_popup_) {
     extension_popup_->Activate();
@@ -221,49 +202,7 @@ void AgentFlyoutBubbleController::PromoteToPersistent() {
   bubble_manager_->GetContentsWrapper()->web_contents()->Focus();
 }
 
-void AgentFlyoutBubbleController::StartNotificationDismissal(
-    views::View* anchor) {
-  // Watch all of Chrome's windows, since the pointer moves over the flyout's
-  // own window.
-  notification_event_monitor_ = views::EventMonitor::CreateApplicationMonitor(
-      this, anchor->GetWidget()->GetNativeWindow(),
-      {ui::EventType::kMouseMoved, ui::EventType::kMouseExited});
-  RestartNotificationDismissTimer();
-}
-
-void AgentFlyoutBubbleController::StopNotificationDismissal() {
-  notification_dismiss_timer_.Stop();
-  notification_event_monitor_.reset();
-}
-
-void AgentFlyoutBubbleController::RestartNotificationDismissTimer() {
-  notification_dismiss_timer_.Stop();
-  // The flyout shows once its page loads, which restarts the delay. Screen
-  // reader users need time to find and read the flyout.
-  views::Widget* widget = GetBubbleWidget();
-  if (!widget || !widget->IsVisible() ||
-      content::BrowserAccessibilityState::GetInstance()
-          ->GetAccessibilityMode()
-          .has_mode(ui::AXMode::kScreenReader) ||
-      IsInFlyout(display::Screen::Get()->GetCursorScreenPoint())) {
-    return;
-  }
-  // Unretained is safe because this owns the timer.
-  notification_dismiss_timer_.Start(
-      FROM_HERE, kNotificationDismissDelay,
-      base::BindOnce(&AgentFlyoutBubbleController::Close,
-                     base::Unretained(this)));
-}
-
-bool AgentFlyoutBubbleController::IsInFlyout(
-    const gfx::Point& screen_point) const {
-  views::Widget* widget = GetBubbleWidget();
-  return widget && widget->IsVisible() &&
-         widget->GetWindowBoundsInScreen().Contains(screen_point);
-}
-
 void AgentFlyoutBubbleController::Close() {
-  StopNotificationDismissal();
   StopWatchingHover();
   CloseFlyoutContent();
 }
@@ -300,22 +239,6 @@ bool AgentFlyoutBubbleController::WasRecentlyClosedByDeactivation(
              views::kMinimumTimeBetweenButtonClicks;
 }
 
-void AgentFlyoutBubbleController::OnEvent(const ui::Event& event) {
-  switch (event.type()) {
-    case ui::EventType::kMouseMoved:
-    case ui::EventType::kMouseExited:
-      // Pause the delay while the pointer is over the flyout.
-      if (IsInFlyout(display::Screen::Get()->GetCursorScreenPoint())) {
-        notification_dismiss_timer_.Stop();
-      } else if (!notification_dismiss_timer_.IsRunning()) {
-        RestartNotificationDismissTimer();
-      }
-      return;
-    default:
-      NOTREACHED();
-  }
-}
-
 void AgentFlyoutBubbleController::MouseMovedOutOfHost() {
   // The watcher has stopped itself, and is still on the stack, so don't
   // destroy it here.
@@ -324,7 +247,6 @@ void AgentFlyoutBubbleController::MouseMovedOutOfHost() {
 }
 
 void AgentFlyoutBubbleController::OnWidgetClosing(views::Widget* widget) {
-  StopNotificationDismissal();
   if (show_mode_ == ShowMode::kPersistent &&
       widget->closed_reason() == views::Widget::ClosedReason::kLostFocus) {
     last_deactivation_close_time_ = base::TimeTicks::Now();
@@ -333,7 +255,6 @@ void AgentFlyoutBubbleController::OnWidgetClosing(views::Widget* widget) {
 }
 
 void AgentFlyoutBubbleController::OnWidgetDestroying(views::Widget* widget) {
-  StopNotificationDismissal();
   if (show_mode_ == ShowMode::kPersistent &&
       widget->closed_reason() == views::Widget::ClosedReason::kLostFocus) {
     last_deactivation_close_time_ = base::TimeTicks::Now();
@@ -342,14 +263,6 @@ void AgentFlyoutBubbleController::OnWidgetDestroying(views::Widget* widget) {
   bubble_widget_observation_.Reset();
   if (extension_popup_ && widget == extension_popup_->GetWidget()) {
     extension_popup_ = nullptr;
-  }
-}
-
-void AgentFlyoutBubbleController::OnWidgetVisibilityChanged(
-    views::Widget* widget,
-    bool visible) {
-  if (visible && is_showing_for_notification()) {
-    RestartNotificationDismissTimer();
   }
 }
 
@@ -374,11 +287,6 @@ void AgentFlyoutBubbleController::BeforeBubbleWidgetShowed(
           ->set_close_on_deactivate(false);
       return;
   }
-}
-
-base::OneShotTimer*
-AgentFlyoutBubbleController::GetNotificationDismissTimerForTesting() {
-  return &notification_dismiss_timer_;
 }
 
 bool AgentFlyoutBubbleController::ShowFlyoutContent(views::View* anchor) {
@@ -502,7 +410,9 @@ bool AgentFlyoutBubbleController::IsInHoverArea(
   if (anchor && anchor->GetBoundsInScreen().Contains(screen_point)) {
     return true;
   }
-  return IsInFlyout(screen_point);
+  views::Widget* widget = GetBubbleWidget();
+  return widget && widget->IsVisible() &&
+         widget->GetWindowBoundsInScreen().Contains(screen_point);
 }
 
 void AgentFlyoutBubbleController::StopWatchingHover() {
