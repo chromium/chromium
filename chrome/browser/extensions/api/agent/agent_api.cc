@@ -4,7 +4,6 @@
 
 #include "chrome/browser/extensions/api/agent/agent_api.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -16,7 +15,6 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/check_op.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
@@ -44,16 +42,8 @@
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/side_panel/side_panel_entry.h"
-#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
-#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
-#include "chrome/browser/ui/side_panel/side_panel_registry.h"
-#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/common/extensions/api/agent.h"
 #include "components/tabs/public/tab_interface.h"
-#include "content/public/browser/navigation_controller.h"
-#include "content/public/browser/navigation_entry.h"
-#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/event_router_factory.h"
@@ -67,9 +57,6 @@
 #include "base/values.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
 #include "chrome/browser/extensions/api/agent/agent_panes_api.h"
-#include "chrome/browser/ui/tab_ui_helper.h"
-#include "chrome/browser/ui/views/agents/agent_side_panel_coordinator.h"
-#include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
 #include "components/sessions/core/session_id.h"
 #include "ui/gfx/geometry/rect.h"
 #endif
@@ -78,14 +65,19 @@ namespace extensions {
 
 namespace {
 
+using agent_api_utils::BuildPermissionRequest;
+using agent_api_utils::FindConversation;
+using agent_api_utils::IsTabAuthorizedWithoutPrompt;
 using agent_api_utils::kAgentsNotAvailableError;
 using agent_api_utils::ParseId;
 using agent_api_utils::ParseOrigin;
+using agent_api_utils::RequestTaskPermission;
 using agent_api_utils::ResolveAgentService;
 using agent_api_utils::ResolveTabHandle;
 using agent_api_utils::SanitizeText;
 using agent_api_utils::SanitizeTitle;
 using agent_api_utils::ToExtensionTabId;
+using agent_api_utils::ToExtensionTabIds;
 #if !BUILDFLAG(IS_ANDROID)
 using agent_api_utils::GetActiveBrowserForProfile;
 using agent_api_utils::ParseOrderedTabHandles;
@@ -234,14 +226,6 @@ base::expected<AgentCallContext, std::string> ResolveAgentCallContext(
   };
 }
 
-const agents::Agent::Conversation* FindConversation(
-    const agents::Agent& agent,
-    std::string_view conversation_id) {
-  auto it = std::ranges::find(agent.conversations, conversation_id,
-                              &agents::Agent::Conversation::id);
-  return it == agent.conversations.end() ? nullptr : &*it;
-}
-
 agents::Agent::Conversation::Task::TabState ToTaskTabState(
     api::agent::TabActivityState state) {
   using TabState = agents::Agent::Conversation::Task::TabState;
@@ -343,18 +327,6 @@ ParseTaskPermissions(const api::agent::TaskPermissions& input,
         base::flat_set<url::Origin>(std::move(origins));
   }
   return permissions;
-}
-
-std::vector<int> ToExtensionTabIds(
-    const base::flat_set<tabs::TabHandle>& handles) {
-  std::vector<int> tab_ids;
-  tab_ids.reserve(handles.size());
-  for (tabs::TabHandle handle : handles) {
-    if (std::optional<int> tab_id = ToExtensionTabId(handle)) {
-      tab_ids.push_back(*tab_id);
-    }
-  }
-  return tab_ids;
 }
 
 api::agent::TaskPermissions ToApiTaskPermissions(
@@ -478,131 +450,10 @@ api::agent::FlyoutActionType ToApiFlyoutActionType(
   NOTREACHED();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-std::optional<agents::AgentTaskPermissionTab> ResolvePermissionTab(
-    tabs::TabHandle handle) {
-  tabs::TabInterface* tab = handle.Get();
-  if (!tab) {
-    return std::nullopt;
-  }
-  content::WebContents* contents = tab->GetContents();
-  agents::AgentTaskPermissionTab entry;
-  entry.handle = handle;
-  entry.title = contents->GetTitle();
-  entry.origin = contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
-  if (TabUIHelper* tab_ui_helper = TabUIHelper::From(tab)) {
-    entry.favicon = tab_ui_helper->GetFavicon();
-  }
-  return entry;
-}
-
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// Returns true if `handle` is a live tab in a normal window that is either:
-// 1) created by `extension_id` (on `about:blank`, including an uncommitted
-//    initial blank navigation, or a committed, non-opaque HTTP(S) page),
-// 2) an active tab showing `extension_id`'s user-authorized `chrome.agent`
-//    co-browse pane on its authorized HTTP(S) origin, or
-// 3) an active tab showing `extension_id`'s legacy tab-scoped
-//    `chrome.sidePanel` entry on a committed, non-opaque HTTP(S) page (kept
-//    while agents migrate to panes).
-// TODO(crbug.com/595634851): Handle the close animation
-// (`IsSidePanelEntryShowing()` stays true until it ends), cross-origin
-// navigations, restricted HTTP(S) URLs, and agents clearing a user's actuation
-// pause by dropping and re-requesting a write tab.
-bool IsTabImplicitlyAuthorized(const Profile* profile,
-                               const agents::AgentService& service,
-                               const ExtensionId& extension_id,
-                               tabs::TabHandle handle) {
-  tabs::TabInterface* tab = handle.Get();
-  if (!tab) {
-    return false;
-  }
-  // TODO(crbug.com/597119501): Handle null browser and side panel objects on
-  // Desktop Android instead of CHECKing.
-  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
-  CHECK(browser);
-  CHECK_EQ(browser->GetProfile(), profile);
-  if (browser->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
-      browser->IsDeleteScheduled()) {
-    return false;
-  }
-  content::RenderFrameHost* main_frame =
-      tab->GetContents()->GetPrimaryMainFrame();
-  const GURL& url = main_frame->GetLastCommittedURL();
-  const bool is_http_or_https = url.SchemeIsHTTPOrHTTPS() &&
-                                !main_frame->GetLastCommittedOrigin().opaque();
-  if (service.IsTabCreatedByAgent(extension_id, handle)) {
-    // `chrome.tabs.create()` returns before `about:blank` commits, so allow
-    // the initial empty document until a non-blank navigation is pending.
-    content::NavigationController& controller =
-        tab->GetContents()->GetController();
-    const content::NavigationEntry* pending = controller.GetPendingEntry();
-    const bool is_uncommitted_blank =
-        controller.IsInitialBlankNavigation() &&
-        (!pending || pending->GetURL().IsAboutBlank());
-    return is_http_or_https || url.IsAboutBlank() || is_uncommitted_blank;
-  }
-  // `IsSidePanelEntryShowing()` does not take a tab, so require `tab` to be
-  // active. This also skips inactive Split View tabs.
-  if (!tab->IsActivated()) {
-    return false;
-  }
-  const SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
-  CHECK(side_panel_ui);
-
-#if !BUILDFLAG(IS_ANDROID)
-  // Require the authorized co-browse pane to actually be displayed in this
-  // window's side panel so a bound pane shadowed by another entry does not
-  // silently auto-approve access.
-  if (const agents::AgentPaneManager* pane_manager = service.GetPaneManager();
-      pane_manager &&
-      pane_manager->IsTabImplicitlyAuthorized(extension_id, handle)) {
-    std::optional<agents::AgentPaneInfo> bound_pane =
-        pane_manager->GetBoundPaneForTab(handle);
-    const agents::AgentSidePanelCoordinator* coordinator =
-        agents::AgentSidePanelCoordinator::From(browser);
-    if (bound_pane && coordinator &&
-        coordinator->displayed_pane().has_value() &&
-        coordinator->displayed_pane()->pane_id == bound_pane->pane_id &&
-        side_panel_ui->IsSidePanelEntryShowing(
-            SidePanelEntryKey(SidePanelEntryId::kAgentPane))) {
-      return true;
-    }
-  }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-  const SidePanelEntryKey entry_key(SidePanelEntryId::kExtension, extension_id);
-  if (!side_panel_ui->IsSidePanelEntryShowing(entry_key, /*for_tab=*/true)) {
-    return false;
-  }
-  // Check `tab`'s own registry too. `SidePanelUI` keeps reporting the previous
-  // tab's entry while a replacement loads or a close animation finishes.
-  SidePanelRegistry* registry = SidePanelRegistry::From(tab);
-  CHECK(registry);
-  std::optional<SidePanelEntry*> active_entry = registry->GetActiveEntry();
-  if (!active_entry.has_value() || (*active_entry)->key() != entry_key) {
-    return false;
-  }
-  return is_http_or_https;
-}
-
 struct SplitPermissions {
   agents::Agent::Conversation::Permissions implicit;
   agents::Agent::Conversation::Permissions prompted;
 };
-
-// Returns true if `existing` already grants `handle` the requested access level
-// (write implies read) and the tab is still alive.
-bool IsTabAlreadyGranted(
-    const agents::Agent::Conversation::Permissions& existing,
-    tabs::TabHandle handle,
-    bool require_write) {
-  const bool granted =
-      existing.allowed_write_tabs.contains(handle) ||
-      (!require_write && existing.allowed_read_tabs.contains(handle));
-  return granted && handle.Get() != nullptr;
-}
 
 // Splits `requested` into permissions to skip (already granted in `existing`,
 // or tabs implicitly authorized for `extension_id` via tab-scoped side panel or
@@ -629,10 +480,8 @@ SplitPermissions SplitTaskPermissions(
   }
   for (tabs::TabHandle handle : requested.allowed_write_tabs) {
     const bool skip_prompt =
-        IsTabAlreadyGranted(existing, handle, /*require_write=*/true) ||
-        service.HasPersistedTabPermission(extension_id, handle,
-                                          /*require_write=*/true) ||
-        IsTabImplicitlyAuthorized(profile, service, extension_id, handle);
+        IsTabAuthorizedWithoutPrompt(profile, service, extension_id, existing,
+                                     handle, /*require_write=*/true);
     auto& target = skip_prompt ? split.implicit.allowed_write_tabs
                                : split.prompted.allowed_write_tabs;
     target.insert(handle);
@@ -643,10 +492,8 @@ SplitPermissions SplitTaskPermissions(
       continue;
     }
     const bool skip_prompt =
-        IsTabAlreadyGranted(existing, handle, /*require_write=*/false) ||
-        service.HasPersistedTabPermission(extension_id, handle,
-                                          /*require_write=*/false) ||
-        IsTabImplicitlyAuthorized(profile, service, extension_id, handle);
+        IsTabAuthorizedWithoutPrompt(profile, service, extension_id, existing,
+                                     handle, /*require_write=*/false);
     auto& target = skip_prompt ? split.implicit.allowed_read_tabs
                                : split.prompted.allowed_read_tabs;
     target.insert(handle);
@@ -706,10 +553,8 @@ void ApplyApprovedPermissions(
     agents::Agent::Conversation::Permissions& permissions) {
   permissions.allowed_write_tabs = std::move(result.allowed_write_tabs);
   for (tabs::TabHandle tab : implicit_permissions.allowed_write_tabs) {
-    if (IsTabAlreadyGranted(existing, tab, /*require_write=*/true) ||
-        service.HasPersistedTabPermission(extension_id, tab,
-                                          /*require_write=*/true) ||
-        IsTabImplicitlyAuthorized(profile, service, extension_id, tab)) {
+    if (IsTabAuthorizedWithoutPrompt(profile, service, extension_id, existing,
+                                     tab, /*require_write=*/true)) {
       permissions.allowed_write_tabs.insert(tab);
     }
   }
@@ -721,10 +566,8 @@ void ApplyApprovedPermissions(
   }
   for (tabs::TabHandle tab : implicit_permissions.allowed_read_tabs) {
     if (!permissions.allowed_write_tabs.contains(tab) &&
-        (IsTabAlreadyGranted(existing, tab, /*require_write=*/false) ||
-         service.HasPersistedTabPermission(extension_id, tab,
-                                           /*require_write=*/false) ||
-         IsTabImplicitlyAuthorized(profile, service, extension_id, tab))) {
+        IsTabAuthorizedWithoutPrompt(profile, service, extension_id, existing,
+                                     tab, /*require_write=*/false)) {
       permissions.allowed_read_tabs.insert(tab);
     }
   }
@@ -768,63 +611,6 @@ void RefreshCommittedPersistedPermissions(
   }
 }
 
-agents::AgentTaskPermissionRequest BuildPermissionRequest(
-    const agents::Agent& agent,
-    std::u16string_view task_title,
-    std::u16string_view task_description,
-    const agents::Agent::Conversation::Permissions& permissions) {
-  agents::AgentTaskPermissionRequest request;
-#if !BUILDFLAG(IS_ANDROID)
-  request.agent_title = agent.title;
-  request.agent_icon = agent.icon;
-  request.task_title = std::u16string(task_title);
-  request.task_description = std::u16string(task_description);
-  for (tabs::TabHandle handle : permissions.allowed_write_tabs) {
-    if (std::optional<agents::AgentTaskPermissionTab> tab =
-            ResolvePermissionTab(handle)) {
-      request.write_tabs.push_back(std::move(*tab));
-    }
-  }
-  for (tabs::TabHandle handle : permissions.allowed_read_tabs) {
-    if (permissions.allowed_write_tabs.contains(handle)) {
-      continue;
-    }
-    if (std::optional<agents::AgentTaskPermissionTab> tab =
-            ResolvePermissionTab(handle)) {
-      request.read_tabs.push_back(std::move(*tab));
-    }
-  }
-  request.allowed_origins.assign(permissions.allowed_origins.begin(),
-                                 permissions.allowed_origins.end());
-#endif  // !BUILDFLAG(IS_ANDROID)
-  return request;
-}
-
-// Shows the task permission dialog for `profile` and runs `callback` with the
-// user's decision. Returns false if no prompt can be shown (no active browser
-// window, or on Android where the prompt is not yet implemented).
-//
-// TODO(crbug.com/595634851): Handle concurrent permission requests and tab
-// lifecycle changes (e.g. closing, hiding, or navigating away while the prompt
-// is open) once the permission request scoping and lifetime settle.
-bool RequestTaskPermission(Profile* profile,
-                           agents::AgentTaskPermissionRequest request,
-                           agents::AgentTaskPermissionCallback callback) {
-#if !BUILDFLAG(IS_ANDROID)
-  BrowserWindowInterface* browser = GetActiveBrowserForProfile(profile);
-  if (!browser) {
-    return false;
-  }
-  agents::ShowAgentTaskPermissionDialog(*browser, std::move(request),
-                                        std::move(callback));
-  return true;
-#else
-  // TODO(crbug.com/595634851): Show a permission prompt on Android when
-  // auto-approve is disabled.
-  return false;
-#endif
-}
-
 // Re-validates the agent call context after an asynchronous permission prompt
 // resolves.
 base::expected<AgentCallContext, std::string> ResolveAllowedPermissionContext(
@@ -834,9 +620,6 @@ base::expected<AgentCallContext, std::string> ResolveAllowedPermissionContext(
     agents::AgentTaskPermissionDecision decision) {
   if (decision != agents::AgentTaskPermissionDecision::kAllowed) {
     return base::unexpected(kPermissionDeniedError);
-  }
-  if (!browser_context) {
-    return base::unexpected(kAgentsNotAvailableError);
   }
   ASSIGN_OR_RETURN(
       AgentCallContext context,
