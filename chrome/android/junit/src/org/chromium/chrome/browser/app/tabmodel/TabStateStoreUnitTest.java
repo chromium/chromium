@@ -29,6 +29,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
@@ -73,7 +74,8 @@ import java.util.List;
 /** Unit tests for {@link TabStateStore}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabStateStoreUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final String WINDOW_TAG = "window_1";
     private static final int CLEANUP_WINDOW_ID = 123;
@@ -142,10 +144,27 @@ public class TabStateStoreUnitTest {
         when(mMigrationManager.shouldRazeStoreForWindow(false)).thenReturn(false);
     }
 
+    private void stubProfileBaseName() {
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
+    }
+
+    private void stubCurrentTabModelSupplier() {
+        when(mTabModelSelector.getCurrentTabModelSupplier())
+                .thenReturn(ObservableSuppliers.createMonotonic(mRegularTabModel));
+    }
+
+    private void stubEmptyLoadedData(StorageLoadedData data) {
+        when(data.getWarnings()).thenReturn(new StorageLoadWarning[0]);
+        when(data.getLoadedTabStates()).thenReturn(new LoadedTabState[0]);
+    }
+
     private void loadAndRestoreNonAuthoritativeStore() {
         createNonAuthoritativeStore();
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        stubCurrentTabModelSupplier();
+        stubEmptyLoadedData(mRegularData);
+        stubEmptyLoadedData(mIncognitoData);
         clearInvocations(
                 mMigrationManager,
                 mModelTrackingOrchestrator,
@@ -161,10 +180,13 @@ public class TabStateStoreUnitTest {
                 .loadAllData(eq(WINDOW_TAG), anyBoolean(), mCallbackCaptor.capture());
 
         List<Callback<StorageLoadedData>> callbacks = mCallbackCaptor.getAllValues();
+        stubEmptyLoadedData(mRegularData);
+        stubEmptyLoadedData(mIncognitoData);
         callbacks.get(0).onResult(mRegularData);
         callbacks.get(1).onResult(mIncognitoData);
 
         verify(mObserver).onInitialized(0);
+        stubCurrentTabModelSupplier();
 
         mTabStateStore.restoreTabs(true);
         ShadowLooper.runUiThreadTasks();
@@ -176,14 +198,9 @@ public class TabStateStoreUnitTest {
 
         when(mTabModelSelector.getModel(false)).thenReturn(mRegularTabModel);
         when(mTabModelSelector.getModel(true)).thenReturn(mIncognitoTabModel);
-        when(mTabModelSelector.getCurrentTabModelSupplier())
-                .thenReturn(ObservableSuppliers.createMonotonic(mRegularTabModel));
         when(mRegularTabModel.getProfile()).thenReturn(mProfile);
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         TabStateStorageServiceFactory.setForTesting(mTabStateStorageService);
-        when(mTabStateStorageService.createBatch()).thenReturn(mScopedStorageBatch);
 
         mTabStateStore =
                 new TabStateStore(
@@ -201,18 +218,11 @@ public class TabStateStoreUnitTest {
                         /* isAuthoritative= */ true,
                         /* isFromRecreating= */ false);
         mTabStateStore.addObserver(mObserver);
-
-        when(mRegularTabModel.getCurrentTabSupplier()).thenReturn(mRegularTabSupplier);
-        when(mIncognitoTabModel.getCurrentTabSupplier()).thenReturn(mIncognitoTabSupplier);
-
-        when(mRegularData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
-        when(mRegularData.getLoadedTabStates()).thenReturn(new LoadedTabState[0]);
-        when(mIncognitoData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
-        when(mIncognitoData.getLoadedTabStates()).thenReturn(new LoadedTabState[0]);
     }
 
     @Test
     public void testClearState() {
+        stubProfileBaseName();
         mTabStateStore.onNativeLibraryReady();
         mTabStateStore.clearState();
         verify(mTabStateStorageService).clearState();
@@ -221,6 +231,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testRestoreTabsWithoutLoadState_Authoritative() {
         // Mirrors startup with --no-restore-state, where loadState() is skipped.
+        stubProfileBaseName();
         mTabStateStore.onNativeLibraryReady();
         mTabStateStore.clearState();
         verify(mObserver).onStateLoaded();
@@ -230,6 +241,7 @@ public class TabStateStoreUnitTest {
         when(mModelTrackingOrchestrator.isSynchronizerPresent(true)).thenReturn(true);
         when(mRegularTabModel.getCount()).thenReturn(1);
         when(mIncognitoTabModel.getCount()).thenReturn(0);
+        stubCurrentTabModelSupplier();
 
         mTabStateStore.restoreTabs(/* setActiveTab= */ true);
 
@@ -264,11 +276,13 @@ public class TabStateStoreUnitTest {
     public void testClearStateThenRestoreTabs_WithoutLoadState_NonAuthoritative() {
         // Mirrors startup with --no-restore-state for the shadow store, where the authoritative
         // store finishes loading after the shadow store's restoreTabs().
+        stubProfileBaseName();
         createNonAuthoritativeStore();
         mTabStateStore.onNativeLibraryReady();
         mTabStateStore.clearState();
         verify(mObserver).onStateLoaded();
         clearInvocations(mObserver);
+        stubCurrentTabModelSupplier();
 
         mTabStateStore.restoreTabs(/* setActiveTab= */ true);
 
@@ -292,6 +306,7 @@ public class TabStateStoreUnitTest {
     public void testClearStateThenRestoreTabs_WithoutLoadState_NonAuthoritative_AuthLoadedFirst() {
         // In production the authoritative store's clearState() notifies the shadow store before
         // the shadow store's restoreTabs() is called.
+        stubProfileBaseName();
         createNonAuthoritativeStore();
         mTabStateStore.onNativeLibraryReady();
         mTabStateStore.clearState();
@@ -299,6 +314,7 @@ public class TabStateStoreUnitTest {
         clearInvocations(mObserver);
         mTabStateStore.onAuthoritativeStateLoaded();
         verify(mModelTrackingOrchestrator, never()).onRestoreFinished();
+        stubCurrentTabModelSupplier();
 
         mTabStateStore.restoreTabs(/* setActiveTab= */ true);
 
@@ -347,6 +363,11 @@ public class TabStateStoreUnitTest {
         when(mModelTrackingOrchestrator.isSynchronizerPresent(true)).thenReturn(true);
         when(mRegularTabModel.getCount()).thenReturn(2);
         when(mIncognitoTabModel.getCount()).thenReturn(1);
+        when(mRegularTabModel.getCurrentTabSupplier()).thenReturn(mRegularTabSupplier);
+        when(mIncognitoTabModel.getCurrentTabSupplier()).thenReturn(mIncognitoTabSupplier);
+        stubCurrentTabModelSupplier();
+        stubEmptyLoadedData(mRegularData);
+        stubEmptyLoadedData(mIncognitoData);
 
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
@@ -372,12 +393,16 @@ public class TabStateStoreUnitTest {
 
     @Test
     public void testClearStateThenLoadStateAndRestoreTabs_Authoritative() {
+        stubProfileBaseName();
         mTabStateStore.onNativeLibraryReady();
         mTabStateStore.clearState();
         verify(mTabStateStorageService).clearState();
         verify(mObserver).onStateLoaded();
 
         clearInvocations(mObserver);
+        stubCurrentTabModelSupplier();
+        stubEmptyLoadedData(mRegularData);
+        stubEmptyLoadedData(mIncognitoData);
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
         verify(mTabStateStorageService, times(2))
@@ -402,7 +427,6 @@ public class TabStateStoreUnitTest {
         TabStateAttributesRegistry.createAttributesForTab(
                 regularTab, TabStateStore.class, TabCreationState.LIVE_IN_FOREGROUND);
 
-        when(mIncognitoTabModel.isOffTheRecord()).thenReturn(true);
         when(mIncognitoTabModel.getCount()).thenReturn(1);
         when(mRegularTabModel.getCount()).thenReturn(1);
         when(mModelTrackingOrchestrator.isSynchronizerPresent(false)).thenReturn(true);
@@ -428,6 +452,7 @@ public class TabStateStoreUnitTest {
 
     @Test
     public void testCleanupStateFile() {
+        stubProfileBaseName();
         mTabStateStore.onNativeLibraryReady();
         mTabStateStore.cleanupStateFile(CLEANUP_WINDOW_ID);
         verify(mTabStateStorageService).clearWindow(CLEANUP_WINDOW_TAG);
@@ -599,6 +624,7 @@ public class TabStateStoreUnitTest {
 
         mRegularTabSupplier.set(tab);
         mIncognitoTabSupplier.set(null);
+        when(mRegularTabModel.getCurrentTabSupplier()).thenReturn(mRegularTabSupplier);
 
         mTabStateStore.saveState();
 
@@ -755,6 +781,7 @@ public class TabStateStoreUnitTest {
                 tab, TabStateStore.class, TabCreationState.LIVE_IN_FOREGROUND);
         mRegularTabSupplier.set(tab);
         mIncognitoTabSupplier.set(null);
+        when(mRegularTabModel.getCurrentTabSupplier()).thenReturn(mRegularTabSupplier);
 
         mTabStateStore.saveState();
         mTabStateStore.saveState();
@@ -766,7 +793,9 @@ public class TabStateStoreUnitTest {
     public void testLoadAndRestore_Success() {
         mTabStateStore.onNativeLibraryReady();
         Assert.assertFalse(mTabStateStore.hasLoadWarnings());
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
+        stubCurrentTabModelSupplier();
+        stubEmptyLoadedData(mRegularData);
+        stubEmptyLoadedData(mIncognitoData);
 
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
@@ -795,13 +824,9 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadAndRestore_Cancel() {
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
-
-        TabState tabState = new TabState();
-        tabState.contentsState = mock(WebContentsState.class);
-        LoadedTabState loadedTabState = new LoadedTabState(0, tabState);
-        when(mRegularData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {loadedTabState});
+        when(mRegularData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
+        when(mIncognitoData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
 
         mTabStateStore.destroy();
         mTabStateStore.loadState(
@@ -817,18 +842,21 @@ public class TabStateStoreUnitTest {
 
         verify(mRegularData).destroy();
         verify(mIncognitoData).destroy();
+        verify(mRegularData, never()).getLoadedTabStates();
+        verify(mIncognitoData, never()).getLoadedTabStates();
     }
 
     @Test
     public void testLoadAndRestore_WillCloseAllTabs_CancelsLoading() {
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
 
         TabState tabState = new TabState();
         tabState.contentsState = mock(WebContentsState.class);
         LoadedTabState loadedTabState = new LoadedTabState(0, tabState);
+        when(mRegularData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
         when(mRegularData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {loadedTabState});
+        stubCurrentTabModelSupplier();
 
         mTabStateStore.loadState(/* ignoreIncognitoFiles= */ true, /* ignoreRegularFiles= */ false);
 
@@ -918,11 +946,6 @@ public class TabStateStoreUnitTest {
                             new StorageLoadWarning(StorageLoadWarningCode.PARSE_ERROR, "error")
                         });
 
-        TabState tabState = new TabState();
-        tabState.contentsState = mock(WebContentsState.class);
-        LoadedTabState loadedTabState = new LoadedTabState(0, tabState);
-        when(mRegularData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {loadedTabState});
-
         Assert.assertThrows(AssertionError.class, () -> regularCallback.onResult(mRegularData));
 
         Assert.assertTrue(mTabStateStore.hasLoadWarnings());
@@ -933,6 +956,7 @@ public class TabStateStoreUnitTest {
         verify(mActiveTabCache).clearActiveTab(false);
         verify(mMigrationManager).onShadowStoreRazed();
         verify(mRegularData).destroy();
+        verify(mRegularData, never()).getLoadedTabStates();
     }
 
     @Test
@@ -976,6 +1000,7 @@ public class TabStateStoreUnitTest {
         verify(mModelTrackingOrchestrator).destroy();
 
         Callback<StorageLoadedData> regularCallback = callbacks.get(0);
+        when(mRegularData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
         regularCallback.onResult(mRegularData);
         verify(mObserver, never()).onInitialized(anyInt());
         verify(mRegularData).destroy();
@@ -984,7 +1009,6 @@ public class TabStateStoreUnitTest {
     @Test
     public void testTabCountTracker_getRestoredTabCount() {
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
@@ -996,7 +1020,6 @@ public class TabStateStoreUnitTest {
     @Test
     public void testTabCountTracker_clearTabCount() {
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(/* ignoreIncognitoFiles= */ true, /* ignoreRegularFiles= */ false);
 
@@ -1008,7 +1031,6 @@ public class TabStateStoreUnitTest {
     @Test
     public void testClearCurrentWindowOnRestore_Authoritative() {
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         reset(
                 mMigrationManager,
                 mModelTrackingOrchestrator,
@@ -1031,6 +1053,7 @@ public class TabStateStoreUnitTest {
         StorageLoadedData incognitoData = mock(StorageLoadedData.class);
         when(incognitoData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
         when(incognitoData.getLoadedTabStates()).thenReturn(new LoadedTabState[0]);
+        stubCurrentTabModelSupplier();
         callbacks.get(1).onResult(incognitoData);
 
         verify(mObserver).onInitialized(0);
@@ -1060,6 +1083,8 @@ public class TabStateStoreUnitTest {
 
         when(mModelTrackingOrchestrator.isSynchronizerPresent(false)).thenReturn(true);
         when(mRegularTabModel.getCount()).thenReturn(2);
+        when(mRegularTabModel.getCurrentTabSupplier()).thenReturn(mRegularTabSupplier);
+        when(mTabStateStorageService.createBatch()).thenReturn(mScopedStorageBatch);
         mRegularTabSupplier.set(createMockTabWithParentCollection(1, mProfile));
         clearInvocations(mTabStateStorageService, mScopedStorageBatch, mModelTrackingOrchestrator);
 
@@ -1087,6 +1112,7 @@ public class TabStateStoreUnitTest {
 
         when(mModelTrackingOrchestrator.isSynchronizerPresent(false)).thenReturn(true);
         when(mRegularTabModel.getCount()).thenReturn(0);
+        when(mRegularTabModel.getCurrentTabSupplier()).thenReturn(mRegularTabSupplier);
         mRegularTabSupplier.set(null);
 
         mTabStateStore.onAuthoritativeStateLoaded();
@@ -1118,7 +1144,6 @@ public class TabStateStoreUnitTest {
         mTabStateStore.addObserver(mObserver);
 
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         reset(
                 mMigrationManager,
                 mModelTrackingOrchestrator,
@@ -1139,10 +1164,13 @@ public class TabStateStoreUnitTest {
         verify(mMigrationManager, never()).onShadowStoreRazed();
 
         List<Callback<StorageLoadedData>> callbacks = mCallbackCaptor.getAllValues();
+        stubEmptyLoadedData(mRegularData);
+        stubEmptyLoadedData(mIncognitoData);
         callbacks.get(0).onResult(mRegularData);
         callbacks.get(1).onResult(mIncognitoData);
 
         verify(mObserver).onInitialized(0);
+        stubCurrentTabModelSupplier();
 
         mTabStateStore.restoreTabs(true);
         ShadowLooper.runUiThreadTasks();
@@ -1185,7 +1213,6 @@ public class TabStateStoreUnitTest {
         mTabStateStore.addObserver(mObserver);
 
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
         reset(
                 mMigrationManager,
@@ -1196,7 +1223,9 @@ public class TabStateStoreUnitTest {
         TabState tabState = new TabState();
         tabState.contentsState = mock(WebContentsState.class);
         LoadedTabState loadedTabState = new LoadedTabState(0, tabState);
+        when(mRegularData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
         when(mRegularData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {loadedTabState});
+        stubEmptyLoadedData(mIncognitoData);
 
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
@@ -1242,7 +1271,6 @@ public class TabStateStoreUnitTest {
         mTabStateStore.addObserver(mObserver);
 
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
         reset(
                 mMigrationManager,
@@ -1253,7 +1281,9 @@ public class TabStateStoreUnitTest {
         TabState tabState = new TabState();
         tabState.contentsState = mock(WebContentsState.class);
         LoadedTabState loadedTabState = new LoadedTabState(0, tabState);
+        when(mRegularData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
         when(mRegularData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {loadedTabState});
+        stubCurrentTabModelSupplier();
 
         mTabStateStore.loadState(/* ignoreIncognitoFiles= */ true, /* ignoreRegularFiles= */ false);
 
@@ -1308,7 +1338,6 @@ public class TabStateStoreUnitTest {
         mTabStateStore.addObserver(mObserver);
 
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
         clearInvocations(
                 mMigrationManager,
@@ -1317,10 +1346,14 @@ public class TabStateStoreUnitTest {
                 mTabCountTracker);
         when(mModelTrackingOrchestrator.isSynchronizerPresent(false)).thenReturn(true);
         when(mModelTrackingOrchestrator.isSynchronizerPresent(true)).thenReturn(true);
+        when(mRegularTabModel.getCurrentTabSupplier()).thenReturn(mRegularTabSupplier);
+        when(mIncognitoTabModel.getCurrentTabSupplier()).thenReturn(mIncognitoTabSupplier);
+        stubCurrentTabModelSupplier();
 
         TabState tabState = new TabState();
         tabState.contentsState = mock(WebContentsState.class);
         LoadedTabState loadedTabState = new LoadedTabState(0, tabState);
+        when(mRegularData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
         when(mRegularData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {loadedTabState});
 
         mTabStateStore.loadState(/* ignoreIncognitoFiles= */ true, /* ignoreRegularFiles= */ false);
@@ -1401,7 +1434,6 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadState_IgnoreRegular() {
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(/* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ true);
 
@@ -1415,7 +1447,6 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadState_NoIgnoreRegular() {
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
@@ -1429,7 +1460,6 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadState_IgnoreIncognito() {
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(/* ignoreIncognitoFiles= */ true, /* ignoreRegularFiles= */ false);
 
@@ -1444,7 +1474,6 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadState_LoadIncognito() {
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
 
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
@@ -1526,6 +1555,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadState_IgnoreBothRegularAndIncognito() {
         mTabStateStore.onNativeLibraryReady();
+        stubCurrentTabModelSupplier();
 
         mTabStateStore.loadState(/* ignoreIncognitoFiles= */ true, /* ignoreRegularFiles= */ true);
 
@@ -1555,6 +1585,7 @@ public class TabStateStoreUnitTest {
     @Test
     public void testSaveState_drainsDirtyTabs() {
         mTabStateStore.onNativeLibraryReady();
+        when(mRegularTabModel.getCurrentTabSupplier()).thenReturn(mRegularTabSupplier);
 
         mTabStateStore.saveState();
 
@@ -1565,13 +1596,15 @@ public class TabStateStoreUnitTest {
     @Test
     public void testLoadAndRestore_WillCloseOnlyIncognito_Authoritative() {
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
 
         LoadedTabState regularTab = new LoadedTabState(0, new TabState());
         LoadedTabState incognitoTab = new LoadedTabState(1, new TabState());
+        when(mRegularData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
+        when(mIncognitoData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
         when(mRegularData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {regularTab});
         when(mIncognitoData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {incognitoTab});
+        stubCurrentTabModelSupplier();
 
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
@@ -1605,11 +1638,12 @@ public class TabStateStoreUnitTest {
     public void testLoadAndRestore_WillCloseOnlyIncognito_NonAuthoritative() {
         createNonAuthoritativeStore();
         mTabStateStore.onNativeLibraryReady();
-        when(mSessionStateCryptor.getKeyForTabStateStorage()).thenReturn(new byte[1]);
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
 
         LoadedTabState regularTab = new LoadedTabState(0, new TabState());
         LoadedTabState incognitoTab = new LoadedTabState(1, new TabState());
+        when(mRegularData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
+        when(mIncognitoData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
         when(mRegularData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {regularTab});
         when(mIncognitoData.getLoadedTabStates()).thenReturn(new LoadedTabState[] {incognitoTab});
 
@@ -1638,8 +1672,11 @@ public class TabStateStoreUnitTest {
     @Test
     public void testSaveState_BatchesSavesAndFlushesSnapshots() {
         mTabStateStore.onNativeLibraryReady();
+        when(mTabStateStorageService.createBatch()).thenReturn(mScopedStorageBatch);
         when(mModelTrackingOrchestrator.isSynchronizerPresent(/* incognito= */ true))
                 .thenReturn(true);
+        when(mRegularTabModel.getCurrentTabSupplier()).thenReturn(mRegularTabSupplier);
+        when(mIncognitoTabModel.getCurrentTabSupplier()).thenReturn(mIncognitoTabSupplier);
 
         Tab activeTab = createMockTabWithParentCollection(1, mProfile);
         TabStateAttributesRegistry.createAttributesForTab(
@@ -1667,6 +1704,8 @@ public class TabStateStoreUnitTest {
         mTabStateStore.onNativeLibraryReady();
         when(mModelTrackingOrchestrator.isSynchronizerPresent(/* incognito= */ true))
                 .thenReturn(true);
+        when(mRegularTabModel.getCurrentTabSupplier()).thenReturn(mRegularTabSupplier);
+        when(mIncognitoTabModel.getCurrentTabSupplier()).thenReturn(mIncognitoTabSupplier);
 
         Tab regularActiveTab = createMockTabWithParentCollection(1, mProfile);
         TabStateAttributesRegistry.createAttributesForTab(
@@ -1713,8 +1752,11 @@ public class TabStateStoreUnitTest {
     @Test
     public void testSaveState_SavesActiveUntidyLoadingTabBeforeDrainDirtyTabs() {
         mTabStateStore.onNativeLibraryReady();
+        when(mTabStateStorageService.createBatch()).thenReturn(mScopedStorageBatch);
         when(mModelTrackingOrchestrator.isSynchronizerPresent(/* incognito= */ true))
                 .thenReturn(true);
+        when(mRegularTabModel.getCurrentTabSupplier()).thenReturn(mRegularTabSupplier);
+        when(mIncognitoTabModel.getCurrentTabSupplier()).thenReturn(mIncognitoTabSupplier);
 
         MockTab regularActiveTab = (MockTab) createMockTabWithParentCollection(1, mProfile);
         regularActiveTab.onLoadStarted(/* toDifferentDocument= */ true);
@@ -1744,9 +1786,12 @@ public class TabStateStoreUnitTest {
     public void testDestroy_DestroysModelTrackingBeforeCancellingRestorer() {
         mTabStateStore.onNativeLibraryReady();
         when(mTabCreatorManager.getTabCreator(anyBoolean())).thenReturn(mTabCreator);
+        stubCurrentTabModelSupplier();
 
+        when(mRegularData.getWarnings()).thenReturn(new StorageLoadWarning[0]);
         when(mRegularData.getLoadedTabStates())
                 .thenReturn(new LoadedTabState[] {new LoadedTabState(1, new TabState())});
+        stubEmptyLoadedData(mIncognitoData);
 
         mTabStateStore.loadState(
                 /* ignoreIncognitoFiles= */ false, /* ignoreRegularFiles= */ false);
