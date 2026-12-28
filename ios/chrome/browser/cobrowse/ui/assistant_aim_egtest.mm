@@ -615,6 +615,9 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
                               testEphemeralAssistantClosesOnHelpMenuLink)] ||
       [self isRunningTest:@selector(testEphemeralAssistantClosesOnNewTab)] ||
       [self isRunningTest:@selector(testEphemeralAssistantClosesOnTabSwitch)] ||
+      [self
+          isRunningTest:@selector(
+                            testEphemeralAssistantStaysOpenOnWebpageScroll)] ||
       [self isRunningTest:@selector(
                               testEphemeralAssistantClosesOnEnterTabGrid)]) {
     config.features_enabled.push_back(kEphemeralBottomSheet);
@@ -2528,6 +2531,92 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
 
   [[EarlGrey selectElementWithMatcher:CloseButton()]
       assertWithMatcher:grey_nil()];
+}
+
+// Tests that scrolling the underlying webpage hides and minimizes the
+// assistant without closing the session and shows it again in minimized state
+// when scrolling back up with `kEphemeralBottomSheet` enabled.
+- (void)testEphemeralAssistantStaysOpenOnWebpageScroll {
+  [self setupHistogramTester];
+  OpenCoBrowse(self.testServer->GetURL("/tall_page.html"));
+
+  AssistantContainerDetent initialDetent = [self defaultExpandedDetent];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
+  WaitForDetent(initialDetent);
+
+  // In compact height (iPhone landscape), the assistant starts in `kLarge` and
+  // covers the webpage with a dimming view; minimize it first so the webpage is
+  // exposed and can be scrolled.
+  if (initialDetent == AssistantContainerDetent::kLarge) {
+    [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                            DetentIdentifier(initialDetent))]
+        performAction:grey_swipeFastInDirection(kGREYDirectionDown)];
+    WaitForDetent(AssistantContainerDetent::kMinimized);
+  }
+
+  // Scroll down on the Main page from the exposed upper region above the sheet
+  // to trigger fullscreen toolbar hiding.
+  [[EarlGrey selectElementWithMatcher:MainWebStateScrollView()]
+      performAction:grey_swipeSlowInDirectionWithStartPoint(kGREYDirectionUp,
+                                                            0.5, 0.25)];
+
+  // Verify that the toolbar is hidden and the sheet slid offscreen without
+  // terminating the session.
+  [ChromeEarlGreyUI waitForToolbarVisible:NO];
+  [[EarlGrey selectElementWithMatcher:CloseButton()]
+      assertWithMatcher:grey_not(grey_sufficientlyVisible())];
+  ExpectTotalHistogramCount(kAssistantAimDismissalReasonHistogram, 0);
+  ExpectTotalHistogramCount(kAssistantAimDetentAtDismissalHistogram, 0);
+
+  // Scroll up on the Main page to show the toolbar again.
+  [[EarlGrey selectElementWithMatcher:MainWebStateScrollView()]
+      performAction:grey_swipeFastInDirection(kGREYDirectionDown)];
+
+  // Verify that the toolbar and minimized assistant are visible again and the
+  // session remains open without recording any dismissal. The single
+  // `kMinimizedSheet` sample reflects the initial expanded-to-minimized
+  // transition (from scrolling down in `kMedium`, or from the swipe down in
+  // `kLarge` above).
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:grey_allOf(CloseButton(),
+                                                     grey_sufficientlyVisible(),
+                                                     nil)];
+  WaitForDetent(AssistantContainerDetent::kMinimized);
+  ExpectUniqueHistogramSample(
+      kAssistantAimStateTransitionHistogram,
+      static_cast<int>(AssistantAimStateTransition::kMinimizedSheet), 1);
+  ExpectTotalHistogramCount(kAssistantAimDismissalReasonHistogram, 0);
+  ExpectTotalHistogramCount(kAssistantAimDetentAtDismissalHistogram, 0);
+
+  // Entering and exiting fullscreen again while the sheet is already minimized
+  // should keep the session open and record no additional detent state
+  // transitions.
+  [[EarlGrey selectElementWithMatcher:MainWebStateScrollView()]
+      performAction:grey_swipeSlowInDirectionWithStartPoint(kGREYDirectionUp,
+                                                            0.5, 0.5)];
+  [ChromeEarlGreyUI waitForToolbarVisible:NO];
+  [[EarlGrey selectElementWithMatcher:CloseButton()]
+      assertWithMatcher:grey_not(grey_sufficientlyVisible())];
+
+  [[EarlGrey selectElementWithMatcher:MainWebStateScrollView()]
+      performAction:grey_swipeFastInDirection(kGREYDirectionDown)];
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:grey_allOf(CloseButton(),
+                                                     grey_sufficientlyVisible(),
+                                                     nil)];
+  WaitForDetent(AssistantContainerDetent::kMinimized);
+  ExpectUniqueHistogramSample(
+      kAssistantAimStateTransitionHistogram,
+      static_cast<int>(AssistantAimStateTransition::kMinimizedSheet), 1);
+  ExpectTotalHistogramCount(kAssistantAimDismissalReasonHistogram, 0);
+  ExpectTotalHistogramCount(kAssistantAimDetentAtDismissalHistogram, 0);
+
+  // Verify the preserved session can still be expanded back to its default
+  // expanded detent.
+  TapGrabberAndWaitForDetent(initialDetent);
+  ExpectTotalHistogramCount(kAssistantAimDismissalReasonHistogram, 0);
 }
 
 // Tests that scrolling the Shared Tabs sheet with more than 7 shared tabs does
