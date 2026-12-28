@@ -14,7 +14,10 @@
 #include "build/build_config.h"
 
 #if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_BSD)
+// clang-format off
 #include <sys/socket.h>  // Must be included before ifaddrs.h.
+// clang-format on
+
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <string.h>
