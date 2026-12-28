@@ -72,6 +72,7 @@
 #include "chrome/browser/profiles/chrome_version_service.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_impl.h"
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/push_messaging/push_messaging_app_identifier.h"
@@ -320,7 +321,6 @@
 #include "chrome/browser/nearby_sharing/common/nearby_share_prefs.h"
 #include "chrome/browser/new_tab_page/modules/file_suggestion/microsoft_files_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/calendar/outlook_calendar_page_handler.h"
-#include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/screen_ai/pref_names.h"
 #include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service.h"
 #include "chrome/browser/signin/signin_promo.h"
@@ -3552,6 +3552,7 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
   // Added 11/2026.
   profile_prefs->ClearPref(kObsoleteAccessibilityAXTreeFixingEnabled);
   profile_prefs->ClearPref(kObsoleteAccessibilityMainNodeAnnotationsEnabled);
+#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Added 11/2026.
   if (profile_prefs->HasPrefPath(prefs::kProfileAvatarIndex)) {
@@ -3567,7 +3568,6 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
           !profile_prefs->GetBoolean(prefs::kProfileUsingGAIAAvatar));
     }
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Added 11/2026.
   profile_prefs->ClearPref(kDefaultSupervisedUserFilteringBehavior);

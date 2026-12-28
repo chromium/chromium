@@ -3258,7 +3258,6 @@ TEST_F(ProfileManagerMultiProfileTest, ProfileCountRecordedAtProfileInit) {
               BucketsAre(Bucket(1, 1), Bucket(2, 2)));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ProfileManagerTest, ProfileAvatarRecordedAtProfileInit) {
   using base::Bucket;
   using base::BucketsAre;
@@ -3285,9 +3284,10 @@ TEST_F(ProfileManagerTest, ProfileAvatarRecordedAtProfileInit) {
   EXPECT_THAT(histogram_tester.GetAllSamples(kHistogramName),
               BucketsAre(Bucket(ProfileMetrics::AVATAR_PLACEHOLDER, 1)));
 
-#if !BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   // 3. Regular profile initialized with a custom avatar index
-  // (AVATAR_ORIGAMI_CAT). Only the placeholder avatar is available on ChromeOS.
+  // (AVATAR_ORIGAMI_CAT). Only the placeholder avatar is available on Android
+  // and ChromeOS.
   base::FilePath path_2 = dest_path.Append(FILE_PATH_LITERAL("Profile 2"));
   ProfileAttributesInitParams params_2;
   params_2.profile_path = path_2;
@@ -3299,7 +3299,7 @@ TEST_F(ProfileManagerTest, ProfileAvatarRecordedAtProfileInit) {
   EXPECT_THAT(histogram_tester.GetAllSamples(kHistogramName),
               BucketsAre(Bucket(ProfileMetrics::AVATAR_ORIGAMI_CAT, 1),
                          Bucket(ProfileMetrics::AVATAR_PLACEHOLDER, 1)));
-#endif  // !BUILDFLAG(IS_CHROMEOS)
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
   // 4. Regular profile using GAIA avatar (AVATAR_GAIA).
   base::FilePath path_3 = dest_path.Append(FILE_PATH_LITERAL("Profile 3"));
@@ -3316,13 +3316,12 @@ TEST_F(ProfileManagerTest, ProfileAvatarRecordedAtProfileInit) {
   profile_manager->GetProfile(path_3);
   EXPECT_THAT(histogram_tester.GetAllSamples(kHistogramName),
               BucketsAre(
-#if !BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
                   Bucket(ProfileMetrics::AVATAR_ORIGAMI_CAT, 1),
-#endif  // !BUILDFLAG(IS_CHROMEOS)
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
                   Bucket(ProfileMetrics::AVATAR_PLACEHOLDER, 1),
                   Bucket(ProfileMetrics::AVATAR_GAIA, 1)));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class ProfileManagerDeferredAsyncLoadingTest : public ProfileManagerTestBase {
  public:

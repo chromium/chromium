@@ -122,7 +122,7 @@ class ProfileMetrics {
   // This enum is used for histograms. Do not change existing values. Append new
   // values at the end.
   enum ProfileAvatar {
-    AVATAR_GENERIC = 0,  // The names for avatar icons (Android only).
+    // DEPRECATED: AVATAR_GENERIC = 0,
     // DEPRECATED: AVATAR_GENERIC_AQUA = 1,
     // DEPRECATED: AVATAR_GENERIC_BLUE = 2,
     // DEPRECATED: AVATAR_GENERIC_GREEN = 3,

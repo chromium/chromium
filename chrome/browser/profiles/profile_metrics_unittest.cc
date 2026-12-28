@@ -17,16 +17,13 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_init_params.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "content/public/test/browser_task_environment.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/profiles/profile_avatar_icon_util.h"
-#endif
 
 namespace {
 
@@ -390,16 +387,10 @@ TEST(ProfileMetrics, ThresholdTest) {
 TEST(ProfileMetricsTest, LogProfileAvatar) {
   base::HistogramTester histogram_tester;
 
-#if BUILDFLAG(IS_ANDROID)
-  ProfileMetrics::LogProfileAvatarOnLoad(/*icon_index=*/0);
-  histogram_tester.ExpectUniqueSample("Profile.AvatarOnLoad",
-                                      ProfileMetrics::AVATAR_GENERIC, 1);
-#else
   ProfileMetrics::LogProfileAvatarOnLoad(
       /*icon_index=*/profiles::GetPlaceholderAvatarIndex());
   histogram_tester.ExpectUniqueSample("Profile.AvatarOnLoad",
                                       ProfileMetrics::AVATAR_PLACEHOLDER, 1);
-#endif
 
   ProfileMetrics::LogProfileAvatarOnLoad(/*icon_index=*/SIZE_MAX);
   histogram_tester.ExpectBucketCount("Profile.AvatarOnLoad",

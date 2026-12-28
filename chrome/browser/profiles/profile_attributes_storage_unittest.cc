@@ -467,9 +467,7 @@ TEST_F(ProfileAttributesStorageTest, AddProfiles) {
     std::u16string expected_profile_name =
         ConcatenateGaiaAndProfileNames(gaia_name, profile_name);
     EXPECT_EQ(expected_profile_name, entry->GetName());
-#if !BUILDFLAG(IS_ANDROID)
     EXPECT_EQ(GetTestAvatarIconIndex(i), entry->GetAvatarIconIndex());
-#endif
     EXPECT_EQ(true, entry->GetBackgroundStatus());
     EXPECT_EQ(gaia_name, entry->GetGAIAName());
   }
@@ -2383,28 +2381,35 @@ TEST_F(ProfileAttributesStorageTest,
 }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
-#if !BUILDFLAG(IS_ANDROID)
+struct LegacyAvatarMigrationTestParam {
+  const char* test_name;
+  const char* legacy_url;
+  bool initial_using_default;
+};
+
+class ProfileAttributesStorageLegacyAvatarMigrationTest
+    : public ProfileAttributesStorageTest,
+      public testing::WithParamInterface<LegacyAvatarMigrationTestParam> {};
+
 // Checks that profiles still using one of the removed legacy avatar icons are
-// migrated to the placeholder avatar when the storage is initialized. Legacy
-// avatar icons never existed on Android (where the placeholder index is 0).
-TEST_F(ProfileAttributesStorageTest, MigrateLegacyAvatarIconToPlaceholder) {
-  const std::string kLegacyAvatarIconUrl =
-      "chrome://theme/IDR_PROFILE_AVATAR_5";
+// migrated to the placeholder avatar when the storage is initialized.
+TEST_P(ProfileAttributesStorageLegacyAvatarMigrationTest,
+       MigrateLegacyAvatarIconToPlaceholder) {
+  const LegacyAvatarMigrationTestParam& param = GetParam();
   const size_t kPlaceholderIndex = profiles::GetPlaceholderAvatarIndex();
 
   base::FilePath profile_path = AddTestingProfile();
   DisableObserver();  // The rest of this test doesn't test observers.
   const std::string key = storage()->StorageKeyFromProfilePath(profile_path);
 
-  // Mimic a profile using a legacy avatar icon, explicitly chosen by the user.
   PrefService* local_state = g_browser_process->local_state();
   {
     ScopedDictPrefUpdate update(local_state, prefs::kProfileAttributes);
     base::DictValue* profile_dict = update->FindDict(key);
     ASSERT_TRUE(profile_dict);
-    profile_dict->Set(ProfileAttributesEntry::kAvatarIconKey,
-                      kLegacyAvatarIconUrl);
-    profile_dict->Set(ProfileAttributesEntry::kIsUsingDefaultAvatarKey, false);
+    profile_dict->Set(ProfileAttributesEntry::kAvatarIconKey, param.legacy_url);
+    profile_dict->Set(ProfileAttributesEntry::kIsUsingDefaultAvatarKey,
+                      param.initial_using_default);
   }
 
   ResetProfileAttributesStorage();
@@ -2419,16 +2424,31 @@ TEST_F(ProfileAttributesStorageTest, MigrateLegacyAvatarIconToPlaceholder) {
   const base::DictValue* profile_dict =
       local_state->GetDict(prefs::kProfileAttributes).FindDict(key);
   ASSERT_TRUE(profile_dict);
-  const std::string* avatar_icon_url =
-      profile_dict->FindString(ProfileAttributesEntry::kAvatarIconKey);
-  ASSERT_TRUE(avatar_icon_url);
+  const std::optional<std::string_view> avatar_icon_url =
+      profile_dict->FindStr(ProfileAttributesEntry::kAvatarIconKey);
+  ASSERT_TRUE(avatar_icon_url.has_value());
   EXPECT_EQ(profiles::GetDefaultAvatarIconUrl(kPlaceholderIndex),
             *avatar_icon_url);
   EXPECT_THAT(
       profile_dict->FindBool(ProfileAttributesEntry::kIsUsingDefaultAvatarKey),
       testing::Optional(true));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ProfileAttributesStorageLegacyAvatarMigrationTest,
+    testing::Values(
+        // Index 0 was the placeholder on Android prior to unifying to 26.
+        LegacyAvatarMigrationTestParam{"AndroidPlaceholderIndex0",
+                                       "chrome://theme/IDR_PROFILE_AVATAR_0",
+                                       true},
+        // Legacy non-placeholder desktop avatar explicitly chosen by the user.
+        LegacyAvatarMigrationTestParam{"LegacyDesktopAvatar5",
+                                       "chrome://theme/IDR_PROFILE_AVATAR_5",
+                                       false}),
+    [](const testing::TestParamInfo<LegacyAvatarMigrationTestParam>& info) {
+      return info.param.test_name;
+    });
 
 // Checks that an unknown avatar icon URL (e.g. written by a newer version of
 // Chrome with more avatars) is left untouched in storage, and resolves to the

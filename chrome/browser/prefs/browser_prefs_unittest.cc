@@ -15,15 +15,12 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.h"
 #include "chrome/browser/profiles/pref_service_builder_utils.h"
+#include "chrome/browser/profiles/profile_avatar_icon_util.h"
+#include "chrome/common/pref_names.h"
 #include "components/sync/base/pref_names.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/profiles/profile_avatar_icon_util.h"
-#include "chrome/common/pref_names.h"
-#endif
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include <utility>
@@ -158,7 +155,8 @@ TEST_F(BrowserPrefsTest, DeletesObsoleteLoginDataFilesWithoutBlocking) {
     EXPECT_FALSE(base::PathExists(file)) << file;
   }
 }
-#else
+#endif  // BUILDFLAG(IS_ANDROID)
+
 TEST_F(BrowserPrefsTest, MigrateLegacyProfileAvatarPrefs) {
   base::ScopedTempDir profile_dir;
   ASSERT_TRUE(profile_dir.CreateUniqueTempDir());
@@ -184,7 +182,8 @@ TEST_F(BrowserPrefsTest, MigrateLegacyProfileAvatarPrefs) {
   EXPECT_FALSE(prefs_.GetBoolean(prefs::kProfileUsingDefaultAvatar));
   EXPECT_TRUE(prefs_.GetBoolean(prefs::kProfileUsingGAIAAvatar));
 
-  // Valid avatar (modern on desktop, placeholder on ChromeOS) is not modified.
+  // Valid avatar (modern on desktop, placeholder on Android and ChromeOS) is
+  // not modified.
   const int valid_index =
       static_cast<int>(profiles::GetModernAvatarIconStartIndex());
   prefs_.SetInteger(prefs::kProfileAvatarIndex, valid_index);
@@ -209,7 +208,6 @@ TEST_F(BrowserPrefsTest, MigrateLegacyProfileAvatarPrefs) {
   EXPECT_FALSE(prefs_.HasPrefPath(prefs::kProfileAvatarIndex));
   EXPECT_FALSE(prefs_.HasPrefPath(prefs::kProfileUsingDefaultAvatar));
 }
-#endif  // BUILDFLAG(IS_ANDROID)
 
 TEST_F(BrowserPrefsTest, ClearObsoleteContextualSearchCueUcbPrefs) {
   base::ScopedTempDir profile_dir;

@@ -245,7 +245,7 @@ chromium-metrics-reviews@google.com.
 <!-- LINT.ThenChange(//chrome/browser/profiles/profile_metrics.h:ProfileAddNewUser) -->
 
 <enum name="ProfileAvatar">
-  <int value="0" label="Generic"/>
+  <int value="0" label="(Deprecated) Generic"/>
   <int value="1" label="(Deprecated) Generic Aqua"/>
   <int value="2" label="(Deprecated) Generic Blue"/>
   <int value="3" label="(Deprecated) Generic Green"/>

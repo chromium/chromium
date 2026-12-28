@@ -623,26 +623,21 @@ constexpr base::FilePath::CharType kHighResAvatarFolderName[] =
     FILE_PATH_LITERAL("Avatars");
 
 // One past the largest valid default avatar index.
-#if BUILDFLAG(IS_ANDROID)
-constexpr size_t kDefaultAvatarIconsCount = 1;
-#elif BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
 constexpr size_t kDefaultAvatarIconsCount = 27;
 #else
 constexpr size_t kDefaultAvatarIconsCount = 56;
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
 // The avatar used as a placeholder.
 //
 // Indices below the placeholder index used to refer to the legacy avatar icons,
-// which have been removed. They are no longer valid default avatar indices, and
-// profiles still using them fall back to the placeholder avatar. The indices
-// are kept reserved so that the indices of the remaining avatars, which are
-// persisted on disk and recorded in metrics, remain stable.
+// which have been removed (and index 0 was historically used on Android). They
+// are no longer valid default avatar indices, and profiles still using them
+// fall back to the placeholder avatar. The indices are kept reserved so that
+// the indices of the remaining avatars, which are persisted on disk and
+// recorded in metrics, remain stable.
 constexpr size_t kPlaceholderAvatarIndex = 26;
-#else
-constexpr size_t kPlaceholderAvatarIndex = 0;
-#endif
 
 // The size of the function-static `kDefaultAvatarIconResourceInfo` array in
 // `GetDefaultAvatarIconResourceInfo()`.
@@ -959,9 +954,7 @@ base::FilePath GetPathOfHighResAvatarAtIndex(size_t index) {
 }
 
 std::string GetDefaultAvatarIconUrl(size_t index) {
-#if !BUILDFLAG(IS_ANDROID)
   CHECK(IsDefaultAvatarIconIndex(index));
-#endif
   return base::StringPrintf("%s%" PRIuS, kDefaultUrlPrefix, index);
 }
 

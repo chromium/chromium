@@ -67,11 +67,6 @@ profile_metrics::Counts CountProfileInformation(
 void LogProfileAvatar(size_t icon_index, std::string_view histogram_name) {
   ProfileMetrics::ProfileAvatar icon_name = ProfileMetrics::AVATAR_UNKNOWN;
   switch (icon_index) {
-#if BUILDFLAG(IS_ANDROID)
-    case 0:
-      icon_name = ProfileMetrics::AVATAR_GENERIC;
-      break;
-#endif
     case 26:
       icon_name = ProfileMetrics::AVATAR_PLACEHOLDER;
       break;
