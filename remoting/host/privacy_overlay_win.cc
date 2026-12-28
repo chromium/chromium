@@ -21,6 +21,7 @@
 #include "base/check_op.h"
 #include "base/containers/flat_map.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
 #include "base/location.h"
 #include "base/logging.h"
@@ -51,6 +52,7 @@ std::optional<ButtonDialogWidthOverrideForTesting>
     g_max_button_dialog_width_override_for_testing;
 std::optional<std::wstring_view> g_button_text_override_for_testing;
 bool g_fail_backdrop_updates_for_testing = false;
+base::RepeatingClosure* g_before_button_move_callback_for_testing = nullptr;
 
 // Minimum width and extra slack passed to `MeasureControlWrappedText()` when
 // measuring a single unconstrained reference line, staying well within 32-bit
@@ -205,11 +207,32 @@ class PrivacyOverlayWin : public DisconnectWindowBase {
   // all active physical displays.
   bool UpdateBackdrops();
 
+  // Handles `WM_DISPLAYCHANGE` and `WM_DPICHANGED` (`explicit_dpi` is the new
+  // DPI for `WM_DPICHANGED`, or 0) by updating the backdrops and button
+  // geometry, coalescing notifications that Windows dispatches synchronously
+  // from inside that update. Ends the overlay and disconnects the session if
+  // the backdrops cannot be updated.
+  void OnDisplayChanged(UINT explicit_dpi);
+
+  // Runs one backdrop and button geometry update pass for `OnDisplayChanged()`.
+  // Returns false if the backdrops could not be updated.
+  bool UpdateDisplayLayout(UINT explicit_dpi);
+
+  // Returns true if a display notification recorded during a layout update
+  // needs another layout pass, and clears the recorded state. If non-null,
+  // `explicit_dpi` receives the DPI to use for that pass (0 to query it).
+  bool TakePendingDisplayChange(UINT* explicit_dpi);
+
   // Positions and DPI-scales the Disconnect button window on the monitor
   // containing `screen_point`. If `explicit_dpi` is non-zero and `screen_point`
   // is on `hwnd_`'s current monitor, `explicit_dpi` overrides the queried
-  // monitor DPI.
+  // monitor DPI. Display notifications that moving `hwnd_` dispatches
+  // synchronously are recorded; outside `OnDisplayChanged()`, one that needs a
+  // new layout pass is posted as `WM_DISPLAYCHANGE`.
   void PositionDisconnectButton(POINT screen_point, UINT explicit_dpi = 0);
+
+  // Implements `PositionDisconnectButton()` without the re-entrancy handling.
+  void PositionDisconnectButtonInternal(POINT screen_point, UINT explicit_dpi);
 
   // Shows and enables click-targeting on the Disconnect button window in
   // response to local physical pointer, touch, or keyboard activity.
@@ -248,6 +271,15 @@ class PrivacyOverlayWin : public DisconnectWindowBase {
   // Re-entrancy guard preventing `EndOverlay()` from running twice when
   // `DestroyWindow()` synchronously dispatches `WM_DESTROY`.
   bool is_ending_ = false;
+
+  // True while `OnDisplayChanged()` or `PositionDisconnectButton()` runs.
+  // `SetWindowPos()` calls inside them can synchronously dispatch nested
+  // `WM_DPICHANGED` (for example, when `PositionDisconnectButton()` moves
+  // `hwnd_` onto a monitor with a different DPI) or `WM_DISPLAYCHANGE`; those
+  // are recorded below instead of re-entering the update.
+  bool is_updating_display_layout_ = false;
+  bool has_pending_display_change_ = false;
+  UINT pending_dpi_change_ = 0;
 
   // True when `hwnd_` is in its hidden, click-through idle state.
   bool is_button_hidden_ = false;
@@ -347,7 +379,11 @@ void PrivacyOverlayWin::Start(
 
   DisconnectWindowBase::Start(client_session_control);
 
+  base::WeakPtr<PrivacyOverlayWin> weak_this = weak_factory_.GetWeakPtr();
   if (!BeginOverlay()) {
+    if (!weak_this || is_ending_) {
+      return;
+    }
     EndOverlay();
     DisconnectSession(protocol::ErrorCode::HOST_CONFIGURATION_ERROR,
                       "Failed to initialize Privacy Overlay.");
@@ -487,8 +523,9 @@ BOOL PrivacyOverlayWin::OnDialogMessage(HWND hwnd,
         active_button_hard_max_width_ = 0;
         active_button_max_height_ = 0;
         POINT pt = {mouse_position_.x(), mouse_position_.y()};
+        base::WeakPtr<PrivacyOverlayWin> weak_this = weak_factory_.GetWeakPtr();
         PositionDisconnectButton(pt);
-        if (!is_button_hidden_) {
+        if (weak_this && !is_ending_ && hwnd_ && !is_button_hidden_) {
           SetWindowPos(hwnd_, HWND_TOPMOST, 0, 0, 0, 0,
                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
@@ -500,21 +537,22 @@ BOOL PrivacyOverlayWin::OnDialogMessage(HWND hwnd,
     // dimensions, monitor topology, or per-monitor DPI change.
     case WM_DISPLAYCHANGE:
     case WM_DPICHANGED: {
-      ResetRepositionAttempts();
-      UINT explicit_dpi =
-          (message == WM_DPICHANGED) ? static_cast<UINT>(LOWORD(wparam)) : 0;
-      if (g_fail_backdrop_updates_for_testing || !UpdateBackdrops()) {
-        EndOverlay();
-        DisconnectSession(protocol::ErrorCode::HOST_CONFIGURATION_ERROR,
-                          "Failed to update Privacy Overlay backdrops.");
+      if (is_ending_) {
         return TRUE;
       }
-      POINT pt = {mouse_position_.x(), mouse_position_.y()};
-      PositionDisconnectButton(pt, explicit_dpi);
-      if (!is_button_hidden_) {
-        SetWindowPos(hwnd_, HWND_TOPMOST, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+      UINT explicit_dpi =
+          (message == WM_DPICHANGED) ? static_cast<UINT>(LOWORD(wparam)) : 0;
+      if (is_updating_display_layout_) {
+        // Dispatched synchronously from inside a layout update; recorded here
+        // and handled when that update finishes.
+        if (message == WM_DPICHANGED) {
+          pending_dpi_change_ = explicit_dpi;
+        } else {
+          has_pending_display_change_ = true;
+        }
+        return TRUE;
       }
+      OnDisplayChanged(explicit_dpi);
       return TRUE;
     }
 
@@ -765,7 +803,15 @@ bool PrivacyOverlayWin::BeginOverlay() {
       1, MulDiv(button_height_px, USER_DEFAULT_SCREEN_DPI, template_dpi));
   cached_text_scale_ = GetSystemTextScaleFactor();
 
-  if (!UpdateBackdrops()) {
+  base::WeakPtr<PrivacyOverlayWin> weak_this = weak_factory_.GetWeakPtr();
+  is_updating_display_layout_ = true;
+  bool backdrops_ready = UpdateBackdrops();
+  if (!weak_this) {
+    return false;
+  }
+  if (!backdrops_ready || is_ending_ || !hwnd_) {
+    is_updating_display_layout_ = false;
+    TakePendingDisplayChange(nullptr);
     return false;
   }
 
@@ -776,7 +822,19 @@ bool PrivacyOverlayWin::BeginOverlay() {
   }
 
   PositionDisconnectButton(cursor_pos);
+  if (!weak_this) {
+    return false;
+  }
+  is_updating_display_layout_ = false;
+  if (is_ending_ || !hwnd_) {
+    TakePendingDisplayChange(nullptr);
+    return false;
+  }
+  bool needs_display_pass = TakePendingDisplayChange(nullptr);
   DeactivateDisconnectButton();
+  if (needs_display_pass && weak_this && !is_ending_ && hwnd_) {
+    PostMessage(hwnd_, WM_DISPLAYCHANGE, 0, 0);
+  }
   return true;
 }
 
@@ -787,6 +845,8 @@ void PrivacyOverlayWin::EndOverlay() {
     return;
   }
   is_ending_ = true;
+  has_pending_display_change_ = false;
+  pending_dpi_change_ = 0;
 
   auto_hide_timer_.Stop();
   local_input_monitor_.reset();
@@ -872,6 +932,7 @@ void PrivacyOverlayWin::UpdateButtonLayoutForDpi(UINT dpi,
     return;
   }
 
+  base::WeakPtr<PrivacyOverlayWin> weak_this = weak_factory_.GetWeakPtr();
   active_button_dpi_ = dpi;
   active_button_max_width_ = max_dialog_width;
   active_button_hard_max_width_ = hard_max_dialog_width;
@@ -898,6 +959,9 @@ void PrivacyOverlayWin::UpdateButtonLayoutForDpi(UINT dpi,
   if (new_button_font.is_valid()) {
     SendMessage(hwnd_button, WM_SETFONT,
                 reinterpret_cast<WPARAM>(new_button_font.get()), TRUE);
+    if (!weak_this || is_ending_ || !hwnd_) {
+      return;
+    }
     button_font_ = std::move(new_button_font);
   }
 
@@ -983,8 +1047,14 @@ void PrivacyOverlayWin::UpdateButtonLayoutForDpi(UINT dpi,
 
   SetWindowPos(hwnd_button, nullptr, margin, margin, button_width,
                button_height, SWP_NOZORDER | SWP_NOACTIVATE);
+  if (!weak_this || is_ending_ || !hwnd_) {
+    return;
+  }
   SetWindowPos(hwnd_, HWND_TOPMOST, 0, 0, dialog_width, dialog_height,
                SWP_NOMOVE | SWP_NOACTIVATE);
+  if (!weak_this || is_ending_ || !hwnd_) {
+    return;
+  }
 
   // `CreateRoundRectRgn` excludes the bottom and right edges from the region,
   // so add 1 pixel to width and height to keep the rounded corners symmetric.
@@ -1085,6 +1155,10 @@ void PrivacyOverlayWin::PaintButtonDialog(HWND hwnd, HDC hdc) {
 
 bool PrivacyOverlayWin::UpdateBackdrops() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_ending_) {
+    return false;
+  }
+  base::WeakPtr<PrivacyOverlayWin> weak_this = weak_factory_.GetWeakPtr();
 
   // Invalidate the cached active button monitor so `PositionDisconnectButton()`
   // recomputes the button coordinates for updated monitor geometry or DPI.
@@ -1103,6 +1177,9 @@ bool PrivacyOverlayWin::UpdateBackdrops() {
     if (surplus && IsWindow(surplus)) {
       SetWindowLongPtr(surplus, GWLP_USERDATA, 0);
       DestroyWindow(surplus);
+      if (!weak_this || is_ending_) {
+        return false;
+      }
     }
   }
 
@@ -1131,6 +1208,9 @@ bool PrivacyOverlayWin::UpdateBackdrops() {
       SetWindowTextW(backdrop_hwnd, backdrop_title.c_str());
       SetWindowPos(backdrop_hwnd, HWND_TOPMOST, rect.left, rect.top, width,
                    height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+      if (!weak_this || is_ending_) {
+        return false;
+      }
       InvalidateRect(backdrop_hwnd, nullptr, FALSE);
     } else {
       backdrop_hwnd = CreateWindowExW(ex_style, kPrivacyOverlayClassName,
@@ -1156,15 +1236,28 @@ bool PrivacyOverlayWin::UpdateBackdrops() {
         DestroyWindow(backdrop_hwnd);
         return false;
       }
-      ShowWindow(backdrop_hwnd, SW_SHOWNOACTIVATE);
-      UpdateWindow(backdrop_hwnd);
-      NotifyWinEvent(EVENT_OBJECT_SHOW, backdrop_hwnd, OBJID_WINDOW,
-                     CHILDID_SELF);
 
+      // Track `backdrop_hwnd` before showing it so `EndOverlay()` clears its
+      // `GWLP_USERDATA` and destroys it if `ShowWindow()` or `UpdateWindow()`
+      // synchronously tears down the overlay.
       if (i < backdrop_hwnds_.size()) {
         backdrop_hwnds_[i] = backdrop_hwnd;
       } else {
         backdrop_hwnds_.push_back(backdrop_hwnd);
+      }
+
+      ShowWindow(backdrop_hwnd, SW_SHOWNOACTIVATE);
+      if (!weak_this || is_ending_) {
+        return false;
+      }
+      UpdateWindow(backdrop_hwnd);
+      if (!weak_this || is_ending_) {
+        return false;
+      }
+      NotifyWinEvent(EVENT_OBJECT_SHOW, backdrop_hwnd, OBJID_WINDOW,
+                     CHILDID_SELF);
+      if (!weak_this || is_ending_) {
+        return false;
       }
     }
   }
@@ -1180,8 +1273,120 @@ bool PrivacyOverlayWin::UpdateBackdrops() {
   return true;
 }
 
+void PrivacyOverlayWin::OnDisplayChanged(UINT explicit_dpi) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(!is_updating_display_layout_);
+  if (is_ending_ || !hwnd_) {
+    return;
+  }
+
+  base::WeakPtr<PrivacyOverlayWin> weak_this = weak_factory_.GetWeakPtr();
+  is_updating_display_layout_ = true;
+  bool succeeded = UpdateDisplayLayout(explicit_dpi);
+  if (!weak_this) {
+    return;
+  }
+
+  // Re-run once for a nested topology change, or for a nested DPI change that
+  // the pass above did not already apply to `hwnd_`. A nested `WM_DPICHANGED`
+  // sent because `PositionDisconnectButton()` moved `hwnd_` onto the monitor it
+  // was just laid out for carries `active_button_dpi_` and needs no second
+  // pass.
+  UINT pending_dpi = 0;
+  if (succeeded && !is_ending_ && hwnd_ &&
+      TakePendingDisplayChange(&pending_dpi)) {
+    succeeded = UpdateDisplayLayout(pending_dpi);
+    if (!weak_this) {
+      return;
+    }
+  }
+
+  // Bound the work: a DPI change nested in the second pass is dropped, while a
+  // topology change is posted and handled as a new top-level message.
+  bool has_nested_topology_change = has_pending_display_change_;
+  TakePendingDisplayChange(nullptr);
+  is_updating_display_layout_ = false;
+
+  if (!succeeded) {
+    if (!is_ending_) {
+      EndOverlay();
+      DisconnectSession(protocol::ErrorCode::HOST_CONFIGURATION_ERROR,
+                        "Failed to update Privacy Overlay backdrops.");
+    }
+    return;
+  }
+  if (has_nested_topology_change && !is_ending_ && hwnd_) {
+    PostMessage(hwnd_, WM_DISPLAYCHANGE, 0, 0);
+  }
+}
+
+bool PrivacyOverlayWin::UpdateDisplayLayout(UINT explicit_dpi) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(is_updating_display_layout_);
+  base::WeakPtr<PrivacyOverlayWin> weak_this = weak_factory_.GetWeakPtr();
+  ResetRepositionAttempts();
+  if (g_fail_backdrop_updates_for_testing || !UpdateBackdrops()) {
+    return false;
+  }
+  if (!weak_this || is_ending_ || !hwnd_) {
+    return true;
+  }
+
+  POINT pt = {mouse_position_.x(), mouse_position_.y()};
+  PositionDisconnectButton(pt, explicit_dpi);
+  if (!weak_this) {
+    return false;
+  }
+  if (!is_ending_ && hwnd_ && !is_button_hidden_) {
+    SetWindowPos(hwnd_, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+  }
+  return true;
+}
+
+bool PrivacyOverlayWin::TakePendingDisplayChange(UINT* explicit_dpi) {
+  bool needs_pass =
+      has_pending_display_change_ ||
+      (pending_dpi_change_ != 0 && pending_dpi_change_ != active_button_dpi_);
+  if (explicit_dpi) {
+    // A topology change invalidates any DPI reported before it, so query the
+    // monitor DPI afresh.
+    *explicit_dpi = has_pending_display_change_ ? 0 : pending_dpi_change_;
+  }
+  has_pending_display_change_ = false;
+  pending_dpi_change_ = 0;
+  return needs_pass;
+}
+
 void PrivacyOverlayWin::PositionDisconnectButton(POINT screen_point,
                                                  UINT explicit_dpi) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_updating_display_layout_) {
+    // The enclosing layout update handles nested notifications.
+    PositionDisconnectButtonInternal(screen_point, explicit_dpi);
+    return;
+  }
+
+  base::WeakPtr<PrivacyOverlayWin> weak_this = weak_factory_.GetWeakPtr();
+  is_updating_display_layout_ = true;
+  PositionDisconnectButtonInternal(screen_point, explicit_dpi);
+  if (!weak_this) {
+    return;
+  }
+  is_updating_display_layout_ = false;
+
+  // Moving `hwnd_` can synchronously dispatch `WM_DPICHANGED`, which was
+  // recorded above. Do not update the backdrops (which can end the overlay)
+  // from inside callers such as `ActivateDisconnectButton()`; post a display
+  // change to be handled as a top-level message instead, unless the nested
+  // notification only reported the DPI the button was just laid out for.
+  if (TakePendingDisplayChange(nullptr) && !is_ending_ && hwnd_) {
+    PostMessage(hwnd_, WM_DISPLAYCHANGE, 0, 0);
+  }
+}
+
+void PrivacyOverlayWin::PositionDisconnectButtonInternal(POINT screen_point,
+                                                         UINT explicit_dpi) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!hwnd_) {
     return;
@@ -1229,11 +1434,13 @@ void PrivacyOverlayWin::PositionDisconnectButton(POINT screen_point,
     }
   }
 
+  base::WeakPtr<PrivacyOverlayWin> weak_this = weak_factory_.GetWeakPtr();
   UpdateButtonLayoutForDpi(dpi, max_dialog_width, hard_max_dialog_width,
                            max_dialog_height);
 
   RECT window_rect;
-  if (!GetWindowRect(hwnd_, &window_rect)) {
+  if (!weak_this || is_ending_ || !hwnd_ ||
+      !GetWindowRect(hwnd_, &window_rect)) {
     return;
   }
 
@@ -1264,6 +1471,12 @@ void PrivacyOverlayWin::PositionDisconnectButton(POINT screen_point,
   top = std::min(top, max_top);
 
   SetExpectedPosition(left, top);
+  if (g_before_button_move_callback_for_testing) {
+    g_before_button_move_callback_for_testing->Run();
+    if (!weak_this || is_ending_ || !hwnd_) {
+      return;
+    }
+  }
   SetWindowPos(hwnd_, HWND_TOPMOST, left, top, 0, 0,
                SWP_NOSIZE | SWP_NOACTIVATE);
 }
@@ -1278,7 +1491,11 @@ void PrivacyOverlayWin::ActivateDisconnectButton(POINT screen_point) {
 
   if (is_button_hidden_ || !active_button_monitor_ ||
       !PtInRect(&active_button_monitor_rect_, screen_point)) {
+    base::WeakPtr<PrivacyOverlayWin> weak_this = weak_factory_.GetWeakPtr();
     PositionDisconnectButton(screen_point);
+    if (!weak_this || is_ending_ || !hwnd_) {
+      return;
+    }
   }
 
   if (is_button_hidden_) {
@@ -1602,6 +1819,13 @@ ScopedOverrideDisconnectButtonTextForTesting(std::wstring_view button_text) {
 
 base::AutoReset<bool> ScopedFailBackdropUpdatesForTesting() {
   return base::AutoReset<bool>(&g_fail_backdrop_updates_for_testing, true);
+}
+
+base::AutoReset<base::RepeatingClosure*>
+ScopedBeforeButtonMoveCallbackForTesting(base::RepeatingClosure* callback) {
+  CHECK(callback);
+  return base::AutoReset<base::RepeatingClosure*>(
+      &g_before_button_move_callback_for_testing, callback);
 }
 
 // static

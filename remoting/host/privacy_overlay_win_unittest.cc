@@ -23,6 +23,7 @@
 #include "base/i18n/rtl.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/string_util.h"
+#include "base/test/bind.h"
 #include "base/test/icu_test_util.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
@@ -97,7 +98,7 @@ class FakeClientSessionControl : public MockClientSessionControl {
  public:
   explicit FakeClientSessionControl(std::string client_jid)
       : client_jid_(std::move(client_jid)) {
-    EXPECT_CALL(*this, client_jid()).WillRepeatedly(ReturnRef(client_jid_));
+    ON_CALL(*this, client_jid()).WillByDefault(ReturnRef(client_jid_));
   }
 
   FakeClientSessionControl(const FakeClientSessionControl&) = delete;
@@ -1170,6 +1171,355 @@ TEST_F(PrivacyOverlayWinTest,
   const int halved_height = halved_rect.bottom - halved_rect.top;
   // Allow for per-value rounding of the margin and height.
   EXPECT_NEAR(halved_height * 2, actual_height, 6);
+}
+
+TEST_F(PrivacyOverlayWinTest,
+       CoalescesDisplayNotificationsNestedInsideDisplayUpdate) {
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  HWND button_hwnd = windows.button_hwnd;
+  HWND disconnect_btn_hwnd = GetDlgItem(button_hwnd, IDC_DISCONNECT);
+  ASSERT_NE(disconnect_btn_hwnd, nullptr);
+
+  // Lay the button out at 96 DPI before installing the move callback.
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
+
+  struct NestedMessage {
+    UINT message;
+    WPARAM wparam;
+  };
+  // Each display pass moves the button exactly once.
+  int passes = 0;
+  std::optional<NestedMessage> nested_message;
+  base::RepeatingClosure before_move = base::BindLambdaForTesting([&]() {
+    ++passes;
+    if (std::optional<NestedMessage> nested =
+            std::exchange(nested_message, std::nullopt)) {
+      // Simulates Windows synchronously dispatching a display notification
+      // from inside the update, e.g. `WM_DPICHANGED` when `SetWindowPos()`
+      // moves `hwnd_` onto a monitor with a different DPI.
+      SendMessage(button_hwnd, nested->message, nested->wparam, 0);
+    }
+  });
+  base::AutoReset<base::RepeatingClosure*> move_callback =
+      ScopedBeforeButtonMoveCallbackForTesting(&before_move);
+
+  EXPECT_CALL(client_session_control_, DisconnectSession(_, _, _)).Times(0);
+
+  // A nested `WM_DPICHANGED` for the DPI the outer pass already applies needs
+  // no second pass.
+  nested_message = NestedMessage{WM_DPICHANGED, MAKEWPARAM(96, 96)};
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
+  EXPECT_EQ(passes, 1);
+
+  // A nested `WM_DISPLAYCHANGE` (topology change) runs exactly one more pass.
+  passes = 0;
+  nested_message = NestedMessage{WM_DISPLAYCHANGE, 32};
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
+  EXPECT_EQ(passes, 2);
+
+  // A nested `WM_DPICHANGED` for a different DPI runs exactly one more pass,
+  // which applies that DPI.
+  passes = 0;
+  nested_message = NestedMessage{WM_DPICHANGED, MAKEWPARAM(192, 192)};
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
+  EXPECT_EQ(passes, 2);
+
+  HFONT font = reinterpret_cast<HFONT>(
+      SendMessage(disconnect_btn_hwnd, WM_GETFONT, 0, 0));
+  ASSERT_NE(font, nullptr);
+  LOGFONTW lf = {};
+  ASSERT_GT(GetObjectW(font, sizeof(lf), &lf), 0);
+  EXPECT_EQ(lf.lfHeight,
+            -ScaleForDpiAndTextScale(kBaseButtonFontSize, 192, 1.0));
+
+  testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+  EXPECT_TRUE(IsWindow(button_hwnd));
+}
+
+TEST_F(PrivacyOverlayWinTest,
+       BoundsDisplayNotificationsNestedInsideSecondDisplayPass) {
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  HWND button_hwnd = windows.button_hwnd;
+
+  auto take_posted_display_change = [button_hwnd]() -> std::optional<MSG> {
+    MSG msg = {};
+    if (PeekMessage(&msg, button_hwnd, WM_DISPLAYCHANGE, WM_DISPLAYCHANGE,
+                    PM_REMOVE)) {
+      return msg;
+    }
+    return std::nullopt;
+  };
+  while (take_posted_display_change()) {
+  }
+
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
+
+  struct NestedMessage {
+    UINT message;
+    WPARAM wparam;
+  };
+  int passes = 0;
+  std::optional<NestedMessage> pass1_nested;
+  std::optional<NestedMessage> pass2_nested;
+  base::RepeatingClosure before_move = base::BindLambdaForTesting([&]() {
+    ++passes;
+    if (passes == 1) {
+      if (std::optional<NestedMessage> nested =
+              std::exchange(pass1_nested, std::nullopt)) {
+        SendMessage(button_hwnd, nested->message, nested->wparam, 0);
+      }
+    } else if (passes == 2) {
+      if (std::optional<NestedMessage> nested =
+              std::exchange(pass2_nested, std::nullopt)) {
+        SendMessage(button_hwnd, nested->message, nested->wparam, 0);
+      }
+    }
+  });
+  base::AutoReset<base::RepeatingClosure*> move_callback =
+      ScopedBeforeButtonMoveCallbackForTesting(&before_move);
+
+  EXPECT_CALL(client_session_control_, DisconnectSession(_, _, _)).Times(0);
+
+  // A DPI change nested inside pass 2 is dropped rather than looping or
+  // posting a follow-up display change.
+  pass1_nested = NestedMessage{WM_DISPLAYCHANGE, 32};
+  pass2_nested = NestedMessage{WM_DPICHANGED, MAKEWPARAM(192, 192)};
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
+  EXPECT_EQ(passes, 2);
+  EXPECT_FALSE(take_posted_display_change().has_value());
+
+  // A topology change nested inside pass 2 does not run a synchronous 3rd
+  // pass; instead it is posted and handled as a top-level message afterwards.
+  passes = 0;
+  pass1_nested = NestedMessage{WM_DISPLAYCHANGE, 32};
+  pass2_nested = NestedMessage{WM_DISPLAYCHANGE, 32};
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
+  EXPECT_EQ(passes, 2);
+
+  std::optional<MSG> posted = take_posted_display_change();
+  ASSERT_TRUE(posted.has_value());
+  DispatchMessage(&*posted);
+  EXPECT_EQ(passes, 3);
+
+  testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+  EXPECT_TRUE(IsWindow(button_hwnd));
+}
+
+TEST_F(PrivacyOverlayWinTest, DisconnectsOnceWhenNestedSecondDisplayPassFails) {
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  ASSERT_FALSE(windows.backdrop_hwnds.empty());
+  HWND button_hwnd = windows.button_hwnd;
+
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
+
+  int passes = 0;
+  std::optional<base::AutoReset<bool>> fail_backdrops;
+  base::RepeatingClosure before_move = base::BindLambdaForTesting([&]() {
+    ++passes;
+    if (passes == 1) {
+      // Fail the follow-up pass triggered by a nested topology change.
+      fail_backdrops.emplace(ScopedFailBackdropUpdatesForTesting());
+      SendMessage(button_hwnd, WM_DISPLAYCHANGE, 32, 0);
+    }
+  });
+  base::AutoReset<base::RepeatingClosure*> move_callback =
+      ScopedBeforeButtonMoveCallbackForTesting(&before_move);
+
+  EXPECT_CALL(client_session_control_,
+              DisconnectSession(ErrorCode::HOST_CONFIGURATION_ERROR, _, _))
+      .Times(1);
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
+  testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+
+  EXPECT_EQ(passes, 1);
+  OverlayThreadWindows remaining = FindOverlayThreadWindows();
+  EXPECT_EQ(remaining.button_hwnd, nullptr);
+  EXPECT_TRUE(remaining.backdrop_hwnds.empty());
+}
+
+TEST_F(PrivacyOverlayWinTest,
+       DestroyingButtonDuringDisplayUpdateDoesNotRecreateBackdrops) {
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  ASSERT_FALSE(windows.backdrop_hwnds.empty());
+  HWND button_hwnd = windows.button_hwnd;
+
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
+
+  int passes = 0;
+  base::RepeatingClosure before_move = base::BindLambdaForTesting([&]() {
+    ++passes;
+    // Record a nested DPI change before externally destroying the button
+    // dialog while `DisconnectSession()` leaves `this` alive (matching
+    // `HostWindowProxy`'s async stop). Pass 2 must not run or recreate
+    // orphaned backdrops.
+    SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(192, 192), 0);
+    DestroyWindow(button_hwnd);
+  });
+  base::AutoReset<base::RepeatingClosure*> move_callback =
+      ScopedBeforeButtonMoveCallbackForTesting(&before_move);
+
+  EXPECT_CALL(
+      client_session_control_,
+      DisconnectSession(ErrorCode::OK,
+                        Eq(DisconnectWindowBase::kDisconnectDeletedReason), _))
+      .Times(1);
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(96, 96), 0);
+  testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+
+  EXPECT_EQ(passes, 1);
+  OverlayThreadWindows remaining = FindOverlayThreadWindows();
+  EXPECT_EQ(remaining.button_hwnd, nullptr);
+  EXPECT_TRUE(remaining.backdrop_hwnds.empty());
+}
+
+TEST_F(PrivacyOverlayWinTest,
+       DestroyingOverlaySynchronouslyDuringNestedButtonMoveIsSafe) {
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  HWND button_hwnd = windows.button_hwnd;
+
+  // Synchronous overlay destruction inside `OnDisplayChanged()`.
+  {
+    int passes = 0;
+    base::RepeatingClosure before_move = base::BindLambdaForTesting([&]() {
+      ++passes;
+      SendMessage(button_hwnd, WM_DISPLAYCHANGE, 32, 0);
+      DestroyWindow(button_hwnd);
+    });
+    base::AutoReset<base::RepeatingClosure*> move_callback =
+        ScopedBeforeButtonMoveCallbackForTesting(&before_move);
+
+    EXPECT_CALL(client_session_control_,
+                DisconnectSession(
+                    ErrorCode::OK,
+                    Eq(DisconnectWindowBase::kDisconnectDeletedReason), _))
+        .WillOnce([this]() { DestroyOverlay(); });
+    SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(192, 192), 0);
+    testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+
+    EXPECT_EQ(passes, 1);
+    OverlayThreadWindows remaining = FindOverlayThreadWindows();
+    EXPECT_EQ(remaining.button_hwnd, nullptr);
+    EXPECT_TRUE(remaining.backdrop_hwnds.empty());
+  }
+
+  // Synchronous overlay destruction inside standalone
+  // `PositionDisconnectButton()` via `ActivateDisconnectButton()`.
+  ResetAndStartOverlay();
+  windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  button_hwnd = windows.button_hwnd;
+  const UINT dpi = GetMonitorDpi(
+      MonitorFromWindow(button_hwnd, MONITOR_DEFAULTTONEAREST), button_hwnd);
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(dpi * 2, dpi * 2), 0);
+  ASSERT_FALSE(IsWindowVisible(button_hwnd));
+
+  int moves = 0;
+  base::RepeatingClosure before_move = base::BindLambdaForTesting([&]() {
+    ++moves;
+    SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(dpi * 2, dpi * 2), 0);
+    DestroyWindow(button_hwnd);
+  });
+  base::AutoReset<base::RepeatingClosure*> move_callback =
+      ScopedBeforeButtonMoveCallbackForTesting(&before_move);
+
+  EXPECT_CALL(
+      client_session_control_,
+      DisconnectSession(ErrorCode::OK,
+                        Eq(DisconnectWindowBase::kDisconnectDeletedReason), _))
+      .WillOnce([this]() { DestroyOverlay(); });
+  key_pressed_callback_.Run(0x04);
+  testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+
+  EXPECT_EQ(moves, 1);
+  OverlayThreadWindows remaining = FindOverlayThreadWindows();
+  EXPECT_EQ(remaining.button_hwnd, nullptr);
+  EXPECT_TRUE(remaining.backdrop_hwnds.empty());
+}
+
+TEST_F(PrivacyOverlayWinTest,
+       DefersDisplayNotificationsNestedInsideButtonActivation) {
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  HWND button_hwnd = windows.button_hwnd;
+  ASSERT_FALSE(IsWindowVisible(button_hwnd));
+  const UINT dpi = GetMonitorDpi(
+      MonitorFromWindow(button_hwnd, MONITOR_DEFAULTTONEAREST), button_hwnd);
+
+  auto take_posted_display_change = [button_hwnd]() -> std::optional<MSG> {
+    MSG msg = {};
+    if (PeekMessage(&msg, button_hwnd, WM_DISPLAYCHANGE, WM_DISPLAYCHANGE,
+                    PM_REMOVE)) {
+      return msg;
+    }
+    return std::nullopt;
+  };
+  while (take_posted_display_change()) {
+  }
+
+  // Lay the hidden button out at a different DPI so that activation, which
+  // queries the monitor DPI, repositions (and moves) it.
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(dpi * 2, dpi * 2), 0);
+  ASSERT_FALSE(IsWindowVisible(button_hwnd));
+
+  int moves = 0;
+  std::optional<WPARAM> nested_dpi_change;
+  base::RepeatingClosure before_move = base::BindLambdaForTesting([&]() {
+    ++moves;
+    if (std::optional<WPARAM> wparam =
+            std::exchange(nested_dpi_change, std::nullopt)) {
+      SendMessage(button_hwnd, WM_DPICHANGED, *wparam, 0);
+    }
+  });
+  base::AutoReset<base::RepeatingClosure*> move_callback =
+      ScopedBeforeButtonMoveCallbackForTesting(&before_move);
+
+  EXPECT_CALL(client_session_control_, DisconnectSession(_, _, _)).Times(0);
+
+  // A nested `WM_DPICHANGED` reporting the DPI the activation just applied is
+  // dropped: no backdrop update runs inside activation and none is posted.
+  nested_dpi_change = MAKEWPARAM(dpi, dpi);
+  key_pressed_callback_.Run(0x04);
+  EXPECT_EQ(moves, 1);
+  EXPECT_TRUE(IsWindowVisible(button_hwnd));
+  EXPECT_FALSE(take_posted_display_change().has_value());
+
+  // A nested `WM_DPICHANGED` for a different DPI does not update the backdrops
+  // inside activation; it is posted as `WM_DISPLAYCHANGE` and handled as a
+  // top-level message afterwards.
+  task_environment_.FastForwardBy(kAutoHideTimeout);
+  ASSERT_FALSE(IsWindowVisible(button_hwnd));
+  SendMessage(button_hwnd, WM_DPICHANGED, MAKEWPARAM(dpi * 2, dpi * 2), 0);
+  moves = 0;
+  nested_dpi_change = MAKEWPARAM(dpi * 2, dpi * 2);
+  key_pressed_callback_.Run(0x04);
+  EXPECT_EQ(moves, 1);
+  EXPECT_TRUE(IsWindowVisible(button_hwnd));
+
+  std::optional<MSG> posted = take_posted_display_change();
+  ASSERT_TRUE(posted.has_value());
+  DispatchMessage(&*posted);
+  EXPECT_EQ(moves, 2);
+  EXPECT_TRUE(IsWindowVisible(button_hwnd));
+
+  testing::Mock::VerifyAndClearExpectations(&client_session_control_);
+  EXPECT_TRUE(IsWindow(button_hwnd));
 }
 
 TEST_F(PrivacyOverlayWinTest, HandlesSysColorChangeAndControlColorMessages) {

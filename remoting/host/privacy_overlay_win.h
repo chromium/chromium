@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "base/auto_reset.h"
+#include "base/functional/callback_forward.h"
 
 namespace remoting {
 
@@ -46,6 +47,15 @@ ScopedOverrideDisconnectButtonTextForTesting(std::wstring_view button_text);
 // Makes every backdrop update after a display or DPI change fail, as a capture
 // exclusion failure would, until the returned object is destroyed.
 base::AutoReset<bool> ScopedFailBackdropUpdatesForTesting();
+
+// Runs `*callback` each time `PrivacyOverlayWin` is about to move its
+// Disconnect button with `SetWindowPos()`, the point at which Windows
+// synchronously dispatches `WM_DPICHANGED` when the button lands on a monitor
+// with a different DPI, so unit tests can dispatch nested display
+// notifications there. `callback` must be non-null and outlive the returned
+// `AutoReset`.
+base::AutoReset<base::RepeatingClosure*>
+ScopedBeforeButtonMoveCallbackForTesting(base::RepeatingClosure* callback);
 
 }  // namespace remoting
 
