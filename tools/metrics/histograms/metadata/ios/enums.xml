@@ -2960,7 +2960,7 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="Bottom"/>
 </enum>
 
-<!-- LINT.ThenChange(/ios/chrome/browser/omnibox/model/omnibox_position/omnibox_position_browser_agent.mm:OmniboxPositionType) -->
+<!-- LINT.ThenChange(//ios/chrome/browser/toolbar/coordinator/main_toolbar_mediator.mm:OmniboxPositionType) -->
 
 <enum name="PageLoadedSnapshotResult">
   <int value="0" label="Snapshot not attempted, page load failed">
