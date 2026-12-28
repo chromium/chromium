@@ -365,8 +365,10 @@ TEST_F(WebViewAutofillTest, TestSuggestionFetchFill) {
 
   // Stub the confirm save callback to save the new profile right away.
   void (^invocation_handler)(NSInvocation*) = ^(NSInvocation* invocation) {
-    void (^decision_handler)(CWVAutofillProfileUserDecision);
-    [invocation getArgument:&decision_handler atIndex:5];
+    void* raw_handler = nullptr;
+    [invocation getArgument:&raw_handler atIndex:5];
+    void (^decision_handler)(CWVAutofillProfileUserDecision) =
+        (__bridge void (^)(CWVAutofillProfileUserDecision))raw_handler;
     decision_handler(CWVAutofillProfileUserDecisionAccepted);
   };
   [[[autofill_controller_delegate_ stub] andDo:invocation_handler]
@@ -449,8 +451,10 @@ TEST_F(WebViewAutofillTest, TestAddressProfileUpdate) {
 
   // Accept saving the initial profile.
   void (^accept_handler)(NSInvocation*) = ^(NSInvocation* invocation) {
-    void (^decision_handler)(CWVAutofillProfileUserDecision);
-    [invocation getArgument:&decision_handler atIndex:5];
+    void* raw_handler = nullptr;
+    [invocation getArgument:&raw_handler atIndex:5];
+    void (^decision_handler)(CWVAutofillProfileUserDecision) =
+        (__bridge void (^)(CWVAutofillProfileUserDecision))raw_handler;
     decision_handler(CWVAutofillProfileUserDecisionAccepted);
   };
   [[[autofill_controller_delegate_ expect] andDo:accept_handler]
