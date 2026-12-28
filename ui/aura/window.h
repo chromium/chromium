@@ -29,7 +29,6 @@
 #include "components/viz/common/surfaces/scoped_surface_id_allocator.h"
 #include "components/viz/common/surfaces/subtree_capture_id.h"
 #include "components/viz/host/host_frame_sink_client.h"
-#include "third_party/skia/include/core/SkRegion.h"
 #include "ui/aura/aura_export.h"
 #include "ui/aura/client/window_types.h"
 #include "ui/aura/scoped_window_capture_request.h"
@@ -56,17 +55,19 @@
 #include "base/memory/sanitized_object.h"
 #endif
 
+class SkRegion;
+
 namespace cc {
 class LayerTreeFrameSink;
-}
+}  // namespace cc
 
 namespace display {
 class Display;
-}
+}  // namespace display
 
 namespace gfx {
 class Transform;
-}
+}  // namespace gfx
 
 namespace ui {
 enum class DomCode : uint32_t;
@@ -76,7 +77,7 @@ class Layer;
 namespace viz {
 class ParentLocalSurfaceIdAllocator;
 class SurfaceId;
-}
+}  // namespace viz
 
 namespace aura {
 
@@ -293,10 +294,10 @@ class AURA_EXPORT Window : public ui::LayerDelegate,
   // occlude this window. Note that this means that the occluded region may be
   // updated if one of those windows moves, even if the actual intersection of
   // the occluded region with this window does not change. Clients may compute
-  // the actual intersection region if necessary.
-  const SkRegion& occluded_region_in_root() const {
-    return occluded_region_in_root_;
-  }
+  // the actual intersection region if necessary. The returned reference is
+  // invalidated when the occluded region becomes empty (or the Window is
+  // destroyed).
+  const SkRegion& GetOccludedRegionInRoot() const;
 
   // Makes this *non-root* window individually capturable by the
   // |FrameSinkVideoCapturer| by tagging its layer with a unique
@@ -852,8 +853,9 @@ class AURA_EXPORT Window : public ui::LayerDelegate,
   // Occlusion state of the window.
   OcclusionState occlusion_state_ = OcclusionState::UNKNOWN;
 
-  // Occluded region of the window in the root window coordinates.
-  SkRegion occluded_region_in_root_;
+  // Occluded region of the window in the root window coordinates. Null when
+  // empty.
+  std::unique_ptr<SkRegion> occluded_region_in_root_;
 
   int id_ = kInitialId;
 

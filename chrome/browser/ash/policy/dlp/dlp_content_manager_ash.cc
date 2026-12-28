@@ -29,6 +29,7 @@
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/guest_view/mime_handler_view/mime_handler_view_guest.h"
+#include "third_party/skia/include/core/SkRegion.h"
 #include "ui/aura/window.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/skia_conversions.h"
@@ -455,9 +456,10 @@ DlpContentManagerAsh::GetAreaConfidentialContentsInfo(
     intersection.Intersect(web_contents_window->GetBoundsInRootWindow());
 
     if (intersection.IsEmpty() ||
-        web_contents_window->occluded_region_in_root().contains(
-            gfx::RectToSkIRect(intersection)))
+        web_contents_window->GetOccludedRegionInRoot().contains(
+            gfx::RectToSkIRect(intersection))) {
       continue;
+    }
 
     if (entry.second.GetRestrictionLevel(restriction) ==
         info.restriction_info.level) {

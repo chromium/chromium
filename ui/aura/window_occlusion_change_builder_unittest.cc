@@ -29,7 +29,7 @@ class OcclusionTrackWindowDelegate : public test::TestWindowDelegate {
 
   void set_window(Window* window) { window_ = window; }
 
-  bool occlusion_change_count() const { return occlusion_change_count_; }
+  int occlusion_change_count() const { return occlusion_change_count_; }
   Window::OcclusionState last_occlusion_state() const {
     return last_occlusion_state_;
   }
@@ -49,7 +49,7 @@ class OcclusionTrackWindowDelegate : public test::TestWindowDelegate {
       Window::OcclusionState new_occlusion_state) override {
     ++occlusion_change_count_;
     last_occlusion_state_ = new_occlusion_state;
-    last_occluded_region_ = window_->occluded_region_in_root();
+    last_occluded_region_ = window_->GetOccludedRegionInRoot();
   }
 
   raw_ptr<Window> window_ = nullptr;
@@ -184,6 +184,55 @@ TEST_F(WindowOcclusionChangeBuilderTest, DestroyBeforeCommit) {
 
   // Occlusion info is not updated.
   EXPECT_EQ(0, delegate.occlusion_change_count());
+}
+
+// Tests that GetOccludedRegionInRoot() starts empty, updates when non-empty,
+// resets to empty when cleared, and does not notify on redundant updates.
+TEST_F(WindowOcclusionChangeBuilderTest, EmptyAndRedundantRegionUpdates) {
+  OcclusionTrackWindowDelegate delegate;
+  auto window = CreateTestWindow(&delegate);
+  EXPECT_TRUE(window->GetOccludedRegionInRoot().isEmpty());
+
+  SkRegion region1;
+  region1.setRect({1, 2, 3, 4});
+  {
+    auto builder = WindowOcclusionChangeBuilder::Create();
+    builder->Add(window.get(), Window::OcclusionState::VISIBLE, region1);
+  }
+  EXPECT_EQ(region1, window->GetOccludedRegionInRoot());
+  EXPECT_EQ(1, delegate.occlusion_change_count());
+
+  SkRegion region2;
+  region2.setRect({5, 6, 7, 8});
+  {
+    auto builder = WindowOcclusionChangeBuilder::Create();
+    builder->Add(window.get(), Window::OcclusionState::VISIBLE, region2);
+  }
+  EXPECT_EQ(region2, window->GetOccludedRegionInRoot());
+  EXPECT_EQ(2, delegate.occlusion_change_count());
+
+  // Setting an equal non-empty region with the same state should be a no-op.
+  {
+    auto builder = WindowOcclusionChangeBuilder::Create();
+    builder->Add(window.get(), Window::OcclusionState::VISIBLE, region2);
+  }
+  EXPECT_EQ(region2, window->GetOccludedRegionInRoot());
+  EXPECT_EQ(2, delegate.occlusion_change_count());
+
+  {
+    auto builder = WindowOcclusionChangeBuilder::Create();
+    builder->Add(window.get(), Window::OcclusionState::VISIBLE, SkRegion());
+  }
+  EXPECT_TRUE(window->GetOccludedRegionInRoot().isEmpty());
+  EXPECT_EQ(3, delegate.occlusion_change_count());
+
+  // Setting an empty region again with the same state should be a no-op.
+  {
+    auto builder = WindowOcclusionChangeBuilder::Create();
+    builder->Add(window.get(), Window::OcclusionState::VISIBLE, SkRegion());
+  }
+  EXPECT_TRUE(window->GetOccludedRegionInRoot().isEmpty());
+  EXPECT_EQ(3, delegate.occlusion_change_count());
 }
 
 }  // namespace aura

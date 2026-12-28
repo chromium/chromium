@@ -13,6 +13,7 @@
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkRegion.h"
 #include "ui/aura/env.h"
 #include "ui/aura/test/aura_test_base.h"
 #include "ui/aura/test/test_window_builder.h"
@@ -82,7 +83,7 @@ class MockWindowDelegate : public test::ColorTestWindowDelegate {
     expected_occlusion_state_.reset();
 
     if (new_occlusion_state == Window::OcclusionState::VISIBLE) {
-      auto new_region = window_->occluded_region_in_root();
+      SkRegion new_region = window_->GetOccludedRegionInRoot();
       if (clip_region_to_bounds_) {
         gfx::Rect bounds = window_->GetBoundsInRootWindow();
         new_region.op(SkIRect::MakeXYWH(bounds.x(), bounds.y(), bounds.width(),

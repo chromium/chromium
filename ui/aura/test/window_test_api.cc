@@ -4,6 +4,7 @@
 
 #include "ui/aura/test/window_test_api.h"
 
+#include "third_party/skia/include/core/SkRegion.h"
 #include "ui/aura/window_event_dispatcher.h"
 #include "ui/aura/window_tree_host.h"
 

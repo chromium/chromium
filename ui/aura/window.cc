@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <ranges>
 #include <sstream>
@@ -21,6 +22,7 @@
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/no_destructor.h"
 #include "base/observer_list.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -35,6 +37,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkPath.h"
+#include "third_party/skia/include/core/SkRegion.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/capture_client.h"
 #include "ui/aura/client/cursor_client.h"
@@ -497,6 +500,14 @@ bool Window::IsVisible() const {
 
 Window::OcclusionState Window::GetOcclusionState() const {
   return occlusion_state_;
+}
+
+const SkRegion& Window::GetOccludedRegionInRoot() const {
+  if (occluded_region_in_root_) {
+    return *occluded_region_in_root_;
+  }
+  static const base::NoDestructor<SkRegion> kEmptyRegion;
+  return *kEmptyRegion;
 }
 
 ScopedWindowCaptureRequest Window::MakeWindowCapturable() {
@@ -1409,14 +1420,21 @@ void Window::SetVisibleInternal(bool visible) {
 void Window::SetOcclusionInfo(OcclusionState occlusion_state,
                               const SkRegion& occluded_region) {
   if (occlusion_state == occlusion_state_ &&
-      occluded_region_in_root_ == occluded_region) {
+      (occluded_region_in_root_ ? (*occluded_region_in_root_ == occluded_region)
+                                : occluded_region.isEmpty())) {
     return;
   }
 
   DUMP_WILL_BE_CHECK(!is_destroying_);
   OcclusionState old_occlusion_state = occlusion_state_;
   occlusion_state_ = occlusion_state;
-  occluded_region_in_root_ = occluded_region;
+  if (occluded_region.isEmpty()) {
+    occluded_region_in_root_.reset();
+  } else if (occluded_region_in_root_) {
+    *occluded_region_in_root_ = occluded_region;
+  } else {
+    occluded_region_in_root_ = std::make_unique<SkRegion>(occluded_region);
+  }
 
   ScopedDeleteBlocker blocker(this);
   if (delegate_)

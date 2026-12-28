@@ -55,6 +55,7 @@
 #include "components/exo/wayland/zaura_output_manager.h"
 #include "components/exo/wm_helper.h"
 #include "components/version_info/version_info.h"
+#include "third_party/skia/include/core/SkRegion.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/env.h"
 #include "ui/aura/window_occlusion_tracker.h"
@@ -513,7 +514,7 @@ void AuraSurface::OnWindowOcclusionChanged(Surface* surface) {
     return;
   auto* window = surface_->window();
   ComputeAndSendOcclusion(window->GetOcclusionState(),
-                          window->occluded_region_in_root());
+                          window->GetOccludedRegionInRoot());
 }
 
 void AuraSurface::OnFrameLockingChanged(Surface* surface, bool lock) {
