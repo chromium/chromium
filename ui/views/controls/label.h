@@ -110,7 +110,6 @@ class VIEWS_EXPORT Label : public View,
   static const gfx::FontList& GetDefaultFontList();
 
   // Gets or sets the fonts used by this label.
-  // TODO(crbug.com/600874970): Rename to GetFontList().
   const gfx::FontList& font_list() const;
 
   // TODO(tapted): Replace this with a private method, e.g., OnFontChanged().
