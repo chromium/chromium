@@ -766,6 +766,16 @@ public class KeyboardAccessoryControllerTest {
     }
 
     @Test
+    public void testDismissUnselectsSuggestion() {
+        mCoordinator.setSuggestions(createSuggestions(2), mMockAutofillDelegate);
+        mCoordinator.show();
+        mCoordinator.setSelectedSuggestion(1);
+
+        mCoordinator.dismiss();
+        verify(mMockAutofillDelegate).suggestionSelectionStateChanged(1, false);
+    }
+
+    @Test
     public void testIphFeatureSetForAutofillSuggestion() {
         AutofillSuggestion paymentSuggestion =
                 new AutofillSuggestion.Builder()
@@ -1376,6 +1386,8 @@ public class KeyboardAccessoryControllerTest {
 
     @Test
     public void testNavigate() {
+        mCoordinator.show();
+
         // Navigation returns false when there are no suggestions.
         mCoordinator.setSuggestions(List.of(), mMockAutofillDelegate);
         assertFalse(mCoordinator.navigate(NavigationAction.FORWARD));
@@ -1445,6 +1457,7 @@ public class KeyboardAccessoryControllerTest {
 
     @Test
     public void testNavigateInRtl() {
+        mCoordinator.show();
         LocalizationUtils.setRtlForTesting(true);
 
         AutofillSuggestion suggestion1 =
@@ -1491,6 +1504,8 @@ public class KeyboardAccessoryControllerTest {
 
     @Test
     public void testNavigateWithFilteredSuggestions() {
+        mCoordinator.show();
+
         AutofillSuggestion addressSuggestion1 =
                 new AutofillSuggestion.Builder()
                         .setLabel("Suggestion 1")
@@ -1543,6 +1558,8 @@ public class KeyboardAccessoryControllerTest {
 
     @Test
     public void testNavigateSkipsDisabledSuggestions() {
+        mCoordinator.show();
+
         AutofillSuggestion suggestion1 =
                 new AutofillSuggestion.Builder()
                         .setLabel("Suggestion 1")
@@ -1588,6 +1605,17 @@ public class KeyboardAccessoryControllerTest {
 
         // Verify that the unselectable suggestion at index 1 was never selected.
         verify(mMockAutofillDelegate, never()).suggestionSelectionStateChanged(eq(1), anyBoolean());
+    }
+
+    @Test
+    public void testNavigateWhileHidden() {
+        mCoordinator.setSuggestions(createSuggestions(2), mMockAutofillDelegate);
+        mCoordinator.show();
+        mCoordinator.dismiss();
+
+        assertFalse(mCoordinator.navigate(NavigationAction.FORWARD));
+        verify(mMockAutofillDelegate, never())
+                .suggestionSelectionStateChanged(anyInt(), anyBoolean());
     }
 
     @Test

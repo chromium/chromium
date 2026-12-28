@@ -240,12 +240,18 @@ class KeyboardAccessoryMediator
      * preview on the web page.
      *
      * @param action The navigation action (FORWARD, BACKWARD or TOGGLE).
-     * @return Whether an item was selected; false if there are no items to navigate, no delegate
-     *     is attached, or the action is not supported yet (TOGGLE is a stub in this CL).
+     * @return Whether an item was selected; false if the bar is hidden, there are no items to
+     *     navigate, no delegate is attached, or the action is not supported yet (TOGGLE is a stub
+     *     in this CL).
      */
     boolean navigate(@NavigationAction int action) {
         // Stub until the navigation toggle is implemented.
         if (action == NavigationAction.TOGGLE) {
+            return false;
+        }
+
+        // Autofill keeps handling keys while the bar is hidden, see dismiss().
+        if (!isShown()) {
             return false;
         }
 
@@ -611,6 +617,13 @@ class KeyboardAccessoryMediator
     }
 
     void dismiss() {
+        // Autofill isn't told that the bar hides, e.g. when the page scrolls. Unselect the
+        // suggestion, so that its preview goes away and Enter can't fill it from the hidden bar.
+        @Nullable Integer selectedIndex = mModel.get(SELECTED_SUGGESTION_INDEX);
+        AutofillDelegate delegate = mAutofillDelegate != null ? mAutofillDelegate.get() : null;
+        if (selectedIndex != null && delegate != null) {
+            delegate.suggestionSelectionStateChanged(selectedIndex, false);
+        }
         mTabSwitcher.closeActiveTab();
         mModel.set(VISIBLE, false);
         if (mModel.get(SHEET_OPENER_ITEM) != null) {
