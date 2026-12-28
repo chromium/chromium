@@ -72,6 +72,7 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
@@ -225,9 +226,8 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, true),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         View handlebar = getActivity().findViewById(R.id.handlebar);
         assertNotNull(handlebar);
@@ -252,14 +252,12 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, true),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
         assertThat(mTouchToFillView.getContentView().isShown(), is(true));
 
         // After hiding the view, the view should still exist but be invisible.
-        ThreadUtils.runOnUiThreadBlocking(() -> mModel.set(VISIBLE, false));
-        pollUiThread(() -> getBottomSheetState() == BottomSheetController.SheetState.HIDDEN);
+        sheet.runOnUiThreadTo(() -> mModel.set(VISIBLE, false)).exitFacility();
         assertThat(mTouchToFillView.getContentView().isShown(), is(false));
     }
 
@@ -295,9 +293,8 @@ public class TouchToFillPasswordManagerViewTest {
                                                                             .touch_to_fill_default_header_image)
                                                             .build()),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
         TextView title =
                 mTouchToFillView.getContentView().findViewById(R.id.touch_to_fill_sheet_title);
 
@@ -338,9 +335,8 @@ public class TouchToFillPasswordManagerViewTest {
                                                                             .touch_to_fill_default_header_image)
                                                             .build()),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
         TextView manageButtonText =
                 mTouchToFillView
                         .getContentView()
@@ -371,9 +367,8 @@ public class TouchToFillPasswordManagerViewTest {
                                                                             .touch_to_fill_default_header_image)
                                                             .build()),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
         TextView subtitle =
                 mTouchToFillView.getContentView().findViewById(R.id.touch_to_fill_sheet_subtitle);
 
@@ -406,9 +401,8 @@ public class TouchToFillPasswordManagerViewTest {
                                                                             .touch_to_fill_default_header_image)
                                                             .build()),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
         TextView subtitle =
                 mTouchToFillView.getContentView().findViewById(R.id.touch_to_fill_sheet_subtitle);
 
@@ -441,9 +435,8 @@ public class TouchToFillPasswordManagerViewTest {
                                                                             .touch_to_fill_default_header_image)
                                                             .build()),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
         TextView subtitle =
                 mTouchToFillView.getContentView().findViewById(R.id.touch_to_fill_sheet_subtitle);
 
@@ -476,9 +469,8 @@ public class TouchToFillPasswordManagerViewTest {
                                                                             .touch_to_fill_default_header_image)
                                                             .build()),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
         TextView subtitle =
                 mTouchToFillView.getContentView().findViewById(R.id.touch_to_fill_sheet_subtitle);
 
@@ -507,9 +499,8 @@ public class TouchToFillPasswordManagerViewTest {
                                                             .HEADER,
                                                     header),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
         TextView subtitle =
                 mTouchToFillView.getContentView().findViewById(R.id.touch_to_fill_sheet_subtitle);
 
@@ -519,19 +510,20 @@ public class TouchToFillPasswordManagerViewTest {
     @Test
     @MediumTest
     public void testCredentialsChangedByModel() {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mModel.get(SHEET_ITEMS).add(buildCredentialItem(ANA, mItemCollectionInfo));
-                    mTouchToFillView.setVisible(true);
-                    mModel.get(SHEET_ITEMS)
-                            .addAll(
-                                    asList(
-                                            buildCredentialItem(NO_ONE, mItemCollectionInfo),
-                                            buildCredentialItem(BOB, mItemCollectionInfo),
-                                            buildCredentialItem(NIK, mItemCollectionInfo)));
-                });
-
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        mPage.runOnUiThreadTo(
+                        () -> {
+                            mModel.get(SHEET_ITEMS)
+                                    .add(buildCredentialItem(ANA, mItemCollectionInfo));
+                            mTouchToFillView.setVisible(true);
+                            mModel.get(SHEET_ITEMS)
+                                    .addAll(
+                                            asList(
+                                                    buildCredentialItem(
+                                                            NO_ONE, mItemCollectionInfo),
+                                                    buildCredentialItem(BOB, mItemCollectionInfo),
+                                                    buildCredentialItem(NIK, mItemCollectionInfo)));
+                        })
+                .enterFacility(new BottomSheetFacility<>());
         pollUiThread(() -> Criteria.checkThat(getCredentials().getChildCount(), is(4)));
 
         assertThat(getCredentialOriginAt(0).getVisibility(), is(View.GONE));
@@ -574,9 +566,8 @@ public class TouchToFillPasswordManagerViewTest {
                                     asList(
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertNotNull(getCredentials().getChildAt(0));
 
@@ -596,9 +587,8 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, false),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertNotNull(getCredentials().getChildAt(0));
         assertNotNull(getCredentials().getChildAt(1));
@@ -620,9 +610,8 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, false),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertNotNull(getCredentials().getChildAt(0));
         assertNotNull(getCredentials().getChildAt(1));
@@ -644,9 +633,8 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, false),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertNotNull(getCredentials().getChildAt(0));
         assertNotNull(getCredentials().getChildAt(1));
@@ -668,9 +656,8 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, false),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertNotNull(getCredentials().getChildAt(0));
         assertNotNull(getCredentials().getChildAt(1));
@@ -701,9 +688,8 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, showSubmitButton),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView title =
                 mTouchToFillView.getContentView().findViewById(R.id.touch_to_fill_button_title);
@@ -722,9 +708,8 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, true),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView title =
                 mTouchToFillView.getContentView().findViewById(R.id.touch_to_fill_button_title);
@@ -743,13 +728,11 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, true),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
         // Swipe the sheet up to it's full state.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> mSheetTestSupport.setSheetState(SheetState.FULL, false));
+        expandSheet(sheet);
 
         TextView manageButton =
                 mTouchToFillView
@@ -771,11 +754,9 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, true),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-        ThreadUtils.runOnUiThreadBlocking(() -> mModel.set(VISIBLE, false));
-        pollUiThread(() -> getBottomSheetState() == BottomSheetController.SheetState.HIDDEN);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
+        sheet.runOnUiThreadTo(() -> mModel.set(VISIBLE, false)).exitFacility();
         assertThat(
                 mDismissHandler.getOnlyPayloadBlocking(),
                 is(BottomSheetController.StateChangeReason.NONE));
@@ -793,10 +774,9 @@ public class TouchToFillPasswordManagerViewTest {
                                                     ANA, new FillableItemCollectionInfo(1, 1)),
                                             buildConfirmationButton(ANA, true),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertNotNull(getCredentials().getChildAt(0));
         String label =
@@ -826,10 +806,9 @@ public class TouchToFillPasswordManagerViewTest {
                                                     NIK_BACKUP,
                                                     new FillableItemCollectionInfo(2, 2)),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertNotNull(getCredentials().getChildAt(1));
         String expectedLabel =
@@ -860,10 +839,9 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildWebAuthnCredentialItem(
                                                     CAM, new FillableItemCollectionInfo(1, 1)),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertNotNull(getCredentials().getChildAt(0));
         String label =
@@ -888,10 +866,9 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, null),
                                             buildWebAuthnCredentialItem(CAM, null),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertNotNull(getCredentials().getChildAt(0));
         assertEquals(
@@ -928,13 +905,10 @@ public class TouchToFillPasswordManagerViewTest {
                                     asList(
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, true)));
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-
         // The sheet should be expanded to full height.
-        pollUiThread(() -> getBottomSheetState() == BottomSheetController.SheetState.FULL);
+        showSheet(SheetState.FULL);
     }
 
     @Test
@@ -948,10 +922,9 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, true),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         // The sheet should be expanded to half height if possible, the half height state is
         // disabled on small screens.
@@ -960,7 +933,8 @@ public class TouchToFillPasswordManagerViewTest {
                 mBottomSheetController.isSmallScreen()
                         ? BottomSheetController.SheetState.FULL
                         : BottomSheetController.SheetState.HALF;
-        pollUiThread(() -> getBottomSheetState() == desiredState);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> assertEquals(desiredState, mBottomSheetController.getSheetState()));
     }
 
     @Test
@@ -969,21 +943,15 @@ public class TouchToFillPasswordManagerViewTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mModel.get(SHEET_ITEMS).add(buildCredentialItem(ANA, mItemCollectionInfo));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
         // The sheet should be expanded to half height and suppress scrolling.
         RecyclerView recyclerView = mTouchToFillView.getSheetItemListView();
         assertEquals(!mBottomSheetController.isSmallScreen(), recyclerView.isLayoutSuppressed());
 
         // Expand the sheet to the full height and scrolling .
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        mSheetTestSupport.setSheetState(
-                                BottomSheetController.SheetState.FULL, false));
-        BottomSheetTestSupport.waitForState(
-                mBottomSheetController, BottomSheetController.SheetState.FULL);
+        expandSheet(sheet);
 
         assertFalse(recyclerView.isLayoutSuppressed());
     }
@@ -1014,9 +982,8 @@ public class TouchToFillPasswordManagerViewTest {
                                                                             .touch_to_fill_default_header_image)
                                                             .build()),
                                             buildFooterItem(true)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
         TextView hybridButtonText =
                 mTouchToFillView
                         .getContentView()
@@ -1038,12 +1005,10 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildCredentialItem(ANA, mItemCollectionInfo),
                                             buildConfirmationButton(ANA, true),
                                             buildFooterItem(true)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> mSheetTestSupport.setSheetState(SheetState.FULL, false));
+        expandSheet(sheet);
 
         TextView hybridButton =
                 mTouchToFillView
@@ -1064,12 +1029,10 @@ public class TouchToFillPasswordManagerViewTest {
                                     asList(
                                             buildMorePasskeysItem(),
                                             buildFooterItem(/* showHybrid= */ false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> mSheetTestSupport.setSheetState(SheetState.FULL, false));
+        expandSheet(sheet);
 
         TextView morePasskeysItem =
                 mTouchToFillView.getContentView().findViewById(R.id.more_passkeys_label);
@@ -1089,10 +1052,9 @@ public class TouchToFillPasswordManagerViewTest {
                                             buildWebAuthnCredentialItem(
                                                     CAM, new FillableItemCollectionInfo(1, 1)),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertNotNull(getCredentials().getChildAt(0));
 
@@ -1121,9 +1083,8 @@ public class TouchToFillPasswordManagerViewTest {
                                                     NIK_BACKUP,
                                                     new FillableItemCollectionInfo(2, 2)),
                                             buildFooterItem(false)));
-                    mModel.set(VISIBLE, true);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(mTouchToFillView.getContentView().isShown(), is(true));
 
@@ -1143,8 +1104,25 @@ public class TouchToFillPasswordManagerViewTest {
         return mActivityTestRule.getActivity();
     }
 
-    private @SheetState int getBottomSheetState() {
-        return mBottomSheetController.getSheetState();
+    /** Shows the sheet via the model and waits for it to settle open. */
+    private BottomSheetFacility<WebPageStation> showSheet() {
+        return showSheet(SheetState.HALF, SheetState.FULL);
+    }
+
+    /** Shows the sheet via the model and waits for it to settle in one of the given states. */
+    private BottomSheetFacility<WebPageStation> showSheet(
+            @SheetState int firstExpectedState, @SheetState int... otherExpectedStates) {
+        return mPage.runOnUiThreadTo(() -> mModel.set(VISIBLE, true))
+                .enterFacility(new BottomSheetFacility<>(firstExpectedState, otherExpectedStates));
+    }
+
+    /** Expands an open bottom sheet to {@link SheetState#FULL}. */
+    private void expandSheet(BottomSheetFacility<WebPageStation> sheet) {
+        sheet.runOnUiThreadTo(() -> mSheetTestSupport.setSheetState(SheetState.FULL, false))
+                // On small screens (or when half state is disabled), showSheet() already opens in
+                // FULL, so the destination conditions are already fulfilled at Trip pre-check.
+                .withPossiblyAlreadyFulfilled()
+                .replaceFacility(new BottomSheetFacility<>(SheetState.FULL));
     }
 
     private RecyclerView getCredentials() {

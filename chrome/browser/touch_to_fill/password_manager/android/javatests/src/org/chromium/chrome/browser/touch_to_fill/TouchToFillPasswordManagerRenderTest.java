@@ -19,8 +19,8 @@ import static org.chromium.ui.base.LocalizationUtils.setRtlForTesting;
 
 import static java.util.Arrays.asList;
 
+import android.content.res.Configuration;
 import android.view.View;
-import android.view.ViewGroup;
 
 import androidx.test.filters.MediumTest;
 
@@ -38,6 +38,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.params.ParameterAnnotations;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
+import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
@@ -53,10 +54,10 @@ import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
+import org.chromium.chrome.test.transit.ui.BottomSheetStateCondition;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.ui.modelutil.MVCListAdapter;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.test.util.RenderTestRule.Component;
@@ -65,6 +66,7 @@ import org.chromium.url.JUnitTestGURLs;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /** These tests render screenshots of touch to fill sheet and compare them to a gold standard. */
 @RunWith(ParameterizedRunner.class)
@@ -122,11 +124,13 @@ public class TouchToFillPasswordManagerRenderTest {
     @Mock private Callback<Integer> mDismissHandler;
     @Mock private Callback<Credential> mCredentialCallback;
 
+    private final boolean mUseRtlLayout;
     private PropertyModel mModel;
     private TouchToFillPasswordManagerView mTouchToFillView;
     private BottomSheetController mBottomSheetController;
     PasswordManagerResourceProvider mResourceProvider;
     private WebPageStation mPage;
+    private BottomSheetFacility<WebPageStation> mBottomSheet;
 
     @Rule
     public FreshCtaTransitTestRule mActivityTestRule =
@@ -140,6 +144,7 @@ public class TouchToFillPasswordManagerRenderTest {
                     .build();
 
     public TouchToFillPasswordManagerRenderTest(boolean nightModeEnabled, boolean useRtlLayout) {
+        mUseRtlLayout = useRtlLayout;
         setRtlForTesting(useRtlLayout);
         ChromeNightModeTestUtils.setUpNightModeForChromeActivity(nightModeEnabled);
         mRenderTestRule.setNightModeEnabled(nightModeEnabled);
@@ -150,6 +155,21 @@ public class TouchToFillPasswordManagerRenderTest {
     public void setUp() throws InterruptedException {
         mPage = mActivityTestRule.startOnBlankPage();
         mActivityTestRule.waitForActivityCompletelyLoaded();
+        if (mUseRtlLayout) {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        var activity = mPage.getActivity();
+                        Configuration config =
+                                new Configuration(activity.getResources().getConfiguration());
+                        config.setLayoutDirection(Locale.forLanguageTag("ar"));
+                        activity.getResources()
+                                .updateConfiguration(
+                                        config, activity.getResources().getDisplayMetrics());
+                        activity.getWindow()
+                                .getDecorView()
+                                .setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                    });
+        }
         mBottomSheetController =
                 mActivityTestRule
                         .getActivity()
@@ -177,9 +197,17 @@ public class TouchToFillPasswordManagerRenderTest {
         // main-thread runnables posted by ViewRootImpl (e.g. fit-system-windows) keep
         // strong references to the bottom sheet's view hierarchy and the destroyed
         // ChromeTabbedActivity, causing LeakCanary failures in @AfterClass.
-        if (mModel != null && mBottomSheetController != null) {
-            ThreadUtils.runOnUiThreadBlocking(() -> mModel.set(VISIBLE, false));
-            BottomSheetTestSupport.waitForState(mBottomSheetController, SheetState.HIDDEN);
+        if (mModel != null) {
+            if (mBottomSheet != null) {
+                mBottomSheet.runOnUiThreadTo(() -> mModel.set(VISIBLE, false)).exitFacility();
+                mBottomSheet = null;
+            } else if (mBottomSheetController != null) {
+                Triggers.runOnUiThreadTo(() -> mModel.set(VISIBLE, false))
+                        .withPossiblyAlreadyFulfilled()
+                        .waitFor(
+                                BottomSheetStateCondition.forHidden(
+                                        mActivityTestRule::getActivity));
+            }
         }
         mTouchToFillView = null;
         mModel = null;
@@ -199,13 +227,12 @@ public class TouchToFillPasswordManagerRenderTest {
                     mModel.get(SHEET_ITEMS).addAll(asList(buildCredentialItem(ARON)));
                     addButton(ARON);
                     addFooter();
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
-        mRenderTestRule.render(bottomSheetView, "ttf_shows_one_credential_modern_ui");
+        mRenderTestRule.render(
+                sheet.bottomSheetViewElement.value(), "ttf_shows_one_credential_modern_ui");
     }
 
     @Test
@@ -221,16 +248,12 @@ public class TouchToFillPasswordManagerRenderTest {
                     mModel.get(SHEET_ITEMS).addAll(asList(buildCredentialItem(ARON)));
                     addButton(ARON);
                     addFooter();
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
         mRenderTestRule.render(
-                bottomSheetParentView, "ttf_shows_one_credential_modern_ui_half_state");
+                sheet.bottomSheetElement.value(), "ttf_shows_one_credential_modern_ui_half_state");
     }
 
     @Test
@@ -247,13 +270,12 @@ public class TouchToFillPasswordManagerRenderTest {
                     mModel.get(SHEET_ITEMS)
                             .addAll(asList(buildCredentialItem(ARON), buildCredentialItem(BOB)));
                     addFooter();
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
-        mRenderTestRule.render(bottomSheetView, "ttf_shows_two_credentials_modern_ui");
+        mRenderTestRule.render(
+                sheet.bottomSheetViewElement.value(), "ttf_shows_two_credentials_modern_ui");
     }
 
     @Test
@@ -270,16 +292,12 @@ public class TouchToFillPasswordManagerRenderTest {
                     mModel.get(SHEET_ITEMS)
                             .addAll(asList(buildCredentialItem(ARON), buildCredentialItem(BOB)));
                     addFooter();
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
         mRenderTestRule.render(
-                bottomSheetParentView, "ttf_shows_two_credentials_modern_ui_half_state");
+                sheet.bottomSheetElement.value(), "ttf_shows_two_credentials_modern_ui_half_state");
     }
 
     @Test
@@ -299,13 +317,12 @@ public class TouchToFillPasswordManagerRenderTest {
                                             buildCredentialItem(BOB),
                                             buildCredentialItem(MARIAM)));
                     addFooter();
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
-        mRenderTestRule.render(bottomSheetView, "ttf_shows_three_credentials_modern_ui");
+        mRenderTestRule.render(
+                sheet.bottomSheetViewElement.value(), "ttf_shows_three_credentials_modern_ui");
     }
 
     @Test
@@ -325,16 +342,13 @@ public class TouchToFillPasswordManagerRenderTest {
                                             buildCredentialItem(BOB),
                                             buildCredentialItem(MARIAM)));
                     addFooter();
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
         mRenderTestRule.render(
-                bottomSheetParentView, "ttf_shows_three_credentials_modern_ui_half_state");
+                sheet.bottomSheetElement.value(),
+                "ttf_shows_three_credentials_modern_ui_half_state");
     }
 
     @Test
@@ -356,17 +370,21 @@ public class TouchToFillPasswordManagerRenderTest {
                                             buildCredentialItem(ARON),
                                             buildCredentialItem(BOB)));
                     addFooter();
-                    mModel.set(VISIBLE, true);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
-        ViewGroup bottomSheetParentView =
-                (ViewGroup)
-                        mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet).getParent();
         mRenderTestRule.render(
-                bottomSheetParentView,
+                sheet.bottomSheetElement.value(),
                 "ttf_shows_three_credentials_when_there_are_five_modern_ui_half_state");
+    }
+
+    /** Shows the sheet via the model, waits for it to open and keeps it for tearDown(). */
+    private BottomSheetFacility<WebPageStation> showSheet() {
+        mBottomSheet =
+                mPage.runOnUiThreadTo(() -> mModel.set(VISIBLE, true))
+                        .enterFacility(new BottomSheetFacility<>());
+        return mBottomSheet;
     }
 
     private MVCListAdapter.ListItem buildCredentialItem(Credential credential) {

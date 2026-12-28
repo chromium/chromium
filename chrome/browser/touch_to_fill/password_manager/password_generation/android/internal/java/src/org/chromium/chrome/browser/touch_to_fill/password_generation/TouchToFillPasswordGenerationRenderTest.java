@@ -9,6 +9,7 @@ import static org.chromium.base.test.util.ApplicationTestUtils.finishActivity;
 import static org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils.tearDownNightModeAfterChromeActivityDestroyed;
 import static org.chromium.ui.base.LocalizationUtils.setRtlForTesting;
 
+import android.content.res.Configuration;
 import android.view.View;
 
 import androidx.test.filters.MediumTest;
@@ -31,9 +32,9 @@ import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.test.util.RenderTestRule.Component;
@@ -41,6 +42,7 @@ import org.chromium.ui.test.util.RenderTestRule.Component;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * These tests render screenshots of touch to fill for credit cards sheet and compare them to a gold
@@ -72,6 +74,8 @@ public class TouchToFillPasswordGenerationRenderTest {
     @Mock private TouchToFillPasswordGenerationCoordinator.Delegate mDelegateMock;
     @Mock private PrefService mPrefService;
 
+    private final boolean mUseRtlLayout;
+    private Configuration mOriginalConfiguration;
     private WebPageStation mPage;
     private BottomSheetController mBottomSheetController;
     private TouchToFillPasswordGenerationCoordinator mCoordinator;
@@ -79,6 +83,7 @@ public class TouchToFillPasswordGenerationRenderTest {
     private static final String sTestEmailAddress = "test@email.com";
 
     public TouchToFillPasswordGenerationRenderTest(boolean nightModeEnabled, boolean useRtlLayout) {
+        mUseRtlLayout = useRtlLayout;
         setRtlForTesting(useRtlLayout);
         ChromeNightModeTestUtils.setUpNightModeForChromeActivity(nightModeEnabled);
         mRenderTestRule.setNightModeEnabled(nightModeEnabled);
@@ -89,6 +94,22 @@ public class TouchToFillPasswordGenerationRenderTest {
     public void setUp() throws InterruptedException {
         mPage = mActivityTestRule.startOnBlankPage();
         mActivityTestRule.waitForActivityCompletelyLoaded();
+        if (mUseRtlLayout) {
+            runOnUiThreadBlocking(
+                    () -> {
+                        var activity = mPage.getActivity();
+                        mOriginalConfiguration =
+                                new Configuration(activity.getResources().getConfiguration());
+                        Configuration config = new Configuration(mOriginalConfiguration);
+                        config.setLayoutDirection(Locale.forLanguageTag("ar"));
+                        activity.getResources()
+                                .updateConfiguration(
+                                        config, activity.getResources().getDisplayMetrics());
+                        activity.getWindow()
+                                .getDecorView()
+                                .setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                    });
+        }
         mBottomSheetController =
                 mActivityTestRule
                         .getActivity()
@@ -108,6 +129,19 @@ public class TouchToFillPasswordGenerationRenderTest {
 
     @After
     public void tearDown() {
+        if (mOriginalConfiguration != null) {
+            runOnUiThreadBlocking(
+                    () -> {
+                        var activity = mActivityTestRule.getActivity();
+                        if (activity != null) {
+                            activity.getResources()
+                                    .updateConfiguration(
+                                            mOriginalConfiguration,
+                                            activity.getResources().getDisplayMetrics());
+                        }
+                        mOriginalConfiguration = null;
+                    });
+        }
         setRtlForTesting(false);
         try {
             finishActivity(mActivityTestRule.getActivity());
@@ -121,14 +155,17 @@ public class TouchToFillPasswordGenerationRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsOneCard() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.show(
-                            sGeneratedPassword, sTestEmailAddress, mActivityTestRule.getActivity());
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> bottomSheet =
+                mPage.runOnUiThreadTo(
+                                () ->
+                                        mCoordinator.show(
+                                                sGeneratedPassword,
+                                                sTestEmailAddress,
+                                                mPage.getActivity()))
+                        .enterFacility(new BottomSheetFacility<>());
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
-        mRenderTestRule.render(bottomSheetView, "touch_to_fill_password_generation_bottom_sheet");
+        mRenderTestRule.render(
+                bottomSheet.bottomSheetViewElement.value(),
+                "touch_to_fill_password_generation_bottom_sheet");
     }
 }

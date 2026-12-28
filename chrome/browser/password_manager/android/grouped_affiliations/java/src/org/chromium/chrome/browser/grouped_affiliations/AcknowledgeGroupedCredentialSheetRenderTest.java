@@ -9,6 +9,7 @@ import static org.chromium.base.test.util.ApplicationTestUtils.finishActivity;
 import static org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils.tearDownNightModeAfterChromeActivityDestroyed;
 import static org.chromium.ui.base.LocalizationUtils.setRtlForTesting;
 
+import android.content.res.Configuration;
 import android.view.View;
 
 import androidx.test.filters.MediumTest;
@@ -32,14 +33,15 @@ import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.ui.test.util.RenderTestRule.Component;
 
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * These tests render screenshots of acknowledge grouped credential sheet and compare them to a gold
@@ -68,6 +70,8 @@ public class AcknowledgeGroupedCredentialSheetRenderTest {
                     .setBugComponent(Component.UI_BROWSER_AUTOFILL)
                     .build();
 
+    private final boolean mUseRtlLayout;
+    private Configuration mOriginalConfiguration;
     private BottomSheetController mBottomSheetController;
     private AcknowledgeGroupedCredentialSheetController mController;
     @Mock private Callback<Integer> mOnDismissedCallback;
@@ -77,6 +81,7 @@ public class AcknowledgeGroupedCredentialSheetRenderTest {
 
     public AcknowledgeGroupedCredentialSheetRenderTest(
             boolean nightModeEnabled, boolean useRtlLayout) {
+        mUseRtlLayout = useRtlLayout;
         setRtlForTesting(useRtlLayout);
         ChromeNightModeTestUtils.setUpNightModeForChromeActivity(nightModeEnabled);
         mRenderTestRule.setNightModeEnabled(nightModeEnabled);
@@ -87,6 +92,22 @@ public class AcknowledgeGroupedCredentialSheetRenderTest {
     public void setUp() throws InterruptedException {
         mPage = mActivityTestRule.startOnBlankPage();
         mActivityTestRule.waitForActivityCompletelyLoaded();
+        if (mUseRtlLayout) {
+            runOnUiThreadBlocking(
+                    () -> {
+                        var activity = mPage.getActivity();
+                        mOriginalConfiguration =
+                                new Configuration(activity.getResources().getConfiguration());
+                        Configuration config = new Configuration(mOriginalConfiguration);
+                        config.setLayoutDirection(Locale.forLanguageTag("ar"));
+                        activity.getResources()
+                                .updateConfiguration(
+                                        config, activity.getResources().getDisplayMetrics());
+                        activity.getWindow()
+                                .getDecorView()
+                                .setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                    });
+        }
         mBottomSheetController =
                 mActivityTestRule
                         .getActivity()
@@ -104,6 +125,19 @@ public class AcknowledgeGroupedCredentialSheetRenderTest {
 
     @After
     public void tearDown() {
+        if (mOriginalConfiguration != null) {
+            runOnUiThreadBlocking(
+                    () -> {
+                        var activity = mActivityTestRule.getActivity();
+                        if (activity != null) {
+                            activity.getResources()
+                                    .updateConfiguration(
+                                            mOriginalConfiguration,
+                                            activity.getResources().getDisplayMetrics());
+                        }
+                        mOriginalConfiguration = null;
+                    });
+        }
         setRtlForTesting(false);
         try {
             finishActivity(mActivityTestRule.getActivity());
@@ -117,13 +151,11 @@ public class AcknowledgeGroupedCredentialSheetRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsSheet() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mController.show(CURRENT_DOMAIN, CREDENTIAL_DOMAIN);
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> bottomSheet =
+                mPage.runOnUiThreadTo(() -> mController.show(CURRENT_DOMAIN, CREDENTIAL_DOMAIN))
+                        .enterFacility(new BottomSheetFacility<>());
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
-        mRenderTestRule.render(bottomSheetView, "acknowledge_grouped_credential_sheet");
+        mRenderTestRule.render(
+                bottomSheet.bottomSheetViewElement.value(), "acknowledge_grouped_credential_sheet");
     }
 }
