@@ -1047,7 +1047,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Ash.Boca.Babelorca.ReceivingStoppedReason"
-    enum="BabelOrcaReceivingStoppedReason" expires_after="2027-02-10">
+    enum="BabelOrcaReceivingStoppedReason" expires_after="2027-12-28">
   <owner>anasr@google.com</owner>
   <owner>cros-edu-eng@google.com</owner>
   <summary>
@@ -1058,7 +1058,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Ash.Boca.Babelorca.SendingStoppedReason"
-    enum="BabelOrcaSendingStoppedReason" expires_after="2027-02-10">
+    enum="BabelOrcaSendingStoppedReason" expires_after="2027-12-28">
   <owner>anasr@google.com</owner>
   <owner>cros-edu-eng@google.com</owner>
   <summary>
@@ -1069,7 +1069,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Ash.Boca.Babelorca.StreamEndReason"
-    enum="BabelOrcaStreamEndReason" expires_after="2027-02-10">
+    enum="BabelOrcaStreamEndReason" expires_after="2027-12-28">
   <owner>anasr@google.com</owner>
   <owner>cros-edu-eng@google.com</owner>
   <summary>Records why the captions receiving stream was ended.</summary>
@@ -1092,7 +1092,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Ash.Boca.Babelorca.{Scope}.OAuthFetchError"
-    enum="GoogleServiceAuthError" expires_after="2027-02-10">
+    enum="GoogleServiceAuthError" expires_after="2027-12-28">
   <owner>anasr@google.com</owner>
   <owner>cros-edu-eng@google.com</owner>
   <summary>
