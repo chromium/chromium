@@ -47,11 +47,18 @@ class HostRegistryWorkItem : public WorkItem {
   HostRegistryWorkItem& operator=(const HostRegistryWorkItem&) = delete;
   ~HostRegistryWorkItem() override;
 
+  // Overrides whether Omaha Client registration runs (defaults to
+  // `OFFICIAL_BUILD`) so both paths are unit-tested on all build configs.
+  void set_register_omaha_client_for_testing(bool enabled) {
+    register_omaha_client_ = enabled;
+  }
+
  private:
   bool DoImpl() override;
   void RollbackImpl() override;
 
   base::FilePath install_dir_;
+  bool register_omaha_client_;
   std::unique_ptr<WorkItemList> work_item_list_;
 };
 
@@ -70,10 +77,17 @@ class UnregisterRegistryWorkItem : public WorkItem {
       delete;
   ~UnregisterRegistryWorkItem() override;
 
+  // Overrides whether Omaha Client unregistration runs (defaults to
+  // `OFFICIAL_BUILD`) so both paths are unit-tested on all build configs.
+  void set_unregister_omaha_client_for_testing(bool enabled) {
+    unregister_omaha_client_ = enabled;
+  }
+
  private:
   bool DoImpl() override;
   void RollbackImpl() override;
 
+  bool unregister_omaha_client_;
   std::unique_ptr<WorkItemList> work_item_list_;
 };
 

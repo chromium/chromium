@@ -7,7 +7,7 @@
 #include "base/base_paths_win.h"
 #include "base/logging.h"
 #include "base/path_service.h"
-#include "build/branding_buildflags.h"
+#include "remoting/base/branding.h"
 
 namespace remoting::installer {
 
@@ -19,7 +19,9 @@ base::FilePath GetDefaultInstallDir() {
     return {};
   }
 
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  // Switch on `OFFICIAL_BUILD` to match `chromoting.wxs` and
+  // `legacy_msi_cleanup.cc`.
+#if defined(OFFICIAL_BUILD)
   return program_files_dir.Append(FILE_PATH_LITERAL("Google"))
       .Append(FILE_PATH_LITERAL("Chrome Remote Desktop"));
 #else
@@ -28,21 +30,14 @@ base::FilePath GetDefaultInstallDir() {
 }
 
 base::FilePath GetDefaultHostConfigPath() {
-  base::FilePath common_app_data_dir;
-  if (!base::PathService::Get(base::DIR_COMMON_APP_DATA,
-                              &common_app_data_dir)) {
-    LOG(ERROR) << "Failed to resolve DIR_COMMON_APP_DATA";
+  // Delegate to `remoting::GetConfigDir()` (which switches on
+  // `OFFICIAL_BUILD`) so setup and the host runtime never disagree on the
+  // configuration directory.
+  base::FilePath config_dir = GetConfigDir();
+  if (config_dir.empty()) {
     return {};
   }
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  return common_app_data_dir.Append(FILE_PATH_LITERAL("Google"))
-      .Append(FILE_PATH_LITERAL("Chrome Remote Desktop"))
-      .Append(kHostConfigFileName);
-#else
-  return common_app_data_dir.Append(FILE_PATH_LITERAL("Chromoting"))
-      .Append(kHostConfigFileName);
-#endif
+  return config_dir.Append(kHostConfigFileName);
 }
 
 }  // namespace remoting::installer

@@ -31,7 +31,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "base/version.h"
-#include "build/branding_buildflags.h"
 #include "chrome/installer/util/work_item.h"
 #include "chrome/installer/util/work_item_list.h"
 #include "remoting/base/registry_util_win.h"
@@ -374,7 +373,12 @@ void AddUninstallRegistryWorkItems(const base::FilePath& install_dir,
   }
 }
 
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#if defined(OFFICIAL_BUILD)
+constexpr bool kDefaultRegisterOmahaClient = true;
+#else
+constexpr bool kDefaultRegisterOmahaClient = false;
+#endif
+
 void AddOmahaClientWorkItems(WorkItemList* list) {
   std::wstring omaha_key_path =
       base::StrCat({L"SOFTWARE\\Google\\Update\\Clients\\", kOmahaAppId});
@@ -389,9 +393,17 @@ void AddOmahaClientWorkItems(WorkItemList* list) {
                                  /*overwrite=*/true);
   }
 }
-#endif
+
+void AddUnregisterOmahaClientWorkItems(WorkItemList* list) {
+  std::wstring omaha_key =
+      base::StrCat({L"SOFTWARE\\Google\\Update\\Clients\\", kOmahaAppId});
+  for (REGSAM view : kBothRegistryViews) {
+    list->AddDeleteRegKeyWorkItem(HKEY_LOCAL_MACHINE, omaha_key, view);
+  }
+}
 
 bool AddHostRegistryWorkItems(const base::FilePath& install_dir,
+                              bool register_omaha_client,
                               WorkItemList* list) {
   CHECK(list);
 
@@ -405,14 +417,15 @@ bool AddHostRegistryWorkItems(const base::FilePath& install_dir,
   AddHostConfigAndLoggingWorkItems(list);
   AddUninstallRegistryWorkItems(install_dir, list);
 
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  AddOmahaClientWorkItems(list);
-#endif
+  if (register_omaha_client) {
+    AddOmahaClientWorkItems(list);
+  }
 
   return true;
 }
 
-void AddUnregisterHostRegistryWorkItems(WorkItemList* list) {
+void AddUnregisterHostRegistryWorkItems(bool unregister_omaha_client,
+                                        WorkItemList* list) {
   CHECK(list);
 
   for (const auto& entry : kNativeMessagingEntries) {
@@ -494,19 +507,16 @@ void AddUnregisterHostRegistryWorkItems(WorkItemList* list) {
   list->AddDeleteRegKeyWorkItem(HKEY_LOCAL_MACHINE, uninstall_key,
                                 WorkItem::kWow64Default);
 
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  std::wstring omaha_key =
-      base::StrCat({L"SOFTWARE\\Google\\Update\\Clients\\", kOmahaAppId});
-  for (REGSAM view : kBothRegistryViews) {
-    list->AddDeleteRegKeyWorkItem(HKEY_LOCAL_MACHINE, omaha_key, view);
+  if (unregister_omaha_client) {
+    AddUnregisterOmahaClientWorkItems(list);
   }
-#endif
 }
 
 }  // namespace
 
 HostRegistryWorkItem::HostRegistryWorkItem(const base::FilePath& install_dir)
     : install_dir_(install_dir),
+      register_omaha_client_(kDefaultRegisterOmahaClient),
       work_item_list_(WorkItem::CreateWorkItemList()) {}
 
 HostRegistryWorkItem::~HostRegistryWorkItem() = default;
@@ -517,7 +527,8 @@ bool HostRegistryWorkItem::DoImpl() {
 
   work_item_list_->set_best_effort(best_effort());
   work_item_list_->set_rollback_enabled(rollback_enabled());
-  if (!AddHostRegistryWorkItems(install_dir_, work_item_list_.get())) {
+  if (!AddHostRegistryWorkItems(install_dir_, register_omaha_client_,
+                                work_item_list_.get())) {
     return false;
   }
   return work_item_list_->Do();
@@ -531,7 +542,8 @@ void HostRegistryWorkItem::RollbackImpl() {
 }
 
 UnregisterRegistryWorkItem::UnregisterRegistryWorkItem()
-    : work_item_list_(WorkItem::CreateWorkItemList()) {
+    : unregister_omaha_client_(kDefaultRegisterOmahaClient),
+      work_item_list_(WorkItem::CreateWorkItemList()) {
   set_best_effort(true);
   set_rollback_enabled(false);
 }
@@ -544,7 +556,8 @@ bool UnregisterRegistryWorkItem::DoImpl() {
 
   work_item_list_->set_best_effort(true);
   work_item_list_->set_rollback_enabled(false);
-  AddUnregisterHostRegistryWorkItems(work_item_list_.get());
+  AddUnregisterHostRegistryWorkItems(unregister_omaha_client_,
+                                     work_item_list_.get());
   return work_item_list_->Do();
 }
 

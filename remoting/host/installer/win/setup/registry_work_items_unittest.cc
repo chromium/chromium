@@ -23,7 +23,6 @@
 #include "base/win/registry.h"
 #include "base/win/scoped_localalloc.h"
 #include "base/win/win_util.h"
-#include "build/branding_buildflags.h"
 #include "remoting/base/registry_test_helper_win.h"
 #include "remoting/base/version.h"
 #include "remoting/host/installer/win/setup/installer_constants.h"
@@ -514,12 +513,13 @@ TEST_F(RegistryWorkItemsTest, UnregisterUninstallEntry) {
   EXPECT_FALSE(RegistryTestHelperWin::KeyExists(key_path));
 }
 
-TEST_F(RegistryWorkItemsTest, RegisterOmahaClient) {
-  ASSERT_TRUE(RegisterHostEntries());
+TEST_F(RegistryWorkItemsTest, RegisterAndUnregisterOmahaClientWhenEnabled) {
+  HostRegistryWorkItem register_item(install_dir_);
+  register_item.set_register_omaha_client_for_testing(true);
+  ASSERT_TRUE(register_item.Do());
 
   std::wstring omaha_path =
       base::StrCat({L"SOFTWARE\\Google\\Update\\Clients\\", kOmahaAppId});
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   std::wstring expected_version = base::UTF8ToWide(REMOTING_VERSION_STRING);
   for (REGSAM view : kBothRegistryViews) {
     EXPECT_EQ(RegistryTestHelperWin::ReadStringValue(omaha_path, L"pv", view),
@@ -527,23 +527,78 @@ TEST_F(RegistryWorkItemsTest, RegisterOmahaClient) {
     EXPECT_EQ(RegistryTestHelperWin::ReadStringValue(omaha_path, L"name", view),
               kProductName);
   }
-#else
+
+  UnregisterRegistryWorkItem unregister_item;
+  unregister_item.set_unregister_omaha_client_for_testing(true);
+  ASSERT_TRUE(unregister_item.Do());
+
   for (REGSAM view : kBothRegistryViews) {
     EXPECT_FALSE(RegistryTestHelperWin::KeyExists(omaha_path, view));
   }
-#endif
 }
 
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-TEST_F(RegistryWorkItemsTest, UnregisterOmahaClient) {
-  ASSERT_TRUE(RegisterHostEntries());
-
-  UnregisterHostEntries();
+TEST_F(RegistryWorkItemsTest, OmahaClientSkippedWhenDisabled) {
+  HostRegistryWorkItem register_item(install_dir_);
+  register_item.set_register_omaha_client_for_testing(false);
+  ASSERT_TRUE(register_item.Do());
 
   std::wstring omaha_path =
       base::StrCat({L"SOFTWARE\\Google\\Update\\Clients\\", kOmahaAppId});
   for (REGSAM view : kBothRegistryViews) {
     EXPECT_FALSE(RegistryTestHelperWin::KeyExists(omaha_path, view));
+  }
+
+  // Verify disabled unregistration leaves any pre-existing Omaha key intact.
+  for (REGSAM view : kBothRegistryViews) {
+    base::win::RegKey key(HKEY_LOCAL_MACHINE, omaha_path.c_str(),
+                          KEY_CREATE_SUB_KEY | KEY_SET_VALUE | view);
+    ASSERT_TRUE(key.Valid());
+  }
+  UnregisterRegistryWorkItem unregister_item;
+  unregister_item.set_unregister_omaha_client_for_testing(false);
+  ASSERT_TRUE(unregister_item.Do());
+
+  for (REGSAM view : kBothRegistryViews) {
+    EXPECT_TRUE(RegistryTestHelperWin::KeyExists(omaha_path, view));
+  }
+}
+
+#if defined(OFFICIAL_BUILD)
+TEST_F(RegistryWorkItemsTest,
+       DefaultRegistersAndUnregistersOmahaClientOnOfficialBuild) {
+  ASSERT_TRUE(RegisterHostEntries());
+
+  std::wstring omaha_path =
+      base::StrCat({L"SOFTWARE\\Google\\Update\\Clients\\", kOmahaAppId});
+  for (REGSAM view : kBothRegistryViews) {
+    EXPECT_TRUE(RegistryTestHelperWin::KeyExists(omaha_path, view));
+  }
+
+  UnregisterHostEntries();
+
+  for (REGSAM view : kBothRegistryViews) {
+    EXPECT_FALSE(RegistryTestHelperWin::KeyExists(omaha_path, view));
+  }
+}
+#else
+TEST_F(RegistryWorkItemsTest, DefaultSkipsOmahaClientOnNonOfficialBuild) {
+  ASSERT_TRUE(RegisterHostEntries());
+
+  std::wstring omaha_path =
+      base::StrCat({L"SOFTWARE\\Google\\Update\\Clients\\", kOmahaAppId});
+  for (REGSAM view : kBothRegistryViews) {
+    EXPECT_FALSE(RegistryTestHelperWin::KeyExists(omaha_path, view));
+  }
+
+  for (REGSAM view : kBothRegistryViews) {
+    base::win::RegKey key(HKEY_LOCAL_MACHINE, omaha_path.c_str(),
+                          KEY_CREATE_SUB_KEY | KEY_SET_VALUE | view);
+    ASSERT_TRUE(key.Valid());
+  }
+  UnregisterHostEntries();
+
+  for (REGSAM view : kBothRegistryViews) {
+    EXPECT_TRUE(RegistryTestHelperWin::KeyExists(omaha_path, view));
   }
 }
 #endif
