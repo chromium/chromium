@@ -418,14 +418,9 @@ public class SignOutCoordinatorTest {
 
     @Test
     @SmallTest
-    // There can be situations where unsynced data exists during the sign-in undo flow. In this
-    // case, the undo flow should not throw an exception.
-    public void testUndoSignInWithSnackbarWithUnsyncedData() {
+    public void testUndoSignInWithSnackbar() {
         setUpMocks();
-        mUnsyncedDataTypes.add(DataType.BOOKMARKS);
-        @SignoutReason
-        int signOutReason = SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_BOOKMARKS;
-        mockSignOutSuccess(signOutReason);
+        mockSignOutSuccess(SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
@@ -433,7 +428,6 @@ public class SignOutCoordinatorTest {
                                 sActivityTestRule.getActivity(),
                                 mProfile,
                                 mSnackbarManager,
-                                signOutReason,
                                 mOnSignOut));
 
         verifySignOutAndSnackbar();
@@ -441,18 +435,22 @@ public class SignOutCoordinatorTest {
 
     @Test
     @SmallTest
-    public void testUndoSignInWithSnackbarThrowsForUnsupportedReasons() {
-        for (@SignoutReason int reason = 0; reason <= SignoutReason.MAX_VALUE; reason++) {
-            switch (reason) {
-                case SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_BOOKMARKS:
-                case SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_NTP:
-                case SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_RECENT_TABS:
-                case SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_AUTOFILL_AND_PASSWORDS:
-                    continue;
-            }
-            // All other reasons should throw.
-            assertUndoSignInWithSnackbarThrows(IllegalArgumentException.class, reason);
-        }
+    // There can be situations where unsynced data exists during the sign-in undo flow. In this
+    // case, the undo flow should not throw an exception.
+    public void testUndoSignInWithSnackbarWithUnsyncedData() {
+        setUpMocks();
+        mUnsyncedDataTypes.add(DataType.BOOKMARKS);
+        mockSignOutSuccess(SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        SignOutCoordinator.undoSignInWithSnackbar(
+                                sActivityTestRule.getActivity(),
+                                mProfile,
+                                mSnackbarManager,
+                                mOnSignOut));
+
+        verifySignOutAndSnackbar();
     }
 
     @Test
@@ -461,9 +459,7 @@ public class SignOutCoordinatorTest {
         IdentityServicesProvider.setIdentityManagerForTesting(mIdentityManagerMock);
         doReturn(false).when(mIdentityManagerMock).hasPrimaryAccount();
 
-        assertUndoSignInWithSnackbarThrows(
-                IllegalStateException.class,
-                SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_BOOKMARKS);
+        assertUndoSignInWithSnackbarThrows(IllegalStateException.class);
     }
 
     @Test
@@ -603,7 +599,7 @@ public class SignOutCoordinatorTest {
     }
 
     private <T extends Throwable> void assertUndoSignInWithSnackbarThrows(
-            Class<T> expectedThrowable, @SignoutReason int reason) {
+            Class<T> expectedThrowable) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     Assert.assertThrows(
@@ -613,7 +609,6 @@ public class SignOutCoordinatorTest {
                                             sActivityTestRule.getActivity(),
                                             mProfile,
                                             mSnackbarManager,
-                                            reason,
                                             mOnSignOut));
                 });
         verify(mOnSignOut, never()).run();

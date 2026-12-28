@@ -2064,7 +2064,7 @@ IN_PROC_BROWSER_TEST_F(
   // aforementioned regression the concurrent modification of the sync consent
   // was causing the failure of the opportunistic retrieval).
   identity_manager->GetPrimaryAccountMutator()->RevokeSyncConsent(
-      signin_metrics::ProfileSignout::kUserTappedUndoRightAfterSignInFromNtp);
+      signin_metrics::ProfileSignout::kTest);
   // The change of the Sync consent shouldn't impact the opportunistic key
   // retrieval.
   EXPECT_EQ(enclave_keys_waiter.Wait(),

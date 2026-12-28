@@ -204,27 +204,13 @@ public class SignOutCoordinator {
      * @param context Context to create the view.
      * @param profile The Profile to sign out of.
      * @param snackbarManager The manager for displaying snackbars at the bottom of the activity.
-     * @param signOutReason The access point to sign out from.
      * @param onSignOut A {@link Runnable} is called on the UI thread when the sign-out flow
      *     finishes. If sign-out fails it will not be called.
      */
     @MainThread
     static void undoSignInWithSnackbar(
-            Context context,
-            Profile profile,
-            SnackbarManager snackbarManager,
-            @SignoutReason int signOutReason,
-            Runnable onSignOut) {
+            Context context, Profile profile, SnackbarManager snackbarManager, Runnable onSignOut) {
         ThreadUtils.assertOnUiThread();
-        switch (signOutReason) {
-            case SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_BOOKMARKS:
-            case SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_NTP:
-            case SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_RECENT_TABS:
-            case SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_AUTOFILL_AND_PASSWORDS:
-                break;
-            default:
-                throw new IllegalArgumentException("Invalid signOutReason: " + signOutReason);
-        }
 
         IdentityManager identityManager =
                 assumeNonNull(IdentityServicesProvider.get().getIdentityManager(profile));
@@ -245,7 +231,7 @@ public class SignOutCoordinator {
                 snackbarManager,
                 signinManager,
                 syncService,
-                signOutReason,
+                SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN,
                 onSignOut,
                 false);
     }

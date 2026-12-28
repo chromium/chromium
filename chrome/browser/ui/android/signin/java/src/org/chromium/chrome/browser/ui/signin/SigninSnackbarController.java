@@ -20,8 +20,6 @@ import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncHelper;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.identitymanager.PrimaryAccountChangeEvent;
-import org.chromium.components.signin.metrics.SigninAccessPoint;
-import org.chromium.components.signin.metrics.SignoutReason;
 
 /**
  * Shows a snackbar after a successful sign-in, which allows the user to undo the sign-in. This
@@ -52,7 +50,6 @@ class SigninSnackbarController
 
     private final Activity mActivity;
     private final Profile mProfile;
-    private final @SignoutReason int mSignoutReason;
     private final HistorySyncHelper mHistorySyncHelper;
     private final SnackbarManager mSnackbarManager;
     private final IdentityManager mIdentityManager;
@@ -61,14 +58,12 @@ class SigninSnackbarController
     private SigninSnackbarController(
             Activity activity,
             Profile profile,
-            @SignoutReason int signoutReason,
             HistorySyncHelper historySyncHelper,
             SnackbarManager snackbarManager,
             IdentityManager identityManager,
             Listener listener) {
         mActivity = activity;
         mProfile = profile;
-        mSignoutReason = signoutReason;
         mHistorySyncHelper = historySyncHelper;
         mSnackbarManager = snackbarManager;
         mIdentityManager = identityManager;
@@ -102,7 +97,6 @@ class SigninSnackbarController
                 mActivity.getApplicationContext(),
                 mProfile,
                 mSnackbarManager,
-                mSignoutReason,
                 () -> {
                     assertNonNull(mListener).onSigninUndone();
                     mListener = null;
@@ -133,7 +127,6 @@ class SigninSnackbarController
     public static void showUndoSnackbarIfNeeded(
             Activity activity,
             Profile profile,
-            @SigninAccessPoint int signinAccessPoint,
             @Nullable SnackbarManager snackbarManager,
             Listener listener,
             SigninAndHistorySyncCoordinator.Result result) {
@@ -161,7 +154,6 @@ class SigninSnackbarController
                 new SigninSnackbarController(
                         activity,
                         profile,
-                        getSignoutReason(signinAccessPoint),
                         HistorySyncHelper.getForProfile(profile),
                         snackbarManager,
                         identityManager,
@@ -177,20 +169,5 @@ class SigninSnackbarController
         // dismiss it, which would call onDismissNoAction().
         identityManager.addObserver(controller);
         snackbarManager.showSnackbar(snackbar);
-    }
-
-    static @SignoutReason int getSignoutReason(@SigninAccessPoint int signinAccessPoint) {
-        return switch (signinAccessPoint) {
-            case SigninAccessPoint.BOOKMARK_MANAGER ->
-                    SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_BOOKMARKS;
-            case SigninAccessPoint.NTP_FEED_TOP_PROMO ->
-                    SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_NTP;
-            case SigninAccessPoint.RECENT_TABS ->
-                    SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_RECENT_TABS;
-            case SigninAccessPoint.SETTINGS_AUTOFILL_AND_PASSWORDS ->
-                    SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_AUTOFILL_AND_PASSWORDS;
-            default ->
-                    throw new IllegalStateException("Forbidden access point: " + signinAccessPoint);
-        };
     }
 }

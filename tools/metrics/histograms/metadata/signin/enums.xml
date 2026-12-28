@@ -1989,8 +1989,8 @@ chromium-metrics-reviews@google.com.
     sign out.
   </int>
   <int value="26" label="User tapped on undo right after signin">
-    User tapped on the 'Undo' button in a snackbar shown right after signin
-    through promo in bookmarks and reading list page. (iOS only).
+    User tapped on the 'Undo' button in a snackbar shown right after signin.
+    (Mobile only).
   </int>
   <int value="27" label="User declined history sync after dedicated sign-in">
     User has signed-in previously for the sole purpose of enabling history sync
@@ -2067,17 +2067,20 @@ chromium-metrics-reviews@google.com.
     or see the migration dialog.
   </int>
   <int value="42"
-      label="User tapped on undo right after signin through bookmarks promo">
+      label="(Obsolete) User tapped on undo right after signin through
+             bookmarks promo. Deprecated as of 12/2026.">
     User tapped on the 'Undo' button in a snackbar shown right after signin
     through bookmarks promo. (Android only).
   </int>
   <int value="43"
-      label="User tapped on undo right after signin through ntp promo">
+      label="(Obsolete) User tapped on undo right after signin through ntp
+             promo. Deprecated as of 12/2026.">
     User tapped on the 'Undo' button in a snackbar shown right after signin
     through ntp promo. (Android only).
   </int>
   <int value="44"
-      label="User tapped on undo right after signin through recent tabs promo">
+      label="(Obsolete) User tapped on undo right after signin through recent
+             tabs promo. Deprecated as of 12/2026.">
     User tapped on the 'Undo' button in a snackbar shown right after signin
     through recent tabs promo. (Android only).
   </int>
@@ -2086,8 +2089,8 @@ chromium-metrics-reviews@google.com.
     signin. (iOS only).
   </int>
   <int value="46"
-      label="User tapped on undo right after signin through autofill and
-             passwords sign-in promo">
+      label="(Obsolete) User tapped on undo right after signin through
+             autofill and passwords sign-in promo. Deprecated as of 12/2026.">
     User tapped on the 'Undo' button in a snackbar shown right after signin
     through autofill and passwords promo. (Android only).
   </int>

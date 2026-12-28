@@ -94,8 +94,8 @@ enum class ProfileSignout {
   // User cleared account cookies when there's no sync consent, which has caused
   // sign out.
   // Deprecated: kUserDeletedAccountCookies = 25,
-  // User tapped 'Undo' in a snackbar that is shown right after sign-in through
-  // promo in bookmarks and reading list page. iOS only.
+  // User tapped 'Undo' in a snackbar that is shown right after sign-in. Mobile
+  // only.
   kUserTappedUndoRightAfterSignIn = 26,
   // User has signed-in previously for the sole purpose of enabling history sync
   // (eg. using history sync promo in recent tabs), but declined history sync
@@ -143,19 +143,20 @@ enum class ProfileSignout {
   kForcedDiceMigration = 41,
   // User tapped 'Undo' in a snackbar that is shown right after sign-in through
   // bookmark promo. Android only.
-  kUserTappedUndoRightAfterSignInFromBookmarks = 42,
+  // Deprecated (12/2026): kUserTappedUndoRightAfterSignInFromBookmarks = 42,
   // User tapped 'Undo' in a snackbar that is shown right after sign-in through
   // ntp promo. Android only.
-  kUserTappedUndoRightAfterSignInFromNtp = 43,
+  // Deprecated (12/2026): kUserTappedUndoRightAfterSignInFromNtp = 43,
   // User tapped 'Undo' in a snackbar that is shown right after sign-in through
   // recent tabs promo. Android only.
-  kUserTappedUndoRightAfterSignInFromRecentTabs = 44,
+  // Deprecated (12/2026): kUserTappedUndoRightAfterSignInFromRecentTabs = 44,
   // A forced sign-out when the account capability CanSignInToChrome restricts
   // signin.
   kSignoutFromCanSignInToChromeCapability = 45,
   // User tapped 'Undo' in a snackbar that is shown right after sign-in through
   // Autofill and Passwords Sign-in promo. Android only.
-  kUserTappedUndoRightAfterSignInFromAutofillAndPasswords = 46,
+  // Deprecated (12/2026):
+  // kUserTappedUndoRightAfterSignInFromAutofillAndPasswords = 46,
   // User tapped 'Sign out' on the enterprise signals disclaimer or dismissed it
   // by sliding down, using back press or by tapping outside of the dialog.
   // Android only.

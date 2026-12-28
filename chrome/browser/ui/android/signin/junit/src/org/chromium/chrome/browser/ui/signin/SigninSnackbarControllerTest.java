@@ -33,8 +33,6 @@ import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.signin.history_sync.HistorySyncHelper;
-import org.chromium.components.signin.metrics.SigninAccessPoint;
-import org.chromium.components.signin.metrics.SignoutReason;
 import org.chromium.components.signin.test.util.FakeIdentityManager;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.components.sync.SyncService;
@@ -76,24 +74,14 @@ public class SigninSnackbarControllerTest {
     @Test
     public void testShowUndoSnackbarIfNeeded_resultAborted_snackbarNotShown() {
         SigninSnackbarController.showUndoSnackbarIfNeeded(
-                mActivity,
-                mProfile,
-                SigninAccessPoint.BOOKMARK_MANAGER,
-                mSnackbarManager,
-                mListener,
-                ABORTED);
+                mActivity, mProfile, mSnackbarManager, mListener, ABORTED);
         verifyNoInteractions(mSnackbarManager);
     }
 
     @Test
     public void testShowUndoSnackbarIfNeeded_resultHistorySyncOnly_snackbarNotShown() {
         SigninSnackbarController.showUndoSnackbarIfNeeded(
-                mActivity,
-                mProfile,
-                SigninAccessPoint.BOOKMARK_MANAGER,
-                mSnackbarManager,
-                mListener,
-                HISTORY_SYNC_ONLY);
+                mActivity, mProfile, mSnackbarManager, mListener, HISTORY_SYNC_ONLY);
         verifyNoInteractions(mSnackbarManager);
     }
 
@@ -102,12 +90,7 @@ public class SigninSnackbarControllerTest {
         when(mIdentityServicesProvider.getIdentityManager(mProfile)).thenReturn(mIdentityManager);
 
         SigninSnackbarController.showUndoSnackbarIfNeeded(
-                mActivity,
-                mProfile,
-                SigninAccessPoint.BOOKMARK_MANAGER,
-                mSnackbarManager,
-                mListener,
-                SIGN_IN_ONLY);
+                mActivity, mProfile, mSnackbarManager, mListener, SIGN_IN_ONLY);
 
         ArgumentCaptor<Snackbar> snackbarCaptor = ArgumentCaptor.forClass(Snackbar.class);
         verify(mSnackbarManager).showSnackbar(snackbarCaptor.capture());
@@ -124,12 +107,7 @@ public class SigninSnackbarControllerTest {
         when(mIdentityServicesProvider.getSigninManager(mProfile)).thenReturn(mSigninManager);
 
         SigninSnackbarController.showUndoSnackbarIfNeeded(
-                mActivity,
-                mProfile,
-                SigninAccessPoint.BOOKMARK_MANAGER,
-                mSnackbarManager,
-                mListener,
-                SIGN_IN_ONLY);
+                mActivity, mProfile, mSnackbarManager, mListener, SIGN_IN_ONLY);
         clickSnackbarUndoButton();
         verifyNoInteractions(mHistorySyncHelper);
     }
@@ -140,12 +118,7 @@ public class SigninSnackbarControllerTest {
         when(mIdentityServicesProvider.getSigninManager(mProfile)).thenReturn(mSigninManager);
 
         SigninSnackbarController.showUndoSnackbarIfNeeded(
-                mActivity,
-                mProfile,
-                SigninAccessPoint.BOOKMARK_MANAGER,
-                mSnackbarManager,
-                mListener,
-                SIGN_IN_AND_HISTORY_SYNC);
+                mActivity, mProfile, mSnackbarManager, mListener, SIGN_IN_AND_HISTORY_SYNC);
         clickSnackbarUndoButton();
         verify(mHistorySyncHelper).setHistoryAndTabsSync(false);
     }
@@ -155,12 +128,7 @@ public class SigninSnackbarControllerTest {
         when(mIdentityServicesProvider.getIdentityManager(mProfile)).thenReturn(mIdentityManager);
 
         SigninSnackbarController.showUndoSnackbarIfNeeded(
-                mActivity,
-                mProfile,
-                SigninAccessPoint.BOOKMARK_MANAGER,
-                mSnackbarManager,
-                mListener,
-                SIGN_IN_ONLY);
+                mActivity, mProfile, mSnackbarManager, mListener, SIGN_IN_ONLY);
         ArgumentCaptor<Snackbar> snackbarCaptor = ArgumentCaptor.forClass(Snackbar.class);
         verify(mSnackbarManager).showSnackbar(snackbarCaptor.capture());
         SnackbarManager.SnackbarController controller = snackbarCaptor.getValue().getController();
@@ -178,12 +146,7 @@ public class SigninSnackbarControllerTest {
         when(mIdentityServicesProvider.getIdentityManager(mProfile)).thenReturn(mIdentityManager);
 
         SigninSnackbarController.showUndoSnackbarIfNeeded(
-                mActivity,
-                mProfile,
-                SigninAccessPoint.BOOKMARK_MANAGER,
-                mSnackbarManager,
-                mListener,
-                SIGN_IN_ONLY);
+                mActivity, mProfile, mSnackbarManager, mListener, SIGN_IN_ONLY);
         ArgumentCaptor<Snackbar> snackbarCaptor = ArgumentCaptor.forClass(Snackbar.class);
         verify(mSnackbarManager).showSnackbar(snackbarCaptor.capture());
         Snackbar snackbar = snackbarCaptor.getValue();
@@ -200,46 +163,12 @@ public class SigninSnackbarControllerTest {
         when(mIdentityServicesProvider.getSigninManager(mProfile)).thenReturn(mSigninManager);
 
         SigninSnackbarController.showUndoSnackbarIfNeeded(
-                mActivity,
-                mProfile,
-                SigninAccessPoint.BOOKMARK_MANAGER,
-                mSnackbarManager,
-                mListener,
-                SIGN_IN_ONLY);
+                mActivity, mProfile, mSnackbarManager, mListener, SIGN_IN_ONLY);
         clickSnackbarUndoButton();
 
         mIdentityManager.setPrimaryAccount(null);
 
         verify(mSnackbarManager, never()).dismissSnackbars(any());
-    }
-
-    @Test
-    public void testSignOutReasonFromBookmarks() {
-        assertEquals(
-                SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_BOOKMARKS,
-                SigninSnackbarController.getSignoutReason(SigninAccessPoint.BOOKMARK_MANAGER));
-    }
-
-    @Test
-    public void testSignOutReasonFromNtp() {
-        assertEquals(
-                SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_NTP,
-                SigninSnackbarController.getSignoutReason(SigninAccessPoint.NTP_FEED_TOP_PROMO));
-    }
-
-    @Test
-    public void testSignOutReasonFromRecentTabs() {
-        assertEquals(
-                SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_RECENT_TABS,
-                SigninSnackbarController.getSignoutReason(SigninAccessPoint.RECENT_TABS));
-    }
-
-    @Test
-    public void testSignOutReasonFromAutofillAndPasswords() {
-        assertEquals(
-                SignoutReason.USER_TAPPED_UNDO_RIGHT_AFTER_SIGN_IN_FROM_AUTOFILL_AND_PASSWORDS,
-                SigninSnackbarController.getSignoutReason(
-                        SigninAccessPoint.SETTINGS_AUTOFILL_AND_PASSWORDS));
     }
 
     private void clickSnackbarUndoButton() {

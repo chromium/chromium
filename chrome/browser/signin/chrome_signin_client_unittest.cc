@@ -264,13 +264,6 @@ bool IsAlwaysAllowedSignoutSources(
     case signin_metrics::ProfileSignout::kSigninManagerUpdateUPA:
     case signin_metrics::ProfileSignout::kUserTappedUndoRightAfterSignIn:
     case signin_metrics::ProfileSignout::
-        kUserTappedUndoRightAfterSignInFromBookmarks:
-    case signin_metrics::ProfileSignout::kUserTappedUndoRightAfterSignInFromNtp:
-    case signin_metrics::ProfileSignout::
-        kUserTappedUndoRightAfterSignInFromRecentTabs:
-    case signin_metrics::ProfileSignout::
-        kUserTappedUndoRightAfterSignInFromAutofillAndPasswords:
-    case signin_metrics::ProfileSignout::
         kUserDeclinedHistorySyncAfterDedicatedSignIn:
     case signin_metrics::ProfileSignout::kDeviceLockRemovedOnAutomotive:
     case signin_metrics::ProfileSignout::kRevokeSyncFromSettings:
@@ -375,11 +368,6 @@ const signin_metrics::ProfileSignout kSignoutSources[] = {
     signin_metrics::ProfileSignout::kSigninManagerUpdateUPA,
     signin_metrics::ProfileSignout::kUserTappedUndoRightAfterSignIn,
     signin_metrics::ProfileSignout::
-        kUserTappedUndoRightAfterSignInFromBookmarks,
-    signin_metrics::ProfileSignout::kUserTappedUndoRightAfterSignInFromNtp,
-    signin_metrics::ProfileSignout::
-        kUserTappedUndoRightAfterSignInFromRecentTabs,
-    signin_metrics::ProfileSignout::
         kUserDeclinedHistorySyncAfterDedicatedSignIn,
     signin_metrics::ProfileSignout::kDeviceLockRemovedOnAutomotive,
     signin_metrics::ProfileSignout::kRevokeSyncFromSettings,
@@ -396,14 +384,12 @@ const signin_metrics::ProfileSignout kSignoutSources[] = {
     signin_metrics::ProfileSignout::kUserDeclinedEnterpriseManagementDisclaimer,
     signin_metrics::ProfileSignout::kForcedDiceMigration,
     signin_metrics::ProfileSignout::kSignoutFromCanSignInToChromeCapability,
-    signin_metrics::ProfileSignout::
-        kUserTappedUndoRightAfterSignInFromAutofillAndPasswords,
     signin_metrics::ProfileSignout::kUserDeclinedEnterpriseSignalsDisclaimer,
 };
 
 // kNumberOfObsoleteSignoutSources should be updated when a ProfileSignout
 // value is deprecated.
-const int kNumberOfObsoleteSignoutSources = 10;
+const int kNumberOfObsoleteSignoutSources = 14;
 static_assert(std::size(kSignoutSources) + kNumberOfObsoleteSignoutSources ==
                   static_cast<int>(signin_metrics::ProfileSignout::kMaxValue) +
                       1,

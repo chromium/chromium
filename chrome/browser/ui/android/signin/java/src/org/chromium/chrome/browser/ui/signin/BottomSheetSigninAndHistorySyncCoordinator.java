@@ -868,7 +868,6 @@ public class BottomSheetSigninAndHistorySyncCoordinator extends SigninAndHistory
             SigninSnackbarController.showUndoSnackbarIfNeeded(
                     mActivity,
                     assertNonNull(mProfile),
-                    mSigninAccessPoint,
                     mSnackbarManagerSupplier == null ? null : mSnackbarManagerSupplier.get(),
                     this,
                     result);
