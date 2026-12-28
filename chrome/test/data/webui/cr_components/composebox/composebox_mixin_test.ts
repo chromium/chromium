@@ -2032,7 +2032,7 @@ suite('ComposeboxMixinTest', () => {
 
         const metricName =
             'TestEmbedder.AimEntrypoint.AimPopup.ContextualElement.Clicked';
-        const unknownKey: number = 999;
+        const unknownKey = 999;
         element.onToolClick(new CustomEvent('tool-click', {
           detail: {toolMode: unknownKey},
         }));

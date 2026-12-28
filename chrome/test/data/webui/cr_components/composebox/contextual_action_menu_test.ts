@@ -1184,8 +1184,8 @@ suite('ContextualActionMenu', () => {
 
   test('Renders tools and models outside the Mojom enums', async () => {
     loadTimeData.overrideValues({useSearchboxConfigIconIds: false});
-    const unknownTool: number = 999;
-    const unknownModel: number = 999;
+    const unknownTool = 999;
+    const unknownModel = 999;
     actionMenu.inputState = new MockInputState({
       allowedTools: [unknownTool],
       toolConfigs: [],

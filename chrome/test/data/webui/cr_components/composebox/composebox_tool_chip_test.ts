@@ -133,7 +133,7 @@ suite('ComposeboxToolChipTest', () => {
 
   test('Renders a tool outside the Mojom enum without a config', async () => {
     loadTimeData.overrideValues({useSearchboxConfigIconIds: false});
-    const unknownTool: number = 999;
+    const unknownTool = 999;
     toolChip['inputState'] = new MockInputState({
       activeTool: unknownTool,
       toolConfigs: [],
