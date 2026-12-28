@@ -11,8 +11,6 @@
 :host {
   --cr-toast-background: var(--color-toast-background,
       var(--cr-fallback-color-inverse-surface));
-  --cr-toast-button-color: var(--color-toast-button,
-      var(--cr-fallback-color-inverse-primary));
   --cr-toast-text-color: var(--color-toast-foreground,
       var(--cr-fallback-color-inverse-on-surface));
   --cr-focus-outline-color: var(--cr-focus-outline-inverse-color);
@@ -65,7 +63,8 @@
 :host ::slotted(cr-button) {
   background-color: transparent !important;
   border: none !important;
-  color: var(--cr-toast-button-color) !important;
+  color: var(--color-toast-button,
+      var(--cr-fallback-color-inverse-primary)) !important;
   margin-inline-start: 32px !important;
   min-width: 52px !important;
   padding: 8px !important;

@@ -9,6 +9,12 @@ there is a strong justification for why a more limited sharing model (see
 chrome/browser/resources/settings_shared/ for an example) is not more
 appropriate.
 
+These components are basic building blocks that should look and behave similarly
+across all WebUI clients. Avoid adding single-client hooks, CSS styling
+overrides, and logic when feasible; prefer either updating components uniformly
+for all clients, or implementing fully customized components for more
+specialized use cases.
+
 These web components must have corresponding unit tests in
 chrome/test/data/webui/cr_elements.
 

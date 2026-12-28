@@ -8,12 +8,11 @@ import type {CrSearchFieldElement} from './cr_search_field.js';
 
 export function getHtml(this: CrSearchFieldElement) {
   return html`
-<cr-icon id="searchIcon" icon="${this.iconOverride}" part="searchIcon">
-</cr-icon>
-<cr-input id="searchInput" part="searchInput"
-    @search="${this.onSearchTermSearch}" @input="${this.onSearchTermInput}"
-    aria-label="${this.label}" type="search" ?autofocus="${this.autofocus}"
-    .placeholder="${this.label}" spellcheck="false">
+<cr-icon id="searchIcon" icon="${this.iconOverride}"></cr-icon>
+<cr-input id="searchInput" @search="${this.onSearchTermSearch}"
+    @input="${this.onSearchTermInput}" aria-label="${this.label}" type="search"
+    ?autofocus="${this.autofocus}" .placeholder="${this.label}"
+    spellcheck="false">
   <cr-icon id="searchIconInline" slot="inline-prefix" icon="cr:search">
   </cr-icon>
   <cr-icon-button id="clearSearch" class="icon-cancel" slot="suffix"

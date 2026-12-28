@@ -10,12 +10,12 @@
 
 /* Common radio-button styling for Material Design WebUI. */
 :host {
-  --cr-radio-button-checked-color:
+  --cr-radio-button-checked-color_:
       var(--color-radio-button-foreground-checked,
           var(--cr-fallback-color-primary));
   --cr-radio-button-checked-ripple-color:
       var(--cr-active-background-color);
-  --cr-radio-button-ink-size: 32px;
+  --cr-radio-button-ink-size_: 32px;
   --cr-radio-button-size: 16px;
   --cr-radio-button-unchecked-color:
   var(--color-radio-button-foreground-unchecked,
@@ -23,7 +23,7 @@
   --cr-radio-button-unchecked-ripple-color:
       var(--cr-active-background-color);
 
-  --ink-to-circle: calc((var(--cr-radio-button-ink-size) -
+  --ink-to-circle_: calc((var(--cr-radio-button-ink-size_) -
                          var(--cr-radio-button-size)) / 2);
   align-items: center;
   display: flex;
@@ -34,7 +34,7 @@
 
 @media (forced-colors: active) {
   :host {
-    --cr-radio-button-checked-color: SelectedItem;
+    --cr-radio-button-checked-color_: SelectedItem;
     --cr-radio-button-unchecked-color: CanvasText;
   }
 
@@ -48,7 +48,7 @@
   /* Disable pointer events for this whole element, as outer on-click gets
    * triggered when clicking anywhere in :host. */
   pointer-events: none;
-  --cr-radio-button-checked-color: var(--color-radio-foreground-disabled,
+  --cr-radio-button-checked-color_: var(--color-radio-foreground-disabled,
       var(--cr-fallback-color-disabled-foreground));
   --cr-radio-button-unchecked-color:
       var(--color-radio-foreground-disabled,
@@ -109,7 +109,7 @@ paper-ripple {
 }
 
 :host([checked]) .disc-border {
-  border-color: var(--cr-radio-button-checked-color);
+  border-color: var(--cr-radio-button-checked-color_);
 }
 
 #button:focus {
@@ -125,7 +125,7 @@ paper-ripple {
 }
 
 :host([checked]) .disc {
-  background-color: var(--cr-radio-button-checked-color);
+  background-color: var(--cr-radio-button-checked-color_);
   transform: scale(0.5);
 }
 
@@ -133,13 +133,13 @@ paper-ripple {
   border-radius: 50%;
   box-sizing: border-box;
   display: none;
-  height: var(--cr-radio-button-ink-size);
+  height: var(--cr-radio-button-ink-size_);
   left: 50%;
   pointer-events: none;
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: var(--cr-radio-button-ink-size);
+  width: var(--cr-radio-button-ink-size_);
 }
 
 #button:hover #overlay {
@@ -156,19 +156,19 @@ cr-ripple,
 paper-ripple {
   --paper-ripple-opacity: 1;  /* Opacity in each color's alpha. */
   color: var(--cr-radio-button-unchecked-ripple-color);
-  height: var(--cr-radio-button-ink-size);
-  left: calc(-1 * var(--ink-to-circle));
+  height: var(--cr-radio-button-ink-size_);
+  left: calc(-1 * var(--ink-to-circle_));
   pointer-events: none;
   position: absolute;
-  top: calc(-1 * var(--ink-to-circle));
+  top: calc(-1 * var(--ink-to-circle_));
   transition: color linear 80ms;
-  width: var(--cr-radio-button-ink-size);
+  width: var(--cr-radio-button-ink-size_);
 }
 
 :host-context([dir=rtl]) cr-ripple,
 :host-context([dir=rtl]) paper-ripple {
   left: auto;
-  right: calc(-1 * var(--ink-to-circle));
+  right: calc(-1 * var(--ink-to-circle_));
 }
 
 :host([checked]) cr-ripple,

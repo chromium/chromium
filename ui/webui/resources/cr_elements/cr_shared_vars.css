@@ -36,8 +36,6 @@ html {
   --google-green-200: rgb(var(--google-green-200-rgb));
   --google-green-300-rgb: 129, 201, 149;  /* #81c995 */
   --google-green-300: rgb(var(--google-green-300-rgb));
-  --google-green-400-rgb: 91, 185, 116;  /* #5bb974 */
-  --google-green-400: rgb(var(--google-green-400-rgb));
   --google-green-500-rgb: 52, 168, 83;  /* #34a853 */
   --google-green-500: rgb(var(--google-green-500-rgb));
   --google-green-600-rgb: 30, 142, 62;  /* #1e8e3e */
@@ -340,12 +338,11 @@ html {
     --cr-card-background-color: var(
         --color-webui-card-background, var(--google-grey-900-white-4-percent));
     --cr-focused-item-color: var(--google-grey-800);
-    --cr-form-field-label-color: var(--dark-secondary-color);
+    --cr-form-field-label-color: var(--cr-secondary-text-color);
     --cr-hairline-rgb: 255, 255, 255;
     --cr-iph-anchor-highlight-color: rgba(var(--google-grey-100-rgb), 0.1);
     --cr-menu-background-color: var(--google-grey-900);
     --cr-menu-background-focus-color: var(--google-grey-700);
-    --cr-menu-background-sheen: rgba(255, 255, 255, .06);  /* Only dark mode. */
     --cr-menu-shadow: rgba(0, 0, 0, .3) 0 1px 2px 0,
                       rgba(0, 0, 0, .15) 0 3px 6px 2px;
     --cr-separator-color: rgba(255, 255, 255, .1);

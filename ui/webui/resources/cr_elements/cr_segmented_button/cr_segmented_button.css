@@ -11,22 +11,20 @@
  * #css_wrapper_metadata_end */
 
 :host {
-  --cr-segmented-button-height: 44px;
   --cr-segmented-button-width: 100%;
-  --cr-segmented-button-padding: 2px;
   display: block;
 }
 
 cr-radio-group {
   border: 1px var(--color-segmented-button-border,
       var(--cr-fallback-color-tonal-outline)) solid;
-  border-radius: var(--cr-segmented-button-height);
+  border-radius: 44px;
   box-sizing: border-box;
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
-  height: var(--cr-segmented-button-height);
-  padding: var(--cr-segmented-button-padding);
+  height: 44px;
+  padding: 2px;
   width: var(--cr-segmented-button-width);
 }
 

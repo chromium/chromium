@@ -9,7 +9,7 @@
  * #css_wrapper_metadata_end */
 
 #button {
-  border-radius: var(--cr-segmented-button-height, 44px);
+  border-radius: 44px;
   box-sizing: border-box;
   color: var(--color-segmented-button-foreground-unchecked,
       var(--cr-fallback-color-on-surface-subtle));
@@ -35,7 +35,7 @@
 }
 
 #button #overlay {
-  border-radius: var(--cr-segmented-button-height, 44px);
+  border-radius: 44px;
   box-sizing: border-box;
   height: 100%;
   left: 0;

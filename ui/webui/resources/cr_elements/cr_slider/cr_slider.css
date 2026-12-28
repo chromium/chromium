@@ -13,24 +13,13 @@
 :host {
   --cr-slider-active-color: var(
       --color-slider-active, var(--cr-fallback-color-primary));
-  --cr-slider-active-text-color: var(
-      --color-slider-active-text, var(--cr-fallback-color-on-primary));
   --cr-slider-container-color: var(
       --color-slider-active-container, var(--cr-fallback-color-divider));
-  --cr-slider-container-disabled-color: var(
-      --color-slider-disabled-container,
-      var(--cr-fallback-color-surface-variant));
-  --cr-slider-disabled-color: var(
+  --cr-slider-disabled-color_: var(
       --color-slider-disabled, var(--cr-fallback-color-neutral-outline));
   --cr-slider-knob-color: var(
       --color-slider-active, var(--cr-fallback-color-primary));
-  --cr-slider-marker-active-color: var(
-      --color-slider-active-text, var(--cr-fallback-color-on-primary));
-  --cr-slider-marker-color: var(
-      --color-slider-active, var(--cr-fallback-color-primary));
-  --cr-slider-marker-disabled-color: var(
-      --color-slider-disabled, var(--cr-fallback-color-neutral-outline));
-  --cr-slider-position-transition: 80ms ease;
+  --cr-slider-position-transition_: 80ms ease;
   --cr-slider-ripple-color: var(
       --color-slider-active-ripple,
       var(--cr-active-on-primary-background-color));
@@ -107,12 +96,14 @@
 
 #markers::before,
 .active-marker::after {
-  background-color: var(--cr-slider-marker-active-color);
+  background-color: var(
+      --color-slider-active-text, var(--cr-fallback-color-on-primary));
 }
 
 #markers::after,
 .inactive-marker::after {
-  background-color: var(--cr-slider-marker-color);
+  background-color: var(
+      --color-slider-active, var(--cr-fallback-color-primary));
 }
 
 #bar {
@@ -120,7 +111,7 @@
 }
 
 :host([transiting_]) #bar {
-  transition: width var(--cr-slider-position-transition);
+  transition: width var(--cr-slider-position-transition_);
 }
 
 #knobAndLabel {
@@ -128,7 +119,7 @@
 }
 
 :host([transiting_]) #knobAndLabel {
-  transition: margin-inline-start var(--cr-slider-position-transition);
+  transition: margin-inline-start var(--cr-slider-position-transition_);
 }
 
 #knob {
@@ -150,7 +141,7 @@
   background-color: var(--cr-slider-knob-color);
   border-radius: .75em;
   bottom: 22px;
-  color: var(--cr-slider-active-text-color);
+  color: var(--color-slider-active-text, var(--cr-fallback-color-on-primary));
   font-size: 12px;
   line-height: 1.5em;
   opacity: 0;
@@ -197,19 +188,21 @@
 }
 
 :host([disabled_]) #container {
-  border-top-color: var(--cr-slider-container-disabled-color);
+  border-top-color: var(
+      --color-slider-disabled-container,
+      var(--cr-fallback-color-surface-variant));
 }
 
 :host([disabled_]) #bar {
-  border-top-color: var(--cr-slider-disabled-color);
+  border-top-color: var(--cr-slider-disabled-color_);
 }
 
 :host([disabled_]) .inactive-marker::after,
 :host([disabled_]) #markers::after {
-  background-color: var(--cr-slider-marker-disabled-color);
+  background-color: var(--cr-slider-disabled-color_);
 }
 
 :host([disabled_]) #knob {
-  background-color: var(--cr-slider-disabled-color);
+  background-color: var(--cr-slider-disabled-color_);
   box-shadow: unset;
 }

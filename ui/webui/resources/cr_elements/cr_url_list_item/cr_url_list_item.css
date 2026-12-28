@@ -107,11 +107,11 @@
   border-radius: 4px;
   display: flex;
   flex-shrink: 0;
-  height: var(--cr-url-list-item-container-height, 40px);
+  height: 40px;
   justify-content: center;
-  margin-inline-end: var(--cr-url-list-item-icon-margin-end, 16px);
+  margin-inline-end: 16px;
   overflow: hidden;
-  width: var(--cr-url-list-item-container-width, 40px);
+  width: 40px;
 }
 
 :host([size=compact]) #iconContainer {
@@ -289,11 +289,11 @@
 
 :host([size=compact]) .metadata,
 :host([size=medium]) .metadata {
-  gap: var(--cr-url-list-item-metadata-gap, 4px);
+  gap: 4px;
 }
 
 :host([size=large]) .metadata {
-  gap: var(--cr-url-list-item-metadata-gap, 2px);
+  gap: 2px;
 }
 
 .title {

@@ -59,7 +59,6 @@
 
 #input {
   border-bottom: none;
-  letter-spacing: var(--cr-input-letter-spacing);
 }
 
 #input-container {
@@ -68,7 +67,6 @@
 
 #input::placeholder {
   color: var(--cr-input-placeholder-color, var(--cr-secondary-text-color));
-  letter-spacing: var(--cr-input-placeholder-letter-spacing);
 }
 
 :host([invalid]) #input {

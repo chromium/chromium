@@ -17,7 +17,7 @@ export function getHtml(this: CrSliderElement) {
   </div>
   <div id="knobAndLabel" @transitionend="${this.onTransitionend_}">
     <div id="knob" part="knob"></div>
-    <div id="label" part="label">${this.label_}</div>
+    <div id="label">${this.label_}</div>
   </div>
 </div>`;
 }

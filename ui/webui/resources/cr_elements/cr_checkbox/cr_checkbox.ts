@@ -14,16 +14,10 @@
  *
  * List of customizable styles:
  *  --cr-checkbox-border-size
- *  --cr-checkbox-checked-box-background-color
- *  --cr-checkbox-checked-box-color
  *  --cr-checkbox-label-color
  *  --cr-checkbox-label-padding-start
- *  --cr-checkbox-mark-color
- *  --cr-checkbox-ripple-checked-color
  *  --cr-checkbox-ripple-size
- *  --cr-checkbox-ripple-unchecked-color
  *  --cr-checkbox-size
- *  --cr-checkbox-unchecked-box-color
  */
 import {isMac} from '//resources/js/platform.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';

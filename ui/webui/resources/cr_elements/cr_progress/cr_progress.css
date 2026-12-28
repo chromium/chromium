@@ -45,22 +45,19 @@
 }
 
 :host([disabled]) #primaryProgress {
-  background: var(--cr-progress-disabled-active-color,
-                  var(--google-grey-500));
+  background: var(--google-grey-500);
 }
 
 :host([indeterminate]:not([disabled])) #primaryProgress {
   transform-origin: right center;
-  animation: indeterminate-bar
-      var(--cr-progress-indeterminate-cycle-duration, 2s) linear infinite;
+  animation: indeterminate-bar 2s linear infinite;
 }
 
 :host([indeterminate]:not([disabled])) #primaryProgress::after {
   content: '';
   transform-origin: center center;
 
-  animation: indeterminate-splitter
-      var(--cr-progress-indeterminate-cycle-duration, 2s) linear infinite;
+  animation: indeterminate-splitter 2s linear infinite;
 }
 
 @keyframes indeterminate-bar {

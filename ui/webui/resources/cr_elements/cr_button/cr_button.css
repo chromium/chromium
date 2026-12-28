@@ -105,7 +105,6 @@
 :host([has-suffix-icon_]) {
   --iron-icon-height: 20px;
   --iron-icon-width: 20px;
-  --icon-block-padding-large: 16px;
   --icon-block-padding-small: 12px;
   gap: 8px;
   padding-block-end: 8px;
@@ -113,13 +112,13 @@
 }
 
 :host([has-prefix-icon_]) {
-  padding-inline-end: var(--icon-block-padding-large);
+  padding-inline-end: 16px;
   padding-inline-start: var(--icon-block-padding-small);
 }
 
 :host([has-suffix-icon_]) {
   padding-inline-end: var(--icon-block-padding-small);
-  padding-inline-start: var(--icon-block-padding-large);
+  padding-inline-start: 16px;
 }
 
 :host-context(.focus-outline-visible):host(:focus) {

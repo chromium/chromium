@@ -15,8 +15,6 @@
   --transition-timing: 200ms ease;
   background-color: var(--cr-drawer-background-color, #fff);
   border: none;
-  border-start-end-radius: var(--cr-drawer-border-start-end-radius, 0);
-  border-end-end-radius: var(--cr-drawer-border-end-end-radius, 0);
   bottom: 0;
   left: calc(-1 * var(--cr-drawer-width));
   margin: 0;
@@ -75,12 +73,12 @@
 .drawer-header {
   align-items: center;
   border-bottom: var(--cr-separator-line);
-  color: var(--cr-drawer-header-color, inherit);
+  color: inherit;
   display: flex;
   font-size: 123.08%;  /* go to 16px from 13px */
-  font-weight: var(--cr-drawer-header-font-weight, inherit);
+  font-weight: inherit;
   min-height: 56px;
-  padding-inline-start: var(--cr-drawer-header-padding, 24px);
+  padding-inline-start: 24px;
 }
 
 @media (prefers-color-scheme: dark) {

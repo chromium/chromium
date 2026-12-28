@@ -9,26 +9,22 @@
  * #css_wrapper_metadata_end */
 
 :host {
-  --cr-toggle-checked-bar-color:
+  --cr-toggle-checked-bar-color_:
       var(--color-toggle-button-track-on,
           var(--cr-fallback-color-primary));
-  --cr-toggle-checked-button-color:
+  --cr-toggle-checked-button-color_:
       var(--color-toggle-button-thumb-on,
           var(--cr-fallback-color-on-primary));
-  --cr-toggle-checked-ripple-color: var(
-      --cr-active-neutral-on-subtle-background-color);
   --cr-toggle-ripple-diameter: 20px;
-  --cr-toggle-unchecked-bar-color:
+  --cr-toggle-unchecked-bar-color_:
       var(--color-toggle-button-track-off,
           var(--cr-fallback-color-surface-variant));
-  --cr-toggle-unchecked-button-color:
+  --cr-toggle-unchecked-button-color_:
       var(--color-toggle-button-thumb-off,
           var(--cr-fallback-color-outline));
-  --cr-toggle-unchecked-ripple-color: var(
-      --cr-active-neutral-on-subtle-background-color);
-  --cr-toggle-bar-border-color: var(--cr-toggle-unchecked-button-color);
-  --cr-toggle-bar-border: 1px solid var(--cr-toggle-bar-border-color);
-  --cr-toggle-bar-width: 26px;
+  --cr-toggle-bar-border-color_: var(--cr-toggle-unchecked-button-color_);
+  --cr-toggle-bar-border_: 1px solid var(--cr-toggle-bar-border-color_);
+  --cr-toggle-bar-width_: 26px;
   --cr-toggle-knob-diameter: 8px;
   -webkit-tap-highlight-color: transparent;
   cursor: pointer;
@@ -57,7 +53,7 @@
 }
 
 :host([checked]) {
-  --cr-toggle-bar-border-color: var(--cr-toggle-checked-bar-color);
+  --cr-toggle-bar-border-color_: var(--cr-toggle-checked-bar-color_);
   --cr-toggle-knob-diameter: 12px;
 }
 
@@ -66,28 +62,28 @@
 }
 
 :host([disabled]) {
-  --cr-toggle-checked-bar-color:
+  --cr-toggle-checked-bar-color_:
       var(--color-toggle-button-track-on-disabled,
           var(--cr-fallback-color-disabled-background));
-  --cr-toggle-checked-button-color:
+  --cr-toggle-checked-button-color_:
       var(--color-toggle-button-thumb-on-disabled, var(--cr-fallback-color-surface));
-  --cr-toggle-unchecked-bar-color: transparent;
-  --cr-toggle-unchecked-button-color:
+  --cr-toggle-unchecked-bar-color_: transparent;
+  --cr-toggle-unchecked-button-color_:
       var(--color-toggle-button-thumb-off-disabled,
           var(--cr-fallback-color-disabled-foreground));
-  --cr-toggle-bar-border-color: var(--cr-toggle-unchecked-button-color);
+  --cr-toggle-bar-border-color_: var(--cr-toggle-unchecked-button-color_);
   cursor: initial;
   opacity: 1;
   pointer-events: none;
 }
 
 :host([checked][disabled]) {
-  --cr-toggle-bar-border: none;
+  --cr-toggle-bar-border_: none;
 }
 
 #bar {
-  background-color: var(--cr-toggle-unchecked-bar-color);
-  border: var(--cr-toggle-bar-border);
+  background-color: var(--cr-toggle-unchecked-bar-color_);
+  border: var(--cr-toggle-bar-border_);
   border-radius: 50px;
   box-sizing: border-box;
   display: block;
@@ -97,17 +93,17 @@
   position: initial;
   top: 2px;
   transition: background-color linear 80ms;
-  width: var(--cr-toggle-bar-width);
+  width: var(--cr-toggle-bar-width_);
   z-index: 0;
 }
 
 :host([checked]) #bar {
-  background-color: var(--cr-toggle-checked-bar-color);
+  background-color: var(--cr-toggle-checked-bar-color_);
   opacity: 1;
 }
 
 :host(:focus-visible) #bar {
-  outline: 2px solid var(--cr-toggle-checked-bar-color);
+  outline: 2px solid var(--cr-toggle-checked-bar-color_);
   outline-offset: 2px;
 }
 
@@ -124,14 +120,14 @@
   /* Absolute distance from the center position to either left or
      right. */
   --cr-toggle-knob-travel-distance_: calc(
-      0.5 * var(--cr-toggle-bar-width) -
+      0.5 * var(--cr-toggle-bar-width_) -
       var(--cr-toggle-knob-center-edge-distance_));
 
   /* Positions in the horizontal (x-axis) dimension that the knob can be
     in. The center position is only used for calculations, and is never
     presented to the user. */
   --cr-toggle-knob-position-center_: calc(
-      0.5 * var(--cr-toggle-bar-width) + -50%);
+      0.5 * var(--cr-toggle-bar-width_) + -50%);
   --cr-toggle-knob-position-start_: calc(
       var(--cr-toggle-knob-position-center_) -
       var(--cr-toggle-knob-direction_) *
@@ -141,7 +137,7 @@
       var(--cr-toggle-knob-direction_) *
       var(--cr-toggle-knob-travel-distance_));
 
-  background-color: var(--cr-toggle-unchecked-button-color);
+  background-color: var(--cr-toggle-unchecked-button-color_);
   border-radius: 50%;
   box-shadow: none;
   display: block;
@@ -156,7 +152,7 @@
 }
 
 :host([checked]) #knob {
-  background-color: var(--cr-toggle-checked-button-color);
+  background-color: var(--cr-toggle-checked-button-color_);
   transform: translate(var(--cr-toggle-knob-position-end_), -50%);
 }
 
@@ -168,7 +164,7 @@
 
 :host([checked]:active) #knob,
 :host([checked]:hover) #knob {
-  --cr-toggle-checked-button-color:
+  --cr-toggle-checked-button-color_:
       var(--color-toggle-button-thumb-on-hover,
           var(--cr-fallback-color-primary-container));
 }
@@ -187,20 +183,14 @@
 
 #ink {
   --paper-ripple-opacity: 1;
-  color: var(--cr-toggle-unchecked-ripple-color);
+  color: var(--cr-active-neutral-on-subtle-background-color);
   height: var(--cr-toggle-ripple-diameter);
   left: 50%;
-  outline: var(--cr-toggle-ripple-ring, none);
   pointer-events: none;
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
-  transition: color linear 80ms;
   width: var(--cr-toggle-ripple-diameter);
-}
-
-:host([checked]) #ink {
-  color: var(--cr-toggle-checked-ripple-color);
 }
 
 :host-context([dir=rtl]) #ink {

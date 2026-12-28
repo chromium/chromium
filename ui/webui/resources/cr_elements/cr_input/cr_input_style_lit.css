@@ -47,20 +47,12 @@
   line-height: 16px;
 }
 
-:host([focused_]:not([readonly]):not([invalid])) #label {
-  color: var(--cr-input-focus-label-color, var(--cr-input-label-color));
-}
-
 /* Input styling below. */
 #input-container {
   border-radius: var(--cr-input-border-radius, 4px);
   overflow: hidden;
   position: relative;
   width: var(--cr-input-width, 100%);
-}
-
-:host([focused_]) #input-container {
-  outline: var(--cr-input-focus-outline, none);
 }
 
 #inner-input-container {
@@ -136,11 +128,10 @@
 /* Underline styling below. */
 #underline {
   border-bottom: 2px solid var(--cr-input-focus-color);
-  border-radius: var(--cr-input-underline-border-radius, 0);
   bottom: 0;
   box-sizing: border-box;
   display: var(--cr-input-underline-display);
-  height: var(--cr-input-underline-height, 0);
+  height: 0;
   left: 0;
   margin: auto;
   opacity: 0;
