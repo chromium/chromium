@@ -71,7 +71,7 @@ class GlicActorConversationAnchorBrowserTest
             GlicTestJsPath("./glic_actor_conversation_anchor_browsertest.js")) {
     scoped_feature_list_.InitAndEnableFeatureWithParameters(
         critical_actions::features::kCriticalActionHistory,
-        {{"enable_action_level_chat_linkouts", "true"}});
+        {{"enable_turn_id_based_chat_linkouts", "true"}});
     create_services_subscription_ =
         BrowserContextDependencyManager::GetInstance()
             ->RegisterCreateServicesCallbackForTesting(

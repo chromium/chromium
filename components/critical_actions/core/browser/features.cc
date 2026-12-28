@@ -56,17 +56,17 @@ const base::FeatureParam<int> kMaxPendingVisitIds{&kCriticalActionHistory,
 const base::FeatureParam<bool> kEnableChatLinkouts{
     &kCriticalActionHistory, "enable_chat_linkouts", true};
 
-const base::FeatureParam<bool> kEnableActionLevelChatLinkouts{
-    &kCriticalActionHistory, "enable_action_level_chat_linkouts", false};
-
 bool IsChatLinkoutsEnabled() {
   return base::FeatureList::IsEnabled(kCriticalActionHistory) &&
          kEnableChatLinkouts.Get();
 }
 // LINT.ThenChange(//chrome/browser/history/java/src/org/chromium/chrome/browser/history/HistoryFeatures.java:IsChatLinkoutsEnabled)
 
-bool IsActionLevelChatLinkoutsEnabled() {
-  return IsChatLinkoutsEnabled() && kEnableActionLevelChatLinkouts.Get();
+const base::FeatureParam<bool> kEnableTurnIdBasedChatLinkouts{
+    &kCriticalActionHistory, "enable_turn_id_based_chat_linkouts", false};
+
+bool IsTurnIdBasedChatLinkoutsEnabled() {
+  return IsChatLinkoutsEnabled() && kEnableTurnIdBasedChatLinkouts.Get();
 }
 
 }  // namespace critical_actions::features

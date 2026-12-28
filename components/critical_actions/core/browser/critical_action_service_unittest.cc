@@ -999,7 +999,7 @@ class CriticalActionServiceZeroCacheCapacityTest
             {"max_task_to_conversation_cache_capacity", "0"},
             {"max_task_to_critical_action_ids_cache_capacity", "0"},
             {"max_task_to_anchor_cache_capacity", "0"},
-            {"enable_action_level_chat_linkouts", "true"},
+            {"enable_turn_id_based_chat_linkouts", "true"},
         }) {}
 };
 
@@ -1613,27 +1613,27 @@ TEST_F(CriticalActionServiceTest,
                                       ActionType::kFormFill, 1);
 }
 
-// Enables `kCriticalActionHistory` with `enable_action_level_chat_linkouts` set
-// to `action_level_enabled`, plus `extra_params`.
+// Enables `kCriticalActionHistory` with `enable_turn_id_based_chat_linkouts`
+// set to `turn_id_based_enabled`, plus `extra_params`.
 class CriticalActionServiceAnchorTest : public CriticalActionServiceTest {
  public:
   CriticalActionServiceAnchorTest()
-      : CriticalActionServiceAnchorTest(/*action_level_enabled=*/true) {}
+      : CriticalActionServiceAnchorTest(/*turn_id_based_enabled=*/true) {}
 
  protected:
   explicit CriticalActionServiceAnchorTest(
-      bool action_level_enabled,
+      bool turn_id_based_enabled,
       base::FieldTrialParams extra_params = {})
       : CriticalActionServiceTest(
-            WithActionLevelParam(action_level_enabled,
+            WithTurnIdBasedParam(turn_id_based_enabled,
                                  std::move(extra_params))) {}
 
  private:
-  static base::FieldTrialParams WithActionLevelParam(
-      bool action_level_enabled,
+  static base::FieldTrialParams WithTurnIdBasedParam(
+      bool turn_id_based_enabled,
       base::FieldTrialParams params) {
-    params["enable_action_level_chat_linkouts"] =
-        action_level_enabled ? "true" : "false";
+    params["enable_turn_id_based_chat_linkouts"] =
+        turn_id_based_enabled ? "true" : "false";
     return params;
   }
 };
@@ -2069,17 +2069,17 @@ TEST_F(CriticalActionServiceTest,
       "CriticalActions.VisitIdResolutionOutcome.Actor", 0);
 }
 
-// With `enable_action_level_chat_linkouts` off, anchors are neither cached nor
+// With `enable_turn_id_based_chat_linkouts` off, anchors are neither cached nor
 // resolved, and no ConversationAnchorResolutionOutcome is recorded. A
 // caller-provided anchor is still stored as before, unless it is oversized.
-class CriticalActionServiceActionLevelDisabledTest
+class CriticalActionServiceTurnIdBasedDisabledTest
     : public CriticalActionServiceAnchorTest {
  public:
-  CriticalActionServiceActionLevelDisabledTest()
-      : CriticalActionServiceAnchorTest(/*action_level_enabled=*/false) {}
+  CriticalActionServiceTurnIdBasedDisabledTest()
+      : CriticalActionServiceAnchorTest(/*turn_id_based_enabled=*/false) {}
 };
 
-TEST_F(CriticalActionServiceActionLevelDisabledTest,
+TEST_F(CriticalActionServiceTurnIdBasedDisabledTest,
        ConversationAnchorsNotCachedOrResolved) {
   base::HistogramTester histogram_tester;
   constexpr std::string_view kTaskId = "task_disabled";

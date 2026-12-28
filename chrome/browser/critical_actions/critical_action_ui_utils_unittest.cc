@@ -166,7 +166,7 @@ class OpenCriticalActionConversationTest : public testing::Test {
     feature_list_.InitAndEnableFeatureWithParameters(
         features::kCriticalActionHistory,
         {{"enable_chat_linkouts", "true"},
-         {"enable_action_level_chat_linkouts",
+         {"enable_turn_id_based_chat_linkouts",
           action_level_chat_linkouts_enabled ? "true" : "false"}});
   }
 

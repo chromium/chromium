@@ -96,7 +96,7 @@ class CriticalActionService : public KeyedService,
   // is evicted, actions record `kCacheMiss` instead. Actions that carry their
   // own `conversation_anchor_id` don't use the cache: they keep it and record
   // `kAlreadyPresent`. No-op unless
-  // features::IsActionLevelChatLinkoutsEnabled().
+  // features::IsTurnIdBasedChatLinkoutsEnabled().
   virtual void SetActorTaskConversationAnchorId(
       std::string_view actor_task_id,
       std::string_view conversation_anchor_id);

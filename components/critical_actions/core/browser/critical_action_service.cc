@@ -295,10 +295,10 @@ void CriticalActionService::SetActorTaskConversationAnchorId(
     std::string_view actor_task_id,
     std::string_view conversation_anchor_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // Anchors are only consumed by action-level chat linkouts, so don't cache
+  // Anchors are only consumed by turn-ID-based chat linkouts, so don't cache
   // (and later persist) them unless that feature is enabled.
   if (!backend_ || actor_task_id.empty() ||
-      !features::IsActionLevelChatLinkoutsEnabled()) {
+      !features::IsTurnIdBasedChatLinkoutsEnabled()) {
     return;
   }
 
@@ -511,7 +511,7 @@ void CriticalActionService::DropPendingActions(
 void CriticalActionService::MaybeResolveConversationAnchorId(
     CriticalActionEntry& entry) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!features::IsActionLevelChatLinkoutsEnabled()) {
+  if (!features::IsTurnIdBasedChatLinkoutsEnabled()) {
     // `task_to_anchor_cache_` is empty in this case, so there is nothing to
     // resolve. Keep a caller-provided anchor as is (the database bounds it as
     // well), but drop an oversized one so queued entries stay bounded.

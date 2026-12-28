@@ -15,7 +15,7 @@ TEST(CriticalActionsFeaturesTest, FeatureDisabledDisablesAllChatLinkouts) {
   feature_list.InitAndDisableFeature(kCriticalActionHistory);
 
   EXPECT_FALSE(IsChatLinkoutsEnabled());
-  EXPECT_FALSE(IsActionLevelChatLinkoutsEnabled());
+  EXPECT_FALSE(IsTurnIdBasedChatLinkoutsEnabled());
 }
 
 TEST(CriticalActionsFeaturesTest, DefaultParamsWhenFeatureEnabled) {
@@ -23,34 +23,34 @@ TEST(CriticalActionsFeaturesTest, DefaultParamsWhenFeatureEnabled) {
   feature_list.InitAndEnableFeature(kCriticalActionHistory);
 
   EXPECT_TRUE(kEnableChatLinkouts.Get());
-  EXPECT_FALSE(kEnableActionLevelChatLinkouts.Get());
+  EXPECT_FALSE(kEnableTurnIdBasedChatLinkouts.Get());
   EXPECT_TRUE(IsChatLinkoutsEnabled());
-  EXPECT_FALSE(IsActionLevelChatLinkoutsEnabled());
+  EXPECT_FALSE(IsTurnIdBasedChatLinkoutsEnabled());
   EXPECT_EQ(kMaxTaskToAnchorCacheCapacity.Get(), 200u);
   EXPECT_EQ(kMaxPendingDeletions.Get(), 100);
   EXPECT_EQ(kMaxPendingVisitIds.Get(), 100'000);
 }
 
 TEST(CriticalActionsFeaturesTest,
-     ActionLevelChatLinkoutsEnabledWhenBothParamsTrue) {
+     TurnIdBasedChatLinkoutsEnabledWhenBothParamsTrue) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       kCriticalActionHistory, {{"enable_chat_linkouts", "true"},
-                               {"enable_action_level_chat_linkouts", "true"}});
+                               {"enable_turn_id_based_chat_linkouts", "true"}});
 
   EXPECT_TRUE(IsChatLinkoutsEnabled());
-  EXPECT_TRUE(IsActionLevelChatLinkoutsEnabled());
+  EXPECT_TRUE(IsTurnIdBasedChatLinkoutsEnabled());
 }
 
 TEST(CriticalActionsFeaturesTest,
-     ActionLevelChatLinkoutsIneffectiveWhenChatLinkoutsDisabled) {
+     TurnIdBasedChatLinkoutsIneffectiveWhenChatLinkoutsDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       kCriticalActionHistory, {{"enable_chat_linkouts", "false"},
-                               {"enable_action_level_chat_linkouts", "true"}});
+                               {"enable_turn_id_based_chat_linkouts", "true"}});
 
   EXPECT_FALSE(IsChatLinkoutsEnabled());
-  EXPECT_FALSE(IsActionLevelChatLinkoutsEnabled());
+  EXPECT_FALSE(IsTurnIdBasedChatLinkoutsEnabled());
 }
 
 TEST(CriticalActionsFeaturesTest, MaxTaskToAnchorCacheCapacityOverride) {

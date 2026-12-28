@@ -99,7 +99,7 @@ content::WebUIDataSource* CreateAndAddHistoryUIHTMLSource(Profile* profile) {
   const bool is_critical_actions_chat_linkouts_enabled =
       critical_actions::features::IsChatLinkoutsEnabled();
   const bool is_critical_actions_action_level_chat_linkouts_enabled =
-      critical_actions::features::IsActionLevelChatLinkoutsEnabled();
+      critical_actions::features::IsTurnIdBasedChatLinkoutsEnabled();
 
   source->AddString(
       "sidebarFooterGMAOnly",

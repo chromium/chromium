@@ -53,19 +53,19 @@ inline constexpr int kDefaultMaxPendingVisitIds = 100'000;
 // over reading `.Get()` directly so `kCriticalActionHistory` is also checked.
 extern const base::FeatureParam<bool> kEnableChatLinkouts;
 
-// Parameter controlling whether chat linkouts target the specific
-// action-level turn/message in the chat. Only effective when both
+// Parameter controlling whether chat linkouts target the recorded
+// turn/message in the chat. Only effective when both
 // `kCriticalActionHistory` and `kEnableChatLinkouts` are enabled; prefer
-// `IsActionLevelChatLinkoutsEnabled()` over reading `.Get()` directly.
-extern const base::FeatureParam<bool> kEnableActionLevelChatLinkouts;
+// `IsTurnIdBasedChatLinkoutsEnabled()` over reading `.Get()` directly.
+extern const base::FeatureParam<bool> kEnableTurnIdBasedChatLinkouts;
 
 // Returns true if Critical Action History and chat linkouts are both enabled.
 bool IsChatLinkoutsEnabled();
 
-// Returns true if action-level chat linkouts are enabled. Effective only when
+// Returns true if turn-ID-based chat linkouts are enabled. Effective only when
 // `IsChatLinkoutsEnabled()` (i.e. both `kCriticalActionHistory` and
 // `kEnableChatLinkouts`) is also true.
-bool IsActionLevelChatLinkoutsEnabled();
+bool IsTurnIdBasedChatLinkoutsEnabled();
 
 }  // namespace critical_actions::features
 

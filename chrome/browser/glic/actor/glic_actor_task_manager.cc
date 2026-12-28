@@ -413,10 +413,10 @@ void GlicActorClientSession::PerformActions(
   // actions are never attributed to an earlier turn. The web client passes the
   // same turn ID for every call of one response turn (e.g. all actuation rounds
   // of one prompt), so the anchor normally only changes when a new turn starts.
-  // The CriticalActionService only stores anchors while action-level chat
+  // The CriticalActionService only stores anchors while turn-ID-based chat
   // linkouts are enabled.
   base::OnceClosure on_actions_accepted;
-  if (critical_actions::features::IsActionLevelChatLinkoutsEnabled()) {
+  if (critical_actions::features::IsTurnIdBasedChatLinkoutsEnabled()) {
     std::string turn_id;
     if (options) {
       turn_id = std::move(options->turn_id);

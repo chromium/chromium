@@ -1145,19 +1145,19 @@ class BrowsingHistoryHandlerCriticalActionsTest
  public:
   BrowsingHistoryHandlerCriticalActionsTest()
       : BrowsingHistoryHandlerCriticalActionsTest(
-            /*enable_action_level_chat_linkouts=*/false) {}
+            /*enable_turn_id_based_chat_linkouts=*/false) {}
 
  protected:
   // Enables `kCriticalActionHistory`, with its
-  // `enable_action_level_chat_linkouts` param set as given. This is done in the
-  // constructor, before the task environment's threads, the profile and its
+  // `enable_turn_id_based_chat_linkouts` param set as given. This is done in
+  // the constructor, before the task environment's threads, the profile and its
   // services exist.
   explicit BrowsingHistoryHandlerCriticalActionsTest(
-      bool enable_action_level_chat_linkouts) {
+      bool enable_turn_id_based_chat_linkouts) {
     feature_list_.InitAndEnableFeatureWithParameters(
         critical_actions::features::kCriticalActionHistory,
-        {{critical_actions::features::kEnableActionLevelChatLinkouts.name,
-          enable_action_level_chat_linkouts ? "true" : "false"}});
+        {{critical_actions::features::kEnableTurnIdBasedChatLinkouts.name,
+          enable_turn_id_based_chat_linkouts ? "true" : "false"}});
   }
 
   void SetUp() override {
@@ -1651,7 +1651,7 @@ TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
       "CriticalActions.OpenConversation.HasConversationAnchor", 0);
 }
 
-// Parameterized on whether the `enable_action_level_chat_linkouts` param of
+// Parameterized on whether the `enable_turn_id_based_chat_linkouts` param of
 // `kCriticalActionHistory` is on.
 class BrowsingHistoryHandlerChatLinkoutTest
     : public BrowsingHistoryHandlerCriticalActionsTest,
@@ -1659,7 +1659,7 @@ class BrowsingHistoryHandlerChatLinkoutTest
  public:
   BrowsingHistoryHandlerChatLinkoutTest()
       : BrowsingHistoryHandlerCriticalActionsTest(
-            /*enable_action_level_chat_linkouts=*/GetParam()) {}
+            /*enable_turn_id_based_chat_linkouts=*/GetParam()) {}
 
  protected:
   // Arguments of a `GlicKeyedService::Invoke()` call.

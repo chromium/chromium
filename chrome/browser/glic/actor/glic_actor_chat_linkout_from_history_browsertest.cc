@@ -67,7 +67,7 @@ class GlicActorChatLinkoutFromHistoryBrowserTest
          {blink::features::kWebMCPv2, {}},
          {::actor::kGlicActorEnableScriptTools, {}},
          {critical_actions::features::kCriticalActionHistory,
-          {{"enable_action_level_chat_linkouts", "true"}}}},
+          {{"enable_turn_id_based_chat_linkouts", "true"}}}},
         /*disabled_features=*/{});
   }
   ~GlicActorChatLinkoutFromHistoryBrowserTest() override = default;

@@ -69,7 +69,7 @@ glic::mojom::InvocationSource GetGlicInvocationSource(
       // (like "Go to Gemini chat", which is also only gated in the UI), but
       // without targeting the anchored turn and without the new invocation
       // source, so neither leaks out from behind the flag.
-      if (!features::IsActionLevelChatLinkoutsEnabled()) {
+      if (!features::IsTurnIdBasedChatLinkoutsEnabled()) {
         return glic::mojom::InvocationSource::kHistoryPageChatLinkout;
       }
       return glic::mojom::InvocationSource::
@@ -120,7 +120,7 @@ void OnCriticalActionRetrieved(OpenConversationSource source,
   // turn, so only record whether one exists for that source while the flag is
   // on.
   if (source == OpenConversationSource::kCriticalActionRow &&
-      features::IsActionLevelChatLinkoutsEnabled()) {
+      features::IsTurnIdBasedChatLinkoutsEnabled()) {
     RecordOpenConversationHasAnchor(!entry->conversation_anchor_id.empty());
   }
 
