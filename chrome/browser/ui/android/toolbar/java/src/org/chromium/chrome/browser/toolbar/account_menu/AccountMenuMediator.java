@@ -179,27 +179,27 @@ public class AccountMenuMediator
             new ProfileAttributesStorage.Observer() {
                 @Override
                 public void onProfileAdded(String profilePath) {
-                    updateMenuItems(/* recordShownMetrics= */ false);
+                    updateMenuItems();
                 }
 
                 @Override
                 public void onProfileWasRemoved(String profilePath) {
-                    updateMenuItems(/* recordShownMetrics= */ false);
+                    updateMenuItems();
                 }
 
                 @Override
                 public void onProfileNameChanged(String profilePath) {
-                    updateMenuItems(/* recordShownMetrics= */ false);
+                    updateMenuItems();
                 }
 
                 @Override
                 public void onProfileAvatarChanged(String profilePath) {
-                    updateMenuItems(/* recordShownMetrics= */ false);
+                    updateMenuItems();
                 }
 
                 @Override
                 public void onProfileIsOmittedChanged(String profilePath) {
-                    updateMenuItems(/* recordShownMetrics= */ false);
+                    updateMenuItems();
                 }
             };
     private final SigninManager mSigninManager;
@@ -235,41 +235,36 @@ public class AccountMenuMediator
             mObservedProfileAttributesStorage.addObserver(mProfileAttributesStorageObserver);
         }
 
-        updateMenuItems(/* recordShownMetrics= */ false);
+        updateMenuItems();
     }
 
     // SignInStateObserver implementation.
     @Override
     public void onSignInAllowedChanged() {
-        updateMenuItems(/* recordShownMetrics= */ false);
+        updateMenuItems();
     }
 
     @Override
     public void onSignedIn() {
-        updateMenuItems(/* recordShownMetrics= */ false);
+        updateMenuItems();
     }
 
     @Override
     public void onSignedOut() {
-        updateMenuItems(/* recordShownMetrics= */ false);
+        updateMenuItems();
     }
 
     /** {@link SyncStateChangedListener} implementation. */
     @Override
     public void syncStateChanged() {
-        updateMenuItems(/* recordShownMetrics= */ false);
+        updateMenuItems();
     }
 
-    /**
-     * Populates the menu action items.
-     *
-     * @param recordShownMetrics Whether to record that the menu became visible to the user. Only
-     *     set by the coordinator when it is about to show the popup.
-     */
-    public void updateMenuItems(boolean recordShownMetrics) {
+    /** Populates the menu action items. */
+    public void updateMenuItems() {
         mModelList.clear();
 
-        maybeAddHeader(recordShownMetrics);
+        maybeAddHeader();
 
         boolean isSignedIn = mIdentityManager.hasPrimaryAccount();
         if (isSignedIn) {
@@ -302,6 +297,24 @@ public class AccountMenuMediator
         if (ChromeFeatureList.sAndroidMultiprofile.isEnabled() && !hasSupervisedPrimaryAccount()) {
             addBrowseAsSection();
             mModelList.add(createAddProfileItem());
+        }
+    }
+
+    /** Records metrics for the menu becoming visible to the user. */
+    public void recordShownMetrics() {
+        if (mIdentityManager.hasPrimaryAccount()) {
+            boolean hasIdentityError =
+                    mSyncService.getUserActionableError() != UserActionableError.NONE;
+            recordEvent(
+                    hasIdentityError ? Event.SHOWN_SIGNED_IN_WITH_ERROR : Event.SHOWN_SIGNED_IN);
+        } else if (mSigninManager.isSigninAllowed()) {
+            // The promo card is part of the menu, so sign-in was offered to the user.
+            SigninMetricsUtils.logSigninOffered(
+                    SigninPromoAction.NO_SIGNIN_PROMO,
+                    SigninAccessPoint.ACCOUNT_MENU_SIGNED_OUT_STATE);
+            recordEvent(Event.SHOWN_SIGNED_OUT);
+        } else {
+            recordEvent(Event.SHOWN_SIGNED_OUT_SIGNIN_DISABLED);
         }
     }
 
@@ -349,32 +362,13 @@ public class AccountMenuMediator
         }
     }
 
-    private void maybeAddHeader(boolean recordShownMetrics) {
+    private void maybeAddHeader() {
         AccountInfo accountInfo = mIdentityManager.getPrimaryAccountInfo();
-
-        final @Event int shownEvent;
         if (accountInfo != null) {
             addIdentityCard(accountInfo);
             maybeAddErrorCard(accountInfo);
-            boolean hasIdentityError =
-                    mSyncService.getUserActionableError() != UserActionableError.NONE;
-            shownEvent =
-                    hasIdentityError ? Event.SHOWN_SIGNED_IN_WITH_ERROR : Event.SHOWN_SIGNED_IN;
         } else if (mSigninManager.isSigninAllowed()) {
             addPromoCard();
-            shownEvent = Event.SHOWN_SIGNED_OUT;
-            if (recordShownMetrics) {
-                // The promo card is part of the menu, so sign-in was offered to the user.
-                SigninMetricsUtils.logSigninOffered(
-                        SigninPromoAction.NO_SIGNIN_PROMO,
-                        SigninAccessPoint.ACCOUNT_MENU_SIGNED_OUT_STATE);
-            }
-        } else {
-            shownEvent = Event.SHOWN_SIGNED_OUT_SIGNIN_DISABLED;
-        }
-
-        if (recordShownMetrics) {
-            recordEvent(shownEvent);
         }
     }
 

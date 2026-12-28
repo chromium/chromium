@@ -83,7 +83,8 @@ public class AccountMenuPopupCoordinator implements AccountMenuCoordinator {
             return;
         }
 
-        mContentsCoordinator.updateMenuItems(/* recordShownMetrics= */ true);
+        mContentsCoordinator.updateMenuItems();
+        mContentsCoordinator.recordShownMetrics();
 
         mPopupWindow = createPopupWindow();
         mPopupWindow.show();

@@ -280,7 +280,7 @@ public class AccountMenuMediatorTest {
     @Test
     public void testSigninNotAllowed_omitsPromoCard() {
         doReturn(false).when(mSigninManager).isSigninAllowed();
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         assertEquals(3, mModelList.size());
         assertEquals(ItemType.MENU_ITEM, mModelList.get(0).type);
@@ -325,7 +325,7 @@ public class AccountMenuMediatorTest {
     @Test
     public void testOpenIncognitoItemClick_dismissesAndOpensNewIncognitoWindow() {
         IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         doReturn(new WeakReference<>(mActivity)).when(mWindowAndroid).getActivity();
         doReturn(mIncognitoProfile).when(mProfile).getOrCreatePrimaryOtrProfile();
@@ -353,7 +353,7 @@ public class AccountMenuMediatorTest {
     @Test
     public void testOpenIncognitoItemClick_dismissesAndOpensNewIncognitoTab() {
         IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(false);
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         assertEquals(4, mModelList.size());
         ListItem item = mModelList.get(3);
@@ -368,7 +368,7 @@ public class AccountMenuMediatorTest {
     @Test
     public void testOpenIncognitoDisabled_omitsIncognitoItemAndDivider() {
         IncognitoUtils.setEnabledForTesting(false);
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         assertEquals(2, mModelList.size());
         assertEquals(ItemType.PROMO_CARD, mModelList.get(0).type);
@@ -446,7 +446,7 @@ public class AccountMenuMediatorTest {
     @Test
     @EnableFeatures(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS)
     public void testSignedOut_setsSectionBoundaries() {
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         assertEquals(3, mModelList.size());
         assertEquals(ItemType.PROMO_CARD, mModelList.get(0).type);
@@ -567,7 +567,7 @@ public class AccountMenuMediatorTest {
     public void testSignedOut_doesNotDisplayManageGoogleAccountItem() {
         // The FakeIdentityManager from `mAccountManagerTestRule` has no primary account
         // by default.
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         for (ListItem item : mModelList) {
             if (item.type == ItemType.MENU_ITEM) {
@@ -579,10 +579,21 @@ public class AccountMenuMediatorTest {
     }
 
     @Test
+    public void testUpdateMenuItems_doesNotRecordShownMetrics() {
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder().expectNoRecords("Signin.AccountMenu.Event").build();
+
+        mMediator.updateMenuItems();
+
+        watcher.assertExpected();
+        verify(mSigninMetricsUtilsNativeMock, never()).logSigninOffered(anyInt(), anyInt());
+    }
+
+    @Test
     public void testRecordMenuShown_signedOut() {
         HistogramWatcher watcher = expectEvent(Event.SHOWN_SIGNED_OUT);
 
-        mMediator.updateMenuItems(/* recordShownMetrics= */ true);
+        mMediator.recordShownMetrics();
 
         watcher.assertExpected();
         verify(mSigninMetricsUtilsNativeMock)
@@ -596,7 +607,7 @@ public class AccountMenuMediatorTest {
         doReturn(false).when(mSigninManager).isSigninAllowed();
         HistogramWatcher watcher = expectEvent(Event.SHOWN_SIGNED_OUT_SIGNIN_DISABLED);
 
-        mMediator.updateMenuItems(/* recordShownMetrics= */ true);
+        mMediator.recordShownMetrics();
 
         watcher.assertExpected();
         // Sign-in was not offered, since no promo card is shown.
@@ -609,7 +620,7 @@ public class AccountMenuMediatorTest {
         mAccountManagerTestRule.getIdentityManager().setPrimaryAccount(TestAccounts.ACCOUNT1);
         HistogramWatcher watcher = expectEvent(Event.SHOWN_SIGNED_IN);
 
-        mMediator.updateMenuItems(/* recordShownMetrics= */ true);
+        mMediator.recordShownMetrics();
 
         watcher.assertExpected();
         verify(mSigninMetricsUtilsNativeMock, never()).logSigninOffered(anyInt(), anyInt());
@@ -624,7 +635,7 @@ public class AccountMenuMediatorTest {
                 .getUserActionableError();
         HistogramWatcher watcher = expectEvent(Event.SHOWN_SIGNED_IN_WITH_ERROR);
 
-        mMediator.updateMenuItems(/* recordShownMetrics= */ true);
+        mMediator.recordShownMetrics();
 
         watcher.assertExpected();
     }
@@ -650,7 +661,7 @@ public class AccountMenuMediatorTest {
     @Test
     public void testRecordEvent_newIncognitoWindow() {
         IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
         doReturn(new WeakReference<>(mActivity)).when(mWindowAndroid).getActivity();
         HistogramWatcher watcher = expectEvent(Event.NEW_INCOGNITO_WINDOW_CLICKED);
 
@@ -662,7 +673,7 @@ public class AccountMenuMediatorTest {
     @Test
     public void testRecordEvent_newIncognitoTab() {
         IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(false);
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
         HistogramWatcher watcher = expectEvent(Event.NEW_INCOGNITO_TAB_CLICKED);
 
         clickMenuItem(/* index= */ 3);
@@ -946,7 +957,7 @@ public class AccountMenuMediatorTest {
     public void testSingleProfileDoesNotShowBrowseAs() {
         // Creates the "Default" profile only.
         mProfileAttributesStorage.setPrimaryAccountIds(List.of(TestAccounts.ACCOUNT1.getId()));
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         for (ListItem item : mModelList) {
             assertNotEquals(ItemType.SECTION_HEADER, item.type);
@@ -1030,7 +1041,7 @@ public class AccountMenuMediatorTest {
                         TestAccounts.ACCOUNT1.getId(),
                         TestAccounts.ACCOUNT2.getId(),
                         TestAccounts.MANAGED_ACCOUNT.getId()));
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         ListItem headerItem = mModelList.get(mModelList.size() - 4);
         assertEquals(ItemType.SECTION_HEADER, headerItem.type);
@@ -1060,7 +1071,7 @@ public class AccountMenuMediatorTest {
         // Creates the "Default" and "Profile 1" profiles.
         mProfileAttributesStorage.setPrimaryAccountIds(
                 List.of(TestAccounts.ACCOUNT1.getId(), TestAccounts.ACCOUNT2.getId()));
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         ListItem profileRow = mModelList.get(mModelList.size() - 2);
         assertEquals(PROFILE_1, profileRow.model.get(ProfileRowProperties.NAME));
@@ -1084,7 +1095,7 @@ public class AccountMenuMediatorTest {
         // Creates the "Default" and "Profile 1" profiles.
         mProfileAttributesStorage.setPrimaryAccountIds(
                 List.of(TestAccounts.ACCOUNT1.getId(), TestAccounts.ACCOUNT2.getId()));
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         ListItem profileRow = mModelList.get(mModelList.size() - 2);
         profileRow.model.get(ProfileRowProperties.CLICK_LISTENER).onClick(null);
@@ -1108,7 +1119,7 @@ public class AccountMenuMediatorTest {
         // Creates the "Default" and "Profile 1" profiles.
         mProfileAttributesStorage.setPrimaryAccountIds(
                 List.of(TestAccounts.ACCOUNT1.getId(), TestAccounts.ACCOUNT2.getId()));
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         ListItem profileRow = mModelList.get(mModelList.size() - 2);
         profileRow.model.get(ProfileRowProperties.CLICK_LISTENER).onClick(null);
@@ -1130,7 +1141,7 @@ public class AccountMenuMediatorTest {
         // Creates the "Default" and "Profile 1" profiles.
         mProfileAttributesStorage.setPrimaryAccountIds(
                 List.of(TestAccounts.ACCOUNT1.getId(), TestAccounts.ACCOUNT2.getId()));
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         ListItem profileRow = mModelList.get(mModelList.size() - 2);
         profileRow.model.get(ProfileRowProperties.CLICK_LISTENER).onClick(null);
@@ -1152,7 +1163,7 @@ public class AccountMenuMediatorTest {
         // Creates the "Default" and "Profile 1" profiles.
         mProfileAttributesStorage.setPrimaryAccountIds(
                 List.of(TestAccounts.ACCOUNT1.getId(), TestAccounts.ACCOUNT2.getId()));
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
 
         ListItem profileRow = mModelList.get(mModelList.size() - 2);
         profileRow.model.get(ProfileRowProperties.CLICK_LISTENER).onClick(null);
@@ -1343,7 +1354,7 @@ public class AccountMenuMediatorTest {
     private void signInAndUpdateMenu(AccountInfo account) {
         mAccountManagerTestRule.addAccount(account);
         mAccountManagerTestRule.getIdentityManager().setPrimaryAccount(account);
-        mMediator.updateMenuItems(/* recordShownMetrics= */ false);
+        mMediator.updateMenuItems();
     }
 
     private void clickPromoSigninButton() {

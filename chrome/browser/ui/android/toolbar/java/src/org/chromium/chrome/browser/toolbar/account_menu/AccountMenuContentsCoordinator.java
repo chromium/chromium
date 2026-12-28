@@ -130,9 +130,14 @@ class AccountMenuContentsCoordinator {
         return mContentView;
     }
 
-    /** Updates menu items, optionally recording shown metrics. */
-    void updateMenuItems(boolean recordShownMetrics) {
-        mMediator.updateMenuItems(recordShownMetrics);
+    /** Updates menu items. */
+    void updateMenuItems() {
+        mMediator.updateMenuItems();
+    }
+
+    /** Records metrics for the menu becoming visible to the user. */
+    void recordShownMetrics() {
+        mMediator.recordShownMetrics();
     }
 
     /** Destroys the mediator and adapter owned by this coordinator. */
