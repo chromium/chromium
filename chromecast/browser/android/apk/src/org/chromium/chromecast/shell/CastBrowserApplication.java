@@ -6,7 +6,10 @@ package org.chromium.chromecast.shell;
 
 import android.app.Application;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+
+import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ApkInfo;
 import org.chromium.base.ApplicationStatus;
@@ -32,7 +35,7 @@ public class CastBrowserApplication extends Application {
         Log.d(TAG, "initialize");
         ContextUtils.initApplicationContext(application);
         if (!ContextUtils.isIsolatedProcess() && !ApkInfo.isInitializedForTesting()) {
-            PackageInfo packageInfo = PackageUtils.getPackageInfo(application.getPackageName(), 0);
+            PackageInfo packageInfo = getBrowserPackageInfo(application);
             if (packageInfo != null) {
                 ApkInfo.setBrowserPackageInfo(packageInfo);
             }
@@ -51,6 +54,21 @@ public class CastBrowserApplication extends Application {
     protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
         initialize(this);
+    }
+
+    @VisibleForTesting
+    static PackageInfo getBrowserPackageInfo(Application application) {
+        PackageInfo packageInfo = PackageUtils.getPackageInfo(application.getPackageName(), 0);
+        if (packageInfo != null) {
+            // PackageManager.getPackageInfo(..., 0) omits fields such as sharedLibraryFiles.
+            // Preserve the process's loaded ApplicationInfo so ApkInfo.getBrowserApplicationInfo()
+            // matches Context.getApplicationInfo() in child processes.
+            ApplicationInfo appInfo = application.getApplicationInfo();
+            if (appInfo != null) {
+                packageInfo.applicationInfo = appInfo;
+            }
+        }
+        return packageInfo;
     }
 
     // Returns true if this is the main browser process; otherwise false for sandboxed and
