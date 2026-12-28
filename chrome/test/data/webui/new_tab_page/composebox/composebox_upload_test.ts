@@ -310,10 +310,11 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
         await testSupport.uploadFileAndVerify(testProxy, token, file);
       });
 
-  [new File(['foo'], 'foo.jpg', {type: 'image/jpeg'}),
-   new File(['foo'], 'foo.pdf', {
-     type: 'application/pdf',
-   })].forEach((file) => {
+  for (const file
+           of [new File(['foo'], 'foo.jpg', {type: 'image/jpeg'}),
+               new File(['foo'], 'foo.pdf', {
+                 type: 'application/pdf',
+               })]) {
     test(
         `announce file upload started and completed: ${file.type}`,
         async () => {
@@ -359,7 +360,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
                   'ContextualSearch.File.WebUI.UploadAttemptFailure.NewTabPage',
                   0));
         });
-  });
+  }
 
   test('upload empty file fails', async () => {
     testSupport.createComposeboxElement(testProxy);
@@ -418,19 +419,20 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
             'ContextualSearch.File.WebUI.UploadAttemptFailure.NewTabPage', 3));
   });
 
-  [[
-    ContextUploadStatus.kValidationFailed,
-    ContextUploadErrorType.kImageProcessingError,
-  ],
-   [
-     ContextUploadStatus.kUploadFailed,
-     null,
-   ],
-   [
-     ContextUploadStatus.kUploadExpired,
-     null,
-   ],
-  ].forEach(([fileUploadStatus, fileUploadErrorType, ..._]) => {
+  for (const [fileUploadStatus, fileUploadErrorType, ..._] of [
+           [
+             ContextUploadStatus.kValidationFailed,
+             ContextUploadErrorType.kImageProcessingError,
+           ],
+           [
+             ContextUploadStatus.kUploadFailed,
+             null,
+           ],
+           [
+             ContextUploadStatus.kUploadExpired,
+             null,
+           ],
+  ]) {
     test(
         `Image upload is removed on failed upload status ${fileUploadStatus}`,
         async () => {
@@ -459,7 +461,7 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
                         '#errorScrim')!.errorMessage);
           }
         });
-  });
+  }
 
   test(
       'autocomplete matches and submit button are cleared when file upload ' +
@@ -1290,7 +1292,9 @@ suite('NewTabPageComposeboxUploadPasteTest', () => {
             (_, i) => new File(['foo'], `good${i}.png`, {type: 'image/png'}));
 
         const dataTransfer = new DataTransfer();
-        validFiles.forEach(file => dataTransfer.items.add(file));
+        for (const file of validFiles) {
+          dataTransfer.items.add(file);
+        }
 
         const pasteEvent = new ClipboardEvent('paste', {
           clipboardData: dataTransfer,
@@ -1361,7 +1365,9 @@ suite('NewTabPageComposeboxUploadPasteTest', () => {
         ];
 
         const dataTransfer = new DataTransfer();
-        files.forEach(file => dataTransfer.items.add(file));
+        for (const file of files) {
+          dataTransfer.items.add(file);
+        }
 
         const pasteEvent = new ClipboardEvent('paste', {
           clipboardData: dataTransfer,

@@ -5253,9 +5253,9 @@ suite('ContextualActionMenu', () => {
           const dividers =
               Array.from(actionMenu.shadowRoot.querySelectorAll('hr'));
           assertTrue(dividers.length > 0);
-          dividers.forEach(hr => {
+          for (const hr of dividers) {
             assertEquals('true', hr.getAttribute('aria-hidden'));
-          });
+          }
 
           // Verify headers have aria-hidden="true".
           const toolHeader = actionMenu.shadowRoot.querySelector('#toolHeader');

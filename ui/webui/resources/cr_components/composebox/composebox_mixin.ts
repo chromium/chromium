@@ -554,9 +554,9 @@ export const ComposeboxEmbedderMixin =
           this.lastAppliedInputStatePullId_ = 0;
           this.getSearchboxHandler().notifySessionAbandoned();
 
-          this.searchboxListenerIds.forEach(
-              id =>
-                  assert(this.getSearchboxCallbackRouter().removeListener(id)));
+          for (const id of this.searchboxListenerIds) {
+            assert(this.getSearchboxCallbackRouter().removeListener(id));
+          }
           this.searchboxListenerIds = [];
           this.eventTracker.removeAll();
         }
@@ -1007,11 +1007,11 @@ export const ComposeboxEmbedderMixin =
           this.inputState = inputState;
 
           const allowedTypes = this.inputState.allowedInputTypes;
-          this.attachedContext.forEach((file, uuid) => {
+          for (const [uuid, file] of this.attachedContext) {
             if (!allowedTypes.includes(file.inputType)) {
               this.deleteFile(uuid);
             }
-          });
+          }
 
           if (this.tabSuggestionsState === TabSuggestionsState.LOADED) {
             this.refreshTabSuggestions(/*forceRefresh=*/ true);
@@ -2026,27 +2026,27 @@ export const ComposeboxEmbedderMixin =
 
           if (this.inputState) {
             const {allowedInputTypes, disabledInputTypes} = this.inputState;
-            allowedInputTypes.forEach((inputType: InputType) => {
+            for (const inputType of allowedInputTypes) {
               if (inputType !== InputType.kBrowserTab &&
                   !disabledInputTypes.includes(inputType)) {
                 recordInputTypeShown(
                     inputType, this.composeboxSource, 'AimPopup');
               }
-            });
+            }
 
             const {allowedTools, disabledTools} = this.inputState;
-            allowedTools.forEach((tool: number) => {
+            for (const tool of allowedTools) {
               if (!disabledTools.includes(tool)) {
                 recordToolModeShown(tool, this.composeboxSource, 'AimPopup');
               }
-            });
+            }
 
             const {allowedModels, disabledModels} = this.inputState;
-            allowedModels.forEach((model: number) => {
+            for (const model of allowedModels) {
               if (!disabledModels.includes(model)) {
                 recordModelModeShown(model, this.composeboxSource, 'AimPopup');
               }
-            });
+            }
           }
         }
 
@@ -3258,17 +3258,17 @@ export const ComposeboxEmbedderMixin =
               // replaces the Map reference.
               const uuidsToDelete: UnguessableToken[] = [];
 
-              this.attachedContext.forEach((file, uuid) => {
+              for (const [uuid, file] of this.attachedContext) {
                 if (file.tabId) {
                   const freshTab = openTabsMap.get(file.tabId);
                   if (!freshTab || (file.url && file.url !== freshTab.url)) {
                     uuidsToDelete.push(uuid);
                   }
                 }
-              });
-              uuidsToDelete.forEach(uuid => {
+              }
+              for (const uuid of uuidsToDelete) {
                 this.deleteFile(uuid, /*fromUserAction=*/ false);
-              });
+              }
 
               if (this.tabDeselectionEnabled) {
                 const closedOrNavigatedRestoredTabs =
@@ -3276,11 +3276,11 @@ export const ComposeboxEmbedderMixin =
                       const currentTab = openTabsMap.get(tab.tabId);
                       return !currentTab || currentTab.url !== tab.url;
                     });
-                closedOrNavigatedRestoredTabs.forEach(tab => {
+                for (const tab of closedOrNavigatedRestoredTabs) {
                   if (isValidTabId(tab.tabId)) {
                     this.getSearchboxHandler().deleteTabContext(tab.tabId);
                   }
-                });
+                }
                 this.aimThreadRestoredTabs =
                     this.aimThreadRestoredTabs.filter(tab => {
                       const currentTab = openTabsMap.get(tab.tabId);

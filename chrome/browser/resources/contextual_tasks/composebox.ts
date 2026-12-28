@@ -378,8 +378,9 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
       this.resizeObserver_ = null;
     }
     this.eventTracker_.removeAll();
-    this.searchboxListenerIds_.forEach(
-        id => assert(this.searchboxCallbackRouter_.removeListener(id)));
+    for (const id of this.searchboxListenerIds_) {
+      assert(this.searchboxCallbackRouter_.removeListener(id));
+    }
     this.searchboxListenerIds_ = [];
   }
 

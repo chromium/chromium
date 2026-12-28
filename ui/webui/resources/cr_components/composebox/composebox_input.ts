@@ -649,7 +649,7 @@ export class ComposeboxInputElement extends I18nMixinLit
         return;
       }
 
-      chars.forEach(char => {
+      for (const char of chars) {
         const span = document.createElement('span');
         if (char === ' ') {
           span.textContent = ' ';
@@ -659,7 +659,7 @@ export class ComposeboxInputElement extends I18nMixinLit
           span.textContent = char;
         }
         mirror.appendChild(span);
-      });
+      }
     }
   }
 

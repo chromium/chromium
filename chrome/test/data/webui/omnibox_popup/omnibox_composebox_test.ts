@@ -3863,8 +3863,8 @@ suite('OmniboxComposeboxPersistentAimButtonTest', () => {
     return !!omniboxComposebox.shadowRoot.querySelector('cr-composebox-submit');
   }
 
-  [false, true].forEach(enabled => {
-    [false, true].forEach(withX => {
+  for (const enabled of [false, true]) {
+    for (const withX of [false, true]) {
       test(
           `mounts in TallBottomContext per flags: enabled=${enabled}, ` +
               `withX=${withX}`,
@@ -3887,8 +3887,8 @@ suite('OmniboxComposeboxPersistentAimButtonTest', () => {
               assertTrue(aimButton.isActive);
             }
           });
-    });
-  });
+    }
+  }
 
   test('is not mounted in the Compact layout', async () => {
     await createComposebox(true, false, 'Compact');
@@ -4039,7 +4039,7 @@ suite('OmniboxComposeboxPersistentAimButtonTest', () => {
     return mic;
   }
 
-  [true, false].forEach(energyEnabled => {
+  for (const energyEnabled of [true, false]) {
     test(
         `mic sits ${energyEnabled ? 10 : 11}px from the bottom with the ` +
             `dropdown: energy=${energyEnabled}`,
@@ -4059,7 +4059,7 @@ suite('OmniboxComposeboxPersistentAimButtonTest', () => {
           const micBottom = getComputedStyle(getMic()).bottom;
           assertEquals(energyEnabled ? '10px' : '11px', micBottom);
         });
-  });
+  }
 
   test('mic returns to its static position with the image grid', async () => {
     loadTimeData.overrideValues({composeboxRichImageSuggestionsEnabled: true});

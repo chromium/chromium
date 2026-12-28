@@ -884,18 +884,21 @@ suite('ContextualTasksComposeboxZeroStateTest AimLayoutAndUploads', () => {
     text: string;
   }
 
-  [{
-    toolMode: ToolMode.kDeepSearch,
-    text: 'Deep Search',
-  },
-   {
-     toolMode: ToolMode.kImageGen,
-     text: 'Create Images',
-   },
-   {
-     toolMode: ToolMode.kCanvas,
-     text: 'Canvas',
-   }].forEach((toolModeInfo: ToolModeInfo) => {
+  const toolModes: ToolModeInfo[] = [
+    {
+      toolMode: ToolMode.kDeepSearch,
+      text: 'Deep Search',
+    },
+    {
+      toolMode: ToolMode.kImageGen,
+      text: 'Create Images',
+    },
+    {
+      toolMode: ToolMode.kCanvas,
+      text: 'Canvas',
+    },
+  ];
+  for (const toolModeInfo of toolModes) {
     test(toolModeInfo.text + ': thread change resets input', async () => {
       await setActiveTool(toolModeInfo.toolMode);
 
@@ -919,7 +922,7 @@ suite('ContextualTasksComposeboxZeroStateTest AimLayoutAndUploads', () => {
           composebox.fileUploadsComplete, 'File uploads should be complete');
       assertFalse(!!composebox.result, 'Autocomplete result should be cleared');
     });
-  });
+  }
 });
 
 suite('ContextualTasksComposeboxZeroStateTest PlaceholderHints', () => {

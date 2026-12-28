@@ -274,9 +274,9 @@ suite('ContextualTasksComposeboxFilesTest', () => {
             composebox, mockSearchboxPageHandler);
 
         const currentFiles = composebox.attachedContext;
-        currentFiles.forEach((file: ComposeboxFile) => {
+        for (const file of currentFiles.values()) {
           file.isDeletable = false;
-        });
+        }
 
         composebox.requestUpdate();
 
@@ -333,9 +333,9 @@ suite('ContextualTasksComposeboxFilesTest', () => {
         await composebox.updateComplete;
 
         const currentFiles2 = composebox.attachedContext;
-        currentFiles2.forEach((file: ComposeboxFile) => {
+        for (const file of currentFiles2.values()) {
           file.isDeletable = false;
-        });
+        }
 
         composebox.requestUpdate();
 

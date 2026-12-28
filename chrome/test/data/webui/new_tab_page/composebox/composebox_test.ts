@@ -1473,40 +1473,41 @@ suite('NewTabPageComposeboxTest', () => {
   // Verify that actions trigger the contextual entrypoint energy effect
   // animation only when energyEffectAnimationEnabled is true and
   // searchboxTutorial requests kGlowPlusButton.
-  [null, SearchboxTutorial.kUnspecified, SearchboxTutorial.kGlowPlusButton]
-      .forEach(searchboxTutorial => {
-        [false, true].forEach(energyEffectAnimationEnabled => {
-          test(
-              `handleFuseboxAction animation with tutorial=${
-                  searchboxTutorial}, energyEnabled=${
-                  energyEffectAnimationEnabled}`,
-              async () => {
-                const composebox = document.createElement('ntp-composebox');
-                composebox.energyEffectAnimationEnabled =
-                    energyEffectAnimationEnabled;
-                document.body.appendChild(composebox);
-                await microtasksFinished();
+  for (const searchboxTutorial
+           of [null, SearchboxTutorial.kUnspecified,
+               SearchboxTutorial.kGlowPlusButton]) {
+    for (const energyEffectAnimationEnabled of [false, true]) {
+      test(
+          `handleFuseboxAction animation with tutorial=${
+              searchboxTutorial}, energyEnabled=${
+              energyEffectAnimationEnabled}`,
+          async () => {
+            const composebox = document.createElement('ntp-composebox');
+            composebox.energyEffectAnimationEnabled =
+                energyEffectAnimationEnabled;
+            document.body.appendChild(composebox);
+            await microtasksFinished();
 
-                const action = createFuseboxAction({
-                  preselectedTool: ToolMode.kUnspecified,
-                  searchboxTutorial,
-                });
+            const action = createFuseboxAction({
+              preselectedTool: ToolMode.kUnspecified,
+              searchboxTutorial,
+            });
 
-                const expectedState =
-                    searchboxTutorial === SearchboxTutorial.kGlowPlusButton &&
-                        energyEffectAnimationEnabled ?
-                    GlifAnimationState.STARTED :
-                    GlifAnimationState.INELIGIBLE;
-                await composebox.handleFuseboxAction({
-                  suggestion: '',
-                  files: [],
-                  fuseboxAction: action,
-                });
-                await new Promise(resolve => requestAnimationFrame(resolve));
-                assertEquals(expectedState, composebox.glifAnimationState);
-              });
-        });
-      });
+            const expectedState =
+                searchboxTutorial === SearchboxTutorial.kGlowPlusButton &&
+                    energyEffectAnimationEnabled ?
+                GlifAnimationState.STARTED :
+                GlifAnimationState.INELIGIBLE;
+            await composebox.handleFuseboxAction({
+              suggestion: '',
+              files: [],
+              fuseboxAction: action,
+            });
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            assertEquals(expectedState, composebox.glifAnimationState);
+          });
+    }
+  }
 
   suite('outside click', () => {
     const FLAG = 'composeboxRealboxOutsideClick';
@@ -1694,8 +1695,8 @@ suite('NewTabPageComposeboxTest', () => {
           testProxy.element.$.composebox.getBoundingClientRect().top;
     }
 
-    [false, true].forEach(enabled => {
-      [false, true].forEach(withX => {
+    for (const enabled of [false, true]) {
+      for (const withX of [false, true]) {
         test(
             `mounts per flags: enabled=${enabled}, withX=${withX}`,
             async () => {
@@ -1718,8 +1719,8 @@ suite('NewTabPageComposeboxTest', () => {
                 assertEquals(withX, aimButton.showExitIcon);
               }
             });
-      });
-    });
+      }
+    }
 
     test('binds label and titles', async () => {
       await createWithAimButton(true, false);

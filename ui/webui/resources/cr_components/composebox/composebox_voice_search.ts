@@ -425,8 +425,9 @@ export class ComposeboxVoiceSearchElement extends
       const prevRouter = changedProperties.get('pageCallbackRouter') as
           typeof this.pageCallbackRouter;
       if (prevRouter && this.listenerIds_.length > 0) {
-        this.listenerIds_.forEach(
-            (id: number) => assert(prevRouter.removeListener(id)));
+        for (const id of this.listenerIds_) {
+          assert(prevRouter.removeListener(id));
+        }
         this.listenerIds_ = [];
       }
       this.attachPageCallbackListeners_();
@@ -631,8 +632,9 @@ export class ComposeboxVoiceSearchElement extends
 
   private detachPageCallbackListeners_() {
     if (this.pageCallbackRouter && this.listenerIds_.length > 0) {
-      this.listenerIds_.forEach(
-          (id: number) => assert(this.pageCallbackRouter!.removeListener(id)));
+      for (const id of this.listenerIds_) {
+        assert(this.pageCallbackRouter.removeListener(id));
+      }
     }
     this.listenerIds_ = [];
   }

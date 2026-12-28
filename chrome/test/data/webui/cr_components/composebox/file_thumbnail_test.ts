@@ -138,20 +138,22 @@ suite('ComposeboxFileThumbnailTest', () => {
     assertEquals(icon.getAttribute('auto-src'), iconUrl);
   });
 
-  [{
-    label: 'image',
-    name: 'photo.jpg',
-    type: 'image/jpeg',
-    iconUrl:
-        'https://drive-thirdparty.googleusercontent.com/32/type/image/jpeg',
-  },
-   {
-     label: 'video',
-     name: 'clip.mp4',
-     type: 'video/mp4',
-     iconUrl:
-         'https://drive-thirdparty.googleusercontent.com/32/type/video/mp4',
-   }].forEach(({label, name, type, iconUrl}) => {
+  for (
+      const {label, name, type, iconUrl} of
+          [{
+            label: 'image',
+            name: 'photo.jpg',
+            type: 'image/jpeg',
+            iconUrl:
+                'https://drive-thirdparty.googleusercontent.com/32/type/image/jpeg',
+          },
+           {
+             label: 'video',
+             name: 'clip.mp4',
+             type: 'video/mp4',
+             iconUrl:
+                 'https://drive-thirdparty.googleusercontent.com/32/type/video/mp4',
+           }]) {
     test(
         `display ${label} without visual source as document chip`, async () => {
           fileThumbnailElement.file = createFile(0, {
@@ -177,7 +179,7 @@ suite('ComposeboxFileThumbnailTest', () => {
           assertEquals('IMG', icon.tagName);
           assertEquals(icon.getAttribute('auto-src'), iconUrl);
         });
-  });
+  }
 
   test('display tab file', async () => {
     // Arrange.
@@ -378,7 +380,7 @@ suite('ComposeboxFileThumbnailTest', () => {
     },
   ];
 
-  truncationTestCases.forEach((testCase: FilenameTruncationTestCase) => {
+  for (const testCase of truncationTestCases) {
     test(testCase.testName, async () => {
       fileThumbnailElement.file = createFile(1, {
         name: testCase.filename,
@@ -391,7 +393,7 @@ suite('ComposeboxFileThumbnailTest', () => {
       assertTrue(!!title);
       assertEquals(testCase.expected, title.textContent.trim());
     });
-  });
+  }
 });
 
 function createThumbnailElement(isAndroid: boolean):
@@ -406,7 +408,7 @@ function createThumbnailElement(isAndroid: boolean):
   return element;
 }
 
-[false, true].forEach(isAndroid => {
+for (const isAndroid of [false, true]) {
   suite(`ComposeboxFileThumbnailTest isAndroid=${isAndroid}`, () => {
     let fileThumbnailElement: ComposeboxFileThumbnailElement;
 
@@ -464,11 +466,17 @@ function createThumbnailElement(isAndroid: boolean):
           fileThumbnailElement.file.dataUrl);
     });
 
-    [{name: 'photo.heic', type: 'image/heic', objectUrl: 'blob:foo'},
-     {name: 'IMG_1234.HEIC', type: 'image/heif', objectUrl: 'blob:foo'},
-     {name: 'photo.HEIF', type: '', objectUrl: 'blob:foo'},
-     {name: 'browser.heic', type: 'image/heic', dataUrl: 'data:image/heic,'},
-    ].forEach(fileOverrides => {
+    const heifOverrides = [
+      {name: 'photo.heic', type: 'image/heic', objectUrl: 'blob:foo'},
+      {name: 'IMG_1234.HEIC', type: 'image/heif', objectUrl: 'blob:foo'},
+      {name: 'photo.HEIF', type: '', objectUrl: 'blob:foo'},
+      {
+        name: 'browser.heic',
+        type: 'image/heic',
+        dataUrl: 'data:image/heic,',
+      },
+    ];
+    for (const fileOverrides of heifOverrides) {
       const name = fileOverrides.name;
       test(`display HEIF image ${name} as document chip`, async () => {
         // Arrange.
@@ -483,7 +491,7 @@ function createThumbnailElement(isAndroid: boolean):
         assertTrue(!!title);
         assertEquals(name, title.textContent.trim());
       });
-    });
+    }
 
     test('display video file', async () => {
       // Arrange.
@@ -586,7 +594,7 @@ function createThumbnailElement(isAndroid: boolean):
       assertEquals(null, removeButton);
     });
 
-    ['mp4', 'webm', 'ogg', 'mov', 'm4v'].forEach(ext => {
+    for (const ext of ['mp4', 'webm', 'ogg', 'mov', 'm4v']) {
       test(`display supported video format .${ext}`, async () => {
         fileThumbnailElement.file = createFile(1, {
           name: `video.${ext}`,
@@ -601,9 +609,9 @@ function createThumbnailElement(isAndroid: boolean):
         assertTrue(!!thumbnail);
         assertEquals(thumbnail.tagName, 'VIDEO');
       });
-    });
+    }
 
-    ['wmv', 'flv', 'avi', 'mkv'].forEach(ext => {
+    for (const ext of ['wmv', 'flv', 'avi', 'mkv']) {
       test(
           `fallback to document chip for unsupported video format .${ext}`,
           async () => {
@@ -621,7 +629,7 @@ function createThumbnailElement(isAndroid: boolean):
                 fileThumbnailElement.shadowRoot.querySelector('#documentChip');
             assertTrue(!!documentChip);
           });
-    });
+    }
 
     test('clicking document delete button sends event', async () => {
       // Arrange.
@@ -690,4 +698,4 @@ function createThumbnailElement(isAndroid: boolean):
       assertEquals(null, removeButton);
     });
   });
-});
+}

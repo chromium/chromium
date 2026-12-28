@@ -320,7 +320,7 @@ const TOOL_MODES: ToolModeInfo[] = [
 suite('ContextualTasksComposeboxMiscInputsTest ToolModeToggleAndSubmit', () => {
   installComposeboxMiscInputsTestHooks();
 
-  TOOL_MODES.forEach((toolModeInfo: ToolModeInfo) => {
+  for (const toolModeInfo of TOOL_MODES) {
     test(
         toolModeInfo.text + 'tool click event triggers tool mode change',
         async () => {
@@ -382,13 +382,13 @@ suite('ContextualTasksComposeboxMiscInputsTest ToolModeToggleAndSubmit', () => {
               toolModeInfo.text + 'chip not should be hidden' +
                   'after submitting');
         });
-  });
+  }
 });
 
 suite('ContextualTasksComposeboxMiscInputsTest ToolModeCancelAndEscape', () => {
   installComposeboxMiscInputsTestHooks();
 
-  TOOL_MODES.forEach((toolModeInfo: ToolModeInfo) => {
+  for (const toolModeInfo of TOOL_MODES) {
     test(toolModeInfo.text + ' mode: cancel resets mode', async () => {
       await setActiveTool(toolModeInfo.toolMode);
 
@@ -422,7 +422,7 @@ suite('ContextualTasksComposeboxMiscInputsTest ToolModeCancelAndEscape', () => {
       toolChip = composebox.shadowRoot.querySelector('cr-composebox-tool-chip');
       assertFalse(!!toolChip, toolModeInfo.text + ' chip should be removed');
     });
-  });
+  }
 });
 
 suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {

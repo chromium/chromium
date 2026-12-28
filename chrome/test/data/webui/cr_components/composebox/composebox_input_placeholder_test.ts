@@ -135,7 +135,7 @@ suite('ComposeboxInputPlaceholder', () => {
     },
   ];
 
-  toolConfigTestCases.forEach(({tool, hint, name}) => {
+  for (const {tool, hint, name} of toolConfigTestCases) {
     test(`InputPlaceholderFromToolConfig_${name}`, async () => {
       await setupComposeboxWithInputState(new MockInputState({
         toolsSectionConfig: {header: ''},
@@ -203,7 +203,7 @@ suite('ComposeboxInputPlaceholder', () => {
               .shadowRoot.querySelector<HTMLElement>('#input')!.getAttribute(
                   'placeholder'));
     });
-  });
+  }
 
 
   test(

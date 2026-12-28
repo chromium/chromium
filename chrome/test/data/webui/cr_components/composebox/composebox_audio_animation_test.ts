@@ -83,9 +83,9 @@ suite('Composebox audio wave animation', () => {
     const isSilent = audioWaveElement.volumeHistory_.every(v => v <= 0.001);
     assertTrue(isSilent, 'volumeHistory_ should be reset to silence values');
     assertEquals(5, audioWaveElement.volumeHistory_.length);
-    audioWaveElement.volumeHistory_.forEach(val => {
+    for (const val of audioWaveElement.volumeHistory_) {
       assertEquals('number', typeof val);
-    });
+    }
 
     assertTrue(audioWaveElement.animationFrameId_ !== null);
 

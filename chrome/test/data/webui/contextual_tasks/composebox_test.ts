@@ -302,7 +302,9 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
       value: 100,
     });
 
-    MockResizeObserver.instances.forEach(obs => obs.trigger());
+    for (const obs of MockResizeObserver.instances) {
+      obs.trigger();
+    }
     mockTimer.tick(100);
 
     const height1 = composebox.composeboxHeightForTesting;
@@ -318,7 +320,9 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
       value: 300,
     });
 
-    MockResizeObserver.instances.forEach(obs => obs.trigger());
+    for (const obs of MockResizeObserver.instances) {
+      obs.trigger();
+    }
     mockTimer.tick(100);
 
     const height2 = composebox.composeboxHeightForTesting;
@@ -404,7 +408,9 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
     });
 
     // Trigger all resize observers.
-    MockResizeObserver.instances.forEach(obs => obs.trigger());
+    for (const obs of MockResizeObserver.instances) {
+      obs.trigger();
+    }
     mockTimer.tick(100);
 
     assertEquals(500, composeboxElement.composeboxHeightForTesting);
@@ -1037,7 +1043,9 @@ suite('ContextualTasksComposeboxTest CanvasAndAutoSuggestedTabs', () => {
     container.style.width = '800px';
     innerComposebox.style.width = '400px';
 
-    MockResizeObserver.instances.forEach(obs => obs.trigger());
+    for (const obs of MockResizeObserver.instances) {
+      obs.trigger();
+    }
     await microtasksFinished();
 
     // Mathematically assert that the inner composebox aligns to the start
@@ -2774,7 +2782,9 @@ suite('ContextualTasksComposeboxResizeTest', () => {
       value: 123,
     });
 
-    MockResizeObserver.instances.forEach(obs => obs.trigger());
+    for (const obs of MockResizeObserver.instances) {
+      obs.trigger();
+    }
     mockTimer.tick(100);
 
     assertEquals(123, firedHeight);
@@ -3234,7 +3244,7 @@ function createVoiceResults(transcripts: string[]): SpeechRecognitionEvent {
   } as unknown as SpeechRecognitionEvent;
 }
 
-[true, false].forEach(coherenceEnabled => {
+for (const coherenceEnabled of [true, false]) {
   suite(
       'ContextualTasksComposeboxForkVoiceTest ' +
           `(coherence = ${coherenceEnabled})`,
@@ -3651,13 +3661,13 @@ function createVoiceResults(transcripts: string[]): SpeechRecognitionEvent {
             assertTrue(!!exportparts);
             const exportedTokens =
                 exportparts.split(',').map(token => token.trim());
-            ['voice-close-button', 'voice-details-link', 'voice-stop-button',
-             'voice-submit-button']
-                .forEach(token => {
-                  assertTrue(
-                      exportedTokens.includes(token),
-                      `exportparts should include ${token}`);
-                });
+            for (const token
+                     of ['voice-close-button', 'voice-details-link',
+                         'voice-stop-button', 'voice-submit-button']) {
+              assertTrue(
+                  exportedTokens.includes(token),
+                  `exportparts should include ${token}`);
+            }
 
             const detailsLink =
                 voiceSearch.shadowRoot.querySelector<HTMLAnchorElement>(
@@ -4263,4 +4273,4 @@ function createVoiceResults(transcripts: string[]): SpeechRecognitionEvent {
           });
         }
       });
-});
+}

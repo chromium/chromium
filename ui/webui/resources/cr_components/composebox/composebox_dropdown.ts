@@ -323,11 +323,11 @@ export class ComposeboxDropdownElement extends CrLitElement {
       return [];
     }
     const result: Array<{match: AutocompleteMatch, index: number}> = [];
-    this.result.matches.forEach((match, index) => {
+    for (const [index, match] of this.result.matches.entries()) {
       if (match.suggestionGroupId === groupId) {
         result.push({match, index});
       }
-    });
+    }
     return result;
   }
 

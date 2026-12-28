@@ -78,9 +78,9 @@ function querySelectorAllShadows(root: Node, selector: string): HTMLElement[] {
     results.push(...querySelectorAllShadows(root.shadowRoot, selector));
   }
 
-  root.childNodes.forEach(child => {
+  for (const child of root.childNodes) {
     results.push(...querySelectorAllShadows(child, selector));
-  });
+  }
 
   return results;
 }
