@@ -8,6 +8,10 @@
 #include "base/functional/callback_forward.h"
 #include "ui/views/views_export.h"
 
+namespace gfx {
+class RenderText;
+}  // namespace gfx
+
 namespace views {
 
 // An interface implemented/managed by a view which uses the

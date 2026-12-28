@@ -103,6 +103,10 @@ const gfx::FontList& Label::GetDefaultFontList() {
                                            style::STYLE_PRIMARY);
 }
 
+const gfx::FontList& Label::font_list() const {
+  return full_text_->font_list();
+}
+
 void Label::SetFontList(const gfx::FontList& font_list) {
   full_text_->SetFontList(font_list);
   ClearDisplayText();

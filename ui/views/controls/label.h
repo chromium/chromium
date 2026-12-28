@@ -12,12 +12,15 @@
 #include <vector>
 
 #include "base/gtest_prod_util.h"
+#include "base/i18n/rtl.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_variant.h"
 #include "ui/gfx/color_palette.h"
-#include "ui/gfx/render_text.h"
+#include "ui/gfx/font_list.h"
+#include "ui/gfx/range/range.h"
+#include "ui/gfx/shadow_value.h"
 #include "ui/gfx/text_constants.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/buildflags.h"
@@ -29,6 +32,10 @@
 #include "ui/views/view.h"
 #include "ui/views/views_export.h"
 #include "ui/views/word_lookup_client.h"
+
+namespace gfx {
+class RenderText;
+}  // namespace gfx
 
 namespace views {
 class LabelSelectionTest;
@@ -103,7 +110,8 @@ class VIEWS_EXPORT Label : public View,
   static const gfx::FontList& GetDefaultFontList();
 
   // Gets or sets the fonts used by this label.
-  const gfx::FontList& font_list() const { return full_text_->font_list(); }
+  // TODO(crbug.com/600874970): Rename to GetFontList().
+  const gfx::FontList& font_list() const;
 
   // TODO(tapted): Replace this with a private method, e.g., OnFontChanged().
   virtual void SetFontList(const gfx::FontList& font_list);
