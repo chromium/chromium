@@ -4,31 +4,25 @@
 
 #import "chrome/browser/ui/cocoa/profiles/profile_menu_controller.h"
 
-#include <AppKit/AppKit.h>
+#import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
 #include <stddef.h>
 
 #include <memory>
 #include <optional>
 
-#include "base/feature_list.h"
+#include "base/check.h"
+#include "base/not_fatal_until.h"
+#include "base/scoped_observation.h"
 #include "base/strings/sys_string_conversions.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/avatar_menu.h"
 #include "chrome/browser/profiles/avatar_menu_observer.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
-#include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/profiles/profile_metrics.h"
-#include "chrome/browser/profiles/profile_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
-#include "chrome/browser/ui/ui_features.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/prefs/pref_service.h"
 #import "ui/base/cocoa/macos27_sdk.h"
 #include "ui/base/l10n/l10n_util_mac.h"
 #include "ui/gfx/image/image.h"
@@ -40,12 +34,6 @@ NSString* GetProfileMenuTitle() {
 }
 
 }  // namespace
-
-@interface ProfileMenuController ()
-- (instancetype)initWithMainMenuItem:(NSMenuItem*)item
-            profileAttributesStorage:(ProfileAttributesStorage*)storage
-    NS_DESIGNATED_INITIALIZER;
-@end
 
 @interface ProfileMenuController (Private)
 - (void)initializeMenuWithProfileAttributesStorage:
@@ -111,40 +99,15 @@ class Observer : public BrowserCollectionObserver, public AvatarMenuObserver {
 - (instancetype)initWithMainMenuItem:(NSMenuItem*)item
             profileAttributesStorage:(ProfileAttributesStorage*)storage {
   if ((self = [super init])) {
+    CHECK(storage);
     _mainMenuItem = item;
 
     _mainMenuItem.submenu =
         [[NSMenu alloc] initWithTitle:GetProfileMenuTitle()];
 
-    // When this object is constructed in non-test code, right after the main
-    // menu is created, that happens before the message loop starts and thus
-    // `g_browser_process` is not yet available. In that case, schedule
-    // initialization on the loop to do work when the browser is ready. For test
-    // code, the required object is available, so initialize immediately to
-    // allow test code to avoid loop spinning calls, which could cause
-    // flakiness.
-
-    if (storage) {
-      [self initializeMenuWithProfileAttributesStorage:storage];
-    } else {
-      dispatch_async(dispatch_get_main_queue(), ^{
-        [self initializeMenuWithProfileAttributesStorage:
-                  &g_browser_process->profile_manager()
-                       ->GetProfileAttributesStorage()];
-      });
-    }
+    [self initializeMenuWithProfileAttributesStorage:storage];
   }
   return self;
-}
-
-- (instancetype)initWithMainMenuItem:(NSMenuItem*)item {
-  return [self initWithMainMenuItem:item profileAttributesStorage:nullptr];
-}
-
-- (instancetype)initSynchronouslyForTestingWithMainMenuItem:(NSMenuItem*)item
-                                   profileAttributesStorage:
-                                       (ProfileAttributesStorage*)storage {
-  return [self initWithMainMenuItem:item profileAttributesStorage:storage];
 }
 
 - (void)deinitialize {
@@ -176,10 +139,6 @@ class Observer : public BrowserCollectionObserver, public AvatarMenuObserver {
 - (BOOL)insertItemsIntoMenu:(NSMenu*)menu
                    atOffset:(NSInteger)offset
                    fromDock:(BOOL)dock {
-  if (!_avatarMenu) {
-    return NO;
-  }
-
   // Don't show the list of profiles in the dock if only one profile exists.
   if (dock && _avatarMenu->GetNumberOfItems() <= 1) {
     return NO;

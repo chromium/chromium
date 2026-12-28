@@ -181,6 +181,11 @@ int ChromeBrowserMainPartsMac::PreCreateThreads() {
 void ChromeBrowserMainPartsMac::PreProfileInit() {
   ChromeBrowserMainPartsPosix::PreProfileInit();
 
+  // Initialize the Profile menu now that `ProfileManager` is available and
+  // before `[NSApp run]` starts, so `applicationDockMenu:` includes profiles
+  // if AppKit replays pending Dock commands at launch.
+  [AppController.sharedController initProfileMenu];
+
   // This is called here so that the app shim socket is only created after
   // taking the singleton lock.
   g_browser_process->platform_part()->app_shim_listener()->Init();

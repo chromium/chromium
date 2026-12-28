@@ -452,6 +452,7 @@ NSMenuItem* BuildProfilesMenu(NSApplication* nsapp,
       Item(IDS_PROFILES_MENU_NAME)
           .tag(IDC_PROFILE_MAIN_MENU)
           .submenu({})
+          .set_hidden(true)
           .Build();
   // clang-format on
   return item;

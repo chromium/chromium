@@ -98,9 +98,9 @@ class ProfileMenuControllerTest : public CocoaTest {
                                        action:nil
                                 keyEquivalent:@""];
     controller_ = [[ProfileMenuController alloc]
-        initSynchronouslyForTestingWithMainMenuItem:item_
-                           profileAttributesStorage:
-                               profile_manager()->profile_attributes_storage()];
+            initWithMainMenuItem:item_
+        profileAttributesStorage:profile_manager()
+                                     ->profile_attributes_storage()];
   }
 
  private:

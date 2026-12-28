@@ -65,6 +65,11 @@ class ColorProvider;
 // has been created.
 - (void)mainMenuCreated;
 
+// Synchronously initializes the Profile menu controller. Must be called after
+// `-mainMenuCreated` and after `g_browser_process->profile_manager()` is
+// available.
+- (void)initProfileMenu;
+
 - (void)didEndMainMessageLoop;
 
 // Try to close all browser windows, and if that succeeds then quit.

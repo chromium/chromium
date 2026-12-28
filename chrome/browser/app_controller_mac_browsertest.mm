@@ -6,19 +6,26 @@
 
 #import <Cocoa/Cocoa.h>
 #import <Foundation/Foundation.h>
+#include <dispatch/dispatch.h>
 #import <objc/runtime.h>
 #include <stddef.h>
 
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/apple/foundation_util.h"
 #include "base/apple/scoped_objc_class_swizzler.h"
 #include "base/command_line.h"
+#include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
@@ -39,6 +46,8 @@
 #include "chrome/browser/bookmarks/bookmark_test_helpers.h"
 #include "chrome/browser/browser_features.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/chrome_browser_main.h"
+#include "chrome/browser/chrome_browser_main_extra_parts.h"
 #include "chrome/browser/first_run/first_run.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
@@ -63,6 +72,7 @@
 #include "chrome/browser/ui/cocoa/bookmarks/bookmark_menu_bridge.h"
 #include "chrome/browser/ui/cocoa/confirm_quit_panel_controller.h"
 #include "chrome/browser/ui/cocoa/history_menu_bridge.h"
+#import "chrome/browser/ui/cocoa/profiles/profile_menu_controller.h"
 #include "chrome/browser/ui/cocoa/test/run_loop_testing.h"
 #include "chrome/browser/ui/initial_webui/initial_webui_window_metrics_manager.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
@@ -86,6 +96,7 @@
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "content/public/browser/browser_main_parts.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -101,6 +112,7 @@
 #include "net/base/filename_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
@@ -1906,6 +1918,96 @@ IN_PROC_BROWSER_TEST_F(AppControllerBrowserTest,
                               /*expect_incognito=*/true));
   EXPECT_TRUE(dispatch_and_get_trigger_time(IDC_NEW_WINDOW, command_from_dock)
                   .is_null());
+}
+
+// Regression test for https://crbug.com/330593410.
+// When macOS replays pending Dock menu commands via `NSPersistentUIManager`,
+// AppKit runs the replay in a `CFRunLoopPerformBlock`, which executes before
+// `dispatch_get_main_queue()` is serviced. Verify that `-applicationDockMenu:`
+// already includes profile items before the main message loop runs.
+class AppControllerDockMenuStartupBrowserTest
+    : public AppControllerBrowserTest {
+ protected:
+  class DockMenuCheckExtraParts : public ChromeBrowserMainExtraParts {
+   public:
+    DockMenuCheckExtraParts(
+        scoped_refptr<base::RefCountedData<bool>> main_queue_drained,
+        base::OnceClosure callback)
+        : main_queue_drained_(std::move(main_queue_drained)),
+          callback_(std::move(callback)) {}
+
+    void PreCreateThreads() override {
+      scoped_refptr<base::RefCountedData<bool>> main_queue_drained =
+          main_queue_drained_;
+      dispatch_async(dispatch_get_main_queue(), ^{
+        main_queue_drained->data = true;
+      });
+    }
+
+    void PostBrowserStart() override { std::move(callback_).Run(); }
+
+   private:
+    scoped_refptr<base::RefCountedData<bool>> main_queue_drained_;
+    base::OnceClosure callback_;
+  };
+
+  void CreatedBrowserMainParts(content::BrowserMainParts* parts) override {
+    AppControllerBrowserTest::CreatedBrowserMainParts(parts);
+    if (GetTestPreCount() != 0) {
+      return;
+    }
+
+    static_cast<ChromeBrowserMainParts*>(parts)->AddParts(
+        std::make_unique<DockMenuCheckExtraParts>(
+            main_queue_drained_,
+            base::BindOnce(&AppControllerDockMenuStartupBrowserTest::
+                               InspectDockMenuAtStartup,
+                           base::Unretained(this))));
+  }
+
+  void InspectDockMenuAtStartup() {
+    checked_at_startup_ = true;
+    main_queue_drained_at_startup_ = main_queue_drained_->data;
+    NSMenu* dock_menu =
+        [AppController.sharedController applicationDockMenu:NSApp];
+    ASSERT_TRUE(dock_menu);
+    for (NSMenuItem* item in dock_menu.itemArray) {
+      if (item.action == @selector(switchToProfileFromDock:)) {
+        ++startup_profile_item_count_;
+      }
+    }
+    startup_has_new_window_ =
+        [dock_menu indexOfItemWithTag:IDC_NEW_WINDOW] != -1;
+    startup_has_new_incognito_window_ =
+        [dock_menu indexOfItemWithTag:IDC_NEW_INCOGNITO_WINDOW] != -1;
+  }
+
+  scoped_refptr<base::RefCountedData<bool>> main_queue_drained_ =
+      base::MakeRefCounted<base::RefCountedData<bool>>(false);
+  bool checked_at_startup_ = false;
+  bool main_queue_drained_at_startup_ = true;
+  size_t startup_profile_item_count_ = 0;
+  bool startup_has_new_window_ = false;
+  bool startup_has_new_incognito_window_ = false;
+};
+
+IN_PROC_BROWSER_TEST_F(AppControllerDockMenuStartupBrowserTest,
+                       PRE_DockMenuIncludesProfilesBeforeMainQueueDrains) {
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  base::FilePath profile2_path =
+      profile_manager->GenerateNextProfileDirectoryPath();
+  profiles::testing::CreateProfileSync(profile_manager, profile2_path);
+  g_browser_process->local_state()->SetBoolean(
+      prefs::kBrowserShowProfilePickerOnStartup, false);
+}
+
+IN_PROC_BROWSER_TEST_F(AppControllerDockMenuStartupBrowserTest,
+                       DockMenuIncludesProfilesBeforeMainQueueDrains) {
+  EXPECT_TRUE(checked_at_startup_);
+  EXPECT_FALSE(main_queue_drained_at_startup_);
+  EXPECT_EQ(2u, startup_profile_item_count_);
+  EXPECT_TRUE(startup_has_new_window_);
+  EXPECT_TRUE(startup_has_new_incognito_window_);
 }
 
 }  // namespace

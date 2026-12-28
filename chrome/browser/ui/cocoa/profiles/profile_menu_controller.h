@@ -15,10 +15,11 @@ class ProfileAttributesStorage;
 // whenever the active browser changes.
 @interface ProfileMenuController<NSMenuItemValidation> : NSObject
 
-// Initializes the controller with the given main menu item. This may be called
-// before the message loop is started; it will do the remainder of the work
-// asynchronously.
-- (instancetype)initWithMainMenuItem:(NSMenuItem*)item;
+// Initializes the controller with the given main menu item and
+// `ProfileAttributesStorage`.
+- (instancetype)initWithMainMenuItem:(NSMenuItem*)item
+            profileAttributesStorage:(ProfileAttributesStorage*)storage
+    NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
 // Actions for the menu items.
@@ -41,10 +42,6 @@ class ProfileAttributesStorage;
 @interface ProfileMenuController (PrivateExposedForTesting)
 
 @property(readonly) NSMenu* menu;
-
-- (instancetype)initSynchronouslyForTestingWithMainMenuItem:(NSMenuItem*)item
-                                   profileAttributesStorage:
-                                       (ProfileAttributesStorage*)storage;
 
 // Clears various internal observers. Not needed for non-test code, where there
 // is effectively a singleton ProfileMenuController to run the profile menu, but

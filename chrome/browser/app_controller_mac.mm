@@ -534,7 +534,6 @@ Profile* GetLastProfileMac() {
 
 @interface AppController () <HandoffObserverDelegate>
 - (void)initMenuState;
-- (void)initProfileMenu;
 - (void)updateConfirmToQuitPrefMenuItem:(NSMenuItem*)item;
 - (void)cancelConfirmQuitPanel;
 - (void)registerServicesMenuTypesTo:(NSApplication*)app;
@@ -917,11 +916,8 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
              name:NSWorkspaceWillPowerOffNotification
            object:nil];
 
-  // Set up the command updater for when there are no windows open
+  // Set up the command updater for when there are no windows open.
   [self initMenuState];
-
-  // Initialize the Profile menu.
-  [self initProfileMenu];
 }
 
 - (void)unregisterEventHandlers {
@@ -2011,19 +2007,24 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
 
 // Conditionally adds the Profile menu to the main menu bar.
 - (void)initProfileMenu {
-  NSMenu* mainMenu = [NSApp mainMenu];
-  NSMenuItem* profileMenu = [mainMenu itemWithTag:IDC_PROFILE_MAIN_MENU];
-
-  if (!profiles::IsMultipleProfilesEnabled()) {
-    [mainMenu removeItem:profileMenu];
+  if (_profileMenuController) {
     return;
   }
 
-  // The controller will unhide the menu if necessary.
-  [profileMenu setHidden:YES];
+  NSMenuItem* profileMenu = [NSApp.mainMenu itemWithTag:IDC_PROFILE_MAIN_MENU];
+  if (!profileMenu) {
+    return;
+  }
 
-  _profileMenuController =
-      [[ProfileMenuController alloc] initWithMainMenuItem:profileMenu];
+  if (!profiles::IsMultipleProfilesEnabled()) {
+    [NSApp.mainMenu removeItem:profileMenu];
+    return;
+  }
+
+  _profileMenuController = [[ProfileMenuController alloc]
+          initWithMainMenuItem:profileMenu
+      profileAttributesStorage:&g_browser_process->profile_manager()
+                                    ->GetProfileAttributesStorage()];
 }
 
 - (void)initShareMenu {
