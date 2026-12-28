@@ -43,7 +43,7 @@ class ParentAccessTabHelper
 
  private:
   // Delegate to manage the parent access bottom sheet.
-  id<ParentAccessTabHelperDelegate> delegate_;
+  __weak id<ParentAccessTabHelperDelegate> delegate_;
 
   friend class web::WebStateUserData<ParentAccessTabHelper>;
 };
