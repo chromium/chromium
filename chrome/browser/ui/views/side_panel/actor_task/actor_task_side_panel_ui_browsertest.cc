@@ -48,6 +48,10 @@
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_handler.h"
 #include "content/public/test/browser_test.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace {
@@ -57,6 +61,44 @@ using Lifecycle = actor::ActorTaskUiModel::Lifecycle;
 using UserRequest = actor::ActorTaskUiModel::UserRequest;
 
 constexpr char kServerTaskId[] = "server-task-1";
+
+std::unique_ptr<net::test_server::HttpResponse> HandleDemoPageRequest(
+    const net::test_server::HttpRequest& request) {
+  if (request.relative_url != "/checkout") {
+    return nullptr;
+  }
+  auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+  response->set_code(net::HTTP_OK);
+  response->set_content_type("text/html; charset=utf-8");
+  response->set_content(R"(<!doctype html>
+<html>
+<head>
+  <title>Checkout - Example Store</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 40px auto; max-width: 680px; color: #202124; }
+    .card { border: 1px solid #dadce0; border-radius: 12px; padding: 20px; margin-top: 16px; }
+    .row { display: flex; justify-content: space-between; margin: 8px 0; }
+    .total { border-top: 1px solid #dadce0; font-weight: 600; padding-top: 12px; margin-top: 12px; }
+    button { background: #1a73e8; color: #fff; border: 0; border-radius: 20px; padding: 10px 20px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>Checkout</h1>
+  <div class="card">
+    <h2>Order summary</h2>
+    <div class="row"><span>Wireless headphones</span><span>$129.00</span></div>
+    <div class="row"><span>Standard shipping</span><span>Free</span></div>
+    <div class="row total"><span>Total</span><span>$129.00</span></div>
+  </div>
+  <div class="card">
+    <h2>Shipping address</h2>
+    <p>1600 Amphitheatre Pkwy, Mountain View, CA 94043</p>
+    <button type="button">Place order</button>
+  </div>
+</body>
+</html>)");
+  return response;
+}
 
 class ActorTaskSidePanelUiTest : public UiBrowserTest {
  public:
@@ -68,6 +110,11 @@ class ActorTaskSidePanelUiTest : public UiBrowserTest {
 
   void SetUpOnMainThread() override {
     UiBrowserTest::SetUpOnMainThread();
+    embedded_test_server()->RegisterRequestHandler(
+        base::BindRepeating(&HandleDemoPageRequest));
+    ASSERT_TRUE(embedded_test_server()->Start());
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(
+        browser(), embedded_test_server()->GetURL("/checkout")));
     auto* actor_service =
         actor::ActorKeyedService::Get(browser()->GetProfile());
     ASSERT_TRUE(actor_service);

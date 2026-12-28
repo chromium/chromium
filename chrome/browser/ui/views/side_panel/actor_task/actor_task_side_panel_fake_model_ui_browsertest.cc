@@ -53,6 +53,10 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_test.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace {
@@ -69,6 +73,60 @@ constexpr auto kWorklogSteps = std::to_array<std::string_view>({
     "Generating a new password",
     "Saving updated credentials",
 });
+
+std::unique_ptr<net::test_server::HttpResponse> HandleDemoPageRequest(
+    const net::test_server::HttpRequest& request) {
+  std::string_view content;
+  if (request.relative_url == "/groceries") {
+    content = R"(<!doctype html>
+<html>
+<head>
+  <title>Cart - Example Groceries</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 40px auto; max-width: 680px; color: #202124; }
+    .card { border: 1px solid #dadce0; border-radius: 12px; padding: 20px; margin-top: 16px; }
+    .row { display: flex; justify-content: space-between; margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <h1>Delivery cart</h1>
+  <div class="card">
+    <div class="row"><span>Organic milk (1 gal)</span><span>$5.49</span></div>
+    <div class="row"><span>Sourdough bread</span><span>$4.99</span></div>
+    <div class="row"><span>Fresh berries</span><span>$6.29</span></div>
+  </div>
+</body>
+</html>)";
+  } else if (request.relative_url == "/account-security") {
+    content = R"(<!doctype html>
+<html>
+<head>
+  <title>Security Settings - Example Account</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 40px auto; max-width: 680px; color: #202124; }
+    .card { border: 1px solid #dadce0; border-radius: 12px; padding: 20px; margin-top: 16px; }
+    label { display: block; font-size: 13px; color: #5f6368; margin-top: 12px; }
+    input { width: 100%; box-sizing: border-box; padding: 8px 10px; margin-top: 4px; border: 1px solid #dadce0; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Account security</h1>
+  <div class="card">
+    <h2>Update password</h2>
+    <label>Current password<input type="password" value="••••••••••••" readonly></label>
+    <label>New password<input type="password" value="••••••••••••••••" readonly></label>
+  </div>
+</body>
+</html>)";
+  } else {
+    return nullptr;
+  }
+  auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+  response->set_code(net::HTTP_OK);
+  response->set_content_type("text/html; charset=utf-8");
+  response->set_content(content);
+  return response;
+}
 
 class ActorTaskSidePanelFakeModelUiTest : public UiBrowserTest {
  public:
@@ -90,6 +148,9 @@ class ActorTaskSidePanelFakeModelUiTest : public UiBrowserTest {
 
   void SetUpOnMainThread() override {
     UiBrowserTest::SetUpOnMainThread();
+    embedded_test_server()->RegisterRequestHandler(
+        base::BindRepeating(&HandleDemoPageRequest));
+    ASSERT_TRUE(embedded_test_server()->Start());
     ASSERT_TRUE(fake_model_);
     auto* actor_service =
         actor::ActorKeyedService::Get(browser()->GetProfile());
@@ -112,6 +173,10 @@ class ActorTaskSidePanelFakeModelUiTest : public UiBrowserTest {
   // UiBrowserTest:
   void ShowUi(const std::string& name) override {
     current_scenario_ = name;
+    const std::string_view demo_path =
+        name == "Reply" ? "/groceries" : "/account-security";
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(
+        browser(), embedded_test_server()->GetURL(demo_path)));
 
     if (name == "Worklog") {
       TaskView view;
@@ -122,9 +187,13 @@ class ActorTaskSidePanelFakeModelUiTest : public UiBrowserTest {
           actor::FakeActorTaskUiModel::DefaultControlsForLifecycle(
               Lifecycle::kRunning);
       worklog_task_id_ = fake_model_->AddTask(std::move(view));
+      worklog_step_ = 0;
+      // Seed the first worklog step immediately so interactive launches and
+      // screenshots show live task progress right away.
+      AdvanceWorklogStep();
 
       if (!IsInteractiveUi()) {
-        for (size_t i = 0; i < kWorklogSteps.size() + 1; ++i) {
+        for (size_t i = worklog_step_; i <= kWorklogSteps.size(); ++i) {
           AdvanceWorklogStep();
         }
       }
@@ -254,6 +323,7 @@ class ActorTaskSidePanelFakeModelUiTest : public UiBrowserTest {
     if (current_scenario_ == "Worklog") {
       if (IsInteractiveUi()) {
         EXPECT_EQ(task.lifecycle, Lifecycle::kRunning);
+        EXPECT_EQ(task.worklog.size(), 1u);
       } else {
         EXPECT_EQ(task.lifecycle, Lifecycle::kSucceeded);
         EXPECT_EQ(task.worklog.size(), kWorklogSteps.size());
@@ -290,10 +360,9 @@ class ActorTaskSidePanelFakeModelUiTest : public UiBrowserTest {
   }
 
   void WaitForUserDismissal() override {
-    // Start interactive worklog playback only after `VerifyUi()` has verified
-    // the initial state.
+    // Continue interactive worklog playback from the remaining steps after
+    // `VerifyUi()` has verified the initial state.
     if (current_scenario_ == "Worklog") {
-      worklog_step_ = 0;
       worklog_timer_.Start(
           FROM_HERE, base::Seconds(2),
           base::BindRepeating(
