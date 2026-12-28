@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ACTOR_UI_ACTOR_TASK_UNLOAD_HANDLER_H_
 #define CHROME_BROWSER_ACTOR_UI_ACTOR_TASK_UNLOAD_HANDLER_H_
 
+#include <cstdint>
 #include <memory>
 
 #include "base/functional/callback.h"
@@ -82,8 +83,15 @@ class ActorTaskUnloadHandler : public UnloadController::TabUnloadHandler {
   views::Widget* GetActiveDialogWidgetForTesting() const;
 
  private:
+  // Stops tracking the dialog opened as `generation` and returns its widget.
+  // Returns null if that dialog is already gone or a newer one replaced it, so
+  // a callback from an old dialog cannot close the newer one.
+  std::unique_ptr<views::Widget> TakeDialogIfCurrent(uint64_t generation);
+
+  // Identifies the dialog in `owned_widget_`. Incremented on each attempt to
+  // show a new dialog.
+  uint64_t dialog_generation_ = 0;
   std::unique_ptr<views::Widget> owned_widget_;
-  base::WeakPtr<views::Widget> active_widget_;
   base::WeakPtrFactory<ActorTaskUnloadHandler> weak_factory_{this};
 };
 

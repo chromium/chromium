@@ -5,12 +5,18 @@
 #include "chrome/browser/actor/ui/actor_task_unload_handler.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/callback_list.h"
 #include "base/command_line.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/memory/raw_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_tab_close_skip_beforeunload_user_data.h"
+#include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/ui/actor_ui_tab_controller.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/profiles/profile.h"
@@ -39,39 +45,82 @@ class ActorTaskTabCloseConfirmDialogDelegate
     : public ::ui::DialogModelDelegate {
  public:
   ActorTaskTabCloseConfirmDialogDelegate(
+      tabs::TabInterface& tab,
       std::unique_ptr<tabs::ScopedTabModalUI> scoped_tab_modal_ui,
       ActorTaskTabCloseConfirmDialog::CloseCallback callback)
-      : scoped_tab_modal_ui_(std::move(scoped_tab_modal_ui)),
-        callback_(std::move(callback)) {}
-
-  void OnAccept() {
-    scoped_tab_modal_ui_.reset();
-    if (callback_) {
-      std::move(callback_).Run(true);
+      : tab_(tab.GetWeakPtr()),
+        scoped_tab_modal_ui_(std::move(scoped_tab_modal_ui)),
+        callback_(std::move(callback)) {
+    // Only observe task changes when a real task is active on `tab`.
+    // Tests using the always-show hook have no task to observe.
+    if (ActorKeyedService* service = ActorKeyedService::Get(tab.GetProfile());
+        service && service->IsActiveOnTab(tab)) {
+      task_state_changed_subscription_ =
+          service->AddTaskStateChangedCallback(base::BindRepeating(
+              &ActorTaskTabCloseConfirmDialogDelegate::OnTaskChanged,
+              weak_ptr_factory_.GetWeakPtr()));
+      // TODO(crbug.com/592647201): Move to a general per-task observer once
+      // `ActorKeyedService` has one; `AddTaskSurfacesChangedCallback()` is
+      // temporary.
+      task_surfaces_changed_subscription_ =
+          service->AddTaskSurfacesChangedCallback(base::BindRepeating(
+              &ActorTaskTabCloseConfirmDialogDelegate::OnTaskChanged,
+              weak_ptr_factory_.GetWeakPtr()));
     }
   }
 
-  void OnCancel() {
-    scoped_tab_modal_ui_.reset();
-    if (callback_) {
-      std::move(callback_).Run(false);
-    }
-  }
+  void SetHost(views::BubbleDialogModelHost* host) { host_ = host; }
 
-  void OnClose() {
-    scoped_tab_modal_ui_.reset();
-    if (callback_) {
-      std::move(callback_).Run(false);
-    }
-  }
+  void OnAccept() { Finish(true); }
+
+  void OnCancel() { Finish(false); }
+
+  void OnClose() { Finish(false); }
 
   base::WeakPtr<ActorTaskTabCloseConfirmDialogDelegate> AsWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
   }
 
  private:
+  void Finish(bool confirmed) {
+    scoped_tab_modal_ui_.reset();
+    if (callback_) {
+      std::move(callback_).Run(confirmed);
+    }
+  }
+
+  // Posted because the task can stop while TabStripModel is removing a tab.
+  // Closing the dialog then may cancel a tab group close, which fails the
+  // TabStripModel re-entrancy check.
+  // TODO(crbug.com/573292574): Remove this task posting too.
+  void OnTaskChanged(ActorTask& task) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &ActorTaskTabCloseConfirmDialogDelegate::DismissIfNoLongerActuating,
+            weak_ptr_factory_.GetWeakPtr()));
+  }
+
+  // Closes the dialog as cancelled if it is still unanswered and no task is
+  // active on `tab_`.
+  void DismissIfNoLongerActuating() {
+    ActorKeyedService* service =
+        tab_ ? ActorKeyedService::Get(tab_->GetProfile()) : nullptr;
+    if (!callback_ || (service && service->IsActiveOnTab(*tab_))) {
+      return;
+    }
+    if (views::Widget* widget = host_->GetWidget();
+        widget && !widget->IsClosed()) {
+      widget->CloseNow();
+    }
+  }
+
+  base::WeakPtr<tabs::TabInterface> tab_;
+  raw_ptr<views::BubbleDialogModelHost> host_ = nullptr;
   std::unique_ptr<tabs::ScopedTabModalUI> scoped_tab_modal_ui_;
   ActorTaskTabCloseConfirmDialog::CloseCallback callback_;
+  base::CallbackListSubscription task_state_changed_subscription_;
+  base::CallbackListSubscription task_surfaces_changed_subscription_;
   base::WeakPtrFactory<ActorTaskTabCloseConfirmDialogDelegate>
       weak_ptr_factory_{this};
 };
@@ -241,7 +290,7 @@ ActorTaskTabCloseConfirmDialog::CreateDelegate(
   }
 
   auto delegate = std::make_unique<ActorTaskTabCloseConfirmDialogDelegate>(
-      tab->ShowModalUI(), std::move(callback));
+      *tab, tab->ShowModalUI(), std::move(callback));
   auto delegate_weak_ptr = delegate->AsWeakPtr();
 
   auto dialog_model =
@@ -268,8 +317,11 @@ ActorTaskTabCloseConfirmDialog::CreateDelegate(
                              delegate_weak_ptr))
           .Build();
 
-  return views::BubbleDialogModelHost::CreateModal(
-      std::move(dialog_model), ::ui::mojom::ModalType::kChild);
+  std::unique_ptr<views::BubbleDialogModelHost> host =
+      views::BubbleDialogModelHost::CreateModal(std::move(dialog_model),
+                                                ::ui::mojom::ModalType::kChild);
+  delegate_weak_ptr->SetHost(host.get());
+  return host;
 }
 
 ActorTaskUnloadHandler::ActorTaskUnloadHandler() = default;
@@ -291,13 +343,14 @@ bool ActorTaskUnloadHandler::ShowCustomConfirmation(
     content::WebContents* contents,
     base::OnceCallback<void(bool)> on_closed) {
   // Show and activate the existing confirmation dialog.
-  if (active_widget_ && !active_widget_->IsClosed()) {
-    active_widget_->Show();
-    active_widget_->Activate();
+  if (owned_widget_ && !owned_widget_->IsClosed()) {
+    owned_widget_->Show();
+    owned_widget_->Activate();
     return true;
   }
+  const uint64_t generation = ++dialog_generation_;
   auto stop_and_create_tag_callback = base::BindOnce(
-      [](base::WeakPtr<ActorTaskUnloadHandler> handler,
+      [](base::WeakPtr<ActorTaskUnloadHandler> handler, uint64_t generation,
          base::WeakPtr<content::WebContents> contents,
          base::OnceCallback<void(bool)> on_closed, bool confirmed) {
         if (confirmed && contents) {
@@ -306,15 +359,27 @@ bool ActorTaskUnloadHandler::ShowCustomConfirmation(
           actor::ActorTabCloseSkipBeforeUnloadUserData::CreateForWebContents(
               contents.get());
         }
-        if (handler && handler->owned_widget_) {
+        if (std::unique_ptr<views::Widget> widget =
+                handler ? handler->TakeDialogIfCurrent(generation) : nullptr) {
+          // The widget can still be on the call stack here, so delete it later.
           base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-              FROM_HERE,
-              base::DoNothingWithBoundArgs(std::move(handler->owned_widget_)));
+              FROM_HERE, base::DoNothingWithBoundArgs(std::move(widget)));
         }
-        std::move(on_closed).Run(confirmed);
+        tabs::TabInterface* tab =
+            contents ? tabs::TabInterface::MaybeGetFromContents(contents.get())
+                     : nullptr;
+        if (tab && tab->GetBrowserWindowInterface()) {
+          std::move(on_closed).Run(confirmed);
+          return;
+        }
+        // The page is leaving its window, but UnloadController can still be
+        // waiting for it. Answering now would cancel a window close, so answer
+        // in a later task.
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindOnce(std::move(on_closed), confirmed));
       },
-      weak_factory_.GetWeakPtr(), contents ? contents->GetWeakPtr() : nullptr,
-      std::move(on_closed));
+      weak_factory_.GetWeakPtr(), generation,
+      contents ? contents->GetWeakPtr() : nullptr, std::move(on_closed));
   // Closing the tab supersedes a pending navigation confirmation on it. Close
   // that dialog first so it rejects its navigation and frees the tab-modal slot
   // that the close confirmation below needs.
@@ -328,24 +393,31 @@ bool ActorTaskUnloadHandler::ShowCustomConfirmation(
   owned_widget_ = ActorTaskTabCloseConfirmDialog::ShowModalIfActuating(
       contents, std::move(stop_and_create_tag_callback));
   if (owned_widget_) {
-    active_widget_ = owned_widget_->GetWeakPtr();
     owned_widget_->MakeCloseSynchronous(base::BindOnce(
-        [](base::WeakPtr<ActorTaskUnloadHandler> handler,
+        [](base::WeakPtr<ActorTaskUnloadHandler> handler, uint64_t generation,
            views::Widget::ClosedReason reason) {
-          if (handler && handler->owned_widget_) {
-            base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-                FROM_HERE, base::DoNothingWithBoundArgs(
-                               std::move(handler->owned_widget_)));
+          if (handler) {
+            // Delete the widget now to free the tab's modal slot so closing
+            // the tab again shows a new dialog.
+            handler->TakeDialogIfCurrent(generation).reset();
           }
         },
-        weak_factory_.GetWeakPtr()));
+        weak_factory_.GetWeakPtr(), generation));
     return true;
   }
   return false;
 }
 
 views::Widget* ActorTaskUnloadHandler::GetActiveDialogWidgetForTesting() const {
-  return active_widget_.get();
+  return owned_widget_.get();
+}
+
+std::unique_ptr<views::Widget> ActorTaskUnloadHandler::TakeDialogIfCurrent(
+    uint64_t generation) {
+  if (dialog_generation_ != generation) {
+    return nullptr;
+  }
+  return std::move(owned_widget_);
 }
 
 }  // namespace actor

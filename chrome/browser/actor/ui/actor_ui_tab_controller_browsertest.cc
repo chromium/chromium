@@ -4,10 +4,16 @@
 
 #include "chrome/browser/actor/ui/actor_ui_tab_controller.h"
 
+#include <memory>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/location.h"
+#include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -52,6 +58,7 @@
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -390,6 +397,17 @@ class ActorUiTabControllerNavigationConfirmTest
     return task_id;
   }
 
+  // Loads `FirstUrl()` in the active tab and in a new second tab. Returns both
+  // tabs and leaves the first one active.
+  std::pair<tabs::TabInterface*, tabs::TabInterface*> OpenTwoTabs() {
+    TabStripModel* tab_strip = browser()->GetTabStripModel();
+    tabs::TabInterface* tab0 = tab_strip->GetActiveTab();
+    EXPECT_TRUE(content::NavigateToURL(tab0->GetContents(), FirstUrl()));
+    EXPECT_TRUE(AddTabAtIndex(1, FirstUrl(), ::ui::PAGE_TRANSITION_TYPED));
+    tab_strip->ActivateTabAt(tab_strip->GetIndexOfTab(tab0));
+    return {tab0, tab_strip->GetTabAtIndex(1)};
+  }
+
   // Starts the kind of browser initiated navigation the omnibox (TYPED) or the
   // bookmark bar (AUTO_BOOKMARK) produces.
   void NavigateViaUserUi(tabs::TabInterface* tab,
@@ -464,6 +482,65 @@ class ActorUiTabControllerNavigationConfirmTest
       }
     }
     return nullptr;
+  }
+
+  views::Widget* WaitForTabCloseConfirmDialog() {
+    EXPECT_TRUE(base::test::RunUntil(
+        [&]() { return GetTabCloseConfirmDialog() != nullptr; }));
+    return GetTabCloseConfirmDialog();
+  }
+
+  views::Widget* CloseTabAndWaitForConfirmDialog(tabs::TabInterface* tab) {
+    TabStripModel* tab_strip = browser()->GetTabStripModel();
+    tab_strip->CloseWebContentsAt(tab_strip->GetIndexOfTab(tab),
+                                  TabCloseTypes::CLOSE_USER_GESTURE);
+    return WaitForTabCloseConfirmDialog();
+  }
+
+  void WaitForTabCloseDialogDismissed(
+      views::test::WidgetDestroyedWaiter& dialog_destroyed,
+      tabs::TabInterface* tab,
+      int expected_tab_count) {
+    dialog_destroyed.Wait();
+    FlushTaskQueue();
+    EXPECT_EQ(GetTabCloseConfirmDialog(), nullptr);
+    EXPECT_FALSE(tab->GetContents()->GetClosedByUserGesture());
+    EXPECT_EQ(browser()->GetTabStripModel()->count(), expected_tab_count);
+    EXPECT_TRUE(tab->CanShowModalUI());
+  }
+
+  void ExpectNavigationConfirmDialogDismissedOnStop(
+      actor::ActorTask::StoppedReason reason) {
+    tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
+    ActorUiTabControllerInterface* controller =
+        ActorUiTabControllerInterface::From(tab);
+    ASSERT_NE(controller, nullptr);
+    ASSERT_TRUE(content::NavigateToURL(tab->GetContents(), FirstUrl()));
+
+    actor::TaskId task_id = StartTaskOnTabs({tab});
+
+    NavigateViaUserUi(tab, SecondUrl(), ::ui::PAGE_TRANSITION_TYPED);
+    views::Widget* dialog = WaitForConfirmDialog(controller);
+    ASSERT_NE(dialog, nullptr);
+    views::test::WidgetDestroyedWaiter dialog_destroyed(dialog);
+
+    actor_keyed_service()->StopTask(task_id, reason);
+    dialog_destroyed.Wait();
+    FlushTaskQueue();
+    EXPECT_EQ(controller->GetActiveNavigationConfirmDialogWidgetForTesting(),
+              nullptr);
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return tab->GetContents()->GetController().GetPendingEntry() == nullptr;
+    }));
+    EXPECT_EQ(tab->GetContents()->GetLastCommittedURL(), FirstUrl());
+    EXPECT_TRUE(tab->CanShowModalUI());
+  }
+
+  void FlushTaskQueue() {
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
   }
 
   static ::ui::PageTransition OmniboxTransition() {
@@ -919,9 +996,8 @@ IN_PROC_BROWSER_TEST_F(
       actor::ActorTask::StoppedReason::kStoppedByUser, 1);
 }
 
-// If the task stops while a BFCache Back confirmation is open, closing the tab
-// shows no close confirmation. The tab is destroyed while the restore and its
-// confirmation are still pending.
+// Stopping the task closes the BFCache Back dialog and cancels the restore.
+// Closing the tab afterwards succeeds without a close dialog.
 IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
                        UserBackFromBackForwardCache_CloseTabAfterTaskStops) {
   // This test relies on BFCache so don't run it if it's not available.
@@ -942,14 +1018,21 @@ IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
   actor::TaskId task_id = StartTaskOnTabs({tab});
 
   content::DidStartNavigationObserver back_observer(tab->GetContents());
-  ASSERT_NE(ExecuteAndWaitForConfirmDialog(IDC_BACK, controller, back_observer),
-            nullptr);
+  views::Widget* dialog =
+      ExecuteAndWaitForConfirmDialog(IDC_BACK, controller, back_observer);
+  ASSERT_NE(dialog, nullptr);
+  views::test::WidgetDestroyedWaiter dialog_destroyed(dialog);
 
   actor_keyed_service()->StopTask(
       task_id, actor::ActorTask::StoppedReason::kStoppedByUser);
-  ASSERT_NE(controller->GetActiveNavigationConfirmDialogWidgetForTesting(),
+  dialog_destroyed.Wait();
+  FlushTaskQueue();
+  EXPECT_EQ(controller->GetActiveNavigationConfirmDialogWidgetForTesting(),
             nullptr);
-  ASSERT_NE(back_observer.navigation_handle(), nullptr);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return back_observer.navigation_handle() == nullptr; }));
+  EXPECT_EQ(tab->GetContents()->GetLastCommittedURL(), SecondUrl());
+  EXPECT_TRUE(tab->CanShowModalUI());
 
   content::WebContentsDestroyedWatcher tab_destroyed(tab->GetContents());
   tab_strip->CloseWebContentsAt(tab_strip->GetIndexOfTab(tab),
@@ -1227,6 +1310,397 @@ IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
   histogram_tester.ExpectUniqueSample(
       "Actor.Task.StoppedReason",
       actor::ActorTask::StoppedReason::kStoppedByUser, 1);
+}
+
+// Deleting the tab while its BFCache Back dialog is open closes the dialog and
+// ends the task without a crash.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       UserBackFromBackForwardCache_DeleteTabWithDialogOpen) {
+  // This test relies on BFCache so don't run it if it's not available.
+  if (!content::BackForwardCache::IsBackForwardCacheFeatureEnabled()) {
+    GTEST_SKIP();
+  }
+
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* tab = tab_strip->GetActiveTab();
+  ASSERT_TRUE(CommitTwoPages(tab));
+  // Keep a second tab so deleting the acting tab does not close the browser.
+  ASSERT_TRUE(AddTabAtIndex(1, FirstUrl(), ::ui::PAGE_TRANSITION_TYPED));
+  tab_strip->ActivateTabAt(tab_strip->GetIndexOfTab(tab));
+
+  ActorUiTabControllerInterface* controller =
+      ActorUiTabControllerInterface::From(tab);
+  ASSERT_NE(controller, nullptr);
+  actor::TaskId task_id = StartTaskOnTabs({tab}, /*stop_task_on_detach=*/true);
+
+  content::DidStartNavigationObserver back_observer(tab->GetContents());
+  views::Widget* dialog =
+      ExecuteAndWaitForConfirmDialog(IDC_BACK, controller, back_observer);
+  ASSERT_NE(dialog, nullptr);
+  views::test::WidgetDestroyedWaiter dialog_destroyed(dialog);
+
+  tab_strip->DetachAndDeleteWebContentsAt(tab_strip->GetIndexOfTab(tab));
+  dialog_destroyed.Wait();
+  FlushTaskQueue();
+
+  EXPECT_EQ(tab_strip->count(), 1);
+  EXPECT_EQ(actor_keyed_service()->GetTask(task_id), nullptr);
+}
+
+// Completing the task closes the tab-close dialog and keeps the tab open.
+// Closing the tab again succeeds without a dialog.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       TabCloseDialogDismissedWhenTaskStops) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* tab0 = OpenTwoTabs().first;
+
+  actor::TaskId task_id = StartTaskOnTabs({tab0}, /*stop_task_on_detach=*/true);
+
+  views::Widget* dialog = CloseTabAndWaitForConfirmDialog(tab0);
+  ASSERT_NE(dialog, nullptr);
+  views::test::WidgetDestroyedWaiter dialog_destroyed(dialog);
+
+  actor_keyed_service()->StopTask(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+  WaitForTabCloseDialogDismissed(dialog_destroyed, tab0, 2);
+
+  content::WebContentsDestroyedWatcher tab_destroyed(tab0->GetContents());
+  tab_strip->CloseWebContentsAt(tab_strip->GetIndexOfTab(tab0),
+                                TabCloseTypes::CLOSE_USER_GESTURE);
+  tab_destroyed.Wait();
+
+  EXPECT_EQ(tab_strip->count(), 1);
+  EXPECT_EQ(GetTabCloseConfirmDialog(), nullptr);
+}
+
+// A failed task closes the tab-close dialog and keeps the tab open.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       TabCloseDialogDismissedWhenTaskFails) {
+  tabs::TabInterface* tab0 = OpenTwoTabs().first;
+
+  actor::TaskId task_id = StartTaskOnTabs({tab0}, /*stop_task_on_detach=*/true);
+
+  views::Widget* dialog = CloseTabAndWaitForConfirmDialog(tab0);
+  ASSERT_NE(dialog, nullptr);
+  views::test::WidgetDestroyedWaiter dialog_destroyed(dialog);
+
+  actor_keyed_service()->StopTask(task_id,
+                                  actor::ActorTask::StoppedReason::kModelError);
+  WaitForTabCloseDialogDismissed(dialog_destroyed, tab0, 2);
+}
+
+// Completing the task closes the dialog and cancels a pending window close.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       WindowCloseDialogDismissedWhenTaskStops) {
+  tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(content::NavigateToURL(tab->GetContents(), FirstUrl()));
+
+  actor::TaskId task_id = StartTaskOnTabs({tab}, /*stop_task_on_detach=*/true);
+
+  UnloadController* unload_controller = UnloadController::From(browser());
+  ASSERT_NE(unload_controller, nullptr);
+  EXPECT_FALSE(unload_controller->HandleBeforeClose());
+  views::Widget* dialog = WaitForTabCloseConfirmDialog();
+  ASSERT_NE(dialog, nullptr);
+  EXPECT_TRUE(unload_controller->is_attempting_to_close_browser());
+  views::test::WidgetDestroyedWaiter dialog_destroyed(dialog);
+
+  actor_keyed_service()->StopTask(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+  WaitForTabCloseDialogDismissed(dialog_destroyed, tab, 1);
+  EXPECT_FALSE(unload_controller->is_attempting_to_close_browser());
+  EXPECT_FALSE(unload_controller->is_delete_scheduled());
+}
+
+// Closing a group closes tab1 at once, because another dialog is open on it.
+// That stops the task while TabStripModel is still closing the group. The
+// dialog on tab0 must close afterwards, and tab0 stays open.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       GroupCloseDialogDismissedWhenOtherTabCloses) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  auto [tab0, tab1] = OpenTwoTabs();
+  // Keep a tab outside the group so the browser stays open.
+  ASSERT_TRUE(AddTabAtIndex(2, FirstUrl(), ::ui::PAGE_TRANSITION_TYPED));
+  tab_strip->ActivateTabAt(tab_strip->GetIndexOfTab(tab0));
+
+  StartTaskOnTabs({tab0, tab1}, /*stop_task_on_detach=*/true);
+  std::unique_ptr<tabs::ScopedTabModalUI> other_dialog = tab1->ShowModalUI();
+
+  tab_strip->CloseAllTabsInGroup(tab_strip->AddToNewGroup({0, 1}));
+  views::Widget* dialog = GetTabCloseConfirmDialog();
+  ASSERT_NE(dialog, nullptr);
+  views::test::WidgetDestroyedWaiter dialog_destroyed(dialog);
+
+  WaitForTabCloseDialogDismissed(dialog_destroyed, tab0, 2);
+}
+
+// Detaching the tab from a multi-tab task closes its dialog and keeps the
+// task running on the other tab.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       TabCloseDialogDismissedWhenTabRemovedFromTask) {
+  auto [tab0, tab1] = OpenTwoTabs();
+
+  actor::TaskId task_id = StartTaskOnTabs({tab0, tab1});
+
+  views::Widget* dialog = CloseTabAndWaitForConfirmDialog(tab0);
+  ASSERT_NE(dialog, nullptr);
+  views::test::WidgetDestroyedWaiter dialog_destroyed(dialog);
+
+  actor::ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_NE(task, nullptr);
+  task->RemoveActorSurface(ActorSurfaceHandle::From(tab0->GetHandle()));
+
+  WaitForTabCloseDialogDismissed(dialog_destroyed, tab0, 2);
+  EXPECT_TRUE(actor_keyed_service()->IsActiveOnTab(*tab1));
+
+  actor_keyed_service()->StopTask(
+      task_id, actor::ActorTask::StoppedReason::kStoppedByUser);
+}
+
+// Pausing the task closes the tab-close dialog and keeps the tab open.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       TabCloseDialogDismissedWhenTaskPaused) {
+  tabs::TabInterface* tab0 = OpenTwoTabs().first;
+
+  actor::TaskId task_id = StartTaskOnTabs({tab0});
+
+  views::Widget* dialog = CloseTabAndWaitForConfirmDialog(tab0);
+  ASSERT_NE(dialog, nullptr);
+  views::test::WidgetDestroyedWaiter dialog_destroyed(dialog);
+
+  actor::ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_NE(task, nullptr);
+  task->Pause(/*from_actor=*/false);
+
+  WaitForTabCloseDialogDismissed(dialog_destroyed, tab0, 2);
+
+  actor_keyed_service()->StopTask(
+      task_id, actor::ActorTask::StoppedReason::kStoppedByUser);
+}
+
+// Waiting under actor control keeps the dialog open. Handing control to the
+// user closes it.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       TabCloseDialogWaitingOnUserControl) {
+  tabs::TabInterface* tab0 = OpenTwoTabs().first;
+
+  actor::TaskId task_id = StartTaskOnTabs({tab0});
+
+  views::Widget* dialog = CloseTabAndWaitForConfirmDialog(tab0);
+  ASSERT_NE(dialog, nullptr);
+
+  actor::ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_NE(task, nullptr);
+  task->Interrupt(/*retain_user_control=*/false);
+  FlushTaskQueue();
+  ASSERT_EQ(GetTabCloseConfirmDialog(), dialog);
+  EXPECT_FALSE(dialog->IsClosed());
+
+  task->Uninterrupt(std::nullopt);
+  views::test::WidgetDestroyedWaiter dialog_destroyed(dialog);
+  task->Interrupt(/*retain_user_control=*/true);
+
+  WaitForTabCloseDialogDismissed(dialog_destroyed, tab0, 2);
+
+  actor_keyed_service()->StopTask(
+      task_id, actor::ActorTask::StoppedReason::kStoppedByUser);
+}
+
+// Stopping a task on another tab does not close this tab's dialog.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       TabCloseDialogStaysOpenWhenUnrelatedTaskStops) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  auto [tab0, tab1] = OpenTwoTabs();
+
+  actor::TaskId task0 = StartTaskOnTabs({tab0});
+  actor::TaskId task1 = StartTaskOnTabs({tab1});
+
+  views::Widget* dialog = CloseTabAndWaitForConfirmDialog(tab0);
+  ASSERT_NE(dialog, nullptr);
+
+  actor_keyed_service()->StopTask(
+      task1, actor::ActorTask::StoppedReason::kTaskComplete);
+  FlushTaskQueue();
+  ASSERT_EQ(GetTabCloseConfirmDialog(), dialog);
+  EXPECT_FALSE(dialog->IsClosed());
+
+  dialog->widget_delegate()->AsDialogDelegate()->CancelDialog();
+  FlushTaskQueue();
+  EXPECT_EQ(tab_strip->count(), 2);
+
+  actor_keyed_service()->StopTask(
+      task0, actor::ActorTask::StoppedReason::kStoppedByUser);
+}
+
+// A dialog that just closed must not affect a newer dialog on another tab,
+// and the first tab must still clear its closing state.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       TabCloseDialogStaysOpenAfterOtherTabDialogCloses) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  auto [tab0, tab1] = OpenTwoTabs();
+
+  actor::TaskId task0 = StartTaskOnTabs({tab0});
+  actor::TaskId task1 = StartTaskOnTabs({tab1});
+
+  views::Widget* first_dialog = CloseTabAndWaitForConfirmDialog(tab0);
+  ASSERT_NE(first_dialog, nullptr);
+  EXPECT_TRUE(tab0->GetContents()->GetClosedByUserGesture());
+  first_dialog->Close();
+  EXPECT_EQ(GetTabCloseConfirmDialog(), nullptr);
+
+  // Open the second dialog before any queued task can run.
+  tab_strip->CloseWebContentsAt(tab_strip->GetIndexOfTab(tab1),
+                                TabCloseTypes::CLOSE_USER_GESTURE);
+  views::Widget* second_dialog = GetTabCloseConfirmDialog();
+  ASSERT_NE(second_dialog, nullptr);
+
+  FlushTaskQueue();
+  ASSERT_EQ(GetTabCloseConfirmDialog(), second_dialog);
+  EXPECT_FALSE(second_dialog->IsClosed());
+  EXPECT_FALSE(tab0->GetContents()->GetClosedByUserGesture());
+  EXPECT_EQ(tab_strip->count(), 2);
+
+  second_dialog->widget_delegate()->AsDialogDelegate()->CancelDialog();
+  FlushTaskQueue();
+  actor_keyed_service()->StopTask(
+      task0, actor::ActorTask::StoppedReason::kStoppedByUser);
+  actor_keyed_service()->StopTask(
+      task1, actor::ActorTask::StoppedReason::kStoppedByUser);
+}
+
+// Closing the same tab again right after Esc must ask again. The tab must not
+// close without a dialog while its task is running.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       TabCloseDialogShownAgainAfterEsc) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* tab0 = OpenTwoTabs().first;
+
+  actor::TaskId task_id = StartTaskOnTabs({tab0});
+
+  views::Widget* first_dialog = CloseTabAndWaitForConfirmDialog(tab0);
+  ASSERT_NE(first_dialog, nullptr);
+  first_dialog->CloseWithReason(views::Widget::ClosedReason::kEscKeyPressed);
+  EXPECT_EQ(GetTabCloseConfirmDialog(), nullptr);
+
+  // Close the tab again before any queued task can run.
+  tab_strip->CloseWebContentsAt(tab_strip->GetIndexOfTab(tab0),
+                                TabCloseTypes::CLOSE_USER_GESTURE);
+  views::Widget* second_dialog = GetTabCloseConfirmDialog();
+  ASSERT_NE(second_dialog, nullptr);
+
+  FlushTaskQueue();
+  ASSERT_EQ(GetTabCloseConfirmDialog(), second_dialog);
+  EXPECT_FALSE(second_dialog->IsClosed());
+  EXPECT_TRUE(tab0->GetContents()->GetClosedByUserGesture());
+  EXPECT_EQ(tab_strip->count(), 2);
+
+  second_dialog->widget_delegate()->AsDialogDelegate()->CancelDialog();
+  FlushTaskQueue();
+  actor_keyed_service()->StopTask(
+      task_id, actor::ActorTask::StoppedReason::kStoppedByUser);
+}
+
+// Accepting the first dialog during a two-tab window close opens the second
+// tab's dialog synchronously before AcceptDialog() closes the first widget.
+// The stale MakeCloseSynchronous callback must not clear the second dialog.
+// Accepting both dialogs closes the window.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       WindowCloseAcceptKeepsNextTabDialogOpen) {
+  auto [tab0, tab1] = OpenTwoTabs();
+
+  StartTaskOnTabs({tab0});
+  StartTaskOnTabs({tab1});
+
+  ui_test_utils::BrowserDestroyedObserver browser_destroyed(browser());
+  UnloadController* unload_controller = UnloadController::From(browser());
+  ASSERT_NE(unload_controller, nullptr);
+  EXPECT_FALSE(unload_controller->HandleBeforeClose());
+  views::Widget* first_dialog = WaitForTabCloseConfirmDialog();
+  ASSERT_NE(first_dialog, nullptr);
+  views::test::WidgetDestroyedWaiter first_destroyed(first_dialog);
+
+  first_dialog->widget_delegate()->AsDialogDelegate()->AcceptDialog();
+
+  views::Widget* second_dialog = GetTabCloseConfirmDialog();
+  ASSERT_NE(second_dialog, nullptr);
+  ASSERT_NE(second_dialog, first_dialog);
+
+  first_destroyed.Wait();
+  FlushTaskQueue();
+
+  ASSERT_EQ(GetTabCloseConfirmDialog(), second_dialog);
+  EXPECT_FALSE(second_dialog->IsClosed());
+  EXPECT_TRUE(unload_controller->is_attempting_to_close_browser());
+
+  second_dialog->widget_delegate()->AsDialogDelegate()->AcceptDialog();
+  browser_destroyed.Wait();
+}
+
+// The dialog closes when its page moves to another site. The tab stays open,
+// and closing it again asks again.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       TabCloseDialogClosesOnCrossSiteNavigation) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* tab0 = OpenTwoTabs().first;
+
+  actor::TaskId task_id = StartTaskOnTabs({tab0});
+
+  ASSERT_NE(CloseTabAndWaitForConfirmDialog(tab0), nullptr);
+  EXPECT_TRUE(tab0->GetContents()->GetClosedByUserGesture());
+
+  // about:blank has no host, so it counts as another site.
+  content::TestNavigationObserver observer(tab0->GetContents());
+  ASSERT_TRUE(
+      content::ExecJs(tab0->GetContents(),
+                      "setTimeout(() => location.href = 'about:blank', 0)"));
+  observer.Wait();
+  EXPECT_EQ(GetTabCloseConfirmDialog(), nullptr);
+  FlushTaskQueue();
+  EXPECT_EQ(tab0->GetContents()->GetLastCommittedURL(), GURL("about:blank"));
+  EXPECT_FALSE(tab0->GetContents()->GetClosedByUserGesture());
+  EXPECT_EQ(tab_strip->count(), 2);
+
+  views::Widget* second_dialog = CloseTabAndWaitForConfirmDialog(tab0);
+  ASSERT_NE(second_dialog, nullptr);
+
+  second_dialog->widget_delegate()->AsDialogDelegate()->CancelDialog();
+  FlushTaskQueue();
+  actor_keyed_service()->StopTask(
+      task_id, actor::ActorTask::StoppedReason::kStoppedByUser);
+}
+
+// Deleting a tab while its task still controls it is not a cancel. The window
+// must still close.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       WindowCloseContinuesWhenDialogTabIsDeleted) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tabs::TabInterface* tab0 = OpenTwoTabs().first;
+
+  StartTaskOnTabs({tab0}, /*stop_task_on_detach=*/true);
+
+  ui_test_utils::BrowserDestroyedObserver browser_destroyed(browser());
+  UnloadController* unload_controller = UnloadController::From(browser());
+  ASSERT_NE(unload_controller, nullptr);
+  EXPECT_FALSE(unload_controller->HandleBeforeClose());
+  ASSERT_NE(WaitForTabCloseConfirmDialog(), nullptr);
+
+  tab_strip->DetachAndDeleteWebContentsAt(tab_strip->GetIndexOfTab(tab0));
+  ASSERT_TRUE(unload_controller->is_attempting_to_close_browser());
+  browser_destroyed.Wait();
+}
+
+// Completing the task closes the navigation dialog and keeps the current page.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       NavigationConfirmDialogDismissedWhenTaskStops) {
+  ExpectNavigationConfirmDialogDismissedOnStop(
+      actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+// Cancelling the task closes the navigation dialog and keeps the current page.
+IN_PROC_BROWSER_TEST_F(ActorUiTabControllerNavigationConfirmTest,
+                       NavigationConfirmDialogDismissedWhenTaskCancelled) {
+  ExpectNavigationConfirmDialogDismissedOnStop(
+      actor::ActorTask::StoppedReason::kStoppedByUser);
 }
 
 }  // namespace
