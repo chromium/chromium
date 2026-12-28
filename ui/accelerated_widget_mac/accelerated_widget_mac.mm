@@ -7,15 +7,18 @@
 #include <map>
 
 #include "base/mac/mac_util.h"
+#include "base/no_destructor.h"
 #include "ui/gfx/geometry/dip_util.h"
 #include "ui/gfx/geometry/size_conversions.h"
 
 namespace ui {
 namespace {
 
-std::map<gfx::AcceleratedWidget, AcceleratedWidgetMac*>& WidgetToHelperMap() {
-  static std::map<gfx::AcceleratedWidget, AcceleratedWidgetMac*> map;
-  return map;
+using WidgetMap = std::map<gfx::AcceleratedWidget, AcceleratedWidgetMac*>;
+
+WidgetMap& WidgetToHelperMap() {
+  static base::NoDestructor<WidgetMap> map;
+  return *map;
 }
 
 }  // namespace

@@ -6,12 +6,15 @@
 
 #include <map>
 
+#include "base/no_destructor.h"
+
 namespace {
 
-std::map<gfx::AcceleratedWidget, CALayerFrameSinkProvider*>&
-WidgetToSinkProviderMap() {
-  static std::map<gfx::AcceleratedWidget, CALayerFrameSinkProvider*> map;
-  return map;
+using WidgetMap = std::map<gfx::AcceleratedWidget, CALayerFrameSinkProvider*>;
+
+WidgetMap& WidgetToSinkProviderMap() {
+  static base::NoDestructor<WidgetMap> map;
+  return *map;
 }
 
 }  // namespace
