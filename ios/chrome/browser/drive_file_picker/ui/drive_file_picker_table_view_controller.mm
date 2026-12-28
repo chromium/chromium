@@ -791,9 +791,13 @@ void SetSearchBarText(UISearchBar* searchBar, NSString* text) {
 - (void)setTitle:(NSString*)title {
   _isShowingLogoTitle = NO;
   if (!title) {
-    self.navigationItem.titleView = nil;
+    // Keep `super.title` intact so UIKit's back-history menu still labels this
+    // screen if a folder is pushed from search results, while suppressing
+    // UIKit's fallback plain-text title in the navigation bar.
+    self.navigationItem.titleView = [[UIView alloc] init];
     return;
   }
+  [super setTitle:title];
   UILabel* titleLabel = [[UILabel alloc] init];
   titleLabel.adjustsFontForContentSizeCategory = YES;
   titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
@@ -805,6 +809,8 @@ void SetSearchBarText(UISearchBar* searchBar, NSString* text) {
 }
 
 - (void)setRootTitle {
+  [super
+      setTitle:l10n_util::GetNSString(IDS_IOS_DOWNLOAD_MANAGER_GOOGLE_DRIVE)];
 #if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
   BOOL darkModeEnabled =
       (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);

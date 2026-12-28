@@ -507,8 +507,7 @@ constexpr CGFloat kSecondHistoryMenuRowVerticalOffset = 45.0;
 
   // Drag straight down from the back button to the second menu row (root).
   // Releasing without dragging activates row 0 ("My Drive") because the menu
-  // overlaps the back button, and row labels are empty or generic "Back"
-  // because `DriveFilePickerTableViewController` only sets `titleView`.
+  // overlaps the back button.
   XCUICoordinate* backButtonCenter =
       [backButton coordinateWithNormalizedOffset:CGVectorMake(0.5, 0.5)];
   XCUICoordinate* rootMenuItem = [backButtonCenter
