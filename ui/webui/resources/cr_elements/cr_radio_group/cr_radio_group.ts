@@ -53,7 +53,7 @@ export class CrRadioGroupElement extends CrLitElement {
   accessor disabled: boolean = false;
   accessor selected: string|undefined;
   accessor selectableElements: string =
-      'cr-radio-button, cr-card-radio-button, controlled-radio-button';
+      'cr-radio-button, controlled-radio-button';
   accessor nestedSelectable: boolean = false;
   private accessor selectableRegExp_: RegExp = new RegExp('');
 

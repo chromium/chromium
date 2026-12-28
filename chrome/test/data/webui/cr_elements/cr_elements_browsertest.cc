@@ -211,10 +211,6 @@ IN_PROC_BROWSER_TEST_F(CrElementsTest, AsyncMapDirective) {
   RunTest("cr_elements/async_map_directive_test.js", "mocha.run()");
 }
 
-IN_PROC_BROWSER_TEST_F(CrElementsTest, CrCardRadioButton) {
-  RunTest("cr_elements/cr_card_radio_button_test.js", "mocha.run()");
-}
-
 IN_PROC_BROWSER_TEST_F(CrElementsTest, CrFeedbackButtons) {
   RunTest("cr_elements/cr_feedback_buttons_test.js", "mocha.run()");
 }
