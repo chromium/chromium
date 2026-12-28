@@ -29,6 +29,7 @@
 #include "chrome/browser/buildflags.h"
 #import "chrome/browser/chrome_browser_application_mac.h"
 #include "chrome/browser/first_run/first_run.h"
+#import "chrome/browser/mac/chrome_swizzle_persistent_ui_flush.h"
 #import "chrome/browser/mac/chrome_swizzle_text_input_dictation_indicator.h"
 #include "chrome/browser/mac/install_from_dmg.h"
 #include "chrome/browser/mac/metrics.h"
@@ -92,6 +93,7 @@ int ChromeBrowserMainPartsMac::PreEarlyInitialization() {
     singleton_command_line->AppendSwitch(switches::kNoStartupWindow);
   }
 
+  [ChromeSwizzlePersistentUIFlush install];
   [ChromeSwizzleServicesMenuUpdater install];
   [ChromeSwizzleTextInputDictationIndicator install];
 
