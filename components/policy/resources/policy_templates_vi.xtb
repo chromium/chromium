@@ -652,6 +652,7 @@ Người dùng có thể phải xác thực lại trực tuyến vì một số 
       Khi bạn không đặt hoặc đặt chính sách này thành tắt trong <ph name="PRODUCT_NAME" />, thì lựa chọn In dưới dạng hình ảnh sẽ không có sẵn cho người dùng trong phần Xem trước bản in, và các tệp PDF sẽ được in như bình thường mà không được tạo điểm ảnh thành một hình ảnh trước khi gửi đến máy in.</translation>
 <translation id="1435659902881071157">Cấu hình mạng ở mức thiết bị</translation>
 <translation id="143649776386947790">Sử dụng chế độ mặc định</translation>
+<translation id="1437256674701049771">Cài đặt cho các mô hình AI tạo sinh cục bộ trên thiết bị</translation>
 <translation id="1438739959477268107">Cài đặt tạo khóa mặc định</translation>
 <translation id="1440408958042020947">Cho phép người dùng đã chọn tham gia Trung tâm điều khiển điện thoại truy cập ảnh và video mới chụp/quay trên điện thoại của họ</translation>
 <translation id="1443532790824582949">Bật bàn phím ảo cảm ứng</translation>
@@ -1469,6 +1470,15 @@ Tính năng này ảnh hưởng đến cài đặt trong <ph name="MAX_CONNECTIO
 Thay vì các chính sách đã nêu xác định giới hạn trên, thì giới hạn trên sẽ gấp 2 lần giá trị ban đầu (mặc dù trên thực tế, số lượng kết nối dự kiến chỉ tăng gấp 1,2 lần).
 
 Theo mặc định, tính năng ngẫu nhiên hoá được bật cho tất cả các nhóm. Tuy nhiên, chính sách này cho phép tắt tính năng ngẫu nhiên hoá đối với các nhóm máy chủ proxy cụ thể.</translation>
+<translation id="1863836235682774006">Kiểm soát thời lượng (tính bằng giây) được phép đối với các yêu cầu duy trì hoạt động (https://fetch.spec.whatwg.org/#request-keepalive-flag) khi tắt trình duyệt.
+
+Nếu chính sách này được đặt thành 0, việc tắt trình duyệt sẽ không bị hoãn để xử lý các yêu cầu duy trì hoạt động của hồ sơ này.
+
+Nếu chính sách này được đặt thành một giá trị từ 1 đến 5, việc tắt trình duyệt có thể bị hoãn trong khoảng thời gian tương ứng (tính bằng giây) sau khi cửa sổ cuối cùng của hồ sơ đóng lại để hoàn tất các yêu cầu duy trì hoạt động đang xử lý.
+
+Nếu bạn không đặt chính sách này, hành vi tắt mặc định của trình duyệt sẽ được áp dụng (trong đó quy trình của trình duyệt có thể tiếp tục hoạt động tối đa 30 giây sau khi cửa sổ cuối cùng đóng lại để hoàn tất các yêu cầu duy trì hoạt động đang xử lý). Quản trị viên cần quy trình của trình duyệt thoát ngay lập tức nên đặt chính sách này thành 0 một cách rõ ràng.
+
+Vì đây là chính sách theo từng hồ sơ, nên khi có nhiều hồ sơ đang mở, giá trị của từng hồ sơ sẽ áp dụng cho các yêu cầu của riêng hồ sơ đó và quy trình của trình duyệt sẽ tiếp tục hoạt động cho đến khi các việc cần xử lý của tất cả hồ sơ hoàn tất hoặc hết hạn.</translation>
 <translation id="1865417998205858223">Quyền khóa</translation>
 <translation id="1865867000796030567">Nếu bạn đặt chính sách này thành Enabled (Bật), thì giá trị của khoá tệp kê khai <ph name="REQUIRED_PLATFORM_VERSION" /> của ứng dụng kiosk tự động chạy với độ trễ bằng 0 sẽ được dùng làm tiền tố của phiên bản đích tự động cập nhật.
 
@@ -1560,6 +1570,7 @@ Nếu bạn không đặt chính sách này, thì tính năng Nhấp để gọi
 <translation id="1924085079572112898">Chế độ cài đặt phím F11 bị tắt</translation>
 <translation id="1924393228810864764">Không cho phép các nguồn gốc của Ứng dụng web tách biệt sử dụng Controlled Frame API</translation>
 <translation id="1925529914257504750">Bật P2P cho tính năng tự động cập nhật</translation>
+<translation id="1925735028517059334">Không tải mô hình xuống</translation>
 <translation id="1928355425032308464">Bật đầu vào video</translation>
 <translation id="1930094135927166199">Tắt tính năng chia sẻ nguồn điện qua USB</translation>
 <translation id="1930127294345368978">Số trang tính tối đa được phép sử dụng cho một lệnh in</translation>
@@ -5867,6 +5878,7 @@ Các mẫu URL không được xung đột với <ph name="CONTROLLED_FRAME_BLOC
 <translation id="4554429681167460828">Không có nguồn gốc nào bị tách biệt khỏi các nguồn gốc khác trong cùng một trang web, trừ phi nguồn gốc đó yêu cầu được tách biệt.</translation>
 <translation id="4554651132977135445">Chế độ xử lý vòng lặp trở lại của chính sách người dùng</translation>
 <translation id="4554991346503872538">Không bao giờ cung cấp bản dịch</translation>
+<translation id="4555017620628652543">Chỉ cho phép tải xuống mô hình khi có yêu cầu từ một tiện ích, trang web hoặc tính năng <ph name="PRODUCT_NAME" /> đủ điều kiện</translation>
 <translation id="4555850956567117258">Cho phép chứng thực từ xa cho người dùng</translation>
 <translation id="455594321531952386">Chế độ cài đặt cho tính năng Mặc thử.</translation>
 <translation id="4557134566541205630">URL trang thẻ mới của nhà cung cấp dịch vụ tìm kiếm mặc định</translation>
@@ -10810,6 +10822,15 @@ Chính sách này không có hiệu lực khi ứng dụng Gemini bị tắt. V�
 Để biết thêm thông tin về Gemini trong Chrome, vui lòng truy cập https://support.google.com/chrome/a/answer/16291696.
 
 Một số quốc gia hoặc một số ngôn ngữ không hỗ trợ việc kích hoạt các tính năng của Gemini. Việc thiết lập chính sách này không đảm bảo rằng tính năng sẽ được kích hoạt; điều này vẫn tuỳ thuộc vào khả năng sử dụng tính năng. Để biết thêm thông tin về việc ra mắt tính năng, hãy xem Ghi chú phát hành của Enterprise: https://support.google.com/chrome/a/answer/7679408?hl=en</translation>
+<translation id="7506491596101970074">Định cấu hình cách <ph name="PRODUCT_NAME" /> tải xuống các mô hình AI tạo sinh cục bộ trên thiết bị và dùng những mô hình đó để suy luận cục bộ.
+
+Chính sách này chỉ áp dụng cho những mô hình AI tạo sinh cục bộ trên thiết bị, bao gồm các mô hình tổng quát và mô hình dành riêng cho tác vụ cụ thể như <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" /> và các mô hình tạo lời nói. Chính sách này không áp dụng cho các mô hình không phải là AI tạo sinh trên thiết bị, chẳng hạn như những mô hình dùng cho việc dịch (ví dụ: <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) và tính năng nhận dạng lời nói không phải là AI tạo sinh.
+
+Khi bạn không đặt hoặc đặt chính sách này thành Allowed (Cho phép) (0), <ph name="PRODUCT_NAME" /> có thể tải xuống các mô hình AI tạo sinh cục bộ trên thiết bị và dùng những mô hình đó để suy luận cục bộ. Các mô hình chỉ được tải xuống khi có yêu cầu từ một tiện ích, trang web hoặc tính năng <ph name="PRODUCT_NAME" /> đủ điều kiện. <ph name="PRODUCT_NAME" /> không chủ động tải xuống các mô hình khi khởi động hoặc ngay khi chính sách chuyển từ Disabled (Tắt) (1) sang Allowed (Cho phép) (0).
+
+Khi chính sách này được đặt thành Disabled (Tắt) (1), <ph name="PRODUCT_NAME" /> không tải xuống hoặc dùng các mô hình AI tạo sinh cục bộ trên thiết bị. Cài đặt này có hiệu lực ngay khi làm mới chính sách mà không yêu cầu khởi động lại trình duyệt, lập tức huỷ các quá trình tải xuống đang diễn ra và xoá những mô hình đã tải xuống khỏi ổ đĩa.
+
+Trên nền tảng máy tính, bạn cũng có thể tắt tính năng tải mô hình xuống bằng cách đặt <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> thành false (sai). Tuy nhiên, nên dùng <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> khi nhắm đến các mô hình AI tạo sinh. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> tắt tính năng cập nhật cho tất cả thành phần không quan trọng của trình duyệt và cần khởi động lại trình duyệt để áp dụng. Do đó, chính sách này không lập tức dừng các quá trình tải xuống đang diễn ra.</translation>
 <translation id="7506745375479451616">Chính sách này kiểm soát lệnh sẽ dùng để mở URL trong <ph name="PRODUCT_NAME" /> khi chuyển từ <ph name="IE_PRODUCT_NAME" />. Bạn có thể đặt chính sách này thành một đường dẫn tệp thực thi hoặc <ph name="PRODUCT_NAME_PLACEHOLDER" /> để tự động phát hiện vị trí của <ph name="PRODUCT_NAME" />.
 
       Nếu bạn không đặt chính sách này, thì <ph name="IE_PRODUCT_NAME" /> sẽ tự động phát hiện đường dẫn thực thi riêng của <ph name="PRODUCT_NAME" /> khi chạy <ph name="PRODUCT_NAME" /> từ Internet Explorer.

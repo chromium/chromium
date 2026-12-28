@@ -508,7 +508,7 @@
 <translation id="2512709994717613803">Niveau <ph name="LEVEL_NUMBER" /></translation>
 <translation id="2513103768503127042">Vos groupes d'onglets s'afficheront ici</translation>
 <translation id="251837347827266434">Vous allez être déconnecté. Les onglets seront fermés et les données de navigation seront supprimées.</translation>
-<translation id="2520787026086861736">Pour désactiver cette option, accédez à <ph name="BEGIN_LINK" />Remplissage automatique et mots de passe<ph name="END_LINK" /></translation>
+<translation id="2520787026086861736">Pour désactiver cette option, accédez à <ph name="BEGIN_LINK" />Saisie automatique et mots de passe<ph name="END_LINK" /></translation>
 <translation id="2523295204312809179">Lorsque vous fermez un groupe d'onglets, il est automatiquement enregistré ici</translation>
 <translation id="2524699375503213836">Transférer vos données depuis Safari</translation>
 <translation id="2526166285241366046">Enregistrer un mot de passe</translation>
@@ -1685,7 +1685,7 @@ Handoff doit également être activé dans la section "Général" des paramètre
 <translation id="6268773951964630964">Rechercher l'image copiée</translation>
 <translation id="6270944267518310103">En attente…</translation>
 <translation id="6271462272606946663">Masquer "Demander le site mobile"</translation>
-<translation id="6271824294945464304">Partage des mots de passe…</translation>
+<translation id="6271824294945464304">Partage du mot de passe</translation>
 <translation id="628251768213143684">Vous pouvez gérer ce qui est enregistré dans votre compte Google à tout moment</translation>
 <translation id="6284652193729350524">Proposer de traduire la langue suivante : <ph name="LANGUAGE" /></translation>
 <translation id="6293101329759844770">Pour activer la navigation sécurisée, ouvrez <ph name="BEGIN_LINK" />Services Google<ph name="END_LINK" /> et appuyez sur "Navigation sécurisée".</translation>
@@ -1789,7 +1789,7 @@ Handoff doit également être activé dans la section "Général" des paramètre
 <translation id="6543899060872618437">Payez plus rapidement grâce à la saisie automatique sur tous vos appareils</translation>
 <translation id="6545387723662397265">Ouvrez automatiquement les liens ici.</translation>
 <translation id="6550675742724504774">Options</translation>
-<translation id="6550891580932862748">Ce mode ne vous protège pas contre les téléchargements, les extensions et les sites Web dangereux. Vos paramètres de navigation sécurisée dans les autres produits Google ne seront pas affectés.</translation>
+<translation id="6550891580932862748">Ce mode ne vous protège pas contre les extensions, sites Web et téléchargements dangereux. Vos paramètres de navigation sécurisée dans les autres produits Google ne seront pas affectés.</translation>
 <translation id="6556501700899673703">Lexend</translation>
 <translation id="6556866813142980365">Rétablir</translation>
 <translation id="6559301491397835130">{count,plural, =1{Favori enregistré dans "{title}". Il n'est enregistré que sur cet appareil.}one{Favori enregistré dans "{title}". Il n'est enregistré que sur cet appareil.}other{Favoris enregistrés dans "{title}". Ils ne sont enregistrés que sur cet appareil.}}</translation>
@@ -2616,7 +2616,7 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="9042363670218758847">Optez pour une mise en page pensée pour des recherches rapides</translation>
 <translation id="9042893549633094279">Confidentialité et sécurité</translation>
 <translation id="9055291197094969722">Créez des groupes d'onglets pour organiser vos onglets ouverts et rester productif</translation>
-<translation id="9055580485132823283">Vous êtes sur le point de supprimer {password_count} mots de passe, {passkey_count} clés d'accès et la liste des sites et applis pour lesquels vous avez choisi de ne jamais enregistrer d'informations de connexion. Les comptes que vous avez créés pour des sites et des applis ne seront pas supprimés.</translation>
+<translation id="9055580485132823283">Vous êtes sur le point de supprimer {password_count} mot(s) de passe, {passkey_count} clé(s) d'accès et la liste des sites et applis pour lesquels vous avez choisi de ne jamais enregistrer d'informations de connexion. Les comptes que vous avez créés pour des sites et des applis ne seront pas supprimés.</translation>
 <translation id="9057030985451135243">En savoir plus sur les groupes d'onglets partagés</translation>
 <translation id="9064106978262828592">Problème lors de l'exportation de vos données</translation>
 <translation id="9065203028668620118">Modifier</translation>

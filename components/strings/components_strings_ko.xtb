@@ -511,7 +511,7 @@
 <translation id="1838374766361614909">검색어 지우기</translation>
 <translation id="1839331950812095887">생각을 요약하는 몇 개의 단어</translation>
 <translation id="1839551713262164453">오류가 발생하여 정책 값의 유효성을 검사하지 못했습니다.</translation>
-<translation id="184153295865602321">보안을 강화하려면 자동 완성으로 결제할 때 항상 지문, 얼굴 또는 기타 화면 잠금을 사용하세요.</translation>
+<translation id="184153295865602321">보안을 강화하려면 자동 완성 기능을 사용해 결제할 때 항상 지문, 얼굴 또는 기타 화면 잠금을 사용하세요.</translation>
 <translation id="1842969606798536927">결제</translation>
 <translation id="184517536440397176">부모님 또는 보호자가 이 웹사이트를 방문해도 괜찮다고 허가해 주셔야 합니다. 요청하기 전에 본인 인증을 진행해 주세요.</translation>
 <translation id="1846432862466000825">플라스틱(보관용)</translation>
@@ -3717,7 +3717,7 @@
 <translation id="7144878232160441200">다시 시도</translation>
 <translation id="7145337554745942724">운전면허증 업데이트</translation>
 <translation id="7150146631451105528"><ph name="DATE" /></translation>
-<translation id="7152230779180489711">최근 방문:</translation>
+<translation id="7152230779180489711">최근 방문</translation>
 <translation id="7153549335910886479">{PAYMENT_METHOD,plural, =0{<ph name="PAYMENT_METHOD_PREVIEW" />}=1{<ph name="PAYMENT_METHOD_PREVIEW" /> 외 <ph name="NUMBER_OF_ADDITIONAL_PAYMENT_METHODS" />개}other{<ph name="PAYMENT_METHOD_PREVIEW" /> 외 <ph name="NUMBER_OF_ADDITIONAL_PAYMENT_METHODS" />개}}</translation>
 <translation id="7156870133441232244">서버를 TLS 1.2 이상으로 업그레이드해야 합니다.</translation>
 <translation id="7156885531105222428">요청한 페이지를 애플리케이션에서 찾을 수 없습니다.</translation>

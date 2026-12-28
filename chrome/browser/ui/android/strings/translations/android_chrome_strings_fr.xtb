@@ -1448,7 +1448,7 @@ Par exemple, certains sites Web peuvent répondre à cette demande en diffusant 
 <translation id="6545017243486555795">Supprimer toutes les données</translation>
 <translation id="6546511553472444032">Fichier potentiellement dangereux</translation>
 <translation id="654871471440386944">Activer la navigation au clavier ?</translation>
-<translation id="6550891580932862748">Ce mode ne vous protège pas contre les téléchargements, les extensions et les sites Web dangereux. Vos paramètres de navigation sécurisée dans les autres produits Google ne seront pas affectés.</translation>
+<translation id="6550891580932862748">Ce mode ne vous protège pas contre les extensions, sites Web et téléchargements dangereux. Vos paramètres de navigation sécurisée dans les autres produits Google ne seront pas affectés.</translation>
 <translation id="6554822972009632311">Filtre de contenu activé</translation>
 <translation id="6556501700899673703">Lexend</translation>
 <translation id="6560414384669816528">Rechercher avec Sogou</translation>
@@ -1837,7 +1837,7 @@ Pour modifier ce paramètre, <ph name="BEGIN_LINK" />supprimez les données Chro
 <translation id="7951102827450076904">Toujours ouvrir les PDF téléchargés</translation>
 <translation id="7952148074468405586">En savoir plus sur les <ph name="BEGIN_LINK" />informations que votre organisation peut consulter ou gérer<ph name="END_LINK" /></translation>
 <translation id="7952479614398473176">Pour ouvrir une nouvelle fenêtre, réduisez le nombre total de fenêtres actives à <ph name="MAX_WINDOW_COUNT_MINUS_ONE" /> ou moins.</translation>
-<translation id="7956713633345437162">Favoris d'appareils mobiles</translation>
+<translation id="7956713633345437162">Favoris sur mobile</translation>
 <translation id="7957413488482743710">Une carte virtuelle masque votre carte réelle pour vous protéger des fraudes potentielles. <ph name="BEGIN_LINK1" />En savoir plus sur les cartes virtuelles<ph name="END_LINK1" /></translation>
 <translation id="7959485987650214982">Onglets sur cet appareil</translation>
 <translation id="7959802829514004148">Impossible de télécharger le PDF</translation>

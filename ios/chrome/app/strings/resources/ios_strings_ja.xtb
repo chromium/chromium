@@ -848,7 +848,7 @@
 <translation id="3625008969091706597">端をスワイプすると戻れます。</translation>
 <translation id="362709345066740529">カードやフィードなどをここでカスタマイズできます</translation>
 <translation id="3630104167004786843">最新情報を受け取らない</translation>
-<translation id="3631443864840848029">このサイトの現在のパスワードを保存していることをご確認ください。</translation>
+<translation id="3631443864840848029">必ずこのサイトの現在のパスワードを保存してください。</translation>
 <translation id="3641456520301071208">サイトが位置情報を要求できるようにする</translation>
 <translation id="3642060527569456384">タブグループは自動的に保存され、すべてのデバイスで更新されます。</translation>
 <translation id="3643338347976071250">{count,plural, =1{{count} 件のパスワードがこのデバイスのみに保存されています。他のデバイスで使用するには、Google アカウント（{email}）に保存してください。}other{{count} 件のパスワードがこのデバイスのみに保存されています。他のデバイスで使用するには、Google アカウント（{email}）に保存してください。}}</translation>
@@ -1022,7 +1022,7 @@
 <translation id="421070604241073551">オンにすると、データが Google アカウントに保存されます。オフにすると、データはこのデバイスのみに保存されます。</translation>
 <translation id="4224534474590365556">アクティブでない 99 個以上のタブを閉じますか？</translation>
 <translation id="422474357428465195">パスワードに問題があるため、セキュリティが危険にさらされる可能性があります。</translation>
-<translation id="422477017457571619">Google に送信される閲覧データに基づき、危険なサイト、ダウンロード、拡張機能からリアルタイムで AI を活用して保護します</translation>
+<translation id="422477017457571619">Google に送信される閲覧データに基づき、危険なサイト、ダウンロード、拡張機能からリアルタイムで AI を活用して保護します。</translation>
 <translation id="4231395118547300571">安全チェックの通知がオンになっています</translation>
 <translation id="4232817129213135694">このデバイスのパスキーを設定</translation>
 <translation id="4235373062340853035">ページ上のあらゆることについて質問できます</translation>
@@ -1555,7 +1555,7 @@
 <translation id="5857770089550859117">同期を開始するにはパスフレーズが必要です。</translation>
 <translation id="5859715514067755465">進む</translation>
 <translation id="5860491529813859533">オンにする</translation>
-<translation id="5868644772996939262">パスワードとパスキーを自動入力</translation>
+<translation id="5868644772996939262">パスワードとパスキーの自動入力</translation>
 <translation id="5887400589839399685">カードが保存されました</translation>
 <translation id="5888889603768021126">ログインに使用した ID プロバイダ</translation>
 <translation id="5889333064153755823">閲覧履歴データを削除</translation>
@@ -2270,7 +2270,7 @@ Level Up はいつでも再開できます。</translation>
 <translation id="8014007212279733632">機密情報を自動入力する際に本人確認を行う</translation>
 <translation id="8015826420689927262">添付ファイルを削除</translation>
 <translation id="8016869623424294549">プロファイルを切り替えようとしています</translation>
-<translation id="8017015647846870183">Google パスワード マネージャー内のデータ（パスワードとパスキーを含む）が対象</translation>
+<translation id="8017015647846870183">Google パスワード マネージャー内のデータ（パスワードとパスキーを含む）が対象です</translation>
 <translation id="802154636333426148">ダウンロード エラー</translation>
 <translation id="8023170444051056234">「<ph name="GROUP_NAME" />」タブグループに直ちにアクセスできなくなり、すべてのデバイスから削除されます</translation>
 <translation id="8023878949384262191">セクションを展開します。</translation>

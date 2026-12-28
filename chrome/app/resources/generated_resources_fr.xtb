@@ -4863,7 +4863,7 @@ Assurez-vous de ne pas dévoiler d'informations sensibles.</translation>
 <translation id="6269392226729599142">Restaurer la vue fractionnée</translation>
 <translation id="6270391203985052864">Les sites peuvent vous demander l'autorisation d'envoyer des notifications</translation>
 <translation id="6270770586500173387">Envoyer des <ph name="BEGIN_LINK1" />informations sur le système et l'application<ph name="END_LINK1" />, ainsi que des <ph name="BEGIN_LINK2" />statistiques<ph name="END_LINK2" /></translation>
-<translation id="6271824294945464304">Partage des mots de passe…</translation>
+<translation id="6271824294945464304">Partage du mot de passe</translation>
 <translation id="6273677812470008672">Qualité</translation>
 <translation id="6276246115230302286">Pour accéder rapidement à vos sites préférés à l'aide des favoris de tous vos appareils, connectez-vous en tant que <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Délai d'expiration du réseau dépassé.</translation>
@@ -5100,7 +5100,7 @@ Assurez-vous de ne pas dévoiler d'informations sensibles.</translation>
 <translation id="6550289909915742225">Offres et récompenses</translation>
 <translation id="6550675742724504774">Options</translation>
 <translation id="6550790536557204077">Votre <ph name="BEGIN_LINK" />profil est géré<ph name="END_LINK" /> par <ph name="MANAGER" /></translation>
-<translation id="6550891580932862748">Ce mode ne vous protège pas contre les téléchargements, les extensions et les sites Web dangereux. Vos paramètres de navigation sécurisée dans les autres produits Google ne seront pas affectés.</translation>
+<translation id="6550891580932862748">Ce mode ne vous protège pas contre les extensions, sites Web et téléchargements dangereux. Vos paramètres de navigation sécurisée dans les autres produits Google ne seront pas affectés.</translation>
 <translation id="6551612971599078809">Le site utilise actuellement un appareil USB</translation>
 <translation id="6553046373262346328">{GROUP_COUNT,plural, =1{Le groupe sera supprimé de tous les appareils connectés à <ph name="EMAIL" />}one{Le groupe sera supprimé de tous les appareils connectés à <ph name="EMAIL" />}other{Les groupes seront supprimés de tous les appareils connectés à <ph name="EMAIL" />}}</translation>
 <translation id="6555744145993174510">depuis : <ph name="APP_ORIGIN" /></translation>

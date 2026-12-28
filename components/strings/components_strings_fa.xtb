@@ -3073,7 +3073,7 @@
 <translation id="6060009363608157444">‏حالت DnsOverHttps نامعتبر است.</translation>
 <translation id="6062405040252994646">ابزار</translation>
 <translation id="6062937464449575061">لغو پیگیری قیمت</translation>
-<translation id="6067868180164676527"><ph name="DOCUMENT_TITLE" />،‏ <ph name="DOCUMENT_DETAILS" />،‏ <ph name="SHORT_URL" /></translation>
+<translation id="6067868180164676527">‫<ph name="DOCUMENT_TITLE" />،‏ <ph name="DOCUMENT_DETAILS" />،‏ <ph name="SHORT_URL" /></translation>
 <translation id="6069343053547121389">با «حالت هوشواره‌ای» درباره این زبانه سؤال بپرسید</translation>
 <translation id="6070432475334343308">یک یا چند فایل در پوشه <ph name="FOLDER_NAME" /> در <ph name="CLOUD_PROVIDER" /> بارگذاری نشدند</translation>
 <translation id="6071503852498277813">سرویس تجزیه‌کننده نشانک محتوا</translation>
@@ -3190,7 +3190,7 @@
 <translation id="6263284346895336537">غیر مهم</translation>
 <translation id="6263376278284652872">نشانک‌های <ph name="DOMAIN" /></translation>
 <translation id="6264376385120300461">به‌هرحال بارگیری شود</translation>
-<translation id="6264485186158353794">بازگشت به ایمنی</translation>
+<translation id="6264485186158353794">برگشتن به ایمنی</translation>
 <translation id="6264507470395196064">دروازه امن</translation>
 <translation id="6264636978858465832">«مدیر گذرواژه» نیاز به دسترسی بیشتری دارد</translation>
 <translation id="6265794661083428563">کپی کردن مقدار خط‌مشی <ph name="POLICY_NAME" /></translation>

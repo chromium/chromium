@@ -2114,7 +2114,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="3275464924531706548">Yopish: <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Alohida oynada ochish</translation>
 <translation id="3277325180914877290">Matnni kattalashtirish</translation>
-<translation id="3278775704893809168">Vertikal varaqlarga oʻting: sahifa sarlavhalari doim koʻrinib tursin va varaqlar guruhini boshqarish yanada osonlashsin</translation>
+<translation id="3278775704893809168">Vertikal varaqlarga oʻtish orqali sahifa sarlavhalarini doim koʻrinadigan qiling va varaqlar guruhini oson boshqaring</translation>
 <translation id="3280237271814976245">Saql&amp;ab olish...</translation>
 <translation id="3280243678470289153">Chrome brauzerida qolish</translation>
 <translation id="3282210178675490297">Varaq <ph name="APP_NAME" /> ilovasiga ulashilmoqda</translation>
@@ -6493,7 +6493,7 @@ Kalit faylini ishonchli joyda saqlang. U kengaytmaning yangi versiyalarini yarat
 <translation id="8018298733481692628">Bu profil oʻchirilsinmi?</translation>
 <translation id="8018313076035239964">Qanday saytlarni sizga ko‘rsatish mumkinligi va ularni sizning qanday ma’lumotlaringizdan foydalanishini nazorat qilish</translation>
 <translation id="801927266093816478">Saytlar cookie fayllari va maʼlumotlaringizdan qanday foydalanishini boshqaring</translation>
-<translation id="8019287756929464919">Bu funksiyalarning ayrimlari Googlega maʼlumot yuboradi. Tafsilotlar uchun tegishli sozlamalarni tekshiring</translation>
+<translation id="8019287756929464919">Bu funksiyalarning ayrimlari Google’ga maʼlumot yuboradi. Tafsilotlar uchun tegishli sozlamalarni tekshiring</translation>
 <translation id="802154636333426148">Yuklab olib bo‘lmadi</translation>
 <translation id="8023133589013344428">Tillarni ChromeOS Flex sozlamalaridan boshqaring</translation>
 <translation id="8023801379949507775">Kengaytmalarni hoziroq yangilash</translation>
