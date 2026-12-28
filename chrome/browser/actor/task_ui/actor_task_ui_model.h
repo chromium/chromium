@@ -119,8 +119,23 @@ class ActorTaskUiModel {
     // in the caller's own surface or directly on the page).
     UserRequestId id;
     Kind kind = Kind::kOther;
+    // Short heading for the prompt card (for example, "Confirm action"). Empty
+    // when unset.
+    std::string title;
     // Text from the task that explains what it needs, ready to show.
     std::string message;
+    // Optional discrete choice labels presented to the user, in display order;
+    // responses identify a selection by zero-based index into this vector.
+    // Used for selectable choices only (for example, clarification pills on
+    // `kReply` or account choices on `kSignIn`), not for localized action
+    // button verbs (which stay in WebUI). `kReply` may set both `options` and
+    // `allows_free_text`; a `kReply` with empty `options` and
+    // `allows_free_text == false` represents a passive prompt answered in the
+    // caller's own surface rather than inline.
+    std::vector<std::string> options;
+    // Whether a `kReply` prompt accepts a free-text reply from the user. May
+    // be combined with `options`. Ignored for other kinds.
+    bool allows_free_text = false;
 
     friend bool operator==(const UserRequest&, const UserRequest&) = default;
   };
