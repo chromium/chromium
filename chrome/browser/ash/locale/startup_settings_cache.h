@@ -22,7 +22,8 @@ namespace ash::startup_settings_cache {
 // file read takes < 2.5 ms and the write takes < 1 ms. crbug.com/41188654
 std::string ReadAppLocale();
 
-// Writes the locale string to a JSON file on disk. See above.
+// Writes the locale string to a JSON file on disk, skipping the write if the
+// file already has the same contents. See above.
 void WriteAppLocale(const std::string& app_locale);
 
 }  // namespace ash::startup_settings_cache

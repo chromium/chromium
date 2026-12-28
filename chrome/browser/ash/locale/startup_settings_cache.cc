@@ -71,6 +71,14 @@ void WriteAppLocale(const std::string& app_locale) {
     return;
   }
 
+  // Avoid truncating and rewriting the cache file during shutdown when the
+  // cached locale already matches.
+  if (std::string existing;
+      base::ReadFileToStringWithMaxSize(cache_file, &existing, output.size()) &&
+      existing == output) {
+    return;
+  }
+
   // Ignore errors because we're shutting down and we can't recover.
   base::WriteFile(cache_file, output);
 }
