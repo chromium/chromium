@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IntersectionObserver v2: video overflow is invalidated by video.load()</title>
+<link rel="help" href="https://w3c.github.io/IntersectionObserver/#trackVisibility">
+<link rel="help" href="https://html.spec.whatwg.org/#dom-media-load">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../resources/intersection-observer-test-utils.js"></script>
+
+<style>
+body, html { margin: 0; }
+#target {
+  position: fixed;
+  left: 20px; top: 20px;
+  width: 100px; height: 100px;
+  background-color: green;
+}
+#wrapper {
+  position: fixed;
+  left: 0; top: 0;
+  width: 1px; height: 1px;
+  z-index: 1;
+  pointer-events: none;
+}
+#video {
+  width: 1px; height: 1px;
+  overflow: visible;
+  object-fit: none;
+  object-position: 0 0;
+}
+</style>
+
+<div id="target"></div>
+<div id="wrapper">
+  <video id="video" muted playsinline>
+    <source id="src" src="/media/green-at-15.webm" type="video/webm">
+  </video>
+</div>
+
+<script>
+const delay = 100;
+
+async_test(function(t) {
+  const target = document.getElementById("target");
+  const wrapper = document.getElementById("wrapper");
+  const video = document.getElementById("video");
+  const entries = [];
+
+  const observer = new IntersectionObserver(function(changes) {
+    for (const c of changes) entries.push(c);
+  }, {trackVisibility: true, delay: delay});
+  observer.observe(target);
+
+  video.addEventListener("loadedmetadata", t.step_func(() => {
+    t.step_timeout(() => waitForNotification(t, t.step_func(step1)), delay);
+  }), {once: true});
+
+  video.load();
+
+  function step1() {
+    const last = entries[entries.length - 1];
+    assert_true(!!last, "Got an IO entry.");
+    assert_false(last.isVisible,
+                 "Target is occluded by the overflowing video.");
+
+    // Drop the sole <source> child and reload. The player is torn down
+    // and no new player is created. Without
+    // ResetMediaPlayerAndMediaSource notifying layout, LayoutVideo would
+    // keep the stale 320x240 natural size and IOv2 would still report
+    // the target as occluded.
+    document.getElementById("src").remove();
+    video.load();
+    // Dirty the wrapper to force a visual-overflow recompute while the
+    // player is gone. This is the "wrapper dirtied" leg from the POC.
+    wrapper.style.opacity = "0.99";
+    t.step_timeout(() => waitForNotification(t, t.step_func(step2)), delay);
+  }
+
+  function step2() {
+    assert_true(entries[entries.length - 1].isVisible,
+                "Target is visible after video.load() drops the overflow.");
+    t.done();
+  }
+}, "IntersectionObserver v2 drops <video> overflow across video.load().");
+</script>

@@ -338,6 +338,9 @@ void HTMLVideoElement::OnLazyLoadResumed() {
       image_loader_ = MakeGarbageCollected<HTMLImageLoader>(this);
     }
     image_loader_->UpdateFromElement();
+    // The poster may have been cached; ImageChanged does not fire again
+    // in that case, so resync LayoutVideo directly.
+    UpdateLayoutObject();
   }
 }
 
@@ -821,6 +824,9 @@ void HTMLVideoElement::OnFirstFrame(base::TimeTicks frame_time,
                                     size_t bytes_to_first_frame) {
   DCHECK(GetWebMediaPlayer());
   has_received_first_frame_ = true;
+  // HasAvailableVideoFrame() flips here, so LayoutVideo::GetDisplayMode
+  // can leave kPoster for kVideo without a matching SizeChanged.
+  UpdateLayoutObject();
 
   LayoutObject* layout_object = GetLayoutObject();
   // HasLocalBorderBoxProperties will be false in some cases, specifically
@@ -1314,6 +1320,13 @@ void HTMLVideoElement::OnWebMediaPlayerCleared() {
 
   use_hw_secure_codecs_ = false;
   UpdateHardwareSecureVideoState();
+
+  // Player teardown changes every input to LayoutVideo::GetDisplayMode and
+  // LayoutVideo::GetNaturalDimensions (player, HasAvailableVideoFrame).
+  // Hooking the single teardown primitive covers every entry point that
+  // destroys the WebMediaPlayer: load(), LoadNextSourceChild(),
+  // ResetActiveLoadIfNeeded(), srcObject assignment, and ClearMediaPlayer().
+  UpdateLayoutObject();
 }
 
 void HTMLVideoElement::RecordVideoOcclusionState(
