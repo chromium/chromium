@@ -214,7 +214,7 @@ export class ContextualTasksInfoTooltipElement extends CrLitElement {
     });
     const mutationOptions: MutationObserverInit = {
       attributes: true,
-      attributeFilter: ['style', 'class', 'submit-enabled', 'is-side-panel'],
+      attributeFilter: ['style', 'class', 'submit-enabled'],
     };
 
     const targetHost = this.getTargetShadowHost_();

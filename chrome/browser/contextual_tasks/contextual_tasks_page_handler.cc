@@ -297,7 +297,7 @@ void ContextualTasksPageHandler::GetThreadUrl(GetThreadUrlCallback callback) {
 void ContextualTasksPageHandler::MoveActiveTabToNewThreadIfShared(
     MoveActiveTabToNewThreadIfSharedCallback callback) {
   if (!contextual_tasks::ShouldScopeSidePanelStateToTab() ||
-      web_ui_controller_->IsShownInTab() || !panel_controller_) {
+      !panel_controller_) {
     std::move(callback).Run(false);
     return;
   }
@@ -403,10 +403,6 @@ void ContextualTasksPageHandler::IsEmbeddedPageErrorDocument(
     }
   }
   std::move(callback).Run(is_error);
-}
-
-void ContextualTasksPageHandler::IsShownInTab(IsShownInTabCallback callback) {
-  std::move(callback).Run(web_ui_controller_->IsShownInTab());
 }
 
 void ContextualTasksPageHandler::OpenOnboardingHelpUi() {
@@ -525,7 +521,6 @@ void ContextualTasksPageHandler::OnWebviewMessage(
 
 void ContextualTasksPageHandler::GetCommonSearchParams(
     bool is_dark_mode,
-    bool is_side_panel,
     GetCommonSearchParamsCallback callback) {
   std::string country_code(g_browser_process->GetFeatures()
                                ->application_locale_storage()
@@ -537,7 +532,7 @@ void ContextualTasksPageHandler::GetCommonSearchParams(
   }
 
   auto params = lens::GetCommonSearchParametersMap(country_code, is_dark_mode,
-                                                   is_side_panel);
+                                                   /*is_side_panel=*/true);
   if (contextual_tasks::ShouldForceCountryCodeUS()) {
     params["gl"] = "us";
   }

@@ -270,7 +270,7 @@
   bottom: auto;
 }
 
-:host([is-side-panel]) #composeboxContainer #composebox {
+#composeboxContainer #composebox {
   max-width: var(--composebox-max-width);
   min-width: 200px;
 }
@@ -633,8 +633,8 @@
   --cr-composebox-submit-icon-offset: 0;
 }
 
-/* Lens is only shown in side panel, so adjust spacing. */
-:host([is-side-panel][show-lens-button])
+/* Adjust spacing when the Lens button is shown. */
+:host([show-lens-button])
     #composebox[submit-enabled]::part(voice-icon) {
   inset-inline-end: calc(var(--composebox-submit-container-size)
       + var(--icon-menu-button-size)
@@ -655,21 +655,22 @@
   transition: ease-out 100ms;
 }
 
-/* Lens is only shown in side panel, so adjust spacing. */
-:host([is-side-panel][show-lens-button]) #composebox::part(voice-icon) {
+/* Adjust spacing when the Lens button is shown. */
+:host([show-lens-button]) #composebox::part(voice-icon) {
   inset-inline-end: calc(
       var(--icon-menu-button-size)
       + var(--icon-menu-spacing)
       + var(--composebox-last-icon-inline-end));
 }
 
-/* When Deep Search is active lens buttion is hidden so we move the voice icon to the far right. */
-:host([is-side-panel][active-tool-mode='1']) #composebox::part(voice-icon) {
+/* When Deep Search is active, the lens button is hidden so move the voice
+ * icon to the far right. */
+:host([active-tool-mode='1']) #composebox::part(voice-icon) {
   inset-inline-end: 14px;
 }
 
 /* When Deep Search is active, lens button is hidden, and submit is enabled */
-:host([is-side-panel][active-tool-mode='1']) #composebox[submit-enabled]::part(voice-icon) {
+:host([active-tool-mode='1']) #composebox[submit-enabled]::part(voice-icon) {
   inset-inline-end: calc(var(--composebox-submit-container-size)
       + var(--icon-menu-spacing)
       + var(--lens-submit-icon-extra-spacing)
@@ -708,8 +709,10 @@
   align-items: flex-start;
   background-color: transparent;
   justify-content: flex-start;
-  margin-top: 16px;
-  padding-inline-end: 8px;
+  margin-bottom: 24px;
+  margin-top: 24px;
+  /* Becomes 18px ending from width padding in child. */
+  padding-inline-end: 10px;
   padding-inline-start: 8px;
   /* Start inline from .flex-center is 20px.
    * Inner padding is 8px from above line.
@@ -721,13 +724,6 @@
    */
   pointer-events: auto;
   /* Do not set width since we are using padding + fitting children content. */
-}
-
-:host([is-zero-state][is-side-panel]) #contextualTasksSuggestionsContainer  {
-  margin-bottom: 24px;
-  margin-top: 24px;
-  /* Becomes 18px ending from width padding in child. */
-  padding-inline-end: 10px;
 }
 
 :host(.play-zero-state[is-zero-state]) #contextualTasksSuggestionsContainer::part(match-wrapper) {
@@ -796,16 +792,11 @@
   height: 24px;
   /* Keep in mind .flex-container and the outer suggestions container
    * indentation when changing this. */
-  padding-inline-end: 8px;
+  padding-inline-end: 12px;
   /* This + 8px from suggestion container's
    * indent start = 16px. */
   padding-inline-start: 8px;
   width: 24px;
-}
-
-:host([is-zero-state][is-side-panel])
-    #contextualTasksSuggestionsContainer::part(match-icon-container) {
-  padding-inline-end: 12px;
 }
 
 :host([is-zero-state]) #contextualTasksSuggestionsContainer::part(match-icon) {
@@ -834,12 +825,6 @@
   animation: 2s loading-bar-color-change calc(0.1s * var(--loading-bar-animation-delay))
       infinite;
   background-color: var(--color-composebox-loading-start);
-}
-
-:host(:not([is-side-panel])[is-zero-state])
-    #contextualTasksSuggestionsContainer::part(match-text-container) {
-  inset-inline-start: 8px;
-  width: calc(100% - 8px);
 }
 
 :host([is-zero-state])
@@ -871,7 +856,7 @@
 }
 
 /* Needed for space between header and composebox. */
-:host([is-side-panel][is-zero-state]) #composebox:not([show-dropdown]) {
+:host([is-zero-state]) #composebox:not([show-dropdown]) {
   margin-top: 24px;
 }
 

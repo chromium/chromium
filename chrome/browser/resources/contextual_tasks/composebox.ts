@@ -102,10 +102,6 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
         type: Boolean,
         reflect: true,
       },
-      isSidePanel: {
-        type: Boolean,
-        reflect: true,
-      },
       isLensOverlayShowing: {
         type: Boolean,
         reflect: true,
@@ -159,7 +155,6 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
   accessor inNlm: boolean = false;
   accessor inToolMode_: boolean = false;
   accessor isZeroState: boolean = false;
-  accessor isSidePanel: boolean = false;
   accessor isLensOverlayShowing: boolean = false;
   accessor isOverlayOpenForAimVisualSearch: boolean = false;
   accessor inputEnabled: boolean = true;
@@ -238,6 +233,7 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
 
   override connectedCallback() {
     super.connectedCallback();
+    this.toggleAttribute('show-lens-button', this.shouldShowLensButton_());
     this.searchboxListenerIds_.push(
         this.searchboxCallbackRouter_.onInputStateChanged.addListener(
             (inputState: InputState) => {
@@ -412,15 +408,6 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
       } else {
         this.glifAnimationState_ = GlifAnimationState.INELIGIBLE;
       }
-      if (this.isZeroState && !this.isSidePanel) {
-        // Get zero state autocomplete matches. In the side panel, we wait for
-        // an update about whether an auto-chip will be added before querying
-        // autocomplete.
-        this.$.composebox.queryAutocomplete(/*clearMatches=*/ false);
-      }
-    }
-    if (changedProperties.has('isSidePanel')) {
-      this.toggleAttribute('show-lens-button', this.shouldShowLensButton_());
     }
   }
 
@@ -441,8 +428,7 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
   }
 
   protected shouldShowLensButton_() {
-    return this.isSidePanel &&
-        loadTimeData.getBoolean('supportsLensButtonInComposebox');
+    return loadTimeData.getBoolean('supportsLensButtonInComposebox');
   }
 
   get inputState() {

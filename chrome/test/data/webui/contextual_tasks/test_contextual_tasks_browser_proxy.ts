@@ -23,7 +23,6 @@ import {HANDSHAKE_RESPONSE_BYTES} from './contextual_tasks_test_utils.js';
 export class TestContextualTasksPageHandler extends TestBrowserProxy implements
     PageHandlerInterface {
   private url_: Url;
-  private isInTab_: boolean = false;
   private postMessageHandler_: PostMessageHandler|null = null;
   private isAiPageResult_: boolean = false;
   private isPendingErrorPageMap_: {[key: string]: boolean} = {};
@@ -42,7 +41,6 @@ export class TestContextualTasksPageHandler extends TestBrowserProxy implements
       'isAiPage',
       'isPendingErrorPage',
       'isEmbeddedPageErrorDocument',
-      'isShownInTab',
       'isZeroState',
       'moveActiveTabToNewThreadIfShared',
       'onboardingTooltipDismissed',
@@ -98,15 +96,6 @@ export class TestContextualTasksPageHandler extends TestBrowserProxy implements
 
   setThreadTitle(title: string) {
     this.methodCalled('setThreadTitle', title);
-  }
-
-  setIsShownInTab(isInTab: boolean) {
-    this.isInTab_ = isInTab;
-  }
-
-  isShownInTab() {
-    this.methodCalled('isShownInTab');
-    return Promise.resolve({isInTab: this.isInTab_});
   }
 
   setIsZeroState(isZeroState: boolean) {
@@ -174,12 +163,12 @@ export class TestContextualTasksPageHandler extends TestBrowserProxy implements
     return Promise.resolve({tabs: []});
   }
 
-  getCommonSearchParams(isDarkMode: boolean, isSidePanel: boolean) {
-    this.methodCalled('getCommonSearchParams', isDarkMode, isSidePanel);
+  getCommonSearchParams(isDarkMode: boolean) {
+    this.methodCalled('getCommonSearchParams', isDarkMode);
     const params: {[key: string]: string} = {
       'hl': 'en-US',
       'cs': isDarkMode ? '1' : '0',
-      'gsc': isSidePanel ? '2' : '',
+      'gsc': '2',
     };
     return Promise.resolve({params});
   }

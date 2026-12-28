@@ -157,7 +157,6 @@ class MockContextualTasksPage : public contextual_tasks::mojom::Page {
   MOCK_METHOD(void, SetOAuthToken, (const std::string& token), (override));
   MOCK_METHOD(void, OnCookieSyncCompleted, (), (override));
   MOCK_METHOD(void, SetThreadTitle, (const std::string& title), (override));
-  MOCK_METHOD(void, OnSidePanelStateChanged, (), (override));
   MOCK_METHOD(void, FocusComposebox, (), (override));
   MOCK_METHOD(void,
               PostAimMessage,
@@ -421,7 +420,6 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUIBrowserTest,
                                            std::move(handler_receiver));
 
   base::RunLoop run_loop;
-  EXPECT_CALL(mock_page, OnSidePanelStateChanged()).Times(1);
   EXPECT_CALL(mock_page, PostAimMessage(_))
       .WillOnce([&run_loop](const std::vector<uint8_t>& message) {
         lens::ClientToAimMessage client_message;

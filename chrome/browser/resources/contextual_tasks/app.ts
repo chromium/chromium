@@ -215,10 +215,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
 
   static override get properties() {
     return {
-      isShownInTab_: {
-        type: Boolean,
-        reflect: true,
-      },
       threadTitle_: {type: String},
       darkMode_: {
         type: Boolean,
@@ -300,10 +296,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
         type: Boolean,
         reflect: true,
       },
-      isDomContentLoaded_: {
-        type: Boolean,
-        reflect: true,
-      },
       isInitialFrameLoad_: {
         type: Boolean,
         reflect: true,
@@ -368,9 +360,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
   protected accessor isLensOverlayShowing_: boolean = false;
   protected accessor isOverlayOpenForAimVisualSearch_: boolean = false;
   // </if>
-  // Indicates if in tab mode. Most start in a tab.
-  protected accessor isShownInTab_: boolean =
-      loadTimeData.getBoolean('isShownInTab');
   private accessor entryPoint_: string = loadTimeData.getString('entryPoint');
   protected accessor darkMode_: boolean = loadTimeData.getBoolean('darkMode');
   protected accessor isErrorDialogVisible_: boolean = false;
@@ -414,7 +403,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
       loadTimeData.getString('friendlyZeroStateSubtitle');
   protected accessor friendlyZeroStateTitle: string =
       loadTimeData.getString('friendlyZeroStateTitle');
-  protected accessor isDomContentLoaded_: boolean = false;
   // Tracks whether the frame is loading for the very first time to prevent
   // double animations.
   protected accessor isInitialFrameLoad_: boolean = true;
@@ -516,8 +504,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
 
     const callbackRouter = this.browserProxy_.callbackRouter;
     this.listenerIds_ = [
-      callbackRouter.onSidePanelStateChanged.addListener(
-          () => this.updateSidePanelState()),
       callbackRouter.focusComposebox.addListener(() => {
         this.updateComplete.then(() => {
           this.composebox_?.tryFocus();
@@ -676,11 +662,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
           return;
         }
 
-        if (this.isShownInTab_) {
-          recordAction(
-              'ContextualTasks.HistoryNavigation.UserAction.NavigatedInFullTab');
-        }
-
         this.browserProxy_.handler.setTaskId({value: taskUuid});
         this.$.threadFrame.src = url;
 
@@ -690,8 +671,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
         }
       }
     });
-
-    this.updateSidePanelState();
 
     // Fetch the initial common search params.
     this.updateCommonSearchParams();
@@ -713,18 +692,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     this.eventTracker_.add(
         this.$.threadFrame, 'contentload',
         this.onThreadFrameContentLoad.bind(this));
-    this.eventTracker_.add(window, 'message', (event: MessageEvent) => {
-      if (event.data === 'domContentLoaded') {
-        this.isDomContentLoaded_ = true;
-        // Play the zero state animations, unhide the composebox/header,
-        // and focus the composebox.
-        if (this.isZeroState_ && this.isShownInTab_) {
-          this.playZeroStateAnimations_();
-          this.forceComposeboxFocus(
-              /*clearInput=*/ this.isLoadingZeroStateFromResults_);
-        }
-      }
-    });
 
     // Setup the webview request overrides before loading the first URL.
     this.setupWebviewRequestOverrides();
@@ -785,12 +752,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
 
     this.inNlm_ = this.checkInNlm_(threadUrlAsUrl);
 
-    // Add this fallback: If the DOM already loaded while we were awaiting, play
-    // it now!
-    if (this.isZeroState_ && this.isDomContentLoaded_ && this.isShownInTab_) {
-      this.playZeroStateAnimations_();
-      this.forceComposeboxFocus(/*clearInput=*/ false);
-    } else if (this.isZeroState_ && !this.isShownInTab_) {
+    if (this.isZeroState_) {
       this.playZeroStateAnimations_();
       this.forceComposeboxFocus(/*clearInput=*/ false);
     }
@@ -878,7 +840,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
         });
 
     // <if expr="is_android and not is_desktop_android">
-    this.isDomContentLoaded_ = true;
     if (this.isInitialFrameLoad_ && this.isZeroState_) {
       this.playZeroStateAnimations_();
       // Omit calling this.forceComposeboxFocus() on mobile Android startup to
@@ -895,11 +856,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
 
     if (changedPrivateProperties.has('darkMode_')) {
       this.updateBackgroundColor_();
-    }
-
-    // Fetch the common search params before setting up the request overrides.
-    if (changedPrivateProperties.has('isShownInTab_') ||
-        changedPrivateProperties.has('darkMode_')) {
+      // Fetch the common search params before setting up the request overrides.
       this.updateCommonSearchParams();
     }
 
@@ -930,9 +887,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     const isOmniboxAskGEnabled =
         loadTimeData.valueExists('webUIOmniboxAskGAboutThisPageEnabled') &&
         loadTimeData.getBoolean('webUIOmniboxAskGAboutThisPageEnabled');
-    if (this.isShownInTab_) {
-      return isOmniboxAskGEnabled && this.entryPoint_ === 'omnibox_tab_search';
-    }
     const isOmniboxEntryPoint = isOmniboxAskGEnabled &&
         (this.entryPoint_ === 'omnibox_tab_search' ||
          this.entryPoint_ === 'omnibox_action' ||
@@ -1132,10 +1086,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     this.maybeOnThreadFrameTopLevelNavigation(ev.url);
 
     // <if expr="is_android and not is_desktop_android">
-    // On standard mobile Android phones, since guest-to-host script
-    // communication is not supported, must set isDomContentLoaded_ on
-    // loadcommit rather than waiting for a domContentLoaded message.
-    this.isDomContentLoaded_ = true;
     if (this.isZeroState_) {
       this.playZeroStateAnimations_();
     }
@@ -1202,7 +1152,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     this.occluders_ = null;
     this.guestWidth_ = 0;
     this.isInputHidden_ = false;
-    this.isDomContentLoaded_ = false;
 
     // Set frame loading to true initially to avoid race conditions.
     this.isFrameLoading = true;
@@ -1215,16 +1164,9 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     if (isAiPage && isZeroState) {
       this.isZeroState_ = true;
       if (!this.isInitialFrameLoad_) {
-        // Tab instances synchronize animations with the web document lifecycle
-        // (waiting for DOM load), while side panel instances trigger them
-        // immediately to match the native UI transition.
-        if (this.isShownInTab_) {
-          if (this.isDomContentLoaded_) {
-            this.playZeroStateAnimations_();
-          }
-        } else {
-          this.playZeroStateAnimations_();
-        }
+        // Side panel instances trigger zero state animations immediately to
+        // match the native UI transition.
+        this.playZeroStateAnimations_();
       }
     }
 
@@ -1700,16 +1642,10 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     this.maybeLoadPendingUrl_();
   }
 
-  private async updateSidePanelState() {
-    const {isInTab} = await this.browserProxy_.handler.isShownInTab();
-    this.isShownInTab_ = isInTab;
-  }
-
   private async updateCommonSearchParams() {
     // TODO(crbug.com/463729504): Add support for dark mode.
     const {params} = await this.browserProxy_.handler.getCommonSearchParams(
-        /*isDarkMode=*/ this.darkMode_,
-        /*isSidePanel=*/ !this.isShownInTab_);
+        /*isDarkMode=*/ this.darkMode_);
     this.updateBackgroundColor_();
     this.commonSearchParams_ = params;
     this.maybeLoadPendingUrl_();
@@ -1723,37 +1659,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
             urls: ['<all_urls>'],
           },
           ['blocking']);
-
-      // Inject a script to notify the embedder when the DOM has loaded so the
-      // app knows when to show the header and composebox.
-      this.$.threadFrame.addContentScripts([{
-        name: 'contextualTasksDomContentLoaded',
-        matches: ['<all_urls>'],
-        js: {
-          code: `
-            (() => {
-              let messageSent = false;
-              let embedderSource = null;
-
-              const send = () => {
-                if (messageSent || !embedderSource) return;
-                if (document.readyState === 'loading') return;
-                embedderSource.postMessage('domContentLoaded', '*');
-                messageSent = true;
-              };
-
-              document.addEventListener('DOMContentLoaded', send);
-
-              window.addEventListener('message', (e) => {
-                if (messageSent || !e.source || e.source === window) return;
-                embedderSource = e.source;
-                send();
-              });
-            })();
-          `,
-        },
-        run_at: 'document_start',
-      }]);
     }
 
     // Allow downloading files (since AIM can generate images for download) and
@@ -2026,10 +1931,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
   async onThreadFrameTopLevelNavigationForTesting(
       event: chrome.webviewTag.LoadStartEvent|Event) {
     return this.onThreadFrameTopLevelNavigation(event);
-  }
-
-  getIsDomContentLoadedForTesting(): boolean {
-    return this.isDomContentLoaded_;
   }
 
   private updateBackgroundColor_() {

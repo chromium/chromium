@@ -512,10 +512,7 @@ suite('ContextualTasksComposeboxForkFilesTest', () => {
     test(
         'lens button renders in side panel and click opens overlay',
         async () => {
-          const {wrapper, innerComposebox} = parts;
-          wrapper.isSidePanel = true;
-          await wrapper.updateComplete;
-          await innerComposebox.updateComplete;
+          const {innerComposebox} = parts;
 
           const lensIcon =
               innerComposebox.shadowRoot.querySelector<CrIconButtonElement>(
@@ -535,8 +532,6 @@ suite('ContextualTasksComposeboxForkFilesTest', () => {
 
     test('lens icon disabled state reflects on the icon', async () => {
       const {wrapper, innerComposebox} = parts;
-      wrapper.isSidePanel = true;
-      await wrapper.updateComplete;
 
       searchboxCallbackRouterRemote.onInputStateChanged({
         ...new MockInputState(),
@@ -831,15 +826,9 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
         .some((file: ComposeboxFile) => file.tabId === tabId);
   }
 
-  async function assertDefaultAutoTabSemantics(
-      invocationSource: string|null, isSidePanel: boolean) {
+  async function assertDefaultAutoTabSemantics(invocationSource: string|null) {
     await mountApp();
-    const {innerComposebox, wrapper} = parts;
-    if (isSidePanel) {
-      wrapper.isSidePanel = true;
-      await wrapper.updateComplete;
-      await innerComposebox.updateComplete;
-    }
+    const {innerComposebox} = parts;
 
     const stopCallCount =
         mockSearchboxPageHandler.getCallCount(STOP_AUTOCOMPLETE_FN);
@@ -1093,10 +1082,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
   suite('DeletionSemantics', () => {
     test('url mismatch deletes and returns in the side panel', async () => {
       await mountApp();
-      const {innerComposebox, wrapper} = parts;
-      wrapper.isSidePanel = true;
-      await wrapper.updateComplete;
-      await innerComposebox.updateComplete;
+      const {innerComposebox} = parts;
 
       await expectAddTabContext(AUTO_TOKEN, () => {
         return pushAutoTab(
@@ -1219,7 +1205,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
         'page action without ask-G in the side panel keeps the default ' +
             'semantics',
         async () => {
-          await assertDefaultAutoTabSemantics('OmniboxPageAction', true);
+          await assertDefaultAutoTabSemantics('OmniboxPageAction');
         });
   });
 
@@ -1231,7 +1217,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           loadTimeData.overrideValues({
             webUIOmniboxAskGAboutThisPageEnabled: true,
           });
-          await assertDefaultAutoTabSemantics('FindInPage', true);
+          await assertDefaultAutoTabSemantics('FindInPage');
         });
 
     for (const source
@@ -1248,10 +1234,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
               contextualTasksUpdatedEntryPointsEnabled: true,
             });
             await mountApp();
-            const {innerComposebox, wrapper} = parts;
-            wrapper.isSidePanel = true;
-            await wrapper.updateComplete;
-            await innerComposebox.updateComplete;
+            const {innerComposebox} = parts;
 
             const stopCallCount =
                 mockSearchboxPageHandler.getCallCount(STOP_AUTOCOMPLETE_FN);
@@ -1284,10 +1267,10 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
             webUIOmniboxAskGAboutThisPageEnabled: true,
             contextualTasksUpdatedEntryPointsEnabled: true,
           });
-          await assertDefaultAutoTabSemantics('HomeworkActionChip', true);
+          await assertDefaultAutoTabSemantics('HomeworkActionChip');
         });
 
-    test('delays the upload outside the side panel', async () => {
+    test('delays the upload by default', async () => {
       await mountApp();
       await expectAddTabContext(AUTO_TOKEN, () => {
         return pushAutoTab(
@@ -1543,9 +1526,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
             webUIOmniboxAskGAboutThisPageEnabled: true,
           });
           await mountApp();
-          const {innerComposebox, wrapper} = parts;
-          wrapper.isSidePanel = true;
-          await wrapper.updateComplete;
+          const {innerComposebox} = parts;
           await innerComposebox.updateComplete;
 
           const tab = createTabInfo(1, 'Auto tab', 'https://a.example.com');

@@ -64,12 +64,10 @@ class ContextualTasksPageHandler
                           IsPendingErrorPageCallback callback) override;
   void IsEmbeddedPageErrorDocument(
       IsEmbeddedPageErrorDocumentCallback callback) override;
-  void IsShownInTab(IsShownInTabCallback callback) override;
   void OpenOnboardingHelpUi() override;
   void OpenAskGHelpUi() override;
   void OnWebviewMessage(const std::vector<uint8_t>& message) override;
   void GetCommonSearchParams(bool is_dark_mode,
-                             bool is_side_panel,
                              GetCommonSearchParamsCallback callback) override;
   void OnboardingTooltipDismissed() override;
   void AskGTooltipDismissed() override;

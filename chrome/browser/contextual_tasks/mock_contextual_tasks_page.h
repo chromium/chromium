@@ -34,7 +34,6 @@ class MockContextualTasksPage : public mojom::Page {
                const GURL& url,
                bool replace_navigation_entry),
               (override));
-  MOCK_METHOD(void, OnSidePanelStateChanged, (), (override));
   MOCK_METHOD(void, FocusComposebox, (), (override));
   MOCK_METHOD(void,
               PostAimMessage,

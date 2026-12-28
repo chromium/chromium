@@ -300,7 +300,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksComposeBoxPixelTest, Screenshots) {
 
                 el.isAiPage_ = false;
                 el.isAimEligible_ = true;
-                el.isShownInTab_ = false;
                 el.isZeroState_ = true;
                 el.isInputHidden_ = false;
                 el.isComposeboxHidden_ = () => false;
@@ -620,13 +619,11 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksAppPixelTest, MAYBE_Screenshots) {
       ExecuteJsAt(
           kActiveTab, kApp,
           base::StringPrintf("(el) => { "
-                             "  el.isShownInTab_ = %s; "
                              "  el.isZeroState_ = %s; "
                              "  el.isAiPage_ = %s; "
                              "  el.isGhostLoaderVisible_ = %s; "
                              "  el.requestUpdate(); "
                              "}",
-                             GetParam().is_side_panel ? "false" : "true",
                              GetParam().is_zero_state ? "true" : "false",
                              GetParam().is_ai_page ? "true" : "false",
                              GetParam().is_ghost_loader ? "true" : "false")),
@@ -788,12 +785,9 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksToolbarPixelTest, Screenshots) {
   RunTestSequence(
       SetupWebUIEnvironment(kActiveTab, url, app),
 
-      // The toolbar is only shown when the app is in side panel mode.
+      // The toolbar is always shown in side panel mode.
       ExecuteJsAt(kActiveTab, app,
                   base::StringPrintf("(el) => { "
-                                     "  if ('isShownInTab_' in el) { "
-                                     "    el.isShownInTab_ = false; "
-                                     "  } "
                                      "  el.isAiPage_ = %s; "
                                      "  el.requestUpdate(); "
                                      "}",

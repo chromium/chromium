@@ -671,7 +671,6 @@ TEST_F(ContextualTasksPageHandlerTest, OnWebviewMessage_HandshakeResponse) {
   message.SerializeToArray(serialized.data(), size);
 
   EXPECT_CALL(page_, OnHandshakeComplete()).Times(1);
-  EXPECT_CALL(page_, OnSidePanelStateChanged()).Times(1);
   EXPECT_CALL(*mock_panel_controller_, RecordTimeToHandshakeComplete(_))
       .Times(1);
 
@@ -876,11 +875,11 @@ TEST_F(ContextualTasksPageHandlerTest, GetCommonSearchParams) {
   g_browser_process->GetFeatures()->application_locale_storage()->SetTag(
       base::i18n::GetKnownLanguageTag("en-US"));
 
-  // Default case: side panel enabled, dark mode disabled.
+  // Default case: dark mode disabled.
   {
     base::RunLoop run_loop;
     page_handler_->GetCommonSearchParams(
-        /*is_dark_mode=*/false, /*is_side_panel=*/true,
+        /*is_dark_mode=*/false,
         base::BindLambdaForTesting(
             [&](const base::flat_map<std::string, std::string>& params) {
               EXPECT_EQ(params.at(lens::kLanguageCodeParameterKey), "en-US");
@@ -900,7 +899,7 @@ TEST_F(ContextualTasksPageHandlerTest, GetCommonSearchParams) {
 
     base::RunLoop run_loop;
     page_handler_->GetCommonSearchParams(
-        /*is_dark_mode=*/false, /*is_side_panel=*/true,
+        /*is_dark_mode=*/false,
         base::BindLambdaForTesting(
             [&](const base::flat_map<std::string, std::string>& params) {
               EXPECT_EQ(params.at(lens::kLanguageCodeParameterKey), "US");

@@ -50,7 +50,7 @@ export function getHtml(this: ContextualTasksInnerComposeboxElement) {
       .aimThreadRestoredTabs="${this.aimThreadRestoredTabs}"
       .fileNum="${this.attachedContext.size}"
       .nonTabFileNum="${this.getNonTabFileNum()}"
-      .sharedTabs="${this.getSharedTabs()}" .isSidePanel="${this.isSidePanel}"
+      .sharedTabs="${this.getSharedTabs()}" .isSidePanel="${true}"
       ?show-context-menu-description="${this.showContextMenuDescription}"
       .glifAnimationState="${this.glifAnimationState}"
       .energyEffectAnimationEnabled="${this.energyEffectAnimationEnabled}"

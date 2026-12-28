@@ -421,7 +421,6 @@ error-page {
 :host([is-error-page-visible_]) #flexCenterContainer,
 :host([is-ghost-loader-visible_]) #threadFrame,
 :host([is-zero-state_]) #ghostLoader,
-:host([is-shown-in-tab_]) #ghostLoader,
 :host(:not([is-ghost-loader-visible_])) #ghostLoader,
 :host([is-error-page-visible_]) #ghostLoader {
   visibility: hidden;
@@ -449,25 +448,7 @@ error-page {
   animation: var(--composebox-zero-state-animation);
 }
 
-:host([is-zero-state_][is-shown-in-tab_]) {
-  /* Since is flexbox centered in this mode,
-   * does not need start indent. Just make composebox width
-   * shorter by desired amount of indent on each side.
-   */
-  --composebox-start-indent: 0px;
-  --composebox-width: calc(100% - 40px);
-  --composebox-max-width: 750px;
-}
-
-:host([is-zero-state_][is-shown-in-tab_]) #composebox {
-  bottom: 0;
-  pointer-events: auto;
-  position: relative;
-  top: auto;
-  z-index: 2;
-}
-
-:host([is-zero-state_]:not([is-shown-in-tab_])) #composebox {
+:host([is-zero-state_]) #composebox {
   inset-inline-start: 0;
   width: 100%;
 }
@@ -496,6 +477,7 @@ error-page {
 :host([is-zero-state_]:not([enable-native-zero-state-suggestions_]))
     #flexCenterContainer {
   --flex-center-height: 50%;
+  height: 52%;
   justify-content: flex-end;
   overflow-anchor: none;
   pointer-events: none;
@@ -507,25 +489,13 @@ error-page {
     #flexCenterContainer {
   box-sizing: border-box;
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: flex-end;
   min-height: 50vh;
   overflow-anchor: none;
   padding-top: 20vh;
 }
 
-:host([is-zero-state_]:not([is-shown-in-tab_]):not([enable-native-zero-state-suggestions_]))
-    #flexCenterContainer {
-  height: 52%;
-}
-
-:host([is-zero-state_][is-shown-in-tab_]:not([in-nlm_])) #flexCenterContainer {
-  height: calc(var(--flex-center-height) - 88px);
-  inset-inline-start: 76px;
-  top: 88px;
-  width: calc(100% - 76px);
-}
-
-:host([is-zero-state_]:not([is-shown-in-tab_]):not([in-nlm_])) #flexCenterContainer {
+:host([is-zero-state_]:not([in-nlm_])) #flexCenterContainer {
   --wrapper-indent_: 20px;
   align-items: flex-start;
   gap: 24px;
@@ -534,18 +504,13 @@ error-page {
   width: calc(100% - var(--wrapper-indent_) - 20px);
 }
 
-:host([is-zero-state_][enable-native-zero-state-suggestions_]:not([is-shown-in-tab_]))
-    #flexCenterContainer {
-  justify-content: flex-end;
-}
-
-:host([is-zero-state_][enable-native-zero-state-suggestions_]:not([is-shown-in-tab_]))
+:host([is-zero-state_][enable-native-zero-state-suggestions_])
     #composebox {
   bottom: 30px;
 }
 
 @media (min-width: 789px) {
-  :host([is-zero-state_]:not([is-shown-in-tab_])[is-ai-page_]:not([in-nlm_])) #flexCenterContainer {
+  :host([is-zero-state_][is-ai-page_]:not([in-nlm_])) #flexCenterContainer {
     /* 96px gutter + 5px for text indentation in thread. */
     --wrapper-indent_: 101px;
     inset-inline-start: var(--wrapper-indent_);
@@ -553,13 +518,12 @@ error-page {
   }
 }
 
-/* Imitate column grid: indent further to match AIM for both side
- * panel/full tab. Center it after a certain breakpoint,
- * utilizing 1140px of fixed space. See contextual tasks
+/* Imitate column grid: indent further to match AIM. Center it after a certain
+ * breakpoint, utilizing 1140px of fixed space. See contextual tasks
  * composebox.css min-width: 1420px for full explanation.
  */
 @media (min-width: 1420px) {
-  :host(:not([is-shown-in-tab_])[is-zero-state_][is-ai-page_]:not([in-nlm_])) #flexCenterContainer {
+  :host([is-zero-state_][is-ai-page_]:not([in-nlm_])) #flexCenterContainer {
     --wrapper-indent_: max(285px, calc(50% - 570px));
     inset-inline-start: var(--wrapper-indent_);
     width: calc(100% - var(--wrapper-indent_));
@@ -571,7 +535,7 @@ error-page {
  */
 
 @media (min-width: 789px) {
-  :host(:not([is-zero-state_]):not([is-shown-in-tab_])[is-ai-page_]) {
+  :host(:not([is-zero-state_])[is-ai-page_]) {
     /* 96px gutter + 5px for text indentation in thread. */
     --composebox-start-indent: 101px;
     /* Refresh the width variable since we define --composebox-start-indent in
@@ -582,21 +546,9 @@ error-page {
   }
 }
 
-@media (min-width: 480px) {
-  :host(:not([is-zero-state_])[is-shown-in-tab_][is-ai-page_]) {
-    /* Google.com uses 96px for indent column, and 5px left padding.
-     * Aligns the input text of the composebox with the AIM thread.
-     */
-    --composebox-start-indent: 101px;
-    --composebox-width: calc(100% - var(--composebox-start-indent) - 20px);
-  }
-}
-
-/* W/more space, indent further to match AIM for both side panel and full tab.*/
+/* With more space, indent further to match AIM. */
 @media (min-width: 1420px) {
-  /* Need both selectors to have higher specificity. */
-  :host(:not([is-zero-state_])[is-shown-in-tab_][is-ai-page_]),
-  :host(:not([is-zero-state_]):not([is-shown-in-tab_])[is-ai-page_]) {
+  :host(:not([is-zero-state_])[is-ai-page_]) {
     /* At this width, indent column should be 280px + 5px left padding.
      * Google.com AIM has 20 other 36px columns as "inset end space",
      * with 20px gaps, which = 720px of cols, 21 * 20px = 420px of gaps.
@@ -624,13 +576,8 @@ error-page {
 @media (max-height: 800px) {
   :host([is-zero-state_]:not([enable-native-zero-state-suggestions_]))
       #flexCenterContainer {
-    padding-top: 30px;
-    height: 30%;
-  }
-
-  :host([is-zero-state_]:not([enable-native-zero-state-suggestions_]):not([is-shown-in-tab_]))
-      #flexCenterContainer {
     padding-top: 50px;
+    height: 30%;
   }
 }
 
@@ -679,25 +626,12 @@ error-page {
   color: var(--color-zero-state-greeting);
   display: block;
   font-family: var(--google-sans-font);
-  font-size: 32px;
-  font-weight: 500;
-  line-height: 100%;
-  margin: 0;
-  position: relative;
-  z-index: 2;
-}
-
-@media (max-width: 520px) {
-   .thread-header {
-     font-size: 5vw;
-   }
-}
-
-:host(:not([is-shown-in-tab_])) .thread-header {
   font-size: 28px;
   font-weight: 500;
   line-height: 36px;
   margin: 0 8px 0 0;
+  position: relative;
+  z-index: 2;
 }
 
 #composeboxHeaderWrapper {
@@ -713,7 +647,10 @@ error-page {
 
 :host([is-zero-state_]) #composeboxHeaderWrapper {
   display: flex;
+  inset-inline-start: 8px;
+  justify-content: flex-start;
   opacity: 0;
+  width: calc(100% - 8px);  /* 20px space on right. */
 }
 
 @keyframes zero-state-header-text {
@@ -724,24 +661,6 @@ error-page {
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-:host([is-zero-state_]:not([is-shown-in-tab_])) #composeboxHeaderWrapper {
-  justify-content: flex-start;
-  inset-inline-start: 8px;
-  /* inset-inline-end: 20px; */
-  width: calc(100% - 8px);  /* 20px space on right. */
-}
-
-:host([is-zero-state_][is-shown-in-tab_]) #composeboxHeaderWrapper {
-  white-space: nowrap;
-}
-
-@media (max-width: 480px) {
-  :host([is-zero-state_][is-shown-in-tab_]) #flexCenterContainer {
-    inset-inline-start: 0;
-    width: 100%;
   }
 }
 
@@ -852,14 +771,6 @@ error-page {
   100% {
     background-position: 50% 100%;
   }
-}
-
-:host([is-initial-frame-load_][is-shown-in-tab_]:not([is-dom-content-loaded_])) #composebox,
-:host([is-initial-frame-load_][is-shown-in-tab_]:not([is-dom-content-loaded_])) #composeboxHeaderWrapper,
-:host([is-zero-state_][is-shown-in-tab_]:not([is-dom-content-loaded_])) #composebox,
-:host([is-zero-state_][is-shown-in-tab_]:not([is-dom-content-loaded_])) #composeboxHeaderWrapper {
-  visibility: hidden;
-  pointer-events: none;
 }
 
 :host(.play-zero-state) .name-shimmer {

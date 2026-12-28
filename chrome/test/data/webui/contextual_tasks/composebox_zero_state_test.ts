@@ -155,12 +155,6 @@ function installComposeboxZeroStateTestHooks() {
     await contextualTasksApp.updateComplete;
     await microtasksFinished();
 
-    window.dispatchEvent(new MessageEvent('message', {
-      data: 'domContentLoaded',
-    }));
-    await contextualTasksApp.updateComplete;
-    await microtasksFinished();
-
     disableAnimationsRecursively(contextualTasksApp);
 
     composebox = contextualTasksApp.$.composebox.$.composebox;
@@ -195,10 +189,7 @@ suite('ContextualTasksComposeboxZeroStateTest SuggestionsAndAnimations', () => {
   test(
       'suggestions show correctly in side panel zero state based on loading',
       async () => {
-        testHandler.setIsShownInTab(false);
-
         callbackRouterRemote.onZeroStateChange(true);
-        callbackRouterRemote.onSidePanelStateChanged();
 
         await callbackRouterRemote.$.flushForTesting();
         await microtasksFinished();
@@ -264,10 +255,7 @@ suite('ContextualTasksComposeboxZeroStateTest SuggestionsAndAnimations', () => {
       });
 
   test('no suggestions in zero state when inNlm is true', async () => {
-    testHandler.setIsShownInTab(false);
-
     callbackRouterRemote.onZeroStateChange(true);
-    callbackRouterRemote.onSidePanelStateChanged();
 
     await callbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -373,14 +361,8 @@ suite('ContextualTasksComposeboxZeroStateTest SuggestionsAndAnimations', () => {
         await contextualTasksApp.updateComplete;
         await microtasksFinished();
 
-        // 1. Finish initial load.
-        window.dispatchEvent(new MessageEvent('message', {
-          data: 'domContentLoaded',
-        }));
-        await contextualTasksApp.updateComplete;
-        await microtasksFinished();
-
-        // Now, isInitialFrameLoad_ is false, so it's a subsequent navigation.
+        // Mark initial frame load complete so the navigation runs as a
+        // subsequent navigation.
         contextualTasksApp.setIsInitialFrameLoadForTesting(false);
 
         // Spy on playZeroStateAnimations_
@@ -389,7 +371,7 @@ suite('ContextualTasksComposeboxZeroStateTest SuggestionsAndAnimations', () => {
           playCount++;
         });
 
-        // 2. Simulate subsequent top level navigation to zero-state AI page.
+        // Simulate subsequent top level navigation to zero-state AI page.
         const mockEvent = {
           url: 'https://google.com/?gsc=2',
           isTopLevel: true,
@@ -401,30 +383,13 @@ suite('ContextualTasksComposeboxZeroStateTest SuggestionsAndAnimations', () => {
 
         // Trigger top-level navigation (which is async and
         // awaits isAiPage/isZeroState).
-        const navPromise =
-            contextualTasksApp.onThreadFrameTopLevelNavigationForTesting(
-                mockEvent);
-
-        // Before the navigation async IPCs resolve, check:
-        // isDomContentLoaded_ should be reset to false.
-        assertFalse(contextualTasksApp.getIsDomContentLoadedForTesting());
-
-        // Wait for the navigation handler to complete.
-        await navPromise;
+        await contextualTasksApp.onThreadFrameTopLevelNavigationForTesting(
+            mockEvent);
+        await contextualTasksApp.updateComplete;
         await microtasksFinished();
 
         // In the side panel, zero-state animations trigger immediately when the
         // navigation resolves.
-        assertEquals(1, playCount);
-
-        // 3. Send domContentLoaded when the frame finishes loading and verify
-        // the animation is not replayed.
-        window.dispatchEvent(new MessageEvent('message', {
-          data: 'domContentLoaded',
-        }));
-        await contextualTasksApp.updateComplete;
-        await microtasksFinished();
-
         assertEquals(1, playCount);
       });
 });
@@ -446,19 +411,10 @@ suite('ContextualTasksComposeboxZeroStateTest DropdownTooltipAndFocus', () => {
     await contextualTasksApp.updateComplete;
     await microtasksFinished();
 
-    window.dispatchEvent(new MessageEvent('message', {
-      data: 'domContentLoaded',
-    }));
-    await contextualTasksApp.updateComplete;
-    await microtasksFinished();
-
     disableAnimationsRecursively(contextualTasksApp);
     composebox = contextualTasksApp.$.composebox.$.composebox;
 
-    testHandler.setIsShownInTab(false);
-
     callbackRouterRemote.onZeroStateChange(true);
-    callbackRouterRemote.onSidePanelStateChanged();
 
     await callbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -541,12 +497,6 @@ suite('ContextualTasksComposeboxZeroStateTest DropdownTooltipAndFocus', () => {
     await contextualTasksApp.updateComplete;
     await microtasksFinished();
 
-    window.dispatchEvent(new MessageEvent('message', {
-      data: 'domContentLoaded',
-    }));
-    await contextualTasksApp.updateComplete;
-    await microtasksFinished();
-
     mockTimer.install();
 
     const composeboxElement = contextualTasksApp.$.composebox;
@@ -614,10 +564,7 @@ suite('ContextualTasksComposeboxZeroStateTest AimLayoutAndUploads', () => {
   test(
       'side panel handles AIM queries to show side panel zero state correctly',
       async () => {
-        testHandler.setIsShownInTab(false);
-
         callbackRouterRemote.onZeroStateChange(false);
-        callbackRouterRemote.onSidePanelStateChanged();
 
         await callbackRouterRemote.$.flushForTesting();
         await contextualTasksApp.updateComplete;
@@ -940,9 +887,7 @@ suite('ContextualTasksComposeboxZeroStateTest KeyboardAndLoading', () => {
 
   test('Arrow in zero state is ignored in side panel', async () => {
     callbackRouterRemote.onZeroStateChange(true);
-    testHandler.setIsShownInTab(false);  // side panel
 
-    callbackRouterRemote.onSidePanelStateChanged();
     await callbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
 
@@ -988,9 +933,7 @@ suite('ContextualTasksComposeboxZeroStateTest KeyboardAndLoading', () => {
           'Learn more about <a href="https://google.com/">activity</a>',
     });
 
-    testHandler.setIsShownInTab(false);
     callbackRouterRemote.onZeroStateChange(true);
-    callbackRouterRemote.onSidePanelStateChanged();
 
     await callbackRouterRemote.$.flushForTesting();
     await microtasksFinished();

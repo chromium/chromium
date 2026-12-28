@@ -63,7 +63,6 @@ export interface ContextualTasksInnerComposeboxInterface {
   input: string;
   inputPlaceholderOverride: string;
   isFollowupQuery: boolean;
-  isSidePanel: boolean;
   isZeroState: boolean;
   lensButtonDisabled: boolean;
   lensButtonTriggersOverlay: boolean;
@@ -128,7 +127,6 @@ export class
       glifAnimationState: {type: String},
       inputPlaceholderOverride: {type: String},
       isFollowupQuery: {type: Boolean},
-      isSidePanel: {type: Boolean},
       isZeroState: {type: Boolean},
       lensButtonDisabled: {
         reflect: true,
@@ -152,7 +150,6 @@ export class
       GlifAnimationState.INELIGIBLE;
   accessor inputPlaceholderOverride: string = '';
   accessor isFollowupQuery: boolean = false;
-  accessor isSidePanel: boolean = false;
   accessor isZeroState: boolean = true;
   accessor lensButtonDisabled: boolean = false;
   accessor lensButtonTriggersOverlay: boolean = false;
@@ -444,8 +441,7 @@ export class
          invocationSource === 'AppMenuAskGoogle');
     const isOmniboxAskG = this.webuiOmniboxAskGAboutThisPageEnabled_ &&
         invocationSource === 'OmniboxPageAction';
-    const askGAndPageAction =
-        (isOmniboxAskG || isUpdatedEntryPoint) && this.isSidePanel;
+    const askGAndPageAction = isOmniboxAskG || isUpdatedEntryPoint;
 
     // We should delete the automatic active tab if it is different from the
     // current tab when webuiOmniboxAskGAboutThisPageEnabled_ is true. Make sure

@@ -508,9 +508,6 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
         // state).
         contextualTasksApp.setIsInitialFrameLoadForTesting(false);
         contextualTasksApp.setIsZeroStateForTesting(false);
-        window.dispatchEvent(new MessageEvent('message', {
-          data: 'domContentLoaded',
-        }));
         await contextualTasksApp.updateComplete;
 
         const composebox = contextualTasksApp.$.composebox;
@@ -539,17 +536,9 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
         // Wait for navigation to finish.
         await navFinished;
         await contextualTasksApp.updateComplete;
-
-        // After check resolves (still results):
-        assertEquals('visible', window.getComputedStyle(composebox).visibility);
-
-        // Simulate DOM load.
-        window.dispatchEvent(new MessageEvent('message', {
-          data: 'domContentLoaded',
-        }));
-        await contextualTasksApp.updateComplete;
         await microtasksFinished();
 
+        // After check resolves (still results):
         assertEquals('visible', window.getComputedStyle(composebox).visibility);
       });
 });
@@ -908,8 +897,7 @@ suite('ContextualTasksComposeboxTest CanvasAndAutoSuggestedTabs', () => {
     const composeboxElement = contextualTasksApp.$.composebox;
     const innerComposebox = composeboxElement.$.composebox;
 
-    // Force side panel mode and display
-    composeboxElement.isSidePanel = true;
+    // Force display.
     innerComposebox.style.display = 'block';
     await composeboxElement.updateComplete;
     await innerComposebox.updateComplete;
@@ -1207,10 +1195,6 @@ suite('ContextualTasksComposeboxTest', () => {
       recentTab: false,
       lastActive: {internalValue: BigInt(1)},
     };
-
-    setup(() => {
-      composebox.isSidePanel = true;
-    });
 
     test('DelayedUploadByDefault', async () => {
       loadTimeData.overrideValues({

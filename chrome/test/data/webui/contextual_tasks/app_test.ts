@@ -561,10 +561,7 @@ suite('ContextualTasksAppToolbarTest', function() {
     initialThreadUrl.searchParams.set('aep', 'some-aep');
 
     const {appElement, handler} = await createContextualTasksAppElement(
-        /*url=*/ initialThreadUrl.href,
-        /*setupHandler=*/ (h) => {
-          h.setIsShownInTab(false);
-        });
+        /*url=*/ initialThreadUrl.href);
     appElement.removeThreadFrameListenersForTesting();
 
     assertEquals(initialThreadUrl.href, appElement.getThreadUrlForTesting());
@@ -595,7 +592,6 @@ suite('ContextualTasksAppToolbarTest', function() {
             /*url=*/ `${fixtureUrl}?source=pending-source&aep=pending-aep`,
             /*setupHandler=*/
             (h) => {
-              h.setIsShownInTab(false);
               h.setIsPendingErrorPage({value: taskId}, true);
             },
             /*waitForInitialLoadStart=*/ false);
@@ -623,10 +619,7 @@ suite('ContextualTasksAppToolbarTest', function() {
       'new thread click keeps thread when browser moves tab to new thread',
       async () => {
         const {appElement, handler} = await createContextualTasksAppElement(
-            /*url=*/ fixtureUrl,
-            /*setupHandler=*/ (h) => {
-              h.setIsShownInTab(false);
-            });
+            /*url=*/ fixtureUrl);
         const threadUrl = appElement.getThreadUrlForTesting();
         handler.setMovedToNewThread(true);
         handler.setThreadUrl(`${fixtureUrl}?new_thread=1`);
@@ -1434,7 +1427,6 @@ suite('ContextualTasksAppZeroStateTest', function() {
     const {appElement} = await createContextualTasksAppElement(
         /*url=*/ fixtureUrl,
         (h) => {
-          h.isShownInTab = () => Promise.resolve({isInTab: false});
           h.setIsZeroState(true);
         },
         /*waitForInitialLoadStart=*/ false);
@@ -1452,9 +1444,7 @@ suite('ContextualTasksAppZeroStateTest', function() {
         const {appElement, callbackRouterRemote} =
             await createContextualTasksAppElement(
                 /*url=*/ fixtureUrl,
-                (h) => {
-                  h.isShownInTab = () => Promise.resolve({isInTab: false});
-                },
+                /*setupHandler=*/ undefined,
                 /*waitForInitialLoadStart=*/ false);
         appElement.removeThreadFrameListenersForTesting();
 
@@ -1478,7 +1468,6 @@ suite('ContextualTasksAppZeroStateTest', function() {
     const {appElement} = await createContextualTasksAppElement(
         /*url=*/ fixtureUrl,
         (h) => {
-          h.isShownInTab = () => Promise.resolve({isInTab: false});
           h.isAiPage = () => Promise.resolve({isAiPage: true});
           h.isZeroState = () => isZeroStatePromise;
         },
@@ -1510,7 +1499,6 @@ suite('ContextualTasksAppZeroStateTest', function() {
     const {appElement} = await createContextualTasksAppElement(
         /*url=*/ fixtureUrl,
         (h) => {
-          h.isShownInTab = () => Promise.resolve({isInTab: false});
           // Never resolves, so only the load time value is used.
           h.isZeroState = () => new Promise(() => {});
         },
@@ -1527,7 +1515,6 @@ suite('ContextualTasksAppZeroStateTest', function() {
   test('side panel navigation to zero state plays animations', async () => {
     const {appElement, handler} = await createContextualTasksAppElement(
         /*url=*/ fixtureUrl, (h) => {
-          h.isShownInTab = () => Promise.resolve({isInTab: false});
           h.isZeroState = () => Promise.resolve({isZeroState: false});
           h.isAiPage = () => Promise.resolve({isAiPage: true});
         });
@@ -1600,15 +1587,12 @@ suite('ContextualTasksAppTooltipTest', function() {
       });
     });
 
-    async function createTooltipTestApp(
-        entryPoint: string, isShownInTab: boolean) {
+    async function createTooltipTestApp(entryPoint: string) {
       loadTimeData.overrideValues({entryPoint});
 
       const {appElement} = await createContextualTasksAppElement(
           /*url=*/ fixtureUrl,
-          (handler) => {
-            handler.setIsShownInTab(isShownInTab);
-          },
+          /*setupHandler=*/ undefined,
           /*waitForInitialLoadStart=*/ false);
       appElement.removeThreadFrameListenersForTesting();
 
@@ -1627,8 +1611,7 @@ suite('ContextualTasksAppTooltipTest', function() {
     }
 
     test('AskG shows when eligible', async () => {
-      const appElement = await createTooltipTestApp(
-          /*entryPoint=*/ 'omnibox_action', /*isShownInTab=*/ false);
+      const appElement = await createTooltipTestApp('omnibox_action');
 
       appElement.updateTooltipVisibilityForTesting();
       await microtasksFinished();
@@ -1648,8 +1631,7 @@ suite('ContextualTasksAppTooltipTest', function() {
     });
 
     test('AskG shows when eligible for omnibox popup button', async () => {
-      const appElement = await createTooltipTestApp(
-          /*entryPoint=*/ 'omnibox_popup_button', /*isShownInTab=*/ false);
+      const appElement = await createTooltipTestApp('omnibox_popup_button');
 
       appElement.updateTooltipVisibilityForTesting();
       await microtasksFinished();
@@ -1672,8 +1654,7 @@ suite('ContextualTasksAppTooltipTest', function() {
       loadTimeData.overrideValues({
         webUIOmniboxAskGAboutThisPageEnabled: false,
       });
-      const appElement = await createTooltipTestApp(
-          /*entryPoint=*/ 'omnibox_action', /*isShownInTab=*/ false);
+      const appElement = await createTooltipTestApp('omnibox_action');
 
       appElement.updateTooltipVisibilityForTesting();
       await microtasksFinished();
@@ -1686,8 +1667,7 @@ suite('ContextualTasksAppTooltipTest', function() {
     });
 
     test('AskG does not show when ineligible entry point', async () => {
-      const appElement = await createTooltipTestApp(
-          /*entryPoint=*/ 'toolbar', /*isShownInTab=*/ false);
+      const appElement = await createTooltipTestApp('toolbar');
 
       appElement.updateTooltipVisibilityForTesting();
       await microtasksFinished();
@@ -1700,8 +1680,7 @@ suite('ContextualTasksAppTooltipTest', function() {
     });
 
     test('Onboarding is not suppressed when AskG is not eligible', async () => {
-      const appElement = await createTooltipTestApp(
-          /*entryPoint=*/ 'toolbar', /*isShownInTab=*/ false);
+      const appElement = await createTooltipTestApp('toolbar');
 
       appElement.updateTooltipVisibilityForTesting();
       await microtasksFinished();

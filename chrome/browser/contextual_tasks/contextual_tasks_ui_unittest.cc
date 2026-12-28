@@ -2291,27 +2291,6 @@ TEST_F(ContextualTasksUiTest,
   run_loop.Run();
 }
 
-TEST_F(ContextualTasksUiTest, OnSidePanelStateChanged_DispatchesToLegacyPage) {
-  content::TestWebUI web_ui;
-  web_ui.set_web_contents(embedded_web_contents_.get());
-  ContextualTasksUI controller(&web_ui);
-
-  testing::NiceMock<MockContextualTasksPage> legacy_page;
-  mojo::PendingRemote<contextual_tasks::mojom::PageHandler>
-      legacy_handler_remote;
-  auto legacy_handler_receiver =
-      legacy_handler_remote.InitWithNewPipeAndPassReceiver();
-  controller.CreatePageHandler(legacy_page.BindAndGetRemote(),
-                               std::move(legacy_handler_receiver));
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(legacy_page, OnSidePanelStateChanged()).WillOnce([&run_loop]() {
-    run_loop.Quit();
-  });
-  controller.OnSidePanelStateChanged();
-  run_loop.Run();
-}
-
 TEST_F(ContextualTasksUiTest,
        FrameNavObserver_DidFinishNavigation_SearchToZeroState_ResetsTaskId) {
   MockTaskInfoDelegate delegate;

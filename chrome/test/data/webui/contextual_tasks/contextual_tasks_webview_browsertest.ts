@@ -60,8 +60,7 @@ suite('ContextualTasksWebviewTest UrlParams', () => {
   });
 
   test('webview adds gsc param when in side panel', async () => {
-    const {handler} = setupTestHandler(fixtureUrl);
-    handler.setIsShownInTab(false);
+    setupTestHandler(fixtureUrl);
 
     const appElement = document.createElement('contextual-tasks-app');
     document.body.appendChild(appElement);

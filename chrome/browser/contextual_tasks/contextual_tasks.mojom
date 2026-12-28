@@ -93,11 +93,6 @@ interface PageHandler {
   // Set the title of the active thread.
   SetThreadTitle(string title);
 
-
-  // Returns whether the WebUI is being shown in a tab. If false, the UI is
-  // shown in the side panel.
-  IsShownInTab() => (bool is_in_tab);
-
   // Note: The following help UI methods are intentionally parameterless to
   // prevent compromised renderers from injecting arbitrary URLs or dispositions
   // (crbug.com/523750306). Target URLs and dispositions are resolved entirely
@@ -117,8 +112,7 @@ interface PageHandler {
 
   // Returns the common search params that should be added to every request
   // from the webview. Empty params will be removed from the URL.
-  GetCommonSearchParams(bool is_dark_mode, bool is_side_panel)
-      => (map<string, string> params);
+  GetCommonSearchParams(bool is_dark_mode) => (map<string, string> params);
 
   // Increments the counter for how many times the onboarding tooltip is
   // dismissed.
@@ -159,10 +153,6 @@ interface Page {
   // navigation entry.
   SetTaskDetails(mojo_base.mojom.Uuid uuid, url.mojom.Url url,
                  bool replace_navigation_entry);
-
-  // A notification that WebUI has moved into or out of the side panel. The UI
-  // code should query the `IsShownInTab` method to get the current state.
-  OnSidePanelStateChanged();
 
   // Called by the browser process (C++) when the side panel is opened to focus
   // the composebox input in the WebUI page.

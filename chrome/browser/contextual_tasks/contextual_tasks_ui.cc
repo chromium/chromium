@@ -1492,7 +1492,6 @@ void ContextualTasksUI::AddInitialTaskStateToDataSource(
   source->AddBoolean("isZeroStateKnownOnInit",
                      !ui_service_ || task_creation_url ||
                          ui_service_->IsTaskWaitingForUrl(task_id));
-  source->AddBoolean("isShownInTab", IsShownInTab());
   source->AddBoolean("isSignedIn",
                      ui_service_ && ui_service_->IsSignedInToBrowserAndWeb());
 
@@ -1509,10 +1508,6 @@ void ContextualTasksUI::FocusComposebox() {
 }
 
 void ContextualTasksUI::OnSidePanelStateChanged() {
-  if (page_) {
-    page_->OnSidePanelStateChanged();
-  }
-
   lens::ClientToAimMessage message;
   auto* display_mode_msg = message.mutable_set_cobrowsing_display_mode();
   if (IsShownInTab()) {

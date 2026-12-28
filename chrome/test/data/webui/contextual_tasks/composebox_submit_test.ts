@@ -127,10 +127,6 @@ suite('ContextualTasksComposeboxSubmitTest BasicModeAndUploads', () => {
   installComposeboxSubmitTestHooks();
 
   test('LensButtonTriggersOverlay', async () => {
-    testHandler.setIsShownInTab(false);
-
-    callbackRouterRemote.onSidePanelStateChanged();
-    await callbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
 
     assertTrue(composebox.lensButtonTriggersOverlay);
@@ -1909,10 +1905,6 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
         loadTimeData.getBoolean('webUIOmniboxAskGAboutThisPageEnabled');
     loadTimeData.overrideValues({webUIOmniboxAskGAboutThisPageEnabled: true});
     try {
-      wrapper.isSidePanel = true;
-      await flushAndSettle();
-      assertTrue(innerComposebox.isSidePanel);
-
       mockSearchboxPageHandler.resetResolver(ADD_TAB_CONTEXT_FN);
       mockSearchboxPageHandler.setResultFor(
           ADD_TAB_CONTEXT_FN, Promise.resolve(FAKE_TOKEN_STRING));

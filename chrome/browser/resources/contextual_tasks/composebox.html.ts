@@ -7,18 +7,8 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
 import type {ContextualTasksComposeboxElement} from './composebox.js';
 
 export function getHtml(this: ContextualTasksComposeboxElement) {
-  /* 'suggestions' ternary is to change DOM order:
-   * Side panel has suggestions appear between header and composebox.
-   * Full tab has suggestions appear below the composebox (which is
-   * below the header).
-   */
-
-  /*
-   * TODO(crbug.com/486996060): make suggestions component
-   * to dedupe logic
-   */
   return html`<!--_html_template_start_-->
-${this.isSidePanel && this.enableNativeZeroStateSuggestions ? html`
+${this.enableNativeZeroStateSuggestions ? html`
   <cr-composebox-dropdown id="contextualTasksSuggestionsContainer"
       role="listbox" .result="${this.zeroStateSuggestions_}"
       .maxSuggestions="${5}" .overrideClampLineNum="${3}"
@@ -42,8 +32,8 @@ ${this.isSidePanel && this.enableNativeZeroStateSuggestions ? html`
         --composebox-height: ${this.composeboxHeight_}px;
         --composebox-dropdown-height: ${this.composeboxDropdownHeight_}px;">
   <contextual-tasks-inner-composebox id="composebox"
-      .inputState="${this.inputState_}" .isSidePanel="${this.isSidePanel}"
-      .autofocus="${false}" carousel-on-top_ entrypoint-name="ContextualTasks"
+      .inputState="${this.inputState_}" .autofocus="${false}" carousel-on-top_
+      entrypoint-name="ContextualTasks"
       searchbox-layout-mode="TallBottomContext"
       .lensButtonDisabled="${this.lensButtonDisabled_}"
       .showLensButton="${this.shouldShowLensButton_()}"
@@ -71,25 +61,5 @@ ${this.isSidePanel && this.enableNativeZeroStateSuggestions ? html`
       @show-suggestion-activity-link="${this.onShowSuggestionActivityLink_}">
   </contextual-tasks-inner-composebox>
 </div>
-${!this.isSidePanel && this.enableNativeZeroStateSuggestions ? html`
-  <cr-composebox-dropdown id="contextualTasksSuggestionsContainer"
-      role="listbox" .result="${this.zeroStateSuggestions_}"
-      .maxSuggestions="${5}" .overrideClampLineNum="${3}"
-      .selectedMatchIndex="${this.selectedMatchIndex_}"
-      ?hidden="${!this.shouldShowSuggestions_()}"
-      @match-focusin="${this.onMatchFocusin_}"
-      @keydown="${this.onDropdownKeydown_}">
-  </cr-composebox-dropdown>
-  ${this.showSuggestionsActivityLink_ && this.shouldShowSuggestions_() ?
-      html`
-    <div id="suggestionActivity">
-      <localized-link
-          .localizedString="${this.i18nAdvanced('suggestionActivityLink')}"
-          @link-clicked="${this.onSuggestionActivityLinkClicked_}">
-      </localized-link>
-    </div>
-  ` : ''}
-` : ''}
-
 <!--_html_template_end_-->`;
 }

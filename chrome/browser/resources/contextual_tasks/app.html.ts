@@ -13,17 +13,15 @@ export function getHtml(this: ContextualTasksAppElement) {
 <if expr="not is_android">
 <link rel="stylesheet" href="layout_constants.css">
 </if>
-${!this.isShownInTab_ ? html`
-  <div id="toolbarOverlay">
-    <top-toolbar id="toolbar" .title="${this.threadTitle_}"
-        .darkMode="${this.darkMode_}" .isAiPage="${this.isAiPage_}"
-        .isAimEligible="${this.isAimEligible_}"
-        .isUserSignedIn="${this.isUserSignedIn_}"
-        .onboardingTooltipShowing="${this.onboardingTooltipShowing_}"
-        @new-thread-click="${this.onNewThreadClick_}">
-    </top-toolbar>
-  </div>
-` : ''}
+<div id="toolbarOverlay">
+  <top-toolbar id="toolbar" .title="${this.threadTitle_}"
+      .darkMode="${this.darkMode_}" .isAiPage="${this.isAiPage_}"
+      .isAimEligible="${this.isAimEligible_}"
+      .isUserSignedIn="${this.isUserSignedIn_}"
+      .onboardingTooltipShowing="${this.onboardingTooltipShowing_}"
+      @new-thread-click="${this.onNewThreadClick_}">
+  </top-toolbar>
+</div>
 <webview id="threadFrame" allowtransparency="on"
     partition="persist:contextual-tasks" style="${this.getThreadFrameStyles()}">
 </webview>
@@ -84,7 +82,6 @@ ${this.isErrorDialogVisible_ ? html`
       style="${this.getComposeboxBoundsStyles()}"
       ?hidden="${this.isComposeboxHidden_()}"
       .isZeroState="${!!this.isZeroState_}"
-      .isSidePanel="${!this.isShownInTab_}"
       .isLensOverlayShowing="${this.isLensOverlayShowing_}"
       .isOverlayOpenForAimVisualSearch="${
           this.isOverlayOpenForAimVisualSearch_}"
