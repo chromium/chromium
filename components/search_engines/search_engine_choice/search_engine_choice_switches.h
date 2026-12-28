@@ -33,6 +33,13 @@ BASE_DECLARE_FEATURE(kSearchSettingsWithMoreEngines);
 COMPONENT_EXPORT(SEARCH_ENGINE_CHOICE_SWITCHES)
 BASE_DECLARE_FEATURE(kRememberChoiceCompletionsInOtherRegions);
 
+#if !BUILDFLAG(IS_ANDROID)
+// Enables post-choice default search engine reminder notices for eligible
+// regional programs. Requires `kRememberChoiceCompletionsInOtherRegions`.
+COMPONENT_EXPORT(SEARCH_ENGINE_CHOICE_SWITCHES)
+BASE_DECLARE_FEATURE(kSearchEngineChoicePostChoiceReminders);
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 }  // namespace switches
 
 #endif  // COMPONENTS_SEARCH_ENGINES_SEARCH_ENGINE_CHOICE_SEARCH_ENGINE_CHOICE_SWITCHES_H_
