@@ -175,7 +175,7 @@ export class
   private pendingAutomaticActiveTabUrl_: string = '';
   private pendingAutomaticActiveTabTitle_: string = '';
 
-  private get webUIOmniboxAskGAboutThisPageEnabled_(): boolean {
+  private get webuiOmniboxAskGAboutThisPageEnabled_(): boolean {
     return loadTimeData.valueExists('webUIOmniboxAskGAboutThisPageEnabled') &&
         loadTimeData.getBoolean('webUIOmniboxAskGAboutThisPageEnabled');
   }
@@ -442,13 +442,13 @@ export class
         this.contextualTasksUpdatedEntryPointsEnabled_ &&
         (invocationSource === 'ContentAreaContextMenuPageAskGoogle' ||
          invocationSource === 'AppMenuAskGoogle');
-    const isOmniboxAskG = this.webUIOmniboxAskGAboutThisPageEnabled_ &&
+    const isOmniboxAskG = this.webuiOmniboxAskGAboutThisPageEnabled_ &&
         invocationSource === 'OmniboxPageAction';
     const askGAndPageAction =
         (isOmniboxAskG || isUpdatedEntryPoint) && this.isSidePanel;
 
     // We should delete the automatic active tab if it is different from the
-    // current tab when webUIOmniboxAskGAboutThisPageEnabled_ is true. Make sure
+    // current tab when webuiOmniboxAskGAboutThisPageEnabled_ is true. Make sure
     // to keep the existing tab if we are returning from another tab.
     const hasTabMismatch = !!this.automaticActiveTab_ && !!tab &&
         this.automaticActiveTab_.url !== tab.url;

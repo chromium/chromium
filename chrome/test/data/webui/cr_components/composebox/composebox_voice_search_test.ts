@@ -150,7 +150,7 @@ suite('ComposeboxVoiceSearch', () => {
     return voiceSearchElement;
   }
 
-  async function openVoiceSearchUI() {
+  async function openVoiceSearchUi() {
     const hidePromise =
         getTransitionEndPromise(composeboxElement.$.composebox, 'opacity');
     getVoiceSearchButton(composeboxElement)!.click();
@@ -163,12 +163,12 @@ suite('ComposeboxVoiceSearch', () => {
   }
 
   test('verifies idle timeout is 3000ms', async () => {
-    await openVoiceSearchUI();
+    await openVoiceSearchUi();
     windowProxy.resetResolver('setTimeout');
 
     // Trigger an audio event to force the timer to reset.
     // This will generate a fresh setTimeout call outside of the
-    // openVoiceSearchUI() function.
+    // openVoiceSearchUi() function.
     mockSpeechRecognition.onaudiostart!(new Event('audiostart'));
 
     const [, timeoutMs] = await windowProxy.whenCalled('setTimeout');
@@ -178,7 +178,7 @@ suite('ComposeboxVoiceSearch', () => {
   });
 
   test('ABORTED error bypasses timer management', async () => {
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
     const mockVoiceSearch =
         voiceSearchElement as unknown as MockComposeboxVoiceSearch;
     windowProxy.reset();
@@ -193,7 +193,7 @@ suite('ComposeboxVoiceSearch', () => {
   });
 
   test('clears active timers when user manually closes the UI', async () => {
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
     windowProxy.reset();  // Clear trackers from the start() phase
 
     // Simulate user explicitly closing the interface
@@ -215,7 +215,7 @@ suite('ComposeboxVoiceSearch', () => {
   });
 
   test('idle timer resets dynamically during continuous speech', async () => {
-    await openVoiceSearchUI();
+    await openVoiceSearchUi();
 
     windowProxy.resetResolver('setTimeout');
     windowProxy.reset();
@@ -250,7 +250,7 @@ suite('ComposeboxVoiceSearch', () => {
     });
     await createComposeboxElement();
 
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
 
     mockSpeechRecognition.onerror!
         ({error: 'network'} as SpeechRecognitionErrorEvent);
@@ -275,7 +275,7 @@ suite('ComposeboxVoiceSearch', () => {
         });
         await createComposeboxElement();
 
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         let closeButton =
             voiceSearchElement.shadowRoot.querySelector('#closeButton');
         assertTrue(!!closeButton, 'close button should be shown');
@@ -301,7 +301,7 @@ suite('ComposeboxVoiceSearch', () => {
         });
         await createComposeboxElement();
 
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         const closeButton =
             voiceSearchElement.shadowRoot.querySelector('#closeButton');
         assertFalse(!!closeButton, 'close button should be hidden');
@@ -313,7 +313,7 @@ suite('ComposeboxVoiceSearch', () => {
     });
     await createComposeboxElement();
 
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
 
     mockSpeechRecognition.onerror!
         ({error: 'network'} as SpeechRecognitionErrorEvent);
@@ -337,7 +337,7 @@ suite('ComposeboxVoiceSearch', () => {
         });
         await createComposeboxElement();
 
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         voiceSearchElement.audioWaveEnabled = true;
         await voiceSearchElement.updateComplete;
 
@@ -371,7 +371,7 @@ suite('ComposeboxVoiceSearch', () => {
   test(
       'NO_MATCH error auto-closes immediately when hasErrorTimer is false',
       async () => {
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         windowProxy.resetResolver('setTimeout');
         const mockVoiceSearch =
             voiceSearchElement as unknown as MockComposeboxVoiceSearch;
@@ -400,7 +400,7 @@ suite('ComposeboxVoiceSearch', () => {
   test(
       'Other errors keep UI open permanently when hasErrorTimer is false',
       async () => {
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         const mockVoiceSearch =
             voiceSearchElement as unknown as MockComposeboxVoiceSearch;
         // Simulate Composebox behavior.
@@ -435,7 +435,7 @@ suite('ComposeboxVoiceSearch', () => {
       'idle timeout triggers NO_SPEECH and auto-closes instantly in Composebox',
       async () => {
         const voiceSearchElement =
-            (await openVoiceSearchUI()) as unknown as MockComposeboxVoiceSearch;
+            (await openVoiceSearchUi()) as unknown as MockComposeboxVoiceSearch;
         // Simulate Composebox behavior where timer is disabled.
         voiceSearchElement.hasErrorTimer = false;
 
@@ -478,7 +478,7 @@ suite('ComposeboxVoiceSearch', () => {
   test(
       'NO_MATCH error auto-closes after 24s when hasErrorTimer is true',
       async () => {
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         windowProxy.resetResolver('setTimeout');
         // Simulate NTP searchbox behavior.
         voiceSearchElement.hasErrorTimer = true;
@@ -512,7 +512,7 @@ suite('ComposeboxVoiceSearch', () => {
   test(
       'Other errors auto-close after 9s when hasErrorTimer is true',
       async () => {
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         windowProxy.resetResolver('setTimeout');
         // Simulate NTP searchbox behavior.
         voiceSearchElement.hasErrorTimer = true;
@@ -548,7 +548,7 @@ suite('ComposeboxVoiceSearch', () => {
       'NO_SPEECH error closes immediately even when hasErrorTimer is true',
       async () => {
         const voiceSearchElement =
-            (await openVoiceSearchUI()) as unknown as MockComposeboxVoiceSearch;
+            (await openVoiceSearchUi()) as unknown as MockComposeboxVoiceSearch;
         voiceSearchElement.hasErrorTimer = true;
 
         let cancelEventFired = false;
@@ -574,7 +574,7 @@ suite('ComposeboxVoiceSearch', () => {
   test(
       'initial idle timeout uses manualSubmitIdleTimeout when specified',
       async () => {
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         voiceSearchElement.manualSubmitIdleTimeout = 10000;
         voiceSearchElement.idleTimeout = 3000;
 
@@ -592,7 +592,7 @@ suite('ComposeboxVoiceSearch', () => {
       'idle timeout after speech in manual submit arm stops recording ' +
           'without submitting',
       async () => {
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         voiceSearchElement.manualSubmitIdleTimeout = 10000;
         voiceSearchElement.idleTimeout = 3000;
         voiceSearchElement.autosubmitEnabled = false;
@@ -638,7 +638,7 @@ suite('ComposeboxVoiceSearch', () => {
   test(
       'idle timeout after speech in auto-endpoint arm auto-submits query',
       async () => {
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         voiceSearchElement.manualSubmitIdleTimeout = 10000;
         voiceSearchElement.idleTimeout = 3000;
         voiceSearchElement.autosubmitEnabled = true;
@@ -681,7 +681,7 @@ suite('ComposeboxVoiceSearch', () => {
   test(
       'NO_MATCH error renders Try Again link and hides Details link',
       async () => {
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         voiceSearchElement.hasErrorTimer = true;
 
         // Verify initially both links are not visible.
@@ -754,7 +754,7 @@ suite('ComposeboxVoiceSearch', () => {
         });
         await createComposeboxElement();
 
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
 
         const stopButton =
             voiceSearchElement.shadowRoot.querySelector('#stopButton');
@@ -774,7 +774,7 @@ suite('ComposeboxVoiceSearch', () => {
     });
     await createComposeboxElement();
 
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
     const stopButton = voiceSearchElement.shadowRoot.querySelector<HTMLElement>(
         '#stopButton')!;
     assertTrue(!!stopButton);
@@ -793,7 +793,7 @@ suite('ComposeboxVoiceSearch', () => {
         });
         await createComposeboxElement();
 
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
 
 
         // Simulate speech recognition result (user is speaking).
@@ -838,7 +838,7 @@ suite('ComposeboxVoiceSearch', () => {
     });
     await createComposeboxElement();
 
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
     assertTrue(composeboxElement.inVoiceSearchMode);
     assertTrue(mockSpeechRecognition.voiceSearchInProgress);
 
@@ -883,7 +883,7 @@ suite('ComposeboxVoiceSearch', () => {
 
         await createComposeboxElement();
 
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
 
         assertTrue(mockSpeechRecognition.voiceSearchInProgress);
 
@@ -931,7 +931,7 @@ suite('ComposeboxVoiceSearch', () => {
     });
     await createComposeboxElement();
 
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
     assertTrue(mockSpeechRecognition.voiceSearchInProgress);
 
     await windowProxy.whenCalled('setTimeout');
@@ -971,7 +971,7 @@ suite('ComposeboxVoiceSearch', () => {
     });
     await createComposeboxElement();
 
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
     assertTrue(mockSpeechRecognition.voiceSearchInProgress);
 
     const speechRes = createResults(1);
@@ -1005,7 +1005,7 @@ suite('ComposeboxVoiceSearch', () => {
     });
     await createComposeboxElement();
 
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
     assertTrue(mockSpeechRecognition.voiceSearchInProgress);
 
     const errorEventPromise =
@@ -1039,7 +1039,7 @@ suite('ComposeboxVoiceSearch', () => {
         });
         await createComposeboxElement();
 
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         assertTrue(mockSpeechRecognition.voiceSearchInProgress);
 
         await windowProxy.whenCalled('setTimeout');
@@ -1078,7 +1078,7 @@ suite('ComposeboxVoiceSearch', () => {
     });
     await createComposeboxElement();
 
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
     assertTrue(mockSpeechRecognition.voiceSearchInProgress);
 
     // Grab and execute the SECOND setTimeout callback to attach listeners.
@@ -1125,7 +1125,7 @@ suite('ComposeboxVoiceSearch', () => {
         windowProxy.getArgs('clearTimeout').length = 0;
 
         const voiceSearchElement =
-            (await openVoiceSearchUI()) as unknown as MockComposeboxVoiceSearch;
+            (await openVoiceSearchUi()) as unknown as MockComposeboxVoiceSearch;
 
         assertTrue(mockSpeechRecognition.voiceSearchInProgress);
 
@@ -1247,7 +1247,7 @@ suite('ComposeboxVoiceSearch', () => {
     });
     await createComposeboxElement();
 
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
     const mockVoiceSearch =
         voiceSearchElement as unknown as MockComposeboxVoiceSearch;
 
@@ -1313,7 +1313,7 @@ suite('ComposeboxVoiceSearch', () => {
     });
     await createComposeboxElement();
 
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
 
     const result = createResults(1);
     Object.assign(
@@ -1357,7 +1357,7 @@ suite('ComposeboxVoiceSearch', () => {
         // Reset so the zps query fired on mount does not count.
         searchboxHandler.resetResolver('queryAutocomplete');
 
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
 
         // Simulate speech recognition result.
         const result = createResults(1);
@@ -1389,7 +1389,7 @@ suite('ComposeboxVoiceSearch', () => {
   test(
       'clicking voice search starts speech recognition and hides the composebox',
       async () => {
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         // Clicking the voice search button should start speech recognition.
         assertTrue(mockSpeechRecognition.voiceSearchInProgress);
         assertStyle(composeboxElement.$.composebox, 'display', 'none');
@@ -1405,7 +1405,7 @@ suite('ComposeboxVoiceSearch', () => {
         });
 
         // Open voice search to render it
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
 
         voiceSearchElement.pageCallbackRouter =
             ComposeboxProxyImpl.getInstance().searchboxCallbackRouter;
@@ -1466,7 +1466,7 @@ suite('ComposeboxVoiceSearch', () => {
   test(
       'pointerdown inside the voice search component does not stop recording',
       async () => {
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
 
         // Grab and execute the listener registration timeout callback.
         const setTimeoutCalls = windowProxy.getArgs('setTimeout');
@@ -1495,7 +1495,7 @@ suite('ComposeboxVoiceSearch', () => {
       });
 
   test('blur event is ignored if permission prompt is open', async () => {
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
 
     // Grab and execute the listener registration timeout callback.
     const setTimeoutCalls = windowProxy.getArgs('setTimeout');
@@ -1524,7 +1524,7 @@ suite('ComposeboxVoiceSearch', () => {
       'blur event schedules timeout to stop' +
           ' recording, cancelled if prompt opens',
       async () => {
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
 
         // Grab and execute the listener registration timeout callback.
         const setTimeoutCalls = windowProxy.getArgs('setTimeout');
@@ -1574,7 +1574,7 @@ suite('ComposeboxVoiceSearch', () => {
           'and no error; static otherwise',
       async () => {
         // Open voice search via UI.
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         voiceSearchElement.liveTranscriptEnabled = false;
         await voiceSearchElement.updateComplete;
         const container =
@@ -1653,7 +1653,7 @@ suite('ComposeboxVoiceSearch', () => {
     // Embedders position the host so that it is the containing block of the
     // voice search UI.
     composeboxElement.style.position = 'relative';
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
     assertEquals(
         'absolute', window.getComputedStyle(voiceSearchElement).position);
 
@@ -1668,7 +1668,7 @@ suite('ComposeboxVoiceSearch', () => {
 
   test('transcript input font size uses 16px default', async () => {
     await createComposeboxElement();
-    const voiceSearchElement = await openVoiceSearchUI();
+    const voiceSearchElement = await openVoiceSearchUi();
     voiceSearchElement.liveTranscriptEnabled = true;
     await voiceSearchElement.updateComplete;
 
@@ -1703,7 +1703,7 @@ suite('ComposeboxVoiceSearch', () => {
       'input ends above bottom action buttons and spans full width',
       async () => {
         await createComposeboxElement();
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         voiceSearchElement.submitStopButtonsEnabled = true;
         voiceSearchElement.liveTranscriptEnabled = true;
         await voiceSearchElement.updateComplete;
@@ -1801,7 +1801,7 @@ suite('ComposeboxVoiceSearch', () => {
         composeboxElement.style.display = 'block';
         composeboxElement.style.position = 'relative';
         composeboxElement.style.width = '337px';
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         voiceSearchElement.audioWaveEnabled = true;
         voiceSearchElement.liveTranscriptEnabled = true;
         voiceSearchElement.submitStopButtonsEnabled = true;
@@ -1891,7 +1891,7 @@ suite('ComposeboxVoiceSearch', () => {
       'empty transcript input has no mask-image and is not scrollable',
       async () => {
         await createComposeboxElement();
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         const input =
             voiceSearchElement.shadowRoot.querySelector<HTMLElement>('#input')!;
 
@@ -1935,7 +1935,7 @@ suite('ComposeboxVoiceSearch', () => {
                 .searchboxCallbackRouter.$.bindNewPipeAndPassRemote();
 
         // Non-Android default: external audio level events are ignored.
-        await openVoiceSearchUI();
+        await openVoiceSearchUi();
         callbackRouterRemote.onSpeechAudioLevelChanged(0.7);
         await callbackRouterRemote.$.flushForTesting();
         assertFalse(AudioProcessor.hasLiveExternalLevel());
@@ -1944,7 +1944,7 @@ suite('ComposeboxVoiceSearch', () => {
         // AudioProcessor and reset on cleanup.
         loadTimeData.overrideValues({androidSpeechRecognition: true});
         await createComposeboxElement();
-        const androidVoiceSearch = await openVoiceSearchUI();
+        const androidVoiceSearch = await openVoiceSearchUi();
         callbackRouterRemote.onSpeechAudioLevelChanged(0.7);
         await callbackRouterRemote.$.flushForTesting();
         assertTrue(AudioProcessor.hasLiveExternalLevel());
@@ -1987,7 +1987,7 @@ suite('ComposeboxVoiceSearch', () => {
                 .searchboxCallbackRouter.$.bindNewPipeAndPassRemote();
 
         windowProxy.getArgs('setTimeout').length = 0;
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
         // Run the 0ms `addOutsideListeners_()` callback so the window `blur`
         // listener is attached.
         windowProxy.getArgs('setTimeout')[1][0]();
@@ -2091,7 +2091,7 @@ suite('ComposeboxVoiceSearch', () => {
         const callbackRouterRemote =
             ComposeboxProxyImpl.getInstance()
                 .searchboxCallbackRouter.$.bindNewPipeAndPassRemote();
-        const voiceSearchElement = await openVoiceSearchUI();
+        const voiceSearchElement = await openVoiceSearchUi();
 
         // End voice search (returns to State.UNINITIALIZED), then deliver a
         // delayed onPermissionPromptChanged(false).
@@ -2107,7 +2107,7 @@ suite('ComposeboxVoiceSearch', () => {
 
         // Start again, enter State.ERROR_RECEIVED via 'not-allowed', then
         // deliver onPermissionPromptChanged(false).
-        await openVoiceSearchUI();
+        await openVoiceSearchUi();
         mockSpeechRecognition.onerror!
             ({error: 'not-allowed'} as SpeechRecognitionErrorEvent);
         await microtasksFinished();

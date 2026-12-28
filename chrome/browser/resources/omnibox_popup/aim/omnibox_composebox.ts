@@ -465,7 +465,7 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
     return this.webuiContextMenuEnabled_ && this.webuiShadowEnabled;
   }
 
-  protected showWebUIContextMenu_(): boolean {
+  protected showWebuiContextMenu_(): boolean {
     return this.isWebuiContextMenuActive_() &&
         hasAllowedInputs(this.inputState);
   }
@@ -475,19 +475,19 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
         hasAllowedInputs(this.inputState);
   }
 
-  protected onWebUIContextMenuEntrypointClick_(e: Event) {
+  protected onWebuiContextMenuEntrypointClick_(e: Event) {
     // The menu element opens itself; keep the event from reaching the app,
     // which would open the native menu too.
     e.stopPropagation();
   }
 
-  protected onWebUIContextMenuOpened_(e: Event) {
+  protected onWebuiContextMenuOpened_(e: Event) {
     this.onContextMenuOpened();
     this.menuExpander_.onMenuOpened(
         e.currentTarget as ContextualEntrypointAndMenuElement);
   }
 
-  protected onWebUIContextMenuClosed_() {
+  protected onWebuiContextMenuClosed_() {
     this.menuExpander_.onMenuClosed();
     this.onContextMenuClosed();
   }
@@ -495,21 +495,21 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
   // File, image and Drive pickers run through the browser's
   // `OmniboxContextMenuController` (via the host app), like the native menu,
   // so context is preserved across picker dialogs and AI Mode reopens.
-  protected onWebUIMenuOpenImageUpload_(e: Event) {
+  protected onWebuiMenuOpenImageUpload_(e: Event) {
     e.stopPropagation();
     this.fire('execute-context-menu-action', {
       inputType: InputType.kLensImage,
     });
   }
 
-  protected onWebUIMenuOpenFileUpload_(e: Event) {
+  protected onWebuiMenuOpenFileUpload_(e: Event) {
     e.stopPropagation();
     this.fire('execute-context-menu-action', {
       inputType: InputType.kLensFile,
     });
   }
 
-  protected onWebUIMenuOpenDriveUpload_(e: Event) {
+  protected onWebuiMenuOpenDriveUpload_(e: Event) {
     e.stopPropagation();
     this.fire('execute-context-menu-action', {
       inputType: InputType.kDrive,

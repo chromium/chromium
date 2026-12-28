@@ -1603,9 +1603,9 @@ suite('NewTabPageComposeboxUploadContextTest', () => {
 
     assertEquals(
         1, testProxy.element.attachedContext.size, 'Tab should be added');
-    const bad_token = testSupport.FAKE_TOKEN_STRING_2;
+    const badToken = testSupport.FAKE_TOKEN_STRING_2;
     testProxy.searchboxCallbackRouterRemote.onContextualInputStatusChanged(
-        bad_token,
+        badToken,
         ContextUploadStatus.kUploadSuccessful,
         null,
     );

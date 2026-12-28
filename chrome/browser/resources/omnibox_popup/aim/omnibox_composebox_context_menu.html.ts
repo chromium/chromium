@@ -12,7 +12,7 @@ export function getHtml(this: OmniboxComposeboxElement) {
     part="context-menu-and-tools"
     @mousedown="${this.onContextMenuContainerMousedown}"
     @click="${this.onContextMenuContainerClick}">
-  ${this.showWebUIContextMenu_() ? html`
+  ${this.showWebuiContextMenu_() ? html`
     <cr-composebox-contextual-entrypoint-and-menu id="contextEntrypoint"
         part="composebox-entrypoint"
         exportparts="context-menu-entrypoint-icon, entrypoint-button"
@@ -40,17 +40,17 @@ export function getHtml(this: OmniboxComposeboxElement) {
         .disableFallbackGlifAnimation="${true}"
         ?show-context-menu-description="${this.showContextMenuDescription}"
         @context-menu-entrypoint-click="${
-            this.onWebUIContextMenuEntrypointClick_}"
+            this.onWebuiContextMenuEntrypointClick_}"
         @request-tab-suggestions-load="${this.onRequestTabSuggestionsLoad}"
-        @context-menu-opened="${this.onWebUIContextMenuOpened_}"
-        @context-menu-closed="${this.onWebUIContextMenuClosed_}"
+        @context-menu-opened="${this.onWebuiContextMenuOpened_}"
+        @context-menu-closed="${this.onWebuiContextMenuClosed_}"
         @add-tab-context="${this.onAddTabContext}"
         @delete-tab-context="${this.onDeleteTabContext}"
         @get-tab-preview="${this.onGetTabPreview}"
         @wait-for-tab-load="${this.onWaitForTabLoad}"
-        @open-image-upload="${this.onWebUIMenuOpenImageUpload_}"
-        @open-file-upload="${this.onWebUIMenuOpenFileUpload_}"
-        @open-drive-upload="${this.onWebUIMenuOpenDriveUpload_}"
+        @open-image-upload="${this.onWebuiMenuOpenImageUpload_}"
+        @open-file-upload="${this.onWebuiMenuOpenFileUpload_}"
+        @open-drive-upload="${this.onWebuiMenuOpenDriveUpload_}"
         @tool-click="${this.onToolClick}" @model-click="${this.onModelClick}"
         @smart-tab-sharing-active-changed="${
             this.onSmartTabSharingActiveChanged}"
