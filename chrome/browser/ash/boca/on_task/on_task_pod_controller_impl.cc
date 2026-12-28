@@ -11,8 +11,11 @@
 #include "ash/boca/on_task/on_task_pod_view.h"
 #include "ash/shell.h"
 #include "ash/style/icon_button.h"
+#include "ash/wm/desks/desks_controller.h"
+#include "ash/wm/desks/desks_util.h"
 #include "ash/wm/window_pin_util.h"
 #include "ash/wm/window_state.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
 #include "chromeos/ash/components/boca/boca_metrics_util.h"
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
@@ -23,6 +26,7 @@
 #include "chromeos/ui/frame/immersive/immersive_revealed_lock.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/aura/window.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/view.h"
@@ -54,6 +58,28 @@ std::unique_ptr<views::Widget> CreateChildWidget(
   widget->SetVisibilityAnimationTransition(views::Widget::ANIMATE_SHOW);
 
   return widget;
+}
+
+bool IsBrowserReadyForReload(const BrowserDelegate* browser) {
+  if (!browser || browser->IsAttemptingToClose() || browser->IsClosing()) {
+    return false;
+  }
+  aura::Window* const browser_window = browser->GetNativeWindow();
+  if (!browser_window) {
+    return false;
+  }
+  // Ignore reload requests for a window on a desk pending removal (either in a
+  // desk container with no active entry in `DesksController::desks()`, or
+  // floated with a desk pointer no longer in `DesksController::desks()`).
+  // Focusing it would exit overview and synchronously commit the pending desk
+  // removal. Use `HasDesk()` rather than dereferencing `desk` in case the desk
+  // was just freed while a floated window finishes closing.
+  const Desk* const desk = desks_util::GetDeskForContext(browser_window);
+  if ((desks_util::GetDeskContainerForContext(browser_window) && !desk) ||
+      (desk && !DesksController::Get()->HasDesk(desk))) {
+    return false;
+  }
+  return true;
 }
 }  // namespace
 
@@ -111,17 +137,34 @@ void OnTaskPodControllerImpl::MaybeNavigateToNextPage() {
 }
 
 void OnTaskPodControllerImpl::ReloadCurrentPage() {
-  if (!browser_) {
+  if (!IsBrowserReadyForReload(browser_)) {
     return;
   }
   boca::RecordOnTaskPodReloadPageClicked();
+  const base::WeakPtr<OnTaskPodControllerImpl> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   browser_->ResetLocationBar();
-  auto* contents = browser_->GetActiveWebContents();
+  if (!weak_this || !IsBrowserReadyForReload(browser_)) {
+    return;
+  }
+  content::WebContents* const contents = browser_->GetActiveWebContents();
+  if (!contents) {
+    return;
+  }
+  // Focusing `contents` can synchronously close the tab or destroy `this` (for
+  // example, by dismissing an external-protocol intent picker or triggering a
+  // window close during activation).
+  const base::WeakPtr<content::WebContents> weak_contents =
+      contents->GetWeakPtr();
   if (!contents->FocusLocationBarByDefault()) {
     contents->Focus();
   }
-  contents->GetController().Reload(content::ReloadType::NORMAL,
-                                   /*check_for_repost=*/true);
+  if (!weak_this || !IsBrowserReadyForReload(browser_) || !weak_contents ||
+      browser_->GetActiveWebContents() != weak_contents.get()) {
+    return;
+  }
+  weak_contents->GetController().Reload(content::ReloadType::NORMAL,
+                                        /*check_for_repost=*/true);
 }
 
 void OnTaskPodControllerImpl::ToggleTabStripVisibility(bool show,
@@ -197,8 +240,13 @@ void OnTaskPodControllerImpl::OnWindowVisibilityChanged(aura::Window* window,
   CHECK(pod_widget_, base::NotFatalUntil::M160);
   // We need to check browser window visibility directly; `visible` param is for
   // webcontents visibility, which changes when we switch tabs.
-  if (browser_->IsVisible()) {
-    pod_widget_->Show();
+  if (browser_ && browser_->IsVisible()) {
+    if (!pod_widget_->IsVisible()) {
+      // Use `ShowInactive()` so showing the browser window mid-activation (for
+      // example when unminimizing) does not re-entrantly activate the transient
+      // pod widget.
+      pod_widget_->ShowInactive();
+    }
   } else {
     pod_widget_->Hide();
   }

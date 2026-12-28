@@ -12,6 +12,7 @@
 #include "ash/style/icon_button.h"
 #include "ash/wm/window_state_observer.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "ui/aura/window.h"
@@ -95,6 +96,8 @@ class OnTaskPodControllerImpl : public OnTaskPodController,
   base::ScopedObservation<ash::BrowserController,
                           ash::BrowserController::Observer>
       browser_controller_observation_{this};
+
+  base::WeakPtrFactory<OnTaskPodControllerImpl> weak_ptr_factory_{this};
 };
 
 }  // namespace ash
