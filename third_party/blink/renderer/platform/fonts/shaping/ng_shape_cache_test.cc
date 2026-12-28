@@ -21,6 +21,17 @@ class NGShapeCacheTest : public FontTestBase {
     font = test::CreateAhemFont(100);
     cache = MakeGarbageCollected<NGShapeCache>(font->PrimaryFont());
   }
+
+  static ShapeCacheKey CreateKey(const String& text) {
+    return ShapeCacheKey(text, 0, text.length(), g_null_atom, {},
+                         TextDirection::kLtr);
+  }
+
+  static ShaperResult MakeShaperResult() {
+    return {MakeGarbageCollected<ShapeResult>(0, 0, TextDirection::kLtr),
+            /*can_cache=*/true};
+  }
+
   Persistent<Font> font;
   Persistent<NGShapeCache> cache;
 };
@@ -160,6 +171,38 @@ TEST_F(NGShapeCacheTest, GenericOrLastResortPrivateUseBypassesCache) {
             cache->GetOrCreate(key,
                                /*is_generic_family_or_last_resort=*/true,
                                ShapeResultFunc));
+}
+
+TEST_F(NGShapeCacheTest, ReentrantRehashDuringShaping) {
+  const ShapeResult* outer_result = cache->GetOrCreate(
+      CreateKey("outer"), /*is_generic_family_or_last_resort=*/false,
+      [&]() -> ShaperResult {
+        for (int i = 0; i < 64; ++i) {
+          cache->GetOrCreate(CreateKey(String::Number(i)),
+                             /*is_generic_family_or_last_resort=*/false,
+                             MakeShaperResult);
+        }
+        return MakeShaperResult();
+      });
+  ASSERT_TRUE(outer_result);
+  EXPECT_EQ(cache->GetOrCreate(CreateKey("outer"),
+                               /*is_generic_family_or_last_resort=*/false,
+                               MakeShaperResult),
+            outer_result);
+}
+
+TEST_F(NGShapeCacheTest, ReentrantClearDuringShaping) {
+  const ShapeResult* outer_result = cache->GetOrCreate(
+      CreateKey("outer"), /*is_generic_family_or_last_resort=*/false,
+      [&]() -> ShaperResult {
+        cache->OnReleaseMemory();
+        return MakeShaperResult();
+      });
+  ASSERT_TRUE(outer_result);
+  EXPECT_EQ(cache->GetOrCreate(CreateKey("outer"),
+                               /*is_generic_family_or_last_resort=*/false,
+                               MakeShaperResult),
+            outer_result);
 }
 
 }  // namespace blink

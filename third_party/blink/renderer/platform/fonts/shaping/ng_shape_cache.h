@@ -232,18 +232,8 @@ class NGShapeCache : public GarbageCollected<NGShapeCache>,
   const ShapeResult* GetOrCreateImpl(StringMap& map,
                                      const ShapeCacheKey& key,
                                      const ShapeResultFunc& shape_result_func) {
-    if (map.size() >= kMaxSize) [[unlikely]] {
-      const auto it = map.find(key);
-      if (it != map.end() && it->value) {
-        FontPerformance::AddShapeCacheHit();
-        return it->value.Get();
-      }
-      FontPerformance::AddShapeCacheMiss();
-      return shape_result_func().shape_result;
-    }
-
-    const auto add_result = map.insert(key, nullptr);
-    if (const auto* cached_result = add_result.stored_value->value.Get()) {
+    if (const auto it = map.find(key); it != map.end()) {
+      const ShapeResult* cached_result = it->value;
       FontPerformance::AddShapeCacheHit();
       // Verify that the cache is consistent.
 #if EXPENSIVE_DCHECKS_ARE_ON()
@@ -265,9 +255,14 @@ class NGShapeCache : public GarbageCollected<NGShapeCache>,
     // fallback list are not reusable. This includes results that used fallback
     // fonts and results containing .notdef, since another fallback list may
     // provide a glyph for the same character.
-    if (can_cache && !shape_result->HasFallbackFonts(primary_font_) &&
+    //
+    // Insert into `map` only after `shape_result_func()` returns rather than
+    // holding a slot pointer from an earlier lookup, because shaping can
+    // re-enter the cache (or release memory) and rehash or clear `map`.
+    if (can_cache && map.size() < kMaxSize &&
+        !shape_result->HasFallbackFonts(primary_font_) &&
         !shape_result->HasNotDefGlyph()) {
-      add_result.stored_value->value = shape_result;
+      map.Set(key, shape_result);
     }
 
     return shape_result;
