@@ -17535,6 +17535,23 @@ TEST_P(UnboundedFrameDamageTest,
 }
 
 TEST_P(UnboundedFrameDamageTest,
+       UnboundedFrameOverridesSurfaceBackingSizeScaleFactor) {
+  SetUpUnboundedLayer(MakeId(1));
+  host_impl_->active_tree()->SetExternalPageScaleFactor(2.0f);
+  DrawFrame();
+
+  auto* main_sink =
+      static_cast<FakeLayerTreeFrameSink*>(host_impl_->layer_tree_frame_sink());
+  ASSERT_TRUE(main_sink->last_sent_frame());
+  ASSERT_TRUE(unbounded_sink_->last_sent_frame());
+  EXPECT_FLOAT_EQ(
+      2.0f,
+      main_sink->last_sent_frame()->metadata.surface_backing_size_scale_factor);
+  EXPECT_FLOAT_EQ(1.0f, unbounded_sink_->last_sent_frame()
+                            ->metadata.surface_backing_size_scale_factor);
+}
+
+TEST_P(UnboundedFrameDamageTest,
        RepeatedShowDismissReleasesResourcePoolMemory) {
   constexpr gfx::Size kSize(50, 50);
   constexpr int kCycles = 3;

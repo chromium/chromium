@@ -50,6 +50,7 @@
 #include "third_party/blink/renderer/core/html/html_image_element.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
 #include "third_party/blink/renderer/core/layout/layout_image.h"
+#include "third_party/blink/renderer/core/paint/object_paint_properties.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 #include "third_party/blink/renderer/core/scroll/scrollbar.h"
 #include "third_party/blink/renderer/core/testing/fake_local_frame_host.h"
@@ -57,6 +58,7 @@
 #include "third_party/blink/renderer/core/testing/scoped_fake_plugin_registry.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/graphics/paint/transform_paint_property_node.h"
 #include "third_party/blink/renderer/platform/scheduler/test/fake_task_runner.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -4549,6 +4551,141 @@ TEST_F(WebFrameWidgetUnboundedSimTest,
   Compositor().BeginFrame();
   EXPECT_EQ(gfx::Rect(50, 60, 100, 120),
             LastSentBoundsWithoutInkOverflow(*menu));
+}
+
+TEST_F(WebFrameWidgetUnboundedSimTest,
+       PinchZoomAndPanUpdatesUnboundedElementBounds) {
+  SimRequest request("https://example.com/pinch.html", "text/html");
+  LoadURL("https://example.com/pinch.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      html { overflow: hidden; }
+      body { margin: 0; }
+      #menu {
+        position: fixed;
+        left: 50px;
+        top: 40px;
+        width: 80px;
+        height: 60px;
+      }
+    </style>
+    <div id="menu" unbounded></div>
+  )HTML");
+
+  ContextFeatureSettings::From(
+      GetDocument().GetExecutionContext(),
+      ContextFeatureSettings::CreationMode::kCreateIfNotExists)
+      ->EnableUnboundedElement(
+          WebV8Features::UnboundedElementPrivilege::kPrivileged);
+
+  WebView().SetDefaultPageScaleLimits(1.0f, 4.0f);
+  Compositor().BeginFrame();
+
+  auto* menu =
+      To<HTMLElement>(GetDocument().getElementById(AtomicString("menu")));
+  ASSERT_TRUE(menu);
+
+  ScriptState* script_state = ToScriptStateForMainWorld(MainFrame().GetFrame());
+  ScriptState::Scope scope(script_state);
+  menu->showUnboundedElement(script_state,
+                             ShowUnboundedElementOptions::Create());
+  Compositor().BeginFrame();
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(50, 40, 80, 60));
+
+  // Pinch-zoom and pan the VisualViewport. Even though VisualViewport paint
+  // property updates take the compositor fast path, PrePaint must still visit
+  // the active unbounded element and send updated DIP bounds:
+  // ((50 - 10) * 2, (40 - 15) * 2, 80 * 2, 60 * 2) = (80, 50, 160, 120).
+  GetDocument().GetPage()->GetVisualViewport().SetScaleAndLocation(
+      2.0f, /*is_pinch_gesture_active=*/false, gfx::PointF(10, 15));
+  Compositor().BeginFrame();
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(80, 50, 160, 120));
+  ASSERT_TRUE(menu->GetLayoutObject());
+  const auto* paint_properties =
+      menu->GetLayoutObject()->FirstFragment().PaintProperties();
+  ASSERT_TRUE(paint_properties);
+  const auto* wrapper_transform = paint_properties->UnboundedWrapperTransform();
+  ASSERT_TRUE(wrapper_transform);
+  EXPECT_FALSE(wrapper_transform->IsInSubtreeOfPageScale());
+
+  // Pan and zoom again while already zoomed to verify updates do not rely on
+  // root overlay scrollbar creation dirtying LayoutView's paint properties:
+  // ((50 - 20) * 3, (40 - 10) * 3, 80 * 3, 60 * 3) = (90, 90, 240, 180).
+  GetDocument().GetPage()->GetVisualViewport().SetScaleAndLocation(
+      3.0f, /*is_pinch_gesture_active=*/false, gfx::PointF(20, 10));
+  Compositor().BeginFrame();
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(90, 90, 240, 180));
+
+  menu->hideUnboundedElement(script_state);
+}
+
+TEST_F(WebFrameWidgetUnboundedSimTest,
+       OOPIFPageScaleChangeDoesNotInvalidateLayoutOrPaintProperties) {
+  InitializeRemote();
+  ASSERT_TRUE(GetWebFrameWidget().ForSubframe());
+  ASSERT_FALSE(GetWebFrameWidget().ForTopMostMainFrame());
+
+  SimRequest request("https://example.com/oopif_pinch.html", "text/html");
+  LoadURL("https://example.com/oopif_pinch.html");
+  request.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>
+      html { overflow: hidden; }
+      body { margin: 0; }
+      #menu {
+        position: fixed;
+        left: 50px;
+        top: 40px;
+        width: 80px;
+        height: 60px;
+      }
+    </style>
+    <div id="menu" unbounded></div>
+  )HTML");
+
+  Document* doc = LocalFrameRoot().GetFrame()->GetDocument();
+  ContextFeatureSettings::From(
+      doc->GetExecutionContext(),
+      ContextFeatureSettings::CreationMode::kCreateIfNotExists)
+      ->EnableUnboundedElement(
+          WebV8Features::UnboundedElementPrivilege::kPrivileged);
+
+  VisualProperties visual_properties;
+  visual_properties.screen_infos = display::ScreenInfos(display::ScreenInfo());
+  visual_properties.new_size_device_px = gfx::Size(200, 200);
+  visual_properties.visible_viewport_size_device_px = gfx::Size(200, 200);
+  visual_properties.compositor_viewport_pixel_rect = gfx::Rect(200, 200);
+  visual_properties.page_scale_factor = 1.0f;
+  GetWebFrameWidget().ApplyVisualProperties(visual_properties);
+  Compositor().BeginFrame();
+
+  auto* menu = To<HTMLElement>(doc->getElementById(AtomicString("menu")));
+  ASSERT_TRUE(menu);
+
+  ScriptState* script_state =
+      ToScriptStateForMainWorld(LocalFrameRoot().GetFrame());
+  ScriptState::Scope scope(script_state);
+  menu->showUnboundedElement(script_state,
+                             ShowUnboundedElementOptions::Create());
+  Compositor().BeginFrame();
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(50, 40, 80, 60));
+  const LayoutObject* layout_object = menu->GetLayoutObject();
+  ASSERT_TRUE(layout_object);
+  EXPECT_FALSE(layout_object->NeedsPaintPropertyUpdate());
+
+  // Changing only `page_scale_factor` on an OOPIF widget updates
+  // `external_page_scale_factor` (so cc rescales and allocates a child
+  // LocalSurfaceId on redraw) without triggering Blink layout or paint
+  // property invalidation.
+  visual_properties.page_scale_factor = 2.0f;
+  GetWebFrameWidget().ApplyVisualProperties(visual_properties);
+  EXPECT_EQ(GetWebFrameWidget().GetExternalPageScaleFactor(), 2.0f);
+  EXPECT_FALSE(layout_object->NeedsLayout());
+  EXPECT_FALSE(layout_object->NeedsPaintPropertyUpdate());
+  EXPECT_EQ(menu->LastSentUnboundedBounds(), gfx::Rect(50, 40, 80, 60));
+
+  menu->hideUnboundedElement(script_state);
 }
 
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)

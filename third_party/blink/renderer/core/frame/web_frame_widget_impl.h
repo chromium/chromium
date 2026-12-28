@@ -284,6 +284,7 @@ class CORE_EXPORT WebFrameWidgetImpl
   ui::mojom::blink::WindowShowState WindowShowState() const override;
   bool Resizable() const override;
   const std::vector<gfx::Rect>& ViewportSegments() const override;
+  void InvalidateActiveUnboundedElement(bool invalidate_layout = true);
   void SetDelegatedInkMetadata(
       std::unique_ptr<gfx::DelegatedInkMetadata> metadata) final;
   void InjectScrollbarGestureScroll(const gfx::Vector2dF& delta,

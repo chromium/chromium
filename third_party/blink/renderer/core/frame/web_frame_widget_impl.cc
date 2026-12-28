@@ -2355,16 +2355,11 @@ void WebFrameWidgetImpl::UpdateVisualProperties(
 
   if (properties_changed && unbounded_surface_state_ &&
       unbounded_surface_state_->host_.is_bound()) {
-    CHECK(RuntimeEnabledFeatures::UnboundedElementEnabled());
+    // Monitor work area, constraining bounds, zoom, or scale can change
+    // without resizing the page. Force re-layout and paint so the unbounded
+    // element re-checks screen and constraining bounds.
+    InvalidateActiveUnboundedElement();
     if (auto* active_element = GetActiveUnboundedElement()) {
-      // Monitor work area, zoom, or scale can change without resizing the page.
-      // Force re-layout and paint so the unbounded element re-checks screen
-      // bounds.
-      if (auto* layout_object = active_element->GetLayoutObject()) {
-        layout_object->SetNeedsLayoutAndFullPaintInvalidation(
-            layout_invalidation_reason::kAnchorPositioning);
-        layout_object->SetNeedsPaintPropertyUpdate();
-      }
       active_element->GetDocument().UpdateStyleAndLayoutForNode(
           active_element, DocumentUpdateReason::kJavaScript);
       if (!unbounded_surface_state_ ||
@@ -3515,6 +3510,22 @@ void WebFrameWidgetImpl::ApplyViewportChanges(
   CHECK(widget_base_);
   CHECK(web_view);
   web_view->ApplyViewportChanges(args);
+}
+
+void WebFrameWidgetImpl::InvalidateActiveUnboundedElement(
+    bool invalidate_layout) {
+  CHECK(RuntimeEnabledFeatures::UnboundedElementEnabled());
+  auto* active_element = GetActiveUnboundedElement();
+  if (!active_element) {
+    return;
+  }
+  if (auto* layout_object = active_element->GetLayoutObject()) {
+    if (invalidate_layout) {
+      layout_object->SetNeedsLayoutAndFullPaintInvalidation(
+          layout_invalidation_reason::kAnchorPositioning);
+    }
+    layout_object->SetNeedsPaintPropertyUpdate();
+  }
 }
 
 void WebFrameWidgetImpl::RecordManipulationTypeCounts(
@@ -6008,13 +6019,7 @@ bool WebFrameWidgetImpl::UpdateScreenRects(
     // Neither resizes the page viewport, so Blink will not re-layout on its
     // own; force re-layout and paint so the unbounded element flips if it
     // approaches a monitor edge.
-    if (HTMLElement* active_element = GetActiveUnboundedElement()) {
-      if (LayoutObject* layout_object = active_element->GetLayoutObject()) {
-        layout_object->SetNeedsLayoutAndFullPaintInvalidation(
-            layout_invalidation_reason::kAnchorPositioning);
-        layout_object->SetNeedsPaintPropertyUpdate();
-      }
-    }
+    InvalidateActiveUnboundedElement();
   }
 
   // Check movement from the committed `WindowScreenRect()`, not `WindowRect()`,

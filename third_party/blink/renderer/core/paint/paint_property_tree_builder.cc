@@ -2233,6 +2233,7 @@ void FragmentPaintPropertyTreeBuilder::UpdateUnboundedWrapperNodes(
       *context_.current.transform, TransformPaintPropertyNode::Root());
 
   TransformPaintPropertyNode::State wrapper_transform_state;
+  wrapper_transform_state.in_subtree_of_page_scale = false;
   wrapper_transform_state.transform_and_origin.matrix.Translate(
       absolute_bounds.x(), absolute_bounds.y());
   OnUpdateTransform(properties_->UpdateUnboundedWrapperTransform(

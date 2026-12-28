@@ -3519,6 +3519,10 @@ viz::CompositorFrame LayerTreeHostImpl::GenerateCompositorFrame(
     // TODO(508672616): What other uses of `metadata` are relevant to unbounded
     // element render passes?
     unbounded_frame.metadata = MakeCompositorFrameMetadata(*frame);
+    // UnboundedWrapperEffect is already scaled by external_page_scale_factor in
+    // EffectTree::UpdateSurfaceContentsScale(), so avoid scaling it again in
+    // SurfaceAggregator if the root pass is not merged.
+    unbounded_frame.metadata.surface_backing_size_scale_factor = 1.f;
     unbounded_frame.metadata.begin_frame_ack = frame->begin_frame_ack;
     unbounded_frame.render_pass_list =
         std::move(frame->unbounded_render_passes);

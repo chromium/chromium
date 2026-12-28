@@ -1730,6 +1730,65 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
       [&]() { return window->GetLocalSurfaceId() != initial_surface_id; }));
 }
 
+// Verifies that changing `page_scale_factor` in VisualProperties causes the
+// OOPIF renderer to redraw at the scaled pixel size and allocate a child
+// LocalSurfaceId without forcing a new parent LocalSurfaceId on pure moves.
+IN_PROC_BROWSER_TEST_P(
+    UnboundedElementBrowserTest,
+    SubframeUpdateBoundsAllocatesSurfaceIdOnPageScaleChange) {
+  GURL url(embedded_test_server()->GetURL("a.com", "/unbounded_subframe.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+  RenderFrameHost* iframe = ChildFrameAt(primary_main_frame_host(), 0);
+  ASSERT_TRUE(iframe);
+  EXPECT_TRUE(WaitForLoadStop(web_contents()));
+  WaitForHitTestData(iframe);
+
+  auto* iframe_rwh =
+      static_cast<RenderWidgetHostImpl*>(iframe->GetRenderWidgetHost());
+  ASSERT_TRUE(iframe_rwh);
+  ASSERT_TRUE(iframe_rwh->GetView());
+  if (!static_cast<RenderWidgetHostViewBase*>(iframe_rwh->GetView())
+           ->IsRenderWidgetHostViewChildFrame()) {
+    GTEST_SKIP();
+  }
+
+  EXPECT_TRUE(ExecJs(iframe, "window.openUnbounded()"));
+  UnboundedSurfaceWindow* window = GetActiveWindow();
+  ASSERT_TRUE(window);
+  UnboundedSurfaceHostImpl* host = GetActiveHost();
+  ASSERT_TRUE(host);
+  MainThreadFrameObserver(iframe_rwh).Wait();
+
+  const viz::LocalSurfaceId initial_surface_id = window->GetLocalSurfaceId();
+  EXPECT_TRUE(initial_surface_id.is_valid());
+  const blink::VisualProperties initial_props =
+      iframe_rwh->GetVisualProperties();
+
+  // Pure move at the same scale preserves LocalSurfaceId.
+  host->UpdateBounds(gfx::Rect(130, 130, 50, 50), gfx::Insets());
+  EXPECT_EQ(initial_surface_id, window->GetLocalSurfaceId());
+
+  // Sending a new `page_scale_factor` causes the OOPIF renderer to submit an
+  // unbounded frame at the new scaled pixel size, allocating a child
+  // LocalSurfaceId embedded via OnFirstSurfaceActivation().
+  iframe_rwh->SetVisualPropertiesFromParentFrame(
+      /*page_scale_factor=*/2.0f, initial_props.compositing_scale_factor,
+      /*is_pinch_gesture_active=*/false,
+      initial_props.visible_viewport_size_device_px,
+      initial_props.compositor_viewport_pixel_rect,
+      initial_props.root_widget_viewport_segments);
+  iframe_rwh->SynchronizeVisualPropertiesIgnoringPendingAck();
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    const viz::LocalSurfaceId new_id = window->GetLocalSurfaceId();
+    return new_id.is_valid() &&
+           new_id.embed_token() == initial_surface_id.embed_token() &&
+           new_id.parent_sequence_number() ==
+               initial_surface_id.parent_sequence_number() &&
+           new_id.child_sequence_number() >
+               initial_surface_id.child_sequence_number();
+  }));
+}
+
 // Verifies that when an unbounded element is positioned outside the subframe's
 // `DocumentRect()` (because `overflow: hidden` clamps `DocumentRect()` to the
 // 100x100 viewport), hit tests with `HitTestRequest::kIgnoreClipping` (such as

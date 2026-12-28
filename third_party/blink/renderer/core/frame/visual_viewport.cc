@@ -51,6 +51,7 @@
 #include "third_party/blink/renderer/core/frame/page_scale_constraints_set.h"
 #include "third_party/blink/renderer/core/frame/root_frame_viewport.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
 #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
 #include "third_party/blink/renderer/core/inspector/identifiers_factory.h"
@@ -80,6 +81,7 @@
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/theme/web_theme_engine_helper.h"
 #include "third_party/blink/renderer/platform/web_test_support.h"
+#include "third_party/blink/renderer/platform/widget/frame_widget.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/size_conversions.h"
@@ -750,6 +752,12 @@ bool VisualViewport::DidSetScaleOrLocation(
   ClampToBoundaries();
 
   needs_paint_property_update_ = true;
+  if (RuntimeEnabledFeatures::UnboundedElementEnabled()) {
+    if (auto* widget = static_cast<WebFrameWidgetImpl*>(
+            LocalMainFrame().GetWidgetForLocalRoot())) {
+      widget->InvalidateActiveUnboundedElement(/*invalidate_layout=*/false);
+    }
+  }
   if (notify_page_scale_factor_changed) {
     TRACE_EVENT_INSTANT("loading", "viewport", "data", ViewportToTracedValue());
   }
