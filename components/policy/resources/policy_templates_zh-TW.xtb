@@ -302,6 +302,7 @@
       如果將這項政策設為 False，系統將不會顯示「一律允許」核取方塊，並會在每次叫用外部通訊協定時向使用者顯示提示。</translation>
 <translation id="1181598794547737681">啟用下載對話框 UI</translation>
 <translation id="1182701225491473405">受控頁框設定</translation>
+<translation id="1183454578313149259">依循預設的 TLS 1.3 早期資料推出程序</translation>
 <translation id="1184531093651606913">禁止透過指令列載入擴充功能</translation>
 <translation id="1184562656144537588">僅針對強制安裝的擴充功能啟用資訊清單 v2</translation>
 <translation id="11903325225202653">將這項政策設為 True 時，系統會讓高對比模式保持在啟用狀態。將這項政策設為 False 時，系統會讓高對比模式保持在停用狀態。
@@ -792,6 +793,9 @@ Chrome 政策的優先順序高於這項政策，例如擴充功能是否列在 
 <translation id="1523587744262636189">通訊埠 10080 (2022 年 4 月 1 日前可解除封鎖)</translation>
 <translation id="1523774894176285446">要啟動的替代瀏覽器 (適用於已設定的網站)。</translation>
 <translation id="152657506688053119">預設搜尋的替代網址清單</translation>
+<translation id="1531695173928612601">這項政策可啟用或停用高效率模式設定。啟用時，背景分頁會在一段時間後關閉，讓系統回收記憶體。
+
+如果尚未設定這項政策，使用者可前往 chrome://settings/performance 調整設定 (電腦和 ChromeOS 皆適用)。Android 裝置並沒有面向使用者的設定，因此如果未設定這項政策，系統會停用高效率模式。</translation>
 <translation id="1533353321560451784">Vids (自 143 版起支援)</translation>
 <translation id="1534007181698071943">允許在淘汰期間預設停用卸載事件處理常式</translation>
 <translation id="1534485784652519884">設定這項政策後，你可以使用網址模式清單，指定能執行 JavaScript 的網站。
@@ -1477,9 +1481,6 @@ ChromeOS M184 將是最後一個支援 Chrome 應用程式的 ChromeOS 版本。
      </translation>
 <translation id="1919802376548418720">使用 KDC 政策來委派憑證。</translation>
 <translation id="1920046221095339924">允許在裝置上進入受管理的工作階段</translation>
-<translation id="1920772397574801429">你可以透過這項政策，指定支援 <ph name="HTTP_NEGOTIATE" /> 驗證 (例如 Kerberos 驗證) 的 Android 驗證應用程式所提供的帳戶類型。驗證應用程式的供應商應可提供這類資訊。詳情請見 Chromium 計畫，網址為 https://goo.gl/hajyfN
-
-      如果未設定這項政策，系統會關閉 Android 上的 <ph name="HTTP_NEGOTIATE" /> 驗證。</translation>
 <translation id="1923704782248889851">啟用語音輸入功能</translation>
 <translation id="1924085079572112898">F11 設定已停用</translation>
 <translation id="1924393228810864764">禁止隔離網頁應用程式來源使用受控頁框</translation>
@@ -1710,6 +1711,27 @@ ChromeOS M184 將是最後一個支援 Chrome 應用程式的 ChromeOS 版本。
       如果將這項政策設為停用或不設定，或是透過 <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> 停用瀏覽器訪客模式，系統會允許使用新的設定檔和現有設定檔。</translation>
 <translation id="2070744136203607632">不執行 DNS 攔截檢查功能</translation>
 <translation id="2072613440623913880">在登入畫面上啟用自動點選功能</translation>
+<translation id="2073193971250475399">設定篩選條件，選取哪些用戶端憑證要納入 <ph name="PRODUCT_NAME" /> 安全信號報告。這些報告會將瀏覽器和裝置的安全狀態資訊傳送到 <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />，方便管理員設定<ph name="GOOGLE_CONTEXT_AWARE_ACCESS" /> 規則。
+
+此政策可依用戶端憑證屬性 (例如 ISSUER 和/或 SUBJECT 辨別名稱) 定義篩選條件。<ph name="PRODUCT_NAME" /> 只會將符合至少一項指定條件的憑證納入信號報告。
+
+每個選取器都支援 <ph name="ISSUER_STRING_VALUE" /> 和 <ph name="SUBJECT_STRING_VALUE" /> 區段，且 <ph name="FILTER_STRING_COMMON_NAME" />、<ph name="FILTER_STRING_LOCALITY" />、<ph name="FILTER_STRING_ORGANIZATION" /> 或 <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> 字串值不得留空。如果選取器含有鍵，但沒有可用的 <ph name="ISSUER_STRING_VALUE" /> 或 <ph name="SUBJECT_STRING_VALUE" /> 值 (例如只有未知的鍵，或只有空白或非字串值)，系統會忽略該選取器。
+
+     <ph name="SELECTOR_PLACEHOLDER" /> 區段的實際應用範例：
+
+      * 如果將 <ph name="SELECTOR_PLACEHOLDER" /> 設為 <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />，系統只會選取核發者為 CommonName <ph name="ISSUER_CN_PLACEHOLDER" /> 的用戶端憑證。
+
+      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 包含 <ph name="ISSUER_STRING_VALUE" /> 和 <ph name="SUBJECT_STRING_VALUE" /> 區段，系統只會選取同時符合兩個條件的用戶端憑證。
+
+      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 的 <ph name="SUBJECT_STRING_VALUE" /> 區段包含 <ph name="FILTER_STRING_ORGANIZATION" /> 值，憑證至少要有一個組織符合該值，系統才會選取。
+
+      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 的 <ph name="SUBJECT_STRING_VALUE" /> 區段包含 <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> 值，憑證至少要有一個組織單位符合該值，系統才會選取。
+
+      * 如果將 <ph name="SELECTOR_PLACEHOLDER" /> 設為 <ph name="EMPTY_DICTIONARY" />，則系統在選取用戶端憑證時不會受到額外限制，因此會選取所有用戶端憑證。
+
+      如果未設定政策，系統在回報信號時不會選取任何用戶端憑證。如果將政策設為空白清單，系統也不會選取用戶端憑證。
+
+*重要事項：*這項政策只有在 <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> 政策啟用時才會生效。該政策負責控管 Chrome 的安全信號回報功能。</translation>
 <translation id="2073552873076775140">允許登入 <ph name="PRODUCT_NAME" /></translation>
 <translation id="2075732129949889165">Crostini Ansible Playbook</translation>
 <translation id="2076158466157390917">控制是否可在登入期間執行自動清理作業</translation>
@@ -4309,6 +4331,17 @@ SwiftShader 曾在沒有 GPU 加速功能的系統 (例如無頭系統或虛擬�
 <translation id="3711895659073496551">暫停</translation>
 <translation id="3712861436661566358">強制區隔設定檔</translation>
 <translation id="3719826155360621982">首頁</translation>
+<translation id="3720566628264200106">設定 <ph name="PRODUCT_NAME" /> 應停用<ph name="PASSWORD_MANAGER_NAME" />的網域清單。系統將停用這些網域的「儲存及填入」工作流程，確保網站密碼無法儲存或自動填入網頁表單。
+
+凡是清單中的網域，都無法使用<ph name="PASSWORD_MANAGER_NAME" />。
+
+假如網域不在清單中，就能使用<ph name="PASSWORD_MANAGER_NAME" />。
+
+如果未設定這項政策，所有網域都可使用<ph name="PASSWORD_MANAGER_NAME" />。
+
+如要進一步瞭解有效的<ph name="URL_LABEL" />模式，請參閱 https://support.google.com/chrome/a?p=url_blocklist_filter_format。
+
+在 <ph name="ANDROID_NAME" /> 上，這項政策僅適用於內建的<ph name="PASSWORD_MANAGER_NAME" />。如果使用者已改用第三方密碼管理工具，這項政策就不會生效。不過，你可以透過 <ph name="THIRD_PARTY_PASSWORD_MANAGERS_ALLOWED_POLICY_NAME" /> 政策防止使用者切換。</translation>
 <translation id="3724039569609354541">決定網站能否向網路端點發出要求時使用預設行為</translation>
 <translation id="3726715125055227414">這項政策會設定 <ph name="PRODUCT_OS_NAME" /> 在 TLS 1.3 中偏好的金鑰協議演算法 (支援的群組) 順序，從登入畫面發出網路要求時，優先採用特定法規遵循標準核准的演算法。
 
@@ -8197,6 +8230,13 @@ IP 位址空間覆寫有兩種形式：
 <translation id="6203715554101884845">你可以透過這項政策設定網址清單，指定哪些網站會自動取得權限，能夠在登入畫面中存取具有指定廠商 ID 和產品 ID 的 HID 裝置。清單中的每個項目都必須包含「<ph name="DEVICES_FIELD_NAME" />」和「<ph name="URLS_FIELD_NAME" />」欄位，這個項目才會生效，否則將遭到忽略。「<ph name="DEVICES_FIELD_NAME" />」欄位中的每個項目都必須包含「<ph name="VENDOR_ID_FIELD_NAME" />」，且可能包含「<ph name="PRODUCT_ID_FIELD_NAME" />」欄位。如果省略「<ph name="PRODUCT_ID_FIELD_NAME" />」欄位，建立的政策將適用於具有指定廠商 ID 的任何裝置。假如項目包含「<ph name="PRODUCT_ID_FIELD_NAME" />」欄位，但缺少「<ph name="VENDOR_ID_FIELD_NAME" />」欄位，則無法生效且會遭到忽略。
 
 如果不設定這項政策，所有網站都將使用全域預設值 (不會自動取得存取權)。</translation>
+<translation id="6206931465239817290">這項政策可用於控管 WebRTC 的 RTP 標頭加密功能，該功能定義於 RFC 9335（「cryptex」）中。如果將這項政策設為啟用，系統會為 WebRTC 協商 RTP 標頭加密，除非網站將其 WebRTC 設定中的 rtpHeaderEncryptionPolicy 選項設為「disable」。
+
+如果將這項政策設為停用，除非網站將其 WebRTC 設定中的 rtpHeaderEncryptionPolicy 選項設為「require」，否則系統不會為 WebRTC 提供或接受 RTP 標頭加密。
+
+如果未設定這項政策，該值將由 WebRTC RTP 標頭加密的預設推出程序決定。
+
+這項政策為臨時措施，將在未來的版本中移除。</translation>
 <translation id="6207607210601267301">針對遠端存取主機停用無 PIN 碼驗證機制</translation>
 <translation id="6207673917710036736">啟用擴充功能的原生評論提示和評分連結</translation>
 <translation id="6219841576688651072">禁止使用生成式 AI 總覽視窗分組功能。</translation>

@@ -608,6 +608,7 @@
 <translation id="7204669035546236137">어디서든 무엇이든 Chromium의 Gemini에게 물어보세요</translation>
 <translation id="7213008767289637091">Chromium을 도크에 고정하여 언제든지 빠르게 액세스하세요.</translation>
 <translation id="7213407614656404070">언제든지 메시지, 문서 및 다른 앱에서 링크를 클릭하여 Chromium을 사용하세요</translation>
+<translation id="7213668594856963160">여러 기기에서 저장된 결제 수단을 사용하려면 휴대전화 카메라로 QR 코드를 스캔하여 Chromium에 로그인하세요</translation>
 <translation id="7216228761061470870">데스크톱에서 이미지 검색을 사용하면 페이지 제목, URL, PDF를 포함한 콘텐츠가 서버로 전송됩니다.</translation>
 <translation id="7223968959479464213">작업 관리자 - Chromium</translation>
 <translation id="7227958669698166857"><ph name="EXISTING_USER" /> 계정은 이미 로그인되어 있습니다. 방문 기록을 별도로 보관하려면 내 프로필에서 <ph name="USER_EMAIL_ADDRESS" /> 주소로 Chromium에 로그인하세요. 이렇게 하면 모든 기기에서 저장된 정보 등을 사용할 수 있습니다.</translation>
@@ -668,6 +669,7 @@ Chromium에서 설정을 복구할 수 없습니다.</translation>
 <translation id="7747138024166251722">설치 프로그램이 임시 디렉터리를 만들지 못했습니다. 디스크 공간 및 설치 권한을 확인해 보세요.</translation>
 <translation id="7750130090210923118">기본 Chromium으로 재설정</translation>
 <translation id="7752521946322750699">Chromium에서 업무를 보호하기 위해 Chromium에 로그인하면 조직에서 특정 정보를 보거나 관리할 수 있습니다</translation>
+<translation id="7770690504993159060">여러 기기에서 저장된 주소를 사용하려면 휴대전화 카메라로 QR 코드를 스캔하여 Chromium에 로그인하세요</translation>
 <translation id="7781047659465034537">Chromium을 기본 브라우저로 설정하고 작업 표시줄에 고정하세요</translation>
 <translation id="7786760609782648049">Chromium의 속도를 높여보세요</translation>
 <translation id="7790626492778995050"><ph name="PAGE_TITLE" /> - Chromium Canary</translation>

@@ -108,6 +108,7 @@
 <translation id="1975069140856174874">Lần tới, khi mở Chrome trên <ph name="DEVICE_TYPE" />, bạn sẽ thấy lời nhắc sử dụng các tính năng an toàn tốt nhất của Google.</translation>
 <translation id="1975400514743766362">Mang theo các tính năng an toàn của Google mọi lúc, mọi nơi nhờ ứng dụng Chrome trên <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">An toàn hơn khi di chuyển nhờ tính năng Duyệt web an toàn có tăng cường bảo vệ trên Chrome cho iOS</translation>
+<translation id="1991042352722939351">Để sử dụng các phương thức thanh toán đã lưu trên mọi thiết bị, hãy quét mã QR bằng camera trên điện thoại rồi đăng nhập vào Chrome.</translation>
 <translation id="2001586581944147178">Đảm bảo những người có quyền truy cập vào dữ liệu lưu lượng truy cập Internet của bạn khó biết được các trang web bạn truy cập hơn. Chrome dùng một kết nối bảo mật để tra cứu địa chỉ IP của mỗi trang web trong DNS (Hệ thống tên miền).</translation>
 <translation id="2018879682492276940">Không cài đặt được. Vui lòng thử lại.</translation>
 <translation id="2024959665595762054">Để sử dụng và lưu dữ liệu trên Chrome vào Tài khoản Google, hãy xác minh danh tính của bạn</translation>
@@ -380,6 +381,7 @@ Nếu trang này không hoạt động như mong đợi, hãy thử cho phép t�
 <translation id="4720851490453439956">Google Updater Internal Service</translation>
 <translation id="4724676981607797757">Không cài đặt được do lỗi giao thức không được hỗ trợ.</translation>
 <translation id="4728575227883772061">Không cài đặt được do lỗi chưa xác định. Nếu Google Chrome hiện đang chạy, vui lòng đóng Google Chrome và thử lại.</translation>
+<translation id="473367911429858317">Mở tính năng Tìm kiếm bằng Chrome (Beta)</translation>
 <translation id="4737281654364167024">Để tiếp tục, hãy đăng nhập vào Chrome bằng <ph name="EMAIL" />. Việc này sẽ đảm bảo các chính sách của tổ chức bạn được áp dụng.</translation>
 <translation id="4741235124132242877">Đã ghim! Bạn có thể sử dụng lại Google Ống kính trên thanh công cụ</translation>
 <translation id="475321580758063259">Cập nhật Chrome để tiếp tục sử dụng dữ liệu Chrome trong Tài khoản Google <ph name="ACCOUNT_EMAIL" /> của bạn</translation>
@@ -439,6 +441,7 @@ Một số tính năng có thể không khả dụng. Vui lòng chỉ định th
 <translation id="524751727772074981">Hỏi bất cứ điều gì và từ bất cứ đâu với Gemini trong Chrome</translation>
 <translation id="5247617065091903691">Bạn có thể ghim bảng điều khiển bên của Google Tìm kiếm để đặt câu hỏi trong khi duyệt web</translation>
 <translation id="5271833978500241046">Sử dụng các kỹ năng này cùng với các tính năng khác của Gemini trong Chrome</translation>
+<translation id="5283588968558149078">Đưa AI vào hoạt động trong Chrome</translation>
 <translation id="528611299569739095">Trình duyệt được quản lý này có thể sử dụng phiên bản Gemini do <ph name="DOMAIN" /> thiết lập cho công việc. Phiên bản đó có thể tìm thông tin và đưa ra câu trả lời neo bám vào các tệp và dịch vụ của tổ chức. Để chuyển đổi, bạn cần chạy lại Chrome.</translation>
 <translation id="5320351714793324716">Nếu bạn cho phép cookie thì Chrome có thể dùng các cookie này khi tải trước</translation>
 <translation id="5321325624576443340">Không dùng được Google Ống kính. Hãy thử lại sau.</translation>
@@ -554,6 +557,7 @@ Một số tính năng có thể không khả dụng. Vui lòng chỉ định th
 <translation id="6357670763064300993">Gemini Enterprise trong Chrome</translation>
 <translation id="6360449101159168105">Mặc dù thẻ này không hoạt động nhưng bộ nhớ đã được giải phóng để giúp Chrome luôn hoạt động nhanh. Bạn có thể chọn luôn loại trừ trang web này khỏi trạng thái không hoạt động.</translation>
 <translation id="6362984640667950211"><ph name="EXISTING_USER" /> đã đăng nhập. Để tách biệt hoạt động duyệt web của bạn, hãy đăng nhập vào Chrome trong hồ sơ của riêng bạn qua địa chỉ <ph name="USER_EMAIL_ADDRESS" />. Bạn cũng có thể sử dụng danh sách đọc và nhiều nội dung khác trên mọi thiết bị của mình.</translation>
+<translation id="6366302786628407111">Mở tính năng Tìm kiếm bằng Chrome (Canary)</translation>
 <translation id="6401458660421980302">Để gửi thẻ này cho một thiết bị khác, hãy đăng nhập vào Chrome trên thiết bị đó</translation>
 <translation id="6412673304250309937">Kiểm tra đối chiếu các URL với danh sách trang web không an toàn được lưu trữ trong Chrome. Nếu một trang web cố ăn cắp mật khẩu của bạn hoặc nếu bạn tải một tệp gây hại xuống, Chrome cũng có thể gửi các URL, bao gồm cả các đoạn nội dung trên trang, đến tính năng Duyệt web an toàn.</translation>
 <translation id="6417690341895039567">{COUNT,plural, =1{Tổ chức sẽ tự động đóng Chrome sau 1 phút bạn không dùng đến. Dữ liệu duyệt web sẽ bị xoá. Dữ liệu này có thể bao gồm nhật ký, nội dung tự động điền và tệp đã tải xuống.}other{Tổ chức sẽ tự động đóng Chrome sau # phút bạn không dùng đến. Dữ liệu duyệt web sẽ bị xoá. Dữ liệu này có thể bao gồm nhật ký, nội dung tự động điền và tệp đã tải xuống.}}</translation>
@@ -598,6 +602,7 @@ Một số tính năng có thể không khả dụng. Vui lòng chỉ định th
 <translation id="6718739135284199302">Giúp Chrome hoạt động nhanh hơn</translation>
 <translation id="6734827584173583205">Gần đây bạn không truy cập trang web này. Chrome đã xoá <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> và <ph name="COUNT" /> quyền khác.</translation>
 <translation id="6737759643107005803">Chuyển về phiên bản Gemini không do <ph name="DOMAIN" /> quản lý</translation>
+<translation id="6741601331774111122">Để sử dụng các địa chỉ đã lưu trên mọi thiết bị, hãy quét mã QR bằng camera trên điện thoại rồi đăng nhập vào Chrome.</translation>
 <translation id="674891594898436429">Đóng phiên tìm kiếm đang diễn ra trong thẻ này</translation>
 <translation id="6750954913813541382">Để sửa lỗi chính tả, Chrome sẽ gửi văn bản mà bạn nhập vào trình duyệt này cho Google</translation>
 <translation id="6760235774835597023">Tăng tốc độ tải trang web bằng công cụ V8 của Chrome nhưng làm giảm khả năng chống lại các cuộc tấn công của Chrome. Chế độ cài đặt này đang bật.</translation>
@@ -634,6 +639,7 @@ Một số tính năng có thể không khả dụng. Vui lòng chỉ định th
 <translation id="7033785662379319359">AI trên thiết bị đã được cập nhật lên phiên bản mới và tinh gọn hơn, sẵn sàng giúp bạn làm các việc như tóm tắt, hiệu đính và nhiều việc khác</translation>
 <translation id="7047386856539490735">Những kết quả này có hữu ích không?</translation>
 <translation id="7051685429025310665">Gần đây bạn không truy cập trang web này. Chrome đã xoá <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" />, <ph name="PERMISSION_3" />.</translation>
+<translation id="7059905507071208031">Mở tính năng tìm kiếm bằng Chrome (Dev)</translation>
 <translation id="7059914902409643750">Biến Chrome thành trình duyệt của riêng bạn</translation>
 <translation id="7060643578009939353">Sử dụng Google Ống kính để tìm kiếm video này</translation>
 <translation id="7071827361006050863">Chrome sắp xoá dữ liệu duyệt web</translation>
@@ -686,6 +692,7 @@ Một số tính năng có thể không khả dụng. Vui lòng chỉ định th
 <translation id="7596160425942761210">Bạn có thể sử dụng Chrome mỗi khi nhấp vào đường liên kết trong thư/tin nhắn, tài liệu và các ứng dụng khác</translation>
 <translation id="7627609214560473136">Để bảo vệ dữ liệu của bạn, hãy cho phép Chrome loại bỏ quyền của các trang web mà gần đây bạn không truy cập.</translation>
 <translation id="7641148173327520642">Quản trị viên hệ thống đã định cấu hình Google Chrome để mở <ph name="ALTERNATIVE_BROWSER_NAME" /> khi truy cập vào <ph name="TARGET_URL_HOSTNAME" />.</translation>
+<translation id="7641653663372172285">Mở tính năng Tìm kiếm bằng Chrome (Dev)</translation>
 <translation id="7649070708921625228">Trợ giúp</translation>
 <translation id="7651907282515937834">Biểu trưng Chrome Enterprise</translation>
 <translation id="76531479118467370">Chrome đã chặn tệp tải xuống này do không thể xác minh tệp (vì bạn đã tắt tính năng Duyệt web an toàn)</translation>
@@ -753,6 +760,7 @@ Một số tính năng có thể không khả dụng. Vui lòng chỉ định th
 <translation id="8177472873527554730">Không tìm thấy nội dung trong trang</translation>
 <translation id="818985547157682832">Nút "Chế độ AI của Google Tìm kiếm" trên thanh công cụ vừa có biểu tượng mới. Hãy nhấp vào biểu tượng này để đặt câu hỏi trong khi duyệt web bằng Chế độ AI của Google Tìm kiếm.</translation>
 <translation id="8196526165798579689">Tìm kiếm bằng Chrome Dev</translation>
+<translation id="8209232955360150691">Mở tính năng tìm kiếm bằng Chrome (Canary)</translation>
 <translation id="8221491193165283816">Bạn thường chặn các thông báo. Để cho phép trang web này thông báo cho bạn, hãy nhấp vào đây.</translation>
 <translation id="8227493674161801700">Tìm kiếm bằng Chrome Beta</translation>
 <translation id="8233224921566021881">Chrome cần có quyền truy cập vào mạng cục bộ của bạn để tìm và sử dụng thiết bị ở gần</translation>
@@ -814,6 +822,7 @@ Bạn phải xoá bớt một số dấu trang thì mới có thể lưu dấu t
 <translation id="8656634243791296665">Mở Gemini trong Chrome Dev</translation>
 <translation id="8669527147644353129">Trình trợ giúp của Google Chrome</translation>
 <translation id="8679801911857917785">Tiện ích này cũng điều khiển trang nào được hiển thị khi bạn khởi động Chrome.</translation>
+<translation id="8687492176758920082">Mở tính năng tìm kiếm bằng Chrome (Beta)</translation>
 <translation id="8689408573494410517">Nút "Google Tìm kiếm trong bảng điều khiển bên" trên thanh công cụ vừa có biểu tượng mới. Hãy nhấp vào biểu tượng này để đặt câu hỏi trong khi duyệt web bằng Google Tìm kiếm trong bảng điều khiển bên.</translation>
 <translation id="8699232386626916686">Cập nhật Chrome để đảm bảo an toàn</translation>
 <translation id="8712637175834984815">Tôi hiểu</translation>

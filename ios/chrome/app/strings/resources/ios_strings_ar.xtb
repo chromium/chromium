@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">طلب إيقاف استخدام البيانات</translation>
 <translation id="1196534270480620381">أريد ملخّصًا موجزًا لهذه الصفحة</translation>
 <translation id="1199631150313925648">إدخال البيانات يدويًا</translation>
+<translation id="1199677389457917587">‏أكملَ Gemini تنفيذ المَهمة</translation>
 <translation id="1199963004393929848">مظهر باللون الأخضر</translation>
 <translation id="1201402288615127009">التالي</translation>
 <translation id="1204075260022434100">{count,plural, =1{تم حفظ الإشارة المرجعية في "{title}" ضِمن حسابك {email}}zero{تمّ حفظ {count} إشارة مرجعية في "{title}" ضِمن حسابك {email}}two{تمّ حفظ إشارتَين مرجعيتَين ({count}) في "{title}" ضِمن حسابك {email}}few{تمّ حفظ {count} إشارات مرجعية في "{title}" ضِمن حسابك {email}}many{تمّ حفظ {count} إشارة مرجعية في "{title}" ضِمن حسابك {email}}other{تمّ حفظ {count} إشارة مرجعية في "{title}" ضِمن حسابك {email}}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">تم تحميل الصفحة المطلوبة</translation>
 <translation id="2236949375853147973">نشاطي</translation>
 <translation id="2240256190924001613">ملف تحميل الإعدادات متوفِّر</translation>
+<translation id="2241594480823786541">‏إجراء من Gemini</translation>
 <translation id="2245007488813216650">جارٍ الترجمة…</translation>
 <translation id="2246445006133863463">‏يتيح لك هذا الخيار التحدّث مع Gemini باستخدام صوتك</translation>
 <translation id="2249119578464404734">انقر على الرمز "بحث" في أعلى الشاشة</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">من جهاز "<ph name="DEVICE_NAME" />"</translation>
 <translation id="2330607597130465898">بلا حماية</translation>
 <translation id="233375395665273385">الحذف وتسجيل الخروج</translation>
+<translation id="2348296388275815554">جارٍ تحميل الصفحة</translation>
 <translation id="2350463587705616331">لون خلفية بني داكن</translation>
 <translation id="2351097562818989364">تم إعادة ضبط إعداداتك للترجمة.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{‏يمكنك حفظ كلمة المرور الخاصة بنطاق {DOMAIN_ONE} في حسابك على Google (‏{EMAIL}).}=2{‏يمكنك حفظ كلمات المرور الخاصة بالنطاقين {DOMAIN_ONE} و{DOMAIN_TWO} في حسابك على Google (‏{EMAIL}).}=3{‏يمكنك حفظ كلمات المرور الخاصة بالنطاقات {DOMAIN_ONE} و{DOMAIN_TWO} و{OTHER_DOMAINS_COUNT} نطاق آخر في حسابك على Google (‏{EMAIL}).}zero{‏يمكنك حفظ كلمات المرور الخاصة بالنطاقات {DOMAIN_ONE} و{DOMAIN_TWO} و{OTHER_DOMAINS_COUNT} نطاق آخر في حسابك على Google (‏{EMAIL}).}few{‏يمكنك حفظ كلمات المرور الخاصة بالنطاقات {DOMAIN_ONE} و{DOMAIN_TWO} و{OTHER_DOMAINS_COUNT} نطاقات أخرى في حسابك على Google (‏{EMAIL}).}many{‏يمكنك حفظ كلمات المرور الخاصة بالنطاقات {DOMAIN_ONE} و{DOMAIN_TWO} و{OTHER_DOMAINS_COUNT} نطاقًا آخر في حسابك على Google (‏{EMAIL}).}other{‏يمكنك حفظ كلمات المرور الخاصة بالنطاقات {DOMAIN_ONE} و{DOMAIN_TWO} و{OTHER_DOMAINS_COUNT} نطاق آخر في حسابك على Google (‏{EMAIL}).}}</translation>
@@ -876,6 +879,8 @@
 <translation id="372115889256123713">الملفات المُخزّنة مؤقتًا</translation>
 <translation id="3725081662140949903">لمنع الآخرين من استخدام كلمة مرورك، يجب فتح "<ph name="APP" />" لتغييرها.</translation>
 <translation id="372676576864368480">الملء التلقائي لرقم البطاقة التي تنتهي بالأرقام <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">الترتيب حسب
+</translation>
 <translation id="3738428049780661523">‏تاريخ الإنشاء: ‎<ph name="DATE" /></translation>
 <translation id="3742498336182910186">ألبوم الكاميرا</translation>
 <translation id="3743545564993953213">‏يحاول هذا الموقع الإلكتروني فتح تطبيق Shortcuts.</translation>
@@ -1746,6 +1751,7 @@
 <translation id="6418346271604475326">‏جارٍ إعداد PDF</translation>
 <translation id="6420292512900923139">حدثت مشكلة أثناء استيراد بياناتك</translation>
 <translation id="6421038304268477484">النص المترجَم</translation>
+<translation id="6423067242406265958">‏ينفِّذ Gemini مَهمة حاليًا</translation>
 <translation id="6429213933892582367">‏افتح "خيارات كلمات المرور" (Password Options).</translation>
 <translation id="6435236283694032571">الإضافة إلى قائمة القراءة</translation>
 <translation id="6435307030888827407">البقاء في وضع تسجيل الخروج</translation>
@@ -2568,6 +2574,7 @@
 <translation id="8888595487174963247">إزالة التذكير</translation>
 <translation id="8890516388109605451">المصادر</translation>
 <translation id="8893208530912252670">الفيديوهات</translation>
+<translation id="8895196096783790958">‏‫Gemini بانتظار إدخال بيانات</translation>
 <translation id="890009681345348416">تم ملء أكثر من 40 كلمة مرور تلقائيًا</translation>
 <translation id="8900845556227858314">تطبيق المتصفّح</translation>
 <translation id="8903042868629070803">‏إذا كان عمرك 18 عامًا أو أكثر، تستعين Google أيضًا بسجلّك <ph name="BEGIN_LINK" />لتدريب نماذج الذكاء الاصطناعي التوليدي<ph name="END_LINK" />. يمكنك في أي وقت <ph name="BEGIN_LINK" />إيقاف هذا الإعداد<ph name="END_LINK" /> للمحادثات القادمة.</translation>

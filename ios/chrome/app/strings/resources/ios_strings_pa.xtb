@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">ਹਟਣ ਦੀ ਚੋਣ ਸੰਬੰਧੀ ਬੇਨਤੀ</translation>
 <translation id="1196534270480620381">ਮੈਨੂੰ ਇਸ ਪੰਨੇ ਦਾ ਛੋਟਾ ਜਿਹਾ ਸਾਰਾਂਸ਼ ਦਿਓ</translation>
 <translation id="1199631150313925648">ਹੱਥੀਂ ਦਾਖਲ ਕਰੋ</translation>
+<translation id="1199677389457917587">Gemini, ਕਾਰਜ ਪੂਰਾ ਹੋ ਗਿਆ</translation>
 <translation id="1199963004393929848">ਹਰਾ ਥੀਮ</translation>
 <translation id="1201402288615127009">ਅੱਗੇ</translation>
 <translation id="1204075260022434100">{count,plural, =1{ਬੁੱਕਮਾਰਕ ਨੂੰ ਤੁਹਾਡੇ ਖਾਤੇ, {email}, ਵਿੱਚ "{title}" ਵਿੱਚ ਰੱਖਿਅਤ ਕੀਤਾ ਗਿਆ}one{{count} ਬੁੱਕਮਾਰਕ ਨੂੰ ਤੁਹਾਡੇ ਖਾਤੇ, {email} ਵਿੱਚ "{title}" ਵਿੱਚ ਰੱਖਿਅਤ ਕੀਤਾ ਗਿਆ,}other{{count} ਬੁੱਕਮਾਰਕ ਨੂੰ ਤੁਹਾਡੇ ਖਾਤੇ, {email} ਵਿੱਚ "{title}" ਵਿੱਚ ਰੱਖਿਅਤ ਕੀਤਾ ਗਿਆ,}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">ਵੈੱਬਪੰਨਾ ਲੋਡ ਕੀਤਾ ਗਿਆ</translation>
 <translation id="2236949375853147973">ਮੇਰੀ ਸਰਗਰਮੀ</translation>
 <translation id="2240256190924001613">ਸੰਰੂਪਣ ਪ੍ਰੋਫਾਈਲ ਉਪਲਬਧ ਹੈ</translation>
+<translation id="2241594480823786541">Gemini ਕਾਰਵਾਈ</translation>
 <translation id="2245007488813216650">ਅਨੁਵਾਦ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ…</translation>
 <translation id="2246445006133863463">ਇਸ ਨਾਲ ਤੁਸੀਂ ਆਪਣੀ ਅਵਾਜ਼ ਦੀ ਵਰਤੋਂ ਕਰ ਕੇ Gemini ਨਾਲ ਚੈਟ ਕਰ ਸਕਦੇ ਹੋ</translation>
 <translation id="2249119578464404734">ਸਕ੍ਰੀਨ ਦੇ ਸਿਖਰ 'ਤੇ, 'ਖੋਜੋ' ਦੇ ਪ੍ਰਤੀਕ 'ਤੇ ਟੈਪ ਕਰੋ</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329"><ph name="DEVICE_NAME" /> ਤੋਂ</translation>
 <translation id="2330607597130465898">ਬਿਨਾਂ ਸੁਰੱਖਿਆ</translation>
 <translation id="233375395665273385">ਮਿਟਾਓ ਅਤੇ ਸਾਈਨ-ਆਊਟ ਕਰੋ</translation>
+<translation id="2348296388275815554">ਪੰਨਾ ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ</translation>
 <translation id="2350463587705616331">ਬੈਕਗ੍ਰਾਊਂਡ ਦਾ ਸੇਪੀਆ ਰੰਗ</translation>
 <translation id="2351097562818989364">ਤੁਹਾਡੀਆਂ ਅਨੁਵਾਦ ਸੈਟਿੰਗਾਂ ਰੀਸੈੱਟ ਕੀਤੀਆਂ ਗਈਆਂ ਹਨ।</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{ਤੁਸੀਂ {DOMAIN_ONE} ਦੇ ਲਈ ਆਪਣੇ Google ਖਾਤੇ {EMAIL} ਵਿੱਚ ਆਪਣਾ ਪਾਸਵਰਡ ਰੱਖਿਅਤ ਕਰ ਸਕਦੇ ਹੋ।}=2{ਤੁਸੀਂ {DOMAIN_ONE} ਅਤੇ {DOMAIN_TWO} ਦੇ ਲਈ ਆਪਣੇ Google ਖਾਤੇ {EMAIL} ਵਿੱਚ ਆਪਣੇ ਪਾਸਵਰਡ ਰੱਖਿਅਤ ਕਰ ਸਕਦੇ ਹੋ।}=3{ਤੁਸੀਂ {DOMAIN_ONE}, {DOMAIN_TWO} ਅਤੇ {OTHER_DOMAINS_COUNT} ਹੋਰ ਦੇ ਲਈ ਆਪਣੇ Google ਖਾਤੇ {EMAIL} ਵਿੱਚ ਆਪਣੇ ਪਾਸਵਰਡ ਰੱਖਿਅਤ ਕਰ ਸਕਦੇ ਹੋ।}one{ਤੁਸੀਂ {DOMAIN_ONE}, {DOMAIN_TWO} ਅਤੇ {OTHER_DOMAINS_COUNT} ਹੋਰ ਦੇ ਲਈ ਆਪਣੇ Google ਖਾਤੇ {EMAIL} ਵਿੱਚ ਆਪਣੇ ਪਾਸਵਰਡ ਰੱਖਿਅਤ ਕਰ ਸਕਦੇ ਹੋ।}other{ਤੁਸੀਂ {DOMAIN_ONE}, {DOMAIN_TWO} ਅਤੇ {OTHER_DOMAINS_COUNT} ਹੋਰ ਦੇ ਲਈ ਆਪਣੇ Google ਖਾਤੇ {EMAIL} ਵਿੱਚ ਆਪਣੇ ਪਾਸਵਰਡ ਰੱਖਿਅਤ ਕਰ ਸਕਦੇ ਹੋ।}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">ਕੈਸ਼ੇ ਕੀਤੀਆਂ ਫ਼ਾਈਲਾਂ</translation>
 <translation id="3725081662140949903">ਦੂਜਿਆਂ ਨੂੰ ਤੁਹਾਡੇ ਪਾਸਵਰਡ ਦੀ ਵਰਤੋਂ ਕਰਨ ਤੋਂ ਰੋਕਣ ਲਈ, ਆਪਣਾ ਪਾਸਵਰਡ ਬਦਲਣ ਲਈ <ph name="APP" /> ਐਪ ਖੋਲ੍ਹੋ</translation>
 <translation id="372676576864368480"><ph name="LAST_DIGITS" /> ਨਾਲ ਸਮਾਪਤ ਹੋਣ ਵਾਲੇ ਕਾਰਡ ਨੰਬਰ ਨੂੰ ਆਟੋਫਿਲ ਕਰੋ</translation>
+<translation id="3735740477244556633">ਇਸ ਮੁਤਾਬਕ ਕ੍ਰਮ-ਬੱਧ ਕਰੋ</translation>
 <translation id="3738428049780661523">ਬਣਾਉਣ ਦੀ ਤਾਰੀਖ <ph name="DATE" /></translation>
 <translation id="3742498336182910186">ਕੈਮਰਾ ਰੋਲ</translation>
 <translation id="3743545564993953213">ਇਹ ਸਾਈਟ "ਸ਼ਾਰਟਕੱਟ" ਐਪਲੀਕੇਸ਼ਨ ਨੂੰ ਖੋਲ੍ਹਣ ਦੀ ਕੋਸ਼ਿਸ਼ ਕਰ ਰਹੀ ਹੈ।</translation>
@@ -1748,6 +1752,7 @@ Handoff ਨੂੰ ਵੀ ਸੈਟਿੰਗਾਂ ਦੇ 'ਆਮ' ਸੈਕਸ਼�
 <translation id="6418346271604475326">PDF ਤਿਆਰ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ</translation>
 <translation id="6420292512900923139">ਤੁਹਾਡੇ ਡਾਟੇ ਨੂੰ ਆਯਾਤ ਕਰਨ ਵਿੱਚ ਸਮੱਸਿਆ ਆਈ</translation>
 <translation id="6421038304268477484">ਅਨੁਵਾਦ ਕੀਤੀ ਲਿਖਤ</translation>
+<translation id="6423067242406265958">Gemini, ਕਾਰਜ ਚੱਲ ਰਿਹਾ ਹੈ</translation>
 <translation id="6429213933892582367">ਪਾਸਵਰਡ ਵਿਕਲਪ ਖੋਲ੍ਹੋ</translation>
 <translation id="6435236283694032571">ਪੜ੍ਹਨ-ਸੂਚੀ ਵਿੱਚ ਸ਼ਾਮਲ ਕਰੋ</translation>
 <translation id="6435307030888827407">ਸਾਈਨ-ਆਊਟ ਰਹੋ</translation>
@@ -2569,6 +2574,7 @@ Handoff ਨੂੰ ਵੀ ਸੈਟਿੰਗਾਂ ਦੇ 'ਆਮ' ਸੈਕਸ਼�
 <translation id="8888595487174963247">ਰਿਮਾਈਂਡਰ ਹਟਾਓ</translation>
 <translation id="8890516388109605451">ਸਰੋਤ</translation>
 <translation id="8893208530912252670">ਵੀਡੀਓ</translation>
+<translation id="8895196096783790958">Gemini, ਇਨਪੁੱਟ ਦੀ ਲੋੜ ਹੈ</translation>
 <translation id="890009681345348416">40+ ਪਾਸਵਰਡ ਆਟੋਫਿਲ ਕੀਤੇ ਗਏ</translation>
 <translation id="8900845556227858314">ਬ੍ਰਾਊਜ਼ਰ ਐਪ</translation>
 <translation id="8903042868629070803">ਜੇ ਤੁਹਾਡੀ ਉਮਰ 18 ਸਾਲ ਜਾਂ ਇਸ ਤੋਂ ਵੱਧ ਹੈ, ਤਾਂ Google ਤੁਹਾਡੇ ਇਤਿਹਾਸ ਦੀ ਵਰਤੋਂ <ph name="BEGIN_LINK" />ਜਨਰੇਟਿਵ AI ਮਾਡਲਾਂ ਨੂੰ ਸਿਖਲਾਈ ਦੇਣ<ph name="END_LINK" /> ਲਈ ਵੀ ਕਰਦਾ ਹੈ। ਤੁਸੀਂ ਭਵਿੱਖੀ ਚੈਟਾਂ ਲਈ ਕਿਸੇ ਵੀ ਵੇਲੇ <ph name="BEGIN_LINK" />ਇਸਨੂੰ ਬੰਦ<ph name="END_LINK" /> ਕਰ ਸਕਦੇ ਹੋ।</translation>

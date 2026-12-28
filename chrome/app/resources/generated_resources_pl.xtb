@@ -432,6 +432,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="1464047267926346987">Zapisuj hasła, zakładki i inne dane</translation>
 <translation id="1465176863081977902">K&amp;opiuj adres audio</translation>
 <translation id="146522654774760805">Hasła i autouzupełnianie</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{1 grupa}few{# grupy}many{# grup}other{# grupy}}</translation>
 <translation id="1467005863208369884">Nie można zweryfikować tego pliku, ponieważ Bezpieczne przeglądanie jest wyłączone</translation>
 <translation id="1467432559032391204">W lewo</translation>
 <translation id="1468571364034902819">Nie można użyć tego profilu</translation>
@@ -597,6 +598,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="1641113438599504367">Bezpieczne przeglądanie</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{Nie udało się zaimportować 1 innego hasła, ponieważ jest ono nieprawidłowo sformatowane}few{Nie udało się zaimportować {NUM_PASSWORDS} innych haseł, ponieważ są one nieprawidłowo sformatowane}many{Nie udało się zaimportować {NUM_PASSWORDS} innych haseł, ponieważ są one nieprawidłowo sformatowane}other{Nie udało się zaimportować {NUM_PASSWORDS} innego hasła, ponieważ są one nieprawidłowo sformatowane}}</translation>
 <translation id="1642299742557467312">Ten plik może uszkodzić urządzenie</translation>
+<translation id="1643866364773969235">Tryb czytania: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">Historia</translation>
 <translation id="1644852018355792105">Wpisz klucz Bluetooth urządzenia <ph name="DEVICE" /></translation>
 <translation id="1645004815457365098">Nieznane źródło</translation>
@@ -1173,6 +1175,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="2270627217422354837">Wymiana danych z dowolnym urządzeniem w domenach: <ph name="DOMAINS" /></translation>
 <translation id="2270668657177045040">Witryna i jej subdomeny mogą zobaczyć, jakie powiązane aplikacje internetowe są zainstalowane na Twoim urządzeniu.</translation>
 <translation id="2271452184061378400">Tutaj są zapisane Twoje grupy kart</translation>
+<translation id="2271712064833831341">Tryb czytania: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">Dowiedz się, jak instalować aplikacje internetowe</translation>
 <translation id="2275352532065325930">Pozycja wyszukiwania kart</translation>
 <translation id="2276192166848926921">Zmienić konto?</translation>
@@ -1846,6 +1849,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="3022978424994383087">Nie rozumiem.</translation>
 <translation id="3023204744987201088">&amp;Informacje kontaktowe</translation>
 <translation id="3025905136198521738">Uporządkuj widok dzielony – aktywny jest widok po lewej stronie</translation>
+<translation id="3026804959530722774">Wcześniej</translation>
 <translation id="3028445648481691885">Pobieranie zostało anulowane</translation>
 <translation id="3030772324014024606">Edytuj</translation>
 <translation id="3030795534674718505">Z uprawnieniami do używania zapisanych informacji o Tobie</translation>
@@ -4484,6 +4488,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="5902400038326841449">Menedżer haseł Google jest wyłączony</translation>
 <translation id="5902892210366342391">Wyświetlaj ostrzeżenia przed wejściem na niezabezpieczone strony w trybie incognito</translation>
 <translation id="5906457147959147328">Nadal zezwalaj tej stronie na używanie identyfikatorów do odtwarzania treści chronionych</translation>
+<translation id="5906549184882174190">Tryb przeglądania prywatnego</translation>
 <translation id="5910363049092958439">Zapisz gra&amp;fikę jako...</translation>
 <translation id="5911030830365207728">Tłumacz Google</translation>
 <translation id="5911545422157959623">Zakładki są niedostępne w trybie gościa</translation>
@@ -4564,7 +4569,6 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="5990386583461751448">Przetłumaczona</translation>
 <translation id="5991039386730545918">Wybrany motyw kolorystyczny strony jest używany tylko wtedy, gdy włączony jest wysoki kontrast systemu</translation>
 <translation id="5992652489368666106">Bez obramowania</translation>
-<translation id="599463189994396731">Tutaj będą widoczne pliki, które otworzysz lub które zostaną Ci udostępnione</translation>
 <translation id="5996490984199062729">Twój profil nie został skonfigurowany</translation>
 <translation id="5997337190805127100">Więcej informacji o uprawnieniach dostępu do stron</translation>
 <translation id="5997562608469198702">Pokaż szczegóły: <ph name="MODEL_CATEGORY" /></translation>
@@ -6080,6 +6084,7 @@ Masz jeszcze # przejętego hasła. Menedżer haseł Google zaleca, aby jak najs
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# wpis autouzupełniania}few{# wpisy autouzupełniania}many{# wpisów autouzupełniania}other{# wpisu autouzupełniania}}</translation>
 <translation id="7625568159987162309">Pokaż uprawnienia i zapisane dane wszystkich witryn</translation>
 <translation id="7625823789272218216">Nowa karta po lewej</translation>
+<translation id="7627109282234426195">Zsynchronizuj historię, aby zobaczyć karty według urządzenia</translation>
 <translation id="762730429396410864">Ręcznie ustaw poziom wydajności procesora zgłaszany witrynom</translation>
 <translation id="7627749368210392160">Strony mogą korzystać z tej funkcji, aby uzyskiwać dostęp do innych urządzeń w sieci lokalnej</translation>
 <translation id="7629206210984165492">Przygaszony</translation>
@@ -6598,12 +6603,14 @@ Przechowuj plik klucza w bezpiecznym miejscu. Będzie on potrzebny do utworzenia
 <translation id="8187447507633277520">Podczas wypełniania haseł używaj odcisku palca</translation>
 <translation id="8188389033983459049">Sprawdź ustawienia urządzenia i włącz tę opcję, by kontynuować</translation>
 <translation id="8188742492803591566">Aby rozpocząć przesyłanie ekranu, wpisz kod dostępu widoczny na urządzeniu Chromecast lub telewizorze.</translation>
+<translation id="8189110906053751347">i jeszcze <ph name="COUNT" /> o <ph name="START_TIME" /></translation>
 <translation id="8189257540098107776">Nie udało się połączyć z Menedżerem haseł Google</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> i jeszcze 1}few{<ph name="TAB_TITLES" /> i jeszcze #}many{<ph name="TAB_TITLES" /> i jeszcze #}other{<ph name="TAB_TITLES" /> i jeszcze #}}</translation>
 <translation id="8191230140820435481">Zarządzanie Twoimi aplikacjami, rozszerzeniami i motywami</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> chce udostępnić zawartość Twojego ekranu.</translation>
 <translation id="8192987867137903606">Zatrzymaj rozpoznawanie mowy</translation>
 <translation id="8193195501228940758">Usuń <ph name="WEBSITE" /></translation>
+<translation id="8195191503358432289">Dodawanie hasła</translation>
 <translation id="8197673340773315084">Dodaj nazwę lub etykietę, np. Praca lub Osobisty</translation>
 <translation id="8198181050118789419">Motyw: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">Przesyłam kartę</translation>
@@ -7028,6 +7035,7 @@ Przechowuj plik klucza w bezpiecznym miejscu. Będzie on potrzebny do utworzenia
 <translation id="8654151524613148204">Plik jest zbyt duży dla komputera. Przepraszamy.</translation>
 <translation id="8657393004602556571">Rezygnujesz z przesłania opinii?</translation>
 <translation id="865857184419171576">Język tłumaczenia napisów</translation>
+<translation id="8658910394911948412">Karty z innych urządzeń</translation>
 <translation id="865936634714975126">Dodaj parametr zapytania w adresie URL, aby wybrać typy podczas wczytywania strony. Przykład: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">Zaplanowano aktualizację</translation>
 <translation id="8660288500924118793">Widząc kalendarz, możesz łatwiej przejść do następnego wydarzenia w Kalendarzu Google.
@@ -7041,6 +7049,7 @@ Przechowuj plik klucza w bezpiecznym miejscu. Będzie on potrzebny do utworzenia
 <translation id="8665110742939124773">Nieprawidłowy kod dostępu. Spróbuj jeszcze raz.</translation>
 <translation id="8666321716757704924">Witryna <ph name="WEBSITE" /> ponownie ma uprawnienia</translation>
 <translation id="8667261224612332309">Masz hasła, które można poprawić</translation>
+<translation id="8667433043788154806">Także o <ph name="START_TIME" /></translation>
 <translation id="8667543835349994431">Otwórz &amp;za pomocą…</translation>
 <translation id="8670537393737592796">Aby szybko tu wrócić, zainstaluj aplikację <ph name="APP_NAME" /> (kliknij przycisk instalacji)</translation>
 <translation id="8673026256276578048">Szukaj w internecie</translation>

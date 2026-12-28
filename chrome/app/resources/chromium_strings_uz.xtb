@@ -604,6 +604,7 @@ Ayrim bukmarklar hisobingizdan oʻchirilmaguncha yangilari saqlanmaydi. Hozir hi
 <translation id="7204669035546236137">Chromium ichida Gemini yordamchisiga istalgan savolni bering</translation>
 <translation id="7213008767289637091">Istalganda tez ochish uchun Chromiumni Dokda qoldiring</translation>
 <translation id="7213407614656404070">Xabarlar, hujjatlar va boshqa ilovalardagi havolalarni har doim Chromium orqali ochish</translation>
+<translation id="7213668594856963160">Saqlangan toʻlov usullaringizdan barcha qurilmalarda foydalanish uchun telefoningiz kamerasi bilan QR kodni skanerlang va Chromium hisobiga kiring.</translation>
 <translation id="7216228761061470870">Kompyuterda Rasm orqali qidiruv ishlatilganda sahifa sarlavhasi, URL manzili va kontent (jumladan, PDF fayllar) serverga yuboriladi.</translation>
 <translation id="7223968959479464213">Vazifalar menejeri – Chromium</translation>
 <translation id="7227958669698166857"><ph name="EXISTING_USER" /> hisobiga allaqachon kirilgan. Internetni alohida kezish uchun Chromiumga shaxsiy profilingiz (<ph name="USER_EMAIL_ADDRESS" />) orqali kiring. Shuningdek, saqlangan maʼlumotlar va boshqa maʼlumotlardan barcha qurilmalarda foydalana olasiz.</translation>
@@ -664,6 +665,7 @@ Chromium sozlamalaringizni qaytadan tiklay olmadi.</translation>
 <translation id="7747138024166251722">O‘rnatish dasturi vaqtinchalik katalog yarata olmadi. Sizda ilovalar o‘rnatish uchun yetarli vakolat yoki disk yetarli bo‘sh joy yo‘q bo‘lsa kerak.</translation>
 <translation id="7750130090210923118">Chromium birlamchi mavzusini tiklash</translation>
 <translation id="7752521946322750699">Chromiumda ishingiz xavfsizligini taʼminlash uchun tashkilotingiz Chromium hisobingizga kirganingizda ayrim maʼlumotlarni koʻrishi yoki boshqarishi mumkin.</translation>
+<translation id="7770690504993159060">Saqlangan manzillardan qurilmalarda foydalanish maqsadida Chromium hisobiga kirish uchun telefon kamerasi orqali QR kodni skanerlang.</translation>
 <translation id="7781047659465034537">Chromiumni birlamchi etib tayinlang va vazifalar paneliga mahkamlang</translation>
 <translation id="7786760609782648049">Chromiumni tezlashtirish</translation>
 <translation id="7790626492778995050"><ph name="PAGE_TITLE" /> - Chromium Canary</translation>

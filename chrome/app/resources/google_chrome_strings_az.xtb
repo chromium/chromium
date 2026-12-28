@@ -108,6 +108,7 @@ Bəzi funksiyalar əlçatmaz ola bilər ki, nəticədə tərcihlərə edilən d�
 <translation id="1975069140856174874">Növbəti dəfə <ph name="DEVICE_TYPE" /> cihazında Chrome-u açdığınız zaman Google-un ən yaxşı təhlükəsizlik funksiyalarını əldə etmək üçün göstəriş görəcəksiniz.</translation>
 <translation id="1975400514743766362"><ph name="DEVICE_TYPE" /> cihazındakı Chrome tətbiqi ilə Google-un təhlükəsizlik imkanlarından istənilən vaxt, istənilən yerdə istifadə edin</translation>
 <translation id="1979600810166324878">iOS üçün Chrome-da Qabaqcıl Güvənli Baxış ilə yolda daha təhlükəsiz olun</translation>
+<translation id="1991042352722939351">Yadda saxlanılmış ödəniş metodlarını cihazlarda istifadə etmək üçün telefonun kamerası ilə QR kodunu skanlayaraq Chrome-a daxil olun.</translation>
 <translation id="2001586581944147178">İnternet trafikinizə girişi olanların daxil olduğunuz saytları görməsini çətinləşdirin. Chrome saytın IP ünvanını DNS-də (Domen adı sistemi) axtarmaq üçün güvənli bağlantıdan istifadə edir.</translation>
 <translation id="2018879682492276940">Quraşdırma alınmadı. Yenidən sınayın.</translation>
 <translation id="2024959665595762054">Chrome datasını Google Hesabınızda istifadə etmək və yadda saxlamaq üçün kimliyinizi doğrulayın</translation>
@@ -601,6 +602,7 @@ Bəzi funksiyalar əlçatmaz ola bilər. Xüsusi profil direktoriyası göstəri
 <translation id="6718739135284199302">Chrome'u sürətli edin</translation>
 <translation id="6734827584173583205">Bu yaxınlarda daxil olmamısınız. Chrome sildi: <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> və daha <ph name="COUNT" /> icazə.</translation>
 <translation id="6737759643107005803"><ph name="DOMAIN" /> tərəfindən idarə olunmayan Gemini-a qayıdın</translation>
+<translation id="6741601331774111122">Yadda saxlanılmış ünvanları cihazlarda istifadə etmək üçün telefonun kamerası ilə QR kodunu skanlayaraq Chrome-a daxil olun.</translation>
 <translation id="674891594898436429">Bu tabda aktiv axtarışı bağlayın</translation>
 <translation id="6750954913813541382">Orfoqrafik səhvləri düzəltmək üçün Chrome brauzerində yazdığınız mətni Google'a göndərir</translation>
 <translation id="6760235774835597023">Chrome-un V8 mühərriki ilə saytları sürətləndirir, lakin Chrome-un hücumlara qarşı müqavimətini bir qədər azaldır. Bu ayar aktivdir.</translation>

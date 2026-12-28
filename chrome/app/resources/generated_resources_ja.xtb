@@ -238,8 +238,8 @@
 <translation id="1227660082540388410">パスキーの編集</translation>
 <translation id="1227993798763400520">キャストできませんでした。もう一度お試しください。</translation>
 <translation id="123061949293974774"><ph name="PRESET_NAME" /> に戻す</translation>
-<translation id="1230961867057865279">ページが <ph name="LANGUAGE" /> ではない場合</translation>
-<translation id="1231489110997683307">ページが <ph name="LANGUAGE" /> ではない場合</translation>
+<translation id="1230961867057865279">ページが<ph name="LANGUAGE" />ではない</translation>
+<translation id="1231489110997683307">ページが<ph name="LANGUAGE" />ではない</translation>
 <translation id="1231572247662419826">サイトがマウス入力の取得と使用を要求できるようにする</translation>
 <translation id="1232569758102978740">無題</translation>
 <translation id="1233497634904001272">リクエストを完了するには、セキュリティ キーをもう一度タップしてください。</translation>
@@ -432,6 +432,7 @@
 <translation id="1464047267926346987">パスワードやブックマークなどを保存できます</translation>
 <translation id="1465176863081977902">オーディオ アドレスをコピー(&amp;C)</translation>
 <translation id="146522654774760805">パスワードと自動入力</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{1 件のグループ}other{# 件のグループ}}</translation>
 <translation id="1467005863208369884">セーフ ブラウジングが無効になっているため、このファイルを確認できません</translation>
 <translation id="1467432559032391204">左</translation>
 <translation id="1468571364034902819">このプロフィールは使用できません</translation>
@@ -597,9 +598,11 @@
 <translation id="1641113438599504367">セーフ ブラウジング</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{その他 1 件のパスワードは、形式が正しくないためインポートされませんでした}other{その他 {NUM_PASSWORDS} 件のパスワードは、形式が正しくないためインポートされませんでした}}</translation>
 <translation id="1642299742557467312">このファイルはデバイスに危害を及ぼす可能性があります</translation>
+<translation id="1643866364773969235">リーディング モード: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">履歴</translation>
 <translation id="1644852018355792105">デバイス（<ph name="DEVICE" />）の Bluetooth パスキーを入力してください</translation>
 <translation id="1645004815457365098">不明な提供元</translation>
+<translation id="164527716186311604">{COUNT,plural, =1{1 個のタブ}other{# 個のタブ}}</translation>
 <translation id="1647408325348388858"><ph name="FILE_NAME" /> をこのウェブアプリで開いて編集しますか？</translation>
 <translation id="1648401604841225489">パスキーのロックを解除</translation>
 <translation id="1650723160137517362">下のビューでリンクを開く</translation>
@@ -1173,6 +1176,7 @@
 <translation id="2270627217422354837">ドメイン <ph name="DOMAINS" /> のデバイスとのデータ交換</translation>
 <translation id="2270668657177045040">サイトとそのサブドメインは、デバイスにインストールされている関連ウェブ アプリケーションを確認する場合があります。</translation>
 <translation id="2271452184061378400">タブグループはここに保存されます</translation>
+<translation id="2271712064833831341">リーディング モード: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">ウェブアプリをインストールする方法</translation>
 <translation id="2275352532065325930">タブ検索の位置</translation>
 <translation id="2276192166848926921">アカウントを変更しますか？</translation>
@@ -1523,6 +1527,7 @@
 <translation id="2667144577800272420"><ph name="APP_NAME" /> と同じリンクを開くよう設定されているアプリが複数あります。設定を変更すると、<ph name="APP_NAME_2" />、<ph name="APP_NAME_3" /> で対応リンクを開けなくなります。</translation>
 <translation id="2667463864537187133">スペルチェックの管理</translation>
 <translation id="2668604389652548400">削除するか、<ph name="BEGIN_LINK" />Chrome ウェブストア<ph name="END_LINK" />にある同様の拡張機能に置き換えてください。</translation>
+<translation id="2668694686149473064">スマートフォンで住所にアクセス</translation>
 <translation id="2669250147452250961">オンにすると、他のデバイスの閲覧履歴とタブにアクセスできます</translation>
 <translation id="2669454659051515572">ダウンロードしたファイルは、このデバイスのすべてのユーザーが確認できます</translation>
 <translation id="2670102641511624474"><ph name="APP_NAME" /> が Chrome タブを共有しています。</translation>
@@ -1691,7 +1696,7 @@
 <translation id="2853121255651601031">パスワードが保存されました</translation>
 <translation id="2855243985454069333">同期しているすべてのデバイスから履歴を削除します</translation>
 <translation id="2855812646048059450"><ph name="CREDENTIAL_PROVIDER" /> でログイン</translation>
-<translation id="2857047802954430547">ログインすると、パスワード、ブックマーク、その他の設定を、すべてのデバイスで同期して使用できます</translation>
+<translation id="2857047802954430547">ログインすると、すべてのデバイスでパスワードやブックマークなどの設定を同期して使用できます</translation>
 <translation id="2859741939921354763"><ph name="BRAND" /> にパスワードをインポートします</translation>
 <translation id="2860284453253554297">エンタープライズ ポリシー</translation>
 <translation id="2862986593239703553">このカード</translation>
@@ -4039,7 +4044,7 @@
 <translation id="5370819323174483825">再読み込み(&amp;R)</translation>
 <translation id="5372632722660566343">アカウントなしで続行</translation>
 <translation id="5375517140689139594">リーディング モード（<ph name="READING_MODE_SHORTCUT" />）</translation>
-<translation id="5375577102295339548">サイトは、あなたが bot でないことを確認する情報を提供できます。</translation>
+<translation id="5375577102295339548">サイトは、あなたが bot でないことを確認できます</translation>
 <translation id="5376094717770783089">アクセスをリクエスト</translation>
 <translation id="5376169624176189338">クリックして前に戻るか、長押しで履歴を表示</translation>
 <translation id="5376931455988532197">ファイル サイズが大きすぎます</translation>
@@ -4068,6 +4073,7 @@
 <translation id="5408750356094797285">ズーム: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">Google アカウントから削除</translation>
 <translation id="5410889048775606433">フューシャピンク</translation>
+<translation id="5411340946407829490">スマートフォンでお支払い方法にアクセス</translation>
 <translation id="5414566801737831689">アクセスしたウェブサイトのアイコンの読み取り</translation>
 <translation id="5414836363063783498">確認しています…</translation>
 <translation id="5415497281076257439">語句</translation>
@@ -4492,6 +4498,7 @@
 <translation id="5902400038326841449">Google パスワード マネージャーはオフになっています</translation>
 <translation id="5902892210366342391">シークレット モードで安全でないサイトにアクセスする前に警告を表示する</translation>
 <translation id="5906457147959147328">このサイトによる識別子の使用と保護されたコンテンツの再生を引き続き許可する</translation>
+<translation id="5906549184882174190">アイソレート</translation>
 <translation id="5910363049092958439">名前を付けて画像を保存(&amp;V)...</translation>
 <translation id="5911030830365207728">Google 翻訳</translation>
 <translation id="5911545422157959623">ゲストモードではブックマークを使用できません</translation>
@@ -4502,7 +4509,7 @@
   公開指数（<ph name="PUBLIC_EXPONENT_NUM_BITS" /> ビット）:
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">データの保存を許可する</translation>
-<translation id="5915683862610989323">後でスケジュール設定</translation>
+<translation id="5915683862610989323">後で実行するようスケジュール設定</translation>
 <translation id="5916664084637901428">オン</translation>
 <translation id="59174027418879706">有効</translation>
 <translation id="5922493635960054020">初めてアクセスするサイトで JavaScript オプティマイザーへのアクセスをブロックします。セーフ ブラウジングが必要です。</translation>
@@ -4572,7 +4579,6 @@
 <translation id="5990386583461751448">翻訳済み</translation>
 <translation id="5991039386730545918">選択したページのカラーテーマは、システムの高コントラストがオンになっている場合にのみ使用されます</translation>
 <translation id="5992652489368666106">余白なし</translation>
-<translation id="599463189994396731">開いたファイルや共有されたファイルがここに表示されます</translation>
 <translation id="5996490984199062729">プロフィールが設定されていません</translation>
 <translation id="5997337190805127100">サイトアクセスの詳細</translation>
 <translation id="5997562608469198702"><ph name="MODEL_CATEGORY" /> の詳細を表示</translation>
@@ -5472,7 +5478,7 @@
 <translation id="696942486482903620">Google アカウントにパスワードを保存すると、このデバイスやログインしている他のデバイスで使用できるようになります</translation>
 <translation id="6970480684834282392">起動タイプ</translation>
 <translation id="6970543303783413625">パスワードをインポートできません。一度にインポートできるパスワードは最大 <ph name="COUNT" /> 件です。</translation>
-<translation id="6970861306198150268">このサイトの現在のパスワードを保存していることをご確認ください</translation>
+<translation id="6970861306198150268">必ずこのサイトの現在のパスワードを保存してください。</translation>
 <translation id="6971184043765343932">アップロードした画像</translation>
 <translation id="6971570759801670426">ユーザー名 <ph name="USER_EMAIL" /> の <ph name="CREDENTIAL_TYPE" /> を編集</translation>
 <translation id="6972562776435626296">プロファイルやモードが異なるウィンドウ間でタブを移動することはできません。</translation>
@@ -6086,6 +6092,7 @@
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{自動入力エントリ # 件}other{自動入力エントリ # 件}}</translation>
 <translation id="7625568159987162309">すべてのサイトに保存されている権限とデータを表示</translation>
 <translation id="7625823789272218216">左側の新しいタブ</translation>
+<translation id="7627109282234426195">履歴を同期してデバイスごとにタブを表示</translation>
 <translation id="762730429396410864">ウェブサイトに報告される CPU のパフォーマンス ティアを手動で設定します</translation>
 <translation id="7627749368210392160">サイトはこの機能を使用して、ローカル ネットワーク上の他のデバイスにアクセスできます</translation>
 <translation id="7629206210984165492">控え目</translation>
@@ -6604,12 +6611,14 @@
 <translation id="8187447507633277520">パスワードの入力時に指紋認証を使用する</translation>
 <translation id="8188389033983459049">続行するには、デバイスの設定で Bluetooth をオンにしてください</translation>
 <translation id="8188742492803591566">Chromecast またはテレビに表示されたアクセスコードを入力すると画面でキャストを開始できます。</translation>
+<translation id="8189110906053751347">他 <ph name="COUNT" /> 件（<ph name="START_TIME" />）</translation>
 <translation id="8189257540098107776">Google パスワード マネージャーにアクセスできません</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" />、他 1 件}other{<ph name="TAB_TITLES" />、他 # 件}}</translation>
 <translation id="8191230140820435481">アプリ、拡張機能、テーマを管理する</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> が画面コンテンツの共有をリクエストしています。</translation>
 <translation id="8192987867137903606">音声入力を停止</translation>
 <translation id="8193195501228940758"><ph name="WEBSITE" /> を削除</translation>
+<translation id="8195191503358432289">パスワードを追加</translation>
 <translation id="8197673340773315084">名前やラベル（仕事、個人など）を入力</translation>
 <translation id="8198181050118789419">テーマ: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">タブをキャスト中</translation>
@@ -7034,6 +7043,7 @@
 <translation id="8654151524613148204">ファイル サイズが大きすぎるため、お使いのパソコンでは処理できません。</translation>
 <translation id="8657393004602556571">フィードバックを破棄してもよろしいですか？</translation>
 <translation id="865857184419171576">字幕の翻訳先</translation>
+<translation id="8658910394911948412">他のデバイスのタブ</translation>
 <translation id="865936634714975126">ページ読み込み時にタイプを選択するには、URL にクエリ パラメータを追加します。例: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">アップデートが予定されています</translation>
 <translation id="8660288500924118793">Outlook カレンダーの次の予定を簡単に確認できるよう、カレンダーが表示されています。
@@ -7049,6 +7059,7 @@
 <translation id="8665110742939124773">間違ったアクセスコードが入力されました。もう一度お試しください。</translation>
 <translation id="8666321716757704924"><ph name="WEBSITE" /> にもう一度権限を許可しました</translation>
 <translation id="8667261224612332309">改善できるパスワードがあります</translation>
+<translation id="8667433043788154806">他にも: <ph name="START_TIME" /></translation>
 <translation id="8667543835349994431">アプリで開く(&amp;W)...</translation>
 <translation id="8670537393737592796">このページにすぐにアクセスできるようにするには、インストール ボタンをクリックして <ph name="APP_NAME" /> をインストールしてください</translation>
 <translation id="8673026256276578048">ウェブ検索...</translation>
@@ -7089,6 +7100,7 @@
 <translation id="8707318721234217615">文字間隔</translation>
 <translation id="8707562594602678416">名所</translation>
 <translation id="8708000541097332489">終了時に消去</translation>
+<translation id="8708043578976142479"><ph name="TAB_COUNT" /> · <ph name="GROUP_COUNT" /></translation>
 <translation id="870805141700401153">Microsoft 個別コード署名</translation>
 <translation id="8708671767545720562">詳細情報(&amp;M)</translation>
 <translation id="8709234440040320647">（アイソレート　モード）</translation>

@@ -110,6 +110,7 @@ Maaaring hindi available ang ilang tampok at hindi mase-save ang mga pagbabago s
 <translation id="1975069140856174874">Sa susunod na buksan mo ang Chrome sa iyong <ph name="DEVICE_TYPE" />, makakakita ka ng prompt na kunin ang pinakamahuhusay na pangkaligtasang feature ng Google.</translation>
 <translation id="1975400514743766362">Dalhin ang kaligtasan ng Google nang on the go gamit ang Chrome app sa iyong <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Manatiling mas ligtas on the go gamit ang Pinahusay na Ligtas na Pag-browse sa Chrome para sa iOS</translation>
+<translation id="1991042352722939351">Para magamit ang iyong mga naka-save na paraan ng pagbabayad sa mga device, i-scan ang QR code gamit ang camera ng telepono mo para mag-sign in sa Chrome.</translation>
 <translation id="2001586581944147178">Gawing mas mahirap para sa mga taong may access sa iyong internet traffic na makita kung aling mga site ang binibisita mo. Gumagamit ang Chrome ng secure na koneksyon para hanapin ang IP address ng isang site sa DNS (Domain Name System).</translation>
 <translation id="2018879682492276940">Hindi na-install. Pakisubukan ulit.</translation>
 <translation id="2024959665595762054">Para magamit at ma-save ang data sa Chrome sa iyong Google Account, i-verify na ikaw ito</translation>
@@ -605,6 +606,7 @@ Hindi magawang bawiin ng Google Chrome ang iyong mga setting.</translation>
 <translation id="6718739135284199302">Gawing mas mabilis ang Chrome</translation>
 <translation id="6734827584173583205">Hindi mo ito binisita kamakailan. Inalis ng Chrome ang <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" />, at <ph name="COUNT" /> pa.</translation>
 <translation id="6737759643107005803">Bumalik sa Gemini na hindi pinapamahalaan ng <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Para magamit ang iyong mga naka-save na address sa mga device, i-scan ang QR code gamit ang camera ng telepono mo para mag-sign in sa Chrome.</translation>
 <translation id="674891594898436429">I-dismiss ang aktibong paghahanap sa tab na ito</translation>
 <translation id="6750954913813541382">Para ayusin ang mga error sa pagbabaybay, ipinapadala ng Chrome sa Google ang text na na-type mo sa browser</translation>
 <translation id="6760235774835597023">Pinapabilis ang mga site gamit ang V8 na engine ng Chrome pero ginagawang bahagyang hindi gaanong resistant sa mga attack ang Chrome. Naka-on ang setting na ito.</translation>

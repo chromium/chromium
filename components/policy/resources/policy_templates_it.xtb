@@ -318,6 +318,7 @@ Se la policy viene impostata su Attivata, gli utenti possono utilizzare l'hardwa
       Se questa policy viene impostata su False, la casella di controllo "Consenti sempre" non viene visualizzata e l'utente riceverà un messaggio ogni volta che viene richiamato un protocollo esterno.</translation>
 <translation id="1181598794547737681">Attiva l'UI del fumetto dei download</translation>
 <translation id="1182701225491473405">Impostazioni di Controlled Frame</translation>
+<translation id="1183454578313149259">Segui la procedura di implementazione predefinita per TLS 1.3 Early Data</translation>
 <translation id="1184531093651606913">Impedisci il caricamento delle estensioni dalla riga di comando</translation>
 <translation id="1184562656144537588">Il file manifest v2 è abilitato solo per le estensioni forzate</translation>
 <translation id="11903325225202653">Se la policy è impostata su True, la modalità ad alto contrasto rimane attivata. Se la policy è impostata su False, la modalità ad alto contrasto rimane disattivata.
@@ -1571,9 +1572,6 @@ Se questa policy non viene impostata, la funzionalità Click-to-call sarà attiv
      </translation>
 <translation id="1919802376548418720">Utilizza la policy KDC per delegare credenziali.</translation>
 <translation id="1920046221095339924">Consenti la sessione gestita sul dispositivo</translation>
-<translation id="1920772397574801429">La configurazione della policy consente di specificare il tipo di account, tra quelli forniti dall'app di autenticazione Android, che supporta l'autenticazione <ph name="HTTP_NEGOTIATE" />, ad esempio Kerberos. Queste informazioni dovrebbero essere messe a disposizione dal fornitore dell'app di autenticazione. Per i dettagli, consulta la pagina I progetti di Chromium ( https://goo.gl/hajyfN )
-
-      Se la policy non viene configurata, l'autenticazione <ph name="HTTP_NEGOTIATE" /> su Android viene disattivata.</translation>
 <translation id="1923704782248889851">Attiva la dettatura</translation>
 <translation id="1924085079572112898">Le impostazioni di F11 sono disattivate</translation>
 <translation id="1924393228810864764">Non consentire alle origini delle app web isolate di utilizzare Controlled Frame</translation>
@@ -1820,6 +1818,27 @@ In genere, questa policy è disattivata per difendere gli utenti da tentativi di
       Se la policy viene impostata su Disattivata, se non viene configurata o se la modalità ospite del browser viene disattivata (tramite la policy <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" />), è possibile utilizzare profili nuovi ed esistenti.</translation>
 <translation id="2070744136203607632">Non eseguire controlli dell'intercettazione DNS</translation>
 <translation id="2072613440623913880">Attiva i clic automatici nella schermata di accesso</translation>
+<translation id="2073193971250475399">Configura i filtri per selezionare i certificati client da includere nei report sugli indicatori di sicurezza <ph name="PRODUCT_NAME" />. Questi report inviano informazioni sul browser e sullo stato di sicurezza del dispositivo a <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />, che gli amministratori possono utilizzare per configurare le regole di <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" />.
+
+Questa policy consente di definire filtri basati sugli attributi dei certificati client, ad esempio i nomi distinti dell'ISSUER e/o del SUBJECT. <ph name="PRODUCT_NAME" /> includerà nei report sugli indicatori solo i certificati che corrispondono ad almeno uno dei filtri specificati.
+
+Ogni selettore supporta le sezioni <ph name="ISSUER_STRING_VALUE" /> e <ph name="SUBJECT_STRING_VALUE" /> con valori di stringa <ph name="FILTER_STRING_COMMON_NAME" />, <ph name="FILTER_STRING_LOCALITY" />, <ph name="FILTER_STRING_ORGANIZATION" /> o <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> non vuoti. I selettori con chiavi ma senza un valore <ph name="ISSUER_STRING_VALUE" /> o <ph name="SUBJECT_STRING_VALUE" /> utilizzabile (ad esempio solo chiavi sconosciute o solo valori vuoti o non stringa) vengono ignorati.
+
+     Esempi di utilizzo della sezione <ph name="SELECTOR_PLACEHOLDER" />:
+
+      * Quando <ph name="SELECTOR_PLACEHOLDER" /> è impostato su <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />, vengono selezionati solo i certificati client emessi da un certificato con valore CommonName uguale a <ph name="ISSUER_CN_PLACEHOLDER" />.
+
+      * Quando <ph name="SELECTOR_PLACEHOLDER" /> contiene entrambe le sezioni <ph name="ISSUER_STRING_VALUE" /> e <ph name="SUBJECT_STRING_VALUE" />, vengono selezionati solo i certificati client che soddisfano entrambe le condizioni.
+
+      * Quando <ph name="SELECTOR_PLACEHOLDER" /> contiene una sezione <ph name="SUBJECT_STRING_VALUE" /> con valore <ph name="FILTER_STRING_ORGANIZATION" />, un certificato richiede almeno un'organizzazione corrispondente al valore specificato per essere selezionato.
+
+      * Quando <ph name="SELECTOR_PLACEHOLDER" /> contiene una sezione <ph name="SUBJECT_STRING_VALUE" /> con un valore <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />, un certificato richiede almeno un'unità organizzativa corrispondente al valore specificato per essere selezionato.
+
+      * Quando <ph name="SELECTOR_PLACEHOLDER" /> è impostato su <ph name="EMPTY_DICTIONARY" />, la selezione dei certificati client non subisce ulteriori limitazioni, quindi vengono selezionati tutti i certificati client.
+
+      Se la policy non viene configurata, non viene eseguita la selezione dei certificati client durante l'invio di report sugli indicatori. Se la policy viene impostata su un elenco vuoto, non viene selezionato nessun certificato client.
+
+*Importante:* questa policy viene applicata soltanto se la policy <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> è attivata, in quanto controlla la funzionalità complessiva per l'invio di indicatori di sicurezza da Chrome.</translation>
 <translation id="2073552873076775140">Consenti di eseguire l'accesso a <ph name="PRODUCT_NAME" /></translation>
 <translation id="2075732129949889165">Playbook Ansible di Crostini</translation>
 <translation id="2076158466157390917">Controlla la pulizia automatica durante l'accesso</translation>

@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Solicitud de rechazo</translation>
 <translation id="1196534270480620381">Dame un breve resumen de esta página</translation>
 <translation id="1199631150313925648">Ingresar manualmente</translation>
+<translation id="1199677389457917587">Gemini, tarea completada</translation>
 <translation id="1199963004393929848">Tema verde</translation>
 <translation id="1201402288615127009">Siguiente</translation>
 <translation id="1204075260022434100">{count,plural, =1{El favorito se guardó en "{title}" en tu cuenta ({email})}other{{count} favoritos se guardaron en "{title}" en tu cuenta ({email})}}</translation>
@@ -878,6 +879,7 @@
 <translation id="372115889256123713">archivos almacenados en caché</translation>
 <translation id="3725081662140949903">Si quieres evitar que otras personas usen tu contraseña, abre la app de <ph name="APP" /> para cambiarla</translation>
 <translation id="372676576864368480">Autocompletar el número de tarjeta que termina en <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Ordenar por</translation>
 <translation id="3738428049780661523">Creación: <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Galería de fotos</translation>
 <translation id="3743545564993953213">Este sitio está intentando abrir la aplicación "Shortcuts".</translation>
@@ -1750,6 +1752,7 @@ Handoff también debe estar habilitado en la sección General de la configuraci�
 <translation id="6418346271604475326">Preparando PDF</translation>
 <translation id="6420292512900923139">Problemas para importar tus datos</translation>
 <translation id="6421038304268477484">Texto traducido</translation>
+<translation id="6423067242406265958">Gemini, tarea en ejecución</translation>
 <translation id="6429213933892582367">Abre Opciones de contraseña</translation>
 <translation id="6435236283694032571">Agregar a la Lista de lectura</translation>
 <translation id="6435307030888827407">Continuar sin acceder</translation>
@@ -2571,6 +2574,7 @@ Puedes reiniciar en cualquier momento.</translation>
 <translation id="8888595487174963247">Quitar recordatorio</translation>
 <translation id="8890516388109605451">Fuentes</translation>
 <translation id="8893208530912252670">Videos</translation>
+<translation id="8895196096783790958">Gemini, se requiere tu intervención</translation>
 <translation id="890009681345348416">Se autocompletaron más de 40 contraseñas</translation>
 <translation id="8900845556227858314">App del navegador</translation>
 <translation id="8903042868629070803">Si tienes 18 años o más, Google también usa tu historial para <ph name="BEGIN_LINK" />entrenar modelos de IA generativa<ph name="END_LINK" />. Puedes <ph name="BEGIN_LINK" />desactivar esta opción<ph name="END_LINK" /> para chats futuros en cualquier momento.</translation>

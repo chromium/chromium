@@ -422,6 +422,7 @@
 <translation id="2230173723195178503">Página da Web carregada</translation>
 <translation id="2236949375853147973">Minha atividade</translation>
 <translation id="2240256190924001613">Perfil de configuração disponível</translation>
+<translation id="2241594480823786541">Ação do Gemini</translation>
 <translation id="2245007488813216650">Traduzindo…</translation>
 <translation id="2246445006133863463">Isso permite que você converse com o Gemini por comandos de voz</translation>
 <translation id="2249119578464404734">Na parte de cima da tela, toque no ícone de pesquisa</translation>
@@ -457,6 +458,7 @@
 <translation id="2327445548174191329">De <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Sem proteção</translation>
 <translation id="233375395665273385">Excluir e sair</translation>
+<translation id="2348296388275815554">Carregando a página</translation>
 <translation id="2350463587705616331">Cor de fundo sépia</translation>
 <translation id="2351097562818989364">As configurações de tradução foram redefinidas.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Você pode salvar a senha de {DOMAIN_ONE} na sua Conta do Google {EMAIL}.}=2{Você pode salvar as senhas de {DOMAIN_ONE} e {DOMAIN_TWO} na sua Conta do Google {EMAIL}.}=3{Você pode salvar as senhas de {DOMAIN_ONE}, {DOMAIN_TWO} e mais {OTHER_DOMAINS_COUNT} site na sua Conta do Google {EMAIL}.}one{Você pode salvar as senhas de {DOMAIN_ONE}, {DOMAIN_TWO} e mais {OTHER_DOMAINS_COUNT} sites na sua Conta do Google {EMAIL}.}other{Você pode salvar as senhas de {DOMAIN_ONE}, {DOMAIN_TWO} e mais {OTHER_DOMAINS_COUNT} sites na sua Conta do Google {EMAIL}.}}</translation>
@@ -502,7 +504,7 @@
 <translation id="2482878487686419369">Notificações</translation>
 <translation id="2484459871750294497">Como posso ativar esse recurso?</translation>
 <translation id="2485534095078940149">Arquivo anexado {título}</translation>
-<translation id="2493269659028026145">Bloquear imediatamente com o <ph name="BIOMETRIC_AUTHENITCATION_TYPE" /></translation>
+<translation id="2493269659028026145">Bloquear imediatamente com <ph name="BIOMETRIC_AUTHENITCATION_TYPE" /></translation>
 <translation id="2496180316473517155">Histórico de navegação</translation>
 <translation id="2496626742194544812">Ir para a primeira guia</translation>
 <translation id="2499505845365628575">Você pode conferir todo seu histórico de navegação do <ph name="HISTORY_BUTTON_ACCESSIBILITY_LABEL" />.</translation>
@@ -876,6 +878,7 @@
 <translation id="372115889256123713">arquivos em cache</translation>
 <translation id="3725081662140949903">Mude sua senha no app <ph name="APP" /> para impedir que ela seja usada por outras pessoas</translation>
 <translation id="372676576864368480">Preencher automaticamente o número do cartão que termina em <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Ordenar por</translation>
 <translation id="3738428049780661523">Criação: <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Rolo da câmera</translation>
 <translation id="3743545564993953213">Este site está tentando abrir o aplicativo "Atalhos".</translation>
@@ -1415,7 +1418,7 @@
 <translation id="5415289094036440596">Chaves de acesso não podem ser compartilhadas</translation>
 <translation id="5416455648658732408">Mover para grupo de guias</translation>
 <translation id="542659109038405424">A</translation>
-<translation id="5429624150850059322">As guias ficam embaçadas até que você toque para continuar depois de voltar</translation>
+<translation id="5429624150850059322">Ao retornar, as guias ficam embaçadas até que você toque para continuar</translation>
 <translation id="5431239785743546285">Páginas lidas</translation>
 <translation id="5431252637281434233">Sua conta será desconectada</translation>
 <translation id="543338862236136125">Editar senha</translation>

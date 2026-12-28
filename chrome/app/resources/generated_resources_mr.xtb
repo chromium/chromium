@@ -433,6 +433,7 @@
 <translation id="1464047267926346987">तुमचे पासवर्ड, बुकमार्क आणि आणखी बरेच काही स्टोअर करा</translation>
 <translation id="1465176863081977902">ऑडिओ पत्ता कॉपी करा</translation>
 <translation id="146522654774760805">पासवर्ड आणि ऑटोफिल</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{१ गट}other{# गट}}</translation>
 <translation id="1467005863208369884">सुरक्षित ब्राउझिंग बंद असल्यामुळे या फाइलची पडताळणी केली जाऊ शकत नाही</translation>
 <translation id="1467432559032391204">डावे</translation>
 <translation id="1468571364034902819">ही प्रोफाइल वापरू शकत नाही</translation>
@@ -598,9 +599,11 @@
 <translation id="1641113438599504367">सुरक्षित ब्राउझिंग</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{आणखी एक पासवर्ड चुकीच्या पद्धतीने फॉरमॅट केल्यामुळे तो इंपोर्ट केला नाही}other{आणखी {NUM_PASSWORDS} पासवर्ड चुकीच्या पद्धतीने फॉरमॅट केल्यामुळे ते इंपोर्ट केले नाहीत}}</translation>
 <translation id="1642299742557467312">ही फाइल तुमच्या डिव्हाइसला हानी पोहोचवू शकते</translation>
+<translation id="1643866364773969235">वाचन मोड: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">इतिहास</translation>
 <translation id="1644852018355792105"><ph name="DEVICE" /> डिव्हाइससाठी ब्लूटूथ पासकी एंटर करा</translation>
 <translation id="1645004815457365098">अज्ञात स्रोत</translation>
+<translation id="164527716186311604">{COUNT,plural, =1{१ टॅब}other{# टॅब}}</translation>
 <translation id="1647408325348388858">या वेब अ‍ॅपमध्ये <ph name="FILE_NAME" /> उघडायची आणि संपादित करायची आहे का?</translation>
 <translation id="1648401604841225489">तुमच्या पासकी अनलॉक करा</translation>
 <translation id="1650723160137517362">तळाशी असलेल्या दृश्यामध्ये लिंक उघडा</translation>
@@ -1187,6 +1190,7 @@
 <translation id="2270627217422354837">डोमेनमध्ये कोणत्याही डिव्हाइससह डेटा अदलाबदल करा: <ph name="DOMAINS" /></translation>
 <translation id="2270668657177045040">तुमच्या डिव्हाइसवर कोणती संबंधित वेब ॲप्लिकेशन इंस्टॉल केली आहेत हे साइट आणि तिचे सबडोमेन पाहू शकतात.</translation>
 <translation id="2271452184061378400">तुमचे टॅब गट इथे सेव्ह केलेले आहेत</translation>
+<translation id="2271712064833831341">वाचन मोड: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">वेब अ‍ॅप कशी इंस्टॉल करायची ते जाणून घ्या</translation>
 <translation id="2275352532065325930">टॅब शोधाचे स्थान</translation>
 <translation id="2276192166848926921">खाते बदलायचे आहे का?</translation>
@@ -1537,6 +1541,7 @@
 <translation id="2667144577800272420">इतर ॲप्स ही <ph name="APP_NAME" /> सारख्याच लिंक उघडण्यासाठी सेट केली आहेत. हे <ph name="APP_NAME_2" /> आणि <ph name="APP_NAME_3" /> ला सपोर्ट असलेल्या लिंक उघडण्यापासून बंद करेल.</translation>
 <translation id="2667463864537187133">स्पेल चेक व्यवस्थापित करा</translation>
 <translation id="2668604389652548400">ते काढून टाका किंवा <ph name="BEGIN_LINK" />Chrome वेब स्टोअर<ph name="END_LINK" /> वरील सारख्या एक्स्टेंशनसह बदला</translation>
+<translation id="2668694686149473064">तुमच्या फोनवर पत्ते मिळवा</translation>
 <translation id="2669250147452250961">इतर डिव्हाइसवरून तुमचा ब्राउझिंग इतिहास आणि टॅब मिळवण्यासाठी सुरू करा</translation>
 <translation id="2669454659051515572">हे डिव्हाइस वापरणारे कोणीही डाउनलोड केलेल्या फाइल पाहू शकते</translation>
 <translation id="2670102641511624474"><ph name="APP_NAME" /> Chrome टॅब शेअर करीत आहे.</translation>
@@ -4085,6 +4090,7 @@
 <translation id="5408750356094797285">झूम करा: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">तुमच्या Google खाते मधून</translation>
 <translation id="5410889048775606433">फुशिया</translation>
+<translation id="5411340946407829490">तुमच्या फोनवर पेमेंट पद्धती मिळवा</translation>
 <translation id="5414566801737831689">तुम्ही भेट देता त्या वेबसाइटची चिन्हे वाचा</translation>
 <translation id="5414836363063783498">सत्यापित करत आहे...</translation>
 <translation id="5415497281076257439">वाक्य</translation>
@@ -4509,6 +4515,7 @@
 <translation id="5902400038326841449">Google Password Manager बंद केले आहे</translation>
 <translation id="5902892210366342391">गुप्त मोडमध्ये असुरक्षित साइटवर जाण्यापूर्वी चेतावण्या पहा</translation>
 <translation id="5906457147959147328">संरक्षित आशय प्ले करण्यासाठी या साइटला आयडेंटिफायर वापरण्याची अनुमती देणे पुढे सुरू ठेवा</translation>
+<translation id="5906549184882174190">वेगळा ठेवलेला</translation>
 <translation id="5910363049092958439">म्हणून इमेज ज&amp;तन करा...</translation>
 <translation id="5911030830365207728">Google Translate</translation>
 <translation id="5911545422157959623">अतिथी मोडमध्ये बुकमार्क उपलब्ध नाहीत</translation>
@@ -4589,7 +4596,6 @@
 <translation id="5990386583461751448">भाषांतर केले</translation>
 <translation id="5991039386730545918">तुम्ही निवडलेली पेज रंग थीम फक्त सिस्टीमचा उच्च काँट्रास्ट सुरू असताना वापरली जाते</translation>
 <translation id="5992652489368666106">बॉर्डर नाही</translation>
-<translation id="599463189994396731">तुम्ही उघडलेल्या किंवा तुमच्यासोबत शेअर केलेल्या फाइल इथे दिसतात</translation>
 <translation id="5996490984199062729">तुमची प्रोफाइल सेट केलेली नाही</translation>
 <translation id="5997337190805127100">साइट ॲक्सेसबद्दल अधिक जाणून घ्या</translation>
 <translation id="5997562608469198702"><ph name="MODEL_CATEGORY" /> साठी तपशील दाखवा</translation>
@@ -6105,6 +6111,7 @@ I feel - विटांची इमारत</translation>
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# ऑटोफिल एंट्री}other{# ऑटोफिल एंट्री}}</translation>
 <translation id="7625568159987162309">परवानग्या आणि साइटवर स्टोअर केलेला डेटा पहा</translation>
 <translation id="7625823789272218216">डावीकडील नवीन टॅब</translation>
+<translation id="7627109282234426195">डिव्हाइसनुसार टॅब पाहण्यासाठी इतिहास सिंक करा</translation>
 <translation id="762730429396410864">वेबसाइटना अहवाल दिलेला सीपीयू परफॉर्मन्स टिएर मॅन्युअली सेट करा</translation>
 <translation id="7627749368210392160">तुमच्या स्थानिक नेटवर्कवरील इतर डिव्हाइस ॲक्सेस करण्यासाठी साइट हे वैशिष्ट्य वापरू शकतात</translation>
 <translation id="7629206210984165492">फिकट</translation>
@@ -6623,12 +6630,14 @@ I feel - विटांची इमारत</translation>
 <translation id="8187447507633277520">पासवर्ड भरत असताना तुमचे फिंगरप्रिंट वापरा</translation>
 <translation id="8188389033983459049">तुमची डिव्हाइस सेटिंग्ज तपासा आणि सुरू ठेवण्यासाठी ती सुरू करा</translation>
 <translation id="8188742492803591566">तुमची स्क्रीन कास्ट करणे सुरू करण्यासाठी Chromecast किंवा TV वर दाखवलेला अ‍ॅक्सेस कोड एंटर करा.</translation>
+<translation id="8189110906053751347"><ph name="START_TIME" /> वाजता आणखी <ph name="COUNT" /></translation>
 <translation id="8189257540098107776">Google Password Manager पर्यंत पोहोचू शकत नाही</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> आणि आणखी १}other{<ph name="TAB_TITLES" /> आणि आणखी #}}</translation>
 <translation id="8191230140820435481">तुमचे ॲप्लिकेशन, विस्तार आणि थीम व्यवस्थापित करा</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> ला तुमच्या स्क्रीनचा आशय शेअर करायचा आहे.</translation>
 <translation id="8192987867137903606">व्हॉइस इनपुट थांबवा</translation>
 <translation id="8193195501228940758"><ph name="WEBSITE" /> काढून टाका</translation>
+<translation id="8195191503358432289">पासवर्ड जोडा</translation>
 <translation id="8197673340773315084">कार्य किंवा वैयक्तिक सारखे नाव किंवा लेबल जोडा</translation>
 <translation id="8198181050118789419">थीम: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">टॅब कास्‍ट करत आहे</translation>
@@ -7053,6 +7062,7 @@ I feel - विटांची इमारत</translation>
 <translation id="8654151524613148204">तुमच्या कॉंप्युटरला हाताळण्‍यासाठी ही फाइल खूप मोठी आहे. क्षमस्व.</translation>
 <translation id="8657393004602556571">तुम्हाला फीडबॅक काढून टाकायचा आहे का?</translation>
 <translation id="865857184419171576">कॅप्शन यामध्ये भाषांतरित करा</translation>
+<translation id="8658910394911948412">इतर डिव्हाइसचे टॅब</translation>
 <translation id="865936634714975126">पेज लोडवर प्रकार निवडण्यासाठी URL मध्ये क्वेरी पॅरामीटर जोडा. उदाहरणार्थ: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">अपडेट शेड्यूल केले आहे</translation>
 <translation id="8660288500924118793">Outlook Calendar वरील तुमच्या पुढील इव्हेंटवर सहजपणे नेव्हिगेट करण्यात तुमची मदत करण्यासाठी तुम्हाला तुमचे कॅलेंडर दिसत आहे.
@@ -7068,6 +7078,7 @@ I feel - विटांची इमारत</translation>
 <translation id="8665110742939124773">तुम्ही चुकीचा अ‍ॅक्सेस कोड एंटर केला आहे. पुन्हा प्रयत्न करा.</translation>
 <translation id="8666321716757704924"><ph name="WEBSITE" /> साठी पुन्हा परवानग्यांना अनुमती दिला आहे</translation>
 <translation id="8667261224612332309">तुमच्याकडे सुधारणा करता येतील असे पासवर्ड आहेत</translation>
+<translation id="8667433043788154806"><ph name="START_TIME" /> वाजतादेखील</translation>
 <translation id="8667543835349994431">यामध्ये उघडा...</translation>
 <translation id="8670537393737592796">येथे झटपट परत येण्यासाठी, इंस्टॉल करा बटण क्लिक करून <ph name="APP_NAME" /> इंस्टॉल करा</translation>
 <translation id="8673026256276578048">वेबवर शोधा...</translation>
@@ -7108,6 +7119,7 @@ I feel - विटांची इमारत</translation>
 <translation id="8707318721234217615">अक्षरांमधील अंतर</translation>
 <translation id="8707562594602678416">ठिकाणे</translation>
 <translation id="8708000541097332489">बाहर पडताना साफ करा</translation>
+<translation id="8708043578976142479"><ph name="TAB_COUNT" /> · <ph name="GROUP_COUNT" /></translation>
 <translation id="870805141700401153">Microsoft Individual Code Signing</translation>
 <translation id="8708671767545720562">&amp;अधिक माहिती</translation>
 <translation id="8709234440040320647">(आयसोलेटेड मोड)</translation>

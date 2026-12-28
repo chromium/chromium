@@ -311,6 +311,7 @@ DLP 관련 엔터프라이즈 정책 및 강제 설치된 확장 프로그램을
       이 정책이 False로 설정되면 '항상 허용' 체크박스가 표시되지 않고 외부 프로토콜이 호출될 때마다 사용자에게 메시지가 표시됩니다.</translation>
 <translation id="1181598794547737681">다운로드 도움말 풍선 UI 사용 설정</translation>
 <translation id="1182701225491473405">제어된 프레임 설정</translation>
+<translation id="1183454578313149259">TLS 1.3 조기 데이터의 기본 출시 프로세스 따르기</translation>
 <translation id="1184531093651606913">확장 프로그램이 명령줄에서 로드되지 않도록 차단</translation>
 <translation id="1184562656144537588">매니페스트 v2가 강제 확장 프로그램에만 사용 설정됨</translation>
 <translation id="11903325225202653">이 정책을 True로 설정하면 고대비 모드가 사용 상태로 유지됩니다. 정책을 False로 설정하면 고대비 모드가 사용 중지 상태로 유지됩니다.
@@ -822,6 +823,9 @@ https://support.google.com/chrome/a/?p=extended_updates_support 페이지를 참
 <translation id="1523587744262636189">포트 10080(2022년 4월 1일까지 차단 해제될 수 있음)</translation>
 <translation id="1523774894176285446">구성된 웹사이트를 실행하기 위한 대체 브라우저입니다.</translation>
 <translation id="152657506688053119">기본 검색 공급자의 대체 URL 목록</translation>
+<translation id="1531695173928612601">이 정책은 고효율 모드 설정을 사용 설정 또는 중지합니다. 이렇게 설정하면 백그라운드에서 일정 시간이 지난 후에 탭을 비활성화하여 메모리를 확보할 수 있습니다.
+
+정책을 설정하지 않으면 최종 사용자가 데스크톱 및 ChromeOS의 chrome://settings/performance에서 이 설정을 제어할 수 있습니다. Android에는 사용자 대상 설정이 없으므로 이 정책을 설정하지 않으면 고효율 모드가 사용 중지됩니다.</translation>
 <translation id="1533353321560451784">Google Vids(버전 143부터 지원됨)</translation>
 <translation id="1534007181698071943">지원 중단 기간에는 기본적으로 unload 이벤트 핸들러가 사용 중지되도록 허용</translation>
 <translation id="1534485784652519884">정책을 설정하면 JavaScript 실행이 가능한 사이트를 지정하는 URL 패턴 목록을 설정할 수 있습니다.
@@ -1563,9 +1567,6 @@ Manifest V2 확장 프로그램 지원이 중단되며 향후 모든 확장 프�
      </translation>
 <translation id="1919802376548418720">KDC 정책을 사용하여 사용자 인증 정보를 위임합니다.</translation>
 <translation id="1920046221095339924">기기에서 관리 세션 허용</translation>
-<translation id="1920772397574801429">정책을 설정하면 Kerberos 인증과 같은 <ph name="HTTP_NEGOTIATE" /> 인증을 지원하는 Android 인증 앱에서 제공된 계정 유형이 지정됩니다. 이 정보는 인증 앱 공급업체에서 제공해야 합니다. 자세한 정보는 Chromium 프로젝트(https://goo.gl/hajyfN)를 참고하세요.
-
-      정책을 설정하지 않으면 Android에서 <ph name="HTTP_NEGOTIATE" /> 인증이 사용 중지됩니다.</translation>
 <translation id="1923704782248889851">음성기록 사용 설정</translation>
 <translation id="1924085079572112898">F11 설정이 사용 중지되었습니다.</translation>
 <translation id="1924393228810864764">분리형 웹 앱 출처에서 제어 프레임을 사용하도록 허용 안함</translation>
@@ -1812,6 +1813,27 @@ URL로 입력된 측정항목 수집이 허용되거나 사용자가 이를 사�
       정책을 사용 중지하거나, 설정하지 않거나, <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" />를 통해 브라우저 게스트 모드를 사용 중지하면 새로운 프로필과 기존 프로필 사용이 허용됩니다.</translation>
 <translation id="2070744136203607632">DNS 가로채기 검사 진행 안함</translation>
 <translation id="2072613440623913880">로그인 화면에서 자동 클릭 사용</translation>
+<translation id="2073193971250475399"><ph name="PRODUCT_NAME" /> 보안 신호 보고서에 포함할 클라이언트 인증서를 선택하는 필터를 구성합니다. 이러한 보고서는 브라우저 및 기기 상태 정보를 <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />에 전송하며, 관리자는 이 정보를 사용하여 <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" /> 규칙을 구성할 수 있습니다.
+
+이 정책을 사용하면 ISSUER 및/또는 SUBJECT 고유 이름과 같은 클라이언트 인증서 속성을 기반으로 필터를 정의할 수 있습니다. <ph name="PRODUCT_NAME" />에서는 지정된 필터 중 하나 이상과 일치하는 인증서만 신호 보고서에 포함됩니다.
+
+각 선택기는 <ph name="FILTER_STRING_COMMON_NAME" />, <ph name="FILTER_STRING_LOCALITY" />, <ph name="FILTER_STRING_ORGANIZATION" /> 또는 <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> 문자열 값이 비어 있지 않은 <ph name="ISSUER_STRING_VALUE" /> 및 <ph name="SUBJECT_STRING_VALUE" /> 섹션을 지원합니다. 키가 있지만 사용 가능한 <ph name="ISSUER_STRING_VALUE" /> 또는 <ph name="SUBJECT_STRING_VALUE" /> 값이 없는 선택기(예: 알 수 없는 키만 있거나 비어 있거나 문자열이 아닌 값만 있는 경우)는 무시됩니다.
+
+     <ph name="SELECTOR_PLACEHOLDER" /> 섹션 사용 예:
+
+      * <ph name="SELECTOR_PLACEHOLDER" />을(를) <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />(으)로 설정하면 CommonName이 <ph name="ISSUER_CN_PLACEHOLDER" />인 인증서에서 발급한 클라이언트 인증서만 선택됩니다.
+
+      * <ph name="SELECTOR_PLACEHOLDER" />에 <ph name="ISSUER_STRING_VALUE" /> 및 <ph name="SUBJECT_STRING_VALUE" /> 섹션이 모두 포함된 경우 두 조건을 모두 만족하는 클라이언트 인증서만 선택됩니다.
+
+      * <ph name="SELECTOR_PLACEHOLDER" />에 <ph name="FILTER_STRING_ORGANIZATION" /> 값이 있는 <ph name="SUBJECT_STRING_VALUE" /> 섹션이 포함된 경우 선택되려면 인증서에 지정된 값과 일치하는 조직이 하나 이상 있어야 합니다.
+
+      * <ph name="SELECTOR_PLACEHOLDER" />에 <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> 값이 있는 <ph name="SUBJECT_STRING_VALUE" /> 섹션이 포함된 경우 선택되려면 인증서에 지정된 값과 일치하는 조직 단위가 하나 이상 있어야 합니다.
+
+      * <ph name="SELECTOR_PLACEHOLDER" />를 <ph name="EMPTY_DICTIONARY" />로 설정하면 클라이언트 인증서 선택에 추가로 적용되는 제한이 없으므로 모든 클라이언트 인증서가 선택됩니다.
+
+      정책을 설정하지 않으면 신호 보고 중에 클라이언트 인증서가 선택되지 않습니다. 정책을 빈 목록으로 설정해도 클라이언트 인증서가 선택되지 않습니다.
+
+*중요:* 이 정책은 Chrome에서 보안 신호를 전송하는 전체 기능을 제어하는 <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> 정책이 사용 설정된 경우에만 적용됩니다.</translation>
 <translation id="2073552873076775140"><ph name="PRODUCT_NAME" /> 로그인 허용</translation>
 <translation id="2075732129949889165">Crostini Ansible 플레이북</translation>
 <translation id="2076158466157390917">로그인 중 자동 정리 제어</translation>
@@ -4512,6 +4534,17 @@ HTTPS용 RSA 인증서에 두 가지를 모두 포함해야 합니다.</translat
 <translation id="3711895659073496551">일시중지</translation>
 <translation id="3712861436661566358">프로필 분리 적용</translation>
 <translation id="3719826155360621982">홈페이지</translation>
+<translation id="3720566628264200106"><ph name="PRODUCT_NAME" />에서 <ph name="PASSWORD_MANAGER_NAME" />를 사용 중지해야 하는 도메인 목록을 구성합니다. 즉, 저장 및 입력 워크플로가 사용 중지되므로 해당 웹사이트의 비밀번호를 저장하거나 웹 양식에 자동으로 입력할 수 없습니다.
+
+목록에 도메인이 있는 경우 해당 도메인에 대해 <ph name="PASSWORD_MANAGER_NAME" />가 사용 중지됩니다.
+
+목록에 도메인이 없으면 <ph name="PASSWORD_MANAGER_NAME" />를 사용할 수 있습니다.
+
+정책을 설정하지 않으면 모든 도메인에서 <ph name="PASSWORD_MANAGER_NAME" />를 사용할 수 있습니다.
+
+유효한 <ph name="URL_LABEL" /> 패턴에 관해 자세히 알아보려면 https://support.google.com/chrome/a?p=url_blocklist_filter_format을 참고하세요.
+
+<ph name="ANDROID_NAME" />에서 이 정책은 기본 제공 <ph name="PASSWORD_MANAGER_NAME" />에만 적용됩니다. 사용자가 서드 파티 비밀번호 관리자로 전환한 경우에는 이 정책이 적용되지 않으며, <ph name="THIRD_PARTY_PASSWORD_MANAGERS_ALLOWED_POLICY_NAME" /> 정책을 통해 이러한 경우를 방지할 수 있습니다.</translation>
 <translation id="3724039569609354541">웹사이트에서 네트워크 엔드포인트에 요청할 수 있는지 여부를 결정할 때 기본 동작을 사용합니다.</translation>
 <translation id="3726715125055227414">이 정책은 로그인 화면에서 네트워크 요청을 할 때 특정 규정 준수 체계에서 승인한 알고리즘에 대한 선호도를 반영하기 위해 <ph name="PRODUCT_OS_NAME" /> 제품이 TLS 1.3에서 선호하는 키 계약 알고리즘(지원되는 그룹)을 우선하도록 설정합니다.
 
@@ -8550,6 +8583,17 @@ ArcEnabled 및 UnaffiliatedArcAllowed 정책에서 적용하는 제한사항과 
 <translation id="6203715554101884845">정책을 설정하면 로그인 화면에서 주어진 공급업체 및 제품 ID로 HID 기기 액세스 권한을 자동으로 부여받는 사이트를 지정하는 URL 목록을 작성할 수 있습니다. 항목이 유효하려면 목록의 각 항목에 <ph name="DEVICES_FIELD_NAME" /> 및 <ph name="URLS_FIELD_NAME" /> 필드가 모두 있어야 하며, 그러지 않으면 항목이 무시됩니다. <ph name="DEVICES_FIELD_NAME" /> 필드에 포함된 각 항목은 <ph name="VENDOR_ID_FIELD_NAME" /> 필드를 가져야 하며 <ph name="PRODUCT_ID_FIELD_NAME" /> 필드를 가질 수 있습니다. <ph name="PRODUCT_ID_FIELD_NAME" /> 필드를 생략하면 지정된 공급업체 ID가 있는 모든 기기와 일치하는 정책이 생성됩니다. <ph name="PRODUCT_ID_FIELD_NAME" /> 필드는 있지만 <ph name="VENDOR_ID_FIELD_NAME" /> 필드가 없는 항목은 유효하지 않으며 무시됩니다.
 
 정책을 설정하지 않으면 모든 사이트에 전체 기본값이 사용됩니다(자동 액세스 없음).</translation>
+<translation id="6206931465239817290">이 정책은 WebRTC에 대해 RFC 9335('cryptex')에 정의된 RTP 헤더 암호화를
+제어합니다.
+
+이 정책을 '사용 설정'으로 설정하면 사이트에서 WebRTC 구성의 rtpHeaderEncryptionPolicy 옵션을 'disable'로 설정하지 않는 한 WebRTC에 RTP 헤더 암호화가 협상됩니다.
+
+이 정책을 사용 중지로 설정하면 사이트에서 WebRTC 구성의 rtpHeaderEncryptionPolicy 옵션을 'require'로 설정하지 않는 한 WebRTC에 RTP 헤더 암호화가 제공되거나 허용되지 않습니다.
+
+정책을 설정하지 않으면 WebRTC의 RTP 헤더 암호화에 대한 기본 출시 프로세스에
+따라 값이 설정됩니다.
+
+이 정책은 일시적인 조치이며 향후 삭제될 예정입니다.</translation>
 <translation id="6207607210601267301">원격 액세스 호스트에 PIN을 사용하지 않는 인증을 사용 중지</translation>
 <translation id="6207673917710036736">기본 확장 프로그램 리뷰 프롬프트 및 평점 링크 사용 설정</translation>
 <translation id="6219841576688651072">생성형 AI 개요 창 그룹화를 허용하지 않습니다.</translation>

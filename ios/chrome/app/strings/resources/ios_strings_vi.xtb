@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Ẩn danh</translation>
 <translation id="1053651653201045802">Bạn đã đăng xuất. Hãy đăng nhập lại để sử dụng dấu trang, mật khẩu và nhiều nội dung khác trong tài khoản của bạn.</translation>
 <translation id="1054745118061919935">Bằng việc tiếp tục, bạn đồng ý với <ph name="BEGIN_LINK" />Điều khoản dịch vụ<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Xoá <ph name="USER_EMAIL" /> khỏi thiết bị này</translation>
 <translation id="10614374240317010">Không bao giờ lưu</translation>
 <translation id="1062138828266376352">Bạn chưa thay đổi được mã PIN. Hãy kiểm tra kết nối Internet rồi thử lại</translation>
 <translation id="1063070031224282617">Chọn vị trí bạn muốn lưu "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -70,6 +71,7 @@
 <translation id="1191987227666124897">Yêu cầu không sử dụng</translation>
 <translation id="1196534270480620381">Hãy tóm tắt ngắn gọn trang này</translation>
 <translation id="1199631150313925648">Nhập thủ công</translation>
+<translation id="1199677389457917587">Gemini, đã thực hiện xong tác vụ</translation>
 <translation id="1199963004393929848">Giao diện màu xanh lục</translation>
 <translation id="1201402288615127009">Tiếp theo</translation>
 <translation id="1204075260022434100">{count,plural, =1{Đã lưu dấu trang vào "{title}" trong tài khoản {email} của bạn}other{Đã lưu {count} dấu trang vào "{title}" trong tài khoản {email} của bạn.}}</translation>
@@ -421,6 +423,7 @@
 <translation id="2230173723195178503">Đã tải trang web</translation>
 <translation id="2236949375853147973">Hoạt động của tôi</translation>
 <translation id="2240256190924001613">Hồ sơ cấu hình có sẵn</translation>
+<translation id="2241594480823786541">Hành động của Gemini</translation>
 <translation id="2245007488813216650">Đang dịch…</translation>
 <translation id="2246445006133863463">Tuỳ chọn này cho phép bạn trò chuyện với Gemini bằng giọng nói</translation>
 <translation id="2249119578464404734">Nhấn vào biểu tượng Tìm kiếm ở đầu màn hình</translation>
@@ -456,6 +459,7 @@
 <translation id="2327445548174191329">Từ <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Chế độ không bảo vệ</translation>
 <translation id="233375395665273385">Xoá và đăng xuất</translation>
+<translation id="2348296388275815554">Trang đang tải</translation>
 <translation id="2350463587705616331">Màu nền nâu đỏ</translation>
 <translation id="2351097562818989364">Đã đặt lại cài đặt dịch của bạn.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Bạn có thể lưu mật khẩu cho {DOMAIN_ONE} vào Tài khoản Google {EMAIL} của bạn.}=2{Bạn có thể lưu mật khẩu cho {DOMAIN_ONE} và {DOMAIN_TWO} vào Tài khoản Google {EMAIL} của bạn.}=3{Bạn có thể lưu mật khẩu cho {DOMAIN_ONE}, {DOMAIN_TWO} và {OTHER_DOMAINS_COUNT} khác vào Tài khoản Google {EMAIL} của bạn.}other{Bạn có thể lưu mật khẩu cho {DOMAIN_ONE}, {DOMAIN_TWO} và {OTHER_DOMAINS_COUNT} khác vào Tài khoản Google {EMAIL} của bạn.}}</translation>
@@ -647,6 +651,7 @@
 <translation id="2957817184363338604">Các cuộc trò chuyện của bạn sẽ được lưu trong Nhật ký sử dụng Gemini. Nhật ký bao gồm bản ghi âm, video và màn hình bạn chia sẻ với Gemini Live, những nội dung bạn chia sẻ với Gemini (như câu lệnh, <ph name="BEGIN_LINK" />tệp đính kèm<ph name="END_LINK" /> và <ph name="BEGIN_LINK" />màn hình<ph name="END_LINK" />), câu trả lời của Gemini, nhiệm vụ và lệnh gọi công cụ, ý kiến phản hồi, thông tin trên các trang web bạn truy cập qua Gemini, dữ liệu về việc sử dụng sản phẩm, vị trí khái quát của thiết bị, địa chỉ IP và địa chỉ nhà riêng/nơi làm việc trong Tài khoản Google của bạn. Nhật ký cũng có thể bao gồm dữ liệu từ những ứng dụng mà bạn kết nối với Gemini.</translation>
 <translation id="2962516096219646456">Xem tất cả dữ liệu tự động điền</translation>
 <translation id="2965594942405840553">Bạn không thể huỷ thao tác này</translation>
+<translation id="2966390291095181124">{count,plural, =1{Nhóm thẻ, {title}, 1 thẻ. Gemini đang hoạt động trong nhóm này.}other{Nhóm thẻ, {title}, {count} thẻ. Gemini đang hoạt động trong nhóm này.}}</translation>
 <translation id="2969979262385602596">Không đăng nhập được. Vui lòng thử lại sau.</translation>
 <translation id="2975761176769946178">Cần nhập URL</translation>
 <translation id="2976021065742004496">Mua sắm, lập kế hoạch và hỏi về nội dung bất kỳ trên trang</translation>
@@ -846,6 +851,7 @@
 <translation id="3616161326314492065">Chụp ảnh rồi chia sẻ với Gemini để tạo và phối lại hình ảnh.</translation>
 <translation id="3622175633937495219">Nhật ký tìm kiếm (Đã tìm thấy <ph name="COUNT" /> kết quả)</translation>
 <translation id="3622367523017909177">Gemini cần bạn trợ giúp ở bước này</translation>
+<translation id="3623571857570510177">Thêm</translation>
 <translation id="3625008969091706597">Bạn có thể vuốt từ mép này để quay lại mục trước.</translation>
 <translation id="362709345066740529">Tuỳ chỉnh thẻ, nguồn cấp dữ liệu và nhiều nội dung khác tại đây</translation>
 <translation id="3630104167004786843">Không nhận thông tin cập nhật</translation>
@@ -873,6 +879,7 @@
 <translation id="372115889256123713">tệp được lưu vào bộ nhớ đệm</translation>
 <translation id="3725081662140949903">Để ngăn người khác sử dụng mật khẩu của bạn, hãy mở ứng dụng <ph name="APP" /> để đổi mật khẩu</translation>
 <translation id="372676576864368480">Tự động điền các số cuối của số thẻ là <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Sắp xếp theo</translation>
 <translation id="3738428049780661523">Đã tạo <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Thư viện ảnh</translation>
 <translation id="3743545564993953213">Trang web này đang tìm cách mở ứng dụng "Phím tắt".</translation>
@@ -1745,6 +1752,7 @@
 <translation id="6418346271604475326">Đang chuẩn bị PDF</translation>
 <translation id="6420292512900923139">Đã xảy ra sự cố khi nhập dữ liệu của bạn</translation>
 <translation id="6421038304268477484">Bản dịch</translation>
+<translation id="6423067242406265958">Gemini, đang thực hiện tác vụ</translation>
 <translation id="6429213933892582367">Mở Tuỳ chọn mật khẩu</translation>
 <translation id="6435236283694032571">Thêm vào Danh sách đọc</translation>
 <translation id="6435307030888827407">Không đăng nhập</translation>
@@ -1786,6 +1794,7 @@
 <translation id="6527303717912515753">Chia sẻ</translation>
 <translation id="6529706885792457023">Bạn đã sắp xếp hơn 15 thẻ</translation>
 <translation id="6532106788206463496">Lưu thay đổi</translation>
+<translation id="653537759570214460">Tên (A – Z)</translation>
 <translation id="6536759809440150308">Mở <ph name="GROUP_TITLE" />, nhóm có <ph name="NUMBER_OF_TABS" /> thẻ, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">vidu.com</translation>
 <translation id="6538776393003671043">Lần tới khi bạn dùng thông tin này, Chrome sẽ hỏi bạn có muốn lưu vào Google Wallet hay không</translation>
@@ -2566,6 +2575,7 @@ Bạn có thể bắt đầu lại bất cứ lúc nào.</translation>
 <translation id="8888595487174963247">Xoá lời nhắc</translation>
 <translation id="8890516388109605451">Nguồn</translation>
 <translation id="8893208530912252670">Video</translation>
+<translation id="8895196096783790958">Gemini, cần bạn nhập thông tin</translation>
 <translation id="890009681345348416">Đã tự động điền hơn 40 mật khẩu</translation>
 <translation id="8900845556227858314">Ứng dụng trình duyệt</translation>
 <translation id="8903042868629070803">Nếu bạn từ 18 tuổi trở lên, Google cũng sử dụng dữ liệu nhật ký của bạn để <ph name="BEGIN_LINK" />huấn luyện các mô hình AI tạo sinh<ph name="END_LINK" />. Bạn có thể <ph name="BEGIN_LINK" />tắt chế độ này<ph name="END_LINK" /> cho các cuộc trò chuyện trong tương lai bất cứ lúc nào.</translation>
@@ -2667,6 +2677,7 @@ Bạn có thể bắt đầu lại bất cứ lúc nào.</translation>
 <translation id="9218430445555521422">Đặt làm mặc định</translation>
 <translation id="9219103736887031265">Hình ảnh</translation>
 <translation id="9219154867334666734">Tìm thẻ…</translation>
+<translation id="9220705856574453961">Tên (Z – A)</translation>
 <translation id="9223358826628549784">Đã gửi báo cáo lỗi.</translation>
 <translation id="926455622548529175">Đổi và xoá</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">ஒப்புதல் நீக்கக் கோரிக்கை</translation>
 <translation id="1196534270480620381">இந்தப் பக்கத்தின் சுருக்க விவரத்தை வழங்கு</translation>
 <translation id="1199631150313925648">நீங்களே ஸ்கேன் செய்யுங்கள்</translation>
+<translation id="1199677389457917587">Gemini, பணி நிறைவடைந்தது</translation>
 <translation id="1199963004393929848">பச்சை தீம்</translation>
 <translation id="1201402288615127009">அடுத்து</translation>
 <translation id="1204075260022434100">{count,plural, =1{{email} என்ற உங்கள் கணக்கில் உள்ள “{title}” ஃபோல்டரில் புக்மார்க் சேமிக்கப்பட்டது}other{{email} என்ற உங்கள் கணக்கில் உள்ள “{title}” ஃபோல்டரில் {count} புக்மார்க்குகள் சேமிக்கப்பட்டன}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">இணையப் பக்கம் ஏற்றப்பட்டது</translation>
 <translation id="2236949375853147973">எனது செயல்பாடுகள்</translation>
 <translation id="2240256190924001613">உள்ளமைவுச் சுயவிவரம் உள்ளது</translation>
+<translation id="2241594480823786541">Gemini செயல்பாடு</translation>
 <translation id="2245007488813216650">மொழிபெயர்க்கிறது…</translation>
 <translation id="2246445006133863463">உங்கள் குரலைப் பயன்படுத்தி Geminiயுடன் உரையாட இது உங்களை அனுமதிக்கும்</translation>
 <translation id="2249119578464404734">திரையின் மேற்பகுதியில் உள்ள Search ஐகானைத் தட்டவும்</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">வழங்குவது: <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">பாதுகாப்பு வேண்டாம்</translation>
 <translation id="233375395665273385">நீக்கிவிட்டு வெளியேறு</translation>
+<translation id="2348296388275815554">பக்கம் ஏற்றப்படுகிறது</translation>
 <translation id="2350463587705616331">பின்புல வண்ணம் சேபியா</translation>
 <translation id="2351097562818989364">உங்களின் மொழியாக்க அமைப்புகள் மீட்டமைக்கப்பட்டன.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{உங்கள் Google கணக்கில் ({EMAIL}) {DOMAIN_ONE} தளத்திற்கான கடவுச்சொல்லைச் சேமிக்கலாம்.}=2{உங்கள் Google கணக்கில் ({EMAIL}) {DOMAIN_ONE}, {DOMAIN_TWO} ஆகியவற்றுக்கான கடவுச்சொற்களைச் சேமிக்கலாம்.}=3{உங்கள் Google கணக்கில் ({EMAIL}) {DOMAIN_ONE}, {DOMAIN_TWO} மற்றும் {OTHER_DOMAINS_COUNT} தளத்திற்கான கடவுச்சொற்களைச் சேமிக்கலாம்.}other{உங்கள் Google கணக்கில் ({EMAIL}) {DOMAIN_ONE}, {DOMAIN_TWO} மற்றும் {OTHER_DOMAINS_COUNT} தளங்களுக்கான கடவுச்சொற்களைச் சேமிக்கலாம்.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">தற்காலிகமாகச் சேமிக்கப்பட்ட ஃபைல்கள்</translation>
 <translation id="3725081662140949903">உங்கள் கடவுச்சொல்லைப் பிறர் பயன்படுத்துவதைத் தடுக்க <ph name="APP" /> ஆப்ஸைத் திறந்து கடவுச்சொல்லை மாற்றவும்</translation>
 <translation id="372676576864368480"><ph name="LAST_DIGITS" /> என்று முடியும் கார்டு எண்ணைத் தானாக நிரப்பும்</translation>
+<translation id="3735740477244556633">இதன்படி வரிசைப்படுத்து</translation>
 <translation id="3738428049780661523">உருவாக்கியது: <ph name="DATE" /></translation>
 <translation id="3742498336182910186">கேமரா ரோல்</translation>
 <translation id="3743545564993953213">இந்தத் தளம் "Shortcuts" ஆப்ஸைத் திறக்க முயற்சிக்கிறது.</translation>
@@ -1748,6 +1752,7 @@
 <translation id="6418346271604475326">PDF தயாராகிறது</translation>
 <translation id="6420292512900923139">உங்கள் தரவை இம்போர்ட் செய்வதில் சிக்கல்</translation>
 <translation id="6421038304268477484">மொழிபெயர்க்கப்பட்ட வார்த்தைகள்</translation>
+<translation id="6423067242406265958">Gemini, பணி இயங்குகிறது</translation>
 <translation id="6429213933892582367">கடவுச்சொல் விருப்பங்கள் என்பதைத் திறக்கவும்</translation>
 <translation id="6435236283694032571">வாசிப்புப் பட்டியலில் சேர்</translation>
 <translation id="6435307030888827407">வெளியேறிய நிலையிலேயே இரு</translation>
@@ -2569,6 +2574,7 @@
 <translation id="8888595487174963247">நினைவூட்டலை அகற்று</translation>
 <translation id="8890516388109605451">மூலங்கள்</translation>
 <translation id="8893208530912252670">வீடியோக்கள்</translation>
+<translation id="8895196096783790958">Gemini, உள்ளீடு தேவை</translation>
 <translation id="890009681345348416">40+ கடவுச்சொற்கள் தானாக நிரப்பப்பட்டன</translation>
 <translation id="8900845556227858314">பிரவுசர் ஆப்ஸ்</translation>
 <translation id="8903042868629070803">நீங்கள் 18 வயது நிரம்பியவர் என்றால், <ph name="BEGIN_LINK" />ஜெனரேட்டிவ் AI மாடல்களுக்குப் பயிற்சியளிக்கவும்<ph name="END_LINK" /> உங்கள் பதிவுகளை Google பயன்படுத்தும். எதிர்கால உரையாடல்களுக்கு எப்போது வேண்டுமானாலும் <ph name="BEGIN_LINK" />இதை ஆஃப் செய்யலாம்<ph name="END_LINK" />.</translation>

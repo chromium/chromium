@@ -432,6 +432,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1464047267926346987">Ukládejte si hesla, záložky a další obsah</translation>
 <translation id="1465176863081977902">K&amp;opírovat adresu zvukového souboru</translation>
 <translation id="146522654774760805">Hesla a automatické vyplňování</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{1 skupina}few{# skupiny}many{# skupiny}other{# skupin}}</translation>
 <translation id="1467005863208369884">Tento soubor nelze ověřit, protože je Bezpečné prohlížení vypnuté</translation>
 <translation id="1467432559032391204">Vlevo</translation>
 <translation id="1468571364034902819">Tento profil nelze použít</translation>
@@ -597,6 +598,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="1641113438599504367">Bezpečné prohlížení</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{1 další heslo nebylo importováno, protože nemá správný formát}few{{NUM_PASSWORDS} další hesla nebyla importována, protože nemají správný formát}many{{NUM_PASSWORDS} dalšího hesla nebylo importováno, protože nemají správný formát}other{{NUM_PASSWORDS} dalších hesel nebylo importováno, protože nemají správný formát}}</translation>
 <translation id="1642299742557467312">Tento soubor by mohl poškodit vaše zařízení</translation>
+<translation id="1643866364773969235">Režim čtení: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">Historie</translation>
 <translation id="1644852018355792105">Zadejte přístupový klíč Bluetooth pro zařízení <ph name="DEVICE" /></translation>
 <translation id="1645004815457365098">Neznámý zdroj</translation>
@@ -1174,6 +1176,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="2270627217422354837">Výměna dat s libovolným zařízením v následujících doménách: <ph name="DOMAINS" /></translation>
 <translation id="2270668657177045040">Web a jeho subdomény vidí, které související webové aplikace jsou v zařízení nainstalovány.</translation>
 <translation id="2271452184061378400">Tady jsou uloženy vaše skupiny karet</translation>
+<translation id="2271712064833831341">Režim čtení: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">Přečtěte si, jak nainstalovat webové aplikace</translation>
 <translation id="2275352532065325930">Pozice Vyhledávání v kartách</translation>
 <translation id="2276192166848926921">Změnit účet?</translation>
@@ -1851,6 +1854,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="3022978424994383087">Nerozumím.</translation>
 <translation id="3023204744987201088">&amp;Kontaktní údaje</translation>
 <translation id="3025905136198521738">Uspořádat rozdělené zobrazení – aktivní je levé zobrazení</translation>
+<translation id="3026804959530722774">Dříve</translation>
 <translation id="3028445648481691885">Stahování bylo zrušeno</translation>
 <translation id="3030772324014024606">Úpravy</translation>
 <translation id="3030795534674718505">Povolení používat uložené informace o vás</translation>
@@ -4490,6 +4494,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5902400038326841449">Správce hesel Google je vypnutý</translation>
 <translation id="5902892210366342391">Před přechodem na nezabezpečené weby v anonymním režimu zobrazovat upozornění</translation>
 <translation id="5906457147959147328">Dál tomuto webu povolovat používat identifikátory k přehrávání chráněného obsahu</translation>
+<translation id="5906549184882174190">Izolováno</translation>
 <translation id="5910363049092958439">Uložit o&amp;brázek jako...</translation>
 <translation id="5911030830365207728">Překladač Google</translation>
 <translation id="5911545422157959623">V režimu hosta nejsou záložky k dispozici</translation>
@@ -4569,7 +4574,6 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5990386583461751448">Přeloženo</translation>
 <translation id="5991039386730545918">Vybraný barevný motiv stránky se použije, jen když je zapnutý systémový vysoký kontrast</translation>
 <translation id="5992652489368666106">Bez okraje</translation>
-<translation id="599463189994396731">Tady se zobrazí soubory, které otevřete nebo které s vámi někdo sdílí</translation>
 <translation id="5996490984199062729">Váš profil ještě není nastaven</translation>
 <translation id="5997337190805127100">Další informace o přístupu k webům</translation>
 <translation id="5997562608469198702">Zobrazit podrobnosti o modelu <ph name="MODEL_CATEGORY" /></translation>
@@ -6087,6 +6091,7 @@ Máte # dalších prolomených hesel. Správce hesel Google doporučuje ihned ta
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# položka automatického vyplňování}few{# položky automatického vyplňování}many{# položky automatického vyplňování}other{# položek automatického vyplňování}}</translation>
 <translation id="7625568159987162309">Zobrazit oprávnění a uložená data webů</translation>
 <translation id="7625823789272218216">Nová karta vlevo</translation>
+<translation id="7627109282234426195">Pokud chcete zobrazit karty podle zařízení, synchronizujte historii</translation>
 <translation id="762730429396410864">Ručně nastavit úroveň výkonu procesoru hlášenou webům</translation>
 <translation id="7627749368210392160">Weby mohou tuto funkci použít k přístupu k dalším zařízením v místní síti</translation>
 <translation id="7629206210984165492">Tlumená</translation>
@@ -6605,12 +6610,14 @@ Svůj soubor klíče uchovávejte na bezpečném místě. Budete jej potřebovat
 <translation id="8187447507633277520">Při vyplňování hesel používat otisk prstu</translation>
 <translation id="8188389033983459049">Chcete-li pokračovat, zkontrolujte nastavení zařízení a zapněte Bluetooth</translation>
 <translation id="8188742492803591566">Pokud chcete zahájit odesílání obrazovky, zadejte přístupový kód zobrazený na Chromecastu nebo televizi.</translation>
+<translation id="8189110906053751347">+ ještě <ph name="COUNT" /> v <ph name="START_TIME" /></translation>
 <translation id="8189257540098107776">Správce hesel Google není dostupný</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> a 1 další}few{<ph name="TAB_TITLES" /> a # další}many{<ph name="TAB_TITLES" /> a # další}other{<ph name="TAB_TITLES" /> a # dalších}}</translation>
 <translation id="8191230140820435481">Spravovat aplikace, rozšíření a motivy</translation>
 <translation id="8192944472786724289">Aplikace <ph name="APP_NAME" /> chce sdílet obsah vaší obrazovky.</translation>
 <translation id="8192987867137903606">Ukončit hlasový vstup</translation>
 <translation id="8193195501228940758">Odstranit web <ph name="WEBSITE" /></translation>
+<translation id="8195191503358432289">Přidat heslo</translation>
 <translation id="8197673340773315084">Přidejte jméno nebo štítek, například Pracovní nebo Osobní</translation>
 <translation id="8198181050118789419">Motiv: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">Odesílání karty</translation>
@@ -7035,6 +7042,7 @@ Svůj soubor klíče uchovávejte na bezpečném místě. Budete jej potřebovat
 <translation id="8654151524613148204">Litujeme, soubor je příliš velký na to, aby jej váš počítač dokázal zpracovat.</translation>
 <translation id="8657393004602556571">Chcete zpětnou vazbu zahodit?</translation>
 <translation id="865857184419171576">Překládat titulky do jazyka</translation>
+<translation id="8658910394911948412">Karty z ostatních zařízení</translation>
 <translation id="865936634714975126">Pomocí parametru dotazu v adrese URL vyberte typy při načtení stránky. Příklad: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">Naplánována aktualizace</translation>
 <translation id="8660288500924118793">Zobrazuje se kalendář, abyste mohli snadno přejít na další událost v Kalendáři Outlook.
@@ -7050,6 +7058,7 @@ Svůj soubor klíče uchovávejte na bezpečném místě. Budete jej potřebovat
 <translation id="8665110742939124773">Zadali jste nesprávný přístupový kód. Zkuste to znovu.</translation>
 <translation id="8666321716757704924">Oprávnění webu <ph name="WEBSITE" /> jsou opět povolena</translation>
 <translation id="8667261224612332309">Něktrá vaše hesla by bylo možné zlepšit</translation>
+<translation id="8667433043788154806">Také v <ph name="START_TIME" /></translation>
 <translation id="8667543835349994431">Otevřít &amp;pomocí…</translation>
 <translation id="8670537393737592796">Chcete-li se sem rychle vrátit, nainstalujte si aplikaci <ph name="APP_NAME" /> kliknutím na tlačítko instalace</translation>
 <translation id="8673026256276578048">Vyhledávání na webu...</translation>

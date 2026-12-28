@@ -74,6 +74,7 @@
 <translation id="1070357312245925724">내비게이션 바로가기</translation>
 <translation id="1070705170564860382"><ph name="COUNTDOWN_SECONDS" />초 후 대체 브라우저에서 열림</translation>
 <translation id="1071661533099313342">뷰 분리</translation>
+<translation id="1075535527496902840">아직 최근 탭 없음</translation>
 <translation id="1076176485976385390">텍스트 커서로 페이지 탐색</translation>
 <translation id="1076730357641144594"><ph name="GOOGLE_PASSWORD_MANAGER" />에 저장된 패스키를 확인하고 관리할 수 있습니다</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -432,6 +433,7 @@
 <translation id="1464047267926346987">비밀번호, 북마크 등을 저장하세요</translation>
 <translation id="1465176863081977902">오디오 주소 복사(&amp;O)</translation>
 <translation id="146522654774760805">비밀번호 및 자동 완성</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{그룹 1개}other{그룹 #개}}</translation>
 <translation id="1467005863208369884">세이프 브라우징이 사용 중지되어 있으므로 이 파일을 확인할 수 없습니다.</translation>
 <translation id="1467432559032391204">왼쪽</translation>
 <translation id="1468571364034902819">이 프로필을 사용할 수 없음</translation>
@@ -467,6 +469,7 @@
 <translation id="1500297251995790841">알 수 없는 기기[<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">지원되지 않는 Chrome 앱 자세히 알아보기</translation>
 <translation id="1501480321619201731">그룹 삭제</translation>
+<translation id="1501778651322630490">여러 기기에서 최근에 방문한 탭이 여기에 표시됩니다</translation>
 <translation id="150411034776756821"><ph name="SITE" /> 삭제</translation>
 <translation id="1504253885059472207">분할 뷰 고정</translation>
 <translation id="1505494256539862015">비밀번호 내보내기</translation>
@@ -596,9 +599,11 @@
 <translation id="1641113438599504367">세이프 브라우징</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{형식이 잘못되어 비밀번호 1개를 가져오지 못했습니다.}other{형식이 잘못되어 비밀번호 {NUM_PASSWORDS}개를 가져오지 못했습니다.}}</translation>
 <translation id="1642299742557467312">이 파일로 인해 기기가 손상될 수 있습니다.</translation>
+<translation id="1643866364773969235">읽기 모드: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">방문 기록</translation>
 <translation id="1644852018355792105">기기(<ph name="DEVICE" />) 블루투스 암호 입력</translation>
 <translation id="1645004815457365098">알 수 없는 소스</translation>
+<translation id="164527716186311604">{COUNT,plural, =1{탭 1개}other{탭 #개}}</translation>
 <translation id="1647408325348388858">이 웹 앱에서 <ph name="FILE_NAME" /> 파일을 열고 수정하시겠어요?</translation>
 <translation id="1648401604841225489">패스키 잠금 해제</translation>
 <translation id="1650723160137517362">하단 뷰에서 링크 열기</translation>
@@ -906,6 +911,7 @@
 <translation id="1956167375087861299">보호된 콘텐츠를 재생하기 위해 식별자를 사용하도록 허용하지 않음</translation>
 <translation id="1956390763342388273">'<ph name="FOLDER_PATH" />'의 모든 파일이 업로드됩니다. 사이트를 신뢰할 수 있을 때만 실행하세요.</translation>
 <translation id="1956890443345590119">{NUM_EXTENSIONS,plural, =1{확장 프로그램 1개 검토됨}other{확장 프로그램 {NUM_EXTENSIONS}개 검토됨}}</translation>
+<translation id="1957456240506625455">오늘 방문한 탭</translation>
 <translation id="1960211333621141174">절벽</translation>
 <translation id="1962356719152496092">여기에서 키보드 단축키 맞춤설정</translation>
 <translation id="1963976881984600709">표준 보호 모드</translation>
@@ -1184,6 +1190,7 @@
 <translation id="2270627217422354837">도메인(<ph name="DOMAINS" />)에 있는 모든 기기와 데이터 교환</translation>
 <translation id="2270668657177045040">사이트 및 하위 도메인에서 기기에 설치된 관련 웹 애플리케이션을 확인할 수 있습니다.</translation>
 <translation id="2271452184061378400">탭 그룹이 여기에 저장됩니다.</translation>
+<translation id="2271712064833831341">읽기 모드: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">웹 앱 설치 방법 알아보기</translation>
 <translation id="2275352532065325930">탭 검색 위치</translation>
 <translation id="2276192166848926921">계정을 변경하시겠습니까?</translation>
@@ -1534,6 +1541,7 @@
 <translation id="2667144577800272420">다른 앱이 <ph name="APP_NAME" /> 앱과 같은 링크를 열도록 설정되었습니다. <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> 앱은 지원되는 링크를 열지 못하게 됩니다.</translation>
 <translation id="2667463864537187133">맞춤법 검사 관리</translation>
 <translation id="2668604389652548400"><ph name="BEGIN_LINK" />Chrome 웹 스토어<ph name="END_LINK" />의 유사한 확장 프로그램으로 대체하거나 삭제하세요</translation>
+<translation id="2668694686149473064">휴대전화에서 주소 가져오기</translation>
 <translation id="2669250147452250961">사용 설정하면 다른 기기의 방문 기록 및 탭을 가져올 수 있습니다</translation>
 <translation id="2669454659051515572">이 기기를 사용하는 누구나 다운로드된 파일을 볼 수 있습니다.</translation>
 <translation id="2670102641511624474"><ph name="APP_NAME" />이(가) Chrome 탭을 공유합니다.</translation>
@@ -1557,6 +1565,7 @@
 <translation id="2694330288297637442">작업을 처리하는 중입니다. Gemini에게 물어보기</translation>
 <translation id="2695943520968279338">확장 프로그램 찾아보기</translation>
 <translation id="2696675923413008404">이 사이트의 콘텐츠(URL 포함)가 Google로 전송되며 기능을 개선하기 위해 인적 검토자가 이를 확인할 수 있습니다</translation>
+<translation id="2698054069012763064">그 외 <ph name="COUNT" />개</translation>
 <translation id="269941332914175387">브라우저를 다시 실행하여 프로필 데이터를 로드하고 암호화된 상태로 유지하세요.</translation>
 <translation id="2699911226086014512">PIN 작업에 실패했습니다. 오류 코드는 <ph name="RETRIES" />입니다.</translation>
 <translation id="2701960282717219666">네트워크 MAC 주소</translation>
@@ -2127,7 +2136,7 @@
 <translation id="33022249435934718">GDI 처리</translation>
 <translation id="3302388252085547855">이유 입력...</translation>
 <translation id="3303795387212510132">앱에서 <ph name="PROTOCOL_SCHEME" /> 링크를 열도록 허용하시겠습니까?</translation>
-<translation id="3303818374450886607">매수</translation>
+<translation id="3303818374450886607">인쇄 매수</translation>
 <translation id="3303855915957856445">검색결과 없음</translation>
 <translation id="3304212451103136496"><ph name="DISCOUNT_AMOUNT" /> 할인</translation>
 <translation id="3305661444342691068">미리보기에서 PDF 열기</translation>
@@ -3846,6 +3855,7 @@
 <translation id="5133035646508467110">이 기기를 다른 사용자와 공유하는 경우, 저장된 비밀번호를 사용할 때마다 지문을 통해 본인 인증을 진행할 수 있습니다.</translation>
 <translation id="5135533361271311778">북마크 항목을 만들지 못했습니다.</translation>
 <translation id="5136529877787728692">F7</translation>
+<translation id="5137272192788357340">기기 탭 표시 여부 관리</translation>
 <translation id="5138227688689900538">간략히</translation>
 <translation id="5138869617125822374">프로필 또는 모드가 다른 창 간에는 탭을 복제할 수 없습니다.</translation>
 <translation id="5139823398361067371">보안 키의 PIN을 입력하세요. PIN을 모른다면 보안 키를 재설정해야 합니다.</translation>
@@ -4080,6 +4090,7 @@
 <translation id="5408750356094797285">확대/축소: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">Google 계정에서 삭제</translation>
 <translation id="5410889048775606433">푸크시아</translation>
+<translation id="5411340946407829490">휴대전화에서 결제 수단 가져오기</translation>
 <translation id="5414566801737831689">방문하는 웹사이트의 아이콘 조회</translation>
 <translation id="5414836363063783498">인증 중...</translation>
 <translation id="5415497281076257439">구문</translation>
@@ -4504,6 +4515,7 @@
 <translation id="5902400038326841449">Google 비밀번호 관리자가 사용 중지됨</translation>
 <translation id="5902892210366342391">시크릿 모드에서 안전하지 않은 사이트로 이동하기 전에 경고를 표시합니다.</translation>
 <translation id="5906457147959147328">이 사이트에서 보호된 콘텐츠를 재생하기 위해 식별자를 계속 사용하도록 허용</translation>
+<translation id="5906549184882174190">보안 시크릿 창</translation>
 <translation id="5910363049092958439">이미지를 다른 이름으로 저장(&amp;V)...</translation>
 <translation id="5911030830365207728">Google 번역</translation>
 <translation id="5911545422157959623">게스트 모드에서는 북마크를 사용할 수 없습니다</translation>
@@ -4584,7 +4596,6 @@
 <translation id="5990386583461751448">번역됨</translation>
 <translation id="5991039386730545918">선택한 페이지 색상 테마는 시스템 고대비가 사용 설정된 경우에만 사용됩니다</translation>
 <translation id="5992652489368666106">테두리 없음</translation>
-<translation id="599463189994396731">내가 열거나 나와 공유된 파일이 여기에 표시됩니다.</translation>
 <translation id="5996490984199062729">프로필이 설정되지 않았습니다</translation>
 <translation id="5997337190805127100">사이트 액세스 권한 자세히 알아보기</translation>
 <translation id="5997562608469198702"><ph name="MODEL_CATEGORY" />의 세부정보 표시</translation>
@@ -4921,6 +4932,7 @@
 <translation id="637135143619858508">넓음</translation>
 <translation id="6374077068638737855">Iceweasel</translation>
 <translation id="6374469231428023295">다시 시도</translation>
+<translation id="6376209904393658617">동일한 계정으로 로그인하고 방문 기록과 탭을 동기화하세요</translation>
 <translation id="637642201764944055">2022년 12월 이후에는 이전 버전의 Chrome 앱이 Linux 기기에서 열리지 않습니다. 관리자에게 문의하여 새 버전으로 업데이트하거나 앱을 삭제하세요.</translation>
 <translation id="6377268785556383139">'<ph name="SEARCH_TEXT" />' 검색결과 1개</translation>
 <translation id="6379228010899751161"><ph name="ACCOUNT_EMAIL" /> 계정에서 언제든지 비밀번호를 사용할 수 있도록 본인 인증을 완료하세요</translation>
@@ -6097,6 +6109,7 @@
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{자동 완성 항목 #개}other{자동 완성 항목 #개}}</translation>
 <translation id="7625568159987162309">사이트 전체에 저장된 권한 및 데이터 보기</translation>
 <translation id="7625823789272218216">새 좌측 탭</translation>
+<translation id="7627109282234426195">기기별 탭을 보려면 방문 기록을 동기화하세요</translation>
 <translation id="762730429396410864">웹사이트에 보고되는 CPU 성능 등급을 수동으로 설정합니다.</translation>
 <translation id="7627749368210392160">사이트에서 이 기능을 사용하여 로컬 네트워크의 다른 기기에 액세스할 수 있습니다.</translation>
 <translation id="7629206210984165492">차분함</translation>
@@ -6615,12 +6628,14 @@
 <translation id="8187447507633277520">비밀번호 입력 시 지문 사용</translation>
 <translation id="8188389033983459049">계속하려면 기기 설정을 확인하고 사용 설정하세요.</translation>
 <translation id="8188742492803591566">화면 전송을 시작하려면 Chromecast 또는 TV에 표시되는 액세스 코드를 입력하세요.</translation>
+<translation id="8189110906053751347"><ph name="START_TIME" />에 <ph name="COUNT" />개 더 있음</translation>
 <translation id="8189257540098107776">Google 비밀번호 관리자에 연결할 수 없음</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> 외 1개}other{<ph name="TAB_TITLES" /> 외 #개}}</translation>
 <translation id="8191230140820435481">앱, 확장 프로그램 및 테마 관리</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> 앱이 내 화면의 콘텐츠를 공유하려고 합니다.</translation>
 <translation id="8192987867137903606">음성 입력 중지</translation>
 <translation id="8193195501228940758"><ph name="WEBSITE" /> 삭제</translation>
+<translation id="8195191503358432289">비밀번호 추가</translation>
 <translation id="8197673340773315084">'직장', '개인'과 같은 이름 또는 라벨 추가</translation>
 <translation id="8198181050118789419">테마: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">탭 전송 중</translation>
@@ -6665,6 +6680,7 @@
 <translation id="8236802542508794819">이 탭은 다른 탭과 리소스를 공유하므로 디버깅에 방해가 될 수 있습니다.</translation>
 <translation id="8236917170563564587">이 탭을 대신 공유</translation>
 <translation id="8237647586961940482">진한 분홍색 및 빨간색</translation>
+<translation id="8238545236258408939">모든 탭 보기</translation>
 <translation id="8239932336306009582">알림 전송이 허용되지 않음</translation>
 <translation id="8241040075392580210">해와 구름</translation>
 <translation id="8241338426526905580">인증서 없음</translation>
@@ -7044,6 +7060,7 @@
 <translation id="8654151524613148204">파일이 너무 커서 컴퓨터에서 처리할 수 없습니다.</translation>
 <translation id="8657393004602556571">의견을 삭제하시겠습니까?</translation>
 <translation id="865857184419171576">자막 번역 언어</translation>
+<translation id="8658910394911948412">다른 기기 탭</translation>
 <translation id="865936634714975126">URL에 쿼리 매개변수를 추가하여 페이지 로드 시 유형을 선택합니다. 예: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">업데이트 예약됨</translation>
 <translation id="8660288500924118793">Outlook Calendar에서 다음 일정으로 쉽게 이동할 수 있도록 캘린더가 표시됩니다.
@@ -7059,6 +7076,7 @@
 <translation id="8665110742939124773">잘못된 액세스 코드를 입력했습니다. 다시 시도해 주세요.</translation>
 <translation id="8666321716757704924"><ph name="WEBSITE" />에 대한 권한이 다시 허용됨</translation>
 <translation id="8667261224612332309">개선할 수 있는 비밀번호가 있습니다</translation>
+<translation id="8667433043788154806"><ph name="START_TIME" />에도 있음</translation>
 <translation id="8667543835349994431">다음 앱으로 열기...(&amp;W)</translation>
 <translation id="8670537393737592796">이곳으로 빠르게 이동하려면 설치 버튼을 클릭하여 <ph name="APP_NAME" /> 앱을 설치하세요.</translation>
 <translation id="8673026256276578048">웹 검색...</translation>
@@ -7099,6 +7117,7 @@
 <translation id="8707318721234217615">자간</translation>
 <translation id="8707562594602678416">장소</translation>
 <translation id="8708000541097332489">종료 시 삭제</translation>
+<translation id="8708043578976142479"><ph name="TAB_COUNT" /> · <ph name="GROUP_COUNT" /></translation>
 <translation id="870805141700401153">Microsoft Individual Code Signing</translation>
 <translation id="8708671767545720562">추가 정보</translation>
 <translation id="8709234440040320647">(보안 시크릿 모드)</translation>

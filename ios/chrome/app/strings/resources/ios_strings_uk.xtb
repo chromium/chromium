@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Запит на відмову</translation>
 <translation id="1196534270480620381">Створи короткий підсумок цієї сторінки</translation>
 <translation id="1199631150313925648">Ввести вручну</translation>
+<translation id="1199677389457917587">Gemini, завдання виконано</translation>
 <translation id="1199963004393929848">Зелена тема</translation>
 <translation id="1201402288615127009">Далі</translation>
 <translation id="1204075260022434100">{count,plural, =1{Закладку збережено в папці "{title}" у вашому обліковому записі ({email})}one{{count} закладку збережено в папці "{title}" у вашому обліковому записі ({email}).}few{{count} закладки збережено в папці "{title}" у вашому обліковому записі ({email}).}many{{count} закладок збережено в папці "{title}" у вашому обліковому записі ({email}).}other{{count} закладки збережено в папці "{title}" у вашому обліковому записі ({email}).}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Веб-сторінку завантажено</translation>
 <translation id="2236949375853147973">Мої дії</translation>
 <translation id="2240256190924001613">Доступний профіль конфігурації</translation>
+<translation id="2241594480823786541">Дія Gemini</translation>
 <translation id="2245007488813216650">Переклад…</translation>
 <translation id="2246445006133863463">Це дасть вам змогу спілкуватися з Gemini за допомогою голосу</translation>
 <translation id="2249119578464404734">Угорі екрана натисніть значок пошуку</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">З пристрою "<ph name="DEVICE_NAME" />"</translation>
 <translation id="2330607597130465898">Захист вимкнено</translation>
 <translation id="233375395665273385">Видалити й вийти</translation>
+<translation id="2348296388275815554">Сторінка завантажується</translation>
 <translation id="2350463587705616331">Колір фону "Сепія"</translation>
 <translation id="2351097562818989364">Налаштування перекладу скинуто.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Ви можете зберегти пароль для веб-сайту {DOMAIN_ONE} у своєму обліковому записі Google ({EMAIL}).}=2{Ви можете зберегти паролі для веб-сайтів {DOMAIN_ONE} і {DOMAIN_TWO} у своєму обліковому записі Google ({EMAIL}).}=3{Ви можете зберегти паролі для {DOMAIN_ONE}, {DOMAIN_TWO} і ще {OTHER_DOMAINS_COUNT} веб-сайту в обліковому записі Google ({EMAIL}).}one{Ви можете зберегти паролі для {DOMAIN_ONE}, {DOMAIN_TWO} і ще {OTHER_DOMAINS_COUNT} веб-сайту в обліковому записі Google ({EMAIL}).}few{Ви можете зберегти паролі для {DOMAIN_ONE}, {DOMAIN_TWO} і ще {OTHER_DOMAINS_COUNT} веб-сайтів в обліковому записі Google ({EMAIL}).}many{Ви можете зберегти паролі для {DOMAIN_ONE}, {DOMAIN_TWO} і ще {OTHER_DOMAINS_COUNT} веб-сайтів в обліковому записі Google ({EMAIL}).}other{Ви можете зберегти паролі для {DOMAIN_ONE}, {DOMAIN_TWO} і ще {OTHER_DOMAINS_COUNT} веб-сайту в обліковому записі Google ({EMAIL}).}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">кешовані файли</translation>
 <translation id="3725081662140949903">Щоб заборонити іншим користувачам використовувати ваш пароль, змініть його в додатку <ph name="APP" /></translation>
 <translation id="372676576864368480">Автоматично заповнити номер картки, що закінчується на <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Параметри сортування</translation>
 <translation id="3738428049780661523">Створено <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Фотоплівка</translation>
 <translation id="3743545564993953213">Цей сайт намагається відкрити додаток Shortcuts.</translation>
@@ -1748,6 +1752,7 @@
 <translation id="6418346271604475326">Підготовка PDF</translation>
 <translation id="6420292512900923139">Не вдалось імпортувати дані</translation>
 <translation id="6421038304268477484">Перекладений текст</translation>
+<translation id="6423067242406265958">Gemini, завдання виконується</translation>
 <translation id="6429213933892582367">Відкрийте розділ "Параметри паролів"</translation>
 <translation id="6435236283694032571">Додати в список читання</translation>
 <translation id="6435307030888827407">Не входити</translation>
@@ -1789,6 +1794,7 @@
 <translation id="6527303717912515753">Надіслати</translation>
 <translation id="6529706885792457023">Ви впорядкували понад 15 вкладок</translation>
 <translation id="6532106788206463496">Зберегти зміни</translation>
+<translation id="653537759570214460">Назва (А–Я)</translation>
 <translation id="6536759809440150308">Відкрити групу "<ph name="GROUP_TITLE" />" (<ph name="CREATION_TEXT" />), яка містить стільки вкладок: <ph name="NUMBER_OF_TABS" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome запропонує зберегти її в Google Гаманці, коли ви скористаєтеся цією інформацією наступного разу.</translation>
@@ -2569,6 +2575,7 @@
 <translation id="8888595487174963247">Вилучити нагадування</translation>
 <translation id="8890516388109605451">Джерела</translation>
 <translation id="8893208530912252670">Відео</translation>
+<translation id="8895196096783790958">Gemini, потрібні вхідні дані</translation>
 <translation id="890009681345348416">Автоматично заповнено понад 40 паролів</translation>
 <translation id="8900845556227858314">Вебпереглядач</translation>
 <translation id="8903042868629070803">Якщо вам уже виповнилося 18 років, Google також використовує вашу історію дій, щоб <ph name="BEGIN_LINK" />навчати моделі генеративного ШІ<ph name="END_LINK" />. Ви можете будь-коли <ph name="BEGIN_LINK" />вимкнути<ph name="END_LINK" /> цю функцію для майбутніх чатів.</translation>
@@ -2670,6 +2677,7 @@
 <translation id="9218430445555521422">Використовувати за умовчанням</translation>
 <translation id="9219103736887031265">Зображення</translation>
 <translation id="9219154867334666734">Шукати вкладки…</translation>
+<translation id="9220705856574453961">Назва (Я–А)</translation>
 <translation id="9223358826628549784">Звіт про аварійне завершення роботи надіслано.</translation>
 <translation id="926455622548529175">Перейти й видалити</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

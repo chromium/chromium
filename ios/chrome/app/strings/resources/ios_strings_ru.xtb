@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Запрос на отказ</translation>
 <translation id="1196534270480620381">Составь краткий пересказ этой страницы</translation>
 <translation id="1199631150313925648">Ввести вручную</translation>
+<translation id="1199677389457917587">Gemini: задача выполнена</translation>
 <translation id="1199963004393929848">Зеленая тема</translation>
 <translation id="1201402288615127009">Далее</translation>
 <translation id="1204075260022434100">{count,plural, =1{Закладка сохранена в папке "{title}" в вашем аккаунте {email}.}one{{count} закладка сохранена в папке "{title}" в вашем аккаунте {email}.}few{{count} закладки сохранено в папке "{title}" в вашем аккаунте {email}.}many{{count} закладок сохранено в папке "{title}" в вашем аккаунте {email}.}other{{count} закладки сохранено в папке "{title}" в вашем аккаунте {email}.}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Веб-страница загружена</translation>
 <translation id="2236949375853147973">Мои действия</translation>
 <translation id="2240256190924001613">Доступен профиль конфигурации</translation>
+<translation id="2241594480823786541">Действие Gemini</translation>
 <translation id="2245007488813216650">Перевод…</translation>
 <translation id="2246445006133863463">Вы сможете общаться с Gemini голосом.</translation>
 <translation id="2249119578464404734">В верхней части экрана нажмите на значок поиска.</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">С устройства <ph name="DEVICE_NAME" />.</translation>
 <translation id="2330607597130465898">Защита отключена</translation>
 <translation id="233375395665273385">Удалить и выйти</translation>
+<translation id="2348296388275815554">Страница загружается…</translation>
 <translation id="2350463587705616331">Фон "Сепия"</translation>
 <translation id="2351097562818989364">Настройки перевода сброшены</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Вы можете сохранить пароль для домена {DOMAIN_ONE} в своем аккаунте Google ({EMAIL}).}=2{Вы можете сохранить пароли для доменов {DOMAIN_ONE} и {DOMAIN_TWO} в своем аккаунте Google ({EMAIL}).}=3{Вы можете сохранить пароли для {DOMAIN_ONE}, {DOMAIN_TWO} и ещё {OTHER_DOMAINS_COUNT} домена в своем аккаунте Google ({EMAIL}).}one{Вы можете сохранить пароли для {DOMAIN_ONE}, {DOMAIN_TWO} и ещё {OTHER_DOMAINS_COUNT} домена в своем аккаунте Google ({EMAIL}).}few{Вы можете сохранить пароли для {DOMAIN_ONE}, {DOMAIN_TWO} и ещё {OTHER_DOMAINS_COUNT} доменов в своем аккаунте Google ({EMAIL}).}many{Вы можете сохранить пароли для {DOMAIN_ONE}, {DOMAIN_TWO} и ещё {OTHER_DOMAINS_COUNT} доменов в своем аккаунте Google ({EMAIL}).}other{Вы можете сохранить пароли для {DOMAIN_ONE}, {DOMAIN_TWO} и ещё {OTHER_DOMAINS_COUNT} домена в своем аккаунте Google ({EMAIL}).}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">кешированные файлы</translation>
 <translation id="3725081662140949903">Чтобы другие люди не могли использовать ваш пароль, измените его в приложении "<ph name="APP" />".</translation>
 <translation id="372676576864368480">Автозаполнить поле номером карты, который оканчивается на <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Сортировать по:</translation>
 <translation id="3738428049780661523">Создано <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Медиатека</translation>
 <translation id="3743545564993953213">Этот сайт пытается открыть приложение "Сочетания клавиш".</translation>
@@ -1748,6 +1752,7 @@
 <translation id="6418346271604475326">Подготовка PDF</translation>
 <translation id="6420292512900923139">Не удалось импортировать данные</translation>
 <translation id="6421038304268477484">Переведенный текст</translation>
+<translation id="6423067242406265958">Gemini: задача выполняется</translation>
 <translation id="6429213933892582367">Откройте раздел "Настройки паролей".</translation>
 <translation id="6435236283694032571">Добавить в список для чтения</translation>
 <translation id="6435307030888827407">Не входить</translation>
@@ -2569,6 +2574,7 @@
 <translation id="8888595487174963247">Удалить напоминание</translation>
 <translation id="8890516388109605451">Источники</translation>
 <translation id="8893208530912252670">Видео</translation>
+<translation id="8895196096783790958">Gemini: требуется ввести данные</translation>
 <translation id="890009681345348416">Автоматически подставлено более 40 паролей</translation>
 <translation id="8900845556227858314">Приложение браузера</translation>
 <translation id="8903042868629070803">Если вам уже есть 18 лет, Google также использует вашу историю, чтобы <ph name="BEGIN_LINK" />обучать модели генеративного ИИ<ph name="END_LINK" />. Вы можете <ph name="BEGIN_LINK" />отключить эту настройку<ph name="END_LINK" /> для будущих чатов в любое время.</translation>

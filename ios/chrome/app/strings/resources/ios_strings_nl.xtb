@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Afmeldingsverzoek</translation>
 <translation id="1196534270480620381">Geef me een korte samenvatting van deze pagina</translation>
 <translation id="1199631150313925648">Handmatig invoeren</translation>
+<translation id="1199677389457917587">Gemini, taak afgerond</translation>
 <translation id="1199963004393929848">Groen thema</translation>
 <translation id="1201402288615127009">Volgende</translation>
 <translation id="1204075260022434100">{count,plural, =1{Bookmark opgeslagen in {title} in je account {email}}other{{count} bookmarks opgeslagen in {title} in je account {email}}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Webpagina geladen</translation>
 <translation id="2236949375853147973">Mijn activiteit</translation>
 <translation id="2240256190924001613">Configuratieprofiel beschikbaar</translation>
+<translation id="2241594480823786541">Gemini-actie</translation>
 <translation id="2245007488813216650">Vertalen…</translation>
 <translation id="2246445006133863463">Zo kun je met Gemini praten met je stem</translation>
 <translation id="2249119578464404734">Tik bovenaan het scherm op het zoekicoon</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">Van <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Geen beveiliging</translation>
 <translation id="233375395665273385">Verwijderen en uitloggen</translation>
+<translation id="2348296388275815554">Pagina wordt geladen</translation>
 <translation id="2350463587705616331">Sepia achtergrondkleur</translation>
 <translation id="2351097562818989364">Je vertaalinstellingen zijn opnieuw ingesteld.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Je kunt je wachtwoord voor {DOMAIN_ONE} opslaan in je Google-account, {EMAIL}.}=2{Je kunt je wachtwoorden voor {DOMAIN_ONE} en {DOMAIN_TWO} opslaan in je Google-account, {EMAIL}.}=3{Je kunt je wachtwoorden voor {DOMAIN_ONE}, {DOMAIN_TWO} en nog {OTHER_DOMAINS_COUNT} domein opslaan in je Google-account, {EMAIL}.}other{Je kunt je wachtwoorden voor {DOMAIN_ONE}, {DOMAIN_TWO} en nog {OTHER_DOMAINS_COUNT} domeinen opslaan in je Google-account, {EMAIL}.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">gecachete bestanden</translation>
 <translation id="3725081662140949903">Als je niet wilt dat anderen je wachtwoord gebruiken, open je de <ph name="APP" />-app om je wachtwoord te wijzigen</translation>
 <translation id="372676576864368480">Het kaartnummer dat eindigt op <ph name="LAST_DIGITS" /> automatisch invullen</translation>
+<translation id="3735740477244556633">Sorteren op</translation>
 <translation id="3738428049780661523">Gemaakt: <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Filmrol</translation>
 <translation id="3743545564993953213">Deze site probeert de app Snelkoppelingen te openen.</translation>
@@ -1748,6 +1752,7 @@ Handoff moet ook aanstaan in het gedeelte Algemeen van Instellingen en je appara
 <translation id="6418346271604475326">Pdf voorbereiden</translation>
 <translation id="6420292512900923139">Problemen met het importeren van je gegevens</translation>
 <translation id="6421038304268477484">Vertaalde tekst</translation>
+<translation id="6423067242406265958">Gemini, taak wordt uitgevoerd</translation>
 <translation id="6429213933892582367">Wachtwoordopties openen</translation>
 <translation id="6435236283694032571">Toevoegen aan leeslijst</translation>
 <translation id="6435307030888827407">Uitgelogd blijven</translation>
@@ -1789,6 +1794,7 @@ Handoff moet ook aanstaan in het gedeelte Algemeen van Instellingen en je appara
 <translation id="6527303717912515753">Delen</translation>
 <translation id="6529706885792457023">Je hebt meer dan 15 tabbladen geordend</translation>
 <translation id="6532106788206463496">Wijzigingen opslaan</translation>
+<translation id="653537759570214460">Naam (A - Z)</translation>
 <translation id="6536759809440150308"><ph name="GROUP_TITLE" /> openen, groep van <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">voorbeeld.com</translation>
 <translation id="6538776393003671043">Chrome biedt je aan de informatie op te slaan in Google Wallet als je het de volgende keer gebruikt</translation>
@@ -2569,6 +2575,7 @@ Je kunt op elk moment opnieuw beginnen.</translation>
 <translation id="8888595487174963247">Herinnering verwijderen</translation>
 <translation id="8890516388109605451">Bronnen</translation>
 <translation id="8893208530912252670">Video's</translation>
+<translation id="8895196096783790958">Gemini, invoer vereist</translation>
 <translation id="890009681345348416">40+ wachtwoorden automatisch ingevuld</translation>
 <translation id="8900845556227858314">Browser-app</translation>
 <translation id="8903042868629070803">Als je 18 jaar of ouder bent, gebruikt Google je geschiedenis ook om <ph name="BEGIN_LINK" />generatieve AI-modellen te trainen<ph name="END_LINK" />. Je kunt <ph name="BEGIN_LINK" />dit op elk moment uitzetten<ph name="END_LINK" /> voor toekomstige gesprekken.</translation>
@@ -2670,6 +2677,7 @@ Je kunt op elk moment opnieuw beginnen.</translation>
 <translation id="9218430445555521422">Instellen als standaard</translation>
 <translation id="9219103736887031265">Afbeeldingen</translation>
 <translation id="9219154867334666734">Tabbladen zoeken…</translation>
+<translation id="9220705856574453961">Naam (Z - A)</translation>
 <translation id="9223358826628549784">Crashrapport verzonden.</translation>
 <translation id="926455622548529175">Overschakelen en verwijderen</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

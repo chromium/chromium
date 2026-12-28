@@ -319,6 +319,7 @@ Politika, Etkin değerine ayarlanırsa kullanıcıların, <ph name="CHALLENGE_US
       Bu politika False (Yanlış) değerine ayarlanırsa "Her zaman izin ver" onay kutusu görüntülenmez ve bir harici protokolün çağrıldığı her defasında kullanıcıya sorulur.</translation>
 <translation id="1181598794547737681">İndirme baloncuğu kullanıcı arayüzünü etkinleştir</translation>
 <translation id="1182701225491473405">Controlled Frame ayarları</translation>
+<translation id="1183454578313149259">TLS 1.3 Early Data için varsayılan kullanıma sunma işlemini uygula</translation>
 <translation id="1184531093651606913">Uzantıların, komut satırından yüklenmesini engeller</translation>
 <translation id="1184562656144537588">Manifest v2 yalnızca zorunlu uzantılar için etkin</translation>
 <translation id="11903325225202653">Politikayı True (Doğru) değerine ayarlamak, Yüksek kontrast modunu açık tutar. Politikayı False (Yanlış) değerine ayarlamak, Yüksek kontrast modunu kapalı tutar.
@@ -836,6 +837,9 @@ Politika ayarlanmadan bırakılırsa davranışı <ph name="GEN_AI_DEFAULT_SETTI
 <translation id="1523587744262636189">bağlantı noktası 10080 (01.04.2022'ye kadar engellemesi kaldırılabilir)</translation>
 <translation id="1523774894176285446">Yapılandırılan web siteleri için başlatılacak alternatif tarayıcı.</translation>
 <translation id="152657506688053119">Varsayılan arama sağlayıcısına ilişkin alternatif URL'lerin listesi</translation>
+<translation id="1531695173928612601">Bu politika, Yüksek Verimlilik Modu ayarını etkinleştirir veya devre dışı bırakır. Bu ayar, belleğin geri kazanılması için sekmelerin arka planda bir süre sonra silinmesini sağlar.
+
+Bu politika ayarlanmazsa son kullanıcı bu ayarı masaüstü ve ChromeOS'te chrome://settings/performance bölümünden kontrol edebilir. Android'de kullanıcılara yönelik bir ayar yoktur. Bu nedenle, bu politika ayarlanmadan bırakılırsa Yüksek Verimlilik Modu devre dışı kalır.</translation>
 <translation id="1533353321560451784">Vids (143 sürümünden itibaren desteklenir)</translation>
 <translation id="1534007181698071943">Desteğin sonlandırılması sırasında kaldırma etkinlik işleyicilerin varsayılan olarak devre dışı bırakılmasına izin ver</translation>
 <translation id="1534485784652519884">Politikayı ayarlamak, JavaScript çalıştırabilen siteleri belirten URL kalıpları için bir liste yapmanıza olanak tanır.
@@ -1566,9 +1570,6 @@ Bu politika ayarlanmadan bırakılırsa Tıkla ve Ara özelliği varsayılan ola
      </translation>
 <translation id="1919802376548418720">Kimlik bilgilerine yetki vermek için KDC politikasını kullan.</translation>
 <translation id="1920046221095339924">Cihazda yönetilen oturuma izin ver</translation>
-<translation id="1920772397574801429">Politikanın ayarlanması, <ph name="HTTP_NEGOTIATE" /> kimlik doğrulamasını (örneğin, Kerberos kimlik doğrulaması) destekleyen Android kimlik doğrulama uygulamasının sağladığı hesapların türlerini belirtir. Bu bilgi kimlik doğrulama uygulamasının tedarikçisinden edinilebilir. Ayrıntılar için Chromium Projeleri'ne bakın (https://goo.gl/hajyfN)
-
-      Politika ayarlanmadan bırakılırsa Android'de <ph name="HTTP_NEGOTIATE" /> kimlik doğrulaması kapanır.</translation>
 <translation id="1923704782248889851">Dikteyi etkinleştir</translation>
 <translation id="1924085079572112898">F11 ayarları devre dışı</translation>
 <translation id="1924393228810864764">Yalıtılmış web uygulaması kaynaklarının, Controlled Frame'i kullanmasına izin verme</translation>
@@ -1815,6 +1816,27 @@ Genellikle bu politika kimlik avına karşı bir savunma olarak Devre Dışıdı
       Politika, Devre Dışı değerine ayarlanır, ayarlanmadan bırakılır veya tarayıcı Misafir Modu devre dışı bırakılırsa (<ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> politikasıyla) yeni ve mevcut profiller kullanılabilir.</translation>
 <translation id="2070744136203607632">DNS müdahale kontrollerini gerçekleştirme</translation>
 <translation id="2072613440623913880">Giriş ekranında otomatik tıklamayı etkinleştir</translation>
+<translation id="2073193971250475399"><ph name="PRODUCT_NAME" /> güvenlik sinyali raporlarına dahil edilecek istemci sertifikalarını seçmek için filtreleri yapılandırır. Bu raporlar, tarayıcı ve cihaz durumu bilgilerini <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" /> hizmetine gönderir. Yöneticiler bu bilgileri kullanarak <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" /> kurallarını yapılandırabilir.
+
+Bu politika sayesinde, ISSUER ve/veya SUBJECT ayırt edici adları gibi istemci sertifikası özelliklerine göre filtreler tanımlayabilirsiniz. <ph name="PRODUCT_NAME" />, sinyal raporlarına yalnızca belirtilen filtrelerden en az biriyle eşleşen sertifikaları ekler.
+
+Her seçici, boş olmayan <ph name="FILTER_STRING_COMMON_NAME" />, <ph name="FILTER_STRING_LOCALITY" />, <ph name="FILTER_STRING_ORGANIZATION" /> veya <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> dize değerlerine sahip <ph name="ISSUER_STRING_VALUE" /> ve <ph name="SUBJECT_STRING_VALUE" /> bölümlerini destekler. Anahtarları olan ancak kullanılabilir <ph name="ISSUER_STRING_VALUE" /> veya <ph name="SUBJECT_STRING_VALUE" /> değeri olmayan seçiciler (ör. yalnızca bilinmeyen anahtarlar veya yalnızca boş ya da dize olmayan değerler) yoksayılır.
+
+     <ph name="SELECTOR_PLACEHOLDER" /> bölümünün kullanımına dair örnekler:
+
+      * <ph name="SELECTOR_PLACEHOLDER" />, <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" /> olarak ayarlandığında yalnızca CommonName değeri <ph name="ISSUER_CN_PLACEHOLDER" /> olan bir sertifika tarafından düzenlenen istemci sertifikaları seçilir.
+
+      * <ph name="SELECTOR_PLACEHOLDER" /> değeri hem <ph name="ISSUER_STRING_VALUE" /> hem de <ph name="SUBJECT_STRING_VALUE" /> bölümlerini içerdiğinde yalnızca iki koşulu da karşılayan istemci sertifikaları seçilir.
+
+      * <ph name="SELECTOR_PLACEHOLDER" /> değeri, <ph name="FILTER_STRING_ORGANIZATION" /> değeri olan bir <ph name="SUBJECT_STRING_VALUE" /> bölümü içerdiğinde sertifika, seçilecek belirli değerle eşleşen en az bir kuruluş gerektirir.
+
+      * <ph name="SELECTOR_PLACEHOLDER" /> değeri, <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> değeri olan bir <ph name="SUBJECT_STRING_VALUE" /> bölümü içerdiğinde sertifika, seçilecek belirli değerle eşleşen en az bir kuruluş birimi gerektirir.
+
+      * <ph name="SELECTOR_PLACEHOLDER" /> değeri <ph name="EMPTY_DICTIONARY" /> olarak ayarlandığında istemci sertifikalarının seçimi ayrıca kısıtlanmaz. Bu nedenle tüm istemci sertifikaları seçilir.
+
+      Politika ayarlanmadan bırakılırsa sinyal raporlama sırasında istemci sertifikaları seçilmez. Politika boş listeye ayarlanırsa istemci sertifikaları yine seçilmez.
+
+*Önemli:* Bu politika yalnızca Chrome'dan güvenlik sinyalleri gönderme özelliğinin tamamını kontrol eden <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> politikası etkinleştirilirse geçerli olur.</translation>
 <translation id="2073552873076775140"><ph name="PRODUCT_NAME" /> oturumunun açılmasına izin ver</translation>
 <translation id="2075732129949889165">Crostini Ansible başucu kitabı</translation>
 <translation id="2076158466157390917">Giriş sırasında otomatik temizlemeyi kontrol et</translation>
@@ -2331,6 +2353,22 @@ Bu politika ayarlandığında kullanıcı, değeri geçersiz kılamaz.
 
 Bu politika ayarlanmadan bırakılırsa gizlilik ekranı başta devre dışı bırakılır, ancak kullanıcı tarafından kontrol edilebilir.</translation>
 <translation id="2413899611035194909">Giriş ekranı sistem tepsisi menüsünde erişilebilirlik seçeneklerini göster</translation>
+<translation id="2414296226525933804">Bu politika, arka plandaki web içeriğinin ön plan önceliğinde çalışmaya zorlanıp zorlanmayacağını
+kontrol eder.
+
+Tarayıcı, varsayılan olarak kaynakları optimize etmek için arka plan sekmelerindeki içeriğin
+önceliğini düşürür. Bu politika etkinleştirildiğinde bu davranış geçersiz
+kılınır ve arka plan sekmeleri, etkin sekme ile aynı şekilde planlanır.
+
+Arka plandaki içeriği ön planda öncelikli olarak çalışmaya zorlamanın, etkin sekmenin
+yanıt verme hızını biraz etkileyebileceğini unutmayın.
+
+Bu politika, Etkin değerine ayarlanırsa tüm web içeriği görünürlük durumundan bağımsız
+olarak ön plan önceliğinde çalışır.
+
+Bu politika, Devre Dışı değerine ayarlanırsa veya ayarlanmadan bırakılırsa tarayıcı,
+önceliği standart buluşsal yöntemlere (ör. görünmeyen, ses çalmayan, görüntülü görüşmelere
+katılmayan içeriklerin önceliğini düşürme) göre belirler.</translation>
 <translation id="2414712434655365347">Spesifik URL kalıpları için HTTP başlığı yerleştirmeyi yapılandır</translation>
 <translation id="2415715982424988916">Keşfet (91 sürümünden itibaren desteklenir)</translation>
 <translation id="2420958105721932612">Bir uygulamanın nasıl yükleneceğini belirtir. AVAILABLE: Uygulama otomatik olarak yüklenmez, ancak kullanıcı tarafından yüklenebilir. Bu politika belirtilmezse varsayılan olarak bu ayar uygulanır. FORCE_INSTALLED: Uygulama otomatik olarak yüklenir ve kullanıcı tarafından kaldırılamaz. BLOCKED: Uygulama engellenir ve yüklenemez. Uygulama önceki politikalardan biri kapsamında yüklenmişse kaldırılır.</translation>
@@ -4539,6 +4577,17 @@ Hem <ph name="CONTENT_TRANSFER_ENABLEMENT_STATUS_START_DATE_VALUE" /> hem de <ph
 <translation id="3711895659073496551">Askıya al</translation>
 <translation id="3712861436661566358">Profil ayırmayı zorunlu kıl</translation>
 <translation id="3719826155360621982">Ana sayfa</translation>
+<translation id="3720566628264200106"><ph name="PRODUCT_NAME" /> tarafından <ph name="PASSWORD_MANAGER_NAME" /> hizmetinin devre dışı bırakılacağı alanların listesini yapılandırın. Bu durumda Kaydet ve Doldur iş akışları devre dışı bırakılır ve bu web sitelerindeki şifreler kaydedilemez veya web formlarında otomatik olarak doldurulamaz.
+
+Listede yer alan bir alan için <ph name="PASSWORD_MANAGER_NAME" /> devre dışı bırakılır.
+
+Listede yer almayan bir alan için <ph name="PASSWORD_MANAGER_NAME" /> kullanılabilir.
+
+Politika ayarlanmadan bırakılırsa <ph name="PASSWORD_MANAGER_NAME" /> tüm alanlar için kullanılabilir.
+
+Geçerli <ph name="URL_LABEL" /> kalıpları hakkında ayrıntılı bilgi için https://support.google.com/chrome/a?p=url_blocklist_filter_format adresine bakabilirsiniz.
+
+Bu politika <ph name="ANDROID_NAME" /> üzerinde, yalnızca yerleşik <ph name="PASSWORD_MANAGER_NAME" /> için geçerli olur. Kullanıcılar, <ph name="THIRD_PARTY_PASSWORD_MANAGERS_ALLOWED_POLICY_NAME" /> politikasının engelleyebileceği üçüncü taraf şifre yöneticisine geçiş yaptığında bu politikanın hiçbir etkisi olmaz.</translation>
 <translation id="3724039569609354541">Web sitelerinin ağ uç noktalarına istekte bulunup bulunamayacağını belirlerken varsayılan çalışma biçimini kullanın</translation>
 <translation id="3726715125055227414">Bu politika, oturum açma ekranından ağ isteklerinde bulunurken TLS 1.3'te tercih edilen anahtar anlaşması algoritmalarını (desteklenen gruplar) belirli bir uyumluluk rejimi tarafından onaylanmış algoritmalara öncelik verecek şekilde sıralamak için <ph name="PRODUCT_OS_NAME" /> ürününü yapılandırır.
 
@@ -8527,6 +8576,15 @@ Geçerli <ph name="URL_LABEL" /> kalıpları hakkında ayrıntılı bilgi için 
 <translation id="6203715554101884845">Politikanın ayarlanması, giriş ekranında sağlanan tedarikçi ve ürün kimliklerine sahip insan arabirim cihazlarına erişmesine otomatik olarak izin verilen siteleri belirten URL kalıplarının listesini oluşturmanıza olanak tanır. Öğenin geçerli olabilmesi için listedeki her öğe hem <ph name="DEVICES_FIELD_NAME" /> hem de <ph name="URLS_FIELD_NAME" /> alanlarını gerektirir. Aksi takdirde öğe yoksayılır. <ph name="DEVICES_FIELD_NAME" /> alanındaki her öğe, <ph name="VENDOR_ID_FIELD_NAME" /> alanını içermelidir ve <ph name="PRODUCT_ID_FIELD_NAME" /> alanını da içerebilir. <ph name="PRODUCT_ID_FIELD_NAME" /> alanının atlanması, belirtilen satıcı kimliğiyle her cihazla eşleşen bir politika oluşturur. <ph name="PRODUCT_ID_FIELD_NAME" /> alanı olup <ph name="VENDOR_ID_FIELD_NAME" /> alanı olmayan öğe geçersizdir ve yoksayılır.
 
 Politika ayarlanmadan bırakılırsa genel varsayılan değer tüm siteler için kullanılır (otomatik erişim olmaz).</translation>
+<translation id="6206931465239817290">Bu politika, WebRTC için RFC 9335'te ("cryptex") tanımlandığı şekliyle RTP başlık şifrelemesini kontrol eder.
+
+Bu politika, Etkin değerine ayarlanırsa site, WebRTC yapılandırmasının rtpHeaderEncryptionPolicy seçeneğini "disable" olarak ayarlamadığı sürece, WebRTC için RTP başlık şifrelemesi üzerinde anlaşma sağlanır.
+
+Bu politika, Devre Dışı değerine ayarlanırsa site, WebRTC yapılandırmasının rtpHeaderEncryptionPolicy seçeneğini "require" olarak ayarlamadığı sürece WebRTC için RTP başlık şifrelemesi sunulmaz veya kabul edilmez.
+
+Bu politika ayarlanmazsa değer, WebRTC için RTP başlık şifrelemeyle ilgili varsayılan kullanıma sunma süreci tarafından ayarlanır.
+
+Bu politika geçici bir çözüm olup birkaç aşamadan sonra kaldırılacaktır.</translation>
 <translation id="6207607210601267301">Uzaktan erişim ana makinesi için PIN'siz kimlik doğrulamayı devre dışı bırak</translation>
 <translation id="6207673917710036736">Yerel uzantı inceleme istemlerini ve puanlama bağlantılarını etkinleştir</translation>
 <translation id="6219841576688651072">Üretken yapay zeka özet penceresi gruplandırmasına izin verme.</translation>

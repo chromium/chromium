@@ -298,6 +298,7 @@ DLP に関連するエンタープライズ ポリシーと自動インストー
       このポリシーを False に設定した場合、[常に許可] チェックボックスは表示されず、外部プロトコルが呼び出されるときには毎回確認メッセージが表示されます。</translation>
 <translation id="1181598794547737681">ダウンロードのバブル UI を有効にする</translation>
 <translation id="1182701225491473405">Controlled Frame の設定</translation>
+<translation id="1183454578313149259">デフォルトのロールアウト プロセスに沿って TLS 1.3 早期データを有効にする</translation>
 <translation id="1184531093651606913">コマンドラインから拡張機能が読み込まれないようにする</translation>
 <translation id="1184562656144537588">自動インストールされた拡張機能でのみ、Manifest V2 を有効にする</translation>
 <translation id="11903325225202653">このポリシーを True に設定した場合、ハイコントラスト モードが有効になります。このポリシーを False に設定した場合、ハイコントラスト モードが無効になります。
@@ -1462,9 +1463,6 @@ Click-to-Call 機能を有効にします。この機能により、ログイン
      </translation>
 <translation id="1919802376548418720">KDC ポリシーを使用して認証情報を委任します。</translation>
 <translation id="1920046221095339924">デバイスで管理対象のセッションを許可する</translation>
-<translation id="1920772397574801429">このポリシーでは、<ph name="HTTP_NEGOTIATE" /> 認証（Kerberos 認証など）に対応している Android 認証アプリによって提供されるアカウントの種類を指定できます。この情報は、認証アプリの提供者から入手します。詳しくは、Chromium プロジェクトの説明（https://goo.gl/hajyfN）をご覧ください。
-
-      このポリシーを未設定のままにした場合、Android で <ph name="HTTP_NEGOTIATE" /> 認証は無効になります。</translation>
 <translation id="1923704782248889851">音声入力を有効にする</translation>
 <translation id="1924085079572112898">F11 の設定は無効</translation>
 <translation id="1924393228810864764">独立したウェブアプリのオリジンに Controlled Frame の使用を許可しない</translation>
@@ -1702,6 +1700,27 @@ accounts.google.com など一部の URL は認証に必要です。オンライ�
 <translation id="2069350366303315077">このポリシーを有効に設定した場合、<ph name="PRODUCT_NAME" /> ではゲスト セッションが強制的に適用され、プロフィールのログインはできなくなります。ゲストログインでは、ウィンドウがシークレット モードで開く <ph name="PRODUCT_NAME" /> プロフィールが使用されます。この設定を無効に設定するか未設定のままにした場合、またはブラウザのゲストモードを無効にした場合（<ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> を使用）、新しいプロフィールと既存のプロフィールのどちらも使用できます。</translation>
 <translation id="2070744136203607632">DNS 傍受チェックを行わない</translation>
 <translation id="2072613440623913880">ログイン画面で自動クリックを有効にする</translation>
+<translation id="2073193971250475399"><ph name="PRODUCT_NAME" /> のセキュリティ シグナル レポートに含めるクライアント証明書を選択するフィルタを構成します。これらのレポートは、ブラウザとデバイスのポスチャー情報を <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" /> に送信します。管理者はこの情報を使用して <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" /> のルールを構成できます。
+
+このポリシーでは、発行者やサブジェクトの識別名など、クライアント証明書の属性に基づいてフィルタを定義できます。<ph name="PRODUCT_NAME" /> では、指定されたフィルタのいずれかに一致する証明書のみをシグナル レポートに含めます。
+
+各セレクタは、<ph name="ISSUER_STRING_VALUE" /> セクションと <ph name="SUBJECT_STRING_VALUE" /> セクションをサポートしています。これらのセクションには、空でない <ph name="FILTER_STRING_COMMON_NAME" />、<ph name="FILTER_STRING_LOCALITY" />、<ph name="FILTER_STRING_ORGANIZATION" />、または <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> の文字列値を指定します。使用可能な <ph name="ISSUER_STRING_VALUE" /> 値または <ph name="SUBJECT_STRING_VALUE" /> 値を持たないキーで構成されたセレクタ（不明なキーのみ、あるいは空の値や文字列以外の値のみなど）は無視されます。
+
+     <ph name="SELECTOR_PLACEHOLDER" /> セクションの使用例:
+
+      * <ph name="SELECTOR_PLACEHOLDER" /> に <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" /> を設定した場合、発行元の CommonName が <ph name="ISSUER_CN_PLACEHOLDER" /> であるクライアント証明書のみが選択されます。
+
+      * <ph name="SELECTOR_PLACEHOLDER" /> に <ph name="ISSUER_STRING_VALUE" /> と <ph name="SUBJECT_STRING_VALUE" /> の両方のセクションを含めた場合は、両方の条件を満たすクライアント証明書のみが選択されます。
+
+      * <ph name="SELECTOR_PLACEHOLDER" /> に <ph name="SUBJECT_STRING_VALUE" /> セクションと <ph name="FILTER_STRING_ORGANIZATION" /> の値を含めた場合は、指定した値に一致する組織を少なくとも 1 つ含む証明書が選択されます。
+
+      * <ph name="SELECTOR_PLACEHOLDER" /> に <ph name="SUBJECT_STRING_VALUE" /> セクションと <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> の値を含めた場合は、指定した値に一致する組織部門を少なくとも 1 つ含む証明書が選択されます。
+
+      * <ph name="SELECTOR_PLACEHOLDER" /> に <ph name="EMPTY_DICTIONARY" /> を設定した場合、クライアント証明書の選択に追加の条件は適用されないため、すべてのクライアント証明書が選択されます。
+
+      このポリシーを未設定のままにした場合、シグナル レポート作成時にクライアント証明書は選択されません。このポリシーを空のリストに設定した場合も、クライアント証明書は選択されません。
+
+*重要:* このポリシーは、Chrome からのセキュア シグナルの送信に関する全体的な機能を制御する <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> ポリシーが有効になっている場合にのみ有効になります。</translation>
 <translation id="2073552873076775140"><ph name="PRODUCT_NAME" /> へのログインを許可する</translation>
 <translation id="2075732129949889165">Crostini Ansible playbook</translation>
 <translation id="2076158466157390917">ログイン中の自動クリーンアップを管理する</translation>

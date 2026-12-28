@@ -110,6 +110,7 @@ Sommige functies zijn wellicht niet beschikbaar en wijzigingen in voorkeuren wor
 <translation id="1975069140856174874">De volgende keer dat je Chrome op je <ph name="DEVICE_TYPE" /> opent, zie je een prompt om de beste beveiligingsfuncties van Google te gebruiken.</translation>
 <translation id="1975400514743766362">Neem de beveiliging van Google overal mee naartoe met de Chrome-app op je <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Blijf onderweg beter beveiligd met de uitgebreide versie van Safe Browsing op Chrome voor iOS</translation>
+<translation id="1991042352722939351">Als je je opgeslagen betaalmethoden op verschillende apparaten wilt gebruiken, scan je de QR-code met de camera van je telefoon om in te loggen bij Chrome.</translation>
 <translation id="2001586581944147178">Maak het moeilijker voor mensen met toegang tot je internetverkeer om te zien welke sites je bezoekt. Chrome gebruikt een beveiligde verbinding om het IP-adres van een site op te zoeken in het DNS (Domain Name System).</translation>
 <translation id="2018879682492276940">Installatie mislukt. Probeer het opnieuw.</translation>
 <translation id="2024959665595762054">Laat verifiëren dat jij het bent om Chrome-gegevens te gebruiken en op te slaan in je Google-account</translation>
@@ -602,6 +603,7 @@ Sommige functies zijn wellicht niet beschikbaar. Geef een andere profieldirector
 <translation id="6718739135284199302">Maak Chrome sneller</translation>
 <translation id="6734827584173583205">Je bent hier niet recent geweest. Chrome heeft <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> en nog <ph name="COUNT" /> verwijderd.</translation>
 <translation id="6737759643107005803">Terugschakelen naar Gemini die niet wordt beheerd door <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Als je je opgeslagen adressen op verschillende apparaten wilt gebruiken, scan je de QR-code met de camera van je telefoon om in te loggen bij Chrome.</translation>
 <translation id="674891594898436429">Actieve zoekopdracht in dit tabblad sluiten</translation>
 <translation id="6750954913813541382">Voor het verbeteren van spelfouten verzendt Chrome de tekst die je in de browser typt naar Google</translation>
 <translation id="6760235774835597023">Versnelt sites met de V8-engine van Chrome, maar maakt Chrome iets minder goed bestand tegen aanvallen. Deze instelling staat aan.</translation>

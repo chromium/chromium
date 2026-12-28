@@ -106,6 +106,7 @@
 <translation id="1975069140856174874">Neste gang du åpner Chrome på <ph name="DEVICE_TYPE" />, ser du en forespørsel om å få Googles beste sikkerhetsfunksjoner.</translation>
 <translation id="1975400514743766362">Ta med deg sikkerheten til Google på farten med Chrome-appen på <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Hold deg tryggere på farten med Safe Browsing med økt beskyttelse i Chrome for iOS</translation>
+<translation id="1991042352722939351">For å bruke lagrede betalingsmåter på flere enheter, skann QR-koden med telefonkameraet for å logge på Chrome.</translation>
 <translation id="2001586581944147178">Gjør det vanskeligere for folk med tilgang til internettrafikken din å se hvilke nettsteder du besøker. Chrome bruker en sikker tilkobling for å finne IP-adressen til nettsteder i DNS (Domain Name System).</translation>
 <translation id="2018879682492276940">Installasjonen mislyktes. Prøv igjen.</translation>
 <translation id="2024959665595762054">For å bruke og lagre Chrome-data i Google-kontoen din, bekreft at det er deg</translation>
@@ -597,6 +598,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="6718739135284199302">Gjør Chrome raskere</translation>
 <translation id="6734827584173583205">Du har ikke vært her i det siste. Chrome har fjernet <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> og <ph name="COUNT" /> til</translation>
 <translation id="6737759643107005803">Bytt tilbake til Gemini-forekomsten som ikke administreres av <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">For å bruke lagrede adresser på flere enheter, skann QR-koden med telefonkameraet for å logge på Chrome.</translation>
 <translation id="674891594898436429">Avvis det aktive søket i denne fanen</translation>
 <translation id="6750954913813541382">For å rette stavefeil sender Chrome teksten du skriver inn i nettleseren, til Google</translation>
 <translation id="6760235774835597023">Gjør nettsteder raskere med V8-motoren i Chrome, men gjør Chrome litt mindre motstandsdyktig mot angrep. Denne innstillingen er på.</translation>

@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="ja">
-<translation id="1074351264807130949">Gemini in Chrome は自動ブラウジングを使用してタブで作業を行い、予約や買い物など、さまざまなタスクをサポートします。実行する手順はすべて表示され、機密性の高い操作の前には確認を行います。ユーザーはいつでもタスクを停止したり、手動に切り替えたりできます。</translation>
+<translation id="1074351264807130949">Gemini in Chrome は自動ブラウジングを使用してタブで作業を行い、予約や買い物など、さまざまなタスクをサポートします。実行する手順が表示され、機密性の高い操作の前には確認を試みます。ユーザーはいつでもタスクを停止したり、手動に切り替えたりできます。</translation>
 <translation id="1076643793026027628">YouTube のシークレット リンクが Chrome のシークレット モードで自動的に開きます。</translation>
 <translation id="1081114897601629648">次のパスワードは要件を満たしていないため、Google パスワード マネージャーにインポートされませんでした。</translation>
 <translation id="1086486568852410168">Google レンズで検索</translation>
@@ -51,7 +51,7 @@
 <translation id="1799920918471566157">Chrome のおすすめの使い方</translation>
 <translation id="1802420021606590788">Chrome は、クラウドのプライベート スペースでページのタイトルと URL を処理します</translation>
 <translation id="1830634592642484976">この住所は現在、Chrome に保存されています。Google サービス全体で使用するには、Google アカウント（<ph name="USER_EMAIL" />）に保存してください。</translation>
-<translation id="1891812034154776216">Chrome から離れるときに開いていたシークレット タブを非表示にする</translation>
+<translation id="1891812034154776216">Chrome から離れるときに開いていたシークレット タブを非表示にします</translation>
 <translation id="1894434821386148799">Chrome の設定などをここで確認できます</translation>
 <translation id="1917964099031477364">このアカウントと保存されていないデータは、Chrome やこのデバイスの他の Google アプリから削除されます。</translation>
 <translation id="1919130412786645364">Chrome へのログインを許可する</translation>
@@ -90,7 +90,7 @@
 <translation id="2703746758996815929">Chrome を使いこなすヒントを受け取るには、iOS の設定で通知をオンにしてください。</translation>
 <translation id="2728851697704606655">Google レンズを使用して翻訳</translation>
 <translation id="2736805085127235148">現在、デバイスの設定で Chrome の通知がオフになっています。</translation>
-<translation id="2767464022270041271">保存されているパスワードがありません。パスワードを保存すると、Google パスワード マネージャーで確認できるようになります。</translation>
+<translation id="2767464022270041271">保存されているパスワードがありません。パスワードを保存すると、Google パスワード マネージャーでチェックを実行できるようになります。</translation>
 <translation id="2788811701191021538">Chrome でお支払い方法の設定ページを開きます。</translation>
 <translation id="2876628302275096482"><ph name="BEGIN_LINK" />Chrome でユーザーデータのプライバシーを保護する方法<ph name="END_LINK" />についての詳細</translation>
 <translation id="288992067439702510">Google Chrome のブックマーク数の上限（<ph name="LIMIT" /> 個）に達したため、Google アカウントにまだ保存されていないブックマークがあります。

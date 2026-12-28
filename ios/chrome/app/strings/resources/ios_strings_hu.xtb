@@ -422,6 +422,7 @@
 <translation id="2230173723195178503">A weboldal betöltött</translation>
 <translation id="2236949375853147973">Saját tevékenységek</translation>
 <translation id="2240256190924001613">Rendelkezésre áll egy konfigurációs profil</translation>
+<translation id="2241594480823786541">Gemini-művelet</translation>
 <translation id="2245007488813216650">Fordítás…</translation>
 <translation id="2246445006133863463">Ezzel lehetősége nyílik hangalapú csevegést folytatni a Geminivel</translation>
 <translation id="2249119578464404734">A képernyő tetején koppintson a Keresés ikonra</translation>
@@ -457,6 +458,7 @@
 <translation id="2327445548174191329">Forrás: <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Nincs védelem</translation>
 <translation id="233375395665273385">Törlés és kijelentkezés</translation>
+<translation id="2348296388275815554">Az oldal betöltése folyamatban van</translation>
 <translation id="2350463587705616331">Szépia háttérszín</translation>
 <translation id="2351097562818989364">A fordítási beállítások visszaállítása megtörtént.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Mentheti {DOMAIN_ONE}-jelszavát a Google-fiókjába ({EMAIL}).}=2{Mentheti {DOMAIN_ONE}- és {DOMAIN_TWO}-jelszavát a Google-fiókjába ({EMAIL}).}=3{Mentheti {DOMAIN_ONE}-, {DOMAIN_TWO}- és további {OTHER_DOMAINS_COUNT} jelszavát a Google-fiókjába ({EMAIL}).}other{Mentheti {DOMAIN_ONE}-, {DOMAIN_TWO}- és további {OTHER_DOMAINS_COUNT} jelszavát a Google-fiókjába ({EMAIL}).}}</translation>
@@ -876,6 +878,7 @@
 <translation id="372115889256123713">gyorsítótárazott fájlok</translation>
 <translation id="3725081662140949903">Ha nem szeretné, hogy mások használhassák az Ön jelszavát, nyissa meg a(z) <ph name="APP" /> alkalmazást a jelszó módosításához</translation>
 <translation id="372676576864368480">A következő számsorral végződő kártyaszám automatikus kitöltése: <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Rendezés</translation>
 <translation id="3738428049780661523">Létrehozva: <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Galéria</translation>
 <translation id="3743545564993953213">Ez a webhely a „Gyorsparancsok” alkalmazást próbálja megnyitni.</translation>

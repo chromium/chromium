@@ -432,6 +432,7 @@
 <translation id="1464047267926346987">നിങ്ങളുടെ പാസ്‌വേഡുകൾ, ബുക്ക്‌മാർക്കുകൾ എന്നിവയും മറ്റും സംഭരിക്കുക</translation>
 <translation id="1465176863081977902">ഓഡിയോ വിലാസം പകർത്തുക</translation>
 <translation id="146522654774760805">പാസ്‌വേഡുകളും സ്വയമേവ പൂരിപ്പിക്കലും</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{ഒരു ഗ്രൂപ്പ്}other{# ഗ്രൂപ്പുകൾ}}</translation>
 <translation id="1467005863208369884">സുരക്ഷിത ബ്രൗസിംഗ് ഓഫായതിനാൽ ഈ ഫയൽ പരിശോധിച്ചുറപ്പിക്കാനായില്ല</translation>
 <translation id="1467432559032391204">ഇടത്</translation>
 <translation id="1468571364034902819">ഈ പ്രൊഫൈൽ ഉപയോഗിക്കാനാവില്ല</translation>
@@ -597,9 +598,11 @@
 <translation id="1641113438599504367">സുരക്ഷിത ബ്രൗസിംഗ്</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{മറ്റൊരു പാസ്‌വേഡ് തെറ്റായി ഫോർമാറ്റ് ചെയ്തതിനാൽ ഇത് ഇമ്പോർട്ട് ചെയ്തില്ല}other{മറ്റ് {NUM_PASSWORDS} പാസ്‌വേഡുകൾ തെറ്റായി ഫോർമാറ്റ് ചെയ്തതിനാൽ അവ ഇമ്പോർട്ട് ചെയ്തില്ല}}</translation>
 <translation id="1642299742557467312">ഈ ഫയൽ നിങ്ങളുടെ ഉപകരണത്തെ ദോഷകരമായി ബാധിച്ചേക്കാം</translation>
+<translation id="1643866364773969235">റീഡിംഗ് മോഡ്: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">ചരിത്രം</translation>
 <translation id="1644852018355792105"><ph name="DEVICE" /> ഉപകരണത്തിനുള്ള Bluetooth പാസ്‌കീ നൽകുക</translation>
 <translation id="1645004815457365098">അറിയാത്ത ഉറവിടങ്ങൾ</translation>
+<translation id="164527716186311604">{COUNT,plural, =1{ഒരു ടാബ്}other{# ടാബുകൾ}}</translation>
 <translation id="1647408325348388858">ഈ വെബ് ആപ്പിൽ <ph name="FILE_NAME" /> തുറന്ന് എഡിറ്റ് ചെയ്യണോ?</translation>
 <translation id="1648401604841225489">നിങ്ങളുടെ പാസ്‌കീകൾ അൺലോക്ക് ചെയ്യുക</translation>
 <translation id="1650723160137517362">താഴെയുള്ള കാഴ്‌ചയിൽ ലിങ്ക് തുറക്കുക</translation>
@@ -1173,6 +1176,7 @@
 <translation id="2270627217422354837">ഇനി പറയുന്ന ഡൊമെയ്‌നുകളിലുള്ള ഏത് ഉപകരണം ഉപയോഗിച്ചും ഡാറ്റ കൈമാറാം: <ph name="DOMAINS" /></translation>
 <translation id="2270668657177045040">സൈറ്റിനും അതിന്റെ ഉപഡൊമെയ്‌നുകൾക്കും നിങ്ങളുടെ ഉപകരണത്തിൽ ഇൻസ്റ്റാൾ ചെയ്തിട്ടുള്ള അനുബന്ധ വെബ് ആപ്പുകൾ കാണാനാകും.</translation>
 <translation id="2271452184061378400">നിങ്ങളുടെ ടാബ് ഗ്രൂപ്പുകൾ ഇവിടെ സംരക്ഷിക്കും</translation>
+<translation id="2271712064833831341">റീഡിംഗ് മോഡ്: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">വെബ് ആപ്പുകൾ എങ്ങനെ ഇൻസ്റ്റാൾ ചെയ്യാമെന്ന് അറിയുക</translation>
 <translation id="2275352532065325930">ടാബ് തിരയൽ പൊസിഷൻ</translation>
 <translation id="2276192166848926921">അക്കൗണ്ട് മാറ്റണോ?</translation>
@@ -1523,6 +1527,7 @@
 <translation id="2667144577800272420"><ph name="APP_NAME" /> പോലെ മറ്റ് ആപ്പുകളും ഇതേ ലിങ്കുകൾ തുറക്കാൻ സജ്ജീകരിച്ചിരിക്കുന്നു. ഇത് <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> എന്നിവയെ പിന്തുണാ ലിങ്കുകൾ തുറക്കുന്നതിൽ നിന്ന് പ്രവർത്തനരഹിതമാക്കും.</translation>
 <translation id="2667463864537187133">സ്പെൽ ചെക്ക് മാനേജ് ചെയ്യുക</translation>
 <translation id="2668604389652548400">അത് നീക്കം ചെയ്യുക അല്ലെങ്കിൽ അത് മാറ്റി പകരം <ph name="BEGIN_LINK" />Chrome വെബ് സ്റ്റോറിൽ<ph name="END_LINK" /> നിന്നുള്ള സമാനമായ വിപുലീകരണങ്ങൾ നൽകുക</translation>
+<translation id="2668694686149473064">നിങ്ങളുടെ ഫോണിൽ വിലാസങ്ങൾ നേടുക</translation>
 <translation id="2669250147452250961">മറ്റ് ഉപകരണങ്ങളിൽ നിന്നുള്ള നിങ്ങളുടെ ബ്രൗസിംഗ് ചരിത്രവും ടാബുകളും ലഭിക്കാൻ ഓണാക്കുക</translation>
 <translation id="2669454659051515572">ഡൗൺലോഡ് ചെയ്യുന്ന ഫയലുകൾ ഈ ഉപകരണം ഉപയോഗിക്കുന്ന എല്ലാവർക്കും കാണാനാകും</translation>
 <translation id="2670102641511624474"><ph name="APP_NAME" />, Chrome ടാബ് പങ്കിടുന്നു.</translation>
@@ -4072,6 +4077,7 @@
 <translation id="5408750356094797285">സൂം ചെയ്യുക: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">നിങ്ങളുടെ Google അക്കൗണ്ടിൽ നിന്നുള്ളത്</translation>
 <translation id="5410889048775606433">ഫ്യൂഷാ നിറം</translation>
+<translation id="5411340946407829490">നിങ്ങളുടെ ഫോണിൽ പേയ്മെന്റ് രീതികൾ നേടുക</translation>
 <translation id="5414566801737831689">നിങ്ങൾ സന്ദർശിക്കുന്ന വെബ്‌സൈറ്റുകളുടെ ഐക്കൺ റീഡ് ചെയ്യുക</translation>
 <translation id="5414836363063783498">പരിശോധിച്ചുറപ്പിക്കുന്നു...</translation>
 <translation id="5415497281076257439">ശൈലി</translation>
@@ -4496,6 +4502,7 @@
 <translation id="5902400038326841449">Google Password Manager ഓഫാണ്</translation>
 <translation id="5902892210366342391">അദൃശ്യ മോഡിൽ സുരക്ഷിതമല്ലാത്ത സൈറ്റുകളിലേക്ക് പോകുന്നതിന് മുമ്പ് മുന്നറിയിപ്പുകൾ കാണുക</translation>
 <translation id="5906457147959147328">പരിരക്ഷിത ഉള്ളടക്കം പ്ലേ ചെയ്യുന്നതിനായി ഐഡന്റിഫയറുകൾ ഉപയോഗിക്കാൻ ഈ സൈറ്റിനെ അനുവദിക്കുന്നത് തുടരുക</translation>
+<translation id="5906549184882174190">ഐസൊലേറ്റഡ്</translation>
 <translation id="5910363049092958439">ചിത്രം ഇതായി സം&amp;രക്ഷിക്കുക...</translation>
 <translation id="5911030830365207728">Google Translate</translation>
 <translation id="5911545422157959623">അതിഥി മോഡിൽ ബുക്ക്‌മാർക്കുകൾ ലഭ്യമല്ല</translation>
@@ -4576,7 +4583,6 @@
 <translation id="5990386583461751448">വിവർത്തനം ചെയ്‌തു</translation>
 <translation id="5991039386730545918">സിസ്റ്റത്തിന്റെ ഉയർന്ന ദൃശ്യതീവ്രത ഓണായിരിക്കുമ്പോൾ മാത്രമേ നിങ്ങൾ തിരഞ്ഞെടുത്ത പേജ് കളർ തീം ഉപയോഗിക്കൂ</translation>
 <translation id="5992652489368666106">ബോർഡർ ഇല്ല</translation>
-<translation id="599463189994396731">നിങ്ങൾ തുറക്കുന്നതോ നിങ്ങളുമായി പങ്കിടുന്നതോ ആയ ഫയലുകൾ ഇവിടെ ദൃശ്യമാകും</translation>
 <translation id="5996490984199062729">നിങ്ങളുടെ പ്രൊഫൈൽ സജ്ജീകരിച്ചിട്ടില്ല</translation>
 <translation id="5997337190805127100">സൈറ്റ് ആക്‌സസിനെക്കുറിച്ച് കൂടുതലറിയുക</translation>
 <translation id="5997562608469198702"><ph name="MODEL_CATEGORY" /> എന്നതിനുള്ള വിശദാംശങ്ങൾ കാണിക്കുക</translation>
@@ -6090,6 +6096,7 @@
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# സ്വയമേവ പൂരിപ്പിക്കൽ എൻട്രി}other{# സ്വയമേവ പൂരിപ്പിക്കൽ എൻട്രികൾ}}</translation>
 <translation id="7625568159987162309">സൈറ്റുകളിൽ ഉടനീളം സംഭരിച്ചിട്ടുള്ള അനുമതികളും ഡാറ്റയും കാണുക</translation>
 <translation id="7625823789272218216">പുതിയ ടാബ് ഇടതുവശത്തേക്ക്</translation>
+<translation id="7627109282234426195">ഉപകരണമനുസരിച്ച് ടാബുകൾ കാണാൻ ചരിത്രം സമന്വയിപ്പിക്കുക</translation>
 <translation id="762730429396410864">വെബ്‌സൈറ്റുകളിലേക്ക് റിപ്പോർട്ട് ചെയ്യുന്ന CPU പ്രകടനത്തിന്റെ ടയർ നേരിട്ട് സജ്ജീകരിക്കുക</translation>
 <translation id="7627749368210392160">നിങ്ങളുടെ ലോക്കൽ നെറ്റ്‌വർക്കിലെ മറ്റ് ഉപകരണങ്ങൾ ആക്‌സസ് ചെയ്യാൻ സൈറ്റുകൾക്ക് ഈ ഫീച്ചർ ഉപയോഗിക്കാനാകും</translation>
 <translation id="7629206210984165492">മങ്ങിയത്</translation>
@@ -6608,12 +6615,14 @@
 <translation id="8187447507633277520">പാസ്‌വേഡുകൾ പൂരിപ്പിക്കുമ്പോൾ നിങ്ങളുടെ ഫിംഗർപ്രിന്റ് ഉപയോഗിക്കുക</translation>
 <translation id="8188389033983459049">നിങ്ങളുടെ ഉപകരണ ക്രമീകരണം പരിശോധിച്ച്, തുടരാനായി അത് ഓണാക്കുക</translation>
 <translation id="8188742492803591566">നിങ്ങളുടെ സ്ക്രീൻ കാസ്റ്റ് ചെയ്തുതുടങ്ങാൻ, Chromecast-ലോ ടിവിയിലോ കാണിച്ചിരിക്കുന്ന ആക്‌സസ് കോഡ് നൽകുക.</translation>
+<translation id="8189110906053751347"><ph name="START_TIME" />-ന് +<ph name="COUNT" /> എണ്ണം കൂടി</translation>
 <translation id="8189257540098107776">Google Password Manager ലഭ്യമാക്കാനാകില്ല</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> കൂടാതെ മറ്റൊരെണ്ണവും}other{<ph name="TAB_TITLES" /> കൂടാതെ # എണ്ണം കൂടി}}</translation>
 <translation id="8191230140820435481">നിങ്ങളുടെ അപ്ലിക്കേഷനുകൾ, വിപുലീകരണങ്ങൾ, തീമുകൾ എന്നിവ നിയന്ത്രിക്കുക</translation>
 <translation id="8192944472786724289">നിങ്ങളുടെ സ്ക്രീനിലെ ഉള്ളടക്കങ്ങൾ പങ്കിടാൻ <ph name="APP_NAME" /> ആഗ്രഹിക്കുന്നു.</translation>
 <translation id="8192987867137903606">വോയ്‌സ് ഇൻപുട്ട് നിർത്തുക</translation>
 <translation id="8193195501228940758"><ph name="WEBSITE" /> നീക്കം ചെയ്യുക</translation>
+<translation id="8195191503358432289">പാസ്‌വേഡ് ചേർക്കുക</translation>
 <translation id="8197673340773315084">പേരോ ഔദ്യോഗികം, വ്യക്തിപരം എന്നിവ പോലുള്ള ലേബലോ ചേർക്കുക</translation>
 <translation id="8198181050118789419">തീം: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">ടാബ് കാസ്‌റ്റ് ചെയ്യുന്നു</translation>
@@ -7038,6 +7047,7 @@
 <translation id="8654151524613148204">ഫയലിന്റെ വലുപ്പം കമ്പ്യൂട്ടറിന് കൈകാര്യം ചെയ്യാനാവുന്നതിലും കൂടുതലാണ്. ക്ഷമിക്കണം.</translation>
 <translation id="8657393004602556571">ഫീഡ്‌ബാക്ക് ഉപേക്ഷിക്കണോ?</translation>
 <translation id="865857184419171576">സബ്ടൈറ്റിലുകൾ ഈ ഭാഷയിലേക്ക് വിവർത്തനം ചെയ്യുക</translation>
+<translation id="8658910394911948412">മറ്റ് ഉപകരണ ടാബുകൾ</translation>
 <translation id="865936634714975126">പേജ് ലോഡിലെ തരങ്ങൾ തിരഞ്ഞെടുക്കാൻ URL-ൽ ഒരു ചോദ്യ പാരം ചേർക്കുക. ഉദാഹരണം: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">അപ്ഡേറ്റ് ഷെഡ്യൂൾ ചെയ്തു</translation>
 <translation id="8660288500924118793">Outlook കലണ്ടറിലെ നിങ്ങളുടെ അടുത്ത ഇവന്റിലേക്ക് എളുപ്പത്തിൽ നാവിഗേറ്റ് ചെയ്യാൻ സഹായിക്കുന്നതിന് നിങ്ങളുടെ കലണ്ടർ നിങ്ങൾ കാണുന്നു.
@@ -7053,6 +7063,7 @@
 <translation id="8665110742939124773">നിങ്ങൾ നൽകിയ ആക്‌സസ് കോഡ് തെറ്റാണ്. വീണ്ടും ശ്രമിക്കുക.</translation>
 <translation id="8666321716757704924"><ph name="WEBSITE" /> -ന് വീണ്ടും അനുമതികൾ നൽകി</translation>
 <translation id="8667261224612332309">നിങ്ങൾക്ക് മെച്ചപ്പെടുത്താനാകുന്ന പാസ്‌വേഡുകൾ ഉണ്ട്</translation>
+<translation id="8667433043788154806"><ph name="START_TIME" /> എന്ന സമയത്തും</translation>
 <translation id="8667543835349994431">ഇനിപ്പറയുന്നതിന്റെ സഹായത്തോടെ തുറക്കുക...</translation>
 <translation id="8670537393737592796">ഇവിടെ വേഗം മടങ്ങിയെത്താൻ, ഇൻസ്‌റ്റാൾ ബട്ടൺ ക്ലിക്ക് ചെയ്‌ത് <ph name="APP_NAME" /> ഇൻസ്‌റ്റാൾ ചെയ്യുക</translation>
 <translation id="8673026256276578048">വെബില്‍‌ തിരയുക...</translation>
@@ -7093,6 +7104,7 @@
 <translation id="8707318721234217615">അക്ഷരങ്ങൾക്കിടയിലെ സ്പെയ്‌സിംഗ്</translation>
 <translation id="8707562594602678416">സ്ഥലങ്ങൾ</translation>
 <translation id="8708000541097332489">പുറത്തുകടക്കുമ്പോൾ മായ്‌ക്കുക</translation>
+<translation id="8708043578976142479"><ph name="TAB_COUNT" /> · <ph name="GROUP_COUNT" /></translation>
 <translation id="870805141700401153">Microsoft Individual Code Signing</translation>
 <translation id="8708671767545720562">&amp;കൂടുതൽ വിവരങ്ങൾ</translation>
 <translation id="8709234440040320647">(ഐസൊലേറ്റഡ് മോഡ്)</translation>

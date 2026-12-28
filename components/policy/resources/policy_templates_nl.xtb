@@ -303,6 +303,7 @@ Als je het beleid toepast, kunnen gebruikers de hardware op <ph name="PRODUCT_OS
       Als dit beleid is ingesteld op False, wordt het selectievakje 'Altijd toestaan' niet getoond en krijgt de gebruiker elke keer als er een extern protocol wordt aangeroepen een prompt.</translation>
 <translation id="1181598794547737681">Ballon-UI voor downloaden aanzetten</translation>
 <translation id="1182701225491473405">Instellingen voor Controlled Frame</translation>
+<translation id="1183454578313149259">Het standaard uitrolproces voor TLS 1.3 Early Data volgen</translation>
 <translation id="1184531093651606913">Voorkomen dat extensies worden geladen via de opdrachtregel</translation>
 <translation id="1184562656144537588">Manifest v2 staat alleen aan voor afgedwongen extensies</translation>
 <translation id="11903325225202653">Als het beleid is ingesteld op True, blijft de modus voor hoog contrast aan. Als het beleid is ingesteld op False, blijft de modus voor hoog contrast uit.
@@ -806,6 +807,9 @@ Als je het beleid niet instelt, wordt het gedrag bepaald door het beleid <ph nam
 <translation id="1523587744262636189">poort 10080 (blokkering kan worden opgeheven tot 01-04-2022)</translation>
 <translation id="1523774894176285446">Alternatieve browser die wordt gestart voor geconfigureerde websites.</translation>
 <translation id="152657506688053119">Lijst met alternatieve URL's voor de standaardzoekprovider</translation>
+<translation id="1531695173928612601">Met dit beleid kun je de modus voor hoge efficiëntie aan- of uitzetten. Door deze instelling worden tabbladen na een bepaalde tijd op de achtergrond verwijderd om geheugen vrij te maken.
+
+Als je dit beleid niet instelt, kan de eindgebruiker deze instelling beheren in chrome://settings/performance op desktop en ChromeOS. Op Android is er geen op gebruikers gerichte instelling. Als je dit beleid niet instelt, wordt de modus voor hoge efficiëntie uitgezet.</translation>
 <translation id="1533353321560451784">Vids (ondersteund vanaf versie 143)</translation>
 <translation id="1534007181698071943">Toestaan dat unload-gebeurtenishandlers standaard worden uitgezet tijdens de beëindiging</translation>
 <translation id="1534485784652519884">Als je het beleid instelt, kun je een lijst met URL-patronen instellen om aan te geven welke sites JavaScript mogen uitvoeren.
@@ -1513,9 +1517,6 @@ Als je dit beleid niet instelt, staat de functie 'Klik om te bellen' standaard a
      </translation>
 <translation id="1919802376548418720">Gebruik KDC-beleid om gegevens te delegeren.</translation>
 <translation id="1920046221095339924">Beheerde sessie op apparaat toestaan</translation>
-<translation id="1920772397574801429">Als je het beleid instelt, wordt het accounttype opgegeven van de accounts die worden geleverd door de Android-verificatie-app die <ph name="HTTP_NEGOTIATE" />-verificatie ondersteunt (zoals Kerberos-verificatie). Deze informatie is beschikbaar via de leverancier van de verificatie-app. Ga naar The Chromium Projects (https://goo.gl/hajyfN) voor meer informatie.
-
-      Als je het beleid niet instelt, wordt <ph name="HTTP_NEGOTIATE" />-verificatie uitgezet op Android.</translation>
 <translation id="1923704782248889851">Dicteren aanzetten</translation>
 <translation id="1924085079572112898">F11-instellingen staan uit</translation>
 <translation id="1924393228810864764">Niet toestaan dat geïsoleerde web-app-oorsprongen het Controlled Frame gebruiken</translation>
@@ -1761,6 +1762,27 @@ Dit beleid wordt meestal niet toegepast als beveiliging tegen phishing.</transla
       Als je het beleid niet toepast, niet instelt of de gastmodus voor de browser uitzet (via <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" />), is het gebruik van nieuwe en bestaande profielen toegestaan.</translation>
 <translation id="2070744136203607632">Controles voor DNS-onderschepping niet uitvoeren</translation>
 <translation id="2072613440623913880">Automatisch klikken op het inlogscherm aanzetten</translation>
+<translation id="2073193971250475399">Hiermee stel je filters in om te selecteren welke clientcertificaten worden opgenomen in rapporten over het beveiligingssignaal <ph name="PRODUCT_NAME" />. Deze rapporten sturen informatie over de browser- en apparaatstatus naar <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />. Beheerders kunnen deze informatie gebruiken om <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" />-regels in te stellen.
+
+Met dit beleid kun je filters definiëren op basis van kenmerken van clientcertificaten, zoals de DN's (Distinguished Names) ISSUER en/of SUBJECT. <ph name="PRODUCT_NAME" /> neemt alleen certificaten op in de signaalrapporten als ze overeenkomen met minstens een van de ingevoerde filters.
+
+Elke kiezer ondersteunt de gedeelten <ph name="ISSUER_STRING_VALUE" /> en <ph name="SUBJECT_STRING_VALUE" /> met niet-lege tekenreekswaarden voor <ph name="FILTER_STRING_COMMON_NAME" />, <ph name="FILTER_STRING_LOCALITY" />, <ph name="FILTER_STRING_ORGANIZATION" /> of <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />. Kiezers met sleutels maar zonder bruikbare <ph name="ISSUER_STRING_VALUE" />- of <ph name="SUBJECT_STRING_VALUE" />-waarde (zoals alleen onbekende sleutels of alleen lege waarden of waarden die geen tekenreeks zijn) worden genegeerd.
+
+     Voorbeelden voor het gebruik van het gedeelte <ph name="SELECTOR_PLACEHOLDER" />:
+
+* Als <ph name="SELECTOR_PLACEHOLDER" /> is ingesteld op <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />, worden er alleen clientcertificaten geselecteerd die zijn uitgegeven door een certificaat met de CommonName <ph name="ISSUER_CN_PLACEHOLDER" />.
+
+      * Als <ph name="SELECTOR_PLACEHOLDER" /> zowel het gedeelte <ph name="ISSUER_STRING_VALUE" /> als het gedeelte <ph name="SUBJECT_STRING_VALUE" /> bevat, worden alleen clientcertificaten geselecteerd die aan beide voorwaarden voldoen.
+
+      * Als <ph name="SELECTOR_PLACEHOLDER" /> een gedeelte <ph name="SUBJECT_STRING_VALUE" /> met de waarde <ph name="FILTER_STRING_ORGANIZATION" /> bevat, moet een certificaat ten minste één organisatie hebben die overeenkomt met de ingevoerde waarde om te worden geselecteerd.
+
+      * Als <ph name="SELECTOR_PLACEHOLDER" /> een gedeelte <ph name="SUBJECT_STRING_VALUE" /> met een waarde <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> bevat, moet een certificaat ten minste één organisatie-eenheid hebben die overeenkomt met de ingevoerde waarde om te worden geselecteerd.
+
+      * Als <ph name="SELECTOR_PLACEHOLDER" /> is ingesteld op <ph name="EMPTY_DICTIONARY" />, wordt de selectie van clientcertificaten niet verder beperkt. Elk clientcertificaat wordt dus geselecteerd.
+
+      Als je het beleid niet instelt, worden er geen clientcertificaten geselecteerd tijdens de signaalrapportage. Als je het beleid instelt op een lege lijst, worden er ook geen clientcertificaten geselecteerd.
+
+*Belangrijk:* Dit beleid wordt alleen van kracht als het beleid <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> aanstaat. Dit beleid bepaalt de algemene functie voor het sturen van beveiligingssignalen vanuit Chrome.</translation>
 <translation id="2073552873076775140">Inloggen bij <ph name="PRODUCT_NAME" /> toestaan</translation>
 <translation id="2075732129949889165">Crostini Ansible-playbook</translation>
 <translation id="2076158466157390917">Automatische opruiming tijdens inloggen beheren</translation>

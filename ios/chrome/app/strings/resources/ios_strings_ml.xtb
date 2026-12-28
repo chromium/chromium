@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">ഓപ്റ്റ് ഔട്ട് അഭ്യർത്ഥന</translation>
 <translation id="1196534270480620381">എനിക്ക് ഈ പേജിന്റെ ഒരു ഹ്രസ്വ സംഗ്രഹം നൽകുക</translation>
 <translation id="1199631150313925648">നേരിട്ട് നൽകുക</translation>
+<translation id="1199677389457917587">Gemini, ടാസ്‌ക് പൂർത്തിയായി</translation>
 <translation id="1199963004393929848">പച്ച തീം</translation>
 <translation id="1201402288615127009">അടുത്തത്</translation>
 <translation id="1204075260022434100">{count,plural, =1{{email} എന്ന നിങ്ങളുടെ അക്കൗണ്ടിലെ "{title}" എന്നതിലേക്ക് ബുക്ക്‌മാർക്ക് സംരക്ഷിച്ചു}other{{email} എന്ന നിങ്ങളുടെ അക്കൗണ്ടിലെ {title} എന്നതിലേക്ക് "{count}" ബുക്ക്‌മാർക്കുകൾ സംരക്ഷിച്ചു}}</translation>
@@ -878,6 +879,7 @@
 <translation id="372115889256123713">കാഷെ ചെയ്‌ത ഫയലുകൾ</translation>
 <translation id="3725081662140949903">നിങ്ങളുടെ പാസ്‌വേഡ് മറ്റുള്ളവർ ഉപയോഗിക്കുന്നത് തടയാൻ, നിങ്ങളുടെ പാസ്‌വേഡ് മാറ്റുന്നതിന് <ph name="APP" /> ആപ്പ് തുറക്കുക</translation>
 <translation id="372676576864368480"><ph name="LAST_DIGITS" /> എന്നതിൽ അവസാനിക്കുന്ന നിങ്ങളുടെ കാർഡ് നമ്പർ സ്വയമേവ പൂരിപ്പിക്കുക</translation>
+<translation id="3735740477244556633">ഇപ്രകാരം അടുക്കുക</translation>
 <translation id="3738428049780661523"><ph name="DATE" />-ന് സൃഷ്ടിച്ചത്</translation>
 <translation id="3742498336182910186">ക്യാമറ റോൾ</translation>
 <translation id="3743545564993953213">"കുറുക്കുവഴികൾ" ആപ്പ് തുറക്കാൻ ഈ സൈറ്റ് ശ്രമിക്കുന്നു.</translation>
@@ -1750,6 +1752,7 @@
 <translation id="6418346271604475326">PDF തയ്യാറാക്കുന്നു</translation>
 <translation id="6420292512900923139">നിങ്ങളുടെ ഡാറ്റ ഇമ്പോർട്ട് ചെയ്യുന്നതിൽ പ്രശ്‌നമുണ്ട്</translation>
 <translation id="6421038304268477484">വിവർത്തനം ചെയ്‌ത ടെക്‌സ്റ്റ്</translation>
+<translation id="6423067242406265958">Gemini, ടാസ്‌ക് റൺ ചെയ്യുന്നു</translation>
 <translation id="6429213933892582367">പാസ്‌വേഡ് ഓപ്ഷനുകൾ തുറക്കുക</translation>
 <translation id="6435236283694032571">വായിക്കാനുള്ളവയുടെ ലിസ്‌റ്റിൽ ചേർക്കുക</translation>
 <translation id="6435307030888827407">സൈൻ ഔട്ട് ചെയ്‌ത നിലയിൽ തുടരുക</translation>
@@ -1791,6 +1794,7 @@
 <translation id="6527303717912515753">പങ്കിടുക</translation>
 <translation id="6529706885792457023">നിങ്ങൾ 15+ ടാബുകൾ ഓർഗനൈസ് ചെയ്തു</translation>
 <translation id="6532106788206463496">മാറ്റങ്ങൾ സംരക്ഷിക്കുക</translation>
+<translation id="653537759570214460">പേര് (A - Z)</translation>
 <translation id="6536759809440150308"><ph name="NUMBER_OF_TABS" /> ടാബുകളുടെ ഗ്രൂപ്പായ <ph name="GROUP_TITLE" /> തുറക്കുക, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">അടുത്ത തവണ നിങ്ങൾ ഇത് ഉപയോഗിക്കുമ്പോൾ Google Wallet-ൽ സംരക്ഷിക്കാൻ Chrome ഓഫർ ചെയ്യും</translation>
@@ -2571,6 +2575,7 @@
 <translation id="8888595487174963247">റിമൈൻഡർ നീക്കം ചെയ്യുക</translation>
 <translation id="8890516388109605451">ഉറവിടങ്ങള്‍</translation>
 <translation id="8893208530912252670">വീഡിയോകൾ</translation>
+<translation id="8895196096783790958">Gemini, ഇൻപുട്ട് ആവശ്യമാണ്</translation>
 <translation id="890009681345348416">40+ പാസ്‌വേഡുകൾ സ്വയമേവ പൂരിപ്പിച്ചു</translation>
 <translation id="8900845556227858314">ബ്രൗസർ ആപ്പ്</translation>
 <translation id="8903042868629070803">നിങ്ങൾക്ക് 18 വയസ്സോ അതിൽ കൂടുതലോ പ്രായമുണ്ടെങ്കിൽ, <ph name="BEGIN_LINK" />ജനറേറ്റീവ് AI മോഡലുകളെ പരിശീലിപ്പിക്കാനും<ph name="END_LINK" /> Google നിങ്ങളുടെ ചരിത്രം ഉപയോഗിക്കുന്നു. ഭാവിയിലെ ചാറ്റുകൾക്കായി നിങ്ങൾക്ക് ഏതുസമയത്തും <ph name="BEGIN_LINK" />ഇത് ഓഫാക്കാം<ph name="END_LINK" />.</translation>
@@ -2672,6 +2677,7 @@
 <translation id="9218430445555521422">ഡിഫോൾട്ടായി സജ്ജീകരിക്കുക</translation>
 <translation id="9219103736887031265">Images</translation>
 <translation id="9219154867334666734">ടാബുകൾ തിരയുക…</translation>
+<translation id="9220705856574453961">പേര് (Z - A)</translation>
 <translation id="9223358826628549784">ക്രാഷ് റിപ്പോർട്ട് അയച്ചു.</translation>
 <translation id="926455622548529175">മാറുക, ഇല്ലാതാക്കുക</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

@@ -433,6 +433,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1464047267926346987">Gem dine adgangskoder, bogmærker og meget mere</translation>
 <translation id="1465176863081977902">K&amp;opiér webadressen til lyden</translation>
 <translation id="146522654774760805">Adgangskoder og autofyld</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{1 gruppe}one{# gruppe}other{# grupper}}</translation>
 <translation id="1467005863208369884">Denne fil kan ikke verificeres, da Beskyttet browsing er deaktiveret</translation>
 <translation id="1467432559032391204">Venstre</translation>
 <translation id="1468571364034902819">Du kan ikke bruge denne profil</translation>
@@ -598,9 +599,11 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1641113438599504367">Beskyttet browsing</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{1 anden adgangskode blev ikke importeret, fordi den er formateret forkert}one{{NUM_PASSWORDS} anden adgangskode blev ikke importeret, fordi den er formateret forkert}other{{NUM_PASSWORDS} andre adgangskoder blev ikke importeret, fordi de er formateret forkert}}</translation>
 <translation id="1642299742557467312">Denne fil kan beskadige din enhed</translation>
+<translation id="1643866364773969235">Læsetilstand: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">Historik</translation>
 <translation id="1644852018355792105">Angiv Bluetooth-adgangsnøglen for enheden <ph name="DEVICE" /></translation>
 <translation id="1645004815457365098">Ukendt kilde</translation>
+<translation id="164527716186311604">{COUNT,plural, =1{1 fane}one{# fane}other{# faner}}</translation>
 <translation id="1647408325348388858">Vil du åbne og redigere <ph name="FILE_NAME" /> i denne webapp?</translation>
 <translation id="1648401604841225489">Lås dine adgangsnøgler op</translation>
 <translation id="1650723160137517362">Åbn link nederst</translation>
@@ -1188,6 +1191,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2270627217422354837">Udveksle data med en enhed på domænerne: <ph name="DOMAINS" /></translation>
 <translation id="2270668657177045040">Et website og dets underdomæner kan se, hvilke relaterede webapps der er installeret på din enhed.</translation>
 <translation id="2271452184061378400">Dine fanegrupper gemmes her</translation>
+<translation id="2271712064833831341">Læsetilstand: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">Se, hvordan du installerer webapps</translation>
 <translation id="2275352532065325930">Fanesøgningsposition</translation>
 <translation id="2276192166848926921">Vil du skifte konto?</translation>
@@ -1538,6 +1542,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2667144577800272420">Andre apps er konfigureret til at åbne de samme links som <ph name="APP_NAME" />. Dette gør, at <ph name="APP_NAME_2" /> og <ph name="APP_NAME_3" /> ikke kan åbne understøttede links.</translation>
 <translation id="2667463864537187133">Administrer stavekontrollen</translation>
 <translation id="2668604389652548400">Fjern eller erstat den med lignende udvidelser fra <ph name="BEGIN_LINK" />Chrome Webshop<ph name="END_LINK" /></translation>
+<translation id="2668694686149473064">Få adresser på din telefon</translation>
 <translation id="2669250147452250961">Aktivér for at få adgang til din browserhistorik og dine faner via andre enheder</translation>
 <translation id="2669454659051515572">Alle, der bruger denne enhed, kan se downloadede filer</translation>
 <translation id="2670102641511624474"><ph name="APP_NAME" /> deler en Chrome-fane.</translation>
@@ -4088,6 +4093,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5408750356094797285">Zoom: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">Fra din Google-konto</translation>
 <translation id="5410889048775606433">Fuchsia</translation>
+<translation id="5411340946407829490">Få betalingsmetoder på din telefon</translation>
 <translation id="5414566801737831689">Læs ikonerne for de websites, du besøger</translation>
 <translation id="5414836363063783498">Verificerer...</translation>
 <translation id="5415497281076257439">Frase</translation>
@@ -4512,6 +4518,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5902400038326841449">Google Adgangskodeadministrator er deaktiveret</translation>
 <translation id="5902892210366342391">Få advarsler, inden du går til usikre websites i inkognitotilstand</translation>
 <translation id="5906457147959147328">Tillad fortsat, at dette website bruger id'er til at afspille beskyttet indhold</translation>
+<translation id="5906549184882174190">Isoleret</translation>
 <translation id="5910363049092958439">Ge&amp;m billede som...</translation>
 <translation id="5911030830365207728">Google Oversæt</translation>
 <translation id="5911545422157959623">Bogmærker er ikke tilgængelige i gæstetilstand</translation>
@@ -4592,7 +4599,6 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5990386583461751448">Oversat</translation>
 <translation id="5991039386730545918">Det valgte farvetema for siden bruges kun, når Høj kontrast er aktiveret for systemet</translation>
 <translation id="5992652489368666106">Ingen kant</translation>
-<translation id="599463189994396731">Filer, du åbner, eller som deles med dig, vises her</translation>
 <translation id="5996490984199062729">Din profil er ikke blevet konfigureret</translation>
 <translation id="5997337190805127100">Få flere oplysninger om websiteadgang</translation>
 <translation id="5997562608469198702">Vis oplysninger om <ph name="MODEL_CATEGORY" /></translation>
@@ -6108,6 +6114,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# automatisk udfyldning af en formular}one{# automatisk udfyldning af en formular}other{# automatiske udfyldninger af en formular}}</translation>
 <translation id="7625568159987162309">Se tilladelser og data, der er gemt på alle websites</translation>
 <translation id="7625823789272218216">Ny fane til venstre</translation>
+<translation id="7627109282234426195">Synkroniser historik for at se faner efter enhed</translation>
 <translation id="762730429396410864">Angiv manuelt det niveau for CPU-ydeevne, der rapporteres til websites</translation>
 <translation id="7627749368210392160">Websites kan bruge denne funktion til at få adgang til andre enheder på dit lokale netværk</translation>
 <translation id="7629206210984165492">Afdæmpet</translation>
@@ -6626,12 +6633,14 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="8187447507633277520">Brug dit fingeraftryk, når du udfylder adgangskoder</translation>
 <translation id="8188389033983459049">Tjek enhedens indstillinger, og aktivér Bluetooth for at fortsætte</translation>
 <translation id="8188742492803591566">Angiv den adgangskode, der vises på Chromecast-enheden eller fjernsynet, for at komme i gang med at caste din skærm.</translation>
+<translation id="8189110906053751347">+<ph name="COUNT" /> mere kl. <ph name="START_TIME" /></translation>
 <translation id="8189257540098107776">Der kan ikke oprettes forbindelse til Google Adgangskodeadministrator</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> og 1 mere}one{<ph name="TAB_TITLES" /> og # mere}other{<ph name="TAB_TITLES" /> og # mere}}</translation>
 <translation id="8191230140820435481">Administrere dine apps, udvidelser og temaer</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> vil gerne dele indholdet på din skærm.</translation>
 <translation id="8192987867137903606">Stop indtaling</translation>
 <translation id="8193195501228940758">Fjern <ph name="WEBSITE" /></translation>
+<translation id="8195191503358432289">Tilføj adgangskode</translation>
 <translation id="8197673340773315084">Tilføj et navn eller en etiket, f.eks. Arbejde eller Privat</translation>
 <translation id="8198181050118789419">Tema: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">Caster fane</translation>
@@ -7056,6 +7065,7 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="8654151524613148204">Filen er desværre for stor til, at computeren kan håndtere den.</translation>
 <translation id="8657393004602556571">Vil du slette denne feedback?</translation>
 <translation id="865857184419171576">Oversæt undertekster til</translation>
+<translation id="8658910394911948412">Faner på andre enheder</translation>
 <translation id="865936634714975126">Tilføj en forespørgselsparameter i webadressen for at vælge typer ved sideindlæsning. Eksempel: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">Opdateringen er planlagt</translation>
 <translation id="8660288500924118793">Du får vist din kalender for at hjælpe dig med nemt at navigere til din næste begivenhed i Outlook-kalenderen.
@@ -7071,6 +7081,7 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="8665110742939124773">Du har angivet en forkert adgangskode. Prøv igen.</translation>
 <translation id="8666321716757704924">Der er igen givet tilladelser for <ph name="WEBSITE" /></translation>
 <translation id="8667261224612332309">Du har adgangskoder, der kan forbedres</translation>
+<translation id="8667433043788154806">Også kl. <ph name="START_TIME" /></translation>
 <translation id="8667543835349994431">Åbn med…</translation>
 <translation id="8670537393737592796">Installer <ph name="APP_NAME" /> ved at klikke på knappen til installation, så du hurtigt kan vende tilbage hertil</translation>
 <translation id="8673026256276578048">Søg på nettet...</translation>
@@ -7111,6 +7122,7 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="8707318721234217615">Bogstavmellemrum</translation>
 <translation id="8707562594602678416">Steder</translation>
 <translation id="8708000541097332489">Ryd ved lukning</translation>
+<translation id="8708043578976142479"><ph name="TAB_COUNT" /> · <ph name="GROUP_COUNT" /></translation>
 <translation id="870805141700401153">Microsoft-signering af individuel kode</translation>
 <translation id="8708671767545720562">&amp;Flere oplysninger</translation>
 <translation id="8709234440040320647">(isoleret tilstand)</translation>

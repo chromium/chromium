@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Begäran om att välja bort</translation>
 <translation id="1196534270480620381">Ge mig en kort sammanfattning av den här sidan</translation>
 <translation id="1199631150313925648">Ange manuellt</translation>
+<translation id="1199677389457917587">Gemini, uppgiften är klar</translation>
 <translation id="1199963004393929848">Grönt tema</translation>
 <translation id="1201402288615127009">Nästa</translation>
 <translation id="1204075260022434100">{count,plural, =1{Bokmärket har sparats i {title} i ditt konto, {email}}other{{count} bokmärken har sparats i {title} i ditt konto, {email}}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Webbsidan har lästs in</translation>
 <translation id="2236949375853147973">Min aktivitet</translation>
 <translation id="2240256190924001613">Tillgänglig konfigurationsprofil</translation>
+<translation id="2241594480823786541">Gemini-åtgärd</translation>
 <translation id="2245007488813216650">Översättning pågår …</translation>
 <translation id="2246445006133863463">Detta låter dig chatta med Gemini med hjälp av rösten</translation>
 <translation id="2249119578464404734">Tryck på sökikonen högst upp på skärmen.</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">Från <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Inget skydd</translation>
 <translation id="233375395665273385">Radera och logga ut</translation>
+<translation id="2348296388275815554">Sidan läses in</translation>
 <translation id="2350463587705616331">Bakgrundsfärg i sepia</translation>
 <translation id="2351097562818989364">Översättningsinställningarna har återställts.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Du kan spara lösenordet för {DOMAIN_ONE} i Google-kontot {EMAIL}.}=2{Du kan spara lösenorden för {DOMAIN_ONE} och {DOMAIN_TWO} i Google-kontot {EMAIL}.}=3{Du kan spara lösenorden för {DOMAIN_ONE}, {DOMAIN_TWO} och {OTHER_DOMAINS_COUNT} till i Google-kontot {EMAIL}.}other{Du kan spara lösenorden för {DOMAIN_ONE}, {DOMAIN_TWO} och {OTHER_DOMAINS_COUNT} till i Google-kontot {EMAIL}.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">cachelagrade filer</translation>
 <translation id="3725081662140949903">Om du vill hindra andra från att använda ditt lösenord öppnar du <ph name="APP" />-appen och ändrar lösenordet</translation>
 <translation id="372676576864368480">Autofyll kortnumret som slutar på <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Sortera efter</translation>
 <translation id="3738428049780661523">Skapades <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Kamerabilder</translation>
 <translation id="3743545564993953213">Den här webbplatsen försöker öppna appen Genvägar.</translation>
@@ -1748,6 +1752,7 @@ Du måste även aktivera Handoff i avsnittet Allmänt i inställningarna och sam
 <translation id="6418346271604475326">Förbereder PDF</translation>
 <translation id="6420292512900923139">Det gick inte att importera din data</translation>
 <translation id="6421038304268477484">Översatt text</translation>
+<translation id="6423067242406265958">Gemini, uppgiften körs</translation>
 <translation id="6429213933892582367">Öppna Lösenordsalternativ</translation>
 <translation id="6435236283694032571">Lägg till i läslistan</translation>
 <translation id="6435307030888827407">Förbli utloggad</translation>
@@ -1789,6 +1794,7 @@ Du måste även aktivera Handoff i avsnittet Allmänt i inställningarna och sam
 <translation id="6527303717912515753">Dela</translation>
 <translation id="6529706885792457023">Du har organiserat över 15 flikar</translation>
 <translation id="6532106788206463496">Spara ändringarna</translation>
+<translation id="653537759570214460">Namn (A–Ö)</translation>
 <translation id="6536759809440150308">Öppna <ph name="GROUP_TITLE" />, en grupp på <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome frågar om du vill spara detta i Google Wallet nästa gång du använder det</translation>
@@ -2569,6 +2575,7 @@ Du kan starta om när som helst.</translation>
 <translation id="8888595487174963247">Ta bort påminnelse</translation>
 <translation id="8890516388109605451">Källor</translation>
 <translation id="8893208530912252670">Videor</translation>
+<translation id="8895196096783790958">Gemini, input behövs</translation>
 <translation id="890009681345348416">40+ lösenord har fyllts i automatiskt</translation>
 <translation id="8900845556227858314">Webbläsarapp</translation>
 <translation id="8903042868629070803">Om du har fyllt 18 år använder Google även din historik för att <ph name="BEGIN_LINK" />träna generativa AI-modeller<ph name="END_LINK" />. Du kan <ph name="BEGIN_LINK" />inaktivera detta<ph name="END_LINK" /> för framtida chattar när som helst.</translation>
@@ -2670,6 +2677,7 @@ Du kan starta om när som helst.</translation>
 <translation id="9218430445555521422">Ange som standard</translation>
 <translation id="9219103736887031265">Bilder</translation>
 <translation id="9219154867334666734">Sök bland flikar …</translation>
+<translation id="9220705856574453961">Namn (Ö–A)</translation>
 <translation id="9223358826628549784">Felrapporten har skickats.</translation>
 <translation id="926455622548529175">Byt och radera</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

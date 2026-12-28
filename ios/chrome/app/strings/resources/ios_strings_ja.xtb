@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">オプトアウト リクエスト</translation>
 <translation id="1196534270480620381">このページを短く要約して</translation>
 <translation id="1199631150313925648">手動で入力</translation>
+<translation id="1199677389457917587">Gemini、タスクが完了しました</translation>
 <translation id="1199963004393929848">グリーンのテーマ</translation>
 <translation id="1201402288615127009">次へ</translation>
 <translation id="1204075260022434100">{count,plural, =1{ブックマークをアカウント（{email}）の「{title}」に保存しました}other{{count} 件のブックマークをアカウント（{email}）の「{title}」に保存しました}}</translation>
@@ -854,7 +855,7 @@
 <translation id="3625008969091706597">端をスワイプすると戻れます。</translation>
 <translation id="362709345066740529">カードやフィードなどをここでカスタマイズできます</translation>
 <translation id="3630104167004786843">最新情報を受け取らない</translation>
-<translation id="3631443864840848029">このサイトの現在のパスワードを保存していることをご確認ください。</translation>
+<translation id="3631443864840848029">必ずこのサイトの現在のパスワードを保存してください。</translation>
 <translation id="3641456520301071208">サイトが位置情報を要求できるようにする</translation>
 <translation id="3642060527569456384">タブグループは自動的に保存され、すべてのデバイスで更新されます。</translation>
 <translation id="3643338347976071250">{count,plural, =1{{count} 件のパスワードがこのデバイスのみに保存されています。他のデバイスで使用するには、Google アカウント（{email}）に保存してください。}other{{count} 件のパスワードがこのデバイスのみに保存されています。他のデバイスで使用するには、Google アカウント（{email}）に保存してください。}}</translation>
@@ -878,6 +879,7 @@
 <translation id="372115889256123713">キャッシュされたファイル</translation>
 <translation id="3725081662140949903">他のユーザーがパスワードを使用できないようにするには、<ph name="APP" /> アプリを開いてパスワードを変更します</translation>
 <translation id="372676576864368480">カード番号の末尾「<ph name="LAST_DIGITS" />」を自動入力する</translation>
+<translation id="3735740477244556633">並べ替え</translation>
 <translation id="3738428049780661523">作成: <ph name="DATE" /></translation>
 <translation id="3742498336182910186">カメラロール</translation>
 <translation id="3743545564993953213">このサイトは「ショートカット」アプリケーションを開こうとしています。</translation>
@@ -1028,7 +1030,7 @@
 <translation id="421070604241073551">オンにすると、データが Google アカウントに保存されます。オフにすると、データはこのデバイスのみに保存されます。</translation>
 <translation id="4224534474590365556">アクティブでない 99 個以上のタブを閉じますか？</translation>
 <translation id="422474357428465195">パスワードに問題があるため、セキュリティが危険にさらされる可能性があります。</translation>
-<translation id="422477017457571619">Google に送信される閲覧データに基づき、危険なサイト、ダウンロード、拡張機能からリアルタイムで AI を活用して保護します</translation>
+<translation id="422477017457571619">Google に送信される閲覧データに基づき、危険なサイト、ダウンロード、拡張機能からリアルタイムで AI を活用して保護します。</translation>
 <translation id="4231395118547300571">安全チェックの通知がオンになっています</translation>
 <translation id="4232817129213135694">このデバイスのパスキーを設定</translation>
 <translation id="4235373062340853035">ページ上のあらゆることについて質問できます</translation>
@@ -1562,7 +1564,7 @@
 <translation id="5859715514067755465">進む</translation>
 <translation id="5860491529813859533">オンにする</translation>
 <translation id="5866363217037791319">タスクを終了</translation>
-<translation id="5868644772996939262">パスワードとパスキーを自動入力</translation>
+<translation id="5868644772996939262">パスワードとパスキーの自動入力</translation>
 <translation id="5887400589839399685">カードが保存されました</translation>
 <translation id="5888889603768021126">ログインに使用した ID プロバイダ</translation>
 <translation id="5889333064153755823">閲覧履歴データを削除</translation>
@@ -1750,6 +1752,7 @@
 <translation id="6418346271604475326">PDF を準備しています</translation>
 <translation id="6420292512900923139">データのインポート中に問題が発生しました</translation>
 <translation id="6421038304268477484">翻訳されたテキスト</translation>
+<translation id="6423067242406265958">Gemini、タスクを実行しています</translation>
 <translation id="6429213933892582367">[パスワードのオプション] を開きます</translation>
 <translation id="6435236283694032571">リーディング リストに追加する</translation>
 <translation id="6435307030888827407">ログアウト状態を保持</translation>
@@ -1791,6 +1794,7 @@
 <translation id="6527303717912515753">共有</translation>
 <translation id="6529706885792457023">15 個以上のタブを整理しました</translation>
 <translation id="6532106788206463496">変更を保存</translation>
+<translation id="653537759570214460">名前（昇順）</translation>
 <translation id="6536759809440150308"><ph name="GROUP_TITLE" /> を開く、<ph name="NUMBER_OF_TABS" /> のグループ、<ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">次回この情報を使用するときに、Google ウォレットに保存するかどうかを確認するメッセージが表示されます</translation>
@@ -2275,7 +2279,7 @@ Level Up はいつでも再開できます。</translation>
 <translation id="8014007212279733632">機密情報を自動入力する際に本人確認を行う</translation>
 <translation id="8015826420689927262">添付ファイルを削除</translation>
 <translation id="8016869623424294549">プロファイルを切り替えようとしています</translation>
-<translation id="8017015647846870183">Google パスワード マネージャー内のデータ（パスワードとパスキーを含む）が対象</translation>
+<translation id="8017015647846870183">Google パスワード マネージャー内のデータ（パスワードとパスキーを含む）が対象です</translation>
 <translation id="802154636333426148">ダウンロード エラー</translation>
 <translation id="8023170444051056234">「<ph name="GROUP_NAME" />」タブグループに直ちにアクセスできなくなり、すべてのデバイスから削除されます</translation>
 <translation id="8023878949384262191">セクションを展開します。</translation>
@@ -2571,6 +2575,7 @@ Level Up はいつでも再開できます。</translation>
 <translation id="8888595487174963247">リマインダーを削除</translation>
 <translation id="8890516388109605451">ソース</translation>
 <translation id="8893208530912252670">動画</translation>
+<translation id="8895196096783790958">Gemini、入力が必要</translation>
 <translation id="890009681345348416">40 件以上のパスワードを自動入力しました</translation>
 <translation id="8900845556227858314">ブラウザアプリ</translation>
 <translation id="8903042868629070803">18 歳以上の場合、Google は<ph name="BEGIN_LINK" />生成 AI モデルのトレーニング<ph name="END_LINK" />にも履歴を使用します。今後のチャットでは、いつでも<ph name="BEGIN_LINK" />この設定をオフ<ph name="END_LINK" />にできます。</translation>
@@ -2672,6 +2677,7 @@ Level Up はいつでも再開できます。</translation>
 <translation id="9218430445555521422">デフォルトに設定</translation>
 <translation id="9219103736887031265">画像</translation>
 <translation id="9219154867334666734">タブを検索…</translation>
+<translation id="9220705856574453961">名前（降順）</translation>
 <translation id="9223358826628549784">クラッシュレポートを送信しました。</translation>
 <translation id="926455622548529175">切り替えて削除</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />、<ph name="EMAIL" />。<ph name="MANAGED_STATUS" />。<ph name="AI_TIER" />。</translation>

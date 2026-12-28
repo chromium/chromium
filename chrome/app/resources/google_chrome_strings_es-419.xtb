@@ -106,6 +106,7 @@
 <translation id="1975069140856174874">La próxima vez que abras Chrome en tu <ph name="DEVICE_TYPE" />, verás un mensaje para obtener las mejores funciones de seguridad de Google.</translation>
 <translation id="1975400514743766362">Aprovecha la seguridad de Google estés donde estés con la app de Chrome en tu <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Aumenta la seguridad estés donde estés con la Navegación segura mejorada de Chrome para iOS</translation>
+<translation id="1991042352722939351">Si quieres usar tus formas de pago guardadas en todos los dispositivos, escanea el código QR con la cámara del teléfono para acceder a Chrome.</translation>
 <translation id="2001586581944147178">Haz que sea más difícil que las personas con acceso a tu tráfico de Internet vean los sitios que visitas. Chrome usa una conexión segura para buscar la dirección IP de un sitio en el DNS (sistema de nombres de dominio).</translation>
 <translation id="2018879682492276940">No se completó la instalación. Vuelve a intentarlo.</translation>
 <translation id="2024959665595762054">Para usar y guardar datos de Chrome en tu Cuenta de Google, verifica tu identidad</translation>
@@ -378,6 +379,7 @@ Si esta página no funciona como debería, intenta permitir la optimización.</t
 <translation id="4720851490453439956">Servicio interno de Google Updater</translation>
 <translation id="4724676981607797757">No se pudo completar la instalación debido a un error de protocolo no compatible.</translation>
 <translation id="4728575227883772061">No se pudo completar la instalación debido a un error no identificado. Si Google Chrome se está ejecutando en este momento, ciérrelo e intente nuevamente.</translation>
+<translation id="473367911429858317">Abrir la búsqueda con Chrome (Beta)</translation>
 <translation id="4737281654364167024">Para continuar, accede a Chrome como <ph name="EMAIL" />. Esto garantiza que tienes las políticas de tu organización.</translation>
 <translation id="4741235124132242877">Se fijó. Vuelve a usar Google Lens desde la barra de herramientas.</translation>
 <translation id="475321580758063259">Actualiza Chrome para seguir usando los datos de Chrome en tu Cuenta de Google, <ph name="ACCOUNT_EMAIL" /></translation>
@@ -551,6 +553,7 @@ Si esta página no funciona como debería, intenta permitir la optimización.</t
 <translation id="6357670763064300993">Gemini Enterprise en Chrome</translation>
 <translation id="6360449101159168105">Mientras esta pestaña estaba inactiva, se liberó memoria para mantener Chrome rápido. Puedes elegir que este sitio nunca esté inactivo.</translation>
 <translation id="6362984640667950211">Ya accedió <ph name="EXISTING_USER" />. Para mantener separados los datos de navegación, accede a Chrome en tu propio perfil como <ph name="USER_EMAIL_ADDRESS" />. También obtendrás tu lista de lectura y más en todos tus dispositivos.</translation>
+<translation id="6366302786628407111">Abrir la búsqueda con Chrome (Canary)</translation>
 <translation id="6401458660421980302">Para enviar esta pestaña a otro dispositivo, accede a Chrome allí.</translation>
 <translation id="6412673304250309937">Revisa las URL con una lista de sitios no seguros almacenados en Chrome. Si un sitio intenta robar tu contraseña, o cuando descargas un archivo dañino, es posible que Chrome también envíe las URL, con partes del contenido de la página, a la Navegación segura.</translation>
 <translation id="6417690341895039567">{COUNT,plural, =1{La organización cierra Chrome automáticamente si no lo usas durante 1 minuto. Se borran los datos de navegación. Esto puede incluir el historial, los datos de Autocompletar y las descargas.}other{La organización cierra Chrome automáticamente si no lo usas durante # minutos. Se borran los datos de navegación. Esto puede incluir el historial, los datos de Autocompletar y las descargas.}}</translation>
@@ -595,6 +598,7 @@ Si esta página no funciona como debería, intenta permitir la optimización.</t
 <translation id="6718739135284199302">Logra que Chrome sea más rápido</translation>
 <translation id="6734827584173583205">No lo visitaste recientemente. Chrome quitó los permisos <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> y <ph name="COUNT" /> más.</translation>
 <translation id="6737759643107005803">Volver a Gemini no administrado por <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Si quieres usar tus direcciones guardadas en todos los dispositivos, escanea el código QR con la cámara del teléfono para acceder a Chrome.</translation>
 <translation id="674891594898436429">Descartar la búsqueda activa en esta pestaña</translation>
 <translation id="6750954913813541382">Para corregir los errores ortográficos, Chrome envía a Google lo que escribes en el navegador</translation>
 <translation id="6760235774835597023">Acelera los sitios con el motor V8 de Chrome, pero reduce ligeramente la resistencia de Chrome a los ataques. Este parámetro de configuración está activado.</translation>
@@ -631,6 +635,7 @@ Si esta página no funciona como debería, intenta permitir la optimización.</t
 <translation id="7033785662379319359">Una versión nueva y más compacta de la IA integrada en el dispositivo ya está lista para usarse en tareas como resúmenes, revisión de texto y más</translation>
 <translation id="7047386856539490735">¿Te parecen útiles estos resultados?</translation>
 <translation id="7051685429025310665">No lo visitaste recientemente. Chrome quitó los permisos <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> y <ph name="PERMISSION_3" />.</translation>
+<translation id="7059905507071208031">Abrir la búsqueda con Chrome (Dev)</translation>
 <translation id="7059914902409643750">Personaliza Chrome a tu medida</translation>
 <translation id="7060643578009939353">Buscar este video con Google Lens</translation>
 <translation id="7071827361006050863">Chrome borrará los datos de navegación pronto</translation>
@@ -683,6 +688,7 @@ Si esta página no funciona como debería, intenta permitir la optimización.</t
 <translation id="7596160425942761210">Puedes usar Chrome cada vez que haces clic en vínculos que aparecen en mensajes, documentos y otras apps</translation>
 <translation id="7627609214560473136">Para proteger tus datos, permite que Chrome quite permisos de los sitios que no visitaste recientemente.</translation>
 <translation id="7641148173327520642">El administrador del sistema configuró Google Chrome de manera que se abriera <ph name="ALTERNATIVE_BROWSER_NAME" /> para acceder a <ph name="TARGET_URL_HOSTNAME" />.</translation>
+<translation id="7641653663372172285">Abrir la búsqueda con Chrome (Dev)</translation>
 <translation id="7649070708921625228">Ayuda</translation>
 <translation id="7651907282515937834">Logotipo de Chrome Enterprise</translation>
 <translation id="76531479118467370">Chrome bloqueó esta descarga porque desactivaste la Navegación segura y no se puede verificar el archivo</translation>
@@ -750,6 +756,7 @@ Si esta página no funciona como debería, intenta permitir la optimización.</t
 <translation id="8177472873527554730">No se puede encontrar el contenido de la página</translation>
 <translation id="818985547157682832">El botón "Modo IA de la Búsqueda de Google" en la barra de herramientas tiene un ícono nuevo. Haz clic en él para hacer preguntas mientras navegas con el Modo IA de la Búsqueda de Google.</translation>
 <translation id="8196526165798579689">Buscar con Chrome Dev</translation>
+<translation id="8209232955360150691">Abrir la búsqueda con Chrome (Canary)</translation>
 <translation id="8221491193165283816">Por lo general, bloqueas las notificaciones. Si quieres permitir que este sitio las muestre, haz clic aquí.</translation>
 <translation id="8227493674161801700">Buscar con Chrome Beta</translation>
 <translation id="8233224921566021881">Chrome necesita acceso a tu red local para detectar y usar dispositivos cercanos</translation>
@@ -811,6 +818,7 @@ No se pueden guardar nuevos favoritos en tu cuenta hasta que borres algunos. Si 
 <translation id="8656634243791296665">Abrir Gemini en Chrome Dev</translation>
 <translation id="8669527147644353129">Ayuda de Google Chrome</translation>
 <translation id="8679801911857917785">También controla qué página se muestra al iniciar Chrome.</translation>
+<translation id="8687492176758920082">Abrir la búsqueda con Chrome (Beta)</translation>
 <translation id="8689408573494410517">El botón "Búsqueda de Google en el panel lateral" de la barra de herramientas tiene un ícono nuevo. Haz clic en él para hacer preguntas mientras navegas con la Búsqueda de Google en el panel lateral.</translation>
 <translation id="8699232386626916686">Actualiza Chrome para mantener la seguridad</translation>
 <translation id="8712637175834984815">Entendido</translation>

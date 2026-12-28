@@ -74,6 +74,7 @@
 <translation id="1070357312245925724">ທາງລັດການນໍາທາງ</translation>
 <translation id="1070705170564860382">ກຳລັງເປີດໂປຣແກຣມທ່ອງເວັບສຳຮອງໃນ <ph name="COUNTDOWN_SECONDS" /> ວິນາທີ</translation>
 <translation id="1071661533099313342">ແຍກມຸມມອງ</translation>
+<translation id="1075535527496902840">ຍັງບໍ່ມີແຖບຫຼ້າສຸດເທື່ອ</translation>
 <translation id="1076176485976385390">ໄປຫາໜ້າຕ່າງໆດ້ວຍເຄີເຊີຂໍ້ຄວາມ</translation>
 <translation id="1076730357641144594">ທ່ານສາມາດເບິ່ງ ແລະ ຈັດການກະແຈຜ່ານຂອງທ່ານທີ່ບັນທຶກໄວ້ໃນ <ph name="GOOGLE_PASSWORD_MANAGER" /> ໄດ້</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -432,6 +433,7 @@
 <translation id="1464047267926346987">ຈັດເກັບລະຫັດຜ່ານ, ບຸກມາກ ແລະ ອື່ນໆຂອງທ່ານ</translation>
 <translation id="1465176863081977902">ອັດ​ສຳ​ເນົາ​ທີ່​ຢູ່​ສຽງ</translation>
 <translation id="146522654774760805">ລະຫັດຜ່ານ ແລະ ການຕື່ມຂໍ້ມູນອັດຕະໂນມັດ</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{1 ກຸ່ມ}other{# ກຸ່ມ}}</translation>
 <translation id="1467005863208369884">ບໍ່ສາມາດຢັ້ງຢືນໄຟລ໌ນີ້ໄດ້ເນື່ອງຈາກ Safe Browsing ຖືກປິດໄວ້ຢູ່</translation>
 <translation id="1467432559032391204">ເບື້ອງຊ້າຍ</translation>
 <translation id="1468571364034902819">ບໍ່ສາມາດໃຊ້ໂປຣໄຟລ໌ນີ້</translation>
@@ -467,6 +469,7 @@
 <translation id="1500297251995790841">ອຸປະກອນທີ່ບໍ່ຮູ້ຈັກ [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">ສຶກສາເພີ່ມເຕີມກ່ຽວກັບແອັບ Chrome ທີ່ບໍ່ຮອງຮັບ</translation>
 <translation id="1501480321619201731">ລຶບກຸ່ມ</translation>
+<translation id="1501778651322630490">ແຖບທີ່ທ່ານເຂົ້າເບິ່ງຫຼ້າສຸດໃນອຸປະກອນຕ່າງໆຂອງທ່ານຈະສະແດງຢູ່ບ່ອນນີ້</translation>
 <translation id="150411034776756821">ລຶບ <ph name="SITE" /> ອອກ</translation>
 <translation id="1504253885059472207">ປັກໝຸດມຸມມອງແບບແຍກ</translation>
 <translation id="1505494256539862015">ສົ່ງລະຫັດຜ່ານອອກ</translation>
@@ -596,9 +599,11 @@
 <translation id="1641113438599504367">Safe Browsing</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{ບໍ່ໄດ້ນຳເຂົ້າ 1 ລະຫັດຜ່ານເນື່ອງຈາກຮູບແບບຂອງມັນບໍ່ຖືກຕ້ອງ.}other{ບໍ່ໄດ້ນຳເຂົ້າ {NUM_PASSWORDS} ລະຫັດຜ່ານເນື່ອງຈາກຮູບແບບຂອງມັນບໍ່ຖືກຕ້ອງ.}}</translation>
 <translation id="1642299742557467312">ໄຟລ໌ນີ້ອາດເປັນອັນຕະລາຍຕໍ່ອຸປະກອນຂອງທ່ານ</translation>
+<translation id="1643866364773969235">ໂໝດການອ່ານ: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">ປະຫວັດ</translation>
 <translation id="1644852018355792105">ໃສ່ລະຫັດຜ່ານ Bluetooth ສຳລັບອຸປະກອນ <ph name="DEVICE" /></translation>
 <translation id="1645004815457365098">ແຫຼ່ງຂໍ້ມູນທີ່ບໍ່ຮູ້ຈັກ</translation>
+<translation id="164527716186311604">{COUNT,plural, =1{1 ແຖບ}other{# ແຖບ}}</translation>
 <translation id="1647408325348388858">ເປີດ ແລະ ແກ້ໄຂ <ph name="FILE_NAME" /> ໃນເວັບແອັບນີ້ບໍ?</translation>
 <translation id="1648401604841225489">ປົດລັອກກະແຈຜ່ານຂອງທ່ານ</translation>
 <translation id="1650723160137517362">ເປີດລິ້ງໃນມຸມມອງທາງລຸ່ມ</translation>
@@ -905,6 +910,7 @@
 <translation id="1956167375087861299">ບໍ່ອະນຸຍາດໃຫ້ໃຊ້ຕົວລະບຸເພື່ອຫຼິ້ນເນື້ອຫາທີ່ມີການປົກປ້ອງ</translation>
 <translation id="1956390763342388273">ນີ້ຈະອັບໂຫຼດໄຟລ໌ທັງໝົດຈາກ "<ph name="FOLDER_PATH" />". ພຽງແຕ່ເຮັດສິ່ງນີ້ຖ້າທ່ານເຊື່ອຖືເວັບໄຊເທົ່ານັ້ນ.</translation>
 <translation id="1956890443345590119">{NUM_EXTENSIONS,plural, =1{ກວດສອບສ່ວນຂະຫຍາຍ 1 ລາຍການແລ້ວ}other{ກວດສອບສ່ວນຂະຫຍາຍ {NUM_EXTENSIONS} ລາຍການແລ້ວ}}</translation>
+<translation id="1957456240506625455">ກ່ອນໜ້າໃນມື້ນີ້</translation>
 <translation id="1960211333621141174">ໜ້າຜາ</translation>
 <translation id="1962356719152496092">ປັບແຕ່ງຄີລັດຢູ່ບ່ອນນີ້</translation>
 <translation id="1963976881984600709">ການປົກປ້ອງມາດຕະຖານ</translation>
@@ -1183,6 +1189,7 @@
 <translation id="2270627217422354837">ແລກ​ປ່ຽນ​ຂໍ້​ມູນ​ກັບ​ອຸ​ປະ​ກອນ​ໃດ​ຫນຶ່ງ​ຢູ່​ໃນ​ໂດ​ເມນ​: <ph name="DOMAINS" /></translation>
 <translation id="2270668657177045040">ເວັບໄຊ ແລະ ໂດເມນຍ່ອຍຂອງມັນສາມາດເຫັນໄດ້ວ່າໂປຣແກຣມນຳໃຊ້ຜ່ານເວັບທີ່ກ່ຽວຂ້ອງໃດຖືກຕິດຕັ້ງຢູ່ອຸປະກອນຂອງທ່ານ.</translation>
 <translation id="2271452184061378400">ລະບົບຈະບັນທຶກກຸ່ມແຖບຂອງທ່ານໄວ້ບ່ອນນີ້</translation>
+<translation id="2271712064833831341">ໂໝດການອ່ານ: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">ສຶກສາວິທີຕິດຕັ້ງເວັບແອັບ</translation>
 <translation id="2275352532065325930">ຕຳແໜ່ງການຊອກຫາແຖບ</translation>
 <translation id="2276192166848926921">ປ່ຽນບັນຊີບໍ?</translation>
@@ -1533,6 +1540,7 @@
 <translation id="2667144577800272420">ແອັບອື່ນໆຖືກຕັ້ງໃຫ້ເປີດລິ້ງດຽວກັນເປັນ <ph name="APP_NAME" />. ນີ້ຈະປິດການນຳໃຊ້ <ph name="APP_NAME_2" /> ແລະ <ph name="APP_NAME_3" /> ບໍ່ໃຫ້ເປີດລິ້ງທີ່ຮອງຮັບ.</translation>
 <translation id="2667463864537187133">ຈດການການກວດການສະກົດຄຳ</translation>
 <translation id="2668604389652548400">ລຶບອອກ ຫຼື ປ່ຽນແທນດ້ວຍສ່ວນຂະຫຍາຍທີ່ຄ້າຍກັນຈາກ <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" /></translation>
+<translation id="2668694686149473064">ເບິ່ງທີ່ຢູ່ຢູ່ໂທລະສັບຂອງທ່ານ</translation>
 <translation id="2669250147452250961">ເປີດເພື່ອຮັບປະຫວັດການເລືອກເບິ່ງ ແລະ ແຖບຂອງທ່ານຈາກອຸປະກອນອື່ນໆ</translation>
 <translation id="2669454659051515572">ໃຜກໍຕາມທີ່ໃຊ້ອຸປະກອນນີ້ຈະສາມາດເບິ່ງເຫັນໄຟລ໌ທີ່ດາວໂຫຼດແລ້ວໄດ້</translation>
 <translation id="2670102641511624474"><ph name="APP_NAME" /> ກຳລັງແບ່ງປັນແຖບ Chrome.</translation>
@@ -1556,6 +1564,7 @@
 <translation id="2694330288297637442">ກຳລັງດຳເນີນການກັບໜ້າວຽກ. ຖາມ Gemini</translation>
 <translation id="2695943520968279338">ຄົ້ນພົບສ່ວນຂະຫຍາຍ</translation>
 <translation id="2696675923413008404">ລະບົບຈະສົ່ງເນື້ອຫາຈາກເວັບໄຊນີ້, ຮວມທັງ URL ໄປຫາ Google ແລະ ທີມງານກວດສອບອາດເຫັນເນື້ອຫາດັ່ງກ່າວເພື່ອນຳໄປໃຊ້ປັບປຸງຄຸນສົມບັດນີ້</translation>
+<translation id="2698054069012763064">ອີກ <ph name="COUNT" /> ລາຍການ</translation>
 <translation id="269941332914175387">ເລີ່ມເປີດໃຊ້ໂປຣແກຣມທ່ອງເວັບໃໝ່ເພື່ອໂຫຼດຂໍ້ມູນໂປຣໄຟລ໌ຂອງທ່ານ ແລະ ເຂົ້າລະຫັດໄວ້</translation>
 <translation id="2699911226086014512">ການດຳເນີນ PIN ບໍ່ສຳເລັດໂດຍມີລະຫັດ <ph name="RETRIES" />.</translation>
 <translation id="2701960282717219666">ທີ່ຢູ່ MAC ເຄືອຂ່າຍ</translation>
@@ -1859,6 +1868,7 @@
 <translation id="3022978424994383087">ບໍ່ເຂົ້າໃຈສິ່ງນັ້ນ.</translation>
 <translation id="3023204744987201088">&amp;ຂໍ້ມູນຜູ້ຕິດຕໍ່</translation>
 <translation id="3025905136198521738">ຈັດຮຽງມຸມມອງແຍກ - ມຸມມອງທາງຊ້າຍນຳໃຊ້ຢູ່</translation>
+<translation id="3026804959530722774">ກ່ອນໜ້າ</translation>
 <translation id="3028445648481691885">ຍົກເລີກການດາວໂຫຼດແລ້ວ</translation>
 <translation id="3030772324014024606">ແກ້ໄຂ</translation>
 <translation id="3030795534674718505">ໄດ້ຮັບອະນຸຍາດໃຫ້ໃຊ້ຂໍ້ມູນທີ່ບັນທຶກໄວ້ກ່ຽວກັບທ່ານ</translation>
@@ -3846,6 +3856,7 @@
 <translation id="5133035646508467110">ຫາກທ່ານແບ່ງປັນອຸປະກອນນີ້ກັບຄົນອື່ນໆ, ທ່ານສາມາດໃຊ້ລາຍນິ້ວມືຂອງທ່ານເພື່ອຢັ້ງຢືນວ່າແມ່ນທ່ານເມື່ອໃດກໍຕາມທີ່ທ່ານໃຊ້ລະຫັດຜ່ານທີ່ບັນທຶກໄວ້ໄດ້</translation>
 <translation id="5135533361271311778">ບໍ່​ສາ​ມາດ​ສ້າງ​ລາຍການບຸກມາກຄ໌ໄດ້.</translation>
 <translation id="5136529877787728692">F7</translation>
+<translation id="5137272192788357340">ຈັດການການເບິ່ງເຫັນແຖບອຸປະກອນ</translation>
 <translation id="5138227688689900538">ຫຍໍ້ລົງ</translation>
 <translation id="5138869617125822374">ບໍ່ສາມາດສຳເນົາແຖບລະຫວ່າງໜ້າຈໍທີ່ມີໂປຣໄຟລ໌ ຫຼື ໂໝດທີ່ແຕກຕ່າງກັນໄດ້.</translation>
 <translation id="5139823398361067371">ປ້ອນ PIN ສຳລັບກະແຈຄວາມປອດໄພຂອງທ່ານ. ຖ້າທ່ານບໍ່ຮູ້ PIN, ທ່ານຈະຈຳເປັນຕ້ອງຣີເຊັດກະແຈຄວາມປອດໄພ</translation>
@@ -4080,6 +4091,7 @@
 <translation id="5408750356094797285">ຊູມ: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">ຈາກບັນຊີ Google ຂອງທ່ານ</translation>
 <translation id="5410889048775606433">ດອກໂຄມຍີ່ປຸ່ນ</translation>
+<translation id="5411340946407829490">ເບິ່ງວິທີການຈ່າຍເງິນຢູ່ໂທລະສັບຂອງທ່ານ</translation>
 <translation id="5414566801737831689">ອ່ານໄອຄອນຂອງເວັບໄຊທ໌ທີ່ທ່ານເຂົ້າເບິ່ງ</translation>
 <translation id="5414836363063783498">ກໍາລັງຢືນ​ຢັນ...</translation>
 <translation id="5415497281076257439">ວະລີ</translation>
@@ -4504,6 +4516,7 @@
 <translation id="5902400038326841449">ຕົວຈັດການລະຫັດຜ່ານ Google ປິດຢູ່</translation>
 <translation id="5902892210366342391">ເບິ່ງຄຳເຕືອນກ່ອນການເຂົ້າໄປຫາເວັບໄຊທີ່ບໍ່ປອດໄພໃນໂໝດບໍ່ເປີດເຜີຍຕົວຕົນ</translation>
 <translation id="5906457147959147328">ສືບຕໍ່ອະນຸຍາດໃຫ້ເວັບໄຊນີ້ໃຊ້ຕົວລະບຸເພື່ອຫຼິ້ນເນື້ອຫາທີ່ມີການປົກປ້ອງ</translation>
+<translation id="5906549184882174190">ແຍກຕ່າງຫາກ</translation>
 <translation id="5910363049092958439">ບັນທຶກຮູບເປັນ...</translation>
 <translation id="5911030830365207728">Google ແປພາສາ</translation>
 <translation id="5911545422157959623">ບຸກມາກບໍ່ມີໃຫ້ໃນໂໝແຂກ</translation>
@@ -4584,7 +4597,6 @@
 <translation id="5990386583461751448">ແປແລ້ວ</translation>
 <translation id="5991039386730545918">ລະບົບຈະໃຊ້ຮູບແບບສີສັນຂອງສີຂອງໜ້າທີ່ທ່ານເລືອກສະເພາະໃນລະຫວ່າງທີ່ຄອນທຣາສສູງຂອງລະບົບເປີດຢູ່ເທົ່ານັ້ນ</translation>
 <translation id="5992652489368666106">ບໍ່ມີຂອບ</translation>
-<translation id="599463189994396731">ໄຟລ໌ທີ່ທ່ານເປີດ ຫຼື ໄຟລ໌ທີ່ແບ່ງປັນກັບທ່ານຈະສະແດງຢູ່ບ່ອນນີ້</translation>
 <translation id="5996490984199062729">ຍັງບໍ່ໄດ້ຕັ້ງໂປຣໄຟລ໌ຂອງທ່ານ</translation>
 <translation id="5997337190805127100">ສຶກສາເພີ່ມເຕີມກ່ຽວກັບການເຂົ້າເຖິງເວັບໄຊ</translation>
 <translation id="5997562608469198702">ສະແດງລາຍລະອຽດສຳລັບ <ph name="MODEL_CATEGORY" /></translation>
@@ -4921,6 +4933,7 @@
 <translation id="637135143619858508">ຫ່າງ</translation>
 <translation id="6374077068638737855">Iceweasel</translation>
 <translation id="6374469231428023295">ລອງໃໝ່ອີກ</translation>
+<translation id="6376209904393658617">ເຂົ້າສູ່ລະບົບດ້ວຍບັນຊີດຽວກັນ ແລະ ຊິ້ງປະຫວັດ ແລະ ແຖບຂອງທ່ານ</translation>
 <translation id="637642201764944055">ແອັບ Chrome ເວີຊັນເກົ່າຈະບໍ່ເປີດຢູ່ອຸປະກອນ Linux ຫຼັງຈາກເດືອນທັນວາ 2022. ກະລຸນາຕິດຕໍ່ຜູ້ເບິ່ງແຍງລະບົບຂອງທ່ານເພື່ອອັບເດດເປັນເວີຊັນໃໝ່ ຫຼື ລຶບແອັບນີ້ອອກ.</translation>
 <translation id="6377268785556383139">1 ຜົນການຊອກຫາສຳລັບ '<ph name="SEARCH_TEXT" />'</translation>
 <translation id="6379228010899751161">ຢັ້ງຢືນວ່າແມ່ນທ່ານເພື່ອໃຫ້ແນ່ໃຈວ່າທ່ານສາມາດໃຊ້ລະຫັດຜ່ານໄດ້ຕະຫຼອດເວລາໃນບັນຊີຂອງທ່ານ, <ph name="ACCOUNT_EMAIL" /></translation>
@@ -6096,6 +6109,7 @@
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{ລາຍການຕື່ມຂໍ້ມູນອັດຕະໂນມັດ # ລາຍການ}other{ລາຍການຕື່ມຂໍ້ມູນອັດຕະໂນມັດ # ລາຍການ}}</translation>
 <translation id="7625568159987162309">ເບິ່ງການອະນຸຍາດ ແລະ ຂໍ້ມູນທີ່ເກັບໄວ້ໃນທົ່ວເວັບໄຊ</translation>
 <translation id="7625823789272218216">ແຖບໃໝ່ຢູ່ທາງຊ້າຍ</translation>
+<translation id="7627109282234426195">ຊິ້ງປະຫວັດເພື່ອເບິ່ງແຖບຕາມອຸປະກອນ</translation>
 <translation id="762730429396410864">ຕັ້ງຄ່າລະດັບປະສິດທິພາບ CPU ທີ່ລາຍງານໄປຫາເວັບໄຊດ້ວຍຕົນເອງ</translation>
 <translation id="7627749368210392160">ເວັບໄຊສາມາດໃຊ້ຄຸນສົມບັດນີ້ເພື່ອເຂົ້າເຖິງອຸປະກອນອື່ນໆໃນເຄືອຂ່າຍທ້ອງຖິ່ນຂອງທ່ານໄດ້</translation>
 <translation id="7629206210984165492">ຂົ່ມອາລົມ</translation>
@@ -6614,12 +6628,14 @@
 <translation id="8187447507633277520">ໃຊ້ລາຍນິ້ວມືຂອງທ່ານເມື່ອຕື່ມຂໍ້ມູນລະຫັດຜ່ານ</translation>
 <translation id="8188389033983459049">ກວດເບິ່ງການຕັ້ງຄ່າອຸປະກອນຂອງທ່ານ ແລະ ເປີດມັນເພື່ອສືບຕໍ່</translation>
 <translation id="8188742492803591566">ໃສ່ລະ​ຫັດ​ການ​ເຂົ້າ​ຫາທີ່ສະແດງຢູ່ Chromecast ຫຼື ໂທລະທັດເພື່ອເລີ່ມການສົ່ງສັນຍານໜ້າຈໍຂອງທ່ານ.</translation>
+<translation id="8189110906053751347">ອີກ <ph name="COUNT" /> ລາຍການໃນເວລາ <ph name="START_TIME" /></translation>
 <translation id="8189257540098107776">ບໍ່ສາມາດເຂົ້າເຖິງຕົວຈັດການລະຫັດຜ່ານ Google ໄດ້</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> ແລະ ອີກ 1 ລາຍການ}other{<ph name="TAB_TITLES" /> ແລະ ອີກ # ລາຍການ}}</translation>
 <translation id="8191230140820435481">ຈັດການແອັບ, ສ່ວນຂະຫຍາຍ, ແລະເທມຂອງທ່ານ</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> ຕ້ອງການແບ່ງປັນເນື້ອຫາໜ້າຈໍຂອງທ່ານ.</translation>
 <translation id="8192987867137903606">ຢຸດການປ້ອນຂໍ້ມູນດ້ວຍສຽງ</translation>
 <translation id="8193195501228940758">ລຶບ <ph name="WEBSITE" /> ອອກ</translation>
+<translation id="8195191503358432289">ເພີ່ມ​ລະ​ຫັດ​ຜ່ານ</translation>
 <translation id="8197673340773315084">ເພີ່ມຊື່ ຫຼື ປ້າຍກຳກັບ, ເຊັ່ນ: ບ່ອນເຮັດວຽກ ຫຼື ສ່ວນຕົວ</translation>
 <translation id="8198181050118789419">ຮູບແບບສີສັນ: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">ແຖບການສົ່ງສັນຍານ</translation>
@@ -6664,6 +6680,7 @@
 <translation id="8236802542508794819">ແຖບນີ້ແບ່ງປັນຊັບພະຍາກອນກັບແຖບອື່ນ, ເຊິ່ງອາດລົບກວນການດີບັກ​.</translation>
 <translation id="8236917170563564587">ແບ່ງປັນແຖບນີ້ແທນ</translation>
 <translation id="8237647586961940482">ສີບົວເຂັ້ມ ແລະ ສີແດງ</translation>
+<translation id="8238545236258408939">ເບິ່ງແຖບທັງໝົດ</translation>
 <translation id="8239932336306009582">ບໍ່ໄດ້ຮັບອະນຸຍາດໃຫ້ສົ່ງການແຈ້ງເຕືອນ</translation>
 <translation id="8241040075392580210">ຮົ່ມເງົາ</translation>
 <translation id="8241338426526905580">ບໍ່ມີໃບຮັບຮອງ</translation>
@@ -7043,6 +7060,7 @@
 <translation id="8654151524613148204">ໄຟລ໌ນີ້ໃຫຍ່ເກີນໄປທີ່ຄອມພິວເຕີຂອງທ່ານຈະຈັດການໄດ້. ຂໍອະໄພ.</translation>
 <translation id="8657393004602556571">ທ່ານຕ້ອງການຍົກເລີກຄຳຕິຊົມບໍ?</translation>
 <translation id="865857184419171576">ແປຄຳບັນຍາຍເປັນ</translation>
+<translation id="8658910394911948412">ແຖບອຸປະກອນອື່ນໆ</translation>
 <translation id="865936634714975126">ເພີ່ມພາຣາມິເຕີຄຳຊອກຫາໃນ URL ເພື່ອເລືອກປະເພດເມື່ອໂຫຼດໜ້າເວັບ. ຕົວຢ່າງ: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">ກຳນົດເວລາອັບເດດແລ້ວ</translation>
 <translation id="8660288500924118793">ສິ່ງທີ່ເຫັນນີ້ແມ່ນປະຕິທິນຂອງທ່ານເພື່ອຊ່ວຍໃຫ້ທ່ານນຳທາງໄປຫານັດໝາຍຖັດໄປຂອງທ່ານໃນປະຕິທິນ Outlook ໄດ້ຢ່າງງ່າຍດາຍ.
@@ -7058,6 +7076,7 @@
 <translation id="8665110742939124773">ທ່ານລະບຸລະຫັດການເຂົ້າຫາບໍ່ຖືກຕ້ອງ. ລອງໃໝ່.</translation>
 <translation id="8666321716757704924">ອະນຸຍາດສິດການອະນຸຍາດອີກຄັ້ງສຳລັບ <ph name="WEBSITE" /> ແລ້ວ</translation>
 <translation id="8667261224612332309">ທ່ານມີລະຫັດຜ່ານທີ່ຄວນປັບປຸງ</translation>
+<translation id="8667433043788154806">ເວລາ <ph name="START_TIME" /> ນຳ</translation>
 <translation id="8667543835349994431">ເປີດ &amp;ດ້ວຍ...</translation>
 <translation id="8670537393737592796">ເພື່ອກັບຄືນບ່ອນນີ້ໄດ້ຢ່າງວ່ອງໄວ, ກະລຸນາຕິດຕັ້ງ <ph name="APP_NAME" /> ໂດຍຄລິກໃສ່ປຸ່ມຕິດຕັ້ງ</translation>
 <translation id="8673026256276578048">ຄົ້ນ​ຫາ​ເວັບ​...</translation>
@@ -7098,6 +7117,7 @@
 <translation id="8707318721234217615">ໄລຍະຫ່າງຕົວອັກສອນ</translation>
 <translation id="8707562594602678416">ສະຖານທີ່</translation>
 <translation id="8708000541097332489">ລຶບຕເມື່ອອອກ</translation>
+<translation id="8708043578976142479"><ph name="TAB_COUNT" /> · <ph name="GROUP_COUNT" /></translation>
 <translation id="870805141700401153">ການເຊັນລະຫັດບຸກຄົນຂອງ Microsoft</translation>
 <translation id="8708671767545720562">ຂໍ້ມູນເພີ່ມເຕີມ</translation>
 <translation id="8709234440040320647">(ໂໝດແຍກສ່ວນ)</translation>

@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">უარის თქმის მოთხოვნა</translation>
 <translation id="1196534270480620381">წარმოადგინე ამ გვერდის მოკლე შეჯამება</translation>
 <translation id="1199631150313925648">ხელით შეყვანა</translation>
+<translation id="1199677389457917587">Gemini, ამოცანა შესრულებულია</translation>
 <translation id="1199963004393929848">მწვანე თემა</translation>
 <translation id="1201402288615127009">შემდეგი</translation>
 <translation id="1204075260022434100">{count,plural, =1{სანიშნე შეინახა „{title}“-ში თქვენს ანგარიშში ({email})}other{{count} სანიშნე შეინახა „{title}“-ში თქვენს ანგარიშში ({email})}}</translation>
@@ -878,6 +879,7 @@
 <translation id="372115889256123713">ქეშირებული ფაილები</translation>
 <translation id="3725081662140949903">სხვებმა თქვენი პაროლი რომ ვეღარ გამოიყენონ, გახსენით <ph name="APP" /> აპი პაროლის შესაცვლელად</translation>
 <translation id="372676576864368480">ბარათის ნომრის (ბოლო ოთხი ციფრით <ph name="LAST_DIGITS" />) ავტომატური შევსება</translation>
+<translation id="3735740477244556633">დალაგება</translation>
 <translation id="3738428049780661523">შექმნილია: <ph name="DATE" /></translation>
 <translation id="3742498336182910186">კამერის ალბომი</translation>
 <translation id="3743545564993953213">ეს საიტი ცდილობს „მალსახმობების“ აპლიკაციის გახსნას.</translation>
@@ -1750,6 +1752,7 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="6418346271604475326">PDF მზადდება</translation>
 <translation id="6420292512900923139">თქვენი მონაცემების იმპორტისას წარმოიქმნა პრობლემა</translation>
 <translation id="6421038304268477484">თარგმნილი ტექსტი</translation>
+<translation id="6423067242406265958">Gemini, ამოცანა გაშვებულია</translation>
 <translation id="6429213933892582367">გახსენით „პაროლების ვარიანტები“</translation>
 <translation id="6435236283694032571">საკითხავ სიაში დამატება</translation>
 <translation id="6435307030888827407">გამოსულ მდგომარეობაში დარჩენა</translation>
@@ -1791,6 +1794,7 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="6527303717912515753">გაზიარება</translation>
 <translation id="6529706885792457023">თქვენ მოაწესრიგეთ 15-ზე მეტი ჩანართი</translation>
 <translation id="6532106788206463496">ცვლილებების შენახვა</translation>
+<translation id="653537759570214460">სახელი (ა-ჰ)</translation>
 <translation id="6536759809440150308"><ph name="GROUP_TITLE" />-ის გახსნა, ჯგუფი <ph name="NUMBER_OF_TABS" />-ით, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome შემოგთავაზებთ მის Google საფულეში შენახვას შემდეგ ჯერზე, როცა მას გამოიყენებთ</translation>
@@ -2571,6 +2575,7 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="8888595487174963247">შეხსენების ამოშლა</translation>
 <translation id="8890516388109605451">წყაროები</translation>
 <translation id="8893208530912252670">ვიდეოები</translation>
+<translation id="8895196096783790958">Gemini, საჭიროა შენატანი</translation>
 <translation id="890009681345348416">40-ზე მეტი პაროლი ავტომატურად შეივსო</translation>
 <translation id="8900845556227858314">ბრაუზერის აპი</translation>
 <translation id="8903042868629070803">თუ 18 წლის ან უფროსი ასაკის ხართ, Google გამოიყენებს თქვენს ისტორიასაც <ph name="BEGIN_LINK" />გენერაციული ხელოვნური ინტელექტის მოდელების გასაწვრთნელად<ph name="END_LINK" />. მომავალი ჩეთებისთვის ამ ფუნქციის <ph name="BEGIN_LINK" />გამორთვა<ph name="END_LINK" /> ნებისმიერ დროს შეგიძლიათ.</translation>
@@ -2672,6 +2677,7 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="9218430445555521422">ნაგულისხმევის დაყენება</translation>
 <translation id="9219103736887031265">გამოსახულებები</translation>
 <translation id="9219154867334666734">ჩანართებში ძიება…</translation>
+<translation id="9220705856574453961">სახელი (ჰ - ა)</translation>
 <translation id="9223358826628549784">მოხსენება შეცდომების შესახებ გაიგზავნა.</translation>
 <translation id="926455622548529175">გადართვა და წაშლა</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

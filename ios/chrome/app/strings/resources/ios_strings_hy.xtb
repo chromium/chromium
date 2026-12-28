@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Հրաժարվելու հարցում</translation>
 <translation id="1196534270480620381">Ամփոփ ներկայացրու այս էջի բովանդակությունը</translation>
 <translation id="1199631150313925648">Մուտքագրել ձեռքով</translation>
+<translation id="1199677389457917587">Gemini, առաջադրանքը կատարված է</translation>
 <translation id="1199963004393929848">Կանաչ թեմա</translation>
 <translation id="1201402288615127009">Հաջորդ</translation>
 <translation id="1204075260022434100">{count,plural, =1{Էջանիշը պահվեց {email} հաշվի «{title}» պանակում}one{{count} էջանիշ պահվեց {email} հաշվի «{title}» պանակում}other{{count} էջանիշ պահվեց {email} հաշվի «{title}» պանակում}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Կայքէջը բեռնվեց</translation>
 <translation id="2236949375853147973">Իմ գործողությունները</translation>
 <translation id="2240256190924001613">Կազմաձևման պրոֆիլ է հասանելի</translation>
+<translation id="2241594480823786541">Gemini-ի գործողություն</translation>
 <translation id="2245007488813216650">Թարգմանվում է…</translation>
 <translation id="2246445006133863463">Սա թույլ է տալիս զրուցել Gemini-ի հետ ձեր ձայնի միջոցով</translation>
 <translation id="2249119578464404734">Էկրանի վերևում հպեք Որոնման պատկերակին</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">Աղբյուրը՝ <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Պաշտպանություն չկա</translation>
 <translation id="233375395665273385">Ջնջել և դուրս գալ</translation>
+<translation id="2348296388275815554">Էջը բեռնվում է</translation>
 <translation id="2350463587705616331">«Սեպիա» ֆոն</translation>
 <translation id="2351097562818989364">Ձեր թարգմանության կայանքները զրոյացվել են:</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Դուք կարող եք {DOMAIN_ONE} տիրույթի գաղտնաբառը պահել ձեր Google հաշվում ({EMAIL})։}=2{Դուք կարող եք {DOMAIN_ONE} և {DOMAIN_TWO} տիրույթների գաղտնաբառերը պահել ձեր Google հաշվում ({EMAIL})։}=3{Դուք կարող եք {DOMAIN_ONE}, {DOMAIN_TWO} ու ևս {OTHER_DOMAINS_COUNT} տիրույթների գաղտնաբառերը պահել ձեր Google հաշվում ({EMAIL})։}one{Դուք կարող եք {DOMAIN_ONE}, {DOMAIN_TWO} ու ևս {OTHER_DOMAINS_COUNT} տիրույթների գաղտնաբառերը պահել ձեր Google հաշվում ({EMAIL})։}other{Դուք կարող եք {DOMAIN_ONE}, {DOMAIN_TWO} ու ևս {OTHER_DOMAINS_COUNT} տիրույթների գաղտնաբառերը պահել ձեր Google հաշվում ({EMAIL})։}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">քեշավորված ֆայլեր</translation>
 <translation id="3725081662140949903">Որպեսզի թույլ չտաք որևէ մեկին օգտագործել ձեր գաղտնաբառը, բացեք <ph name="APP" /> հավելվածը և փոխեք գաղտնաբառը</translation>
 <translation id="372676576864368480">Ինքնալրացնել քարտի համարը, որի վերջին թվերն են <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Դասավորել ըստ</translation>
 <translation id="3738428049780661523">Ստեղծվել է <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Տեսախցիկի ֆոտոալբոմ</translation>
 <translation id="3743545564993953213">Այս կայքը փորձում է բացել «Դյուրանցումներ» հավելվածը։</translation>
@@ -1748,6 +1752,7 @@ Handoff-ը պետք է միացված լինի նաև Կարգավորումնե
 <translation id="6418346271604475326">PDF-ի պատրաստում</translation>
 <translation id="6420292512900923139">Չհաջողվեց ներմուծել ձեր տվյալները</translation>
 <translation id="6421038304268477484">Թարգմանված տեքստ</translation>
+<translation id="6423067242406265958">Gemini, առաջադրանքը կատարվում է</translation>
 <translation id="6429213933892582367">Բացեք Գաղտնաբառերի կարգավորումները</translation>
 <translation id="6435236283694032571">Ավելացնել ընթերցանության ցանկում</translation>
 <translation id="6435307030888827407">Չմտնել հաշիվ</translation>
@@ -2569,6 +2574,7 @@ Level Up-ը ցանկացած պահի կարող եք նորից միացնել�
 <translation id="8888595487174963247">Հեռացնել հիշեցումը</translation>
 <translation id="8890516388109605451">Աղբյուրներ</translation>
 <translation id="8893208530912252670">Տեսանյութեր</translation>
+<translation id="8895196096783790958">Gemini, անհրաժեշտ է մուտքագրել տվյալներ</translation>
 <translation id="890009681345348416">40+ գաղտնաբառ ավտոմատ լրացվել է</translation>
 <translation id="8900845556227858314">Դիտարկիչի հավելված</translation>
 <translation id="8903042868629070803">Եթե 18 տարեկան կամ ավելի մեծ տարիքի եք, Google-ը նաև օգտագործում է պատմությունը՝ <ph name="BEGIN_LINK" />գեներատիվ ԱԲ մոդելների ուսուցման համար<ph name="END_LINK" />։ Ցանկացած ժամանակ կարող եք <ph name="BEGIN_LINK" />անջատել սա<ph name="END_LINK" /> հետագա զրույցների համար։</translation>

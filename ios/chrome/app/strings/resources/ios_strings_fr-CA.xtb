@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Demande de désinscription</translation>
 <translation id="1196534270480620381">Fais-moi un bref résumé de cette page</translation>
 <translation id="1199631150313925648">Entrer manuellement</translation>
+<translation id="1199677389457917587">Gemini, tâche terminée</translation>
 <translation id="1199963004393929848">Thème vert</translation>
 <translation id="1201402288615127009">Suivant</translation>
 <translation id="1204075260022434100">{count,plural, =1{Favori enregistré dans « {title} » dans votre compte, {email}}one{{count} favori enregistré dans « {title} » dans votre compte, {email}.}other{{count} favoris enregistrés dans « {title} » dans votre compte, {email}.}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Page Web chargée</translation>
 <translation id="2236949375853147973">Mon activité</translation>
 <translation id="2240256190924001613">Profil de configuration proposé</translation>
+<translation id="2241594480823786541">Action Gemini</translation>
 <translation id="2245007488813216650">Traduction en cours…</translation>
 <translation id="2246445006133863463">Cela vous permet de discuter avec Gemini en utilisant votre voix</translation>
 <translation id="2249119578464404734">Dans la partie supérieure de l'écran, touchez l'icône de recherche</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">De <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Aucune protection</translation>
 <translation id="233375395665273385">Supprimer et se déconnecter</translation>
+<translation id="2348296388275815554">Chargement de la page en cours…</translation>
 <translation id="2350463587705616331">Couleur d'arrière-plan sépia</translation>
 <translation id="2351097562818989364">Les paramètres de traduction ont été réinitialisés.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Vous pouvez enregistrer votre mot de passe pour {DOMAIN_ONE} dans votre compte Google, {EMAIL}.}=2{Vous pouvez enregistrer vos mots de passe pour {DOMAIN_ONE} et {DOMAIN_TWO} dans votre compte Google, {EMAIL}.}=3{Vous pouvez enregistrer vos mots de passe pour {DOMAIN_ONE}, {DOMAIN_TWO} et pour {OTHER_DOMAINS_COUNT} autres dans votre compte Google, {EMAIL}.}one{Vous pouvez enregistrer vos mots de passe pour {DOMAIN_ONE}, {DOMAIN_TWO} et pour {OTHER_DOMAINS_COUNT} autre dans votre compte Google, {EMAIL}.}other{Vous pouvez enregistrer vos mots de passe pour {DOMAIN_ONE}, {DOMAIN_TWO} et pour {OTHER_DOMAINS_COUNT} autres dans votre compte Google, {EMAIL}.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">fichiers mis en cache</translation>
 <translation id="3725081662140949903">Pour empêcher d'autres personnes d'utiliser votre mot de passe, ouvrez l'application <ph name="APP" /> pour le modifier</translation>
 <translation id="372676576864368480">Remplir automatiquement le numéro de carte se terminant par <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Trier par</translation>
 <translation id="3738428049780661523">Date de création : <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Pellicule</translation>
 <translation id="3743545564993953213">Ce site essaie d'ouvrir l'application « Raccourcis ».</translation>
@@ -1748,6 +1752,7 @@ La fonction de transfert doit également être activée dans la section Généra
 <translation id="6418346271604475326">Prép. du PDF</translation>
 <translation id="6420292512900923139">Problème lors de l'importation de vos données</translation>
 <translation id="6421038304268477484">Texte traduit</translation>
+<translation id="6423067242406265958">Gemini, tâche en cours d'exécution</translation>
 <translation id="6429213933892582367">Ouvrez les options de mot de passe</translation>
 <translation id="6435236283694032571">Ajouter à la liste de lecture</translation>
 <translation id="6435307030888827407">Rester déconnecté</translation>
@@ -2569,6 +2574,7 @@ Vous pouvez le redémarrer à tout moment.</translation>
 <translation id="8888595487174963247">Retirer le rappel</translation>
 <translation id="8890516388109605451">Sources</translation>
 <translation id="8893208530912252670">Vidéos</translation>
+<translation id="8895196096783790958">Gemini, entrée requise</translation>
 <translation id="890009681345348416">Plus de 40 mots de passe remplis automatiquement</translation>
 <translation id="8900845556227858314">Appli de navigation</translation>
 <translation id="8903042868629070803">Si vous avez 18 ans ou plus, Google utilise également votre historique pour <ph name="BEGIN_LINK" />entraîner des modèles d'IA générative<ph name="END_LINK" />. Vous pouvez <ph name="BEGIN_LINK" />désactiver cette option<ph name="END_LINK" /> pour les clavardages futurs à tout moment.</translation>

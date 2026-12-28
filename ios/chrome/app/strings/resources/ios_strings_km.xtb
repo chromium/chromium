@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">សំណើសុំ​ផ្ដាច់ចេញ</translation>
 <translation id="1196534270480620381">ផ្ដល់ឱ្យខ្ញុំនូវការសង្ខេបខ្លីអំពីទំព័រនេះ</translation>
 <translation id="1199631150313925648">បញ្ចូល​ដោយ​ផ្ទាល់ដៃ</translation>
+<translation id="1199677389457917587">Gemini, កិច្ចការ​ចប់ហើយ</translation>
 <translation id="1199963004393929848">ទម្រង់រចនា​ពណ៌បៃតង</translation>
 <translation id="1201402288615127009">បន្ទាប់</translation>
 <translation id="1204075260022434100">{count,plural, =1{បាន​រក្សាទុក​ចំណាំ​ទៅក្នុង "{title}" នៅ​ក្នុង​គណនី {email} របស់​អ្នក}other{បាន​រក្សាទុកចំណាំចំនួន {count} ទៅក្នុង "{title}" នៅក្នុងគណនី {email} របស់អ្នក}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">បាន​ផ្ទុក​គេហទំព័រ​</translation>
 <translation id="2236949375853147973">សកម្មភាព​របស់ខ្ញុំ</translation>
 <translation id="2240256190924001613">មាន​កម្រងព័ត៌មាន​នៃការកំណត់រចនាសម្ព័ន្ធ</translation>
+<translation id="2241594480823786541">សកម្មភាព Gemini</translation>
 <translation id="2245007488813216650">កំពុងបកប្រែ…</translation>
 <translation id="2246445006133863463">ការធ្វើបែបនេះ​អាចឱ្យអ្នក​ជជែក​ជាមួយ Gemini ដោយប្រើ​សំឡេង​របស់អ្នក</translation>
 <translation id="2249119578464404734">នៅផ្នែកខាងលើនៃអេក្រង់ សូមចុចរូប "ស្វែងរក"</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">ពី <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">គ្មាន​ការការពារ​ទេ</translation>
 <translation id="233375395665273385">លុប និង​ចេញពី​គណនី</translation>
+<translation id="2348296388275815554">ទំព័រ​កំពុងផ្ទុក</translation>
 <translation id="2350463587705616331">ផ្ទៃខាងក្រោយ​ពណ៌​សូកូឡា</translation>
 <translation id="2351097562818989364">ការកំណត់ការបកប្រែរបស់អ្នកត្រូវបានកំណត់ឡើងវិញ។</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{អ្នកអាច​រក្សាទុក​ពាក្យសម្ងាត់​របស់អ្នក​សម្រាប់ {DOMAIN_ONE} នៅក្នុង​គណនី Google របស់អ្នក {EMAIL}។}=2{អ្នកអាច​រក្សាទុក​ពាក្យសម្ងាត់​របស់អ្នក​សម្រាប់ {DOMAIN_ONE} និង {DOMAIN_TWO} នៅក្នុង​គណនី Google របស់អ្នក {EMAIL}។}=3{អ្នកអាច​រក្សាទុក​ពាក្យសម្ងាត់​របស់អ្នក​សម្រាប់ {DOMAIN_ONE}, {DOMAIN_TWO} និង {OTHER_DOMAINS_COUNT} ផ្សេងទៀត​នៅក្នុង​គណនី Google របស់អ្នក {EMAIL}។}other{អ្នកអាច​រក្សាទុក​ពាក្យ​សម្ងាត់​របស់អ្នក​សម្រាប់ {DOMAIN_ONE}, {DOMAIN_TWO} និង {OTHER_DOMAINS_COUNT} ផ្សេងទៀត​នៅក្នុង​គណនី Google របស់អ្នក {EMAIL}។}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">ឯកសារ​ដែល​បាន​ទុក​ក្នុង​ឃ្លាំង​បម្រុង</translation>
 <translation id="3725081662140949903">ដើម្បីបញ្ឈប់អ្នកដទៃពីការប្រើប្រាស់ពាក្យសម្ងាត់របស់អ្នក សូមបើកកម្មវិធី <ph name="APP" /> ដើម្បីផ្លាស់ប្ដូរពាក្យសម្ងាត់របស់អ្នក</translation>
 <translation id="372676576864368480">បំពេញ​លេខកាត​ដែលបញ្ចប់​ដោយ <ph name="LAST_DIGITS" /> ដោយ​ស្វ័យប្រវត្តិ</translation>
+<translation id="3735740477244556633">តម្រៀបតាម</translation>
 <translation id="3738428049780661523">បាន​បង្កើតនៅថ្ងៃទី <ph name="DATE" /></translation>
 <translation id="3742498336182910186">របុំ​កាមេរ៉ា</translation>
 <translation id="3743545564993953213">គេហទំព័រនេះ​កំពុង​ព្យាយាម​បើក​កម្មវិធី "ផ្លូវ​កាត់"។</translation>
@@ -1748,6 +1752,7 @@ Handoff ត្រូវបើកដំណើរការនៅក្នុងផ
 <translation id="6418346271604475326">កំពុងរៀបចំ PDF</translation>
 <translation id="6420292512900923139">មានបញ្ហា​ក្នុងការ​នាំចូល​ទិន្នន័យ​របស់អ្នក</translation>
 <translation id="6421038304268477484">អក្សរ​ដែលបាន​បកប្រែ</translation>
+<translation id="6423067242406265958">Gemini, កិច្ចការ​កំពុង​ដំណើរការ</translation>
 <translation id="6429213933892582367">បើក "ជម្រើស​ពាក្យសម្ងាត់"</translation>
 <translation id="6435236283694032571">បញ្ចូលទៅក្នុងបញ្ជីអាន</translation>
 <translation id="6435307030888827407">បន្ត​ចេញពី​គណនី</translation>
@@ -2569,6 +2574,7 @@ Handoff ត្រូវបើកដំណើរការនៅក្នុងផ
 <translation id="8888595487174963247">ដក​ការរំលឹក​ចេញ</translation>
 <translation id="8890516388109605451">ប្រភព</translation>
 <translation id="8893208530912252670">វីដេអូ</translation>
+<translation id="8895196096783790958">Gemini, ត្រូវការ​ការបញ្ចូល</translation>
 <translation id="890009681345348416">បានបំពេញ​ពាក្យសម្ងាត់ 40 ឡើងទៅដោយ​ស្វ័យប្រវត្តិ</translation>
 <translation id="8900845556227858314">កម្មវិធីរុករក​តាម​អ៊ីនធឺណិត</translation>
 <translation id="8903042868629070803">ប្រសិនបើអ្នកមានអាយុ 18 ឆ្នាំឡើង Google ក៏ប្រើប្រវត្តិរបស់អ្នក ដើម្បី<ph name="BEGIN_LINK" />បង្វឹកគំរូ AI ដែលមានសមត្ថភាពបង្កើត<ph name="END_LINK" />ផងដែរ។ អ្នកអាច<ph name="BEGIN_LINK" />បិទការកំណត់នេះ<ph name="END_LINK" />សម្រាប់ការជជែកក្រោយៗនៅពេលណាក៏បាន។</translation>

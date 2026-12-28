@@ -422,6 +422,7 @@
 <translation id="2230173723195178503">Вэб-старонка загружана</translation>
 <translation id="2236949375853147973">Мае дзеянні</translation>
 <translation id="2240256190924001613">Даступны профіль канфігурацыі</translation>
+<translation id="2241594480823786541">Дзеянне Gemini</translation>
 <translation id="2245007488813216650">Ідзе пераклад…</translation>
 <translation id="2246445006133863463">Вы зможаце размаўляць з Gemini голасам</translation>
 <translation id="2249119578464404734">Націсніце на значок "Пошук" уверсе экрана</translation>
@@ -457,6 +458,7 @@
 <translation id="2327445548174191329">Крыніца: <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Без абароны</translation>
 <translation id="233375395665273385">Выдаліць і выйсці</translation>
+<translation id="2348296388275815554">Ідзе загрузка старонкі</translation>
 <translation id="2350463587705616331">Колер фону "Сепія"</translation>
 <translation id="2351097562818989364">Налады перакладу скінуты.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Вы можаце захаваць пароль для {DOMAIN_ONE} ва Уліковым запісе Google {EMAIL}.}=2{Вы можаце захаваць паролі для {DOMAIN_ONE} і {DOMAIN_TWO} ва Уліковым запісе Google {EMAIL}.}=3{Вы можаце захаваць паролі для {DOMAIN_ONE}, {DOMAIN_TWO} і яшчэ {OTHER_DOMAINS_COUNT} дамена ва Уліковым запісе Google {EMAIL}.}one{Вы можаце захаваць паролі для {DOMAIN_ONE}, {DOMAIN_TWO} і яшчэ {OTHER_DOMAINS_COUNT} дамена ва Уліковым запісе Google {EMAIL}.}few{Вы можаце захаваць паролі для {DOMAIN_ONE}, {DOMAIN_TWO} і яшчэ {OTHER_DOMAINS_COUNT} даменаў ва Уліковым запісе Google {EMAIL}.}many{Вы можаце захаваць паролі для {DOMAIN_ONE}, {DOMAIN_TWO} і яшчэ {OTHER_DOMAINS_COUNT} даменаў ва Уліковым запісе Google {EMAIL}.}other{Вы можаце захаваць паролі для {DOMAIN_ONE}, {DOMAIN_TWO} і яшчэ {OTHER_DOMAINS_COUNT} дамена ва Уліковым запісе Google {EMAIL}.}}</translation>
@@ -876,6 +878,7 @@
 <translation id="372115889256123713">кэшаваныя файлы</translation>
 <translation id="3725081662140949903">Каб іншыя не змаглі выкарыстаць ваш пароль, адкрыйце праграму "<ph name="APP" />" і змяніце яго</translation>
 <translation id="372676576864368480">Аўтаматычна запоўніць нумар карткі, які заканчваецца на <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Парадак сартавання</translation>
 <translation id="3738428049780661523">Створана <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Галерэя камеры</translation>
 <translation id="3743545564993953213">Гэты сайт спрабуе адкрыць праграму "Спалучэнні клавіш".</translation>

@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Onttrekkingversoek</translation>
 <translation id="1196534270480620381">Gee my ’n kort opsomming van hierdie bladsy</translation>
 <translation id="1199631150313925648">Voer self in</translation>
+<translation id="1199677389457917587">Gemini, taak is voltooi</translation>
 <translation id="1199963004393929848">Groen tema</translation>
 <translation id="1201402288615127009">Volgende</translation>
 <translation id="1204075260022434100">{count,plural, =1{Boekmerk is gestoor na “{title}” in jou rekening, {email}}other{{count} boekmerke is gestoor na “{title}” in jou rekening, {email}}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Webblad is gelaai</translation>
 <translation id="2236949375853147973">My aktiwiteit</translation>
 <translation id="2240256190924001613">Opstellingprofiel is beskikbaar</translation>
+<translation id="2241594480823786541">Gemini-handeling</translation>
 <translation id="2245007488813216650">Vertaal tans …</translation>
 <translation id="2246445006133863463">Dit laat jou met Gemini klets deur jou stem te gebruik</translation>
 <translation id="2249119578464404734">Tik op die Soek-ikoon boaan die skerm</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">Vanaf <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Geen beskerming nie</translation>
 <translation id="233375395665273385">Vee uit en meld af</translation>
+<translation id="2348296388275815554">Bladsy laai tans</translation>
 <translation id="2350463587705616331">Sepia-agtergrondkleur</translation>
 <translation id="2351097562818989364">Jou vertaalinstellings is teruggestel.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Jy kan jou wagwoord vir {DOMAIN_ONE} in jou Google-rekening, {EMAIL}, stoor.}=2{Jy kan jou wagwoorde vir {DOMAIN_ONE} en {DOMAIN_TWO} in jou Google-rekening, {EMAIL}, stoor.}=3{Jy kan jou wagwoorde vir {DOMAIN_ONE}, {DOMAIN_TWO} en {OTHER_DOMAINS_COUNT} ander in jou Google-rekening, {EMAIL}, stoor.}other{Jy kan jou wagwoorde vir {DOMAIN_ONE}, {DOMAIN_TWO} en {OTHER_DOMAINS_COUNT} ander in jou Google-rekening, {EMAIL}, stoor.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">gekaste lêers</translation>
 <translation id="3725081662140949903">Maak die <ph name="APP" />-app oop om jou wagwoord te verander om ander te keer om jou wagwoord te gebruik</translation>
 <translation id="372676576864368480">Vul die kaartnommer wat op <ph name="LAST_DIGITS" /> eindig outomaties in</translation>
+<translation id="3735740477244556633">Rangskik volgens</translation>
 <translation id="3738428049780661523"><ph name="DATE" /> geskep</translation>
 <translation id="3742498336182910186">Kamerarol</translation>
 <translation id="3743545564993953213">Hierdie werf probeer om die “Kortpaaie”-app oop te maak.</translation>
@@ -1748,6 +1752,7 @@ Oorgee moet ook in die Algemene afdeling van Instellings geaktiveer word, en jou
 <translation id="6418346271604475326">Berei PDF voor</translation>
 <translation id="6420292512900923139">Kon nie jou data invoer nie</translation>
 <translation id="6421038304268477484">Vertaalde teks</translation>
+<translation id="6423067242406265958">Gemini, taak loop tans</translation>
 <translation id="6429213933892582367">Maak Wagwoordopsies oop</translation>
 <translation id="6435236283694032571">Voeg by Leeslys</translation>
 <translation id="6435307030888827407">Bly afgemeld</translation>
@@ -2569,6 +2574,7 @@ Jy kan enige tyd herbegin.</translation>
 <translation id="8888595487174963247">Verwyder onthounota</translation>
 <translation id="8890516388109605451">Bronne</translation>
 <translation id="8893208530912252670">Video's</translation>
+<translation id="8895196096783790958">Gemini, invoer is nodig</translation>
 <translation id="890009681345348416">40+ wagwoorde is geoutovul</translation>
 <translation id="8900845556227858314">Blaaierapp</translation>
 <translation id="8903042868629070803">As jy 18 of ouer is, gebruik Google ook jou geskiedenis om <ph name="BEGIN_LINK" />generatiewe-KI-modelle op te lei<ph name="END_LINK" />. Jy kan dit enige tyd vir toekomstige kletse <ph name="BEGIN_LINK" />afskakel<ph name="END_LINK" />.</translation>

@@ -432,6 +432,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="1464047267926346987">Armazene as suas palavras-passe, marcadores e muito mais</translation>
 <translation id="1465176863081977902">C&amp;opiar Endereço do áudio</translation>
 <translation id="146522654774760805">Palavras-passe e preenchimento automático</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{1 grupo}other{# grupos}}</translation>
 <translation id="1467005863208369884">Não é possível validar este ficheiro porque a Navegação Segura está desativada.</translation>
 <translation id="1467432559032391204">Esquerda</translation>
 <translation id="1468571364034902819">Não é possível utilizar este perfil</translation>
@@ -597,6 +598,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="1641113438599504367">Navegação segura</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{1 outra palavra-passe não foi importada porque está formatada incorretamente}other{{NUM_PASSWORDS} outras palavras-passe não foram importadas porque estão formatadas incorretamente}}</translation>
 <translation id="1642299742557467312">Este ficheiro pode danificar o seu dispositivo</translation>
+<translation id="1643866364773969235">Modo de leitura: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">Histórico</translation>
 <translation id="1644852018355792105">Introduza o token de acesso Bluetooth para o dispositivo <ph name="DEVICE" /></translation>
 <translation id="1645004815457365098">Fonte desconhecida</translation>
@@ -1174,6 +1176,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2270627217422354837">Trocar dados com com qualquer dispositivo nos seguintes domínios: <ph name="DOMAINS" /></translation>
 <translation id="2270668657177045040">Um site e os respetivos subdomínios podem ver as apps Web relacionadas instaladas no seu dispositivo.</translation>
 <translation id="2271452184061378400">Os seus grupos de separadores são guardados aqui</translation>
+<translation id="2271712064833831341">Modo de leitura: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">Saiba como instalar apps Web</translation>
 <translation id="2275352532065325930">Posição na Pesquisa de separadores</translation>
 <translation id="2276192166848926921">Alterar conta?</translation>
@@ -4499,6 +4502,7 @@ Certifique-se de que não revela informações confidenciais.</translation>
 <translation id="5902400038326841449">O Gestor de Palavras-passe da Google está desativado</translation>
 <translation id="5902892210366342391">Ver avisos antes de aceder a sites inseguros no Modo de navegação anónima</translation>
 <translation id="5906457147959147328">Continuar a permitir que este site use identificadores para reproduzir conteúdo protegido</translation>
+<translation id="5906549184882174190">Isolado</translation>
 <translation id="5910363049092958439">Guard&amp;ar Imagem Como...</translation>
 <translation id="5911030830365207728">Google Tradutor</translation>
 <translation id="5911545422157959623">Os marcadores não estão disponíveis no modo convidado</translation>
@@ -4579,7 +4583,6 @@ Certifique-se de que não revela informações confidenciais.</translation>
 <translation id="5990386583461751448">Tradução</translation>
 <translation id="5991039386730545918">O tema de cores da página selecionado só é usado enquanto o alto contraste do sistema estiver ativado</translation>
 <translation id="5992652489368666106">Sem limite</translation>
-<translation id="599463189994396731">Os ficheiros que abre ou que são partilhados consigo são apresentados aqui</translation>
 <translation id="5996490984199062729">O seu perfil não foi configurado</translation>
 <translation id="5997337190805127100">Saiba mais acerca do acesso a sites</translation>
 <translation id="5997562608469198702">Mostrar detalhes de <ph name="MODEL_CATEGORY" /></translation>
@@ -6093,6 +6096,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# entrada de preenchimento automático}other{# entradas de preenchimento automático}}</translation>
 <translation id="7625568159987162309">Ver autorizações e dados armazenados em sites</translation>
 <translation id="7625823789272218216">Novo separador à esquerda</translation>
+<translation id="7627109282234426195">Sincronize o histórico para ver os separadores por dispositivo</translation>
 <translation id="762730429396410864">Defina manualmente o nível de desempenho da CPU comunicado aos Websites</translation>
 <translation id="7627749368210392160">Os sites podem usar esta funcionalidade para aceder a outros dispositivos na sua rede local</translation>
 <translation id="7629206210984165492">Delicado</translation>
@@ -6611,12 +6615,14 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8187447507633277520">Usar impressão digital ao preencher palavras-passe</translation>
 <translation id="8188389033983459049">Verifique as definições do dispositivo e ative-o para continuar.</translation>
 <translation id="8188742492803591566">Introduza o código de acesso apresentado no Chromecast ou na TV para começar a transmitir o ecrã.</translation>
+<translation id="8189110906053751347">Mais <ph name="COUNT" /> à(s) <ph name="START_TIME" /></translation>
 <translation id="8189257540098107776">Não é possível aceder ao Gestor de Palavras-passe da Google</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> e mais 1}other{<ph name="TAB_TITLES" /> e mais #}}</translation>
 <translation id="8191230140820435481">Gerir as suas aplicações, extensões e temas</translation>
 <translation id="8192944472786724289">A app <ph name="APP_NAME" /> quer partilhar o conteúdo do seu ecrã.</translation>
 <translation id="8192987867137903606">Parar entrada de texto por voz</translation>
 <translation id="8193195501228940758">Remover <ph name="WEBSITE" /></translation>
+<translation id="8195191503358432289">Adicione uma palavra-passe</translation>
 <translation id="8197673340773315084">Adicione um nome ou uma etiqueta, como Trabalho ou Pessoal</translation>
 <translation id="8198181050118789419">Tema: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">A transmitir o separador</translation>
@@ -7041,6 +7047,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8654151524613148204">O ficheiro é demasiado grande para o seu computador processar. Lamentamos.</translation>
 <translation id="8657393004602556571">Quer rejeitar o feedback?</translation>
 <translation id="865857184419171576">Traduzir as legendas para</translation>
+<translation id="8658910394911948412">Separadores de outros dispositivos</translation>
 <translation id="865936634714975126">Adicione um parâmetro de consulta ao URL para selecionar tipos no carregamento de página. Exemplo: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">Atualização agendada</translation>
 <translation id="8660288500924118793">Está a ver o seu calendário para ajudar a navegar facilmente para o seu próximo evento no Calendário do Outlook.
@@ -7056,6 +7063,7 @@ Mantenha o seu ficheiro de chave num local seguro, pois irá precisar dele para 
 <translation id="8665110742939124773">Introduziu um código de acesso incorreto. Tente novamente.</translation>
 <translation id="8666321716757704924">Autorizações permitidas novamente para <ph name="WEBSITE" /></translation>
 <translation id="8667261224612332309">Tem palavras-passe que podem ser melhoradas</translation>
+<translation id="8667433043788154806">Também à(s) <ph name="START_TIME" /></translation>
 <translation id="8667543835349994431">Abrir &amp;com…</translation>
 <translation id="8670537393737592796">Para voltar aqui rapidamente, instale a app <ph name="APP_NAME" /> ao clicar no botão de instalação.</translation>
 <translation id="8673026256276578048">Pesquisar na Web...</translation>

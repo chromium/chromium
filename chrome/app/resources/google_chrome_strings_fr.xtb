@@ -109,6 +109,7 @@ Certaines fonctionnalités ne seront peut-être pas disponibles, et les modifica
 <translation id="1975069140856174874">La prochaine fois que vous ouvrirez Chrome sur votre <ph name="DEVICE_TYPE" />, une invite vous proposera d'activer les meilleures fonctionnalités de sécurité de Google.</translation>
 <translation id="1975400514743766362">Profitez de la sécurité de Google où que vous soyez avec l'appli Chrome sur votre <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Pour vous protéger où que vous soyez, utilisez la navigation sécurisée avec protection renforcée de Chrome pour iOS</translation>
+<translation id="1991042352722939351">Pour utiliser vos modes de paiement enregistrés sur plusieurs appareils, scannez le QR code avec l'appareil photo de votre téléphone pour vous connecter à Chrome.</translation>
 <translation id="2001586581944147178">Faites en sorte qu'il soit plus difficile pour les personnes ayant accès à votre trafic Internet de voir quels sites vous consultez. Chrome utilise une connexion sécurisée pour rechercher l'adresse IP d'un site dans le système de noms de domaine (DNS).</translation>
 <translation id="2018879682492276940">Échec de l'installation. Veuillez réessayer.</translation>
 <translation id="2024959665595762054">Pour utiliser et enregistrer des données Chrome dans votre compte Google, confirmez votre identité</translation>
@@ -604,6 +605,7 @@ Google Chrome ne peut pas récupérer vos paramètres.</translation>
 <translation id="6718739135284199302">Rendre Chrome plus rapide</translation>
 <translation id="6734827584173583205">Vous n'avez pas consulté le site récemment. Chrome a supprimé "<ph name="PERMISSION_1" />", "<ph name="PERMISSION_2" />" et <ph name="COUNT" /> autre(s).</translation>
 <translation id="6737759643107005803">Repasser à Gemini non géré par <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Pour utiliser vos adresses enregistrées sur plusieurs appareils, scannez le QR code avec l'appareil photo de votre téléphone pour vous connecter à Chrome.</translation>
 <translation id="674891594898436429">Fermer la recherche active dans cet onglet</translation>
 <translation id="6750954913813541382">Pour corriger les fautes d'orthographe, Chrome envoie à Google le texte que vous saisissez dans le navigateur</translation>
 <translation id="6760235774835597023">Accélère les sites avec le moteur V8 de Chrome, mais rend Chrome légèrement moins résistant aux attaques. Ce paramètre est activé.</translation>

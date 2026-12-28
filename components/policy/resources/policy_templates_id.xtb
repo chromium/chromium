@@ -317,6 +317,7 @@ Jika kebijakan disetel ke Aktif, pengguna akan dapat menggunakan hardware di per
       Jika kebijakan ini ditetapkan ke Salah, kotak centang "Selalu izinkan" tidak akan ditampilkan dan pengguna akan diminta untuk mengonfirmasi setiap kali protokol eksternal dipanggil.</translation>
 <translation id="1181598794547737681">Aktifkan UI balon download</translation>
 <translation id="1182701225491473405">Setelan Controlled Frame</translation>
+<translation id="1183454578313149259">Ikuti proses peluncuran default untuk TLS 1.3 Early Data</translation>
 <translation id="1184531093651606913">Blokir ekstensi agar tidak dimuat dari command line</translation>
 <translation id="1184562656144537588">Manifes v2 hanya diaktifkan untuk ekstensi yang diinstal otomatis</translation>
 <translation id="11903325225202653">Jika kebijakan ditetapkan ke Benar (True), Mode kontras tinggi akan tetap diaktifkan. Jika kebijakan ditetapkan ke Salah (False), Mode kontras tinggi akan tetap dinonaktifkan.
@@ -840,6 +841,9 @@ Jika kebijakan ini tidak disetel, perilakunya akan ditentukan oleh kebijakan <ph
 <translation id="1523587744262636189">port 10080 (blokir dapat dibatalkan hingga 01/04/2022)</translation>
 <translation id="1523774894176285446">Browser alternatif untuk membuka situs yang dikonfigurasi.</translation>
 <translation id="152657506688053119">Daftar URL pengganti untuk penyedia penelusuran default</translation>
+<translation id="1531695173928612601">Kebijakan ini mengaktifkan atau menonaktifkan setelan Mode Efisiensi Tinggi. Setelan ini membuat tab ditutup setelah jangka waktu tertentu di latar belakang untuk mengklaim kembali memori.
+
+Jika kebijakan ini tidak disetel, pengguna akhir dapat mengontrol setelan ini di chrome://settings/performance di desktop dan ChromeOS. Di Android, tidak ada setelan yang ditampilkan kepada pengguna, sehingga jika kebijakan ini tidak disetel, Mode Efisiensi Tinggi akan dinonaktifkan.</translation>
 <translation id="1533353321560451784">Vids (didukung sejak versi 143)</translation>
 <translation id="1534007181698071943">Mengizinkan pengendali peristiwa penghapusan muatan dinonaktifkan secara default selama penghentian</translation>
 <translation id="1534485784652519884">Jika kebijakan ini disetel, Anda akan dapat menetapkan daftar pola URL yang menentukan situs yang dapat menjalankan JavaScript.
@@ -1592,9 +1596,6 @@ Jika kebijakan ini tidak disetel, fitur Klik untuk Menelepon akan diaktifkan sec
      </translation>
 <translation id="1919802376548418720">Gunakan kebijakan KDC untuk mendelegasikan kredensial.</translation>
 <translation id="1920046221095339924">Mengizinkan sesi yang dikelola di perangkat</translation>
-<translation id="1920772397574801429">Menyetel kebijakan akan menentukan jenis akun yang disediakan oleh aplikasi autentikasi Android yang mendukung autentikasi <ph name="HTTP_NEGOTIATE" /> (seperti autentikasi Kerberos). Informasi ini seharusnya tersedia dari penyedia aplikasi autentikasi. Untuk detailnya, lihat Project Chromium (https://goo.gl/hajyfN)
-
-      Jika kebijakan tidak disetel, autentikasi <ph name="HTTP_NEGOTIATE" /> akan dinonaktifkan di Android.</translation>
 <translation id="1923704782248889851">Aktifkan dikte</translation>
 <translation id="1924085079572112898">Setelan F11 dinonaktifkan</translation>
 <translation id="1924393228810864764">Jangan izinkan origin Aplikasi Web Terisolasi menggunakan Controlled Frame</translation>
@@ -1841,6 +1842,27 @@ Kebijakan ini biasanya Dinonaktifkan sebagai pertahanan terhadap phishing.</tran
       Jika kebijakan disetel ke Nonaktif atau tidak disetel, atau Mode tamu browser dinonaktifkan (melalui <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" />), penggunaan profil baru atau yang sudah ada akan diizinkan.</translation>
 <translation id="2070744136203607632">Jangan lakukan pemeriksaan intersepsi DNS</translation>
 <translation id="2072613440623913880">Aktifkan klik otomatis di layar login</translation>
+<translation id="2073193971250475399">Mengonfigurasi filter untuk menentukan sertifikat klien mana saja yang disertakan dalam laporan sinyal keamanan <ph name="PRODUCT_NAME" />. Laporan ini mengirimkan informasi postur browser dan perangkat ke <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />, yang dapat digunakan administrator untuk mengonfigurasi aturan <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" />.
+
+Kebijakan ini memungkinkan Anda menentukan filter berdasarkan atribut sertifikat klien, seperti nama PENERBIT dan/atau SUBJEK yang dibedakan. <ph name="PRODUCT_NAME" /> hanya akan menyertakan sertifikat dalam laporan sinyal jika sertifikat tersebut cocok dengan setidaknya satu filter yang ditentukan.
+
+Setiap pemilih mendukung bagian <ph name="ISSUER_STRING_VALUE" /> dan <ph name="SUBJECT_STRING_VALUE" /> dengan nilai string <ph name="FILTER_STRING_COMMON_NAME" />, <ph name="FILTER_STRING_LOCALITY" />, <ph name="FILTER_STRING_ORGANIZATION" />, atau <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> yang tidak kosong. Pemilih dengan kunci, tetapi tanpa nilai <ph name="ISSUER_STRING_VALUE" /> atau <ph name="SUBJECT_STRING_VALUE" /> yang dapat digunakan (seperti hanya kunci yang tidak diketahui, atau hanya nilai kosong atau non-string) akan diabaikan.
+
+     Contoh untuk penggunaan bagian <ph name="SELECTOR_PLACEHOLDER" />:
+
+      * Jika <ph name="SELECTOR_PLACEHOLDER" /> disetel ke <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />, hanya sertifikat klien yang diterbitkan oleh sertifikat dengan CommonName <ph name="ISSUER_CN_PLACEHOLDER" /> yang akan dipilih.
+
+      * Jika <ph name="SELECTOR_PLACEHOLDER" /> berisi bagian <ph name="ISSUER_STRING_VALUE" /> dan <ph name="SUBJECT_STRING_VALUE" />, hanya sertifikat klien yang memenuhi kedua kondisi yang akan dipilih.
+
+      * Jika <ph name="SELECTOR_PLACEHOLDER" /> berisi bagian <ph name="SUBJECT_STRING_VALUE" /> dengan nilai <ph name="FILTER_STRING_ORGANIZATION" />, sertifikat perlu minimal satu organisasi yang cocok dengan nilai yang ditentukan agar dapat dipilih.
+
+      * Jika <ph name="SELECTOR_PLACEHOLDER" /> berisi bagian <ph name="SUBJECT_STRING_VALUE" /> dengan nilai <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />, sertifikat perlu minimal satu unit organisasi yang cocok dengan nilai yang ditentukan agar dapat dipilih.
+
+      * Jika <ph name="SELECTOR_PLACEHOLDER" /> disetel ke <ph name="EMPTY_DICTIONARY" />, pemilihan sertifikat klien tidak akan dibatasi lebih lanjut, sehingga setiap sertifikat klien akan dipilih.
+
+      Jika kebijakan ini tidak disetel, tidak akan ada pemilihan sertifikat klien selama pelaporan sinyal. Menyetel kebijakan ke daftar kosong juga tidak akan memilih sertifikat klien.
+
+*Penting:* Kebijakan ini hanya berlaku jika kebijakan <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> disetel ke aktif, yang mengontrol keseluruhan fitur untuk mengirim sinyal keamanan dari Chrome.</translation>
 <translation id="2073552873076775140">Izinkan login ke <ph name="PRODUCT_NAME" /></translation>
 <translation id="2075732129949889165">Playbook Crostini Ansible</translation>
 <translation id="2076158466157390917">Kontrol pembersihan otomatis selama login</translation>
@@ -11053,7 +11075,7 @@ Jika kebijakan disetel ke Diizinkan (0) atau tidak disetel, <ph name="PRODUCT_NA
 
 Jika kebijakan disetel ke Nonaktif (1), <ph name="PRODUCT_NAME" /> tidak akan mendownload atau menggunakan model AI generatif lokal di perangkat. Setelan ini akan diterapkan setelah kebijakan dimuat ulang tanpa perlu memulai ulang browser, sehingga langsung membatalkan download yang aktif dan menghapus model yang didownload dari disk.
 
-Di platform desktop, download model juga dapat dinonaktifkan dengan menyetel <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> ke salah (false). Namun, <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> direkomendasikan jika menargetkan model AI generatif. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> menonaktifkan update untuk semua komponen browser yang tidak penting dan memerlukan mulai ulang browser agar dapat diterapkan, sehingga tidak langsung menghentikan download yang sedang berjalan.</translation>
+Di platform desktop, download model juga dapat dinonaktifkan dengan menyetel <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> ke salah (false). Namun, <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> direkomendasikan jika menarget model AI generatif. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> menonaktifkan update untuk semua komponen browser yang tidak penting dan memerlukan mulai ulang browser agar dapat diterapkan, sehingga tidak langsung menghentikan download yang sedang berjalan.</translation>
 <translation id="7506745375479451616">Kebijakan ini mengontrol perintah yang akan digunakan untuk membuka URL di <ph name="PRODUCT_NAME" /> saat beralih dari <ph name="IE_PRODUCT_NAME" />. Kebijakan ini dapat disetel ke jalur file yang dapat dijalankan atau <ph name="PRODUCT_NAME_PLACEHOLDER" /> untuk otomatis mendeteksi lokasi dari <ph name="PRODUCT_NAME" />.
 
       Tidak menyetel kebijakan berarti <ph name="IE_PRODUCT_NAME" /> otomatis mendeteksi jalur yang dapat dijalankan milik <ph name="PRODUCT_NAME" /> saat meluncurkan <ph name="PRODUCT_NAME" /> dari Internet Explorer.

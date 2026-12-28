@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">ଅପ୍ଟ-ଆଉଟ ଅନୁରୋଧ</translation>
 <translation id="1196534270480620381">ମୋତେ ଏହି ପୃଷ୍ଠାର ଏକ ସଂକ୍ଷିପ୍ତ ସାରାଂଶ ଦିଅ</translation>
 <translation id="1199631150313925648">ମାନୁଆଲୀ ଲେଖନ୍ତୁ</translation>
+<translation id="1199677389457917587">Gemini, ଟାସ୍କ ସମ୍ପୂର୍ଣ୍ଣ ହୋଇଛି</translation>
 <translation id="1199963004393929848">ସବୁଜ ଥିମ</translation>
 <translation id="1201402288615127009">ପରବର୍ତ୍ତୀ</translation>
 <translation id="1204075260022434100">{count,plural, =1{ଆପଣଙ୍କ ଆକାଉଣ୍ଟ, {email}ରେ ଥିବା "{title}"ରେ ବୁକମାର୍କ ସେଭ କରାଯାଇଛି}other{ଆପଣଙ୍କ ଆକାଉଣ୍ଟ, {email}ରେ ଥିବା "{title}"ରେ {count} ବୁକମାର୍କ ସେଭ କରାଯାଇଛି}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">ୱେବ୍‌ପୃଷ୍ଠା ଲୋଡ୍ କରାଗଲା</translation>
 <translation id="2236949375853147973">ମୋ କାର୍ଯ୍ୟକଳାପ</translation>
 <translation id="2240256190924001613">କନଫିଗରେସନ ପ୍ରୋଫାଇଲ ଉପଲବ୍ଧ ଅଛି</translation>
+<translation id="2241594480823786541">Gemini ଆକ୍ସନ</translation>
 <translation id="2245007488813216650">ଅନୁବାଦ କରାଯାଉଛି…</translation>
 <translation id="2246445006133863463">ଏହା ଆପଣଙ୍କୁ ଆପଣଙ୍କ ଭଏସ ବ୍ୟବହାର କରି Gemini ସହ ଚାଟ କରିବାକୁ ଦିଏ</translation>
 <translation id="2249119578464404734">ସ୍କ୍ରିନର ଶୀର୍ଷରେ, ସର୍ଚ୍ଚ ଆଇକନରେ ଟାପ କରନ୍ତୁ</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329"><ph name="DEVICE_NAME" />ରୁ</translation>
 <translation id="2330607597130465898">କୌଣସି ସୁରକ୍ଷା ନାହିଁ</translation>
 <translation id="233375395665273385">ଡିଲିଟ କରି ସାଇନ ଆଉଟ କରନ୍ତୁ</translation>
+<translation id="2348296388275815554">ପୃଷ୍ଠା ଲୋଡ ହେଉଛି</translation>
 <translation id="2350463587705616331">ସେପିଆ ବେକଗ୍ରାଉଣ୍ଡ ରଙ୍ଗ</translation>
 <translation id="2351097562818989364">ଆପଣଙ୍କର ଅନୁବାଦ ସେଟିଂସ୍‌କୁ ରିସେଟ୍‌ କରିଦିଆଯାଇଛି।</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{ଆପଣ ଆପଣଙ୍କ Google ଆକାଉଣ୍ଟ {EMAIL}ରେ {DOMAIN_ONE} ପାଇଁ ଆପଣଙ୍କ ପାସୱାର୍ଡ ସେଭ କରିପାରିବେ।}=2{ଆପଣ ଆପଣଙ୍କ Google ଆକାଉଣ୍ଟ {EMAIL}ରେ {DOMAIN_ONE} ଏବଂ {DOMAIN_TWO} ପାଇଁ ଆପଣଙ୍କ ପାସୱାର୍ଡଗୁଡ଼ିକୁ ସେଭ କରିପାରିବେ।}=3{ଆପଣ ଆପଣଙ୍କ Google ଆକାଉଣ୍ଟ {EMAIL}ରେ {DOMAIN_ONE}, {DOMAIN_TWO} ଏବଂ ଅନ୍ୟ {OTHER_DOMAINS_COUNT} ପାଇଁ ଆପଣଙ୍କ ପାସୱାର୍ଡଗୁଡ଼ିକୁ ସେଭ କରିପାରିବେ।}other{ଆପଣ ଆପଣଙ୍କ Google ଆକାଉଣ୍ଟ {EMAIL}ରେ {DOMAIN_ONE}, {DOMAIN_TWO} ଏବଂ ଅନ୍ୟ {OTHER_DOMAINS_COUNT} ପାଇଁ ଆପଣଙ୍କ ପାସୱାର୍ଡଗୁଡ଼ିକୁ ସେଭ କରିପାରିବେ।}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">କେଶ କରାଯାଇଥିବା ଫାଇଲ</translation>
 <translation id="3725081662140949903">ଅନ୍ୟମାନଙ୍କୁ ଆପଣଙ୍କ ପାସୱାର୍ଡ ବ୍ୟବହାର କରିବାରୁ ରୋକିବା ପାଇଁ ଆପଣଙ୍କ ପାସୱାର୍ଡ ପରିବର୍ତ୍ତନ କରିବାକୁ <ph name="APP" /> ଆପ ଖୋଲନ୍ତୁ</translation>
 <translation id="372676576864368480"><ph name="LAST_DIGITS" />ରେ ଶେଷ ହେଉଥିବା କାର୍ଡ ନମ୍ବରକୁ ଅଟୋଫିଲ କରନ୍ତୁ</translation>
+<translation id="3735740477244556633">ଏହି କ୍ରମରେ ସଜାନ୍ତୁ</translation>
 <translation id="3738428049780661523"><ph name="DATE" />ରେ ତିଆରି କରାଯାଇଛି</translation>
 <translation id="3742498336182910186">କେମେରା ରୋଲ</translation>
 <translation id="3743545564993953213">ଏହି ସାଇଟ "ସର୍ଟକଟ" ଆପ୍ଲିକେସନ ଖୋଲିବାକୁ ଚେଷ୍ଟା କରୁଛି।</translation>
@@ -1748,6 +1752,7 @@ Handoff, ନିଶ୍ଚିତ ରୂପେ ସେଟିଂସ୍‍ର ସା�
 <translation id="6418346271604475326">PDF ପ୍ରସ୍ତୁତ କରୁଛି</translation>
 <translation id="6420292512900923139">ଆପଣଙ୍କ ଡାଟା ଇମ୍ପୋର୍ଟ କରିବାରେ ସମସ୍ୟା</translation>
 <translation id="6421038304268477484">ଅନୁବାଦ କରାଯାଇଥିବା ଟେକ୍ସଟ</translation>
+<translation id="6423067242406265958">Gemini, ଟାସ୍କ ଚାଲୁଛି</translation>
 <translation id="6429213933892582367">ପାସୱାର୍ଡ ବିକଳ୍ପଗୁଡ଼ିକୁ ଖୋଲନ୍ତୁ</translation>
 <translation id="6435236283694032571">ପଢ଼ିବା ତାଲିକାରେ ଯୋଗ କରନ୍ତୁ</translation>
 <translation id="6435307030888827407">ସାଇନ ଆଉଟ ହୋଇ ରୁହନ୍ତୁ</translation>
@@ -2569,6 +2574,7 @@ Handoff, ନିଶ୍ଚିତ ରୂପେ ସେଟିଂସ୍‍ର ସା�
 <translation id="8888595487174963247">ରିମାଇଣ୍ଟରକୁ କାଢ଼ି ଦିଅନ୍ତୁ</translation>
 <translation id="8890516388109605451">ସୋର୍ସ</translation>
 <translation id="8893208530912252670">ଭିଡିଓ</translation>
+<translation id="8895196096783790958">Gemini, ଇନପୁଟ ଆବଶ୍ୟକ</translation>
 <translation id="890009681345348416">40+ ପାସୱାର୍ଡ ଅଟୋଫିଲ କରାଯାଇଛି</translation>
 <translation id="8900845556227858314">ବ୍ରାଉଜର ଆପ</translation>
 <translation id="8903042868629070803">ଯଦି ଆପଣଙ୍କ ବୟସ 18 ବର୍ଷ କିମ୍ବା ତା'ଠାରୁ ଅଧିକ ହୋଇଥାଏ, ତେବେ Google <ph name="BEGIN_LINK" />ଜେନେରେଟିଭ AI ମଡେଲଗୁଡ଼ିକୁ ଟ୍ରେନ କରିବା<ph name="END_LINK" /> ପାଇଁ ମଧ୍ୟ ଆପଣଙ୍କ ଇତିହାସକୁ ବ୍ୟବହାର କରେ। ଆପଣ ଯେ କୌଣସି ସମୟରେ ଭବିଷ୍ୟତର ଚାଟଗୁଡ଼ିକ ପାଇଁ <ph name="BEGIN_LINK" />ଏହାକୁ ବନ୍ଦ<ph name="END_LINK" /> କରିପାରିବେ।</translation>

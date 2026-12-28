@@ -74,6 +74,7 @@
 <translation id="1070357312245925724">Кратенка за навигација</translation>
 <translation id="1070705170564860382">Ќе се отвори во алтернативен прелистувач по <ph name="COUNTDOWN_SECONDS" /> секунди</translation>
 <translation id="1071661533099313342">Раздели ги приказите</translation>
+<translation id="1075535527496902840">Сѐ уште нема неодамнешни картички</translation>
 <translation id="1076176485976385390">Движите се низ страниците со курсорот за текст</translation>
 <translation id="1076730357641144594">Може да ги прегледувате и да управувате со вашите криптографски клучеви зачувани во <ph name="GOOGLE_PASSWORD_MANAGER" /></translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -432,6 +433,7 @@
 <translation id="1464047267926346987">Складирајте ги лозинките, обележувачите и друго</translation>
 <translation id="1465176863081977902">К&amp;опирај ја адресата на аудиото</translation>
 <translation id="146522654774760805">Лозинки и „Автоматско пополнување“</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{1 група}one{# група}other{# групи}}</translation>
 <translation id="1467005863208369884">Датотекава не може да се потврди затоа што е исклучено „Безбедното прелистување“</translation>
 <translation id="1467432559032391204">Лево</translation>
 <translation id="1468571364034902819">Профилов не може да се користи</translation>
@@ -467,6 +469,7 @@
 <translation id="1500297251995790841">Непознат уред [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Дознајте повеќе за неподдржаните апликации на Chrome</translation>
 <translation id="1501480321619201731">Избриши ја групата</translation>
+<translation id="1501778651322630490">Картичките што сте ги отвориле неодамна на вашите уреди ќе се прикажат овде</translation>
 <translation id="150411034776756821">Отстрани <ph name="SITE" /></translation>
 <translation id="1504253885059472207">Закачи го поделениот приказ</translation>
 <translation id="1505494256539862015">ги извезе лозинките</translation>
@@ -533,6 +536,7 @@
 <translation id="1571738973904005196">Прикажи ја картичката: <ph name="TAB_ORIGIN" /></translation>
 <translation id="1572139610531470719"><ph name="WINDOW_TITLE" /> (Гостин)</translation>
 <translation id="1573127087832371028">Опишете го проблемот</translation>
+<translation id="1573165005366479329">Групата картички е преименувана во <ph name="GROUP_TITLE" />.</translation>
 <translation id="1573415331092567032">Користете ја кратенкава надвор од Chrome</translation>
 <translation id="1574335334663388774"><ph name="APP_NAME" /> (верзија: <ph name="APP_VERSION" />) веќе е инсталирана на уредов</translation>
 <translation id="1578488449637163638">Темен</translation>
@@ -589,11 +593,13 @@
 <translation id="1632293440289326475">Вклучете „Штедач на батерија“ за да го продолжи траењето на батеријата</translation>
 <translation id="1634783886312010422">Дали веќе ја променивте лозинкава на <ph name="WEBSITE" />?</translation>
 <translation id="1634946671922651819">{MULTI_GROUP_TAB_COUNT,plural, =0{Да се отстрани картичката и да се избрише групата?}=1{Да се отстранат картичките и да се избрише групата?}one{Да се отстранат картичките и да се избришат групите?}other{Да се отстранат картичките и да се избришат групите?}}</translation>
+<translation id="1637172880850650134">Сѐ уште нема групи картички</translation>
 <translation id="1637765355341780467">Нешто тргна наопаку при отворањето на профилот. Некои функции може да бидат недостапни.</translation>
 <translation id="1640672724030957280">Се презема…</translation>
 <translation id="1641113438599504367">Безбедно прелистување</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{1 друга лозинка не е увезена бидејќи не е форматирана правилно}one{{NUM_PASSWORDS} други лозинки не се увезени бидејќи не се форматирани правилно}other{{NUM_PASSWORDS} други лозинки не се увезени бидејќи не се форматирани правилно}}</translation>
 <translation id="1642299742557467312">Датотекава би можела да му наштети на вашиот уред</translation>
+<translation id="1643866364773969235">Режим за читање: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">Историја</translation>
 <translation id="1644852018355792105">Внесете лозинка за Bluetooth за уредот <ph name="DEVICE" /></translation>
 <translation id="1645004815457365098">Непознат извор</translation>
@@ -862,6 +868,7 @@
 <translation id="1921544956190977703">Ја имате најсилната безбедност на Chrome од опасни веб-сајтови, преземања и екстензии</translation>
 <translation id="1921584744613111023"><ph name="DPI" /> dpi</translation>
 <translation id="1921600948984918136">Екстензијата „<ph name="NAME" />“ е зачувана само на овој уред. За да ја користите на другите ваши уреди, зачувајте ја во вашата сметка.</translation>
+<translation id="1922266179035888350">Групата картички <ph name="GROUP_TITLE" /> е затворена, <ph name="TAB_COUNT_TEXT" /></translation>
 <translation id="1924725605995508501"><ph name="PORT_NAME" /> (<ph name="SERVICE_NAME" />)</translation>
 <translation id="192494336144674234">Отвори со</translation>
 <translation id="1925017091976104802">Притиснете <ph name="MODIFIER_KEY_DESCRIPTION" /> за да залепите</translation>
@@ -903,6 +910,7 @@
 <translation id="1956167375087861299">Нема дозвола да користи идентификатори за да пушта заштитени содржини</translation>
 <translation id="1956390763342388273">Ќе се прикачат сите датотеки од „<ph name="FOLDER_PATH" />“. Направете го ова само ако му верувате на сајтот.</translation>
 <translation id="1956890443345590119">{NUM_EXTENSIONS,plural, =1{Прегледана е 1 екстензија}one{Прегледани се {NUM_EXTENSIONS} екстензија}other{Прегледани се {NUM_EXTENSIONS} екстензии}}</translation>
+<translation id="1957456240506625455">Претходно денес</translation>
 <translation id="1960211333621141174">Гребен</translation>
 <translation id="1962356719152496092">Приспособете ја кратенката од тастатура овде</translation>
 <translation id="1963976881984600709">Стандардна заштита</translation>
@@ -1181,6 +1189,7 @@
 <translation id="2270627217422354837">Разменете податоци со кој било уред во домените: <ph name="DOMAINS" /></translation>
 <translation id="2270668657177045040">Даден сајт и неговите поддомени може да гледаат кои поврзани апликации за прелистувачи се инсталирани на уредот.</translation>
 <translation id="2271452184061378400">Вашите групи картички се зачувани овде</translation>
+<translation id="2271712064833831341">Режим за читање: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">Дознајте како да инсталирате веб-апликации</translation>
 <translation id="2275352532065325930">Положба на „Пребарување картички“</translation>
 <translation id="2276192166848926921">Да се промени сметката?</translation>
@@ -1554,6 +1563,7 @@
 <translation id="2694330288297637442">Се работи на задачата. Прашајте го Gemini</translation>
 <translation id="2695943520968279338">Откријте екстензии</translation>
 <translation id="2696675923413008404">За да се подобри функцијава, содржините од сајтов, вклучително и неговата URL-адреса, се испраќаат до Google, а може да ги гледаат и прегледувачи</translation>
+<translation id="2698054069012763064">Уште <ph name="COUNT" /></translation>
 <translation id="269941332914175387">Рестартирајте го прелистувачот за да се вчитаат податоците од профилот и да се задржи нивното шифрирање</translation>
 <translation id="2699911226086014512">Операцијата за PIN не успеа со код <ph name="RETRIES" />.</translation>
 <translation id="2701960282717219666">MAC-адреса на мрежа</translation>
@@ -1657,6 +1667,7 @@
 <translation id="2805646850212350655">Систем за шифрирање датотеки на Microsoft</translation>
 <translation id="2805756323405976993">Апликации</translation>
 <translation id="2806891468525657116">Кратенката веќе постои</translation>
+<translation id="2806942297059026841"><ph name="TITLE" />, <ph name="META" />. <ph name="ACTION" /></translation>
 <translation id="2807517655263062534">Датотеките што ги преземате се појавуваат тука</translation>
 <translation id="2814489978934728345">Запри со вчитување на страницава</translation>
 <translation id="281678554528702272">Забелешка: Поставкиве за пристап до сајтовите може да бидат отфрлени од правилата на претпријатието или моќните API.</translation>
@@ -1856,6 +1867,7 @@
 <translation id="3022978424994383087">Не го разбрав тоа.</translation>
 <translation id="3023204744987201088">&amp;Податоци за контакт</translation>
 <translation id="3025905136198521738">Подреди го поделениот приказ – активен е приказот одлево</translation>
+<translation id="3026804959530722774">Порано</translation>
 <translation id="3028445648481691885">Преземањето е откажано</translation>
 <translation id="3030772324014024606">Изменете</translation>
 <translation id="3030795534674718505">Дозволено е сајтот да ги користи податоците што ги зачувал за вас</translation>
@@ -2105,6 +2117,7 @@
 <translation id="3285218179623157680"><ph name="WINDOW_TITLE" /> – приказ долу</translation>
 <translation id="3285329711156774325">Пребарувајте вештини</translation>
 <translation id="3285969135399641759">Научете нова вештина</translation>
+<translation id="3287942014983548982">Отворено овде</translation>
 <translation id="3289856944988573801">За да се проверат ажурирања, користете Етернет или Wi-Fi.</translation>
 <translation id="3290249595466894471">Испраќа и мал примерок од страници, преземања, активност на екстензиите и податоци за системот за да помогне да се откријат нови закани</translation>
 <translation id="3292966601422448005">Дозволите што ќе ѝ ги доделите на <ph name="APP_NAME" /> ќе важат и за нејзините инсталирани апликации.</translation>
@@ -2583,6 +2596,7 @@
 <translation id="3761733456040768239">Повеќе дејства за <ph name="CARD_DESCRIPTION" />, CVC е зачуван</translation>
 <translation id="3763549179847864476">Копче за враќање на „Водич за приватност“</translation>
 <translation id="3764583730281406327">{NUM_DEVICES,plural, =1{Комуницирај со USB-уред}one{Комуницирај со # USB-уред}other{Комуницирај со # USB-уреди}}</translation>
+<translation id="376496549735496273">Отворено во друг прозорец</translation>
 <translation id="3765055238058255342">овој тип картичка</translation>
 <translation id="3765841986579723851">Изменето денес</translation>
 <translation id="3767835232661747729">Засега, лозинки може да споделувате само со членови на семејството. <ph name="BEGIN_LINK" />Испратете покани до членовите на семејството<ph name="END_LINK" /> за да се придружат на вашата група и да го извлечат максимумот од вашите производи и претплати на Google.</translation>
@@ -3054,6 +3068,7 @@
 <translation id="4285418559658561636">Ажурирање на лозинката</translation>
 <translation id="4285498937028063278">Откачи</translation>
 <translation id="428565720843367874">Анти-вирус софтверот не успеа да ја скенира датотеката.</translation>
+<translation id="4286544264592359864">Одете во групата</translation>
 <translation id="4287502603002637393">{MUTED_NOTIFICATIONS_COUNT,plural, =1{Прикажи}one{Прикажи ги сите}other{Прикажи ги сите}}</translation>
 <translation id="4289540628985791613">Преглед</translation>
 <translation id="428963538941819373">Овие сајтови може да ги користат податоците што ги зачувале за вас додека прелистувате на <ph name="HOST" /></translation>
@@ -3244,6 +3259,7 @@
 <translation id="4492544090316143330">Добијте ги лозинките на телефонот</translation>
 <translation id="4493167769966437077">Отстранете го <ph name="LANGUAGE_NAME" /> од јазиците за кои никогаш не треба да се нуди превод</translation>
 <translation id="4495002167047709180">Да се дозволи екстензијава на <ph name="SITE" />?</translation>
+<translation id="449985388460202621">Преименувајте…</translation>
 <translation id="4500055235123625757">Gemini може да одговара на прашања за видеото или аудиото што сте го пуштиле на <ph name="LINK_BEGIN" />некои вебсајтови<ph name="LINK_END" />.</translation>
 <translation id="4500647907053779331">&amp;Translate го изборот на <ph name="LANGUAGE" /></translation>
 <translation id="4502477450742595012">Кликнете со десно копче на картичка и изберете „Додајте картичка на нова група“</translation>
@@ -3839,7 +3855,9 @@
 <translation id="5133035646508467110">Ако го споделувате овој уред со други, може да го користите отпечатокот за да потврдувате дека сте вие секогаш кога користите зачувана лозинка</translation>
 <translation id="5135533361271311778">Не може да се создаде ставка на обележувач.</translation>
 <translation id="5136529877787728692">F7</translation>
+<translation id="5137272192788357340">Управувајте со видливоста на картичките на уредот</translation>
 <translation id="5138227688689900538">Прикажи помалку</translation>
+<translation id="5138869617125822374">Не може да се дуплира картичка меѓу прозорци со различни профили или режими.</translation>
 <translation id="5139823398361067371">Внесете го PIN-кодот за вашиот безбедносен клуч. Ако не го знаете PIN-кодот, ќе треба да го ресетирате безбедносниот клуч.</translation>
 <translation id="5139955368427980650">&amp;Отвори</translation>
 <translation id="5140852400507269896">{BOOKMARKS_COUNT,plural, =1{# екстензија}one{# екстензија}other{# екстензии}}</translation>
@@ -4254,6 +4272,7 @@
 <translation id="5601503069213153581">PIN</translation>
 <translation id="5601833336918638013">Не им дозволувај на сајтовите да бараат уреди со Bluetooth</translation>
 <translation id="5602586420788540146">Отвори во нова група картички</translation>
+<translation id="5606765675032947">Групата картички <ph name="GROUP_TITLE" /> е повторно отворена.</translation>
 <translation id="5606849116180480101">{NUM_EXTENSIONS,plural, =1{Екстензијава е блокирана}one{Екстензииве се блокирани}other{Екстензииве се блокирани}}</translation>
 <translation id="5610867721023328944">Обидете се повторно или изберете една од достапните теми подолу.</translation>
 <translation id="5611398002774823980">Зачувај на сметката</translation>
@@ -4495,6 +4514,7 @@
 <translation id="5902400038326841449">Google Password Manager е исклучена</translation>
 <translation id="5902892210366342391">Прикажувај предупредувања пред одење на небезбедни сајтови во режим „Инкогнито“</translation>
 <translation id="5906457147959147328">Продолжи да му дозволуваш на сајтов да користи идентификатори за да пушта заштитени содржини</translation>
+<translation id="5906549184882174190">Изолирано</translation>
 <translation id="5910363049092958439">Сни&amp;ми слика како…</translation>
 <translation id="5911030830365207728">Google Translate</translation>
 <translation id="5911545422157959623">Обележувачите не се достапни во режим на гостин</translation>
@@ -4575,7 +4595,6 @@
 <translation id="5990386583461751448">Преведено</translation>
 <translation id="5991039386730545918">Избраната тема во боја на страниците се користи само додека е вклучен високиот контраст на системот</translation>
 <translation id="5992652489368666106">Без маргини</translation>
-<translation id="599463189994396731">Датотеките што ги отворате или што се споделени со вас се прикажуваат тука</translation>
 <translation id="5996490984199062729">Вашиот профил не е поставен</translation>
 <translation id="5997337190805127100">Дознајте повеќе за пристап до сајтови</translation>
 <translation id="5997562608469198702">Прикажи ги деталите за <ph name="MODEL_CATEGORY" /></translation>
@@ -4912,6 +4931,7 @@
 <translation id="637135143619858508">Пространо</translation>
 <translation id="6374077068638737855">Iceweasel</translation>
 <translation id="6374469231428023295">Обидете се повторно</translation>
+<translation id="6376209904393658617">Најавете се со истата сметка и синхронизирајте ги историјата и картичките</translation>
 <translation id="637642201764944055">Старите верзии на апликациите на Chrome нема да се отвораат на уреди со Linux по декември 2022 година. Контактирајте со администраторот за да ажурирате на нова верзија или отстранете ја апликацијава.</translation>
 <translation id="6377268785556383139">1 резултат за „<ph name="SEARCH_TEXT" />“</translation>
 <translation id="6379228010899751161">Потврдете го вашиот идентитет за да се погрижите секогаш да може да ги користите лозинките во вашата сметка <ph name="ACCOUNT_EMAIL" /></translation>
@@ -5672,6 +5692,7 @@
 <translation id="7181329571386134105">За да дозволите <ph name="CHILD_NAME" /> да инсталира екстензии без ваше одобрување во иднина, отворете ја апликацијата Family Link на вашиот уред и променете ги поставките за Google Chrome на <ph name="CHILD_NAME" />.</translation>
 <translation id="7181976109296206547">Прегледајте ги промените на логото, името и URL-адресата</translation>
 <translation id="7182051712900867547">Користете друга сметка</translation>
+<translation id="7182605417842233439">{COUNT,plural, =1{1 група}one{# група}other{# групи}}</translation>
 <translation id="7182791023900310535">Преместете ја лозинката</translation>
 <translation id="7184054569440068670">Вклучи ја AI Playback</translation>
 <translation id="718427252411067142">За да сопрете други да ја користат вашата лозинка, отворете ја апликацијата за да ја промените лозинката</translation>
@@ -5723,6 +5744,7 @@
 <translation id="7222335051802562841">Доврши го ажурирањето</translation>
 <translation id="7222513457790351522">За да ја добиете вашата историја од <ph name="DEVICE" />, најавете се и синхронизирајте ги историјата и картичките со <ph name="EMAIL" />. Ќе ги добиете и вашата „Список за читање“ и друго на сите ваши уреди. Може да ја сопрете синхронизацијата кога сакате во поставките. Google може да ги персонализира „Пребарување“ и другите услуги според вашата историја.</translation>
 <translation id="7223027547122518521">Изберете датотека што сајтов може да ја прочита</translation>
+<translation id="7223425852288154590">Оди во</translation>
 <translation id="7225082563376899794">Користи Windows Hello при пополнувањето лозинки</translation>
 <translation id="7226163413959353072">AI-помошник што дава клучни заклучоци, разјаснува концепти, наоѓа одговори и друго</translation>
 <translation id="7227391850294393931">Отстрани од страницата</translation>
@@ -5945,6 +5967,7 @@
 <translation id="7458168200501453431">Ја користи истата проверка на правопис што се користи и во „Пребарување на Google“. Текстот што ќе го напишете во прелистувачот се испраќа до Google.</translation>
 <translation id="7458933488302148148">Проверете ги зачуваните лозинки за да ја зајакнете вашата безбедност и да бидете побезбедни онлајн</translation>
 <translation id="7460045493116006516">Темата што ви е инсталирана</translation>
+<translation id="7461044771824938426">Групата картички <ph name="GROUP_TITLE" /> е затворена. Ќе остане зачувана.</translation>
 <translation id="7461924472993315131">Закачи</translation>
 <translation id="7462644385455960321">Излезете од цел екран за да се прикажат картичките хоризонтално</translation>
 <translation id="7463985990119325874">Вашата организација управува со тоа како може да се користат податоците што ги прибираат функцииве.</translation>
@@ -6086,6 +6109,7 @@
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# запис за автоматско пополнување}one{# запис за автоматско пополнување}other{# записи за автоматско пополнување}}</translation>
 <translation id="7625568159987162309">Прегледајте ги дозволите и податоците складирани на сајтовите</translation>
 <translation id="7625823789272218216">Нова картичка налево</translation>
+<translation id="7627109282234426195">Синхронизирајте ја историјата за да ги гледате картичките според уред</translation>
 <translation id="762730429396410864">Рачно поставете го нивото на изведба на CPU што се пријавува до вебсајтовите</translation>
 <translation id="7627749368210392160">Сајтовите може да ја користат функцијава за да пристапуваат до други уреди во вашата локална мрежа</translation>
 <translation id="7629206210984165492">Прикриено</translation>
@@ -6395,6 +6419,7 @@
 <translation id="7972837668077967426">Платно</translation>
 <translation id="7973776233567882054">Кои од следниве најдобро ја опишуваат вашата мрежа?</translation>
 <translation id="7974713334845253259">Стандардна боја</translation>
+<translation id="7975364595067428880"><ph name="TAB_COUNT" /> · <ph name="STATUS" /></translation>
 <translation id="7977029776654598145">Кога се користи</translation>
 <translation id="7978100757563451333">Картичките се споделуваат за порелевантни одговори. Google ги користи содржините и URL-адресите на споделените картички. Тековната картичка се споделува во новите разговори. Може да ја промените поставкава кога сакате.</translation>
 <translation id="7978324202327430335">Функционира на сајтовите што поддржуваат аудиотранскрипција во живо</translation>
@@ -6603,11 +6628,14 @@
 <translation id="8187447507633277520">Користете го отпечатокот кога пополнувате лозинки</translation>
 <translation id="8188389033983459049">Проверете ги поставките на уредот и вклучете го за да продолжите</translation>
 <translation id="8188742492803591566">Внесете го кодот за пристап прикажан на Chromecast или на телевизорот за да започнете со емитување на екранот.</translation>
+<translation id="8189110906053751347">Уште <ph name="COUNT" /> во <ph name="START_TIME" /></translation>
 <translation id="8189257540098107776">Не може да се контактира со Google Password Manager</translation>
+<translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> и уште 1}one{<ph name="TAB_TITLES" /> и уште #}other{<ph name="TAB_TITLES" /> и уште #}}</translation>
 <translation id="8191230140820435481">Управувајте со вашите апликации, наставки и теми</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> сака да ги сподели содржините од вашиот екран.</translation>
 <translation id="8192987867137903606">Сопри го гласовното внесување</translation>
 <translation id="8193195501228940758">Отстранете го сајтот <ph name="WEBSITE" /></translation>
+<translation id="8195191503358432289">Додајте лозинка</translation>
 <translation id="8197673340773315084">Додајте име или етикета, на пр., „Работен“ или „Личен“</translation>
 <translation id="8198181050118789419">Тема: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">Картичка за емитување</translation>
@@ -6652,6 +6680,7 @@
 <translation id="8236802542508794819">Оваа картичка споделува ресурси со друг картички, што би можело да го попречи отстранувањето грешки.</translation>
 <translation id="8236917170563564587">Наместо тоа, сподели ја картичкава</translation>
 <translation id="8237647586961940482">Темно розова и црвена</translation>
+<translation id="8238545236258408939">Погледнете ги сите картички</translation>
 <translation id="8239932336306009582">Не им е дозволено да испраќаат известувања</translation>
 <translation id="8241040075392580210">Засенет</translation>
 <translation id="8241338426526905580">Нема сертификати</translation>
@@ -6673,6 +6702,7 @@
 <translation id="8256319818471787266">Џеки</translation>
 <translation id="8257950718085972371">Продолжи со блокирање пристап до фотоапарат</translation>
 <translation id="8258027225380843424">Увозот е успешно завршен!</translation>
+<translation id="8259757625041639445">Отвори повторно во прозорецов</translation>
 <translation id="8260177673299865994">Подобрување на заштитата при преземање</translation>
 <translation id="8261378640211443080">Оваа наставка не е наведена во <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> и можеби е додадена без ваше знаење.</translation>
 <translation id="8261506727792406068">Избриши</translation>
@@ -7015,6 +7045,7 @@
 <translation id="8636500887554457830">Не им дозволувај на сајтовите да испраќаат скокачки програми или да користат пренасочувања</translation>
 <translation id="8636514272606969031">Страничната табла е закачена</translation>
 <translation id="8638719155236856752">Состојба на мрежата на ChromeOS</translation>
+<translation id="8639831693148653623">Овој прозорец</translation>
 <translation id="8639963783467694461">Поставки за автоматско пополнување</translation>
 <translation id="8640575194957831802">Последно отворен</translation>
 <translation id="8644655801811752511">Безбедносниов клуч не може да се ресетира. Обидете се да го ресетирате клучот веднаш по вметнувањето.</translation>
@@ -7029,6 +7060,7 @@
 <translation id="8654151524613148204">Датотеката е премногу голема за вашиот компјутер да се справи со неа. Се извинуваме.</translation>
 <translation id="8657393004602556571">Дали сакате да ги откажете повратните информации?</translation>
 <translation id="865857184419171576">Преводи на титлови на</translation>
+<translation id="8658910394911948412">Картички на други уреди</translation>
 <translation id="865936634714975126">Додајте параметар на барање во URL-адресата за да ги изберете типовите вчитувања на страницата. Пример: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">Ажурирањето е закажано</translation>
 <translation id="8660288500924118793">Го гледате вашиот календар за да ви помогне полесно да стигнете до вашиот следен настан во Outlook Calendar.
@@ -7044,6 +7076,7 @@
 <translation id="8665110742939124773">Внесовте неточен код за пристап. Обидете се повторно.</translation>
 <translation id="8666321716757704924">Повторно се одобрени дозволите за <ph name="WEBSITE" /></translation>
 <translation id="8667261224612332309">Имате лозинки што може да се подобрат</translation>
+<translation id="8667433043788154806">Исто и во <ph name="START_TIME" /></translation>
 <translation id="8667543835349994431">Отвори &amp;со…</translation>
 <translation id="8670537393737592796">За да се вратите брзо тука, инсталирајте ја <ph name="APP_NAME" /> со кликнување на копчето за инсталирање</translation>
 <translation id="8673026256276578048">Барај на интернет…</translation>
@@ -7162,6 +7195,7 @@
 <translation id="8781834595282316166">Нова картичка во групата</translation>
 <translation id="878190123554258638"><ph name="SHORTCUT_TITLE" />, користете ги копчињата со стрелка налево и стрелка надесно за да ја преместите кратенката. Притиснете Enter или Escape за да завршите.</translation>
 <translation id="8783171585655659524">Опфати слика на екран</translation>
+<translation id="8787333017219138436">Затворено пред малку</translation>
 <translation id="8791157330927639737">Дознајте повеќе за ажурирање</translation>
 <translation id="8791534160414513928">Испраќај барање „Do Not Track“ со сообраќајот на прелистување</translation>
 <translation id="879230900046110068"><ph name="WINDOW_TITLE" /> (Изолиран режим)</translation>
@@ -7221,6 +7255,7 @@
 <translation id="8855242995793521265">Не го забавува значително прелистувачот или уредот.</translation>
 <translation id="8858010757866773958">{NUM_SUB_APP_INSTALLS,plural, =1{Да се инсталира апликацијата?}one{Да се инсталираат апликациите?}other{Да се инсталираат апликациите?}}</translation>
 <translation id="8858449624332155432">Правилата се конфигурирани со спротивставени вредности од повеќе извори.</translation>
+<translation id="8859293592923559423">Кликнете картичка со десно копче и изберете „Додајте картичка во нова група“. Вашите групи ќе останат тука, дури и откако ќе ги затворите.</translation>
 <translation id="8859662783913000679">Сметка на родител</translation>
 <translation id="8860973272057162405">{COUNT,plural, =1{{COUNT} сметка}one{{COUNT} сметка}other{{COUNT} сметки}}</translation>
 <translation id="8862171793076850931">Дозволата за емитување е одбиена. За да дознаете повеќе, отворете статија во „Центарот за помош“ во нова картичка.</translation>
@@ -7512,6 +7547,7 @@
 <translation id="9180847522826713506">За да ја прегледате вашата лозинка или да додадете белешка за неа, кликнете на иконата со клуч</translation>
 <translation id="9185698642371842814">Прашајте во „AI-режим“</translation>
 <translation id="9188384082572831687">Нема отворени картички на <ph name="DEVICE_NAME" /></translation>
+<translation id="9192978590238483919">Картичката не може да се дуплира.</translation>
 <translation id="919840898042157087">Статично движење</translation>
 <translation id="9199503643457729322">Кликнете за да заминете од „Водичот за приватност“.</translation>
 <translation id="9199695835892108985">Дали да се ресетираат сите дозволи за сериските порти?</translation>

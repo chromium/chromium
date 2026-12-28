@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">İmtina sorğusu</translation>
 <translation id="1196534270480620381">Səhifənin qısa xülasəsini yarat</translation>
 <translation id="1199631150313925648">Manual daxil edin</translation>
+<translation id="1199677389457917587">Gemini, tapşırıq tamamlandı</translation>
 <translation id="1199963004393929848">Yaşıl tema</translation>
 <translation id="1201402288615127009">Növbəti</translation>
 <translation id="1204075260022434100">{count,plural, =1{Əlfəcin hesabda ({email}) "{title}" bölməsində yadda saxlandı}other{{count} əlfəcin hesabda ({email}) "{title}" bölməsində yadda saxlandı}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Veb səhifə yükləndi</translation>
 <translation id="2236949375853147973">Fəaliyyətim</translation>
 <translation id="2240256190924001613">Konfiqurasiya profili əlçatandır</translation>
+<translation id="2241594480823786541">Gemini əməliyyatı</translation>
 <translation id="2245007488813216650">Tərcümə edilir…</translation>
 <translation id="2246445006133863463">Bu, səsinizdən istifadə edərək Gemini ilə söhbət etməyə imkan verir</translation>
 <translation id="2249119578464404734">Ekranın yuxarısında Axtarış ikonuna toxunun</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329"><ph name="DEVICE_NAME" /> cihazından</translation>
 <translation id="2330607597130465898">Qoruma yoxdur</translation>
 <translation id="233375395665273385">Silin və çıxın</translation>
+<translation id="2348296388275815554">Səhifə yüklənir</translation>
 <translation id="2350463587705616331">Sepiya fon rəngi</translation>
 <translation id="2351097562818989364">Tərcümə ayarlarınız sıfırlanmışdır.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{{DOMAIN_ONE} parolunu Google Hesabında ({EMAIL}) yadda saxlaya bilərsiniz.}=2{{DOMAIN_ONE} və {DOMAIN_TWO} parolunu Google Hesabında ({EMAIL}) yadda saxlaya bilərsiniz.}=3{{DOMAIN_ONE}, {DOMAIN_TWO} və digər {OTHER_DOMAINS_COUNT} domen parolunu Google Hesabında ({EMAIL}) yadda saxlaya bilərsiniz.}other{{DOMAIN_ONE}, {DOMAIN_TWO} və digər {OTHER_DOMAINS_COUNT} domen parolunu Google Hesabında ({EMAIL}) yadda saxlaya bilərsiniz.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">keşlənmiş fayllar</translation>
 <translation id="3725081662140949903">Digərlərinin paroldan istifadə etməməsi üçün <ph name="APP" /> tətbiqini açın</translation>
 <translation id="372676576864368480"><ph name="LAST_DIGITS" /> ilə bitən kart nömrəsini avtomatik doldurun</translation>
+<translation id="3735740477244556633">Çeşidləyin</translation>
 <translation id="3738428049780661523">Yaradılıb: <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Fotolent</translation>
 <translation id="3743545564993953213">Bu sayt "Qısayollar" tətbiqini açmağa çalışır.</translation>
@@ -1748,6 +1752,7 @@ Handoff Ayarların Ümumi bölməsindən də aktiv edilə bilər və cihazların
 <translation id="6418346271604475326">PDF hazırlanır</translation>
 <translation id="6420292512900923139">Datanı import edərkən xəta baş verdi</translation>
 <translation id="6421038304268477484">Tərcümə olunmuş mətn</translation>
+<translation id="6423067242406265958">Gemini, tapşırıq icra olunur</translation>
 <translation id="6429213933892582367">Parol Seçimlərini açın</translation>
 <translation id="6435236283694032571">Oxu Siyahısına əlavə edin</translation>
 <translation id="6435307030888827407">Hesaba giriş etməyin</translation>
@@ -2569,6 +2574,7 @@ Kompüterinizdə davam etmək üçün <ph name="OTHER_EMAIL" /> hesabına keçin
 <translation id="8888595487174963247">Xatırladıcını silin</translation>
 <translation id="8890516388109605451">Mənbələr</translation>
 <translation id="8893208530912252670">Videolar</translation>
+<translation id="8895196096783790958">Gemini, daxiletmə lazımdır</translation>
 <translation id="890009681345348416">40+ parol avtomatik dolduruldu</translation>
 <translation id="8900845556227858314">Brauzer tətbiqi</translation>
 <translation id="8903042868629070803">18 yaşınız tamam olubsa, Google tarixçənizdən <ph name="BEGIN_LINK" />generativ Sİ modellərini öyrətmək<ph name="END_LINK" /> üçün də istifadə edir. Gələcək çatlar üçün bunu istənilən vaxt <ph name="BEGIN_LINK" />deaktiv edə bilərsiniz<ph name="END_LINK" />.</translation>

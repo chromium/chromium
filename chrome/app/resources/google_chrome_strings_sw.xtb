@@ -382,6 +382,7 @@ Jaribu kuruhusu uboreshaji ikiwa ukurasa huu haufanyi kazi inavyotarajiwa.</tran
 <translation id="4720851490453439956">Huduma ya Ndani ya Kisasishaji cha Google</translation>
 <translation id="4724676981607797757">Imeshindwa kusakinisha kwa sababu ya hitilafu ya itifaki isiyotumika.</translation>
 <translation id="4728575227883772061">Usanidi umeshindwa kwa sababu ya hitilafu isiyojulikana. Ikiwa Google Chrome haitumiki kwa sasa, tafadhali ifunge na ujaribu tena.</translation>
+<translation id="473367911429858317">Fungua kipengele cha Utafutaji ukitumia Chrome (Beta)</translation>
 <translation id="4737281654364167024">Ili uendelee, ingia kwenye Chrome ukitumia <ph name="EMAIL" />. Kufanya hivyo huhakikisha kuwa unafuata sera za shirika lako.</translation>
 <translation id="4741235124132242877">Imebandikwa! Tumia Lenzi ya Google tena kwenye upau wa vidhibiti</translation>
 <translation id="475321580758063259">Sasisha Chrome ili iendelee kutumia data ya Chrome katika Akaunti yako ya Google, <ph name="ACCOUNT_EMAIL" /></translation>
@@ -559,6 +560,7 @@ Google Chrome haiwezi kufufua mipangilio yako.</translation>
 <translation id="6357670763064300993">Gemini Enterprise kwenye Chrome</translation>
 <translation id="6360449101159168105">Kichupo hiki kilipokuwa hakitumiki, nafasi ya hifadhi ilirejeshwa ili Chrome iwe na kasi ya utendaji. Unaweza kuchagua tovuti hii iendelee kutumika kila wakati.</translation>
 <translation id="6362984640667950211">Tayari umeingia katika akaunti ya <ph name="EXISTING_USER" />. Ili utenganishe shughuli zako za kuvinjari, ingia katika akaunti kwenye Chrome katika wasifu wako binafsi ukitumia <ph name="USER_EMAIL_ADDRESS" />. Pia utapata orodha yako ya kusoma na zaidi kwenye vifaa vyako vyote.</translation>
+<translation id="6366302786628407111">Fungua kipengele cha Utafutaji ukitumia Chrome (Canary)</translation>
 <translation id="6401458660421980302">Ili utume kichupo hiki kwenda kwenye kifaa kingine, ingia katika Chrome kwenye kifaa hicho</translation>
 <translation id="6412673304250309937">Hukagua URL zilizo na orodha ya tovuti zisizo salama zinazohifadhiwa kwenye Chrome. Iwapo tovuti inajaribu kuiba nenosiri lako au unapopakua faili hatari, Chrome inaweza pia kutuma URL, ikiwa ni pamoja na sehemu za maudhui ya ukurasa, kwenye kipengele cha Kuvinjari Salama.</translation>
 <translation id="6417690341895039567">{COUNT,plural, =1{Shirika lako hufunga Chrome kiotomatiki isipotumika kwa dakika 1. Data ya kuvinjari hufutwa. Data hii inaweza kujumuisha historia, maelezo yaliyojazwa kiotomatiki na vipakuliwa.}other{Shirika lako hufunga Chrome kiotomatiki isipotumika kwa dakika #. Data ya kuvinjari hufutwa. Data hii inaweza kujumuisha historia, maelezo yaliyojazwa kiotomatiki na vipakuliwa.}}</translation>
@@ -639,6 +641,7 @@ Google Chrome haiwezi kufufua mipangilio yako.</translation>
 <translation id="7033785662379319359">Toleo jipya, lililobanwa zaidi la AI kwenye kifaa liko tayari kutumika katika majukumu kama vile kuandaa mihtasari, kuhakiki na mengineyo</translation>
 <translation id="7047386856539490735">Je, matokeo haya yanakufaa?</translation>
 <translation id="7051685429025310665">Hujazitembelea hivi majuzi. Chrome imeondoa <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> na <ph name="PERMISSION_3" />.</translation>
+<translation id="7059905507071208031">Fungua kipengele cha utafutaji ukitumia Chrome (Dev)</translation>
 <translation id="7059914902409643750">Weka Mipangilio ya Chrome Upendavyo</translation>
 <translation id="7060643578009939353">Tafuta video hii ukitumia Lenzi ya Google</translation>
 <translation id="7071827361006050863">Chrome itafuta data ya kuvinjari hivi karibuni</translation>
@@ -691,6 +694,7 @@ Google Chrome haiwezi kufufua mipangilio yako.</translation>
 <translation id="7596160425942761210">Unaweza kutumia Chrome wakati wowote unapobofya viungo kwenye ujumbe, hati na programu nyingine</translation>
 <translation id="7627609214560473136">Ili kulinda data yako, ruhusu Chrome iondoe ruhusa kwenye tovuti ambazo hujatembelea hivi karibuni.</translation>
 <translation id="7641148173327520642">Msimamizi wa mfumo unaotumia ameweka mipangilio ya Google Chrome ifungue <ph name="ALTERNATIVE_BROWSER_NAME" /> ili kufikia <ph name="TARGET_URL_HOSTNAME" />.</translation>
+<translation id="7641653663372172285">Fungua kipengele cha Utafutaji ukitumia Chrome (Dev)</translation>
 <translation id="7649070708921625228">Usaidizi</translation>
 <translation id="7651907282515937834">Nembo ya Chrome Enterprise</translation>
 <translation id="76531479118467370">Chrome imezuia upakuaji huu kwa sababu umezima kipengele cha Kuvinjari Salama na faili haiwezi kuthibitishwa</translation>
@@ -758,6 +762,7 @@ Google Chrome haiwezi kufufua mipangilio yako.</translation>
 <translation id="8177472873527554730">Imeshindwa kupata maudhui kwenye ukurasa</translation>
 <translation id="818985547157682832">Kitufe cha "Modi ya AI ya huduma ya Tafuta na Google" kwenye upau wa vidhibiti kina aikoni mpya. Kibofye ili uulize maswali unapovinjari ukitumia Modi ya AI ya huduma ya Tafuta na Google.</translation>
 <translation id="8196526165798579689">Tafuta ukitumia Chrome - toleo la Dev</translation>
+<translation id="8209232955360150691">Fungua kipengele cha utafutaji ukitumia Chrome (Canary)</translation>
 <translation id="8221491193165283816">Huwa unazuia arifa. Ili uruhusu tovuti hii ikuarifu, bofya hapa.</translation>
 <translation id="8227493674161801700">Tafuta ukitumia Chrome - toleo la Beta</translation>
 <translation id="8233224921566021881">Chrome inahitaji uwezo wa kufikia mtandao wako wa karibu ili kugundua na kutumia vifaa vilivyo karibu</translation>
@@ -819,6 +824,7 @@ Huwezi kuhifadhi alamisho mpya kwenye akaunti yako hadi ufute baadhi ya alamisho
 <translation id="8656634243791296665">Fungua Gemini kwenye Chrome - toleo la Dev</translation>
 <translation id="8669527147644353129">Msaidizi wa Google Chrome</translation>
 <translation id="8679801911857917785">Pia inadhibiti ukurasa unaoonyeshwa unapoanzisha Chrome.</translation>
+<translation id="8687492176758920082">Fungua kipengele cha utafutaji ukitumia Chrome (Beta)</translation>
 <translation id="8689408573494410517">Kitufe cha "Tafuta na Google kwenye kidirisha cha pembeni" katika upau wa vidhibiti kina aikoni mpya. Kibofye ili uulize maswali unapovinjari ukitumia huduma ya Tafuta na Google kwenye kidirisha cha pembeni.</translation>
 <translation id="8699232386626916686">Sasisha Chrome ili uendelee kuwa salama</translation>
 <translation id="8712637175834984815">Nimeelewa</translation>

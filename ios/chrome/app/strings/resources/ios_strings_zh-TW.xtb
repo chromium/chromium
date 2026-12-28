@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">「選擇停用」要求</translation>
 <translation id="1196534270480620381">提供這個頁面的簡短摘要</translation>
 <translation id="1199631150313925648">手動輸入</translation>
+<translation id="1199677389457917587">Gemini，已完成任務</translation>
 <translation id="1199963004393929848">綠色主題</translation>
 <translation id="1201402288615127009">繼續</translation>
 <translation id="1204075260022434100">{count,plural, =1{這個書籤已儲存到帳戶 ({email}) 中的「{title}」}other{{count} 個書籤已儲存到帳戶 ({email}) 中的「{title}」}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">已載入網頁</translation>
 <translation id="2236949375853147973">我的活動</translation>
 <translation id="2240256190924001613">有可用的組態設定檔</translation>
+<translation id="2241594480823786541">Gemini 動作</translation>
 <translation id="2245007488813216650">翻譯中…</translation>
 <translation id="2246445006133863463">授予權限後，你就能用語音與 Gemini 對話</translation>
 <translation id="2249119578464404734">輕觸畫面頂端的「搜尋」圖示</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">來自 <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">無防護</translation>
 <translation id="233375395665273385">刪除並登出</translation>
+<translation id="2348296388275815554">正在載入頁面</translation>
 <translation id="2350463587705616331">深褐色背景</translation>
 <translation id="2351097562818989364">您的翻譯設定已重設。</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{你可以將 {DOMAIN_ONE} 的密碼儲存到 Google 帳戶 ({EMAIL})。}=2{你可以將 {DOMAIN_ONE} 和 {DOMAIN_TWO} 的密碼儲存到 Google 帳戶 ({EMAIL})。}=3{你可以將 {DOMAIN_ONE} 和 {DOMAIN_TWO} 的密碼及另外 {OTHER_DOMAINS_COUNT} 組密碼儲存到 Google 帳戶 ({EMAIL})。}other{你可以將 {DOMAIN_ONE} 和 {DOMAIN_TWO} 的密碼及另外 {OTHER_DOMAINS_COUNT} 組密碼儲存到 Google 帳戶 ({EMAIL})。}}</translation>
@@ -710,7 +713,7 @@
 <translation id="3148052723910099040">一般分頁方格</translation>
 <translation id="3148237711805373460">立即前往</translation>
 <translation id="3157387275655328056">加入閱讀清單</translation>
-<translation id="315778507796115851">記錄</translation>
+<translation id="315778507796115851">歷史記錄</translation>
 <translation id="31652791196570636">關閉</translation>
 <translation id="3167868116600277716">「探索」動態消息</translation>
 <translation id="3169472444629675720">探索</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">快取檔案</translation>
 <translation id="3725081662140949903">如果不希望他人使用你的密碼，請開啟「<ph name="APP" />」應用程式變更密碼</translation>
 <translation id="372676576864368480">自動填入卡號 (末四碼為 <ph name="LAST_DIGITS" />)</translation>
+<translation id="3735740477244556633">排序依據</translation>
 <translation id="3738428049780661523">建立時間：<ph name="DATE" /></translation>
 <translation id="3742498336182910186">相機膠卷</translation>
 <translation id="3743545564993953213">這個網站正嘗試開啟「捷徑」應用程式。</translation>
@@ -1748,6 +1752,7 @@
 <translation id="6418346271604475326">正在準備 PDF</translation>
 <translation id="6420292512900923139">無法匯入資料</translation>
 <translation id="6421038304268477484">譯文</translation>
+<translation id="6423067242406265958">Gemini，正在執行任務</translation>
 <translation id="6429213933892582367">開啟「密碼選項」</translation>
 <translation id="6435236283694032571">加入閱讀清單</translation>
 <translation id="6435307030888827407">保持登出狀態</translation>
@@ -2569,6 +2574,7 @@
 <translation id="8888595487174963247">移除提醒</translation>
 <translation id="8890516388109605451">來源</translation>
 <translation id="8893208530912252670">影片</translation>
+<translation id="8895196096783790958">Gemini，需要輸入指示</translation>
 <translation id="890009681345348416">已自動填入超過 40 組密碼</translation>
 <translation id="8900845556227858314">瀏覽器 App</translation>
 <translation id="8903042868629070803">如果你年滿 18 歲，Google 也會使用你的記錄<ph name="BEGIN_LINK" />訓練生成式 AI 模型<ph name="END_LINK" />。你隨時可以針對日後的對話<ph name="BEGIN_LINK" />關閉這項設定<ph name="END_LINK" />。</translation>

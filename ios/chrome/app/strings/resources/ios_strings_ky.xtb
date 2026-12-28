@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Баш тартуу өтүнүчү</translation>
 <translation id="1196534270480620381">Бул беттин мазмунун кыскача айтып бер</translation>
 <translation id="1199631150313925648">Кол менен киргизүү</translation>
+<translation id="1199677389457917587">Gemini, тапшырма аткарылды</translation>
 <translation id="1199963004393929848">Жашыл тема</translation>
 <translation id="1201402288615127009">Кийинки</translation>
 <translation id="1204075260022434100">{count,plural, =1{Кыстарма {email} аккаунтуңуздагы "{title}" папкасына сакталды}other{{count} кыстарма {email} аккаунтуңуздагы "{title}" папкасына сакталды}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Веб баракча жүктөлдү</translation>
 <translation id="2236949375853147973">Менин аракеттерим</translation>
 <translation id="2240256190924001613">Профилдин конфигурациясы жеткиликтүү</translation>
+<translation id="2241594480823786541">Gemini аракети</translation>
 <translation id="2245007488813216650">Которулууда…</translation>
 <translation id="2246445006133863463">Бул аркылуу Gemini менен оозеки сүйлөшө аласыз</translation>
 <translation id="2249119578464404734">Экрандын жогору жагындагы Издөө сүрөтчөсүн таптаңыз</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329"><ph name="DEVICE_NAME" /> баштап</translation>
 <translation id="2330607597130465898">Коопсуздук корголгон жок</translation>
 <translation id="233375395665273385">Өчүрүү жана аккаунттан чыгуу</translation>
+<translation id="2348296388275815554">Барак жүктөлүүдө</translation>
 <translation id="2350463587705616331">Сепия фон түсү</translation>
 <translation id="2351097562818989364">Которуу параметрлериңиз баштапкы абалга келтирилди.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{{DOMAIN_ONE} үчүн сырсөзүңүздү Google аккаунтуңузга ({EMAIL}) сактай аласыз.}=2{{DOMAIN_ONE} жана {DOMAIN_TWO} үчүн сырсөздөрүңүздү Google аккаунтуңузга ({EMAIL}) сактай аласыз.}=3{{DOMAIN_ONE}, {DOMAIN_TWO} жана дагы {OTHER_DOMAINS_COUNT} домен үчүн сырсөздөрүңүздү Google аккаунтуңузга ({EMAIL}) сактай аласыз.}other{{DOMAIN_ONE}, {DOMAIN_TWO} жана дагы {OTHER_DOMAINS_COUNT} домен үчүн сырсөздөрүңүздү Google аккаунтуңузга ({EMAIL}) сактай аласыз.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">кэштелген файлдар</translation>
 <translation id="3725081662140949903">Башкаларга сырсөзүңүздү колдонууга тыюу салуу үчүн <ph name="APP" /> колдонмосун ачып, сырсөзүңүздү өзгөртүңүз</translation>
 <translation id="372676576864368480"><ph name="LAST_DIGITS" /> менен аяктаган картаны автотолтуруу</translation>
+<translation id="3735740477244556633">Төмөнкү боюнча иргөө</translation>
 <translation id="3738428049780661523"><ph name="DATE" /> түзүлгөн</translation>
 <translation id="3742498336182910186">Галерея</translation>
 <translation id="3743545564993953213">Бул сайт "Ыкчам баскычтар" колдонмосун ачууга аракет кылып жатат.</translation>
@@ -1748,6 +1752,7 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="6418346271604475326">PDF даярдалууда</translation>
 <translation id="6420292512900923139">Маалыматты өткөрүп алууда ката кетти</translation>
 <translation id="6421038304268477484">Которулган текст</translation>
+<translation id="6423067242406265958">Gemini, тапшырма аткарылууда</translation>
 <translation id="6429213933892582367">Сырсөздүн параметрлерин ачыңыз</translation>
 <translation id="6435236283694032571">Окуу тизмесине кошуу</translation>
 <translation id="6435307030888827407">Аккаунтума кирбейм</translation>
@@ -2569,6 +2574,7 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="8888595487174963247">Эстеткичти өчүрүү</translation>
 <translation id="8890516388109605451">Булактар</translation>
 <translation id="8893208530912252670">Видеолор</translation>
+<translation id="8895196096783790958">Gemini, маалымат киргизүү керек</translation>
 <translation id="890009681345348416">40 ашуун сырсөз автотолтурулду</translation>
 <translation id="8900845556227858314">Серепчи колдонмосу</translation>
 <translation id="8903042868629070803">Эгер 18 жаштан улуу болсоңуз, Google таржымалыңызды <ph name="BEGIN_LINK" />генеративдик ЖИ үлгүлөрүн үйрөтүү<ph name="END_LINK" /> үчүн да колдонот. Келечектеги сүйлөшүүлөр үчүн муну каалаган убакта <ph name="BEGIN_LINK" />өчүрө аласыз<ph name="END_LINK" />.</translation>

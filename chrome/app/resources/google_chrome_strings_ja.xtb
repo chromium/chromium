@@ -106,6 +106,7 @@
 <translation id="1975069140856174874">次回 <ph name="DEVICE_TYPE" /> で Chrome を開いたときに、Google の最高の安全機能を使用するよう促すメッセージが表示されます。</translation>
 <translation id="1975400514743766362"><ph name="DEVICE_TYPE" /> の Chrome アプリで、Google の安全機能を外出先でも利用できます</translation>
 <translation id="1979600810166324878">iOS 版 Chrome のセーフ ブラウジング保護強化機能により、外出先で安全に使用できます</translation>
+<translation id="1991042352722939351">スマートフォンのカメラで QR コードをスキャンして Chrome にログインすると、保存したお支払い方法を他のデバイスでも使用できるようになります。</translation>
 <translation id="2001586581944147178">あなたのインターネット トラフィックにアクセスできるユーザーに、あなたがアクセスしたサイトを知られないようにします。Chrome では、安全な接続を使用して、DNS（ドメイン ネーム システム）でサイトの IP アドレスを検索します。</translation>
 <translation id="2018879682492276940">インストールできませんでした。もう一度お試しください。</translation>
 <translation id="2024959665595762054">Google アカウントで Chrome のデータを使用、保存するには、本人確認を行ってください</translation>
@@ -594,6 +595,7 @@
 <translation id="6718739135284199302">Chrome を高速化する</translation>
 <translation id="6734827584173583205">最近アクセスしていないため、Chrome で <ph name="PERMISSION_1" />、<ph name="PERMISSION_2" />、他 <ph name="COUNT" /> 件の権限を削除しました。</translation>
 <translation id="6737759643107005803"><ph name="DOMAIN" /> で管理されていない Gemini に切り替える</translation>
+<translation id="6741601331774111122">スマートフォンのカメラで QR コードをスキャンして Chrome にログインすると、保存した住所を他のデバイスでも使用できるようになります。</translation>
 <translation id="674891594898436429">このタブのアクティビティ検索を閉じる</translation>
 <translation id="6750954913813541382">スペルミスを修正するために、ブラウザに入力したテキストが Chrome から Google に送信されます</translation>
 <translation id="6760235774835597023">Chrome の V8 エンジンでサイトを高速化する（攻撃に対する Chrome の耐性は若干低下します）。この設定はオンになっています。</translation>

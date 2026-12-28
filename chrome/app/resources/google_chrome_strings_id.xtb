@@ -106,6 +106,7 @@
 <translation id="1975069140856174874">Saat berikutnya Anda membuka Chrome di <ph name="DEVICE_TYPE" />, Anda akan melihat perintah untuk mendapatkan fitur keamanan terbaik Google.</translation>
 <translation id="1975400514743766362">Dapatkan keamanan Google kapan saja di mana saja dengan aplikasi Chrome di <ph name="DEVICE_TYPE" /> Anda</translation>
 <translation id="1979600810166324878">Tetap aman kapan saja di mana saja dengan Safe Browsing yang Disempurnakan di Chrome untuk iOS</translation>
+<translation id="1991042352722939351">Untuk menggunakan metode pembayaran tersimpan Anda di berbagai perangkat, pindai kode QR dengan kamera ponsel untuk login ke Chrome.</translation>
 <translation id="2001586581944147178">Persulit orang yang memiliki akses ke traffic internet Anda untuk melihat situs yang Anda kunjungi. Chrome menggunakan koneksi aman untuk mencari alamat IP situs di Domain Name System (DNS).</translation>
 <translation id="2018879682492276940">Gagal menginstal. Coba lagi.</translation>
 <translation id="2024959665595762054">Untuk menggunakan dan menyimpan data Chrome di Akun Google Anda, verifikasi diri Anda</translation>
@@ -597,6 +598,7 @@ Jika halaman ini tidak berfungsi sebagaimana mestinya, coba izinkan pengoptimala
 <translation id="6718739135284199302">Buat Chrome lebih cepat</translation>
 <translation id="6734827584173583205">Anda tidak membuka situs ini baru-baru ini. Chrome menghapus izin <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" />, dan <ph name="COUNT" /> lainnya.</translation>
 <translation id="6737759643107005803">Beralih kembali ke Gemini yang tidak dikelola oleh <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Untuk menggunakan alamat tersimpan Anda di berbagai perangkat, pindai kode QR dengan kamera ponsel untuk login ke Chrome.</translation>
 <translation id="674891594898436429">Tutup penelusuran aktif di tab ini</translation>
 <translation id="6750954913813541382">Untuk memperbaiki kesalahan ejaan, Chrome mengirim teks yang Anda ketikkan di browser ke Google</translation>
 <translation id="6760235774835597023">Mempercepat situs dengan mesin V8 Chrome, tetapi membuat Chrome sedikit lebih rentan terhadap serangan. Setelan ini aktif.</translation>

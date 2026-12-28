@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Αίτημα εξαίρεσης</translation>
 <translation id="1196534270480620381">Θέλω μια σύντομη σύνοψη αυτής της σελίδας</translation>
 <translation id="1199631150313925648">Μη αυτόματη εισαγωγή</translation>
+<translation id="1199677389457917587">Gemini, η εργασία ολοκληρώθηκε</translation>
 <translation id="1199963004393929848">Πράσινο θέμα</translation>
 <translation id="1201402288615127009">Επόμενο</translation>
 <translation id="1204075260022434100">{count,plural, =1{Ο σελιδοδείκτης αποθηκεύτηκε στον φάκελο {title} στον λογαριασμό {email}}other{{count} σελιδοδείκτες αποθηκεύτηκαν στον φάκελο {title} στον λογαριασμό {email}}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Η ιστοσελίδα φορτώθηκε</translation>
 <translation id="2236949375853147973">Η δραστηριότητά μου</translation>
 <translation id="2240256190924001613">Διαθέσιμο προφίλ διαμόρφωσης</translation>
+<translation id="2241594480823786541">Ενέργεια Gemini</translation>
 <translation id="2245007488813216650">Μετάφραση…</translation>
 <translation id="2246445006133863463">Αυτό σας επιτρέπει να συνομιλείτε με το Gemini χρησιμοποιώντας τη φωνή σας</translation>
 <translation id="2249119578464404734">Στο επάνω μέρος της οθόνης, πατήστε το εικονίδιο αναζήτησης</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">Από <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Χωρίς προστασία</translation>
 <translation id="233375395665273385">Διαγραφή και αποσύνδεση</translation>
+<translation id="2348296388275815554">Γίνεται φόρτωση της σελίδας</translation>
 <translation id="2350463587705616331">Σέπια χρώμα φόντου</translation>
 <translation id="2351097562818989364">Έγινε επαναφορά ρυθμίσεων μετάφρασης.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Μπορείτε να αποθηκεύσετε τον κωδικό πρόσβασης για τον τομέα {DOMAIN_ONE} στον Λογαριασμό σας Google, {EMAIL}.}=2{Μπορείτε να αποθηκεύσετε τους κωδικούς πρόσβασης για τους τομείς {DOMAIN_ONE} και {DOMAIN_TWO} στον Λογαριασμό σας Google, {EMAIL}.}=3{Μπορείτε να αποθηκεύσετε τους κωδικούς πρόσβασης για τους τομείς {DOMAIN_ONE}, {DOMAIN_TWO} και {OTHER_DOMAINS_COUNT} ακόμη τομέα στον Λογαριασμό σας Google, {EMAIL}.}other{Μπορείτε να αποθηκεύσετε τους κωδικούς πρόσβασης για τους τομείς {DOMAIN_ONE}, {DOMAIN_TWO} και {OTHER_DOMAINS_COUNT} ακόμη τομείς στον Λογαριασμό σας Google, {EMAIL}.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">αρχεία αποθηκευμένα στην κρυφή μνήμη</translation>
 <translation id="3725081662140949903">Για να αποτρέψετε τη χρήση του κωδικού πρόσβασής σας από άλλους, ανοίξτε την εφαρμογή <ph name="APP" /> για να αλλάξετε τον κωδικό πρόσβασής σας</translation>
 <translation id="372676576864368480">Αυτόματη συμπλήρωση του αριθμού κάρτας που λήγει σε <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Ταξινόμηση κατά</translation>
 <translation id="3738428049780661523">Δημιουργήθηκε στις <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Φωτογραφίες κάμερας</translation>
 <translation id="3743545564993953213">Αυτός ο ιστότοπος προσπαθεί να ανοίξει την εφαρμογή Συντομεύσεις.</translation>
@@ -1748,6 +1752,7 @@
 <translation id="6418346271604475326">Προετοιμασία PDF</translation>
 <translation id="6420292512900923139">Πρόβλημα με την εισαγωγή των δεδομένων σας</translation>
 <translation id="6421038304268477484">Μεταφρασμένο κείμενο</translation>
+<translation id="6423067242406265958">Gemini, η εργασία εκτελείται</translation>
 <translation id="6429213933892582367">Ανοίξτε τις Επιλογές κωδικών πρόσβασης</translation>
 <translation id="6435236283694032571">Προσθήκη στη λίστα ανάγνωσης</translation>
 <translation id="6435307030888827407">Παραμείνετε αποσυνδεδεμένοι</translation>
@@ -1790,6 +1795,7 @@
 <translation id="6527303717912515753">Κοινοποίηση</translation>
 <translation id="6529706885792457023">Οργανώσατε 15+ καρτέλες</translation>
 <translation id="6532106788206463496">Αποθήκευση αλλαγών</translation>
+<translation id="653537759570214460">Όνομα (Α - Ω)</translation>
 <translation id="6536759809440150308">Άνοιγμα ομάδας <ph name="GROUP_TITLE" />, ομάδα <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Το Chrome θα προτείνει να τις αποθηκεύσει στο Πορτοφόλι Google την επόμενη φορά που θα τις χρησιμοποιήσετε</translation>
@@ -2570,6 +2576,7 @@
 <translation id="8888595487174963247">Κατάργηση υπενθύμισης</translation>
 <translation id="8890516388109605451">Πηγές</translation>
 <translation id="8893208530912252670">Βίντεο</translation>
+<translation id="8895196096783790958">Gemini, απαιτούνται δεδομένα εισόδου</translation>
 <translation id="890009681345348416">Έγινε αυτόματη συμπλήρωση 40+ κωδικών πρόσβασης</translation>
 <translation id="8900845556227858314">Εφαρμογή προγράμματος περιήγησης</translation>
 <translation id="8903042868629070803">Εάν είστε 18 ετών και άνω, η Google χρησιμοποιεί επίσης το ιστορικό σας για την <ph name="BEGIN_LINK" />εκπαίδευση μοντέλων παραγωγικού AI<ph name="END_LINK" />. Μπορείτε να <ph name="BEGIN_LINK" />απενεργοποιήσετε αυτή τη ρύθμιση<ph name="END_LINK" /> για μελλοντικές συνομιλίες ανά πάσα στιγμή.</translation>
@@ -2671,6 +2678,7 @@
 <translation id="9218430445555521422">Ορισμός ως προεπιλογή</translation>
 <translation id="9219103736887031265">Εικόνες</translation>
 <translation id="9219154867334666734">Αναζήτηση στις καρτέλες…</translation>
+<translation id="9220705856574453961">Όνομα (Ω - Α)</translation>
 <translation id="9223358826628549784">Η αναφορά σφάλματος εστάλη.</translation>
 <translation id="926455622548529175">Εναλλαγή και διαγραφή</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

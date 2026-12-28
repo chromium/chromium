@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Demande de désactivation</translation>
 <translation id="1196534270480620381">Résume brièvement cette page</translation>
 <translation id="1199631150313925648">Saisir manuellement</translation>
+<translation id="1199677389457917587">Gemini, tâche terminée</translation>
 <translation id="1199963004393929848">Thème vert</translation>
 <translation id="1201402288615127009">Suivant</translation>
 <translation id="1204075260022434100">{count,plural, =1{Favori enregistré dans "{title}" sur votre compte {email}}one{{count} favori enregistré dans "{title}" sur votre compte {email}}other{{count} favoris enregistrés dans "{title}" sur votre compte {email}}}</translation>
@@ -514,7 +515,7 @@
 <translation id="2512709994717613803">Niveau <ph name="LEVEL_NUMBER" /></translation>
 <translation id="2513103768503127042">Vos groupes d'onglets s'afficheront ici</translation>
 <translation id="251837347827266434">Vous allez être déconnecté. Les onglets seront fermés et les données de navigation seront supprimées.</translation>
-<translation id="2520787026086861736">Pour désactiver cette option, accédez à <ph name="BEGIN_LINK" />Remplissage automatique et mots de passe<ph name="END_LINK" /></translation>
+<translation id="2520787026086861736">Pour désactiver cette option, accédez à <ph name="BEGIN_LINK" />Saisie automatique et mots de passe<ph name="END_LINK" /></translation>
 <translation id="2523295204312809179">Lorsque vous fermez un groupe d'onglets, il est automatiquement enregistré ici</translation>
 <translation id="2524699375503213836">Transférer vos données depuis Safari</translation>
 <translation id="2526166285241366046">Enregistrer un mot de passe</translation>
@@ -878,6 +879,7 @@
 <translation id="372115889256123713">fichiers en cache</translation>
 <translation id="3725081662140949903">Pour empêcher d'autres personnes d'utiliser votre mot de passe, modifiez-le dans l'appli <ph name="APP" /></translation>
 <translation id="372676576864368480">Saisir automatiquement le numéro de carte se terminant par <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Trier par</translation>
 <translation id="3738428049780661523">Créé le <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Pellicule</translation>
 <translation id="3743545564993953213">Ce site essaie d'ouvrir l'application "Raccourcis".</translation>
@@ -1691,7 +1693,7 @@ Handoff doit également être activé dans la section "Général" des paramètre
 <translation id="6268773951964630964">Rechercher l'image copiée</translation>
 <translation id="6270944267518310103">En attente…</translation>
 <translation id="6271462272606946663">Masquer "Demander le site mobile"</translation>
-<translation id="6271824294945464304">Partage des mots de passe…</translation>
+<translation id="6271824294945464304">Partage du mot de passe</translation>
 <translation id="628251768213143684">Vous pouvez gérer ce qui est enregistré dans votre compte Google à tout moment</translation>
 <translation id="6284652193729350524">Proposer de traduire la langue suivante : <ph name="LANGUAGE" /></translation>
 <translation id="6293101329759844770">Pour activer la navigation sécurisée, ouvrez <ph name="BEGIN_LINK" />Services Google<ph name="END_LINK" /> et appuyez sur "Navigation sécurisée".</translation>
@@ -1750,6 +1752,7 @@ Handoff doit également être activé dans la section "Général" des paramètre
 <translation id="6418346271604475326">PDF en prépa.</translation>
 <translation id="6420292512900923139">Problème lors de l'importation de vos données</translation>
 <translation id="6421038304268477484">Texte traduit</translation>
+<translation id="6423067242406265958">Gemini, tâche en cours d'exécution</translation>
 <translation id="6429213933892582367">Ouvrez "Options de mots de passe"</translation>
 <translation id="6435236283694032571">Ajouter à la liste de lecture</translation>
 <translation id="6435307030888827407">Rester déconnecté</translation>
@@ -1791,13 +1794,14 @@ Handoff doit également être activé dans la section "Général" des paramètre
 <translation id="6527303717912515753">Partager</translation>
 <translation id="6529706885792457023">Vous avez organisé plus de 15 onglets</translation>
 <translation id="6532106788206463496">Enregistrer les modifications</translation>
+<translation id="653537759570214460">Nom (A - Z)</translation>
 <translation id="6536759809440150308">Ouvrir <ph name="GROUP_TITLE" />, groupe de <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome vous proposera de l'enregistrer dans Google Wallet la prochaine fois que vous l'utiliserez</translation>
 <translation id="6543899060872618437">Payez plus rapidement grâce à la saisie automatique sur tous vos appareils</translation>
 <translation id="6545387723662397265">Ouvrez automatiquement les liens ici.</translation>
 <translation id="6550675742724504774">Options</translation>
-<translation id="6550891580932862748">Ce mode ne vous protège pas contre les téléchargements, les extensions et les sites Web dangereux. Vos paramètres de navigation sécurisée dans les autres produits Google ne seront pas affectés.</translation>
+<translation id="6550891580932862748">Ce mode ne vous protège pas contre les extensions, sites Web et téléchargements dangereux. Vos paramètres de navigation sécurisée dans les autres produits Google ne seront pas affectés.</translation>
 <translation id="6556501700899673703">Lexend</translation>
 <translation id="6556866813142980365">Rétablir</translation>
 <translation id="6559301491397835130">{count,plural, =1{Favori enregistré dans "{title}". Il n'est enregistré que sur cet appareil.}one{Favori enregistré dans "{title}". Il n'est enregistré que sur cet appareil.}other{Favoris enregistrés dans "{title}". Ils ne sont enregistrés que sur cet appareil.}}</translation>
@@ -2571,6 +2575,7 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="8888595487174963247">Supprimer le rappel</translation>
 <translation id="8890516388109605451">Sources</translation>
 <translation id="8893208530912252670">Vidéos</translation>
+<translation id="8895196096783790958">Gemini, action requise</translation>
 <translation id="890009681345348416">Plus de 40 mots de passe saisis automatiquement</translation>
 <translation id="8900845556227858314">App du navigateur</translation>
 <translation id="8903042868629070803">Si vous avez 18 ans ou plus, Google utilise également votre historique pour <ph name="BEGIN_LINK" />entraîner des modèles d'IA générative<ph name="END_LINK" />. Vous pouvez <ph name="BEGIN_LINK" />désactiver cette option<ph name="END_LINK" /> pour les futures discussions à tout moment.</translation>
@@ -2619,7 +2624,7 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="9042363670218758847">Optez pour une mise en page pensée pour des recherches rapides</translation>
 <translation id="9042893549633094279">Confidentialité et sécurité</translation>
 <translation id="9055291197094969722">Créez des groupes d'onglets pour organiser vos onglets ouverts et rester productif</translation>
-<translation id="9055580485132823283">Vous êtes sur le point de supprimer {password_count} mots de passe, {passkey_count} clés d'accès et la liste des sites et applis pour lesquels vous avez choisi de ne jamais enregistrer d'informations de connexion. Les comptes que vous avez créés pour des sites et des applis ne seront pas supprimés.</translation>
+<translation id="9055580485132823283">Vous êtes sur le point de supprimer {password_count} mot(s) de passe, {passkey_count} clé(s) d'accès et la liste des sites et applis pour lesquels vous avez choisi de ne jamais enregistrer d'informations de connexion. Les comptes que vous avez créés pour des sites et des applis ne seront pas supprimés.</translation>
 <translation id="9057030985451135243">En savoir plus sur les groupes d'onglets partagés</translation>
 <translation id="9064106978262828592">Problème lors de l'exportation de vos données</translation>
 <translation id="9065203028668620118">Modifier</translation>
@@ -2672,6 +2677,7 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="9218430445555521422">Définir par défaut</translation>
 <translation id="9219103736887031265">Images</translation>
 <translation id="9219154867334666734">Rechercher dans les onglets…</translation>
+<translation id="9220705856574453961">Nom (Z - A)</translation>
 <translation id="9223358826628549784">Le rapport d'erreur a bien été envoyé.</translation>
 <translation id="926455622548529175">Changer et supprimer</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

@@ -834,6 +834,9 @@ Se não for definida, o comportamento será determinado pela política <ph name=
 <translation id="1523587744262636189">porta 10080 (pode ser desbloqueada até 01/04/2022)</translation>
 <translation id="1523774894176285446">Navegador alternativo que será iniciado com sites configurados.</translation>
 <translation id="152657506688053119">Lista de URLs alternativos para o provedor de pesquisa padrão</translation>
+<translation id="1531695173928612601">Esta política ativa ou desativa a configuração do modo de alta eficiência. Com essa configuração, as guias são descartadas após um determinado período em segundo plano para recuperar memória.
+
+Se essa política não for definida, o usuário final poderá gerenciar essa configuração em chrome://settings/performance no computador e no ChromeOS. No Android, não há uma configuração voltada ao usuário. Portanto, se essa política não for definida, o modo de alta eficiência será desativado.</translation>
 <translation id="1533353321560451784">Vids (compatível desde a versão 143)</translation>
 <translation id="1534007181698071943">Permitir que manipuladores de eventos de descarregamento sejam desativados por padrão durante a suspensão de uso</translation>
 <translation id="1534485784652519884">Se a política for definida, será possível configurar uma lista de padrões de URL que especifica sites que podem executar JavaScript.
@@ -1587,9 +1590,6 @@ Se esta política não for definida, o recurso "Clique para ligar" vai ficar ati
      </translation>
 <translation id="1919802376548418720">Usar a política KDC para delegar credenciais.</translation>
 <translation id="1920046221095339924">Permite sessão gerenciada no dispositivo</translation>
-<translation id="1920772397574801429">Definir a política especifica o tipo de conta fornecido pelo app de autenticação do Android compatível com a autenticação <ph name="HTTP_NEGOTIATE" /> (como Kerberos). Essas informações devem estar disponíveis junto ao fornecedor do app de autenticação. Para saber detalhes, consulte a página The Chromium Projects (https://goo.gl/hajyfN)
-
-      Deixar a política sem definição desativa a autenticação <ph name="HTTP_NEGOTIATE" /> no Android.</translation>
 <translation id="1923704782248889851">Ativar ditado</translation>
 <translation id="1924085079572112898">As configurações F11 estão desativadas</translation>
 <translation id="1924393228810864764">Não permitir que as origens de Apps Isolados da Web usem a API Controlled Frame</translation>
@@ -2364,6 +2364,15 @@ Se esta política for definida, o usuário não poderá modificar o valor.
 
 Se esta política não for definida, a tela de privacidade ficará desativada inicialmente, mas poderá ser controlada pelo usuário.</translation>
 <translation id="2413899611035194909">Mostrar opções de acessibilidade no menu da bandeja do sistema na tela de login</translation>
+<translation id="2414296226525933804">Esta política define se o conteúdo da web em segundo plano é forçado a ser executado com prioridade de primeiro plano.
+
+Por padrão, o navegador reduz a prioridade das guias em segundo plano para otimizar recursos. Ativar esta política mudará o comportamento padrão, e as guias em segundo plano serão processadas da mesma forma que a guia ativa.
+
+Forçar a priorização do conteúdo em segundo plano pode afetar a capacidade de resposta da guia ativa.
+
+Se esta política estiver ativada, todo o conteúdo da web será executado com prioridade de primeiro plano, mesmo que esteja em outra guia.
+
+Se esta política estiver desativada ou sem uma configuração definida, o navegador determinará a prioridade de forma prática (por exemplo, desconsiderando conteúdo que não esteja visível, reproduzindo áudio ou sendo usado em videochamadas).</translation>
 <translation id="2414712434655365347">Configurar a injeção de cabeçalho HTTP para padrões de URL específicos</translation>
 <translation id="2415715982424988916">Explorar (compatível desde a versão 91)</translation>
 <translation id="2420958105721932612">Especifica como um app é instalado. AVAILABLE: o app não será instalado automaticamente, mas o usuário poderá fazer isso de forma manual. Se a política não for especificada, esse será o valor padrão. FORCE_INSTALLED: o app será instalado automaticamente, e o usuário não poderá desinstalá-lo. BLOCKED: o app fica bloqueado e não pode ser instalado. Se tiver sido instalado em uma política anterior, ele será desinstalado.</translation>
@@ -4594,6 +4603,17 @@ A transferência de dados com o Takeout também precisa estar ativada para que o
 <translation id="3711895659073496551">Suspender</translation>
 <translation id="3712861436661566358">Aplicar separação de perfis</translation>
 <translation id="3719826155360621982">Página inicial</translation>
+<translation id="3720566628264200106">Configure a lista de domínios em que <ph name="PRODUCT_NAME" /> precisa desativar <ph name="PASSWORD_MANAGER_NAME" />. Isso significa que os fluxos de trabalho de salvar e preencher serão desativados, garantindo que as senhas desses sites não sejam salvas nem preenchidas automaticamente em formulários da web.
+
+Se um domínio estiver na lista, <ph name="PASSWORD_MANAGER_NAME" /> será desativado para ele.
+
+Se um domínio não estiver na lista, <ph name="PASSWORD_MANAGER_NAME" /> vai estar disponível para ele.
+
+Se a política for deixada sem definição, <ph name="PASSWORD_MANAGER_NAME" /> vai ficar disponível para todos os domínios.
+
+Para informações detalhadas sobre padrões de <ph name="URL_LABEL" /> válidos, consulte https://support.google.com/chrome/a?p=url_blocklist_filter_format.
+
+No <ph name="ANDROID_NAME" />, esta política se aplica apenas ao <ph name="PASSWORD_MANAGER_NAME" /> integrado. Ela não tem efeito enquanto os usuários usam um gerenciador de senhas de terceiros, o que pode ser impedido pela política <ph name="THIRD_PARTY_PASSWORD_MANAGERS_ALLOWED_POLICY_NAME" />.</translation>
 <translation id="3724039569609354541">Usar o comportamento padrão ao determinar se os sites podem fazer solicitações para endpoints de rede</translation>
 <translation id="3726715125055227414">Esta política configura o <ph name="PRODUCT_OS_NAME" /> para ordenar os algoritmos de contrato de chave preferidos (grupos aceitos) na TLS 1.3 para refletir uma preferência por algoritmos que foram aprovados por um regime de conformidade específico ao fazer solicitações de rede na tela de login.
 
@@ -8687,6 +8707,21 @@ Para informações detalhadas sobre padrões de <ph name="URL_LABEL" /> válidos
 <translation id="6203715554101884845">Se a política for definida, você poderá criar uma lista de URLs que especifique quais sites recebem permissão automaticamente para acessar um dispositivo HID com os IDs de produto e de fornecedor especificados na tela de login. Cada item na lista precisa ter os campos "<ph name="DEVICES_FIELD_NAME" />" e "<ph name="URLS_FIELD_NAME" />" para que o item seja válido. Caso contrário, ele será ignorado. Cada item em "<ph name="DEVICES_FIELD_NAME" />" precisa ter um campo "<ph name="VENDOR_ID_FIELD_NAME" />" e pode ter um "<ph name="PRODUCT_ID_FIELD_NAME" />". A omissão do campo "<ph name="PRODUCT_ID_FIELD_NAME" />" cria uma política válida para qualquer dispositivo com o ID de fornecedor especificado. Um item com um campo "<ph name="PRODUCT_ID_FIELD_NAME" />" e sem um "<ph name="VENDOR_ID_FIELD_NAME" />" será inválido e ignorado.
 
 Se a política não for definida, o valor padrão global será usado para todos os sites (sem acesso automático).</translation>
+<translation id="6206931465239817290">Esta política controla a criptografia de cabeçalho RTP, conforme definido na RFC 9335 ("cryptex")
+para WebRTC.
+
+Se esta política for definida como ativada, a criptografia de cabeçalho RTP será negociada para
+WebRTC, a menos que o site defina a opção rtpHeaderEncryptionPolicy da configuração do
+WebRTC como "disable".
+
+Se esta política for definida como desativada, a criptografia de cabeçalho RTP não será oferecida
+nem aceita para WebRTC, a menos que o site defina a opção rtpHeaderEncryptionPolicy
+da configuração do WebRTC como "require".
+
+Se a política não for definida, o valor será definido pelo processo de lançamento padrão
+para a criptografia de cabeçalho RTP para WebRTC.
+
+Esta política é uma medida temporária e será removida após alguns marcos.</translation>
 <translation id="6207607210601267301">Desativar a autenticação sem PIN para o host de acesso remoto</translation>
 <translation id="6207673917710036736">Ativar solicitações de avaliação de extensão nativa e links de classificação</translation>
 <translation id="6219841576688651072">Não permitir o agrupamento de janelas de visão geral com IA generativa.</translation>

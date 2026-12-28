@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Татгалзах хүсэлт</translation>
 <translation id="1196534270480620381">Надад энэ хуудасны товч хураангуйг өгнө үү</translation>
 <translation id="1199631150313925648">Гараар оруулах</translation>
+<translation id="1199677389457917587">Gemini, даалгавар дууссан</translation>
 <translation id="1199963004393929848">Ногоон загвар</translation>
 <translation id="1201402288615127009">Дараагийнх</translation>
 <translation id="1204075260022434100">{count,plural, =1{Хавчуургыг таны {email} бүртгэлийн "{title}"-д хадгалсан}other{{count} хавчуургыг таны {email} бүртгэлийн "{title}"-д хадгалсан}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Веб хуудсыг ачаалласан</translation>
 <translation id="2236949375853147973">Миний үйл ажиллагаа</translation>
 <translation id="2240256190924001613">Тохируулгын профайл боломжтой</translation>
+<translation id="2241594480823786541">Gemini-н үйлдэл</translation>
 <translation id="2245007488813216650">Орчуулж байна…</translation>
 <translation id="2246445006133863463">Энэ нь танд дуу хоолойгоо ашиглан Gemini-тай чатлах боломжийг олгоно</translation>
 <translation id="2249119578464404734">Дэлгэцийн дээд талд байх Хайх дүрс тэмдгийг товшино уу</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329"><ph name="DEVICE_NAME" />-с</translation>
 <translation id="2330607597130465898">Хамгаалалтгүй</translation>
 <translation id="233375395665273385">Устгаад, гарах</translation>
+<translation id="2348296388275815554">Хуудсыг ачаалж байна</translation>
 <translation id="2350463587705616331">Sepia-н дэвсгэр өнгө</translation>
 <translation id="2351097562818989364">Таны орчуулгын тохиргоо дахин шинэчлэгдсэн байна.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Та {DOMAIN_ONE}-н нууц үгээ {EMAIL} Google Бүртгэлдээ хадгалах боломжтой.}=2{Та {DOMAIN_ONE} болон {DOMAIN_TWO}-н нууц үгнүүдээ {EMAIL} Google Бүртгэлдээ хадгалах боломжтой.}=3{Та {DOMAIN_ONE}, {DOMAIN_TWO} болон бусад {OTHER_DOMAINS_COUNT} домэйний нууц үгнүүдээ {EMAIL} Google Бүртгэлдээ хадгалах боломжтой.}other{Та {DOMAIN_ONE}, {DOMAIN_TWO} болон бусад {OTHER_DOMAINS_COUNT} домэйний нууц үгнүүдээ {EMAIL} Google Бүртгэлдээ хадгалах боломжтой.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">завсрын санах ойд хадгалсан файлууд</translation>
 <translation id="3725081662140949903">Бусад хүнийг таны нууц үгийг ашиглахыг зогсоохын тулд <ph name="APP" /> аппыг нээгээд нууц үгээ өөрчилнө үү</translation>
 <translation id="372676576864368480"><ph name="LAST_DIGITS" />-р төгссөн картын дугаарыг автоматаар бөглөх</translation>
+<translation id="3735740477244556633">Дараахаар эрэмбэлэх</translation>
 <translation id="3738428049780661523"><ph name="DATE" />-д үүсгэсэн</translation>
 <translation id="3742498336182910186">Камераар авсан</translation>
 <translation id="3743545564993953213">Энэ сайт "Товчлол" аппликейшныг нээхээр оролдож байна.</translation>
@@ -1748,6 +1752,7 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="6418346271604475326">PDF форматыг бэлдэж байна</translation>
 <translation id="6420292512900923139">Таны өгөгдлийг импортлоход асуудал гарлаа</translation>
 <translation id="6421038304268477484">Орчуулсан текст</translation>
+<translation id="6423067242406265958">Gemini, даалгавар ажиллаж байна</translation>
 <translation id="6429213933892582367">Нууц үгний сонголтыг нээнэ үү</translation>
 <translation id="6435236283694032571">Унших жагсаалтад нэмэх</translation>
 <translation id="6435307030888827407">Гарсан хэвээр байх</translation>
@@ -1789,6 +1794,7 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="6527303717912515753">Хуваалцах</translation>
 <translation id="6529706885792457023">Та 15+ таб цэгцэлсэн</translation>
 <translation id="6532106788206463496">Өөрчлөлтийг хадгалах</translation>
+<translation id="653537759570214460">Нэр (А - Я)</translation>
 <translation id="6536759809440150308"><ph name="GROUP_TITLE" />-г нээх, <ph name="NUMBER_OF_TABS" />-ын бүлэг, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome таныг дараагийн удаа үүнийг ашиглахад Google Wallet-д хадгалахыг санал болгоно</translation>
@@ -2569,6 +2575,7 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="8888595487174963247">Сануулагчийг хасах</translation>
 <translation id="8890516388109605451">Эх сурвалж</translation>
 <translation id="8893208530912252670">Видео</translation>
+<translation id="8895196096783790958">Gemini, мэдээлэл оруулах шаардлагатай</translation>
 <translation id="890009681345348416">40+ нууц үгийг автоматаар бөглөсөн</translation>
 <translation id="8900845556227858314">Хөтчийн апп</translation>
 <translation id="8903042868629070803">Хэрэв та 18 эсвэл түүнээс дээш настай бол Google мөн таны түүхийг <ph name="BEGIN_LINK" />үүсгэгч ХОУ-ы загваруудыг сургахад<ph name="END_LINK" /> ашиглана. Та ирээдүйн чатуудын хувьд <ph name="BEGIN_LINK" />үүнийг хүссэн үедээ унтраах<ph name="END_LINK" /> боломжтой.</translation>
@@ -2670,6 +2677,7 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="9218430445555521422">Өгөгдмөлөөр тохируулах</translation>
 <translation id="9219103736887031265">Зураг</translation>
 <translation id="9219154867334666734">Табуудаас хайх…</translation>
+<translation id="9220705856574453961">Нэр (Я - А)</translation>
 <translation id="9223358826628549784">Алдаа ослын тайланг илгээсэн байна.</translation>
 <translation id="926455622548529175">Сэлгээд, устгах</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

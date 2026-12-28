@@ -382,6 +382,7 @@ Ef þessi síða virkar ekki sem skyldi skaltu prófa að leyfa fínstillingu.</
 <translation id="4720851490453439956">Innri uppfærsluþjónusta Google</translation>
 <translation id="4724676981607797757">Uppsetning mistókst vegna villu sem tengist óstuddri samskiptareglu.</translation>
 <translation id="4728575227883772061">Uppsetning mistókst vegna ótilgreindrar villu. Ef Google Chrome er í gangi eins og er skaltu loka því og reyna aftur.</translation>
+<translation id="473367911429858317">Opna leit með Chrome (Beta)</translation>
 <translation id="4737281654364167024">Skráðu þig inn í Chrome sem <ph name="EMAIL" /> til að halda áfram. Það tryggir að reglur fyrirtækisins þíns gildi.</translation>
 <translation id="4741235124132242877">Fest! Nú geturðu opnað Google-linsu af tækjastikunni</translation>
 <translation id="475321580758063259">Uppfærðu Chrome til að halda áfram að nota Chrome-gögnin á Google-reikningnum þínum, <ph name="ACCOUNT_EMAIL" /></translation>
@@ -559,6 +560,7 @@ Google Chrome getur ekki endurheimt stillingarnar þínar.</translation>
 <translation id="6357670763064300993">Gemini Enterprise í Chrome</translation>
 <translation id="6360449101159168105">Meðan þessi flipi var óvirkur var losað um minni til að gera Chrome hraðari. Þú getur valið að undanskilja þetta vefsvæði alltaf frá því að vera óvirkt.</translation>
 <translation id="6362984640667950211"><ph name="EXISTING_USER" /> er þegar innskráð(ur). Til að halda vefskoðun aðskilinni skaltu skrá þig inn á Chrome með þínum eigin prófíl sem <ph name="USER_EMAIL_ADDRESS" />. Þú færð einnig leslistann þinn og fleira í öllum tækjunum þínum.</translation>
+<translation id="6366302786628407111">Opna leit með Chrome (Canary)</translation>
 <translation id="6401458660421980302">Til að senda þennan flipa í annað tæki þarftu að skrá þig þar inn í Chrome</translation>
 <translation id="6412673304250309937">Ber vefslóðir saman við lista yfir óörugg vefsvæði sem er vistaður í Chrome. Ef vefsvæði reynir að stela aðgangsorðinu þínu, eða ef þú sækir skaðlega skrá, gæti Chrome einnig sent vefslóðir í Örugga vefskoðun, þar á meðal hluta af innihaldi síðna.</translation>
 <translation id="6417690341895039567">{COUNT,plural, =1{Fyrirtækið lokar Chrome sjálfkrafa eftir aðgerðaleysi í 1 mínútu. Vefskoðunargögnum er eytt. Þetta getur falið í sér feril, sjálfvirka útfyllingu og niðurhal.}one{Fyrirtækið lokar Chrome sjálfkrafa eftir aðgerðaleysi í # mínútu. Vefskoðunargögnum er eytt. Þetta getur falið í sér feril, sjálfvirka útfyllingu og niðurhal.}other{Fyrirtækið lokar Chrome sjálfkrafa eftir aðgerðaleysi í # mínútur. Vefskoðunargögnum er eytt. Þetta getur falið í sér feril, sjálfvirka útfyllingu og niðurhal.}}</translation>
@@ -639,6 +641,7 @@ Google Chrome getur ekki endurheimt stillingarnar þínar.</translation>
 <translation id="7033785662379319359">Ný og umfangsminni útgáfa af gervigreind í tæki er tilbúin til notkunar fyrir verkefni á borð við samantektir, yfirlestur og fleira</translation>
 <translation id="7047386856539490735">Eru þessar niðurstöður gagnlegar?</translation>
 <translation id="7051685429025310665">Þú hefur ekki skoðað vefsvæðið nýlega. Chrome fjarlægði <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" />, <ph name="PERMISSION_3" />.</translation>
+<translation id="7059905507071208031">Opna leit með Chrome (Dev)</translation>
 <translation id="7059914902409643750">Lagaðu Chrome að þínum þörfum</translation>
 <translation id="7060643578009939353">Leita í þessu vídeói með Google-linsu</translation>
 <translation id="7071827361006050863">Chrome mun bráðlega eyða vefskoðunargögnum</translation>
@@ -691,6 +694,7 @@ Google Chrome getur ekki endurheimt stillingarnar þínar.</translation>
 <translation id="7596160425942761210">Þú getur notað Chrome til að opna tengla úr skilaboðum, skjölum og öðrum forritum hvenær sem er</translation>
 <translation id="7627609214560473136">Til að vernda gögnin þín skaltu leyfa Chrome að fjarlægja heimildir vefsvæða sem þú hefur ekki opnað nýlega.</translation>
 <translation id="7641148173327520642">Kerfisstjórinn hefur stillt Google Chrome á að opna <ph name="ALTERNATIVE_BROWSER_NAME" /> til að fá aðgang að <ph name="TARGET_URL_HOSTNAME" />.</translation>
+<translation id="7641653663372172285">Opna leit með Chrome (Dev)</translation>
 <translation id="7649070708921625228">Hjálp</translation>
 <translation id="7651907282515937834">Lógó Chrome Enterprise</translation>
 <translation id="76531479118467370">Chrome lokaði á þetta niðurhal vegna þess að þú slökktir á öruggri vefskoðun og ekki er hægt að staðfesta skrána</translation>
@@ -757,6 +761,7 @@ Google Chrome getur ekki endurheimt stillingarnar þínar.</translation>
 <translation id="8177472873527554730">Ekki tókst að finna efni á síðu</translation>
 <translation id="818985547157682832">Hnappurinn „Gervigreindarstilling Google-leitar“ á tækjastikunni er með nýtt tákn. Smelltu á hann til að spyrja spurninga á meðan þú vafrar með gervigreindarstillingu Google-leitar.</translation>
 <translation id="8196526165798579689">Leita með Chrome Dev</translation>
+<translation id="8209232955360150691">Opna leit með Chrome (Canary)</translation>
 <translation id="8221491193165283816">Þú lokar yfirleitt á tilkynningar. Ef þú vilt leyfa þessu vefsvæði að birta þér tilkynningar skaltu smella hér.</translation>
 <translation id="8227493674161801700">Leita með Chrome Beta</translation>
 <translation id="8233224921566021881">Chrome þarf aðgang að staðarnetinu þínu til að finna og nota nálæg tæki</translation>
@@ -818,6 +823,7 @@ Ekki er hægt að vista ný bókamerki á reikningnum þínum fyrr en þú eyði
 <translation id="8656634243791296665">Opna Gemini í Chrome Dev</translation>
 <translation id="8669527147644353129">Hjálparforrit Google Chrome</translation>
 <translation id="8679801911857917785">Þetta stýrir því einnig hvaða síða birtist þegar þú ræsir Chrome.</translation>
+<translation id="8687492176758920082">Opna leit með Chrome (Beta)</translation>
 <translation id="8689408573494410517">Hnappurinn „Google-leit í hliðarglugga“ á tækjastikunni er með nýtt tákn. Smelltu á hann til að spyrja spurninga á meðan þú vafrar með Google-leit í hliðarglugga.</translation>
 <translation id="8699232386626916686">Uppfæra Chrome til að tryggja öryggi</translation>
 <translation id="8712637175834984815">Ég skil</translation>

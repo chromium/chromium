@@ -307,6 +307,7 @@ https://chromeenterprise.google/policies/url-patterns/ * ไม่ใช่ค�
       หากตั้งค่านโยบายนี้เป็น "เท็จ" ช่องทำเครื่องหมาย "อนุญาตเสมอ" จะไม่แสดง และระบบจะแสดงข้อความแจ้งแก่ผู้ใช้ทุกครั้งที่มีการเรียกใช้โปรโตคอลภายนอก</translation>
 <translation id="1181598794547737681">เปิดใช้ UI ลูกโป่งสำหรับดาวน์โหลด</translation>
 <translation id="1182701225491473405">การตั้งค่า Controlled Frame</translation>
+<translation id="1183454578313149259">ทำตามขั้นตอนการเปิดตัวเริ่มต้นสำหรับ TLS 1.3 Early Data</translation>
 <translation id="1184531093651606913">บล็อกไม่ให้โหลดส่วนขยายจากบรรทัดคำสั่ง</translation>
 <translation id="1184562656144537588">เปิดใช้ไฟล์ Manifest V2 อยู่สำหรับส่วนขยายที่บังคับติดตั้งแล้วเท่านั้น</translation>
 <translation id="11903325225202653">การตั้งค่านโยบายเป็น "จริง" จะเปิดโหมดคอนทราสต์สูงไว้ตลอด การตั้งค่านโยบายเป็น "เท็จ" จะปิดโหมดคอนทราสต์สูงไว้ตลอด
@@ -810,6 +811,9 @@ https://chromeenterprise.google/policies/url-patterns/ * ไม่ใช่ค�
 <translation id="1523587744262636189">พอร์ต 10080 (เลิกบล็อกได้จนถึง 01/04/2022)</translation>
 <translation id="1523774894176285446">เบราว์เซอร์สำรองที่จะเปิดสำหรับเว็บไซต์ที่กำหนดค่า</translation>
 <translation id="152657506688053119">รายการ URL สำรองของผู้ให้บริการค้นหาเริ่มต้น</translation>
+<translation id="1531695173928612601">นโยบายนี้จะเปิดใช้หรือปิดใช้การตั้งค่าโหมดประสิทธิภาพสูง การตั้งค่านี้จะช่วยปิดแท็บหลังจากทำงานเบื้องหลังไประยะหนึ่งเพื่อเรียกคืนหน่วยความจำได้
+
+หากไม่ได้ตั้งค่านโยบายนี้ ผู้ใช้ปลายทางจะควบคุมการตั้งค่านี้ได้ใน chrome://settings/performance บนเดสก์ท็อป และ ChromeOS ใน Android จะไม่มีการตั้งค่าที่แสดงต่อผู้ใช้ ดังนั้นการไม่ตั้งค่านโยบายนี้จะปิดใช้โหมดประสิทธิภาพสูง</translation>
 <translation id="1533353321560451784">Vids (รองรับตั้งแต่เวอร์ชัน 143)</translation>
 <translation id="1534007181698071943">อนุญาตให้ปิดใช้ตัวแฮนเดิลเหตุการณ์ยกเลิกการโหลดโดยค่าเริ่มต้นระหว่างการเลิกใช้งาน</translation>
 <translation id="1534485784652519884">การตั้งค่านโยบายจะให้คุณกำหนดรายการรูปแบบ URL ซึ่งระบุเว็บไซต์ที่เรียกใช้ JavaScript ได้
@@ -1516,9 +1520,6 @@ https://chromeenterprise.google/policies/url-patterns
      </translation>
 <translation id="1919802376548418720">ใช้นโยบาย KDC เพื่อมอบอำนาจข้อมูลเข้าสู่ระบบ</translation>
 <translation id="1920046221095339924">อนุญาตเซสชันที่จัดการในอุปกรณ์</translation>
-<translation id="1920772397574801429">การตั้งค่านโยบายจะระบุประเภทของบัญชีที่มาจากแอปการตรวจสอบสิทธิ์ของ Android ที่รองรับการตรวจสอบสิทธิ์ <ph name="HTTP_NEGOTIATE" /> (เช่น การตรวจสอบสิทธิ์ Kerberos) ข้อมูลนี้ควรได้รับจากซัพพลายเออร์ของแอปการตรวจสอบสิทธิ์ ดูข้อมูลเพิ่มเติมที่ The Chromium Projects ( https://goo.gl/hajyfN )
-
-      การไม่ตั้งค่านโยบายจะปิดการตรวจสอบสิทธิ์ <ph name="HTTP_NEGOTIATE" /> ใน Android</translation>
 <translation id="1923704782248889851">เปิดใช้การพิมพ์ตามคำบอก</translation>
 <translation id="1924085079572112898">การตั้งค่า F11 ปิดใช้อยู่</translation>
 <translation id="1924393228810864764">ไม่อนุญาตให้ต้นทางของ Isolated Web App ใช้ Controlled Frame</translation>
@@ -1765,6 +1766,27 @@ https://chromeenterprise.google/policies/url-patterns
       การตั้งค่านโยบายเป็น "ปิดใช้", ไม่ตั้งค่านโยบาย หรือปิดใช้โหมดผู้เยี่ยมชมของเบราว์เซอร์ (ผ่าน <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" />) จะทำให้ใช้โปรไฟล์ใหม่และโปรไฟล์ที่มีอยู่ได้</translation>
 <translation id="2070744136203607632">ไม่ทำการตรวจสอบการสกัดกั้น DNS</translation>
 <translation id="2072613440623913880">เปิดใช้การคลิกอัตโนมัติในหน้าจอการเข้าสู่ระบบ</translation>
+<translation id="2073193971250475399">กำหนดค่าตัวกรองเพื่อเลือกว่าจะรวมใบรับรองไคลเอ็นต์ใดไว้ในรายงานสัญญาณความปลอดภัยของ <ph name="PRODUCT_NAME" /> รายงานเหล่านี้จะส่งข้อมูลสถานะความปลอดภัยของเบราว์เซอร์และอุปกรณ์ไปยัง <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" /> ซึ่งผู้ดูแลระบบสามารถใช้เพื่อกำหนดค่ากฎ <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" /> ได้
+
+นโยบายนี้ช่วยให้คุณกำหนดตัวกรองตามแอตทริบิวต์ของใบรับรองไคลเอ็นต์ได้ เช่น ชื่อเฉพาะของผู้ออกและ/หรือเรื่อง <ph name="PRODUCT_NAME" /> จะรวมเฉพาะใบรับรองในรายงานสัญญาณหากตรงกับตัวกรองที่ระบุไว้อย่างน้อย 1 รายการ
+
+ตัวเลือกแต่ละรายการรองรับส่วน <ph name="ISSUER_STRING_VALUE" /> และ <ph name="SUBJECT_STRING_VALUE" /> ที่มีค่าสตริง <ph name="FILTER_STRING_COMMON_NAME" />, <ph name="FILTER_STRING_LOCALITY" />, <ph name="FILTER_STRING_ORGANIZATION" /> หรือ <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> ที่ไม่ว่างเปล่า ระบบจะไม่สนใจตัวเลือกที่มีคีย์แต่ไม่มีค่า <ph name="ISSUER_STRING_VALUE" /> หรือ <ph name="SUBJECT_STRING_VALUE" /> ที่ใช้งานได้ (เช่น มีเฉพาะคีย์ที่ไม่รู้จัก หรือมีเฉพาะค่าที่ว่างเปล่าหรือค่าที่ไม่ใช่สตริง)
+
+     ตัวอย่างการใช้งานส่วน <ph name="SELECTOR_PLACEHOLDER" />
+
+      * เมื่อตั้งค่า <ph name="SELECTOR_PLACEHOLDER" /> เป็น <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" /> ระบบจะเลือกเฉพาะใบรับรองไคลเอ็นต์ซึ่งออกโดยใบรับรองที่มี CommonName <ph name="ISSUER_CN_PLACEHOLDER" />
+
+      * เมื่อ <ph name="SELECTOR_PLACEHOLDER" /> มีทั้งส่วน <ph name="ISSUER_STRING_VALUE" /> และ <ph name="SUBJECT_STRING_VALUE" /> ระบบจะเลือกเฉพาะใบรับรองไคลเอ็นต์ที่เป็นไปตามเงื่อนไขทั้ง 2 ข้อ
+
+      * เมื่อ <ph name="SELECTOR_PLACEHOLDER" /> มีส่วน <ph name="SUBJECT_STRING_VALUE" /> ที่มีค่า <ph name="FILTER_STRING_ORGANIZATION" /> ใบรับรองต้องมีอย่างน้อย 1 องค์กรที่ตรงกับค่าที่ระบุจึงจะได้รับเลือก
+
+      * เมื่อ <ph name="SELECTOR_PLACEHOLDER" /> มีส่วน <ph name="SUBJECT_STRING_VALUE" /> ที่มีค่า <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> ใบรับรองต้องมีหน่วยขององค์กรอย่างน้อย 1 หน่วยที่ตรงกับค่าที่ระบุจึงจะได้รับเลือก
+
+      * เมื่อตั้งค่า <ph name="SELECTOR_PLACEHOLDER" /> เป็น <ph name="EMPTY_DICTIONARY" /> การเลือกใบรับรองไคลเอ็นต์จะไม่มีข้อจำกัดเพิ่มเติม จึงมีการเลือกใบรับรองไคลเอ็นต์ทุกรายการ
+
+      หากไม่ตั้งค่านโยบายนี้ ระบบจะไม่เลือกใบรับรองไคลเอ็นต์ในระหว่างการรายงานสัญญาณ การตั้งค่านโยบายเป็นรายการที่ว่างเปล่าจะทำให้ไม่มีการเลือกใบรับรองไคลเอ็นต์ด้วย
+
+*สำคัญ:* นโยบายนี้จะมีผลเฉพาะเมื่อเปิดใช้นโยบาย <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> ซึ่งควบคุมฟีเจอร์โดยรวมสำหรับการส่งสัญญาณความปลอดภัยจาก Chrome</translation>
 <translation id="2073552873076775140">อนุญาตให้ลงชื่อเข้าใช้ <ph name="PRODUCT_NAME" /></translation>
 <translation id="2075732129949889165">Crostini Ansible Playbook</translation>
 <translation id="2076158466157390917">ควบคุมการทำความสะอาดอัตโนมัติในระหว่างเข้าสู่ระบบ</translation>

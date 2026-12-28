@@ -303,6 +303,7 @@
       如果您将此政策设为 false，系统将不会显示“始终打开”复选框，并且在每次调用外部协议时都会提示用户。</translation>
 <translation id="1181598794547737681">启用下载气泡界面</translation>
 <translation id="1182701225491473405">Controlled Frame 设置</translation>
+<translation id="1183454578313149259">遵循 TLS 1.3 Early Data 的默认分阶段发布流程</translation>
 <translation id="1184531093651606913">禁止从命令行加载扩展程序</translation>
 <translation id="1184562656144537588">仅为强制安装的扩展程序启用 Manifest V2</translation>
 <translation id="11903325225202653">将此政策设为 True 会使高对比度模式保持开启状态。将此政策设为 False 会使高对比度模式保持关闭状态。
@@ -805,6 +806,9 @@ Chrome 政策的优先级高于此政策，例如：如果某个扩展程序已�
 <translation id="1523587744262636189">端口 10080（可在 2022 年 4 月 1 日之前解禁）</translation>
 <translation id="1523774894176285446">对于配置的网站要启动的替代浏览器。</translation>
 <translation id="152657506688053119">默认搜索服务提供商的备选网址列表</translation>
+<translation id="1531695173928612601">此政策用于启用或停用“高效模式”设置。如果启用了该设置，标签页在后台停留一段时间后就会被释放，以回收内存。
+
+如果未设置此政策，最终用户可以在桌面设备和 ChromeOS 上的 chrome://settings/performance 中控制此设置。在 Android 上，没有面向用户的设置，因此不设置此政策会停用“高效模式”。</translation>
 <translation id="1533353321560451784">Vids（自 143 版起受支持）</translation>
 <translation id="1534007181698071943">在弃用期间，允许将 unload 事件处理脚本默认设为停用状态</translation>
 <translation id="1534485784652519884">通过设置此政策，您可以创建一个网址格式列表，用于指定哪些网站可以运行 JavaScript。
@@ -1450,7 +1454,7 @@ ChromeOS M184 将是最后一个支持 Chrome 应用的 ChromeOS 里程碑版本
 如果此政策已设置，对于政策中罗列的网域，用户无需登录账号即可新建单独的个人资料。
 
 此政策可设为一个空字符串，在这种情况下，对于任何网域，用户都需要登录账号才能新建单独的个人资料。</translation>
-<translation id="1895556874918666335">请勿使用标签页分组共享功能。</translation>
+<translation id="1895556874918666335">请勿使用标签页组共享功能。</translation>
 <translation id="1895698360618946084">配置“<ph name="CLASS_TOOLS_NAME" />”的 Google 课堂集成功能</translation>
 <translation id="1897095538209040086">如果此政策已启用或未设置，当切换到备用浏览器后，<ph name="PRODUCT_NAME" /> 会使至少一个标签页保持打开状态。
 
@@ -1499,9 +1503,6 @@ ChromeOS M184 将是最后一个支持 Chrome 应用的 ChromeOS 里程碑版本
      </translation>
 <translation id="1919802376548418720">使用 KDC 政策委派凭据。</translation>
 <translation id="1920046221095339924">允许在设备上使用受管理自助服务终端</translation>
-<translation id="1920772397574801429">通过设置此政策，您可以指定支持 <ph name="HTTP_NEGOTIATE" /> 身份验证（例如 Kerberos 身份验证）的 Android 身份验证应用提供的账号所属的类型。您应该可以从身份验证应用的供应商处获得此信息。如需更多详细信息，请访问 https://goo.gl/hajyfN 查看 Chromium 项目
-
-      如果您不设置此政策，Android 设备上将停用 <ph name="HTTP_NEGOTIATE" /> 身份验证。</translation>
 <translation id="1923704782248889851">允许输入语音</translation>
 <translation id="1924085079572112898">F11 设置已停用</translation>
 <translation id="1924393228810864764">不允许独立式 Web 应用 (IWA) 源使用 Controlled Frame</translation>
@@ -1748,6 +1749,27 @@ ChromeOS M184 将是最后一个支持 Chrome 应用的 ChromeOS 里程碑版本
       如果此政策已停用或未设置，或者浏览器访客模式已停用（通过 <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> 进行设置），系统将允许使用新的和现有的个人资料。</translation>
 <translation id="2070744136203607632">不执行 DNS 拦截检查</translation>
 <translation id="2072613440623913880">允许在登录屏幕上自动点击</translation>
+<translation id="2073193971250475399">配置过滤条件，选择要包含在 <ph name="PRODUCT_NAME" /> 安全信号报告中的客户端证书。这些报告会将浏览器和设备状态信息发送至 <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />，管理员可据此配置 <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" /> 规则。
+
+您可以通过此政策，根据客户端证书属性（例如 ISSUER 和/或 SUBJECT 标识名）来定义过滤条件。只有当证书与指定的至少一个过滤条件相匹配时，<ph name="PRODUCT_NAME" /> 才会将其纳入信号报告中。
+
+每个选择器都支持 <ph name="ISSUER_STRING_VALUE" /> 和 <ph name="SUBJECT_STRING_VALUE" /> 部分，这些部分需包含非空的 <ph name="FILTER_STRING_COMMON_NAME" />、<ph name="FILTER_STRING_LOCALITY" />、<ph name="FILTER_STRING_ORGANIZATION" /> 或 <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> 字符串值。如果选择器包含键但没有可用的 <ph name="ISSUER_STRING_VALUE" /> 或 <ph name="SUBJECT_STRING_VALUE" /> 值（例如，仅包含未知键，或仅包含空值或非字符串值），则会被忽略。
+
+     <ph name="SELECTOR_PLACEHOLDER" /> 部分的用法示例：
+
+      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 设为 <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />，则只会选择由 CommonName 为 <ph name="ISSUER_CN_PLACEHOLDER" /> 的颁发者证书签发的客户端证书。
+
+      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 既包含 <ph name="ISSUER_STRING_VALUE" /> 部分也包含 <ph name="SUBJECT_STRING_VALUE" /> 部分，则只会选择同时满足这两项条件的客户端证书。
+
+      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 包含值为 <ph name="FILTER_STRING_ORGANIZATION" /> 的 <ph name="SUBJECT_STRING_VALUE" /> 部分，则证书需要包含至少 1 个与指定值匹配的组织，才会被选中。
+
+      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 包含值为 <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> 的 <ph name="SUBJECT_STRING_VALUE" /> 部分，则证书需要包含至少 1 个与指定值匹配的组织部门，才会被选中。
+
+      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 设为 <ph name="EMPTY_DICTIONARY" />，客户端证书的选择不会受到额外限制，这意味着所有客户端证书均会被选中。
+
+      如果您未设置此政策，在报告信号时将不会选择客户端证书。如果将此政策设为空列表，则同样不会选择任何客户端证书。
+
+*重要提示：*此政策仅在启用 <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> 政策后才会生效，后者负责控制从 Chrome 发送安全信号的整体功能。</translation>
 <translation id="2073552873076775140">允许登录 <ph name="PRODUCT_NAME" /></translation>
 <translation id="2075732129949889165">Crostini Ansible Playbook</translation>
 <translation id="2076158466157390917">控制登录期间的自动清理</translation>
@@ -1806,12 +1828,12 @@ ChromeOS M184 将是最后一个支持 Chrome 应用的 ChromeOS 里程碑版本
         </translation>
 <translation id="2112656109118682849">允许用户在登录屏幕上显示/隐藏系统信息</translation>
 <translation id="2113068765175018713">通过自动重启限制设备的正常运行时间</translation>
-<translation id="211386002920955760">控制企业用户是否可以使用 Chrome 中的标签页分组共享功能。
+<translation id="211386002920955760">控制企业用户是否可以使用 Chrome 中的标签页组共享功能。
 
-标签页分组共享功能可让用户在标签页分组中进行共享和协作。
+标签页组共享功能可让用户在标签页组中进行共享和协作。
 
-如果此政策设为 0 或未设置，则表示可以共享标签页分组。
-如果此政策设为 1，则表示标签页分组无法共享。</translation>
+如果此政策设为 0 或未设置，则表示可以共享标签页组。
+如果此政策设为 1，则表示标签页组无法共享。</translation>
 <translation id="2116169546538119304"> 此政策已被弃用，请改为配置 Kerberos 政策以重复使用登录密码。</translation>
 <translation id="2117990069872855599">可供下载相应头像图片的网址。</translation>
 <translation id="2121809456184087198">允许管理员自定义数据泄露防护 (DLP) 规则应用的水印外观，包括设置填充/轮廓不透明度、定义字号以及设置时间戳时区。目前，iOS 设备不支持时间戳时区。
@@ -8276,7 +8298,7 @@ IP 地址空间覆盖有两种形式：
       如果您不设置此政策，用户便可自行开启/关闭此功能。</translation>
 <translation id="6173712557351728099">允许用户开启或关闭 Wi-Fi</translation>
 <translation id="6178075938488052838">此政策用于控制谁可以启动 <ph name="PRODUCT_OS_NAME" />会话，但不会阻止用户在 Android 内登录其他 Google 账号。如果您想阻止此类情况，请将 Android 专用的 <ph name="ACCOUNT_TYPES_WITH_MANAGEMENT_DISABLED_CLOUDDPC_POLICY_NAME" /> 政策配置为 <ph name="ARC_POLICY_POLICY_NAME" /> 的一部分。</translation>
-<translation id="617829127527171373">标签页分组共享设置</translation>
+<translation id="617829127527171373">标签页组共享设置</translation>
 <translation id="6181304954168534748">桌面模板的 SHA-256 哈希值。</translation>
 <translation id="6181618732396778048">不允许任何网站请求对文件和目录的写入权限</translation>
 <translation id="6181783961196084973">用于切换应用活动记录功能的状态的值。如果设为 true，系统会向服务器报告用户的应用活动，以便在孩子和家长的 <ph name="PRODUCT_NAME" /> 应用中显示该数据。如果设为 false，各应用的使用时限功能仍会正常运行，但系统不会向服务器报告任何数据，因此 <ph name="PRODUCT_NAME" /> 中也不会显示任何数据。</translation>
@@ -12569,7 +12591,7 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 
           如果您未设置此政策，“自动点击”在登录屏幕上最初会处于停用状态，但用户可随时启用它。</translation>
 <translation id="8872418152024227539">控制对 Web Smart Card API 的使用</translation>
-<translation id="8872527536500358952">使用标签页分组共享功能。</translation>
+<translation id="8872527536500358952">使用标签页组共享功能。</translation>
 <translation id="8873089107816226072">通过设置此政策，您可指定设备的时区并关闭基于地理位置的“自动调整时区”功能，同时覆盖 <ph name="SYSTEM_TIMEZONE_AUTOMATIC_DETECTION_POLICY_NAME" /> 政策。用户无法更改时区。
 
       新设备的初始时区设置是“美国太平洋”。值的格式须遵循 IANA 时区数据库 ( https://zh.wikipedia.org/wiki/Tz_database ) 中的时区名称格式。输入无效值会激活此政策，但时区会采用“GMT”。

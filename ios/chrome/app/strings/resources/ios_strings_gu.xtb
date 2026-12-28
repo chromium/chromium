@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">નાપસંદ કરવાની વિનંતી</translation>
 <translation id="1196534270480620381">મને આ પેજનો ટૂંકો સારાંશ આપો</translation>
 <translation id="1199631150313925648">મેન્યુઅલી દાખલ કરો</translation>
+<translation id="1199677389457917587">Gemini, ટાસ્ક પૂર્ણ થયો</translation>
 <translation id="1199963004393929848">ગ્રીન થીમ</translation>
 <translation id="1201402288615127009">આગલું</translation>
 <translation id="1204075260022434100">{count,plural, =1{તમારા એકાઉન્ટ, {email}માં "{title}"માં બુકમાર્ક સાચવવામાં આવ્યું}one{તમારા એકાઉન્ટ, {email}માં "{title}"માં {count} બુકમાર્ક સાચવવામાં આવ્યું}other{તમારા એકાઉન્ટ, {email}માં "{title}"માં {count} બુકમાર્ક સાચવવામાં આવ્યા}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">વેબપેજ લોડ કર્યું</translation>
 <translation id="2236949375853147973">મારી ઍક્ટિવિટી</translation>
 <translation id="2240256190924001613">કન્ફિગ્યુરેશન પ્રોફાઇલ ઉપલબ્ધ છે</translation>
+<translation id="2241594480823786541">Gemini ઍક્શન</translation>
 <translation id="2245007488813216650">અનુવાદ કરી રહ્યાં છીએ…</translation>
 <translation id="2246445006133863463">આ તમને તમારા વૉઇસનો ઉપયોગ કરીને Gemini સાથે ચૅટ કરવાની સુવિધા આપે છે</translation>
 <translation id="2249119578464404734">સ્ક્રીનની સૌથી ઉપર, 'શોધો' આઇકન પર ટૅપ કરો</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329"><ph name="DEVICE_NAME" /> તરફથી</translation>
 <translation id="2330607597130465898">સુરક્ષા વિના</translation>
 <translation id="233375395665273385">ડિલીટ કરો અને સાઇન આઉટ કરો</translation>
+<translation id="2348296388275815554">પેજ લોડ થઈ રહ્યું છે</translation>
 <translation id="2350463587705616331">બૅકગ્રાઉન્ડનો સિપિઆ રંગ</translation>
 <translation id="2351097562818989364">તમારા અનુવાદ સેટિંગ રીસેટ કરવામાં આવ્યા છે.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{તમે તમારા Google એકાઉન્ટ, {EMAIL}માં {DOMAIN_ONE} માટે તમારો પાસવર્ડ સાચવી શકો છો.}=2{તમે તમારા Google એકાઉન્ટ, {EMAIL}માં {DOMAIN_ONE} અને {DOMAIN_TWO} માટે તમારા પાસવર્ડ સાચવી શકો છો.}=3{તમે તમારા Google એકાઉન્ટ, {EMAIL}માં {DOMAIN_ONE}, {DOMAIN_TWO} અને અન્ય {OTHER_DOMAINS_COUNT} માટે તમારા પાસવર્ડ સાચવી શકો છો.}one{તમે તમારા Google એકાઉન્ટ, {EMAIL}માં {DOMAIN_ONE}, {DOMAIN_TWO} અને અન્ય {OTHER_DOMAINS_COUNT} માટે તમારા પાસવર્ડ સાચવી શકો છો.}other{તમે તમારા Google એકાઉન્ટ, {EMAIL}માં {DOMAIN_ONE}, {DOMAIN_TWO} અને અન્ય {OTHER_DOMAINS_COUNT} માટે તમારા પાસવર્ડ સાચવી શકો છો.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">કૅશ મેમરીમાં સાચવેલી ફાઇલો</translation>
 <translation id="3725081662140949903">અન્ય લોકોને તમારા પાસવર્ડનો ઉપયોગ કરતા રોકવા માટે, તમારો પાસવર્ડ બદલવા માટે <ph name="APP" /> ઍપ ખોલો</translation>
 <translation id="372676576864368480">અંતમાં <ph name="LAST_DIGITS" /> ધરાવતો કાર્ડ નંબર ઑટોમૅટિક રીતે ભરાય</translation>
+<translation id="3735740477244556633">આ પ્રમાણે સૉર્ટ કરો</translation>
 <translation id="3738428049780661523"><ph name="DATE" />ના રોજ બનાવ્યું</translation>
 <translation id="3742498336182910186">કૅમેરા રોલ</translation>
 <translation id="3743545564993953213">આ સાઇટ "Shortcuts" ઍપ્લિકેશન ખોલવાનો પ્રયાસ કરી રહી છે.</translation>
@@ -1748,6 +1752,7 @@
 <translation id="6418346271604475326">PDF તૈયાર કરી રહ્યાં છે</translation>
 <translation id="6420292512900923139">તમારો ડેટા આયાત કરવામાં સમસ્યા આવી</translation>
 <translation id="6421038304268477484">અનુવાદ કરેલી ટેક્સ્ટ</translation>
+<translation id="6423067242406265958">Gemini, ટાસ્ક ચાલી રહ્યો છે</translation>
 <translation id="6429213933892582367">પાસવર્ડના વિકલ્પો ખોલો</translation>
 <translation id="6435236283694032571">વાંચન સૂચિમાં ઉમેરો</translation>
 <translation id="6435307030888827407">સાઇન આઉટ થયેલા રહો</translation>
@@ -2569,6 +2574,7 @@
 <translation id="8888595487174963247">રિમાઇન્ડર કાઢી નાખો</translation>
 <translation id="8890516388109605451">સ્રોતો</translation>
 <translation id="8893208530912252670">વીડિયો</translation>
+<translation id="8895196096783790958">Gemini, ઇનપુટ જરૂરી છે</translation>
 <translation id="890009681345348416">40+ પાસવર્ડ ઑટોમૅટિક રીતે ભર્યા</translation>
 <translation id="8900845556227858314">બ્રાઉઝર ઍપ</translation>
 <translation id="8903042868629070803">જો તમારી ઉંમર 18 વર્ષ કે તેથી વધુ હોય, તો Google તમારા ઇતિહાસનો ઉપયોગ <ph name="BEGIN_LINK" />જનરેટિવ AI મૉડલને ટ્રેન કરવા<ph name="END_LINK" /> માટે પણ કરે છે. તમે ભવિષ્યની ચૅટ માટે કોઈપણ સમયે <ph name="BEGIN_LINK" />આને બંધ કરી<ph name="END_LINK" /> શકો છો.</translation>

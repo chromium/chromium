@@ -422,6 +422,7 @@
 <translation id="2230173723195178503">Веб-страницата е вчитана</translation>
 <translation id="2236949375853147973">Моја активност</translation>
 <translation id="2240256190924001613">Достапен е профил за конфигурација</translation>
+<translation id="2241594480823786541">Дејство на Gemini</translation>
 <translation id="2245007488813216650">Се преведува…</translation>
 <translation id="2246445006133863463">Ова ви овозможува да разговарате со Gemini со гласот</translation>
 <translation id="2249119578464404734">Најгоре на екранот, допрете ја иконата „Пребарување“</translation>
@@ -457,6 +458,7 @@
 <translation id="2327445548174191329">Од <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Без заштита</translation>
 <translation id="233375395665273385">Избриши и одјави се</translation>
+<translation id="2348296388275815554">Се вчитува страницата</translation>
 <translation id="2350463587705616331">Боја на заднината – сепија</translation>
 <translation id="2351097562818989364">Вашите поставки за превод се ресетирани.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Лозинката за {DOMAIN_ONE} може да ја зачувате во вашата сметка на Google, {EMAIL}.}=2{Лозинките за {DOMAIN_ONE} и {DOMAIN_TWO} може да ги зачувате во вашата сметка на Google, {EMAIL}.}=3{Лозинките за {DOMAIN_ONE}, {DOMAIN_TWO} и уште {OTHER_DOMAINS_COUNT} може да ги зачувате во вашата сметка на Google, {EMAIL}.}one{Лозинките за {DOMAIN_ONE}, {DOMAIN_TWO} и уште {OTHER_DOMAINS_COUNT} може да ги зачувате во вашата сметка на Google, {EMAIL}.}other{Лозинките за {DOMAIN_ONE}, {DOMAIN_TWO} и уште {OTHER_DOMAINS_COUNT} може да ги зачувате во вашата сметка на Google, {EMAIL}.}}</translation>
@@ -876,6 +878,7 @@
 <translation id="372115889256123713">кеширани датотеки</translation>
 <translation id="3725081662140949903">За да сопрете други да ја користат вашата лозинка, отворете ја апликацијата <ph name="APP" /> за да ја промените лозинката</translation>
 <translation id="372676576864368480">Пополни го автоматски бројот на картичката што завршува со <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Подреди по</translation>
 <translation id="3738428049780661523">Создадено: <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Фотографии од камерата</translation>
 <translation id="3743545564993953213">Сајтов се обидува да ја отвори апликацијата Shortcuts.</translation>

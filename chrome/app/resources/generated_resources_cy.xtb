@@ -433,6 +433,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1464047267926346987">Storio eich cyfrineiriau, nodau tudalen a rhagor</translation>
 <translation id="1465176863081977902">C&amp;opïo Cyfeiriad Sain</translation>
 <translation id="146522654774760805">Cyfrineiriau ac awtolenwi</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{1 grŵp}zero{# grŵp}two{# grŵp}few{# grŵp}many{# grŵp}other{# grŵp}}</translation>
 <translation id="1467005863208369884">Nid oes modd gwirio'r ffeil hon oherwydd bod Pori'n Ddiogel wedi'i ddiffodd</translation>
 <translation id="1467432559032391204">Wedi gadael</translation>
 <translation id="1468571364034902819">Methu â defnyddio'r proffil hwn</translation>
@@ -598,9 +599,11 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1641113438599504367">Pori'n Ddiogel</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{Ni fewnforiwyd 1 cyfrinair arall oherwydd ei fod wedi'i fformatio'n anghywir}zero{Ni fewnforiwyd {NUM_PASSWORDS} cyfrinair arall oherwydd eu bod wedi'u fformatio'n anghywir}two{Ni fewnforiwyd {NUM_PASSWORDS} cyfrinair arall oherwydd eu bod wedi'u fformatio'n anghywir}few{Ni fewnforiwyd {NUM_PASSWORDS} cyfrinair arall oherwydd eu bod wedi'u fformatio'n anghywir}many{Ni fewnforiwyd {NUM_PASSWORDS} cyfrinair arall oherwydd eu bod wedi'u fformatio'n anghywir}other{Ni fewnforiwyd {NUM_PASSWORDS} cyfrinair arall oherwydd eu bod wedi'u fformatio'n anghywir}}</translation>
 <translation id="1642299742557467312">Gallai'r ffeil hon niweidio'ch dyfais</translation>
+<translation id="1643866364773969235">Modd Darllen: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">Hanes</translation>
 <translation id="1644852018355792105">Rhowch y Cod Pas Bluetooth ar gyfer y ddyfais <ph name="DEVICE" /></translation>
 <translation id="1645004815457365098">Ffynhonnell anhysbys</translation>
+<translation id="164527716186311604">{COUNT,plural, =1{1 tab}zero{# tab}two{# dab}few{# thab}many{# thab}other{# tab}}</translation>
 <translation id="1647408325348388858">Agor a golygu <ph name="FILE_NAME" /> yn yr ap gwe hwn?</translation>
 <translation id="1648401604841225489">Datgloi Eich Codau Pas</translation>
 <translation id="1650723160137517362">Agor Dolen yn y Wedd Waelod</translation>
@@ -1187,6 +1190,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2270627217422354837">Cyfnewid data ag unrhyw ddyfais sydd yn y parthau: <ph name="DOMAINS" /></translation>
 <translation id="2270668657177045040">Gall gwefan a'i is-barthau weld pa apiau gwe cysylltiedig sydd wedi'u gosod ar eich dyfais.</translation>
 <translation id="2271452184061378400">Mae eich grwpiau tabiau yn cael eu cadw yma</translation>
+<translation id="2271712064833831341">Modd darllen: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">Dysgu sut i osod apiau gwe</translation>
 <translation id="2275352532065325930">Safle chwilio tabiau</translation>
 <translation id="2276192166848926921">Newid Cyfrif?</translation>
@@ -1537,6 +1541,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2667144577800272420">Mae apiau eraill wedi'u gosod i agor yr un dolenni â <ph name="APP_NAME" />. Bydd hyn yn analluogi <ph name="APP_NAME_2" /> a <ph name="APP_NAME_3" /> rhag agor dolenni a gefnogir.</translation>
 <translation id="2667463864537187133">Rheoli gwirio sillafu</translation>
 <translation id="2668604389652548400">Tynnwch neu amnewidiwch ef gydag estyniadau tebyg o <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" /></translation>
+<translation id="2668694686149473064">Cael cyfeiriadau ar eich ffôn</translation>
 <translation id="2669250147452250961">Trowch ymlaen i gael eich hanes pori a thabiau o ddyfeisiau eraill</translation>
 <translation id="2669454659051515572">Gall unrhyw un sy'n defnyddio'r ddyfais hon weld ffeiliau sydd wedi'u lawrlwytho</translation>
 <translation id="2670102641511624474">Mae <ph name="APP_NAME" /> yn rhannu tab Chrome.</translation>
@@ -4087,6 +4092,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5408750356094797285">Chwyddo: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">O'ch Cyfrif Google</translation>
 <translation id="5410889048775606433">Ffiwsia</translation>
+<translation id="5411340946407829490">Cael dulliau talu ar eich ffôn</translation>
 <translation id="5414566801737831689">Darllen eiconau'r gwefannau rydych yn ymweld â nhw</translation>
 <translation id="5414836363063783498">Wrthi'n gwirio…</translation>
 <translation id="5415497281076257439">Ymadrodd</translation>
@@ -4511,6 +4517,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5902400038326841449">Mae Rheolwr Cyfrineiriau Google wedi'i ddiffodd</translation>
 <translation id="5902892210366342391">Gweld rhybuddion cyn mynd i wefannau anniogel yn y modd Anhysbys</translation>
 <translation id="5906457147959147328">Parhau i ganiatáu i'r wefan hon ddefnyddio dynodwyr i chwarae cynnwys gwarchodedig</translation>
+<translation id="5906549184882174190">Ynysig</translation>
 <translation id="5910363049092958439">Ca&amp;dw Llun Fel...</translation>
 <translation id="5911030830365207728">Google Translate</translation>
 <translation id="5911545422157959623">Nid yw nodau tudalen ar gael mewn ffurf gwestai</translation>
@@ -4591,7 +4598,6 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5990386583461751448">Cyfieithwyd</translation>
 <translation id="5991039386730545918">Defnyddir eich thema lliw tudalen dewisol dim ond tra bod cyferbyniad uchel y system ymlaen</translation>
 <translation id="5992652489368666106">Dim ffin</translation>
-<translation id="599463189994396731">Mae ffeiliau rydych yn eu hagor neu sy'n cael eu rhannu â chi yn ymddangos yma</translation>
 <translation id="5996490984199062729">Nid yw eich proffil wedi'i osod</translation>
 <translation id="5997337190805127100">Dysgu Rhagor Am Fynediad Gwefan</translation>
 <translation id="5997562608469198702">Dangos manylion ar gyfer <ph name="MODEL_CATEGORY" /></translation>
@@ -6112,6 +6118,7 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{# cofnod awtolenwi}zero{# cofnodion awtolenwi}two{# gofnod awtolenwi}few{# chofnod awtolenwi}many{# chofnod awtolenwi}other{# cofnod awtolenwi}}</translation>
 <translation id="7625568159987162309">Gweld caniatadau a data sy'n cael eu storio ar draws gwefannau</translation>
 <translation id="7625823789272218216">Tab Newydd i'r Chwith</translation>
+<translation id="7627109282234426195">Cysoni hanes i weld tabiau yn ôl dyfais</translation>
 <translation id="762730429396410864">Gosod haen perfformiad CPU a adroddir i wefannau â llaw</translation>
 <translation id="7627749368210392160">Gall gwefannau ddefnyddio'r nodwedd hon i gael mynediad at ddyfeisiau eraill ar eich rhwydwaith lleol</translation>
 <translation id="7629206210984165492">Llwydaidd</translation>
@@ -6630,12 +6637,14 @@ Cadwch eich ffeil allwedd mewn man diogel. Bydd ei hangen arnoch i greu fersiyna
 <translation id="8187447507633277520">Defnyddiwch eich olion bysedd wrth lenwi cyfrineiriau</translation>
 <translation id="8188389033983459049">Gwiriwch osodiadau eich dyfais a throwch Bluetooth ymlaen i barhau</translation>
 <translation id="8188742492803591566">Rhowch y cod mynediad a ddangosir ar y Chromecast neu'r teledu i ddechrau castio eich sgrîn.</translation>
+<translation id="8189110906053751347">+<ph name="COUNT" /> arall am <ph name="START_TIME" /></translation>
 <translation id="8189257540098107776">Methu â chyrraedd Rheolwr Cyfrineiriau Google</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> ac 1 arall}zero{<ph name="TAB_TITLES" /> a # arall}two{<ph name="TAB_TITLES" /> a # arall}few{<ph name="TAB_TITLES" /> a # arall}many{<ph name="TAB_TITLES" /> a # arall}other{<ph name="TAB_TITLES" /> a # arall}}</translation>
 <translation id="8191230140820435481">Rheoli eich apiau, eich estyniadau, a'ch themâu</translation>
 <translation id="8192944472786724289">Mae <ph name="APP_NAME" /> eisiau rhannu cynnwys eich sgrîn.</translation>
 <translation id="8192987867137903606">Stopio mewnbwn llais</translation>
 <translation id="8193195501228940758">Tynnu <ph name="WEBSITE" /></translation>
+<translation id="8195191503358432289">Ychwanegu cyfrinair</translation>
 <translation id="8197673340773315084">Ychwanegwch enw neu label, megis Gwaith neu Bersonol</translation>
 <translation id="8198181050118789419">Thema: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">Wrthi'n castio tab</translation>
@@ -7060,6 +7069,7 @@ Cadwch eich ffeil allwedd mewn man diogel. Bydd ei hangen arnoch i greu fersiyna
 <translation id="8654151524613148204">Mae'r ffeil yn rhy fawr i'ch cyfrifiadur ei thrin. Ymddiheuriadau.</translation>
 <translation id="8657393004602556571">Ydych chi am gael gwared ar yr adborth?</translation>
 <translation id="865857184419171576">Cyfieithu capsiynau i</translation>
+<translation id="8658910394911948412">Tabiau Dyfeisiau Eraill</translation>
 <translation id="865936634714975126">Ychwanegu paramedr ymholiad yn yr URL i ddewis mathau ar lwyth tudalen. Enghraifft: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">Diweddariad wedi'i drefnu</translation>
 <translation id="8660288500924118793">Rydych yn gweld eich calendr i'ch helpu chi i lywio'n hawdd i'ch digwyddiad nesaf yn y Calendr Outlook.
@@ -7075,6 +7085,7 @@ Cadwch eich ffeil allwedd mewn man diogel. Bydd ei hangen arnoch i greu fersiyna
 <translation id="8665110742939124773">Rydych wedi rhoi cod mynediad anghywir. Rhowch gynnig arall arni.</translation>
 <translation id="8666321716757704924">Cafwyd caniatâd eto ar gyfer <ph name="WEBSITE" /></translation>
 <translation id="8667261224612332309">Mae gennych gyfrineiriau y gellir eu gwella</translation>
+<translation id="8667433043788154806">Hefyd am <ph name="START_TIME" /></translation>
 <translation id="8667543835349994431">Agor &amp;gyda...</translation>
 <translation id="8670537393737592796">I ddychwelyd yma'n gyflym, gosodwch <ph name="APP_NAME" /> drwy glicio'r botwm gosod</translation>
 <translation id="8673026256276578048">Chwilio'r We...</translation>
@@ -7115,6 +7126,7 @@ Cadwch eich ffeil allwedd mewn man diogel. Bydd ei hangen arnoch i greu fersiyna
 <translation id="8707318721234217615">Bylchau rhwng llythyrau</translation>
 <translation id="8707562594602678416">Lleoedd</translation>
 <translation id="8708000541097332489">Clirio wrth adael</translation>
+<translation id="8708043578976142479"><ph name="TAB_COUNT" /> · <ph name="GROUP_COUNT" /></translation>
 <translation id="870805141700401153">Llofnodi Cod Unigol Microsoft</translation>
 <translation id="8708671767545720562">&amp;Rhagor o Wybodaeth</translation>
 <translation id="8709234440040320647">(Modd ynysig)</translation>

@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Cais optio allan</translation>
 <translation id="1196534270480620381">Rhowch grynodeb byr i mi o'r dudalen hon</translation>
 <translation id="1199631150313925648">Rhoi yn bwrpasol</translation>
+<translation id="1199677389457917587">Gemini, tasg wedi'i gwneud</translation>
 <translation id="1199963004393929848">Thema werdd</translation>
 <translation id="1201402288615127009">Nesaf</translation>
 <translation id="1204075260022434100">{count,plural, =1{Mae'r nod tudalen wedi'i gadw i "{title}" yn eich cyfrif, {email}}zero{Mae {count} nod tudalen wedi'u cadw i "{title}" yn eich cyfrif, {email}.}two{Mae {count} nod tudalen wedi'u cadw i "{title}" yn eich cyfrif, {email}.}few{Mae {count} nod tudalen wedi'u cadw i "{title}" yn eich cyfrif, {email}.}many{Mae {count} nod tudalen wedi'u cadw i "{title}" yn eich cyfrif, {email}.}other{Mae {count} nod tudalen wedi'u cadw i "{title}" yn eich cyfrif, {email}.}}</translation>
@@ -878,6 +879,7 @@
 <translation id="372115889256123713">ffeiliau sydd wedi’u storio dros dro</translation>
 <translation id="3725081662140949903">I atal eraill rhag defnyddio'ch cyfrinair, agorwch yr ap <ph name="APP" /> i newid eich cyfrinair</translation>
 <translation id="372676576864368480">Awtolenwi'r rhif cerdyn sy'n gorffen â <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Trefnu yn ôl</translation>
 <translation id="3738428049780661523">Crëwyd <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Rhôl Camera</translation>
 <translation id="3743545564993953213">Mae'r wefan hon yn ceisio agor yr ap "Llwybrau Byr".</translation>
@@ -1750,6 +1752,7 @@ Rhaid galluogi Handoff hefyd yn adran Cyffredinol y Gosodiadau, a rhaid i'ch dyf
 <translation id="6418346271604475326">Wrthi'n paratoi PDF</translation>
 <translation id="6420292512900923139">Trafferth wrth fewnforio'ch data</translation>
 <translation id="6421038304268477484">Testun wedi'i gyfieithu</translation>
+<translation id="6423067242406265958">Gemini, tasg yn rhedeg</translation>
 <translation id="6429213933892582367">Agorwch Opsiynau Cyfrinair</translation>
 <translation id="6435236283694032571">Ychwanegu at y Rhestr Ddarllen</translation>
 <translation id="6435307030888827407">Aros wedi'ch allgofnodi</translation>
@@ -1791,6 +1794,7 @@ Rhaid galluogi Handoff hefyd yn adran Cyffredinol y Gosodiadau, a rhaid i'ch dyf
 <translation id="6527303717912515753">Rhannu</translation>
 <translation id="6529706885792457023">Gwnaethoch drefnu 15+ o dabiau</translation>
 <translation id="6532106788206463496">Cadw'r newidiadau</translation>
+<translation id="653537759570214460">Enw (A - Z)</translation>
 <translation id="6536759809440150308">Agor <ph name="GROUP_TITLE" />, grŵp o <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">enghraifft.com</translation>
 <translation id="6538776393003671043">Bydd Chrome yn cynnig ei gadw yn Google Wallet y tro nesaf y byddwch yn ei ddefnyddio</translation>
@@ -2571,6 +2575,7 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="8888595487174963247">Tynnu'r Atgoffwr</translation>
 <translation id="8890516388109605451">Ffynonellau</translation>
 <translation id="8893208530912252670">Fideos</translation>
+<translation id="8895196096783790958">Gemini, angen mewnbwn</translation>
 <translation id="890009681345348416">40+ cyfrinair wedi'u llenwi'n awtomatig</translation>
 <translation id="8900845556227858314">Ap Pori</translation>
 <translation id="8903042868629070803">Os ydych yn 18 oed neu'n hŷn, mae Google hefyd yn defnyddio'ch hanes i <ph name="BEGIN_LINK" />hyfforddi modelau AI cynhyrchiol<ph name="END_LINK" />. Gallwch <ph name="BEGIN_LINK" />ddiffodd hwn<ph name="END_LINK" /> ar gyfer sgyrsiau yn y dyfodol unrhyw bryd.</translation>
@@ -2672,6 +2677,7 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="9218430445555521422">Gosod fel diofyn</translation>
 <translation id="9219103736887031265">Lluniau</translation>
 <translation id="9219154867334666734">Chwilio Tabiau…</translation>
+<translation id="9220705856574453961">Enw (Z - A)</translation>
 <translation id="9223358826628549784">Wedi anfon adroddiad am doriad.</translation>
 <translation id="926455622548529175">Newid a Dileu</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

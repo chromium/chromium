@@ -303,6 +303,7 @@ Wenn diese Richtlinie aktiviert ist, ist die Remote Attestation der Identität g
       Wird sie auf "false" gesetzt, wird das Kästchen für "Immer zulassen" nicht angezeigt und der Nutzer jedes Mal, wenn ein externes Protokoll aufgerufen wird, zur Bestätigung aufgefordert.</translation>
 <translation id="1181598794547737681">Benutzeroberfläche für Download-Infofeld aktivieren</translation>
 <translation id="1182701225491473405">Einstellungen für Controlled Frame</translation>
+<translation id="1183454578313149259">Dem standardmäßigen Einführungsprozess für TLS 1.3 Early Data folgen</translation>
 <translation id="1184531093651606913">Das Laden von Erweiterungen über die Befehlszeile wird verhindert</translation>
 <translation id="1184562656144537588">Manifest V2 ist nur für erzwungene Erweiterungen aktiviert</translation>
 <translation id="11903325225202653">Wenn du die Richtlinie auf "True" setzt, bleibt der Modus mit hohem Kontrast aktiviert. Wenn du die Richtlinie auf "False" setzt, bleibt der Modus mit hohem Kontrast deaktiviert.
@@ -808,6 +809,9 @@ Wenn die Richtlinie nicht konfiguriert ist, wird das Verhalten der Funktion durc
 <translation id="1523587744262636189">Port 10080 (Blockierung kann bis 01.04.2022 aufgehoben werden)</translation>
 <translation id="1523774894176285446">Für konfigurierte Websites soll ein alternativer Browser geöffnet werden.</translation>
 <translation id="152657506688053119">Liste alternativer URLs für den Standardsuchanbieter</translation>
+<translation id="1531695173928612601">Mit dieser Richtlinie wird die Einstellung „Modus für hohe Effizienz“ aktiviert oder deaktiviert. Die Einstellung bewirkt, dass Tabs nach einer bestimmten Zeit im Hintergrund geschlossen werden, um Arbeitsspeicher freizugeben.
+
+Wenn diese Richtlinie nicht konfiguriert ist, kann der Endnutzer diese Einstellung unter chrome://settings/performance auf dem Desktop und unter ChromeOS selbst anpassen. Unter Android gibt es keine für Nutzer sichtbare Einstellung. Wenn diese Richtlinie also nicht konfiguriert ist, wird der Modus für hohe Effizienz deaktiviert.</translation>
 <translation id="1533353321560451784">Vids (wird seit Version 143 unterstützt)</translation>
 <translation id="1534007181698071943">Erlaubt die standardmäßige Deaktivierung von unloud-Event-Handlern während der Einstellungsphase</translation>
 <translation id="1534485784652519884">Wenn diese Richtlinie konfiguriert ist, kannst du eine Liste mit URL‑Mustern erstellen, durch die angegeben wird, welche Websites JavaScript ausführen dürfen.
@@ -1512,9 +1516,6 @@ Wird sie nicht konfiguriert, ist die Funktion „Zum Anrufen klicken“ standard
      </translation>
 <translation id="1919802376548418720">Mit der KDC-Richtlinie können Anmeldedaten delegiert werden.</translation>
 <translation id="1920046221095339924">Verwaltete Sitzung auf Gerät zulassen</translation>
-<translation id="1920772397574801429">Wenn die Richtlinie konfiguriert ist, werden die Typen von Konten festgelegt, die von der Android-Authentifizierungs-App angegeben werden, die die Authentifizierung durch <ph name="HTTP_NEGOTIATE" /> unterstützt, z. B. die Kerberos-Authentifizierung. Diese Informationen sollten vom Anbieter der Authentifizierungs-App bereitgestellt werden. Weitere Informationen findest du in den Chromium-Projekten unter https://goo.gl/hajyfN.
-
-      Wenn die Richtlinie nicht konfiguriert ist, wird die <ph name="HTTP_NEGOTIATE" />-Authentifizierung bei Android deaktiviert.</translation>
 <translation id="1923704782248889851">Spracheingabe aktivieren</translation>
 <translation id="1924085079572112898">Einstellungen von F11 sind deaktiviert</translation>
 <translation id="1924393228810864764">Ursprüngen isolierter Web‑Apps nicht erlauben, Controlled Frame zu verwenden</translation>
@@ -1759,6 +1760,27 @@ Diese Richtlinie ist normalerweise zum Schutz vor Phishing deaktiviert.</transla
       Wenn die Richtlinie deaktiviert oder nicht konfiguriert ist bzw. der Gastmodus des Browsers durch <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> deaktiviert ist, können sowohl neue als auch vorhandene Profile verwendet werden.</translation>
 <translation id="2070744136203607632">Keine DNS-Abfangprüfungen ausführen</translation>
 <translation id="2072613440623913880">„Automatischer Klick“ auf dem Anmeldebildschirm aktivieren</translation>
+<translation id="2073193971250475399">Konfiguriert Filter, um auszuwählen, welche Clientzertifikate in <ph name="PRODUCT_NAME" />-Sicherheitssignalberichte aufgenommen werden. Diese Berichte senden Informationen zum Browser- und Gerätestatus an <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />. Administratoren können diese Informationen verwenden, um <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" />-Regeln zu konfigurieren.
+
+Mit dieser Richtlinie kannst du Filter auf der Grundlage von Clientzertifikatattributen wie Distinguished Name von ISSUER und/oder SUBJECT definieren. <ph name="PRODUCT_NAME" /> berücksichtigt in den Signalberichten nur Zertifikate, die mindestens einem der angegebenen Filter entsprechen.
+
+Jeder Selektor unterstützt die Abschnitte <ph name="ISSUER_STRING_VALUE" /> und <ph name="SUBJECT_STRING_VALUE" /> mit nicht leeren Stringwerten für <ph name="FILTER_STRING_COMMON_NAME" />, <ph name="FILTER_STRING_LOCALITY" />, <ph name="FILTER_STRING_ORGANIZATION" /> oder <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />. Selektoren mit Schlüsseln, aber ohne verwendbaren <ph name="ISSUER_STRING_VALUE" />- oder <ph name="SUBJECT_STRING_VALUE" />-Wert (z. B. nur unbekannte Schlüssel oder nur leere Werte oder Werte, die keine Strings sind) werden ignoriert.
+
+     Beispiele für die Verwendung des Abschnitts <ph name="SELECTOR_PLACEHOLDER" />:
+
+      * Wenn für <ph name="SELECTOR_PLACEHOLDER" /> „<ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />“ festgelegt ist, werden nur Clientzertifikate ausgewählt, die über ein Zertifikat mit dem CommonName <ph name="ISSUER_CN_PLACEHOLDER" /> ausgestellt wurden.
+
+      * Wenn <ph name="SELECTOR_PLACEHOLDER" /> sowohl den Abschnitt <ph name="ISSUER_STRING_VALUE" /> als auch den Abschnitt <ph name="SUBJECT_STRING_VALUE" /> enthält, werden nur Clientzertifikate ausgewählt, die beide Bedingungen erfüllen.
+
+      * Wenn <ph name="SELECTOR_PLACEHOLDER" /> einen <ph name="SUBJECT_STRING_VALUE" />-Abschnitt mit dem Wert <ph name="FILTER_STRING_ORGANIZATION" /> enthält, muss ein Zertifikat mindestens eine Organisation haben, die mit dem angegebenen Wert übereinstimmt, um ausgewählt zu werden.
+
+      * Wenn <ph name="SELECTOR_PLACEHOLDER" /> einen <ph name="SUBJECT_STRING_VALUE" />-Abschnitt mit einem <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />-Wert enthält, muss ein Zertifikat mindestens eine Organisationseinheit haben, die mit dem angegebenen Wert übereinstimmt, um ausgewählt zu werden.
+
+      * Wenn für <ph name="SELECTOR_PLACEHOLDER" /> <ph name="EMPTY_DICTIONARY" /> festgelegt ist, wird die Auswahl der Clientzertifikate nicht zusätzlich eingeschränkt, sodass jedes Clientzertifikat ausgewählt wird.
+
+      Wenn die Richtlinie nicht konfiguriert ist, werden bei der Signalberichterstellung keine Clientzertifikate ausgewählt. Wenn die Richtlinie auf eine leere Liste gesetzt ist, werden ebenfalls keine Clientzertifikate ausgewählt.
+
+*Wichtig*: Diese Richtlinie ist nur wirksam, wenn die Richtlinie „<ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" />“ aktiviert ist, die die allgemeine Funktion zum Senden von Sicherheitssignalen aus Chrome steuert.</translation>
 <translation id="2073552873076775140">Anmeldung in <ph name="PRODUCT_NAME" /> erlauben</translation>
 <translation id="2075732129949889165">Crostini-Ansible-Playbook</translation>
 <translation id="2076158466157390917">Automatische Bereinigung während der Anmeldung steuern</translation>
@@ -2264,6 +2286,15 @@ Ist diese Richtlinie konfiguriert, können Nutzer den Wert nicht überschreiben.
 
 Ist sie nicht konfiguriert, ist der Datenschutzbildschirm anfangs deaktiviert, Nutzer können ihn jedoch steuern.</translation>
 <translation id="2413899611035194909">Optionen für Bedienungshilfen im Taskleistenmenü des Anmeldebildschirms anzeigen</translation>
+<translation id="2414296226525933804">Mit dieser Richtlinie wird festgelegt, ob im Hintergrund ausgeführte Webinhalte mit Vordergrundpriorität ausgeführt werden müssen.
+
+Standardmäßig optimiert der Browser Ressourcen, indem er Inhalte von im Hintergrund ausgeführten Tabs weniger priorisiert. Wenn du diese Richtlinie aktivierst, wird dieses Verhalten überschrieben und Tabs im Hintergrund werden genauso geplant wie der aktive Tab.
+
+Beachte, dass das Erzwingen der Vordergrundpriorität für im Hintergrund ausgeführte Inhalte die Reaktionsfähigkeit des aktiven Tabs leicht beeinträchtigen kann.
+
+Wenn diese Richtlinie aktiviert ist, werden alle Webinhalte mit Vordergrundpriorität ausgeführt, unabhängig von ihrem Sichtbarkeitsstatus.
+
+Wenn diese Richtlinie deaktiviert oder nicht konfiguriert ist, bestimmt der Browser die Priorität anhand der Standardheuristik (z. B. indem Inhalte weniger priorisiert werden, die nicht sichtbar sind, keinen Ton wiedergeben oder nicht an Videoanrufen beteiligt sind…).</translation>
 <translation id="2414712434655365347">HTTP-Header-Einschleusung für bestimmte URL-Muster konfigurieren</translation>
 <translation id="2415715982424988916">Entdecken (seit Version 91 unterstützt)</translation>
 <translation id="2420958105721932612">Gibt an, wie eine App installiert wird. AVAILABLE: Die App wird nicht automatisch installiert, Nutzer können sie jedoch installieren. Wenn die Richtlinie nicht festgelegt wird, ist diese Option standardmäßig ausgewählt. FORCE_INSTALLED: Die App wird automatisch installiert und Nutzer können sie nicht deinstallieren. BLOCKED: Die App ist gesperrt und kann nicht installiert werden. Falls die App unter einer früheren Richtlinie installiert wurde, wird sie deinstalliert.</translation>

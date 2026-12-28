@@ -432,6 +432,7 @@
 <translation id="1464047267926346987">შეინახეთ თქვენი პაროლები, სანიშნეები და ა.შ.</translation>
 <translation id="1465176863081977902">აუდიოს მისამართის კ&amp;ოპირება</translation>
 <translation id="146522654774760805">პაროლები და ავტომატური შევსება</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{1 ჯგუფი}other{# ჯგუფი}}</translation>
 <translation id="1467005863208369884">ამ ფაილის დადასტურება ვერ მოხერხდება, რადგან Safe Browsing გამორთულია</translation>
 <translation id="1467432559032391204">მარცხენა</translation>
 <translation id="1468571364034902819">ამ პროფილის გამოყენება ვერ მოხერხდება</translation>
@@ -597,9 +598,11 @@
 <translation id="1641113438599504367">Safe Browsing</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{1 სხვა პაროლის იმპორტირება ვერ მოხერხდა, რადგან მისი ფორმატი არასწორია}other{{NUM_PASSWORDS} სხვა პაროლის იმპორტირება ვერ მოხერხდა, რადგან მათი ფორმატი არასწორია}}</translation>
 <translation id="1642299742557467312">ამ ფაილმა, შესაძლოა, დააზიანოს თქვენი მოწყობილობა</translation>
+<translation id="1643866364773969235">წაკითხვის რეჟიმი: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">ისტორია</translation>
 <translation id="1644852018355792105">შეიყვანეთ Bluetooth წვდომის გასაღები მოწყობილობისთვის <ph name="DEVICE" /></translation>
 <translation id="1645004815457365098">უცნობი წყარო</translation>
+<translation id="164527716186311604">{COUNT,plural, =1{1 ჩანართი}other{# ჩანართი}}</translation>
 <translation id="1647408325348388858">გსურთ გახსნათ და რედაქტირება გაუწიოთ ფაილს (<ph name="FILE_NAME" />) ამ ვებ-აპში?</translation>
 <translation id="1648401604841225489">თქვენი წვდომის გასაღებების განბლოკვა</translation>
 <translation id="1650723160137517362">ბმულის გახსნა ქვედა ხედში</translation>
@@ -1174,6 +1177,7 @@
 <translation id="2270627217422354837">დომენებში: <ph name="DOMAINS" /> არსებულ ნებისმიერ მოწყობილობასთან მონაცემთა მიმოცვლა</translation>
 <translation id="2270668657177045040">საიტი და მისი ქვედომენები ნახავენ, რომელი დაკავშირებული ვებ-აპებია დაყენებული თქვენს მოწყობილობაში.</translation>
 <translation id="2271452184061378400">თქვენი ჩანართების ჯგუფები აქ ინახება</translation>
+<translation id="2271712064833831341">წაკითხვის რეჟიმი: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">შეიტყვეთ ვებ-აპების ინსტალაციის შესახებ</translation>
 <translation id="2275352532065325930">ჩანართებში ძიების პოზიცია</translation>
 <translation id="2276192166848926921">გსურთ ანგარიშის შეცვლა?</translation>
@@ -1524,6 +1528,7 @@
 <translation id="2667144577800272420">იმ ბმულების გასახსნელად, რომლებსაც <ph name="APP_NAME" /> ხსნის, დაყენებულია სხვა აპები. ამ ქმედების შედეგად, <ph name="APP_NAME_2" /> და <ph name="APP_NAME_3" /> აღარ გახსნის მხარდაჭერილ ბმულებს.</translation>
 <translation id="2667463864537187133">მართლწერის შემოწმების მართვა</translation>
 <translation id="2668604389652548400">ამოშალეთ ან ჩაანაცვლეთ ის მსგავსი გაფართოებით <ph name="BEGIN_LINK" />Chrome Web Store<ph name="END_LINK" />-იდან</translation>
+<translation id="2668694686149473064">მიიღეთ მისამართები თქვენს ტელეფონში</translation>
 <translation id="2669250147452250961">ჩართეთ, რომ მიიღოთ დათვალიერების ისტორია და ჩანართები სხვა მოწყობილობებიდან</translation>
 <translation id="2669454659051515572">ჩამოტვირთული ფაილების ნახვას შეძლებს ამ მოწყობილობის ნებისმიერი მომხმარებელი</translation>
 <translation id="2670102641511624474"><ph name="APP_NAME" /> Chrome-ის ჩანართს აზიარებს.</translation>
@@ -1851,6 +1856,7 @@
 <translation id="3022978424994383087">წარმოთქმულის აღქმა ვერ მოხერხდა.</translation>
 <translation id="3023204744987201088">&amp;საკონტაქტო ინფორმაცია</translation>
 <translation id="3025905136198521738">გაყოფილი ხედის დაყენება — მარცხენა ხედი აქტიურია</translation>
+<translation id="3026804959530722774">უფრო ადრე</translation>
 <translation id="3028445648481691885">ჩამოტვირთვა გაუქმდა</translation>
 <translation id="3030772324014024606">რედაქტირება</translation>
 <translation id="3030795534674718505">დაშვებული აქვს, მათ მიერ თქვენ შესახებ შენახული ინფორმაციის გამოყენება</translation>
@@ -4073,6 +4079,7 @@
 <translation id="5408750356094797285">მასშტაბი: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">თქვენი Google ანგარიშიდან</translation>
 <translation id="5410889048775606433">ფუქსიისფერი</translation>
+<translation id="5411340946407829490">მიიღეთ გადახდის მეთოდები თქვენს ტელეფონში</translation>
 <translation id="5414566801737831689">მონახულებული ვებგვერდების სიმბოლოების წაკითხვა</translation>
 <translation id="5414836363063783498">დადასტურება…</translation>
 <translation id="5415497281076257439">ფრაზა</translation>
@@ -4497,6 +4504,7 @@
 <translation id="5902400038326841449">Google პაროლების მმართველი გამორთულია</translation>
 <translation id="5902892210366342391">გაფრთხილებების ნახვა ინკოგნიტო რეჟიმში დაუცველ საიტებზე გადასვლამდე</translation>
 <translation id="5906457147959147328">განაგრძეთ ამ საიტის დაშვება, გამოიყენოს იდენტიფიკატორები დაცული კონტენტის დასაკრავად</translation>
+<translation id="5906549184882174190">იზოლირებული</translation>
 <translation id="5910363049092958439">გამოსახულების შენ&amp;ახვა, როგორც…</translation>
 <translation id="5911030830365207728">Google Translate</translation>
 <translation id="5911545422157959623">სანიშნეები მიუწვდომელია სტუმრის რეჟიმში</translation>
@@ -4577,7 +4585,6 @@
 <translation id="5990386583461751448">ნათარგმნია</translation>
 <translation id="5991039386730545918">თქვენ მიერ არჩეული გვერდის ფერთა სქემა გამოიყენება მხოლოდ მაშინ, როცა სისტემის მაღალი კონტრასტი ჩართულია</translation>
 <translation id="5992652489368666106">მინდვრების გარეშე</translation>
-<translation id="599463189994396731">ფაილები, რომლებსაც გახსნით ან რომლებიც გაზიარებულია თქვენთან, აქ გამოჩნდება</translation>
 <translation id="5996490984199062729">თქვენი პროფილი არ არის კონფიგურირებული</translation>
 <translation id="5997337190805127100">შეიტყვეთ მეტი საიტების წვდომის შესახებ</translation>
 <translation id="5997562608469198702">დეტალების ჩვენება <ph name="MODEL_CATEGORY" />-ისთვის</translation>
@@ -6090,6 +6097,7 @@
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{ავტომატური შევსების # ჩანაწერი}other{ავტომატური შევსების # ჩანაწერი}}</translation>
 <translation id="7625568159987162309">ნებართვებისა და საიტების მასშტაბით შენახული მონაცემების ნახვა</translation>
 <translation id="7625823789272218216">ახალი ჩანართი მარცხნივ</translation>
+<translation id="7627109282234426195">ისტორიის სინქრონიზაცია ჩანართების მოწყობილობების მიხედვით სანახავად</translation>
 <translation id="762730429396410864">ვებსაიტებისთვის მოხსენებული CPU-ს ეფექტურობის დონის ხელით დაყენება</translation>
 <translation id="7627749368210392160">საიტები გამოიყენებს ამ ფუნქციას, რათა მიიღოს წვდომა თქვენს ლოკალურ ქსელში ჩართულ სხვა მოწყობილობებზე</translation>
 <translation id="7629206210984165492">მშვიდი</translation>
@@ -6608,12 +6616,14 @@
 <translation id="8187447507633277520">გამოიყენეთ თითის ანაბეჭდი პაროლების შევსებისას</translation>
 <translation id="8188389033983459049">გასაგრძელებლად შეამოწმეთ თქვენი მოწყობილობის პარამეტრები და ჩართეთ ის</translation>
 <translation id="8188742492803591566">თქვენი ეკრანის ტრანსლირების დასაწყებად შეიყვანეთ Chromecast-ზე ან ტელევიზორზე ნაჩვენები წვდომის კოდი.</translation>
+<translation id="8189110906053751347">+<ph name="COUNT" /> სხვა <ph name="START_TIME" /> საათზე</translation>
 <translation id="8189257540098107776">Google პაროლების მმართველი მიუწვდომელია</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> და კიდევ 1}other{<ph name="TAB_TITLES" /> და კიდევ #}}</translation>
 <translation id="8191230140820435481">მართეთ თქვენი პროგრამები, გაფართოებები, და თემები</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" />-ს სურს თქვენს ეკრანზე არსებული კონტენტის გაზიარება.</translation>
 <translation id="8192987867137903606">ხმოვანი შეყვანის შეწყვეტა</translation>
 <translation id="8193195501228940758">წაიშალოს <ph name="WEBSITE" /></translation>
+<translation id="8195191503358432289">პაროლის დამატება</translation>
 <translation id="8197673340773315084">დაამატეთ სახელი ან ლეიბლი, მაგალითად, „სამსახურის“ ან „პირადი“</translation>
 <translation id="8198181050118789419">თემა: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">მიმდინარეობს ჩანართის ტრანსლირება</translation>
@@ -7038,6 +7048,7 @@
 <translation id="8654151524613148204">ფაილი ძალიან დიდია თქვენს კომპიუტერში დასამუშავებლად. ბოდიშს გიხდით.</translation>
 <translation id="8657393004602556571">გსურთ გამოხმაურების გაუქმება?</translation>
 <translation id="865857184419171576">სუბტიტრების თარგმნა ენაზე:</translation>
+<translation id="8658910394911948412">მოწყობილობის სხვა ჩანართები</translation>
 <translation id="865936634714975126">დაამატეთ მოთხოვნის პარამეტრები URL-ში, რომ აირჩიოთ ტიპები გვერდის ჩატვირთვაში. მაგალითად: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">განახლება დაგეგმილია</translation>
 <translation id="8660288500924118793">თქვენს კალენდარს იმიტომ ხედავთ, რომ მარტივად გადახვიდეთ მომავალ მოვლენაზე Outlook Calendar-ში.
@@ -7053,6 +7064,7 @@
 <translation id="8665110742939124773">თქვენ მიერ შეყვანილი წვდომის კოდი არასწორია. ცადეთ ხელახლა.</translation>
 <translation id="8666321716757704924">ნებართვების ხელახლა დაიშვა <ph name="WEBSITE" />-ისთვის</translation>
 <translation id="8667261224612332309">თქვენი ზოგიერთი პაროლის გაუმჯობესება შეიძლება</translation>
+<translation id="8667433043788154806">ასევე <ph name="START_TIME" /> საათზე</translation>
 <translation id="8667543835349994431">გახსნა &amp;აპით...</translation>
 <translation id="8670537393737592796">აქ უფრო სწრაფად რომ დაბრუნდეთ ხოლმე, დააინსტალირეთ <ph name="APP_NAME" /> — ამისთვის დააწკაპუნეთ ინსტალაციის ღილაკზე</translation>
 <translation id="8673026256276578048">ძიება ინტერნეტში…</translation>
@@ -7093,6 +7105,7 @@
 <translation id="8707318721234217615">ინტერვალი ასო-ნიშნებს შორის</translation>
 <translation id="8707562594602678416">ადგილები</translation>
 <translation id="8708000541097332489">გასუფთავება გასვლისას</translation>
+<translation id="8708043578976142479"><ph name="TAB_COUNT" /> · <ph name="GROUP_COUNT" /></translation>
 <translation id="870805141700401153">Microsoft ის ინდივიდუალური კოდური ხელმოწერა</translation>
 <translation id="8708671767545720562">&amp;დამატებითი ინფორმაცია</translation>
 <translation id="8709234440040320647">(იზოლირებული რეჟიმი)</translation>

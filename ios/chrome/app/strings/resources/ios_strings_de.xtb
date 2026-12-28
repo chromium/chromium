@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Anfrage zur Ablehnung</translation>
 <translation id="1196534270480620381">Gib mir eine kurze Zusammenfassung dieser Seite</translation>
 <translation id="1199631150313925648">Manuell eingeben</translation>
+<translation id="1199677389457917587">Gemini, Aufgabe erledigt</translation>
 <translation id="1199963004393929848">Grünes Design</translation>
 <translation id="1201402288615127009">Weiter</translation>
 <translation id="1204075260022434100">{count,plural, =1{Lesezeichen unter „{title}“ in deinem Konto {email} gespeichert}other{{count} Lesezeichen unter „{title}“ in deinem Konto {email} gespeichert}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Webseite geladen</translation>
 <translation id="2236949375853147973">Meine Aktivitäten</translation>
 <translation id="2240256190924001613">Konfigurationsprofil verfügbar</translation>
+<translation id="2241594480823786541">Gemini-Aktion</translation>
 <translation id="2245007488813216650">Wird übersetzt…</translation>
 <translation id="2246445006133863463">Damit kannst du per Spracheingabe mit Gemini chatten</translation>
 <translation id="2249119578464404734">Oben auf dem Bildschirm auf das Suchsymbol tippen</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">Von <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Kein Safe Browsing</translation>
 <translation id="233375395665273385">Löschen und abmelden</translation>
+<translation id="2348296388275815554">Seite wird geladen</translation>
 <translation id="2350463587705616331">Hintergrund in Sepia</translation>
 <translation id="2351097562818989364">Übersetzungseinstellungen zurückgesetzt</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Du kannst dein Passwort für {DOMAIN_ONE} in deinem Google-Konto ({EMAIL}) speichern.}=2{Du kannst deine Passwörter für {DOMAIN_ONE} und {DOMAIN_TWO} in deinem Google-Konto ({EMAIL}) speichern.}=3{Du kannst deine Passwörter für {DOMAIN_ONE}, {DOMAIN_TWO} und {OTHER_DOMAINS_COUNT} weitere Domain in deinem Google-Konto {EMAIL} speichern.}other{Du kannst deine Passwörter für {DOMAIN_ONE}, {DOMAIN_TWO} und {OTHER_DOMAINS_COUNT} weitere Domains in deinem Google-Konto ({EMAIL}) speichern}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">im Cache gespeicherte Dateien</translation>
 <translation id="3725081662140949903">Wenn du verhindern möchtest, dass andere Personen dein Passwort verwenden, öffne die <ph name="APP" /> App und ändere es</translation>
 <translation id="372676576864368480"><ph name="LAST_DIGITS" /> als Endziffern der Kartennummer automatisch einfügen</translation>
+<translation id="3735740477244556633">Sortieren nach</translation>
 <translation id="3738428049780661523">Erstellt: <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Aufnahmen</translation>
 <translation id="3743545564993953213">Diese Website versucht, die App „Verknüpfungen“ zu öffnen.</translation>
@@ -1748,6 +1752,7 @@ Handoff muss auch im Abschnitt „Allgemein“ deiner Einstellungen aktiviert se
 <translation id="6418346271604475326">PDF wird vorbereitet</translation>
 <translation id="6420292512900923139">Probleme beim Importieren deiner Daten</translation>
 <translation id="6421038304268477484">Übersetzter Text</translation>
+<translation id="6423067242406265958">Gemini, Aufgabe wird ausgeführt</translation>
 <translation id="6429213933892582367">Öffne „Passwortoptionen“</translation>
 <translation id="6435236283694032571">Zur Leseliste hinzufügen</translation>
 <translation id="6435307030888827407">Abgemeldet bleiben</translation>
@@ -2569,6 +2574,7 @@ Du kannst „Level Up“ jederzeit wieder aktivieren.</translation>
 <translation id="8888595487174963247">Erinnerung entfernen</translation>
 <translation id="8890516388109605451">Quellen</translation>
 <translation id="8893208530912252670">Videos</translation>
+<translation id="8895196096783790958">Gemini, Eingabe erforderlich</translation>
 <translation id="890009681345348416">Über 40 Passwörter wurden automatisch ausgefüllt,</translation>
 <translation id="8900845556227858314">Browser-App</translation>
 <translation id="8903042868629070803">Wenn du mindestens 18 Jahre alt bist, verwendet Google deinen Verlauf auch, um <ph name="BEGIN_LINK" />generative KI-Modelle zu trainieren<ph name="END_LINK" />. Du kannst dies für zukünftige Chats jederzeit <ph name="BEGIN_LINK" />deaktivieren<ph name="END_LINK" />.</translation>

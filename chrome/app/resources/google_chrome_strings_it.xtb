@@ -106,6 +106,7 @@
 <translation id="1975069140856174874">La prossima volta che aprirai Chrome sul tuo <ph name="DEVICE_TYPE" />, ti verrà chiesto se vuoi attivare le migliori funzionalità di sicurezza di Google.</translation>
 <translation id="1975400514743766362">Porta con te la sicurezza di Google ovunque ti trovi con l'app Chrome sul tuo <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Maggiore sicurezza ovunque ti trovi con la Navigazione sicura avanzata su Chrome per iOS</translation>
+<translation id="1991042352722939351">Per usare i metodi di pagamento salvati su più dispositivi, scansiona il codice QR con la fotocamera dello smartphone per accedere a Chrome.</translation>
 <translation id="2001586581944147178">Rendi più difficile vedere quali siti visiti alle persone che hanno accesso al tuo traffico internet. Chrome utilizza una connessione sicura per cercare l'indirizzo IP di un sito nel DNS (Domain Name System).</translation>
 <translation id="2018879682492276940">Installazione non riuscita. Riprova.</translation>
 <translation id="2024959665595762054">Verifica la tua identità per usare e salvare i dati di Chrome nel tuo Account Google</translation>
@@ -596,6 +597,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="6718739135284199302">Rendi Chrome più veloce</translation>
 <translation id="6734827584173583205">Non hai visitato il sito di recente. Chrome ha rimosso <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> e altre <ph name="COUNT" /> autorizzazioni.</translation>
 <translation id="6737759643107005803">Torna a Gemini non gestito da <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Per usare gli indirizzi salvati su più dispositivi, scansiona il codice QR con la fotocamera dello smartphone per accedere a Chrome.</translation>
 <translation id="674891594898436429">Chiudi la ricerca attiva in questa scheda</translation>
 <translation id="6750954913813541382">Per correggere gli errori ortografici, Chrome invia a Google il testo che digiti nel browser</translation>
 <translation id="6760235774835597023">Accelera i siti con il motore V8 di Chrome, ma rende Chrome leggermente meno resistente agli attacchi. Questa impostazione è attiva.</translation>

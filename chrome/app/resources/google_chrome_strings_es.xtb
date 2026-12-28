@@ -110,6 +110,7 @@ Es posible que algunas funciones no estén disponibles y que no se guarden los c
 <translation id="1975069140856174874">La próxima vez que abras Chrome en tu <ph name="DEVICE_TYPE" />, verás una petición para obtener las mejores funciones de seguridad de Google.</translation>
 <translation id="1975400514743766362">Llévate la seguridad de Google a cualquier lugar con la aplicación Chrome en tu <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Aumenta tu seguridad estés donde estés con Navegación segura mejorada en Chrome para iOS</translation>
+<translation id="1991042352722939351">Para usar tus métodos de pago guardados en todos tus dispositivos, escanea el código QR con la cámara de tu teléfono para iniciar sesión en Chrome.</translation>
 <translation id="2001586581944147178">Haz que a las personas con acceso a tu tráfico de Internet les resulte más complicado ver los sitios que visitas. Chrome usa una conexión segura para buscar la dirección IP de un sitio en el DNS (sistema de nombres de dominio).</translation>
 <translation id="2018879682492276940">No se ha podido realizar la instalación. Vuelve a intentarlo.</translation>
 <translation id="2024959665595762054">Para usar y guardar los datos de Chrome en tu cuenta de Google, verifica tu identidad</translation>
@@ -605,6 +606,7 @@ Google Chrome no puede recuperar tu configuración.</translation>
 <translation id="6718739135284199302">Aumenta la velocidad de Chrome</translation>
 <translation id="6734827584173583205">No has visitado el sitio recientemente. Chrome ha eliminado <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> y <ph name="COUNT" /> más.</translation>
 <translation id="6737759643107005803">Volver a Gemini no gestionado por <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Para usar tus direcciones guardadas en todos tus dispositivos, escanea el código QR con la cámara de tu teléfono para iniciar sesión en Chrome.</translation>
 <translation id="674891594898436429">Cerrar búsqueda activa en esta pestaña</translation>
 <translation id="6750954913813541382">Chrome envía a Google el texto que escribes en el navegador para corregir los errores ortográficos</translation>
 <translation id="6760235774835597023">Acelera los sitios con el motor V8 de Chrome, pero hace que Chrome sea un poco menos resistente a los ataques. Esta opción está activada.</translation>

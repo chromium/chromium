@@ -106,6 +106,7 @@
 <translation id="1975069140856174874">Wenn du Chrome das nächste Mal auf deinem <ph name="DEVICE_TYPE" /> öffnest, erscheint ein Hinweis, wie du die besten Sicherheitsfunktionen von Google nutzen kannst.</translation>
 <translation id="1975400514743766362">Mit der Chrome App auf deinem <ph name="DEVICE_TYPE" /> die Sicherheitsfunktionen von Google unterwegs nutzen</translation>
 <translation id="1979600810166324878">Mit dem erweiterten Safe Browsing in Chrome für iOS bist du unterwegs besser geschützt</translation>
+<translation id="1991042352722939351">Wenn du deine gespeicherten Zahlungsmethoden auf mehreren Geräten verwenden möchtest, scanne den QR-Code mit der Kamera deines Smartphones, um dich in Chrome anzumelden.</translation>
 <translation id="2001586581944147178">Du kannst es Personen mit Zugriff auf deinen Internetverkehr erschweren, zu sehen, welche Websites du besuchst. Chrome nutzt eine verschlüsselte Verbindung, um die IP-Adresse einer Website im DNS (Domain Name System) zu ermitteln.</translation>
 <translation id="2018879682492276940">Fehler bei der Installation. Bitte versuch es noch einmal.</translation>
 <translation id="2024959665595762054">Bestätige deine Identität, um Chrome-Daten in deinem Google-Konto zu verwenden und zu speichern</translation>
@@ -596,6 +597,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="6718739135284199302">Chrome noch schneller machen</translation>
 <translation id="6734827584173583205">Du hast diese Website in letzter Zeit nicht besucht. Chrome hat „<ph name="PERMISSION_1" />“, „<ph name="PERMISSION_2" />“ und <ph name="COUNT" /> weitere Berechtigungen entfernt.</translation>
 <translation id="6737759643107005803">Zurück zu der Gemini-Version wechseln, die nicht von <ph name="DOMAIN" /> verwaltet wird</translation>
+<translation id="6741601331774111122">Wenn du deine gespeicherten Adressen auf mehreren Geräten verwenden möchtest, scanne den QR-Code mit der Kamera deines Smartphones, um dich in Chrome anzumelden.</translation>
 <translation id="674891594898436429">Aktive Suche in diesem Tab schließen</translation>
 <translation id="6750954913813541382">Zur Behebung von Tippfehlern sendet Chrome im Browser eingegebenen Text an Google</translation>
 <translation id="6760235774835597023">Websites werden mit der V8-Engine von Chrome beschleunigt, Chrome wird dadurch aber etwas anfälliger für Angriffe. Diese Einstellung ist aktiviert.</translation>

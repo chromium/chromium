@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">คำขอเลือกไม่ใช้</translation>
 <translation id="1196534270480620381">สรุปหน้านี้แบบสั้นๆ</translation>
 <translation id="1199631150313925648">ป้อนด้วยตนเอง</translation>
+<translation id="1199677389457917587">Gemini ทำงานเสร็จแล้ว</translation>
 <translation id="1199963004393929848">ธีมสีเขียว</translation>
 <translation id="1201402288615127009">ถัดไป</translation>
 <translation id="1204075260022434100">{count,plural, =1{บันทึกบุ๊กมาร์กไปยัง "{title}" ในบัญชี {email} ของคุณแล้ว}other{บันทึกบุ๊กมาร์ก {count} รายการไปยัง "{title}" ในบัญชี {email} ของคุณแล้ว}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">หน้าเว็บโหลดแล้ว</translation>
 <translation id="2236949375853147973">กิจกรรมของฉัน</translation>
 <translation id="2240256190924001613">มีโปรไฟล์การกำหนดค่า</translation>
+<translation id="2241594480823786541">การดำเนินการของ Gemini</translation>
 <translation id="2245007488813216650">กำลังแปล…</translation>
 <translation id="2246445006133863463">สิทธิ์นี้จะทำให้คุณแชทกับ Gemini โดยใช้เสียงได้</translation>
 <translation id="2249119578464404734">แตะไอคอนค้นหาที่ด้านบนของหน้าจอ</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">จาก <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">ไม่มีการปกป้อง</translation>
 <translation id="233375395665273385">ลบและออกจากระบบ</translation>
+<translation id="2348296388275815554">กำลังโหลดหน้าเว็บ</translation>
 <translation id="2350463587705616331">สีพื้นหลังสีซีเปีย</translation>
 <translation id="2351097562818989364">รีเซ็ตการตั้งค่าการแปลภาษาของคุณแล้ว</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{คุณบันทึกรหัสผ่านสำหรับ {DOMAIN_ONE} ไว้ในบัญชี Google {EMAIL} ได้}=2{คุณบันทึกรหัสผ่านสำหรับ {DOMAIN_ONE} และ {DOMAIN_TWO} ไว้ในบัญชี Google {EMAIL} ได้}=3{คุณบันทึกรหัสผ่านสำหรับ {DOMAIN_ONE}, {DOMAIN_TWO} และอีก {OTHER_DOMAINS_COUNT} โดเมนไว้ในบัญชี Google {EMAIL} ได้}other{คุณบันทึกรหัสผ่านสำหรับ {DOMAIN_ONE}, {DOMAIN_TWO} และอีก {OTHER_DOMAINS_COUNT} โดเมนไว้ในบัญชี Google {EMAIL} ได้}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">ไฟล์ที่แคชไว้</translation>
 <translation id="3725081662140949903">หากไม่ต้องการให้ผู้อื่นใช้รหัสผ่านของคุณ ให้เปิดแอป <ph name="APP" /> เพื่อเปลี่ยนรหัสผ่าน</translation>
 <translation id="372676576864368480">ป้อนหมายเลขบัตรที่ลงท้ายด้วย <ph name="LAST_DIGITS" /> โดยอัตโนมัติ</translation>
+<translation id="3735740477244556633">จัดเรียงตาม</translation>
 <translation id="3738428049780661523">สร้างเมื่อ <ph name="DATE" /></translation>
 <translation id="3742498336182910186">รูปภาพจากกล้อง</translation>
 <translation id="3743545564993953213">เว็บไซต์นี้พยายามเปิดแอปพลิเคชัน "คำสั่งลัด"</translation>
@@ -1748,6 +1752,7 @@
 <translation id="6418346271604475326">กำลังเตรียม PDF</translation>
 <translation id="6420292512900923139">พบปัญหาในการนำเข้าข้อมูล</translation>
 <translation id="6421038304268477484">ข้อความที่แปล</translation>
+<translation id="6423067242406265958">Gemini กำลังทำงาน</translation>
 <translation id="6429213933892582367">เปิดตัวเลือกรหัสผ่าน</translation>
 <translation id="6435236283694032571">เพิ่มไปยังเรื่องรออ่าน</translation>
 <translation id="6435307030888827407">อยู่ในโหมดออกจากระบบ</translation>
@@ -1789,6 +1794,7 @@
 <translation id="6527303717912515753">แชร์</translation>
 <translation id="6529706885792457023">คุณจัดระเบียบแท็บมากกว่า 15 แท็บแล้ว</translation>
 <translation id="6532106788206463496">บันทึกการเปลี่ยนแปลง</translation>
+<translation id="653537759570214460">ชื่อ (ก - ฮ)</translation>
 <translation id="6536759809440150308">เปิด <ph name="GROUP_TITLE" />, กลุ่มของ <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome จะเสนอให้บันทึกลงใน Google Wallet เมื่อคุณใช้งานในครั้งถัดไป</translation>
@@ -2569,6 +2575,7 @@
 <translation id="8888595487174963247">นำการช่วยเตือนออก</translation>
 <translation id="8890516388109605451">แหล่งที่มา</translation>
 <translation id="8893208530912252670">วิดีโอ</translation>
+<translation id="8895196096783790958">Gemini ต้องการอินพุต</translation>
 <translation id="890009681345348416">ป้อนรหัสผ่านอัตโนมัติมากกว่า 40 รายการแล้ว</translation>
 <translation id="8900845556227858314">แอปเบราว์เซอร์</translation>
 <translation id="8903042868629070803">หากคุณมีอายุตั้งแต่ 18 ปีขึ้นไป Google จะใช้ประวัติของคุณเพื่อ<ph name="BEGIN_LINK" />ฝึกโมเดล Generative AI<ph name="END_LINK" /> ด้วย คุณสามารถ<ph name="BEGIN_LINK" />ปิดการตั้งค่านี้<ph name="END_LINK" />สำหรับแชทในอนาคตได้ทุกเมื่อ</translation>
@@ -2670,6 +2677,7 @@
 <translation id="9218430445555521422">ตั้งเป็นค่าเริ่มต้น</translation>
 <translation id="9219103736887031265">ภาพ</translation>
 <translation id="9219154867334666734">ค้นหาแท็บ…</translation>
+<translation id="9220705856574453961">ชื่อ (ฮ - ก)</translation>
 <translation id="9223358826628549784">ส่งรายงานข้อขัดข้องแล้ว</translation>
 <translation id="926455622548529175">เปลี่ยนและลบ</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" /> <ph name="MANAGED_STATUS" /> <ph name="AI_TIER" /></translation>

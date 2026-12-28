@@ -317,6 +317,7 @@ Si habilitas la política, los usuarios podrán usar el hardware de los disposit
       Si se establece esta política como falsa, no aparecerá la casilla de verificación "Permitir siempre" y el usuario verá un mensaje de confirmación cada vez que se invoque un protocolo externo.</translation>
 <translation id="1181598794547737681">Habilitar la IU del cuadro de descarga</translation>
 <translation id="1182701225491473405">Configuración de Controlled Frame</translation>
+<translation id="1183454578313149259">Seguir el proceso de lanzamiento predeterminado para TLS 1.3 Early Data</translation>
 <translation id="1184531093651606913">Impedir que se carguen extensiones desde la línea de comandos</translation>
 <translation id="1184562656144537588">Habilitar Manifest v2 solo para extensiones instaladas de manera automática</translation>
 <translation id="11903325225202653">Si estableces el valor "True" para la política, se activará el modo de contraste alto. Si estableces el valor "False", se desactivará el modo de contraste alto.
@@ -1591,9 +1592,6 @@ Si no la estableces, se habilitará la función Llamar con un clic de forma pred
       La API Managed Configuration es una configuración de pares clave-valor a la cual se puede acceder mediante la llamada de JavaScript navigator.managed.getManagedConfiguration(). Esta API solo está disponible para los orígenes que corresponden a las aplicaciones web que se instalaron de manera automática mediante <ph name="WEB_APP_INSTALL_FORCE_LIST_POLICY_NAME" />.</translation>
 <translation id="1919802376548418720">Usa la política de KDC para delegar credenciales.</translation>
 <translation id="1920046221095339924">Permitir las sesiones administradas en el dispositivo</translation>
-<translation id="1920772397574801429">Si estableces esta política, se especificará el tipo de cuentas que proporciona la app de autenticación de Android compatible con la autenticación <ph name="HTTP_NEGOTIATE" /> (como la autenticación Kerberos). El proveedor de la app de autenticación debe brindar esta información. Para saber más sobre este procedimiento, consulta The Chromium Projects (https://goo.gl/hajyfN)
-
-      Si no estableces la política, se desactivará la autenticación <ph name="HTTP_NEGOTIATE" /> en Android.</translation>
 <translation id="1923704782248889851">Habilitar el dictado</translation>
 <translation id="1924085079572112898">Inhabilitar la configuración de F11</translation>
 <translation id="1924393228810864764">No permitir que los orígenes de apps web aisladas usen Controlled Frame</translation>
@@ -1840,6 +1838,27 @@ Esta política suele estar inhabilitada para ofrecer protección frente al phish
       Si inhabilitas la política, no la estableces o inhabilitas el modo de invitado del navegador (mediante <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" />) se podrán usar perfiles nuevos y existentes.</translation>
 <translation id="2070744136203607632">No realizar comprobaciones de intercepción de DNS</translation>
 <translation id="2072613440623913880">Habilitar el clic automático en la pantalla de acceso</translation>
+<translation id="2073193971250475399">Configura filtros para seleccionar qué certificados de cliente se incluyen en los informes de señales de seguridad de <ph name="PRODUCT_NAME" />. Estos informes envían datos sobre la postura del navegador y del dispositivo a <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />, que los administradores pueden usar para configurar las reglas de <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" />.
+
+Esta política permite definir filtros basados en atributos de certificados de cliente, como los nombres distinguidos de ISSUER o SUBJECT. <ph name="PRODUCT_NAME" /> solo incluirá certificados en los informes de señales si coinciden con al menos uno de los filtros especificados.
+
+Cada selector admite las secciones <ph name="ISSUER_STRING_VALUE" /> y <ph name="SUBJECT_STRING_VALUE" /> con valores de cadena <ph name="FILTER_STRING_COMMON_NAME" />, <ph name="FILTER_STRING_LOCALITY" />, <ph name="FILTER_STRING_ORGANIZATION" /> o <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> que no estén vacíos. Se ignoran los selectores con claves, pero sin un valor <ph name="ISSUER_STRING_VALUE" /> o <ph name="SUBJECT_STRING_VALUE" /> utilizable (como solo claves desconocidas, o solo valores vacíos o que no son cadenas).
+
+     A continuación, se incluyen ejemplos de uso de la sección <ph name="SELECTOR_PLACEHOLDER" />:
+
+      * Si se establece <ph name="SELECTOR_PLACEHOLDER" /> en <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />, solo se seleccionarán certificados de cliente emitidos por un certificado con el CommonName <ph name="ISSUER_CN_PLACEHOLDER" />.
+
+      * Si <ph name="SELECTOR_PLACEHOLDER" /> incluye las secciones <ph name="ISSUER_STRING_VALUE" /> y <ph name="SUBJECT_STRING_VALUE" />, solo se seleccionarán certificados de cliente que cumplan con ambas condiciones.
+
+      * Si <ph name="SELECTOR_PLACEHOLDER" /> incluye la sección <ph name="SUBJECT_STRING_VALUE" /> con el valor <ph name="FILTER_STRING_ORGANIZATION" />, el certificado deberá contar con al menos una organización que coincida con el valor indicado para ser elegido.
+
+      * Si <ph name="SELECTOR_PLACEHOLDER" /> incluye la sección <ph name="SUBJECT_STRING_VALUE" /> con el valor <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />, el certificado deberá contar con al menos una unidad organizativa que coincida con el valor indicado para ser elegido.
+
+      * Si se establece <ph name="SELECTOR_PLACEHOLDER" /> como <ph name="EMPTY_DICTIONARY" />, no se aplicarán restricciones adicionales a la selección de certificados de cliente, por lo que se seleccionarán todos los certificados de cliente.
+
+      Si no se establece la política, no se seleccionarán certificados de cliente durante el informe de señales. Si se establece la política como una lista vacía, tampoco se seleccionarán certificados de cliente.
+
+*Importante:* Esta política solo tendrá efecto si se habilita la política <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" />, que controla la función general para enviar señales de seguridad desde Chrome.</translation>
 <translation id="2073552873076775140">Permitir el acceso a <ph name="PRODUCT_NAME" /></translation>
 <translation id="2075732129949889165">Playbook de Ansible de Crostini</translation>
 <translation id="2076158466157390917">Controlar la limpieza automática del disco durante el acceso</translation>
@@ -2371,6 +2390,22 @@ Si estableces esta política, el usuario no podrá anular el valor.
 
 Si no la estableces, inicialmente se inhabilitará la pantalla de privacidad, pero el usuario podrá controlarla.</translation>
 <translation id="2413899611035194909">Mostrar las opciones de accesibilidad en el menú de la bandeja del sistema de la pantalla de acceso</translation>
+<translation id="2414296226525933804">Esta política controla si el contenido web en segundo plano se ejecuta con
+prioridad de primer plano.
+
+De forma predeterminada, el navegador optimiza los recursos quitando la prioridad del contenido en
+las pestañas en segundo plano. Si habilitas esta política, se anulará ese comportamiento y se programarán las
+pestañas en segundo plano de la misma manera que la pestaña activa.
+
+Ten en cuenta que forzar la ejecución del contenido en segundo plano con prioridad de primer plano puede
+afectar ligeramente la capacidad de respuesta de la pestaña activa.
+
+Si habilitas esta política, todo el contenido web se ejecutará con prioridad de primer plano
+independientemente de su estado de visibilidad.
+
+Si esta política se inhabilita o no se establece, el navegador determina la prioridad
+según la heurística estándar (p. ej., disminuyendo la prioridad del contenido que no es
+visible, que no reproduce audio, que no participa en videollamadas, etcétera).</translation>
 <translation id="2414712434655365347">Configurar la inyección de encabezados HTTP para patrones de URL específicos</translation>
 <translation id="2415715982424988916">Explorar (compatible a partir de la versión 91)</translation>
 <translation id="2420958105721932612">Especifica cómo se instala una app. AVAILABLE: La app no se instalará de manera automática, pero el usuario puede instalarla. Esta es la configuración predeterminada si no se especifica esta política. FORCE_INSTALLED: La app se instalará de manera automática y el usuario no podrá desinstalarla. BLOCKED: La app estará bloqueada y no se podrá instalar. Si la app se instaló conforme a una política previa, se desinstalará.</translation>
@@ -4600,6 +4635,17 @@ También se debe habilitar la transferencia de datos con Takeout para que la app
 <translation id="3711895659073496551">Suspender</translation>
 <translation id="3712861436661566358">Aplicar de manera forzosa la separación de perfiles</translation>
 <translation id="3719826155360621982">Página principal</translation>
+<translation id="3720566628264200106">Configura la lista de dominios en los que <ph name="PRODUCT_NAME" /> debe inhabilitar el <ph name="PASSWORD_MANAGER_NAME" />. Esto significa que se inhabilitarán los flujos de trabajo de guardar y completar, lo que garantiza que las contraseñas de esos sitios web no se puedan guardar ni completar automáticamente en formularios web.
+
+Si un dominio está presente en la lista, se inhabilitará el <ph name="PASSWORD_MANAGER_NAME" />.
+
+Si un dominio no está presente en la lista, el <ph name="PASSWORD_MANAGER_NAME" /> estará disponible para él.
+
+Si no estableces la política, el <ph name="PASSWORD_MANAGER_NAME" /> estará disponible para todos los dominios.
+
+Para obtener información detallada sobre los patrones válidos de <ph name="URL_LABEL" />, consulta https://support.google.com/chrome/a?p=url_blocklist_filter_format.
+
+En <ph name="ANDROID_NAME" />, esta política solo se aplica al <ph name="PASSWORD_MANAGER_NAME" /> integrado. No tiene ningún efecto si los usuarios cambiaron a un administrador de contraseñas de terceros, lo que se puede evitar con la política <ph name="THIRD_PARTY_PASSWORD_MANAGERS_ALLOWED_POLICY_NAME" />.</translation>
 <translation id="3724039569609354541">Utilizar el comportamiento predeterminado al decidir si los sitios web pueden hacer solicitudes a extremos de red</translation>
 <translation id="3726715125055227414">Esta política configura <ph name="PRODUCT_OS_NAME" /> para ordenar sus algoritmos de acuerdo de claves preferidos (grupos admitidos) en TLS 1.3 para reflejar una preferencia por los algoritmos que fueron aprobados por un régimen de cumplimiento específico cuando se realizan solicitudes de red desde la pantalla de acceso.
 
@@ -8693,6 +8739,19 @@ Para obtener información detallada sobre los patrones válidos de <ph name="URL
 <translation id="6203715554101884845">Si estableces la política, podrás crear una lista de URLs donde se indiquen los sitios a los cuales se les otorga permiso automáticamente para acceder a un dispositivo HID con los IDs del producto y del proveedor especificados en la pantalla de acceso. Para que cada elemento de la lista sea válido, debe tener los campos <ph name="DEVICES_FIELD_NAME" /> y <ph name="URLS_FIELD_NAME" /> completos. De lo contrario, se ignorará el elemento. Cada elemento del campo <ph name="DEVICES_FIELD_NAME" /> debe tener especificado el campo <ph name="VENDOR_ID_FIELD_NAME" /> y puede tener el campo <ph name="PRODUCT_ID_FIELD_NAME" />. Si omites el campo <ph name="PRODUCT_ID_FIELD_NAME" />, se creará una política que funcione con cualquier dispositivo que tenga el ID de proveedor especificado. Los elementos que tengan especificado el campo <ph name="PRODUCT_ID_FIELD_NAME" />, pero que no tengan el campo <ph name="VENDOR_ID_FIELD_NAME" /> no serán válidos y se ignorarán.
 
 Si no estableces la política, se usará el valor predeterminado global para todos los sitios (sin acceso automático).</translation>
+<translation id="6206931465239817290">Esta política controla la encriptación de encabezados RTP, según se define en la RFC 9335 ("cryptex")
+para WebRTC.
+
+Si habilitas esta política, se negociará la encriptación de encabezados RTP para
+WebRTC, a menos que el sitio establezca la opción rtpHeaderEncryptionPolicy de su
+configuración de WebRTC como "disable".
+
+Si inhabilitas esta política, no se ofrecerá ni se aceptará la encriptación de encabezados RTP para WebRTC, a menos que el sitio establezca la opción rtpHeaderEncryptionPolicy de su configuración de WebRTC como "require".
+
+Si no la estableces, el valor se definirá a través del proceso de lanzamiento predeterminado
+para la encriptación de encabezados RTP para WebRTC.
+
+Esta política es una medida temporal y se quitará después de algunos hitos.</translation>
 <translation id="6207607210601267301">Inhabilitar la autenticación sin PIN para el host de acceso remoto</translation>
 <translation id="6207673917710036736">Habilitar las solicitudes de opiniones y los vínculos de calificación de extensiones nativas</translation>
 <translation id="6219841576688651072">No permitir la agrupación de la ventana de la Visión general creada por IA generativa.</translation>

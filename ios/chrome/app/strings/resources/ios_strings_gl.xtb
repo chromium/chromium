@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Solicitude de renuncia</translation>
 <translation id="1196534270480620381">Facer un resumo breve desta páxina</translation>
 <translation id="1199631150313925648">Introducir manualmente</translation>
+<translation id="1199677389457917587">Gemini, tarefa completada</translation>
 <translation id="1199963004393929848">Tema verde</translation>
 <translation id="1201402288615127009">Seguinte</translation>
 <translation id="1204075260022434100">{count,plural, =1{Gardouse o marcador no cartafol "{title}" da túa conta ({email})}other{Gardáronse {count} marcadores no cartafol "{title}" da túa conta ({email})}}</translation>
@@ -878,6 +879,7 @@
 <translation id="372115889256123713">ficheiros almacenados na memoria caché</translation>
 <translation id="3725081662140949903">Para evitar que outras persoas usen o teu contrasinal, abre a aplicación <ph name="APP" /> e cámbiao</translation>
 <translation id="372676576864368480">Autocompletar o número da tarxeta que acaba en <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Ordenar por</translation>
 <translation id="3738428049780661523">Data de creación: <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Carrete da cámara</translation>
 <translation id="3743545564993953213">Este sitio está tentando abrir a aplicación Atallos.</translation>
@@ -1750,6 +1752,7 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="6418346271604475326">Preparando PDF</translation>
 <translation id="6420292512900923139">Produciuse un problema ao importar os teus datos</translation>
 <translation id="6421038304268477484">Texto traducido</translation>
+<translation id="6423067242406265958">Gemini, tarefa en curso</translation>
 <translation id="6429213933892582367">Abre Password Options (Opcións de contrasinais)</translation>
 <translation id="6435236283694032571">Engadir á lista de lectura</translation>
 <translation id="6435307030888827407">Permanecer coa sesión pechada</translation>
@@ -1791,6 +1794,7 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="6527303717912515753">Compartir</translation>
 <translation id="6529706885792457023">Organizaches máis de 15 pestanas</translation>
 <translation id="6532106788206463496">Gardar cambios</translation>
+<translation id="653537759570214460">Nome (A-Z)</translation>
 <translation id="6536759809440150308">Abrir <ph name="GROUP_TITLE" />, grupo de <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome ofrecerache gardala en Google Wallet a próxima vez que a uses</translation>
@@ -2571,6 +2575,7 @@ Podes reinicialo cando queiras.</translation>
 <translation id="8888595487174963247">Quitar recordatorio</translation>
 <translation id="8890516388109605451">Fontes</translation>
 <translation id="8893208530912252670">Vídeos</translation>
+<translation id="8895196096783790958">Gemini, cómpre a túa intervención</translation>
 <translation id="890009681345348416">Autocompletáronse máis de 40 contrasinais</translation>
 <translation id="8900845556227858314">Aplicación do navegador</translation>
 <translation id="8903042868629070803">Se tes 18 anos ou máis, Google tamén utiliza o teu historial para <ph name="BEGIN_LINK" />adestrar modelos de IA xenerativa<ph name="END_LINK" />. Podes <ph name="BEGIN_LINK" />desactivar esta opción<ph name="END_LINK" /> para os chats futuros cando queiras.</translation>
@@ -2672,6 +2677,7 @@ Podes reinicialo cando queiras.</translation>
 <translation id="9218430445555521422">Establecer como predeterminado</translation>
 <translation id="9219103736887031265">Imaxes</translation>
 <translation id="9219154867334666734">Realizar buscas nas pestanas…</translation>
+<translation id="9220705856574453961">Nome (Z-A)</translation>
 <translation id="9223358826628549784">Enviouse o informe de erros.</translation>
 <translation id="926455622548529175">Cambiar e eliminar</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

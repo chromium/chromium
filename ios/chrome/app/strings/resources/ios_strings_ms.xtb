@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Permintaan tarik diri</translation>
 <translation id="1196534270480620381">Beri saya ringkasan pendek untuk halaman ini</translation>
 <translation id="1199631150313925648">Masukkan butiran secara manual</translation>
+<translation id="1199677389457917587">Gemini, tugasan selesai</translation>
 <translation id="1199963004393929848">Tema hijau</translation>
 <translation id="1201402288615127009">Seterusnya</translation>
 <translation id="1204075260022434100">{count,plural, =1{Penanda halaman disimpan pada "{title}" dalam akaun anda, {email}}other{{count} penanda halaman disimpan pada "{title}" dalam akaun anda, {email}}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Halaman web dimuatkan</translation>
 <translation id="2236949375853147973">Aktiviti Saya</translation>
 <translation id="2240256190924001613">Profil konfigurasi tersedia</translation>
+<translation id="2241594480823786541">Tindakan Gemini</translation>
 <translation id="2245007488813216650">Menterjemahkan…</translation>
 <translation id="2246445006133863463">Tindakan ini membolehkan anda bersembang dengan Gemini menggunakan suara anda</translation>
 <translation id="2249119578464404734">Pada bahagian atas skrin, ketik ikon Carian</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">Daripada <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Tiada perlindungan</translation>
 <translation id="233375395665273385">Padamkan dan log keluar</translation>
+<translation id="2348296388275815554">Halaman sedang dimuatkan</translation>
 <translation id="2350463587705616331">Warna latar sepia</translation>
 <translation id="2351097562818989364">Tetapan terjemahan anda telah ditetapkan semula.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Anda boleh menyimpan kata laluan anda untuk {DOMAIN_ONE} dalam Google Account, {EMAIL}.}=2{Anda boleh menyimpan kata laluan anda untuk {DOMAIN_ONE} dan{DOMAIN_TWO} dalam Google Account anda, {EMAIL}.}=3{Anda boleh menyimpan kata laluan anda untuk {DOMAIN_ONE}, {DOMAIN_TWO} dan {OTHER_DOMAINS_COUNT} yang lain dalam Google Account anda {EMAIL}.}other{Anda boleh menyimpan kata laluan anda untuk {DOMAIN_ONE}, {DOMAIN_TWO} dan {OTHER_DOMAINS_COUNT} yang lain dalam Google Account anda {EMAIL}.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">fail cache</translation>
 <translation id="3725081662140949903">Untuk menghalang orang lain daripada menggunakan kata laluan anda, buka apl <ph name="APP" /> untuk menukar kata laluan anda</translation>
 <translation id="372676576864368480">Autoisi nombor kad yang berakhir dengan <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Isih mengikut</translation>
 <translation id="3738428049780661523">Dibuat <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Gulungan Kamera</translation>
 <translation id="3743545564993953213">Laman ini sedang mencuba untuk membuka aplikasi "Pintasan".</translation>
@@ -1748,6 +1752,7 @@ Serah mestilah turut didayakan dalam bahagian Umum pada Tetapan dan peranti anda
 <translation id="6418346271604475326">Menyediakan PDF</translation>
 <translation id="6420292512900923139">Menghadapi masalah semasa mengimport data anda</translation>
 <translation id="6421038304268477484">Teks terjemahan</translation>
+<translation id="6423067242406265958">Gemini, tugasan sedang dijalankan</translation>
 <translation id="6429213933892582367">Buka Pilihan Kata Laluan</translation>
 <translation id="6435236283694032571">Tambahkan pada Senarai Bacaan</translation>
 <translation id="6435307030888827407">Kekal dilog keluar</translation>
@@ -1789,6 +1794,7 @@ Serah mestilah turut didayakan dalam bahagian Umum pada Tetapan dan peranti anda
 <translation id="6527303717912515753">Kongsi</translation>
 <translation id="6529706885792457023">Anda menyusun lebih daripada 15 tab</translation>
 <translation id="6532106788206463496">Simpan perubahan</translation>
+<translation id="653537759570214460">Nama (A - Z)</translation>
 <translation id="6536759809440150308">Buka <ph name="GROUP_TITLE" />, kumpulan <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome akan menawarkan untuk menyimpan kad tersebut dalam Google Wallet apabila anda menggunakan kad tersebut pada masa hadapan</translation>
@@ -2569,6 +2575,7 @@ Anda boleh memulakan semula pada bila-bila masa.</translation>
 <translation id="8888595487174963247">Alih Keluar Peringatan</translation>
 <translation id="8890516388109605451">Sumber</translation>
 <translation id="8893208530912252670">Video</translation>
+<translation id="8895196096783790958">Gemini, input diperlukan</translation>
 <translation id="890009681345348416">40+ kata laluan diisi secara automatik</translation>
 <translation id="8900845556227858314">Apl Penyemak Imbas</translation>
 <translation id="8903042868629070803">Jika anda berumur 18 tahun ke atas, Google juga menggunakan sejarah anda untuk <ph name="BEGIN_LINK" />melatih model AI generatif<ph name="END_LINK" />. Anda boleh <ph name="BEGIN_LINK" />mematikan ciri ini<ph name="END_LINK" /> untuk sembang masa hadapan pada bila-bila masa.</translation>
@@ -2670,6 +2677,7 @@ Anda boleh memulakan semula pada bila-bila masa.</translation>
 <translation id="9218430445555521422">Tetapkan sebagai lalai</translation>
 <translation id="9219103736887031265">Imej</translation>
 <translation id="9219154867334666734">Cari Tab…</translation>
+<translation id="9220705856574453961">Nama (Z - A)</translation>
 <translation id="9223358826628549784">Laporan ranap sistem dihantar.</translation>
 <translation id="926455622548529175">Tukar dan Padam</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

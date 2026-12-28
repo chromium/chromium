@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Pyyntö olla käyttämättä dataa</translation>
 <translation id="1196534270480620381">Tee lyhyt yhteenveto tästä sivusta</translation>
 <translation id="1199631150313925648">Lisää manuaalisesti</translation>
+<translation id="1199677389457917587">Gemini, tehtävä valmis</translation>
 <translation id="1199963004393929848">Vihreä teema</translation>
 <translation id="1201402288615127009">Seuraava</translation>
 <translation id="1204075260022434100">{count,plural, =1{Kirjanmerkki tallennettu tilin {email} kansioon "{title}"}other{{count} kirjanmerkkiä tallennettu tilin {email} kansioon "{title}"}}</translation>
@@ -878,6 +879,7 @@
 <translation id="372115889256123713">välimuistitiedostot</translation>
 <translation id="3725081662140949903">Jos haluat estää muita käyttämästä salasanaasi, avaa <ph name="APP" />-sovellus, niin voit vaihtaa salasanan</translation>
 <translation id="372676576864368480">Täytä automaattisesti kortin numero, jonka loppuosa on <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Lajitteluperuste</translation>
 <translation id="3738428049780661523">Luotu <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Kameran rulla</translation>
 <translation id="3743545564993953213">Sivusto yrittää avata Pikanäppäimet-sovelluksen.</translation>
@@ -1750,6 +1752,7 @@ Handoff täytyy ottaa käyttöön myös Asetusten Yleiset-osiossa. Lisäksi mole
 <translation id="6418346271604475326">Valmistellaan</translation>
 <translation id="6420292512900923139">Ongelmia datan tuomisessa</translation>
 <translation id="6421038304268477484">Käännetty teksti</translation>
+<translation id="6423067242406265958">Gemini, tehtävää suoritetaan</translation>
 <translation id="6429213933892582367">Avaa Salasana-asetukset</translation>
 <translation id="6435236283694032571">Lisää lukulistalle</translation>
 <translation id="6435307030888827407">Pysy uloskirjautuneena</translation>
@@ -2571,6 +2574,7 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="8888595487174963247">Poista muistutus</translation>
 <translation id="8890516388109605451">Lähteet</translation>
 <translation id="8893208530912252670">Videot</translation>
+<translation id="8895196096783790958">Gemini, syöte tarvitaan</translation>
 <translation id="890009681345348416">Yli 40 salasanaa täytetty automaattisesti</translation>
 <translation id="8900845556227858314">Selainsovellus</translation>
 <translation id="8903042868629070803">Jos olet vähintään 18-vuotias, Google käyttää historiaasi myös <ph name="BEGIN_LINK" />generatiivisten tekoälymallien kouluttamiseen<ph name="END_LINK" />. Voit <ph name="BEGIN_LINK" />estää tämän<ph name="END_LINK" /> tulevien keskustelujen osalta milloin tahansa.</translation>

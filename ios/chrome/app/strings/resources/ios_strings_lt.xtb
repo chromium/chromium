@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Atsisakymo užklausa</translation>
 <translation id="1196534270480620381">Pateik trumpą šio puslapio apibendrinimą</translation>
 <translation id="1199631150313925648">Įvesti neautomatiškai</translation>
+<translation id="1199677389457917587">„Gemini“, užduotis atlikta</translation>
 <translation id="1199963004393929848">Žalia tema</translation>
 <translation id="1201402288615127009">Kitas</translation>
 <translation id="1204075260022434100">{count,plural, =1{Žymė išsaugota aplanke „{title}“ jūsų paskyroje, {email}}one{{count} žymė išsaugota aplanke „{title}“ jūsų paskyroje {email}.}few{{count} žymės išsaugotos aplanke „{title}“ jūsų paskyroje {email}.}many{{count} žymės išsaugota aplanke „{title}“ jūsų paskyroje {email}.}other{{count} žymių išsaugota aplanke „{title}“ jūsų paskyroje {email}.}}</translation>
@@ -878,6 +879,7 @@
 <translation id="372115889256123713">talpykloje išsaugoti failai</translation>
 <translation id="3725081662140949903">Jei nenorite, kad kiti asmenys naudotų jūsų slaptažodį, atidarykite programą „<ph name="APP" />“ ir pakeiskite slaptažodį</translation>
 <translation id="372676576864368480">Automatiškai pildyti kortelės numerį, kuris baigiasi skaitmenimis <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Rūšiuoti pagal</translation>
 <translation id="3738428049780661523">Sukurta: <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Fotoaparato aplankas</translation>
 <translation id="3743545564993953213">Ši svetainė bando atidaryti programą „Shortcuts“.</translation>
@@ -1750,6 +1752,7 @@ Be to, reikia įgalinti „Handoff“ nustatymų skiltyje „Bendrieji“, o įr
 <translation id="6418346271604475326">Ruošiamas PDF</translation>
 <translation id="6420292512900923139">Importuojant duomenis iškilo problema</translation>
 <translation id="6421038304268477484">Išverstas tekstas</translation>
+<translation id="6423067242406265958">„Gemini“, vykdoma užduotis</translation>
 <translation id="6429213933892582367">Atidarykite slaptažodžio parinktis</translation>
 <translation id="6435236283694032571">Pridėti prie skaitymo sąrašo</translation>
 <translation id="6435307030888827407">Likti atsijungus</translation>
@@ -2571,6 +2574,7 @@ Galite bet kada paleisti iš naujo.</translation>
 <translation id="8888595487174963247">Pašalinti priminimą</translation>
 <translation id="8890516388109605451">Šaltiniai</translation>
 <translation id="8893208530912252670">Vaizdo įrašai</translation>
+<translation id="8895196096783790958">„Gemini“, reikia įsikišti</translation>
 <translation id="890009681345348416">Automatiškai užpildyta daugiau nei 40 slaptažodžių</translation>
 <translation id="8900845556227858314">Naršyklės programa</translation>
 <translation id="8903042868629070803">Jei esate 18 metų ar vyresni, „Google“ taip pat naudoja jūsų istoriją <ph name="BEGIN_LINK" />generatyviniams DI modeliams mokyti<ph name="END_LINK" />. Galite bet kada <ph name="BEGIN_LINK" />išjungti šią funkciją<ph name="END_LINK" /> būsimiems pokalbiams.</translation>

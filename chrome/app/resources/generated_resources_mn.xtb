@@ -74,6 +74,7 @@
 <translation id="1070357312245925724">Навигацын товчлол</translation>
 <translation id="1070705170564860382">Өөр хөтчид <ph name="COUNTDOWN_SECONDS" /> секундийн дараа нээнэ</translation>
 <translation id="1071661533099313342">Харагдах байдлуудыг тусгаарлах</translation>
+<translation id="1075535527496902840">Одоогоор саяхны ямар ч таб байхгүй байна</translation>
 <translation id="1076176485976385390">Текстийн курсор ашиглан хуудас хооронд шилжих</translation>
 <translation id="1076730357641144594">Та <ph name="GOOGLE_PASSWORD_MANAGER" />-д хадгалсан нэвтрэх түлхүүрээ үзэх болон удирдах боломжтой</translation>
 <translation id="1076818208934827215">Microsoft Internet Explorer</translation>
@@ -432,6 +433,7 @@
 <translation id="1464047267926346987">Нууц үг, хавчуурга болон бусад зүйлээ хадгалаарай</translation>
 <translation id="1465176863081977902">Аудио хаягийг хуулах</translation>
 <translation id="146522654774760805">Нууц үг, автоматаар бөглөх хэсэг</translation>
+<translation id="1466445894755551054">{COUNT,plural, =1{1 бүлэг}other{# бүлэг}}</translation>
 <translation id="1467005863208369884">Аюулгүй үзэх унтраалттай байгаа тул энэ файлыг баталгаажуулах боломжгүй</translation>
 <translation id="1467432559032391204">Зүүн</translation>
 <translation id="1468571364034902819">Энэ профайлыг ашиглах боломжгүй</translation>
@@ -467,6 +469,7 @@
 <translation id="1500297251995790841">Үл мэдэгдэх төхөөрөмж [<ph name="VENDOR_ID" />:<ph name="PRODUCT_ID" />]</translation>
 <translation id="1500801317528437432">Дэмжигдээгүй Chrome Аппын талаар нэмэлт мэдээлэл авах</translation>
 <translation id="1501480321619201731">Бүлгийг устгах</translation>
+<translation id="1501778651322630490">Таны төхөөрөмжүүд дээр саяхан зочилсон табууд тань энд харагдана</translation>
 <translation id="150411034776756821"><ph name="SITE" />-г устгах</translation>
 <translation id="1504253885059472207">Хуваасан харагдах байдлыг бэхлэх</translation>
 <translation id="1505494256539862015">нууц үгийг экспортлох</translation>
@@ -596,9 +599,11 @@
 <translation id="1641113438599504367">Аюулгүй хайлт</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{Өөр 1 нууц үгний формат буруу байсан тул үүнийг импорт хийгээгүй}other{Өөр {NUM_PASSWORDS} нууц үгний формат буруу байсан тул үүнийг импорт хийгээгүй}}</translation>
 <translation id="1642299742557467312">Энэ файл таны төхөөрөмжийг гэмтээж болно</translation>
+<translation id="1643866364773969235">Унших горим: <ph name="PAGE_TITLE" /></translation>
 <translation id="1644574205037202324">Түүх</translation>
 <translation id="1644852018355792105"><ph name="DEVICE" /> төхөөрөмжийн Bluetooth нууц үгийг оруулна уу</translation>
 <translation id="1645004815457365098">Тодорхойгүй эх сурвалж</translation>
+<translation id="164527716186311604">{COUNT,plural, =1{1 таб}other{# таб}}</translation>
 <translation id="1647408325348388858"><ph name="FILE_NAME" />-г энэ веб аппад нээж, засах уу?</translation>
 <translation id="1648401604841225489">Нэвтрэх түлхүүрийнхээ түгжээг тайлах</translation>
 <translation id="1650723160137517362">Холбоосыг доод талын харагдах байдалд нээх</translation>
@@ -905,6 +910,7 @@
 <translation id="1956167375087861299">Хамгаалагдсан контентыг тоглуулахын тулд танигч ашиглахыг зөвшөөрөөгүй</translation>
 <translation id="1956390763342388273">Энэ нь "<ph name="FOLDER_PATH" />"-н бүх файлыг байршуулна. Та тэдгээр файлыг зөвхөн энэ сайтад итгэдэг тохиолдолд байршуулна уу.</translation>
 <translation id="1956890443345590119">{NUM_EXTENSIONS,plural, =1{1 өргөтгөлийг шалгасан}other{{NUM_EXTENSIONS} өргөтгөлийг шалгасан}}</translation>
+<translation id="1957456240506625455">Өнөөдөр эрт</translation>
 <translation id="1960211333621141174">Цохио</translation>
 <translation id="1962356719152496092">Эндээс товчлуурын шууд холбоосыг тусгайлан өөрчилнө үү</translation>
 <translation id="1963976881984600709">Стандарт хамгаалалт</translation>
@@ -1183,6 +1189,7 @@
 <translation id="2270627217422354837">Домэйнд <ph name="DOMAINS" /> холбогдсон ямар ч төхөөрөмжийг ашиглан мэдээлэл солилцоорой</translation>
 <translation id="2270668657177045040">Сайт болон үүний дэд домэйнүүд таны төхөөрөмж дээр холбоотой ямар веб аппликэйшн суулгасныг харах боломжтой.</translation>
 <translation id="2271452184061378400">Таны табын бүлгийг энд хадгалдаг</translation>
+<translation id="2271712064833831341">Унших горим: <ph name="PAGE_TITLE" /></translation>
 <translation id="2271986192355138465">Веб аппуудыг хэрхэн суулгах талаар мэдэж авна уу</translation>
 <translation id="2275352532065325930">Табын хайлтын байрлал</translation>
 <translation id="2276192166848926921">Бүртгэл өөрчлөх үү?</translation>
@@ -1533,6 +1540,7 @@
 <translation id="2667144577800272420">Бусад аппыг <ph name="APP_NAME" />-тай ижил холбоосыг нээхээр тохируулсан. Энэ нь <ph name="APP_NAME_2" /> болон <ph name="APP_NAME_3" />-н тусламж дэмжлэгийн холбоос нээхийг идэвхгүй болгоно.</translation>
 <translation id="2667463864537187133">Алдаа шалгахыг удирдах</translation>
 <translation id="2668604389652548400">Тус өргөтгөлийг хасах эсвэл <ph name="BEGIN_LINK" />Chrome Веб дэлгүүрээс<ph name="END_LINK" /> төстэй өргөтгөлөөр солино уу.</translation>
+<translation id="2668694686149473064">Утсан дээрээ хаяг аваарай</translation>
 <translation id="2669250147452250961">Бусад төхөөрөмжөөс хөтчийн түүх, табаа авахын тулд асаана уу</translation>
 <translation id="2669454659051515572">Энэ төхөөрөмжийг ашиглаж байгаа дурын хүн татсан файлуудыг харах боломжтой</translation>
 <translation id="2670102641511624474"><ph name="APP_NAME" /> Chrome-н чихтэй хуудсыг хуваалцаж байна.</translation>
@@ -1556,6 +1564,7 @@
 <translation id="2694330288297637442">Даалгавар дээр ажиллаж байна. Gemini-с асуух</translation>
 <translation id="2695943520968279338">Өргөтгөлтэй танилцах</translation>
 <translation id="2696675923413008404">Энэ сайтын контентыг URL-нх нь хамт Google рүү илгээдэг бөгөөд энэ онцлогийг сайжруулахын тулд тухайн контентыг хянагч хүн харж болзошгүй</translation>
+<translation id="2698054069012763064">Өөр <ph name="COUNT" /></translation>
 <translation id="269941332914175387">Профайлын өгөгдлөө ачаалж, шифрлэгдсэн байлгахын тулд хөтчийг дахин эхлүүлнэ үү</translation>
 <translation id="2699911226086014512">ПИН-г тохируулж чадсангүй. Алдааны код <ph name="RETRIES" />.</translation>
 <translation id="2701960282717219666">Сүлжээний MAC хаяг</translation>
@@ -3846,6 +3855,7 @@
 <translation id="5133035646508467110">Хэрэв та энэ төхөөрөмжийг бусадтай хуваалцдаг бол хадгалсан нууц үгээ ашиглах бүрдээ өөрийгөө мөн болохыг баталгаажуулахад хурууны хээгээ ашиглах боломжтой</translation>
 <translation id="5135533361271311778">Хайлтын жагсаалтын зүйл үүсгэж чадсангүй.</translation>
 <translation id="5136529877787728692">F7</translation>
+<translation id="5137272192788357340">Төхөөрөмжийн табуудын харагдцыг удирдах</translation>
 <translation id="5138227688689900538">Хураангуйлж харуулах</translation>
 <translation id="5138869617125822374">Өөр профайл эсвэл горимтой цонхнуудын хооронд табыг хуулбарлах боломжгүй.</translation>
 <translation id="5139823398361067371">Аюулгүй байдлын түлхүүрийнхээ ПИН-г оруулна уу. Хэрэв та ПИН-г мэдэхгүй бол аюулгүй байдлын түлхүүрийг шинэчлэх хэрэгтэй болно.</translation>
@@ -4080,6 +4090,7 @@
 <translation id="5408750356094797285">Томруулалт: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">Таны Google Бүртгэлээс</translation>
 <translation id="5410889048775606433">Фуксин</translation>
+<translation id="5411340946407829490">Утсан дээрээ төлбөрийн хэрэгсэл авах</translation>
 <translation id="5414566801737831689">Өөрийн ордог вэбсайтуудынхаа дүрснүүдийг уншуулна уу</translation>
 <translation id="5414836363063783498">Баталгаажуулж байна ...</translation>
 <translation id="5415497281076257439">Хэллэг</translation>
@@ -4505,6 +4516,7 @@
 <translation id="5902400038326841449">Google Нууц үгний менежерийг унтраасан</translation>
 <translation id="5902892210366342391">Нууцлалын горимд аюултай сайтууд руу очихоос өмнө сануулга харах</translation>
 <translation id="5906457147959147328">Энэ сайтад хамгаалагдсан контент тоглуулахын тулд танигч ашиглахыг үргэлжлүүлэн зөвшөөрөх</translation>
+<translation id="5906549184882174190">Тусгаарласан</translation>
 <translation id="5910363049092958439">Зургийг өөр өргөтгөлтэйгээр хадгалах...</translation>
 <translation id="5911030830365207728">Google Translate</translation>
 <translation id="5911545422157959623">Зочны горимд хавчуурга боломжгүй</translation>
@@ -4584,7 +4596,6 @@
 <translation id="5990386583461751448">Орчуулсан</translation>
 <translation id="5991039386730545918">Таны сонгосон хуудасны өнгөний загварыг зөвхөн системийн өндөр ялгарал асаалттай байхад ашигладаг</translation>
 <translation id="5992652489368666106">Ямар ч хүрээ байхгүй</translation>
-<translation id="599463189994396731">Таны нээсэн эсвэл тантай хуваалцсан файлууд энд харагдана</translation>
 <translation id="5996490984199062729">Таны профайлыг тохируулаагүй</translation>
 <translation id="5997337190805127100">Сайтын хандалтын талаар нэмэлт мэдээлэл авах</translation>
 <translation id="5997562608469198702"><ph name="MODEL_CATEGORY" />-н дэлгэрэнгүйг харуулах</translation>
@@ -4921,6 +4932,7 @@
 <translation id="637135143619858508">Хол зайтай</translation>
 <translation id="6374077068638737855">Iceweasel</translation>
 <translation id="6374469231428023295">Дахин оролдоно уу</translation>
+<translation id="6376209904393658617">Ижил бүртгэлээр нэвтэрч, түүх, табаа синк хийнэ үү</translation>
 <translation id="637642201764944055">Chrome Аппын хуучин хувилбарууд 2022 оны 12-р сараас хойш Linux төхөөрөмжүүд дээр нээгдэхгүй. Шинэ хувилбар луу шинэчлэх эсвэл энэ аппыг хасахын тулд администратортайгаа холбогдоно уу.</translation>
 <translation id="6377268785556383139">'<ph name="SEARCH_TEXT" />'-н 1 илэрц</translation>
 <translation id="6379228010899751161"><ph name="ACCOUNT_EMAIL" /> бүртгэлдээ нууц үгийг үргэлж ашиглах боломжтойг баталгаажуулахын тулд та өөрийгөө мөн болохыг баталгаажуулна уу</translation>
@@ -6096,6 +6108,7 @@
 <translation id="7625223912513642674">{NUM_AUTOFILL_ENTRIES,plural, =1{Автоматаар бөглөх хэсгийн # оруулга}other{Автоматаар бөглөх хэсгийн # оруулга}}</translation>
 <translation id="7625568159987162309">Сайтын зөвшөөрөл болон хадгалсан өгөгдлийг харах</translation>
 <translation id="7625823789272218216">Шинэ табыг зүүн тийш нь</translation>
+<translation id="7627109282234426195">Төхөөрөмжөөрх табуудыг харахын тулд түүхийг синк хийх</translation>
 <translation id="762730429396410864">Вебсайтуудад мэдээлсэн CPU-н гүйцэтгэлийн зэрэглэлийг гар аргаар тохируулах</translation>
 <translation id="7627749368210392160">Сайтууд энэ онцлогийг таны дотоод сүлжээн дээрх бусад төхөөрөмжид хандахад ашиглах боломжтой</translation>
 <translation id="7629206210984165492">Дүнсгэр</translation>
@@ -6613,12 +6626,14 @@
 <translation id="8187447507633277520">Нууц үгнүүдийг бөглөхөд хурууны хээгээ ашиглах</translation>
 <translation id="8188389033983459049">Төхөөрөмжийнхөө тохиргоог шалгаад үргэлжлүүлэх бол асаана уу</translation>
 <translation id="8188742492803591566">Дэлгэц дээрээ дамжуулж эхлэхийн тулд Chromecast эсвэл ТВ дээр харуулсан нэвтрэх кодыг оруулна уу.</translation>
+<translation id="8189110906053751347"><ph name="START_TIME" />-д өөр +<ph name="COUNT" /> байна</translation>
 <translation id="8189257540098107776">Google Нууц үгний менежерт холбогдох боломжгүй байна</translation>
 <translation id="8190224145454035418">{COUNT,plural, =1{<ph name="TAB_TITLES" /> болон өөр 1}other{<ph name="TAB_TITLES" /> болон өөр #}}</translation>
 <translation id="8191230140820435481">Програм, өргөтгөл, theme-дээ тохиргоо хийх</translation>
 <translation id="8192944472786724289"><ph name="APP_NAME" /> таны дэлгэцийн контентыг хуваалцахыг хүсэж байна.</translation>
 <translation id="8192987867137903606">Дуу хоолойгоор оруулахыг зогсоох</translation>
 <translation id="8193195501228940758"><ph name="WEBSITE" />-г хасах</translation>
+<translation id="8195191503358432289">Нууц үг нэмэх</translation>
 <translation id="8197673340773315084">Ажил эсвэл Хувийн зэрэг нэр эсвэл шошго нэмнэ үү</translation>
 <translation id="8198181050118789419">Загвар: <ph name="THEME_NAME" /></translation>
 <translation id="8198456017687137612">Табыг дамжуулж байна</translation>
@@ -6663,6 +6678,7 @@
 <translation id="8236802542508794819">Энэ таб бусад табтай нөөц хуваалцдаг бөгөөд энэ нь дебаг хийхэд саад болж болно.</translation>
 <translation id="8236917170563564587">Оронд нь энэ табыг хуваалцах</translation>
 <translation id="8237647586961940482">Бараан ягаан ба улаан</translation>
+<translation id="8238545236258408939">Бүх табыг харах</translation>
 <translation id="8239932336306009582">Мэдэгдэл илгээхийг зөвшөөрөөгүй</translation>
 <translation id="8241040075392580210">Сэжигтэй</translation>
 <translation id="8241338426526905580">Ямар ч сертификат байхгүй</translation>
@@ -7042,6 +7058,7 @@
 <translation id="8654151524613148204">Энэ файлыг таны компьютерт боловсруулахад хэтэрхий том байна. Уучлаарай.</translation>
 <translation id="8657393004602556571">Та санал хүсэлтээ болихыг хүсэж байна уу?</translation>
 <translation id="865857184419171576">Тайлбарыг дараах руу орчуулах</translation>
+<translation id="8658910394911948412">Бусад төхөөрөмжийн таб</translation>
 <translation id="865936634714975126">Хуудасны ачаалал дээр төрөл сонгохын тулд URL-д асуулгын параметр нэмнэ үү. Жишээ нь: chrome://device-log/?types=Bluetooth,USB</translation>
 <translation id="8659989922244828718">Шинэчлэх хуваарь гаргасан</translation>
 <translation id="8660288500924118793">Та Outlook Calendar дахь дараагийн арга хэмжээ рүүгээ хялбархан шилжихэд тань туслах календариа харж байна.
@@ -7057,6 +7074,7 @@
 <translation id="8665110742939124773">Та буруу нэвтрэх код оруулсан байна. Дахин оролдоно уу.</translation>
 <translation id="8666321716757704924"><ph name="WEBSITE" />-д зөвшөөрлийг дахин зөвшөөрсөн</translation>
 <translation id="8667261224612332309">Танд сайжруулж болох нууц үгнүүд байна</translation>
+<translation id="8667433043788154806">Мөн <ph name="START_TIME" />-д</translation>
 <translation id="8667543835349994431">&amp;Дараахаар нээх...</translation>
 <translation id="8670537393737592796">Энд шуурхай буцаж ирэхийн тулд суулгах товчлуур дээр товшиж <ph name="APP_NAME" />-г суулгана уу</translation>
 <translation id="8673026256276578048">Веб хайх ...</translation>
@@ -7097,6 +7115,7 @@
 <translation id="8707318721234217615">Үсгийн зай</translation>
 <translation id="8707562594602678416">Газар</translation>
 <translation id="8708000541097332489">Гарахад устга</translation>
+<translation id="8708043578976142479"><ph name="TAB_COUNT" /> · <ph name="GROUP_COUNT" /></translation>
 <translation id="870805141700401153">Microsoft Individual Code Signing</translation>
 <translation id="8708671767545720562">&amp; Илүү их мэдээлэл</translation>
 <translation id="8709234440040320647">(Тусгаарлагдсан горим)</translation>

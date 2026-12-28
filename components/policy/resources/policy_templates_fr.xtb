@@ -303,6 +303,7 @@ Si vous activez cette règle, les utilisateurs peuvent utiliser le matériel sur
       Si cette règle est définie sur "False", la case "Toujours autoriser" n'est pas affichée, et l'utilisateur est invité à confirmer à chaque fois le lancement d'un protocole externe.</translation>
 <translation id="1181598794547737681">Activer l'interface utilisateur de la bulle de téléchargement</translation>
 <translation id="1182701225491473405">Paramètres Controlled Frame</translation>
+<translation id="1183454578313149259">Suivre le processus de déploiement par défaut pour TLS 1.3 Early Data</translation>
 <translation id="1184531093651606913">Empêche le chargement des extensions depuis la ligne de commande</translation>
 <translation id="1184562656144537588">Manifest V2 n'est activé que pour les extensions installées d'office</translation>
 <translation id="11903325225202653">Définissez cette règle sur "True" pour maintenir le mode Contraste élevé activé. Définissez cette règle sur "False" pour le maintenir désactivé.
@@ -1512,9 +1513,6 @@ Si cette règle n'est pas configurée, la fonctionnalité Appel direct est activ
      </translation>
 <translation id="1919802376548418720">Utiliser la règle KDC pour déléguer les identifiants.</translation>
 <translation id="1920046221095339924">Autoriser une session gérée sur l'appareil</translation>
-<translation id="1920772397574801429">Permet de spécifier le type des comptes fournis par l'application d'authentification Android qui accepte la méthode d'authentification <ph name="HTTP_NEGOTIATE" /> (l'authentification Kerberos, par exemple). Ces informations doivent être disponibles auprès du fournisseur de l'application en question. Pour en savoir plus, consultez le site https://goo.gl/hajyfN (sur les projets Chromium).
-
-      Si cette règle n'est pas configurée, la méthode d'authentification <ph name="HTTP_NEGOTIATE" /> est désactivée sous Android.</translation>
 <translation id="1923704782248889851">Activer la dictée</translation>
 <translation id="1924085079572112898">Les paramètres F11 sont désactivés</translation>
 <translation id="1924393228810864764">Ne pas autoriser les origines d'applications Web isolées à utiliser Controlled Frame</translation>
@@ -1761,6 +1759,27 @@ Cette règle est habituellement désactivée pour protéger les utilisateurs con
       Si cette règle est désactivée ou qu'elle n'est pas configurée, ou si le mode Invité du navigateur est désactivé (via <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" />), l'utilisation de nouveaux profils ou de profils existants est autorisée.</translation>
 <translation id="2070744136203607632">Ne pas procéder aux contrôles d'interception DNS</translation>
 <translation id="2072613440623913880">Activer les clics automatiques sur l'écran de connexion</translation>
+<translation id="2073193971250475399">Configure des filtres pour sélectionner les certificats client à inclure dans les rapports sur le signal de sécurité <ph name="PRODUCT_NAME" />. Ces rapports envoient des informations sur la stratégie du navigateur et de l'appareil à <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />, que les administrateurs peuvent utiliser pour configurer des règles <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" />.
+
+Cette règle vous permet de définir des filtres basés sur les attributs du certificat client, tels que les noms distinctifs ISSUER et/ou SUBJECT. <ph name="PRODUCT_NAME" /> n'inclura les certificats dans les rapports sur le signal que s'ils correspondent à au moins un des filtres spécifiés.
+
+Chaque sélecteur accepte les sections <ph name="ISSUER_STRING_VALUE" /> et <ph name="SUBJECT_STRING_VALUE" /> avec des valeurs de chaîne <ph name="FILTER_STRING_COMMON_NAME" />, <ph name="FILTER_STRING_LOCALITY" />, <ph name="FILTER_STRING_ORGANIZATION" /> ou <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> non vides. Les sélecteurs avec des clés, mais sans valeur <ph name="ISSUER_STRING_VALUE" /> ni <ph name="SUBJECT_STRING_VALUE" /> utilisable (par exemple, uniquement des clés inconnues, ou uniquement des valeurs vides ou non-chaîne) sont ignorés.
+
+     Exemples pour l'utilisation de la section <ph name="SELECTOR_PLACEHOLDER" /> :
+
+      * Lorsque le filtre <ph name="SELECTOR_PLACEHOLDER" /> est défini sur <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />, seuls les certificats client émis par un certificat dont la valeur CommonName est <ph name="ISSUER_CN_PLACEHOLDER" /> sont sélectionnés.
+
+      * Lorsque le filtre <ph name="SELECTOR_PLACEHOLDER" /> contient à la fois une section <ph name="ISSUER_STRING_VALUE" /> et une section <ph name="SUBJECT_STRING_VALUE" />, le certificat client doit satisfaire les deux conditions pour être sélectionné.
+
+      * Lorsque le filtre <ph name="SELECTOR_PLACEHOLDER" /> contient une section <ph name="SUBJECT_STRING_VALUE" /> avec la valeur <ph name="FILTER_STRING_ORGANIZATION" />, le certificat doit contenir au moins une organisation correspondant à la valeur spécifiée pour être sélectionné.
+
+      * Lorsque le filtre <ph name="SELECTOR_PLACEHOLDER" /> contient une section <ph name="SUBJECT_STRING_VALUE" /> avec la valeur <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />, le certificat doit contenir au moins une unité organisationnelle correspondant à la valeur spécifiée pour être sélectionné.
+
+      * Lorsque le filtre <ph name="SELECTOR_PLACEHOLDER" /> est défini sur <ph name="EMPTY_DICTIONARY" />, la sélection de certificats client ne fait pas l'objet de restrictions supplémentaires : tous les certificats client sont donc sélectionnés.
+
+      Si cette règle n'est pas configurée, aucun certificat client n'est sélectionné lors de la création de rapports sur le signal. Si cette règle est définie sur une liste vide, aucun certificat client n'est sélectionné.
+
+*Important* : Cette règle ne s'applique que si la règle <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" />, qui contrôle l'envoi global de signaux sécurisés depuis Chrome, est activée.</translation>
 <translation id="2073552873076775140">Autoriser la connexion à <ph name="PRODUCT_NAME" /></translation>
 <translation id="2075732129949889165">Playbook Crostini Ansible</translation>
 <translation id="2076158466157390917">Contrôler le nettoyage automatique lors de la connexion</translation>

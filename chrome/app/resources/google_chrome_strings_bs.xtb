@@ -110,6 +110,7 @@ Neke funkcije možda neće biti dostupne i promjene postavki se neće sačuvati.
 <translation id="1975069140856174874">Sljedeći put kada otvorite Chrome na uređaju <ph name="DEVICE_TYPE" />, vidjet ćete upit da preuzmete Googleove najbolje sigurnosne funkcije.</translation>
 <translation id="1975400514743766362">Ponesite Googleovu sigurnost sa sobom u pokretu uz aplikaciju Chrome na uređaju <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Budite sigurniji u pokretu uz poboljšano Sigurno pregledanje u Chromeu za iOS</translation>
+<translation id="1991042352722939351">Da biste upotrebljavali spremljene načine plaćanja na različitim uređajima, skenirajte QR kôd kamerom telefona i prijavite se u Chrome.</translation>
 <translation id="2001586581944147178">Otežajte osobama s pristupom vašem internetskom saobraćaju da vide koje web lokacije posjećujete. Chrome koristi sigurnu vezu da potraži IP adresu web lokacije u DNS-u (Sistem naziva domena).</translation>
 <translation id="2018879682492276940">Instalacija nije uspjela. Pokušajte ponovo.</translation>
 <translation id="2024959665595762054">Da koristite i sačuvate podatke Chromea na Google računu, potvrdite identitet</translation>
@@ -133,7 +134,7 @@ Neke funkcije možda neće biti dostupne i promjene postavki se neće sačuvati.
 <translation id="2139300032719313227">Ponovo pokrenite ChromeOS</translation>
 <translation id="2147218225094845757">Sakrivanje bočne ploče</translation>
 <translation id="2151406531797534936">Ponovo pokrenite Chrome sada</translation>
-<translation id="2156074900444679177">Pretraživanje s Chromeom (Canary)</translation>
+<translation id="2156074900444679177">Pretraživanje putem Chromea (Canary)</translation>
 <translation id="2163089732491971196">Da koristite i sačuvate podatke Chromea na Google računu, unesite pristupni izraz</translation>
 <translation id="2170098639895543546">Odaberite bilo šta na stranici</translation>
 <translation id="2174917724755363426">Instalacija nije završena. Jeste li sigurni da želite otkazati?</translation>
@@ -605,6 +606,7 @@ Google Chrome ne može vratiti vaše postavke.</translation>
 <translation id="6718739135284199302">Ubrzajte Chrome</translation>
 <translation id="6734827584173583205">Niste je posjetili već neko vrijeme. Chrome je uklonio odobrenja "<ph name="PERMISSION_1" />", "<ph name="PERMISSION_2" />" i još <ph name="COUNT" />.</translation>
 <translation id="6737759643107005803">Prebacite se na Gemini kojim ne upravlja domena <ph name="DOMAIN" /></translation>
+<translation id="6741601331774111122">Da biste upotrebljavali spremljene adrese na različitim uređajima, skenirajte QR kôd kamerom telefona da biste se prijavili u Chrome.</translation>
 <translation id="674891594898436429">Odbaci aktivno pretraživanje na ovoj kartici</translation>
 <translation id="6750954913813541382">Za ispravak pravopisnih grešaka, Chrome šalje Googleu tekst koji napišete u pregledniku</translation>
 <translation id="6760235774835597023">Ubrzava web lokacije putem Chromeovog pretraživača V8, ali čini da Chrome bude manje otporan na napade. Postavka je uključena.</translation>
@@ -673,7 +675,7 @@ Google Chrome ne može vratiti vaše postavke.</translation>
 <translation id="7419819959108735624">Odaberite bilo šta da pretražite putem Google Objektiva</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{1 USB uređaju je pristupala jedna ili više ekstenzija za Chrome}=1{1 USB uređaju pristupa jedna ili više ekstenzija za Chrome}one{# USB uređaju pristupa jedna ili više ekstenzija za Chrome}few{# USB uređajima pristupa jedna ili više ekstenzija za Chrome}other{# USB uređaja pristupa jedna ili više ekstenzija za Chrome}}</translation>
 <translation id="7426611252293106642">Google Chrome možda neće ispravno raditi jer više nije podržan na ovoj Linux distribuciji</translation>
-<translation id="7428739545490884944">Pretraživanje s Chromeom (Beta)</translation>
+<translation id="7428739545490884944">Pretraživanje putem Chromea (Beta)</translation>
 <translation id="7437998757836447326">Odjava iz Chromea</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Organizacija automatski zatvara Chrome kada se ne koristi 1 minutu.}one{Organizacija automatski zatvara Chrome kada se ne koristi # minutu.}few{Organizacija automatski zatvara Chrome kada se ne koristi # minute.}other{Organizacija automatski zatvara Chrome kada se ne koristi # minuta.}}</translation>
 <translation id="7450541714075000668">Tekst je kopiran</translation>
@@ -802,7 +804,7 @@ Nove oznake se ne mogu sačuvati na vaš račun dok ne izbrišete neke. Ako se s
 <translation id="8496177819998570653">Google upravitelj l&amp;ozinki</translation>
 <translation id="8498858610309223613">Upravo je izvršeno posebno sigurnosno ažuriranje za Google Chrome. Sada ga ponovo pokrenite i vratićemo vaše kartice.</translation>
 <translation id="8502181052659370">Pretražite ovu karticu putem Google Objektiva</translation>
-<translation id="8510716236965023037">Pretraživanje s Chromeom (Dev)</translation>
+<translation id="8510716236965023037">Pretraživanje putem Chromea (Dev)</translation>
 <translation id="8520489851087523435">Ponovno otvaranje bočne ploče Google Pretraživanja</translation>
 <translation id="8521348052903287641">Ulazno pravilo da Google Chrome Dev dozvoli mDNS saobraćaj.</translation>
 <translation id="852529348814672339">Prikazuj Chrome na ovom jeziku</translation>

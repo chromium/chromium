@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">ಆಯ್ಕೆಯಿಂದ ಹೊರಗುಳಿಯುವ ವಿನಂತಿ</translation>
 <translation id="1196534270480620381">ಈ ಪುಟದ ಸಂಕ್ಷಿಪ್ತ ಸಾರಾಂಶವನ್ನು ನನಗೆ ನೀಡಿ</translation>
 <translation id="1199631150313925648">ಹಸ್ತಚಾಲಿತವಾಗಿ ನಮೂದಿಸಿ</translation>
+<translation id="1199677389457917587">Gemini, ಕಾರ್ಯ ಪೂರ್ಣಗೊಂಡಿದೆ</translation>
 <translation id="1199963004393929848">ಹಸಿರು ಥೀಮ್</translation>
 <translation id="1201402288615127009">ಮುಂದೆ</translation>
 <translation id="1204075260022434100">{count,plural, =1{ಬುಕ್‌ಮಾರ್ಕ್ ಅನ್ನು ನಿಮ್ಮ ಖಾತೆ {email} ನಲ್ಲಿ "{title}" ಎಂಬಲ್ಲಿ ಸೇವ್‌ ಮಾಡಲಾಗಿದೆ}one{{count} ಬುಕ್‌ಮಾರ್ಕ್‌ಗಳನ್ನು ನಿಮ್ಮ ಖಾತೆ {email} ನಲ್ಲಿ "{title}" ಗೆ ಸೇವ್ ಮಾಡಲಾಗಿದೆ}other{{count} ಬುಕ್‌ಮಾರ್ಕ್‌ಗಳನ್ನು ನಿಮ್ಮ ಖಾತೆ {email} ನಲ್ಲಿ "{title}" ಗೆ ಸೇವ್ ಮಾಡಲಾಗಿದೆ}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">ವೆಬ್‌ಪುಟ ಲೋಡ್ ಮಾಡಲಾಗಿದೆ</translation>
 <translation id="2236949375853147973">ನನ್ನ ಚಟುವಟಿಕೆ</translation>
 <translation id="2240256190924001613">ಕಾನ್ಫಿಗರೇಶನ್‌ ಪ್ರೊಫೈಲ್‌ ಲಭ್ಯವಿದೆ</translation>
+<translation id="2241594480823786541">Gemini ಕ್ರಿಯೆ</translation>
 <translation id="2245007488813216650">ಅನುವಾದಿಸಲಾಗುತ್ತಿದೆ…</translation>
 <translation id="2246445006133863463">ನಿಮ್ಮ ಧ್ವನಿಯ ಮೂಲಕ Gemini ಜೊತೆ ಚಾಟ್ ಮಾಡಲು ಇದು ನಿಮಗೆ ಅವಕಾಶ ನೀಡುತ್ತದೆ</translation>
 <translation id="2249119578464404734">ಸ್ಕ್ರೀನ್‌ನ ಮೇಲ್ಭಾಗದಲ್ಲಿ, ಹುಡುಕಾಟ ಐಕಾನ್ ಅನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329"><ph name="DEVICE_NAME" /> ಇಂದ</translation>
 <translation id="2330607597130465898">ಯಾವುದೇ ರಕ್ಷಣೆಯಿಲ್ಲ</translation>
 <translation id="233375395665273385">ಅಳಿಸಿ ಮತ್ತು ಸೈನ್ ಔಟ್ ಆಗಿ</translation>
+<translation id="2348296388275815554">ಪುಟ ಲೋಡ್ ಆಗುತ್ತಿದೆ</translation>
 <translation id="2350463587705616331">ಸೆಪಿಯಾ ಹಿನ್ನೆಲೆ ಬಣ್ಣ</translation>
 <translation id="2351097562818989364">ನಿಮ್ಮ ಅನುವಾದ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಮರು ಹೊಂದಿಸಲಾಗಿದೆ.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{ನಿಮ್ಮ Google ಖಾತೆಯಲ್ಲಿ {DOMAIN_ONE} ಗೆ ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಸೇವ್ ಮಾಡಬಹುದು, {EMAIL}.}=2{ನಿಮ್ಮ Google ಖಾತೆಯಲ್ಲಿ {DOMAIN_ONE} ಮತ್ತು {DOMAIN_TWO} ಗೆ ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಸೇವ್ ಮಾಡಬಹುದು, {EMAIL}.}=3{ನಿಮ್ಮ Google ಖಾತೆಯಲ್ಲಿ {DOMAIN_ONE}, {DOMAIN_TWO} ಮತ್ತು {OTHER_DOMAINS_COUNT} ಇತರ ಡೊಮೇನ್‌ಗೆ ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಸೇವ್ ಮಾಡಬಹುದು, {EMAIL}.}one{ನಿಮ್ಮ Google ಖಾತೆಯಲ್ಲಿ {DOMAIN_ONE}, {DOMAIN_TWO} ಮತ್ತು {OTHER_DOMAINS_COUNT} ಇತರ ಡೊಮೇನ್‌ಗಳಿಗೆ ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಸೇವ್ ಮಾಡಬಹುದು, {EMAIL}.}other{ನಿಮ್ಮ Google ಖಾತೆಯಲ್ಲಿ {DOMAIN_ONE}, {DOMAIN_TWO} ಮತ್ತು {OTHER_DOMAINS_COUNT} ಇತರ ಡೊಮೇನ್‌ಗಳಿಗೆ ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಸೇವ್ ಮಾಡಬಹುದು, {EMAIL}.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">ಕ್ಯಾಷ್ ಮಾಡಿದ ಫೈಲ್‌ಗಳು</translation>
 <translation id="3725081662140949903">ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಇತರರು ಬಳಸದಂತೆ ತಡೆಯುವ ಸಲುವಾಗಿ, ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಬದಲಾಯಿಸಲು <ph name="APP" /> ಆ್ಯಪ್ ತೆರೆಯಿರಿ</translation>
 <translation id="372676576864368480"><ph name="LAST_DIGITS" /> ನಿಂದ ಕೊನೆಗೊಳ್ಳುವ ಕಾರ್ಡ್ ಸಂಖ್ಯೆಯನ್ನು ಆಟೋಫಿಲ್ ಮಾಡಿ</translation>
+<translation id="3735740477244556633">ಈ ಪ್ರಕಾರ ವಿಂಗಡಿಸಿ</translation>
 <translation id="3738428049780661523"><ph name="DATE" /> ರಂದು ರಚಿಸಲಾಗಿದೆ</translation>
 <translation id="3742498336182910186">ಕ್ಯಾಮರಾ ರೋಲ್‌</translation>
 <translation id="3743545564993953213">ಈ ಸೈಟ್ "ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು" ಆ್ಯಪ್ ಅನ್ನು ತೆರೆಯಲು ಪ್ರಯತ್ನಿಸುತ್ತಿದೆ.</translation>
@@ -1748,6 +1752,7 @@
 <translation id="6418346271604475326">PDF ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ</translation>
 <translation id="6420292512900923139">ನಿಮ್ಮ ಡೇಟಾವನ್ನು ಇಂಪೋರ್ಟ್ ಮಾಡುವಾಗ ತೊಂದರೆ ಉಂಟಾಗಿದೆ</translation>
 <translation id="6421038304268477484">ಅನುವಾದಿಸಿದ ಪಠ್ಯ</translation>
+<translation id="6423067242406265958">Gemini, ಕಾರ್ಯ ರನ್ ಆಗುತ್ತಿದೆ</translation>
 <translation id="6429213933892582367">ಪಾಸ್‌ವರ್ಡ್ ಆಯ್ಕೆಗಳು ಎಂಬುದನ್ನು ತೆರೆಯಿರಿ</translation>
 <translation id="6435236283694032571">ಓದುವ ಪಟ್ಟಿಗೆ ಸೇರಿಸಿ</translation>
 <translation id="6435307030888827407">ಸೈನ್ ಔಟ್ ಆಗಿಯೇ ಇರಿ</translation>
@@ -2569,6 +2574,7 @@
 <translation id="8888595487174963247">ರಿಮೈಂಡರ್ ಅನ್ನು ತೆಗೆದುಹಾಕಿ</translation>
 <translation id="8890516388109605451">ಮೂಲಗಳು</translation>
 <translation id="8893208530912252670">ವೀಡಿಯೊಗಳು</translation>
+<translation id="8895196096783790958">Gemini, ಇನ್‌ಪುಟ್‌ನ ಅಗತ್ಯವಿದೆ</translation>
 <translation id="890009681345348416">40+ ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಆಟೋಫಿಲ್ ಮಾಡಲಾಗಿದೆ</translation>
 <translation id="8900845556227858314">ಬ್ರೌಸರ್ ಆ್ಯಪ್</translation>
 <translation id="8903042868629070803">ನೀವು 18 ಅಥವಾ ಅದಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ವಯಸ್ಸಿನವರಾಗಿದ್ದರೆ, Google ನಿಮ್ಮ ಇತಿಹಾಸವನ್ನು <ph name="BEGIN_LINK" />ಜನರೇಟಿವ್ AI ಮಾಡಲ್‌ಗಳಿಗೆ ತರಬೇತಿ ನೀಡಲು<ph name="END_LINK" /> ಸಹ ಬಳಸುತ್ತದೆ. ಭವಿಷ್ಯದ ಚಾಟ್‌ಗಳಿಗಾಗಿ ನೀವು ಇದನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ <ph name="BEGIN_LINK" />ಆಫ್ ಮಾಡಬಹುದು<ph name="END_LINK" />.</translation>

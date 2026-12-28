@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Solicitud de exclusión</translation>
 <translation id="1196534270480620381">Hazme un breve resumen de esta página</translation>
 <translation id="1199631150313925648">Introducir manualmente</translation>
+<translation id="1199677389457917587">Gemini, tarea completada</translation>
 <translation id="1199963004393929848">Tema verde</translation>
 <translation id="1201402288615127009">Siguiente</translation>
 <translation id="1204075260022434100">{count,plural, =1{Marcador guardado en {title} de tu cuenta {email}}other{{count} marcadores guardados en {title} de tu cuenta {email}}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Página web cargada</translation>
 <translation id="2236949375853147973">Mi Actividad</translation>
 <translation id="2240256190924001613">Perfil de configuración disponible</translation>
+<translation id="2241594480823786541">Acción de Gemini</translation>
 <translation id="2245007488813216650">Traduciendo…</translation>
 <translation id="2246445006133863463">Esto te permite hablar con Gemini usando la voz</translation>
 <translation id="2249119578464404734">En la parte superior de la pantalla, toca el icono de búsqueda</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">De <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Sin protección</translation>
 <translation id="233375395665273385">Eliminar y cerrar sesión</translation>
+<translation id="2348296388275815554">La página se está cargando</translation>
 <translation id="2350463587705616331">Color de fondo sepia</translation>
 <translation id="2351097562818989364">Se han restablecido tus ajustes de traducción.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Puedes guardar tu contraseña de {DOMAIN_ONE} en tu cuenta de Google ({EMAIL}).}=2{Puedes guardar tus contraseñas de {DOMAIN_ONE} y {DOMAIN_TWO} en tu cuenta de Google ({EMAIL}).}=3{Puedes guardar tus contraseñas de {DOMAIN_ONE}, {DOMAIN_TWO} y {OTHER_DOMAINS_COUNT} más en tu cuenta de Google ({EMAIL}).}other{Puedes guardar tus contraseñas de {DOMAIN_ONE}, {DOMAIN_TWO} y {OTHER_DOMAINS_COUNT} más en tu cuenta de Google ({EMAIL}).}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">archivos en caché</translation>
 <translation id="3725081662140949903">Para impedir que otras personas usen tu contraseña, abre la aplicación <ph name="APP" /> y cambia tu contraseña</translation>
 <translation id="372676576864368480">Autocompletar el número de tarjeta que termina en <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Ordenar por</translation>
 <translation id="3738428049780661523">Creado hace <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Carrete</translation>
 <translation id="3743545564993953213">Este sitio está intentando abrir la aplicación Atajos.</translation>
@@ -1748,6 +1752,7 @@ Handoff también debe estar habilitado en la sección General de Ajustes del sis
 <translation id="6418346271604475326">Preparando PDF</translation>
 <translation id="6420292512900923139">No se pueden importar tus datos</translation>
 <translation id="6421038304268477484">Texto traducido</translation>
+<translation id="6423067242406265958">Gemini, tarea en ejecución</translation>
 <translation id="6429213933892582367">Abre Opciones de las contraseñas</translation>
 <translation id="6435236283694032571">Añadir a lista de lectura</translation>
 <translation id="6435307030888827407">Mantener sesión cerrada</translation>
@@ -1789,6 +1794,7 @@ Handoff también debe estar habilitado en la sección General de Ajustes del sis
 <translation id="6527303717912515753">Compartir</translation>
 <translation id="6529706885792457023">Has organizado más de 15 pestañas</translation>
 <translation id="6532106788206463496">Guardar cambios</translation>
+<translation id="653537759570214460">Nombre (A-Z)</translation>
 <translation id="6536759809440150308">Abrir <ph name="GROUP_TITLE" />, grupo de <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome te preguntará si quieres guardarla en Google Wallet la próxima vez que la uses</translation>
@@ -2569,6 +2575,7 @@ Puedes reiniciar Level Up en cualquier momento.</translation>
 <translation id="8888595487174963247">Eliminar recordatorio</translation>
 <translation id="8890516388109605451">Fuentes</translation>
 <translation id="8893208530912252670">Vídeos</translation>
+<translation id="8895196096783790958">Gemini, se requiere tu intervención</translation>
 <translation id="890009681345348416">Más de 40 contraseñas autocompletadas</translation>
 <translation id="8900845556227858314">Aplicación de navegador</translation>
 <translation id="8903042868629070803">Si tienes 18 años o más, Google también usa tu historial para <ph name="BEGIN_LINK" />entrenar modelos de IA generativa<ph name="END_LINK" />. Puedes <ph name="BEGIN_LINK" />desactivar esta opción<ph name="END_LINK" /> para futuras conversaciones en cualquier momento.</translation>
@@ -2670,6 +2677,7 @@ Puedes reiniciar Level Up en cualquier momento.</translation>
 <translation id="9218430445555521422">Establecer como predeterminada</translation>
 <translation id="9219103736887031265">Imágenes</translation>
 <translation id="9219154867334666734">Buscar pestañas…</translation>
+<translation id="9220705856574453961">Nombre (Z-A)</translation>
 <translation id="9223358826628549784">Informe sobre fallos enviado.</translation>
 <translation id="926455622548529175">Cambiar y eliminar</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>

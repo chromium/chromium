@@ -22,7 +22,7 @@
 <translation id="1049743911850919806">Anonimno</translation>
 <translation id="1053651653201045802">Odjavljeni ste. Prijavite se ponovo da vidite oznake, lozinke i još mnogo toga na računu.</translation>
 <translation id="1054745118061919935">Ako nastavite, pristajete na <ph name="BEGIN_LINK" />Uslove korištenja usluge<ph name="END_LINK" />.</translation>
-<translation id="1058710515475358002">Uklonite <ph name="USER_EMAIL" /> s ovog uređaja</translation>
+<translation id="1058710515475358002">Uklanjanje <ph name="USER_EMAIL" /> s ovog uređaja</translation>
 <translation id="10614374240317010">Nikada nije sačuvano</translation>
 <translation id="1062138828266376352">PIN nije promijenjen. Provjerite internetsku vezu i pokušajte ponovo</translation>
 <translation id="1063070031224282617">Odaberite gdje želite sačuvati fajl "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Zahtjev za isključivanje</translation>
 <translation id="1196534270480620381">Daj mi kratki sažetak ove stranice</translation>
 <translation id="1199631150313925648">Unesite ručno</translation>
+<translation id="1199677389457917587">Gemini, zadatak je dovršen</translation>
 <translation id="1199963004393929848">Zelena tema</translation>
 <translation id="1201402288615127009">Naprijed</translation>
 <translation id="1204075260022434100">{count,plural, =1{Oznaka je sačuvana u folder "{title}" na računu {email}}one{{count} oznaka je sačuvana u folder "{title}" na računu {email}}few{{count} oznake su sačuvane u folder "{title}" na računu {email}}other{{count} oznaka je sačuvano u folder "{title}" na računu {email}}}</translation>
@@ -247,7 +248,7 @@
 <translation id="1676102443145105381">Nacrtajte, istaknite ili dodirnite bilo šta na ekranu da pretražite</translation>
 <translation id="1678855624321223424">Na osnovu pravila vaše organizacije, ovaj fajl možda sadržava osjetljive informacije</translation>
 <translation id="1689333818294560261">Nadimak</translation>
-<translation id="1689639016934054624">Vrati kontrolu</translation>
+<translation id="1689639016934054624">Vrati</translation>
 <translation id="169048873465870056">Ukloniti karticu i izbrisati grupu?</translation>
 <translation id="1692115862433274081">Koristi drugi račun</translation>
 <translation id="1692775886887472370">Pregledajte plan automatskog pregledanja</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Web lokacija je učitana</translation>
 <translation id="2236949375853147973">Moja aktivnost</translation>
 <translation id="2240256190924001613">Dostupan je profil konfiguracije</translation>
+<translation id="2241594480823786541">Geminijeva radnja</translation>
 <translation id="2245007488813216650">Prevođenje…</translation>
 <translation id="2246445006133863463">Ovo vam omogućava da chatate s Geminijem pomoću glasa</translation>
 <translation id="2249119578464404734">Na vrhu ekrana dodirnite ikonu Pretraživanja.</translation>
@@ -443,7 +445,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Adresa će se izbrisati s uređaja.}one{Adrese će se izbrisati s uređaja.}few{Adrese će se izbrisati s uređaja.}other{Adrese će se izbrisati s uređaja.}}</translation>
 <translation id="2297989278479054870">Nakon što se odjavite, oznake, lozinke i drugo s vašeg Google računa će se ukloniti s ovog uređaja.</translation>
 <translation id="2299218006564889602">Lozinke se šifriraju na uređaju prije nego što se pohrane u Googleov Upravitelj lozinki.</translation>
-<translation id="2306203494839222173">Vrati kontrolu nad zadatkom</translation>
+<translation id="2306203494839222173">Vrati zadatak</translation>
 <translation id="2306265833370324042">Prikaz detalja za <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Zatvori karticu</translation>
 <translation id="2310789833878085574">Sačuvaj i automatski popunjavaj</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">Izvor: <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Bez zaštite</translation>
 <translation id="233375395665273385">Izbriši i odjavi</translation>
+<translation id="2348296388275815554">Stranica se učitava</translation>
 <translation id="2350463587705616331">Sepija boja pozadine</translation>
 <translation id="2351097562818989364">Vaše postavke prevođenja su poništene.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Možete sačuvati lozinku za domenu {DOMAIN_ONE} na Google račun {EMAIL}.}=2{Možete sačuvati lozinke za domene {DOMAIN_ONE} i {DOMAIN_TWO} na Google račun {EMAIL}.}=3{Možete sačuvati lozinke za domene {DOMAIN_ONE}, {DOMAIN_TWO} i još {OTHER_DOMAINS_COUNT} domenu na Google račun {EMAIL}.}one{Možete sačuvati lozinke za domene {DOMAIN_ONE}, {DOMAIN_TWO} i još {OTHER_DOMAINS_COUNT} domenu na Google račun {EMAIL}.}few{Možete sačuvati lozinke za domene {DOMAIN_ONE}, {DOMAIN_TWO} i još {OTHER_DOMAINS_COUNT} domene na Google račun {EMAIL}.}other{Možete sačuvati lozinke za domene {DOMAIN_ONE}, {DOMAIN_TWO} i još {OTHER_DOMAINS_COUNT} domena na Google račun {EMAIL}.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">keširani fajlovi</translation>
 <translation id="3725081662140949903">Da spriječite druge da koriste vašu lozinku, otvorite aplikaciju <ph name="APP" /> da promijenite lozinku</translation>
 <translation id="372676576864368480">Automatski popunite broj kartice koji završava sa <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Poredaj po</translation>
 <translation id="3738428049780661523">Kreirano je <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Snimljene fotografije</translation>
 <translation id="3743545564993953213">Web lokacija pokušava otvoriti aplikaciju "Prečice".</translation>
@@ -1748,6 +1752,7 @@ Također, Handoff mora biti omogućen u odjeljku Opće u Postavkama, a vaši ure
 <translation id="6418346271604475326">Pripremanje PDF-a</translation>
 <translation id="6420292512900923139">Došlo je do problema prilikom uvoza podataka</translation>
 <translation id="6421038304268477484">Prevedeni tekst</translation>
+<translation id="6423067242406265958">Gemini, zadatak se izvodi</translation>
 <translation id="6429213933892582367">Otvorite Opcije lozinke</translation>
 <translation id="6435236283694032571">Dodavanje na Listu za čitanje</translation>
 <translation id="6435307030888827407">Nastavi bez prijave</translation>
@@ -2569,6 +2574,7 @@ Možete ponovo pokrenuti bilo kada.</translation>
 <translation id="8888595487174963247">Ukloni podsjetnik</translation>
 <translation id="8890516388109605451">Izvori</translation>
 <translation id="8893208530912252670">Videozapisi</translation>
+<translation id="8895196096783790958">Gemini, potreban je unos</translation>
 <translation id="890009681345348416">Automatski je popunjeno više od 40 lozinki</translation>
 <translation id="8900845556227858314">Aplikacija preglednika</translation>
 <translation id="8903042868629070803">Ako imate 18 ili više godina, Google koristi vašu historiju i za <ph name="BEGIN_LINK" />obuku generativnih AI modela<ph name="END_LINK" />. Ovo možete <ph name="BEGIN_LINK" />isključiti<ph name="END_LINK" /> za buduće chatove bilo kada.</translation>

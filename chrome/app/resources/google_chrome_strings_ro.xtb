@@ -378,6 +378,7 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="4720851490453439956">Google Updater Internal Service</translation>
 <translation id="4724676981607797757">Nu s-a instalat, din cauza unei erori de protocol neacceptat.</translation>
 <translation id="4728575227883772061">Instalarea nu a reușit din cauza unei erori necunoscute. Dacă Google Chrome rulează în acest moment, închide-l și încearcă din nou.</translation>
+<translation id="473367911429858317">Deschide Căutarea cu Chrome (Beta)</translation>
 <translation id="4737281654364167024">Pentru a continua, conectează-te la Chrome ca <ph name="EMAIL" />. Astfel, te asiguri că ai politicile organizației.</translation>
 <translation id="4741235124132242877">S-a fixat! Folosește din nou Google Lens din bara de instrumente</translation>
 <translation id="475321580758063259">Actualizează Chrome pentru a folosi în continuare datele Chrome din Contul Google <ph name="ACCOUNT_EMAIL" /></translation>
@@ -551,6 +552,7 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="6357670763064300993">Gemini Enterprise în Chrome</translation>
 <translation id="6360449101159168105">Cât timp fila a fost inactivă, memoria a fost eliberată pentru a menține viteza ridicată a browserului Chrome. Poți alege ca acest site să nu fie mereu inactiv.</translation>
 <translation id="6362984640667950211"><ph name="EXISTING_USER" /> s-a conectat deja. Pentru a separa navigarea, conectează-te la Chrome în propriul profil ca <ph name="USER_EMAIL_ADDRESS" />. În plus, vei putea accesa lista de lecturi și alte date de pe toate dispozitivele.</translation>
+<translation id="6366302786628407111">Deschide Căutarea cu Chrome (Canary)</translation>
 <translation id="6401458660421980302">Pentru a trimite această filă pe alt dispozitiv, conectează-te la Chrome pe dispozitivul respectiv</translation>
 <translation id="6412673304250309937">Verifică adresele URL folosind o listă de site-uri nesigure, stocată în Chrome. Dacă un site încearcă să îți fure parola sau descarci un fișier dăunător, Chrome poate să trimită adresele URL, inclusiv fragmente din conținutul paginilor, către funcția Navigare sigură.</translation>
 <translation id="6417690341895039567">{COUNT,plural, =1{Organizația ta închide automat Chrome dacă nu este folosit timp de un minut. Datele de navigare sunt șterse. Aici pot fi incluse istoricul, completările automate și descărcările.}few{Organizația ta închide automat Chrome dacă nu este folosit timp de # minute. Datele de navigare sunt șterse. Aici pot fi incluse istoricul, completările automate și descărcările.}other{Organizația ta închide automat Chrome dacă nu este folosit timp de # de minute. Datele de navigare sunt șterse. Aici pot fi incluse istoricul, completările automate și descărcările.}}</translation>
@@ -631,6 +633,7 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="7033785662379319359">O versiune nouă, mai compactă, a AI-ului pe dispozitiv este gata de folosire pentru activități precum rezumate, corectură și altele</translation>
 <translation id="7047386856539490735">Sunt utile aceste rezultate?</translation>
 <translation id="7051685429025310665">Nu ai accesat recent site-ul. Chrome a eliminat <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" />, <ph name="PERMISSION_3" />.</translation>
+<translation id="7059905507071208031">Deschide Căutarea cu Chrome (Dev)</translation>
 <translation id="7059914902409643750">Personalizează Chrome</translation>
 <translation id="7060643578009939353">Caută acest videoclip cu Google Lens</translation>
 <translation id="7071827361006050863">Chrome va șterge în curând datele de navigare</translation>
@@ -683,6 +686,7 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="7596160425942761210">Poți folosi Chrome oricând dai clic pe linkuri în mesaje, documente și alte aplicații</translation>
 <translation id="7627609214560473136">Pentru a-ți proteja datele, permite browserului Chrome să elimine permisiunile de pe site-urile pe care nu le-ai accesat recent.</translation>
 <translation id="7641148173327520642">Administratorul sistemului a configurat Google Chrome să deschidă <ph name="ALTERNATIVE_BROWSER_NAME" /> pentru a accesa <ph name="TARGET_URL_HOSTNAME" />.</translation>
+<translation id="7641653663372172285">Deschide Căutarea cu Chrome (Dev)</translation>
 <translation id="7649070708921625228">Ajutor</translation>
 <translation id="7651907282515937834">Sigla Chrome Enterprise</translation>
 <translation id="76531479118467370">Chrome a blocat descărcarea, deoarece ai dezactivat Navigarea sigură și fișierul nu poate fi confirmat</translation>
@@ -750,6 +754,7 @@ Dacă această pagină nu funcționează conform așteptărilor, încearcă să 
 <translation id="8177472873527554730">Nu se găsește conținut în pagină</translation>
 <translation id="818985547157682832">Butonul Modul AI în Căutarea Google din bara de instrumente are o pictogramă nouă. Dă clic pe el pentru a pune întrebări în timp ce navighezi cu Modul AI în Căutarea Google.</translation>
 <translation id="8196526165798579689">Caută cu Chrome Dev</translation>
+<translation id="8209232955360150691">Deschide Căutarea cu Chrome (Canary)</translation>
 <translation id="8221491193165283816">De obicei blochezi notificările. Ca să-i permiți acestui site să îți trimită notificări, dă clic aici.</translation>
 <translation id="8227493674161801700">Caută cu Chrome Beta</translation>
 <translation id="8233224921566021881">Chrome are nevoie de acces la rețeaua locală pentru a descoperi și a folosi dispozitivele din apropiere</translation>
@@ -811,6 +816,7 @@ Nu poți salva marcaje noi în cont până când nu ștergi câteva. Dacă te de
 <translation id="8656634243791296665">Deschide Gemini în Chrome Dev</translation>
 <translation id="8669527147644353129">Google Chrome Helper</translation>
 <translation id="8679801911857917785">Stabilește și ce pagină se afișează când porniți Chrome.</translation>
+<translation id="8687492176758920082">Deschide Căutarea cu Chrome (Beta)</translation>
 <translation id="8689408573494410517">Butonul Căutare Google în panoul lateral din bara de instrumente are o pictogramă nouă. Dă clic pe el pentru a pune întrebări în timp ce navighezi cu Căutarea Google în panoul lateral.</translation>
 <translation id="8699232386626916686">Actualizează Chrome ca să rămâi în siguranță</translation>
 <translation id="8712637175834984815">Am înțeles</translation>

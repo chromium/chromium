@@ -603,6 +603,7 @@ No se pueden guardar nuevos favoritos en tu cuenta hasta que borres algunos. Si 
 <translation id="7204669035546236137">Pregunta lo que quieras, donde estés, con Gemini en Chromium</translation>
 <translation id="7213008767289637091">Mantén Chromium en el Dock para acceder rápidamente en cualquier momento</translation>
 <translation id="7213407614656404070">Usa Chromium cada vez que hagas clic en vínculos de mensajes, documentos y otras apps</translation>
+<translation id="7213668594856963160">Si quieres usar tus formas de pago guardadas en todos los dispositivos, escanea el código QR con la cámara del teléfono para acceder a Chromium.</translation>
 <translation id="7216228761061470870">Cuando usas la Búsqueda con imágenes en la computadora, el título de la página, la URL y el contenido, incluidos los archivos PDF, se envían al servidor</translation>
 <translation id="7223968959479464213">Administrador de tareas - Chromium</translation>
 <translation id="7227958669698166857">Ya accedió <ph name="EXISTING_USER" />. Para mantener separada la navegación, accede a Chromium en tu propio perfil como <ph name="USER_EMAIL_ADDRESS" />. También obtendrás tu información guardada y más en todos tus dispositivos.</translation>
@@ -661,6 +662,7 @@ No se pueden guardar nuevos favoritos en tu cuenta hasta que borres algunos. Si 
 <translation id="7747138024166251722">El instalador no pudo crear un directorio temporal. Verifique si hay espacio disponible en el disco y cuenta con permiso para instalar software.</translation>
 <translation id="7750130090210923118">Restablecer Chromium predeterminado</translation>
 <translation id="7752521946322750699">Para proteger tu trabajo en Chromium, tu organización podrá ver o administrar cierta información cuando accedas a Chromium.</translation>
+<translation id="7770690504993159060">Si quieres usar tus direcciones guardadas en todos los dispositivos, escanea el código QR con la cámara del teléfono para acceder a Chromium.</translation>
 <translation id="7781047659465034537">Establece Chromium como navegador predeterminado y fíjalo a la barra de tareas</translation>
 <translation id="7786760609782648049">Haz que Chromium sea más rápido</translation>
 <translation id="7790626492778995050"><ph name="PAGE_TITLE" />: Chromium Canary</translation>

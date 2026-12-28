@@ -608,6 +608,7 @@
 <translation id="7204669035546236137">隨時隨地向 Chromium 版 Gemini 提問</translation>
 <translation id="7213008767289637091">將 Chromium 保留在 Dock，方便隨時快速取用</translation>
 <translation id="7213407614656404070">隨時使用 Chromium 開啟訊息、文件和其他應用程式中的連結</translation>
+<translation id="7213668594856963160">如要在不同裝置上使用已儲存的付款方法，請使用手機鏡頭掃瞄二維碼以登入 Chromium。</translation>
 <translation id="7216228761061470870">在桌面電腦使用「圖片搜尋」時，網頁標題、網址和內容 (包括 PDF) 會傳送至伺服器</translation>
 <translation id="7223968959479464213">工作管理員 - Chromium</translation>
 <translation id="7227958669698166857"><ph name="EXISTING_USER" />已登入。如要分開保存你的瀏覽資料，請在 Chromium 登入你的個人檔案 (<ph name="USER_EMAIL_ADDRESS" />)。你也可在所有裝置上取用已儲存的資料及其他內容。</translation>
@@ -668,6 +669,7 @@ Chromium 無法復原您的設定。</translation>
 <translation id="7747138024166251722">安裝程式無法建立暫時目錄，請檢查可用磁碟空間與權限，以順利安裝軟件。</translation>
 <translation id="7750130090210923118">重設為預設的 Chromium</translation>
 <translation id="7752521946322750699">為確保你在 Chromium 上的工作成果安全，你的機構將可在你登入 Chromium 時查看或管理特定資料。</translation>
+<translation id="7770690504993159060">如要在不同裝置上使用已儲存的地址，請使用手機鏡頭掃瞄二維碼以登入 Chromium。</translation>
 <translation id="7781047659465034537">將 Chromium 設定為預設瀏覽器，並釘選到工作列</translation>
 <translation id="7786760609782648049">加快 Chromium 的運作速度</translation>
 <translation id="7790626492778995050"><ph name="PAGE_TITLE" /> - Chromium Canary</translation>

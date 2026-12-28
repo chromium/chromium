@@ -71,6 +71,7 @@
 <translation id="1191987227666124897">Захтев за онемогућавање</translation>
 <translation id="1196534270480620381">Дај ми кратак резиме ове странице</translation>
 <translation id="1199631150313925648">Унесите ручно</translation>
+<translation id="1199677389457917587">Gemini, задатак је завршен</translation>
 <translation id="1199963004393929848">Зелена тема</translation>
 <translation id="1201402288615127009">Даље</translation>
 <translation id="1204075260022434100">{count,plural, =1{Обележивач је сачуван у фолдеру {title} на налогу, {email}}one{{count} обележивач је сачуван у фолдеру {title} на налогу, {email}}few{{count} обележивача су сачувана у фолдеру {title} на налогу, {email}}other{{count} обележивача је сачувано у фолдеру {title} на налогу, {email}}}</translation>
@@ -422,6 +423,7 @@
 <translation id="2230173723195178503">Веб-страница је учитана</translation>
 <translation id="2236949375853147973">Моје активности</translation>
 <translation id="2240256190924001613">Доступан профил конфигурације</translation>
+<translation id="2241594480823786541">Gemini радња</translation>
 <translation id="2245007488813216650">Преводи се…</translation>
 <translation id="2246445006133863463">То вам омогућава да четујете са Gemini-јем помоћу гласа</translation>
 <translation id="2249119578464404734">У врху екрана додирните икону Претрага</translation>
@@ -457,6 +459,7 @@
 <translation id="2327445548174191329">Извор: <ph name="DEVICE_NAME" /></translation>
 <translation id="2330607597130465898">Без заштите</translation>
 <translation id="233375395665273385">Избриши и одјави ме</translation>
+<translation id="2348296388275815554">Страница се учитава</translation>
 <translation id="2350463587705616331">Сепија боја позадине</translation>
 <translation id="2351097562818989364">Подешавања за превођење су ресетована.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{Можете да сачувате лозинку за сајт {DOMAIN_ONE} на Google налогу, {EMAIL}.}=2{Можете да сачувате лозинке за сајтове {DOMAIN_ONE} и {DOMAIN_TWO} на Google налогу, {EMAIL}.}=3{Можете да сачувате лозинке за сајтове {DOMAIN_ONE}, {DOMAIN_TWO} и још {OTHER_DOMAINS_COUNT} на Google налогу, {EMAIL}.}one{Можете да сачувате лозинке за сајтове {DOMAIN_ONE}, {DOMAIN_TWO} и још {OTHER_DOMAINS_COUNT} на Google налогу, {EMAIL}.}few{Можете да сачувате лозинке за сајтове {DOMAIN_ONE}, {DOMAIN_TWO} и још {OTHER_DOMAINS_COUNT} на Google налогу, {EMAIL}.}other{Можете да сачувате лозинке за сајтове {DOMAIN_ONE}, {DOMAIN_TWO} и још {OTHER_DOMAINS_COUNT} на Google налогу, {EMAIL}.}}</translation>
@@ -876,6 +879,7 @@
 <translation id="372115889256123713">кеширани фајлови</translation>
 <translation id="3725081662140949903">Да бисте онемогућили другима да користе вашу лозинку, отворите апликацију <ph name="APP" /> како бисте променили лозинку</translation>
 <translation id="372676576864368480">Аутоматски попуните број картице која се завршава на <ph name="LAST_DIGITS" /></translation>
+<translation id="3735740477244556633">Сортирај према</translation>
 <translation id="3738428049780661523">Направљено <ph name="DATE" /></translation>
 <translation id="3742498336182910186">Са уређаја</translation>
 <translation id="3743545564993953213">Овај сајт покушава да отвори апликацију Пречице.</translation>
@@ -1748,6 +1752,7 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="6418346271604475326">Припрема PDF датотеке</translation>
 <translation id="6420292512900923139">Проблеми са увозом података</translation>
 <translation id="6421038304268477484">Преведени текст</translation>
+<translation id="6423067242406265958">Gemini, задатак је у току</translation>
 <translation id="6429213933892582367">Отворите Опције лозинки</translation>
 <translation id="6435236283694032571">Додај на Листу за читање</translation>
 <translation id="6435307030888827407">Останите одјављени</translation>
@@ -1789,6 +1794,7 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="6527303717912515753">Дели</translation>
 <translation id="6529706885792457023">Организовали сте више од 15 картица</translation>
 <translation id="6532106788206463496">Сачувај промене</translation>
+<translation id="653537759570214460">Назив (A–Z)</translation>
 <translation id="6536759809440150308">Отворите групу <ph name="GROUP_TITLE" />, број картица у групи је <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
 <translation id="6537746030088321027">example.com</translation>
 <translation id="6538776393003671043">Chrome ће вам понудити да сачувате документ у Google новчанику следећи пут кад га будете користили</translation>
@@ -2569,6 +2575,7 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="8888595487174963247">Уклони подсетник</translation>
 <translation id="8890516388109605451">Извори</translation>
 <translation id="8893208530912252670">Видео снимци</translation>
+<translation id="8895196096783790958">Gemini, потребан је унос</translation>
 <translation id="890009681345348416">Више од 40 лозинки је аутоматски попуњено</translation>
 <translation id="8900845556227858314">Browser App (апликација прегледача)</translation>
 <translation id="8903042868629070803">Ако имате 18 или више година, Google користи историју и за <ph name="BEGIN_LINK" />обучавање модела генеративне вештачке интелигенције<ph name="END_LINK" />. То можете да <ph name="BEGIN_LINK" />искључите<ph name="END_LINK" /> за будуће четове у било ком тренутку.</translation>
@@ -2670,6 +2677,7 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="9218430445555521422">Подеси као подразумевано</translation>
 <translation id="9219103736887031265">Слике</translation>
 <translation id="9219154867334666734">Претражите картице…</translation>
+<translation id="9220705856574453961">Назив (Z–A)</translation>
 <translation id="9223358826628549784">Извештај о отказивању је послат.</translation>
 <translation id="926455622548529175">Промени и избриши</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
