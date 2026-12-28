@@ -12,6 +12,7 @@
 #include "base/environment.h"
 #include "base/logging.h"
 #include "base/nix/xdg_util.h"
+#include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/waitable_event.h"
@@ -40,8 +41,8 @@ void FormatErrorMessage(std::string* message) {
 std::optional<std::string>& GetErrorLog() {
   // Wayland error log that will be stored if the client (Chromium) is
   // disconnected due to a protocol error.
-  static std::optional<std::string> g_error_log;
-  return g_error_log;
+  static base::NoDestructor<std::optional<std::string>> g_error_log;
+  return *g_error_log;
 }
 
 void wayland_log(const char* fmt, va_list argp) {
