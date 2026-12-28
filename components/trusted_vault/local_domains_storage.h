@@ -180,8 +180,9 @@ class LocalDomainsStorage : public StandaloneTrustedVaultStorage {
       SecurityDomainId domain);
 
   // Removes users matching `predicate` from `data_`, `vault_keys_`,
-  // `product_keys_`, and `physical_device_private_keys_` without writing to
-  // disk. Returns true if at least one user was removed.
+  // `product_keys_`, `physical_device_private_keys_`, and
+  // `gpm_pin_scrypt_hashes_` without writing to disk. Returns true if at least
+  // one user was removed.
   bool RemoveUsersInMemory(
       base::FunctionRef<bool(const trusted_vault_pb::UserDomainData&)>
           predicate);
@@ -201,8 +202,8 @@ class LocalDomainsStorage : public StandaloneTrustedVaultStorage {
   std::unique_ptr<StorageFileAccess> file_access_;
   // Nullopt until `ReadDataFromDisk()` has been called.
   std::optional<trusted_vault_pb::LocalDomainsData> data_;
-  // Plaintext keys are not kept in `data_`. Instead, they are protected at
-  // rest in memory using `crypto::ProcessBoundString`.
+  // Plaintext keys and GPM PIN scrypt hashes are not kept in `data_`. Instead,
+  // they are protected at rest in memory using `crypto::ProcessBoundString`.
   std::map<std::pair<GaiaId, SecurityDomainId>,
            std::vector<crypto::ProcessBoundString>>
       vault_keys_;
@@ -210,6 +211,7 @@ class LocalDomainsStorage : public StandaloneTrustedVaultStorage {
            std::map<std::string, std::vector<ProductKeyEntry>, std::less<>>>
       product_keys_;
   std::map<GaiaId, crypto::ProcessBoundString> physical_device_private_keys_;
+  std::map<GaiaId, crypto::ProcessBoundString> gpm_pin_scrypt_hashes_;
   int write_batch_depth_ = 0;
   bool has_pending_write_ = false;
 };

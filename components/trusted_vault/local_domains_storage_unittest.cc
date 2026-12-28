@@ -544,6 +544,74 @@ TEST_F(LocalDomainsStorageTest,
             std::vector<std::vector<uint8_t>>({{1, 2, 3}}));
 }
 
+TEST_F(LocalDomainsStorageTest,
+       ShouldPreserveGpmPinScryptHashAcrossUnrelatedWrites) {
+  trusted_vault_pb::LocalDomainsData data;
+  auto* user = data.add_user();
+  user->set_gaia_id(test_gaia().ToString());
+  user->mutable_gpm_pin_data()->set_scrypt_hash("secret_pin_hash");
+  file_access()->SetStoredLocalDomainsData(data);
+  storage()->ReadDataFromDisk();
+
+  // An unrelated write re-injects `scrypt_hash` into the persisted proto.
+  storage()->SetKeysMarkedAsStaleByConsumer(
+      test_gaia(), SecurityDomainId::kChromeSync, true);
+
+  const trusted_vault_pb::LocalDomainsData stored =
+      file_access()->GetStoredLocalDomainsData();
+  ASSERT_EQ(stored.user_size(), 1);
+  EXPECT_EQ(stored.user(0).gpm_pin_data().scrypt_hash(), "secret_pin_hash");
+}
+
+TEST_F(LocalDomainsStorageTest, ShouldClearGpmPinScryptHashOnUserRemoval) {
+  const GaiaId kOtherGaia("other_gaia_id");
+  trusted_vault_pb::LocalDomainsData data;
+  auto* user = data.add_user();
+  user->set_gaia_id(test_gaia().ToString());
+  user->mutable_gpm_pin_data()->set_scrypt_hash("secret_pin_hash");
+  auto* other_user = data.add_user();
+  other_user->set_gaia_id(kOtherGaia.ToString());
+  other_user->set_should_delete_keys_when_non_primary(true);
+  other_user->mutable_gpm_pin_data()->set_scrypt_hash("other_secret_pin_hash");
+  file_access()->SetStoredLocalDomainsData(data);
+  storage()->ReadDataFromDisk();
+
+  // Removing marked and unknown users clears their `scrypt_hash` so re-creating
+  // the user neither triggers a CHECK nor resurrects the old hash.
+  storage()->ClearDataForUsersMarkedForDeletion(
+      /*primary_account_gaia_id=*/std::nullopt);
+  storage()->ClearDataForUnknownUsersOrMarkForDeletion(
+      /*known_gaia_ids=*/{}, /*primary_account_gaia_id=*/std::nullopt);
+  storage()->SetVaultKeys(test_gaia(), SecurityDomainId::kChromeSync,
+                          {{1, 2, 3}}, /*last_key_version=*/1);
+
+  const trusted_vault_pb::LocalDomainsData stored =
+      file_access()->GetStoredLocalDomainsData();
+  ASSERT_EQ(stored.user_size(), 1);
+  EXPECT_FALSE(stored.user(0).has_gpm_pin_data());
+}
+
+TEST_F(LocalDomainsStorageTest,
+       ShouldClearGpmPinScryptHashOnReloadWithoutGpmPinData) {
+  trusted_vault_pb::LocalDomainsData data;
+  auto* user = data.add_user();
+  user->set_gaia_id(test_gaia().ToString());
+  user->mutable_gpm_pin_data()->set_scrypt_hash("secret_pin_hash");
+  file_access()->SetStoredLocalDomainsData(data);
+  storage()->ReadDataFromDisk();
+
+  file_access()->SetStoredLocalDomainsData(
+      trusted_vault_pb::LocalDomainsData());
+  storage()->ReadDataFromDisk();
+  storage()->SetVaultKeys(test_gaia(), SecurityDomainId::kChromeSync,
+                          {{1, 2, 3}}, /*last_key_version=*/1);
+
+  const trusted_vault_pb::LocalDomainsData stored =
+      file_access()->GetStoredLocalDomainsData();
+  ASSERT_EQ(stored.user_size(), 1);
+  EXPECT_FALSE(stored.user(0).has_gpm_pin_data());
+}
+
 class LocalDomainsStorageDiskTest : public testing::Test {
  public:
   LocalDomainsStorageDiskTest() {

@@ -55,6 +55,11 @@ void SecureZeroSensitiveLocalDomainsData(
                                            ->mutable_private_key_material()));
       user.mutable_physical_device_data()->clear_private_key_material();
     }
+    if (user.has_gpm_pin_data() && user.gpm_pin_data().has_scrypt_hash()) {
+      crypto::SecureZeroBuffer(base::as_writable_byte_span(
+          *user.mutable_gpm_pin_data()->mutable_scrypt_hash()));
+      user.mutable_gpm_pin_data()->clear_scrypt_hash();
+    }
     for (trusted_vault_pb::DomainData& domain_data :
          *user.mutable_domain_data()) {
       for (trusted_vault_pb::LocalTrustedVaultKey& key :
@@ -332,6 +337,7 @@ void LocalDomainsStorage::ReadDataFromDisk() {
   vault_keys_.clear();
   product_keys_.clear();
   physical_device_private_keys_.clear();
+  gpm_pin_scrypt_hashes_.clear();
   for (const trusted_vault_pb::UserDomainData& user : data_->user()) {
     const GaiaId gaia_id(user.gaia_id());
     if (gaia_id.empty()) {
@@ -341,6 +347,10 @@ void LocalDomainsStorage::ReadDataFromDisk() {
         user.physical_device_data().has_private_key_material()) {
       physical_device_private_keys_.emplace(
           gaia_id, user.physical_device_data().private_key_material());
+    }
+    if (user.has_gpm_pin_data() && user.gpm_pin_data().has_scrypt_hash()) {
+      gpm_pin_scrypt_hashes_.emplace(gaia_id,
+                                     user.gpm_pin_data().scrypt_hash());
     }
     for (const trusted_vault_pb::DomainData& domain_data : user.domain_data()) {
       const SecurityDomainId domain =
@@ -414,6 +424,9 @@ void LocalDomainsStorage::WriteToDisk() {
   CHECK(std::ranges::all_of(
       physical_device_private_keys_,
       [this](const auto& entry) { return FindUser(entry.first) != nullptr; }));
+  CHECK(std::ranges::all_of(gpm_pin_scrypt_hashes_, [this](const auto& entry) {
+    return FindUser(entry.first) != nullptr;
+  }));
   trusted_vault_pb::LocalDomainsData data_copy = *data_;
   for (trusted_vault_pb::UserDomainData& user : *data_copy.mutable_user()) {
     const GaiaId gaia_id(user.gaia_id());
@@ -422,6 +435,12 @@ void LocalDomainsStorage::WriteToDisk() {
       crypto::SecureString decrypted = key_it->second.secure_value();
       user.mutable_physical_device_data()->set_private_key_material(
           decrypted.data(), decrypted.size());
+    }
+    if (const auto pin_hash_it = gpm_pin_scrypt_hashes_.find(gaia_id);
+        pin_hash_it != gpm_pin_scrypt_hashes_.end()) {
+      crypto::SecureString decrypted = pin_hash_it->second.secure_value();
+      user.mutable_gpm_pin_data()->set_scrypt_hash(decrypted.data(),
+                                                   decrypted.size());
     }
     for (trusted_vault_pb::DomainData& domain_data :
          *user.mutable_domain_data()) {
@@ -551,6 +570,9 @@ bool LocalDomainsStorage::RemoveUsersInMemory(
     return FindUser(entry.first.first) == nullptr;
   });
   std::erase_if(physical_device_private_keys_, [&](const auto& entry) {
+    return FindUser(entry.first) == nullptr;
+  });
+  std::erase_if(gpm_pin_scrypt_hashes_, [&](const auto& entry) {
     return FindUser(entry.first) == nullptr;
   });
   return true;
