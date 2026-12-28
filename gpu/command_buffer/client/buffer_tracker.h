@@ -9,7 +9,9 @@
 
 #include <unordered_map>
 
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_span.h"
 #include "gles2_impl_export.h"
 #include "gpu/command_buffer/common/gles2_cmd_format.h"
 
@@ -28,12 +30,12 @@ class GLES2_IMPL_EXPORT BufferTracker {
            unsigned int size,
            int32_t shm_id,
            uint32_t shm_offset,
-           void* address)
+           base::span<uint8_t> bytes)
         : id_(id),
           size_(size),
           shm_id_(shm_id),
           shm_offset_(shm_offset),
-          address_(address),
+          bytes_(bytes),
           mapped_(false),
           last_usage_token_(0),
           last_async_upload_token_(0) {}
@@ -50,13 +52,11 @@ class GLES2_IMPL_EXPORT BufferTracker {
 
     uint32_t shm_offset() const { return shm_offset_; }
 
-    void* address() const {
-      return address_;
-    }
+    void* address() const { return bytes_.data(); }
 
-    void set_mapped(bool mapped) {
-      mapped_ = mapped;
-    }
+    base::span<uint8_t> as_byte_span() { return bytes_; }
+
+    void set_mapped(bool mapped) { mapped_ = mapped; }
 
     bool mapped() const {
       return mapped_;
@@ -86,7 +86,7 @@ class GLES2_IMPL_EXPORT BufferTracker {
     unsigned int size_;
     int32_t shm_id_;
     uint32_t shm_offset_;
-    raw_ptr<void> address_;
+    base::raw_span<uint8_t> bytes_;
     bool mapped_;
     int32_t last_usage_token_;
     GLuint last_async_upload_token_;

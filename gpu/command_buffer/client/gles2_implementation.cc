@@ -2356,8 +2356,12 @@ void GLES2Implementation::BufferDataHelper(GLenum target,
     // Create new buffer.
     buffer = buffer_tracker_->CreateBuffer(buffer_id, size);
     DCHECK(buffer);
-    if (buffer->address() && data)
-      UNSAFE_TODO(memcpy(buffer->address(), data, size));
+    if (buffer->address() && data) {
+      // SAFETY: glBufferData requires `size` readable bytes at non-null `data`.
+      auto source = UNSAFE_BUFFERS(base::span(static_cast<const uint8_t*>(data),
+                                              static_cast<size_t>(size)));
+      buffer->as_byte_span().copy_prefix_from(source);
+    }
     return;
   }
 
@@ -2447,9 +2451,14 @@ void GLES2Implementation::BufferSubDataHelper(GLenum target,
       return;
     }
 
-    if (buffer->address() && data)
-      UNSAFE_TODO(memcpy(static_cast<uint8_t*>(buffer->address()) + offset,
-                         data, size));
+    if (buffer->address() && data) {
+      // SAFETY: glBufferSubData requires `size` readable bytes at `data`.
+      auto source = UNSAFE_BUFFERS(base::span(static_cast<const uint8_t*>(data),
+                                              static_cast<size_t>(size)));
+      buffer->as_byte_span()
+          .subspan(static_cast<size_t>(offset), source.size())
+          .copy_from(source);
+    }
     return;
   }
 

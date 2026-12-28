@@ -33,7 +33,7 @@ BufferTracker::Buffer* BufferTracker::CreateBuffer(
     span = mapped_memory_->Alloc(size, &shm_id, &shm_offset);
   }
 
-  Buffer* buffer = new Buffer(id, size, shm_id, shm_offset, span.data());
+  Buffer* buffer = new Buffer(id, size, shm_id, shm_offset, span);
   std::pair<BufferMap::iterator, bool> result =
       buffers_.insert(std::make_pair(id, buffer));
   DCHECK(result.second);
@@ -50,19 +50,21 @@ void BufferTracker::RemoveBuffer(GLuint client_id) {
   if (it != buffers_.end()) {
     Buffer* buffer = it->second;
     buffers_.erase(it);
-    if (buffer->address_)
-      mapped_memory_->Free(buffer->address_);
+    if (buffer->address()) {
+      mapped_memory_->Free(buffer->address());
+    }
     delete buffer;
   }
 }
 
 void BufferTracker::FreePendingToken(Buffer* buffer, int32_t token) {
-  if (buffer->address_)
-    mapped_memory_->FreePendingToken(buffer->address_, token);
+  if (buffer->address()) {
+    mapped_memory_->FreePendingToken(buffer->address(), token);
+  }
   buffer->size_ = 0;
   buffer->shm_id_ = 0;
   buffer->shm_offset_ = 0;
-  buffer->address_ = nullptr;
+  buffer->bytes_ = {};
   buffer->last_usage_token_ = 0;
   buffer->last_async_upload_token_ = 0;
 }
@@ -71,19 +73,20 @@ void BufferTracker::Unmanage(Buffer* buffer) {
   buffer->size_ = 0;
   buffer->shm_id_ = 0;
   buffer->shm_offset_ = 0;
-  buffer->address_ = nullptr;
+  buffer->bytes_ = {};
   buffer->last_usage_token_ = 0;
   buffer->last_async_upload_token_ = 0;
 }
 
 void BufferTracker::Free(Buffer* buffer) {
-  if (buffer->address_)
-    mapped_memory_->Free(buffer->address_);
+  if (buffer->address()) {
+    mapped_memory_->Free(buffer->address());
+  }
 
   buffer->size_ = 0;
   buffer->shm_id_ = 0;
   buffer->shm_offset_ = 0;
-  buffer->address_ = nullptr;
+  buffer->bytes_ = {};
   buffer->last_usage_token_ = 0;
   buffer->last_async_upload_token_ = 0;
 }

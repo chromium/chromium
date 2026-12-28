@@ -2589,6 +2589,22 @@ TEST_F(GLES2ImplementationTest, CreateProgram) {
   EXPECT_EQ(kProgramsAndShadersStartId, id);
 }
 
+TEST_F(GLES2ImplementationTest, PixelTransferBufferDataAndSubData) {
+  constexpr GLenum kTarget = GL_PIXEL_PACK_TRANSFER_BUFFER_CHROMIUM;
+  constexpr std::array<uint8_t, 4> kInitial{1, 2, 3, 4};
+  constexpr std::array<uint8_t, 2> kUpdate{5, 6};
+  constexpr std::array<uint8_t, 4> kExpected{1, 2, 5, 6};
+  GLuint id;
+  gl_->GenBuffers(1, &id);
+  gl_->BindBuffer(kTarget, id);
+  ExpectedMemoryInfo memory = GetExpectedMappedMemory(kInitial.size());
+
+  gl_->BufferData(kTarget, kInitial.size(), kInitial.data(), GL_STATIC_DRAW);
+  EXPECT_EQ(memory.span.first(kInitial.size()), base::span(kInitial));
+  gl_->BufferSubData(kTarget, /*offset=*/2, kUpdate.size(), kUpdate.data());
+  EXPECT_EQ(memory.span.first(kExpected.size()), base::span(kExpected));
+}
+
 TEST_F(GLES2ImplementationTest, BufferDataLargerThanTransferBuffer) {
   struct Cmds {
     cmds::BufferData set_size;
