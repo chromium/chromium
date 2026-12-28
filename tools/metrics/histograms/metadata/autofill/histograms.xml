@@ -2643,7 +2643,7 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 
 <histogram name="Autofill.Ai.Suppression.ConfirmationDialogResult"
     enum="AutofillAiEntitySuppressionConfirmationDialogResult"
-    expires_after="2027-01-01">
+    expires_after="2027-06-30">
   <owner>tobson@google.com</owner>
   <owner>chrome-autofill-alerts@google.com</owner>
   <summary>
@@ -2680,7 +2680,7 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 </histogram>
 
 <histogram name="Autofill.Ai.Suppression.Load.DroppedRecordCount"
-    units="records" expires_after="2027-01-01">
+    units="records" expires_after="2027-06-30">
   <owner>tobson@google.com</owner>
   <owner>chrome-autofill-alerts@google.com</owner>
   <summary>
@@ -2692,7 +2692,7 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 </histogram>
 
 <histogram name="Autofill.Ai.Suppression.Load.DropReason"
-    enum="AutofillAiEntitySuppressionLoadDropReason" expires_after="2027-01-01">
+    enum="AutofillAiEntitySuppressionLoadDropReason" expires_after="2027-06-30">
   <owner>tobson@google.com</owner>
   <owner>chrome-autofill-alerts@google.com</owner>
   <summary>
