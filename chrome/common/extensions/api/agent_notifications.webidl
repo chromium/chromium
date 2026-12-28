@@ -19,18 +19,6 @@ dictionary NotificationContent {
 
   // Optional semantic indicator icon.
   AgentActionIndicatorType type;
-
-  // At most one of <code>targetTabId</code> or <code>targetPaneId</code> may
-  // be set (setting both rejects). <code>targetTabId</code> must refer to a
-  // tab the calling agent is permitted to access (an active task's permitted
-  // tab, a recently stopped task's done tab, or the agent's own headless or
-  // pane tab); missing, unpermitted, incognito, privileged, and other agents'
-  // headless tabs all fail with a uniform "not found" error so delivery and
-  // focus-based dismissal cannot probe arbitrary tabs. When <code>type</code>
-  // is <code>"done"</code>, delivery is suppressed if the target is currently
-  // visible in the focused window and auto-dismissed upon focus.
-  long targetTabId;
-  DOMString targetPaneId;
 };
 
 // Active delivered notification returned by
@@ -49,8 +37,7 @@ interface OnNotificationClickedEvent : ExtensionEvent {
   static boolean hasListener(OnNotificationClickedListener listener);
 };
 
-callback OnNotificationDismissedListener = undefined (DOMString id,
-                                                      boolean byUser);
+callback OnNotificationDismissedListener = undefined (DOMString id);
 
 interface OnNotificationDismissedEvent : ExtensionEvent {
   static undefined addListener(OnNotificationDismissedListener listener);
@@ -80,10 +67,11 @@ interface Notifications {
   static Promise<undefined> removeDelivered(optional sequence<DOMString> ids);
 
   // Fired with a user gesture when the user clicks a delivered notification.
+  // Does not automatically remove the notification; call
+  // <code>removeDelivered()</code> when appropriate.
   static attribute OnNotificationClickedEvent onClicked;
 
-  // Fired when a notification is dismissed by the user or auto-cleared on
-  // tab/pane focus.
+  // Fired when a delivered notification is dismissed by the user.
   static attribute OnNotificationDismissedEvent onDismissed;
 };
 

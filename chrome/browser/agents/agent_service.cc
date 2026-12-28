@@ -33,6 +33,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_navigation_review.h"
+#include "chrome/browser/agents/agent_notification_manager.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
@@ -641,6 +642,13 @@ AgentService::AgentService(content::BrowserContext* context)
         base::BindRepeating(&AgentService::OnAlwaysDisallowedOriginsChanged,
                             base::Unretained(this)));
   }
+  notification_manager_ =
+      std::make_unique<AgentNotificationManager>(base::BindRepeating(
+          [](const AgentService* service,
+             const extensions::ExtensionId& extension_id) {
+            return service->GetAgent(extension_id) != nullptr;
+          },
+          base::Unretained(this)));
 #if !BUILDFLAG(IS_ANDROID)
   pane_manager_ = std::make_unique<AgentPaneManager>(
       profile,
@@ -705,6 +713,14 @@ bool AgentService::RegisterTabGroup(const extensions::ExtensionId& extension_id,
 AgentPermissionsManager* AgentService::GetPermissionsManager(
     const extensions::ExtensionId& extension_id) {
   return base::FindPtrOrNull(permissions_managers_, extension_id);
+}
+
+AgentNotificationManager* AgentService::GetNotificationManager() {
+  return notification_manager_.get();
+}
+
+const AgentNotificationManager* AgentService::GetNotificationManager() const {
+  return notification_manager_.get();
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -2321,6 +2337,11 @@ void AgentService::CancelPendingNavigationReviewsForTask(
 }
 
 void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
+  std::vector<extensions::ExtensionId> previous_agent_ids;
+  previous_agent_ids.reserve(agents_.size());
+  for (const Agent& existing : agents_) {
+    previous_agent_ids.push_back(existing.extension_id);
+  }
   std::ranges::sort(agents, {}, &Agent::extension_id);
   agents_ = std::move(agents);
   base::EraseIf(permissions_managers_,
@@ -2362,6 +2383,13 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
     pane_manager_->SyncActiveTaskProtection();
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
+  if (notification_manager_) {
+    for (const extensions::ExtensionId& prev_id : previous_agent_ids) {
+      if (!GetAgent(prev_id)) {
+        notification_manager_->RemoveAllDelivered(prev_id);
+      }
+    }
+  }
   for (const auto& [extension_id, manager] : permissions_managers_) {
     manager->ReconcileSessions(std::nullopt, std::nullopt);
   }
@@ -2677,6 +2705,10 @@ void AgentService::Shutdown() {
       std::move(entry->cancel_banner).Run();
     }
   }
+  if (notification_manager_) {
+    notification_manager_->ClearAll();
+    notification_manager_.reset();
+  }
 #if !BUILDFLAG(IS_ANDROID)
   if (active_permission_banner_widget_) {
     active_permission_banner_widget_->CloseWithReason(
@@ -2733,6 +2765,9 @@ void AgentService::OnExtensionUnloaded(
     PrunePausedActuationTabs();
     SyncDoneTabSubscriptions();
     SyncPersistedTabSubscriptions();
+    if (notification_manager_) {
+      notification_manager_->RemoveAllDelivered(extension->id());
+    }
 #if !BUILDFLAG(IS_ANDROID)
     if (pane_manager_) {
       pane_manager_->RemovePanesForAgent(extension->id());

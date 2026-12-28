@@ -27,6 +27,7 @@ source_set("agent") {
   public_deps = [
     "//base",
     "//chrome/browser/agents",
+    "//chrome/browser/agents:notification_manager",
     "//chrome/browser/profiles:profile",
     "//components/keyed_service/core",
     "//components/tabs:public",

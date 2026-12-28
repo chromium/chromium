@@ -56,6 +56,7 @@ class Widget;
 
 namespace agents {
 
+class AgentNotificationManager;
 class AgentPermissionsManager;
 #if !BUILDFLAG(IS_ANDROID)
 class AgentPaneManager;
@@ -208,6 +209,11 @@ class AgentService : public KeyedService,
   // agent is removed or on `Shutdown()`.
   AgentPermissionsManager* GetPermissionsManager(
       const extensions::ExtensionId& extension_id);
+
+  // Returns the profile-scoped manager for `chrome.agent.notifications`, or
+  // nullptr after `Shutdown()`.
+  AgentNotificationManager* GetNotificationManager();
+  const AgentNotificationManager* GetNotificationManager() const;
 
 #if !BUILDFLAG(IS_ANDROID)
   // Returns the profile-scoped manager for agent-owned `WebContents` panes, or
@@ -780,6 +786,8 @@ class AgentService : public KeyedService,
   ChromeNavigationPolicyCallback chrome_navigation_policy_callback_;
   NavigationPermissionBannerCallback navigation_permission_banner_callback_;
   NavigationReviewDispatchCallback navigation_review_dispatch_callback_;
+  // Profile-scoped in-memory store for `chrome.agent.notifications`.
+  std::unique_ptr<AgentNotificationManager> notification_manager_;
 #if !BUILDFLAG(IS_ANDROID)
   // Tracks the default prototype permission modal so we never stack multiple
   // browser-modal dialogs concurrently or leave one stranded after teardown.

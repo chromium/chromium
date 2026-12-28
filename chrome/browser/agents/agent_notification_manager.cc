@@ -78,14 +78,6 @@ base::expected<std::string, std::string> AgentNotificationManager::Deliver(
   if (content.id.has_value() && content.id->empty()) {
     return base::unexpected("Notification ID must not be empty.");
   }
-  if (content.target_tab != tabs::TabHandle::Null() &&
-      content.target_pane_id.has_value()) {
-    return base::unexpected(
-        "At most one of targetTabId or targetPaneId may be set.");
-  }
-  if (content.target_pane_id.has_value() && content.target_pane_id->empty()) {
-    return base::unexpected("Target pane ID must not be empty.");
-  }
 
   auto map_it = notifications_.find(extension_id);
   if (content.id.has_value() && map_it != notifications_.end()) {
@@ -166,10 +158,22 @@ bool AgentNotificationManager::RemoveAllDelivered(
   return true;
 }
 
+bool AgentNotificationManager::ClickNotification(
+    const extensions::ExtensionId& extension_id,
+    const std::string& notification_id) {
+  auto it = notifications_.find(extension_id);
+  if (it == notifications_.end() ||
+      !std::ranges::contains(it->second, notification_id,
+                             &AgentDeliveredNotification::id)) {
+    return false;
+  }
+  PostNotificationClicked(extension_id, notification_id);
+  return true;
+}
+
 bool AgentNotificationManager::DismissNotification(
     const extensions::ExtensionId& extension_id,
-    const std::string& notification_id,
-    bool by_user) {
+    const std::string& notification_id) {
   auto it = notifications_.find(extension_id);
   if (it == notifications_.end()) {
     return false;
@@ -186,7 +190,7 @@ bool AgentNotificationManager::DismissNotification(
     notifications_.erase(it);
   }
 
-  PostNotificationDismissed(extension_id, notification_id, by_user);
+  PostNotificationDismissed(extension_id, notification_id);
   PostNotificationsChanged(extension_id);
   return true;
 }
@@ -204,15 +208,24 @@ void AgentNotificationManager::PostNotificationsChanged(
                      weak_ptr_factory_.GetWeakPtr(), std::move(extension_id)));
 }
 
+void AgentNotificationManager::PostNotificationClicked(
+    extensions::ExtensionId extension_id,
+    std::string notification_id) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&AgentNotificationManager::NotifyNotificationClicked,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(extension_id),
+                     std::move(notification_id)));
+}
+
 void AgentNotificationManager::PostNotificationDismissed(
     extensions::ExtensionId extension_id,
-    std::string notification_id,
-    bool by_user) {
+    std::string notification_id) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&AgentNotificationManager::NotifyNotificationDismissed,
                      weak_ptr_factory_.GetWeakPtr(), std::move(extension_id),
-                     std::move(notification_id), by_user));
+                     std::move(notification_id)));
 }
 
 void AgentNotificationManager::NotifyNotificationsChanged(
@@ -220,12 +233,24 @@ void AgentNotificationManager::NotifyNotificationsChanged(
   observers_.Notify(&Observer::OnNotificationsChanged, extension_id);
 }
 
+void AgentNotificationManager::NotifyNotificationClicked(
+    const extensions::ExtensionId& extension_id,
+    const std::string& notification_id) {
+  if (!agent_lookup_.Run(extension_id)) {
+    return;
+  }
+  observers_.Notify(&Observer::OnNotificationClicked, extension_id,
+                    notification_id);
+}
+
 void AgentNotificationManager::NotifyNotificationDismissed(
     const extensions::ExtensionId& extension_id,
-    const std::string& notification_id,
-    bool by_user) {
+    const std::string& notification_id) {
+  if (!agent_lookup_.Run(extension_id)) {
+    return;
+  }
   observers_.Notify(&Observer::OnNotificationDismissed, extension_id,
-                    notification_id, by_user);
+                    notification_id);
 }
 
 }  // namespace agents

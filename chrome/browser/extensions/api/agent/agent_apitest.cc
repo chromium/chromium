@@ -15,6 +15,7 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_notification_manager.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
@@ -2757,6 +2758,15 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
                               "{type: 'working'}"));
   EXPECT_EQ("Agents are not available.",
             CallAgentFunction(extension->id(), "action.clearBadge", ""));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "notifications.deliver",
+                              "{title: 'Done'}"));
+  EXPECT_EQ(
+      "Agents are not available.",
+      CallAgentFunction(extension->id(), "notifications.getDelivered", ""));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "notifications.removeDelivered",
+                              "['n1']"));
 #if !BUILDFLAG(IS_ANDROID)
   EXPECT_EQ("Agents are not available.",
             CallAgentFunction(extension->id(), "createPane",
@@ -2945,32 +2955,120 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentActionSubNamespaceBehavior) {
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
-// Tests that `chrome.agent.notifications` is exposed alongside legacy flat
-// `chrome.agent` methods and its stubs reject with "Not implemented.".
-IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentNotificationsSubNamespaceAvailable) {
+// Tests `chrome.agent.notifications` end to end: `deliver` (minted ID and
+// explicit ID upsert), `getDelivered`, `removeDelivered` (with IDs and omitted
+// IDs), `onClicked`, and `onDismissed` (including user gesture state).
+IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentNotificationsSubNamespaceBehavior) {
   const Extension* extension = LoadAgentExtension();
   ASSERT_TRUE(extension);
 
-  EXPECT_EQ(
-      true,
-      ExecuteScriptInBackgroundPage(
-          extension->id(),
-          "chrome.test.sendScriptResult("
-          "typeof chrome.agent.setConversations === 'function' && "
-          "typeof chrome.agent.notifications === 'object' && "
-          "typeof chrome.agent.notifications.onClicked?.addListener === "
-          "'function' && "
-          "typeof chrome.agent.notifications.onDismissed?.addListener === "
-          "'function');"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "notifications.deliver",
-                              "{title: 'Done', type: 'done'}"));
-  EXPECT_EQ(
-      "Not implemented.",
-      CallAgentFunction(extension->id(), "notifications.getDelivered", ""));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "notifications.removeDelivered",
-                              "['n1']"));
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  ASSERT_NE(nullptr, service->GetNotificationManager());
+
+  const base::Value delivery_result =
+      ExecuteScriptInBackgroundPage(extension->id(), R"(
+            (async () => {
+              try {
+                // Coexistence with legacy flat APIs.
+                if (typeof chrome.agent.setConversations !== 'function' ||
+                    typeof chrome.agent.notifications.deliver !== 'function') {
+                  throw new Error('Expected coexistence');
+                }
+
+                // Deliver with minted ID and with explicit ID + upsert.
+                const mintedId = await chrome.agent.notifications.deliver({
+                  title: 'Minted',
+                  body: 'First body',
+                  type: 'needs_attention',
+                });
+                if (!mintedId) {
+                  throw new Error('Expected minted ID');
+                }
+                const explicitId = await chrome.agent.notifications.deliver({
+                  id: 'n-fixed',
+                  title: 'Initial',
+                  type: 'done',
+                });
+                if (explicitId !== 'n-fixed') {
+                  throw new Error('Unexpected explicitId: ' + explicitId);
+                }
+                await chrome.agent.notifications.deliver({
+                  id: 'n-fixed',
+                  title: 'Updated',
+                  type: 'error',
+                });
+
+                const list = await chrome.agent.notifications.getDelivered();
+                if (list.length !== 2 || list[0].id !== mintedId ||
+                    list[1].id !== 'n-fixed' ||
+                    list[1].content.title !== 'Updated' ||
+                    list[1].content.type !== 'error') {
+                  throw new Error('Unexpected list: ' + JSON.stringify(list));
+                }
+
+                await chrome.agent.notifications.removeDelivered([mintedId]);
+                const afterOne =
+                    await chrome.agent.notifications.getDelivered();
+                if (afterOne.length !== 1 || afterOne[0].id !== 'n-fixed') {
+                  throw new Error('Unexpected afterOne: ' +
+                                  JSON.stringify(afterOne));
+                }
+
+                // Omitting `ids` removes all delivered notifications.
+                await chrome.agent.notifications.deliver({
+                  id: 'n-extra',
+                  title: 'Extra',
+                });
+                await chrome.agent.notifications.removeDelivered();
+                const afterAll =
+                    await chrome.agent.notifications.getDelivered();
+                if (afterAll.length !== 0) {
+                  throw new Error('Expected empty after removeDelivered(): ' +
+                                  JSON.stringify(afterAll));
+                }
+
+                // Re-deliver for click/dismiss event verification below.
+                await chrome.agent.notifications.deliver({
+                  id: 'n-fixed',
+                  title: 'Updated',
+                  type: 'error',
+                });
+
+                chrome.test.sendScriptResult('ok');
+              } catch (error) {
+                chrome.test.sendScriptResult('error:' + (error.message || error));
+              }
+            })();
+          )");
+  EXPECT_EQ("ok", delivery_result);
+
+  // Verify onClicked and onDismissed event dispatch and user gesture state.
+  EXPECT_EQ("registered", ExecuteScriptInBackgroundPage(extension->id(), R"(
+    globalThis.notifEvents = new Promise((resolve) => {
+      const seen = [];
+      chrome.agent.notifications.onClicked.addListener((id) => {
+        seen.push(`click:${id}:${chrome.test.isProcessingUserGesture()}`);
+        if (seen.length === 2) resolve(seen.join(','));
+      });
+      chrome.agent.notifications.onDismissed.addListener((id) => {
+        seen.push(`dismiss:${id}:${chrome.test.isProcessingUserGesture()}`);
+        if (seen.length === 2) resolve(seen.join(','));
+      });
+    });
+    chrome.test.sendScriptResult('registered');
+  )"));
+  ASSERT_TRUE(service->GetNotificationManager()->ClickNotification(
+      extension->id(), "n-fixed"));
+  ASSERT_TRUE(service->GetNotificationManager()->DismissNotification(
+      extension->id(), "n-fixed"));
+  EXPECT_EQ("click:n-fixed:true,dismiss:n-fixed:false",
+            ExecuteScriptInBackgroundPage(
+                extension->id(),
+                "globalThis.notifEvents.then("
+                "  (v) => chrome.test.sendScriptResult(v));"));
+  EXPECT_TRUE(
+      service->GetNotificationManager()->GetDelivered(extension->id()).empty());
 }
 
 #if !BUILDFLAG(IS_ANDROID)

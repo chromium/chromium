@@ -16,7 +16,6 @@
 #include "base/observer_list_types.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
-#include "components/tabs/public/tab_interface.h"
 #include "extensions/common/extension_id.h"
 
 namespace agents {
@@ -46,9 +45,6 @@ struct AgentNotificationContent {
   std::u16string title;
   std::u16string body;
   std::optional<AgentNotificationIndicatorType> type;
-  // At most one of `target_tab` (non-null) or `target_pane_id` may be set.
-  tabs::TabHandle target_tab;
-  std::optional<std::string> target_pane_id;
 };
 
 // In-memory record of an active delivered notification for an agent.
@@ -65,9 +61,10 @@ struct AgentDeliveredNotification {
   AgentNotificationContent content;
 };
 
-// In-memory store for active notifications delivered via
-// `chrome.agent.notifications`. Notifications are never persisted across
-// browser restarts and are cleared when the owning agent unloads.
+// Profile-scoped in-memory store for `chrome.agent.notifications`.
+//
+// Notifications are keyed by owning agent extension ID, do not persist across
+// browser restarts, and are cleared when the owning agent unloads.
 class AgentNotificationManager {
  public:
   // Pure observation interface for delivered notification mutations.
@@ -81,12 +78,15 @@ class AgentNotificationManager {
     virtual void OnNotificationsChanged(
         const extensions::ExtensionId& extension_id) {}
 
-    // Called when a notification is dismissed by the user or auto-cleared on
-    // tab/pane focus.
+    // Called when a notification is clicked by the user.
+    virtual void OnNotificationClicked(
+        const extensions::ExtensionId& extension_id,
+        const std::string& notification_id) {}
+
+    // Called when a notification is dismissed by the user.
     virtual void OnNotificationDismissed(
         const extensions::ExtensionId& extension_id,
-        const std::string& notification_id,
-        bool by_user) {}
+        const std::string& notification_id) {}
   };
 
   // Callback returning whether `extension_id` is currently a registered agent.
@@ -104,21 +104,14 @@ class AgentNotificationManager {
   // Delivers or replaces a notification for `extension_id`. Returns the
   // assigned notification ID on success, or an error message if `extension_id`
   // is empty or unregistered, `content` fails structural validation (empty
-  // title, explicit empty `id`, empty `target_pane_id`, or both `target_tab`
-  // and `target_pane_id` set), or inserting a new notification would exceed the
-  // per-agent active limit.
+  // title or explicit empty `id`), or inserting a new notification would exceed
+  // the per-agent active limit.
   //
-  // Caller preconditions (enforced in the extension API layer, matching
-  // `AgentService`):
-  // - `content.title` and `content.body` are already sanitized (256-character
-  //   cap, control-character stripping, and bidi termination via
-  //   `EnsureTerminatedDirectionalFormatting()`, which may expand UTF-16 code
-  //   unit length beyond 256).
-  // - A non-null `content.target_tab` refers to a tab in the same regular
-  //   profile that `extension_id` is permitted to access (not incognito,
-  //   privileged, or another agent's headless tab).
-  // - A set `content.target_pane_id` refers to a live pane owned by
-  //   `extension_id`.
+  // Caller precondition (enforced in the extension API layer, matching
+  // `AgentService`): `content.title` and `content.body` are already sanitized
+  // (256-character cap, control-character stripping, and bidi termination via
+  // `EnsureTerminatedDirectionalFormatting()`, which may expand UTF-16 code
+  // unit length beyond 256).
   base::expected<std::string, std::string> Deliver(
       const extensions::ExtensionId& extension_id,
       AgentNotificationContent content);
@@ -134,17 +127,23 @@ class AgentNotificationManager {
   bool RemoveDelivered(const extensions::ExtensionId& extension_id,
                        const std::vector<std::string>& ids);
 
-  // Removes all delivered notifications for `extension_id`. Returns true if any
-  // notification was removed.
+  // Removes all delivered notifications for `extension_id` (matching
+  // `chrome.agent.notifications.removeDelivered()` with omitted `ids`),
+  // without invalidating queued click/dismiss callbacks for a live extension.
+  // Returns true if any notification was removed.
   bool RemoveAllDelivered(const extensions::ExtensionId& extension_id);
 
-  // Dismisses a single notification for `extension_id` (user dismissal or
-  // focus-based auto-dismissal), asynchronously notifying
-  // `OnNotificationDismissed` and `OnNotificationsChanged`. Returns true if
-  // the notification existed.
+  // Records that the user clicked `notification_id` for `extension_id`,
+  // asynchronously notifying `OnNotificationClicked` without removing the
+  // notification. Returns true if the notification existed.
+  bool ClickNotification(const extensions::ExtensionId& extension_id,
+                         const std::string& notification_id);
+
+  // Dismisses a single notification for `extension_id`, asynchronously
+  // notifying `OnNotificationDismissed` and `OnNotificationsChanged`. Returns
+  // true if the notification existed.
   bool DismissNotification(const extensions::ExtensionId& extension_id,
-                           const std::string& notification_id,
-                           bool by_user);
+                           const std::string& notification_id);
 
   // Clears all delivered notifications across all agents and cancels any
   // pending asynchronous observer callbacks (for shutdown).
@@ -152,13 +151,15 @@ class AgentNotificationManager {
 
  private:
   void PostNotificationsChanged(extensions::ExtensionId extension_id);
+  void PostNotificationClicked(extensions::ExtensionId extension_id,
+                               std::string notification_id);
   void PostNotificationDismissed(extensions::ExtensionId extension_id,
-                                 std::string notification_id,
-                                 bool by_user);
+                                 std::string notification_id);
   void NotifyNotificationsChanged(const extensions::ExtensionId& extension_id);
+  void NotifyNotificationClicked(const extensions::ExtensionId& extension_id,
+                                 const std::string& notification_id);
   void NotifyNotificationDismissed(const extensions::ExtensionId& extension_id,
-                                   const std::string& notification_id,
-                                   bool by_user);
+                                   const std::string& notification_id);
 
   AgentLookup agent_lookup_;
   base::flat_map<extensions::ExtensionId,

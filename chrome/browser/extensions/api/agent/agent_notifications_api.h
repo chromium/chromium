@@ -5,10 +5,30 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_NOTIFICATIONS_API_H_
 #define CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_NOTIFICATIONS_API_H_
 
+#include <string>
+
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_function_histogram_value.h"
+#include "extensions/common/extension_id.h"
+
+namespace content {
+class BrowserContext;
+}  // namespace content
 
 namespace extensions {
+
+// Dispatches `chrome.agent.notifications.onClicked` with a user gesture to the
+// owning agent extension.
+void DispatchAgentNotificationClicked(content::BrowserContext* browser_context,
+                                      const ExtensionId& extension_id,
+                                      const std::string& notification_id);
+
+// Dispatches `chrome.agent.notifications.onDismissed` to the owning agent
+// extension.
+void DispatchAgentNotificationDismissed(
+    content::BrowserContext* browser_context,
+    const ExtensionId& extension_id,
+    const std::string& notification_id);
 
 // Implements `chrome.agent.notifications.deliver()`.
 class AgentNotificationsDeliverFunction : public ExtensionFunction {

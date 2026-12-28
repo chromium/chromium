@@ -16,7 +16,6 @@
 #include "base/test/gmock_expected_support.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
-#include "components/tabs/public/tab_interface.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -41,10 +40,14 @@ class MockObserver : public AgentNotificationManager::Observer {
               (const extensions::ExtensionId& extension_id),
               (override));
   MOCK_METHOD(void,
+              OnNotificationClicked,
+              (const extensions::ExtensionId& extension_id,
+               const std::string& notification_id),
+              (override));
+  MOCK_METHOD(void,
               OnNotificationDismissed,
               (const extensions::ExtensionId& extension_id,
-               const std::string& notification_id,
-               bool by_user),
+               const std::string& notification_id),
               (override));
 };
 
@@ -87,7 +90,6 @@ TEST_F(AgentNotificationManagerTest, DeliverMintsIdAndUpsertsInPlace) {
   AgentNotificationContent first = MakeContent(std::nullopt, u"First title");
   first.body = u"Initial details";
   first.type = AgentNotificationIndicatorType::kDone;
-  first.target_pane_id = "pane-1";
 
   ASSERT_OK_AND_ASSIGN(std::string first_id,
                        manager_.Deliver(kAgentA, std::move(first)));
@@ -118,8 +120,6 @@ TEST_F(AgentNotificationManagerTest, DeliverMintsIdAndUpsertsInPlace) {
   EXPECT_EQ(delivered[0].content.title, u"Updated title");
   EXPECT_TRUE(delivered[0].content.body.empty());
   EXPECT_EQ(delivered[0].content.type, std::nullopt);
-  EXPECT_EQ(delivered[0].content.target_tab, tabs::TabHandle::Null());
-  EXPECT_EQ(delivered[0].content.target_pane_id, std::nullopt);
   EXPECT_GT(delivered[0].timestamp, first_time);
   EXPECT_EQ(delivered[1].id, "n2");
 }
@@ -144,19 +144,6 @@ TEST_F(AgentNotificationManagerTest, RejectsInvalidContentWithoutNotifying) {
   // Explicit empty ID is rejected (distinct from std::nullopt).
   EXPECT_THAT(manager_.Deliver(kAgentA, MakeContent("", u"Title")),
               ErrorIs(HasSubstr("Notification ID")));
-
-  // Empty target_pane_id is rejected.
-  AgentNotificationContent empty_pane = MakeContent("n1", u"Title");
-  empty_pane.target_pane_id = "";
-  EXPECT_THAT(manager_.Deliver(kAgentA, std::move(empty_pane)),
-              ErrorIs(HasSubstr("Target pane ID")));
-
-  // Setting both non-null target_tab and target_pane_id is rejected.
-  AgentNotificationContent both_targets = MakeContent("n1", u"Title");
-  both_targets.target_tab = tabs::TabHandle(1);
-  both_targets.target_pane_id = "pane-1";
-  EXPECT_THAT(manager_.Deliver(kAgentA, std::move(both_targets)),
-              ErrorIs(HasSubstr("At most one")));
 
   task_environment_.RunUntilIdle();
   EXPECT_TRUE(manager_.GetDelivered(kAgentA).empty());
@@ -250,12 +237,12 @@ TEST_F(AgentNotificationManagerTest, DismissNotificationNotifiesObservers) {
 
   {
     InSequence seq;
-    EXPECT_CALL(observer, OnNotificationDismissed(kAgentA, "n1", true));
+    EXPECT_CALL(observer, OnNotificationDismissed(kAgentA, "n1"));
     EXPECT_CALL(observer, OnNotificationsChanged(kAgentA));
   }
 
-  EXPECT_TRUE(manager_.DismissNotification(kAgentA, "n1", /*by_user=*/true));
-  EXPECT_FALSE(manager_.DismissNotification(kAgentA, "n1", /*by_user=*/false));
+  EXPECT_TRUE(manager_.DismissNotification(kAgentA, "n1"));
+  EXPECT_FALSE(manager_.DismissNotification(kAgentA, "n1"));
   task_environment_.RunUntilIdle();
   EXPECT_TRUE(manager_.GetDelivered(kAgentA).empty());
 }
@@ -276,6 +263,69 @@ TEST_F(AgentNotificationManagerTest, ClearAllEmptiesStoreAndCancelsCallbacks) {
 
   EXPECT_TRUE(manager_.GetDelivered(kAgentA).empty());
   EXPECT_TRUE(manager_.GetDelivered(kAgentB).empty());
+}
+
+TEST_F(AgentNotificationManagerTest, ClickNotifiesWithoutRemoving) {
+  StrictMock<MockObserver> observer;
+  base::ScopedObservation<AgentNotificationManager,
+                          AgentNotificationManager::Observer>
+      observation(&observer);
+  observation.Observe(&manager_);
+
+  EXPECT_CALL(observer, OnNotificationsChanged(kAgentA));
+  ASSERT_TRUE(manager_.Deliver(kAgentA, MakeContent("n1", u"Hi")).has_value());
+  task_environment_.RunUntilIdle();
+
+  EXPECT_CALL(observer, OnNotificationClicked(kAgentA, "n1"));
+  EXPECT_TRUE(manager_.ClickNotification(kAgentA, "n1"));
+  EXPECT_FALSE(manager_.ClickNotification(kAgentA, "missing"));
+  task_environment_.RunUntilIdle();
+
+  ASSERT_EQ(1u, manager_.GetDelivered(kAgentA).size());
+  EXPECT_EQ("n1", manager_.GetDelivered(kAgentA)[0].id);
+}
+
+TEST_F(AgentNotificationManagerTest,
+       UnregisteredAgentSkipsPendingClickAndDismissCallbacks) {
+  StrictMock<MockObserver> observer;
+  base::ScopedObservation<AgentNotificationManager,
+                          AgentNotificationManager::Observer>
+      observation(&observer);
+  observation.Observe(&manager_);
+
+  EXPECT_CALL(observer, OnNotificationsChanged(kAgentA));
+  ASSERT_TRUE(manager_.Deliver(kAgentA, MakeContent("n1", u"Hi")).has_value());
+  task_environment_.RunUntilIdle();
+
+  EXPECT_CALL(observer, OnNotificationsChanged(kAgentA));
+  ASSERT_TRUE(manager_.ClickNotification(kAgentA, "n1"));
+  ASSERT_TRUE(manager_.DismissNotification(kAgentA, "n1"));
+  registered_agents_.erase(kAgentA);
+  EXPECT_FALSE(manager_.RemoveAllDelivered(kAgentA));
+  task_environment_.RunUntilIdle();
+}
+
+TEST_F(AgentNotificationManagerTest,
+       RemoveAllDeliveredPreservesPendingClickAndDismissCallbacks) {
+  StrictMock<MockObserver> observer;
+  base::ScopedObservation<AgentNotificationManager,
+                          AgentNotificationManager::Observer>
+      observation(&observer);
+  observation.Observe(&manager_);
+
+  EXPECT_CALL(observer, OnNotificationsChanged(kAgentA)).Times(2);
+  ASSERT_TRUE(manager_.Deliver(kAgentA, MakeContent("n1", u"One")).has_value());
+  ASSERT_TRUE(manager_.Deliver(kAgentA, MakeContent("n2", u"Two")).has_value());
+  task_environment_.RunUntilIdle();
+
+  EXPECT_CALL(observer, OnNotificationClicked(kAgentA, "n1"));
+  EXPECT_CALL(observer, OnNotificationDismissed(kAgentA, "n2"));
+  EXPECT_CALL(observer, OnNotificationsChanged(kAgentA)).Times(2);
+  ASSERT_TRUE(manager_.ClickNotification(kAgentA, "n1"));
+  ASSERT_TRUE(manager_.DismissNotification(kAgentA, "n2"));
+  EXPECT_TRUE(manager_.RemoveAllDelivered(kAgentA));
+  EXPECT_TRUE(manager_.GetDelivered(kAgentA).empty());
+  task_environment_.RunUntilIdle();
 }
 
 }  // namespace agents

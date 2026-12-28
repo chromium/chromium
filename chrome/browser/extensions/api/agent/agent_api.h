@@ -15,6 +15,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_navigation_review.h"
+#include "chrome/browser/agents/agent_notification_manager.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
@@ -35,7 +36,8 @@ namespace extensions {
 
 // Dispatches `chrome.agent` events for the agents in `agent_service`.
 class AgentAPI : public KeyedService,
-                 public agents::AgentService::Observer
+                 public agents::AgentService::Observer,
+                 public agents::AgentNotificationManager::Observer
 #if !BUILDFLAG(IS_ANDROID)
     ,
                  public agents::AgentPaneManager::Observer
@@ -60,6 +62,12 @@ class AgentAPI : public KeyedService,
       const ExtensionId& extension_id,
       const agents::AgentService::EntryPointAction& action) override;
 
+  // agents::AgentNotificationManager::Observer:
+  void OnNotificationClicked(const ExtensionId& extension_id,
+                             const std::string& notification_id) override;
+  void OnNotificationDismissed(const ExtensionId& extension_id,
+                               const std::string& notification_id) override;
+
 #if !BUILDFLAG(IS_ANDROID)
   // agents::AgentPaneManager::Observer:
   void OnPanePresentationChanged(
@@ -74,6 +82,9 @@ class AgentAPI : public KeyedService,
   raw_ptr<agents::AgentService> agent_service_ = nullptr;
   base::ScopedObservation<agents::AgentService, agents::AgentService::Observer>
       agent_service_observation_{this};
+  base::ScopedObservation<agents::AgentNotificationManager,
+                          agents::AgentNotificationManager::Observer>
+      notification_manager_observation_{this};
 #if !BUILDFLAG(IS_ANDROID)
   base::ScopedObservation<agents::AgentPaneManager,
                           agents::AgentPaneManager::Observer>

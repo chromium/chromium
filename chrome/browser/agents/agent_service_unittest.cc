@@ -39,6 +39,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_navigation_review.h"
+#include "chrome/browser/agents/agent_notification_manager.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service_factory.h"
@@ -4467,6 +4468,29 @@ TEST_F(AgentServiceTest, DefaultFlyoutUrlSeededFromManifest) {
   const Agent* agent = service->GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
   EXPECT_EQ(extension->GetResourceURL("panel/flyout.html"), agent->flyout_url);
+}
+
+TEST_F(AgentServiceTest, NotificationManagerCleansUpOnExtensionUnload) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  AgentNotificationManager* manager = service->GetNotificationManager();
+  ASSERT_NE(nullptr, manager);
+
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Notify Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(extension);
+
+  AgentNotificationContent content;
+  content.id = "n1";
+  content.title = u"Update";
+  ASSERT_TRUE(
+      manager->Deliver(extension->id(), std::move(content)).has_value());
+  ASSERT_EQ(1u, manager->GetDelivered(extension->id()).size());
+
+  UnloadExtension(extension);
+  EXPECT_TRUE(manager->GetDelivered(extension->id()).empty());
 }
 
 }  // namespace

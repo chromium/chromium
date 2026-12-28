@@ -40,6 +40,7 @@
 #include "chrome/browser/agents/agent_task_permission_request.h"
 #include "chrome/browser/extensions/api/agent/agent_action_api.h"
 #include "chrome/browser/extensions/api/agent/agent_api_utils.h"
+#include "chrome/browser/extensions/api/agent/agent_notifications_api.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -971,6 +972,10 @@ AgentAPI::AgentAPI(content::BrowserContext* context,
                    agents::AgentService& agent_service)
     : browser_context_(context), agent_service_(&agent_service) {
   agent_service_observation_.Observe(&agent_service);
+  if (agents::AgentNotificationManager* notification_manager =
+          agent_service.GetNotificationManager()) {
+    notification_manager_observation_.Observe(notification_manager);
+  }
   agent_service.SetNavigationReviewDispatchCallback(base::BindRepeating(
       &AgentAPI::DispatchNavigationReviewRequest, base::Unretained(this)));
 #if !BUILDFLAG(IS_ANDROID)
@@ -991,6 +996,7 @@ void AgentAPI::Shutdown() {
 #if !BUILDFLAG(IS_ANDROID)
   pane_manager_observation_.Reset();
 #endif  // !BUILDFLAG(IS_ANDROID)
+  notification_manager_observation_.Reset();
   agent_service_observation_.Reset();
 }
 
@@ -1078,6 +1084,18 @@ void AgentAPI::OnEntryPointAction(
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
   DispatchAgentActionEntryPointAction(browser_context_, extension_id, action);
+}
+
+void AgentAPI::OnNotificationClicked(const ExtensionId& extension_id,
+                                     const std::string& notification_id) {
+  DispatchAgentNotificationClicked(browser_context_, extension_id,
+                                   notification_id);
+}
+
+void AgentAPI::OnNotificationDismissed(const ExtensionId& extension_id,
+                                       const std::string& notification_id) {
+  DispatchAgentNotificationDismissed(browser_context_, extension_id,
+                                     notification_id);
 }
 
 #if !BUILDFLAG(IS_ANDROID)
