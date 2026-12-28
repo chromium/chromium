@@ -86,6 +86,7 @@ constexpr base::TimeDelta kDialogTimeout = base::Seconds(30);
   // when the app is backgrounded because the mediator does not stop the timers
   // in this case before this funciton is called.
   [_mediator stop];
+  _mediator = nil;
   if (_presentedViewController) {
     [self.baseViewController.presentedViewController
         dismissViewControllerAnimated:YES

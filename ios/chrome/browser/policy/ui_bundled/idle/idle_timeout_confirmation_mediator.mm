@@ -21,7 +21,7 @@
 
   // Presenter of the confirmation dialog. The presenter needs to stop showing
   // the dialog when it times out.
-  id<IdleTimeoutConfirmationPresenter> _presenter;
+  __weak id<IdleTimeoutConfirmationPresenter> _presenter;
 }
 
 #pragma mark - ConfirmationAlertActionHandler
