@@ -42,8 +42,7 @@ dictionary Task {
 // ============================================================================
 // PROTOTYPE ONLY -- SECURITY REVIEW REQUIRED BEFORE ANY FEATURE FLAG FLIP
 //
-// The origin-provenance and writeable-tab navigation review APIs
-// (`AllowedOrigin`, `getTaskPermissions`, `getTasks`,
+// The navigation-review and task-origin APIs (`getTaskPermissions`, `getTasks`,
 // `onNavigationReviewRequested`, and `respondToNavigationReview`) exist
 // strictly for prototyping and figuring out the trust boundary across the four
 // origin-control layers (user, enterprise policy, Chrome, and agent), gated
@@ -53,39 +52,20 @@ dictionary Task {
 // rollout.
 // ============================================================================
 
-// Entity that granted navigation permission for an origin.
-enum OriginPermissionSource {
-  // Granted by the user via settings or a permission prompt.
-  "user",
-  // Granted by Chrome's built-in navigation policy.
-  "chrome",
-  // Granted by the agent via self-critic review.
-  "agent",
-  // Granted by enterprise policy.
-  "enterprise_policy"
-};
-
-// Allowed origin paired with its grant provenance.
-dictionary AllowedOrigin {
-  required DOMString origin;
-  required OriginPermissionSource grantedBy;
-};
-
-// Effective granted task capabilities with origin provenance.
+// Effective granted task capabilities. <code>allowedOrigins</code> lists only
+// origins allowed by both this task and user/enterprise policy (and not
+// disallowed).
 dictionary GrantedTaskPermissions {
   required sequence<long> allowedReadTabs;
   required sequence<long> allowedWriteTabs;
-  required sequence<AllowedOrigin> allowedOrigins;
+  required sequence<DOMString> allowedOrigins;
 };
 
 // Partitions requested task capabilities into granted vs. withheld.
-// TODO(crbug.com/593046030): Resolve silent origin-setting probing before
-// wiring up `startTask()`/`setTaskPermissions()` or launching: because
-// `allowedOrigins` never prompts, calling `startTask()` or
-// `setTaskPermissions()` with no tabs and arbitrary origins currently lets an
-// extension infer user/enterprise allowlists and blocklists from `grantedBy`,
-// `notGranted.allowedOrigins`, and `denied_by_policy`, bypassing the coarse
-// states returned by `queryTaskPermissions()`.
+// TODO(crbug.com/593046030): Confirm before launch whether single-origin
+// probing via `startTask({permissions: {allowedOrigins: [x]}})` (which reveals
+// whether `x` is on the user or enterprise always-allowed list by placing `x`
+// in `granted` vs. `notGranted`) is acceptable given `queryTaskPermissions()`.
 dictionary TaskPermissionsResult {
   required GrantedTaskPermissions granted;
   required TaskPermissions notGranted;
@@ -298,17 +278,10 @@ interface Tasks {
       DOMString taskId,
       TaskPermissions permissions);
 
-  // Returns the task's effective granted capabilities with origin provenance,
-  // or the bounded in-memory post-stop snapshot captured on
-  // <code>stopTask()</code>.
-  // TODO(crbug.com/593046030): Decide before launch whether
-  // `getTaskPermissions()` and `getTasks()` (and `TaskPermissionsResult` from
-  // `startTask()`/`setTaskPermissions()`) should only return origins this task
-  // requested or was granted instead of exposing the shared profile-wide
-  // `always_allowed_origins` list and enterprise allowlist across agents (even
-  // for an empty task) or revealing global user/policy always-disallowed
-  // origins by filtering out entries.
-  // |taskId|: Active or recently stopped task identifier.
+  // Returns the active task's effective granted capabilities (only origins
+  // allowed by both the task and user/enterprise policy, and not disallowed).
+  // Rejects if no active task with <code>taskId</code> exists.
+  // |taskId|: Active task identifier.
   // |Returns|: Resolves with granted capabilities.
   // |PromiseValue|: permissions
   static Promise<GrantedTaskPermissions> getTaskPermissions(DOMString taskId);
@@ -318,14 +291,14 @@ interface Tasks {
   // |PromiseValue|: tasks
   static Promise<sequence<TaskInfo>> getTasks();
 
-  // Stops the active task, detaches its BiDi session, closes agent-created
-  // headless tabs, restores adopted user tabs, clears pane task links, and
-  // snapshots granted permissions.
+  // Stops the active task, detaches its BiDi sessions, closes its headless
+  // tabs, and clears pane task links.
   // |taskId|: Active task identifier.
   // |Returns|: Resolves once the task has stopped.
   static Promise<undefined> stopTask(DOMString taskId);
 
-  // Attaches a WebDriver BiDi session (1:1) to an active task.
+  // Attaches a WebDriver BiDi session to an active task. Multiple sessions may
+  // attach to the same task (N:1); each session attaches to at most one task.
   // |sessionId|: BiDi session ID.
   // |taskId|: Active task identifier.
   // |Returns|: Resolves once attached.

@@ -4509,8 +4509,12 @@ TEST_F(AgentServiceTest, StandaloneTaskLifecycleAndSessionDetachment) {
   task.permissions.allowed_read_tabs = {tabs::TabHandle(1)};
   task.permissions.allowed_write_tabs = {tabs::TabHandle(2)};
   const url::Origin example = url::Origin::Create(GURL("https://example.com"));
-  task.permissions.allowed_origins = {example};
+  const url::Origin agent_only =
+      url::Origin::Create(GURL("https://agent-only.example"));
+  task.permissions.allowed_origins = {example, agent_only};
   task.permissions.allowed_origin_sources[example] =
+      OriginPermissionSource::kUser;
+  task.permissions.allowed_origin_sources[agent_only] =
       OriginPermissionSource::kAgent;
 
   ASSERT_TRUE(service->StartStandaloneTask(extension->id(), "task-1", task));
@@ -4559,8 +4563,9 @@ TEST_F(AgentServiceTest, StandaloneTaskLifecycleAndSessionDetachment) {
               testing::UnorderedElementsAre(tabs::TabHandle(1)));
   EXPECT_THAT(live_snap->allowed_write_tabs,
               testing::UnorderedElementsAre(tabs::TabHandle(2)));
-  ASSERT_EQ(1u, live_snap->allowed_origins.size());
-  EXPECT_EQ(example, live_snap->allowed_origins[0].origin);
+  // Only user/enterprise-trusted origins appear in the task snapshot.
+  EXPECT_THAT(live_snap->allowed_origins,
+              testing::UnorderedElementsAre(example));
 
   // StopTask removes the implicit standalone entry (so status returns to
   // kIdle and conversations do not leak) and detaches BiDi sessions

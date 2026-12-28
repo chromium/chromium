@@ -99,9 +99,6 @@ constexpr char kPerAgentOriginSettingsPref[] = "agent_origin_settings";
 constexpr char kPerAgentAlwaysAllowedKey[] = "always_allowed_origins";
 constexpr char kPerAgentAlwaysDisallowedKey[] = "always_disallowed_origins";
 
-// Maximum number of concurrent standalone tasks per agent.
-constexpr size_t kMaxStandaloneTasksPerAgent = 100;
-
 std::vector<url::Origin> ReadOriginListValue(const base::ListValue& list) {
   std::vector<url::Origin> origins;
   base::flat_set<url::Origin> seen;
@@ -1298,7 +1295,17 @@ TaskPermissionsSnapshot AgentService::BuildTaskPermissionsSnapshot(
   TaskPermissionsSnapshot snapshot;
   snapshot.allowed_read_tabs = task.permissions.allowed_read_tabs;
   snapshot.allowed_write_tabs = task.permissions.allowed_write_tabs;
-  snapshot.allowed_origins = ComputeTaskAllowedOrigins(extension_id, task);
+  const bool auto_approve = GetAutoApprovePermissions();
+  for (AllowedOriginEntry& entry :
+       ComputeTaskAllowedOrigins(extension_id, task)) {
+    if (!task.permissions.allowed_origins.contains(entry.origin)) {
+      continue;
+    }
+    if (!auto_approve && entry.granted_by == OriginPermissionSource::kAgent) {
+      continue;
+    }
+    snapshot.allowed_origins.push_back(std::move(entry.origin));
+  }
   return snapshot;
 }
 

@@ -82,8 +82,9 @@ struct AgentOriginSettings {
   std::vector<url::Origin> always_disallowed_origins;
 };
 
-// Snapshot of an active task's effective granted tabs and origins (with
-// provenance).
+// Snapshot of an active task's effective granted tabs and origins. Only origins
+// allowed by both the task and user/enterprise policy (and not disallowed) are
+// included.
 struct TaskPermissionsSnapshot {
   TaskPermissionsSnapshot();
   TaskPermissionsSnapshot(const TaskPermissionsSnapshot&);
@@ -94,7 +95,7 @@ struct TaskPermissionsSnapshot {
 
   base::flat_set<tabs::TabHandle> allowed_read_tabs;
   base::flat_set<tabs::TabHandle> allowed_write_tabs;
-  std::vector<AllowedOriginEntry> allowed_origins;
+  std::vector<url::Origin> allowed_origins;
 };
 
 // Snapshot of a currently active task owned by an agent.
@@ -290,12 +291,15 @@ class AgentService : public KeyedService,
                  std::string_view conversation_id,
                  Agent::Conversation::Task task);
 
+  // Maximum number of concurrent standalone tasks per agent.
+  static constexpr size_t kMaxStandaloneTasksPerAgent = 100;
+
   // Starts a task identified by `task_id` for `extension_id` without requiring
   // a prior `SetConversations()` call, creating an implicit conversation entry
   // keyed by `task_id` when none exists yet. Returns false without modifying
   // state if `extension_id` is unknown, `task_id` is empty, a task with
-  // `task_id` is already active, or the agent has already reached the 100-task
-  // cap on concurrent standalone tasks.
+  // `task_id` is already active, or the agent has already reached
+  // `kMaxStandaloneTasksPerAgent` concurrent standalone tasks.
   bool StartStandaloneTask(const extensions::ExtensionId& extension_id,
                            std::string_view task_id,
                            Agent::Conversation::Task task);

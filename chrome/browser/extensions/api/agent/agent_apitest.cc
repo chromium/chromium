@@ -3408,7 +3408,8 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentHeadlessTabsSubNamespaceAvailable) {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 // Tests that `chrome.agent.tasks` is exposed alongside legacy flat
-// `chrome.agent` methods and its stubs reject with "Not implemented.".
+// `chrome.agent` methods and core lifecycle/permissions APIs work end to end
+// without requiring `setConversations()`.
 IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
   const Extension* extension = LoadAgentExtension();
   ASSERT_TRUE(extension);
@@ -3426,34 +3427,159 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
           "'function' && "
           "typeof chrome.agent.tasks.onNavigationReviewRequested?.addListener "
           "=== 'function');"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "tasks.startTask",
-                              "'t1', {title: 'Test'}"));
+
+  const int tab_id = ExtensionTabUtil::GetTabId(GetActiveWebContents());
+  ASSERT_GT(tab_id, 0);
+
+  // Remaining stubs to be wired in follow-up CLs.
   EXPECT_EQ("Not implemented.",
             CallAgentFunction(extension->id(), "tasks.setTaskPermissions",
                               "'t1', {}"));
   EXPECT_EQ("Not implemented.",
             CallAgentFunction(extension->id(), "tasks.queryTaskPermissions",
                               "'t1', {}"));
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  service->SetEnterprisePolicyAllowedOriginsForTesting(
+      {url::Origin::Create(GURL("https://corp.example"))});
+  agents::prefs::AddAlwaysAllowedOrigin(
+      profile()->GetPrefs(),
+      url::Origin::Create(GURL("https://unrequested.example")));
+  agents::prefs::AddAlwaysDisallowedOrigin(
+      profile()->GetPrefs(),
+      url::Origin::Create(GURL("https://blocked.example")));
+  auto expect_string = [](const base::DictValue& dict, std::string_view key,
+                          std::string_view expected) {
+    const std::string* value = dict.FindString(key);
+    ASSERT_NE(nullptr, value) << "missing key " << key;
+    EXPECT_EQ(expected, *value);
+  };
+
+  // With auto-approve still OFF, an allowedOrigins-only startTask() succeeds
+  // without prompting, omits unrequested allowlisted origins and agent-only
+  // origins from `granted.allowedOrigins` (returning only plain origins allowed
+  // by both the task and user/enterprise policy), and lists ungranted origins
+  // in `notGranted.allowedOrigins`.
+  {
+    base::Value origins_only = CallAgentFunctionForResult(
+        extension->id(), "tasks.startTask",
+        "'t0', {title: 'Origins Only', "
+        "permissions: {allowedOrigins: ['https://corp.example', "
+        "'https://fast.example', 'https://blocked.example']}}");
+    ASSERT_TRUE(origins_only.is_dict()) << origins_only;
+    ASSERT_NO_FATAL_FAILURE(
+        expect_string(origins_only.GetDict(), "status", "started"));
+    const base::ListValue* fast_granted =
+        origins_only.GetDict().FindListByDottedPath(
+            "permissions.granted.allowedOrigins");
+    ASSERT_TRUE(fast_granted);
+    ASSERT_EQ(1u, fast_granted->size());
+    ASSERT_TRUE((*fast_granted)[0].is_string());
+    EXPECT_EQ("https://corp.example", (*fast_granted)[0].GetString());
+    const base::ListValue* not_granted_origins =
+        origins_only.GetDict().FindListByDottedPath(
+            "permissions.notGranted.allowedOrigins");
+    ASSERT_TRUE(not_granted_origins);
+    ASSERT_EQ(2u, not_granted_origins->size());
+    EXPECT_EQ("https://blocked.example", (*not_granted_origins)[0].GetString());
+    EXPECT_EQ("https://fast.example", (*not_granted_origins)[1].GetString());
+    EXPECT_EQ("ok",
+              CallAgentFunction(extension->id(), "tasks.stopTask", "'t0'"));
+  }
+
+  // Start a task with a tab using auto-approve, without calling
+  // setConversations().
+  service->SetAutoApprovePermissions(true);
+  base::Value started = CallAgentFunctionForResult(
+      extension->id(), "tasks.startTask",
+      base::StringPrintf(
+          "'t1', {title: 'Test Task', description: 'Run checks', "
+          "permissions: {allowedWriteTabs: [%d], "
+          "allowedOrigins: ['https://Allowed.Example:443', "
+          "'https://keep.example']}}",
+          tab_id));
+  ASSERT_TRUE(started.is_dict()) << started;
+  ASSERT_NO_FATAL_FAILURE(
+      expect_string(started.GetDict(), "status", "started"));
+  const base::ListValue* granted_write = started.GetDict().FindListByDottedPath(
+      "permissions.granted.allowedWriteTabs");
+  ASSERT_TRUE(granted_write);
+  ASSERT_EQ(1u, granted_write->size());
+  EXPECT_EQ(tab_id, (*granted_write)[0].GetInt());
+
+  // Duplicate taskId resolves with status "already_active".
+  base::Value dup = CallAgentFunctionForResult(
+      extension->id(), "tasks.startTask", "'t1', {title: 'Duplicate'}");
+  ASSERT_TRUE(dup.is_dict()) << dup;
+  ASSERT_NO_FATAL_FAILURE(
+      expect_string(dup.GetDict(), "status", "already_active"));
+
+  // attachSession() attaches a registered BiDi session to the active task,
+  // and respondToNavigationReview() rejects unknown review IDs cleanly.
+  AgentPermissionsManager* permissions_manager =
+      service->GetPermissionsManager(extension->id());
+  ASSERT_NE(nullptr, permissions_manager);
+  ASSERT_TRUE(permissions_manager->RegisterSession("v4-session-1"));
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "tasks.attachSession",
+                                    "'v4-session-1', 't1'"));
+  EXPECT_EQ("Failed to attach session: v4-session-1.",
+            CallAgentFunction(extension->id(), "tasks.attachSession",
+                              "'v4-session-1', 't1'"));
   EXPECT_EQ(
-      "Not implemented.",
+      "No pending navigation review with id: missing-req.",
+      CallAgentFunction(extension->id(), "tasks.respondToNavigationReview",
+                        "'missing-req', 'allow'"));
+
+  // getTasks() and getTaskPermissions() reflect the active task.
+  base::Value tasks =
+      CallAgentFunctionForResult(extension->id(), "tasks.getTasks", "");
+  ASSERT_TRUE(tasks.is_list()) << tasks;
+  ASSERT_EQ(1u, tasks.GetList().size());
+  ASSERT_TRUE(tasks.GetList()[0].is_dict());
+  ASSERT_NO_FATAL_FAILURE(
+      expect_string(tasks.GetList()[0].GetDict(), "taskId", "t1"));
+  ASSERT_NO_FATAL_FAILURE(
+      expect_string(tasks.GetList()[0].GetDict(), "title", "Test Task"));
+
+  base::Value live_perms = CallAgentFunctionForResult(
+      extension->id(), "tasks.getTaskPermissions", "'t1'");
+  ASSERT_TRUE(live_perms.is_dict()) << live_perms;
+  const base::ListValue* live_write =
+      live_perms.GetDict().FindList("allowedWriteTabs");
+  ASSERT_TRUE(live_write);
+  ASSERT_EQ(1u, live_write->size());
+  EXPECT_EQ(tab_id, (*live_write)[0].GetInt());
+
+  // setTabInputLocked() toggles scrim lock on the writeable tab.
+  EXPECT_EQ("ok",
+            CallAgentFunction(extension->id(), "tasks.setTabInputLocked",
+                              base::StringPrintf("'t1', %d, false", tab_id)));
+  EXPECT_EQ("ok",
+            CallAgentFunction(extension->id(), "tasks.setTabInputLocked",
+                              base::StringPrintf("'t1', %d, true", tab_id)));
+
+  // stopTask() ends the task, removes the implicit entry so agent status
+  // returns to kIdle, and detaches BiDi sessions.
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "tasks.stopTask", "'t1'"));
+  const Agent* agent = service->GetAgent(extension->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_EQ(Agent::Status::kIdle, agent->GetStatus());
+  EXPECT_TRUE(agent->conversations.empty());
+  EXPECT_FALSE(permissions_manager->AttachSession("v4-session-1", "t1"));
+
+  base::Value after_stop_tasks =
+      CallAgentFunctionForResult(extension->id(), "tasks.getTasks", "");
+  ASSERT_TRUE(after_stop_tasks.is_list()) << after_stop_tasks;
+  EXPECT_TRUE(after_stop_tasks.GetList().empty());
+
+  EXPECT_EQ(
+      "No active task for task: t1.",
       CallAgentFunction(extension->id(), "tasks.getTaskPermissions", "'t1'"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "tasks.getTasks", ""));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "tasks.stopTask", "'t1'"));
-  EXPECT_EQ(
-      "Not implemented.",
-      CallAgentFunction(extension->id(), "tasks.attachSession", "'s1', 't1'"));
+
+  // Remaining stub to be wired in follow-up CL.
   EXPECT_EQ("Not implemented.",
             CallAgentFunction(extension->id(), "tasks.setTabStates", "[]"));
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "tasks.setTabInputLocked",
-                              "'t1', 1, false"));
-  EXPECT_EQ(
-      "Not implemented.",
-      CallAgentFunction(extension->id(), "tasks.respondToNavigationReview",
-                        "'req-1', 'allow'"));
 }
 
 }  // namespace extensions

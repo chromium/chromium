@@ -5,6 +5,10 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_TASKS_API_H_
 #define CHROME_BROWSER_EXTENSIONS_API_AGENT_AGENT_TASKS_API_H_
 
+#include <string>
+
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_task_permission_request.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_function_histogram_value.h"
 
@@ -30,7 +34,16 @@ class AgentTasksStartTaskFunction : public ExtensionFunction {
 
  private:
   ~AgentTasksStartTaskFunction() override;
+  bool ShouldKeepWorkerAliveIndefinitely() override;
   ResponseAction Run() override;
+
+  void OnPermissionDecision(
+      std::string task_id,
+      std::u16string title,
+      std::u16string description,
+      agents::Agent::Conversation::Permissions requested,
+      agents::Agent::Conversation::Permissions implicit_permissions,
+      agents::AgentTaskPermissionResult result);
 };
 
 // Implements `chrome.agent.tasks.setTaskPermissions()`.
