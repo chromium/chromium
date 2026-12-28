@@ -11,6 +11,7 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/pdf/PdfCoordinator.java",
     "java/src/org/chromium/chrome/browser/pdf/PdfDocumentPropertiesFetcher.java",
     "java/src/org/chromium/chrome/browser/pdf/PdfEntryPointImpl.java",
+    "java/src/org/chromium/chrome/browser/pdf/PdfRasterizer.java",
     "java/src/org/chromium/chrome/browser/pdf/PdfSelectionCoordinator.java",
     "java/src/org/chromium/chrome/browser/pdf/PdfSelectionProperties.java",
     "java/src/org/chromium/chrome/browser/pdf/PdfSelectionViewBinder.java",
@@ -111,9 +112,13 @@ robolectric_library("junit") {
 
 android_library("javatests") {
   testonly = true
-  sources = [ "../java/src/org/chromium/chrome/browser/pdf/PdfPageTest.java" ]
+  sources = [
+    "../java/src/org/chromium/chrome/browser/pdf/PdfPageTest.java",
+    "../java/src/org/chromium/chrome/browser/pdf/PdfRasterizerTest.java",
+  ]
 
   deps = [
+    ":java",
     "//base:base_java",
     "//base:base_java_test_support",
     "//base/test:public_transit_java",
