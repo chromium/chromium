@@ -229,7 +229,7 @@ public class ProfileAttributesStorage {
 
     @NativeMethods
     interface Natives {
-        @JniType("std::vector<jni_zero::ScopedJavaLocalRef<jobject>>")
+        @JniType("std::vector")
         List<ProfileAttributesEntry> getAllProfilesAttributes();
 
         @JniType("std::u16string")

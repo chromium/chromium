@@ -33,7 +33,7 @@ void ReauthenticateChildAccount(
       std::make_unique<base::RepeatingCallback<void()>>(on_failure_callback);
 
   JNIEnv* env = AttachCurrentThread();
-  Java_ChildAccountService_reauthenticateChildAccount(
+  ChildAccountServiceJni::reauthenticateChildAccount(
       env, window_android, accountInfo,
       reinterpret_cast<int64_t>(callback_copy.release()));
 }

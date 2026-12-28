@@ -47,62 +47,61 @@ ProfileAttributesEntry* GetEntry(const std::string& profile_path) {
 ProfileAttributesStorageAndroid::ProfileAttributesStorageAndroid(
     ProfileAttributesStorage& storage) {
   java_object_.Reset(
-      Java_ProfileAttributesStorage_create(jni_zero::AttachCurrentThread()));
+      ProfileAttributesStorageJni::create(jni_zero::AttachCurrentThread()));
   storage_observation_.Observe(&storage);
 }
 
 ProfileAttributesStorageAndroid::~ProfileAttributesStorageAndroid() {
-  Java_ProfileAttributesStorage_destroy(jni_zero::AttachCurrentThread(),
-                                        java_object_);
+  java_object_->destroy(jni_zero::AttachCurrentThread());
 }
 
 void ProfileAttributesStorageAndroid::OnProfileAdded(
     const base::FilePath& profile_path) {
-  Java_ProfileAttributesStorage_onProfileAdded(
-      jni_zero::AttachCurrentThread(), java_object_, profile_path.value());
+  java_object_->onProfileAdded(jni_zero::AttachCurrentThread(),
+                               profile_path.value());
 }
 
 void ProfileAttributesStorageAndroid::OnProfileWasRemoved(
     const base::FilePath& profile_path,
     const std::u16string& profile_name) {
-  Java_ProfileAttributesStorage_onProfileWasRemoved(
-      jni_zero::AttachCurrentThread(), java_object_, profile_path.value());
+  java_object_->onProfileWasRemoved(jni_zero::AttachCurrentThread(),
+                                    profile_path.value());
 }
 
 void ProfileAttributesStorageAndroid::OnProfileAuthInfoChanged(
     const base::FilePath& profile_path) {
-  Java_ProfileAttributesStorage_onProfileAuthInfoChanged(
-      jni_zero::AttachCurrentThread(), java_object_, profile_path.value());
+  java_object_->onProfileAuthInfoChanged(jni_zero::AttachCurrentThread(),
+                                         profile_path.value());
 }
 
 void ProfileAttributesStorageAndroid::OnProfileNameChanged(
     const base::FilePath& profile_path,
     const std::u16string& old_profile_name) {
-  Java_ProfileAttributesStorage_onProfileNameChanged(
-      jni_zero::AttachCurrentThread(), java_object_, profile_path.value());
+  java_object_->onProfileNameChanged(jni_zero::AttachCurrentThread(),
+                                     profile_path.value());
 }
 
 void ProfileAttributesStorageAndroid::OnProfileAvatarChanged(
     const base::FilePath& profile_path) {
-  Java_ProfileAttributesStorage_onProfileAvatarChanged(
-      jni_zero::AttachCurrentThread(), java_object_, profile_path.value());
+  java_object_->onProfileAvatarChanged(jni_zero::AttachCurrentThread(),
+                                       profile_path.value());
 }
 
 void ProfileAttributesStorageAndroid::OnProfileHighResAvatarLoaded(
     const base::FilePath& profile_path) {
-  Java_ProfileAttributesStorage_onProfileAvatarChanged(
-      jni_zero::AttachCurrentThread(), java_object_, profile_path.value());
+  java_object_->onProfileAvatarChanged(jni_zero::AttachCurrentThread(),
+                                       profile_path.value());
 }
 
 void ProfileAttributesStorageAndroid::OnProfileIsOmittedChanged(
     const base::FilePath& profile_path) {
-  Java_ProfileAttributesStorage_onProfileIsOmittedChanged(
-      jni_zero::AttachCurrentThread(), java_object_, profile_path.value());
+  java_object_->onProfileIsOmittedChanged(jni_zero::AttachCurrentThread(),
+                                          profile_path.value());
 }
 
-static std::vector<jni_zero::ScopedJavaLocalRef<jobject>>
+static std::vector<jni_zero::ScopedJavaLocalRef<JProfileAttributesEntry>>
 JNI_ProfileAttributesStorage_GetAllProfilesAttributes(JNIEnv* env) {
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> entries;
+  std::vector<jni_zero::ScopedJavaLocalRef<JProfileAttributesEntry>> entries;
   ProfileAttributesStorage* storage = GetStorage();
   if (!storage) {
     return entries;
@@ -110,13 +109,12 @@ JNI_ProfileAttributesStorage_GetAllProfilesAttributes(JNIEnv* env) {
   for (const ProfileAttributesEntry* entry :
        storage->GetAllProfilesAttributes()) {
     entries.push_back(
-        Java_ProfileAttributesEntry_Constructor(env, entry->GetPath().value()));
+        ProfileAttributesEntryJni::New(env, entry->GetPath().value()));
   }
   return entries;
 }
 
-static std::u16string JNI_ProfileAttributesStorage_ChooseNameForNewProfile(
-    JNIEnv* env) {
+static std::u16string JNI_ProfileAttributesStorage_ChooseNameForNewProfile() {
   ProfileAttributesStorage* storage = GetStorage();
   if (!storage) {
     return std::u16string();
@@ -125,7 +123,6 @@ static std::u16string JNI_ProfileAttributesStorage_ChooseNameForNewProfile(
 }
 
 static std::optional<std::string> JNI_ProfileAttributesEntry_GetBaseName(
-    JNIEnv* env,
     const std::string& profile_path) {
   ProfileAttributesEntry* entry = GetEntry(profile_path);
   if (!entry) {
@@ -135,7 +132,6 @@ static std::optional<std::string> JNI_ProfileAttributesEntry_GetBaseName(
 }
 
 static std::vector<uint8_t> JNI_ProfileAttributesEntry_GetProfileTokenBytes(
-    JNIEnv* env,
     const std::string& profile_path) {
   ProfileAttributesEntry* entry = GetEntry(profile_path);
   if (!entry) {
@@ -146,7 +142,6 @@ static std::vector<uint8_t> JNI_ProfileAttributesEntry_GetProfileTokenBytes(
 }
 
 static std::optional<GaiaId> JNI_ProfileAttributesEntry_GetGaiaId(
-    JNIEnv* env,
     const std::string& profile_path) {
   ProfileAttributesEntry* entry = GetEntry(profile_path);
   if (!entry) {
@@ -160,7 +155,6 @@ static std::optional<GaiaId> JNI_ProfileAttributesEntry_GetGaiaId(
 }
 
 static std::optional<std::u16string> JNI_ProfileAttributesEntry_GetName(
-    JNIEnv* env,
     const std::string& profile_path) {
   ProfileAttributesEntry* entry = GetEntry(profile_path);
   if (!entry) {
@@ -170,7 +164,6 @@ static std::optional<std::u16string> JNI_ProfileAttributesEntry_GetName(
 }
 
 static SkBitmap JNI_ProfileAttributesEntry_GetGaiaPicture(
-    JNIEnv* env,
     const std::string& profile_path) {
   ProfileAttributesEntry* entry = GetEntry(profile_path);
   if (!entry || !entry->IsUsingGAIAPicture()) {
@@ -184,7 +177,6 @@ static SkBitmap JNI_ProfileAttributesEntry_GetGaiaPicture(
 }
 
 static jboolean JNI_ProfileAttributesEntry_IsOmitted(
-    JNIEnv* env,
     const std::string& profile_path) {
   ProfileAttributesEntry* entry = GetEntry(profile_path);
   return entry && entry->IsOmitted();

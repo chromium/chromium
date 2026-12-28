@@ -14,9 +14,8 @@
 
 namespace collaboration::messaging::android {
 
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_MessagingBackendServiceFactory_GetForProfile(JNIEnv* env,
-                                                 Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JMessagingBackendService>
+JNI_MessagingBackendServiceFactory_GetForProfile(Profile* profile) {
   CHECK(profile);
   MessagingBackendService* service =
       MessagingBackendServiceFactory::GetForProfile(profile);

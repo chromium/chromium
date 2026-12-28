@@ -13,16 +13,14 @@
 #include "chrome/browser/supervised_user/test_support_jni_headers/SupervisedUserServiceTestBridge_jni.h"
 
 namespace supervised_user {
-static void JNI_SupervisedUserServiceTestBridge_EnableBrowserContentFilters(
-    JNIEnv* env) {
+static void JNI_SupervisedUserServiceTestBridge_EnableBrowserContentFilters() {
   AndroidParentalControls& android_parental_controls =
       static_cast<AndroidParentalControls&>(
           g_browser_process->device_parental_controls());
   android_parental_controls.SetBrowserContentFiltersEnabledForTesting(true);
 }
 
-static void JNI_SupervisedUserServiceTestBridge_EnableSearchContentFilters(
-    JNIEnv* env) {
+static void JNI_SupervisedUserServiceTestBridge_EnableSearchContentFilters() {
   AndroidParentalControls& android_parental_controls =
       static_cast<AndroidParentalControls&>(
           g_browser_process->device_parental_controls());

@@ -13,6 +13,7 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/signin/services/android/jni_headers/SigninManagerImpl_shared_jni.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -66,34 +67,31 @@ class SigninManagerAndroid : public KeyedService {
 
   void Shutdown() override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JSigninManagerImpl> GetJavaObject();
 
   // Registers a CloudPolicyClient for fetching policy for a user and fetches
   // the policy if necessary.
-  void FetchAndApplyCloudPolicy(JNIEnv* env,
-                                const CoreAccountInfo& account,
+  void FetchAndApplyCloudPolicy(const CoreAccountInfo& account,
                                 const base::RepeatingClosure& callback);
 
-  void StopApplyingCloudPolicy(JNIEnv* env);
+  void StopApplyingCloudPolicy();
 
   // Delete all data for this profile.
-  void WipeProfileData(JNIEnv* env, const base::RepeatingClosure& callback);
+  void WipeProfileData(const base::RepeatingClosure& callback);
 
   // Delete service worker caches for google.<eTLD>.
-  void WipeGoogleServiceWorkerCaches(JNIEnv* env,
-                                     const base::RepeatingClosure& callback);
+  void WipeGoogleServiceWorkerCaches(const base::RepeatingClosure& callback);
 
   // Configures the AccountExtensionTracker to uninstall signed-in account
   // extensions during the next sign-out event.
-  void SetUninstallAccountExtensionsOnSignout(JNIEnv* env, bool uninstall);
+  void SetUninstallAccountExtensionsOnSignout(bool uninstall);
 
   // Returns true if there are any signed-in account extensions installed.
-  bool HasSignedInAccountExtensions(JNIEnv* env);
+  bool HasSignedInAccountExtensions();
 
-  void SetUserAcceptedAccountManagement(JNIEnv* env,
-                                        bool accepted_account_management);
+  void SetUserAcceptedAccountManagement(bool accepted_account_management);
 
-  bool GetUserAcceptedAccountManagement(JNIEnv* env);
+  bool GetUserAcceptedAccountManagement();
 
   // Returns whether the account with `account_id` can become Chrome's primary
   // account. This checks only the `RestrictSigninToPattern` policy, which
@@ -155,7 +153,7 @@ class SigninManagerAndroid : public KeyedService {
   const raw_ref<PrefService> local_state_;
 
   // Java-side SigninManager object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_signin_manager_;
+  jni_zero::ScopedJavaGlobalRef<JSigninManagerImpl> java_signin_manager_;
 
   PrefChangeRegistrar local_state_pref_change_registrar_;
 

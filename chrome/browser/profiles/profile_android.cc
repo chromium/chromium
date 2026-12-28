@@ -30,19 +30,19 @@ Profile* Profile::FromJavaObject(JavaRef<JProfile> obj) {
     return nullptr;
   }
   return reinterpret_cast<Profile*>(
-      Java_Profile_getNativePointer(AttachCurrentThread(), obj));
+      obj->getNativePointer(AttachCurrentThread()));
 }
 
 void Profile::NotifyJavaOnProfileWillBeDestroyed() {
   notified_java_will_be_destroyed_ = true;
   if (j_obj_) {
-    Java_Profile_onProfileWillBeDestroyed(AttachCurrentThread(), j_obj_);
+    j_obj_->onProfileWillBeDestroyed(AttachCurrentThread());
   }
 }
 
 void Profile::DestroyJavaObject() {
   if (j_obj_) {
-    Java_Profile_onNativeDestroyed(AttachCurrentThread(), j_obj_);
+    j_obj_->onNativeDestroyed(AttachCurrentThread());
   }
 }
 
@@ -68,18 +68,17 @@ ScopedJavaLocalRef<JProfile> Profile::GetJavaObject() const {
         otr_profile_id_.has_value()
             ? otr_profile_id_->ConvertToJavaOTRProfileID(env)
             : nullptr;
-    j_obj_ = Java_Profile_Constructor(env, reinterpret_cast<intptr_t>(this),
-                                      j_otr_profile_id, IsIncognitoBranded(),
-                                      GetBaseName().value());
+    j_obj_ =
+        ProfileJni::New(env, reinterpret_cast<intptr_t>(this), j_otr_profile_id,
+                        IsIncognitoBranded(), GetBaseName().value());
     if (notified_java_will_be_destroyed_) {
-      Java_Profile_onProfileWillBeDestroyed(env, j_obj_);
+      j_obj_->onProfileWillBeDestroyed(env);
     }
   }
   return ScopedJavaLocalRef<JProfile>(env, j_obj_);
 }
 
 static ScopedJavaLocalRef<JProfile> JNI_Profile_GetOriginalProfile(
-    JNIEnv* env,
     int64_t ptr) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   Profile* original_profile = self->GetOriginalProfile();
@@ -87,12 +86,12 @@ static ScopedJavaLocalRef<JProfile> JNI_Profile_GetOriginalProfile(
   return original_profile->GetJavaObject();
 }
 
-static int64_t JNI_Profile_GetCreationTime(JNIEnv* env, int64_t ptr) {
+static int64_t JNI_Profile_GetCreationTime(int64_t ptr) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   return self->GetCreationTime().InMillisecondsSinceUnixEpoch();
 }
 
-static bool JNI_Profile_IsInitialProfile(JNIEnv* env, int64_t ptr) {
+static bool JNI_Profile_IsInitialProfile(int64_t ptr) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   return self->GetBaseName().value() == chrome::kInitialProfile;
 }
@@ -115,7 +114,6 @@ static ScopedJavaLocalRef<JProfile> JNI_Profile_GetOffTheRecordProfile(
 }
 
 static ScopedJavaLocalRef<JProfile> JNI_Profile_GetPrimaryOtrProfile(
-    JNIEnv* env,
     int64_t ptr,
     const bool j_create_if_needed) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
@@ -137,13 +135,12 @@ static bool JNI_Profile_HasOffTheRecordProfile(
   return self->HasOffTheRecordProfile(otr_profile_id);
 }
 
-static bool JNI_Profile_HasPrimaryOtrProfile(JNIEnv* env, int64_t ptr) {
+static bool JNI_Profile_HasPrimaryOtrProfile(int64_t ptr) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   return self->HasPrimaryOTRProfile();
 }
 
-static ScopedJavaLocalRef<JProfileKey> JNI_Profile_GetProfileKey(JNIEnv* env,
-                                                                 int64_t ptr) {
+static ScopedJavaLocalRef<JProfileKey> JNI_Profile_GetProfileKey(int64_t ptr) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   ProfileKeyAndroid* profile_key =
       self->GetProfileKey()->GetProfileKeyAndroid();
@@ -151,18 +148,17 @@ static ScopedJavaLocalRef<JProfileKey> JNI_Profile_GetProfileKey(JNIEnv* env,
   return profile_key->GetJavaObject();
 }
 
-static bool JNI_Profile_IsChild(JNIEnv* env, int64_t ptr) {
+static bool JNI_Profile_IsChild(int64_t ptr) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   return self->IsChild();
 }
 
-static void JNI_Profile_Wipe(JNIEnv* env, int64_t ptr) {
+static void JNI_Profile_Wipe(int64_t ptr) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   self->Wipe();
 }
 
 static ScopedJavaLocalRef<JProfile> JNI_Profile_FromWebContents(
-    JNIEnv* env,
     JavaRef<JWebContents> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents) {

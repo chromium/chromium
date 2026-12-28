@@ -132,11 +132,10 @@ class CrossDeviceThemeTrackerAndroid
   // DataType (or nullptr if none found, preventing Frankensteining). If
   // `os_type` is `kUnknown`, returns the best candidate theme based on platform
   // scoring.
-  jni_zero::ScopedJavaLocalRef<jobject> GetThemeForOsTypeAndFormFactor(
-      JNIEnv* env,
-      int32_t os_type,
-      int32_t form_factor);
-  ServiceStatus GetServiceStatus(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JNtpBackgroundDataBase>
+  GetThemeForOsTypeAndFormFactor(JNIEnv* env,
+                                 int32_t os_type,
+                                 int32_t form_factor);
 
   // Returns the owned Java object.
   const jni_zero::ScopedJavaGlobalRef<JCrossDeviceThemeTracker>& java_object()
@@ -146,7 +145,7 @@ class CrossDeviceThemeTrackerAndroid
 
  private:
   // Creates a single Java theme object from DeviceThemeInfo.
-  jni_zero::ScopedJavaLocalRef<jobject> CreateJavaTheme(
+  jni_zero::ScopedJavaLocalRef<JNtpBackgroundDataBase> CreateJavaTheme(
       JNIEnv* env,
       const DeviceThemeInfo<sync_pb::ThemeAndroidSpecifics>& theme_info);
 

@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_COLLABORATION_ANDROID_COLLABORATION_CONTROLLER_DELEGATE_ANDROID_H_
 
 #include "base/supports_user_data.h"
+#include "chrome/browser/collaboration/internal_jni_headers/CollaborationControllerDelegateImpl_shared_jni.h"
 #include "components/collaboration/public/collaboration_controller_delegate.h"
 #include "components/collaboration/public/collaboration_flow_type.h"
 #include "components/collaboration/public/core_jni_headers/CollaborationControllerDelegate_shared_jni.h"
@@ -18,7 +19,7 @@ class CollaborationControllerDelegateAndroid
     : public CollaborationControllerDelegate {
  public:
   explicit CollaborationControllerDelegateAndroid(
-      jni_zero::JavaRef<jobject> j_object);
+      jni_zero::JavaRef<JCollaborationControllerDelegateImpl> j_object);
   ~CollaborationControllerDelegateAndroid() override;
 
   // CollaborationControllerDelegate.
@@ -54,7 +55,7 @@ class CollaborationControllerDelegateAndroid
 
  private:
   bool on_flow_finished_called_{false};
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JCollaborationControllerDelegateImpl> java_obj_;
 };
 
 }  // namespace collaboration

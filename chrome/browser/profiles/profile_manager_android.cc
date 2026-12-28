@@ -51,16 +51,16 @@ void ProfileManagerAndroid::OnProfileAdded(Profile* profile) {
     profiles::WriteLastUsedProfileBaseName(
         profiles::GetLastUsedProfileBaseNameForStartup(*local_state));
   }
-  Java_ProfileManager_onProfileAdded(jni_zero::AttachCurrentThread(),
-                                     profile->GetJavaObject());
+  ProfileManagerJni::onProfileAdded(jni_zero::AttachCurrentThread(),
+                                    profile->GetJavaObject());
 }
 
 void ProfileManagerAndroid::OnProfileMarkedForPermanentDeletion(
     Profile* profile) {}
 
 // static
-static ScopedJavaLocalRef<jobject> JNI_ProfileManager_GetLastUsedRegularProfile(
-    JNIEnv* env) {
+static ScopedJavaLocalRef<JProfile>
+JNI_ProfileManager_GetLastUsedRegularProfile() {
   Profile* profile = ProfileManager::GetLastUsedProfile();
   if (!profile) {
     NOTREACHED() << "Profile not found.";
@@ -69,7 +69,7 @@ static ScopedJavaLocalRef<jobject> JNI_ProfileManager_GetLastUsedRegularProfile(
 }
 
 // static
-static std::vector<Profile*> JNI_ProfileManager_GetLoadedProfiles(JNIEnv* env) {
+static std::vector<Profile*> JNI_ProfileManager_GetLoadedProfiles() {
   return g_browser_process->profile_manager()->GetLoadedProfiles();
 }
 
@@ -108,7 +108,6 @@ static void JNI_ProfileManager_LoadDefaultProfile(
 
 // static
 static void JNI_ProfileManager_CreateMultiProfileAsync(
-    JNIEnv* env,
     const std::u16string& name,
     base::OnceCallback<void(Profile*)> initialized_callback) {
   ProfileManager::CreateMultiProfileAsync(
@@ -117,8 +116,7 @@ static void JNI_ProfileManager_CreateMultiProfileAsync(
 }
 
 // static
-static void JNI_ProfileManager_OnProfileActivated(JNIEnv* env,
-                                                  Profile* profile) {
+static void JNI_ProfileManager_OnProfileActivated(Profile* profile) {
   if (!profile) {
     return;
   }
@@ -126,8 +124,7 @@ static void JNI_ProfileManager_OnProfileActivated(JNIEnv* env,
 }
 
 // static
-static void JNI_ProfileManager_DestroyWhenAppropriate(JNIEnv* env,
-                                                      Profile* profile) {
+static void JNI_ProfileManager_DestroyWhenAppropriate(Profile* profile) {
   CHECK(profile) << "Attempting to destroy a null profile.";
   CHECK(profile->IsOffTheRecord())
       << "Only OTR profiles can be destroyed from Java as regular profiles are "
@@ -138,7 +135,7 @@ static void JNI_ProfileManager_DestroyWhenAppropriate(JNIEnv* env,
 }
 
 // static
-static bool JNI_ProfileManager_DeleteSecondaryProfilesForTesting(JNIEnv* env) {
+static bool JNI_ProfileManager_DeleteSecondaryProfilesForTesting() {
   if (!profiles::IsMultipleProfilesEnabled() || !g_browser_process ||
       !g_browser_process->profile_manager()) {
     return true;

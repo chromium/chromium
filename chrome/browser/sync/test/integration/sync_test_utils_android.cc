@@ -72,7 +72,7 @@ void SetUpFakeAccountAndSignInForTesting(
   base::RunLoop run_loop;
   base::ThreadPool::PostTask(
       FROM_HERE, {base::MayBlock()}, base::BindLambdaForTesting([&]() {
-        Java_SyncTestSigninUtils_setUpAccountAndSignInForTesting(
+        SyncTestSigninUtilsJni::setUpAccountAndSignInForTesting(
             jni_zero::AttachCurrentThread(),
             GetFakeAccountInfo(username, hosted_domain),
             /*withSyncConsent=*/consent_level == signin::ConsentLevel::kSync);
@@ -85,7 +85,7 @@ void SignOutForTesting() {
   base::RunLoop run_loop;
   base::ThreadPool::PostTask(FROM_HERE, {base::MayBlock()},
                              base::BindLambdaForTesting([&]() {
-                               Java_SyncTestSigninUtils_signOutForTesting(
+                               SyncTestSigninUtilsJni::signOutForTesting(
                                    jni_zero::AttachCurrentThread());
                                run_loop.Quit();
                              }));
@@ -93,7 +93,7 @@ void SignOutForTesting() {
 }
 
 void SetUpFakeAuthForTesting() {
-  Java_SyncTestSigninUtils_setUpFakeAuthForTesting(
+  SyncTestSigninUtilsJni::setUpFakeAuthForTesting(
       jni_zero::AttachCurrentThread(), /*isNativeTest=*/true);
 }
 
@@ -101,7 +101,7 @@ void TearDownFakeAuthForTesting() {
   base::RunLoop run_loop;
   base::ThreadPool::PostTask(
       FROM_HERE, {base::MayBlock()}, base::BindLambdaForTesting([&]() {
-        Java_SyncTestSigninUtils_tearDownFakeAuthForTesting(
+        SyncTestSigninUtilsJni::tearDownFakeAuthForTesting(
             jni_zero::AttachCurrentThread());
         run_loop.Quit();
       }));
@@ -115,7 +115,7 @@ void SetUpLiveAccountAndSignInForTesting(const std::string& username,
   base::ThreadPool::PostTask(
       FROM_HERE, {base::MayBlock()}, base::BindLambdaForTesting([&]() {
         JNIEnv* env = jni_zero::AttachCurrentThread();
-        Java_SyncTestSigninUtils_setUpLiveAccountAndSignInForTesting(
+        SyncTestSigninUtilsJni::setUpLiveAccountAndSignInForTesting(
             env, username, password, /*withSyncConsent=*/
             consent_level == signin::ConsentLevel::kSync);
         run_loop.Quit();
@@ -130,7 +130,7 @@ void ShutdownLiveAuthForTesting() {
   auto heap_callback =
       std::make_unique<base::OnceClosure>(run_loop.QuitClosure());
 
-  Java_SyncTestSigninUtils_shutdownLiveAuthForTesting(
+  SyncTestSigninUtilsJni::shutdownLiveAuthForTesting(
       jni_zero::AttachCurrentThread(),
       reinterpret_cast<intptr_t>(heap_callback.release()));
 
@@ -140,13 +140,13 @@ void ShutdownLiveAuthForTesting() {
 tab_groups::LocalTabGroupID CreateGroupFromTab(TabAndroid* tab) {
   CHECK(tab);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_SyncTestTabGroupHelpers_createGroupFromTab(env, tab);
+  return SyncTestTabGroupHelpersJni::createGroupFromTab(env, tab);
 }
 
 std::optional<tab_groups::LocalTabGroupID> GetGroupIdForTab(TabAndroid* tab) {
   CHECK(tab);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_SyncTestTabGroupHelpers_getGroupIdForTab(env, tab);
+  return SyncTestTabGroupHelpersJni::getGroupIdForTab(env, tab);
 }
 
 void UpdateTabGroupVisualData(TabAndroid* tab,
@@ -155,7 +155,7 @@ void UpdateTabGroupVisualData(TabAndroid* tab,
   CHECK(tab);
   JNIEnv* env = jni_zero::AttachCurrentThread();
   int32_t j_color = static_cast<int32_t>(color);
-  Java_SyncTestTabGroupHelpers_updateGroupVisualData(
+  SyncTestTabGroupHelpersJni::updateGroupVisualData(
       env, tab, std::string(title), j_color);
 }
 

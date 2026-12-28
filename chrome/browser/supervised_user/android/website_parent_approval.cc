@@ -40,7 +40,7 @@ GetOnCompletionCallback() {
 
 // static
 bool WebsiteParentApproval::IsLocalApprovalSupported() {
-  return Java_WebsiteParentApproval_isLocalApprovalSupported(
+  return WebsiteParentApprovalJni::isLocalApprovalSupported(
       jni_zero::AttachCurrentThread());
 }
 
@@ -65,13 +65,12 @@ void WebsiteParentApproval::RequestLocalApproval(
   *GetOnCompletionCallback() = std::move(callback);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_WebsiteParentApproval_requestLocalApproval(
+  WebsiteParentApprovalJni::requestLocalApproval(
       env, window_android->GetJavaObject(),
       url::GURLAndroid::FromNativeGURL(env, url), profile.GetJavaObject());
 }
 
-static void JNI_WebsiteParentApproval_OnCompletion(JNIEnv* env,
-                                                   int32_t flow_outcome_value) {
+static void JNI_WebsiteParentApproval_OnCompletion(int32_t flow_outcome_value) {
   // Check that we have a callback stored from the local approval request and
   // call it.
   auto* cb = GetOnCompletionCallback();

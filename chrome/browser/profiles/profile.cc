@@ -218,14 +218,14 @@ Profile::OTRProfileID Profile::OTRProfileID::CreateUniqueForIncognitoCct() {
 
 jni_zero::ScopedJavaLocalRef<JOtrProfileId>
 Profile::OTRProfileID::ConvertToJavaOTRProfileID(JNIEnv* env) const {
-  return Java_OtrProfileId_Constructor(env, profile_id_);
+  return OtrProfileIdJni::New(env, profile_id_);
 }
 
 // static
 Profile::OTRProfileID Profile::OTRProfileID::ConvertFromJavaOTRProfileID(
     JNIEnv* env,
     jni_zero::JavaRef<JOtrProfileId> j_otr_profile_id) {
-  return OTRProfileID(Java_OtrProfileId_getProfileId(env, j_otr_profile_id));
+  return OTRProfileID(j_otr_profile_id->getProfileId(env));
 }
 
 // static
@@ -259,13 +259,13 @@ Profile::OTRProfileID Profile::OTRProfileID::Deserialize(
     const std::string& value) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JOtrProfileId> j_otr_profile_id =
-      Java_OtrProfileId_deserializeWithoutVerify(env, value);
+      OtrProfileIdJni::deserializeWithoutVerify(env, value);
   return ConvertFromJavaOTRProfileID(env, j_otr_profile_id);
 }
 
 std::string Profile::OTRProfileID::Serialize() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_OtrProfileId_serialize(env, ConvertToJavaOTRProfileID(env));
+  return OtrProfileIdJni::serialize(env, ConvertToJavaOTRProfileID(env));
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

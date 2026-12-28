@@ -34,8 +34,8 @@ ToJniTrait<JAccountPreviewDataService, signin::AccountPreviewDataService*>::
   if (!service) {
     return nullptr;
   }
-  return signin::Java_AccountPreviewDataService_Constructor(
-      env, reinterpret_cast<intptr_t>(service));
+  return AccountPreviewDataServiceJni::New(env,
+                                           reinterpret_cast<intptr_t>(service));
 }
 
 template <>

@@ -18,23 +18,23 @@
 using jni_zero::ScopedJavaLocalRef;
 
 static signin::IdentityManager* JNI_IdentityServicesProvider_GetIdentityManager(
-    JNIEnv* env,
     Profile* profile) {
   return IdentityManagerFactory::GetForProfile(profile);
 }
 
-static ScopedJavaLocalRef<jobject>
-JNI_IdentityServicesProvider_GetSigninManager(JNIEnv* env, Profile* profile) {
+static ScopedJavaLocalRef<JSigninManager>
+JNI_IdentityServicesProvider_GetSigninManager(Profile* profile) {
   SigninManagerAndroid* signin_manager =
       SigninManagerAndroidFactory::GetForProfile(profile);
   // Ensuring that the pointer is not null here produces unactionable stack
   // traces, so just let the Java side handle possible issues with null.
-  return signin_manager ? signin_manager->GetJavaObject() : nullptr;
+  // `SigninManagerImpl` implements `SigninManager`.
+  return signin_manager ? signin_manager->GetJavaObject().As<JSigninManager>()
+                        : nullptr;
 }
 
 static signin::AccountPreviewDataService*
-JNI_IdentityServicesProvider_GetAccountPreviewDataService(JNIEnv* env,
-                                                          Profile* profile) {
+JNI_IdentityServicesProvider_GetAccountPreviewDataService(Profile* profile) {
   return AccountPreviewDataServiceFactory::GetForProfile(profile);
 }
 

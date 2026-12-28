@@ -98,7 +98,10 @@ source_set("signin") {
       "signin_manager_android_factory.h",
       "signin_ui_delegate_impl_android.h",
     ]
-    public_deps += [ "//components/signin/public/base:signin_deep_link" ]
+    public_deps += [
+      "//chrome/browser/signin/services/android:jni_headers",
+      "//components/signin/public/base:signin_deep_link",
+    ]
     deps = [ "//chrome/android:jni_headers" ]
   }
 
@@ -197,9 +200,9 @@ if (is_android) {
     sources = [ "android/account_manager_facade_android_impl.cc" ]
     public_deps = [
       "//base",
+      "//chrome/browser/signin/services/android:jni_headers",
       "//components/signin/public/identity_manager",
     ]
-    deps = [ "//chrome/browser/signin/services/android:jni_headers" ]
   }
 
   source_set("account_manager_facade_test_support") {

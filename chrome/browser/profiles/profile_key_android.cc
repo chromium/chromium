@@ -4,6 +4,8 @@
 
 #include "chrome/browser/profiles/profile_key_android.h"
 
+#include <jni.h>
+
 #include "base/memory/ptr_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_key.h"
@@ -18,14 +20,14 @@ using jni_zero::ScopedJavaLocalRef;
 
 ProfileKeyAndroid::ProfileKeyAndroid(ProfileKey* key) : key_(key) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<JProfileKey> jkey = Java_ProfileKey_create(
+  ScopedJavaLocalRef<JProfileKey> jkey = ProfileKeyJni::create(
       env, reinterpret_cast<intptr_t>(this),
       reinterpret_cast<intptr_t>(static_cast<SimpleFactoryKey*>(key_)));
   obj_.Reset(env, jkey);
 }
 
 ProfileKeyAndroid::~ProfileKeyAndroid() {
-  Java_ProfileKey_onNativeDestroyed(AttachCurrentThread(), obj_);
+  obj_->onNativeDestroyed(AttachCurrentThread());
 }
 
 // static
@@ -34,20 +36,20 @@ ProfileKey* ProfileKeyAndroid::FromProfileKeyAndroid(JavaRef<JProfileKey> obj) {
     return nullptr;
 
   ProfileKeyAndroid* profile_key_android = reinterpret_cast<ProfileKeyAndroid*>(
-      Java_ProfileKey_getNativePointer(AttachCurrentThread(), obj));
+      obj->getNativePointer(AttachCurrentThread()));
   if (!profile_key_android)
     return nullptr;
   return profile_key_android->key_;
 }
 
-ScopedJavaLocalRef<JProfileKey> ProfileKeyAndroid::GetOriginalKey(JNIEnv* env) {
+ScopedJavaLocalRef<JProfileKey> ProfileKeyAndroid::GetOriginalKey() {
   ProfileKeyAndroid* original_key =
       key_->GetOriginalKey()->GetProfileKeyAndroid();
   CHECK(original_key, base::NotFatalUntil::M162);
   return original_key->GetJavaObject();
 }
 
-bool ProfileKeyAndroid::IsOffTheRecord(JNIEnv* env) {
+bool ProfileKeyAndroid::IsOffTheRecord() {
   return key_->IsOffTheRecord();
 }
 

@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/scoped_observation.h"
+#include "chrome/browser/profiles/android/jni_headers/ProfileAttributesStorage_shared_jni.h"
 #include "chrome/browser/profiles/profile_attributes_storage_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -43,7 +44,7 @@ class ProfileAttributesStorageAndroid
   void OnProfileIsOmittedChanged(const base::FilePath& profile_path) override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JProfileAttributesStorage> java_object_;
   base::ScopedObservation<ProfileAttributesStorage,
                           ProfileAttributesStorageObserver>
       storage_observation_{this};

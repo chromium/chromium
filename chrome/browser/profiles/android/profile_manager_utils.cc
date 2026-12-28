@@ -46,8 +46,7 @@ void RemoveSessionCookiesForProfile(Profile* profile) {
 
 }  // namespace
 
-static void JNI_ProfileManagerUtils_FlushPersistentDataForAllProfiles(
-    JNIEnv* env) {
+static void JNI_ProfileManagerUtils_FlushPersistentDataForAllProfiles() {
   std::ranges::for_each(
       g_browser_process->profile_manager()->GetLoadedProfiles(),
       CommitPendingWritesForProfile);
@@ -61,8 +60,7 @@ static void JNI_ProfileManagerUtils_FlushPersistentDataForAllProfiles(
   }
 }
 
-static void JNI_ProfileManagerUtils_RemoveSessionCookiesForAllProfiles(
-    JNIEnv* env) {
+static void JNI_ProfileManagerUtils_RemoveSessionCookiesForAllProfiles() {
   std::ranges::for_each(
       g_browser_process->profile_manager()->GetLoadedProfiles(),
       RemoveSessionCookiesForProfile);

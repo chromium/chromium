@@ -7,6 +7,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
+#include "chrome/browser/data_sharing/jni_headers/DataSharingUiDelegateAndroid_shared_jni.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/data_sharing/public/data_sharing_ui_delegate.h"
 #include "components/data_sharing/public/service_jni/DataSharingUIDelegate_shared_jni.h"
@@ -30,7 +31,7 @@ class DataSharingUIDelegateAndroid : public DataSharingUIDelegate {
  private:
   void LazyInitializeIfNeeded();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JDataSharingUiDelegateAndroid> java_obj_;
 
   raw_ptr<Profile> profile_ = nullptr;
 };

@@ -128,7 +128,7 @@ SigninManagerAndroid::SigninManagerAndroid(
       user_policy_signin_service_(CHECK_DEREF(user_policy_signin_service)),
       local_state_(CHECK_DEREF(local_state)),
       weak_factory_(this) {
-  java_signin_manager_ = Java_SigninManagerImpl_create(
+  java_signin_manager_ = SigninManagerImplJni::create(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       signin_client_->GetPrefs(), &identity_manager_.get(),
       identity_manager_->GetIdentityMutatorJavaObject());
@@ -143,16 +143,16 @@ SigninManagerAndroid::SigninManagerAndroid(
   }
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> SigninManagerAndroid::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_signin_manager_);
+jni_zero::ScopedJavaLocalRef<JSigninManagerImpl>
+SigninManagerAndroid::GetJavaObject() {
+  return jni_zero::ScopedJavaLocalRef<JSigninManagerImpl>(java_signin_manager_);
 }
 
 SigninManagerAndroid::~SigninManagerAndroid() = default;
 
 void SigninManagerAndroid::Shutdown() {
   local_state_pref_change_registrar_.Reset();
-  Java_SigninManagerImpl_destroy(jni_zero::AttachCurrentThread(),
-                                 java_signin_manager_);
+  java_signin_manager_->destroy(jni_zero::AttachCurrentThread());
 }
 
 SigninManagerAndroid::ManagementCredentials::ManagementCredentials(
@@ -165,7 +165,7 @@ SigninManagerAndroid::ManagementCredentials::ManagementCredentials(
 
 SigninManagerAndroid::ManagementCredentials::~ManagementCredentials() = default;
 
-void SigninManagerAndroid::StopApplyingCloudPolicy(JNIEnv* env) {
+void SigninManagerAndroid::StopApplyingCloudPolicy() {
   user_policy_signin_service_->ShutdownCloudPolicyManager();
 }
 
@@ -207,7 +207,6 @@ void SigninManagerAndroid::RegisterPolicyWithAccount(
 }
 
 void SigninManagerAndroid::FetchAndApplyCloudPolicy(
-    JNIEnv* env,
     const CoreAccountInfo& account,
     const base::RepeatingClosure& callback) {
   RegisterPolicyWithAccount(
@@ -243,19 +242,16 @@ void SigninManagerAndroid::FetchPolicyBeforeSignIn(
 }
 
 void SigninManagerAndroid::WipeProfileData(
-    JNIEnv* env,
     const base::RepeatingClosure& callback) {
   WipeData(&profile_.get(), ClearedTypes::kAllData, callback);
 }
 
 void SigninManagerAndroid::WipeGoogleServiceWorkerCaches(
-    JNIEnv* env,
     const base::RepeatingClosure& callback) {
   WipeData(&profile_.get(), ClearedTypes::kGoogleServiceWorkerCaches, callback);
 }
 
 void SigninManagerAndroid::SetUninstallAccountExtensionsOnSignout(
-    JNIEnv* env,
     bool uninstall) {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   extensions::AccountExtensionTracker* tracker =
@@ -266,7 +262,7 @@ void SigninManagerAndroid::SetUninstallAccountExtensionsOnSignout(
 #endif
 }
 
-bool SigninManagerAndroid::HasSignedInAccountExtensions(JNIEnv* env) {
+bool SigninManagerAndroid::HasSignedInAccountExtensions() {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   extensions::AccountExtensionTracker* tracker =
       extensions::AccountExtensionTracker::Get(&profile_.get());
@@ -285,19 +281,17 @@ void SigninManagerAndroid::WipeData(Profile* profile,
 }
 
 static std::string JNI_SigninManagerImpl_ExtractDomainName(
-    JNIEnv* env,
     const std::string& email) {
   return gaia::ExtractDomainName(email);
 }
 
 void SigninManagerAndroid::SetUserAcceptedAccountManagement(
-    JNIEnv* env,
     bool accepted_account_management) {
   enterprise_util::SetUserAcceptedAccountManagement(
       &profile_.get(), accepted_account_management);
 }
 
-bool SigninManagerAndroid::GetUserAcceptedAccountManagement(JNIEnv* env) {
+bool SigninManagerAndroid::GetUserAcceptedAccountManagement() {
   return enterprise_util::UserAcceptedAccountManagement(&profile_.get());
 }
 
@@ -321,8 +315,8 @@ bool SigninManagerAndroid::IsPrimaryAccountEligibilityRestrictedByPolicy()
 }
 
 void SigninManagerAndroid::OnUsernamePatternChanged() {
-  Java_SigninManagerImpl_onPrimaryAccountEligibilityChanged(
-      jni_zero::AttachCurrentThread(), java_signin_manager_);
+  java_signin_manager_->onPrimaryAccountEligibilityChanged(
+      jni_zero::AttachCurrentThread());
 }
 
 DEFINE_JNI(SigninManagerImpl)

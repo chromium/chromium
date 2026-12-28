@@ -5,13 +5,12 @@
 #ifndef CHROME_BROWSER_SIGNIN_ANDROID_ACCOUNT_MANAGER_FACADE_ANDROID_IMPL_H_
 #define CHROME_BROWSER_SIGNIN_ANDROID_ACCOUNT_MANAGER_FACADE_ANDROID_IMPL_H_
 
-#include <jni.h>
-
 #include <vector>
 
 #include "base/observer_list.h"
 #include "base/sequence_checker.h"
 #include "chrome/browser/signin/android/account_manager_facade_android.h"
+#include "chrome/browser/signin/services/android/jni_headers/AccountManagerFacadeBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class AccountInfo;
@@ -31,9 +30,8 @@ class AccountManagerFacadeAndroidImpl : public AccountManagerFacadeAndroid {
   bool DidAccountFetchSucceed() const override;
 
   // Called by Java.
-  jni_zero::JniRawPtr<AccountManagerFacadeAndroidImpl> GetRawPtr(JNIEnv* env);
-  void OnAccountsChanged(JNIEnv* env,
-                         std::vector<AccountInfo> accounts,
+  jni_zero::JniRawPtr<AccountManagerFacadeAndroidImpl> GetRawPtr();
+  void OnAccountsChanged(std::vector<AccountInfo> accounts,
                          bool did_account_fetch_succeed);
 
  private:
@@ -45,7 +43,7 @@ class AccountManagerFacadeAndroidImpl : public AccountManagerFacadeAndroid {
 
   base::ObserverList<Observer> observers_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JAccountManagerFacadeBridge> java_bridge_;
 };
 
 #endif  // CHROME_BROWSER_SIGNIN_ANDROID_ACCOUNT_MANAGER_FACADE_ANDROID_IMPL_H_

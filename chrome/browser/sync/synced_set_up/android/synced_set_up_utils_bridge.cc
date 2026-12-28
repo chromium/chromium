@@ -72,7 +72,6 @@ static void JNI_SyncedSetUpUtilsBridge_GetCrossDevicePrefsFromRemoteDevice(
 
 static std::vector<int32_t>
 JNI_SyncedSetUpUtilsBridge_GetBestMatchDeviceOsTypeAndFormFactor(
-    JNIEnv* env,
     int64_t profile,
     int64_t cross_device_pref_tracker) {
   syncer::DeviceInfoSyncService* device_info_sync_service =

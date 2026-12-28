@@ -13,8 +13,8 @@
 
 namespace collaboration {
 
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_CollaborationServiceFactory_GetForProfile(JNIEnv* env, Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JCollaborationService>
+JNI_CollaborationServiceFactory_GetForProfile(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
   CollaborationService* service =
       CollaborationServiceFactory::GetForProfile(profile);

@@ -17,7 +17,6 @@
 
 static bool
 JNI_UnifiedConsentServiceBridge_IsUrlKeyedAnonymizedDataCollectionEnabled(
-    JNIEnv* env,
     Profile* profile) {
   return profile->GetPrefs()->GetBoolean(
       unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled);
@@ -25,7 +24,6 @@ JNI_UnifiedConsentServiceBridge_IsUrlKeyedAnonymizedDataCollectionEnabled(
 
 static bool
 JNI_UnifiedConsentServiceBridge_IsUrlKeyedAnonymizedDataCollectionManaged(
-    JNIEnv* env,
     Profile* profile) {
   return profile->GetPrefs()->IsManagedPreference(
       unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled);
@@ -33,7 +31,6 @@ JNI_UnifiedConsentServiceBridge_IsUrlKeyedAnonymizedDataCollectionManaged(
 
 static void
 JNI_UnifiedConsentServiceBridge_SetUrlKeyedAnonymizedDataCollectionEnabled(
-    JNIEnv* env,
     Profile* profile,
     const bool enabled) {
   auto* unifiedConsentService =

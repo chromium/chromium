@@ -51,9 +51,8 @@ void FaviconFetcher::OnFaviconDownloaded(
 void FaviconFetcher::ExecuteFaviconCallback(
     const jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>>& callback,
     SkBitmap bitmap) {
-  base::android::RunObjectCallbackAndroid(
-      callback,
-      jni_zero::ScopedJavaLocalRef<JBitmap>(gfx::ConvertToJavaBitmap(bitmap)));
+  base::android::RunObjectCallbackAndroid(callback,
+                                          gfx::ConvertToJavaBitmap(bitmap));
 }
 
 void FaviconFetcher::OnGetFaviconFromCacheFinished(

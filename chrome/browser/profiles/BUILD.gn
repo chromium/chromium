@@ -627,10 +627,6 @@ source_set("profile_util") {
     "reporting_util.h",
   ]
 
-  if (is_android) {
-    sources += [ "android/profile_attributes_storage_android.h" ]
-  }
-
   public_deps = [
     ":profile",
     "//base",
@@ -651,6 +647,11 @@ source_set("profile_util") {
     "//ui/base",
     "//ui/gfx",
   ]
+
+  if (is_android) {
+    sources += [ "android/profile_attributes_storage_android.h" ]
+    public_deps += [ "//chrome/browser/profiles/android:jni_headers" ]
+  }
 }
 
 source_set("profile_util_impl") {

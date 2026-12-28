@@ -18,7 +18,6 @@
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/jni_zero/jni_zero.h"
 
 namespace {
 
@@ -115,8 +114,7 @@ class AccountManagerFacadeAndroidImplTest
 
   void UpdateAccounts(std::vector<AccountInfo> accounts,
                       bool did_account_fetch_succeed) override {
-    facade_->OnAccountsChanged(jni_zero::AttachCurrentThread(),
-                               std::move(accounts), did_account_fetch_succeed);
+    facade_->OnAccountsChanged(std::move(accounts), did_account_fetch_succeed);
   }
 
   base::test::SingleThreadTaskEnvironment task_environment_{

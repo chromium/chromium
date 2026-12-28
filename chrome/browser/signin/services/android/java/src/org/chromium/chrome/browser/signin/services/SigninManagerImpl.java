@@ -107,7 +107,7 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
      */
     @CalledByNative
     @VisibleForTesting
-    static SigninManager create(
+    static SigninManagerImpl create(
             long nativeSigninManagerAndroid,
             @JniType("PrefService*") PrefService prefService,
             @JniType("signin::IdentityManager*") IdentityManager identityManager,

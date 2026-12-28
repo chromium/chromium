@@ -96,14 +96,14 @@ bool CrossDevicePrefTrackerFactory::ServiceIsNULLWhileTesting() const {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_CrossDevicePrefTrackerFactory_GetForProfile(JNIEnv* env, Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JCrossDevicePrefTracker>
+JNI_CrossDevicePrefTrackerFactory_GetForProfile(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M163);
 
   sync_preferences::CrossDevicePrefTracker* pref_tracker =
       CrossDevicePrefTrackerFactory::GetForProfile(profile);
   if (!pref_tracker) {
-    return jni_zero::ScopedJavaLocalRef<jobject>();
+    return nullptr;
   }
   return pref_tracker->GetJavaObject();
 }

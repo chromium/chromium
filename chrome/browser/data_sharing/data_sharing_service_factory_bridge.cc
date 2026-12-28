@@ -18,8 +18,8 @@ jni_zero::ScopedJavaLocalRef<JDataSharingSDKDelegate>
 DataSharingServiceFactoryBridge::CreateJavaSDKDelegate(Profile* profile) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto j_profile = profile->GetJavaObject();
-  return Java_DataSharingServiceFactoryBridge_createJavaSDKDelegate(env,
-                                                                    j_profile);
+  return DataSharingServiceFactoryBridgeJni::createJavaSDKDelegate(env,
+                                                                   j_profile);
 }
 
 }  // namespace data_sharing

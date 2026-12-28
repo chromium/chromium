@@ -29,7 +29,7 @@ GetOnApprovalCallback() {
 
 // static
 bool ExtensionParentApproval::IsExtensionApprovalSupported() {
-  return Java_ExtensionParentApproval_isExtensionApprovalSupported(
+  return ExtensionParentApprovalJni::isExtensionApprovalSupported(
       jni_zero::AttachCurrentThread());
 }
 
@@ -55,12 +55,11 @@ void ExtensionParentApproval::RequestExtensionApproval(
 
   // Call site for JNI function.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExtensionParentApproval_requestExtensionApproval(
+  ExtensionParentApprovalJni::requestExtensionApproval(
       env, window_android->GetJavaObject());
 }
 
-static void JNI_ExtensionParentApproval_OnCompletion(JNIEnv* env,
-                                                     int32_t result_value) {
+static void JNI_ExtensionParentApproval_OnCompletion(int32_t result_value) {
   // Check that we have a callback stored from the extension approval request
   // and call it.
   auto* cb = GetOnApprovalCallback();

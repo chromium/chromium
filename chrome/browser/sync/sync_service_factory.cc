@@ -711,14 +711,14 @@ SyncServiceFactory::GetDefaultFactory(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_SyncServiceFactory_GetForProfile(JNIEnv* env, Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JSyncService>
+JNI_SyncServiceFactory_GetForProfile(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M163);
 
   syncer::SyncService* sync_service =
       SyncServiceFactory::GetForProfile(profile);
   if (!sync_service) {
-    return jni_zero::ScopedJavaLocalRef<jobject>();
+    return nullptr;
   }
   return sync_service->GetJavaObject();
 }

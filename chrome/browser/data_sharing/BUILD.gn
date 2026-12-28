@@ -480,6 +480,7 @@ source_set("data_sharing") {
       "data_sharing_service_factory_bridge.h",
     ]
     public_deps += [
+      ":jni_headers",
       "//components/collaboration/public",
       "//content/public/browser",
     ]

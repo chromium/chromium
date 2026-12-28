@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <optional>
 #include <set>
@@ -60,7 +61,7 @@ using jni_zero::JavaRef;
 namespace {
 
 void DeserializeEntity(JNIEnv* env,
-                       JavaRef<jbyteArray> serialized_entity,
+                       JavaRef<JArray<int8_t>> serialized_entity,
                        sync_pb::SyncEntity* entity) {
   std::string string;
   base::android::JavaByteArrayToString(env, serialized_entity, &string);
@@ -69,9 +70,10 @@ void DeserializeEntity(JNIEnv* env,
   DCHECK(success) << "Could not deserialize Entity";
 }
 
-void DeserializeEntitySpecifics(JNIEnv* env,
-                                JavaRef<jbyteArray> serialized_entity_specifics,
-                                sync_pb::EntitySpecifics* entity_specifics) {
+void DeserializeEntitySpecifics(
+    JNIEnv* env,
+    JavaRef<JArray<int8_t>> serialized_entity_specifics,
+    sync_pb::EntitySpecifics* entity_specifics) {
   std::string specifics_string;
   base::android::JavaByteArrayToString(env, serialized_entity_specifics,
                                        &specifics_string);
@@ -224,7 +226,7 @@ static void JNI_FakeServerHelper_InjectUniqueClientEntity(
     int64_t fake_server,
     const std::string& non_unique_name,
     const std::string& client_tag,
-    JavaRef<jbyteArray> serialized_entity_specifics) {
+    JavaRef<JArray<int8_t>> serialized_entity_specifics) {
   fake_server::FakeServer* fake_server_ptr =
       reinterpret_cast<fake_server::FakeServer*>(fake_server);
 
@@ -242,7 +244,7 @@ static void JNI_FakeServerHelper_InjectUniqueClientEntity(
 static void JNI_FakeServerHelper_SetWalletData(
     JNIEnv* env,
     int64_t fake_server,
-    JavaRef<jbyteArray> serialized_entity) {
+    JavaRef<JArray<int8_t>> serialized_entity) {
   fake_server::FakeServer* fake_server_ptr =
       reinterpret_cast<fake_server::FakeServer*>(fake_server);
 
@@ -261,7 +263,7 @@ static void JNI_FakeServerHelper_ModifyEntitySpecifics(
     JNIEnv* env,
     int64_t fake_server,
     const std::string& id,
-    JavaRef<jbyteArray> serialized_entity_specifics) {
+    JavaRef<JArray<int8_t>> serialized_entity_specifics) {
   fake_server::FakeServer* fake_server_ptr =
       reinterpret_cast<fake_server::FakeServer*>(fake_server);
 

@@ -10,7 +10,7 @@
 #include "chrome/browser/supervised_user/android_parental_controls_bridge_jni_headers/AndroidParentalControlsBridge_jni.h"
 
 namespace supervised_user {
-static bool JNI_AndroidParentalControlsBridge_IsSupervisedLocally(JNIEnv* env) {
+static bool JNI_AndroidParentalControlsBridge_IsSupervisedLocally() {
   return g_browser_process->device_parental_controls().IsEnabled();
 }
 }  // namespace supervised_user

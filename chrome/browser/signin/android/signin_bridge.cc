@@ -31,7 +31,7 @@ void SigninBridge::StartAddAccountFlow(TabAndroid* tab,
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SigninBridge_startAddAccountFlow(
+  SigninBridgeJni::startAddAccountFlow(
       env, tab->GetJavaObject(), prefilled_email, continue_url, extension_name);
 }
 
@@ -40,8 +40,8 @@ void SigninBridge::OpenAccountManagementScreen(
     signin::GAIAServiceType service_type) {
   CHECK(window, base::NotFatalUntil::M162);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SigninBridge_openAccountManagementScreen(env, window->GetJavaObject(),
-                                                static_cast<int>(service_type));
+  SigninBridgeJni::openAccountManagementScreen(env, window->GetJavaObject(),
+                                               static_cast<int>(service_type));
 }
 
 void SigninBridge::OpenAccountPickerBottomSheetForWebSignin(
@@ -53,7 +53,7 @@ void SigninBridge::OpenAccountPickerBottomSheetForWebSignin(
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SigninBridge_openAccountPickerBottomSheetForWebSignin(
+  SigninBridgeJni::openAccountPickerBottomSheetForWebSignin(
       env, tab->GetJavaObject(), continue_url, account_id);
 }
 
@@ -71,7 +71,7 @@ void SigninBridge::OpenAccountPickerBottomSheetForExtensions(
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SigninBridge_openAccountPickerBottomSheetForExtensions(
+  SigninBridgeJni::openAccountPickerBottomSheetForExtensions(
       env, tab->GetJavaObject(), continue_url, account_id, extension_name,
       std::move(on_flow_finished));
 }
@@ -85,9 +85,9 @@ void SigninBridge::StartUpdateCredentialsFlow(
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SigninBridge_startUpdateCredentialsFlow(env, tab->GetJavaObject(),
-                                               continue_url, account_to_reauth,
-                                               target_account_id);
+  SigninBridgeJni::startUpdateCredentialsFlow(env, tab->GetJavaObject(),
+                                              continue_url, account_to_reauth,
+                                              target_account_id);
 }
 
 void SigninBridge::WaitForCookiesAndRedirect(TabAndroid* tab,
@@ -97,8 +97,8 @@ void SigninBridge::WaitForCookiesAndRedirect(TabAndroid* tab,
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SigninBridge_waitForCookiesAndRedirect(env, tab->GetJavaObject(),
-                                              continue_url, account_id);
+  SigninBridgeJni::waitForCookiesAndRedirect(env, tab->GetJavaObject(),
+                                             continue_url, account_id);
 }
 
 void SigninBridge::StartSigninDeepLinkFlow(
@@ -110,8 +110,8 @@ void SigninBridge::StartSigninDeepLinkFlow(
   }
   CHECK(profile->IsRegularProfile());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SigninBridge_startSigninDeepLinkFlow(env, window->GetJavaObject(),
-                                            profile->GetJavaObject(), payload);
+  SigninBridgeJni::startSigninDeepLinkFlow(env, window->GetJavaObject(),
+                                           profile->GetJavaObject(), payload);
 }
 
 void SigninBridge::StartSigninAndHistorySyncFlow(
@@ -123,7 +123,7 @@ void SigninBridge::StartSigninAndHistorySyncFlow(
   }
   CHECK(profile->IsRegularProfile());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SigninBridge_startSigninAndHistorySyncFlow(
+  SigninBridgeJni::startSigninAndHistorySyncFlow(
       env, window->GetJavaObject(), profile->GetJavaObject(),
       static_cast<int>(access_point));
 }

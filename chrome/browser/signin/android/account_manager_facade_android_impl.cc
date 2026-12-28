@@ -4,8 +4,6 @@
 
 #include "chrome/browser/signin/android/account_manager_facade_android_impl.h"
 
-#include <jni.h>
-
 #include <utility>
 #include <vector>
 
@@ -20,14 +18,13 @@
 AccountManagerFacadeAndroidImpl::AccountManagerFacadeAndroidImpl() {
   // The Java object may synchronously call `OnAccountsChanged()` if the
   // accounts are already available.
-  java_bridge_ = Java_AccountManagerFacadeBridge_create(
+  java_bridge_ = AccountManagerFacadeBridgeJni::create(
       jni_zero::AttachCurrentThread(), this);
 }
 
 AccountManagerFacadeAndroidImpl::~AccountManagerFacadeAndroidImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  Java_AccountManagerFacadeBridge_destroy(jni_zero::AttachCurrentThread(),
-                                          java_bridge_);
+  java_bridge_->destroy(jni_zero::AttachCurrentThread());
 }
 
 void AccountManagerFacadeAndroidImpl::AddObserver(Observer* observer) {
@@ -56,13 +53,12 @@ bool AccountManagerFacadeAndroidImpl::DidAccountFetchSucceed() const {
 }
 
 jni_zero::JniRawPtr<AccountManagerFacadeAndroidImpl>
-AccountManagerFacadeAndroidImpl::GetRawPtr(JNIEnv* env) {
+AccountManagerFacadeAndroidImpl::GetRawPtr() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return jni_zero::MakeRaw(this);
 }
 
 void AccountManagerFacadeAndroidImpl::OnAccountsChanged(
-    JNIEnv* env,
     std::vector<AccountInfo> accounts,
     bool did_account_fetch_succeed) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);

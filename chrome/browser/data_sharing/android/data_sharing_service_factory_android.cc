@@ -11,8 +11,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/data_sharing/jni_headers/DataSharingServiceFactory_jni.h"
 
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_DataSharingServiceFactory_GetForProfile(JNIEnv* env, Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JDataSharingService>
+JNI_DataSharingServiceFactory_GetForProfile(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
   data_sharing::DataSharingService* service =
       data_sharing::DataSharingServiceFactory::GetForProfile(profile);

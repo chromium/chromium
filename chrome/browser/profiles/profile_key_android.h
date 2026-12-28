@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_PROFILES_PROFILE_KEY_ANDROID_H_
 #define CHROME_BROWSER_PROFILES_PROFILE_KEY_ANDROID_H_
 
-#include <jni.h>
-
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/profiles/android/jni_headers/ProfileKey_shared_jni.h"
 #include "chrome/browser/profiles/profile_key.h"
@@ -22,10 +20,10 @@ class ProfileKeyAndroid {
   static ProfileKey* FromProfileKeyAndroid(jni_zero::JavaRef<JProfileKey> obj);
 
   // Return the original profile key.
-  jni_zero::ScopedJavaLocalRef<JProfileKey> GetOriginalKey(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JProfileKey> GetOriginalKey();
 
   // Whether this profile is off the record.
-  bool IsOffTheRecord(JNIEnv* env);
+  bool IsOffTheRecord();
 
   jni_zero::ScopedJavaLocalRef<JProfileKey> GetJavaObject();
 

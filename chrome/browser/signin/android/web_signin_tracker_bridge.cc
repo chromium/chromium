@@ -20,11 +20,11 @@ using jni_zero::JavaRef;
 
 namespace {
 void ForwardOnSigninCompletedToJava(
-    const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback,
+    const jni_zero::ScopedJavaGlobalRef<JCallback<JInteger>>& j_callback,
     signin::WebSigninTracker::Result result) {
-  Java_WebSigninTrackerBridge_onSigninResult(jni_zero::AttachCurrentThread(),
-                                             j_callback,
-                                             static_cast<int32_t>(result));
+  WebSigninTrackerBridgeJni::onSigninResult(jni_zero::AttachCurrentThread(),
+                                            j_callback,
+                                            static_cast<int32_t>(result));
 }
 }  // namespace
 
@@ -47,10 +47,9 @@ void WebSigninTrackerBridge::Start() {
 
 static jni_zero::JniUniquePtr<WebSigninTrackerBridge>
 JNI_WebSigninTrackerBridge_CreateWithCoreAccountId(
-    JNIEnv* env,
     Profile* profile,
     const CoreAccountId& account_id,
-    JavaRef<jobject> j_listener) {
+    JavaRef<JCallback<JInteger>> j_listener) {
   CHECK(j_listener) << "Listener should be non-null";
 
   signin::IdentityManager* identity_manager =
@@ -58,19 +57,19 @@ JNI_WebSigninTrackerBridge_CreateWithCoreAccountId(
   AccountReconcilor* account_reconcilor =
       AccountReconcilorFactory::GetForProfile(profile);
   base::OnceCallback<void(signin::WebSigninTracker::Result)>
-      on_signin_completed =
-          base::BindOnce(&ForwardOnSigninCompletedToJava,
-                         jni_zero::ScopedJavaGlobalRef<jobject>(j_listener));
+      on_signin_completed = base::BindOnce(
+          &ForwardOnSigninCompletedToJava,
+          jni_zero::ScopedJavaGlobalRef<JCallback<JInteger>>(j_listener));
   return jni_zero::MakeUnique<WebSigninTrackerBridge>(
       identity_manager, account_reconcilor, account_id,
       std::move(on_signin_completed));
 }
 
 static jni_zero::JniUniquePtr<WebSigninTrackerBridge>
-JNI_WebSigninTrackerBridge_CreateWithEmail(JNIEnv* env,
-                                           Profile* profile,
-                                           const std::string& account_email,
-                                           JavaRef<jobject> j_listener) {
+JNI_WebSigninTrackerBridge_CreateWithEmail(
+    Profile* profile,
+    const std::string& account_email,
+    JavaRef<JCallback<JInteger>> j_listener) {
   CHECK(j_listener) << "Listener should be non-null";
 
   signin::IdentityManager* identity_manager =
@@ -78,16 +77,15 @@ JNI_WebSigninTrackerBridge_CreateWithEmail(JNIEnv* env,
   AccountReconcilor* account_reconcilor =
       AccountReconcilorFactory::GetForProfile(profile);
   base::OnceCallback<void(signin::WebSigninTracker::Result)>
-      on_signin_completed =
-          base::BindOnce(&ForwardOnSigninCompletedToJava,
-                         jni_zero::ScopedJavaGlobalRef<jobject>(j_listener));
+      on_signin_completed = base::BindOnce(
+          &ForwardOnSigninCompletedToJava,
+          jni_zero::ScopedJavaGlobalRef<JCallback<JInteger>>(j_listener));
   return jni_zero::MakeUnique<WebSigninTrackerBridge>(
       identity_manager, account_reconcilor, account_email,
       std::move(on_signin_completed));
 }
 
 static void JNI_WebSigninTrackerBridge_Start(
-    JNIEnv* env,
     WebSigninTrackerBridge* web_signin_tracker_bridge) {
   // May destroy the bridge if the result is already known.
   web_signin_tracker_bridge->Start();
