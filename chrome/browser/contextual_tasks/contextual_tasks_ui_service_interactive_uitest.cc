@@ -37,7 +37,6 @@
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
-#include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -427,111 +426,6 @@ IN_PROC_BROWSER_TEST_P(
                       active_contents->GetPrimaryPage()) == nullptr &&
                   TabListInterface::From(browser())->GetTabCount() == 2;
          }))));
-}
-
-IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceInteractiveUiTest,
-                       OnThreadLinkClicked_CreatesNewTabInSameGroup) {
-  contextual_tasks::ContextualTasksService* contextual_tasks_service =
-      ContextualTasksServiceFactory::GetForProfile(browser()->GetProfile());
-
-  // Add a contextual-tasks tab and add it to a group.
-  ContextualTask task1 = contextual_tasks_service->CreateTask();
-  chrome::AddTabAt(browser(),
-                   GURL("chrome://contextual-tasks/?task=" +
-                        task1.GetTaskId().AsLowercaseString()),
-                   -1, false);
-
-  TabListInterface* tab_list = TabListInterface::From(browser());
-  tabs::TabInterface* task_tab = tab_list->GetActiveTab();
-  tab_list->CreateTabGroup({task_tab->GetHandle()});
-  content::WaitForLoadStop(task_tab->GetContents());
-
-  ASSERT_TRUE(task_tab->GetGroup().has_value());
-  tab_groups::TabGroupId group_id = task_tab->GetGroup().value();
-
-  ContextualTasksUiService* service =
-      ContextualTasksUiServiceFactory::GetForBrowserContext(
-          browser()->GetProfile());
-  ASSERT_TRUE(service);
-
-  RunTestSequence(Do([&]() {
-                    // Fake a link click interception.
-                    const GURL clicked_url("https://google.com/");
-                    service->OnThreadLinkClicked(
-                        clicked_url, task1.GetTaskId(), task_tab->GetWeakPtr(),
-                        browser()->GetWeakPtr(), url::Origin());
-                  }),
-                  WaitForShow(kContextualTasksSidePanelWebViewElementId));
-  ASSERT_EQ(tab_list->GetActiveTab()->GetGroup(), group_id);
-}
-
-IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceInteractiveUiTest,
-                       OnThreadLinkClicked_CanNavigateBack) {
-  EXPECT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  ContextualTasksService* contextual_tasks_service =
-      ContextualTasksServiceFactory::GetForProfile(browser()->GetProfile());
-
-  // Add a contextual-tasks tab and add it to a group.
-  ContextualTask task1 = contextual_tasks_service->CreateTask();
-
-  TabListInterface* tab_list = TabListInterface::From(browser());
-  tabs::TabInterface* task_tab = tab_list->GetActiveTab();
-
-  ContextualTasksUiService* service =
-      ContextualTasksUiServiceFactory::GetForBrowserContext(
-          browser()->GetProfile());
-  ASSERT_TRUE(service);
-
-  // Fake a link click interception.
-  service->OnThreadLinkClicked(GURL(chrome::kChromeUIHistoryURL),
-                               task1.GetTaskId(), task_tab->GetWeakPtr(),
-                               browser()->GetWeakPtr(), url::Origin());
-
-  // Wait for the navigation to finish.
-  {
-    content::TestNavigationObserver observer(
-        browser()->GetActiveTabInterface()->GetContents());
-    observer.WaitForNavigationFinished();
-  }
-
-  // Verify the side panel is open.
-  ContextualTasksPanelController* coordinator =
-      ContextualTasksPanelController::From(browser());
-  EXPECT_TRUE(coordinator->IsPanelOpenForContextualTask());
-
-  base::HistogramTester histogram_tester;
-  base::UserActionTester user_action_tester;
-
-  // Verify the new tab can navigation back.
-  EXPECT_TRUE(browser()
-                  ->GetActiveTabInterface()
-                  ->GetContents()
-                  ->GetController()
-                  .CanGoBack());
-
-  // Trigger the back button.
-  browser()->GetActiveTabInterface()->GetContents()->GetController().GoBack();
-
-  // Wait for the navigation to finish.
-  {
-    content::TestNavigationObserver observer(
-        browser()->GetActiveTabInterface()->GetContents());
-    observer.WaitForNavigationFinished();
-  }
-
-  // Verify the side panel is closed.
-  EXPECT_FALSE(coordinator->IsPanelOpenForContextualTask());
-
-  // Verify metrics recorded.
-  histogram_tester.ExpectUniqueSample(
-      "ContextualTasks.BackButton.UserAction.NavigatedFromSidePanelToFullTab",
-      true, 1);
-  EXPECT_EQ(
-      user_action_tester.GetActionCount("ContextualTasks.BackButton.UserAction."
-                                        "NavigatedFromSidePanelToFullTab"),
-      1);
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceInteractiveUiTest,
@@ -926,52 +820,6 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceInteractiveUiTest,
   EXPECT_FALSE(empty_task->GetThread());
   EXPECT_EQ(empty_task->GetTabIds().size(), 1u);
   EXPECT_EQ(empty_task->GetTabIds()[0], tab1_id);
-}
-
-IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceInteractiveUiTest,
-                       OnTaskChanged_ShownInTab_DoesNotSwitchTabAffiliation) {
-  // Add two new tabs.
-  chrome::AddTabAt(browser(), GURL(chrome::kChromeUISettingsURL), -1, true);
-  chrome::AddTabAt(browser(), GURL(chrome::kChromeUIHistoryURL), -1, true);
-
-  ContextualTasksService* contextual_tasks_service =
-      ContextualTasksServiceFactory::GetForProfile(browser()->GetProfile());
-  ContextualTasksUiService* service =
-      ContextualTasksUiServiceFactory::GetForBrowserContext(
-          browser()->GetProfile());
-  ASSERT_TRUE(service);
-
-  // Create two tasks.
-  ContextualTask task1 = contextual_tasks_service->CreateTask();
-  ContextualTask task2 = contextual_tasks_service->CreateTask();
-
-  // Associate the two new tabs with the first task.
-  content::WebContents* tab1_contents =
-      TabListInterface::From(browser())->GetTab(1)->GetContents();
-  content::WebContents* tab2_contents =
-      TabListInterface::From(browser())->GetTab(2)->GetContents();
-  SessionID tab1_id = sessions::SessionTabHelper::IdForTab(tab1_contents);
-  SessionID tab2_id = sessions::SessionTabHelper::IdForTab(tab2_contents);
-  contextual_tasks_service->AssociateTabWithTask(task1.GetTaskId(), tab1_id);
-  contextual_tasks_service->AssociateTabWithTask(task1.GetTaskId(), tab2_id);
-
-  // Activate the first tab.
-  TabListInterface* tab_list = TabListInterface::From(browser());
-  tab_list->ActivateTab(tab_list->GetTab(1)->GetHandle());
-  EXPECT_EQ(1, TabListInterface::From(browser())->GetActiveIndex());
-
-  // Call OnTaskChanged with is_shown_in_tab = true and verify that tabs
-  // remain associated with the first task.
-  auto dummy_web_contents = content::WebContents::Create(
-      content::WebContents::CreateParams(browser()->GetProfile()));
-  service->OnTaskChanged(browser(), dummy_web_contents.get(), task1.GetTaskId(),
-                         task2.GetTaskId(), /*is_shown_in_tab=*/true);
-  EXPECT_EQ(
-      task1.GetTaskId(),
-      contextual_tasks_service->GetContextualTaskForTab(tab1_id)->GetTaskId());
-  EXPECT_EQ(
-      task1.GetTaskId(),
-      contextual_tasks_service->GetContextualTaskForTab(tab2_id)->GetTaskId());
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceInteractiveUiTest,

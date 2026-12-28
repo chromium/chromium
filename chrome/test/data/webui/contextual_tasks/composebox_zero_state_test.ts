@@ -263,79 +263,8 @@ suite('ContextualTasksComposeboxZeroStateTest SuggestionsAndAnimations', () => {
         );
       });
 
-  test(
-      'suggestions show correctly in full tab zero state based on loading',
-      async () => {
-        testHandler.setIsShownInTab(true);
-
-        callbackRouterRemote.onZeroStateChange(true);
-        callbackRouterRemote.onSidePanelStateChanged();
-
-        await callbackRouterRemote.$.flushForTesting();
-        await microtasksFinished();
-
-        contextualTasksApp.setEnableNativeZeroStateSuggestionsForTesting(false);
-
-        await contextualTasksApp.$.composebox.updateComplete;
-        await microtasksFinished();
-
-        checkIfCanFindSuggestionsContainer(
-            contextualTasksApp, /*canFind=*/ false);
-
-        contextualTasksApp.setEnableNativeZeroStateSuggestionsForTesting(true);
-
-        await contextualTasksApp.$.composebox.updateComplete;
-        await microtasksFinished();
-
-        checkIfCanFindSuggestionsContainer(
-            contextualTasksApp, /*canFind=*/ true);
-        assertStyle(
-            contextualTasksApp.$.flexCenterContainer, 'top', '88px',
-            'top should be 88px');
-
-        contextualTasksApp.$.composebox.setIsLoadingForTesting(true);
-        await contextualTasksApp.$.composebox.updateComplete;
-        await microtasksFinished();
-        checkIfCanFindSuggestionsContainer(
-            contextualTasksApp, /*canFind=*/ true);
-        const firstMatch =
-            contextualTasksApp.$.composebox.shadowRoot
-                .querySelector<HTMLElement>(
-                    '#contextualTasksSuggestionsContainer')!.shadowRoot!
-                .querySelector<ComposeboxMatchElement>('#match0');
-        assertTrue(!!firstMatch, 'First suggestion match should exist');
-        assertTrue(!!firstMatch.$.textContainer);
-
-        assertStyle(
-            firstMatch.$.textContainer, 'animation-duration', '2s',
-            'When in loading full tab zero-state,\
-                suggestions should be in loading state');
-        contextualTasksApp.$.composebox.setIsLoadingForTesting(false);
-        await contextualTasksApp.$.composebox.updateComplete;
-        await firstMatch.updateComplete;
-        await microtasksFinished();
-
-        assertStyle(
-            firstMatch.$.textContainer, 'animation', 'none',
-            'When not in loading full tab but in zero-state,\
-                suggestions should be normal');
-
-        callbackRouterRemote.onZeroStateChange(false);
-
-        await callbackRouterRemote.$.flushForTesting();
-        await contextualTasksApp.$.composebox.updateComplete;
-        await microtasksFinished();
-
-        assertTrue(
-            contextualTasksApp.$.composebox.shadowRoot
-                .querySelector<HTMLElement>(
-                    '#contextualTasksSuggestionsContainer')!.hidden,
-            'Dropdown should be hidden when NOT in zero state',
-        );
-      });
-
   test('no suggestions in zero state when inNlm is true', async () => {
-    testHandler.setIsShownInTab(true);
+    testHandler.setIsShownInTab(false);
 
     callbackRouterRemote.onZeroStateChange(true);
     callbackRouterRemote.onSidePanelStateChanged();
@@ -403,14 +332,15 @@ suite('ContextualTasksComposeboxZeroStateTest SuggestionsAndAnimations', () => {
           return Promise.resolve();
         };
 
-        // Trigger the zero-state transition. This directly manipulates the
-        // reactive properties and safely forces Lit to schedule an updated()
-        // lifecycle tick.
-        callbackRouterRemote.onZeroStateChange(true);
-        await callbackRouterRemote.$.flushForTesting();
-        window.dispatchEvent(new MessageEvent('message', {
-          data: 'domContentLoaded',
-        }));
+        // Trigger the zero-state transition via top-level navigation.
+        testHandler.setIsAiPage(true);
+        testHandler.setIsZeroState(true);
+        const mockEvent = {
+          url: 'https://google.com/?gsc=2',
+          isTopLevel: true,
+        } as unknown as chrome.webviewTag.LoadStartEvent;
+        await contextualTasksApp.onThreadFrameTopLevelNavigationForTesting(
+            mockEvent);
         await contextualTasksApp.updateComplete;
         await microtasksFinished();
 
@@ -483,19 +413,18 @@ suite('ContextualTasksComposeboxZeroStateTest SuggestionsAndAnimations', () => {
         await navPromise;
         await microtasksFinished();
 
-        // Since isDomContentLoaded_ was reset to false,
-        // playZeroStateAnimations_ should NOT have been called yet.
-        assertEquals(0, playCount);
+        // In the side panel, zero-state animations trigger immediately when the
+        // navigation resolves.
+        assertEquals(1, playCount);
 
-        // 3. Now send the domContentLoaded event when the frame finishes
-        // loading.
+        // 3. Send domContentLoaded when the frame finishes loading and verify
+        // the animation is not replayed.
         window.dispatchEvent(new MessageEvent('message', {
           data: 'domContentLoaded',
         }));
         await contextualTasksApp.updateComplete;
         await microtasksFinished();
 
-        // The animation should have been triggered exactly once.
         assertEquals(1, playCount);
       });
 });
@@ -526,7 +455,7 @@ suite('ContextualTasksComposeboxZeroStateTest DropdownTooltipAndFocus', () => {
     disableAnimationsRecursively(contextualTasksApp);
     composebox = contextualTasksApp.$.composebox.$.composebox;
 
-    testHandler.setIsShownInTab(true);
+    testHandler.setIsShownInTab(false);
 
     callbackRouterRemote.onZeroStateChange(true);
     callbackRouterRemote.onSidePanelStateChanged();
@@ -741,62 +670,6 @@ suite('ContextualTasksComposeboxZeroStateTest AimLayoutAndUploads', () => {
             'When returning to side panel non-zero-state,\
                   composebox position');
       });
-
-  test('full tab handles AIM queries to show 0 state correctly', async () => {
-    testHandler.setIsShownInTab(true);
-
-    callbackRouterRemote.onZeroStateChange(false);
-    callbackRouterRemote.onSidePanelStateChanged();
-    await callbackRouterRemote.$.flushForTesting();
-    await contextualTasksApp.updateComplete;
-    await contextualTasksApp.$.composebox.updateComplete;
-    await microtasksFinished();
-
-    assertStyle(
-        contextualTasksApp.$.composebox.$.composebox, 'min-width', '0px',
-        'When in full tab mode non-zero-state, composebox min-width');
-    assertStyle(
-        contextualTasksApp.$.composeboxHeader, 'font-size', '32px',
-        'When in full tab mode non-zero-state, composebox header font-size');
-
-    callbackRouterRemote.onZeroStateChange(true);
-    await callbackRouterRemote.$.flushForTesting();
-
-    await contextualTasksApp.updateComplete;
-    await contextualTasksApp.$.composebox.updateComplete;
-    await microtasksFinished();
-
-    assertStyle(
-        contextualTasksApp.$.composebox.$.composeboxContainer, 'position',
-        'relative',
-        'When in full tab mode zero-state, composebox wrapper position');
-    assertStyle(
-        contextualTasksApp.$.composebox.$.composeboxContainer, 'margin-bottom',
-        '0px', 'When in full tab mode zero-state, composebox wrapper margin');
-    assertStyle(
-        contextualTasksApp.$.composebox, 'position', 'relative',
-        'When in full tab mode zero-state, composebox wrapper position');
-
-    callbackRouterRemote.onZeroStateChange(false);
-    await callbackRouterRemote.$.flushForTesting();
-
-    await contextualTasksApp.updateComplete;
-    await contextualTasksApp.$.composebox.updateComplete;
-    await microtasksFinished();
-
-    assertStyle(
-        contextualTasksApp.$.composebox.$.composeboxContainer, 'position',
-        'relative', 'When returning to full tab mode non-zero-state,\
-              composebox wrapper position');
-    assertStyle(
-        contextualTasksApp.$.composebox.$.composeboxContainer, 'margin-bottom',
-        '30px', 'When returning to full tab non-zero-state,\
-              composebox wrapper margin');
-    assertStyle(
-        contextualTasksApp.$.composebox, 'position', 'relative',
-        'When returning to full tab mode non-zero-state,\
-              composebox position');
-  });
 
   test(
       'Upload status is tracked properly when adding file via browser',
@@ -1065,50 +938,6 @@ suite('ContextualTasksComposeboxZeroStateTest PlaceholderHints', () => {
 suite('ContextualTasksComposeboxZeroStateTest KeyboardAndLoading', () => {
   installComposeboxZeroStateTestHooks();
 
-  test('Arrow in zero state is ignored in full tab', async () => {
-    callbackRouterRemote.onZeroStateChange(true);
-    testHandler.setIsShownInTab(true);
-
-    callbackRouterRemote.onSidePanelStateChanged();
-    await callbackRouterRemote.$.flushForTesting();
-    await microtasksFinished();
-
-    const event = new KeyboardEvent('keydown', {
-      key: 'ArrowDown',
-      cancelable: true,
-      bubbles: true,
-      composed: true,
-    });
-
-    composebox.dispatchEvent(event);
-    await microtasksFinished();
-
-    // DropdownNeeded by default is supposed to be false, so arrow
-    // keys should be ignored.
-    assertEquals(
-        composebox.input, '',
-        'Input should not change since arrow down does not select suggestion');
-    assertEquals(
-        composebox.selectedMatchIndex, -1,
-        'No suggestion should be selected on arrow down in zero state full tab');
-    const event2 = new KeyboardEvent('keydown', {
-      key: 'ArrowUp',
-      cancelable: true,
-      bubbles: true,
-      composed: true,
-    });
-
-    composebox.dispatchEvent(event2);
-    await microtasksFinished();
-
-    assertEquals(
-        composebox.input, '',
-        'Input should not change since arrow up does not select suggestion');
-    assertEquals(
-        composebox.selectedMatchIndex, -1,
-        'No suggestion should be selected on arrow up in zero state full tab');
-  });
-
   test('Arrow in zero state is ignored in side panel', async () => {
     callbackRouterRemote.onZeroStateChange(true);
     testHandler.setIsShownInTab(false);  // side panel
@@ -1159,10 +988,15 @@ suite('ContextualTasksComposeboxZeroStateTest KeyboardAndLoading', () => {
           'Learn more about <a href="https://google.com/">activity</a>',
     });
 
+    testHandler.setIsShownInTab(false);
     callbackRouterRemote.onZeroStateChange(true);
     callbackRouterRemote.onSidePanelStateChanged();
 
     await callbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    contextualTasksApp.setEnableNativeZeroStateSuggestionsForTesting(true);
+    await contextualTasksApp.$.composebox.updateComplete;
     await microtasksFinished();
 
     const contextualComposebox = contextualTasksApp.$.composebox;
@@ -1184,40 +1018,6 @@ suite('ContextualTasksComposeboxZeroStateTest KeyboardAndLoading', () => {
     const url = await mockComposeboxPageHandler.whenCalled('navigateUrl');
     assertEquals('https://google.com/', url);
   });
-
-  test(
-      'composebox and header are hidden until frame finishes loading',
-      async () => {
-        document.body.innerHTML = window.trustedTypes!.emptyHTML;
-        const appElement = document.createElement('contextual-tasks-app');
-        document.body.appendChild(appElement);
-        await appElement.updateComplete;
-        await microtasksFinished();
-
-        // Verify initial state has is-dom-content-loaded_ and elements are
-        // hidden
-        assertFalse(appElement.hasAttribute('is-dom-content-loaded_'));
-        const composebox = appElement.$.composebox;
-        const headerWrapper = appElement.$.composeboxHeaderWrapper;
-
-        assertEquals('hidden', window.getComputedStyle(composebox).visibility);
-        assertEquals('none', window.getComputedStyle(composebox).pointerEvents);
-        assertEquals(
-            'hidden', window.getComputedStyle(headerWrapper).visibility);
-        assertEquals(
-            'none', window.getComputedStyle(headerWrapper).pointerEvents);
-
-        // Simulate content loading finished
-        window.dispatchEvent(new MessageEvent('message', {
-          data: 'domContentLoaded',
-        }));
-        await appElement.updateComplete;
-        await microtasksFinished();
-
-        // Verify the attribute is added and elements are no longer hidden
-        assertTrue(appElement.hasAttribute('is-dom-content-loaded_'));
-        assertEquals('visible', window.getComputedStyle(composebox).visibility);
-      });
 });
 
 suite('ContextualTasksComposeboxZeroStateTest', () => {

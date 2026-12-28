@@ -132,10 +132,7 @@ suite('ContextualTasksAppComposeboxBasicModeTest', function() {
           fixtureUrlWithHistory.searchParams.set('atvm', '1');
 
           const {appElement} = await createContextualTasksAppElement(
-              /*url=*/ fixtureUrlWithHistory.toString(),
-              /*setupHandler=*/ (h) => {
-                h.setIsShownInTab(true);
-              });
+              /*url=*/ fixtureUrlWithHistory.toString());
 
           const composebox = appElement.shadowRoot.querySelector(
               'contextual-tasks-composebox');
@@ -161,10 +158,7 @@ suite('ContextualTasksAppComposeboxBasicModeTest', function() {
           const fixtureUrlWithHistory = new URL(fixtureUrl);
           fixtureUrlWithHistory.searchParams.set('atvm', '1');
           const {appElement} = await createContextualTasksAppElement(
-              /*url=*/ fixtureUrlWithHistory.toString(),
-              /*setupHandler=*/ (h) => {
-                h.setIsShownInTab(true);
-              });
+              /*url=*/ fixtureUrlWithHistory.toString());
 
           const composebox = appElement.shadowRoot.querySelector(
               'contextual-tasks-composebox');
@@ -473,10 +467,7 @@ suite('ContextualTasksAppComposeboxBasicModeTest', function() {
 
           const {appElement, handler, toolbarProxy} =
               await createContextualTasksAppElement(
-                  /*url=*/ fixtureUrlWithHistory.toString(),
-                  /*setupHandler=*/ (h) => {
-                    h.setIsShownInTab(true);
-                  });
+                  /*url=*/ fixtureUrlWithHistory.toString());
 
           await removeThreadFrameToPreventRaceConditions();
 

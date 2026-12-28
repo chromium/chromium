@@ -1221,16 +1221,6 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
         async () => {
           await assertDefaultAutoTabSemantics('OmniboxPageAction', true);
         });
-
-    test(
-        'page action with ask-G outside the side panel keeps the ' +
-            'default semantics',
-        async () => {
-          loadTimeData.overrideValues({
-            webUIOmniboxAskGAboutThisPageEnabled: true,
-          });
-          await assertDefaultAutoTabSemantics('OmniboxPageAction', false);
-        });
   });
 
   suite('SourcesAndUploadTiming', () => {

@@ -36,7 +36,7 @@ import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {$$, eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {createCtComposeboxApp, disableAnimationsRecursively, fixtureUrl, getInputValue, getSubmitButton, getSubmitContainer, setupTestHandler, simulateUserInput, suppressInitialGuestNavigation} from './contextual_tasks_test_utils.js';
+import {createCtComposeboxApp, disableAnimationsRecursively, fixtureUrl, getInputValue, getSubmitButton, setupTestHandler, simulateUserInput, suppressInitialGuestNavigation} from './contextual_tasks_test_utils.js';
 import type {CtComposeboxAppParts} from './contextual_tasks_test_utils.js';
 import type {TestContextualTasksPageHandler} from './test_contextual_tasks_browser_proxy.js';
 import {TestToolbarBrowserProxy} from './test_contextual_tasks_browser_proxy.js';
@@ -552,132 +552,10 @@ suite('ContextualTasksComposeboxTest LayoutTooltipsAndNavigation', () => {
 
         assertEquals('visible', window.getComputedStyle(composebox).visibility);
       });
-
-  test(
-      'composebox is hidden during subsequent navigation to zero-state until DOM loads',
-      async () => {
-        contextualTasksApp.removeThreadFrameListenersForTesting();
-        // Setup: Start in a loaded results state (not initial load, not zero
-        // state).
-        contextualTasksApp.setIsInitialFrameLoadForTesting(false);
-        contextualTasksApp.setIsZeroStateForTesting(false);
-        window.dispatchEvent(new MessageEvent('message', {
-          data: 'domContentLoaded',
-        }));
-        await contextualTasksApp.updateComplete;
-
-        const composebox = contextualTasksApp.$.composebox;
-        assertEquals('visible', window.getComputedStyle(composebox).visibility);
-
-        const innerComposebox = contextualTasksApp.$.composebox.$.composebox;
-        const inputElement =
-            innerComposebox.getInputElement()
-                .shadowRoot.querySelector<HTMLElement>('#input')!;
-        const submitContainer = getSubmitContainer(innerComposebox);
-        assertTrue(!!submitContainer);
-        simulateUserInput(inputElement, 'test query');
-        await innerComposebox.updateComplete;
-        assertTrue(innerComposebox.hasAttribute('submit-enabled'));
-        assertEquals(
-            'visible', window.getComputedStyle(submitContainer).visibility);
-
-        const mockEvent = {
-          url: 'https://google.com/?gsc=2',
-          isTopLevel: true,
-        } as unknown as chrome.webviewTag.LoadStartEvent;
-
-        testHandler.setIsAiPage(true);
-        testHandler.setIsZeroState(true);
-
-        let resolver: () => void;
-        const navFinished = new Promise<void>(resolve => {
-          resolver = resolve;
-        });
-        contextualTasksApp.setOnLoadStartFinishedCallbackForTesting(() => {
-          resolver();
-        });
-
-        // Trigger navigation flow.
-        contextualTasksApp.onThreadFrameLoadStartForTesting(mockEvent);
-        contextualTasksApp.onThreadFrameLoadCommitForTesting(mockEvent);
-
-        // Wait for navigation to finish.
-        await navFinished;
-        await contextualTasksApp.updateComplete;
-
-        // Hidden after check resolves to zero-state.
-        assertEquals('hidden', window.getComputedStyle(composebox).visibility);
-
-        // Even when submit-enabled is set (e.g., from an attached tab chip),
-        // the submit container must inherit visibility: hidden rather than
-        // remaining visible on its own.
-        simulateUserInput(inputElement, 'test query');
-        await innerComposebox.updateComplete;
-        assertTrue(innerComposebox.hasAttribute('submit-enabled'));
-        assertEquals(
-            'hidden', window.getComputedStyle(submitContainer).visibility);
-
-        // Simulate DOM load (which also clears typed input for the new thread).
-        window.dispatchEvent(new MessageEvent('message', {
-          data: 'domContentLoaded',
-        }));
-        await contextualTasksApp.updateComplete;
-        await microtasksFinished();
-
-        assertEquals('visible', window.getComputedStyle(composebox).visibility);
-        simulateUserInput(inputElement, 'test query');
-        await innerComposebox.updateComplete;
-        assertTrue(innerComposebox.hasAttribute('submit-enabled'));
-        assertEquals(
-            'visible', window.getComputedStyle(submitContainer).visibility);
-      });
 });
 
 suite('ContextualTasksComposeboxTest AutocompleteFocusAndOffline', () => {
   installComposeboxTestHooks();
-
-  test('queries autocomplete on load when isZeroState is true', async () => {
-    // Clear the body and reset the mock to test a fresh instance.
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    mockSearchboxPageHandler.reset();
-    mockSearchboxPageHandler.setResultFor(
-        'getPageClassification',
-        Promise.resolve({metricSource: 'CO_BROWSING_COMPOSEBOX'}));
-    mockSearchboxPageHandler.setResultFor('getInputState', Promise.resolve({
-      state: {
-        allowedModels: [],
-        allowedTools: [],
-        allowedInputTypes: [],
-        activeModel: 0,
-        activeTool: 0,
-        disabledModels: [],
-        disabledTools: [],
-        disabledInputTypes: [],
-      },
-    }));
-
-    loadTimeData.overrideValues({composeboxShowZps: false});
-
-    const app = document.createElement('contextual-tasks-app');
-    suppressInitialGuestNavigation(app);
-    testHandler.setIsZeroState(false);
-
-    document.body.appendChild(app);
-    await app.updateComplete;
-    await microtasksFinished();
-
-    // Reset so that way any calls that happen before
-    // adding to document do not count (since before that,
-    // we are just setting up the test).
-    mockSearchboxPageHandler.reset();
-
-    // Mock `isZeroState_` updating value from parent.
-    callbackRouterRemote.onZeroStateChange(true);
-    await callbackRouterRemote.$.flushForTesting();
-    await microtasksFinished();
-
-    assertEquals(1, mockSearchboxPageHandler.getCallCount('queryAutocomplete'));
-  });
 
   test(
       'does not query autocomplete on load when isZeroState is false',
@@ -930,7 +808,6 @@ suite('ContextualTasksComposeboxTest AutocompleteFocusAndOffline', () => {
     assertFalse(
         contextualTasksApp.isLoadErrorForTesting, 'Should be online initially');
     assertTrue(isVisible(composebox), 'Composebox should be visible initially');
-    assertEquals(1, mockSearchboxPageHandler.getCallCount('queryAutocomplete'));
 
     // 2. Go offline.
     Object.defineProperty(window.navigator, 'onLine', {

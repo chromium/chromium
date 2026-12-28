@@ -37,6 +37,7 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/location_bar/location_bar_override_data.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/views/bubble_anchor_util_views.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/permissions/chip/chip_controller.h"
@@ -69,11 +70,13 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/input_state_model.h"
+#include "components/contextual_tasks/public/contextual_task.h"
 #include "components/contextual_tasks/public/contextual_task_context.h"
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
@@ -99,6 +102,7 @@
 #include "net/base/url_util.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/lens_server_proto/aim_communication.pb.h"
+#include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_switches.h"
@@ -127,7 +131,6 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
-#include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "ui/aura/window.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
@@ -303,11 +306,12 @@ class ContextualTasksUIBrowserTest : public InProcessBrowserTest {
     identity_test_env_->MakePrimaryAccountAvailable(
         kTestEmail, signin::ConsentLevel::kSignin);
 
-    // Setup TestWebUI.
-    content::WebContents* web_contents =
-        TabListInterface::From(browser())->GetActiveTab()->GetContents();
+    // Setup TestWebUI hosted in a non-tab WebContents (side panel).
+    side_panel_contents_ = content::WebContents::Create(
+        content::WebContents::CreateParams(browser()->GetProfile()));
+    webui::SetBrowserWindowInterface(side_panel_contents_.get(), browser());
     test_web_ui_ = std::make_unique<content::TestWebUI>();
-    test_web_ui_->set_web_contents(web_contents);
+    test_web_ui_->set_web_contents(side_panel_contents_.get());
 
     // Create the ContextualTasksUI which will be used for testing.
     controller_ = std::make_unique<ContextualTasksUI>(test_web_ui_.get());
@@ -316,6 +320,10 @@ class ContextualTasksUIBrowserTest : public InProcessBrowserTest {
   void TearDownOnMainThread() override {
     controller_.reset();
     test_web_ui_.reset();
+    if (side_panel_contents_) {
+      webui::SetBrowserWindowInterface(side_panel_contents_.get(), nullptr);
+      side_panel_contents_.reset();
+    }
     identity_test_env_ = nullptr;
     identity_test_environment_adaptor_.reset();
     InProcessBrowserTest::TearDownOnMainThread();
@@ -355,45 +363,45 @@ class ContextualTasksUIBrowserTest : public InProcessBrowserTest {
         AimEligibilityServiceFactory::GetForProfile(browser()->GetProfile()));
   }
 
+  contextual_tasks::MockContextualTasksService*
+  GetMockContextualTasksService() {
+    return static_cast<contextual_tasks::MockContextualTasksService*>(
+        contextual_tasks::ContextualTasksServiceFactory::GetForProfile(
+            browser()->GetProfile()));
+  }
+
+  void OpenSidePanelForCurrentTask(const base::Uuid& task_id) {
+    contextual_tasks::ContextualTask task(task_id);
+    auto* mock_service = GetMockContextualTasksService();
+    ON_CALL(*mock_service, CreateTask()).WillByDefault(testing::Return(task));
+    ON_CALL(*mock_service, GetContextualTaskForTab(_))
+        .WillByDefault(testing::Return(task));
+#if !BUILDFLAG(IS_ANDROID)
+    if (auto* side_panel_ui = SidePanelUI::From(browser())) {
+      side_panel_ui->DisableAnimationsForTesting();
+    }
+#endif
+    auto* panel_controller =
+        contextual_tasks::ContextualTasksPanelController::From(browser());
+    ASSERT_TRUE(panel_controller);
+    panel_controller->Show(
+        /*transition_from_tab=*/false,
+        omnibox::DESKTOP_CHROME_LENS_CONTEXTUAL_SEARCHBOX_ENTRY_POINT);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return panel_controller->IsPanelOpenForContextualTask(); }));
+    controller_->SetTaskId(task_id);
+  }
+
  protected:
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_environment_adaptor_;
   raw_ptr<signin::IdentityTestEnvironment> identity_test_env_;
+  std::unique_ptr<content::WebContents> side_panel_contents_;
   std::unique_ptr<content::TestWebUI> test_web_ui_;
   std::unique_ptr<ContextualTasksUI> controller_;
   base::CallbackListSubscription create_services_subscription_;
   base::test::ScopedFeatureList feature_list_;
 };
-
-IN_PROC_BROWSER_TEST_F(ContextualTasksUIBrowserTest,
-                       OnSidePanelStateChanged_InTab) {
-  testing::NiceMock<MockContextualTasksPage> mock_page;
-
-  mojo::PendingReceiver<contextual_tasks::mojom::PageHandler> handler_receiver;
-  controller_->CreatePageHandler(mock_page.BindAndGetRemote(),
-                                 std::move(handler_receiver));
-
-  base::RunLoop run_loop;
-  // Expect OnSidePanelStateChanged to be called on the page.
-  EXPECT_CALL(mock_page, OnSidePanelStateChanged()).Times(1);
-
-  // Expect PostAimMessage to be called with the correct display mode.
-  EXPECT_CALL(mock_page, PostAimMessage(_))
-      .WillOnce([&run_loop](const std::vector<uint8_t>& message) {
-        lens::ClientToAimMessage client_message;
-        ASSERT_TRUE(
-            client_message.ParseFromArray(message.data(), message.size()));
-        ASSERT_TRUE(client_message.has_set_cobrowsing_display_mode());
-        EXPECT_EQ(client_message.set_cobrowsing_display_mode()
-                      .params()
-                      .display_mode(),
-                  lens::CobrowsingDisplayModeParams::COBROWSING_TAB);
-        run_loop.Quit();
-      });
-
-  controller_->OnSidePanelStateChanged();
-  run_loop.Run();
-}
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksUIBrowserTest,
                        OnSidePanelStateChanged_InSidePanel) {
@@ -612,10 +620,11 @@ IN_PROC_BROWSER_TEST_F(
   // Verify first inner contents is still observed.
   EXPECT_EQ(controller_->GetInnerFrameUrl(), url1);
 
-  // Navigate the main frame (simulating reload).
-  // We use the WebUI's WebContents which is the active tab's WebContents.
+  // Navigate the main frame of the side panel WebContents (simulating reload).
   GURL main_url = embedded_test_server()->GetURL("/title1.html?main");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_url));
+  side_panel_contents_->GetController().LoadURL(
+      main_url, content::Referrer(), ui::PAGE_TRANSITION_TYPED, std::string());
+  ASSERT_TRUE(content::WaitForLoadStop(side_panel_contents_.get()));
 
   // The navigation observer should have reset the embedded page.
   // Verify embedded page is reset (GetInnerFrameUrl returns empty).
@@ -639,6 +648,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUIBrowserTest,
                        CanUpdateSuggestedTabContext_ValidSchemes) {
   tabs::TabInterface* tab = TabListInterface::From(browser())->GetActiveTab();
   ASSERT_TRUE(tab);
+
+  OpenSidePanelForCurrentTask(base::Uuid::GenerateRandomV4());
 
   // The mock treats every URL as an AI Mode URL by default, and AI Mode URLs
   // are never suggested.
@@ -689,6 +700,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUIBrowserTest,
                        CanUpdateSuggestedTabContext_SiteExclusion) {
   tabs::TabInterface* tab = TabListInterface::From(browser())->GetActiveTab();
   ASSERT_TRUE(tab);
+
+  OpenSidePanelForCurrentTask(base::Uuid::GenerateRandomV4());
 
   // The mock treats every URL as an AI Mode URL by default, and AI Mode URLs
   // are never suggested.
@@ -768,7 +781,7 @@ class ContextualTasksNoMockBrowserTest : public InProcessBrowserTest {
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksNoMockBrowserTest, CanZoom) {
   EXPECT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
+      browser(), GURL("chrome://contextual-tasks/internals")));
   content::WebContents* web_contents =
       TabListInterface::From(browser())->GetActiveTab()->GetContents();
   auto* zoom_controller = zoom::ZoomController::FromWebContents(web_contents);
@@ -803,47 +816,6 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksNoMockBrowserTest,
       zoom::ZoomController::FromWebContents(side_panel_contents.get());
   ASSERT_EQ(zoom::ZoomController::ZoomMode::ZOOM_MODE_DISABLED,
             zoom_controller->zoom_mode());
-}
-
-IN_PROC_BROWSER_TEST_F(ContextualTasksNoMockBrowserTest,
-                       BidirectionalZoomSync) {
-  EXPECT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-  content::WebContents* web_contents =
-      TabListInterface::From(browser())->GetActiveTab()->GetContents();
-
-  auto* controller = static_cast<contextual_tasks::ContextualTasksUIInterface*>(
-      static_cast<ContextualTasksUI*>(
-          web_contents->GetWebUI()->GetController()));
-  ASSERT_TRUE(controller);
-
-  auto* zoom_controller = zoom::ZoomController::FromWebContents(web_contents);
-
-  // Set tracked host.
-  controller->PushTaskDetailsToPage(std::nullopt, GURL("https://google.com"),
-                                    /*replace_navigation_entry=*/false);
-
-  content::HostZoomMap* zoom_map =
-      content::HostZoomMap::GetDefaultForBrowserContext(
-          browser()->GetProfile());
-
-  // 1. Test Host -> WebUI sync.
-  double target_zoom = 2.0;
-  zoom_map->SetZoomLevelForHost("google.com", target_zoom);
-
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return std::abs(zoom_controller->GetZoomLevel() - target_zoom) < 0.01;
-  }));
-
-  // 2. Test WebUI -> Host sync.
-  double new_zoom = 3.0;
-  zoom_controller->SetZoomLevel(new_zoom);
-
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return std::abs(
-               zoom_map->GetZoomLevelForHostAndScheme("https", "google.com") -
-               new_zoom) < 0.01;
-  }));
 }
 
 namespace {
@@ -1724,10 +1696,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUIBrowserTest,
       /*is_signed_in=*/true,
       /*browser_identity_matches_aim_identity=*/true);
 
-  content::WebContents* web_contents =
-      TabListInterface::From(browser())->GetActiveTab()->GetContents();
   auto* helper = ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
-      web_contents);
+      side_panel_contents_.get());
 
   mojo::PendingRemote<contextual_tasks::mojom::Page> base_page;
   auto base_page_receiver = base_page.InitWithNewPipeAndPassReceiver();
@@ -1833,36 +1803,11 @@ IN_PROC_BROWSER_TEST_F(
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksUIBrowserTest,
                        UpdateZoom_UpdatesInnerWebContentsZoomMode) {
-  // Test in tab mode. IsShownInTab() returns true.
-  std::unique_ptr<content::WebContents> inner_contents =
-      content::WebContents::Create(
-          content::WebContents::CreateParams(browser()->GetProfile()));
-
-  TriggerOnInnerWebContentsCreated(inner_contents.get());
-  TriggerUpdateZoom();
-
-  auto* inner_zoom_controller =
-      zoom::ZoomController::FromWebContents(inner_contents.get());
-  ASSERT_TRUE(inner_zoom_controller);
-  EXPECT_EQ(zoom::ZoomController::ZoomMode::ZOOM_MODE_DEFAULT,
-            inner_zoom_controller->zoom_mode());
-
-  // Test in side panel mode, since this WebUI is not added to the tab strip,
-  // IsShownInTab() returns false.
-  std::unique_ptr<content::WebContents> side_panel_contents =
-      content::WebContents::Create(
-          content::WebContents::CreateParams(browser()->GetProfile()));
-  auto side_panel_web_ui = std::make_unique<content::TestWebUI>();
-  side_panel_web_ui->set_web_contents(side_panel_contents.get());
-  auto side_panel_controller =
-      std::make_unique<ContextualTasksUI>(side_panel_web_ui.get());
-
   std::unique_ptr<content::WebContents> side_panel_inner_contents =
       content::WebContents::Create(
           content::WebContents::CreateParams(browser()->GetProfile()));
-  TriggerOnInnerWebContentsCreated(side_panel_controller.get(),
-                                   side_panel_inner_contents.get());
-  TriggerUpdateZoom(side_panel_controller.get());
+  TriggerOnInnerWebContentsCreated(side_panel_inner_contents.get());
+  TriggerUpdateZoom();
 
   auto* side_panel_inner_zoom_controller =
       zoom::ZoomController::FromWebContents(side_panel_inner_contents.get());

@@ -1393,37 +1393,6 @@ TEST_F(ContextualTasksUiServiceTest, HandleNavigation_AiPage_DebugParam) {
   run_loop.Run();
 }
 
-TEST_F(ContextualTasksUiServiceTest, LinkFromWebUiIntercepted) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kAimTriggeredThreadLinks);
-
-  GURL navigated_url(kTestUrl);
-  GURL host_web_content_url(chrome::kChromeUIContextualTasksURL);
-
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(host_web_content_url);
-
-  tabs::MockTabInterface tab;
-  ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(Return(false));
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(*service_for_nav_,
-              OnNonThreadNavigationInTab(OpenURLParamsHasUrl(navigated_url), _))
-      .WillOnce(testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
-  EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _))
-      .Times(0);
-  EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
-      CreateOpenUrlParams(navigated_url, true), web_contents.get(), &tab,
-      /*is_from_embedded_page=*/true, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-  run_loop.Run();
-}
-
 TEST_F(ContextualTasksUiServiceTest, BrowserUiNavigationFromWebUiIgnored) {
   GURL navigated_url(kTestUrl);
   GURL host_web_content_url(chrome::kChromeUIContextualTasksURL);
@@ -1865,111 +1834,13 @@ TEST_F(ContextualTasksUiServiceTest, AiPageNotIntercepted_BrowserSignedOut) {
   run_loop.Run();
 }
 
-// If the search results page is navigated to while viewing the UI in a tab,
-// ensure the correct event is fired.
-TEST_F(ContextualTasksUiServiceTest, SearchResultsNavigation_ViewedInTab) {
-  GURL navigated_url(kSrpUrl);
-  GURL host_web_content_url(chrome::kChromeUIContextualTasksURL);
-
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(Return(false));
-
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(host_web_content_url);
-  tabs::MockTabInterface tab;
-  ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(_, _, _, _, _)).Times(0);
-  EXPECT_CALL(*service_for_nav_,
-              OnNonThreadNavigationInTab(OpenURLParamsHasUrl(navigated_url), _))
-      .WillOnce(testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
-  EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _))
-      .Times(0);
-  EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
-      CreateOpenUrlParams(navigated_url, true), web_contents.get(), &tab,
-      /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
-      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
-  run_loop.Run();
-}
-
-// If the search results patch is navigated to by a link in the embedded page
-// but doesn't have a query (e.g. search home), make sure it isn't treated as
-// a thread link click.
-TEST_F(ContextualTasksUiServiceTest,
-       SearchResultsNavigation_ViewedInTab_NoQuery) {
-  GURL navigated_url(kSrpHomepage);
-  GURL host_web_content_url(chrome::kChromeUIContextualTasksURL);
-
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(Return(false));
-
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(host_web_content_url);
-  tabs::MockTabInterface tab;
-  ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-
-  EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(_, _, _, _, _)).Times(0);
-  EXPECT_CALL(*service_for_nav_,
-              OnNonThreadNavigationInTab(OpenURLParamsHasUrl(navigated_url), _))
-      .Times(1);
-  EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _))
-      .Times(0);
-  EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
-      CreateOpenUrlParams(navigated_url, true), web_contents.get(), &tab,
-      /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
-      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
-
-  base::RunLoop run_loop;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
-}
-
-// Any non-AI page navigation when viewed in a tab should navigate the tab.
-TEST_F(ContextualTasksUiServiceTest, AllowedHostNavigation_ViewedInTab) {
-  GURL navigated_url("https://google.com");
-  GURL host_web_content_url(chrome::kChromeUIContextualTasksURL);
-
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(Return(false));
-
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(host_web_content_url);
-  tabs::MockTabInterface tab;
-  ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-
-  EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(_, _, _, _, _)).Times(0);
-  EXPECT_CALL(*service_for_nav_,
-              OnNonThreadNavigationInTab(OpenURLParamsHasUrl(navigated_url), _))
-      .Times(1);
-  EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _))
-      .Times(0);
-  EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
-      CreateOpenUrlParams(navigated_url, true), web_contents.get(), &tab,
-      /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
-      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
-
-  base::RunLoop run_loop;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
-}
-
 #if !BUILDFLAG(IS_ANDROID)
 TEST_F(ContextualTasksUiServiceTest, Navigation_ToNewTab_Allowed) {
   GURL navigated_url("https://example.com");
   GURL host_web_content_url(chrome::kChromeUIContextualTasksURL);
 
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(Return(false));
   ON_CALL(*aim_eligibility_service_, HasAimUrlParams(_))
       .WillByDefault(Return(false));
 
@@ -1977,12 +1848,9 @@ TEST_F(ContextualTasksUiServiceTest, Navigation_ToNewTab_Allowed) {
       profile_.get(), content::SiteInstance::Create(profile_.get()));
   content::WebContentsTester::For(web_contents.get())
       ->SetLastCommittedURL(host_web_content_url);
-  tabs::MockTabInterface tab;
-  ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
 
   EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(navigated_url, _, _, _, _))
       .Times(0);
-  EXPECT_CALL(*service_for_nav_, OnNonThreadNavigationInTab(_, _)).Times(0);
   EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _))
       .Times(0);
   content::Referrer referrer;
@@ -1993,7 +1861,7 @@ TEST_F(ContextualTasksUiServiceTest, Navigation_ToNewTab_Allowed) {
           web_contents->GetPrimaryMainFrame()
               ->GetCurrentInitiatorNavigationState());
   EXPECT_FALSE(service_for_nav_->HandleNavigationImpl(
-      std::move(params), web_contents.get(), &tab,
+      std::move(params), web_contents.get(), nullptr,
       /*is_from_embedded_page=*/true,
       /*from_can_create_window=*/true,
       /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
@@ -2005,44 +1873,6 @@ TEST_F(ContextualTasksUiServiceTest, Navigation_ToNewTab_Allowed) {
   run_loop.Run();
 }
 #endif
-
-// Any other link that isn't AI or an allowed host should be treated as a thread
-// link when viewed in a tab.
-TEST_F(ContextualTasksUiServiceTest, Navigation_ViewedInTab) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kAimTriggeredThreadLinks);
-
-  GURL navigated_url("https://example.com");
-  GURL host_web_content_url(chrome::kChromeUIContextualTasksURL);
-
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(Return(false));
-  ON_CALL(*aim_eligibility_service_, IsAimHost(_, _))
-      .WillByDefault(Return(false));
-
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(host_web_content_url);
-  tabs::MockTabInterface tab;
-  ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-
-  EXPECT_CALL(*service_for_nav_,
-              OnNonThreadNavigationInTab(OpenURLParamsHasUrl(navigated_url), _))
-      .Times(1);
-  EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _))
-      .Times(0);
-  EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
-      CreateOpenUrlParams(navigated_url, true), web_contents.get(), &tab,
-      /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
-      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
-
-  base::RunLoop run_loop;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
-}
 
 // A link that is clicked from the side panel and doesn't specify opening in a
 // new tab should open in a new tab anyway to avoid navigating the side panel.
@@ -2101,24 +1931,14 @@ TEST_F(ContextualTasksUiServiceTest,
       profile_.get(), content::SiteInstance::Create(profile_.get()));
   content::WebContentsTester::For(web_contents.get())
       ->SetLastCommittedURL(host_web_content_url);
-  tabs::MockTabInterface tab;
-  ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
 
   EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(_, _, _, _, _)).Times(0);
   EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _)).Times(0);
-  EXPECT_CALL(*service_for_nav_, OnNonThreadNavigationInTab(_, _)).Times(0);
   EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _))
       .Times(0);
 
-  // When viewed in a tab with a non-web scheme, HandleNavigationImpl should
-  // return false and avoid dispatching any thread link or OpenUrl helpers.
-  EXPECT_FALSE(service_for_nav_->HandleNavigationImpl(
-      CreateOpenUrlParams(extension_url, true), web_contents.get(), &tab,
-      /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
-      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
-
-  // Same check when viewed in side panel (null tab).
+  // When viewed in the side panel with a non-web scheme, HandleNavigationImpl
+  // returns false and avoids dispatching thread link or OpenUrl helpers.
   EXPECT_FALSE(service_for_nav_->HandleNavigationImpl(
       CreateOpenUrlParams(extension_url, true), web_contents.get(), nullptr,
       /*is_from_embedded_page=*/true,
@@ -2146,7 +1966,6 @@ TEST_F(ContextualTasksUiServiceTest,
 
   EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(_, _, _, _, _)).Times(0);
   EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _)).Times(0);
-  EXPECT_CALL(*service_for_nav_, OnNonThreadNavigationInTab(_, _)).Times(0);
   EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _))
       .Times(0);
 
@@ -2641,33 +2460,6 @@ TEST_F(ContextualTasksUiServiceTest, SrpHomepage_Intercepted) {
   run_loop.Run();
 }
 
-TEST_F(ContextualTasksUiServiceTest, AimHomepage_InTab_NotIntercepted) {
-  GURL nav_url(kAimHomepage);
-  GURL webui_url(chrome::kChromeUIContextualTasksURL);
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  tabs::MockTabInterface tab;
-  ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(webui_url);
-
-  EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(_, _, _, _, _)).Times(0);
-  EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _))
-      .Times(0);
-  EXPECT_FALSE(service_for_nav_->HandleNavigationImpl(
-      CreateOpenUrlParams(nav_url, false), web_contents.get(), &tab,
-      /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-
-  base::RunLoop run_loop;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
-}
-
 TEST_F(ContextualTasksUiServiceTest, AimHomepage_InSidePanel_Intercepted) {
   GURL navigated_url(kAimHomepage);
   GURL host_web_content_url(chrome::kChromeUIContextualTasksURL);
@@ -2718,32 +2510,6 @@ TEST_F(ContextualTasksUiServiceTest, SrpShoppingMode_InSidePanel_Intercepted) {
       /*is_from_embedded_page=*/true, /*from_can_create_window=*/false,
       /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
-  run_loop.Run();
-}
-
-TEST_F(ContextualTasksUiServiceTest, AimHomepageThinking_InTab_NotIntercepted) {
-  GURL nav_url(kAimHomepageThinking);
-  GURL webui_url(chrome::kChromeUIContextualTasksURL);
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(webui_url);
-  tabs::MockTabInterface tab;
-  ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-
-  EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(_, _, _, _, _)).Times(0);
-  EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _))
-      .Times(0);
-  EXPECT_FALSE(service_for_nav_->HandleNavigationImpl(
-      CreateOpenUrlParams(nav_url, false), web_contents.get(), &tab,
-      /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-
-  base::RunLoop run_loop;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, run_loop.QuitClosure());
   run_loop.Run();
 }
 
@@ -3151,37 +2917,6 @@ TEST_F(ContextualTasksUiServiceTest, GetHostFromUrl) {
                 GURL("https://google.com?chrome_host=malicious.example.com")));
   EXPECT_EQ(std::nullopt, ContextualTasksUiService::GetHostFromUrl(
                               GURL("https://google.com?other_param=test")));
-}
-
-// If the navigation is to sign the user out, ensure it opens outside the
-// webview to ensure the user is signed out of the main storage partition.
-TEST_F(ContextualTasksUiServiceTest, SignOutNavigation_OpenedInTab) {
-  GURL navigated_url(kSignOutUrl);
-  GURL host_web_content_url(chrome::kChromeUIContextualTasksURL);
-
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(Return(false));
-
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  content::WebContentsTester::For(web_contents.get())
-      ->SetLastCommittedURL(host_web_content_url);
-  tabs::MockTabInterface tab;
-  ON_CALL(tab, GetContents).WillByDefault(Return(web_contents.get()));
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(_, _, _, _, _)).Times(0);
-  EXPECT_CALL(*service_for_nav_,
-              OnNonThreadNavigationInTab(OpenURLParamsHasUrl(navigated_url), _))
-      .WillOnce(testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
-  EXPECT_CALL(*service_for_nav_, OnNavigationToAiPageIntercepted(_, _))
-      .Times(0);
-  EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
-      CreateOpenUrlParams(navigated_url, true), web_contents.get(), &tab,
-      /*is_from_embedded_page=*/true,
-      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true, false,
-      std::nullopt, std::nullopt, blink::mojom::WindowFeatures()));
-  run_loop.Run();
 }
 
 TEST_F(ContextualTasksUiServiceTest, ForcedEmbeddedPageHostOverride) {
@@ -5228,105 +4963,6 @@ TEST_F(ContextualTasksUiServiceTest,
       blink::mojom::WindowFeatures()));
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
-
-// Enter cobrowse if it's forward navigation and is originally from link
-// click.
-TEST_F(ContextualTasksUiServiceTest,
-       HandleNavigation_ForwardButtonEnterCobrowseOnLink) {
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(Return(false));
-
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  service_for_nav_->SetSidePanelWebContentsForTesting(web_contents.get());
-  content::WebContentsTester::For(web_contents.get())
-      ->NavigateAndCommit(GURL("chrome://contextual-tasks"));
-  content::WebContentsTester::For(web_contents.get())
-      ->NavigateAndCommit(GURL("https://example.com"));
-  web_contents->GetController().GoBack();
-  content::WebContentsTester::For(web_contents.get())
-      ->CommitPendingNavigation();
-  web_contents->GetController().GoForward();
-
-  base::RunLoop run_loop;
-  GURL navigated_url("https://example.com");
-  EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(navigated_url, _, _, _, _))
-      .WillOnce(testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
-
-  EXPECT_TRUE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(
-          navigated_url, false,
-          ui::PageTransitionFromInt(
-              ui::PageTransition::PAGE_TRANSITION_LINK |
-              ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK)),
-      web_contents.get(),
-      /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-
-  run_loop.Run();
-}
-
-// Do not enter cobrowse if it's forward navigation and is originally from
-// typed.
-TEST_F(ContextualTasksUiServiceTest,
-       HandleNavigation_ForwardButtonNotEnterCobrowseOnType) {
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(Return(false));
-
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  service_for_nav_->SetSidePanelWebContentsForTesting(web_contents.get());
-  content::WebContentsTester::For(web_contents.get())
-      ->NavigateAndCommit(GURL("chrome://contextual-tasks"));
-  content::WebContentsTester::For(web_contents.get())
-      ->NavigateAndCommit(GURL("https://example.com"));
-  web_contents->GetController().GoBack();
-  content::WebContentsTester::For(web_contents.get())
-      ->CommitPendingNavigation();
-  web_contents->GetController().GoForward();
-
-  GURL navigated_url("https://example.com");
-  EXPECT_FALSE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(
-          navigated_url, false,
-          ui::PageTransitionFromInt(
-              ui::PageTransition::PAGE_TRANSITION_TYPED |
-              ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK)),
-      web_contents.get(),
-      /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-}
-
-// Do not enter cobrowse if it's back navigation, even if originally from link
-// click.
-TEST_F(ContextualTasksUiServiceTest,
-       HandleNavigation_BackButtonNotEnterCobrowseOnLink) {
-  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
-      .WillByDefault(Return(false));
-
-  auto web_contents = content::WebContentsTester::CreateTestWebContents(
-      profile_.get(), content::SiteInstance::Create(profile_.get()));
-  service_for_nav_->SetSidePanelWebContentsForTesting(web_contents.get());
-  content::WebContentsTester::For(web_contents.get())
-      ->NavigateAndCommit(GURL("https://example.com"));
-  content::WebContentsTester::For(web_contents.get())
-      ->NavigateAndCommit(GURL("chrome://contextual-tasks"));
-  web_contents->GetController().GoBack();
-
-  GURL navigated_url("https://example.com");
-  EXPECT_FALSE(service_for_nav_->HandleNavigation(
-      CreateOpenUrlParams(
-          navigated_url, false,
-          ui::PageTransitionFromInt(
-              ui::PageTransition::PAGE_TRANSITION_LINK |
-              ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK)),
-      web_contents.get(),
-      /*is_from_embedded_page=*/false, /*from_can_create_window=*/false,
-      /*is_same_site_or_from_ui=*/true, false, std::nullopt, std::nullopt,
-      blink::mojom::WindowFeatures()));
-}
 
 class MockCookieSynchronizer : public ContextualTasksCookieSynchronizer {
  public:

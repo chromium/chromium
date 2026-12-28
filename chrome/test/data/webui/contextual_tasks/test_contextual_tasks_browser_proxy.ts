@@ -23,7 +23,7 @@ import {HANDSHAKE_RESPONSE_BYTES} from './contextual_tasks_test_utils.js';
 export class TestContextualTasksPageHandler extends TestBrowserProxy implements
     PageHandlerInterface {
   private url_: Url;
-  private isInTab_: boolean = true;
+  private isInTab_: boolean = false;
   private postMessageHandler_: PostMessageHandler|null = null;
   private isAiPageResult_: boolean = false;
   private isPendingErrorPageMap_: {[key: string]: boolean} = {};

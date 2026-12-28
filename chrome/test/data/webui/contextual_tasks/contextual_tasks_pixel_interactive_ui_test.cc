@@ -577,21 +577,13 @@ INSTANTIATE_TEST_SUITE_P(
     ContextualTasksAppPixelTest,
     testing::ValuesIn<AppPixelTestParams>({
         // Light mode
-        {.dark_mode = false, .is_side_panel = false, .is_zero_state = false},
         {.dark_mode = false, .is_side_panel = true, .is_zero_state = false},
-        {.dark_mode = false, .is_side_panel = false, .is_zero_state = true},
         {.dark_mode = false,
          .is_side_panel = true,
          .is_zero_state = false,
          .is_ghost_loader = true},
         // Dark mode
-        {.dark_mode = true, .is_side_panel = false, .is_zero_state = false},
         {.dark_mode = true, .is_side_panel = true, .is_zero_state = false},
-        {.dark_mode = true, .is_side_panel = false, .is_zero_state = true},
-        {.dark_mode = true,
-         .is_side_panel = false,
-         .is_zero_state = false,
-         .is_ai_page = true},
         {.dark_mode = true,
          .is_side_panel = true,
          .is_zero_state = false,

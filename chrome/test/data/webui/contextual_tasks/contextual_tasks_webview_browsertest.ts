@@ -27,42 +27,8 @@ function installWebviewTestHooks() {
 suite('ContextualTasksWebviewTest UrlParams', () => {
   installWebviewTestHooks();
 
-  test('webview does not add gsc param when in tab', async () => {
-    const {handler} = setupTestHandler(fixtureUrl);
-    handler.setIsShownInTab(true);
-
-    const appElement = document.createElement('contextual-tasks-app');
-    document.body.appendChild(appElement);
-    await microtasksFinished();
-
-    const threadFrame = appElement.$.threadFrame;
-
-    if (!isFullWebView(threadFrame)) {
-      return;
-    }
-
-    const completionPromise = new Promise<void>(resolve => {
-      const listener = (details:
-                            chrome.webRequest.OnBeforeSendHeadersDetails) => {
-        threadFrame.request.onBeforeSendHeaders.removeListener(listener);
-        const url = new URL(details.url);
-        assertEquals(
-            null, url.searchParams.get('gsc'), 'gsc param should not be set');
-        resolve();
-        return {};
-      };
-
-      threadFrame.request.onBeforeSendHeaders.addListener(
-          listener, {urls: ['<all_urls>']}, ['requestHeaders']);
-    });
-
-    threadFrame.src = 'https://www.google.com/';
-    await completionPromise;
-  });
-
   test('webview preserves gsc param if explicitly in url', async () => {
-    const {handler} = setupTestHandler(fixtureUrl);
-    handler.setIsShownInTab(true);
+    setupTestHandler(fixtureUrl);
 
     const appElement = document.createElement('contextual-tasks-app');
     document.body.appendChild(appElement);
@@ -181,8 +147,7 @@ suite('ContextualTasksWebviewTest HeadersHostAndViewport', () => {
   test('webview replaces host when set', async () => {
     loadTimeData.overrideValues({chrome_host: 'corp.google.com'});
 
-    const {handler} = setupTestHandler(fixtureUrl);
-    handler.setIsShownInTab(true);
+    setupTestHandler(fixtureUrl);
 
     const appElement = document.createElement('contextual-tasks-app');
     document.body.appendChild(appElement);

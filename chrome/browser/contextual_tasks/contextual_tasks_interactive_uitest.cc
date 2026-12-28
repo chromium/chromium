@@ -155,7 +155,6 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
-#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/bubble/bubble_border.h"
@@ -2688,6 +2687,114 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
         // 4) Verifies that the window.open call was successful by verifying the
         // new tab opened.
         nav_observer.Wait();
+      }));
+}
+
+// This tests the following CUJ:
+//  (1) User opens Contextual Tasks in the side panel.
+//  (2) The embedded <webview> calls window.open(url, '_self') for an external
+//      non-AI URL.
+//  (3) The call returns the <webview> window, the external URL opens in a new
+//      foreground tab, and the side panel <webview> stays on the AI page.
+//  (4) The embedded <webview> calls window.open(url, '_self') for an AI search
+//      URL.
+//  (5) The AI search URL commits in-place inside the side panel <webview> with
+//      side-panel query parameters applied and no additional tab is opened.
+IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
+                       WindowOpenSelf) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOpenedTab);
+  const GURL kTargetUrl("https://a.google.com/title1.html");
+  const GURL kAiTargetUrl("https://www.google.com/search?udm=50&q=followup");
+
+  RunTestSequence(
+      InstrumentTab(kPrimaryTab, 0), SelectTab(kTabStripElementId, 0),
+      // (1) Open Contextual Tasks in the side panel and instrument its
+      // <webview>.
+      OpenContextualTasksInSidePanel(kSidePanelId),
+      InstrumentInnerWebContents(kInnerWebContentsId, kSidePanelId, 0),
+
+      // Set up tab instrumentation before triggering window.open('_self').
+      InstrumentNextTab(kOpenedTab),
+
+      // (2) Call window.open(url, '_self') for an external non-AI URL from the
+      // side panel <webview>.
+      WithElement(
+          kInnerWebContentsId,
+          [kTargetUrl](ui::TrackedElement* el) {
+            auto* web_contents = AsInstrumentedWebContents(el)->web_contents();
+            EXPECT_EQ(true,
+                      content::EvalJs(web_contents,
+                                      content::JsReplace(
+                                          "window.open($1, '_self') === window",
+                                          kTargetUrl.spec())));
+          }),
+
+      // (3) Verify the external URL opens in a new foreground tab while the
+      // original tab and side panel <webview> stay intact.
+      WaitForWebContentsNavigation(kOpenedTab, kTargetUrl),
+      Check([this, kTargetUrl]() {
+        auto* tab_strip = browser()->tab_strip_model();
+        return tab_strip->count() == 2 && tab_strip->active_index() == 1 &&
+               tab_strip->GetWebContentsAt(0)->GetLastCommittedURL() !=
+                   kTargetUrl &&
+               ContextualTasksPanelController::From(browser())
+                   ->IsPanelOpenForContextualTask();
+      }),
+      CheckElement(kInnerWebContentsId,
+                   [kTargetUrl](ui::TrackedElement* el) {
+                     const GURL& committed_url = AsInstrumentedWebContents(el)
+                                                     ->web_contents()
+                                                     ->GetLastCommittedURL();
+                     return committed_url != kTargetUrl &&
+                            committed_url.host() == kMockAimPageHost;
+                   }),
+
+      // (4) Call window.open(url, '_self') for an AI search URL from the side
+      // panel <webview>.
+      WithElement(
+          kInnerWebContentsId,
+          [kAiTargetUrl](ui::TrackedElement* el) {
+            auto* web_contents = AsInstrumentedWebContents(el)->web_contents();
+            EXPECT_EQ(true,
+                      content::EvalJs(web_contents,
+                                      content::JsReplace(
+                                          "window.open($1, '_self') === window",
+                                          kAiTargetUrl.spec())));
+          }),
+
+      // (5) Verify the AI URL commits in-place inside the side panel <webview>
+      // with side-panel parameters applied and no new tab is opened.
+      PollUntil(
+          [this]() {
+            content::WebContents* panel_contents =
+                ContextualTasksPanelController::From(browser())
+                    ->GetActiveWebContents();
+            if (!panel_contents) {
+              return false;
+            }
+            std::vector<content::WebContents*> inner_contents =
+                panel_contents->GetInnerWebContents();
+            if (inner_contents.empty()) {
+              return false;
+            }
+            const GURL& url = inner_contents[0]->GetLastCommittedURL();
+            std::string q;
+            std::string udm;
+            std::string gsc;
+            return url.host() == kMockAimPageHost && url.path() == "/search" &&
+                   net::GetValueForKeyInQuery(url, "q", &q) &&
+                   q == "followup" &&
+                   net::GetValueForKeyInQuery(url, "udm", &udm) &&
+                   udm == "50" &&
+                   net::GetValueForKeyInQuery(url, "gsc", &gsc) && gsc == "2";
+          },
+          "Wait for AI URL to commit inside the side panel <webview>."),
+      Check([this, kTargetUrl]() {
+        auto* tab_strip = browser()->tab_strip_model();
+        return tab_strip->count() == 2 &&
+               tab_strip->GetWebContentsAt(1)->GetLastCommittedURL() ==
+                   kTargetUrl;
       }));
 }
 

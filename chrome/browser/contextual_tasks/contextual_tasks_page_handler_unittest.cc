@@ -617,18 +617,6 @@ TEST_F(ContextualTasksPageHandlerTest, IsZeroState) {
   run_loop.Run();
 }
 
-TEST_F(ContextualTasksPageHandlerTest, IsShownInTab) {
-  // Our setup uses a WebContents not yet attached to a tab interface in a way
-  // that IsShownInTab() would return true easily without more setup.
-  // But we can test that it calls the controller.
-  base::RunLoop run_loop;
-  page_handler_->IsShownInTab(base::BindLambdaForTesting([&](bool is_in_tab) {
-    EXPECT_FALSE(is_in_tab);  // Should be false for our TestWebUI setup
-    run_loop.Quit();
-  }));
-  run_loop.Run();
-}
-
 TEST_F(ContextualTasksPageHandlerTest,
        MoveActiveTabToNewThreadIfShared_ScopedToTab_MovesActiveTab) {
   base::test::ScopedFeatureList feature_list(kContextualTasksSidePanelTabState);
@@ -899,22 +887,6 @@ TEST_F(ContextualTasksPageHandlerTest, GetCommonSearchParams) {
               EXPECT_EQ(params.at(lens::kDarkModeParameterKey),
                         lens::kDarkModeParameterLightValue);
               EXPECT_EQ(params.at(lens::kChromeSidePanelParameterKey), "2");
-              run_loop.Quit();
-            }));
-    run_loop.Run();
-  }
-
-  // Dark mode enabled, side panel disabled.
-  {
-    base::RunLoop run_loop;
-    page_handler_->GetCommonSearchParams(
-        /*is_dark_mode=*/true, /*is_side_panel=*/false,
-        base::BindLambdaForTesting(
-            [&](const base::flat_map<std::string, std::string>& params) {
-              EXPECT_EQ(params.at(lens::kLanguageCodeParameterKey), "en-US");
-              EXPECT_EQ(params.at(lens::kDarkModeParameterKey),
-                        lens::kDarkModeParameterDarkValue);
-              EXPECT_EQ(params.at(lens::kChromeSidePanelParameterKey), "");
               run_loop.Quit();
             }));
     run_loop.Run();

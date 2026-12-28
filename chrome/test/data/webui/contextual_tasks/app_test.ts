@@ -8,7 +8,6 @@ import {ToolbarBrowserProxyImpl} from 'chrome://contextual-tasks/contextual_task
 import {PostMessageHandler} from 'chrome://contextual-tasks/post_message_handler.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -65,7 +64,6 @@ const initialUrl = window.location.href;
 const initialChromeHost = loadTimeData.valueExists('chrome_host') ?
     loadTimeData.getString('chrome_host') :
     '';
-let metrics: MetricsTracker;
 
 // The tests are split into small suites so that each browser test stays within
 // the test launcher timeout. Every suite calls this to share the setup.
@@ -98,7 +96,7 @@ function addCommonSetup() {
       isAskGTooltipDismissCountBelowCap: true,
       askGTooltipSessionImpressionCap: 10,
     });
-    metrics = fakeMetricsPrivate();
+    fakeMetricsPrivate();
     setupTestHandler('http://example.com');
     ToolbarBrowserProxyImpl.setInstance(new TestToolbarBrowserProxy());
 
@@ -391,26 +389,6 @@ suite('ContextualTasksAppPageStateTest', function() {
     assertTrue(errorDialog.$.dialog.open);
   });
 
-  test('toolbar visibility changes for tab and side panel', async () => {
-    const {appElement, handler, callbackRouterRemote} =
-        await createContextualTasksAppElement(
-            /*url=*/ fixtureUrl,
-            /*setupHandler=*/ (h) => {
-              h.setIsShownInTab(true);
-            });
-
-    assertFalse(!!appElement.shadowRoot.querySelector('top-toolbar'));
-
-    // Now fake an event where the UI is moved to a side panel.
-    handler.setIsShownInTab(false);
-
-    callbackRouterRemote.onSidePanelStateChanged();
-    await callbackRouterRemote.$.flushForTesting();
-    await microtasksFinished();
-
-    assertTrue(!!appElement.shadowRoot.querySelector('top-toolbar'));
-  });
-
   test('thread url set immediately', async () => {
     const {handler} = setupTestHandler(fixtureUrl);
 
@@ -665,37 +643,6 @@ suite('ContextualTasksAppToolbarTest', function() {
         assertEquals(0, handler.getCallCount('getThreadUrl'));
         assertEquals(threadUrl, appElement.getThreadUrlForTesting());
       });
-
-  test('logs back button metric in full tab', async () => {
-    const threadUuid = 'ab12';
-    const url = new URL(window.location.href);
-    url.searchParams.set('chrome_task_id', threadUuid);
-    window.history.pushState({}, '', url.href);
-
-    const {appElement} = await createContextualTasksAppElement(
-        /*url=*/ url.href,
-        /*setupHandler=*/ (h) => {
-          h.setIsShownInTab(true);
-        });
-    const {promise, resolve} = Promise.withResolvers<void>();
-    appElement.setPopStateFinishedCallbackForTesting(resolve);
-    await microtasksFinished();
-
-    window.dispatchEvent(new CustomEvent('popstate'));
-    await promise;
-
-    // Both recordUserAction and recordBoolean map to the same metric name in
-    // the fake metrics tracker.
-    assertEquals(
-        2,
-        metrics.count(
-            'ContextualTasks.HistoryNavigation.UserAction.NavigatedInFullTab'));
-    assertEquals(
-        1,
-        metrics.count(
-            'ContextualTasks.HistoryNavigation.UserAction.NavigatedInFullTab',
-            true));
-  });
 });
 
 // <if expr="not is_android or enable_webui_contextual_tasks_composebox">
@@ -1720,44 +1667,6 @@ suite('ContextualTasksAppTooltipTest', function() {
       assertTrue(!!onboardingTooltip);
       assertFalse(onboardingTooltip.shouldShow);
     });
-
-    test('AskG shows when eligible in tab mode', async () => {
-      const appElement = await createTooltipTestApp(
-          /*entryPoint=*/ 'omnibox_tab_search', /*isShownInTab=*/ true);
-
-      appElement.updateTooltipVisibilityForTesting();
-      await microtasksFinished();
-
-      const askGTooltip =
-          appElement.shadowRoot
-              .querySelector<ContextualTasksInfoTooltipElement>('#askGTooltip');
-      assertTrue(!!askGTooltip);
-      assertTrue(askGTooltip.target !== null);
-
-      const onboardingTooltip =
-          appElement.shadowRoot
-              .querySelector<ContextualTasksOnboardingTooltipElement>(
-                  '#onboardingTooltip');
-      assertTrue(!!onboardingTooltip);
-      assertFalse(onboardingTooltip.shouldShow);
-    });
-
-    test(
-        'AskG does not show in tab mode for ineligible entry point',
-        async () => {
-          const appElement = await createTooltipTestApp(
-              /*entryPoint=*/ 'omnibox_action', /*isShownInTab=*/ true);
-
-          appElement.updateTooltipVisibilityForTesting();
-          await microtasksFinished();
-
-          const askGTooltip =
-              appElement.shadowRoot
-                  .querySelector<ContextualTasksInfoTooltipElement>(
-                      '#askGTooltip');
-          assertTrue(!!askGTooltip);
-          assertEquals(null, askGTooltip.target);
-        });
 
     test('AskG does not show when feature disabled', async () => {
       loadTimeData.overrideValues({

@@ -2223,23 +2223,6 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksSidePanelCoordinatorInteractiveUiTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksSidePanelCoordinatorInteractiveUiTest,
-                       NavigateToContextualTasksPageHidesSidePanel) {
-  SetUpTasks();
-
-  ContextualTasksSidePanelCoordinator* coordinator = GetCoordinator();
-
-  // Show side panel.
-  coordinator->Show(false,
-                    omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT);
-  EXPECT_TRUE(coordinator->IsPanelOpenForContextualTask());
-
-  // Navigate to a contextual tasks URL closes the side panel.
-  EXPECT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-  EXPECT_FALSE(coordinator->IsPanelOpenForContextualTask());
-}
-
-IN_PROC_BROWSER_TEST_F(ContextualTasksSidePanelCoordinatorInteractiveUiTest,
                        WebContentsVisibilityChanged) {
   SetUpTasks();
 
