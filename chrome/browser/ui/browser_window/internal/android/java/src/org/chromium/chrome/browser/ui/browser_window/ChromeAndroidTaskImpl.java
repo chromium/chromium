@@ -666,7 +666,8 @@ final class ChromeAndroidTaskImpl
         }
 
         assert mState == State.PENDING_CREATE;
-        assert mId == null;
+        assert mId != null;
+        assert mId == getTaskId(topActivityScopedObjects.mActivity);
 
         // (1) Remove EXTRA_PENDING_BROWSER_WINDOW_TASK_ID from the launch Intent.
         //
@@ -683,7 +684,6 @@ final class ChromeAndroidTaskImpl
         // Note that this should be done before applying the initial show state since the resulting
         // windowing operations should be performed in the IDLE state (when we have a real Task and
         // an Activity).
-        mId = getTaskId(topActivityScopedObjects.mActivity);
         mState = State.IDLE;
 
         // (3) Apply the initial show state requested by the native caller.
@@ -1283,13 +1283,13 @@ final class ChromeAndroidTaskImpl
     @Override
     public void onTaskVisibilityChanged(int taskId, boolean isVisible) {
         ThreadUtils.assertOnUiThread();
+        if (mId == null || taskId != mId) return;
+
         useActivity(
                 topActivityScopedObjects ->
                         mWindowStateManager.update(
                                 topActivityScopedObjects.mActivity,
                                 topActivityScopedObjects.mActivityWindowAndroid.getDisplay()));
-
-        if (mId == null || taskId != mId) return;
 
         for (var feature : mFeatures.values()) {
             feature.onTaskVisibilityChanged(isVisible);
@@ -1423,14 +1423,14 @@ final class ChromeAndroidTaskImpl
         var tabModel = activityScopedObjects.mTabModelSelector.getCurrentModel();
         var profile = tabModel.getProfile();
 
-        // Precondition checks.
+        // Precondition checks and task ID initialization.
         assert profile != null;
-        if (mState == State.IDLE) {
-            assert mId != null;
-            assert mId == getTaskId(getActivity(activityWindowAndroid))
-                    : "The new ActivityWindowAndroid doesn't belong to this Task.";
+        int taskId = getTaskId(getActivity(activityWindowAndroid));
+        if (mId == null) {
+            assert mState == State.PENDING_CREATE;
+            mId = taskId;
         } else {
-            assert mId == null;
+            assert mId == taskId : "The new ActivityWindowAndroid doesn't belong to this Task.";
         }
 
         // Initialize WindowStateManager when we are about to add the first Activity to the Task.

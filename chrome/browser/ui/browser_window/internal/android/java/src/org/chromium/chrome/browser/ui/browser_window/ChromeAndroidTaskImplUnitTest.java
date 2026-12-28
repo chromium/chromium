@@ -2091,6 +2091,86 @@ public class ChromeAndroidTaskImplUnitTest {
     }
 
     @Test
+    public void
+            onTaskVisibilityChanged_pendingCreateWithAttachedActivity_invokesForMatchingTaskId() {
+        // Arrange.
+        int taskId = 2;
+        ChromeAndroidTaskUnitTestSupport.createMockAndroidBrowserWindowNatives();
+        var pendingTaskInfo = ChromeAndroidTaskUnitTestSupport.createPendingTaskInfo();
+        var task = new ChromeAndroidTaskImpl(pendingTaskInfo);
+        assertNull(task.getId());
+
+        task.addActivityScopedObjects(
+                createActivityScopedObjects(taskId, pendingTaskInfo.mCreateParams.getProfile()));
+        assertEquals(State.PENDING_CREATE, task.getState());
+        assertEquals(taskId, (int) task.getId());
+
+        var testFeature = new TestChromeAndroidTaskFeature(task);
+        var featureKey =
+                new ChromeAndroidTaskFeatureKey(
+                        TestChromeAndroidTaskFeature.class, /* profile= */ null);
+        task.addFeature(featureKey, () -> testFeature);
+
+        // Act.
+        task.onTaskVisibilityChanged(taskId, /* isVisible= */ true);
+        task.onTaskVisibilityChanged(taskId, /* isVisible= */ false);
+
+        // Assert.
+        assertEquals(State.PENDING_CREATE, task.getState());
+        assertEquals(taskId, (int) task.getId());
+        assertEquals(2, testFeature.mTaskVisibilityChangeHistory.size());
+        assertTrue(testFeature.mTaskVisibilityChangeHistory.get(0));
+        assertFalse(testFeature.mTaskVisibilityChangeHistory.get(1));
+    }
+
+    @Test
+    public void onTaskVisibilityChanged_pendingCreateWithAttachedActivity_ignoresDifferentTaskId() {
+        // Arrange.
+        int taskId = 2;
+        ChromeAndroidTaskUnitTestSupport.createMockAndroidBrowserWindowNatives();
+        var pendingTaskInfo = ChromeAndroidTaskUnitTestSupport.createPendingTaskInfo();
+        var task = new ChromeAndroidTaskImpl(pendingTaskInfo);
+        task.addActivityScopedObjects(
+                createActivityScopedObjects(taskId, pendingTaskInfo.mCreateParams.getProfile()));
+        assertEquals(State.PENDING_CREATE, task.getState());
+        assertEquals(taskId, (int) task.getId());
+
+        var testFeature = new TestChromeAndroidTaskFeature(task);
+        var featureKey =
+                new ChromeAndroidTaskFeatureKey(
+                        TestChromeAndroidTaskFeature.class, /* profile= */ null);
+        task.addFeature(featureKey, () -> testFeature);
+
+        // Act.
+        task.onTaskVisibilityChanged(/* taskId= */ 3, /* isVisible= */ false);
+
+        // Assert.
+        assertTrue(testFeature.mTaskVisibilityChangeHistory.isEmpty());
+    }
+
+    @Test
+    public void onTaskVisibilityChanged_pendingCreateWithoutAttachedActivity_ignoresEvent() {
+        // Arrange.
+        var pendingTaskInfo = ChromeAndroidTaskUnitTestSupport.createPendingTaskInfo();
+        var task = new ChromeAndroidTaskImpl(pendingTaskInfo);
+        assertEquals(State.PENDING_CREATE, task.getState());
+        assertNull(task.getId());
+
+        var testFeature = new TestChromeAndroidTaskFeature(task);
+        var featureKey =
+                new ChromeAndroidTaskFeatureKey(
+                        TestChromeAndroidTaskFeature.class, /* profile= */ null);
+        task.addFeature(featureKey, () -> testFeature);
+
+        // Act.
+        task.onTaskVisibilityChanged(/* taskId= */ 2, /* isVisible= */ true);
+        task.onTaskVisibilityChanged(/* taskId= */ 2, /* isVisible= */ false);
+
+        // Assert.
+        assertTrue(testFeature.mTaskVisibilityChangeHistory.isEmpty());
+    }
+
+    @Test
     @Config(sdk = Build.VERSION_CODES.CINNAMON_BUN)
     public void canResize_noRestrictions() {
         // Arrange.
