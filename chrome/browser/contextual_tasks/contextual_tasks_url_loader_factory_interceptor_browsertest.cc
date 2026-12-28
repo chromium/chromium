@@ -16,21 +16,18 @@
 #include "base/run_loop.h"
 #include "base/synchronization/lock.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/thread_annotations.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
-#include "chrome/browser/tab_list/tab_list_interface.h"
-#include "chrome/common/webui_url_constants.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/test/base/in_process_browser_test.h"
-#include "chrome/test/base/ui_test_utils.h"
-#include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
-#include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
@@ -71,6 +68,7 @@
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_client.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -199,9 +197,11 @@ constexpr char kNavigateWebviewScript[] = R"(
         });
       };
       const app = await waitFor('contextual-tasks-app');
-      await new Promise(resolve => {
-        app.setOnLoadStartFinishedCallbackForTesting(resolve);
-      });
+      if (!app.getHasFinishedTopLevelNavigationForTesting()) {
+        await new Promise(resolve => {
+          app.setOnLoadStartFinishedCallbackForTesting(resolve);
+        });
+      }
       if (!app.shadowRoot) {
         await customElements.whenDefined('contextual-tasks-app');
       }
@@ -332,15 +332,6 @@ class ContextualTasksUrlLoaderFactoryInterceptorBrowserTest
               .WillByDefault(testing::Return(false));
           return service;
         }));
-
-    contextual_tasks::ContextualTasksServiceFactory::GetInstance()
-        ->SetTestingFactory(
-            context,
-            base::BindRepeating(
-                [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
-                  return std::make_unique<testing::NiceMock<
-                      contextual_tasks::MockContextualTasksService>>();
-                }));
   }
 
   std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
@@ -537,13 +528,36 @@ class ContextualTasksUrlLoaderFactoryInterceptorBrowserTest
     return GetCapturedRedirectRequests();
   }
 
+  content::WebContents* OpenContextualTasksSidePanel() {
+    if (auto* side_panel_ui = SidePanelUI::From(browser())) {
+      side_panel_ui->DisableAnimationsForTesting();
+    }
+    auto* controller = ContextualTasksPanelController::From(browser());
+    EXPECT_TRUE(controller);
+    if (!controller) {
+      return nullptr;
+    }
+    if (!controller->IsPanelOpenForContextualTask()) {
+      controller->Show(
+          /*transition_from_tab=*/false,
+          omnibox::DESKTOP_CHROME_LENS_CONTEXTUAL_SEARCHBOX_ENTRY_POINT);
+      EXPECT_TRUE(base::test::RunUntil(
+          [&]() { return controller->IsPanelOpenForContextualTask(); }));
+    }
+    content::WebContents* web_ui_contents = controller->GetActiveWebContents();
+    EXPECT_TRUE(web_ui_contents);
+    if (web_ui_contents) {
+      EXPECT_TRUE(content::WaitForLoadStop(web_ui_contents));
+    }
+    return web_ui_contents;
+  }
+
   content::RenderFrameHost* NavigateFreshGuestWebviewTo(
       const GURL& target_url) {
-    EXPECT_TRUE(ui_test_utils::NavigateToURL(
-        browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-    content::WebContents* web_ui_contents =
-        TabListInterface::From(browser())->GetActiveTab()->GetContents();
+    content::WebContents* web_ui_contents = OpenContextualTasksSidePanel();
+    if (!web_ui_contents) {
+      return nullptr;
+    }
 
     std::string script = content::JsReplace(
         R"(
@@ -569,6 +583,7 @@ class ContextualTasksUrlLoaderFactoryInterceptorBrowserTest
         }
         const oldWebview = await waitFor('#threadFrame', app.shadowRoot);
         const newWebview = document.createElement('webview');
+        newWebview.id = 'threadFrame';
         newWebview.style.width = '100%';
         newWebview.style.height = '100%';
         newWebview.src = $1;
@@ -662,13 +677,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
   base::RunLoop run_loop;
   header_capture_quit_closure_ = run_loop.QuitClosure();
 
-  // Navigate to the Contextual Tasks WebUI.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  // Wait for the WebUI to load and create the webview.
-  content::WebContents* web_ui_contents =
-      TabListInterface::From(browser())->GetActiveTab()->GetContents();
+  // Open the Contextual Tasks side panel WebUI.
+  content::WebContents* web_ui_contents = OpenContextualTasksSidePanel();
+  ASSERT_NE(web_ui_contents, nullptr);
 
   // Script to find the webview and navigate it.
   // Note: We access the shadowRoot of the app.
@@ -692,13 +703,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
   base::RunLoop run_loop;
   header_capture_quit_closure_ = run_loop.QuitClosure();
 
-  // Navigate to the Contextual Tasks WebUI.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  // Wait for the WebUI to load and create the webview.
-  content::WebContents* web_ui_contents =
-      TabListInterface::From(browser())->GetActiveTab()->GetContents();
+  // Open the Contextual Tasks side panel WebUI.
+  content::WebContents* web_ui_contents = OpenContextualTasksSidePanel();
+  ASSERT_NE(web_ui_contents, nullptr);
 
   // Script to find the webview and perform a cross-origin fetch.
   // We navigate the webview to about:blank (no interception), then
@@ -725,9 +732,11 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
       };
 
       const app = await waitFor('contextual-tasks-app');
-      await new Promise(resolve => {
-        app.setOnLoadStartFinishedCallbackForTesting(resolve);
-      });
+      if (!app.getHasFinishedTopLevelNavigationForTesting()) {
+        await new Promise(resolve => {
+          app.setOnLoadStartFinishedCallbackForTesting(resolve);
+        });
+      }
       if (!app.shadowRoot) {
         await customElements.whenDefined('contextual-tasks-app');
       }
@@ -806,12 +815,9 @@ IN_PROC_BROWSER_TEST_F(
   base::RunLoop run_loop;
   header_capture_quit_closure_ = run_loop.QuitClosure();
 
-  // Navigate to the Contextual Tasks WebUI.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  content::WebContents* web_ui_contents =
-      TabListInterface::From(browser())->GetActiveTab()->GetContents();
+  // Open the Contextual Tasks side panel WebUI.
+  content::WebContents* web_ui_contents = OpenContextualTasksSidePanel();
+  ASSERT_NE(web_ui_contents, nullptr);
 
   std::string script = content::JsReplace(
       kNavigateWebviewScript,
@@ -830,12 +836,9 @@ IN_PROC_BROWSER_TEST_F(
   base::RunLoop run_loop;
   header_capture_quit_closure_ = run_loop.QuitClosure();
 
-  // Navigate to the Contextual Tasks WebUI.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  content::WebContents* web_ui_contents =
-      TabListInterface::From(browser())->GetActiveTab()->GetContents();
+  // Open the Contextual Tasks side panel WebUI.
+  content::WebContents* web_ui_contents = OpenContextualTasksSidePanel();
+  ASSERT_NE(web_ui_contents, nullptr);
 
   std::string script = content::JsReplace(
       kNavigateWebviewScript,
@@ -854,13 +857,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
   base::RunLoop run_loop;
   retry_test_success_closure_ = run_loop.QuitClosure();
 
-  // Navigate to the Contextual Tasks WebUI.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  // Wait for the WebUI to load and create the webview.
-  content::WebContents* web_ui_contents =
-      TabListInterface::From(browser())->GetActiveTab()->GetContents();
+  // Open the Contextual Tasks side panel WebUI.
+  content::WebContents* web_ui_contents = OpenContextualTasksSidePanel();
+  ASSERT_NE(web_ui_contents, nullptr);
 
   // Script to find the webview and perform a cross-origin fetch.
   // We navigate the webview to about:blank (no interception), then
@@ -887,9 +886,11 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
       };
 
       const app = await waitFor('contextual-tasks-app');
-      await new Promise(resolve => {
-        app.setOnLoadStartFinishedCallbackForTesting(resolve);
-      });
+      if (!app.getHasFinishedTopLevelNavigationForTesting()) {
+        await new Promise(resolve => {
+          app.setOnLoadStartFinishedCallbackForTesting(resolve);
+        });
+      }
       if (!app.shadowRoot) {
         await customElements.whenDefined('contextual-tasks-app');
       }
@@ -934,13 +935,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
   base::RunLoop run_loop;
   header_capture_quit_closure_ = run_loop.QuitClosure();
 
-  // Navigate to the Contextual Tasks WebUI.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  // Wait for the WebUI to load and create the webview.
-  content::WebContents* web_ui_contents =
-      TabListInterface::From(browser())->GetActiveTab()->GetContents();
+  // Open the Contextual Tasks side panel WebUI.
+  content::WebContents* web_ui_contents = OpenContextualTasksSidePanel();
+  ASSERT_NE(web_ui_contents, nullptr);
 
   // Script to find the webview and navigate it.
   // Note: We access the shadowRoot of the app.
@@ -963,11 +960,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
   base::RunLoop run_loop;
   header_capture_quit_closure_ = run_loop.QuitClosure();
 
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  content::WebContents* web_ui_contents =
-      TabListInterface::From(browser())->GetActiveTab()->GetContents();
+  content::WebContents* web_ui_contents = OpenContextualTasksSidePanel();
+  ASSERT_NE(web_ui_contents, nullptr);
 
   std::string script = content::JsReplace(
       kNavigateWebviewScript,
@@ -986,11 +980,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
   base::RunLoop run_loop;
   header_capture_quit_closure_ = run_loop.QuitClosure();
 
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  content::WebContents* web_ui_contents =
-      TabListInterface::From(browser())->GetActiveTab()->GetContents();
+  content::WebContents* web_ui_contents = OpenContextualTasksSidePanel();
+  ASSERT_NE(web_ui_contents, nullptr);
 
   // Destination is a trusted Google host, but initiator will be an untrusted
   // data: origin.
@@ -1016,9 +1007,11 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
       };
 
       const app = await waitFor('contextual-tasks-app');
-      await new Promise(resolve => {
-        app.setOnLoadStartFinishedCallbackForTesting(resolve);
-      });
+      if (!app.getHasFinishedTopLevelNavigationForTesting()) {
+        await new Promise(resolve => {
+          app.setOnLoadStartFinishedCallbackForTesting(resolve);
+        });
+      }
       if (!app.shadowRoot) {
         await customElements.whenDefined('contextual-tasks-app');
       }
@@ -1073,14 +1066,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
       content::SetCookie(browser()->GetProfile(), gaia_url,
                          "test_cookie=test_value; Secure; SameSite=None"));
 
-  // Navigate to the Contextual Tasks WebUI.
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  // Wait for the WebUI to load and create the webview.
-  content::WebContents* web_ui_contents =
-      TabListInterface::From(browser())->GetActiveTab()->GetContents();
+  // Open the Contextual Tasks side panel WebUI.
+  content::WebContents* web_ui_contents = OpenContextualTasksSidePanel();
+  ASSERT_NE(web_ui_contents, nullptr);
 
   // Script to find the webview and perform a fetch to /ListAccounts from a
   // trusted Google origin. We use credentials: 'include' to ensure cookies are
@@ -1201,11 +1189,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUrlLoaderFactoryInterceptorBrowserTest,
       content::SetCookie(browser()->GetProfile(), gaia_url,
                          "test_cookie=test_value; Secure; SameSite=None"));
 
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  content::WebContents* web_ui_contents =
-      TabListInterface::From(browser())->GetActiveTab()->GetContents();
+  content::WebContents* web_ui_contents = OpenContextualTasksSidePanel();
+  ASSERT_NE(web_ui_contents, nullptr);
 
   GURL fetch_url =
       https_server_.GetURL(GaiaUrls::GetInstance()->gaia_origin().host(),

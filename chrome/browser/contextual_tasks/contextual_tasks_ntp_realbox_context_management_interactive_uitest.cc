@@ -8,12 +8,14 @@
 
 #include "base/json/string_escape.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_context_management_interactive_test_base.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_test_user_variation.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/contextual_search/pref_names.h"
+#include "components/contextual_tasks/public/features.h"
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/common/composebox_features.h"
@@ -21,6 +23,7 @@
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/gfx/geometry/rect.h"
 
 namespace contextual_tasks {
@@ -347,11 +350,40 @@ IN_PROC_BROWSER_TEST_P(
       VerifyFlyoutTabChecked(kNtpTab, "title2", false));
 }
 
+class ContextualTasksNtpRealboxAimTabContextManagementInteractiveUiTest
+    : public ContextualTasksNtpRealboxContextManagementInteractiveUiTest {
+ public:
+  void SetUpFeatureList() override {
+    std::vector<base::test::FeatureRefAndParams> enabled_features =
+        GetDefaultEnabledFeatures();
+    enabled_features.push_back({kContextualTasksRearchitecture, {}});
+    enabled_features.push_back({omnibox::kContextManagementInComposebox,
+                                {{"enable_tab_deselection", "true"}}});
+    enabled_features.push_back({omnibox::kTabFaviconChipsToCoins, {}});
+    enabled_features.push_back({ntp_realbox::kNtpRealboxNext, {}});
+    enabled_features.push_back({ntp_composebox::kNtpComposebox, {}});
+    enabled_features.push_back({omnibox::kAimEnabled, {}});
+
+    std::vector<base::test::FeatureRef> disabled_features;
+    for (const auto& feature : GetDefaultDisabledFeatures()) {
+      if (&(*feature) != &kContextualTasksRearchitecture) {
+        disabled_features.push_back(feature);
+      }
+    }
+    disabled_features.push_back(omnibox::kAimServerEligibilityEnabled);
+    disabled_features.push_back(omnibox::kAimFuseboxEligibilityCheckEnabled);
+    disabled_features.push_back(omnibox::kComposeboxPersistentAimButtonRealbox);
+
+    feature_list_.InitWithFeaturesAndParameters(enabled_features,
+                                                disabled_features);
+  }
+};
+
 // Submitting a query with attached tabs from the NTP composebox navigates the
 // NTP tab to the AIM page while keeping the attached tabs underlined, and
 // navigating away from the AIM page clears the tab-strip underlines.
 IN_PROC_BROWSER_TEST_P(
-    ContextualTasksNtpRealboxContextManagementInteractiveUiTest,
+    ContextualTasksNtpRealboxAimTabContextManagementInteractiveUiTest,
     RealboxSubmitWithTabs_NavigatesToAimAndCleansUpOnExit) {
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kFirstTab);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSecondTab);
@@ -371,27 +403,31 @@ IN_PROC_BROWSER_TEST_P(
       WaitForFileUploadsComplete(kNtpTab, 2), VerifyUnderlinedTabs({0, 1}),
       SubmitRealboxComposeboxQuery(kNtpTab, "Compare tabs from NTP"),
 
-      // For signed-in profiles, the navigation is intercepted into the
-      // full-page Contextual Tasks UI (`chrome://contextual-tasks/`), keeping
-      // both attached tabs underlined until the user navigates away. For
-      // signed-out profiles (not Contextual Tasks eligible), the tab navigates
-      // directly to the AIM SERP (`www.google.com`), which exits the NTP
-      // composebox and clears the underlines immediately.
+      // The tab navigates directly to the AIM host (`www.google.com`). For
+      // signed-in profiles, once the AIM page updates the URL with a thread ID
+      // (`mtid`), `ContextualTasksTabNavigationObserver` adopts the submitted
+      // session and keeps both attached tabs underlined until the user
+      // navigates away. For signed-out profiles, leaving the NTP clears the
+      // underlines immediately.
+      WaitForWebContentsNavigation(kNtpTab),
+      CheckElement(
+          kNtpTab,
+          [](ui::TrackedElement* el) {
+            return AsInstrumentedWebContents(el)
+                ->web_contents()
+                ->GetLastCommittedURL()
+                .host();
+          },
+          std::string(kMockAimPageHost)),
       GetUserVariation() == UserVariation::kSignedIn
-          ? Steps(WaitForFullTabContextualTasksLoaded(kNtpTab),
+          ? Steps(ExecuteJs(kNtpTab, R"(() => {
+                    const url = new URL(location.href);
+                    url.searchParams.set('mtid', 'test_thread_id');
+                    history.replaceState({}, '', url.toString());
+                  })"),
                   VerifyUnderlinedTabs({0, 1}),
                   NavigateWebContents(kNtpTab, kUrl1), VerifyUnderlinedTabs({}))
-          : Steps(WaitForWebContentsNavigation(kNtpTab),
-                  CheckElement(
-                      kNtpTab,
-                      [](ui::TrackedElement* el) {
-                        return AsInstrumentedWebContents(el)
-                            ->web_contents()
-                            ->GetLastCommittedURL()
-                            .host();
-                      },
-                      std::string(kMockAimPageHost)),
-                  VerifyUnderlinedTabs({})));
+          : Steps(VerifyUnderlinedTabs({})));
 }
 
 // The incognito NTP does not host the realbox composebox, so only the regular
@@ -399,6 +435,12 @@ IN_PROC_BROWSER_TEST_P(
 INSTANTIATE_TEST_SUITE_P(
     All,
     ContextualTasksNtpRealboxContextManagementInteractiveUiTest,
+    testing::Values(UserVariation::kSignedIn, UserVariation::kSignedOut),
+    &UserVariationToString);
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ContextualTasksNtpRealboxAimTabContextManagementInteractiveUiTest,
     testing::Values(UserVariation::kSignedIn, UserVariation::kSignedOut),
     &UserVariationToString);
 

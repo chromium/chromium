@@ -45,7 +45,6 @@
 #include "chrome/browser/ui/views/accessibility/dump_accessibility_events_views_browsertest_base.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
-#include "chrome/browser/ui/views/omnibox/omnibox_placeholder_util.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_views.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
@@ -56,7 +55,6 @@
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/contextual_tasks/public/features.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/lens/lens_features.h"
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
@@ -1860,16 +1858,9 @@ IN_PROC_BROWSER_TEST_F(OmniboxViewViewsAIMButtonDynamicTest,
 class OmniboxViewViewsPlaceholderTest : public InProcessBrowserTest {
  public:
   OmniboxViewViewsPlaceholderTest() {
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/
-        {contextual_tasks::kContextualTasks,
-         contextual_tasks::kContextualTasksForceEntryPointEligibility},
-        /*disabled_features=*/
-        {contextual_tasks::kContextualTasksRearchitecture,
-         contextual_tasks::kContextualTasksSidePanelRearchitecture,
-         // kWebUILocationBar however replaces OmniboxViewViews, so almost
-         // all tests here are inherently incompatible with it
-         features::kWebUILocationBar});
+    // kWebUILocationBar replaces OmniboxViewViews, so this test requires it to
+    // be disabled.
+    scoped_feature_list_.InitAndDisableFeature(features::kWebUILocationBar);
   }
 
   void SetUpInProcessBrowserTestFixture() override {
@@ -1897,44 +1888,16 @@ class OmniboxViewViewsPlaceholderTest : public InProcessBrowserTest {
   }
 
  protected:
-  OmniboxController& omnibox_controller() {
-    return *BrowserWindow::FromBrowser(browser())
-                ->GetLocationBar()
-                ->GetOmniboxController();
-  }
-
   OmniboxViewViews* omnibox_view() {
     return static_cast<OmniboxViewViews*>(BrowserWindow::FromBrowser(browser())
                                               ->GetLocationBar()
                                               ->GetOmniboxView());
   }
 
-  content::WebContents* web_contents() {
-    return browser()->GetTabStripModel()->GetActiveWebContents();
-  }
-
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
   base::CallbackListSubscription create_services_subscription_;
 };
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsPlaceholderTest,
-                       ContextualTasksPlaceholderForContextualTasksPage) {
-  // Navigate to the Contextual Tasks page.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  // Verify the Contextual Tasks placeholder text should be applied.
-  EXPECT_TRUE(omnibox::ShouldInstallContextualTasksPlaceholderText(
-      omnibox_controller()));
-
-  // Verify the placeholder text is set to the page title.
-  std::u16string page_title = web_contents()->GetTitle();
-  EXPECT_FALSE(page_title.empty());
-  EXPECT_EQ(page_title, omnibox_view()->GetPlaceholderText());
-  // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-}
 
 IN_PROC_BROWSER_TEST_F(OmniboxViewViewsPlaceholderTest,
                        DefaultSearchEnginePlaceholderForNewTabPage) {
@@ -1945,116 +1908,11 @@ IN_PROC_BROWSER_TEST_F(OmniboxViewViewsPlaceholderTest,
   ASSERT_NO_FATAL_FAILURE(
       ui_test_utils::ClickOnView(browser(), VIEW_ID_TAB_CONTAINER));
 
-  // Verify the Contextual Tasks placeholder text should NOT be applied.
-  EXPECT_FALSE(omnibox::ShouldInstallContextualTasksPlaceholderText(
-      omnibox_controller()));
-
   // Verify the placeholder text is set to the default search engine. The AIM
   // variant is used because the mock AIM eligibility service always returns
   // true for `IsFuseboxEligible()`.
   EXPECT_EQ(u"Ask Google or type a URL", omnibox_view()->GetPlaceholderText());
   // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-}
-
-// TODO(crbug.com/470861729): Crashes on linux blink web tests. Re-enable after
-// fixing.
-#if BUILDFLAG(IS_LINUX)
-#define MAYBE_NavigationToAndFromContextualTasks \
-  DISABLED_NavigationToAndFromContextualTasks
-#else
-#define MAYBE_NavigationToAndFromContextualTasks \
-  NavigationToAndFromContextualTasks
-#endif
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsPlaceholderTest,
-                       MAYBE_NavigationToAndFromContextualTasks) {
-  // Navigate to about:blank.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
-  EXPECT_FALSE(omnibox::ShouldInstallContextualTasksPlaceholderText(
-      omnibox_controller()));
-
-  // Verify the placeholder text is the default search engine. The AIM variant
-  // is used because the mock AIM eligibility service always returns true for
-  // `IsFuseboxEligible()`.
-  EXPECT_EQ(u"Ask Google or type a URL", omnibox_view()->GetPlaceholderText());
-  // Verify the display text is set to the page URL.
-  EXPECT_EQ(u"about:blank", omnibox_view()->GetText());
-
-  // Navigate to the Contextual Tasks page.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-  EXPECT_TRUE(omnibox::ShouldInstallContextualTasksPlaceholderText(
-      omnibox_controller()));
-
-  // Verify the placeholder is set to the page title.
-  EXPECT_EQ(web_contents()->GetTitle(), omnibox_view()->GetPlaceholderText());
-  // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-
-  // Navigate to the New Tab Page.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
-                                           chrome::ChromeUINewTabURLAsGURL()));
-  ASSERT_NO_FATAL_FAILURE(
-      ui_test_utils::ClickOnView(browser(), VIEW_ID_TAB_CONTAINER));
-  EXPECT_FALSE(omnibox::ShouldInstallContextualTasksPlaceholderText(
-      omnibox_controller()));
-
-  // Verify the placeholder text is set to the default search engine. The AIM
-  // variant is used because the mock AIM eligibility service always returns
-  // true for `IsFuseboxEligible()`.
-  EXPECT_EQ(u"Ask Google or type a URL", omnibox_view()->GetPlaceholderText());
-  // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-
-  // Navigate back to the Contextual Tasks page.
-  web_contents()->GetController().GoBack();
-  EXPECT_TRUE(content::WaitForLoadStop(web_contents()));
-  EXPECT_TRUE(omnibox::ShouldInstallContextualTasksPlaceholderText(
-      omnibox_controller()));
-
-  // Verify the placeholder is set to the page title.
-  EXPECT_EQ(web_contents()->GetTitle(), omnibox_view()->GetPlaceholderText());
-  // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-
-  // Navigate forward to the New Tab Page.
-  web_contents()->GetController().GoForward();
-  EXPECT_TRUE(content::WaitForLoadStop(web_contents()));
-  EXPECT_FALSE(omnibox::ShouldInstallContextualTasksPlaceholderText(
-      omnibox_controller()));
-
-  // Verify the placeholder text is set to the default search engine. The AIM
-  // variant is used because the mock AIM eligibility service always returns
-  // true for `IsFuseboxEligible()`.
-  EXPECT_EQ(u"Ask Google or type a URL", omnibox_view()->GetPlaceholderText());
-  // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-}
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsPlaceholderTest,
-                       TitleChangeUpdatesPlaceholder) {
-  // Navigate to the Contextual Tasks page.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  // Verify the placeholder text is set to the initial page title.
-  EXPECT_EQ(web_contents()->GetTitle(), omnibox_view()->GetPlaceholderText());
-  // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-
-  // Update the title through the navigation entry which notifies the observers
-  // immediately.
-  content::NavigationEntry* entry =
-      web_contents()->GetController().GetLastCommittedEntry();
-  const std::u16string kNewTitle = u"New Contextual Task Title";
-  web_contents()->UpdateTitleForEntry(entry, kNewTitle);
-
-  // Verify the placeholder text is updated to the new page title.
-  EXPECT_TRUE(omnibox::ShouldInstallContextualTasksPlaceholderText(
-      omnibox_controller()));
-  EXPECT_EQ(kNewTitle, web_contents()->GetTitle());
-  EXPECT_EQ(kNewTitle, omnibox_view()->GetPlaceholderText());
-  // Verify the display text remains empty.
   EXPECT_EQ(u"", omnibox_view()->GetText());
 }
 

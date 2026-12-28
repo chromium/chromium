@@ -3,9 +3,11 @@
 // found in the LICENSE file.
 
 #include <string>
+#include <vector>
 
 #include "base/json/string_escape.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_context_management_interactive_test_base.h"
 #include "chrome/browser/profiles/profile.h"
@@ -33,6 +35,7 @@
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/interaction/polling_state_observer.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/geometry/rect.h"
@@ -81,43 +84,7 @@ class ContextualTasksOmniboxContextManagementInteractiveUiTest
       default;
 
   void SetUpFeatureList() override {
-    feature_list_.InitWithFeaturesAndParameters(
-        /*enabled_features=*/
-        {
-            {kContextualTasks, {}},
-            {kContextualTasksForceEntryPointEligibility, {}},
-            {omnibox::kContextManagementInComposebox,
-             {{"enable_tab_deselection", "true"}}},
-            // Gates the native "Add tabs" submenu. Without this
-            // `AddRecentTabItems()` puts tabs directly in the main menu
-            // instead, and `kSharedTabsSubmenuIdForTesting` is never attached.
-            {omnibox::kContextManagementInOmnibox, {}},
-            {omnibox::kTabFaviconChipsToCoins, {}},
-            // Unlike the base fixture, the WebUI omnibox popups are the surface
-            // under test here.
-            {omnibox::internal::kWebUIOmniboxPopup, {}},
-            {omnibox::internal::kWebUIOmniboxAimPopup, {}},
-            {omnibox::internal::kWebUIOmniboxSimplification,
-             {{omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
-               "below_results"},
-              {omnibox::kHideClassicContextButton.name, "false"}}},
-            {omnibox::kOmniboxWebUIDeferShowUntilVisualStateReady, {}},
-            {omnibox::kAimEnabled, {}},
-            {lens::features::kLensOverlay, {}},
-            {lens::features::kLensOverlayContextualSearchbox, {}},
-        },
-        /*disabled_features=*/{
-            kContextualTasksRearchitecture,
-            kContextualTasksSidePanelRearchitecture,
-            // Keep `kOmniboxElementId` a Views element so focus and key presses
-            // target it directly.
-            features::kWebUILocationBar,
-            // Eligibility is supplied by `MockAimEligibilityService`; don't let
-            // the real service race it.
-            omnibox::kAimServerEligibilityEnabled,
-            omnibox::kAimFuseboxEligibilityCheckEnabled,
-            omnibox::kComposeboxPersistentAimButtonOmnibox,
-        });
+    InitFeatureList(/*enable_rearchitecture=*/false);
   }
 
   void SetUpOnMainThread() override {
@@ -451,6 +418,51 @@ class ContextualTasksOmniboxContextManagementInteractiveUiTest
                 .SetMustRemainVisible(false)));
   }
 
+ protected:
+  void InitFeatureList(bool enable_rearchitecture) {
+    std::vector<base::test::FeatureRefAndParams> enabled_features = {
+        {kContextualTasksForceEntryPointEligibility, {}},
+        {omnibox::kContextManagementInComposebox,
+         {{"enable_tab_deselection", "true"}}},
+        // Gates the native "Add tabs" submenu. Without this
+        // `AddRecentTabItems()` puts tabs directly in the main menu
+        // instead, and `kSharedTabsSubmenuIdForTesting` is never attached.
+        {omnibox::kContextManagementInOmnibox, {}},
+        {omnibox::kTabFaviconChipsToCoins, {}},
+        // Unlike the base fixture, the WebUI omnibox popups are the surface
+        // under test here.
+        {omnibox::internal::kWebUIOmniboxPopup, {}},
+        {omnibox::internal::kWebUIOmniboxAimPopup, {}},
+        {omnibox::internal::kWebUIOmniboxSimplification,
+         {{omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
+           "below_results"},
+          {omnibox::kHideClassicContextButton.name, "false"}}},
+        {omnibox::kOmniboxWebUIDeferShowUntilVisualStateReady, {}},
+        {omnibox::kAimEnabled, {}},
+        {lens::features::kLensOverlay, {}},
+        {lens::features::kLensOverlayContextualSearchbox, {}},
+    };
+    std::vector<base::test::FeatureRef> disabled_features = {
+        kContextualTasksSidePanelRearchitecture,
+        // Keep `kOmniboxElementId` a Views element so focus and key presses
+        // target it directly.
+        features::kWebUILocationBar,
+        // Eligibility is supplied by `MockAimEligibilityService`; don't let
+        // the real service race it.
+        omnibox::kAimServerEligibilityEnabled,
+        omnibox::kAimFuseboxEligibilityCheckEnabled,
+        omnibox::kComposeboxPersistentAimButtonOmnibox,
+    };
+    if (enable_rearchitecture) {
+      enabled_features.push_back({kContextualTasksRearchitecture, {}});
+    } else {
+      enabled_features.push_back({kContextualTasks, {}});
+      disabled_features.push_back(kContextualTasksRearchitecture);
+    }
+    feature_list_.InitWithFeaturesAndParameters(enabled_features,
+                                                disabled_features);
+  }
+
 #if BUILDFLAG(IS_MAC)
  private:
   // TODO(crbug.com/570224989): On Mac, the classic popup stays open after a
@@ -603,12 +615,20 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksOmniboxContextManagementInteractiveUiTest,
           OmniboxContextMenuController::kFirstTabMenuItemIdForTesting, false));
 }
 
+class ContextualTasksOmniboxAimTabContextManagementInteractiveUiTest
+    : public ContextualTasksOmniboxContextManagementInteractiveUiTest {
+ public:
+  void SetUpFeatureList() override {
+    InitFeatureList(/*enable_rearchitecture=*/true);
+  }
+};
+
 // Selecting only a non-current (background) tab from the omnibox "+" menu
-// fulfills in the active tab (full-page Contextual Tasks UI) rather than the
-// side panel, keeps the background tab underlined while on the AIM page, and
-// clears the underline when the user navigates the active tab away.
+// navigates the active tab directly to the AIM host, keeps the background tab
+// underlined while on the AIM page, and clears the underline when the user
+// navigates the active tab away.
 IN_PROC_BROWSER_TEST_F(
-    ContextualTasksOmniboxContextManagementInteractiveUiTest,
+    ContextualTasksOmniboxAimTabContextManagementInteractiveUiTest,
     OmniboxAddNonCurrentTab_FulfillsInAimFullPageAndCleansUpOnExit) {
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kPrimaryTab);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kBackgroundTab1);
@@ -629,10 +649,26 @@ IN_PROC_BROWSER_TEST_F(
       VerifyUnderlinedTabs({1}),
 
       // Submit the query. Because the active tab (Tab 0) is not in context,
-      // `ContextualSearchboxHandler::OpenUrl` navigates Tab 0 to the AIM full
-      // page (`chrome://contextual-tasks/`) rather than opening the side panel.
+      // `ContextualSearchboxHandler::OpenUrl` navigates Tab 0 directly to the
+      // AIM page. Once the AIM page sets its thread ID (`mtid`),
+      // `ContextualTasksTabNavigationObserver` adopts the submitted session and
+      // keeps Tab 1 underlined until Tab 0 navigates away.
       SubmitAimComposeboxQuery("Summarize background tab"),
-      WaitForFullTabContextualTasksLoaded(kPrimaryTab),
+      WaitForWebContentsNavigation(kPrimaryTab),
+      CheckElement(
+          kPrimaryTab,
+          [](ui::TrackedElement* el) {
+            return AsInstrumentedWebContents(el)
+                ->web_contents()
+                ->GetLastCommittedURL()
+                .host();
+          },
+          std::string(kMockAimPageHost)),
+      ExecuteJs(kPrimaryTab, R"(() => {
+        const url = new URL(location.href);
+        url.searchParams.set('mtid', 'test_thread_id');
+        history.replaceState({}, '', url.toString());
+      })"),
       VerifyUnderlinedTabs({1}),
 
       // Navigating Tab 0 away from the AIM page clears the task session and

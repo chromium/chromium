@@ -36,7 +36,6 @@
 namespace contextual_tasks {
 
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
-DEFINE_ELEMENT_IDENTIFIER_VALUE(kInnerWebContentsId);
 
 DEFINE_CUSTOM_ELEMENT_EVENT_TYPE(kElementExistsEvent);
 DEFINE_CUSTOM_ELEMENT_EVENT_TYPE(kMenuOpenEvent);

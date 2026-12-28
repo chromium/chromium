@@ -1343,18 +1343,4 @@ IN_PROC_BROWSER_TEST_F(
             tab_list->GetActiveTab()->GetContents()->GetLastCommittedURL());
 }
 
-IN_PROC_BROWSER_TEST_F(
-    MockEligibilityServiceContextualTasksUiServiceInteractiveUiTest,
-    DoNotRedirectToAimDefaultUrl) {
-  EXPECT_CALL(*GetMockAimEligibilityService(browser()->GetProfile()),
-              IsAimEligible())
-      .WillRepeatedly(testing::Return(true));
-
-  EXPECT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-  TabListInterface* tab_list = TabListInterface::From(browser());
-  ASSERT_EQ(GURL(chrome::kChromeUIContextualTasksURL),
-            tab_list->GetActiveTab()->GetContents()->GetLastCommittedURL());
-}
-
 }  // namespace contextual_tasks

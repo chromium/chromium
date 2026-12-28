@@ -44,15 +44,12 @@
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
-#include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_close_tab_button.h"
 #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_ephemeral_button_controller.h"
 #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_ephemeral_button_utils.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
-#include "chrome/browser/ui/views/frame/immersive_mode_tester.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/profiles/avatar_toolbar_button.h"
 #include "chrome/browser/ui/views/side_panel/side_panel.h"
@@ -65,7 +62,6 @@
 #include "chrome/browser/ui/views/toolbar/webui_pinned_toolbar_actions.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
-#include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -520,7 +516,6 @@ class ContextualTasksEphemeralButtonInteractiveTestMixin
          {{"ContextualTasksExpandButtonOptions", "toolbar-close-button"}}},
         {contextual_tasks::kContextualTasksEphemeralBrandedEntryPoint,
          {{"ContextualTasksEntryPoint", "toolbar-ephemeral-branded"}}},
-        {contextual_tasks::kContextualTasksHideCloseButtonInVerticalTabs, {}},
         {contextual_tasks::kEnableContextualTasksPinButtonInToolbar, {}},
         {contextual_tasks::kContextualTasksPinningV2, {}},
         {contextual_tasks::kContextualTasksEphemeralPinButtonRefactor, {}},
@@ -938,51 +933,6 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksEphemeralButtonInteractiveTest,
       SetIsFuseboxEligible(false),
       EnsurePresent(kPinnedToolbarActionShowSidePanelContextualTasksElementId));
 }
-
-IN_PROC_BROWSER_TEST_F(ContextualTasksEphemeralButtonInteractiveTest,
-                       CloseButtonHiddenInVerticalTabs) {
-  RunTestSequence(
-      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
-      AddInstrumentedTab(kSecondTab, GetTestURL()),
-      SelectTab(kTabStripElementId, 0), CreateTaskForTab(0),
-      SimulateOpeningContextualTaskSidePanel(), SimulateNavigateToAiPage(),
-      // Ensure close button is visible in horizontal mode.
-      EnsurePresent(
-          ContextualTasksCloseTabButton::kContextualTasksCloseTabButton),
-      // Switch to vertical tabs.
-      Do([&]() {
-        auto* controller =
-            tabs::VerticalTabStripStateController::From(browser());
-        CHECK(controller);
-        controller->SetVerticalTabsEnabled(true);
-      }),
-      // Verify close button is hidden.
-      EnsureNotPresent(
-          ContextualTasksCloseTabButton::kContextualTasksCloseTabButton));
-}
-
-// Immersive fullscreen mode is only supported on ChromeOS and macOS.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
-IN_PROC_BROWSER_TEST_F(ContextualTasksEphemeralButtonInteractiveTest,
-                       CloseButtonHiddenInImmersiveMode) {
-  RunTestSequence(
-      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
-      AddInstrumentedTab(kSecondTab, GetTestURL()),
-      SelectTab(kTabStripElementId, 0), CreateTaskForTab(0),
-      SimulateOpeningContextualTaskSidePanel(), SimulateNavigateToAiPage(),
-      // Ensure close button is visible in non-immersive mode.
-      EnsurePresent(
-          ContextualTasksCloseTabButton::kContextualTasksCloseTabButton),
-      // Switch to immersive mode.
-      Do([&]() {
-        auto* controller = ImmersiveModeController::From(browser());
-        controller->SetEnabled(true);
-      }),
-      // Verify close button is hidden.
-      EnsureNotPresent(
-          ContextualTasksCloseTabButton::kContextualTasksCloseTabButton));
-}
-#endif
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksEphemeralButtonInteractiveTest,
                        HideButtonWhenPinned) {
@@ -1520,30 +1470,6 @@ IN_PROC_BROWSER_TEST_F(
                    kIPHContextualTasksEphemeralToolbarButtonFeature.name}),
           user_education::FeaturePromoClosedReason::kAbortedByFeature),
       EnsurePresent(kPinnedToolbarActionShowSidePanelContextualTasksElementId));
-}
-
-IN_PROC_BROWSER_TEST_F(ContextualTasksEphemeralButtonInteractiveTest,
-                       ButtonHidesOnContextualTasksPage) {
-  RunTestSequence(
-      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
-      AddInstrumentedTab(kSecondTab, GetTestURL()),
-      SelectTab(kTabStripElementId, 0),
-      EnsureNotPresent(
-          kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      CreateTaskForTab(0), SimulateOpeningContextualTaskSidePanel(),
-      SimulateClosingContextualTaskSidePanel(),
-      WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      NavigateWebContents(kFirstTab, GURL(chrome::kChromeUIContextualTasksURL)),
-      WaitForHide(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      Check([this]() {
-        content::WebContents* const web_contents =
-            browser()->GetTabStripModel()->GetWebContentsAt(0);
-        SessionID session_id =
-            sessions::SessionTabHelper::IdForTab(web_contents);
-        return !GetContextualTasksService()
-                    ->GetContextualTaskForTab(session_id)
-                    .has_value();
-      }));
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksEphemeralButtonInteractiveTest,
@@ -3002,8 +2928,6 @@ IN_PROC_BROWSER_TEST_F(
       // indicator should show, but "Close/Hide side panel" should not be
       // offered while the side panel is open.
       CreateTaskForTab(0), SimulateOpeningContextualTaskSidePanel(),
-      WaitForShow(
-          ContextualTasksCloseTabButton::kContextualTasksCloseTabButton),
       Check([&]() { return IsActiveIndicatorVisible(); }),
       ShowToolbarButtonContextMenu(
           kPinnedToolbarActionShowSidePanelContextualTasksElementId),
@@ -3394,7 +3318,6 @@ class ContextualTasksNonBrandedEntryPointCircleHighlightInteractiveTest
     return {
         {contextual_tasks::kContextualTasks,
          {{"ContextualTasksExpandButtonOptions", "toolbar-close-button"}}},
-        {contextual_tasks::kContextualTasksHideCloseButtonInVerticalTabs, {}},
         {contextual_tasks::kEnableContextualTasksPinButtonInToolbar, {}},
         {contextual_tasks::kContextualTasksPinnedButtonActiveIndicator,
          {{"ContextualTasksPinnedButtonActiveIndicatorCircleHighlight",

@@ -70,10 +70,6 @@
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/lens/test_lens_overlay_query_controller.h"
 #include "chrome/browser/ui/lens/test_lens_search_controller.h"
-#include "chrome/browser/ui/location_bar/location_bar.h"
-#include "chrome/browser/ui/omnibox/omnibox_controller.h"
-#include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
-#include "chrome/browser/ui/omnibox/omnibox_view.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -89,9 +85,6 @@
 #include "chrome/browser/ui/views/site_data/page_specific_site_data_dialog_controller.h"
 #include "chrome/browser/ui/views/site_data/site_data_row_view.h"
 #include "chrome/browser/ui/views/toolbar/pinned_action_test_accessor.h"
-#include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
-#include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/url_constants.h"
@@ -157,8 +150,6 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/accelerators/accelerator.h"
-#include "ui/base/clipboard/clipboard_monitor.h"
-#include "ui/base/clipboard/clipboard_observer.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/interaction/polling_state_observer.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -185,65 +176,12 @@ DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kGenericTab);
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kGenericTab2);
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kInnerWebContentsId);
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kNewTabId);
-DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kWebUIToolbarId);
 DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kElementExistsEvent);
 DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kElementDoesNotExistEvent);
 using MockContextualTasksEligibilityManager =
     contextual_tasks::TestContextualTasksEligibilityManager;
 using MockContextualTasksUiService =
     contextual_tasks::TestContextualTasksUiService;
-
-class ClipboardTextObserver
-    : public ui::test::ObservationStateObserver<std::u16string,
-                                                ui::ClipboardMonitor,
-                                                ui::ClipboardObserver> {
- public:
-  explicit ClipboardTextObserver(ui::ClipboardMonitor* clipboard_monitor)
-      : ObservationStateObserver<std::u16string,
-                                 ui::ClipboardMonitor,
-                                 ui::ClipboardObserver>(clipboard_monitor) {
-    PollClipboard();
-  }
-  ~ClipboardTextObserver() override = default;
-
-  // ObservationStateObserver:
-  std::u16string GetStateObserverInitialState() const override {
-    return std::u16string();
-  }
-
-  // ClipboardObserver:
-  void OnClipboardDataChanged() override { PollClipboard(); }
-
- private:
-  void PollClipboard() {
-    // When using `ui::TestClipboard` (via
-    // `content::BrowserTestClipboardScope`), clipboard reads/writes are
-    // synchronous. If we poll the clipboard synchronously during construction,
-    // the state change will be triggered before Kombucha has finished
-    // registering this observer, causing it to miss the notification. Deferring
-    // the poll via `PostTask` ensures the observer is fully registered and
-    // ready to receive the state change.
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(&ClipboardTextObserver::PollClipboardImpl,
-                                  weak_ptr_factory_.GetWeakPtr()));
-  }
-
-  void PollClipboardImpl() {
-    ui::Clipboard* clipboard = ui::Clipboard::GetForCurrentThread();
-    clipboard->ReadText(ui::ClipboardBuffer::kCopyPaste,
-                        /*data_dst=*/std::nullopt,
-                        base::BindOnce(&ClipboardTextObserver::GotClipboard,
-                                       weak_ptr_factory_.GetWeakPtr()));
-  }
-
-  void GotClipboard(std::u16string result) {
-    OnStateObserverStateChanged(std::move(result));
-  }
-
-  base::WeakPtrFactory<ClipboardTextObserver> weak_ptr_factory_{this};
-};
-
-DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ClipboardTextObserver, kClipboardText);
 
 }  // namespace
 
@@ -1131,8 +1069,6 @@ class ContextualTasksInteractiveUiTest
 };
 
 using ContextualTasksNonIncognitoInteractiveUiTest =
-    ContextualTasksInteractiveUiTest;
-using ContextualTasksSignedInInteractiveUiTest =
     ContextualTasksInteractiveUiTest;
 
 class ContextualTasksPinnedToolbarInteractiveUiTest
@@ -2827,25 +2763,24 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
 }
 
 // CUJ covered by this test:
-// 1) Opens Contextual Tasks in a tab.
+// 1) Opens Contextual Tasks in the side panel.
 // 2) In the Contextual Tasks <webview>, calls window.open() to a URL (not
 // about:blank) with target _blank.
-// 3) Verifies that the call returns a window
-// object.
+// 3) Verifies that the call returns a window object.
 // 4) Verifies that the window.open call was successful by verifying the
 // new tab opened.
 IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
                        WindowOpenBlank) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
   // logic is cleaned up.
-  const GURL kInterceptionUrl("https://www.google.com/search?udm=50");
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
   const GURL kTargetUrl("https://a.google.com/title1.html");
 
   RunTestSequence(
       InstrumentTab(kPrimaryTab, 0), SelectTab(kTabStripElementId, 0),
-      // 1) Opens Contextual Tasks in a tab.
-      OpenContextualTasksInCurrentTab(kInterceptionUrl),
-      InstrumentInnerWebContents(kInnerWebContentsId, kPrimaryTab, 0),
+      // 1) Opens Contextual Tasks in the side panel.
+      OpenContextualTasksInSidePanel(kSidePanelId),
+      InstrumentInnerWebContents(kInnerWebContentsId, kSidePanelId, 0),
 
       WithElement(kInnerWebContentsId, [kTargetUrl](ui::TrackedElement* el) {
         auto* web_contents = AsInstrumentedWebContents(el)->web_contents();
@@ -2909,7 +2844,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
 }
 
 // CUJ covered by this test:
-// 1) Opens Contextual Tasks in a tab.
+// 1) Opens Contextual Tasks in the side panel.
 // 2) Call window.open from the Contextual Tasks <webview>.
 // 3) In the opened window, call window.opener.postMessage.
 // 4) Verify the postMessage is received in the <webview>.
@@ -2917,27 +2852,29 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
                        PostMessageToDummyOpenerRoutedToWebview) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
   // logic is cleaned up.
-  const GURL kActiveTabUrl =
-      https_server_.GetURL("myaccount.google.com", "/title1.html");
   const GURL clicked_url =
       https_server_.GetURL("myaccount.google.com", "/title1.html#citation");
-  const GURL kInterceptionUrl =
-      https_server_.GetURL(kMockAimPageHost, "/search?udm=50");
 
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOpenedTab);
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kPrimaryTab2);
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kInnerWebContentsId2);
 
-  // Step 1: Open Contextual Tasks in a Tab
-  auto sequence =
-      Steps(InstrumentTab(kPrimaryTab, 0), SelectTab(kTabStripElementId, 0),
-            OpenContextualTasksInCurrentTab(kInterceptionUrl),
-            InstrumentInnerWebContents(kInnerWebContentsId, kPrimaryTab, 0));
+  const std::string check_message_script = R"(
+          new Promise((resolve) => {
+            if (window.receivedMessages &&
+                window.receivedMessages.includes("hello_from_opened_page")) {
+              resolve(true);
+            } else {
+              window.messagePromiseResolver = resolve;
+            }
+          });
+        )";
 
-  sequence = Steps(
-      std::move(sequence),
-      // 1. Inject listener in the <webview> to collect
-      // received messages.
+  RunTestSequence(
+      InstrumentTab(kPrimaryTab, 0), SelectTab(kTabStripElementId, 0),
+      OpenContextualTasksInSidePanel(kSidePanelId),
+      InstrumentInnerWebContents(kInnerWebContentsId, kSidePanelId, 0),
+
+      // 1. Inject listener in the <webview> to collect received messages.
       WithElement(kInnerWebContentsId,
                   base::BindOnce([](ui::TrackedElement* el) {
                     std::string setup_listener = R"(
@@ -2976,7 +2913,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
                       },
                       clicked_url)),
 
-      // 4. Wait for the opened tab to finish loading
+      // 4. Wait for the opened tab to finish loading.
       WaitForWebContentsNavigation(kOpenedTab, clicked_url),
 
       // 5. Verify window.opener is non-null and call postMessage from the
@@ -2999,8 +2936,33 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
                     EXPECT_EQ("ok", content::EvalJs(wc, post_message_script));
                   })),
 
-      // Switch back to the original tab.
-      SelectTab(kTabStripElementId, 0));
+      // Switch back to the original tab and verify the side panel <webview>
+      // received the postMessage.
+      SelectTab(kTabStripElementId, 0), WaitForShow(kInnerWebContentsId),
+      WithElement(kInnerWebContentsId,
+                  base::BindOnce(
+                      [](std::string script, ui::TrackedElement* el) {
+                        auto* wc =
+                            AsInstrumentedWebContents(el)->web_contents();
+                        EXPECT_EQ(true, content::EvalJs(wc, script));
+                      },
+                      check_message_script)));
+}
+
+// CUJ covered by this test:
+// 1) Opens Contextual Tasks in the side panel.
+// 2) Call window.open from the Contextual Tasks <webview>.
+// 3) In the opened window, call window.opener.postMessage.
+// 4) Verify the postMessage is received in the <webview>.
+IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
+                       PopupPostMessageToOpenerRoutedToWebview) {
+  // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
+  // logic is cleaned up.
+  const GURL clicked_url =
+      https_server_.GetURL("myaccount.google.com", "/title1.html#citation");
+
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOpenedPopup);
 
   const std::string check_message_script = R"(
           new Promise((resolve) => {
@@ -3013,77 +2975,12 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
           });
         )";
 
-  // If AimTriggeredThreadLinks is enabled, the window.open call opens in a new
-  // tab, so the original contextual tasks tab still exists.
-  if (GetAimTriggeredThreadLinksParam()) {
-    sequence = Steps(
-        std::move(sequence), WaitForShow(kInnerWebContentsId),
-        WithElement(kInnerWebContentsId,
-                    base::BindOnce(
-                        [](std::string script, ui::TrackedElement* el) {
-                          auto* wc =
-                              AsInstrumentedWebContents(el)->web_contents();
-                          EXPECT_EQ(true, content::EvalJs(wc, script));
-                        },
-                        check_message_script)));
-  } else {
-    // If AimTriggeredThreadLinks is disabled, the window.open call moves
-    // Contextual Tasks into the side panel. Therefore, instrument the side
-    // panel <webview> and ensure the postMessage was received.
-    sequence = Steps(
-        std::move(sequence),
-        WaitForShow(kContextualTasksSidePanelWebViewElementId),
-        NameViewRelative(kContextualTasksSidePanelWebViewElementId,
-                         "SidePanelContentWebViewName",
-                         [](ContextualTasksWebView* web_view) -> views::View* {
-                           return web_view->content_web_view();
-                         }),
-        InstrumentNonTabWebView(kPrimaryTab2, "SidePanelContentWebViewName"),
-        InstrumentInnerWebContents(kInnerWebContentsId2, kPrimaryTab2, 0),
-        WaitForShow(kInnerWebContentsId2),
-        WithElement(kInnerWebContentsId2,
-                    base::BindOnce(
-                        [](std::string script, ui::TrackedElement* el) {
-                          auto* wc =
-                              AsInstrumentedWebContents(el)->web_contents();
-                          EXPECT_EQ(true, content::EvalJs(wc, script));
-                        },
-                        check_message_script)));
-  }
+  RunTestSequence(InAnyContext(Steps(
+      InstrumentTab(kPrimaryTab, 0), SelectTab(kTabStripElementId, 0),
+      OpenContextualTasksInSidePanel(kSidePanelId),
+      InstrumentInnerWebContents(kInnerWebContentsId, kSidePanelId, 0),
 
-  RunTestSequence(std::move(sequence));
-}
-
-// CUJ covered by this test:
-// 1) Opens Contextual Tasks in a tab.
-// 2) Call window.open from the Contextual Tasks <webview>.
-// 3) In the opened window, call window.opener.postMessage.
-// 4) Verify the postMessage is received in the <webview>.
-IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
-                       PopupPostMessageToOpenerRoutedToWebview) {
-  // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
-  // logic is cleaned up.
-  const GURL kActiveTabUrl =
-      https_server_.GetURL("myaccount.google.com", "/title1.html");
-  const GURL clicked_url =
-      https_server_.GetURL("myaccount.google.com", "/title1.html#citation");
-  const GURL kInterceptionUrl =
-      https_server_.GetURL(kMockAimPageHost, "/search?udm=50");
-
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOpenedPopup);
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kPrimaryTab2);
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kInnerWebContentsId2);
-
-  // Step 1: Open Contextual Tasks in a Tab
-  auto sequence =
-      Steps(InstrumentTab(kPrimaryTab, 0), SelectTab(kTabStripElementId, 0),
-            OpenContextualTasksInCurrentTab(kInterceptionUrl),
-            InstrumentInnerWebContents(kInnerWebContentsId, kPrimaryTab, 0));
-
-  sequence = Steps(
-      std::move(sequence),
-      // 1. Inject listener in the <webview> to collect
-      // received messages.
+      // 1. Inject listener in the <webview> to collect received messages.
       WithElement(kInnerWebContentsId,
                   base::BindOnce([](ui::TrackedElement* el) {
                     std::string setup_listener = R"(
@@ -3106,7 +3003,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
       // a new window.
       InstrumentNextTab(kOpenedPopup, AnyBrowser()),
 
-      // 3. Within the guest view, call window.open with popup=yes
+      // 3. Within the guest view, call window.open with popup=yes.
       WithElement(kInnerWebContentsId,
                   base::BindOnce(
                       [](GURL url, ui::TrackedElement* el) {
@@ -3123,23 +3020,23 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
                       },
                       clicked_url)),
 
-      // 4. Wait for the opened popup to finish loading
+      // 4. Wait for the opened popup to finish loading.
       WaitForWebContentsNavigation(kOpenedPopup, clicked_url),
 
       // Check that the popup window is focused when it is opened.
-      CheckElement(
-          kOpenedPopup, base::BindOnce([](ui::TrackedElement* el) {
-            auto* wc = AsInstrumentedWebContents(el)->web_contents();
-            tabs::TabInterface* tab = tabs::TabInterface::GetFromContents(wc);
-            BrowserWindowInterface* popup_browser =
-                tab->GetBrowserWindowInterface();
-            EXPECT_TRUE(popup_browser);
-            EXPECT_TRUE(ui_test_utils::IsBrowserActive(popup_browser));
-            return true;
-          })),
+      CheckElement(kOpenedPopup, base::BindOnce([](ui::TrackedElement* el) {
+                     auto* wc = AsInstrumentedWebContents(el)->web_contents();
+                     tabs::TabInterface* tab =
+                         tabs::TabInterface::GetFromContents(wc);
+                     BrowserWindowInterface* popup_browser =
+                         tab->GetBrowserWindowInterface();
+                     EXPECT_TRUE(popup_browser);
+                     EXPECT_TRUE(ui_test_utils::IsBrowserActive(popup_browser));
+                     return true;
+                   })),
 
       // 5. Verify window.opener is non-null and call postMessage from the
-      // opened popup
+      // opened popup.
       WithElement(kOpenedPopup, base::BindOnce([](ui::TrackedElement* el) {
                     auto* wc = AsInstrumentedWebContents(el)->web_contents();
                     std::string post_message_script = R"(
@@ -3156,58 +3053,18 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
             })();
           )";
                     EXPECT_EQ("ok", content::EvalJs(wc, post_message_script));
-                  })));
+                  })),
 
-  const std::string check_message_script = R"(
-          new Promise((resolve) => {
-            if (window.receivedMessages &&
-                window.receivedMessages.includes("hello_from_opened_page")) {
-              resolve(true);
-            } else {
-              window.messagePromiseResolver = resolve;
-            }
-          });
-        )";
-
-  // If AimTriggeredThreadLinks is enabled, the window.open call opens in a new
-  // tab, so the original contextual tasks tab still exists.
-  if (GetAimTriggeredThreadLinksParam()) {
-    sequence = Steps(
-        std::move(sequence), WaitForShow(kInnerWebContentsId),
-        WithElement(kInnerWebContentsId,
-                    base::BindOnce(
-                        [](std::string script, ui::TrackedElement* el) {
-                          auto* wc =
-                              AsInstrumentedWebContents(el)->web_contents();
-                          EXPECT_EQ(true, content::EvalJs(wc, script));
-                        },
-                        check_message_script)));
-  } else {
-    // If AimTriggeredThreadLinks is disabled, the window.open call moves
-    // Contextual Tasks into the side panel. Therefore, instrument the side
-    // panel <webview> and ensure the postMessage was received.
-    sequence = Steps(
-        std::move(sequence),
-        WaitForShow(kContextualTasksSidePanelWebViewElementId),
-        NameViewRelative(kContextualTasksSidePanelWebViewElementId,
-                         "SidePanelContentWebViewName",
-                         [](ContextualTasksWebView* web_view) -> views::View* {
-                           return web_view->content_web_view();
-                         }),
-        InstrumentNonTabWebView(kPrimaryTab2, "SidePanelContentWebViewName"),
-        InstrumentInnerWebContents(kInnerWebContentsId2, kPrimaryTab2, 0),
-        WaitForShow(kInnerWebContentsId2),
-        WithElement(kInnerWebContentsId2,
-                    base::BindOnce(
-                        [](std::string script, ui::TrackedElement* el) {
-                          auto* wc =
-                              AsInstrumentedWebContents(el)->web_contents();
-                          EXPECT_EQ(true, content::EvalJs(wc, script));
-                        },
-                        check_message_script)));
-  }
-
-  RunTestSequence(InAnyContext(std::move(sequence)));
+      // Verify the side panel <webview> received the postMessage.
+      WaitForShow(kInnerWebContentsId),
+      WithElement(kInnerWebContentsId,
+                  base::BindOnce(
+                      [](std::string script, ui::TrackedElement* el) {
+                        auto* wc =
+                            AsInstrumentedWebContents(el)->web_contents();
+                        EXPECT_EQ(true, content::EvalJs(wc, script));
+                      },
+                      check_message_script)))));
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -3702,15 +3559,13 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksNonIncognitoInteractiveUiTest,
                                        /*expected_added_input_names=*/{}));
 }
 
-// CUJ covered by this test:
-// 1) User navigates to google search contextual tasks trigger URL (udm=50)
-// 2) The tab should navigate to chrome://contextual-tasks
-// 3) The composebox becomes visible and the input field is focused
-IN_PROC_BROWSER_TEST_P(ContextualTasksSignedInInteractiveUiTest,
+// This tests the following CUJ:
+//  (1) User opens the Contextual Tasks side panel on the active tab.
+//  (2) The composebox becomes visible and its input field receives focus on
+//      initial load.
+IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
                        FocusComposeboxOnInitialLoad) {
-  // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
-  // logic is cleaned up.
-  const GURL kInterceptionUrl("https://www.google.com/search?udm=50");
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
 
   StateChange composebox_focused;
   composebox_focused.type = StateChange::Type::kExistsAndConditionTrue;
@@ -3729,8 +3584,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksSignedInInteractiveUiTest,
 
   RunTestSequence(InstrumentTab(kPrimaryTab, 0),
                   SelectTab(kTabStripElementId, 0),
-                  OpenContextualTasksInCurrentTab(kInterceptionUrl),
-                  WaitForStateChange(kPrimaryTab, composebox_focused));
+                  OpenContextualTasksInSidePanel(kSidePanelId),
+                  WaitForStateChange(kSidePanelId, composebox_focused));
 }
 
 class ContextualTasksSidePanelOnlyInteractiveUiTest
@@ -3790,12 +3645,12 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksSidePanelOnlyInteractiveUiTest,
 }
 
 // CUJ covered by this test:
-// 1) Opens Contextual Tasks in a tab.
+// 1) Opens Contextual Tasks in the side panel.
 // 2) Call window.open from the Contextual Tasks <webview>.
 // 3) The window opens in a new tab.
 // 4) In the <webview>, call location.href on the opened window.
 // 5) Verify the opened tab navigates to the new URL.
-// 6) Verify the original contextual tasks tab is still there.
+// 6) Verify the Contextual Tasks side panel is still open on the original tab.
 IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
                        LocationHrefRedirectedToOpenedTab) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
@@ -3805,25 +3660,19 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
         << "Requires AimTriggeredThreadLinks (window tracking) enabled";
   }
 
-  const GURL kActiveTabUrl =
-      https_server_.GetURL("myaccount.google.com", "/title1.html");
   const GURL initial_url =
       https_server_.GetURL("myaccount.google.com", "/title1.html#citation");
   const GURL new_url =
       https_server_.GetURL("myaccount.google.com", "/title2.html");
-  const GURL kInterceptionUrl =
-      https_server_.GetURL(kMockAimPageHost, "/search?udm=50");
 
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOpenedTab);
 
-  // Step 1: Open Contextual Tasks in a Tab
-  auto sequence =
-      Steps(InstrumentTab(kPrimaryTab, 0), SelectTab(kTabStripElementId, 0),
-            OpenContextualTasksInCurrentTab(kInterceptionUrl),
-            InstrumentInnerWebContents(kInnerWebContentsId, kPrimaryTab, 0));
+  RunTestSequence(
+      InstrumentTab(kPrimaryTab, 0), SelectTab(kTabStripElementId, 0),
+      OpenContextualTasksInSidePanel(kSidePanelId),
+      InstrumentInnerWebContents(kInnerWebContentsId, kSidePanelId, 0),
 
-  sequence = Steps(
-      std::move(sequence),
       // 1. Set up instrumenting the next tab BEFORE we trigger window.open to
       // avoid race conditions.
       InstrumentNextTab(kOpenedTab),
@@ -3872,10 +3721,9 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
       // 5. Verify the opened tab navigates to the new URL.
       WaitForWebContentsNavigation(kOpenedTab, new_url),
 
-      // 6. Switch back to the original tab and verify it's still there.
+      // 6. Switch back to the original tab and verify the side panel is still
+      // shown.
       SelectTab(kTabStripElementId, 0), WaitForShow(kInnerWebContentsId));
-
-  RunTestSequence(std::move(sequence));
 }
 
 IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
@@ -3890,246 +3738,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
       OpenContextualTasksInSidePanel(kSidePanelId),
       WaitForElementExists(kSidePanelId, kLensIcon),
       WaitForJsResultAt(kSidePanelId, kLensIcon, "el => !el.disabled", true));
-}
-
-class ContextualTasksCopyUrlTest
-    : public ContextualTasksInteractiveUiTestBase,
-      public testing::WithParamInterface<std::tuple<UserVariation, bool>> {
- public:
-  ContextualTasksCopyUrlTest() = default;
-  ~ContextualTasksCopyUrlTest() override = default;
-
-  void SetUpFeatureList() override {
-    auto enabled = GetDefaultEnabledFeatures();
-    auto disabled = GetDefaultDisabledFeatures();
-    std::vector<base::test::FeatureRef> webui_features = {
-        features::kInitialWebUI, features::kWebUILocationBar};
-    if (IsWebUI()) {
-      for (const auto& f : webui_features) {
-        enabled.push_back({*f, {}});
-      }
-    } else {
-      for (const auto& f : webui_features) {
-        disabled.push_back(f);
-      }
-    }
-    feature_list_.InitWithFeaturesAndParameters(enabled, disabled);
-  }
-
-  bool IsWebUI() const { return std::get<1>(GetParam()); }
-
-  views::WebView* GetWebUIToolbarWebView() {
-    return ::GetWebUIToolbarWebView(browser())->GetWebViewForTesting();
-  }
-
-  ui::test::InteractiveTestApi::MultiStep SetupTest() {
-    if (IsWebUI()) {
-      return Steps(
-          InstrumentTab(kPrimaryTab),
-          InstrumentNonTabWebView(kWebUIToolbarId, GetWebUIToolbarWebView(),
-                                  /*wait_for_ready=*/true));
-    } else {
-      return Steps(InstrumentTab(kPrimaryTab));
-    }
-  }
-
-  ui::test::InteractiveTestApi::MultiStep FocusAndCopy(
-      ui::Accelerator focus_accelerator,
-      ui::Accelerator copy_accelerator) {
-    const WebContentsInteractionTestUtil::DeepQuery kTextInputDeepQuery = {
-        "toolbar-app", "location-bar", "readonly-omnibox", "#textInput",
-        "#input"};
-    const WebContentsInteractionTestUtil::DeepQuery kReadonlyOmniboxDeepQuery =
-        {"toolbar-app", "location-bar", "readonly-omnibox"};
-    if (IsWebUI()) {
-      return Steps(
-          WaitForJsResultAt(kWebUIToolbarId, kTextInputDeepQuery,
-                            "el => el.value.includes('google.com/search')"),
-          FocusWebContents(kPrimaryTab),
-          SendAccelerator(kBrowserViewElementId, focus_accelerator),
-          WaitForJsResultAt(kWebUIToolbarId, kTextInputDeepQuery,
-                            "el => el.matches(':focus-visible')"),
-          ExecuteJsAt(kWebUIToolbarId, kTextInputDeepQuery,
-                      "(el) => { el.select(); }"),
-          WaitForJsResultAt(
-              kWebUIToolbarId, kReadonlyOmniboxDeepQuery,
-              "el => Boolean(el.adjustedCopyResult?.adjustedText?.startsWith("
-              "'https://www.google.com/search?udm=50&q=test'))"),
-          ExecuteJsAt(kWebUIToolbarId, kTextInputDeepQuery,
-                      "(el) => { document.execCommand('copy'); }"));
-    } else {
-      return Steps(FocusWebContents(kPrimaryTab),
-                   SendAccelerator(kBrowserViewElementId, focus_accelerator),
-                   SendAccelerator(kOmniboxElementId, copy_accelerator));
-    }
-  }
-
- protected:
-  UserVariation GetUserVariation() const override {
-    return std::get<0>(GetParam());
-  }
-};
-
-IN_PROC_BROWSER_TEST_P(ContextualTasksCopyUrlTest, CopyUrl) {
-  // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
-  // logic is cleaned up.
-  content::BrowserTestClipboardScope test_clipboard_scope;
-  const GURL kInterceptionUrl("https://www.google.com/search?udm=50&q=test");
-
-  ui::Accelerator focus_accelerator;
-  ui::Accelerator copy_accelerator;
-  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
-  ASSERT_TRUE(browser_view->GetAcceleratorForCommandId(IDC_FOCUS_LOCATION,
-                                                       &focus_accelerator));
-  ASSERT_TRUE(
-      browser_view->GetAcceleratorForCommandId(IDC_COPY, &copy_accelerator));
-
-  RunTestSequence(
-      SetupTest(), SelectTab(kTabStripElementId, 0),
-      OpenContextualTasksInCurrentTab(kInterceptionUrl),
-
-      // Instrument the inner WebContents and wait for it to load.
-      InstrumentInnerWebContents(kInnerWebContentsId, kPrimaryTab, 0),
-
-      // Observe clipboard state before copying so the monitor observer is ready
-      // before the clipboard data changes.
-      ObserveState(kClipboardText,
-                   []() { return ui::ClipboardMonitor::GetInstance(); }),
-      FocusAndCopy(focus_accelerator, copy_accelerator),
-
-      // The display URL is chrome://google.com/search?q=test&udm=50 (with
-      // chrome:// scheme) but when copied it should be swapped to
-      // https://www.google.com/search?udm=50&q=test...
-      WaitForState(
-          kClipboardText,
-          testing::ResultOf(
-              [](const std::u16string& s) { return base::UTF16ToUTF8(s); },
-              testing::StartsWith(
-                  "https://www.google.com/search?udm=50&q=test"))),
-      StopObservingState(kClipboardText),
-      UninstrumentWebContents(kInnerWebContentsId,
-                              /*fail_if_not_instrumented=*/false));
-}
-
-IN_PROC_BROWSER_TEST_P(ContextualTasksCopyUrlTest, FocusAndBlur) {
-  // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
-  // logic is cleaned up.
-  const bool is_webui = IsWebUI();
-
-#if BUILDFLAG(IS_LINUX) && defined(MEMORY_SANITIZER)
-  if (is_webui) {
-    // TODO(crbug.com/546594688): Re-enable test
-    GTEST_SKIP() << "Disabled on Linux MSan for WebUI because test flakiness";
-  }
-#endif
-  const GURL kInterceptionUrl("https://www.google.com/search?udm=50&q=test");
-
-  ui::Accelerator focus_accelerator;
-  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
-  ASSERT_TRUE(browser_view->GetAcceleratorForCommandId(IDC_FOCUS_LOCATION,
-                                                       &focus_accelerator));
-
-  const WebContentsInteractionTestUtil::DeepQuery kTextInputDeepQuery = {
-      "toolbar-app", "location-bar", "readonly-omnibox", "#textInput",
-      "#input"};
-
-  auto focus_omnibox = [this, focus_accelerator, kTextInputDeepQuery,
-                        is_webui]() {
-    if (is_webui) {
-      // WebUI
-      return Steps(FocusWebContents(kPrimaryTab),
-                   SendAccelerator(kBrowserViewElementId, focus_accelerator),
-                   WaitForJsResultAt(kWebUIToolbarId, kTextInputDeepQuery,
-                                     "el => el.matches(':focus-visible')"));
-    } else {
-      // Views
-      return Steps(FocusWebContents(kPrimaryTab),
-                   FocusElement(kOmniboxElementId));
-    }
-  };
-
-  auto get_omnibox_state = [browser_view](bool* in_progress,
-                                          std::u16string* text) {
-    return [browser_view, in_progress, text]() {
-      LocationBar* lb = browser_view->GetLocationBar();
-      if (in_progress) {
-        *in_progress =
-            lb->GetOmniboxController()->edit_model()->user_input_in_progress();
-      }
-      if (text) {
-        *text = lb->GetOmniboxView()->GetText();
-      }
-    };
-  };
-
-  bool in_progress = false;
-  std::u16string initial_text;
-  std::u16string modified_text;
-
-  RunTestSequence(
-      SetupTest(), SelectTab(kTabStripElementId, 0),
-      OpenContextualTasksInCurrentTab(kInterceptionUrl),
-
-      // Instrument the inner WebContents and wait for it to load.
-      InstrumentInnerWebContents(kInnerWebContentsId, kPrimaryTab, 0),
-
-      // 1. Focus the omnibox.
-      focus_omnibox(),
-
-      // 2. Verify user_input_in_progress is false.
-      Do(get_omnibox_state(&in_progress, &initial_text)),
-      Check([&in_progress]() { return !in_progress; },
-            "Verify user_input_in_progress is false initially"),
-
-      // 3. Type "a".
-      If([is_webui]() { return is_webui; },
-         Then(SendKeyPress(kWebUIToolbarId, ui::VKEY_A)),
-         Else(SendKeyPress(kOmniboxElementId, ui::VKEY_A))),
-
-      // For WebUI, wait for the JS value to update to "a".
-      If([is_webui]() { return is_webui; },
-         Then(WaitForJsResultAt(kWebUIToolbarId, kTextInputDeepQuery,
-                                "el => el.value === 'a'"))),
-
-      // 4. Verify user_input_in_progress is true, and text is "a".
-      Do(get_omnibox_state(&in_progress, &modified_text)),
-      Check([&in_progress]() { return in_progress; },
-            "Verify user_input_in_progress is true after typing"),
-      Check([&modified_text]() { return modified_text == u"a"; },
-            "Verify text is 'a' after typing"),
-
-      // 5. Blur the omnibox.
-      FocusWebContents(kPrimaryTab),
-
-      // 6. Verify user_input_in_progress is still true, and text is still "a"
-      // (not reverted).
-      Do(get_omnibox_state(&in_progress, &modified_text)),
-      Check([&in_progress]() { return in_progress; },
-            "Verify user_input_in_progress is still true after blur"),
-      Check([&modified_text]() { return modified_text == u"a"; },
-            "Verify text is still 'a' after blur"),
-
-      // 7. Focus it again, and press ESC to revert.
-      focus_omnibox(),
-      If([is_webui]() { return is_webui; },
-         Then(SendKeyPress(kWebUIToolbarId, ui::VKEY_ESCAPE)),
-         Else(SendKeyPress(kOmniboxElementId, ui::VKEY_ESCAPE))),
-
-      // For WebUI, wait for the JS value to revert (not be "a").
-      If([is_webui]() { return is_webui; },
-         Then(WaitForJsResultAt(kWebUIToolbarId, kTextInputDeepQuery,
-                                "el => el.value !== 'a'"))),
-
-      // 8. Verify user_input_in_progress is false, and text is reverted to
-      // initial.
-      Do(get_omnibox_state(&in_progress, &modified_text)),
-      Check([&in_progress]() { return !in_progress; },
-            "Verify user_input_in_progress is false after revert"),
-      Check([&modified_text,
-             &initial_text]() { return modified_text == initial_text; },
-            "Verify text is reverted after revert"),
-      UninstrumentWebContents(kInnerWebContentsId,
-                              /*fail_if_not_instrumented=*/false));
 }
 
 // This tests the following CUJ:
@@ -4870,18 +4478,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksEphemeralToolbarInteractiveUiTest,
                     kPinnedToolbarActionShowSidePanelContextualTasksElementId)));
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    ContextualTasksCopyUrlTest,
-    testing::Combine(testing::Values(UserVariation::kSignedIn),
-                     testing::Bool()),
-    [](const testing::TestParamInfo<std::tuple<UserVariation, bool>>& info) {
-      return base::StrCat(
-          {UserVariationToString(testing::TestParamInfo<UserVariation>(
-               std::get<0>(info.param), info.index)),
-           std::get<1>(info.param) ? "_WebUI" : "_Views"});
-    });
-
 INSTANTIATE_TEST_SUITE_P(All,
                          ContextualTasksInteractiveUiTest,
                          testing::Values(UserVariation::kSignedIn,
@@ -4893,11 +4489,6 @@ INSTANTIATE_TEST_SUITE_P(All,
                          ContextualTasksNonIncognitoInteractiveUiTest,
                          testing::Values(UserVariation::kSignedIn,
                                          UserVariation::kSignedOut),
-                         &UserVariationToString);
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         ContextualTasksSignedInInteractiveUiTest,
-                         testing::Values(UserVariation::kSignedIn),
                          &UserVariationToString);
 
 INSTANTIATE_TEST_SUITE_P(All,

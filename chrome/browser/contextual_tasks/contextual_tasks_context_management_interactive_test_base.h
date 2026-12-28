@@ -18,7 +18,6 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_interactive_test_base.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_view.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
-#include "chrome/common/webui_url_constants.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -28,7 +27,6 @@
 namespace contextual_tasks {
 
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
-DECLARE_ELEMENT_IDENTIFIER_VALUE(kInnerWebContentsId);
 
 DECLARE_CUSTOM_ELEMENT_EVENT_TYPE(kElementExistsEvent);
 DECLARE_CUSTOM_ELEMENT_EVENT_TYPE(kMenuOpenEvent);
@@ -357,41 +355,6 @@ class ContextualTasksContextManagementInteractiveTestBase
   // Shows the Contextual Tasks side panel and instruments its WebContents.
   auto OpenSidePanelWithWebContents() {
     return Steps(ShowSidePanel(), InstrumentOpenedSidePanel());
-  }
-
-  // Waits for a full-tab Contextual Tasks navigation
-  // (`chrome://contextual-tasks/`) and its embedded `<webview>`
-  // (`#threadFrame`) to finish initializing, including
-  // `ContextualTasksUI::CreatePageHandler` and `FrameNavObserver`'s
-  // `window.history.replaceState` URL sync. Navigating away before the initial
-  // `<webview>` load and `replaceState` settle causes `NavigateWebContents` to
-  // observe the in-flight same-document `replaceState` URL change instead of
-  // the new navigation.
-  auto WaitForFullTabContextualTasksLoaded(
-      const ui::ElementIdentifier& contents_id) {
-    StateChange initial_load_done;
-    initial_load_done.type = StateChange::Type::kExistsAndConditionTrue;
-    initial_load_done.where = {"contextual-tasks-app"};
-    initial_load_done.test_function =
-        "el => el.hasFinishedTopLevelNavigationForTesting_ === true && "
-        "!el.isFrameLoading && !el.pendingUrl_";
-    initial_load_done.event = kElementExistsEvent;
-    initial_load_done.continue_across_navigation = true;
-
-    return Steps(
-        WaitForWebContentsNavigation(contents_id),
-        CheckElement(
-            contents_id,
-            [](ui::TrackedElement* el) {
-              return AsInstrumentedWebContents(el)
-                  ->web_contents()
-                  ->GetLastCommittedURL()
-                  .host();
-            },
-            std::string(chrome::kChromeUIContextualTasksHost)),
-        InstrumentInnerWebContents(kInnerWebContentsId, contents_id, 0),
-        WaitForStateChange(contents_id, initial_load_done),
-        UninstrumentWebContents(kInnerWebContentsId));
   }
 
   // Returns the task ID that the tab at `index` is associated with in
