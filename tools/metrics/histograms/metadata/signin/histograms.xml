@@ -96,7 +96,7 @@ chromium-metrics-reviews@google.com.
                choice."/>
 </variants>
 
-<!-- LINT.ThenChange(//components/signin/core/browser/account_preview_metrics_recorder.cc:GetBlessedAccountStatusSuffix) -->
+<!-- LINT.ThenChange(//components/signin/public/browser/account_preview_metrics_recorder.cc:GetBlessedAccountStatusSuffix) -->
 
 <!--LINT.IfChange(BoundSessionOrigin) -->
 

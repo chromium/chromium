@@ -20,8 +20,8 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/common/channel_info.h"
 #include "components/prefs/pref_service.h"
-#include "components/signin/core/browser/account_preview_data_service_impl.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "components/signin/public/browser/account_preview_data_service_impl.h"
 #include "content/public/browser/storage_partition.h"
 #endif
 

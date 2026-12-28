@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/account_preview_data_service_impl.h"
+#include "components/signin/public/browser/account_preview_data_service_impl.h"
 
 #include <absl/container/flat_hash_set.h>
 
@@ -29,15 +29,15 @@
 #include "components/prefs/pref_service.h"
 #include "components/signin/core/browser/account_list_utils.h"
 #include "components/signin/core/browser/account_preview_data.h"
-#include "components/signin/core/browser/account_preview_data_fetcher.h"
-#include "components/signin/core/browser/account_preview_heuristic.h"
-#include "components/signin/core/browser/account_preview_metrics_recorder.h"
 #include "components/signin/public/base/persistent_repeating_timer.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_client.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "components/signin/public/browser/account_preview_data_fetcher.h"
+#include "components/signin/public/browser/account_preview_heuristic.h"
+#include "components/signin/public/browser/account_preview_metrics_recorder.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"

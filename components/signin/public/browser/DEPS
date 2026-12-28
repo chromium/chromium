@@ -3,6 +3,12 @@ include_rules = [
   "+components/signin/public",
   # Remove this after moving AccountReconcilor from core/browser.
   "+components/signin/core/browser",
+  "+components/sync/base/data_type.h",
+  "+components/sync/base/sync_util.h",
+  "+components/sync/base/time.h",
+  "+components/sync/protocol/sync_enums.pb.h",
+  "+components/sync/service/sync_service.h",
+  "+mojo/public/cpp/bindings/pending_remote.h",
 ]
 
 specific_include_rules = {
@@ -11,5 +17,6 @@ specific_include_rules = {
   ],
   ".*unittest\\.cc": [
     "+components/feature_engagement/test",
+    "+components/sync/test",
   ],
 }

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/account_metrics_id_allocator.h"
+#include "components/signin/public/browser/account_metrics_id_allocator.h"
 
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"

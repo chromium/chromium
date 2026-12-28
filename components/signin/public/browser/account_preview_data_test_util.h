@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_PREVIEW_DATA_TEST_UTIL_H_
-#define COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_PREVIEW_DATA_TEST_UTIL_H_
+#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_TEST_UTIL_H_
+#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_TEST_UTIL_H_
 
 #include <string>
 #include <vector>
 
-#include "components/signin/core/browser/account_preview_data_fetcher.h"
+#include "components/signin/public/browser/account_preview_data_fetcher.h"
 #include "net/base/net_errors.h"
 
 namespace network {
@@ -74,4 +74,4 @@ void SimulateSuccessfulFetch(
 
 }  // namespace signin
 
-#endif  // COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_PREVIEW_DATA_TEST_UTIL_H_
+#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_TEST_UTIL_H_

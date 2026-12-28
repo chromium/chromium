@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_METRICS_ID_ALLOCATOR_H_
-#define COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_METRICS_ID_ALLOCATOR_H_
+#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_METRICS_ID_ALLOCATOR_H_
+#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_METRICS_ID_ALLOCATOR_H_
 
 #include <optional>
 
@@ -25,4 +25,4 @@ std::optional<int> GetOrAllocateAccountMetricsId(SigninPrefs& signin_prefs,
 
 }  // namespace signin
 
-#endif  // COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_METRICS_ID_ALLOCATOR_H_
+#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_METRICS_ID_ALLOCATOR_H_

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/account_preview_data_service_impl.h"
+#include "components/signin/public/browser/account_preview_data_service_impl.h"
 
 #include <optional>
 #include <string>
@@ -29,12 +29,8 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/prefs/testing_pref_service.h"
-#include "components/signin/core/browser/account_metrics_id_allocator.h"
 #include "components/signin/core/browser/account_preview_data.h"
-#include "components/signin/core/browser/account_preview_data_fetcher.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
-#include "components/signin/core/browser/account_preview_data_test_util.h"
-#include "components/signin/core/browser/account_preview_metrics_recorder.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -42,6 +38,10 @@
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/base/test_signin_client.h"
+#include "components/signin/public/browser/account_metrics_id_allocator.h"
+#include "components/signin/public/browser/account_preview_data_fetcher.h"
+#include "components/signin/public/browser/account_preview_data_test_util.h"
+#include "components/signin/public/browser/account_preview_metrics_recorder.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"

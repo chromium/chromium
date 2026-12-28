@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_PREVIEW_DATA_SERVICE_IMPL_H_
-#define COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_PREVIEW_DATA_SERVICE_IMPL_H_
+#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_SERVICE_IMPL_H_
+#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_SERVICE_IMPL_H_
 
 #include <memory>
 #include <optional>
@@ -20,10 +20,10 @@
 #include "build/build_config.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
-#include "components/signin/core/browser/account_preview_heuristic.h"
-#include "components/signin/core/browser/account_preview_metrics_recorder.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/wait_for_network_callback_helper.h"
+#include "components/signin/public/browser/account_preview_heuristic.h"
+#include "components/signin/public/browser/account_preview_metrics_recorder.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -335,4 +335,4 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
 
 }  // namespace signin
 
-#endif  // COMPONENTS_SIGNIN_CORE_BROWSER_ACCOUNT_PREVIEW_DATA_SERVICE_IMPL_H_
+#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_ACCOUNT_PREVIEW_DATA_SERVICE_IMPL_H_

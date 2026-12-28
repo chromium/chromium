@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/account_preview_data_test_util.h"
+#include "components/signin/public/browser/account_preview_data_test_util.h"
 
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"

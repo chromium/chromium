@@ -247,7 +247,7 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="Cancelled"/>
 </enum>
 
-<!-- LINT.ThenChange(//components/signin/core/browser/account_preview_data_service_impl.h:AsyncPreferredAccountResult) -->
+<!-- LINT.ThenChange(//components/signin/public/browser/account_preview_data_service_impl.h:AsyncPreferredAccountResult) -->
 
 <!-- LINT.IfChange(AccountPreviewDataFetchState) -->
 
@@ -270,7 +270,7 @@ chromium-metrics-reviews@google.com.
   </int>
 </enum>
 
-<!-- LINT.ThenChange(//components/signin/core/browser/account_preview_data_fetcher.h:AccountPreviewDataFetchState) -->
+<!-- LINT.ThenChange(//components/signin/public/browser/account_preview_data_fetcher.h:AccountPreviewDataFetchState) -->
 
 <!-- LINT.IfChange(AccountPreviewFetchTriggerCause) -->
 
@@ -285,7 +285,7 @@ chromium-metrics-reviews@google.com.
   <int value="7" label="PreferredAccountMissingForAsyncFetch"/>
 </enum>
 
-<!-- LINT.ThenChange(//components/signin/core/browser/account_preview_data_service_impl.h:FetchTriggerCause) -->
+<!-- LINT.ThenChange(//components/signin/public/browser/account_preview_data_service_impl.h:FetchTriggerCause) -->
 
 <!-- LINT.IfChange(AccountPreviewSelectionReason) -->
 
@@ -297,7 +297,7 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="No Selection: Signed in on other profile"/>
 </enum>
 
-<!-- LINT.ThenChange(//components/signin/core/browser/account_preview_heuristic.h:AccountPreviewSelectionReason) -->
+<!-- LINT.ThenChange(//components/signin/public/browser/account_preview_heuristic.h:AccountPreviewSelectionReason) -->
 
 <!-- LINT.IfChange(AccountProfileStartupState) -->
 
@@ -446,7 +446,7 @@ chromium-metrics-reviews@google.com.
       label="Would not show: Secondary accounts signed in on other profile"/>
 </enum>
 
-<!-- LINT.ThenChange(//components/signin/core/browser/account_preview_heuristic.h:AccountSwitchingSelectionOutcome) -->
+<!-- LINT.ThenChange(//components/signin/public/browser/account_preview_heuristic.h:AccountSwitchingSelectionOutcome) -->
 
 <!-- LINT.IfChange(AccountSwitchingSwitchBackConfirmationDialogEvent) -->
 
@@ -523,7 +523,7 @@ chromium-metrics-reviews@google.com.
   <int value="6" label="Primary account in auth error (SignedIn only)"/>
 </enum>
 
-<!-- LINT.ThenChange(//components/signin/core/browser/account_preview_metrics_recorder.h:BlessedAccountDailyState) -->
+<!-- LINT.ThenChange(//components/signin/public/browser/account_preview_metrics_recorder.h:BlessedAccountDailyState) -->
 
 <enum name="BooleanBoundToTheSameKey">
   <int value="0" label="Bound to different keys"/>

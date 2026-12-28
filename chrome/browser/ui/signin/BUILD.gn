@@ -166,6 +166,7 @@ source_set("impl") {
       "//chrome/browser/ui/web_applications",
       "//components/pref_registry",
       "//components/signin/public/base:signin_switches",
+      "//components/signin/public/browser",
       "//components/sync_device_info",
       "//components/tabs:public",
       "//components/user_education/common",
