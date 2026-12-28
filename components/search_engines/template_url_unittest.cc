@@ -24,6 +24,7 @@
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "components/google/core/common/google_util.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/search_engines/regulatory_extension_type.h"
@@ -236,6 +237,108 @@ TEST_F(TemplateURLTest, IsImageURLValid) {
       "https://www.bing.com/images/detail/search?iss=sbiupload";
   bing_data.prepopulate_id = TemplateURLPrepopulateData::bing.id;
   EXPECT_TRUE(TemplateURL(bing_data).IsImageURLValid(search_terms_data_));
+}
+
+TEST_F(TemplateURLTest, GoogleSearchHostOverride) {
+  std::unique_ptr<TemplateURLData> google_data =
+      TemplateURLDataFromPrepopulatedEngine(TemplateURLPrepopulateData::google);
+  const TemplateURLRef::SearchTermsArgs search_terms_args(u"foo");
+
+  {
+    TemplateURL turl(*google_data);
+    EXPECT_TRUE(base::StartsWith(turl.url_ref().ReplaceSearchTerms(
+                                     search_terms_args, search_terms_data_),
+                                 "http://www.google.com/search?q=foo"));
+  }
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+  TemplateURL turl(*google_data);
+
+  // Search URLs are generated and recognized on the override host.
+  EXPECT_TRUE(base::StartsWith(
+      turl.url_ref().ReplaceSearchTerms(search_terms_args, search_terms_data_),
+      "https://alt.google.com/search?q=foo"));
+  EXPECT_EQ("alt.google.com", turl.url_ref().GetHost(search_terms_data_));
+  std::u16string search_terms;
+  EXPECT_TRUE(turl.ExtractSearchTermsFromURL(
+      GURL("https://alt.google.com/search?q=bar"), search_terms_data_,
+      &search_terms));
+  EXPECT_EQ(u"bar", search_terms);
+
+  // The engine is still recognized as Google.
+  EXPECT_EQ(SEARCH_ENGINE_GOOGLE, turl.GetEngineType(search_terms_data_));
+  EXPECT_TRUE(turl.IsTrustedGoogleEngine(search_terms_data_));
+
+  // Its other URLs keep using the Google base URL, including the ones that use
+  // {google:baseURL}.
+  EXPECT_EQ("www.google.com",
+            GURL(turl.contextual_search_url_ref().ReplaceSearchTerms(
+                     search_terms_args, search_terms_data_))
+                .host());
+  EXPECT_EQ("www.google.com",
+            turl.url_refs().front().GetHost(search_terms_data_));
+  EXPECT_TRUE(turl.IsSearchURL(GURL("http://www.google.com/#q=bar"),
+                               search_terms_data_));
+  EXPECT_EQ("www.google.com",
+            GURL(turl.suggestions_url_ref().ReplaceSearchTerms(
+                     search_terms_args, search_terms_data_))
+                .host());
+
+  // Its keyword keeps following the Google base URL, so that it doesn't
+  // change while the feature is enabled.
+  EXPECT_EQ(u"google.com", turl.keyword());
+  turl.ResetKeywordIfNecessary(search_terms_data_, /*force=*/false);
+  EXPECT_EQ(u"google.com", turl.keyword());
+  turl.ResetKeywordIfNecessary(search_terms_data_, /*force=*/true);
+  EXPECT_EQ(u"google.com", turl.keyword());
+}
+
+TEST_F(TemplateURLTest, GoogleSearchHostOverrideOnlyAffectsBuiltInGoogle) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+  const TemplateURLRef::SearchTermsArgs search_terms_args(u"foo");
+  TemplateURLData data;
+  data.SetURL("{google:baseURL}search?q={searchTerms}");
+
+  data.prepopulate_id = TemplateURLPrepopulateData::google.id;
+  TemplateURL built_in_google(data);
+  EXPECT_EQ("https://alt.google.com/search?q=foo",
+            built_in_google.url_ref().ReplaceSearchTerms(search_terms_args,
+                                                         search_terms_data_));
+  EXPECT_EQ("alt.google.com",
+            built_in_google.url_ref().GetHost(search_terms_data_));
+
+  // Engines set by any policy are not affected.
+  for (PolicyOrigin policy_origin :
+       {PolicyOrigin::kDefaultSearchProvider, PolicyOrigin::kSiteSearch}) {
+    data.policy_origin = policy_origin;
+    TemplateURL policy_engine(data);
+    EXPECT_EQ("http://www.google.com/search?q=foo",
+              policy_engine.url_ref().ReplaceSearchTerms(search_terms_args,
+                                                         search_terms_data_));
+    EXPECT_EQ("www.google.com",
+              policy_engine.url_ref().GetHost(search_terms_data_));
+  }
+
+  // Engines other than the built-in Google engine are not affected, even if
+  // they use {google:baseURL}.
+  data.policy_origin = PolicyOrigin::kNoPolicy;
+  for (int prepopulate_id : {0, TemplateURLPrepopulateData::bing.id}) {
+    data.prepopulate_id = prepopulate_id;
+    TemplateURL other_engine(data);
+    EXPECT_EQ("http://www.google.com/search?q=foo",
+              other_engine.url_ref().ReplaceSearchTerms(search_terms_args,
+                                                        search_terms_data_));
+    EXPECT_EQ("www.google.com",
+              other_engine.url_ref().GetHost(search_terms_data_));
+  }
 }
 
 TEST_F(TemplateURLTest, URLRefTestSearchTerms) {

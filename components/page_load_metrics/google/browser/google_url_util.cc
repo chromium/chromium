@@ -59,7 +59,13 @@ bool IsGoogleHostname(const GURL& url) {
 bool IsGoogleSearchHostname(const GURL& url) {
   std::optional<std::string> result =
       page_load_metrics::GetGoogleHostnamePrefix(url);
-  return result && result.value() == "www";
+  if (!result) {
+    return false;
+  }
+  // Only other Google hosts can be the search host override, so this doesn't
+  // check it for most navigations.
+  return result.value() == "www" ||
+         google_util::MatchesGoogleSearchHostOverride(url.host());
 }
 
 bool IsProbablyGoogleSearchUrl(const GURL& url) {

@@ -16,10 +16,27 @@ static_library("common") {
   ]
 
   deps = [
+    ":search_host_override",
     "//base/i18n:language_tag",
     "//build:branding_buildflags",
     "//components/url_formatter",
   ]
+}
+
+# The GoogleSearchHostOverride experiment. This is a component so that its
+# feature has a single definition in component builds. Remove it once the
+# experiment concludes.
+component("search_host_override") {
+  output_name = "google_search_host_override"
+
+  defines = [ "IS_GOOGLE_SEARCH_HOST_OVERRIDE_IMPL" ]
+
+  sources = [
+    "search_host_override.cc",
+    "search_host_override.h",
+  ]
+
+  public_deps = [ "//base" ]
 }
 
 source_set("unit_tests") {
@@ -29,6 +46,7 @@ source_set("unit_tests") {
 
   deps = [
     ":common",
+    ":search_host_override",
     "//base",
     "//base/i18n:language_tag",
     "//base/test:test_support",

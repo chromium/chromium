@@ -5,10 +5,13 @@
 #include "components/google/core/common/google_util.h"
 
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/i18n/language_tag.h"
+#include "base/metrics/field_trial.h"
 #include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/google/core/common/google_switches.h"
+#include "components/google/core/common/search_host_override.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -38,6 +41,14 @@ bool IsSearch(const std::string& url) {
 
 bool StartsWithBaseURL(const std::string& url) {
   return google_util::StartsWithCommandLineGoogleBaseURL(GURL(url));
+}
+
+// Enables the Google search host override with `host` as its hostname param.
+void EnableGoogleSearchHostOverride(base::test::ScopedFeatureList& feature_list,
+                                    const std::string& host) {
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name, host}});
 }
 
 }  // namespace
@@ -484,6 +495,131 @@ TEST(GoogleUtilTest, GoogleBaseSuggestionURLFixup) {
   ASSERT_TRUE(google_util::CommandLineGoogleBaseSuggestionURL().is_valid());
   EXPECT_EQ("http://www.foo.com/",
             google_util::CommandLineGoogleBaseSuggestionURL().spec());
+}
+
+TEST(GoogleUtilTest, GoogleSearchHostOverrideDisabledByDefault) {
+  EXPECT_EQ(std::string(), google_util::GetGoogleSearchHostOverride());
+  EXPECT_FALSE(google_util::MatchesGoogleSearchHostOverride("alt.google.com"));
+  EXPECT_FALSE(
+      IsGoogleHostname("alt.google.com", google_util::DISALLOW_SUBDOMAIN));
+  EXPECT_FALSE(IsGoogleHostname("", google_util::DISALLOW_SUBDOMAIN));
+  EXPECT_FALSE(IsHomePage("https://alt.google.com/"));
+  EXPECT_FALSE(IsSearch("https://alt.google.com/search?q=a"));
+  EXPECT_FALSE(google_util::IsGoogleSearchPrewarmUrl(
+      GURL("https://alt.google.com/search/warmup.html")));
+}
+
+TEST(GoogleUtilTest, GoogleSearchHostOverrideWithoutFeatureList) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithNullFeatureAndFieldTrialLists();
+  base::FeatureList::ResetEarlyFeatureAccessTrackerForTesting();
+  // Fail on any feature access, like the browser process does before its
+  // FeatureList is initialized.
+  base::FeatureList::FailOnFeatureAccessWithoutFeatureList();
+
+  EXPECT_EQ(std::string(), google_util::GetGoogleSearchHostOverride());
+  EXPECT_FALSE(
+      IsGoogleHostname("alt.google.com", google_util::DISALLOW_SUBDOMAIN));
+  EXPECT_TRUE(
+      IsGoogleHostname("www.google.com", google_util::DISALLOW_SUBDOMAIN));
+
+  base::FeatureList::ResetEarlyFeatureAccessTrackerForTesting();
+}
+
+TEST(GoogleUtilTest, GoogleSearchHostOverride) {
+  base::test::ScopedFeatureList feature_list;
+  EnableGoogleSearchHostOverride(feature_list, "alt.google.com");
+
+  EXPECT_EQ("alt.google.com", google_util::GetGoogleSearchHostOverride());
+
+  // The override host is treated like www.google.com, including with a
+  // trailing dot.
+  EXPECT_TRUE(google_util::MatchesGoogleSearchHostOverride("alt.google.com"));
+  EXPECT_TRUE(google_util::MatchesGoogleSearchHostOverride("alt.google.com."));
+  EXPECT_TRUE(
+      IsGoogleHostname("alt.google.com", google_util::DISALLOW_SUBDOMAIN));
+  EXPECT_TRUE(
+      IsGoogleHostname("alt.google.com.", google_util::DISALLOW_SUBDOMAIN));
+  EXPECT_TRUE(IsGoogleDomainUrl(GURL("https://alt.google.com/"),
+                                google_util::DISALLOW_SUBDOMAIN,
+                                google_util::DISALLOW_NON_STANDARD_PORTS));
+  EXPECT_TRUE(IsHomePage("https://alt.google.com/"));
+  EXPECT_TRUE(IsSearch("https://alt.google.com/search?q=a"));
+  EXPECT_TRUE(IsSearch("https://alt.google.com./search?q=a"));
+  EXPECT_TRUE(google_util::IsGoogleSearchPrewarmUrl(
+      GURL("https://alt.google.com/search/warmup.html")));
+
+  // Other hosts, including subdomains of the override host, are unaffected.
+  EXPECT_FALSE(
+      google_util::MatchesGoogleSearchHostOverride("sub.alt.google.com"));
+  EXPECT_FALSE(google_util::MatchesGoogleSearchHostOverride("www.google.com"));
+  EXPECT_FALSE(google_util::MatchesGoogleSearchHostOverride(""));
+  EXPECT_FALSE(
+      IsGoogleHostname("other.google.com", google_util::DISALLOW_SUBDOMAIN));
+  EXPECT_FALSE(
+      IsGoogleHostname("sub.alt.google.com", google_util::DISALLOW_SUBDOMAIN));
+  EXPECT_FALSE(IsGoogleHostname("", google_util::DISALLOW_SUBDOMAIN));
+  EXPECT_FALSE(IsSearch("https://other.google.com/search?q=a"));
+  EXPECT_FALSE(IsSearch("https://sub.alt.google.com/search?q=a"));
+  EXPECT_TRUE(IsSearch("https://www.google.com/search?q=a"));
+}
+
+TEST(GoogleUtilTest, GoogleSearchHostOverrideIsLowercased) {
+  base::test::ScopedFeatureList feature_list;
+  EnableGoogleSearchHostOverride(feature_list, "ALT.Google.COM");
+
+  EXPECT_EQ("alt.google.com", google_util::GetGoogleSearchHostOverride());
+}
+
+TEST(GoogleUtilTest, GoogleSearchHostOverrideWithEmptyHost) {
+  base::test::ScopedFeatureList feature_list;
+  EnableGoogleSearchHostOverride(feature_list, "");
+
+  EXPECT_EQ(std::string(), google_util::GetGoogleSearchHostOverride());
+  EXPECT_FALSE(google_util::MatchesGoogleSearchHostOverride(""));
+  EXPECT_FALSE(IsGoogleHostname("", google_util::DISALLOW_SUBDOMAIN));
+}
+
+TEST(GoogleUtilTest, GoogleSearchHostOverrideRejectsInvalidHosts) {
+  for (const char* host :
+       {"google.com", ".google.com", "alt.google.com.", "alt..google.com",
+        "alt.google.com:443", "https://alt.google.com", "alt google.com",
+        "\xC3\xA4lt.google.com", "alt.google.com.example.com", "example.com",
+        "127.0.0.1"}) {
+    base::test::ScopedFeatureList feature_list;
+    EnableGoogleSearchHostOverride(feature_list, host);
+
+    EXPECT_EQ(std::string(), google_util::GetGoogleSearchHostOverride())
+        << "host: " << host;
+  }
+}
+
+TEST(GoogleUtilTest, GoogleSearchHostOverrideIgnoredWithCommandLineBaseURL) {
+  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
+      switches::kGoogleBaseURL, "http://www.foo.com/");
+  base::test::ScopedFeatureList feature_list;
+  EnableGoogleSearchHostOverride(feature_list, "alt.google.com");
+
+  EXPECT_EQ(std::string(), google_util::GetGoogleSearchHostOverride());
+  EXPECT_FALSE(IsSearch("https://alt.google.com/search?q=a"));
+
+  // The override is ignored without activating its field trial.
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(google_util::kGoogleSearchHostOverride);
+  ASSERT_TRUE(trial);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+}
+
+TEST(GoogleUtilTest, GoogleSearchHostOverrideWithInvalidCommandLineBaseURL) {
+  // An invalid --google-base-url is ignored, so it doesn't disable the
+  // override.
+  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
+      switches::kGoogleBaseURL, "http://www.foo.com/?q=");
+  ASSERT_FALSE(google_util::CommandLineGoogleBaseURL().is_valid());
+  base::test::ScopedFeatureList feature_list;
+  EnableGoogleSearchHostOverride(feature_list, "alt.google.com");
+
+  EXPECT_EQ("alt.google.com", google_util::GetGoogleSearchHostOverride());
 }
 
 TEST(GoogleUtilTest, YoutubeDomains) {

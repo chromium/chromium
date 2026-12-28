@@ -1189,11 +1189,28 @@ bool TemplateURLRef::PathIsEqual(const GURL& url) const {
           base::EndsWith(path, path_suffix_));
 }
 
+std::string TemplateURLRef::GetGoogleBaseURLValue(
+    const SearchTermsData& search_terms_data) const {
+  // Only the search URL of the built-in Google engine is affected; its suggest,
+  // image, contextual search and alternate URLs keep using the Google base URL.
+  // Note: don't call `owner_->GetEngineType()` here, as it generates the search
+  // URL and would recurse.
+  if (type_ == SEARCH &&
+      owner_->prepopulate_id() == TemplateURLPrepopulateData::google.id &&
+      !owner_->CreatedByPolicy()) {
+    const std::string search_host = google_util::GetGoogleSearchHostOverride();
+    if (!search_host.empty()) {
+      return base::StrCat({"https://", search_host, "/"});
+    }
+  }
+  return search_terms_data.GoogleBaseURLValue();
+}
+
 void TemplateURLRef::ParseHostAndSearchTermKey(
     const SearchTermsData& search_terms_data) const {
   std::string url_string(GetURL());
   base::ReplaceSubstringsAfterOffset(&url_string, 0, "{google:baseURL}",
-                                     search_terms_data.GoogleBaseURLValue());
+                                     GetGoogleBaseURLValue(search_terms_data));
   base::ReplaceSubstringsAfterOffset(
       &url_string, 0, "{google:baseSuggestURL}",
       search_terms_data.GoogleBaseSuggestURLValue());
@@ -1432,8 +1449,9 @@ std::string TemplateURLRef::HandleReplacements(
 
       case GOOGLE_BASE_URL:
         DCHECK(!replacement.is_post_param);
-        HandleReplacement(std::string(), search_terms_data.GoogleBaseURLValue(),
-                          replacement, &url);
+        HandleReplacement(std::string(),
+                          GetGoogleBaseURLValue(search_terms_data), replacement,
+                          &url);
         break;
 
       case GOOGLE_BASE_SEARCH_BY_IMAGE_URL:
@@ -2576,9 +2594,15 @@ void TemplateURL::SetPrepopulateId(int id) {
 void TemplateURL::ResetKeywordIfNecessary(
     const SearchTermsData& search_terms_data,
     bool force) {
-  if (IsGoogleSearchURLWithReplaceableKeyword(search_terms_data) || force) {
+  const bool has_replaceable_google_keyword =
+      IsGoogleSearchURLWithReplaceableKeyword(search_terms_data);
+  if (has_replaceable_google_keyword || force) {
     DCHECK_NE(OMNIBOX_API_EXTENSION, type_);
-    GURL url(GenerateSearchURL(search_terms_data));
+    // Google's keyword follows the Google base URL, which can differ from the
+    // host of its search URL (see google_util::GetGoogleSearchHostOverride()).
+    const GURL url = has_replaceable_google_keyword
+                         ? GURL(search_terms_data.GoogleBaseURLValue())
+                         : GenerateSearchURL(search_terms_data);
     if (url.is_valid()) {
       active_data().SetKeyword(GenerateKeyword(url));
     }

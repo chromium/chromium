@@ -4,6 +4,8 @@
 
 #include "components/page_load_metrics/google/browser/google_url_util.h"
 
+#include "base/test/scoped_feature_list.h"
+#include "components/google/core/common/search_host_override.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -122,6 +124,27 @@ TEST_F(PageLoadMetricsUtilTest, IsGoogleSearchHostname) {
               page_load_metrics::IsGoogleSearchHostname(GURL(test.url)))
         << "for URL: " << test.url;
   }
+}
+
+TEST_F(PageLoadMetricsUtilTest, IsGoogleSearchHostnameWithSearchHostOverride) {
+  EXPECT_FALSE(IsGoogleSearchHostname(GURL("https://alt.google.com/")));
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      google_util::kGoogleSearchHostOverride,
+      {{google_util::kGoogleSearchHostOverrideHostname.name,
+        "alt.google.com"}});
+
+  EXPECT_TRUE(IsGoogleSearchHostname(GURL("https://alt.google.com/")));
+  EXPECT_TRUE(IsGoogleSearchHostname(GURL("https://alt.google.com./")));
+  EXPECT_TRUE(
+      IsGoogleSearchResultUrl(GURL("https://alt.google.com/search?q=test")));
+  EXPECT_TRUE(IsGoogleSearchRedirectorUrl(
+      GURL("https://alt.google.com/url?source=web&url=https://example.com")));
+  EXPECT_TRUE(IsGoogleSearchHostname(GURL("https://www.google.com/")));
+  EXPECT_FALSE(IsGoogleSearchHostname(GURL("https://other.google.com/")));
+  EXPECT_FALSE(IsGoogleSearchHostname(GURL("https://sub.alt.google.com/")));
+  EXPECT_FALSE(IsGoogleSearchHostname(GURL("https://alt.google.co.uk/")));
 }
 
 TEST_F(PageLoadMetricsUtilTest, IsProbablyGoogleSearchUrl) {

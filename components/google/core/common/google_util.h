@@ -97,6 +97,20 @@ const GURL& CommandLineGoogleBaseSuggestionURL();
 // begins with that base URL.  This uses a simple string equality check.
 bool StartsWithCommandLineGoogleBaseURL(const GURL& url);
 
+// Returns the host (e.g. "alt.google.com") that search result pages of the
+// built-in Google search engine are served from while kGoogleSearchHostOverride
+// (see search_host_override.h) is enabled, or an empty string otherwise. Only
+// well-formed subdomains of google.com are accepted, and the override is
+// ignored if a Google base URL is specified on the command line. The
+// IsGoogleXXX() functions below treat the returned host like the Google base
+// URL host.
+std::string GetGoogleSearchHostOverride();
+
+// Returns true if the canonical `host`, ignoring a trailing dot, is the host
+// returned by GetGoogleSearchHostOverride(). Only queries the feature for
+// google.com subdomains.
+bool MatchesGoogleSearchHostOverride(std::string_view host);
+
 // WARNING: The following IsGoogleXXX() functions use heuristics to rule out
 // "obviously false" answers.  They do NOT guarantee that the string in question
 // is actually on a Google-owned domain, just that it looks plausible.

@@ -594,6 +594,13 @@ class TemplateURLRef {
   void ParseHostAndSearchTermKey(
       const SearchTermsData& search_terms_data) const;
 
+  // Returns the value that replaces {google:baseURL} in this ref. This is
+  // `search_terms_data.GoogleBaseURLValue()`, except for the search URL of the
+  // built-in Google engine, unless it was created by policy, while
+  // google_util::GetGoogleSearchHostOverride() returns a host.
+  std::string GetGoogleBaseURLValue(
+      const SearchTermsData& search_terms_data) const;
+
   // Encode post parameters in "multipart/form-data" format and store it
   // inside |post_content|. Returns false if errors are encountered during
   // encoding. This method is called each time ReplaceSearchTerms gets called.
@@ -1117,8 +1124,9 @@ class TemplateURL {
 
   // Resets the keyword if IsGoogleSearchURLWithReplaceableKeyword() or |force|.
   // The |force| parameter is useful when the existing keyword is known to be
-  // a placeholder.  The resulting keyword is generated using
-  // GenerateSearchURL() and GenerateKeyword().
+  // a placeholder.  The resulting keyword is generated using GenerateKeyword(),
+  // from the Google base URL for Google engines with replaceable keywords and
+  // from GenerateSearchURL() otherwise.
   void ResetKeywordIfNecessary(const SearchTermsData& search_terms_data,
                                bool force);
 

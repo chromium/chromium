@@ -47,6 +47,7 @@ source_set("unit_tests") {
   deps = [
     ":browser",
     "//base/test:test_support",
+    "//components/google/core/common:search_host_override",
     "//testing/gtest",
     "//url",
   ]

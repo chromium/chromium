@@ -31,6 +31,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "components/google/core/common/google_switches.h"
 #include "components/google/core/common/google_tld_list.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/url_formatter/url_fixer.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/base/url_util.h"
@@ -153,9 +154,15 @@ bool IsCanonicalHostGoogleHostname(std::string_view canonical_host,
       (canonical_host == base_suggestion_url.host())) {
     return true;
   }
+  if (IsValidHostName(canonical_host, "google", subdomain_permission,
+                      kGoogleTlds)) {
+    return true;
+  }
 
-  return IsValidHostName(canonical_host, "google", subdomain_permission,
-                         kGoogleTlds);
+  // The search host override is a google.com subdomain, which the check above
+  // already accepts when subdomains are allowed.
+  return subdomain_permission == DISALLOW_SUBDOMAIN &&
+         MatchesGoogleSearchHostOverride(canonical_host);
 }
 
 bool IsCanonicalHostYoutubeHostname(std::string_view canonical_host,
@@ -318,6 +325,40 @@ bool StartsWithCommandLineGoogleBaseURL(const GURL& url) {
   return base_url.is_valid() &&
          base::StartsWith(url.possibly_invalid_spec(), base_url.spec(),
                           base::CompareCase::SENSITIVE);
+}
+
+std::string GetGoogleSearchHostOverride() {
+  // Check the command line first so that --google-base-url doesn't activate the
+  // field trial. Don't access the feature before the FeatureList is
+  // initialized, e.g. very early during startup.
+  if (CommandLineGoogleBaseURL().is_valid() ||
+      !base::FeatureList::GetInstance() ||
+      !base::FeatureList::IsEnabled(kGoogleSearchHostOverride)) {
+    return std::string();
+  }
+
+  // Only accept well-formed subdomains of google.com, e.g. "alt.google.com",
+  // that are already canonical apart from their case.
+  const std::string raw_host = kGoogleSearchHostOverrideHostname.Get();
+  url::CanonHostInfo host_info;
+  std::string host = net::CanonicalizeHost(raw_host, &host_info);
+  if (host_info.IsIPAddress() ||
+      !base::EqualsCaseInsensitiveASCII(host, raw_host) ||
+      !net::IsCanonicalizedHostCompliant(host) ||
+      !base::EndsWith(host, ".google.com")) {
+    return std::string();
+  }
+  return host;
+}
+
+bool MatchesGoogleSearchHostOverride(std::string_view host) {
+  StripTrailingDot(&host);
+  // Check the suffix first so that other hosts don't query the feature.
+  if (!base::EndsWith(host, ".google.com")) {
+    return false;
+  }
+  const std::string search_host_override = GetGoogleSearchHostOverride();
+  return !search_host_override.empty() && host == search_host_override;
 }
 
 bool IsGoogleDomainUrl(const GURL& url,

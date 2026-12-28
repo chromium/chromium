@@ -25,6 +25,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "components/google/core/common/search_host_override.h"
 #include "components/regional_capabilities/regional_capabilities_switches.h"
 #include "components/search_engines/choice_made_location.h"
 #include "components/search_engines/default_search_manager.h"
@@ -1129,6 +1130,59 @@ TEST_F(LoadedTemplateURLServiceUnitTestBase, RemoveUserAddedTemplateURLs) {
 
   // Custom engine should be removed.
   EXPECT_FALSE(template_url_service().GetTemplateURLForKeyword(u"custom"));
+}
+
+class TemplateURLServiceGoogleSearchHostOverrideTest
+    : public LoadedTemplateURLServiceUnitTestBase {
+ public:
+  void SetUp() override {
+    // Enable the override before the service loads its engines.
+    feature_list_.InitAndEnableFeatureWithParameters(
+        google_util::kGoogleSearchHostOverride,
+        {{google_util::kGoogleSearchHostOverrideHostname.name,
+          "alt.google.com"}});
+    LoadedTemplateURLServiceUnitTestBase::SetUp();
+  }
+
+ protected:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(TemplateURLServiceGoogleSearchHostOverrideTest,
+       KeepsGoogleKeywordAndRevertsWhenDisabled) {
+  // Make another engine the default, so that loading doesn't refresh the
+  // Google engine from the default search provider data.
+  TemplateURLData data;
+  data.SetShortName(u"custom");
+  data.SetKeyword(u"custom");
+  data.SetURL("https://custom.com/search?q={searchTerms}");
+  TemplateURL* custom =
+      template_url_service().Add(std::make_unique<TemplateURL>(data));
+  ASSERT_TRUE(custom);
+  template_url_service().SetUserSelectedDefaultSearchProvider(custom);
+
+  // Loading the engines from the database with the override enabled keeps the
+  // Google keyword.
+  ResetAndLoadTemplateURLService();
+  const TemplateURL* google =
+      template_url_service().GetTemplateURLForKeyword(u"google.com");
+  ASSERT_TRUE(google);
+  EXPECT_EQ(TemplateURLPrepopulateData::google.id, google->prepopulate_id());
+  EXPECT_EQ(
+      "alt.google.com",
+      google->GenerateSearchURL(template_url_service().search_terms_data())
+          .host());
+
+  // Disabling the feature fully reverts.
+  feature_list_.Reset();
+  ResetAndLoadTemplateURLService();
+  google = template_url_service().GetTemplateURLForKeyword(u"google.com");
+  ASSERT_TRUE(google);
+  EXPECT_EQ(TemplateURLPrepopulateData::google.id, google->prepopulate_id());
+  EXPECT_EQ(
+      "www.google.com",
+      google->GenerateSearchURL(template_url_service().search_terms_data())
+          .host());
 }
 
 class SearchEngineSplitTemplateURLServiceTest
