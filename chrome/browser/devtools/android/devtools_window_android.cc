@@ -16,7 +16,6 @@
 class BrowserWindowInterface;
 
 static void JNI_DevToolsWindowAndroid_OpenDevTools(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> java_web_contents) {
 #if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
   content::WebContents* web_contents =
@@ -30,7 +29,6 @@ static void JNI_DevToolsWindowAndroid_OpenDevTools(
 }
 
 static void JNI_DevToolsWindowAndroid_OpenDevToolsConsole(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> java_web_contents) {
 #if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
   content::WebContents* web_contents =
@@ -44,7 +42,6 @@ static void JNI_DevToolsWindowAndroid_OpenDevToolsConsole(
 }
 
 static void JNI_DevToolsWindowAndroid_OpenDevToolsInspect(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> java_web_contents) {
 #if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
   content::WebContents* web_contents =
@@ -58,7 +55,6 @@ static void JNI_DevToolsWindowAndroid_OpenDevToolsInspect(
 }
 
 static bool JNI_DevToolsWindowAndroid_IsDevToolsAllowedFor(
-    JNIEnv* env,
     jni_zero::JavaRef<JProfile> java_profile,
     jni_zero::JavaRef<JWebContents> java_web_contents) {
 #if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
@@ -73,7 +69,6 @@ static bool JNI_DevToolsWindowAndroid_IsDevToolsAllowedFor(
 }
 
 static void JNI_DevToolsWindowAndroid_AttachToBrowser(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> java_web_contents,
     BrowserWindowInterface* browser_window) {
 #if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)

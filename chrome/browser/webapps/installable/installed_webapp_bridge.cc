@@ -67,19 +67,19 @@ static void JNI_InstalledWebappBridge_RunPermissionCallback(int64_t callback_id,
 InstalledWebappProvider::RuleList
 InstalledWebappBridge::GetInstalledWebappPermissions(ContentSettingsType type) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobjectArray> j_permissions =
-      Java_InstalledWebappBridge_getPermissions(env, static_cast<int>(type));
+  ScopedJavaLocalRef<JArray<JInstalledWebappBridge_Permission>> j_permissions =
+      InstalledWebappBridgeJni::getPermissions(env, static_cast<int>(type));
 
   InstalledWebappProvider::RuleList rules;
   for (auto j_permission : j_permissions.CreateView(env)) {
     GURL origin(
-        Java_InstalledWebappBridge_getOriginFromPermission(env, j_permission));
+        InstalledWebappBridgeJni::getOriginFromPermission(env, j_permission));
     ContentSetting setting = IntToContentSetting(
-        Java_InstalledWebappBridge_getSettingFromPermission(env, j_permission));
+        InstalledWebappBridgeJni::getSettingFromPermission(env, j_permission));
     PermissionSetting permission_setting = setting;
     if (type == ContentSettingsType::GEOLOCATION_WITH_OPTIONS) {
       ContentSetting precise_setting = IntToContentSetting(
-          Java_InstalledWebappBridge_getPreciseSettingFromPermission(
+          InstalledWebappBridgeJni::getPreciseSettingFromPermission(
               env, j_permission));
       permission_setting = GeolocationSetting{
           content_settings::ToPermissionOption(setting),
@@ -93,7 +93,7 @@ InstalledWebappBridge::GetInstalledWebappPermissions(ContentSettingsType type) {
 
 void InstalledWebappBridge::SetProviderInstance(
     InstalledWebappProvider* provider) {
-  Java_InstalledWebappBridge_setInstalledWebappProvider(
+  InstalledWebappBridgeJni::setInstalledWebappProvider(
       jni_zero::AttachCurrentThread(), reinterpret_cast<int64_t>(provider));
 }
 
@@ -129,7 +129,7 @@ void InstalledWebappBridge::DecidePermission(ContentSettingsType type,
 
   int64_t callback_id = GetPermissionCallbacks().Add(std::move(callback_java));
 
-  Java_InstalledWebappBridge_decidePermission(
+  InstalledWebappBridgeJni::decidePermission(
       env, static_cast<int>(type), origin_url.spec(), last_committed_url.spec(),
       callback_id);
 }

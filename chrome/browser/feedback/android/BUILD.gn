@@ -20,8 +20,8 @@ source_set("android") {
     "process_id_feedback_source.h",
     "system_info_feedback_source.cc",
   ]
+  public_deps = [ ":jni_headers" ]
   deps = [
-    ":jni_headers",
     "//base",
     "//content/public/browser",
     "//gpu/config",

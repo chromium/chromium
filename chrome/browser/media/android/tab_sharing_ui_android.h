@@ -10,6 +10,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/android/chrome_jni_headers/TabSharingUiBridge_shared_jni.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "content/public/browser/desktop_media_id.h"
 #include "content/public/browser/media_stream_request.h"
@@ -47,7 +48,7 @@ class TabSharingUIAndroid : public MediaStreamUI {
   const content::DesktopMediaID media_id_;
   const bool app_preferred_current_tab_;
   std::unique_ptr<content::MediaStreamUI> tab_capture_indicator_ui_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JTabSharingUiBridge> java_bridge_;
 };
 
 #endif  // CHROME_BROWSER_MEDIA_ANDROID_TAB_SHARING_UI_ANDROID_H_

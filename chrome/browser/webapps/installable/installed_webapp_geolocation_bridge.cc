@@ -4,6 +4,8 @@
 
 #include "chrome/browser/webapps/installable/installed_webapp_geolocation_bridge.h"
 
+#include <jni.h>
+
 #include <utility>
 
 #include "base/android/jni_string.h"
@@ -136,8 +138,7 @@ void InstalledWebappGeolocationBridge::ReportCurrentPosition() {
   std::move(position_callback_).Run(std::move(current_position_));
 }
 
-void InstalledWebappGeolocationBridge::OnNewLocationAvailable(JNIEnv* env,
-                                                              double latitude,
+void InstalledWebappGeolocationBridge::OnNewLocationAvailable(double latitude,
                                                               double longitude,
                                                               double time_stamp,
                                                               bool has_altitude,
@@ -176,7 +177,6 @@ void InstalledWebappGeolocationBridge::OnNewLocationAvailable(JNIEnv* env,
 }
 
 void InstalledWebappGeolocationBridge::OnNewErrorAvailable(
-    JNIEnv* env,
     const std::string& message) {
   OnLocationUpdate(device::mojom::GeopositionResult::NewError(
       device::mojom::GeopositionError::New(

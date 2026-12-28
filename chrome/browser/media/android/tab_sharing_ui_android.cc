@@ -44,7 +44,7 @@ TabSharingUIAndroid::~TabSharingUIAndroid() {
   StopSharing();
   if (java_bridge_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_TabSharingUiBridge_destroy(env, java_bridge_);
+    java_bridge_->destroy(env);
     java_bridge_.Reset();
   }
 }
@@ -125,7 +125,7 @@ gfx::NativeViewId TabSharingUIAndroid::OnStarted(
         base::FeatureList::IsEnabled(
             chrome::android::kTabSharingToolbarAndroid)) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      java_bridge_ = Java_TabSharingUiBridge_create(
+      java_bridge_ = TabSharingUiBridgeJni::create(
           env, jni_zero::MakeRaw(this), capturer_web_contents_.get(),
           web_contents, !source_callback_.is_null(),
           app_preferred_current_tab_);

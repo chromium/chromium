@@ -12,7 +12,7 @@
 namespace media_router {
 
 void InitChromeMediaRouterJavaClient() {
-  Java_ChromeMediaRouterClient_initialize(jni_zero::AttachCurrentThread());
+  ChromeMediaRouterClientJni::initialize(jni_zero::AttachCurrentThread());
 }
 
 }  // namespace media_router

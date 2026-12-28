@@ -276,7 +276,7 @@ source_set("webrtc") {
         "../android/tab_sharing_ui_android.cc",
         "../android/tab_sharing_ui_android.h",
       ]
-      deps += [ "//chrome/android:chrome_jni_headers" ]
+      public_deps += [ "//chrome/android:chrome_jni_headers" ]
     }
 
     if (is_win) {

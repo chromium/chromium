@@ -38,7 +38,6 @@ namespace picture_in_picture {
 
 // static
 static void JNI_AutoPiPTabModelObserverHelperTestUtils_Initialize(
-    JNIEnv* env,
     content::WebContents* web_contents,
     jni_zero::JavaRef<JCallback<JBoolean>> j_callback) {
   // Ensure no previous test state is leaking.
@@ -53,21 +52,19 @@ static void JNI_AutoPiPTabModelObserverHelperTestUtils_Initialize(
 }
 
 // static
-static void JNI_AutoPiPTabModelObserverHelperTestUtils_StartObserving(
-    JNIEnv* env) {
+static void JNI_AutoPiPTabModelObserverHelperTestUtils_StartObserving() {
   CHECK(g_test_state);
   g_test_state->helper->StartObserving();
 }
 
 // static
-static void JNI_AutoPiPTabModelObserverHelperTestUtils_StopObserving(
-    JNIEnv* env) {
+static void JNI_AutoPiPTabModelObserverHelperTestUtils_StopObserving() {
   CHECK(g_test_state);
   g_test_state->helper->StopObserving();
 }
 
 // static
-static void JNI_AutoPiPTabModelObserverHelperTestUtils_Destroy(JNIEnv* env) {
+static void JNI_AutoPiPTabModelObserverHelperTestUtils_Destroy() {
   if (g_test_state) {
     delete g_test_state;
     g_test_state = nullptr;

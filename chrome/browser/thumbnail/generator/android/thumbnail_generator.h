@@ -10,6 +10,7 @@
 
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/thumbnail/generator/image_thumbnail_request.h"
+#include "chrome/browser/thumbnail/generator/jni_headers/ThumbnailGenerator_shared_jni.h"
 #include "components/media_gallery_util/public/mojom/media_parser.mojom.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -20,7 +21,7 @@ class ThumbnailMediaParser;
 // safely destroyed while a request is being processed.
 class ThumbnailGenerator {
  public:
-  explicit ThumbnailGenerator(jni_zero::JavaRef<jobject> jobj);
+  explicit ThumbnailGenerator(jni_zero::JavaRef<JThumbnailGenerator> jobj);
 
   ThumbnailGenerator(const ThumbnailGenerator&) = delete;
   ThumbnailGenerator& operator=(const ThumbnailGenerator&) = delete;
@@ -31,11 +32,12 @@ class ThumbnailGenerator {
   // located at |file_path| with a max size of |icon_size| in each dimension.
   // Invokes the Java #onthumbnailRetrieved(String, int, Bitmap, boolean) method
   // when finished.
-  void RetrieveThumbnail(jni_zero::JavaRef<jstring> jcontent_id,
-                         const std::string& file_path,
-                         const std::string& mime_type,
-                         int32_t icon_size,
-                         jni_zero::JavaRef<jobject> callback);
+  void RetrieveThumbnail(
+      jni_zero::JavaRef<jstring> jcontent_id,
+      const std::string& file_path,
+      const std::string& mime_type,
+      int32_t icon_size,
+      jni_zero::JavaRef<JThumbnailGeneratorCallback> callback);
 
  private:
   // Called when the image thumbnail is ready.  |thumbnail| will be empty on
@@ -54,8 +56,7 @@ class ThumbnailGenerator {
       chrome::mojom::MediaMetadataPtr media_metadata,
       SkBitmap thumbnail);
 
-  // This is a {@link ThumbnailGenerator} Java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_delegate_;
+  jni_zero::ScopedJavaGlobalRef<JThumbnailGenerator> java_delegate_;
   base::WeakPtrFactory<ThumbnailGenerator> weak_factory_{this};
 };
 

@@ -307,8 +307,8 @@ static_library("devtools") {
       "protocol/target_handler_android.h",
     ]
 
+    public_deps += [ "//chrome/android:chrome_jni_headers" ]
     deps += [
-      "//chrome/android:chrome_jni_headers",
       "//chrome/browser/flags:flags_android",
       "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/browser_window",

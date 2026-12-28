@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <stdint.h>
+
 #include <array>
 #include <optional>
 
@@ -19,7 +21,7 @@ using jni_zero::ScopedJavaLocalRef;
 
 namespace picture_in_picture {
 
-static ScopedJavaLocalRef<jintArray>
+static ScopedJavaLocalRef<JArray<int32_t>>
 JNI_PictureInPictureBoundsCacheBridge_GetBoundsForNewWindow(
     JNIEnv* env,
     content::WebContents* web_contents,
@@ -53,7 +55,6 @@ JNI_PictureInPictureBoundsCacheBridge_GetBoundsForNewWindow(
 }
 
 static void JNI_PictureInPictureBoundsCacheBridge_UpdateCachedBounds(
-    JNIEnv* env,
     content::WebContents* web_contents,
     int32_t left,
     int32_t top,
@@ -78,7 +79,6 @@ static void JNI_PictureInPictureBoundsCacheBridge_UpdateCachedBounds(
 }
 
 static void JNI_PictureInPictureBoundsCacheBridge_ClearCachedBounds(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   if (!web_contents) {
     return;

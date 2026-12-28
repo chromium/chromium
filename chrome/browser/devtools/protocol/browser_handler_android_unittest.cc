@@ -255,11 +255,11 @@ TEST_F(BrowserHandlerAndroidTest,
        FindBrowserWindowByIdReturnsWindowForRegisteredBwi) {
   // Positive case: when a live AndroidBrowserWindow owns a session id,
   // FindBrowserWindowById returns its ui::BaseWindow.
-  BrowserWindowInterface* live_window = reinterpret_cast<
-      BrowserWindowInterface*>(
-      Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_createBrowserWindow(
-          jni_zero::AttachCurrentThread(), /*taskId=*/1,
-          profile()->GetJavaObject()));
+  BrowserWindowInterface* live_window =
+      reinterpret_cast<BrowserWindowInterface*>(
+          BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupportJni::
+              createBrowserWindow(jni_zero::AttachCurrentThread(), /*taskId=*/1,
+                                  profile()->GetJavaObject()));
   ASSERT_NE(nullptr, live_window);
   SessionID live_id = live_window->GetSessionID();
 
@@ -267,19 +267,19 @@ TEST_F(BrowserHandlerAndroidTest,
       BrowserHandlerAndroid::FindBrowserWindowById(live_id.id());
   EXPECT_EQ(live_window->GetWindow(), resolved);
 
-  Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_destroyBrowserWindow(
-      jni_zero::AttachCurrentThread(), /*taskId=*/1);
+  BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupportJni::
+      destroyBrowserWindow(jni_zero::AttachCurrentThread(), /*taskId=*/1);
 }
 
 TEST_F(BrowserHandlerAndroidTest,
        FindBrowserWindowByIdReturnsNullForUnregisteredWindowId) {
   // An id without a matching BWI returns nullptr even when other BWIs are
   // registered.
-  BrowserWindowInterface* live_window = reinterpret_cast<
-      BrowserWindowInterface*>(
-      Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_createBrowserWindow(
-          jni_zero::AttachCurrentThread(), /*taskId=*/1,
-          profile()->GetJavaObject()));
+  BrowserWindowInterface* live_window =
+      reinterpret_cast<BrowserWindowInterface*>(
+          BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupportJni::
+              createBrowserWindow(jni_zero::AttachCurrentThread(), /*taskId=*/1,
+                                  profile()->GetJavaObject()));
   ASSERT_NE(nullptr, live_window);
   SessionID unregistered_window_id = SessionID::NewUnique();
   ASSERT_NE(live_window->GetSessionID(), unregistered_window_id);
@@ -287,8 +287,8 @@ TEST_F(BrowserHandlerAndroidTest,
   EXPECT_EQ(nullptr, BrowserHandlerAndroid::FindBrowserWindowById(
                          unregistered_window_id.id()));
 
-  Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_destroyBrowserWindow(
-      jni_zero::AttachCurrentThread(), /*taskId=*/1);
+  BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupportJni::
+      destroyBrowserWindow(jni_zero::AttachCurrentThread(), /*taskId=*/1);
 }
 
 TEST_F(BrowserHandlerAndroidTest,
@@ -364,11 +364,11 @@ TEST_F(BrowserHandlerAndroidTest,
 
 TEST_F(BrowserHandlerAndroidTest,
        SetWindowBoundsPrefersRegisteredWindowOverTrackedFallback) {
-  BrowserWindowInterface* live_window = reinterpret_cast<
-      BrowserWindowInterface*>(
-      Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_createBrowserWindow(
-          jni_zero::AttachCurrentThread(), /*taskId=*/1,
-          profile()->GetJavaObject()));
+  BrowserWindowInterface* live_window =
+      reinterpret_cast<BrowserWindowInterface*>(
+          BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupportJni::
+              createBrowserWindow(jni_zero::AttachCurrentThread(), /*taskId=*/1,
+                                  profile()->GetJavaObject()));
   ASSERT_NE(nullptr, live_window);
 
   TestFrontendChannel channel;
@@ -394,8 +394,8 @@ TEST_F(BrowserHandlerAndroidTest,
       response.Message());
   EXPECT_FALSE(fallback_window.IsMinimized());
 
-  Java_BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupport_destroyBrowserWindow(
-      jni_zero::AttachCurrentThread(), /*taskId=*/1);
+  BrowserWindowInterfaceIteratorAndroidNativeUnitTestSupportJni::
+      destroyBrowserWindow(jni_zero::AttachCurrentThread(), /*taskId=*/1);
 }
 
 TEST(BrowserHandlerAndroidBoundsTest, BuildsBoundsAndStateFromWindow) {

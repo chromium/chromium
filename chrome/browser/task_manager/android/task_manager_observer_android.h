@@ -9,6 +9,7 @@
 
 #include <vector>
 
+#include "chrome/browser/task_manager/internal/android/jni/TaskManagerObserver_shared_jni.h"
 #include "components/task_manager/task_manager_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -19,8 +20,7 @@ using TaskIdList = std::vector<TaskId>;
 
 class TaskManagerObserverAndroid : public TaskManagerObserver {
  public:
-  TaskManagerObserverAndroid(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> obj,
+  TaskManagerObserverAndroid(jni_zero::JavaRef<JTaskManagerObserver> obj,
                              int refresh_time_millis,
                              task_manager::RefreshType resource_flags);
   ~TaskManagerObserverAndroid() override;
@@ -32,7 +32,7 @@ class TaskManagerObserverAndroid : public TaskManagerObserver {
       const TaskIdList& task_ids) override;
   void OnTaskUnresponsive(TaskId id) override;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_ = nullptr;
+  jni_zero::ScopedJavaGlobalRef<JTaskManagerObserver> java_object_;
 };
 
 }  // namespace task_manager

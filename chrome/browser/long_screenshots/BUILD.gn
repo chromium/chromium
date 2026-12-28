@@ -18,6 +18,7 @@ source_set("long_screenshots") {
 
   public_deps = [
     "//base",
+    "//chrome/browser/share/android:jni_headers",
     "//components/keyed_service/core",
     "//components/paint_preview/browser",
     "//components/paint_preview/common",
@@ -29,7 +30,6 @@ source_set("long_screenshots") {
   deps = [
     "//chrome/browser/flags:flags_android",
     "//chrome/browser/profiles",
-    "//chrome/browser/share/android:jni_headers",
     "//components/google/core/common",
   ]
 }

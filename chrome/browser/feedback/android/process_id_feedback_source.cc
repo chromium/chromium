@@ -27,19 +27,21 @@ using jni_zero::ScopedJavaLocalRef;
 namespace chrome {
 namespace android {
 
-static int64_t JNI_ProcessIdFeedbackSource_GetCurrentPid(JNIEnv* env) {
+static int64_t JNI_ProcessIdFeedbackSource_GetCurrentPid() {
   return base::GetCurrentProcId();
 }
 
-static void JNI_ProcessIdFeedbackSource_Start(JNIEnv* env,
-                                              JavaRef<jobject> obj) {
+static void JNI_ProcessIdFeedbackSource_Start(
+    JNIEnv* env,
+    JavaRef<JProcessIdFeedbackSource> obj) {
   scoped_refptr<ProcessIdFeedbackSource> source =
       new ProcessIdFeedbackSource(env, obj);
   source->PrepareProcessIds();
 }
 
-ProcessIdFeedbackSource::ProcessIdFeedbackSource(JNIEnv* env,
-                                                 JavaRef<jobject> obj)
+ProcessIdFeedbackSource::ProcessIdFeedbackSource(
+    JNIEnv* env,
+    JavaRef<JProcessIdFeedbackSource> obj)
     : java_ref_(env, obj) {}
 
 ProcessIdFeedbackSource::~ProcessIdFeedbackSource() = default;
@@ -67,15 +69,16 @@ void ProcessIdFeedbackSource::PrepareProcessIds() {
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  // `ScopedJavaGlobalWeakRef` is untyped.
+  ScopedJavaLocalRef<JProcessIdFeedbackSource> obj =
+      java_ref_.get(env).As<JProcessIdFeedbackSource>();
   CHECK(!obj.is_null(), base::NotFatalUntil::M161);
-  Java_ProcessIdFeedbackSource_prepareCompleted(
-      env, obj, reinterpret_cast<intptr_t>(this));
+  obj->prepareCompleted(env, reinterpret_cast<intptr_t>(this));
 }
 
-ScopedJavaLocalRef<jlongArray> ProcessIdFeedbackSource::GetProcessIdsForType(
-    JNIEnv* env,
-    int32_t process_type) {
+ScopedJavaLocalRef<JArray<int64_t>>
+ProcessIdFeedbackSource::GetProcessIdsForType(JNIEnv* env,
+                                              int32_t process_type) {
   switch (process_type) {
     case content::PROCESS_TYPE_RENDERER:
     case content::PROCESS_TYPE_UTILITY:

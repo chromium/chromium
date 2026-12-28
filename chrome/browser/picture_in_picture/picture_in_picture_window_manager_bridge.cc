@@ -35,20 +35,19 @@ class PictureInPictureWindowManagerBridge
   void OnEnterPictureInPicture() override {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_PictureInPictureWindowManagerBridge_onPictureInPictureStateChanged(
+    PictureInPictureWindowManagerBridgeJni::onPictureInPictureStateChanged(
         env, true);
   }
 
   void OnExitPictureInPicture() override {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_PictureInPictureWindowManagerBridge_onPictureInPictureStateChanged(
+    PictureInPictureWindowManagerBridgeJni::onPictureInPictureStateChanged(
         env, false);
   }
 };
 
-static bool JNI_PictureInPictureWindowManagerBridge_IsInPictureInPicture(
-    JNIEnv* env) {
+static bool JNI_PictureInPictureWindowManagerBridge_IsInPictureInPicture() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
   PictureInPictureWindowManagerBridge::GetInstance();
   return PictureInPictureWindowManager::GetInstance()->IsInPictureInPicture();

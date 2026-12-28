@@ -54,7 +54,6 @@ const char kGoogleNewsPathPattern[] = "/articles/(.*)";
 // Used to free a CaptureResult if it is passed up to Java and cannot be used by
 // the compositior for some reason.
 static void JNI_LongScreenshotsTabService_ReleaseCaptureResultPtr(
-    JNIEnv* env,
     int64_t j_capture_result_ptr) {
   // `j_capture_result_ptr` is checked to not be nullptr in Java.
   delete reinterpret_cast<paint_preview::CaptureResult*>(j_capture_result_ptr);
@@ -88,14 +87,14 @@ LongScreenshotsTabService::LongScreenshotsTabService(
 
   // TODO(tgupta): If using PlayerCompositorDelegate for compositing to bitmaps
   // reinterpret the service pointer as PaintPreviewBaseService.
-  java_ref_.Reset(Java_LongScreenshotsTabService_Constructor(
+  java_ref_.Reset(LongScreenshotsTabServiceJni::New(
       env,
       reinterpret_cast<intptr_t>(static_cast<PaintPreviewBaseService*>(this))));
 }
 
 LongScreenshotsTabService::~LongScreenshotsTabService() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_LongScreenshotsTabService_onNativeDestroyed(env, java_ref_);
+  java_ref_->onNativeDestroyed(env);
   java_ref_.Reset();
   capture_handle_.RunAndReset();
 }
@@ -124,8 +123,7 @@ void LongScreenshotsTabService::CaptureTab(
             : base::MemoryLimit::ModeratePressureThreshold();
     if (memory_limit() <= memory_threshold) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      Java_LongScreenshotsTabService_processCaptureTabStatus(
-          env, java_ref_, Status::kLowMemoryDetected);
+      java_ref_->processCaptureTabStatus(env, Status::kLowMemoryDetected);
       return;
     }
   }
@@ -175,8 +173,7 @@ void LongScreenshotsTabService::CaptureTabInternal(
     const std::optional<base::FilePath>& file_path) {
   if (!in_memory && !file_path.has_value()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_LongScreenshotsTabService_processCaptureTabStatus(
-        env, java_ref_, Status::kDirectoryCreationFailed);
+    java_ref_->processCaptureTabStatus(env, Status::kDirectoryCreationFailed);
     return;
   }
   auto* contents =
@@ -190,8 +187,7 @@ void LongScreenshotsTabService::CaptureTabInternal(
   auto* rfh = content::RenderFrameHost::FromID(frame_routing_id);
   if (!contents || !rfh || contents->IsBeingDestroyed() || !rfh->IsActive()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_LongScreenshotsTabService_processCaptureTabStatus(
-        env, java_ref_, Status::kWebContentsGone);
+    java_ref_->processCaptureTabStatus(env, Status::kWebContentsGone);
     return;
   }
 
@@ -223,14 +219,13 @@ void LongScreenshotsTabService::OnCaptured(
 
   if (status != PaintPreviewBaseService::CaptureStatus::kOk ||
       !result->capture_success) {
-    Java_LongScreenshotsTabService_processCaptureTabStatus(
-        env, java_ref_, Status::kCaptureFailed);
+    java_ref_->processCaptureTabStatus(env, Status::kCaptureFailed);
     return;
   }
 
   result->proto.mutable_metadata()->clear_chrome_version();
-  Java_LongScreenshotsTabService_processPaintPreviewResponse(
-      env, java_ref_, reinterpret_cast<int64_t>(result.release()));
+  java_ref_->processPaintPreviewResponse(
+      env, reinterpret_cast<int64_t>(result.release()));
 }
 
 content::RenderFrameHost* LongScreenshotsTabService::GetRootRenderFrameHost(
@@ -334,7 +329,7 @@ void LongScreenshotsTabService::CaptureTabAndroid(
                  clip_y_coord_override));
 }
 
-void LongScreenshotsTabService::LongScreenshotsClosedAndroid(JNIEnv* env) {
+void LongScreenshotsTabService::LongScreenshotsClosedAndroid() {
   DeleteAllLongScreenshotFiles();
 }
 }  // namespace long_screenshots

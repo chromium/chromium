@@ -9,11 +9,11 @@
 
 namespace paint_preview {
 
-static void JNI_PaintPreviewCompositorUtils_WarmupCompositor(JNIEnv* env) {
+static void JNI_PaintPreviewCompositorUtils_WarmupCompositor() {
   WarmCompositor::GetInstance()->WarmupCompositor();
 }
 
-static bool JNI_PaintPreviewCompositorUtils_StopWarmCompositor(JNIEnv* env) {
+static bool JNI_PaintPreviewCompositorUtils_StopWarmCompositor() {
   return static_cast<bool>(WarmCompositor::GetInstance()->StopCompositor());
 }
 

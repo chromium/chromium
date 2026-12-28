@@ -33,13 +33,13 @@ source_set("feedback") {
       "android/family_info_feedback_source.h",
     ]
     public_deps += [
+      "//chrome/browser/feedback/android:jni_headers",
       "//components/supervised_user/core/browser",
       "//components/supervised_user/core/browser:fetcher",
       "//components/supervised_user/core/browser/proto",
     ]
     deps += [
       "//base",
-      "//chrome/browser/feedback/android:jni_headers",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/supervised_user",
       "//content/public/browser",

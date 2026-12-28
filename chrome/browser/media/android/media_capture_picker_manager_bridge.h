@@ -4,10 +4,9 @@
 #ifndef CHROME_BROWSER_MEDIA_ANDROID_MEDIA_CAPTURE_PICKER_MANAGER_BRIDGE_H_
 #define CHROME_BROWSER_MEDIA_ANDROID_MEDIA_CAPTURE_PICKER_MANAGER_BRIDGE_H_
 
-#include <jni.h>
-
 #include "base/android/jni_string.h"
 #include "base/functional/callback.h"
+#include "chrome/android/chrome_jni_headers/MediaCapturePickerManagerBridge_shared_jni.h"
 #include "chrome/browser/media/webrtc/desktop_media_list.h"
 #include "chrome/browser/media/webrtc/desktop_media_picker.h"
 #include "content/public/browser/desktop_media_id.h"
@@ -50,7 +49,7 @@ class MediaCapturePickerManagerBridge {
   DesktopMediaList::WebContentsFilter web_contents_filter_;
 
   // The corresponding java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JMediaCapturePickerManagerBridge> java_object_;
 
   // The number of windows/ screens media source have been selected. This is
   // used to generate an unique media id.

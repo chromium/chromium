@@ -29,15 +29,17 @@ using jni_zero::JavaRef;
 
 namespace chrome::android {
 
-static void JNI_FamilyInfoFeedbackSource_Start(JavaRef<jobject> obj,
-                                               Profile* profile) {
+static void JNI_FamilyInfoFeedbackSource_Start(
+    JavaRef<JFamilyInfoFeedbackSource> obj,
+    Profile* profile) {
   FamilyInfoFeedbackSource* feedback_source =
       new FamilyInfoFeedbackSource(obj, profile);
   feedback_source->GetFamilyMembers();
 }
 
-FamilyInfoFeedbackSource::FamilyInfoFeedbackSource(JavaRef<jobject> obj,
-                                                   Profile* profile)
+FamilyInfoFeedbackSource::FamilyInfoFeedbackSource(
+    JavaRef<JFamilyInfoFeedbackSource> obj,
+    Profile* profile)
     : supervised_user_service_(
           supervised_user::SupervisedUserServiceFactory::GetForProfile(
               profile)),
@@ -86,8 +88,8 @@ void FamilyInfoFeedbackSource::OnSuccess(
         child_web_filter_type = supervised_user::WebFilterTypeToDisplayString(
             url_filtering_service_->GetWebFilterType());
       }
-      Java_FamilyInfoFeedbackSource_processPrimaryAccountFamilyInfo(
-          env, java_ref_, supervised_user::FamilyRoleToString(member.role()),
+      java_ref_->processPrimaryAccountFamilyInfo(
+          env, supervised_user::FamilyRoleToString(member.role()),
           child_web_filter_type);
     }
   }

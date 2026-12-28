@@ -5,10 +5,13 @@
 #ifndef CHROME_BROWSER_FEEDBACK_ANDROID_PROCESS_ID_FEEDBACK_SOURCE_H_
 #define CHROME_BROWSER_FEEDBACK_ANDROID_PROCESS_ID_FEEDBACK_SOURCE_H_
 
+#include <stdint.h>
+
 #include <map>
 
 #include "base/memory/ref_counted.h"
 #include "base/process/process_handle.h"
+#include "chrome/browser/feedback/android/jni_headers/ProcessIdFeedbackSource_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace chrome {
@@ -20,12 +23,13 @@ namespace android {
 class ProcessIdFeedbackSource
     : public base::RefCountedThreadSafe<ProcessIdFeedbackSource> {
  public:
-  ProcessIdFeedbackSource(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  ProcessIdFeedbackSource(JNIEnv* env,
+                          jni_zero::JavaRef<JProcessIdFeedbackSource> obj);
 
   ProcessIdFeedbackSource(const ProcessIdFeedbackSource&) = delete;
   ProcessIdFeedbackSource& operator=(const ProcessIdFeedbackSource&) = delete;
 
-  jni_zero::ScopedJavaLocalRef<jlongArray> GetProcessIdsForType(
+  jni_zero::ScopedJavaLocalRef<JArray<int64_t>> GetProcessIdsForType(
       JNIEnv* env,
       int32_t process_type);
   void PrepareProcessIds();

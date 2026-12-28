@@ -67,13 +67,14 @@ SimpleFactoryKey* PaintPreviewTabServiceFactory::GetKeyToUse(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-static jni_zero::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<JPaintPreviewTabService>
 JNI_PaintPreviewTabServiceFactory_GetServiceInstanceForProfile(
     Profile* profile) {
   PaintPreviewTabService* service =
       PaintPreviewTabServiceFactory::GetServiceInstance(
           profile->GetProfileKey());
-  return service ? jni_zero::ScopedJavaLocalRef<jobject>(service->GetJavaRef())
+  return service ? jni_zero::ScopedJavaLocalRef<JPaintPreviewTabService>(
+                       service->GetJavaRef())
                  : nullptr;
 }
 #endif  // BUILDFLAG(IS_ANDROID)

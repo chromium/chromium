@@ -53,25 +53,24 @@ namespace {
 class TranslationObserver
     : public translate::ContentTranslateDriver::TranslationObserver {
  public:
-  TranslationObserver(JNIEnv* env, JavaRef<jobject> j_observer)
+  TranslationObserver(JNIEnv* env, JavaRef<JTranslationObserver> j_observer)
       : env_(env), j_observer_(j_observer) {}
 
   void OnIsPageTranslatedChanged(content::WebContents* source) override {
-    Java_TranslationObserver_onIsPageTranslatedChanged(env_, j_observer_,
-                                                       source);
+    j_observer_->onIsPageTranslatedChanged(env_, source);
   }
 
   void OnPageTranslated(std::string_view source_lang,
                         std::string_view translated_lang,
                         translate::TranslateErrors error_type) override {
-    Java_TranslationObserver_onPageTranslated(
-        env_, j_observer_, std::string(source_lang),
-        std::string(translated_lang), static_cast<int>(error_type));
+    j_observer_->onPageTranslated(env_, std::string(source_lang),
+                                  std::string(translated_lang),
+                                  static_cast<int>(error_type));
   }
 
  private:
   raw_ptr<JNIEnv> env_;
-  ScopedJavaGlobalRef<jobject> j_observer_;
+  ScopedJavaGlobalRef<JTranslationObserver> j_observer_;
 };
 
 std::vector<std::string> LanguageTagsToStrings(
@@ -304,7 +303,7 @@ static void JNI_TranslateBridge_ResetAcceptLanguages(
 static void JNI_TranslateBridge_GetChromeAcceptLanguages(
     JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> list) {
+    JavaRef<JList<JLanguageItem>> list) {
   std::unique_ptr<translate::TranslatePrefs> translate_prefs =
       ChromeTranslateClient::CreateTranslatePrefs(profile->GetPrefs());
 
@@ -317,7 +316,7 @@ static void JNI_TranslateBridge_GetChromeAcceptLanguages(
           app_locale, translate_prefs->IsTranslateAllowedByPolicy());
 
   for (const auto& info : languages) {
-    Java_TranslateBridge_addNewLanguageItemToList(
+    TranslateBridgeJni::addNewLanguageItemToList(
         env, list, std::string(info.code.tag_string()), info.display_name,
         info.native_display_name, info.supports_translate);
   }
@@ -442,7 +441,7 @@ static bool JNI_TranslateBridge_IsPageTranslated(
 static int64_t JNI_TranslateBridge_AddTranslationObserver(
     JNIEnv* env,
     content::WebContents* web_contents,
-    JavaRef<jobject> j_observer) {
+    JavaRef<JTranslationObserver> j_observer) {
   auto* observer = new TranslationObserver(env, j_observer);
   GetTranslateClient(web_contents)
       ->translate_driver()

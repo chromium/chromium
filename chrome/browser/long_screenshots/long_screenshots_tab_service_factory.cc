@@ -61,14 +61,13 @@ SimpleFactoryKey* LongScreenshotsTabServiceFactory::GetKeyToUse(
   return key;
 }
 
-static jni_zero::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<JLongScreenshotsTabService>
 JNI_LongScreenshotsTabServiceFactory_GetServiceInstanceForProfile(
     Profile* profile) {
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref =
+  return jni_zero::ScopedJavaLocalRef<JLongScreenshotsTabService>(
       LongScreenshotsTabServiceFactory::GetServiceInstance(
           profile->GetProfileKey())
-          ->GetJavaRef();
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref);
+          ->GetJavaRef());
 }
 
 }  // namespace long_screenshots

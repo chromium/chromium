@@ -28,15 +28,16 @@ using jni_zero::ScopedJavaGlobalRef;
 
 namespace {
 
-void ForwardJavaCallback(const ScopedJavaGlobalRef<jobject>& java_delegate,
-                         const ScopedJavaGlobalRef<jstring>& content_id,
-                         int icon_size,
-                         const ScopedJavaGlobalRef<jobject>& callback,
-                         SkBitmap thumbnail) {
+void ForwardJavaCallback(
+    const ScopedJavaGlobalRef<JThumbnailGenerator>& java_delegate,
+    const ScopedJavaGlobalRef<jstring>& content_id,
+    int icon_size,
+    const ScopedJavaGlobalRef<JThumbnailGeneratorCallback>& callback,
+    SkBitmap thumbnail) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ThumbnailGenerator_onThumbnailRetrieved(env, java_delegate, content_id,
-                                               icon_size, thumbnail, callback);
+  java_delegate->onThumbnailRetrieved(env, content_id, icon_size, thumbnail,
+                                      callback);
 }
 
 void OnThumbnailScaled(base::OnceCallback<void(SkBitmap)> java_callback,
@@ -47,7 +48,7 @@ void OnThumbnailScaled(base::OnceCallback<void(SkBitmap)> java_callback,
 
 }  // namespace
 
-ThumbnailGenerator::ThumbnailGenerator(JavaRef<jobject> jobj)
+ThumbnailGenerator::ThumbnailGenerator(JavaRef<JThumbnailGenerator> jobj)
     : java_delegate_(jobj) {
   CHECK(!jobj.is_null(), base::NotFatalUntil::M163);
 }
@@ -88,20 +89,21 @@ void ThumbnailGenerator::OnVideoThumbnailRetrieved(
                                                              std::move(parser));
 }
 
-void ThumbnailGenerator::RetrieveThumbnail(JavaRef<jstring> jcontent_id,
-                                           const std::string& file_path_str,
-                                           const std::string& mime_type,
-                                           int32_t icon_size,
-                                           JavaRef<jobject> callback) {
+void ThumbnailGenerator::RetrieveThumbnail(
+    JavaRef<jstring> jcontent_id,
+    const std::string& file_path_str,
+    const std::string& mime_type,
+    int32_t icon_size,
+    JavaRef<JThumbnailGeneratorCallback> callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M163);
 
   base::FilePath file_path = base::FilePath::FromUTF8Unsafe(file_path_str);
 
   // Bind everything passed back to Java.
-  auto java_callback =
-      base::BindOnce(&ForwardJavaCallback, java_delegate_,
-                     ScopedJavaGlobalRef<jstring>(jcontent_id), icon_size,
-                     ScopedJavaGlobalRef<jobject>(callback));
+  auto java_callback = base::BindOnce(
+      &ForwardJavaCallback, java_delegate_,
+      ScopedJavaGlobalRef<jstring>(jcontent_id), icon_size,
+      ScopedJavaGlobalRef<JThumbnailGeneratorCallback>(callback));
 
   // Retrieve video thumbnail.
   if (base::StartsWith(mime_type, "video/",
@@ -129,7 +131,7 @@ void ThumbnailGenerator::RetrieveThumbnail(JavaRef<jstring> jcontent_id,
 
 // static
 static jni_zero::JniUniquePtr<ThumbnailGenerator> JNI_ThumbnailGenerator_Init(
-    JavaRef<jobject> jobj) {
+    JavaRef<JThumbnailGenerator> jobj) {
   return jni_zero::MakeUnique<ThumbnailGenerator>(jobj);
 }
 

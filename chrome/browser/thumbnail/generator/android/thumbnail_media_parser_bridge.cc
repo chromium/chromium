@@ -30,9 +30,9 @@ void OnMediaParsed(
 
   jni_zero::ScopedJavaLocalRef<JThumbnailMediaData> media_data;
   if (success) {
-    media_data = Java_ThumbnailMediaData_Constructor(
-        env, metadata->duration, metadata->title, metadata->artist,
-        thumbnail_bitmap);
+    media_data =
+        ThumbnailMediaDataJni::New(env, metadata->duration, metadata->title,
+                                   metadata->artist, thumbnail_bitmap);
   }
 
   base::android::RunObjectCallbackAndroid(jcallback, std::move(media_data));

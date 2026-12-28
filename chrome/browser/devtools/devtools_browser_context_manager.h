@@ -20,6 +20,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include <memory>
 
+#include "chrome/android/chrome_jni_headers/DevToolsBrowserContextTabModel_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
@@ -77,7 +78,8 @@ class DevToolsBrowserContextManager : public BrowserCollectionObserver,
       browser_collection_observation_{this};
   base::flat_map<std::string, raw_ptr<Profile>> otr_profiles_;
 #if BUILDFLAG(IS_ANDROID)
-  base::flat_map<std::string, jni_zero::ScopedJavaGlobalRef<jobject>>
+  base::flat_map<std::string,
+                 jni_zero::ScopedJavaGlobalRef<JDevToolsBrowserContextTabModel>>
       otr_tab_models_;
 #endif  // BUILDFLAG(IS_ANDROID)
   base::flat_map<std::string, content::DevToolsManagerDelegate::DisposeCallback>

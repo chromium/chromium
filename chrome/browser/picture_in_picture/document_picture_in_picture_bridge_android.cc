@@ -30,7 +30,8 @@ class DocumentPictureInPictureActivityObserver
     PictureInPictureWindowManager::GetInstance()->AddObserver(this);
   }
 
-  void SetActivity(jni_zero::JavaRef<jobject> java_activity) {
+  void SetActivity(
+      jni_zero::JavaRef<JDocumentPictureInPictureActivity> java_activity) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     java_activity_ = jni_zero::ScopedJavaGlobalWeakRef(env, java_activity);
   }
@@ -38,10 +39,12 @@ class DocumentPictureInPictureActivityObserver
   // PictureInPictureWindowManager::Observer:
   void OnExitPictureInPicture() override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    jni_zero::ScopedJavaLocalRef<jobject> local_activity =
-        java_activity_.get(env);
+    // `ScopedJavaGlobalWeakRef` is untyped.
+    jni_zero::ScopedJavaLocalRef<JDocumentPictureInPictureActivity>
+        local_activity =
+            java_activity_.get(env).As<JDocumentPictureInPictureActivity>();
     if (!local_activity.is_null()) {
-      Java_DocumentPictureInPictureActivity_closeActivity(env, local_activity);
+      local_activity->closeActivity(env);
     }
     // Clear the weak ref so we don't hold onto it across sessions.
     java_activity_.reset();
@@ -54,8 +57,7 @@ class DocumentPictureInPictureActivityObserver
 }  // namespace
 
 static bool JNI_DocumentPictureInPictureActivity_RegisterJavaActivity(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> java_activity,
+    jni_zero::JavaRef<JDocumentPictureInPictureActivity> java_activity,
     jni_zero::JavaRef<JWebContents> j_web_contents) {
   CHECK(!java_activity.is_null());
   auto* window_manager = PictureInPictureWindowManager::GetInstance();
@@ -79,7 +81,6 @@ static bool JNI_DocumentPictureInPictureActivity_RegisterJavaActivity(
 // Activity directly, bypassing the standard AddNewContents pipeline.
 static void
 JNI_DocumentPictureInPictureActivity_OnActivityStartForTesting(  // IN-TEST
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> parentWebContent,
     jni_zero::JavaRef<JWebContents> webContent) {
   WebContents* parent_web_contents =
@@ -89,7 +90,7 @@ JNI_DocumentPictureInPictureActivity_OnActivityStartForTesting(  // IN-TEST
       parent_web_contents, web_content);
 }
 
-static void JNI_DocumentPictureInPictureActivity_OnBackToTab(JNIEnv* env) {
+static void JNI_DocumentPictureInPictureActivity_OnBackToTab() {
   PictureInPictureWindowManager::GetInstance()->ExitPictureInPictureViaWindowUi(
       PictureInPictureWindowManager::UiBehavior::kCloseWindowAndFocusOpener);
 }

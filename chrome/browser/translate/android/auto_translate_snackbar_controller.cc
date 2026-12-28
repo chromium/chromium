@@ -41,7 +41,7 @@ class BridgeImpl : public AutoTranslateSnackbarController::Bridge {
       override {
     CHECK(!java_auto_translate_snackbar_controller_);
     java_auto_translate_snackbar_controller_ =
-        Java_AutoTranslateSnackbarController_create(
+        AutoTranslateSnackbarControllerJni::create(
             env, web_contents,
             jni_zero::MakeRaw(native_auto_translate_snackbar));
     return static_cast<bool>(java_auto_translate_snackbar_controller_);
@@ -55,10 +55,9 @@ class BridgeImpl : public AutoTranslateSnackbarController::Bridge {
     // synchronously dismiss an existing snackbar and destroy `this` (or
     // synchronously dismiss this snackbar via `WasDismissed()`).
     is_showing_ = true;
-    jni_zero::ScopedJavaLocalRef<jobject> controller(
+    jni_zero::ScopedJavaLocalRef<JAutoTranslateSnackbarController> controller(
         java_auto_translate_snackbar_controller_);
-    Java_AutoTranslateSnackbarController_show(env, controller,
-                                              std::move(target_language));
+    controller->show(env, std::move(target_language));
   }
 
   bool CanShowSnackbar() override {
@@ -69,8 +68,7 @@ class BridgeImpl : public AutoTranslateSnackbarController::Bridge {
     is_showing_ = false;
     if (java_auto_translate_snackbar_controller_) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
-      Java_AutoTranslateSnackbarController_clearNativePtr(
-          env, java_auto_translate_snackbar_controller_);
+      java_auto_translate_snackbar_controller_->clearNativePtr(env);
       java_auto_translate_snackbar_controller_.Reset();
     }
   }
@@ -81,13 +79,12 @@ class BridgeImpl : public AutoTranslateSnackbarController::Bridge {
     if (!CanShowSnackbar()) {
       return;
     }
-    Java_AutoTranslateSnackbarController_dismiss(
-        env, java_auto_translate_snackbar_controller_);
+    java_auto_translate_snackbar_controller_->dismiss(env);
     WasDismissed();
   }
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject>
+  jni_zero::ScopedJavaGlobalRef<JAutoTranslateSnackbarController>
       java_auto_translate_snackbar_controller_;
   bool is_showing_ = false;
 };

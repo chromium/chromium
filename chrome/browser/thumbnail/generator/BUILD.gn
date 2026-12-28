@@ -57,8 +57,8 @@ source_set("generator") {
       ]
     }
 
+    public_deps = [ ":jni_headers" ]
     deps += [
-      ":jni_headers",
       "//media/mojo/clients",
       "//third_party/android_opengl/etc1",
     ]

@@ -13,8 +13,8 @@ source_set("android") {
     "task_manager_service_bridge.cc",
   ]
 
+  public_deps = [ ":jni_headers" ]
   deps = [
-    ":jni_headers",
     "//base",
     "//chrome/browser/task_manager",
   ]

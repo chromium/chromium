@@ -85,7 +85,7 @@ class FamilyInfoFeedbackSourceForChildFilterBehaviorTest
 
   // Methods to access Java counterpart FamilyInfoFeedbackSource.
   std::string GetFeedbackValue(const std::string& feedback_tag) {
-    return Java_FamilyInfoFeedbackSourceTestBridge_getValue(
+    return FamilyInfoFeedbackSourceTestBridgeJni::getValue(
         env_, j_feedback_source_, feedback_tag);
   }
 
@@ -118,13 +118,14 @@ class FamilyInfoFeedbackSourceForChildFilterBehaviorTest
 
  private:
   // Creates a Java instance of FamilyInfoFeedbackSource.
-  jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObjectForTesting() {
-    return Java_FamilyInfoFeedbackSourceTestBridge_createFamilyInfoFeedbackSource(
-        env_, profile_.get());
+  jni_zero::ScopedJavaLocalRef<JFamilyInfoFeedbackSource>
+  CreateJavaObjectForTesting() {
+    return FamilyInfoFeedbackSourceTestBridgeJni::
+        createFamilyInfoFeedbackSource(env_, profile_.get());
   }
 
   content::BrowserTaskEnvironment task_environment_;
-  jni_zero::ScopedJavaLocalRef<jobject> j_feedback_source_;
+  jni_zero::ScopedJavaLocalRef<JFamilyInfoFeedbackSource> j_feedback_source_;
   raw_ptr<JNIEnv> env_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_profile_adaptor_;
@@ -216,7 +217,7 @@ class FamilyInfoFeedbackSourceTest
 
   // Methods to access Java counterpart FamilyInfoFeedbackSource.
   std::string GetFeedbackValue() {
-    return Java_FamilyInfoFeedbackSourceTestBridge_getValue(
+    return FamilyInfoFeedbackSourceTestBridgeJni::getValue(
         env_, j_feedback_source_,
         supervised_user::kFamilyMemberRoleFeedbackTag);
   }
@@ -250,14 +251,15 @@ class FamilyInfoFeedbackSourceTest
 
  private:
   // Creates a Java instance of FamilyInfoFeedbackSource.
-  jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObjectForTesting() {
-    return Java_FamilyInfoFeedbackSourceTestBridge_createFamilyInfoFeedbackSource(
-        env_, profile_.get());
+  jni_zero::ScopedJavaLocalRef<JFamilyInfoFeedbackSource>
+  CreateJavaObjectForTesting() {
+    return FamilyInfoFeedbackSourceTestBridgeJni::
+        createFamilyInfoFeedbackSource(env_, profile_.get());
   }
 
   content::BrowserTaskEnvironment task_environment_;
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_feedback_source_;
+  jni_zero::ScopedJavaLocalRef<JFamilyInfoFeedbackSource> j_feedback_source_;
   raw_ptr<JNIEnv> env_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_profile_adaptor_;

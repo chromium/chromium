@@ -28,21 +28,21 @@ namespace android {
  */
 static void JNI_EditorScreenshotTask_SnapshotCallback(
     JNIEnv* env,
-    JavaRef<jobject> callback,
+    JavaRef<JEditorScreenshotTask> callback,
     scoped_refptr<base::RefCountedMemory> png_data) {
   if (png_data.get()) {
     size_t size = png_data->size();
     auto jbytes = jni_zero::AdoptRef(env, env->NewByteArray(size));
     env->SetByteArrayRegion(jbytes.obj(), 0, size, (int8_t*)png_data->front());
-    Java_EditorScreenshotTask_onBytesReceived(env, callback, jbytes);
+    callback->onBytesReceived(env, jbytes);
   } else {
-    Java_EditorScreenshotTask_onBytesReceived(env, callback, nullptr);
+    callback->onBytesReceived(env, /*pngBytes=*/nullptr);
   }
 }
 
 static void JNI_EditorScreenshotTask_GrabWindowSnapshotAsync(
     JNIEnv* env,
-    JavaRef<jobject> jcallback,
+    JavaRef<JEditorScreenshotTask> jcallback,
     JavaRef<JWindowAndroid> jwindow_android,
     int32_t window_width,
     int32_t window_height) {
@@ -51,8 +51,9 @@ static void JNI_EditorScreenshotTask_GrabWindowSnapshotAsync(
   gfx::Rect window_bounds(window_width, window_height);
   ui::GrabWindowSnapshotAsPNG(
       window_android, window_bounds,
-      base::BindOnce(&JNI_EditorScreenshotTask_SnapshotCallback, env,
-                     ScopedJavaGlobalRef<jobject>(env, jcallback)));
+      base::BindOnce(
+          &JNI_EditorScreenshotTask_SnapshotCallback, env,
+          ScopedJavaGlobalRef<JEditorScreenshotTask>(env, jcallback)));
 }
 
 }  // namespace android

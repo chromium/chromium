@@ -14,13 +14,11 @@
 namespace picture_in_picture {
 
 static void JNI_AutoPictureInPictureTabHelperTestUtils_InitializeForTesting(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   CHECK(AutoPictureInPictureTabHelper::FromWebContents(web_contents));
 }
 
 static bool JNI_AutoPictureInPictureTabHelperTestUtils_IsInAutoPictureInPicture(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   auto* tab_helper =
       AutoPictureInPictureTabHelper::FromWebContents(web_contents);
@@ -30,7 +28,6 @@ static bool JNI_AutoPictureInPictureTabHelperTestUtils_IsInAutoPictureInPicture(
 
 static bool
 JNI_AutoPictureInPictureTabHelperTestUtils_HasAutoPictureInPictureBeenRegistered(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   auto* tab_helper =
       AutoPictureInPictureTabHelper::FromWebContents(web_contents);
@@ -39,14 +36,12 @@ JNI_AutoPictureInPictureTabHelperTestUtils_HasAutoPictureInPictureBeenRegistered
 }
 
 static bool JNI_AutoPictureInPictureTabHelperTestUtils_HasPictureInPictureVideo(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   return web_contents->HasPictureInPictureVideo();
 }
 
 static void
 JNI_AutoPictureInPictureTabHelperTestUtils_SetHasHighMediaEngagement(
-    JNIEnv* env,
     content::WebContents* web_contents,
     bool has_high_engagement) {
   auto* tab_helper =
@@ -57,7 +52,6 @@ JNI_AutoPictureInPictureTabHelperTestUtils_SetHasHighMediaEngagement(
 
 static int32_t
 JNI_AutoPictureInPictureTabHelperTestUtils_GetDismissCountForTesting(
-    JNIEnv* env,
     content::WebContents* web_contents,
     const GURL& url) {
   auto* tab_helper =
@@ -68,7 +62,6 @@ JNI_AutoPictureInPictureTabHelperTestUtils_GetDismissCountForTesting(
 
 static void
 JNI_AutoPictureInPictureTabHelperTestUtils_SetIsUsingCameraOrMicrophone(
-    JNIEnv* env,
     content::WebContents* web_contents,
     bool is_using_camera_or_microphone) {
   auto* tab_helper =
@@ -79,7 +72,6 @@ JNI_AutoPictureInPictureTabHelperTestUtils_SetIsUsingCameraOrMicrophone(
 }
 
 static bool JNI_AutoPictureInPictureTabHelperTestUtils_IsCurrentlyAudible(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   return web_contents->IsCurrentlyAudible();
 }

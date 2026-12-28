@@ -32,13 +32,13 @@ std::vector<std::string> GetOfflinePageInfoJava(
     content::BrowserContext* browser_context,
     content::WebContents* web_contents) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobjectArray> java_result =
-      Java_WebApkDataProvider_getOfflinePageInfo(
+  ScopedJavaLocalRef<JArray<jstring>> java_result =
+      WebApkDataProviderJni::getOfflinePageInfo(
           env, base::android::ToJavaIntArray(env, requested_fields), url,
           web_contents->GetJavaWebContents());
   std::vector<std::string> resource_strings;
-  base::android::AppendJavaStringArrayToStringVector(
-      env, java_result.As<JArray<jstring>>(), &resource_strings);
+  base::android::AppendJavaStringArrayToStringVector(env, java_result,
+                                                     &resource_strings);
   return resource_strings;
 }
 

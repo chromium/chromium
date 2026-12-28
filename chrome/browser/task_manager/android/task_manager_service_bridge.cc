@@ -21,13 +21,12 @@
 namespace task_manager {
 
 static jni_zero::JniUniquePtr<TaskManagerObserverAndroid>
-JNI_TaskManagerServiceBridge_AddObserver(JNIEnv* env,
-                                         jni_zero::JavaRef<jobject> observer,
-                                         const int32_t refresh_time_millis,
-                                         const int32_t resource_flags) {
+JNI_TaskManagerServiceBridge_AddObserver(
+    jni_zero::JavaRef<JTaskManagerObserver> observer,
+    const int32_t refresh_time_millis,
+    const int32_t resource_flags) {
   return jni_zero::MakeUnique<TaskManagerObserverAndroid>(
-      env, observer, refresh_time_millis,
-      static_cast<RefreshType>(resource_flags));
+      observer, refresh_time_millis, static_cast<RefreshType>(resource_flags));
 }
 
 static std::u16string JNI_TaskManagerServiceBridge_GetTitle(TaskId task_id) {
@@ -63,14 +62,15 @@ static int64_t JNI_TaskManagerServiceBridge_GetProcessId(TaskId task_id) {
   return TaskManagerInterface::GetTaskManager()->GetProcessId(task_id);
 }
 
-static jni_zero::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<JTaskManagerServiceBridge_GpuMemoryUsage>
 JNI_TaskManagerServiceBridge_GetGpuMemoryUsage(JNIEnv* env, TaskId task_id) {
   bool has_duplicates;
   std::optional<base::ByteSize> usage =
       TaskManagerInterface::GetTaskManager()->GetGpuMemoryUsage(
           task_id, &has_duplicates);
   int64_t bytes = usage ? usage->InBytes() : -1;
-  return Java_GpuMemoryUsage_Constructor(env, bytes, has_duplicates);
+  return TaskManagerServiceBridge_GpuMemoryUsageJni::New(env, bytes,
+                                                         has_duplicates);
 }
 
 static bool JNI_TaskManagerServiceBridge_IsTaskKillable(TaskId task_id) {

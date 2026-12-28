@@ -23,7 +23,10 @@
 #include "content/public/browser/global_routing_id.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
+#include <stdint.h>
+
+#include "base/compiler_specific.h"
+#include "chrome/browser/paint_preview/android/jni_headers/PaintPreviewTabService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -86,22 +89,23 @@ class PaintPreviewTabService : public PaintPreviewBaseService,
 
 #if BUILDFLAG(IS_ANDROID)
   // JNI wrapped versions of the above methods
-  void CaptureTabAndroid(JNIEnv* env,
-                         int32_t j_tab_id,
+  void CaptureTabAndroid(int32_t j_tab_id,
                          jni_zero::JavaRef<JWebContents> j_web_contents,
                          bool j_accessibility_enabled,
                          float j_page_scale_factor,
                          int32_t j_x,
                          int32_t j_y,
-                         jni_zero::JavaRef<jobject> j_callback);
-  void TabClosedAndroid(JNIEnv* env, int32_t j_tab_id);
-  bool HasCaptureForTabAndroid(JNIEnv* env, int32_t j_tab_id);
+                         jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
+  void TabClosedAndroid(int32_t j_tab_id);
+  bool HasCaptureForTabAndroid(int32_t j_tab_id);
   void AuditArtifactsAndroid(JNIEnv* env,
-                             jni_zero::JavaRef<jintArray> j_tab_ids);
-  bool IsCacheInitializedAndroid(JNIEnv* env);
-  std::string GetPathAndroid(JNIEnv* env);
+                             jni_zero::JavaRef<JArray<int32_t>> j_tab_ids);
+  bool IsCacheInitializedAndroid();
+  std::string GetPathAndroid();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> GetJavaRef() { return java_ref_; }
+  jni_zero::JavaRef<JPaintPreviewTabService> GetJavaRef() LIFETIME_BOUND {
+    return java_ref_;
+  }
 #endif  // BUILDFLAG(IS_ANDROID)
 
  private:
@@ -206,7 +210,7 @@ class PaintPreviewTabService : public PaintPreviewBaseService,
   base::flat_set<int> captured_tab_ids_;
   base::flat_map<int, std::unique_ptr<TabServiceTask>> tasks_;
 #if BUILDFLAG(IS_ANDROID)
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JPaintPreviewTabService> java_ref_;
 #endif  // BUILDFLAG(IS_ANDROID)
 
   base::MemoryConsumerRegistration memory_consumer_registration_;

@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/process/process_handle.h"
+#include "chrome/browser/feedback/android/jni_headers/FamilyInfoFeedbackSource_shared_jni.h"
 #include "components/supervised_user/core/browser/kids_management_api_fetcher.h"
 #include "components/supervised_user/core/browser/proto/kidsmanagement_messages.pb.h"
 #include "components/supervised_user/core/browser/proto_fetcher_status.h"
@@ -28,7 +29,8 @@ namespace chrome::android {
 // asynchronously.
 class FamilyInfoFeedbackSource {
  public:
-  FamilyInfoFeedbackSource(jni_zero::JavaRef<jobject> obj, Profile* profile);
+  FamilyInfoFeedbackSource(jni_zero::JavaRef<JFamilyInfoFeedbackSource> obj,
+                           Profile* profile);
 
   FamilyInfoFeedbackSource(const FamilyInfoFeedbackSource&) = delete;
   FamilyInfoFeedbackSource& operator=(const FamilyInfoFeedbackSource&) = delete;
@@ -57,7 +59,7 @@ class FamilyInfoFeedbackSource {
       list_family_members_fetcher_;
   raw_ptr<signin::IdentityManager> identity_manager_;
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JFamilyInfoFeedbackSource> java_ref_;
 
   base::WeakPtrFactory<FamilyInfoFeedbackSource> weak_factory_{this};
 };

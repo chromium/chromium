@@ -173,10 +173,10 @@ void AndroidPageLoadMetricsObserver::OnUserTimingMarkFullyLoaded(
   if (!timing.user_timing_mark_fully_loaded) {
     return;
   }
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       GetDelegate().GetWebContents()->GetJavaWebContents();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PageLoadMetrics_onUserTimingMarkFullyLoaded(
+  PageLoadMetricsJni::onUserTimingMarkFullyLoaded(
       env, java_web_contents, static_cast<int64_t>(navigation_id_),
       GetDelegate().GetNavigationStart().ToUptimeMicros(),
       static_cast<int64_t>(
@@ -190,10 +190,10 @@ void AndroidPageLoadMetricsObserver::OnUserTimingMarkFullyVisible(
   if (!timing.user_timing_mark_fully_visible) {
     return;
   }
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       GetDelegate().GetWebContents()->GetJavaWebContents();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PageLoadMetrics_onUserTimingMarkFullyVisible(
+  PageLoadMetricsJni::onUserTimingMarkFullyVisible(
       env, java_web_contents, static_cast<int64_t>(navigation_id_),
       GetDelegate().GetNavigationStart().ToUptimeMicros(),
       static_cast<int64_t>(
@@ -207,10 +207,10 @@ void AndroidPageLoadMetricsObserver::OnUserTimingMarkInteractive(
   if (!timing.user_timing_mark_interactive) {
     return;
   }
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       GetDelegate().GetWebContents()->GetJavaWebContents();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PageLoadMetrics_onUserTimingMarkInteractive(
+  PageLoadMetricsJni::onUserTimingMarkInteractive(
       env, java_web_contents, static_cast<int64_t>(navigation_id_),
       GetDelegate().GetNavigationStart().ToUptimeMicros(),
       static_cast<int64_t>(
@@ -222,10 +222,10 @@ void AndroidPageLoadMetricsObserver::ReportNewNavigation(
     int64_t navigation_id) {
   CHECK_GE(navigation_id, 0, base::NotFatalUntil::M161);
   navigation_id_ = navigation_id;
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       GetDelegate().GetWebContents()->GetJavaWebContents();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PageLoadMetrics_onNewNavigation(
+  PageLoadMetricsJni::onNewNavigation(
       env, java_web_contents, static_cast<int64_t>(navigation_id_),
       static_cast<bool>(GetDelegate().IsFirstNavigationInWebContents()),
       static_cast<bool>(IsPrerendering()));
@@ -242,10 +242,10 @@ void AndroidPageLoadMetricsObserver::ReportActivation(
     int64_t activating_navigation_id,
     base::TimeTicks activation_start_tick) {
   CHECK_GE(activating_navigation_id, 0, base::NotFatalUntil::M161);
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       GetDelegate().GetWebContents()->GetJavaWebContents();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PageLoadMetrics_onActivation(
+  PageLoadMetricsJni::onActivation(
       env, java_web_contents, static_cast<int64_t>(navigation_id_),
       static_cast<int64_t>(activating_navigation_id),
       activation_start_tick.ToUptimeMicros());
@@ -264,7 +264,7 @@ void AndroidPageLoadMetricsObserver::ReportBufferedMetrics(
   if (!GetDelegate().DidCommit())
     return;
 
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       GetDelegate().GetWebContents()->GetJavaWebContents();
   JNIEnv* env = jni_zero::AttachCurrentThread();
   int64_t navigation_start_tick =
@@ -274,13 +274,13 @@ void AndroidPageLoadMetricsObserver::ReportBufferedMetrics(
           .GetLargestContentfulPaintHandler()
           .MergeMainFrameAndSubframes();
   if (largest_contentful_paint.ContainsValidTime()) {
-    Java_PageLoadMetrics_onLargestContentfulPaint(
+    PageLoadMetricsJni::onLargestContentfulPaint(
         env, java_web_contents, static_cast<int64_t>(navigation_id_),
         static_cast<int64_t>(navigation_start_tick),
         static_cast<int64_t>(largest_contentful_paint.Time()->InMilliseconds()),
         static_cast<int64_t>(largest_contentful_paint.Size()));
   }
-  Java_PageLoadMetrics_onLayoutShiftScore(
+  PageLoadMetricsJni::onLayoutShiftScore(
       env, java_web_contents, static_cast<int64_t>(navigation_id_),
       static_cast<float>(GetDelegate()
                              .GetMainFrameRenderData()
@@ -293,10 +293,10 @@ void AndroidPageLoadMetricsObserver::ReportNetworkQualityEstimate(
     net::EffectiveConnectionType connection_type,
     int64_t http_rtt_ms,
     int64_t transport_rtt_ms) {
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       GetDelegate().GetWebContents()->GetJavaWebContents();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PageLoadMetrics_onNetworkQualityEstimate(
+  PageLoadMetricsJni::onNetworkQualityEstimate(
       env, java_web_contents, static_cast<int64_t>(navigation_id_),
       static_cast<int32_t>(connection_type), static_cast<int64_t>(http_rtt_ms),
       static_cast<int64_t>(transport_rtt_ms),
@@ -306,10 +306,10 @@ void AndroidPageLoadMetricsObserver::ReportNetworkQualityEstimate(
 void AndroidPageLoadMetricsObserver::ReportFirstContentfulPaint(
     base::TimeTicks navigation_start_tick,
     base::TimeDelta first_contentful_paint) {
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       GetDelegate().GetWebContents()->GetJavaWebContents();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PageLoadMetrics_onFirstContentfulPaint(
+  PageLoadMetricsJni::onFirstContentfulPaint(
       env, java_web_contents, static_cast<int64_t>(navigation_id_),
       navigation_start_tick.ToUptimeMicros(),
       static_cast<int64_t>(first_contentful_paint.InMilliseconds()));
@@ -318,10 +318,10 @@ void AndroidPageLoadMetricsObserver::ReportFirstContentfulPaint(
 void AndroidPageLoadMetricsObserver::ReportFirstMeaningfulPaint(
     base::TimeTicks navigation_start_tick,
     base::TimeDelta first_meaningful_paint) {
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       GetDelegate().GetWebContents()->GetJavaWebContents();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PageLoadMetrics_onFirstMeaningfulPaint(
+  PageLoadMetricsJni::onFirstMeaningfulPaint(
       env, java_web_contents, static_cast<int64_t>(navigation_id_),
       navigation_start_tick.ToUptimeMicros(),
       static_cast<int64_t>(first_meaningful_paint.InMilliseconds()));
@@ -330,10 +330,10 @@ void AndroidPageLoadMetricsObserver::ReportFirstMeaningfulPaint(
 void AndroidPageLoadMetricsObserver::ReportLoadEventStart(
     base::TimeTicks navigation_start_tick,
     base::TimeDelta load_event_start) {
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       GetDelegate().GetWebContents()->GetJavaWebContents();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PageLoadMetrics_onLoadEventStart(
+  PageLoadMetricsJni::onLoadEventStart(
       env, java_web_contents, static_cast<int64_t>(navigation_id_),
       navigation_start_tick.ToUptimeMicros(),
       static_cast<int64_t>(load_event_start.InMilliseconds()),
@@ -348,10 +348,10 @@ void AndroidPageLoadMetricsObserver::ReportLoadedMainResource(
     int64_t request_start_ms,
     int64_t send_start_ms,
     int64_t send_end_ms) {
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       GetDelegate().GetWebContents()->GetJavaWebContents();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PageLoadMetrics_onLoadedMainResource(
+  PageLoadMetricsJni::onLoadedMainResource(
       env, java_web_contents, static_cast<int64_t>(navigation_id_),
       static_cast<int64_t>(dns_start_ms), static_cast<int64_t>(dns_end_ms),
       static_cast<int64_t>(connect_start_ms),
@@ -363,10 +363,10 @@ void AndroidPageLoadMetricsObserver::ReportLoadedMainResource(
 
 void AndroidPageLoadMetricsObserver::ReportFirstInputDelay(
     base::TimeDelta first_input_delay) {
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       GetDelegate().GetWebContents()->GetJavaWebContents();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PageLoadMetrics_onFirstInputDelay(
+  PageLoadMetricsJni::onFirstInputDelay(
       env, java_web_contents, static_cast<int64_t>(navigation_id_),
       static_cast<int64_t>(first_input_delay.InMilliseconds()));
 }
@@ -381,17 +381,17 @@ int AndroidPageLoadMetricsObserver::QueryAppIntentCategory(
   if (!tab_android) {
     return 0;
   }
-  jni_zero::ScopedJavaLocalRef<jobject> j_tab = tab_android->GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JTab> j_tab = tab_android->GetJavaObject();
   if (!j_tab) {
     return 0;
   }
   ui::WindowAndroid* window_android = web_contents->GetTopLevelNativeWindow();
-  jni_zero::ScopedJavaLocalRef<jobject> j_window =
+  jni_zero::ScopedJavaLocalRef<JWindowAndroid> j_window =
       window_android ? window_android->GetJavaObject() : nullptr;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return page_load_metrics::Java_AppIntentMetricsHelper_getAppIntentCategory(
-      env, j_window, j_tab, is_first_navigation);
+  return AppIntentMetricsHelperJni::getAppIntentCategory(env, j_window, j_tab,
+                                                         is_first_navigation);
 }
 
 bool AndroidPageLoadMetricsObserver::IsPrerendering() {

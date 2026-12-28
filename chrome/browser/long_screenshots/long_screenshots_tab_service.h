@@ -8,20 +8,20 @@
 #include <memory>
 #include <vector>
 
+#include "base/compiler_specific.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/memory_coordinator/memory_consumer.h"
 #include "build/build_config.h"
+#include "chrome/browser/share/android/jni_headers/LongScreenshotsTabService_shared_jni.h"
 #include "components/paint_preview/browser/paint_preview_base_service.h"
 #include "components/paint_preview/browser/paint_preview_policy.h"
 #include "components/paint_preview/common/mojom/paint_preview_types.mojom.h"
-#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/re2/src/re2/re2.h"
-#include "url/url_jni_headers/GURL_shared_jni.h"
 
 namespace content {
 class WebContents;
@@ -102,9 +102,11 @@ class LongScreenshotsTabService : public paint_preview::PaintPreviewBaseService,
                          bool in_memory,
                          int32_t override_x_coordinate,
                          int32_t override_y_coordinate);
-  void LongScreenshotsClosedAndroid(JNIEnv* env);
+  void LongScreenshotsClosedAndroid();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> GetJavaRef() { return java_ref_; }
+  jni_zero::JavaRef<JLongScreenshotsTabService> GetJavaRef() LIFETIME_BOUND {
+    return java_ref_;
+  }
 
  private:
   friend class LongScreenshotsTabServiceTest;
@@ -138,7 +140,7 @@ class LongScreenshotsTabService : public paint_preview::PaintPreviewBaseService,
   const re2::RE2 google_news_path_regex_;
 
   base::ScopedClosureRunner capture_handle_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JLongScreenshotsTabService> java_ref_;
 
   base::MemoryConsumerRegistration memory_consumer_registration_;
 

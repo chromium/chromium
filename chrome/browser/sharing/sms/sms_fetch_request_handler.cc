@@ -58,7 +58,7 @@ SmsFetchRequestHandler::SmsFetchRequestHandler(
 
 SmsFetchRequestHandler::~SmsFetchRequestHandler() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SmsFetcherMessageHandler_reset(env);
+  SmsFetcherMessageHandlerJni::reset(env);
 }
 
 void SmsFetchRequestHandler::OnMessage(
@@ -123,7 +123,7 @@ void SmsFetchRequestHandler::AskUserPermission(
   // times out which would triggers |Request::OnFailure|.
   // TODO(crbug.com/40153007): We should improve the infrastructure to be able
   // to handle failures when there are multiple pending origins simultaneously.
-  Java_SmsFetcherMessageHandler_showNotification(
+  SmsFetcherMessageHandlerJni::showNotification(
       env, one_time_code, top_origin, embedded_origin, client_name,
       reinterpret_cast<intptr_t>(this));
 }
@@ -185,7 +185,7 @@ SmsFetchRequestHandler::Request::Request(
 SmsFetchRequestHandler::Request::~Request() {
   fetcher_->Unsubscribe(origin_list_, this);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SmsFetcherMessageHandler_dismissNotification(env);
+  SmsFetcherMessageHandlerJni::dismissNotification(env);
 }
 
 void SmsFetchRequestHandler::Request::OnReceive(

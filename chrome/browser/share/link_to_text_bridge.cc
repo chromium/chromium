@@ -42,7 +42,6 @@ static bool JNI_LinkToTextBridge_SupportsLinkGenerationInIframe(
 }
 
 static void JNI_LinkToTextBridge_LogFailureMetrics(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> j_web_contents,
     int32_t error) {
   shared_highlighting::LogRequestedFailureMetrics(
@@ -51,13 +50,11 @@ static void JNI_LinkToTextBridge_LogFailureMetrics(
 }
 
 static void JNI_LinkToTextBridge_LogSuccessMetrics(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> j_web_contents) {
   shared_highlighting::LogRequestedSuccessMetrics(GetSourceId(j_web_contents));
 }
 
 static void JNI_LinkToTextBridge_LogLinkRequestedBeforeStatus(
-    JNIEnv* env,
     int32_t status,
     int32_t ready_status) {
   shared_highlighting::LogLinkRequestedBeforeStatus(
@@ -65,8 +62,7 @@ static void JNI_LinkToTextBridge_LogLinkRequestedBeforeStatus(
       static_cast<LinkGenerationReadyStatus>(ready_status));
 }
 
-static void JNI_LinkToTextBridge_LogLinkToTextReshareStatus(JNIEnv* env,
-                                                            int32_t status) {
+static void JNI_LinkToTextBridge_LogLinkToTextReshareStatus(int32_t status) {
   shared_highlighting::LogLinkToTextReshareStatus(
       static_cast<shared_highlighting::LinkToTextReshareStatus>(status));
 }

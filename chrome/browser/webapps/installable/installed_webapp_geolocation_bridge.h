@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_WEBAPPS_INSTALLABLE_INSTALLED_WEBAPP_GEOLOCATION_BRIDGE_H_
 #define CHROME_BROWSER_WEBAPPS_INSTALLABLE_INSTALLED_WEBAPP_GEOLOCATION_BRIDGE_H_
 
-#include <jni.h>
-
 #include "base/memory/raw_ptr.h"
 #include "chrome/android/chrome_jni_headers/InstalledWebappGeolocationBridge_shared_jni.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -43,8 +41,7 @@ class InstalledWebappGeolocationBridge : public device::mojom::Geolocation {
   void OnPermissionRevoked();
 
   // Called by JNI on its thread looper.
-  void OnNewLocationAvailable(JNIEnv* env,
-                              double latitude,
+  void OnNewLocationAvailable(double latitude,
                               double longitude,
                               double time_stamp,
                               bool has_altitude,
@@ -55,7 +52,7 @@ class InstalledWebappGeolocationBridge : public device::mojom::Geolocation {
                               double heading,
                               bool has_speed,
                               double speed);
-  void OnNewErrorAvailable(JNIEnv* env, const std::string& message);
+  void OnNewErrorAvailable(const std::string& message);
 
   const url::Origin& origin() const { return origin_; }
 

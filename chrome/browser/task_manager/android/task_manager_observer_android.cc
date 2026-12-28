@@ -14,13 +14,12 @@
 namespace task_manager {
 
 TaskManagerObserverAndroid::TaskManagerObserverAndroid(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<JTaskManagerObserver> obj,
     int refresh_time_millis,
     task_manager::RefreshType resources_flags)
     : TaskManagerObserver(base::Milliseconds(refresh_time_millis),
                           resources_flags),
-      java_object_(env, obj) {
+      java_object_(obj) {
   TaskManagerInterface::GetTaskManager()->AddObserver(this);
 }
 
@@ -30,30 +29,30 @@ TaskManagerObserverAndroid::~TaskManagerObserverAndroid() {
 
 void TaskManagerObserverAndroid::OnTaskAdded(TaskId id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TaskManagerObserver_onTaskAdded(env, java_object_, id);
+  java_object_->onTaskAdded(env, id);
 }
 
 void TaskManagerObserverAndroid::OnTaskToBeRemoved(TaskId id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TaskManagerObserver_onTaskToBeRemoved(env, java_object_, id);
+  java_object_->onTaskToBeRemoved(env, id);
 }
 
 void TaskManagerObserverAndroid::OnTasksRefreshed(const TaskIdList& task_ids) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TaskManagerObserver_onTasksRefreshed(
-      env, java_object_, base::android::ToJavaLongArray(env, task_ids));
+  java_object_->onTasksRefreshed(env,
+                                 base::android::ToJavaLongArray(env, task_ids));
 }
 
 void TaskManagerObserverAndroid::OnTasksRefreshedWithBackgroundCalculations(
     const TaskIdList& task_ids) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TaskManagerObserver_onTasksRefreshedWithBackgroundCalculations(
-      env, java_object_, base::android::ToJavaLongArray(env, task_ids));
+  java_object_->onTasksRefreshedWithBackgroundCalculations(
+      env, base::android::ToJavaLongArray(env, task_ids));
 }
 
 void TaskManagerObserverAndroid::OnTaskUnresponsive(TaskId id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TaskManagerObserver_onTaskUnresponsive(env, java_object_, id);
+  java_object_->onTaskUnresponsive(env, id);
 }
 
 }  // namespace task_manager

@@ -1124,7 +1124,7 @@ void DevToolsWindow::Show(const DevToolsToggleAction& action) {
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_DevToolsActivity_launchDevToolsActivity(
+  DevToolsActivityJni::launchDevToolsActivity(
       env, main_web_contents_->GetJavaWebContents());
 
   launched_activity_ = true;
@@ -2229,7 +2229,7 @@ void DevToolsWindow::ShowCertificateViewer(const std::string& cert_chain) {
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_DevToolsActivity_showCertificateViewer(
+  DevToolsActivityJni::showCertificateViewer(
       env, main_web_contents_->GetJavaWebContents(), decoded);
 #else
   WebContents* inspected_contents =

@@ -226,9 +226,7 @@ void RunJniRankCallback(
     JNIEnv* env,
     std::optional<ShareRanking::Ranking> ranking) {
   auto result = base::android::ToJavaArrayOfStrings(env, ranking.value());
-  // ToJavaArrayOfStrings() returns an untyped jobjectArray.
-  base::android::RunObjectCallbackAndroid(callback,
-                                          result.As<JArray<jstring>>());
+  base::android::RunObjectCallbackAndroid(callback, result);
 }
 #endif
 
