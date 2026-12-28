@@ -288,4 +288,18 @@ enum SettingId {
   kWarnBeforeQuitting = 1009,
   kProxySettings = 1010,
   kResetSettings = 1011,
+
+  // Languages section (1100-1199).
+  kLanguages = 1100,
+  kOpenChromeOsLanguagesSettings = 1101,
+  kPreferredLanguages = 1102,
+  kSpellCheck = 1103,
+  kSpellCheckLanguages = 1104,
+  kCustomizeSpellCheck = 1105,
+  kAddDictionaryWord = 1106,
+  kCustomDictionaryWords = 1107,
+  kGoogleTranslate = 1108,
+  kTranslateTargetLanguage = 1109,
+  kAlwaysTranslateLanguages = 1110,
+  kNeverTranslateLanguages = 1111,
 };
