@@ -135,20 +135,16 @@ export class ComposeboxMatchElement extends CrLitElement {
   constructor() {
     super();
     this.searchboxHandler_ = ComposeboxProxyImpl.getInstance().searchboxHandler;
+    // Use mousedown to avoid clicks being swallowed by focusin.
+    this.addEventListener('click', this.onMouseClick_.bind(this));
+    this.addEventListener('focusin', this.onMatchFocusin_.bind(this));
+    // Prevent default mousedown behavior (e.g., focus) to avoid layout shifts
+    // that could interfere with click events, especially for ZPS suggestions.
+    this.addEventListener('mousedown', this.onMousedown_.bind(this));
   }
 
   override connectedCallback() {
     super.connectedCallback();
-    // Use mousedown to avoid clicks being swallowed by focusin.
-    this.addEventListener('click', (event) => this.onMouseClick_(event));
-    this.addEventListener('focusin', () => this.onMatchFocusin_());
-
-    // Prevent default mousedown behavior (e.g., focus) to avoid layout shifts
-    // that could interfere with click events, especially for ZPS suggestions.
-    this.addEventListener('mousedown', (event) => {
-      event.preventDefault();
-    });
-
     this.style.setProperty('--clamp-line-num', `${this.overrideClampLineNum}`);
   }
 
@@ -268,6 +264,10 @@ export class ComposeboxMatchElement extends CrLitElement {
     this.fire('match-focusin', {
       index: this.matchIndex,
     });
+  }
+
+  private onMousedown_(e: MouseEvent) {
+    e.preventDefault();
   }
 
   private onMouseClick_(e: MouseEvent) {

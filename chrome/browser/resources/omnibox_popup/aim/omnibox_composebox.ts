@@ -231,11 +231,10 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
     this.searchboxLayoutMode = this.computeSearchboxLayoutMode_();
 
     this.addEventListener(
-        'composebox-submit', () => this.onComposeboxSubmit_());
-    this.addEventListener('voice-permission-prompt-changed', e => {
-      this.onVoicePermissionPromptChanged_(
-          e as CustomEvent<VoicePermissionPromptState>);
-    });
+        'composebox-submit', this.onComposeboxSubmit_.bind(this));
+    this.addEventListener(
+        'voice-permission-prompt-changed',
+        this.onVoicePermissionPromptChanged_.bind(this));
   }
 
   override connectedCallback() {
@@ -558,17 +557,17 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
   // Fired from voice search component if minimum height and width are non
   // zero when permission prompt is displayed, or any time when permission
   // prompt hides.
-  private onVoicePermissionPromptChanged_(
-      e: CustomEvent<VoicePermissionPromptState>) {
-    this.hasPermissionPrompt_ = e.detail.isOpened;
+  private onVoicePermissionPromptChanged_(e: Event) {
+    const detail = (e as CustomEvent<VoicePermissionPromptState>).detail;
+    this.hasPermissionPrompt_ = detail.isOpened;
     // Only #composebox reads these. The voice search overlay sets its own
     // copy in ComposeboxMixin.onVoicePermissionChanged().
     const composebox = this.$.composebox;
-    if (e.detail.isOpened) {  // Permission prompt opened.
+    if (detail.isOpened) {  // Permission prompt opened.
       composebox.style.setProperty(
-          '--cr_composebox_minimum_height', `${e.detail.height}px`);
+          '--cr_composebox_minimum_height', `${detail.height}px`);
       composebox.style.setProperty(
-          '--cr_composebox_minimum_width', `${e.detail.width}px`);
+          '--cr_composebox_minimum_width', `${detail.width}px`);
     } else {  // Permission prompt closed.
       composebox.style.removeProperty('--cr_composebox_minimum_height');
       composebox.style.removeProperty('--cr_composebox_minimum_width');
