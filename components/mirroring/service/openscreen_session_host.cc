@@ -897,8 +897,6 @@ void OpenscreenSessionHost::StopStreaming() {
       base::StrCat({"stopped streaming. state=",
                     base::NumberToString(static_cast<int>(state_))}));
 
-  gpu_factories_factory_.reset();
-
   if (!session_) {
     return;
   }
@@ -907,7 +905,10 @@ void OpenscreenSessionHost::StopStreaming() {
   PauseCapturingVideo();
   audio_sender_.reset();
   RecordBandwidthMetrics();
+  // Both deletions run on the video thread. Queue the encoder's deletion
+  // first since it holds a raw pointer to the GPU factories.
   video_sender_.reset();
+  gpu_factories_factory_.reset();
   video_timestamp_offset_.reset();
   refresh_timer_.Stop();
   remoting_stream_data_.reset();
