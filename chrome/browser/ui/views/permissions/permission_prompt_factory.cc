@@ -306,7 +306,8 @@ bool ShouldShowPermissionPromptEvenIfOmniboxEditedOrEmpty(
   // Allow permission prompts for WebUI pages that should bypass the omnibox
   // empty or editing state check:
   // - NTP has an empty omnibox.
-  // - Contextual Tasks Tab has an empty omnibox.
+  // - Contextual Tasks is an embedded WebUI that itself may request
+  //   permissions.
   // - Omnibox Popup is an embedded WebUI that itself may request permissions.
   // - Omnibox Everywhere is an embedded WebUI that itself may request
   // permissions.

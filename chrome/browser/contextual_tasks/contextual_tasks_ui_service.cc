@@ -2716,20 +2716,6 @@ bool ContextualTasksUiService::HandleNavigationImpl(
     return true;
   }
 
-  // Whether the navigation is from forward navigation and originally from
-  // a link click. `page_transition` can contain both the original navigation
-  // information (from link click or typed, etc) and the modified one(from
-  // forward/back).
-  ui::PageTransition page_transition = url_params.transition;
-  bool is_forward_link_navigation =
-      (page_transition & ui::PAGE_TRANSITION_FORWARD_BACK) && source_contents &&
-      (source_contents->GetController().GetPendingEntryIndex() >
-       source_contents->GetController().GetLastCommittedEntryIndex()) &&
-      (ui::PageTransitionCoreTypeIs(page_transition,
-                                    ui::PAGE_TRANSITION_LINK) ||
-       ui::PageTransitionCoreTypeIs(page_transition,
-                                    ui::PAGE_TRANSITION_RELOAD));
-
 #if BUILDFLAG(IS_ANDROID)
   // Desktop Android does not have Lens side panel unification; signed-out
   // navigation interception is gated solely via
@@ -2737,8 +2723,7 @@ bool ContextualTasksUiService::HandleNavigationImpl(
   const bool is_nav_within_existing_session = false;
 #else
   const bool is_nav_within_existing_session =
-      (is_from_embedded_page || is_forward_link_navigation) &&
-      source_contents &&
+      is_from_embedded_page && source_contents &&
       IsContextualTasksUrl(source_contents->GetLastCommittedURL());
 #endif
 
@@ -2898,7 +2883,7 @@ bool ContextualTasksUiService::HandleNavigationImpl(
 
   // Intercept any navigation where the wrapping WebContents is the WebUI host
   // unless it is the embedded page.
-  if ((is_from_embedded_page || is_forward_link_navigation) &&
+  if (is_from_embedded_page &&
       IsContextualTasksUrl(source_contents->GetLastCommittedURL())) {
     // Check if this navigation is from a <webview> that was created as part of
     // a window.open call. If so, and it has a actively open WebContents being
@@ -2961,8 +2946,9 @@ bool ContextualTasksUiService::HandleNavigationImpl(
       return true;
     }
 
-    // Ignore navigation triggered by UI except forward link navigation.
-    if (!(url_params.is_renderer_initiated || is_forward_link_navigation)) {
+    // Allow browser- and UI-initiated host navigations to bypass embedded-page
+    // interception.
+    if (!url_params.is_renderer_initiated) {
       OMNIBOX_LOG("nav_trace")
           << "ContextualTasks navigation trace: HandleNavigationImpl "
              "returning false, not renderer initiated";
@@ -3141,19 +3127,6 @@ bool ContextualTasksUiService::HandleNavigationImpl(
     if ((base::FeatureList::IsEnabled(kAimTriggeredThreadLinks) &&
          !is_nav_from_embedded_non_ai_page) ||
         !CanHandleAsUserLinkClick(url_params)) {
-      if (is_forward_link_navigation && CanHandleAsUserLinkClick(url_params)) {
-        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE,
-            base::BindOnce(
-                &ContextualTasksUiService::OnThreadLinkClicked,
-                weak_ptr_factory_.GetWeakPtr(), url_params.url, task_id,
-                tab ? tab->GetWeakPtr() : nullptr,
-                browser ? browser->GetWeakPtr() : nullptr,
-                initiator_origin.value_or(source_contents->GetPrimaryMainFrame()
-                                              ->GetLastCommittedOrigin())));
-        return true;
-      }
-
       if (!is_to_new_tab) {
         // In-tab links from within the side panel shouldn't navigate the side
         // panel. Some Lens cases can, but that is handled earlier in this
@@ -3737,19 +3710,6 @@ void ContextualTasksUiService::TurnOnSmartTabSharing(
     if (auto* web_ui_interface = GetWebUiInterface(web_contents)) {
       if (web_ui_interface->GetPageRemote().is_bound()) {
         web_ui_interface->GetPageRemote()->TurnOnSmartTabSharing();
-      }
-    }
-  }
-
-  // Check all tabs.
-  TabListInterface* tab_list = TabListInterface::From(browser);
-  if (tab_list) {
-    for (int i = 0; i < tab_list->GetTabCount(); ++i) {
-      content::WebContents* web_contents = tab_list->GetTab(i)->GetContents();
-      if (auto* web_ui_interface = GetWebUiInterface(web_contents)) {
-        if (web_ui_interface->GetPageRemote().is_bound()) {
-          web_ui_interface->GetPageRemote()->TurnOnSmartTabSharing();
-        }
       }
     }
   }

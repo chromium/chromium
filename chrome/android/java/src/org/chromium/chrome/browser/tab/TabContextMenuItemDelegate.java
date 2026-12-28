@@ -29,7 +29,6 @@ import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.bookmarks.BookmarkManagerOpenerImpl;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
-import org.chromium.chrome.browser.contextual_tasks.ContextualTasksUtils;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.flags.ActivityType;
@@ -164,9 +163,6 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
     @Override
     public boolean isPrintSupported() {
         if (mTab == null || mPrintingDelegate == null) return false;
-        if (ContextualTasksUtils.isContextualTasksUrl(mTab.getUrl())) {
-            return false;
-        }
         return mPrintingDelegate.isPrintingEnabled(UserPrefs.get(mTab.getProfile()));
     }
 

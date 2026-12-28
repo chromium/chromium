@@ -353,10 +353,6 @@ ContextualTasksUI::ContextualTasksUI(content::WebUI* web_ui)
                    profile, chrome::FaviconUrlFormat::kFavicon2));
 #endif
 
-  host_zoom_map_subscription_ =
-      content::HostZoomMap::GetDefaultForBrowserContext(profile)
-          ->AddZoomLevelChangedCallback(base::BindRepeating(
-              &ContextualTasksUI::OnZoomLevelChanged, base::Unretained(this)));
   content::WebUIDataSource* source = RegisterWebUIDataSource(profile);
 
   AddInitialTaskStateToDataSource(source,
@@ -1715,7 +1711,6 @@ void ContextualTasksUI::PushTaskDetailsToPage(std::optional<base::Uuid> id,
     page_->SetTaskDetails(id.value_or(base::Uuid()), url,
                           replace_navigation_entry);
   }
-  tracked_zoom_host_ = url.host();
   UpdateZoom();
 }
 
@@ -2178,36 +2173,6 @@ ContextualTasksUI::GetFaviconResourceBytes(
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-void ContextualTasksUI::SyncZoom(bool site_to_webui) {
-  if (tracked_zoom_host_.empty()) {
-    return;
-  }
-
-  content::WebContents* web_contents = web_ui()->GetWebContents();
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents->GetBrowserContext());
-  content::HostZoomMap* zoom_map =
-      content::HostZoomMap::GetDefaultForBrowserContext(profile);
-
-  std::string webui_host(web_contents->GetLastCommittedURL().host());
-  double webui_zoom =
-      zoom_map->GetZoomLevelForHostAndScheme("https", webui_host);
-  double site_zoom =
-      zoom_map->GetZoomLevelForHostAndScheme("https", tracked_zoom_host_);
-
-  // Prevent infinite loops and handle floating-point precision issues by only
-  // updating if the difference is significant.
-  if (std::abs(webui_zoom - site_zoom) <= 0.01) {
-    return;
-  }
-
-  if (site_to_webui) {
-    zoom_map->SetZoomLevelForHost(webui_host, site_zoom);
-  } else {
-    zoom_map->SetZoomLevelForHost(tracked_zoom_host_, webui_zoom);
-  }
-}
-
 bool ContextualTasksUI::IsShownInTab() const {
   tabs::TabInterface* tab =
       tabs::TabInterface::MaybeGetFromContents(web_ui()->GetWebContents());
@@ -2255,10 +2220,6 @@ void ContextualTasksUI::UpdateZoom() {
   if (zoom_controller) {
     zoom_controller->SetZoomMode(zoom_mode);
   }
-
-  if (IsShownInTab()) {
-    SyncZoom(/*site_to_webui=*/true);
-  }
 }
 
 void ContextualTasksUI::WebUIPrimaryPageChanged(content::Page& page) {
@@ -2267,23 +2228,6 @@ void ContextualTasksUI::WebUIPrimaryPageChanged(content::Page& page) {
       ui_service_ && ui_service_->IsSignedInToBrowserWithValidCredentials();
   // Update zoom when WebUI is loaded.
   UpdateZoom();
-}
-
-void ContextualTasksUI::OnZoomLevelChanged(
-    const content::HostZoomMap::ZoomLevelChange& change) {
-  if (change.mode != content::HostZoomMap::ZOOM_CHANGED_FOR_HOST) {
-    return;
-  }
-
-  content::WebContents* web_contents = web_ui()->GetWebContents();
-  std::string_view current_host = web_contents->GetLastCommittedURL().host();
-
-  if (change.host == tracked_zoom_host_) {
-    UpdateZoom();
-  } else if (!tracked_zoom_host_.empty() && !current_host.empty() &&
-             change.host == current_host) {
-    SyncZoom(/*site_to_webui=*/false);
-  }
 }
 
 WEB_UI_CONTROLLER_TYPE_IMPL(ContextualTasksUI)

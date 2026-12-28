@@ -908,7 +908,8 @@ suite('ContextualTasksComposeboxZeroStateTest KeyboardAndLoading', () => {
         'Input should not change since arrow down does not select suggestion');
     assertEquals(
         composebox.selectedMatchIndex, -1,
-        'No suggestion should be selected on arrow down in zero state full tab');
+        'No suggestion should be selected on arrow down in zero state side ' +
+            'panel');
     const event2 = new KeyboardEvent('keydown', {
       key: 'ArrowUp',
       cancelable: true,
@@ -924,7 +925,8 @@ suite('ContextualTasksComposeboxZeroStateTest KeyboardAndLoading', () => {
         'Input should not change since arrow up does not select suggestion');
     assertEquals(
         composebox.selectedMatchIndex, -1,
-        'No suggestion should be selected on arrow up in zero state full tab');
+        'No suggestion should be selected on arrow up in zero state side ' +
+            'panel');
   });
 
   test('clicking activity link calls navigateUrl', async () => {

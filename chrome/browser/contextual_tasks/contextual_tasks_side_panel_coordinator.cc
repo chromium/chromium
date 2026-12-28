@@ -1975,7 +1975,7 @@ void ContextualTasksSidePanelCoordinator::OnTabAdded(TabListInterface& tab_list,
 
   // Do not inherit task association from the opener tab if the side panel is
   // not open (e.g. when the panel was closed and only the ephemeral button
-  // remains, or when viewing a full-tab Contextual Tasks page).
+  // remains).
   if (!IsPanelOpenForContextualTask()) {
     return;
   }

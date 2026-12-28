@@ -35,7 +35,6 @@
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
-#include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_ui_controller.h"
@@ -432,23 +431,11 @@ class ContextualTasksUI
   // is hosted in a tab.
   bool IsShownInTab() const;
 
-  // Updates zoom level for the WebUI
+  // Updates zoom level for the WebUI.
   void UpdateZoom();
-
-  // Sync zoom between WebUI and the tracked host.
-  void SyncZoom(bool site_to_webui);
 
   // content::WebUIController overrides:
   void WebUIPrimaryPageChanged(content::Page& page) override;
-
-  // Called when the zoom level for a host changes.
-  void OnZoomLevelChanged(const content::HostZoomMap::ZoomLevelChange& change);
-
-  // The host for which we are tracking zoom changes in the webview.
-  std::string tracked_zoom_host_;
-
-  // Observer for zoom changes for all hosts.
-  base::CallbackListSubscription host_zoom_map_subscription_;
 
   WEB_UI_CONTROLLER_TYPE_DECL();
 

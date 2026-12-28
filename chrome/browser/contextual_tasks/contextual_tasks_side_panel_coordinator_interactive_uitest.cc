@@ -1981,8 +1981,8 @@ IN_PROC_BROWSER_TEST_F(
   ContextualTasksSidePanelCoordinator* coordinator = GetCoordinator();
   ASSERT_TRUE(coordinator->IsPanelOpenForContextualTask());
 
-  // Hide the side panel without closing the task (e.g. as happens when viewing
-  // a full-tab Contextual Tasks page, where cache_item->is_open remains true).
+  // Hide the side panel without closing the task (cache_item->is_open remains
+  // true).
   HidePanel();
   ASSERT_FALSE(coordinator->IsPanelOpenForContextualTask());
 
