@@ -90,17 +90,13 @@
   position: relative;
 }
 
+/* Keeps the 8px top padding above. The cards are transparent when there is a
+ * header, so their 8px padding adds to it for the 16px between the header and
+ * the content in the AL spec. */
 :host([side-panel-header-enabled_]) #container {
   flex: 1;
   height: auto;
   min-height: 0;
-  /* Spacing between the header and the content in the Android spec. */
-  padding-block-start: 16px;
-}
-
-/* Matches the padding above, overriding .sp-scroller-top-of-page. */
-:host([side-panel-header-enabled_]) #container::-webkit-scrollbar-track {
-  margin-block-start: 16px;
 }
 
 .section {

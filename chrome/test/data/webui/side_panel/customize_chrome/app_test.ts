@@ -269,23 +269,27 @@ suite('AppTest', () => {
           48, getHeaderHeading().getBoundingClientRect().left - appLeft);
     });
 
-    test('content starts 16px below the header', () => {
-      const header =
-          customizeChromeApp.shadowRoot.querySelector<HTMLElement>('#header')!;
-      const firstCard =
-          customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
-              '#appearance')!;
-      assertEquals(
-          16,
-          firstCard.getBoundingClientRect().top -
-              header.getBoundingClientRect().bottom);
-      // The scrollbar starts there too.
-      const container =
-          customizeChromeApp.shadowRoot.querySelector<HTMLElement>(
-              '#container')!;
-      assertEquals(
-          '16px',
-          getComputedStyle(container, '::-webkit-scrollbar-track').marginTop);
+    test('content starts 16px below the header on each page', async () => {
+      const root = customizeChromeApp.shadowRoot;
+      function assertStartsBelowHeader(content: Element|null) {
+        assertTrue(!!content);
+        assertEquals(
+            16,
+            content.getBoundingClientRect().top -
+                root.querySelector('#header')!.getBoundingClientRect().bottom);
+      }
+
+      // Marks the top of the card's content. On Android, this heading is hidden
+      // and the theme snapshot takes its place.
+      assertStartsBelowHeader(root.querySelector('#appearance > sp-heading'));
+
+      const categoriesPage = await openCategories();
+      assertStartsBelowHeader(
+          categoriesPage.shadowRoot!.querySelector('.tile'));
+
+      const themesPage = await selectCollection(categoriesPage, 'Test');
+      assertStartsBelowHeader(
+          themesPage.shadowRoot!.querySelector('#refreshDailyToggleContainer'));
     });
 
     test('close button stays in view when the title does not fit', () => {
