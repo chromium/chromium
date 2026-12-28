@@ -4,10 +4,17 @@
 
 #import "chrome/updater/policy/mac/managed_preference_policy_manager_impl.h"
 
-#include <Foundation/Foundation.h>
+#import <Foundation/Foundation.h>
+
+#include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/apple/foundation_util.h"
 #include "base/enterprise_util.h"
+#include "base/numerics/safe_conversions.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/sys_string_conversions.h"
 #include "chrome/updater/constants.h"
 #include "chrome/updater/policy/manager.h"
 
@@ -28,26 +35,50 @@ NSString* const kMinorVersionRolloutKey = @"MinorVersionRolloutPolicy";
 }  // namespace
 
 namespace updater {
+namespace {
 
-// Extracts an integer value from a NSString or NSNumber. Returns kPolicyNotSet
-// for all unexpected cases.
+// Extracts an `int` from `value` (an `NSString` or `NSNumber`, including
+// booleans as 1/0), truncating in-range `NSNumber` fractions toward zero.
+// Returns `kPolicyNotSet` if `value` is `nil`, another type, non-finite,
+// outside `int` range (checked before truncation), or a string other than a
+// signed ASCII decimal integer with optional surrounding whitespace or
+// newlines. `NSNumber` inputs must be property-list types (e.g., not
+// `NSDecimalNumber`). Values resolving to `-1` collide with `kPolicyNotSet`.
 int ReadPolicyInteger(id value) {
-  if (!value) {
-    return kPolicyNotSet;
+  if (NSString* string_value = base::apple::ObjCCast<NSString>(value)) {
+    // Trim first and parse strictly: `NSScanner`'s `scanLongLong:` skips
+    // whitespace between the sign and digits (accepting `"+ 1"`).
+    NSString* trimmed = [string_value
+        stringByTrimmingCharactersInSet:[NSCharacterSet
+                                            whitespaceAndNewlineCharacterSet]];
+    int result = 0;
+    return base::StringToInt(base::SysNSStringToUTF8(trimmed), &result)
+               ? result
+               : kPolicyNotSet;
   }
 
-  NSInteger result = kPolicyNotSet;
-  if ([value isKindOfClass:[NSString class]]) {
-    NSScanner* scanner = [NSScanner scannerWithString:(NSString*)value];
-    if (![scanner scanInteger:&result]) {
-      return kPolicyNotSet;
+  if (NSNumber* number_value = base::apple::ObjCCast<NSNumber>(value)) {
+    // `NSConstantIntegerNumber`'s `doubleValue` converts unsigned 64-bit
+    // values (e.g., `"Q"`) as signed integers, so read unsigned encodings
+    // via `unsignedLongLongValue` instead.
+    const std::string_view objc_type([number_value objCType]);
+    if (objc_type == "C" || objc_type == "S" || objc_type == "I" ||
+        objc_type == "L" || objc_type == "Q") {
+      return base::try_cast<int>([number_value unsignedLongLongValue])
+          .value_or(kPolicyNotSet);
     }
-  } else if ([value isKindOfClass:[NSNumber class]]) {
-    result = [(NSNumber*)value intValue];
+
+    // `intValue` can wrap large integers (and yields erroneous results for
+    // out-of-range floats or `NaN`). `base::try_cast()` rejects non-finite or
+    // out-of-range doubles, and truncates in-range fractions.
+    return base::try_cast<int>([number_value doubleValue])
+        .value_or(kPolicyNotSet);
   }
 
-  return static_cast<int>(result);
+  return kPolicyNotSet;
 }
+
+}  // namespace
 
 // For historical reasons, "update" policy has different enum values in Manage
 // Preferences from the Device Management. This function converts the former
