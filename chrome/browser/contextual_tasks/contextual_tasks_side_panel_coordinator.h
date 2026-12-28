@@ -273,8 +273,6 @@ class ContextualTasksSidePanelCoordinator
       ContextualTasksPanelHost::StateChangeReason reason) override;
 
   // content::WebContentsObserver:
-  void DidStartNavigation(
-      content::NavigationHandle* navigation_handle) override;
   void DidFinishNavigation(
       content::NavigationHandle* navigation_handle) override;
   void PrimaryPageChanged(content::Page& page) override;
@@ -317,10 +315,6 @@ class ContextualTasksSidePanelCoordinator
 
   void SetPanelSuppressedForTesting(bool suppressed) {
     contextual_tasks_panel_host_->SetPanelSuppressedForTesting(suppressed);
-  }
-
-  void SetSuppressHideOnContextualTasksUrlForTesting(bool suppress) {
-    suppress_hide_on_contextual_tasks_url_for_testing_ = suppress;
   }
 
   // Hide or show panel base on open state of the current task.
@@ -526,11 +520,6 @@ class ContextualTasksSidePanelCoordinator
   // Whether `OpenUrlInNewTab()` is opening a tab for the panel's own UI, so
   // `OnTabAdded()` doesn't treat it as a link opened from the active tab.
   bool is_opening_tab_from_panel_ui_ = false;
-
-  // When true, PrimaryPageChanged() will not auto-hide the panel on a
-  // contextual tasks URL navigation. Set only by interactive tests that drive
-  // in-panel webview navigation.
-  bool suppress_hide_on_contextual_tasks_url_for_testing_ = false;
 
   // Snapshot of session metrics captured when `Close()` starts so they can be
   // logged once `OnSurfaceStateChanged(kClosed, ...)` fires.

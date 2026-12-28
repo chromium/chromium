@@ -976,18 +976,6 @@ ContextualTasksUI::GetWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
 
-bool ContextualTasksUI::IsShownInTab() {
-  tabs::TabInterface* tab =
-      tabs::TabInterface::MaybeGetFromContents(web_ui()->GetWebContents());
-  bool is_in_tab = (tab != nullptr);
-#if BUILDFLAG(IS_ANDROID)
-  // On Android, verify this WebUI is the primary contents of the tab.
-  is_in_tab = tab && web_ui()->GetWebContents() == tab->GetContents();
-#endif
-
-  return is_in_tab;
-}
-
 BrowserWindowInterface* ContextualTasksUI::GetBrowser() {
   return ContextualTasksUIBase::GetBrowser();
 }
@@ -1092,7 +1080,7 @@ void ContextualTasksUI::CreatePageHandler(
     if (auto_suggestion_manager_->GetCurrentSuggestion()) {
       composebox_handler_->UpdateSuggestedTabContext(
           auto_suggestion_manager_->GetCurrentSuggestion());
-    } else if (!IsShownInTab()) {
+    } else {
       OnActiveTabContextStatusChanged();
     }
   }
@@ -1348,11 +1336,6 @@ void ContextualTasksUI::OnContextRetrievedForActiveTab(
     int32_t tab_id,
     const GURL& last_committed_url,
     std::unique_ptr<contextual_tasks::ContextualTaskContext> context) {
-  // Do nothing is the webUI is no longer in side panel.
-  if (IsShownInTab()) {
-    return;
-  }
-
   if (!browser) {
     return;
   }
@@ -1510,26 +1493,14 @@ void ContextualTasksUI::FocusComposebox() {
 void ContextualTasksUI::OnSidePanelStateChanged() {
   lens::ClientToAimMessage message;
   auto* display_mode_msg = message.mutable_set_cobrowsing_display_mode();
-  if (IsShownInTab()) {
-    display_mode_msg->mutable_params()->set_display_mode(
-        lens::CobrowsingDisplayModeParams::COBROWSING_TAB);
-    if (previous_web_ui_state_ != WebUIState::kShownInTab) {
-      previous_web_ui_state_ = WebUIState::kShownInTab;
-      if (composebox_handler_) {
-        composebox_handler_->UpdateSuggestedTabContext(nullptr);
-      }
-    }
-  } else {
-    if (previous_web_ui_state_ != WebUIState::kShownInSidePanel &&
-        GetBrowser()) {
-      // The WebUI starts showing in the side panel, show the auto suggested
-      // chip if possible.
-      previous_web_ui_state_ = WebUIState::kShownInSidePanel;
-      OnActiveTabContextStatusChanged();
-    }
-    display_mode_msg->mutable_params()->set_display_mode(
-        lens::CobrowsingDisplayModeParams::COBROWSING_SIDEPANEL);
+  if (!has_shown_in_side_panel_ && GetBrowser()) {
+    // The WebUI starts showing in the side panel, show the auto suggested
+    // chip if possible.
+    has_shown_in_side_panel_ = true;
+    OnActiveTabContextStatusChanged();
   }
+  display_mode_msg->mutable_params()->set_display_mode(
+      lens::CobrowsingDisplayModeParams::COBROWSING_SIDEPANEL);
 
   PostAimMessage(message);
 
@@ -1580,27 +1551,24 @@ bool ContextualTasksUI::CanUpdateSuggestedTabContext(
     return false;
   }
 
-  // If the WebUI is hosted in the side panel, ensure context updates are only
-  // suggested if the panel is actively open for the task associated with this
-  // WebUI instance.
+  // Ensure context updates are only suggested if the panel is actively open
+  // for the task associated with this WebUI instance.
   //
   // This prevents a race condition when switching to an unrelated tab: the
   // tab switch triggers the panel to close asynchronously, but during that
   // transition, events (like task updates) can still notify the WebUI of the
   // new active tab. If notified, the WebUI would immediately trigger an
   // automatic screenshot of the unrelated tab.
-  if (!IsShownInTab()) {
-    auto* controller = GetPanelController();
-    if (!controller || !controller->IsPanelOpenForContextualTask()) {
-      return false;
-    }
-    std::optional<contextual_tasks::ContextualTask> current_task =
-        controller->GetCurrentTask();
-    bool task_matches = current_task && task_id_ &&
-                        current_task->GetTaskId() == task_id_.value();
-    if (!task_matches) {
-      return false;
-    }
+  auto* controller = GetPanelController();
+  if (!controller || !controller->IsPanelOpenForContextualTask()) {
+    return false;
+  }
+  std::optional<contextual_tasks::ContextualTask> current_task =
+      controller->GetCurrentTask();
+  bool task_matches =
+      current_task && task_id_ && current_task->GetTaskId() == task_id_.value();
+  if (!task_matches) {
+    return false;
   }
 
   if (!are_tab_inputs_supported_on_init_) {
@@ -1906,8 +1874,7 @@ void ContextualTasksUI::FrameNavObserver::DidFinishNavigation(
       task_info_delegate_->GetThreadId();
   const GURL old_thread_url = last_thread_url_;
   auto maybe_save_old_thread_url_for_other_tabs = [&]() {
-    if (!contextual_tasks::ShouldScopeSidePanelStateToTab() ||
-        task_info_delegate_->IsShownInTab() || !old_task_id ||
+    if (!contextual_tasks::ShouldScopeSidePanelStateToTab() || !old_task_id ||
         !old_task_id->is_valid() || !old_thread_id) {
       return;
     }
@@ -1962,8 +1929,7 @@ void ContextualTasksUI::FrameNavObserver::DidFinishNavigation(
       maybe_save_old_thread_url_for_other_tabs();
       ui_service_->OnTaskChanged(task_info_delegate_->GetBrowser(),
                                  task_info_delegate_->GetWebUIWebContents(),
-                                 old_task_id, new_task_id,
-                                 task_info_delegate_->IsShownInTab());
+                                 old_task_id, new_task_id);
       task_info_delegate_->OnTaskChanged();
     }
     return;
@@ -2102,8 +2068,7 @@ void ContextualTasksUI::FrameNavObserver::DidFinishNavigation(
     maybe_save_old_thread_url_for_other_tabs();
     ui_service_->OnTaskChanged(task_info_delegate_->GetBrowser(),
                                task_info_delegate_->GetWebUIWebContents(),
-                               old_task_id, task_info_delegate_->GetTaskId(),
-                               task_info_delegate_->IsShownInTab());
+                               old_task_id, task_info_delegate_->GetTaskId());
     task_info_delegate_->OnTaskChanged();
   }
 
@@ -2183,10 +2148,8 @@ void ContextualTasksUI::OnTaskChanged() {
   if (composebox_handler_) {
     composebox_handler_->OnTaskChanged();
   }
-  if (!IsShownInTab()) {
-    // Update the suggested tab chip.
-    OnActiveTabContextStatusChanged();
-  }
+  // Update the suggested tab chip.
+  OnActiveTabContextStatusChanged();
 }
 
 void ContextualTasksUI::OnRestoredTabsFetched(
@@ -2243,6 +2206,18 @@ void ContextualTasksUI::SyncZoom(bool site_to_webui) {
   } else {
     zoom_map->SetZoomLevelForHost(tracked_zoom_host_, webui_zoom);
   }
+}
+
+bool ContextualTasksUI::IsShownInTab() const {
+  tabs::TabInterface* tab =
+      tabs::TabInterface::MaybeGetFromContents(web_ui()->GetWebContents());
+  bool is_in_tab = (tab != nullptr);
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, verify this WebUI is the primary contents of the tab.
+  is_in_tab = tab && web_ui()->GetWebContents() == tab->GetContents();
+#endif
+
+  return is_in_tab;
 }
 
 void ContextualTasksUI::UpdateZoom() {

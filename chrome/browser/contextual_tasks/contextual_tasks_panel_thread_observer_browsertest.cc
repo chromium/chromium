@@ -108,8 +108,7 @@ class ContextualTasksPanelThreadObserverBrowserTest
         .WillByDefault([](BrowserWindowInterface* /*browser_window_interface*/,
                           content::WebContents* web_contents,
                           const std::optional<base::Uuid>& /*old_task_id*/,
-                          const std::optional<base::Uuid>& new_task_id,
-                          bool /*is_shown_in_tab*/) {
+                          const std::optional<base::Uuid>& new_task_id) {
           ContextualSearchWebContentsHelper* helper =
               ContextualSearchWebContentsHelper::FromWebContents(web_contents);
           helper->SetTaskSession(new_task_id, helper->TakeSessionHandle(),
@@ -281,8 +280,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPanelThreadObserverBrowserTest,
   // "New chat" moves to a new task before the new thread's first submit.
   EXPECT_CALL(ui_service(), OnTaskChanged(browser(), web_contents_.get(),
                                           Optional(initial_task_id_),
-                                          Optional(Ne(initial_task_id_)),
-                                          /*is_shown_in_tab=*/false));
+                                          Optional(Ne(initial_task_id_))));
   StartNewChat();
   std::optional<base::Uuid> new_task_id = GetPanelTask();
   ASSERT_TRUE(new_task_id);
@@ -315,8 +313,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPanelThreadObserverBrowserTest,
 
   EXPECT_CALL(ui_service(), OnTaskChanged(browser(), web_contents_.get(),
                                           Optional(initial_task_id_),
-                                          Optional(Ne(initial_task_id_)),
-                                          /*is_shown_in_tab=*/false));
+                                          Optional(Ne(initial_task_id_))));
   StartNewChat();
   std::optional<base::Uuid> new_task_id = GetPanelTask();
   ASSERT_TRUE(new_task_id);
@@ -379,8 +376,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPanelThreadObserverBrowserTest,
   // "New chat" moves from the tab's task to a new task.
   EXPECT_CALL(ui_service(),
               OnTaskChanged(browser(), moved_contents.get(),
-                            Optional(tab_task_id), Optional(Ne(tab_task_id)),
-                            /*is_shown_in_tab=*/false));
+                            Optional(tab_task_id), Optional(Ne(tab_task_id))));
   StartNewChat(moved_contents.get());
   EXPECT_FALSE(user_data->task_id());
   EXPECT_EQ(GetTaskForThread("t1"), tab_task_id);
@@ -394,10 +390,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPanelThreadObserverBrowserTest,
                                        std::nullopt, std::nullopt);
 
   // E.g. a thread picked from history.
-  EXPECT_CALL(ui_service(),
-              OnTaskChanged(browser(), web_contents_.get(),
-                            Optional(initial_task_id_), Optional(other_task_id),
-                            /*is_shown_in_tab=*/false));
+  EXPECT_CALL(ui_service(), OnTaskChanged(browser(), web_contents_.get(),
+                                          Optional(initial_task_id_),
+                                          Optional(other_task_id)));
   UpdateUrl(std::string(kAiModeUrl) + "&mtid=t2", /*push=*/true);
   EXPECT_EQ(GetPanelTask(), other_task_id);
   EXPECT_EQ(GetTaskForThread("t1"), initial_task_id_);
@@ -413,8 +408,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPanelThreadObserverBrowserTest,
   // gets a new task.
   EXPECT_CALL(ui_service(), OnTaskChanged(browser(), web_contents_.get(),
                                           Optional(initial_task_id_),
-                                          Optional(Ne(initial_task_id_)),
-                                          /*is_shown_in_tab=*/false));
+                                          Optional(Ne(initial_task_id_))));
   UpdateUrl(std::string(kAiModeUrl) + "&mtid=t2");
   std::optional<base::Uuid> new_task_id = GetTaskForThread("t2");
   ASSERT_TRUE(new_task_id);
@@ -455,8 +449,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPanelThreadObserverBrowserTest,
                     GURL(std::string(kAiModeUrl) + "&mtid=t1&mstk=turn2")));
     EXPECT_CALL(ui_service(), OnTaskChanged(browser(), web_contents_.get(),
                                             Optional(initial_task_id_),
-                                            Optional(Ne(initial_task_id_)),
-                                            /*is_shown_in_tab=*/false));
+                                            Optional(Ne(initial_task_id_))));
   }
   UpdateUrl(std::string(kAiModeUrl) + "&mtid=t2");
 }
@@ -473,8 +466,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPanelThreadObserverBrowserTest,
                     GURL(std::string(kAiModeUrl) + "&mtid=t1&mstk=turn1")));
     EXPECT_CALL(ui_service(), OnTaskChanged(browser(), web_contents_.get(),
                                             Optional(initial_task_id_),
-                                            Optional(Ne(initial_task_id_)),
-                                            /*is_shown_in_tab=*/false));
+                                            Optional(Ne(initial_task_id_))));
   }
   StartNewChat();
   testing::Mock::VerifyAndClearExpectations(&ui_service());
@@ -536,8 +528,7 @@ IN_PROC_BROWSER_TEST_F(
   SendUpdateThreadTitle(web_contents_.get(), "Prior Thread Query");
   EXPECT_CALL(ui_service(), OnTaskChanged(browser(), web_contents_.get(),
                                           Optional(initial_task_id_),
-                                          Optional(existing_task_id),
-                                          /*is_shown_in_tab=*/false));
+                                          Optional(existing_task_id)));
   UpdateUrl(std::string(kAiModeUrl) + "&mstk=turn_t2&mtid=t2");
   EXPECT_EQ(GetTaskForThread("t2"), existing_task_id);
   EXPECT_EQ(GetThreadTitle("t2"), "Existing Thread Title");
@@ -546,8 +537,7 @@ IN_PROC_BROWSER_TEST_F(
   // title is still cached also does not copy the untagged title onto `t3`.
   EXPECT_CALL(ui_service(), OnTaskChanged(browser(), web_contents_.get(),
                                           Optional(existing_task_id),
-                                          Optional(Ne(existing_task_id)),
-                                          /*is_shown_in_tab=*/false));
+                                          Optional(Ne(existing_task_id))));
   UpdateUrl(std::string(kZeroStateUrl) + "&mstk=turn_t3&mtid=t3");
   EXPECT_EQ(GetThreadTitle("t3"), "");
 }

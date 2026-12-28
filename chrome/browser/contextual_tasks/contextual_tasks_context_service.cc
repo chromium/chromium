@@ -35,7 +35,6 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_context_scoring_utils.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_context_signal_utils.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_tab_visit_tracker.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/contextual_tasks/entry_point_eligibility_manager.h"
 #include "chrome/browser/contextual_tasks/site_exclusion_detail.h"
@@ -920,10 +919,8 @@ content::WebContents* ContextualTasksContextService::GetQueryContextualizingTab(
     return active_tab_contents;
   }
 
-  bool is_contextual_tasks_url =
-      ContextualTasksUiService::IsContextualTasksUrl(active_tab_url);
   bool is_ntp = search::IsNTPOrRelatedURL(active_tab_url, profile_);
-  if (kEnablePreviousTabFallback.Get() && (is_contextual_tasks_url || is_ntp)) {
+  if (kEnablePreviousTabFallback.Get() && is_ntp) {
     base::TimeDelta min_time_since_last_visit = base::TimeDelta::Max();
     content::WebContents* most_recent_tab = nullptr;
 

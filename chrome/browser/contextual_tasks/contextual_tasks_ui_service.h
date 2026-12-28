@@ -164,19 +164,8 @@ class ContextualTasksUiService : public KeyedService {
                              BrowserWindowInterface* browser,
                              const base::Uuid& task_id);
 
-  // A notification that a navigation to a link that is not related to the ai
-  // thread occurred in the contextual tasks WebUI while being viewed in a tab
-  // (as opposed to side panel).
-  // TODO(crbug.com/533072235): Deprecated. This method is being deprecated and
-  // should not be used. It is only used by the legacy HandleNavigationImpl
-  // which will be cleaned up (see comment there).
-  virtual void OnNonThreadNavigationInTab(
-      content::OpenURLParams url_params,
-      base::WeakPtr<tabs::TabInterface> tab);
-
   // A notification that a navigation to the search results page occurred in the
-  // contextual tasks WebUI while being viewed in the side panel (as opposed to
-  // a tab).
+  // contextual tasks WebUI while being viewed in the side panel.
   // TODO(crbug.com/533072235): Deprecated. This method is being deprecated and
   // should not be used. It is only used by the legacy HandleNavigationImpl
   // which will be cleaned up (see comment there).
@@ -280,13 +269,12 @@ class ContextualTasksUiService : public KeyedService {
       content::RenderFrameHost* target_rfh,
       const url::Origin& source_origin);
 
-  // either in a full tab or in the side panel. If |task_id| is invalid, the
-  // UI is in a zero-state that is waiting for user to create a new task.
+  // Called when the task shown in the side panel changes. If `new_task_id` is
+  // unset or invalid, the UI is in zero-state and a new empty task is created.
   virtual void OnTaskChanged(BrowserWindowInterface* browser_window_interface,
                              content::WebContents* web_contents,
                              const std::optional<base::Uuid>& old_task_id,
-                             const std::optional<base::Uuid>& new_task_id,
-                             bool is_shown_in_tab);
+                             const std::optional<base::Uuid>& new_task_id);
 
   // Turns on smart tab sharing in the specified browser window's active WebUI.
   virtual void TurnOnSmartTabSharing(BrowserWindowInterface* browser);

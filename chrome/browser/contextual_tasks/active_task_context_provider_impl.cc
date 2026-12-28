@@ -24,7 +24,6 @@
 #include "chrome/browser/tab_list/tab_list_interface_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
-#include "chrome/common/webui_url_constants.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/contextual_search_types.h"
 #include "components/contextual_tasks/public/context_decoration_params.h"
@@ -38,7 +37,6 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page.h"
-#include "content/public/common/url_constants.h"
 
 namespace contextual_tasks {
 
@@ -693,13 +691,10 @@ void ActiveTaskContextProviderImpl::UpdateTabPickerVisibility(
 
 void ActiveTaskContextProviderImpl::PrimaryPageChanged(content::Page& page) {
   GURL url = page.GetMainDocument().GetLastCommittedURL();
-  bool is_aim_page = (url.scheme() == content::kChromeUIScheme &&
-                      url.host() == chrome::kChromeUIContextualTasksHost) ||
-                     search::IsNewTabPageOrigin(url);
-  // Post-rearchitecture, full-tab AI Mode loads the AI Mode URL directly
-  // instead of chrome://contextual-tasks. If `is_aim_page` were false, the
-  // `!is_aim_page` block below would disassociate the tab's task and clear its
-  // session on every navigation.
+  bool is_aim_page = search::IsNewTabPageOrigin(url);
+  // Full-tab AI Mode loads the AI Mode URL directly. Treat it as an AI Mode
+  // page so the `!is_aim_page` block below does not disassociate the tab's task
+  // and clear its session on navigation.
   if (IsContextualTasksRearchitectureEnabled()) {
     auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
         web_contents()->GetBrowserContext());

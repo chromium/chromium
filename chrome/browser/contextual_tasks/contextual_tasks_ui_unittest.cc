@@ -192,12 +192,6 @@ class MockTaskInfoDelegate : public TaskInfoDelegate {
               (override));
   MOCK_METHOD(void, UpdateStateFromUrl, (const GURL& url), (override));
 
-  bool IsShownInTab() override { return is_shown_in_tab_; }
-
-  void SetIsShownInTab(bool is_shown_in_tab) {
-    is_shown_in_tab_ = is_shown_in_tab;
-  }
-
   BrowserWindowInterface* GetBrowser() override {
     return &mock_browser_window_interface_;
   }
@@ -219,7 +213,6 @@ class MockTaskInfoDelegate : public TaskInfoDelegate {
   std::optional<base::Uuid> task_id_;
   std::optional<std::string> thread_id_;
   std::optional<std::string> title_;
-  bool is_shown_in_tab_ = false;
   MockBrowserWindowInterface mock_browser_window_interface_;
 };
 
@@ -648,7 +641,7 @@ TEST_F(ContextualTasksUiTest, ContextualTasksServiceUpdatedOnUrlChange) {
       UpdateThreadForTask(task_id.value(), _, thread_id.value(),
                           Optional(turn_id), Optional(std::string("test"))))
       .Times(1);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(0);
   EXPECT_CALL(delegate, UpdateStateFromUrl(updated_url)).Times(1);
 
   std::unique_ptr<content::MockNavigationHandle> nav_handle =
@@ -684,9 +677,7 @@ TEST_F(ContextualTasksUiTest,
               UpdateThreadForTask(task_id2, _, thread_id2, _, _))
       .Times(1);
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(1);
-  EXPECT_CALL(*service_for_nav_,
-              OnTaskChanged(_, _, _, _, /*is_shown_in_tab=*/false))
-      .Times(1);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(1);
 
   ContextualTask task(task_id2);
   ON_CALL(*contextual_tasks_service_, CreateTaskFromUrl(_))
@@ -721,7 +712,7 @@ TEST_F(ContextualTasksUiTest,
   EXPECT_CALL(*contextual_tasks_service_, UpdateThreadForTask(_, _, _, _, _))
       .Times(0);
   // No task change events should occur.
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(0);
 
   std::unique_ptr<content::MockNavigationHandle> nav_handle =
       CreateMockNavigationHandle(updated_url);
@@ -754,7 +745,7 @@ TEST_F(ContextualTasksUiTest,
               UpdateThreadForTask(task_id.value(), _, thread_id.value(), _,
                                   Optional(std::string("test"))))
       .Times(1);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(0);
 
   std::unique_ptr<content::MockNavigationHandle> nav_handle =
       CreateMockNavigationHandle(updated_url);
@@ -800,8 +791,7 @@ TEST_F(ContextualTasksUiTest, TaskCreated_ThreadIdChanged) {
       UpdateThreadForTask(task_id, _, thread_id.value(), _, Optional(query)))
       .Times(1);
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(1);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, Optional(task_id),
-                                               /*is_shown_in_tab=*/false))
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, Optional(task_id)))
       .Times(1);
 
   std::unique_ptr<content::MockNavigationHandle> nav_handle =
@@ -845,7 +835,7 @@ TEST_F(ContextualTasksUiTest, TaskChanged_ThreadIdChanged_HasExistingTask) {
                                   Optional(std::string("koalas"))))
       .Times(1);
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(1);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _, _)).Times(1);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(1);
 
   std::unique_ptr<content::MockNavigationHandle> nav_handle =
       CreateMockNavigationHandle(url);
@@ -894,8 +884,7 @@ TEST_F(ContextualTasksUiTest,
   EXPECT_CALL(*contextual_tasks_service_, GetTaskFromServerId(_, new_thread_id))
       .Times(1);
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(1);
-  EXPECT_CALL(*service_for_nav_,
-              OnTaskChanged(_, _, _, Optional(new_task_id), _))
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, Optional(new_task_id)))
       .Times(1);
 
   std::unique_ptr<content::MockNavigationHandle> nav_handle =
@@ -923,7 +912,7 @@ TEST_F(ContextualTasksUiTest, TaskCreated_ZeroState) {
   // OnTaskChanged should be called with the created UUID.
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(1);
   EXPECT_CALL(*contextual_tasks_service_, CreateTask()).WillOnce(Return(task));
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, Optional(task_id), _))
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, Optional(task_id)))
       .Times(1);
 
   std::unique_ptr<content::MockNavigationHandle> nav_handle =
@@ -991,7 +980,7 @@ TEST_F(ContextualTasksUiTest, PendingTaskNoNewTaskCreatedOnNav) {
   // There is no query value and no other information, the task and thread being
   // tracked should remain unchanged.
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(_)).Times(0);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(0);
 
   std::unique_ptr<content::MockNavigationHandle> nav_handle =
       CreateMockNavigationHandle(url);
@@ -1019,7 +1008,7 @@ TEST_F(ContextualTasksUiTest, PendingTaskWithEmptyTitleNoNewTaskCreatedOnNav) {
   url = net::AppendQueryParameter(url, "mstk", "1234");
 
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(_)).Times(0);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(0);
 
   std::unique_ptr<content::MockNavigationHandle> nav_handle =
       CreateMockNavigationHandle(url);
@@ -1447,7 +1436,7 @@ TEST_F(ContextualTasksUiTest,
     EXPECT_CALL(*contextual_tasks_service_, CreateTask())
         .WillOnce(Return(task));
     EXPECT_CALL(delegate, PrepareForTaskChange()).Times(1);
-    EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, Optional(task_id), _))
+    EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, Optional(task_id)))
         .Times(1);
 
     auto handle = CreateMockNavigationHandle(zero_state_url);
@@ -1492,7 +1481,7 @@ TEST_F(ContextualTasksUiTest,
     EXPECT_CALL(*contextual_tasks_service_, CreateTask())
         .WillOnce(Return(task));
     EXPECT_CALL(delegate, PrepareForTaskChange()).Times(1);
-    EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, Optional(task_id), _))
+    EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, Optional(task_id)))
         .Times(1);
 
     auto handle = CreateMockNavigationHandle(zero_state_url);
@@ -2311,7 +2300,7 @@ TEST_F(ContextualTasksUiTest,
 
   // We don't expect OnTaskChanged or UpdateThreadForTask because it returns
   // early.
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(0);
   EXPECT_CALL(*contextual_tasks_service_, UpdateThreadForTask(_, _, _, _, _))
       .Times(0);
 
@@ -2334,9 +2323,8 @@ TEST_F(ContextualTasksUiTest,
       .WillOnce(Return(new_task));
 
   // We expect OnTaskChanged to be called with the new task ID.
-  EXPECT_CALL(*service_for_nav_,
-              OnTaskChanged(_, _, Optional(task_id.value()),
-                            Optional(new_task_id), /*is_shown_in_tab=*/false))
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, Optional(task_id.value()),
+                                               Optional(new_task_id)))
       .Times(1);
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(1);
 
@@ -2427,7 +2415,7 @@ TEST_F(ContextualTasksUiTest,
 
   // A new task should NOT be created; the existing task should be reused.
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(_)).Times(0);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(0);
   EXPECT_CALL(*contextual_tasks_service_,
               UpdateThreadForTask(task_id, _, thread_id, Optional(turn_id),
                                   Optional(new_query)))
@@ -2479,8 +2467,7 @@ TEST_F(ContextualTasksUiTest,
   // off.
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(url)).Times(1);
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(1);
-  EXPECT_CALL(*service_for_nav_,
-              OnTaskChanged(_, _, _, Optional(new_task_id), _))
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, Optional(new_task_id)))
       .Times(1);
 
   std::unique_ptr<content::MockNavigationHandle> nav_handle =
@@ -2523,7 +2510,7 @@ TEST_F(ContextualTasksUiTest,
 
   // A new task should NOT be created; the existing task should be reused.
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(_)).Times(0);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(0);
   EXPECT_CALL(*contextual_tasks_service_,
               UpdateThreadForTask(task_id, _, updated_thread_id,
                                   Optional(turn_id), Optional(initial_title)))
@@ -2573,7 +2560,7 @@ TEST_F(ContextualTasksUiTest,
 
   // A new task should NOT be created; the existing task should be reused.
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(_)).Times(0);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(0);
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(0);
   EXPECT_CALL(delegate, OnTaskChanged()).Times(0);
   EXPECT_CALL(*contextual_tasks_service_,
@@ -2620,7 +2607,7 @@ TEST_F(ContextualTasksUiTest,
   url = net::AppendQueryParameter(url, "mtid", canonical_server_thread_id);
 
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(_)).Times(0);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(0);
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(0);
   EXPECT_CALL(delegate, OnTaskChanged()).Times(0);
   EXPECT_CALL(*contextual_tasks_service_,
@@ -2669,7 +2656,7 @@ TEST_F(ContextualTasksUiTest,
   url = net::AppendQueryParameter(url, "mtid", canonical_server_thread_id);
 
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(_)).Times(0);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, _)).Times(0);
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(0);
   EXPECT_CALL(delegate, OnTaskChanged()).Times(0);
   EXPECT_CALL(*contextual_tasks_service_,
@@ -2726,8 +2713,8 @@ TEST_F(ContextualTasksUiTest, UserInitiatedSameDocThreadSwitch_CreatesNewTask) {
 
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(url)).Times(1);
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(1);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, Optional(old_task_id),
-                                               Optional(new_task_id), _))
+  EXPECT_CALL(*service_for_nav_,
+              OnTaskChanged(_, _, Optional(old_task_id), Optional(new_task_id)))
       .Times(1);
   EXPECT_CALL(delegate, OnTaskChanged()).Times(1);
 
@@ -2780,8 +2767,8 @@ TEST_F(ContextualTasksUiTest,
 
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(url)).Times(1);
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(1);
-  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, Optional(old_task_id),
-                                               Optional(new_task_id), _))
+  EXPECT_CALL(*service_for_nav_,
+              OnTaskChanged(_, _, Optional(old_task_id), Optional(new_task_id)))
       .Times(1);
   EXPECT_CALL(delegate, OnTaskChanged()).Times(1);
 
@@ -2927,8 +2914,7 @@ TEST_F(ContextualTasksUiTest, ThreadSwitch_DifferentQuery_CreatesNewTask) {
 
   EXPECT_CALL(*contextual_tasks_service_, CreateTaskFromUrl(url)).Times(1);
   EXPECT_CALL(delegate, PrepareForTaskChange()).Times(1);
-  EXPECT_CALL(*service_for_nav_,
-              OnTaskChanged(_, _, _, Optional(new_task_id), _))
+  EXPECT_CALL(*service_for_nav_, OnTaskChanged(_, _, _, Optional(new_task_id)))
       .Times(1);
 
   std::unique_ptr<content::MockNavigationHandle> nav_handle =

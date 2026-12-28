@@ -180,7 +180,6 @@ class ContextualTasksUI
   void SetThreadTitle(std::optional<std::string> title) override;
   void SetIsAiPage(bool is_ai_page) override;
   void UpdateStateFromUrl(const GURL& url) override;
-  bool IsShownInTab() override;
   BrowserWindowInterface* GetBrowser() override;
   content::WebContents* GetWebUIWebContents() override;
   void OnZeroStateChange(bool is_zero_state) override;
@@ -416,12 +415,7 @@ class ContextualTasksUI
   base::ObserverList<contextual_tasks::ContextualTasksUIInterface::Observer>
       observers_;
 
-  enum class WebUIState {
-    kUnknown,
-    kShownInTab,
-    kShownInSidePanel,
-  };
-  WebUIState previous_web_ui_state_ = WebUIState::kUnknown;
+  bool has_shown_in_side_panel_ = false;
   bool was_ai_page_ = false;
   bool is_lens_overlay_showing_ = false;
   bool are_tab_inputs_supported_on_init_ = false;
@@ -433,6 +427,10 @@ class ContextualTasksUI
   base::ScopedObservation<contextual_tasks::ContextualTasksService,
                           contextual_tasks::ContextualTasksService::Observer>
       contextual_tasks_service_observation_{this};
+
+  // Returns true if this WebUI (such as `chrome://contextual-tasks/internals`)
+  // is hosted in a tab.
+  bool IsShownInTab() const;
 
   // Updates zoom level for the WebUI
   void UpdateZoom();

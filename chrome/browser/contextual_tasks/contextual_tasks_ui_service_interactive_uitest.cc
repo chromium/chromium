@@ -674,7 +674,7 @@ IN_PROC_BROWSER_TEST_F(
   auto dummy_web_contents = content::WebContents::Create(
       content::WebContents::CreateParams(browser()->GetProfile()));
   service->OnTaskChanged(browser(), dummy_web_contents.get(), task1.GetTaskId(),
-                         task2.GetTaskId(), /*is_shown_in_tab=*/false);
+                         task2.GetTaskId());
   EXPECT_EQ(
       task2.GetTaskId(),
       contextual_tasks_service->GetContextualTaskForTab(tab1_id)->GetTaskId());
@@ -713,7 +713,7 @@ IN_PROC_BROWSER_TEST_F(
   auto dummy_web_contents = content::WebContents::Create(
       content::WebContents::CreateParams(browser()->GetProfile()));
   service->OnTaskChanged(browser(), dummy_web_contents.get(), task1.GetTaskId(),
-                         task2.GetTaskId(), /*is_shown_in_tab=*/false);
+                         task2.GetTaskId());
 
   // Only the active tab moves to the new task. The other tab keeps its thread.
   EXPECT_EQ(
@@ -761,7 +761,7 @@ IN_PROC_BROWSER_TEST_F(
   auto dummy_web_contents = content::WebContents::Create(
       content::WebContents::CreateParams(browser()->GetProfile()));
   service->OnTaskChanged(browser(), dummy_web_contents.get(), task1.GetTaskId(),
-                         task2.GetTaskId(), /*is_shown_in_tab=*/false);
+                         task2.GetTaskId());
 
   // Verify that tab 1 is now associated with task2.
   EXPECT_EQ(
@@ -811,7 +811,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceInteractiveUiTest,
   auto dummy_web_contents = content::WebContents::Create(
       content::WebContents::CreateParams(browser()->GetProfile()));
   service->OnTaskChanged(browser(), dummy_web_contents.get(), task1.GetTaskId(),
-                         base::Uuid(), /*is_shown_in_tab=*/false);
+                         base::Uuid());
   std::optional<ContextualTask> empty_task =
       contextual_tasks_service->GetContextualTaskForTab(tab1_id);
 

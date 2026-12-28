@@ -8659,7 +8659,7 @@ IN_PROC_BROWSER_TEST_F(
   mock_session_handle_ = nullptr;
   ContextualTasksUiServiceFactory::GetForBrowserContext(browser()->GetProfile())
       ->OnTaskChanged(browser(), panel_web_contents_, task1->GetTaskId(),
-                      task2.GetTaskId(), /*is_shown_in_tab=*/false);
+                      task2.GetTaskId());
   ASSERT_EQ(user_data->GetSelectedTabs().size(), 1u);
   EXPECT_EQ(user_data->GetSelectedTabs()[0].url, url1);
 }

@@ -203,8 +203,7 @@ void ContextualTasksPanelThreadObserver::ChangeTask(
                            old_thread_url, "atvm", std::nullopt));
     }
     ui_service->OnTaskChanged(webui::GetBrowserWindowInterface(contents),
-                              contents, old_task_id, new_task_id,
-                              /*is_shown_in_tab=*/false);
+                              contents, old_task_id, new_task_id);
   }
 }
 

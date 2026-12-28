@@ -117,11 +117,6 @@ class MockUiServiceForUrlIntercept : public ContextualTasksUiService {
                const url::Origin& initiator_origin),
               (override));
   MOCK_METHOD(void,
-              OnNonThreadNavigationInTab,
-              (content::OpenURLParams url_params,
-               base::WeakPtr<tabs::TabInterface> tab),
-              (override));
-  MOCK_METHOD(void,
               OnSearchResultsNavigationInSidePanel,
               (content::OpenURLParams url_params,
                base::WeakPtr<ContextualTasksUIInterface> web_ui_interface),

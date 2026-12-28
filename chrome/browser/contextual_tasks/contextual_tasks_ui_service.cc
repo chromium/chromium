@@ -34,8 +34,6 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
-#include "chrome/browser/contextual_tasks/active_task_context_provider.h"
-#include "chrome/browser/contextual_tasks/contextual_search_session_finder.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
 #if !BUILDFLAG(IS_ANDROID)
@@ -1410,29 +1408,6 @@ void ContextualTasksUiService::ResetZeroStateInOpenSidePanel(
     web_ui_interface->ResetForNewThread(task_id, url);
     web_ui_interface->OnActiveTabContextStatusChanged();
   }
-}
-
-// TODO(crbug.com/533072235): Deprecated. This method is being deprecated and
-// should not be used. It is only used by the legacy HandleNavigationImpl which
-// will be cleaned up (see comment there).
-void ContextualTasksUiService::OnNonThreadNavigationInTab(
-    content::OpenURLParams url_params,
-    base::WeakPtr<tabs::TabInterface> tab) {
-  OMNIBOX_LOG("nav_trace")
-      << "ContextualTasks navigation trace: OnNonThreadNavigationInTab "
-         "called for URL: "
-      << url_params.url;
-  if (!tab || !tab->GetContents()) {
-    OMNIBOX_LOG("nav_trace")
-        << "ContextualTasks navigation trace: OnNonThreadNavigationInTab "
-           "returning early, no tab";
-    return;
-  }
-
-  content::NavigationController::LoadURLParams params(url_params);
-  params.transition_type = ::ui::PAGE_TRANSITION_AUTO_TOPLEVEL;
-  params.frame_tree_node_id = content::FrameTreeNodeId();
-  tab->GetContents()->GetController().LoadURLWithParams(params);
 }
 
 // TODO(crbug.com/533072235): Deprecated. This method is being deprecated and
@@ -3018,28 +2993,8 @@ bool ContextualTasksUiService::HandleNavigationImpl(
     bool is_allowed_host = IsAllowedHost(url_params.url) &&
                            !(is_from_embedded_page && is_to_new_tab);
     if (is_allowed_host || is_nav_to_ai) {
-      if (tab) {
-        if (!is_nav_to_ai) {
-          OMNIBOX_LOG("nav_trace")
-              << "ContextualTasks navigation trace: HandleNavigationImpl "
-                 "posting OnNonThreadNavigationInTab";
-          // The SRP should never be embedded in the WebUI when viewed in a tab.
-          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-              FROM_HERE,
-              base::BindOnce(
-                  &ContextualTasksUiService::OnNonThreadNavigationInTab,
-                  weak_ptr_factory_.GetWeakPtr(), std::move(url_params),
-                  tab->GetWeakPtr()));
-          return true;
-        } else {
-          OMNIBOX_LOG("nav_trace")
-              << "ContextualTasks navigation trace: HandleNavigationImpl "
-                 "returning false, embedded AI page";
-          // Allow any navigations to an AI page from embedded page.
-          return false;
-        }
-      } else if (IsValidSearchResultsPage(url_params.url) || is_nav_to_ai ||
-                 IsGoogleCaptchaUrl(url_params.url)) {
+      if (IsValidSearchResultsPage(url_params.url) || is_nav_to_ai ||
+          IsGoogleCaptchaUrl(url_params.url)) {
         if (!lens::HasCommonSearchQueryParameters(url_params.url) &&
             !IsGoogleCaptchaUrl(url_params.url)) {
           OMNIBOX_LOG("nav_trace")
@@ -3200,48 +3155,21 @@ bool ContextualTasksUiService::HandleNavigationImpl(
       }
 
       if (!is_to_new_tab) {
-        if (tab) {
-          // Links from the embedded page that would need to navigate the tab
-          // need special treatment so they navigate the tab rather than the
-          // embedded page.
-          OMNIBOX_LOG("nav_trace")
-              << "ContextualTasks navigation trace: HandleNavigationImpl "
-                 "posting OnNonThreadNavigationInTab";
-          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-              FROM_HERE,
-              base::BindOnce(
-                  &ContextualTasksUiService::OnNonThreadNavigationInTab,
-                  weak_ptr_factory_.GetWeakPtr(), std::move(url_params),
-                  tab->GetWeakPtr()));
-        } else {
-          // In-tab links from within the side panel shouldn't navigate the side
-          // panel. Some lans cases can, but that is handled earlier in this
-          // method. For this case open a new tab instead.
-          url_params.disposition =
-              ui::mojom::WindowOpenDisposition::kNewForegroundTab;
-          base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-              FROM_HERE,
-              base::BindOnce(
-                  &ContextualTasksUiService::OpenUrl,
-                  weak_ptr_factory_.GetWeakPtr(), std::move(url_params),
-                  pending_tracker ? pending_tracker->window_features()
-                                  : blink::mojom::WindowFeatures(),
-                  browser ? browser->GetWeakPtr() : nullptr));
-        }
-        return true;
-      } else {
-        // Allow the link to open to its intended destination as deemed by the
-        // url_params.
-        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE,
-            base::BindOnce(&ContextualTasksUiService::OpenUrl,
-                           weak_ptr_factory_.GetWeakPtr(),
-                           std::move(url_params),
-                           pending_tracker ? pending_tracker->window_features()
-                                           : blink::mojom::WindowFeatures(),
-                           browser ? browser->GetWeakPtr() : nullptr));
-        return true;
+        // In-tab links from within the side panel shouldn't navigate the side
+        // panel. Some Lens cases can, but that is handled earlier in this
+        // method. Open a new tab for this case.
+        url_params.disposition =
+            ui::mojom::WindowOpenDisposition::kNewForegroundTab;
       }
+
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(&ContextualTasksUiService::OpenUrl,
+                         weak_ptr_factory_.GetWeakPtr(), std::move(url_params),
+                         pending_tracker ? pending_tracker->window_features()
+                                         : blink::mojom::WindowFeatures(),
+                         browser ? browser->GetWeakPtr() : nullptr));
+      return true;
     } else {
       OMNIBOX_LOG("nav_trace")
           << "ContextualTasks navigation trace: HandleNavigationImpl "
@@ -3725,88 +3653,75 @@ void ContextualTasksUiService::OnTaskChanged(
     BrowserWindowInterface* browser_window_interface,
     content::WebContents* web_contents,
     const std::optional<base::Uuid>& old_task_id,
-    const std::optional<base::Uuid>& new_task_id,
-    bool is_shown_in_tab) {
-  if (!browser_window_interface) {
+    const std::optional<base::Uuid>& new_task_id) {
+  if (!browser_window_interface || !contextual_tasks_service_) {
     return;
   }
 
   ContextualTasksPanelController* controller =
       ContextualTasksPanelController::From(browser_window_interface);
-
-  if (is_shown_in_tab) {
-    auto* contextual_search_service =
-        ContextualSearchServiceFactory::GetForProfile(profile_.get());
-    UpdateContextualSearchWebContentsHelperForTask(
-        contextual_search_service, browser_window_interface,
-        contextual_tasks_service_, controller, web_contents,
-        new_task_id.value_or(base::Uuid()));
-
-    auto* active_task_context_provider =
-        ActiveTaskContextProvider::From(browser_window_interface);
-    if (active_task_context_provider) {
-      active_task_context_provider->RefreshContext();
-    }
-  } else {  // !is_shown_in_tab
-    // If a new thread is started in the panel, affiliated tabs should change
-    // their thread to the new one.
-    base::Uuid final_task_id = new_task_id.value_or(base::Uuid());
-    if (!final_task_id.is_valid()) {
-      // If the panel is in zero state, create an empty task.
-      ContextualTask task = contextual_tasks_service_->CreateTask();
-      final_task_id = task.GetTaskId();
-    }
-
-    std::vector<SessionID> tab_ids;
-    if (old_task_id.has_value() && old_task_id->is_valid()) {
-      tab_ids =
-          contextual_tasks_service_->GetTabsAssociatedWithTask(*old_task_id);
-    }
-
-    // When scoped to the tab, only the active tab, where the thread was
-    // changed, moves to the new task. Other affiliated tabs keep their thread.
-    if (contextual_tasks::ShouldScopeSidePanelStateToTab()) {
-      TabListInterface* tab_list =
-          TabListInterface::From(browser_window_interface);
-      tabs::TabInterface* active_tab =
-          tab_list ? tab_list->GetActiveTab() : nullptr;
-      if (active_tab && active_tab->GetContents()) {
-        SessionID active_id =
-            SessionTabHelper::IdForTab(active_tab->GetContents());
-        if (tab_ids.empty() || std::ranges::contains(tab_ids, active_id)) {
-          tab_ids = {active_id};
-        }
-      }
-    }
-
-    // If old_task_id was unset or had no associated tabs (e.g. when opening the
-    // panel for the first time without prior task affiliation), fall back to
-    // associating the currently active tab.
-    if (tab_ids.empty()) {
-      TabListInterface* tab_list =
-          TabListInterface::From(browser_window_interface);
-      content::WebContents* active_contents =
-          tab_list->GetActiveTab()->GetContents();
-      SessionID active_id = SessionTabHelper::IdForTab(active_contents);
-
-      // If the current tab is associated with any task, change associations for
-      // all tabs associated with that task.
-      std::optional<ContextualTask> current_task =
-          contextual_tasks_service_->GetContextualTaskForTab(active_id);
-      if (current_task) {
-        tab_ids = contextual_tasks_service_->GetTabsAssociatedWithTask(
-            current_task->GetTaskId());
-      } else {
-        tab_ids.push_back(active_id);
-      }
-    }
-
-    for (const auto& id : tab_ids) {
-      contextual_tasks_service_->AssociateTabWithTask(final_task_id, id);
-    }
-
-    controller->OnTaskChanged(web_contents, final_task_id);
+  if (!controller) {
+    return;
   }
+
+  // If a new thread is started in the panel, affiliated tabs should change
+  // their thread to the new one.
+  base::Uuid final_task_id = new_task_id.value_or(base::Uuid());
+  if (!final_task_id.is_valid()) {
+    // If the panel is in zero state, create an empty task.
+    ContextualTask task = contextual_tasks_service_->CreateTask();
+    final_task_id = task.GetTaskId();
+  }
+
+  std::vector<SessionID> tab_ids;
+  if (old_task_id.has_value() && old_task_id->is_valid()) {
+    tab_ids =
+        contextual_tasks_service_->GetTabsAssociatedWithTask(*old_task_id);
+  }
+
+  // When scoped to the tab, only the active tab, where the thread was
+  // changed, moves to the new task. Other affiliated tabs keep their thread.
+  if (contextual_tasks::ShouldScopeSidePanelStateToTab()) {
+    TabListInterface* tab_list =
+        TabListInterface::From(browser_window_interface);
+    tabs::TabInterface* active_tab =
+        tab_list ? tab_list->GetActiveTab() : nullptr;
+    if (active_tab && active_tab->GetContents()) {
+      SessionID active_id =
+          SessionTabHelper::IdForTab(active_tab->GetContents());
+      if (tab_ids.empty() || std::ranges::contains(tab_ids, active_id)) {
+        tab_ids = {active_id};
+      }
+    }
+  }
+
+  // If old_task_id was unset or had no associated tabs (e.g. when opening the
+  // panel for the first time without prior task affiliation), fall back to
+  // associating the currently active tab.
+  if (tab_ids.empty()) {
+    TabListInterface* tab_list =
+        TabListInterface::From(browser_window_interface);
+    content::WebContents* active_contents =
+        tab_list->GetActiveTab()->GetContents();
+    SessionID active_id = SessionTabHelper::IdForTab(active_contents);
+
+    // If the current tab is associated with any task, change associations for
+    // all tabs associated with that task.
+    std::optional<ContextualTask> current_task =
+        contextual_tasks_service_->GetContextualTaskForTab(active_id);
+    if (current_task) {
+      tab_ids = contextual_tasks_service_->GetTabsAssociatedWithTask(
+          current_task->GetTaskId());
+    } else {
+      tab_ids.push_back(active_id);
+    }
+  }
+
+  for (const auto& id : tab_ids) {
+    contextual_tasks_service_->AssociateTabWithTask(final_task_id, id);
+  }
+
+  controller->OnTaskChanged(web_contents, final_task_id);
 }
 
 void ContextualTasksUiService::TurnOnSmartTabSharing(

@@ -17,7 +17,6 @@
 #include "chrome/browser/subscription_eligibility/subscription_eligibility_service_factory.h"
 #include "chrome/browser/sync/data_type_store_service_factory.h"
 #include "chrome/common/channel_info.h"
-#include "chrome/common/webui_url_constants.h"
 #include "components/contextual_tasks/internal/composite_context_decorator.h"
 #include "components/contextual_tasks/internal/contextual_tasks_service_impl.h"
 #include "components/contextual_tasks/public/context_decorator.h"
@@ -31,11 +30,8 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
-#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"  // nogncheck crbug.com/40147906
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"  // nogncheck crbug.com/40147906
-#include "content/public/browser/web_contents.h"
-#include "content/public/common/url_constants.h"
 #endif
 
 namespace contextual_tasks {
@@ -54,23 +50,6 @@ size_t GetNumberOfActiveTasks(Profile* profile) {
         // Check how many tasks are cached in the side panel.
         if (auto* controller = ContextualTasksPanelController::From(browser)) {
           number_of_active_tasks += controller->GetNumberOfActiveTasks();
-        }
-
-        // Check how many tasks are open in a full tab.
-        TabListInterface* tab_list = TabListInterface::From(browser);
-        if (tab_list) {
-          for (int i = 0; i < tab_list->GetTabCount(); ++i) {
-            tabs::TabInterface* tab = tab_list->GetTab(i);
-            content::WebContents* web_contents =
-                tab ? tab->GetContents() : nullptr;
-            if (web_contents &&
-                web_contents->GetLastCommittedURL().scheme() ==
-                    content::kChromeUIScheme &&
-                web_contents->GetLastCommittedURL().host() ==
-                    chrome::kChromeUIContextualTasksHost) {
-              number_of_active_tasks++;
-            }
-          }
         }
 
         return true;

@@ -28,8 +28,7 @@ class MockContextualTasksUiService : public ContextualTasksUiService {
               (BrowserWindowInterface * browser_window_interface,
                content::WebContents* web_contents,
                const std::optional<base::Uuid>& old_task_id,
-               const std::optional<base::Uuid>& new_task_id,
-               bool is_shown_in_tab),
+               const std::optional<base::Uuid>& new_task_id),
               (override));
   MOCK_METHOD(
       void,

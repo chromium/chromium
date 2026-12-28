@@ -194,7 +194,6 @@ class FakeContextualTasksUIInterface
   void SetThreadTitle(std::optional<std::string> title) override {}
   void SetIsAiPage(bool is_ai_page) override {}
   void UpdateStateFromUrl(const GURL& url) override {}
-  bool IsShownInTab() override { return false; }
   BrowserWindowInterface* GetBrowser() override { return nullptr; }
   content::WebContents* GetWebUIWebContents() override { return nullptr; }
   void OnZeroStateChange(bool is_zero_state) override {}

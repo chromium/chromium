@@ -1707,25 +1707,6 @@ void ContextualTasksSidePanelCoordinator::TransferWebContentsFromTab(
   UpdateContextualTaskUI();
 }
 
-void ContextualTasksSidePanelCoordinator::DidStartNavigation(
-    content::NavigationHandle* navigation_handle) {
-  // Check if the navigation is a back/forward navigation with the resulting URL
-  // being a contextual tasks URL. If the panel is open, this indicates that the
-  // user is navigating back to the full tab contextual tasks page.
-  if (navigation_handle->GetNavigationEntry() &&
-      (navigation_handle->GetNavigationEntry()->GetTransitionType() &
-       ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK) &&
-      !navigation_handle->IsRendererInitiated() &&
-      IsPanelOpenForContextualTask()) {
-    if (auto* ui_service = GetUiService();
-        ui_service->IsContextualTasksUrl(navigation_handle->GetURL())) {
-      RecordUserActionAndHistogram(
-          "ContextualTasks.BackButton.UserAction."
-          "NavigatedFromSidePanelToFullTab");
-    }
-  }
-}
-
 void ContextualTasksSidePanelCoordinator::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   if (!navigation_handle->HasCommitted() ||
@@ -1751,15 +1732,6 @@ void ContextualTasksSidePanelCoordinator::PrimaryPageChanged(
     content::Page& page) {
   if (GetIsProtectedPageErrorEnabled()) {
     SetErrorPageVisible(false);
-  }
-
-  // Hide panel if contextual tasks pages is loaded on tab.
-  GURL url = page.GetMainDocument().GetLastCommittedURL();
-  if (auto* ui_service = GetUiService();
-      ui_service->IsContextualTasksUrl(url) &&
-      !suppress_hide_on_contextual_tasks_url_for_testing_) {
-    UpdateOpenState(/*is_open=*/false);
-    Hide();
   }
 
   UpdateContextualTaskUI();
@@ -2698,23 +2670,6 @@ void ContextualTasksSidePanelCoordinator::OnActiveTabChanged(
          web_contents_changed ? "ChangedThreads" : "StayedOnThread"}));
   }
 
-  if (!is_panel_currently_open && tab && tab->GetContents()) {
-    // If this tab was opened from a contextual tasks page (e.g. clicking a link
-    // on a full tab AIM page), we should not log OpenFullTab.
-    tabs::TabInterface* opener = tab_list.GetOpenerForTab(tab->GetHandle());
-    bool opened_from_contextual_tasks =
-        opener && opener->GetContents() &&
-        ContextualTasksUiService::IsContextualTasksUrl(
-            opener->GetContents()->GetLastCommittedURL());
-
-    if (!opened_from_contextual_tasks &&
-        ContextualTasksUiService::IsContextualTasksUrl(
-            tab->GetContents()->GetLastCommittedURL())) {
-      base::RecordAction(base::UserMetricsAction(
-          "ContextualTasks.TabChange.UserAction.OpenFullTab"));
-    }
-  }
-
   ObserveWebContentsOnActiveTab();
 
   NotifyActiveTaskContextProvider();
@@ -3442,21 +3397,16 @@ ContextualTasksSidePanelCoordinator::GetSessionHandleForActiveTabOrPanel() {
         TabListInterface::From(browser_window_)->GetActiveTab();
     if (active_tab_interface) {
       web_contents = active_tab_interface->GetContents();
-      auto* ui_service = GetUiService();
       auto* user_data =
           web_contents ? ContextualTasksWebContentsUserData::FromWebContents(
                              web_contents)
                        : nullptr;
       if (web_contents) {
-        // Pre-rearchitecture, full-tab AI Mode is at
-        // `chrome://contextual-tasks` (`IsContextualTasksUrl`).
-        // Post-rearchitecture, it is a Search AI Mode page whose thread task is
-        // set on `ContextualTasksWebContentsUserData`.
+        // Full-tab AI Mode is a Search AI Mode page whose thread task is set on
+        // `ContextualTasksWebContentsUserData`.
         const bool is_full_tab_ai_mode_thread =
             user_data && user_data->task_id().has_value();
-        if (!is_full_tab_ai_mode_thread &&
-            (!ui_service ||
-             !ui_service->IsContextualTasksUrl(web_contents->GetURL()))) {
+        if (!is_full_tab_ai_mode_thread) {
           web_contents = nullptr;
         }
       }
