@@ -341,16 +341,7 @@ void AppendHistorySyncOffDevices(
     base::span<const sync_sessions::SyncedSession* const> sessions,
     std::vector<RecentTabItem>& items) {
   std::vector<const syncer::DeviceInfo*> history_sync_off_devices =
-      remote_tabs_menu_util::GetHistorySyncOffDevices(profile, sessions);
-  if (sync_sessions::SessionSyncPrefs::IsDeviceTabVisibilityEnabled()) {
-    const PrefService* prefs = profile->GetPrefs();
-    std::erase_if(
-        history_sync_off_devices, [prefs](const syncer::DeviceInfo* device) {
-          return sync_sessions::SessionSyncPrefs::GetSessionVisibility(
-                     prefs, device->guid()) ==
-                 sync_sessions::SessionVisibility::kHidden;
-        });
-  }
+      remote_tabs_menu_util::GetVisibleHistorySyncOffDevices(profile, sessions);
   if (history_sync_off_devices.empty()) {
     return;
   }
@@ -648,18 +639,8 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildOtherDeviceTabs(
   if (!open_tabs) {
     return items;
   }
-  std::vector<const sync_sessions::SyncedSession*> sessions =
-      open_tabs->GetAllForeignSessions(
-          sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kAll);
-  if (sync_sessions::SessionSyncPrefs::IsDeviceTabVisibilityEnabled()) {
-    const PrefService* prefs = profile->GetPrefs();
-    std::erase_if(
-        sessions, [prefs](const sync_sessions::SyncedSession* session) {
-          return sync_sessions::SessionSyncPrefs::GetSessionVisibility(
-                     prefs, session->GetSessionTag()) ==
-                 sync_sessions::SessionVisibility::kHidden;
-        });
-  }
+  const std::vector<const sync_sessions::SyncedSession*> sessions =
+      remote_tabs_menu_util::GetVisibleForeignSessions(profile, *open_tabs);
 
   // `sessions` is already ordered by recency.
   // The more devices are listed, the fewer tabs each shows inline.

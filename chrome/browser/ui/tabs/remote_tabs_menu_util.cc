@@ -5,16 +5,22 @@
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/app/vector_icons/vector_icons.h"
@@ -30,8 +36,10 @@
 #include "chrome/browser/sync/session_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/grit/generated_resources.h"
 #include "components/favicon/core/history_ui_favicon_request_handler.h"
 #include "components/favicon_base/favicon_types.h"
 #include "components/history/core/common/pref_names.h"
@@ -56,6 +64,7 @@
 #include "components/sync_sessions/session_sync_prefs.h"
 #include "components/sync_sessions/session_sync_service.h"
 #include "components/sync_sessions/synced_session.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/models/menu_model_delegate.h"
@@ -93,6 +102,66 @@ void OnRemoteTabFaviconAvailable(
   if (ui::MenuModelDelegate* delegate = owner->menu_model_delegate()) {
     delegate->OnIconChanged(command_id);
   }
+}
+
+template <typename T, typename Proj>
+void EraseHiddenDevices(const Profile* profile,
+                        std::vector<T>& devices,
+                        Proj proj) {
+  if (!sync_sessions::SessionSyncPrefs::IsDeviceTabVisibilityEnabled()) {
+    return;
+  }
+  const PrefService* prefs = profile->GetPrefs();
+  std::erase_if(devices, [prefs, &proj](const T& device) {
+    return sync_sessions::SessionSyncPrefs::GetSessionVisibility(
+               prefs, std::invoke(proj, device)) ==
+           sync_sessions::SessionVisibility::kHidden;
+  });
+}
+
+std::vector<const syncer::DeviceInfo*> GetHistorySyncOffDevices(
+    Profile* profile,
+    base::span<const sync_sessions::SyncedSession* const> sessions) {
+  std::vector<const syncer::DeviceInfo*> devices;
+  syncer::DeviceInfoSyncService* device_info_sync_service =
+      DeviceInfoSyncServiceFactory::GetForProfile(profile);
+  syncer::DeviceInfoTracker* device_info_tracker =
+      device_info_sync_service
+          ? device_info_sync_service->GetDeviceInfoTracker()
+          : nullptr;
+  if (!device_info_tracker || !device_info_tracker->IsSyncing()) {
+    return devices;
+  }
+
+  const base::flat_set<std::string_view> session_tags =
+      base::MakeFlatSet<std::string_view>(
+          sessions, {}, &sync_sessions::SyncedSession::GetSessionTag);
+  const base::Time now = base::Time::Now();
+  // Match the foreign-session expiry window in `OpenTabsUIDelegateImpl`
+  // (14 days under `kSyncCrossDevice14DayExpiry`, 28 days otherwise).
+  const base::TimeDelta stale_device_threshold =
+      base::FeatureList::IsEnabled(syncer::kSyncCrossDevice14DayExpiry)
+          ? base::Days(14)
+          : base::Days(28);
+  for (const syncer::DeviceInfo* device :
+       device_info_tracker->GetAllChromeDeviceInfo()) {
+    if (session_tags.contains(device->guid()) ||
+        now - device->last_updated_timestamp() > stale_device_threshold ||
+        device_info_tracker->IsRecentLocalCacheGuid(device->guid())) {
+      continue;
+    }
+    if (device->interested_data_types().empty() ||
+        device->interested_data_types().Has(syncer::SESSIONS)) {
+      continue;
+    }
+    if (base::TrimWhitespaceASCII(syncer::GetDeviceDisplayName(device),
+                                  base::TRIM_ALL)
+            .empty()) {
+      continue;
+    }
+    devices.push_back(device);
+  }
+  return devices;
 }
 
 // Returns true when per-device tab visibility settings are enabled and the
@@ -135,46 +204,70 @@ bool AreAllRemoteDevicesHidden(Profile* profile) {
   return !sessions.empty() || !history_sync_off_devices.empty();
 }
 
-}  // namespace
-
-bool ShouldShowTabsFromOtherDevices(Profile* profile) {
-#if !BUILDFLAG(IS_CHROMEOS)
-  syncer::SyncService* sync_service =
-      SyncServiceFactory::GetForProfile(profile);
-  if (!sync_service) {
-    return false;
+// Returns `std::nullopt` for unsupported form factors so the entry keeps the
+// generic label instead of defaulting to "Computer tabs" like
+// `GetDeviceFormFactorIcon()`.
+std::optional<int> GetFormFactorMenuStringId(
+    syncer::DeviceInfo::FormFactor form_factor) {
+  switch (form_factor) {
+    case syncer::DeviceInfo::FormFactor::kPhone:
+      return IDS_OTHER_DEVICE_TABS_MENU_PHONE;
+    case syncer::DeviceInfo::FormFactor::kTablet:
+      return IDS_OTHER_DEVICE_TABS_MENU_TABLET;
+    case syncer::DeviceInfo::FormFactor::kDesktop:
+      return IDS_OTHER_DEVICE_TABS_MENU_COMPUTER;
+    case syncer::DeviceInfo::FormFactor::kUnknown:
+    case syncer::DeviceInfo::FormFactor::kAutomotive:
+    case syncer::DeviceInfo::FormFactor::kWearable:
+    case syncer::DeviceInfo::FormFactor::kTv:
+      return std::nullopt;
   }
-
-  if (!syncer::IsSyncingUserSelectableTypesAllowedByPolicy(
-          sync_service, {syncer::UserSelectableType::kTabs})) {
-    // Tabs from other devices should not be offered if syncing tabs is
-    // disabled by policy.
-    return false;
-  }
-
-  signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(profile);
-  switch (signin::GetSignedInState(identity_manager)) {
-    case signin::SignedInState::kSignedIn:
-    case signin::SignedInState::kSignInPending:
-      if (signin_util::HasExplicitlyDisabledHistorySync(sync_service,
-                                                        identity_manager)) {
-        // Tabs from other devices should not be offered if syncing tabs is
-        // explicitly disabled by the user.
-        return false;
-      }
-      break;
-    case signin::SignedInState::kSignedOut:
-    case signin::SignedInState::kWebOnlySignedIn:
-    case signin::SignedInState::kSyncing:
-    case signin::SignedInState::kSyncPaused:
-      break;
-  }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-  return true;
 }
 
-OtherDeviceTabsMenuState GetOtherDeviceTabsMenuState(Profile* profile) {
+void RecordModelNameHygiene(CrossDeviceTabsModelNameHygiene outcome) {
+  base::UmaHistogramEnumeration(
+      "Sync.CrossDeviceTabsInAppMenu.ModelNameHygiene", outcome);
+}
+
+// Evaluates `device_info`'s `server_determined_model_name()`, records
+// `Sync.CrossDeviceTabsInAppMenu.ModelNameHygiene`, and returns the formatted
+// (unescaped) menu label when it is present and within the menu width limit.
+std::optional<std::u16string> ResolveDeviceModelMenuLabel(
+    const syncer::DeviceInfo* device_info) {
+  if (!device_info) {
+    RecordModelNameHygiene(
+        CrossDeviceTabsModelNameHygiene::kFallbackMissingDeviceInfo);
+    return std::nullopt;
+  }
+  // Use `server_determined_model_name()` instead of `GetDeviceDisplayName()`
+  // to avoid custom client names, raw OEM codes, or manufacturer+form-factor
+  // fallbacks (e.g. "Samsung phone") inside "$1 tabs".
+  const std::optional<std::string>& model_name =
+      device_info->server_determined_model_name();
+  const std::string_view trimmed_model_name =
+      model_name.has_value()
+          ? base::TrimWhitespaceASCII(*model_name, base::TRIM_ALL)
+          : std::string_view();
+  if (trimmed_model_name.empty()) {
+    RecordModelNameHygiene(
+        CrossDeviceTabsModelNameHygiene::kFallbackMissingModelName);
+    return std::nullopt;
+  }
+  std::u16string rendered_label =
+      l10n_util::GetStringFUTF16(IDS_OTHER_DEVICE_TABS_MENU_DEVICE_MODEL,
+                                 base::UTF8ToUTF16(trimmed_model_name));
+  // Fall back to the form-factor label instead of showing an ellipsized row.
+  if (rendered_label.size() >
+      static_cast<size_t>(
+          GetLayoutConstant(LayoutConstant::kAppMenuMaximumCharacterLength))) {
+    RecordModelNameHygiene(CrossDeviceTabsModelNameHygiene::kFallbackTooLong);
+    return std::nullopt;
+  }
+  RecordModelNameHygiene(CrossDeviceTabsModelNameHygiene::kCleanModelName);
+  return rendered_label;
+}
+
+OtherDeviceTabsMenuState GetBaseOtherDeviceTabsMenuState(Profile* profile) {
   // Off-the-record profiles do not sync tabs.
   if (!profile || profile->IsOffTheRecord() ||
       !base::FeatureList::IsEnabled(syncer::kCrossDeviceTabsInAppMenu)) {
@@ -226,16 +319,150 @@ OtherDeviceTabsMenuState GetOtherDeviceTabsMenuState(Profile* profile) {
     return OtherDeviceTabsMenuState::kHidden;
   }
 
-  if (AreAllRemoteDevicesHidden(profile)) {
-    return OtherDeviceTabsMenuState::kHidden;
+  return OtherDeviceTabsMenuState::kShowingTabs;
+}
+
+}  // namespace
+
+bool ShouldShowTabsFromOtherDevices(Profile* profile) {
+#if !BUILDFLAG(IS_CHROMEOS)
+  syncer::SyncService* sync_service =
+      SyncServiceFactory::GetForProfile(profile);
+  if (!sync_service) {
+    return false;
   }
 
-  return OtherDeviceTabsMenuState::kShowingTabs;
+  if (!syncer::IsSyncingUserSelectableTypesAllowedByPolicy(
+          sync_service, {syncer::UserSelectableType::kTabs})) {
+    // Tabs from other devices should not be offered if syncing tabs is
+    // disabled by policy.
+    return false;
+  }
+
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  switch (signin::GetSignedInState(identity_manager)) {
+    case signin::SignedInState::kSignedIn:
+    case signin::SignedInState::kSignInPending:
+      if (signin_util::HasExplicitlyDisabledHistorySync(sync_service,
+                                                        identity_manager)) {
+        // Tabs from other devices should not be offered if syncing tabs is
+        // explicitly disabled by the user.
+        return false;
+      }
+      break;
+    case signin::SignedInState::kSignedOut:
+    case signin::SignedInState::kWebOnlySignedIn:
+    case signin::SignedInState::kSyncing:
+    case signin::SignedInState::kSyncPaused:
+      break;
+  }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+  return true;
+}
+
+OtherDeviceTabsMenuState GetOtherDeviceTabsMenuState(Profile* profile) {
+  const OtherDeviceTabsMenuState state =
+      GetBaseOtherDeviceTabsMenuState(profile);
+  if (state == OtherDeviceTabsMenuState::kShowingTabs &&
+      AreAllRemoteDevicesHidden(profile)) {
+    return OtherDeviceTabsMenuState::kHidden;
+  }
+  return state;
 }
 
 bool ShouldShowOtherDeviceTabsMenuItem(Profile* profile) {
   return GetOtherDeviceTabsMenuState(profile) !=
          OtherDeviceTabsMenuState::kHidden;
+}
+
+std::optional<OtherDeviceTabsMenuOverride> GetOtherDeviceTabsMenuOverride(
+    Profile* profile) {
+  if (GetBaseOtherDeviceTabsMenuState(profile) !=
+      OtherDeviceTabsMenuState::kShowingTabs) {
+    return std::nullopt;
+  }
+
+  sync_sessions::SessionSyncService* session_sync_service =
+      SessionSyncServiceFactory::GetForProfile(profile);
+  sync_sessions::OpenTabsUIDelegate* open_tabs =
+      session_sync_service ? session_sync_service->GetOpenTabsUIDelegate()
+                           : nullptr;
+  if (!open_tabs) {
+    return std::nullopt;
+  }
+
+  // Require a syncing tracker even when a session exists to avoid miscounting
+  // before remote history-sync-off devices have loaded.
+  syncer::DeviceInfoSyncService* device_info_sync_service =
+      DeviceInfoSyncServiceFactory::GetForProfile(profile);
+  const syncer::DeviceInfoTracker* device_info_tracker =
+      device_info_sync_service
+          ? device_info_sync_service->GetDeviceInfoTracker()
+          : nullptr;
+  if (!device_info_tracker || !device_info_tracker->IsSyncing()) {
+    return std::nullopt;
+  }
+
+  // Count both visible sessions (including 0-tab) and history-sync-off devices
+  // to match the submenu entries (e.g. 1 active + 1 history-sync-off keeps the
+  // generic label).
+  const std::vector<const sync_sessions::SyncedSession*> visible_sessions =
+      GetVisibleForeignSessions(profile, *open_tabs);
+  if (visible_sessions.size() > 1) {
+    return std::nullopt;
+  }
+  const std::vector<const syncer::DeviceInfo*> history_sync_off_devices =
+      GetVisibleHistorySyncOffDevices(profile, visible_sessions);
+  if (visible_sessions.size() + history_sync_off_devices.size() != 1) {
+    return std::nullopt;
+  }
+
+  syncer::DeviceInfo::FormFactor form_factor =
+      syncer::DeviceInfo::FormFactor::kUnknown;
+  const syncer::DeviceInfo* device_info = nullptr;
+  if (!visible_sessions.empty()) {
+    const sync_sessions::SyncedSession* session = visible_sessions.front();
+    device_info =
+        device_info_tracker->GetChromeDeviceInfo(session->GetSessionTag());
+    form_factor = session->GetDeviceFormFactor();
+    // Session headers may omit form factor while `DeviceInfo` provides it.
+    if (form_factor == syncer::DeviceInfo::FormFactor::kUnknown &&
+        device_info) {
+      form_factor = device_info->form_factor();
+    }
+  } else {
+    device_info = history_sync_off_devices.front();
+    form_factor = device_info->form_factor();
+  }
+
+  const std::optional<int> form_factor_string_id =
+      GetFormFactorMenuStringId(form_factor);
+  if (!form_factor_string_id.has_value()) {
+    return std::nullopt;
+  }
+
+  // Check the naming feature lazily so only eligible single-device menu opens
+  // activate the experiment.
+  if (!base::FeatureList::IsEnabled(syncer::kCrossDeviceTabsInAppMenuNaming)) {
+    return std::nullopt;
+  }
+
+  // Evaluate and log only in `kDeviceModel` to avoid string loads and UMA
+  // flag-off or in `kFormFactor`; the randomized arm still yields an unbiased
+  // sample.
+  std::optional<std::u16string> label;
+  if (syncer::kCrossDeviceTabsInAppMenuNamingVariant.Get() ==
+      syncer::CrossDeviceTabsInAppMenuNamingVariant::kDeviceModel) {
+    label = ResolveDeviceModelMenuLabel(device_info);
+  }
+  // Leave `text` unescaped so callers handle mnemonics as needed.
+  return OtherDeviceTabsMenuOverride{
+      .text = label.has_value()
+                  ? std::move(*label)
+                  : l10n_util::GetStringUTF16(*form_factor_string_id),
+      .icon = GetDeviceFormFactorIcon(form_factor),
+  };
 }
 
 void EnableHistorySyncFromOtherDeviceTabsMenu(Profile* profile) {
@@ -246,48 +473,23 @@ void EnableHistorySyncFromOtherDeviceTabsMenu(Profile* profile) {
       signin_metrics::AccessPoint::kOtherDeviceTabsMenu);
 }
 
-std::vector<const syncer::DeviceInfo*> GetHistorySyncOffDevices(
+std::vector<const sync_sessions::SyncedSession*> GetVisibleForeignSessions(
+    const Profile* profile,
+    sync_sessions::OpenTabsUIDelegate& open_tabs) {
+  std::vector<const sync_sessions::SyncedSession*> sessions =
+      open_tabs.GetAllForeignSessions(
+          sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kAll);
+  EraseHiddenDevices(profile, sessions,
+                     &sync_sessions::SyncedSession::GetSessionTag);
+  return sessions;
+}
+
+std::vector<const syncer::DeviceInfo*> GetVisibleHistorySyncOffDevices(
     Profile* profile,
     base::span<const sync_sessions::SyncedSession* const> sessions) {
-  std::vector<const syncer::DeviceInfo*> devices;
-  syncer::DeviceInfoSyncService* device_info_sync_service =
-      DeviceInfoSyncServiceFactory::GetForProfile(profile);
-  syncer::DeviceInfoTracker* device_info_tracker =
-      device_info_sync_service
-          ? device_info_sync_service->GetDeviceInfoTracker()
-          : nullptr;
-  if (!device_info_tracker || !device_info_tracker->IsSyncing()) {
-    return devices;
-  }
-
-  const base::flat_set<std::string_view> session_tags =
-      base::MakeFlatSet<std::string_view>(
-          sessions, {}, &sync_sessions::SyncedSession::GetSessionTag);
-  const base::Time now = base::Time::Now();
-  // Match the foreign-session expiry window in `OpenTabsUIDelegateImpl`
-  // (14 days under `kSyncCrossDevice14DayExpiry`, 28 days otherwise).
-  const base::TimeDelta stale_device_threshold =
-      base::FeatureList::IsEnabled(syncer::kSyncCrossDevice14DayExpiry)
-          ? base::Days(14)
-          : base::Days(28);
-  for (const syncer::DeviceInfo* device :
-       device_info_tracker->GetAllChromeDeviceInfo()) {
-    if (session_tags.contains(device->guid()) ||
-        now - device->last_updated_timestamp() > stale_device_threshold ||
-        device_info_tracker->IsRecentLocalCacheGuid(device->guid())) {
-      continue;
-    }
-    if (device->interested_data_types().empty() ||
-        device->interested_data_types().Has(syncer::SESSIONS)) {
-      continue;
-    }
-    if (base::TrimWhitespaceASCII(syncer::GetDeviceDisplayName(device),
-                                  base::TRIM_ALL)
-            .empty()) {
-      continue;
-    }
-    devices.push_back(device);
-  }
+  std::vector<const syncer::DeviceInfo*> devices =
+      GetHistorySyncOffDevices(profile, sessions);
+  EraseHiddenDevices(profile, devices, &syncer::DeviceInfo::guid);
   return devices;
 }
 

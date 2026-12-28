@@ -167,6 +167,17 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/sync/synced_set_up/CrossDeviceSettingImporter.java:CrossDeviceSettingImportOutcome,//tools/metrics/histograms/metadata/sync/histograms.xml:CrossDeviceSettingImportOutcome) -->
 
+<!-- LINT.IfChange(CrossDeviceTabsModelNameHygiene) -->
+
+<enum name="CrossDeviceTabsModelNameHygiene">
+  <int value="0" label="Clean model name"/>
+  <int value="1" label="Fallback: missing DeviceInfo"/>
+  <int value="2" label="Fallback: missing model name"/>
+  <int value="3" label="Fallback: rendered label too long"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/tabs/remote_tabs_menu_util.h:CrossDeviceTabsModelNameHygiene) -->
+
 <!-- LINT.IfChange(InvalidBookmarkSpecificsError) -->
 
 <enum name="InvalidBookmarkSpecificsError">

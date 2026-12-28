@@ -781,6 +781,21 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange() -->
 
+<histogram name="Sync.CrossDeviceTabsInAppMenu.ModelNameHygiene"
+    enum="CrossDeviceTabsModelNameHygiene" expires_after="2027-08-22">
+  <owner>ankushkush@google.com</owner>
+  <owner>src/components/sync/OWNERS</owner>
+  <summary>
+    Records the outcome when evaluating a single visible remote device's
+    server-determined model name for the desktop app menu's cross-device tabs
+    entry. Recorded once per app menu open when CrossDeviceTabsInAppMenu is
+    enabled, the entry is showing tabs for exactly one visible remote device
+    (including 0-tab sessions and remote history-sync-off devices, excluding
+    hidden devices) with a supported form factor (phone, tablet, or desktop),
+    and CrossDeviceTabsInAppMenuNaming is enabled with the device_model variant.
+  </summary>
+</histogram>
+
 <histogram
     name="Sync.Crypto.CustomPassphraseKeyDerivationMethodOnSuccessfulDecryption"
     enum="SyncCustomPassphraseKeyDerivationMethodState"
