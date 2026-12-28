@@ -476,6 +476,38 @@ IN_PROC_BROWSER_TEST_F(TrustedVaultEncryptionKeysTabHelperBrowserTest,
               ElementsAreArray(kEncryptionKeys));
 }
 
+IN_PROC_BROWSER_TEST_F(TrustedVaultEncryptionKeysTabHelperBrowserTest,
+                       ShouldIgnoreEmptyGaiaIdInSetClientEncryptionKeys) {
+  const GURL initial_url =
+      https_server()->GetURL("accounts.google.com", "/title1.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), initial_url));
+  EXPECT_TRUE(HasEncryptionKeysApi(web_contents()->GetPrimaryMainFrame()));
+
+  content::WebContentsConsoleObserver console_observer(web_contents());
+  console_observer.SetPattern(kConsoleSuccessMessage);
+
+  base::HistogramTester histogram_tester;
+
+  const std::vector<trusted_vault::TrustedVaultKeyAndVersion> kEncryptionKeys =
+      {trusted_vault::TrustedVaultKeyAndVersion({7}, /*version=*/1)};
+  ExecJsSetClientEncryptionKeysForSecurityDomain(
+      web_contents()->GetPrimaryMainFrame(),
+      trusted_vault::kSyncSecurityDomainName, kEncryptionKeys, /*gaia_id=*/"");
+  ASSERT_TRUE(console_observer.Wait());
+  EXPECT_EQ(1u, console_observer.messages().size());
+
+  histogram_tester.ExpectTotalCount(
+      "TrustedVault.SetEncryptionKeysForSecurityDomain.AllProfiles", 0);
+  histogram_tester.ExpectTotalCount(
+      "Sync.TrustedVaultJavascriptSetEncryptionKeysIsIncognito", 0);
+
+  EXPECT_THAT(
+      FetchTrustedVaultKeysForProfile(
+          browser()->GetProfile(), trusted_vault::SecurityDomainId::kChromeSync,
+          CoreAccountInfo()),
+      IsEmpty());
+}
+
 // These tests are disabled under MSAN. The enclave subprocess is written in
 // Rust and FFI from Rust to C++ doesn't work in Chromium at this time
 // (crbug.com/40240570).

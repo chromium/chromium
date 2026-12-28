@@ -15,6 +15,7 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/trusted_vault/local_recovery_factor.h"
@@ -430,6 +431,117 @@ TEST_F(LocalDomainsStorageTest, ShouldClearDataForUsersMarkedForDeletion) {
   EXPECT_TRUE(storage()
                   ->GetVaultKeys(user_gaia, SecurityDomainId::kChromeSync)
                   .empty());
+}
+
+trusted_vault_pb::LocalDomainsData BuildMalformedEmptyGaiaData() {
+  trusted_vault_pb::LocalDomainsData data;
+  trusted_vault_pb::UserDomainData* user = data.add_user();
+  user->set_gaia_id("");
+  user->mutable_physical_device_data()->set_private_key_material("key");
+  trusted_vault_pb::DomainData* domain = user->add_domain_data();
+  domain->set_domain_id(static_cast<int32_t>(SecurityDomainId::kChromeSync));
+  domain->set_last_vault_key_version(3);
+  domain->add_vault_key()->set_key_material("vault_key");
+  trusted_vault_pb::LocalProductKeys* product_keys = domain->add_product_keys();
+  product_keys->set_product_name("product");
+  trusted_vault_pb::LocalProductKey* product_key = product_keys->add_key();
+  product_key->set_version(1);
+  product_key->set_key_material("product_key");
+  trusted_vault_pb::RecoveryFactorRegistrationInfo* registration =
+      domain->add_recovery_factor_registration_info();
+  registration->set_factor_type(
+      static_cast<int32_t>(LocalRecoveryFactorType::kPhysicalDevice));
+  registration->set_registered(true);
+  return data;
+}
+
+using LocalDomainsStorageDeathTest = LocalDomainsStorageTest;
+
+TEST_F(LocalDomainsStorageDeathTest, ShouldCheckOnWriteWithEmptyGaiaId) {
+  // Use a metadata-only setter that does not touch the key maps so the death
+  // test isolates `GetOrCreateUser()`'s `CHECK(!gaia_id.empty())`.
+  EXPECT_CHECK_DEATH(storage()->SetLastFailedRequestMillis(
+      GaiaId(), SecurityDomainId::kChromeSync,
+      /*last_failed_request_millis=*/123));
+}
+
+TEST_F(LocalDomainsStorageTest, ShouldIgnoreEmptyGaiaIdOnReads) {
+  trusted_vault_pb::LocalDomainsData data = BuildMalformedEmptyGaiaData();
+  // Add a valid user after the malformed entry to verify `ReadDataFromDisk()`
+  // skips rather than aborts on an empty `gaia_id`.
+  trusted_vault_pb::UserDomainData* valid_user = data.add_user();
+  valid_user->set_gaia_id(test_gaia().ToString());
+  trusted_vault_pb::DomainData* valid_domain = valid_user->add_domain_data();
+  valid_domain->set_domain_id(
+      static_cast<int32_t>(SecurityDomainId::kChromeSync));
+  valid_domain->set_last_vault_key_version(2);
+  valid_domain->add_vault_key()->set_key_material("valid_key");
+  file_access()->SetStoredLocalDomainsData(data);
+  storage()->ReadDataFromDisk();
+
+  EXPECT_TRUE(
+      storage()->GetVaultKeys(GaiaId(), SecurityDomainId::kChromeSync).empty());
+  EXPECT_TRUE(
+      storage()
+          ->GetProductKeys(GaiaId(), SecurityDomainId::kChromeSync, "product")
+          .empty());
+  EXPECT_EQ(
+      storage()->GetLastKeyVersion(GaiaId(), SecurityDomainId::kChromeSync), 0);
+  EXPECT_FALSE(storage()->IsRecoveryFactorRegistered(
+      GaiaId(), SecurityDomainId::kChromeSync,
+      LocalRecoveryFactorType::kPhysicalDevice));
+  EXPECT_FALSE(storage()
+                   ->GetPhysicalDeviceRecoveryFactorData(GaiaId())
+                   .has_private_key_material());
+
+  EXPECT_EQ(
+      storage()->GetVaultKeys(test_gaia(), SecurityDomainId::kChromeSync),
+      std::vector<std::vector<uint8_t>>({ProtoStringToBytes("valid_key")}));
+  EXPECT_EQ(
+      storage()->GetLastKeyVersion(test_gaia(), SecurityDomainId::kChromeSync),
+      2);
+}
+
+TEST_F(LocalDomainsStorageTest, ShouldIgnoreEmptyGaiaIdOnClear) {
+  file_access()->SetStoredLocalDomainsData(BuildMalformedEmptyGaiaData());
+  storage()->ReadDataFromDisk();
+
+  storage()->ClearDomainDataForUser(GaiaId(), SecurityDomainId::kChromeSync);
+  storage()->SetProductKeys(GaiaId(), SecurityDomainId::kChromeSync, "product",
+                            {});
+  const trusted_vault_pb::LocalDomainsData stored_after_clear =
+      file_access()->GetStoredLocalDomainsData();
+  ASSERT_EQ(stored_after_clear.user_size(), 1);
+  EXPECT_EQ(stored_after_clear.user(0).domain_data_size(), 1);
+}
+
+TEST_F(LocalDomainsStorageTest,
+       ShouldAllowWritesForValidUserWhenEmptyGaiaIdExistsOnDisk) {
+  file_access()->SetStoredLocalDomainsData(BuildMalformedEmptyGaiaData());
+  storage()->ReadDataFromDisk();
+
+  storage()->SetVaultKeys(test_gaia(), SecurityDomainId::kChromeSync,
+                          {{1, 2, 3}}, /*last_key_version=*/1);
+  EXPECT_EQ(storage()->GetVaultKeys(test_gaia(), SecurityDomainId::kChromeSync),
+            std::vector<std::vector<uint8_t>>({{1, 2, 3}}));
+
+  // The malformed empty-`gaia_id` entry was dropped in `ReadDataFromDisk()` and
+  // is not re-persisted when writing valid data.
+  const trusted_vault_pb::LocalDomainsData stored_after_write =
+      file_access()->GetStoredLocalDomainsData();
+  ASSERT_EQ(stored_after_write.user_size(), 1);
+  EXPECT_EQ(stored_after_write.user(0).gaia_id(), test_gaia().ToString());
+}
+
+TEST_F(LocalDomainsStorageTest,
+       ShouldIgnoreEmptyPrimaryGaiaIdInClearDataForUnknownUsers) {
+  storage()->SetVaultKeys(test_gaia(), SecurityDomainId::kChromeSync,
+                          {{1, 2, 3}}, /*last_key_version=*/1);
+  storage()->ClearDataForUnknownUsersOrMarkForDeletion(
+      /*known_gaia_ids=*/{test_gaia()},
+      /*primary_account_gaia_id=*/GaiaId());
+  EXPECT_EQ(storage()->GetVaultKeys(test_gaia(), SecurityDomainId::kChromeSync),
+            std::vector<std::vector<uint8_t>>({{1, 2, 3}}));
 }
 
 class LocalDomainsStorageDiskTest : public testing::Test {

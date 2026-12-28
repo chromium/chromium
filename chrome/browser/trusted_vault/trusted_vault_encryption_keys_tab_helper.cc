@@ -95,6 +95,11 @@ class EncryptionKeyApi
       }
     }
 
+    if (gaia_id.empty()) {
+      std::move(callback).Run();
+      return;
+    }
+
     base::RepeatingClosure barrier_closure =
         base::BarrierClosure(trusted_vault_keys.size(), std::move(callback));
     for (const auto& [vault_name, keys] : trusted_vault_keys) {

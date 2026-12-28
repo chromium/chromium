@@ -930,6 +930,18 @@ TEST_F(StandaloneTrustedVaultBackendTest, ShouldStoreKeys) {
               Eq(9));
 }
 
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldIgnoreStoreKeysWithEmptyGaiaId) {
+  const std::vector<uint8_t> kKey = {0, 1, 2, 3, 4};
+
+  EXPECT_CALL(*delegate(), NotifyVaultKeysChanged).Times(0);
+  backend()->StoreKeys(GaiaId(), security_domain_id(), {kKey},
+                       /*last_key_version=*/1);
+
+  EXPECT_TRUE(storage()->GetVaultKeys(GaiaId(), security_domain_id()).empty());
+  EXPECT_EQ(file_access()->GetStoredLocalDomainsData().user_size(), 0);
+}
+
 TEST_F(StandaloneTrustedVaultBackendTest, ShouldFetchPreviouslyStoredKeys) {
   const CoreAccountInfo kAccountInfo1 = MakeAccountInfoWithGaiaId("user1");
   const CoreAccountInfo kAccountInfo2 = MakeAccountInfoWithGaiaId("user2");

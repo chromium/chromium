@@ -334,6 +334,9 @@ void LocalDomainsStorage::ReadDataFromDisk() {
   physical_device_private_keys_.clear();
   for (const trusted_vault_pb::UserDomainData& user : data_->user()) {
     const GaiaId gaia_id(user.gaia_id());
+    if (gaia_id.empty()) {
+      continue;
+    }
     if (user.has_physical_device_data() &&
         user.physical_device_data().has_private_key_material()) {
       physical_device_private_keys_.emplace(
@@ -377,6 +380,10 @@ void LocalDomainsStorage::ReadDataFromDisk() {
     }
   }
   SecureZeroSensitiveLocalDomainsData(*data_);
+  google::protobuf::erase_if(*data_->mutable_user(),
+                             [](const trusted_vault_pb::UserDomainData& user) {
+                               return user.gaia_id().empty();
+                             });
 }
 
 void LocalDomainsStorage::BatchMutateStorage(
@@ -452,6 +459,9 @@ void LocalDomainsStorage::WriteToDisk() {
 trusted_vault_pb::UserDomainData* LocalDomainsStorage::FindUser(
     const GaiaId& gaia_id) {
   CHECK(data_.has_value());
+  if (gaia_id.empty()) {
+    return nullptr;
+  }
   for (auto& user : *data_->mutable_user()) {
     if (user.gaia_id() == gaia_id.ToString()) {
       return &user;
@@ -463,6 +473,9 @@ trusted_vault_pb::UserDomainData* LocalDomainsStorage::FindUser(
 const trusted_vault_pb::UserDomainData* LocalDomainsStorage::FindUser(
     const GaiaId& gaia_id) const {
   CHECK(data_.has_value());
+  if (gaia_id.empty()) {
+    return nullptr;
+  }
   for (const trusted_vault_pb::UserDomainData& user : data_->user()) {
     if (user.gaia_id() == gaia_id.ToString()) {
       return &user;
@@ -473,6 +486,7 @@ const trusted_vault_pb::UserDomainData* LocalDomainsStorage::FindUser(
 
 trusted_vault_pb::UserDomainData* LocalDomainsStorage::GetOrCreateUser(
     const GaiaId& gaia_id) {
+  CHECK(!gaia_id.empty());
   trusted_vault_pb::UserDomainData* user = FindUser(gaia_id);
   if (!user) {
     user = data_->add_user();
@@ -595,6 +609,7 @@ void LocalDomainsStorage::ClearDataForUnknownUsersOrMarkForDeletion(
   CHECK(data_.has_value());
   bool should_write_data = false;
   if (primary_account_gaia_id.has_value() &&
+      !primary_account_gaia_id->empty() &&
       !known_gaia_ids.contains(*primary_account_gaia_id)) {
     trusted_vault_pb::UserDomainData* user =
         GetOrCreateUser(*primary_account_gaia_id);

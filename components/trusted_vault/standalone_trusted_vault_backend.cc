@@ -407,6 +407,9 @@ void StandaloneTrustedVaultBackend::StoreKeys(
     const std::vector<std::vector<uint8_t>>& keys,
     int last_key_version,
     std::optional<TrustedVaultUserActionTriggerForUMA> trigger) {
+  if (gaia_id.empty()) {
+    return;
+  }
   StoreKeysInternal(gaia_id, security_domain, keys, last_key_version, trigger,
                     KeyUpdateOrigin::kExternal);
 }

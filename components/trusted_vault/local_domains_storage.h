@@ -36,6 +36,11 @@ struct ProductKeyAndVersion;
 
 // Multi-domain storage engine implementing StandaloneTrustedVaultStorage backed
 // by `local_domains_data.proto`.
+//
+// Empty `GaiaId` entries are dropped on `ReadDataFromDisk()`, ignored on
+// reads, clears (including `SetProductKeys()` with empty keys), and cleanup
+// with an empty `primary_account_gaia_id`, and rejected with a `CHECK` on
+// mutating writes.
 class LocalDomainsStorage : public StandaloneTrustedVaultStorage {
  public:
   // Interface for actual file access. Can be swapped with a fake for tests.
