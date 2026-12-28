@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Reference</title>
+<style>
+body { font: 16px/1 monospace; margin: 0; }
+ol, li { margin: 0; padding: 0; }
+li { list-style-position: inside; }
+li::marker { content: attr(data-n) " "; }
+.wrap { width: 12ch; }
+.inline { display: inline; }
+.inline > li { display: inline flow-root list-item; }
+</style>
+<div></div>
+<ol class="wrap">
+  <li data-n="1">A
+    <ol class="inline">
+      <li data-n="1.1">a</li>
+      <li data-n="1.2">b</li>
+      <li data-n="1.3">c</li>
+      <li data-n="1.4">d</li>
+      <li data-n="1.5">e</li>
+      <li data-n="1.6">f</li>
+    </ol>
+  </li>
+  <li data-n="2">B</li>
+</ol>

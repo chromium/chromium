@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>CSS Lists: items of a line-wrapped inline list keep its list-item counter after a counter change before it</title>
+<link rel="help" href="https://drafts.csswg.org/css-lists-3/#list-item-counter">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=1897782">
+<link rel="match" href="counters-scope-wrapped-inline-list-dynamic-ref.html">
+<style>
+body { font: 16px/1 monospace; margin: 0; }
+ol, li { margin: 0; padding: 0; }
+li { list-style-position: inside; }
+li::marker { content: counters(list-item, ".") " "; }
+.wrap { width: 12ch; }
+.inline { display: inline; }
+.inline > li { display: inline flow-root list-item; }
+</style>
+<div id="target"></div>
+<ol class="wrap">
+  <li>A
+    <ol class="inline">
+      <li>a</li>
+      <li>b</li>
+      <li>c</li>
+      <li>d</li>
+      <li>e</li>
+      <li>f</li>
+    </ol>
+  </li>
+  <li>B</li>
+</ol>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  const reset = document.createElement("span");
+  reset.style.counterReset = "list-item";
+  document.getElementById("target").appendChild(reset);
+  document.documentElement.classList.remove("reftest-wait");
+}));
+</script>
+</html>
