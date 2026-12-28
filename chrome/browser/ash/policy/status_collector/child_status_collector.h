@@ -87,9 +87,6 @@ class ChildStatusCollector : public StatusCollector,
   void UpdateChildUsageTime();
 
  private:
-  // Callbacks from chromeos::VersionLoader.
-  void OnOSVersion(const std::optional<std::string>& version);
-
   // Fetches all child data that is necessary to fill ChildStatusReportRequest.
   void FillChildStatusReportRequest(
       scoped_refptr<ChildStatusCollectorState> state);

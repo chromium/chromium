@@ -241,8 +241,7 @@ class DeviceStatusCollector : public StatusCollector,
   // Clears cached memory resource usage.
   void ClearCachedMemoryUsage();
 
-  // Callbacks from chromeos::VersionLoader.
-  void OnOSVersion(const std::optional<std::string>& version);
+  // Callback from `ReadFirmwareVersion()`.
   void OnOSFirmware(std::pair<const std::string&, const std::string&> version);
 
   // Callbacks from `chromeos::TpmManagerClient`.

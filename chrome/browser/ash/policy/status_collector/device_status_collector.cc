@@ -186,6 +186,13 @@ const char kCrashReportSourceEC[] = "embedded-controller";
 // window. Therefore, it looks safe to set max size as 100 here.
 const int kCrashReportEntryMaxSize = 100;
 
+// Traits for read-only sysfs, procfs, disk, and firmware version probes. These
+// probes may block on slow I/O and do not touch state destroyed at shutdown, so
+// allow `ThreadPoolInstance::Shutdown()` to proceed without waiting for them.
+constexpr base::TaskTraits kProbeTaskTraits = {
+    base::MayBlock(), base::TaskPriority::BEST_EFFORT,
+    base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN};
+
 // Helper function (invoked via blocking pool) to fetch information about
 // mounted disks.
 std::vector<em::VolumeInfo> GetVolumeInfo(
@@ -728,7 +735,7 @@ class DeviceStatusCollectorState : public StatusCollectorState {
 
     // Call out to the blocking pool to sample disk volume info.
     base::ThreadPool::PostTaskAndReplyWithResult(
-        FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+        FROM_HERE, kProbeTaskTraits,
         base::BindOnce(volume_info_fetcher, mount_points),
         base::BindOnce(&DeviceStatusCollectorState::OnVolumeInfoReceived,
                        this));
@@ -739,8 +746,7 @@ class DeviceStatusCollectorState : public StatusCollectorState {
       const DeviceStatusCollector::CPUTempFetcher& cpu_temp_fetcher) {
     // Call out to the blocking pool to sample CPU temp.
     base::ThreadPool::PostTaskAndReplyWithResult(
-        FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
-        base::BindOnce(cpu_temp_fetcher),
+        FROM_HERE, kProbeTaskTraits, base::BindOnce(cpu_temp_fetcher),
         base::BindOnce(&DeviceStatusCollectorState::OnCPUTempInfoReceived,
                        this));
   }
@@ -779,8 +785,7 @@ class DeviceStatusCollectorState : public StatusCollectorState {
       const DeviceStatusCollector::EMMCLifetimeFetcher& emmc_lifetime_fetcher) {
     // Call out to the blocking pool to read disklifetimeestimation.
     base::ThreadPool::PostTaskAndReplyWithResult(
-        FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
-        base::BindOnce(emmc_lifetime_fetcher),
+        FROM_HERE, kProbeTaskTraits, base::BindOnce(emmc_lifetime_fetcher),
         base::BindOnce(&DeviceStatusCollectorState::OnEMMCLifetimeReceived,
                        this));
   }
@@ -790,7 +795,7 @@ class DeviceStatusCollectorState : public StatusCollectorState {
           stateful_partition_info_fetcher) {
     // Call out to the blocking pool to read stateful partition information.
     base::ThreadPool::PostTaskAndReplyWithResult(
-        FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+        FROM_HERE, kProbeTaskTraits,
         base::BindOnce(stateful_partition_info_fetcher),
         base::BindOnce(
             &DeviceStatusCollectorState::OnStatefulPartitionInfoReceived,
@@ -1752,15 +1757,13 @@ DeviceStatusCollector::DeviceStatusCollector(
   UpdateReportingSettings();
 
   // Get the OS, firmware, and TPM version info.
+  // TODO(crbug.com/40239083): Handle empty `GetVersion()` instead of falling
+  // back to a dummy string.
+  os_version_ = chromeos::version_loader::GetVersion(
+                    chromeos::version_loader::VERSION_FULL)
+                    .value_or("0.0.0.0");
   base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
-      base::BindOnce(&chromeos::version_loader::GetVersion,
-                     chromeos::version_loader::VERSION_FULL),
-      base::BindOnce(&DeviceStatusCollector::OnOSVersion,
-                     weak_factory_.GetWeakPtr()));
-  base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
-      base::BindOnce(&ReadFirmwareVersion),
+      FROM_HERE, kProbeTaskTraits, base::BindOnce(&ReadFirmwareVersion),
       base::BindOnce(&DeviceStatusCollector::OnOSFirmware,
                      weak_factory_.GetWeakPtr()));
   chromeos::TpmManagerClient::Get()->GetVersionInfo(
@@ -2036,8 +2039,7 @@ void DeviceStatusCollector::SampleCpuUsage() {
 
   // Call out to the blocking pool to sample CPU stats.
   base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
-      base::BindOnce(cpu_statistics_fetcher_),
+      FROM_HERE, kProbeTaskTraits, base::BindOnce(cpu_statistics_fetcher_),
       base::BindOnce(&DeviceStatusCollector::ReceiveCPUStatistics,
                      weak_factory_.GetWeakPtr()));
 }
@@ -2107,7 +2109,7 @@ void DeviceStatusCollector::ReceiveCPUStatistics(const std::string& stats) {
   sample->timestamp = timestamp;
 
   base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+      FROM_HERE, kProbeTaskTraits,
       base::BindOnce(&InvokeCpuTempFetcher, cpu_temp_fetcher_),
       base::BindOnce(&DeviceStatusCollector::ReceiveCPUTemperature,
                      weak_factory_.GetWeakPtr(), std::move(sample),
@@ -3182,13 +3184,6 @@ bool DeviceStatusCollector::IsReportingCrashReportInfo() const {
 }
 bool DeviceStatusCollector::IsReportingAppInfoAndActivity() const {
   return report_app_info_;
-}
-
-// TODO(crbug.com/40239083)
-// Make this function fallible when the optional received is empty
-void DeviceStatusCollector::OnOSVersion(
-    const std::optional<std::string>& version) {
-  os_version_ = version.value_or("0.0.0.0");
 }
 
 void DeviceStatusCollector::OnOSFirmware(

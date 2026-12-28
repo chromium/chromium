@@ -39,10 +39,14 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/system/sys_info.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_chromeos_version_info.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
 #include "base/test/simple_test_clock.h"
+#include "base/test/task_environment.h"
+#include "base/test/test_waitable_event.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
@@ -107,6 +111,7 @@
 #include "chromeos/ash/services/cros_healthd/public/cpp/fake_cros_healthd.h"
 #include "chromeos/ash/services/cros_healthd/public/mojom/cros_healthd.mojom.h"
 #include "chromeos/ash/services/cros_healthd/public/mojom/cros_healthd_probe.mojom.h"
+#include "chromeos/dbus/power/power_manager_client.h"
 #include "chromeos/dbus/power_manager/idle.pb.h"
 #include "chromeos/dbus/tpm_manager/tpm_manager_client.h"
 #include "components/account_id/account_id.h"
@@ -4414,6 +4419,71 @@ TEST_F(DeviceStatusCollectorNetworkStateTest, IfKioskMode) {
 
   GetStatus();
   VerifyReporting();
+}
+
+class DeviceStatusCollectorShutdownTest : public testing::Test {
+ protected:
+  void SetUp() override {
+    base::ThreadPoolInstance::CreateAndStartWithDefaultParams(
+        "DeviceStatusCollectorShutdownTest");
+    chromeos::PowerManagerClient::InitializeFake();
+    chromeos::TpmManagerClient::InitializeFake();
+    DeviceStatusCollector::RegisterPrefs(local_state_.registry());
+    local_state_.registry()->RegisterListPref(ash::prefs::kReportingUsers);
+    scoped_testing_cros_settings_.device_settings()->SetBoolean(
+        ash::kReportDeviceCpuInfo, true);
+  }
+
+  void TearDown() override {
+    if (base::ThreadPoolInstance::Get()) {
+      base::ThreadPoolInstance::Get()->JoinForTesting();
+      base::ThreadPoolInstance::Set(nullptr);
+    }
+    chromeos::TpmManagerClient::Shutdown();
+    chromeos::PowerManagerClient::Shutdown();
+  }
+
+  base::test::SingleThreadTaskEnvironment task_environment_;
+  ash::system::ScopedFakeStatisticsProvider fake_statistics_provider_;
+  ash::ScopedTestingCrosSettings scoped_testing_cros_settings_;
+  TestingPrefServiceSimple local_state_;
+};
+
+// Verifies the shutdown behavior of posted `DeviceStatusCollector` probe tasks
+// using `CPUStatisticsFetcher` as an example.
+TEST_F(DeviceStatusCollectorShutdownTest,
+       ShutdownWithInFlightProbeDoesNotHang) {
+  base::TestWaitableEvent task_started;
+  base::TestWaitableEvent task_can_finish;
+  base::TestWaitableEvent task_finished;
+
+  DeviceStatusCollector collector(
+      &local_state_, /*reporting_user_tracker=*/nullptr,
+      &fake_statistics_provider_, /*managed_session_service=*/nullptr,
+      DeviceStatusCollector::VolumeInfoFetcher(),
+      base::BindLambdaForTesting([&]() {
+        task_started.Signal();
+        task_can_finish.Wait();
+        task_finished.Signal();
+        return std::string();
+      }),
+      DeviceStatusCollector::CPUTempFetcher(),
+      StatusCollector::AndroidStatusFetcher(),
+      DeviceStatusCollector::TpmStatusFetcher(),
+      DeviceStatusCollector::EMMCLifetimeFetcher(),
+      DeviceStatusCollector::StatefulPartitionInfoFetcher(),
+      DeviceStatusCollector::GraphicsStatusFetcher(),
+      DeviceStatusCollector::CrashReportInfoFetcher());
+
+  // Wait until the initial CPU probe is running on a worker thread.
+  task_started.Wait();
+
+  // `CONTINUE_ON_SHUTDOWN` lets `ThreadPoolInstance::Shutdown()` return while
+  // the probe is blocked. Under `SKIP_ON_SHUTDOWN`, this deadlocks.
+  base::ThreadPoolInstance::Get()->Shutdown();
+
+  task_can_finish.Signal();
+  task_finished.Wait();
 }
 
 }  // namespace policy

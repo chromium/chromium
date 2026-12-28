@@ -28,7 +28,6 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/task/thread_pool.h"
 #include "base/values.h"
 #include "chrome/browser/ash/child_accounts/child_user_service.h"
 #include "chrome/browser/ash/child_accounts/child_user_service_factory.h"
@@ -158,12 +157,11 @@ ChildStatusCollector::ChildStatusCollector(
   UpdateReportingSettings();
 
   // Get the OS version.
-  base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
-      base::BindOnce(&chromeos::version_loader::GetVersion,
-                     chromeos::version_loader::VERSION_FULL),
-      base::BindOnce(&ChildStatusCollector::OnOSVersion,
-                     weak_factory_.GetWeakPtr()));
+  // TODO(crbug.com/40239081): Handle empty `GetVersion()` instead of falling
+  // back to a dummy string.
+  os_version_ = chromeos::version_loader::GetVersion(
+                    chromeos::version_loader::VERSION_FULL)
+                    .value_or("0.0.0.0");
 
   CHECK(pref_service_->GetInitializationStatus() !=
             PrefService::INITIALIZATION_STATUS_WAITING,
@@ -430,14 +428,6 @@ bool ChildStatusCollector::IsReportingCrashReportInfo() const {
 }
 bool ChildStatusCollector::IsReportingAppInfoAndActivity() const {
   return false;
-}
-
-// TODO(crbug.com/40239081)
-// Make this function fallible when the optional passed in evaluated to
-// nullptr, instead of returning a dummy string.
-void ChildStatusCollector::OnOSVersion(
-    const std::optional<std::string>& version) {
-  os_version_ = version.value_or("0.0.0.0");
 }
 
 }  // namespace policy
