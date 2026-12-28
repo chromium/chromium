@@ -86,7 +86,7 @@ class ReaderModeBrowserAgent final
       reader_mode_tab_helper_scoped_observation_{this};
 
   // The delegate for this agent.
-  id<ReaderModeBrowserAgentDelegate> delegate_;
+  __weak id<ReaderModeBrowserAgentDelegate> delegate_;
   base::ObserverList<Observer> observers_;
   ReaderModeDependencyBridge bridge_;
 };
