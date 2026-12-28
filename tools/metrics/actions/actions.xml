@@ -23592,21 +23592,6 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="MobileOmniboxShortcutsOpenBookmarks">
-  <owner>stkhapugin@chromium.org</owner>
-  <description>
-    The user clicked the Bookmarks shortcut in Omnibox popup shortcuts. iOS
-    only.
-  </description>
-</action>
-
-<action name="MobileOmniboxShortcutsOpenHistory">
-  <owner>stkhapugin@chromium.org</owner>
-  <description>
-    The user clicked the History shortcut in Omnibox popup shortcuts. iOS only.
-  </description>
-</action>
-
 <action name="MobileOmniboxShortcutsOpenMostVisitedItem">
   <owner>stkhapugin@chromium.org</owner>
   <description>
@@ -23619,14 +23604,6 @@ should be able to be added at any place in this file.
   <owner>stkhapugin@chromium.org</owner>
   <description>
     The user clicked the Reading List shortcut in Omnibox popup shortcuts. iOS
-    only.
-  </description>
-</action>
-
-<action name="MobileOmniboxShortcutsOpenRecentTabs">
-  <owner>stkhapugin@chromium.org</owner>
-  <description>
-    The user clicked the Recent Tabs shortcut in Omnibox popup shortcuts. iOS
     only.
   </description>
 </action>
