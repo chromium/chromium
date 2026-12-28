@@ -673,7 +673,7 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
       profile_manager_observer_{this};
 
   const raw_ptr<ProfileManager> profile_manager_;
-  AppController* const app_controller_;  // Weak; owns us.
+  AppController* __weak app_controller_;  // Owns us.
 };
 
 @implementation AppController {
@@ -1169,14 +1169,13 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
 
     if (auto* vertical_tab_strip_state_controller =
             tabs::VerticalTabStripStateController::From(browser)) {
+      AppController* __weak weakSelf = self;
       _verticalTabSubscription =
           vertical_tab_strip_state_controller->RegisterOnModeChanged(
               base::BindRepeating(
-                  [](AppController* controller,
-                     tabs::VerticalTabStripStateController* state_controller) {
-                    [controller onVerticalTabStripModeChanged:state_controller];
-                  },
-                  self));
+                  ^(tabs::VerticalTabStripStateController* state_controller) {
+                    [weakSelf onVerticalTabStripModeChanged:state_controller];
+                  }));
       // If the browser begins in VT mode, we want to ensure that we have the
       // correct text.
       [self onVerticalTabStripModeChanged:vertical_tab_strip_state_controller];
