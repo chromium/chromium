@@ -67,7 +67,7 @@ enum class DownloadNativeTaskState {
 
 @implementation DownloadNativeTaskBridge {
   void (^_startDownloadBlock)(NSURL*);
-  id<DownloadNativeTaskBridgeDelegate> _delegate;
+  __weak id<DownloadNativeTaskBridgeDelegate> _delegate;
   NativeDownloadTaskProgressCallback _progressCallback;
   NativeDownloadTaskResponseCallback _responseCallback;
   NativeDownloadTaskCompleteCallback _completeCallback;
@@ -147,12 +147,17 @@ enum class DownloadNativeTaskState {
 
     case DownloadNativeTaskState::kStoppedResumable: {
       CHECK(_resumeData);
+      id<DownloadNativeTaskBridgeDelegate> delegate = _delegate;
+      if (!delegate) {
+        [self onResumedDownload:nil];
+        return;
+      }
       __weak __typeof(self) weakSelf = self;
       _status = DownloadNativeTaskState::kResumed;
-      [_delegate resumeDownloadNativeTask:_resumeData
-                        completionHandler:^(WKDownload* download) {
-                          [weakSelf onResumedDownload:download];
-                        }];
+      [delegate resumeDownloadNativeTask:_resumeData
+                       completionHandler:^(WKDownload* download) {
+                         [weakSelf onResumedDownload:download];
+                       }];
       return;
     }
 
