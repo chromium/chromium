@@ -31,6 +31,7 @@ import org.chromium.components.browser_ui.display_cutout.DisplayCutoutController
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.display.DisplayUtil;
+import org.chromium.ui.edge_to_edge.EdgeToEdgeSupplier.EdgeToEdgeDrawMode;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -564,7 +565,9 @@ public class EdgeToEdgeUtils {
      * Returns whether the page is opted into bottom edge-to-edge based on the given Tab.
      *
      * @param tab The tab to check.
+     * @deprecated Use {@link #shouldDrawContentToBottomEdge(Tab)} instead.
      */
+    @Deprecated
     public static boolean isPageOptedIntoBottomEdgeToEdge(@Nullable Tab tab) {
         if (tab == null || tab.isNativePage()) {
             return isNativeTabDrawingToBottomEdge(tab);
@@ -576,12 +579,24 @@ public class EdgeToEdgeUtils {
     }
 
     /**
+     * Returns the {@link EdgeToEdgeDrawMode} for drawing content to the bottom edge based on the
+     * given Tab.
+     *
+     * @param tab The tab to check.
+     */
+    public static @EdgeToEdgeDrawMode int shouldDrawContentToBottomEdge(@Nullable Tab tab) {
+        return shouldDrawContentToBottomEdge(tab, getViewportFit(tab));
+    }
+
+    /**
      * Returns whether the page is opted into bottom edge-to-edge based on the given Tab and the
      * given new viewport-fit value.
      *
      * @param tab The tab to check.
      * @param value The new viewport-fit value of the root frame.
+     * @deprecated Use {@link #shouldDrawContentToBottomEdge(Tab, int)} instead.
      */
+    @Deprecated
     static boolean isPageOptedIntoBottomEdgeToEdge(
             @Nullable Tab tab, @ViewportFit.EnumType int value) {
         if (tab == null || tab.isNativePage()) {
@@ -593,6 +608,35 @@ public class EdgeToEdgeUtils {
         return value == ViewportFit.COVER || value == ViewportFit.COVER_FORCED_BY_USER_AGENT;
     }
 
+    /**
+     * Returns the {@link EdgeToEdgeDrawMode} for drawing content to the bottom edge based on the
+     * given Tab and the given new viewport-fit value.
+     *
+     * @param tab The tab to check.
+     * @param viewportFit The new viewport-fit value of the root frame.
+     */
+    static @EdgeToEdgeDrawMode int shouldDrawContentToBottomEdge(
+            @Nullable Tab tab, @Nullable @ViewportFit.EnumType Integer viewportFit) {
+        if (tab == null || tab.isNativePage()) {
+            return shouldDrawNativeTabToBottomEdge(tab);
+        }
+        if (sAlwaysDrawWebEdgeToEdgeForTesting || tab.shouldEnableEmbeddedMediaExperience()) {
+            return EdgeToEdgeDrawMode.FULL;
+        }
+        if (viewportFit == null) return EdgeToEdgeDrawMode.NONE;
+
+        switch (viewportFit) {
+            case ViewportFit.COVER:
+            case ViewportFit.COVER_FORCED_BY_USER_AGENT:
+                return EdgeToEdgeDrawMode.FULL;
+            case ViewportFit.CONTAIN:
+                return EdgeToEdgeDrawMode.NONE;
+            case ViewportFit.AUTO:
+            default:
+                return EdgeToEdgeDrawMode.SCROLLABLE;
+        }
+    }
+
     /** Return whether there's any safe area constraint found for the given tab. */
     static boolean hasSafeAreaConstraintForTab(@Nullable Tab tab) {
         if (tab == null) return false;
@@ -602,13 +646,31 @@ public class EdgeToEdgeUtils {
         return safeAreaInsetsTracker != null && safeAreaInsetsTracker.hasSafeAreaConstraint();
     }
 
-    /** Whether a native tab will be drawn to the bottom edge. */
+    /**
+     * Whether a native tab will be drawn to the bottom edge.
+     *
+     * @deprecated Use {@link #shouldDrawNativeTabToBottomEdge(Tab)} instead.
+     */
+    @Deprecated
     static boolean isNativeTabDrawingToBottomEdge(@Nullable Tab activeTab) {
-        // TODO(crbug.com/339025702): Check if we are in tab switcher when activeTab is null.
         if (activeTab == null) return false;
 
         NativePage nativePage = activeTab.getNativePage();
         return nativePage != null && nativePage.supportsEdgeToEdgeOnBottom();
+    }
+
+    /**
+     * Returns the {@link EdgeToEdgeDrawMode} for drawing a native tab to the bottom edge.
+     *
+     * @param activeTab The active tab to check.
+     */
+    static @EdgeToEdgeDrawMode int shouldDrawNativeTabToBottomEdge(@Nullable Tab activeTab) {
+        if (activeTab == null) return EdgeToEdgeDrawMode.NONE;
+
+        NativePage nativePage = activeTab.getNativePage();
+        return (nativePage != null && nativePage.supportsEdgeToEdgeOnBottom())
+                ? EdgeToEdgeDrawMode.FULL
+                : EdgeToEdgeDrawMode.NONE;
     }
 
     /** Whether a native tab will be drawn top edge to edge. */
