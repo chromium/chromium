@@ -16,11 +16,11 @@
 #include "ash/quick_insert/views/quick_insert_view.h"
 #include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/i18n/rtl.h"
-#include "base/strings/strcat.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/test/history_service_test_util.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
@@ -53,8 +53,7 @@ class MockInputMethodManagerWithKeyboard
   input_method::FakeImeKeyboard keyboard_;
 };
 
-class QuickInsertPixelTest : public AshTestBase,
-                             public testing::WithParamInterface</*RTL*/ bool> {
+class QuickInsertPixelTest : public AshPixelTestBase {
  public:
   QuickInsertPixelTest() {
     CHECK(history_dir_.CreateUniqueTempDir());
@@ -65,7 +64,7 @@ class QuickInsertPixelTest : public AshTestBase,
   }
 
   void SetUp() override {
-    AshTestBase::SetUp();
+    AshPixelTestBase::SetUp();
 
     ON_CALL(client_, GetHistoryService)
         .WillByDefault(Return(history_service_.get()));
@@ -77,23 +76,7 @@ class QuickInsertPixelTest : public AshTestBase,
   void TearDown() override {
     controller_ = nullptr;
 
-    AshTestBase::TearDown();
-  }
-
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams params;
-    params.under_rtl = GetParam();
-    return params;
-  }
-
-  std::string GetTestName(std::string_view scenario_name) const {
-    if (GetParam()) {
-      return base::StrCat({scenario_name, "_rtl"});
-    } else {
-      return std::string(scenario_name);
-    }
+    AshPixelTestBase::TearDown();
   }
 
   QuickInsertController& controller() { return *controller_; }
@@ -127,14 +110,16 @@ ui::InputMethod* GetInputMethod() {
   return Shell::GetPrimaryRootWindow()->GetHost()->GetInputMethod();
 }
 
-INSTANTIATE_TEST_SUITE_P(, QuickInsertPixelTest, testing::Bool());
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
+    QuickInsertPixelTest,
+    pixel_test::VariantBuilder().WithRtl().Build());
 
 TEST_P(QuickInsertPixelTest, UnfocusedMode) {
   ASSERT_NO_FATAL_FAILURE(ShowWidgetAndHideCursor());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      "quick_insert_unfocused",
-      /*revision_number=*/4, controller().widget_for_testing()));
+      "quick_insert_unfocused", /*revision_number=*/0,
+      controller().widget_for_testing()));
 }
 
 TEST_P(QuickInsertPixelTest, FocusedModeNoSelection) {
@@ -144,8 +129,8 @@ TEST_P(QuickInsertPixelTest, FocusedModeNoSelection) {
   ASSERT_NO_FATAL_FAILURE(ShowWidgetAndHideCursor());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      "quick_insert_focused_no_selection",
-      /*revision_number=*/5, controller().widget_for_testing()));
+      "quick_insert_focused_no_selection", /*revision_number=*/0,
+      controller().widget_for_testing()));
 }
 
 TEST_P(QuickInsertPixelTest, FocusedModeHasSelection) {
@@ -156,8 +141,8 @@ TEST_P(QuickInsertPixelTest, FocusedModeHasSelection) {
   ASSERT_NO_FATAL_FAILURE(ShowWidgetAndHideCursor());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      "quick_insert_focused_no_selection",
-      /*revision_number=*/4, controller().widget_for_testing()));
+      "quick_insert_focused_no_selection", /*revision_number=*/0,
+      controller().widget_for_testing()));
 }
 
 }  // namespace

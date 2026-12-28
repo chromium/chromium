@@ -16,13 +16,10 @@
 #include "ash/public/cpp/style/dark_light_mode_controller.h"
 #include "ash/shelf/shelf.h"
 #include "ash/shelf/shelf_navigation_widget.h"
-#include "ash/shell.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "ash/test/view_drawn_waiter.h"
-#include "ash/wm/tablet_mode/tablet_mode_controller.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
@@ -35,8 +32,6 @@
 namespace ash {
 
 namespace {
-
-using TestVariantsParam = std::tuple<bool, bool, bool>;
 
 void UseFixedPlaceholderTextAndHideCursor(SearchBoxView* search_box_view) {
   ASSERT_TRUE(search_box_view);
@@ -52,20 +47,8 @@ void UseFixedPlaceholderTextAndHideCursor(SearchBoxView* search_box_view) {
 
 }  // namespace
 
-class AppListViewPixelRTLTest
-    : public AshTestBase,
-      public testing::WithParamInterface<
-          std::tuple</*is_rtl=*/bool, /*enable_system_blur=*/bool>> {
+class AppListViewPixelRTLTest : public AshPixelTestBase {
  public:
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.under_rtl = IsRtl();
-    init_params.system_blur_enabled = std::get<1>(GetParam());
-    return init_params;
-  }
-
   void ShowAppList() {
     AppListTestHelper* test_helper = GetAppListTestHelper();
     test_helper->ShowAppList();
@@ -165,13 +148,11 @@ class AppListViewPixelRTLTest
     // Adding results will schedule Update().
     base::RunLoop().RunUntilIdle();
   }
-
-  bool IsRtl() const { return std::get<0>(GetParam()); }
 };
 
-INSTANTIATE_TEST_SUITE_P(RTL,
-                         AppListViewPixelRTLTest,
-                         testing::Combine(testing::Bool(), testing::Bool()));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
+    AppListViewPixelRTLTest,
+    pixel_test::VariantBuilder().WithSystemBlur().WithRtl().Build());
 
 // Verifies Answer Card search results under the clamshell mode.
 TEST_P(AppListViewPixelRTLTest, AnswerCardSearchResult) {
@@ -190,8 +171,7 @@ TEST_P(AppListViewPixelRTLTest, AnswerCardSearchResult) {
 
   UseFixedPlaceholderTextAndHideCursor(test_helper->GetSearchBoxView());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("bubble_launcher_answer_card_search_results"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 26 : 7,
+      "bubble_launcher_answer_card_search_results", /*revision_number=*/0,
       GetAppListTestHelper()->GetBubbleView(),
       GetPrimaryShelf()->navigation_widget()));
 }
@@ -213,8 +193,7 @@ TEST_P(AppListViewPixelRTLTest, URLSearchResult) {
 
   UseFixedPlaceholderTextAndHideCursor(test_helper->GetSearchBoxView());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("bubble_launcher_url_search_results"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 25 : 7,
+      "bubble_launcher_url_search_results", /*revision_number=*/0,
       GetAppListTestHelper()->GetBubbleView(),
       GetPrimaryShelf()->navigation_widget()));
 }
@@ -236,8 +215,7 @@ TEST_P(AppListViewPixelRTLTest, KeyboardShortcutSearchResult) {
 
   UseFixedPlaceholderTextAndHideCursor(test_helper->GetSearchBoxView());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("bubble_launcher_ks_search_results"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 13 : 4,
+      "bubble_launcher_ks_search_results", /*revision_number=*/0,
       GetAppListTestHelper()->GetBubbleView()));
 }
 
@@ -250,8 +228,7 @@ TEST_P(AppListViewPixelRTLTest, Basics) {
   UseFixedPlaceholderTextAndHideCursor(
       GetAppListTestHelper()->GetSearchBoxView());
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("bubble_launcher_basics"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 27 : 6,
+      "bubble_launcher_basics", /*revision_number=*/0,
       GetAppListTestHelper()->GetBubbleView(),
       GetPrimaryShelf()->navigation_widget()));
 }
@@ -273,8 +250,7 @@ TEST_P(AppListViewPixelRTLTest, GradientZone) {
                                 /*position=*/20);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("bubble_launcher_gradient_zone"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 27 : 6,
+      "bubble_launcher_gradient_zone", /*revision_number=*/0,
       GetAppListTestHelper()->GetBubbleView(),
       GetPrimaryShelf()->navigation_widget()));
 }
@@ -289,30 +265,16 @@ TEST_P(AppListViewPixelRTLTest, GeminiButton) {
       GetAppListTestHelper()->GetSearchBoxView());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("bubble_launcher_gemini_button"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 6,
+      "bubble_launcher_gemini_button", /*revision_number=*/0,
       GetAppListTestHelper()->GetBubbleView(),
       GetPrimaryShelf()->navigation_widget()));
 }
 
-class AppListViewTabletPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface<
-          std::tuple</*rtl=*/bool, /*disable_system_blur=*/bool>> {
+class AppListViewTabletPixelTest : public AshPixelTestBase {
  public:
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = std::get<1>(GetParam());
-    init_params.under_rtl = IsRtl();
-    return init_params;
-  }
-
+  // AshPixelTestBase:
   void SetUp() override {
-    AshTestBase::SetUp();
-
-    Shell::Get()->tablet_mode_controller()->SetEnabledForTest(true);
+    AshPixelTestBase::SetUp();
 
     AppListTestHelper* test_helper = GetAppListTestHelper();
     test_helper->GetSearchBoxView()->UseFixedPlaceholderTextForTest();
@@ -320,20 +282,19 @@ class AppListViewTabletPixelTest
         /*num_apps=*/32, AppListTestHelper::IconColorType::kAlternativeColor,
         /*set_name=*/true);
   }
-
- protected:
-  bool IsRtl() const { return std::get<0>(GetParam()); }
 };
 
-INSTANTIATE_TEST_SUITE_P(RTL,
-                         AppListViewTabletPixelTest,
-                         testing::Combine(testing::Bool(), testing::Bool()));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(AppListViewTabletPixelTest,
+                                   pixel_test::VariantBuilder()
+                                       .WithSystemBlur()
+                                       .WithRtl()
+                                       .WithTabletMode({true})
+                                       .Build());
 
 // Verifies the default layout for tablet mode launcher.
 TEST_P(AppListViewTabletPixelTest, Basic) {
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("tablet_launcher_basics"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 24 : 4,
+      "tablet_launcher_basics", /*revision_number=*/0,
       GetAppListTestHelper()->GetAppsContainerView()));
 }
 
@@ -354,8 +315,7 @@ TEST_P(AppListViewTabletPixelTest, TopGradientZone) {
   generator->MoveTouchBy(0, -40);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("tablet_launcher_top_gradient_zone"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 22 : 4,
+      "tablet_launcher_top_gradient_zone", /*revision_number=*/0,
       GetAppListTestHelper()->GetAppsContainerView()));
 }
 
@@ -376,8 +336,7 @@ TEST_P(AppListViewTabletPixelTest, BottomGradientZone) {
   generator->MoveTouchBy(0, -90);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("tablet_launcher_bottom_gradient_zone"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 24 : 4,
+      "tablet_launcher_bottom_gradient_zone", /*revision_number=*/0,
       GetAppListTestHelper()->GetAppsContainerView()));
 }
 
@@ -387,9 +346,7 @@ TEST_P(AppListViewTabletPixelTest, SearchBoxViewActive) {
   search_box_view->SetSearchBoxActive(true, ui::EventType::kUnknown);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("search_box_view_active"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 13 : 3,
-      search_box_view));
+      "search_box_view_active", /*revision_number=*/0, search_box_view));
 }
 
 TEST_P(AppListViewTabletPixelTest, GeminiButton) {
@@ -398,8 +355,7 @@ TEST_P(AppListViewTabletPixelTest, GeminiButton) {
   GetAppListTestHelper()->model()->SetItemName(app_list_item, "Gemini");
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("tablet_launcher_gemini_button"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 4,
+      "tablet_launcher_gemini_button", /*revision_number=*/0,
       GetAppListTestHelper()->GetAppsContainerView()));
 }
 

@@ -10,8 +10,11 @@
 #include "ash/shelf/shelf.h"
 #include "ash/shelf/shelf_widget.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
 #include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/memory/raw_ptr.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash {
 
@@ -68,30 +71,26 @@ TEST_F(LoginShelfViewPixelTest, FocusTraversalFromLockContents) {
   aura::Window* primary_shelf_window = GetPrimaryShelf()->GetWindow();
   PressAndReleaseKey(ui::VKEY_TAB);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("focus_on_login_user_expand_button"),
-      /*revision_number=*/2, primary_big_user_view_.get(),
-      primary_shelf_window));
+      "focus_on_login_user_expand_button", /*revision_number=*/2,
+      primary_big_user_view_.get(), primary_shelf_window));
 
   // Trigger the tab key. Check that the login shelf shutdown button is focused.
   PressAndReleaseKey(ui::VKEY_TAB);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("focus_on_shutdown_button"),
-      /*revision_number=*/2, primary_big_user_view_.get(),
-      primary_shelf_window));
+      "focus_on_shutdown_button", /*revision_number=*/2,
+      primary_big_user_view_.get(), primary_shelf_window));
 
   // Trigger the tab key. Check that the browser as guest button is focused.
   PressAndReleaseKey(ui::VKEY_TAB);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("focus_on_browser_as_guest_button"),
-      /*revision_number=*/2, primary_big_user_view_.get(),
-      primary_shelf_window));
+      "focus_on_browser_as_guest_button", /*revision_number=*/2,
+      primary_big_user_view_.get(), primary_shelf_window));
 
   // Trigger the tab key. Check that the add person button is focused.
   PressAndReleaseKey(ui::VKEY_TAB);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("focus_on_add_person_button"),
-      /*revision_number=*/2, primary_big_user_view_.get(),
-      primary_shelf_window));
+      "focus_on_add_person_button", /*revision_number=*/2,
+      primary_big_user_view_.get(), primary_shelf_window));
 }
 
 // Used to verify the login shelf features with a policy wallpaper.
@@ -104,41 +103,31 @@ TEST_F(LoginShelfViewPixelTest, FocusTraversalWithinShelf) {
 
   aura::Window* primary_shelf_window = GetPrimaryShelf()->GetWindow();
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("focus_on_calendar_view"),
-      /*revision_number=*/3, primary_shelf_window));
+      "focus_on_calendar_view", /*revision_number=*/3, primary_shelf_window));
 
   // Focus on the time view.
   PressAndReleaseKey(ui::VKEY_TAB);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("focus_on_time_view.rev_0"),
-      /*revision_number=*/3, primary_shelf_window));
+      "focus_on_time_view.rev_0", /*revision_number=*/3, primary_shelf_window));
 
   PressAndReleaseKey(ui::VKEY_TAB, ui::EF_SHIFT_DOWN);
   PressAndReleaseKey(ui::VKEY_TAB, ui::EF_SHIFT_DOWN);
 
   // Move the focus back to the add person button.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("refocus_on_login_shelf"),
-      /*revision_number=*/3, primary_shelf_window));
+      "refocus_on_login_shelf", /*revision_number=*/3, primary_shelf_window));
 }
 
-class LoginShelfWithPolicyWallpaperPixelTestWithRTL
-    : public LoginShelfViewPixelTestBase,
-      public testing::WithParamInterface<bool /*is_rtl=*/> {
- public:
-  // LoginShelfViewPixelTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.wallpaper_init_type = pixel_test::WallpaperInitType::kPolicy;
-    init_params.under_rtl = GetParam();
-    return init_params;
-  }
-};
+using LoginShelfWithPolicyWallpaperPixelTestWithRTL =
+    AshPixelTestBaseT<LoginShelfViewPixelTestBase>;
 
-INSTANTIATE_TEST_SUITE_P(RTL,
-                         LoginShelfWithPolicyWallpaperPixelTestWithRTL,
-                         testing::Bool());
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
+    LoginShelfWithPolicyWallpaperPixelTestWithRTL,
+    pixel_test::VariantBuilder()
+        .AddVariant(
+            {.wallpaper_init_type = pixel_test::WallpaperInitType::kPolicy})
+        .WithRtl()
+        .Build());
 
 // Verifies that focusing on the login shelf widget with a policy wallpaper
 // works as expected (see https://crbug.com/1197052).
@@ -147,9 +136,8 @@ TEST_P(LoginShelfWithPolicyWallpaperPixelTestWithRTL,
        DISABLED_FocusOnShutdownButton) {
   FocusOnShutdownButton();
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      "focus_on_shutdown_button",
-      /*revision_number=*/9, primary_big_user_view_.get(),
-      GetPrimaryShelf()->GetWindow()));
+      "focus_on_shutdown_button", /*revision_number=*/0,
+      primary_big_user_view_.get(), GetPrimaryShelf()->GetWindow()));
 }
 
 }  // namespace ash
