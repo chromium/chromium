@@ -97,6 +97,7 @@ source_set("agents") {
   public_deps = [
     "//base",
     "//chrome/browser/agents",
+    "//chrome/browser/agents:notification_manager",
     "//chrome/browser/ui/views/bubble",
     "//chrome/browser/ui/views/tabs:tab_strip_button",
     "//chrome/browser/ui/views/toolbar:toolbar_button",
@@ -279,6 +280,7 @@ source_set("unit_tests") {
     "//chrome/app:generated_resources",
     "//chrome/browser/agents",
     "//chrome/browser/agents:impl",
+    "//chrome/browser/agents:notification_manager",
     "//chrome/browser/agents:prefs",
     "//chrome/browser/themes",
     "//chrome/browser/ui:layout_constants",

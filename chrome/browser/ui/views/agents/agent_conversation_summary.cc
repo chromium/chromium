@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/agents/agent_conversation_summary.h"
 
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_notification_manager.h"
 
 namespace agents {
 
@@ -14,7 +15,8 @@ bool AgentConversationSummary::IsEmpty() const {
 }
 
 AgentConversationSummary SummarizeConversations(
-    base::span<const Agent> agents) {
+    base::span<const Agent> agents,
+    const AgentNotificationManager* notification_manager) {
   AgentConversationSummary summary;
   for (const Agent& agent : agents) {
     for (const Agent::Conversation& conversation : agent.conversations) {
@@ -34,6 +36,30 @@ AgentConversationSummary SummarizeConversations(
           if (conversation.unseen) {
             ++summary.unseen_failed_count;
           }
+          break;
+      }
+    }
+    if (!notification_manager) {
+      continue;
+    }
+    for (const AgentDeliveredNotification& notification :
+         notification_manager->GetDelivered(agent.extension_id)) {
+      if (!notification.content.type.has_value()) {
+        ++summary.unseen_finished_count;
+        continue;
+      }
+      switch (*notification.content.type) {
+        case AgentNotificationIndicatorType::kWorking:
+          ++summary.ongoing_count;
+          break;
+        case AgentNotificationIndicatorType::kNeedsAttention:
+          ++summary.needs_human_input_count;
+          break;
+        case AgentNotificationIndicatorType::kDone:
+          ++summary.unseen_finished_count;
+          break;
+        case AgentNotificationIndicatorType::kError:
+          ++summary.unseen_failed_count;
           break;
       }
     }

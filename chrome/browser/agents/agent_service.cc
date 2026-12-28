@@ -2706,8 +2706,14 @@ void AgentService::Shutdown() {
     }
   }
   if (notification_manager_) {
+    // Clear notifications and cancel pending observer tasks, but keep
+    // `notification_manager_` alive until `~AgentService()`: Phase-1
+    // `BrowserManagerService::Shutdown()` is unordered with
+    // `AgentService::Shutdown()`, so `AgentToolbarButtonsContainer`'s
+    // `ScopedObservation` may detach after this returns. Once `agents_` is
+    // cleared below, `Deliver()` rejects further calls and the manager remains
+    // empty.
     notification_manager_->ClearAll();
-    notification_manager_.reset();
   }
 #if !BUILDFLAG(IS_ANDROID)
   if (active_permission_banner_widget_) {

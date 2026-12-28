@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_notification_manager.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/themes/theme_helper.h"
@@ -1780,6 +1781,57 @@ TEST_F(AgentToolbarButtonsContainerTest,
   EXPECT_EQ(expected_restored_label, button->GetTooltipText());
   EXPECT_EQ(expected_restored_label,
             button->GetViewAccessibility().GetCachedName());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonReflectsDeliveredNotifications) {
+  SetShowNotificationCenterButton(true);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  AgentNotificationCenterToolbarButton* notification_center =
+      GetNotificationCenterButton(container);
+  ASSERT_TRUE(notification_center);
+  EXPECT_FALSE(notification_center->GetVisible());
+
+  AgentNotificationManager* manager = service_->GetNotificationManager();
+  ASSERT_NE(nullptr, manager);
+
+  AgentNotificationContent done_notif;
+  done_notif.title = u"Finished";
+  done_notif.type = AgentNotificationIndicatorType::kDone;
+  auto delivered_id = manager->Deliver(kExtensionIdA, std::move(done_notif));
+  ASSERT_TRUE(delivered_id.has_value());
+
+  task_environment()->RunUntilIdle();
+  EXPECT_TRUE(notification_center->GetVisible());
+  EXPECT_EQ(Agent::Status::kUnseenCompleted,
+            notification_center->GetDisplayState());
+
+  ASSERT_TRUE(manager->RemoveDelivered(kExtensionIdA, {*delivered_id}));
+  task_environment()->RunUntilIdle();
+  EXPECT_FALSE(notification_center->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       ShutdownBeforeWidgetDestroyDoesNotDangleNotificationObservation) {
+  CreateContainerInWidget();
+  AgentNotificationManager* manager = service_->GetNotificationManager();
+  ASSERT_NE(nullptr, manager);
+
+  AgentNotificationContent notif;
+  notif.title = u"Pending";
+  ASSERT_TRUE(manager->Deliver(kExtensionIdA, std::move(notif)).has_value());
+
+  static_cast<KeyedService*>(service_.get())->Shutdown();
+  EXPECT_TRUE(manager->GetDelivered(kExtensionIdA).empty());
+  AgentNotificationContent post_shutdown;
+  post_shutdown.title = u"Ignored";
+  EXPECT_FALSE(
+      manager->Deliver(kExtensionIdA, std::move(post_shutdown)).has_value());
+  task_environment()->RunUntilIdle();
+
+  // Destroying the widget after Phase-1 shutdown must safely detach the
+  // container's `ScopedObservation` on `AgentNotificationManager`.
+  widget_.reset();
 }
 
 }  // namespace

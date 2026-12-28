@@ -786,7 +786,10 @@ class AgentService : public KeyedService,
   ChromeNavigationPolicyCallback chrome_navigation_policy_callback_;
   NavigationPermissionBannerCallback navigation_permission_banner_callback_;
   NavigationReviewDispatchCallback navigation_review_dispatch_callback_;
-  // Profile-scoped in-memory store for `chrome.agent.notifications`.
+  // Profile-scoped in-memory store for `chrome.agent.notifications`. Cleared in
+  // `Shutdown()` and destroyed in `~AgentService()` so UI observers whose
+  // Phase-1 `Browser` teardown is unordered with `AgentService::Shutdown()` do
+  // not hold a dangling `ScopedObservation`.
   std::unique_ptr<AgentNotificationManager> notification_manager_;
 #if !BUILDFLAG(IS_ANDROID)
   // Tracks the default prototype permission modal so we never stack multiple

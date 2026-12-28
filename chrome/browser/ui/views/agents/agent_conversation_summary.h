@@ -12,8 +12,10 @@
 namespace agents {
 
 struct Agent;
+class AgentNotificationManager;
 
-// Counts of conversations across all agents, by status.
+// Counts of conversations and delivered notifications across all agents, by
+// status.
 struct AgentConversationSummary {
   friend bool operator==(const AgentConversationSummary&,
                          const AgentConversationSummary&) = default;
@@ -21,18 +23,21 @@ struct AgentConversationSummary {
   // Returns true if all counts are zero.
   bool IsEmpty() const;
 
-  // Conversations blocked until the user responds.
+  // Conversations or notifications blocked until the user responds.
   size_t needs_human_input_count = 0;
-  // Failed conversations the user has not yet seen.
+  // Unseen failed conversations or error notifications.
   size_t unseen_failed_count = 0;
-  // Completed conversations the user has not yet seen.
+  // Unseen completed conversations or done/default notifications.
   size_t unseen_finished_count = 0;
-  // Conversations the agent is actively working on.
+  // Conversations or notifications actively working.
   size_t ongoing_count = 0;
 };
 
-// Returns the counts of conversations across `agents`.
-AgentConversationSummary SummarizeConversations(base::span<const Agent> agents);
+// Returns the counts of conversations and delivered notifications (from
+// `notification_manager`, when non-null) across `agents`.
+AgentConversationSummary SummarizeConversations(
+    base::span<const Agent> agents,
+    const AgentNotificationManager* notification_manager);
 
 }  // namespace agents
 

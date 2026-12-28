@@ -106,9 +106,14 @@ AgentToolbarButtonsContainer::AgentToolbarButtonsContainer(
   UpdateButtons();
   UpdateVisibility();
   agent_service_observation_.Observe(&agent_service);
+  if (AgentNotificationManager* notification_manager =
+          agent_service.GetNotificationManager()) {
+    notification_manager_observation_.Observe(notification_manager);
+  }
 }
 
 AgentToolbarButtonsContainer::~AgentToolbarButtonsContainer() {
+  notification_manager_observation_.Reset();
   agent_service_observation_.Reset();
   // Clear the raw pointers before destroying the buttons, since the agent
   // buttons refer to this container.
@@ -279,6 +284,11 @@ void AgentToolbarButtonsContainer::OnAgentsChanged() {
   UpdateButtons();
 }
 
+void AgentToolbarButtonsContainer::OnNotificationsChanged(
+    const extensions::ExtensionId& extension_id) {
+  UpdateNotificationCenterButton();
+}
+
 void AgentToolbarButtonsContainer::UpdateButtons() {
   const std::vector<Agent>& agents = agent_service_->agents();
   const bool same_agents = std::ranges::equal(
@@ -386,7 +396,8 @@ void AgentToolbarButtonsContainer::UpdateNotificationCenterButtonPosition() {
 void AgentToolbarButtonsContainer::UpdateNotificationCenterButton() {
   const AgentConversationSummary summary =
       show_notification_center_button_
-          ? SummarizeConversations(agent_service_->agents())
+          ? SummarizeConversations(agent_service_->agents(),
+                                   agent_service_->GetNotificationManager())
           : AgentConversationSummary();
   const bool visible = !summary.IsEmpty();
   if (visible) {

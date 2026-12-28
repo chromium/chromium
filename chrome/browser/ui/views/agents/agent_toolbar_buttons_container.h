@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
+#include "chrome/browser/agents/agent_notification_manager.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/views/agents/agent_buttons_container_interface.h"
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
@@ -41,7 +42,8 @@ class AgentNotificationCenterButtonBase;
 // be placed in either the toolbar or the horizontal tab strip.
 class AgentToolbarButtonsContainer : public views::View,
                                      public AgentService::Observer,
-                                     public AgentButtonsContainerInterface {
+                                     public AgentButtonsContainerInterface,
+                                     public AgentNotificationManager::Observer {
   METADATA_HEADER(AgentToolbarButtonsContainer, views::View)
 
  public:
@@ -146,6 +148,10 @@ class AgentToolbarButtonsContainer : public views::View,
   // AgentService::Observer:
   void OnAgentsChanged() override;
 
+  // AgentNotificationManager::Observer:
+  void OnNotificationsChanged(
+      const extensions::ExtensionId& extension_id) override;
+
   // Reconciles child buttons with `agent_service_->agents()` in place, keeping
   // surviving buttons intact while closing a single-agent flyout only when its
   // owning agent is removed.
@@ -209,6 +215,9 @@ class AgentToolbarButtonsContainer : public views::View,
   std::optional<extensions::ExtensionId> active_side_panel_extension_id_;
   base::ScopedObservation<AgentService, AgentService::Observer>
       agent_service_observation_{this};
+  base::ScopedObservation<AgentNotificationManager,
+                          AgentNotificationManager::Observer>
+      notification_manager_observation_{this};
 };
 
 }  // namespace agents
