@@ -1732,11 +1732,6 @@ if (!is_android) {
       ":tab_modal_confirm_dialog_delegate",
     ]
 
-    # Some of these tests have pre-existing size_t-vs-int comparisons that
-    # only compiled in //chrome/test because it transitively depends on
-    # //third_party/fuzztest, whose public config propagates
-    # -Wno-sign-compare. Depend on it here to inherit that suppression.
-    # Remove once crbug.com/527094632 is fixed.
     deps = [
       ":breadcrumb_manager_browser_agent",
       ":browser_actions",
@@ -1841,7 +1836,6 @@ if (!is_android) {
       "//testing/gmock",
       "//testing/gtest",
       "//third_party/blink/public/common:headers",
-      "//third_party/fuzztest",
       "//ui/native_window_tracker",
     ]
     if (use_aura) {

@@ -51,7 +51,7 @@ IN_PROC_BROWSER_TEST_F(BreadcrumbManagerBrowserAgentTest,
       return event.find("Tab") != std::string::npos;
     });
   };
-  const size_t initial_tab_events_count = count_tab_events();
+  const auto initial_tab_events_count = count_tab_events();
   AddNewTab(browser());
   EXPECT_GT(count_tab_events(), initial_tab_events_count);
 }

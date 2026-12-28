@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/browser_commands.h"
 
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <optional>
@@ -105,7 +106,7 @@ class BrowserCommandsTest : public InProcessBrowserTest {
   void CheckBrowserContainsTabGroupWithSize(
       const BrowserWindowInterface* browser,
       tab_groups::TabGroupId group_id,
-      int size) {
+      size_t size) {
     EXPECT_TRUE(
         browser->GetTabStripModel()->group_model()->ContainsTabGroup(group_id));
     EXPECT_EQ(size, browser->GetTabStripModel()
@@ -546,7 +547,7 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandsTest, MoveGroupToExistingWindow) {
   // Verify the source window no longer contains the tab group.
   EXPECT_FALSE(
       browser()->tab_strip_model()->group_model()->ContainsTabGroup(group_id));
-  EXPECT_EQ(2u, browser()->tab_strip_model()->count());
+  EXPECT_EQ(2, browser()->tab_strip_model()->count());
 
   // Verify the target window received the tab group with correct properties.
   CheckBrowserContainsTabGroupWithSize(target_browser, group_id, 2u);
