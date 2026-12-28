@@ -234,6 +234,20 @@ struct FillId {
   mojo_base.mojom.UnguessableToken id;
 };
 
+// Represents a UTF-8 string truncated to the length limit (or cleared to empty
+// if still invalid UTF-8) on serialization and validated for length and
+// encoding on deserialization.
+struct ValidatedString {
+  string str;
+};
+
+// Represents a UTF-16 string truncated to the length limit (or cleared to empty
+// if still invalid UTF-16) on serialization and validated for length and
+// encoding on deserialization.
+struct ValidatedString16 {
+  mojo_base.mojom.String16 str;
+};
+
 // autofill::SelectOption (components/autofill/core/common/form_field_data.h)
 struct SelectOption {
   mojo_base.mojom.String16 value;

@@ -11,11 +11,13 @@
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gtest_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
 #include "components/autofill/core/common/autocomplete_parsing_util.h"
 #include "components/autofill/core/common/autofill_clock.h"
 #include "components/autofill/core/common/autofill_constants.h"
+#include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/email_verification_params.h"
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/form_field_data.h"
@@ -559,6 +561,125 @@ TEST(AutofillTypesMojomTraitsTest, FormFieldDataFillData) {
     EXPECT_EQ(copy.force_override, original.force_override);
     EXPECT_EQ(copy.is_sensitive, original.is_sensitive);
   }
+}
+
+// Verifies that a valid UTF-8 string passes through `ValidatedString`.
+TEST(AutofillTypesMojomTraitsTest, ValidatedString_ValidString) {
+  base::test::ScopedFeatureList feature_list(
+      features::kBetterValidationForStringsFromRenderer);
+  std::string input = "hello";
+  std::string output;
+  EXPECT_TRUE(mojo::test::SerializeAndDeserialize<mojom::ValidatedString>(
+      input, output));
+  EXPECT_EQ(output, input);
+}
+
+// Verifies that a valid UTF-16 string passes through `ValidatedString16`.
+TEST(AutofillTypesMojomTraitsTest, ValidatedString16_ValidString) {
+  base::test::ScopedFeatureList feature_list(
+      features::kBetterValidationForStringsFromRenderer);
+  std::u16string input = u"hello";
+  std::u16string output;
+  EXPECT_TRUE(mojo::test::SerializeAndDeserialize<mojom::ValidatedString16>(
+      input, output));
+  EXPECT_EQ(output, input);
+}
+
+// Verifies that an oversized UTF-8 string is truncated on write.
+TEST(AutofillTypesMojomTraitsTest, ValidatedString_TruncatesOversizedOnWrite) {
+  base::test::ScopedFeatureList feature_list(
+      features::kBetterValidationForStringsFromRenderer);
+  std::string input(kMaxStringLength + 1, 'a');
+  std::string output;
+  EXPECT_TRUE(mojo::test::SerializeAndDeserialize<mojom::ValidatedString>(
+      input, output));
+  EXPECT_EQ(output, std::string(kMaxStringLength, 'a'));
+}
+
+// Verifies that an oversized UTF-16 string is truncated on write.
+TEST(AutofillTypesMojomTraitsTest,
+     ValidatedString16_TruncatesOversizedOnWrite) {
+  base::test::ScopedFeatureList feature_list(
+      features::kBetterValidationForStringsFromRenderer);
+  std::u16string input(kMaxStringLength + 1, u'a');
+  std::u16string output;
+  EXPECT_TRUE(mojo::test::SerializeAndDeserialize<mojom::ValidatedString16>(
+      input, output));
+  EXPECT_EQ(output, std::u16string(kMaxStringLength, u'a'));
+}
+
+// Verifies that an oversized UTF-8 string is rejected on read.
+TEST(AutofillTypesMojomTraitsTest, ValidatedString_RejectsOversizedOnRead) {
+  base::test::ScopedFeatureList feature_list(
+      features::kBetterValidationForStringsFromRenderer);
+  mojom::ValidatedStringPtr input =
+      mojom::ValidatedString::New(std::string(kMaxStringLength + 1, 'a'));
+  std::string output;
+  EXPECT_FALSE(mojo::test::SerializeAndDeserialize<mojom::ValidatedString>(
+      input, output));
+}
+
+// Verifies that an oversized UTF-16 string is rejected on read.
+TEST(AutofillTypesMojomTraitsTest, ValidatedString16_RejectsOversizedOnRead) {
+  base::test::ScopedFeatureList feature_list(
+      features::kBetterValidationForStringsFromRenderer);
+  mojom::ValidatedString16Ptr input =
+      mojom::ValidatedString16::New(std::u16string(kMaxStringLength + 1, u'a'));
+  std::u16string output;
+  EXPECT_FALSE(mojo::test::SerializeAndDeserialize<mojom::ValidatedString16>(
+      input, output));
+}
+
+// Verifies that an invalid UTF-8 string is rejected on read.
+TEST(AutofillTypesMojomTraitsTest,
+     ValidatedString_RejectsInvalidEncodingOnRead) {
+  base::test::ScopedFeatureList feature_list(
+      features::kBetterValidationForStringsFromRenderer);
+  mojom::ValidatedStringPtr input = mojom::ValidatedString::New("abc\xFF");
+  std::string output;
+  EXPECT_FALSE(mojo::test::SerializeAndDeserialize<mojom::ValidatedString>(
+      input, output));
+}
+
+// Verifies that an invalid UTF-16 string is rejected on read.
+TEST(AutofillTypesMojomTraitsTest,
+     ValidatedString16_RejectsInvalidEncodingOnRead) {
+  base::test::ScopedFeatureList feature_list(
+      features::kBetterValidationForStringsFromRenderer);
+  constexpr char16_t kLeadSurrogate = 0xD800;
+  mojom::ValidatedString16Ptr input =
+      mojom::ValidatedString16::New(std::u16string{kLeadSurrogate});
+  std::u16string output;
+  EXPECT_FALSE(mojo::test::SerializeAndDeserialize<mojom::ValidatedString16>(
+      input, output));
+}
+
+// Verifies that oversized and invalid UTF-8 strings pass through unchanged when
+// `kBetterValidationForStringsFromRenderer` is disabled.
+TEST(AutofillTypesMojomTraitsTest, ValidatedString_FeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kBetterValidationForStringsFromRenderer);
+  std::string input = std::string(kMaxStringLength + 1, 'a') + "\xFF";
+  std::string output;
+  EXPECT_TRUE(mojo::test::SerializeAndDeserialize<mojom::ValidatedString>(
+      input, output));
+  EXPECT_EQ(output, input);
+}
+
+// Verifies that oversized and invalid UTF-16 strings pass through unchanged
+// when `kBetterValidationForStringsFromRenderer` is disabled.
+TEST(AutofillTypesMojomTraitsTest, ValidatedString16_FeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kBetterValidationForStringsFromRenderer);
+  constexpr char16_t kLeadSurrogate = 0xD800;
+  std::u16string input =
+      std::u16string(kMaxStringLength + 1, u'a') + kLeadSurrogate;
+  std::u16string output;
+  EXPECT_TRUE(mojo::test::SerializeAndDeserialize<mojom::ValidatedString16>(
+      input, output));
+  EXPECT_EQ(output, input);
 }
 
 }  // namespace

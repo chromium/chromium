@@ -5,12 +5,20 @@
 #include "components/autofill/core/common/mojom/autofill_types_mojom_traits.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
+#include <string_view>
 #include <variant>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/i18n/rtl.h"
+#include "base/i18n/unicode_string_util.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversion_utils.h"
+#include "base/third_party/icu/icu_utf.h"
 #include "components/autofill/core/common/autofill_constants.h"
+#include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/email_verification_params.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/html_field_types.h"
@@ -23,6 +31,19 @@
 #include "url/mojom/url_gurl_mojom_traits.h"
 
 namespace mojo {
+namespace {
+
+bool IsValidUTF16(std::u16string_view str) {
+  for (size_t i = 0; i < str.size(); ++i) {
+    base_icu::UChar32 code_point = 0;
+    if (!base::ReadUnicodeCharacter(str, &i, &code_point)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+}  // namespace
 
 // static
 bool StructTraits<autofill::mojom::FrameTokenDataView, autofill::FrameToken>::
@@ -674,6 +695,75 @@ bool StructTraits<
          data.ReadPasswordRendererId(&out->password_renderer_id) &&
          data.ReadNewPasswordRendererId(&out->new_password_renderer_id) &&
          data.ReadConfirmPasswordRendererId(&out->confirm_password_renderer_id);
+}
+
+// static
+std::string_view StructTraits<autofill::mojom::ValidatedStringDataView,
+                              std::string>::str(const std::string& input) {
+  if (!base::FeatureList::IsEnabled(
+          autofill::features::kBetterValidationForStringsFromRenderer)) {
+    return input;
+  }
+  std::string_view truncated =
+      input.size() > autofill::kMaxStringLength
+          ? base::TruncateUTF8ToByteSize(input, autofill::kMaxStringLength)
+          : input;
+  // `IsStringUTF8` matches `TruncateUTF8ToByteSize`, which rejects Unicode
+  // non-characters (unlike `ValidatedString16`, which allows them).
+  return base::IsStringUTF8(truncated) ? truncated : std::string_view();
+}
+
+// static
+bool StructTraits<autofill::mojom::ValidatedStringDataView, std::string>::Read(
+    autofill::mojom::ValidatedStringDataView data,
+    std::string* out) {
+  std::string_view str;
+  if (!data.ReadStr(&str)) {
+    return false;
+  }
+  if (base::FeatureList::IsEnabled(
+          autofill::features::kBetterValidationForStringsFromRenderer) &&
+      (str.size() > autofill::kMaxStringLength || !base::IsStringUTF8(str))) {
+    return false;
+  }
+  *out = std::string(str);
+  return true;
+}
+
+// static
+std::u16string_view
+StructTraits<autofill::mojom::ValidatedString16DataView, std::u16string>::str(
+    const std::u16string& input) {
+  if (!base::FeatureList::IsEnabled(
+          autofill::features::kBetterValidationForStringsFromRenderer)) {
+    return input;
+  }
+  std::u16string_view truncated = base::i18n::TruncateUTF16ToCodeUnitSize(
+      input, autofill::kMaxStringLength);
+  return IsValidUTF16(truncated) ? truncated : std::u16string_view();
+}
+
+// static
+bool StructTraits<autofill::mojom::ValidatedString16DataView, std::u16string>::
+    Read(autofill::mojom::ValidatedString16DataView data, std::u16string* out) {
+  if (!base::FeatureList::IsEnabled(
+          autofill::features::kBetterValidationForStringsFromRenderer)) {
+    return data.ReadStr(out);
+  }
+  mojo_base::mojom::String16DataView str_data_view;
+  data.GetStrDataView(&str_data_view);
+  mojo::ArrayDataView<uint16_t> view;
+  str_data_view.GetDataDataView(&view);
+  if (view.size() > autofill::kMaxStringLength) {
+    return false;
+  }
+  if (!data.ReadStr(out)) {
+    return false;
+  }
+  if (!IsValidUTF16(*out)) {
+    return false;
+  }
+  return true;
 }
 
 }  // namespace mojo

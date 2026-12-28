@@ -80,6 +80,14 @@ mojom("mojo_types") {
           mojom = "autofill.mojom.PasswordSuggestionRequest"
           cpp = "::autofill::PasswordSuggestionRequest"
         },
+        {
+          mojom = "autofill.mojom.ValidatedString"
+          cpp = "::std::string"
+        },
+        {
+          mojom = "autofill.mojom.ValidatedString16"
+          cpp = "::std::u16string"
+        },
       ]
       traits_headers = [ "autofill_types_mojom_traits.h" ]
       traits_sources = [ "autofill_types_mojom_traits.cc" ]

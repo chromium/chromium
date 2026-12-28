@@ -7,10 +7,12 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "base/compiler_specific.h"
 #include "base/i18n/rtl.h"
 #include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autocomplete_parsing_util.h"
@@ -791,6 +793,23 @@ struct StructTraits<autofill::mojom::ParsingResultDataView,
 
   static bool Read(autofill::mojom::ParsingResultDataView data,
                    autofill::ParsingResult* out);
+};
+
+template <>
+struct StructTraits<autofill::mojom::ValidatedStringDataView, std::string> {
+  static std::string_view str(const std::string& input LIFETIME_BOUND);
+
+  static bool Read(autofill::mojom::ValidatedStringDataView data,
+                   std::string* out);
+};
+
+template <>
+struct StructTraits<autofill::mojom::ValidatedString16DataView,
+                    std::u16string> {
+  static std::u16string_view str(const std::u16string& input LIFETIME_BOUND);
+
+  static bool Read(autofill::mojom::ValidatedString16DataView data,
+                   std::u16string* out);
 };
 
 }  // namespace mojo
