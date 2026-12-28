@@ -141,6 +141,18 @@ BrowserActuatorActorFlowDelegate::BrowserActuatorActorFlowDelegate(
 
 BrowserActuatorActorFlowDelegate::~BrowserActuatorActorFlowDelegate() = default;
 
+ActorTaskUiOptions BrowserActuatorActorFlowDelegate::GetUiOptions() const {
+#if !BUILDFLAG(IS_ANDROID)
+  // The actor task side panel shows these tasks instead of Glic.
+  if (base::FeatureList::IsEnabled(features::kActorTaskUi)) {
+    return {};
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+  // Without the actor task side panel, these tasks fall back to Glic, so Glic's
+  // task activity UI, such as the Glic button, tracks them.
+  return {.show_in_task_activity_ui = true};
+}
+
 void BrowserActuatorActorFlowDelegate::OnTabAddedToTask(
     TaskId task_id,
     tabs::TabHandle tab_handle) {

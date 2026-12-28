@@ -37,6 +37,7 @@ class BrowserActuatorActorFlowDelegate final : public ActorFlowDelegate {
   ~BrowserActuatorActorFlowDelegate() override;
 
   // ActorFlowDelegate:
+  ActorTaskUiOptions GetUiOptions() const override;
   void OnTabAddedToTask(TaskId task_id, tabs::TabHandle tab_handle) override;
   void OnTaskTakenOver(TaskId task_id, tabs::TabHandle tab_handle) override;
   base::WeakPtr<ActorFlowDelegate> GetWeakPtr() override;

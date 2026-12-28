@@ -1048,6 +1048,18 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(glic::GlicSidePanelCoordinator::IsGlicSidePanelActive(tab));
   EXPECT_EQ(GetInstanceForTab(tab), nullptr);
 }
+
+// With the actor task side panel, transport tasks keep in-tab UI and stay out
+// of Glic's task activity UI.
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
+                       TransportTaskStaysOutOfTaskActivityUi) {
+  TaskId task_id = StartTransportTask("gemini-conv-task-activity");
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  EXPECT_TRUE(task->ui_options().show_browser_ui);
+  EXPECT_FALSE(task->ui_options().show_in_task_activity_ui);
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
@@ -1105,6 +1117,18 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
   EXPECT_EQ(GetInstanceForTab(offscreen_tab), nullptr);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
+
+// Without the actor task side panel, transport tasks fall back to Glic, so they
+// show in Glic's task activity UI.
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
+                       TransportTaskShowsInTaskActivityUi) {
+  TaskId task_id = StartTransportTask("gemini-conv-task-activity");
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  EXPECT_TRUE(task->ui_options().show_browser_ui);
+  EXPECT_TRUE(task->ui_options().show_in_task_activity_ui);
+}
 
 IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
                        StartTaskWithTabOpensSidePanelForGeminiConversation) {
