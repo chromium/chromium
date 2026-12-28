@@ -285,9 +285,6 @@ OmniboxAPI::OmniboxAPI(content::BrowserContext* context)
             &OmniboxAPI::OnTemplateURLsLoaded, base::Unretained(this)));
   }
 
-  // Use monochrome icons for Omnibox icons.
-  omnibox_icon_manager_.set_monochrome(true);
-
   permissions_manager_observation_.Observe(PermissionsManager::Get(profile_));
 }
 
@@ -316,7 +313,10 @@ void OmniboxAPI::OnExtensionLoaded(content::BrowserContext* browser_context,
   const std::string& keyword = OmniboxInfo::GetKeyword(extension);
   if (!keyword.empty()) {
     // Load the omnibox icon so it will be ready to display in the URL bar.
-    omnibox_icon_manager_.LoadIcon(profile_, extension);
+    // Agent extensions use full-color icons; other omnibox extensions use
+    // monochrome icons.
+    omnibox_icon_manager_.LoadIcon(profile_, extension,
+                                   /*monochrome=*/!IsAgentExtension(extension));
     if (url_service_) {
       url_service_->Load();
       if (url_service_->loaded()) {
@@ -331,12 +331,15 @@ void OmniboxAPI::OnExtensionLoaded(content::BrowserContext* browser_context,
 void OmniboxAPI::OnExtensionUnloaded(content::BrowserContext* browser_context,
                                      const Extension* extension,
                                      UnloadedExtensionReason reason) {
-  if (!OmniboxInfo::GetKeyword(extension).empty() && url_service_) {
-    if (url_service_->loaded()) {
-      url_service_->RemoveExtensionControlledTURL(
-          extension->id(), TemplateURL::OMNIBOX_API_EXTENSION);
-    } else {
-      pending_extensions_.erase(extension);
+  if (!OmniboxInfo::GetKeyword(extension).empty()) {
+    omnibox_icon_manager_.RemoveIcon(extension->id());
+    if (url_service_) {
+      if (url_service_->loaded()) {
+        url_service_->RemoveExtensionControlledTURL(
+            extension->id(), TemplateURL::OMNIBOX_API_EXTENSION);
+      } else {
+        pending_extensions_.erase(extension);
+      }
     }
   }
 }
@@ -361,6 +364,11 @@ void OmniboxAPI::OnExtensionPermissionsUpdated(
 
 gfx::Image OmniboxAPI::GetOmniboxIcon(const ExtensionId& extension_id) {
   return omnibox_icon_manager_.GetIcon(extension_id);
+}
+
+void OmniboxAPI::SetIconManagerObserverForTesting(
+    ExtensionIconManager::Observer* observer) {
+  omnibox_icon_manager_.set_observer(observer);
 }
 
 void OmniboxAPI::OnTemplateURLsLoaded() {

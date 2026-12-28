@@ -143,6 +143,9 @@ class OmniboxAPI : public BrowserContextKeyedAPI,
   // given extension.
   gfx::Image GetOmniboxIcon(const ExtensionId& extension_id);
 
+  void SetIconManagerObserverForTesting(
+      ExtensionIconManager::Observer* observer);
+
  private:
   friend class BrowserContextKeyedAPIFactory<OmniboxAPI>;
 

@@ -34,7 +34,8 @@ ExtensionIconManager::ExtensionIconManager() {}
 ExtensionIconManager::~ExtensionIconManager() {}
 
 void ExtensionIconManager::LoadIcon(content::BrowserContext* context,
-                                    const Extension* extension) {
+                                    const Extension* extension,
+                                    bool monochrome) {
   // Insert into pending_icons_ first because LoadImage can call us back
   // synchronously if the image is already cached.
   pending_icons_.insert(extension->id());
@@ -42,7 +43,8 @@ void ExtensionIconManager::LoadIcon(content::BrowserContext* context,
   loader->LoadImageAtEveryScaleFactorAsync(
       extension, gfx::Size(gfx::kFaviconSize, gfx::kFaviconSize),
       base::BindOnce(&ExtensionIconManager::OnImageLoaded,
-                     weak_ptr_factory_.GetWeakPtr(), extension->id()));
+                     weak_ptr_factory_.GetWeakPtr(), extension->id(),
+                     monochrome));
 }
 
 gfx::Image ExtensionIconManager::GetIcon(const ExtensionId& extension_id) {
@@ -67,6 +69,7 @@ void ExtensionIconManager::RemoveIcon(const ExtensionId& extension_id) {
 }
 
 void ExtensionIconManager::OnImageLoaded(const ExtensionId& extension_id,
+                                         bool monochrome,
                                          const gfx::Image& image) {
   if (!image.IsEmpty()) {
     // We may have removed the icon while waiting for it to load. In that case,
@@ -76,7 +79,7 @@ void ExtensionIconManager::OnImageLoaded(const ExtensionId& extension_id,
     }
 
     gfx::Image modified_image = image;
-    if (monochrome_) {
+    if (monochrome) {
       color_utils::HSL shift = {-1, 0, 0.6};
       modified_image =
           gfx::Image(gfx::ImageSkiaOperations::CreateHSLShiftedImage(

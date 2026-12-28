@@ -20,7 +20,7 @@ void ExtensionMenuIconLoader::LoadIcon(
     content::BrowserContext* context,
     const Extension* extension,
     const MenuItem::ExtensionKey& extension_key) {
-  icon_manager_.LoadIcon(context, extension);
+  icon_manager_.LoadIcon(context, extension, /*monochrome=*/false);
 }
 
 gfx::Image ExtensionMenuIconLoader::GetIcon(

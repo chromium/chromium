@@ -35,8 +35,11 @@ class ExtensionIconManager {
 
   virtual ~ExtensionIconManager();
 
-  // Start loading the icon for the given extension.
-  void LoadIcon(content::BrowserContext* context, const Extension* extension);
+  // Start loading the icon for the given extension. If `monochrome` is true,
+  // desaturates the icon to make it monochromatic.
+  void LoadIcon(content::BrowserContext* context,
+                const Extension* extension,
+                bool monochrome);
 
   // This returns an image of width/height kFaviconSize, loaded either from an
   // entry specified in the extension's 'icon' section of the manifest, or a
@@ -46,11 +49,12 @@ class ExtensionIconManager {
   // Removes the extension's icon from memory.
   void RemoveIcon(const ExtensionId& extension_id);
 
-  void set_monochrome(bool value) { monochrome_ = value; }
   void set_observer(Observer* observer) { observer_ = observer; }
 
  private:
-  void OnImageLoaded(const ExtensionId& extension_id, const gfx::Image& image);
+  void OnImageLoaded(const ExtensionId& extension_id,
+                     bool monochrome,
+                     const gfx::Image& image);
 
   // Makes sure we've done one-time initialization of the default extension icon
   // default_icon_.
@@ -64,9 +68,6 @@ class ExtensionIconManager {
 
   // The default icon we'll use if an extension doesn't have one.
   gfx::Image default_icon_;
-
-  // If true, we will desaturate the icons to make them monochromatic.
-  bool monochrome_ = false;
 
   raw_ptr<Observer> observer_ = nullptr;
 

@@ -149,7 +149,8 @@ TEST_F(ExtensionIconManagerTest, LoadRemoveLoad) {
   icon_manager.set_observer(this);
 
   // Load the icon.
-  icon_manager.LoadIcon(browser_context(), extension.get());
+  icon_manager.LoadIcon(browser_context(), extension.get(),
+                        /*monochrome=*/false);
   WaitForImageLoad();
   gfx::Image first_icon = icon_manager.GetIcon(extension->id());
   EXPECT_FALSE(gfx::test::AreImagesEqual(first_icon, default_icon));
@@ -159,7 +160,8 @@ TEST_F(ExtensionIconManagerTest, LoadRemoveLoad) {
 
   // Now re-load the icon - we should get the same result bitmap (and not the
   // default icon).
-  icon_manager.LoadIcon(browser_context(), extension.get());
+  icon_manager.LoadIcon(browser_context(), extension.get(),
+                        /*monochrome=*/false);
   WaitForImageLoad();
   gfx::Image second_icon = icon_manager.GetIcon(extension->id());
   EXPECT_FALSE(gfx::test::AreImagesEqual(second_icon, default_icon));
@@ -191,7 +193,8 @@ TEST_F(ExtensionIconManagerTest, LoadComponentExtensionResource) {
   ExtensionIconManager icon_manager;
   icon_manager.set_observer(this);
   // Load the icon.
-  icon_manager.LoadIcon(browser_context(), extension.get());
+  icon_manager.LoadIcon(browser_context(), extension.get(),
+                        /*monochrome=*/false);
   WaitForImageLoad();
   gfx::Image first_icon = icon_manager.GetIcon(extension->id());
   EXPECT_FALSE(gfx::test::AreImagesEqual(first_icon, default_icon));
@@ -201,7 +204,8 @@ TEST_F(ExtensionIconManagerTest, LoadComponentExtensionResource) {
 
   // Now re-load the icon - we should get the same result bitmap (and not the
   // default icon).
-  icon_manager.LoadIcon(browser_context(), extension.get());
+  icon_manager.LoadIcon(browser_context(), extension.get(),
+                        /*monochrome=*/false);
   WaitForImageLoad();
   gfx::Image second_icon = icon_manager.GetIcon(extension->id());
   EXPECT_FALSE(gfx::test::AreImagesEqual(second_icon, default_icon));
@@ -258,7 +262,8 @@ TEST_F(ExtensionIconManagerTest, ScaleFactors) {
     ExtensionIconManager icon_manager;
     icon_manager.set_observer(this);
 
-    icon_manager.LoadIcon(browser_context(), extension.get());
+    icon_manager.LoadIcon(browser_context(), extension.get(),
+                          /*monochrome=*/false);
     WaitForImageLoad();
 
     gfx::Image icon = icon_manager.GetIcon(extension->id());
@@ -304,7 +309,8 @@ TEST_F(ExtensionIconManagerTest, ScaleFactors) {
   ScopedSetDeviceScaleFactor scoped_dsf(1.5f);
   ExtensionIconManager icon_manager;
   icon_manager.set_observer(this);
-  icon_manager.LoadIcon(browser_context(), extension.get());
+  icon_manager.LoadIcon(browser_context(), extension.get(),
+                        /*monochrome=*/false);
   WaitForImageLoad();
 
   gfx::ImageSkia icon = icon_manager.GetIcon(extension->id()).AsImageSkia();
