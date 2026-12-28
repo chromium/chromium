@@ -6,12 +6,14 @@ package org.chromium.chrome.browser.autofill.save_card;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -165,7 +167,7 @@ public final class AutofillSaveCardBottomSheetCoordinatorTest {
 
     @Test
     public void testRequestShowContent() {
-        mCoordinator.requestShowContent();
+        assertTrue(mCoordinator.requestShowContent());
 
         verify(mBottomSheetController)
                 .requestShowContentWithResult(
@@ -179,14 +181,14 @@ public final class AutofillSaveCardBottomSheetCoordinatorTest {
                         any(AutofillSaveCardBottomSheetContent.class), eq(true)))
                 .thenReturn(ShowContentResult.QUEUED);
 
-        mCoordinator.requestShowContent();
+        assertFalse(mCoordinator.requestShowContent());
 
         verify(mBottomSheetController)
                 .hideContent(
                         any(AutofillSaveCardBottomSheetContent.class),
                         /* animate= */ eq(false),
                         eq(BottomSheetController.StateChangeReason.NONE));
-        verify(mDelegate).onUiIgnored();
+        verifyNoInteractions(mDelegate);
     }
 
     @Test
@@ -195,10 +197,10 @@ public final class AutofillSaveCardBottomSheetCoordinatorTest {
                         any(AutofillSaveCardBottomSheetContent.class), eq(true)))
                 .thenReturn(ShowContentResult.FAILED);
 
-        mCoordinator.requestShowContent();
+        assertFalse(mCoordinator.requestShowContent());
 
         verify(mBottomSheetController, times(0)).hideContent(any(), anyBoolean(), anyInt());
-        verify(mDelegate).onUiIgnored();
+        verifyNoInteractions(mDelegate);
     }
 
     @Test

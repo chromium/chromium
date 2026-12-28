@@ -87,13 +87,13 @@ void AutofillSaveCardBottomSheetBridge::RequestShowContent(
   bool skip_loading = delegate->requires_fix_flow();
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  // The delegate is set before the call because Java may synchronously report
-  // the UI as shown, or as ignored when the bottom sheet controller refuses it.
+  // The delegate is set before the call because Java synchronously reports the
+  // UI as shown.
   save_card_delegate_ = std::move(delegate);
   if (!java_autofill_save_card_bottom_sheet_bridge_->requestShowContent(
           env, ConvertUiInfoToJavaObject(env, ui_info), skip_loading)) {
-    // No prompt could be created. Drop the delegate without running its
-    // callback so that later prompts are not blocked.
+    // The prompt is not shown. Drop the delegate without running its callback
+    // (this must not count as a strike) so that later prompts are not blocked.
     ResetSaveCardDelegate();
   }
 }

@@ -5,9 +5,11 @@
 package org.chromium.chrome.browser.autofill.save_card;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -22,12 +24,14 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.R;
 import org.chromium.chrome.browser.autofill.anchored_dialog.AnchoredDialogCoordinator;
 import org.chromium.chrome.browser.autofill.anchored_dialog.AnchoredDialogCoordinatorProvider;
 import org.chromium.chrome.browser.autofill.save_card.AutofillSaveCardBottomSheetBridge.NativeAutofillSaveCardBottomSheetBridge;
@@ -93,18 +97,49 @@ public final class AutofillSaveCardBottomSheetBridgeTest {
 
     private static boolean requestShowContent(AutofillSaveCardBottomSheetBridge bridge) {
         return bridge.requestShowContent(
-                new AutofillSaveCardUiInfo.Builder()
-                        .withLogoIconDescription("")
-                        .withCardDetail(new CardDetail(/* iconId= */ 0, "label", "subLabel"))
-                        .withCardDescription("Card description")
-                        .withLegalMessageLines(Collections.emptyList())
-                        .withTitleText("Title")
-                        .withConfirmText("Confirm")
-                        .withCancelText("Cancel")
-                        .withDescriptionText("Description")
-                        .withLoadingDescription("Loading description")
-                        .build(),
-                /* skipLoadingForFixFlow= */ false);
+                buildUiInfo(/* isForUpload= */ false), /* skipLoadingForFixFlow= */ false);
+    }
+
+    private static AutofillSaveCardUiInfo buildUiInfo(boolean isForUpload) {
+        return new AutofillSaveCardUiInfo.Builder()
+                .withIsForUpload(isForUpload)
+                .withLogoIconDescription("")
+                .withCardDetail(new CardDetail(/* iconId= */ 0, "label", "subLabel"))
+                .withCardDescription("Card description")
+                .withLegalMessageLines(Collections.emptyList())
+                .withTitleText("Title")
+                .withConfirmText("Confirm")
+                .withCancelText("Cancel")
+                .withDescriptionText("Description")
+                .withLoadingDescription("Loading description")
+                .build();
+    }
+
+    /** Returns the content of the prompt that was requested last. */
+    private AutofillSaveCardBottomSheetContent lastRequestedContent() {
+        ArgumentCaptor<AutofillSaveCardBottomSheetContent> contentCaptor =
+                ArgumentCaptor.forClass(AutofillSaveCardBottomSheetContent.class);
+        verify(mBottomSheetController, atLeastOnce())
+                .requestShowContentWithResult(contentCaptor.capture(), /* animate= */ eq(true));
+        return contentCaptor.getValue();
+    }
+
+    /**
+     * Shows an upload save prompt and accepts it, which puts the sheet into the loading state until
+     * native hides it once the upload completes.
+     *
+     * @return The content of that prompt.
+     */
+    private AutofillSaveCardBottomSheetContent showUploadPromptAndAccept() {
+        assertTrue(
+                mBridge.requestShowContent(
+                        buildUiInfo(/* isForUpload= */ true), /* skipLoadingForFixFlow= */ false));
+        AutofillSaveCardBottomSheetContent content = lastRequestedContent();
+        content.getContentView()
+                .findViewById(R.id.autofill_save_card_confirm_button)
+                .performClick();
+        verify(mBridgeNatives).onUiAccepted(eq(mNativeAutofillSaveCardBottomSheetBridge));
+        return content;
     }
 
     @Test
@@ -135,6 +170,65 @@ public final class AutofillSaveCardBottomSheetBridgeTest {
 
         verifyNoInteractions(mBridgeNatives);
         verifyNoInteractions(mBottomSheetController);
+    }
+
+    @Test
+    public void testRequestShowContent_whenNotShown_returnsFalse() {
+        // E.g. while the omnibox is focused.
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(AutofillSaveCardBottomSheetContent.class), eq(true)))
+                .thenReturn(ShowContentResult.QUEUED);
+
+        // Native drops its delegate on false; no UI callback must follow, as that would count as a
+        // user decision for a prompt that was never shown.
+        assertFalse(requestShowContent());
+
+        verifyNoInteractions(mBridgeNatives);
+    }
+
+    @Test
+    public void testRequestShowContent_whenNotShown_hideStillReachesPreviousSheet() {
+        // Native has already dropped the accepted prompt's delegate, so it lets a new request
+        // through while the sheet of the accepted prompt still shows the upload progress.
+        AutofillSaveCardBottomSheetContent loadingContent = showUploadPromptAndAccept();
+        clearInvocations(mBridgeNatives);
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(AutofillSaveCardBottomSheetContent.class), eq(true)))
+                .thenReturn(ShowContentResult.QUEUED);
+
+        assertFalse(requestShowContent());
+        verifyNoInteractions(mBridgeNatives);
+
+        // Native hides the sheet once the upload completes.
+        mBridge.hide();
+        verify(mBottomSheetController)
+                .hideContent(
+                        loadingContent,
+                        /* animate= */ true,
+                        StateChangeReason.INTERACTION_COMPLETE);
+    }
+
+    @Test
+    public void testRequestShowContent_afterPreviousPromptDeclined_showsNewPrompt() {
+        assertTrue(requestShowContent());
+        AutofillSaveCardBottomSheetContent declinedContent = lastRequestedContent();
+        declinedContent
+                .getContentView()
+                .findViewById(R.id.autofill_save_card_cancel_button)
+                .performClick();
+        verify(mBridgeNatives).onUiCanceled(eq(mNativeAutofillSaveCardBottomSheetBridge));
+        clearInvocations(mBridgeNatives, mBottomSheetController);
+
+        assertTrue(requestShowContent());
+        AutofillSaveCardBottomSheetContent newContent = lastRequestedContent();
+        assertNotSame(declinedContent, newContent);
+        verify(mBridgeNatives).onUiShown(eq(mNativeAutofillSaveCardBottomSheetBridge));
+
+        // hide() now acts on the new prompt.
+        mBridge.hide();
+        verify(mBottomSheetController)
+                .hideContent(
+                        newContent, /* animate= */ true, StateChangeReason.INTERACTION_COMPLETE);
     }
 
     @Test

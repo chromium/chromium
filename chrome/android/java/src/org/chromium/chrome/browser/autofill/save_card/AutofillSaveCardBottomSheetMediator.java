@@ -98,8 +98,13 @@ import java.lang.annotation.RetentionPolicy;
         mIsLoadingDisabled = isLoadingDisabled;
     }
 
-    /** Requests to show the bottom sheet content. */
-    void requestShowContent() {
+    /**
+     * Requests to show the bottom sheet content.
+     *
+     * @return Whether the content is shown. If false, the delegate gets no UI callback: the user
+     *     never saw the prompt, so this is not reported as the prompt being ignored.
+     */
+    boolean requestShowContent() {
         // Observe before requesting, so that the lifecycle sees onSheetContentChanged() for
         // `mContent` even when the controller shows it synchronously.
         mLifecycle.begin(this);
@@ -107,15 +112,15 @@ import java.lang.annotation.RetentionPolicy;
         int result = mUiController.requestShowContentWithResult(mContent, /* animate= */ true);
         if (result == ShowContentResult.SHOWN) {
             mDelegate.onUiShown();
-            return;
+            return true;
         }
         mLifecycle.end();
         if (result == ShowContentResult.QUEUED) {
-            // Retract the queued sheet before reporting ignored so it is not left in the queue
-            // without a lifecycle observer.
+            // Retract the queued sheet so it is not left in the queue without a lifecycle
+            // observer.
             mUiController.hideContent(mContent, /* animate= */ false, StateChangeReason.NONE);
         }
-        mDelegate.onUiIgnored();
+        return false;
     }
 
     public void onAccepted() {

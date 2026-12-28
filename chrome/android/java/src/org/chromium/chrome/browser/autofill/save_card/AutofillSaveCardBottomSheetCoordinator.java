@@ -167,9 +167,11 @@ public class AutofillSaveCardBottomSheetCoordinator {
      * Request to show the bottom sheet.
      *
      * <p>Calls {@link AutofillSaveCardBottomSheetBridge#onUiShown} if the bottom sheet was shown.
+     *
+     * @return Whether the bottom sheet was shown. If false, the delegate gets no UI callback.
      */
-    public void requestShowContent() {
-        mMediator.requestShowContent();
+    public boolean requestShowContent() {
+        return mMediator.requestShowContent();
     }
 
     /** Hides this component hiding the bottom sheet if needed. */

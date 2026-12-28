@@ -37,8 +37,8 @@ class AutofillSaveCardBottomSheetBridge {
   virtual ~AutofillSaveCardBottomSheetBridge();
 
   // Requests to show the save card bottom sheet. If a previous prompt is still
-  // pending, the new request is dropped and `delegate` is destroyed without
-  // running its callback.
+  // pending or the sheet is not shown, the request is dropped and `delegate`
+  // is destroyed without running its callback.
   // Overridden in tests.
   virtual void RequestShowContent(
       const AutofillSaveCardUiInfo& ui_info,

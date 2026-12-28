@@ -70,7 +70,7 @@ public class AutofillSaveCardBottomSheetBridge
      *
      * @param uiInfo An object providing text and images to the bottom sheet view.
      * @param skipLoadingForFixFlow When true, loading is skipped due to the fix flow.
-     * @return Whether a prompt was created. If false, no UI callback (onUiShown, onUiAccepted,
+     * @return Whether the prompt is shown. If false, no UI callback (onUiShown, onUiAccepted,
      *     onUiCanceled or onUiIgnored) will ever be sent to native for this request.
      */
     @CalledByNative
@@ -85,7 +85,7 @@ public class AutofillSaveCardBottomSheetBridge
             return false;
         }
 
-        mCoordinator =
+        AutofillSaveCardBottomSheetCoordinator coordinator =
                 new AutofillSaveCardBottomSheetCoordinator(
                         mContext,
                         uiInfo,
@@ -95,7 +95,12 @@ public class AutofillSaveCardBottomSheetBridge
                         mLayoutStateProvider,
                         mTabModel,
                         /* delegate= */ this);
-        mCoordinator.requestShowContent();
+        if (!coordinator.requestShowContent()) {
+            // E.g. the omnibox is focused, or the sheet of an earlier prompt is still showing the
+            // upload progress. Keep `mCoordinator`, so that hide() still reaches that sheet.
+            return false;
+        }
+        mCoordinator = coordinator;
         return true;
     }
 
