@@ -218,15 +218,6 @@ IN_PROC_BROWSER_TEST_F(SaveCardBubbleControllerImplTest,
   ShowAndVerifyUi();
 }
 
-// Invokes a sign-in promo bubble.
-// TODO(crbug.com/40581833): This browsertest isn't emulating the environment
-//   quite correctly; disabling test for now until cause is found.
-/*
-IN_PROC_BROWSER_TEST_F(SaveCardBubbleControllerImplTest, InvokeUi_Promo) {
-  ShowAndVerifyUi();
-}
-*/
-
 // Invokes a bubble displaying the card just saved and an option to
 // manage cards.
 IN_PROC_BROWSER_TEST_F(SaveCardBubbleControllerImplTest, InvokeUi_Manage) {
