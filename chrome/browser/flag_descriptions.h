@@ -6975,21 +6975,6 @@ inline constexpr char kReauthSkipIdentifierPageFollowupDescription[] =
     "including supervised user re-authentication in the pending state and "
     "refined fallback metrics.";
 
-inline constexpr char kRealboxVirtualFocusNavigationName[] =
-    "Enable Realbox Virtual Focus Navigation";
-inline constexpr char kRealboxVirtualFocusNavigationDescription[] =
-    "Enables a new virtual focus model for keyboard navigation within the "
-    "New Tab Page Realbox. This allows tabbing through all interactive "
-    "elements within suggestions (actions, buttons) without losing focus "
-    "from the searchbox, unifying behavior with the Omnibox and improving "
-    "accessibility.";
-
-inline constexpr char kLensOverlayVirtualFocusNavigationName[] =
-    "Enable Lens Overlay Virtual Focus Navigation";
-inline constexpr char kLensOverlayVirtualFocusNavigationDescription[] =
-    "Enables virtual focus keyboard navigation within the Lens Overlay "
-    "searchbox.";
-
 inline constexpr char kLiveCaptionScrollableName[] = "Scrollable Live Caption";
 inline constexpr char kLiveCaptionScrollableDescription[] =
     "Allows scrolling through recent Live Caption history in the caption "
@@ -7009,17 +6994,6 @@ inline constexpr char kOmniboxEverywhereScreenshotNewWindowDescription[] =
     "When enabled, submitting a query with a screenshot attached in Omnibox "
     "Everywhere fulfills the query in a new browser window aligned "
     "with the Omnibox Everywhere widget.";
-
-inline constexpr char kOmniboxEverywhereVirtualFocusNavigationName[] =
-    "Enable Omnibox Everywhere Virtual Focus Navigation";
-inline constexpr char kOmniboxEverywhereVirtualFocusNavigationDescription[] =
-    "Enables virtual focus keyboard navigation within Omnibox Everywhere.";
-
-inline constexpr char kWebuiBrowserVirtualFocusNavigationName[] =
-    "Enable WebUI Browser Virtual Focus Navigation";
-inline constexpr char kWebuiBrowserVirtualFocusNavigationDescription[] =
-    "Enables virtual focus keyboard navigation within the WebUI Browser "
-    "searchbox.";
 
 inline constexpr char kMarkAllCredentialsAsLeakedName[] =
     "Mark all credential as leaked";

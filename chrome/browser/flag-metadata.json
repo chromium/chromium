@@ -4249,11 +4249,6 @@
     "expiry_milestone": 145
   },
   {
-    "name": "enable-lens-overlay-virtual-focus",
-    "owners": [ "adamyao@google.com", "chrome-desktop-search@google.com" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "enable-lens-view-finder-unified-experience",
     "owners": ["cmyang@google.com"],
     "expiry_milestone": 170
@@ -4361,11 +4356,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "enable-omnibox-everywhere-virtual-focus",
-    "owners": [ "adamyao@google.com", "chrome-desktop-search@google.com" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "enable-oop-print-drivers",
     "owners": [ "thestig@chromium.org" ],
     "expiry_milestone": 170
@@ -4448,11 +4438,6 @@
     // This flag is used by network administrators to debug
     // network issues related to QUIC. It must not be removed.
     "expiry_milestone": -1
-  },
-  {
-    "name": "enable-realbox-virtual-focus",
-    "owners": [ "adamyao@google.com", "chrome-desktop-search@google.com" ],
-    "expiry_milestone": 160
   },
   {
     "name": "enable-resampling-scroll-events-experimental-prediction",
@@ -4783,11 +4768,6 @@
     "name": "enable-webrtc-use-min-max-vea-dimensions",
     "owners": [ "mcasas@chromium.org", "chromeos-gfx-video@google.com" ],
     "expiry_milestone": 88
-  },
-  {
-    "name": "enable-webui-browser-virtual-focus",
-    "owners": [ "adamyao@google.com", "chrome-desktop-search@google.com" ],
-    "expiry_milestone": 160
   },
   {
     "name": "enable-webusb-device-detection",

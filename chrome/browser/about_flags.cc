@@ -7346,29 +7346,6 @@ const FeatureEntry kFeatureEntries[] = {
      kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(ntp_realbox::kNtpRealboxCyclingPlaceholders)},
 
-    {"enable-realbox-virtual-focus",
-     flag_descriptions::kRealboxVirtualFocusNavigationName,
-     flag_descriptions::kRealboxVirtualFocusNavigationDescription, kOsDesktop,
-     FEATURE_VALUE_TYPE(ntp_features::kRealboxVirtualFocusNavigation)},
-
-    {"enable-lens-overlay-virtual-focus",
-     flag_descriptions::kLensOverlayVirtualFocusNavigationName,
-     flag_descriptions::kLensOverlayVirtualFocusNavigationDescription,
-     kOsDesktop,
-     FEATURE_VALUE_TYPE(features::kLensOverlayVirtualFocusNavigation)},
-
-    {"enable-omnibox-everywhere-virtual-focus",
-     flag_descriptions::kOmniboxEverywhereVirtualFocusNavigationName,
-     flag_descriptions::kOmniboxEverywhereVirtualFocusNavigationDescription,
-     kOsDesktop,
-     FEATURE_VALUE_TYPE(features::kOmniboxEverywhereVirtualFocusNavigation)},
-
-    {"enable-webui-browser-virtual-focus",
-     flag_descriptions::kWebuiBrowserVirtualFocusNavigationName,
-     flag_descriptions::kWebuiBrowserVirtualFocusNavigationDescription,
-     kOsDesktop,
-     FEATURE_VALUE_TYPE(features::kWebuiBrowserVirtualFocusNavigation)},
-
     {"ntp-next-features", flag_descriptions::kNtpNextFeaturesName,
      flag_descriptions::kNtpNextFeaturesDescription, kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(ntp_features::kNtpNextFeatures)},

@@ -316,7 +316,6 @@ source_set("unit_tests") {
       "//chrome/browser/page_load_metrics",
       "//chrome/browser/renderer_host",
       "//chrome/browser/search_engines",
-      "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/omnibox",
       "//chrome/browser/ui/omnibox:test_support",
       "//chrome/browser/ui/webui/cr_components/searchbox",

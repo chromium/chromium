@@ -91,7 +91,6 @@ source_set("searchbox_impl") {
     "//chrome/browser/search_engines",
     "//chrome/browser/speech",
     "//chrome/browser/tab_list",
-    "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/contextual_search",
     "//chrome/browser/ui/omnibox",
