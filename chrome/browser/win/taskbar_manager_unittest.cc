@@ -26,14 +26,21 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions_win.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/task/single_thread_task_runner_thread_mode.h"
+#include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_os_info_override_win.h"
 #include "base/test/scoped_path_override.h"
+#include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/test/test_reg_util_win.h"
+#include "base/threading/platform_thread.h"
+#include "base/win/com_init_util.h"
 #include "base/win/registry.h"
 #include "base/win/scoped_co_mem.h"
 #include "base/win/scoped_com_initializer.h"
@@ -87,6 +94,11 @@ std::wstring GetProcessAppUserModelId() {
 
 class TaskbarManagerTest : public testing::Test {
  public:
+  void TearDown() override {
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    EXPECT_FALSE(browser_util::internal::HasActivePinTaskRunnerForTesting());
+  }
+
   void OnCanPinToTaskbarResult(bool result) {
     result_ = result;
     got_result_.Quit();
@@ -275,7 +287,11 @@ TEST_F(TaskbarManagerTest, IsAnyProfilePinnedToTaskbar) {
 // and a flow must never observe another flow's AUMI.
 class TaskbarManagerAppUserModelIdTest : public testing::Test {
  public:
-  void TearDown() override { ::SetCurrentProcessExplicitAppUserModelID(L""); }
+  void TearDown() override {
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    EXPECT_FALSE(browser_util::internal::HasActivePinTaskRunnerForTesting());
+    ::SetCurrentProcessExplicitAppUserModelID(L"");
+  }
 
   // Requests a pin flow that behaves like a real one: it holds the process AUMI
   // across a hop to the UI thread and back before releasing it.
@@ -455,6 +471,147 @@ TEST_F(TaskbarManagerAppUserModelIdTest, FlowRunsInComSingleThreadedApartment) {
   EXPECT_TRUE(GetProcessAppUserModelId().empty());
 }
 
+// Pin flows must run on a dedicated COM STA thread rather than a shared one.
+// Otherwise, when `kUseUtilityThreadGroup` is disabled, a `SHARED`
+// `USER_VISIBLE` COM STA runner shares the same thread as `shell_integration`'s
+// `SHARED` `USER_BLOCKING` COM STA runner, allowing `SetAsDefault` (which opens
+// Windows Settings and steals foreground focus) to preempt
+// `IsPinningAllowed()` and make it return false.
+TEST_F(TaskbarManagerAppUserModelIdTest, FlowUsesDedicatedComStaThread) {
+  auto get_thread_id =
+      [](const scoped_refptr<base::SingleThreadTaskRunner>& runner) {
+        base::test::TestFuture<base::PlatformThreadId> future;
+        runner->PostTaskAndReplyWithResult(
+            FROM_HERE, base::BindOnce(&base::PlatformThread::CurrentId),
+            future.GetCallback());
+        return future.Get();
+      };
+
+  const scoped_refptr<base::SingleThreadTaskRunner>
+      shared_user_blocking_runner = base::ThreadPool::CreateCOMSTATaskRunner(
+          {base::MayBlock(), base::TaskPriority::USER_BLOCKING},
+          base::SingleThreadTaskRunnerThreadMode::SHARED);
+  const scoped_refptr<base::SingleThreadTaskRunner> shared_user_visible_runner =
+      base::ThreadPool::CreateCOMSTATaskRunner(
+          {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+          base::SingleThreadTaskRunnerThreadMode::SHARED);
+
+  const base::PlatformThreadId shared_user_blocking_thread_id =
+      get_thread_id(shared_user_blocking_runner);
+  const base::PlatformThreadId shared_user_visible_thread_id =
+      get_thread_id(shared_user_visible_runner);
+
+  base::test::TestFuture<base::PlatformThreadId, base::win::ComApartmentType>
+      pin_thread_future;
+
+  browser_util::internal::RunWithProcessAppUserModelId(
+      AppUserModelIdForFlow(0),
+      base::BindOnce(
+          [](base::OnceCallback<void(base::PlatformThreadId,
+                                     base::win::ComApartmentType)> done,
+             base::ScopedClosureRunner release) {
+            const base::PlatformThreadId thread_id =
+                base::PlatformThread::CurrentId();
+            const base::win::ComApartmentType apartment =
+                base::win::GetComApartmentTypeForThread();
+            // `release.RunAndReset()` posts `ReleaseProcessAppUserModelId()` to
+            // the pin sequence (`GetCurrentDefault()`). Queue `done` after it
+            // on the same sequence so the AUMI is cleared before `Get()`
+            // returns.
+            release.RunAndReset();
+            base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                FROM_HERE,
+                base::BindOnce(std::move(done), thread_id, apartment));
+          },
+          pin_thread_future.GetSequenceBoundCallback()));
+
+  const auto [pin_thread_id, apartment] = pin_thread_future.Get();
+  ASSERT_NE(base::kInvalidThreadId, pin_thread_id);
+  EXPECT_EQ(base::win::ComApartmentType::STA, apartment);
+  EXPECT_NE(shared_user_blocking_thread_id, pin_thread_id);
+  EXPECT_NE(shared_user_visible_thread_id, pin_thread_id);
+  EXPECT_TRUE(GetProcessAppUserModelId().empty());
+}
+
+// The dedicated COM STA runner is created on demand and released once all
+// in-flight pin flows finish so no idle OS thread is kept alive permanently.
+TEST_F(TaskbarManagerAppUserModelIdTest,
+       DedicatedRunnerReleasedWhenIdleAndRecreated) {
+  EXPECT_FALSE(browser_util::internal::HasActivePinTaskRunnerForTesting());
+
+  // Start a flow and retain its release runner on the test thread.
+  base::test::TestFuture<base::ScopedClosureRunner> release_future;
+  browser_util::internal::RunWithProcessAppUserModelId(
+      AppUserModelIdForFlow(0), release_future.GetSequenceBoundCallback());
+
+  base::ScopedClosureRunner release = release_future.Take();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  EXPECT_TRUE(browser_util::internal::HasActivePinTaskRunnerForTesting());
+  EXPECT_EQ(AppUserModelIdForFlow(0), GetProcessAppUserModelId());
+
+  // Releasing the AUMI drops the dedicated runner once the release task
+  // finishes on the thread pool.
+  release.RunAndReset();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  EXPECT_FALSE(browser_util::internal::HasActivePinTaskRunnerForTesting());
+  EXPECT_TRUE(GetProcessAppUserModelId().empty());
+
+  // A subsequent flow after idle cleanly spins up a fresh dedicated COM STA
+  // runner and releases it again upon completion.
+  base::test::TestFuture<base::win::ComApartmentType> second_flow_future;
+  browser_util::internal::RunWithProcessAppUserModelId(
+      AppUserModelIdForFlow(1),
+      base::BindOnce(
+          [](base::OnceCallback<void(base::win::ComApartmentType)> done,
+             base::ScopedClosureRunner next_release) {
+            EXPECT_TRUE(
+                browser_util::internal::HasActivePinTaskRunnerForTesting());
+            EXPECT_EQ(AppUserModelIdForFlow(1), GetProcessAppUserModelId());
+            const base::win::ComApartmentType apartment =
+                base::win::GetComApartmentTypeForThread();
+            // Queue `done` behind `next_release`'s asynchronous cleanup on the
+            // pin sequence so the AUMI is cleared before `Get()` returns.
+            next_release.RunAndReset();
+            base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                FROM_HERE, base::BindOnce(std::move(done), apartment));
+          },
+          second_flow_future.GetSequenceBoundCallback()));
+
+  EXPECT_EQ(base::win::ComApartmentType::STA, second_flow_future.Get());
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  EXPECT_FALSE(browser_util::internal::HasActivePinTaskRunnerForTesting());
+  EXPECT_TRUE(GetProcessAppUserModelId().empty());
+}
+
+// When `ThreadPool` rejects a task during shutdown,
+// `PooledSingleThreadTaskRunner::PostTask()` intentionally leaks the closure
+// rather than destroying it. `PinTaskRunnerManager` must still release its
+// lease so no stale task runner is retained.
+//
+// Uses a `MAIN_THREAD_ONLY` `TaskEnvironment` with a manually managed
+// `ThreadPoolInstance` so `Shutdown()` can be called directly without
+// `~TaskEnvironment()` shutting the pool down twice.
+TEST(TaskbarManagerShutdownTest, RejectedPostTaskDuringShutdownReleasesLease) {
+  base::test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::MainThreadType::UI,
+      base::test::TaskEnvironment::ThreadingMode::MAIN_THREAD_ONLY);
+  base::ThreadPoolInstance::CreateAndStartWithDefaultParams(
+      "TaskbarManagerShutdownTest");
+
+  EXPECT_FALSE(browser_util::internal::HasActivePinTaskRunnerForTesting());
+
+  base::ThreadPoolInstance::Get()->Shutdown();
+
+  // `PostTask()` rejects the task during shutdown before `StartPinFlow()` sets
+  // `g_app_user_model_id_owned`.
+  browser_util::internal::RunWithProcessAppUserModelId(AppUserModelIdForFlow(0),
+                                                       base::DoNothing());
+  EXPECT_FALSE(browser_util::internal::HasActivePinTaskRunnerForTesting());
+
+  base::ThreadPoolInstance::Get()->JoinForTesting();
+  base::ThreadPoolInstance::Set(nullptr);
+}
+
 // The public entry points must tolerate overlapping requests: every request has
 // to complete. `ShouldOfferToPin()` is used rather than `PinAppToTaskbar()`
 // because it never reaches `RequestPinCurrentAppAsync()`, which would show a
@@ -510,7 +667,11 @@ class TaskbarManagerWin10PinnedList3TestBase : public testing::Test {
         start_menu.Append(InstallUtil::GetShortcutName() + installer::kLnkExt);
   }
 
-  void TearDown() override { SetCanPinToTaskbarDelegate(nullptr); }
+  void TearDown() override {
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    EXPECT_FALSE(browser_util::internal::HasActivePinTaskRunnerForTesting());
+    SetCanPinToTaskbarDelegate(nullptr);
+  }
 
  protected:
   static bool BlockPinning() { return false; }

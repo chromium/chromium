@@ -8,12 +8,14 @@
 #include <stddef.h>
 
 #include <array>
+#include <atomic>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/circular_deque.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
@@ -21,15 +23,19 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
+#include "base/synchronization/lock.h"
 #include "base/task/bind_post_task.h"
-#include "base/task/lazy_thread_pool_task_runner.h"
-#include "base/task/sequenced_task_runner.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/task/single_thread_task_runner_thread_mode.h"
 #include "base/task/task_traits.h"
+#include "base/task/thread_pool.h"
+#include "base/thread_annotations.h"
 #include "base/win/com_init_util.h"
 #include "base/win/core_winrt_util.h"
 #include "base/win/hstring_reference.h"
@@ -88,12 +94,14 @@ constexpr std::array kChannels = {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/windows/histograms.xml:PinAppToTaskbarChannel)
 
+// Manages an on-demand dedicated COM STA task runner for taskbar pin flows.
+//
 // Every taskbar pin flow runs on this sequence, and in particular every update
 // of the process-wide App User Model ID (AUMI) happens here.
 // `::SetCurrentProcessExplicitAppUserModelID()` frees and replaces a string
 // owned by the shell without any internal synchronization, so overlapping
-// calls from two threads corrupt the process heap. Confining every update to a
-// single sequence makes them mutually exclusive.
+// calls from two threads corrupt the process heap. Keeping all concurrent pin
+// work on a single active runner makes updates mutually exclusive.
 //
 // This sequence also runs the `ITaskbarManager` eligibility getters, which
 // issue synchronous, blocking cross-process RPCs to the shell (explorer.exe)
@@ -104,10 +112,176 @@ constexpr std::array kChannels = {
 // (`IShellLink`) and taskbar pinning (`CLSID_TaskbandPin` / `IPinnedList3`)
 // require a single-threaded apartment (`ThreadingModel=Apartment`), so this is
 // a COM STA thread rather than a plain thread pool sequence.
-base::LazyThreadPoolCOMSTATaskRunner g_pin_task_runner =
-    LAZY_COM_STA_TASK_RUNNER_INITIALIZER(
-        base::TaskTraits(base::MayBlock(), base::TaskPriority::USER_VISIBLE),
-        base::SingleThreadTaskRunnerThreadMode::SHARED);
+//
+// This must use `DEDICATED` rather than `SHARED`: a `SHARED` `USER_VISIBLE`
+// COM STA runner shares the same worker thread as `shell_integration`'s
+// `SHARED` `USER_BLOCKING` COM STA runner whenever `kUseUtilityThreadGroup` is
+// disabled. In flows that both set Chrome as default and pin to the taskbar
+// (such as FRE and Settings), the `USER_BLOCKING` default-browser task then
+// preempts `IsPinningAllowed()`, opening Windows Settings and stealing
+// foreground focus so `get_IsPinningAllowed()` returns false.
+//
+// Rather than keeping a permanent idle OS thread alive via a lazy global task
+// runner, the dedicated task runner is created on demand and released once all
+// in-flight pin tasks and AUMI-owning flows complete, letting the thread pool
+// tear down the dedicated thread while idle.
+//
+// All public methods are thread-safe and may be called from any thread, with
+// the invariant that `task_runner_ != nullptr` iff `active_leases_ > 0`. Both
+// creating and dropping `task_runner_` happen outside `lock_` so `lock_` is
+// never held across ThreadPool locks or `::CreateThread()`.
+//
+// All tasks that run pin-sequence code must be posted through
+// `PinTaskRunnerManager` rather than `SequencedTaskRunner::GetCurrentDefault()`
+// so every pending/running task holds a `Lease` and observes
+// `RunsTasksInCurrentSequence() == true`. In tests, every pin flow and
+// `ScopedClosureRunner` must finish before `~TaskEnvironment()` tears down the
+// `ThreadPoolInstance` so `task_runner_` is released before the next test
+// starts.
+class PinTaskRunnerManager {
+ public:
+  // Move-only handle that keeps the active dedicated COM STA task runner alive
+  // for the duration of a posted task or an in-flight pin flow that owns the
+  // process AUMI. May be moved across threads and destroyed on any thread.
+  class Lease {
+   public:
+    Lease() = default;
+    Lease(Lease&& other) noexcept = default;
+    Lease& operator=(Lease&& other) noexcept {
+      if (this != &other) {
+        if (state_) {
+          state_->ReleaseLease();
+        }
+        state_ = std::move(other.state_);
+      }
+      return *this;
+    }
+    Lease(const Lease&) = delete;
+    Lease& operator=(const Lease&) = delete;
+    ~Lease() {
+      if (state_) {
+        state_->ReleaseLease();
+      }
+    }
+
+   private:
+    friend class PinTaskRunnerManager;
+
+    class State : public base::RefCountedThreadSafe<State> {
+     public:
+      explicit State(scoped_refptr<base::SingleThreadTaskRunner> task_runner)
+          : task_runner_(std::move(task_runner)) {}
+
+      base::SingleThreadTaskRunner* task_runner() const {
+        return task_runner_.get();
+      }
+
+      void ReleaseLease() {
+        if (!released_.exchange(true, std::memory_order_acq_rel)) {
+          PinTaskRunnerManager::Get().ReleaseLease(std::move(task_runner_));
+        }
+      }
+
+     private:
+      friend class base::RefCountedThreadSafe<State>;
+      ~State() { DCHECK(released_.load(std::memory_order_acquire)); }
+
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
+      std::atomic<bool> released_{false};
+    };
+
+    explicit Lease(scoped_refptr<State> state) : state_(std::move(state)) {}
+
+    scoped_refptr<State> state_;
+  };
+
+  static PinTaskRunnerManager& Get() {
+    static base::NoDestructor<PinTaskRunnerManager> instance;
+    return *instance;
+  }
+
+  Lease AcquireLease() {
+    {
+      base::AutoLock auto_lock(lock_);
+      if (task_runner_) {
+        ++active_leases_;
+        return Lease(base::MakeRefCounted<Lease::State>(task_runner_));
+      }
+    }
+
+    scoped_refptr<base::SingleThreadTaskRunner> new_runner =
+        base::ThreadPool::CreateCOMSTATaskRunner(
+            {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+            base::SingleThreadTaskRunnerThreadMode::DEDICATED);
+    scoped_refptr<base::SingleThreadTaskRunner> active_runner;
+    {
+      base::AutoLock auto_lock(lock_);
+      if (!task_runner_) {
+        task_runner_ = std::move(new_runner);
+      }
+      active_runner = task_runner_;
+      ++active_leases_;
+    }
+    // If another thread installed `task_runner_` first, `new_runner` is
+    // dropped here outside `lock_`.
+    return Lease(base::MakeRefCounted<Lease::State>(std::move(active_runner)));
+  }
+
+  void PostTask(const base::Location& from_here, base::OnceClosure task) {
+    PostTaskWithLease(from_here, AcquireLease(), std::move(task));
+  }
+
+  void PostTaskWithLease(const base::Location& from_here,
+                         Lease lease,
+                         base::OnceClosure task) {
+    scoped_refptr<Lease::State> state = lease.state_;
+    scoped_refptr<base::SingleThreadTaskRunner> runner = state->task_runner();
+    if (!runner->PostTask(
+            from_here,
+            base::BindOnce([](base::OnceClosure task,
+                              Lease /*lease*/) { std::move(task).Run(); },
+                           std::move(task), std::move(lease)))) {
+      // `PooledSingleThreadTaskRunner::PostTask()` destroys the closure when
+      // the manager is gone, but intentionally leaks it when `WillPostTask()`
+      // rejects it during shutdown. `ReleaseLease()` is idempotent so the
+      // lease is released exactly once in either case.
+      state->ReleaseLease();
+    }
+  }
+
+  bool RunsTasksInCurrentSequence() const {
+    scoped_refptr<base::SingleThreadTaskRunner> runner;
+    {
+      base::AutoLock auto_lock(lock_);
+      runner = task_runner_;
+    }
+    return runner && runner->RunsTasksInCurrentSequence();
+  }
+
+  bool HasActiveRunnerForTesting() const {
+    base::AutoLock auto_lock(lock_);
+    return task_runner_ != nullptr;
+  }
+
+ private:
+  friend class base::NoDestructor<PinTaskRunnerManager>;
+  PinTaskRunnerManager() = default;
+
+  void ReleaseLease(scoped_refptr<base::SingleThreadTaskRunner> caller_ref) {
+    scoped_refptr<base::SingleThreadTaskRunner> manager_ref;
+    {
+      base::AutoLock auto_lock(lock_);
+      CHECK_GT(active_leases_, 0u);
+      if (--active_leases_ == 0) {
+        manager_ref = std::move(task_runner_);
+      }
+    }
+  }
+
+  mutable base::Lock lock_;
+  scoped_refptr<base::SingleThreadTaskRunner> task_runner_ GUARDED_BY(lock_);
+  size_t active_leases_ GUARDED_BY(lock_) = 0;
+};
 
 // A pin flow waiting for the process App User Model ID to become available.
 struct QueuedPinFlow {
@@ -127,9 +301,9 @@ base::circular_deque<QueuedPinFlow>& GetQueuedPinFlows() {
 }
 
 // The one and only place that updates the process-wide App User Model ID. See
-// `g_pin_task_runner` for why this is restricted to the pin sequence.
+// `PinTaskRunnerManager` for why this is restricted to the pin sequence.
 void SetProcessAppUserModelId(const std::wstring& app_user_model_id) {
-  CHECK(g_pin_task_runner.Get()->RunsTasksInCurrentSequence());
+  CHECK(PinTaskRunnerManager::Get().RunsTasksInCurrentSequence());
   ::SetCurrentProcessExplicitAppUserModelID(app_user_model_id.c_str());
 }
 
@@ -139,7 +313,7 @@ void ReleaseProcessAppUserModelId();
 // it.
 void StartPinFlow(const std::wstring& app_user_model_id,
                   internal::PinFlowCallback flow) {
-  CHECK(g_pin_task_runner.Get()->RunsTasksInCurrentSequence());
+  CHECK(PinTaskRunnerManager::Get().RunsTasksInCurrentSequence());
   CHECK(!g_app_user_model_id_owned);
   g_app_user_model_id_owned = true;
 
@@ -150,17 +324,26 @@ void StartPinFlow(const std::wstring& app_user_model_id,
   // eligibility query and stay set for the rest of the flow.
   SetProcessAppUserModelId(app_user_model_id);
 
-  // `base::BindPostTask()` makes the release hop back to the pin sequence, so
-  // that the App User Model ID is still only ever updated there no matter which
-  // thread ends up destroying the runner.
-  std::move(flow).Run(base::ScopedClosureRunner(base::BindPostTask(
-      g_pin_task_runner.Get(), base::BindOnce(&ReleaseProcessAppUserModelId))));
+  // Hold a lease for the duration of AUMI ownership so the dedicated COM STA
+  // thread stays alive until `ReleaseProcessAppUserModelId()` clears the AUMI.
+  // Transferring the lease into `PostTaskWithLease()` makes the release hop
+  // back to the pin sequence no matter which thread ends up destroying the
+  // runner.
+  PinTaskRunnerManager::Lease lease =
+      PinTaskRunnerManager::Get().AcquireLease();
+  std::move(flow).Run(base::ScopedClosureRunner(base::BindOnce(
+      [](PinTaskRunnerManager::Lease lease) {
+        PinTaskRunnerManager::Get().PostTaskWithLease(
+            FROM_HERE, std::move(lease),
+            base::BindOnce(&ReleaseProcessAppUserModelId));
+      },
+      std::move(lease))));
 }
 
 // Clears the process App User Model ID and hands it to the next queued flow, if
 // any.
 void ReleaseProcessAppUserModelId() {
-  CHECK(g_pin_task_runner.Get()->RunsTasksInCurrentSequence());
+  CHECK(PinTaskRunnerManager::Get().RunsTasksInCurrentSequence());
   CHECK(g_app_user_model_id_owned);
 
   SetProcessAppUserModelId(std::wstring());
@@ -185,7 +368,7 @@ std::optional<bool> IsPinningAllowed(
   // to call from the pin sequence, which is also where the object was created.
   // Only `RequestPinCurrentAppAsync()`, which displays a confirmation dialog,
   // requires the UI thread.
-  CHECK(g_pin_task_runner.Get()->RunsTasksInCurrentSequence());
+  CHECK(PinTaskRunnerManager::Get().RunsTasksInCurrentSequence());
   boolean supported;
   HRESULT hr = taskbar_manager->get_IsSupported(&supported);
   if (FAILED(hr)) {
@@ -310,7 +493,7 @@ void PinWithLimitedAccessFeature(
     bool check_if_profiles_pinned,
     ResultMetricCallback callback,
     base::ScopedClosureRunner release_app_user_model_id) {
-  CHECK(g_pin_task_runner.Get()->RunsTasksInCurrentSequence());
+  CHECK(PinTaskRunnerManager::Get().RunsTasksInCurrentSequence());
   base::win::AssertComInitialized();
 
   // Bind the release into `callback` so that the process App User Model ID
@@ -320,8 +503,8 @@ void PinWithLimitedAccessFeature(
       [](base::ScopedClosureRunner release, ResultMetricCallback callback,
          PinResultMetric result) {
         // Release the process App User Model ID before running `callback` so
-        // any fallback retry posted to `g_pin_task_runner` runs after this flow
-        // releases ownership of the ID.
+        // any fallback retry posted to `PinTaskRunnerManager` runs after this
+        // flow releases ownership of the ID.
         release.RunAndReset();
         std::move(callback).Run(result);
       },
@@ -439,7 +622,7 @@ base::FilePath FindShortcutForCurrentExe() {
 void PinWithPinnedList3(bool check_only,
                         bool check_if_profiles_pinned,
                         ResultMetricCallback callback) {
-  CHECK(g_pin_task_runner.Get()->RunsTasksInCurrentSequence());
+  CHECK(PinTaskRunnerManager::Get().RunsTasksInCurrentSequence());
   if (IsTaskbarPinningDisabledByPolicy()) {
     std::move(callback).Run(PinResultMetric::kPinningNotAllowed);
     return;
@@ -500,7 +683,7 @@ void RetryWithPinnedList3OnError(const std::wstring& app_user_model_id,
                                  bool check_if_profiles_pinned,
                                  PinResultMetric original_result,
                                  ResultMetricCallback callback) {
-  CHECK(g_pin_task_runner.Get()->RunsTasksInCurrentSequence());
+  CHECK(PinTaskRunnerManager::Get().RunsTasksInCurrentSequence());
   if (IsEligibleForPinnedList3Fallback(app_user_model_id) &&
       base::FeatureList::IsEnabled(kWin10TaskbarPinFallbackOnError)) {
     ResultMetricCallback record_and_forward = base::BindOnce(
@@ -527,8 +710,8 @@ void PinAppToTaskbarInternal(const std::wstring& app_user_model_id,
                              PinResultCallback callback) {
   // Do the initial work, which does a lot of COM stuff and issues blocking
   // shell RPCs, on the pin sequence.
-  if (!g_pin_task_runner.Get()->RunsTasksInCurrentSequence()) {
-    g_pin_task_runner.Get()->PostTask(
+  if (!PinTaskRunnerManager::Get().RunsTasksInCurrentSequence()) {
+    PinTaskRunnerManager::Get().PostTask(
         FROM_HERE, base::BindOnce(&PinAppToTaskbarInternal, app_user_model_id,
                                   channel, check_only, check_if_profiles_pinned,
                                   std::move(callback)));
@@ -621,8 +804,8 @@ namespace internal {
 
 void RunWithProcessAppUserModelId(const std::wstring& app_user_model_id,
                                   PinFlowCallback flow) {
-  if (!g_pin_task_runner.Get()->RunsTasksInCurrentSequence()) {
-    g_pin_task_runner.Get()->PostTask(
+  if (!PinTaskRunnerManager::Get().RunsTasksInCurrentSequence()) {
+    PinTaskRunnerManager::Get().PostTask(
         FROM_HERE, base::BindOnce(&RunWithProcessAppUserModelId,
                                   app_user_model_id, std::move(flow)));
     return;
@@ -656,14 +839,18 @@ void OnLimitedAccessFeatureResult(const std::wstring& app_user_model_id,
     return;
   }
 
-  // Always post to `g_pin_task_runner` (even when already running on it) so
+  // Always post to `PinTaskRunnerManager` (even when already running on it) so
   // this executes after `ReleaseProcessAppUserModelId()` posted by
   // `PinWithLimitedAccessFeature()`, and so eligibility checks and
   // `PinWithPinnedList3()` always run on the COM STA pin sequence.
-  g_pin_task_runner.Get()->PostTask(
+  PinTaskRunnerManager::Get().PostTask(
       FROM_HERE, base::BindOnce(&RetryWithPinnedList3OnError, app_user_model_id,
                                 check_only, check_if_profiles_pinned, result,
                                 std::move(callback)));
+}
+
+bool HasActivePinTaskRunnerForTesting() {
+  return PinTaskRunnerManager::Get().HasActiveRunnerForTesting();  // IN-TEST
 }
 
 }  // namespace internal

@@ -161,6 +161,12 @@ void OnLimitedAccessFeatureResult(
     base::OnceCallback<void(PinResultMetric)> callback,
     PinResultMetric result);
 
+// Returns true if the on-demand dedicated COM STA pin task runner is currently
+// active.
+//
+// Exposed for testing; production code should use the functions above.
+bool HasActivePinTaskRunnerForTesting();
+
 }  // namespace internal
 
 }  // namespace browser_util
