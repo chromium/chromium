@@ -10453,14 +10453,6 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="ContextualTasks.AimFullTab.Shown">
-  <owner>niharm@google.com</owner>
-  <owner>chrome-contextual-tasks-eng@google.com</owner>
-  <description>
-    Recorded when a navigation leads to a full tab AIM page.
-  </description>
-</action>
-
 <action name="ContextualTasks.AiResponse.UserAction.LinkClicked{SurfaceType}">
   <owner>sophiechang@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
