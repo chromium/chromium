@@ -132,7 +132,7 @@ IN_PROC_BROWSER_TEST_F(PdfViewerPrivateApiTest, GetTextInfo_MojoSerialization) {
   EXPECT_TRUE(typeface_run->is_horizontal);
   EXPECT_FALSE(typeface_run->is_synthetic_bold);
   EXPECT_FALSE(typeface_run->is_synthetic_italic);
-  EXPECT_NE(typeface_run->typeface_id, 0);
+  EXPECT_NE(typeface_run->typeface_id, 0u);
   EXPECT_THAT(typeface_run->glyphs, Not(IsEmpty()));
   EXPECT_THAT(
       typeface_run->glyphs,

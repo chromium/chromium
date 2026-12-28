@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstddef>
 #include <cstdint>
 
 #include "base/command_line.h"
@@ -218,9 +219,9 @@ class SurfaceEmbedBrowserTest : public content::ContentBrowserTest {
     ASSERT_TRUE(content::NavigateToURL(web_contents(), test_url));
   }
 
-  int CountEmbedElementsInPage() {
-    return content::EvalJs(web_contents(), "document.embeds.length")
-        .ExtractInt();
+  size_t CountEmbedElementsInPage() {
+    return static_cast<size_t>(
+        content::EvalJs(web_contents(), "document.embeds.length").ExtractInt());
   }
 
   void WaitForHostCount(size_t expected_count) {
@@ -847,7 +848,7 @@ IN_PROC_BROWSER_TEST_F(SurfaceEmbedBrowserTest,
 IN_PROC_BROWSER_TEST_F(SurfaceEmbedBrowserTest, EmbedTagInvalidContentId) {
   NavigateToAttachHarness();
   ASSERT_TRUE(content::ExecJs(web_contents(), "createEmbed('bad')"));
-  EXPECT_EQ(1, CountEmbedElementsInPage());
+  EXPECT_EQ(1u, CountEmbedElementsInPage());
   // Access an unknown property on the embed to force plugin creation
   // (since otherwise it's on a timer).
   EXPECT_EQ(

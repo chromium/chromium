@@ -4,6 +4,8 @@
 
 #include "components/safe_browsing/content/browser/client_side_detection/client_side_detection_host.h"
 
+#include <iterator>
+
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/run_loop.h"
@@ -465,7 +467,7 @@ IN_PROC_BROWSER_TEST_F(ClientSideDetectionHostPrerenderBrowserTest,
 
   ASSERT_FALSE(fake_csd_service.saved_callback_is_null());
 
-  EXPECT_EQ(fake_csd_service.saved_request().http_response_code(), 200);
+  EXPECT_EQ(fake_csd_service.saved_request().http_response_code(), 200u);
 
   // Expect an interstitial to be shown.
   EXPECT_CALL(*mock_ui_manager, DisplayBlockingPage(_));
@@ -670,7 +672,8 @@ class ClientSideDetectionHostPrerenderBrowserTest_Screenshot
                        int expected_height) {
     EXPECT_EQ(screenshot.width(), expected_width);
     EXPECT_EQ(screenshot.height(), expected_height);
-    EXPECT_EQ(screenshot.data().size(), expected_width * expected_height * 3);
+    EXPECT_EQ(std::ssize(screenshot.data()),
+              expected_width * expected_height * 3);
   }
 };
 
@@ -692,7 +695,7 @@ IN_PROC_BROWSER_TEST_F(ClientSideDetectionHostPrerenderBrowserTest_Screenshot,
                   kScreenshotWidth, kScreenshotHeight);
   EXPECT_EQ(saved_request.client_side_detection_type(),
             ClientSideDetectionType::USER_REPORT);
-  EXPECT_EQ(saved_request.http_response_code(), 200);
+  EXPECT_EQ(saved_request.http_response_code(), 200u);
 }
 
 IN_PROC_BROWSER_TEST_F(ClientSideDetectionHostPrerenderBrowserTest_Screenshot,
@@ -711,7 +714,7 @@ IN_PROC_BROWSER_TEST_F(ClientSideDetectionHostPrerenderBrowserTest_Screenshot,
                   kScreenshotWidth, kScreenshotHeight);
   EXPECT_EQ(saved_request.client_side_detection_type(),
             ClientSideDetectionType::USER_REPORT);
-  EXPECT_EQ(saved_request.http_response_code(), 200);
+  EXPECT_EQ(saved_request.http_response_code(), 200u);
 }
 
 IN_PROC_BROWSER_TEST_F(ClientSideDetectionHostPrerenderBrowserTest_Screenshot,
@@ -762,7 +765,7 @@ IN_PROC_BROWSER_TEST_F(ClientSideDetectionHostPrerenderBrowserTest_Screenshot,
   EXPECT_FALSE(saved_request.visual_features().has_high_res_screenshot());
   EXPECT_EQ(saved_request.client_side_detection_type(),
             ClientSideDetectionType::USER_REPORT);
-  EXPECT_EQ(saved_request.http_response_code(), 200);
+  EXPECT_EQ(saved_request.http_response_code(), 200u);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -1500,44 +1503,43 @@ IN_PROC_BROWSER_TEST_P(ClientSideDetectionHostClipboardTest,
   histogram_tester.ExpectTotalCount("SBClientPhishing.Viewport.PixelsPerInch",
                                     1);
 
-  EXPECT_EQ(fake_csd_service.saved_request().http_response_code(), 200);
+  EXPECT_EQ(fake_csd_service.saved_request().http_response_code(), 200u);
 
-    EXPECT_TRUE(
-        fake_csd_service.saved_request().has_clipboard_extracted_data());
-    const ClipboardExtractedData& clipboardExtractedData =
-        fake_csd_service.saved_request().clipboard_extracted_data();
-    EXPECT_THAT(clipboardExtractedData.suspicious_tokens(),
-                ::testing::ElementsAre("curl", "bash"));
-    EXPECT_TRUE(clipboardExtractedData.is_first_token_suspicious());
-    EXPECT_TRUE(clipboardExtractedData.is_last_token_suspicious());
-    histogram_tester.ExpectTotalCount(
-        "SBClientPhishing.ClipboardCopyApi.PayloadExtraction.TokenCount", 2);
-    histogram_tester.ExpectUniqueSample(
-        "SBClientPhishing.ClipboardCopyApi.PayloadExtraction.TokenCount", 3, 2);
-    histogram_tester.ExpectUniqueSample(
-        "SBClientPhishing.ClipboardCopyApi.PayloadExtraction."
-        "SuspiciousTokenCount",
-        2, 2);
-    histogram_tester.ExpectTotalCount(
-        "SBClientPhishing.ClipboardCopyApi.PayloadExtraction."
-        "SuspiciousTokenCount",
-        2);
+  EXPECT_TRUE(fake_csd_service.saved_request().has_clipboard_extracted_data());
+  const ClipboardExtractedData& clipboardExtractedData =
+      fake_csd_service.saved_request().clipboard_extracted_data();
+  EXPECT_THAT(clipboardExtractedData.suspicious_tokens(),
+              ::testing::ElementsAre("curl", "bash"));
+  EXPECT_TRUE(clipboardExtractedData.is_first_token_suspicious());
+  EXPECT_TRUE(clipboardExtractedData.is_last_token_suspicious());
+  histogram_tester.ExpectTotalCount(
+      "SBClientPhishing.ClipboardCopyApi.PayloadExtraction.TokenCount", 2);
+  histogram_tester.ExpectUniqueSample(
+      "SBClientPhishing.ClipboardCopyApi.PayloadExtraction.TokenCount", 3, 2);
+  histogram_tester.ExpectUniqueSample(
+      "SBClientPhishing.ClipboardCopyApi.PayloadExtraction."
+      "SuspiciousTokenCount",
+      2, 2);
+  histogram_tester.ExpectTotalCount(
+      "SBClientPhishing.ClipboardCopyApi.PayloadExtraction."
+      "SuspiciousTokenCount",
+      2);
 
-    // Expect an interstitial to be shown.
-    EXPECT_CALL(*mock_ui_manager, DisplayBlockingPage(_));
+  // Expect an interstitial to be shown.
+  EXPECT_CALL(*mock_ui_manager, DisplayBlockingPage(_));
 
-    ASSERT_FALSE(fake_csd_service.saved_callback_is_null());
-    std::move(fake_csd_service.saved_callback())
-        .Run(initial_url, true, net::HTTP_OK, std::nullopt);
+  ASSERT_FALSE(fake_csd_service.saved_callback_is_null());
+  std::move(fake_csd_service.saved_callback())
+      .Run(initial_url, true, net::HTTP_OK, std::nullopt);
 
-    histogram_tester.ExpectTotalCount(
-        "SBClientPhishing.PhishingDetectorResult.ClipboardCopyApi", 1);
-    histogram_tester.ExpectTotalCount(
-        "SBClientPhishing.ClientSideDetectionTypeRequest", 1);
-    histogram_tester.ExpectTotalCount(
-        "SBClientPhishing.ServerModelDetectsPhishing.ClipboardCopyApi", 1);
-    histogram_tester.ExpectTotalCount(
-        "SBClientPhishing.ClipboardCopyApi.PayloadLength", 2);
+  histogram_tester.ExpectTotalCount(
+      "SBClientPhishing.PhishingDetectorResult.ClipboardCopyApi", 1);
+  histogram_tester.ExpectTotalCount(
+      "SBClientPhishing.ClientSideDetectionTypeRequest", 1);
+  histogram_tester.ExpectTotalCount(
+      "SBClientPhishing.ServerModelDetectsPhishing.ClipboardCopyApi", 1);
+  histogram_tester.ExpectTotalCount(
+      "SBClientPhishing.ClipboardCopyApi.PayloadLength", 2);
 }
 
 IN_PROC_BROWSER_TEST_P(
@@ -2179,7 +2181,7 @@ IN_PROC_BROWSER_TEST_F(ClientSideDetectionHostGeminiAntiscamProtectionTest,
       histogram_tester
           .GetTotalCountsForPrefix("SafeBrowsing.GeminiAntiscamProtection")
           .size(),
-      1);
+      1u);
   histogram_tester.ExpectUniqueSample(
       "SafeBrowsing.GeminiAntiscamProtection.IsHistoryServiceResultValid",
       /*sample=*/true,

@@ -1279,8 +1279,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTelemetryServiceBrowserTest,
   ASSERT_NE(telemetry_report_pb, nullptr);
   ASSERT_TRUE(telemetry_report_pb->has_search_hijacking_signal());
   const auto& signal = telemetry_report_pb->search_hijacking_signal();
-  EXPECT_EQ(signal.omnibox_search_count(), 10);
-  EXPECT_EQ(signal.serp_landing_count(), 3);
+  EXPECT_EQ(signal.omnibox_search_count(), 10u);
+  EXPECT_EQ(signal.serp_landing_count(), 3u);
 }
 
 IN_PROC_BROWSER_TEST_F(ExtensionTelemetryServiceBrowserTest,

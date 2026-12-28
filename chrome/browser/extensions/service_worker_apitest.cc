@@ -2909,7 +2909,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerWebRequestPersistFilteredEventsTest,
       &extra_info_spec));
   EXPECT_FALSE(filter->urls.MatchesAllURLs());
   EXPECT_TRUE(filter->urls.MatchesURL(GURL("http://127.0.0.1/empty.html")));
-  EXPECT_EQ(filter->types.size(), 1);
+  EXPECT_EQ(filter->types.size(), 1u);
   EXPECT_EQ(filter->types[0], WebRequestResourceType::MAIN_FRAME);
   EXPECT_EQ(extra_info_spec,
             extension_web_request_api_helpers::ExtraInfoSpec::EXTRA_HEADERS);

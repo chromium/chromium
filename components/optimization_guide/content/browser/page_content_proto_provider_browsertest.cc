@@ -664,7 +664,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
   LoadData();
 
   // This exact CSS value should survive the full frame-data provider path.
-  EXPECT_EQ(page_content().main_frame_data().default_line_height_px(), 26);
+  EXPECT_EQ(page_content().main_frame_data().default_line_height_px(), 26u);
 }
 
 IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
@@ -723,7 +723,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
 
   // aria-checked should also be treated as a toggle signal so we cover both
   // toggle-related ARIA attributes.
-  ASSERT_EQ(ActionableContentRootNode().children_nodes().size(), 10u);
+  ASSERT_EQ(ActionableContentRootNode().children_nodes().size(), 10);
   const auto& aria_checked = ActionableContentRootNode().children_nodes()[5];
   ASSERT_TRUE(aria_checked.content_attributes().has_interaction_info());
   EXPECT_THAT(aria_checked.content_attributes()
@@ -1248,7 +1248,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
 
   // Pre-check: Verify that without exclusion, the iframe content is included.
   LoadData(GetAIPageContentOptions());
-  EXPECT_EQ(page_content().root_node().children_nodes().size(), 1u);
+  EXPECT_EQ(page_content().root_node().children_nodes().size(), 1);
 
   auto options = GetAIPageContentOptions();
   options->non_salient_content_config =
@@ -1489,7 +1489,7 @@ IN_PROC_BROWSER_TEST_P(PageContentProtoProviderBrowserTestSiteIsolation,
   LoadData();
 
   const auto& root_node = page_content().root_node();
-  ASSERT_GE(root_node.children_nodes().size(), 1u);
+  ASSERT_GE(root_node.children_nodes().size(), 1);
   const auto& iframe_node = root_node.children_nodes()[0];
   ASSERT_EQ(iframe_node.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME);
@@ -1688,10 +1688,10 @@ IN_PROC_BROWSER_TEST_P(PageContentProtoProviderBrowserTestMultiProcess,
 
   // Pre-check: Verify that without exclusion, the iframe content is included.
   LoadData(GetAIPageContentOptions());
-  ASSERT_EQ(page_content().root_node().children_nodes().size(), 1u);
+  ASSERT_EQ(page_content().root_node().children_nodes().size(), 1);
   EXPECT_EQ(
       page_content().root_node().children_nodes()[0].children_nodes().size(),
-      1u);
+      1);
 
   auto options = GetAIPageContentOptions();
   options->non_salient_content_config =
@@ -1704,7 +1704,7 @@ IN_PROC_BROWSER_TEST_P(PageContentProtoProviderBrowserTestMultiProcess,
   // ad-related in the main frame's process. Thus it's included.
   // However, its content (the sub-document) is in its own process and is marked
   // as an ad frame. It should be skipped by AIPageContentAgent in that process.
-  ASSERT_EQ(page_content().root_node().children_nodes().size(), 1u);
+  ASSERT_EQ(page_content().root_node().children_nodes().size(), 1);
   // The iframe should have no children because its content was skipped.
   EXPECT_THAT(page_content().root_node().children_nodes()[0].children_nodes(),
               IsEmpty());
@@ -2164,7 +2164,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestScriptTools, Basic) {
   LoadPage(https_server()->GetURL("/script_tool.html"));
 
   const auto& frame_data = page_content().main_frame_data();
-  ASSERT_EQ(frame_data.script_tools().size(), 1u);
+  ASSERT_EQ(frame_data.script_tools().size(), 1);
 
   const auto& tool = frame_data.script_tools().at(0);
   EXPECT_EQ(tool.name(), "echo");
@@ -2181,7 +2181,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestScriptTools,
   LoadPage(https_server()->GetURL("/script_tool_no_annotation.html"));
 
   const auto& frame_data = page_content().main_frame_data();
-  ASSERT_EQ(frame_data.script_tools().size(), 1u);
+  ASSERT_EQ(frame_data.script_tools().size(), 1);
 
   const auto& tool = frame_data.script_tools().at(0);
   EXPECT_EQ(tool.name(), "echo");
@@ -2197,7 +2197,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestScriptTools,
   LoadPage(https_server()->GetURL("/script_tool_no_input_schema.html"));
 
   const auto& frame_data = page_content().main_frame_data();
-  ASSERT_EQ(frame_data.script_tools().size(), 1u);
+  ASSERT_EQ(frame_data.script_tools().size(), 1);
 
   const auto& tool = frame_data.script_tools().at(0);
   EXPECT_EQ(tool.name(), "echo");
@@ -2211,7 +2211,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTestScriptTools,
   LoadPage(https_server()->GetURL("/script_tool_output_schema.html"));
 
   const auto& frame_data = page_content().main_frame_data();
-  ASSERT_EQ(frame_data.script_tools().size(), 1u);
+  ASSERT_EQ(frame_data.script_tools().size(), 1);
 
   const auto& tool = frame_data.script_tools().at(0);
   EXPECT_EQ(tool.name(), "echo");
@@ -3347,7 +3347,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
   LoadData(GetActionableAIPageContentOptions());
 
   const auto& root_node = ActionableContentRootNode();
-  ASSERT_EQ(root_node.children_nodes().size(), 1u);
+  ASSERT_EQ(root_node.children_nodes().size(), 1);
 
   const auto& iframe = root_node.children_nodes()[0];
   EXPECT_EQ(iframe.content_attributes().attribute_type(),
@@ -3357,7 +3357,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
   EXPECT_TRUE(iframe_data.has_frame_data());
   // The renderer still sends minimal frame data when display lock blocks the
   // iframe subtree, and browser conversion requires a positive line height.
-  EXPECT_GT(iframe_data.frame_data().default_line_height_px(), 0);
+  EXPECT_GT(iframe_data.frame_data().default_line_height_px(), 0u);
 
   // Children should be empty due to display lock blocking traversal.
   EXPECT_EQ(iframe.children_nodes().size(), 0);
@@ -3387,7 +3387,7 @@ IN_PROC_BROWSER_TEST_F(PageContentProtoProviderBrowserTest,
 
   const auto& root_node = ActionableContentRootNode();
   // The div itself is included because visibility is visible.
-  ASSERT_EQ(root_node.children_nodes().size(), 1u);
+  ASSERT_EQ(root_node.children_nodes().size(), 1);
 
   const auto& div = root_node.children_nodes()[0];
   EXPECT_EQ(div.content_attributes().attribute_type(),

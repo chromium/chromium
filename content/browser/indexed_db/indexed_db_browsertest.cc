@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <functional>
+#include <iterator>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -1912,7 +1913,7 @@ IN_PROC_BROWSER_TEST_F(IndexedDBBrowserTestWithSqlite,
       blob_path = blob_directory.AppendASCII(
           absl::StrFormat("%" PRIx64, statement.ColumnInt64(0)));
       base::span<const uint8_t> bytes = statement.ColumnBlob(1);
-      ASSERT_EQ(kBlobSize, bytes.size());
+      ASSERT_EQ(kBlobSize, std::ssize(bytes));
       ASSERT_TRUE(base::WriteFile(blob_path, bytes));
       ASSERT_FALSE(statement.Step());
       ASSERT_TRUE(statement.Succeeded());

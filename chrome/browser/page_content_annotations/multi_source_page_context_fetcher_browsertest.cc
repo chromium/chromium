@@ -245,7 +245,7 @@ IN_PROC_BROWSER_TEST_P(
   // TODO(crbug.com/443783984): Add test coverage for the dimensions of the
   // screenshot.
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);
@@ -387,7 +387,7 @@ IN_PROC_BROWSER_TEST_F(RedactingMultiSourcePageContextFetcherBrowserTest,
   ScreenshotResult& screenshot = result->screenshot_result.value();
 
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);
@@ -430,7 +430,7 @@ IN_PROC_BROWSER_TEST_F(RedactingMultiSourcePageContextFetcherBrowserTest,
   ScreenshotResult& screenshot = result->screenshot_result.value();
 
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);
@@ -473,7 +473,7 @@ IN_PROC_BROWSER_TEST_F(RedactingMultiSourcePageContextFetcherBrowserTest,
   ScreenshotResult& screenshot = result->screenshot_result.value();
 
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);
@@ -534,7 +534,7 @@ IN_PROC_BROWSER_TEST_F(PngMultiSourcePageContextFetcherBrowserTest,
   ScreenshotResult& screenshot = result->screenshot_result.value();
 
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/png");
 
   SkBitmap bitmap = gfx::PNGCodec::Decode(screenshot.screenshot_data);
@@ -593,7 +593,7 @@ IN_PROC_BROWSER_TEST_F(WebpMultiSourcePageContextFetcherBrowserTest,
   ScreenshotResult& screenshot = result->screenshot_result.value();
 
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/webp");
   histograms.ExpectUniqueSample("Glic.PageContextFetcher.ScreenshotRedacted",
                                 false, 1);
@@ -676,7 +676,7 @@ IN_PROC_BROWSER_TEST_P(
 
   ScreenshotResult& screenshot = result->screenshot_result.value();
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);
@@ -719,7 +719,7 @@ IN_PROC_BROWSER_TEST_P(
 
   ScreenshotResult& screenshot = result->screenshot_result.value();
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);
@@ -780,7 +780,7 @@ IN_PROC_BROWSER_TEST_P(
 
   ScreenshotResult& screenshot = result->screenshot_result.value();
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);
@@ -830,7 +830,7 @@ IN_PROC_BROWSER_TEST_P(
 
   ScreenshotResult& screenshot = result->screenshot_result.value();
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);
@@ -923,7 +923,7 @@ IN_PROC_BROWSER_TEST_P(
 
   ScreenshotResult& screenshot = result->screenshot_result.value();
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);
@@ -970,7 +970,7 @@ IN_PROC_BROWSER_TEST_P(
 
   ScreenshotResult& screenshot = result->screenshot_result.value();
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);
@@ -1035,7 +1035,7 @@ IN_PROC_BROWSER_TEST_P(
 
   ScreenshotResult& screenshot = result->screenshot_result.value();
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);
@@ -1089,7 +1089,7 @@ IN_PROC_BROWSER_TEST_P(
 
   ScreenshotResult& screenshot = result->screenshot_result.value();
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);
@@ -1138,7 +1138,7 @@ IN_PROC_BROWSER_TEST_F(MultiSourcePageContextFetcherBrowserTest,
   EXPECT_FALSE(screenshot.dimensions.IsZero());
   EXPECT_LE(screenshot.dimensions.width(), 500);
   EXPECT_LE(screenshot.dimensions.height(), 500);
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/png");
 
   SkBitmap bitmap = gfx::PNGCodec::Decode(screenshot.screenshot_data);
@@ -1537,7 +1537,7 @@ IN_PROC_BROWSER_TEST_F(OtpRedactionMultiSourcePageContextFetcherBrowserTest,
 
   ScreenshotResult& screenshot = result->screenshot_result.value();
   EXPECT_FALSE(screenshot.dimensions.IsZero());
-  ASSERT_GT(screenshot.screenshot_data.size(), 0);
+  ASSERT_GT(screenshot.screenshot_data.size(), 0u);
   ASSERT_EQ(screenshot.mime_type, "image/jpeg");
 
   SkBitmap bitmap = gfx::JPEGCodec::Decode(screenshot.screenshot_data);

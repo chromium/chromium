@@ -239,7 +239,7 @@ IN_PROC_BROWSER_TEST_F(CookieUseCounterBrowserTest,
   // records the event once (with a metric value of true).
   std::vector<raw_ptr<const ukm::mojom::UkmEntry>> entries =
       ukm_recorder.GetEntriesByName("PartitionedCookiePresentV3");
-  ASSERT_EQ(entries.size(), 1);
+  ASSERT_EQ(entries.size(), 1u);
   ukm_recorder.ExpectEntryMetric(entries[0],
                                  /*metric_name=*/"PartitionedCookiePresentV3",
                                  /*expected_value=*/1);

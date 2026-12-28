@@ -10410,7 +10410,7 @@ IN_PROC_BROWSER_TEST_P(PrerenderBrowserTestFallbackEnabledDisabled,
     // We don't have a nice way to wait prefetch in this case. Check only UKMs for prerender.
     auto attempt_entries = test_ukm_recorder()->GetEntries(
         Preloading_Attempt::kEntryName, test::GetPreloadingAttemptUkmMetrics());
-    EXPECT_EQ(attempt_entries.size(), 4);
+    EXPECT_EQ(attempt_entries.size(), 4u);
     std::vector<ukm::TestUkmRecorder::HumanReadableUkmEntry> prerender_entries = {};
     prerender_entries.push_back(attempt_entries[1]);
     prerender_entries.push_back(attempt_entries[3]);

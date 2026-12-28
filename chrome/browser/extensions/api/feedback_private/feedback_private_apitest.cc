@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <iterator>
+
 #include "base/barrier_closure.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/extensions/extension_apitest.h"
@@ -62,7 +64,7 @@ class TestFeedbackService : public FeedbackService {
                                 std::string actual,
                                 int64_t length) {
     EXPECT_EQ(expected, actual);
-    EXPECT_EQ(expected.size(), length);
+    EXPECT_EQ(std::ssize(expected), length);
   }
 
   int request_count_ = 0;

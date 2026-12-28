@@ -137,7 +137,7 @@ IN_PROC_BROWSER_TEST_F(SocketsTcpApiTest, SocketTcpExtension) {
   network::DnsLookupResult result2 = network::BlockingDnsLookup(
       network_context, host_port_pair, std::move(params),
       net::NetworkAnonymizationKey());
-  EXPECT_EQ(0, result2.resolved_addresses.size());
+  EXPECT_EQ(0u, result2.resolved_addresses.size());
   EXPECT_EQ(net::ERR_NAME_NOT_RESOLVED, result2.error);
 }
 

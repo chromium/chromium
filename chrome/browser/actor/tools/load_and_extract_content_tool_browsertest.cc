@@ -414,7 +414,7 @@ IN_PROC_BROWSER_TEST_F(ActorLoadAndExtractContentToolBrowserTest, Success) {
                       expected_tab_observations);
 
   // The tool should have opened two tabs.
-  EXPECT_EQ(observer.tabs_added_count(), expected_urls.size());
+  EXPECT_EQ(observer.tabs_added_count(), std::ssize(expected_urls));
 
   // The tool should have successfully navigated in the opened tabs.
   std::vector<GURL> actual_urls = IgnoreAboutBlank(observer.navigated_urls());

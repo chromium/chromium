@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <set>
@@ -8801,7 +8802,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksWebViewTest, OpenLinkInNewTab) {
   // Click on open link in new window menu item and verify a new window is
   // created.
   {
-    int browser_count =
+    size_t browser_count =
         ProfileBrowserCollection::GetForProfile(browser()->GetProfile())
             ->GetSize();
     ContextMenuWaiter waiter(IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW);
@@ -8816,7 +8817,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksWebViewTest, OpenLinkInNewTab) {
   // Click on open link in incognito windown and verify a new incognito window
   // is created.
   {
-    int incognito_browser_count =
+    size_t incognito_browser_count =
         GlobalBrowserCollection::GetInstance()->GetIncognitoBrowserCount();
     ContextMenuWaiter waiter(IDC_CONTENT_CONTEXT_OPENLINKOFFTHERECORD);
     OpenContextMenu(guest_view2->GetGuestMainFrame());

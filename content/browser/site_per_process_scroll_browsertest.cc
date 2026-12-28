@@ -2,6 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdint>
+#include <optional>
+
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -1051,7 +1054,7 @@ class TouchMoveInjectingObserver : public RenderWidgetHost::InputEventObserver {
     return root_view_has_seen_gsu_for_async_touch_move_;
   }
 
-  int first_touch_move_after_scroll_begin_id() const {
+  std::optional<uint32_t> first_touch_move_after_scroll_begin_id() const {
     return first_touch_move_after_scroll_begin_id_;
   }
 
@@ -1074,7 +1077,7 @@ class TouchMoveInjectingObserver : public RenderWidgetHost::InputEventObserver {
     }
     if (event.GetType() == blink::WebInputEvent::Type::kTouchMove &&
         has_seen_gesture_scroll_begin_ &&
-        first_touch_move_after_scroll_begin_id_ == -1) {
+        !first_touch_move_after_scroll_begin_id_.has_value()) {
       first_touch_move_after_scroll_begin_id_ =
           static_cast<const blink::WebTouchEvent&>(event).unique_touch_event_id;
       return;
@@ -1094,7 +1097,7 @@ class TouchMoveInjectingObserver : public RenderWidgetHost::InputEventObserver {
       run_loop_->Quit();
     }
   }
-  int first_touch_move_after_scroll_begin_id_ = -1;
+  std::optional<uint32_t> first_touch_move_after_scroll_begin_id_;
   bool root_view_has_seen_gsu_for_async_touch_move_ = false;
   bool has_seen_gesture_scroll_begin_ = false;
   raw_ptr<RenderWidgetHostImpl> target_rwh_;
@@ -1158,7 +1161,7 @@ IN_PROC_BROWSER_TEST_P(OOPIFScrollBubblingTest,
   iframe_rwh->AddInputEventObserver(&observer);
   run_loop.Run();
 
-  EXPECT_NE(observer.first_touch_move_after_scroll_begin_id(), -1);
+  EXPECT_TRUE(observer.first_touch_move_after_scroll_begin_id().has_value());
   EXPECT_TRUE(observer.root_view_has_seen_gsu_for_async_touch_move());
 
   root->current_frame_host()->GetRenderWidgetHost()->RemoveInputEventObserver(

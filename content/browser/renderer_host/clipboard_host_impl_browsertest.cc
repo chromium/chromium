@@ -256,7 +256,7 @@ class ClipboardEventsCounter : public ui::ClipboardObserver {
  public:
   explicit ClipboardEventsCounter(uint32_t wait_for_this_many_events)
       : countdown_(wait_for_this_many_events) {
-    CHECK_GT(wait_for_this_many_events, 0);
+    CHECK_GT(wait_for_this_many_events, 0u);
   }
 
   void OnClipboardDataChanged() override {

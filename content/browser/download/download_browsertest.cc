@@ -1232,7 +1232,7 @@ class DownloadContentTest : public ContentBrowserTest {
     data.resize(kBufferSize);
     for (int64_t offset = 0; offset < file_length;) {
       const size_t bytes_read = file.Read(offset, data).value_or(0);
-      ASSERT_LT(0, bytes_read);
+      ASSERT_LT(0u, bytes_read);
       ASSERT_GE(kBufferSize, bytes_read);
       pattern =
           TestDownloadHttpResponse::GetPatternBytes(seed, offset, bytes_read);

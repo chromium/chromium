@@ -248,7 +248,7 @@ class VpnProviderApiTest : public VpnProviderApiTestBase {
   }
 
   std::string GetSingleServicePath() {
-    EXPECT_EQ(service()->service_path_to_configuration_map_.size(), 1);
+    EXPECT_EQ(service()->service_path_to_configuration_map_.size(), 1u);
     return service()->service_path_to_configuration_map_.begin()->first;
   }
 

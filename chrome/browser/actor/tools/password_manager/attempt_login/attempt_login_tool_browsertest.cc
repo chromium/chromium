@@ -1455,7 +1455,7 @@ IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolFederatedTest,
   const auto& action_results = result.Get();
   // Although we have multiple tools invoked internally, we should not expose
   // this to the caller.
-  EXPECT_EQ(1, action_results.size());
+  EXPECT_EQ(1u, action_results.size());
 
   EXPECT_EQ(signin_success_url, web_contents()->GetLastCommittedURL());
   EXPECT_TRUE(mock_login_service().last_sequence_succeeded());
@@ -1491,7 +1491,7 @@ IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolFederatedTest,
   const auto& action_results = result.Get();
   // Although we have multiple tools invoked internally, we should not expose
   // this to the caller.
-  EXPECT_EQ(1, action_results.size());
+  EXPECT_EQ(1u, action_results.size());
 
   GURL::Replacements replacements;
   replacements.ClearQuery();
@@ -1537,7 +1537,7 @@ IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolFederatedTest,
   const auto& action_results = result.Get();
   // Although we have multiple tools invoked internally, we should not expose
   // this to the caller.
-  EXPECT_EQ(1, action_results.size());
+  EXPECT_EQ(1u, action_results.size());
 
   EXPECT_FALSE(mock_login_service().last_sequence_succeeded());
 }
@@ -1576,7 +1576,7 @@ IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolFederatedShortDelayTest,
   const auto& action_results = result.Get();
   // Although we have multiple tools invoked internally, we should not expose
   // this to the caller.
-  EXPECT_EQ(1, action_results.size());
+  EXPECT_EQ(1u, action_results.size());
 
   EXPECT_FALSE(mock_login_service().last_sequence_succeeded());
 }
@@ -1638,7 +1638,7 @@ IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolFederatedTest,
   const auto& action_results = result.Get();
   // Although we have multiple tools invoked internally, we should not expose
   // this to the caller.
-  EXPECT_EQ(1, action_results.size());
+  EXPECT_EQ(1u, action_results.size());
 
   content::WebContents* new_contents = web_contents_observer.Wait();
   ASSERT_TRUE(new_contents);
@@ -1708,7 +1708,7 @@ IN_PROC_BROWSER_TEST_F(ActorAttemptLoginToolFederatedTest,
 
   const auto& action_results = result.Get();
   // The caller should see the failed click as the attempt login action failing.
-  EXPECT_EQ(1, action_results.size());
+  EXPECT_EQ(1u, action_results.size());
 
   EXPECT_FALSE(mock_login_service().last_sequence_succeeded());
 }

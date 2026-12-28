@@ -757,7 +757,7 @@ IN_PROC_BROWSER_TEST_F(TabObservationControllerBrowserTest,
                 .main_frame_data()
                 .script_tool_results()
                 .size(),
-            1u);
+            1);
   EXPECT_EQ(result->tab_observations[0]
                 .annotated_page_content()
                 .main_frame_data()
@@ -814,7 +814,7 @@ IN_PROC_BROWSER_TEST_F(TabObservationControllerBrowserTest,
                 .main_frame_data()
                 .script_tool_results()
                 .size(),
-            1u);
+            1);
   EXPECT_EQ(result->tab_observations[0]
                 .annotated_page_content()
                 .main_frame_data()
@@ -871,7 +871,7 @@ IN_PROC_BROWSER_TEST_F(TabObservationControllerBrowserTest,
                 .main_frame_data()
                 .script_tool_results()
                 .size(),
-            1u);
+            1);
   EXPECT_EQ(result->tab_observations[0]
                 .annotated_page_content()
                 .main_frame_data()

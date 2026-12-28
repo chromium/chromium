@@ -713,7 +713,7 @@ IN_PROC_BROWSER_TEST_F(SoftNavigationTest, BackButton) {
   // Verify the UKM recorded URLs for the soft navigations.
   auto source_id_to_start_time =
       GetSoftNavigationMetrics(ukm_recorder(), SoftNavigation::kStartTimeName);
-  EXPECT_EQ(source_id_to_start_time.size(), 4);
+  EXPECT_EQ(source_id_to_start_time.size(), 4u);
 
   std::vector<std::string> urls;
   int port = 0;
@@ -1304,7 +1304,7 @@ IN_PROC_BROWSER_TEST_F(SoftNavigationTest, Prerender) {
   // performance_entries is populated from the JavaScript PerformanceObserver
   // at the end of the (hard) navigation. Compare softNavigation.startTime
   // (in ms) with the UKM-based start times.
-  ASSERT_EQ(2, performance_entries.size());
+  ASSERT_EQ(2u, performance_entries.size());
   EXPECT_NEAR(*performance_entries[0].GetDict().FindDoubleByDottedPath(
                   "softNavigation.startTime"),
               *soft_nav1_start_time, /*abs_error=*/3.0);
@@ -1680,7 +1680,7 @@ IN_PROC_BROWSER_TEST_F(SoftNavigationTest, BackForwardCache) {
   // performance_entries is populated from the JavaScript PerformanceObserver
   // at the end of the (hard) navigation. Compare softNavigation.startTime
   // (in ms) with the UKM-based start times.
-  ASSERT_EQ(3, performance_entries.size());
+  ASSERT_EQ(3u, performance_entries.size());
   EXPECT_NEAR(*performance_entries[0].GetDict().FindDoubleByDottedPath(
                   "softNavigation.startTime"),
               *soft_nav1_start_time, /*abs_error=*/3.0);
