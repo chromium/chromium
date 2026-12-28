@@ -49,6 +49,13 @@ namespace safe_browsing {
 
 namespace {
 
+// Traits for visual TFLite continuation tasks, matching the entry points.
+// These tasks only touch owned inputs and must not block
+// `ThreadPoolInstance::Shutdown()` while inference is running.
+constexpr base::TaskTraits kContinuationTaskTraits = {
+    base::TaskPriority::BEST_EFFORT,
+    base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN};
+
 void RecordScorerCreationStatus(ScorerCreationStatus status) {
   base::UmaHistogramExactLinear(
       "SBClientPhishing.FlatBufferScorer.CreationStatus", status,
@@ -314,7 +321,7 @@ void OnClassifierCreated(
 
   // Break up the task to avoid blocking too long.
   base::ThreadPool::PostTask(
-      FROM_HERE, {base::TaskPriority::BEST_EFFORT},
+      FROM_HERE, kContinuationTaskTraits,
       base::BindOnce(&OnModelInputCreatedForClassifier, std::move(model_input),
                      input_width, input_height, std::move(classifier),
                      std::move(callback_task_runner), std::move(callback)));
@@ -336,7 +343,7 @@ void OnImageEmbedderCreated(
   }
 
   base::ThreadPool::PostTask(
-      FROM_HERE, {base::TaskPriority::BEST_EFFORT},
+      FROM_HERE, kContinuationTaskTraits,
       base::BindOnce(&OnModelInputCreatedForImageEmbedding,
                      std::move(model_input), input_width, input_height,
                      std::move(image_embedder), std::move(callback_task_runner),
@@ -363,7 +370,7 @@ void Scorer::ApplyVisualTfLiteModelHelper(
 
   // Break up the task to avoid blocking too long.
   base::ThreadPool::PostTask(
-      FROM_HERE, {base::TaskPriority::BEST_EFFORT},
+      FROM_HERE, kContinuationTaskTraits,
       base::BindOnce(&OnClassifierCreated, bitmap, input_width, input_height,
                      std::move(classifier), std::move(callback_task_runner),
                      std::move(callback)));
@@ -388,7 +395,7 @@ void Scorer::ApplyImageEmbeddingTfLiteModelHelper(
   }
 
   base::ThreadPool::PostTask(
-      FROM_HERE, {base::TaskPriority::BEST_EFFORT},
+      FROM_HERE, kContinuationTaskTraits,
       base::BindOnce(&OnImageEmbedderCreated, bitmap, input_width, input_height,
                      std::move(image_embedder), std::move(callback_task_runner),
                      std::move(callback)));
