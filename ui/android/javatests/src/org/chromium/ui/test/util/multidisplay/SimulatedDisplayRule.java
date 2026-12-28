@@ -70,6 +70,10 @@ import java.util.function.Function;
  * ends, it removes its displays, removes any desk that was not on the default display at the start,
  * and puts the role and settings back as it found them.
  *
+ * <p>If the default display has desks but none is active, activities start fullscreen there and
+ * can't be moved to another display. The rule then activates one of the desks when its scope
+ * starts, and leaves it active when the scope ends.
+ *
  * <p>Declared with {@code @Rule}, the scope is one test method. Declared with {@code @ClassRule},
  * the scope is the whole class: displays stay until a test removes them or the class ends, and the
  * class should be {@code @Batch(Batch.PER_CLASS)}, since an unbatched method runs in its own
@@ -358,6 +362,7 @@ public class SimulatedDisplayRule implements TestRule {
         recordAndSetSecureSetting(MIRROR_SETTING, MIRROR_VALUE);
         recordAndSetSecureSetting(TOPOLOGY_SETTING, TOPOLOGY_VALUE);
         grantBrowserRoleIfNeeded();
+        ensureDefaultDisplayDeskActive();
     }
 
     /**
@@ -500,6 +505,56 @@ public class SimulatedDisplayRule implements TestRule {
                         + " (b/591866546); any windows in them were closed. Desks at setup: %s",
                 leaked,
                 atSetup);
+    }
+
+    /**
+     * Activates a desk that was on the default display at setup, if no desk is active there. Never
+     * creates a desk.
+     */
+    private void ensureDefaultDisplayDeskActive() {
+        DeskState state = getDeskState();
+        // A desk that is still moving off a leftover display could become the active one.
+        waitForNoDesksOn(new ArrayList<>(state.mRemovedDisplayIds));
+
+        // Not the desk recorded at setup: removing leftover displays can change the active desk.
+        if (mWmShell.waitForActiveDeskId(Display.DEFAULT_DISPLAY)
+                != WmShellWrapper.NO_ACTIVE_DESK) {
+            return;
+        }
+
+        TreeSet<Integer> candidates =
+                new TreeSet<>(mWmShell.waitForDeskIds(Display.DEFAULT_DISPLAY));
+        candidates.retainAll(state.mIdsAtSetup);
+        if (candidates.isEmpty()) {
+            Log.w(
+                    TAG,
+                    "The default display has no desk to activate. Activities may start fullscreen"
+                            + " there, and then they can't be moved to another display.");
+            return;
+        }
+        int target =
+                candidates.contains(state.mActiveAtSetup)
+                        ? state.mActiveAtSetup
+                        : candidates.first();
+        Log.w(TAG, "No desk is active on the default display; activating desk %d", target);
+        String output = mWmShell.activateDesk(target);
+        waitFor(
+                () -> {
+                    int active = mWmShell.readActiveDeskIdOrThrow(Display.DEFAULT_DISPLAY);
+                    if (active != target) {
+                        throw new CriteriaNotSatisfiedException(
+                                "No desk was active on the default display, and `wm shell"
+                                        + " desktopmode activateDesk "
+                                        + target
+                                        + "` did not activate desk "
+                                        + target
+                                        + ". Active desk now: "
+                                        + active
+                                        + ". activateDesk output: \""
+                                        + output
+                                        + "\"");
+                    }
+                });
     }
 
     /** Waits until WM Shell lists no desk on any of the displays, which must be gone. */

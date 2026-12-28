@@ -64,6 +64,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Tests {@link SimulatedDisplayRule} setup and teardown by applying it by hand, with a method
@@ -99,6 +100,7 @@ public class SimulatedDisplayRuleScopeTest {
 
     private static final String GET_ACTIVE_DESK_COMMAND = "wm shell desktopmode getActiveDeskId 0";
     private static final String GET_DESKS_COMMAND = "wm shell desktopmode getDeskIds 0";
+    private static final String ACTIVATE_DESK_COMMAND_PREFIX = "wm shell desktopmode activateDesk ";
 
     /** Output of WM Shell on an image without the desk commands. */
     private static final String INVALID_DESK_COMMAND_OUTPUT = "Invalid command: getDeskIds";
@@ -364,6 +366,39 @@ public class SimulatedDisplayRuleScopeTest {
                 "The default display's own desks should not be removed",
                 baselineDesks,
                 getDeskIds(Display.DEFAULT_DISPLAY));
+    }
+
+    @Test
+    @MediumTest
+    public void testInactiveDefaultDeskIsActivatedOnSetup() throws Throwable {
+        List<Integer> baselineDesks = getDeskIds(Display.DEFAULT_DISPLAY);
+        List<String> activated = new ArrayList<>();
+        AtomicReference<String> activeDesk = new AtomicReference<>("-1");
+        // Reports that no desk is active until the rule activates one. The command is not run, so
+        // the device keeps its active desk.
+        SimulatedDisplayRule rule =
+                SimulatedDisplayRule.createForTesting(
+                        command -> {
+                            if (command.equals(GET_ACTIVE_DESK_COMMAND)) return activeDesk.get();
+                            if (command.startsWith(ACTIVATE_DESK_COMMAND_PREFIX)) {
+                                String id =
+                                        command.substring(ACTIVATE_DESK_COMMAND_PREFIX.length());
+                                activated.add(id);
+                                activeDesk.set(id);
+                                return "";
+                            }
+                            return shell(command);
+                        });
+
+        apply(
+                rule,
+                METHOD_SCOPE,
+                () -> assertEquals("One desk should be activated", 1, activated.size()));
+
+        assertEquals("Teardown should not activate a desk", 1, activated.size());
+        assertTrue(
+                "Activated desk " + activated + ", but the desks were " + baselineDesks,
+                baselineDesks.contains(Integer.parseInt(activated.get(0))));
     }
 
     private static void apply(SimulatedDisplayRule rule, Description scope, ThrowingRunnable body)

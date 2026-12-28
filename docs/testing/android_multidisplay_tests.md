@@ -190,6 +190,9 @@ The rule also works around these WM Shell problems:
 
 * While SystemUI restarts, WM Shell's commands print nothing. The rule retries
   them, in setup and teardown, until WM Shell is up again.
+* If the default display has desks but none is active, activities start
+  fullscreen there and can't be moved to another display. Setup activates a
+  desk, and the rule leaves it active when its scope ends.
 
 ### Desks left by a removed display
 

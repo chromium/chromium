@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.ActivityOptions;
@@ -184,6 +185,9 @@ public class SimulatedDisplayHelpersTest {
                 "The activity should start on the default display",
                 Display.DEFAULT_DISPLAY,
                 displayIdOf(activity));
+        assertTrue(
+                "The activity should start in multi-window (freeform) mode so it is movable",
+                ThreadUtils.runOnUiThreadBlocking(activity::isInMultiWindowMode));
         return activity;
     }
 
