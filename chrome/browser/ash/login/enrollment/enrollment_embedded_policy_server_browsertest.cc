@@ -174,8 +174,10 @@ class EnrollmentEmbeddedPolicyServerBase : public OobeBaseTest {
     return auto_enrollment_screen;
   }
 
-  void TriggerEnrollmentAndSignInSuccessfully(bool enroll_kiosk = false) {
-    host()->HandleAccelerator(LoginAcceleratorAction::kStartEnrollment);
+  void StartEnrollmentAndSignInSuccessfully(
+      LoginAcceleratorAction start_action,
+      const test::UIPath& confirm_button) {
+    host()->HandleAccelerator(start_action);
     OobeScreenWaiter(EnrollmentScreenView::kScreenId).Wait();
 
     ASSERT_FALSE(StartupUtils::IsDeviceRegistered(
@@ -183,20 +185,27 @@ class EnrollmentEmbeddedPolicyServerBase : public OobeBaseTest {
     ASSERT_FALSE(InstallAttributes::Get()->IsEnterpriseManaged());
     WaitForGaiaPageBackButtonUpdate();
 
-    SignInOnEnrollmentScreen(enroll_kiosk);
+    SignInOnEnrollmentScreen(confirm_button);
   }
 
-  void SignInOnEnrollmentScreen(bool enroll_kiosk = false) {
+  void TriggerEnrollmentAndSignInSuccessfully(bool enroll_kiosk = false) {
+    StartEnrollmentAndSignInSuccessfully(
+        LoginAcceleratorAction::kStartEnrollment,
+        enroll_kiosk ? kAdditionalPrimaryButton : kPrimaryButton);
+  }
+
+  void SignInOnEnrollmentScreen(
+      const test::UIPath& confirm_button = kPrimaryButton) {
     SigninFrameJS().TypeIntoPath(FakeGaiaMixin::kFakeUserEmail,
                                  FakeGaiaMixin::kEmailPath);
+    auto back_button_waiter = CreateGaiaPageEventWaiter("backButton");
     test::OobeJS().ClickOnPath(kPrimaryButton);
+    back_button_waiter->Wait();
+
     SigninFrameJS().TypeIntoPath(FakeGaiaMixin::kFakeUserPassword,
                                  FakeGaiaMixin::kPasswordPath);
-    if (enroll_kiosk) {
-      test::OobeJS().ClickOnPath(kAdditionalPrimaryButton);
-    } else {
-      test::OobeJS().ClickOnPath(kPrimaryButton);
-    }
+    test::OobeJS().CreateVisibilityWaiter(true, confirm_button)->Wait();
+    test::OobeJS().ClickOnPath(confirm_button);
   }
 
   std::unique_ptr<LoginOrLockScreenVisibleWaiter> CreateLoginVisibleWaiter() {
@@ -1279,24 +1288,9 @@ class KioskEnrollmentPolicyServerTest
     : public EnrollmentEmbeddedPolicyServerBase {
  public:
   void TriggerKioskEnrollmentAndSignInSuccessfully(bool enroll_kiosk = false) {
-    host()->HandleAccelerator(LoginAcceleratorAction::kStartKioskEnrollment);
-    OobeScreenWaiter(EnrollmentScreenView::kScreenId).Wait();
-
-    ASSERT_FALSE(StartupUtils::IsDeviceRegistered(
-        CHECK_DEREF(g_browser_process->local_state())));
-    ASSERT_FALSE(InstallAttributes::Get()->IsEnterpriseManaged());
-    WaitForGaiaPageBackButtonUpdate();
-
-    SigninFrameJS().TypeIntoPath(FakeGaiaMixin::kFakeUserEmail,
-                                 FakeGaiaMixin::kEmailPath);
-    test::OobeJS().ClickOnPath(kPrimaryButton);
-    SigninFrameJS().TypeIntoPath(FakeGaiaMixin::kFakeUserPassword,
-                                 FakeGaiaMixin::kPasswordPath);
-    if (enroll_kiosk) {
-      test::OobeJS().ClickOnPath(kPrimaryButton);
-    } else {
-      test::OobeJS().ClickOnPath(kAdditionalPrimaryButton);
-    }
+    StartEnrollmentAndSignInSuccessfully(
+        LoginAcceleratorAction::kStartKioskEnrollment,
+        enroll_kiosk ? kPrimaryButton : kAdditionalPrimaryButton);
   }
 };
 
