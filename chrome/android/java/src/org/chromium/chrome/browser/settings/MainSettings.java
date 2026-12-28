@@ -657,7 +657,7 @@ public class MainSettings extends ChromeBaseSettingsFragment
 
     /**
      * Gives each top-level row a colored, circular icon. Rows without an icon mapping in {@link
-     * SettingsIconFactory} (e.g. sign in, Google services) keep their own.
+     * SettingsIconFactory} (e.g. sign in) keep their own.
      */
     private void applyRowIcons() {
         Context context = getContext();

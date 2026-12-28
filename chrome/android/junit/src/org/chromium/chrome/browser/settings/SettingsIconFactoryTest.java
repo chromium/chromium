@@ -72,6 +72,9 @@ public class SettingsIconFactoryTest {
         assertCircleColor(
                 IconColor.NEUTRAL,
                 MaterialColors.getColor(mContext, R.attr.colorSurfaceContainerHighest, "test"));
+        assertCircleColor(
+                IconColor.PRIMARY,
+                MaterialColors.getColor(mContext, R.attr.colorPrimaryContainer, "test"));
     }
 
     @Test
@@ -82,6 +85,9 @@ public class SettingsIconFactoryTest {
         assertEquals(
                 MaterialColors.getColor(mContext, R.attr.colorOnSurfaceVariant, "test"),
                 SettingsIconFactory.getOnContainerColor(mContext, IconColor.NEUTRAL));
+        assertEquals(
+                MaterialColors.getColor(mContext, R.attr.colorOnPrimaryContainer, "test"),
+                SettingsIconFactory.getOnContainerColor(mContext, IconColor.PRIMARY));
     }
 
     @Test
@@ -109,8 +115,28 @@ public class SettingsIconFactoryTest {
     @Test
     public void testCreateForKey_unmappedRowsKeepTheirOwnIcon() {
         assertNull(SettingsIconFactory.createForKey(mContext, MainSettings.PREF_SIGN_IN));
-        assertNull(SettingsIconFactory.createForKey(mContext, MainSettings.PREF_GOOGLE_SERVICES));
         assertNull(SettingsIconFactory.createForKey(mContext, "unknown_key"));
+    }
+
+    /** Google services gets the same 40dp circle as the other rows, not its 48dp padded icon. */
+    @Test
+    public void testCreateForKey_googleServicesMatchesOtherRowSizes() {
+        LayerDrawable googleServices =
+                (LayerDrawable)
+                        SettingsIconFactory.createForKey(
+                                mContext, MainSettings.PREF_GOOGLE_SERVICES);
+        LayerDrawable privacy =
+                (LayerDrawable)
+                        SettingsIconFactory.createForKey(mContext, MainSettings.PREF_PRIVACY);
+
+        assertEquals(privacy.getIntrinsicWidth(), googleServices.getIntrinsicWidth());
+        assertEquals(privacy.getIntrinsicHeight(), googleServices.getIntrinsicHeight());
+        assertEquals(privacy.getLayerWidth(1), googleServices.getLayerWidth(1));
+        assertEquals(privacy.getLayerHeight(1), googleServices.getLayerHeight(1));
+        GradientDrawable circle = (GradientDrawable) googleServices.getDrawable(0);
+        assertEquals(
+                MaterialColors.getColor(mContext, R.attr.colorPrimaryContainer, "test"),
+                circle.getColor().getDefaultColor());
     }
 
     @Test
