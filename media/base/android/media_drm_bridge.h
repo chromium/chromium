@@ -357,6 +357,9 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
       SupportsRawCencInitData_FeatureFlagDisabledAndDefaultDelegate);
   FRIEND_TEST_ALL_PREFIXES(
       MediaDrmBridgeTest,
+      PostToTaskRunner_RunsListenersAfterPendingPromiseResolution);
+  FRIEND_TEST_ALL_PREFIXES(
+      MediaDrmBridgeTest,
       UpdateSession_ClearKey_DeliversListenerCallbacksOnTaskRunner);
   // For DeleteSoon() in DeleteOnCorrectThread().
   friend class base::DeleteHelper<MediaDrmBridge>;

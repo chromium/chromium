@@ -31,6 +31,7 @@
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/system/sys_info.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/types/pass_key.h"
 #include "base/version.h"
@@ -813,10 +814,13 @@ void MediaDrmBridge::SetFailSetOriginForTesting(bool fail) {
 
 void MediaDrmBridge::PostToTaskRunner(base::OnceClosure runnable) {
   // Called from the MediaDrm listener Executor (typically on a Binder thread).
-  // Must always post asynchronously rather than running inline so that session
-  // events triggered during a synchronous MediaDrm JNI call (e.g. restoreKeys)
-  // execute after the enclosing method queues its promise resolution.
-  task_runner_->PostTask(FROM_HERE, std::move(runnable));
+  // Re-post once on |task_runner_| so listener callbacks fired during a
+  // synchronous MediaDrm JNI call (e.g. provideKeyResponse() firing
+  // EVENT_KEY_REQUIRED -> getKeyRequest(), or restoreKeys() firing
+  // onKeyStatusChange()) run after any promise resolution queued when that JNI
+  // call returns, instead of head-of-line blocking it.
+  task_runner_->PostTask(FROM_HERE,
+                         base::BindPostTask(task_runner_, std::move(runnable)));
 }
 
 //------------------------------------------------------------------------------

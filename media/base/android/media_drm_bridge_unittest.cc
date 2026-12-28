@@ -884,6 +884,77 @@ TEST_F(MediaDrmBridgeTest,
   close_loop.Run();
 }
 
+TEST_F(MediaDrmBridgeTest,
+       PostToTaskRunner_RunsListenersAfterPendingPromiseResolution) {
+  auto creation_result = MediaDrmBridge::CreateInternal(
+      base::ToVector(kClearKeyUuid), kEmptyOrigin, kDefault, "Test",
+      /*requires_media_crypto=*/false,
+      std::make_unique<MediaDrmStorageBridge>(), base::NullCallback(),
+      base::DoNothing(), base::DoNothing(), base::DoNothing(),
+      base::DoNothing());
+  if (!creation_result.has_value() &&
+      creation_result.error() == CreateCdmStatus::kUnsupportedKeySystem) {
+    GTEST_SKIP() << "ClearKey not supported on device.";
+  }
+  ASSERT_TRUE(creation_result.has_value());
+  scoped_refptr<MediaDrmBridge> bridge = std::move(creation_result).value();
+
+  std::vector<std::string> execution_order;
+  base::RunLoop run_loop;
+  base::RepeatingClosure done = base::BarrierClosure(3, run_loop.QuitClosure());
+
+  uint32_t promise_id = bridge->cdm_promise_adapter_.SavePromise(
+      std::make_unique<CdmCallbackPromise<>>(
+          base::BindOnce(
+              [](std::vector<std::string>* order, base::RepeatingClosure done) {
+                order->push_back("promise_resolved");
+                done.Run();
+              },
+              &execution_order, done),
+          base::BindOnce(
+              [](CdmPromise::Exception, uint32_t, const std::string&) {
+                ADD_FAILURE() << "Expected resolution";
+              })),
+      __func__);
+
+  // Simulate MediaDrm listener callbacks posted from a Binder thread while
+  // provideKeyResponse() is still executing, followed by OnPromiseResolved()
+  // queued when provideKeyResponse() returns. The promise must resolve before
+  // either listener runs, and multiple listeners must retain FIFO order.
+  bridge->PostToTaskRunner(base::BindOnce(
+      [](std::vector<std::string>* order, base::RepeatingClosure done) {
+        order->push_back("listener_1");
+        done.Run();
+      },
+      &execution_order, done));
+  bridge->PostToTaskRunner(base::BindOnce(
+      [](std::vector<std::string>* order, base::RepeatingClosure done) {
+        order->push_back("listener_2");
+        done.Run();
+      },
+      &execution_order, done));
+  bridge->OnPromiseResolved(promise_id);
+
+  run_loop.Run();
+  EXPECT_THAT(
+      execution_order,
+      testing::ElementsAre("promise_resolved", "listener_1", "listener_2"));
+
+  // Re-posting must remain safe if the bridge is released before the trampoline
+  // executes (it must not retain `this`).
+  base::RunLoop release_loop;
+  bool ran_after_release = false;
+  bridge->PostToTaskRunner(base::BindOnce(
+      [](bool* ran, base::OnceClosure quit) {
+        *ran = true;
+        std::move(quit).Run();
+      },
+      &ran_after_release, release_loop.QuitClosure()));
+  bridge.reset();
+  release_loop.Run();
+  EXPECT_TRUE(ran_after_release);
+}
+
 TEST_F(MediaDrmBridgeTest, SupportsRawCencInitData_CachesPerInstance) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(kMediaDrmRawCencInitData);
