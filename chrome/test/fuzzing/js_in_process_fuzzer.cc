@@ -24,6 +24,7 @@
 #include "components/permissions/permissions_client.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test_utils.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -46,6 +47,10 @@ class JsInProcessFuzzer : public InProcessFuzzer {
   int Fuzz(const uint8_t* data, size_t size) override;
 
  private:
+  // Runs `js` in the main frame of `contents`, sharing the document with the
+  // programs run before it.
+  int RunInMainFrame(content::WebContents* contents, std::string_view js);
+
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
@@ -226,6 +231,7 @@ JsInProcessFuzzer::GetChromiumCommandLineArguments() {
 
 int JsInProcessFuzzer::Fuzz(const uint8_t* data, size_t size) {
   std::string_view js_str(reinterpret_cast<const char*>(data), size);
+
   content::WebContents* contents =
       browser()->tab_strip_model()->GetActiveWebContents();
 
@@ -245,7 +251,11 @@ int JsInProcessFuzzer::Fuzz(const uint8_t* data, size_t size) {
     }
   }
 
-  content::RenderFrameHost* rfh = contents->GetPrimaryMainFrame();
+  return RunInMainFrame(contents, js_str);
+}
+
+int JsInProcessFuzzer::RunInMainFrame(content::WebContents* contents,
+                                      std::string_view js) {
   // Execute JS within an existing page - that's the essence of this
   // fuzzer and why it's much quicker than html_in_process_fuzzer
   // or page_load_in_process_fuzzer.
@@ -255,7 +265,8 @@ int JsInProcessFuzzer::Fuzz(const uint8_t* data, size_t size) {
   // so that this can in theory explore APIs which are gated behind that
   // restriction (subject to future developments with dictionaries, corpora,
   // etc.)
-  testing::AssertionResult res = content::ExecJs(rfh, js_str);
+  testing::AssertionResult res =
+      content::ExecJs(contents->GetPrimaryMainFrame(), js);
   if (kIsFuzzilli && !res) {
     // Fuzzilli needs to know when an exception was uncaught.
     return -1;
