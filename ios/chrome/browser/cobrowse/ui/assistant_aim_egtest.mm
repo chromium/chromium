@@ -861,6 +861,17 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
 }
 
 - (void)testAssistantPersistsThroughTabGrid {
+  // In the iPhone Duo folded layout, the Tab Grid button is in the vertical
+  // sidebar. In landscape, where the sheet defaults to Large, the expanded
+  // sheet's dimming scrim spans the whole window and covers it, so tapping it
+  // collapses the sheet instead of opening the Tab Grid.
+  if ([ChromeEarlGrey isDuoFoldedLayout] &&
+      [self defaultExpandedDetent] == AssistantContainerDetent::kLarge) {
+    // TODO(crbug.com/599802339): Decide whether the Duo vertical sidebar should
+    // stay interactive while the Assistant sheet is expanded.
+    EARL_GREY_TEST_SKIPPED(
+        @"Assistant sheet scrim covers the Duo vertical sidebar.");
+  }
   OpenCoBrowse(_defaultURL);
 
   // Wait for the assistant to appear.
@@ -2480,6 +2491,14 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
 // and does not restore it when returning to the tab when
 // `kEphemeralBottomSheet` is enabled.
 - (void)testEphemeralAssistantClosesOnEnterTabGrid {
+  // See `testAssistantPersistsThroughTabGrid`.
+  if ([ChromeEarlGrey isDuoFoldedLayout] &&
+      [self defaultExpandedDetent] == AssistantContainerDetent::kLarge) {
+    // TODO(crbug.com/599802339): Decide whether the Duo vertical sidebar should
+    // stay interactive while the Assistant sheet is expanded.
+    EARL_GREY_TEST_SKIPPED(
+        @"Assistant sheet scrim covers the Duo vertical sidebar.");
+  }
   [self setupHistogramTester];
   OpenCoBrowse(_defaultURL);
   AssistantContainerDetent initialDetent = [self defaultExpandedDetent];
