@@ -1663,6 +1663,51 @@ TEST(ShellIntegrationLinuxTest,
                   "https://evil.example/?%%4DimeType=x-scheme-handler/https;"));
 }
 
+TEST(ShellIntegrationLinuxTest,
+     GetDesktopFileContentsForUrlShortcutEscapesBackslashes) {
+  std::string contents = GetDesktopFileContentsForUrlShortcut(
+      "Title", GURL("https://example.com/?a=\\t--b\\045c"),
+      base::FilePath("/tmp/icon.png"), base::FilePath("/tmp/profile"));
+
+  // The URL follows a switch terminator and has no backslashes left.
+  size_t exec_start = contents.find("\nExec=");
+  ASSERT_NE(exec_start, std::string::npos);
+  std::string exec = contents.substr(
+      exec_start, contents.find('\n', exec_start + 1) - exec_start);
+  EXPECT_THAT(exec, testing::EndsWith(
+                        " -- \"https://example.com/?a=%%5Ct--b%%5C045c\""));
+  EXPECT_THAT(exec, testing::Not(testing::HasSubstr("\\")));
+}
+
+TEST(ShellIntegrationLinuxTest, GetDesktopFileContentsEscapesBackslashes) {
+  base::ScopedEnvironmentVariableOverride scoped_override(
+      "CHROME_WEB_APP_DESKTOP_ID_PREFIX");
+  std::set<web_app::DesktopActionInfo> action_info = {
+      web_app::DesktopActionInfo("action1", "Action 1",
+                                 GURL("https://example.com/?a=\\t--b")),
+  };
+
+  std::string contents = GetDesktopFileContents(
+      base::FilePath("/opt/google/chrome/google-chrome"),
+      web_app::GenerateApplicationNameFromAppId("TestAppId"),
+      GURL("https://example.com"), "TestAppId", u"App", "IconName",
+      base::FilePath("Default"), "", "", false, "", action_info);
+
+  EXPECT_THAT(contents,
+              testing::HasSubstr("--app-launch-url-for-shortcuts-menu-item="
+                                 "https://example.com/?a=%%5Ct--b\"\n"));
+
+  // Without an extension ID, the URL is passed with --app.
+  contents = GetDesktopFileContents(
+      base::FilePath("/opt/google/chrome/google-chrome"),
+      web_app::GenerateApplicationNameFromURL(GURL("https://example.com")),
+      GURL("https://example.com/?a=\\t--b"), "", u"App", "IconName",
+      base::FilePath("Default"), "", "", false, "", {});
+
+  EXPECT_THAT(contents, testing::HasSubstr(
+                            "\"--app=https://example.com/?a=%%5Ct--b\"\n"));
+}
+
 }  // namespace shell_integration_linux
 
 namespace shell_integration {

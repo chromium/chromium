@@ -199,6 +199,8 @@ base::CommandLine CommandLineArgsForUrlShortcut(
   base::CommandLine new_cmd_line(chrome_exe_program);
   AppendProfileArgs(profile_path, &new_cmd_line);
   new_cmd_line.AppendSwitch(switches::kIgnoreProfileDirectoryIfNotExists);
+  // Ensure the URL is never interpreted as a switch.
+  new_cmd_line.AppendArg("--");
   new_cmd_line.AppendArg(url.spec());
 
   return new_cmd_line;

@@ -251,6 +251,21 @@ std::string GetDesktopBaseName(const std::string& desktop_file_name) {
   return remainder ? std::string(*remainder) : desktop_file_name;
 }
 
+// Returns `url` with every backslash percent-encoded. URLs can contain
+// web-controlled backslashes (e.g. in the query), and some desktop file
+// launchers (such as xdg-open's generic backend) unescape the Exec key more
+// than once, so backslashes must not reach it from URL arguments.
+GURL EscapeBackslashesForDesktopFileExec(const GURL& url) {
+  if (!url.is_valid()) {
+    return url;
+  }
+  std::string spec;
+  if (!base::ReplaceChars(url.spec(), "\\", "%5C", &spec)) {
+    return url;
+  }
+  return GURL(spec);
+}
+
 #if defined(USE_GLIB)
 // Quote a string such that it appears as one verbatim argument for the Exec
 // key in a desktop file.
@@ -334,7 +349,8 @@ void SetActionsForDesktopApplication(
     g_key_file_set_string(key_file, section_title.c_str(), "Name",
                           info.name.c_str());
 
-    std::string launch_url_str = info.exec_launch_url.spec();
+    std::string launch_url_str =
+        EscapeBackslashesForDesktopFileExec(info.exec_launch_url).spec();
     base::CommandLine current_cmd(command_line);
     current_cmd.AppendSwitchASCII(switches::kAppLaunchUrlForShortcutsMenuItem,
                                   launch_url_str);
@@ -868,7 +884,8 @@ std::string GetDesktopFileContents(
     const std::string& run_on_os_login_mode,
     std::set<web_app::DesktopActionInfo> action_info) {
   base::CommandLine cmd_line = shell_integration::CommandLineArgsForLauncher(
-      url, extension_id, profile_path, run_on_os_login_mode);
+      EscapeBackslashesForDesktopFileExec(url), extension_id, profile_path,
+      run_on_os_login_mode);
   cmd_line.SetProgram(chrome_exe_path);
   const std::string wmclass =
       extension_id.empty() ? GetWMClassFromAppName(app_name)
@@ -1035,8 +1052,9 @@ std::string GetDesktopFileContentsForUrlShortcut(
   base::FilePath chrome_exe_path =
       shell_integration_linux::internal::GetChromeExePath();
   base::CommandLine command_line =
-      shell_integration::CommandLineArgsForUrlShortcut(chrome_exe_path,
-                                                       profile_path, url);
+      shell_integration::CommandLineArgsForUrlShortcut(
+          chrome_exe_path, profile_path,
+          EscapeBackslashesForDesktopFileExec(url));
 
   // See http://standards.freedesktop.org/desktop-entry-spec/latest/
   GKeyFile* key_file = g_key_file_new();
