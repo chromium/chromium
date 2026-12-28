@@ -6026,9 +6026,12 @@ targets.bundle(
     per_test_modifications = {
         # Only the //components/openscreen_platform and Cast channel and
         # certificate tests, which don't have their own test binaries.
+        # Open Screen's Chromium builders run with use_swarming = False, so
+        # LocalGTestTest invokes runtest.py from checkout_dir (above src/)
+        # rather than from out/<dir>.
         "components_unittests": targets.mixin(
             args = [
-                "--test-launcher-filter-file=../../testing/buildbot/filters/openscreen.components_unittests.filter",
+                "--test-launcher-filter-file=src/testing/buildbot/filters/openscreen.components_unittests.filter",
             ],
         ),
     },
