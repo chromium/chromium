@@ -84,7 +84,6 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/chrome_pages.h"
-#include "chrome/browser/ui/cocoa/apps/quit_with_apps_controller_mac.h"
 #import "chrome/browser/ui/cocoa/bookmarks/bookmark_menu_bridge.h"
 #import "chrome/browser/ui/cocoa/confirm_quit.h"
 #import "chrome/browser/ui/cocoa/confirm_quit_panel_controller.h"
@@ -727,9 +726,6 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
   std::unique_ptr<PrefChangeRegistrar> _profilePrefRegistrar;
   PrefChangeRegistrar _localPrefRegistrar;
 
-  // Displays a notification when quitting while apps are running.
-  scoped_refptr<QuitWithAppsController> _quitWithAppsController;
-
   // Responsible for maintaining all state related to the Handoff feature.
   HandoffManager* __strong _handoffManager;
 
@@ -976,25 +972,6 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
   if (![self shouldQuitWithInProgressDownloads]) {
     // Clear restart state if a relaunch was aborted at the downloads prompt.
     browser_shutdown::SetTryingToQuit(false);
-    return;
-  }
-
-  // Check for active apps. If quitting is prevented, only close browsers and
-  // sessions.
-  if (!isPoweringOff && _quitWithAppsController.get() &&
-      !_quitWithAppsController->ShouldQuit()) {
-    // Clear restart state because Chrome is staying open for active apps.
-    browser_shutdown::SetTryingToQuit(false);
-    chrome::OnClosingAllBrowsers(true);
-    // This will close all browser sessions.
-    chrome::CloseAllBrowsers();
-
-    // At this point, the user has already chosen to cancel downloads. If we
-    // were to shut down as usual, the downloads would be cancelled in
-    // DownloadCoreService::Shutdown().
-    DownloadCoreService::CancelAllDownloads(
-        DownloadCoreService::CancelDownloadsTrigger::kShutdown);
-
     return;
   }
 
@@ -1329,10 +1306,6 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
   CHECK(!_startupComplete);
 
   [self setUpdateCheckInterval];
-
-  // If enabled, keep Chrome alive when apps are open instead of quitting all
-  // apps.
-  _quitWithAppsController = new QuitWithAppsController();
 
   // Dynamically update shortcuts for "Close Window" and "Close Tab" menu items.
   [self fileMenu].delegate = self;

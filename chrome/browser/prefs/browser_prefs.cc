@@ -523,7 +523,6 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/media/webrtc/system_media_capture_permissions_stats_mac.h"
-#include "chrome/browser/ui/cocoa/apps/quit_with_apps_controller_mac.h"
 #include "chrome/browser/ui/cocoa/confirm_quit.h"
 #include "chrome/browser/ui/views/frame/glass_frame_service.h"
 #include "chrome/browser/web_applications/os_integration/mac/app_shim_registry.h"
@@ -1349,6 +1348,12 @@ constexpr char kFuseboxAimQuerySubmitted[] =
 constexpr char kWebAuthnTouchIdLastUsed[] = "webauthn.touchid.last_used";
 #endif  // BUILDFLAG(IS_MAC)
 
+#if BUILDFLAG(IS_MAC)
+// Deprecated 12/2026.
+constexpr char kNotifyWhenAppsKeepChromeAlive[] =
+    "apps.notify-when-apps-keep-chrome-alive";
+#endif  // BUILDFLAG(IS_MAC)
+
 // Register local state used only for migration (clearing or moving to a new
 // key).
 void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
@@ -1458,6 +1463,11 @@ void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
   registry->RegisterDictionaryPref(kPrintingOAuth2AuthorizationServers);
   registry->RegisterDictionaryPref(kComponentUpdaterMetadata);
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_MAC)
+  // Deprecated 12/2026.
+  registry->RegisterBooleanPref(kNotifyWhenAppsKeepChromeAlive, true);
+#endif  // BUILDFLAG(IS_MAC)
 }
 
 // Register prefs used only for migration (clearing or moving to a new key).
@@ -2253,7 +2263,6 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
 
 #if BUILDFLAG(IS_MAC)
   confirm_quit::RegisterLocalState(registry);
-  QuitWithAppsController::RegisterPrefs(registry);
   system_media_permissions::RegisterSystemMediaPermissionStatesPrefs(registry);
   AppShimRegistry::Get()->RegisterLocalPrefs(registry);
   GlassFrameService::RegisterLocalStatePrefs(registry);
@@ -3087,6 +3096,11 @@ void MigrateObsoleteLocalStatePrefs(PrefService* local_state) {
   local_state->ClearPref(kPrintingOAuth2AuthorizationServers);
   local_state->ClearPref(kComponentUpdaterMetadata);
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_MAC)
+  // Added 12/2026.
+  local_state->ClearPref(kNotifyWhenAppsKeepChromeAlive);
+#endif  // BUILDFLAG(IS_MAC)
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.
   // END_MIGRATE_OBSOLETE_LOCAL_STATE_PREFS

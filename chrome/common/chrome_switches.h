@@ -908,10 +908,6 @@ inline constexpr char kWmClass[] = "class";
 #endif
 
 #if BUILDFLAG(IS_MAC)
-// Prevents Chrome from quitting when Chrome Apps are open.
-inline constexpr char kAppsKeepChromeAliveInTests[] =
-    "apps-keep-chrome-alive-in-tests";
-
 // Enable user metrics from within the installer.
 inline constexpr char kEnableUserMetrics[] = "enable-user-metrics";
 

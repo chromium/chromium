@@ -3510,22 +3510,6 @@ are declared in tools/grit/grit_args.gni.
       <if expr="not use_titlecase">
       </if>
 
-      <!-- Quit all apps confirmation dialog -->
-      <if expr="is_macosx">
-        <message name="IDS_QUIT_WITH_APPS_NOTIFICATION_DISPLAY_SOURCE" desc="Display source for the notification when quitting with apps open.">
-          Quit
-        </message>
-        <message name="IDS_QUIT_WITH_APPS_EXPLANATION" desc="Text displayed in a notification explaining that Chrome will continue running in the background as long as there are Chrome Apps open.">
-          Chrome will keep running while Chrome Apps are open.
-        </message>
-        <message name="IDS_QUIT_WITH_APPS_QUIT_LABEL" desc="Button text to quit all running Chrome apps.">
-          Quit all Chrome Apps
-        </message>
-        <message name="IDS_QUIT_WITH_APPS_SUPPRESSION_LABEL" desc="Button text to prevent a notification from showing in future.">
-          Don't show this again
-        </message>
-      </if>
-
       <!-- "Create application shortcuts" menu item -->
       <message name="IDS_ADD_TO_OS_LAUNCH_SURFACE" desc="Menu text for adding a bookmark app shortcut to the operating system.">
         Create &amp;shortcut...
