@@ -6,6 +6,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
+#import "base/functional/bind.h"
 #import "base/ios/ios_util.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/timer/timer.h"
@@ -21,11 +22,6 @@ namespace {
 
 // Delay between a recording of a new configuration.
 static constexpr base::TimeDelta kRecordDelay = base::Seconds(20);
-
-// Timer callback for recording configuration after a delay.
-void RecordWindowGeometryMetrics(WindowConfigurationRecorder* recorder) {
-  [recorder recordConfiguration];
-}
 
 // Returns all Foreground active windows that are Chrome windows.
 NSArray<UIWindow*>* ForegroundWindowsForApplication(
@@ -58,7 +54,7 @@ NSArray<UIWindow*>* ForegroundWindowsForApplication(
 }
 
 - (instancetype)init {
-  if (self == [super init]) {
+  if ((self = [super init])) {
     // When the app becomes active, set recording on.
     [[NSNotificationCenter defaultCenter]
         addObserver:self
@@ -95,9 +91,10 @@ NSArray<UIWindow*>* ForegroundWindowsForApplication(
   if (recording_timer_.IsRunning()) {
     recording_timer_.Reset();
   } else {
-    recording_timer_.Start(
-        FROM_HERE, kRecordDelay,
-        base::BindRepeating(&RecordWindowGeometryMetrics, self));
+    __weak __typeof(self) weakSelf = self;
+    recording_timer_.Start(FROM_HERE, kRecordDelay, base::BindRepeating(^{
+                             [weakSelf recordConfiguration];
+                           }));
   }
 }
 
