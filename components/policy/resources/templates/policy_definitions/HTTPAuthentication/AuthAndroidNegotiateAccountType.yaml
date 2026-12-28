@@ -1,15 +1,15 @@
 caption: Account type for <ph name="HTTP_NEGOTIATE">HTTP Negotiate</ph> authentication
 desc: |-
-  Setting the policy specifies the type of accounts provided by the Android authentication app that supports <ph name="HTTP_NEGOTIATE">HTTP Negotiate</ph> authentication (such as Kerberos authentication). This information should be available from the supplier of the authentication app. For details, see The Chromium Projects ( https://goo.gl/hajyfN )
+  Setting the policy specifies the type of accounts provided by the Android authentication app that supports <ph name="HTTP_NEGOTIATE">HTTP Negotiate</ph> authentication (such as Kerberos authentication). This information should be available from the supplier of the authentication app. For details, see The Chromium Projects ( https://www.chromium.org/developers/design-documents/http-authentication/writing-a-spnego-authenticator-for-chrome-on-android/ ).
 
         Leaving the policy unset turns off <ph name="HTTP_NEGOTIATE">HTTP Negotiate</ph> authentication on Android.
 example_value: com.example.spnego
 features:
-  dynamic_refresh: false
+  dynamic_refresh: true
   per_profile: false
 owners:
 - file://components/policy/OWNERS
-- rsorokin@chromium.org
+- file://net/OWNERS
 schema:
   type: string
 supported_on:
