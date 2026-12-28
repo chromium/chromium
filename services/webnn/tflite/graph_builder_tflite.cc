@@ -4284,12 +4284,14 @@ auto GraphBuilderTflite::InsertPadOperation(const TensorInfo& input_tensor_info,
   return output_tensor_index;
 }
 
-auto GraphBuilderTflite::SerializeTransposedConstant2D(OperandId operand_id)
+auto GraphBuilderTflite::SerializeTransposedConstant(
+    OperandId operand_id,
+    base::span<const int32_t> permutation)
     -> base::expected<TensorIndex, std::string> {
   const mojom::Operand& operand = GetOperand(operand_id);
   const OperandDescriptor& descriptor = operand.descriptor;
   const std::vector<uint32_t>& shape = descriptor.shape();
-  CHECK_EQ(shape.size(), 2u);
+  CHECK_EQ(shape.size(), permutation.size());
 
   // TODO(crbug.com/428232161): Support sub-byte transposes.
   const size_t bit_size =
@@ -4299,13 +4301,15 @@ auto GraphBuilderTflite::SerializeTransposedConstant2D(OperandId operand_id)
   auto it = constant_operands_->find(operand_id);
   CHECK(it != constant_operands_->end());
 
-  static constexpr std::array<uint32_t, 2> kPermutation = {1u, 0u};
+  const std::vector<uint32_t> unsigned_permutation(permutation.begin(),
+                                                   permutation.end());
   const base::HeapArray<uint8_t> transposed = TransposeConstantData(
-      it->second->ByteSpan(), shape, kPermutation, bit_size / 8);
+      it->second->ByteSpan(), shape, unsigned_permutation, bit_size / 8);
 
-  const std::array<int32_t, 2> transposed_shape = {
-      base::checked_cast<int32_t>(shape[1]),
-      base::checked_cast<int32_t>(shape[0])};
+  std::vector<int32_t> transposed_shape(shape.size());
+  for (size_t i = 0; i < permutation.size(); ++i) {
+    transposed_shape[i] = base::checked_cast<int32_t>(shape[permutation[i]]);
+  }
 
   ASSIGN_OR_RETURN(
       const BufferInfo buffer_info,
@@ -6562,6 +6566,9 @@ auto GraphBuilderTflite::SerializeGemm(const mojom::Gemm& gemm)
                        /*operation_supports_float16=*/false, fuse_dequantize));
   TensorIndex a_tensor_index = a_tensor_info.index;
 
+  // The permutation transpose first or second 2-D tensor.
+  static constexpr std::array<int32_t, 2> permutation = {1, 0};
+
   // The WebNN Gemm follows the expression `alpha * A * B + beta * C`, where
   // A is a 2-D tensor with shape [M, K], B is a 2-D tensor with shape [K,
   // N] by default options, but Tflite Fully Connected's input and filter
@@ -6585,8 +6592,8 @@ auto GraphBuilderTflite::SerializeGemm(const mojom::Gemm& gemm)
   TensorIndex b_tensor_index;
   std::optional<TensorInfo> b_tensor_info;
   if (fold_b_transpose) {
-    ASSIGN_OR_RETURN(b_tensor_index,
-                     SerializeTransposedConstant2D(gemm.b_operand_id));
+    ASSIGN_OR_RETURN(b_tensor_index, SerializeTransposedConstant(
+                                         gemm.b_operand_id, permutation));
   } else {
     ASSIGN_OR_RETURN(
         const TensorInfo& serialized_b,
@@ -6632,8 +6639,6 @@ auto GraphBuilderTflite::SerializeGemm(const mojom::Gemm& gemm)
         builder_.CreateVector<TensorIndex>(op_outputs));
   }
 
-  // The permutation transpose first or second 2-D tensor.
-  static constexpr std::array<int32_t, 2> permutation = {1, 0};
   if (gemm.a_transpose) {
     ASSIGN_OR_RETURN(a_tensor_index,
                      InsertTransposeOperation(a_tensor_info, permutation));
@@ -10483,10 +10488,36 @@ auto GraphBuilderTflite::SerializeSoftmax(const mojom::Softmax& softmax)
   ASSIGN_OR_RETURN(std::optional<TensorInfo> quantized_output,
                    CanFuseQuantizeAndGetOutput(softmax));
   const bool fuse_dequantize = quantized_output.has_value();
-  ASSIGN_OR_RETURN(const TensorInfo& input_tensor_info,
-                   SerializeInputTensorInfo(
-                       softmax.input_operand_id, /*quantize_params=*/0,
-                       /*operation_supports_float16=*/false, fuse_dequantize));
+
+  const mojom::Operand& input_operand = GetOperand(softmax.input_operand_id);
+  const std::vector<uint32_t>& operand_shape = input_operand.descriptor.shape();
+  const size_t input_rank = operand_shape.size();
+  // LiteRT SOFTMAX only works on the last axis, so the input is transposed
+  // first if the axis is not the last dimension. When the input is a constant,
+  // apply the transpose at build time instead of emitting a TRANSPOSE
+  // operator. A TRANSPOSE whose inputs are all constant is not handled
+  // correctly by the ml_drift IR model path.
+  const bool fold_input_transpose =
+      softmax.axis != input_rank - 1 && !fuse_dequantize &&
+      input_operand.kind == mojom::Operand::Kind::kConstant;
+
+  TensorInfo input_tensor_info;
+  if (fold_input_transpose) {
+    // The untransposed constant is not serialized, so fill in only the fields
+    // used below: `dimensions` and `data_type`.
+    for (uint32_t dimension : operand_shape) {
+      input_tensor_info.dimensions.push_back(
+          base::checked_cast<int32_t>(dimension));
+    }
+    input_tensor_info.data_type = ::tflite::TensorType_FLOAT32;
+  } else {
+    ASSIGN_OR_RETURN(
+        input_tensor_info,
+        SerializeInputTensorInfo(softmax.input_operand_id,
+                                 /*quantize_params=*/0,
+                                 /*operation_supports_float16=*/false,
+                                 fuse_dequantize));
+  }
   TensorIndex output_tensor_index;
   if (fuse_dequantize) {
     output_tensor_index = quantized_output->index;
@@ -10496,7 +10527,6 @@ auto GraphBuilderTflite::SerializeSoftmax(const mojom::Softmax& softmax)
     output_tensor_index = output_tensor_info.index;
   }
 
-  const size_t input_rank = input_tensor_info.dimensions.size();
   const auto softmax_options =
       ::tflite::CreateSoftmaxOptions(builder_, /*beta=*/1.0);
   if (softmax.axis == input_rank - 1) {
@@ -10524,15 +10554,22 @@ auto GraphBuilderTflite::SerializeSoftmax(const mojom::Softmax& softmax)
     output_quantize_params = quantized_output->quantize_params;
   }
 
-  ASSIGN_OR_RETURN(const TensorIndex output_tensor_index_of_transpose,
-                   SerializeTemporaryTensorWithByteSizeCheck(
-                       transpose_dimensions, data_type, input_quantize_params));
-  ASSIGN_OR_RETURN(
-      OperatorOffset operator_offset,
-      SerializeTransposeOperation(input_tensor_info.index,
-                                  output_tensor_index_of_transpose,
-                                  input_tensor_info.dimensions, permutation));
-  operators_.emplace_back(std::move(operator_offset));
+  TensorIndex softmax_input_index;
+  if (fold_input_transpose) {
+    ASSIGN_OR_RETURN(
+        softmax_input_index,
+        SerializeTransposedConstant(softmax.input_operand_id, permutation));
+  } else {
+    ASSIGN_OR_RETURN(
+        softmax_input_index,
+        SerializeTemporaryTensorWithByteSizeCheck(
+            transpose_dimensions, data_type, input_quantize_params));
+    ASSIGN_OR_RETURN(OperatorOffset operator_offset,
+                     SerializeTransposeOperation(
+                         input_tensor_info.index, softmax_input_index,
+                         input_tensor_info.dimensions, permutation));
+    operators_.emplace_back(std::move(operator_offset));
+  }
 
   // Perform softmax.
   ASSIGN_OR_RETURN(
@@ -10540,7 +10577,7 @@ auto GraphBuilderTflite::SerializeSoftmax(const mojom::Softmax& softmax)
       SerializeTemporaryTensorWithByteSizeCheck(transpose_dimensions, data_type,
                                                 output_quantize_params));
   operators_.emplace_back(SerializeUnaryOperation(
-      ::tflite::BuiltinOperator_SOFTMAX, output_tensor_index_of_transpose,
+      ::tflite::BuiltinOperator_SOFTMAX, softmax_input_index,
       output_tensor_index_of_softmax, ::tflite::BuiltinOptions_SoftmaxOptions,
       softmax_options.Union()));
 

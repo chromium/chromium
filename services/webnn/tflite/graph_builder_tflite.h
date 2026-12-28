@@ -597,13 +597,14 @@ class GraphBuilderTflite final {
       const TensorInfo& input_tensor_info,
       base::span<const int32_t> permutation);
 
-  // Serializes the rank-2 constant `operand_id` with its two axes
-  // exchanged, so that no TRANSPOSE operator is emitted for it. A
+  // Serializes the constant `operand_id` with its axes permuted by
+  // `permutation`, so that no TRANSPOSE operator is emitted for it. A
   // float16 constant is followed by the DEQUANTIZE which unpacks it,
   // so the returned index may be that operator's output rather than
   // the constant.
-  base::expected<TensorIndex, std::string> SerializeTransposedConstant2D(
-      OperandId operand_id);
+  base::expected<TensorIndex, std::string> SerializeTransposedConstant(
+      OperandId operand_id,
+      base::span<const int32_t> permutation);
 
   // Serialize a sub graph (input * weight + bias) for gru cell.
   base::expected<TensorIndex, std::string> SerializeSubGraphMatmulAdd(
