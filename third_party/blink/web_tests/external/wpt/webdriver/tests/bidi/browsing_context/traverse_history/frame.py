@@ -57,13 +57,11 @@ def navigate_frame(bidi_session, wait_for_frame_urls):
 
 @pytest.mark.parametrize("domain", ["", "alt"], ids=["same_origin", "cross_origin"])
 async def test_navigated_frame(
-    bidi_session, current_url, new_tab, inline, wait_for_frame_urls, navigate_frame, domain
+    bidi_session, current_url, new_tab, inline, iframe, wait_for_frame_urls, navigate_frame, domain
 ):
-    frame_urls = [
-        inline("<div>frame 1</div>", domain=domain),
-        inline("<div>frame 2</div>", domain=domain),
-    ]
-    page_url = inline(f"<iframe src='{frame_urls[0]}'></iframe>")
+    frame_contents = ["<div>frame 1</div>", "<div>frame 2</div>"]
+    frame_urls = [inline(content, domain=domain) for content in frame_contents]
+    page_url = inline(iframe(frame_contents[0], domain=domain))
     await bidi_session.browsing_context.navigate(
         context=new_tab["context"], url=page_url, wait="complete"
     )
@@ -84,15 +82,13 @@ async def test_navigated_frame(
 
 @pytest.mark.parametrize("domain", ["", "alt"], ids=["same_origin", "cross_origin"])
 async def test_navigated_frame_with_child_frame(
-    bidi_session, new_tab, inline, wait_for_frame_urls, navigate_frame, domain
+    bidi_session, new_tab, inline, iframe, wait_for_frame_urls, navigate_frame, domain
 ):
-    child_url = inline("<div>child</div>", domain=domain)
-    frame_urls = [
-        inline(f"<div>frame 1</div><iframe src='{child_url}'></iframe>", domain=domain),
-        inline(f"<div>frame 2</div><iframe src='{child_url}'></iframe>", domain=domain),
-    ]
+    child_frame = iframe("<div>child</div>", domain=domain)
+    frame_contents = [f"<div>frame 1</div>{child_frame}", f"<div>frame 2</div>{child_frame}"]
+    frame_urls = [inline(content, domain=domain) for content in frame_contents]
     await bidi_session.browsing_context.navigate(
-        context=new_tab["context"], url=inline(f"<iframe src='{frame_urls[0]}'></iframe>"), wait="complete"
+        context=new_tab["context"], url=inline(iframe(frame_contents[0], domain=domain)), wait="complete"
     )
     await navigate_frame(new_tab["context"], "iframe", frame_urls[1], [frame_urls[1]])
 
@@ -129,11 +125,12 @@ async def test_two_navigated_frames(
 
 @pytest.mark.parametrize("domain", ["", "alt"], ids=["same_origin", "cross_origin"])
 async def test_fragment_navigation_in_frame(
-    bidi_session, new_tab, inline, wait_for_frame_urls, navigate_frame, domain
+    bidi_session, new_tab, inline, iframe, wait_for_frame_urls, navigate_frame, domain
 ):
-    frame_url = inline("<div>frame</div>", domain=domain)
+    frame_content = "<div>frame</div>"
+    frame_url = inline(frame_content, domain=domain)
     await bidi_session.browsing_context.navigate(
-        context=new_tab["context"], url=inline(f"<iframe src='{frame_url}'></iframe>"), wait="complete"
+        context=new_tab["context"], url=inline(iframe(frame_content, domain=domain)), wait="complete"
     )
     await navigate_frame(new_tab["context"], "iframe", frame_url + "#foo", [frame_url + "#foo"])
 
@@ -145,13 +142,11 @@ async def test_fragment_navigation_in_frame(
 
 @pytest.mark.parametrize("domain", ["", "alt"], ids=["same_origin", "cross_origin"])
 async def test_navigated_frame_and_main_frame_fragment(
-    bidi_session, current_url, new_tab, inline, wait_for_frame_urls, navigate_frame, domain
+    bidi_session, current_url, new_tab, inline, iframe, wait_for_frame_urls, navigate_frame, domain
 ):
-    frame_urls = [
-        inline("<div>frame 1</div>", domain=domain),
-        inline("<div>frame 2</div>", domain=domain),
-    ]
-    page_url = inline(f"<iframe src='{frame_urls[0]}'></iframe>")
+    frame_contents = ["<div>frame 1</div>", "<div>frame 2</div>"]
+    frame_urls = [inline(content, domain=domain) for content in frame_contents]
+    page_url = inline(iframe(frame_contents[0], domain=domain))
     await bidi_session.browsing_context.navigate(
         context=new_tab["context"], url=page_url, wait="complete"
     )
@@ -194,15 +189,13 @@ async def test_navigated_frame_with_sibling_without_src(
 
 @pytest.mark.parametrize("domain", ["", "alt"], ids=["same_origin", "cross_origin"])
 async def test_navigated_frame_after_inserting_frame_before_it(
-    bidi_session, new_tab, inline, wait_for_frame_urls, navigate_frame, domain
+    bidi_session, new_tab, inline, iframe, wait_for_frame_urls, navigate_frame, domain
 ):
-    frame_urls = [
-        inline("<div>frame 1</div>", domain=domain),
-        inline("<div>frame 2</div>", domain=domain),
-    ]
+    frame_contents = ["<div>frame 1</div>", "<div>frame 2</div>"]
+    frame_urls = [inline(content, domain=domain) for content in frame_contents]
     inserted_url = inline("<div>inserted</div>", domain=domain)
     await bidi_session.browsing_context.navigate(
-        context=new_tab["context"], url=inline(f"<iframe src='{frame_urls[0]}'></iframe>"), wait="complete"
+        context=new_tab["context"], url=inline(iframe(frame_contents[0], domain=domain)), wait="complete"
     )
     await navigate_frame(new_tab["context"], "iframe", frame_urls[1], [frame_urls[1]])
     await bidi_session.script.evaluate(

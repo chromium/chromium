@@ -558,10 +558,11 @@ async def test_service_worker(
 
 
 async def test_existing_realms_after_traverse_history(
-    bidi_session, configuration, subscribe_events, wait_for_bidi_events, new_tab, inline
+    bidi_session, configuration, subscribe_events, wait_for_bidi_events, new_tab, inline, iframe
 ):
-    frame_url = inline("<script>1</script>", domain="alt")
-    url = inline(f"<div>first</div><script>0</script><iframe src='{frame_url}'></iframe>")
+    frame_content = "<script>1</script>"
+    frame_url = inline(frame_content, domain="alt")
+    url = inline(f"<div>first</div><script>0</script>{iframe(frame_content, domain='alt')}")
     await bidi_session.browsing_context.navigate(
         context=new_tab["context"], url=url, wait="complete"
     )
