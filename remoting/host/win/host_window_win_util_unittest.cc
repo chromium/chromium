@@ -55,25 +55,27 @@ TEST(HostWindowWinUtilTest,
 }
 
 TEST(HostWindowWinUtilTest, OverridesAndClampsSystemTextScaleFactor) {
-  EXPECT_GE(GetSystemTextScaleFactor(), kMinTextScaleFactor);
-  EXPECT_LE(GetSystemTextScaleFactor(), kMaxTextScaleFactor);
+  EXPECT_GE(GetSessionUserDisplaySettings().text_scale, kMinTextScaleFactor);
+  EXPECT_LE(GetSessionUserDisplaySettings().text_scale, kMaxTextScaleFactor);
 
   {
     base::AutoReset<std::optional<double>> override_scale =
         ScopedOverrideTextScaleFactorForTesting(1.75);
-    EXPECT_DOUBLE_EQ(GetSystemTextScaleFactor(), 1.75);
+    EXPECT_DOUBLE_EQ(GetSessionUserDisplaySettings().text_scale, 1.75);
   }
 
   {
     base::AutoReset<std::optional<double>> clamped_high =
         ScopedOverrideTextScaleFactorForTesting(10.0);
-    EXPECT_DOUBLE_EQ(GetSystemTextScaleFactor(), kMaxTextScaleFactor);
+    EXPECT_DOUBLE_EQ(GetSessionUserDisplaySettings().text_scale,
+                     kMaxTextScaleFactor);
   }
 
   {
     base::AutoReset<std::optional<double>> clamped_low =
         ScopedOverrideTextScaleFactorForTesting(0.25);
-    EXPECT_DOUBLE_EQ(GetSystemTextScaleFactor(), kMinTextScaleFactor);
+    EXPECT_DOUBLE_EQ(GetSessionUserDisplaySettings().text_scale,
+                     kMinTextScaleFactor);
   }
 }
 
@@ -84,9 +86,10 @@ TEST(HostWindowWinUtilTest,
       registry_override.OverrideRegistry(HKEY_CURRENT_USER));
 
   // With an empty overridden `HKEY_CURRENT_USER` (no `Accessibility` subkey),
-  // `GetSystemTextScaleFactor()` falls back cleanly within bounds.
-  EXPECT_GE(GetSystemTextScaleFactor(), kMinTextScaleFactor);
-  EXPECT_LE(GetSystemTextScaleFactor(), kMaxTextScaleFactor);
+  // `GetSessionUserDisplaySettings().text_scale` falls back cleanly within
+  // bounds.
+  EXPECT_GE(GetSessionUserDisplaySettings().text_scale, kMinTextScaleFactor);
+  EXPECT_LE(GetSessionUserDisplaySettings().text_scale, kMaxTextScaleFactor);
 
   base::win::RegKey accessibility_key;
   ASSERT_EQ(accessibility_key.Create(HKEY_CURRENT_USER,
@@ -97,30 +100,32 @@ TEST(HostWindowWinUtilTest,
   ASSERT_EQ(
       accessibility_key.WriteValue(L"TextScaleFactor", static_cast<DWORD>(0)),
       ERROR_SUCCESS);
-  EXPECT_GE(GetSystemTextScaleFactor(), kMinTextScaleFactor);
-  EXPECT_LE(GetSystemTextScaleFactor(), kMaxTextScaleFactor);
+  EXPECT_GE(GetSessionUserDisplaySettings().text_scale, kMinTextScaleFactor);
+  EXPECT_LE(GetSessionUserDisplaySettings().text_scale, kMaxTextScaleFactor);
 
   ASSERT_EQ(
       accessibility_key.WriteValue(L"TextScaleFactor", static_cast<DWORD>(175)),
       ERROR_SUCCESS);
-  EXPECT_DOUBLE_EQ(GetSystemTextScaleFactor(), 1.75);
+  EXPECT_DOUBLE_EQ(GetSessionUserDisplaySettings().text_scale, 1.75);
 
   // An explicit `100` (1.0x) in `TextScaleFactor` takes precedence over any
   // logon-time `SPI_GETNONCLIENTMETRICS` message font scale.
   ASSERT_EQ(
       accessibility_key.WriteValue(L"TextScaleFactor", static_cast<DWORD>(100)),
       ERROR_SUCCESS);
-  EXPECT_DOUBLE_EQ(GetSystemTextScaleFactor(), 1.0);
+  EXPECT_DOUBLE_EQ(GetSessionUserDisplaySettings().text_scale, 1.0);
 
   ASSERT_EQ(
       accessibility_key.WriteValue(L"TextScaleFactor", static_cast<DWORD>(300)),
       ERROR_SUCCESS);
-  EXPECT_DOUBLE_EQ(GetSystemTextScaleFactor(), kMaxTextScaleFactor);
+  EXPECT_DOUBLE_EQ(GetSessionUserDisplaySettings().text_scale,
+                   kMaxTextScaleFactor);
 
   ASSERT_EQ(
       accessibility_key.WriteValue(L"TextScaleFactor", static_cast<DWORD>(50)),
       ERROR_SUCCESS);
-  EXPECT_DOUBLE_EQ(GetSystemTextScaleFactor(), kMinTextScaleFactor);
+  EXPECT_DOUBLE_EQ(GetSessionUserDisplaySettings().text_scale,
+                   kMinTextScaleFactor);
 }
 
 TEST(HostWindowWinUtilTest,
@@ -238,6 +243,89 @@ TEST(HostWindowWinUtilTest, ReturnsDialogTemplateDpiForWindowDpiAwareness) {
         ScopedOverrideDialogTemplateDpiForTesting(144);
     EXPECT_EQ(GetDialogTemplateDpi(hwnd.get()), 144u);
   }
+}
+
+// Returns the calling thread's own preferred UI languages.
+std::vector<std::wstring> GetThreadLanguagesForTest() {
+  constexpr DWORD kFlags = MUI_LANGUAGE_NAME | MUI_THREAD_LANGUAGES;
+  ULONG num_languages = 0;
+  ULONG buffer_size = 0;
+  if (!GetThreadPreferredUILanguages(kFlags, &num_languages, nullptr,
+                                     &buffer_size) ||
+      buffer_size == 0) {
+    return {};
+  }
+  std::wstring buffer(buffer_size, L'\0');
+  if (!GetThreadPreferredUILanguages(kFlags, &num_languages, buffer.data(),
+                                     &buffer_size)) {
+    return {};
+  }
+  std::vector<std::wstring> languages;
+  for (size_t start = 0; start < buffer.size();) {
+    size_t end = buffer.find(L'\0', start);
+    if (end == start || end == std::wstring::npos) {
+      break;
+    }
+    languages.push_back(buffer.substr(start, end - start));
+    start = end + 1;
+  }
+  return languages;
+}
+
+TEST(HostWindowWinUtilTest,
+     ScopedThreadPreferredUILanguagesSetsAndRestoresThreadLanguages) {
+  ASSERT_TRUE(SetThreadPreferredUILanguages(0, nullptr, nullptr));
+  ASSERT_TRUE(GetThreadLanguagesForTest().empty());
+
+  {
+    ScopedThreadPreferredUILanguages scoped({L"fr-FR", L"de-DE"});
+    EXPECT_EQ(GetThreadLanguagesForTest(),
+              (std::vector<std::wstring>{L"fr-FR", L"de-DE"}));
+  }
+  // No thread languages were set before, so they are cleared again.
+  EXPECT_TRUE(GetThreadLanguagesForTest().empty());
+
+  {
+    ScopedThreadPreferredUILanguages outer({L"fr-FR"});
+    {
+      ScopedThreadPreferredUILanguages inner({L"ar-SA"});
+      EXPECT_EQ(GetThreadLanguagesForTest(),
+                std::vector<std::wstring>{L"ar-SA"});
+    }
+    EXPECT_EQ(GetThreadLanguagesForTest(), std::vector<std::wstring>{L"fr-FR"});
+  }
+  EXPECT_TRUE(GetThreadLanguagesForTest().empty());
+
+  // An empty list leaves the thread languages untouched.
+  {
+    ScopedThreadPreferredUILanguages none({});
+    EXPECT_TRUE(GetThreadLanguagesForTest().empty());
+  }
+
+  // Empty entries are skipped rather than truncating the multi-string buffer,
+  // and a list containing only empty entries clears thread languages for the
+  // scope before restoring the previous list.
+  {
+    ScopedThreadPreferredUILanguages outer({L"", L"fr-FR", L""});
+    EXPECT_EQ(GetThreadLanguagesForTest(), std::vector<std::wstring>{L"fr-FR"});
+    {
+      ScopedThreadPreferredUILanguages only_empty({L""});
+      EXPECT_TRUE(GetThreadLanguagesForTest().empty());
+    }
+    EXPECT_EQ(GetThreadLanguagesForTest(), std::vector<std::wstring>{L"fr-FR"});
+  }
+  EXPECT_TRUE(GetThreadLanguagesForTest().empty());
+}
+
+TEST(HostWindowWinUtilTest, SessionUserDisplaySettingsHonorOverrides) {
+  std::vector<std::wstring> languages = {L"he-IL", L"en-US"};
+  base::AutoReset<const std::vector<std::wstring>*> override_languages =
+      ScopedOverrideSessionUserPreferredUILanguagesForTesting(&languages);
+  base::AutoReset<std::optional<double>> override_scale =
+      ScopedOverrideTextScaleFactorForTesting(1.5);
+  SessionUserDisplaySettings settings = GetSessionUserDisplaySettings();
+  EXPECT_DOUBLE_EQ(settings.text_scale, 1.5);
+  EXPECT_EQ(settings.preferred_ui_languages, languages);
 }
 
 TEST(HostWindowWinUtilTest, ReturnsNonEmptyActiveMonitorRects) {

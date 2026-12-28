@@ -39,6 +39,8 @@ namespace {
 constexpr wchar_t kAccessibilityRegistryPath[] =
     L"Software\\Microsoft\\Accessibility";
 constexpr wchar_t kTextScaleFactorValueName[] = L"TextScaleFactor";
+constexpr wchar_t kDesktopRegistryPath[] = L"Control Panel\\Desktop";
+constexpr wchar_t kPreferredUILanguagesValueName[] = L"PreferredUILanguages";
 
 bool g_allow_capture_exclusion_failure_for_testing = false;
 bool g_force_layered_capture_exclusion_retry_for_testing = false;
@@ -46,6 +48,89 @@ std::optional<DWORD> g_simulated_affinity_readback_for_testing;
 std::optional<bool> g_hotkey_registration_override_for_testing;
 std::optional<double> g_text_scale_override_for_testing;
 std::optional<UINT> g_dialog_template_dpi_override_for_testing;
+const std::vector<std::wstring>* g_ui_languages_override_for_testing = nullptr;
+
+// Returns the SDDL SID of the user logged on to this process's WTS session if
+// `WTSQueryUserToken()` succeeds. In Me2Me sessions, `remoting_desktop.exe`
+// runs as `NT AUTHORITY\SYSTEM` inside the interactive user's session, so
+// `HKEY_CURRENT_USER` and the process's UI language belong to SYSTEM rather
+// than the logged-in user. Returns `std::nullopt` for non-SYSTEM processes
+// (`ERROR_PRIVILEGE_NOT_HELD` in It2Me hosts and unit tests) and before logon
+// (`ERROR_NO_TOKEN`).
+std::optional<std::wstring> GetSessionUserSid() {
+  DWORD session_id = 0;
+  HANDLE raw_user_token = nullptr;
+  if (!ProcessIdToSessionId(GetCurrentProcessId(), &session_id) ||
+      !WTSQueryUserToken(session_id, &raw_user_token)) {
+    return std::nullopt;
+  }
+  base::win::ScopedHandle user_token(raw_user_token);
+  std::optional<base::win::AccessToken> access_token =
+      base::win::AccessToken::FromToken(std::move(user_token));
+  if (!access_token) {
+    return std::nullopt;
+  }
+  return access_token->User().ToSddlString();
+}
+
+// Splits a `MUI_LANGUAGE_NAME` multi-string (`PZZWSTR`) of `size` characters
+// into its non-empty language names.
+std::vector<std::wstring> SplitMultiString(const wchar_t* buffer, size_t size) {
+  std::vector<std::wstring> result;
+  std::wstring_view remaining(buffer, size);
+  while (!remaining.empty()) {
+    size_t end = remaining.find(L'\0');
+    std::wstring_view item = remaining.substr(0, end);
+    if (!item.empty()) {
+      result.emplace_back(item);
+    }
+    if (end == std::wstring_view::npos) {
+      break;
+    }
+    remaining.remove_prefix(end + 1);
+  }
+  return result;
+}
+
+// Returns the calling thread's own preferred UI languages (not merged with the
+// process, user, or system fallbacks).
+std::vector<std::wstring> GetThreadOwnPreferredUILanguages() {
+  constexpr DWORD kFlags = MUI_LANGUAGE_NAME | MUI_THREAD_LANGUAGES;
+  ULONG num_languages = 0;
+  ULONG buffer_size = 0;
+  if (!GetThreadPreferredUILanguages(kFlags, &num_languages, nullptr,
+                                     &buffer_size) ||
+      buffer_size == 0) {
+    return {};
+  }
+  std::vector<wchar_t> buffer(buffer_size);
+  if (!GetThreadPreferredUILanguages(kFlags, &num_languages, buffer.data(),
+                                     &buffer_size)) {
+    return {};
+  }
+  return SplitMultiString(buffer.data(), buffer_size);
+}
+
+// Sets the calling thread's preferred UI languages to the non-empty entries in
+// `languages`, or clears them when no non-empty entries remain.
+bool SetThreadOwnPreferredUILanguages(
+    const std::vector<std::wstring>& languages) {
+  std::wstring multi_string;
+  for (const std::wstring& language : languages) {
+    if (language.empty()) {
+      continue;
+    }
+    multi_string.append(language);
+    multi_string.push_back(L'\0');
+  }
+  if (multi_string.empty()) {
+    return SetThreadPreferredUILanguages(0, nullptr, nullptr) != FALSE;
+  }
+  multi_string.push_back(L'\0');
+  ULONG num_languages = 0;
+  return SetThreadPreferredUILanguages(MUI_LANGUAGE_NAME, multi_string.c_str(),
+                                       &num_languages) != FALSE;
+}
 
 std::optional<double> ReadTextScaleFactorFromKey(HKEY root_key,
                                                  const wchar_t* subkey) {
@@ -60,29 +145,17 @@ std::optional<double> ReadTextScaleFactorFromKey(HKEY root_key,
   return std::nullopt;
 }
 
-std::optional<double> QueryRegistryTextScaleFactor() {
-  DWORD session_id = 0;
-  HANDLE raw_user_token = nullptr;
-  // In Me2Me sessions, `remoting_desktop.exe` runs as `NT AUTHORITY\SYSTEM`
-  // inside the interactive user's WTS session, so `HKEY_CURRENT_USER` points to
-  // `.DEFAULT` rather than the logged-in user's hive. Resolve the session
-  // user's SID via `WTSQueryUserToken()` when privileges permit; once
-  // `HKEY_USERS\<sid>` is loaded, treat that hive as authoritative rather than
-  // falling through to `.DEFAULT` when `TextScaleFactor` is unset or zero.
-  if (ProcessIdToSessionId(GetCurrentProcessId(), &session_id) &&
-      WTSQueryUserToken(session_id, &raw_user_token)) {
-    base::win::ScopedHandle user_token(raw_user_token);
-    if (std::optional<base::win::AccessToken> access_token =
-            base::win::AccessToken::FromToken(std::move(user_token))) {
-      if (std::optional<std::wstring> sid_string =
-              access_token->User().ToSddlString()) {
-        base::win::RegKey user_hive(HKEY_USERS, sid_string->c_str(),
-                                    KEY_QUERY_VALUE);
-        if (user_hive.Valid()) {
-          return ReadTextScaleFactorFromKey(user_hive.Handle(),
-                                            kAccessibilityRegistryPath);
-        }
-      }
+std::optional<double> QueryRegistryTextScaleFactorForSid(
+    const std::optional<std::wstring>& sid) {
+  // Resolve the session user's SID via `WTSQueryUserToken()` when privileges
+  // permit; once `HKEY_USERS\<sid>` is loaded, treat that hive as authoritative
+  // rather than falling through to `.DEFAULT` when `TextScaleFactor` is unset
+  // or zero.
+  if (sid) {
+    base::win::RegKey user_hive(HKEY_USERS, sid->c_str(), KEY_QUERY_VALUE);
+    if (user_hive.Valid()) {
+      return ReadTextScaleFactorFromKey(user_hive.Handle(),
+                                        kAccessibilityRegistryPath);
     }
   }
 
@@ -93,6 +166,56 @@ std::optional<double> QueryRegistryTextScaleFactor() {
   // `.DEFAULT`).
   return ReadTextScaleFactorFromKey(HKEY_CURRENT_USER,
                                     kAccessibilityRegistryPath);
+}
+
+double GetSystemTextScaleFactorForSid(const std::optional<std::wstring>& sid) {
+  if (g_text_scale_override_for_testing.has_value()) {
+    return std::clamp(*g_text_scale_override_for_testing, kMinTextScaleFactor,
+                      kMaxTextScaleFactor);
+  }
+
+  if (std::optional<double> reg_scale =
+          QueryRegistryTextScaleFactorForSid(sid)) {
+    return std::clamp(*reg_scale, kMinTextScaleFactor, kMaxTextScaleFactor);
+  }
+
+  // When `TextScaleFactor` is unset in the registry, consult the
+  // 96-DPI-normalized system message font height on the interactive window
+  // station (`WinSta0`) so custom `Segoe UI` Win32 `MessageFont` sizes (or
+  // logon-time Text Zoom when the registry value is absent) are respected.
+  NONCLIENTMETRICSW metrics = {};
+  metrics.cbSize = sizeof(metrics);
+  if (SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics),
+                                 &metrics, 0, USER_DEFAULT_SCREEN_DPI)) {
+    return ComputeNonClientMessageFontScale(metrics.lfMessageFont);
+  }
+
+  return kMinTextScaleFactor;
+}
+
+std::vector<std::wstring> GetSessionUserPreferredUILanguagesForSid(
+    const std::optional<std::wstring>& sid) {
+  if (g_ui_languages_override_for_testing) {
+    return *g_ui_languages_override_for_testing;
+  }
+
+  if (!sid) {
+    return {};
+  }
+  std::wstring desktop_key_path = *sid + L"\\" + kDesktopRegistryPath;
+  base::win::RegKey desktop_key(HKEY_USERS, desktop_key_path.c_str(),
+                                KEY_QUERY_VALUE);
+  std::vector<std::wstring> languages;
+  if (!desktop_key.Valid() ||
+      desktop_key.ReadValues(kPreferredUILanguagesValueName, &languages) !=
+          ERROR_SUCCESS) {
+    return {};
+  }
+  // Drop empty segments so they cannot truncate the multi-string passed to
+  // `SetThreadPreferredUILanguages()`.
+  std::erase_if(languages,
+                [](const std::wstring& language) { return language.empty(); });
+  return languages;
 }
 
 // Callback for `EnumDisplayMonitors()` that collects the virtual-screen
@@ -272,30 +395,6 @@ double ComputeNonClientMessageFontScale(const LOGFONTW& message_font) {
   return std::clamp(raw_scale, kMinTextScaleFactor, kMaxTextScaleFactor);
 }
 
-double GetSystemTextScaleFactor() {
-  if (g_text_scale_override_for_testing.has_value()) {
-    return std::clamp(*g_text_scale_override_for_testing, kMinTextScaleFactor,
-                      kMaxTextScaleFactor);
-  }
-
-  if (std::optional<double> reg_scale = QueryRegistryTextScaleFactor()) {
-    return std::clamp(*reg_scale, kMinTextScaleFactor, kMaxTextScaleFactor);
-  }
-
-  // When `TextScaleFactor` is unset in the registry, consult the
-  // 96-DPI-normalized system message font height on the interactive window
-  // station (`WinSta0`) so custom `Segoe UI` Win32 `MessageFont` sizes (or
-  // logon-time Text Zoom when the registry value is absent) are respected.
-  NONCLIENTMETRICSW metrics = {};
-  metrics.cbSize = sizeof(metrics);
-  if (SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics),
-                                 &metrics, 0, USER_DEFAULT_SCREEN_DPI)) {
-    return ComputeNonClientMessageFontScale(metrics.lfMessageFont);
-  }
-
-  return kMinTextScaleFactor;
-}
-
 int ScaleForDpiAndTextScale(int value, UINT dpi, double text_scale) {
   if (dpi == 0) {
     dpi = USER_DEFAULT_SCREEN_DPI;
@@ -310,6 +409,44 @@ base::AutoReset<std::optional<double>> ScopedOverrideTextScaleFactorForTesting(
     double text_scale) {
   return base::AutoReset<std::optional<double>>(
       &g_text_scale_override_for_testing, text_scale);
+}
+
+SessionUserDisplaySettings GetSessionUserDisplaySettings() {
+  std::optional<std::wstring> sid;
+  if (!g_text_scale_override_for_testing.has_value() ||
+      !g_ui_languages_override_for_testing) {
+    sid = GetSessionUserSid();
+  }
+  return {
+      .text_scale = GetSystemTextScaleFactorForSid(sid),
+      .preferred_ui_languages = GetSessionUserPreferredUILanguagesForSid(sid),
+  };
+}
+
+base::AutoReset<const std::vector<std::wstring>*>
+ScopedOverrideSessionUserPreferredUILanguagesForTesting(
+    const std::vector<std::wstring>* languages) {
+  CHECK(languages);
+  return base::AutoReset<const std::vector<std::wstring>*>(
+      &g_ui_languages_override_for_testing, languages);
+}
+
+ScopedThreadPreferredUILanguages::ScopedThreadPreferredUILanguages(
+    const std::vector<std::wstring>& languages) {
+  if (languages.empty()) {
+    return;
+  }
+  previous_languages_ = GetThreadOwnPreferredUILanguages();
+  applied_ = SetThreadOwnPreferredUILanguages(languages);
+  if (!applied_) {
+    PLOG(WARNING) << "SetThreadPreferredUILanguages failed";
+  }
+}
+
+ScopedThreadPreferredUILanguages::~ScopedThreadPreferredUILanguages() {
+  if (applied_ && !SetThreadOwnPreferredUILanguages(previous_languages_)) {
+    PLOG(WARNING) << "Failed to restore thread preferred UI languages";
+  }
 }
 
 UINT GetMonitorDpi(HMONITOR monitor, HWND hwnd) {

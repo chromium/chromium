@@ -335,6 +335,12 @@ class PrivacyOverlayWinTest : public testing::Test {
       ScopedOverrideHotKeyRegistrationForTesting(true);
   base::AutoReset<std::optional<double>> text_scale_override_ =
       ScopedOverrideTextScaleFactorForTesting(1.0);
+  // Session user's preferred UI languages seen by the overlay; empty keeps the
+  // process default. Tests may change the contents.
+  std::vector<std::wstring> session_ui_languages_;
+  base::AutoReset<const std::vector<std::wstring>*> ui_languages_override_ =
+      ScopedOverrideSessionUserPreferredUILanguagesForTesting(
+          &session_ui_languages_);
   testing::NiceMock<FakeClientSessionControl> client_session_control_{
       "user@domain/rest-of-jid"};
   LocalInputMonitor::PointerMoveCallback pointer_callback_;
@@ -1617,6 +1623,70 @@ TEST_F(PrivacyOverlayWinTest,
   }
 }
 
+TEST_F(PrivacyOverlayWinTest, LoadsTemplateInSessionUserUILanguage) {
+  base::test::ScopedRestoreICUDefaultLocale ltr_locale("en-US");
+  ASSERT_FALSE(base::i18n::IsRTL());
+  ASSERT_TRUE(SetThreadPreferredUILanguages(0, nullptr, nullptr));
+
+  // An RTL display language for the session user selects the RTL
+  // `IDD_DISCONNECT` template even though the process (ICU) locale is LTR.
+  session_ui_languages_ = {L"ar-SA"};
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  ASSERT_FALSE(windows.backdrop_hwnds.empty());
+  EXPECT_NE(
+      GetWindowLongPtr(windows.button_hwnd, GWL_EXSTYLE) & WS_EX_RTLREADING, 0);
+  for (HWND backdrop_hwnd : windows.backdrop_hwnds) {
+    EXPECT_NE(GetWindowLongPtr(backdrop_hwnd, GWL_EXSTYLE) & WS_EX_RTLREADING,
+              0);
+  }
+
+  // The thread's own preferred UI languages are restored afterwards.
+  ULONG num_languages = 0;
+  ULONG buffer_size = 0;
+  ASSERT_TRUE(
+      GetThreadPreferredUILanguages(MUI_LANGUAGE_NAME | MUI_THREAD_LANGUAGES,
+                                    &num_languages, nullptr, &buffer_size));
+  EXPECT_EQ(num_languages, 0u);
+}
+
+TEST_F(PrivacyOverlayWinTest,
+       UsesLtrReadingOrderForLtrSessionLanguageUnderRtlProcessLocale) {
+  base::test::ScopedRestoreICUDefaultLocale rtl_locale("ar");
+  ASSERT_TRUE(base::i18n::IsRTL());
+  ASSERT_TRUE(SetThreadPreferredUILanguages(0, nullptr, nullptr));
+
+  // Even when the SYSTEM process ICU locale is RTL, an explicit LTR session
+  // user display language must keep LTR reading order and avoid adding extra
+  // LRE/PDF marks beyond what `FormatEmailForDisplay()` itself produces for an
+  // RTL ICU locale.
+  session_ui_languages_ = {L"en-US"};
+  StartOverlay();
+
+  OverlayThreadWindows windows = FindOverlayThreadWindows();
+  ASSERT_NE(windows.button_hwnd, nullptr);
+  ASSERT_FALSE(windows.backdrop_hwnds.empty());
+  HWND disconnect_btn_hwnd = GetDlgItem(windows.button_hwnd, IDC_DISCONNECT);
+  ASSERT_NE(disconnect_btn_hwnd, nullptr);
+
+  EXPECT_EQ(
+      GetWindowLongPtr(windows.button_hwnd, GWL_EXSTYLE) & WS_EX_RTLREADING, 0);
+  EXPECT_EQ(
+      GetWindowLongPtr(disconnect_btn_hwnd, GWL_EXSTYLE) & WS_EX_RTLREADING, 0);
+  for (HWND backdrop_hwnd : windows.backdrop_hwnds) {
+    EXPECT_EQ(GetWindowLongPtr(backdrop_hwnd, GWL_EXSTYLE) & WS_EX_RTLREADING,
+              0);
+    std::wstring backdrop_title = GetWindowTextOrEmpty(backdrop_hwnd);
+    EXPECT_NE(backdrop_title.find(L"user@domain"), std::wstring::npos);
+    EXPECT_EQ(std::ranges::count(
+                  backdrop_title,
+                  static_cast<wchar_t>(base::i18n::kLeftToRightEmbeddingMark)),
+              1);
+  }
+}
+
 TEST_F(PrivacyOverlayWinTest,
        ConfiguresRtlReadingOrderAndWrapsEmailWithLtrMarks) {
   base::test::ScopedRestoreICUDefaultLocale rtl_locale("ar");
@@ -1734,7 +1804,7 @@ TEST_F(PrivacyOverlayWinTest,
   // hotkey hint band (unless clamped at the bottom of an unusually tiny
   // screen).
   UINT dpi = GetMonitorDpi(button_monitor, target_backdrop);
-  const double text_scale = GetSystemTextScaleFactor();
+  const double text_scale = GetSessionUserDisplaySettings().text_scale;
   int spacing = ScaleForDpi(kBaseVerticalSpacing, dpi);
   base::win::ScopedGDIObject<HFONT> title_font = CreateOverlayFont(
       ScaleForDpiAndTextScale(kBaseTitleFontSize, dpi, text_scale),
@@ -1842,7 +1912,7 @@ TEST_F(PrivacyOverlayWinTest, OmitsHotkeyHintWhenHotkeyRegistrationFails) {
 
   HMONITOR monitor = MonitorFromWindow(backdrop_hwnd, MONITOR_DEFAULTTONEAREST);
   UINT dpi = GetMonitorDpi(monitor, backdrop_hwnd);
-  const double text_scale = GetSystemTextScaleFactor();
+  const double text_scale = GetSessionUserDisplaySettings().text_scale;
   base::win::ScopedGDIObject<HFONT> title_font = CreateOverlayFont(
       ScaleForDpiAndTextScale(kBaseTitleFontSize, dpi, text_scale),
       FW_SEMIBOLD);

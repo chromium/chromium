@@ -245,6 +245,23 @@ class PrivacyOverlayWin : public DisconnectWindowBase {
   // Permanently reveals the Disconnect button if local input monitoring fails.
   void StopAutoHideBehavior();
 
+  // Returns true if the dialog template's extended style `template_ex_style`,
+  // `message_text`, `hotkey_hint_text_`, or (when `use_process_locale_fallback`
+  // is true, i.e., no session-user UI languages were explicitly applied) the
+  // process ICU locale calls for a right-to-left reading order.
+  bool ComputeIsRtl(LONG_PTR template_ex_style,
+                    const std::wstring& message_text,
+                    bool use_process_locale_fallback) const;
+
+  // Returns the localized sharing message `message_text` with the formatted
+  // client email substituted, wrapping the email in LTR embedding marks when
+  // `is_rtl_` is set.
+  std::wstring BuildSharingWithText(const std::wstring& message_text) const;
+
+  // Returns `sharing_with_text_` followed by `hotkey_hint_text_` (if any) on
+  // its own line.
+  std::wstring BuildAccessibleBackdropText() const;
+
   // Called when a local mouse or touch event is observed by
   // `local_input_monitor_`.
   void OnLocalMouseEvent(const webrtc::DesktopVector& position,
@@ -624,6 +641,13 @@ bool PrivacyOverlayWin::BeginOverlay() {
     return false;
   }
 
+  // `remoting_desktop.exe` runs as SYSTEM, whose UI language may differ from
+  // the logged-on user's display language. Load localized strings and the
+  // `IDD_DISCONNECT` template in the session user's preferred UI languages.
+  SessionUserDisplaySettings session_settings = GetSessionUserDisplaySettings();
+  ScopedThreadPreferredUILanguages scoped_ui_languages(
+      session_settings.preferred_ui_languages);
+
   product_name_text_ = LoadModuleString(IDS_PRODUCT_NAME);
   if (product_name_text_.empty()) {
     LOG(ERROR) << "Failed to load IDS_PRODUCT_NAME for Privacy Overlay";
@@ -682,15 +706,12 @@ bool PrivacyOverlayWin::BeginOverlay() {
     hotkey_hint_text_.clear();
   }
 
-  // Detect whether the localized dialog resource, message text, or process UI
-  // language uses a right-to-left (RTL) reading layout.
+  // Detect whether the localized dialog resource, message text, or (when using
+  // the process default language) process UI locale uses a right-to-left (RTL)
+  // reading layout.
   LONG_PTR ex_style = GetWindowLongPtr(hwnd_, GWL_EXSTYLE);
-  is_rtl_ = (ex_style & (WS_EX_LAYOUTRTL | WS_EX_RTLREADING)) != 0 ||
-            base::i18n::IsRTL() ||
-            base::i18n::StringContainsStrongRTLChars(
-                base::AsStringPiece16(message_text)) ||
-            base::i18n::StringContainsStrongRTLChars(
-                base::AsStringPiece16(hotkey_hint_text_));
+  is_rtl_ = ComputeIsRtl(ex_style, message_text,
+                         session_settings.preferred_ui_languages.empty());
 
   // Configure extended styles for the Disconnect button window:
   // - Strip `WS_EX_LAYOUTRTL` so GDI coordinates in `PaintButtonDialog()` are
@@ -743,24 +764,12 @@ bool PrivacyOverlayWin::BeginOverlay() {
     return false;
   }
 
-  // Wrap the formatted client email in explicit LTR directional formatting
-  // marks (LRE/PDF) when rendering in an RTL context so neutral characters
-  // (such as a leading ellipsis or `@`) are not reordered by the BiDi
-  // algorithm.
-  std::u16string email_for_display = formatted_email();
-  if (is_rtl_) {
-    base::i18n::WrapStringWithLTRFormatting(&email_for_display);
-  }
-  sharing_with_text_ = base::AsWString(base::ReplaceStringPlaceholders(
-      base::AsString16(message_text), email_for_display, nullptr));
+  sharing_with_text_ = BuildSharingWithText(message_text);
   if (sharing_with_text_.empty()) {
     return false;
   }
 
-  accessible_backdrop_text_ =
-      hotkey_hint_text_.empty()
-          ? sharing_with_text_
-          : (sharing_with_text_ + L"\n" + hotkey_hint_text_);
+  accessible_backdrop_text_ = BuildAccessibleBackdropText();
 
   // Write the formatted text back to the control and dialog window caption so
   // screen readers have full accessible context.
@@ -801,7 +810,7 @@ bool PrivacyOverlayWin::BeginOverlay() {
       std::max(1, MulDiv(margin_px, USER_DEFAULT_SCREEN_DPI, template_dpi));
   base_button_height_ = std::max(
       1, MulDiv(button_height_px, USER_DEFAULT_SCREEN_DPI, template_dpi));
-  cached_text_scale_ = GetSystemTextScaleFactor();
+  cached_text_scale_ = session_settings.text_scale;
 
   base::WeakPtr<PrivacyOverlayWin> weak_this = weak_factory_.GetWeakPtr();
   is_updating_display_layout_ = true;
@@ -1553,6 +1562,37 @@ void PrivacyOverlayWin::StopAutoHideBehavior() {
   // `auto_hide_timer_` when `local_input_monitor_` is non-null.
   POINT pt = {mouse_position_.x(), mouse_position_.y()};
   ActivateDisconnectButton(pt);
+}
+
+bool PrivacyOverlayWin::ComputeIsRtl(LONG_PTR template_ex_style,
+                                     const std::wstring& message_text,
+                                     bool use_process_locale_fallback) const {
+  return (template_ex_style & (WS_EX_LAYOUTRTL | WS_EX_RTLREADING)) != 0 ||
+         (use_process_locale_fallback && base::i18n::IsRTL()) ||
+         base::i18n::StringContainsStrongRTLChars(
+             base::AsStringPiece16(message_text)) ||
+         base::i18n::StringContainsStrongRTLChars(
+             base::AsStringPiece16(hotkey_hint_text_));
+}
+
+std::wstring PrivacyOverlayWin::BuildSharingWithText(
+    const std::wstring& message_text) const {
+  // Wrap the formatted client email in explicit LTR directional formatting
+  // marks (LRE/PDF) when rendering in an RTL context so neutral characters
+  // (such as a leading ellipsis or `@`) are not reordered by the BiDi
+  // algorithm.
+  std::u16string email_for_display = formatted_email();
+  if (is_rtl_) {
+    base::i18n::WrapStringWithLTRFormatting(&email_for_display);
+  }
+  return base::AsWString(base::ReplaceStringPlaceholders(
+      base::AsString16(message_text), email_for_display, nullptr));
+}
+
+std::wstring PrivacyOverlayWin::BuildAccessibleBackdropText() const {
+  return hotkey_hint_text_.empty()
+             ? sharing_with_text_
+             : (sharing_with_text_ + L"\n" + hotkey_hint_text_);
 }
 
 void PrivacyOverlayWin::OnLocalMouseEvent(const webrtc::DesktopVector& position,

@@ -92,16 +92,6 @@ inline constexpr int kDefaultSystemMessageFontHeightPx = 12;
 // Scales a 96-DPI base pixel measurement to the specified `dpi`.
 int ScaleForDpi(int value, UINT dpi);
 
-// Queries the active user's OS text scale multiplier (clamped to
-// `[kMinTextScaleFactor, kMaxTextScaleFactor]`). Prefers the Windows
-// Accessibility `TextScaleFactor` registry preference (treating the logged-in
-// WTS session user's `HKEY_USERS\<sid>` hive as authoritative when running as
-// `SYSTEM`, and falling back to `HKEY_CURRENT_USER` only when
-// `WTSQueryUserToken()` fails), and falls back to the 96-DPI-normalized
-// `SPI_GETNONCLIENTMETRICS` `Segoe UI` message font character height when
-// `TextScaleFactor` is unset.
-double GetSystemTextScaleFactor();
-
 // Returns the text scale implied by a 96-DPI `SPI_GETNONCLIENTMETRICS`
 // `lfMessageFont` relative to `kDefaultSystemMessageFontHeightPx` (12px for 9pt
 // `Segoe UI`), or `kMinTextScaleFactor` (1.0) if `message_font` uses a positive
@@ -114,10 +104,64 @@ double ComputeNonClientMessageFontScale(const LOGFONTW& message_font);
 // `[kMinTextScaleFactor, kMaxTextScaleFactor]`) in a single rounding step.
 int ScaleForDpiAndTextScale(int value, UINT dpi, double text_scale);
 
-// Overrides `GetSystemTextScaleFactor()` in unit tests so font layout tests run
-// hermetically regardless of the host machine's accessibility settings.
+// Overrides the `text_scale` returned by `GetSessionUserDisplaySettings()` in
+// unit tests so font layout tests run hermetically regardless of the host
+// machine's accessibility settings.
 base::AutoReset<std::optional<double>> ScopedOverrideTextScaleFactorForTesting(
     double text_scale);
+
+// Combined text scale and display language preferences for the active WTS
+// session user, queried with a single session-token/SID lookup:
+// - `text_scale`: OS text scale multiplier clamped to
+//   `[kMinTextScaleFactor, kMaxTextScaleFactor]`, preferring the Windows
+//   Accessibility `TextScaleFactor` registry preference (treating the logged-in
+//   WTS session user's `HKEY_USERS\<sid>` hive as authoritative when running as
+//   `SYSTEM`, and falling back to `HKEY_CURRENT_USER` only when
+//   `WTSQueryUserToken()` fails) and falling back to the 96-DPI-normalized
+//   `SPI_GETNONCLIENTMETRICS` `Segoe UI` message font character height when
+//   `TextScaleFactor` is unset.
+// - `preferred_ui_languages`: Windows display language preference
+//   (`MUI_LANGUAGE_NAME`s, most preferred first) read from
+//   `HKEY_USERS\<sid>\Control Panel\Desktop\PreferredUILanguages`, or empty
+//   when no user is logged on, when the process cannot query the session user's
+//   token (non-SYSTEM processes, which already run with the user's UI
+//   language), or when no display language other than the system default is
+//   configured.
+struct SessionUserDisplaySettings {
+  double text_scale = kMinTextScaleFactor;
+  std::vector<std::wstring> preferred_ui_languages;
+};
+
+// Queries the active WTS session user's text scale and preferred UI languages
+// while sharing a single WTS session user SID lookup.
+SessionUserDisplaySettings GetSessionUserDisplaySettings();
+
+// Overrides the `preferred_ui_languages` returned by
+// `GetSessionUserDisplaySettings()` in unit tests. `languages` must be non-null
+// and outlive the returned `AutoReset`.
+base::AutoReset<const std::vector<std::wstring>*>
+ScopedOverrideSessionUserPreferredUILanguagesForTesting(
+    const std::vector<std::wstring>* languages);
+
+// Sets the calling thread's preferred UI languages to `languages` for its
+// lifetime, so `LoadStringW()` and dialog templates resolve localized
+// resources in those languages, then restores the thread's previous preferred
+// UI languages (clearing them if none were set). Does nothing if `languages` is
+// empty.
+class ScopedThreadPreferredUILanguages {
+ public:
+  explicit ScopedThreadPreferredUILanguages(
+      const std::vector<std::wstring>& languages);
+  ScopedThreadPreferredUILanguages(const ScopedThreadPreferredUILanguages&) =
+      delete;
+  ScopedThreadPreferredUILanguages& operator=(
+      const ScopedThreadPreferredUILanguages&) = delete;
+  ~ScopedThreadPreferredUILanguages();
+
+ private:
+  bool applied_ = false;
+  std::vector<std::wstring> previous_languages_;
+};
 
 // Queries the effective per-monitor DPI for `monitor`, falling back to the
 // window DPI of `hwnd` or `USER_DEFAULT_SCREEN_DPI` (96) if unavailable.
