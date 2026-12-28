@@ -15278,6 +15278,31 @@
             ]
         }
     ],
+    "NtpNextScaledAIMerchRoW": [
+        {
+            "platforms": [
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_InsertPrompt_20261214",
+                    "params": {
+                        "AddTabUploadDelayOnActionChipClick": "true"
+                    },
+                    "enable_features": [
+                        "NtpNextFeatures",
+                        "NtpScaledActionChips",
+                        "NtpScaledActionChipsSmall",
+                        "NtpScaledActionChipsUncappedWidth"
+                    ]
+                }
+            ]
+        }
+    ],
     "NtpRealboxCyclingPlaceholders": [
         {
             "platforms": [
