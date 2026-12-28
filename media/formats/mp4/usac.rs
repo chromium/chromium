@@ -25,6 +25,12 @@ const AUDIO_OBJECT_TYPE_USAC: u8 = 42;
 const MAX_USAC_CHANNELS: usize = 64;
 const MAX_USAC_ELEMENTS: usize = 64;
 const MPEG4_SAMPLING_RATE_COUNT: usize = 13;
+// ISO/IEC 23003-4 derives default deltaTmin from sample_rate (powers of two
+// around 0.5 ms); requiring sample_rate in [1000, 768000] (matching FDK-AAC's
+// minimum and Chromium's limits::kMaxSampleRate) guarantees default deltaTmin
+// never exceeds the smallest USAC frame size (768) (crbug.com/600519311).
+const MIN_USAC_SAMPLE_RATE: u32 = 1000;
+const MAX_USAC_SAMPLE_RATE: u32 = 768_000;
 
 // ISO/IEC 23003-3 Table 70: output frame length indexed by
 // `coreSbrFrameLengthIndex`.
@@ -312,7 +318,7 @@ fn parse_usac_config_prefix(reader: &mut SimpleBitReader<'_>) -> Option<(ffi::Us
     } else {
         *USAC_SAMPLING_RATES.get(freq_index)?
     };
-    if sample_rate == 0 {
+    if !(MIN_USAC_SAMPLE_RATE..=MAX_USAC_SAMPLE_RATE).contains(&sample_rate) {
         return None;
     }
 

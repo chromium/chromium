@@ -331,6 +331,23 @@ fn test_rejects_invalid_usac_configs() {
         dup_uni_drc.write(0, 1); // payloadFrag = 0
     }
     expect_true!(parse_opt(&wrap_usac_config_as_asc(&dup_uni_drc.finish())).is_none());
+
+    // Explicit 24-bit sample rate outside [1000, 768000] must be rejected.
+    let build_explicit_rate = |rate: u32| {
+        let mut b = TestBitBuilder::new();
+        b.write(0x1f, 5); // explicit 24-bit sample rate
+        b.write(rate, 24);
+        b.write(1, 3); // csfli = 1 (1024, no SBR)
+        b.write(1, 5); // mono
+        b.write(0, 4); // 1 element
+        b.write(0, 2); // SCE
+        b.write(0, 2); // UsacCoreConfig
+        wrap_usac_config_as_asc(&b.finish())
+    };
+    expect_true!(parse_opt(&build_explicit_rate(999)).is_none());
+    expect_true!(parse_opt(&build_explicit_rate(1000)).is_some());
+    expect_true!(parse_opt(&build_explicit_rate(768_000)).is_some());
+    expect_true!(parse_opt(&build_explicit_rate(768_001)).is_none());
 }
 
 #[gtest(UsacTest, ParseAudioPreRollFrames)]

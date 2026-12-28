@@ -8,8 +8,8 @@
 //! TODO(crbug.com/597012545): Used by USAC config parsing for
 //! AudioToolboxAudioDecoder, MediaFoundationAudioDecoder, and
 //! MediaCodecAudioDecoder (see also crbug.com/594096100, crbug.com/594098355,
-//! crbug.com/593622758, and crbug.com/595797848); remove if those workarounds
-//! are no longer needed.
+//! crbug.com/593622758, crbug.com/595797848, crbug.com/600519311, and
+//! crbug.com/600683143); remove if those workarounds are no longer needed.
 
 #![forbid(unsafe_code)]
 
@@ -42,7 +42,6 @@ enum DuckingMode {
 }
 
 struct DownmixInfo {
-    version: Version,
     downmix_id: u8,
     target_channel_count: u8,
 }
@@ -59,7 +58,6 @@ struct GainSetInfo {
 }
 
 struct DrcCoefficients {
-    version: Version,
     drc_location: u8,
     characteristic_left_count: u8,
     characteristic_right_count: u8,
@@ -68,7 +66,6 @@ struct DrcCoefficients {
 }
 
 struct DrcInstructionInfo {
-    version: Version,
     drc_set_id: u8,
     drc_location: u8,
     depends_on_drc_set: Option<u8>,
@@ -88,12 +85,12 @@ struct UniDrcState {
 }
 
 impl UniDrcState {
+    // Reject duplicates across both V0 and V1 so first-match and last-match
+    // platform decoders (e.g. FDK-AAC vs Apple AudioToolbox) cannot resolve
+    // different downmixes, coefficient blocks, or DRC instruction sets for the
+    // same identifier (crbug.com/600683143).
     fn add_downmix_instruction(&mut self, downmix: DownmixInfo) -> Option<()> {
-        if self
-            .downmix_instructions
-            .iter()
-            .any(|d| d.version == downmix.version && d.downmix_id == downmix.downmix_id)
-        {
+        if self.downmix_instructions.iter().any(|d| d.downmix_id == downmix.downmix_id) {
             return None;
         }
         self.downmix_instructions.push(downmix);
@@ -101,11 +98,7 @@ impl UniDrcState {
     }
 
     fn add_coefficients(&mut self, coef: DrcCoefficients) -> Option<()> {
-        if self
-            .coefficients
-            .iter()
-            .any(|c| c.version == coef.version && c.drc_location == coef.drc_location)
-        {
+        if self.coefficients.iter().any(|c| c.drc_location == coef.drc_location) {
             return None;
         }
         self.coefficients.push(coef);
@@ -113,9 +106,7 @@ impl UniDrcState {
     }
 
     fn add_instruction(&mut self, inst: DrcInstructionInfo) -> Option<()> {
-        if self.instructions.iter().any(|existing| {
-            existing.version == inst.version && existing.drc_set_id == inst.drc_set_id
-        }) {
+        if self.instructions.iter().any(|existing| existing.drc_set_id == inst.drc_set_id) {
             return None;
         }
         self.instructions.push(inst);
@@ -125,18 +116,12 @@ impl UniDrcState {
     fn find_downmix_channel_count(&self, downmix_id: u8) -> Option<u8> {
         self.downmix_instructions
             .iter()
-            .rfind(|info| info.downmix_id == downmix_id)
+            .find(|info| info.downmix_id == downmix_id)
             .map(|info| info.target_channel_count)
     }
 
-    fn find_coefficients(&self, drc_location: u8, version: Version) -> Option<&DrcCoefficients> {
-        self.coefficients
-            .iter()
-            .find(|coef| coef.version == version && coef.drc_location == drc_location)
-    }
-
-    fn find_last_coefficients(&self, drc_location: u8) -> Option<&DrcCoefficients> {
-        self.coefficients.iter().rfind(|coef| coef.drc_location == drc_location)
+    fn find_coefficients(&self, drc_location: u8) -> Option<&DrcCoefficients> {
+        self.coefficients.iter().find(|coef| coef.drc_location == drc_location)
     }
 }
 
@@ -158,7 +143,7 @@ struct DrcInstructionHeader {
 /// (`coreSbrFrameLengthIndex >= 2`); non-SBR streams apply DRC in the time
 /// domain, where gain sets support at most 4 bands. `usac_frame_size` is the
 /// USAC output frame length (ISO/IEC 23003-3 Table 70) used to validate any
-/// explicit `drcFrameSize` in `drcCoefficientsUniDrc()`.
+/// explicit `drcFrameSize` and `timeDeltaMin` in `drcCoefficientsUniDrc()`.
 pub fn validate_uni_drc_config(data: &[u8], has_sbr: bool, usac_frame_size: u16) -> bool {
     parse_uni_drc_config(data, has_sbr, usac_frame_size).is_some()
 }
@@ -214,7 +199,7 @@ fn parse_downmix_instruction(
         }
         reader.skip_bits(total_bits)?;
     }
-    Some(DownmixInfo { version, downmix_id, target_channel_count })
+    Some(DownmixInfo { downmix_id, target_channel_count })
 }
 
 fn skip_limiter_and_target_loudness(
@@ -325,7 +310,7 @@ fn parse_band_characteristic(
 fn parse_gain_set(
     reader: &mut SimpleBitReader<'_>,
     version: Version,
-    has_sbr: bool,
+    state: &UniDrcState,
     left_count: u8,
     right_count: u8,
     gain_sequence_count: u8,
@@ -336,7 +321,13 @@ fn parse_gain_set(
     let gain_coding_profile = read_u8(reader, 2)?;
     reader.skip_bits(3)?;
     if read_flag(reader)? {
-        reader.skip_bits(11)?;
+        // TODO(crbug.com/600519311): Reject timeDeltaMin > drcFrameSize so
+        // platform DRC decoders do not compute zero nodes per frame when
+        // deriving gain node time codeword widths.
+        let time_delta_min = (reader.read_bits(11)? as u16) + 1;
+        if time_delta_min > state.usac_frame_size {
+            return None;
+        }
     }
 
     if gain_coding_profile == GAIN_CODING_PROFILE_CONSTANT {
@@ -355,7 +346,7 @@ fn parse_gain_set(
 
     // Time-domain DRC (non-SBR streams or crossover-frequency band splitting)
     // supports at most 4 bands.
-    if (!has_sbr || drc_band_type) && band_count > MAX_TIME_DOMAIN_BANDS {
+    if (!state.has_sbr || drc_band_type) && band_count > MAX_TIME_DOMAIN_BANDS {
         return None;
     }
 
@@ -380,13 +371,12 @@ fn parse_gain_set(
 fn parse_drc_coefficients(
     reader: &mut SimpleBitReader<'_>,
     version: Version,
-    has_sbr: bool,
-    usac_frame_size: u16,
+    state: &UniDrcState,
 ) -> Option<DrcCoefficients> {
     let drc_location = read_u8(reader, 4)?;
     if read_flag(reader)? {
         let drc_frame_size = (reader.read_bits(15)? as u16) + 1;
-        if drc_frame_size != usac_frame_size {
+        if drc_frame_size != state.usac_frame_size {
             return None;
         }
     }
@@ -414,7 +404,7 @@ fn parse_drc_coefficients(
         gain_sets.push(parse_gain_set(
             reader,
             version,
-            has_sbr,
+            state,
             characteristic_left_count,
             characteristic_right_count,
             gain_sequence_count,
@@ -422,7 +412,6 @@ fn parse_drc_coefficients(
         )?);
     }
     Some(DrcCoefficients {
-        version,
         drc_location,
         characteristic_left_count,
         characteristic_right_count,
@@ -654,7 +643,7 @@ fn parse_drc_instruction(
         let channel_count = resolve_instruction_channel_count(&header, version, state)?;
         let groups = parse_gain_set_channel_groups(reader, channel_count)?;
 
-        let coef = state.find_last_coefficients(header.drc_location);
+        let coef = state.find_coefficients(header.drc_location);
         for &gain_set_index in &groups {
             match version {
                 Version::V0 => skip_gain_scaling_and_offset(reader)?,
@@ -669,7 +658,6 @@ fn parse_drc_instruction(
     };
 
     state.add_instruction(DrcInstructionInfo {
-        version,
         drc_set_id: header.drc_set_id,
         drc_location: header.drc_location,
         depends_on_drc_set: header.depends_on_drc_set,
@@ -680,10 +668,8 @@ fn parse_drc_instruction(
     })
 }
 
-fn validate_instruction_set<'a>(
-    instructions: &[&'a DrcInstructionInfo],
-    find_coefficients: impl Fn(u8) -> Option<&'a DrcCoefficients>,
-) -> Option<()> {
+fn validate_drc_instructions(state: &UniDrcState) -> Option<()> {
+    let instructions = &state.instructions;
     // Per ISO/IEC 23003-4 Section 6.3.5, at most 3 DRC sets may be applied
     // simultaneously. Coexisting dependent, fade, and ducking sets allow a
     // decoder to select 4 sets (main + dependent + fade + ducking).
@@ -713,7 +699,7 @@ fn validate_instruction_set<'a>(
         {
             return None;
         }
-        let coef = find_coefficients(inst.drc_location);
+        let coef = state.find_coefficients(inst.drc_location);
         let mut multiband = false;
         let mut gain_element_count = 0usize;
         for &gain_set_index in &inst.gain_set_indices {
@@ -802,43 +788,6 @@ fn validate_instruction_set<'a>(
     Some(())
 }
 
-/// Validates cross-instruction DRC constraints after both v0 and v1 coefficient
-/// blocks have been parsed (since v1 coefficients and instructions override v0
-/// entries for the same `drcLocation` / `drcSetId`).
-fn validate_drc_instructions(state: &UniDrcState) -> Option<()> {
-    let mut active_instructions = Vec::with_capacity(state.instructions.len());
-    let mut has_v1_instruction_override = false;
-    for inst in &state.instructions {
-        if inst.version == Version::V0
-            && state
-                .instructions
-                .iter()
-                .any(|v1| v1.version == Version::V1 && v1.drc_set_id == inst.drc_set_id)
-        {
-            has_v1_instruction_override = true;
-            continue;
-        }
-        active_instructions.push(inst);
-    }
-    validate_instruction_set(&active_instructions, |loc| state.find_last_coefficients(loc))?;
-
-    // Also validate the V0-only set when V1 overrides a V0 instruction or
-    // introduces any V1 coefficient block, since first-match or V0-only
-    // decoders (e.g. FDK-AAC) may still select the V0 entries without V1
-    // coefficients.
-    let has_v0_instructions = state.instructions.iter().any(|i| i.version == Version::V0);
-    let has_v1_coefficients = state.coefficients.iter().any(|c| c.version == Version::V1);
-    if has_v0_instructions && (has_v1_instruction_override || has_v1_coefficients) {
-        let v0_instructions: Vec<&DrcInstructionInfo> =
-            state.instructions.iter().filter(|inst| inst.version == Version::V0).collect();
-        validate_instruction_set(&v0_instructions, |loc| {
-            state.find_coefficients(loc, Version::V0)
-        })?;
-    }
-
-    Some(())
-}
-
 fn parse_drc_extension_v1(
     reader: &mut SimpleBitReader<'_>,
     ext_end_bit: usize,
@@ -856,10 +805,17 @@ fn parse_drc_extension_v1(
     }
 
     if read_flag(reader)? {
+        // TODO(crbug.com/600683143): FDK-AAC's `_readDrcExtensionV1()` reads
+        // `min(V0 + V1, 12)` V1 instruction records instead of `V1` records,
+        // consuming trailing extension bits as additional instructions whenever
+        // V0 instructions are present. Reject mixing V0 instructions with V1
+        // coefficients/instructions.
+        if !state.instructions.is_empty() {
+            return None;
+        }
         let coef_count = read_u8(reader, 3)?;
         for _ in 0..coef_count {
-            let coef =
-                parse_drc_coefficients(reader, Version::V1, state.has_sbr, state.usac_frame_size)?;
+            let coef = parse_drc_coefficients(reader, Version::V1, state)?;
             if reader.bits_read() > ext_end_bit {
                 return None;
             }
@@ -958,8 +914,7 @@ fn parse_uni_drc_config(data: &[u8], has_sbr: bool, usac_frame_size: u16) -> Opt
     }
 
     for _ in 0..coef_v0_count {
-        let coef =
-            parse_drc_coefficients(&mut reader, Version::V0, state.has_sbr, state.usac_frame_size)?;
+        let coef = parse_drc_coefficients(&mut reader, Version::V0, &state)?;
         state.add_coefficients(coef)?;
     }
     for _ in 0..inst_v0_count {
