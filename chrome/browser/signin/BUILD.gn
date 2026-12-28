@@ -798,9 +798,6 @@ source_set("unit_tests") {
       "//google_apis",
       "//testing/gmock",
       "//testing/gtest",
-
-      # For -Wno-sign-compare (crbug.com/527094632).
-      "//third_party/fuzztest",
     ]
   }
 

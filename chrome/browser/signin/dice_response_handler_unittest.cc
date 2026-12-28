@@ -4,6 +4,7 @@
 
 #include "chrome/browser/signin/dice_response_handler.h"
 
+#include <cstddef>
 #include <memory>
 #include <queue>
 #include <string_view>
@@ -542,7 +543,7 @@ TEST_P(DiceResponseHandlerParamTest, Signin_PrimaryNotConnected_Success) {
 
   // Now the rest of the fetchers should be created.
   EXPECT_EQ(signin_client_.GetTestURLLoaderFactory()->NumPending(),
-            account_count - 1);
+            static_cast<int>(account_count - 1));
 
   // Simulate success for the rest.
   for (size_t i = 0; i < account_count - 1; ++i) {
@@ -646,7 +647,7 @@ TEST_P(DiceResponseHandlerParamTest,
 
   // Now the rest of the fetchers should be created.
   EXPECT_EQ(signin_client_.GetTestURLLoaderFactory()->NumPending(),
-            account_count - 1);
+            static_cast<int>(account_count - 1));
 
   // Simulate failure for the first secondary account (account 0).
   consumer = signin_client_.GetAndClearConsumer();
@@ -1388,7 +1389,7 @@ TEST_P(DiceResponseHandlerParamTest, SigninFailure) {
       dice_response_handler_->GetPendingDiceTokenFetchersCountForTesting());
 
   // Simulate GaiaAuthFetcher failure for all accounts.
-  for (int i = 0; i < account_count; ++i) {
+  for (size_t i = 0; i < account_count; ++i) {
     GaiaAuthConsumer* consumer = signin_client_.GetAndClearConsumer();
     ASSERT_THAT(consumer, testing::NotNull());
 
@@ -2406,7 +2407,7 @@ TEST_F(DiceResponseHandlerTest, InvalidPrimaryConnectedInUnsignedProfile) {
   // Because primary_is_connected was normalized from kTrue to kFalse,
   // FetchMode::kInitiatorFirst is used instead of FetchMode::kAll. Therefore,
   // only 1 token fetcher (for the initiator) should be pending initially.
-  EXPECT_EQ(1u, signin_client_.GetTestURLLoaderFactory()->NumPending());
+  EXPECT_EQ(1, signin_client_.GetTestURLLoaderFactory()->NumPending());
 
   // Complete the initiator fetcher to trigger the secondary fetcher.
   GaiaAuthConsumer* consumer = signin_client_.GetAndClearConsumer();
@@ -2416,7 +2417,7 @@ TEST_F(DiceResponseHandlerTest, InvalidPrimaryConnectedInUnsignedProfile) {
       /*is_under_advanced_protection=*/false, /*is_bound_to_key=*/false));
 
   // Now the secondary fetcher should be created.
-  EXPECT_EQ(1u, signin_client_.GetTestURLLoaderFactory()->NumPending());
+  EXPECT_EQ(1, signin_client_.GetTestURLLoaderFactory()->NumPending());
   consumer = signin_client_.GetAndClearConsumer();
   ASSERT_THAT(consumer, testing::NotNull());
   consumer->OnClientOAuthSuccess(GaiaAuthConsumer::ClientOAuthResult(
