@@ -7,11 +7,13 @@ import {assertNotReachedCase} from '//resources/js/assert.js';
 import type {Agent, Conversation} from './agents_flyout.mojom-webui.js';
 import {ConversationStatus} from './agents_flyout.mojom-webui.js';
 
-// A conversation shown in the flyout, with the agent that owns it.
+// A conversation or delivered notification shown in the flyout, with the agent
+// that owns it.
 export interface FlyoutConversation {
   extensionId: string;
-  conversation: Conversation;
+  conversation: Omit<Conversation, 'status'>&{status: ConversationStatus|null};
   formattedTime: string|null;
+  isNotification: boolean;
 }
 
 // Returns whether the flyout shows `conversation`. Finished and failed
@@ -46,19 +48,40 @@ function compareConversations(
   return timeA > timeB ? -1 : 1;
 }
 
-// Returns the shown conversations of `agents`, most recently updated first.
+// Returns the shown conversations and delivered notifications of `agents`,
+// most recently updated first.
 export function getFlyoutConversations(
     agents: Agent[], now: Date = new Date()): FlyoutConversation[] {
   return agents
       .flatMap(agent => {
-        return agent.conversations.filter(isShown).map(conversation => {
-          return {
-            extensionId: agent.extensionId,
-            conversation,
-            formattedTime: formatConversationTime(
-                conversation.lastActivityTime, conversation.status, now),
-          };
-        });
+        const conversations: FlyoutConversation[] =
+            agent.conversations.filter(isShown).map(conversation => {
+              return {
+                extensionId: agent.extensionId,
+                conversation,
+                formattedTime: formatConversationTime(
+                    conversation.lastActivityTime, conversation.status, now),
+                isNotification: false,
+              };
+            });
+        const notifications: FlyoutConversation[] =
+            agent.notifications.map(notification => {
+              return {
+                extensionId: agent.extensionId,
+                conversation: {
+                  id: notification.id,
+                  lastActivityTime: notification.timestamp,
+                  title: notification.title,
+                  subtitle: notification.body,
+                  status: notification.status,
+                  unseen: true,
+                },
+                formattedTime: formatConversationTime(
+                    notification.timestamp, notification.status, now),
+                isNotification: true,
+              };
+            });
+        return [...conversations, ...notifications];
       })
       .sort(compareConversations);
 }
@@ -74,7 +97,7 @@ const dateFormat =
 // day earlier today, or the day before that. Returns null while the
 // conversation is ongoing, and for missing, invalid, and future dates.
 export function formatConversationTime(
-    date: Date|null, status: ConversationStatus,
+    date: Date|null, status: ConversationStatus|null,
     now: Date = new Date()): string|null {
   if (status === ConversationStatus.kOngoing || !date ||
       Number.isNaN(date.getTime()) || date.getTime() > now.getTime()) {

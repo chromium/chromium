@@ -44,6 +44,8 @@ class AgentsFlyoutPageHandler : public agents_flyout::mojom::PageHandler,
                         const std::string& conversation_id) override;
   void OpenShortcut(const std::string& extension_id,
                     const std::string& shortcut_id) override;
+  void ClickNotification(const std::string& extension_id,
+                         const std::string& notification_id) override;
 
   // agents::AgentService::Observer:
   void OnAgentsChanged() override;

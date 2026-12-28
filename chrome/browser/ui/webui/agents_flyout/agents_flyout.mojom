@@ -48,6 +48,25 @@ struct Shortcut {
   string title;
 };
 
+// An active user-facing notification delivered via
+// `chrome.agent.notifications.deliver()`.
+//
+// Trust: sent by the browser process. `timestamp` is browser-set (and `id` may
+// be browser-minted when omitted); all other fields come from the agent
+// extension and are untrusted. The page must render the strings only as text
+// (through Lit bindings), never as HTML or URLs.
+struct Notification {
+  // Agent-provided or browser-minted opaque ID. Passed back to identify the
+  // notification to the same agent.
+  string id;
+  // When the notification was delivered.
+  mojo_base.mojom.JSTime timestamp;
+  string title;
+  string body;
+  // Semantic indicator status, or unset when the agent did not specify a type.
+  ConversationStatus? status;
+};
+
 // Data needed to render the flyout for a single agent.
 //
 // Trust: sent by the browser process, but everything except `extension_id`
@@ -59,6 +78,7 @@ struct Agent {
   string extension_id;
   array<Conversation> conversations;
   array<Shortcut> shortcuts;
+  array<Notification> notifications;
 };
 
 // Used by chrome://agents-flyout to create its PageHandler.
@@ -90,9 +110,9 @@ interface PageHandler {
   // `extension_id` and closes the flyout.
   //
   // Trust: the browser forwards an action only if `extension_id` names an
-  // existing agent and the conversation or shortcut ID is one that agent
-  // provided, and only to that agent's own extension. The IDs are opaque to
-  // the browser and are only echoed back to the agent that set them.
+  // existing agent and the conversation, shortcut, or notification ID belongs
+  // to that agent, and only to that agent's own extension. The IDs are opaque
+  // to the browser and are only echoed back to the agent that owns them.
 
   // Starts a new conversation.
   NewConversation(string extension_id);
@@ -102,4 +122,7 @@ interface PageHandler {
   OpenConversation(string extension_id, string conversation_id);
   // Opens the shortcut with `shortcut_id`.
   OpenShortcut(string extension_id, string shortcut_id);
+  // Dispatches a click on the delivered notification with `notification_id` and
+  // closes the flyout.
+  ClickNotification(string extension_id, string notification_id);
 };

@@ -4,7 +4,7 @@
 
 import 'chrome://agents-flyout/app.js';
 
-import type {Agent, Conversation, PageRemote} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
+import type {Agent, Conversation, Notification, PageRemote} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
 import {browserProxyFactory, ConversationStatus} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
 import type {AgentsFlyoutAppElement} from 'chrome://agents-flyout/app.js';
 import {formatConversationTime, getFlyoutConversations} from 'chrome://agents-flyout/conversation_utils.js';
@@ -27,11 +27,24 @@ function createConversation(overrides: Partial<Conversation> = {}):
   };
 }
 
+function createNotification(overrides: Partial<Notification> = {}):
+    Notification {
+  return {
+    id: 'notification',
+    timestamp: new Date(2026, 0, 1),
+    title: 'Notification title',
+    body: '',
+    status: ConversationStatus.kFinished,
+    ...overrides,
+  };
+}
+
 function createAgent(overrides: Partial<Agent> = {}): Agent {
   return {
     extensionId: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
     conversations: [createConversation()],
     shortcuts: [{id: 'shortcut', title: 'Shortcut'}],
+    notifications: [],
     ...overrides,
   };
 }
@@ -543,6 +556,55 @@ suite('AgentsFlyoutApp', function() {
       })],
     })]);
     assertFalse(!!app.shadowRoot.querySelector('.time'));
+  });
+
+  test('RendersAndClicksDeliveredNotifications', async function() {
+    await createApp([createAgent({
+      conversations: [],
+      notifications: [
+        createNotification({
+          id: 'notif-with-body',
+          title: 'Flight booked',
+          body: 'Confirmation #42',
+          status: ConversationStatus.kFinished,
+          timestamp: new Date(2026, 0, 2),
+        }),
+        createNotification({
+          id: 'notif-no-body',
+          title: 'Needs approval',
+          body: '',
+          status: ConversationStatus.kNeedsHumanInput,
+          timestamp: new Date(2026, 0, 1),
+        }),
+        createNotification({
+          id: 'notif-no-type',
+          title: 'Flight delayed',
+          body: '',
+          status: null,
+          timestamp: new Date(2025, 11, 31),
+        }),
+      ],
+    })]);
+
+    assertDeepEquals(
+        ['Flight booked', 'Needs approval', 'Flight delayed'], getTitles());
+    const rows = app.shadowRoot.querySelectorAll('.conversation');
+    assertEquals(3, rows.length);
+    assertTrue(!!rows[0]!.querySelector('.status'));
+    assertTrue(!!rows[1]!.querySelector('.status'));
+    assertFalse(!!rows[2]!.querySelector('.status'));
+    assertFalse(!!rows[2]!.querySelector('.label'));
+    assertDeepEquals(
+        ['Confirmation #42', loadTimeData.getString('statusNeedsHumanInput')],
+        Array.from(
+            app.shadowRoot.querySelectorAll('.conversation .label'),
+            label => label.textContent.trim()));
+
+    app.shadowRoot.querySelector<HTMLElement>('.conversation')!.click();
+    assertDeepEquals(
+        ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'notif-with-body'],
+        await handler.whenCalled('clickNotification'));
+    assertEquals(0, handler.getCallCount('openConversation'));
   });
 });
 

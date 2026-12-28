@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -18,6 +19,7 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_notification_manager.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/common/chrome_features.h"
@@ -383,6 +385,71 @@ TEST_F(AgentsFlyoutPageHandlerActionTest, IgnoresUnknownAgentsAndIds) {
   remote_->OpenShortcut("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "shortcut-id");
   remote_.FlushForTesting();
   EXPECT_TRUE(observer_.actions.empty());
+}
+
+// Records click callbacks dispatched through `AgentNotificationManager` for
+// verification in page handler tests.
+class TestNotificationObserver
+    : public agents::AgentNotificationManager::Observer {
+ public:
+  void OnNotificationClicked(const extensions::ExtensionId& extension_id,
+                             const std::string& notification_id) override {
+    clicked.emplace_back(extension_id, notification_id);
+  }
+
+  std::vector<std::pair<extensions::ExtensionId, std::string>> clicked;
+};
+
+TEST_F(AgentsFlyoutPageHandlerActionTest,
+       ConvertsAndClicksDeliveredNotifications) {
+  agents::AgentNotificationManager* manager =
+      service()->GetNotificationManager();
+  ASSERT_NE(nullptr, manager);
+  TestNotificationObserver notif_observer;
+  base::ScopedObservation<agents::AgentNotificationManager,
+                          agents::AgentNotificationManager::Observer>
+      notif_obs(&notif_observer);
+  notif_obs.Observe(manager);
+
+  agents::AgentNotificationContent content;
+  content.id = "notif-1";
+  content.title = u"Task complete";
+  content.body = u"Summary ready";
+  content.type = agents::AgentNotificationIndicatorType::kNeedsAttention;
+  ASSERT_TRUE(manager->Deliver(kExtensionId, std::move(content)).has_value());
+
+  agents::AgentNotificationContent typeless;
+  typeless.id = "notif-2";
+  typeless.title = u"Flight delayed";
+  ASSERT_TRUE(manager->Deliver(kExtensionId, std::move(typeless)).has_value());
+
+  base::test::TestFuture<std::vector<agents_flyout::mojom::AgentPtr>> future;
+  remote_->GetAgents(future.GetCallback());
+  const std::vector<agents_flyout::mojom::AgentPtr>& result = future.Get();
+  ASSERT_EQ(1u, result.size());
+  ASSERT_EQ(2u, result[0]->notifications.size());
+  EXPECT_EQ("notif-1", result[0]->notifications[0]->id);
+  EXPECT_EQ("Task complete", result[0]->notifications[0]->title);
+  EXPECT_EQ("Summary ready", result[0]->notifications[0]->body);
+  EXPECT_EQ(MojoStatus::kNeedsHumanInput, result[0]->notifications[0]->status);
+  EXPECT_FALSE(result[0]->notifications[0]->timestamp.is_null());
+  EXPECT_EQ("notif-2", result[0]->notifications[1]->id);
+  EXPECT_EQ("Flight delayed", result[0]->notifications[1]->title);
+  EXPECT_FALSE(result[0]->notifications[1]->status.has_value());
+  EXPECT_FALSE(result[0]->notifications[1]->timestamp.is_null());
+
+  EXPECT_CALL(close_ui_, Run()).Times(3);
+  remote_->ClickNotification(kExtensionId, "notif-1");
+  remote_->ClickNotification(kExtensionId, "unknown");
+  remote_->ClickNotification("unknown-agent", "notif-1");
+  remote_.FlushForTesting();
+  task_environment_.RunUntilIdle();
+
+  ASSERT_EQ(1u, notif_observer.clicked.size());
+  EXPECT_EQ(kExtensionId, notif_observer.clicked[0].first);
+  EXPECT_EQ("notif-1", notif_observer.clicked[0].second);
+  // Clicking a notification relays the event without removing the entry.
+  EXPECT_EQ(2u, manager->GetDelivered(kExtensionId).size());
 }
 
 }  // namespace

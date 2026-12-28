@@ -31,6 +31,7 @@ source_set("impl") {
   public_deps = [ ":agents_flyout" ]
   deps = [
     "//chrome/browser/agents",
+    "//chrome/browser/agents:notification_manager",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/agents_flyout:resources",
     "//chrome/browser/ui/browser_window",
@@ -51,6 +52,7 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//chrome/browser/agents",
+    "//chrome/browser/agents:notification_manager",
     "//chrome/common:chrome_features",
     "//chrome/test:test_support",
     "//content/test:test_support",

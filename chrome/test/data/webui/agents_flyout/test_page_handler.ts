@@ -21,6 +21,7 @@ export class TestPageHandler extends TestBrowserProxy implements
       'chatAboutTab',
       'openConversation',
       'openShortcut',
+      'clickNotification',
     ]);
   }
 
@@ -66,5 +67,9 @@ export class TestPageHandler extends TestBrowserProxy implements
 
   openShortcut(extensionId: string, shortcutId: string) {
     this.methodCalled('openShortcut', [extensionId, shortcutId]);
+  }
+
+  clickNotification(extensionId: string, notificationId: string) {
+    this.methodCalled('clickNotification', [extensionId, notificationId]);
   }
 }
