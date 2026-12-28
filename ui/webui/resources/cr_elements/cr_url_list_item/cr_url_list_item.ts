@@ -179,8 +179,8 @@ export class CrUrlListItemElement extends CrUrlListItemElementBase {
     }
   }
 
-  override focus() {
-    this.getFocusableElement().focus();
+  override focus(options?: FocusOptions) {
+    this.getFocusableElement().focus(options);
   }
 
   getFocusableElement() {

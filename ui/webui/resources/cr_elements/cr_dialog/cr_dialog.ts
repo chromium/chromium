@@ -338,11 +338,11 @@ export class CrDialogElement extends CrLitElement {
     e.preventDefault();
   }
 
-  override focus() {
+  override focus(options?: FocusOptions) {
     const titleContainer =
         this.shadowRoot.querySelector<HTMLElement>('.title-container');
     assert(titleContainer);
-    titleContainer.focus();
+    titleContainer.focus(options);
   }
 }
 

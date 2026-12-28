@@ -112,10 +112,10 @@ export const CrRadioButtonMixinLit =
           return this.focusable ? 0 : -1;
         }
 
-        override focus() {
+        override focus(options?: FocusOptions) {
           const button = this.shadowRoot.querySelector<HTMLElement>('#button');
           assert(button);
-          button.focus();
+          button.focus(options);
         }
 
         getRipple(): CrRippleElement {

@@ -238,8 +238,8 @@ export class CrInputElement extends CrLitElement {
     return this.$.input;
   }
 
-  override focus() {
-    this.focusInput();
+  override focus(options?: FocusOptions) {
+    this.focusInput(options);
   }
 
   /**
@@ -248,11 +248,11 @@ export class CrInputElement extends CrLitElement {
    * selection issue described in onFocus_().
    * @return Whether the <input> element was focused.
    */
-  focusInput(): boolean {
+  focusInput(options?: FocusOptions): boolean {
     if (this.shadowRoot.activeElement === this.inputElement) {
       return false;
     }
-    this.inputElement.focus();
+    this.inputElement.focus(options);
     return true;
   }
 

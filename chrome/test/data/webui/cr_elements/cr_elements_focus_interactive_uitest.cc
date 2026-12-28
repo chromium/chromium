@@ -39,6 +39,10 @@ IN_PROC_BROWSER_TEST_F(CrElementsFocusTest, CrCheckbox) {
   RunTest("cr_elements/cr_checkbox_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(CrElementsFocusTest, FocusOptions) {
+  RunTest("cr_elements/focus_options_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(CrElementsFocusTest, InfiniteList) {
   RunTest("cr_elements/cr_infinite_list_test.js",
           "runMochaSuite('InfiniteListFocusTest')");

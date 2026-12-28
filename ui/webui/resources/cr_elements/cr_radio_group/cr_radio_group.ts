@@ -131,7 +131,7 @@ export class CrRadioGroupElement extends CrLitElement {
     super.updated(changedProperties);
   }
 
-  override focus() {
+  override focus(options?: FocusOptions) {
     if (this.disabled || !this.buttons_) {
       return;
     }
@@ -139,7 +139,7 @@ export class CrRadioGroupElement extends CrLitElement {
     const radio =
         this.buttons_.find(radio => this.isButtonEnabledAndSelected_(radio));
     if (radio) {
-      radio.focus();
+      radio.focus(options);
     }
   }
 

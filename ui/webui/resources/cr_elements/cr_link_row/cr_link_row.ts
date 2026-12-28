@@ -80,8 +80,8 @@ export class CrLinkRowElement extends CrLitElement {
   accessor roleDescription: string|undefined;
   accessor buttonAriaDescription: string|undefined;
 
-  override focus() {
-    this.$.icon.focus();
+  override focus(options?: FocusOptions) {
+    this.$.icon.focus(options);
   }
 
   protected shouldHideLabelWrapper_(): boolean {

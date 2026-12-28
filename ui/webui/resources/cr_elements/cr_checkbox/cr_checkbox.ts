@@ -117,8 +117,8 @@ export class CrCheckboxElement extends CrCheckboxElementBase {
     }
   }
 
-  override focus() {
-    this.$.checkbox.focus();
+  override focus(options?: FocusOptions) {
+    this.$.checkbox.focus(options);
   }
 
   getFocusableElement(): HTMLElement {

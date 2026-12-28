@@ -148,8 +148,8 @@ export class CrExpandButtonElement extends CrLitElement {
     }
   }
 
-  override focus() {
-    this.$.icon.focus();
+  override focus(options?: FocusOptions) {
+    this.$.icon.focus(options);
   }
 
   protected getIconDirection_(): CrExpandButtonDirection {
