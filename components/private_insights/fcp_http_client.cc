@@ -64,6 +64,7 @@ constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
           "applies differential privacy, ensuring that Google has access to "
           "anonymized aggregates only."
         destination: GOOGLE_OWNED_SERVICE
+        api_service_name: "federatedcompute-pa.googleapis.com"
         internal {
           contacts {
             owners: "//components/private_insights/OWNERS"
