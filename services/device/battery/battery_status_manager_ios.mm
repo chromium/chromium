@@ -53,6 +53,8 @@ mojom::BatteryStatus GetInternalBatteriesStates() {
 @interface BatteryNotification : NSObject {
  @private
   device::BatteryCallback _callback;
+  id<NSObject> _batteryStateObserver;
+  id<NSObject> _batteryLevelObserver;
 }
 - (instancetype)initWithCallback:(const device::BatteryCallback&)callback;
 - (void)startNotification;
@@ -68,42 +70,55 @@ mojom::BatteryStatus GetInternalBatteriesStates() {
   return self;
 }
 
+- (void)dealloc {
+  [self stopNotification];
+}
+
 - (void)startNotification {
+  [self stopNotification];
   [[UIDevice currentDevice] setBatteryMonitoringEnabled:YES];
 
-  // Update the current status.
-  self->_callback.Run(device::GetInternalBatteriesStates());
-
-  // Add observers for battery state and level changes.
-  [[NSNotificationCenter defaultCenter]
+  // Add observers for battery state and level changes before invoking the
+  // callback so a re-entrant stop removes them cleanly.
+  __weak BatteryNotification* weakSelf = self;
+  _batteryStateObserver = [[NSNotificationCenter defaultCenter]
       addObserverForName:UIDeviceBatteryStateDidChangeNotification
                   object:nil
                    queue:[NSOperationQueue mainQueue]
               usingBlock:^(NSNotification* notification) {
-                // BatteryState has changed.
-                self->_callback.Run(device::GetInternalBatteriesStates());
+                [weakSelf notifyBatteryStatus];
               }];
 
-  [[NSNotificationCenter defaultCenter]
+  _batteryLevelObserver = [[NSNotificationCenter defaultCenter]
       addObserverForName:UIDeviceBatteryLevelDidChangeNotification
                   object:nil
                    queue:[NSOperationQueue mainQueue]
               usingBlock:^(NSNotification* notification) {
-                // BatteryLevel has changed.
-                self->_callback.Run(device::GetInternalBatteriesStates());
+                [weakSelf notifyBatteryStatus];
               }];
+
+  // Update the current status.
+  [self notifyBatteryStatus];
 }
 
 - (void)stopNotification {
+  if (!_batteryStateObserver && !_batteryLevelObserver) {
+    return;
+  }
   [[UIDevice currentDevice] setBatteryMonitoringEnabled:NO];
-  [[NSNotificationCenter defaultCenter]
-      removeObserver:self
-                name:UIDeviceBatteryStateDidChangeNotification
-              object:nil];
-  [[NSNotificationCenter defaultCenter]
-      removeObserver:self
-                name:UIDeviceBatteryLevelDidChangeNotification
-              object:nil];
+  if (_batteryStateObserver) {
+    [[NSNotificationCenter defaultCenter] removeObserver:_batteryStateObserver];
+    _batteryStateObserver = nil;
+  }
+  if (_batteryLevelObserver) {
+    [[NSNotificationCenter defaultCenter] removeObserver:_batteryLevelObserver];
+    _batteryLevelObserver = nil;
+  }
+}
+
+- (void)notifyBatteryStatus {
+  device::BatteryCallback callback = _callback;
+  callback.Run(device::GetInternalBatteriesStates());
 }
 @end
 
