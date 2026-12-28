@@ -404,7 +404,7 @@ chromium-metrics-reviews@google.com.
   <int value="11" label="Primary account ineligible"/>
   <int value="12" label="Primary account Sync error"/>
   <int value="13" label="Primary account sign-in grace period"/>
-  <int value="14" label="Global ignore cap reached"/>
+  <int value="14" label="(Obsolete) Global ignore cap reached"/>
   <int value="15" label="Global ignore cooldown"/>
   <int value="16" label="Global explicit dismissal cooldown"/>
   <int value="17" label="Post-switch cooldown"/>
@@ -415,6 +415,7 @@ chromium-metrics-reviews@google.com.
   <int value="22" label="Profile separation required"/>
   <int value="23" label="Pair suppressed by switch"/>
   <int value="24" label="Pair explicit dismissal cap reached"/>
+  <int value="25" label="Pair ignore cap reached"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/signin/account_switching_metrics.h:AccountSwitchingPromoShouldShowResult) -->

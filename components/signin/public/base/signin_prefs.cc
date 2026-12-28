@@ -762,6 +762,38 @@ void SigninPrefs::SetCrossDevicePromoState(const GaiaId& gaia_id,
   }
 }
 
+int SigninPrefs::IncrementAccountSwitchingPromoShownCount(
+    const GaiaId& gaia_id_1,
+    const GaiaId& gaia_id_2) {
+  return accessor_.IncrementMultipleAccountsIntPref(
+      {gaia_id_1, gaia_id_2},
+      signin::internal::kAccountSwitchingPromoShownCount);
+}
+
+int SigninPrefs::GetAccountSwitchingPromoShownCount(
+    const GaiaId& gaia_id_1,
+    const GaiaId& gaia_id_2) const {
+  return accessor_.GetMultipleAccountsIntPref(
+      {gaia_id_1, gaia_id_2},
+      signin::internal::kAccountSwitchingPromoShownCount);
+}
+
+int SigninPrefs::IncrementAccountSwitchingPromoIgnoreCount(
+    const GaiaId& gaia_id_1,
+    const GaiaId& gaia_id_2) {
+  return accessor_.IncrementMultipleAccountsIntPref(
+      {gaia_id_1, gaia_id_2},
+      signin::internal::kAccountSwitchingPromoIgnoreCount);
+}
+
+int SigninPrefs::GetAccountSwitchingPromoIgnoreCount(
+    const GaiaId& gaia_id_1,
+    const GaiaId& gaia_id_2) const {
+  return accessor_.GetMultipleAccountsIntPref(
+      {gaia_id_1, gaia_id_2},
+      signin::internal::kAccountSwitchingPromoIgnoreCount);
+}
+
 int SigninPrefs::IncrementAccountSwitchingPromoExplicitDismissalCount(
     const GaiaId& gaia_id_1,
     const GaiaId& gaia_id_2) {

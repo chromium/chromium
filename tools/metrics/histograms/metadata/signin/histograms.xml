@@ -1211,11 +1211,13 @@ to monitor/debug fetching OAuth2 Token issues. -->
   <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the 1-based cumulative number of times the Desktop Smart Account
-    Switching prompt bubble has been shown in the profile, including the current
-    impression (Windows, macOS, and Linux). Recorded when the bubble is shown,
-    so attempts aborted before display do not increment the count. Values of 21
-    or more land in the overflow bucket. Shared across the in-profile switch and
-    new-profile experiment arms.
+    Switching prompt bubble has been shown in the profile for the unordered
+    account pair (primary and target accounts), including the current impression
+    (Windows, macOS, and Linux). Recorded when the bubble is shown, so attempts
+    aborted before display do not increment the count. The count is reset if
+    either account is removed from the profile. Values of 21 or more land in the
+    overflow bucket. Shared across the in-profile switch and new-profile
+    experiment arms.
   </summary>
 </histogram>
 
@@ -1263,10 +1265,12 @@ to monitor/debug fetching OAuth2 Token issues. -->
   <owner>chrome-signin-desktop-team+metrics@google.com</owner>
   <summary>
     Records the 1-based cumulative number of times the Desktop Smart Account
-    Switching prompt bubble has been shown in the profile (including the current
-    impression) when the promo is {AccountSwitchingPromoAction} (Windows, macOS,
-    and Linux). Values of 21 or more land in the overflow bucket. Shared across
-    the in-profile switch and new-profile experiment arms.
+    Switching prompt bubble has been shown in the profile for the unordered
+    account pair (primary and target accounts, including the current impression)
+    when the promo is {AccountSwitchingPromoAction} (Windows, macOS, and Linux).
+    The count is reset if either account is removed from the profile. Values of
+    21 or more land in the overflow bucket. Shared across the in-profile switch
+    and new-profile experiment arms.
   </summary>
   <token key="AccountSwitchingPromoAction"
       variants="AccountSwitchingPromoAction"/>

@@ -20,7 +20,6 @@
 #include "base/functional/callback_helpers.h"
 #include "base/json/values_util.h"
 #include "base/notreached.h"
-#include "base/numerics/clamped_math.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -91,10 +90,6 @@ std::optional<int> GetMaxSwitchBackCount() {
 // `prefs::kAccountSwitchingPromoState`:
 //
 // {
-//   // Total number of times the promo bubble was shown in this profile.
-//   "shown_count": 3,
-//   // Total number of times the promo was ignored without explicit action.
-//   "ignore_count": 2,
 //   // Timestamp of the last ignore.
 //   "last_ignored_time": "<base::Time>",
 //   // Timestamp of the last explicit dismissal ("Not now").
@@ -102,8 +97,6 @@ std::optional<int> GetMaxSwitchBackCount() {
 //   // Timestamp of the last completed switch.
 //   "last_switch_time": "<base::Time>"
 // }
-constexpr char kGlobalShownCountKey[] = "shown_count";
-constexpr char kGlobalIgnoreCountKey[] = "ignore_count";
 constexpr char kLastIgnoredTimeKey[] = "last_ignored_time";
 constexpr char kLastExplicitDismissalTimeKey[] = "last_explicit_dismissal_time";
 constexpr char kLastSwitchTimeKey[] = "last_switch_time";
@@ -285,11 +278,12 @@ void AccountSwitchingManager::RegisterProfilePrefs(
 }
 
 // static
-void AccountSwitchingManager::RecordPromoShown(PrefService& prefs) {
-  ScopedDictPrefUpdate update(prefs, prefs::kAccountSwitchingPromoState);
-  const int new_shown_count = base::ClampAdd(
-      std::max(0, update->FindInt(kGlobalShownCountKey).value_or(0)), 1);
-  update->Set(kGlobalShownCountKey, new_shown_count);
+void AccountSwitchingManager::RecordPromoShown(PrefService& prefs,
+                                               const GaiaId& primary_gaia_id,
+                                               const GaiaId& target_gaia_id) {
+  const int new_shown_count =
+      SigninPrefs(prefs).IncrementAccountSwitchingPromoShownCount(
+          primary_gaia_id, target_gaia_id);
   RecordAccountSwitchingPromoShownCount(new_shown_count);
 }
 
@@ -501,9 +495,9 @@ void AccountSwitchingManager::OnPromoResult(
   close_promo_bubble_.ReplaceClosure(base::NullCallback());
 
   RecordAccountSwitchingPromoResult(result);
-  const int shown_count = prefs_->GetDict(prefs::kAccountSwitchingPromoState)
-                              .FindInt(kGlobalShownCountKey)
-                              .value_or(0);
+  const int shown_count =
+      SigninPrefs(*prefs_).GetAccountSwitchingPromoShownCount(
+          promo.primary_gaia_id, promo.target_gaia_id);
   switch (result) {
     case AccountSwitchingPromoResult::kAccepted:
       RecordAccountSwitchingPromoActionAtShownCount(result, shown_count);
@@ -515,10 +509,10 @@ void AccountSwitchingManager::OnPromoResult(
       break;
     case AccountSwitchingPromoResult::kDismissed:
       RecordAccountSwitchingPromoActionAtShownCount(result, shown_count);
-      RecordPromoIgnored();
+      RecordPromoIgnored(promo);
       break;
     case AccountSwitchingPromoResult::kIgnored:
-      RecordPromoIgnored();
+      RecordPromoIgnored(promo);
       break;
     case AccountSwitchingPromoResult::kNotDisplayedOther:
     case AccountSwitchingPromoResult::kNotDisplayedNoAvatarButton:
@@ -769,11 +763,7 @@ AccountSwitchingManager::EvaluatePreliminaryPromoChecks() const {
   const base::DictValue& state_dict =
       prefs_->GetDict(prefs::kAccountSwitchingPromoState);
 
-  // Global ignore cap (5) and 7-day ignore cooldown.
-  if (state_dict.FindInt(kGlobalIgnoreCountKey).value_or(0) >=
-      kMaxGlobalIgnores) {
-    return ShouldShowResult::kGlobalIgnoreCapReached;
-  }
+  // Global 7-day ignore cooldown.
   if (IsCooldownActive(state_dict, kLastIgnoredTimeKey, now,
                        kGlobalIgnoreCooldown)) {
     return ShouldShowResult::kGlobalIgnoreCooldown;
@@ -811,16 +801,20 @@ AccountSwitchingManager::EvaluatePromoForPair(const AccountPair& pair) const {
       kMaxPairExplicitDismissals) {
     return ShouldShowResult::kPairExplicitDismissalCapReached;
   }
+  if (signin_prefs.GetAccountSwitchingPromoIgnoreCount(
+          pair.primary_gaia_id, pair.target_gaia_id) >= kMaxPairIgnores) {
+    return ShouldShowResult::kPairIgnoreCapReached;
+  }
 
   return ShouldShowResult::kEligible;
 }
 
-void AccountSwitchingManager::RecordPromoIgnored() {
+void AccountSwitchingManager::RecordPromoIgnored(const AccountPair& pair) {
   ScopedDictPrefUpdate update(*prefs_, prefs::kAccountSwitchingPromoState);
-  int new_ignore_count =
-      base::ClampAdd(update->FindInt(kGlobalIgnoreCountKey).value_or(0), 1);
-  update->Set(kGlobalIgnoreCountKey, new_ignore_count);
   update->Set(kLastIgnoredTimeKey, base::TimeToValue(base::Time::Now()));
+
+  SigninPrefs(*prefs_).IncrementAccountSwitchingPromoIgnoreCount(
+      pair.primary_gaia_id, pair.target_gaia_id);
 }
 
 void AccountSwitchingManager::RecordPromoExplicitlyDismissed(

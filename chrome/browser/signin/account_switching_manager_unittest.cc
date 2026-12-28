@@ -402,7 +402,9 @@ class AccountSwitchingManagerTest : public testing::Test {
         result == AccountSwitchingPromoResult::kIgnored) {
       // `mock_show_bubble_callback_` bypasses `SigninViewController`, which
       // records the impression when showing the bubble widget.
-      AccountSwitchingManager::RecordPromoShown(*profile_->GetPrefs());
+      AccountSwitchingManager::RecordPromoShown(
+          *profile_->GetPrefs(), last_promo_primary_account_.GetGaiaId(),
+          last_promo_target_account_.GetGaiaId());
     }
     std::move(last_promo_result_callback_).Run(result);
   }
@@ -587,6 +589,13 @@ TEST_F(AccountSwitchingManagerTest, PromoNotDisplayedDoesNotThrottle) {
   EXPECT_TRUE(profile_->GetPrefs()
                   ->GetDict(prefs::kAccountSwitchingPromoState)
                   .empty());
+  const SigninPrefs signin_prefs(*profile_->GetPrefs());
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoShownCount(
+                primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+            0);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoIgnoreCount(
+                primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+            0);
 }
 
 TEST_F(AccountSwitchingManagerTest, PrimaryAccountSigninGracePeriod) {
@@ -625,11 +634,11 @@ TEST_F(AccountSwitchingManagerTest, PrimaryAccountSigninGracePeriod) {
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
 }
 
-TEST_F(AccountSwitchingManagerTest, GlobalIgnoreCooldownAndCap) {
+TEST_F(AccountSwitchingManagerTest, GlobalIgnoreCooldownAndPairIgnoreCap) {
   base::HistogramTester histogram_tester;
-  // Dismissals and ignores 1 through 4 enforce a 7-day global cooldown and
-  // then recover.
-  for (int i = 0; i < AccountSwitchingManager::kMaxGlobalIgnores - 1; ++i) {
+  // Dismissals and ignores 1 through 4 on `(A, B)` enforce a 7-day global
+  // cooldown across all candidates and then recover.
+  for (int i = 0; i < AccountSwitchingManager::kMaxPairIgnores - 1; ++i) {
     ASSERT_TRUE(manager_->CanShowPromoForTesting());
     ShowAndResolvePromo(i % 2 == 0 ? AccountSwitchingPromoResult::kDismissed
                                    : AccountSwitchingPromoResult::kIgnored);
@@ -655,21 +664,70 @@ TEST_F(AccountSwitchingManagerTest, GlobalIgnoreCooldownAndCap) {
     EXPECT_TRUE(manager_->CanShowPromoForTesting());
   }
 
-  // 5th ignore hits the permanent global cap (takes precedence over cooldown).
+  // 5th ignore in the opposite direction `(B, A)` hits the shared per-pair cap
+  // of 5 for `{A, B}` and starts the 7-day global ignore cooldown.
+  SwitchPrimaryAccountInProfile(secondary_account_);
+  SetCandidate(primary_account_.GetGaiaId());
+  ASSERT_TRUE(manager_->CanShowPromoForTesting());
   ShowAndResolvePromo(AccountSwitchingPromoResult::kDismissed);
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
   ExpectStartupShouldShowResult(
-      AccountSwitchingPromoShouldShowResult::kGlobalIgnoreCapReached);
+      AccountSwitchingPromoShouldShowResult::kGlobalIgnoreCooldown);
   SetCandidate(third_account_.GetGaiaId());
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
 
-  // Remains permanently blocked even well past the 7-day cooldown.
-  task_environment_.AdvanceClock(base::Days(365));
-  EXPECT_FALSE(manager_->CanShowPromoForTesting());
-  SetCandidate(secondary_account_.GetGaiaId());
+  task_environment_.AdvanceClock(
+      AccountSwitchingManager::kGlobalIgnoreCooldown - base::Seconds(1));
   EXPECT_FALSE(manager_->CanShowPromoForTesting());
 
-  // `ShownCount` increments for every shown promo, while `kIgnored`
+  // Once the 7-day global cooldown expires, `{A, B}` stays blocked in both
+  // directions even after 365 days.
+  task_environment_.AdvanceClock(base::Seconds(1));
+  SetCandidate(primary_account_.GetGaiaId());
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kPairIgnoreCapReached);
+  SwitchPrimaryAccountInProfile(primary_account_);
+  SetCandidate(secondary_account_.GetGaiaId());
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  ExpectStartupShouldShowResult(
+      AccountSwitchingPromoShouldShowResult::kPairIgnoreCapReached);
+
+  task_environment_.AdvanceClock(base::Days(365));
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  SwitchPrimaryAccountInProfile(secondary_account_);
+  SetCandidate(primary_account_.GetGaiaId());
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+
+  // Other pairs (both overlapping `{A, C}` and disjoint `{C, D}`) remain
+  // eligible.
+  SwitchPrimaryAccountInProfile(primary_account_);
+  SetCandidate(third_account_.GetGaiaId());
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
+  SwitchPrimaryAccountInProfile(third_account_);
+  SetCandidate(fourth_account_.GetGaiaId());
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
+
+  // Counts live in `SigninPrefs` per pair rather than in the profile pref dict.
+  const base::DictValue& state_dict =
+      profile_->GetPrefs()->GetDict(prefs::kAccountSwitchingPromoState);
+  EXPECT_FALSE(state_dict.contains("ignore_count"));
+  EXPECT_FALSE(state_dict.contains("shown_count"));
+  SigninPrefs signin_prefs(*profile_->GetPrefs());
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoIgnoreCount(
+                primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+            AccountSwitchingManager::kMaxPairIgnores);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoShownCount(
+                primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+            AccountSwitchingManager::kMaxPairIgnores);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoIgnoreCount(
+                primary_account_.GetGaiaId(), third_account_.GetGaiaId()),
+            0);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoIgnoreCount(
+                third_account_.GetGaiaId(), fourth_account_.GetGaiaId()),
+            0);
+
+  // `ShownCount` increments for every shown promo of `{A, B}`, while `kIgnored`
   // (impressions 2 and 4) does not emit `DismissedAtShownCount`.
   EXPECT_THAT(
       histogram_tester.GetAllSamples("Signin.AccountSwitchingPromo.ShownCount"),
@@ -686,6 +744,96 @@ TEST_F(AccountSwitchingManagerTest, GlobalIgnoreCooldownAndCap) {
   histogram_tester.ExpectBucketCount("Signin.AccountSwitchingPromo.Result",
                                      AccountSwitchingPromoResult::kIgnored, 2);
   histogram_tester.ExpectTotalCount("Signin.AccountSwitchingPromo.Result", 5);
+
+  // Pruning either account from `SigninPrefs` clears `{A, B}`'s counts and
+  // restores eligibility if the account is present again.
+  signin_prefs.RemoveAllAccountPrefsExcept({primary_account_.GetGaiaId(),
+                                            third_account_.GetGaiaId(),
+                                            fourth_account_.GetGaiaId()});
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoIgnoreCount(
+                primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+            0);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoShownCount(
+                primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+            0);
+  SwitchPrimaryAccountInProfile(primary_account_);
+  SetCandidate(secondary_account_.GetGaiaId());
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
+}
+
+TEST_F(AccountSwitchingManagerTest, ShownCountTrackedPerUnorderedAccountPair) {
+  base::HistogramTester histogram_tester;
+
+  // First impression for `{A, B}` (dismissed).
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kDismissed);
+  task_environment_.AdvanceClock(
+      AccountSwitchingManager::kGlobalIgnoreCooldown);
+
+  // First impression for `{A, C}` (declined) starts at 1, independent of
+  // `{A, B}`.
+  SetCandidate(third_account_.GetGaiaId());
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kDeclined);
+  task_environment_.AdvanceClock(
+      AccountSwitchingManager::kGlobalExplicitDismissalCooldown);
+
+  // Second impression for `{A, B}` in the reverse direction `(B, A)`
+  // (accepted) continues `{A, B}`'s count at 2.
+  SwitchPrimaryAccountInProfile(secondary_account_);
+  SetCandidate(primary_account_.GetGaiaId());
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+
+  // First impression for disjoint pair `{C, D}` (dismissed) also starts at 1.
+  SwitchPrimaryAccountInProfile(third_account_);
+  task_environment_.AdvanceClock(AccountSwitchingManager::kPostSwitchCooldown);
+  SetCandidate(fourth_account_.GetGaiaId());
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kDismissed);
+
+  SigninPrefs signin_prefs(*profile_->GetPrefs());
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoShownCount(
+                primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+            2);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoIgnoreCount(
+                primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+            1);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoShownCount(
+                primary_account_.GetGaiaId(), third_account_.GetGaiaId()),
+            1);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoIgnoreCount(
+                primary_account_.GetGaiaId(), third_account_.GetGaiaId()),
+            0);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoExplicitDismissalCount(
+                primary_account_.GetGaiaId(), third_account_.GetGaiaId()),
+            1);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoShownCount(
+                third_account_.GetGaiaId(), fourth_account_.GetGaiaId()),
+            1);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoIgnoreCount(
+                third_account_.GetGaiaId(), fourth_account_.GetGaiaId()),
+            1);
+
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("Signin.AccountSwitchingPromo.ShownCount"),
+      testing::ElementsAre(base::Bucket(1, 3), base::Bucket(2, 1)));
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.DismissedAtShownCount", 1, 2);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.DeclinedAtShownCount", 1, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Signin.AccountSwitchingPromo.AcceptedAtShownCount", 2, 1);
+
+  // Removing `B` resets `{A, B}` while keeping `{A, C}` and `{C, D}`.
+  signin_prefs.RemoveAllAccountPrefsExcept({primary_account_.GetGaiaId(),
+                                            third_account_.GetGaiaId(),
+                                            fourth_account_.GetGaiaId()});
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoShownCount(
+                primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+            0);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoShownCount(
+                primary_account_.GetGaiaId(), third_account_.GetGaiaId()),
+            1);
+  EXPECT_EQ(signin_prefs.GetAccountSwitchingPromoShownCount(
+                third_account_.GetGaiaId(), fourth_account_.GetGaiaId()),
+            1);
 }
 
 TEST_F(AccountSwitchingManagerTest, GlobalExplicitDismissalCooldown) {
@@ -882,6 +1030,11 @@ TEST_F(AccountSwitchingManagerTest,
   base::test::ScopedFeatureList skip_cooldown_features;
   InitNewProfileArm(skip_cooldown_features, /*skip_cooldown=*/true);
 
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchInProgressForTesting());
+
+  // Register after showing the first promo so recording its per-pair shown
+  // count in `SigninPrefs` does not trigger the completion observer early.
   bool started_second_switch = false;
   PrefChangeRegistrar registrar;
   registrar.Init(profile_->GetPrefs());
@@ -894,9 +1047,6 @@ TEST_F(AccountSwitchingManagerTest,
           ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
         }
       }));
-
-  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
-  ASSERT_TRUE(manager_->IsSwitchInProgressForTesting());
 
   // Completing the first switch notifies the pref observer synchronously when
   // recording pair suppression. Starting a follow-up promo/switch in that
@@ -937,9 +1087,14 @@ TEST_F(AccountSwitchingManagerTest,
     histogram_tester.ExpectUniqueSample("Signin.AccountSwitchingPromo.Result",
                                         AccountSwitchingPromoResult::kIgnored,
                                         1);
+    EXPECT_EQ(
+        SigninPrefs(*profile_->GetPrefs())
+            .GetAccountSwitchingPromoIgnoreCount(
+                primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+        0);
     EXPECT_EQ(profile_->GetPrefs()
                   ->GetDict(prefs::kAccountSwitchingPromoState)
-                  .Find("ignore_count"),
+                  .Find("last_ignored_time"),
               nullptr);
   }
 
@@ -1030,7 +1185,7 @@ TEST_F(AccountSwitchingManagerTest,
                                       AccountSwitchingPromoResult::kAccepted,
                                       1);
   histogram_tester.ExpectUniqueSample(
-      "Signin.AccountSwitchingPromo.AcceptedAtShownCount", 2, 1);
+      "Signin.AccountSwitchingPromo.AcceptedAtShownCount", 1, 1);
   histogram_tester.ExpectUniqueSample(
       "Signin.AccountSwitchingPromo.SwitchSucceeded", false, 1);
   SetCandidate(third_account_.GetGaiaId());
@@ -2084,11 +2239,12 @@ TEST_F(AccountSwitchingManagerTest,
 
   // Trigger every throttling / cooldown / pair-suppression rule and switch to
   // an account without `ChromeLastSigninTime`.
-  for (int i = 0; i < AccountSwitchingManager::kMaxGlobalIgnores; ++i) {
+  for (int i = 0; i < AccountSwitchingManager::kMaxPairIgnores; ++i) {
     ShowAndResolvePromo(AccountSwitchingPromoResult::kDismissed);
   }
   ShowAndResolvePromo(AccountSwitchingPromoResult::kDeclined);
   ShowAndResolvePromo(AccountSwitchingPromoResult::kDeclined);
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
   SigninPrefs(*profile_->GetPrefs())
       .SetAccountSwitchingPromoSuppressedBySwitch(
           secondary_account_.GetGaiaId(), fourth_account_.GetGaiaId());

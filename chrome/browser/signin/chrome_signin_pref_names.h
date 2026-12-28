@@ -49,11 +49,9 @@ inline constexpr char
     kSearchAIModeSignInPromoLastImpressionTimestampPerProfile[] =
         "signin.SearchAIModeSignInPromoLastImpressionTimestamp";
 
-// Dictionary pref to store Desktop Smart Account Switching promo global
-// throttling and impression state (shown count, ignore/dismissal/post-switch
-// cooldowns, and ignore cap).
-// TODO(crbug.com/597314951): Evaluate whether shown, ignore, and dismissal
-// counts should be stored per profile or per account pair.
+// Dictionary pref to store Desktop Smart Account Switching promo per-profile
+// cooldown timestamps (ignore, explicit dismissal, and post-switch cooldowns).
+// Per-account-pair counts and suppression state live in `SigninPrefs`.
 inline constexpr char kAccountSwitchingPromoState[] =
     "signin.account_switching_promo_state";
 

@@ -59,7 +59,7 @@ enum class AccountSwitchingPromoShouldShowResult {
   kPrimaryAccountIneligible = 11,
   kPrimaryAccountSyncError = 12,
   kPrimaryAccountSigninGracePeriod = 13,
-  kGlobalIgnoreCapReached = 14,
+  // Deprecated: kGlobalIgnoreCapReached = 14,
   kGlobalIgnoreCooldown = 15,
   kGlobalExplicitDismissalCooldown = 16,
   kPostSwitchCooldown = 17,
@@ -70,7 +70,8 @@ enum class AccountSwitchingPromoShouldShowResult {
   kProfileSeparationRequired = 22,
   kPairSuppressedBySwitch = 23,
   kPairExplicitDismissalCapReached = 24,
-  kMaxValue = kPairExplicitDismissalCapReached,
+  kPairIgnoreCapReached = 25,
+  kMaxValue = kPairIgnoreCapReached,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:AccountSwitchingPromoShouldShowResult)
 
@@ -161,13 +162,13 @@ void RecordAccountSwitchingPromoBubbleDismissReason(
     AccountSwitchingPromoBubbleDismissReason reason);
 
 // Records the 1-based cumulative number of times the Desktop Smart Account
-// Switching prompt bubble has been shown in the profile, including the current
-// impression.
+// Switching prompt bubble has been shown for the unordered account pair,
+// including the current impression.
 void RecordAccountSwitchingPromoShownCount(int shown_count);
 
-// Records the 1-based profile `shown_count` (including the current impression)
-// when the user acts on the prompt bubble. `result` must be `kAccepted`,
-// `kDeclined`, or `kDismissed`.
+// Records the 1-based per-account-pair `shown_count` (including the current
+// impression) when the user acts on the prompt bubble. `result` must be
+// `kAccepted`, `kDeclined`, or `kDismissed`.
 void RecordAccountSwitchingPromoActionAtShownCount(
     AccountSwitchingPromoResult result,
     int shown_count);

@@ -1008,7 +1008,9 @@ void SigninViewController::OnAccountSwitchingBubbleAnchorResolved(
       base::BindOnce(&SigninViewController::OnAccountSwitchingBubbleClosed,
                      account_switching_bubble_weak_factory_.GetWeakPtr()));
   bubble_widget_->Show();
-  signin::AccountSwitchingManager::RecordPromoShown(*GetProfile()->GetPrefs());
+  signin::AccountSwitchingManager::RecordPromoShown(*GetProfile()->GetPrefs(),
+                                                    primary_account.GetGaiaId(),
+                                                    target_account.GetGaiaId());
 }
 
 void SigninViewController::OnAccountSwitchingBubbleClosed(

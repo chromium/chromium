@@ -253,6 +253,10 @@ constexpr PrefDescriptor kRegisteredSigninPrefs[] = {
 // `signin.multiple_accounts_metadata_list`.
 // LINT.IfChange(MultipleAccountsSigninPrefsKeys)
 constexpr PrefDescriptor kRegisteredMultipleAccountsSigninPrefs[] = {
+    {.key = signin::internal::kAccountSwitchingPromoShownCount,
+     .type = base::Value::Type::INTEGER},
+    {.key = signin::internal::kAccountSwitchingPromoIgnoreCount,
+     .type = base::Value::Type::INTEGER},
     {.key = signin::internal::kAccountSwitchingPromoExplicitDismissalCount,
      .type = base::Value::Type::INTEGER},
     {.key = signin::internal::kAccountSwitchingPromoSuppressedBySwitch,

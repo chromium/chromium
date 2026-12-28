@@ -287,6 +287,10 @@ inline constexpr std::string_view kAvatarButtonSigninPromoLastShownTime =
 // `signin.multiple_accounts_metadata_list`), keyed bi-directionally by the
 // unordered account pair.
 // LINT.IfChange(MultipleAccountsSigninPrefsKeys)
+inline constexpr std::string_view kAccountSwitchingPromoShownCount =
+    "AccountSwitchingPromoShownCount";
+inline constexpr std::string_view kAccountSwitchingPromoIgnoreCount =
+    "AccountSwitchingPromoIgnoreCount";
 inline constexpr std::string_view kAccountSwitchingPromoExplicitDismissalCount =
     "AccountSwitchingPromoExplicitDismissalCount";
 inline constexpr std::string_view kAccountSwitchingPromoSuppressedBySwitch =

@@ -354,6 +354,14 @@ class SigninPrefs {
   // swapping the arguments accesses the same entry; both IDs must be non-empty
   // and distinct). All entries referencing a removed account are automatically
   // pruned by `RemoveAllAccountPrefsExcept()`.
+  int IncrementAccountSwitchingPromoShownCount(const GaiaId& gaia_id_1,
+                                               const GaiaId& gaia_id_2);
+  int GetAccountSwitchingPromoShownCount(const GaiaId& gaia_id_1,
+                                         const GaiaId& gaia_id_2) const;
+  int IncrementAccountSwitchingPromoIgnoreCount(const GaiaId& gaia_id_1,
+                                                const GaiaId& gaia_id_2);
+  int GetAccountSwitchingPromoIgnoreCount(const GaiaId& gaia_id_1,
+                                          const GaiaId& gaia_id_2) const;
   int IncrementAccountSwitchingPromoExplicitDismissalCount(
       const GaiaId& gaia_id_1,
       const GaiaId& gaia_id_2);

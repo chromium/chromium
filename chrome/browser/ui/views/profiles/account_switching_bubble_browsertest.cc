@@ -567,6 +567,10 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
       SigninPrefs(*GetProfile()->GetPrefs())
           .IsAccountSwitchingPromoSuppressedBySwitch(
               primary_account_.GetGaiaId(), target_account_.GetGaiaId()));
+  EXPECT_EQ(SigninPrefs(*GetProfile()->GetPrefs())
+                .GetAccountSwitchingPromoShownCount(
+                    primary_account_.GetGaiaId(), target_account_.GetGaiaId()),
+            1);
   histogram_tester.ExpectUniqueSample(
       "Signin.SignIn.Completed",
       signin_metrics::AccessPoint::kAccountSwitchingPromo, 1);
@@ -701,6 +705,10 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
                 .GetAccountSwitchingPromoExplicitDismissalCount(
                     primary_account_.GetGaiaId(), target_account_.GetGaiaId()),
             0);
+  EXPECT_EQ(SigninPrefs(*GetProfile()->GetPrefs())
+                .GetAccountSwitchingPromoIgnoreCount(
+                    primary_account_.GetGaiaId(), target_account_.GetGaiaId()),
+            1);
   EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromoForTesting());
 }
 
@@ -877,6 +885,10 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
   ExpectAvatarPillExpanded(false);
   EXPECT_FALSE(GetAccountSwitchingManager()->IsPromoActiveForTesting());
   EXPECT_TRUE(GetAccountSwitchingManager()->CanShowPromoForTesting());
+  EXPECT_EQ(SigninPrefs(*GetProfile()->GetPrefs())
+                .GetAccountSwitchingPromoIgnoreCount(
+                    primary_account_.GetGaiaId(), target_account_.GetGaiaId()),
+            0);
   histogram_tester.ExpectUniqueSample(
       "Signin.AccountSwitchingPromo.Result",
       signin::AccountSwitchingPromoResult::kIgnored, 1);
@@ -972,6 +984,10 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
                 .GetAccountSwitchingPromoExplicitDismissalCount(
                     primary_account_.GetGaiaId(), target_account_.GetGaiaId()),
             0);
+  EXPECT_EQ(SigninPrefs(*GetProfile()->GetPrefs())
+                .GetAccountSwitchingPromoIgnoreCount(
+                    primary_account_.GetGaiaId(), target_account_.GetGaiaId()),
+            1);
   EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromoForTesting());
 
   // Once the pill has collapsed, clicking the avatar button restores its
@@ -1352,6 +1368,10 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleNewProfileArmCreationBrowserTest,
       SigninPrefs(*GetProfile()->GetPrefs())
           .IsAccountSwitchingPromoSuppressedBySwitch(
               primary_account_.GetGaiaId(), target_account_.GetGaiaId()));
+  EXPECT_EQ(SigninPrefs(*GetProfile()->GetPrefs())
+                .GetAccountSwitchingPromoShownCount(
+                    primary_account_.GetGaiaId(), target_account_.GetGaiaId()),
+            1);
   EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromoForTesting());
   histogram_tester.ExpectUniqueSample(
       "Signin.AccountSwitchingPromo.Result",

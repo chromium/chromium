@@ -121,12 +121,12 @@ class AccountSwitchingManager : public KeyedService,
 
   static constexpr base::TimeDelta kPrimaryAccountSigninGracePeriod =
       base::Days(28);
-  static constexpr int kMaxGlobalIgnores = 5;
   static constexpr base::TimeDelta kGlobalIgnoreCooldown = base::Days(7);
   static constexpr base::TimeDelta kGlobalExplicitDismissalCooldown =
       base::Days(28);
   static constexpr base::TimeDelta kPostSwitchCooldown = base::Days(7);
   static constexpr base::TimeDelta kSwitchBackWindowDuration = base::Days(7);
+  static constexpr int kMaxPairIgnores = 5;
   static constexpr int kMaxPairExplicitDismissals = 2;
   // Maximum time to wait on cold startup for an already in-flight
   // `AccountPreviewDataService` batch refresh (e.g. a periodic refresh) to
@@ -137,9 +137,13 @@ class AccountSwitchingManager : public KeyedService,
 
   static bool IsFeatureEnabled();
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
-  // Increments the persisted promo shown count and records
+  // Increments the persisted promo shown count for the unordered pair
+  // `{primary_gaia_id, target_gaia_id}` and records
   // `Signin.AccountSwitchingPromo.ShownCount` when the promo bubble is shown.
-  static void RecordPromoShown(PrefService& prefs);
+  // Both IDs must be non-empty and distinct.
+  static void RecordPromoShown(PrefService& prefs,
+                               const GaiaId& primary_gaia_id,
+                               const GaiaId& target_gaia_id);
   static base::AutoReset<ShowBubbleCallback*> SetShowBubbleCallbackForTesting(
       ShowBubbleCallback* callback);
   static base::AutoReset<ShowConfirmationBubbleCallback*>
@@ -258,7 +262,7 @@ class AccountSwitchingManager : public KeyedService,
       const AccountInfo& account_info) const;
   // Evaluates target-independent promo prerequisites (profile/switching
   // eligibility, eligible primary account and its sign-in grace period, and
-  // global promo caps/cooldowns). Called early on startup to short-circuit
+  // global promo cooldowns). Called early on startup to short-circuit
   // before waiting on `AccountPreviewDataService` for a switching candidate,
   // avoiding unnecessary waiting and checks for ineligible profiles.
   AccountSwitchingPromoShouldShowResult EvaluatePreliminaryPromoChecks() const;
@@ -268,7 +272,7 @@ class AccountSwitchingManager : public KeyedService,
   // Promo result handling and throttling state updates.
   void OnPromoResult(base::WeakPtr<BrowserWindowInterface> promo_browser,
                      AccountSwitchingPromoResult result);
-  void RecordPromoIgnored();
+  void RecordPromoIgnored(const AccountPair& pair);
   void RecordPromoExplicitlyDismissed(const AccountPair& pair);
 
   // Account switching checks and execution.

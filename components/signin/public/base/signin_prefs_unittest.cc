@@ -1550,6 +1550,10 @@ TEST_F(SigninPrefsTest, AllWrittenPrefsAreRegisteredWithMatchingType) {
 
   // Multi-account AccountSwitchingPromo prefs via typed SigninPrefs accessors.
   const GaiaId second_gaia_id("gaia_id_all_prefs_second");
+  signin_prefs().IncrementAccountSwitchingPromoShownCount(gaia_id,
+                                                          second_gaia_id);
+  signin_prefs().IncrementAccountSwitchingPromoIgnoreCount(gaia_id,
+                                                           second_gaia_id);
   signin_prefs().IncrementAccountSwitchingPromoExplicitDismissalCount(
       gaia_id, second_gaia_id);
   signin_prefs().SetAccountSwitchingPromoSuppressedBySwitch(gaia_id,
@@ -1667,6 +1671,12 @@ TEST_F(SigninPrefsTest, AllWrittenPrefsAreRegisteredWithMatchingType) {
   EXPECT_EQ(signin_prefs().GetAvatarButtonSigninPromoLastShownTime(gaia_id),
             now);
 
+  EXPECT_EQ(signin_prefs().GetAccountSwitchingPromoShownCount(second_gaia_id,
+                                                              gaia_id),
+            1);
+  EXPECT_EQ(signin_prefs().GetAccountSwitchingPromoIgnoreCount(second_gaia_id,
+                                                               gaia_id),
+            1);
   EXPECT_EQ(signin_prefs().GetAccountSwitchingPromoExplicitDismissalCount(
                 second_gaia_id, gaia_id),
             1);
@@ -2236,6 +2246,12 @@ TEST_F(SigninPrefsTest, MultipleAccountsPrefsAndRemovalCleanup) {
   const GaiaId account_d("gaia_d");
 
   // Lazy read returns defaults without creating list entries.
+  EXPECT_EQ(
+      signin_prefs().GetAccountSwitchingPromoShownCount(account_a, account_b),
+      0);
+  EXPECT_EQ(
+      signin_prefs().GetAccountSwitchingPromoIgnoreCount(account_a, account_b),
+      0);
   EXPECT_EQ(signin_prefs().GetAccountSwitchingPromoExplicitDismissalCount(
                 account_a, account_b),
             0);
@@ -2246,6 +2262,18 @@ TEST_F(SigninPrefsTest, MultipleAccountsPrefsAndRemovalCleanup) {
   // Updating `{B, A}` then `{A, B}` resolves to the same canonical sorted
   // entry instead of creating duplicates.
   signin_prefs().SetChromeLastSigninTime(account_a, base::Time::Now());
+  EXPECT_EQ(signin_prefs().IncrementAccountSwitchingPromoShownCount(account_b,
+                                                                    account_a),
+            1);
+  EXPECT_EQ(signin_prefs().IncrementAccountSwitchingPromoShownCount(account_a,
+                                                                    account_b),
+            2);
+  EXPECT_EQ(signin_prefs().IncrementAccountSwitchingPromoIgnoreCount(account_b,
+                                                                     account_a),
+            1);
+  EXPECT_EQ(signin_prefs().IncrementAccountSwitchingPromoIgnoreCount(account_a,
+                                                                     account_b),
+            2);
   EXPECT_EQ(signin_prefs().IncrementAccountSwitchingPromoExplicitDismissalCount(
                 account_b, account_a),
             1);
@@ -2259,6 +2287,24 @@ TEST_F(SigninPrefsTest, MultipleAccountsPrefsAndRemovalCleanup) {
 
   // Pair state is symmetric across argument order, scoped to `{A, B}`, and
   // isolated from `signin.accounts_metadata_dict`.
+  EXPECT_EQ(
+      signin_prefs().GetAccountSwitchingPromoShownCount(account_a, account_b),
+      2);
+  EXPECT_EQ(
+      signin_prefs().GetAccountSwitchingPromoShownCount(account_b, account_a),
+      2);
+  EXPECT_EQ(
+      signin_prefs().GetAccountSwitchingPromoShownCount(account_a, account_c),
+      0);
+  EXPECT_EQ(
+      signin_prefs().GetAccountSwitchingPromoIgnoreCount(account_a, account_b),
+      2);
+  EXPECT_EQ(
+      signin_prefs().GetAccountSwitchingPromoIgnoreCount(account_b, account_a),
+      2);
+  EXPECT_EQ(
+      signin_prefs().GetAccountSwitchingPromoIgnoreCount(account_a, account_c),
+      0);
   EXPECT_EQ(signin_prefs().GetAccountSwitchingPromoExplicitDismissalCount(
                 account_a, account_b),
             2);
@@ -2342,6 +2388,12 @@ TEST_F(SigninPrefsTest, MultipleAccountsPrefsAndRemovalCleanup) {
             0u);
   testing::Mock::VerifyAndClearExpectations(&mock_observer);
 
+  EXPECT_EQ(
+      signin_prefs().GetAccountSwitchingPromoShownCount(account_a, account_b),
+      0);
+  EXPECT_EQ(
+      signin_prefs().GetAccountSwitchingPromoIgnoreCount(account_a, account_b),
+      0);
   EXPECT_EQ(signin_prefs().GetAccountSwitchingPromoExplicitDismissalCount(
                 account_a, account_b),
             0);
@@ -2591,6 +2643,21 @@ TEST_F(SigninPrefsTest, MultipleAccountsPromoInvalidGaiaIdsCheckFailures) {
                                                                     GaiaId()));
   EXPECT_CHECK_DEATH(signin_prefs().SetAccountSwitchingPromoSuppressedBySwitch(
       account_a, account_a));
+}
+
+TEST_F(SigninPrefsTest,
+       MultipleAccountsPromoCountsInvalidGaiaIdsCheckFailures) {
+  const GaiaId account_a("gaia_a");
+
+  // Empty or duplicate GaiaIds.
+  EXPECT_CHECK_DEATH(signin_prefs().IncrementAccountSwitchingPromoShownCount(
+      GaiaId(), account_a));
+  EXPECT_CHECK_DEATH(
+      signin_prefs().GetAccountSwitchingPromoShownCount(account_a, account_a));
+  EXPECT_CHECK_DEATH(signin_prefs().IncrementAccountSwitchingPromoIgnoreCount(
+      account_a, account_a));
+  EXPECT_CHECK_DEATH(
+      signin_prefs().GetAccountSwitchingPromoIgnoreCount(account_a, GaiaId()));
 }
 
 TEST_F(SigninPrefsTest,
