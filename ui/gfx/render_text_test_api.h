@@ -51,29 +51,29 @@ class RenderTextTestApi {
 
   std::u16string_view GetLayoutText() { return render_text_->GetLayoutText(); }
 
-  const BreakList<SkColor>& colors() const { return render_text_->colors(); }
+  const BreakList<SkColor>& colors() const { return render_text_->colors_; }
 
   const BreakList<BaselineStyle>& baselines() const {
-    return render_text_->baselines();
+    return render_text_->baselines_;
   }
 
   const BreakList<int>& font_size_overrides() const {
-    return render_text_->font_size_overrides();
+    return render_text_->font_size_overrides_;
   }
 
   const BreakList<Font::Weight>& weights() const {
-    return render_text_->weights();
+    return render_text_->weights_;
   }
 
   const BreakList<cc::PaintFlags::Style>& fill_styles() const {
-    return render_text_->fill_styles();
+    return render_text_->fill_styles_;
   }
 
   const BreakList<SkScalar>& stroke_widths() const {
-    return render_text_->stroke_widths();
+    return render_text_->stroke_widths_;
   }
 
-  const internal::StyleArray& styles() const { return render_text_->styles(); }
+  const internal::StyleArray& styles() const { return render_text_->styles_; }
 
   const std::vector<internal::Line>& lines() const {
     return render_text_->GetShapedText()->lines();
@@ -123,7 +123,7 @@ class RenderTextTestApi {
     RenderText::MergeIntersectingRects(rects);
   }
 
-  void reset_cached_cursor_x() { render_text_->reset_cached_cursor_x(); }
+  void reset_cached_cursor_x() { render_text_->cached_cursor_x_.reset(); }
 
   int GetLineContainingYCoord(float text_y) {
     return render_text_->GetLineContainingYCoord(text_y);

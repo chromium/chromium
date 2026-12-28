@@ -460,8 +460,7 @@ class TestRectangleBuffer {
 
 }  // namespace
 
-// Test fixture class used to run parameterized tests for all RenderText
-// implementations.
+// Test fixture for RenderText tests.
 class RenderTextTest : public testing::Test {
  public:
   RenderTextTest()
@@ -683,6 +682,20 @@ class RenderTextTest : public testing::Test {
   size_t GetLineContainingCaret() {
     return GetRenderText()->GetLineContainingCaret(
         GetRenderText()->selection_model());
+  }
+
+  internal::GraphemeIterator GetGraphemeIteratorAtTextIndex(size_t index) {
+    return GetRenderText()->GetGraphemeIteratorAtTextIndex(index);
+  }
+  internal::GraphemeIterator GetGraphemeIteratorAtDisplayTextIndex(
+      size_t index) {
+    return GetRenderText()->GetGraphemeIteratorAtDisplayTextIndex(index);
+  }
+  size_t GetTextIndex(internal::GraphemeIterator iter) {
+    return GetRenderText()->GetTextIndex(iter);
+  }
+  size_t GetDisplayTextIndex(internal::GraphemeIterator iter) {
+    return GetRenderText()->GetDisplayTextIndex(iter);
   }
 
   Canvas* canvas() { return &canvas_; }
@@ -4074,93 +4087,92 @@ TEST_F(RenderTextTest, GraphemeIterator) {
   RenderText* render_text = GetRenderText();
   render_text->SetText(u"a\u0065\u0301b");
 
-  internal::GraphemeIterator iterator =
-      render_text->GetGraphemeIteratorAtTextIndex(0);
+  internal::GraphemeIterator iterator = GetGraphemeIteratorAtTextIndex(0);
 
-  EXPECT_EQ(0U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(0U, render_text->GetDisplayTextIndex(iterator));
+  EXPECT_EQ(0U, GetTextIndex(iterator));
+  EXPECT_EQ(0U, GetDisplayTextIndex(iterator));
   ++iterator;
-  EXPECT_EQ(1U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(1U, render_text->GetDisplayTextIndex(iterator));
+  EXPECT_EQ(1U, GetTextIndex(iterator));
+  EXPECT_EQ(1U, GetDisplayTextIndex(iterator));
   ++iterator;
-  EXPECT_EQ(3U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(3U, render_text->GetDisplayTextIndex(iterator));
+  EXPECT_EQ(3U, GetTextIndex(iterator));
+  EXPECT_EQ(3U, GetDisplayTextIndex(iterator));
   ++iterator;
-  EXPECT_EQ(4U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(4U, render_text->GetDisplayTextIndex(iterator));
+  EXPECT_EQ(4U, GetTextIndex(iterator));
+  EXPECT_EQ(4U, GetDisplayTextIndex(iterator));
 
   --iterator;
-  EXPECT_EQ(3U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(3U, render_text->GetDisplayTextIndex(iterator));
+  EXPECT_EQ(3U, GetTextIndex(iterator));
+  EXPECT_EQ(3U, GetDisplayTextIndex(iterator));
   --iterator;
-  EXPECT_EQ(1U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(1U, render_text->GetDisplayTextIndex(iterator));
+  EXPECT_EQ(1U, GetTextIndex(iterator));
+  EXPECT_EQ(1U, GetDisplayTextIndex(iterator));
   --iterator;
-  EXPECT_EQ(0U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(0U, render_text->GetDisplayTextIndex(iterator));
+  EXPECT_EQ(0U, GetTextIndex(iterator));
+  EXPECT_EQ(0U, GetDisplayTextIndex(iterator));
 
-  iterator = render_text->GetGraphemeIteratorAtTextIndex(0);
-  EXPECT_EQ(0U, render_text->GetTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtTextIndex(1);
-  EXPECT_EQ(1U, render_text->GetTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtTextIndex(2);
-  EXPECT_EQ(1U, render_text->GetTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtTextIndex(3);
-  EXPECT_EQ(3U, render_text->GetTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtTextIndex(0);
+  EXPECT_EQ(0U, GetTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtTextIndex(1);
+  EXPECT_EQ(1U, GetTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtTextIndex(2);
+  EXPECT_EQ(1U, GetTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtTextIndex(3);
+  EXPECT_EQ(3U, GetTextIndex(iterator));
 
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(0);
-  EXPECT_EQ(0U, render_text->GetDisplayTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(1);
-  EXPECT_EQ(1U, render_text->GetDisplayTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(2);
-  EXPECT_EQ(1U, render_text->GetDisplayTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(3);
-  EXPECT_EQ(3U, render_text->GetDisplayTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(0);
+  EXPECT_EQ(0U, GetDisplayTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(1);
+  EXPECT_EQ(1U, GetDisplayTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(2);
+  EXPECT_EQ(1U, GetDisplayTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(3);
+  EXPECT_EQ(3U, GetDisplayTextIndex(iterator));
 
   render_text->SetText(u"e\u0301b");
   render_text->SetObscured(true);
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(0);
-  EXPECT_EQ(0U, render_text->GetTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(1);
-  EXPECT_EQ(2U, render_text->GetTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(0);
+  EXPECT_EQ(0U, GetTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(1);
+  EXPECT_EQ(2U, GetTextIndex(iterator));
   render_text->SetObscured(false);
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(0);
-  EXPECT_EQ(0U, render_text->GetTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(1);
-  EXPECT_EQ(0U, render_text->GetTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(2);
-  EXPECT_EQ(2U, render_text->GetTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(0);
+  EXPECT_EQ(0U, GetTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(1);
+  EXPECT_EQ(0U, GetTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(2);
+  EXPECT_EQ(2U, GetTextIndex(iterator));
 
   render_text->SetText(u"a\U0001F601b");
   render_text->SetObscured(true);
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(0);
-  EXPECT_EQ(0U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(0U, render_text->GetDisplayTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(1);
-  EXPECT_EQ(1U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(1U, render_text->GetDisplayTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(2);
-  EXPECT_EQ(3U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(2U, render_text->GetDisplayTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(0);
+  EXPECT_EQ(0U, GetTextIndex(iterator));
+  EXPECT_EQ(0U, GetDisplayTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(1);
+  EXPECT_EQ(1U, GetTextIndex(iterator));
+  EXPECT_EQ(1U, GetDisplayTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(2);
+  EXPECT_EQ(3U, GetTextIndex(iterator));
+  EXPECT_EQ(2U, GetDisplayTextIndex(iterator));
 
   render_text->SetText(u"\U0001F468\u200D\u2708\uFE0Fx");
   render_text->SetObscured(true);
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(0);
-  EXPECT_EQ(0U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(0U, render_text->GetDisplayTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(1);
-  EXPECT_EQ(5U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(1U, render_text->GetDisplayTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(0);
+  EXPECT_EQ(0U, GetTextIndex(iterator));
+  EXPECT_EQ(0U, GetDisplayTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(1);
+  EXPECT_EQ(5U, GetTextIndex(iterator));
+  EXPECT_EQ(1U, GetDisplayTextIndex(iterator));
   render_text->SetObscured(false);
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(0);
-  EXPECT_EQ(0U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(0U, render_text->GetDisplayTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(1);
-  EXPECT_EQ(0U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(0U, render_text->GetDisplayTextIndex(iterator));
-  iterator = render_text->GetGraphemeIteratorAtDisplayTextIndex(5);
-  EXPECT_EQ(5U, render_text->GetTextIndex(iterator));
-  EXPECT_EQ(5U, render_text->GetDisplayTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(0);
+  EXPECT_EQ(0U, GetTextIndex(iterator));
+  EXPECT_EQ(0U, GetDisplayTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(1);
+  EXPECT_EQ(0U, GetTextIndex(iterator));
+  EXPECT_EQ(0U, GetDisplayTextIndex(iterator));
+  iterator = GetGraphemeIteratorAtDisplayTextIndex(5);
+  EXPECT_EQ(5U, GetTextIndex(iterator));
+  EXPECT_EQ(5U, GetDisplayTextIndex(iterator));
 }
 
 TEST_F(RenderTextTest, GraphemeBoundaries) {

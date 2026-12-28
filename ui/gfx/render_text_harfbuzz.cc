@@ -603,16 +603,6 @@ void MarkFontAsTried(const sk_sp<SkTypeface>& typeface,
   fallback_fonts->insert(typeface->uniqueID());
 }
 
-// Whether |segment| corresponds to the newline character.
-bool IsNewlineSegment(std::u16string_view text,
-                      const internal::LineSegment& segment) {
-  const size_t offset = segment.char_range.start();
-  const size_t length = segment.char_range.length();
-  DCHECK_LT(segment.char_range.start() + length - 1, text.length());
-  return (length == 1 && (text[offset] == '\r' || text[offset] == '\n')) ||
-         (length == 2 && text[offset] == '\r' && text[offset + 1] == '\n');
-}
-
 // Returns the line index considering the newline character. Line index is
 // incremented if the caret is right after the newline character, i.e, the
 // cursor affinity is |CURSOR_BACKWARD| while containing the newline character.
@@ -620,7 +610,7 @@ size_t LineIndexForNewline(const size_t line_index,
                            std::u16string_view text,
                            const internal::LineSegment& segment,
                            const SelectionModel& caret) {
-  bool at_newline = IsNewlineSegment(text, segment) &&
+  bool at_newline = internal::IsNewlineSegment(text, segment) &&
                     caret.caret_affinity() == CURSOR_BACKWARD;
   return line_index + (at_newline ? 1 : 0);
 }
@@ -725,7 +715,7 @@ class HarfBuzzLineBreaker {
       // the word to the current line.
       bool new_line = false;
       if (!word_segments.empty() &&
-          IsNewlineSegment(text_, word_segments.back())) {
+          internal::IsNewlineSegment(text_, word_segments.back())) {
         new_line = true;
 
         // Subtract the width of newline segments, they are not drawn.
@@ -798,11 +788,11 @@ class HarfBuzzLineBreaker {
       // drawn.
       float line_width = line->size.width();
       if (!line->segments.empty() &&
-          IsNewlineSegment(text_, line->segments.back())) {
+          internal::IsNewlineSegment(text_, line->segments.back())) {
         line_width -= line->segments.back().width();
       }
       if (line->segments.size() > 1 &&
-          IsNewlineSegment(text_, line->segments.front())) {
+          internal::IsNewlineSegment(text_, line->segments.front())) {
         line_width -= line->segments.front().width();
       }
       total_size_.set_height(total_size_.height() + line->size.height());
@@ -826,7 +816,7 @@ class HarfBuzzLineBreaker {
       if (has_truncated)
         break;
 
-      if (IsNewlineSegment(text_, segment) ||
+      if (internal::IsNewlineSegment(text_, segment) ||
           segment.width() <= available_width_ ||
           word_wrap_behavior_ == IGNORE_LONG_WORDS) {
         AddLineSegment(segment, true);
@@ -895,7 +885,7 @@ class HarfBuzzLineBreaker {
     line->size.set_width(line->size.width() + segment.width());
 
     // Newline characters are not drawn for multi-line, ignore their metrics.
-    if (!multiline || !IsNewlineSegment(text_, segment)) {
+    if (!multiline || !internal::IsNewlineSegment(text_, segment)) {
       SkFont font(run.font_params.skia_face, run.font_params.font_size);
       font.setEdging(run.font_params.render_params.antialiasing
                          ? SkFont::Edging::kAntiAlias
@@ -1089,10 +1079,8 @@ bool IsRemoveFontLinkFallbacks() {
   return base::FeatureList::IsEnabled(kRemoveFontLinkFallbacks);
 }
 
-}  // namespace
-
-namespace internal {
-
+// Creates an `SkTypeface` from a font, `italic`, and a desired `weight`.
+// May return null.
 sk_sp<SkTypeface> CreateSkiaTypeface(const Font& font,
                                      bool italic,
                                      Font::Weight weight) {
@@ -1111,6 +1099,10 @@ sk_sp<SkTypeface> CreateSkiaTypeface(const Font& font,
   return skia::MakeTypefaceFromName(font.GetFontName().c_str(), skia_style);
 #endif
 }
+
+}  // namespace
+
+namespace internal {
 
 TextRunFontParams::TextRunFontParams(const Font& template_font)
     : font(template_font) {}
@@ -1187,8 +1179,7 @@ bool TextRunFontParams::SetRenderParamsRematchFont(
   // certain scenarios, as the fallback font may be of a different weight and
   // style than the run's own, so this can lead to a failure of instantiating
   // the correct fallback font.
-  sk_sp<SkTypeface> new_skia_face(
-      internal::CreateSkiaTypeface(new_font, italic, weight));
+  sk_sp<SkTypeface> new_skia_face(CreateSkiaTypeface(new_font, italic, weight));
   if (!new_skia_face)
     return false;
 
@@ -1721,8 +1712,7 @@ std::u16string_view RenderText::GetDisplayText() {
   // TODO(krb): Consider other elision modes for multiline.
   if ((multiline() && (max_lines() == 0 || elide_behavior() != ELIDE_TAIL)) ||
       elide_behavior() == NO_ELIDE || elide_behavior() == FADE_TAIL) {
-    // Call UpdateDisplayText to clear |display_text_| and |text_elided_|
-    // on the RenderText class.
+    // Call `UpdateDisplayText()` to clear `display_text_` and `text_elided_`.
     UpdateDisplayText(0);
     update_display_text_ = false;
     display_run_list_.reset();
@@ -1731,7 +1721,7 @@ std::u16string_view RenderText::GetDisplayText() {
 
   EnsureLayoutRunList();
   DCHECK(!update_display_text_);
-  return text_elided() ? display_text() : GetLayoutText();
+  return text_elided_ ? std::u16string_view(display_text_) : GetLayoutText();
 }
 
 SizeF RenderText::GetStringSizeF() {
@@ -1786,8 +1776,10 @@ std::vector<Rect> RenderText::GetSubstringBounds(const Range& range) {
     // If the first segment in the line is a newline segment, then the line
     // start x is the x coordinate of the first non-newline segment in the
     // line.
-    if (line.segments.size() > 1 && IsNewlineSegment(line.segments[0]))
+    if (line.segments.size() > 1 &&
+        internal::IsNewlineSegment(text_, line.segments[0])) {
       line_start_x += line.segments[0].width();
+    }
 
     std::vector<Rect> current_line_rects;
     for (const internal::LineSegment& segment : line.segments) {
@@ -1969,21 +1961,22 @@ SelectionModel RenderText::AdjacentLineSelectionModel(
 
   size_t line = GetLineContainingCaret(selection);
   if (line == 0 && direction == CURSOR_UP) {
-    reset_cached_cursor_x();
+    cached_cursor_x_.reset();
     return SelectionModel(0, CURSOR_BACKWARD);
   }
   if (line == GetShapedText()->lines().size() - 1 && direction == CURSOR_DOWN) {
-    reset_cached_cursor_x();
+    cached_cursor_x_.reset();
     return SelectionModel(text().length(), CURSOR_FORWARD);
   }
 
   direction == CURSOR_UP ? --line : ++line;
   Rect bounds = GetCursorBounds(selection, true);
   Point target = bounds.origin();
-  if (cached_cursor_x())
-    target.set_x(cached_cursor_x().value());
-  else
-    set_cached_cursor_x(target.x());
+  if (cached_cursor_x_) {
+    target.set_x(*cached_cursor_x_);
+  } else {
+    cached_cursor_x_ = target.x();
+  }
   if (direction == CURSOR_UP)
     target.Offset(0, -bounds.size().height() / 2);
   else
@@ -2003,24 +1996,24 @@ SelectionModel RenderText::AdjacentLineSelectionModel(
 
 void RenderText::OnDisplayTextAttributeChanged() {
   update_display_text_ = true;
-  set_shaped_text(nullptr);
+  shaped_text_.reset();
 }
 
 void RenderText::EnsureLayout() {
   EnsureLayoutRunList();
 
   if (update_display_run_list_) {
-    DCHECK(text_elided());
+    DCHECK(text_elided_);
     const std::u16string_view display_text = GetDisplayText();
     display_run_list_ = std::make_unique<internal::TextRunList>();
 
     if (!display_text.empty())
       ItemizeAndShapeText(display_text, display_run_list_.get());
     update_display_run_list_ = false;
-    set_shaped_text(nullptr);
+    shaped_text_.reset();
   }
 
-  if (!has_shaped_text()) {
+  if (!shaped_text_) {
     internal::TextRunList* run_list = GetRunList();
     const int height = std::max(font_list().GetHeight(), min_line_height());
     HarfBuzzLineBreaker line_breaker(
@@ -2046,7 +2039,7 @@ void RenderText::EnsureLayout() {
       }
     }
 
-    set_shaped_text(std::make_unique<internal::ShapedText>(lines));
+    shaped_text_ = std::make_unique<internal::ShapedText>(std::move(lines));
   }
 }
 
@@ -2064,7 +2057,7 @@ void RenderText::DrawVisualText(internal::SkiaTextRenderer* renderer,
   ApplyTextShadows(renderer);
 
   // Apply the selected text color to the [un-reversed] selection range.
-  BreakList<SkColor> colors = layout_colors();
+  BreakList<SkColor> colors = layout_colors_;
   for (auto selection : selections) {
     if (!selection.is_empty()) {
       const Range grapheme_range = ExpandRangeToGraphemeBoundary(selection);
@@ -2083,8 +2076,9 @@ void RenderText::DrawVisualText(internal::SkiaTextRenderer* renderer,
     SkScalar preceding_segment_widths = 0;
     for (const internal::LineSegment& segment : line.segments) {
       // Don't draw the newline glyph (crbug.com/680430).
-      if (IsNewlineSegment(display_text, segment))
+      if (internal::IsNewlineSegment(display_text, segment)) {
         continue;
+      }
 
       const internal::TextRunHarfBuzz& run = *run_list->runs()[segment.run];
       renderer->SetFillStyle(run.font_params.fill_style);
@@ -2173,7 +2167,7 @@ void RenderText::DrawVisualText(internal::SkiaTextRenderer* renderer,
           renderer->DrawUnderline(start_x, origin.y(), end_x - start_x);
         if (run.font_params.strike)
           renderer->DrawStrike(start_x, origin.y(), end_x - start_x,
-                               strike_thickness_factor());
+                               strike_thickness_factor_);
         if (clip) {
           renderer->Restore();
         }
@@ -2248,8 +2242,8 @@ bool RenderText::BuildResolvedTypefaceBreakList(
             const SkTypefaceID fallback_font_id = fallback_font.platform_font()
                                                       ->GetNativeSkTypeface()
                                                       ->uniqueID();
-            if (layout_resolved_typefaces().ApplyValue(fallback_font_id,
-                                                       display_range)) {
+            if (layout_resolved_typefaces_.ApplyValue(fallback_font_id,
+                                                      display_range)) {
               modified_breaklist = true;
             }
           }
@@ -2421,10 +2415,8 @@ bool RenderText::ShapeRuns(std::u16string_view text,
   // font fallbacks before reporting a missing glyph (see http://crbug/972090).
   std::vector<internal::TextRunHarfBuzz*> need_shaping_runs;
   for (internal::TextRunHarfBuzz*& run : runs) {
-    if ((run->range.length() == 1 && (text[run->range.start()] == '\r' ||
-                                      text[run->range.start()] == '\n')) ||
-        (run->range.length() == 2 && text[run->range.start()] == '\r' &&
-         text[run->range.start() + 1] == '\n')) {
+    if (internal::IsNewline(
+            text.substr(run->range.start(), run->range.length()))) {
       // Newline runs can't be shaped. Shape this run as if the glyph is
       // missing.
       run->font_params = font_params;
@@ -2828,10 +2820,10 @@ void RenderText::EnsureLayoutRunList() {
     update_layout_run_list_ = false;
   }
   if (update_display_text_) {
-    set_shaped_text(nullptr);
+    shaped_text_.reset();
     UpdateDisplayText(multiline() ? 0 : layout_run_list_->width());
     update_display_text_ = false;
-    update_display_run_list_ = text_elided();
+    update_display_run_list_ = text_elided_;
   }
 }
 
@@ -2840,7 +2832,7 @@ void RenderText::EnsureLayoutRunList() {
 internal::TextRunList* RenderText::GetRunList() {
   DCHECK(!update_layout_run_list_);
   DCHECK(!update_display_run_list_);
-  return text_elided() ? display_run_list_.get() : layout_run_list_.get();
+  return text_elided_ ? display_run_list_.get() : layout_run_list_.get();
 }
 
 bool RenderText::IsValidDisplayRange(Range display_range) {
@@ -2861,7 +2853,7 @@ bool RenderText::IsValidDisplayRange(Range display_range) {
     case ELIDE_HEAD:
     case ELIDE_MIDDLE:
     case ELIDE_EMAIL:
-      return !text_elided();
+      return !text_elided_;
   }
 }
 

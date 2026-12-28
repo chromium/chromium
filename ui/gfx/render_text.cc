@@ -834,7 +834,7 @@ void RenderText::MoveCursor(BreakType break_type,
   // x-coordinates should be reset when the cursor moves in a horizontal
   // direction.
   if (direction != CURSOR_UP && direction != CURSOR_DOWN)
-    reset_cached_cursor_x();
+    cached_cursor_x_.reset();
 }
 
 bool RenderText::SetSelection(const SelectionModel& model) {
@@ -857,7 +857,7 @@ bool RenderText::SetSelection(const SelectionModel& model) {
 bool RenderText::MoveCursorToPoint(const Point& point,
                                    bool select,
                                    const Point& drag_origin) {
-  reset_cached_cursor_x();
+  cached_cursor_x_.reset();
   SelectionModel model = FindCursorPosition(point, drag_origin);
   if (select)
     model.set_selection_start(selection().start());
@@ -1143,8 +1143,10 @@ SelectionModel RenderText::FindCursorPosition(const Point& view_point,
   // Newline segment should be ignored in finding segment index with x
   // coordinate because it's not drawn.
   Vector2d newline_offset;
-  if (line.segments.size() >= 1 && IsNewlineSegment(line.segments.front()))
+  if (line.segments.size() >= 1 &&
+      internal::IsNewlineSegment(text_, line.segments.front())) {
     newline_offset.set_x(line.segments.front().width());
+  }
 
   float point_offset_relative_segment = 0;
   const int segment_index = GetLineSegmentContainingXCoord(
@@ -1503,19 +1505,6 @@ Range RenderText::ExpandRangeToWordBoundary(const Range& range) const {
   return Range(range_min, range_max).MatchDirection(range);
 }
 
-bool RenderText::IsNewlineSegment(const internal::LineSegment& segment) const {
-  return IsNewlineSegment(text_, segment);
-}
-
-bool RenderText::IsNewlineSegment(std::u16string_view text,
-                                  const internal::LineSegment& segment) const {
-  const size_t offset = segment.char_range.start();
-  const size_t length = segment.char_range.length();
-  DCHECK_LT(offset + length - 1, text.length());
-  return (length == 1 && (text[offset] == '\r' || text[offset] == '\n')) ||
-         (length == 2 && text[offset] == '\r' && text[offset + 1] == '\n');
-}
-
 Range RenderText::GetLineRange(std::u16string_view text,
                                const internal::Line& line) const {
   // This will find the logical start and end indices of the given line.
@@ -1531,8 +1520,8 @@ Range RenderText::GetLineRange(std::u16string_view text,
   // character of the line regardless of the text direction, so decrease the
   // |max_index|.
   if (!line.segments.empty() &&
-      (IsNewlineSegment(text, line.segments.back()) ||
-       IsNewlineSegment(text, line.segments.front()))) {
+      (internal::IsNewlineSegment(text, line.segments.back()) ||
+       internal::IsNewlineSegment(text, line.segments.front()))) {
     --max_index;
   }
 
@@ -1554,14 +1543,14 @@ internal::StyleIterator RenderText::GetLayoutTextStyleIterator() const {
 }
 
 bool RenderText::IsHomogeneous() const {
-  if (colors().breaks().size() > 1 || baselines().breaks().size() > 1 ||
-      font_size_overrides().breaks().size() > 1 ||
-      weights().breaks().size() > 1) {
+  if (colors_.breaks().size() > 1 || baselines_.breaks().size() > 1 ||
+      font_size_overrides_.breaks().size() > 1 ||
+      weights_.breaks().size() > 1) {
     return false;
   }
 
   return std::ranges::none_of(
-      styles(), [](const auto& style) { return style.breaks().size() > 1; });
+      styles_, [](const auto& style) { return style.breaks().size() > 1; });
 }
 
 internal::ShapedText* RenderText::GetShapedText() {
@@ -1722,10 +1711,9 @@ void RenderText::EnsureLayoutTextUpdated() const {
 
     // Flag telling if the current grapheme is a newline control sequence.
     const bool is_newline_grapheme =
-        (grapheme_codepoints.size() == 1 &&
-         (grapheme_codepoints[0] == '\r' || grapheme_codepoints[0] == '\n')) ||
-        (grapheme_codepoints.size() == 2 && grapheme_codepoints[0] == '\r' &&
-         grapheme_codepoints[1] == '\n');
+        internal::IsNewline(std::u16string_view(text_).substr(
+            text_grapheme_start_position,
+            text_grapheme_end_position - text_grapheme_start_position));
 
     // Obscure the layout text by replacing the grapheme by a bullet.
     if (obscured_ &&

@@ -58,7 +58,6 @@ class RenderTextTestApi;
 
 class Canvas;
 struct DecoratedText;
-class Font;
 class PointF;
 class StringSlicer;
 
@@ -225,12 +224,6 @@ class ShapedText {
   std::vector<Line> lines_;
 };
 
-// Creates an SkTypeface from a font, |italic| and a desired |weight|.
-// May return null.
-sk_sp<SkTypeface> CreateSkiaTypeface(const Font& font,
-                                     bool italic,
-                                     Font::Weight weight);
-
 // Applies the given FontRenderParams to the SkFont.
 void ApplyRenderParams(const FontRenderParams& params,
                        bool subpixel_rendering_suppressed,
@@ -238,10 +231,9 @@ void ApplyRenderParams(const FontRenderParams& params,
 
 }  // namespace internal
 
-// RenderText represents an abstract model of styled text and its corresponding
-// visual layout. Support is built in for a cursor, selections, simple styling,
-// complex scripts, and bi-directional text. Implementations provide mechanisms
-// for rendering and translation between logical and visual data.
+// RenderText represents a model of styled text and its corresponding visual
+// layout. Support is built in for a cursor, selections, simple styling,
+// complex scripts, and bi-directional text.
 class COMPONENT_EXPORT(GFX) RenderText final {
  public:
 #if BUILDFLAG(IS_APPLE)
@@ -590,15 +582,6 @@ class COMPONENT_EXPORT(GFX) RenderText final {
   // Subsequent text, cursor, or bounds changes may invalidate returned values.
   const Rect& GetUpdatedCursorBounds();
 
-  // Returns a grapheme iterator that contains the codepoint at |index|.
-  internal::GraphemeIterator GetGraphemeIteratorAtTextIndex(size_t index) const;
-  internal::GraphemeIterator GetGraphemeIteratorAtDisplayTextIndex(
-      size_t index) const;
-
-  // For a given grapheme iterator, returns its index.
-  size_t GetTextIndex(internal::GraphemeIterator iter) const;
-  size_t GetDisplayTextIndex(internal::GraphemeIterator iter) const;
-
   // Returns true of the current index is at the start of a grapheme.
   bool IsGraphemeBoundary(size_t index) const;
 
@@ -707,14 +690,9 @@ class COMPONENT_EXPORT(GFX) RenderText final {
       const internal::TextRunFontParams& font_params,
       Range range);
 
- protected:
-  // Whether |segment| corresponds to the newline character. This uses |text_|
-  // to look up the corresponding character.
-  bool IsNewlineSegment(const internal::LineSegment& segment) const;
-
-  // Whether |segment| corresponds to the newline character inside |text|.
-  bool IsNewlineSegment(std::u16string_view text,
-                        const internal::LineSegment& segment) const;
+ private:
+  friend class test::RenderTextTestApi;
+  friend class RenderTextTest;
 
   // Returns the character range of segments in |line| excluding the trailing
   // newline segment.
@@ -725,47 +703,17 @@ class COMPONENT_EXPORT(GFX) RenderText final {
   // obscuring characters).
   std::u16string_view GetLayoutText() const;
 
-  // NOTE: The value of these accessors may be stale. Please make sure
-  // that these fields are up to date before accessing them.
-  std::u16string_view display_text() const { return display_text_; }
-  bool text_elided() const { return text_elided_; }
-
   // Returns an iterator over the |text_| attributes.
   internal::StyleIterator GetTextStyleIterator() const;
   // Returns an iterator over the |layout_text_| attributes.
   internal::StyleIterator GetLayoutTextStyleIterator() const;
-
-  const BreakList<SkColor>& colors() const { return colors_; }
-  const BreakList<BaselineStyle>& baselines() const { return baselines_; }
-  const BreakList<int>& font_size_overrides() const {
-    return font_size_overrides_;
-  }
-  const BreakList<Font::Weight>& weights() const { return weights_; }
-  const internal::StyleArray& styles() const { return styles_; }
-  const BreakList<cc::PaintFlags::Style>& fill_styles() const {
-    return fill_styles_;
-  }
-  const BreakList<SkScalar>& stroke_widths() const { return stroke_widths_; }
-  SkScalar strike_thickness_factor() const { return strike_thickness_factor_; }
-
-  const BreakList<SkColor>& layout_colors() const { return layout_colors_; }
-  BreakList<SkTypefaceID>& layout_resolved_typefaces() const {
-    return layout_resolved_typefaces_;
-  }
-  BreakList<SkTypefaceID>& resolved_typefaces() const {
-    return resolved_typefaces_;
-  }
 
   // Whether all the BreakLists have only one break.
   bool IsHomogeneous() const;
 
   // Returns the shaped text structure. The shaped text contains the visual
   // positions of glyphs required to render the text.
-  bool has_shaped_text() const { return shaped_text_ != nullptr; }
   internal::ShapedText* GetShapedText();
-  void set_shaped_text(std::unique_ptr<internal::ShapedText> shaped_text) {
-    shaped_text_ = std::move(shaped_text);
-  }
 
   // Returns the baseline of the current text.  The return value depends on
   // the text and its layout while the return value of GetBaseline() doesn't.
@@ -904,22 +852,6 @@ class COMPONENT_EXPORT(GFX) RenderText final {
   // using union. Expects all selections in the text to be from the same line.
   static void MergeIntersectingRects(std::vector<Rect>& rects);
 
-  // Resets |cached_cursor_x_| to null. When non-null, CURSOR_UP, CURSOR_DOWN
-  // movements use this value instead of the current cursor x position to
-  // determine the next cursor x position.
-  void reset_cached_cursor_x() { cached_cursor_x_.reset(); }
-
-  void set_cached_cursor_x(int x) { cached_cursor_x_ = x; }
-  std::optional<int> cached_cursor_x() const { return cached_cursor_x_; }
-
-  // Fixed width of glyphs. This should only be set in test environments.
-  float glyph_width_for_test_ = 0;
-  // Fixed height of glyphs. This should only be set in test environments.
-  float glyph_height_for_test_ = 0;
-  // Prevents breaking glyphs based on font support. This should only be set in
-  // test environments.
-  bool ignore_missing_glyph_breaks_for_test_ = false;
-
   // Builds a candidate elided string from `text` by slicing via `slicer` to at
   // most `max_retained_length` UTF-16 code units (excluding the ellipsis), then
   // appending the ellipsis and any required BiDi directional mark for
@@ -936,10 +868,6 @@ class COMPONENT_EXPORT(GFX) RenderText final {
   // graphemes.
   float MeasureElidedCandidate(RenderText* candidate_render_text,
                                std::u16string_view candidate_text) const;
-
- private:
-  friend class test::RenderTextTestApi;
-  friend class RenderTextTest;
 
   // Common implementation of public `SetText()` methods, once `text` is known
   // to differ.
@@ -971,6 +899,15 @@ class COMPONENT_EXPORT(GFX) RenderText final {
   void DrawSelections(Canvas* canvas, const std::vector<Range>& selections);
 
   // Returns a grapheme iterator that contains the codepoint at |index|.
+  internal::GraphemeIterator GetGraphemeIteratorAtTextIndex(size_t index) const;
+  internal::GraphemeIterator GetGraphemeIteratorAtDisplayTextIndex(
+      size_t index) const;
+
+  // For a given grapheme iterator, returns its index.
+  size_t GetTextIndex(internal::GraphemeIterator iter) const;
+  size_t GetDisplayTextIndex(internal::GraphemeIterator iter) const;
+
+  // Returns a grapheme iterator that contains the codepoint at |index|.
   internal::GraphemeIterator GetGraphemeIteratorAtIndex(
       size_t index,
       const size_t internal::TextToDisplayIndex::* field,
@@ -989,8 +926,8 @@ class COMPONENT_EXPORT(GFX) RenderText final {
   internal::TextRunList* GetRunList();
 
   // Returns the decorated text corresponding to `text_range`, in logical
-  // offsets. The text returned in the decorated text object is the text(), not
-  // the display_text(), and it's not obscured. It's the responsibility of the
+  // offsets. The text returned in the decorated text object is `text()`, not
+  // `display_text_`, and it's not obscured. It's the responsibility of the
   // callers of this function to replace the text by the password replacement
   // character if it is obscured and exposed to platform APIs.
   void GetDecoratedTextForRange(const Range& text_range,
@@ -1169,6 +1106,7 @@ class COMPONENT_EXPORT(GFX) RenderText final {
 
   // The elided text displayed visually. This is empty if the text
   // does not have to be elided, or became empty as a result of eliding.
+  // May be stale while `update_display_text_` is true.
   // TODO(oshima): When the text is elided, painting can be done only with
   // display text info, so it should be able to clear the |layout_text_| and
   // associated information.
@@ -1181,6 +1119,7 @@ class COMPONENT_EXPORT(GFX) RenderText final {
   std::optional<bool> whitespace_elision_;
 
   // True if the text is elided given the current behavior and display area.
+  // May be stale while `update_display_text_` is true.
   bool text_elided_ = false;
 
   // The minimum height a line should have.
@@ -1237,6 +1176,9 @@ class COMPONENT_EXPORT(GFX) RenderText final {
   int obscured_glyph_spacing_ = 0;
 
   // The cursor position in view space, used to traverse lines of varied widths.
+  // When non-null, `CURSOR_UP` and `CURSOR_DOWN` movements use this value
+  // instead of the current cursor x position to determine the next cursor x
+  // position.
   std::optional<int> cached_cursor_x_;
 
   // Tell whether or not the |layout_text_| needs an update or is up to date.
@@ -1262,6 +1204,14 @@ class COMPONENT_EXPORT(GFX) RenderText final {
 
   // The fallback result of the most recent call to ShapeRuns.
   std::optional<internal::ShapeRunFallback> last_shape_run_metric_;
+
+  // Fixed width of glyphs. This should only be set in test environments.
+  float glyph_width_for_test_ = 0;
+  // Fixed height of glyphs. This should only be set in test environments.
+  float glyph_height_for_test_ = 0;
+  // Prevents breaking glyphs based on font support. This should only be set in
+  // test environments.
+  bool ignore_missing_glyph_breaks_for_test_ = false;
 };
 
 }  // namespace gfx

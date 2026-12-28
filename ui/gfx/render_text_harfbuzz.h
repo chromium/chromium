@@ -10,9 +10,11 @@
 
 #include <limits>
 #include <memory>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "third_party/icu/source/common/unicode/ubidi.h"
 #include "third_party/icu/source/common/unicode/uscript.h"
 #include "ui/gfx/render_text.h"
@@ -224,6 +226,20 @@ class TextRunList {
 
   float width_;
 };
+
+// Returns whether `text` is a single newline sequence (`\n`, `\r`, or `\r\n`).
+constexpr bool IsNewline(std::u16string_view text) {
+  return text == u"\n" || text == u"\r" || text == u"\r\n";
+}
+
+// Returns whether `segment` corresponds to a newline sequence in `text`.
+inline bool IsNewlineSegment(std::u16string_view text,
+                             const LineSegment& segment) {
+  DCHECK(!segment.char_range.is_reversed());
+  DCHECK_LE(segment.char_range.end(), text.length());
+  return IsNewline(
+      text.substr(segment.char_range.start(), segment.char_range.length()));
+}
 
 }  // namespace internal
 
