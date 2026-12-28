@@ -34,6 +34,7 @@
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/bindings/v8_per_isolate_data.h"
 #include "third_party/blink/renderer/platform/crypto.h"
+#include "third_party/blink/renderer/platform/heap/cross_thread_handle.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/loader/fetch/cached_metadata.h"
@@ -67,7 +68,7 @@ class WasmCodeCachingCallback
       : response_url_(response_url),
         sender_(std::move(sender)),
         execution_context_task_runner_(std::move(task_runner)),
-        execution_context_(execution_context) {}
+        execution_context_(MakeCrossThreadWeakHandle(execution_context)) {}
 
   WasmCodeCachingCallback(const WasmCodeCachingCallback&) = delete;
   WasmCodeCachingCallback operator=(const WasmCodeCachingCallback&) = delete;
@@ -118,28 +119,31 @@ class WasmCodeCachingCallback
 
     DCHECK(execution_context_task_runner_.get());
     execution_context_task_runner_->PostTask(
-        FROM_HERE, ConvertToBaseOnceCallback(CrossThreadBindOnce(
-                       &WasmCodeCachingCallback::SendCachedData,
-                       WrapRefCounted(this), std::move(serialized_data))));
+        FROM_HERE,
+        ConvertToBaseOnceCallback(CrossThreadBindOnce(
+            &WasmCodeCachingCallback::SendCachedData, WrapRefCounted(this),
+            MakeUnwrappingCrossThreadWeakHandle(execution_context_),
+            std::move(serialized_data))));
   }
 
  private:
   friend class base::RefCountedThreadSafe<WasmCodeCachingCallback>;
   ~WasmCodeCachingCallback() = default;
 
-  void SendCachedData(mojo_base::BigBuffer data) {
-    if (!execution_context_) {
+  void SendCachedData(ExecutionContext* execution_context,
+                      mojo_base::BigBuffer data) {
+    if (!execution_context) {
       return;
     }
     CodeCacheHost* code_cache_host =
-        ExecutionContext::GetCodeCacheHostFromContext(execution_context_);
+        ExecutionContext::GetCodeCacheHostFromContext(execution_context);
     sender_->Send(code_cache_host, std::move(data));
   }
 
   const String response_url_;
   std::unique_ptr<CachedMetadataSender> sender_;
   scoped_refptr<base::SingleThreadTaskRunner> execution_context_task_runner_;
-  CrossThreadWeakPersistent<ExecutionContext> execution_context_;
+  CrossThreadWeakHandle<ExecutionContext> execution_context_;
 };
 
 // The |FetchDataLoader| for streaming compilation of WebAssembly code. The
@@ -158,17 +162,14 @@ class FetchDataLoaderForWasmStreaming final : public FetchDataLoader,
   };
 
  public:
-  FetchDataLoaderForWasmStreaming(
-      const String& url,
-      std::shared_ptr<v8::WasmStreaming> streaming,
-      ScriptState* script_state,
-      CachedMetadataHandler* cache_handler,
-      scoped_refptr<WasmCodeCachingCallback> code_caching_callback)
+  FetchDataLoaderForWasmStreaming(const String& url,
+                                  std::shared_ptr<v8::WasmStreaming> streaming,
+                                  ScriptState* script_state,
+                                  CachedMetadataHandler* cache_handler)
       : url_(url),
         streaming_(std::move(streaming)),
         script_state_(script_state),
-        cache_handler_(cache_handler),
-        code_caching_callback_(std::move(code_caching_callback)) {}
+        cache_handler_(cache_handler) {}
 
   v8::WasmStreaming* streaming() const { return streaming_.get(); }
 
@@ -398,7 +399,6 @@ class FetchDataLoaderForWasmStreaming final : public FetchDataLoader,
   std::shared_ptr<v8::WasmStreaming> streaming_;
   const Member<ScriptState> script_state_;
   Member<CachedMetadataHandler> cache_handler_;
-  scoped_refptr<WasmCodeCachingCallback> code_caching_callback_;
   CodeCacheState code_cache_state_ = CodeCacheState::kBeforeFirstByte;
 };
 
@@ -584,18 +584,19 @@ void StreamFromResponseCallback(
   const std::string& url_utf8 = url.Utf8();
   streaming->SetUrl(url_utf8.c_str(), url_utf8.size());
   auto* cache_handler = response->BodyBuffer()->GetCachedMetadataHandler();
-  scoped_refptr<WasmCodeCachingCallback> code_caching_callback;
   if (cache_handler) {
     if (std::unique_ptr<CachedMetadataSender> sender =
             cache_handler->TakeSender()) {
       auto* execution_context = ExecutionContext::From(script_state);
       DCHECK_NE(execution_context, nullptr);
 
-      code_caching_callback = base::MakeRefCounted<WasmCodeCachingCallback>(
-          url, std::move(sender), GetContextTaskRunner(*execution_context),
-          execution_context);
+      auto code_caching_callback =
+          base::MakeRefCounted<WasmCodeCachingCallback>(
+              url, std::move(sender), GetContextTaskRunner(*execution_context),
+              execution_context);
       streaming->SetMoreFunctionsCanBeSerializedCallback(
-          [code_caching_callback](v8::CompiledWasmModule compiled_module) {
+          [code_caching_callback = std::move(code_caching_callback)](
+              v8::CompiledWasmModule compiled_module) {
             code_caching_callback->OnMoreFunctionsCanBeSerialized(
                 std::move(compiled_module));
           });
@@ -604,8 +605,7 @@ void StreamFromResponseCallback(
 
   FetchDataLoaderForWasmStreaming* loader =
       MakeGarbageCollected<FetchDataLoaderForWasmStreaming>(
-          url, std::move(streaming), script_state, cache_handler,
-          code_caching_callback);
+          url, std::move(streaming), script_state, cache_handler);
   response->BodyBuffer()->StartLoading(
       loader, MakeGarbageCollected<WasmDataLoaderClient>(loader),
       PassThroughException(args.GetIsolate()));
