@@ -201,7 +201,7 @@ bool IsMatchingPassword(const CredentialUIEntry& credential,
   raw_ptr<PasteboardService> _pasteboardService;
 
   // Delegate for this mediator.
-  id<PasswordDetailsMediatorDelegate> _delegate;
+  __weak id<PasswordDetailsMediatorDelegate> _delegate;
 
   // Sync observer.
   std::unique_ptr<SyncObserverBridge> _syncObserver;
