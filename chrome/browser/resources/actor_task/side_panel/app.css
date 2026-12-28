@@ -12,17 +12,18 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 0 8px 8px;
 }
 
 #header {
   align-items: center;
+  box-sizing: border-box;
+  color: var(--color-side-panel-entry-title);
   display: flex;
   flex-shrink: 0;
   gap: 8px;
-  min-height: 48px;
+  min-height: 40px;
   padding-block: 4px;
-  padding-inline: 8px 4px;
+  padding-inline: 16px 4px;
 }
 
 #title {
@@ -38,13 +39,14 @@
 }
 
 #closeButton {
+  --cr-icon-button-fill-color: var(--color-side-panel-header-button-icon);
   --cr-icon-button-size: 28px;
   margin: 0;
 }
 
 #body {
   background: var(--color-side-panel-content-background);
-  border-radius: 16px;
+  border-radius: 8px;
   box-sizing: border-box;
   display: flex;
   flex: 1;

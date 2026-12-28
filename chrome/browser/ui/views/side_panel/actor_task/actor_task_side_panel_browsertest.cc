@@ -25,7 +25,10 @@
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/side_panel/side_panel_util.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
+#include "chrome/browser/ui/views/side_panel/side_panel.h"
+#include "chrome/browser/ui/views/side_panel/side_panel_web_ui_view.h"
 #include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
 #include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel.mojom.h"
 #include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel_ui.h"
@@ -42,6 +45,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "ui/actions/actions.h"
+#include "ui/views/view.h"
 
 namespace {
 
@@ -235,12 +239,29 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest, CloseUIClosesPanel) {
   ActorTaskSidePanelCoordinator* coordinator =
       ActorTaskSidePanelCoordinator::From(browser());
   ASSERT_TRUE(coordinator);
+  SidePanelUI* side_panel = SidePanelUI::From(browser());
+  ASSERT_TRUE(side_panel);
+  // Without animations, `CloseUI()` destroys the page handler while it is
+  // still on the stack.
+  side_panel->DisableAnimationsForTesting();
 
   coordinator->Show();
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return IsActorTaskSidePanelShowing(browser()); }));
 
-  ActorTaskSidePanelUI* side_panel_ui = GetActorTaskSidePanelUI(browser());
+  // `GetActorTaskSidePanelUI()` would create a second page while the panel is
+  // showing, so get the live one from the panel.
+  views::View* web_view =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->side_panel()
+          ->GetViewByID(SidePanelWebUIView::kSidePanelWebViewId);
+  ASSERT_TRUE(web_view);
+  ActorTaskSidePanelUI* side_panel_ui =
+      static_cast<SidePanelWebUIView*>(web_view)
+          ->web_contents()
+          ->GetWebUI()
+          ->GetController()
+          ->GetAs<ActorTaskSidePanelUI>();
   ASSERT_TRUE(side_panel_ui);
 
   auto factory =
@@ -250,8 +271,46 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest, CloseUIClosesPanel) {
   factory->CreatePageHandler(handler.BindNewPipeAndPassReceiver());
 
   handler->CloseUI();
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return !IsActorTaskSidePanelShowing(browser()); }));
+  handler.FlushForTesting();
+  EXPECT_FALSE(IsActorTaskSidePanelShowing(browser()));
+  EXPECT_FALSE(handler.is_connected());
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest,
+                       CloseUIFromCachedPageDoesNotCloseOtherPanel) {
+  ActorTaskSidePanelCoordinator* coordinator =
+      ActorTaskSidePanelCoordinator::From(browser());
+  ASSERT_TRUE(coordinator);
+  SidePanelUI* side_panel = SidePanelUI::From(browser());
+  ASSERT_TRUE(side_panel);
+  side_panel->DisableAnimationsForTesting();
+
+  coordinator->Show();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsActorTaskSidePanelShowing(browser()); }));
+
+  // Showing another entry keeps the actor task page alive in the cache.
+  const SidePanelEntryKey reading_list_key(SidePanelEntryId::kReadingList);
+  side_panel->Show(SidePanelEntryId::kReadingList);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return side_panel->IsSidePanelEntryShowing(reading_list_key); }));
+  SidePanelEntry* entry = SidePanelRegistry::From(browser())->GetEntryForKey(
+      SidePanelEntryKey(SidePanelEntryId::kActorTask));
+  ASSERT_TRUE(entry);
+  ASSERT_TRUE(entry->CachedView());
+
+  ActorTaskSidePanelUI* side_panel_ui = GetActorTaskSidePanelUI(browser());
+  ASSERT_TRUE(side_panel_ui);
+  auto factory =
+      BindWebUIInterface<actor_task_side_panel::mojom::PageHandlerFactory>(
+          *side_panel_ui);
+  mojo::Remote<actor_task_side_panel::mojom::PageHandler> handler;
+  factory->CreatePageHandler(handler.BindNewPipeAndPassReceiver());
+
+  handler->CloseUI();
+  handler.FlushForTesting();
+  EXPECT_TRUE(handler.is_connected());
+  EXPECT_TRUE(side_panel->IsSidePanelEntryShowing(reading_list_key));
 }
 
 class ActorTaskSidePanelTaskListBrowserTest : public InProcessBrowserTest {
