@@ -78,8 +78,8 @@ bool SupportsVSyncAlignedScrolling(bool supports_delayed_commit) {
 }
 
 // Delays CoreAnimation commits within a short post-VSync window to avoid
-// racing with CoreAnimation's presentation latch, and limits commits to at
-// most one per VSync interval. This is only for CADisplayLink.
+// racing with CoreAnimation's presentation latch. This is only for
+// CADisplayLink.
 BASE_FEATURE(kCADisplayLinkDelayedCommit, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool SupportsDelayedCommit(bool has_post_vsync_latch_window) {
@@ -438,59 +438,58 @@ void ImageTransportSurfaceOverlayMacEGL::CommitOrDelayPresentedFrameToCA() {
     return;
   }
 
-  // Commit immediately on the first frame or when VSync callbacks or timing
-  // parameters are unavailable.
-  if (!vsync_callback_mac_ || vsync_callback_time_.is_null() ||
-      last_commit_time_.is_null() || !frame_interval_.is_positive()) {
-    CommitPresentedFrameToCA();
-    return;
-  }
-
   // Empirically chosen via local visual testing. Keep this window as small as
   // possible so DisplayScheduler stays in BeginFrameDeadlineMode::kImmediate.
   constexpr base::TimeDelta kPostVSyncLatchWindow = base::Microseconds(2000);
-  const base::TimeTicks now = base::TimeTicks::Now();
 
-  base::TimeTicks latest_vsync_time = vsync_callback_time_;
-  // Extrapolate the most recent VSync tick at or before `now` in case VSync
-  // callback delivery to CrGpuMain fell behind by one or more intervals.
-  if (now >= (vsync_callback_time_ + frame_interval_)) {
-    const base::TimeTicks next_vsync_time =
-        now.SnappedToNextTick(vsync_callback_time_, frame_interval_);
-    latest_vsync_time =
-        (next_vsync_time == now) ? now : (next_vsync_time - frame_interval_);
-  }
+  // Drain all queued frames that can safely commit now; stop as soon as a
+  // delayed commit timer is running or the queue is empty.
+  while (ca_layer_tree_coordinator_->NumPendingSwaps()) {
+    // Commit immediately on the first frame or when VSync callbacks or timing
+    // parameters are unavailable.
+    if (!vsync_callback_mac_ || vsync_callback_time_.is_null() ||
+        last_commit_time_.is_null() || !frame_interval_.is_positive()) {
+      CommitPresentedFrameToCA();
+      continue;
+    }
 
-  // Allow at most one commit per VSync interval. If a frame was already
-  // committed in this interval, leave this frame queued until the next
-  // OnVSyncPresentation() callback.
-  if (latest_vsync_time <= last_commit_time_) {
-    return;
-  }
+    const base::TimeTicks now = base::TimeTicks::Now();
 
-  // Commit immediately if the previous commit was more than one subsampled
-  // frame interval ago (e.g., after an idle gap) to avoid unnecessary latency.
-  // Scale `frame_interval_` by `vsync_subsampling_factor_` so continuous
-  // throttled streams (such as 30 fps video) still avoid the post-VSync latch
-  // window.
-  if (last_commit_time_ <
-      (latest_vsync_time - frame_interval_ * vsync_subsampling_factor_)) {
-    CommitPresentedFrameToCA();
-    return;
-  }
+    base::TimeTicks latest_vsync_time = vsync_callback_time_;
+    // Extrapolate the most recent VSync tick at or before `now` in case VSync
+    // callback delivery to CrGpuMain fell behind by one or more intervals.
+    if (now >= (vsync_callback_time_ + frame_interval_)) {
+      const base::TimeTicks next_vsync_time =
+          now.SnappedToNextTick(vsync_callback_time_, frame_interval_);
+      latest_vsync_time =
+          (next_vsync_time == now) ? now : (next_vsync_time - frame_interval_);
+    }
 
-  const base::TimeTicks safe_commit_time =
-      latest_vsync_time + kPostVSyncLatchWindow;
-  if (now >= safe_commit_time) {
-    CommitPresentedFrameToCA();
-  } else {
-    // Submitting within `kPostVSyncLatchWindow` after a VSync tick can race
-    // with CoreAnimation's presentation latch. Delay the commit until
-    // `safe_commit_time` so the frame reliably presents on the next VSync.
-    delayed_commit_timer_.Start(
-        FROM_HERE, safe_commit_time, this,
-        &ImageTransportSurfaceOverlayMacEGL::CommitPresentedFrameToCA,
-        base::subtle::DelayPolicy::kPrecise);
+    // Commit immediately if the previous commit was more than one subsampled
+    // frame interval ago (e.g., after an idle gap) to avoid unnecessary
+    // latency. Scale `frame_interval_` by `vsync_subsampling_factor_` so
+    // continuous throttled streams (such as 30 fps video) still avoid the
+    // post-VSync latch window.
+    if (last_commit_time_ <
+        (latest_vsync_time - frame_interval_ * vsync_subsampling_factor_)) {
+      CommitPresentedFrameToCA();
+      continue;
+    }
+
+    const base::TimeTicks safe_commit_time =
+        latest_vsync_time + kPostVSyncLatchWindow;
+    if (now >= safe_commit_time) {
+      CommitPresentedFrameToCA();
+    } else {
+      // Submitting within `kPostVSyncLatchWindow` after a VSync tick can race
+      // with CoreAnimation's presentation latch. Delay the commit until
+      // `safe_commit_time` so the frame reliably presents on the next VSync.
+      delayed_commit_timer_.Start(
+          FROM_HERE, safe_commit_time, this,
+          &ImageTransportSurfaceOverlayMacEGL::CommitOrDelayPresentedFrameToCA,
+          base::subtle::DelayPolicy::kPrecise);
+      return;
+    }
   }
 }
 #endif

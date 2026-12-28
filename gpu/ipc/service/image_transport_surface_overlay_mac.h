@@ -97,10 +97,10 @@ class ImageTransportSurfaceOverlayMacEGL : public gl::Presenter {
   std::unique_ptr<ui::CALayerTreeCoordinator> ca_layer_tree_coordinator_;
 
 #if BUILDFLAG(IS_MAC)
-  // Commits the oldest pending frame to CoreAnimation, or defers it to avoid
-  // CADisplayLink judder. Defers until the next OnVSyncPresentation() if a
-  // frame was already committed in the current VSync interval, or delays via
-  // `delayed_commit_timer_` if committing within the post-VSync latch window.
+  // Commits the oldest pending frame to CoreAnimation when delayed commit is
+  // disabled. When `supports_delayed_commit_` is true, drains pending frames
+  // until the queue is empty or a commit falls within the post-VSync latch
+  // window, scheduling `delayed_commit_timer_` to resume past the window.
   void CommitOrDelayPresentedFrameToCA();
 
   // The expected display time from the active DisplayLink for the frame being
@@ -134,8 +134,8 @@ class ImageTransportSurfaceOverlayMacEGL : public gl::Presenter {
 
   // True when delayed commit is enabled for CADisplayLink.
   bool supports_delayed_commit_ = false;
-  // Schedules a deferred CommitPresentedFrameToCA() past the post-VSync latch
-  // window.
+  // Schedules a deferred CommitOrDelayPresentedFrameToCA() past the
+  // post-VSync latch window.
   base::DeadlineTimer delayed_commit_timer_;
 
   // True when scrolling frames wait for the next VSync callback before
