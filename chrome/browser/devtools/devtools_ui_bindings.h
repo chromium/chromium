@@ -31,7 +31,6 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_service_observer.h"
-#include "components/signin/public/identity_manager/identity_manager.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_frontend_host.h"
 #include "extensions/buildflags/buildflags.h"
@@ -84,7 +83,6 @@ class Profile;
 class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
                            public content::DevToolsAgentHostClient,
                            public TemplateURLServiceObserver,
-                           public signin::IdentityManager::Observer,
                            public ui::NativeThemeObserver,
 #if !BUILDFLAG(IS_ANDROID)
                            // TODO(crbug.com/566012856, crbug.com/566012865):
@@ -499,10 +497,6 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
       DispatchCallback callback,
       std::unique_ptr<DevToolsHttpServiceHandler::Result> result);
 
-  // Pushes a hostConfigChanged notification to the frontend if the host config
-  // has changed since the last sent value.
-  void NotifyHostConfigChanged();
-
   // Extensions support.
   void UpdateIsPrivilegedInspectedTarget(
       content::DevToolsAgentHost* target = nullptr);
@@ -513,14 +507,6 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
   // TemplateURLServiceObserver:
   void OnTemplateURLServiceChanged() override;
   void OnTemplateURLServiceShuttingDown() override;
-
-  // signin::IdentityManager::Observer:
-  void OnPrimaryAccountChanged(
-      const signin::PrimaryAccountChangeEvent& event_details) override;
-  void OnExtendedAccountInfoUpdated(const AccountInfo& info) override;
-  void OnExtendedAccountInfoRemoved(const AccountInfo& info) override;
-  void OnIdentityManagerShutdown(
-      signin::IdentityManager* identity_manager) override;
 
   // ui::NativeThemeObserver:
   void OnNativeThemeUpdated(ui::NativeTheme* observed_theme) override;
@@ -603,11 +589,6 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
   bool has_previous_frontend_host_ = false;
   bool pending_remote_save_dialog_ = false;
   std::optional<int> last_sent_caret_blink_interval_ms_;
-  std::optional<base::DictValue> last_sent_host_config_;
-  PrefChangeRegistrar host_config_pref_change_registrar_;
-  base::ScopedObservation<signin::IdentityManager,
-                          signin::IdentityManager::Observer>
-      identity_manager_observation_{this};
   base::ScopedObservation<ui::NativeTheme, ui::NativeThemeObserver>
       native_theme_observation_{this};
   base::WeakPtrFactory<DevToolsUIBindings> weak_factory_{this};

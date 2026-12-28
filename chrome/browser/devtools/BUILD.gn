@@ -276,7 +276,6 @@ static_library("devtools") {
     ]
     public_deps += [
       "//chrome/browser/themes",
-      "//components/signin/public/identity_manager",
       "//ui/native_theme",
     ]
     if (!is_android) {

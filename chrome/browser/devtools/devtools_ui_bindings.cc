@@ -984,21 +984,6 @@ DevToolsUIBindings::DevToolsUIBindings(content::WebContents* web_contents)
     native_theme_observation_.Observe(native_theme);
     last_sent_caret_blink_interval_ms_ = GetCaretBlinkIntervalMs(native_theme);
   }
-  if (auto* identity_manager =
-          IdentityManagerFactory::GetForProfile(profile_)) {
-    identity_manager_observation_.Observe(identity_manager);
-  }
-  if (auto* prefs = profile_->GetPrefs()) {
-    host_config_pref_change_registrar_.Init(prefs);
-    host_config_pref_change_registrar_.Add(
-        prefs::kDevToolsGenAiSettings,
-        base::BindRepeating(&DevToolsUIBindings::NotifyHostConfigChanged,
-                            base::Unretained(this)));
-    host_config_pref_change_registrar_.Add(
-        prefs::kDevToolsGoogleDeveloperProgramProfileAvailability,
-        base::BindRepeating(&DevToolsUIBindings::NotifyHostConfigChanged,
-                            base::Unretained(this)));
-  }
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   if (auto* registry = extensions::ExtensionRegistry::Get(profile_)) {
     extension_registry_observation_.Observe(registry);
@@ -1016,8 +1001,6 @@ DevToolsUIBindings::DevToolsUIBindings(content::WebContents* web_contents)
 }
 
 DevToolsUIBindings::~DevToolsUIBindings() {
-  identity_manager_observation_.Reset();
-  host_config_pref_change_registrar_.RemoveAll();
   native_theme_observation_.Reset();
   if (!session_id_for_logging_.is_empty()) {
     metrics::structured::StructuredMetricsClient::Record(
@@ -2520,7 +2503,6 @@ void DevToolsUIBindings::GetHostConfig(DispatchCallback callback) {
           config.FindInt("caretBlinkInterval")) {
     last_sent_caret_blink_interval_ms_ = *caret_blink_interval_ms;
   }
-  last_sent_host_config_ = config.Clone();
   base::Value response(std::move(config));
   std::move(callback).Run(&response);
 }
@@ -3442,51 +3424,10 @@ bool DevToolsUIBindings::IsAttachedTo(content::DevToolsAgentHost* agent_host) {
 
 #if !BUILDFLAG(IS_ANDROID)
 void DevToolsUIBindings::OnThemeChanged() {
-  const std::string_view user_color_source = GetUserColorSource(profile_);
-  if (last_sent_host_config_) {
-    last_sent_host_config_->Set("userColorSource", user_color_source);
-  }
   CallClientMethod("DevToolsAPI", "colorThemeChanged",
-                   base::Value(user_color_source));
+                   base::Value(GetUserColorSource(profile_)));
 }
 #endif
-
-void DevToolsUIBindings::OnPrimaryAccountChanged(
-    const signin::PrimaryAccountChangeEvent& event_details) {
-  NotifyHostConfigChanged();
-}
-
-void DevToolsUIBindings::OnExtendedAccountInfoUpdated(const AccountInfo& info) {
-  NotifyHostConfigChanged();
-}
-
-void DevToolsUIBindings::OnExtendedAccountInfoRemoved(const AccountInfo& info) {
-  NotifyHostConfigChanged();
-}
-
-void DevToolsUIBindings::OnIdentityManagerShutdown(
-    signin::IdentityManager* identity_manager) {
-  identity_manager_observation_.Reset();
-}
-
-void DevToolsUIBindings::NotifyHostConfigChanged() {
-  if (!frontend_host_ ||
-      !web_contents_->GetPrimaryMainFrame()->IsRenderFrameLive() ||
-      !last_sent_host_config_) {
-    return;
-  }
-  base::DictValue config = GetHostConfigDictionary(profile_);
-  if (*last_sent_host_config_ == config) {
-    return;
-  }
-  if (std::optional<int> caret_blink_interval_ms =
-          config.FindInt("caretBlinkInterval")) {
-    last_sent_caret_blink_interval_ms_ = *caret_blink_interval_ms;
-  }
-  last_sent_host_config_ = config.Clone();
-  CallClientMethod("DevToolsAPI", "hostConfigChanged",
-                   base::Value(std::move(config)));
-}
 
 void DevToolsUIBindings::OnNativeThemeUpdated(ui::NativeTheme* observed_theme) {
   if (!frontend_host_ ||
@@ -3500,9 +3441,6 @@ void DevToolsUIBindings::OnNativeThemeUpdated(ui::NativeTheme* observed_theme) {
     return;
   }
   last_sent_caret_blink_interval_ms_ = caret_blink_interval_ms;
-  if (last_sent_host_config_) {
-    last_sent_host_config_->Set("caretBlinkInterval", *caret_blink_interval_ms);
-  }
   CallClientMethod("DevToolsAPI", "caretBlinkIntervalChanged",
                    base::Value(*caret_blink_interval_ms));
 }
@@ -3634,7 +3572,6 @@ void DevToolsUIBindings::DocumentOnLoadCompletedInPrimaryMainFrame() {
 
 void DevToolsUIBindings::PrimaryPageChanged() {
   frontend_loaded_ = false;
-  last_sent_host_config_.reset();
   if (!IsLocalDevToolsFrontendURL(web_contents_->GetLastCommittedURL())) {
     is_local_frontend_ = false;
   }
@@ -3646,12 +3583,8 @@ void DevToolsUIBindings::PrimaryPageChanged() {
 
 #if BUILDFLAG(IS_ANDROID)
 void DevToolsUIBindings::OnColorProviderChanged() {
-  const std::string_view user_color_source = GetUserColorSource(profile_);
-  if (last_sent_host_config_) {
-    last_sent_host_config_->Set("userColorSource", user_color_source);
-  }
   CallClientMethod("DevToolsAPI", "colorThemeChanged",
-                   base::Value(user_color_source));
+                   base::Value(GetUserColorSource(profile_)));
 }
 #endif
 
