@@ -6,14 +6,17 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gtest_util.h"
+#include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -40,12 +43,22 @@ using ::testing::Invoke;
 using ::testing::NiceMock;
 using ::testing::Pointer;
 using ::testing::Return;
+using ::testing::WithArg;
 
 namespace origin_gating {
 namespace {
 
 using DecisionWithMetadata =
     OriginGatingChecker::Delegate::DecisionWithMetadata;
+using GatingFuture =
+    base::test::TestFuture<std::unique_ptr<GatingDecisionContext>,
+                           GatingDecision>;
+
+GateableEvent MakeNavigationResponse(std::string_view source,
+                                     std::string_view destination) {
+  return GateableEvent(NavigationResponseEvent{
+      .source = GURL(source), .destination = GURL(destination)});
+}
 
 enum class TestCustomPredicate {
   kCustom1,
@@ -154,13 +167,20 @@ class OriginGatingCheckerTest : public ::testing::Test {
                 .is_allowed = is_allowed, .did_prompt_user = did_prompt_user}));
   }
 
+  std::unique_ptr<OriginGatingChecker> CreateChecker(
+      std::vector<PredicateConfiguration> predicates,
+      OriginGatingConfiguration::CacheScope cache_scope =
+          OriginGatingConfiguration::CacheScope::kOrigin) {
+    return OriginGatingChecker::CreateForTesting(
+        delegate_.GetWeakPtr(),
+        OriginGatingConfiguration(std::move(predicates), cache_scope));
+  }
+
   GatingDecision ComputeGatingDecisionAndVerifyAsynchrony(
       OriginGatingChecker& checker,
       std::unique_ptr<GatingDecisionContext> context,
       GateableEvent event) {
-    base::test::TestFuture<std::unique_ptr<GatingDecisionContext>,
-                           GatingDecision>
-        future;
+    GatingFuture future;
     checker.ComputeGatingDecision(std::move(context), std::move(event),
                                   future.GetCallback());
 
@@ -2345,6 +2365,314 @@ TEST_F(OriginGatingCheckerTest,
   EXPECT_FALSE(sync_predicate_called);
   EXPECT_FALSE(context_alive);
   EXPECT_FALSE(future.IsReady());
+}
+
+TEST_F(OriginGatingCheckerTest,
+       Cancel_DuringAsyncPredicate_DestroysContextAndIgnoresLateCallback) {
+  const GateableEvent cancelled_event = MakeNavigationResponse(
+      "https://example.com", "https://cancelled.example/");
+  const GateableEvent fence_event =
+      MakeNavigationResponse("https://example.com", "https://fence.example/");
+
+  base::MockCallback<CustomPredicate::AsyncPredicate> custom1;
+  base::MockCallback<CustomPredicate::SyncPredicate> custom2;
+  base::test::TestFuture<base::OnceCallback<void(Decision)>> predicate_callback;
+  EXPECT_CALL(custom1, Run(_, cancelled_event, _))
+      .WillOnce(WithArg<2>(base::test::InvokeFuture(predicate_callback)));
+  EXPECT_CALL(custom1, Run(_, fence_event, _))
+      .WillOnce(base::test::RunOnceCallback<2>(Decision::kAllowed));
+  EXPECT_CALL(custom2, Run).Times(0);
+  EXPECT_CALL(delegate_, DoesOriginRequireUserConfirmation).Times(0);
+  EXPECT_CALL(delegate_, OnNoVerdict).Times(0);
+
+  auto checker = CreateChecker({
+      {CustomPredicate(custom1.Get(), TestCustomPredicate::kCustom1),
+       GateableEventSet::All()},
+      {CustomPredicate(custom2.Get(), TestCustomPredicate::kCustom2),
+       GateableEventSet::All()},
+  });
+
+  bool context_alive = false;
+  GatingFuture cancelled_future;
+  base::OnceClosure cancel = checker->ComputeGatingDecision(
+      std::make_unique<LifetimeContext>(&context_alive), cancelled_event,
+      cancelled_future.GetCallback());
+
+  auto reply = predicate_callback.Take();
+  EXPECT_TRUE(context_alive);
+
+  std::move(cancel).Run();
+  EXPECT_FALSE(context_alive);
+
+  // Resolving the cancelled predicate late must neither run subsequent
+  // predicates nor invoke the completion callback.
+  std::move(reply).Run(Decision::kNoDecision);
+
+  // Run an independent evaluation to completion so any queued continuation from
+  // the cancelled evaluation has already executed.
+  EXPECT_THAT(
+      ComputeGatingDecisionAndVerifyAsynchrony(*checker, nullptr, fence_event),
+      GatingDecisionIs(/*is_allowed*/ true, TestCustomPredicate::kCustom1));
+  EXPECT_FALSE(cancelled_future.IsReady());
+}
+
+TEST_F(OriginGatingCheckerTest,
+       Cancel_DuringEnterprisePolicy_DoesNotCacheAndSuppressesCallback) {
+  auto checker = CreateChecker({
+      {DecisionSource::kEnterprisePolicy, GateableEventSet::All()},
+      {DecisionSource::kCacheWithoutUserConfirmation, GateableEventSet::All()},
+  });
+
+  const GateableEvent cancelled_event = MakeNavigationResponse(
+      "https://example.com", "https://cancelled.example/");
+  const GateableEvent fence_event =
+      MakeNavigationResponse("https://example.com", "https://fence.example/");
+  base::test::TestFuture<
+      OriginGatingChecker::Delegate::EvaluateEnterprisePolicyCallback>
+      policy_callback;
+
+  EXPECT_CALL(delegate_,
+              EvaluateEnterprisePolicy(cancelled_event.destination(), _))
+      .WillOnce(WithArg<1>(base::test::InvokeFuture(policy_callback)));
+  EXPECT_CALL(delegate_, EvaluateEnterprisePolicy(fence_event.destination(), _))
+      .WillOnce(base::test::RunOnceCallback<1>(DecisionWithMetadata{
+          .decision = Decision::kAllowed, .bypass_cache = true}));
+  EXPECT_CALL(delegate_, DoesOriginRequireUserConfirmation).Times(0);
+  EXPECT_CALL(delegate_, OnNoVerdict).Times(0);
+
+  bool context_alive = false;
+  GatingFuture cancelled_future;
+  base::OnceClosure cancel = checker->ComputeGatingDecision(
+      std::make_unique<LifetimeContext>(&context_alive), cancelled_event,
+      cancelled_future.GetCallback());
+
+  auto reply = policy_callback.Take();
+  EXPECT_TRUE(context_alive);
+
+  std::move(cancel).Run();
+  EXPECT_FALSE(context_alive);
+
+  std::move(reply).Run({.decision = Decision::kAllowed, .bypass_cache = false});
+
+  EXPECT_THAT(
+      ComputeGatingDecisionAndVerifyAsynchrony(*checker, nullptr, fence_event),
+      GatingDecisionIs(/*is_allowed*/ true, DecisionSource::kEnterprisePolicy));
+  EXPECT_FALSE(cancelled_future.IsReady());
+  EXPECT_EQ(checker->GetCacheSizeMetrics().allow_list_size, 0u);
+}
+
+TEST_F(OriginGatingCheckerTest,
+       Cancel_DuringDoesOriginRequireUserConfirmation_IgnoresLateCallback) {
+  auto checker = CreateChecker({{DecisionSource::kCacheWithoutUserConfirmation,
+                                 GateableEventSet::All()}});
+
+  const GateableEvent cancelled_event = MakeNavigationResponse(
+      "https://example.com", "https://cancelled.example/");
+  const GateableEvent fence_event =
+      MakeNavigationResponse("https://example.com", "https://fence.example/");
+  base::test::TestFuture<
+      OriginGatingChecker::Delegate::DoesOriginRequireUserConfirmationCallback>
+      confirm_callback;
+
+  EXPECT_CALL(delegate_,
+              DoesOriginRequireUserConfirmation(_, cancelled_event, _))
+      .WillOnce(WithArg<2>(base::test::InvokeFuture(confirm_callback)));
+  EXPECT_CALL(delegate_, OnNoVerdict(_, cancelled_event, _, _)).Times(0);
+  SetUpDelegateExpectations(fence_event, /*requires_user_confirmation=*/false,
+                            /*is_allowed=*/false, /*did_prompt_user=*/false);
+
+  bool context_alive = false;
+  GatingFuture cancelled_future;
+  base::OnceClosure cancel = checker->ComputeGatingDecision(
+      std::make_unique<LifetimeContext>(&context_alive), cancelled_event,
+      cancelled_future.GetCallback());
+
+  auto reply = confirm_callback.Take();
+  EXPECT_TRUE(context_alive);
+
+  std::move(cancel).Run();
+  EXPECT_FALSE(context_alive);
+
+  std::move(reply).Run(false);
+
+  EXPECT_THAT(
+      ComputeGatingDecisionAndVerifyAsynchrony(*checker, nullptr, fence_event),
+      GatingDecisionIs(/*is_allowed*/ false, DecisionSource::kNoVerdict));
+  EXPECT_FALSE(cancelled_future.IsReady());
+}
+
+TEST_F(OriginGatingCheckerTest,
+       Cancel_DuringOnNoVerdict_DoesNotCacheAndSuppressesCallback) {
+  auto checker = CreateChecker(
+      {{DecisionSource::kCacheWithUserConfirmation, GateableEventSet::All()}});
+
+  const GateableEvent cancelled_event = MakeNavigationResponse(
+      "https://example.com", "https://cancelled.example/");
+  const GateableEvent fence_event =
+      MakeNavigationResponse("https://example.com", "https://fence.example/");
+  base::test::TestFuture<
+      base::OnceCallback<void(OriginGatingChecker::Delegate::NoVerdictResult)>>
+      no_verdict_callback;
+
+  EXPECT_CALL(delegate_,
+              DoesOriginRequireUserConfirmation(_, cancelled_event, _))
+      .WillOnce(base::test::RunOnceCallback<2>(false));
+  EXPECT_CALL(delegate_, OnNoVerdict(_, cancelled_event, false, _))
+      .WillOnce(WithArg<3>(base::test::InvokeFuture(no_verdict_callback)));
+  SetUpDelegateExpectations(fence_event, /*requires_user_confirmation=*/false,
+                            /*is_allowed=*/false, /*did_prompt_user=*/false);
+
+  bool context_alive = false;
+  GatingFuture cancelled_future;
+  base::OnceClosure cancel = checker->ComputeGatingDecision(
+      std::make_unique<LifetimeContext>(&context_alive), cancelled_event,
+      cancelled_future.GetCallback());
+
+  auto reply = no_verdict_callback.Take();
+  EXPECT_TRUE(context_alive);
+
+  std::move(cancel).Run();
+  EXPECT_FALSE(context_alive);
+
+  std::move(reply).Run({.is_allowed = true, .did_prompt_user = true});
+
+  EXPECT_THAT(
+      ComputeGatingDecisionAndVerifyAsynchrony(*checker, nullptr, fence_event),
+      GatingDecisionIs(/*is_allowed*/ false, DecisionSource::kNoVerdict));
+  EXPECT_FALSE(cancelled_future.IsReady());
+  EXPECT_EQ(checker->GetCacheSizeMetrics().confirmed_list_size, 0u);
+}
+
+TEST_F(OriginGatingCheckerTest,
+       Cancel_BeforePostedEvaluationRuns_DestroysContextAndSuppressesCallback) {
+  auto checker = CreateChecker({{DecisionSource::kAllowSameOrigin,
+                                 {GateableEvent::kNavigationResponse}}});
+
+  bool context_alive = false;
+  GatingFuture cancelled_future;
+  base::OnceClosure cancel = checker->ComputeGatingDecision(
+      std::make_unique<LifetimeContext>(&context_alive),
+      MakeNavigationResponse("https://example.com/a", "https://example.com/b"),
+      cancelled_future.GetCallback());
+
+  EXPECT_TRUE(context_alive);
+  EXPECT_FALSE(cancelled_future.IsReady());
+
+  std::move(cancel).Run();
+  EXPECT_FALSE(context_alive);
+
+  // Run another evaluation to completion as a fence for the cancelled posted
+  // evaluation task.
+  EXPECT_THAT(
+      ComputeGatingDecisionAndVerifyAsynchrony(
+          *checker, nullptr,
+          MakeNavigationResponse("https://example.com/a",
+                                 "https://example.com/c")),
+      GatingDecisionIs(/*is_allowed*/ true, DecisionSource::kAllowSameOrigin));
+  EXPECT_FALSE(cancelled_future.IsReady());
+}
+
+TEST_F(OriginGatingCheckerTest,
+       Cancel_AfterCompletionOrCheckerDestroyed_IsNoOp) {
+  auto checker = CreateChecker({{DecisionSource::kAllowSameOrigin,
+                                 {GateableEvent::kNavigationResponse}}});
+  const GateableEvent event =
+      MakeNavigationResponse("https://example.com/a", "https://example.com/b");
+
+  GatingFuture future;
+  base::OnceClosure cancel_after_complete =
+      checker->ComputeGatingDecision(nullptr, event, future.GetCallback());
+  EXPECT_THAT(
+      future.Get<1>(),
+      GatingDecisionIs(/*is_allowed*/ true, DecisionSource::kAllowSameOrigin));
+  std::move(cancel_after_complete).Run();
+
+  bool context_alive = false;
+  GatingFuture destroyed_future;
+  base::OnceClosure cancel_after_destroy = checker->ComputeGatingDecision(
+      std::make_unique<LifetimeContext>(&context_alive), event,
+      destroyed_future.GetCallback());
+  EXPECT_TRUE(context_alive);
+
+  checker.reset();
+  EXPECT_FALSE(context_alive);
+  std::move(cancel_after_destroy).Run();
+  EXPECT_FALSE(destroyed_future.IsReady());
+}
+
+TEST_F(OriginGatingCheckerTest,
+       Cancel_ContextDestructorReenteringChecker_IsSafe) {
+  struct CallbackOnDestroyContext : public GatingDecisionContext {
+    explicit CallbackOnDestroyContext(base::OnceClosure on_destroy)
+        : on_destroy(std::move(on_destroy)) {}
+    base::ScopedClosureRunner on_destroy;
+  };
+
+  auto checker = CreateChecker({{DecisionSource::kAllowSameOrigin,
+                                 {GateableEvent::kNavigationResponse}}});
+  const GateableEvent event =
+      MakeNavigationResponse("https://example.com/a", "https://example.com/b");
+
+  GatingFuture sibling_future;
+  base::OnceClosure cancel_sibling = checker->ComputeGatingDecision(
+      nullptr, event, sibling_future.GetCallback());
+
+  GatingFuture reentrant_future;
+  GatingFuture first_future;
+  base::OnceClosure cancel_first = checker->ComputeGatingDecision(
+      std::make_unique<CallbackOnDestroyContext>(
+          base::BindLambdaForTesting([&]() {
+            std::move(cancel_sibling).Run();
+            checker->ComputeGatingDecision(
+                nullptr,
+                MakeNavigationResponse("https://example.com/a",
+                                       "https://example.com/c"),
+                reentrant_future.GetCallback());
+          })),
+      event, first_future.GetCallback());
+
+  std::move(cancel_first).Run();
+
+  EXPECT_THAT(
+      reentrant_future.Get<1>(),
+      GatingDecisionIs(/*is_allowed*/ true, DecisionSource::kAllowSameOrigin));
+  EXPECT_FALSE(first_future.IsReady());
+  EXPECT_FALSE(sibling_future.IsReady());
+}
+
+TEST_F(
+    OriginGatingCheckerTest,
+    DroppedOnNoVerdictCallback_CleansUpEvaluationAndDropsCompletionCallback) {
+  auto checker = CreateChecker({});
+
+  base::test::TestFuture<
+      base::OnceCallback<void(OriginGatingChecker::Delegate::NoVerdictResult)>>
+      no_verdict_callback;
+  EXPECT_CALL(delegate_, DoesOriginRequireUserConfirmation)
+      .WillOnce(base::test::RunOnceCallback<2>(false));
+  EXPECT_CALL(delegate_, OnNoVerdict(_, _, false, _))
+      .WillOnce(WithArg<3>(base::test::InvokeFuture(no_verdict_callback)));
+
+  bool context_alive = false;
+  GatingFuture completion_future;
+  base::test::TestFuture<void> completion_destroyed;
+  checker->ComputeGatingDecision(
+      std::make_unique<LifetimeContext>(&context_alive),
+      MakeNavigationResponse("https://example.com", "https://foo.com"),
+      completion_future.GetCallback().Then(
+          base::OnceClosure(base::DoNothingWithBoundArgs(
+              base::ScopedClosureRunner(completion_destroyed.GetCallback())))));
+
+  auto reply = no_verdict_callback.Take();
+  EXPECT_TRUE(context_alive);
+  EXPECT_FALSE(completion_destroyed.IsReady());
+
+  // Dropping the `OnNoVerdict` callback synchronously cleans up the evaluation
+  // and drops the completion callback without running it.
+  reply.Reset();
+  EXPECT_FALSE(context_alive);
+  EXPECT_TRUE(completion_destroyed.IsReady());
+  EXPECT_FALSE(completion_future.IsReady());
 }
 
 }  // namespace

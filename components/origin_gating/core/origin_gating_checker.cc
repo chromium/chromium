@@ -9,8 +9,10 @@
 #include <variant>
 
 #include "base/check.h"
+#include "base/containers/map_util.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/notreached.h"
 #include "base/task/bind_post_task.h"
@@ -39,6 +41,24 @@ namespace {
 void PostTask(base::OnceClosure closure) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE,
                                                            std::move(closure));
+}
+
+// Wraps `callback` with `base::BindPostTaskToCurrentDefault` and runs
+// `on_dropped` synchronously if the returned callback is destroyed without
+// being invoked.
+template <typename T>
+base::OnceCallback<void(T)> WrapContinuationWithDropGuard(
+    base::OnceCallback<void(T)> callback,
+    base::OnceClosure on_dropped) {
+  base::OnceCallback<void(T)> posted =
+      base::BindPostTaskToCurrentDefault(std::move(callback));
+  return base::BindOnce(
+      [](base::OnceCallback<void(T)> posted,
+         base::ScopedClosureRunner drop_guard, T arg) {
+        drop_guard.ReplaceClosure(base::DoNothing());
+        std::move(posted).Run(std::move(arg));
+      },
+      std::move(posted), base::ScopedClosureRunner(std::move(on_dropped)));
 }
 
 Decision EvaluateAllowSameOrigin(const url::Origin& source,
@@ -84,33 +104,6 @@ Decision EvaluateRequireHttpsOrHttp(const GURL& destination) {
              : Decision::kBlocked;
 }
 
-// Returns true if the verdict was final and `context` and `callback` were
-// consumed; false otherwise.
-bool ProcessDecision(std::unique_ptr<GatingDecisionContext>& context,
-                     DecisionAttribution attribution,
-                     Decision decision,
-                     GatingDecisionCallback& callback) {
-  switch (decision) {
-    case Decision::kAllowed:
-      std::move(callback).Run(std::move(context),
-                              GatingDecision{
-                                  .is_allowed = true,
-                                  .attribution = std::move(attribution),
-                              });
-      return true;
-    case Decision::kBlocked:
-      std::move(callback).Run(std::move(context),
-                              GatingDecision{
-                                  .is_allowed = false,
-                                  .attribution = std::move(attribution),
-                              });
-      return true;
-    case Decision::kNoDecision:
-      return false;
-  }
-  NOTREACHED();
-}
-
 DecisionAttribution MakeAttribution(DecisionSource source) {
   return DecisionAttribution(source);
 }
@@ -142,6 +135,26 @@ Decision EvaluateTaskPolicyConfig(
 
 }  // namespace
 
+OriginGatingChecker::ActiveEvaluation::ActiveEvaluation(
+    std::unique_ptr<GatingDecisionContext> context,
+    GateableEvent event,
+    std::optional<url::Origin> source_origin,
+    url::Origin destination_origin,
+    GatingDecisionCallback callback)
+    : context(std::move(context)),
+      event(std::move(event)),
+      source_origin(std::move(source_origin)),
+      destination_origin(std::move(destination_origin)),
+      callback(std::move(callback)) {}
+
+OriginGatingChecker::ActiveEvaluation::ActiveEvaluation(ActiveEvaluation&&) =
+    default;
+
+OriginGatingChecker::ActiveEvaluation&
+OriginGatingChecker::ActiveEvaluation::operator=(ActiveEvaluation&&) = default;
+
+OriginGatingChecker::ActiveEvaluation::~ActiveEvaluation() = default;
+
 // static
 std::unique_ptr<OriginGatingChecker> OriginGatingChecker::CreateForTesting(
     base::WeakPtr<Delegate> delegate,
@@ -171,9 +184,13 @@ OriginGatingChecker::OriginGatingChecker(base::WeakPtr<Delegate> delegate,
 
 OriginGatingChecker::~OriginGatingChecker() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  // Move out before destroying so evaluation destructors observe an empty map
+  // if they reenter.
+  auto evaluations = std::move(active_evaluations_);
 }
 
-void OriginGatingChecker::ComputeGatingDecision(
+base::OnceClosure OriginGatingChecker::ComputeGatingDecision(
     std::unique_ptr<GatingDecisionContext> context,
     GateableEvent event,
     GatingDecisionCallback callback) {
@@ -182,36 +199,39 @@ void OriginGatingChecker::ComputeGatingDecision(
       event.source() ? std::make_optional(url::Origin::Create(*event.source()))
                      : std::nullopt;
   url::Origin destination_origin = url::Origin::Create(event.destination());
+  const EvaluationId id = evaluation_id_generator_.GenerateNextId();
+  auto [it, inserted] = active_evaluations_.try_emplace(
+      id, std::move(context), std::move(event), std::move(source_origin),
+      std::move(destination_origin), std::move(callback));
+  CHECK(inserted);
+
   // Bind a span explicitly rather than `config_.predicates()` directly, which
   // would copy the vector into the callback's bind state and leave a dangling
   // span once `EvaluatePredicates` returns across async hops.
-  PostTask(base::BindOnce(
-      &OriginGatingChecker::EvaluatePredicates, weak_ptr_factory_.GetWeakPtr(),
-      std::move(context), base::span(config_.predicates()),
-      EvaluationState{
-          .event = std::move(event),
-          .source_origin = std::move(source_origin),
-          .destination_origin = std::move(destination_origin),
-          .requires_user_confirmation = std::nullopt,
-      },
-      std::move(callback)));
+  PostTask(base::BindOnce(&OriginGatingChecker::EvaluatePredicates,
+                          weak_ptr_factory_.GetWeakPtr(), id,
+                          base::span(config_.predicates())));
+  return base::BindOnce(&OriginGatingChecker::CancelEvaluation,
+                        weak_ptr_factory_.GetWeakPtr(), id);
 }
 
 void OriginGatingChecker::EvaluatePredicates(
-    std::unique_ptr<GatingDecisionContext> context,
-    base::span<const PredicateConfiguration> pending_predicates,
-    EvaluationState state,
-    GatingDecisionCallback callback) {
+    EvaluationId id,
+    base::span<const PredicateConfiguration> pending_predicates) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
+  if (!active_evaluations_.contains(id)) {
+    return;
+  }
   if (!delegate_) {
+    CancelEvaluation(id);
     return;
   }
 
   base::WeakPtr<OriginGatingChecker> weak_this = weak_ptr_factory_.GetWeakPtr();
   for (size_t i = 0; i < pending_predicates.size(); ++i) {
     const PredicateConfiguration& predicate_config = pending_predicates[i];
-    if (!predicate_config.AppliesTo(state.event.type())) {
+    if (!predicate_config.AppliesTo(active_evaluations_.at(id).event.type())) {
       continue;
     }
 
@@ -219,72 +239,78 @@ void OriginGatingChecker::EvaluatePredicates(
         Decision decision,
         std::visit(
             [&](auto&& predicate) VALID_CONTEXT_REQUIRED(sequence_checker_) {
-              return EvaluateSinglePredicate(context,
-                                             pending_predicates.subspan(i),
-                                             predicate, state, callback);
+              return EvaluateSinglePredicate(id, pending_predicates.subspan(i),
+                                             predicate);
             },
             predicate_config.predicate()),
         [] {});
 
     // A synchronous predicate may destroy this checker (invalidating
-    // `pending_predicates`) or invalidate `delegate_`.
-    if (!weak_this || !delegate_) {
+    // `pending_predicates`), cancel `id`, or invalidate `delegate_`.
+    if (!weak_this || !active_evaluations_.contains(id)) {
+      return;
+    }
+    if (!delegate_) {
+      CancelEvaluation(id);
       return;
     }
 
     DecisionAttribution attribution =
         std::visit([](auto&& predicate) { return MakeAttribution(predicate); },
                    predicate_config.predicate());
-    if (ProcessDecision(context, attribution, decision, callback)) {
+    if (ProcessDecision(id, std::move(attribution), decision)) {
       return;
     }
   }
 
   RunActionOrGetUserConfirmationInfo(
-      context, /*pending_predicates=*/{}, state, callback,
+      id, /*pending_predicates=*/{},
       [&]() VALID_CONTEXT_REQUIRED(sequence_checker_) {
         if (!delegate_) {
+          CancelEvaluation(id);
           return;
         }
-        GatingDecisionContext* raw_context = context.get();
-        GateableEvent event = state.event;
+        ActiveEvaluation& evaluation = active_evaluations_.at(id);
+        GatingDecisionContext* raw_context = evaluation.context.get();
+        GateableEvent event = evaluation.event;
         bool requires_user_confirmation =
-            state.requires_user_confirmation.value();
+            evaluation.requires_user_confirmation.value();
         delegate_->OnNoVerdict(
             raw_context, event, requires_user_confirmation,
-            base::BindPostTaskToCurrentDefault(base::BindOnce(
-                &OriginGatingChecker::OnNoVerdictAnswer,
-                weak_ptr_factory_.GetWeakPtr(), std::move(context),
-                std::move(state), std::move(callback))));
+            WrapContinuationWithDropGuard(
+                base::BindOnce(&OriginGatingChecker::OnNoVerdictAnswer,
+                               weak_ptr_factory_.GetWeakPtr(), id),
+                base::BindOnce(&OriginGatingChecker::CancelEvaluation,
+                               weak_ptr_factory_.GetWeakPtr(), id)));
       });
 }
 
 std::optional<Decision> OriginGatingChecker::EvaluateSinglePredicate(
-    std::unique_ptr<GatingDecisionContext>& context,
+    EvaluationId id,
     base::span<const PredicateConfiguration> current_and_rest,
-    DecisionSource decision_source,
-    EvaluationState& state,
-    GatingDecisionCallback& callback) {
+    DecisionSource decision_source) {
+  ActiveEvaluation& evaluation = active_evaluations_.at(id);
   switch (decision_source) {
     case DecisionSource::kAllowSameOrigin:
-      CHECK(state.source_origin.has_value());
-      return EvaluateAllowSameOrigin(*state.source_origin,
-                                     state.destination_origin);
+      CHECK(evaluation.source_origin.has_value());
+      return EvaluateAllowSameOrigin(*evaluation.source_origin,
+                                     evaluation.destination_origin);
     case DecisionSource::kAllowHttpLocalhost:
-      return EvaluateAllowHttpLocalhost(state.event.destination());
+      return EvaluateAllowHttpLocalhost(evaluation.event.destination());
     case DecisionSource::kAllowAboutBlank:
-      return EvaluateAllowAboutBlank(state.event.destination());
+      return EvaluateAllowAboutBlank(evaluation.event.destination());
     case DecisionSource::kCacheWithUserConfirmation:
-      return IsCachedWithUserConfirmation(state.destination_origin);
+      return IsCachedWithUserConfirmation(evaluation.destination_origin);
     case DecisionSource::kCacheWithoutUserConfirmation: {
       std::optional<Decision> decision;
       RunActionOrGetUserConfirmationInfo(
-          context, current_and_rest, state, callback,
+          id, current_and_rest,
           [&]() VALID_CONTEXT_REQUIRED(sequence_checker_) {
-            decision = !state.requires_user_confirmation.value() && cache_ &&
+            ActiveEvaluation& eval = active_evaluations_.at(id);
+            decision = !eval.requires_user_confirmation.value() && cache_ &&
                                cache_->IsNavigationAllowed(
-                                   state.source_origin.value_or(url::Origin()),
-                                   state.destination_origin)
+                                   eval.source_origin.value_or(url::Origin()),
+                                   eval.destination_origin)
                            ? Decision::kAllowed
                            : Decision::kNoDecision;
           });
@@ -292,28 +318,31 @@ std::optional<Decision> OriginGatingChecker::EvaluateSinglePredicate(
     }
     case DecisionSource::kEnterprisePolicy: {
       CHECK(delegate_);
-      GURL destination = state.event.destination();
+      GURL destination = evaluation.event.destination();
       delegate_->EvaluateEnterprisePolicy(
-          destination, base::BindPostTaskToCurrentDefault(base::BindOnce(
-                           &OriginGatingChecker::OnEnterprisePolicyVerdict,
-                           weak_ptr_factory_.GetWeakPtr(), std::move(context),
-                           current_and_rest.subspan(1U),
-                           DecisionAttribution(decision_source),
-                           std::move(state), std::move(callback))));
+          destination,
+          WrapContinuationWithDropGuard(
+              base::BindOnce(&OriginGatingChecker::OnEnterprisePolicyVerdict,
+                             weak_ptr_factory_.GetWeakPtr(), id,
+                             current_and_rest.subspan(1U),
+                             DecisionAttribution(decision_source)),
+              base::BindOnce(&OriginGatingChecker::CancelEvaluation,
+                             weak_ptr_factory_.GetWeakPtr(), id)));
       return std::nullopt;
     }
     case DecisionSource::kForbidNonLocalhostIpAddress:
-      return EvaluateForbidNonLocalhostIpAddress(state.event.destination());
+      return EvaluateForbidNonLocalhostIpAddress(
+          evaluation.event.destination());
     case DecisionSource::kRequireHttpsOrLocalhost:
-      return EvaluateRequireHttpsOrLocalhost(state.event.destination());
+      return EvaluateRequireHttpsOrLocalhost(evaluation.event.destination());
     case DecisionSource::kRequireHttpsOrHttp:
-      return EvaluateRequireHttpsOrHttp(state.event.destination());
+      return EvaluateRequireHttpsOrHttp(evaluation.event.destination());
     case DecisionSource::kBlockByTaskPolicyConfig:
-      return EvaluateTaskPolicyConfigWithCache(state) == Decision::kBlocked
+      return EvaluateTaskPolicyConfigWithCache(evaluation) == Decision::kBlocked
                  ? Decision::kBlocked
                  : Decision::kNoDecision;
     case DecisionSource::kAllowByTaskPolicyConfig:
-      return EvaluateTaskPolicyConfigWithCache(state) == Decision::kAllowed
+      return EvaluateTaskPolicyConfigWithCache(evaluation) == Decision::kAllowed
                  ? Decision::kAllowed
                  : Decision::kNoDecision;
     case DecisionSource::kNoVerdict:
@@ -327,122 +356,176 @@ std::optional<Decision> OriginGatingChecker::EvaluateSinglePredicate(
 }
 
 std::optional<Decision> OriginGatingChecker::EvaluateSinglePredicate(
-    std::unique_ptr<GatingDecisionContext>& context,
+    EvaluationId id,
     base::span<const PredicateConfiguration> current_and_rest,
-    const CustomPredicate& custom_predicate,
-    EvaluationState& state,
-    GatingDecisionCallback& callback) {
-  GatingDecisionContext* raw_context = context.get();
+    const CustomPredicate& custom_predicate) {
+  ActiveEvaluation& evaluation = active_evaluations_.at(id);
+  GatingDecisionContext* raw_context = evaluation.context.get();
+  GateableEvent event = evaluation.event;
   return std::visit(
       absl::Overload{
           [&](const CustomPredicate::AsyncPredicate& predicate)
               VALID_CONTEXT_REQUIRED(
                   sequence_checker_) -> std::optional<Decision> {
-                GateableEvent event = state.event;
                 predicate.Run(
                     raw_context, event,
-                    base::BindPostTaskToCurrentDefault(base::BindOnce(
-                        &OriginGatingChecker::OnEvaluatedAsyncPredicate,
-                        weak_ptr_factory_.GetWeakPtr(), std::move(context),
-                        current_and_rest.subspan(1U),
-                        MakeAttribution(custom_predicate), std::move(state),
-                        std::move(callback))));
+                    WrapContinuationWithDropGuard(
+                        base::BindOnce(
+                            &OriginGatingChecker::OnEvaluatedAsyncPredicate,
+                            weak_ptr_factory_.GetWeakPtr(), id,
+                            current_and_rest.subspan(1U),
+                            MakeAttribution(custom_predicate)),
+                        base::BindOnce(&OriginGatingChecker::CancelEvaluation,
+                                       weak_ptr_factory_.GetWeakPtr(), id)));
                 return std::nullopt;
               },
           [&](const CustomPredicate::SyncPredicate& predicate)
               -> std::optional<Decision> {
-            return predicate.Run(raw_context, state.event);
+            return predicate.Run(raw_context, event);
           },
       },
       custom_predicate.predicate());
 }
 
 void OriginGatingChecker::OnEvaluatedAsyncPredicate(
-    std::unique_ptr<GatingDecisionContext> context,
+    EvaluationId id,
     base::span<const PredicateConfiguration> pending_predicates,
     DecisionAttribution attribution,
-    EvaluationState state,
-    GatingDecisionCallback callback,
     Decision decision) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  if (ProcessDecision(context, attribution, decision, callback)) {
+  if (!active_evaluations_.contains(id)) {
     return;
   }
 
-  EvaluatePredicates(std::move(context), pending_predicates, std::move(state),
-                     std::move(callback));
+  if (ProcessDecision(id, std::move(attribution), decision)) {
+    return;
+  }
+
+  EvaluatePredicates(id, pending_predicates);
 }
 
 void OriginGatingChecker::OnEnterprisePolicyVerdict(
-    std::unique_ptr<GatingDecisionContext> context,
+    EvaluationId id,
     base::span<const PredicateConfiguration> pending_predicates,
     DecisionAttribution attribution,
-    EvaluationState state,
-    GatingDecisionCallback callback,
     Delegate::DecisionWithMetadata verdict) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (verdict.decision == Decision::kAllowed && !verdict.bypass_cache) {
-    AllowNavigationTo(state.destination_origin, /*is_user_confirmed=*/false);
+  ActiveEvaluation* evaluation = base::FindOrNull(active_evaluations_, id);
+  if (!evaluation) {
+    return;
   }
-  OnEvaluatedAsyncPredicate(std::move(context), pending_predicates,
-                            std::move(attribution), std::move(state),
-                            std::move(callback), verdict.decision);
+  if (verdict.decision == Decision::kAllowed && !verdict.bypass_cache) {
+    AllowNavigationTo(evaluation->destination_origin,
+                      /*is_user_confirmed=*/false);
+  }
+  OnEvaluatedAsyncPredicate(id, pending_predicates, std::move(attribution),
+                            verdict.decision);
+}
+
+bool OriginGatingChecker::ProcessDecision(EvaluationId id,
+                                          DecisionAttribution attribution,
+                                          Decision decision) {
+  switch (decision) {
+    case Decision::kAllowed:
+      FinishEvaluation(id, GatingDecision{
+                               .is_allowed = true,
+                               .attribution = std::move(attribution),
+                           });
+      return true;
+    case Decision::kBlocked:
+      FinishEvaluation(id, GatingDecision{
+                               .is_allowed = false,
+                               .attribution = std::move(attribution),
+                           });
+      return true;
+    case Decision::kNoDecision:
+      return false;
+  }
+  NOTREACHED();
 }
 
 void OriginGatingChecker::OnUserConfirmationRequiredAnswer(
-    std::unique_ptr<GatingDecisionContext> context,
+    EvaluationId id,
     base::span<const PredicateConfiguration> pending_predicates,
-    EvaluationState state,
-    GatingDecisionCallback callback,
     bool requires_user_confirmation) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  state.requires_user_confirmation = requires_user_confirmation;
-  EvaluatePredicates(std::move(context), pending_predicates, std::move(state),
-                     std::move(callback));
+  ActiveEvaluation* evaluation = base::FindOrNull(active_evaluations_, id);
+  if (!evaluation) {
+    return;
+  }
+  evaluation->requires_user_confirmation = requires_user_confirmation;
+  EvaluatePredicates(id, pending_predicates);
 }
 
-void OriginGatingChecker::OnNoVerdictAnswer(
-    std::unique_ptr<GatingDecisionContext> context,
-    EvaluationState state,
-    GatingDecisionCallback callback,
-    Delegate::NoVerdictResult result) {
+void OriginGatingChecker::OnNoVerdictAnswer(EvaluationId id,
+                                            Delegate::NoVerdictResult result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-
-  if (result.is_allowed && !result.bypass_cache) {
-    AllowNavigationTo(state.destination_origin, result.did_prompt_user);
+  ActiveEvaluation* evaluation = base::FindOrNull(active_evaluations_, id);
+  if (!evaluation) {
+    return;
   }
 
-  std::move(callback).Run(
-      std::move(context),
-      GatingDecision{
-          .is_allowed = result.is_allowed,
-          .attribution = DecisionAttribution(DecisionSource::kNoVerdict),
-      });
+  if (result.is_allowed && !result.bypass_cache) {
+    AllowNavigationTo(evaluation->destination_origin, result.did_prompt_user);
+  }
+
+  FinishEvaluation(
+      id, GatingDecision{
+              .is_allowed = result.is_allowed,
+              .attribution = DecisionAttribution(DecisionSource::kNoVerdict),
+          });
 }
 
 void OriginGatingChecker::RunActionOrGetUserConfirmationInfo(
-    std::unique_ptr<GatingDecisionContext>& context,
+    EvaluationId id,
     base::span<const PredicateConfiguration> pending_predicates,
-    EvaluationState& state,
-    GatingDecisionCallback& callback,
     base::FunctionRef<void()> action) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-
-  if (state.requires_user_confirmation.has_value()) {
+  ActiveEvaluation& evaluation = active_evaluations_.at(id);
+  if (evaluation.requires_user_confirmation.has_value()) {
     return action();
   }
   if (!delegate_) {
+    CancelEvaluation(id);
     return;
   }
-  GatingDecisionContext* raw_context = context.get();
-  GateableEvent event = state.event;
+  GatingDecisionContext* raw_context = evaluation.context.get();
+  GateableEvent event = evaluation.event;
   delegate_->DoesOriginRequireUserConfirmation(
       raw_context, event,
-      base::BindPostTaskToCurrentDefault(base::BindOnce(
-          &OriginGatingChecker::OnUserConfirmationRequiredAnswer,
-          weak_ptr_factory_.GetWeakPtr(), std::move(context),
-          pending_predicates, std::move(state), std::move(callback))));
+      WrapContinuationWithDropGuard(
+          base::BindOnce(&OriginGatingChecker::OnUserConfirmationRequiredAnswer,
+                         weak_ptr_factory_.GetWeakPtr(), id,
+                         pending_predicates),
+          base::BindOnce(&OriginGatingChecker::CancelEvaluation,
+                         weak_ptr_factory_.GetWeakPtr(), id)));
+}
+
+std::optional<OriginGatingChecker::ActiveEvaluation>
+OriginGatingChecker::TakeEvaluation(EvaluationId id) {
+  auto it = active_evaluations_.find(id);
+  if (it == active_evaluations_.end()) {
+    return std::nullopt;
+  }
+  // Extract before erasing so destroying `context` or running `callback` cannot
+  // observe a partially erased map entry if it reenters `this`.
+  ActiveEvaluation evaluation = std::move(it->second);
+  active_evaluations_.erase(it);
+  return evaluation;
+}
+
+void OriginGatingChecker::FinishEvaluation(EvaluationId id,
+                                           GatingDecision decision) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (std::optional<ActiveEvaluation> evaluation = TakeEvaluation(id)) {
+    std::move(evaluation->callback)
+        .Run(std::move(evaluation->context), std::move(decision));
+  }
+}
+
+void OriginGatingChecker::CancelEvaluation(EvaluationId id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  TakeEvaluation(id);
 }
 
 Decision OriginGatingChecker::IsCachedWithUserConfirmation(
@@ -453,13 +536,13 @@ Decision OriginGatingChecker::IsCachedWithUserConfirmation(
 }
 
 Decision OriginGatingChecker::EvaluateTaskPolicyConfigWithCache(
-    EvaluationState& state) const {
-  if (!state.task_policy_config_decision.has_value()) {
-    state.task_policy_config_decision =
-        EvaluateTaskPolicyConfig(task_policy_config_slot_, state.event,
-                                 state.source_origin, state.destination_origin);
+    ActiveEvaluation& evaluation) const {
+  if (!evaluation.task_policy_config_decision.has_value()) {
+    evaluation.task_policy_config_decision = EvaluateTaskPolicyConfig(
+        task_policy_config_slot_, evaluation.event, evaluation.source_origin,
+        evaluation.destination_origin);
   }
-  return state.task_policy_config_decision.value();
+  return evaluation.task_policy_config_decision.value();
 }
 
 }  // namespace origin_gating

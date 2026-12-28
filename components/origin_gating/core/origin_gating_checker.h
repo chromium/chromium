@@ -9,11 +9,14 @@
 #include <optional>
 #include <utility>
 
+#include "base/containers/flat_map.h"
+#include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
+#include "base/types/id_type.h"
 #include "base/types/pass_key.h"
 #include "components/origin_gating/core/decision.h"
 #include "components/origin_gating/core/decision_attribution.h"
@@ -106,9 +109,18 @@ class OriginGatingChecker {
   // Evaluates a navigation/actuation asynchronously on the current sequence.
   // `event` selects which predicates apply. Neither predicates, delegate
   // methods, nor `callback` are invoked synchronously during this call.
-  void ComputeGatingDecision(std::unique_ptr<GatingDecisionContext> context,
-                             GateableEvent event,
-                             GatingDecisionCallback callback);
+  // `callback` is invoked on the same sequence unless the evaluation is
+  // cancelled, the delegate is destroyed, or this checker is destroyed.
+  //
+  // Returns a cancellation closure. Invoking it cancels the in-flight
+  // evaluation: any pending predicate or delegate continuations are ignored,
+  // `callback` is dropped without being invoked, and `context` is destroyed
+  // immediately. Invoking the closure after the evaluation has completed or
+  // after this checker is destroyed is a safe no-op.
+  base::OnceClosure ComputeGatingDecision(
+      std::unique_ptr<GatingDecisionContext> context,
+      GateableEvent event,
+      GatingDecisionCallback callback);
 
   // Exposes mutation methods to manage allowed origins in the cache. No-op if
   // `config_` does not include any predicates that consult the cache.
@@ -147,8 +159,24 @@ class OriginGatingChecker {
   OriginGatingChecker(base::WeakPtr<Delegate> delegate,
                       OriginGatingConfiguration config);
 
-  // Holds state related to a particular invocation of `ComputeGatingDecision`.
-  struct EvaluationState {
+  // Unique identifier for an in-flight evaluation within this checker.
+  using EvaluationId = base::IdType64<class EvaluationIdTag>;
+
+  // Holds state, caller context, and completion callback for an in-flight
+  // invocation of `ComputeGatingDecision`.
+  struct ActiveEvaluation {
+    ActiveEvaluation(std::unique_ptr<GatingDecisionContext> context,
+                     GateableEvent event,
+                     std::optional<url::Origin> source_origin,
+                     url::Origin destination_origin,
+                     GatingDecisionCallback callback);
+    ActiveEvaluation(ActiveEvaluation&&);
+    ActiveEvaluation& operator=(ActiveEvaluation&&);
+    ~ActiveEvaluation();
+
+    // Caller-provided context passed to predicates, delegate callbacks, and
+    // the final completion callback.
+    std::unique_ptr<GatingDecisionContext> context;
     // Provided by the caller.
     GateableEvent event;
     // Provided by the caller. Nullopt if no source GURL was provided.
@@ -162,79 +190,87 @@ class OriginGatingChecker {
     // no config. This is `std::nullopt` until a predicate that involves the
     // TaskPolicyConfig is consulted.
     std::optional<Decision> task_policy_config_decision;
+    // Completion callback invoked once the evaluation reaches a decision.
+    GatingDecisionCallback callback;
   };
 
   void EvaluatePredicates(
-      std::unique_ptr<GatingDecisionContext> context,
-      base::span<const PredicateConfiguration> pending_predicates,
-      EvaluationState state,
-      GatingDecisionCallback callback);
+      EvaluationId id,
+      base::span<const PredicateConfiguration> pending_predicates);
 
   // Evaluates a single DecisionSource predicate, if possible. Returns
   // std::nullopt if the predicate requires async work and control flow will
   // resume later. Otherwise, returns the outcome of the predicate.
   std::optional<Decision> EvaluateSinglePredicate(
-      std::unique_ptr<GatingDecisionContext>& context,
+      EvaluationId id,
       base::span<const PredicateConfiguration> current_and_rest,
-      DecisionSource decision_source,
-      EvaluationState& state,
-      GatingDecisionCallback& callback)
-      VALID_CONTEXT_REQUIRED(sequence_checker_);
+      DecisionSource decision_source) VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   // Evaluates a single CustomPredicate, if possible. Returns std::nullopt if
   // the predicate requires async work and control flow will resume later.
   // Otherwise, returns the outcome of the predicate.
   std::optional<Decision> EvaluateSinglePredicate(
-      std::unique_ptr<GatingDecisionContext>& context,
+      EvaluationId id,
       base::span<const PredicateConfiguration> current_and_rest,
-      const CustomPredicate& custom_predicate,
-      EvaluationState& state,
-      GatingDecisionCallback& callback);
+      const CustomPredicate& custom_predicate)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void OnEvaluatedAsyncPredicate(
-      std::unique_ptr<GatingDecisionContext> context,
+      EvaluationId id,
       base::span<const PredicateConfiguration> pending_predicates,
       DecisionAttribution attribution,
-      EvaluationState state,
-      GatingDecisionCallback callback,
       Decision decision);
 
   void OnEnterprisePolicyVerdict(
-      std::unique_ptr<GatingDecisionContext> context,
+      EvaluationId id,
       base::span<const PredicateConfiguration> pending_predicates,
       DecisionAttribution attribution,
-      EvaluationState state,
-      GatingDecisionCallback callback,
       Delegate::DecisionWithMetadata verdict);
 
+  // Processes the verdict of a single predicate. Returns true if the verdict
+  // short-circuited evaluation (`kAllowed` or `kBlocked`); false if evaluation
+  // should continue (`kNoDecision`).
+  bool ProcessDecision(EvaluationId id,
+                       DecisionAttribution attribution,
+                       Decision decision)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
+
   void OnUserConfirmationRequiredAnswer(
-      std::unique_ptr<GatingDecisionContext> context,
+      EvaluationId id,
       base::span<const PredicateConfiguration> pending_predicates,
-      EvaluationState state,
-      GatingDecisionCallback callback,
       bool requires_user_confirmation);
 
-  void OnNoVerdictAnswer(std::unique_ptr<GatingDecisionContext> context,
-                         EvaluationState state,
-                         GatingDecisionCallback callback,
-                         Delegate::NoVerdictResult result);
+  void OnNoVerdictAnswer(EvaluationId id, Delegate::NoVerdictResult result);
 
-  // Runs the given FunctionRef if the `input.requires_user_confirmation` field
-  // is non-nullopt; otherwise queries the delegate and resumes via
+  // Runs the given FunctionRef if the evaluation's `requires_user_confirmation`
+  // field is non-nullopt; otherwise queries the delegate and resumes via
   // `EvaluatePredicates`.
   void RunActionOrGetUserConfirmationInfo(
-      std::unique_ptr<GatingDecisionContext>& context,
+      EvaluationId id,
       base::span<const PredicateConfiguration> pending_predicates,
-      EvaluationState& state,
-      GatingDecisionCallback& callback,
-      base::FunctionRef<void()> action);
+      base::FunctionRef<void()> action)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
+
+  // Removes and returns the active evaluation for `id`, or `std::nullopt` if
+  // it has already completed or been cancelled.
+  std::optional<ActiveEvaluation> TakeEvaluation(EvaluationId id)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
+
+  // Completes the active evaluation for `id` by removing it and invoking its
+  // completion callback with `decision`. No-op if `id` is no longer active.
+  void FinishEvaluation(EvaluationId id, GatingDecision decision);
+
+  // Cancels the active evaluation for `id` by removing it, destroying its
+  // context and dropping its completion callback. No-op if `id` is no longer
+  // active.
+  void CancelEvaluation(EvaluationId id);
 
   // Predicate that returns `kAllowed` if `destination` is in the cache with
   // user confirmation; `kNoDecision` otherwise.
   Decision IsCachedWithUserConfirmation(const url::Origin& origin) const
       VALID_CONTEXT_REQUIRED(sequence_checker_);
 
-  Decision EvaluateTaskPolicyConfigWithCache(EvaluationState& state) const
+  Decision EvaluateTaskPolicyConfigWithCache(ActiveEvaluation& evaluation) const
       VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   SEQUENCE_CHECKER(sequence_checker_);
@@ -244,6 +280,13 @@ class OriginGatingChecker {
   // predicates never consults the cache.
   std::optional<OriginGatingCache> cache_ GUARDED_BY_CONTEXT(sequence_checker_);
   TaskPolicyConfigSlot task_policy_config_slot_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  // Generates unique `EvaluationId`s for in-flight evaluations.
+  EvaluationId::Generator evaluation_id_generator_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  // In-flight evaluations keyed by `EvaluationId`. Entries are removed on
+  // completion, cancellation, or checker destruction.
+  base::flat_map<EvaluationId, ActiveEvaluation> active_evaluations_
       GUARDED_BY_CONTEXT(sequence_checker_);
   base::WeakPtrFactory<OriginGatingChecker> weak_ptr_factory_
       GUARDED_BY_CONTEXT(sequence_checker_){this};
