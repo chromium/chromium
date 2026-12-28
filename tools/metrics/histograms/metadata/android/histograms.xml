@@ -6037,7 +6037,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="Android.RestoreResult" enum="AndroidRestoreResult"
     expires_after="2027-06-20">
   <owner>triploblastic@chromium.org</owner>
-  <owner>chrome-signin-team@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Whether Chrome tried to restore its settings from a previous device or
     installation, and what happened when it did. Only recorded on first run.

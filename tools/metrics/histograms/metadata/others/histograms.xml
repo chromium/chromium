@@ -2274,7 +2274,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="FirstRun.Sentinel.CreatedFileError" enum="PlatformFileError"
     expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>File error when the sentinel file was not written.</summary>
 </histogram>
 
@@ -2285,7 +2285,7 @@ chromium-metrics-reviews@google.com.
 
   <owner>jlebel@chromium.org</owner>
   <owner>msarda@chromium.org</owner>
-  <owner>chrome-signin-team@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>Result of the sign in flow during first run on iOS.</summary>
 </histogram>
 
@@ -5388,7 +5388,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 <histogram name="SSORecallPromo.AccountsAvailable" units="units"
     expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Number of accounts available for Single Sign On with the current device,
     recorded at the time the SSO Promo is shown.
@@ -5398,7 +5398,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 <histogram name="SSORecallPromo.PromoAction" enum="SSOPromoUserAction"
     expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Action the user takes when the Single Sign On promotion is shown.
 
@@ -5410,7 +5410,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 <histogram name="SSORecallPromo.PromoSeenCount" units="units"
     expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team@google.com</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Number of times the promotion has been seen on the current device.
 

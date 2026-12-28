@@ -1624,7 +1624,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="Startup.IOSColdStartType" enum="IOSColdStartType"
     expires_after="2027-04-01">
   <owner>jlebel@chromium.org</owner>
-  <owner>chrome-signin-team@chromium.org</owner>
+  <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
     Records session type for a cold start. It is recorded at cold start.
     Histogram only for iOS.
