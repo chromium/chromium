@@ -131,6 +131,18 @@ with `@ServiceImpl` in `chrome/test/android`; in an APK without an
 implementation, `launchOnDisplay` throws. Before it opens a window, Chrome's
 launcher waits until Chrome itself has learned about the target display.
 
+### Focus a window: `focusWindow`
+
+A window opened with `launchOnDisplay` gets the focus, but on some OS builds
+WindowManager doesn't tell WM Shell that the focused display changed
+(b/518655428). `focusWindow(Activity)` works around that: it touches the center
+of the window, without clicking, and waits until WM Shell considers the window
+focused. Nothing may cover the center of the window.
+
+Call it before `remove` if the test expects the window to come to the front of
+the default display: WM Shell leaves a window that it doesn't consider focused
+behind the ones that are there.
+
 ### Move a Chrome window: `moveToDisplay`
 
 `moveToDisplay(Activity, int displayId)` and the overload that takes `Rect`
@@ -155,10 +167,12 @@ wait is what fails the test.
 
 `waitForTaskOnDisplay(int taskId, int displayId)` is for a task that something
 else moves. For example, after `remove` takes a display out from under a window,
-the OS moves the window's task to the default display:
+the OS moves the window's task to the default display, and to the front there if
+the window had the focus:
 
 ```java
 int taskId = window.getTaskId();
+SimulatedDisplayTestUtils.focusWindow(window);
 mDisplays.remove(display);
 Activity survivor =
         SimulatedDisplayTestUtils.waitForTaskOnDisplay(taskId, Display.DEFAULT_DISPLAY);

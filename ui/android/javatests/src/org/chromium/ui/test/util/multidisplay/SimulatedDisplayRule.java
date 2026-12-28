@@ -1040,7 +1040,7 @@ public class SimulatedDisplayRule implements TestRule {
      * state back afterwards. The command is split on whitespace and not passed through a shell, so
      * shell arguments must not be quoted and cannot contain spaces.
      */
-    private static String runShellCommand(String command) {
+    static String runShellCommand(String command) {
         Log.i(TAG, "Running: %s", command);
         UiAutomation uiAutomation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
         ParcelFileDescriptor descriptor = uiAutomation.executeShellCommand(command);

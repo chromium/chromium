@@ -19,10 +19,12 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.ui.test.util.multidisplay.WmShellWrapper.DeskHealth;
 import org.chromium.ui.test.util.multidisplay.WmShellWrapper.DeskRootsDump;
+import org.chromium.ui.test.util.multidisplay.WmShellWrapper.FocusDump;
 
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -30,6 +32,7 @@ import java.util.function.Function;
 @RunWith(BaseRobolectricTestRunner.class)
 public class WmShellWrapperTest {
     private static final int DISPLAY_ID = 7;
+    private static final int TASK_ID = 91;
     private static final String ACTIVE_COMMAND = "wm shell desktopmode getActiveDeskId 7";
     private static final String LIST_COMMAND = "wm shell desktopmode getDeskIds 7";
 
@@ -83,6 +86,24 @@ public class WmShellWrapperTest {
                         #66 visible=true
                           displayId=0
             """;
+
+    private static final String FOCUS_DUMP =
+            """
+            SERVICE com.android.systemui/.SystemUIService 2866efe pid=1340 user=0
+              Client:
+                FocusTransitionObserver:
+                    currentFocusedDisplayId=7
+                    currentFocusedTaskOnDisplay:
+                        Display #0: taskId=83 topActivity=ComponentInfo{org.chromium.chrome/.Main}
+                        Display #7: taskId=91 topActivity=null
+
+                OneHandedController
+                    Display #9: taskId=99 topActivity=null
+            """;
+
+    /** FOCUS_DUMP with the focus on display 0. */
+    private static final String UNFOCUSED_DISPLAY_DUMP =
+            FOCUS_DUMP.replace("currentFocusedDisplayId=7", "currentFocusedDisplayId=0");
 
     /** DUMP with the minimization root of desk #1000080 created. */
     private static final String READY_DUMP =
@@ -322,6 +343,88 @@ public class WmShellWrapperTest {
     @Test
     public void checkDesks_allRootsExist_isReady() {
         assertEquals(DeskHealth.READY, checkDesks(Set.of(1000080), READY_DUMP));
+    }
+
+    @Test
+    public void parseFocus_severalDisplays() {
+        FocusDump focus = WmShellWrapper.parseFocus(FOCUS_DUMP);
+
+        assertNotNull(focus);
+        assertEquals(7, focus.mFocusedDisplayId);
+        assertEquals(Map.of(0, 83, 7, 91), focus.mFocusedTasks);
+    }
+
+    @Test
+    public void parseFocus_noFocusedTask() {
+        FocusDump focus =
+                WmShellWrapper.parseFocus(
+                        """
+                        FocusTransitionObserver:
+                            currentFocusedDisplayId=-1
+                            currentFocusedTaskOnDisplay:
+                        """);
+
+        assertNotNull(focus);
+        assertEquals(-1, focus.mFocusedDisplayId);
+        assertEquals(Map.of(), focus.mFocusedTasks);
+    }
+
+    @Test
+    public void parseFocus_unreadable_isNull() {
+        assertNull(WmShellWrapper.parseFocus(DUMP));
+        assertNull(
+                "The section has no focused display",
+                WmShellWrapper.parseFocus(
+                        FOCUS_DUMP.replace("currentFocusedDisplayId", "focusedDisplay")));
+    }
+
+    @Test
+    public void findGlobalFocusPendingReason_focused_isNull() {
+        assertNull(findGlobalFocusPendingReason(FOCUS_DUMP));
+    }
+
+    @Test
+    public void findGlobalFocusPendingReason_otherDisplayFocused() {
+        assertPendingBecause(
+                "not the focused display", findGlobalFocusPendingReason(UNFOCUSED_DISPLAY_DUMP));
+    }
+
+    @Test
+    public void findGlobalFocusPendingReason_otherTaskFocused() {
+        assertPendingBecause(
+                "not the focused task",
+                findGlobalFocusPendingReason(
+                        FOCUS_DUMP.replace("Display #7: taskId=91", "Display #7: taskId=90")));
+    }
+
+    @Test
+    public void hasNoPendingTransitions() {
+        String dump =
+                """
+                    ShellTransitions
+                    Observers:
+                    Pending Transitions:
+                      none
+                    Ready-during-sync Transitions:
+                      none
+                """;
+
+        assertTrue(WmShellWrapper.hasNoPendingTransitions(dump));
+        assertFalse(
+                WmShellWrapper.hasNoPendingTransitions(
+                        dump.replaceFirst("none", "token=android.os.BinderProxy@a9ed8")));
+        assertFalse(
+                "The dump does not list transitions", WmShellWrapper.hasNoPendingTransitions(DUMP));
+    }
+
+    private static String findGlobalFocusPendingReason(String focus) {
+        return WmShellWrapper.findGlobalFocusPendingReason(
+                DISPLAY_ID, TASK_ID, WmShellWrapper.parseFocus(focus));
+    }
+
+    private static void assertPendingBecause(String expected, String reason) {
+        assertNotNull("The focus should be pending", reason);
+        assertTrue(reason, reason.contains(expected));
     }
 
     private static @DeskHealth int checkDesks(Set<Integer> deskIds, String dump) {

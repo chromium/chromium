@@ -38,6 +38,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -111,6 +112,9 @@ public final class SimulatedDisplayTestUtils {
      *   <li>is still that activity after the main thread has run what was queued on it
      * </ul>
      *
+     * <p>On some OS builds, WM Shell does not learn that the display is now the focused one. If
+     * that matters, call {@link #focusWindow}.
+     *
      * <p>The window is opened by the registered {@link WindowLauncher}, which asks for the
      * display's default bounds. Asking for bounds is how a window is requested as freeform. If the
      * new window ends up on another display or not freeform, this fails. It does not move or resize
@@ -137,6 +141,80 @@ public final class SimulatedDisplayTestUtils {
                 windowType, sourceActivity, displayId, getDefaultBoundsInPx(displayId));
         return waitForStableActivity(
                 () -> findNewActivityOnDisplay(preExistingActivities, displayId));
+    }
+
+    /**
+     * Gives the activity's window the global focus by touching it, and returns once WM Shell has
+     * registered that.
+     *
+     * <p>This works around b/518655428. A launch gives the new window the focus, but on some OS
+     * builds WindowManager does not tell WM Shell that the focused display changed. That matters
+     * when a display is removed: WM Shell brings a window from it to the front of the default
+     * display only if it considers the window to have the global focus.
+     *
+     * <p>In that state, touching the window changes nothing, because WindowManager already
+     * considers it focused. So this first touches the display that WM Shell considers focused.
+     *
+     * <p>The touch is at the center of the window, which no other window may cover. Touches are
+     * canceled instead of lifted, so they don't click, but a slow device could take one for a long
+     * press.
+     */
+    public static void focusWindow(Activity activity) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+            throw new AssertionError(SimulatedDisplayRule.UNSUPPORTED_DEVICE_MESSAGE);
+        }
+        int displayId = ThreadUtils.runOnUiThreadBlocking(() -> getDisplayId(activity));
+        int taskId = ThreadUtils.runOnUiThreadBlocking(activity::getTaskId);
+        Rect boundsInPx =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> activity.getWindowManager().getCurrentWindowMetrics().getBounds());
+        WmShellWrapper wmShell = new WmShellWrapper(SimulatedDisplayRule::runShellCommand);
+        AtomicInteger shellFocusedDisplayId = new AtomicInteger();
+        waitFor(() -> shellFocusedDisplayId.set(wmShell.readFocusedDisplayOrThrow()));
+        int otherDisplayId = shellFocusedDisplayId.get();
+        if (otherDisplayId != displayId) {
+            touchAndCancel(otherDisplayId, getDefaultBoundsInPx(otherDisplayId));
+            waitForWindowManagerFocus(otherDisplayId);
+            // Until the transition for that touch has been sent, WindowManager would add the next
+            // touch to it. The focused display would then be the same before and after, and
+            // WindowManager would not report it.
+            wmShell.waitForNoPendingTransitions();
+        }
+        touchAndCancel(displayId, boundsInPx);
+        wmShell.waitForGlobalFocus(displayId, taskId);
+    }
+
+    /**
+     * Waits until WindowManager, as opposed to WM Shell, considers a display to be the focused one.
+     */
+    private static void waitForWindowManagerFocus(int displayId) {
+        String expected = "mTopFocusedDisplayId=" + displayId;
+        waitFor(
+                () -> {
+                    String actual = null;
+                    for (String line :
+                            SimulatedDisplayRule.runShellCommand("dumpsys window").split("\n")) {
+                        if (line.trim().startsWith("mTopFocusedDisplayId=")) actual = line.trim();
+                    }
+                    if (!expected.equals(actual)) {
+                        throw new CriteriaNotSatisfiedException(
+                                "Expected "
+                                        + expected
+                                        + " in WindowManager's dump, found "
+                                        + actual);
+                    }
+                });
+    }
+
+    /**
+     * Puts a finger down in the middle of {@code boundsInPx} on the display and cancels the
+     * gesture. The OS focuses the window there when the finger goes down.
+     */
+    private static void touchAndCancel(int displayId, Rect boundsInPx) {
+        String command = "input touchscreen -d " + displayId + " motionevent ";
+        String position = " " + boundsInPx.centerX() + " " + boundsInPx.centerY();
+        SimulatedDisplayRule.runShellCommand(command + "DOWN" + position);
+        SimulatedDisplayRule.runShellCommand(command + "CANCEL" + position);
     }
 
     /**

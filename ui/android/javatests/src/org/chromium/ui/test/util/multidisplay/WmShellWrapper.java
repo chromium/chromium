@@ -62,6 +62,12 @@ final class WmShellWrapper {
     /** The first line of a desk in WM Shell's dump. */
     private static final Pattern DESK_ROOT_PATTERN = Pattern.compile("#(\\d+) visible=.*");
 
+    private static final Pattern FOCUSED_DISPLAY_PATTERN =
+            Pattern.compile("currentFocusedDisplayId=(-?\\d+)");
+
+    private static final Pattern FOCUSED_TASK_PATTERN =
+            Pattern.compile("Display #(\\d+): taskId=(\\d+) .*");
+
     /** The most characters of an unreadable desk command's output quoted in the failure. */
     private static final int MAX_QUOTED_OUTPUT_LENGTH = 200;
 
@@ -87,6 +93,24 @@ final class WmShellWrapper {
         @Override
         public String toString() {
             return "{roots=" + mRoots + ", pendingDisplays=" + mPendingDisplayIds + "}";
+        }
+    }
+
+    /** The FocusTransitionObserver section of WM Shell's dump. */
+    static final class FocusDump {
+        /** The display that has the focus. */
+        int mFocusedDisplayId = Display.INVALID_DISPLAY;
+
+        /** The task focused on each display, by display id. */
+        final Map<Integer, Integer> mFocusedTasks = new LinkedHashMap<>();
+
+        @Override
+        public String toString() {
+            return "{focusedDisplay="
+                    + mFocusedDisplayId
+                    + ", focusedTaskByDisplay="
+                    + mFocusedTasks
+                    + "}";
         }
     }
 
@@ -294,6 +318,103 @@ final class WmShellWrapper {
             if (parsed.mDisplayId == Display.INVALID_DISPLAY) return null;
         }
         return result;
+    }
+
+    /**
+     * Parses the FocusTransitionObserver section of WM Shell's dump. Returns null if the section is
+     * missing, as it is while SystemUI restarts, or is not in the format expected.
+     */
+    static @Nullable FocusDump parseFocus(String dump) {
+        List<String> section = findDumpSection(dump, "FocusTransitionObserver:");
+        if (section == null) return null;
+        FocusDump result = new FocusDump();
+        boolean hasFocusedDisplay = false;
+        for (String line : section) {
+            Matcher displayMatcher = FOCUSED_DISPLAY_PATTERN.matcher(line);
+            if (displayMatcher.matches()) {
+                result.mFocusedDisplayId = Integer.parseInt(displayMatcher.group(1));
+                hasFocusedDisplay = true;
+                continue;
+            }
+            Matcher taskMatcher = FOCUSED_TASK_PATTERN.matcher(line);
+            if (taskMatcher.matches()) {
+                result.mFocusedTasks.put(
+                        Integer.parseInt(taskMatcher.group(1)),
+                        Integer.parseInt(taskMatcher.group(2)));
+            }
+        }
+        return hasFocusedDisplay ? result : null;
+    }
+
+    /**
+     * Returns why WM Shell does not consider a task on a display to have the global focus, or null
+     * if it does.
+     */
+    static @Nullable String findGlobalFocusPendingReason(
+            int displayId, int taskId, FocusDump focus) {
+        if (focus.mFocusedDisplayId != displayId) {
+            return "display " + displayId + " is not the focused display";
+        }
+        Integer focusedTask = focus.mFocusedTasks.get(displayId);
+        if (focusedTask == null || focusedTask != taskId) {
+            return "task " + taskId + " is not the focused task on display " + displayId;
+        }
+        return null;
+    }
+
+    /**
+     * Reads which display WM Shell considers focused.
+     *
+     * @throws CriteriaNotSatisfiedException if WM Shell's dump does not show the focus.
+     */
+    int readFocusedDisplayOrThrow() {
+        FocusDump focus = parseFocus(mShell.apply(DUMP_COMMAND));
+        if (focus == null) {
+            throw new CriteriaNotSatisfiedException(
+                    "`" + DUMP_COMMAND + "` does not show the focus");
+        }
+        return focus.mFocusedDisplayId;
+    }
+
+    /**
+     * Returns whether WM Shell's dump shows that it has received every transition that
+     * WindowManager has requested. False if the dump does not say.
+     */
+    static boolean hasNoPendingTransitions(String dump) {
+        List<String> section = findDumpSection(dump, "Pending Transitions:");
+        return section != null && !section.isEmpty() && section.get(0).equals("none");
+    }
+
+    /** Waits until WM Shell has received every transition that WindowManager has requested. */
+    void waitForNoPendingTransitions() {
+        SimulatedDisplayRule.waitFor(
+                () -> {
+                    if (!hasNoPendingTransitions(mShell.apply(DUMP_COMMAND))) {
+                        throw new CriteriaNotSatisfiedException(
+                                "WM Shell is still waiting for a transition");
+                    }
+                });
+    }
+
+    /** Waits until WM Shell considers a task on a display to have the global focus. */
+    void waitForGlobalFocus(int displayId, int taskId) {
+        SimulatedDisplayRule.waitFor(
+                () -> {
+                    FocusDump focus = parseFocus(mShell.apply(DUMP_COMMAND));
+                    String pendingReason =
+                            focus == null
+                                    ? "`" + DUMP_COMMAND + "` does not show the focus"
+                                    : findGlobalFocusPendingReason(displayId, taskId, focus);
+                    if (pendingReason != null) {
+                        throw new CriteriaNotSatisfiedException(
+                                "Task "
+                                        + taskId
+                                        + " did not get the focus: "
+                                        + pendingReason
+                                        + ". Focus: "
+                                        + focus);
+                    }
+                });
     }
 
     /**

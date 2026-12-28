@@ -11,6 +11,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import static org.chromium.ui.test.util.multidisplay.SimulatedDisplayTestUtils.focusWindow;
 import static org.chromium.ui.test.util.multidisplay.SimulatedDisplayTestUtils.launchOnDisplay;
 import static org.chromium.ui.test.util.multidisplay.SimulatedDisplayTestUtils.moveToDisplay;
 import static org.chromium.ui.test.util.multidisplay.SimulatedDisplayTestUtils.waitForTaskOnDisplay;
@@ -27,7 +28,6 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -148,7 +148,6 @@ public class SimulatedDisplaySmokeTest {
 
     @Test
     @LargeTest
-    @DisabledTest(message = "https://crbug.com/598032617")
     public void testDisplayRemovedUnderWindow() {
         Activity source = startChromeOnDefaultDisplay();
         SimulatedDisplay display = mDisplays.addDisplay(DisplaySpec.FHD_LANDSCAPE_160);
@@ -157,6 +156,9 @@ public class SimulatedDisplaySmokeTest {
         assertEquals(display.getDisplayId(), displayIdOf(window));
         assertNotEquals(Display.DEFAULT_DISPLAY, displayIdOf(window));
 
+        // WM Shell brings the window to the front of the default display only if it knows that the
+        // window has the focus, which some images don't tell it when a window is launched.
+        focusWindow(window);
         mDisplays.remove(display);
 
         // Wait on the task, so that the source window, which was on the default display all
