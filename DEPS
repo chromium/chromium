@@ -1817,7 +1817,7 @@ deps = {
     'packages': [
       {
         'package': 'chromium/chrome/test/data/variations/cipd',
-        'version': 'QGxUyZ6nr4jA6ahBtcnwI5nBk_HIy_VIYsUA3UwKX0wC',
+        'version': 'eU1fd-8IB3quumidGGMO5UkA9xaRX0_vWCctlPMpbl4C',
       },
     ],
     'condition': 'non_git_source',
