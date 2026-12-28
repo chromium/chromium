@@ -17,10 +17,16 @@ NSString* const kCRUTicketTagKey = @"KSChannelID";
 
 @interface KSLaunchServicesExistenceChecker : NSObject <NSSecureCoding>
 @property(nonnull, readonly) NSString* bundle_id;
+- (nullable instancetype)initWithCoder:(nonnull NSCoder*)coder
+    NS_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init NS_UNAVAILABLE;
 @end
 
 @interface KSSpotlightExistenceChecker : NSObject <NSSecureCoding>
 @property(nonnull, readonly) NSString* query;
+- (nullable instancetype)initWithCoder:(nonnull NSCoder*)coder
+    NS_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation KSTicketStore

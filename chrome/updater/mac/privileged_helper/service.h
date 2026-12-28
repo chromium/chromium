@@ -53,7 +53,9 @@ bool VerifyUpdaterSignature(const base::FilePath& updater_app_bundle);
 @interface PrivilegedHelperServiceXPCDelegate : NSObject <NSXPCListenerDelegate>
 - (instancetype)
     initWithService:(scoped_refptr<updater::PrivilegedHelperService>)service
-             server:(scoped_refptr<updater::PrivilegedHelperServer>)server;
+             server:(scoped_refptr<updater::PrivilegedHelperServer>)server
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 #endif  // CHROME_UPDATER_MAC_PRIVILEGED_HELPER_SERVICE_H_

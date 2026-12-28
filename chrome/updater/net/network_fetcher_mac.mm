@@ -76,7 +76,9 @@ using DownloadCompleteCallback =
 - (instancetype)initWithResponseStartedCallback:
                     (ResponseStartedCallback)responseStartedCallback
                                progressCallback:
-                                   (ProgressCallback)progressCallback;
+                                   (ProgressCallback)progressCallback
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation CRUUpdaterNetworkController {
@@ -113,12 +115,18 @@ using DownloadCompleteCallback =
 
 @interface CRUUpdaterNetworkDataDelegate
     : CRUUpdaterNetworkController <NSURLSessionDataDelegate>
-- (instancetype)
-    initWithResponseStartedCallback:
-        (ResponseStartedCallback)responseStartedCallback
-                   progressCallback:(ProgressCallback)progressCallback
-        postRequestCompleteCallback:
-            (PostRequestCompleteCallback)postRequestCompleteCallback;
+- (instancetype)initWithResponseStartedCallback:
+                    (ResponseStartedCallback)responseStartedCallback
+                               progressCallback:
+                                   (ProgressCallback)progressCallback
+                    postRequestCompleteCallback:
+                        (PostRequestCompleteCallback)postRequestCompleteCallback
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithResponseStartedCallback:
+                    (ResponseStartedCallback)responseStartedCallback
+                               progressCallback:
+                                   (ProgressCallback)progressCallback
+    NS_UNAVAILABLE;
 @end
 
 @implementation CRUUpdaterNetworkDataDelegate {
@@ -228,7 +236,13 @@ using DownloadCompleteCallback =
                                    (ProgressCallback)progressCallback
                                        filePath:(const base::FilePath&)filePath
                        downloadCompleteCallback:
-                           (DownloadCompleteCallback)downloadCompleteCallback;
+                           (DownloadCompleteCallback)downloadCompleteCallback
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithResponseStartedCallback:
+                    (ResponseStartedCallback)responseStartedCallback
+                               progressCallback:
+                                   (ProgressCallback)progressCallback
+    NS_UNAVAILABLE;
 @end
 
 @implementation CRUUpdaterNetworkDownloadDelegate {
@@ -321,7 +335,13 @@ using DownloadCompleteCallback =
                                         (mojo::ScopedDataPipeProducerHandle)
                                             destination
                        downloadCompleteCallback:
-                           (DownloadCompleteCallback)downloadCompleteCallback;
+                           (DownloadCompleteCallback)downloadCompleteCallback
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithResponseStartedCallback:
+                    (ResponseStartedCallback)responseStartedCallback
+                               progressCallback:
+                                   (ProgressCallback)progressCallback
+    NS_UNAVAILABLE;
 @end
 
 @implementation CRUUpdaterNetworkStreamDelegate {

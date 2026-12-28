@@ -31,21 +31,22 @@
                    cohortHint:(NSString*)cohortHint
                    cohortName:(NSString*)cohortName
                  creationDate:(NSDate*)creationData {
-  if ((self = [super init])) {
-    productID_ = appId;
-    version_ = version;
+  if ((self = [self initWithAppId:appId
+                          version:version
+                              ecp:base::FilePath()
+                              tag:tag
+                        brandCode:brandCode
+                        brandPath:base::FilePath()])) {
     if (ecp.length) {
       existenceChecker_ = [[KSPathExistenceChecker alloc]
           initWithFilePath:base::apple::NSStringToFilePath(ecp)];
     }
-    tag_ = tag;
     if (tagPath.length) {
       tagPath_ = tagPath;
     }
     if (tagKey.length) {
       tagKey_ = tagKey;
     }
-    brandCode_ = brandCode;
     if (brandPath.length) {
       brandPath_ = brandPath;
     }
@@ -54,14 +55,12 @@
     }
     serverURL_ =
         [NSURL URLWithString:@"https://tools.google.com/service/update"];
-    serverType_ = @"Omaha";
     versionPath_ = versionPath;
     versionKey_ = versionKey;
     cohort_ = cohort;
     cohortHint_ = cohortHint;
     cohortName_ = cohortName;
     creationDate_ = creationData;
-    ticketVersion_ = 1;
   }
   return self;
 }

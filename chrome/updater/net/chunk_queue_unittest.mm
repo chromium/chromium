@@ -29,7 +29,9 @@
   std::vector<std::string> _ranges;
 }
 
-- (instancetype)initWithRanges:(std::vector<std::string>)ranges;
+- (instancetype)initWithRanges:(std::vector<std::string>)ranges
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation MultiRangeData

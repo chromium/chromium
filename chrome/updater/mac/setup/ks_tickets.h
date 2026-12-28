@@ -18,7 +18,11 @@ class FilePath;
 @interface KSPathExistenceChecker : NSObject <NSSecureCoding>
 @property(nonnull, readonly) NSString* path;
 
-- (nullable instancetype)initWithFilePath:(const base::FilePath&)filePath;
+- (nullable instancetype)initWithFilePath:(const base::FilePath&)filePath
+    NS_DESIGNATED_INITIALIZER;
+- (nullable instancetype)initWithCoder:(nonnull NSCoder*)coder
+    NS_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init NS_UNAVAILABLE;
 @end
 
 @interface KSTicket : NSObject <NSSecureCoding> {
@@ -71,7 +75,11 @@ class FilePath;
                                   ecp:(const base::FilePath&)ecp
                                   tag:(nullable NSString*)tag
                             brandCode:(nullable NSString*)brandCode
-                            brandPath:(const base::FilePath&)brandPath;
+                            brandPath:(const base::FilePath&)brandPath
+    NS_DESIGNATED_INITIALIZER;
+- (nullable instancetype)initWithCoder:(nonnull NSCoder*)coder
+    NS_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init NS_UNAVAILABLE;
 
 @end
 

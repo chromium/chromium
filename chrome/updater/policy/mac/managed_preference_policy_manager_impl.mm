@@ -98,6 +98,10 @@ int TranslateUpdatePolicyValue(int update_policy_from_managed_preferences) {
 @property(nonatomic, readonly)
     updater::UpdatesSuppressedTimes updatesSuppressed;
 
+- (nullable instancetype)initWithDictionary:
+    (nullable CRUAppPolicyDictionary*)policyDict NS_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init NS_UNAVAILABLE;
+
 @end
 
 @implementation CRUManagedPreferenceGlobalPolicySettings
@@ -106,7 +110,7 @@ int TranslateUpdatePolicyValue(int update_policy_from_managed_preferences) {
 @synthesize updatesSuppressed = _updatesSuppressed;
 
 - (instancetype)initWithDictionary:(CRUAppPolicyDictionary*)policyDict {
-  if (([super init])) {
+  if ((self = [super init])) {
     _downloadPreference =
         base::apple::ObjCCast<NSString>(policyDict[kDownloadPreferenceKey]);
     _defaultUpdatePolicy = updater::TranslateUpdatePolicyValue(
@@ -163,6 +167,10 @@ int TranslateUpdatePolicyValue(int update_policy_from_managed_preferences) {
 @property(nonatomic, readonly) int majorVersionRolloutPolicy;
 @property(nonatomic, readonly) int minorVersionRolloutPolicy;
 
+- (nullable instancetype)initWithDictionary:
+    (nullable CRUAppPolicyDictionary*)policyDict NS_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init NS_UNAVAILABLE;
+
 @end
 
 @implementation CRUManagedPreferenceAppPolicySettings
@@ -173,7 +181,7 @@ int TranslateUpdatePolicyValue(int update_policy_from_managed_preferences) {
 @synthesize minorVersionRolloutPolicy = _minorVersionRolloutPolicy;
 
 - (instancetype)initWithDictionary:(CRUAppPolicyDictionary*)policyDict {
-  if (([super init])) {
+  if ((self = [super init])) {
     _updatePolicy = updater::TranslateUpdatePolicyValue(
         updater::ReadPolicyInteger(policyDict[kUpdateDefaultKey]));
     _targetChannel =
@@ -218,7 +226,7 @@ int TranslateUpdatePolicyValue(int update_policy_from_managed_preferences) {
 @synthesize hasActivePolicy = _hasActivePolicy;
 
 - (instancetype)initWithDictionary:(CRUUpdatePolicyDictionary*)policies {
-  if (([super init])) {
+  if ((self = [super init])) {
     _hasActivePolicy = policies.count > 0;
 
     // Always create a global policy instance for default values.

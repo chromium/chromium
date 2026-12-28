@@ -51,6 +51,12 @@
   scoped_refptr<updater::PrivilegedHelperServer> _server;
   scoped_refptr<base::SequencedTaskRunner> _callbackRunner;
 }
+- (instancetype)
+    initWithService:(updater::PrivilegedHelperService*)service
+             server:(scoped_refptr<updater::PrivilegedHelperServer>)server
+     callbackRunner:(scoped_refptr<base::SequencedTaskRunner>)callbackRunner
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation PrivilegedHelperServiceImpl

@@ -69,7 +69,8 @@ using CRUUpdatePolicyDictionary =
 // |policies| should be the dictionary value read from managed preferences
 // under the key "updatePolicies".
 - (nullable instancetype)initWithDictionary:
-    (nullable CRUUpdatePolicyDictionary*)policies;
+    (nullable CRUUpdatePolicyDictionary*)policies NS_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init NS_UNAVAILABLE;
 
 @end
 

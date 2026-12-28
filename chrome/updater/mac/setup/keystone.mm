@@ -41,6 +41,9 @@
 
 + (instancetype)storeAtPath:(const base::FilePath&)path;
 
+- (instancetype)initWithURL:(NSURL*)url NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
 - (std::optional<int>)dateLastActiveForApp:(NSString*)appid;
 - (std::optional<int>)dateLastRollcallForApp:(NSString*)appid;
 
