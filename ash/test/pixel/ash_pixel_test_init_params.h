@@ -94,24 +94,20 @@ class CombinedParamNameGenerator {
   explicit CombinedParamNameGenerator(ExtraNamer extra_namer)
       : extra_namer_(std::move(extra_namer)) {}
 
-  template <typename... ExtraArgs>
+  template <typename ExtraParam>
   std::string operator()(
-      const testing::TestParamInfo<std::tuple<InitParams, ExtraArgs...>>& info)
+      const testing::TestParamInfo<std::tuple<InitParams, ExtraParam>>& info)
       const {
-    return std::apply(
-        [this](const InitParams& init_params,
-               const ExtraArgs&... extras) -> std::string {
-          const std::string base = ToParamName(init_params);
-          const std::string suffix(extra_namer_(extras...));
-          if (suffix.empty()) {
-            return base;
-          }
-          if (suffix.front() == '_') {
-            return base::StrCat({base, suffix});
-          }
-          return base::StrCat({base, "_", suffix});
-        },
-        info.param);
+    const auto& [init_params, extra] = info.param;
+    const std::string base = ToParamName(init_params);
+    const std::string suffix(extra_namer_(extra));
+    if (suffix.empty()) {
+      return base;
+    }
+    if (suffix.front() == '_') {
+      return base::StrCat({base, suffix});
+    }
+    return base::StrCat({base, "_", suffix});
   }
 
  private:
@@ -127,9 +123,9 @@ inline internal::InitParamsNameGenerator ParamNameGenerator() {
 }
 
 // Returns a GTest parameter name generator for `INSTANTIATE_TEST_SUITE_P`
-// suites parameterized by `std::tuple<pixel_test::InitParams, ExtraArgs...>`.
+// suites parameterized by `std::tuple<pixel_test::InitParams, ExtraParam>`.
 // Prepends `ToParamName(init_params)` to the string returned by
-// `extra_namer(extra_args...)`, joined by "_" (or without a separator if
+// `extra_namer(extra_param)`, joined by "_" (or without a separator if
 // `extra_namer` returns an empty string).
 template <typename ExtraNamer>
 internal::CombinedParamNameGenerator<std::decay_t<ExtraNamer>>

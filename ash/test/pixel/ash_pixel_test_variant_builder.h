@@ -7,11 +7,14 @@
 
 #include <initializer_list>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "ash/public/cpp/shelf_types.h"
 #include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "base/check.h"
+#include "base/containers/span.h"
 #include "base/location.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -84,13 +87,69 @@ class VariantBuilder {
 // {Dark, Light} x {Blur, NoBlur}.
 std::vector<InitParams> DefaultUiVariants();
 
-// Combines `variants` with one or more GTest parameter generators for suites
-// parameterized by `std::tuple<InitParams, ExtraArgs...>`.
-template <typename... Generators>
+// Builds Cartesian combinations of a typed parameter struct for parameterized
+// Ash pixel tests without positional tuple coupling.
+//
+// Example:
+//   struct MyParams {
+//     bool has_icon = false;
+//     bool has_button = false;
+//   };
+//
+//   pixel_test::ParamBuilder<MyParams>()
+//       .WithBool(&MyParams::has_icon)
+//       .WithBool(&MyParams::has_button)
+//       .Build();
+template <typename T>
+class ParamBuilder {
+ public:
+  // Expands every accumulated `T` across `values` for member `field` (seeding
+  // with `T{}` if empty). Accepts braced lists, C-arrays, `std::vector`,
+  // `std::array`, or `base::span`.
+  template <typename FieldT>
+  ParamBuilder& With(FieldT T::* field,
+                     base::span<const std::type_identity_t<FieldT>> values) {
+    CHECK(!values.empty());
+    if (params_.empty()) {
+      params_.push_back(T{});
+    }
+    std::vector<T> expanded;
+    expanded.reserve(params_.size() * values.size());
+    for (const T& base : params_) {
+      for (const auto& value : values) {
+        T copy = base;
+        copy.*field = value;
+        expanded.push_back(std::move(copy));
+      }
+    }
+    params_ = std::move(expanded);
+    return *this;
+  }
+
+  // Shorthand for `With(field, {false, true})`, matching `testing::Bool()`.
+  ParamBuilder& WithBool(bool T::* field) { return With(field, {false, true}); }
+
+  std::vector<T> Build() const { return params_; }
+
+ private:
+  std::vector<T> params_;
+};
+
+// Combines `variants` with a GTest parameter generator or a
+// `std::vector<ExtraParam>` (e.g., from `ParamBuilder<T>::Build()`) for suites
+// parameterized by `std::tuple<InitParams, ExtraParam>`.
+template <typename ExtraGenerator>
 auto CombineVariants(std::vector<InitParams> variants,
-                     Generators&&... extra_generators) {
+                     const ExtraGenerator& extra_generator) {
   return ::testing::Combine(::testing::ValuesIn(std::move(variants)),
-                            std::forward<Generators>(extra_generators)...);
+                            extra_generator);
+}
+
+template <typename T>
+auto CombineVariants(std::vector<InitParams> variants,
+                     const std::vector<T>& extra_params) {
+  return ::testing::Combine(::testing::ValuesIn(std::move(variants)),
+                            ::testing::ValuesIn(extra_params));
 }
 
 }  // namespace ash::pixel_test
@@ -108,9 +167,9 @@ auto CombineVariants(std::vector<InitParams> variants,
                            ::ash::pixel_test::ParamNameGenerator())
 
 // Instantiates a parameterized Ash pixel test suite whose param type is
-// `std::tuple<ash::pixel_test::InitParams, ExtraArgs...>`, using `All` as the
+// `std::tuple<ash::pixel_test::InitParams, ExtraParam>`, using `All` as the
 // instantiation prefix and `ash::pixel_test::ParamNameGenerator(...)` to
-// prepend `ToParamName(init_params)` to the name returned for the extra args.
+// prepend `ToParamName(init_params)` to the name returned for the extra param.
 //
 // Example:
 //   INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(

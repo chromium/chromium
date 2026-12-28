@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -27,6 +28,7 @@ namespace {
 
 using pixel_test::ColorMode;
 using pixel_test::InitParams;
+using pixel_test::ParamBuilder;
 using pixel_test::ParamNameGenerator;
 using pixel_test::ToParamName;
 using pixel_test::VariantBuilder;
@@ -123,14 +125,20 @@ TEST(AshPixelTestParamNameTest, CombinedParamNameGenerator) {
                            true},
                 0)));
 
-  const auto multi_gen = ParamNameGenerator([](int size, bool active) {
-    return base::StrCat(
-        {"Size", base::NumberToString(size), active ? "_Active" : "_Inactive"});
+  struct SampleParams {
+    int size = 0;
+    bool active = false;
+  };
+  const auto struct_gen = ParamNameGenerator([](const SampleParams& params) {
+    return base::StrCat({"Size", base::NumberToString(params.size),
+                         params.active ? "_Active" : "_Inactive"});
   });
   EXPECT_EQ(
       "NoBlur_Size32_Active",
-      multi_gen(testing::TestParamInfo<std::tuple<InitParams, int, bool>>(
-          std::tuple{InitParams{.system_blur_enabled = false}, 32, true}, 0)));
+      struct_gen(testing::TestParamInfo<std::tuple<InitParams, SampleParams>>(
+          std::tuple{InitParams{.system_blur_enabled = false},
+                     SampleParams{.size = 32, .active = true}},
+          0)));
 
   const auto empty_gen = ParamNameGenerator([](bool) { return ""; });
   EXPECT_EQ(
@@ -277,6 +285,68 @@ TEST(AshPixelTestVariantBuilderDeathTest,
       "Empty display_spec");
 }
 
+struct SampleFeatureParams {
+  int size = 0;
+  bool active = false;
+  std::string_view label;
+
+  friend bool operator==(const SampleFeatureParams&,
+                         const SampleFeatureParams&) = default;
+};
+
+TEST(AshPixelTestParamBuilderTest, EmptyBuilderReturnsEmpty) {
+  EXPECT_TRUE(ParamBuilder<SampleFeatureParams>().Build().empty());
+}
+
+TEST(AshPixelTestParamBuilderTest, CartesianExpansionAndBool) {
+  const std::vector<SampleFeatureParams> params =
+      ParamBuilder<SampleFeatureParams>()
+          .With(&SampleFeatureParams::size, {16, 32})
+          .WithBool(&SampleFeatureParams::active)
+          .With(&SampleFeatureParams::label, {"Short", "Long"})
+          .Build();
+  EXPECT_THAT(
+      params,
+      ElementsAre(
+          SampleFeatureParams{.size = 16, .active = false, .label = "Short"},
+          SampleFeatureParams{.size = 16, .active = false, .label = "Long"},
+          SampleFeatureParams{.size = 16, .active = true, .label = "Short"},
+          SampleFeatureParams{.size = 16, .active = true, .label = "Long"},
+          SampleFeatureParams{.size = 32, .active = false, .label = "Short"},
+          SampleFeatureParams{.size = 32, .active = false, .label = "Long"},
+          SampleFeatureParams{.size = 32, .active = true, .label = "Short"},
+          SampleFeatureParams{.size = 32, .active = true, .label = "Long"}));
+}
+
+TEST(AshPixelTestParamBuilderTest, WithRangeAcceptsArraysAndContainers) {
+  constexpr int kSizes[] = {16, 32};
+  const std::vector<std::string_view> labels = {"A", "B"};
+  const std::vector<SampleFeatureParams> params =
+      ParamBuilder<SampleFeatureParams>()
+          .With(&SampleFeatureParams::size, kSizes)
+          .With(&SampleFeatureParams::label, labels)
+          .Build();
+  EXPECT_THAT(
+      params,
+      ElementsAre(
+          SampleFeatureParams{.size = 16, .active = false, .label = "A"},
+          SampleFeatureParams{.size = 16, .active = false, .label = "B"},
+          SampleFeatureParams{.size = 32, .active = false, .label = "A"},
+          SampleFeatureParams{.size = 32, .active = false, .label = "B"}));
+}
+
+TEST(AshPixelTestParamBuilderDeathTest, EmptyValuesCheckFails) {
+  EXPECT_CHECK_DEATH({
+    std::ignore = ParamBuilder<SampleFeatureParams>().With(
+        &SampleFeatureParams::size, {});
+  });
+  const std::vector<int> empty_sizes;
+  EXPECT_CHECK_DEATH({
+    std::ignore = ParamBuilder<SampleFeatureParams>().With(
+        &SampleFeatureParams::size, empty_sizes);
+  });
+}
+
 using AshPixelTestBaseSmokeTest = AshPixelTestBase;
 
 INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
@@ -320,8 +390,6 @@ TEST_P(AshPixelTestWithParamsSmokeTest,
        AppliesVariantAndGeneratesCombinedName) {
   const InitParams& params = GetPixelTestInitParams();
   const bool enabled = GetExtraParam();
-  EXPECT_EQ(enabled, GetExtraParam<0>());
-  EXPECT_EQ(enabled, GetExtraParam<bool>());
   const testing::TestInfo* info =
       testing::UnitTest::GetInstance()->current_test_info();
   ASSERT_TRUE(info);
@@ -332,26 +400,34 @@ TEST_P(AshPixelTestWithParamsSmokeTest,
             chromeos::features::IsSystemBlurEnabled());
 }
 
-using AshPixelTestWithMultiParamsSmokeTest =
-    AshPixelTestWithParamsBase<int, bool>;
+using AshPixelTestWithStructParamSmokeTest =
+    AshPixelTestWithParamsBase<SampleFeatureParams>;
 
 INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
-    AshPixelTestWithMultiParamsSmokeTest,
+    AshPixelTestWithStructParamSmokeTest,
     pixel_test::CombineVariants(VariantBuilder().WithSystemBlur({true}).Build(),
-                                testing::Values(16, 32),
-                                testing::Bool()),
-    [](int size, bool active) {
-      return base::StrCat({"Size", base::NumberToString(size),
-                           active ? "_Active" : "_Inactive"});
+                                ParamBuilder<SampleFeatureParams>()
+                                    .With(&SampleFeatureParams::size, {16, 32})
+                                    .WithBool(&SampleFeatureParams::active)
+                                    .Build()),
+    [](const SampleFeatureParams& params) {
+      return base::StrCat({"Size", base::NumberToString(params.size),
+                           params.active ? "_Active" : "_Inactive"});
     });
 
-TEST_P(AshPixelTestWithMultiParamsSmokeTest, UnpacksMultipleExtraParams) {
-  const auto [size, active] = GetExtraParams();
-  EXPECT_EQ(size, GetExtraParam<0>());
-  EXPECT_EQ(active, GetExtraParam<1>());
-  EXPECT_EQ(size, GetExtraParam<int>());
-  EXPECT_EQ(active, GetExtraParam<bool>());
+TEST_P(AshPixelTestWithStructParamSmokeTest,
+       AppliesStructParamAndGeneratesName) {
+  const SampleFeatureParams& extra = GetExtraParam();
+  EXPECT_TRUE(extra.size == 16 || extra.size == 32);
   EXPECT_EQ(std::get<0>(GetParam()), GetPixelTestInitParams());
+  EXPECT_EQ(std::get<1>(GetParam()), extra);
+  const testing::TestInfo* info =
+      testing::UnitTest::GetInstance()->current_test_info();
+  ASSERT_TRUE(info);
+  EXPECT_THAT(
+      info->name(),
+      EndsWith(base::StrCat({"/Blur_Size", base::NumberToString(extra.size),
+                             extra.active ? "_Active" : "_Inactive"})));
   EXPECT_TRUE(chromeos::features::IsSystemBlurEnabled());
 }
 
