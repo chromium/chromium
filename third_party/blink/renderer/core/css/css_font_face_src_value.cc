@@ -185,7 +185,8 @@ FontResource& CSSFontFaceSrcValue::Fetch(ExecutionContext* context,
     }
     ResourceLoaderOptions options(world_);
     options.initiator_info.name = fetch_initiator_type_names::kCSS;
-    if (referrer.referrer != Referrer::ClientReferrerString()) {
+    if (referrer.referrer != Referrer::ClientReferrerString() &&
+        referrer.referrer != context->OutgoingReferrer()) {
       options.initiator_info.referrer = referrer.referrer;
     }
     FetchParameters params(std::move(resource_request), options);

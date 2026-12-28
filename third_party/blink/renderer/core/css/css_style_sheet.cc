@@ -154,13 +154,14 @@ CSSParserContext* CreateInlineParserContext(Document& owner_node_document,
       base_url.IsNull() ? owner_node_document.BaseURL() : base_url,
       true /* origin_clean */,
       Referrer(
-          // Fetch requests from an inline CSS use the referrer of the owner
-          // document. `Referrer::ClientReferrerString()` for a fetch request
-          // just means "use the default referrer", which will be computed from
-          // the client (in this case, the owner document's ExecutionContext)
-          // when fetching. The referrer policy is the owner document's policy
-          // at the time the inline CSS is parsed.
-          Referrer::ClientReferrerString(),
+          // Fetch requests from an inline CSS use the referrer and referrer
+          // policy of the owner document at the time the inline CSS is parsed,
+          // matching CSSParserContext(const Document&). Snapshotting both
+          // together ensures a later URL change after tightening the referrer
+          // policy cannot send the new URL under the old policy.
+          owner_node_document.GetExecutionContext()
+              ? owner_node_document.GetExecutionContext()->OutgoingReferrer()
+              : String(),
           owner_node_document.GetReferrerPolicy()),
       encoding);
   if (is_element_sheet) {

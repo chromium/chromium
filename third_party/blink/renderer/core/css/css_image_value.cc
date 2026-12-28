@@ -92,7 +92,8 @@ FetchParameters CSSImageValue::PrepareFetch(
   options.initiator_info.name = initiator_name_.empty()
                                     ? fetch_initiator_type_names::kCSS
                                     : initiator_name_;
-  if (referrer.referrer != Referrer::ClientReferrerString()) {
+  if (referrer.referrer != Referrer::ClientReferrerString() &&
+      referrer.referrer != execution_context->OutgoingReferrer()) {
     options.initiator_info.referrer = referrer.referrer;
   }
   FetchParameters params(std::move(resource_request), options);

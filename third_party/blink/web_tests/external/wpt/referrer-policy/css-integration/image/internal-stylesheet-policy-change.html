@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>CSS integration - Image from internal stylesheet after referrer policy and URL change</title>
+    <script src="/resources/testharness.js"></script>
+    <script src="/resources/testharnessreport.js"></script>
+    <script src="/common/utils.js"></script>
+    <!-- Common global functions for referrer-policy tests. -->
+    <script src="/common/security-features/resources/common.sub.js"></script>
+    <meta name="referrer" content="unsafe-url">
+    <style id="sheet"></style>
+  </head>
+  <body>
+    <p>Check that a URL token added via history.replaceState() after switching
+    the document's referrer policy to no-referrer is not leaked by rules
+    inserted into an existing internal stylesheet.</p>
+
+    <div class="styled"></div>
+
+    <script>
+      function makeImageUrl(id) {
+        return location.protocol + "//www1." + location.hostname + ":" +
+               location.port +
+               "/common/security-features/subresource/image.py?id=" + id;
+      }
+
+      promise_test(function(t) {
+        const original_url = location.href;
+        t.add_cleanup(() => {
+          history.replaceState(null, "", original_url);
+        });
+
+        const secret_token = "cap-" + token();
+        const css_url = makeImageUrl(token());
+        const image_url = css_url + "&report-headers";
+
+        const meta = document.createElement("meta");
+        meta.name = "referrer";
+        meta.content = "no-referrer";
+        document.head.appendChild(meta);
+
+        history.replaceState(
+            null, "", location.pathname + "?secret=" + secret_token);
+
+        document.getElementById("sheet").sheet.insertRule(
+            ".styled { background-image: url(" + css_url + "); }");
+        return timeoutPromise(t, 1000)
+          .then(() => requestViaXhr(image_url))
+          .then(function(message) {
+              assert_own_property(message, "headers");
+              assert_own_property(message, "referrer");
+              if (message.referrer !== undefined) {
+                assert_false(
+                    message.referrer.includes(secret_token),
+                    "Referer must not leak URL token added after no-referrer");
+              }
+            });
+      }, "Image from internal stylesheet does not leak URL token added after switching to no-referrer.");
+    </script>
+
+    <div id="log"></div>
+  </body>
+</html>
