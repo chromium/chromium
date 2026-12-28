@@ -2905,10 +2905,10 @@ error::Error GLES2DecoderPassthroughImpl::ProcessReadPixels(bool did_finish) {
         }
       }
 
-      void* pixels =
-          GetSharedMemoryAs<void*>(pending_read_pixels.pixels_shm_id,
-                                   pending_read_pixels.pixels_shm_offset,
-                                   pending_read_pixels.pixels_size);
+      auto pixels =
+          GetSharedMemoryAsSpan<uint8_t>(pending_read_pixels.pixels_shm_id,
+                                         pending_read_pixels.pixels_shm_offset,
+                                         pending_read_pixels.pixels_size);
       if (!pixels) {
         api()->glDeleteBuffersARBFn(1, &pending_read_pixels.buffer_service_id);
         pending_read_pixels_.pop_front();
@@ -2943,7 +2943,11 @@ error::Error GLES2DecoderPassthroughImpl::ProcessReadPixels(bool did_finish) {
         break;
       }
 
-      UNSAFE_TODO(memcpy(pixels, data, pending_read_pixels.pixels_size));
+      // SAFETY: The pack buffer was allocated with `pixels_size` bytes. The
+      // successful map covers that size, whether it maps a range or the buffer.
+      auto source = UNSAFE_BUFFERS(base::span(static_cast<const uint8_t*>(data),
+                                              pending_read_pixels.pixels_size));
+      pixels->copy_from_nonoverlapping(source);
       api()->glUnmapBufferFn(GL_PIXEL_PACK_BUFFER);
       api()->glBindBufferFn(GL_PIXEL_PACK_BUFFER,
                             resources_->buffer_id_map.GetServiceIDOrInvalid(
