@@ -25,6 +25,9 @@ message ClientToSearchMessage {
       LENS = 2;
       // The client supports the corner close button variant on lens_chip.html.
       LENS_CHIP_CORNER_CLOSE = 3;
+      // The client supports bucketed aspect ratios on lens_chip.html via
+      // responsive iframe sizing.
+      LENS_CHIP_ASPECT_RATIOS = 4;
     }
 
     // List of capabilities supported by the client.
