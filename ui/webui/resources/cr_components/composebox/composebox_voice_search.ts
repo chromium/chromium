@@ -598,9 +598,9 @@ export class ComposeboxVoiceSearchElement extends
           cancelable: true,
           composed: true,
           detail: {
-            'isOpened': isOpened,
-            'height': promptSize.height,
-            'width': promptSize.width,
+            isOpened,
+            height: promptSize.height,
+            width: promptSize.width,
           },
         });
     this.dispatchEvent(event);
