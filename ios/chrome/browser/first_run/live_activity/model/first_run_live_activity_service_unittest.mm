@@ -8,6 +8,7 @@
 #import <optional>
 #import <utility>
 
+#import "base/metrics/field_trial_params.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
 #import "ios/chrome/browser/first_run/live_activity/model/fake_first_run_live_activity_controller.h"
@@ -30,6 +31,16 @@ void ExpectDismissingConfig(FirstRunLiveActivityConfig* config,
                    dynamic_island_duration.InSecondsF());
   EXPECT_DOUBLE_EQ(config.lockScreenDuration,
                    lock_screen_duration.InSecondsF());
+}
+
+// Asserts that `config` is a non-nil dimming configuration with the expected
+// duration.
+void ExpectDimmingConfig(FirstRunLiveActivityConfig* config,
+                         base::TimeDelta dimming_duration) {
+  ASSERT_NE(config, nil);
+  EXPECT_EQ(config.timeoutBehavior, FirstRunLiveActivityTimeoutBehaviorDim);
+  EXPECT_DOUBLE_EQ(config.dynamicIslandDuration, dimming_duration.InSecondsF());
+  EXPECT_DOUBLE_EQ(config.lockScreenDuration, dimming_duration.InSecondsF());
 }
 
 // Unit tests for `FirstRunLiveActivityService`.
@@ -172,6 +183,71 @@ TEST_F(FirstRunLiveActivityServiceTest,
   EXPECT_EQ(controller_.startCount, 1);
   EXPECT_EQ(controller_.startedStep,
             std::to_underlying(FirstRunLiveActivityStep::kSignIn));
+}
+
+// Initializes `scoped_feature_list` with `kIOSLiveActivityManager` and
+// `kFreLiveActivity` enabled with `params`.
+void EnableFreLiveActivityWithParams(
+    base::test::ScopedFeatureList& scoped_feature_list,
+    const base::FieldTrialParams& params) {
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{kIOSLiveActivityManager, {}}, {kFreLiveActivity, params}}, {});
+}
+
+using FirstRunLiveActivityServiceCustomParamsTest = PlatformTest;
+
+// Runs a single stage-and-start cycle with `params` and returns the resulting
+// `FirstRunLiveActivityConfig` passed to the controller.
+FirstRunLiveActivityConfig* StartActivityWithParams(
+    const base::FieldTrialParams& params) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  EnableFreLiveActivityWithParams(scoped_feature_list, params);
+  FakeFirstRunLiveActivityController* controller =
+      [[FakeFirstRunLiveActivityController alloc] init];
+  FirstRunLiveActivityService service(controller);
+  service.StageActivity(FirstRunLiveActivityStep::kSignIn);
+  service.StartActivity();
+  FirstRunLiveActivityConfig* config = controller.lastConfig;
+  service.Shutdown();
+  return config;
+}
+
+// Tests that `FirstRunLiveActivityService::StartActivity()` builds a dismissing
+// config with clamped Finch params for negative, zero, and upper-bound
+// durations.
+TEST_F(FirstRunLiveActivityServiceCustomParamsTest,
+       ForwardsDismissingConfigFromFinchParams) {
+  ExpectDismissingConfig(
+      StartActivityWithParams(
+          {{kFreLiveActivityDynamicIslandDurationSecondsParam, "-5"},
+           {kFreLiveActivityLockScreenDurationSecondsParam, "1"}}),
+      base::Seconds(0), base::Seconds(10));
+
+  ExpectDismissingConfig(
+      StartActivityWithParams(
+          {{kFreLiveActivityDynamicIslandDurationSecondsParam, "0"},
+           {kFreLiveActivityLockScreenDurationSecondsParam, "10"}}),
+      base::Seconds(0), base::Seconds(10));
+
+  ExpectDismissingConfig(
+      StartActivityWithParams(
+          {{kFreLiveActivityDynamicIslandDurationSecondsParam, "60"},
+           {kFreLiveActivityLockScreenDurationSecondsParam, "32400"}}),
+      base::Seconds(25), base::Hours(4));
+}
+
+// Tests that `FirstRunLiveActivityService::StartActivity()` builds a dimming
+// config capped at 8 hours when `timeout_behavior` is `"dim"`, ignoring
+// `dynamic_island_duration_seconds`.
+TEST_F(FirstRunLiveActivityServiceCustomParamsTest,
+       ForwardsDimmingConfigWhenTimeoutBehaviorIsDim) {
+  ExpectDimmingConfig(
+      StartActivityWithParams(
+          {{kFreLiveActivityTimeoutBehaviorParam,
+            kFreLiveActivityTimeoutBehaviorDim},
+           {kFreLiveActivityDynamicIslandDurationSecondsParam, "10"},
+           {kFreLiveActivityLockScreenDurationSecondsParam, "32400"}}),
+      base::Hours(8));
 }
 
 }  // namespace

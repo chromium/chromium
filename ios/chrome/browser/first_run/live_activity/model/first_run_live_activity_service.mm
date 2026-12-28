@@ -13,13 +13,6 @@
 
 namespace {
 
-// Default duration the activity stays on the Dynamic Island after background
-// entry.
-constexpr base::TimeDelta kDefaultDynamicIslandDuration = base::Seconds(20);
-
-// Default duration the activity stays on the Lock Screen before dismissing.
-constexpr base::TimeDelta kDefaultLockScreenDuration = base::Hours(1);
-
 // Converts a raw integer step from Swift into a valid
 // `FirstRunLiveActivityStep`, falling back to `kNone` when out of enum range.
 FirstRunLiveActivityStep SanitizeStep(NSInteger raw_step) {
@@ -84,11 +77,21 @@ void FirstRunLiveActivityService::StartActivity() {
       activity_state_ = ActivityState::kNone;
       break;
   }
-  FirstRunLiveActivityConfig* config = [FirstRunLiveActivityConfig
-      configDismissingDynamicIslandAfter:kDefaultDynamicIslandDuration
-                                             .InSecondsF()
-                         lockScreenAfter:kDefaultLockScreenDuration
-                                             .InSecondsF()];
+  const base::TimeDelta lock_screen_duration =
+      GetFreLiveActivityLockScreenDuration();
+  FirstRunLiveActivityConfig* config = nil;
+  switch (GetFreLiveActivityTimeoutBehavior()) {
+    case FreLiveActivityTimeoutBehavior::kDismiss:
+      config = [FirstRunLiveActivityConfig
+          configDismissingDynamicIslandAfter:
+              GetFreLiveActivityDynamicIslandDuration().InSecondsF()
+                             lockScreenAfter:lock_screen_duration.InSecondsF()];
+      break;
+    case FreLiveActivityTimeoutBehavior::kDim:
+      config = [FirstRunLiveActivityConfig
+          configDimmingAfter:lock_screen_duration.InSecondsF()];
+      break;
+  }
   [controller_ startActivityWithConfig:config];
 }
 

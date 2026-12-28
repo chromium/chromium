@@ -182,50 +182,55 @@ constexpr FeatureEntry::FeatureVariation kActorOriginGatingVariations[] = {
      nullptr},
 };
 
-constexpr FeatureEntry::FeatureParam kFreLiveActivityNoDynamicIslandParams[] = {
-    {kFreLiveActivityDynamicIslandModeParam, kFreLiveActivityNoDynamicIsland},
-};
-constexpr FeatureEntry::FeatureParam
-    kFreLiveActivityShortDynamicIslandParams[] = {
-        {kFreLiveActivityDynamicIslandModeParam,
-         kFreLiveActivityShortDynamicIsland},
-        {kFreLiveActivityShortDynamicIslandGraceSecondsParam, "20"},
-};
-constexpr FeatureEntry::FeatureParam kFreLiveActivityLongDynamicIslandParams[] =
+constexpr FeatureEntry::FeatureParam kFreLiveActivityDynamicIslandNoneParams[] =
     {
-        {kFreLiveActivityDynamicIslandModeParam,
-         kFreLiveActivityLongDynamicIsland},
+        {kFreLiveActivityTimeoutBehaviorParam,
+         kFreLiveActivityTimeoutBehaviorDismiss},
+        {kFreLiveActivityDynamicIslandDurationSecondsParam, "0"},
+};
+constexpr FeatureEntry::FeatureParam kFreLiveActivityDynamicIsland20sParams[] =
+    {
+        {kFreLiveActivityTimeoutBehaviorParam,
+         kFreLiveActivityTimeoutBehaviorDismiss},
+        {kFreLiveActivityDynamicIslandDurationSecondsParam, "20"},
 };
 constexpr FeatureEntry::FeatureParam
-    kFreLiveActivityNoDynamicIslandShortStaleParams[] = {
-        {kFreLiveActivityDynamicIslandModeParam,
-         kFreLiveActivityNoDynamicIsland},
-        {kFreLiveActivityStaleDurationSecondsParam, "60"},
+    kFreLiveActivityDynamicIslandUntilTimeoutParams[] = {
+        {kFreLiveActivityTimeoutBehaviorParam,
+         kFreLiveActivityTimeoutBehaviorDim},
 };
 constexpr FeatureEntry::FeatureParam
-    kFreLiveActivityShortDynamicIslandShortStaleParams[] = {
-        {kFreLiveActivityDynamicIslandModeParam,
-         kFreLiveActivityShortDynamicIsland},
-        {kFreLiveActivityStaleDurationSecondsParam, "60"},
-        {kFreLiveActivityShortDynamicIslandGraceSecondsParam, "20"},
+    kFreLiveActivityDynamicIslandNone30sLockScreenParams[] = {
+        {kFreLiveActivityTimeoutBehaviorParam,
+         kFreLiveActivityTimeoutBehaviorDismiss},
+        {kFreLiveActivityDynamicIslandDurationSecondsParam, "0"},
+        {kFreLiveActivityLockScreenDurationSecondsParam, "30"},
 };
 constexpr FeatureEntry::FeatureParam
-    kFreLiveActivityLongDynamicIslandShortStaleParams[] = {
-        {kFreLiveActivityDynamicIslandModeParam,
-         kFreLiveActivityLongDynamicIsland},
-        {kFreLiveActivityStaleDurationSecondsParam, "60"},
+    kFreLiveActivityDynamicIsland20s30sLockScreenParams[] = {
+        {kFreLiveActivityTimeoutBehaviorParam,
+         kFreLiveActivityTimeoutBehaviorDismiss},
+        {kFreLiveActivityDynamicIslandDurationSecondsParam, "20"},
+        {kFreLiveActivityLockScreenDurationSecondsParam, "30"},
+};
+constexpr FeatureEntry::FeatureParam
+    kFreLiveActivityDynamicIslandUntilTimeout30sLockScreenParams[] = {
+        {kFreLiveActivityTimeoutBehaviorParam,
+         kFreLiveActivityTimeoutBehaviorDim},
+        {kFreLiveActivityLockScreenDurationSecondsParam, "30"},
 };
 
 constexpr FeatureEntry::FeatureVariation kFreLiveActivityVariations[] = {
-    {"No Dynamic Island", kFreLiveActivityNoDynamicIslandParams, nullptr},
-    {"Short Dynamic Island", kFreLiveActivityShortDynamicIslandParams, nullptr},
-    {"Long Dynamic Island", kFreLiveActivityLongDynamicIslandParams, nullptr},
-    {"No Dynamic Island - 1m Stale",
-     kFreLiveActivityNoDynamicIslandShortStaleParams, nullptr},
-    {"Short Dynamic Island - 1m Stale",
-     kFreLiveActivityShortDynamicIslandShortStaleParams, nullptr},
-    {"Long Dynamic Island - 1m Stale",
-     kFreLiveActivityLongDynamicIslandShortStaleParams, nullptr},
+    {"Dynamic Island: None", kFreLiveActivityDynamicIslandNoneParams, nullptr},
+    {"Dynamic Island: 20s", kFreLiveActivityDynamicIsland20sParams, nullptr},
+    {"Dynamic Island: Until timeout",
+     kFreLiveActivityDynamicIslandUntilTimeoutParams, nullptr},
+    {"Dynamic Island: None (30s Lock Screen)",
+     kFreLiveActivityDynamicIslandNone30sLockScreenParams, nullptr},
+    {"Dynamic Island: 20s (30s Lock Screen)",
+     kFreLiveActivityDynamicIsland20s30sLockScreenParams, nullptr},
+    {"Dynamic Island: Until timeout (30s Lock Screen)",
+     kFreLiveActivityDynamicIslandUntilTimeout30sLockScreenParams, nullptr},
 };
 
 constexpr FeatureEntry::FeatureParam
