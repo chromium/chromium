@@ -25,7 +25,6 @@ class WebPluginContainer;
 
 namespace content {
 class RenderFrame;
-class V8ValueConverter;
 }  // namespace content
 
 namespace v8 {
@@ -117,7 +116,6 @@ class PdfViewWebPluginClient : public chrome_pdf::PdfViewWebPlugin::Client {
 
   const raw_ptr<content::RenderFrame> render_frame_;
 
-  const std::unique_ptr<content::V8ValueConverter> v8_value_converter_;
   const raw_ptr<v8::Isolate> isolate_;
 
   raw_ptr<blink::WebPluginContainer> plugin_container_;

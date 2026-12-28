@@ -54,7 +54,6 @@ namespace pdf {
 PdfViewWebPluginClient::PdfViewWebPluginClient(
     content::RenderFrame* render_frame)
     : render_frame_(render_frame),
-      v8_value_converter_(content::V8ValueConverter::Create()),
       isolate_(
           render_frame->GetWebFrame()->GetAgentGroupScheduler()->Isolate()) {
   DCHECK(render_frame_);
@@ -65,7 +64,7 @@ PdfViewWebPluginClient::~PdfViewWebPluginClient() = default;
 std::unique_ptr<base::Value> PdfViewWebPluginClient::FromV8Value(
     v8::Local<v8::Value> value,
     v8::Local<v8::Context> context) {
-  return v8_value_converter_->FromV8Value(value, context);
+  return content::V8ValueConverter::Create()->FromV8Value(value, context);
 }
 
 base::WeakPtr<chrome_pdf::PdfViewWebPlugin::Client>
@@ -335,7 +334,7 @@ void PdfViewWebPluginClient::DoPostMessage(base::DictValue message) {
         isolate,
         v8::Isolate::DisallowJavascriptExecutionScope::CRASH_ON_FAILURE);
     v8::Local<v8::Value> converted_message =
-        v8_value_converter_->ToV8Value(message, context);
+        content::V8ValueConverter::Create()->ToV8Value(message, context);
     // Even under `DisallowJavascriptExecutionScope`, V8 sandbox corruption can
     // still trigger C++ callbacks (such as `InterceptorInfo` callbacks) or GC
     // that detach the plugin element and destroy `this`.

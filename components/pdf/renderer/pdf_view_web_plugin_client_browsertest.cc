@@ -15,10 +15,13 @@
 #include "base/memory/self_deleting.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/test_future.h"
+#include "base/test/values_test_util.h"
 #include "base/values.h"
 #include "content/public/renderer/content_renderer_client.h"
 #include "content/public/test/render_view_test.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_element.h"
@@ -26,8 +29,14 @@
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_plugin.h"
 #include "third_party/blink/public/web/web_plugin_params.h"
+#include "third_party/blink/public/web/web_script_source.h"
 #include "third_party/blink/public/web/web_view.h"
 #include "ui/gfx/range/range.h"
+#include "v8/include/v8-context.h"
+#include "v8/include/v8-isolate.h"
+#include "v8/include/v8-local-handle.h"
+#include "v8/include/v8-microtask-queue.h"
+#include "v8/include/v8-value.h"
 
 namespace pdf {
 
@@ -305,6 +314,48 @@ TEST_F(PdfViewWebPluginClientTest,
   ASSERT_TRUE(
       ExecuteJavaScriptAndReturnIntValue(u"window.received", &received));
   EXPECT_EQ(0, received);
+}
+
+// Verifies that FromV8Value() does not use-after-free its V8ValueConverter
+// when a JS property getter destroys `PdfViewWebPluginClient` mid-conversion.
+// Regression test for https://crbug.com/597530119.
+TEST_F(PdfViewWebPluginClientTest,
+       FromV8ValueSurvivesClientDestructionInGetter) {
+  LoadPlugin(
+      "<embed id=\"plugin\" type=\"application/pdf\" width=\"100\" "
+      "height=\"100\">",
+      base::BindLambdaForTesting([&]() { client_.reset(); }));
+
+  v8::HandleScope handle_scope(Isolate());
+  v8::Local<v8::Context> context = GetMainFrame()->MainWorldScriptContext();
+  ASSERT_FALSE(context.IsEmpty());
+  v8::MicrotasksScope microtasks(context,
+                                 v8::MicrotasksScope::kDoNotRunMicrotasks);
+
+  // Reading `first` detaches the plugin, destroying `client_` before `second`
+  // is converted.
+  v8::Local<v8::Value> js_message = GetMainFrame()->ExecuteScriptAndReturnValue(
+      blink::WebScriptSource(blink::WebString::FromUtf8(R"(
+          ({
+            get first() {
+              const plugin = document.getElementById('plugin');
+              plugin.style.display = 'none';
+              plugin.offsetTop;
+              return 'first_value';
+            },
+            second: 'after_destroy',
+          })
+      )")));
+
+  // Conversion must survive `client_` destruction and still convert `second`.
+  std::unique_ptr<base::Value> converted =
+      client_->FromV8Value(js_message, context);
+  EXPECT_FALSE(client_);
+  ASSERT_TRUE(converted);
+  EXPECT_THAT(*converted, base::test::IsJson(R"({
+    "first": "first_value",
+    "second": "after_destroy"
+  })"));
 }
 
 }  // namespace pdf
