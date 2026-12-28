@@ -671,7 +671,7 @@ suite('ContextualEntrypointAndMenuHostApi', () => {
         const value = entrypointAndMenu.$.menu.$.menu.style.getPropertyValue(
             '--contextual-menu-max-height');
         entrypointAndMenu.closeMenu();
-        return parseInt(value);
+        return parseInt(value, 10);
       };
 
       // Limited to the window, so clamped to the minimum height.
@@ -705,9 +705,10 @@ suite('ContextualEntrypointAndMenuHostApi', () => {
       const opened = eventToPromise('context-menu-opened', entrypointAndMenu);
       entrypointAndMenu.openMenu();
       await opened;
-      const maxHeight =
-          parseInt(entrypointAndMenu.$.menu.$.menu.style.getPropertyValue(
-              '--contextual-menu-max-height'));
+      const maxHeight = parseInt(
+          entrypointAndMenu.$.menu.$.menu.style.getPropertyValue(
+              '--contextual-menu-max-height'),
+          10);
       // Without `availTop`, the menu would think the screen ends 700px above
       // the window and open upward, off the screen.
       const dialog = entrypointAndMenu.$.menu.getDialog();

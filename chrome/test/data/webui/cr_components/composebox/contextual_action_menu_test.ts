@@ -2507,7 +2507,7 @@ suite('ContextualActionMenu', () => {
       await microtasksFinished();
 
       assertEquals('left', flyout.getAttribute('data-position'));
-      assertTrue(parseInt(flyout.style.maxHeight) > 100);
+      assertTrue(parseInt(flyout.style.maxHeight, 10) > 100);
     } finally {
       if (screenX) {
         Object.defineProperty(window, 'screenX', screenX);
