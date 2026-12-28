@@ -181,7 +181,7 @@ bool OverlayStrategyFullscreen::Attempt(
 void OverlayStrategyFullscreen::CommitCandidate(
     const OverlayProposedCandidate& proposed_candidate,
     AggregatedRenderPass* render_pass) {
-  render_pass->quad_list = QuadList();  // Remove all the quads
+  render_pass->quad_list.clear();  // Remove all the quads
 }
 
 OverlayStrategy OverlayStrategyFullscreen::GetUMAEnum() const {

@@ -88,9 +88,9 @@ class OverlayCombinationCacheTest : public testing::Test {
       ResourceId resource_id(i + 1);
       pass_builder.AddTextureQuad(gfx::Rect(0, 0, 10, 10), resource_id);
     }
-    render_pass_ = pass_builder.Build();
+    render_passes_.push_back(pass_builder.Build());
 
-    auto quad_iter = render_pass_->quad_list.begin();
+    auto quad_iter = render_passes_.back()->quad_list.begin();
     for (size_t i = 0; i < power_gains.size(); ++i) {
       OverlayCandidate candidate;
       // Give every candidate a unique position so they get different cache keys
@@ -124,7 +124,7 @@ class OverlayCombinationCacheTest : public testing::Test {
   TestOverlayProcessor overlay_processor_;
   OverlayStrategySingleOnTop on_top_strategy_;
   OverlayStrategyUnderlay underlay_strategy_;
-  std::unique_ptr<CompositorRenderPass> render_pass_;
+  std::vector<std::unique_ptr<CompositorRenderPass>> render_passes_;
 };
 
 TEST_F(OverlayCombinationCacheTest, NoCandidates) {
