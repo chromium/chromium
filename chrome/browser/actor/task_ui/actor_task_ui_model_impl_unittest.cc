@@ -1488,5 +1488,25 @@ TEST_F(ActorTaskUiModelImplTest,
   EXPECT_FALSE(model().GetTask(id)->allowed_controls.Has(Control::kTakeOver));
 }
 
+TEST_F(ActorTaskUiModelImplTest, PassiveUserRequestsKeepNullRequestId) {
+  ActorTask& task = CreateRunningTask();
+  const TaskUiId id = TaskViewOf(task.id()).id;
+
+  task.Interrupt(/*retain_user_control=*/false,
+                 ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ASSERT_TRUE(model().GetTask(id)->user_request.has_value());
+  EXPECT_TRUE(model().GetTask(id)->user_request->id.is_null());
+  EXPECT_EQ(model().GetTask(id)->user_request->kind,
+            UserRequest::Kind::kConfirmation);
+
+  // Changing to another passive prompt while staying in `kNeedsUser` also
+  // leaves `id` null so surfaces do not render inline answer controls.
+  task.Pause(/*from_actor=*/true);
+  ASSERT_TRUE(model().GetTask(id)->user_request.has_value());
+  EXPECT_TRUE(model().GetTask(id)->user_request->id.is_null());
+  EXPECT_EQ(model().GetTask(id)->user_request->kind,
+            UserRequest::Kind::kActOnPage);
+}
+
 }  // namespace
 }  // namespace actor

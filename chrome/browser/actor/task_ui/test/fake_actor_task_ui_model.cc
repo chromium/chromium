@@ -5,12 +5,15 @@
 #include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
@@ -207,6 +210,7 @@ void FakeActorTaskUiModel::SetUserRequest(TaskUiId id,
   it->second.lifecycle = Lifecycle::kNeedsUser;
   it->second.user_request = std::move(request);
   it->second.allowed_controls = allowed_controls;
+  NormalizeView(it->second);
   NotifyTaskUpdated(it->second);
 }
 
@@ -289,9 +293,39 @@ void FakeActorTaskUiModel::ApplyControl(TaskUiId id, Control control) {
   NotifyTaskUpdated(view);
 }
 
-void FakeActorTaskUiModel::NormalizeView(TaskView& view) const {
+namespace {
+
+bool ShouldAutoAssignRequestId(ActorTaskUiModel::UserRequest::Kind kind) {
+  switch (kind) {
+    case ActorTaskUiModel::UserRequest::Kind::kConfirmation:
+    case ActorTaskUiModel::UserRequest::Kind::kSignIn:
+    case ActorTaskUiModel::UserRequest::Kind::kReply:
+      return true;
+    case ActorTaskUiModel::UserRequest::Kind::kActOnPage:
+    case ActorTaskUiModel::UserRequest::Kind::kOther:
+      return false;
+  }
+  NOTREACHED();
+}
+
+}  // namespace
+
+void FakeActorTaskUiModel::NormalizeView(TaskView& view) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (view.lifecycle != Lifecycle::kNeedsUser) {
     view.user_request.reset();
+  } else if (view.user_request.has_value()) {
+    if (view.user_request->id.is_null()) {
+      if (ShouldAutoAssignRequestId(view.user_request->kind)) {
+        view.user_request->id =
+            UserRequestId::FromUnsafeValue(next_user_request_id_++);
+      }
+    } else {
+      CHECK_LT(view.user_request->id.value(),
+               std::numeric_limits<uint32_t>::max());
+      next_user_request_id_ =
+          std::max(next_user_request_id_, view.user_request->id.value() + 1);
+    }
   }
 }
 

@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ACTOR_TASK_UI_TEST_FAKE_ACTOR_TASK_UI_MODEL_H_
 #define CHROME_BROWSER_ACTOR_TASK_UI_TEST_FAKE_ACTOR_TASK_UI_MODEL_H_
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -67,9 +68,17 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
   // Adds `task`. Assigns a unique, non-reused `TaskUiId` if `task.id` is null
   // (`CHECK`s if an explicit ID is already live), defaults null `start_time`
   // to `base::Time::Now()` and null worklog timestamps to `task.start_time`,
+  // auto-assigns a monotonic non-null `UserRequestId` for inline-answerable
+  // requests when `lifecycle == kNeedsUser` with a null `user_request->id`
+  // (leaving passive `kActOnPage` / `kOther` requests null unless explicitly
+  // seeded, and advancing past explicit IDs),
   // and does not modify `allowed_controls`.
   TaskUiId AddTask(TaskView task);
-  // Replaces the stored `TaskView` for `task.id`.
+  // Replaces the stored `TaskView` for `task.id`. Auto-assigns a monotonic
+  // non-null `UserRequestId` for inline-answerable requests when
+  // `lifecycle == kNeedsUser` with a null `user_request->id` (leaving passive
+  // `kActOnPage` / `kOther` requests null unless explicitly seeded, and
+  // advancing past explicit IDs).
   void UpdateTask(const TaskView& task);
   // Appends a worklog entry, defaulting `std::nullopt` `time` to
   // `base::Time::Now()`. Ignores empty `text` and terminal tasks.
@@ -83,7 +92,11 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
                     Lifecycle lifecycle,
                     std::optional<std::string> outcome_code = std::nullopt);
   // Transitions `id` to `Lifecycle::kNeedsUser` with `request` and
-  // `allowed_controls`.
+  // `allowed_controls`. Auto-assigns a monotonic non-null `UserRequestId` for
+  // inline-answerable requests when `request.id` is null (leaving passive
+  // `kActOnPage` / `kOther` requests null unless explicitly seeded), and
+  // advances the generator past explicit non-null IDs so later auto-assigned
+  // IDs never collide with them.
   void SetUserRequest(TaskUiId id,
                       UserRequest request,
                       Controls allowed_controls);
@@ -111,8 +124,11 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
   void ScheduleControl(TaskUiId id, Control control);
   void ApplyControl(TaskUiId id, Control control);
   // Clears `user_request` whenever `lifecycle != Lifecycle::kNeedsUser` to
-  // match `ActorTaskUiModel::TaskView`'s invariant.
-  void NormalizeView(TaskView& view) const;
+  // match `ActorTaskUiModel::TaskView`'s invariant, and assigns a monotonic
+  // non-null `UserRequest::id` for inline-answerable `kNeedsUser` requests
+  // when `id` is null (leaving passive `kActOnPage` / `kOther` requests null
+  // unless explicitly seeded).
+  void NormalizeView(TaskView& view);
   // Takes `snapshot` by value so an observer destroying `this` cannot dangle a
   // reference into `tasks_`.
   void NotifyTaskUpdated(TaskView snapshot);
@@ -120,6 +136,7 @@ class FakeActorTaskUiModel : public ActorTaskUiModel {
   SEQUENCE_CHECKER(sequence_checker_);
 
   TaskUiId::Generator id_generator_ GUARDED_BY_CONTEXT(sequence_checker_);
+  uint32_t next_user_request_id_ GUARDED_BY_CONTEXT(sequence_checker_) = 1;
   // Every `TaskUiId` ever assigned or added, so auto-generated IDs never
   // collide with a previously removed task's `control_counts_` or in-flight
   // control callbacks.

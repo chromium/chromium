@@ -375,5 +375,64 @@ TEST_F(FakeActorTaskUiModelTest,
   EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kRunning);
 }
 
+TEST_F(FakeActorTaskUiModelTest,
+       AssignsMonotonicUserRequestIdsAndAdvancesPastExplicitIds) {
+  FakeActorTaskUiModel model;
+  TaskView task;
+  task.lifecycle = Lifecycle::kRunning;
+  const TaskUiId id = model.AddTask(std::move(task));
+
+  model.SetUserRequest(
+      id,
+      UserRequest{.kind = UserRequest::Kind::kConfirmation, .message = "First"},
+      {Control::kStop});
+  ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
+  const ActorTaskUiModel::UserRequestId first_id =
+      model.GetTask(id)->user_request->id;
+  EXPECT_FALSE(first_id.is_null());
+
+  // Unrelated updates while staying in `kNeedsUser` preserve the active ID.
+  model.AppendWorklog(id, "Waiting on user");
+  ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
+  EXPECT_EQ(model.GetTask(id)->user_request->id, first_id);
+
+  // A subsequent prompt with a null ID gets a strictly greater ID.
+  model.SetUserRequest(
+      id, UserRequest{.kind = UserRequest::Kind::kReply, .message = "Second"},
+      {Control::kStop});
+  ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
+  const ActorTaskUiModel::UserRequestId second_id =
+      model.GetTask(id)->user_request->id;
+  EXPECT_GT(second_id, first_id);
+
+  // An explicit non-null ID advances the generator so later auto-assigned IDs
+  // stay strictly increasing and do not collide.
+  const ActorTaskUiModel::UserRequestId seeded_id =
+      ActorTaskUiModel::UserRequestId::FromUnsafeValue(9);
+  model.SetUserRequest(id,
+                       UserRequest{.id = seeded_id,
+                                   .kind = UserRequest::Kind::kSignIn,
+                                   .message = "Seeded"},
+                       {Control::kStop});
+  ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
+  EXPECT_EQ(model.GetTask(id)->user_request->id, seeded_id);
+
+  model.SetUserRequest(id,
+                       UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                                   .message = "After seeded"},
+                       {Control::kStop});
+  ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
+  EXPECT_GT(model.GetTask(id)->user_request->id, seeded_id);
+
+  // Passive `kActOnPage` and `kOther` prompts keep a null ID unless explicitly
+  // seeded so surfaces do not draw inline answer controls.
+  model.SetUserRequest(id,
+                       UserRequest{.kind = UserRequest::Kind::kActOnPage,
+                                   .message = "Solve CAPTCHA on page"},
+                       {Control::kStop, Control::kTakeOver});
+  ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
+  EXPECT_TRUE(model.GetTask(id)->user_request->id.is_null());
+}
+
 }  // namespace
 }  // namespace actor

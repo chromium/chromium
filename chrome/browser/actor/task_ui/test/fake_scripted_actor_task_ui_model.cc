@@ -312,7 +312,7 @@ Step Step::RequestUser(UserRequest::Kind kind,
   Step step;
   step.type = Type::kSetUserRequest;
   step.delay = delay;
-  step.user_request = UserRequest{kind, std::move(message)};
+  step.user_request = UserRequest{.kind = kind, .message = std::move(message)};
   step.allowed_controls = allowed_controls;
   return step;
 }

@@ -42,6 +42,10 @@ class ActorTaskUiModel {
   // before an actor task exists for it and after the actor task is gone.
   using TaskUiId = base::IdType32<class TaskUiIdTag>;
 
+  // Identifies an answerable `UserRequest` in this model so stale responses to
+  // a superseded prompt can be ignored.
+  using UserRequestId = base::IdTypeU32<class UserRequestIdTag>;
+
   // Where a task is in its life, as the UI presents it. Finer-grained actor
   // states (acting, reflecting) collapse into kRunning.
   enum class Lifecycle {
@@ -108,6 +112,12 @@ class ActorTaskUiModel {
       kOther,
     };
 
+    // Monotonic identifier for this request (unique within the browser
+    // profile, not persisted across restarts) so stale responses to a
+    // superseded prompt can be ignored. Non-null when this surface can answer
+    // the prompt; null for passive prompts answered elsewhere (for example,
+    // in the caller's own surface or directly on the page).
+    UserRequestId id;
     Kind kind = Kind::kOther;
     // Text from the task that explains what it needs, ready to show.
     std::string message;
