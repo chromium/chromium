@@ -6,6 +6,7 @@
 #define COMPONENTS_SUPERVISED_USER_CORE_BROWSER_LIST_FAMILY_MEMBERS_SERVICE_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -13,6 +14,7 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/supervised_user/core/browser/custodian.h"
 #include "components/supervised_user/core/browser/proto/kidsmanagement_messages.pb.h"
 #include "components/supervised_user/core/browser/proto_fetcher.h"
 
@@ -53,6 +55,11 @@ class ListFamilyMembersService : public KeyedService,
   // Not copyable.
   ListFamilyMembersService(const ListFamilyMembersService&) = delete;
   ListFamilyMembersService& operator=(const ListFamilyMembersService&) = delete;
+
+  // Returns the primary (`HEAD_OF_HOUSEHOLD`) or secondary (`PARENT`) custodian
+  // stored in profile preferences, or `std::nullopt` if unavailable.
+  std::optional<Custodian> GetCustodian() const;
+  std::optional<Custodian> GetSecondCustodian() const;
 
   // KeyedService:
   void Shutdown() override;

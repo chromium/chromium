@@ -18,6 +18,13 @@
 namespace supervised_user {
 
 // static
+ListFamilyMembersService* ListFamilyMembersServiceFactory::GetForProfile(
+    Profile* profile) {
+  return static_cast<ListFamilyMembersService*>(
+      GetInstance()->GetServiceForBrowserContext(profile, true));
+}
+
+// static
 ListFamilyMembersServiceFactory*
 ListFamilyMembersServiceFactory::GetInstance() {
   static base::NoDestructor<ListFamilyMembersServiceFactory> instance;

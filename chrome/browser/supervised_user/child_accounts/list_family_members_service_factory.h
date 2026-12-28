@@ -19,6 +19,8 @@ namespace supervised_user {
 
 class ListFamilyMembersServiceFactory : public ProfileKeyedServiceFactory {
  public:
+  static ListFamilyMembersService* GetForProfile(Profile* profile);
+
   static ListFamilyMembersServiceFactory* GetInstance();
 
   ListFamilyMembersServiceFactory(const ListFamilyMembersServiceFactory&) =

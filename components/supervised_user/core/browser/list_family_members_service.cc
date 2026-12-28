@@ -5,6 +5,8 @@
 #include "components/supervised_user/core/browser/list_family_members_service.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "base/callback_list.h"
@@ -38,6 +40,43 @@ base::TimeDelta NextUpdate(const ProtoFetcherStatus& status) {
     return kDefaultUpdateInterval;
   }
   return kOnErrorUpdateInterval;
+}
+
+struct CustodianPrefNames {
+  const char* email;
+  const char* name;
+  const char* gaia_id;
+  const char* profile_image_url;
+};
+
+constexpr CustodianPrefNames kPrimaryCustodianPrefs{
+    prefs::kSupervisedUserCustodianEmail,
+    prefs::kSupervisedUserCustodianName,
+    prefs::kSupervisedUserCustodianObfuscatedGaiaId,
+    prefs::kSupervisedUserCustodianProfileImageURL,
+};
+
+constexpr CustodianPrefNames kSecondaryCustodianPrefs{
+    prefs::kSupervisedUserSecondCustodianEmail,
+    prefs::kSupervisedUserSecondCustodianName,
+    prefs::kSupervisedUserSecondCustodianObfuscatedGaiaId,
+    prefs::kSupervisedUserSecondCustodianProfileImageURL,
+};
+
+std::optional<Custodian> ExtractCustodianFromPrefs(
+    const PrefService& user_prefs,
+    const CustodianPrefNames& pref_names) {
+  std::string email = user_prefs.GetString(pref_names.email);
+  std::string name = user_prefs.GetString(pref_names.name);
+  GaiaId gaia_id(user_prefs.GetString(pref_names.gaia_id));
+  std::string profile_image_url =
+      user_prefs.GetString(pref_names.profile_image_url);
+  if (email.empty() && name.empty() && gaia_id.empty() &&
+      profile_image_url.empty()) {
+    return std::nullopt;
+  }
+  return Custodian(name.empty() ? email : name, email, std::move(gaia_id),
+                   profile_image_url);
 }
 
 }  // namespace
@@ -152,6 +191,14 @@ void ListFamilyMembersService::OnPrimaryAccountChanged(
     case (signin::PrimaryAccountChangeEvent::Type::kNone):
       break;
   }
+}
+
+std::optional<Custodian> ListFamilyMembersService::GetCustodian() const {
+  return ExtractCustodianFromPrefs(*user_prefs_, kPrimaryCustodianPrefs);
+}
+
+std::optional<Custodian> ListFamilyMembersService::GetSecondCustodian() const {
+  return ExtractCustodianFromPrefs(*user_prefs_, kSecondaryCustodianPrefs);
 }
 
 void ListFamilyMembersService::OnResponse(
