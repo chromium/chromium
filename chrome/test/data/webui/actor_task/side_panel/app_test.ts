@@ -6,6 +6,7 @@ import 'chrome://actor-task-side-panel/app.js';
 
 import type {Task, TaskListClientRemote} from 'chrome://actor-task-side-panel/actor_task/shared/actor_task.mojom-webui.js';
 import {browserProxyFactory as taskListBrowserProxyFactory, Lifecycle, SurfaceType, TaskListHandlerRemote} from 'chrome://actor-task-side-panel/actor_task/shared/actor_task.mojom-webui.js';
+import type {PageRemote} from 'chrome://actor-task-side-panel/actor_task_side_panel.mojom-webui.js';
 import {browserProxyFactory as sidePanelBrowserProxyFactory, PageHandlerRemote} from 'chrome://actor-task-side-panel/actor_task_side_panel.mojom-webui.js';
 import type {ActorTaskAppElement} from 'chrome://actor-task-side-panel/app.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
@@ -38,6 +39,7 @@ function createTask(overrides: Partial<Task> = {}): Task {
 suite('ActorTaskSidePanelAppTest', () => {
   let app: ActorTaskAppElement;
   let sidePanelHandler: TestMock<PageHandlerRemote>&PageHandlerRemote;
+  let sidePanelRemote: PageRemote;
   let taskListHandler: TestMock<TaskListHandlerRemote>&TaskListHandlerRemote;
   let taskListRemote: TaskListClientRemote;
   let defaultTitle: string;
@@ -50,7 +52,10 @@ suite('ActorTaskSidePanelAppTest', () => {
 
   setup(async () => {
     sidePanelHandler = TestMock.fromClass(PageHandlerRemote);
-    sidePanelBrowserProxyFactory.setInstance({handler: sidePanelHandler});
+    const sidePanelProxy =
+        sidePanelBrowserProxyFactory.createForTest(sidePanelHandler);
+    sidePanelBrowserProxyFactory.setInstance(sidePanelProxy.instance);
+    sidePanelRemote = sidePanelProxy.remote;
 
     taskListHandler = TestMock.fromClass(TaskListHandlerRemote);
     const {instance, remote} =
@@ -98,55 +103,173 @@ suite('ActorTaskSidePanelAppTest', () => {
         assertEquals(defaultTitle, getTitle());
       });
 
-  test('updates current task on update and ignores other tasks', async () => {
-    taskListRemote.onTasksSnapshot([]);
-    await taskListRemote.$.flushForTesting();
-    await microtasksFinished();
-    assertEquals(defaultTitle, getTitle());
-
-    // When no task is shown yet, the first update becomes the current task.
-    taskListRemote.onTaskUpdated(
-        createTask({id: 1, title: 'Book a flight', startTime: new Date(1000)}));
-    await taskListRemote.$.flushForTesting();
-    await microtasksFinished();
-    assertEquals('Book a flight', getTitle());
-
-    taskListRemote.onTaskUpdated(
-        createTask({id: 1, title: 'Book a hotel', startTime: new Date(1000)}));
-    await taskListRemote.$.flushForTesting();
-    await microtasksFinished();
-    assertEquals('Book a hotel', getTitle());
-
-    // Another task arriving later must not replace the current task.
-    taskListRemote.onTaskUpdated(createTask(
-        {id: 2, title: 'Order groceries', startTime: new Date(2000)}));
-    await taskListRemote.$.flushForTesting();
-    await microtasksFinished();
-    assertEquals('Book a hotel', getTitle());
-  });
-
-  test('falls back to default title when current task is removed', async () => {
+  test('switches displayed task when selected task changes', async () => {
     taskListRemote.onTasksSnapshot([
-      createTask({id: 3, title: 'Order groceries', startTime: new Date(3000)}),
-      createTask({id: 2, title: 'Book a hotel', startTime: new Date(2000)}),
+      createTask({id: 2, title: 'Order groceries', startTime: new Date(2000)}),
       createTask({id: 1, title: 'Book a flight', startTime: new Date(1000)}),
     ]);
     await taskListRemote.$.flushForTesting();
     await microtasksFinished();
     assertEquals('Order groceries', getTitle());
 
-    // Removing another task leaves the current task unchanged.
+    sidePanelRemote.onSelectedTaskChanged(1);
+    await sidePanelRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals('Book a flight', getTitle());
+
+    // Updating the unselected task keeps the selected task displayed.
+    taskListRemote.onTaskUpdated(createTask(
+        {id: 2, title: 'Order vegetables', startTime: new Date(2000)}));
+    await taskListRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals('Book a flight', getTitle());
+
+    // Switching back to task 2 shows its latest updated state.
+    sidePanelRemote.onSelectedTaskChanged(2);
+    await sidePanelRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals('Order vegetables', getTitle());
+  });
+
+  test(
+      'applies selected task when selection arrives before snapshot',
+      async () => {
+        sidePanelRemote.onSelectedTaskChanged(1);
+        await sidePanelRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals(defaultTitle, getTitle());
+
+        taskListRemote.onTasksSnapshot([
+          createTask(
+              {id: 2, title: 'Order groceries', startTime: new Date(2000)}),
+          createTask(
+              {id: 1, title: 'Book a flight', startTime: new Date(1000)}),
+        ]);
+        await taskListRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals('Book a flight', getTitle());
+      });
+
+  test(
+      'adds new task via onTaskUpdated and falls back on null selection',
+      async () => {
+        taskListRemote.onTasksSnapshot([
+          createTask({
+            id: 1,
+            title: 'Book a flight',
+            lifecycle: Lifecycle.kNeedsUser,
+            startTime: new Date(1000),
+          }),
+        ]);
+        await taskListRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals('Book a flight', getTitle());
+
+        // Selection arrives before the new task update; once onTaskUpdated adds
+        // task 5, the panel switches to it.
+        sidePanelRemote.onSelectedTaskChanged(5);
+        await sidePanelRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals('Book a flight', getTitle());
+
+        taskListRemote.onTaskUpdated(createTask({
+          id: 5,
+          title: 'Order groceries',
+          lifecycle: Lifecycle.kRunning,
+          startTime: new Date(2000),
+        }));
+        await taskListRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals('Order groceries', getTitle());
+
+        // Clearing selection with null falls back by priority to the kNeedsUser
+        // task.
+        sidePanelRemote.onSelectedTaskChanged(null);
+        await sidePanelRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals('Book a flight', getTitle());
+      });
+
+  test('falls back by priority when selected task is removed', async () => {
+    taskListRemote.onTasksSnapshot([
+      createTask({
+        id: 3,
+        title: 'Order groceries',
+        lifecycle: Lifecycle.kRunning,
+        startTime: new Date(3000),
+      }),
+      createTask({
+        id: 2,
+        title: 'Book a hotel',
+        lifecycle: Lifecycle.kNeedsUser,
+        startTime: new Date(2000),
+      }),
+      createTask({
+        id: 1,
+        title: 'Book a flight',
+        lifecycle: Lifecycle.kSucceeded,
+        startTime: new Date(1000),
+      }),
+    ]);
+    sidePanelRemote.onSelectedTaskChanged(3);
+    await taskListRemote.$.flushForTesting();
+    await sidePanelRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals('Order groceries', getTitle());
+
+    // Removing another task leaves the selected task unchanged.
     taskListRemote.onTaskRemoved(1);
     await taskListRemote.$.flushForTesting();
     await microtasksFinished();
     assertEquals('Order groceries', getTitle());
 
-    // Removing the current task while another task (id 2) still exists falls
-    // back to the default title instead of switching to that task.
+    // Removing the selected task falls back to the remaining kNeedsUser task.
     taskListRemote.onTaskRemoved(3);
     await taskListRemote.$.flushForTesting();
     await microtasksFinished();
+    assertEquals('Book a hotel', getTitle());
+
+    // Removing the last task clears the displayed task.
+    taskListRemote.onTaskRemoved(2);
+    await taskListRemote.$.flushForTesting();
+    await microtasksFinished();
     assertEquals(defaultTitle, getTitle());
+  });
+
+  test('fallback prefers needs-user then active then finished', async () => {
+    taskListRemote.onTasksSnapshot([
+      createTask({
+        id: 3,
+        title: 'Finished newest',
+        lifecycle: Lifecycle.kSucceeded,
+        startTime: new Date(3000),
+      }),
+      createTask({
+        id: 2,
+        title: 'Running task',
+        lifecycle: Lifecycle.kRunning,
+        startTime: new Date(2000),
+      }),
+      createTask({
+        id: 1,
+        title: 'Needs user oldest',
+        lifecycle: Lifecycle.kNeedsUser,
+        startTime: new Date(1000),
+      }),
+    ]);
+    await taskListRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals('Needs user oldest', getTitle());
+
+    taskListRemote.onTaskRemoved(1);
+    await taskListRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals('Running task', getTitle());
+
+    taskListRemote.onTaskRemoved(2);
+    await taskListRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals('Finished newest', getTitle());
   });
 
   test(
@@ -389,18 +512,23 @@ suite('ActorTaskSidePanelAppTest', () => {
     assertEquals(null, app.shadowRoot.querySelector('#footerHint'));
   });
 
-  test('unregisters task list listeners on disconnect', async () => {
+  test('unregisters listeners on disconnect', async () => {
     taskListRemote.onTasksSnapshot([
+      createTask({id: 2, title: 'Order groceries', startTime: new Date(2000)}),
       createTask({id: 1, title: 'Book a flight', startTime: new Date(1000)}),
     ]);
+    sidePanelRemote.onSelectedTaskChanged(1);
     await taskListRemote.$.flushForTesting();
+    await sidePanelRemote.$.flushForTesting();
     await microtasksFinished();
     assertEquals('Book a flight', getTitle());
 
     app.remove();
     taskListRemote.onTaskUpdated(createTask(
         {id: 1, title: 'After disconnect', startTime: new Date(1000)}));
+    sidePanelRemote.onSelectedTaskChanged(2);
     await taskListRemote.$.flushForTesting();
+    await sidePanelRemote.$.flushForTesting();
     await microtasksFinished();
     assertEquals('Book a flight', getTitle());
   });

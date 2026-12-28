@@ -82,6 +82,26 @@ mojo::Remote<Interface> BindWebUIInterface(
   return remote;
 }
 
+class FakeSidePanelPage : public actor_task_side_panel::mojom::Page {
+ public:
+  mojo::PendingRemote<actor_task_side_panel::mojom::Page>
+  BindNewPipeAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  void OnSelectedTaskChanged(std::optional<int32_t> task_id) override {
+    selected_task_ids_.push_back(task_id);
+  }
+
+  const std::vector<std::optional<int32_t>>& selected_task_ids() const {
+    return selected_task_ids_;
+  }
+
+ private:
+  std::vector<std::optional<int32_t>> selected_task_ids_;
+  mojo::Receiver<actor_task_side_panel::mojom::Page> receiver_{this};
+};
+
 class FakeTaskListClient : public actor_task::mojom::TaskListClient {
  public:
   mojo::PendingRemote<actor_task::mojom::TaskListClient>
@@ -267,8 +287,10 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest, CloseUIClosesPanel) {
   auto factory =
       BindWebUIInterface<actor_task_side_panel::mojom::PageHandlerFactory>(
           *side_panel_ui);
+  FakeSidePanelPage page;
   mojo::Remote<actor_task_side_panel::mojom::PageHandler> handler;
-  factory->CreatePageHandler(handler.BindNewPipeAndPassReceiver());
+  factory->CreatePageHandler(page.BindNewPipeAndPassRemote(),
+                             handler.BindNewPipeAndPassReceiver());
 
   handler->CloseUI();
   handler.FlushForTesting();
@@ -304,8 +326,10 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelBrowserTest,
   auto factory =
       BindWebUIInterface<actor_task_side_panel::mojom::PageHandlerFactory>(
           *side_panel_ui);
+  FakeSidePanelPage page;
   mojo::Remote<actor_task_side_panel::mojom::PageHandler> handler;
-  factory->CreatePageHandler(handler.BindNewPipeAndPassReceiver());
+  factory->CreatePageHandler(page.BindNewPipeAndPassRemote(),
+                             handler.BindNewPipeAndPassReceiver());
 
   handler->CloseUI();
   handler.FlushForTesting();
@@ -366,6 +390,17 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelTaskListBrowserTest,
   EXPECT_EQ(client.tasks()[0]->lifecycle,
             actor_task::mojom::Lifecycle::kRunning);
 
+  auto page_factory =
+      BindWebUIInterface<actor_task_side_panel::mojom::PageHandlerFactory>(
+          *side_panel_ui);
+  FakeSidePanelPage page;
+  mojo::Remote<actor_task_side_panel::mojom::PageHandler> page_handler;
+  page_factory->CreatePageHandler(page.BindNewPipeAndPassRemote(),
+                                  page_handler.BindNewPipeAndPassReceiver());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !page.selected_task_ids().empty(); }));
+  EXPECT_EQ(page.selected_task_ids().back(), task_id.value());
+
   handler->Stop(task_id.value());
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return client.tasks().size() == 1u &&
@@ -412,6 +447,17 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelNoActorServiceBrowserTest,
       [&]() { return !handler.is_connected() && client.disconnected(); }));
   EXPECT_TRUE(factory.is_connected());
   EXPECT_FALSE(client.snapshot_received());
+
+  auto page_factory =
+      BindWebUIInterface<actor_task_side_panel::mojom::PageHandlerFactory>(
+          *side_panel_ui);
+  FakeSidePanelPage page;
+  mojo::Remote<actor_task_side_panel::mojom::PageHandler> page_handler;
+  page_factory->CreatePageHandler(page.BindNewPipeAndPassRemote(),
+                                  page_handler.BindNewPipeAndPassReceiver());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !page.selected_task_ids().empty(); }));
+  EXPECT_EQ(page.selected_task_ids().back(), std::nullopt);
 }
 
 class ActorTaskSidePanelDisabledBrowserTest : public InProcessBrowserTest {

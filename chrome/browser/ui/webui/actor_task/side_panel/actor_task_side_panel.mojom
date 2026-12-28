@@ -9,7 +9,10 @@ module actor_task_side_panel.mojom;
 // communication with the browser.
 interface PageHandlerFactory {
   // The WebUI calls this method when the page is first initialized.
-  CreatePageHandler(pending_receiver<PageHandler> handler);
+  // Immediately sends an initial `Page.OnSelectedTaskChanged()` on `page`
+  // before any incremental updates.
+  CreatePageHandler(pending_remote<Page> page,
+                    pending_receiver<PageHandler> handler);
 };
 
 // Implemented in the browser process, one per `ActorTaskSidePanelUI`, and
@@ -19,4 +22,14 @@ interface PageHandler {
   ShowUI();
   // Closes the side panel.
   CloseUI();
+};
+
+// Implemented in the trusted chrome://actor-task-side-panel renderer; called
+// by the browser process to push window-scoped active-tab task selection.
+interface Page {
+  // Sent once immediately after binding and whenever the task that this
+  // window's side panel should display changes (for example, when the user
+  // switches tabs or when tasks attach, update, or are removed). Null when no
+  // tasks exist or the task model is unavailable.
+  OnSelectedTaskChanged(int32? task_id);
 };

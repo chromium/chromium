@@ -83,19 +83,23 @@ void ActorTaskSidePanelUI::BindInterface(
   task_list_factory_receiver_.Bind(std::move(receiver));
 }
 
+actor::ActorTaskUiModel* ActorTaskSidePanelUI::GetActorTaskUiModel() {
+  actor::ActorKeyedService* actor_service =
+      actor::ActorKeyedService::Get(Profile::FromWebUI(web_ui()));
+  return actor_service ? actor_service->GetActorTaskUiModel() : nullptr;
+}
+
 void ActorTaskSidePanelUI::CreatePageHandler(
+    mojo::PendingRemote<actor_task_side_panel::mojom::Page> page,
     mojo::PendingReceiver<actor_task_side_panel::mojom::PageHandler> receiver) {
   page_handler_ = std::make_unique<ActorTaskSidePanelPageHandler>(
-      std::move(receiver), this);
+      std::move(page), std::move(receiver), this, GetActorTaskUiModel());
 }
 
 void ActorTaskSidePanelUI::CreateTaskListHandler(
     mojo::PendingRemote<actor_task::mojom::TaskListClient> client,
     mojo::PendingReceiver<actor_task::mojom::TaskListHandler> handler) {
-  actor::ActorKeyedService* actor_service =
-      actor::ActorKeyedService::Get(Profile::FromWebUI(web_ui()));
-  actor::ActorTaskUiModel* model =
-      actor_service ? actor_service->GetActorTaskUiModel() : nullptr;
+  actor::ActorTaskUiModel* model = GetActorTaskUiModel();
   if (!model) {
     task_list_handler_.reset();
     return;

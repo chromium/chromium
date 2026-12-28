@@ -16,6 +16,10 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 
+namespace actor {
+class ActorTaskUiModel;
+}  // namespace actor
+
 namespace actor_task {
 class ActorTaskListHandler;
 }  // namespace actor_task
@@ -56,8 +60,11 @@ class ActorTaskSidePanelUI
   }
 
  private:
+  actor::ActorTaskUiModel* GetActorTaskUiModel();
+
   // actor_task_side_panel::mojom::PageHandlerFactory:
   void CreatePageHandler(
+      mojo::PendingRemote<actor_task_side_panel::mojom::Page> page,
       mojo::PendingReceiver<actor_task_side_panel::mojom::PageHandler> receiver)
       override;
 
