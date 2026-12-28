@@ -725,25 +725,6 @@ void LensSearchController::HideOverlay(
   }
 }
 
-void LensSearchController::HideOverlay() {
-  if (state() == State::kOff || !lens_overlay_controller_->IsOverlayShowing()) {
-    return;
-  }
-
-  // This method should only be called when the side panel is open.
-  CHECK(lens_overlay_side_panel_coordinator_->state() !=
-            lens::LensOverlaySidePanelCoordinator::State::kOff,
-        base::NotFatalUntil::M162);
-
-  // If the overlay is showing, the overlay needs to fade out. Play the fade out
-  // animation and then clean up the rest of the UI afterwards.
-  if (lens_overlay_controller_->state() != LensOverlayController::State::kOff) {
-    lens_overlay_controller_->TriggerOverlayFadeOutAnimation(
-        base::BindOnce(&LensSearchController::OnOverlayHidden,
-                       weak_ptr_factory_.GetWeakPtr(), std::nullopt));
-  }
-}
-
 void LensSearchController::MaybeLaunchSurvey() {
   if (!base::FeatureList::IsEnabled(lens::features::kLensOverlaySurvey)) {
     return;
@@ -1154,29 +1135,20 @@ void LensSearchController::CloseLensPart2(
 }
 
 void LensSearchController::OnOverlayHidden(
-    std::optional<lens::LensOverlayDismissalSource> dismissal_source) {
+    lens::LensOverlayDismissalSource dismissal_source) {
   if (state_ == State::kOff) {
     return;
   }
 
   // If the side panel is not open, end the session.
   if (results_panel_router_ && !results_panel_router_->IsEntryShowing()) {
-    // The caller should not have called this function without a dismissal
-    // source if the side panel is not open, because it would leave the Lens
-    // session in an inconsistent state.
-    // TODO(crbug.com/440608864): Make this a CHECK once this is verified.
-    if (!dismissal_source.has_value()) {
-      // Exit early to avoid a crash.
-      CHECK(dismissal_source.has_value(), base::NotFatalUntil::M162);
-      return;
-    }
-    CloseLensPart2(dismissal_source.value());
+    CloseLensPart2(dismissal_source);
     return;
   }
 
   if (dismissal_source ==
       lens::LensOverlayDismissalSource::kOverlayCloseButton) {
-    CloseLensPart2(dismissal_source.value());
+    CloseLensPart2(dismissal_source);
     return;
   }
 

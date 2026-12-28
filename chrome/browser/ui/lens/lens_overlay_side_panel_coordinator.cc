@@ -749,8 +749,9 @@ void LensOverlaySidePanelCoordinator::AimHandshakeReceived() {
 
 void LensOverlaySidePanelCoordinator::AimResultsChanged(bool on_aim) {
   // Close the overlay if the user transitions to the AIM UI.
-  if (on_aim) {
-    lens_search_controller_->HideOverlay();
+  if (on_aim && GetLensOverlayController()->IsOverlayShowing()) {
+    lens_search_controller_->HideOverlay(
+        lens::LensOverlayDismissalSource::kContextualTasksSrpToAimTransition);
   }
   if (side_panel_page_) {
     side_panel_page_->AimResultsChanged(on_aim);
