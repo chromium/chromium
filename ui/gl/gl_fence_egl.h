@@ -5,6 +5,8 @@
 #ifndef UI_GL_GL_FENCE_EGL_H_
 #define UI_GL_GL_FENCE_EGL_H_
 
+#include <memory>
+
 #include "ui/gl/gl_bindings.h"
 #include "ui/gl/gl_export.h"
 #include "ui/gl/gl_fence.h"
@@ -23,6 +25,11 @@ class GL_EXPORT GLFenceEGL : public GLFence {
 
   // Factory method using custom initialization.
   static std::unique_ptr<GLFenceEGL> Create(EGLenum type, EGLint* attribs);
+
+  // Same as Create(), without calling glFlush(). Use when importing an
+  // external native fence FD that does not append commands to the GL stream.
+  static std::unique_ptr<GLFenceEGL> CreateWithoutFlush(EGLenum type,
+                                                        EGLint* attribs);
 
   // On i965, passing an already signalled fence has a large performance
   // cost. See crbug.com/1246254. This function should be called at
@@ -43,7 +50,7 @@ class GL_EXPORT GLFenceEGL : public GLFence {
 
  protected:
   GLFenceEGL();
-  bool InitializeInternal(EGLenum type, EGLint* attribs);
+  bool InitializeInternal(EGLenum type, EGLint* attribs, bool flush = true);
 
   EGLSyncKHR sync_;
   EGLDisplay display_;

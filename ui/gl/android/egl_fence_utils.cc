@@ -4,6 +4,12 @@
 
 #include "ui/gl/android/egl_fence_utils.h"
 
+#include <poll.h>
+
+#include "base/feature_list.h"
+#include "base/logging.h"
+#include "base/posix/eintr_wrapper.h"
+#include "ui/gl/gl_features.h"
 #include "ui/gl/gl_fence_android_native_fence_sync.h"
 
 namespace gl {
@@ -24,14 +30,27 @@ base::ScopedFD CreateEglFenceAndExportFd() {
 }
 
 bool InsertEglFenceAndWait(base::ScopedFD acquire_fence_fd) {
-  int fence_fd = acquire_fence_fd.release();
-
-  // If fence_fd is -1, we do not need synchronization fence and image is ready
-  // to be used immediately. Also we dont need to close any fd. Else we need to
-  // create a sync fence which is used to signal when the buffer is ready to be
-  // consumed.
-  if (fence_fd == -1)
+  if (!acquire_fence_fd.is_valid()) {
     return true;
+  }
+
+  const bool optimize =
+      base::FeatureList::IsEnabled(features::kOptimizeInsertEglFenceAndWait);
+  if (optimize) {
+    // Skip EGL sync import and server wait when the kernel sync_file has
+    // already signaled.
+    struct pollfd pfd = {
+        .fd = acquire_fence_fd.get(),
+        .events = POLLIN,
+    };
+    const int poll_result = HANDLE_EINTR(poll(&pfd, 1, 0));
+    if (poll_result == 1 && (pfd.revents & POLLIN) &&
+        !(pfd.revents & (POLLERR | POLLNVAL))) {
+      return true;
+    }
+  }
+
+  int fence_fd = acquire_fence_fd.release();
 
   // Create attribute-value list with the fence_fd.
   EGLint attribs[] = {EGL_SYNC_NATIVE_FENCE_FD_ANDROID, fence_fd, EGL_NONE};
@@ -40,7 +59,10 @@ bool InsertEglFenceAndWait(base::ScopedFD acquire_fence_fd) {
   // gl_fence_egl.h. This method takes the ownership of the file descriptor if
   // it succeeds.
   std::unique_ptr<gl::GLFenceEGL> egl_fence(
-      gl::GLFenceEGL::Create(EGL_SYNC_NATIVE_FENCE_ANDROID, attribs));
+      optimize
+          ? gl::GLFenceEGL::CreateWithoutFlush(EGL_SYNC_NATIVE_FENCE_ANDROID,
+                                               attribs)
+          : gl::GLFenceEGL::Create(EGL_SYNC_NATIVE_FENCE_ANDROID, attribs));
 
   // If above method fails to create an egl_fence, we need to close the file
   // descriptor.

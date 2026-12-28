@@ -4,6 +4,8 @@
 
 #include "ui/gl/gl_fence_egl.h"
 
+#include <memory>
+
 #include "base/memory/ptr_util.h"
 #include "base/notreached.h"
 #include "ui/gl/egl_util.h"
@@ -50,6 +52,17 @@ std::unique_ptr<GLFenceEGL> GLFenceEGL::Create(EGLenum type, EGLint* attribs) {
 }
 
 // static
+std::unique_ptr<GLFenceEGL> GLFenceEGL::CreateWithoutFlush(EGLenum type,
+                                                           EGLint* attribs) {
+  // Can't use MakeUnique, the no-args constructor is private.
+  auto fence = base::WrapUnique(new GLFenceEGL());
+  if (!fence->InitializeInternal(type, attribs, /*flush=*/false)) {
+    return nullptr;
+  }
+  return fence;
+}
+
+// static
 void GLFenceEGL::CheckEGLFenceBeforeWait() {
   g_check_egl_fence_before_wait = true;
 }
@@ -59,14 +72,17 @@ void GLFenceEGL::FlushBeforeCreateFence() {
   g_flush_before_create_fence = true;
 }
 
-bool GLFenceEGL::InitializeInternal(EGLenum type, EGLint* attribs) {
+bool GLFenceEGL::InitializeInternal(EGLenum type, EGLint* attribs, bool flush) {
   sync_ = EGL_NO_SYNC_KHR;
   display_ = eglGetCurrentDisplay();
   if (display_ != EGL_NO_DISPLAY) {
-    if (g_flush_before_create_fence)
+    if (g_flush_before_create_fence && flush) {
       glFlush();
+    }
     sync_ = eglCreateSyncKHR(display_, type, attribs);
-    glFlush();
+    if (flush) {
+      glFlush();
+    }
   }
   return sync_ != EGL_NO_SYNC_KHR;
 }

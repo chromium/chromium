@@ -36,6 +36,10 @@ GL_EXPORT BASE_DECLARE_FEATURE(kUseCompositorClockVSyncInterval);
 // and 4:2:2 SurfaceControl overlays to prevent odd-coordinate hardware scaler
 // rejections.
 GL_EXPORT BASE_DECLARE_FEATURE(kAndroidYuvOverlayEvenAlignment);
+
+// Skips EGL sync waits for already-signaled sync FDs and avoids calling
+// glFlush() when importing external native fences in InsertEglFenceAndWait().
+GL_EXPORT BASE_DECLARE_FEATURE(kOptimizeInsertEglFenceAndWait);
 #endif  // BUILDFLAG(IS_ANDROID)
 
 GL_EXPORT bool IsAndroidFrameDeadlineEnabled();

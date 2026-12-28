@@ -626,7 +626,10 @@ test("gl_unittests") {
   }
 
   if (is_android) {
-    sources += [ "gl_surface_egl_surface_control_unittest.cc" ]
+    sources += [
+      "android/egl_fence_utils_unittest.cc",
+      "gl_surface_egl_surface_control_unittest.cc",
+    ]
   }
 
   if (enable_vulkan) {
