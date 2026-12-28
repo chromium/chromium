@@ -452,8 +452,10 @@ TEST_F(WebFrameImplTest, ExecuteAsyncJavaScriptHandlesRejection) {
                                inContentWorld:OCMOCK_ANY
                             completionHandler:OCMOCK_ANY])
       .andDo(^(NSInvocation* invocation) {
-        void (^completionHandler)(id, NSError*);
-        [invocation getArgument:&completionHandler atIndex:6];
+        void* raw_handler = nullptr;
+        [invocation getArgument:&raw_handler atIndex:6];
+        void (^completionHandler)(id, NSError*) =
+            (__bridge void (^)(id, NSError*))raw_handler;
         NSError* error =
             [NSError errorWithDomain:WKErrorDomain
                                 code:WKErrorJavaScriptExceptionOccurred
