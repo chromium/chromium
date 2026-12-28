@@ -31,6 +31,8 @@ source_set("eg2_tests") {
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/fullscreen/public:metrics",
     "//ios/chrome/browser/fullscreen/ui_bundled/test:eg_test_support+eg2",
+    "//ios/chrome/browser/infobars/ui_bundled:eg_test_support+eg2",
+    "//ios/chrome/browser/infobars/ui_bundled/banners:public",
     "//ios/chrome/browser/metrics/model:eg_test_support+eg2",
     "//ios/chrome/browser/popup_menu/public",
     "//ios/chrome/browser/shared/model/prefs:pref_names",

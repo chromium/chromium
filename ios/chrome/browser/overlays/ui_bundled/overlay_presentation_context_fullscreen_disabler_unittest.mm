@@ -183,13 +183,14 @@ TEST_F(OverlayPresentationContextFullscreenDisablerTest,
   EXPECT_TRUE(fullscreen_enabled());
 }
 
-// Tests that infobar overlays do not use `kDisabledByOverlay`.
+// Tests that infobar banner and modal overlays disable fullscreen with
+// `kDisabledByInfobar`.
 TEST_F(OverlayPresentationContextFullscreenDisablerTest,
-       DisableForInfobarOverlayDoesNotUseDisabledByOverlay) {
+       DisableForInfobarOverlays) {
   VerifyDisableTriggerForModality(
       OverlayModality::kInfobarBanner,
-      FullscreenModeTransitionTrigger::kForcedByCode);
+      FullscreenModeTransitionTrigger::kDisabledByInfobar);
   VerifyDisableTriggerForModality(
       OverlayModality::kInfobarModal,
-      FullscreenModeTransitionTrigger::kForcedByCode);
+      FullscreenModeTransitionTrigger::kDisabledByInfobar);
 }

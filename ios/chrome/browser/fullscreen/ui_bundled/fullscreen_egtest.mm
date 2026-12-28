@@ -17,6 +17,9 @@
 #import "components/translate/core/browser/translate_pref_names.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/test/fullscreen_app_interface.h"
+#import "ios/chrome/browser/infobars/ui_bundled/banners/infobar_banner_constants.h"
+#import "ios/chrome/browser/infobars/ui_bundled/infobar_earl_grey_ui_test_util.h"
+#import "ios/chrome/browser/infobars/ui_bundled/infobar_manager_app_interface.h"
 #import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
 #import "ios/chrome/browser/popup_menu/public/popup_menu_constants.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -1038,6 +1041,61 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
   [[EarlGrey selectElementWithMatcher:chrome_test_util::OKButton()]
       performAction:grey_tap()];
+}
+
+// Tests that presenting an infobar banner while in fullscreen exits fullscreen
+// and records `kDisabledByInfobar`.
+- (void)testInfobarExitsFullscreen {
+  _responses["/tallpage"] =
+      base::StringPrintf("<p style='height:%dem'>Tall page</p>", kPageHeightEM);
+
+  const GURL URL = self.testServer->GetURL("/tallpage");
+  [ChromeEarlGrey loadURL:URL withTimeout:kWaitForPageLoadTimeout];
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+  [ChromeEarlGrey waitForPageToFinishLoading];
+  [ChromeEarlGrey waitForWebStateContainingText:"Tall page"];
+
+  // Wait for WebKit to commit the tall page's content size to the scroll view
+  // before swiping to enter fullscreen.
+  GREYAssertTrue(WaitUntilConditionOrTimeout(
+                     kWaitForPageLoadTimeout,
+                     ^bool {
+                       return ![FullscreenAppInterface isScrolledToBottom];
+                     }),
+                 @"Page content height was not initialized.");
+
+  HideToolbarUsingUI();
+  [ChromeEarlGreyUI waitForToolbarVisible:NO];
+
+  GREYAssertNil([MetricsAppInterface setupHistogramTester],
+                @"Failed to set up histogram tester.");
+  [self addTeardownBlock:^{
+    GREYAssertNil([MetricsAppInterface releaseHistogramTester],
+                  @"Failed to release histogram tester.");
+  }];
+
+  GREYAssertTrue([InfobarManagerAppInterface
+                     addTestInfoBarToCurrentTabWithMessage:@"TestInfoBar"],
+                 @"Failed to add infobar to test tab.");
+  [InfobarEarlGreyUI waitUntilInfobarBannerVisibleOrTimeout:YES];
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+
+  NSError* exitError = [MetricsAppInterface
+      expectUniqueSampleWithCount:1
+                        forBucket:static_cast<int>(
+                                      FullscreenModeTransitionTrigger::
+                                          kDisabledByInfobar)
+                     forHistogram:
+                         @(kExitFullscreenModeTransitionTriggerHistogram)];
+  GREYAssertNil(exitError, @"Histogram error: %@", exitError);
+
+  [[EarlGrey
+      selectElementWithMatcher:grey_allOf(grey_buttonTitle(@"OK"),
+                                          grey_sufficientlyVisible(), nil)]
+      performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:grey_accessibilityID(
+                                                 kInfobarBannerViewIdentifier)];
 }
 
 // Tests that tapping on the collapsed primary toolbar exits force fullscreen

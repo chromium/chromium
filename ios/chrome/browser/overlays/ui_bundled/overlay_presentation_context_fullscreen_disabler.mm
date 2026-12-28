@@ -23,6 +23,7 @@ FullscreenModeTransitionTrigger FullscreenTriggerForModality(
       return FullscreenModeTransitionTrigger::kDisabledByOverlay;
     case OverlayModality::kInfobarBanner:
     case OverlayModality::kInfobarModal:
+      return FullscreenModeTransitionTrigger::kDisabledByInfobar;
     case OverlayModality::kTesting:
       return FullscreenModeTransitionTrigger::kForcedByCode;
     case OverlayModality::kWatermark:
