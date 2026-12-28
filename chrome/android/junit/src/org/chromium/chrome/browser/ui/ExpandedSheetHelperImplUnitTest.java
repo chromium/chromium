@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.TabObscuringHandler;
@@ -26,7 +27,8 @@ import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
 /** Unit tests for ExpandedSheetHelperImpl. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ExpandedSheetHelperImplUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ModalDialogManager mModalDialogManager;
     @Spy private TabObscuringHandler mTabObscuringHandler;

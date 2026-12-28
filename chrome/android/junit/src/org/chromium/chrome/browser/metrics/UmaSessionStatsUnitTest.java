@@ -17,8 +17,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
@@ -40,7 +42,8 @@ public class UmaSessionStatsUnitTest {
     private static final String HISTOGRAM_PAGE_LOADED_IN_TABLET_MODE =
             "Android.Foldable.PageLoadedInTabletMode";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private UmaSessionStats.Natives mUmaSessionStatsJniMock;
     @Mock private Tab mTab;
@@ -54,13 +57,13 @@ public class UmaSessionStatsUnitTest {
         mUmaSessionStats = new UmaSessionStats(activity);
 
         when(mTab.getContext()).thenReturn(activity);
-        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
     }
 
     @Test
     @Config(qualifiers = "sw600dp")
     public void testRecordPageLoadStats_foldable_tabletMode() {
         DeviceInfo.setIsFoldableForTesting(true);
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
 
         var histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(HISTOGRAM_PAGE_LOADED_IN_TABLET_MODE, true);
@@ -74,6 +77,7 @@ public class UmaSessionStatsUnitTest {
     @Config(qualifiers = "sw400dp")
     public void testRecordPageLoadStats_foldable_phoneMode() {
         DeviceInfo.setIsFoldableForTesting(true);
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
 
         var histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -88,6 +92,7 @@ public class UmaSessionStatsUnitTest {
     @Config(qualifiers = "sw600dp")
     public void testRecordPageLoadStats_notFoldable() {
         DeviceInfo.setIsFoldableForTesting(false);
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
 
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
@@ -104,6 +109,7 @@ public class UmaSessionStatsUnitTest {
     public void testRecordPageLoadStats_foldable_noActivity() {
         DeviceInfo.setIsFoldableForTesting(true);
         when(mTab.getContext()).thenReturn(ContextUtils.getApplicationContext());
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
 
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
@@ -133,6 +139,7 @@ public class UmaSessionStatsUnitTest {
     public void testRecordPageLoadStats_topToEdge_notOptedInWebPage() {
         EdgeToEdgeUtils.setAlwaysDrawWebEdgeToEdgeForTesting(false);
         when(mTab.isNativePage()).thenReturn(false);
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
 
         mUmaSessionStats.recordPageLoadStats(mTab);
 
@@ -143,8 +150,15 @@ public class UmaSessionStatsUnitTest {
     @Config(sdk = VERSION_CODES.R)
     @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/false")
     public void testRecordPageLoadStats_topToEdge_refactorOnlyNtp_notRecorded() {
-        NativePage nativePage = mock(NativePage.class);
-        when(nativePage.supportsEdgeToEdgeOnTop()).thenReturn(true);
+        // Use a default Answer instead of when(...) so STRICT_STUBS allows the short-circuit when
+        // enable_top_edge_to_edge=false, while still returning true if the guard is bypassed.
+        NativePage nativePage =
+                mock(
+                        NativePage.class,
+                        inv ->
+                                "supportsEdgeToEdgeOnTop".equals(inv.getMethod().getName())
+                                        ? true
+                                        : Mockito.RETURNS_DEFAULTS.answer(inv));
         when(mTab.isNativePage()).thenReturn(true);
         when(mTab.getNativePage()).thenReturn(nativePage);
 

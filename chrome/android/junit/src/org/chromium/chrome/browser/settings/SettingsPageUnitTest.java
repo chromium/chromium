@@ -31,6 +31,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -54,7 +55,8 @@ import java.util.function.Function;
  */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SettingsPageUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Rule
     public ActivityScenarioRule<TestActivity> mActivityScenarios =
@@ -81,11 +83,6 @@ public class SettingsPageUnitTest {
     public void setup() {
         mActivityScenarios.getScenario().onActivity(activity -> mActivity = activity);
         when(mNativePageHost.getContext()).thenReturn(mActivity);
-        when(mNativePageHost.createEdgeToEdgePadAdjuster(any()))
-                .thenAnswer(
-                        invocation ->
-                                EdgeToEdgeControllerFactory.createForViewAndObserveSupplier(
-                                        invocation.getArgument(0), mEdgeToEdgeSupplier));
 
         mSettingsPage =
                 new SettingsPage(
@@ -113,6 +110,11 @@ public class SettingsPageUnitTest {
 
     @Test
     public void testEdgeToEdge() {
+        when(mNativePageHost.createEdgeToEdgePadAdjuster(any()))
+                .thenAnswer(
+                        invocation ->
+                                EdgeToEdgeControllerFactory.createForViewAndObserveSupplier(
+                                        invocation.getArgument(0), mEdgeToEdgeSupplier));
         assertTrue("SettingsPage should support E2E.", mSettingsPage.supportsEdgeToEdgeOnBottom());
 
         verify(mFragmentDelegate)
