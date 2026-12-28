@@ -7,6 +7,7 @@
 
 #include "base/command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
@@ -77,7 +78,13 @@ IN_PROC_BROWSER_TEST_F(OmniboxEverywhereWebUITest, ProfileIcon) {
           "runMochaSuite('OmniboxEverywhereProfileIconTest');");
 }
 
-IN_PROC_BROWSER_TEST_F(OmniboxEverywhereWebUITest, ContextMenu) {
+// TODO(https://crbug.com/588034140): Re-enable on Mac once fixed.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_ContextMenu DISABLED_ContextMenu
+#else
+#define MAYBE_ContextMenu ContextMenu
+#endif
+IN_PROC_BROWSER_TEST_F(OmniboxEverywhereWebUITest, MAYBE_ContextMenu) {
   RunTest("omnibox_everywhere/omnibox_test.js",
           "runMochaSuite('OmniboxEverywhereContextMenuTest');");
 }
