@@ -56,6 +56,15 @@ std::string_view StreamTypeToStringView(AAudioStreamWrapper::StreamType type) {
   return type == AAudioStreamWrapper::StreamType::kInput ? "Input" : "Output";
 }
 
+AAudioStreamWrapper::Result ToStreamResult(aaudio_result_t result) {
+  if (result == AAUDIO_OK) {
+    return AAudioStreamWrapper::Result::kOk;
+  }
+  return result == AAUDIO_ERROR_DISCONNECTED
+             ? AAudioStreamWrapper::Result::kDisconnected
+             : AAudioStreamWrapper::Result::kError;
+}
+
 void LogSparseHistogram(std::string_view prefix,
                         AAudioStreamWrapper::StreamType type,
                         AudioLatency::Type latency_tag,
@@ -662,7 +671,7 @@ void AAudioStreamWrapper::Close() {
   is_closed_ = true;
 }
 
-bool AAudioStreamWrapper::Start() {
+AAudioStreamWrapper::Result AAudioStreamWrapper::Start() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(aaudio_stream_);
   CHECK(!is_closed_);
@@ -678,10 +687,10 @@ bool AAudioStreamWrapper::Start() {
                 << AAudio_convertResultToText(result);
   }
 
-  return result == AAUDIO_OK;
+  return ToStreamResult(result);
 }
 
-bool AAudioStreamWrapper::Stop() {
+AAudioStreamWrapper::Result AAudioStreamWrapper::Stop() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!is_closed_);
   TRACE_EVENT("audio", "AAudioStreamWrapper::Stop", "this",
@@ -689,7 +698,7 @@ bool AAudioStreamWrapper::Stop() {
               StreamTypeToStringView(stream_type_));
 
   if (!aaudio_stream_) {
-    return true;
+    return Result::kOk;
   }
 
   // Note: This call may or may not be asynchronous, depending on the Android
@@ -701,7 +710,7 @@ bool AAudioStreamWrapper::Stop() {
                         AAudio_convertResultToText(result));
     DLOG(ERROR) << "Failed to stop audio stream, result: "
                 << AAudio_convertResultToText(result);
-    return false;
+    return ToStreamResult(result);
   }
 
   // Wait for AAUDIO_STREAM_STATE_STOPPED, but do not explicitly check for the
@@ -718,7 +727,7 @@ bool AAudioStreamWrapper::Stop() {
                         AAudio_convertStreamStateToText(next_state));
   }
 
-  return true;
+  return Result::kOk;
 }
 
 std::optional<android::AudioDeviceId> AAudioStreamWrapper::GetActualDeviceId() {

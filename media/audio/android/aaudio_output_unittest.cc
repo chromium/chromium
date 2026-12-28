@@ -15,6 +15,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "media/audio/android/aaudio_stream_wrapper.h"
 #include "media/audio/android/audio_device.h"
 #include "media/audio/audio_features.h"
 #include "media/audio/mock_audio_source_callback.h"
@@ -30,6 +31,8 @@ using ::testing::NotNull;
 namespace media {
 
 namespace {
+
+using ErrorType = AudioOutputStream::AudioSourceCallback::ErrorType;
 
 constexpr int kBurstFrames = 192;  // 4ms AAudio burst at 48kHz.
 
@@ -73,6 +76,20 @@ class AAudioOutputStreamTest : public testing::Test {
   void StartWithCallback(AudioOutputStream::AudioSourceCallback* callback) {
     base::AutoLock al(stream_->lock_);
     stream_->callback_ = callback;
+  }
+
+  bool IsDeviceChanged() {
+    base::AutoLock al(stream_->lock_);
+    return stream_->device_changed_;
+  }
+
+  void HandleStartFailure(AAudioStreamWrapper::Result result) {
+    stream_->HandleStartFailure(result);
+  }
+
+  void ReportFailure(AudioOutputStream::AudioSourceCallback* error_callback,
+                     AAudioStreamWrapper::Result result) {
+    stream_->ReportFailure(error_callback, result);
   }
 
   base::test::SingleThreadTaskEnvironment task_environment_;
@@ -140,6 +157,72 @@ TEST_F(AAudioOutputStreamTest, FlushClearsPullFifo) {
   EXPECT_THAT(burst, testing::Each(0.25f));
 
   stream_->Stop();
+}
+
+TEST_F(AAudioOutputStreamTest, StartDisconnectedReportsDeviceChange) {
+  testing::StrictMock<MockAudioSourceCallback> source;
+  StartWithCallback(&source);
+
+  EXPECT_CALL(source, OnError(ErrorType::kDeviceChange));
+  HandleStartFailure(AAudioStreamWrapper::Result::kDisconnected);
+  testing::Mock::VerifyAndClearExpectations(&source);
+
+  testing::StrictMock<MockAudioSourceCallback> second_source;
+  EXPECT_CALL(second_source, OnError(ErrorType::kDeviceChange));
+  stream_->Start(&second_source);
+}
+
+TEST_F(AAudioOutputStreamTest, StartErrorReportsUnknown) {
+  testing::StrictMock<MockAudioSourceCallback> source;
+  StartWithCallback(&source);
+
+  EXPECT_CALL(source, OnError(ErrorType::kUnknown));
+  HandleStartFailure(AAudioStreamWrapper::Result::kError);
+  testing::Mock::VerifyAndClearExpectations(&source);
+
+  EXPECT_FALSE(IsDeviceChanged());
+  stream_->OnError();
+}
+
+TEST_F(AAudioOutputStreamTest,
+       StartFailureAfterConcurrentDeviceChangeDoesNotDoubleReport) {
+  testing::StrictMock<MockAudioSourceCallback> source;
+  StartWithCallback(&source);
+
+  EXPECT_CALL(source, OnError(ErrorType::kDeviceChange));
+  stream_->OnDeviceChange();
+  testing::Mock::VerifyAndClearExpectations(&source);
+
+  HandleStartFailure(AAudioStreamWrapper::Result::kError);
+  stream_->OnDeviceChange();
+}
+
+TEST_F(AAudioOutputStreamTest, StopDisconnectedReportsDeviceChange) {
+  testing::StrictMock<MockAudioSourceCallback> source;
+
+  EXPECT_CALL(source, OnError(ErrorType::kDeviceChange));
+  ReportFailure(&source, AAudioStreamWrapper::Result::kDisconnected);
+  testing::Mock::VerifyAndClearExpectations(&source);
+
+  EXPECT_CALL(source, OnError(ErrorType::kDeviceChange));
+  stream_->Start(&source);
+}
+
+TEST_F(AAudioOutputStreamTest, StopErrorReportsUnknown) {
+  testing::StrictMock<MockAudioSourceCallback> source;
+
+  EXPECT_CALL(source, OnError(ErrorType::kUnknown));
+  ReportFailure(&source, AAudioStreamWrapper::Result::kError);
+  EXPECT_FALSE(IsDeviceChanged());
+}
+
+TEST_F(AAudioOutputStreamTest,
+       StopFailureAfterConcurrentDeviceChangeReportsDeviceChange) {
+  testing::StrictMock<MockAudioSourceCallback> source;
+  stream_->OnDeviceChange();
+
+  EXPECT_CALL(source, OnError(ErrorType::kDeviceChange));
+  ReportFailure(&source, AAudioStreamWrapper::Result::kError);
 }
 
 }  // namespace media

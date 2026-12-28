@@ -31,6 +31,14 @@ class AAudioStreamWrapper {
     kOutput,
   };
 
+  // Outcome of `Start()` and `Stop()`. `kDisconnected` indicates the stream
+  // was disconnected by the OS and must be closed and reopened.
+  enum class Result {
+    kOk,
+    kDisconnected,
+    kError,
+  };
+
   // Interface to report errors or provide/request audio data.
   // Called on AAudio's realtime audio thread.
   // Do not perform blocking operations from these callback, or call
@@ -59,10 +67,10 @@ class AAudioStreamWrapper {
   ~AAudioStreamWrapper();
 
   // Manage the underlying stream's lifetime.
-  // Returns whether the operation was successful.
+  // `Open()` returns whether the stream was successfully opened.
   bool Open();
-  bool Start();
-  bool Stop();
+  Result Start();
+  Result Stop();
   void Close();  // No other calls should be made after this one.
 
   // Called on AAudio's realtime thread. Forwards calls to `callback_`.

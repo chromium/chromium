@@ -60,6 +60,9 @@ class MEDIA_EXPORT AAudioOutputStream
   friend class AAudioOutputStreamTest;
 
   void CreateAudioBusAndFifo();
+  void HandleStartFailure(AAudioStreamWrapper::Result result);
+  void ReportFailure(AudioSourceCallback* error_callback,
+                     AAudioStreamWrapper::Result result);
   void RefillFifo(int frame_delay, AudioBus* destination);
   bool PullDataFromSource(base::TimeDelta delay,
                           base::TimeTicks delay_timestamp,

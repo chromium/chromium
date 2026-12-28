@@ -142,7 +142,8 @@ void AAudioInputStream::Start(AudioInputCallback* callback) {
   // Acquire the Bluetooth SCO state before starting the stream. The Android
   // framework requires SCO to be active before the stream is started.
   audio_manager_->AcquireScoState(this);
-  if (stream_wrapper_->Start() || RetryStart()) {
+  if (stream_wrapper_->Start() == AAudioStreamWrapper::Result::kOk ||
+      RetryStart()) {
     return;
   }
   // Release the SCO state if the stream failed to start.
@@ -180,7 +181,7 @@ bool AAudioInputStream::RetryStart() {
                << device_.GetId().ToAAudioDeviceId();
     return false;
   }
-  if (stream_wrapper_->Start()) {
+  if (stream_wrapper_->Start() == AAudioStreamWrapper::Result::kOk) {
     LOG(WARNING) << "AAudio input stream started on retry for device "
                  << device_.GetId().ToAAudioDeviceId();
     return true;
@@ -212,7 +213,7 @@ void AAudioInputStream::Stop() {
   // Release the Bluetooth SCO state as the stream is stopping.
   audio_manager_->ReleaseScoState(this);
 
-  if (!stream_wrapper_->Stop()) {
+  if (stream_wrapper_->Stop() != AAudioStreamWrapper::Result::kOk) {
     temp_error_callback->OnError(Error::kRuntimeError);
   }
 }
@@ -359,7 +360,8 @@ void AAudioInputStream::HandleDeviceChange() {
   // audio routing (e.g. Bluetooth SCO) can be configured correctly.
   audio_manager_->OnAAudioInputStreamDeviceChanged(this);
 
-  if (!stream_wrapper_->Start() && !RetryStart()) {
+  if (stream_wrapper_->Start() != AAudioStreamWrapper::Result::kOk &&
+      !RetryStart()) {
     // Release the SCO state as the stream failed to start.
     audio_manager_->ReleaseScoState(this);
     base::AutoLock al(lock_);

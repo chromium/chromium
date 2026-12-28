@@ -4,6 +4,7 @@
 
 #include "media/audio/android/aaudio_output.h"
 
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -107,42 +108,82 @@ void AAudioOutputStream::Start(AudioSourceCallback* callback) {
     callback_ = callback;
   }
 
-  if (stream_wrapper_.Start()) {
-    // Successfully started `stream_wrapper_`.
-    return;
+  const AAudioStreamWrapper::Result result = stream_wrapper_.Start();
+  if (result != AAudioStreamWrapper::Result::kOk) {
+    HandleStartFailure(result);
   }
+}
 
+void AAudioOutputStream::HandleStartFailure(
+    AAudioStreamWrapper::Result result) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK_NE(result, AAudioStreamWrapper::Result::kOk);
+
+  AudioSourceCallback* error_callback = nullptr;
   {
     base::AutoLock al(lock_);
-    callback_->OnError(AudioSourceCallback::ErrorType::kUnknown);
+    CHECK(callback_);
+    // A concurrent OnDeviceChange() while `callback_` was set already reported
+    // kDeviceChange; avoid reporting a second error.
+    if (!device_changed_) {
+      error_callback = callback_;
+    }
     callback_ = nullptr;
+  }
+
+  if (error_callback) {
+    ReportFailure(error_callback, result);
   }
 }
 
 void AAudioOutputStream::Stop() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  AudioSourceCallback* temp_error_callback;
+  AudioSourceCallback* temp_error_callback = nullptr;
   {
     base::AutoLock al(lock_);
     if (!callback_) {
       return;
     }
 
-    // Save a copy of copy of the callback for error reporting.
-    temp_error_callback = callback_;
+    // A device change seen while `callback_` was set was already reported in
+    // OnDeviceChange(); avoid reporting a second error if Stop() fails.
+    if (!device_changed_) {
+      temp_error_callback = callback_;
+    }
 
     // OnAudioDataRequested should no longer provide data from this point on.
     callback_ = nullptr;
-
-    if (pull_fifo_) {
-      pull_fifo_->Clear();
-    }
   }
 
-  if (!stream_wrapper_.Stop()) {
-    temp_error_callback->OnError(AudioSourceCallback::ErrorType::kUnknown);
+  if (pull_fifo_) {
+    pull_fifo_->Clear();
   }
+
+  const AAudioStreamWrapper::Result result = stream_wrapper_.Stop();
+  if (result != AAudioStreamWrapper::Result::kOk && temp_error_callback) {
+    ReportFailure(temp_error_callback, result);
+  }
+}
+
+void AAudioOutputStream::ReportFailure(AudioSourceCallback* error_callback,
+                                       AAudioStreamWrapper::Result result) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(error_callback);
+  CHECK_NE(result, AAudioStreamWrapper::Result::kOk);
+
+  bool is_disconnected = result == AAudioStreamWrapper::Result::kDisconnected;
+  {
+    base::AutoLock al(lock_);
+    // OnDeviceChange() stays silent once `callback_` is cleared, so upgrade a
+    // concurrent device change to kDeviceChange here.
+    device_changed_ |= is_disconnected;
+    is_disconnected = device_changed_;
+  }
+
+  error_callback->OnError(is_disconnected
+                              ? AudioSourceCallback::ErrorType::kDeviceChange
+                              : AudioSourceCallback::ErrorType::kUnknown);
 }
 
 bool AAudioOutputStream::OnAudioDataRequested(base::span<float> audio_data) {
