@@ -4,6 +4,7 @@
 
 #include "chrome/browser/performance_manager/policies/background_tab_loading_policy.h"
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -385,7 +386,7 @@ TEST_F(BackgroundTabLoadingPolicyTest, MaxTabsToRestore) {
   // Create more than kMaxTabsToLoad PageNodes to restore.
   std::vector<TestNodeWrapper<PageNodeImpl>> page_nodes;
   std::vector<PageNodeData> to_load;
-  for (int i = 0; i < policy()->kMaxTabsToLoad + 2; i++) {
+  for (uint32_t i = 0; i < policy()->kMaxTabsToLoad + 2; i++) {
     page_nodes.push_back(CreateNode<PageNodeImpl>());
     to_load.emplace_back(page_nodes.back().get()->GetWeakPtr());
 

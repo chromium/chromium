@@ -372,10 +372,6 @@ source_set("unit_tests") {
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
-
-    # Inherits -Wno-sign-compare via fuzztest_public_config. See
-    # crbug.com/527094632.
-    "//third_party/fuzztest",
   ]
 
   if ((is_linux || is_chromeos) && use_dbus) {
@@ -471,7 +467,6 @@ source_set("browser_tests") {
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_test_utils",
     "//components/performance_manager/test_support:test_support_common",
-    "//content/test:browsertest_support",
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
@@ -496,17 +491,13 @@ source_set("browser_tests") {
     deps += [
       "//chrome/browser/apps/link_capturing:test_support",
       "//chrome/browser/resource_coordinator:utils",
-      "//chrome/browser/ui:browser_window_header",
-      "//chrome/browser/ui/browser_window",
-      "//chrome/browser/web_applications:web_applications_test_support",
-
-      # Inherits -Wno-sign-compare via fuzztest_public_config. See
-      # crbug.com/527094632.
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_tabstrip",
+      "//chrome/browser/ui:browser_window_header",
+      "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/web_applications:test_support",
+      "//chrome/browser/web_applications:web_applications_test_support",
       "//chrome/test/base:chrome_test_path_utils",
-      "//third_party/fuzztest",
     ]
 
     if (enable_extensions_core) {
