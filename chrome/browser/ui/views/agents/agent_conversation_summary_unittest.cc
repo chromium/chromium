@@ -128,5 +128,14 @@ TEST(AgentConversationSummaryTest, CountsDeliveredNotificationsAcrossAgents) {
             SummarizeConversations(agents, &manager));
 }
 
+TEST(AgentConversationSummaryTest, SkipsStandaloneTasks) {
+  Agent::Conversation standalone = CreateConversation(Status::kOngoing);
+  standalone.is_standalone_task = true;
+  std::vector<Agent> agents;
+  agents.push_back(
+      CreateAgent("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", {std::move(standalone)}));
+  EXPECT_TRUE(SummarizeConversations(agents, nullptr).IsEmpty());
+}
+
 }  // namespace
 }  // namespace agents

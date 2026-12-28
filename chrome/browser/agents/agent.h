@@ -192,6 +192,10 @@ struct Agent {
     // captured when this conversation's most recent task stopped via
     // `StopTask()`, cleared when a new task starts. Managed by `AgentService`.
     std::optional<std::vector<AllowedOriginEntry>> last_task_allowed_origins;
+    // True for implicit task-only entries created by
+    // `AgentService::StartStandaloneTask()`. Removed by `StopTask()` so
+    // standalone tasks do not leave permanent `kOngoing` entries behind.
+    bool is_standalone_task = false;
   };
 
   // An additional item shown in the agent's flyout menu.

@@ -4493,5 +4493,107 @@ TEST_F(AgentServiceTest, NotificationManagerCleansUpOnExtensionUnload) {
   EXPECT_TRUE(manager->GetDelivered(extension->id()).empty());
 }
 
+TEST_F(AgentServiceTest, StandaloneTaskLifecycleAndSessionDetachment) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Task Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(extension);
+
+  // StartStandaloneTask works without a prior SetConversations() call.
+  Agent::Conversation::Task task;
+  task.title = u"Research";
+  task.description = u"Compare options";
+  task.permissions.allowed_read_tabs = {tabs::TabHandle(1)};
+  task.permissions.allowed_write_tabs = {tabs::TabHandle(2)};
+  const url::Origin example = url::Origin::Create(GURL("https://example.com"));
+  task.permissions.allowed_origins = {example};
+  task.permissions.allowed_origin_sources[example] =
+      OriginPermissionSource::kAgent;
+
+  ASSERT_TRUE(service->StartStandaloneTask(extension->id(), "task-1", task));
+  // Duplicate active taskId is rejected.
+  EXPECT_FALSE(service->StartStandaloneTask(extension->id(), "task-1", task));
+
+  // While the standalone task is active, toolbar status reflects kOngoing.
+  const Agent* agent = service->GetAgent(extension->id());
+  ASSERT_NE(nullptr, agent);
+  EXPECT_EQ(Agent::Status::kOngoing, agent->GetStatus());
+
+  // Attaching a BiDi session grants access while active.
+  AgentPermissionsManager* manager =
+      RegisterAndAttachSession(service, extension->id(), "sess-1", "task-1");
+  ASSERT_NE(nullptr, manager);
+  navigables_["nav-2"] = {.tab = tabs::TabHandle(2)};
+  EXPECT_TRUE(
+      RequestAccess(manager, "sess-1", {{"nav-2", TabAccessLevel::kWrite}})
+          .approved);
+
+  // Legacy SetConversations() preserves live standalone tasks.
+  Agent::Conversation legacy_conv;
+  legacy_conv.id = "legacy-1";
+  legacy_conv.title = u"Legacy";
+  legacy_conv.status = Agent::Conversation::Status::kFinished;
+  ASSERT_TRUE(service->SetConversations(extension->id(), {legacy_conv}));
+  // Newly reported finished conversations start unseen; mark seen so post-stop
+  // status reflects only the standalone task being cleared.
+  ASSERT_TRUE(service->MarkConversationsSeen(extension->id()));
+  EXPECT_EQ(Agent::Status::kOngoing, agent->GetStatus());
+  EXPECT_EQ(1u, service->GetActiveTasks(extension->id()).size());
+
+  std::vector<ActiveTaskInfo> active = service->GetActiveTasks(extension->id());
+  ASSERT_EQ(1u, active.size());
+  EXPECT_EQ("task-1", active[0].task_id);
+  EXPECT_EQ(u"Research", active[0].title);
+  EXPECT_EQ(u"Compare options", active[0].description);
+  EXPECT_THAT(active[0].permissions.allowed_write_tabs,
+              testing::UnorderedElementsAre(tabs::TabHandle(2)));
+
+  // Live snapshot matches active task.
+  auto live_snap =
+      service->GetTaskPermissionsSnapshot(extension->id(), "task-1");
+  ASSERT_TRUE(live_snap.has_value());
+  EXPECT_THAT(live_snap->allowed_read_tabs,
+              testing::UnorderedElementsAre(tabs::TabHandle(1)));
+  EXPECT_THAT(live_snap->allowed_write_tabs,
+              testing::UnorderedElementsAre(tabs::TabHandle(2)));
+  ASSERT_EQ(1u, live_snap->allowed_origins.size());
+  EXPECT_EQ(example, live_snap->allowed_origins[0].origin);
+
+  // StopTask removes the implicit standalone entry (so status returns to
+  // kIdle and conversations do not leak) and detaches BiDi sessions
+  // permanently.
+  ASSERT_TRUE(service->StopTask(extension->id(), "task-1"));
+  EXPECT_TRUE(service->GetActiveTasks(extension->id()).empty());
+  EXPECT_EQ(1u, agent->conversations.size());
+  EXPECT_EQ("legacy-1", agent->conversations[0].id);
+  EXPECT_EQ(Agent::Status::kIdle, agent->GetStatus());
+  EXPECT_FALSE(service->GetTaskPermissionsSnapshot(extension->id(), "task-1")
+                   .has_value());
+
+  // Restarting with the same taskId does NOT re-enable the detached session.
+  ASSERT_TRUE(service->StartStandaloneTask(extension->id(), "task-1", task));
+  EXPECT_FALSE(
+      RequestAccess(manager, "sess-1", {{"nav-2", TabAccessLevel::kWrite}})
+          .approved);
+  EXPECT_FALSE(manager->AttachSession("sess-1", "task-1"));
+  // A legacy SetConversations() reusing the standalone task's ID without an
+  // `active_task` must preserve `is_standalone_task` so StopTask() still
+  // removes the entry.
+  Agent::Conversation matching_conv;
+  matching_conv.id = "task-1";
+  matching_conv.title = u"Legacy Rename";
+  matching_conv.status = Agent::Conversation::Status::kOngoing;
+  ASSERT_TRUE(
+      service->SetConversations(extension->id(), {legacy_conv, matching_conv}));
+  ASSERT_TRUE(service->StopTask(extension->id(), "task-1"));
+  EXPECT_EQ(1u, agent->conversations.size());
+  EXPECT_EQ("legacy-1", agent->conversations[0].id);
+  EXPECT_FALSE(service->GetTaskPermissionsSnapshot(extension->id(), "task-1")
+                   .has_value());
+}
+
 }  // namespace
 }  // namespace agents

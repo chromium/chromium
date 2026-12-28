@@ -666,6 +666,66 @@ TEST_F(AgentPermissionsManagerTest,
   EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-2"), std::nullopt);
 }
 
+// `DetachSessionsForConversation()` permanently detaches sessions bound to the
+// target conversation, revokes their grants asynchronously, rejects
+// re-attachment, and prevents regaining access if the conversation ID starts a
+// new task later.
+TEST_F(AgentPermissionsManagerTest, DetachSessionsForConversation) {
+  AddConversationWithTask("task-1").permissions.allowed_write_tabs = {
+      tabs::TabHandle(1)};
+  AddConversationWithTask("task-2").permissions.allowed_write_tabs = {
+      tabs::TabHandle(2)};
+  navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
+  navigables_["nav-2"] = {.tab = tabs::TabHandle(2)};
+
+  RegisterAndAttach("session-1", "task-1");
+  RegisterAndAttach("session-2", "task-2");
+  ASSERT_TRUE(
+      RequestAccess("session-1", {{"nav-1", TabAccessLevel::kWrite}}).approved);
+  ASSERT_TRUE(
+      RequestAccess("session-2", {{"nav-2", TabAccessLevel::kWrite}}).approved);
+
+  std::vector<std::pair<NavigableAccessLevels, std::optional<std::string>>>
+      changes1;
+  bool session2_notified = false;
+  manager_.SetOnAccessChanged(
+      "session-1",
+      base::BindRepeating(
+          [](std::vector<std::pair<NavigableAccessLevels,
+                                   std::optional<std::string>>>* out,
+             const NavigableAccessLevels& navigables,
+             std::optional<std::string> reason) {
+            out->emplace_back(navigables, std::move(reason));
+          },
+          &changes1));
+  manager_.SetOnAccessChanged(
+      "session-2",
+      base::BindRepeating([](bool* called, const NavigableAccessLevels&,
+                             std::optional<std::string>) { *called = true; },
+                          &session2_notified));
+
+  manager_.DetachSessionsForConversation("task-1", "The task stopped.");
+  EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-1"),
+            NavigableAccessLevels());
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(changes1.size(), 1u);
+  EXPECT_EQ(changes1[0].first,
+            NavigableAccessLevels({{"nav-1", TabAccessLevel::kNone}}));
+  EXPECT_EQ(changes1[0].second, "The task stopped.");
+  EXPECT_FALSE(session2_notified);
+
+  // Even while task-1 still has an active task (or is restarted with the same
+  // ID), the detached session cannot regain access or re-attach to any task.
+  EXPECT_FALSE(
+      RequestAccess("session-1", {{"nav-1", TabAccessLevel::kWrite}}).approved);
+  EXPECT_FALSE(manager_.AttachSession("session-1", "task-1"));
+  EXPECT_FALSE(manager_.AttachSession("session-1", "task-2"));
+
+  // Unrelated sessions remain attached and unaffected.
+  EXPECT_TRUE(
+      RequestAccess("session-2", {{"nav-2", TabAccessLevel::kWrite}}).approved);
+}
+
 // `RequestAccess()` CHECK-fails for an unregistered session, and
 // `SetOnAccessChanged()` ignores it.
 TEST(AgentPermissionsManagerDeathTest,

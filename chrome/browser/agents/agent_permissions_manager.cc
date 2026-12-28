@@ -127,6 +127,7 @@ struct AgentPermissionsManager::SessionState {
   base::flat_map<std::string, tabs::TabHandle> granted_tabs;
   AccessChangedCallback access_changed_listener;
   std::optional<std::string> conversation_id;
+  bool detached = false;
   base::WeakPtrFactory<SessionState> weak_factory{this};
 };
 
@@ -164,7 +165,7 @@ bool AgentPermissionsManager::AttachSession(std::string_view session_id,
                                             std::string_view conversation_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   SessionState* session = base::FindPtrOrNull(sessions_, session_id);
-  if (!session || session->conversation_id.has_value()) {
+  if (!session || session->conversation_id.has_value() || session->detached) {
     return false;
   }
   if (!conversation_lookup_.Run(conversation_id)) {
@@ -259,6 +260,33 @@ void AgentPermissionsManager::ReconcileSessions(
       }
       ++it;
     }
+    if (!lowered.empty() && session->access_changed_listener) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(&SessionState::DeliverAccessChanged,
+                                    session->weak_factory.GetWeakPtr(),
+                                    std::move(lowered), reason));
+    }
+  }
+}
+
+void AgentPermissionsManager::DetachSessionsForConversation(
+    std::string_view conversation_id,
+    std::optional<std::string> reason) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  for (auto& [session_id, session] : sessions_) {
+    if (session->conversation_id != conversation_id) {
+      continue;
+    }
+    session->conversation_id.reset();
+    session->detached = true;
+    NavigableAccessLevels lowered;
+    for (const auto& [navigable_id, level] : session->granted_access) {
+      if (level != TabAccessLevel::kNone) {
+        lowered.emplace(navigable_id, TabAccessLevel::kNone);
+      }
+    }
+    session->granted_access.clear();
+    session->granted_tabs.clear();
     if (!lowered.empty() && session->access_changed_listener) {
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
           FROM_HERE, base::BindOnce(&SessionState::DeliverAccessChanged,

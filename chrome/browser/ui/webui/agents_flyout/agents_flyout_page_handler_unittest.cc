@@ -452,4 +452,18 @@ TEST_F(AgentsFlyoutPageHandlerActionTest,
   EXPECT_EQ(2u, manager->GetDelivered(kExtensionId).size());
 }
 
+TEST_F(AgentsFlyoutPageHandlerActionTest, SkipsStandaloneTasks) {
+  agents::Agent::Conversation::Task task;
+  task.title = u"Standalone task";
+  ASSERT_TRUE(service()->StartStandaloneTask(kExtensionId, "standalone-task",
+                                             std::move(task)));
+
+  base::test::TestFuture<std::vector<agents_flyout::mojom::AgentPtr>> future;
+  remote_->GetAgents(future.GetCallback());
+  const std::vector<agents_flyout::mojom::AgentPtr>& result = future.Get();
+  ASSERT_EQ(1u, result.size());
+  ASSERT_EQ(1u, result[0]->conversations.size());
+  EXPECT_EQ("conversation-id", result[0]->conversations[0]->id);
+}
+
 }  // namespace

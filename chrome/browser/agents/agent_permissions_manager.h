@@ -151,6 +151,13 @@ class AgentPermissionsManager {
   void ReconcileSessions(std::optional<std::string_view> conversation_id,
                          std::optional<std::string> reason);
 
+  // Permanently detaches all sessions attached to `conversation_id`, revoking
+  // all granted navigables and posting asynchronous access-changed
+  // notifications with `reason`. Detached sessions cannot be re-attached and
+  // will not regain access if `conversation_id` is later reused.
+  void DetachSessionsForConversation(std::string_view conversation_id,
+                                     std::optional<std::string> reason);
+
   // Enforces a user-initiated actuation pause on `tab` across all registered
   // sessions: lowers any granted navigable mapped to `tab` to the level allowed
   // while paused (capped at `kRead` since write implies read, or `kNone` if the

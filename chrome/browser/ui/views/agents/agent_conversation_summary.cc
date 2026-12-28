@@ -20,6 +20,9 @@ AgentConversationSummary SummarizeConversations(
   AgentConversationSummary summary;
   for (const Agent& agent : agents) {
     for (const Agent::Conversation& conversation : agent.conversations) {
+      if (conversation.is_standalone_task) {
+        continue;
+      }
       switch (conversation.status) {
         case Agent::Conversation::Status::kOngoing:
           ++summary.ongoing_count;

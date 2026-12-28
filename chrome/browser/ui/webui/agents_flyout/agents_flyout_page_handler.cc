@@ -62,6 +62,9 @@ agents_flyout::mojom::AgentPtr ToMojo(
   auto mojo_agent = agents_flyout::mojom::Agent::New();
   mojo_agent->extension_id = agent.extension_id;
   for (const agents::Agent::Conversation& conversation : agent.conversations) {
+    if (conversation.is_standalone_task) {
+      continue;
+    }
     mojo_agent->conversations.push_back(agents_flyout::mojom::Conversation::New(
         conversation.id,
         conversation.last_activity_time.is_null() ||

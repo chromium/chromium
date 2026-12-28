@@ -82,6 +82,36 @@ struct AgentOriginSettings {
   std::vector<url::Origin> always_disallowed_origins;
 };
 
+// Snapshot of an active task's effective granted tabs and origins (with
+// provenance).
+struct TaskPermissionsSnapshot {
+  TaskPermissionsSnapshot();
+  TaskPermissionsSnapshot(const TaskPermissionsSnapshot&);
+  TaskPermissionsSnapshot& operator=(const TaskPermissionsSnapshot&);
+  TaskPermissionsSnapshot(TaskPermissionsSnapshot&&) noexcept;
+  TaskPermissionsSnapshot& operator=(TaskPermissionsSnapshot&&) noexcept;
+  ~TaskPermissionsSnapshot();
+
+  base::flat_set<tabs::TabHandle> allowed_read_tabs;
+  base::flat_set<tabs::TabHandle> allowed_write_tabs;
+  std::vector<AllowedOriginEntry> allowed_origins;
+};
+
+// Snapshot of a currently active task owned by an agent.
+struct ActiveTaskInfo {
+  ActiveTaskInfo();
+  ActiveTaskInfo(const ActiveTaskInfo&);
+  ActiveTaskInfo& operator=(const ActiveTaskInfo&);
+  ActiveTaskInfo(ActiveTaskInfo&&) noexcept;
+  ActiveTaskInfo& operator=(ActiveTaskInfo&&) noexcept;
+  ~ActiveTaskInfo();
+
+  std::string task_id;
+  std::u16string title;
+  std::u16string description;
+  TaskPermissionsSnapshot permissions;
+};
+
 // Profile-scoped service that tracks enabled extensions declaring the `agent`
 // manifest key, exposing one `Agent` per extension and notifying observers when
 // agents are added, removed, or updated. Disabled, blocked, and uninstalled
@@ -224,14 +254,15 @@ class AgentService : public KeyedService,
 
   // Replaces the conversations for the agent backed by `extension_id`, and
   // notifies observers if they changed. For each incoming conversation,
-  // preserves any existing `active_task`, `last_task_allowed_origins`, and
-  // `done_tabs` from the previously stored conversation with the same ID when
-  // left unset/empty. Completed (`kFinished`) and failed (`kFailed`)
-  // conversations are marked unseen unless an existing conversation with the
-  // same ID, status, and `last_activity_time` was already seen. Calls
-  // OnConversationStatusChanged() for added conversations and conversations
-  // whose status changed, except on the agent's first call. Returns false if
-  // there is no such agent.
+  // preserves any existing `active_task` (and its `is_standalone_task` flag),
+  // `last_task_allowed_origins`, and `done_tabs` from the previously stored
+  // conversation with the same ID when left unset/empty. Active standalone
+  // tasks omitted from `conversations` are also preserved. Completed
+  // (`kFinished`) and failed (`kFailed`) conversations are marked unseen unless
+  // an existing conversation with the same ID, status, and `last_activity_time`
+  // was already seen. Calls OnConversationStatusChanged() for added
+  // conversations and conversations whose status changed, except on the agent's
+  // first call. Returns false if there is no such agent.
   bool SetConversations(const extensions::ExtensionId& extension_id,
                         std::vector<Agent::Conversation> conversations);
 
@@ -258,6 +289,35 @@ class AgentService : public KeyedService,
   bool StartTask(const extensions::ExtensionId& extension_id,
                  std::string_view conversation_id,
                  Agent::Conversation::Task task);
+
+  // Starts a task identified by `task_id` for `extension_id` without requiring
+  // a prior `SetConversations()` call, creating an implicit conversation entry
+  // keyed by `task_id` when none exists yet. Returns false without modifying
+  // state if `extension_id` is unknown, `task_id` is empty, a task with
+  // `task_id` is already active, or the agent has already reached the 100-task
+  // cap on concurrent standalone tasks.
+  bool StartStandaloneTask(const extensions::ExtensionId& extension_id,
+                           std::string_view task_id,
+                           Agent::Conversation::Task task);
+
+  // Returns the live effective granted capabilities for an active task, or
+  // `std::nullopt` if no such active task exists.
+  std::optional<TaskPermissionsSnapshot> GetTaskPermissionsSnapshot(
+      const extensions::ExtensionId& extension_id,
+      std::string_view task_id) const;
+
+  // Returns snapshots of all currently active tasks owned by `extension_id`.
+  std::vector<ActiveTaskInfo> GetActiveTasks(
+      const extensions::ExtensionId& extension_id) const;
+
+  // Returns whether `origin` is allowed by enterprise policy.
+  bool IsOriginAllowedByEnterprisePolicy(const url::Origin& origin) const;
+
+  // Returns whether `origin` is blocked for `extension_id` by enterprise
+  // policy, global user `always_disallowed_origins`, or `extension_id`'s
+  // per-agent `always_disallowed_origins` (false when auto-approve is on).
+  bool IsOriginDisallowedForAgent(const extensions::ExtensionId& extension_id,
+                                  const url::Origin& origin) const;
 
   // Replaces the permissions of the active task on the conversation identified
   // by `conversation_id` for the agent backed by `extension_id`, prunes any
@@ -336,10 +396,12 @@ class AgentService : public KeyedService,
   // conversation, clears the active task and its permissions on the
   // conversation identified by `conversation_id` for the agent backed by
   // `extension_id`, marks any eligible `done_tabs` as done (skipping tabs that
-  // are already active), and notifies observers. Returns false without changing
-  // state if there is no such agent, conversation, or active task, or if any
-  // entry in `done_tabs` is null or lacks read/write permission in the stopping
-  // task.
+  // are already active), and notifies observers. For standalone tasks, the
+  // implicit conversation entry is removed, its attached sessions are
+  // permanently detached, and `done_tabs` is validated and then dropped.
+  // Returns false without changing state if there is no such agent,
+  // conversation, or active task, or if any entry in `done_tabs` is null or
+  // lacks read/write permission in the stopping task.
   bool StopTask(const extensions::ExtensionId& extension_id,
                 std::string_view conversation_id,
                 base::flat_set<tabs::TabHandle> done_tabs = {});
@@ -642,6 +704,11 @@ class AgentService : public KeyedService,
   std::vector<AllowedOriginEntry> ComputeTaskAllowedOrigins(
       const extensions::ExtensionId& extension_id,
       const Agent::Conversation::Task& task) const;
+  // Builds a snapshot of `task`'s live effective granted tabs and origins for
+  // `extension_id`.
+  TaskPermissionsSnapshot BuildTaskPermissionsSnapshot(
+      const extensions::ExtensionId& extension_id,
+      const Agent::Conversation::Task& task) const;
   // Returns true if `(extension_id, conversation_id)` currently has an active
   // task granting write access to `tab`.
   bool HasActiveTaskWriteAccess(const extensions::ExtensionId& extension_id,
@@ -652,11 +719,6 @@ class AgentService : public KeyedService,
   bool HasTaskOriginGrant(const extensions::ExtensionId& extension_id,
                           std::string_view conversation_id,
                           const url::Origin& origin) const;
-  // Returns whether `origin` is blocked for `extension_id` by enterprise
-  // policy, global user `always_disallowed_origins`, or `extension_id`'s
-  // per-agent `always_disallowed_origins` (false when auto-approve is on).
-  bool IsOriginDisallowedForAgent(const extensions::ExtensionId& extension_id,
-                                  const url::Origin& origin) const;
   // Removes any tabs from `paused_actuation_tabs_` that are no longer in any
   // active task's `allowed_write_tabs`.
   void PrunePausedActuationTabs();

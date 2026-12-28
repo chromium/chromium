@@ -99,6 +99,9 @@ constexpr char kPerAgentOriginSettingsPref[] = "agent_origin_settings";
 constexpr char kPerAgentAlwaysAllowedKey[] = "always_allowed_origins";
 constexpr char kPerAgentAlwaysDisallowedKey[] = "always_disallowed_origins";
 
+// Maximum number of concurrent standalone tasks per agent.
+constexpr size_t kMaxStandaloneTasksPerAgent = 100;
+
 std::vector<url::Origin> ReadOriginListValue(const base::ListValue& list) {
   std::vector<url::Origin> origins;
   base::flat_set<url::Origin> seen;
@@ -545,6 +548,24 @@ AgentOriginSettings& AgentOriginSettings::operator=(
     AgentOriginSettings&&) noexcept = default;
 AgentOriginSettings::~AgentOriginSettings() = default;
 
+TaskPermissionsSnapshot::TaskPermissionsSnapshot() = default;
+TaskPermissionsSnapshot::TaskPermissionsSnapshot(
+    const TaskPermissionsSnapshot&) = default;
+TaskPermissionsSnapshot& TaskPermissionsSnapshot::operator=(
+    const TaskPermissionsSnapshot&) = default;
+TaskPermissionsSnapshot::TaskPermissionsSnapshot(
+    TaskPermissionsSnapshot&&) noexcept = default;
+TaskPermissionsSnapshot& TaskPermissionsSnapshot::operator=(
+    TaskPermissionsSnapshot&&) noexcept = default;
+TaskPermissionsSnapshot::~TaskPermissionsSnapshot() = default;
+
+ActiveTaskInfo::ActiveTaskInfo() = default;
+ActiveTaskInfo::ActiveTaskInfo(const ActiveTaskInfo&) = default;
+ActiveTaskInfo& ActiveTaskInfo::operator=(const ActiveTaskInfo&) = default;
+ActiveTaskInfo::ActiveTaskInfo(ActiveTaskInfo&&) noexcept = default;
+ActiveTaskInfo& ActiveTaskInfo::operator=(ActiveTaskInfo&&) noexcept = default;
+ActiveTaskInfo::~ActiveTaskInfo() = default;
+
 AgentService::ConversationUpdate::ConversationUpdate() = default;
 AgentService::ConversationUpdate::ConversationUpdate(
     const ConversationUpdate&) = default;
@@ -762,6 +783,9 @@ bool AgentService::SetConversations(
                                        it->second->active_task;
     if (preserved_active_task) {
       conversation.active_task = it->second->active_task;
+      if (it->second->is_standalone_task) {
+        conversation.is_standalone_task = true;
+      }
     } else if (it != previous.end() && it->second->active_task &&
                conversation.active_task) {
       replaced_task_ids.insert(conversation.id);
@@ -789,6 +813,23 @@ bool AgentService::SetConversations(
             ? CanBeUnseen(conversation.status)
             : ComputeUnseen(conversation, it->second->status,
                             it->second->last_activity_time, it->second->unseen);
+  }
+  // Preserve live standalone tasks not explicitly replaced by `conversations`
+  // so legacy `SetConversations()` calls do not drop active v4 tasks.
+  base::flat_set<std::string_view> incoming_ids;
+  incoming_ids.reserve(conversations.size());
+  for (const Agent::Conversation& conversation : conversations) {
+    incoming_ids.insert(conversation.id);
+  }
+  std::vector<Agent::Conversation> preserved_standalone;
+  for (const Agent::Conversation& existing : agent->conversations) {
+    if (existing.is_standalone_task && existing.active_task &&
+        !incoming_ids.contains(existing.id)) {
+      preserved_standalone.push_back(existing);
+    }
+  }
+  for (Agent::Conversation& standalone : preserved_standalone) {
+    conversations.push_back(std::move(standalone));
   }
   if (agent->conversations != conversations) {
     std::vector<Agent::Conversation> previous_conversations =
@@ -945,6 +986,74 @@ bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
 #endif  // !BUILDFLAG(IS_ANDROID)
   observers_.Notify(&Observer::OnAgentsChanged);
   return true;
+}
+
+bool AgentService::StartStandaloneTask(
+    const extensions::ExtensionId& extension_id,
+    std::string_view task_id,
+    Agent::Conversation::Task task) {
+  if (task_id.empty()) {
+    return false;
+  }
+  Agent* agent = GetMutableAgent(extension_id);
+  if (!agent) {
+    return false;
+  }
+  const std::string task_id_copy(task_id);
+  Agent::Conversation* conversation =
+      GetMutableConversation(extension_id, task_id_copy);
+  if (conversation && conversation->active_task) {
+    return false;
+  }
+  if (!conversation) {
+    const size_t standalone_count = static_cast<size_t>(std::ranges::count_if(
+        agent->conversations, &Agent::Conversation::is_standalone_task));
+    if (standalone_count >= kMaxStandaloneTasksPerAgent) {
+      return false;
+    }
+    Agent::Conversation implicit;
+    implicit.id = task_id_copy;
+    implicit.title = task.title;
+    implicit.status = Agent::Conversation::Status::kOngoing;
+    implicit.last_activity_time = base::Time::Now();
+    implicit.unseen = false;
+    implicit.is_standalone_task = true;
+    agent->conversations.push_back(std::move(implicit));
+  }
+  return StartTask(extension_id, task_id_copy, std::move(task));
+}
+
+std::optional<TaskPermissionsSnapshot> AgentService::GetTaskPermissionsSnapshot(
+    const extensions::ExtensionId& extension_id,
+    std::string_view task_id) const {
+  const Agent::Conversation* conversation =
+      GetConversation(extension_id, task_id);
+  if (!conversation || !conversation->active_task) {
+    return std::nullopt;
+  }
+  return BuildTaskPermissionsSnapshot(extension_id, *conversation->active_task);
+}
+
+std::vector<ActiveTaskInfo> AgentService::GetActiveTasks(
+    const extensions::ExtensionId& extension_id) const {
+  std::vector<ActiveTaskInfo> result;
+  const Agent* agent = GetAgent(extension_id);
+  if (!agent) {
+    return result;
+  }
+  for (const Agent::Conversation& conversation : agent->conversations) {
+    if (!conversation.active_task) {
+      continue;
+    }
+    ActiveTaskInfo info;
+    info.task_id = conversation.id;
+    info.title = conversation.active_task->title;
+    info.description = conversation.active_task->description;
+    info.permissions =
+        BuildTaskPermissionsSnapshot(extension_id, *conversation.active_task);
+    result.push_back(std::move(info));
+  }
+  return result;
 }
 
 bool AgentService::UpdateTaskPermissions(
@@ -1183,6 +1292,16 @@ AgentService::GetTaskAllowedOrigins(const extensions::ExtensionId& extension_id,
   return conversation->last_task_allowed_origins;
 }
 
+TaskPermissionsSnapshot AgentService::BuildTaskPermissionsSnapshot(
+    const extensions::ExtensionId& extension_id,
+    const Agent::Conversation::Task& task) const {
+  TaskPermissionsSnapshot snapshot;
+  snapshot.allowed_read_tabs = task.permissions.allowed_read_tabs;
+  snapshot.allowed_write_tabs = task.permissions.allowed_write_tabs;
+  snapshot.allowed_origins = ComputeTaskAllowedOrigins(extension_id, task);
+  return snapshot;
+}
+
 std::vector<AllowedOriginEntry> AgentService::ComputeTaskAllowedOrigins(
     const extensions::ExtensionId& extension_id,
     const Agent::Conversation::Task& task) const {
@@ -1276,22 +1395,46 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
     }
     persisted_done_tabs.insert(tab);
   }
-  conversation->last_task_allowed_origins =
-      ComputeTaskAllowedOrigins(extension_id, *conversation->active_task);
-  conversation->active_task.reset();
-  conversation->done_tabs = std::move(persisted_done_tabs);
+  // Copy `conversation_id` before potentially erasing the standalone entry from
+  // `agent->conversations` (callers may pass a `std::string_view` pointing into
+  // `conversation->id`).
+  const std::string conversation_id_copy(conversation_id);
+  const bool was_standalone_task = conversation->is_standalone_task;
+
+  if (was_standalone_task) {
+    Agent* agent = GetMutableAgent(extension_id);
+    CHECK(agent);
+    std::erase_if(agent->conversations, [&](const Agent::Conversation& entry) {
+      return entry.id == conversation_id_copy;
+    });
+  } else {
+    conversation->last_task_allowed_origins =
+        ComputeTaskAllowedOrigins(extension_id, *conversation->active_task);
+    conversation->active_task.reset();
+    conversation->done_tabs = std::move(persisted_done_tabs);
+  }
   PrunePausedActuationTabs();
   SyncDoneTabSubscriptions();
 #if !BUILDFLAG(IS_ANDROID)
   if (pane_manager_) {
+    if (was_standalone_task) {
+      pane_manager_->PruneStaleConversations(extension_id);
+    }
     pane_manager_->SyncActiveTaskProtection();
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
   if (AgentPermissionsManager* manager = GetPermissionsManager(extension_id)) {
-    manager->ReconcileSessions(conversation_id, kTaskStoppedReason);
+    if (was_standalone_task) {
+      // Standalone v4 tasks detach their BiDi sessions on stop so reusing
+      // `taskId` cannot silently re-enable a previously attached session.
+      manager->DetachSessionsForConversation(conversation_id_copy,
+                                             kTaskStoppedReason);
+    } else {
+      manager->ReconcileSessions(conversation_id_copy, kTaskStoppedReason);
+    }
   }
   base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
-  CancelPendingNavigationReviewsForTask(extension_id, conversation_id);
+  CancelPendingNavigationReviewsForTask(extension_id, conversation_id_copy);
   if (weak_this) {
     observers_.Notify(&Observer::OnAgentsChanged);
   }
@@ -2531,6 +2674,11 @@ bool AgentService::HasTaskOriginGrant(
   return conversation && conversation->active_task &&
          conversation->active_task->permissions.allowed_origins.contains(
              origin);
+}
+
+bool AgentService::IsOriginAllowedByEnterprisePolicy(
+    const url::Origin& origin) const {
+  return enterprise_policy_allowed_origins_.contains(origin);
 }
 
 bool AgentService::IsOriginDisallowedForAgent(
