@@ -18,7 +18,6 @@ specific_include_rules = {
    # TODO(crbug.com/475222385): Refactor these and remove them from this
    # allowlist.
   r"(contextual_tasks_ui_service"
-  r"|search_ai_mode_promo_tab_helper_browsertest"
   r"|contextual_tasks_side_panel_coordinator_unittest"
   r"|contextual_tasks_interactive_uitest"
   r").*\.(cc|h)": [

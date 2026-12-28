@@ -201,9 +201,6 @@ class ContextualCueingWebContentsObserver;
 namespace contextual_tasks {
 class ContextualTasksTabNavigationObserver;
 class ContextualTasksTabVisitTracker;
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-class SearchAiModePromoTabHelper;
-#endif
 class SearchJourneyTabFeature;
 }  // namespace contextual_tasks
 
@@ -818,8 +815,6 @@ class TabFeatures {
 #endif
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  std::unique_ptr<contextual_tasks::SearchAiModePromoTabHelper>
-      search_ai_mode_promo_tab_helper_;
   std::unique_ptr<CrossDeviceSigninQrPromoBubbleController>
       cross_device_signin_qr_promo_bubble_controller_;
 #endif
