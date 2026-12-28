@@ -2,8 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "net/test/cert_test_util.h"
-
+#include <cert.h>  // Must be included before certdb.h
 #include <certdb.h>
 #include <pk11pub.h>
 #include <secmod.h>
@@ -22,6 +21,7 @@
 #include "crypto/scoped_nss_types.h"
 #include "net/cert/cert_type.h"
 #include "net/cert/x509_util_nss.h"
+#include "net/test/cert_test_util.h"
 
 namespace net {
 
