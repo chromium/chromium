@@ -4390,9 +4390,9 @@ TEST_F(ResourceMultiBufferDataProviderTest,
 
   // 1. Initial `pos == 0` unverified opaque SW response (e.g. POST with
   // `credentials: "include"` or `"omit"`, so `HasRangeRequested()` is false)
-  // succeeds as a single non-range-supported stream, and rejects a subsequent
-  // verified `206` follow-up at `pos > 0` even with matching URL, credentials,
-  // and length.
+  // succeeds as a single non-range-supported stream, and a subsequent
+  // follow-up at `pos > 0` fails in `Start()` before creating a URL loader
+  // (preventing any `Range` header from reaching the Service Worker).
   for (bool include_credentials : {false, true}) {
     Initialize(kVictimUrl, 0);
     auto reader = CreateReader(kBlockSize * 2);
@@ -4401,8 +4401,8 @@ TEST_F(ResourceMultiBufferDataProviderTest,
 
     WebURLResponse initial_unverified{victim_url};
     initial_unverified.SetHttpStatusCode(kHttpOK);
-    initial_unverified.SetHttpHeaderField(WebString::FromUtf8("Accept-Ranges"),
-                                          WebString::FromUtf8("bytes"));
+    initial_unverified.SetHttpHeaderField(
+        WebString::FromLatin1("Accept-Ranges"), WebString::FromLatin1("bytes"));
     initial_unverified.SetExpectedContentLength(100000);
     initial_unverified.SetType(FetchResponseType::kOpaque);
     initial_unverified.SetWasFetchedViaServiceWorker(true);
@@ -4425,24 +4425,14 @@ TEST_F(ResourceMultiBufferDataProviderTest,
         task_environment_.GetMainThreadTaskRunner());
     loader_ = followup_loader.get();
     url_data_->multibuffer()->AddProvider(std::move(followup_loader));
-    Start();
 
-    EXPECT_CALL(*this, RedirectCallback(scoped_refptr<UrlData>(nullptr)));
-    WebURLResponse verified_followup{victim_url};
-    verified_followup.SetHttpStatusCode(kHttpPartialContent);
-    verified_followup.SetHttpHeaderField(
-        WebString::FromUtf8("Content-Range"),
-        WebString::FromUtf8("bytes 32768-65535/100000"));
-    verified_followup.SetExpectedContentLength(kBlockSize);
-    verified_followup.SetType(FetchResponseType::kOpaque);
-    verified_followup.SetWasFetchedViaServiceWorker(true);
-    verified_followup.SetServiceWorkerResponseSource(
-        FetchResponseSource::kNetwork);
-    verified_followup.SetHasRangeRequested(true);
-    verified_followup.SetRequestIncludeCredentials(true);
-    verified_followup.SetUrlListViaServiceWorker(
-        std::vector<WebURL>{victim_url});
-    loader_->DidReceiveResponse(verified_followup);
+    base::RunLoop run_loop;
+    EXPECT_CALL(fetch_context_, CreateUrlLoader(_)).Times(0);
+    EXPECT_CALL(*this, RedirectCallback(scoped_refptr<UrlData>(nullptr)))
+        .WillOnce([&] { run_loop.Quit(); });
+    Start();
+    run_loop.Run();
+    testing::Mock::VerifyAndClearExpectations(&fetch_context_);
     EXPECT_TRUE(url_data_->HasFailed());
     EXPECT_TRUE(url_data_->is_cors_cross_origin());
 
@@ -4632,10 +4622,9 @@ TEST_F(ResourceMultiBufferDataProviderTest,
   const WebURL cdn_url{KURL(kCdnUrl)};
 
   // 1. Initial `CacheStorage` `200 OK` at `pos == 0` succeeds with
-  // `range_supported() == false`, and a follow-up request at `pos == 1` (from
-  // `CacheStorage` or network) fails.
-  for (auto followup_source :
-       {FetchResponseSource::kCacheStorage, FetchResponseSource::kNetwork}) {
+  // `range_supported() == false`, and any follow-up `Start()` (at `pos == 0`
+  // or `pos == 1`) fails before creating a URL loader.
+  for (int followup_pos : {0, 1}) {
     Initialize(kCdnUrl, 0);
     auto reader = CreateReader(kBlockSize * 2);
     ASSERT_TRUE(loader_);
@@ -4643,8 +4632,8 @@ TEST_F(ResourceMultiBufferDataProviderTest,
 
     WebURLResponse cached_ok{cdn_url};
     cached_ok.SetHttpStatusCode(kHttpOK);
-    cached_ok.SetHttpHeaderField(WebString::FromUtf8("Accept-Ranges"),
-                                 WebString::FromUtf8("bytes"));
+    cached_ok.SetHttpHeaderField(WebString::FromLatin1("Accept-Ranges"),
+                                 WebString::FromLatin1("bytes"));
     cached_ok.SetExpectedContentLength(100000);
     cached_ok.SetType(FetchResponseType::kOpaque);
     cached_ok.SetWasFetchedViaServiceWorker(true);
@@ -4659,25 +4648,19 @@ TEST_F(ResourceMultiBufferDataProviderTest,
     loader_->DidReceiveData(std::string(kBlockSize, 'c'));
 
     auto range_loader = std::make_unique<ResourceMultiBufferDataProvider>(
-        url_data_.get(), /*pos=*/1, /*is_client_audio_element=*/false,
+        url_data_.get(), /*pos=*/followup_pos,
+        /*is_client_audio_element=*/false,
         task_environment_.GetMainThreadTaskRunner());
     loader_ = range_loader.get();
     url_data_->multibuffer()->AddProvider(std::move(range_loader));
-    Start();
 
-    EXPECT_CALL(*this, RedirectCallback(scoped_refptr<UrlData>(nullptr)));
-    WebURLResponse followup_206{cdn_url};
-    followup_206.SetHttpStatusCode(kHttpPartialContent);
-    followup_206.SetHttpHeaderField(
-        WebString::FromUtf8("Content-Range"),
-        WebString::FromUtf8("bytes 32768-65535/100000"));
-    followup_206.SetExpectedContentLength(kBlockSize);
-    followup_206.SetType(FetchResponseType::kOpaque);
-    followup_206.SetWasFetchedViaServiceWorker(true);
-    followup_206.SetServiceWorkerResponseSource(followup_source);
-    followup_206.SetHasRangeRequested(true);
-    followup_206.SetUrlListViaServiceWorker(std::vector<WebURL>{cdn_url});
-    loader_->DidReceiveResponse(followup_206);
+    base::RunLoop run_loop;
+    EXPECT_CALL(fetch_context_, CreateUrlLoader(_)).Times(0);
+    EXPECT_CALL(*this, RedirectCallback(scoped_refptr<UrlData>(nullptr)))
+        .WillOnce([&] { run_loop.Quit(); });
+    Start();
+    run_loop.Run();
+    testing::Mock::VerifyAndClearExpectations(&fetch_context_);
     EXPECT_TRUE(url_data_->HasFailed());
     EXPECT_TRUE(url_data_->is_cors_cross_origin());
 
@@ -4973,6 +4956,81 @@ TEST_F(ResourceMultiBufferDataProviderTest,
     EXPECT_TRUE(destination->data_origin()->IsNull());
     StopWhenLoad();
   }
+}
+
+// Regression test for crbug.com/599756713: after a Service Worker redirects to
+// a non-HTTP scheme (e.g. `wss:`) and serves an unverified opaque response, a
+// follow-up provider at `pos > 0` on the redirected `UrlData` must fail in
+// `Start()` without creating a URL loader or issuing a `Range` request.
+TEST_F(ResourceMultiBufferDataProviderTest,
+       UnverifiedOpaqueServiceWorkerRedirectFailsFollowUpStartBeforeLoad) {
+  using network::mojom::FetchResponseSource;
+  using network::mojom::FetchResponseType;
+  constexpr int kBlockSize = 1 << 15;
+  constexpr char kAttackerUrl[] = "https://attacker.example/clip.ogg";
+  constexpr char kWssHopUrl[] = "wss://attacker.example/hop.ogg";
+  constexpr char kVictimUrl[] = "https://victim.example/private.ogg";
+
+  url_index_ = std::make_unique<UrlIndex>(
+      &fetch_context_, task_environment_.GetMainThreadTaskRunner());
+  security_origin_ = SecurityOrigin::CreateFromString(kAttackerUrl);
+
+  Initialize(kAttackerUrl, 0);
+  ASSERT_TRUE(loader_);
+  Start();
+
+  WebURLResponse sw_redirect{KURL(kAttackerUrl)};
+  sw_redirect.SetHttpStatusCode(302);
+  sw_redirect.SetWasFetchedViaServiceWorker(true);
+  ASSERT_TRUE(
+      loader_->WillFollowRedirect(WebURL(KURL(kWssHopUrl)), sw_redirect));
+
+  scoped_refptr<UrlData> destination;
+  EXPECT_CALL(*this, RedirectCallback(testing::NotNull()))
+      .WillOnce([&](const scoped_refptr<UrlData>& new_url_data) {
+        destination = new_url_data;
+        SetUrlDataAndObserveRedirects(new_url_data);
+      });
+  WebURLResponse opaque_response{KURL(kWssHopUrl)};
+  opaque_response.SetHttpStatusCode(kHttpOK);
+  opaque_response.SetHttpHeaderField(WebString::FromLatin1("Accept-Ranges"),
+                                     WebString::FromLatin1("bytes"));
+  opaque_response.SetExpectedContentLength(100000);
+  opaque_response.SetType(FetchResponseType::kOpaque);
+  opaque_response.SetWasFetchedViaServiceWorker(true);
+  opaque_response.SetServiceWorkerResponseSource(FetchResponseSource::kNetwork);
+  opaque_response.SetHasRangeRequested(false);
+  opaque_response.SetUrlListViaServiceWorker(
+      std::vector<WebURL>{KURL(kVictimUrl)});
+  loader_->DidReceiveResponse(opaque_response);
+  ASSERT_TRUE(destination);
+  EXPECT_FALSE(destination->HasFailed());
+  EXPECT_EQ(destination->url(), KURL(kWssHopUrl));
+  EXPECT_EQ(destination->request_url(), KURL(kAttackerUrl));
+  EXPECT_TRUE(destination->HasUnverifiedOpaqueServiceWorkerResponse());
+  EXPECT_FALSE(destination->range_supported());
+  auto reader = CreateReader(kBlockSize * 2);
+  loader_->DidReceiveData(std::string(kBlockSize, 'a'));
+
+  auto followup_loader = std::make_unique<ResourceMultiBufferDataProvider>(
+      destination.get(), /*pos=*/1, /*is_client_audio_element=*/false,
+      task_environment_.GetMainThreadTaskRunner());
+  loader_ = followup_loader.get();
+  destination->multibuffer()->AddProvider(std::move(followup_loader));
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(fetch_context_, CreateUrlLoader(_)).Times(0);
+  EXPECT_CALL(*this, RedirectCallback(scoped_refptr<UrlData>(nullptr)))
+      .WillOnce([&] { run_loop.Quit(); });
+  Start();
+  run_loop.Run();
+  testing::Mock::VerifyAndClearExpectations(&fetch_context_);
+  EXPECT_TRUE(destination->HasFailed());
+  EXPECT_TRUE(destination->is_cors_cross_origin());
+
+  loader_ = nullptr;
+  reader.reset();
+  StopWhenLoad();
 }
 
 }  // namespace blink

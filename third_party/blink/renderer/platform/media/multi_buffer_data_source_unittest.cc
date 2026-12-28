@@ -2919,4 +2919,228 @@ TEST_F(MultiBufferDataSourceTest,
   EXPECT_EQ(tainted_count, 1);
 }
 
+// Regression test for crbug.com/599756713: a Service Worker redirect from
+// HTTP(S) to a non-HTTP(S) scheme (such as `wss:`) followed by an opaque
+// cross-origin response must not be treated as locally buffered by
+// `AssumeFullyBuffered()`. Otherwise `StartCallback()` forces
+// `streaming_ = false` (enabling seek `Range:` probes despite
+// `range_supported() == false`) and fails unknown-length chunked streams.
+TEST_F(MultiBufferDataSourceTest,
+       ServiceWorkerNonHttpRedirectNotAssumedFullyBuffered) {
+  using network::mojom::blink::FetchResponseSource;
+  using network::mojom::blink::FetchResponseType;
+  constexpr char kAttackerUrl[] = "https://attacker.example/clip.ogg";
+  constexpr char kWssHopUrl[] = "wss://attacker.example/hop.ogg";
+  constexpr char kVictimUrl[] = "https://victim.example/private.ogg";
+
+  security_origin_ = SecurityOrigin::CreateFromString(kAttackerUrl);
+  set_preload(MultiBufferDataSource::METADATA);
+
+  // 1. Known-length opaque SW response behind a `wss:` redirect stays
+  // non-local (`AssumeFullyBuffered() == false`) and streaming, and any seek
+  // fails before creating a follow-up URL loader.
+  {
+    Initialize(kAttackerUrl, /*expected=*/true);
+
+    WebURLResponse sw_redirect{KURL(kAttackerUrl)};
+    sw_redirect.SetHttpStatusCode(302);
+    sw_redirect.SetWasFetchedViaServiceWorker(true);
+    ASSERT_TRUE(data_provider()->WillFollowRedirect(WebURL(KURL(kWssHopUrl)),
+                                                    sw_redirect));
+
+    WebURLResponse sw_response{KURL(kWssHopUrl)};
+    sw_response.SetHttpStatusCode(200);
+    sw_response.SetHttpHeaderField(WebString::FromLatin1("Accept-Ranges"),
+                                   WebString::FromLatin1("bytes"));
+    sw_response.SetExpectedContentLength(kFileSize);
+    sw_response.SetType(FetchResponseType::kOpaque);
+    sw_response.SetWasFetchedViaServiceWorker(true);
+    sw_response.SetServiceWorkerResponseSource(FetchResponseSource::kNetwork);
+    sw_response.SetHasRangeRequested(false);
+    sw_response.SetUrlListViaServiceWorker(
+        std::vector<WebURL>{KURL(kVictimUrl)});
+
+    EXPECT_CALL(host_, SetTotalBytes(kFileSize));
+    EXPECT_CALL(host_, AddBufferedByteRange(0, kDataSize));
+    Respond(sw_response);
+    ReceiveData(kDataSize);
+
+    EXPECT_EQ(url_data()->url(), KURL(kWssHopUrl));
+    EXPECT_EQ(url_data()->request_url(), KURL(kAttackerUrl));
+    EXPECT_FALSE(is_local_source());
+    EXPECT_FALSE(data_source_->range_supported());
+    EXPECT_TRUE(data_source_->IsStreaming());
+    EXPECT_TRUE(data_source_->WouldTaintOrigin());
+
+    // Defense in depth: even if a reader attempts a seek past the buffered
+    // stream, `Start()` fails without creating a loader or sending a `Range`
+    // request to the Service Worker.
+    EXPECT_CALL(fetch_context_, CreateUrlLoader(_)).Times(0);
+    EXPECT_CALL(*this, ReadCallback(media::DataSource::kReadError));
+    ReadAt(kFarReadPosition);
+    testing::Mock::VerifyAndClearExpectations(&fetch_context_);
+
+    Stop();
+  }
+
+  // 2. Unknown-length (chunked) opaque SW response behind a `wss:` redirect
+  // initializes as streaming rather than failing `AssumeFullyBuffered()`'s
+  // known-length requirement.
+  {
+    constexpr char kChunkedUrl[] = "https://attacker.example/chunked.ogg";
+    Initialize(kChunkedUrl, /*expected=*/true);
+
+    WebURLResponse sw_redirect{KURL(kChunkedUrl)};
+    sw_redirect.SetHttpStatusCode(302);
+    sw_redirect.SetWasFetchedViaServiceWorker(true);
+    ASSERT_TRUE(data_provider()->WillFollowRedirect(WebURL(KURL(kWssHopUrl)),
+                                                    sw_redirect));
+
+    WebURLResponse chunked_response{KURL(kWssHopUrl)};
+    chunked_response.SetHttpStatusCode(200);
+    chunked_response.SetExpectedContentLength(kPositionNotSpecified);
+    chunked_response.SetType(FetchResponseType::kOpaque);
+    chunked_response.SetWasFetchedViaServiceWorker(true);
+    chunked_response.SetServiceWorkerResponseSource(
+        FetchResponseSource::kNetwork);
+    chunked_response.SetHasRangeRequested(false);
+    chunked_response.SetUrlListViaServiceWorker(
+        std::vector<WebURL>{KURL(kVictimUrl)});
+
+    EXPECT_CALL(host_, AddBufferedByteRange(0, kDataSize));
+    Respond(chunked_response);
+    ReceiveData(kDataSize);
+
+    EXPECT_FALSE(is_local_source());
+    EXPECT_TRUE(data_source_->IsStreaming());
+    EXPECT_TRUE(data_source_->WouldTaintOrigin());
+    Stop();
+  }
+}
+
+// Verifies that `AssumeFullyBuffered()` rejects opaque / HTTP-backed Service
+// Worker responses on non-HTTP schemes (such as `chrome-extension:`), while
+// preserving `AssumeFullyBuffered() == true` for local `chrome-extension:` SW
+// responses and `file:` URLs (even with cross-file opaque origins).
+TEST_F(MultiBufferDataSourceTest,
+       NonHttpAssumeFullyBufferedOpaqueSwVsLocalResources) {
+  using network::mojom::blink::FetchResponseSource;
+  using network::mojom::blink::FetchResponseType;
+  constexpr char kExtensionProxyUrl[] =
+      "chrome-extension://abcdefghijklmnopabcdefghijklmnop/proxy.ogg";
+  constexpr char kExtensionLocalUrl[] =
+      "chrome-extension://abcdefghijklmnopabcdefghijklmnop/local.ogg";
+  constexpr char kVictimUrl[] = "https://victim.example/private.ogg";
+
+  // 1. `chrome-extension:` URL answered by a SW with an opaque HTTP(S)
+  // response (no redirect) must not be assumed fully buffered.
+  {
+    security_origin_ = SecurityOrigin::CreateFromString(kExtensionProxyUrl);
+    Initialize(kExtensionProxyUrl, /*expected=*/true);
+
+    WebURLResponse opaque_sw_response{KURL(kExtensionProxyUrl)};
+    opaque_sw_response.SetHttpStatusCode(200);
+    opaque_sw_response.SetExpectedContentLength(kFileSize);
+    opaque_sw_response.SetType(FetchResponseType::kOpaque);
+    opaque_sw_response.SetWasFetchedViaServiceWorker(true);
+    opaque_sw_response.SetServiceWorkerResponseSource(
+        FetchResponseSource::kNetwork);
+    opaque_sw_response.SetHasRangeRequested(false);
+    opaque_sw_response.SetUrlListViaServiceWorker(
+        std::vector<WebURL>{KURL(kVictimUrl)});
+
+    EXPECT_CALL(host_, SetTotalBytes(kFileSize));
+    EXPECT_CALL(host_, AddBufferedByteRange(0, kDataSize));
+    Respond(opaque_sw_response);
+    ReceiveData(kDataSize);
+
+    EXPECT_FALSE(is_local_source());
+    EXPECT_TRUE(data_source_->IsStreaming());
+    EXPECT_TRUE(data_source_->WouldTaintOrigin());
+    Stop();
+  }
+
+  // 2. Non-opaque local `chrome-extension:` SW response remains fully buffered.
+  {
+    security_origin_ = SecurityOrigin::CreateFromString(kExtensionLocalUrl);
+    Initialize(kExtensionLocalUrl, /*expected=*/true);
+
+    WebURLResponse local_sw_response{KURL(kExtensionLocalUrl)};
+    local_sw_response.SetHttpStatusCode(200);
+    local_sw_response.SetExpectedContentLength(kFileSize);
+    local_sw_response.SetType(FetchResponseType::kBasic);
+    local_sw_response.SetWasFetchedViaServiceWorker(true);
+    local_sw_response.SetUrlListViaServiceWorker(
+        std::vector<WebURL>{KURL(kExtensionLocalUrl)});
+
+    EXPECT_CALL(host_, SetTotalBytes(kFileSize));
+    EXPECT_CALL(host_, AddBufferedByteRange(0, kFileSize));
+    Respond(local_sw_response);
+    ReceiveData(kDataSize);
+
+    EXPECT_TRUE(is_local_source());
+    EXPECT_FALSE(data_source_->IsStreaming());
+    Stop();
+  }
+
+  // 3. Cross-file `file:` URL with opaque response remains fully buffered.
+  {
+    security_origin_ = SecurityOrigin::CreateUniqueOpaque();
+    Initialize(kFileUrl, /*expected=*/true);
+
+    WebURLResponse file_response = response_generator_->GenerateFileResponse(0);
+    file_response.SetType(FetchResponseType::kOpaque);
+
+    EXPECT_CALL(host_, SetTotalBytes(kFileSize));
+    EXPECT_CALL(host_, AddBufferedByteRange(0, kFileSize));
+    Respond(file_response);
+    ReceiveData(kDataSize);
+
+    EXPECT_TRUE(is_local_source());
+    EXPECT_FALSE(data_source_->IsStreaming());
+    EXPECT_TRUE(data_source_->WouldTaintOrigin());
+    Stop();
+  }
+}
+
+TEST_F(MultiBufferDataSourceTest,
+       ServiceWorkerNonHttpRedirectKillSwitchRestoresAssumeFullyBuffered) {
+  using network::mojom::blink::FetchResponseSource;
+  using network::mojom::blink::FetchResponseType;
+  base::test::ScopedFeatureList disable_hardening;
+  disable_hardening.InitAndDisableFeature(
+      media::kDisallowMixedOpaqueMediaResponses);
+
+  constexpr char kAttackerUrl[] = "https://attacker.example/legacy.ogg";
+  constexpr char kWssHopUrl[] = "wss://attacker.example/legacy_hop.ogg";
+  constexpr char kVictimUrl[] = "https://victim.example/private.ogg";
+
+  security_origin_ = SecurityOrigin::CreateFromString(kAttackerUrl);
+  Initialize(kAttackerUrl, /*expected=*/true);
+
+  WebURLResponse sw_redirect{KURL(kAttackerUrl)};
+  sw_redirect.SetHttpStatusCode(302);
+  sw_redirect.SetWasFetchedViaServiceWorker(true);
+  ASSERT_TRUE(data_provider()->WillFollowRedirect(WebURL(KURL(kWssHopUrl)),
+                                                  sw_redirect));
+
+  WebURLResponse sw_response{KURL(kWssHopUrl)};
+  sw_response.SetHttpStatusCode(200);
+  sw_response.SetExpectedContentLength(kFileSize);
+  sw_response.SetType(FetchResponseType::kOpaque);
+  sw_response.SetWasFetchedViaServiceWorker(true);
+  sw_response.SetServiceWorkerResponseSource(FetchResponseSource::kNetwork);
+  sw_response.SetHasRangeRequested(false);
+  sw_response.SetUrlListViaServiceWorker(std::vector<WebURL>{KURL(kVictimUrl)});
+
+  EXPECT_CALL(host_, SetTotalBytes(kFileSize));
+  EXPECT_CALL(host_, AddBufferedByteRange(0, kFileSize));
+  Respond(sw_response);
+  ReceiveData(kDataSize);
+
+  EXPECT_TRUE(is_local_source());
+  EXPECT_FALSE(data_source_->IsStreaming());
+  Stop();
+}
+
 }  // namespace blink

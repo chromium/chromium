@@ -10,12 +10,14 @@
 #include <string>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_span.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "media/base/media_log.h"
+#include "media/base/media_switches.h"
 #include "net/base/net_errors.h"
 #include "third_party/blink/renderer/platform/media/buffered_data_source_host_impl.h"
 #include "third_party/blink/renderer/platform/media/multi_buffer_reader.h"
@@ -144,7 +146,28 @@ bool MultiBufferDataSource::media_has_played() const {
 
 bool MultiBufferDataSource::AssumeFullyBuffered() const {
   DCHECK(url_data_);
-  return !url_data_->url().ProtocolIsInHttpFamily();
+  if (url_data_->url().ProtocolIsInHttpFamily()) {
+    return false;
+  }
+  // A non-HTTP(S) `url()` does not guarantee a local resource: a Service Worker
+  // can redirect an HTTP(S) load onto a non-HTTP(S) scheme (e.g. `wss:`), or an
+  // extension Service Worker can answer a `chrome-extension:` URL with an
+  // HTTP(S) or opaque cross-origin response. Treating such responses as fully
+  // buffered forces `streaming_ = false` (allowing seek probes despite
+  // `range_supported() == false`) and fails unknown-length streams
+  // (crbug.com/599756713). Keep `file:` (including cross-file opaque origins)
+  // and non-opaque local `chrome-extension:` Service Worker responses as fully
+  // buffered.
+  const bool is_http_or_opaque_sw =
+      url_data_->request_url().ProtocolIsInHttpFamily() ||
+      url_data_->HasOpaqueServiceWorkerResponse() ||
+      (url_data_->data_origin().has_value() &&
+       url_data_->data_origin()->ProtocolIsInHttpFamily());
+  if (is_http_or_opaque_sw &&
+      base::FeatureList::IsEnabled(media::kDisallowMixedOpaqueMediaResponses)) {
+    return false;
+  }
+  return true;
 }
 
 void MultiBufferDataSource::SetReader(

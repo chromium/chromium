@@ -198,6 +198,17 @@ void ResourceMultiBufferDataProvider::Start() {
     return;
   }
 
+  // Unverified opaque service worker responses are only permitted as a single
+  // initial stream from byte 0 (see `IsDisallowedOpaqueServiceWorkerFollowUp`).
+  // Fail before creating a URL loader so no follow-up `Range` request can reach
+  // a service worker and expose buffered or seek offsets (crbug.com/599756713).
+  if (url_data_->HasUnverifiedOpaqueServiceWorkerResponse() &&
+      base::FeatureList::IsEnabled(media::kDisallowMixedOpaqueMediaResponses)) {
+    task_runner_->PostTask(FROM_HERE,
+                           blink::BindOnce(&UrlData::Fail, url_data_));
+    return;
+  }
+
   // Prepare the request.
   WebURLRequest request(url_data_->request_url());
   if (url_data_->service_worker_mode() == UrlData::ServiceWorkerMode::kSkip) {
