@@ -508,12 +508,5 @@ if (!is_android) {
       "//content/test:test_support",
       "//testing/gtest",
     ]
-
-    # pki_metadata_component_installer_browsertest.cc has pre-existing
-    # size_t-vs-int comparisons that only compiled in //chrome/test because it
-    # transitively depends on //third_party/fuzztest, whose public config
-    # propagates -Wno-sign-compare. Depend on it here to inherit that
-    # suppression. Remove once crbug.com/527094632 is fixed.
-    deps += [ "//third_party/fuzztest" ]
   }
 }

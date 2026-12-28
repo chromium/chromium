@@ -905,7 +905,7 @@ IN_PROC_BROWSER_TEST_F(PKIMetadataComponentChromeRootStoreUpdateTest,
   EXPECT_GE(
       histograms.GetBucketCount("Net.Certificate.TrustAnchor2.Request",
                                 net::CertVerifyResult::kCrsRootIdUnknownId),
-      1u);
+      1);
   histograms.ExpectUniqueSample("Net.Certificate.TrustAnchor2.Verify",
                                 net::CertVerifyResult::kCrsRootIdUnknownId, 1u);
 
@@ -1052,7 +1052,7 @@ IN_PROC_BROWSER_TEST_F(PKIMetadataComponentChromeRootStoreUpdateTest,
   metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
   EXPECT_GE(histograms.GetBucketCount("Net.Certificate.TrustAnchor2.Request",
                                       kFakeCrsRootId),
-            1u);
+            1);
   histograms.ExpectUniqueSample("Net.Certificate.TrustAnchor2.Verify",
                                 kFakeCrsRootId, 1u);
 }
@@ -2134,7 +2134,7 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentChromeRootStoreMtcMetadataTest,
       metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
       EXPECT_GE(histograms.GetBucketCount(
                     "Net.Certificate.TrustAnchor2.Request", kFakeCrsRootId),
-                1u);
+                1);
       histograms.ExpectUniqueSample("Net.Certificate.TrustAnchor2.Verify",
                                     kFakeCrsRootId, 1u);
     }
@@ -2207,7 +2207,7 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentChromeRootStoreMtcMetadataTest,
       metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
       EXPECT_GE(histograms.GetBucketCount(
                     "Net.Certificate.TrustAnchor2.Request", kFakeCrsRootId),
-                1u);
+                1);
       histograms.ExpectUniqueSample("Net.Certificate.TrustAnchor2.Verify",
                                     kFakeCrsRootId, 1u);
     }
@@ -2286,7 +2286,7 @@ IN_PROC_BROWSER_TEST_P(PKIMetadataComponentChromeRootStoreMtcMetadataTest,
 
   net::MtcLogBuilder mtc_log(CreateLogBuilder(kMtcCaId, kLogNumber));
 
-  for (int i = 0; i < test_cert_data.size(); ++i) {
+  for (size_t i = 0; i < test_cert_data.size(); ++i) {
     TestCertData& data = test_cert_data[i];
     // TODO(crbug.com/469624806): improve interface for creating MTC cert
     // builders.
