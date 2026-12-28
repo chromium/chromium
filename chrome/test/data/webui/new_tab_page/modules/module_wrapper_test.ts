@@ -128,6 +128,23 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
   });
 
   suite('WidgetPlatform', () => {
+    function stopTrustedWindowBlur(e: Event) {
+      if (e.isTrusted && e.target === window) {
+        e.stopImmediatePropagation();
+      }
+    }
+
+    setup(() => {
+      // Ignore trusted OS window blurs when parallel browser_tests windows
+      // steal focus mid-resize; synthetic blur events still pass through.
+      window.addEventListener('blur', stopTrustedWindowBlur, {capture: true});
+    });
+
+    teardown(() => {
+      window.removeEventListener(
+          'blur', stopTrustedWindowBlur, {capture: true});
+    });
+
     function assertNearPx(expected: number, actual: number) {
       assertTrue(
           Math.abs(actual - expected) <= 1,
@@ -1113,6 +1130,9 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
             moduleWrapper.style.height = '276px';
             document.body.appendChild(moduleWrapper);
             await microtasksFinished();
+            // ResizeObserver runs after rAF callbacks and
+            // WidgetOverflowObserver coalesces updates into the next frame.
+            await new Promise(resolve => requestAnimationFrame(resolve));
             await new Promise(resolve => requestAnimationFrame(resolve));
             await microtasksFinished();
 
