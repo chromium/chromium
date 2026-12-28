@@ -216,10 +216,13 @@ class FakeSystemProbe(audit_host_install.SystemProbe):
 
 
 def _populate_complete_native_install(
-  probe: FakeSystemProbe, version: str = DEFAULT_NATIVE_VERSION
+  probe: FakeSystemProbe,
+  version: str = DEFAULT_NATIVE_VERSION,
+  branding: str = 'chrome',
 ) -> None:
-  install_dir = r'C:\Program Files\Google\Chrome Remote Desktop'
-  config_dir = r'C:\ProgramData\Google\Chrome Remote Desktop'
+  spec = audit_host_install.BRANDING_SPECS[branding]
+  install_dir = rf'C:\Program Files\{spec.rel_dir}'
+  config_dir = rf'C:\ProgramData\{spec.rel_dir}'
   probe.add_dir(install_dir, sddl=PROGRAM_FILES_SDDL)
   for fname in audit_host_install.EXPECTED_PAYLOAD_FILES:
     probe.add_file(rf'{install_dir}\{fname}', sddl=LEAF_PAYLOAD_SDDL)
@@ -243,10 +246,11 @@ def _populate_complete_native_install(
     ),
   )
 
-  omaha = rf'SOFTWARE\Google\Update\Clients\{audit_host_install.OMAHA_APP_ID}'
-  for view in (64, 32):
-    probe.set_reg_value(omaha, 'pv', version, view=view)
-    probe.set_reg_value(omaha, 'name', 'Chrome Remote Desktop Host', view=view)
+  if branding == 'chrome':
+    omaha = rf'SOFTWARE\Google\Update\Clients\{audit_host_install.OMAHA_APP_ID}'
+    for view in (64, 32):
+      probe.set_reg_value(omaha, 'pv', version, view=view)
+      probe.set_reg_value(omaha, 'name', spec.product_name, view=view)
 
   manifest_map = {
     'com.google.chrome.remote_assistance': (
@@ -340,18 +344,18 @@ def _populate_complete_native_install(
     )
 
   probe.set_reg_value(
-    r'SOFTWARE\Classes\ChromeRemoteDesktopUrlForwarder\shell\open\command',
+    rf'SOFTWARE\Classes\{spec.url_forwarder_prog_id}\shell\open\command',
     '',
     rf'"{install_dir}\remote_open_url.exe" "%1"',
     view=64,
   )
+  root = rf'SOFTWARE\{spec.rel_dir}'
   probe.set_reg_value(
     r'SOFTWARE\RegisteredApplications',
-    'Chrome Remote Desktop URL Forwarder',
-    r'SOFTWARE\Google\Chrome Remote Desktop\UrlForwarder\Capabilities',
+    spec.url_forwarder_name,
+    rf'{root}\UrlForwarder\Capabilities',
     view=64,
   )
-  root = r'SOFTWARE\Google\Chrome Remote Desktop'
   probe.set_reg_key(
     rf'{root}\UrlForwarder\Capabilities\URLAssociations', view=64
   )
@@ -371,7 +375,7 @@ def _populate_complete_native_install(
     (
       rf'v2.30|Action=Allow|Active=TRUE|Dir=In|'
       rf'App={install_dir}\remoting_network.exe|'
-      r'Name=Chrome Remote Desktop Host|'
+      rf'Name={spec.product_name}|'
     ),
     view=64,
   )
@@ -381,20 +385,18 @@ def _populate_complete_native_install(
     (
       rf'v2.30|Action=Allow|Active=TRUE|Dir=In|'
       rf'App={install_dir}\remoting_peer_connection.exe|'
-      r'Name=Chrome Remote Desktop Host|'
+      rf'Name={spec.product_name}|'
     ),
     view=64,
   )
 
   uninstall_key = (
-    r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
-    r'\Chrome Remote Desktop Host'
+    rf'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{spec.product_name}'
   )
-  probe.set_reg_value(
-    uninstall_key, 'DisplayName', 'Chrome Remote Desktop Host', view=64
-  )
+  probe.set_reg_value(uninstall_key, 'DisplayName', spec.product_name, view=64)
   probe.set_reg_value(uninstall_key, 'DisplayVersion', version, view=64)
-  probe.set_reg_value(uninstall_key, 'Publisher', 'Google LLC', view=64)
+  publisher = 'Google LLC' if branding == 'chrome' else 'The Chromium Authors'
+  probe.set_reg_value(uninstall_key, 'Publisher', publisher, view=64)
   probe.set_reg_value(uninstall_key, 'InstallLocation', install_dir, view=64)
   probe.set_reg_value(
     uninstall_key,
@@ -799,7 +801,8 @@ class AuditHostInstallTest(unittest.TestCase):
     report2 = audit_host_install.audit_host_install(probe2)
     all_issues2 = '\n'.join(i for e in report2.entries for i in e.issues)
     self.assertIn(
-      'Missing native Uninstall key for Chrome Remote Desktop Host',
+      r'No native Uninstall key targets '
+      r'C:\Program Files\Google\Chrome Remote Desktop',
       all_issues2,
     )
 
@@ -837,8 +840,174 @@ class AuditHostInstallTest(unittest.TestCase):
     self.assertEqual(len(uninst4), 1)
     self.assertTrue(uninst4[0].present)
     joined4 = '\n'.join(uninst4[0].issues)
-    self.assertNotIn('Missing native Uninstall key', joined4)
+    self.assertNotIn('No native Uninstall key targets', joined4)
     self.assertIn('DisplayIcon: Unexpected target', joined4)
+
+    # Mixed unbranded official build (`OFFICIAL_BUILD=1`,
+    # `GOOGLE_CHROME_BRANDING=0`) installs into `Google\Chrome Remote Desktop`
+    # while registering the `Chromoting Host` Uninstall key. Both
+    # `--branding=auto` and `--branding=chrome` must accept it without
+    # reporting a missing key.
+    probe5 = FakeSystemProbe()
+    _populate_complete_native_install(probe5)
+    probe5.reg.pop((64, uninstall_key.lower()), None)
+    probe5.reg_case.pop((64, uninstall_key.lower()), None)
+    chrome_setup = (
+      r'C:\Program Files\Google\Chrome Remote Desktop\remoting_setup.exe'
+    )
+    probe5.set_reg_value(
+      chromoting_uninst, 'DisplayName', 'Chromoting Host', view=64
+    )
+    probe5.set_reg_value(
+      chromoting_uninst,
+      'UninstallString',
+      f'"{chrome_setup}" --uninstall',
+      view=64,
+    )
+    probe5.set_reg_value(
+      chromoting_uninst,
+      'QuietUninstallString',
+      f'"{chrome_setup}" --uninstall',
+      view=64,
+    )
+    probe5.set_reg_value(
+      chromoting_uninst, 'DisplayIcon', f'{chrome_setup},0', view=64
+    )
+    self.assertEqual(
+      audit_host_install.audit_host_install(probe5).issue_count, 0
+    )
+    self.assertEqual(
+      audit_host_install.audit_host_install(
+        probe5, branding_filter='chrome'
+      ).issue_count,
+      0,
+    )
+
+    # Leftover install after upgrading a branded non-official build:
+    # `Chrome Remote Desktop Host` Uninstall key is repointed to
+    # `Program Files\Chromoting`, leaving the old
+    # `Google\Chrome Remote Desktop` payload with no uninstaller targeting it.
+    probe6 = FakeSystemProbe()
+    _populate_complete_native_install(probe6)
+    chromoting_dir = r'C:\Program Files\Chromoting'
+    chromoting_setup = rf'{chromoting_dir}\remoting_setup.exe'
+    probe6.add_dir(chromoting_dir, sddl=PROGRAM_FILES_SDDL)
+    for fname in audit_host_install.EXPECTED_PAYLOAD_FILES:
+      probe6.add_file(rf'{chromoting_dir}\{fname}', sddl=LEAF_PAYLOAD_SDDL)
+    probe6.set_reg_value(
+      uninstall_key,
+      'UninstallString',
+      f'"{chromoting_setup}" --uninstall',
+      view=64,
+    )
+    probe6.set_reg_value(
+      uninstall_key,
+      'QuietUninstallString',
+      f'"{chromoting_setup}" --uninstall',
+      view=64,
+    )
+    probe6.set_reg_value(
+      uninstall_key, 'DisplayIcon', f'{chromoting_setup},0', view=64
+    )
+    report6 = audit_host_install.audit_host_install(probe6)
+    uninst6 = [e for e in report6.entries if 'Uninstall' in e.location]
+    self.assertEqual(len(uninst6), 1)
+    all_issues6 = '\n'.join(i for e in report6.entries for i in e.issues)
+    self.assertIn(
+      r'No native Uninstall key targets '
+      r'C:\Program Files\Google\Chrome Remote Desktop',
+      all_issues6,
+    )
+
+    # Reverse mixed build: branded non-official (`OFFICIAL_BUILD=0`,
+    # `GOOGLE_CHROME_BRANDING=1`) installs into `Program Files\Chromoting`
+    # while registering the `Chrome Remote Desktop Host` Uninstall key. Both
+    # `--branding=auto` and `--branding=chromium` must accept it.
+    probe7 = FakeSystemProbe()
+    _populate_complete_native_install(probe7, branding='chromium')
+    probe7.reg.pop((64, chromoting_uninst.lower()), None)
+    probe7.reg_case.pop((64, chromoting_uninst.lower()), None)
+    probe7.set_reg_value(
+      uninstall_key, 'DisplayName', 'Chrome Remote Desktop Host', view=64
+    )
+    probe7.set_reg_value(
+      uninstall_key,
+      'UninstallString',
+      f'"{chromoting_setup}" --uninstall',
+      view=64,
+    )
+    probe7.set_reg_value(
+      uninstall_key,
+      'QuietUninstallString',
+      f'"{chromoting_setup}" --uninstall',
+      view=64,
+    )
+    probe7.set_reg_value(
+      uninstall_key, 'DisplayIcon', f'{chromoting_setup},0', view=64
+    )
+    self.assertEqual(
+      audit_host_install.audit_host_install(probe7).issue_count, 0
+    )
+    self.assertEqual(
+      audit_host_install.audit_host_install(
+        probe7, branding_filter='chromium'
+      ).issue_count,
+      0,
+    )
+
+    # An UninstallString targeting the expected remoting_setup.exe with extra
+    # arguments should report only the unexpected command line, not a false
+    # orphaned-payload error.
+    probe8 = FakeSystemProbe()
+    _populate_complete_native_install(probe8)
+    probe8.set_reg_value(
+      uninstall_key,
+      'UninstallString',
+      f'"{chrome_setup}" --uninstall --verbose',
+      view=64,
+    )
+    report8 = audit_host_install.audit_host_install(probe8)
+    uninst8 = [e for e in report8.entries if 'Uninstall' in e.location]
+    self.assertEqual(len(uninst8), 1)
+    joined8 = '\n'.join(uninst8[0].issues)
+    self.assertIn('UninstallString: Unexpected command line', joined8)
+    self.assertNotIn('No native Uninstall key targets', joined8)
+
+    # A stray/misnamed 64-bit Uninstall subkey (matched only via DisplayName)
+    # targeting remoting_setup.exe must not satisfy the canonical Uninstall key
+    # check when the expected product subkey is missing.
+    probe9 = FakeSystemProbe()
+    _populate_complete_native_install(probe9)
+    probe9.reg.pop((64, uninstall_key.lower()), None)
+    probe9.reg_case.pop((64, uninstall_key.lower()), None)
+    stray_uninst = (
+      r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Stray CRD Key'
+    )
+    probe9.set_reg_value(
+      stray_uninst, 'DisplayName', 'Chrome Remote Desktop Host', view=64
+    )
+    probe9.set_reg_value(
+      stray_uninst,
+      'UninstallString',
+      f'"{chrome_setup}" --uninstall',
+      view=64,
+    )
+    probe9.set_reg_value(
+      stray_uninst,
+      'QuietUninstallString',
+      f'"{chrome_setup}" --uninstall',
+      view=64,
+    )
+    probe9.set_reg_value(
+      stray_uninst, 'DisplayIcon', f'{chrome_setup},0', view=64
+    )
+    report9 = audit_host_install.audit_host_install(probe9)
+    all_issues9 = '\n'.join(i for e in report9.entries for i in e.issues)
+    self.assertIn(
+      r'No native Uninstall key targets '
+      r'C:\Program Files\Google\Chrome Remote Desktop',
+      all_issues9,
+    )
 
   def test_programdata_acl_and_reparse_violations_detected(self) -> None:
     probe = FakeSystemProbe()

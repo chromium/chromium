@@ -1433,9 +1433,9 @@ def audit_host_install(
   program_data = probe.get_env('ProgramData') or r'C:\ProgramData'
   native_payload_brands: set[str] = set()
 
-  # 1. Omaha Client Registration (only registered by Google Chrome-branded
-  # official builds; see `BUILDFLAG(GOOGLE_CHROME_BRANDING)` in
-  # `registry_work_items.cc` and `OfficialBuild` in `chromoting.wxs`).
+  # 1. Omaha Client Registration (only registered by official builds; see
+  # `defined(OFFICIAL_BUILD)` in `registry_work_items.cc` and `OfficialBuild`
+  # in `chromoting.wxs`).
   omaha_subkey = rf'SOFTWARE\Google\Update\Clients\{OMAHA_APP_ID}'
   omaha_entries: dict[int, InventoryEntry] = {}
   omaha_pvs: dict[int, str] = {}
@@ -1555,17 +1555,44 @@ def audit_host_install(
     _join_win_path(pf64, spec.rel_dir).lower() for spec in specs
   }
   expected_native_subkeys = {spec.product_name.lower() for spec in specs}
+  all_native_subkeys = {
+    spec.product_name.lower() for spec in BRANDING_SPECS.values()
+  }
   expected_display_tokens = tuple(spec.display_token for spec in specs)
-  found_native_uninstall_subkeys: set[str] = set()
+  found_native_uninstall_entries: dict[str, InventoryEntry] = {}
+  found_native_uninstall_dirs: set[str] = set()
   for view in (64, 32):
     for sub in probe.reg_list_subkeys(uninstall_root, view=view):
       sub_path = rf'{uninstall_root}\{sub}'
       sub_low = sub.lower()
       disp = str(probe.reg_get_value(sub_path, 'DisplayName', view=view) or '')
       disp_low = disp.lower()
+      # Mixed builds pair `OFFICIAL_BUILD` install directories with
+      # `GOOGLE_CHROME_BRANDING` product names (e.g. an unbranded official build
+      # installs under `Google\Chrome Remote Desktop` with a `Chromoting Host`
+      # Uninstall key). Match a 64-bit Uninstall key for another brand when its
+      # `UninstallString` targets `remoting_setup.exe` inside a selected spec's
+      # install directory, while still ignoring co-installed other-brand keys
+      # targeting their own directory.
+      mixed_brand_target_match = False
+      if (
+        view == 64
+        and sub_low in all_native_subkeys
+        and sub_low not in expected_native_subkeys
+      ):
+        raw_uninst = str(
+          probe.reg_get_value(sub_path, 'UninstallString', view=view) or ''
+        )
+        raw_exe = extract_executable_path(raw_uninst)
+        raw_dir, _, raw_name = raw_exe.rpartition('\\')
+        mixed_brand_target_match = (
+          raw_name.lower() == 'remoting_setup.exe'
+          and raw_dir.lower() in expected_native_dirs
+        )
       if (
         sub_low in msi_products_lower
         or (view == 64 and sub_low in expected_native_subkeys)
+        or mixed_brand_target_match
         or any(token in disp_low for token in expected_display_tokens)
       ):
         is_msi = (
@@ -1577,7 +1604,7 @@ def audit_host_install(
         uninst_entry = _audit_reg(probe, report, sub_path, view, src)
         uninst_entry.detail = f'DisplayName={disp!r}'
         if src == 'exe':
-          found_native_uninstall_subkeys.add(sub_low)
+          found_native_uninstall_entries[sub_low] = uninst_entry
           for val_name in ('UninstallString', 'QuietUninstallString'):
             uninst_cmd = str(
               probe.reg_get_value(sub_path, val_name, view=view) or ''
@@ -1600,10 +1627,16 @@ def audit_host_install(
                 uninst_entry.issues.append(
                   f'{val_name}: Unexpected binary target: {exe!r}'
                 )
-              elif uninst_cmd.strip().lower() != expected_cmd.lower():
-                uninst_entry.issues.append(
-                  f'{val_name}: Unexpected command line: {uninst_cmd!r}'
-                )
+              else:
+                if (
+                  val_name == 'UninstallString'
+                  and sub_low in all_native_subkeys
+                ):
+                  found_native_uninstall_dirs.add(exe_dir.lower())
+                if uninst_cmd.strip().lower() != expected_cmd.lower():
+                  uninst_entry.issues.append(
+                    f'{val_name}: Unexpected command line: {uninst_cmd!r}'
+                  )
 
           icon_val = str(
             probe.reg_get_value(sub_path, 'DisplayIcon', view=view) or ''
@@ -1630,21 +1663,23 @@ def audit_host_install(
               )
 
   for spec in specs:
+    spec_dir_display = _join_win_path(pf64, spec.rel_dir)
+    spec_dir = spec_dir_display.lower()
     if (
       spec.name in native_payload_brands
-      and spec.product_name.lower() not in found_native_uninstall_subkeys
+      and spec_dir not in found_native_uninstall_dirs
     ):
-      missing_uninst = _audit_reg(
-        probe,
-        report,
-        rf'{uninstall_root}\{spec.product_name}',
-        64,
-        'exe',
-        brand=spec.name,
-      )
-      missing_uninst.issues.append(
-        f'Missing native Uninstall key for {spec.product_name}'
-      )
+      entry = found_native_uninstall_entries.get(spec.product_name.lower())
+      if entry is None:
+        entry = _audit_reg(
+          probe,
+          report,
+          rf'{uninstall_root}\{spec.product_name}',
+          64,
+          'exe',
+          brand=spec.name,
+        )
+      entry.issues.append(f'No native Uninstall key targets {spec_dir_display}')
 
   fw_subkey = (
     r'SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters'
@@ -1867,7 +1902,10 @@ def main(
     '--branding',
     choices=('auto', 'chrome', 'chromium'),
     default='auto',
-    help='Branding configuration to audit (default: auto).',
+    help=(
+      'Branding configuration to audit, selected by install directory '
+      '(default: auto; handles mixed official/branding builds).'
+    ),
   )
   parser.add_argument(
     '--version', help='Optional host version for CLSID lookup.'
