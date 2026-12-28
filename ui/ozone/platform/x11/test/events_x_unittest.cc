@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "build/build_config.h"
@@ -19,6 +20,7 @@
 #include "ui/events/devices/x11/touch_factory_x11.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
+#include "ui/events/event_switches.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/features.h"
 #include "ui/events/keycodes/dom/dom_code.h"
@@ -94,6 +96,53 @@ x11::Input::Fp1616 ToFp1616(int x) {
   return static_cast<x11::Input::Fp1616>(x * (1 << 16));
 }
 
+constexpr auto kXWaylandMasterPointer = static_cast<x11::Input::DeviceId>(2);
+constexpr auto kXWaylandPointer = static_cast<x11::Input::DeviceId>(6);
+constexpr auto kXWaylandRelativePointer = static_cast<x11::Input::DeviceId>(7);
+constexpr auto kXWaylandPointerGestures = static_cast<x11::Input::DeviceId>(8);
+constexpr auto kXWaylandTouch = static_cast<x11::Input::DeviceId>(10);
+constexpr auto kXWaylandOtherSeatPointer =
+    static_cast<x11::Input::DeviceId>(11);
+constexpr auto kXWaylandOtherSeatRelativePointer =
+    static_cast<x11::Input::DeviceId>(12);
+
+std::vector<x11::Input::XIDeviceInfo> MakeXWaylandXI2DeviceList() {
+  x11::Input::DeviceClass touch_class;
+  touch_class.sourceid = kXWaylandTouch;
+  touch_class.touch = x11::Input::DeviceClass::Touch{
+      .mode = x11::Input::TouchMode::Direct, .num_touches = 20};
+  return {
+      {.deviceid = kXWaylandMasterPointer,
+       .type = x11::Input::DeviceType::MasterPointer,
+       .name = "Virtual core pointer"},
+      {.deviceid = kXWaylandPointer,
+       .type = x11::Input::DeviceType::SlavePointer,
+       .attachment = kXWaylandMasterPointer,
+       .name = "xwayland-pointer:15"},
+      {.deviceid = kXWaylandRelativePointer,
+       .type = x11::Input::DeviceType::SlavePointer,
+       .attachment = kXWaylandMasterPointer,
+       .name = "xwayland-relative-pointer:15"},
+      {.deviceid = kXWaylandPointerGestures,
+       .type = x11::Input::DeviceType::SlavePointer,
+       .attachment = kXWaylandMasterPointer,
+       .name = "xwayland-pointer-gestures:15"},
+      {.deviceid = kXWaylandTouch,
+       .type = x11::Input::DeviceType::SlavePointer,
+       .attachment = kXWaylandMasterPointer,
+       .name = "xwayland-touch:15",
+       .classes = {touch_class}},
+      {.deviceid = kXWaylandOtherSeatPointer,
+       .type = x11::Input::DeviceType::SlavePointer,
+       .attachment = kXWaylandMasterPointer,
+       .name = "xwayland-pointer:20"},
+      {.deviceid = kXWaylandOtherSeatRelativePointer,
+       .type = x11::Input::DeviceType::SlavePointer,
+       .attachment = kXWaylandMasterPointer,
+       .name = "xwayland-relative-pointer:20"},
+  };
+}
+
 }  // namespace
 
 class EventsXTest : public testing::Test {
@@ -110,7 +159,10 @@ class EventsXTest : public testing::Test {
     ui::TouchFactory::GetInstance()->ResetForTest();
     ResetTimestampRolloverCountersForTesting();
   }
-  void TearDown() override { ResetTimestampRolloverCountersForTesting(); }
+  void TearDown() override {
+    ui::TouchFactory::GetInstance()->ResetForTest();
+    ResetTimestampRolloverCountersForTesting();
+  }
 };
 
 TEST_F(EventsXTest, ButtonEvents) {
@@ -456,6 +508,138 @@ TEST_F(EventsXTest, SlavePointerTouchscreen) {
   x11::Event* xev = scoped_xevent;
   xev->As<x11::Input::DeviceEvent>()->sourceid = kTouchscreen;
   EXPECT_EQ(EventType::kTouchPressed, EventTypeFromXEvent(*xev));
+}
+
+// XWayland delivers ButtonPress/ButtonRelease from xwayland-relative-pointer
+// while absolute Motion events without relative deltas (e.g. remote desktop)
+// come from xwayland-pointer. Selecting either device via --touch-devices must
+// cover both slave devices in the same seat.
+TEST_F(EventsXTest, XWaylandTouchEmulationPairsPointerDevices) {
+  TouchFactory* factory = TouchFactory::GetInstance();
+  factory->SetXI2DeviceListForTest(MakeXWaylandXI2DeviceList());
+
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      switches::kTouchDevices, "0,6");
+  TouchFactory::SetTouchDeviceListFromCommandLine();
+
+  ASSERT_TRUE(factory->IsTouchDevice(kXWaylandPointer));
+  ASSERT_TRUE(factory->IsTouchDevice(kXWaylandRelativePointer));
+  EXPECT_EQ(EventPointerType::kTouch,
+            factory->GetTouchDevicePointerType(kXWaylandPointer));
+  EXPECT_EQ(EventPointerType::kTouch,
+            factory->GetTouchDevicePointerType(kXWaylandRelativePointer));
+  EXPECT_FALSE(factory->IsTouchDevice(kXWaylandPointerGestures));
+  EXPECT_FALSE(factory->IsTouchDevice(kXWaylandOtherSeatPointer));
+  EXPECT_FALSE(factory->IsTouchDevice(kXWaylandOtherSeatRelativePointer));
+
+  // ButtonPress/ButtonRelease from xwayland-relative-pointer -> touch press /
+  // release.
+  auto button_event_type = [](EventType type) {
+    ui::ScopedXI2Event ev;
+    ev.InitGenericButtonEvent(static_cast<int>(kXWaylandMasterPointer), type,
+                              gfx::Point(10, 10), EF_LEFT_MOUSE_BUTTON);
+    x11::Event* xev = ev;
+    xev->As<x11::Input::DeviceEvent>()->sourceid = kXWaylandRelativePointer;
+    return EventTypeFromXEvent(*xev);
+  };
+  EXPECT_EQ(EventType::kTouchPressed,
+            button_event_type(EventType::kMousePressed));
+
+  // Drag Motion (button 1 down) from xwayland-pointer -> kTouchMoved; hover
+  // Motion (no button down) -> ignored.
+  auto motion_event_type = [](uint32_t button_mask) {
+    return EventTypeFromXEvent(
+        x11::Event(false, x11::Input::DeviceEvent{
+                              .opcode = x11::Input::DeviceEvent::Motion,
+                              .deviceid = kXWaylandMasterPointer,
+                              .sourceid = kXWaylandPointer,
+                              .button_mask = {button_mask},
+                          }));
+  };
+  EXPECT_EQ(EventType::kTouchMoved, motion_event_type(1u << 1));
+  EXPECT_EQ(EventType::kUnknown, motion_event_type(0));
+
+  EXPECT_EQ(EventType::kTouchReleased,
+            button_event_type(EventType::kMouseReleased));
+
+  // Non-XI2 crossing event is ignored because device 0 is listed.
+  x11::Event crossing_ev(
+      false, x11::CrossingEvent{.opcode = x11::CrossingEvent::EnterNotify});
+  EXPECT_EQ(EventType::kUnknown, EventTypeFromXEvent(crossing_ev));
+}
+
+TEST_F(EventsXTest, XWaylandTouchEmulationReverseAndPenPairing) {
+  TouchFactory* factory = TouchFactory::GetInstance();
+  factory->SetXI2DeviceListForTest(MakeXWaylandXI2DeviceList());
+
+  // Selecting xwayland-relative-pointer also pairs xwayland-pointer.
+  {
+    base::test::ScopedCommandLine scoped_command_line;
+    scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+        switches::kTouchDevices, "7");
+    TouchFactory::SetTouchDeviceListFromCommandLine();
+    ASSERT_TRUE(factory->IsTouchDevice(kXWaylandPointer));
+    ASSERT_TRUE(factory->IsTouchDevice(kXWaylandRelativePointer));
+    EXPECT_EQ(EventPointerType::kTouch,
+              factory->GetTouchDevicePointerType(kXWaylandPointer));
+  }
+
+  // Pairing propagates --pen-devices pointer type.
+  {
+    base::test::ScopedCommandLine scoped_command_line;
+    scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+        switches::kPenDevices, "6");
+    TouchFactory::SetTouchDeviceListFromCommandLine();
+    ASSERT_TRUE(factory->IsTouchDevice(kXWaylandPointer));
+    ASSERT_TRUE(factory->IsTouchDevice(kXWaylandRelativePointer));
+    EXPECT_EQ(EventPointerType::kPen,
+              factory->GetTouchDevicePointerType(kXWaylandRelativePointer));
+  }
+
+  // Explicit per-device pointer types are not overwritten by pairing.
+  {
+    base::test::ScopedCommandLine scoped_command_line;
+    scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+        switches::kTouchDevices, "6");
+    scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+        switches::kPenDevices, "7");
+    TouchFactory::SetTouchDeviceListFromCommandLine();
+    EXPECT_EQ(EventPointerType::kTouch,
+              factory->GetTouchDevicePointerType(kXWaylandPointer));
+    EXPECT_EQ(EventPointerType::kPen,
+              factory->GetTouchDevicePointerType(kXWaylandRelativePointer));
+  }
+}
+
+// Rebuilding the XI2 device list (e.g. on XI_HierarchyChanged) must preserve
+// command-line --touch-devices overrides and re-apply XWayland pointer pairing.
+TEST_F(EventsXTest, CommandLineTouchDevicesPreservedAcrossDeviceListUpdate) {
+  TouchFactory* factory = TouchFactory::GetInstance();
+  factory->SetXI2DeviceListForTest(MakeXWaylandXI2DeviceList());
+
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      switches::kTouchDevices, "0,6");
+  TouchFactory::SetTouchDeviceListFromCommandLine();
+
+  // Simulate XI_HierarchyChanged refreshing the XI2 device list.
+  factory->SetXI2DeviceListForTest(MakeXWaylandXI2DeviceList());
+  EXPECT_TRUE(factory->IsTouchDevice(static_cast<x11::Input::DeviceId>(0)));
+  EXPECT_TRUE(factory->IsTouchDevice(kXWaylandPointer));
+  EXPECT_TRUE(factory->IsTouchDevice(kXWaylandRelativePointer));
+  EXPECT_FALSE(factory->IsTouchDevice(kXWaylandTouch));
+
+  // Also verify pairing applies when --touch-devices is parsed before the
+  // XWayland slave devices appear in the XI2 device list.
+  factory->ResetForTest();
+  TouchFactory::SetTouchDeviceListFromCommandLine();
+  EXPECT_TRUE(factory->IsTouchDevice(kXWaylandPointer));
+  EXPECT_FALSE(factory->IsTouchDevice(kXWaylandRelativePointer));
+
+  factory->SetXI2DeviceListForTest(MakeXWaylandXI2DeviceList());
+  EXPECT_TRUE(factory->IsTouchDevice(kXWaylandPointer));
+  EXPECT_TRUE(factory->IsTouchDevice(kXWaylandRelativePointer));
 }
 
 int GetTouchIdForTrackingId(uint32_t tracking_id) {

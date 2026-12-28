@@ -7,15 +7,19 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <optional>
 #include <string_view>
 
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
+#include "base/containers/flat_map.h"
+#include "base/containers/map_util.h"
 #include "base/containers/span.h"
 #include "base/logging.h"
 #include "base/memory/singleton.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
 #include "base/system/sys_info.h"
 #include "build/build_config.h"
 #include "ui/base/ui_base_features.h"
@@ -29,6 +33,44 @@
 
 namespace ui {
 namespace {
+
+constexpr std::string_view kXWaylandPointerPrefix = "xwayland-pointer:";
+constexpr std::string_view kXWaylandRelativePointerPrefix =
+    "xwayland-relative-pointer:";
+
+base::flat_map<x11::Input::DeviceId, x11::Input::DeviceId>
+BuildXWaylandPointerPairs(
+    const std::vector<x11::Input::XIDeviceInfo>& xi_dev_list) {
+  struct SeatPointers {
+    std::optional<x11::Input::DeviceId> pointer;
+    std::optional<x11::Input::DeviceId> relative_pointer;
+  };
+  base::flat_map<std::pair<x11::Input::DeviceId, std::string_view>,
+                 SeatPointers>
+      seats;
+  for (const auto& devinfo : xi_dev_list) {
+    if (devinfo.type != x11::Input::DeviceType::SlavePointer) {
+      continue;
+    }
+    if (auto seat = base::RemovePrefix(devinfo.name, kXWaylandPointerPrefix)) {
+      seats[{devinfo.attachment, *seat}].pointer = devinfo.deviceid;
+    } else if (auto rel_seat = base::RemovePrefix(
+                   devinfo.name, kXWaylandRelativePointerPrefix)) {
+      seats[{devinfo.attachment, *rel_seat}].relative_pointer =
+          devinfo.deviceid;
+    }
+  }
+
+  std::vector<std::pair<x11::Input::DeviceId, x11::Input::DeviceId>> pairs;
+  for (const auto& [seat_key, pointers] : seats) {
+    if (pointers.pointer && pointers.relative_pointer) {
+      pairs.emplace_back(*pointers.pointer, *pointers.relative_pointer);
+      pairs.emplace_back(*pointers.relative_pointer, *pointers.pointer);
+    }
+  }
+  return base::flat_map<x11::Input::DeviceId, x11::Input::DeviceId>(
+      std::move(pairs));
+}
 
 void AddPointerDevicesFromString(
     const std::string& pointer_devices,
@@ -69,6 +111,14 @@ TouchFactory* TouchFactory::GetInstance() {
 
 // static
 void TouchFactory::SetTouchDeviceListFromCommandLine() {
+  TouchFactory::GetInstance()->ApplyCommandLineTouchDevices();
+}
+
+void TouchFactory::ApplyCommandLineTouchDevices() {
+  if (!DeviceDataManagerX11::GetInstance()->IsXInput2Available()) {
+    return;
+  }
+
   // Get a list of pointer-devices that should be treated as touch-devices.
   // This is primarily used for testing/debugging touch-event processing when a
   // touch-device isn't available.
@@ -80,19 +130,16 @@ void TouchFactory::SetTouchDeviceListFromCommandLine() {
   AddPointerDevicesFromString(
       command_line->GetSwitchValueASCII(switches::kPenDevices),
       EventPointerType::kPen, &devices);
-  if (!devices.empty())
-    ui::TouchFactory::GetInstance()->SetTouchDeviceList(devices);
+  if (!devices.empty()) {
+    SetTouchDeviceList(devices);
+  }
 }
 
 void TouchFactory::UpdateDeviceList(x11::Connection* connection) {
-  // Detect touch devices.
-  touch_device_lookup_.clear();
-  touch_device_list_.clear();
-  touchscreen_ids_.clear();
-  master_keyboard_devices_.clear();
-
-  if (!DeviceDataManagerX11::GetInstance()->IsXInput2Available())
+  if (!DeviceDataManagerX11::GetInstance()->IsXInput2Available()) {
+    UpdateDeviceListFromXI2({});
     return;
+  }
 
   UpdateDeviceListFromXI2(
       DeviceListCacheX11::GetInstance()->GetXI2DeviceList(connection));
@@ -113,6 +160,11 @@ void TouchFactory::UpdateDeviceListFromXI2(
   // floating device is not connected to a master device. So it is necessary to
   // also select on the floating devices.
   pointer_device_lookup_.clear();
+  touch_device_lookup_.clear();
+  touch_device_list_.clear();
+  touchscreen_ids_.clear();
+  master_keyboard_devices_.clear();
+  device_master_id_list_.clear();
   for (const auto& devinfo : xi_dev_list) {
     if (devinfo.type == x11::Input::DeviceType::FloatingSlave ||
         devinfo.type == x11::Input::DeviceType::MasterPointer ||
@@ -153,6 +205,9 @@ void TouchFactory::UpdateDeviceListFromXI2(
       master_keyboard_devices_.insert(devinfo.deviceid);
     }
   }
+
+  xwayland_pointer_pairs_ = BuildXWaylandPointerPairs(xi_dev_list);
+  ApplyCommandLineTouchDevices();
 }
 
 bool TouchFactory::ShouldProcessDeviceEvent(
@@ -254,18 +309,30 @@ void TouchFactory::SetTouchDeviceList(
     const std::vector<std::pair<int, EventPointerType>>& devices) {
   touch_device_lookup_.clear();
   touch_device_list_.clear();
-  for (auto& device : devices) {
-    int device_int = device.first;
+  auto add_device = [&](x11::Input::DeviceId id, EventPointerType type) {
+    touch_device_lookup_.insert(id);
+    touch_device_list_[id] = {false, type};
+  };
+  for (const auto& [device_int, type] : devices) {
     auto device_id = static_cast<x11::Input::DeviceId>(device_int);
-    EventPointerType type = device.second;
-    touch_device_lookup_.insert(device_id);
-    touch_device_list_[device_id] = {false, type};
-    if (device_master_id_list_.find(device_id) !=
-        device_master_id_list_.end()) {
+    add_device(device_id, type);
+    if (const auto* master_id =
+            base::FindOrNull(device_master_id_list_, device_id)) {
       // When we set the device through the "--touch-devices" flag to slave
       // touch device, we also set its master device to be touch device.
-      touch_device_lookup_.insert(device_master_id_list_[device_id]);
-      touch_device_list_[device_master_id_list_[device_id]] = {false, type};
+      add_device(*master_id, type);
+    }
+  }
+  // XWayland delivers ButtonPress/ButtonRelease from
+  // "xwayland-relative-pointer:<seat>" while absolute Motion events without
+  // relative deltas come from "xwayland-pointer:<seat>". When either device is
+  // selected, also register its paired counterpart unless explicitly listed.
+  for (const auto& [device_int, _] : devices) {
+    auto device_id = static_cast<x11::Input::DeviceId>(device_int);
+    if (const auto* paired_id =
+            base::FindOrNull(xwayland_pointer_pairs_, device_id);
+        paired_id && !touch_device_lookup_.contains(*paired_id)) {
+      add_device(*paired_id, touch_device_list_[device_id].pointer_type);
     }
   }
 }
@@ -312,16 +379,14 @@ void TouchFactory::ResetForTest() {
   touch_device_list_.clear();
   touchscreen_ids_.clear();
   master_keyboard_devices_.clear();
+  device_master_id_list_.clear();
+  xwayland_pointer_pairs_.clear();
   id_generator_.ResetForTest();
   SetTouchscreensEnabled(true);
 }
 
 void TouchFactory::SetXI2DeviceListForTest(
     const std::vector<x11::Input::XIDeviceInfo>& xi_dev_list) {
-  touch_device_lookup_.clear();
-  touch_device_list_.clear();
-  touchscreen_ids_.clear();
-  master_keyboard_devices_.clear();
   UpdateDeviceListFromXI2(xi_dev_list);
 }
 

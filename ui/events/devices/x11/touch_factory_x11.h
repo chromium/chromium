@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "ui/events/devices/x11/events_devices_x11_export.h"
 #include "ui/events/event_constants.h"
@@ -117,6 +118,8 @@ class EVENTS_DEVICES_X11_EXPORT TouchFactory {
 
   void CacheTouchscreenIds(x11::Input::DeviceId id);
 
+  void ApplyCommandLineTouchDevices();
+
   void UpdateDeviceListFromXI2(
       const std::vector<x11::Input::XIDeviceInfo>& xi_dev_list);
 
@@ -158,6 +161,12 @@ class EVENTS_DEVICES_X11_EXPORT TouchFactory {
 
   // Associate each device ID with its master device ID.
   std::map<x11::Input::DeviceId, x11::Input::DeviceId> device_master_id_list_;
+
+  // Pairs XWayland "xwayland-pointer:<seat>" and
+  // "xwayland-relative-pointer:<seat>" slave devices on the same master so
+  // selecting either via --touch-devices / --pen-devices covers both.
+  base::flat_map<x11::Input::DeviceId, x11::Input::DeviceId>
+      xwayland_pointer_pairs_;
 
   // The status of the touch screens devices themselves.
   bool touch_screens_enabled_;

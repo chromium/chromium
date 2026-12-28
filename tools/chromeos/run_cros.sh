@@ -95,6 +95,26 @@ function ensure_user_dir {
   fi
 }
 
+# Find pointer device ID(s) for --touch-devices. On XWayland, prefer
+# xwayland-pointer / xwayland-relative-pointer; otherwise use all attached
+# pointer devices.
+function find_touch_emulation_device_ids {
+  local pointers xwayland ids
+  # Match X.Org xinput's "[slave  pointer" role string.
+  pointers=$(xinput -list |
+    grep -E '\[slave[[:space:]]+pointer' || true)  # nocheck
+  xwayland=$(printf '%s\n' "${pointers}" |
+    grep -E 'xwayland-(relative-)?pointer:' || true)
+  ids=$(printf '%s\n' "${xwayland:-${pointers}}" |
+    sed -n 's/.*[[:space:]]id=\([0-9][0-9]*\)[[:space:]]*\[.*/\1/p' |
+    paste -sd,)
+  if [ -z "${ids}" ]; then
+    echo "Error: Could not find any pointer device for --emulate-touch." >&2
+    return 1
+  fi
+  echo "${ids}"
+}
+
 # Build command arguments
 function build_args {
   local guest_mode=$1
@@ -103,6 +123,14 @@ function build_args {
     login_args="--login-profile=user --bwsi --incognito --login-user=\$guest"
   else
     login_args="--login-manager  --login-profile=user"
+  fi
+
+  if $EMULATE_TOUCH; then
+    TOUCH_DEVICE_IDS=$(find_touch_emulation_device_ids)
+  fi
+  if [ -n "${TOUCH_DEVICE_IDS}" ]; then
+    TOUCH_DEVICE_OPTION="--touch-devices=0,${TOUCH_DEVICE_IDS} \
+--force-show-cursor --touch-events=enabled"
   fi
 
   ARGS="--user-data-dir=${USER_DATA_DIR} \
@@ -169,6 +197,8 @@ command
 [options]
   --ash-chrome-build-dir specifies the build directory for ash-chrome.
   --disable=<features>   Disable features.
+  --emulate-touch        Automatically find pointer device id(s) and enable
+                         touch emulation.
   --enable=<features>    Enable features.
   --guest                start in guest mode.
   --panel=<list of type> specifies the panel type. Valid options are:
@@ -201,6 +231,8 @@ fi
 
 SLEEP_IF_EXTRA_ARGS_NOT_MATCHED=false
 GUEST_MODE=false
+EMULATE_TOUCH=false
+TOUCH_DEVICE_IDS=""
 
 # Parse options.
 while [ ${#} -ne 0 ]
@@ -218,9 +250,13 @@ do
     --webium)
       ENABLE_FEATURES=${ENABLE_FEATURES},${WEBIUM_FEATURES}
       ;;
+    --emulate-touch)
+      EMULATE_TOUCH=true
+      TOUCH_DEVICE_IDS=""
+      ;;
     --touch-device-id=*)
-      id=${1:18}
-      TOUCH_DEVICE_OPTION="--touch-devices=0,${id} --force-show-cursor"
+      TOUCH_DEVICE_IDS=${1:18}
+      EMULATE_TOUCH=false
       ;;
     --guest)
       GUEST_MODE=true
