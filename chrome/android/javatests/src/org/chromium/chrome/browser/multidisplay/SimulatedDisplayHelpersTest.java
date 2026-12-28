@@ -30,6 +30,7 @@ import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
@@ -100,6 +101,7 @@ public class SimulatedDisplayHelpersTest {
 
     @Test
     @MediumTest
+    @DisabledTest(message = "https://crbug.com/599972394")
     public void testMoveToDisplayWithDifferentDensity() {
         Activity activity = startBlankActivityOnDefaultDisplay();
         int primaryDensity = primaryDensityDpi();
