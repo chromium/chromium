@@ -4,6 +4,8 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../setting_id.mojom-webui.js';
+
 import {NetworkPredictionOptions} from './constants.js';
 import type {SpeedPageElement} from './speed_page.js';
 import {getHtml as getCpuPerformanceHtml} from './speed_page_cpu_performance.html.js';
@@ -14,6 +16,7 @@ export function getHtml(this: SpeedPageElement) {
     @send-feedback="${this.onSendFeedback_}" page-title="$i18n{speedPageTitle}">
   <div class="settings-row-group">
     <settings-toggle-button id="preloadingToggle"
+        data-setting-id="${SettingId.kPreloadPages}"
         pref-key="net.network_prediction_options"
         label="$i18n{preloadingPageTitle}"
         sub-label-with-link="$i18n{preloadingToggleSummary}"

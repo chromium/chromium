@@ -4,6 +4,8 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../setting_id.mojom-webui.js';
+
 import type {SettingsBatteryPageElement} from './battery_page.js';
 import {BatterySaverModeState} from './performance_metrics_proxy.js';
 
@@ -15,6 +17,7 @@ export function getHtml(this: SettingsBatteryPageElement) {
 <if expr="is_chromeos">
   ${this.isBatterySaverModeManagedByOs_ ? html`
     <cr-link-row id="batterySaverOSSettingsLinkRow"
+        data-setting-id="${SettingId.kOpenChromeOsEnergySaver}"
         label="$i18n{batterySaverModeLabel}"
         sub-label="$i18n{batterySaverModeLinkOsDescription}"
         @click="${this.onOsPowerSettingsClick_}" external>
@@ -24,6 +27,7 @@ export function getHtml(this: SettingsBatteryPageElement) {
   ${!this.isBatterySaverModeManagedByOs_ ? html`
     <div class="settings-row-group">
       <settings-toggle-button id="toggleButton" @change="${this.onChange_}"
+          data-setting-id="${SettingId.kEnergySaver}"
           pref-key="performance_tuning.battery_saver_mode.state"
           label="$i18n{batterySaverModeLabel}"
           sub-label-with-link="$i18n{batterySaverModeDescription}"

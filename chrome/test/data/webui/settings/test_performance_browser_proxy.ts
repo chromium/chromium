@@ -8,6 +8,7 @@ import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 export class TestPerformanceBrowserProxy extends TestBrowserProxy implements
     PerformanceBrowserProxy {
   private currentSites_: string[] = [];
+  private deviceHasBatteryPromise_: Promise<boolean>|null = null;
   private validationResults_: Record<string, boolean> = {};
   private cpuPerformanceInfo_: CpuPerformanceInfo = {
     hardwareTier: 0,
@@ -43,9 +44,13 @@ export class TestPerformanceBrowserProxy extends TestBrowserProxy implements
     return Promise.resolve(this.currentSites_);
   }
 
+  setDeviceHasBatteryPromise(promise: Promise<boolean>) {
+    this.deviceHasBatteryPromise_ = promise;
+  }
+
   getDeviceHasBattery() {
     this.methodCalled('getDeviceHasBattery');
-    return Promise.resolve(false);
+    return this.deviceHasBatteryPromise_ ?? Promise.resolve(false);
   }
 
   openFeedbackDialog(categoryTag: string) {

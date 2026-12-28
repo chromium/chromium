@@ -18,6 +18,8 @@ import {PerformanceBrowserProxyImpl} from '../performance_page/performance_brows
 import {routes} from '../route.js';
 import {RouteObserverMixinLit} from '../router.js';
 import type {Route} from '../router.js';
+import {getDeepLinkSettingId, showDeepLinkedSetting} from '../search/deep_link.js';
+import {SettingId} from '../setting_id.mojom-webui.js';
 import type {SettingsPlugin} from '../settings_main/settings_plugin.js';
 import {SearchableViewContainerMixinLit} from '../settings_page/searchable_view_container_mixin_lit.js';
 
@@ -80,8 +82,21 @@ export class SettingsPerformancePageIndexElement extends
     this.addWebUiListener(
         'device-has-battery-changed',
         this.onDeviceHasBatteryChanged_.bind(this));
-    PerformanceBrowserProxyImpl.getInstance().getDeviceHasBattery().then(
-        this.onDeviceHasBatteryChanged_.bind(this));
+    this.initialize_();
+  }
+
+  private async initialize_() {
+    const deviceHasBattery =
+        await PerformanceBrowserProxyImpl.getInstance().getDeviceHasBattery();
+    this.onDeviceHasBatteryChanged_(deviceHasBattery);
+    // The battery section is hidden until getDeviceHasBattery() resolves, so
+    // settings-main may have looked for a deep linked setting too early.
+    const settingId = getDeepLinkSettingId();
+    if (this.showBatterySettings_ &&
+        (settingId === SettingId.kEnergySaver ||
+         settingId === SettingId.kOpenChromeOsEnergySaver)) {
+      showDeepLinkedSetting(this);
+    }
   }
 
   override currentRouteChanged(newRoute: Route, oldRoute?: Route) {

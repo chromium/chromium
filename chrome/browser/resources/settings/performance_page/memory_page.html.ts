@@ -4,6 +4,8 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../setting_id.mojom-webui.js';
+
 import type {SettingsMemoryPageElement} from './memory_page.js';
 import {MemorySaverModeAggressiveness} from './performance_metrics_proxy.js';
 
@@ -14,6 +16,7 @@ export function getHtml(this: SettingsMemoryPageElement) {
     page-title="$i18n{memoryPageTitle}">
   <div class="settings-row-group">
     <settings-toggle-button id="toggleButton"
+        data-setting-id="${SettingId.kMemorySaver}"
         @change="${this.onMemorySaverModeChange_}"
         pref-key="performance_tuning.high_efficiency_mode.state"
         label="$i18n{memorySaverModeLabel}"

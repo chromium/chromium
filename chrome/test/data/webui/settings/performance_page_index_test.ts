@@ -6,13 +6,75 @@ import 'chrome://settings/settings.js';
 import 'chrome://settings/lazy_load.js';
 
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
-import type {SettingsPerformancePageIndexElement} from 'chrome://settings/settings.js';
-import {BatterySaverModeState, HOVER_CARD_IMAGES_PREF, HOVER_CARD_MEMORY_USAGE_PREF, loadTimeData, MemorySaverModeAggressiveness, MemorySaverModeState, PerformanceBrowserProxyImpl, PrefsBrowserProxy, PrefService, Router, routes, TAB_DISCARD_EXCEPTIONS_MANAGED_PREF, TAB_DISCARD_EXCEPTIONS_PREF} from 'chrome://settings/settings.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
+import {getDeepActiveElement} from 'chrome://resources/js/util.js';
+import type {SettingsPerformancePageIndexElement, SettingsToggleButtonElement} from 'chrome://settings/settings.js';
+import {BatterySaverModeState, HOVER_CARD_IMAGES_PREF, HOVER_CARD_MEMORY_USAGE_PREF, loadTimeData, MemorySaverModeAggressiveness, MemorySaverModeState, PerformanceBrowserProxyImpl, PrefsBrowserProxy, PrefService, resetRouterForTesting, Router, routes, SettingId, TAB_DISCARD_EXCEPTIONS_MANAGED_PREF, TAB_DISCARD_EXCEPTIONS_PREF} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestPerformanceBrowserProxy} from './test_performance_browser_proxy.js';
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
+
+function getInitialPrefs(): chrome.settingsPrivate.PrefObject[] {
+  return [
+    {
+      key: 'performance_tuning.battery_saver_mode.state',
+      type: chrome.settingsPrivate.PrefType.NUMBER,
+      value: BatterySaverModeState.DISABLED,
+    },
+    {
+      key: 'performance_tuning.high_efficiency_mode.state',
+      type: chrome.settingsPrivate.PrefType.NUMBER,
+      value: MemorySaverModeState.DISABLED,
+    },
+    {
+      key: 'performance_tuning.high_efficiency_mode.aggressiveness',
+      type: chrome.settingsPrivate.PrefType.NUMBER,
+      value: MemorySaverModeAggressiveness.MEDIUM,
+    },
+    {
+      key: 'net.network_prediction_options',
+      type: chrome.settingsPrivate.PrefType.NUMBER,
+      value: 1,  // NetworkPredictionOptions.STANDARD
+    },
+    {
+      key: 'cpu_performance_tier_override',
+      type: chrome.settingsPrivate.PrefType.NUMBER,
+      value: -1,
+    },
+    {
+      key: 'performance_tuning.discard_ring_treatment.enabled',
+      type: chrome.settingsPrivate.PrefType.BOOLEAN,
+      value: false,
+    },
+    {
+      key: 'performance_tuning.intervention_notification.enabled',
+      type: chrome.settingsPrivate.PrefType.BOOLEAN,
+      value: false,
+    },
+    {
+      key: TAB_DISCARD_EXCEPTIONS_PREF,
+      type: chrome.settingsPrivate.PrefType.DICTIONARY,
+      value: {},
+    },
+    {
+      key: TAB_DISCARD_EXCEPTIONS_MANAGED_PREF,
+      type: chrome.settingsPrivate.PrefType.LIST,
+      value: [],
+    },
+    {
+      key: HOVER_CARD_IMAGES_PREF,
+      type: chrome.settingsPrivate.PrefType.BOOLEAN,
+      value: false,
+    },
+    {
+      key: HOVER_CARD_MEMORY_USAGE_PREF,
+      type: chrome.settingsPrivate.PrefType.BOOLEAN,
+      value: false,
+    },
+  ];
+}
 
 suite('PerformancePageIndex', function() {
   let index: SettingsPerformancePageIndexElement;
@@ -25,63 +87,7 @@ suite('PerformancePageIndex', function() {
     browserProxy = new TestPerformanceBrowserProxy();
     PerformanceBrowserProxyImpl.setInstance(browserProxy);
 
-    prefsBrowserProxy = new TestPrefsBrowserProxy([
-      {
-        key: 'performance_tuning.battery_saver_mode.state',
-        type: chrome.settingsPrivate.PrefType.NUMBER,
-        value: BatterySaverModeState.DISABLED,
-      },
-      {
-        key: 'performance_tuning.high_efficiency_mode.state',
-        type: chrome.settingsPrivate.PrefType.NUMBER,
-        value: MemorySaverModeState.DISABLED,
-      },
-      {
-        key: 'performance_tuning.high_efficiency_mode.aggressiveness',
-        type: chrome.settingsPrivate.PrefType.NUMBER,
-        value: MemorySaverModeAggressiveness.MEDIUM,
-      },
-      {
-        key: 'net.network_prediction_options',
-        type: chrome.settingsPrivate.PrefType.NUMBER,
-        value: 1,  // NetworkPredictionOptions.STANDARD
-      },
-      {
-        key: 'cpu_performance_tier_override',
-        type: chrome.settingsPrivate.PrefType.NUMBER,
-        value: -1,
-      },
-      {
-        key: 'performance_tuning.discard_ring_treatment.enabled',
-        type: chrome.settingsPrivate.PrefType.BOOLEAN,
-        value: false,
-      },
-      {
-        key: 'performance_tuning.intervention_notification.enabled',
-        type: chrome.settingsPrivate.PrefType.BOOLEAN,
-        value: false,
-      },
-      {
-        key: TAB_DISCARD_EXCEPTIONS_PREF,
-        type: chrome.settingsPrivate.PrefType.DICTIONARY,
-        value: {},
-      },
-      {
-        key: TAB_DISCARD_EXCEPTIONS_MANAGED_PREF,
-        type: chrome.settingsPrivate.PrefType.LIST,
-        value: [],
-      },
-      {
-        key: HOVER_CARD_IMAGES_PREF,
-        type: chrome.settingsPrivate.PrefType.BOOLEAN,
-        value: false,
-      },
-      {
-        key: HOVER_CARD_MEMORY_USAGE_PREF,
-        type: chrome.settingsPrivate.PrefType.BOOLEAN,
-        value: false,
-      },
-    ]);
+    prefsBrowserProxy = new TestPrefsBrowserProxy(getInitialPrefs());
     PrefsBrowserProxy.setInstance(prefsBrowserProxy);
     PrefService.resetInstanceForTesting();
     await PrefService.getInstance().whenInitialized();
@@ -200,5 +206,57 @@ suite('PerformancePageIndex', function() {
     assertFalse(result.canceled);
     assertFalse(result.wasClearSearch);
     assertVisibleViews(['performance', 'memory', 'speed'], []);
+  });
+});
+
+suite('PerformancePageIndexFocus', function() {
+  let browserProxy: TestPerformanceBrowserProxy;
+
+  setup(async function() {
+    assertTrue(document.hasFocus());
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({
+      enableSettingsSearch2026: true,
+      isBatterySaverModeManagedByOS: false,
+      settingsRefresh2026: 'settings-refresh-2026',
+    });
+    resetRouterForTesting();
+
+    browserProxy = new TestPerformanceBrowserProxy();
+    PerformanceBrowserProxyImpl.setInstance(browserProxy);
+
+    const prefsBrowserProxy = new TestPrefsBrowserProxy(getInitialPrefs());
+    PrefsBrowserProxy.setInstance(prefsBrowserProxy);
+    PrefService.resetInstanceForTesting();
+    await PrefService.getInstance().whenInitialized();
+  });
+
+  test('DeepLinkEnergySaverBeforeBatteryLoads', async function() {
+    Router.getInstance().navigateTo(
+        routes.PERFORMANCE,
+        new URLSearchParams({settingId: `${SettingId.kEnergySaver}`}));
+
+    const hasBattery = new PromiseResolver<boolean>();
+    browserProxy.setDeviceHasBatteryPromise(hasBattery.promise);
+
+    const index = document.createElement('settings-performance-page-index');
+    document.body.appendChild(index);
+    await browserProxy.whenCalled('getDeviceHasBattery');
+    await microtasksFinished();
+    assertEquals(document.body, getDeepActiveElement());
+
+    // The battery section becomes visible once getDeviceHasBattery() resolves.
+    hasBattery.resolve(true);
+    await microtasksFinished();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+
+    const batteryPage =
+        index.$.viewManager.querySelector('settings-battery-page');
+    assertTrue(!!batteryPage);
+    const toggle =
+        batteryPage.shadowRoot.querySelector<SettingsToggleButtonElement>(
+            '#toggleButton');
+    assertTrue(!!toggle);
+    assertEquals(toggle.$.control, getDeepActiveElement());
   });
 });

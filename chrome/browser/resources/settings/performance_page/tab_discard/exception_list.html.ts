@@ -4,6 +4,8 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../../setting_id.mojom-webui.js';
+
 import type {ExceptionListElement} from './exception_list.js';
 
 export function getHtml(this: ExceptionListElement) {
@@ -15,6 +17,7 @@ export function getHtml(this: ExceptionListElement) {
       <div class="secondary">$i18n{tabDiscardingExceptionsDescription}</div>
     </div>
     <cr-button id="addButton" @click="${this.onAddClick_}"
+        data-setting-id="${SettingId.kAlwaysKeepSitesActive}"
         aria-label="$i18n{tabDiscardingExceptionsAddButtonAriaLabel}">
       $i18n{add}
     </cr-button>

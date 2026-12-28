@@ -431,7 +431,8 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, PdfDocumentsPage) {
 }
 
 IN_PROC_BROWSER_TEST_F(SettingsTest, PerformancePageIndex) {
-  RunTest("settings/performance_page_index_test.js", "mocha.run()");
+  RunTest("settings/performance_page_index_test.js",
+          "runMochaSuite('PerformancePageIndex')");
 }
 
 IN_PROC_BROWSER_TEST_F(SettingsTest, PeoplePage) {

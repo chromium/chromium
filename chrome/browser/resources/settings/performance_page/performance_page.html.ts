@@ -4,6 +4,8 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../setting_id.mojom-webui.js';
+
 import type {PerformancePageElement} from './performance_page.js';
 
 export function getHtml(this: PerformancePageElement) {
@@ -11,6 +13,7 @@ export function getHtml(this: PerformancePageElement) {
     @send-feedback="${this.onSendFeedback_}"
     page-title="$i18n{performanceGeneralPageTitle}">
   <settings-toggle-button id="performanceInterventionToggleButton"
+      data-setting-id="${SettingId.kPerformanceIssueAlerts}"
       @change="${this.onPerformanceInterventionToggleButtonChange_}"
       pref-key="performance_tuning.intervention_notification.enabled"
       label="$i18n{performanceInterventionEnabledLabel}"
@@ -19,6 +22,7 @@ export function getHtml(this: PerformancePageElement) {
           this.onPerformanceInterventionSubLabelLinkClicked_}">
   </settings-toggle-button>
   <settings-toggle-button id="discardRingTreatmentToggleButton"
+      data-setting-id="${SettingId.kInactiveTabsAppearance}"
       @change="${this.onDiscardRingChange_}"
       pref-key="performance_tuning.discard_ring_treatment.enabled"
       label="$i18n{discardRingTreatmentEnabledLabel}"

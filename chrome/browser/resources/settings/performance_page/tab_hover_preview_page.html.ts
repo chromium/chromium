@@ -4,6 +4,8 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../setting_id.mojom-webui.js';
+
 import type {SettingsTabHoverPreviewPageElement} from './tab_hover_preview_page.js';
 
 export function getHtml(this: SettingsTabHoverPreviewPageElement) {
@@ -11,6 +13,7 @@ export function getHtml(this: SettingsTabHoverPreviewPageElement) {
 <settings-section page-title="$i18n{hoverCardTitle}">
   ${this.showHoverCardImagesOption_ ? html`
     <settings-toggle-button id="hoverCardImagesToggle"
+        data-setting-id="${SettingId.kShowTabPreviewImages}"
         @settings-boolean-control-change="${
             this.onHoverCardImagesSettingsBooleanControlChange_}"
         pref-key="browser.hovercard.image_previews_enabled"
@@ -18,6 +21,7 @@ export function getHtml(this: SettingsTabHoverPreviewPageElement) {
     </settings-toggle-button>
   ` : ''}
   <settings-toggle-button id="hoverCardMemoryUsageToggle"
+      data-setting-id="${SettingId.kShowTabMemoryUsage}"
       @settings-boolean-control-change="${
           this.onHoverCardMemoryUsageSettingsBooleanControlChange_}"
       pref-key="browser.hovercard.memory_usage_enabled"

@@ -4,6 +4,8 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../setting_id.mojom-webui.js';
+
 import type {SpeedPageElement} from './speed_page.js';
 
 export function getHtml(this: SpeedPageElement) {
@@ -26,6 +28,7 @@ export function getHtml(this: SpeedPageElement) {
     ` : ''}
   </div>
   <settings-dropdown-menu id="cpuPerformanceOverrideDropdown"
+      data-setting-id="${SettingId.kOverrideCpuPerformanceTier}"
       pref-key="cpu_performance_tier_override"
       .menuOptions="${this.cpuPerformanceTierOptions_}">
   </settings-dropdown-menu>
