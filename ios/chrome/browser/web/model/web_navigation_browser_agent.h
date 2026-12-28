@@ -81,7 +81,7 @@ class WebNavigationBrowserAgent
   // null.
   raw_ptr<WebStateList> web_state_list_;
   // The delegate, if assigned. This may be nil.
-  id<WebNavigationNTPDelegate> delegate_;
+  __weak id<WebNavigationNTPDelegate> delegate_;
 };
 
 #endif  // IOS_CHROME_BROWSER_WEB_MODEL_WEB_NAVIGATION_BROWSER_AGENT_H_
