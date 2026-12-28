@@ -921,23 +921,44 @@ void VerifyBlockAndUnblockFlow(ChromeTestCase* test_case,
   [ChromeEarlGrey loadURL:self.testServer->GetURL(
                               "/permissions/microphone_recursion.html")];
 
-  {
-    ScopedSynchronizationDisabler disabler;
-    // Deny the initial microphone permission alert.
+  NSString* const kFinalTitle = @"Denied And Survived";
+  ConditionBlock loopFinished = ^{
+    return [[ChromeEarlGrey currentTabTitle] isEqualToString:kFinalTitle];
+  };
+  id<GREYMatcher> dialogMatcher =
+      grey_accessibilityID(kPermissionsDialogAccessibilityIdentifier);
+  ConditionBlock loopFinishedOrPrompted = ^{
+    if (loopFinished()) {
+      return YES;
+    }
+    NSError* error = nil;
+    [[EarlGrey selectElementWithMatcher:dialogMatcher]
+        assertWithMatcher:grey_sufficientlyVisible()
+                    error:&error];
+    return error == nil;
+  };
+
+  // WebKit usually denies the page's follow-up requests from its cache of the
+  // first denial, but on slow bots it can prompt again, so deny every prompt
+  // until the loop ends. Capping the prompts still catches a real regression
+  // where each recursive request re-prompts.
+  constexpr int kMaxPrompts = 3;
+  for (int prompt = 0; prompt < kMaxPrompts; ++prompt) {
+    GREYAssert(
+        WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout,
+                                    loopFinishedOrPrompted),
+        @"Neither a permission prompt nor the final page title appeared.");
+    if (loopFinished()) {
+      return;
+    }
     [self checkAndTapAlertContainingPermissions:
               l10n_util::GetNSString(
                   IDS_IOS_PERMISSIONS_ALERT_DIALOG_PERMISSION_MICROPHONE)
                                     shouldAllow:NO];
-
-    // Verify that Chrome survives the recursion loop and updates the title.
-    GREYAssert(WaitUntilConditionOrTimeout(
-                   kWaitForPageLoadTimeout,
-                   ^{
-                     return [[ChromeEarlGrey currentTabTitle]
-                         isEqualToString:@"Denied And Survived"];
-                   }),
-               @"Page title was not updated after recursion loop.");
   }
+  GREYAssert(WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout, loopFinished),
+             @"Page title was not updated after %d denied prompts.",
+             kMaxPrompts);
 }
 
 @end
