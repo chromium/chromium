@@ -1780,6 +1780,10 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
   WaitForDetent(initialDetent);
 
+  // Opening Co-browse submits from the main composebox. Wait for its keyboard
+  // to be dismissed before focusing the Cobrowse omnibox.
+  [ChromeEarlGrey waitForKeyboardToDisappear];
+
   // 2. Focus the input plate inside the Cobrowse assistant.
   // We match the omnibox inside the Assistant container.
   id<GREYMatcher> cobrowseOmnibox = grey_allOf(
@@ -1789,15 +1793,15 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
 
   [[EarlGrey selectElementWithMatcher:cobrowseOmnibox]
       performAction:grey_tap()];
-  WaitForDetent(AssistantContainerDetent::kLarge);
 
   // 3. Verify that the auto-attached tab appears in the Cobrowse tabs
-  // accordion.
+  // accordion. Don't wait for the large detent: the sheet only expands when the
+  // software keyboard shows, and simulated physical keyboard events from
+  // earlier tests on the same simulator can keep it hidden.
   id<GREYMatcher> cobrowseTabsAccordion = grey_allOf(
       grey_accessibilityID(kComposeboxTabsAccordionAccessibilityIdentifier),
-      grey_ancestor(
-          grey_accessibilityID(kAssistantContainerDetentLargeIdentifier)),
-      nil);
+      grey_ancestor(grey_kindOfClassName(@"AssistantContainerView")),
+      grey_sufficientlyVisible(), nil);
 
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:cobrowseTabsAccordion];
 }
