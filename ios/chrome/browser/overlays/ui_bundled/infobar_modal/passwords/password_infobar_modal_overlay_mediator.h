@@ -15,15 +15,15 @@
 @interface PasswordInfobarModalOverlayMediator
     : InfobarModalOverlayMediator <InfobarPasswordModalDelegate>
 
+// The consumer that is configured by this mediator.  Setting to a new value
+// configures the new consumer.
+@property(nonatomic, weak) id<InfobarPasswordModalConsumer> consumer;
+
 - (instancetype)initWithRequest:(OverlayRequest*)request
          settingsCommandHandler:(id<SettingsCommands>)settingsCommandHandler
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)initWithRequest:(OverlayRequest*)request NS_UNAVAILABLE;
-
-// The consumer that is configured by this mediator.  Setting to a new value
-// configures the new consumer.
-@property(nonatomic) id<InfobarPasswordModalConsumer> consumer;
 
 @end
 

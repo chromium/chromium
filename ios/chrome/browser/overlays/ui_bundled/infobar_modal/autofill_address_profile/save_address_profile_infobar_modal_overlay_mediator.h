@@ -22,11 +22,12 @@ class AutofillProfile;
 
 // The consumer that is configured by this mediator.  Setting to a new value
 // configures the new consumer.
-@property(nonatomic) id<InfobarSaveAddressProfileModalConsumer> consumer;
+@property(nonatomic, weak) id<InfobarSaveAddressProfileModalConsumer> consumer;
 
 // Delegate to communicate user actions to change the UI presentation.
-@property(nonatomic) id<SaveAddressProfileInfobarModalOverlayMediatorDelegate>
-    saveAddressProfileMediatorDelegate;
+@property(nonatomic, weak)
+    id<SaveAddressProfileInfobarModalOverlayMediatorDelegate>
+        saveAddressProfileMediatorDelegate;
 
 @end
 

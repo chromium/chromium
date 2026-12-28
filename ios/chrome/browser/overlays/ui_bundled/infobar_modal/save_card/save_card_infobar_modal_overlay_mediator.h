@@ -17,10 +17,10 @@
 
 // The consumer that is configured by this mediator.  Setting to a new value
 // configures the new consumer.
-@property(nonatomic) id<InfobarSaveCardModalConsumer> consumer;
+@property(nonatomic, weak) id<InfobarSaveCardModalConsumer> consumer;
 
 // The delegate of this specific mediator.
-@property(nonatomic) id<SaveCardInfobarModalOverlayMediatorDelegate>
+@property(nonatomic, weak) id<SaveCardInfobarModalOverlayMediatorDelegate>
     save_card_delegate;
 
 // Shows success confirmation in the modal else dismisses the modal if card save
