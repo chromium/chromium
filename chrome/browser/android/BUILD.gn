@@ -1469,6 +1469,7 @@ source_set("android_browsertests") {
   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
 
   sources = [
+    "compositor/scene_layer/static_tab_scene_layer_browsertest.cc",
     "customtabs/custom_tabs_browsertest.cc",
     "customtabs/tab_interaction_recorder_browsertest.cc",
     "historical_tab_saver_browsertest.cc",
@@ -1481,14 +1482,18 @@ source_set("android_browsertests") {
     ":android",
     ":tabs_public",
     "//base/test:test_support",
+    "//cc/slim",
     "//chrome/browser/android/persisted_tab_data/test:test_support",
     "//chrome/browser/flags:flags_android",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/sessions",
     "//chrome/browser/tab",
     "//chrome/browser/tab_list",
+    "//chrome/browser/ui/android/layouts:android",
     "//chrome/browser/ui/android/tab_model",
+    "//chrome/test:test_support_jni_headers",
     "//chrome/test/base:android_browser_test",
+    "//chrome/test/base:android_ui_test_utils",
     "//chrome/test/base:chrome_test_utils",
     "//components/autofill/content/browser",
     "//components/autofill/content/browser:test_support",
@@ -1499,11 +1504,15 @@ source_set("android_browsertests") {
     "//components/sessions",
     "//components/split_tabs",
     "//components/tabs:public",
+    "//components/viz/common",
     "//content/public/browser",
     "//content/test:test_support",
     "//net:test_support",
+    "//skia",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/android",
+    "//ui/gfx",
     "//url",
   ]
 }
