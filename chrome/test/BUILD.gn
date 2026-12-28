@@ -1270,6 +1270,7 @@ if (!is_android) {
       "//chrome:packed_resources",
       "//chrome/app:browser_tests",
       "//chrome/browser:core_browser_tests",
+      "//chrome/browser:safe_xml_parser_browsertest",
       "//chrome/browser/accessibility:browser_tests",
       "//chrome/browser/accessibility/phrase_segmentation:browser_tests",
       "//chrome/browser/actor:browser_tests",

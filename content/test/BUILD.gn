@@ -1046,7 +1046,6 @@ static_library("browsertest_support") {
     "../browser/btm/btm_browsertest_utils.h",
     "../browser/loader/keep_alive_request_browsertest_util.cc",
     "../browser/loader/keep_alive_request_browsertest_util.h",
-    "../public/test/browser_fuzztest_support.h",
     "../public/test/content_browser_test.cc",
     "../public/test/content_browser_test.h",
     "../public/test/content_browser_test_content_browser_client.cc",
@@ -1070,7 +1069,6 @@ static_library("browsertest_support") {
     "//skia",
     "//testing/gmock",
     "//testing/gtest",
-    "//third_party/fuzztest",
   ]
 
   deps = [
@@ -1128,6 +1126,22 @@ static_library("browsertest_support") {
   }
 
   configs += [ "//v8:external_startup_data" ]
+}
+
+# Kept separate from :browsertest_support because //third_party/fuzztest
+# exports -Wno-sign-compare via public_configs, which would otherwise suppress
+# the warning for all browsertest_support dependents (crbug.com/527094632).
+source_set("browser_fuzztest_support") {
+  testonly = true
+
+  sources = [ "../public/test/browser_fuzztest_support.h" ]
+
+  public_deps = [
+    ":test_support",
+    "//base",
+    "//base/test:test_support",
+    "//third_party/fuzztest",
+  ]
 }
 
 mojom("content_test_mojo_bindings") {

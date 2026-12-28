@@ -5336,7 +5336,6 @@ if (!is_android) {
       "performance_timeline_browsertest.cc",
       "referrer_policy_browsertest.cc",
       "repost_form_warning_browsertest.cc",
-      "safe_xml_parser_browsertest.cc",
       "secure_origin_allowlist_browsertest.cc",
       "unload_browsertest.cc",
     ]
@@ -5490,6 +5489,25 @@ if (!is_android) {
     if (!is_chromeos) {
       sources += [ "chrome_multiprofile_startup_browsertest.cc" ]
     }
+  }
+
+  # Kept separate from :core_browser_tests because
+  # //content/test:browser_fuzztest_support exports -Wno-sign-compare via
+  # //third_party/fuzztest's public_configs (crbug.com/527094632).
+  source_set("safe_xml_parser_browsertest") {
+    testonly = true
+
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+
+    sources = [ "safe_xml_parser_browsertest.cc" ]
+
+    deps = [
+      "//base",
+      "//chrome/test/base:in_process_browser_test",
+      "//content/test:browser_fuzztest_support",
+      "//services/data_decoder/public/cpp",
+      "//services/data_decoder/public/mojom:mojom_xml_parser",
+    ]
   }
 
   # Interactive UI tests for top-level //chrome/browser code that does not
