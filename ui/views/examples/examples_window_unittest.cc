@@ -10,15 +10,26 @@
 #include <string>
 #include <utility>
 
+#include "base/command_line.h"
+#include "base/files/file_path.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/base_i18n_switches.h"
+#include "base/i18n/rtl.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/events/event.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/types/event_type.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/native_theme/native_theme.h"
+#include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/tabbed_pane/tabbed_pane.h"
 #include "ui/views/examples/actions_example.h"
@@ -29,11 +40,14 @@
 #include "ui/views/examples/examples_window_internal.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/examples/label_example.h"
+#include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_test_base.h"
+#include "ui/views/test/widget_test.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/views/window/dialog_delegate.h"
 
 namespace views::examples::internal {
 
@@ -73,6 +87,36 @@ TEST(ExamplesWindowTest, InitialWindowSizeIsNeverSmallerThanMinimum) {
 TEST(ExamplesWindowTest, InitialWindowSizeIgnoresWorkAreaOrigin) {
   EXPECT_EQ(GetInitialWindowSize(gfx::Rect(0, 0, 1920, 1032)),
             GetInitialWindowSize(gfx::Rect(1920, 48, 1920, 1032)));
+}
+
+TEST(ExamplesWindowTest, BuildRestartCommandLineEnablesRTL) {
+  base::CommandLine current(
+      base::FilePath(FILE_PATH_LITERAL("views_examples")));
+  current.AppendSwitchASCII("enable-examples", "Button,Label");
+
+  const base::FilePath exe_path(
+      FILE_PATH_LITERAL("/path/to/out/views_examples"));
+  const base::CommandLine restarted =
+      BuildRestartCommandLine(current, exe_path, /*enable_rtl=*/true);
+
+  EXPECT_EQ(exe_path, restarted.GetProgram());
+  EXPECT_EQ("Button,Label", restarted.GetSwitchValueASCII("enable-examples"));
+  EXPECT_EQ(switches::kForceDirectionRTL,
+            restarted.GetSwitchValueASCII(switches::kForceUIDirection));
+}
+
+TEST(ExamplesWindowTest, BuildRestartCommandLineReplacesExistingDirection) {
+  base::CommandLine current(
+      base::FilePath(FILE_PATH_LITERAL("/path/to/views_examples")));
+  current.AppendSwitchASCII(switches::kForceUIDirection,
+                            switches::kForceDirectionRTL);
+
+  const base::CommandLine restarted =
+      BuildRestartCommandLine(current, base::FilePath(), /*enable_rtl=*/false);
+
+  EXPECT_EQ(current.GetProgram(), restarted.GetProgram());
+  EXPECT_EQ(switches::kForceDirectionLTR,
+            restarted.GetSwitchValueASCII(switches::kForceUIDirection));
 }
 
 }  // namespace views::examples::internal
@@ -220,6 +264,17 @@ class ExamplesWindowLazyLoadTest : public ViewsTestBase {
   // The status area at the bottom of the window.
   Label* GetStatusLabel() { return GetContentsChild<Label>(); }
 
+  Checkbox* FindCheckbox(const std::u16string& label) {
+    return FindCheckboxInTree(
+        GetExamplesWidget()->widget_delegate()->GetContentsView(), label);
+  }
+
+  void ClickCheckbox(Checkbox* checkbox) {
+    views::test::ButtonTestApi(checkbox).NotifyClick(ui::MouseEvent(
+        ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+        base::TimeTicks(), ui::EF_LEFT_MOUSE_BUTTON, ui::EF_LEFT_MOUSE_BUTTON));
+  }
+
   // Returns whether the example in tab `index` has been created. The tab
   // contents only have a child while the example is realized.
   bool IsRealized(size_t index) {
@@ -227,6 +282,19 @@ class ExamplesWindowLazyLoadTest : public ViewsTestBase {
   }
 
  private:
+  static Checkbox* FindCheckboxInTree(View* root, const std::u16string& label) {
+    if (auto* checkbox = AsViewClass<Checkbox>(root);
+        checkbox && checkbox->GetText() == label) {
+      return checkbox;
+    }
+    for (View* child : root->children()) {
+      if (Checkbox* found = FindCheckboxInTree(child, label)) {
+        return found;
+      }
+    }
+    return nullptr;
+  }
+
   std::unique_ptr<gfx::ScopedAnimationDurationScaleMode> normal_duration_mode_;
 };
 
@@ -369,6 +437,77 @@ TEST_F(ExamplesWindowLazyLoadTest, StatusIsHiddenAfterSwitchingTabs) {
   tabbed_pane->SelectTabAt(1, /*animate=*/false);
   EXPECT_EQ(u"Closed", status_label->GetText());
   EXPECT_FALSE(status_label->GetVisible());
+}
+
+TEST_F(ExamplesWindowLazyLoadTest,
+       DarkModeCheckboxTogglesPreferredColorScheme) {
+  ASSERT_NO_FATAL_FAILURE(ShowWindow(ExampleDescriptorVector()));
+  Checkbox* checkbox =
+      FindCheckbox(l10n_util::GetStringUTF16(IDS_EXAMPLES_DARK_MODE_CHECKBOX));
+  ASSERT_TRUE(checkbox);
+
+  ui::NativeTheme* native_theme = checkbox->GetNativeTheme();
+  ASSERT_TRUE(native_theme);
+  const ui::NativeTheme::PreferredColorScheme initial_scheme =
+      native_theme->preferred_color_scheme();
+  base::ScopedClosureRunner restore_scheme(base::BindLambdaForTesting([&]() {
+    native_theme->set_preferred_color_scheme(initial_scheme);
+    native_theme->NotifyOnNativeThemeUpdated();
+  }));
+
+  const bool initially_dark =
+      initial_scheme == ui::NativeTheme::PreferredColorScheme::kDark;
+  EXPECT_EQ(initially_dark, checkbox->GetChecked());
+
+  ClickCheckbox(checkbox);
+  EXPECT_EQ(initially_dark ? ui::NativeTheme::PreferredColorScheme::kLight
+                           : ui::NativeTheme::PreferredColorScheme::kDark,
+            native_theme->preferred_color_scheme());
+
+  ClickCheckbox(checkbox);
+  EXPECT_EQ(initially_dark ? ui::NativeTheme::PreferredColorScheme::kDark
+                           : ui::NativeTheme::PreferredColorScheme::kLight,
+            native_theme->preferred_color_scheme());
+}
+
+TEST_F(ExamplesWindowLazyLoadTest,
+       RTLCheckboxCancelAndCloseRevertCheckedState) {
+  ASSERT_NO_FATAL_FAILURE(ShowWindow(ExampleDescriptorVector()));
+  Checkbox* checkbox =
+      FindCheckbox(l10n_util::GetStringUTF16(IDS_EXAMPLES_RTL_CHECKBOX));
+  ASSERT_TRUE(checkbox);
+
+  const bool initial_rtl = base::i18n::IsRTL();
+  EXPECT_EQ(initial_rtl, checkbox->GetChecked());
+
+  // Canceling the confirmation dialog reverts the checkbox state.
+  ClickCheckbox(checkbox);
+  EXPECT_NE(initial_rtl, checkbox->GetChecked());
+  Widget::Widgets owned_widgets =
+      Widget::GetAllOwnedWidgets(GetExamplesWidget()->GetNativeView());
+  ASSERT_EQ(1u, owned_widgets.size());
+  Widget* dialog_widget = *owned_widgets.begin();
+  ASSERT_TRUE(dialog_widget->widget_delegate()->AsDialogDelegate());
+  {
+    views::test::WidgetDestroyedWaiter waiter(dialog_widget);
+    dialog_widget->widget_delegate()->AsDialogDelegate()->CancelDialog();
+    waiter.Wait();
+  }
+  EXPECT_EQ(initial_rtl, checkbox->GetChecked());
+
+  // Closing the confirmation dialog also reverts the checkbox state.
+  ClickCheckbox(checkbox);
+  EXPECT_NE(initial_rtl, checkbox->GetChecked());
+  owned_widgets =
+      Widget::GetAllOwnedWidgets(GetExamplesWidget()->GetNativeView());
+  ASSERT_EQ(1u, owned_widgets.size());
+  dialog_widget = *owned_widgets.begin();
+  {
+    views::test::WidgetDestroyedWaiter waiter(dialog_widget);
+    dialog_widget->CloseWithReason(Widget::ClosedReason::kCloseButtonClicked);
+    waiter.Wait();
+  }
+  EXPECT_EQ(initial_rtl, checkbox->GetChecked());
 }
 
 }  // namespace views::examples

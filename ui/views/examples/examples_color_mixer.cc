@@ -23,7 +23,6 @@ void AddExamplesColorMixers(ui::ColorProvider* color_provider,
   mixer[Ids::kColorAnimatedImageViewExampleBorder] = {SK_ColorBLACK};
   mixer[Ids::kColorAnimationExampleForeground] = {SK_ColorBLACK};
   mixer[Ids::kColorAnimationExampleBackground] = {SK_ColorWHITE};
-  mixer[Ids::kColorAccessibilityExampleBackground] = {SK_ColorWHITE};
   mixer[Ids::kColorBubbleExampleBackground1] = {SK_ColorWHITE};
   mixer[Ids::kColorBubbleExampleBackground2] = {SK_ColorGRAY};
   mixer[Ids::kColorBubbleExampleBackground3] = {SK_ColorCYAN};

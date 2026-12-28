@@ -12,7 +12,6 @@
   E_CPONLY(kColorAnimatedImageViewExampleBorder, , kColorExamplesStart) \
   E_CPONLY(kColorAnimationExampleForeground) \
   E_CPONLY(kColorAnimationExampleBackground) \
-  E_CPONLY(kColorAccessibilityExampleBackground) \
   E_CPONLY(kColorBubbleExampleBackground1) \
   E_CPONLY(kColorBubbleExampleBackground2) \
   E_CPONLY(kColorBubbleExampleBackground3) \

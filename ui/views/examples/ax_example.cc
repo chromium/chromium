@@ -6,10 +6,8 @@
 
 #include "base/functional/bind.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/background.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/examples/example_layout.h"
-#include "ui/views/examples/examples_color_id.h"
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
 
@@ -26,8 +24,6 @@ void AxExample::CreateExampleView(View* container) {
   };
 
   Builder<View>(container)
-      .SetBackground(CreateSolidBackground(
-          ExamplesColorIds::kColorAccessibilityExampleBackground))
       .AddChild(CreateExampleLayout().AddChild(
           Builder<MdTextButton>()
               .CopyAddressTo(&announce_button_)

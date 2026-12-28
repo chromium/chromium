@@ -14,8 +14,15 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/files/file_path.h"
+#include "base/functional/bind.h"
+#include "base/i18n/base_i18n_switches.h"
+#include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/path_service.h"
+#include "base/process/launch.h"
 #include "base/stl_util.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
@@ -23,6 +30,8 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/models/dialog_model.h"
+#include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/ui_base_paths.h"
 #include "ui/color/color_id.h"
 #include "ui/display/display.h"
@@ -30,6 +39,8 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/background.h"
+#include "ui/views/bubble/bubble_dialog_model_host.h"
+#include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/tabbed_pane/tabbed_pane.h"
 #include "ui/views/controls/tabbed_pane/tabbed_pane_listener.h"
@@ -37,9 +48,13 @@
 #include "ui/views/examples/example_descriptor.h"
 #include "ui/views/examples/examples_window_internal.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
+#include "ui/views/examples/theme_tracking_checkbox.h"
 #include "ui/views/layout/box_layout.h"
+#include "ui/views/layout/box_layout_view.h"
+#include "ui/views/layout/layout_provider.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/views/window/dialog_delegate.h"
 
 namespace views::examples {
 
@@ -128,9 +143,27 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
  public:
   explicit ExamplesWindowContentsView(NamedExampleVector examples) {
     SetBackground(CreateSolidBackground(ui::kColorDialogBackground));
+    LayoutProvider* layout_provider = views::LayoutProvider::Get();
 
     auto* layout = SetLayoutManager(
         std::make_unique<views::BoxLayout>(BoxLayout::Orientation::kVertical));
+
+    auto* header = AddChildView(std::make_unique<BoxLayoutView>());
+    header->SetOrientation(BoxLayout::Orientation::kHorizontal);
+    header->SetBetweenChildSpacing(layout_provider->GetDistanceMetric(
+        DISTANCE_RELATED_CONTROL_HORIZONTAL));
+    header->SetInsideBorderInsets(
+        layout_provider->GetInsetsMetric(INSETS_DIALOG_SUBSECTION));
+
+    header->AddChildView(std::make_unique<ThemeTrackingCheckbox>(
+        l10n_util::GetStringUTF16(IDS_EXAMPLES_DARK_MODE_CHECKBOX)));
+
+    rtl_checkbox_ = header->AddChildView(std::make_unique<Checkbox>(
+        l10n_util::GetStringUTF16(IDS_EXAMPLES_RTL_CHECKBOX),
+        base::BindRepeating(&ExamplesWindowContentsView::OnRTLToggled,
+                            base::Unretained(this))));
+
+    rtl_checkbox_->SetChecked(base::i18n::IsRTL());
 
     auto tabbed_pane =
         std::make_unique<TabbedPane>(TabbedPane::Orientation::kVertical,
@@ -254,12 +287,71 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
     slot.host->RemoveAllChildViews();
   }
 
+  void OnRTLToggled() {
+    Widget* widget = GetWidget();
+    if (!widget) {
+      return;
+    }
+
+    const bool enable_rtl = rtl_checkbox_->GetChecked();
+    auto dialog_model =
+        ui::DialogModel::Builder()
+            .SetTitle(l10n_util::GetStringUTF16(
+                IDS_EXAMPLES_RTL_RESTART_DIALOG_TITLE))
+            .AddParagraph(ui::DialogModelLabel(l10n_util::GetStringUTF16(
+                IDS_EXAMPLES_RTL_RESTART_DIALOG_BODY)))
+            .AddOkButton(
+                base::BindOnce(&ExamplesWindowContentsView::RestartExamples,
+                               weak_ptr_factory_.GetWeakPtr(), enable_rtl),
+                ui::DialogModel::Button::Params().SetLabel(
+                    l10n_util::GetStringUTF16(
+                        IDS_EXAMPLES_RTL_RESTART_DIALOG_OK_BUTTON)))
+            .AddCancelButton(
+                base::BindOnce(&ExamplesWindowContentsView::RevertRTLCheckbox,
+                               weak_ptr_factory_.GetWeakPtr()))
+            .SetCloseActionCallback(
+                base::BindOnce(&ExamplesWindowContentsView::RevertRTLCheckbox,
+                               weak_ptr_factory_.GetWeakPtr()))
+            .Build();
+
+    auto dialog_host = BubbleDialogModelHost::CreateModal(
+        std::move(dialog_model), ui::mojom::ModalType::kWindow,
+        /*autosize=*/false);
+    Widget* dialog_widget = DialogDelegate::CreateDialogWidget(
+        std::move(dialog_host), widget->GetNativeWindow(),
+        widget->GetNativeView());
+
+    // CenterWindow call is needed to prevent the dialog from positioning into
+    // the corner of the screen
+    dialog_widget->CenterWindow(
+        dialog_widget->non_client_view()->GetPreferredSize({}));
+    dialog_widget->Show();
+  }
+
+  void RestartExamples(bool enable_rtl) {
+    base::FilePath exe_path;
+    base::PathService::Get(base::FILE_EXE, &exe_path);
+    base::CommandLine command_line = internal::BuildRestartCommandLine(
+        *base::CommandLine::ForCurrentProcess(), exe_path, enable_rtl);
+    if (base::LaunchProcess(command_line, base::LaunchOptions()).IsValid()) {
+      if (Widget* widget = GetWidget()) {
+        widget->Close();
+      }
+    } else {
+      RevertRTLCheckbox();
+    }
+  }
+
+  void RevertRTLCheckbox() { rtl_checkbox_->SetChecked(base::i18n::IsRTL()); }
+
   raw_ptr<Label> status_label_ = nullptr;
   raw_ptr<TabbedPane> tabbed_pane_ = nullptr;
   std::vector<ExampleSlot> slots_;
 
   // Index of the selected example, the only one that is realized.
   size_t selected_index_ = TabbedPaneTabStrip::kNoSelectedTab;
+  raw_ptr<Checkbox> rtl_checkbox_ = nullptr;
+  base::WeakPtrFactory<ExamplesWindowContentsView> weak_ptr_factory_{this};
 };
 
 class ExamplesWindowContents : public WidgetDelegate {
@@ -319,6 +411,21 @@ gfx::Size GetInitialWindowSize(const gfx::Rect& work_area) {
   }
   size.SetToMax(kMinimumInitialSize);
   return size;
+}
+
+base::CommandLine BuildRestartCommandLine(
+    const base::CommandLine& current_command_line,
+    const base::FilePath& executable_path,
+    bool enable_rtl) {
+  base::CommandLine command_line(current_command_line);
+  if (!executable_path.empty()) {
+    command_line.SetProgram(executable_path);
+  }
+  command_line.RemoveSwitch(switches::kForceUIDirection);
+  command_line.AppendSwitchASCII(
+      switches::kForceUIDirection,
+      enable_rtl ? switches::kForceDirectionRTL : switches::kForceDirectionLTR);
+  return command_line;
 }
 
 }  // namespace internal

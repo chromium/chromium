@@ -5,6 +5,8 @@
 #ifndef UI_VIEWS_EXAMPLES_EXAMPLES_WINDOW_INTERNAL_H_
 #define UI_VIEWS_EXAMPLES_EXAMPLES_WINDOW_INTERNAL_H_
 
+#include "base/command_line.h"
+#include "base/files/file_path.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/examples/views_examples_export.h"
@@ -23,6 +25,13 @@ inline constexpr gfx::Size kMinimumInitialSize(800, 600);
 // unit-tested.
 VIEWS_EXAMPLES_EXPORT gfx::Size GetInitialWindowSize(
     const gfx::Rect& work_area);
+
+// Builds the command line used to relaunch views_examples with the requested
+// UI direction, preserving all other switches from `current_command_line`.
+VIEWS_EXAMPLES_EXPORT base::CommandLine BuildRestartCommandLine(
+    const base::CommandLine& current_command_line,
+    const base::FilePath& executable_path,
+    bool enable_rtl);
 
 }  // namespace views::examples::internal
 

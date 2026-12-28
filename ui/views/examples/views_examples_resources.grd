@@ -170,6 +170,21 @@
       <message translateable="false" name="IDS_EXAMPLES_COMBOBOX_AX_LABEL">
         Examples
       </message>
+      <message translateable="false" name="IDS_EXAMPLES_DARK_MODE_CHECKBOX">
+        Use Dark Theme
+      </message>
+      <message translateable="false" name="IDS_EXAMPLES_RTL_CHECKBOX">
+        RTL
+      </message>
+      <message translateable="false" name="IDS_EXAMPLES_RTL_RESTART_DIALOG_TITLE">
+        Restart Views Examples?
+      </message>
+      <message translateable="false" name="IDS_EXAMPLES_RTL_RESTART_DIALOG_BODY">
+        Views Examples needs to restart to make sure everything is laid out correctly.
+      </message>
+      <message translateable="false" name="IDS_EXAMPLES_RTL_RESTART_DIALOG_OK_BUTTON">
+        Restart
+      </message>
 
       <!-- combo box example -->
       <message translateable="false" name="IDS_COMBOBOX_SELECT_LABEL">

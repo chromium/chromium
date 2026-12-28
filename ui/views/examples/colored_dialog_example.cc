@@ -19,50 +19,19 @@
 #include "ui/gfx/native_ui_types.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/gfx/vector_icon_types.h"
-#include "ui/native_theme/native_theme.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
+#include "ui/views/examples/theme_tracking_checkbox.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/vector_icons.h"
 #include "ui/views/widget/widget.h"
 
 namespace views::examples {
-
-class ThemeTrackingCheckbox : public views::Checkbox {
-  METADATA_HEADER(ThemeTrackingCheckbox, views::Checkbox)
-
- public:
-  explicit ThemeTrackingCheckbox(const std::u16string& label)
-      : Checkbox(label,
-                 base::BindRepeating(&ThemeTrackingCheckbox::ButtonPressed,
-                                     base::Unretained(this))) {}
-  ThemeTrackingCheckbox(const ThemeTrackingCheckbox&) = delete;
-  ThemeTrackingCheckbox& operator=(const ThemeTrackingCheckbox&) = delete;
-  ~ThemeTrackingCheckbox() override = default;
-
-  // views::Checkbox
-  void OnThemeChanged() override {
-    views::Checkbox::OnThemeChanged();
-    SetChecked(GetNativeTheme()->preferred_color_scheme() ==
-               ui::NativeTheme::PreferredColorScheme::kDark);
-  }
-
-  void ButtonPressed() {
-    GetNativeTheme()->set_preferred_color_scheme(
-        GetChecked() ? ui::NativeTheme::PreferredColorScheme::kDark
-                     : ui::NativeTheme::PreferredColorScheme::kLight);
-    GetNativeTheme()->NotifyOnNativeThemeUpdated();
-  }
-};
-
-BEGIN_METADATA(ThemeTrackingCheckbox)
-END_METADATA
 
 ColoredDialog::ColoredDialog(AcceptCallback accept_callback) {
   Builder<DialogDelegateView>(this)
