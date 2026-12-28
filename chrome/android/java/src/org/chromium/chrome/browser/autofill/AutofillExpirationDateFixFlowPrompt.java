@@ -8,7 +8,6 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.content.Context;
 import android.text.Editable;
-import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -70,7 +69,6 @@ public class AutofillExpirationDateFixFlowPrompt extends AutofillSaveCardPromptB
             String confirmButtonLabel) {
         super(
                 context,
-                delegate,
                 R.layout.autofill_expiration_date_fix_flow,
                 R.layout.icon_after_title_view,
                 title,
@@ -78,11 +76,8 @@ public class AutofillExpirationDateFixFlowPrompt extends AutofillSaveCardPromptB
                 confirmButtonLabel);
         mDelegate = delegate;
         mErrorMessage = mDialogView.findViewById(R.id.error_message);
-        // Infobar: show masked card number only.
         TextView cardDetailsMasked = mDialogView.findViewById(R.id.cc_details_masked);
         cardDetailsMasked.setText(cardLabel);
-        mDialogView.findViewById(R.id.message_divider).setVisibility(View.GONE);
-        mDialogView.findViewById(R.id.google_pay_logo).setVisibility(View.GONE);
 
         mMonthInput = mDialogView.findViewById(R.id.cc_month_edit);
         mMonthInput.addTextChangedListener(this);

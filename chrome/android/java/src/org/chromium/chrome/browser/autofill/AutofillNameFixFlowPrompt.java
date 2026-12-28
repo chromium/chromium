@@ -73,7 +73,6 @@ public class AutofillNameFixFlowPrompt extends AutofillSaveCardPromptBase
             String confirmButtonLabel) {
         super(
                 context,
-                delegate,
                 R.layout.autofill_name_fixflow,
                 /* customTitleLayoutId= */ Resources.ID_NULL,
                 title,

@@ -100,10 +100,6 @@ final class AutofillExpirationDateFixFlowBridge
                 .onUserDismiss(mNativeCardExpirationDateFixFlowViewAndroid);
     }
 
-    /* no-op. Legal lines aren't set. */
-    @Override
-    public void onLinkClicked(String url) {}
-
     /** Shows a prompt for expiration date fix flow. */
     @CalledByNative
     @VisibleForTesting

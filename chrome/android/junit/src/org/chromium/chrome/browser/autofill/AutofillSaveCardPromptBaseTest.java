@@ -25,7 +25,6 @@ import org.robolectric.android.controller.ActivityController;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.autofill.AutofillSaveCardPromptBase.AutofillSaveCardPromptBaseDelegate;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -35,10 +34,9 @@ import org.chromium.ui.modelutil.PropertyModel;
 @RunWith(BaseRobolectricTestRunner.class)
 public class AutofillSaveCardPromptBaseTest {
     private static final class TestAutofillSaveCardPrompt extends AutofillSaveCardPromptBase {
-        TestAutofillSaveCardPrompt(Context context, AutofillSaveCardPromptBaseDelegate delegate) {
+        TestAutofillSaveCardPrompt(Context context) {
             super(
                     context,
-                    delegate,
                     /* contentLayoutId= */ Resources.ID_NULL,
                     /* customTitleLayoutId= */ Resources.ID_NULL,
                     /* title= */ "Title",
@@ -55,7 +53,6 @@ public class AutofillSaveCardPromptBaseTest {
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
-    @Mock private AutofillSaveCardPromptBaseDelegate mDelegate;
     @Mock private ModalDialogManager mModalDialogManager;
 
     private ActivityController<TestActivity> mActivityController;
@@ -67,7 +64,7 @@ public class AutofillSaveCardPromptBaseTest {
         mActivityController = Robolectric.buildActivity(TestActivity.class).setup();
         mActivity = mActivityController.get();
         mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
-        mPrompt = new TestAutofillSaveCardPrompt(mActivity, mDelegate);
+        mPrompt = new TestAutofillSaveCardPrompt(mActivity);
     }
 
     @After

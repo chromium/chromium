@@ -106,10 +106,6 @@ final class AutofillNameFixFlowBridge implements AutofillNameFixFlowPromptDelega
         AutofillNameFixFlowBridgeJni.get().onUserAccept(mNativeCardNameFixFlowViewAndroid, name);
     }
 
-    /* no-op. Legal lines aren't set. */
-    @Override
-    public void onLinkClicked(String url) {}
-
     /** Shows a prompt for name fix flow. */
     @CalledByNative
     @VisibleForTesting

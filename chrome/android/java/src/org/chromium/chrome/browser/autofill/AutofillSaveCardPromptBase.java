@@ -7,10 +7,6 @@ package org.chromium.chrome.browser.autofill;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Resources;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.method.LinkMovementMethod;
-import android.text.style.ClickableSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewStub;
@@ -23,29 +19,20 @@ import androidx.annotation.LayoutRes;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.components.autofill.payments.LegalMessageLine;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
 import org.chromium.ui.modelutil.PropertyModel;
 
-/**
- * Base class for creating autofill save card prompts that support displaying legal message line.
- */
+/** Base class for creating autofill save card prompts. */
 @NullMarked
 public abstract class AutofillSaveCardPromptBase implements ModalDialogProperties.Controller {
-    private final AutofillSaveCardPromptBaseDelegate mBaseDelegate;
-
     protected PropertyModel mDialogModel;
     protected @Nullable ModalDialogManager mModalDialogManager;
     protected Context mContext;
     protected View mDialogView;
-    private @Nullable SpannableStringBuilder mSpannableStringBuilder;
 
     interface AutofillSaveCardPromptBaseDelegate {
-        /** Called when a link is clicked. */
-        void onLinkClicked(String url);
-
         /** Called whenever the dialog is dismissed. */
         void onPromptDismissed();
 
@@ -58,7 +45,6 @@ public abstract class AutofillSaveCardPromptBase implements ModalDialogPropertie
 
     /**
      * @param context The {@link Context} to inflate layout xml.
-     * @param delegate A {@link AutofillSaveCardPromptBaseDelegate} to handle events.
      * @param contentLayoutId The content of the prompt dialog. Set 0 to make content empty.
      * @param customTitleLayoutId Layout id for a custom title and icon view.
      * @param title Title of the prompt dialog.
@@ -67,13 +53,11 @@ public abstract class AutofillSaveCardPromptBase implements ModalDialogPropertie
      */
     protected AutofillSaveCardPromptBase(
             Context context,
-            AutofillSaveCardPromptBaseDelegate delegate,
             @LayoutRes int contentLayoutId,
             @LayoutRes int customTitleLayoutId,
             String title,
             @DrawableRes int titleIcon,
             String confirmButtonLabel) {
-        mBaseDelegate = delegate;
         LayoutInflater inflater = LayoutInflater.from(context);
         mDialogView = inflater.inflate(R.layout.autofill_save_card_base_layout, null);
         boolean useCustomTitleView = customTitleLayoutId != Resources.ID_NULL;
@@ -121,13 +105,6 @@ public abstract class AutofillSaveCardPromptBase implements ModalDialogPropertie
             @Nullable Activity activity, @Nullable ModalDialogManager modalDialogManager) {
         if (activity == null || modalDialogManager == null) return;
 
-        if (mSpannableStringBuilder != null) {
-            TextView legalMessage = mDialogView.findViewById(R.id.legal_message);
-            legalMessage.setText(mSpannableStringBuilder);
-            legalMessage.setVisibility(View.VISIBLE);
-            legalMessage.setMovementMethod(LinkMovementMethod.getInstance());
-        }
-
         mContext = activity;
         mModalDialogManager = modalDialogManager;
         mModalDialogManager.showDialog(mDialogModel, ModalDialogManager.ModalDialogType.APP);
@@ -164,30 +141,6 @@ public abstract class AutofillSaveCardPromptBase implements ModalDialogPropertie
             if (titleIcon != Resources.ID_NULL) {
                 builder.with(ModalDialogProperties.TITLE_ICON, context, titleIcon);
             }
-        }
-    }
-
-    public void addLegalMessageLine(LegalMessageLine line) {
-        if (mSpannableStringBuilder == null) {
-            mSpannableStringBuilder = new SpannableStringBuilder();
-        } else {
-            // If this isn't the first line, append a new line before the legal message.
-            mSpannableStringBuilder.append("\n\n");
-        }
-        int offset = mSpannableStringBuilder.length();
-        mSpannableStringBuilder.append(line.text);
-        for (final LegalMessageLine.Link link : line.links) {
-            String url = link.url;
-            mSpannableStringBuilder.setSpan(
-                    new ClickableSpan() {
-                        @Override
-                        public void onClick(View view) {
-                            mBaseDelegate.onLinkClicked(url);
-                        }
-                    },
-                    link.start + offset,
-                    link.end + offset,
-                    Spanned.SPAN_INCLUSIVE_EXCLUSIVE);
         }
     }
 

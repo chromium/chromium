@@ -9,7 +9,6 @@ found in the LICENSE file.
     android:layout_width="wrap_content"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    xmlns:tools="http://schemas.android.com/tools"
     xmlns:android="http://schemas.android.com/apk/res/android">
 
     <ViewStub
@@ -30,16 +29,6 @@ found in the LICENSE file.
         android:layout_marginTop="6dp"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/description"
-            android:textAppearance="@style/TextAppearance.TextMedium.Secondary"
-            android:inputType="textMultiLine"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="24dp"
-            android:visibility="gone"
-            tools:ignore="TextViewEdits" />
-
         <include layout="@layout/autofill_cc_details" />
 
         <ViewStub
@@ -54,16 +43,6 @@ found in the LICENSE file.
             android:layout_height="wrap_content"
             android:gravity="start"
             android:textAppearance="@style/TextAppearance.AutofillCardErrorMessage"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/legal_message"
-            android:textAppearance="@style/TextAppearance.TextMedium.Secondary"
-            android:inputType="textMultiLine"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            tools:ignore="TextViewEdits"
             android:visibility="gone" />
 
     </LinearLayout>
