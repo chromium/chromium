@@ -390,7 +390,7 @@ public class GlicHelperUnitTest {
         Snackbar snackbar = captor.getValue();
         assertEquals(Snackbar.UMA_GLIC_CAMERA_DISABLED, snackbar.getIdentifierForTesting());
         assertEquals(
-                activity.getString(R.string.glic_camera_disabled_snackbar),
+                activity.getString(R.string.page_info_android_ar_camera_blocked),
                 snackbar.getTextForTesting());
         assertEquals(
                 activity.getString(R.string.glic_camera_disabled_snackbar_action),

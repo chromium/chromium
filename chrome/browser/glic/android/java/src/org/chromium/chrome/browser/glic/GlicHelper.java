@@ -160,7 +160,12 @@ public class GlicHelper {
                 };
         snackbarManager.showSnackbar(
                 Snackbar.make(
-                                activity.getString(R.string.glic_camera_disabled_snackbar),
+                                activity.getString(
+                                        openGlicSettings
+                                                ? R.string.glic_camera_disabled_snackbar
+                                                // Say which setting to change, since Manage
+                                                // opens Android settings, not Gemini's.
+                                                : R.string.page_info_android_ar_camera_blocked),
                                 controller,
                                 Snackbar.TYPE_ACTION,
                                 Snackbar.UMA_GLIC_CAMERA_DISABLED)
