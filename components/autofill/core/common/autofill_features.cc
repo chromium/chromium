@@ -425,11 +425,6 @@ DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(
 // Enables the second iteration AutofillAI.
 DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(kAutofillAiWithDataSchema);
 
-// When enabled, autofill will fill not skip filling fields that had an initial
-// value which was modified.
-BASE_FEATURE(kAutofillAllowFillingModifiedInitialValues,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // When enabled, the ambient autofill experience is enabled in Chrome.
 BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kAutofillAmbientAutofill,
                                        base::FEATURE_ENABLED_FOR_COUNTRIES,

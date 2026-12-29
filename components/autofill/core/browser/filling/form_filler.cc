@@ -312,9 +312,7 @@ bool ShouldSkipFieldBecauseOfMeaningfulInitialValue(const AutofillField& field,
   // Since this function is about analyzing the initial value, we should not
   // process fields that were modified, since those fields do not have their
   // initial values anymore.
-  if (field.value() != field.initial_value() &&
-      base::FeatureList::IsEnabled(
-          features::kAutofillAllowFillingModifiedInitialValues)) {
+  if (field.value() != field.initial_value()) {
     return false;
   }
   // If the field's initial value coincides with the value of its placeholder
