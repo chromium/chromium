@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
 
+#include <memory>
 #include <vector>
 
 #include "base/files/file_path.h"
@@ -46,16 +47,23 @@
 #include "extensions/test/test_extension_dir.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_mode.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_test_util.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/test/ui_controls.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/interaction/view_subregion_anchor.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 #include "url/gurl.h"
 
 namespace agents {
@@ -63,6 +71,8 @@ namespace {
 
 constexpr char kExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 constexpr char kSecondExtensionId[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTestAnchorElementId);
+DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSecondTestAnchorElementId);
 
 GURL GetAllAgentsFlyoutUrl() {
   return GURL(base::StrCat({content::kChromeUIScheme, "://",
@@ -134,7 +144,7 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
   // Shows the all-agents flyout anchored to `button` and waits for it.
   [[nodiscard]] bool ShowAllAndWait(views::View* button) {
     AgentFlyoutBubbleController& flyout = container()->flyout_for_testing();
-    flyout.ShowAll(button);
+    flyout.ShowAll(views::BubbleAnchor(button));
     return base::test::RunUntil([&] {
       views::Widget* widget = GetBubbleWidget(flyout);
       return widget && widget->IsVisible();
@@ -145,7 +155,8 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
   // waits for it.
   [[nodiscard]] bool ShowAllForNotificationAndWait(views::View* button) {
     AgentFlyoutBubbleController& flyout = container()->flyout_for_testing();
-    return flyout.ShowAllForNotification(button) && WaitForVisible(flyout);
+    return flyout.ShowAllForNotification(views::BubbleAnchor(button)) &&
+           WaitForVisible(flyout);
   }
 
   // Moves the pointer away from the flyout area, shows the all-agents flyout
@@ -157,7 +168,7 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
             gfx::Point(window.right() - 20, window.bottom() - 20))) {
       return false;
     }
-    return controller.ShowAllForNotification(anchor()) &&
+    return controller.ShowAllForNotification(views::BubbleAnchor(anchor())) &&
            WaitForVisible(controller);
   }
 
@@ -195,6 +206,29 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
     return manager ? manager->GetBubbleWidget() : nullptr;
   }
 
+  std::unique_ptr<ui::test::TestElement> CreateTestAnchorElement(
+      const gfx::Rect& bounds,
+      ui::ElementIdentifier id = kTestAnchorElementId) {
+    views::Widget* widget = browser_view()->GetWidget();
+    auto element = std::make_unique<ui::test::TestElement>(
+        id, views::ElementTrackerViews::GetContextForWidget(widget));
+    element->SetNativeView(widget->GetNativeView());
+    element->SetScreenBounds(bounds);
+    element->Show();
+    return element;
+  }
+
+  [[nodiscard]] bool ShowElementForHover(
+      AgentFlyoutBubbleController& controller,
+      ui::TrackedElement* element,
+      const gfx::Point& pointer) {
+    if (!ui_test_utils::SendMouseMoveSync(pointer)) {
+      return false;
+    }
+    controller.ShowForHover(views::BubbleAnchor(element), kExtensionId);
+    return WaitForVisible(controller);
+  }
+
   // Rests the pointer on the anchor and shows the flyout for a hover, as the
   // agent toolbar buttons do, then waits for the page to render.
   [[nodiscard]] bool ShowForHover(AgentFlyoutBubbleController& controller) {
@@ -202,7 +236,7 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
             anchor()->GetBoundsInScreen().CenterPoint())) {
       return false;
     }
-    controller.ShowForHover(anchor(), kExtensionId);
+    controller.ShowForHover(views::BubbleAnchor(anchor()), kExtensionId);
     return base::test::RunUntil([&] {
       views::Widget* widget = GetBubbleWidget(controller);
       return widget && widget->IsVisible();
@@ -264,7 +298,8 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
             anchor()->GetBoundsInScreen().CenterPoint())) {
       return nullptr;
     }
-    controller.ShowForHover(anchor(), agent_extension_->id());
+    controller.ShowForHover(views::BubbleAnchor(anchor()),
+                            agent_extension_->id());
     ExtensionPopup* popup = ExtensionPopup::last_popup_for_testing();
     if (!popup) {
       return nullptr;
@@ -526,7 +561,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   // Reopen the flyout, change the arrow (which starts an async close), and
   // immediately reshow before the closing widget finishes destroying to
   // exercise the synchronous CloseNow() path and verify the new arrow.
-  flyout.Show(button, kExtensionId);
+  flyout.Show(views::BubbleAnchor(button), kExtensionId);
   ASSERT_TRUE(base::test::RunUntil([&] {
     views::Widget* widget = GetBubbleWidget(flyout);
     return flyout.IsShowing() && widget && widget->IsVisible();
@@ -534,7 +569,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   container->SetFlyoutArrow(views::BubbleBorder::TOP_LEFT);
   EXPECT_EQ(views::BubbleBorder::TOP_LEFT, flyout.arrow());
   EXPECT_FALSE(flyout.IsShowing());
-  flyout.Show(button, kExtensionId);
+  flyout.Show(views::BubbleAnchor(button), kExtensionId);
   ASSERT_TRUE(base::test::RunUntil([&] {
     views::Widget* widget = GetBubbleWidget(flyout);
     return flyout.IsShowing() && widget && widget->IsVisible();
@@ -742,7 +777,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   views::Widget* widget = ShowExtensionPopupForHover(controller);
   ASSERT_TRUE(widget);
 
-  controller.Show(anchor(), agent_extension()->id());
+  controller.Show(views::BubbleAnchor(anchor()), agent_extension()->id());
   views::test::WaitForWidgetActive(widget, true);
 
   EXPECT_TRUE(widget->IsActive());
@@ -779,7 +814,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
                        ShowAllForNotificationLoadsUrlWithoutExtensionId) {
   AgentFlyoutBubbleController controller(browser());
-  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+  ASSERT_TRUE(controller.ShowAllForNotification(views::BubbleAnchor(anchor())));
   ASSERT_TRUE(WaitForVisible(controller));
 
   EXPECT_EQ(GetAllAgentsFlyoutUrl(), GetLoadedUrl(controller));
@@ -788,7 +823,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
                        ShowAllForNotificationDoesNotActivate) {
   AgentFlyoutBubbleController controller(browser());
-  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+  ASSERT_TRUE(controller.ShowAllForNotification(views::BubbleAnchor(anchor())));
   ASSERT_TRUE(WaitForVisible(controller));
 
   EXPECT_FALSE(GetBubbleWidget(controller)->CanActivate());
@@ -797,10 +832,10 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
                        ShowAllPromotesNotificationFlyout) {
   AgentFlyoutBubbleController controller(browser());
-  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+  ASSERT_TRUE(controller.ShowAllForNotification(views::BubbleAnchor(anchor())));
   ASSERT_TRUE(WaitForVisible(controller));
 
-  controller.ShowAll(anchor());
+  controller.ShowAll(views::BubbleAnchor(anchor()));
 
   EXPECT_TRUE(GetBubbleWidget(controller)->CanActivate());
 }
@@ -827,7 +862,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   ASSERT_TRUE(timer->IsRunning());
   timer->Start(FROM_HERE, base::Hours(1), base::DoNothing());
 
-  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+  ASSERT_TRUE(controller.ShowAllForNotification(views::BubbleAnchor(anchor())));
   ASSERT_TRUE(timer->IsRunning());
   timer->FireNow();
 
@@ -842,7 +877,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   ASSERT_TRUE(ShowForNotification(controller));
   ASSERT_TRUE(timer->IsRunning());
 
-  controller.ShowAll(anchor());
+  controller.ShowAll(views::BubbleAnchor(anchor()));
   ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
       anchor()->GetBoundsInScreen().CenterPoint()));
 
@@ -890,5 +925,151 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   EXPECT_FALSE(controller.IsShowing());
 }
 
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       TrackedElementHoverStaysOpenInsideAndClosesOutside) {
+  const gfx::Rect toolbar_bounds = anchor()->GetBoundsInScreen();
+  const gfx::Rect anchor_rect(toolbar_bounds.x() + 80, toolbar_bounds.y() + 4,
+                              34, 34);
+  auto element = CreateTestAnchorElement(anchor_rect);
+  AgentFlyoutBubbleController controller(browser());
+  ASSERT_TRUE(ShowElementForHover(controller, element.get(),
+                                  anchor_rect.CenterPoint()));
+  EXPECT_TRUE(controller.is_showing_for_hover());
+
+  // Moving within the tracked element keeps the hover flyout open.
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+      gfx::Point(anchor_rect.x() + 4, anchor_rect.y() + 4)));
+  Wait(base::Milliseconds(500));
+  EXPECT_TRUE(controller.IsShowing());
+
+  // Moving outside both the tracked element and the flyout dismisses it.
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(GetPointOutside(controller)));
+  EXPECT_TRUE(base::test::RunUntil([&] { return !controller.IsShowing(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       PromoteWithSameTrackedElementReusesWidget) {
+  const gfx::Rect toolbar_bounds = anchor()->GetBoundsInScreen();
+  const gfx::Rect anchor_rect(toolbar_bounds.x() + 80, toolbar_bounds.y() + 4,
+                              34, 34);
+  auto element = CreateTestAnchorElement(anchor_rect);
+  AgentFlyoutBubbleController controller(browser());
+  ASSERT_TRUE(ShowElementForHover(controller, element.get(),
+                                  anchor_rect.CenterPoint()));
+  EXPECT_TRUE(controller.is_showing_for_hover());
+  EXPECT_FALSE(GetBubbleWidget(controller)->CanActivate());
+  views::BubbleDialogDelegate* bubble_delegate =
+      GetBubbleWidget(controller)->widget_delegate()->AsBubbleDialogDelegate();
+  ASSERT_TRUE(bubble_delegate);
+  EXPECT_EQ(element.get(), bubble_delegate->GetAnchor().GetIfElement());
+  EXPECT_EQ(anchor_rect, bubble_delegate->GetAnchorRect());
+
+  views::Widget* hover_widget = GetBubbleWidget(controller);
+  controller.Show(views::BubbleAnchor(element.get()), kExtensionId);
+  ASSERT_EQ(hover_widget, GetBubbleWidget(controller));
+  EXPECT_TRUE(controller.IsShowing());
+  EXPECT_FALSE(controller.is_showing_for_hover());
+  EXPECT_TRUE(hover_widget->CanActivate());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       PromoteToDifferentTrackedElementReopens) {
+  const gfx::Rect toolbar_bounds = anchor()->GetBoundsInScreen();
+  const gfx::Rect anchor_rect(toolbar_bounds.x() + 80, toolbar_bounds.y() + 4,
+                              34, 34);
+  const gfx::Rect updated_rect(anchor_rect.x() + 20, anchor_rect.y(), 34, 34);
+  const gfx::Point shared_hover_point(updated_rect.x() + 4,
+                                      anchor_rect.CenterPoint().y());
+  ASSERT_TRUE(anchor_rect.Contains(shared_hover_point));
+  ASSERT_TRUE(updated_rect.Contains(shared_hover_point));
+
+  auto element_a = CreateTestAnchorElement(anchor_rect, kTestAnchorElementId);
+  auto element_b =
+      CreateTestAnchorElement(updated_rect, kSecondTestAnchorElementId);
+  AgentFlyoutBubbleController controller(browser());
+  ASSERT_TRUE(
+      ShowElementForHover(controller, element_a.get(), shared_hover_point));
+  ASSERT_TRUE(controller.is_showing_for_hover());
+
+  controller.Show(views::BubbleAnchor(element_b.get()), kExtensionId);
+  ASSERT_TRUE(WaitForVisible(controller));
+  EXPECT_FALSE(controller.is_showing_for_hover());
+  EXPECT_TRUE(GetBubbleWidget(controller)->CanActivate());
+  views::BubbleDialogDelegate* reopened_delegate =
+      GetBubbleWidget(controller)->widget_delegate()->AsBubbleDialogDelegate();
+  ASSERT_TRUE(reopened_delegate);
+  EXPECT_EQ(element_b.get(), reopened_delegate->GetAnchor().GetIfElement());
+  EXPECT_EQ(updated_rect, reopened_delegate->GetAnchorRect());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       TrackedElementBoundsChangeUpdatesBubbleAndHoverArea) {
+  const gfx::Rect toolbar_bounds = anchor()->GetBoundsInScreen();
+  const gfx::Rect anchor_rect(toolbar_bounds.x() + 80, toolbar_bounds.y() + 4,
+                              34, 34);
+  const gfx::Rect updated_rect(anchor_rect.x() + 20, anchor_rect.y(), 34, 34);
+  const gfx::Point shared_hover_point(updated_rect.x() + 4,
+                                      anchor_rect.CenterPoint().y());
+  const gfx::Point updated_only_point(updated_rect.right() - 4,
+                                      anchor_rect.CenterPoint().y());
+  const gfx::Point old_only_point(anchor_rect.x() + 4,
+                                  anchor_rect.CenterPoint().y());
+  ASSERT_TRUE(anchor_rect.Contains(shared_hover_point));
+  ASSERT_TRUE(updated_rect.Contains(shared_hover_point));
+  ASSERT_FALSE(anchor_rect.Contains(updated_only_point));
+  ASSERT_TRUE(updated_rect.Contains(updated_only_point));
+  ASSERT_TRUE(anchor_rect.Contains(old_only_point));
+  ASSERT_FALSE(updated_rect.Contains(old_only_point));
+
+  auto element = CreateTestAnchorElement(anchor_rect);
+  AgentFlyoutBubbleController controller(browser());
+  ASSERT_TRUE(
+      ShowElementForHover(controller, element.get(), shared_hover_point));
+  views::Widget* hover_widget = GetBubbleWidget(controller);
+
+  element->SetScreenBounds(updated_rect);
+  element->SendCustomEvent(
+      views::ViewSubregionAnchor::kAnchorBoundsChangedEvent);
+  ASSERT_EQ(hover_widget, GetBubbleWidget(controller));
+  EXPECT_TRUE(controller.is_showing_for_hover());
+  EXPECT_FALSE(hover_widget->CanActivate());
+  views::BubbleDialogDelegate* delegate =
+      hover_widget->widget_delegate()->AsBubbleDialogDelegate();
+  ASSERT_TRUE(delegate);
+  EXPECT_EQ(updated_rect, delegate->GetAnchorRect());
+
+  // Moving to a point only inside `updated_rect` keeps the hover flyout open.
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(updated_only_point));
+  Wait(base::Milliseconds(500));
+  EXPECT_TRUE(controller.IsShowing());
+
+  // Moving to a point only inside the old rect (outside the flyout) dismisses
+  // it, confirming the hover hit-test area shifted to `updated_rect`.
+  ASSERT_FALSE(
+      hover_widget->GetWindowBoundsInScreen().Contains(old_only_point));
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(old_only_point));
+  EXPECT_TRUE(base::test::RunUntil([&] { return !controller.IsShowing(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       PromoteTrackedElementHoverToViewAnchorReopens) {
+  const gfx::Rect toolbar_bounds = anchor()->GetBoundsInScreen();
+  const gfx::Rect anchor_rect(toolbar_bounds.x() + 80, toolbar_bounds.y() + 4,
+                              34, 34);
+  auto element = CreateTestAnchorElement(anchor_rect);
+  AgentFlyoutBubbleController controller(browser());
+  ASSERT_TRUE(ShowElementForHover(controller, element.get(),
+                                  anchor_rect.CenterPoint()));
+  ASSERT_TRUE(controller.is_showing_for_hover());
+
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionId);
+  ASSERT_TRUE(WaitForVisible(controller));
+  EXPECT_FALSE(controller.is_showing_for_hover());
+  EXPECT_TRUE(GetBubbleWidget(controller)->CanActivate());
+  views::BubbleDialogDelegate* view_delegate =
+      GetBubbleWidget(controller)->widget_delegate()->AsBubbleDialogDelegate();
+  ASSERT_TRUE(view_delegate);
+  EXPECT_EQ(anchor(), view_delegate->GetAnchorView());
+}
 }  // namespace
 }  // namespace agents

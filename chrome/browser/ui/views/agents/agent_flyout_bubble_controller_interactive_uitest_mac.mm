@@ -22,6 +22,7 @@
 #include "extensions/common/extension.h"
 #include "extensions/test/test_extension_dir.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
@@ -68,7 +69,8 @@ class AgentFlyoutBubbleControllerMacInteractiveTest
     browser()->GetProfile()->GetPrefs()->SetInteger(
         prefs::kAgentsFlyoutContent,
         static_cast<int>(prefs::FlyoutContent::kAgent));
-    controller.ShowForHover(anchor(), agent_extension_->id());
+    controller.ShowForHover(views::BubbleAnchor(anchor()),
+                            agent_extension_->id());
     ExtensionPopup* popup = ExtensionPopup::last_popup_for_testing();
     if (!popup) {
       return nullptr;
@@ -95,7 +97,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerMacInteractiveTest,
 
   {
     base::mac::ScopedSendingEvent scoped_sending_event;
-    controller.ShowAll(anchor());
+    controller.ShowAll(views::BubbleAnchor(anchor()));
   }
   popup_destroyed_waiter.Wait();
 

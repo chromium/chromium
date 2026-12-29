@@ -15,6 +15,7 @@
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
@@ -23,6 +24,7 @@
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/views/agents/agent_button_base.h"
 #include "chrome/browser/ui/views/agents/agent_conversation_summary.h"
+#include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_button_base.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_toolbar_button.h"
@@ -35,6 +37,7 @@
 #include "ui/events/event.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/layout/box_layout.h"
 
@@ -164,9 +167,11 @@ void AgentToolbarButtonsContainer::SetNotificationCenterButtonEdge(
 void AgentToolbarButtonsContainer::ShowFlyout(AgentButtonBase* button,
                                               bool persistent) {
   if (persistent) {
-    flyout_.Show(button->GetLabelButton(), button->extension_id());
+    flyout_.Show(views::BubbleAnchor(button->GetLabelButton()),
+                 button->extension_id());
   } else {
-    flyout_.ShowForHover(button->GetLabelButton(), button->extension_id());
+    flyout_.ShowForHover(views::BubbleAnchor(button->GetLabelButton()),
+                         button->extension_id());
   }
 }
 
@@ -452,7 +457,8 @@ void AgentToolbarButtonsContainer::HandleNotificationCenterButtonPressed(
     CloseFlyout();
     return;
   }
-  flyout_.ShowAll(notification_center_button_->GetLabelButton());
+  flyout_.ShowAll(
+      views::BubbleAnchor(notification_center_button_->GetLabelButton()));
 }
 
 bool AgentToolbarButtonsContainer::ShouldShowAgentButton(

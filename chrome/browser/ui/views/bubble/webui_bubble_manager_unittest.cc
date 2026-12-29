@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/views/bubble/webui_bubble_manager.h"
 
+#include <memory>
+
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_dialog_view.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"
@@ -12,12 +15,18 @@
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_test_util.h"
 #include "ui/base/test/mock_base_window.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/interaction/view_subregion_anchor.h"
 #include "ui/views/test/widget_test.h"
 
 namespace {
 
 const char* kTestURL = "chrome://test";
+DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTestAnchorElementId);
 
 }  // namespace
 
@@ -117,4 +126,33 @@ TEST_F(WebUIBubbleManagerTest, CreateWebUIBubbleDialogWithAnchorViewProvided) {
   auto bubble_view = bubble_manager->bubble_view_for_testing();
 
   EXPECT_EQ(bubble_view->GetAnchorView(), anchor_view);
+}
+
+TEST_F(WebUIBubbleManagerTest,
+       CreateWebUIBubbleDialogWithTrackedElementProvided) {
+  std::unique_ptr<views::Widget> anchor_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+                       views::Widget::InitParams::TYPE_WINDOW);
+  const gfx::Rect initial_bounds(100, 200, 34, 34);
+  ui::test::TestElement anchor_element(
+      kTestAnchorElementId,
+      views::ElementTrackerViews::GetContextForWidget(anchor_widget.get()));
+  anchor_element.SetNativeView(anchor_widget->GetNativeView());
+  anchor_element.SetScreenBounds(initial_bounds);
+  anchor_element.Show();
+
+  auto bubble_manager = WebUIBubbleManager::Create<TestWebUIController>(
+      browser_window_interface(), GURL(kTestURL), 1);
+  bubble_manager->DisableCloseBubbleHelperForTesting();
+
+  bubble_manager->ShowBubble(&anchor_element);
+  auto bubble_view = bubble_manager->bubble_view_for_testing();
+  EXPECT_EQ(bubble_view->GetAnchor().GetIfElement(), &anchor_element);
+  EXPECT_EQ(bubble_view->GetAnchorRect(), initial_bounds);
+
+  const gfx::Rect updated_bounds(140, 200, 34, 34);
+  anchor_element.SetScreenBounds(updated_bounds);
+  anchor_element.SendCustomEvent(
+      views::ViewSubregionAnchor::kAnchorBoundsChangedEvent);
+  EXPECT_EQ(bubble_view->GetAnchorRect(), updated_bounds);
 }

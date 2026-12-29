@@ -15,7 +15,9 @@
 #include "chrome/browser/ui/views/bubble/webui_bubble_manager_observer.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "extensions/common/extension_id.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/events/event_observer.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/mouse_watcher.h"
 #include "ui/views/view_tracker.h"
@@ -36,7 +38,6 @@ class Point;
 
 namespace views {
 class EventMonitor;
-class View;
 class Widget;
 }  // namespace views
 
@@ -74,19 +75,22 @@ class AgentFlyoutBubbleController : public ui::EventObserver,
   ~AgentFlyoutBubbleController() override;
 
   // Shows the flyout for the agent backed by `extension_id`, anchored to
-  // `anchor`. If that agent's flyout is already showing for hover, promotes it
-  // to persistent; does nothing if a persistent flyout is already showing.
-  void Show(views::View* anchor, const extensions::ExtensionId& extension_id);
+  // `anchor` (which must be non-null). If that agent's flyout is already
+  // showing for hover, promotes it to persistent (reopening if the anchor
+  // changed); does nothing if a persistent flyout is already showing.
+  void Show(views::BubbleAnchor anchor,
+            const extensions::ExtensionId& extension_id);
 
   // Like Show(), but the flyout doesn't take activation from the window, and
-  // closes shortly after the pointer leaves both `anchor` and the flyout, or
-  // right away on a mouse press outside them.
-  void ShowForHover(views::View* anchor,
+  // closes shortly after the pointer leaves both the anchor and the flyout, or
+  // right away on a mouse press outside them. Reopens if already showing for
+  // hover on a different anchor.
+  void ShowForHover(views::BubbleAnchor anchor,
                     const extensions::ExtensionId& extension_id);
 
   // Like Show(), but for all agents. Promotes an all-agents flyout showing for
   // a notification to persistent.
-  void ShowAll(views::View* anchor);
+  void ShowAll(views::BubbleAnchor anchor);
 
   // Shows the flyout for all agents anchored to `anchor` to notify the user of
   // an alert. The flyout doesn't take activation from the window. It closes
@@ -95,7 +99,7 @@ class AgentFlyoutBubbleController : public ui::EventObserver,
   // showing all-agents flyout as it is, and restarts the delay of a showing
   // notification flyout. Returns whether the all-agents flyout is showing
   // afterwards.
-  bool ShowAllForNotification(views::View* anchor);
+  bool ShowAllForNotification(views::BubbleAnchor anchor);
 
   // Closes the flyout if it is showing.
   void Close();
@@ -158,14 +162,16 @@ class AgentFlyoutBubbleController : public ui::EventObserver,
     kNotification,
   };
 
-  void ShowImpl(views::View* anchor, const Target& target, ShowMode show_mode);
+  void ShowImpl(views::BubbleAnchor anchor,
+                const Target& target,
+                ShowMode show_mode);
 
   // Makes the showing hover or notification flyout persistent.
   void PromoteToPersistent();
 
-  // Starts the dismiss delay for the notification flyout anchored to `anchor`
-  // and watches the pointer to pause it.
-  void StartNotificationDismissal(views::View* anchor);
+  // Starts the dismiss delay for the notification flyout and watches the
+  // pointer to pause it.
+  void StartNotificationDismissal();
 
   // Stops the notification dismiss delay and stops watching the pointer.
   void StopNotificationDismissal();
@@ -179,15 +185,15 @@ class AgentFlyoutBubbleController : public ui::EventObserver,
 
   // Shows the flyout content picked by the flyout content preference for
   // `target_` in `show_mode_`. Returns false if nothing was shown.
-  bool ShowFlyoutContent(views::View* anchor);
+  bool ShowFlyoutContent(views::BubbleAnchor anchor);
 
   // Shows the action popup of `target_`. Returns false if the agent's
   // action is hidden or has no popup for the active tab.
-  bool ShowExtensionPopup(views::View* anchor);
+  bool ShowExtensionPopup(views::BubbleAnchor anchor);
 
   // Shows `popup_url` for `extension` inside an `ExtensionPopup` bubble
   // anchored to `anchor`.
-  bool ShowExtensionPopupForUrl(views::View* anchor,
+  bool ShowExtensionPopupForUrl(views::BubbleAnchor anchor,
                                 const extensions::Extension& extension,
                                 const GURL& popup_url);
 
@@ -238,6 +244,7 @@ class AgentFlyoutBubbleController : public ui::EventObserver,
 
   // Set while a hover flyout is shown, to close it when the pointer leaves.
   views::ViewTracker hover_anchor_;
+  ui::SafeElementReference hover_anchor_element_;
   std::unique_ptr<views::MouseWatcher> mouse_watcher_;
 
   // Set while a notification flyout is shown, to dismiss it.

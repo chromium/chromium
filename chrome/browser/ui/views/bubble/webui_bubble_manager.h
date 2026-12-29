@@ -36,11 +36,16 @@
 class GURL;
 class WebUIBubbleDialogView;
 
+namespace ui {
+class TrackedElement;
+}  // namespace ui
+
 // WebUIBubbleManager handles the creation / destruction of the WebUI bubble.
 // This is needed to deal with the asynchronous presentation of WebUI.
 class WebUIBubbleManager : public views::WidgetObserver {
  public:
-  using Anchor = std::variant<raw_ptr<views::View>, gfx::Rect>;
+  using Anchor = std::
+      variant<raw_ptr<views::View>, raw_ptr<ui::TrackedElement>, gfx::Rect>;
 
   template <typename Controller>
   static std::unique_ptr<WebUIBubbleManager> Create(
@@ -220,21 +225,26 @@ WebUIBubbleManagerImpl<T>::CreateWebUIBubbleDialog(
     contents_wrapper->ReloadWebContents();
   }
 
-  views::View* anchor_view = nullptr;
+  views::BubbleAnchor bubble_anchor;
   std::optional<gfx::Rect> anchor_rect;
   if (std::holds_alternative<raw_ptr<views::View>>(anchor)) {
-    anchor_view = std::get<raw_ptr<views::View>>(anchor);
+    views::View* anchor_view = std::get<raw_ptr<views::View>>(anchor);
     CHECK(anchor_view);
+    bubble_anchor = views::BubbleAnchor(anchor_view);
+  } else if (std::holds_alternative<raw_ptr<ui::TrackedElement>>(anchor)) {
+    ui::TrackedElement* anchor_element =
+        std::get<raw_ptr<ui::TrackedElement>>(anchor);
+    CHECK(anchor_element);
+    bubble_anchor = views::BubbleAnchor(anchor_element);
   } else {
     anchor_rect = std::get<gfx::Rect>(anchor);
   }
 
   auto bubble_view = std::make_unique<WebUIBubbleDialogView>(
-      views::BubbleAnchor(anchor_view), contents_wrapper->GetWeakPtr(),
-      anchor_rect, arrow);
+      bubble_anchor, contents_wrapper->GetWeakPtr(), anchor_rect, arrow);
 
-  // Anchor bubbles with no `anchor_view` to their host browsers.
-  if (!anchor_view) {
+  // Anchor bubbles with no view or tracked element to their host browsers.
+  if (bubble_anchor.IsNull()) {
     gfx::NativeWindow parent_window =
         browser_window_interface_->GetWindow()->GetNativeWindow();
     if (parent_window) {

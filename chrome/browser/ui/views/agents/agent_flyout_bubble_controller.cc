@@ -40,16 +40,21 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/extension_id.h"
 #include "net/base/url_util.h"
 #include "ui/accessibility/ax_mode.h"
+#include "ui/base/base_window.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/display/screen.h"
 #include "ui/events/event.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/event_monitor.h"
 #include "ui/views/mouse_constants.h"
+#include "ui/views/mouse_watcher.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
@@ -120,22 +125,23 @@ AgentFlyoutBubbleController::~AgentFlyoutBubbleController() {
 }
 
 void AgentFlyoutBubbleController::Show(
-    views::View* anchor,
+    views::BubbleAnchor anchor,
     const extensions::ExtensionId& extension_id) {
   ShowImpl(anchor, Target::ForAgent(extension_id), ShowMode::kPersistent);
 }
 
 void AgentFlyoutBubbleController::ShowForHover(
-    views::View* anchor,
+    views::BubbleAnchor anchor,
     const extensions::ExtensionId& extension_id) {
   ShowImpl(anchor, Target::ForAgent(extension_id), ShowMode::kHover);
 }
 
-void AgentFlyoutBubbleController::ShowAll(views::View* anchor) {
+void AgentFlyoutBubbleController::ShowAll(views::BubbleAnchor anchor) {
   ShowImpl(anchor, Target::AllAgents(), ShowMode::kPersistent);
 }
 
-bool AgentFlyoutBubbleController::ShowAllForNotification(views::View* anchor) {
+bool AgentFlyoutBubbleController::ShowAllForNotification(
+    views::BubbleAnchor anchor) {
   if (IsShowing() && target_ != Target::AllAgents()) {
     return false;
   }
@@ -146,15 +152,16 @@ bool AgentFlyoutBubbleController::ShowAllForNotification(views::View* anchor) {
   // A showing all-agents flyout keeps its mode and updates its list in place.
   ShowImpl(anchor, Target::AllAgents(), ShowMode::kNotification);
   if (is_showing_for_notification()) {
-    StartNotificationDismissal(anchor);
+    StartNotificationDismissal();
   }
   return IsShowingFor(Target::AllAgents());
 }
 
-void AgentFlyoutBubbleController::ShowImpl(views::View* anchor,
+void AgentFlyoutBubbleController::ShowImpl(views::BubbleAnchor anchor,
                                            const Target& target,
                                            ShowMode show_mode) {
-  // Hovering another agent's button doesn't replace a notification.
+  CHECK(!anchor.IsNull());
+  // Hovering doesn't replace a notification.
   if (show_mode == ShowMode::kHover && is_showing_for_notification()) {
     return;
   }
@@ -171,11 +178,28 @@ void AgentFlyoutBubbleController::ShowImpl(views::View* anchor,
     bubble_manager_observation_.Observe(bubble_manager_.get());
   }
   if (IsShowing()) {
-    if (show_mode_ != ShowMode::kPersistent &&
-        show_mode == ShowMode::kPersistent) {
-      PromoteToPersistent();
+    if (show_mode_ == ShowMode::kPersistent) {
+      return;
     }
-    return;
+    if (show_mode_ == ShowMode::kNotification) {
+      if (show_mode == ShowMode::kPersistent) {
+        PromoteToPersistent();
+      }
+      return;
+    }
+    const views::BubbleAnchor current_hover_anchor =
+        hover_anchor_.view() ? views::BubbleAnchor(hover_anchor_.view())
+                             : views::BubbleAnchor(hover_anchor_element_.get());
+    if (!current_hover_anchor.IsSameAnchor(anchor)) {
+      // `WebUIBubbleDialogView` stays bound to its initial anchor, so reopen
+      // when switching to a different anchor.
+      Close();
+    } else {
+      if (show_mode == ShowMode::kPersistent) {
+        PromoteToPersistent();
+      }
+      return;
+    }
   }
   StopWatchingHover();
   // Finalize any already-closing bubble synchronously so reshowing right after
@@ -188,13 +212,17 @@ void AgentFlyoutBubbleController::ShowImpl(views::View* anchor,
   if (!ShowFlyoutContent(anchor) || show_mode_ != ShowMode::kHover) {
     return;
   }
+  if (views::View* view_anchor = anchor.GetIfView()) {
+    hover_anchor_.SetView(view_anchor);
+  } else {
+    hover_anchor_element_ = anchor.GetIfElement();
+  }
   // MouseWatcher watches the pointer in all of Chrome's windows, since the
   // flyout is a separate window from the anchor's.
-  hover_anchor_.SetView(anchor);
   mouse_watcher_ =
       std::make_unique<views::MouseWatcher>(std::make_unique<HoverArea>(*this),
                                             /*listener=*/this);
-  mouse_watcher_->Start(anchor->GetWidget()->GetNativeWindow());
+  mouse_watcher_->Start(browser_->GetWindow()->GetNativeWindow());
 }
 
 void AgentFlyoutBubbleController::PromoteToPersistent() {
@@ -221,12 +249,11 @@ void AgentFlyoutBubbleController::PromoteToPersistent() {
   bubble_manager_->GetContentsWrapper()->web_contents()->Focus();
 }
 
-void AgentFlyoutBubbleController::StartNotificationDismissal(
-    views::View* anchor) {
+void AgentFlyoutBubbleController::StartNotificationDismissal() {
   // Watch all of Chrome's windows, since the pointer moves over the flyout's
   // own window.
   notification_event_monitor_ = views::EventMonitor::CreateApplicationMonitor(
-      this, anchor->GetWidget()->GetNativeWindow(),
+      this, browser_->GetWindow()->GetNativeWindow(),
       {ui::EventType::kMouseMoved, ui::EventType::kMouseExited});
   RestartNotificationDismissTimer();
 }
@@ -320,6 +347,7 @@ void AgentFlyoutBubbleController::MouseMovedOutOfHost() {
   // The watcher has stopped itself, and is still on the stack, so don't
   // destroy it here.
   hover_anchor_.SetView(nullptr);
+  hover_anchor_element_ = nullptr;
   CloseFlyoutContent();
 }
 
@@ -381,7 +409,8 @@ AgentFlyoutBubbleController::GetNotificationDismissTimerForTesting() {
   return &notification_dismiss_timer_;
 }
 
-bool AgentFlyoutBubbleController::ShowFlyoutContent(views::View* anchor) {
+bool AgentFlyoutBubbleController::ShowFlyoutContent(
+    views::BubbleAnchor anchor) {
   if (target_->extension_id) {
     Profile* profile = browser_->GetProfile();
     if (const AgentService* service =
@@ -412,10 +441,14 @@ bool AgentFlyoutBubbleController::ShowFlyoutContent(views::View* anchor) {
     case prefs::FlyoutContent::kChrome:
       break;
   }
-  return bubble_manager_->ShowBubble(anchor, arrow_);
+  if (views::View* view_anchor = anchor.GetIfView()) {
+    return bubble_manager_->ShowBubble(view_anchor, arrow_);
+  }
+  return bubble_manager_->ShowBubble(anchor.GetIfElement(), arrow_);
 }
 
-bool AgentFlyoutBubbleController::ShowExtensionPopup(views::View* anchor) {
+bool AgentFlyoutBubbleController::ShowExtensionPopup(
+    views::BubbleAnchor anchor) {
   // The all-agents flyout has no single agent, so it always shows the WebUI.
   if (!target_->extension_id) {
     return false;
@@ -445,7 +478,7 @@ bool AgentFlyoutBubbleController::ShowExtensionPopup(views::View* anchor) {
 }
 
 bool AgentFlyoutBubbleController::ShowExtensionPopupForUrl(
-    views::View* anchor,
+    views::BubbleAnchor anchor,
     const extensions::Extension& extension,
     const GURL& popup_url) {
   if (!popup_url.is_valid() ||
@@ -462,8 +495,8 @@ bool AgentFlyoutBubbleController::ShowExtensionPopupForUrl(
   // TODO(crbug.com/593046030): Coordinate with the extensions toolbar, which
   // doesn't know about this popup and can show another one for the agent.
   extension_popup_ = &ExtensionPopup::ShowPopup(
-      browser_, std::move(host), views::BubbleAnchor(anchor), arrow_,
-      PopupShowAction::kShow, ShowPopupCallback(),
+      browser_, std::move(host), anchor, arrow_, PopupShowAction::kShow,
+      ShowPopupCallback(),
       /*activate=*/show_mode_ == ShowMode::kPersistent);
   bubble_widget_observation_.Observe(extension_popup_->GetWidget());
   return true;
@@ -502,12 +535,17 @@ bool AgentFlyoutBubbleController::IsInHoverArea(
   if (anchor && anchor->GetBoundsInScreen().Contains(screen_point)) {
     return true;
   }
+  if (const ui::TrackedElement* element = hover_anchor_element_.get();
+      element && element->GetScreenBounds().Contains(screen_point)) {
+    return true;
+  }
   return IsInFlyout(screen_point);
 }
 
 void AgentFlyoutBubbleController::StopWatchingHover() {
   mouse_watcher_.reset();
   hover_anchor_.SetView(nullptr);
+  hover_anchor_element_ = nullptr;
 }
 
 }  // namespace agents

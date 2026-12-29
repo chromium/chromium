@@ -46,18 +46,24 @@
 #include "extensions/test/test_extension_dir.h"
 #include "net/base/url_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_test_util.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
@@ -66,6 +72,19 @@ namespace {
 
 constexpr char kExtensionIdA[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 constexpr char kExtensionIdB[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTestAnchorElementId);
+
+std::unique_ptr<ui::test::TestElement> CreateTestAnchorElement(
+    views::Widget* widget,
+    const gfx::Rect& bounds) {
+  auto element = std::make_unique<ui::test::TestElement>(
+      kTestAnchorElementId,
+      views::ElementTrackerViews::GetContextForWidget(widget));
+  element->SetNativeView(widget->GetNativeView());
+  element->SetScreenBounds(bounds);
+  element->Show();
+  return element;
+}
 
 GURL GetAllAgentsFlyoutUrl() {
   return GURL(base::StrCat({content::kChromeUIScheme, "://",
@@ -150,7 +169,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest, ShowAndClose) {
   AgentFlyoutBubbleController controller(browser());
   EXPECT_FALSE(controller.IsShowing());
 
-  controller.Show(anchor(), kExtensionIdA);
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionIdA);
   EXPECT_TRUE(controller.IsShowing());
   EXPECT_TRUE(controller.IsShowingFor(
       AgentFlyoutBubbleController::Target::ForAgent(kExtensionIdA)));
@@ -170,7 +189,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest, ShowAndClose) {
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ReshowWithCachedContents) {
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), kExtensionIdA);
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionIdA);
   ASSERT_TRUE(WaitForVisible(controller));
 
   controller.Close();
@@ -178,7 +197,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
     return !controller.bubble_manager_for_testing()->GetBubbleWidget();
   }));
 
-  controller.Show(anchor(), kExtensionIdA);
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionIdA);
   EXPECT_TRUE(controller.bubble_manager_for_testing()
                   ->bubble_using_cached_web_contents());
   EXPECT_TRUE(WaitForVisible(controller));
@@ -187,10 +206,10 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ShowingAnotherAgentReplacesFlyout) {
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), kExtensionIdA);
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionIdA);
   ASSERT_TRUE(WaitForVisible(controller));
 
-  controller.Show(anchor(), kExtensionIdB);
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionIdB);
   EXPECT_TRUE(controller.IsShowingFor(
       AgentFlyoutBubbleController::Target::ForAgent(kExtensionIdB)));
   ASSERT_TRUE(WaitForVisible(controller));
@@ -200,7 +219,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ShowAllLoadsUrlWithoutExtensionId) {
   AgentFlyoutBubbleController controller(browser());
-  controller.ShowAll(anchor());
+  controller.ShowAll(views::BubbleAnchor(anchor()));
   ASSERT_TRUE(WaitForVisible(controller));
 
   EXPECT_EQ(GetAllAgentsFlyoutUrl(), GetLoadedUrl(controller));
@@ -217,7 +236,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ShowAllIsShowingForAllAgents) {
   AgentFlyoutBubbleController controller(browser());
-  controller.ShowAll(anchor());
+  controller.ShowAll(views::BubbleAnchor(anchor()));
 
   EXPECT_TRUE(controller.IsShowingFor(
       AgentFlyoutBubbleController::Target::AllAgents()));
@@ -226,7 +245,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ShowAllIsNotShowingForSingleAgent) {
   AgentFlyoutBubbleController controller(browser());
-  controller.ShowAll(anchor());
+  controller.ShowAll(views::BubbleAnchor(anchor()));
   ASSERT_TRUE(controller.IsShowing());
 
   EXPECT_FALSE(controller.IsShowingFor(
@@ -236,10 +255,10 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ShowingAllAgentsReplacesSingleAgentFlyout) {
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), kExtensionIdA);
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionIdA);
   ASSERT_TRUE(WaitForVisible(controller));
 
-  controller.ShowAll(anchor());
+  controller.ShowAll(views::BubbleAnchor(anchor()));
   ASSERT_TRUE(WaitForVisible(controller));
 
   EXPECT_EQ(GetAllAgentsFlyoutUrl(), GetLoadedUrl(controller));
@@ -248,10 +267,10 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ShowingSingleAgentReplacesAllAgentsFlyout) {
   AgentFlyoutBubbleController controller(browser());
-  controller.ShowAll(anchor());
+  controller.ShowAll(views::BubbleAnchor(anchor()));
   ASSERT_TRUE(WaitForVisible(controller));
 
-  controller.Show(anchor(), kExtensionIdA);
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionIdA);
   ASSERT_TRUE(WaitForVisible(controller));
 
   EXPECT_EQ(kExtensionIdA, GetLoadedExtensionId(controller));
@@ -260,7 +279,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        AllAgentsFlyoutClosedByDeactivationIsRecentlyClosed) {
   AgentFlyoutBubbleController controller(browser());
-  controller.ShowAll(anchor());
+  controller.ShowAll(views::BubbleAnchor(anchor()));
   ASSERT_TRUE(WaitForVisible(controller));
 
   GetBubbleWidget(controller)
@@ -274,7 +293,7 @@ IN_PROC_BROWSER_TEST_F(
     AgentFlyoutBubbleControllerBrowserTest,
     AllAgentsFlyoutClosedByDeactivationIsNotRecentlyClosedForAgent) {
   AgentFlyoutBubbleController controller(browser());
-  controller.ShowAll(anchor());
+  controller.ShowAll(views::BubbleAnchor(anchor()));
   ASSERT_TRUE(WaitForVisible(controller));
 
   GetBubbleWidget(controller)
@@ -319,7 +338,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
   observation.Observe(service);
 
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), kExtensionIdA);
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionIdA);
   ASSERT_TRUE(WaitForVisible(controller));
 
   ASSERT_TRUE(
@@ -341,7 +360,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ShowEmptyStateForSingleAgent) {
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), kExtensionIdA);
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionIdA);
   ASSERT_TRUE(WaitForVisible(controller));
 
   content::WebContents* web_contents = controller.bubble_manager_for_testing()
@@ -361,7 +380,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ShowEmptyStateForAllAgents) {
   AgentFlyoutBubbleController controller(browser());
-  controller.ShowAll(anchor());
+  controller.ShowAll(views::BubbleAnchor(anchor()));
   ASSERT_TRUE(WaitForVisible(controller));
 
   content::WebContents* web_contents = controller.bubble_manager_for_testing()
@@ -381,7 +400,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ActivatingShowCanActivate) {
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), kExtensionIdA);
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionIdA);
   ASSERT_TRUE(WaitForVisible(controller));
   EXPECT_TRUE(GetBubbleWidget(controller)->CanActivate());
 }
@@ -394,7 +413,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
   SetFlyoutContent(prefs::FlyoutContent::kAgent);
 
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), extension->id());
+  controller.Show(views::BubbleAnchor(anchor()), extension->id());
 
   ASSERT_TRUE(ExtensionPopup::last_popup_for_testing());
   EXPECT_EQ(extension->id(),
@@ -409,7 +428,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
   SetFlyoutContent(prefs::FlyoutContent::kAgent);
 
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), extension->id());
+  controller.Show(views::BubbleAnchor(anchor()), extension->id());
   ASSERT_TRUE(WaitForVisible(controller));
 
   EXPECT_EQ(extension->id(), GetLoadedExtensionId(controller));
@@ -423,7 +442,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
   SetFlyoutContent(prefs::FlyoutContent::kChrome);
 
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), extension->id());
+  controller.Show(views::BubbleAnchor(anchor()), extension->id());
   ASSERT_TRUE(WaitForVisible(controller));
 
   EXPECT_EQ(extension->id(), GetLoadedExtensionId(controller));
@@ -435,7 +454,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
   SetFlyoutContent(prefs::FlyoutContent::kAgent);
 
   AgentFlyoutBubbleController controller(browser());
-  controller.ShowAll(anchor());
+  controller.ShowAll(views::BubbleAnchor(anchor()));
   ASSERT_TRUE(WaitForVisible(controller));
 
   EXPECT_EQ(GetAllAgentsFlyoutUrl(), GetLoadedUrl(controller));
@@ -444,7 +463,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ChangingFlyoutContentClosesFlyout) {
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), kExtensionIdA);
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionIdA);
   ASSERT_TRUE(WaitForVisible(controller));
 
   SetFlyoutContent(prefs::FlyoutContent::kAgent);
@@ -462,14 +481,61 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
   ASSERT_TRUE(extension_b);
   SetFlyoutContent(prefs::FlyoutContent::kAgent);
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), extension_a->id());
+  controller.Show(views::BubbleAnchor(anchor()), extension_a->id());
   ASSERT_TRUE(ExtensionPopup::last_popup_for_testing());
   base::WeakPtr<views::Widget> popup_a_widget =
       ExtensionPopup::last_popup_for_testing()->GetWidget()->GetWeakPtr();
 
-  controller.Show(anchor(), extension_b->id());
+  controller.Show(views::BubbleAnchor(anchor()), extension_b->id());
 
   EXPECT_TRUE(base::test::RunUntil([&] { return !popup_a_widget; }));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       ShowAllWithTrackedElementAnchor) {
+  const gfx::Rect toolbar_bounds = anchor()->GetBoundsInScreen();
+  const gfx::Rect anchor_rect(toolbar_bounds.x() + 60, toolbar_bounds.y() + 8,
+                              96, 34);
+  auto element = CreateTestAnchorElement(anchor()->GetWidget(), anchor_rect);
+  AgentFlyoutBubbleController controller(browser());
+  controller.ShowAll(views::BubbleAnchor(element.get()));
+  ASSERT_TRUE(WaitForVisible(controller));
+
+  EXPECT_TRUE(controller.IsShowingFor(
+      AgentFlyoutBubbleController::Target::AllAgents()));
+  EXPECT_EQ(GetAllAgentsFlyoutUrl(), GetLoadedUrl(controller));
+  views::BubbleDialogDelegate* bubble =
+      GetBubbleWidget(controller)->widget_delegate()->AsBubbleDialogDelegate();
+  ASSERT_TRUE(bubble);
+  EXPECT_EQ(element.get(), bubble->GetAnchor().GetIfElement());
+  EXPECT_EQ(anchor_rect, bubble->GetAnchorRect());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       TrackedElementAnchorShowsAndPromotesExtensionPopup) {
+  scoped_refptr<const extensions::Extension> extension =
+      LoadAgentExtension(/*with_popup=*/true);
+  ASSERT_TRUE(extension);
+  SetFlyoutContent(prefs::FlyoutContent::kAgent);
+
+  const gfx::Rect toolbar_bounds = anchor()->GetBoundsInScreen();
+  const gfx::Rect anchor_rect(toolbar_bounds.x() + 80, toolbar_bounds.y() + 8,
+                              34, 34);
+  auto element = CreateTestAnchorElement(anchor()->GetWidget(), anchor_rect);
+  AgentFlyoutBubbleController controller(browser());
+  controller.ShowForHover(views::BubbleAnchor(element.get()), extension->id());
+  ExtensionPopup* popup = ExtensionPopup::last_popup_for_testing();
+  ASSERT_TRUE(popup);
+  EXPECT_EQ(extension->id(), popup->host()->extension_id());
+  EXPECT_EQ(element.get(), popup->GetAnchor().GetIfElement());
+  EXPECT_EQ(anchor_rect, popup->GetAnchorRect());
+  EXPECT_FALSE(popup->CanActivate());
+  EXPECT_TRUE(controller.is_showing_for_hover());
+
+  controller.Show(views::BubbleAnchor(element.get()), extension->id());
+  EXPECT_EQ(popup, ExtensionPopup::last_popup_for_testing());
+  EXPECT_TRUE(popup->CanActivate());
+  EXPECT_FALSE(controller.is_showing_for_hover());
 }
 
 class TestEntryPointActionObserver : public AgentService::Observer {
@@ -542,7 +608,7 @@ IN_PROC_BROWSER_TEST_F(AgentPartnerFlyoutBrowserTest,
   // FlyoutContent::kChrome pref.
   SetFlyoutContent(prefs::FlyoutContent::kChrome);
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), extension->id());
+  controller.Show(views::BubbleAnchor(anchor()), extension->id());
 
   ASSERT_TRUE(ExtensionPopup::last_popup_for_testing());
   EXPECT_EQ(extension->id(),
@@ -564,7 +630,7 @@ IN_PROC_BROWSER_TEST_F(AgentPartnerFlyoutBrowserTest,
                                     extension->GetResourceURL("flyout2.html")));
 
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), extension->id());
+  controller.Show(views::BubbleAnchor(anchor()), extension->id());
   ASSERT_TRUE(ExtensionPopup::last_popup_for_testing());
   EXPECT_EQ(extension->GetResourceURL("flyout2.html"),
             ExtensionPopup::last_popup_for_testing()->host()->initial_url());
@@ -572,7 +638,7 @@ IN_PROC_BROWSER_TEST_F(AgentPartnerFlyoutBrowserTest,
 
   // Clearing flyout_url disables the flyout so Show() does not open a bubble.
   ASSERT_TRUE(service->SetFlyoutUrl(extension->id(), GURL()));
-  controller.Show(anchor(), extension->id());
+  controller.Show(views::BubbleAnchor(anchor()), extension->id());
   EXPECT_FALSE(controller.IsShowing());
 }
 
@@ -600,7 +666,7 @@ IN_PROC_BROWSER_TEST_F(AgentPartnerFlyoutBrowserTest,
 
   SetFlyoutContent(prefs::FlyoutContent::kChrome);
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), extension_a->id());
+  controller.Show(views::BubbleAnchor(anchor()), extension_a->id());
   EXPECT_EQ(nullptr, ExtensionPopup::last_popup_for_testing());
 }
 
@@ -628,7 +694,7 @@ IN_PROC_BROWSER_TEST_F(AgentPartnerFlyoutBrowserTest,
   ASSERT_NE(nullptr, service);
 
   AgentFlyoutBubbleController& flyout = container->flyout_for_testing();
-  flyout.Show(button_a, extension_a->id());
+  flyout.Show(views::BubbleAnchor(button_a), extension_a->id());
   ASSERT_TRUE(flyout.IsShowingFor(
       AgentFlyoutBubbleController::Target::ForAgent(extension_a->id())));
 
@@ -647,7 +713,7 @@ IN_PROC_BROWSER_TEST_F(AgentPartnerFlyoutBrowserTest,
   // Re-open the persistent flyout, press the button, disable the flyout
   // between press and release, and release: the dismissal must not turn into a
   // `kClick` entry-point action.
-  flyout.Show(button_a, extension_a->id());
+  flyout.Show(views::BubbleAnchor(button_a), extension_a->id());
   ASSERT_TRUE(flyout.IsShowingFor(
       AgentFlyoutBubbleController::Target::ForAgent(extension_a->id())));
 
@@ -685,9 +751,9 @@ IN_PROC_BROWSER_TEST_F(AgentPartnerFlyoutBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ShowAllForNotificationKeepsSingleAgentFlyout) {
   AgentFlyoutBubbleController controller(browser());
-  controller.Show(anchor(), kExtensionIdA);
+  controller.Show(views::BubbleAnchor(anchor()), kExtensionIdA);
 
-  controller.ShowAllForNotification(anchor());
+  controller.ShowAllForNotification(views::BubbleAnchor(anchor()));
 
   EXPECT_TRUE(controller.IsShowingFor(
       AgentFlyoutBubbleController::Target::ForAgent(kExtensionIdA)));
@@ -696,9 +762,9 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ShowAllForNotificationKeepsPersistentFlyout) {
   AgentFlyoutBubbleController controller(browser());
-  controller.ShowAll(anchor());
+  controller.ShowAll(views::BubbleAnchor(anchor()));
 
-  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+  ASSERT_TRUE(controller.ShowAllForNotification(views::BubbleAnchor(anchor())));
 
   EXPECT_FALSE(controller.is_showing_for_notification());
 }
@@ -706,7 +772,7 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        NotificationFlyoutClosesOnTabSwitch) {
   AgentFlyoutBubbleController controller(browser());
-  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+  ASSERT_TRUE(controller.ShowAllForNotification(views::BubbleAnchor(anchor())));
 
   ASSERT_TRUE(
       AddTabAtIndex(1, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
@@ -717,12 +783,45 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        HoverDoesNotReplaceNotificationFlyout) {
   AgentFlyoutBubbleController controller(browser());
-  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+  ASSERT_TRUE(controller.ShowAllForNotification(views::BubbleAnchor(anchor())));
 
-  controller.ShowForHover(anchor(), kExtensionIdA);
+  controller.ShowForHover(views::BubbleAnchor(anchor()), kExtensionIdA);
 
   EXPECT_TRUE(controller.IsShowingFor(
       AgentFlyoutBubbleController::Target::AllAgents()));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    AgentPartnerFlyoutBrowserTest,
+    TrackedElementAnchorShowsPartnerFlyoutAndRespectsDisabled) {
+  scoped_refptr<const extensions::Extension> extension =
+      LoadPartnerFlyoutExtension("Tracked Partner Flyout Agent");
+  ASSERT_TRUE(extension);
+
+  const gfx::Rect toolbar_bounds = anchor()->GetBoundsInScreen();
+  const gfx::Rect anchor_rect(toolbar_bounds.x() + 80, toolbar_bounds.y() + 8,
+                              34, 34);
+  auto element = CreateTestAnchorElement(anchor()->GetWidget(), anchor_rect);
+  AgentFlyoutBubbleController controller(browser());
+  controller.Show(views::BubbleAnchor(element.get()), extension->id());
+  ExtensionPopup* popup = ExtensionPopup::last_popup_for_testing();
+  ASSERT_TRUE(popup);
+  EXPECT_EQ(extension->id(), popup->host()->extension_id());
+  EXPECT_EQ(extension->GetResourceURL("flyout.html"),
+            popup->host()->initial_url());
+  EXPECT_EQ(element.get(), popup->GetAnchor().GetIfElement());
+  EXPECT_EQ(anchor_rect, popup->GetAnchorRect());
+  controller.Close();
+  ASSERT_TRUE(base::test::RunUntil(
+      [] { return !ExtensionPopup::last_popup_for_testing(); }));
+
+  AgentService* service =
+      AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_NE(nullptr, service);
+  ASSERT_TRUE(service->SetFlyoutUrl(extension->id(), GURL()));
+  controller.Show(views::BubbleAnchor(element.get()), extension->id());
+  EXPECT_FALSE(controller.IsShowing());
+  EXPECT_EQ(nullptr, ExtensionPopup::last_popup_for_testing());
 }
 
 }  // namespace

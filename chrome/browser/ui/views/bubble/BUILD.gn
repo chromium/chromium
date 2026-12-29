@@ -99,6 +99,7 @@ source_set("unit_tests") {
     "//chrome/test/views",
     "//testing/gtest",
     "//ui/base:test_support",
+    "//ui/base/interaction:test_support",
     "//ui/views:test_support",
   ]
   if (use_aura) {
