@@ -123,7 +123,7 @@ class MockTouchToFillPaymentMethodController
               LocalIbanSuggestionSelected,
               (const std::string&),
               (override));
-  MOCK_METHOD(void, ServerIbanSuggestionSelected, (long), (override));
+  MOCK_METHOD(void, ServerIbanSuggestionSelected, (int64_t), (override));
   MOCK_METHOD(void,
               LoyaltyCardSuggestionSelected,
               (const LoyaltyCard&),

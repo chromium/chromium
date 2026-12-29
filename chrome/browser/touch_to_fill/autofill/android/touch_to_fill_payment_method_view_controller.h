@@ -32,7 +32,7 @@ class TouchToFillPaymentMethodViewController {
   virtual void BnplSuggestionSelected(
       std::optional<int64_t> extracted_amount) = 0;
   virtual void LocalIbanSuggestionSelected(const std::string& guid) = 0;
-  virtual void ServerIbanSuggestionSelected(long instrument_id) = 0;
+  virtual void ServerIbanSuggestionSelected(int64_t instrument_id) = 0;
   // Called when the user taps on a loyalty card in the payments TTF bottom
   // sheet.
   virtual void LoyaltyCardSuggestionSelected(

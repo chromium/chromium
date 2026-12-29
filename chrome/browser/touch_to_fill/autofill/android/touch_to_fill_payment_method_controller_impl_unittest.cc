@@ -4,9 +4,12 @@
 
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller_impl.h"
 
+#include <stdint.h>
+
 #include <memory>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -480,6 +483,22 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest,
   OnAfterAskForValuesToFill();
   EXPECT_CALL(ttf_delegate(), ShowPaymentMethodSettings);
   payment_method_controller().ShowPaymentMethodSettings();
+}
+
+TEST_F(TouchToFillPaymentMethodControllerImplTest,
+       ServerIbanSuggestionSelectedPreserves64BitInstrumentId) {
+  // Exceeds INT32_MAX to catch 32-bit `long` truncation on ILP32 targets.
+  constexpr int64_t kInstrumentId = int64_t{1} << 40;
+  SetUpIbanFormField();
+  OnBeforeAskForValuesToFill();
+  payment_method_controller().ShowIbans(
+      std::move(mock_view_), ttf_delegate().GetWeakPointer(), ibans_);
+  OnAfterAskForValuesToFill();
+
+  EXPECT_CALL(ttf_delegate(), IbanSuggestionSelected(
+                                  std::variant<Iban::Guid, Iban::InstrumentId>(
+                                      Iban::InstrumentId(kInstrumentId))));
+  payment_method_controller().ServerIbanSuggestionSelected(kInstrumentId);
 }
 
 TEST_F(TouchToFillPaymentMethodControllerImplTest,

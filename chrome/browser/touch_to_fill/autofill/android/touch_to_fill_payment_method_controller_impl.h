@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_TOUCH_TO_FILL_AUTOFILL_ANDROID_TOUCH_TO_FILL_PAYMENT_METHOD_CONTROLLER_IMPL_H_
 #define CHROME_BROWSER_TOUCH_TO_FILL_AUTOFILL_ANDROID_TOUCH_TO_FILL_PAYMENT_METHOD_CONTROLLER_IMPL_H_
 
+#include <stdint.h>
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -114,7 +116,7 @@ class TouchToFillPaymentMethodControllerImpl
                                     bool is_virtual) override;
   void BnplSuggestionSelected(std::optional<int64_t> extracted_amount) override;
   void LocalIbanSuggestionSelected(const std::string& guid) override;
-  void ServerIbanSuggestionSelected(long instrument_id) override;
+  void ServerIbanSuggestionSelected(int64_t instrument_id) override;
   void LoyaltyCardSuggestionSelected(const LoyaltyCard& loyalty_card) override;
   void OnBnplIssuerSuggestionSelected(const std::string& issuer_id) override;
   void OnBnplTosAccepted() override;

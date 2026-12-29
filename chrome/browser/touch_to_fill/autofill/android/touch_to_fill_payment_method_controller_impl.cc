@@ -437,7 +437,7 @@ void TouchToFillPaymentMethodControllerImpl::LocalIbanSuggestionSelected(
 }
 
 void TouchToFillPaymentMethodControllerImpl::ServerIbanSuggestionSelected(
-    long instrument_id) {
+    int64_t instrument_id) {
   if (!IsActiveWebContents() || !delegate_) {
     Hide();
     return;

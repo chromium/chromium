@@ -265,8 +265,8 @@ TabStoragePackagerAndroid::PackageTabStripCollectionData(
     const TabStripCollection* collection,
     StorageIdMapping& mapping) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  long ptr_value =
-      java_obj_->packageTabStripCollection(env, profile_, collection);
+  intptr_t ptr_value = static_cast<intptr_t>(
+      java_obj_->packageTabStripCollection(env, profile_, collection));
   return MapAndConsumeUnmappedTabStripCollectionStorageData(
       base::WrapUnique(
           reinterpret_cast<UnmappedTabStripCollectionStorageData*>(ptr_value)),
