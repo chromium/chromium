@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_TABS_TAB_STRIP_API_TAB_STRIP_MODEL_IMPL_TAB_STRIP_MODEL_EVENT_BRIDGE_H_
 #define CHROME_BROWSER_UI_TABS_TAB_STRIP_API_TAB_STRIP_MODEL_IMPL_TAB_STRIP_MODEL_EVENT_BRIDGE_H_
 
+#include <optional>
 #include <vector>
 
 #include "base/containers/flat_map.h"
@@ -64,6 +65,9 @@ class TabStripModelEventBridge : public EventBridge,
                     const NodeData& node_data) override;
 
  private:
+  class ScopedEventBatch;
+
+  void MaybeNotify(mojom::OnDataChangedEventPtr event);
   void Notify(events::Event event);
   void Notify(std::vector<events::Event> events);
   void FlushPendingEvents();
@@ -79,6 +83,9 @@ class TabStripModelEventBridge : public EventBridge,
   // SplitTab and the matching TabStripModelChange::kRemoved so the unsplit
   // move, split removal, and tab removal arrive in one OnEvents batch.
   bool batching_unsplit_removal_ = false;
+  // Nesting depth of active ScopedEventBatch instances for single-callback
+  // batching.
+  int event_batch_depth_ = 0;
   std::vector<events::Event> pending_events_;
 };
 

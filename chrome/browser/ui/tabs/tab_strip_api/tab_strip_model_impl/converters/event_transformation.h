@@ -8,6 +8,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "components/browser_apis/tab_strip/adapters/tab_strip_model_adapter.h"
 #include "components/browser_apis/tab_strip/events/event.h"
@@ -52,12 +53,22 @@ mojom::OnNodeMovedEventPtr ToEvent(
     const tabs_api::TabStripModelAdapter& adapter,
     std::optional<Path> from_path_override);
 
+// The following tab data change builders return nullptr if `handle` no longer
+// resolves to a live TabInterface.
 mojom::OnDataChangedEventPtr ToEvent(
     const tabs_api::TabStripModelAdapter& adapter,
     tabs::TabHandle handle,
     TabChangeType change_type);
 
+mojom::OnDataChangedEventPtr ToTabReplacedEvent(
+    const tabs_api::TabStripModelAdapter& adapter,
+    tabs::TabHandle handle);
+
 mojom::OnDataChangedEventPtr ToBlockedStateChangedEvent(
+    const tabs_api::TabStripModelAdapter& adapter,
+    tabs::TabHandle handle);
+
+mojom::OnDataChangedEventPtr ToCanCloseChangedEvent(
     const tabs_api::TabStripModelAdapter& adapter,
     tabs::TabHandle handle);
 

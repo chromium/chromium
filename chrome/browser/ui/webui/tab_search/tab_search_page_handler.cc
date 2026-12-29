@@ -156,8 +156,15 @@ bool ShouldTrackBrowser(Profile* profile, BrowserWindowInterface* browser) {
 // This is used to filter out tab state changes that can be noisy and not affect
 // the UI such as activation or selection state.
 bool HasTabSiteDataChanged(const tabs_api::mojom::TabFieldMaskPtr& mask) {
-  return mask->title || mask->url || mask->favicon || mask->alert_states ||
-         mask->last_active;
+  // Ignore activation-only favicon re-tints (default/monochrome icons
+  // re-rasterized for the active background color) so Tab Search does not emit
+  // spurious TabUpdated notifications on tab switches.
+  const bool favicon_only_for_activation =
+      mask->favicon && mask->is_active && !mask->title && !mask->url &&
+      !mask->alert_states && !mask->last_active;
+  return mask->title || mask->url ||
+         (mask->favicon && !favicon_only_for_activation) ||
+         mask->alert_states || mask->last_active;
 }
 
 tab_search::mojom::SplitTabLayout GetMojoSplitLayout(

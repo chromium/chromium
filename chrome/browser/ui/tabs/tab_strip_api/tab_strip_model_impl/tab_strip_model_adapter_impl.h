@@ -60,6 +60,8 @@ class TabStripModelAdapterImpl : public TabStripModelAdapter {
   // and remove this provider callback.
   void SetTabUnderlineStateProvider(TabUnderlineStateProvider provider);
 
+  const TabStripModel* tab_strip_model() const { return tab_strip_model_; }
+
   // TabStripModelAdapter:
   std::vector<tabs::TabHandle> GetTabs() const override;
   types::TabStates GetTabStates(tabs::TabHandle) const override;

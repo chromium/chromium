@@ -14,6 +14,7 @@
 #include "chrome/browser/ui/tabs/tab_change_type.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/event_transformation.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
 #include "components/browser_apis/tab_strip/tab_strip_api_events.mojom.h"
 #include "components/browser_apis/tab_strip/types/path.h"
 #include "components/split_tabs/split_tab_id.h"
@@ -31,6 +32,26 @@ events::Event CloneEvent(const events::Event& event) {
 
 }  // namespace
 
+class TabStripModelEventBridge::ScopedEventBatch {
+ public:
+  explicit ScopedEventBatch(TabStripModelEventBridge& bridge)
+      : bridge_(bridge) {
+    ++bridge_->event_batch_depth_;
+  }
+  ScopedEventBatch(const ScopedEventBatch&) = delete;
+  ScopedEventBatch& operator=(const ScopedEventBatch&) = delete;
+  ~ScopedEventBatch() {
+    --bridge_->event_batch_depth_;
+    if (bridge_->event_batch_depth_ == 0 &&
+        !bridge_->batching_unsplit_removal_) {
+      bridge_->FlushPendingEvents();
+    }
+  }
+
+ private:
+  raw_ref<TabStripModelEventBridge> bridge_;
+};
+
 TabStripModelEventBridge::TabStripModelEventBridge(
     TabStripModelAdapterImpl& tab_strip_model_adapter)
     : tab_strip_model_adapter_(tab_strip_model_adapter) {
@@ -44,6 +65,7 @@ TabStripModelEventBridge::~TabStripModelEventBridge() {
   pending_events_.clear();
   pending_unsplit_splits_.clear();
   batching_unsplit_removal_ = false;
+  event_batch_depth_ = 0;
   tab_strip_model_adapter_->SetClosingAll(false);
 }
 
@@ -55,8 +77,14 @@ void TabStripModelEventBridge::RemoveObserver(events::EventObserver* observer) {
   observers_.RemoveObserver(observer);
 }
 
+void TabStripModelEventBridge::MaybeNotify(mojom::OnDataChangedEventPtr event) {
+  if (event) {
+    Notify(std::move(event));
+  }
+}
+
 void TabStripModelEventBridge::Notify(events::Event event) {
-  if (batching_unsplit_removal_) {
+  if (batching_unsplit_removal_ || event_batch_depth_ > 0) {
     pending_events_.push_back(std::move(event));
     return;
   }
@@ -66,17 +94,25 @@ void TabStripModelEventBridge::Notify(events::Event event) {
 }
 
 void TabStripModelEventBridge::Notify(std::vector<events::Event> events) {
+  if (events.empty()) {
+    return;
+  }
+  ScopedEventBatch batch(*this);
   for (auto& event : events) {
     Notify(std::move(event));
   }
 }
 
 void TabStripModelEventBridge::FlushPendingEvents() {
-  batching_unsplit_removal_ = false;
-  pending_unsplit_splits_.clear();
   std::vector<events::Event> batch = std::move(pending_events_);
   pending_events_.clear();
   if (batch.empty()) {
+    return;
+  }
+  if (batch.size() == 1) {
+    for (auto& observer : observers_) {
+      observer.OnEvent(CloneEvent(batch[0]));
+    }
     return;
   }
   for (auto& observer : observers_) {
@@ -93,17 +129,24 @@ void TabStripModelEventBridge::OnChildrenAdded(
     const tabs::TabCollection::Position& position,
     const tabs::TabCollectionNodes& handles,
     bool insert_from_detached) {
+  ScopedEventBatch batch(*this);
+  int added_tab_count = 0;
   for (const auto& handle : handles) {
     if (const auto* tab_handle_ptr = std::get_if<tabs::TabHandle>(&handle)) {
       if (!tab_handle_ptr->Get()) {
         continue;
       }
+      ++added_tab_count;
       Notify(events::ToEvent(*tab_handle_ptr, position,
                              *tab_strip_model_adapter_));
     } else if (const auto* collection_handle_ptr =
                    std::get_if<tabs::TabCollectionHandle>(&handle)) {
-      if (!collection_handle_ptr->Get()) {
+      const tabs::TabCollection* collection = collection_handle_ptr->Get();
+      if (!collection) {
         continue;
+      }
+      if (insert_from_detached) {
+        added_tab_count += static_cast<int>(collection->TabCountRecursive());
       }
       Notify(events::ToEvent(
           *collection_handle_ptr, position, *tab_strip_model_adapter_,
@@ -111,6 +154,18 @@ void TabStripModelEventBridge::OnChildrenAdded(
                                      *collection_handle_ptr)
                                : nullptr));
     }
+  }
+  const TabStripModel* tab_strip_model =
+      tab_strip_model_adapter_->tab_strip_model();
+  const int prev_count = tab_strip_model->count() - added_tab_count;
+  // In a tabbed web app, a pinned home tab is closable only while it is the
+  // sole tab (count == 1). Refresh its `can_close` flag when count grows
+  // past 1.
+  if (prev_count == 1 && tab_strip_model->count() > 1 &&
+      web_app::HasPinnedHomeTab(tab_strip_model)) {
+    MaybeNotify(events::ToCanCloseChangedEvent(
+        *tab_strip_model_adapter_,
+        tab_strip_model->GetTabAtIndex(0)->GetHandle()));
   }
 }
 
@@ -141,6 +196,7 @@ void TabStripModelEventBridge::OnChildrenRemoved(
 void TabStripModelEventBridge::OnChildMoved(
     const tabs::TabCollection::Position& to_position,
     const NodeData& node_data) {
+  ScopedEventBatch batch(*this);
   const tabs::TabCollection::Position& from_position = node_data.position;
   const tabs::TabCollection::NodeHandle node_handle = node_data.handle;
   auto it = pending_unsplit_splits_.find(from_position.parent_handle);
@@ -181,26 +237,41 @@ void TabStripModelEventBridge::OnTabStripModelChanged(
     TabStripModel* tab_strip_model,
     const TabStripModelChange& change,
     const TabStripSelectionChange& selection) {
+  ScopedEventBatch batch(*this);
   if (change.type() == TabStripModelChange::Type::kRemoved) {
     pending_unsplit_splits_.clear();
     const TabStripModelChange::Remove* remove = change.GetRemove();
     std::vector<events::ClosedNodeInfo> removed_nodes;
     removed_nodes.reserve(remove->contents.size());
     for (const auto& contents : remove->contents) {
+      const tabs::TabHandle handle = contents.tab->GetHandle();
       const mojom::NodeCloseReason reason =
           TabRemoveReasonUtils::WillDeleteTab(contents.remove_reason)
               ? mojom::NodeCloseReason::kClosed
               : mojom::NodeCloseReason::kDetached;
-      removed_nodes.push_back({contents.tab->GetHandle(), reason});
+      removed_nodes.push_back({handle, reason});
     }
     if (!removed_nodes.empty()) {
       Notify(events::ToEvent(removed_nodes));
+    }
+    // When closing tabs leaves a tabbed web app's pinned home tab as the sole
+    // remaining tab, its `can_close` flag flips back to true.
+    if (!tab_strip_model_adapter_->IsClosingAll() &&
+        tab_strip_model->count() == 1 &&
+        web_app::HasPinnedHomeTab(tab_strip_model)) {
+      MaybeNotify(events::ToCanCloseChangedEvent(
+          *tab_strip_model_adapter_,
+          tab_strip_model->GetTabAtIndex(0)->GetHandle()));
     }
   }
   // Avoid listening to add and move changes as this is handled by the
   // TabCollection observation methods.
   if (change.type() == TabStripModelChange::Type::kReplaced) {
-    NOTIMPLEMENTED();
+    const TabStripModelChange::Replace* replace = change.GetReplace();
+    if (replace->tab) {
+      MaybeNotify(events::ToTabReplacedEvent(*tab_strip_model_adapter_,
+                                             replace->tab->GetHandle()));
+    }
   }
 
   if (selection.active_tab_changed() || selection.selection_changed()) {
@@ -209,17 +280,19 @@ void TabStripModelEventBridge::OnTabStripModelChanged(
 
   if (change.type() == TabStripModelChange::Type::kRemoved &&
       batching_unsplit_removal_) {
-    FlushPendingEvents();
+    batching_unsplit_removal_ = false;
+    pending_unsplit_splits_.clear();
   }
 }
 
 void TabStripModelEventBridge::OnTabChanged(tabs::TabHandle tab,
                                             TabChangeType change_type) {
-  Notify(events::ToEvent(*tab_strip_model_adapter_, tab, change_type));
+  MaybeNotify(events::ToEvent(*tab_strip_model_adapter_, tab, change_type));
 }
 
 void TabStripModelEventBridge::OnTabBlockedStateChanged(tabs::TabHandle tab) {
-  Notify(events::ToBlockedStateChangedEvent(*tab_strip_model_adapter_, tab));
+  MaybeNotify(
+      events::ToBlockedStateChangedEvent(*tab_strip_model_adapter_, tab));
 }
 
 void TabStripModelEventBridge::OnTabGroupChanged(const TabGroupChange& change) {
@@ -229,6 +302,7 @@ void TabStripModelEventBridge::OnTabGroupChanged(const TabGroupChange& change) {
   }
 
   if (change.type == TabGroupChange::Type::kVisualsChanged) {
+    ScopedEventBatch batch(*this);
     Notify(events::ToEvent(change, *tab_strip_model_adapter_));
     return;
   }
@@ -236,6 +310,7 @@ void TabStripModelEventBridge::OnTabGroupChanged(const TabGroupChange& change) {
 
 void TabStripModelEventBridge::OnSplitTabChanged(const SplitTabChange& change) {
   if (change.type == SplitTabChange::Type::kVisualsChanged) {
+    ScopedEventBatch batch(*this);
     Notify(events::ToEvent(change, *tab_strip_model_adapter_));
   }
 }
@@ -256,9 +331,19 @@ void TabStripModelEventBridge::CloseAllTabsStopped(
   if (!tab_strip_model_adapter_->IsClosingAll()) {
     return;
   }
+  ScopedEventBatch batch(*this);
   tab_strip_model_adapter_->SetClosingAll(false);
   Notify(events::ToTabStripChangedEvent(*tab_strip_model_adapter_,
                                         /*is_closing=*/false));
+  // If close-all removed other tabs and was canceled leaving only a tabbed web
+  // app's pinned home tab, kRemoved suppressed its `can_close` update while
+  // IsClosingAll() was true.
+  if (reason == kCloseAllCanceled && tab_strip_model->count() == 1 &&
+      web_app::HasPinnedHomeTab(tab_strip_model)) {
+    MaybeNotify(events::ToCanCloseChangedEvent(
+        *tab_strip_model_adapter_,
+        tab_strip_model->GetTabAtIndex(0)->GetHandle()));
+  }
 }
 
 void TabStripModelEventBridge::NotifyFaviconsChanged(

@@ -24,8 +24,8 @@ namespace tabs_api::converters {
 // dictation underline (which also suppresses Glic/AI alert icons on the tab).
 bool IsTabUnderlineEligible(tabs::TabInterface* tab);
 
-// Computes the model-derived TabStates for `tab`, including SplitTab foreground
-// vs active (focused) state, pinned home tab, detachability, and closability.
+// Computes the model-derived TabStates for `tab`, including detachability and
+// closability.
 types::TabStates ComputeTabStates(const TabStripModel* model,
                                   tabs::TabInterface* tab,
                                   BrowserWindowInterface* bwi = nullptr,

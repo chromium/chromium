@@ -2395,6 +2395,53 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
 }
 
 IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
+                       OnTabDataChangedFiltersActivationOnlyFaviconUpdates) {
+  AddTabWithTitle(browser1(), tab_url1_, kTabName1);
+  AddTabWithTitle(browser1(), tab_url2_, kTabName2);
+
+  ClearSetupExpectations();
+  ASSERT_TRUE(handler()->IsWebContentsVisible());
+
+  const tabs::TabHandle target_handle =
+      browser1()->tab_strip_model()->GetTabAtIndex(1)->GetHandle();
+  auto send_tab_change = [&](tabs_api::mojom::TabFieldMaskPtr mask) {
+    auto tab_change = tabs_api::mojom::TabChange::New();
+    tab_change->data.id = tabs_api::NodeId::FromTabHandle(target_handle);
+    tab_change->mask = std::move(mask);
+
+    std::vector<tabs_api::mojom::TabsEventPtr> events;
+    events.push_back(tabs_api::mojom::TabsEvent::NewDataChangedEvent(
+        tabs_api::mojom::OnDataChangedEvent::NewTab(std::move(tab_change))));
+    handler()->OnTabEvents(events);
+    page_.receiver_.FlushForTesting();
+  };
+
+  // Activation-only favicon re-tints are ignored.
+  EXPECT_CALL(page_, TabUpdated(_)).Times(0);
+  auto activation_favicon_mask = tabs_api::mojom::TabFieldMask::New();
+  activation_favicon_mask->favicon = true;
+  activation_favicon_mask->is_active = true;
+  send_tab_change(std::move(activation_favicon_mask));
+  testing::Mock::VerifyAndClearExpectations(&page_);
+
+  // Favicon-only updates without activation still emit TabUpdated.
+  EXPECT_CALL(page_, TabUpdated(_)).Times(1);
+  auto favicon_only_mask = tabs_api::mojom::TabFieldMask::New();
+  favicon_only_mask->favicon = true;
+  send_tab_change(std::move(favicon_only_mask));
+  testing::Mock::VerifyAndClearExpectations(&page_);
+
+  // Activation + favicon combined with another site-data field still emits.
+  EXPECT_CALL(page_, TabUpdated(_)).Times(1);
+  auto favicon_and_title_mask = tabs_api::mojom::TabFieldMask::New();
+  favicon_and_title_mask->favicon = true;
+  favicon_and_title_mask->is_active = true;
+  favicon_and_title_mask->title = true;
+  send_tab_change(std::move(favicon_and_title_mask));
+  testing::Mock::VerifyAndClearExpectations(&page_);
+}
+
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
                        PickUpCujSwitchAndRecentlyClosed) {
   AddTabWithTitle(browser1(), tab_url1_, kTabName1);
   AddTabWithTitle(browser2(), tab_url2_, kTabName2);

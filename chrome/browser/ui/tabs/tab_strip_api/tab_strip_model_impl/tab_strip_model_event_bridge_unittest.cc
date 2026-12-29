@@ -12,20 +12,26 @@
 #include <variant>
 #include <vector>
 
+#include "base/byte_size.h"
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
+#include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
+#include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom-shared.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/browser_window_theme_observer/browser_window_theme_observer.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
+#include "chrome/browser/ui/tabs/tab_accessibility.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/browser_event_bridge.h"
+#include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/event_transformation.h"
+#include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tab_strip_model_adapter_impl.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tree_builder/mojo_tree_builder.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -37,6 +43,7 @@
 #include "components/browser_apis/tab_strip/tab_strip_api_events.mojom.h"
 #include "components/browser_apis/tab_strip/types/node_id.h"
 #include "components/browser_apis/tab_strip/types/path.h"
+#include "components/browser_apis/tab_strip/types/tab.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
@@ -179,6 +186,21 @@ class RecordingEventObserver : public events::EventObserver {
     }
   }
 
+ public:
+  template <typename Predicate>
+  const mojom::TabChange* FindTabChangeMatching(tabs::TabHandle handle,
+                                                Predicate predicate) const {
+    const NodeId expected = NodeId::FromTabHandle(handle);
+    const mojom::TabChange* result = nullptr;
+    for (const auto& change : tab_changes_) {
+      if (change->data.id == expected && predicate(*change)) {
+        result = change.get();
+      }
+    }
+    return result;
+  }
+
+ private:
   size_t on_event_call_count_ = 0;
   size_t on_events_call_count_ = 0;
   size_t event_seq_ = 0;
@@ -468,7 +490,7 @@ TEST_F(TabStripModelEventBridgeTest, SplitTabCreateAndActivationFanOut) {
   ASSERT_EQ(model_->active_index(), 1);
 
   // Creating Split(t1, t2) while t1 is active selects t2 without changing t1's
-  // active or selected state, so only t2 emits a TabChange event.
+  // foreground, active, or selected state, so only t2 emits a TabChange event.
   observer_.Clear();
   model_->AddToNewSplit({2}, split_tabs::SplitTabVisualData(),
                         split_tabs::SplitTabCreatedSource::kToolbarButton);
@@ -480,12 +502,16 @@ TEST_F(TabStripModelEventBridgeTest, SplitTabCreateAndActivationFanOut) {
   ASSERT_NE(split_create_t2, nullptr);
   EXPECT_FALSE(split_create_t2->data.is_active);
   EXPECT_TRUE(split_create_t2->data.is_selected);
+  EXPECT_FALSE(split_create_t2->mask->is_active);
   EXPECT_TRUE(split_create_t2->mask->is_selected);
 
-  // Switching away from Split(t1, t2) to t0 must deselect both split panes.
+  // Switching away from Split(t1, t2) to t0 must deselect both split tabs in
+  // a single batch.
   observer_.Clear();
   model_->ActivateTabAt(0);
 
+  EXPECT_EQ(observer_.on_event_call_count(), 0u);
+  EXPECT_EQ(observer_.on_events_call_count(), 1u);
   EXPECT_EQ(observer_.tab_changes().size(), 3u);
   const mojom::TabChange* leave_t0 = observer_.FindTabChange(t0);
   ASSERT_NE(leave_t0, nullptr);
@@ -506,11 +532,14 @@ TEST_F(TabStripModelEventBridgeTest, SplitTabCreateAndActivationFanOut) {
   EXPECT_FALSE(leave_t2->mask->is_active);
   EXPECT_TRUE(leave_t2->mask->is_selected);
 
-  // Switching back into Split(t1, t2) by activating t1 must emit is_selected =
-  // true for sibling pane t2 as well as t1.
+  // Switching back into Split(t1, t2) by activating t1 must emit
+  // is_selected = true for sibling tab t2 while keeping is_active = false on
+  // t2.
   observer_.Clear();
   model_->ActivateTabAt(1);
 
+  EXPECT_EQ(observer_.on_event_call_count(), 0u);
+  EXPECT_EQ(observer_.on_events_call_count(), 1u);
   EXPECT_EQ(observer_.tab_changes().size(), 3u);
   const mojom::TabChange* enter_t0 = observer_.FindTabChange(t0);
   ASSERT_NE(enter_t0, nullptr);
@@ -540,10 +569,13 @@ TEST_F(TabStripModelEventBridgeTest,
   model_->AddToNewSplit({2}, split_tabs::SplitTabVisualData(),
                         split_tabs::SplitTabCreatedSource::kToolbarButton);
 
-  // Switching active pane within Split(t1, t2) notifies both panes.
+  // Switching focused tab within Split(t1, t2) flips is_active from t1 to t2
+  // in one batch.
   observer_.Clear();
   model_->ActivateTabAt(2);
 
+  EXPECT_EQ(observer_.on_event_call_count(), 0u);
+  EXPECT_EQ(observer_.on_events_call_count(), 1u);
   EXPECT_EQ(observer_.tab_changes().size(), 2u);
   const mojom::TabChange* swap_t1 = observer_.FindTabChange(t1);
   ASSERT_NE(swap_t1, nullptr);
@@ -569,11 +601,13 @@ TEST_F(TabStripModelEventBridgeTest,
                         split_tabs::SplitTabCreatedSource::kToolbarButton);
 
   // Ctrl-toggle selecting Split(t1, t2) while t0 is active must emit
-  // is_selected = true for both split panes.
+  // is_selected = true for both split tabs.
   model_->ActivateTabAt(0);
   observer_.Clear();
   model_->SelectTabAt(1);
 
+  EXPECT_EQ(observer_.on_event_call_count(), 0u);
+  EXPECT_EQ(observer_.on_events_call_count(), 1u);
   EXPECT_EQ(observer_.tab_changes().size(), 3u);
   const mojom::TabChange* ctrl_sel_t1 = observer_.FindTabChange(t1);
   ASSERT_NE(ctrl_sel_t1, nullptr);
@@ -588,10 +622,12 @@ TEST_F(TabStripModelEventBridgeTest,
   EXPECT_TRUE(ctrl_sel_t2->mask->is_selected);
 
   // Ctrl-toggle deselecting Split(t1, t2) must emit is_selected = false for
-  // both split panes.
+  // both split tabs.
   observer_.Clear();
   model_->DeselectTabAt(1);
 
+  EXPECT_EQ(observer_.on_event_call_count(), 0u);
+  EXPECT_EQ(observer_.on_events_call_count(), 1u);
   EXPECT_EQ(observer_.tab_changes().size(), 3u);
   const mojom::TabChange* ctrl_desel_t1 = observer_.FindTabChange(t1);
   ASSERT_NE(ctrl_desel_t1, nullptr);
@@ -1240,6 +1276,224 @@ TEST_F(TabStripModelEventBridgeTest,
   EXPECT_TRUE(observer_.tab_strip_changes().empty());
 }
 
+namespace {
+
+const Tab* FindTabInContainer(const mojom::Container& container,
+                              tabs::TabHandle handle) {
+  if (container.data && container.data->is_tab() &&
+      container.data->get_tab().id == NodeId::FromTabHandle(handle)) {
+    return &container.data->get_tab();
+  }
+  for (const auto& child : container.children) {
+    if (const Tab* found = FindTabInContainer(*child, handle)) {
+      return found;
+    }
+  }
+  return nullptr;
+}
+
+class ConfigurableWebAppDelegate : public TestTabStripModelDelegate {
+ public:
+  void set_is_for_web_app(bool is_for_web_app) {
+    is_for_web_app_ = is_for_web_app;
+  }
+  void set_is_tab_closable(bool is_tab_closable) {
+    is_tab_closable_ = is_tab_closable;
+  }
+
+  bool IsForWebApp() override { return is_for_web_app_; }
+  bool IsTabClosable(const tabs::TabInterface* tab) const override {
+    return is_tab_closable_;
+  }
+
+ private:
+  bool is_for_web_app_ = false;
+  bool is_tab_closable_ = true;
+};
+
+}  // namespace
+
+TEST_F(TabStripModelEventBridgeTest, SplitTabTopologyTracksSingleActiveTab) {
+  const tabs::TabHandle t0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle s0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle s1 = AppendTab(/*foreground=*/false);
+  model_->AddToNewSplit({2}, split_tabs::SplitTabVisualData(),
+                        split_tabs::SplitTabCreatedSource::kToolbarButton);
+  ASSERT_EQ(model_->active_index(), 1);
+
+  mojom::ContainerPtr tree =
+      adapter_->GetTabStripTopology(model_->Root()->GetHandle());
+  ASSERT_TRUE(tree);
+
+  const Tab* tab0 = FindTabInContainer(*tree, t0);
+  const Tab* split0 = FindTabInContainer(*tree, s0);
+  const Tab* split1 = FindTabInContainer(*tree, s1);
+  ASSERT_NE(tab0, nullptr);
+  ASSERT_NE(split0, nullptr);
+  ASSERT_NE(split1, nullptr);
+
+  EXPECT_FALSE(tab0->is_active);
+  EXPECT_TRUE(split0->is_active);
+  EXPECT_FALSE(split1->is_active);
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       ExtendedTabFieldsPinnedHomeCrashAttentionThrobberAndDsf) {
+  testing::NiceMock<MockBrowserWindowInterface> bwi;
+  ON_CALL(bwi, GetProfile()).WillByDefault(testing::Return(&profile_));
+  ON_CALL(std::as_const(bwi), GetProfile())
+      .WillByDefault(testing::Return(&profile_));
+  ON_CALL(bwi, GetType())
+      .WillByDefault(testing::Return(BrowserWindowInterface::Type::TYPE_APP));
+
+  ConfigurableWebAppDelegate web_app_delegate;
+  web_app_delegate.set_is_for_web_app(true);
+  web_app_delegate.SetBrowserWindowInterface(&bwi);
+
+  auto web_app_model =
+      std::make_unique<TabStripModel>(&web_app_delegate, &profile_);
+  ON_CALL(bwi, GetTabStripModel())
+      .WillByDefault(testing::Return(web_app_model.get()));
+  ON_CALL(std::as_const(bwi), GetTabStripModel())
+      .WillByDefault(testing::Return(web_app_model.get()));
+  base::ScopedClosureRunner cleanup(base::BindOnce(
+      &TabStripModelEventBridgeTest::CloseAllTabsForModel,
+      base::Unretained(this), base::Unretained(web_app_model.get())));
+
+  TabStripModelAdapterImpl web_app_adapter(web_app_model.get(), "99", &bwi);
+  // Empty TabStripModel must resolve ColorProvider without CHECK failure.
+  EXPECT_NO_FATAL_FAILURE((void)web_app_adapter.GetColorProvider());
+
+  const tabs::TabHandle home_handle =
+      AppendTab(web_app_model.get(), /*foreground=*/true);
+  const tabs::TabHandle second_handle =
+      AppendTab(web_app_model.get(), /*foreground=*/false);
+  web_app_model->SetTabPinned(0, true);
+
+  tabs::TabInterface* home_tab = home_handle.Get();
+  tabs::TabInterface* second_tab = second_handle.Get();
+  ASSERT_NE(home_tab, nullptr);
+  ASSERT_NE(second_tab, nullptr);
+
+  content::WebContentsTester::For(home_tab->GetContents())
+      ->SetTitle(u"Home App");
+  content::WebContentsTester::For(second_tab->GetContents())
+      ->SetTitle(u"Second Tab");
+  TabUIHelper::From(second_tab)->SetNeedsAttention(true);
+  TabUIHelper::From(second_tab)->SetCreatedBySessionRestore(true);
+  content::WebContentsTester::For(second_tab->GetContents())
+      ->SetIsCrashed(base::TERMINATION_STATUS_PROCESS_CRASHED, 1);
+
+  const ui::ColorProvider& provider = web_app_adapter.GetColorProvider();
+  Tab home_mojo = converters::BuildMojoTab(
+      home_tab, provider, web_app_adapter.GetTabStates(home_handle),
+      /*device_scale_factor=*/2.0f);
+  EXPECT_FALSE(home_mojo.is_detachable);
+  EXPECT_FALSE(home_mojo.can_close);
+  EXPECT_FALSE(home_mojo.is_crashed);
+  EXPECT_FALSE(home_mojo.crashed_favicon.has_value());
+  EXPECT_EQ(home_mojo.favicon_kind, FaviconKind::kDefault);
+  EXPECT_FALSE(home_mojo.accessible_name.empty());
+  EXPECT_EQ(home_mojo.accessible_name,
+            tabs::GetAccessibleTabLabel(home_tab, /*is_for_tab=*/true));
+  // 2x DSF rasterization of the 16 DIP default favicon produces 32px output.
+  ASSERT_FALSE(home_mojo.favicon.isNull());
+  EXPECT_EQ(home_mojo.favicon.bitmap()->width(), 32);
+
+  Tab second_mojo = converters::BuildMojoTab(
+      second_tab, provider, web_app_adapter.GetTabStates(second_handle),
+      /*device_scale_factor=*/1.0f);
+  EXPECT_TRUE(second_mojo.is_detachable);
+  EXPECT_TRUE(second_mojo.can_close);
+  EXPECT_TRUE(second_mojo.needs_attention);
+  EXPECT_TRUE(second_mojo.should_hide_throbber);
+  EXPECT_TRUE(second_mojo.is_crashed);
+  EXPECT_TRUE(second_mojo.crashed_favicon.has_value());
+  EXPECT_EQ(second_mojo.accessible_name,
+            tabs::GetAccessibleTabLabel(second_tab, /*is_for_tab=*/true));
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       DiscardWebContentsReplacementEmitsDiscardStatusAndMemorySavings) {
+  testing::NiceMock<MockBrowserWindowInterface> bwi;
+  ON_CALL(bwi, GetProfile()).WillByDefault(testing::Return(&profile_));
+  ON_CALL(std::as_const(bwi), GetProfile())
+      .WillByDefault(testing::Return(&profile_));
+  ON_CALL(bwi, GetType())
+      .WillByDefault(
+          testing::Return(BrowserWindowInterface::Type::TYPE_NORMAL));
+  ON_CALL(bwi, GetTabStripModel()).WillByDefault(testing::Return(model_.get()));
+  ON_CALL(std::as_const(bwi), GetTabStripModel())
+      .WillByDefault(testing::Return(model_.get()));
+  delegate_.SetBrowserWindowInterface(&bwi);
+  base::ScopedClosureRunner clear_bwi(
+      base::BindOnce(&TestTabStripModelDelegate::SetBrowserWindowInterface,
+                     base::Unretained(&delegate_), nullptr));
+
+  AppendTab(/*foreground=*/true);
+  const tabs::TabHandle target_handle = AppendTab(/*foreground=*/false);
+  observer_.Clear();
+
+  // Case 1: PROACTIVE discard replacement without a ContentFaviconDriver on
+  // the replacement WebContents.
+  auto proactive_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  content::WebContentsTester::For(proactive_contents.get())
+      ->SetLastCommittedURL(GURL("https://example.com/"));
+  content::WebContentsTester::For(proactive_contents.get())
+      ->SetTitle(u"Discarded Tab");
+  proactive_contents->SetWasDiscarded(true);
+  constexpr base::ByteSize kSavings = base::MiB(128);
+  performance_manager::user_tuning::UserPerformanceTuningManager::
+      PreDiscardResourceUsage::CreateForWebContents(
+          proactive_contents.get(), kSavings,
+          ::mojom::LifecycleUnitDiscardReason::PROACTIVE);
+
+  model_->DiscardWebContents(model_->GetWebContentsAt(1),
+                             std::move(proactive_contents));
+
+  const mojom::TabChange* proactive_change =
+      observer_.FindTabChange(target_handle);
+  ASSERT_NE(proactive_change, nullptr);
+  EXPECT_TRUE(proactive_change->mask->should_show_discard_status);
+  EXPECT_TRUE(proactive_change->mask->accessible_name);
+  EXPECT_TRUE(proactive_change->data.should_show_discard_status);
+  EXPECT_EQ(
+      proactive_change->data.accessible_name,
+      tabs::GetAccessibleTabLabel(target_handle.Get(), /*is_for_tab=*/true));
+
+  // Case 2: URGENT discard sets should_show_discard_status = false (only
+  // PROACTIVE | SUGGESTED show ring).
+  observer_.Clear();
+  auto urgent_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  content::WebContentsTester::For(urgent_contents.get())
+      ->SetLastCommittedURL(GURL("https://example.com/urgent"));
+  urgent_contents->SetWasDiscarded(true);
+  performance_manager::user_tuning::UserPerformanceTuningManager::
+      PreDiscardResourceUsage::CreateForWebContents(
+          urgent_contents.get(), base::MiB(64),
+          ::mojom::LifecycleUnitDiscardReason::URGENT);
+
+  model_->DiscardWebContents(model_->GetWebContentsAt(1),
+                             std::move(urgent_contents));
+
+  const mojom::TabChange* urgent_change =
+      observer_.FindTabChange(target_handle);
+  ASSERT_NE(urgent_change, nullptr);
+  EXPECT_FALSE(urgent_change->data.should_show_discard_status);
+}
+
+TEST_F(TabStripModelEventBridgeTest, NullTabHandlesReturnNullptr) {
+  EXPECT_FALSE(
+      events::ToEvent(*adapter_, tabs::TabHandle::Null(), TabChangeType::kAll));
+  EXPECT_FALSE(events::ToTabReplacedEvent(*adapter_, tabs::TabHandle::Null()));
+  EXPECT_FALSE(
+      events::ToBlockedStateChangedEvent(*adapter_, tabs::TabHandle::Null()));
+  EXPECT_FALSE(
+      events::ToCanCloseChangedEvent(*adapter_, tabs::TabHandle::Null()));
+}
+
 TEST_F(TabStripModelEventBridgeTest,
        BrowserEventBridgeRefreshesFaviconsOnWindowActivation) {
   ui::UnownedUserDataHost host;
@@ -1306,6 +1560,121 @@ TEST_F(TabStripModelEventBridgeTest,
   EXPECT_TRUE(observer_.FindTabChange(t1)->mask->favicon);
   ASSERT_NE(observer_.FindTabChange(site_tab), nullptr);
   EXPECT_TRUE(observer_.FindTabChange(site_tab)->mask->favicon);
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       PinnedHomeTabEmitsCanCloseOnTabCountOneTwoTransition) {
+  testing::NiceMock<MockBrowserWindowInterface> bwi;
+  ON_CALL(bwi, GetProfile()).WillByDefault(testing::Return(&profile_));
+  ON_CALL(std::as_const(bwi), GetProfile())
+      .WillByDefault(testing::Return(&profile_));
+  ON_CALL(bwi, GetType())
+      .WillByDefault(testing::Return(BrowserWindowInterface::Type::TYPE_APP));
+
+  ConfigurableWebAppDelegate web_app_delegate;
+  web_app_delegate.set_is_for_web_app(true);
+  web_app_delegate.SetBrowserWindowInterface(&bwi);
+
+  auto web_app_model =
+      std::make_unique<TabStripModel>(&web_app_delegate, &profile_);
+  ON_CALL(bwi, GetTabStripModel())
+      .WillByDefault(testing::Return(web_app_model.get()));
+  ON_CALL(std::as_const(bwi), GetTabStripModel())
+      .WillByDefault(testing::Return(web_app_model.get()));
+
+  TabStripModelAdapterImpl web_app_adapter(web_app_model.get(), "77", &bwi);
+  auto web_app_bridge =
+      std::make_unique<tab_strip_model::TabStripModelEventBridge>(
+          web_app_adapter);
+  RecordingEventObserver web_app_observer;
+  web_app_bridge->AddObserver(&web_app_observer);
+  base::ScopedClosureRunner cleanup(base::BindOnce(
+      [](RecordingEventObserver* obs,
+         std::unique_ptr<tab_strip_model::TabStripModelEventBridge>* br,
+         TabStripModelEventBridgeTest* fixture, TabStripModel* m) {
+        (*br)->RemoveObserver(obs);
+        br->reset();
+        fixture->CloseAllTabsForModel(m);
+      },
+      &web_app_observer, &web_app_bridge, this, web_app_model.get()));
+
+  const tabs::TabHandle home =
+      AppendTab(web_app_model.get(), /*foreground=*/true);
+  web_app_model->SetTabPinned(0, true);
+  EXPECT_TRUE(web_app_adapter.GetTabStates(home).can_close);
+
+  auto is_can_close_change = [](const mojom::TabChange& change) {
+    return change.mask && change.mask->can_close;
+  };
+
+  // Opening a 2nd tab (count 1 -> 2) flips home tab can_close -> false.
+  web_app_observer.Clear();
+  AppendTab(web_app_model.get(), /*foreground=*/true);
+  const mojom::TabChange* non_closable =
+      web_app_observer.FindTabChangeMatching(home, is_can_close_change);
+  ASSERT_NE(non_closable, nullptr);
+  EXPECT_FALSE(non_closable->data.can_close);
+
+  // Opening a 3rd tab (count 2 -> 3) does NOT change home tab can_close.
+  web_app_observer.Clear();
+  AppendTab(web_app_model.get(), /*foreground=*/false);
+  EXPECT_EQ(web_app_observer.FindTabChangeMatching(home, is_can_close_change),
+            nullptr);
+
+  // Closing the 3rd tab (count 3 -> 2) does NOT change home tab can_close.
+  web_app_observer.Clear();
+  tab_helpers_.erase(web_app_model->GetTabAtIndex(2)->GetHandle());
+  web_app_model->CloseWebContentsAt(2, TabCloseTypes::CLOSE_NONE);
+  EXPECT_EQ(web_app_observer.FindTabChangeMatching(home, is_can_close_change),
+            nullptr);
+
+  // Closing the 2nd tab (count 2 -> 1) flips home tab can_close -> true.
+  web_app_observer.Clear();
+  tab_helpers_.erase(web_app_model->GetTabAtIndex(1)->GetHandle());
+  web_app_model->CloseWebContentsAt(1, TabCloseTypes::CLOSE_NONE);
+  const mojom::TabChange* closable_again =
+      web_app_observer.FindTabChangeMatching(home, is_can_close_change);
+  ASSERT_NE(closable_again, nullptr);
+  EXPECT_TRUE(closable_again->data.can_close);
+
+  // After a canceled/blocked close-all (which leaves
+  // TabStripModel::closing_all() permanently true), closing down to the pinned
+  // home tab must still emit can_close -> true.
+  AppendTab(web_app_model.get(), /*foreground=*/true);
+  web_app_delegate.set_is_tab_closable(false);
+  web_app_model->CloseAllTabs();
+  web_app_delegate.set_is_tab_closable(true);
+  web_app_bridge->WillCloseAllTabs(web_app_model.get());
+  web_app_bridge->CloseAllTabsStopped(web_app_model.get(),
+                                      TabStripModelObserver::kCloseAllCanceled);
+  EXPECT_TRUE(web_app_model->closing_all());
+  EXPECT_FALSE(web_app_adapter.IsClosingAll());
+
+  web_app_observer.Clear();
+  tab_helpers_.erase(web_app_model->GetTabAtIndex(1)->GetHandle());
+  web_app_model->CloseWebContentsAt(1, TabCloseTypes::CLOSE_NONE);
+  const mojom::TabChange* closable_after_cancel =
+      web_app_observer.FindTabChangeMatching(home, is_can_close_change);
+  ASSERT_NE(closable_after_cancel, nullptr);
+  EXPECT_TRUE(closable_after_cancel->data.can_close);
+
+  // If close-all removes tab 1 while IsClosingAll() is true and is then
+  // canceled leaving the pinned home tab alone, CloseAllTabsStopped() must
+  // emit can_close -> true alongside is_closing -> false.
+  AppendTab(web_app_model.get(), /*foreground=*/true);
+  web_app_observer.Clear();
+  web_app_bridge->WillCloseAllTabs(web_app_model.get());
+  tab_helpers_.erase(web_app_model->GetTabAtIndex(1)->GetHandle());
+  web_app_model->CloseWebContentsAt(1, TabCloseTypes::CLOSE_NONE);
+  EXPECT_EQ(web_app_observer.FindTabChangeMatching(home, is_can_close_change),
+            nullptr);
+
+  web_app_bridge->CloseAllTabsStopped(web_app_model.get(),
+                                      TabStripModelObserver::kCloseAllCanceled);
+  const mojom::TabChange* closable_on_cancel =
+      web_app_observer.FindTabChangeMatching(home, is_can_close_change);
+  ASSERT_NE(closable_on_cancel, nullptr);
+  EXPECT_TRUE(closable_on_cancel->data.can_close);
 }
 
 }  // namespace
