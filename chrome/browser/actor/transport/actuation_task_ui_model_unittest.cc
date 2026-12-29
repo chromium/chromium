@@ -25,6 +25,7 @@
 #include "base/types/expected.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/transport/chrome_actuation_transport_handler_factory.h"
@@ -45,7 +46,6 @@ namespace {
 using Control = ActorTaskUiModel::Control;
 using Lifecycle = ActorTaskUiModel::Lifecycle;
 using TaskView = ActorTaskUiModel::TaskView;
-using UserRequest = ActorTaskUiModel::UserRequest;
 
 // Records the lifecycle of each `TaskView` the model reports, oldest first.
 class TaskViewRecorder : public ActorTaskUiModel::Observer {

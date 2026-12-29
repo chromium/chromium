@@ -32,6 +32,7 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/transport/chrome_actuation_transport_handler_factory.h"
 #include "chrome/browser/actor/transport/test_support/fake_transport_session.h"
@@ -58,7 +59,7 @@ namespace {
 
 using Control = actor::ActorTaskUiModel::Control;
 using Lifecycle = actor::ActorTaskUiModel::Lifecycle;
-using UserRequest = actor::ActorTaskUiModel::UserRequest;
+using UserRequest = actor::UserRequest;
 
 constexpr char kServerTaskId[] = "server-task-1";
 

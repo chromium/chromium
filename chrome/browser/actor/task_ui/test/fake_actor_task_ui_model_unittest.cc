@@ -17,6 +17,7 @@
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -27,7 +28,6 @@ using Control = ActorTaskUiModel::Control;
 using Lifecycle = ActorTaskUiModel::Lifecycle;
 using TaskUiId = ActorTaskUiModel::TaskUiId;
 using TaskView = ActorTaskUiModel::TaskView;
-using UserRequest = ActorTaskUiModel::UserRequest;
 
 class RecordingObserver : public ActorTaskUiModel::Observer {
  public:
@@ -302,18 +302,16 @@ TEST_F(FakeActorTaskUiModelTest,
                                   .message = "Which shipping address?",
                                   .options = {"Home", "Work"}};
   const TaskUiId id = model.AddTask(std::move(view));
-  const ActorTaskUiModel::UserRequestId request_id =
-      model.GetTask(id)->user_request->id;
+  const UserRequestId request_id = model.GetTask(id)->user_request->id;
   ASSERT_FALSE(request_id.is_null());
 
   // Invalid / stale answer is recorded for test inspection but does not
   // transition the task.
   model.AnswerUserRequest(
-      id, ActorTaskUiModel::UserResponse{
-              .request_id = ActorTaskUiModel::UserRequestId::FromUnsafeValue(
-                  request_id.value() + 1),
-              .action = ActorTaskUiModel::UserResponse::Action::kReply,
-              .selected_option_index = 0});
+      id, UserResponse{.request_id = UserRequestId::FromUnsafeValue(
+                           request_id.value() + 1),
+                       .action = UserResponse::Action::kReply,
+                       .selected_option_index = 0});
   task_environment_.FastForwardBy(base::TimeDelta());
   EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kNeedsUser);
   EXPECT_EQ(model.answered_user_requests(id).size(), 1u);
@@ -324,10 +322,9 @@ TEST_F(FakeActorTaskUiModelTest,
       observation(&observer);
   observation.Observe(&model);
 
-  const ActorTaskUiModel::UserResponse valid{
-      .request_id = request_id,
-      .action = ActorTaskUiModel::UserResponse::Action::kReply,
-      .selected_option_index = 1};
+  const UserResponse valid{.request_id = request_id,
+                           .action = UserResponse::Action::kReply,
+                           .selected_option_index = 1};
   model.AnswerUserRequest(id, valid);
   model.AnswerUserRequest(id, valid);
   task_environment_.FastForwardBy(base::TimeDelta());
@@ -432,8 +429,7 @@ TEST_F(FakeActorTaskUiModelTest,
       UserRequest{.kind = UserRequest::Kind::kConfirmation, .message = "First"},
       {Control::kStop});
   ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
-  const ActorTaskUiModel::UserRequestId first_id =
-      model.GetTask(id)->user_request->id;
+  const UserRequestId first_id = model.GetTask(id)->user_request->id;
   EXPECT_FALSE(first_id.is_null());
 
   // Unrelated updates while staying in `kNeedsUser` preserve the active ID.
@@ -448,14 +444,12 @@ TEST_F(FakeActorTaskUiModelTest,
                                    .allows_free_text = true},
                        {Control::kStop});
   ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
-  const ActorTaskUiModel::UserRequestId second_id =
-      model.GetTask(id)->user_request->id;
+  const UserRequestId second_id = model.GetTask(id)->user_request->id;
   EXPECT_GT(second_id, first_id);
 
   // An explicit non-null ID advances the generator so later auto-assigned IDs
   // stay strictly increasing and do not collide.
-  const ActorTaskUiModel::UserRequestId seeded_id =
-      ActorTaskUiModel::UserRequestId::FromUnsafeValue(9);
+  const UserRequestId seeded_id = UserRequestId::FromUnsafeValue(9);
   model.SetUserRequest(id,
                        UserRequest{.id = seeded_id,
                                    .kind = UserRequest::Kind::kSignIn,

@@ -16,6 +16,7 @@
 #include "base/scoped_observation.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
 #include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -28,7 +29,6 @@ using Control = ActorTaskUiModel::Control;
 using Lifecycle = ActorTaskUiModel::Lifecycle;
 using TaskUiId = ActorTaskUiModel::TaskUiId;
 using TaskView = ActorTaskUiModel::TaskView;
-using UserRequest = ActorTaskUiModel::UserRequest;
 using StartMode = FakeScriptedActorTaskUiModel::StartMode;
 using Step = FakeScriptedActorTaskUiModel::Step;
 using TaskScript = FakeScriptedActorTaskUiModel::TaskScript;
@@ -499,8 +499,8 @@ TEST_F(FakeScriptedActorTaskUiModelTest,
   TaskScript script;
   script.initial_task.caller_id = "gemini";
   script.initial_task.lifecycle = Lifecycle::kNeedsUser;
-  ActorTaskUiModel::UserRequest request;
-  request.kind = ActorTaskUiModel::UserRequest::Kind::kConfirmation;
+  UserRequest request;
+  request.kind = UserRequest::Kind::kConfirmation;
   request.message = "Confirm action?";
   script.initial_task.user_request = std::move(request);
   script.steps = {
@@ -513,14 +513,12 @@ TEST_F(FakeScriptedActorTaskUiModelTest,
   ASSERT_EQ(model.GetTasks().size(), 1u);
   const TaskUiId id = model.GetTasks()[0].id;
   ASSERT_TRUE(model.GetTask(id)->user_request.has_value());
-  const ActorTaskUiModel::UserRequestId request_id =
-      model.GetTask(id)->user_request->id;
+  const UserRequestId request_id = model.GetTask(id)->user_request->id;
   ASSERT_FALSE(request_id.is_null());
 
   model.AnswerUserRequest(
-      id, ActorTaskUiModel::UserResponse{
-              .request_id = request_id,
-              .action = ActorTaskUiModel::UserResponse::Action::kConfirm});
+      id, UserResponse{.request_id = request_id,
+                       .action = UserResponse::Action::kConfirm});
 
   task_environment_.FastForwardBy(base::Seconds(5));
   ASSERT_TRUE(model.GetTask(id).has_value());
@@ -532,30 +530,25 @@ TEST_F(FakeScriptedActorTaskUiModelTest,
 TEST_F(FakeScriptedActorTaskUiModelTest,
        StartScenarioCancelsQueuedAnswerUserRequest) {
   constexpr TaskUiId kExplicitId(77);
-  const ActorTaskUiModel::UserRequestId kRequestId =
-      ActorTaskUiModel::UserRequestId::FromUnsafeValue(9);
+  const UserRequestId kRequestId = UserRequestId::FromUnsafeValue(9);
   TaskScript first_script;
   first_script.initial_task.id = kExplicitId;
   first_script.initial_task.lifecycle = Lifecycle::kNeedsUser;
-  first_script.initial_task.user_request = ActorTaskUiModel::UserRequest{
-      .id = kRequestId,
-      .kind = ActorTaskUiModel::UserRequest::Kind::kConfirmation};
+  first_script.initial_task.user_request =
+      UserRequest{.id = kRequestId, .kind = UserRequest::Kind::kConfirmation};
 
   FakeScriptedActorTaskUiModel model;
   model.StartScenario({std::move(first_script)});
 
   model.AnswerUserRequest(
-      kExplicitId,
-      ActorTaskUiModel::UserResponse{
-          .request_id = kRequestId,
-          .action = ActorTaskUiModel::UserResponse::Action::kConfirm});
+      kExplicitId, UserResponse{.request_id = kRequestId,
+                                .action = UserResponse::Action::kConfirm});
 
   TaskScript second_script;
   second_script.initial_task.id = kExplicitId;
   second_script.initial_task.lifecycle = Lifecycle::kNeedsUser;
-  second_script.initial_task.user_request = ActorTaskUiModel::UserRequest{
-      .id = kRequestId,
-      .kind = ActorTaskUiModel::UserRequest::Kind::kConfirmation};
+  second_script.initial_task.user_request =
+      UserRequest{.id = kRequestId, .kind = UserRequest::Kind::kConfirmation};
   model.StartScenario({std::move(second_script)});
 
   task_environment_.FastForwardBy(base::TimeDelta());
@@ -567,8 +560,8 @@ TEST_F(FakeScriptedActorTaskUiModelTest,
        AnswerUserRequestIgnoresStaleOrInvalidResponse) {
   TaskScript script;
   script.initial_task.lifecycle = Lifecycle::kNeedsUser;
-  script.initial_task.user_request = ActorTaskUiModel::UserRequest{
-      .kind = ActorTaskUiModel::UserRequest::Kind::kConfirmation};
+  script.initial_task.user_request =
+      UserRequest{.kind = UserRequest::Kind::kConfirmation};
   script.steps = {
       Step::Finish(Lifecycle::kSucceeded, "ok", base::Seconds(1)),
   };
@@ -576,21 +569,18 @@ TEST_F(FakeScriptedActorTaskUiModelTest,
   FakeScriptedActorTaskUiModel model;
   model.StartScenario({std::move(script)});
   const TaskUiId id = model.GetTasks()[0].id;
-  const ActorTaskUiModel::UserRequestId request_id =
-      model.GetTask(id)->user_request->id;
+  const UserRequestId request_id = model.GetTask(id)->user_request->id;
   ASSERT_FALSE(request_id.is_null());
 
   // Stale ID and mismatched action both leave the script paused in kNeedsUser.
   model.AnswerUserRequest(
-      id, ActorTaskUiModel::UserResponse{
-              .request_id = ActorTaskUiModel::UserRequestId::FromUnsafeValue(
-                  request_id.value() + 1),
-              .action = ActorTaskUiModel::UserResponse::Action::kConfirm});
-  model.AnswerUserRequest(
-      id, ActorTaskUiModel::UserResponse{
-              .request_id = request_id,
-              .action = ActorTaskUiModel::UserResponse::Action::kReply,
-              .reply_text = "invalid"});
+      id, UserResponse{.request_id = UserRequestId::FromUnsafeValue(
+                           request_id.value() + 1),
+                       .action = UserResponse::Action::kConfirm});
+  model.AnswerUserRequest(id,
+                          UserResponse{.request_id = request_id,
+                                       .action = UserResponse::Action::kReply,
+                                       .reply_text = "invalid"});
   task_environment_.FastForwardBy(base::Seconds(5));
   ASSERT_TRUE(model.GetTask(id).has_value());
   EXPECT_EQ(model.GetTask(id)->lifecycle, Lifecycle::kNeedsUser);

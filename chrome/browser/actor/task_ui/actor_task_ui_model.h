@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_ACTOR_TASK_UI_ACTOR_TASK_UI_MODEL_H_
 #define CHROME_BROWSER_ACTOR_TASK_UI_ACTOR_TASK_UI_MODEL_H_
 
-#include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -15,6 +13,7 @@
 #include "base/observer_list_types.h"
 #include "base/time/time.h"
 #include "base/types/id_type.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 
@@ -43,10 +42,6 @@ class ActorTaskUiModel {
   // Identifies a task in this model. Stable for the task's lifetime, including
   // before an actor task exists for it and after the actor task is gone.
   using TaskUiId = base::IdType32<class TaskUiIdTag>;
-
-  // Identifies an answerable `UserRequest` in this model so stale responses to
-  // a superseded prompt can be ignored.
-  using UserRequestId = base::IdTypeU32<class UserRequestIdTag>;
 
   // Where a task is in its life, as the UI presents it. Finer-grained actor
   // states (acting, reflecting) collapse into kRunning.
@@ -91,83 +86,6 @@ class ActorTaskUiModel {
     std::string text;
 
     friend bool operator==(const WorklogEntry&, const WorklogEntry&) = default;
-  };
-
-  // What the task needs from the user before it can continue: a confirmation,
-  // a sign-in, a reply, an action on the page, or something else. The task
-  // writes it, not the user. When `id` is non-null, surfaces can respond
-  // through `AnswerUserRequest()`; when `id` is null, the prompt is passive
-  // (answered in another surface or directly on the page).
-  struct UserRequest {
-    enum class Kind {
-      // Approve or reject an action before it runs.
-      kConfirmation,
-      // Answer in the surface, for example with text or a choice. The page
-      // stays with the task.
-      kReply,
-      // Do something on the page yourself, then hand control back. Surfaces
-      // offer `TakeOver()` for it.
-      kActOnPage,
-      // A common case of `kActOnPage` with its own copy: sign in to the site,
-      // on the page or with saved credentials, then let the task continue.
-      kSignIn,
-      // Anything else the task needs from the user.
-      kOther,
-    };
-
-    // Monotonic identifier for this request (unique within the browser
-    // profile, not persisted across restarts) so stale responses to a
-    // superseded prompt can be ignored. Non-null when this surface can answer
-    // the prompt; null for passive prompts answered elsewhere (for example,
-    // in the caller's own surface or directly on the page).
-    UserRequestId id;
-    Kind kind = Kind::kOther;
-    // Short heading for the prompt card (for example, "Confirm action"). Empty
-    // when unset.
-    std::string title;
-    // Text from the task that explains what it needs, ready to show.
-    std::string message;
-    // Optional discrete choice labels presented to the user, in display order;
-    // responses identify a selection by zero-based index into this vector.
-    // Used for selectable choices only (for example, clarification pills on
-    // `kReply` or account choices on `kSignIn`), not for localized action
-    // button verbs (which stay in WebUI). `kReply` may set both `options` and
-    // `allows_free_text`; a `kReply` with empty `options` and
-    // `allows_free_text == false` represents a passive prompt answered in the
-    // caller's own surface rather than inline.
-    std::vector<std::string> options;
-    // Whether a `kReply` prompt accepts a free-text reply from the user. May
-    // be combined with `options`. Ignored for other kinds.
-    bool allows_free_text = false;
-
-    friend bool operator==(const UserRequest&, const UserRequest&) = default;
-  };
-
-  // A user's answer to an active `UserRequest`, sent from a surface via
-  // `AnswerUserRequest()`.
-  struct UserResponse {
-    enum class Action {
-      // Approve or accept a `kConfirmation` or `kSignIn` request.
-      kConfirm,
-      // Decline or dismiss a `kConfirmation`, `kSignIn`, or `kReply` request.
-      kDismiss,
-      // Submit a reply (either a selected option or free text) for a `kReply`
-      // request.
-      kReply,
-    };
-
-    // Must match `TaskView::user_request->id` for the response to apply.
-    UserRequestId request_id;
-    // Defaults to `kDismiss` so an uninitialized response fails safe rather
-    // than approving an action.
-    Action action = Action::kDismiss;
-    // Zero-based index into `UserRequest::options` when the user selected an
-    // option.
-    std::optional<uint32_t> selected_option_index;
-    // Free-text reply when `UserRequest::allows_free_text` is true.
-    std::optional<std::string> reply_text;
-
-    friend bool operator==(const UserResponse&, const UserResponse&) = default;
   };
 
   // A snapshot of one task. Surfaces render it as is; they don't keep it.
@@ -238,29 +156,6 @@ class ActorTaskUiModel {
     // The model no longer lists the task.
     virtual void OnTaskRemoved(TaskUiId id) {}
   };
-
-  // Maximum UTF-8 byte length accepted for `UserResponse::reply_text`. Also
-  // exported over Mojo (`actor_task.mojom.kMaxUserReplyTextBytes`) so WebUI
-  // surfaces can enforce the exact UTF-8 byte cap before submitting.
-  static constexpr size_t kMaxUserReplyTextBytes = 4096;
-
-  // Returns true iff `request` has a shape that surfaces can answer inline
-  // via `AnswerUserRequest()` (`kConfirmation`, `kSignIn`, or `kReply` with
-  // at least one option or `allows_free_text`). `kActOnPage`, `kOther`, and
-  // passive `kReply` prompts are answered outside inline controls.
-  static bool IsAnswerableUserRequest(const UserRequest& request);
-
-  // Returns true iff `response` is a well-formed answer to `request`:
-  // - `request.id` is non-null and equals `response.request_id`.
-  // - `kConfirmation` / `kSignIn`: accepts `kConfirm` (requiring a valid
-  //   `selected_option_index` iff `request.options` is non-empty, and never
-  //   `reply_text`) or `kDismiss` (no option or text).
-  // - `kReply`: accepts `kReply` (either a valid `selected_option_index` or
-  //   non-empty valid UTF-8 `reply_text` within `kMaxUserReplyTextBytes` when
-  //   `allows_free_text` is true, not both) or `kDismiss` (no option or text).
-  // - `kActOnPage` / `kOther`: not answerable via `AnswerUserRequest()`.
-  static bool IsValidUserResponse(const UserRequest& request,
-                                  const UserResponse& response);
 
   virtual ~ActorTaskUiModel() = default;
 

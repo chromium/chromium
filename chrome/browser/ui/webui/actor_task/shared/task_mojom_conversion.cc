@@ -9,6 +9,7 @@
 
 #include "base/check.h"
 #include "base/notreached.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
 #include "components/actor/core/actor_surface.h"
@@ -45,9 +46,8 @@ mojom::Lifecycle ToMojom(actor::ActorTaskUiModel::Lifecycle lifecycle) {
   NOTREACHED();
 }
 
-mojom::UserRequestKind ToMojom(
-    actor::ActorTaskUiModel::UserRequest::Kind kind) {
-  using Kind = actor::ActorTaskUiModel::UserRequest::Kind;
+mojom::UserRequestKind ToMojom(actor::UserRequest::Kind kind) {
+  using Kind = actor::UserRequest::Kind;
   switch (kind) {
     case Kind::kConfirmation:
       return mojom::UserRequestKind::kConfirmation;
@@ -115,18 +115,15 @@ mojom::TaskPtr ToMojom(const TaskView& task) {
   return result;
 }
 
-static_assert(actor::ActorTaskUiModel::kMaxUserReplyTextBytes ==
-                  mojom::kMaxUserReplyTextBytes,
-              "Mojo reply byte limit must match ActorTaskUiModel");
+static_assert(actor::kMaxUserReplyTextBytes == mojom::kMaxUserReplyTextBytes,
+              "Mojo reply byte limit must match actor::kMaxUserReplyTextBytes");
 
-actor::ActorTaskUiModel::UserResponse FromMojom(
-    const mojom::UserResponse& response) {
-  using Action = actor::ActorTaskUiModel::UserResponse::Action;
+actor::UserResponse FromMojom(const mojom::UserResponse& response) {
+  using Action = actor::UserResponse::Action;
   using Tag = mojom::UserResponseData::Tag;
   CHECK(response.data);
-  actor::ActorTaskUiModel::UserResponse result{
-      .request_id = actor::ActorTaskUiModel::UserRequestId::FromUnsafeValue(
-          response.request_id),
+  actor::UserResponse result{
+      .request_id = actor::UserRequestId::FromUnsafeValue(response.request_id),
   };
   switch (response.data->which()) {
     case Tag::kConfirmation: {

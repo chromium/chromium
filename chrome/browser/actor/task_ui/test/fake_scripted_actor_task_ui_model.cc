@@ -20,6 +20,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
 #include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
 
@@ -31,7 +32,6 @@ using Control = ActorTaskUiModel::Control;
 using Controls = ActorTaskUiModel::Controls;
 using Lifecycle = ActorTaskUiModel::Lifecycle;
 using TaskView = ActorTaskUiModel::TaskView;
-using UserRequest = ActorTaskUiModel::UserRequest;
 using Step = FakeScriptedActorTaskUiModel::Step;
 using TaskScript = FakeScriptedActorTaskUiModel::TaskScript;
 using Scenario = FakeScriptedActorTaskUiModel::Scenario;

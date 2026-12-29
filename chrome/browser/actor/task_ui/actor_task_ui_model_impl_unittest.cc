@@ -32,6 +32,7 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
@@ -71,7 +72,6 @@ using Lifecycle = ActorTaskUiModel::Lifecycle;
 using State = ActorTask::State;
 using TaskUiId = ActorTaskUiModel::TaskUiId;
 using TaskView = ActorTaskUiModel::TaskView;
-using UserRequest = ActorTaskUiModel::UserRequest;
 
 class RecordingObserver : public ActorTaskUiModel::Observer {
  public:
@@ -1519,9 +1519,8 @@ TEST_F(ActorTaskUiModelImplTest, AnswerUserRequestIgnoresPassivePrompt) {
   // Passive `ActorTask` interrupts carry a null request ID, so
   // `AnswerUserRequest()` ignores answers and leaves the task unchanged.
   model().AnswerUserRequest(
-      id, ActorTaskUiModel::UserResponse{
-              .request_id = ActorTaskUiModel::UserRequestId::FromUnsafeValue(1),
-              .action = ActorTaskUiModel::UserResponse::Action::kConfirm});
+      id, UserResponse{.request_id = UserRequestId::FromUnsafeValue(1),
+                       .action = UserResponse::Action::kConfirm});
   RunPostedTasks();
   EXPECT_EQ(model().GetTask(id)->lifecycle, Lifecycle::kNeedsUser);
 }

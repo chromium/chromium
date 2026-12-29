@@ -23,6 +23,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_metrics.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
@@ -45,7 +46,6 @@ using Control = ActorTaskUiModel::Control;
 using Controls = ActorTaskUiModel::Controls;
 using Lifecycle = ActorTaskUiModel::Lifecycle;
 using State = ActorTask::State;
-using UserRequest = ActorTaskUiModel::UserRequest;
 
 // Whether the model tracks `task`. Only browser actuation tasks are tracked;
 // other clients have their own task UI.

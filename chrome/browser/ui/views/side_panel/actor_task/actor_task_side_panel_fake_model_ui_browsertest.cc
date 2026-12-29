@@ -38,6 +38,7 @@
 #include "base/timer/timer.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
 #include "chrome/browser/profiles/profile.h"
@@ -66,7 +67,7 @@ using Controls = actor::ActorTaskUiModel::Controls;
 using Lifecycle = actor::ActorTaskUiModel::Lifecycle;
 using TaskUiId = actor::ActorTaskUiModel::TaskUiId;
 using TaskView = actor::ActorTaskUiModel::TaskView;
-using UserRequest = actor::ActorTaskUiModel::UserRequest;
+using UserRequest = actor::UserRequest;
 
 constexpr auto kWorklogSteps = std::to_array<std::string_view>({
     "Navigating to account security settings",

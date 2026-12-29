@@ -11,6 +11,7 @@
 #include "base/check.h"
 #include "base/containers/to_vector.h"
 #include "base/logging.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
 #include "chrome/browser/ui/webui/actor_task/shared/task_mojom_conversion.h"
@@ -73,7 +74,7 @@ void ActorTaskListHandler::AnswerUserRequest(int32_t id,
     CHECK(reply);
     if (reply->payload && reply->payload->is_reply_text() &&
         reply->payload->get_reply_text().size() >
-            actor::ActorTaskUiModel::kMaxUserReplyTextBytes) {
+            actor::kMaxUserReplyTextBytes) {
       receiver_.ReportBadMessage("ReplyPayload.reply_text exceeds byte limit");
       return;
     }
@@ -88,7 +89,7 @@ void ActorTaskListHandler::AnswerUserRequest(int32_t id,
              << "): no matching active request";
     return;
   }
-  using Kind = actor::ActorTaskUiModel::UserRequest::Kind;
+  using Kind = actor::UserRequest::Kind;
   const bool kind_matches =
       (task->user_request->kind == Kind::kConfirmation &&
        response->data->is_confirmation()) ||

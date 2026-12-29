@@ -269,8 +269,8 @@ int FakeActorTaskUiModel::focus_tab_call_count(TaskUiId id) const {
   return it == control_counts_.end() ? 0 : it->second.focus_tab;
 }
 
-const std::vector<ActorTaskUiModel::UserResponse>&
-FakeActorTaskUiModel::answered_user_requests(TaskUiId id) const {
+const std::vector<UserResponse>& FakeActorTaskUiModel::answered_user_requests(
+    TaskUiId id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   static const base::NoDestructor<std::vector<UserResponse>> kEmpty;
   auto it = answered_user_requests_.find(id);

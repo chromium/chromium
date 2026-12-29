@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ACTOR_TASK_UI_ACTOR_TASK_UI_METRICS_H_
 
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 
@@ -57,13 +58,11 @@ void RecordActorTaskUiTaskStarted(ActorTaskClientUiConfig::MetricId client);
 void RecordActorTaskUiTimeToFirstStatus(base::TimeDelta duration);
 
 // Records that a user request of `kind` was surfaced by `ActorTaskUiModel`.
-void RecordActorTaskUiUserRequestShown(
-    ActorTaskUiModel::UserRequest::Kind kind);
+void RecordActorTaskUiUserRequestShown(UserRequest::Kind kind);
 
 // Records that a pending user request of `kind` was answered and the task left
 // `kNeedsUser` without failing, pausing, or being cancelled.
-void RecordActorTaskUiUserRequestAnswered(
-    ActorTaskUiModel::UserRequest::Kind kind);
+void RecordActorTaskUiUserRequestAnswered(UserRequest::Kind kind);
 
 // Records that `control` was executed by `ActorTaskUiModel`.
 void RecordActorTaskUiControl(ActorTaskUiModel::Control control);

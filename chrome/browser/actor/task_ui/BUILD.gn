@@ -21,6 +21,7 @@ source_set("task_ui") {
   ]
   public_deps = [
     "//base",
+    "//chrome/browser/actor:types",
     "//components/actor/core:actor_surface",
     "//components/actor/core:task_id",
   ]
@@ -65,7 +66,6 @@ source_set("unit_tests") {
   sources = [
     "actor_task_client_ui_config_unittest.cc",
     "actor_task_ui_model_impl_unittest.cc",
-    "actor_task_ui_model_unittest.cc",
   ]
   deps = [
     ":impl",

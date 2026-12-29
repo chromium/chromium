@@ -15,6 +15,7 @@
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
 #include "chrome/browser/ui/webui/actor_task/shared/actor_task.mojom.h"
@@ -194,8 +195,8 @@ TEST_F(ActorTaskListHandlerTest, PassesAnswerUserRequestToModel) {
   BindHandler();
   const TaskUiId id = model_.AddTask(MakeTask("Book a flight"));
   model_.SetUserRequest(id,
-                        ActorTaskUiModel::UserRequest{
-                            .kind = ActorTaskUiModel::UserRequest::Kind::kReply,
+                        actor::UserRequest{
+                            .kind = actor::UserRequest::Kind::kReply,
                             .message = "Which address?",
                             .options = {"Home", "Work"},
                             .allows_free_text = true,
@@ -203,8 +204,7 @@ TEST_F(ActorTaskListHandlerTest, PassesAnswerUserRequestToModel) {
                         Controls({Control::kStop}));
   client_.FlushForTesting();
 
-  const ActorTaskUiModel::UserRequestId request_id =
-      model_.GetTask(id)->user_request->id;
+  const actor::UserRequestId request_id = model_.GetTask(id)->user_request->id;
   ASSERT_FALSE(request_id.is_null());
   handler_remote_->AnswerUserRequest(
       id.value(),
@@ -220,7 +220,7 @@ TEST_F(ActorTaskListHandlerTest, PassesAnswerUserRequestToModel) {
   ASSERT_EQ(model_.answered_user_requests(id).size(), 1u);
   const auto& answer = model_.answered_user_requests(id)[0];
   EXPECT_EQ(answer.request_id, request_id);
-  EXPECT_EQ(answer.action, ActorTaskUiModel::UserResponse::Action::kReply);
+  EXPECT_EQ(answer.action, actor::UserResponse::Action::kReply);
   EXPECT_FALSE(answer.selected_option_index.has_value());
   EXPECT_EQ(answer.reply_text, "Leave at front desk");
   EXPECT_FALSE(client_.updates().back()->user_request);
@@ -229,17 +229,15 @@ TEST_F(ActorTaskListHandlerTest, PassesAnswerUserRequestToModel) {
 TEST_F(ActorTaskListHandlerTest, IgnoresMismatchedResponseKind) {
   BindHandler();
   const TaskUiId id = model_.AddTask(MakeTask("Sign in"));
-  model_.SetUserRequest(
-      id,
-      ActorTaskUiModel::UserRequest{
-          .kind = ActorTaskUiModel::UserRequest::Kind::kSignIn,
-          .message = "Sign in to continue.",
-      },
-      Controls({Control::kStop}));
+  model_.SetUserRequest(id,
+                        actor::UserRequest{
+                            .kind = actor::UserRequest::Kind::kSignIn,
+                            .message = "Sign in to continue.",
+                        },
+                        Controls({Control::kStop}));
   client_.FlushForTesting();
 
-  const ActorTaskUiModel::UserRequestId request_id =
-      model_.GetTask(id)->user_request->id;
+  const actor::UserRequestId request_id = model_.GetTask(id)->user_request->id;
   ASSERT_FALSE(request_id.is_null());
   handler_remote_->AnswerUserRequest(
       id.value(), mojom::UserResponse::New(
@@ -255,24 +253,23 @@ TEST_F(ActorTaskListHandlerTest, RejectsOversizedReplyTextWithBadMessage) {
   BindHandler();
   const TaskUiId id = model_.AddTask(MakeTask("Book a flight"));
   model_.SetUserRequest(id,
-                        ActorTaskUiModel::UserRequest{
-                            .kind = ActorTaskUiModel::UserRequest::Kind::kReply,
+                        actor::UserRequest{
+                            .kind = actor::UserRequest::Kind::kReply,
                             .message = "Which address?",
                             .allows_free_text = true,
                         },
                         Controls({Control::kStop}));
   client_.FlushForTesting();
 
-  const ActorTaskUiModel::UserRequestId request_id =
-      model_.GetTask(id)->user_request->id;
+  const actor::UserRequestId request_id = model_.GetTask(id)->user_request->id;
   mojo::test::BadMessageObserver bad_message_observer;
   handler_remote_->AnswerUserRequest(
       id.value(),
       mojom::UserResponse::New(
           request_id.value(),
-          mojom::UserResponseData::NewReply(mojom::ReplyResponse::New(
-              mojom::ReplyPayload::NewReplyText(std::string(
-                  ActorTaskUiModel::kMaxUserReplyTextBytes + 1, 'a'))))));
+          mojom::UserResponseData::NewReply(
+              mojom::ReplyResponse::New(mojom::ReplyPayload::NewReplyText(
+                  std::string(actor::kMaxUserReplyTextBytes + 1, 'a'))))));
   EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
             "ReplyPayload.reply_text exceeds byte limit");
   EXPECT_TRUE(model_.answered_user_requests(id).empty());
@@ -282,17 +279,16 @@ TEST_F(ActorTaskListHandlerTest, AcceptsMaxLengthReplyText) {
   BindHandler();
   const TaskUiId id = model_.AddTask(MakeTask("Book a flight"));
   model_.SetUserRequest(id,
-                        ActorTaskUiModel::UserRequest{
-                            .kind = ActorTaskUiModel::UserRequest::Kind::kReply,
+                        actor::UserRequest{
+                            .kind = actor::UserRequest::Kind::kReply,
                             .message = "Which address?",
                             .allows_free_text = true,
                         },
                         Controls({Control::kStop}));
   client_.FlushForTesting();
 
-  const ActorTaskUiModel::UserRequestId request_id =
-      model_.GetTask(id)->user_request->id;
-  const std::string max_reply(ActorTaskUiModel::kMaxUserReplyTextBytes, 'a');
+  const actor::UserRequestId request_id = model_.GetTask(id)->user_request->id;
+  const std::string max_reply(actor::kMaxUserReplyTextBytes, 'a');
   handler_remote_->AnswerUserRequest(
       id.value(),
       mojom::UserResponse::New(
@@ -325,24 +321,23 @@ TEST_F(ActorTaskListHandlerTest, DropsStaleAndPassiveAnswerUserRequest) {
   // Passive prompt (`id` is null / 0) owned by another surface.
   ActorTaskUiModel::TaskView passive_task = MakeTask("Passive");
   passive_task.lifecycle = ActorTaskUiModel::Lifecycle::kNeedsUser;
-  passive_task.user_request = ActorTaskUiModel::UserRequest{
-      .kind = ActorTaskUiModel::UserRequest::Kind::kReply,
+  passive_task.user_request = actor::UserRequest{
+      .kind = actor::UserRequest::Kind::kReply,
       .message = "Reply in other surface",
   };
   const TaskUiId passive_id = model_.AddTask(std::move(passive_task));
   ASSERT_TRUE(model_.GetTask(passive_id)->user_request->id.is_null());
   // Active answerable prompt with a non-zero request ID.
   const TaskUiId active_id = model_.AddTask(MakeTask("Active"));
-  model_.SetUserRequest(
-      active_id,
-      ActorTaskUiModel::UserRequest{
-          .kind = ActorTaskUiModel::UserRequest::Kind::kConfirmation,
-          .message = "Confirm?",
-      },
-      Controls({Control::kStop}));
+  model_.SetUserRequest(active_id,
+                        actor::UserRequest{
+                            .kind = actor::UserRequest::Kind::kConfirmation,
+                            .message = "Confirm?",
+                        },
+                        Controls({Control::kStop}));
   client_.FlushForTesting();
 
-  const ActorTaskUiModel::UserRequestId active_request_id =
+  const actor::UserRequestId active_request_id =
       model_.GetTask(active_id)->user_request->id;
   ASSERT_FALSE(active_request_id.is_null());
 

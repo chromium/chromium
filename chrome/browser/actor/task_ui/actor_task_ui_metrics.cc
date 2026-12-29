@@ -7,6 +7,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
 
 namespace actor {
@@ -27,18 +28,17 @@ ActorTaskUiControl ToMetricControl(ActorTaskUiModel::Control control) {
   NOTREACHED();
 }
 
-ActorTaskUiUserRequestKind ToMetricUserRequestKind(
-    ActorTaskUiModel::UserRequest::Kind kind) {
+ActorTaskUiUserRequestKind ToMetricUserRequestKind(UserRequest::Kind kind) {
   switch (kind) {
-    case ActorTaskUiModel::UserRequest::Kind::kConfirmation:
+    case UserRequest::Kind::kConfirmation:
       return ActorTaskUiUserRequestKind::kConfirmation;
-    case ActorTaskUiModel::UserRequest::Kind::kReply:
+    case UserRequest::Kind::kReply:
       return ActorTaskUiUserRequestKind::kReply;
-    case ActorTaskUiModel::UserRequest::Kind::kActOnPage:
+    case UserRequest::Kind::kActOnPage:
       return ActorTaskUiUserRequestKind::kActOnPage;
-    case ActorTaskUiModel::UserRequest::Kind::kSignIn:
+    case UserRequest::Kind::kSignIn:
       return ActorTaskUiUserRequestKind::kSignIn;
-    case ActorTaskUiModel::UserRequest::Kind::kOther:
+    case UserRequest::Kind::kOther:
       return ActorTaskUiUserRequestKind::kOther;
   }
   NOTREACHED();
@@ -54,14 +54,12 @@ void RecordActorTaskUiTimeToFirstStatus(base::TimeDelta duration) {
   base::UmaHistogramMediumTimes("Actor.TaskUi.TimeToFirstStatus", duration);
 }
 
-void RecordActorTaskUiUserRequestShown(
-    ActorTaskUiModel::UserRequest::Kind kind) {
+void RecordActorTaskUiUserRequestShown(UserRequest::Kind kind) {
   base::UmaHistogramEnumeration("Actor.TaskUi.UserRequest.Shown",
                                 ToMetricUserRequestKind(kind));
 }
 
-void RecordActorTaskUiUserRequestAnswered(
-    ActorTaskUiModel::UserRequest::Kind kind) {
+void RecordActorTaskUiUserRequestAnswered(UserRequest::Kind kind) {
   base::UmaHistogramEnumeration("Actor.TaskUi.UserRequest.Answered",
                                 ToMetricUserRequestKind(kind));
 }
