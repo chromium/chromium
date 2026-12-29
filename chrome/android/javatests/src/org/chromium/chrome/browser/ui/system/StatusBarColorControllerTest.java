@@ -17,6 +17,7 @@ import android.os.Build;
 import android.view.View;
 
 import androidx.annotation.ColorInt;
+import androidx.annotation.ColorRes;
 import androidx.core.content.ContextCompat;
 import androidx.test.filters.LargeTest;
 import androidx.test.filters.SmallTest;
@@ -69,10 +70,6 @@ import java.util.function.Supplier;
  */
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Batch(Batch.PER_CLASS)
-// TODO(crbug.com/428281352): Do not read color from system window bars on B+.
-@DisableIf.Build(
-        sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-        message = "crbug.com/428281352")
 public class StatusBarColorControllerTest {
     @Rule
     public AutoResetCtaTransitTestRule mActivityTestRule =
@@ -95,6 +92,10 @@ public class StatusBarColorControllerTest {
     @Feature({"StatusBar"})
     @Restriction({DeviceFormFactor.PHONE}) // Status bar is always black on tablets
     @DisabledTest(message = "crbug.com/353460498")
+    // TODO(crbug.com/428281352): Do not read color from system window bars on B+.
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            message = "crbug.com/428281352")
     public void testColorToggleIncognitoInTabSwitcher() {
         ChromeTabbedActivity activity = mActivityTestRule.getActivity();
         final @ColorInt int expectedOverviewStandardColor =
@@ -129,6 +130,10 @@ public class StatusBarColorControllerTest {
     @LargeTest
     @Feature({"StatusBar"})
     @Restriction({DeviceFormFactor.PHONE}) // Status bar is always black on tablets
+    // TODO(crbug.com/428281352): Do not read color from system window bars on B+.
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            message = "crbug.com/428281352")
     public void testBrandColorIgnoredInTabSwitcher() throws Exception {
         ChromeTabbedActivity activity = mActivityTestRule.getActivity();
         final @ColorInt int expectedDefaultStandardColor =
@@ -155,6 +160,10 @@ public class StatusBarColorControllerTest {
     @Feature({"StatusBar"})
     @Restriction({DeviceFormFactor.PHONE}) // Status bar is always black on tablets
     @DisabledTest(message = "https://issues.chromium.org/issues/341157444")
+    // TODO(crbug.com/428281352): Do not read color from system window bars on B+.
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            message = "crbug.com/428281352")
     public void testStatusBarColorNtp() {
         ChromeTabbedActivity activity = mActivityTestRule.getActivity();
         final @ColorInt int expectedColor =
@@ -172,6 +181,10 @@ public class StatusBarColorControllerTest {
     @LargeTest
     @Feature({"StatusBar"})
     @Restriction({DeviceFormFactor.PHONE}) // Status bar is always black on tablets
+    // TODO(crbug.com/428281352): Do not read color from system window bars on B+.
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            message = "crbug.com/428281352")
     public void testColorWithStatusIndicator() {
         final ChromeActivity activity = mActivityTestRule.getActivity();
         final StatusBarColorController statusBarColorController =
@@ -229,43 +242,20 @@ public class StatusBarColorControllerTest {
     @Test
     @LargeTest
     @Feature({"StatusBar"})
-    @DisabledTest(message = "b/352622267")
     @Restriction({DeviceFormFactor.PHONE}) // Status bar is always black on tablets
     public void testFocusAndScrollColors() {
-        ChromeTabbedActivity activity = mActivityTestRule.getActivity();
-        final StatusBarColorController statusBarColorController =
-                mActivityTestRule
-                        .getActivity()
-                        .getRootUiCoordinatorForTesting()
-                        .getStatusBarColorController();
+        ChromeActivity activity = mActivityTestRule.getActivity();
         mPage = mPage.openWebPageInNewTab("about:blank");
-
-        mOmniboxUtils.requestFocus();
-        final @ColorInt int focusedColor =
-                ContextCompat.getColor(activity, R.color.omnibox_suggestion_dropdown_bg);
-
-        statusBarColorController.onSuggestionDropdownScroll();
-        final @ColorInt int scrolledColor =
-                ContextCompat.getColor(activity, R.color.toolbar_text_box_bg_color);
-        waitForStatusBarColor(activity, scrolledColor);
-
-        statusBarColorController.onSuggestionDropdownOverscrolledToTop();
-        waitForStatusBarColor(activity, focusedColor);
+        verifyFocusAndScrollColors(
+                activity,
+                R.color.omnibox_suggestion_dropdown_bg,
+                R.color.toolbar_text_box_bg_color);
 
         mPage = mPage.openNewIncognitoTabFast().loadAboutBlank();
-
-        mOmniboxUtils.requestFocus();
-        final @ColorInt int focusedIncognitoColor =
-                ContextCompat.getColor(activity, R.color.omnibox_dropdown_bg_incognito);
-        waitForStatusBarColor(activity, focusedIncognitoColor);
-
-        statusBarColorController.onSuggestionDropdownScroll();
-        final @ColorInt int scrolledIncognitoColor =
-                ContextCompat.getColor(activity, R.color.omnibox_scrolled_bg_incognito);
-        waitForStatusBarColor(activity, scrolledIncognitoColor);
-
-        statusBarColorController.onSuggestionDropdownOverscrolledToTop();
-        waitForStatusBarColor(activity, focusedIncognitoColor);
+        verifyFocusAndScrollColors(
+                activity,
+                R.color.omnibox_dropdown_bg_incognito,
+                R.color.omnibox_scrolled_bg_incognito);
     }
 
     /** Test that the theme color is cleared when the Omnibox gains focus. */
@@ -273,6 +263,10 @@ public class StatusBarColorControllerTest {
     @LargeTest
     @Feature({"StatusBar"})
     @Restriction({DeviceFormFactor.PHONE}) // Status bar is always black on tablets
+    // TODO(crbug.com/428281352): Do not read color from system window bars on B+.
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            message = "crbug.com/428281352")
     public void testBrandColorIgnoredWhenOmniboxIsFocused() throws Exception {
         ChromeTabbedActivity activity = mActivityTestRule.getActivity();
         final @ColorInt int expectedFocusedColor =
@@ -300,6 +294,10 @@ public class StatusBarColorControllerTest {
     @Feature({"StatusBar"})
     @Restriction({DeviceFormFactor.PHONE}) // Status bar is always black on tablets
     @DisabledTest(message = "crbug.com/458551111")
+    // TODO(crbug.com/428281352): Do not read color from system window bars on B+.
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            message = "crbug.com/428281352")
     public void testBrandColorIgnoredWhenOmniboxIsFocused_FeatureMatchToolbarColorEnabled()
             throws Exception {
         ChromeTabbedActivity activity = mActivityTestRule.getActivity();
@@ -330,6 +328,10 @@ public class StatusBarColorControllerTest {
     @LargeTest
     @Feature({"StatusBar"})
     @Restriction({DeviceFormFactor.PHONE}) // Status bar is always black on tablets
+    // TODO(crbug.com/428281352): Do not read color from system window bars on B+.
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            message = "crbug.com/428281352")
     public void testColorWithStatusIndicator_FeatureMatchToolbarColorEnabled() {
         final ChromeActivity activity = mActivityTestRule.getActivity();
         final StatusBarColorController statusBarColorController =
@@ -388,6 +390,10 @@ public class StatusBarColorControllerTest {
     @LargeTest
     @Feature({"StatusBar"})
     @Restriction({DeviceFormFactor.TABLET_OR_DESKTOP, DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
+    // TODO(crbug.com/428281352): Do not read color from system window bars on B+.
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            message = "crbug.com/428281352")
     public void testStatusBarColorForTabStripRedesignFolioTablet() {
         final ChromeActivity activity = mActivityTestRule.getActivity();
         final StatusBarColorController statusBarColorController =
@@ -407,6 +413,10 @@ public class StatusBarColorControllerTest {
     @LargeTest
     @Feature({"StatusBar"})
     @Restriction({DeviceFormFactor.TABLET_OR_DESKTOP, DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
+    // TODO(crbug.com/428281352): Do not read color from system window bars on B+.
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            message = "crbug.com/428281352")
     public void testStatusBarColorOnTabletDuringTabStripTransition() {
         final ChromeActivity activity = mActivityTestRule.getActivity();
         final StatusBarColorController statusBarColorController =
@@ -467,6 +477,10 @@ public class StatusBarColorControllerTest {
     @SmallTest
     @Feature({"StatusBar, Automotive Toolbar"})
     @Restriction(DeviceRestriction.RESTRICTION_TYPE_AUTO)
+    // TODO(crbug.com/428281352): Do not read color from system window bars on B+.
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            message = "crbug.com/428281352")
     public void testStatusBarBlackInAutomotive() {
         final ChromeActivity activity = mActivityTestRule.getActivity();
         assertEquals(
@@ -486,6 +500,26 @@ public class StatusBarColorControllerTest {
                 },
                 CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL,
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+    }
+
+    private void verifyFocusAndScrollColors(
+            ChromeActivity activity,
+            @ColorRes int focusedColorRes,
+            @ColorRes int scrolledColorRes) {
+        final @ColorInt int focusedColor = ContextCompat.getColor(activity, focusedColorRes);
+        final @ColorInt int scrolledColor = ContextCompat.getColor(activity, scrolledColorRes);
+
+        mOmniboxUtils.requestFocus();
+        mOmniboxUtils.checkFocus(true);
+        waitForStatusBarColor(activity, focusedColor);
+
+        mOmniboxUtils.notifySuggestionDropdownScroll();
+        waitForStatusBarColor(activity, scrolledColor);
+
+        mOmniboxUtils.notifySuggestionDropdownOverscrolledToTop();
+        waitForStatusBarColor(activity, focusedColor);
+
+        mOmniboxUtils.clearFocus();
     }
 
     private void waitForStatusBarColorToMatchToolbarColor(ChromeActivity activity) {

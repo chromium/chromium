@@ -206,6 +206,21 @@ public class OmniboxTestUtils {
     }
 
     /**
+     * Notifies omnibox suggestion dropdown scroll listeners that the dropdown has been scrolled.
+     */
+    public void notifySuggestionDropdownScroll() {
+        ThreadUtils.runOnUiThreadBlocking(mAutocomplete::dropdownScrolled);
+    }
+
+    /**
+     * Notifies omnibox suggestion dropdown scroll listeners that the dropdown was overscrolled to
+     * the top.
+     */
+    public void notifySuggestionDropdownOverscrolledToTop() {
+        ThreadUtils.runOnUiThreadBlocking(mAutocomplete::dropdownOverscrolledToTop);
+    }
+
+    /**
      * Set the suggestions to the Omnibox to display.
      *
      * @param autocompleteResult The set of suggestions will be displayed on the Omnibox dropdown
