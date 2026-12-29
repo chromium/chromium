@@ -6,10 +6,14 @@ package org.chromium.chrome.browser.browser_controls;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import static org.chromium.chrome.browser.fullscreen.FullscreenManagerTestUtils.dragVerticallyInVisibleViewport;
+import static org.chromium.chrome.browser.fullscreen.FullscreenManagerTestUtils.waitForPageToBeScrollable;
 import static org.chromium.content_public.browser.test.util.JavaScriptUtils.executeJavaScriptAndWaitForResult;
+import static org.chromium.content_public.browser.test.util.JavaScriptUtils.executeJavaScriptWithUserGestureAndWaitForResult;
 
 import static java.lang.Boolean.parseBoolean;
 
@@ -27,7 +31,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.test.transit.Condition;
 import org.chromium.base.test.transit.Element;
 import org.chromium.base.test.transit.Facility;
@@ -42,14 +48,19 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.ScalableTimeout;
 import org.chromium.base.test.util.UserActionTester;
+import org.chromium.blink_public.common.BlinkFeatures;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.ViewportTestUtils;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.page_load_metrics.PageLoadMetrics;
+import org.chromium.chrome.browser.preloading.PreloadingFeatureMap;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabBrowserControlsConstraintsHelper;
+import org.chromium.chrome.browser.tab.TabObserver;
+import org.chromium.chrome.browser.tab.TabStateBrowserControlsVisibilityDelegate;
 import org.chromium.chrome.browser.toolbar.ToolbarPositionController.ToolbarPositionAndSource;
 import org.chromium.chrome.browser.toolbar.settings.AddressBarPreference;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -66,6 +77,8 @@ import org.chromium.chrome.test.transit.page.WebContentsPresentCondition;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.testhtmls.TopBottomLinksPageStation;
 import org.chromium.chrome.test.transit.testhtmls.TopBottomLinksPageStation.TopFacility;
+import org.chromium.content_public.browser.NavigationHandle;
+import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.transit.FrameInfoUpdatedCondition;
 import org.chromium.net.test.EmbeddedTestServer;
@@ -206,10 +219,95 @@ public class BrowserControlsPTTest {
             BrowserControlsFacility<T> scrolledOffFacility) {
         /**
          * Avoids touch because edge-to-edge can place links behind the system gesture navigation
-         * bar once browser controls scroll off.
+         * bar once browser controls scroll off, and runs with a user gesture so {@code goBack()}
+         * does not skip the origin page.
          */
         TripBuilder clickLinkViaDomTo() {
-            return page.runJsTo("document.getElementById('" + linkId + "').click()");
+            return page.runTo(
+                    () -> {
+                        try {
+                            executeJavaScriptWithUserGestureAndWaitForResult(
+                                    page.webContentsElement.value(),
+                                    "document.getElementById('" + linkId + "').click()");
+                        } catch (TimeoutException e) {
+                            throw new RuntimeException(e);
+                        }
+                    });
+        }
+    }
+
+    private record RevealedControlsPage(
+            WebPageStation page, BrowserControlsFacility<WebPageStation> shownFacility) {}
+
+    /**
+     * Records primary main-frame navigation metadata and browser-controls constraints for a single
+     * activation navigation. Must be attached after the tab initializes so its {@link TabObserver}
+     * callbacks run after {@link TabStateBrowserControlsVisibilityDelegate} updates constraints for
+     * the same navigation event.
+     */
+    private static class ActivationNavigationRecorder implements TabObserver, AutoCloseable {
+        private final Tab mTab;
+        private final MonotonicObservableSupplier<@BrowserControlsState Integer> mConstraints;
+        private final Callback<@BrowserControlsState Integer> mConstraintsCallback;
+        // Written on UI thread in TabObserver / sync supplier callbacks; read on instrumentation
+        // thread after Transit waits synchronize completion.
+        volatile Integer mConstraintsAtAttach;
+        volatile Integer mConstraintsAtStart;
+        volatile Integer mConstraintsAtFinish;
+        volatile boolean mFinishedIsPageActivation;
+        volatile boolean mFinishedIsBack;
+        volatile boolean mFinishedIsForward;
+        volatile boolean mSawShownConstraint;
+
+        ActivationNavigationRecorder(Tab tab) {
+            mTab = tab;
+            mConstraintsCallback =
+                    state -> {
+                        if (state != null && state == BrowserControlsState.SHOWN) {
+                            mSawShownConstraint = true;
+                        }
+                    };
+            mConstraints =
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> {
+                                MonotonicObservableSupplier<@BrowserControlsState Integer>
+                                        supplier =
+                                                TabBrowserControlsConstraintsHelper
+                                                        .getObservableConstraints(tab);
+                                assertNotNull(supplier);
+                                mConstraintsAtAttach =
+                                        supplier.addSyncObserver(mConstraintsCallback);
+                                tab.addObserver(this);
+                                return supplier;
+                            });
+        }
+
+        @Override
+        public void onDidStartNavigationInPrimaryMainFrame(Tab tab, NavigationHandle navigation) {
+            if (navigation.isSameDocument() || mConstraintsAtStart != null) return;
+            mConstraintsAtStart = TabBrowserControlsConstraintsHelper.getConstraints(tab);
+        }
+
+        @Override
+        public void onDidFinishNavigationInPrimaryMainFrame(Tab tab, NavigationHandle navigation) {
+            if (navigation.isSameDocument()
+                    || !navigation.hasCommitted()
+                    || mConstraintsAtFinish != null) {
+                return;
+            }
+            mConstraintsAtFinish = TabBrowserControlsConstraintsHelper.getConstraints(tab);
+            mFinishedIsPageActivation = navigation.isPageActivation();
+            mFinishedIsBack = navigation.isBack();
+            mFinishedIsForward = navigation.isForward();
+        }
+
+        @Override
+        public void close() {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        mTab.removeObserver(this);
+                        mConstraints.removeObserver(mConstraintsCallback);
+                    });
         }
     }
 
@@ -456,6 +554,199 @@ public class BrowserControlsPTTest {
     @Test
     @LargeTest
     @Restriction(DeviceFormFactor.PHONE)
+    @EnableFeatures({
+        ENABLE_HIDE_ON_SAME_ORIGIN_NAV_LONG_FALLBACK,
+        ChromeFeatureList.BACK_FORWARD_CACHE,
+        "BackForwardCacheNoTimeEviction"
+    })
+    @DisableFeatures("BackForwardCacheMemoryControls")
+    public void topControlsStayHiddenOnSameOriginBfCacheBackAndForwardNavigation()
+            throws Throwable {
+        EmbeddedTestServer testServer = mActivityTestRule.getTestServer();
+        String pageAUrl =
+                ThreadUtils.runOnUiThreadBlocking(() -> mPage.getTab().getUrl().getSpec());
+        String pageBUrl = testServer.getURL(SCROLLABLE_PAGE_PATH);
+        ScrolledOffWebPageStation pageB =
+                navigateFromHiddenTopControlsToSameOriginPage(testServer, SCROLLABLE_PAGE_PATH);
+
+        ScrolledOffWebPageStation pageABack;
+        try (var offsetRecorder = new ControlsOffsetRecorder(pageB.getActivity());
+                var backRecorder = new ActivationNavigationRecorder(pageB.getTab())) {
+            pageABack =
+                    pageB.runOnUiThreadTo(pageB.getTab()::goBack)
+                            .reach(
+                                    ScrolledOffWebPageStation.newBuilder()
+                                            .withExpectedUrlSubstring(pageAUrl)
+                                            .inSameTab(pageB));
+            assertTrue("Expected back history navigation", backRecorder.mFinishedIsBack);
+            assertHiddenSameOriginActivation(
+                    "Same-origin BFCache back", backRecorder, offsetRecorder);
+        }
+
+        RevealedControlsPage revealedPageA = assertControlsRevealOnScrollUp(pageABack);
+        executeJavaScriptAndWaitForResult(
+                revealedPageA.page().webContentsElement.value(), "window.scrollTo(0, 0);");
+        mViewportTestUtils.waitForFramePresented();
+        scrollControlsOff(revealedPageA.page(), revealedPageA.shownFacility());
+
+        ScrolledOffWebPageStation pageBForward;
+        try (var offsetRecorder = new ControlsOffsetRecorder(revealedPageA.page().getActivity());
+                var forwardRecorder =
+                        new ActivationNavigationRecorder(revealedPageA.page().getTab())) {
+            pageBForward =
+                    revealedPageA
+                            .page()
+                            .runOnUiThreadTo(revealedPageA.page().getTab()::goForward)
+                            .reach(
+                                    ScrolledOffWebPageStation.newBuilder()
+                                            .withExpectedUrlSubstring(pageBUrl)
+                                            .inSameTab(revealedPageA.page()));
+            assertTrue("Expected forward history navigation", forwardRecorder.mFinishedIsForward);
+            assertHiddenSameOriginActivation(
+                    "Same-origin BFCache forward", forwardRecorder, offsetRecorder);
+        }
+        assertControlsRevealOnScrollUp(pageBForward);
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.PHONE)
+    @EnableFeatures({
+        ENABLE_HIDE_ON_SAME_ORIGIN_NAV_LONG_FALLBACK,
+        ChromeFeatureList.BACK_FORWARD_CACHE,
+        "BackForwardCacheNoTimeEviction"
+    })
+    @DisableFeatures("BackForwardCacheMemoryControls")
+    public void topControlsShownOnCrossOriginBfCacheBackNavigation() throws Throwable {
+        // EmbeddedTestServer serves the start page on 127.0.0.1, so localhost is cross-origin.
+        String crossOriginUrl =
+                mActivityTestRule
+                        .getTestServer()
+                        .getURLWithHostName("localhost", SCROLLABLE_PAGE_PATH);
+        HiddenControlsPage<TopBottomLinksPageStation> hiddenControlsPageA =
+                hideControlsOnEmbeddedPage(crossOriginUrl);
+        WebPageStation pageB =
+                hiddenControlsPageA
+                        .clickLinkViaDomTo()
+                        .reach(
+                                WebPageStation.at(crossOriginUrl)
+                                        .inSameTab(hiddenControlsPageA.page()));
+        hideControlsOnWebPage(pageB);
+
+        try (var recorder = new ActivationNavigationRecorder(pageB.getTab())) {
+            assertConstraintsEquals(
+                    "Controls should be unlocked before cross-origin BFCache back",
+                    BrowserControlsState.BOTH,
+                    recorder.mConstraintsAtAttach);
+            pageB.runOnUiThreadTo(pageB.getTab()::goBack)
+                    .reach(
+                            WebPageStation.at(hiddenControlsPageA.startUrl())
+                                    .withFacility(BrowserControlsFacility.shown())
+                                    .inSameTab(pageB));
+            assertTrue(
+                    "Cross-origin back should restore from BFCache",
+                    recorder.mFinishedIsPageActivation);
+            assertTrue("Expected back history navigation", recorder.mFinishedIsBack);
+            assertConstraintsEquals(
+                    "Cross-origin BFCache back should acquire load lock at start",
+                    BrowserControlsState.SHOWN,
+                    recorder.mConstraintsAtStart);
+        }
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.PHONE)
+    @EnableFeatures({ENABLE_HIDE_ON_SAME_ORIGIN_NAV_LONG_FALLBACK, BlinkFeatures.PRERENDER2})
+    // Disable DSE Prewarm so background prerenders do not race with this test's prerender
+    // (crbug.com/423465927).
+    @DisableFeatures({BlinkFeatures.PRERENDER2_MEMORY_CONTROLS, PreloadingFeatureMap.PREWARM})
+    public void topControlsStayHiddenOnSameOriginPrerenderActivation() throws Throwable {
+        String prerenderUrl = mActivityTestRule.getTestServer().getURL(SCROLLABLE_PAGE_PATH);
+        HiddenControlsPage<TopBottomLinksPageStation> hiddenControlsPageA =
+                hideControlsOnEmbeddedPage(prerenderUrl);
+        WebContents expectedWebContents = hiddenControlsPageA.page().webContentsElement.value();
+        RenderFrameHost initialRfh =
+                ThreadUtils.runOnUiThreadBlocking(expectedWebContents::getMainFrame);
+
+        CountDownLatch prerenderLoaded = new CountDownLatch(1);
+        PageLoadMetrics.Observer metricsObserver =
+                new PageLoadMetrics.Observer() {
+                    private long mPrerenderNavId = -1;
+
+                    @Override
+                    public void onNewNavigation(
+                            WebContents webContents,
+                            long navigationId,
+                            boolean isFirstNavigationInWebContents) {
+                        if (webContents == expectedWebContents
+                                && PageLoadMetrics.isPrerendering()) {
+                            mPrerenderNavId = navigationId;
+                        }
+                    }
+
+                    @Override
+                    public void onLoadEventStart(
+                            WebContents webContents,
+                            long navigationId,
+                            long navigationStartMicros,
+                            long loadEventStartMs) {
+                        if (navigationId == mPrerenderNavId && PageLoadMetrics.isPrerendering()) {
+                            prerenderLoaded.countDown();
+                        }
+                    }
+                };
+
+        ScrolledOffWebPageStation activatedPage;
+        try (var offsetRecorder =
+                        new ControlsOffsetRecorder(hiddenControlsPageA.page().getActivity());
+                var recorder =
+                        new ActivationNavigationRecorder(hiddenControlsPageA.page().getTab())) {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            PageLoadMetrics.addObserver(
+                                    metricsObserver, /* supportPrerendering= */ true));
+            try {
+                injectPrerenderSpeculationRule(expectedWebContents, prerenderUrl);
+                assertTrue(
+                        "Prerender did not finish loading",
+                        prerenderLoaded.await(
+                                ScalableTimeout.scaleTimeout(20_000), TimeUnit.MILLISECONDS));
+            } finally {
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> PageLoadMetrics.removeObserver(metricsObserver));
+            }
+            mViewportTestUtils.waitForFramePresented();
+            assertFalse(
+                    "Background prerender load should never lock controls SHOWN",
+                    recorder.mSawShownConstraint);
+            assertFalse(
+                    "Background prerender load should keep controls hidden ("
+                            + offsetRecorder.describeOffsets()
+                            + ")",
+                    offsetRecorder.mSawNonHiddenOffset);
+
+            activatedPage =
+                    hiddenControlsPageA
+                            .clickLinkViaDomTo()
+                            .reach(
+                                    ScrolledOffWebPageStation.newBuilder()
+                                            .withExpectedUrlSubstring(prerenderUrl)
+                                            .inSameTab(hiddenControlsPageA.page()));
+            assertHiddenSameOriginActivation(
+                    "Same-origin prerender activation", recorder, offsetRecorder);
+        }
+        assertNotEquals(
+                "Prerender activation should swap the primary RenderFrameHost",
+                initialRfh,
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> activatedPage.webContentsElement.value().getMainFrame()));
+        assertControlsRevealOnScrollUp(activatedPage);
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.PHONE)
     @EnableFeatures(ENABLE_HIDE_ON_SAME_ORIGIN_NAV_LONG_FALLBACK)
     public void twoStepPullToRefreshWhenTopControlsHidden() throws Throwable {
         // Compare against window.innerHeight (expanded viewport while controls are hidden);
@@ -564,6 +855,83 @@ public class BrowserControlsPTTest {
         String startUrl =
                 ThreadUtils.runOnUiThreadBlocking(() -> mPage.getTab().getUrl().getSpec());
         return new HiddenControlsPage<>(mPage, startUrl, "bottom_link", scrolledOff);
+    }
+
+    private void hideControlsOnWebPage(WebPageStation page) throws Throwable {
+        executeJavaScriptAndWaitForResult(
+                page.webContentsElement.value(), "document.body.style.height = '400vh';");
+        mViewportTestUtils.waitForFramePresented();
+        scrollControlsOff(page);
+    }
+
+    private static void assertConstraintsEquals(
+            String message, @BrowserControlsState int expected, Integer actual) {
+        assertNotNull(message + " (constraints never recorded)", actual);
+        assertEquals(
+                message,
+                BrowserControlsStateCondition.constraintsToString(expected),
+                BrowserControlsStateCondition.constraintsToString(actual));
+    }
+
+    private static void assertHiddenSameOriginActivation(
+            String label,
+            ActivationNavigationRecorder navigationRecorder,
+            ControlsOffsetRecorder offsetRecorder) {
+        assertConstraintsEquals(
+                label + " should be unlocked before navigation",
+                BrowserControlsState.BOTH,
+                navigationRecorder.mConstraintsAtAttach);
+        assertTrue(
+                label + " should be a page activation",
+                navigationRecorder.mFinishedIsPageActivation);
+        assertConstraintsEquals(
+                label + " should skip load lock at start",
+                BrowserControlsState.BOTH,
+                navigationRecorder.mConstraintsAtStart);
+        assertConstraintsEquals(
+                label + " should keep controls unlocked at commit",
+                BrowserControlsState.BOTH,
+                navigationRecorder.mConstraintsAtFinish);
+        assertFalse(
+                label + " should never lock controls SHOWN",
+                navigationRecorder.mSawShownConstraint);
+        assertFalse(
+                label + " should keep controls hidden (" + offsetRecorder.describeOffsets() + ")",
+                offsetRecorder.mSawNonHiddenOffset);
+    }
+
+    private static void injectPrerenderSpeculationRule(WebContents webContents, String url)
+            throws TimeoutException {
+        executeJavaScriptAndWaitForResult(
+                webContents,
+                "const s = document.createElement('script');"
+                        + "s.type = 'speculationrules';"
+                        + "s.textContent = JSON.stringify({prerender:[{source:'list',urls:["
+                        + JSONObject.quote(url)
+                        + "]}]});"
+                        + "document.head.appendChild(s);");
+    }
+
+    private RevealedControlsPage assertControlsRevealOnScrollUp(ScrolledOffWebPageStation page)
+            throws Throwable {
+        executeJavaScriptAndWaitForResult(
+                page.webContentsElement.value(),
+                "document.body.style.height = '400vh';"
+                        + "window.scrollTo(0, document.body.scrollHeight);");
+        waitForPageToBeScrollable(page.getTab());
+        mViewportTestUtils.waitForFramePresented();
+
+        BrowserControlsFacility<WebPageStation> shownFacility = BrowserControlsFacility.shown();
+        WebPageStation revealedPage =
+                page.runTo(
+                                () ->
+                                        dragVerticallyInVisibleViewport(
+                                                page.getActivity(), /* dragDown= */ true))
+                        .reach(
+                                WebPageStation.newBuilder()
+                                        .withFacility(shownFacility)
+                                        .inSameTab(page));
+        return new RevealedControlsPage(revealedPage, shownFacility);
     }
 
     /** Navigates away from {@link #mPage} to a {@link TestWebServer} page and hides controls. */
