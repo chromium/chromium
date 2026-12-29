@@ -14,7 +14,7 @@ import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 
 /**
  * Stubbed class for getting version numbers from the rest of Chrome. Override the functions for
@@ -71,7 +71,7 @@ public class VersionNumberGetter {
      * @return Whether the current Android OS version is supported.
      */
     public static boolean isCurrentOsVersionSupported() {
-        int minSdkVersionParamValue = ChromeFeatureList.sOmahaMinSdkVersionMinSdkVersion.getValue();
+        int minSdkVersionParamValue = ChromeFeatures.OmahaMinSdkVersionMinSdkVersion.getValue();
         if (minSdkVersionParamValue == -1) {
             minSdkVersionParamValue =
                     ContextUtils.getApplicationContext().getApplicationInfo().minSdkVersion;

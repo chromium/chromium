@@ -15,6 +15,7 @@ import org.chromium.base.FeatureOverrides;
 import org.chromium.base.MutableFlagWithSafeDefault;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.readaloud.ReadAloudMetrics.IneligibilityReason;
@@ -103,11 +104,11 @@ public final class ReadAloudFeatures {
     }
 
     public static int getAudioOverviewsSpeedAdditionPercentage() {
-        return ChromeFeatureList.sReadAloudAudioOverviewsSpeedAdditionPercentage.getValue();
+        return ChromeFeatures.ReadAloudAudioOverviewsSpeedAdditionPercentage.getValue();
     }
 
     public static boolean shouldConsiderLanguageInOverviewReadability() {
-      return ChromeFeatureList.sShouldConsiderLanguageInOverviewReadability.getValue();
+        return ChromeFeatures.ShouldConsiderLanguageInOverviewReadability.getValue();
     }
 
     public static int getReadabilityDelayMsAfterPageLoad() {
@@ -192,9 +193,7 @@ public final class ReadAloudFeatures {
     public static List<String> getSupportedLanguagesForOverview() {
         ImmutableList.Builder<String> result = ImmutableList.builder();
         for (String language :
-                ChromeFeatureList.sReadAloudAudioOverviewsSupportedLanguages
-                        .getValue()
-                        .split(",")) {
+                ChromeFeatures.ReadAloudAudioOverviewsSupportedLanguages.getValue().split(",")) {
             String trimmed = language.trim();
             if (!trimmed.isEmpty()) {
                 result.add(trimmed);

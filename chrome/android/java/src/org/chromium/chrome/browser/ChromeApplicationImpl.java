@@ -23,6 +23,7 @@ import org.chromium.chrome.browser.crash.ChromePureJavaExceptionReporter;
 import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
 import org.chromium.chrome.browser.customtabs.PopupCreatorFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fonts.FontPreloader;
 import org.chromium.chrome.browser.night_mode.SystemNightModeMonitor;
 import org.chromium.chrome.browser.notifications.chime.ChimeDelegate;
@@ -67,7 +68,7 @@ public class ChromeApplicationImpl extends SplitCompatApplication.Impl {
                         ChromeFeatureList.sAsyncNotificationManager.isEnabled());
         // TODO(crbug.com/423925400): Remove if finch is initialized earlier
         SysUtils.setLowMemoryDeviceThresholdMb(
-                ChromeFeatureList.sLowMemoryDeviceThresholdMb.getValue());
+                ChromeFeatures.LowMemoryDeviceThresholdMB.getValue());
 
         // Only trace Binder IPCs for pre-Beta channels.
         if (VersionConstants.CHANNEL <= Channel.DEV) {

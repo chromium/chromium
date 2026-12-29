@@ -83,22 +83,16 @@ BASE_FEATURE(kI18nOptimizations, FEATURE_ENABLED_BY_DEFAULT);
 
 // Use non default low memory device threshold.
 // Value should be given via |LowMemoryDeviceThresholdMB|.
-#if BUILDFLAG(IS_ANDROID)
-// LINT.IfChange
-#define LOW_MEMORY_DEVICE_THRESHOLD_MB 1024
-// LINT.ThenChange(//base/android/java/src/org/chromium/base/SysUtils.java)
-#elif BUILDFLAG(IS_IOS)
-// For M99, 45% of devices have 2GB of RAM, and 55% have more.
-#define LOW_MEMORY_DEVICE_THRESHOLD_MB 1024
-#else
-// Updated Desktop default threshold to match the Android 2021 definition.
-#define LOW_MEMORY_DEVICE_THRESHOLD_MB 2048
-#endif
 BASE_FEATURE(kLowEndMemoryExperiment, FEATURE_DISABLED_BY_DEFAULT);
+// The default threshold is 1024 MB on Android and iOS. For M99, 45% of iOS
+// devices have 2GB of RAM, and 55% have more. The desktop default threshold is
+// 2048 MB, to match the Android 2021 definition.
+// LINT.IfChange
 BASE_FEATURE_PARAM(int,
                    kLowMemoryDeviceThresholdMB,
                    &kLowEndMemoryExperiment,
-                   LOW_MEMORY_DEVICE_THRESHOLD_MB);
+                   BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) ? 1024 : 2048);
+// LINT.ThenChange(//base/android/java/src/org/chromium/base/SysUtils.java)
 
 // Controls whether lock acquisition times are recorded and reported by a
 // given thread.

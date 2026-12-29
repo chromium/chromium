@@ -698,6 +698,7 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &kMostVisitedTilesReselectLaxRef,
     &kMostVisitedTilesReselectLaxSchemeHost,
     &kNtpAuroraChangeButtonColor,
+    &kShouldConsiderLanguageInOverviewReadability,
     &kTouchToSearchCalloutIph,
     &kWebAppShortEdgesCutoutModeStandalone,
     &kWebAppShortEdgesCutoutModeTwa,
@@ -710,6 +711,7 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
 // Alphabetical:
 const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
 // go/keep-sorted start
+    &base::features::kLowMemoryDeviceThresholdMB,
     &features::kAndroidAnimatedProgressBarFpsCap,
     &features::kGlicNativeFreAndroidSkeletonTimeoutMs,
     &kCCTGoogleBottomBarNoVariantHeightDp,
@@ -727,6 +729,8 @@ const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
     &kNtpAuroraPaddingStyle,
     &kNtpAuroraV2ActionChips,
     &kNtpAuroraV2LayoutType,
+    &kOmahaMinSdkVersionMinSdkVersion,
+    &kReadAloudAudioOverviewsSpeedAdditionPercentage,
     &kStartSurfaceReturnTimeTabletSecs,
     &kTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs,
     &kWebApkMinShellApkVersionValue,
@@ -739,9 +743,11 @@ const std::array<const base::FeatureParam<double>*, 0> kDoubleParamsExposedToJav
 const base::FeatureParam<std::string>* const kStringParamsExposedToJava[] = {
 // go/keep-sorted start
     &kCCTGoogleBottomBarButtonList,
+    &kCCTMinimizedEnabledByDefaultManufacturerExcludeList,
     &kCCTResizableForThirdPartiesAllowlistEntries,
     &kCCTResizableForThirdPartiesDefaultPolicy,
     &kCCTResizableForThirdPartiesDenylistEntries,
+    &kReadAloudAudioOverviewsSupportedLanguages,
     &kSettingsIaReorganizationArm,
     &kTabStorageSqlitePrototypePhase,
     &kUsePLinkInHelpHomepageContexts,
@@ -1300,6 +1306,13 @@ BASE_FEATURE_PARAM(bool,
                    &kNtpAurora,
                    "change_button_color",
                    false);
+// Whether to take the language of a page into account when checking whether
+// the page is readable.
+BASE_FEATURE_PARAM(bool,
+                   kShouldConsiderLanguageInOverviewReadability,
+                   &kReadAloudAudioOverviews,
+                   "read_aloud_audio_overviews_should_consider_language_in_overview_readability",
+                   true);
 BASE_FEATURE_PARAM(bool,
                    kTouchToSearchCalloutIph,
                    &kTouchToSearchCallout,
@@ -1409,6 +1422,19 @@ BASE_FEATURE_PARAM(int,
                    &kNtpAuroraV2,
                    "layout_type",
                    0);
+// The minimum Android SDK version that Chrome updates support, or -1 for the
+// minimum SDK version of the APK.
+BASE_FEATURE_PARAM(int,
+                   kOmahaMinSdkVersionMinSdkVersion,
+                   &kOmahaMinSdkVersionAndroid,
+                   "min_sdk_version",
+                   -1);
+// The percentage points to add to the playback speed of audio overviews.
+BASE_FEATURE_PARAM(int,
+                   kReadAloudAudioOverviewsSpeedAdditionPercentage,
+                   &kReadAloudAudioOverviews,
+                   "read_aloud_audio_overviews_speed_addition_percentage",
+                   10);
 BASE_FEATURE_PARAM(int,
                    kStartSurfaceReturnTimeTabletSecs,
                    &kStartSurfaceReturnTime,
@@ -1425,6 +1451,14 @@ BASE_FEATURE_PARAM(std::string,
                    &kCCTGoogleBottomBar,
                    "google_bottom_bar_button_list",
                    "");
+// Comma-separated list of the manufacturers and brands of the devices on which
+// minimized Custom Tabs are disabled on Android R, because some of them crash
+// when entering picture-in-picture mode. See: https://crbug.com/41492145.
+BASE_FEATURE_PARAM(std::string,
+                   kCCTMinimizedEnabledByDefaultManufacturerExcludeList,
+                   &kCCTMinimizedEnabledByDefault,
+                   "manufacturer_exclude_list",
+                   "xiaomi");
 BASE_FEATURE_PARAM(std::string,
                    kCCTResizableForThirdPartiesAllowlistEntries,
                    &kCCTResizableForThirdParties,
@@ -1440,6 +1474,12 @@ BASE_FEATURE_PARAM(std::string,
                    &kCCTResizableForThirdParties,
                    "denylist_entries",
                    "");
+// Comma-separated list of the languages supported by audio overviews.
+BASE_FEATURE_PARAM(std::string,
+                   kReadAloudAudioOverviewsSupportedLanguages,
+                   &kReadAloudAudioOverviews,
+                   "read_aloud_audio_overviews_supported_languages",
+                   "en");
 BASE_FEATURE_PARAM(std::string,
                    kSettingsIaReorganizationArm,
                    &kSettingsIaReorganization,

@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 @JNINamespace("base::android")
 public class SysUtils {
     // A device reporting strictly more total memory in megabytes cannot be considered 'low-end'.
-    // Keep in sync with LOW_MEMORY_DEVICE_THRESHOLD_MB in C++.
+    // Keep in sync with the default value of kLowMemoryDeviceThresholdMB in C++.
     // LINT.IfChange
     public static final int LOW_MEMORY_DEVICE_THRESHOLD_MB = 1024;
     // LINT.ThenChange(//base/features.cc)

@@ -417,6 +417,7 @@ BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxQuery);
 BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxRef);
 BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxSchemeHost);
 BASE_DECLARE_FEATURE_PARAM(bool, kNtpAuroraChangeButtonColor);
+BASE_DECLARE_FEATURE_PARAM(bool, kShouldConsiderLanguageInOverviewReadability);
 BASE_DECLARE_FEATURE_PARAM(bool, kTouchToSearchCalloutIph);
 BASE_DECLARE_FEATURE_PARAM(bool, kWebAppShortEdgesCutoutModeStandalone);
 BASE_DECLARE_FEATURE_PARAM(bool, kWebAppShortEdgesCutoutModeTwa);
@@ -448,12 +449,15 @@ BASE_DECLARE_FEATURE_PARAM(int, kNotificationTrampolineNormalJobDurationMs);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraPaddingStyle);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraV2ActionChips);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraV2LayoutType);
+BASE_DECLARE_FEATURE_PARAM(int, kOmahaMinSdkVersionMinSdkVersion);
 BASE_DECLARE_FEATURE_PARAM(int, kStartSurfaceReturnTimeTabletSecs);
 BASE_DECLARE_FEATURE_PARAM(
     int,
     kCCTGoogleBottomBarVariantLayoutsSingleDeckerHeightDp);
 BASE_DECLARE_FEATURE_PARAM(int,
                            kNotificationTrampolineTimeoutPriorNativeInitMs);
+BASE_DECLARE_FEATURE_PARAM(int,
+                           kReadAloudAudioOverviewsSpeedAdditionPercentage);
 BASE_DECLARE_FEATURE_PARAM(
     int,
     kTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs);
@@ -461,12 +465,17 @@ BASE_DECLARE_FEATURE_PARAM(std::string, kCCTGoogleBottomBarButtonList);
 BASE_DECLARE_FEATURE_PARAM(std::string, kSettingsIaReorganizationArm);
 BASE_DECLARE_FEATURE_PARAM(std::string, kTabStorageSqlitePrototypePhase);
 BASE_DECLARE_FEATURE_PARAM(std::string, kUsePLinkInHelpHomepageContexts);
+BASE_DECLARE_FEATURE_PARAM(
+    std::string,
+    kCCTMinimizedEnabledByDefaultManufacturerExcludeList);
 BASE_DECLARE_FEATURE_PARAM(std::string,
                            kCCTResizableForThirdPartiesAllowlistEntries);
 BASE_DECLARE_FEATURE_PARAM(std::string,
                            kCCTResizableForThirdPartiesDefaultPolicy);
 BASE_DECLARE_FEATURE_PARAM(std::string,
                            kCCTResizableForThirdPartiesDenylistEntries);
+BASE_DECLARE_FEATURE_PARAM(std::string,
+                           kReadAloudAudioOverviewsSupportedLanguages);
 // go/keep-sorted end
 
 // For FeatureParam, Alphabetical:
@@ -582,25 +591,6 @@ inline constexpr base::FeatureParam<int> kProtectRecentlyVisibleTabDuration(
     &kProtectRecentlyVisibleTab,
     "duration_in_seconds",
     /*default_value=*/base::Minutes(10).InSeconds());
-
-inline constexpr base::FeatureParam<int>
-    kReadAloudAudioOverviewsSpeedAdditionPercentage(
-        &kReadAloudAudioOverviews,
-        "read_aloud_audio_overviews_speed_addition_percentage",
-        /* default_value=*/20);
-
-inline constexpr base::FeatureParam<bool>
-    kShouldConsiderLanguageInOverviewReadability(
-        &kReadAloudAudioOverviews,
-        "read_aloud_audio_overviews_should_consider_language_in_overview_"
-        "readability",
-        /* default_value=*/false);
-
-inline constexpr base::FeatureParam<std::string>
-    kReadAloudAudioOverviewsSupportedLanguages(
-        &kReadAloudAudioOverviews,
-        "read_aloud_audio_overviews_supported_languages",
-        /* default_value=*/"en");
 
 inline constexpr base::FeatureParam<bool>
     kTouchToSearchCalloutSnippetAsSubtitle(&kTouchToSearchCallout,

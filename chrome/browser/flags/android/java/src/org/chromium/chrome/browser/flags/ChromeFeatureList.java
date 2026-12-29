@@ -10,7 +10,6 @@ import org.chromium.base.MutableBooleanParamWithSafeDefault;
 import org.chromium.base.MutableFlagWithSafeDefault;
 import org.chromium.base.MutableIntParamWithSafeDefault;
 import org.chromium.base.MutableParamWithSafeDefault;
-import org.chromium.base.SysUtils;
 import org.chromium.base.TimeUtils;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
@@ -1603,12 +1602,6 @@ public abstract class ChromeFeatureList {
 
     // CachedFeatureParam instances.
     /* Alphabetical order by feature name, arbitrary order by param name: */
-    public static final IntCachedFeatureParam sLowMemoryDeviceThresholdMb =
-            newIntCachedFeatureParam(
-                    LOW_END_MEMORY_EXPERIMENT,
-                    "LowMemoryDeviceThresholdMB",
-                    SysUtils.LOW_MEMORY_DEVICE_THRESHOLD_MB);
-
     public static final BooleanCachedFeatureParam
             sAndroidAppIntegrationMultiDataSourceSkipDeviceCheck =
                     newBooleanCachedFeatureParam(
@@ -1693,16 +1686,6 @@ public abstract class ChromeFeatureList {
                     "minimum_show_duration_ms",
                     /* defaultValue= */ 3000);
 
-    // Devices from this OEM--and potentially others--sometimes crash when we call
-    // `Activity#enterPictureInPictureMode` on Android R. So, we disable the feature on those
-    // devices. See: https://crbug.com/41492145.
-    public static final StringCachedFeatureParam
-            sCctMinimizedEnabledByDefaultManufacturerExcludeList =
-                    newStringCachedFeatureParam(
-                            CCT_MINIMIZED_ENABLED_BY_DEFAULT,
-                            "manufacturer_exclude_list",
-                            "xiaomi");
-
     /**
      * Arm selector for {@link #CLANK_OMNIBOX_MINIMIZATION}: "hide_on_same_origin_nav" or
      * "minimize_omnibox".
@@ -1779,27 +1762,6 @@ public abstract class ChromeFeatureList {
     public static final StringCachedFeatureParam sInAppUpdateRestartMode =
             newStringCachedFeatureParam(IN_APP_UPDATE_FLOW, "restart_mode", "snackbar");
 
-    public static final IntCachedFeatureParam sOmahaMinSdkVersionMinSdkVersion =
-            newIntCachedFeatureParam(OMAHA_MIN_SDK_VERSION_ANDROID, "min_sdk_version", -1);
-
-    public static final IntCachedFeatureParam sReadAloudAudioOverviewsSpeedAdditionPercentage =
-            newIntCachedFeatureParam(
-                    READALOUD_AUDIO_OVERVIEWS,
-                    "read_aloud_audio_overviews_speed_addition_percentage",
-                    10);
-
-    public static final StringCachedFeatureParam sReadAloudAudioOverviewsSupportedLanguages =
-            newStringCachedFeatureParam(
-                    READALOUD_AUDIO_OVERVIEWS,
-                    "read_aloud_audio_overviews_supported_languages",
-                    "en");
-
-    public static final BooleanCachedFeatureParam sShouldConsiderLanguageInOverviewReadability =
-            newBooleanCachedFeatureParam(
-                    READALOUD_AUDIO_OVERVIEWS,
-                    "read_aloud_audio_overviews_should_consider_language_in_overview_readability",
-                    true);
-
     // Default arm is 4 (ANIMATED_ILLUSTRATION defined in FirstRunUtils.SafetyFrePromoArm).
     public static final IntCachedFeatureParam sSafetyFrePromoArm =
             newIntCachedFeatureParam(SAFETY_FRE_PROMO, "safety_fre_promo_arm", 4);
@@ -1852,7 +1814,6 @@ public abstract class ChromeFeatureList {
                     sBackgroundThreadPoolFieldTrialConfig,
                     sBrowserControlsLockoutFullscreenLoadDelayMs,
                     sBrowserControlsLockoutMinimumShowDurationMs,
-                    sCctMinimizedEnabledByDefaultManufacturerExcludeList,
                     sClankOmniboxMinimizationArm,
                     sClankOmniboxMinimizationFallbackShowAfterMs,
                     sClankOmniboxMinimizationMiniToolbarHeightDp,
@@ -1863,15 +1824,10 @@ public abstract class ChromeFeatureList {
                     sEdgeToEdgeUseBackupNavbarInsetsUseGestures,
                     sGlicBackgroundActuationRequireNotifications,
                     sInAppUpdateRestartMode,
-                    sLowMemoryDeviceThresholdMb,
                     sNewTabPageCustomizationThemeDebugDailyRefreshThresholdMs,
                     sNewTabPageCustomizationThemeDebugForceShowTipBottomSheet,
                     sNewTabPageCustomizationThemeDebugShowColorPicker,
-                    sOmahaMinSdkVersionMinSdkVersion,
-                    sReadAloudAudioOverviewsSpeedAdditionPercentage,
-                    sReadAloudAudioOverviewsSupportedLanguages,
                     sSafetyFrePromoArm,
-                    sShouldConsiderLanguageInOverviewReadability,
                     sTabbedCctEnableSearchBar,
                     sTabbedCctShowExpiryBanner,
                     sTipsSelfServiceAlwaysShowOptInPromo,

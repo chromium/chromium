@@ -19,7 +19,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
 import org.chromium.chrome.browser.flags.ActivityType;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.util.BrowserUiUtils;
 
 import java.util.Collections;
@@ -84,7 +84,7 @@ public class MinimizedFeatureUtils {
     private static boolean isDeviceExcluded() {
         sManufacturerExcludeList = new HashSet<>();
         String listStr =
-                ChromeFeatureList.sCctMinimizedEnabledByDefaultManufacturerExcludeList.getValue();
+                ChromeFeatures.CCTMinimizedEnabledByDefaultManufacturerExcludeList.getValue();
         if (!TextUtils.isEmpty(listStr)) {
             Collections.addAll(sManufacturerExcludeList, listStr.split(","));
         }
