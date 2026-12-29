@@ -79,6 +79,7 @@ import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tabmodel.TabClosingCondition;
 import org.chromium.chrome.test.util.ChromeTabUtils;
+import org.chromium.chrome.test.util.OmniboxTestUtils;
 import org.chromium.components.javascript_dialogs.JavascriptTabModalDialog;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.WebContentsObserver;
@@ -635,10 +636,9 @@ public class TabsTest {
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE)
     @Feature({"Android-TabSwitcher"})
-    @DisabledTest(message = "https://crbug.com/373446108")
-    public void testRequestFocusOnCloseTab() throws Exception {
+    public void testRequestFocusOnCloseTab() {
         WebPageStation page = mActivityTestRule.startOnBlankPage();
-        final View urlBar = page.urlBarElement.value();
+        final OmniboxTestUtils omnibox = new OmniboxTestUtils(page.getActivity());
         final TabModel model = page.getTabModel();
         final Tab oldTab = page.getTab();
 
@@ -675,10 +675,8 @@ public class TabsTest {
                 focusListener.getTimesUnfocused());
         assertTrue("oldTab should have focus.", focusListener.hasFocus());
 
-        // Focus on the URL bar.
-        UiUtils.settleDownUI(InstrumentationRegistry.getInstrumentation());
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> urlBar.requestFocus());
-        UiUtils.settleDownUI(InstrumentationRegistry.getInstrumentation());
+        // Focus on the URL bar and wait for focus animations and active IME state.
+        omnibox.requestFocus();
 
         assertEquals(
                 "oldTab should not have been focused again.", 1, focusListener.getTimesFocused());
@@ -687,12 +685,7 @@ public class TabsTest {
                 2,
                 focusListener.getTimesUnfocused());
         assertFalse("oldTab should not have focus.", focusListener.hasFocus());
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    boolean keyboardVisible =
-                            mActivityTestRule.getKeyboardDelegate().isKeyboardObscuring(urlBar);
-                    Criteria.checkThat(keyboardVisible, Matchers.is(true));
-                });
+        omnibox.checkFocus(true);
 
         // Check refocus doesn't happen again on the closure being finalized.
         runOnUiThreadBlocking(() -> model.commitAllTabClosures());
@@ -706,27 +699,12 @@ public class TabsTest {
                 2,
                 focusListener.getTimesUnfocused());
         assertFalse("oldTab should remain unfocused.", focusListener.hasFocus());
+        omnibox.checkFocus(true);
 
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    boolean keyboardVisible =
-                            mActivityTestRule.getKeyboardDelegate().isKeyboardObscuring(urlBar);
-                    Criteria.checkThat(keyboardVisible, Matchers.is(true));
-                });
-
-        // Ensure the keyboard is hidden so we are in a clean-slate for next test.
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> urlBar.clearFocus());
-        UiUtils.settleDownUI(InstrumentationRegistry.getInstrumentation());
-        InstrumentationRegistry.getInstrumentation()
-                .runOnMainSync(() -> oldTab.getView().requestFocus());
-        UiUtils.settleDownUI(InstrumentationRegistry.getInstrumentation());
-
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    boolean keyboardVisible =
-                            mActivityTestRule.getKeyboardDelegate().isKeyboardObscuring(urlBar);
-                    Criteria.checkThat(keyboardVisible, Matchers.is(false));
-                });
+        // Ensure the keyboard is hidden and tab view regains focus for the next test.
+        omnibox.clearFocus();
+        runOnUiThreadBlocking(() -> oldTab.getView().requestFocus());
+        assertTrue("oldTab should regain focus.", focusListener.hasFocus());
     }
 
     @Test
