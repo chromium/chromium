@@ -6,13 +6,13 @@
 # by `tools/crates/run_gnrt.py vendor`. Do not edit!
 #
 # This is an empty placeholder that has replaced the
-# `borsh-1.8.1` crate.
+# `borsh-1.9.0` crate.
 #
 # See `//tools/crates/gnrt/removed_crate.md` to learn more.
 
 [package]
 name = "borsh"
-version = "1.8.1"
+version = "1.9.0"
 
 [package.metadata.gnrt]
 is_placeholder = true
@@ -29,11 +29,12 @@ is_placeholder = true
 "indexmap" = []
 "rc" = []
 "std" = []
+"unstable__bounded" = []
 "unstable__schema" = []
 "uuid" = []
 
 [dependencies.borsh-derive]
-version = "~1.8.1"
+version = "~1.9.0"
 default_features = false
 [dependencies.bytes]
 version = "^1"
