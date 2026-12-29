@@ -50,6 +50,15 @@ void InitializeMac() {
     // when opening UI that responds to a hover state into an area containing
     // the mouse cursor (https://crbug.com/583861726).
     @"NSMouseEmulationPostsMouseMoved" : @NO,
+
+    // Prevent AppKit's -[NSEvent _initDigitizerTouchesFromIOHidEvent:...] from
+    // throwing an NSInternalInconsistencyException ("Missing Touches.") when an
+    // incoming direct digitizer IOHIDEvent omits a previously active touch
+    // without cancelling it (e.g., from IOHIDFamily or third-party touchscreen
+    // drivers). With this default enabled, AppKit synthesizes stationary
+    // touches for the omitted ones instead of asserting. See
+    // https://crbug.com/40524469 and https://crbug.com/40193844.
+    @"NSProtectAgainstMissingTouches" : @YES,
   }];
 
   // Disable NSAutoFillHeuristicController on macOS 26.0 and 26.1. On those OS
