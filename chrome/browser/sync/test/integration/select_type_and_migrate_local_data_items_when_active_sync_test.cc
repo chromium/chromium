@@ -35,6 +35,7 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/base/data_type.h"
+#include "components/sync/base/features.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/test/fake_server_nigori_helper.h"
 #include "components/sync/test/nigori_test_utils.h"
@@ -519,8 +520,21 @@ IN_PROC_BROWSER_TEST_F(SelectTypeAndMigrateLocalDataItemsWhenActiveTest,
   EXPECT_EQ(0u, GetLocalAddresses().size());
 }
 
-IN_PROC_BROWSER_TEST_F(SelectTypeAndMigrateLocalDataItemsWhenActiveTest,
-                       ShouldNotUploadAddressToManagedAccount) {
+class SelectTypeAndMigrateLocalDataItemsWhenActiveDasherDisabledTest
+    : public SelectTypeAndMigrateLocalDataItemsWhenActiveTest {
+ public:
+  SelectTypeAndMigrateLocalDataItemsWhenActiveDasherDisabledTest() {
+    dasher_feature_.InitAndDisableFeature(
+        syncer::kSyncEnableContactInfoDataTypeForDasherUsers);
+  }
+
+ private:
+  base::test::ScopedFeatureList dasher_feature_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    SelectTypeAndMigrateLocalDataItemsWhenActiveDasherDisabledTest,
+    ShouldNotUploadAddressToManagedAccount) {
   ASSERT_TRUE(SetupClients());
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
@@ -548,6 +562,44 @@ IN_PROC_BROWSER_TEST_F(SelectTypeAndMigrateLocalDataItemsWhenActiveTest,
   EXPECT_EQ(1u,
             GetSyncService(0)->GetQueuedLocalDataMigrationItemCountForTest());
   GetClient(0)->SignOutPrimaryAccount();
+  EXPECT_EQ(0u,
+            GetSyncService(0)->GetQueuedLocalDataMigrationItemCountForTest());
+}
+
+class SelectTypeAndMigrateLocalDataItemsWhenActiveDasherEnabledTest
+    : public SelectTypeAndMigrateLocalDataItemsWhenActiveTest {
+ private:
+  base::test::ScopedFeatureList dasher_feature_{
+      syncer::kSyncEnableContactInfoDataTypeForDasherUsers};
+};
+
+IN_PROC_BROWSER_TEST_F(
+    SelectTypeAndMigrateLocalDataItemsWhenActiveDasherEnabledTest,
+    ShouldUploadAddressToManagedAccount) {
+  ASSERT_TRUE(SetupClients());
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  auto enable_disclaimer_on_primary_account_change_resetter =
+      enterprise_util::DisableAutomaticManagementDisclaimerUntilReset(
+          GetProfile(0));
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
+  SaveLocalAddress();
+  ASSERT_EQ(1u, GetLocalAddresses().size());
+
+  // Sign in with a managed account.
+  ASSERT_TRUE(SignIn(SyncTestAccount::kEnterpriseAccount1));
+  ASSERT_EQ(
+      0u, fake_server_->GetSyncEntitiesByDataType(syncer::CONTACT_INFO).size());
+
+  // This should migrate the address.
+  GetSyncService(0)->SelectTypeAndMigrateLocalDataItemsWhenActive(
+      syncer::CONTACT_INFO, {address().guid()});
+
+  EXPECT_TRUE(
+      ServerCountMatchStatusChecker(GetFakeServer(), syncer::CONTACT_INFO, 1)
+          .Wait());
+  EXPECT_EQ(0u, GetLocalAddresses().size());
   EXPECT_EQ(0u,
             GetSyncService(0)->GetQueuedLocalDataMigrationItemCountForTest());
 }
