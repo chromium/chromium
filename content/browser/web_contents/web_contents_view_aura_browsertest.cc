@@ -59,10 +59,12 @@
 #include "content/shell/browser/shell.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/input/synthetic_web_input_event_builders.h"
 #include "ui/aura/client/window_types.h"
 #include "ui/aura/env.h"
 #include "ui/aura/env_observer.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_observer.h"
 #include "ui/aura/window_tree_host.h"
@@ -165,28 +167,6 @@ ReentrantCallback DestroyViewCallback() {
       [](RenderWidgetHostViewAura* view) { view->DestroyOrDefer(); });
 }
 
-// Runs a closure once a window has been added to the observed window, at the
-// end of aura::Window::AddChild().
-class WindowAddedCallback : public aura::WindowObserver {
- public:
-  WindowAddedCallback(aura::Window* window, base::OnceClosure callback)
-      : callback_(std::move(callback)) {
-    observation_.Observe(window);
-  }
-
-  // aura::WindowObserver:
-  void OnWindowHierarchyChanged(const HierarchyChangeParams& params) override {
-    if (params.new_parent == observation_.GetSource() && callback_) {
-      std::move(callback_).Run();
-    }
-  }
-
- private:
-  base::OnceClosure callback_;
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
-};
-
 // A view that invokes a synchronous callback while it is initialized or shown
 // (as can happen via native window, focus, or input-method callbacks; see
 // content/browser/SECURITY.md) to exercise re-entrant teardown paths.
@@ -201,14 +181,19 @@ class ReentrantDestructionRenderWidgetHostViewAura
   ~ReentrantDestructionRenderWidgetHostViewAura() override = default;
 
   void InitAsChild(gfx::NativeView parent_view) override {
-    std::optional<WindowAddedCallback> window_added;
+    std::optional<aura::test::NiceMockWindowObserver> window_added;
     if (parent_view) {
-      window_added.emplace(
-          parent_view,
-          base::BindOnce(&ReentrantDestructionRenderWidgetHostViewAura::
-                             MaybeRunReentrantCallback,
-                         base::Unretained(this),
-                         ReentrantCallbackPoint::kAddChild));
+      window_added.emplace(parent_view);
+      ON_CALL(*window_added, OnWindowHierarchyChanged)
+          .WillByDefault(
+              [this, parent_view, &window_added](
+                  const aura::WindowObserver::HierarchyChangeParams& params) {
+                if (params.new_parent == parent_view) {
+                  // Run only once, even if the callback adds another child.
+                  window_added->Reset();
+                  MaybeRunReentrantCallback(ReentrantCallbackPoint::kAddChild);
+                }
+              });
     }
     base::WeakPtr<RenderWidgetHostViewBase> weak_this = GetWeakPtr();
     RenderWidgetHostViewAura::InitAsChild(parent_view);

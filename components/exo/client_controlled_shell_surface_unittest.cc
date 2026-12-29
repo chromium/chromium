@@ -59,10 +59,12 @@
 #include "components/exo/test/exo_test_helper.h"
 #include "components/exo/test/shell_surface_builder.h"
 #include "components/exo/test/surface_tree_host_test_util.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/skia/include/utils/SkNoDrawCanvas.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/window_parenting_client.h"
 #include "ui/aura/env.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window_event_dispatcher.h"
 #include "ui/aura/window_targeter.h"
 #include "ui/aura/window_tree_host.h"
@@ -1264,51 +1266,6 @@ TEST_F(ClientControlledShellSurfaceTest, ResizabilityAndSizeConstraints) {
   EXPECT_FALSE(shell_surface->GetWidget()->widget_delegate()->CanResize());
 }
 
-namespace {
-
-// This class is only meant to used by CloseWindowWhenDraggingTest.
-// When a ClientControlledShellSurface is destroyed, its natvie window will be
-// hidden first and at that time its window delegate should have been properly
-// reset.
-class ShellSurfaceWindowObserver : public aura::WindowObserver {
- public:
-  explicit ShellSurfaceWindowObserver(aura::Window* window)
-      : window_(window),
-        has_delegate_(ash::WindowState::Get(window)->HasDelegate()) {
-    window_->AddObserver(this);
-  }
-
-  ShellSurfaceWindowObserver(const ShellSurfaceWindowObserver&) = delete;
-  ShellSurfaceWindowObserver& operator=(const ShellSurfaceWindowObserver&) =
-      delete;
-
-  ~ShellSurfaceWindowObserver() override {
-    if (window_) {
-      window_->RemoveObserver(this);
-      window_ = nullptr;
-    }
-  }
-
-  bool has_delegate() const { return has_delegate_; }
-
-  // aura::WindowObserver:
-  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
-    DCHECK_EQ(window_, window);
-
-    if (!visible) {
-      has_delegate_ = ash::WindowState::Get(window_)->HasDelegate();
-      window_->RemoveObserver(this);
-      window_ = nullptr;
-    }
-  }
-
- private:
-  raw_ptr<aura::Window> window_;
-  bool has_delegate_;
-};
-
-}  // namespace
-
 // Test that when a shell surface is destroyed during its dragging, its window
 // delegate should be reset properly.
 TEST_F(ClientControlledShellSurfaceTest, CloseWindowWhenDraggingTest) {
@@ -1324,12 +1281,22 @@ TEST_F(ClientControlledShellSurfaceTest, CloseWindowWhenDraggingTest) {
 
   aura::Window* window = shell_surface->GetWidget()->GetNativeWindow();
   EXPECT_TRUE(ash::WindowState::Get(window)->is_dragged());
-  auto observer = std::make_unique<ShellSurfaceWindowObserver>(window);
-  EXPECT_TRUE(observer->has_delegate());
+  EXPECT_TRUE(ash::WindowState::Get(window)->HasDelegate());
+
+  // The shell surface window should be hidden first and at that time its
+  // window delegate should have been properly reset.
+  bool has_delegate = true;
+  aura::test::NiceMockWindowObserver observer(window);
+  EXPECT_CALL(observer, OnWindowVisibilityChanged).Times(testing::AnyNumber());
+  EXPECT_CALL(observer, OnWindowVisibilityChanged(window, false))
+      .WillOnce([&]() {
+        has_delegate = ash::WindowState::Get(window)->HasDelegate();
+        observer.Reset();
+      });
 
   // Destroy the window.
   shell_surface.reset();
-  EXPECT_FALSE(observer->has_delegate());
+  EXPECT_FALSE(has_delegate);
 }
 
 namespace {

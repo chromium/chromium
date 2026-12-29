@@ -53,6 +53,7 @@
 #include "components/viz/common/resources/shared_image_format.h"
 #include "components/viz/service/surfaces/surface.h"
 #include "components/viz/service/surfaces/surface_manager.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
@@ -60,6 +61,7 @@
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/capture_client.h"
 #include "ui/aura/client/capture_client_observer.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_delegate.h"
 #include "ui/aura/window_event_dispatcher.h"
@@ -107,38 +109,6 @@ const viz::SharedImageFormat kOpaqueFormat = viz::SinglePlaneFormat::kRGBX_8888;
 using ShellSurfaceTest = test::ExoTestBase;
 
 namespace {
-
-class DestructionVisibilityObserver : public aura::WindowObserver {
- public:
-  explicit DestructionVisibilityObserver(aura::Window* window) {
-    observation_.Observe(window);
-  }
-
-  DestructionVisibilityObserver(const DestructionVisibilityObserver&) = delete;
-  DestructionVisibilityObserver& operator=(
-      const DestructionVisibilityObserver&) = delete;
-
-  ~DestructionVisibilityObserver() override = default;
-
-  void OnWindowVisibilityChanging(aura::Window* window, bool visible) override {
-    if (window->is_destroying()) {
-      visibility_changed_while_destroying_ = true;
-    }
-  }
-
-  void OnWindowDestroying(aura::Window* window) override {
-    observation_.Reset();
-  }
-
-  bool visibility_changed_while_destroying() const {
-    return visibility_changed_while_destroying_;
-  }
-
- private:
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
-  bool visibility_changed_while_destroying_ = false;
-};
 
 bool HasBackdrop() {
   ash::WorkspaceController* wc = ash::ShellTestApi().workspace_controller();
@@ -5980,12 +5950,17 @@ TEST_F(ShellSurfaceTest, WidgetTeardownDisconnectsRootSurface) {
   EXPECT_TRUE(shell_surface->root_surface());
 
   aura::Window* native_window = shell_surface->GetWidget()->GetNativeWindow();
-  DestructionVisibilityObserver visibility_observer(native_window);
+  aura::test::NiceMockWindowObserver visibility_observer(native_window);
+  EXPECT_CALL(visibility_observer, OnWindowVisibilityChanging)
+      .WillRepeatedly([](aura::Window* window, bool) {
+        EXPECT_FALSE(window->is_destroying());
+      });
+  EXPECT_CALL(visibility_observer, OnWindowDestroying(native_window))
+      .WillOnce([&]() { visibility_observer.Reset(); });
 
   delete native_window;
   EXPECT_FALSE(shell_surface->GetWidget());
   EXPECT_FALSE(shell_surface->root_surface());
-  EXPECT_FALSE(visibility_observer.visibility_changed_while_destroying());
 }
 
 }  // namespace exo

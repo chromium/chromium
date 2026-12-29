@@ -13,10 +13,11 @@
 #include "ash/wm/desks/desks_util.h"
 #include "base/test/test_future.h"
 #include "chrome/test/base/chrome_ash_test_base.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window.h"
-#include "ui/aura/window_observer.h"
 #include "ui/display/types/display_constants.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/widget/widget.h"
@@ -84,25 +85,14 @@ TEST_F(IsolatedWebAppInstallerShelfItemControllerTest, GetContextMenu) {
   EXPECT_EQ(menu->GetCommandIdAt(0), ash::MENU_CLOSE);
 }
 
-class TestObserver : public aura::WindowObserver {
- public:
-  explicit TestObserver(base::OnceClosure callback)
-      : callback_(std::move(callback)) {}
-
-  void OnWindowDestroyed(aura::Window* window) override {
-    std::move(callback_).Run();
-  }
-
- private:
-  base::OnceClosure callback_;
-};
-
 TEST_F(IsolatedWebAppInstallerShelfItemControllerTest, ExecuteClosingCommand) {
   CreateWindowAndAddToShelf("test_id");
   base::test::TestFuture<void> future;
 
-  TestObserver observer(future.GetCallback());
-  window()->AddObserver(&observer);
+  aura::test::NiceMockWindowObserver observer(window());
+  EXPECT_CALL(observer, OnWindowDestroyed(window())).WillOnce([&]() {
+    future.GetCallback().Run();
+  });
 
   shelf_model()
       ->GetShelfItemDelegate(ash::ShelfID("test_id"))

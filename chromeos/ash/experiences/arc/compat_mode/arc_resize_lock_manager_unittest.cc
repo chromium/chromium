@@ -20,39 +20,15 @@
 #include "chromeos/ash/experiences/arc/compat_mode/test/compat_mode_test_base.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/aura_constants.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
-#include "ui/aura/window_observer.h"
 #include "ui/base/class_property.h"
 
 namespace arc {
 namespace {
-
-class ScopedWindowPropertyObserver : public aura::WindowObserver {
- public:
-  using WindowPropertyChangedCallback =
-      base::RepeatingCallback<void(aura::Window*, const void*, intptr_t)>;
-
-  ScopedWindowPropertyObserver(aura::Window* window,
-                               WindowPropertyChangedCallback on_changed)
-      : on_changed_(std::move(on_changed)) {
-    observer_.Observe(window);
-  }
-  ~ScopedWindowPropertyObserver() override { observer_.Reset(); }
-
-  // aura::WindowObserver:
-  void OnWindowPropertyChanged(aura::Window* window,
-                               const void* key,
-                               intptr_t old) override {
-    on_changed_.Run(window, key, old);
-  }
-  void OnWindowDestroying(aura::Window* window) override { observer_.Reset(); }
-
- private:
-  WindowPropertyChangedCallback on_changed_;
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observer_{this};
-};
 
 class TestCompatModeButtonController : public CompatModeButtonController {
  public:
@@ -334,16 +310,13 @@ TEST_F(ArcResizeLockManagerTest, TestShadowPropertyChange) {
   arc_window->SetProperty(ash::kAppIDKey, std::string("app-id"));
 
   bool resize_shadow_updated = false;
-  ScopedWindowPropertyObserver observer(
-      arc_window.get(),
-      base::BindLambdaForTesting([&resize_shadow_updated](aura::Window* window,
-                                                          const void* key,
-                                                          intptr_t old) {
-        if (key != ash::kResizeShadowTypeKey) {
-          return;
+  aura::test::NiceMockWindowObserver observer(arc_window.get());
+  EXPECT_CALL(observer, OnWindowPropertyChanged)
+      .WillRepeatedly([&](aura::Window* window, const void* key, intptr_t) {
+        if (key == ash::kResizeShadowTypeKey) {
+          resize_shadow_updated = true;
         }
-        resize_shadow_updated = true;
-      }));
+      });
 
   // Unlocked by default.
   EXPECT_EQ(arc_window->GetProperty(ash::kResizeShadowTypeKey),

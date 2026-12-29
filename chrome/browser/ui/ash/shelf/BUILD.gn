@@ -278,7 +278,9 @@ source_set("unit_tests") {
     "//extensions/browser",
     "//extensions/common",
     "//services/network/public/cpp",
+    "//testing/gmock",
     "//testing/gtest",
+    "//ui/aura:test_support",
   ]
 }
 

@@ -122,6 +122,7 @@
 #include "ui/aura/scoped_keyboard_hook.h"
 #include "ui/aura/test/aura_test_helper.h"
 #include "ui/aura/test/aura_test_utils.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_cursor_client.h"
 #include "ui/aura/test/test_screen.h"
 #include "ui/aura/test/test_window_delegate.h"
@@ -326,38 +327,6 @@ class TestWindowObserver : public aura::WindowObserver {
 
   // Was |window_| destroyed?
   bool destroyed_ = false;
-};
-
-// WindowObserver that runs a callback when the observed window is destroying.
-class WindowDestroyingObserver : public aura::WindowObserver {
- public:
-  WindowDestroyingObserver(aura::Window* window,
-                           base::OnceClosure on_destroying)
-      : window_(window), on_destroying_(std::move(on_destroying)) {
-    window_->AddObserver(this);
-  }
-
-  WindowDestroyingObserver(const WindowDestroyingObserver&) = delete;
-  WindowDestroyingObserver& operator=(const WindowDestroyingObserver&) = delete;
-
-  ~WindowDestroyingObserver() override {
-    if (window_) {
-      window_->RemoveObserver(this);
-    }
-  }
-
-  void OnWindowDestroying(aura::Window* window) override {
-    CHECK_EQ(window, window_);
-    window_->RemoveObserver(this);
-    window_ = nullptr;
-    if (on_destroying_) {
-      std::move(on_destroying_).Run();
-    }
-  }
-
- private:
-  raw_ptr<aura::Window> window_;
-  base::OnceClosure on_destroying_;
 };
 
 class FakeWindowEventDispatcher : public aura::WindowEventDispatcher {
@@ -2117,12 +2086,11 @@ TEST_F(RenderWidgetHostViewAuraTest,
   aura::Window* popup1_window = view_->GetNativeView();
   ASSERT_TRUE(popup1_window);
 
-  bool destroyed_parent = false;
-  WindowDestroyingObserver observer(
-      popup1_window, base::BindLambdaForTesting([&]() {
-        destroyed_parent = true;
-        parent_view_.ExtractAsDangling()->DestroyOrDefer();
-      }));
+  aura::test::NiceMockWindowObserver observer(popup1_window);
+  EXPECT_CALL(observer, OnWindowDestroying(popup1_window)).WillOnce([&]() {
+    observer.Reset();
+    parent_view_.ExtractAsDangling()->DestroyOrDefer();
+  });
 
   // Clear fixture pointers to popup 1 before popup 2's InitAsPopup() shuts it
   // down.
@@ -2137,7 +2105,6 @@ TEST_F(RenderWidgetHostViewAuraTest,
   popup2->InitAsPopup(parent_view_, gfx::Rect(20, 20, 100, 100),
                       gfx::Rect(20, 20, 1, 1));
 
-  EXPECT_TRUE(destroyed_parent);
   EXPECT_EQ(nullptr, parent_view_);
   EXPECT_FALSE(popup2_weak);
   EXPECT_FALSE(popup2_host_weak);

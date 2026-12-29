@@ -4,11 +4,9 @@
 
 #include "content/browser/renderer_host/render_widget_host_view_aura.h"
 
-#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
-#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -37,12 +35,13 @@
 #include "content/shell/common/shell_switches.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/switches.h"
 #include "ui/aura/client/focus_change_observer.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
-#include "ui/aura/window_observer.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/test/clipboard_test_util.h"
@@ -1070,36 +1069,6 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewAuraHideCursorOnTypingBrowserTest,
 }
 #endif  // BUILDFLAG(IS_WIN)
 
-namespace {
-
-// Observes `window` and synchronously runs `on_destroyed_` from within
-// OnWindowDestroyed(), after the delegate's OnWindowDestroyed() has run
-// (i.e. after ~RenderWidgetHostViewAura()) but before ClearProperties().
-class ScopedWindowDestroyedObserver : public aura::WindowObserver {
- public:
-  ScopedWindowDestroyedObserver(aura::Window* window,
-                                base::OnceClosure on_destroyed)
-      : window_(window), on_destroyed_(std::move(on_destroyed)) {
-    window_->AddObserver(this);
-  }
-  ~ScopedWindowDestroyedObserver() override {
-    if (window_) {
-      window_->RemoveObserver(this);
-    }
-  }
-
-  void OnWindowDestroyed(aura::Window* window) override {
-    std::move(on_destroyed_).Run();
-    window_ = nullptr;
-  }
-
- private:
-  raw_ptr<aura::Window> window_;
-  base::OnceClosure on_destroyed_;
-};
-
-}  // namespace
-
 class RenderWidgetHostViewAuraTeardownEventTest : public ContentBrowserTest {
  public:
   RenderWidgetHostViewAuraTeardownEventTest() = default;
@@ -1183,11 +1152,11 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewAuraTeardownEventTest,
   // so by the time our observer runs, ~RenderWidgetHostViewAura() has already
   // executed and the property must be null.
   bool focus_observer_cleared = false;
-  ScopedWindowDestroyedObserver check(
-      window, base::BindLambdaForTesting([&]() {
-        focus_observer_cleared =
-            (aura::client::GetFocusChangeObserver(window) == nullptr);
-      }));
+  aura::test::NiceMockWindowObserver check(window);
+  EXPECT_CALL(check, OnWindowDestroyed(window)).WillOnce([&]() {
+    focus_observer_cleared =
+        (aura::client::GetFocusChangeObserver(window) == nullptr);
+  });
 
   aura_view->Shutdown();
   EXPECT_TRUE(focus_observer_cleared);
