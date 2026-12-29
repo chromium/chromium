@@ -1508,20 +1508,30 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
   int initialInnerHeight =
       GetWidth([ChromeEarlGrey evaluateJavaScript:@"window.innerHeight"]);
+  [ChromeEarlGrey
+      evaluateJavaScriptForSideEffect:
+          @"window.__resizeCount = 0;"
+          @"window.addEventListener('resize', () => { window.__resizeCount++; "
+          @"});"];
 
   // Focus the input element.
   [[EarlGrey selectElementWithMatcher:chrome_test_util::WebViewMatcher()]
       performAction:chrome_test_util::TapWebElementWithId("target")];
   [ChromeEarlGrey waitForKeyboardToAppear];
 
-  // The WebKit layout viewport (window.innerHeight) should not shrink by the
-  // keyboard height when the keyboard appears.
+  // The WebKit layout viewport (window.innerHeight) should not resize when the
+  // keyboard appears (neither shrinking for the keyboard nor growing when the
+  // bottom toolbar collapses above the keyboard).
   int innerHeightWithKeyboard =
       GetWidth([ChromeEarlGrey evaluateJavaScript:@"window.innerHeight"]);
   GREYAssertEqual(
       initialInnerHeight, innerHeightWithKeyboard,
-      @"Layout viewport window.innerHeight should not shrink by the "
-      @"keyboard height.");
+      @"Layout viewport window.innerHeight should not change when the "
+      @"keyboard appears.");
+  int resizeCountWithKeyboard =
+      GetWidth([ChromeEarlGrey evaluateJavaScript:@"window.__resizeCount"]);
+  GREYAssertEqual(0, resizeCountWithKeyboard,
+                  @"Focusing an input should not fire window resize events.");
 
   // Check that the target input element is not covered by the fixed bottom bar.
   // Wait for WebKit's scroll-to-focus animation to settle and verify the bottom
@@ -1543,6 +1553,12 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [ChromeEarlGrey evaluateJavaScriptForSideEffect:
                       @"document.getElementById('target').blur()"];
   [ChromeEarlGrey waitForKeyboardToDisappear];
+
+  int resizeCountAfterDismiss =
+      GetWidth([ChromeEarlGrey evaluateJavaScript:@"window.__resizeCount"]);
+  GREYAssertEqual(
+      0, resizeCountAfterDismiss,
+      @"Dismissing the keyboard should not fire window resize events.");
 
   // Repeat focus to verify consistency across repeat focuses.
   [[EarlGrey selectElementWithMatcher:chrome_test_util::WebViewMatcher()]
@@ -1840,17 +1856,6 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
 // This is currently needed to prevent this test case from being ignored.
 - (void)testEmpty {
-}
-
-// TODO(crbug.com/596811798): Re-enable once `ForceFullscreenFeature::kKeyboard`
-// preserves `obscuredContentInsets` when the bottom toolbar collapses above the
-// keyboard.
-- (void)testFixedBottomElementWithFocusedInput {
-  if ([ChromeEarlGrey isSplitToolbarMode]) {
-    EARL_GREY_TEST_SKIPPED(
-        @"Skipped on iPhone with bottom omnibox due to crbug.com/596811798.");
-  }
-  [super testFixedBottomElementWithFocusedInput];
 }
 
 @end

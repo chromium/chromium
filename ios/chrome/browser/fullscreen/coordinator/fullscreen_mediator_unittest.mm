@@ -7,6 +7,7 @@
 #import "base/memory/raw_ptr.h"
 #import "base/memory/ref_counted.h"
 #import "base/memory/scoped_refptr.h"
+#import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
@@ -35,6 +36,13 @@
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/page_transition_types.h"
+
+namespace {
+
+// Software keyboard height used by keyboard inset tests.
+constexpr CGFloat kKeyboardHeight = 300.0;
+
+}  // namespace
 
 // Test pan gesture recognizer subclass that stores translation without
 // requiring an active touch sequence.
@@ -897,7 +905,6 @@ TEST_F(FullscreenMediatorTest,
 // insets.
 TEST_F(FullscreenMediatorTest, KeyboardInsetUpdatesScrollViewInsetsOnly) {
   constexpr CGFloat kBottomToolbarHeight = 60.0;
-  constexpr CGFloat kKeyboardHeight = 300.0;
 
   observer_.set_max_bottom_inset(kBottomToolbarHeight);
   auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
@@ -945,6 +952,59 @@ TEST_F(FullscreenMediatorTest, KeyboardInsetUpdatesScrollViewInsetsOnly) {
             expected_resting_bottom_inset);
   EXPECT_EQ(scroll_view.horizontalScrollIndicatorInsets.bottom,
             expected_resting_bottom_inset);
+}
+
+// Tests that keyboard-forced fullscreen (bottom omnibox collapsing above the
+// keyboard) preserves `webView.obscuredInsets` while still expanding the
+// scroll view's bottom `contentInset` for the keyboard.
+TEST_F(FullscreenMediatorTest,
+       KeyboardForceFullscreenPreservesWebViewObscuredInsets) {
+  constexpr CGFloat kBottomToolbarHeight = 96.0;
+
+  observer_.set_max_bottom_inset(kBottomToolbarHeight);
+  auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  auto capture =
+      CaptureObscuredInsets(browser_->GetWebStateList()->GetActiveWebState());
+  agent_->InvalidateInsetRange();
+
+  CGFloat expected_resting_bottom_inset = 0.0;
+  CGFloat expected_keyboard_bottom_inset =
+      kKeyboardHeight - kBottomToolbarHeight;
+  if (@available(iOS 26, *)) {
+    expected_resting_bottom_inset = kBottomToolbarHeight;
+    expected_keyboard_bottom_inset = kKeyboardHeight;
+  }
+
+  ASSERT_EQ(capture->applied_insets.bottom, kBottomToolbarHeight);
+  ASSERT_EQ(scroll_view.contentInset.bottom, expected_resting_bottom_inset);
+
+  // Collapse the bottom toolbar above the keyboard and apply the keyboard
+  // obscured inset. Reset `applied_insets` and wait for the animation to settle
+  // so iOS 26+'s per-frame settle path actively applies the preserved insets.
+  capture->applied_insets = UIEdgeInsetsZero;
+  [mediator_ forceFullscreen:YES feature:ForceFullscreenFeature::kKeyboard];
+  agent_->SetKeyboardObscuredInset(kKeyboardHeight);
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^bool {
+        return !agent_->is_animating();
+      }));
+
+  EXPECT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+  EXPECT_EQ(capture->applied_insets.bottom, kBottomToolbarHeight);
+  EXPECT_EQ(scroll_view.contentInset.bottom, expected_keyboard_bottom_inset);
+
+  // Dismiss the keyboard and release forced fullscreen.
+  agent_->SetKeyboardObscuredInset(0.0);
+  capture->applied_insets = UIEdgeInsetsZero;
+  [mediator_ forceFullscreen:NO feature:ForceFullscreenFeature::kKeyboard];
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^bool {
+        return !agent_->is_animating();
+      }));
+
+  EXPECT_EQ(agent_->State(), FullscreenState::kUIExpanded);
+  EXPECT_EQ(capture->applied_insets.bottom, kBottomToolbarHeight);
+  EXPECT_EQ(scroll_view.contentInset.bottom, expected_resting_bottom_inset);
 }
 
 // Tests that transitioning from a docked keyboard to a floating keyboard via
@@ -1621,7 +1681,6 @@ TEST_F(FullscreenMediatorTest,
     GTEST_SKIP() << "Per-frame inset interpolation is iOS 26+ only.";
   }
 
-  constexpr CGFloat kKeyboardHeight = 300.0;
   const UIEdgeInsets expanded_insets = UIEdgeInsetsMake(50.0, 0, 60.0, 0);
   observer_.set_top_obscured_inset(expanded_insets.top);
   observer_.set_max_bottom_inset(expanded_insets.bottom);

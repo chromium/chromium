@@ -537,6 +537,13 @@ void FullscreenBrowserAgent::BroadcastUpdatedState(base::TimeDelta duration) {
   }
   updating_insets_ = false;
 
+  // Collapsing the bottom toolbar above the keyboard must not resize the web
+  // view's layout viewport (`obscuredContentInsets` / `WKWebView.frame`), so
+  // keep `insets_` unchanged while `kKeyboard` is the sole forcing feature.
+  if (ShouldPreserveInsets()) {
+    insets_ = old_insets;
+  }
+
   // When the inset range changes mid-animation (e.g. rotation or omnibox
   // position switch), snap the inset interpolation baseline to the new insets
   // so subsequent display-link ticks do not interpolate from stale
@@ -550,11 +557,16 @@ void FullscreenBrowserAgent::BroadcastUpdatedState(base::TimeDelta duration) {
   }
 
   UIEdgeInsets new_content_insets = content_insets();
+  const bool progress_changed =
+      last_broadcast_top_progress_ != top_progress_ ||
+      last_broadcast_bottom_progress_ != bottom_progress_;
   if (!UIEdgeInsetsEqualToEdgeInsets(old_insets, insets_) ||
       !UIEdgeInsetsEqualToEdgeInsets(last_broadcast_content_insets_,
                                      new_content_insets) ||
-      snapped_interpolated_insets) {
+      progress_changed || snapped_interpolated_insets) {
     last_broadcast_content_insets_ = new_content_insets;
+    last_broadcast_top_progress_ = top_progress_;
+    last_broadcast_bottom_progress_ = bottom_progress_;
     for (auto& observer : observers_) {
       observer.DidUpdateState(this);
     }
@@ -681,18 +693,29 @@ bool FullscreenBrowserAgent::IsForceFullscreen() const {
   return !forced_features_.empty();
 }
 
+bool FullscreenBrowserAgent::ShouldPreserveInsets() const {
+  return IsEnabled() && !invalidating_inset_range_ &&
+         forced_features_ ==
+             ForceFullscreenFeatureSet{ForceFullscreenFeature::kKeyboard};
+}
+
 void FullscreenBrowserAgent::ForceFullscreen(PassKey pass_key,
                                              bool enable,
                                              ForceFullscreenFeature feature) {
   const bool was_forced = IsForceFullscreen();
+  const bool was_preserving_insets = ShouldPreserveInsets();
   if (enable) {
     forced_features_.Put(feature);
   } else {
     forced_features_.Remove(feature);
   }
   // Skip transitioning (and recording the metric) if forced state did not
-  // change.
+  // change, but resync insets if another forcing feature ended inset
+  // preservation.
   if (was_forced == IsForceFullscreen()) {
+    if (was_preserving_insets && !ShouldPreserveInsets()) {
+      NotifyObserversOfUpdatedState();
+    }
     return;
   }
   FullscreenModeTransitionTrigger trigger = TriggerForForcedFeature(feature);
@@ -705,7 +728,13 @@ void FullscreenBrowserAgent::ForceFullscreen(PassKey pass_key,
   } else {
     const bool was_collapsed =
         std::exchange(was_collapsed_before_force_, false);
-    if (!IsEnabled() || was_collapsed) {
+    if (!IsEnabled()) {
+      return;
+    }
+    if (was_collapsed) {
+      if (was_preserving_insets) {
+        NotifyObserversOfUpdatedState();
+      }
       return;
     }
     FullscreenModeTransitionTrigger exit_trigger =
@@ -729,9 +758,13 @@ void FullscreenBrowserAgent::ExitForceFullscreen(
 void FullscreenBrowserAgent::ClearForceFullscreen(
     PassKey pass_key,
     ForceFullscreenFeature feature) {
+  const bool was_preserving_insets = ShouldPreserveInsets();
   forced_features_.Remove(feature);
   if (!IsForceFullscreen()) {
     was_collapsed_before_force_ = false;
+  }
+  if (was_preserving_insets && !ShouldPreserveInsets()) {
+    NotifyObserversOfUpdatedState();
   }
 }
 

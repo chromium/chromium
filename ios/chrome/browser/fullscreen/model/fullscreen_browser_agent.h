@@ -269,6 +269,13 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
   // `FlushPendingNotifications()`.
   void BroadcastInterpolatedProgress(double eased_progress);
 
+  // Returns whether `insets_` should remain unchanged during state updates.
+  // True when `ForceFullscreenFeature::kKeyboard` is the sole forcing feature
+  // and fullscreen is neither disabled nor invalidating its inset range, so
+  // collapsing the bottom toolbar above the keyboard does not resize the web
+  // view's layout viewport.
+  bool ShouldPreserveInsets() const;
+
   base::ObserverList<FullscreenBrowserAgentObserver, true> observers_;
 
   // The number of features currently disabling fullscreen.
@@ -375,8 +382,10 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
   // The obscured inset for the keyboard when visible.
   CGFloat keyboard_obscured_inset_ = 0.0;
 
-  // The most recently broadcast content insets.
+  // The most recently broadcast content insets and fullscreen progress.
   UIEdgeInsets last_broadcast_content_insets_ = UIEdgeInsetsZero;
+  CGFloat last_broadcast_top_progress_ = 1.0;
+  CGFloat last_broadcast_bottom_progress_ = 1.0;
 
   base::WeakPtrFactory<FullscreenBrowserAgent> weak_ptr_factory_{this};
 };

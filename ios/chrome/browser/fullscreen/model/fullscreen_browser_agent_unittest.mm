@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 
+#import <optional>
 #import <vector>
 
 #import "base/scoped_observation.h"
@@ -18,6 +19,14 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/common/material_timing.h"
 #import "testing/platform_test.h"
+
+namespace {
+
+// Bottom toolbar inset range used by keyboard forced-fullscreen tests.
+constexpr CGFloat kMinBottomInset = 20.0;
+constexpr CGFloat kMaxBottomInset = 96.0;
+
+}  // namespace
 
 // A test FullscreenBrowserAgentObserver.
 class TestFullscreenBrowserAgentObserver
@@ -161,9 +170,30 @@ class FullscreenBrowserAgentTest : public PlatformTest {
     agent->NotifyObserversOfInterpolatedProgress(eased_progress);
   }
 
+  // Creates `FullscreenBrowserAgent` on `browser_`, attaches a
+  // `RangeTestFullscreenBrowserAgentObserver` for `edge` with [`min`, `max`],
+  // and initializes its inset range.
+  FullscreenBrowserAgent* SetUpAgentWithInsetRange(UIRectEdge edge,
+                                                   CGFloat min,
+                                                   CGFloat max) {
+    FullscreenBrowserAgent::CreateForBrowser(browser_.get());
+    FullscreenBrowserAgent* agent =
+        FullscreenBrowserAgent::FromBrowser(browser_.get());
+    range_observation_.reset();
+    range_observer_.emplace(edge, min, max);
+    range_observation_.emplace(&*range_observer_);
+    range_observation_->Observe(agent);
+    agent->InvalidateInsetRange();
+    return agent;
+  }
+
   base::test::TaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
+  std::optional<RangeTestFullscreenBrowserAgentObserver> range_observer_;
+  std::optional<base::ScopedObservation<FullscreenBrowserAgent,
+                                        FullscreenBrowserAgentObserver>>
+      range_observation_;
 };
 
 // Tests that the FullscreenBrowserAgent can be created.
@@ -960,6 +990,134 @@ TEST_F(FullscreenBrowserAgentTest, ForceFullscreenMultipleFeatures) {
                          ForceFullscreenFeature::kFindInPage);
   EXPECT_FALSE(agent->IsForceFullscreen());
   EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+}
+
+// Tests that forcing fullscreen solely for `ForceFullscreenFeature::kKeyboard`
+// collapses progress and notifies `DidUpdateState()`, while preserving
+// `insets()` and `interpolated_insets()` across keyboard show/hide and still
+// updating `content_insets()` for the keyboard height.
+TEST_F(FullscreenBrowserAgentTest, ForceFullscreenKeyboardPreservesInsets) {
+  constexpr CGFloat kKeyboardHeight = 300.0;
+
+  FullscreenBrowserAgent* agent = SetUpAgentWithInsetRange(
+      UIRectEdgeBottom, kMinBottomInset, kMaxBottomInset);
+  ASSERT_EQ(kMaxBottomInset, agent->insets().bottom);
+
+  // Entering keyboard-forced fullscreen collapses progress and broadcasts
+  // `DidUpdateState()`, but keeps `insets()` and `interpolated_insets()` at the
+  // expanded height across animation frames.
+  range_observer_->did_update_called_ = false;
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kKeyboard);
+  NotifyInterpolatedProgress(agent, 0.5);
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+  EXPECT_TRUE(range_observer_->did_update_called_);
+  EXPECT_EQ(kMaxBottomInset, agent->insets().bottom);
+  EXPECT_EQ(kMaxBottomInset, agent->interpolated_insets().bottom);
+
+  // `SetKeyboardObscuredInset()` updates `content_insets().bottom` without
+  // mutating `insets()`.
+  agent->SetKeyboardObscuredInset(kKeyboardHeight);
+  EXPECT_EQ(kMaxBottomInset, agent->insets().bottom);
+  EXPECT_EQ(kKeyboardHeight, agent->content_insets().bottom);
+
+  // Releasing `kKeyboard` restores expanded progress and clears the keyboard
+  // content inset without ever changing `insets()`.
+  agent->SetKeyboardObscuredInset(0.0);
+  range_observer_->did_update_called_ = false;
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kKeyboard);
+  NotifyInterpolatedProgress(agent, 0.5);
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+  EXPECT_TRUE(range_observer_->did_update_called_);
+  EXPECT_EQ(kMaxBottomInset, agent->insets().bottom);
+  EXPECT_EQ(kMaxBottomInset, agent->interpolated_insets().bottom);
+  EXPECT_EQ(kMaxBottomInset, agent->content_insets().bottom);
+
+  // Entering `kKeyboard` from already-collapsed preserves collapsed insets.
+  agent->EnterFullscreen(PassKey(),
+                         FullscreenModeTransitionTrigger::kUserControlled,
+                         /*animated=*/false);
+  ASSERT_EQ(kMinBottomInset, agent->insets().bottom);
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kKeyboard);
+  EXPECT_EQ(kMinBottomInset, agent->insets().bottom);
+}
+
+// Tests that `ForceFullscreenFeature::kKeyboard` resyncs `insets()` when inset
+// preservation ends via another forcing feature, `ClearForceFullscreen()`,
+// `InvalidateInsetRange()`, disablers, or releasing `kKeyboard` back to a
+// previously collapsed state after a disabler expanded insets.
+TEST_F(FullscreenBrowserAgentTest,
+       ForceFullscreenKeyboardResyncsInsetsWhenPreservationEnds) {
+  FullscreenBrowserAgent* agent = SetUpAgentWithInsetRange(
+      UIRectEdgeBottom, kMinBottomInset, kMaxBottomInset);
+
+  // Adding another forcing feature while `kKeyboard` is active immediately
+  // unfreezes and updates `insets()` to the collapsed height.
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kKeyboard);
+  ASSERT_EQ(kMaxBottomInset, agent->insets().bottom);
+
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kFindInPage);
+  EXPECT_EQ(kMinBottomInset, agent->insets().bottom);
+
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kFindInPage);
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kKeyboard);
+  ASSERT_EQ(kMaxBottomInset, agent->insets().bottom);
+
+  // `ClearForceFullscreen(kKeyboard)` unfreezes and syncs collapsed insets.
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kKeyboard);
+  ASSERT_EQ(kMaxBottomInset, agent->insets().bottom);
+  agent->ClearForceFullscreen(PassKey(), ForceFullscreenFeature::kKeyboard);
+  EXPECT_EQ(kMinBottomInset, agent->insets().bottom);
+
+  // `InvalidateInsetRange()` updates insets even while `kKeyboard` is active.
+  agent->ExitFullscreen(PassKey(),
+                        FullscreenModeTransitionTrigger::kForcedByCode,
+                        /*animated=*/false);
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kKeyboard);
+  ASSERT_EQ(kMaxBottomInset, agent->insets().bottom);
+  agent->InvalidateInsetRange();
+  EXPECT_EQ(kMinBottomInset, agent->insets().bottom);
+
+  // Disablers take precedence over `kKeyboard` and update insets to expanded.
+  agent->IncrementDisabledCounter(
+      PassKey(), FullscreenModeTransitionTrigger::kDisabledByOverlay,
+      /*animated=*/false);
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+  EXPECT_EQ(kMaxBottomInset, agent->insets().bottom);
+  agent->DecrementDisabledCounter(PassKey());
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+  EXPECT_EQ(kMaxBottomInset, agent->insets().bottom);
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kKeyboard);
+
+  // If toolbars were collapsed before `kKeyboard` and a disabler expanded and
+  // re-entered `kKeyboard` (preserving expanded insets), releasing `kKeyboard`
+  // keeps toolbars collapsed and resyncs `insets()` back to collapsed.
+  agent->EnterFullscreen(PassKey(),
+                         FullscreenModeTransitionTrigger::kUserControlled,
+                         /*animated=*/false);
+  ASSERT_EQ(kMinBottomInset, agent->insets().bottom);
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kKeyboard);
+  agent->IncrementDisabledCounter(
+      PassKey(), FullscreenModeTransitionTrigger::kDisabledByOverlay,
+      /*animated=*/false);
+  ASSERT_EQ(kMaxBottomInset, agent->insets().bottom);
+  agent->DecrementDisabledCounter(PassKey());
+  ASSERT_EQ(FullscreenState::kUICollapsed, agent->State());
+  ASSERT_EQ(kMaxBottomInset, agent->insets().bottom);
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kKeyboard);
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+  EXPECT_EQ(kMinBottomInset, agent->insets().bottom);
 }
 
 // Tests that releasing forced fullscreen keeps toolbars collapsed if they were
