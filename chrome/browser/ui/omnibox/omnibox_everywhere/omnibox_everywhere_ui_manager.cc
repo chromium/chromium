@@ -1728,6 +1728,7 @@ content::WebContents* OmniboxEverywhereUIManager::OpenURLFromTab(
         navigation_handle_callback) {
   if (auto* service = GetOmniboxEverywhereService()) {
     service->OpenUrl(params.url, params.disposition, params.transition,
+                     /*extra_headers=*/"",
                      std::move(navigation_handle_callback));
   }
   return nullptr;

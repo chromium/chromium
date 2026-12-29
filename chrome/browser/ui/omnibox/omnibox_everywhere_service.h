@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
@@ -140,22 +141,32 @@ class OmniboxEverywhereService : public KeyedService {
   void OpenUrl(const GURL& url,
                ui::mojom::WindowOpenDisposition disposition,
                ui::PageTransition transition);
+  // Opens `url` in the last active browser window (or a new window if none
+  // exists). `extra_headers` uses `NavigateParams::extra_headers` format
+  // ("<name>: <value>\r\n") and is stripped on cross-origin redirects.
   virtual void OpenUrl(const GURL& url,
                        ui::mojom::WindowOpenDisposition disposition,
                        ui::PageTransition transition,
+                       const std::string& extra_headers,
                        base::OnceCallback<void(content::NavigationHandle&)>
                            navigation_handle_callback);
   // Opens `url` in a new browser window aligned with the popup widget.
+  // `extra_headers` uses `NavigateParams::extra_headers` format and is stripped
+  // on cross-origin redirects.
   virtual void OpenUrlInNewWindow(
       const GURL& url,
       ui::PageTransition transition,
+      const std::string& extra_headers,
       base::OnceCallback<void(content::NavigationHandle&)>
           navigation_handle_callback);
   // Opens the result of a submitted query, in a new window if
-  // `ShouldOpenQueryInNewWindow()` is true.
+  // `ShouldOpenQueryInNewWindow()` is true. `extra_headers` uses
+  // `NavigateParams::extra_headers` format and is stripped on cross-origin
+  // redirects.
   void OpenQueryUrl(const GURL& url,
                     ui::mojom::WindowOpenDisposition disposition,
                     ui::PageTransition transition,
+                    const std::string& extra_headers,
                     base::OnceCallback<void(content::NavigationHandle&)>
                         navigation_handle_callback = {});
 
@@ -194,6 +205,7 @@ class OmniboxEverywhereService : public KeyedService {
       const GURL& url,
       ui::mojom::WindowOpenDisposition disposition,
       ui::PageTransition transition,
+      const std::string& extra_headers,
       base::OnceCallback<void(content::NavigationHandle&)>
           navigation_handle_callback);
   void OnScreenshotDisclosureAccepted(base::OnceClosure on_accepted);

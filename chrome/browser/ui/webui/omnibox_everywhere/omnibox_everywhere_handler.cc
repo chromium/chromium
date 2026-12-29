@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_handler.h"
 
+#include <string>
 #include <utility>
 
 #include "base/strings/strcat.h"
@@ -33,6 +34,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
+#include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/omnibox/browser/searchbox.mojom-shared.h"
 #include "components/prefs/pref_service.h"
@@ -121,15 +123,23 @@ class OmniboxEverywhereClient : public ContextualOmniboxClient {
       const std::u16string& text,
       const AutocompleteMatch& match,
       const AutocompleteMatch& alternative_nav_match) override {
-    if (service_) {
-      service_->OpenQueryUrl(destination_url, disposition, transition);
+    if (!service_) {
+      return;
     }
+    std::string extra_headers;
+    for (const auto& header : match.extra_headers) {
+      base::StrAppend(&extra_headers,
+                      {header.first, ": ", header.second, "\r\n"});
+    }
+    service_->OpenQueryUrl(destination_url, disposition, transition,
+                           extra_headers);
   }
 
   void OpenUrl(GURL gurl,
                ui::mojom::WindowOpenDisposition disposition) override {
     if (service_) {
-      service_->OpenQueryUrl(gurl, disposition, ui::PAGE_TRANSITION_GENERATED);
+      service_->OpenQueryUrl(gurl, disposition, ui::PAGE_TRANSITION_GENERATED,
+                             /*extra_headers=*/"");
     }
   }
 
@@ -366,6 +376,7 @@ void OmniboxEverywhereHandler::OpenUrl(
         navigation_handle_callback) {
   if (service_) {
     service_->OpenQueryUrl(url, disposition, ui::PAGE_TRANSITION_GENERATED,
+                           /*extra_headers=*/"",
                            std::move(navigation_handle_callback));
   }
 }

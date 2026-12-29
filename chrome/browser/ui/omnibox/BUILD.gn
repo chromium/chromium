@@ -358,6 +358,7 @@ if (!is_android) {
     sources = [
       "alternate_nav_infobar_delegate_browsertest.cc",
       "omnibox_edit_model_browsertest.cc",
+      "omnibox_everywhere_service_browsertest.cc",
       "omnibox_metrics_browsertest.cc",
       "omnibox_search_aggregator_browsertest.cc",
     ]

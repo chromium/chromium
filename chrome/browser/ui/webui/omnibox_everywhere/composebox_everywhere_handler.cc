@@ -178,10 +178,12 @@ void ComposeboxEverywhereHandler::OpenUrl(
   }
   if (ShouldOpenInNewWindow(disposition)) {
     service_->OpenUrlInNewWindow(url, ui::PAGE_TRANSITION_GENERATED,
+                                 /*extra_headers=*/"",
                                  std::move(navigation_handle_callback));
     return;
   }
   service_->OpenUrl(url, disposition, ui::PAGE_TRANSITION_GENERATED,
+                    /*extra_headers=*/"",
                     std::move(navigation_handle_callback));
 }
 

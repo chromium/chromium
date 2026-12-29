@@ -568,7 +568,7 @@ void OmniboxEverywhereContextMenuController::ExecuteCommand(int command_id,
                     service->OpenQueryUrl(
                         match.destination_url,
                         ui::mojom::WindowOpenDisposition::kCurrentTab,
-                        ui::PAGE_TRANSITION_GENERATED);
+                        ui::PAGE_TRANSITION_GENERATED, /*extra_headers=*/"");
                   }
                 }
               },

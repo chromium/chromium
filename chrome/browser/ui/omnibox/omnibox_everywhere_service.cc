@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -347,19 +348,21 @@ void OmniboxEverywhereService::OpenUrl(
     const GURL& url,
     ui::mojom::WindowOpenDisposition disposition,
     ui::PageTransition transition) {
-  OpenUrl(url, disposition, transition, base::NullCallback());
+  OpenUrl(url, disposition, transition, /*extra_headers=*/"",
+          base::NullCallback());
 }
 
 void OmniboxEverywhereService::OpenUrl(
     const GURL& url,
     ui::mojom::WindowOpenDisposition disposition,
     ui::PageTransition transition,
+    const std::string& extra_headers,
     base::OnceCallback<void(content::NavigationHandle&)>
         navigation_handle_callback) {
   auto* browser_collection = ProfileBrowserCollection::GetForProfile(profile_);
   CHECK(browser_collection);
   BrowserWindowInterface* bwi = browser_collection->GetLastActiveBrowser();
-  NavigateInBrowserWindow(bwi, url, disposition, transition,
+  NavigateInBrowserWindow(bwi, url, disposition, transition, extra_headers,
                           std::move(navigation_handle_callback));
 }
 
@@ -368,6 +371,7 @@ void OmniboxEverywhereService::NavigateInBrowserWindow(
     const GURL& url,
     ui::mojom::WindowOpenDisposition disposition,
     ui::PageTransition transition,
+    const std::string& extra_headers,
     base::OnceCallback<void(content::NavigationHandle&)>
         navigation_handle_callback) {
   // Mark the NTP promo completed once a user (including one who opened Omnibox
@@ -391,6 +395,8 @@ void OmniboxEverywhereService::NavigateInBrowserWindow(
             : disposition;
   }
   params.window_action = NavigateParams::WindowAction::kShowWindow;
+  params.extra_headers = extra_headers;
+  params.remove_extra_headers_on_cross_origin_redirect = true;
 
   base::WeakPtr<content::NavigationHandle> handle = Navigate(&params);
   if (handle && navigation_handle_callback) {
@@ -442,6 +448,7 @@ gfx::Rect OmniboxEverywhereService::GetInPlaceWindowBounds() const {
 void OmniboxEverywhereService::OpenUrlInNewWindow(
     const GURL& url,
     ui::PageTransition transition,
+    const std::string& extra_headers,
     base::OnceCallback<void(content::NavigationHandle&)>
         navigation_handle_callback) {
   BrowserWindowInterface* bwi = nullptr;
@@ -458,22 +465,25 @@ void OmniboxEverywhereService::OpenUrlInNewWindow(
         initial_webui::NewWindowCreationSource::kNavigation);
   }
 
-  NavigateInBrowserWindow(bwi, url,
-                          ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-                          transition, std::move(navigation_handle_callback));
+  NavigateInBrowserWindow(
+      bwi, url, ui::mojom::WindowOpenDisposition::kNewForegroundTab, transition,
+      extra_headers, std::move(navigation_handle_callback));
 }
 
 void OmniboxEverywhereService::OpenQueryUrl(
     const GURL& url,
     ui::mojom::WindowOpenDisposition disposition,
     ui::PageTransition transition,
+    const std::string& extra_headers,
     base::OnceCallback<void(content::NavigationHandle&)>
         navigation_handle_callback) {
   if (ShouldOpenQueryInNewWindow(disposition)) {
-    OpenUrlInNewWindow(url, transition, std::move(navigation_handle_callback));
+    OpenUrlInNewWindow(url, transition, extra_headers,
+                       std::move(navigation_handle_callback));
     return;
   }
-  OpenUrl(url, disposition, transition, std::move(navigation_handle_callback));
+  OpenUrl(url, disposition, transition, extra_headers,
+          std::move(navigation_handle_callback));
 }
 
 // static

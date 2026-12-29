@@ -58,6 +58,8 @@
 #include "components/contextual_search/pref_names.h"
 #include "components/keyed_service/content/browser_context_keyed_service_factory.h"
 #include "components/omnibox/browser/autocomplete_match.h"
+#include "components/omnibox/browser/autocomplete_match_type.h"
+#include "components/omnibox/browser/omnibox_client.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
 #include "components/omnibox/common/input_state.h"
 #include "components/prefs/pref_service.h"
@@ -166,6 +168,7 @@ class MockOmniboxEverywhereService : public OmniboxEverywhereService {
               (const GURL& url,
                ui::mojom::WindowOpenDisposition disposition,
                ui::PageTransition transition,
+               const std::string& extra_headers,
                base::OnceCallback<void(content::NavigationHandle&)>
                    navigation_handle_callback),
               (override));
@@ -173,6 +176,7 @@ class MockOmniboxEverywhereService : public OmniboxEverywhereService {
               OpenUrlInNewWindow,
               (const GURL& url,
                ui::PageTransition transition,
+               const std::string& extra_headers,
                base::OnceCallback<void(content::NavigationHandle&)>
                    navigation_handle_callback),
               (override));
@@ -244,6 +248,7 @@ class MockOmniboxEverywherePage : public omnibox_everywhere::mojom::Page {
 class OmniboxEverywhereHandlerPublic : public OmniboxEverywhereHandler {
  public:
   using OmniboxEverywhereHandler::OmniboxEverywhereHandler;
+  using SearchboxHandler::client;
   using SearchboxHandler::CreateAutocompleteMatch;
 };
 
@@ -382,10 +387,10 @@ TEST_F(OmniboxEverywhereHandlerTest,
   ui::PageTransition captured_transition;
 
   EXPECT_CALL(*mock_service_,
-              OpenUrl(testing::_, testing::_, testing::_, testing::_))
+              OpenUrl(testing::_, testing::_, testing::_, "", testing::_))
       .WillOnce(
           [&](const GURL& url, ui::mojom::WindowOpenDisposition disposition,
-              ui::PageTransition transition,
+              ui::PageTransition transition, const std::string& extra_headers,
               base::OnceCallback<void(content::NavigationHandle&)> callback) {
             captured_url = url;
             captured_disposition = disposition;
@@ -432,10 +437,10 @@ TEST_F(OmniboxEverywhereHandlerTest,
   ui::PageTransition captured_transition;
 
   EXPECT_CALL(*mock_service_,
-              OpenUrl(testing::_, testing::_, testing::_, testing::_))
+              OpenUrl(testing::_, testing::_, testing::_, "", testing::_))
       .WillOnce(
           [&](const GURL& url, ui::mojom::WindowOpenDisposition disposition,
-              ui::PageTransition transition,
+              ui::PageTransition transition, const std::string& extra_headers,
               base::OnceCallback<void(content::NavigationHandle&)> callback) {
             captured_url = url;
             captured_disposition = disposition;
@@ -476,8 +481,8 @@ TEST_F(OmniboxEverywhereHandlerTest,
   base::HistogramTester histogram_tester;
 
   // 1. With Google DSE and the pref enabled, a typed query goes to AI Mode.
-  EXPECT_CALL(*mock_service_,
-              OpenUrl(testing::_, testing::_, testing::_, testing::_))
+  EXPECT_CALL(*mock_service_, OpenUrl(testing::_, testing::_, testing::_,
+                                      testing::_, testing::_))
       .Times(testing::AnyNumber());
   handler_->SubmitQuery("weather today", /*mouse_button=*/0, /*alt_key=*/false,
                         /*ctrl_key=*/false, /*meta_key=*/false,
@@ -489,7 +494,7 @@ TEST_F(OmniboxEverywhereHandlerTest,
   profile()->GetPrefs()->SetBoolean(
       omnibox_everywhere::prefs::kOmniboxEverywhereShowAiMode, false);
   EXPECT_CALL(*mock_service_,
-              OpenUrl(testing::_, testing::_, testing::_, testing::_))
+              OpenUrl(testing::_, testing::_, testing::_, "", testing::_))
       .Times(1);
   handler_->SubmitQuery("weather today", /*mouse_button=*/0, /*alt_key=*/false,
                         /*ctrl_key=*/false, /*meta_key=*/false,
@@ -510,9 +515,9 @@ TEST_F(OmniboxEverywhereHandlerTest,
 
   GURL captured_url;
   EXPECT_CALL(*mock_service_,
-              OpenUrl(testing::_, testing::_, testing::_, testing::_))
+              OpenUrl(testing::_, testing::_, testing::_, "", testing::_))
       .WillOnce([&](const GURL& url, ui::mojom::WindowOpenDisposition,
-                    ui::PageTransition,
+                    ui::PageTransition, const std::string&,
                     base::OnceCallback<void(content::NavigationHandle&)>) {
         captured_url = url;
       });
@@ -772,10 +777,10 @@ TEST_F(OmniboxEverywhereHandlerTest, OpenUrlForwardsToService) {
   GURL test_url("https://www.google.com");
   EXPECT_CALL(*mock_service_,
               OpenUrl(test_url, ui::mojom::WindowOpenDisposition::kCurrentTab,
-                      testing::_, testing::_))
+                      testing::_, "", testing::_))
       .WillOnce(
           [&](const GURL& url, ui::mojom::WindowOpenDisposition disposition,
-              ui::PageTransition transition,
+              ui::PageTransition transition, const std::string& extra_headers,
               base::OnceCallback<void(content::NavigationHandle&)> callback) {
             EXPECT_TRUE(ui::PageTransitionCoreTypeIs(
                 transition, ui::PAGE_TRANSITION_GENERATED));
@@ -792,7 +797,7 @@ TEST_F(OmniboxEverywhereHandlerTest, OpenUrlOpensNewWindowForAllQueries) {
 
   EXPECT_CALL(*mock_service_, OpenUrl).Times(0);
   EXPECT_CALL(*mock_service_,
-              OpenUrlInNewWindow(test_url, testing::_, testing::_));
+              OpenUrlInNewWindow(test_url, testing::_, "", testing::_));
   handler_->OpenUrl(test_url, ui::mojom::WindowOpenDisposition::kCurrentTab,
                     base::NullCallback());
   testing::Mock::VerifyAndClearExpectations(mock_service_.get());
@@ -802,10 +807,83 @@ TEST_F(OmniboxEverywhereHandlerTest, OpenUrlOpensNewWindowForAllQueries) {
   EXPECT_CALL(
       *mock_service_,
       OpenUrl(test_url, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
-              testing::_, testing::_));
+              testing::_, "", testing::_));
   handler_->OpenUrl(test_url,
                     ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
                     base::NullCallback());
+}
+
+TEST_F(OmniboxEverywhereHandlerTest, OnAutocompleteAcceptForwardsExtraHeaders) {
+  const GURL kGeminiUrl("https://gemini.google.com/prompt");
+  AutocompleteMatch match;
+  match.destination_url = kGeminiUrl;
+  match.extra_headers = {
+      {"X-Omnibox-Gemini", "hello%20world"},
+      {"X-Test-Header", "value"},
+  };
+
+  EXPECT_CALL(
+      *mock_service_,
+      OpenUrl(kGeminiUrl, ui::mojom::WindowOpenDisposition::kCurrentTab,
+              testing::_,
+              "X-Omnibox-Gemini: hello%20world\r\nX-Test-Header: value\r\n",
+              testing::_))
+      .WillOnce([](const GURL&, ui::mojom::WindowOpenDisposition,
+                   ui::PageTransition transition, const std::string&,
+                   base::OnceCallback<void(content::NavigationHandle&)>) {
+        EXPECT_TRUE(ui::PageTransitionCoreTypeIs(transition,
+                                                 ui::PAGE_TRANSITION_KEYWORD));
+      });
+
+  handler_->client()->OnAutocompleteAccept(
+      kGeminiUrl, /*post_content=*/nullptr,
+      ui::mojom::WindowOpenDisposition::kCurrentTab,
+      ui::PAGE_TRANSITION_KEYWORD,
+      omnibox::AutocompleteMatchType::kSearchOtherEngine,
+      base::TimeTicks::Now(), /*destination_url_entered_without_scheme=*/false,
+      /*destination_url_entered_with_http_scheme=*/false,
+      u"@gemini hello world", match, AutocompleteMatch());
+  testing::Mock::VerifyAndClearExpectations(mock_service_.get());
+
+  const GURL kPlainUrl("https://www.google.com/search?q=hello");
+  AutocompleteMatch plain_match;
+  plain_match.destination_url = kPlainUrl;
+  EXPECT_CALL(*mock_service_,
+              OpenUrl(kPlainUrl, ui::mojom::WindowOpenDisposition::kCurrentTab,
+                      testing::_, "", testing::_));
+  handler_->client()->OnAutocompleteAccept(
+      kPlainUrl, /*post_content=*/nullptr,
+      ui::mojom::WindowOpenDisposition::kCurrentTab,
+      ui::PAGE_TRANSITION_GENERATED,
+      omnibox::AutocompleteMatchType::kSearchWhatYouTyped,
+      base::TimeTicks::Now(), /*destination_url_entered_without_scheme=*/false,
+      /*destination_url_entered_with_http_scheme=*/false, u"hello", plain_match,
+      AutocompleteMatch());
+}
+
+TEST_F(OmniboxEverywhereHandlerTest,
+       OnAutocompleteAcceptForwardsExtraHeadersInNewWindow) {
+  base::test::ScopedFeatureList feature_list(
+      omnibox::kOmniboxEverywhereNewWindowForAllQueries);
+  const GURL kGeminiUrl("https://gemini.google.com/prompt");
+  AutocompleteMatch match;
+  match.destination_url = kGeminiUrl;
+  match.extra_headers = {{"X-Omnibox-Gemini", "hello%20world"}};
+
+  EXPECT_CALL(*mock_service_, OpenUrl).Times(0);
+  EXPECT_CALL(
+      *mock_service_,
+      OpenUrlInNewWindow(kGeminiUrl, testing::_,
+                         "X-Omnibox-Gemini: hello%20world\r\n", testing::_));
+
+  handler_->client()->OnAutocompleteAccept(
+      kGeminiUrl, /*post_content=*/nullptr,
+      ui::mojom::WindowOpenDisposition::kCurrentTab,
+      ui::PAGE_TRANSITION_KEYWORD,
+      omnibox::AutocompleteMatchType::kSearchOtherEngine,
+      base::TimeTicks::Now(), /*destination_url_entered_without_scheme=*/false,
+      /*destination_url_entered_with_http_scheme=*/false,
+      u"@gemini hello world", match, AutocompleteMatch());
 }
 
 TEST_F(OmniboxEverywhereHandlerTest, DismissPromoUpdatesFrePreference) {
@@ -1338,10 +1416,10 @@ TEST_F(OmniboxEverywhereHandlerTest,
   ui::mojom::WindowOpenDisposition captured_disposition;
   ui::PageTransition captured_transition;
   EXPECT_CALL(*factory_service,
-              OpenUrl(testing::_, testing::_, testing::_, testing::_))
+              OpenUrl(testing::_, testing::_, testing::_, "", testing::_))
       .WillOnce(
           [&](const GURL& url, ui::mojom::WindowOpenDisposition disposition,
-              ui::PageTransition transition,
+              ui::PageTransition transition, const std::string& extra_headers,
               base::OnceCallback<void(content::NavigationHandle&)> callback) {
             captured_url = url;
             captured_disposition = disposition;
@@ -1997,13 +2075,13 @@ TEST_F(OmniboxEverywhereHandlerTest,
 
   const GURL kUploadedImageUrl(
       "https://www.google.com/search?q=uploaded+image+query&udm=50");
-  EXPECT_CALL(*factory_service,
-              OpenUrlInNewWindow(testing::_, testing::_, testing::_))
+  EXPECT_CALL(*factory_service, OpenUrlInNewWindow(testing::_, testing::_,
+                                                   testing::_, testing::_))
       .Times(0);
   EXPECT_CALL(
       *factory_service,
       OpenUrl(kUploadedImageUrl, ui::mojom::WindowOpenDisposition::kCurrentTab,
-              testing::_, testing::_))
+              testing::_, "", testing::_))
       .Times(1);
   composebox_handler.ProcessContextAndOpenUrl(
       kUploadedImageUrl, ui::mojom::WindowOpenDisposition::kCurrentTab);
@@ -2026,7 +2104,7 @@ TEST_F(OmniboxEverywhereHandlerTest,
   EXPECT_CALL(*factory_service,
               OpenUrl(kScreenshotUrl,
                       ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
-                      testing::_, testing::_));
+                      testing::_, "", testing::_));
   composebox_handler.OpenUrl(
       kScreenshotUrl, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
       base::NullCallback());
@@ -2034,13 +2112,14 @@ TEST_F(OmniboxEverywhereHandlerTest,
 
   GURL captured_url;
   ui::PageTransition captured_transition;
-  EXPECT_CALL(*factory_service,
-              OpenUrl(testing::_, testing::_, testing::_, testing::_))
+  EXPECT_CALL(*factory_service, OpenUrl(testing::_, testing::_, testing::_,
+                                        testing::_, testing::_))
       .Times(0);
   EXPECT_CALL(*factory_service,
-              OpenUrlInNewWindow(testing::_, testing::_, testing::_))
+              OpenUrlInNewWindow(testing::_, testing::_, "", testing::_))
       .WillOnce(
           [&](const GURL& url, ui::PageTransition transition,
+              const std::string& extra_headers,
               base::OnceCallback<void(content::NavigationHandle&)> callback) {
             captured_url = url;
             captured_transition = transition;
