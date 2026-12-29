@@ -5,9 +5,11 @@
 #include "components/password_manager/core/browser/ui/credential_ui_entry.h"
 
 #include <array>
+#include <initializer_list>
 #include <optional>
 #include <vector>
 
+#include "base/containers/to_vector.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -47,6 +49,24 @@ CredentialUIEntry CreateInsecureCredential(InsecureType insecure_type) {
   form.password_issues = form_issues;
 
   return CredentialUIEntry(form);
+}
+
+// Timestamps used to construct test `StoredCredential` entries.
+struct CredentialTimestamps {
+  base::Time date_created;
+  base::Time date_last_used;
+};
+
+// Creates `StoredCredential` entries populated with the timestamps from
+// `entries`.
+std::vector<StoredCredential> CreateStoredCredentials(
+    std::initializer_list<CredentialTimestamps> entries) {
+  return base::ToVector(entries, [](const CredentialTimestamps& entry) {
+    StoredCredential credential;
+    credential.date_created = entry.date_created;
+    credential.date_last_used = entry.date_last_used;
+    return credential;
+  });
 }
 
 }  // namespace
@@ -169,6 +189,33 @@ TEST(CredentialUIEntryTest, CredentialUIEntryFromPasskey) {
   EXPECT_EQ(entry.facets.at(0).url, GURL("https://rpid.com/"));
   EXPECT_EQ(entry.facets.at(0).signon_realm, "https://rpid.com");
   EXPECT_TRUE(entry.stored_in.empty());
+  EXPECT_EQ(entry.creation_time, std::nullopt);
+  EXPECT_TRUE(entry.last_used_time.is_null());
+}
+
+// Tests that passkey `creation_time` and `last_used_time` propagate into
+// `CredentialUIEntry`, leaving `last_used_time` null when unset rather than
+// falling back to `creation_time`.
+TEST(CredentialUIEntryTest, CredentialUIEntryFromPasskeyTimestamps) {
+  const base::Time creation_time = base::Time::FromTimeT(100);
+  const base::Time last_used_time = base::Time::FromTimeT(200);
+  auto make_passkey = [creation_time](std::optional<base::Time> last_used) {
+    return PasskeyCredential(PasskeyCredential::Source::kAndroidPhone,
+                             PasskeyCredential::RpId("rpid.com"),
+                             PasskeyCredential::CredentialId({1, 2, 3, 4}),
+                             PasskeyCredential::UserId({5, 6, 7, 4}),
+                             PasskeyCredential::Username("marisa"),
+                             PasskeyCredential::DisplayName("Marisa Kirisame"),
+                             creation_time, last_used);
+  };
+
+  CredentialUIEntry entry_with_last_used(make_passkey(last_used_time));
+  EXPECT_EQ(entry_with_last_used.creation_time, creation_time);
+  EXPECT_EQ(entry_with_last_used.last_used_time, last_used_time);
+
+  CredentialUIEntry entry_without_last_used(make_passkey(std::nullopt));
+  EXPECT_EQ(entry_without_last_used.creation_time, creation_time);
+  EXPECT_TRUE(entry_without_last_used.last_used_time.is_null());
 }
 
 TEST(CredentialUIEntryTest, TestGetAffiliatedDomains) {
@@ -528,6 +575,21 @@ TEST(CredentialUIEntryTest, CredentialUIEntryFromStoredCredential) {
   EXPECT_TRUE(entry.stored_in.contains(PasswordForm::Store::kProfileStore));
 }
 
+// Tests that constructing a `CredentialUIEntry` from a single
+// `StoredCredential` leaves `creation_time` as `std::nullopt` when
+// `date_created` is null and populates it when `date_created` is non-null.
+TEST(CredentialUIEntryTest, CredentialUIEntryFromStoredCredentialCreationTime) {
+  StoredCredential credential_without_creation_time;
+  CredentialUIEntry entry_without_creation_time(
+      credential_without_creation_time);
+  EXPECT_EQ(entry_without_creation_time.creation_time, std::nullopt);
+
+  StoredCredential credential_with_creation_time;
+  credential_with_creation_time.date_created = base::Time::FromTimeT(100);
+  CredentialUIEntry entry_with_creation_time(credential_with_creation_time);
+  EXPECT_EQ(entry_with_creation_time.creation_time, base::Time::FromTimeT(100));
+}
+
 TEST(CredentialUIEntryTest, CredentialUIEntryFromStoredCredentialsVector) {
   StoredCredential cred1;
   cred1.app_display_name = "example.com";
@@ -585,6 +647,42 @@ TEST(CredentialUIEntryTest,
   EXPECT_EQ(entry.stored_in.size(), 2u);
   EXPECT_TRUE(entry.stored_in.contains(PasswordForm::Store::kProfileStore));
   EXPECT_TRUE(entry.stored_in.contains(PasswordForm::Store::kAccountStore));
+}
+
+// Tests that grouped `StoredCredential`s aggregate the earliest non-null
+// `date_created` and most recent `date_last_used`.
+TEST(CredentialUIEntryTest,
+     CredentialUIEntryFromStoredCredentialsVectorAggregatesTimestamps) {
+  const std::vector<StoredCredential> credentials = CreateStoredCredentials({
+      {.date_created = base::Time(), .date_last_used = base::Time()},
+      {.date_created = base::Time::FromTimeT(300),
+       .date_last_used = base::Time::FromTimeT(200)},
+      {.date_created = base::Time::FromTimeT(100),
+       .date_last_used = base::Time()},
+      {.date_created = base::Time(),
+       .date_last_used = base::Time::FromTimeT(400)},
+      {.date_created = base::Time::FromTimeT(200),
+       .date_last_used = base::Time::FromTimeT(100)},
+      {.date_created = base::Time(), .date_last_used = base::Time()},
+  });
+
+  CredentialUIEntry entry(credentials);
+  EXPECT_EQ(entry.creation_time, base::Time::FromTimeT(100));
+  EXPECT_EQ(entry.last_used_time, base::Time::FromTimeT(400));
+}
+
+// Tests that grouped `StoredCredential`s with all-null timestamps leave
+// `creation_time` as `std::nullopt` and `last_used_time` null.
+TEST(CredentialUIEntryTest,
+     CredentialUIEntryFromStoredCredentialsVectorAllNullTimestamps) {
+  const std::vector<StoredCredential> credentials = CreateStoredCredentials({
+      {.date_created = base::Time(), .date_last_used = base::Time()},
+      {.date_created = base::Time(), .date_last_used = base::Time()},
+  });
+
+  CredentialUIEntry entry(credentials);
+  EXPECT_EQ(entry.creation_time, std::nullopt);
+  EXPECT_TRUE(entry.last_used_time.is_null());
 }
 
 TEST(CredentialUIEntryTest, AreCredentialsEquivalent) {

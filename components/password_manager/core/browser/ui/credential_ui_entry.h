@@ -182,11 +182,13 @@ struct CredentialUIEntry {
   // The origin of identity provider used for federated login.
   url::SchemeHostPort federation_origin;
 
-  // The creation time of the credential. It can be `std::nullopt` in some
-  // cases, e.g. when the field is not set during credential import.
+  // The creation time of the credential. For grouped credentials, this is the
+  // earliest non-null `date_created` across the group. It is `std::nullopt`
+  // when `date_created` is null or unavailable (e.g. passwords with a null
+  // `date_created`, passkeys without a recorded creation time, or during
+  // credential import).
   // TODO(crbug.com/501020786): Credential import / export should probably
-  // operate on `StoredCredential`. Modify comment back if it's just used for
-  // passkeys in settings UI.
+  // operate on `StoredCredential`.
   std::optional<base::Time> creation_time;
 
   // Indicates the stores where the credential is stored.
@@ -205,8 +207,11 @@ struct CredentialUIEntry {
   // Tracks if the user opted to never remember passwords for this website.
   bool blocked_by_user = false;
 
-  // Indicates when the credential was last used by the user to login to the
-  // site. Defaults to |date_created|.
+  // Indicates when the credential was last used by the user to sign in to the
+  // site. For grouped credentials, this is the most recent non-null
+  // `date_last_used` across the group. May be null (`is_null()`), e.g. for
+  // passkeys with no recorded last-used timestamp or manually added passwords;
+  // does not fall back to `creation_time`.
   base::Time last_used_time;
 
   // Returns true if this entry represents a passkey.

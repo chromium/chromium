@@ -5,12 +5,14 @@
 #include "components/password_manager/core/browser/ui/credential_ui_entry.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "base/i18n/time_formatting.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "components/affiliations/core/browser/affiliation_utils.h"
 #include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/form_parsing/form_data_parser.h"
@@ -99,7 +101,9 @@ CredentialUIEntry::CredentialUIEntry(const StoredCredential& credential)
     : username(credential.username_value),
       password(credential.password_value),
       federation_origin(credential.federation_origin),
-      creation_time(credential.date_created),
+      creation_time(credential.date_created.is_null()
+                        ? std::nullopt
+                        : std::optional<base::Time>(credential.date_created)),
       password_issues(credential.password_issues),
       note(credential.GetPasswordNote()),
       blocked_by_user(credential.blocked_by_user),
@@ -134,8 +138,6 @@ CredentialUIEntry::CredentialUIEntry(
   federation_origin = credentials[0].federation_origin;
   password_issues = credentials[0].password_issues;
   blocked_by_user = credentials[0].blocked_by_user;
-  last_used_time = credentials[0].date_last_used;
-  creation_time = credentials[0].date_created;
 
   // For cases when the notes differ within grouped passwords (e.g: a
   // credential exists in both account and profile stores), respective notes
@@ -145,7 +147,7 @@ CredentialUIEntry::CredentialUIEntry(
   unique_notes.erase(u"");
   note = base::JoinString(std::move(unique_notes).extract(), u"\n");
 
-  // Add credential facets.
+  // Aggregate per-credential fields across all grouped credentials.
   for (const auto& credential : credentials) {
     CredentialFacet facet;
     facet.display_name = credential.app_display_name;
@@ -162,6 +164,14 @@ CredentialUIEntry::CredentialUIEntry(
     }
     if (credential.IsUsingProfileStore()) {
       stored_in.insert(PasswordForm::Store::kProfileStore);
+    }
+    // Use the most recent `date_last_used` and earliest non-null `date_created`
+    // across all grouped credentials.
+    last_used_time = std::max(last_used_time, credential.date_last_used);
+    if (!credential.date_created.is_null() &&
+        (!creation_time.has_value() ||
+         credential.date_created < *creation_time)) {
+      creation_time = credential.date_created;
     }
     // TODO(crbug.com/407501259): instead of saving the last non-empty backup,
     // consider storing all backups in the credential UI entry and create a
@@ -188,7 +198,8 @@ CredentialUIEntry::CredentialUIEntry(const PasskeyCredential& passkey)
           .hidden = passkey.hidden(),
           .rp_id = passkey.rp_id(),
       }),
-      creation_time(passkey.creation_time()) {
+      creation_time(passkey.creation_time()),
+      last_used_time(passkey.last_used_time().value_or(base::Time())) {
   CHECK(!passkey.credential_id().empty());
   CredentialFacet facet;
   facet.url = GURL(base::StrCat(
