@@ -14,6 +14,9 @@
 #include <utility>
 
 #include "third_party/jni_zero/java_refs.h"
+#include "third_party/jni_zero/type_conversions.h"
+
+// IWYU pragma: begin_exports
 #include "third_party/jni_zero/system_jni/Boolean_shared_jni.h"
 #include "third_party/jni_zero/system_jni/Collection_shared_jni.h"
 #include "third_party/jni_zero/system_jni/Double_shared_jni.h"
@@ -25,7 +28,7 @@
 #include "third_party/jni_zero/system_jni/Runnable_shared_jni.h"
 #include "third_party/jni_zero/system_jni/Set_shared_jni.h"
 #include "third_party/jni_zero/system_jni_unchecked_exceptions/ByteBuffer_shared_jni.h"
-#include "third_party/jni_zero/type_conversions.h"
+// IWYU pragma: end_exports
 
 namespace jni_zero {
 

@@ -148,8 +148,17 @@ Defining native entry point methods:
 - Do NOT include `_shared_jni.h` in `.cc` files; use regular `_jni.h` headers
   there.
 - For system classes (`List`, `Set`, `Map`):
-  - Add a dependency on `//third_party/jni_zero:system_jni`.
-  - Use generated headers from that target.
+  - Depend on `//third_party/jni_zero` (`system_jni` and
+    `system_jni_unchecked_exceptions` have private visibility and are
+    re-exported via `public_deps`).
+  - Include `third_party/jni_zero/jni_zero.h` for mirror types re-exported by
+    `common_apis.h` (`Boolean`, `Double`, `Float`, `Integer`, `Long`,
+    `Collection`, `List`, `Map`, `Set`, `Runnable`, and `ByteBuffer`). For other
+    classes in `system_jni` (such as `Context` and `Void`), include
+    `third_party/jni_zero/system_jni/<Class>_shared_jni.h` in `.h` files and
+    `third_party/jni_zero/system_jni/<Class>_jni.h` in `.cc` files (also needed
+    when calling methods on a re-exported class; use
+    `system_jni_unchecked_exceptions/` for `ByteBuffer` and `ClassLoader`).
 
 ### Examples
 
