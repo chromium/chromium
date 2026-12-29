@@ -36,6 +36,8 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
+class SessionID;
+
 namespace webrtc {
 class DesktopFrame;
 }
@@ -141,6 +143,7 @@ class BocaAppHandler : public mojom::PageHandler,
       StopPresentingOwnScreenCallback callback) override;
   void GetGeminiStatus(GetGeminiStatusCallback callback) override;
   void SwitchToTab(int32_t tab_id, SwitchToTabCallback callback) override;
+  void CloseAppWindow(CloseAppWindowCallback callback) override;
 
   // mojom::Page:
   void OnStudentActivityUpdated(
@@ -292,6 +295,9 @@ class BocaAppHandler : public mojom::PageHandler,
                                     mojom::IdentityPtr student,
                                     const std::string& receiver_id,
                                     PresentStudentScreenCallback callback);
+
+  void CloseAppWindowInternal(SessionID window_id,
+                              CloseAppWindowCallback callback);
 
   void OnEndViewScreenResponseForPresentStudentScreen(
       const std::string& session_id,

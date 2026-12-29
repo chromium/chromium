@@ -1126,6 +1126,63 @@ void BocaAppHandler::SwitchToTab(int32_t tab_id, SwitchToTabCallback callback) {
   std::move(callback).Run(system_web_app_manager_->SwitchToTab(session_tab_id));
 }
 
+void BocaAppHandler::CloseAppWindow(CloseAppWindowCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!features::IsBocaUseMojomForTabsAndWindowsEnabled()) {
+    std::move(callback).Run(false);
+    return;
+  }
+  if (is_producer_) {
+    receiver_.ReportBadMessage("CloseAppWindow called by producer.");
+    return;
+  }
+  if (!BocaAppClient::Get()->IsBocaAppWindow(
+          web_ui_->GetWebContents()->GetTopLevelNativeWindow())) {
+    receiver_.ReportBadMessage(
+        "CloseAppWindow called outside of Boca SWA window.");
+    return;
+  }
+  if (!system_web_app_manager_) {
+    std::move(callback).Run(false);
+    return;
+  }
+  ::boca::Session* const session = boca_session_manager_->GetCurrentSession();
+  if (session && session->session_state() == ::boca::Session::ACTIVE) {
+    std::move(callback).Run(false);
+    return;
+  }
+  // OnTaskSystemWebAppManager will return the window id for the unique boca
+  // app window, which is guaranteed to be the same window calling
+  // CloseAppWindow.
+  const SessionID window_id =
+      system_web_app_manager_->GetActiveSystemWebAppWindowID();
+  if (!window_id.is_valid() ||
+      system_web_app_manager_->IsWindowPinned(window_id)) {
+    std::move(callback).Run(false);
+    return;
+  }
+  // Post closing asynchronously so WebContents and this handler are not
+  // destroyed synchronously while dispatching this IPC.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&BocaAppHandler::CloseAppWindowInternal,
+                                weak_ptr_factory_.GetWeakPtr(), window_id,
+                                std::move(callback)));
+}
+
+void BocaAppHandler::CloseAppWindowInternal(SessionID window_id,
+                                            CloseAppWindowCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ::boca::Session* const session = boca_session_manager_->GetCurrentSession();
+  if ((session && session->session_state() == ::boca::Session::ACTIVE) ||
+      system_web_app_manager_->IsWindowPinned(window_id)) {
+    std::move(callback).Run(false);
+    return;
+  }
+  // Respond before closing so the Mojo reply is sent before teardown.
+  std::move(callback).Run(true);
+  system_web_app_manager_->CloseSystemWebAppWindow(window_id);
+}
+
 void BocaAppHandler::OnStudentActivityUpdated(
     std::vector<mojom::IdentifiedActivityPtr> activities) {
   remote_->OnStudentActivityUpdated(std::move(activities));

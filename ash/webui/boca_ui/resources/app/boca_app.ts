@@ -471,6 +471,11 @@ export declare interface ClientApiDelegate {
    * SWA window.
    */
   switchToTab(tabId: number): Promise<boolean>;
+
+  /**
+   * Close the consumer's active Boca SWA window after a session ends.
+   */
+  closeAppWindow(): Promise<boolean>;
 }
 
 /**

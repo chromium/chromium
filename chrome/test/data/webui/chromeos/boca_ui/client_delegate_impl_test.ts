@@ -13,6 +13,7 @@ import {assertDeepEquals, assertFalse, assertTrue} from 'chrome-untrusted://webu
 class MockRemoteHandler extends PageHandlerRemote {
   urlTypeMojo: UrlTypeMojo|null = null;
   geminiEnabled = false;
+  closeAppWindowSuccess = true;
   override getWindowsTabsList(): Promise<{windowList: Window[]}> {
     return Promise.resolve({
       windowList: [
@@ -422,6 +423,10 @@ class MockRemoteHandler extends PageHandlerRemote {
 
   override switchToTab(tabId: number): Promise<{success: boolean}> {
     return Promise.resolve({success: tabId > 0});
+  }
+
+  override closeAppWindow(): Promise<{success: boolean}> {
+    return Promise.resolve({success: this.closeAppWindowSuccess});
   }
 }
 
@@ -1049,4 +1054,13 @@ suite('ClientDelegateTest', function() {
     assertTrue(await clientDelegateImpl.getInstance().switchToTab(1));
     assertFalse(await clientDelegateImpl.getInstance().switchToTab(-1));
   });
+
+  test(
+      'client delegate should translate data for close app window',
+      async () => {
+        remoteHandler.closeAppWindowSuccess = true;
+        assertTrue(await clientDelegateImpl.getInstance().closeAppWindow());
+        remoteHandler.closeAppWindowSuccess = false;
+        assertFalse(await clientDelegateImpl.getInstance().closeAppWindow());
+      });
 });

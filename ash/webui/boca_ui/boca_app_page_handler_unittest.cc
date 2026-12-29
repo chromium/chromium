@@ -4808,5 +4808,203 @@ TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
   EXPECT_FALSE(missing_future.Get());
 }
 
+TEST_F(BocaAppPageHandlerConsumerMojomTabsDisabledTest,
+       CloseAppWindow_FeatureDisabled) {
+  EXPECT_CALL(*system_web_app_manager(), GetActiveSystemWebAppWindowID())
+      .Times(0);
+  EXPECT_CALL(*system_web_app_manager(), CloseSystemWebAppWindow(_)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote()->CloseAppWindow(future.GetCallback());
+  EXPECT_FALSE(future.Get());
+  EXPECT_TRUE(remote().is_connected());
+}
+
+TEST_F(BocaAppPageHandlerProducerMojomTabsTest,
+       CloseAppWindow_DeniedForProducer) {
+  EXPECT_CALL(*system_web_app_manager(), GetActiveSystemWebAppWindowID())
+      .Times(0);
+  EXPECT_CALL(*system_web_app_manager(), CloseSystemWebAppWindow(_)).Times(0);
+
+  std::string bad_message;
+  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler(
+      base::BindLambdaForTesting(
+          [&bad_message](const std::string& error) { bad_message = error; }));
+
+  remote()->CloseAppWindow(base::DoNothing());
+  remote().FlushForTesting();
+  EXPECT_EQ("CloseAppWindow called by producer.", bad_message);
+  EXPECT_FALSE(remote().is_connected());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       CloseAppWindow_DeniedOutsideBocaSwaWindow) {
+  EXPECT_CALL(*boca_app_client(), IsBocaAppWindow(_)).WillOnce(Return(false));
+  EXPECT_CALL(*system_web_app_manager(), GetActiveSystemWebAppWindowID())
+      .Times(0);
+  EXPECT_CALL(*system_web_app_manager(), CloseSystemWebAppWindow(_)).Times(0);
+
+  std::string bad_message;
+  mojo::ScopedDefaultProcessErrorHandlerForTesting error_handler(
+      base::BindLambdaForTesting(
+          [&bad_message](const std::string& error) { bad_message = error; }));
+
+  remote()->CloseAppWindow(base::DoNothing());
+  remote().FlushForTesting();
+  EXPECT_EQ("CloseAppWindow called outside of Boca SWA window.", bad_message);
+  EXPECT_FALSE(remote().is_connected());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       CloseAppWindow_FailsWhenNoWindowManager) {
+  mojo::Remote<mojom::PageHandler> local_remote;
+  std::unique_ptr<FakePage> local_fake_page;
+  // Save and restore the fixture's mock handler to avoid a dangling raw_ptr
+  // when `handler` is destroyed before TearDown().
+  MockContentSettingsHandler* const saved_mock =
+      mock_content_settings_handler_.get();
+  std::unique_ptr<BocaAppHandler> handler = CreateNewBocaAppHandler(
+      /*is_producer=*/false, &local_remote, &local_fake_page,
+      /*gemini_status_fetcher=*/nullptr, /*system_web_app_manager=*/nullptr);
+  mock_content_settings_handler_ = saved_mock;
+
+  base::test::TestFuture<bool> future;
+  local_remote->CloseAppWindow(future.GetCallback());
+  EXPECT_FALSE(future.Get());
+  EXPECT_TRUE(local_remote.is_connected());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       CloseAppWindow_FailsWhenSessionActive) {
+  ::boca::Session session = GetCommonActiveSessionProto();
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .WillOnce(Return(&session));
+  EXPECT_CALL(*system_web_app_manager(), GetActiveSystemWebAppWindowID())
+      .Times(0);
+  EXPECT_CALL(*system_web_app_manager(), CloseSystemWebAppWindow(_)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote()->CloseAppWindow(future.GetCallback());
+  EXPECT_FALSE(future.Get());
+  EXPECT_TRUE(remote().is_connected());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       CloseAppWindow_FailsWhenNoActiveWindow) {
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .WillOnce(Return(nullptr));
+  EXPECT_CALL(*system_web_app_manager(), GetActiveSystemWebAppWindowID())
+      .WillOnce(Return(SessionID::InvalidValue()));
+  EXPECT_CALL(*system_web_app_manager(), IsWindowPinned(_)).Times(0);
+  EXPECT_CALL(*system_web_app_manager(), CloseSystemWebAppWindow(_)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote()->CloseAppWindow(future.GetCallback());
+  EXPECT_FALSE(future.Get());
+  EXPECT_TRUE(remote().is_connected());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       CloseAppWindow_FailsWhenWindowPinned) {
+  static constexpr SessionID kWindowId = SessionID::FromSerializedValue(10);
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .WillOnce(Return(nullptr));
+  EXPECT_CALL(*system_web_app_manager(), GetActiveSystemWebAppWindowID())
+      .WillOnce(Return(kWindowId));
+  EXPECT_CALL(*system_web_app_manager(), IsWindowPinned(kWindowId))
+      .WillOnce(Return(true));
+  EXPECT_CALL(*system_web_app_manager(), CloseSystemWebAppWindow(_)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote()->CloseAppWindow(future.GetCallback());
+  EXPECT_FALSE(future.Get());
+  EXPECT_TRUE(remote().is_connected());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       CloseAppWindow_SucceedsWhenNoSession) {
+  static constexpr SessionID kWindowId = SessionID::FromSerializedValue(10);
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .Times(2)
+      .WillRepeatedly(Return(nullptr));
+  EXPECT_CALL(*system_web_app_manager(), GetActiveSystemWebAppWindowID())
+      .WillOnce(Return(kWindowId));
+  EXPECT_CALL(*system_web_app_manager(), IsWindowPinned(kWindowId))
+      .Times(2)
+      .WillRepeatedly(Return(false));
+  EXPECT_CALL(*system_web_app_manager(), CloseSystemWebAppWindow(kWindowId))
+      .Times(1);
+
+  base::test::TestFuture<bool> future;
+  remote()->CloseAppWindow(future.GetCallback());
+  EXPECT_TRUE(future.Get());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       CloseAppWindow_SucceedsWhenSessionEnded) {
+  static constexpr SessionID kWindowId = SessionID::FromSerializedValue(10);
+  ::boca::Session session = GetCommonActiveSessionProto();
+  session.set_session_state(::boca::Session::PAST);
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .Times(2)
+      .WillRepeatedly(Return(&session));
+  EXPECT_CALL(*system_web_app_manager(), GetActiveSystemWebAppWindowID())
+      .WillOnce(Return(kWindowId));
+  EXPECT_CALL(*system_web_app_manager(), IsWindowPinned(kWindowId))
+      .Times(2)
+      .WillRepeatedly(Return(false));
+  EXPECT_CALL(*system_web_app_manager(), CloseSystemWebAppWindow(kWindowId))
+      .Times(1);
+
+  base::test::TestFuture<bool> future;
+  remote()->CloseAppWindow(future.GetCallback());
+  EXPECT_TRUE(future.Get());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       CloseAppWindow_ClosesAsynchronously) {
+  static constexpr SessionID kWindowId = SessionID::FromSerializedValue(10);
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .WillOnce(Return(nullptr));
+  EXPECT_CALL(*system_web_app_manager(), GetActiveSystemWebAppWindowID())
+      .WillOnce(Return(kWindowId));
+  EXPECT_CALL(*system_web_app_manager(), IsWindowPinned(kWindowId))
+      .WillOnce(Return(false));
+  EXPECT_CALL(*system_web_app_manager(), CloseSystemWebAppWindow(_)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  boca_app_handler()->CloseAppWindow(future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  testing::Mock::VerifyAndClearExpectations(session_manager());
+  testing::Mock::VerifyAndClearExpectations(system_web_app_manager());
+
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .WillOnce(Return(nullptr));
+  EXPECT_CALL(*system_web_app_manager(), IsWindowPinned(kWindowId))
+      .WillOnce(Return(false));
+  EXPECT_CALL(*system_web_app_manager(), CloseSystemWebAppWindow(kWindowId))
+      .Times(1);
+
+  EXPECT_TRUE(future.Get());
+}
+
+TEST_F(BocaAppPageHandlerConsumerMojomTabsTest,
+       CloseAppWindow_FailsIfSessionStartsBeforeAsyncClose) {
+  static constexpr SessionID kWindowId = SessionID::FromSerializedValue(10);
+  ::boca::Session active_session = GetCommonActiveSessionProto();
+  EXPECT_CALL(*session_manager(), GetCurrentSession())
+      .WillOnce(Return(nullptr))
+      .WillOnce(Return(&active_session));
+  EXPECT_CALL(*system_web_app_manager(), GetActiveSystemWebAppWindowID())
+      .WillOnce(Return(kWindowId));
+  EXPECT_CALL(*system_web_app_manager(), IsWindowPinned(kWindowId))
+      .WillOnce(Return(false));
+  EXPECT_CALL(*system_web_app_manager(), CloseSystemWebAppWindow(_)).Times(0);
+
+  base::test::TestFuture<bool> future;
+  remote()->CloseAppWindow(future.GetCallback());
+  EXPECT_FALSE(future.Get());
+}
+
 }  // namespace
 }  // namespace ash::boca

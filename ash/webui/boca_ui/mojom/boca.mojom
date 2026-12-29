@@ -443,6 +443,10 @@ interface PageHandler {
   // tab is not in the active Boca SWA window, the session is paused, or
   // `tab_id` is invalid.
   SwitchToTab(int32 tab_id) => (bool success);
+  // Closes the consumer's active Boca SWA window after a session ends.
+  // Only valid for consumers when the feature is enabled, no session is
+  // active, and the window is not locked for OnTask (including paused).
+  CloseAppWindow() => (bool success);
 };
 
 // Implemented by renderer process. There is an implementation in the browser

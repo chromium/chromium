@@ -389,6 +389,9 @@ export class ClientDelegateFactory {
       switchToTab: async (tabId: number) => {
         return (await pageHandler.switchToTab(tabId)).success;
       },
+      closeAppWindow: async () => {
+        return (await pageHandler.closeAppWindow()).success;
+      },
     };
   }
 
