@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/settings/ui_bundled/voice_search_table_view_controller.h"
 
 #import <memory>
-#import <optional>
 
 #import "base/apple/foundation_util.h"
 #import "base/files/file_path.h"
@@ -47,13 +46,9 @@ class VoiceSearchTableViewControllerTest
   }
 
   LegacyChromeTableViewController* InstantiateController() override {
-    if (source_) {
-      return [[VoiceSearchTableViewController alloc]
-          initWithPrefs:pref_service_.get()
-                 source:*source_];
-    }
     return [[VoiceSearchTableViewController alloc]
-        initWithPrefs:pref_service_.get()];
+        initWithPrefs:pref_service_.get()
+               source:source_];
   }
 
   // Simulates the user flipping the Auto-Search switch to `on`, the same way
@@ -80,9 +75,8 @@ class VoiceSearchTableViewControllerTest
   base::test::TaskEnvironment task_environment_;
   base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<PrefService> pref_service_;
-  // Source passed to `-initWithPrefs:source:`. When unset, the legacy
-  // `-initWithPrefs:` initializer is used.
-  std::optional<VoiceSearchSettingsSource> source_;
+  VoiceSearchSettingsSource source_ =
+      VoiceSearchSettingsSource::kChromeSettings;
 };
 
 TEST_F(VoiceSearchTableViewControllerTest, NumberOfSectionsAndItems) {
@@ -400,7 +394,6 @@ TEST_F(VoiceSearchTableViewControllerTest,
 TEST_F(VoiceSearchTableViewControllerTest, AutoSearchPrefChangeNotRecorded) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(kVoiceSearchEvolutionPhase1);
-  source_ = VoiceSearchSettingsSource::kChromeSettings;
   base::HistogramTester histogram_tester;
 
   CreateController();

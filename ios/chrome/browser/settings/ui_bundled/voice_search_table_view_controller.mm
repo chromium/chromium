@@ -4,8 +4,6 @@
 
 #import "ios/chrome/browser/settings/ui_bundled/voice_search_table_view_controller.h"
 
-#import <optional>
-
 #import "base/apple/foundation_util.h"
 #import "base/check_op.h"
 #import "base/memory/raw_ptr.h"
@@ -68,9 +66,8 @@ VoiceSearchAutoSearchToggleAction AutoSearchToggleAction(
 
 @interface VoiceSearchTableViewController () <PrefObserverDelegate> {
   raw_ptr<PrefService> _prefs;  // weak
-  // The surface that presented this screen, or `std::nullopt` if unknown, in
-  // which case Auto-Search toggles are not recorded.
-  std::optional<VoiceSearchSettingsSource> _source;
+  // The surface that presented this screen.
+  VoiceSearchSettingsSource _source;
   StringPrefMember _selectedLanguage;
   BooleanPrefMember _ttsEnabled;
   BooleanPrefMember _autoSubmitEnabled;
@@ -95,16 +92,9 @@ VoiceSearchAutoSearchToggleAction AutoSearchToggleAction(
 
 - (instancetype)initWithPrefs:(PrefService*)prefs
                        source:(VoiceSearchSettingsSource)source {
-  self = [self initWithPrefs:prefs];
-  if (self) {
-    _source = source;
-  }
-  return self;
-}
-
-- (instancetype)initWithPrefs:(PrefService*)prefs {
   self = [super initWithStyle:ChromeTableViewStyle()];
   if (self) {
+    _source = source;
     self.title = l10n_util::GetNSString(IDS_IOS_VOICE_SEARCH_SETTING_TITLE);
     _prefs = prefs;
     _prefObserverBridge = std::make_unique<PrefObserverBridge>(self);
@@ -271,10 +261,8 @@ VoiceSearchAutoSearchToggleAction AutoSearchToggleAction(
 
   // Recorded here rather than on pref changes so that only user toggles in
   // this screen are counted.
-  if (_source) {
-    base::UmaHistogramEnumeration(kVoiceSearchAutoSearchToggleActionHistogram,
-                                  AutoSearchToggleAction(*_source, isOn));
-  }
+  base::UmaHistogramEnumeration(kVoiceSearchAutoSearchToggleActionHistogram,
+                                AutoSearchToggleAction(_source, isOn));
 }
 
 - (void)TTSSwitchToggled:(UISwitch*)sender {
