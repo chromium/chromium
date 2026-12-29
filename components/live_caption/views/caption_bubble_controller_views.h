@@ -125,6 +125,11 @@ class CaptionBubbleControllerViews
   // CaptionBubbleModels, including the ones that are not displayed.
   void OnLiveCaptionLanguageChanged();
 
+  // Returns the CaptionBubbleModel corresponding to the given context, creating
+  // one if it does not already exist, without changing the active model.
+  CaptionBubbleModel& GetOrCreateModel(
+      CaptionBubbleContext* caption_bubble_context);
+
   // Sets the active CaptionBubbleModel to the one corresponding to the given
   // media player id, and creates a new CaptionBubbleModel if one does not
   // already exist.

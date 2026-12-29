@@ -116,14 +116,18 @@ bool CaptionBubbleControllerViews::OnTranscription(
   if (!caption_bubble_) {
     return false;
   }
-  SetActiveModel(caption_bubble_context);
-  if (active_model_->IsClosed()) {
+  CaptionBubbleModel& model = GetOrCreateModel(caption_bubble_context);
+  if (model.IsClosed()) {
     return false;
   }
+  if (!result.transcription.empty() || !active_model_ ||
+      active_model_->IsClosed()) {
+    SetActiveModel(caption_bubble_context);
+  }
 
-  active_model_->SetPartialText(result.transcription);
+  model.SetPartialText(result.transcription);
   if (result.is_final) {
-    active_model_->CommitPartialText();
+    model.CommitPartialText();
   }
 
   return true;
@@ -174,7 +178,7 @@ void CaptionBubbleControllerViews::UpdateCaptionStyle(
   caption_bubble_->UpdateCaptionStyle(caption_style);
 }
 
-void CaptionBubbleControllerViews::SetActiveModel(
+CaptionBubbleModel& CaptionBubbleControllerViews::GetOrCreateModel(
     CaptionBubbleContext* caption_bubble_context) {
   auto caption_bubble_model_it =
       caption_bubble_models_.find(caption_bubble_context);
@@ -211,10 +215,15 @@ void CaptionBubbleControllerViews::SetActiveModel(
     }
   }
 
+  return *caption_bubble_model_it->second;
+}
+
+void CaptionBubbleControllerViews::SetActiveModel(
+    CaptionBubbleContext* caption_bubble_context) {
+  CaptionBubbleModel& model = GetOrCreateModel(caption_bubble_context);
   if (active_model_ == nullptr ||
-      active_model_->unique_id() !=
-          caption_bubble_model_it->second->unique_id()) {
-    active_model_ = caption_bubble_model_it->second.get();
+      active_model_->unique_id() != model.unique_id()) {
+    active_model_ = &model;
     caption_bubble_->SetModel(active_model_);
   }
 }
@@ -277,14 +286,17 @@ void CaptionBubbleControllerViews::OnLanguageIdentificationEvent(
   if (!caption_bubble_) {
     return;
   }
-  SetActiveModel(caption_bubble_context);
-  if (active_model_->IsClosed()) {
+  CaptionBubbleModel& model = GetOrCreateModel(caption_bubble_context);
+  if (model.IsClosed()) {
     return;
+  }
+  if (!active_model_ || active_model_->IsClosed()) {
+    SetActiveModel(caption_bubble_context);
   }
 
   if (event->asr_switch_result ==
       media::mojom::AsrSwitchResult::kSwitchSucceeded) {
-    active_model_->SetLanguage(event->language);
+    model.SetLanguage(event->language);
   }
 }
 

@@ -27,6 +27,8 @@
 #include "components/live_caption/views/translation_view_wrapper.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/soda/constants.h"
+#include "components/soda/soda_installer.h"
 #include "components/translate/core/browser/translate_download_manager.h"
 #include "content/public/test/scoped_accessibility_mode_override.h"
 #include "media/base/media_switches.h"
@@ -299,6 +301,197 @@ TEST_F(CaptionBubbleTest, LiveCaptionLanguageChangeResetsAllModels) {
   EXPECT_EQ(u"Spanish", source_language_button->GetText());
   controller.OnTranscription(/*rfh=*/nullptr, &context_, result);
   EXPECT_EQ(u"Spanish", source_language_button->GetText());
+}
+
+// Language identification events from an inactive stream must not replace the
+// active model or hide the visible bubble, while still recording a switched
+// language for when that stream later transcribes.
+TEST_F(CaptionBubbleTest, InactiveStreamLanguageIdDoesNotHijackActiveBubble) {
+  FakeCaptionBubbleContext other_context;
+  LiveCaptionBubbleSettings settings(&pref_service_);
+  CaptionBubbleControllerViews controller(
+      &settings, /*application_locale=*/std::string(),
+      std::make_unique<TranslationViewWrapper>(&settings));
+  views::MdTextButton* source_language_button =
+      controller.GetCaptionBubbleForTesting()
+          ->GetTranslationViewWrapperForTesting()
+          ->GetSourceLanguageButtonForTesting();
+  base::HistogramTester histogram_tester;
+
+  ASSERT_TRUE(controller.OnTranscription(
+      /*rfh=*/nullptr, &context_,
+      media::SpeechRecognitionResult("Primary", /*is_final=*/false)));
+  ASSERT_TRUE(controller.IsWidgetVisibleForTesting());
+  ASSERT_EQ("Primary", controller.GetBubbleLabelTextForTesting());
+
+  auto no_switch_event = media::mojom::LanguageIdentificationEvent::New();
+  no_switch_event->language = "en-US";
+  no_switch_event->asr_switch_result =
+      media::mojom::AsrSwitchResult::kDefaultNoSwitch;
+  controller.OnLanguageIdentificationEvent(/*rfh=*/nullptr, &other_context,
+                                           no_switch_event);
+  EXPECT_TRUE(controller.IsWidgetVisibleForTesting());
+  EXPECT_EQ("Primary", controller.GetBubbleLabelTextForTesting());
+
+  auto switch_event = media::mojom::LanguageIdentificationEvent::New();
+  switch_event->language = "fr-FR";
+  switch_event->asr_switch_result =
+      media::mojom::AsrSwitchResult::kSwitchSucceeded;
+  controller.OnLanguageIdentificationEvent(/*rfh=*/nullptr, &other_context,
+                                           switch_event);
+  EXPECT_TRUE(controller.IsWidgetVisibleForTesting());
+  EXPECT_EQ("Primary", controller.GetBubbleLabelTextForTesting());
+  EXPECT_EQ(u"English", source_language_button->GetText());
+  histogram_tester.ExpectBucketCount("Accessibility.LiveCaption.Session2",
+                                     SessionEvent::kStreamStarted, 1);
+  histogram_tester.ExpectBucketCount("Accessibility.LiveCaption.Session2",
+                                     SessionEvent::kStreamEnded, 0);
+
+  ASSERT_TRUE(controller.OnTranscription(
+      /*rfh=*/nullptr, &other_context,
+      media::SpeechRecognitionResult("Bonjour", /*is_final=*/false)));
+  EXPECT_EQ(u"French (auto-detected)", source_language_button->GetText());
+}
+
+// Empty transcriptions from an inactive stream, as well as empty or non-empty
+// transcriptions from a closed inactive stream, must not replace the active
+// model or hide the visible bubble.
+TEST_F(CaptionBubbleTest,
+       InactiveStreamEmptyTranscriptionDoesNotHijackActiveBubble) {
+  FakeCaptionBubbleContext other_context;
+  FakeCaptionBubbleContext closed_context;
+  LiveCaptionBubbleSettings settings(&pref_service_);
+  CaptionBubbleControllerViews controller(
+      &settings, /*application_locale=*/std::string(),
+      std::make_unique<TranslationViewWrapper>(&settings));
+  base::HistogramTester histogram_tester;
+
+  // Create and close `closed_context` while the bubble is still hidden so the
+  // test does not exceed Fuchsia Flatland's queued Present() limit across
+  // synchronous Show()/Hide() transitions.
+  ASSERT_TRUE(controller.OnTranscription(
+      /*rfh=*/nullptr, &closed_context,
+      media::SpeechRecognitionResult("", /*is_final=*/false)));
+  controller.CloseActiveModelForTesting();
+
+  ASSERT_TRUE(controller.OnTranscription(
+      /*rfh=*/nullptr, &context_,
+      media::SpeechRecognitionResult("Primary", /*is_final=*/false)));
+  ASSERT_TRUE(controller.IsWidgetVisibleForTesting());
+  ASSERT_EQ("Primary", controller.GetBubbleLabelTextForTesting());
+
+  EXPECT_TRUE(controller.OnTranscription(
+      /*rfh=*/nullptr, &other_context,
+      media::SpeechRecognitionResult("", /*is_final=*/false)));
+  EXPECT_TRUE(controller.OnTranscription(
+      /*rfh=*/nullptr, &other_context,
+      media::SpeechRecognitionResult("", /*is_final=*/true)));
+  EXPECT_TRUE(controller.IsWidgetVisibleForTesting());
+  EXPECT_EQ("Primary", controller.GetBubbleLabelTextForTesting());
+
+  EXPECT_FALSE(controller.OnTranscription(
+      /*rfh=*/nullptr, &closed_context,
+      media::SpeechRecognitionResult("", /*is_final=*/false)));
+  EXPECT_FALSE(controller.OnTranscription(
+      /*rfh=*/nullptr, &closed_context,
+      media::SpeechRecognitionResult("Ignored", /*is_final=*/false)));
+  EXPECT_TRUE(controller.IsWidgetVisibleForTesting());
+  EXPECT_EQ("Primary", controller.GetBubbleLabelTextForTesting());
+  histogram_tester.ExpectBucketCount("Accessibility.LiveCaption.Session2",
+                                     SessionEvent::kStreamStarted, 1);
+  histogram_tester.ExpectBucketCount("Accessibility.LiveCaption.Session2",
+                                     SessionEvent::kStreamEnded, 0);
+}
+
+// A language identification event from a closed model must not activate it
+// when there is currently no active model.
+TEST_F(CaptionBubbleTest,
+       ClosedModelLanguageIdDoesNotActivateWhenNoActiveModel) {
+  FakeCaptionBubbleContext closed_context;
+  FakeCaptionBubbleContext active_context;
+  LiveCaptionBubbleSettings settings(&pref_service_);
+  CaptionBubbleControllerViews controller(
+      &settings, /*application_locale=*/"en-US",
+      std::make_unique<TranslationViewWrapper>(&settings));
+  views::MdTextButton* source_language_button =
+      controller.GetCaptionBubbleForTesting()
+          ->GetTranslationViewWrapperForTesting()
+          ->GetSourceLanguageButtonForTesting();
+
+  ASSERT_TRUE(controller.OnTranscription(
+      /*rfh=*/nullptr, &closed_context,
+      media::SpeechRecognitionResult("", /*is_final=*/false)));
+  auto switch_event = media::mojom::LanguageIdentificationEvent::New();
+  switch_event->language = "fr-FR";
+  switch_event->asr_switch_result =
+      media::mojom::AsrSwitchResult::kSwitchSucceeded;
+  controller.OnLanguageIdentificationEvent(/*rfh=*/nullptr, &closed_context,
+                                           switch_event);
+  ASSERT_EQ(u"French (auto-detected)", source_language_button->GetText());
+  controller.CloseActiveModelForTesting();
+
+  // Activate and end another stream so `active_model_` is null while
+  // `closed_context` remains closed in `controller`.
+  ASSERT_TRUE(controller.OnTranscription(
+      /*rfh=*/nullptr, &active_context,
+      media::SpeechRecognitionResult("", /*is_final=*/false)));
+  controller.OnAudioStreamEnd(/*rfh=*/nullptr, &active_context);
+  ASSERT_EQ(u"English", source_language_button->GetText());
+
+  controller.OnLanguageIdentificationEvent(/*rfh=*/nullptr, &closed_context,
+                                           switch_event);
+  EXPECT_EQ(u"English", source_language_button->GetText());
+  EXPECT_FALSE(controller.IsWidgetVisibleForTesting());
+}
+
+// When the active model is closed, a language identification event or empty
+// transcription from an open stream must replace it so detected language and
+// download progress updates attach to the open stream.
+TEST_F(CaptionBubbleTest,
+       OpenStreamReplacesClosedActiveModelOnLanguageIdOrEmptyTranscription) {
+  FakeCaptionBubbleContext second_context;
+  FakeCaptionBubbleContext third_context;
+  LiveCaptionBubbleSettings settings(&pref_service_);
+  CaptionBubbleControllerViews controller(
+      &settings, /*application_locale=*/"en-US",
+      std::make_unique<TranslationViewWrapper>(&settings));
+  views::MdTextButton* source_language_button =
+      controller.GetCaptionBubbleForTesting()
+          ->GetTranslationViewWrapperForTesting()
+          ->GetSourceLanguageButtonForTesting();
+
+  // Keep the bubble hidden while closing `context_` and `second_context` to
+  // avoid extra synchronous Show()/Hide() transitions on Fuchsia Flatland.
+  ASSERT_TRUE(controller.OnTranscription(
+      /*rfh=*/nullptr, &context_,
+      media::SpeechRecognitionResult("", /*is_final=*/false)));
+  controller.CloseActiveModelForTesting();
+  ASSERT_EQ(u"English", source_language_button->GetText());
+
+  auto switch_event = media::mojom::LanguageIdentificationEvent::New();
+  switch_event->language = "fr-FR";
+  switch_event->asr_switch_result =
+      media::mojom::AsrSwitchResult::kSwitchSucceeded;
+  controller.OnLanguageIdentificationEvent(/*rfh=*/nullptr, &second_context,
+                                           switch_event);
+  EXPECT_EQ(u"French (auto-detected)", source_language_button->GetText());
+
+  controller.CloseActiveModelForTesting();
+  ASSERT_EQ(u"French (auto-detected)", source_language_button->GetText());
+  ASSERT_TRUE(controller.OnTranscription(
+      /*rfh=*/nullptr, &third_context,
+      media::SpeechRecognitionResult("", /*is_final=*/false)));
+  EXPECT_EQ(u"English", source_language_button->GetText());
+  EXPECT_FALSE(controller.IsWidgetVisibleForTesting());
+
+  // Confirm download progress attaches to the open replacement model and shows
+  // the bubble (a single Show() transition).
+  static_cast<speech::SodaInstaller::Observer*>(&controller)
+      ->OnSodaProgress(speech::LanguageCode::kEnUs, 50);
+  EXPECT_TRUE(controller.GetCaptionBubbleForTesting()
+                  ->GetDownloadProgressLabelForTesting()
+                  ->GetVisible());
+  EXPECT_TRUE(controller.IsWidgetVisibleForTesting());
 }
 
 // Pressing Escape while the caption bubble is focused must not close or destroy
