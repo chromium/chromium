@@ -4,11 +4,13 @@
 
 #include "third_party/blink/renderer/modules/webcodecs/codec_pressure_manager.h"
 
+#include <utility>
+
+#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
 #include "third_party/blink/renderer/modules/webcodecs/codec_pressure_gauge.h"
-#include "third_party/blink/renderer/platform/heap/cross_thread_persistent.h"
-#include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
+#include "third_party/blink/renderer/platform/heap/cross_thread_handle.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
@@ -18,33 +20,14 @@ CodecPressureManager::CodecPressureManager(
     ReclaimableCodec::CodecType codec_type,
     scoped_refptr<base::SequencedTaskRunner> task_runner)
     : codec_type_(codec_type) {
-  auto pressure_threshold_changed_cb =
-      [](CrossThreadWeakPersistent<CodecPressureManager> self,
-         scoped_refptr<base::SequencedTaskRunner> task_runner,
-         bool global_pressure_exceeded) {
-        // Accessing |self| is not thread safe. Even if it is thread unsafe,
-        // checking for |!self| can definitively tell us if the object has
-        // already been GC'ed, so we can exit early. Otherwise, we always post
-        // to |task_runner|, where it will be safe to use |self|, since it's
-        // in the same sequence that created |self|.
-        if (!self)
-          return;
-
-        // Always post this change, to guarantee ordering if this callback
-        // is run from different threads.
-        DCHECK(task_runner);
-        PostCrossThreadTask(
-            *task_runner, FROM_HERE,
-            CrossThreadBindOnce(
-                &CodecPressureManager::OnGlobalPressureThresholdChanged, self,
-                global_pressure_exceeded));
-      };
-
+  // Always post threshold changes to `task_runner` to guarantee ordering when
+  // the callback is invoked from different threads.
   CodecPressureGauge::RegistrationResult result =
-      GetCodecPressureGauge().RegisterPressureCallback(
+      GetCodecPressureGauge().RegisterPressureCallback(base::BindPostTask(
+          std::move(task_runner),
           ConvertToBaseRepeatingCallback(CrossThreadBindRepeating(
-              pressure_threshold_changed_cb,
-              WrapCrossThreadWeakPersistent(this), task_runner)));
+              &CodecPressureManager::OnGlobalPressureThresholdChanged,
+              MakeUnwrappingCrossThreadWeakHandle(this)))));
 
   pressure_callback_id_ = result.first;
   global_pressure_exceeded_ = result.second;
