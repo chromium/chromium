@@ -3802,7 +3802,7 @@ deps = {
 
   'src/components/autofill/core/browser/form_parsing/internal_resources': {
       'url': Var('chrome_git') + '/chrome/components/autofill_regex_patterns.git' + '@' +
-        'c5fce045091b871b3582bac97fbd09fe4ff80f9e',
+        '277ecb41a2d9fe50666e707793ded4ae550b2680',
       'condition': 'checkout_src_internal',
   },
 
