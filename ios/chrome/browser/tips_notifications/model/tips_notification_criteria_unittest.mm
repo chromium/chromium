@@ -260,7 +260,7 @@ TEST_F(TipsNotificationCriteriaTest, TestShouldSendWhatsNew_NotTriggered) {
 // the first run was not recent enough.
 TEST_F(TipsNotificationCriteriaTest,
        TestShouldSendSetUpListContinuation_FirstRunNotRecent) {
-  ForceFirstRunRecency(30);
+  ScopedForceFirstRunRecency first_run_recency(30);
   EXPECT_FALSE(criteria_->ShouldSendNotification(
       TipsNotificationType::kSetUpListContinuation));
 }
@@ -269,7 +269,7 @@ TEST_F(TipsNotificationCriteriaTest,
 // all items in the Set Up List are already complete.
 TEST_F(TipsNotificationCriteriaTest,
        TestShouldSendSetUpListContinuation_AllItemsComplete) {
-  ForceFirstRunRecency(0);
+  ScopedForceFirstRunRecency first_run_recency(0);
   set_up_list_prefs::MarkAllItemsComplete(GetLocalState());
   EXPECT_FALSE(criteria_->ShouldSendNotification(
       TipsNotificationType::kSetUpListContinuation));
@@ -278,7 +278,7 @@ TEST_F(TipsNotificationCriteriaTest,
 // Tests that the "Set Up List Continuation" notification should be sent when
 // all conditions are met.
 TEST_F(TipsNotificationCriteriaTest, TestShouldSendSetUpListContinuation_OK) {
-  ForceFirstRunRecency(0);
+  ScopedForceFirstRunRecency first_run_recency(0);
   EXPECT_TRUE(criteria_->ShouldSendNotification(
       TipsNotificationType::kSetUpListContinuation));
 }

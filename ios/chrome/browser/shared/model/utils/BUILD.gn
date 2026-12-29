@@ -58,6 +58,7 @@ source_set("test_support") {
     "first_run_test_util.h",
     "first_run_test_util.mm",
   ]
+  public_deps = [ "//base/test:test_support" ]
   deps = [
     ":utils",
     "//base",

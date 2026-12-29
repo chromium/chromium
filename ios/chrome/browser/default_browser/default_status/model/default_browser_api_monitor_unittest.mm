@@ -100,11 +100,10 @@ class DefaultBrowserAPIMonitorTest : public PlatformTest {
     call_tracker_ = DefaultBrowserAPICallTracker::CreateForTesting(
         pref_service_, fake_system_call_.AsCallback());
     monitor_.emplace(pref_service_, *call_tracker_);
-    ForceFirstRunRecency(100);
+    first_run_recency_.emplace(100);
   }
 
   ~DefaultBrowserAPIMonitorTest() override {
-    ResetFirstRunSentinel();
     ClearDefaultBrowserPromoData();
     now_override_ = base::Time();
   }
@@ -125,6 +124,7 @@ class DefaultBrowserAPIMonitorTest : public PlatformTest {
   DefaultBrowserAPIMonitor& monitor() { return *monitor_; }
   FakeDefaultBrowserSystemCall& fake_system_call() { return fake_system_call_; }
 
+  std::optional<ScopedForceFirstRunRecency> first_run_recency_;
   base::test::ScopedFeatureList scoped_feature_list_;
   TestingPrefServiceSimple pref_service_;
   FakeDefaultBrowserSystemCall fake_system_call_;
@@ -166,12 +166,12 @@ TEST_F(DefaultBrowserAPIMonitorTest,
   base::HistogramTester histogram_tester;
 
   // Missing First Run sentinel is treated as a new client.
-  ResetFirstRunSentinel();
+  first_run_recency_.reset();
   monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
   histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 0);
 
   // 27 days since First Run is still below the 28-day threshold.
-  ForceFirstRunRecency(27);
+  first_run_recency_.emplace(27);
   monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/1);
   histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 0);
 
@@ -179,7 +179,7 @@ TEST_F(DefaultBrowserAPIMonitorTest,
   // was persisted during the earlier January calls, `cohort_override = 2` takes
   // effect and queries immediately in February.
   SetNowFromUTCString("2025-02-15");
-  ForceFirstRunRecency(29);
+  first_run_recency_.emplace(29);
   fake_system_call().SetNextResult(base::ok(true));
   monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/2);
 

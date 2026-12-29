@@ -38,11 +38,9 @@ class DefaultBrowserAPIManagerTest : public PlatformTest {
     ClearDefaultBrowserPromoData();
     scoped_feature_list_.InitAndEnableFeature(kRunDefaultStatusCheck);
     DefaultBrowserAPIManager::RegisterLocalStatePrefs(pref_service_.registry());
-    ForceFirstRunRecency(100);
   }
 
   ~DefaultBrowserAPIManagerTest() override {
-    ResetFirstRunSentinel();
     ClearDefaultBrowserPromoData();
     now_override_ = base::Time();
   }
@@ -56,6 +54,7 @@ class DefaultBrowserAPIManagerTest : public PlatformTest {
   }
 
  protected:
+  ScopedForceFirstRunRecency first_run_recency_{100};
   base::test::ScopedFeatureList scoped_feature_list_;
   TestingPrefServiceSimple pref_service_;
   static base::Time now_override_;

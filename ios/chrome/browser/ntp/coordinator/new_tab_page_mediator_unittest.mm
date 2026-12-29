@@ -407,14 +407,12 @@ TEST_F(NewTabPageMediatorTest, TestNotifyCustomizationBadgeDisplayed) {
 TEST_F(NewTabPageMediatorTest, TestCheckNewBadgeEligibilityNotifiesTracker) {
   CreateMediator();
   // First Run is 1 day old, so the tracker should be notified.
-  ForceFirstRunRecency(1);
+  ScopedForceFirstRunRecency first_run_recency(1);
   EXPECT_CALL(
       mock_tracker_,
       NotifyEvent(
           feature_engagement::events::kIOSFREBadgeHoldbackPeriodElapsed));
   [mediator_ checkNewBadgeEligibility];
-
-  ResetFirstRunSentinel();
 }
 
 // Tests that -checkNewBadgeEligibility does not notify the feature engagement

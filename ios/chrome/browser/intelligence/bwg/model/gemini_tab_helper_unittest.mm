@@ -124,6 +124,7 @@ class GeminiTabHelperTest : public PlatformTest {
   }
 
   // Environment objects are declared first, so they are destroyed last.
+  std::optional<ScopedForceFirstRunRecency> first_run_recency_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   web::WebTaskEnvironment task_environment_;
   base::test::ScopedFeatureList feature_list_;
@@ -227,7 +228,7 @@ class GeminiTabHelperTest : public PlatformTest {
     // Make first run not recent.
     tracker->NotifyEvent(feature_engagement::events::kIOSFirstRunComplete);
     task_environment_.FastForwardBy(base::Days(days));
-    ForceFirstRunRecency(days);
+    first_run_recency_.emplace(days);
   }
 
   // Flushes the current task runner. Used to wait for posted tasks to complete.

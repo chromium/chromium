@@ -4,16 +4,21 @@
 
 #import "ios/chrome/browser/shared/model/utils/first_run_test_util.h"
 
+#import <Foundation/Foundation.h>
+
+#import "base/check.h"
+#import "base/files/file.h"
 #import "ios/chrome/browser/first_run/model/first_run.h"
 
 namespace {
 
-/// FirstRunRecency key, should match the one in `system_flags`.
+// FirstRunRecency key, should match the one in `system_flags`.
 NSString* const kFirstRunRecencyKey = @"FirstRunRecency";
 
 }  // namespace
 
-void ForceFirstRunRecency(NSInteger number_of_days) {
+ScopedForceFirstRunRecency::ScopedForceFirstRunRecency(NSInteger number_of_days)
+    : user_defaults_override_(kFirstRunRecencyKey, @(number_of_days)) {
   FirstRun::RemoveSentinel();
   base::File::Error file_error;
   startup_metric_utils::FirstRunSentinelCreationResult sentinel_created =
@@ -23,8 +28,10 @@ void ForceFirstRunRecency(NSInteger number_of_days) {
   FirstRun::LoadSentinelInfo();
   FirstRun::ClearStateForTesting();
   FirstRun::IsChromeFirstRun();
-  [[NSUserDefaults standardUserDefaults] setInteger:number_of_days
-                                             forKey:kFirstRunRecencyKey];
+}
+
+ScopedForceFirstRunRecency::~ScopedForceFirstRunRecency() {
+  ResetFirstRunSentinel();
 }
 
 void ResetFirstRunSentinel() {
@@ -32,7 +39,5 @@ void ResetFirstRunSentinel() {
     FirstRun::LoadSentinelInfo();
     FirstRun::ClearStateForTesting();
     FirstRun::IsChromeFirstRun();
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:kFirstRunRecencyKey];
   }
 }

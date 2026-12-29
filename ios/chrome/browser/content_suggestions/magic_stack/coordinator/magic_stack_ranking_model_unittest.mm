@@ -618,7 +618,6 @@ class MagicStackRankingModelTest : public PlatformTest {
     [_safetyCheckMediator disconnect];
     [_tipsMediator disconnect];
     [_priceTrackingPromoMediator disconnect];
-    ResetFirstRunSentinel();
   }
 
  protected:
@@ -677,7 +676,7 @@ class MagicStackRankingModelTest : public PlatformTest {
   // Clears and re-writes the FirstRun sentinel file, in order to allow Set Up
   // List to display.
   void WriteFirstRunSentinel() {
-    ForceFirstRunRecency(1);
+    first_run_recency_.emplace(1);
     EXPECT_FALSE(set_up_list_prefs::IsSetUpListDisabled(profile_->GetPrefs()));
     EXPECT_FALSE(FirstRun::IsChromeFirstRun());
     EXPECT_TRUE(set_up_list_utils::IsSetUpListActive(GetLocalState(),
@@ -763,6 +762,7 @@ class MagicStackRankingModelTest : public PlatformTest {
         ->SignIn(identity, signin_metrics::AccessPoint::kStartPage);
   }
 
+  std::optional<ScopedForceFirstRunRecency> first_run_recency_;
   web::WebTaskEnvironment task_environment_;
   base::test::ScopedCommandLine scoped_command_line_;
   base::test::ScopedFeatureList scoped_feature_list_;

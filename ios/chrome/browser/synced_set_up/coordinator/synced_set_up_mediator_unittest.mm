@@ -317,7 +317,7 @@ TEST_F(SyncedSetUpMediatorTest, TestDelegateInformedOfFirstRunOnURLPage) {
 // it was dismissed by another Snackbar appearing in its place.
 TEST_F(SyncedSetUpMediatorTest,
        TestMediatorDoesNotFinishIfNewSnackbarPresented) {
-  ForceFirstRunRecency(7);
+  ScopedForceFirstRunRecency first_run_recency(7);
   ASSERT_FALSE(IsFirstRun());
 
   // Add a pref associated with a remote device to the Cross Device Pref
@@ -591,7 +591,7 @@ TEST_F(SyncedSetUpMediatorTest, TestPrimaryAccountChangeAbortsBeforeApply) {
 TEST_F(SyncedSetUpMediatorTest,
        TestPrimaryAccountChangeDismissesActiveSnackbarAndAborts) {
   base::HistogramTester histogram_tester;
-  ForceFirstRunRecency(7);
+  ScopedForceFirstRunRecency first_run_recency(7);
   ASSERT_FALSE(IsFirstRun());
 
   std::string remote_guid = "remote_device";
