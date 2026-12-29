@@ -55,6 +55,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorImpl;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
+import org.chromium.chrome.browser.tabmodel.TabModelType;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorCoordinator;
 import org.chromium.chrome.browser.tasks.tab_management.TabListEditorItemSelectionId;
@@ -75,6 +76,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 /** Unit tests for TabItemPickerCoordinator. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -679,6 +681,58 @@ public class TabItemPickerCoordinatorUnitTest {
                 /* preselectedTabIds= */ new ArrayList<>(List.of(999)),
                 mRegularTabModel,
                 List.of(mockTabActiveState(1, /* isActive= */ true)));
+        verify(mTabListEditorCoordinator).maybeShowSelectTabsIph();
+    }
+
+    @Test
+    public void testShowEditorUi_preselectedIneligibleTab_isShownAndSelected() {
+        Tab webTab = mockTabActiveState(1, /* isActive= */ true);
+        Tab preselectedChromeTab =
+                mockNativePageTab(
+                        2,
+                        JUnitTestGURLs.CHROME_ABOUT,
+                        /* isPdf= */ false,
+                        /* isOffTheRecord= */ false);
+        Tab otherChromeTab =
+                mockNativePageTab(
+                        3,
+                        JUnitTestGURLs.CHROME_ABOUT,
+                        /* isPdf= */ false,
+                        /* isOffTheRecord= */ false);
+
+        List<Tab> shownTabs =
+                showPickerAndGetShownTabs(
+                        /* includePdfTabs= */ false,
+                        /* includeNtpTabs= */ false,
+                        /* shouldShowSelectTabsIph= */ true,
+                        /* preselectedTabIds= */ new ArrayList<>(List.of(2)),
+                        mRegularTabModel,
+                        List.of(webTab, preselectedChromeTab, otherChromeTab));
+
+        assertEquals(List.of(webTab, preselectedChromeTab), shownTabs);
+        verify(mTabListEditorController)
+                .selectTabs(Set.of(TabListEditorItemSelectionId.createTabId(2)));
+        verify(mTabListEditorCoordinator, never()).maybeShowSelectTabsIph();
+    }
+
+    @Test
+    public void testShowEditorUi_preselectedTabNotShown_isNotSelected() {
+        // Headless models cannot load background tabs, so tab 2 is open but not shown.
+        when(mRegularTabModel.getTabModelType()).thenReturn(TabModelType.HEADLESS);
+        Tab activeTab = mockTabActiveState(1, /* isActive= */ true);
+        Tab backgroundTab = mockTabActiveState(2, /* isActive= */ false);
+
+        List<Tab> shownTabs =
+                showPickerAndGetShownTabs(
+                        /* includePdfTabs= */ false,
+                        /* includeNtpTabs= */ false,
+                        /* shouldShowSelectTabsIph= */ true,
+                        /* preselectedTabIds= */ new ArrayList<>(List.of(2, 999)),
+                        mRegularTabModel,
+                        List.of(activeTab, backgroundTab));
+
+        assertEquals(List.of(activeTab), shownTabs);
+        verify(mTabListEditorController).selectTabs(Collections.emptySet());
         verify(mTabListEditorCoordinator).maybeShowSelectTabsIph();
     }
 
