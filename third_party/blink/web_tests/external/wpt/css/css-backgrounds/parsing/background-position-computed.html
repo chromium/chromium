@@ -51,6 +51,8 @@ document.getElementById("target").style['background-image'] = "none, none";
 test_computed_value("background-position", "center", "50% 50%", "multiple base values");
 test_computed_value("background-position", "center, left", "50% 50%, 0% 50%", "multiple base values");
 test_computed_value("background-position", "center, left, bottom", "50% 50%, 0% 50%, 50% 100%", "multiple base values");
+test_computed_value("background-position", "abs(10%)", "abs(10%) 50%");
+test_computed_value("background-position", "abs(20% / 2)", "abs(10%) 50%");
 </script>
 </body>
 </html>

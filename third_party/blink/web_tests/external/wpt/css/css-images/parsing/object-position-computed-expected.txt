@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] Property object-position value 'abs(10%)'
+  assert_equals: expected "abs(10%) 50%" but got "10% 50%"
+[FAIL] Property object-position value 'abs(20% / 2)'
+  assert_equals: expected "abs(10%) 50%" but got "10% 50%"
+Harness: the test ran to completion.
+
