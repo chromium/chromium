@@ -6236,7 +6236,7 @@ shown properly on the user-facing crash UI.
 
 <!-- LINT.ThenChange(//ios/chrome/browser/contextual_panel/utils/contextual_panel_metrics.h:PanelBlockImpressionType) -->
 
-<!-- LINT.IfChange(ContextualPanelIPHDismissedReason) -->
+<!-- LINT.IfChange(IOSContextualPanelIPHDismissedReason) -->
 
 <enum name="IOSContextualPanelIPHDismissedReason">
   <int value="0" label="Other/unknown, such as switching tabs"/>
