@@ -406,11 +406,6 @@ class AutofillClient {
       base::OnceCallback<void(AddressPromptUserDecision,
                               base::optional_ref<const AutofillProfile>)>;
 
-  // The callback accepts the boolean parameter indicating whether the user has
-  // accepted the delete dialog. The callback is intended to be called only upon
-  // user closing the dialog directly and not when user closes the browser tab.
-  using AddressProfileDeleteDialogCallback = base::OnceCallback<void(bool)>;
-
   virtual ~AutofillClient() = default;
 
   virtual base::WeakPtr<AutofillClient> GetWeakPtr() = 0;

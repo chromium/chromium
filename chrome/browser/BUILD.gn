@@ -4366,7 +4366,6 @@ source_set("browser") {
       "//chrome/browser/ui/views/autofill:autofill_bubble_utils",
       "//chrome/browser/ui/views/autofill:autofill_field_promo_view_impl",
       "//chrome/browser/ui/views/autofill:autofill_field_promo_view_impl_impl",
-      "//chrome/browser/ui/views/autofill:delete_address_profile_dialog_view",
       "//chrome/browser/ui/views/autofill:edit_address_profile_view",
       "//chrome/browser/ui/views/autofill:save_address_profile_view",
       "//chrome/browser/ui/views/autofill:update_address_profile_view",
