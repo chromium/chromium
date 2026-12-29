@@ -23,7 +23,6 @@
 #include "base/i18n/language_tag.h"
 #include "base/strings/string_util.h"
 #include "base/types/optional_ref.h"
-#include "components/autofill/core/browser/autofill_format_string.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_normalization_util.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
@@ -32,6 +31,7 @@
 #include "components/autofill/core/browser/filling/field_filling_util.h"
 #include "components/autofill/core/browser/geo/autofill_country.h"
 #include "components/autofill/core/browser/proto/server.pb.h"
+#include "components/autofill/core/browser/ui/autofill_ai/localized_date_util.h"
 #include "components/autofill/core/common/dense_set.h"
 
 namespace autofill {
@@ -105,12 +105,14 @@ std::pair<std::u16string, DenseSet<AttributeType>> GetValueAndTypesForLabel(
     if (!attribute) {
       return {u"", {type}};
     }
-    AutofillFormatString format_string(u"", FormatString_Type_ICU_DATE);
-    std::u16string value =
-        attribute->GetInfo(type.field_type(), app_locale, format_string);
+    std::optional<std::u16string> value =
+        MaybeGetLocalizedMonthDay(*attribute, app_locale);
+    if (!value) {
+      return {u"", {type}};
+    }
     return {obfuscate_sensitive_types
-                ? GetObfuscatedValue(value, /*visible_suffix_length=*/4)
-                : value,
+                ? GetObfuscatedValue(*value, /*visible_suffix_length=*/4)
+                : *value,
             {type}};
   }
   return {GetInfo(entity, type, obfuscate_sensitive_types, app_locale), {type}};
