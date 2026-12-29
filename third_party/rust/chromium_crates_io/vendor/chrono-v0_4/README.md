@@ -1,6 +1,13 @@
 [Chrono][docsrs]: Timezone-aware date and time handling
 ========================================
 
+> [!WARNING]
+> Chrono is deprecated and no longer maintained. The companion chrono-tz crate will also no longer
+> receive timezone database updates. We recommend migrating to
+> [jiff](https://crates.io/crates/jiff) (or [time](https://crates.io/crates/time)). See
+> [#1768](https://github.com/chronotope/chrono/issues/1768) for background and the
+> [RUSTSEC-2026-0543](https://rustsec.org/advisories/RUSTSEC-2026-0543.html) advisory.
+
 [![Chrono GitHub Actions][gh-image]][gh-checks]
 [![Chrono on crates.io][cratesio-image]][cratesio]
 [![Chrono on docs.rs][docsrs-image]][docsrs]

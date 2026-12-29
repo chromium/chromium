@@ -1,5 +1,18 @@
 //! # Chrono: Date and Time for Rust
 //!
+//! <div class="warning">
+//!
+//! Chrono is deprecated and no longer maintained. The companion chrono-tz crate will also no
+//! longer receive timezone database updates. We recommend migrating to [jiff] (or [time]). See
+//! [#1768] for background and the [RUSTSEC-2026-0543] advisory.
+//!
+//! </div>
+//!
+//! [jiff]: https://crates.io/crates/jiff
+//! [time]: https://crates.io/crates/time
+//! [#1768]: https://github.com/chronotope/chrono/issues/1768
+//! [RUSTSEC-2026-0543]: https://rustsec.org/advisories/RUSTSEC-2026-0543.html
+//!
 //! Chrono aims to provide all functionality needed to do correct operations on dates and times in
 //! the [proleptic Gregorian calendar]:
 //!

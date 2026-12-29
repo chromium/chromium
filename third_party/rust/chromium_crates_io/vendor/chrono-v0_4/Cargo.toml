@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.62.0"
 name = "chrono"
-version = "0.4.45"
+version = "0.4.46"
 build = false
 include = [
     "src/*",
@@ -160,15 +160,15 @@ version = "2.0.0"
 [dev-dependencies.windows-bindgen]
 version = "0.66"
 
-[target.'cfg(all(target_arch = "wasm32", not(any(target_os = "emscripten", target_os = "wasi"))))'.dependencies.js-sys]
+[target.'cfg(all(target_family = "wasm", not(any(target_os = "emscripten", target_os = "wasi"))))'.dependencies.js-sys]
 version = "0.3"
 optional = true
 
-[target.'cfg(all(target_arch = "wasm32", not(any(target_os = "emscripten", target_os = "wasi"))))'.dependencies.wasm-bindgen]
+[target.'cfg(all(target_family = "wasm", not(any(target_os = "emscripten", target_os = "wasi"))))'.dependencies.wasm-bindgen]
 version = "0.2"
 optional = true
 
-[target.'cfg(all(target_arch = "wasm32", not(any(target_os = "emscripten", target_os = "wasi"))))'.dev-dependencies.wasm-bindgen-test]
+[target.'cfg(all(target_family = "wasm", not(any(target_os = "emscripten", target_os = "wasi"))))'.dev-dependencies.wasm-bindgen-test]
 version = "0.3"
 
 [target."cfg(unix)".dependencies.iana-time-zone]
