@@ -219,6 +219,13 @@ Legend: ✅ supported · ⚠️ partial / approximated · ❌ not supported
     *   `codeSuffix` closes that remote after every test case.
     *   Fuzzilli never sees or mutates the prefix and suffix.
 
+#### Isolating programs from each other
+
+*   `js_in_process_fuzzer` runs many programs in the same document.
+*   `codePrefix` opens an anonymous function that `codeSuffix` closes and calls,
+    so that a program's `var` and function declarations do not leak into the
+    programs run after it.
+
 #### Waiting for async functions
 
 *   `codePrefix` declares a `mojoAsyncFunctionPromises` array.
@@ -226,8 +233,8 @@ Legend: ✅ supported · ⚠️ partial / approximated · ❌ not supported
     emits into that array.
 *   `codeSuffix` awaits every promise in the array and only then closes the
     primary remote. `ExecJs`, used by the in-process fuzzer, awaits the promise
-    returned by the program's last statement, so the program does not finish
-    until the async functions do.
+    returned by the function wrapping the program, so the program does not
+    finish until the async functions do.
 
 ##### Issues:
 

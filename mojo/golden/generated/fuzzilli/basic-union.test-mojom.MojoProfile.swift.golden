@@ -428,6 +428,9 @@ let mojoPrimaryProfile = Profile(
     codePrefix: """
         // --- Begin program prefix ---
         'mojo-scripts-page: /gen/basic-union.test-mojom-scripts-page.html';
+        // Programs share a document, so run each one in its own function to keep
+        // its `var` and function declarations out of the global scope.
+        (() => {
         let globalRemote = null;
         const mojoAsyncFunctionPromises = [];
         function getOrCreatePrimaryRemote() {
@@ -454,17 +457,16 @@ let mojoPrimaryProfile = Profile(
         """,
     codeSuffix: """
         // --- Begin program suffix ---
-        // ExecJs awaits the promise returned by the last statement, so the
-        // async functions run to completion (including code after `await`)
-        // before the primary remote is closed. The leading `;` stops this from
-        // being parsed as a call on the program's last line.
+        // ExecJs awaits the promise returned by the function wrapping the
+        // program, so the async functions run to completion (including code
+        // after `await`) before the primary remote is closed.
         //
         // Errors thrown in async functions do not fail the program on their
         // own. Without rethrowing them here, Fuzzilli would keep programs,
         // accepting mutations and minimizations on them. Mojo/API errors are
         // not rethrown. These errors result from states that, with additional
         // mutation, may uncover bugs.
-        ;(async () => {
+        return (async () => {
             const results = await Promise.allSettled(mojoAsyncFunctionPromises);
             if (globalRemote) {globalRemote.$.close()}
             for (const result of results) {
@@ -474,6 +476,7 @@ let mojoPrimaryProfile = Profile(
                     throw result.reason;
                 }
             }
+        })();
         })();
         // --- End program suffix ---
         """,
