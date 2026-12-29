@@ -308,8 +308,8 @@ TEST_F(OpenCriticalActionConversationTest,
       "CriticalActions.OpenConversation.HasConversationAnchor", 0);
 }
 
-TEST_F(OpenCriticalActionConversationActionLevelTest,
-       HasAnchorNotRecordedForEntryMenu) {
+TEST_F(OpenCriticalActionConversationTest,
+       HasAnchorNotRecordedForEntryMenuWhenDisabled) {
   ASSERT_NO_FATAL_FAILURE(AddStoredCriticalAction("stored-action-id"));
 
   base::HistogramTester histogram_tester;
@@ -318,6 +318,21 @@ TEST_F(OpenCriticalActionConversationActionLevelTest,
             OpenConversationResult::kErrorInternal);
   histogram_tester.ExpectTotalCount(
       "CriticalActions.OpenConversation.HasConversationAnchor", 0);
+}
+
+TEST_F(OpenCriticalActionConversationActionLevelTest,
+       HasAnchorRecordedForEntryMenu) {
+  ASSERT_NO_FATAL_FAILURE(AddStoredCriticalAction("stored-action-id"));
+
+  base::HistogramTester histogram_tester;
+  EXPECT_EQ(OpenConversation(profile(), "stored-action-id",
+                             OpenConversationSource::kEntryMenu),
+            OpenConversationResult::kErrorInternal);
+  histogram_tester.ExpectUniqueSample(
+      "CriticalActions.OpenConversation.HasConversationAnchor", false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "CriticalActions.OpenConversationResult.EntryMenu",
+      OpenConversationResult::kErrorInternal, 1);
 }
 
 TEST_F(OpenCriticalActionConversationActionLevelTest, HasAnchorRecordedForRow) {

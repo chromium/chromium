@@ -47,15 +47,13 @@ using OpenConversationCallback =
 // If `web_contents` is null, or is destroyed before the lookup completes, no
 // conversation is opened and the result is `kErrorInternal`.
 //
-// `source` identifies the requesting History UI surface. With
-// `kCriticalActionRow`, the conversation is opened at the action's recorded
-// turn (if one was stored) when action-level chat linkouts are enabled;
-// otherwise the request is served like `kEntryMenu`, which opens the
-// conversation at its default position.
+// `source` identifies the requesting History UI surface. When turn-ID-based
+// chat linkouts are enabled, the conversation is opened at the action's
+// recorded turn (if one was stored); otherwise it is opened at its default
+// position.
 //
 // Always records `CriticalActions.OpenConversationResult.{source}`. When the
-// action is found, `source` is `kCriticalActionRow` and action-level chat
-// linkouts are enabled, also records
+// action is found and turn-ID-based chat linkouts are enabled, also records
 // `CriticalActions.OpenConversation.HasConversationAnchor`. `callback` is
 // invoked exactly once with the result, possibly synchronously.
 void OpenCriticalActionConversation(Profile* profile,

@@ -1785,7 +1785,7 @@ class BrowsingHistoryHandlerChatLinkoutTest
 // opens the conversation at its default position even if the entry has an
 // anchor.
 TEST_P(BrowsingHistoryHandlerChatLinkoutTest,
-       EntryMenuSourceUsesHistoryPageChatLinkoutWithoutAnchor) {
+       EntryMenuSourceForwardsAnchorOnlyWhenTurnIdEnabled) {
   AddActionWithConversation("action-menu", "c_conv_123", "r_turn_99");
 
   base::HistogramTester histogram_tester;
@@ -1798,18 +1798,76 @@ TEST_P(BrowsingHistoryHandlerChatLinkoutTest,
   const CapturedInvoke& captured = captured_invokes_[0];
   ASSERT_TRUE(captured.conversation.has_value());
   EXPECT_EQ(captured.conversation->conversation_id, "c_conv_123");
-  EXPECT_EQ(captured.conversation->turn_id, std::nullopt);
   EXPECT_EQ(captured.source,
             glic::mojom::InvocationSource::kHistoryPageChatLinkout);
+  if (ActionLevelChatLinkoutsEnabled()) {
+    EXPECT_EQ(captured.conversation->turn_id, "r_turn_99");
+    histogram_tester.ExpectUniqueSample(
+        "CriticalActions.OpenConversation.HasConversationAnchor", true, 1);
+  } else {
+    EXPECT_EQ(captured.conversation->turn_id, std::nullopt);
+    histogram_tester.ExpectTotalCount(
+        "CriticalActions.OpenConversation.HasConversationAnchor", 0);
+  }
 
   histogram_tester.ExpectUniqueSample(
       "CriticalActions.OpenConversationResult.EntryMenu",
       critical_actions::OpenConversationResult::kSuccess, 1);
   histogram_tester.ExpectTotalCount(
       "CriticalActions.OpenConversationResult.CriticalActionRow", 0);
-  // Only recorded for the per-row "Open chat" button.
+}
+
+TEST_P(BrowsingHistoryHandlerChatLinkoutTest,
+       EntryMenuSourceWithoutAnchorOpensConversationWithoutTurnId) {
+  AddActionWithConversation("action-menu-legacy", "c_conv_legacy",
+                            /*conversation_anchor_id=*/"");
+
+  base::HistogramTester histogram_tester;
+  EXPECT_EQ(
+      OpenConversation("action-menu-legacy",
+                       history::mojom::OpenConversationSource::kEntryMenu),
+      history::mojom::OpenConversationResult::kSuccess);
+
+  ASSERT_EQ(captured_invokes_.size(), 1u);
+  const CapturedInvoke& captured = captured_invokes_[0];
+  ASSERT_TRUE(captured.conversation.has_value());
+  EXPECT_EQ(captured.conversation->conversation_id, "c_conv_legacy");
+  EXPECT_EQ(captured.conversation->turn_id, std::nullopt);
+  EXPECT_EQ(captured.source,
+            glic::mojom::InvocationSource::kHistoryPageChatLinkout);
+  if (ActionLevelChatLinkoutsEnabled()) {
+    histogram_tester.ExpectUniqueSample(
+        "CriticalActions.OpenConversation.HasConversationAnchor", false, 1);
+  } else {
+    histogram_tester.ExpectTotalCount(
+        "CriticalActions.OpenConversation.HasConversationAnchor", 0);
+  }
+}
+
+TEST_P(BrowsingHistoryHandlerChatLinkoutTest,
+       EntryMenuSourceFailureAfterEntryRetrievedIsRecorded) {
+  AddActionWithConversation("action-menu-fail", "c_conv_fail", "r_turn_7");
+  RemoveTab();
+
+  base::HistogramTester histogram_tester;
+  EXPECT_EQ(
+      OpenConversation("action-menu-fail",
+                       history::mojom::OpenConversationSource::kEntryMenu),
+      history::mojom::OpenConversationResult::kErrorInternal);
+  EXPECT_TRUE(captured_invokes_.empty());
+
+  histogram_tester.ExpectUniqueSample(
+      "CriticalActions.OpenConversationResult.EntryMenu",
+      critical_actions::OpenConversationResult::kErrorInternal, 1);
   histogram_tester.ExpectTotalCount(
-      "CriticalActions.OpenConversation.HasConversationAnchor", 0);
+      "CriticalActions.OpenConversationResult.CriticalActionRow", 0);
+  if (ActionLevelChatLinkoutsEnabled()) {
+    histogram_tester.ExpectUniqueSample(
+        "CriticalActions.OpenConversation.HasConversationAnchor", true, 1);
+  } else {
+    histogram_tester.ExpectTotalCount(
+        "CriticalActions.OpenConversation.HasConversationAnchor", 0);
+  }
 }
 
 // With the action-level param on, a `kCriticalActionRow` request targets the

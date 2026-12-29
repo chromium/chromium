@@ -12,6 +12,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
@@ -27,6 +28,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
+#include "components/critical_actions/core/browser/features.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -47,9 +49,25 @@ namespace {
 using ::testing::_;
 using ::testing::Return;
 
-class GlicLinkoutHandlerTest : public ChromeRenderViewHostTestHarness {
+// Initialized before `ChromeRenderViewHostTestHarness` so `ScopedFeatureList`
+// is configured before `BrowserTaskEnvironment` starts worker threads.
+struct ScopedTurnIdChatLinkoutsFeature {
+  explicit ScopedTurnIdChatLinkoutsFeature(bool enable_turn_id_linkouts) {
+    if (enable_turn_id_linkouts) {
+      feature_list.InitAndEnableFeatureWithParameters(
+          features::kCriticalActionHistory,
+          {{"enable_chat_linkouts", "true"},
+           {"enable_turn_id_based_chat_linkouts", "true"}});
+    }
+  }
+  base::test::ScopedFeatureList feature_list;
+};
+
+class GlicLinkoutHandlerTest : private ScopedTurnIdChatLinkoutsFeature,
+                               public ChromeRenderViewHostTestHarness {
  public:
-  GlicLinkoutHandlerTest() = default;
+  explicit GlicLinkoutHandlerTest(bool enable_turn_id_linkouts = false)
+      : ScopedTurnIdChatLinkoutsFeature(enable_turn_id_linkouts) {}
 
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
@@ -206,8 +224,8 @@ TEST_F(GlicLinkoutHandlerTest, SucceedsWhenGlicIsEnabledAndTabExists) {
             glic::mojom::InvocationSource::kHistoryPageChatLinkout);
 }
 
-// The entry-menu linkout is visit-level: it passes no turn ID even if the entry
-// has an anchor.
+// With turn-ID-based chat linkouts disabled (default), the entry-menu source
+// passes no turn ID even if the entry has an anchor.
 TEST_F(GlicLinkoutHandlerTest, HistoryPageChatLinkoutSourceIgnoresAnchor) {
   SetUpTabAndEnableGlic();
   CapturedInvoke captured;
@@ -228,7 +246,95 @@ TEST_F(GlicLinkoutHandlerTest, HistoryPageChatLinkoutSourceIgnoresAnchor) {
             glic::mojom::InvocationSource::kHistoryPageChatLinkout);
 }
 
-// Sources other than the critical action row linkout also pass no turn ID.
+class GlicLinkoutHandlerTurnIdEnabledTest : public GlicLinkoutHandlerTest {
+ public:
+  GlicLinkoutHandlerTurnIdEnabledTest()
+      : GlicLinkoutHandlerTest(/*enable_turn_id_linkouts=*/true) {}
+};
+
+TEST_F(GlicLinkoutHandlerTurnIdEnabledTest,
+       HistoryPageChatLinkoutSourcePassesAnchorAsTurnId) {
+  SetUpTabAndEnableGlic();
+  CapturedInvoke captured;
+  ExpectSingleInvoke(captured);
+
+  CriticalActionEntry entry;
+  entry.conversation_id = "c_12345";
+  entry.conversation_anchor_id = "r_turn_99";
+
+  EXPECT_EQ(
+      OpenConversation(web_contents(), entry,
+                       glic::mojom::InvocationSource::kHistoryPageChatLinkout),
+      OpenConversationResult::kSuccess);
+  ASSERT_TRUE(captured.conversation.has_value());
+  EXPECT_EQ(captured.conversation->conversation_id, "c_12345");
+  EXPECT_EQ(captured.conversation->turn_id, "r_turn_99");
+  EXPECT_EQ(captured.source,
+            glic::mojom::InvocationSource::kHistoryPageChatLinkout);
+}
+
+TEST_F(GlicLinkoutHandlerTurnIdEnabledTest,
+       HistoryPageChatLinkoutSourceOmitsTurnIdWhenAnchorIsEmpty) {
+  SetUpTabAndEnableGlic();
+  CapturedInvoke captured;
+  ExpectSingleInvoke(captured);
+
+  CriticalActionEntry entry;
+  entry.conversation_id = "c_12345";
+  entry.conversation_anchor_id = "";
+
+  EXPECT_EQ(
+      OpenConversation(web_contents(), entry,
+                       glic::mojom::InvocationSource::kHistoryPageChatLinkout),
+      OpenConversationResult::kSuccess);
+  ASSERT_TRUE(captured.conversation.has_value());
+  EXPECT_EQ(captured.conversation->conversation_id, "c_12345");
+  EXPECT_EQ(captured.conversation->turn_id, std::nullopt);
+  EXPECT_EQ(captured.source,
+            glic::mojom::InvocationSource::kHistoryPageChatLinkout);
+}
+
+TEST_F(GlicLinkoutHandlerTurnIdEnabledTest,
+       TabOverloadPassesAnchorForHistoryPageChatLinkout) {
+  SetUpTabAndEnableGlic();
+  CapturedInvoke captured;
+  ExpectSingleInvoke(captured);
+
+  CriticalActionEntry entry;
+  entry.conversation_id = "c_12345";
+  entry.conversation_anchor_id = "r_turn_99";
+
+  EXPECT_EQ(
+      OpenConversation(profile(), mock_tab(), entry,
+                       glic::mojom::InvocationSource::kHistoryPageChatLinkout),
+      OpenConversationResult::kSuccess);
+  ASSERT_TRUE(captured.conversation.has_value());
+  EXPECT_EQ(captured.conversation->conversation_id, "c_12345");
+  EXPECT_EQ(captured.conversation->turn_id, "r_turn_99");
+  EXPECT_EQ(captured.source,
+            glic::mojom::InvocationSource::kHistoryPageChatLinkout);
+}
+
+TEST_F(GlicLinkoutHandlerTurnIdEnabledTest, OtherSourcePassesAnchorAsTurnId) {
+  SetUpTabAndEnableGlic();
+  CapturedInvoke captured;
+  ExpectSingleInvoke(captured);
+
+  CriticalActionEntry entry;
+  entry.conversation_id = "c_12345";
+  entry.conversation_anchor_id = "r_turn_99";
+
+  EXPECT_EQ(OpenConversation(web_contents(), entry,
+                             glic::mojom::InvocationSource::kTopChromeButton),
+            OpenConversationResult::kSuccess);
+  ASSERT_TRUE(captured.conversation.has_value());
+  EXPECT_EQ(captured.conversation->conversation_id, "c_12345");
+  EXPECT_EQ(captured.conversation->turn_id, "r_turn_99");
+  EXPECT_EQ(captured.source, glic::mojom::InvocationSource::kTopChromeButton);
+}
+
+// With turn-ID-based chat linkouts disabled, other sources also pass no turn
+// ID.
 TEST_F(GlicLinkoutHandlerTest, UnrelatedSourceIgnoresAnchor) {
   SetUpTabAndEnableGlic();
   CapturedInvoke captured;
@@ -247,7 +353,7 @@ TEST_F(GlicLinkoutHandlerTest, UnrelatedSourceIgnoresAnchor) {
   EXPECT_EQ(captured.source, glic::mojom::InvocationSource::kTopChromeButton);
 }
 
-TEST_F(GlicLinkoutHandlerTest,
+TEST_F(GlicLinkoutHandlerTurnIdEnabledTest,
        CriticalActionChatLinkoutSourcePassesAnchorAsTurnId) {
   SetUpTabAndEnableGlic();
   CapturedInvoke captured;
@@ -270,7 +376,7 @@ TEST_F(GlicLinkoutHandlerTest,
       glic::mojom::InvocationSource::kHistoryPageCriticalActionChatLinkout);
 }
 
-TEST_F(GlicLinkoutHandlerTest,
+TEST_F(GlicLinkoutHandlerTurnIdEnabledTest,
        CriticalActionChatLinkoutSourceOmitsTurnIdWhenAnchorIsEmpty) {
   SetUpTabAndEnableGlic();
   CapturedInvoke captured;
@@ -320,13 +426,14 @@ TEST_F(GlicLinkoutHandlerTest, TabOverloadSucceedsWhenGlicIsEnabled) {
       OpenConversationResult::kSuccess);
   ASSERT_TRUE(captured.conversation.has_value());
   EXPECT_EQ(captured.conversation->conversation_id, "c_12345");
-  // Like the WebContents overload, the visit-level source passes no turn ID.
+  // With turn-ID linkouts disabled (default), no turn ID is passed.
   EXPECT_EQ(captured.conversation->turn_id, std::nullopt);
   EXPECT_EQ(captured.source,
             glic::mojom::InvocationSource::kHistoryPageChatLinkout);
 }
 
-TEST_F(GlicLinkoutHandlerTest, TabOverloadPassesAnchorForCriticalActionRow) {
+TEST_F(GlicLinkoutHandlerTurnIdEnabledTest,
+       TabOverloadPassesAnchorForCriticalActionRow) {
   SetUpTabAndEnableGlic();
   CapturedInvoke captured;
   ExpectSingleInvoke(captured);

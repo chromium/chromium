@@ -25,10 +25,9 @@ class GlicLinkoutHandler : public ChatLinkoutHandler {
   GlicLinkoutHandler& operator=(const GlicLinkoutHandler&) = delete;
 
   // ChatLinkoutHandler:
-  // Only `kHistoryPageCriticalActionChatLinkout` passes
-  // `entry.conversation_anchor_id` to Glic, as the `ConversationId` turn ID.
-  // Every other source, including the chrome://history entry-menu
-  // `kHistoryPageChatLinkout`, passes no turn ID.
+  // Passes `entry.conversation_anchor_id` to Glic as the `ConversationId` turn
+  // ID when turn-ID-based chat linkouts are enabled; otherwise omits the turn
+  // ID.
   void OpenConversation(
       content::WebContents* web_contents,
       const CriticalActionEntry& entry,
@@ -46,8 +45,8 @@ class GlicLinkoutHandler : public ChatLinkoutHandler {
   // `callback` receives `kSuccess` once the Glic panel opens (or `Invoke()`
   // reports success), without waiting for the web client to finish loading, and
   // `kErrorInternal` if `Invoke()` fails before opening or drops its callbacks.
-  // Like the overload above, only `kHistoryPageCriticalActionChatLinkout`
-  // passes `entry.conversation_anchor_id` to Glic as the turn ID.
+  // Passes `entry.conversation_anchor_id` as the turn ID under the same rules
+  // as the overload above.
   void OpenConversation(
       Profile* profile,
       tabs::TabInterface* tab,

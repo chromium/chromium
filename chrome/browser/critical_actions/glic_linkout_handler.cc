@@ -21,6 +21,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/glic_enums.mojom.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
+#include "components/critical_actions/core/browser/features.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 
@@ -33,17 +34,10 @@ namespace critical_actions {
 
 namespace {
 
-// Returns the Glic turn ID to pass for `anchor_id` when opening a conversation
-// from `source`, or std::nullopt to pass none.
-std::optional<std::string> GetTurnIdForSource(
-    std::string_view anchor_id,
-    glic::mojom::InvocationSource source) {
-  // An action's anchor is the turn where that action happened. The entry-menu
-  // linkout is visit-level, and a visit can have several critical actions, so
-  // no single turn belongs to it.
-  if (source != glic::mojom::InvocationSource::
-                    kHistoryPageCriticalActionChatLinkout ||
-      anchor_id.empty()) {
+// Returns the Glic turn ID to pass for `anchor_id`, or std::nullopt when
+// turn-ID-based chat linkouts are disabled or `anchor_id` is empty.
+std::optional<std::string> GetTurnId(std::string_view anchor_id) {
+  if (!features::IsTurnIdBasedChatLinkoutsEnabled() || anchor_id.empty()) {
     return std::nullopt;
   }
   // For Glic, the conversation anchor is the turn ID. Its length is already
@@ -182,8 +176,7 @@ void GlicLinkoutHandler::OpenConversation(
   }
 
   target->conversation = glic::ConversationId(
-      entry.conversation_id,
-      GetTurnIdForSource(entry.conversation_anchor_id, source));
+      entry.conversation_id, GetTurnId(entry.conversation_anchor_id));
 
   glic::GlicInvokeOptions options(std::move(*target), source);
   options.fre_completion_wait_mode = glic::FreCompletionWaitMode::kNever;

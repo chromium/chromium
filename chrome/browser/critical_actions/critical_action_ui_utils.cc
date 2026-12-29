@@ -51,11 +51,10 @@ std::string_view OpenConversationSourceToHistogramSuffix(
 // LINT.ThenChange(//tools/metrics/histograms/metadata/critical_actions/histograms.xml:OpenConversationSource)
 
 // Returns the Glic invocation source to open a conversation with for a request
-// from `source`. `GlicLinkoutHandler` derives from it whether the conversation
-// is opened at the entry's anchored turn: only
-// `kHistoryPageCriticalActionChatLinkout` targets the turn, while the entry
-// menu's visit-level `kHistoryPageChatLinkout` opens the conversation at its
-// default position.
+// from `source`. When turn-ID-based chat linkouts are enabled,
+// `GlicLinkoutHandler` passes `entry.conversation_anchor_id` as the turn ID
+// for `kHistoryPageChatLinkout` (and for
+// `kHistoryPageCriticalActionChatLinkout` while legacy per-row callers exist).
 glic::mojom::InvocationSource GetGlicInvocationSource(
     OpenConversationSource source) {
   switch (source) {
@@ -115,12 +114,9 @@ void OnCriticalActionRetrieved(OpenConversationSource source,
     return;
   }
 
-  // Anchors are only stored while action-level chat linkouts are enabled, and
-  // only the per-row "Open chat" button opens the conversation at the anchored
-  // turn, so only record whether one exists for that source while the flag is
-  // on.
-  if (source == OpenConversationSource::kCriticalActionRow &&
-      features::IsTurnIdBasedChatLinkoutsEnabled()) {
+  // Anchors are only stored and consumed while turn-ID-based chat linkouts are
+  // enabled, so only record whether one exists while the param is on.
+  if (features::IsTurnIdBasedChatLinkoutsEnabled()) {
     RecordOpenConversationHasAnchor(!entry->conversation_anchor_id.empty());
   }
 
