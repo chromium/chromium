@@ -13,6 +13,7 @@
 #include <span>
 #include <string>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -180,6 +181,26 @@ static_assert(internal::IsConvertibleContainer<SelfValueType>);
 static_assert(!kHoldsLocalRef<SelfValueType>);
 
 namespace {
+
+// Models a container whose const iterator returns a proxy reference (such as
+// std::vector<bool> under libc++ ABI v1, whereas Chromium uses ABI v2).
+struct BoolProxyContainer {
+  using value_type = bool;
+
+  // Non-const std::vector<bool>::iterator still yields a bit-reference proxy
+  // under libc++ ABI v2.
+  mutable std::vector<bool> data = {true, false, true};
+  auto begin() const { return data.begin(); }
+  auto end() const { return data.end(); }
+  size_t size() const { return data.size(); }
+  bool empty() const { return data.empty(); }
+};
+
+static_assert(internal::IsConvertibleContainer<BoolProxyContainer>);
+static_assert(!std::same_as<
+              std::remove_cvref_t<
+                  decltype(*std::declval<const BoolProxyContainer&>().begin())>,
+              bool>);
 
 // ============================================================================
 // Compile-time checks: incomplete-type safety
@@ -487,7 +508,14 @@ TEST_F(TypeConversionsTest, JavaRefIdentityConversions) {
 }
 
 // 1-arg ToJniType<JArray<...>> works without an explicit jclass only for
-// built-in leaf types (jobject, jstring, jclass, and primitive arrays).
+// built-in leaf types (jobject, jstring, jclass, the boxed primitives in
+// common_apis.h, and primitive arrays).
+static_assert(internal::HasBuiltinLeafClass<JBoolean>);
+static_assert(internal::HasBuiltinLeafClass<JInteger>);
+static_assert(internal::HasBuiltinLeafClass<JLong>);
+static_assert(internal::HasBuiltinLeafClass<JFloat>);
+static_assert(internal::HasBuiltinLeafClass<JDouble>);
+static_assert(!internal::HasBuiltinLeafClass<test_jni::JTestFoo>);
 static_assert(
     internal::HasToJniTrait<JArray<jobject>,
                             std::vector<ScopedJavaLocalRef<jobject>>>);
@@ -538,6 +566,26 @@ void CheckPrimitiveArrayRoundTrip(const std::vector<ElemT>& input) {
   EXPECT_EQ(input, roundtrip);
 }
 
+void ExpectObjectClass(JNIEnv* env, jobject obj, const char* descriptor) {
+  ScopedJavaLocalRef<jclass> expected_cls =
+      ScopedJavaLocalRef<jclass>::Adopt(env, env->FindClass(descriptor));
+  ASSERT_TRUE(expected_cls) << descriptor;
+  ScopedJavaLocalRef<jclass> actual_cls =
+      ScopedJavaLocalRef<jclass>::Adopt(env, env->GetObjectClass(obj));
+  EXPECT_TRUE(env->IsSameObject(expected_cls.obj(), actual_cls.obj()))
+      << descriptor;
+}
+
+template <typename JElem, typename ElemT>
+void CheckObjectArrayRoundTrip(JNIEnv* env,
+                               const std::vector<ElemT>& input,
+                               const char* descriptor) {
+  ScopedJavaLocalRef<JArray<JElem>> j_arr = ToJniType<JArray<JElem>>(input);
+  ASSERT_TRUE(j_arr) << descriptor;
+  ExpectObjectClass(env, j_arr.obj(), descriptor);
+  EXPECT_EQ(input, FromJniType<std::vector<ElemT>>(j_arr)) << descriptor;
+}
+
 TEST_F(TypeConversionsTest, JvmPrimitiveArrays) {
   if (!IsVMInitialized()) {
     GTEST_SKIP() << "Requires initialized JVM";
@@ -568,16 +616,6 @@ TEST_F(TypeConversionsTest, JvmMultiDimensionalArrays) {
   }
   JNIEnv* env = AttachCurrentThread();
 
-  auto expect_object_class = [env](jobject obj, const char* descriptor) {
-    ScopedJavaLocalRef<jclass> expected_cls =
-        ScopedJavaLocalRef<jclass>::Adopt(env, env->FindClass(descriptor));
-    ASSERT_TRUE(expected_cls) << descriptor;
-    ScopedJavaLocalRef<jclass> actual_cls =
-        ScopedJavaLocalRef<jclass>::Adopt(env, env->GetObjectClass(obj));
-    EXPECT_TRUE(env->IsSameObject(expected_cls.obj(), actual_cls.obj()))
-        << descriptor;
-  };
-
   // 2D byte[][] <-> std::vector<std::string> (raw bytes, including NUL and
   // non-UTF-8 bytes), plus 1D string_view and null jbyteArray.
   std::vector<std::string> byte_strs_in = {std::string("a\0b", 3), "",
@@ -585,7 +623,7 @@ TEST_F(TypeConversionsTest, JvmMultiDimensionalArrays) {
   ScopedJavaLocalRef<JArray<jbyteArray>> j_byte_strs =
       ToJniType<JArray<jbyteArray>>(byte_strs_in);
   ASSERT_TRUE(j_byte_strs);
-  expect_object_class(j_byte_strs.obj(), "[[B");
+  ExpectObjectClass(env, j_byte_strs.obj(), "[[B");
   EXPECT_EQ(byte_strs_in, (FromJniType<std::vector<std::string>>(j_byte_strs)));
 
   std::string_view raw_sv("\x00\x80\xff", 3);
@@ -602,7 +640,7 @@ TEST_F(TypeConversionsTest, JvmMultiDimensionalArrays) {
   ScopedJavaLocalRef<JArray<JArray<int32_t>>> j_int2d =
       ToJniType<JArray<JArray<int32_t>>>(int2d_in);
   ASSERT_TRUE(j_int2d);
-  expect_object_class(j_int2d.obj(), "[[I");
+  ExpectObjectClass(env, j_int2d.obj(), "[[I");
   EXPECT_EQ(int2d_in,
             (FromJniType<std::vector<std::vector<int32_t>>>(j_int2d)));
 
@@ -612,7 +650,7 @@ TEST_F(TypeConversionsTest, JvmMultiDimensionalArrays) {
   ScopedJavaLocalRef<JArray<jclass>> j_class_arr =
       ToJniType<JArray<jclass>>(class_in);
   ASSERT_TRUE(j_class_arr);
-  expect_object_class(j_class_arr.obj(), "[Ljava/lang/Class;");
+  ExpectObjectClass(env, j_class_arr.obj(), "[Ljava/lang/Class;");
   auto class_out =
       FromJniType<std::vector<ScopedJavaLocalRef<jclass>>>(j_class_arr);
   ASSERT_EQ(1u, class_out.size());
@@ -633,12 +671,12 @@ TEST_F(TypeConversionsTest, JvmMultiDimensionalArrays) {
   ASSERT_TRUE(j_list_of_str_arr);
   ScopedJavaLocalRef<jobject> first_elem = ListGet(env, j_list_of_str_arr, 0);
   ASSERT_TRUE(first_elem);
-  expect_object_class(first_elem.obj(), "[Ljava/lang/String;");
+  ExpectObjectClass(env, first_elem.obj(), "[Ljava/lang/String;");
 
   ScopedJavaLocalRef<JArray<JArray<jstring>>> j_str2d =
       ToJniType<JArray<JArray<jstring>>>(str2d_in);
   ASSERT_TRUE(j_str2d);
-  expect_object_class(j_str2d.obj(), "[[Ljava/lang/String;");
+  ExpectObjectClass(env, j_str2d.obj(), "[[Ljava/lang/String;");
 
   auto str2d_out =
       FromJniType<std::vector<std::vector<ScopedJavaLocalRef<jstring>>>>(
@@ -660,7 +698,7 @@ TEST_F(TypeConversionsTest, JvmMultiDimensionalArrays) {
   ScopedJavaLocalRef<JArray<JArray<jstring>>> explicit_cls_2d =
       ToJniType<JArray<JArray<jstring>>>(str2d_in, g_string_class);
   ASSERT_TRUE(explicit_cls_2d);
-  expect_object_class(explicit_cls_2d.obj(), "[[Ljava/lang/String;");
+  ExpectObjectClass(env, explicit_cls_2d.obj(), "[[Ljava/lang/String;");
   EXPECT_EQ(2, explicit_cls_2d.GetLength(env));
 
   // Exercise 3D (dimensions > 1) explicit-leaf-jclass derivation & round-trip.
@@ -671,7 +709,7 @@ TEST_F(TypeConversionsTest, JvmMultiDimensionalArrays) {
   ScopedJavaLocalRef<JArray<JArray<JArray<jstring>>>> explicit_cls_3d =
       ToJniType<JArray<JArray<JArray<jstring>>>>(str3d_in, g_string_class);
   ASSERT_TRUE(explicit_cls_3d);
-  expect_object_class(explicit_cls_3d.obj(), "[[[Ljava/lang/String;");
+  ExpectObjectClass(env, explicit_cls_3d.obj(), "[[[Ljava/lang/String;");
   auto str3d_out = FromJniType<
       std::vector<std::vector<std::vector<ScopedJavaLocalRef<jstring>>>>>(
       explicit_cls_3d);
@@ -688,12 +726,12 @@ TEST_F(TypeConversionsTest, JvmMultiDimensionalArrays) {
   ScopedJavaLocalRef<JArray<JArray<jobject>>> erased_as_str =
       ToJniType<JArray<JArray<jobject>>>(erased_2d_in, g_string_class);
   ASSERT_TRUE(erased_as_str);
-  expect_object_class(erased_as_str.obj(), "[[Ljava/lang/String;");
+  ExpectObjectClass(env, erased_as_str.obj(), "[[Ljava/lang/String;");
 
   ScopedJavaLocalRef<JArray<JArray<jobject>>> erased_as_obj =
       ToJniType<JArray<JArray<jobject>>>(erased_2d_in, g_object_class);
   ASSERT_TRUE(erased_as_obj);
-  expect_object_class(erased_as_obj.obj(), "[[Ljava/lang/Object;");
+  ExpectObjectClass(env, erased_as_obj.obj(), "[[Ljava/lang/Object;");
 }
 
 TEST_F(TypeConversionsTest, JvmBoxedPrimitivesAndOptionals) {
@@ -718,6 +756,68 @@ TEST_F(TypeConversionsTest, JvmBoxedPrimitivesAndOptionals) {
       ToJniType<JInteger>(std::optional<int32_t>());
   EXPECT_FALSE(j_opt_empty);
   EXPECT_EQ(std::nullopt, FromJniType<std::optional<int32_t>>(j_opt_empty));
+}
+
+TEST_F(TypeConversionsTest, JvmBoxedPrimitiveArraysAndVectorBool) {
+  if (!IsVMInitialized()) {
+    GTEST_SKIP() << "Requires initialized JVM";
+  }
+  JNIEnv* env = AttachCurrentThread();
+
+  CheckObjectArrayRoundTrip<JBoolean, bool>(env, {}, "[Ljava/lang/Boolean;");
+  CheckObjectArrayRoundTrip<JBoolean, bool>(env, {true, false, true},
+                                            "[Ljava/lang/Boolean;");
+  CheckObjectArrayRoundTrip<JInteger, int32_t>(env, {-1, 0, 42},
+                                               "[Ljava/lang/Integer;");
+  CheckObjectArrayRoundTrip<JLong, int64_t>(env, {-5, 123456789012LL},
+                                            "[Ljava/lang/Long;");
+  CheckObjectArrayRoundTrip<JFloat, float>(env, {1.5f, -2.5f},
+                                           "[Ljava/lang/Float;");
+  CheckObjectArrayRoundTrip<JDouble, double>(env, {3.25, -7.25},
+                                             "[Ljava/lang/Double;");
+
+  // 2D boxed arrays derive the inner array class from the built-in leaf class.
+  CheckObjectArrayRoundTrip<JArray<JInteger>, std::vector<int32_t>>(
+      env, {{1, 2}, {}, {3}}, "[[Ljava/lang/Integer;");
+  CheckObjectArrayRoundTrip<JArray<JBoolean>, std::vector<bool>>(
+      env, {{true, false}, {}, {true}}, "[[Ljava/lang/Boolean;");
+
+  // NewArray(env, const std::vector<bool>&, jclass) including empty and > 64
+  // elements (crossing ScopedJavaLocalFrame::kChunkCapacity).
+  ScopedJavaLocalRef<jclass> bool_cls = GetClass(env, "java/lang/Boolean");
+  std::vector<bool> empty_bools;
+  ScopedJavaLocalRef<JArray<JBoolean>> j_empty =
+      NewArray<JBoolean>(env, empty_bools, bool_cls.obj());
+  ASSERT_TRUE(j_empty);
+  EXPECT_EQ(0, j_empty.GetLength(env));
+
+  std::vector<bool> many_bools(70);
+  for (size_t i = 0; i < many_bools.size(); ++i) {
+    many_bools[i] = (i % 3 == 0);
+  }
+  ScopedJavaLocalRef<JArray<JBoolean>> j_many =
+      NewArray<JBoolean>(env, many_bools, bool_cls.obj());
+  ASSERT_TRUE(j_many);
+  ExpectObjectClass(env, j_many.obj(), "[Ljava/lang/Boolean;");
+  EXPECT_EQ(many_bools, FromJniType<std::vector<bool>>(j_many));
+
+  ScopedJavaLocalRef<JList<JBoolean>> j_bool_list =
+      ToJniType<JList<JBoolean>>(many_bools);
+  ASSERT_TRUE(j_bool_list);
+  EXPECT_EQ(many_bools, FromJniType<std::vector<bool>>(j_bool_list));
+
+  // Proxy-reference container exercises the ABI-v1 std::vector<bool> path even
+  // when std::vector<bool>::const_reference is plain bool.
+  BoolProxyContainer proxy_bools;
+  std::vector<bool> expected_proxy = {true, false, true};
+  EXPECT_EQ(expected_proxy, FromJniType<std::vector<bool>>(
+                                ToJniType<JArray<JBoolean>>(proxy_bools)));
+  EXPECT_EQ(expected_proxy, FromJniType<std::vector<bool>>(
+                                ToJniType<JList<JBoolean>>(proxy_bools)));
+  EXPECT_EQ(expected_proxy,
+            FromJniType<std::vector<bool>>(
+                internal::NewObjectArrayFromRange<JBoolean, bool>(
+                    env, proxy_bools, bool_cls.obj())));
 }
 
 TEST_F(TypeConversionsTest, JvmCollectionsMapsAndTypedApis) {

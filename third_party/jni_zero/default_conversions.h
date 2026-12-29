@@ -367,6 +367,11 @@ namespace internal {
 // LINT.IfChange(BuiltinClass)
 enum class BuiltinClass : uint8_t {
   kClass,
+  kBoolean,
+  kInteger,
+  kLong,
+  kFloat,
+  kDouble,
   kBooleanArray,
   kByteArray,
   kCharArray,
@@ -393,7 +398,10 @@ jclass GetBuiltinClass(JNIEnv* env, BuiltinClass which);
 template <typename JType>
 concept HasBuiltinLeafClass =
     std::same_as<JType, jobject> || std::same_as<JType, jstring> ||
-    std::same_as<JType, jclass> || IsJPrimitiveArray<JType>;
+    std::same_as<JType, jclass> || std::same_as<JType, JBoolean> ||
+    std::same_as<JType, JInteger> || std::same_as<JType, JLong> ||
+    std::same_as<JType, JFloat> || std::same_as<JType, JDouble> ||
+    IsJPrimitiveArray<JType>;
 
 template <typename JType>
   requires HasBuiltinLeafClass<JType>
@@ -404,6 +412,16 @@ inline jclass GetBuiltinLeafClass(JNIEnv* env) {
     return g_string_class;
   } else if constexpr (std::same_as<JType, jclass>) {
     return GetBuiltinClass(env, BuiltinClass::kClass);
+  } else if constexpr (std::same_as<JType, JBoolean>) {
+    return GetBuiltinClass(env, BuiltinClass::kBoolean);
+  } else if constexpr (std::same_as<JType, JInteger>) {
+    return GetBuiltinClass(env, BuiltinClass::kInteger);
+  } else if constexpr (std::same_as<JType, JLong>) {
+    return GetBuiltinClass(env, BuiltinClass::kLong);
+  } else if constexpr (std::same_as<JType, JFloat>) {
+    return GetBuiltinClass(env, BuiltinClass::kFloat);
+  } else if constexpr (std::same_as<JType, JDouble>) {
+    return GetBuiltinClass(env, BuiltinClass::kDouble);
   } else {
     using Elem = typename _CanonicalJniPrimitiveType<
         typename _JArrayElementType<JType>::type>::type;
@@ -509,7 +527,10 @@ struct ToJniTrait<JArrayType, ContainerType> {
     internal::ConditionalLocalFrame<!IsJavaRef<ElementType>> frame(
         ScopedJavaLocalFrame::kChunkCapacity);
     jsize i = 0;
-    for (auto&& value : collection) {
+    for (auto&& raw_value : collection) {
+      // Materialize proxy references (e.g. std::vector<bool> under libc++ ABI
+      // v1) as ElementType without copying real element references.
+      const ElementType& value = raw_value;
       if constexpr (internal::IsJObjectArray<JElementType> &&
                     internal::HasToJniTraitWithClass<JElementType,
                                                      decltype(value)>) {
@@ -526,9 +547,10 @@ struct ToJniTrait<JArrayType, ContainerType> {
   }
 
   // Intentionally supports only built-in leaf element types (jobject, jstring,
-  // jclass, and primitive arrays) so that R8 class renaming cannot break
-  // dynamic class lookups. Non-built-in object arrays must pass an explicit
-  // element jclass to the 3-arg Convert() via ToJniType<JArray<T>>(vec, clazz).
+  // jclass, the boxed primitives in common_apis.h, and primitive arrays) so
+  // that R8 class renaming cannot break dynamic class lookups. Non-built-in
+  // object arrays must pass an explicit element jclass to the 3-arg Convert()
+  // via ToJniType<JArray<T>>(vec, clazz).
   static ScopedJavaLocalRef<JArrayType> Convert(
       JNIEnv* env,
       const ContainerType& collection) {
@@ -594,7 +616,10 @@ struct ToJniTrait<JCollectionType, ContainerType> {
       internal::ConditionalLocalFrame<!IsJavaRef<ElementType>> elem_frame(
           ScopedJavaLocalFrame::kChunkCapacity);
       jsize i = 0;
-      for (auto&& value : collection) {
+      for (auto&& raw_value : collection) {
+        // Materialize proxy references (e.g. std::vector<bool> under libc++ ABI
+        // v1) as ElementType without copying real element references.
+        const ElementType& value = raw_value;
         env->SetObjectArrayElement(arr.obj(), i,
                                    internal::ToJniInFrame<JElementType>(value));
         elem_frame.MaybeResetChunk(static_cast<size_t>(++i));

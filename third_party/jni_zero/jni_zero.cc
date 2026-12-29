@@ -488,7 +488,20 @@ jclass GetBuiltinClass(JNIEnv* env, BuiltinClass which) {
   static constexpr std::array<const char*,
                               static_cast<size_t>(BuiltinClass::kCount)>
       kDescriptors = {
-          "java/lang/Class", "[Z", "[B", "[C", "[S", "[I", "[J", "[F", "[D",
+          "java/lang/Class",
+          "java/lang/Boolean",
+          "java/lang/Integer",
+          "java/lang/Long",
+          "java/lang/Float",
+          "java/lang/Double",
+          "[Z",
+          "[B",
+          "[C",
+          "[S",
+          "[I",
+          "[J",
+          "[F",
+          "[D",
       };
   // LINT.ThenChange(//third_party/jni_zero/default_conversions.h:BuiltinClass)
   static std::array<std::atomic<jclass>,

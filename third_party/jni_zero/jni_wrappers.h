@@ -15,6 +15,7 @@
 #include <iterator>
 #include <span>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 #include "third_party/jni_zero/compiler_specific.h"
@@ -556,12 +557,13 @@ NewArray(JNIEnv* env, std::span<const ScopedJavaLocalRef<T>> buf, jclass cls) {
   return jni_zero::AdoptRef(env, ret);
 }
 
-template <typename T, typename U>
-  requires(!internal::IsScopedJavaLocalRef<U>)
-static ScopedJavaLocalRef<JArray<T>> NewArray(JNIEnv* env,
-                                              std::span<const U> buf,
-                                              jclass cls) {
-  internal::AssumeThreadEnv(env);
+namespace internal {
+
+template <typename T, typename U, typename Range>
+inline ScopedJavaLocalRef<JArray<T>> NewObjectArrayFromRange(JNIEnv* env,
+                                                             const Range& buf,
+                                                             jclass cls) {
+  AssumeThreadEnv(env);
   int32_t length = static_cast<int32_t>(buf.size());
   JArray<T> ret =
       static_cast<JArray<T>>(env->NewObjectArray(length, cls, nullptr));
@@ -571,14 +573,28 @@ static ScopedJavaLocalRef<JArray<T>> NewArray(JNIEnv* env,
   }
   // Skip the local frame when elements are already `JavaRef`s, since
   // `ToJniInFrame` borrows them directly without allocating new local refs.
-  internal::ConditionalLocalFrame<!IsJavaRef<U>> frame(
+  ConditionalLocalFrame<!IsJavaRef<U>> frame(
       ScopedJavaLocalFrame::kChunkCapacity);
-  for (size_t i = 0; i < buf.size();) {
+  size_t i = 0;
+  for (auto&& raw_value : buf) {
+    // Materialize proxy references (such as std::vector<bool>::const_reference
+    // under libc++ ABI v1) as U without copying real element references.
+    const U& value = raw_value;
     env->SetObjectArrayElement(ret, static_cast<int32_t>(i),
-                               internal::ToJniInFrame<T>(buf[i]));
+                               ToJniInFrame<T>(value));
     frame.MaybeResetChunk(++i);
   }
   return jni_zero::AdoptRef(env, ret);
+}
+
+}  // namespace internal
+
+template <typename T, typename U>
+  requires(!internal::IsScopedJavaLocalRef<U>)
+static ScopedJavaLocalRef<JArray<T>> NewArray(JNIEnv* env,
+                                              std::span<const U> buf,
+                                              jclass cls) {
+  return internal::NewObjectArrayFromRange<T, U>(env, buf, cls);
 }
 
 template <typename T>
@@ -643,7 +659,12 @@ template <typename T, typename U>
 static ScopedJavaLocalRef<JArray<T>> NewArray(JNIEnv* env,
                                               const std::vector<U>& buf,
                                               jclass cls) {
-  return NewArray<T, U>(env, std::span<const U>(buf), cls);
+  if constexpr (std::is_same_v<U, bool>) {
+    // std::vector<bool> is bit-packed and cannot convert to std::span.
+    return internal::NewObjectArrayFromRange<T, bool>(env, buf, cls);
+  } else {
+    return NewArray<T, U>(env, std::span<const U>(buf), cls);
+  }
 }
 
 template <typename T>
