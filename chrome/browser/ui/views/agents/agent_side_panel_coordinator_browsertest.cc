@@ -53,10 +53,12 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/referrer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
@@ -70,6 +72,7 @@
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/actions/actions.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/page_transition_types.h"
 #include "ui/events/test/test_event.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
@@ -1107,10 +1110,27 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
   EXPECT_EQ(pwc, pane_wc->GetDelegate());
   EXPECT_NE(nullptr, pwc->embedder_delegate());
 
-  // Opening the pane in a tab isn't supported yet, and leaves it docked.
+  // Opening the pane in a tab hands it over to the browser without reloading,
+  // and docking it again takes it back.
+  ASSERT_TRUE(content::ExecJs(pane_wc, "window.marker = 'kept'"));
   coordinator()->TriggerOpenInTabForTesting();
+  EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
+  EXPECT_EQ(3, tab_strip->count());
+  EXPECT_EQ(pane_wc, tab_strip->GetActiveWebContents());
+  EXPECT_EQ(pwc, pwc::PrivilegedWebContents::FromWebContents(pane_wc));
+  EXPECT_NE(pwc, pane_wc->GetDelegate());
+  EXPECT_EQ(nullptr, pwc->embedder_delegate());
+  EXPECT_EQ("kept", content::EvalJs(pane_wc, "window.marker"));
+
+  auto docked = pane_manager()->BindToTabs(
+      kAgentIdA, pane_id, {tab_strip->GetTabAtIndex(0)->GetHandle()});
+  ASSERT_TRUE(docked.has_value()) << docked.error();
   EXPECT_EQ(2, tab_strip->count());
+  tab_strip->ActivateTabAt(0);
   EXPECT_EQ(pane_wc, coordinator()->GetDisplayedWebContentsForTesting());
+  EXPECT_EQ(pwc, pane_wc->GetDelegate());
+  EXPECT_NE(nullptr, pwc->embedder_delegate());
+  EXPECT_EQ("kept", content::EvalJs(pane_wc, "window.marker"));
 
   coordinator()->TriggerCloseForTesting();
   EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
@@ -1199,6 +1219,90 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
       blink::mojom::WindowFeatures(), /*user_gesture=*/true,
       pane_frame->GetLastCommittedOrigin()));
   EXPECT_EQ(expected_tab_count, tab_strip->count());
+}
+
+// Same as above, for a pane in a tab or in a floating window.
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
+                       ExternalLinksOpenInTabsWhenNotDocked) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  const std::string pane_id = DockPane();
+  content::WebContents* pane_wc = pane_manager()->GetWebContents(pane_id);
+
+  static constexpr const char* kScripts[] = {
+      R"(const a = document.createElement('a');
+         a.href = $1;
+         document.body.appendChild(a);
+         a.click();)",
+      "if (window.open($1, '_blank')) throw new Error('has a reference');",
+  };
+  for (const AgentPaneMode mode : {AgentPaneMode::kTab, AgentPaneMode::kPip}) {
+    SCOPED_TRACE(static_cast<int>(mode));
+    auto moved =
+        mode == AgentPaneMode::kTab
+            ? pane_manager()->ShowAsTab(kAgentIdA, pane_id, ShowAsTabOptions())
+            : pane_manager()->ShowAsPip(kAgentIdA, pane_id);
+    ASSERT_TRUE(moved.has_value()) << moved.error();
+    for (const char* script : kScripts) {
+      SCOPED_TRACE(script);
+      const int tab_count = tab_strip->count();
+      content::TestNavigationObserver nav_observer(external_url());
+      nav_observer.StartWatchingNewWebContents();
+      ASSERT_TRUE(content::ExecJs(
+          pane_wc, content::JsReplace(script, external_url().spec())));
+      nav_observer.Wait();
+
+      ASSERT_EQ(tab_count + 1, tab_strip->count());
+      content::WebContents* new_tab = tab_strip->GetActiveWebContents();
+      EXPECT_EQ(external_url(), new_tab->GetLastCommittedURL());
+      EXPECT_FALSE(new_tab->IsPrivileged());
+      EXPECT_EQ(false, content::EvalJs(new_tab, "!!window.opener"));
+      EXPECT_EQ(agent_url(), pane_wc->GetLastCommittedURL());
+      EXPECT_EQ(mode, pane_manager()->GetPane(pane_id)->mode);
+    }
+  }
+}
+
+// The tab of a pane closes when its agent goes away, even if the page asks the
+// user to stay.
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
+                       TabClosesWithAgentDespiteBeforeUnload) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  const int tab_count = tab_strip->count();
+  const std::string pane_id = DockPane();
+  content::WebContents* pane_wc = pane_manager()->GetWebContents(pane_id);
+  auto moved =
+      pane_manager()->ShowAsTab(kAgentIdA, pane_id, ShowAsTabOptions());
+  ASSERT_TRUE(moved.has_value()) << moved.error();
+  ASSERT_EQ(tab_count + 1, tab_strip->count());
+  ASSERT_TRUE(content::ExecJs(
+      pane_wc, "window.onbeforeunload = (e) => e.preventDefault()"));
+  ASSERT_TRUE(pane_wc->NeedToFireBeforeUnloadOrUnloadEvents());
+
+  content::WebContentsDestroyedWatcher destroyed_watcher(pane_wc);
+  pane_manager()->RemovePanesForAgent(kAgentIdA);
+  EXPECT_TRUE(destroyed_watcher.IsDestroyed());
+  EXPECT_EQ(tab_count, tab_strip->count());
+}
+
+// The source of the agent's website isn't an agent pane, so opening it in the
+// pane's own tab closes the pane and its tab.
+IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorPwcBrowserTest,
+                       TabClosesWhenPageIsNoLongerPane) {
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  const int tab_count = tab_strip->count();
+  const std::string pane_id = DockPane();
+  content::WebContents* pane_wc = pane_manager()->GetWebContents(pane_id);
+  auto moved =
+      pane_manager()->ShowAsTab(kAgentIdA, pane_id, ShowAsTabOptions());
+  ASSERT_TRUE(moved.has_value()) << moved.error();
+
+  content::WebContentsDestroyedWatcher destroyed_watcher(pane_wc);
+  pane_wc->GetController().LoadURL(
+      GURL("view-source:" + agent_url().spec()), content::Referrer(),
+      ui::PAGE_TRANSITION_TYPED, /*extra_headers=*/std::string());
+  destroyed_watcher.Wait();
+  EXPECT_EQ(nullptr, pane_manager()->GetWebContents(pane_id));
+  EXPECT_EQ(tab_count, tab_strip->count());
 }
 
 // Screen capture is denied without showing a picker.

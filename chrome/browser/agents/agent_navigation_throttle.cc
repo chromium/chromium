@@ -36,9 +36,17 @@ namespace agents {
 namespace {
 
 #if !BUILDFLAG(IS_ANDROID)
-// Intercepts user-initiated renderer cross-origin link clicks inside a docked
-// `kCobrowse` agent pane and opens them in a new foreground tab in the pane's
-// browser window instead of navigating the docked pane away.
+// Returns true if external links in `pane` should open in a new tab instead of
+// navigating it away: if it is docked, or if it is privileged (see
+// `pwc::PrivilegedWebContents`), which can't leave the agent's origin.
+bool OpensExternalLinksInNewTab(const AgentPaneInfo& pane,
+                                content::WebContents& web_contents) {
+  return pane.mode == AgentPaneMode::kCobrowse || web_contents.IsPrivileged();
+}
+
+// Intercepts user-initiated renderer cross-origin link clicks inside an agent
+// pane that `OpensExternalLinksInNewTab()`, and opens them in a new foreground
+// tab, in the pane's browser window if it can have tabs.
 class AgentPaneLinkThrottle : public content::NavigationThrottle {
  public:
   explicit AgentPaneLinkThrottle(content::NavigationThrottleRegistry& registry)
@@ -77,7 +85,7 @@ class AgentPaneLinkThrottle : public content::NavigationThrottle {
 
     std::optional<AgentPaneInfo> pane =
         pane_manager->GetPaneForWebContents(web_contents);
-    if (!pane || pane->mode != AgentPaneMode::kCobrowse) {
+    if (!pane || !OpensExternalLinksInNewTab(*pane, *web_contents)) {
       return PROCEED;
     }
 
@@ -90,7 +98,11 @@ class AgentPaneLinkThrottle : public content::NavigationThrottle {
         pane->window_id
             ? BrowserWindowInterface::FromSessionID(*pane->window_id)
             : nullptr;
-    if (!window || window->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+    const BrowserWindowInterface::Type expected_type =
+        pane->mode == AgentPaneMode::kPip
+            ? BrowserWindowInterface::TYPE_FLOATING
+            : BrowserWindowInterface::TYPE_NORMAL;
+    if (!window || window->GetType() != expected_type ||
         window->IsDeleteScheduled()) {
       return PROCEED;
     }
@@ -139,9 +151,11 @@ void AgentNavigationThrottle::MaybeCreateAndAdd(
     if (AgentPaneManager* pane_manager = service->GetPaneManager()) {
       std::optional<AgentPaneInfo> pane =
           pane_manager->GetPaneForWebContents(web_contents);
-      if (pane && pane->mode == AgentPaneMode::kCobrowse) {
+      if (pane && OpensExternalLinksInNewTab(*pane, *web_contents)) {
         registry.AddThrottle(std::make_unique<AgentPaneLinkThrottle>(registry));
-        return;
+        if (pane->mode == AgentPaneMode::kCobrowse) {
+          return;
+        }
       }
     }
   }

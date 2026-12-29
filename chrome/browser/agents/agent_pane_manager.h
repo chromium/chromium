@@ -45,15 +45,14 @@ class WebContents;
 
 namespace agents {
 
-// Presentation state of an agent-owned pane (1 pane = 1 WebContents).
+// Presentation state of an agent-owned pane (1 pane = 1 WebContents). With
+// `features::kAgentsPwcPanes`, panes that `CreatePane()` creates on an HTTPS
+// URL (or HTTP on localhost, for unpacked extensions) are hosted in a
+// `pwc::PrivilegedWebContents`, in every mode. Existing tabs that are docked
+// keep their ordinary `WebContents`.
 enum class AgentPaneMode {
   // Docked in a window's side panel and bound to one or more target tabs.
-  // The `WebContents` is owned by `AgentPaneManager`. With
-  // `features::kAgentsPwcPanes`, panes that `CreatePane()` creates in this mode
-  // or in `kHidden` on an HTTPS URL (or HTTP on localhost, for unpacked
-  // extensions) are hosted in a `pwc::PrivilegedWebContents`, and can't move to
-  // `kTab` or `kPip`. Existing tabs that are docked keep their ordinary
-  // `WebContents`.
+  // The `WebContents` is owned by `AgentPaneManager`.
   kCobrowse,
   // Promoted to a normal tab in a browser window's tab strip. The
   // `WebContents` is owned by that window's `TabStripModel`.
@@ -86,9 +85,9 @@ enum class AgentPaneChangeReason {
   kTabDetachedToOtherWindow,
   // A pane's primary main frame navigated outside the agent's allowed origins.
   // Docked `kCobrowse` panes are moved into a regular unmanaged tab (or closed
-  // if the window is no longer eligible, or if they are hosted in a
-  // `pwc::PrivilegedWebContents`), `kTab` and `kPip` panes are
-  // untracked without closing the tab/window, and `kHidden` panes are closed.
+  // if the window is no longer eligible), `kTab` and `kPip` panes are untracked
+  // without closing the tab/window, and `kHidden` panes are closed. Panes
+  // hosted in a `pwc::PrivilegedWebContents` are always closed.
   // `pane.url` is left empty to avoid exposing off-origin URLs.
   kNavigatedAway,
 };
@@ -318,8 +317,7 @@ class AgentPaneManager : public ProfileObserver {
   // Promotes `pane_id` to a normal tab in `options.window` (or its current
   // window) without reloading its `WebContents`. If already in `kTab` mode,
   // activates/moves it within its window (when `options.active` is true) or
-  // transfers the tab to `options.window`. Fails if the pane is hosted in a
-  // `pwc::PrivilegedWebContents`.
+  // transfers the tab to `options.window`.
   base::expected<AgentPaneInfo, std::string> ShowAsTab(
       const extensions::ExtensionId& agent_id,
       std::string_view pane_id,
@@ -337,7 +335,6 @@ class AgentPaneManager : public ProfileObserver {
   // without reloading its `WebContents`, emitting
   // `AgentPaneChangeReason::kApi`. If already in `kPip` mode, focuses the
   // existing window and updates its bounds if `options.bounds` is non-empty.
-  // Fails if the pane is hosted in a `pwc::PrivilegedWebContents`.
   base::expected<AgentPaneInfo, std::string> ShowAsPip(
       const extensions::ExtensionId& agent_id,
       std::string_view pane_id,
@@ -415,8 +412,8 @@ class AgentPaneManager : public ProfileObserver {
 
   // Removes all panes owned by `agent_id` (e.g., when the agent extension is
   // unloaded). Closes owned (`kCobrowse`/`kHidden`), floating (`kPip`), and
-  // extension-URL `kTab` panes, while untracking non-extension `kTab` tabs
-  // without closing the user's open web tab.
+  // `kTab` panes on an extension URL or in a `pwc::PrivilegedWebContents`,
+  // while untracking other `kTab` tabs without closing the user's open web tab.
   void RemovePanesForAgent(const extensions::ExtensionId& agent_id);
 
   // Synchronizes background timer-throttling protection for all panes against

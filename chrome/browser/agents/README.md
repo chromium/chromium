@@ -34,13 +34,12 @@ startup unsupported-flag warning infobar until restricted-mode ACL enforcement
 is complete.
 
 To also isolate an agent's HTTPS website from other extensions, pass
-`--enable-features=AgentsPwcPanes`. New docked and hidden panes that show it are
-then hosted in a `pwc::PrivilegedWebContents` (see `//chrome/browser/pwc`). For
-now, they can't move to a tab or floating window, navigate to another origin
-(for example, to sign in), or use permissions such as the microphone. Existing
-tabs, tab panes and floating panes aren't isolated, even if they are docked
-later. For local development, this also works with an `http://localhost` website
-if the extension is loaded unpacked.
+`--enable-features=AgentsPwcPanes`. New panes that show it are then hosted in a
+`pwc::PrivilegedWebContents` (see `//chrome/browser/pwc`). For now, they can't
+navigate to another origin (for example, to sign in), or use permissions such as
+the microphone. Existing tabs aren't isolated, even if they are docked later.
+For local development, this also works with an `http://localhost` website if the
+extension is loaded unpacked.
 
 ## Side panel focus contract
 

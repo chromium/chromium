@@ -24,6 +24,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/pwc/privileged_web_contents.h"
@@ -2526,9 +2527,9 @@ TEST_F(AgentPaneManagerTest, ActiveTaskProtectsPaneFromFreezingAndEviction) {
   EXPECT_FALSE(wc->IsBeingCaptured());
 }
 
-// Tests panes with `features::kAgentsPwcPanes`, which hosts docked and hidden
-// panes that show an HTTPS page (or HTTP on localhost, for unpacked extensions)
-// in a `pwc::PrivilegedWebContents`.
+// Tests panes with `features::kAgentsPwcPanes`, which hosts panes that show an
+// HTTPS page (or HTTP on localhost, for unpacked extensions) in a
+// `pwc::PrivilegedWebContents`.
 class AgentPaneManagerPwcTest : public AgentPaneManagerTest {
  protected:
   pwc::PrivilegedWebContents* GetPwc(const AgentPaneInfo& pane) {
@@ -2558,7 +2559,7 @@ class AgentPaneManagerPwcTest : public AgentPaneManagerTest {
   base::test::ScopedFeatureList feature_list_{features::kAgentsPwcPanes};
 };
 
-TEST_F(AgentPaneManagerPwcTest, HostsOnlyOwnedHttpsPanes) {
+TEST_F(AgentPaneManagerPwcTest, HostsHttpsPanesInEveryMode) {
   TestWindow window(profile(), next_seq());
   tabs::TabInterface* tab = window.AppendTab(profile());
   const GURL https_url("https://agent-a.example/chat");
@@ -2568,12 +2569,19 @@ TEST_F(AgentPaneManagerPwcTest, HostsOnlyOwnedHttpsPanes) {
       CreatePaneOrDie(AgentPaneMode::kCobrowse, https_url, {tab->GetHandle()});
   const AgentPaneInfo hidden =
       CreatePaneOrDie(AgentPaneMode::kHidden, https_url);
-  for (const AgentPaneInfo& pane : {docked, hidden}) {
+  const AgentPaneInfo in_tab =
+      CreatePaneOrDie(AgentPaneMode::kTab, https_url, {}, &window.browser);
+  const AgentPaneInfo floating =
+      CreatePaneOrDie(AgentPaneMode::kPip, https_url);
+  for (const AgentPaneInfo& pane : {docked, hidden, in_tab, floating}) {
     SCOPED_TRACE(static_cast<int>(pane.mode));
     pwc::PrivilegedWebContents* pwc = GetPwc(pane);
     ASSERT_NE(nullptr, pwc);
     EXPECT_EQ(pwc::PrivilegedComponent::kAgent, pwc->component());
-    EXPECT_EQ(content::Visibility::HIDDEN,
+    const bool initially_visible =
+        pane.mode == AgentPaneMode::kTab || pane.mode == AgentPaneMode::kPip;
+    EXPECT_EQ(initially_visible ? content::Visibility::VISIBLE
+                                : content::Visibility::HIDDEN,
               pwc->web_contents()->GetVisibility());
     // The pane is locked to the agent's origin, which gets no capabilities.
     const url::Origin origin = url::Origin::Create(https_url);
@@ -2583,12 +2591,9 @@ TEST_F(AgentPaneManagerPwcTest, HostsOnlyOwnedHttpsPanes) {
         url::Origin::Create(GURL("https://agent-b.example"))));
   }
 
-  // Panes in the tab strip or showing other URLs are ordinary `WebContents`.
+  // Panes showing other URLs are ordinary `WebContents`.
   EXPECT_EQ(nullptr,
             GetPwc(CreatePaneOrDie(AgentPaneMode::kHidden, extension_url)));
-  EXPECT_EQ(nullptr, GetPwc(CreatePaneOrDie(AgentPaneMode::kTab, https_url, {},
-                                            &window.browser)));
-  EXPECT_EQ(nullptr, GetPwc(CreatePaneOrDie(AgentPaneMode::kPip, https_url)));
 
   // So are HTTP pages that aren't on localhost.
   AddAgent(kAgentA, GURL("http://agent-a.example/home"));
@@ -2650,43 +2655,62 @@ TEST_F(AgentPaneManagerPwcTest, EachAgentHasItsOwnFeatureId) {
   EXPECT_NE(GetFeatureId(pane_a1), GetFeatureId(*pane_b));
 }
 
-TEST_F(AgentPaneManagerPwcTest, RebindingKeepsPwcAndMovingToTabStripFails) {
+// Moving a pane, in any direction, never replaces its `WebContents`.
+TEST_F(AgentPaneManagerPwcTest, MovingBetweenModesKeepsPwc) {
   TestWindow window(profile(), next_seq());
   tabs::TabInterface* tab1 = window.AppendTab(profile());
   tabs::TabInterface* tab2 = window.AppendTab(profile());
   const AgentPaneInfo pane = CreatePaneOrDie(
       AgentPaneMode::kCobrowse, GURL("https://agent-a.example/chat"),
       {tab1->GetHandle()});
+  content::WebContents* web_contents = manager()->GetWebContents(pane.pane_id);
   pwc::PrivilegedWebContents* pwc = GetPwc(pane);
   ASSERT_NE(nullptr, pwc);
 
-  // Rebinding, hiding and docking again never replaces the `WebContents`.
-  for (const std::vector<tabs::TabHandle>& target_tabs :
-       {std::vector{tab2->GetHandle()}, std::vector<tabs::TabHandle>(),
-        std::vector{tab1->GetHandle()}}) {
-    auto rebound = manager()->BindToTabs(kAgentA, pane.pane_id, target_tabs);
-    ASSERT_TRUE(rebound.has_value()) << rebound.error();
-    EXPECT_EQ(target_tabs, rebound->target_tabs);
-    EXPECT_EQ(pwc, GetPwc(pane));
-  }
+  const auto dock = [&](std::vector<tabs::TabHandle> target_tabs) {
+    return manager()->BindToTabs(kAgentA, pane.pane_id, target_tabs);
+  };
+  const auto show_as_tab = [&]() {
+    ShowAsTabOptions options;
+    options.window = &window.browser;
+    return manager()->ShowAsTab(kAgentA, pane.pane_id, options);
+  };
+  const auto show_as_pip = [&]() {
+    return manager()->ShowAsPip(kAgentA, pane.pane_id);
+  };
+  const auto expect_moved =
+      [&](const base::expected<AgentPaneInfo, std::string>& moved,
+          AgentPaneMode mode) {
+        ASSERT_TRUE(moved.has_value()) << moved.error();
+        EXPECT_EQ(mode, moved->mode);
+        EXPECT_EQ(web_contents, manager()->GetWebContents(pane.pane_id));
+        EXPECT_EQ(pwc, GetPwc(pane));
+      };
 
-  // Moving it to a tab or floating window fails, and leaves it docked.
-  ShowAsTabOptions tab_options;
-  tab_options.window = &window.browser;
-  EXPECT_FALSE(
-      manager()->ShowAsTab(kAgentA, pane.pane_id, tab_options).has_value());
-  EXPECT_FALSE(manager()->ShowAsPip(kAgentA, pane.pane_id).has_value());
-  EXPECT_TRUE(floating_windows().empty());
+  expect_moved(dock({tab2->GetHandle()}), AgentPaneMode::kCobrowse);
+  expect_moved(show_as_tab(), AgentPaneMode::kTab);
+  expect_moved(show_as_pip(), AgentPaneMode::kPip);
+  expect_moved(show_as_tab(), AgentPaneMode::kTab);
+  expect_moved(dock({}), AgentPaneMode::kHidden);
+  expect_moved(show_as_pip(), AgentPaneMode::kPip);
+  expect_moved(dock({tab1->GetHandle()}), AgentPaneMode::kCobrowse);
   EXPECT_EQ(2, window.tab_strip_model.count());
-  EXPECT_EQ(pwc, GetPwc(pane));
-  EXPECT_EQ(pane, manager()->GetPane(pane.pane_id));
-
-  EXPECT_TRUE(manager()->ClosePane(kAgentA, pane.pane_id).has_value());
-  EXPECT_EQ(std::nullopt, manager()->GetPane(pane.pane_id));
 }
 
-// A docked pane whose page is no longer allowed usually becomes a regular tab.
-// The tab strip rejects a `PrivilegedWebContents`, so the pane closes instead.
+// Unlike an ordinary tab showing the agent's website, a privileged one doesn't
+// outlive the agent.
+TEST_F(AgentPaneManagerPwcTest, RemovingAgentClosesPwcTab) {
+  TestWindow window(profile(), next_seq());
+  window.AppendTab(profile());
+  CreatePaneOrDie(AgentPaneMode::kTab, GURL("https://agent-a.example/chat"), {},
+                  &window.browser);
+  ASSERT_EQ(2, window.tab_strip_model.count());
+
+  manager()->RemovePanesForAgent(kAgentA);
+  EXPECT_TRUE(manager()->GetPanes(PaneFilter()).empty());
+  EXPECT_EQ(1, window.tab_strip_model.count());
+}
+
 TEST_F(AgentPaneManagerPwcTest, DisallowedPageClosesPane) {
   TestWindow window(profile(), next_seq());
   tabs::TabInterface* tab = window.AppendTab(profile());
