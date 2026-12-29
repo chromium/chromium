@@ -70,6 +70,8 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.test.transit.Condition;
+import org.chromium.base.test.transit.UiThreadCondition;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
@@ -80,6 +82,7 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.components.autofill.payments.AccountType;
 import org.chromium.components.autofill.payments.BankAccount;
 import org.chromium.components.autofill.payments.Ewallet;
@@ -88,7 +91,6 @@ import org.chromium.components.autofill.payments.PaymentRail;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.components.browser_ui.bottomsheet.TestBottomSheetContent;
 import org.chromium.components.facilitated_payments.core.ui_utils.UiEvent;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
@@ -198,7 +200,6 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
     @Mock private FacilitatedPaymentsPaymentMethodsComponent.Delegate mDelegateMock;
 
     private BottomSheetController mBottomSheetController;
-    private BottomSheetTestSupport mSheetTestSupport;
     private FacilitatedPaymentsPaymentMethodsMediator mMediator;
     private FacilitatedPaymentsPaymentMethodsView mView;
     private PropertyModel mModel;
@@ -212,7 +213,6 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                         .getActivity()
                         .getRootUiCoordinatorForTesting()
                         .getBottomSheetController();
-        mSheetTestSupport = new BottomSheetTestSupport(mBottomSheetController);
         mMediator = new FacilitatedPaymentsPaymentMethodsMediator();
         runOnUiThreadBlocking(
                 () -> {
@@ -253,9 +253,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .add(
                                     new ListItem(
                                             BANK_ACCOUNT, createBankAccountModel(BANK_ACCOUNT_1)));
-                    runOnUiThreadBlocking(() -> mModel.set(VISIBLE_STATE, SHOWN));
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         // Verify that the bottom sheet is opened, and shows the view.
         assertThat(mBottomSheetController.isSheetOpen(), is(true));
@@ -274,21 +273,15 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .add(
                                     new ListItem(
                                             BANK_ACCOUNT, createBankAccountModel(BANK_ACCOUNT_1)));
-                    runOnUiThreadBlocking(() -> mModel.set(VISIBLE_STATE, SHOWN));
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
         // Confirm that the bottom sheet is opened, and shows the view.
         assertThat(mBottomSheetController.isSheetOpen(), is(true));
         assertThat(mView.getContentView().isShown(), is(true));
 
-        runOnUiThreadBlocking(
-                () -> {
-                    mModel.set(VISIBLE_STATE, HIDDEN);
-                });
-
-        BottomSheetTestSupport.waitForState(mBottomSheetController, SheetState.HIDDEN);
+        sheet.runOnUiThreadTo(() -> mModel.set(VISIBLE_STATE, HIDDEN)).exitFacility();
 
         // Verify that the view is hidden, and the bottom sheet is closed.
         assertThat(mView.getContentView().isShown(), is(false));
@@ -309,20 +302,23 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .add(
                                     new ListItem(
                                             BANK_ACCOUNT, createBankAccountModel(BANK_ACCOUNT_1)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
         // Hiding the sheet clears the current screen while the sheet is still animating closed.
         // The bottom sheet may still query the scroll offset during that animation, which must
         // not throw.
-        runOnUiThreadBlocking(
-                () -> {
-                    mModel.set(VISIBLE_STATE, HIDDEN);
-                    assertThat(mBottomSheetController.getSheetState(), is(not(SheetState.HIDDEN)));
-                    assertThat(mView.getVerticalScrollOffset(), is(0));
-                });
-        BottomSheetTestSupport.waitForState(mBottomSheetController, SheetState.HIDDEN);
+        sheet.runTo(
+                        () ->
+                                runOnUiThreadBlocking(
+                                        () -> {
+                                            mModel.set(VISIBLE_STATE, HIDDEN);
+                                            assertThat(
+                                                    mBottomSheetController.getSheetState(),
+                                                    is(not(SheetState.HIDDEN)));
+                                            assertThat(mView.getVerticalScrollOffset(), is(0));
+                                        }))
+                .exitFacility();
     }
 
     @Test
@@ -338,20 +334,22 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .add(
                                     new ListItem(
                                             BANK_ACCOUNT, createBankAccountModel(BANK_ACCOUNT_1)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> sheet = showSheet();
 
         // Hide the sheet, then immediately try to re-show while the close animation is running.
-        runOnUiThreadBlocking(
-                () -> {
-                    mModel.set(VISIBLE_STATE, HIDDEN);
-                    assertThat(mBottomSheetController.isSheetHiding(), is(true));
-                    mModel.set(SCREEN, PROGRESS_SCREEN);
-                    mModel.set(VISIBLE_STATE, SHOWN);
-                });
-
-        BottomSheetTestSupport.waitForState(mBottomSheetController, SheetState.HIDDEN);
+        sheet.runTo(
+                        () ->
+                                runOnUiThreadBlocking(
+                                        () -> {
+                                            mModel.set(VISIBLE_STATE, HIDDEN);
+                                            assertThat(
+                                                    mBottomSheetController.isSheetHiding(),
+                                                    is(true));
+                                            mModel.set(SCREEN, PROGRESS_SCREEN);
+                                            mModel.set(VISIBLE_STATE, SHOWN);
+                                        }))
+                .exitFacility();
 
         assertThat(mBottomSheetController.isSheetOpen(), is(false));
         assertThat(
@@ -373,11 +371,14 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             TestBottomSheetContent content =
                                     new TestBottomSheetContent(mActivityTestRule.getActivity());
                             content.setPeekHeight(BottomSheetContent.HeightMode.DISABLED);
-                            mBottomSheetController.requestShowContentWithResult(
-                                    content, /* animate= */ false);
                             return content;
                         });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> otherSheet =
+                mPage.runOnUiThreadTo(
+                                () ->
+                                        mBottomSheetController.requestShowContentWithResult(
+                                                otherContent, /* animate= */ false))
+                        .enterFacility(new BottomSheetFacility<>());
         assertThat(mBottomSheetController.getCurrentSheetContent(), is(otherContent));
 
         List<Integer> uiEvents = new ArrayList<>();
@@ -390,14 +391,25 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .add(
                                     new ListItem(
                                             BANK_ACCOUNT, createBankAccountModel(BANK_ACCOUNT_1)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
         // The view's higher priority content replaces the other content.
-        pollUiThread(
-                () ->
-                        Criteria.checkThat(
-                                mBottomSheetController.getCurrentSheetContent(), is(mView)));
+        otherSheet
+                .runOnUiThreadTo(() -> mModel.set(VISIBLE_STATE, SHOWN))
+                .waitForAnd(
+                        UiThreadCondition.from(
+                                "Current sheet content is FacilitatedPaymentsPaymentMethodsView",
+                                () -> {
+                                    BottomSheetContent current =
+                                            mBottomSheetController.getCurrentSheetContent();
+                                    return Condition.whether(
+                                            current == mView,
+                                            "current=%s",
+                                            current == null
+                                                    ? "null"
+                                                    : current.getClass().getSimpleName());
+                                }))
+                .replaceFacility(new BottomSheetFacility<>());
         assertThat(mView.getContentView().isShown(), is(true));
         assertThat(uiEvents, contains(UiEvent.NEW_SCREEN_SHOWN));
     }
@@ -418,10 +430,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .add(
                                     new ListItem(
                                             BANK_ACCOUNT, createBankAccountModel(BANK_ACCOUNT_2)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(getSheetItems().getChildCount(), is(2));
 
@@ -450,10 +461,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                     mModel.get(SCREEN_VIEW_MODEL)
                             .get(SCREEN_ITEMS)
                             .add(new ListItem(EWALLET, createEwalletModel(EWALLET_2)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(getSheetItems().getChildCount(), is(2));
 
@@ -476,10 +486,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                     mModel.get(SCREEN_VIEW_MODEL)
                             .get(SCREEN_ITEMS)
                             .add(new ListItem(PAYMENT_APP, createPaymentAppModel(PAYMENT_APP_2)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         pollUiThread(() -> Criteria.checkThat(getSheetItems().getChildCount(), is(2)));
 
@@ -499,10 +508,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                     mModel.get(SCREEN_VIEW_MODEL)
                             .get(SCREEN_ITEMS)
                             .add(new ListItem(PAYMENT_APP, createPaymentAppModel(PAYMENT_APP_1)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(getSheetItems().getChildCount(), is(2));
         assertThat(getEwalletNameAt(0).getText(), is("eWalletName1"));
@@ -525,10 +533,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                                             mActivityTestRule.getActivity(),
                                             List.of(EWALLET_3),
                                             List.of(PAYMENT_APP_1)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(getSheetItems().getChildCount(), is(1));
         ImageView headerSecurityCheckImage = getHeaderSecurityCheckImageAt(0);
@@ -556,10 +563,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                                             mActivityTestRule.getActivity(),
                                             List.of(),
                                             List.of(PAYMENT_APP_1)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(getSheetItems().getChildCount(), is(1));
         ImageView headerSecurityCheckImage = getHeaderSecurityCheckImageAt(0);
@@ -585,10 +591,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                                             mActivityTestRule.getActivity(),
                                             List.of(EWALLET_1),
                                             List.of(PAYMENT_APP_1)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(getSheetItems().getChildCount(), is(1));
         ImageView headerProductIcon = getHeaderProductIconAt(0);
@@ -605,10 +610,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                     mModel.get(SCREEN_VIEW_MODEL)
                             .get(SCREEN_ITEMS)
                             .add(mMediator.buildPixHeader(mActivityTestRule.getActivity()));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(getSheetItems().getChildCount(), is(1));
         ImageView headerProductIcon = getHeaderProductIconAt(0);
@@ -625,10 +629,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                     mModel.get(SCREEN_VIEW_MODEL)
                             .get(SCREEN_ITEMS)
                             .add(mMediator.buildPixHeader(mActivityTestRule.getActivity()));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(getSheetItems().getChildCount(), is(1));
         ImageView headerSecurityCheckImage = getHeaderSecurityCheckImageAt(0);
@@ -651,10 +654,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                                             mActivityTestRule.getActivity(),
                                             List.of(EWALLET_1),
                                             List.of()));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(getSheetItems().getChildCount(), is(1));
         ImageView headerProductIcon = getHeaderProductIconAt(0);
@@ -675,10 +677,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                                             mActivityTestRule.getActivity(),
                                             List.of(EWALLET_3),
                                             List.of()));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(getSheetItems().getChildCount(), is(1));
         ImageView headerProductIcon = getHeaderProductIconAt(0);
@@ -704,10 +705,11 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                                             mActivityTestRule.getActivity(),
                                             List.of(EWALLET_3, EWALLET_4),
                                             List.of()));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        pollUiThread(() -> Criteria.checkThat(getSheetItems().getChildCount(), is(1)));
+        showSheet();
+
+        assertThat(getSheetItems().getChildCount(), is(1));
         ImageView headerSecurityCheckImage = getHeaderSecurityCheckImageAt(0);
         TextView headerDescription = getHeaderDescriptionAt(0);
 
@@ -728,10 +730,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                                             mActivityTestRule.getActivity(),
                                             List.of(EWALLET_1),
                                             List.of(PAYMENT_APP_1)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(getSheetItems().getChildCount(), is(1));
         ImageView headerProductIcon = getHeaderProductIconAt(0);
@@ -757,10 +758,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                                             mActivityTestRule.getActivity(),
                                             List.of(),
                                             List.of(PAYMENT_APP_1)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(getSheetItems().getChildCount(), is(1));
         ImageView headerProductIcon = getHeaderProductIconAt(0);
@@ -781,9 +781,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                     mModel.get(SCREEN_VIEW_MODEL)
                             .get(SCREEN_ITEMS)
                             .add(mMediator.buildPixAdditionalInfo());
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView descriptionLine1 = mView.getContentView().findViewById(R.id.description_line);
         assertThat(
@@ -803,9 +802,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .add(
                                     mMediator.buildPaymentLinkAdditionalInfo(
                                             List.of(EWALLET_1), List.of()));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView descriptionLine1 = mView.getContentView().findViewById(R.id.description_line);
         assertThat(
@@ -827,10 +825,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .add(
                                     mMediator.buildPaymentLinkAdditionalInfo(
                                             List.of(EWALLET_1), List.of(PAYMENT_APP_1)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView descriptionLine1 = mView.getContentView().findViewById(R.id.description_line);
         assertThat(
@@ -853,10 +850,9 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .add(
                                     mMediator.buildPaymentLinkAdditionalInfo(
                                             List.of(), List.of(PAYMENT_APP_1)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
 
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView descriptionLine1 = mView.getContentView().findViewById(R.id.description_line);
 
@@ -880,9 +876,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                     mModel.get(SCREEN_VIEW_MODEL)
                             .get(SCREEN_ITEMS)
                             .add(new ListItem(CONTINUE_BUTTON, bankAccountModel));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView buttonText =
                 mView.getContentView()
@@ -897,9 +892,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                 () -> {
                     mModel.set(SCREEN, PROGRESS_SCREEN);
                     mModel.get(SCREEN_VIEW_MODEL).set(SHOW_GPAY_ICON, true);
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         // Verify that the {@link ProgressBar} is shown.
         assertThat(
@@ -917,9 +911,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                 () -> {
                     mModel.set(SCREEN, PROGRESS_SCREEN);
                     mModel.get(SCREEN_VIEW_MODEL).set(SHOW_GPAY_ICON, false);
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(
                 containsViewOfClass((ViewGroup) mView.getContentView(), ProgressBar.class),
@@ -934,9 +927,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
         runOnUiThreadBlocking(
                 () -> {
                     mModel.set(SCREEN, ERROR_SCREEN);
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         // Verify that the error screen is shown.
         assertThat(
@@ -950,9 +942,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
         runOnUiThreadBlocking(
                 () -> {
                     mModel.set(SCREEN, ERROR_SCREEN);
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView title = mView.getContentView().findViewById(R.id.title);
         assertThat(title.getText(), is("Something went wrong"));
@@ -978,9 +969,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .add(
                                     new ListItem(
                                             BANK_ACCOUNT, createBankAccountModel(BANK_ACCOUNT_1)));
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         // Confirm the FOP selector is shown.
         assertThat(mView.getContentView().isShown(), is(true));
@@ -1008,9 +998,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
         runOnUiThreadBlocking(
                 () -> {
                     mModel.set(SCREEN, PROGRESS_SCREEN);
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         // Confirm the progress screen is shown.
         assertThat(mView.getContentView().isShown(), is(true));
@@ -1039,9 +1028,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
         runOnUiThreadBlocking(
                 () -> {
                     mModel.set(SCREEN, ACCOUNT_LINKING_SUCCESS_SCREEN);
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         assertThat(
                 containsViewWithId(
@@ -1058,9 +1046,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                     mModel.set(SCREEN, ACCOUNT_LINKING_SUCCESS_SCREEN);
                     mModel.get(SCREEN_VIEW_MODEL)
                             .set(PRIMARY_BUTTON_CALLBACK, emptyClickListener());
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         TextView title = mView.getContentView().findViewById(R.id.title);
         assertThat(title.getText(), is("Your Pix account is successfully linked to Google Pay"));
@@ -1088,9 +1075,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
         runOnUiThreadBlocking(
                 () -> {
                     mModel.set(SCREEN, PIX_ACCOUNT_LINKING_PROMPT);
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         // Verify that the Pix account linking prompt is shown.
         assertThat(
@@ -1112,9 +1098,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .set(
                                     DECLINE_BUTTON_TEXT_ID,
                                     R.string.pix_account_linking_prompt_decline_first_two_times);
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         ImageView productIcon = mView.getContentView().findViewById(R.id.product_icon);
         assertNotNull(productIcon);
@@ -1180,9 +1165,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                                     R.string.pix_account_linking_prompt_decline_first_two_times);
                     mModel.get(SCREEN_VIEW_MODEL)
                             .set(VIDEO_LINK_CALLBACK, v -> videoLinkClicked[0] = true);
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         ImageView productIcon = mView.getContentView().findViewById(R.id.product_icon);
         assertNotNull(productIcon);
@@ -1238,9 +1222,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .set(
                                     DECLINE_BUTTON_TEXT_ID,
                                     R.string.pix_account_linking_prompt_decline_first_two_times);
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        showSheet();
 
         ImageView productIcon = mView.getContentView().findViewById(R.id.product_icon);
         assertNotNull(productIcon);
@@ -1320,13 +1303,8 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             .set(
                                     EwalletAccountLinkingPromptProperties.DECLINE_BUTTON_CALLBACK,
                                     emptyClickListener());
-                    mModel.set(VISIBLE_STATE, SHOWN);
                 });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-        runOnUiThreadBlocking(
-                () -> {
-                    new BottomSheetTestSupport(mBottomSheetController).endAllAnimations();
-                });
+        showSheet();
 
         View bottomSheetView = mView.getContentView();
 
@@ -1360,6 +1338,12 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                                         R.string.ewallet_account_linking_prompt_action_no_thanks)));
 
         mRenderTestRule.render(bottomSheetView, "ewallet_account_linking_prompt");
+    }
+
+    /** Shows the sheet via the model and waits for it to settle open. */
+    private BottomSheetFacility<WebPageStation> showSheet() {
+        return mPage.runOnUiThreadTo(() -> mModel.set(VISIBLE_STATE, SHOWN))
+                .enterFacility(new BottomSheetFacility<>());
     }
 
     private RecyclerView getSheetItems() {
