@@ -19,6 +19,10 @@ IN_PROC_BROWSER_TEST_F(SettingsFocusTest, ContactInfoPageFocus) {
   RunTest("settings/contact_info_page_focus_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(SettingsFocusTest, ControlsFocus) {
+  RunTest("settings/controls_focus_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(SettingsFocusTest, DeepLink) {
   RunTest("settings/deep_link_test.js", "mocha.run()");
 }

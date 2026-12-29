@@ -4,8 +4,8 @@
 
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {CrLitElement, html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import {getDeepLinkSettingId, loadTimeData, Router, routes, SettingId, showDeepLinkedSetting} from 'chrome://settings/settings.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {FocusOutlineManager, getDeepLinkSettingId, loadTimeData, Router, routes, SettingId, showDeepLinkedSetting} from 'chrome://settings/settings.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {getTrustedHtml} from 'chrome://webui-test/trusted_html.js';
 
@@ -31,8 +31,33 @@ suite('DeepLink', function() {
   }
   customElements.define(TestNestedElement.is, TestNestedElement);
 
+  interface TestFocusTargetElement {
+    $: {
+      button: HTMLButtonElement,
+    };
+  }
+
+  class TestFocusTargetElement extends CrLitElement {
+    static get is() {
+      return 'test-focus-target';
+    }
+
+    lastFocusOptions: FocusOptions|undefined;
+
+    override render() {
+      return html`<button id="button">Target</button>`;
+    }
+
+    override focus(options?: FocusOptions) {
+      this.lastFocusOptions = options;
+      this.$.button.focus(options);
+    }
+  }
+  customElements.define(TestFocusTargetElement.is, TestFocusTargetElement);
+
   interface TestViewElement {
     $: {
+      customizeToolbar: TestFocusTargetElement,
       nested: TestNestedElement,
       themes: HTMLElement,
     };
@@ -48,6 +73,9 @@ suite('DeepLink', function() {
         <button id="themes" data-setting-id="${SettingId.kThemes}">
           Themes
         </button>
+        <test-focus-target id="customizeToolbar"
+            data-setting-id="${SettingId.kCustomizeToolbar}">
+        </test-focus-target>
         <button id="fontSize" data-setting-id="${SettingId.kFontSize}" hidden>
           Font size
         </button>
@@ -68,6 +96,7 @@ suite('DeepLink', function() {
     loadTimeData.overrideValues({enableSettingsSearch2026: true});
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     Router.getInstance().navigateTo(routes.BASIC);
+    FocusOutlineManager.forDocument(document).visible = true;
   });
 
   async function createView(): Promise<TestViewElement> {
@@ -84,29 +113,54 @@ suite('DeepLink', function() {
 
   test('FocusesSetting', async function() {
     const view = await createView();
-    assertEquals(null, view.shadowRoot.activeElement);
+    assertEquals(document.body, getDeepActiveElement());
+
+    const focusOutlineManager = FocusOutlineManager.forDocument(document);
+    document.dispatchEvent(new MouseEvent('mousedown'));
+    assertFalse(focusOutlineManager.visible);
 
     navigateWithSettingId(SettingId.kThemes);
     assertTrue(await showDeepLinkedSetting(view));
     assertEquals(view.$.themes, getDeepActiveElement());
+    assertTrue(view.$.themes.matches(':focus-visible'));
+    assertTrue(focusOutlineManager.visible);
+  });
+
+  test('PassesFocusVisibleOption', async function() {
+    const view = await createView();
+    assertEquals(document.body, getDeepActiveElement());
+    assertEquals(undefined, view.$.customizeToolbar.lastFocusOptions);
+
+    navigateWithSettingId(SettingId.kCustomizeToolbar);
+    assertTrue(await showDeepLinkedSetting(view));
+    assertEquals(view.$.customizeToolbar.$.button, getDeepActiveElement());
+    assertDeepEquals(
+        {focusVisible: true}, view.$.customizeToolbar.lastFocusOptions);
+    assertTrue(view.$.customizeToolbar.$.button.matches(':focus-visible'));
   });
 
   test('ReturnsFalseForUnfocusableSetting', async function() {
     const view = await createView();
-    assertEquals(null, view.shadowRoot.activeElement);
+    assertEquals(document.body, getDeepActiveElement());
+
+    const focusOutlineManager = FocusOutlineManager.forDocument(document);
+    document.dispatchEvent(new MouseEvent('mousedown'));
+    assertFalse(focusOutlineManager.visible);
 
     navigateWithSettingId(SettingId.kSidePanelPosition);
     assertFalse(await showDeepLinkedSetting(view));
-    assertEquals(null, view.shadowRoot.activeElement);
+    assertEquals(document.body, getDeepActiveElement());
+    assertFalse(focusOutlineManager.visible);
 
     navigateWithSettingId(SettingId.kShowHomeButton);
     assertFalse(await showDeepLinkedSetting(view));
-    assertEquals(null, view.shadowRoot.activeElement);
+    assertEquals(document.body, getDeepActiveElement());
+    assertFalse(focusOutlineManager.visible);
   });
 
   test('FocusesSettingInNestedComponent', async function() {
     const view = await createView();
-    assertEquals(null, view.$.nested.shadowRoot.activeElement);
+    assertEquals(document.body, getDeepActiveElement());
     // #hiddenNested appears earlier in DOM order with the same setting ID, so
     // this also verifies that hidden nested components are skipped.
     navigateWithSettingId(SettingId.kPageZoom);
@@ -146,7 +200,7 @@ suite('DeepLink', function() {
     const view = await createView();
     navigateWithSettingId(SettingId.kFontSize);
     assertFalse(await showDeepLinkedSetting(view));
-    assertEquals(null, view.shadowRoot.activeElement);
+    assertEquals(document.body, getDeepActiveElement());
   });
 
   test('IgnoresNonNumericSettingId', function() {
@@ -173,7 +227,7 @@ suite('DeepLink', function() {
     const whenDone = showDeepLinkedSetting(view);
     Router.getInstance().navigateTo(routes.FONTS);
     assertFalse(await whenDone);
-    assertEquals(null, view.shadowRoot.activeElement);
+    assertEquals(document.body, getDeepActiveElement());
   });
 
   test('IgnoresRemovedSettingId', async function() {
@@ -182,7 +236,7 @@ suite('DeepLink', function() {
     const whenDone = showDeepLinkedSetting(view);
     Router.getInstance().navigateTo(routes.APPEARANCE);
     assertFalse(await whenDone);
-    assertEquals(null, view.shadowRoot.activeElement);
+    assertEquals(document.body, getDeepActiveElement());
   });
 
   test('IgnoredWhenFeatureDisabled', function() {

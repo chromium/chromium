@@ -115,8 +115,8 @@ export class SettingsDropdownMenuElement extends
     }
   }
 
-  override focus() {
-    this.$.dropdownMenu.focus();
+  override focus(options?: FocusOptions) {
+    this.$.dropdownMenu.focus(options);
   }
 
   /** Update the pref to the current selected value. */

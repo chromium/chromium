@@ -51,6 +51,7 @@ build_webui_tests("build") {
     "contact_info_page_test_utils.ts",
     "controlled_button_test.ts",
     "controlled_radio_button_test.ts",
+    "controls_focus_test.ts",
     "cookies_page_test.ts",
     "cr_policy_pref_indicator_test.ts",
     "deep_link_test.ts",

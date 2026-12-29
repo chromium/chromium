@@ -62,8 +62,8 @@ export class SettingsCheckboxElement extends SettingsCheckboxElementBase {
   }
 
   /** Focus on the inner cr-checkbox. */
-  override focus() {
-    this.$.checkbox.focus();
+  override focus(options?: FocusOptions) {
+    this.$.checkbox.focus(options);
   }
 
   protected onChange_(e: CustomEvent<boolean>) {

@@ -82,8 +82,8 @@ export class ControlledButtonElement extends ControlledButtonElementBase {
   }
 
   /** Focus on the inner cr-button. */
-  override focus() {
-    this.$.button.focus();
+  override focus(options?: FocusOptions) {
+    this.$.button.focus(options);
   }
 
   protected onIndicatorClick_(e: Event) {

@@ -9,7 +9,7 @@
  */
 
 import {assert} from '//resources/js/assert.js';
-import {focusWithoutInk} from '//resources/js/focus_without_ink.js';
+import {FocusOutlineManager} from '//resources/js/focus_outline_manager.js';
 import type {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {loadTimeData} from '../i18n_setup.js';
@@ -91,6 +91,13 @@ export async function showDeepLinkedSetting(element: CrLitElement):
   }
 
   target.scrollIntoView({block: 'center'});
-  focusWithoutInk(target);
-  return target.matches(':focus-within');
+  target.focus({focusVisible: true});
+  if (!target.matches(':focus-within')) {
+    return false;
+  }
+
+  // Also show outlines for controls that rely on FocusOutlineManager (e.g.
+  // <cr-button> and action links).
+  FocusOutlineManager.forDocument(document).visible = true;
+  return true;
 }

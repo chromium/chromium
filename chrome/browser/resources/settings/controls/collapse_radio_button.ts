@@ -11,7 +11,6 @@ import {PrefKeyObserverMixinLit} from '/shared/settings/prefs2/pref_key_observer
 import type {CrExpandButtonElement} from 'chrome://resources/cr_elements/cr_expand_button/cr_expand_button.js';
 import {CrRadioButtonMixinLit} from 'chrome://resources/cr_elements/cr_radio_button/cr_radio_button_mixin_lit.js';
 import {CrRippleMixin} from 'chrome://resources/cr_elements/cr_ripple/cr_ripple_mixin.js';
-import {assert} from 'chrome://resources/js/assert.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -20,6 +19,7 @@ import {getHtml} from './collapse_radio_button.html.js';
 
 export interface SettingsCollapseRadioButtonElement {
   $: {
+    button: HTMLElement,
     expandButton: CrExpandButtonElement,
   };
 }
@@ -109,9 +109,7 @@ export class SettingsCollapseRadioButtonElement extends
   }
 
   getBubbleAnchor() {
-    const anchor = this.shadowRoot.querySelector<HTMLElement>('#button');
-    assert(anchor);
-    return anchor;
+    return this.$.button;
   }
 
   private onCheckedChanged_() {
@@ -138,19 +136,6 @@ export class SettingsCollapseRadioButtonElement extends
 
   protected onExpandClick_() {
     this.fire('expand-clicked');
-  }
-
-  protected onRadioFocus_() {
-    this.getRipple().showAndHoldDown();
-  }
-
-  /**
-   * Clear the ripple associated with the radio button when the expand button
-   * is focused. Stop propagation to prevent the ripple being re-created.
-   */
-  protected onNonRadioFocus_(e: Event) {
-    this.getRipple().clear();
-    e.stopPropagation();
   }
 }
 

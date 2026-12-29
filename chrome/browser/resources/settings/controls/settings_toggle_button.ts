@@ -111,8 +111,8 @@ export class SettingsToggleButtonElement extends
     }
   }
 
-  override focus() {
-    this.$.control.focus();
+  override focus(options?: FocusOptions) {
+    this.$.control.focus(options);
   }
 
   /**

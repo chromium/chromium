@@ -118,8 +118,8 @@ export class SettingsSliderElement extends SettingsSliderElementBase {
     }
   }
 
-  override focus() {
-    this.$.slider.focus();
+  override focus(options?: FocusOptions) {
+    this.$.slider.focus(options);
   }
 
   private getTickValue_(tick: number|SliderTick): number {

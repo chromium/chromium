@@ -37,6 +37,7 @@ export {CrRadioGroupElement} from 'chrome://resources/cr_elements/cr_radio_group
 export {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 export {CrToolbarElement} from 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar.js';
 export {CrToolbarSearchFieldElement} from 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar_search_field.js';
+export {FocusOutlineManager} from 'chrome://resources/js/focus_outline_manager.js';
 export {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
 export type {OpenWindowProxy} from 'chrome://resources/js/open_window_proxy.js';
 export {PluralStringProxyImpl} from 'chrome://resources/js/plural_string_proxy.js';

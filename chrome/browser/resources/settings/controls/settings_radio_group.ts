@@ -79,8 +79,8 @@ export class SettingsRadioGroupElement extends SettingsRadioGroupElementBase {
     this.setAttribute('role', 'none');
   }
 
-  override focus() {
-    this.shadowRoot.querySelector('cr-radio-group')!.focus();
+  override focus(options?: FocusOptions) {
+    this.shadowRoot.querySelector('cr-radio-group')!.focus(options);
   }
 
   /** Reset the selected value to match the current pref value. */

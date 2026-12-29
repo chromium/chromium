@@ -12,10 +12,10 @@ export function getHtml(this: SettingsCollapseRadioButtonElement) {
   <div aria-checked="${this.getAriaChecked()}"
       aria-disabled="${this.getAriaDisabled()}" aria-labelledby="label"
       aria-describedby="sub-label" class="disc-wrapper" id="button" role="radio"
-      tabindex="${this.getButtonTabIndex()}" @focus="${this.onRadioFocus_}"
-      @keydown="${this.onInputKeydown}">
+      tabindex="${this.getButtonTabIndex()}" @keydown="${this.onInputKeydown}">
     <div class="disc-border"></div>
     <div class="disc"></div>
+    <div id="overlay"></div>
   </div>
   <div id="borderWrapper">
     <cr-icon id="buttonIcon" icon="${this.icon}" ?hidden="${!this.icon}">
@@ -33,7 +33,7 @@ export function getHtml(this: SettingsCollapseRadioButtonElement) {
     ${this.pref ? html`
       <cr-policy-pref-indicator .pref="${this.pref}"
           icon-aria-label="${this.indicatorAriaLabel}"
-          .associatedValue="${this.name}" @focus="${this.onNonRadioFocus_}">
+          .associatedValue="${this.name}">
       </cr-policy-pref-indicator>
     ` : ''}
     <div ?hidden="${this.noCollapse}" class="separator"></div>
@@ -41,7 +41,7 @@ export function getHtml(this: SettingsCollapseRadioButtonElement) {
         aria-label="${this.expandAriaLabel}" ?hidden="${this.noCollapse}"
         ?expanded="${this.expanded}"
         @expanded-changed="${this.onExpandedChanged_}"
-        @click="${this.onExpandClick_}" @focus="${this.onNonRadioFocus_}">
+        @click="${this.onExpandClick_}">
     </cr-expand-button>
   </div>
 </div>
