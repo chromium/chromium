@@ -987,19 +987,14 @@ void WebBluetoothServiceImpl::RequestDevice(
     return;
   }
 
-  // Ensure the requesting document is still active and has transient user
-  // activation to prevent inactive/pending-deletion frames or compromised
-  // renderers from opening choosers without user intent.
+  // Ensure the requesting document is still active to prevent
+  // inactive/pending-deletion frames from opening choosers.
+  // TODO(crbug.com/599839494): Check transient user activation in the browser
+  // process once RequestDevice() is ordered with activation updates
+  // (crbug.com/577081408) and activation is trustworthy (crbug.com/40091540).
   if (!render_frame_host().IsActive()) {
     std::move(callback).Run(
         blink::mojom::WebBluetoothResult::DOCUMENT_NOT_ACTIVE,
-        /*device=*/nullptr);
-    return;
-  }
-
-  if (!render_frame_host().HasTransientUserActivation()) {
-    std::move(callback).Run(
-        blink::mojom::WebBluetoothResult::USER_ACTIVATION_REQUIRED,
         /*device=*/nullptr);
     return;
   }
@@ -1791,18 +1786,14 @@ void WebBluetoothServiceImpl::RequestScanningStart(
     return;
   }
 
-  // Ensure the requesting document is still active and has transient user
-  // activation to prevent inactive/pending-deletion frames or compromised
-  // renderers from opening scanning prompts without user intent.
+  // Ensure the requesting document is still active to prevent
+  // inactive/pending-deletion frames from opening scanning prompts.
+  // TODO(crbug.com/599839494): Check transient user activation in the browser
+  // process once RequestScanningStart() is ordered with activation updates
+  // (crbug.com/577081408) and activation is trustworthy (crbug.com/40091540).
   if (!render_frame_host().IsActive()) {
     std::move(callback).Run(
         blink::mojom::WebBluetoothResult::DOCUMENT_NOT_ACTIVE);
-    return;
-  }
-
-  if (!render_frame_host().HasTransientUserActivation()) {
-    std::move(callback).Run(
-        blink::mojom::WebBluetoothResult::USER_ACTIVATION_REQUIRED);
     return;
   }
 

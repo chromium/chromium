@@ -226,9 +226,6 @@ DOMException* BluetoothError::CreateDOMException(
       MAP_ERROR(PERMISSIONS_POLICY_VIOLATION, DOMExceptionCode::kSecurityError,
                 "Access to the feature \"bluetooth\" is disallowed by "
                 "permissions policy.");
-      MAP_ERROR(
-          USER_ACTIVATION_REQUIRED, DOMExceptionCode::kSecurityError,
-          "Must be handling a user gesture to show a permission request.");
 
       // NotAllowedErrors:
       MAP_ERROR(SCANNING_BLOCKED, DOMExceptionCode::kNotAllowedError,
