@@ -776,6 +776,37 @@ TEST_F(CRWWebControllerTest, EnsureWebViewCreatedDuringLoadSimulatedRequest) {
   EXPECT_TRUE([web_view isKindOfClass:[WKWebView class]]);
 }
 
+// Tests that `viewportFitCover` is forwarded to active and newly displayed
+// content views, preserved across non-shutdown resets, and cleared on shutdown.
+TEST_F(CRWWebControllerTest, ViewportFitCoverForwardingAndReset) {
+  CRWWebControllerContainerView* container_view =
+      base::apple::ObjCCastStrict<CRWWebControllerContainerView>(
+          web_controller().view);
+  ASSERT_TRUE(container_view.webViewContentView);
+  ASSERT_FALSE(container_view.webViewContentView.viewportFitCover);
+
+  [web_controller() handleViewportFit:YES];
+  EXPECT_TRUE(container_view.webViewContentView.viewportFitCover);
+
+  // Non-shutdown reset (e.g. temporarily covering web content) preserves the
+  // flag and forwards it when a new content view is displayed.
+  [container_view resetContentForShutdown:NO];
+  EXPECT_TRUE(container_view.viewportFitCover);
+  CRWWebView* replacement_web_view = [[CRWWebView alloc] init];
+  CRWWebViewContentView* replacement_content_view =
+      [[CRWWebViewContentView alloc]
+          initWithWebView:replacement_web_view
+               scrollView:replacement_web_view.scrollView
+          fullscreenState:CrFullscreenState::kNotInFullScreen];
+  [container_view displayWebViewContentView:replacement_content_view];
+  EXPECT_TRUE(replacement_content_view.viewportFitCover);
+
+  // Shutdown reset clears the flag without mutating the detached content view.
+  [container_view resetContentForShutdown:YES];
+  EXPECT_FALSE(container_view.viewportFitCover);
+  EXPECT_TRUE(replacement_content_view.viewportFitCover);
+}
+
 // Tests that setting UserAgentOverride is reflected in WKWebView during
 // navigation.
 TEST_F(CRWWebControllerTest, UserAgentOverrideUsedInNavigation) {

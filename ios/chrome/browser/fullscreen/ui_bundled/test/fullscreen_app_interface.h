@@ -25,6 +25,14 @@ typedef NS_ENUM(NSInteger, GREYDirection);
 // 0 if unavailable.
 + (CGFloat)currentWindowHeight;
 
+// Returns the width of the key window in its current interface orientation, or
+// 0 if unavailable.
++ (CGFloat)currentWindowWidth;
+
+// Returns the visible width of the active web view (`webView.frame` inset by
+// `scrollView.contentInset`), or 0 if unavailable.
++ (CGFloat)currentWebViewVisibleWidth;
+
 // Returns whether the active web view is scrolled to the bottom.
 + (BOOL)isScrolledToBottom;
 

@@ -94,6 +94,7 @@ constexpr base::TimeDelta kFixZoomScaleOnRotationDelay = base::Seconds(0.1);
   if (![_webViewContentView isEqual:webViewContentView]) {
     [_webViewContentView removeFromSuperview];
     _webViewContentView = webViewContentView;
+    _webViewContentView.viewportFitCover = _viewportFitCover;
     [self updateWebViewContentViewFrame];
     [self addSubview:_webViewContentView];
   }
@@ -165,6 +166,7 @@ constexpr base::TimeDelta kFixZoomScaleOnRotationDelay = base::Seconds(0.1);
 - (void)setViewportFitCover:(BOOL)viewportFitCover {
   if (_viewportFitCover != viewportFitCover) {
     _viewportFitCover = viewportFitCover;
+    _webViewContentView.viewportFitCover = viewportFitCover;
     [self setNeedsLayout];
   }
 }
@@ -177,7 +179,12 @@ constexpr base::TimeDelta kFixZoomScaleOnRotationDelay = base::Seconds(0.1);
 }
 
 - (void)resetContentForShutdown:(BOOL)shutdown {
+  // Detach `webViewContentView` before clearing `viewportFitCover` so the
+  // setter does not mutate the removed view.
   self.webViewContentView = nil;
+  if (shutdown) {
+    self.viewportFitCover = NO;
+  }
   [self.contentViewProxy clearContentViewAndAddPlaceholder:!shutdown];
 }
 

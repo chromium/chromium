@@ -66,6 +66,21 @@ UIScrollView* ActiveWebStateScrollView() {
   return keyWindow ? CGRectGetHeight(keyWindow.bounds) : 0.0;
 }
 
++ (CGFloat)currentWindowWidth {
+  return CGRectGetWidth(GetAnyKeyWindow().bounds);
+}
+
++ (CGFloat)currentWebViewVisibleWidth {
+  UIScrollView* scrollView = ActiveWebStateScrollView();
+  UIView* webView = scrollView.superview;
+  if (!webView) {
+    return 0.0;
+  }
+  CGRect visibleFrame =
+      UIEdgeInsetsInsetRect(webView.frame, scrollView.contentInset);
+  return CGRectIsEmpty(visibleFrame) ? 0.0 : CGRectGetWidth(visibleFrame);
+}
+
 + (BOOL)isScrolledToBottom {
   web::WebState* webState = chrome_test_util::GetCurrentWebState();
   Browser* browser = chrome_test_util::GetCurrentBrowser();

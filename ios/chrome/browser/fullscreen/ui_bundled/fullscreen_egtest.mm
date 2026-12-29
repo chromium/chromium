@@ -1243,9 +1243,7 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 // 2. Tapping the button adds viewport-fit=cover to the viewport meta tag.
 // 3. The content should then expand into the safe area, making the gutters
 //    lime green.
-// TODO(crbug.com/425651125): Re-enable once viewport-fit=cover is supported
-// with the `FullscreenBrowserAgent` implementation.
-- (void)DISABLED_testViewportFitCover {
+- (void)testViewportFitCover {
   _responses["/viewport-fit"] =
       "<!DOCTYPE html>"
       "<html>"
@@ -1303,39 +1301,84 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [ChromeEarlGrey loadURL:URL];
   [ChromeEarlGrey waitForWebStateContainingText:"Toggle (now auto)"];
 
+  BOOL hasAppBarInPortrait = [ChromeEarlGrey isAppBarLayout];
+  UIEdgeInsets portraitInsets = [FullscreenAppInterface currentViewportInsets];
+
   // Rotate to landscape.
   [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationLandscapeLeft
                                    error:nil];
 
-  UIEdgeInsets safeArea = [FullscreenAppInterface currentWindowSafeArea];
-  CGFloat inset = safeArea.left + safeArea.right;
+  if (hasAppBarInPortrait && [ChromeEarlGrey isAppBarLayout]) {
+    ConditionBlock landscapeInsetsUpdated = ^{
+      UIEdgeInsets insets = [FullscreenAppInterface currentViewportInsets];
+      return insets.left > 0.0 && insets.bottom < portraitInsets.bottom;
+    };
+    GREYAssert(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout,
+                                           landscapeInsetsUpdated),
+               @"Landscape viewport insets did not update (portrait=%@, "
+               @"landscape=%@).",
+               NSStringFromUIEdgeInsets(portraitInsets),
+               NSStringFromUIEdgeInsets(
+                   [FullscreenAppInterface currentViewportInsets]));
+  }
 
-  // Read the width of the content area before toggling.
-  int widthBefore = GetWidth([ChromeEarlGrey
-      evaluateJavaScript:@"document.getElementById('content').offsetWidth"]);
+  // Measure the visible web-view width (`webView.frame` inset by
+  // `scrollView.contentInset`) rather than DOM `offsetWidth`: public Chromium
+  // builds omit the internal iOS 26+ layout-parameter override, so `WKWebView`
+  // does not shrink DOM layout for horizontal `safeAreaInsets` alone.
+  __block CGFloat widthBefore = 0;
+  __block CGFloat windowWidth = 0;
+  __block UIEdgeInsets safeArea = UIEdgeInsetsZero;
+  __block UIEdgeInsets obscuredInsets = UIEdgeInsetsZero;
+  __block CGFloat expectedWidthBefore = 0;
+  ConditionBlock beforeCondition = ^{
+    windowWidth = [FullscreenAppInterface currentWindowWidth];
+    safeArea = [FullscreenAppInterface currentWindowSafeArea];
+    obscuredInsets = [FullscreenAppInterface currentViewportInsets];
+    expectedWidthBefore = windowWidth -
+                          std::max(safeArea.left, obscuredInsets.left) -
+                          std::max(safeArea.right, obscuredInsets.right);
+    widthBefore = [FullscreenAppInterface currentWebViewVisibleWidth];
+    return std::fabs(widthBefore - expectedWidthBefore) <=
+           kViewportFitCoverTolerance;
+  };
+  GREYAssert(
+      WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, beforeCondition),
+      @"Pre-toggle width did not settle (width=%.1f expected=%.1f window=%.1f "
+      @"safeArea=%@ obscured=%@)",
+      widthBefore, expectedWidthBefore, windowWidth,
+      NSStringFromUIEdgeInsets(safeArea),
+      NSStringFromUIEdgeInsets(obscuredInsets));
+
+  // Exclude safe area already covered by horizontal browser chrome (such as the
+  // landscape side app bar), which remains inset under `viewport-fit=cover`.
+  CGFloat inset = std::max<CGFloat>(0, safeArea.left - obscuredInsets.left) +
+                  std::max<CGFloat>(0, safeArea.right - obscuredInsets.right);
 
   // Toggle viewport-fit=cover.
   [ChromeEarlGrey tapWebStateElementWithID:@"toggle"];
 
   if (inset > 0) {
-    // Wait for the width to increase.
+    // Wait for the visible width to increase.
+    __block CGFloat lastWidthAfter = 0;
     ConditionBlock condition = ^{
-      base::Value widthValue = [ChromeEarlGrey
-          evaluateJavaScript:@"document.getElementById('content').offsetWidth"];
-      int widthAfter = GetWidth(widthValue);
-      // Check that the increase is roughly similar to the safe area insets.
-      return widthAfter - widthBefore >= inset - kViewportFitCoverTolerance;
+      lastWidthAfter = [FullscreenAppInterface currentWebViewVisibleWidth];
+      return lastWidthAfter - widthBefore >= inset - kViewportFitCoverTolerance;
     };
     GREYAssert(
         WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, condition),
-        @"Width did not increase after enabling viewport-fit=cover");
+        @"Width did not increase after enabling viewport-fit=cover "
+        @"(before=%.1f after=%.1f inset=%.1f window=%.1f safeArea=%@ "
+        @"obscured=%@)",
+        widthBefore, lastWidthAfter, inset, windowWidth,
+        NSStringFromUIEdgeInsets(safeArea),
+        NSStringFromUIEdgeInsets(obscuredInsets));
   } else {
     // If no insets, wait for the text to update to confirm action completed.
     [ChromeEarlGrey waitForWebStateContainingText:"Toggle (now cover)"
                                           timeout:kWaitForJSCompletionTimeout];
 
-    int widthAfter = GetWidth([ChromeEarlGrey
-        evaluateJavaScript:@"document.getElementById('content').offsetWidth"]);
+    CGFloat widthAfter = [FullscreenAppInterface currentWebViewVisibleWidth];
     GREYAssertEqual(widthBefore, widthAfter,
                     @"Width changed even without safe area insets");
   }

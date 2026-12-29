@@ -56,15 +56,6 @@ BOOL IsFrameLargeEnoughToApplyViewportInsets(CGSize frameSize,
   return IsInsetValidForFrame(minInset, frameSize);
 }
 
-// Returns `insets` with horizontal edges expanded to at least `safeAreaInsets`.
-UIEdgeInsets AdjustInsetsForSafeArea(UIEdgeInsets insets,
-                                     UIEdgeInsets safeAreaInsets) {
-  UIEdgeInsets adjusted = insets;
-  adjusted.left = std::max(adjusted.left, safeAreaInsets.left);
-  adjusted.right = std::max(adjusted.right, safeAreaInsets.right);
-  return adjusted;
-}
-
 // Returns `contentInsets` reduced by `maxInsets` (excluding bottom) to simulate
 // toolbar collapse visually for PDFs without changing the web view frame.
 UIEdgeInsets AdjustedPdfContentInsets(UIEdgeInsets contentInsets,
@@ -202,8 +193,22 @@ constexpr CGFloat kTopScrollOffsetTolerance = 0.1;
   _fullscreenState = fullscreenState;
 }
 
+- (void)setViewportFitCover:(BOOL)viewportFitCover {
+  if (_viewportFitCover == viewportFitCover) {
+    return;
+  }
+  _viewportFitCover = viewportFitCover;
+  [self reapplySafeAreaDependentInsets];
+}
+
 - (void)safeAreaInsetsDidChange {
   [super safeAreaInsetsDidChange];
+  [self reapplySafeAreaDependentInsets];
+}
+
+// Re-applies cached viewport and obscured insets when `safeAreaInsets` or
+// `viewportFitCover` changes.
+- (void)reapplySafeAreaDependentInsets {
   if (_minViewportInset && _maxViewportInset) {
     [self setMinimumViewportInset:*_minViewportInset
              maximumViewportInset:*_maxViewportInset];
@@ -214,6 +219,18 @@ constexpr CGFloat kTopScrollOffsetTolerance = 0.1;
       self.obscuredInsets = obscuredInsets;
     }];
   }
+}
+
+// Returns `insets` with horizontal edges expanded to at least `safeAreaInsets`,
+// unless `viewportFitCover` is YES.
+- (UIEdgeInsets)adjustInsetsForSafeArea:(UIEdgeInsets)insets {
+  if (self.viewportFitCover) {
+    return insets;
+  }
+  UIEdgeInsets safeAreaInsets = self.safeAreaInsets;
+  insets.left = std::max(insets.left, safeAreaInsets.left);
+  insets.right = std::max(insets.right, safeAreaInsets.right);
+  return insets;
 }
 
 - (void)layoutSubviews {
@@ -244,7 +261,7 @@ constexpr CGFloat kTopScrollOffsetTolerance = 0.1;
         }
       } else {
         UIEdgeInsets contentInsets =
-            AdjustInsetsForSafeArea(_obscuredInsets, self.safeAreaInsets);
+            [self adjustInsetsForSafeArea:_obscuredInsets];
         _webView.frame = UIEdgeInsetsInsetRect(self.bounds, contentInsets);
       }
       break;
@@ -315,17 +332,21 @@ constexpr CGFloat kTopScrollOffsetTolerance = 0.1;
 }
 
 - (void)setObscuredInsets:(UIEdgeInsets)obscuredInsets {
-  if (!UIEdgeInsetsEqualToEdgeInsets(obscuredInsets, UIEdgeInsetsZero)) {
+  WebViewResizingType resizingType = self.webViewResizingType;
+  // In `kContentInset` mode, record opt-in even for zero insets (before any
+  // early return) so later `safeAreaInsets` or `viewportFitCover` updates still
+  // re-apply horizontal safe area insets.
+  if (!UIEdgeInsetsEqualToEdgeInsets(obscuredInsets, UIEdgeInsetsZero) ||
+      resizingType == WebViewResizingType::kContentInset) {
     _usesObscuredInsets = YES;
   }
   BOOL insetsEqual =
       UIEdgeInsetsEqualToEdgeInsets(_obscuredInsets, obscuredInsets);
 
-  UIEdgeInsets contentInsets =
-      AdjustInsetsForSafeArea(obscuredInsets, self.safeAreaInsets);
+  UIEdgeInsets contentInsets = [self adjustInsetsForSafeArea:obscuredInsets];
 
   BOOL appliedInsetsEqual = YES;
-  switch (self.webViewResizingType) {
+  switch (resizingType) {
     case WebViewResizingType::kContentInset: {
       // Preserve any larger bottom content inset set by external callers (such
       // as for the virtual keyboard) so toolbar inset updates do not clobber
@@ -364,7 +385,7 @@ constexpr CGFloat kTopScrollOffsetTolerance = 0.1;
   if (insetsEqual && appliedInsetsEqual) {
     return;
   }
-  switch (self.webViewResizingType) {
+  switch (resizingType) {
     case WebViewResizingType::kContentInset: {
       _scrollView.contentInsetAdjustmentBehavior =
           UIScrollViewContentInsetAdjustmentNever;
@@ -441,10 +462,8 @@ constexpr CGFloat kTopScrollOffsetTolerance = 0.1;
   _minViewportInset = minInset;
   _maxViewportInset = maxInset;
 
-  UIEdgeInsets effectiveMinInset =
-      AdjustInsetsForSafeArea(minInset, self.safeAreaInsets);
-  UIEdgeInsets effectiveMaxInset =
-      AdjustInsetsForSafeArea(maxInset, self.safeAreaInsets);
+  UIEdgeInsets effectiveMinInset = [self adjustInsetsForSafeArea:minInset];
+  UIEdgeInsets effectiveMaxInset = [self adjustInsetsForSafeArea:maxInset];
 
   switch (self.webViewResizingType) {
     case WebViewResizingType::kContentInset: {
@@ -497,7 +516,7 @@ constexpr CGFloat kTopScrollOffsetTolerance = 0.1;
         _scrollView.contentInsetAdjustmentBehavior =
             UIScrollViewContentInsetAdjustmentNever;
         UIEdgeInsets contentInsets =
-            AdjustInsetsForSafeArea(_obscuredInsets, self.safeAreaInsets);
+            [self adjustInsetsForSafeArea:_obscuredInsets];
         UIEdgeInsets pdfInsets =
             AdjustedPdfContentInsets(contentInsets, maxInset);
         if (!UIEdgeInsetsEqualToEdgeInsets(_scrollView.contentInset,

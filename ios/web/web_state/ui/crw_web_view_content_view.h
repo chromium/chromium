@@ -22,6 +22,10 @@
 // The MIME type of the currently loaded document.
 @property(nonatomic, strong) NSString* mimeType;
 
+// Whether the page uses `viewport-fit=cover` and should ignore horizontal safe
+// area insets.
+@property(nonatomic, assign, getter=isViewportFitCover) BOOL viewportFitCover;
+
 // Initializes the CRWWebViewContentView to display `webView` and passes state
 // of fullscreen mode. This should pass in a default value of
 // CrFullscreenState (e.g., kNotInFullScreen).

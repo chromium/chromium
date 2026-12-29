@@ -22,7 +22,46 @@ namespace {
 
 class CRWWebViewContentViewTest : public PlatformTest {
  protected:
+  void TearDown() override {
+    [content_view_mock_ stopMocking];
+    PlatformTest::TearDown();
+  }
+
+  // Creates a `CRWWebViewContentView` with `resizing_type`, `bounds`, and a
+  // stubbed `safeAreaInsets`. Attaches it to a window in `kContentInset` mode
+  // so viewport insets apply immediately instead of being deferred.
+  CRWWebViewContentView* CreateContentView(WebViewResizingType resizing_type,
+                                           CGRect bounds,
+                                           UIEdgeInsets safe_area) {
+    [content_view_mock_ stopMocking];
+    web_view_ = [[CRWWebView alloc] initWithFrame:bounds];
+    web_view_.autoresizingMask =
+        UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    scroll_view_ = [[UIScrollView alloc] init];
+    [web_view_ addSubview:scroll_view_];
+
+    CRWWebViewContentView* content_view = [[CRWWebViewContentView alloc]
+        initWithWebView:web_view_
+             scrollView:scroll_view_
+        fullscreenState:CrFullscreenState::kNotInFullScreen];
+    content_view.webViewResizingType = resizing_type;
+    content_view.frame = bounds;
+    if (resizing_type == WebViewResizingType::kContentInset) {
+      window_ = [[UIWindow alloc] initWithFrame:bounds];
+      [window_ addSubview:content_view];
+      [content_view layoutIfNeeded];
+    }
+
+    content_view_mock_ = OCMPartialMock(content_view);
+    OCMStub([content_view_mock_ safeAreaInsets]).andReturn(safe_area);
+    return content_view;
+  }
+
   base::test::TaskEnvironment task_environment_;
+  UIWindow* window_ = nil;
+  CRWWebView* web_view_ = nil;
+  UIScrollView* scroll_view_ = nil;
+  id content_view_mock_ = nil;
 };
 
 // Tests the ContentInset method when shouldUseViewContentInset is set to YES.
@@ -685,6 +724,104 @@ TEST_F(CRWWebViewContentViewTest, AccessibilityFrameReflectsVisibleArea) {
   webView.frame = CGRectZero;
   scrollView.contentInset = UIEdgeInsetsMake(94, 0, 44, 0);
   EXPECT_TRUE(CGRectEqualToRect(CGRectZero, contentView.accessibilityFrame));
+}
+
+// Tests that `viewportFitCover` suppresses horizontal `safeAreaInsets`
+// expansion in `kContentInset` mode while preserving explicit horizontal
+// obscured insets, and re-applies insets immediately when toggled.
+TEST_F(CRWWebViewContentViewTest,
+       ViewportFitCoverIgnoresHorizontalSafeAreaInContentInsetMode) {
+  const UIEdgeInsets kObscuredInsets = UIEdgeInsetsMake(12, 8, 16, 40);
+  const UIEdgeInsets kMinInset = UIEdgeInsetsMake(10, 5, 10, 40);
+  const UIEdgeInsets kMaxInset = UIEdgeInsetsMake(50, 10, 50, 40);
+  const UIEdgeInsets kExpandedObscured = UIEdgeInsetsMake(12, 25, 16, 40);
+  const UIEdgeInsets kExpandedMin = UIEdgeInsetsMake(10, 25, 10, 40);
+  const UIEdgeInsets kExpandedMax = UIEdgeInsetsMake(50, 25, 50, 40);
+
+  CRWWebViewContentView* content_view = CreateContentView(
+      WebViewResizingType::kContentInset, CGRectMake(0, 0, 800, 1000),
+      UIEdgeInsetsMake(0, 25, 0, 35));
+
+  [content_view setMinimumViewportInset:kMinInset
+                   maximumViewportInset:kMaxInset];
+  content_view.obscuredInsets = kObscuredInsets;
+
+  ASSERT_TRUE(UIEdgeInsetsEqualToEdgeInsets(kExpandedMin,
+                                            web_view_.minimumViewportInset));
+  ASSERT_TRUE(UIEdgeInsetsEqualToEdgeInsets(kExpandedMax,
+                                            web_view_.maximumViewportInset));
+  ASSERT_TRUE(UIEdgeInsetsEqualToEdgeInsets(kExpandedObscured,
+                                            scroll_view_.contentInset));
+
+  content_view.viewportFitCover = YES;
+  EXPECT_TRUE(
+      UIEdgeInsetsEqualToEdgeInsets(kMinInset, web_view_.minimumViewportInset));
+  EXPECT_TRUE(
+      UIEdgeInsetsEqualToEdgeInsets(kMaxInset, web_view_.maximumViewportInset));
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(kObscuredInsets,
+                                            scroll_view_.contentInset));
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kObscuredInsets, scroll_view_.verticalScrollIndicatorInsets));
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
+      kObscuredInsets, scroll_view_.horizontalScrollIndicatorInsets));
+
+  // Subsequent safe area updates remain ignored while `viewportFitCover` is
+  // YES.
+  [content_view safeAreaInsetsDidChange];
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(kObscuredInsets,
+                                            scroll_view_.contentInset));
+
+  content_view.viewportFitCover = NO;
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(kExpandedMin,
+                                            web_view_.minimumViewportInset));
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(kExpandedMax,
+                                            web_view_.maximumViewportInset));
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(kExpandedObscured,
+                                            scroll_view_.contentInset));
+}
+
+// Tests that toggling `viewportFitCover` in `kContentInset` mode updates
+// horizontal safe area insets even when `obscuredInsets` was only ever set to
+// `UIEdgeInsetsZero` (including when initially set while `viewportFitCover` is
+// already YES).
+TEST_F(CRWWebViewContentViewTest,
+       ViewportFitCoverUpdatesSafeAreaWhenObscuredInsetsZero) {
+  const UIEdgeInsets kSafeArea = UIEdgeInsetsMake(0, 62, 0, 62);
+  CRWWebViewContentView* content_view =
+      CreateContentView(WebViewResizingType::kContentInset,
+                        CGRectMake(0, 0, 800, 400), kSafeArea);
+
+  content_view.viewportFitCover = YES;
+  content_view.obscuredInsets = UIEdgeInsetsZero;
+  ASSERT_TRUE(UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsetsZero,
+                                            scroll_view_.contentInset));
+
+  content_view.viewportFitCover = NO;
+  EXPECT_TRUE(
+      UIEdgeInsetsEqualToEdgeInsets(kSafeArea, scroll_view_.contentInset));
+
+  content_view.viewportFitCover = YES;
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsetsZero,
+                                            scroll_view_.contentInset));
+}
+
+// Tests that `viewportFitCover` suppresses horizontal `safeAreaInsets`
+// expansion of `webView.frame` in `kFrame` mode while preserving explicit
+// horizontal obscured insets, and updates immediately when toggled.
+TEST_F(CRWWebViewContentViewTest,
+       ViewportFitCoverIgnoresHorizontalSafeAreaInFrameMode) {
+  CRWWebViewContentView* content_view =
+      CreateContentView(WebViewResizingType::kFrame, CGRectMake(0, 0, 800, 600),
+                        UIEdgeInsetsMake(0, 20, 0, 30));
+
+  content_view.obscuredInsets = UIEdgeInsetsMake(50, 5, 0, 40);
+  ASSERT_TRUE(CGRectEqualToRect(CGRectMake(20, 50, 740, 550), web_view_.frame));
+
+  content_view.viewportFitCover = YES;
+  EXPECT_TRUE(CGRectEqualToRect(CGRectMake(5, 50, 755, 550), web_view_.frame));
+
+  content_view.viewportFitCover = NO;
+  EXPECT_TRUE(CGRectEqualToRect(CGRectMake(20, 50, 740, 550), web_view_.frame));
 }
 
 }  // namespace
