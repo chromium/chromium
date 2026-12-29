@@ -1553,9 +1553,8 @@ class ActionAppMenuWithDeviceVisibilityFlagOffBrowserTest
   base::test::ScopedFeatureList visibility_feature_;
 };
 
-IN_PROC_BROWSER_TEST_F(
-    ActionAppMenuWithDeviceVisibilityBrowserTest,
-    AllDevicesHiddenShowsNoDevicesListedAndUpdatesOnNewDevice) {
+IN_PROC_BROWSER_TEST_F(ActionAppMenuWithDeviceVisibilityBrowserTest,
+                       AllDevicesHiddenHidesSubmenuAndReappearsOnNewDevice) {
   std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
       StartSessionSync();
 
@@ -1575,9 +1574,21 @@ IN_PROC_BROWSER_TEST_F(
                          ->GetMenuItemByID(kActionOtherDeviceTabsSubmenu));
   menu_control->CloseMenu();
 
-  // Hide the only device: the top-level row stays visible and the submenu
-  // shows "No devices listed" and "Manage device tabs visibility".
+  // Hide the only device: the top-level row should be hidden.
   SetSessionVisibility(helper, 0, sync_sessions::SessionVisibility::kHidden);
+
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+  EXPECT_EQ(nullptr, menu_control->GetActionAppMenuForTesting()
+                         ->root_menu_item_for_testing()
+                         ->GetMenuItemByID(kActionOtherDeviceTabsSubmenu));
+  menu_control->CloseMenu();
+
+  // Adding a new non-hidden device restores the top-level row and shows only
+  // the visible device.
+  helper.AddSession();
+  helper.AddWindow(1);
+  helper.AddTabWithInfo(1, 0, now - base::Minutes(1), u"Visible Tab");
+  helper.ExportToSessionSync(sync_processor.get());
 
   menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
   ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
@@ -1586,43 +1597,9 @@ IN_PROC_BROWSER_TEST_F(
       action_menu->root_menu_item_for_testing()->GetMenuItemByID(
           kActionOtherDeviceTabsSubmenu);
   ASSERT_NE(nullptr, other_device_tabs_item);
-  EXPECT_TRUE(other_device_tabs_item->GetEnabled());
-  action_menu->WillShowMenu(other_device_tabs_item);
-  views::SubmenuView* submenu = other_device_tabs_item->GetSubmenu();
-  ASSERT_TRUE(submenu);
-  ASSERT_EQ(2u, submenu->children().size());
-  ASSERT_EQ(2u, submenu->GetMenuItems().size());
-  EXPECT_EQ(views::MenuItemView::Type::kTitle,
-            submenu->GetMenuItemAt(0)->GetType());
-  EXPECT_FALSE(submenu->GetMenuItemAt(0)->GetEnabled());
-  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_NO_DEVICES_LISTED),
-            submenu->GetMenuItemAt(0)->title());
-  EXPECT_TRUE(submenu->GetMenuItemAt(1)->GetEnabled());
-  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY),
-            submenu->GetMenuItemAt(1)->title());
-  EXPECT_FALSE(submenu->GetMenuItemAt(1)->GetIcon().IsEmpty());
-  menu_control->CloseMenu();
-
-  // Adding a new non-hidden device replaces the all-hidden placeholder with
-  // the visible device.
-  helper.AddSession();
-  helper.AddWindow(1);
-  helper.AddTabWithInfo(1, 0, now - base::Minutes(1), u"Visible Tab");
-  helper.ExportToSessionSync(sync_processor.get());
-
-  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
-  action_menu = menu_control->GetActionAppMenuForTesting();
-  ASSERT_TRUE(action_menu);
-  other_device_tabs_item =
-      action_menu->root_menu_item_for_testing()->GetMenuItemByID(
-          kActionOtherDeviceTabsSubmenu);
-  ASSERT_NE(nullptr, other_device_tabs_item);
   action_menu->WillShowMenu(other_device_tabs_item);
   EXPECT_TRUE(FindMenuItemByTitle(other_device_tabs_item, u"Visible Tab"));
   EXPECT_FALSE(FindMenuItemByTitle(other_device_tabs_item, u"Hidden Tab"));
-  EXPECT_FALSE(FindMenuItemByTitle(
-      other_device_tabs_item,
-      l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_NO_DEVICES_LISTED)));
   menu_control->CloseMenu();
 }
 

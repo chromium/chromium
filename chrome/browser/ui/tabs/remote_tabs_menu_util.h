@@ -44,8 +44,6 @@ bool ShouldShowTabsFromOtherDevices(Profile* profile);
 enum class OtherDeviceTabsMenuState {
   kHidden,
   kHistorySyncOff,
-  // All remote devices are hidden in per-device tab visibility settings.
-  kAllDevicesHidden,
   kShowingTabs,
 };
 

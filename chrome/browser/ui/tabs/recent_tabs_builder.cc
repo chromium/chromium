@@ -155,17 +155,6 @@ RecentTabItem BuildDeviceItem(const sync_sessions::SyncedSession& session) {
   return device_item;
 }
 
-RecentTabItem BuildManageVisibilityItem() {
-  RecentTabItem item(
-      RecentTabItem::Type::kCommand,
-      l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY));
-  item.set_action_id(kActionOtherDeviceTabsManageVisibility);
-  item.set_icon(CreateFavicon(features::IsRoundedIconsEnabled()
-                                  ? kSettingsIcon
-                                  : kSettingsMenuOldIcon));
-  return item;
-}
-
 RecentTabItem BuildSplitItem(const sessions::tab_restore::Split& split) {
   std::u16string item_label =
       l10n_util::GetStringUTF16(IDS_RECENTLY_CLOSED_SPLIT);
@@ -638,13 +627,6 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildOtherDeviceTabs(
       items.push_back(std::move(sync_history));
       return items;
     }
-    case remote_tabs_menu_util::OtherDeviceTabsMenuState::kAllDevicesHidden: {
-      items.emplace_back(
-          RecentTabItem::Type::kHeader,
-          l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_NO_DEVICES_LISTED));
-      items.push_back(BuildManageVisibilityItem());
-      return items;
-    }
     case remote_tabs_menu_util::OtherDeviceTabsMenuState::kShowingTabs:
       break;
   }
@@ -723,7 +705,14 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildOtherDeviceTabs(
     if (!items.empty()) {
       items.emplace_back(RecentTabItem::Type::kDivider, u"");
     }
-    items.push_back(BuildManageVisibilityItem());
+    RecentTabItem manage_visibility(
+        RecentTabItem::Type::kCommand,
+        l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY));
+    manage_visibility.set_action_id(kActionOtherDeviceTabsManageVisibility);
+    manage_visibility.set_icon(CreateFavicon(features::IsRoundedIconsEnabled()
+                                                 ? kSettingsIcon
+                                                 : kSettingsMenuOldIcon));
+    items.push_back(std::move(manage_visibility));
   }
 
   return items;
