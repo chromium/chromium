@@ -1846,7 +1846,9 @@ TEST_F(FullscreenMediatorTest, DidFinishNavigationRecordsExitTrigger) {
 }
 
 // Tests that backgrounding and foregrounding the app while in fullscreen
-// records `kAppBackgrounded` once and `kAppForegrounded` zero times.
+// records `kAppBackgrounded` once, `kAppForegrounded` zero times, and
+// `IOS.Fullscreen.BackgroundDurationFromFullscreen` once (and not when
+// subsequently backgrounded while expanded).
 TEST_F(FullscreenMediatorTest,
        BackgroundAndForegroundRecordsAppBackgroundedOnce) {
   SetUpActiveWebStateWithScrollView();
@@ -1865,6 +1867,7 @@ TEST_F(FullscreenMediatorTest,
       kExitFullscreenModeTransitionTriggerHistogram,
       FullscreenModeTransitionTrigger::kAppBackgrounded, 1);
 
+  task_environment_.FastForwardBy(base::Seconds(2));
   [[NSNotificationCenter defaultCenter]
       postNotificationName:UIApplicationWillEnterForegroundNotification
                     object:nil];
@@ -1874,10 +1877,23 @@ TEST_F(FullscreenMediatorTest,
   histogram_tester.ExpectBucketCount(
       kExitFullscreenModeTransitionTriggerHistogram,
       FullscreenModeTransitionTrigger::kAppForegrounded, 0);
+  histogram_tester.ExpectUniqueTimeSample(
+      kFullscreenBackgroundDurationHistogram, base::Seconds(2), 1);
+
+  // A subsequent background/foreground cycle while toolbars are expanded must
+  // not record `IOS.Fullscreen.BackgroundDurationFromFullscreen`.
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIApplicationDidEnterBackgroundNotification
+                    object:nil];
+  task_environment_.FastForwardBy(base::Seconds(3));
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIApplicationWillEnterForegroundNotification
+                    object:nil];
+  histogram_tester.ExpectTotalCount(kFullscreenBackgroundDurationHistogram, 1);
 }
 
 // Tests that foregrounding the app while in fullscreen exits fullscreen and
-// records `kAppForegrounded` once.
+// records `kAppForegrounded` once without recording background duration.
 TEST_F(FullscreenMediatorTest, ForegroundRecordsAppForegrounded) {
   SetUpActiveWebStateWithScrollView();
   [mediator_ enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::
@@ -1894,4 +1910,88 @@ TEST_F(FullscreenMediatorTest, ForegroundRecordsAppForegrounded) {
   histogram_tester.ExpectUniqueSample(
       kExitFullscreenModeTransitionTriggerHistogram,
       FullscreenModeTransitionTrigger::kAppForegrounded, 1);
+  histogram_tester.ExpectTotalCount(kFullscreenBackgroundDurationHistogram, 0);
+}
+
+// Tests that backgrounding and foregrounding while toolbars are partially
+// collapsed (`kInProgress`) records
+// `IOS.Fullscreen.BackgroundDurationFromFullscreen`.
+TEST_F(FullscreenMediatorTest,
+       BackgroundDurationRecordedWhenPartiallyCollapsed) {
+  auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  id<CRWWebViewScrollViewProxyObserver> observer =
+      static_cast<id<CRWWebViewScrollViewProxyObserver>>(mediator_);
+  base::HistogramTester histogram_tester;
+
+  [observer webViewScrollViewWillBeginDragging:scroll_view_proxy];
+  [scroll_view.panGestureRecognizer setTranslation:CGPointMake(0.0, -20.0)
+                                            inView:scroll_view];
+  scroll_view.contentOffset =
+      CGPointMake(0.0, scroll_view.contentOffset.y + 20.0);
+  ASSERT_EQ(agent_->State(), FullscreenState::kInProgress);
+
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIApplicationDidEnterBackgroundNotification
+                    object:nil];
+  task_environment_.FastForwardBy(base::Seconds(4));
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIApplicationWillEnterForegroundNotification
+                    object:nil];
+  histogram_tester.ExpectUniqueTimeSample(
+      kFullscreenBackgroundDurationHistogram, base::Seconds(4), 1);
+}
+
+// Tests that backgrounding and foregrounding during a non-`kHideToolbars`
+// forced-fullscreen mode (such as `kFindInPage`) does not record
+// `IOS.Fullscreen.BackgroundDurationFromFullscreen`.
+TEST_F(FullscreenMediatorTest,
+       BackgroundDurationNotRecordedDuringForceFullscreen) {
+  SetUpActiveWebStateWithScrollView();
+  base::HistogramTester histogram_tester;
+
+  [mediator_ forceFullscreen:YES feature:ForceFullscreenFeature::kFindInPage];
+  ASSERT_TRUE(agent_->IsForceFullscreen());
+  ASSERT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIApplicationDidEnterBackgroundNotification
+                    object:nil];
+  task_environment_.FastForwardBy(base::Seconds(5));
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIApplicationWillEnterForegroundNotification
+                    object:nil];
+  histogram_tester.ExpectTotalCount(kFullscreenBackgroundDurationHistogram, 0);
+}
+
+// Tests that backgrounding during `kHideToolbars` forced fullscreen clears
+// `kHideToolbars` and records `IOS.Fullscreen.BackgroundDurationFromFullscreen`
+// upon returning to the foreground.
+TEST_F(FullscreenMediatorTest,
+       BackgroundDurationRecordedForHideToolbarsForceFullscreen) {
+  SetUpActiveWebStateWithScrollView();
+  base::HistogramTester histogram_tester;
+
+  [mediator_ forceFullscreen:YES feature:ForceFullscreenFeature::kHideToolbars];
+  ASSERT_TRUE(agent_->IsForceFullscreen());
+  ASSERT_EQ(agent_->State(), FullscreenState::kUICollapsed);
+
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIApplicationDidEnterBackgroundNotification
+                    object:nil];
+  EXPECT_FALSE(agent_->IsForceFullscreen());
+  EXPECT_EQ(agent_->State(), FullscreenState::kUIExpanded);
+  task_environment_.FastForwardBy(base::Seconds(6));
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:UIApplicationWillEnterForegroundNotification
+                    object:nil];
+  histogram_tester.ExpectUniqueTimeSample(
+      kFullscreenBackgroundDurationHistogram, base::Seconds(6), 1);
+}
+
+// Tests that `RecordFullscreenBackgroundDuration()` skips recording when given
+// a negative duration.
+TEST_F(FullscreenMediatorTest, BackgroundDurationIgnoredWhenNegative) {
+  base::HistogramTester histogram_tester;
+  RecordFullscreenBackgroundDuration(base::Seconds(-1));
+  histogram_tester.ExpectTotalCount(kFullscreenBackgroundDurationHistogram, 0);
 }

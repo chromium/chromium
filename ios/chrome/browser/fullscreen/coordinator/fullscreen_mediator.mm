@@ -135,6 +135,11 @@ bool IsAnimatingViewportInsets(const FullscreenBrowserAgent* browser_agent) {
   // Number of unexpected programmatic scroll offset jumps intercepted and
   // restored during the current navigation session.
   int _unexpectedScrollJumpRestoredCount;
+
+  // Wall-clock timestamp when the app entered background while in fullscreen.
+  // Uses `base::Time` instead of `base::TimeTicks` because `mach_absolute_time`
+  // pauses while the iOS device is asleep.
+  std::optional<base::Time> _backgroundedWhileFullscreenTimestamp;
 }
 
 #pragma mark - Public
@@ -650,12 +655,23 @@ bool IsAnimatingViewportInsets(const FullscreenBrowserAgent* browser_agent) {
 - (void)applicationDidEnterBackground {
   _browserAgent->ClearForceFullscreen(PassKey(),
                                       ForceFullscreenFeature::kHideToolbars);
+  if (_browserAgent->State() == FullscreenState::kUIExpanded ||
+      _browserAgent->IsForceFullscreen()) {
+    _backgroundedWhileFullscreenTimestamp = std::nullopt;
+  } else {
+    _backgroundedWhileFullscreenTimestamp = base::Time::Now();
+  }
   [self exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::
                                       kAppBackgrounded
                          animated:NO];
 }
 
 - (void)applicationWillEnterForeground {
+  if (_backgroundedWhileFullscreenTimestamp.has_value()) {
+    RecordFullscreenBackgroundDuration(
+        base::Time::Now() - _backgroundedWhileFullscreenTimestamp.value());
+    _backgroundedWhileFullscreenTimestamp = std::nullopt;
+  }
   [self exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::
                                       kAppForegrounded
                          animated:NO];

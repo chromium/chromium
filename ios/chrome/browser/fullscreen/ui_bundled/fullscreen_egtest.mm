@@ -962,8 +962,8 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 }
 
 // Tests that backgrounding and foregrounding the app while in fullscreen exits
-// fullscreen and records `kAppBackgrounded` without double-counting on
-// foreground.
+// fullscreen, records `kAppBackgrounded` without double-counting on foreground,
+// and records `IOS.Fullscreen.BackgroundDurationFromFullscreen` once.
 - (void)testBackgroundAndForegroundExitsFullscreen {
   _responses["/tallpage"] =
       base::StringPrintf("<p style='height:%dem'>a</p><p>b</p>", kPageHeightEM);
@@ -999,6 +999,20 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
                        FullscreenModeTransitionTrigger::kAppForegrounded)
       forHistogram:@(kExitFullscreenModeTransitionTriggerHistogram)];
   GREYAssertNil(foregroundError, @"Histogram error: %@", foregroundError);
+
+  NSError* durationError = [MetricsAppInterface
+      expectTotalCount:1
+          forHistogram:@(kFullscreenBackgroundDurationHistogram)];
+  GREYAssertNil(durationError, @"Histogram error: %@", durationError);
+
+  // Backgrounding and foregrounding again while toolbars are expanded must not
+  // record an additional sample.
+  [self backgroundAndForegroundApp];
+  [ChromeEarlGreyUI waitForToolbarVisible:YES];
+  durationError = [MetricsAppInterface
+      expectTotalCount:1
+          forHistogram:@(kFullscreenBackgroundDurationHistogram)];
+  GREYAssertNil(durationError, @"Histogram error: %@", durationError);
 }
 
 // Tests that presenting a JavaScript dialog overlay while in fullscreen exits

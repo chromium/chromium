@@ -8,6 +8,7 @@
 #import <cmath>
 
 #import "base/metrics/histogram_functions.h"
+#import "base/time/time.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
 
 const char kEnterFullscreenModeTransitionTriggerHistogram[] =
@@ -93,4 +94,12 @@ bool IsForcedByCodeTransitionTrigger(FullscreenModeTransitionTrigger trigger) {
     case FullscreenModeTransitionTrigger::kUserTappedStatusBar:
       return false;
   }
+}
+
+void RecordFullscreenBackgroundDuration(base::TimeDelta duration) {
+  if (duration.is_negative()) {
+    return;
+  }
+  base::UmaHistogramMediumTimes(kFullscreenBackgroundDurationHistogram,
+                                duration);
 }

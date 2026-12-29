@@ -5,11 +5,17 @@
 #ifndef IOS_CHROME_BROWSER_FULLSCREEN_PUBLIC_FULLSCREEN_METRICS_H_
 #define IOS_CHROME_BROWSER_FULLSCREEN_PUBLIC_FULLSCREEN_METRICS_H_
 
+namespace base {
+class TimeDelta;
+}  // namespace base
+
 extern const char kEnterFullscreenModeTransitionTriggerHistogram[];
 extern const char kExitFullscreenModeTransitionTriggerHistogram[];
 extern const char kTimeInFullscreenHistogram[];
 extern const char kTimeNotInFullscreenHistogram[];
 extern const char kFullscreenScrollToTheBottomTime[];
+inline constexpr char kFullscreenBackgroundDurationHistogram[] =
+    "IOS.Fullscreen.BackgroundDurationFromFullscreen";
 
 extern const char kFullscreenUnexpectedScrollOffsetJumpRestoredCountHistogram[];
 
@@ -125,5 +131,10 @@ void RecordFullscreenSnapProgress(double progress, bool is_enter);
 // (which discards accumulated `TimeInFullscreen` duration rather than logging a
 // user-driven session duration).
 bool IsForcedByCodeTransitionTrigger(FullscreenModeTransitionTrigger trigger);
+
+// Records the time spent in the background before returning to the foreground
+// when the app entered background while fullscreen was active. Skips recording
+// if `duration` is negative.
+void RecordFullscreenBackgroundDuration(base::TimeDelta duration);
 
 #endif  // IOS_CHROME_BROWSER_FULLSCREEN_PUBLIC_FULLSCREEN_METRICS_H_
