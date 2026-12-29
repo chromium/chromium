@@ -329,11 +329,9 @@ void ExtensionCommandsGlobalRegistry::UnregisterAccelerator(
 
 void ExtensionCommandsGlobalRegistry::OnShortcutHandlingSuspended(
     bool suspended) {
-  auto* instance = GetGlobalAcceleratorListener();
-  if (!instance) {
-    return;
+  if (auto* instance = GetGlobalAcceleratorListener()) {
+    instance->SetShortcutHandlingSuspended(suspended);
   }
-  instance->SetShortcutHandlingSuspended(suspended);
   if (registry_for_active_window()) {
     registry_for_active_window()->SetShortcutHandlingSuspended(suspended);
   }

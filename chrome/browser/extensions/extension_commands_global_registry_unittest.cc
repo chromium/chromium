@@ -14,6 +14,7 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/commands/command_service.h"
+#include "chrome/browser/extensions/extension_keybinding_registry.h"
 #include "chrome/browser/extensions/extension_service_test_base.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/uninstall_reason.h"
@@ -21,13 +22,13 @@
 #include "extensions/common/extension_builder.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/command.h"
 #include "ui/base/accelerators/global_accelerator_listener/global_accelerator_listener.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include <vector>
 
-#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/global_accelerator_listener/global_accelerator_listener_chromeos.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
@@ -179,6 +180,39 @@ class FakeGlobalAcceleratorListener : public ui::GlobalAcceleratorListener {
   ui::CommandMap last_commands_;
 };
 
+class FakeExtensionKeybindingRegistry : public ExtensionKeybindingRegistry {
+ public:
+  explicit FakeExtensionKeybindingRegistry(content::BrowserContext* context)
+      : ExtensionKeybindingRegistry(
+            context,
+            /*tab_list_interface=*/nullptr,
+            ExtensionKeybindingRegistry::ALL_EXTENSIONS) {}
+
+  const std::vector<bool>& suspension_events() const {
+    return suspension_events_;
+  }
+
+ protected:
+  // ExtensionKeybindingRegistry:
+  bool PopulateCommands(const Extension* extension,
+                        ui::CommandMap* commands) override {
+    return false;
+  }
+
+  bool RegisterAccelerator(const ui::Accelerator& accelerator,
+                           const ExtensionId& extension_id,
+                           const std::string& command_name) override {
+    return false;
+  }
+
+  void OnShortcutHandlingSuspended(bool suspended) override {
+    suspension_events_.push_back(suspended);
+  }
+
+ private:
+  std::vector<bool> suspension_events_;
+};
+
 class TestExtensionCommandsGlobalRegistry
     : public ExtensionCommandsGlobalRegistry {
  public:
@@ -312,6 +346,7 @@ class ExtensionCommandsGlobalRegistryTest : public ExtensionServiceTestBase {
   }
 
   FakeGlobalAcceleratorListener& listener() { return listener_; }
+  TestExtensionCommandsGlobalRegistry* registry() { return registry_.get(); }
 
  private:
   FakeGlobalAcceleratorListener listener_;
@@ -330,6 +365,27 @@ TEST_F(ExtensionCommandsGlobalRegistryTest,
   ASSERT_TRUE(extension);
 
   UpdateKeybindings(extension.get());
+}
+
+// Tests that suspending and resuming shortcut handling still updates the active
+// window's registry when no global accelerator listener is available.
+TEST_F(ExtensionCommandsGlobalRegistryTest,
+       NullListenerStillSuspendsActiveWindowRegistry) {
+  RecreateRegistry(/*global_shortcut_listener=*/nullptr);
+  FakeExtensionKeybindingRegistry active_window_registry(profile());
+  registry()->set_registry_for_active_window(&active_window_registry);
+
+  registry()->SetShortcutHandlingSuspended(true);
+  EXPECT_TRUE(registry()->shortcut_handling_suspended());
+  EXPECT_TRUE(active_window_registry.shortcut_handling_suspended());
+
+  registry()->SetShortcutHandlingSuspended(false);
+  EXPECT_FALSE(registry()->shortcut_handling_suspended());
+  EXPECT_FALSE(active_window_registry.shortcut_handling_suspended());
+  EXPECT_THAT(active_window_registry.suspension_events(),
+              testing::ElementsAre(true, false));
+
+  registry()->set_registry_for_active_window(nullptr);
 }
 
 // Tests PopulateCommands callback is cancelled after registry destruction.
