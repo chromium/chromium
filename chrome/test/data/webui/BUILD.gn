@@ -164,6 +164,7 @@ source_set("browser_tests") {
       "side_panel/history_clusters/history_clusters_browsertest.cc",
       "side_panel/read_anything/read_anything_browsertest.cc",
       "side_panel/reading_list/reading_list_browsertest.cc",
+      "side_panel/tabs_from_other_devices/tabs_from_other_devices_browsertest.cc",
       "subresource_filter/subresource_filter_internals_browsertest.cc",
       "tab_group_shared/tab_group_shared_browsertest.cc",
       "tab_search/split_view_browsertest.cc",
