@@ -25,6 +25,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversion_utils.h"
 #include "base/trace_event/trace_event.h"
@@ -50,6 +51,14 @@ const char kFontFormatCFF[] = "CFF";
 // Variation Selector-15 (U+FE0E) requests text presentation per Unicode UTS
 // #51.
 constexpr UChar32 kVariationSelector15 = 0xFE0E;
+
+base::span<FcPattern* const> FontSetPatterns(
+    const FcFontSet& font_set LIFETIME_BOUND) {
+  // SAFETY: checked_cast ensures nfont >= 0, and Fontconfig guarantees fonts is
+  // non-null when nfont > 0. Its first nfont entries are initialized patterns.
+  return UNSAFE_BUFFERS(
+      base::span(font_set.fonts, base::checked_cast<size_t>(font_set.nfont)));
+}
 
 bool IsFontColor(FcPattern* pattern) {
   FcBool fc_color = FcFalse;
@@ -380,10 +389,10 @@ bool GetFallbackFont(const Font& font,
     if (fonts) {
       // Add each potential fallback font returned by font-config to the
       // set of fallback fonts and keep track of their codepoints coverage.
-      for (int i = 0; i < fonts->nfont; ++i) {
-        FcPattern* current_font = UNSAFE_TODO(fonts->fonts[i]);
-        if (!IsValidFontFromPattern(current_font))
+      for (FcPattern* current_font : FontSetPatterns(*fonts)) {
+        if (!IsValidFontFromPattern(current_font)) {
           continue;
+        }
 
         // Retrieve the font identity fields.
         base::FilePath font_path = GetFontPath(current_font);
@@ -525,10 +534,11 @@ std::vector<Font> GetFallbackFonts(const Font& font) {
     FcFontSet* fonts = FcFontSort(config, pattern, FcTrue, nullptr, &result);
     if (fonts) {
       absl::flat_hash_set<std::string> fallback_names;
-      for (int i = 0; i < fonts->nfont; ++i) {
-        std::string name_str = GetFontName(UNSAFE_TODO(fonts->fonts[i]));
-        if (name_str.empty())
+      for (FcPattern* fallback_pattern : FontSetPatterns(*fonts)) {
+        std::string name_str = GetFontName(fallback_pattern);
+        if (name_str.empty()) {
           continue;
+        }
 
         // FontConfig returns multiple fonts with the same family name and
         // different configurations. Check to prevent duplicate family names.
@@ -642,14 +652,14 @@ class CachedFontSet {
     TRACE_EVENT0("fonts", "gfx::CachedFontSet::FillFallbackList");
 
     DCHECK(fallback_list_.empty());
-    if (!font_set_)
+    if (!font_set_) {
       return;
+    }
 
-    for (int i = 0; i < font_set_->nfont; ++i) {
-      FcPattern* pattern = UNSAFE_TODO(font_set_->fonts[i]);
-
-      if (!IsValidFontFromPattern(pattern))
+    for (FcPattern* pattern : FontSetPatterns(*font_set_)) {
+      if (!IsValidFontFromPattern(pattern)) {
         continue;
+      }
 
       // Make sure this font can tell us what characters it has glyphs for.
       FcCharSet* char_set;
