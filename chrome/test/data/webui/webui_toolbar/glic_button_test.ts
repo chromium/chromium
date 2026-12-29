@@ -270,6 +270,9 @@ suite('GlicButtonTest', function() {
   test('DefaultLabelFromLoadTimeData', async function() {
     loadTimeData.overrideValues({glicButtonLabel: 'Ask Gemini'});
     const btn = document.createElement('glic-button');
+    btn.style.setProperty('--toolbar-button-font-size', '12px');
+    btn.style.setProperty('--toolbar-button-font-weight', '400');
+    btn.style.setProperty('--toolbar-button-line-height', '19px');
     document.body.appendChild(btn);
     await btn.updateComplete;
     await btn.$.button.updateComplete;
@@ -281,8 +284,9 @@ suite('GlicButtonTest', function() {
     assert(text);
     assertEquals('Ask Gemini', text.textContent?.trim());
     const computedStyle = window.getComputedStyle(text);
-    assertEquals('13px', computedStyle.fontSize);
-    assertEquals('500', computedStyle.fontWeight);
+    assertEquals('12px', computedStyle.fontSize);
+    assertEquals('400', computedStyle.fontWeight);
+    assertEquals('19px', computedStyle.lineHeight);
   });
 
   test('HelpBubbleIntegration', async function() {

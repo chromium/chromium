@@ -21,10 +21,9 @@
   --toolbar-chip-icon-size: 16px;
   --toolbar-chip-padding-start: 8px;
   --toolbar-chip-padding-end: 5px;
-  --toolbar-chip-font-family:
-      var(--glic-button-font-family, var(--toolbar-button-font-family));
-  --toolbar-chip-font-size: var(--glic-button-font-size, 13px);
-  --toolbar-chip-font-weight: var(--glic-button-font-weight, 500);
+  --toolbar-chip-font-family: var(--toolbar-button-font-family);
+  --toolbar-chip-font-size: var(--toolbar-button-font-size);
+  --toolbar-chip-font-weight: var(--toolbar-button-font-weight);
 }
 
 /* Match the toolbar background (see ToolbarGlicButton::UpdateStyle()). Uses a
@@ -65,7 +64,7 @@
 
 #text {
   display: inline-block;
-  line-height: var(--glic-button-line-height, 16px);
+  line-height: var(--toolbar-button-line-height);
   margin-inline-start: 5px;
   max-width: max-content;
   overflow-x: clip;

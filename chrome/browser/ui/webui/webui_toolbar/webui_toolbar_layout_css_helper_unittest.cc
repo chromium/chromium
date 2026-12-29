@@ -46,7 +46,10 @@ TEST_F(WebUIToolbarLayoutCssHelperTest, GenerateLayoutConstantsCss) {
   EXPECT_TRUE(css.find("--omnibox-primary-font-family:") != std::string::npos);
   EXPECT_TRUE(css.find("--omnibox-primary-font-weight:400;") !=
               std::string::npos);
-  EXPECT_TRUE(css.find("--glic-button-font-family:") != std::string::npos);
+  EXPECT_TRUE(css.find("--toolbar-button-font-family:") != std::string::npos);
+  EXPECT_TRUE(css.find("--toolbar-button-font-weight:400;") !=
+              std::string::npos);
+  EXPECT_EQ(css.find("--glic-button-"), std::string::npos);
 
   const int expected_min_label_width =
       views::TypographyProvider::Get()
