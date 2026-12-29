@@ -20,6 +20,7 @@ import logging
 import os
 import platform
 import re
+import secrets
 import select
 import shlex
 import shutil
@@ -1756,11 +1757,16 @@ class XDesktop(Desktop):
       display = self.get_unused_display_number(next_display)
       next_display = display + 1
 
-      # Run "xauth add" with |child_env| so that it modifies the same XAUTHORITY
-      # file which will be used for the X session.
-      exit_code = subprocess.call(
-        "xauth add :%d . `mcookie`" % display, env=self.child_env, shell=True
-      )
+      # Run "xauth" with |child_env| so that it modifies the same XAUTHORITY
+      # file which will be used for the X session. Pass the cookie via stdin
+      # rather than argv, because command-line arguments are readable by other
+      # local users via /proc/<pid>/cmdline.
+      exit_code = subprocess.run(
+        ["xauth", "source", "-"],
+        input="add :%d . %s\n" % (display, secrets.token_hex(16)),
+        env=self.child_env,
+        text=True,
+      ).returncode
       if exit_code != 0:
         raise Exception("xauth failed with code %d" % exit_code)
 
