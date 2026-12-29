@@ -40,7 +40,6 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -596,48 +595,50 @@ public class TabStripTransitionCoordinatorUnitTest {
     }
 
     @Test
-    @DisabledTest(message = "crbug.com/424161113")
     public void configurationChangedDuringDelayedTask() {
         setConfigurationWithNewWidth(NARROW_NORMAL_WINDOW_WIDTH);
         simulateLayoutChange(NARROW_NORMAL_WINDOW_WIDTH);
         ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
         // Tab strip still visible before the delayed transition started.
-        assertTabStripHeightForMargins(TEST_TAB_STRIP_HEIGHT);
+        assertNoHeightTransitionObserved();
 
         setDeviceWidthDp(600);
-        assertTabStripHeightForMargins(TEST_TAB_STRIP_HEIGHT);
+        assertNoHeightTransitionObserved();
     }
 
     @Test
-    @DisabledTest(message = "crbug.com/424161113")
     public void destroyDuringDelayedTask() {
         setConfigurationWithNewWidth(NARROW_NORMAL_WINDOW_WIDTH);
         simulateLayoutChange(NARROW_NORMAL_WINDOW_WIDTH);
         ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
         // Tab strip still visible before the delayed transition started.
-        assertTabStripHeightForMargins(TEST_TAB_STRIP_HEIGHT);
+        assertNoHeightTransitionObserved();
 
         // Destroy the coordinator so the transition task is canceled.
         mCoordinator.destroy();
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
-        assertTabStripHeightForMargins(TEST_TAB_STRIP_HEIGHT);
+        assertNoHeightTransitionObserved();
     }
 
     @Test
-    @DisabledTest(message = "crbug.com/424161113")
     public void destroyBeforeCapture() {
+        // Keep the capture pending so destroy() runs before the resource callback fires.
+        doNothing().when(mViewResourceAdapter).triggerBitmapCapture();
+
         setConfigurationWithNewWidth(NARROW_NORMAL_WINDOW_WIDTH);
         simulateLayoutChange(NARROW_NORMAL_WINDOW_WIDTH);
         ShadowLooper.idleMainLooper(300, TimeUnit.MILLISECONDS);
         // Tab strip still visible.
-        assertTabStripHeightForMargins(TEST_TAB_STRIP_HEIGHT);
+        assertNoHeightTransitionObserved();
         // The capture task is scheduled.
         verify(mViewResourceAdapter).addOnResourceReadyCallback(any());
+        verify(mViewResourceAdapter).triggerBitmapCapture();
 
         // Destroy the coordinator so the capture task won't go through.
         mCoordinator.destroy();
+        triggerCapture();
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
-        assertTabStripHeightForMargins(TEST_TAB_STRIP_HEIGHT);
+        assertNoHeightTransitionObserved();
     }
 
     @Test
@@ -1364,6 +1365,12 @@ public class TabStripTransitionCoordinatorUnitTest {
                 "Delegate#onHeightChanged received a different value.",
                 tabStripHeight,
                 mDelegate.heightChanged);
+    }
+
+    private void assertNoHeightTransitionObserved() {
+        assertEquals(TEST_TAB_STRIP_HEIGHT, mCoordinator.getTabStripHeight());
+        assertEquals(NOTHING_OBSERVED, mTestHandler.heightRequested);
+        assertTabStripHeightForMargins(NOTHING_OBSERVED);
     }
 
     private Void triggerCapture() {
