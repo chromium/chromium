@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
@@ -4602,5 +4603,344 @@ TEST_F(AgentServiceTest, StandaloneTaskLifecycleAndSessionDetachment) {
                    .has_value());
 }
 
+class RecordingTaskEventObserver : public AgentService::Observer {
+ public:
+  struct StoppedRecord {
+    extensions::ExtensionId ext_id;
+    std::string task_id;
+    TaskStopReason reason;
+  };
+
+  void OnAgentsChanged() override { log.push_back("agents_changed"); }
+  void OnTaskStopped(const extensions::ExtensionId& ext_id,
+                     const std::string& task_id,
+                     TaskStopReason reason) override {
+    log.push_back("task_stopped:" + task_id);
+    stopped_events.push_back({ext_id, task_id, reason});
+  }
+  void OnTaskPermissionsChanged(
+      const extensions::ExtensionId& ext_id,
+      const TaskPermissionsChangeEvent& event) override {
+    log.push_back("perm_changed:" + event.task_id);
+    perm_events.emplace_back(ext_id, event);
+  }
+
+  std::vector<std::string> log;
+  std::vector<StoppedRecord> stopped_events;
+  std::vector<std::pair<extensions::ExtensionId, TaskPermissionsChangeEvent>>
+      perm_events;
+};
+
+TEST_F(AgentServiceTest, TaskEventsPauseResumeRevokeAndStop) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Events Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(extension);
+  const extensions::ExtensionId id = extension->id();
+
+  RecordingTaskEventObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  tabs::MockTabInterface write_tab_obj;
+  ON_CALL(write_tab_obj, RegisterWillDetach(testing::_))
+      .WillByDefault([](tabs::TabInterface::WillDetach) {
+        return base::CallbackListSubscription();
+      });
+  const tabs::TabHandle write_tab = write_tab_obj.GetHandle();
+  Agent::Conversation::Task task;
+  task.title = u"Work";
+  task.permissions.allowed_write_tabs = {write_tab};
+  ASSERT_TRUE(service->StartStandaloneTask(id, "t1", task));
+  observer.log.clear();
+
+  // Pause & resume emit kUserPaused and kUserResumed after OnAgentsChanged().
+  ASSERT_TRUE(service->PauseTabActuation(write_tab));
+  ASSERT_EQ(1u, observer.perm_events.size());
+  EXPECT_EQ(id, observer.perm_events[0].first);
+  EXPECT_EQ("t1", observer.perm_events[0].second.task_id);
+  EXPECT_EQ(TaskPermissionsChangeReason::kUserPaused,
+            observer.perm_events[0].second.reason);
+  EXPECT_THAT(observer.perm_events[0].second.paused_write_tabs,
+              testing::UnorderedElementsAre(write_tab));
+  EXPECT_THAT(observer.log,
+              testing::ElementsAre("agents_changed", "perm_changed:t1"));
+
+  observer.log.clear();
+  ASSERT_TRUE(service->ResumeTabActuation(write_tab));
+  ASSERT_EQ(2u, observer.perm_events.size());
+  EXPECT_EQ(TaskPermissionsChangeReason::kUserResumed,
+            observer.perm_events[1].second.reason);
+  EXPECT_TRUE(observer.perm_events[1].second.paused_write_tabs.empty());
+  EXPECT_THAT(observer.log,
+              testing::ElementsAre("agents_changed", "perm_changed:t1"));
+
+  // RevokeTabFromTask rejects invalid inputs, clears done_tabs across the
+  // agent's conversations, leaves persisted tab grants intact, and emits
+  // kUserRevoked.
+  EXPECT_FALSE(service->RevokeTabFromTask(id, "t1", tabs::TabHandle::Null()));
+  EXPECT_FALSE(service->RevokeTabFromTask(id, "missing", write_tab));
+  EXPECT_FALSE(service->RevokeTabFromTask(id, "t1", tabs::TabHandle(999)));
+
+  Agent::Conversation legacy;
+  legacy.id = "legacy";
+  legacy.title = u"Legacy";
+  legacy.status = Agent::Conversation::Status::kFinished;
+  legacy.done_tabs = {write_tab};
+  ASSERT_TRUE(service->SetConversations(id, {legacy}));
+  Agent::Conversation::Permissions persisted;
+  persisted.allowed_write_tabs = {write_tab};
+  service->RecordGrantedPermissions(id, persisted);
+
+  observer.log.clear();
+  ASSERT_TRUE(service->RevokeTabFromTask(id, "t1", write_tab));
+  EXPECT_TRUE(service->HasPersistedTabPermission(id, write_tab,
+                                                 /*require_write=*/true,
+                                                 /*refresh_ttl=*/false));
+  EXPECT_EQ(TabActivityState::kIdle, service->GetTabActivityState(write_tab));
+  ASSERT_EQ(3u, observer.perm_events.size());
+  EXPECT_EQ(TaskPermissionsChangeReason::kUserRevoked,
+            observer.perm_events[2].second.reason);
+  EXPECT_TRUE(
+      observer.perm_events[2].second.permissions.allowed_write_tabs.empty());
+  EXPECT_THAT(observer.log,
+              testing::ElementsAre("agents_changed", "perm_changed:t1"));
+
+  // StopTaskWithReason returns false for unknown tasks and emits OnTaskStopped
+  // for kUserStopped and kPolicyRevoked; StopTask() and UnloadExtension() do
+  // not.
+  EXPECT_FALSE(
+      service->StopTaskWithReason(id, "missing", TaskStopReason::kUserStopped));
+  observer.log.clear();
+  ASSERT_TRUE(
+      service->StopTaskWithReason(id, "t1", TaskStopReason::kUserStopped));
+  ASSERT_EQ(1u, observer.stopped_events.size());
+  EXPECT_EQ(id, observer.stopped_events[0].ext_id);
+  EXPECT_EQ("t1", observer.stopped_events[0].task_id);
+  EXPECT_EQ(TaskStopReason::kUserStopped, observer.stopped_events[0].reason);
+  EXPECT_THAT(observer.log,
+              testing::ElementsAre("agents_changed", "task_stopped:t1"));
+
+  ASSERT_TRUE(service->StartStandaloneTask(id, "t2", task));
+  ASSERT_TRUE(
+      service->StopTaskWithReason(id, "t2", TaskStopReason::kPolicyRevoked));
+  ASSERT_EQ(2u, observer.stopped_events.size());
+  EXPECT_EQ(TaskStopReason::kPolicyRevoked, observer.stopped_events[1].reason);
+
+  ASSERT_TRUE(service->StartStandaloneTask(id, "t3", task));
+  ASSERT_TRUE(service->StopTask(id, "t3"));
+  EXPECT_EQ(2u, observer.stopped_events.size());
+
+  ASSERT_TRUE(service->StartStandaloneTask(id, "t4", task));
+  UnloadExtension(extension);
+  EXPECT_EQ(2u, observer.stopped_events.size());
+}
+
+TEST_F(AgentServiceTest, TaskEventsPolicyChangesFilteredToAffectedTasks) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId empty_agent =
+      LoadAgentWithConversations(service, {}, "Empty Agent");
+  const extensions::ExtensionId origin_agent =
+      LoadAgentWithConversations(service, {}, "Origin Agent");
+
+  RecordingTaskEventObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  const url::Origin example = url::Origin::Create(GURL("https://example.com"));
+  const url::Origin other = url::Origin::Create(GURL("https://other.test"));
+
+  Agent::Conversation::Task empty_task;
+  empty_task.title = u"Empty";
+  ASSERT_TRUE(service->StartStandaloneTask(empty_agent, "empty", empty_task));
+
+  Agent::Conversation::Task origin_task;
+  origin_task.title = u"Origin";
+  origin_task.permissions.allowed_origins = {example};
+  origin_task.permissions.allowed_origin_sources[example] =
+      OriginPermissionSource::kAgent;
+  ASSERT_TRUE(
+      service->StartStandaloneTask(origin_agent, "origin", origin_task));
+  observer.log.clear();
+
+  // Unrelated origin edits and disallowing an already-untrusted kAgent origin
+  // emit no events.
+  prefs::AddAlwaysDisallowedOrigin(profile_.GetPrefs(), other);
+  prefs::AddAlwaysAllowedOrigin(profile_.GetPrefs(), other);
+  prefs::AddAlwaysDisallowedOrigin(profile_.GetPrefs(), example);
+  EXPECT_TRUE(observer.perm_events.empty());
+
+  // Moving `example` from disallowed to allowed emits exactly one
+  // kPolicyChanged event (for `origin_agent` only, without OnAgentsChanged()).
+  prefs::AddAlwaysAllowedOrigin(profile_.GetPrefs(), example);
+  ASSERT_EQ(1u, observer.perm_events.size());
+  EXPECT_EQ(origin_agent, observer.perm_events[0].first);
+  EXPECT_EQ(TaskPermissionsChangeReason::kPolicyChanged,
+            observer.perm_events[0].second.reason);
+  EXPECT_THAT(observer.perm_events[0].second.permissions.allowed_origins,
+              testing::UnorderedElementsAre(example));
+  EXPECT_THAT(observer.log, testing::ElementsAre("perm_changed:origin"));
+
+  // Moving `example` back from allowed to disallowed emits exactly one event;
+  // removing the disallow entry emits none because `example` is still kAgent.
+  prefs::AddAlwaysDisallowedOrigin(profile_.GetPrefs(), example);
+  ASSERT_EQ(2u, observer.perm_events.size());
+  EXPECT_TRUE(
+      observer.perm_events[1].second.permissions.allowed_origins.empty());
+  prefs::RemoveAlwaysDisallowedOrigin(profile_.GetPrefs(), example);
+  EXPECT_EQ(2u, observer.perm_events.size());
+
+  // Toggling auto-approve notifies only the task with a requested origin.
+  service->SetAutoApprovePermissions(true);
+  ASSERT_EQ(3u, observer.perm_events.size());
+  EXPECT_EQ(origin_agent, observer.perm_events[2].first);
+  EXPECT_THAT(observer.perm_events[2].second.permissions.allowed_origins,
+              testing::UnorderedElementsAre(example));
+  service->SetAutoApprovePermissions(false);
+  ASSERT_EQ(4u, observer.perm_events.size());
+  EXPECT_TRUE(
+      observer.perm_events[3].second.permissions.allowed_origins.empty());
+
+  // Enterprise-policy test setters emit only when effective origins change.
+  service->SetEnterprisePolicyAllowedOriginsForTesting({other});
+  EXPECT_EQ(4u, observer.perm_events.size());
+  service->SetEnterprisePolicyAllowedOriginsForTesting({example});
+  service->SetEnterprisePolicyAllowedOriginsForTesting({example});
+  ASSERT_EQ(5u, observer.perm_events.size());
+  EXPECT_THAT(observer.perm_events[4].second.permissions.allowed_origins,
+              testing::UnorderedElementsAre(example));
+  service->SetEnterprisePolicyDisallowedOriginsForTesting({example});
+  service->SetEnterprisePolicyDisallowedOriginsForTesting({example});
+  ASSERT_EQ(6u, observer.perm_events.size());
+  EXPECT_TRUE(
+      observer.perm_events[5].second.permissions.allowed_origins.empty());
+}
+
+TEST_F(AgentServiceOriginGatingTest, TaskEventsTabCloseSubscriptionLifecycle) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {}, "Tab Close Agent");
+
+  RecordingTaskEventObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  base::RepeatingCallbackList<void(tabs::TabInterface*,
+                                   tabs::TabInterface::DetachReason)>
+      detach_callbacks;
+  tabs::MockTabInterface live_tab;
+  ON_CALL(live_tab, RegisterWillDetach(testing::_))
+      .WillByDefault([&](tabs::TabInterface::WillDetach cb) {
+        return detach_callbacks.Add(std::move(cb));
+      });
+  ON_CALL(live_tab, RegisterWillDiscardContents(testing::_))
+      .WillByDefault([](tabs::TabInterface::WillDiscardContentsCallback) {
+        return base::CallbackListSubscription();
+      });
+  const tabs::TabHandle write_handle = live_tab.GetHandle();
+
+  Agent::Conversation::Task task;
+  task.title = u"Work";
+  task.permissions.allowed_write_tabs = {write_handle};
+  ASSERT_TRUE(service->StartStandaloneTask(id, "t1", task));
+  EXPECT_FALSE(detach_callbacks.empty());
+
+  // Moving a tab to another window keeps permission and subscription intact.
+  detach_callbacks.Notify(
+      &live_tab, tabs::TabInterface::DetachReason::kInsertIntoOtherWindow);
+  EXPECT_FALSE(detach_callbacks.empty());
+  EXPECT_TRUE(observer.perm_events.empty());
+
+  // Closing a live write tab removes access, reconciles BiDi sessions, fails
+  // pending navigation reviews, unsubscribes, and emits kTabClosed.
+  AgentPermissionsManager* manager =
+      RegisterAndAttachSession(service, id, "sess-1", "t1");
+  ASSERT_NE(nullptr, manager);
+  navigables_["nav-1"] = {.tab = write_handle};
+  ASSERT_TRUE(
+      RequestAccess(manager, "sess-1", {{"nav-1", TabAccessLevel::kWrite}})
+          .approved);
+  std::optional<std::string> access_reason;
+  manager->SetOnAccessChanged(
+      "sess-1", base::BindLambdaForTesting([&](const NavigableAccessLevels&,
+                                               std::optional<std::string> r) {
+        access_reason = std::move(r);
+      }));
+
+  service->SetChromeNavigationPolicyCallbackForTesting(
+      base::BindLambdaForTesting(
+          [](const NavigationReviewRequest&,
+             base::OnceCallback<void(NavigationReviewDecision)> cb) {
+            std::move(cb).Run(NavigationReviewDecision::kAllow);
+          }));
+  service->SetNavigationReviewDispatchCallback(
+      base::BindLambdaForTesting([](const NavigationReviewRequest&) {
+        return NavigationReviewDispatchResult::kDispatched;
+      }));
+  base::test::TestFuture<bool> review_result;
+  std::string request_id = service->ReviewWriteableTabNavigation(
+      write_handle, GURL("https://a.example"), GURL("https://b.example"),
+      /*is_redirect=*/false, /*is_api_initiated=*/true,
+      review_result.GetCallback());
+  ASSERT_FALSE(request_id.empty());
+
+  detach_callbacks.Notify(&live_tab, tabs::TabInterface::DetachReason::kDelete);
+  EXPECT_TRUE(detach_callbacks.empty());
+  ASSERT_EQ(1u, observer.perm_events.size());
+  EXPECT_EQ(TaskPermissionsChangeReason::kTabClosed,
+            observer.perm_events[0].second.reason);
+  EXPECT_TRUE(
+      observer.perm_events[0].second.permissions.allowed_write_tabs.empty());
+  EXPECT_TRUE(observer.perm_events[0].second.paused_write_tabs.empty());
+  // ReconcileSessions() and navigation-review callbacks deliver asynchronously.
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return access_reason.has_value(); }));
+  EXPECT_EQ("The tab was closed.", access_reason);
+  EXPECT_FALSE(review_result.Take());
+
+  // Closing a paused write tab also clears `paused_actuation_tabs_`.
+  Agent::Conversation::Permissions paused_perms;
+  paused_perms.allowed_write_tabs = {write_handle};
+  ASSERT_TRUE(service->UpdateTaskPermissions(id, "t1", paused_perms));
+  EXPECT_FALSE(detach_callbacks.empty());
+  ASSERT_TRUE(service->PauseTabActuation(write_handle));
+  observer.perm_events.clear();
+  detach_callbacks.Notify(&live_tab, tabs::TabInterface::DetachReason::kDelete);
+  EXPECT_TRUE(detach_callbacks.empty());
+  EXPECT_FALSE(service->IsTabActuationPaused(write_handle));
+  ASSERT_EQ(1u, observer.perm_events.size());
+  EXPECT_EQ(TaskPermissionsChangeReason::kTabClosed,
+            observer.perm_events[0].second.reason);
+  EXPECT_TRUE(observer.perm_events[0].second.paused_write_tabs.empty());
+
+  // Removing the tab via UpdateTaskPermissions() drops the detach subscription.
+  ASSERT_TRUE(service->UpdateTaskPermissions(id, "t1", paused_perms));
+  EXPECT_FALSE(detach_callbacks.empty());
+  ASSERT_TRUE(service->UpdateTaskPermissions(id, "t1", {}));
+  EXPECT_TRUE(detach_callbacks.empty());
+
+  // RecordAgentCreatedTab() subscribes to detach and emits kTabClosed on close.
+  observer.perm_events.clear();
+  service->RecordAgentCreatedTab(id, write_handle, "t1");
+  EXPECT_FALSE(detach_callbacks.empty());
+  detach_callbacks.Notify(&live_tab, tabs::TabInterface::DetachReason::kDelete);
+  ASSERT_EQ(1u, observer.perm_events.size());
+  EXPECT_EQ(TaskPermissionsChangeReason::kTabClosed,
+            observer.perm_events[0].second.reason);
+
+  // Stopping a task drops its detach subscription so later detach is a no-op.
+  ASSERT_TRUE(service->UpdateTaskPermissions(id, "t1", paused_perms));
+  EXPECT_FALSE(detach_callbacks.empty());
+  ASSERT_TRUE(service->StopTask(id, "t1"));
+  EXPECT_TRUE(detach_callbacks.empty());
+}
 }  // namespace
 }  // namespace agents

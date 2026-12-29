@@ -176,20 +176,7 @@ void RevokeSharedTab(AgentService& agent_service,
   agent_service.ClearAgentCreatedTabForAgent(extension_id, entry.tab);
   agent_service.RevokePersistedTabPermission(extension_id, entry.tab);
   for (const std::string& conversation_id : entry.conversation_ids) {
-    const Agent* agent = agent_service.GetAgent(extension_id);
-    if (!agent) {
-      return;
-    }
-    auto it = std::ranges::find(agent->conversations, conversation_id,
-                                &Agent::Conversation::id);
-    if (it == agent->conversations.end() || !it->active_task) {
-      continue;
-    }
-    Agent::Conversation::Permissions updated = it->active_task->permissions;
-    updated.allowed_read_tabs.erase(entry.tab);
-    updated.allowed_write_tabs.erase(entry.tab);
-    agent_service.UpdateTaskPermissions(extension_id, conversation_id,
-                                        std::move(updated));
+    agent_service.RevokeTabFromTask(extension_id, conversation_id, entry.tab);
   }
 }
 

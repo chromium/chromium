@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -113,6 +114,38 @@ struct ActiveTaskInfo {
   TaskPermissionsSnapshot permissions;
 };
 
+// Reason an active task was stopped by user action or policy (rather than the
+// owning extension calling `StopTask()`).
+enum class TaskStopReason {
+  kUserStopped,
+  kPolicyRevoked,
+};
+
+// Reason a task's effective permissions or user-pause state changed.
+enum class TaskPermissionsChangeReason {
+  kUserPaused,
+  kUserResumed,
+  kUserRevoked,
+  kPolicyChanged,
+  kTabClosed,
+};
+
+// Payload for `AgentService::Observer::OnTaskPermissionsChanged()`.
+struct TaskPermissionsChangeEvent {
+  TaskPermissionsChangeEvent();
+  TaskPermissionsChangeEvent(const TaskPermissionsChangeEvent&);
+  TaskPermissionsChangeEvent& operator=(const TaskPermissionsChangeEvent&);
+  TaskPermissionsChangeEvent(TaskPermissionsChangeEvent&&) noexcept;
+  TaskPermissionsChangeEvent& operator=(TaskPermissionsChangeEvent&&) noexcept;
+  ~TaskPermissionsChangeEvent();
+
+  std::string task_id;
+  TaskPermissionsChangeReason reason =
+      TaskPermissionsChangeReason::kUserRevoked;
+  TaskPermissionsSnapshot permissions;
+  base::flat_set<tabs::TabHandle> paused_write_tabs;
+};
+
 // Profile-scoped service that tracks enabled extensions declaring the `agent`
 // manifest key, exposing one `Agent` per extension and notifying observers when
 // agents are added, removed, or updated. Disabled, blocked, and uninstalled
@@ -198,6 +231,27 @@ class AgentService : public KeyedService,
         const extensions::ExtensionId& extension_id,
         const std::string& conversation_id,
         Agent::Conversation::Status status) {}
+
+    // Called after `OnAgentsChanged()` when an active task belonging to
+    // `extension_id` is stopped by user action or policy via
+    // `StopTaskWithReason()` (not when the extension calls `StopTask()`).
+    // Observers must not re-enter `AgentService`.
+    virtual void OnTaskStopped(const extensions::ExtensionId& extension_id,
+                               const std::string& task_id,
+                               TaskStopReason reason) {}
+
+    // Called when an active task's effective permissions or user-paused write
+    // tabs change due to user pause/resume or revocation, settings/policy
+    // update, or tab closure (not from extension calls to
+    // `UpdateTaskPermissions()`, nor from user grants via
+    // `<chrome-agent-permission>` or the navigation permission banner;
+    // TODO(crbug.com/593046030): decide whether to add `user_granted` to the
+    // spec/WebIDL and emit for those). Called after `OnAgentsChanged()` when
+    // both fire (`kPolicyChanged` does not emit `OnAgentsChanged()`).
+    // Observers must not re-enter `AgentService`.
+    virtual void OnTaskPermissionsChanged(
+        const extensions::ExtensionId& extension_id,
+        const TaskPermissionsChangeEvent& event) {}
   };
 
   explicit AgentService(content::BrowserContext* context);
@@ -410,6 +464,27 @@ class AgentService : public KeyedService,
                 std::string_view conversation_id,
                 base::flat_set<tabs::TabHandle> done_tabs = {});
 
+  // Stops the active task on `(extension_id, conversation_id)` due to a user
+  // action or policy (rather than an extension-initiated stop) and notifies
+  // observers via `OnTaskStopped()`.
+  // Returns false without notifying if no such active task exists.
+  // TODO(crbug.com/593046030): Wire production UI/policy callers once
+  // implemented.
+  bool StopTaskWithReason(const extensions::ExtensionId& extension_id,
+                          std::string_view conversation_id,
+                          TaskStopReason reason);
+
+  // Revokes user read and write access to `tab` on the active task of
+  // `(extension_id, conversation_id)`, clears `tab` from `done_tabs` across all
+  // conversations of `extension_id`, and notifies observers via
+  // `OnTaskPermissionsChanged(kUserRevoked)`. Does not revoke persisted or
+  // agent-created tab grants (callers such as `RevokeSharedTab()` handle
+  // those). Returns false without mutating state if the task is inactive or
+  // does not hold access to `tab`.
+  bool RevokeTabFromTask(const extensions::ExtensionId& extension_id,
+                         std::string_view conversation_id,
+                         tabs::TabHandle tab);
+
   // Replaces the explicit per-tab activity overrides on the active task of the
   // conversation identified by `conversation_id` for the agent backed by
   // `extension_id`, and notifies observers if they changed. `kWorking` and
@@ -615,7 +690,9 @@ class AgentService : public KeyedService,
   // Updates the per-agent origin settings stored for `extension_id` and
   // returns the resulting canonical settings, or `std::nullopt` if
   // `extension_id` is not a loaded agent or validation fails. Scoped strictly
-  // to `extension_id` (cannot modify global user settings).
+  // to `extension_id` (cannot modify global user settings). Agent-initiated
+  // (like `UpdateTaskPermissions()`), so it does not emit
+  // `Observer::OnTaskPermissionsChanged()`.
   std::optional<AgentOriginSettings> SetAgentOriginSettings(
       const extensions::ExtensionId& extension_id,
       const std::optional<std::vector<url::Origin>>& always_allowed,
@@ -741,9 +818,56 @@ class AgentService : public KeyedService,
   void OnPersistedTabWillDetach(tabs::TabHandle tab,
                                 tabs::TabInterface* tab_ptr,
                                 tabs::TabInterface::DetachReason reason);
+  using TaskKey = std::pair<extensions::ExtensionId, std::string>;
+  struct OriginPolicyState {
+    OriginPolicyState();
+    OriginPolicyState(const OriginPolicyState&);
+    OriginPolicyState& operator=(const OriginPolicyState&);
+    OriginPolicyState(OriginPolicyState&&) noexcept;
+    OriginPolicyState& operator=(OriginPolicyState&&) noexcept;
+    ~OriginPolicyState();
+
+    bool operator==(const OriginPolicyState&) const = default;
+
+    bool auto_approve = false;
+    base::flat_set<url::Origin> always_allowed;
+    base::flat_set<url::Origin> always_disallowed;
+  };
+
+  OriginPolicyState ReadPrefOriginPolicy() const;
+  std::vector<AllowedOriginEntry> ComputeTaskAllowedOriginsForPolicy(
+      const extensions::ExtensionId& extension_id,
+      const Agent::Conversation::Task& task,
+      const OriginPolicyState& pref_policy) const;
+  std::vector<url::Origin> ComputeSnapshotAllowedOrigins(
+      const extensions::ExtensionId& extension_id,
+      const Agent::Conversation::Task& task,
+      const OriginPolicyState& pref_policy) const;
   // Prunes any newly disallowed origins from `persisted_permissions_` when
-  // `prefs::kAgentsAlwaysDisallowedOrigins` changes.
+  // `prefs::kAgentsAlwaysDisallowedOrigins` changes and notifies active tasks
+  // whose effective allowed origins changed.
   void OnAlwaysDisallowedOriginsChanged();
+  // Compares `cached_pref_origin_policy_` against the current origin prefs
+  // (`kAgentsAlwaysAllowedOrigins`, `kAgentsAlwaysDisallowedOrigins`, and
+  // `kAgentsAutoApprovePermissions`) and emits `kPolicyChanged` for active
+  // tasks whose effective allowed origins changed.
+  void OnOriginPolicyPrefsChanged();
+  // Updates `target_set` (an enterprise-policy test origin set) and posts
+  // `kPolicyChanged` for active tasks whose effective allowed origins changed.
+  void UpdateEnterprisePolicyOriginsForTesting(
+      base::flat_set<url::Origin>* target_set,
+      base::flat_set<url::Origin> origins);
+  void NotifyTaskPermissionsChanged(const extensions::ExtensionId& extension_id,
+                                    std::string_view conversation_id,
+                                    TaskPermissionsChangeReason reason);
+  void NotifyWriteTabPauseChanged(tabs::TabHandle tab,
+                                  TaskPermissionsChangeReason reason);
+  // Keeps `active_task_tab_subscriptions_` synchronized with the union of live
+  // tabs in any active task's `allowed_read_tabs` or `allowed_write_tabs`.
+  void SyncActiveTaskTabSubscriptions();
+  void OnActiveTaskTabWillDetach(tabs::TabHandle tab,
+                                 tabs::TabInterface* tab_ptr,
+                                 tabs::TabInterface::DetachReason reason);
 
   class AgentCreatedTabObserver;
   struct PendingNavigationReview;
@@ -812,6 +936,10 @@ class AgentService : public KeyedService,
   // Per-tab activation and detach subscriptions for live tabs currently present
   // in any conversation's `done_tabs`.
   base::flat_map<tabs::TabHandle, DoneTabSubscriptions> done_tab_subscriptions_;
+  // Per-tab detach subscriptions pruning closed tabs from active tasks and
+  // emitting `OnTaskPermissionsChanged(kTabClosed)`.
+  base::flat_map<tabs::TabHandle, base::CallbackListSubscription>
+      active_task_tab_subscriptions_;
   struct PersistedTabGrant {
     bool allow_write = false;
     base::Time expires_at;
@@ -873,6 +1001,9 @@ class AgentService : public KeyedService,
   base::ScopedObservation<extensions::ExtensionRegistry,
                           extensions::ExtensionRegistryObserver>
       registry_observation_{this};
+  // Last-observed global origin prefs, used to emit `kPolicyChanged` only when
+  // a task's effective allowed origins actually change.
+  OriginPolicyState cached_pref_origin_policy_;
   PrefChangeRegistrar pref_change_registrar_;
   base::WeakPtrFactory<AgentService> weak_ptr_factory_{this};
 };
