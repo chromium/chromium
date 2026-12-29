@@ -157,8 +157,8 @@ class Bitset final {
   }
 
   friend constexpr Bitset operator~(Bitset x) {
-    for (size_t i = 0; i < x.words_.size(); ++i) {
-      x.words_[i] = ~x.words_[i];
+    for (Word& word : x.words_) {
+      word = ~word;
     }
     return x;
   }

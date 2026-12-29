@@ -551,11 +551,8 @@ IN_PROC_BROWSER_TEST_F(AutofillTest, MAYBE_UsePlusSignForInternationalNumber) {
   ASSERT_EQ(
       4u, personal_data_manager()->address_data_manager().GetProfiles().size());
 
-  for (size_t i = 0;
-       i < personal_data_manager()->address_data_manager().GetProfiles().size();
-       ++i) {
-    const AutofillProfile* profile =
-        personal_data_manager()->address_data_manager().GetProfiles()[i];
+  for (const AutofillProfile* profile :
+       personal_data_manager()->address_data_manager().GetProfiles()) {
     std::string expectation;
     std::string name = UTF16ToASCII(profile->GetRawInfo(NAME_FIRST));
 

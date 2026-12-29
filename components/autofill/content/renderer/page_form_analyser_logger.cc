@@ -44,10 +44,9 @@ void PageFormAnalyserLogger::Flush() {
       text += entry.message;
 
       std::vector<blink::WebNode> nodes_to_log;
-      for (unsigned i = 0; i < entry.nodes.size(); ++i) {
-        if (entry.nodes[i].IsElementNode()) {
-          const blink::WebElement element =
-              entry.nodes[i].To<blink::WebElement>();
+      for (const blink::WebNode& node : entry.nodes) {
+        if (node.IsElementNode()) {
+          const blink::WebElement element = node.To<blink::WebElement>();
           const blink::WebInputElement input_element =
               element.DynamicTo<blink::WebInputElement>();
 

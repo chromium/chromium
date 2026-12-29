@@ -59,8 +59,8 @@ void CompareAutocompleteEntrySets(const AutocompleteEntrySet& actual,
                                   const AutocompleteEntrySet& expected) {
   ASSERT_EQ(expected.size(), actual.size());
   size_t count = 0;
-  for (auto it = actual.begin(); it != actual.end(); ++it) {
-    count += expected.count(*it);
+  for (const auto& entry : actual) {
+    count += expected.count(entry);
   }
   EXPECT_EQ(actual.size(), count);
 }

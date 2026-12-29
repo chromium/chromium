@@ -664,9 +664,8 @@ TEST_F(PasswordGenerationAgentTest, EditingTest) {
   EXPECT_CALL(fake_pw_client_,
               PresaveGeneratedPassword(_, Eq(edited_password)));
   SimulateUserTypingKeyCode(ui::VKEY_END, /*flush_message_loop=*/false);
-  for (size_t i = 0; i < appended_chars.size(); i++) {
-    SimulateUserTypingAsciiCharacter(appended_chars[i],
-                                     /*flush_message_loop=*/false);
+  for (char16_t c : appended_chars) {
+    SimulateUserTypingAsciiCharacter(c, /*flush_message_loop=*/false);
   }
   base::RunLoop().RunUntilIdle();
 

@@ -1007,8 +1007,8 @@ void FillUploadField(AutofillUploadContents::Field* field,
   field->mutable_traits()->set_triggers_javascript_autofill(false);
 #endif
 
-  for (unsigned i = 0; i < autofill_types.size(); ++i) {
-    field->add_autofill_type(autofill_types[i]);
+  for (unsigned autofill_type : autofill_types) {
+    field->add_autofill_type(autofill_type);
   }
 }
 
