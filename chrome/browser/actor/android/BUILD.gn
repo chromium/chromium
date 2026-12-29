@@ -265,6 +265,7 @@ android_library("unit_device_javatests") {
   resources_package = "org.chromium.chrome.browser.actor"
   testonly = true
   sources = [
+    "java/src/org/chromium/chrome/browser/actor/ui/ActorGtsTabIndicatorRenderTest.java",
     "java/src/org/chromium/chrome/browser/actor/ui/ActorNavigationConfirmationDialogRenderTest.java",
     "java/src/org/chromium/chrome/browser/actor/ui/ActorOverlayViewRenderTest.java",
   ]
@@ -274,8 +275,10 @@ android_library("unit_device_javatests") {
     "//base:base_java",
     "//base:base_java_test_support",
     "//base:tasks_java",
+    "//chrome/android/features/tab_ui:java_resources",
     "//chrome/app:java_strings_grd",
     "//chrome/browser/browser_controls/android:java",
+    "//chrome/browser/flags:java",
     "//chrome/browser/profiles/android:java",
     "//chrome/browser/tab:java",
     "//chrome/browser/tabmodel:java",
@@ -287,10 +290,13 @@ android_library("unit_device_javatests") {
     "//chrome/test/android:chrome_java_test_support_common",
     "//components/browser_ui/bottomsheet/android:java",
     "//components/browser_ui/modaldialog/android:java",
+    "//components/browser_ui/styles/android:java",
     "//components/browser_ui/widget/android:java",
     "//third_party/android_deps:espresso_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
+    "//third_party/androidx:androidx_constraintlayout_constraintlayout_java",
     "//third_party/androidx:androidx_test_runner_java",
+    "//third_party/hamcrest:hamcrest_java",
     "//third_party/junit",
     "//third_party/mockito:mockito_java",
     "//ui/android:ui_java_test_support",
