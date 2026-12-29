@@ -180,6 +180,18 @@ TEST(TaskMojomConversionTest, ConvertsUserResponseFromMojom) {
   EXPECT_FALSE(converted_plain.selected_option_index.has_value());
   EXPECT_FALSE(converted_plain.reply_text.has_value());
 
+  auto confirm_option = mojom::UserResponse::New(
+      98u,
+      mojom::UserResponseData::NewConfirmation(
+          mojom::ConfirmationResponse::New(mojom::ApprovalPayload::New(0u))));
+  const actor::ActorTaskUiModel::UserResponse converted_confirm_option =
+      FromMojom(*confirm_option);
+  EXPECT_EQ(converted_confirm_option.request_id,
+            UserRequestId::FromUnsafeValue(98));
+  EXPECT_EQ(converted_confirm_option.action, Action::kConfirm);
+  EXPECT_EQ(converted_confirm_option.selected_option_index, 0u);
+  EXPECT_FALSE(converted_confirm_option.reply_text.has_value());
+
   auto confirm_dismiss = mojom::UserResponse::New(
       99u, mojom::UserResponseData::NewConfirmation(
                mojom::ConfirmationResponse::New(nullptr)));

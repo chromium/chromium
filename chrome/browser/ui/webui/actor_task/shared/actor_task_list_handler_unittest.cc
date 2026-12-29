@@ -278,6 +278,90 @@ TEST_F(ActorTaskListHandlerTest, RejectsOversizedReplyTextWithBadMessage) {
   EXPECT_TRUE(model_.answered_user_requests(id).empty());
 }
 
+TEST_F(ActorTaskListHandlerTest, AcceptsMaxLengthReplyText) {
+  BindHandler();
+  const TaskUiId id = model_.AddTask(MakeTask("Book a flight"));
+  model_.SetUserRequest(id,
+                        ActorTaskUiModel::UserRequest{
+                            .kind = ActorTaskUiModel::UserRequest::Kind::kReply,
+                            .message = "Which address?",
+                            .allows_free_text = true,
+                        },
+                        Controls({Control::kStop}));
+  client_.FlushForTesting();
+
+  const ActorTaskUiModel::UserRequestId request_id =
+      model_.GetTask(id)->user_request->id;
+  const std::string max_reply(ActorTaskUiModel::kMaxUserReplyTextBytes, 'a');
+  handler_remote_->AnswerUserRequest(
+      id.value(),
+      mojom::UserResponse::New(
+          request_id.value(),
+          mojom::UserResponseData::NewReply(mojom::ReplyResponse::New(
+              mojom::ReplyPayload::NewReplyText(max_reply)))));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !client_.updates().empty() &&
+           client_.updates().back()->lifecycle == mojom::Lifecycle::kRunning;
+  }));
+
+  ASSERT_EQ(model_.answered_user_requests(id).size(), 1u);
+  EXPECT_EQ(model_.answered_user_requests(id)[0].reply_text, max_reply);
+}
+
+TEST_F(ActorTaskListHandlerTest, DropsStaleAndPassiveAnswerUserRequest) {
+  BindHandler();
+
+  auto make_confirm = [](uint32_t request_id) {
+    return mojom::UserResponse::New(
+        request_id, mojom::UserResponseData::NewConfirmation(
+                        mojom::ConfirmationResponse::New(
+                            mojom::ApprovalPayload::New(std::nullopt))));
+  };
+
+  // Running task with no active user request.
+  const TaskUiId running_id = model_.AddTask(MakeTask("Running"));
+  // Unknown task ID.
+  const TaskUiId unknown_id = TaskUiId::FromUnsafeValue(running_id.value() + 9);
+  // Passive prompt (`id` is null / 0) owned by another surface.
+  ActorTaskUiModel::TaskView passive_task = MakeTask("Passive");
+  passive_task.lifecycle = ActorTaskUiModel::Lifecycle::kNeedsUser;
+  passive_task.user_request = ActorTaskUiModel::UserRequest{
+      .kind = ActorTaskUiModel::UserRequest::Kind::kReply,
+      .message = "Reply in other surface",
+  };
+  const TaskUiId passive_id = model_.AddTask(std::move(passive_task));
+  ASSERT_TRUE(model_.GetTask(passive_id)->user_request->id.is_null());
+  // Active answerable prompt with a non-zero request ID.
+  const TaskUiId active_id = model_.AddTask(MakeTask("Active"));
+  model_.SetUserRequest(
+      active_id,
+      ActorTaskUiModel::UserRequest{
+          .kind = ActorTaskUiModel::UserRequest::Kind::kConfirmation,
+          .message = "Confirm?",
+      },
+      Controls({Control::kStop}));
+  client_.FlushForTesting();
+
+  const ActorTaskUiModel::UserRequestId active_request_id =
+      model_.GetTask(active_id)->user_request->id;
+  ASSERT_FALSE(active_request_id.is_null());
+
+  handler_remote_->AnswerUserRequest(unknown_id.value(), make_confirm(1u));
+  handler_remote_->AnswerUserRequest(running_id.value(), make_confirm(1u));
+  handler_remote_->AnswerUserRequest(
+      passive_id.value(),
+      mojom::UserResponse::New(0u, mojom::UserResponseData::NewReply(
+                                       mojom::ReplyResponse::New(nullptr))));
+  handler_remote_->AnswerUserRequest(
+      active_id.value(), make_confirm(active_request_id.value() + 1u));
+  handler_remote_.FlushForTesting();
+
+  EXPECT_TRUE(model_.answered_user_requests(unknown_id).empty());
+  EXPECT_TRUE(model_.answered_user_requests(running_id).empty());
+  EXPECT_TRUE(model_.answered_user_requests(passive_id).empty());
+  EXPECT_TRUE(model_.answered_user_requests(active_id).empty());
+}
+
 TEST_F(ActorTaskListHandlerTest, AllowedControlResultReachesClient) {
   BindHandler();
   const TaskUiId id =
