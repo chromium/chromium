@@ -53,9 +53,6 @@ TabsFromOtherDevicesSidePanelUI::TabsFromOtherDevicesSidePanelUI(
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       profile, chrome::kChromeUITabsFromOtherDevicesSidePanelHost);
 
-  // TODO(crbug.com/488242420): Remove the screenshot layout from the html/ts.
-  source->AddBoolean("showScreenshots", false);
-
   static constexpr webui::LocalizedString kStrings[] = {
       {"clearSearch", IDS_CLEAR_SEARCH},
       {"noSearchResults", IDS_SEARCH_NO_RESULTS},

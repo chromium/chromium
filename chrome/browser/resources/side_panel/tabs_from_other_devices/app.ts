@@ -14,7 +14,6 @@ import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_
 import type {ForeignSession, ForeignSessionTab} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
 import {browserProxyFactory} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {ClickModifiers} from 'chrome://resources/mojo/ui/base/mojom/window_open_disposition.mojom-webui.js';
 
@@ -23,7 +22,6 @@ import {getHtml} from './app.html.js';
 
 export type TabInfo = ForeignSessionTab&{
   sessionTag: string,
-  screenshotUrl?: string,
 };
 
 const TabsFromOtherDevicesAppElementBase = CrLitElement;
@@ -47,16 +45,12 @@ export class TabsFromOtherDevicesAppElement extends
       syncedDevices_: {type: Array},
       searchQuery_: {type: String},
       selectedDeviceTag_: {type: String},
-      failedScreenshots_: {type: Object},
     };
   }
 
   protected accessor syncedDevices_: ForeignSession[] = [];
   protected accessor searchQuery_: string = '';
   private accessor selectedDeviceTag_: string|null = null;
-  private accessor failedScreenshots_: Set<string> = new Set();
-  protected readonly showScreenshots_: boolean =
-      loadTimeData.getBoolean('showScreenshots');
 
   private browserProxy_ = browserProxyFactory.getInstance();
 
@@ -85,9 +79,6 @@ export class TabsFromOtherDevicesAppElement extends
     if (!this.selectedDeviceTag_ && sessions.length > 0) {
       this.selectedDeviceTag_ = sessions[0]!.tag;
     }
-    // Also re-try fetching any screenshots that previously failed - it's
-    // possible they are now available.
-    this.failedScreenshots_ = new Set();
   }
 
   protected onDeviceSelectClick_(e: MouseEvent) {
@@ -150,10 +141,6 @@ export class TabsFromOtherDevicesAppElement extends
     return {
       ...tab,
       sessionTag,
-      screenshotUrl: this.showScreenshots_ ?
-          `chrome://synced-screenshot/${sessionTag}/${tab.sessionId}` +
-              `?${tab.timestamp}` :
-          undefined,
     };
   }
 
@@ -190,21 +177,6 @@ export class TabsFromOtherDevicesAppElement extends
       }
     }
     return tabs.sort((a, b) => b.timestamp - a.timestamp);
-  }
-
-  protected screenshotLoadFailed_(sessionTag: string, tabId: number): boolean {
-    return this.failedScreenshots_.has(`${sessionTag}_${tabId}`);
-  }
-
-  protected onScreenshotError_(e: Event) {
-    const target = e.currentTarget as HTMLElement;
-    const sessionTag = target.dataset['sessionTag']!;
-    const tabId = target.dataset['tabId']!;
-    const key = `${sessionTag}_${tabId}`;
-    // Note: Need to recreate the set to make Lit react to the change.
-    const newFailed = new Set(this.failedScreenshots_);
-    newFailed.add(key);
-    this.failedScreenshots_ = newFailed;
   }
 }
 

@@ -7,9 +7,6 @@ import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {TabInfo, TabsFromOtherDevicesAppElement} from './app.js';
 
-// TODO(crbug.com/488242420): Implement pixel tests to cover this UI, including
-// "no screenshots", "screenshots", "screenshot but load failed" cases.
-
 export function getHtml(this: TabsFromOtherDevicesAppElement) {
   return html`<!--_html_template_start_-->
 <div id="container">
@@ -44,10 +41,10 @@ export function getHtml(this: TabsFromOtherDevicesAppElement) {
     </div>
   ` : ''}
 
-  <div id="tabs" class="${this.showScreenshots_ ? 'grid' : ''}">
+  <div id="tabs">
     ${this.getFilteredTabs_().map((item: TabInfo) => html`
-      <div class="tab ${this.showScreenshots_ ? 'grid' : ''}"
-          @click="${this.onTabClick_}" @auxclick="${this.onTabAuxclick_}"
+      <div class="tab" @click="${this.onTabClick_}"
+          @auxclick="${this.onTabAuxclick_}"
           data-session-tag="${item.sessionTag}" data-tab-id="${item.sessionId}">
         <div class="tab-header">
           <div class="tab-favicon-container">
@@ -58,28 +55,13 @@ export function getHtml(this: TabsFromOtherDevicesAppElement) {
           </div>
           <div class="tab-info">
             <span class="tab-title">${item.title}</span>
-            ${!this.showScreenshots_ ? html`
-              <div class="tab-details">
-                <span class="tab-url">${this.getHostname_(item.url)}</span>
-                <span class="tab-timestamp-separator">&#x2022;</span>
-                <span class="tab-timestamp">${item.timestampDisplayStr}</span>
-              </div>
-            ` : ''}
+            <div class="tab-details">
+              <span class="tab-url">${this.getHostname_(item.url)}</span>
+              <span class="tab-timestamp-separator">&#x2022;</span>
+              <span class="tab-timestamp">${item.timestampDisplayStr}</span>
+            </div>
           </div>
         </div>
-        ${this.showScreenshots_ ? html`
-          ${item.screenshotUrl &&
-                  !this.screenshotLoadFailed_(
-                      item.sessionTag, item.sessionId) ?
-              html`
-            <img class="tab-screenshot" src="${item.screenshotUrl}"
-                @error="${this.onScreenshotError_}"
-                data-session-tag="${item.sessionTag}"
-                data-tab-id="${item.sessionId}">
-          ` : html`
-            <div class="tab-screenshot fallback"></div>
-          `}
-        ` : ''}
       </div>
     `)}
   </div>
