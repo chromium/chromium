@@ -9123,3 +9123,7 @@ crbug.com/600700962 [ Mac ] external/wpt/css/css-writing-modes/sizing-orthog-htb
 # Gardener 2026-12-27
 crbug.com/600982661 [ Linux ] virtual/gpu-rasterization/images/yuv-decode-eligible/jpeg-missing-eoi.html [ Failure Pass ]
 crbug.com/600982661 [ Mac ] virtual/gpu-rasterization/images/yuv-decode-eligible/jpeg-missing-eoi.html [ Failure Pass ]
+
+# Gardener 2026-12-29
+crbug.com/597114595 http/tests/inspector-protocol/sxg/sxg-disable-cache.js [ Failure Pass ]
+crbug.com/595725368 http/tests/inspector-protocol/fetch/service-worker-interception-is-not-persistent.js [ Failure Pass ]
