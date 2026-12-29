@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import type {BookmarksItemElement, BookmarksListElement} from 'chrome://bookmarks/bookmarks.js';
-import {BookmarkManagerApiProxyImpl, BookmarksApiProxyImpl, Command} from 'chrome://bookmarks/bookmarks.js';
+import {BookmarkManagerApiProxyImpl, BookmarksApiProxyImpl, Command, selectFolder} from 'chrome://bookmarks/bookmarks.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {assertDeepEquals, assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -335,5 +335,33 @@ suite('<bookmarks-list>', function() {
     await selectAndFocus('3');
     await updateIds(['2', '4', '5', '6', '3', '7']);
     assertEquals(document.body, getDeepActiveElement());
+  });
+
+  test('highlight-items after switching from search focuses item', async () => {
+    store.data.search = {
+      term: '6',
+      inProgress: false,
+      results: ['6'],
+    };
+    store.notifyObservers();
+    await eventToPromise('viewport-filled', list.$.list);
+    assertEquals(1, list.$.list.domItems().length);
+
+    // Simulate `Command.SHOW_IN_FOLDER` switching back to the parent folder
+    // and synchronously firing `highlight-items` for an item beyond the
+    // previously rendered DOM count.
+    const viewportFilled = eventToPromise('viewport-filled', list.$.list);
+    store.dispatch(selectFolder('1', store.data.nodes));
+    document.dispatchEvent(new CustomEvent('highlight-items', {
+      detail: ['6'],
+    }));
+
+    await viewportFilled;
+    await microtasksFinished();
+    assertDeepEquals(['6'], normalizeIterable(store.data.selection.items));
+    assertEquals(6, list.$.list.domItems().length);
+    assertEquals(
+        '6',
+        (list.shadowRoot.activeElement as BookmarksItemElement | null)?.itemId);
   });
 });

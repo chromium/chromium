@@ -753,4 +753,42 @@ suite('CrLazyListTest', () => {
       assertTrue(hasStyle(chunk, 'contain-intrinsic-width', 'auto none'));
     }
   });
+
+  test('EnsureItemRendered waits for pending viewport fill', async () => {
+    for (const chunkSize of [0, 4]) {
+      await setupTest(getTestItems(1), /* scrollOffset= */ 0, chunkSize);
+      assertEquals(1, queryItems().length);
+
+      // Increase items within viewport capacity. Once testApp finishes its
+      // update, cr-lazy-list has run its initial items update and bumped its
+      // target display count in `updated()`, while the render that stamps the
+      // new DOM items is still pending.
+      let viewportFilled = eventToPromise('viewport-filled', lazyList);
+      testApp.listItems = getTestItems(4);
+      await testApp.updateComplete;
+      assertTrue(lazyList.isUpdatePending);
+      assertEquals(1, queryItems().length);
+
+      let element = await lazyList.ensureItemRendered(2);
+      assertTrue(!!element);
+      assertEquals('Three', (element as TestItemElement).name);
+      assertEquals(4, queryItems().length);
+      await viewportFilled;
+
+      // Also cover an index beyond viewport capacity while a viewport fill is
+      // pending so `ensureItemRendered()` bumps `numItemsDisplayed_` past the
+      // pending fill target.
+      viewportFilled = eventToPromise('viewport-filled', lazyList);
+      testApp.listItems = getTestItems(12);
+      await testApp.updateComplete;
+      assertTrue(lazyList.isUpdatePending);
+      assertEquals(4, queryItems().length);
+
+      element = await lazyList.ensureItemRendered(9);
+      assertTrue(!!element);
+      assertEquals('Ten', (element as TestItemElement).name);
+      assertEquals(10, queryItems().length);
+      await viewportFilled;
+    }
+  });
 });

@@ -206,15 +206,19 @@ export class CrLazyListElement<T> extends CrLitElement {
     return this.update_(this.$.container.style.height === '0px');
   }
 
-  // Forces the list to render |numItems| items. If |numItems| are already
-  // rendered, this is a no-op.
+  // Ensures the DOM item at `index` is rendered and returns it, waiting for
+  // any pending Lit update (such as a follow-up render scheduled from
+  // `updated()` when items or viewport size changes).
   async ensureItemRendered(index: number): Promise<HTMLElement> {
-    if (index < this.numItemsDisplayed_) {
-      return this.domItems()[index] as HTMLElement;
-    }
     assert(index < this.items.length);
-    await this.updateNumItemsDisplayed_(index + 1);
-    return this.domItems()[index] as HTMLElement;
+    if (index >= this.numItemsDisplayed_) {
+      await this.updateNumItemsDisplayed_(index + 1);
+    } else if (this.isUpdatePending) {
+      await this.updateComplete;
+    }
+    const item = this.domItems()[index];
+    assert(item);
+    return item as HTMLElement;
   }
 
   // Private methods
