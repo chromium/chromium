@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/functional/bind.h"
 #include "content/public/test/navigation_transition_test_utils.h"
 #include "ui/gfx/android/java_bitmap.h"
 
@@ -10,19 +11,19 @@
 
 using jni_zero::JavaRef;
 
-namespace {
-jni_zero::ScopedJavaGlobalRef<JScreenshotCaptureTestHelper>
-    java_handler_for_testing_;
-}
-
 namespace gesturenav {
 
-void OnNavScreenshotAvailableForTesting(int nav_entry_index,
-                                        const SkBitmap& bitmap,
-                                        bool requested,
-                                        SkBitmap& out_override_bitmap) {
+namespace {
+
+void OnNavScreenshotAvailableForTesting(
+    const jni_zero::ScopedJavaGlobalRef<JScreenshotCaptureTestHelper>&
+        java_handler,
+    int nav_entry_index,
+    const SkBitmap& bitmap,
+    bool requested,
+    SkBitmap& out_override_bitmap) {
   jni_zero::ScopedJavaLocalRef<JBitmap> override_bitmap =
-      java_handler_for_testing_->onNavScreenshotAvailable(
+      java_handler->onNavScreenshotAvailable(
           jni_zero::AttachCurrentThread(), nav_entry_index,
           bitmap.isNull() ? nullptr : gfx::ConvertToJavaBitmap(bitmap),
           requested);
@@ -33,15 +34,21 @@ void OnNavScreenshotAvailableForTesting(int nav_entry_index,
   }
 }
 
+}  // namespace
+
 // ----------------------------------------------------------------------------
 // Native JNI methods
 // ----------------------------------------------------------------------------
 
 static void JNI_ScreenshotCaptureTestHelper_SetNavScreenshotCallbackForTesting(
     JavaRef<JScreenshotCaptureTestHelper> jhandler) {
-  java_handler_for_testing_.Reset(jhandler);
+  // Bind the global ref into the callback (stored in a `base::NoDestructor` in
+  // `NavigationTransitionUtils`) to avoid a file-scope exit-time destructor.
   content::NavigationTransitionTestUtils::SetNavScreenshotCallbackForTesting(
-      base::BindRepeating(OnNavScreenshotAvailableForTesting));
+      base::BindRepeating(
+          &OnNavScreenshotAvailableForTesting,
+          jni_zero::ScopedJavaGlobalRef<JScreenshotCaptureTestHelper>(
+              jhandler)));
 }
 
 }  // namespace gesturenav
