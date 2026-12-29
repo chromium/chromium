@@ -128,28 +128,21 @@ void RawInputHandler::Core::StopListening() {
 LRESULT RawInputHandler::Core::OnInput(HRAWINPUT input_handle) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  // Get the size of the input record.
-  std::uint32_t size = 0;
-  std::uint32_t result = GetRawInputData(input_handle, RID_INPUT, nullptr,
-                                         &size, sizeof(RAWINPUTHEADER));
+  // Read into a full-size `RAWINPUT`. Keyboard records are smaller than the
+  // struct, and the callback copies all of it.
+  RAWINPUT input = {};
+  std::uint32_t size = sizeof(input);
+  std::uint32_t result = GetRawInputData(input_handle, RID_INPUT, &input, &size,
+                                         sizeof(RAWINPUTHEADER));
   if (result == static_cast<std::uint32_t>(-1)) {
     PLOG(ERROR) << "GetRawInputData() failed";
     return 0;
   }
 
-  // Retrieve the input record itself.
-  auto buffer = base::HeapArray<char>::Uninit(size);
-  RAWINPUT* input = reinterpret_cast<RAWINPUT*>(buffer.data());
-  result = GetRawInputData(input_handle, RID_INPUT, buffer.data(), &size,
-                           sizeof(RAWINPUTHEADER));
-  if (result == static_cast<std::uint32_t>(-1)) {
-    PLOG(ERROR) << "GetRawInputData() failed";
-    return 0;
-  }
+  on_input_event_callback_.Run(input);
 
-  on_input_event_callback_.Run(*input);
-
-  return DefRawInputProc(&input, 1, sizeof(RAWINPUTHEADER));
+  RAWINPUT* input_ptr = &input;
+  return DefRawInputProc(&input_ptr, 1, sizeof(RAWINPUTHEADER));
 }
 
 bool RawInputHandler::Core::HandleMessage(UINT message,
