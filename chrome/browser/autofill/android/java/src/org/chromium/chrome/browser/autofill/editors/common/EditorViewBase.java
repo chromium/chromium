@@ -658,14 +658,14 @@ public abstract class EditorViewBase extends AlwaysDismissedDialog
     }
 
     private void disableEditableTextFields() {
-        for (int i = 0; i < mEditableTextFields.size(); i++) {
-            mEditableTextFields.get(i).setEnabled(false);
+        for (EditText field : mEditableTextFields) {
+            field.setEnabled(false);
         }
     }
 
     private void enableEditableTextFields() {
-        for (int i = 0; i < mEditableTextFields.size(); i++) {
-            mEditableTextFields.get(i).setEnabled(true);
+        for (EditText field : mEditableTextFields) {
+            field.setEnabled(true);
         }
     }
 

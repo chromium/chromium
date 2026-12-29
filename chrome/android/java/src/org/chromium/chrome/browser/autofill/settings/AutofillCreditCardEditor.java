@@ -71,8 +71,7 @@ public abstract class AutofillCreditCardEditor extends AutofillEditorBase
         }
 
         if (mCard != null && !TextUtils.isEmpty(mCard.getBillingAddressId())) {
-            for (int i = 0; i < billingAddresses.size(); i++) {
-                AutofillProfile profile = billingAddresses.get(i);
+            for (AutofillProfile profile : billingAddresses) {
                 if (profile != null
                         && TextUtils.equals(profile.getGUID(), mCard.getBillingAddressId())) {
                     mInitialBillingProfile = profile;

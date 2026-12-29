@@ -678,8 +678,8 @@ public class PersonalDataManagerTest {
 
         List<AutofillProfile> profiles = mHelper.getProfilesForSettings();
         assertEquals(expectedLabels.size(), profiles.size());
-        for (int i = 0; i < profiles.size(); ++i) {
-            String label = profiles.get(i).getLabel();
+        for (AutofillProfile profile : profiles) {
+            String label = profile.getLabel();
             int idx = expectedLabels.indexOf(label);
             assertThat("Found unexpected label [" + label + "]", idx, is(not(-1)));
             expectedLabels.remove(idx);

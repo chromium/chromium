@@ -76,8 +76,8 @@ public class PaymentInstrument {
      * rails for the payment instrument.
      */
     public boolean isSupported(@PaymentRail int paymentRail) {
-        for (int i = 0; i < mSupportedPaymentRails.length; i++) {
-            if (mSupportedPaymentRails[i] == paymentRail) {
+        for (@PaymentRail int supportedPaymentRail : mSupportedPaymentRails) {
+            if (supportedPaymentRail == paymentRail) {
                 return true;
             }
         }

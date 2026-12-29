@@ -770,8 +770,7 @@ class TouchToFillPaymentMethodMediator implements AutofillImageFetcher.Observer 
         ModelList sheetItems = mModel.get(SHEET_ITEMS);
         sheetItems.clear();
 
-        for (int i = 0; i < mIbans.size(); ++i) {
-            Iban iban = mIbans.get(i);
+        for (Iban iban : mIbans) {
             final PropertyModel model = createIbanModel(iban);
             sheetItems.add(new ListItem(IBAN, model));
         }
@@ -1284,11 +1283,11 @@ class TouchToFillPaymentMethodMediator implements AutofillImageFetcher.Observer 
         boolean isBnplChipEnabled = false;
         if (mPersonalDataManager.isBuyNowPayLaterEnabled()) {
             ModelList sheetItems = mModel.get(SHEET_ITEMS);
-            for (int i = 0; i < sheetItems.size(); ++i) {
+            for (ListItem item : sheetItems) {
                 // If any issuer is enabled, the home screen BNPL chip remains active. Otherwise,
                 // the chip is grayed out.
-                if (sheetItems.get(i).type == ItemType.BNPL_ISSUER
-                        && !sheetItems.get(i).model.get(APPLY_ISSUER_DEACTIVATED_STYLE)) {
+                if (item.type == ItemType.BNPL_ISSUER
+                        && !item.model.get(APPLY_ISSUER_DEACTIVATED_STYLE)) {
                     isBnplChipEnabled = true;
                     break;
                 }
