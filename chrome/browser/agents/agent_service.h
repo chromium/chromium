@@ -146,6 +146,17 @@ struct TaskPermissionsChangeEvent {
   base::flat_set<tabs::TabHandle> paused_write_tabs;
 };
 
+// Per-tab strip activity state requested via
+// `chrome.agent.tasks.setTabStates()`.
+enum class AgentTabStateRequest {
+  kIdle,
+  kReading,
+  kWorking,
+  kPaused,
+  kNeedsAttention,
+  kDone,
+};
+
 // Profile-scoped service that tracks enabled extensions declaring the `agent`
 // manifest key, exposing one `Agent` per extension and notifying observers when
 // agents are added, removed, or updated. Disabled, blocked, and uninstalled
@@ -476,7 +487,8 @@ class AgentService : public KeyedService,
 
   // Revokes user read and write access to `tab` on the active task of
   // `(extension_id, conversation_id)`, clears `tab` from `done_tabs` across all
-  // conversations of `extension_id`, and notifies observers via
+  // conversations of `extension_id` (and from `agent_done_tabs_` for parity),
+  // and notifies observers via
   // `OnTaskPermissionsChanged(kUserRevoked)`. Does not revoke persisted or
   // agent-created tab grants (callers such as `RevokeSharedTab()` handle
   // those). Returns false without mutating state if the task is inactive or
@@ -484,6 +496,22 @@ class AgentService : public KeyedService,
   bool RevokeTabFromTask(const extensions::ExtensionId& extension_id,
                          std::string_view conversation_id,
                          tabs::TabHandle tab);
+
+  // Applies a partial, atomic update of per-tab strip indicator states
+  // requested by `extension_id`. Omitted tabs are unchanged, and an empty map
+  // is a no-op. `kWorking` and `kPaused` require active write access on a task
+  // of `extension_id`; `kReading` and `kNeedsAttention` require active read
+  // access; `kDone` and `kIdle` apply to any non-null tab. `kIdle` clears
+  // explicit overrides (active write tabs revert to `kWorking`) and any `kDone`
+  // indicator. `kDone` is not suppressed or auto-cleared on tab/window focus
+  // (the agent clears it via `kIdle`, and active states keep higher visual
+  // priority). Returns false without mutating state if `extension_id` is
+  // unknown or any entry is invalid or lacks permission.
+  // TODO(crbug.com/593046030): Revisit whether `kDone` should require prior
+  // task access before launching outside prototype flags.
+  bool SetAgentTabStates(
+      const extensions::ExtensionId& extension_id,
+      const base::flat_map<tabs::TabHandle, AgentTabStateRequest>& tab_states);
 
   // Replaces the explicit per-tab activity overrides on the active task of the
   // conversation identified by `conversation_id` for the agent backed by
@@ -503,8 +531,8 @@ class AgentService : public KeyedService,
           tab_states);
 
   // Returns the current activity state for `tab` across all agents, ordered by
-  // precedence: `kPausedByUser` > `kWorking` > `kNeedsHumanInput` > `kReading`
-  // > `kPausedByAgent` > `kDone` > `kIdle`.
+  // precedence: `kPausedByUser` > `kWorking` > `kNeedsHumanInput` >
+  // `kPausedByAgent` > `kReading` > `kDone` > `kIdle`.
   TabActivityState GetTabActivityState(tabs::TabHandle tab) const;
 
   // Returns the highest-priority tab indicator state and owning agent metadata
@@ -812,6 +840,14 @@ class AgentService : public KeyedService,
   void OnDoneTabWillDetach(tabs::TabHandle tab,
                            tabs::TabInterface* tab_ptr,
                            tabs::TabInterface::DetachReason reason);
+  bool EraseAgentDoneTab(const extensions::ExtensionId& extension_id,
+                         tabs::TabHandle tab);
+  // Keeps `agent_done_tab_subscriptions_` synchronized with live tabs in
+  // `agent_done_tabs_` so closed tabs are pruned on `kDelete`.
+  void SyncAgentDoneTabSubscriptions();
+  void OnAgentDoneTabWillDetach(tabs::TabHandle tab,
+                                tabs::TabInterface* tab_ptr,
+                                tabs::TabInterface::DetachReason reason);
   // Keeps `persisted_tab_subscriptions_` synchronized with the union of live
   // tabs in `persisted_permissions_` so closed tabs are pruned immediately.
   void SyncPersistedTabSubscriptions();
@@ -936,6 +972,25 @@ class AgentService : public KeyedService,
   // Per-tab activation and detach subscriptions for live tabs currently present
   // in any conversation's `done_tabs`.
   base::flat_map<tabs::TabHandle, DoneTabSubscriptions> done_tab_subscriptions_;
+  // Agent-level tabs marked `kDone` via `SetAgentTabStates()`. Stored
+  // separately from the two legacy fields because:
+  // - `Agent::Conversation::Task::tab_states` holds active per-task indicators,
+  //   which are pruned on permission loss and destroyed on `StopTask()`.
+  // - `Agent::Conversation::done_tabs` (legacy `chrome.agent.stopTask()`) is
+  //   dropped when a standalone task's conversation is erased and auto-clears
+  //   on tab activation.
+  // In contrast, entries here have no owning task, outlive `StopTask()`, and
+  // are not auto-cleared on focus; they are cleared by the agent via
+  // `SetAgentTabStates()`, on tab close, on extension unload / `Shutdown()`,
+  // or when `StartTask()` / `RevokeTabFromTask()` clears the tab for parity.
+  // TODO(crbug.com/593046030): Collapse `Task::tab_states`, legacy
+  // `Conversation::done_tabs`, and `agent_done_tabs_` into a single per-agent
+  // tab-state map once the legacy `chrome.agent` API is removed.
+  base::flat_map<extensions::ExtensionId, base::flat_set<tabs::TabHandle>>
+      agent_done_tabs_;
+  // Per-tab detach subscriptions pruning closed tabs from `agent_done_tabs_`.
+  base::flat_map<tabs::TabHandle, base::CallbackListSubscription>
+      agent_done_tab_subscriptions_;
   // Per-tab detach subscriptions pruning closed tabs from active tasks and
   // emitting `OnTaskPermissionsChanged(kTabClosed)`.
   base::flat_map<tabs::TabHandle, base::CallbackListSubscription>

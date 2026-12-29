@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
 #include "base/functional/bind.h"
@@ -47,21 +48,25 @@ namespace {
 
 using agent_api_utils::kAgentsNotAvailableError;
 
+constexpr size_t kMaxTabStates = 100;
 constexpr size_t kMaxTaskOrigins = 100;
 constexpr size_t kMaxTaskTabs = 100;
 
+constexpr char kDuplicateTabIdError[] = "Duplicate tab ID: *.";
 constexpr char kNavigationReviewNotFoundError[] =
     "No pending navigation review with id: *.";
 constexpr char kNoActiveTaskError[] = "No active task for task: *.";
-constexpr char kNotImplementedError[] = "Not implemented.";
 constexpr char kSessionAttachFailedError[] = "Failed to attach session: *.";
 constexpr char kSetTabInputLockedFailedError[] =
     "Failed to update tab input lock for tab: *.";
+constexpr char kTabStatePermissionDeniedError[] =
+    "Tab does not have permission for the requested state.";
 constexpr char kTooManyActiveTasksError[] = "Too many active tasks.";
 constexpr char kTooManyOriginsError[] =
     "allowedOrigins is limited to * entries.";
 constexpr char kTooManyReadTabsError[] =
     "allowedReadTabs is limited to * entries.";
+constexpr char kTooManyTabStatesError[] = "tabStates is limited to * entries.";
 constexpr char kTooManyWriteTabsError[] =
     "allowedWriteTabs is limited to * entries.";
 
@@ -189,6 +194,27 @@ api::agent_tasks::TaskPermissions ToApiTaskPermissions(
                                    permissions.allowed_origins.end());
   return ToApiTaskPermissions(permissions.allowed_read_tabs,
                               permissions.allowed_write_tabs, origins);
+}
+
+agents::AgentTabStateRequest FromApiTabActivityState(
+    api::agent_tasks::TabActivityState state) {
+  switch (state) {
+    case api::agent_tasks::TabActivityState::kIdle:
+      return agents::AgentTabStateRequest::kIdle;
+    case api::agent_tasks::TabActivityState::kReading:
+      return agents::AgentTabStateRequest::kReading;
+    case api::agent_tasks::TabActivityState::kWorking:
+      return agents::AgentTabStateRequest::kWorking;
+    case api::agent_tasks::TabActivityState::kPaused:
+      return agents::AgentTabStateRequest::kPaused;
+    case api::agent_tasks::TabActivityState::kNeedsAttention:
+      return agents::AgentTabStateRequest::kNeedsAttention;
+    case api::agent_tasks::TabActivityState::kDone:
+      return agents::AgentTabStateRequest::kDone;
+    case api::agent_tasks::TabActivityState::kNone:
+      break;
+  }
+  NOTREACHED();
 }
 
 agents::NavigationReviewDecision FromApiNavigationReviewDecision(
@@ -1119,10 +1145,47 @@ AgentTasksSetTabStatesFunction::AgentTasksSetTabStatesFunction() = default;
 AgentTasksSetTabStatesFunction::~AgentTasksSetTabStatesFunction() = default;
 
 ExtensionFunction::ResponseAction AgentTasksSetTabStatesFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
   std::optional<api::agent_tasks::SetTabStates::Params> params =
       api::agent_tasks::SetTabStates::Params::Create(args());
   EXTENSION_FUNCTION_VALIDATE(params);
-  return RespondNow(Error(kNotImplementedError));
+
+  ASSIGN_OR_RETURN(
+      agents::AgentService * service,
+      agent_api_utils::ResolveAgentService(browser_context(), extension_id()),
+      [&](std::string error) { return RespondNow(Error(std::move(error))); });
+
+  if (params->tab_states.size() > kMaxTabStates) {
+    return RespondNow(
+        Error(kTooManyTabStatesError, base::NumberToString(kMaxTabStates)));
+  }
+
+  base::flat_map<tabs::TabHandle, agents::AgentTabStateRequest> states;
+  states.reserve(params->tab_states.size());
+  for (const api::agent_tasks::TabState& entry : params->tab_states) {
+    ASSIGN_OR_RETURN(
+        tabs::TabHandle handle,
+        agent_api_utils::ResolveTabHandle(entry.tab_id, browser_context(),
+                                          extension()),
+        [&](std::string error) { return RespondNow(Error(std::move(error))); });
+    if (!states.try_emplace(handle, FromApiTabActivityState(entry.state))
+             .second) {
+      return RespondNow(
+          Error(kDuplicateTabIdError, base::NumberToString(entry.tab_id)));
+    }
+  }
+
+  // TODO(crbug.com/595634851): Setting `paused`, `reading`, or
+  // `needs_attention` on a write tab currently suppresses the actuation
+  // overlay / Take-over button and makes `PauseTabActuation()` return false
+  // while BiDi writes remain allowed (same in legacy
+  // `chrome.agent.setTabStates()`). Drive the overlay and
+  // `PauseTabActuation()` from write access and user pause instead (leaving
+  // these states to the tab strip), and gate BiDi writes accordingly.
+  if (!service->SetAgentTabStates(extension_id(), states)) {
+    return RespondNow(Error(kTabStatePermissionDeniedError));
+  }
+  return RespondNow(NoArguments());
 }
 
 AgentTasksSetTabInputLockedFunction::AgentTasksSetTabInputLockedFunction() =

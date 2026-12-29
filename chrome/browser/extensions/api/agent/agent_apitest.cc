@@ -3601,6 +3601,49 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
             CallAgentFunction(extension->id(), "tasks.setTabInputLocked",
                               base::StringPrintf("'t1', %d, true", tab_id)));
 
+  tabs::TabInterface* active_tab =
+      tabs::TabInterface::MaybeGetFromContents(GetActiveWebContents());
+  ASSERT_NE(nullptr, active_tab);
+  const tabs::TabHandle active_handle = active_tab->GetHandle();
+
+  // setTabStates() updates indicators atomically on active permitted tabs and
+  // rejects unknown tab IDs, duplicates, and over-limit batches.
+  EXPECT_EQ("ok",
+            CallAgentFunction(extension->id(), "tasks.setTabStates", "[]"));
+  EXPECT_EQ("ok",
+            CallAgentFunction(
+                extension->id(), "tasks.setTabStates",
+                base::StringPrintf("[{tabId: %d, state: 'paused'}]", tab_id)));
+  EXPECT_EQ(TabActivityState::kPausedByAgent,
+            service->GetTabActivityState(active_handle));
+  EXPECT_EQ("ok",
+            CallAgentFunction(
+                extension->id(), "tasks.setTabStates",
+                base::StringPrintf("[{tabId: %d, state: 'working'}]", tab_id)));
+  EXPECT_EQ(TabActivityState::kWorking,
+            service->GetTabActivityState(active_handle));
+  EXPECT_EQ(
+      "No tab with id: 999999.",
+      CallAgentFunction(extension->id(), "tasks.setTabStates",
+                        base::StringPrintf("[{tabId: %d, state: 'paused'}, "
+                                           "{tabId: 999999, state: 'reading'}]",
+                                           tab_id)));
+  EXPECT_EQ(TabActivityState::kWorking,
+            service->GetTabActivityState(active_handle));
+  EXPECT_EQ(
+      base::StringPrintf("Duplicate tab ID: %d.", tab_id),
+      CallAgentFunction(extension->id(), "tasks.setTabStates",
+                        base::StringPrintf("[{tabId: %d, state: 'paused'}, "
+                                           "{tabId: %d, state: 'working'}]",
+                                           tab_id, tab_id)));
+  EXPECT_EQ("tabStates is limited to 100 entries.",
+            CallAgentFunction(
+                extension->id(), "tasks.setTabStates",
+                base::StringPrintf(
+                    "Array.from({length: 101}, () => ({tabId: %d, state: "
+                    "'reading'}))",
+                    tab_id)));
+
   // Register listeners for onTaskPermissionsChanged and onTaskStopped and
   // verify user-initiated pause/resume/stop events dispatch to the extension.
   ASSERT_EQ(
@@ -3616,10 +3659,6 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
           "  chrome.test.sendMessage('stop:' + e.taskId + ':' + e.reason);"
           "});"
           "chrome.test.sendScriptResult('listening');"));
-
-  tabs::TabInterface* active_tab =
-      tabs::TabInterface::MaybeGetFromContents(GetActiveWebContents());
-  ASSERT_NE(nullptr, active_tab);
   {
     ExtensionTestMessageListener paused_listener("perm:t1:user_paused:1");
     ASSERT_TRUE(service->PauseTabActuation(active_tab->GetHandle()));
@@ -3652,6 +3691,8 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
   EXPECT_EQ("started", *started_t2.GetDict().FindString("status"));
   EXPECT_EQ("ok", CallAgentFunction(extension->id(), "tasks.stopTask", "'t2'"));
 
+  // After stopping, 'working' is rejected, while 'done' and 'idle' apply to any
+  // normal tab so the agent owns setting and clearing 'done'.
   base::Value after_stop_tasks =
       CallAgentFunctionForResult(extension->id(), "tasks.getTasks", "");
   ASSERT_TRUE(after_stop_tasks.is_list()) << after_stop_tasks;
@@ -3661,9 +3702,39 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
       "No active task for task: t1.",
       CallAgentFunction(extension->id(), "tasks.getTaskPermissions", "'t1'"));
 
-  // Remaining stub to be wired in follow-up CL.
-  EXPECT_EQ("Not implemented.",
-            CallAgentFunction(extension->id(), "tasks.setTabStates", "[]"));
+  EXPECT_EQ("Tab does not have permission for the requested state.",
+            CallAgentFunction(
+                extension->id(), "tasks.setTabStates",
+                base::StringPrintf("[{tabId: %d, state: 'working'}]", tab_id)));
+  // Marking a background tab `done` persists across tab activation until the
+  // extension explicitly clears it with `idle`.
+  const TabInfo fg_tab = OpenTab();
+  ASSERT_NE(tab_id, fg_tab.id);
+  ASSERT_NE(nullptr, active_handle.Get());
+  ASSERT_FALSE(active_handle.Get()->IsActivated());
+  EXPECT_EQ("ok",
+            CallAgentFunction(
+                extension->id(), "tasks.setTabStates",
+                base::StringPrintf("[{tabId: %d, state: 'done'}]", tab_id)));
+  EXPECT_EQ(TabActivityState::kDone,
+            service->GetTabActivityState(active_handle));
+  EXPECT_EQ("ok",
+            ExecuteScriptInBackgroundPage(
+                extension->id(),
+                base::StringPrintf(
+                    "chrome.tabs.update(%d, {active: true})"
+                    ".then(() => chrome.test.sendScriptResult('ok'))"
+                    ".catch(e => chrome.test.sendScriptResult(String(e)));",
+                    tab_id)));
+  EXPECT_TRUE(active_handle.Get()->IsActivated());
+  EXPECT_EQ(TabActivityState::kDone,
+            service->GetTabActivityState(active_handle));
+  EXPECT_EQ("ok",
+            CallAgentFunction(
+                extension->id(), "tasks.setTabStates",
+                base::StringPrintf("[{tabId: %d, state: 'idle'}]", tab_id)));
+  EXPECT_EQ(TabActivityState::kIdle,
+            service->GetTabActivityState(active_handle));
 }
 
 }  // namespace extensions

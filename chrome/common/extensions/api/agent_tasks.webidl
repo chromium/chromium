@@ -178,7 +178,8 @@ enum TabActivityState {
 };
 
 dictionary TabState {
-  // Normal (tab-strip) tab ID; rejects headless and unpermitted tab IDs.
+  // Normal (tab-strip) tab ID; rejects headless tab IDs (unpermitted tab IDs
+  // are accepted only for "done" and "idle").
   required long tabId;
   required TabActivityState state;
 };
@@ -308,9 +309,19 @@ interface Tasks {
   static Promise<undefined> attachSession(DOMString sessionId,
                                           DOMString taskId);
 
-  // Sets per-tab strip indicators for permitted normal browser tabs (plus
-  // recently stopped task tabs for <code>"done"</code> / <code>"idle"</code>).
-  // |tabStates|: Per-tab states (max 100 entries).
+  // Atomically applies a partial update to per-tab strip indicators for normal
+  // browser tabs. Omitted tabs are unchanged. <code>"working"</code> and
+  // <code>"paused"</code> require active write access; <code>"reading"</code>
+  // and <code>"needs_attention"</code> require active read access;
+  // <code>"done"</code> and <code>"idle"</code> apply to any normal tab.
+  // <code>"idle"</code> clears explicit overrides (active write tabs revert to
+  // <code>"working"</code>) and any <code>"done"</code> indicator.
+  // <code>"done"</code> is not suppressed or auto-cleared on tab or window
+  // focus — extensions clear it via <code>"idle"</code> (e.g. from
+  // <code>chrome.tabs.onActivated</code> /
+  // <code>chrome.windows.onFocusChanged</code>), and active states keep higher
+  // visual priority.
+  // |tabStates|: Per-tab states (max 100 entries; no duplicate tab IDs).
   // |Returns|: Resolves once updated.
   static Promise<undefined> setTabStates(sequence<TabState> tabStates);
 
