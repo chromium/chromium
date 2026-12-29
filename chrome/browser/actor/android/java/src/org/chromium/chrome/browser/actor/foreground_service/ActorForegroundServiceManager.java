@@ -485,8 +485,8 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
             if (mActiveTaskIds.size() > 1) {
                 Log.w(TAG, "Multiple active tasks detected. Only the first active task is used.");
             }
-            // TODO(b/487671227): Revisit lifecycle for paused tasks. We should stop the
-            // foreground service when tasks are paused.
+            // A paused task stays active, so it keeps the pin until it finishes, is cancelled or
+            // fails.
             ActorTask currentTask = mKeyedService.getCurrentActiveTask();
             if (currentTask != null) {
                 int notificationId = currentTask.getId();

@@ -316,6 +316,32 @@ public class ActorForegroundServiceManagerIntegrationTest {
         return new ArrayList<>(mPostedNotifications.subList(postCount, mPostedNotifications.size()));
     }
 
+    private void assertPinnedWithoutTaggedCopy(int taskId) {
+        assertEquals(taskId, mPinnedFgsNotificationId);
+        Notification pinned = findNotification(/* tag= */ null, taskId);
+        assertNotNull(pinned);
+        assertTrue((pinned.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0);
+        assertNull(findNotification(UNPINNED_TAG, taskId));
+    }
+
+    private void assertPinMovedFromCompletedTask(
+            int completedTaskId, int pinnedTaskId, int titleRes, int postCountBeforeCompletion) {
+        assertPinnedWithoutTaggedCopy(pinnedTaskId);
+        assertNull(findNotification(/* tag= */ null, completedTaskId));
+        Notification unpinned = findNotification(UNPINNED_TAG, completedTaskId);
+        assertNotNull("The completed task's notification must stay in the shade", unpinned);
+        assertEquals(
+                ContextUtils.getApplicationContext().getString(titleRes),
+                unpinned.extras.getString(Notification.EXTRA_TITLE));
+        for (NotificationEntry entry : getPostsSince(postCountBeforeCompletion)) {
+            if (entry.id != completedTaskId) continue;
+            assertEquals(
+                    "The completed task must not be posted untagged once it loses the pin",
+                    UNPINNED_TAG,
+                    entry.tag);
+        }
+    }
+
     // Regression test for crbug.com/599838252: when the manager moves to another profile's
     // service, a task of that service must still be pinned to the foreground service. The manager
     // used to keep the notification service of the first profile's service, which doesn't know
@@ -420,6 +446,94 @@ public class ActorForegroundServiceManagerIntegrationTest {
         assertTrue(isDismissible(demoted));
         assertFalse(
                 demoted.extras.getBoolean(ActorNotificationFactory.EXTRA_REQUEST_PROMOTED_ONGOING));
+    }
+
+    @Test
+    public void testPausedPinnedTask_KeepsPinUntilStopped() {
+        mDefersSystemCancel = true;
+        ActorTask task1 = createTask(1, "Task 1");
+        ActorTask task2 = createTask(2, "Task 2");
+        transitionTask(task1, ActorTaskState.ACTING);
+        transitionTask(task2, ActorTaskState.ACTING);
+        assertPinnedWithoutTaggedCopy(1);
+
+        transitionTask(task1, ActorTaskState.PAUSED_BY_USER);
+
+        assertPinnedWithoutTaggedCopy(1);
+        Notification pinnedPaused = findNotification(/* tag= */ null, 1);
+        assertNotNull(pinnedPaused);
+        assertEquals(
+                ContextUtils.getApplicationContext()
+                        .getString(R.string.actor_notification_title_task_paused),
+                pinnedPaused.extras.getString(Notification.EXTRA_TITLE));
+        verify(mServiceController, never()).stopActorForegroundService(anyInt());
+
+        int postCountBeforeStop = mPostedNotifications.size();
+        transitionTask(task1, ActorTaskState.CANCELLED);
+
+        assertPinMovedFromCompletedTask(
+                /* completedTaskId= */ 1,
+                /* pinnedTaskId= */ 2,
+                R.string.actor_notification_title_task_stopped,
+                postCountBeforeStop);
+        assertEquals(List.of(1), getPromotedTaskIds());
+
+        shadowOf(Looper.getMainLooper())
+                .idleFor(ActorNotificationService.getDemotionDelayMs() + 1, TimeUnit.MILLISECONDS);
+
+        Notification demoted = findNotification(UNPINNED_TAG, 1);
+        assertNotNull(demoted);
+        assertTrue(isDismissible(demoted));
+        assertFalse(isLive(demoted));
+    }
+
+    @Test
+    public void testBackToBackHandoffs_StoppedThenFailedPinnedTasks() {
+        mDefersSystemCancel = true;
+        ActorTask task1 = createTask(1, "Task 1");
+        ActorTask task2 = createTask(2, "Task 2");
+        ActorTask task3 = createTask(3, "Task 3");
+        transitionTask(task1, ActorTaskState.ACTING);
+        transitionTask(task2, ActorTaskState.ACTING);
+        transitionTask(task3, ActorTaskState.ACTING);
+        assertPinnedWithoutTaggedCopy(1);
+
+        int postCountBeforeStop = mPostedNotifications.size();
+        transitionTask(task1, ActorTaskState.CANCELLED);
+        assertPinMovedFromCompletedTask(
+                /* completedTaskId= */ 1,
+                /* pinnedTaskId= */ 2,
+                R.string.actor_notification_title_task_stopped,
+                postCountBeforeStop);
+        assertEquals(List.of(1), getPromotedTaskIds());
+
+        int postCountBeforeFailure = mPostedNotifications.size();
+        transitionTask(task2, ActorTaskState.FAILED);
+        assertPinMovedFromCompletedTask(
+                /* completedTaskId= */ 2,
+                /* pinnedTaskId= */ 3,
+                R.string.actor_notification_title_task_stopped,
+                postCountBeforeFailure);
+        assertPinMovedFromCompletedTask(
+                /* completedTaskId= */ 1,
+                /* pinnedTaskId= */ 3,
+                R.string.actor_notification_title_task_stopped,
+                postCountBeforeStop);
+        Notification task1Unpinned = findNotification(UNPINNED_TAG, 1);
+        assertNotNull(task1Unpinned);
+        assertTrue(isDismissible(task1Unpinned));
+        assertFalse(isLive(task1Unpinned));
+        assertEquals(List.of(2), getPromotedTaskIds());
+
+        shadowOf(Looper.getMainLooper())
+                .idleFor(ActorNotificationService.getDemotionDelayMs() + 1, TimeUnit.MILLISECONDS);
+
+        assertPinnedWithoutTaggedCopy(3);
+        Notification task2Demoted = findNotification(UNPINNED_TAG, 2);
+        assertNotNull(task2Demoted);
+        assertTrue(isDismissible(task2Demoted));
+        assertFalse(isLive(task2Demoted));
+        assertEquals(List.of(3), getPromotedTaskIds());
     }
 
     @Test
