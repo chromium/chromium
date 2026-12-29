@@ -11,9 +11,11 @@
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_manager_observer.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "extensions/common/extension_id.h"
+#include "ui/events/event_observer.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/mouse_watcher.h"
 #include "ui/views/view_tracker.h"
@@ -33,6 +35,7 @@ class Point;
 }  // namespace gfx
 
 namespace views {
+class EventMonitor;
 class View;
 class Widget;
 }  // namespace views
@@ -45,7 +48,8 @@ namespace agents {
 // flyout per window, so showing the flyout for one target replaces the flyout
 // for any other. The anchor is supplied by the caller so this is independent
 // of where the agents' entry points live.
-class AgentFlyoutBubbleController : public views::MouseWatcherListener,
+class AgentFlyoutBubbleController : public ui::EventObserver,
+                                    public views::MouseWatcherListener,
                                     public views::WidgetObserver,
                                     public WebUIBubbleManagerObserver {
  public:
@@ -85,9 +89,12 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
   void ShowAll(views::View* anchor);
 
   // Shows the flyout for all agents anchored to `anchor` to notify the user of
-  // an alert. The flyout doesn't take activation from the window. Leaves a
-  // showing single-agent flyout alone, and keeps a showing all-agents flyout as
-  // it is. Returns whether the all-agents flyout is showing afterwards.
+  // an alert. The flyout doesn't take activation from the window. It closes
+  // after it is visible for a delay without the pointer over it, unless a
+  // screen reader is on. Leaves a showing single-agent flyout alone, keeps a
+  // showing all-agents flyout as it is, and restarts the delay of a showing
+  // notification flyout. Returns whether the all-agents flyout is showing
+  // afterwards.
   bool ShowAllForNotification(views::View* anchor);
 
   // Closes the flyout if it is showing.
@@ -117,12 +124,16 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
   // button that dismissed the flyout does not reopen it on release.
   bool WasRecentlyClosedByDeactivation(const Target& target) const;
 
+  // ui::EventObserver:
+  void OnEvent(const ui::Event& event) override;
+
   // views::MouseWatcherListener:
   void MouseMovedOutOfHost() override;
 
   // views::WidgetObserver:
   void OnWidgetClosing(views::Widget* widget) override;
   void OnWidgetDestroying(views::Widget* widget) override;
+  void OnWidgetVisibilityChanged(views::Widget* widget, bool visible) override;
 
   // WebUIBubbleManagerObserver:
   void BeforeBubbleWidgetShowed(views::Widget* widget) override;
@@ -130,6 +141,8 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
   WebUIBubbleManager* bubble_manager_for_testing() {
     return bubble_manager_.get();
   }
+
+  base::OneShotTimer* GetNotificationDismissTimerForTesting();
 
  private:
   class HoverArea;
@@ -149,6 +162,20 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
 
   // Makes the showing hover or notification flyout persistent.
   void PromoteToPersistent();
+
+  // Starts the dismiss delay for the notification flyout anchored to `anchor`
+  // and watches the pointer to pause it.
+  void StartNotificationDismissal(views::View* anchor);
+
+  // Stops the notification dismiss delay and stops watching the pointer.
+  void StopNotificationDismissal();
+
+  // Restarts the notification dismiss delay, unless the flyout isn't visible
+  // yet, a screen reader is on, or the pointer is over the flyout.
+  void RestartNotificationDismissTimer();
+
+  // Whether `screen_point` is over the visible flyout.
+  bool IsInFlyout(const gfx::Point& screen_point) const;
 
   // Shows the flyout content picked by the flyout content preference for
   // `target_` in `show_mode_`. Returns false if nothing was shown.
@@ -212,6 +239,10 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
   // Set while a hover flyout is shown, to close it when the pointer leaves.
   views::ViewTracker hover_anchor_;
   std::unique_ptr<views::MouseWatcher> mouse_watcher_;
+
+  // Set while a notification flyout is shown, to dismiss it.
+  base::OneShotTimer notification_dismiss_timer_;
+  std::unique_ptr<views::EventMonitor> notification_event_monitor_;
 };
 
 }  // namespace agents

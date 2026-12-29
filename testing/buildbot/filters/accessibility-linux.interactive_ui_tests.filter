@@ -16,6 +16,11 @@
 # These tests require that accessibility is disabled at startup, or that there
 # is some other AXMode during the test, which will not be the case when
 # --force-renderer-accessibility is used.
+-AgentFlyoutBubbleControllerInteractiveTest.NotificationFlyoutClosesAfterDelay
+-AgentFlyoutBubbleControllerInteractiveTest.NotificationRestartsDismissDelay
+-AgentFlyoutBubbleControllerInteractiveTest.PointerLeavingNotificationFlyoutResumesDismissDelay
+-AgentFlyoutBubbleControllerInteractiveTest.PointerOverNotificationFlyoutPausesDismissDelay
+-AgentFlyoutBubbleControllerInteractiveTest.PromotedNotificationFlyoutStaysOpenAfterDelay
 -*CaptionBubbleControllerViewsTest.AccessibleTextIsFocusableInScreenReaderMode*
 
 # These tests fail because WebUITabStripContainerView is nullptr.

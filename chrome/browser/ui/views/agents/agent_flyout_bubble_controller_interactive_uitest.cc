@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
@@ -14,6 +16,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_prefs.h"
@@ -38,9 +41,11 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/scoped_accessibility_mode_override.h"
 #include "extensions/common/extension.h"
 #include "extensions/test/test_extension_dir.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/accessibility/ax_mode.h"
 #include "ui/base/test/ui_controls.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
@@ -141,6 +146,19 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
   [[nodiscard]] bool ShowAllForNotificationAndWait(views::View* button) {
     AgentFlyoutBubbleController& flyout = container()->flyout_for_testing();
     return flyout.ShowAllForNotification(button) && WaitForVisible(flyout);
+  }
+
+  // Moves the pointer away from the flyout area, shows the all-agents flyout
+  // for a notification anchored to anchor(), and waits for it.
+  [[nodiscard]] bool ShowForNotification(
+      AgentFlyoutBubbleController& controller) {
+    const gfx::Rect window = browser_view()->GetBoundsInScreen();
+    if (!ui_test_utils::SendMouseMoveSync(
+            gfx::Point(window.right() - 20, window.bottom() - 20))) {
+      return false;
+    }
+    return controller.ShowAllForNotification(anchor()) &&
+           WaitForVisible(controller);
   }
 
   // Waits until the flyout's page has rendered and asked to be shown. Returns
@@ -785,6 +803,91 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   controller.ShowAll(anchor());
 
   EXPECT_TRUE(GetBubbleWidget(controller)->CanActivate());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       NotificationFlyoutClosesAfterDelay) {
+  AgentFlyoutBubbleController controller(browser());
+  base::OneShotTimer* timer =
+      controller.GetNotificationDismissTimerForTesting();
+  ASSERT_TRUE(ShowForNotification(controller));
+  ASSERT_TRUE(timer->IsRunning());
+
+  timer->FireNow();
+
+  EXPECT_FALSE(controller.IsShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       NotificationRestartsDismissDelay) {
+  AgentFlyoutBubbleController controller(browser());
+  base::OneShotTimer* timer =
+      controller.GetNotificationDismissTimerForTesting();
+  ASSERT_TRUE(ShowForNotification(controller));
+  ASSERT_TRUE(timer->IsRunning());
+  timer->Start(FROM_HERE, base::Hours(1), base::DoNothing());
+
+  ASSERT_TRUE(controller.ShowAllForNotification(anchor()));
+  ASSERT_TRUE(timer->IsRunning());
+  timer->FireNow();
+
+  EXPECT_FALSE(controller.IsShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       PromotedNotificationFlyoutStaysOpenAfterDelay) {
+  AgentFlyoutBubbleController controller(browser());
+  base::OneShotTimer* timer =
+      controller.GetNotificationDismissTimerForTesting();
+  ASSERT_TRUE(ShowForNotification(controller));
+  ASSERT_TRUE(timer->IsRunning());
+
+  controller.ShowAll(anchor());
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+      anchor()->GetBoundsInScreen().CenterPoint()));
+
+  EXPECT_FALSE(timer->IsRunning());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       NotificationFlyoutStaysOpenWithScreenReader) {
+  content::ScopedAccessibilityModeOverride screen_reader(
+      ui::AXMode::kScreenReader);
+  AgentFlyoutBubbleController controller(browser());
+  ASSERT_TRUE(ShowForNotification(controller));
+
+  EXPECT_FALSE(controller.GetNotificationDismissTimerForTesting()->IsRunning());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       PointerOverNotificationFlyoutPausesDismissDelay) {
+  AgentFlyoutBubbleController controller(browser());
+  base::OneShotTimer* timer =
+      controller.GetNotificationDismissTimerForTesting();
+  ASSERT_TRUE(ShowForNotification(controller));
+  ASSERT_TRUE(timer->IsRunning());
+
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+      GetBubbleWidget(controller)->GetWindowBoundsInScreen().CenterPoint()));
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !timer->IsRunning(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       PointerLeavingNotificationFlyoutResumesDismissDelay) {
+  AgentFlyoutBubbleController controller(browser());
+  base::OneShotTimer* timer =
+      controller.GetNotificationDismissTimerForTesting();
+  ASSERT_TRUE(ShowForNotification(controller));
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+      GetBubbleWidget(controller)->GetWindowBoundsInScreen().CenterPoint()));
+  ASSERT_TRUE(base::test::RunUntil([&] { return !timer->IsRunning(); }));
+
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(GetPointOutside(controller)));
+  ASSERT_TRUE(base::test::RunUntil([&] { return timer->IsRunning(); }));
+  timer->FireNow();
+
+  EXPECT_FALSE(controller.IsShowing());
 }
 
 }  // namespace
