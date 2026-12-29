@@ -4156,6 +4156,13 @@ float WebFrameWidgetImpl::GetOriginalDeviceScaleFactor() {
   return widget_base_->GetOriginalDeviceScaleFactor();
 }
 
+display::ScreenInfos WebFrameWidgetImpl::GetScreenInfosForRemoteFrames() {
+  display::ScreenInfos screen_infos = GetScreenInfos();
+  screen_infos.mutable_current().device_scale_factor =
+      GetOriginalScreenInfos().current().device_scale_factor;
+  return screen_infos;
+}
+
 const display::ScreenInfos& WebFrameWidgetImpl::GetOriginalScreenInfos() {
   if (device_emulator_ && !widget_base_->WillBeDestroyed()) {
     return device_emulator_->original_screen_infos();
@@ -6173,12 +6180,15 @@ void WebFrameWidgetImpl::DidUpdateSurfaceAndScreen(
         }
       });
 
-  if (previous_effective_screen_infos != effective_screen_infos) {
+  if (previous_effective_screen_infos != effective_screen_infos ||
+      previous_original_screen_infos != original_screen_infos) {
     // Propagate changes down to child local root RenderWidgets and
     // BrowserPlugins in other frame trees/processes.
+    const display::ScreenInfos remote_screen_infos =
+        GetScreenInfosForRemoteFrames();
     ForEachRemoteFrameControlledByWidget(
-        [&effective_screen_infos](RemoteFrame* remote_frame) {
-          remote_frame->DidChangeScreenInfos(effective_screen_infos);
+        [&remote_screen_infos](RemoteFrame* remote_frame) {
+          remote_frame->DidChangeScreenInfos(remote_screen_infos);
         });
   }
 }

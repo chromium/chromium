@@ -1,0 +1,15 @@
+Tests that an emulated device scale factor keeps out-of-process iframe viewports equal to their frame boxes.
+Without emulation:
+  child 400x300 @1
+  grandchild 200x150 @1
+deviceScaleFactor 3:
+  child 400x300 @1 screen width 733
+  grandchild 200x150 @1 screen width 733
+deviceScaleFactor 2.625:
+  child 400x300 @1 screen width 734
+  grandchild 200x150 @1 screen width 734
+  child added during emulation 400x300 @1 screen width 734
+After clearing the override:
+  child 400x300 @1
+  grandchild 200x150 @1
+

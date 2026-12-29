@@ -539,6 +539,11 @@ class CORE_EXPORT WebFrameWidgetImpl
       override;
   const display::ScreenInfos& GetOriginalScreenInfos() override;
 
+  // Screen infos for remote frames: the emulated screen with the original
+  // device scale factor, since frame geometry is sent in physical pixels of
+  // the original one.
+  display::ScreenInfos GetScreenInfosForRemoteFrames();
+
   // mojom::blink::FrameWidget overrides:
   void SetViewportIntersection(
       mojom::blink::ViewportIntersectionStatePtr intersection_state,
