@@ -454,10 +454,10 @@ public class CompositorViewHolderUnitTest {
     // controlsResizeView tests ---
     // For these tests, we will simulate the scrolls assuming we either completely show or hide (or
     // scroll until the min-height) the controls and don't leave at in-between positions. The reason
-    // is that CompositorViewHolder only flips the mControlsResizeView bit if the controls are
-    // idle, meaning they're at the min-height or fully shown. Making sure the controls snap to
-    // these two positions is not CVH's responsibility as it's handled in native code by compositor
-    // or blink.
+    // is that CompositorAdjusterForBrowserControls only flips mControlsResizeBlinkView if the
+    // controls are idle, meaning they're at the min-height or fully shown. Making sure the controls
+    // snap to these two positions is not CVH's responsibility as it's handled in native code by
+    // compositor or blink.
 
     @Test
     public void testControlsResizeViewChanges() {
@@ -1719,19 +1719,19 @@ public class CompositorViewHolderUnitTest {
     @Test
     public void testOnControlsOffsetChanged_NoRequestRenderIfScrolling() {
         mCompositorViewHolder.dispatchTouchEvent(MOTION_EVENT_DOWN);
-        mCompositorViewHolder.onControlsOffsetChanged(0, 0, false, 0, 0, false, true, false);
+        getBrowserControlsObserver().onControlsOffsetChanged(0, 0, false, 0, 0, false, true, false);
         verify(mCompositorViewJni, never()).setNeedsComposite(any());
         mCompositorViewHolder.dispatchTouchEvent(MOTION_EVENT_UP);
 
         mCompositorViewHolder.setContentViewScrollingStateForTesting(true);
-        mCompositorViewHolder.onControlsOffsetChanged(0, 0, false, 0, 0, false, true, false);
+        getBrowserControlsObserver().onControlsOffsetChanged(0, 0, false, 0, 0, false, true, false);
         verify(mCompositorViewJni, never()).setNeedsComposite(any());
         mCompositorViewHolder.setContentViewScrollingStateForTesting(false);
     }
 
     @Test
     public void testOnControlsOffsetChanged_RequestRender() {
-        mCompositorViewHolder.onControlsOffsetChanged(0, 0, false, 0, 0, false, true, false);
+        getBrowserControlsObserver().onControlsOffsetChanged(0, 0, false, 0, 0, false, true, false);
         verify(mCompositorViewJni, times(1)).setNeedsComposite(any());
     }
 
@@ -3772,7 +3772,7 @@ public class CompositorViewHolderUnitTest {
         clearInvocations(mCompositorViewJni);
 
         // Act: the browser controls move and ask for a new frame.
-        mCompositorViewHolder.onControlsOffsetChanged(0, 0, false, 0, 0, false, true, false);
+        getBrowserControlsObserver().onControlsOffsetChanged(0, 0, false, 0, 0, false, true, false);
 
         // Assert: no frame is requested during the scroll.
         verify(mCompositorViewJni, never()).setNeedsComposite(any());
@@ -4338,6 +4338,12 @@ public class CompositorViewHolderUnitTest {
         assertEquals(SIDE_UI_END_WIDTH, layoutParams.rightMargin);
         assertEquals(0f, customView.getTranslationX(), /* delta= */ 0f);
         return customView;
+    }
+
+    private BrowserControlsStateProvider.Observer getBrowserControlsObserver() {
+        return mCompositorViewHolder
+                .getAdjusterForBrowserControlsForTesting()
+                .getBrowserControlsObserverForTesting();
     }
 
     private SideUiObserver getSideUiObserver() {

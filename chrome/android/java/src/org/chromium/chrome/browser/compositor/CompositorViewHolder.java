@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.compositor;
 
-import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.ui.accessibility.KeyboardFocusUtil.setFocus;
 import static org.chromium.ui.accessibility.KeyboardFocusUtil.setFocusOnFirstFocusableDescendant;
@@ -42,8 +41,6 @@ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
-import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.compositor.layouts.Layout;
 import org.chromium.chrome.browser.compositor.layouts.LayoutManagerHost;
 import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
@@ -82,12 +79,10 @@ import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.ApplicationViewportInsetTracker;
 import org.chromium.ui.base.EventOffsetHandler;
 import org.chromium.ui.base.SPenSupport;
-import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.base.ViewportInsets;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.insets.InsetObserver;
 import org.chromium.ui.mojom.VirtualKeyboardMode;
-import org.chromium.ui.resources.AndroidResourceType;
 import org.chromium.ui.resources.ResourceManager;
 import org.chromium.ui.resources.dynamics.DynamicResourceLoader;
 import org.chromium.ui.util.AccessibilityUtil;
@@ -105,7 +100,6 @@ public class CompositorViewHolder extends FrameLayout
         implements LayoutManagerHost,
                 LayoutRenderHost,
                 TouchEventProvider,
-                BrowserControlsStateProvider.Observer,
                 AccessibilityUtil.Observer,
                 TabObscuringHandler.Observer,
                 ViewGroup.OnHierarchyChangeListener {
@@ -164,7 +158,6 @@ public class CompositorViewHolder extends FrameLayout
     private final Callback<@Nullable Tab> mOnCurrentTabChanged = (tab) -> onContentChanged();
 
     private @Nullable TabModelSelectorTabModelObserver mTabModelSelectorTabModelObserver;
-    private @Nullable BrowserControlsManager mBrowserControlsManager;
 
     /** The toolbar control container. */
     private @Nullable ControlContainer mControlContainer;
@@ -188,7 +181,6 @@ public class CompositorViewHolder extends FrameLayout
     // mode like Actor Picture-in-Picture.
     private final Point mLastNormalSize = new Point();
 
-    private boolean mControlsResizeView;
     private boolean mInGesture;
 
     private @Nullable ApplicationViewportInsetTracker mApplicationBottomInsetSupplier;
@@ -280,6 +272,8 @@ public class CompositorViewHolder extends FrameLayout
 
     private final CompositorFullscreenTracker mFullscreenTracker;
 
+    private final CompositorAdjusterForBrowserControls mAdjusterForBrowserControls;
+
     private final CompositorAdjusterForSideUi mAdjusterForSideUi;
 
     private @Nullable ToolbarThemeColorProvider mToolbarThemeColorProvider;
@@ -325,7 +319,7 @@ public class CompositorViewHolder extends FrameLayout
 
                 @Override
                 public void onContentViewScrollingStopped() {
-                    updateContentViewChildrenDimension();
+                    mAdjusterForBrowserControls.adjustContentViewChildren();
                 }
             };
 
@@ -416,6 +410,39 @@ public class CompositorViewHolder extends FrameLayout
                         () -> mActivity,
                         mForegroundTabHolders,
                         /* listener= */ this::handleWindowInsetChanged);
+        mAdjusterForBrowserControls =
+                new CompositorAdjusterForBrowserControls(
+                        new CompositorAdjusterForBrowserControls.CompositorViewHolderDelegate() {
+                            @Override
+                            public CompositorView getCompositorView() {
+                                return mCompositorView;
+                            }
+
+                            @Override
+                            public ForegroundTabHolder[] getForegroundTabHolders() {
+                                return mForegroundTabHolders;
+                            }
+
+                            @Override
+                            public boolean isInGesture() {
+                                return mInGesture;
+                            }
+
+                            @Override
+                            public void notifyViewportChanged() {
+                                CompositorViewHolder.this.notifyViewportChanged();
+                            }
+
+                            @Override
+                            public void requestRender() {
+                                CompositorViewHolder.this.requestRender();
+                            }
+
+                            @Override
+                            public void updateWebContentsSize() {
+                                CompositorViewHolder.this.updateWebContentsSize();
+                            }
+                        });
         mAdjusterForSideUi =
                 new CompositorAdjusterForSideUi(
                         /* hostView= */ this,
@@ -448,11 +475,11 @@ public class CompositorViewHolder extends FrameLayout
                             commitDeferredWebContentsHeightInsetAfterLayout();
                         }
                         if (attachedNativePage || sizeChanged) {
-                            tryUpdateControlsAndWebContentsSizing();
+                            mAdjusterForBrowserControls.trySyncWebContentsSize();
                         }
                     }
 
-                    onViewportChanged();
+                    notifyViewportChanged();
 
                     // If there's an event that needs to occur after the keyboard is hidden, post it
                     // as a delayed event. Otherwise this happens in the midst of the ContentView's
@@ -529,7 +556,7 @@ public class CompositorViewHolder extends FrameLayout
      */
     public void setLayoutManager(LayoutManagerImpl layoutManager) {
         mLayoutManager = layoutManager;
-        onViewportChanged();
+        notifyViewportChanged();
     }
 
     /**
@@ -697,7 +724,7 @@ public class CompositorViewHolder extends FrameLayout
             updateDeferredWebContentsHeightInset(
                     mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset);
             if (mApplicationBottomInsetSupplier.insetsAffectWebContentsSize()) {
-                tryUpdateControlsAndWebContentsSizing();
+                mAdjusterForBrowserControls.trySyncWebContentsSize();
             } else if (mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
                 for (ForegroundTabHolder holder : mForegroundTabHolders) {
                     WebContents webContents = holder.getWebContents();
@@ -711,7 +738,7 @@ public class CompositorViewHolder extends FrameLayout
         // Notify the compositor layout that the size has changed.  The layout does not drive
         // the WebContents sizing, so this needs to be done in addition to the above size
         // update.
-        onViewportChanged();
+        notifyViewportChanged();
     }
 
     /** Should be called for cleanup when the CompositorView instance is no longer used. */
@@ -723,9 +750,7 @@ public class CompositorViewHolder extends FrameLayout
         }
         mRunningKeyboardAnimation = null;
 
-        if (mBrowserControlsManager != null) {
-            mBrowserControlsManager.removeObserver(this);
-        }
+        mAdjusterForBrowserControls.destroy();
         // The selector is null if native initialization did not finish.
         if (mTabModelSelector != null) {
             mTabModelSelector.getCurrentTabSupplier().removeObserver(mOnCurrentTabChanged);
@@ -879,7 +904,7 @@ public class CompositorViewHolder extends FrameLayout
         } else if (eventAction == MotionEvent.ACTION_CANCEL
                 || eventAction == MotionEvent.ACTION_UP) {
             mInGesture = false;
-            tryUpdateControlsAndWebContentsSizing();
+            mAdjusterForBrowserControls.trySyncWebContentsSize();
         }
     }
 
@@ -1039,14 +1064,6 @@ public class CompositorViewHolder extends FrameLayout
         return false;
     }
 
-    /** Returns whether the content of any foreground tab is scrolling. */
-    private boolean isAnyContentViewScrolling() {
-        for (ForegroundTabHolder holder : mForegroundTabHolders) {
-            if (holder.isContentViewScrolling()) return true;
-        }
-        return false;
-    }
-
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
@@ -1180,16 +1197,7 @@ public class CompositorViewHolder extends FrameLayout
         // subtracted from the view if they are visible, therefore shrink Blink-side view size.
         // TODO(crbug.com/40767446): Centralize the logic for calculating bottom insets by
         // merging them into ApplicationBottomInsetSupplier.
-        int controlsInsets = 0;
-        if (mBrowserControlsManager != null) {
-            int controlsMinHeight =
-                    mBrowserControlsManager.getTopControlsMinHeight()
-                            + mBrowserControlsManager.getBottomControlsMinHeight();
-            int controlsHeight =
-                    mBrowserControlsManager.getTopControlsHeight()
-                            + mBrowserControlsManager.getBottomControlsHeight();
-            controlsInsets = mControlsResizeView ? controlsHeight : controlsMinHeight;
-        }
+        int controlsInsets = mAdjusterForBrowserControls.getControlsHeightForWebContents();
 
         // In OVERLAYS_CONTENT/RESIZES_VISUAL, webContentsHeightInset can be negative to
         // outset the WebContents and counter the Android View resize caused by the keyboard.
@@ -1331,149 +1339,16 @@ public class CompositorViewHolder extends FrameLayout
         }
     }
 
-    @Override
-    public void onControlsOffsetChanged(
-            int topOffset,
-            int topControlsMinHeightOffset,
-            boolean topControlsMinHeightChanged,
-            int bottomOffset,
-            int bottomControlsMinHeightOffset,
-            boolean bottomControlsMinHeightChanged,
-            boolean requestNewFrame,
-            boolean isVisibilityForced) {
-        if (!isVisibilityForced && getResourceManager() != null) {
-            getResourceManager()
-                    .assertResourceExists(AndroidResourceType.DYNAMIC, R.id.control_container);
-        }
-
-        onViewportChanged();
-
-        // TODO(crbug.com/415825206): Revisit when requestNewFrame is set to true, it currently
-        // depends on the controls' hidden ratio, but I don't think that's right.
-        boolean scrollingWithBciv = mInGesture || isAnyContentViewScrolling();
-        if ((requestNewFrame || topControlsMinHeightChanged || bottomControlsMinHeightChanged)
-                && !scrollingWithBciv) {
-            requestRender();
-        }
-
-        updateContentViewChildrenDimension();
-    }
-
-    @Override
-    public void onBottomControlsHeightChanged(
-            int bottomControlsHeight, int bottomControlsMinHeight) {
-        onBrowserControlsHeightChanged();
-    }
-
-    @Override
-    public void onTopControlsHeightChanged(int topControlsHeight, int topControlsMinHeight) {
-        onBrowserControlsHeightChanged();
-    }
-
-    /** Updates every foreground tab and the viewport when browser controls heights change. */
-    private void onBrowserControlsHeightChanged() {
-        if (!hasForegroundTab()) return;
-
-        // Explicitly notify each WebContents so it syncs the new browser controls heights even when
-        // updateWebContentsSize() computes the same size and becomes a no-op (e.g. when controls
-        // don't resize the view or only min-height changes).
-        for (ForegroundTabHolder holder : mForegroundTabHolders) {
-            WebContents webContents = holder.getWebContents();
-            if (webContents != null) webContents.notifyBrowserControlsHeightChanged();
-        }
-        updateWebContentsSize();
-        onViewportChanged();
-    }
-
-    /**
-     * Tells the {@link WebContents} of every foreground tab whether the browser controls resize the
-     * view.
-     */
-    private void notifyControlsResizeViewChanged() {
-        for (ForegroundTabHolder holder : mForegroundTabHolders) {
-            WebContents webContents = holder.getWebContents();
-            if (webContents != null) {
-                mCompositorView.onControlsResizeViewChanged(webContents, mControlsResizeView);
-            }
-        }
-    }
-
-    /**
-     * Attempts to update browser controls sizing state and then synchronizes the WebContents size
-     * based on the current viewport and insets. No-op if the user is currently scrolling or in a
-     * gesture.
-     */
-    private void tryUpdateControlsAndWebContentsSizing() {
-        if (mInGesture || isAnyContentViewScrolling()) return;
-        boolean controlsResizeViewChanged = false;
-        if (mBrowserControlsManager != null) {
-            // Update content viewport size only if the browser controls are not moving, i.e. not
-            // scrolling or animating.
-            if (!BrowserControlsUtils.areBrowserControlsIdle(mBrowserControlsManager)) return;
-
-            boolean controlsResizeView =
-                    BrowserControlsUtils.controlsResizeView(mBrowserControlsManager);
-            if (controlsResizeView != mControlsResizeView) {
-                mControlsResizeView = controlsResizeView;
-                controlsResizeViewChanged = true;
-            }
-        }
-        // Reflect the changes that may have happened in view/control size.
-        updateWebContentsSize();
-        if (controlsResizeViewChanged) {
-            // Send this after updateWebContentsSize, so that RenderWidgetHost doesn't
-            // SynchronizeVisualProperties in a partly-updated state.
-            notifyControlsResizeViewChanged();
-        }
-    }
-
     // View.OnHierarchyChangeListener implementation
 
     @Override
     public void onChildViewRemoved(View parent, View child) {
-        updateContentViewChildrenDimension();
+        mAdjusterForBrowserControls.adjustContentViewChildren();
     }
 
     @Override
     public void onChildViewAdded(View parent, View child) {
-        updateContentViewChildrenDimension();
-    }
-
-    private void updateContentViewChildrenDimension() {
-        TraceEvent.begin("CompositorViewHolder:updateContentViewChildrenDimension");
-        boolean hasContentView = false;
-        for (ForegroundTabHolder holder : mForegroundTabHolders) {
-            ViewGroup view = holder.getContentView();
-            if (view == null) continue;
-            hasContentView = true;
-            assert mBrowserControlsManager != null;
-            float topViewsTranslation = mBrowserControlsManager.getTopVisibleContentOffset();
-            float bottomMargin =
-                    BrowserControlsUtils.getBottomContentOffset(mBrowserControlsManager);
-            applyMarginToFullscreenChildViews(view, topViewsTranslation, bottomMargin);
-        }
-        if (hasContentView) tryUpdateControlsAndWebContentsSizing();
-        TraceEvent.end("CompositorViewHolder:updateContentViewChildrenDimension");
-    }
-
-    private static void applyMarginToFullscreenChildViews(
-            ViewGroup contentView, float topMargin, float bottomMargin) {
-        for (int i = 0; i < contentView.getChildCount(); i++) {
-            View child = contentView.getChildAt(i);
-            if (!(child.getLayoutParams() instanceof FrameLayout.LayoutParams layoutParams)) {
-                continue;
-            }
-
-            if (layoutParams.height == LayoutParams.MATCH_PARENT
-                    && (layoutParams.topMargin != (int) topMargin
-                            || layoutParams.bottomMargin != (int) bottomMargin)) {
-                layoutParams.topMargin = (int) topMargin;
-                layoutParams.bottomMargin = (int) bottomMargin;
-                ViewUtils.requestLayout(
-                        child, "CompositorViewHolder.applyMarginToFullscreenChildViews");
-                TraceEvent.instant("FullscreenManager:child.requestLayout()");
-            }
-        }
+        mAdjusterForBrowserControls.adjustContentViewChildren();
     }
 
     /** Sets the overlay mode. */
@@ -1481,7 +1356,7 @@ public class CompositorViewHolder extends FrameLayout
         mCompositorView.setOverlayVideoMode(useOverlayMode);
     }
 
-    private void onViewportChanged() {
+    private void notifyViewportChanged() {
         if (mLayoutManager != null) mLayoutManager.onViewportChanged();
     }
 
@@ -1507,40 +1382,22 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public void getVisibleViewport(RectF outRect) {
-        if (mBrowserControlsManager != null) {
-            getViewportWithControlsOffset(
-                    outRect,
-                    mBrowserControlsManager.getTopVisibleContentOffset(),
-                    BrowserControlsUtils.getBottomContentOffset(mBrowserControlsManager));
-        } else {
-            getViewportWithControlsOffset(
-                    outRect, /* topControlsOffset= */ 0, /* bottomControlsOffset= */ 0);
-        }
+        getViewportWithInsets(outRect, /* useFullControlsHeight= */ false);
     }
 
     @Override
     public void getViewportFullControls(RectF outRect) {
-        if (mBrowserControlsManager != null) {
-            getViewportWithControlsOffset(
-                    outRect,
-                    mBrowserControlsManager.getTopControlsHeight(),
-                    mBrowserControlsManager.getBottomControlsHeight());
-        } else {
-            getViewportWithControlsOffset(
-                    outRect, /* topControlsOffset= */ 0, /* bottomControlsOffset= */ 0);
-        }
+        getViewportWithInsets(outRect, /* useFullControlsHeight= */ true);
     }
 
-    private void getViewportWithControlsOffset(
-            RectF outRect, float topControlsOffset, float bottomControlsOffset) {
+    private void getViewportWithInsets(RectF outRect, boolean useFullControlsHeight) {
         getWindowViewport(outRect);
         if (mApplicationBottomInsetSupplier != null) {
             outRect.bottom -= mApplicationBottomInsetSupplier.getInsets().viewVisibleHeightInset;
         }
 
-        // mApplicationBottomInsetSupplier doesn't include browser controls.
-        outRect.top += topControlsOffset;
-        outRect.bottom -= bottomControlsOffset;
+        // Inset the vertical bounds to exclude browser controls.
+        mAdjusterForBrowserControls.insetViewport(outRect, useFullControlsHeight);
 
         // Inset the horizontal bounds to exclude any width reserved by Side UI.
         mAdjusterForSideUi.insetViewport(outRect);
@@ -1604,7 +1461,7 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        if (changed) onViewportChanged();
+        if (changed) notifyViewportChanged();
         super.onLayout(changed, l, t, r, b);
 
         invalidateAccessibilityProvider();
@@ -1619,13 +1476,12 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public BrowserControlsManager getBrowserControlsManager() {
-        return assertNonNull(mBrowserControlsManager);
+        return mAdjusterForBrowserControls.getBrowserControlsManager();
     }
 
     @Override
     public FullscreenManager getFullscreenManager() {
-        assumeNonNull(mBrowserControlsManager);
-        return mBrowserControlsManager.getFullscreenManager();
+        return mAdjusterForBrowserControls.getFullscreenManager();
     }
 
     /**
@@ -1643,9 +1499,7 @@ public class CompositorViewHolder extends FrameLayout
      * @param manager A browser controls manager.
      */
     public void setBrowserControlsManager(BrowserControlsManager manager) {
-        mBrowserControlsManager = manager;
-        mBrowserControlsManager.addObserver(this);
-        onViewportChanged();
+        mAdjusterForBrowserControls.init(manager);
     }
 
     /**
@@ -1666,7 +1520,7 @@ public class CompositorViewHolder extends FrameLayout
      * @return {@code true} if browser controls shrink Blink view's size.
      */
     public boolean controlsResizeView() {
-        return mControlsResizeView;
+        return mAdjusterForBrowserControls.controlsResizeBlinkView();
     }
 
     /**
@@ -1770,7 +1624,7 @@ public class CompositorViewHolder extends FrameLayout
             if (webContents != null) {
                 assert !webContents.isDestroyed();
                 assumeNonNull(holder.getContentView()).setVisibility(View.VISIBLE);
-                tryUpdateControlsAndWebContentsSizing();
+                mAdjusterForBrowserControls.trySyncWebContentsSize();
             }
 
             // CompositorView always has index of 0.
@@ -1809,20 +1663,7 @@ public class CompositorViewHolder extends FrameLayout
 
     @VisibleForTesting
     void onWillShowBrowserControls(boolean viewTransitionOptIn) {
-        // TODO(bokan): Flag guarding potential new behavior
-        // https://crbug.com/332331777.
-        if (!viewTransitionOptIn && !ChromeFeatureList.sBrowserControlsEarlyResize.isEnabled()) {
-            return;
-        }
-
-        // Let observers know the controls will be shown, resize the web content
-        // immediately rather than waiting for the controls animation to finish. This
-        // helps makes the resize more predictable, in particular, when capturing
-        // snapshots of outgoing content for a view transition.
-        if (mControlsResizeView) return;
-        mControlsResizeView = true;
-        updateWebContentsSize();
-        notifyControlsResizeViewChanged();
+        mAdjusterForBrowserControls.prepareForShowingBrowserControls(viewTransitionOptIn);
     }
 
     /**
@@ -1918,7 +1759,8 @@ public class CompositorViewHolder extends FrameLayout
         if (webContents != null) {
             mCompositorView.onPhysicalBackingSizeChanged(
                     webContents, mCompositorView.getWidth(), mCompositorView.getHeight());
-            mCompositorView.onControlsResizeViewChanged(webContents, mControlsResizeView);
+            mCompositorView.onControlsResizeViewChanged(
+                    webContents, mAdjusterForBrowserControls.controlsResizeBlinkView());
         }
 
         // The virtual keyboard mode is the mode of the visible tab. A tab that is not shown must
@@ -2042,6 +1884,10 @@ public class CompositorViewHolder extends FrameLayout
 
     CompositorFullscreenTracker getFullscreenTrackerForTesting() {
         return mFullscreenTracker;
+    }
+
+    CompositorAdjusterForBrowserControls getAdjusterForBrowserControlsForTesting() {
+        return mAdjusterForBrowserControls;
     }
 
     CompositorAdjusterForSideUi getAdjusterForSideUiForTesting() {
