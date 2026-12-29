@@ -1847,14 +1847,8 @@ class FirstRunParameterizedInteractiveUiTestWithSyncService
   }
 };
 
-// TODO(crbug.com/363254870, crbug.com/366082752): Re-enable this test on Win.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_SignInAndSync DISABLED_SignInAndSync
-#else
-#define MAYBE_SignInAndSync SignInAndSync
-#endif  // BUILDFLAG(IS_WIN)
 IN_PROC_BROWSER_TEST_P(FirstRunParameterizedInteractiveUiTestWithSyncService,
-                       MAYBE_SignInAndSync) {
+                       SignInAndSync) {
   auto iph_delay =
       AvatarToolbarIphController::SetScopedIPHMinDelayAfterCreationForTesting(
           base::Seconds(0));
@@ -2013,14 +2007,8 @@ IN_PROC_BROWSER_TEST_P(FirstRunParameterizedInteractiveUiTestWithSyncService,
              user_education::HelpBubbleView::kHelpBubbleElementIdForTesting))));
 }
 
-// TODO(crbug.com/366082752): Re-enable this test on Win.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_DeclineSync DISABLED_DeclineSync
-#else
-#define MAYBE_DeclineSync DeclineSync
-#endif  // BUILDFLAG(IS_WIN)
 IN_PROC_BROWSER_TEST_P(FirstRunParameterizedInteractiveUiTestWithSyncService,
-                       MAYBE_DeclineSync) {
+                       DeclineSync) {
   auto iph_delay =
       AvatarToolbarIphController::SetScopedIPHMinDelayAfterCreationForTesting(
           base::Seconds(0));
