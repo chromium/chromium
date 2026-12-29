@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/memory/ptr_util.h"
 #include "chrome/browser/enterprise/connectors/device_trust/device_trust_features.h"
 #include "chrome/browser/enterprise/connectors/device_trust/key_management/core/network/key_network_delegate.h"
 #include "chrome/browser/enterprise/connectors/device_trust/key_management/core/persistence/key_persistence_delegate.h"
@@ -19,19 +20,16 @@ namespace enterprise_connectors {
 namespace {
 
 // Used for storing the key rotation manager in tests.
-std::unique_ptr<KeyRotationManager>& GetKeyRotationManagerFromStorage() {
-  static std::unique_ptr<KeyRotationManager> storage;
-  return storage;
-}
+KeyRotationManager* g_test_key_rotation_manager = nullptr;
 
 }  // namespace
 
 // static
 std::unique_ptr<KeyRotationManager> KeyRotationManager::Create(
     std::unique_ptr<KeyNetworkDelegate> network_delegate) {
-  auto& rotation_manager_instance = GetKeyRotationManagerFromStorage();
-  if (rotation_manager_instance) {
-    return std::move(rotation_manager_instance);
+  if (g_test_key_rotation_manager) {
+    return base::WrapUnique(
+        std::exchange(g_test_key_rotation_manager, nullptr));
   }
 
   return std::make_unique<KeyRotationManagerImpl>(
@@ -41,9 +39,9 @@ std::unique_ptr<KeyRotationManager> KeyRotationManager::Create(
 
 // static
 std::unique_ptr<KeyRotationManager> KeyRotationManager::Create() {
-  auto& rotation_manager_instance = GetKeyRotationManagerFromStorage();
-  if (rotation_manager_instance) {
-    return std::move(rotation_manager_instance);
+  if (g_test_key_rotation_manager) {
+    return base::WrapUnique(
+        std::exchange(g_test_key_rotation_manager, nullptr));
   }
 
   return std::make_unique<KeyRotationManagerImpl>(
@@ -69,8 +67,8 @@ std::unique_ptr<KeyRotationManager> KeyRotationManager::CreateForTesting(
 // static
 void KeyRotationManager::SetForTesting(
     std::unique_ptr<KeyRotationManager> key_rotation_manager) {
-  auto& storage = GetKeyRotationManagerFromStorage();
-  storage = std::move(key_rotation_manager);
+  delete g_test_key_rotation_manager;
+  g_test_key_rotation_manager = key_rotation_manager.release();
 }
 
 }  // namespace enterprise_connectors

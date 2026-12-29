@@ -102,6 +102,11 @@ class MacKeyRotationCommandTest : public testing::Test {
         new MacKeyRotationCommand(std::move(mock_cloud_delegate)));
   }
 
+  void TearDown() override {
+    mock_persistence_delegate_ = nullptr;
+    KeyRotationManager::SetForTesting(nullptr);
+  }
+
   void FastForwardBeyondTimeout() {
     task_environment_.FastForwardBy(kTimeoutTime + base::Seconds(2));
     task_environment_.RunUntilIdle();
