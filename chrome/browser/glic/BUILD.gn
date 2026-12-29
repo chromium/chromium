@@ -989,6 +989,7 @@ source_set("impl") {
     public_deps += [
       "//chrome/browser/context_sharing/tab_bottom_sheet/android",
       "//chrome/browser/glic/android:jni_headers",
+      "//chrome/browser/offscreen_rendering/android",
       "//components/embedder_support/android:web_contents_delegate",
     ]
 
@@ -996,7 +997,6 @@ source_set("impl") {
       "//chrome/browser/android:variations_session",
       "//chrome/browser/glic/android",
       "//chrome/browser/glic/browser_ui:impl",
-      "//chrome/browser/offscreen_rendering/android",
       "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/side_panel",
       "//chrome/browser/ui/side_panel/android",

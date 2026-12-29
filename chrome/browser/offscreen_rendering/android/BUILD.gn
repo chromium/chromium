@@ -45,8 +45,9 @@ source_set("android") {
     "offscreen_rendering_manager_android.h",
   ]
 
+  public_deps = [ ":jni_headers" ]
+
   deps = [
-    ":jni_headers",
     "//base",
     "//cc/slim",
     "//chrome/browser/android:tabs_public",

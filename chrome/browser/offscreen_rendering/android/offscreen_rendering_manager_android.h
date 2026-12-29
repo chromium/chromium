@@ -10,6 +10,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "cc/slim/layer.h"
+#include "chrome/browser/offscreen_rendering/android/jni_headers/OffscreenRenderingManager_shared_jni.h"
 #include "chrome/browser/offscreen_rendering/android/offscreen_frame_rate_throttler.h"
 #include "content/public/browser/android/compositor.h"
 #include "content/public/browser/android/compositor_client.h"
@@ -92,12 +93,12 @@ class ScopedOffscreenRenderingHold {
       OffscreenRenderingCaller caller);
 
   ScopedOffscreenRenderingHold(
-      jni_zero::ScopedJavaGlobalRef<jobject> java_hold,
+      jni_zero::ScopedJavaGlobalRef<JOffscreenRenderingManager_Hold> java_hold,
       base::WeakPtr<content::WebContents> web_contents);
 
   // TODO(crbug.com/560179581): Investigate alternatives to a JNI global ref per
   // active hold (51,200 app-wide limit).
-  jni_zero::ScopedJavaGlobalRef<jobject> java_hold_;
+  jni_zero::ScopedJavaGlobalRef<JOffscreenRenderingManager_Hold> java_hold_;
   base::WeakPtr<content::WebContents> web_contents_;
 };
 

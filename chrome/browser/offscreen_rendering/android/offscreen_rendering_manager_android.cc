@@ -27,7 +27,7 @@ namespace offscreen_rendering {
 ScopedOffscreenRenderingHold::ScopedOffscreenRenderingHold() = default;
 
 ScopedOffscreenRenderingHold::ScopedOffscreenRenderingHold(
-    jni_zero::ScopedJavaGlobalRef<jobject> java_hold,
+    jni_zero::ScopedJavaGlobalRef<JOffscreenRenderingManager_Hold> java_hold,
     base::WeakPtr<content::WebContents> web_contents)
     : java_hold_(std::move(java_hold)),
       web_contents_(std::move(web_contents)) {}
@@ -59,11 +59,12 @@ void ScopedOffscreenRenderingHold::Release() {
     return;
   }
   CHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  jni_zero::ScopedJavaGlobalRef<jobject> hold = std::move(java_hold_);
+  jni_zero::ScopedJavaGlobalRef<JOffscreenRenderingManager_Hold> hold =
+      std::move(java_hold_);
   web_contents_.reset();
   if (hold) {
     if (jni_zero::GetVM() != nullptr) {
-      Java_OffscreenRenderingManager_releaseHoldFromNative(
+      OffscreenRenderingManagerJni::releaseHoldFromNative(
           jni_zero::AttachCurrentThread(), hold);
     } else {
       hold.Release();
@@ -76,7 +77,7 @@ bool ScopedOffscreenRenderingHold::IsActive() const {
     return false;
   }
   CHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  return Java_OffscreenRenderingManager_isHoldActiveFromNative(
+  return OffscreenRenderingManagerJni::isHoldActiveFromNative(
       jni_zero::AttachCurrentThread(), java_hold_);
 }
 
@@ -93,7 +94,7 @@ ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
       jni_zero::GetVM() == nullptr) {
     return ScopedOffscreenRenderingHold();
   }
-  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> java_web_contents =
       web_contents->GetJavaWebContents();
   if (!java_web_contents) {
     return ScopedOffscreenRenderingHold();
@@ -102,15 +103,16 @@ ScopedOffscreenRenderingHold AcquireOffscreenRenderingHold(
       web_contents->GetWeakPtr();
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> local_hold =
-      Java_OffscreenRenderingManager_acquireHoldFromNative(
+  jni_zero::ScopedJavaLocalRef<JOffscreenRenderingManager_Hold> local_hold =
+      OffscreenRenderingManagerJni::acquireHoldFromNative(
           env, java_web_contents, size.width(), size.height(), caller);
   if (!local_hold) {
     return ScopedOffscreenRenderingHold();
   }
 
   return ScopedOffscreenRenderingHold(
-      jni_zero::ScopedJavaGlobalRef<jobject>(env, local_hold),
+      jni_zero::ScopedJavaGlobalRef<JOffscreenRenderingManager_Hold>(
+          env, local_hold),
       std::move(weak_web_contents));
 }
 
@@ -183,7 +185,6 @@ JNI_OffscreenRenderingManager_Init(ui::WindowAndroid* window,
 }
 
 static TabAndroid* JNI_OffscreenRenderingManager_GetTabForWebContents(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   if (!web_contents) {
     return nullptr;

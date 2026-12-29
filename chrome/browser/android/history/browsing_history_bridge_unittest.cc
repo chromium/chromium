@@ -211,21 +211,18 @@ class BrowsingHistoryBridgeTest : public testing::Test {
       entry_timestamps.push_back(timestamp);
     }
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_BrowsingHistoryBridgeNativeUnitTestSupport_markItemForRemoval(
-        env, java_support_, url, entry_urls, entry_timestamps);
+    java_support_->markItemForRemoval(env, url, entry_urls, entry_timestamps);
   }
 
   void RemoveItems() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_BrowsingHistoryBridgeNativeUnitTestSupport_removeItems(env,
-                                                                java_support_);
+    java_support_->removeItems(env);
     FlushHistory();
   }
 
   void QueryApps() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_BrowsingHistoryBridgeNativeUnitTestSupport_queryApps(env,
-                                                              java_support_);
+    java_support_->queryApps(env);
     FlushHistory();
   }
 
@@ -241,34 +238,29 @@ class BrowsingHistoryBridgeTest : public testing::Test {
 
   int GetHistoryDeletedCount() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    return Java_BrowsingHistoryBridgeNativeUnitTestSupport_getHistoryDeletedCount(
-        env, java_support_);
+    return java_support_->getHistoryDeletedCount(env);
   }
 
   bool HasOtherFormsOfBrowsingDataCalled() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    return Java_BrowsingHistoryBridgeNativeUnitTestSupport_hasOtherFormsOfBrowsingDataCalled(
-        env, java_support_);
+    return java_support_->hasOtherFormsOfBrowsingDataCalled(env);
   }
 
   bool GetLastHasOtherForms() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    return Java_BrowsingHistoryBridgeNativeUnitTestSupport_getLastHasOtherForms(
-        env, java_support_);
+    return java_support_->getLastHasOtherForms(env);
   }
 
   std::optional<std::vector<std::string>> GetAppIds() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    return Java_BrowsingHistoryBridgeNativeUnitTestSupport_getAppIds(
-        env, java_support_);
+    return java_support_->getAppIds(env);
   }
 
   int64_t GetLastVisitToHostBeforeRecentNavigations(const std::string& host) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     base::test::TestFuture<int64_t> future;
-    Java_BrowsingHistoryBridgeNativeUnitTestSupport_getLastVisitToHostBeforeRecentNavigations(
-        env, java_support_, host,
-        base::android::ToJniCallback<JLong>(future.GetCallback()));
+    java_support_->getLastVisitToHostBeforeRecentNavigations(
+        env, host, jni_zero::ToJniType<JCallback<JLong>>(future.GetCallback()));
     return future.Get();
   }
 
@@ -276,9 +268,9 @@ class BrowsingHistoryBridgeTest : public testing::Test {
       const std::string& critical_action_id) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     base::test::TestFuture<int32_t> future;
-    Java_BrowsingHistoryBridgeNativeUnitTestSupport_openCriticalActionConversation(
-        env, java_support_, critical_action_id,
-        base::android::ToJniCallback<JInteger>(future.GetCallback()));
+    java_support_->openCriticalActionConversation(
+        env, critical_action_id,
+        jni_zero::ToJniType<JCallback<JInteger>>(future.GetCallback()));
     return static_cast<critical_actions::OpenConversationResult>(future.Get());
   }
 
