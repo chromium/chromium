@@ -4,7 +4,11 @@
 
 #include "extensions/browser/script_executor.h"
 
+#include <memory>
+#include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/json/json_writer.h"
 #include "base/strings/utf_string_conversions.h"
@@ -12,6 +16,7 @@
 #include "base/test/values_test_util.h"
 #include "base/values.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
+#include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -21,6 +26,7 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension_builder.h"
+#include "extensions/common/manifest_constants.h"
 #include "extensions/common/mojom/css_origin.mojom-shared.h"
 #include "extensions/common/mojom/host_id.mojom.h"
 #include "extensions/common/mojom/run_location.mojom-shared.h"
@@ -201,6 +207,51 @@ IN_PROC_BROWSER_TEST_F(ScriptExecutorBrowserTest, MainFrameExecution) {
   EXPECT_EQ(base::Value("OK"), helper.results()[0].value);
   EXPECT_EQ(0, helper.results()[0].frame_id);
   EXPECT_EQ("", helper.results()[0].error);
+}
+
+// Extensions can't inject into a privileged WebContents (see //chrome's
+// PrivilegedWebContents), even with access to its origin.
+IN_PROC_BROWSER_TEST_F(ScriptExecutorBrowserTest, PrivilegedWebContents) {
+  const Extension* extension =
+      LoadExtensionWithHostPermission("http://example.com/*");
+  content::WebContents::CreateParams params(profile());
+  content::WebContents::PrivilegedParams privileged_params;
+  privileged_params.feature_id = 42;
+  params.privileged_params = privileged_params;
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContents::Create(params);
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents.get(),
+      embedded_test_server()->GetURL("example.com", "/simple.html")));
+
+  static constexpr int kNonexistentFrameId = 12345;
+  ScriptExecutor script_executor(web_contents.get());
+  ScriptExecutorHelper helper;
+  std::vector<mojom::JSSourcePtr> sources;
+  sources.push_back(
+      mojom::JSSource::New("document.title = 'Injected';", GURL()));
+  script_executor.ExecuteScript(
+      mojom::HostID(mojom::HostID::HostType::kExtensions, extension->id()),
+      mojom::CodeInjection::NewJs(mojom::JSInjection::New(
+          std::move(sources), mojom::ExecutionWorld::kIsolated,
+          /*world_id=*/std::nullopt,
+          blink::mojom::WantResultOption::kWantResult,
+          blink::mojom::UserActivationOption::kDoNotActivate,
+          blink::mojom::PromiseResultOption::kAwait)),
+      ScriptExecutor::INCLUDE_SUB_FRAMES,
+      {ExtensionApiFrameIdMap::kTopFrameId, kNonexistentFrameId},
+      mojom::MatchOriginAsFallbackBehavior::kNever,
+      mojom::RunLocation::kDocumentIdle, ScriptExecutor::DEFAULT_PROCESS,
+      GURL() /* webview_src */, helper.GetCallback());
+  helper.Wait();
+
+  // The results don't reveal which frames exist.
+  ASSERT_EQ(2u, helper.results().size());
+  for (const ScriptExecutor::FrameResult& result : helper.results()) {
+    EXPECT_EQ(manifest_errors::kCannotAccessPage, result.error);
+    EXPECT_EQ(ExtensionApiFrameIdMap::DocumentId(), result.document_id);
+  }
+  EXPECT_EQ("OK", content::EvalJs(web_contents.get(), "document.title"));
 }
 
 // Tests injecting multiple JS sources into a frame.

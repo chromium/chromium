@@ -35,6 +35,7 @@
 #include "extensions/browser/script_injection_tracker.h"
 #include "extensions/browser/scripting_utils.h"
 #include "extensions/common/content_script_injection_url_getter.h"
+#include "extensions/common/manifest_constants.h"
 #include "extensions/common/mojom/host_id.mojom.h"
 #include "extensions/common/mojom/match_origin_as_fallback.mojom-shared.h"
 #include "extensions/common/permissions/permissions_data.h"
@@ -72,6 +73,15 @@ class Handler : public content::WebContentsObserver {
         is_web_view_(params->is_web_view),
         callback_(std::move(callback)) {
     for (int frame_id : frame_ids) {
+      // Privileged content (see //chrome's PrivilegedWebContents) is invisible
+      // to extensions, even if it is in a tab. Check this first, to not reveal
+      // anything about its frames.
+      if (web_contents->IsPrivileged()) {
+        AddWillNotInjectResult(frame_id, ExtensionApiFrameIdMap::DocumentId(),
+                               manifest_errors::kCannotAccessPage);
+        continue;
+      }
+
       content::RenderFrameHost* frame =
           ExtensionApiFrameIdMap::GetRenderFrameHostById(web_contents,
                                                          frame_id);
