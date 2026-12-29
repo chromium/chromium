@@ -4109,7 +4109,6 @@
       "Win"
     ],
     "bases": [
-      "http/tests/devtools/sources/debugger/skip-pause-during-navigation.js",
       "http/tests/history/history-replace-updates-current-item.html",
       "http/tests/inspector-protocol/permissions-policy.js",
       "http/tests/navigation/history-back-across-form-submission-to-fragment.html",
