@@ -300,6 +300,15 @@ public class EdgeToEdgeUtils {
     }
 
     /**
+     * Whether edge-to-edge is enabled for Custom Tabs. Implies {@link
+     * #isEdgeToEdgeEverywhereEnabled()}.
+     */
+    public static boolean isEdgeToEdgeCustomTabsEnabled() {
+        return isEdgeToEdgeEverywhereEnabled()
+                && ChromeFeatureList.sEdgeToEdgeCustomTabs.isEnabled();
+    }
+
+    /**
      * Record if the current activity is eligible for bottom edge to edge. If not, also record the
      * reason why it is ineligible. This is for the general "for all users" check at startup.
      *
