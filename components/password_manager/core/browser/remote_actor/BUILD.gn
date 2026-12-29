@@ -2,115 +2,192 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-assert(!is_android)
-
-# Clients and service for sharing credentials with remote actors (e.g. Gemini)
-# via Passbox and the Agentic Permission Service. Shared by desktop and iOS;
-# not used on Android.
-source_set("remote_actor") {
+# Shared browser-only helpers and result logging used by desktop, iOS, and
+# Android.
+source_set("utils") {
   sources = [
-    "remote_actor_config.cc",
-    "remote_actor_config.h",
-    "remote_actor_credential_permission_client.cc",
-    "remote_actor_credential_permission_client.h",
-    "remote_actor_credential_saving_controller.cc",
-    "remote_actor_credential_saving_controller.h",
-    "remote_actor_credential_saving_result.cc",
-    "remote_actor_credential_saving_result.h",
-    "remote_actor_credential_sharing_controller.cc",
-    "remote_actor_credential_sharing_controller.h",
     "remote_actor_credential_sharing_result.cc",
     "remote_actor_credential_sharing_result.h",
-    "remote_actor_credential_sharing_service.h",
-    "remote_actor_credential_sharing_service_impl.cc",
-    "remote_actor_credential_sharing_service_impl.h",
-    "remote_actor_credential_store_client.cc",
-    "remote_actor_credential_store_client.h",
     "remote_actor_manual_authentication_result.cc",
     "remote_actor_manual_authentication_result.h",
-    "remote_actor_request_helper.cc",
-    "remote_actor_request_helper.h",
-    "remote_actor_switches.cc",
-    "remote_actor_switches.h",
     "remote_actor_utils.cc",
     "remote_actor_utils.h",
   ]
 
   public_deps = [
     "//base",
-    "//components/keyed_service/core",
-    "//components/password_manager/core/browser",
-    "//components/password_manager/core/browser:password_string",
-    "//components/password_manager/core/browser/sync",
+    "//components/password_manager/core/browser:password_form",
     "//components/password_manager/core/common/remote_actor",
-    "//components/signin/public/base",
-    "//components/sync/base",
-    "//components/sync/protocol",
-    "//net",
-    "//services/network/public/cpp",
     "//url",
   ]
 
   deps = [
-    "//components/device_reauth",
     "//components/google/core/common",
-    "//components/password_manager/core/browser:metrics_util",
+    "//components/password_manager/core/browser",
     "//components/password_manager/core/browser/features:utils",
-    "//components/password_manager/core/browser/remote_actor/protos",
-    "//components/password_manager/core/common",
-    "//components/password_manager/core/common/remote_actor:features",
-    "//components/prefs",
+    "//components/password_manager/core/browser/password_store:password_store_interface",
+    "//components/signin/public/base",
     "//components/signin/public/identity_manager",
-    "//components/strings:components_strings",
     "//components/sync/service",
     "//google_apis",
-    "//google_apis/common",
+  ]
+}
+
+source_set("utils_unit_tests") {
+  testonly = true
+  sources = [ "remote_actor_utils_unittest.cc" ]
+  deps = [
+    ":utils",
+    "//base",
+    "//base/test:test_support",
+    "//components/password_manager/core/browser/password_store:password_store_interface",
+    "//components/password_manager/core/browser/password_store:test_support",
+    "//components/password_manager/core/common/remote_actor",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager:test_support",
+    "//components/sync:test_support",
+    "//components/sync/base",
+    "//google_apis",
+    "//testing/gtest",
+    "//url",
+  ]
+}
+
+# Browser-only actor configuration helpers.
+source_set("config") {
+  sources = [
+    "remote_actor_config.cc",
+    "remote_actor_config.h",
+  ]
+
+  public_deps = [
+    "//components/password_manager/core/common/remote_actor",
+    "//url",
+  ]
+
+  deps = [
+    "//base",
+    "//components/password_manager/core/common/remote_actor:features",
+    "//components/strings:components_strings",
     "//ui/base",
   ]
 }
 
-source_set("unit_tests") {
+source_set("config_unit_tests") {
   testonly = true
-  sources = [
-    "remote_actor_config_unittest.cc",
-    "remote_actor_credential_permission_client_unittest.cc",
-    "remote_actor_credential_saving_controller_unittest.cc",
-    "remote_actor_credential_sharing_controller_unittest.cc",
-    "remote_actor_credential_sharing_service_impl_unittest.cc",
-    "remote_actor_credential_store_client_unittest.cc",
-    "remote_actor_request_helper_unittest.cc",
-    "remote_actor_utils_unittest.cc",
-  ]
+  sources = [ "remote_actor_config_unittest.cc" ]
   deps = [
-    ":remote_actor",
+    ":config",
     "//base/test:test_support",
-    "//components/affiliations/core/browser:test_support",
-    "//components/device_reauth",
-    "//components/device_reauth:test_support",
-    "//components/password_manager/core/browser:password_form",
-    "//components/password_manager/core/browser:password_string",
-    "//components/password_manager/core/browser/affiliation:test_support",
-    "//components/password_manager/core/browser/password_store:test_support",
-    "//components/password_manager/core/browser/remote_actor/protos",
-    "//components/password_manager/core/browser/sync",
-    "//components/password_manager/core/common",
     "//components/password_manager/core/common/remote_actor",
     "//components/password_manager/core/common/remote_actor:features",
-    "//components/prefs:test_support",
-    "//components/signin/public/identity_manager:test_support",
-    "//components/strings:components_strings",
-    "//components/sync:test_support",
-    "//components/sync/base",
-    "//components/sync/protocol",
-    "//components/sync/service",
-    "//google_apis",
-    "//google_apis/common",
-    "//net",
-    "//services/network:test_support",
-    "//services/network/public/cpp",
-    "//testing/gmock",
     "//testing/gtest",
-    "//ui/base",
     "//url",
   ]
+}
+
+if (!is_android) {
+  # Clients and service for sharing credentials with remote actors (e.g. Gemini)
+  # via Passbox and the Agentic Permission Service. Shared by desktop and iOS;
+  # not used on Android.
+  source_set("remote_actor") {
+    sources = [
+      "remote_actor_credential_permission_client.cc",
+      "remote_actor_credential_permission_client.h",
+      "remote_actor_credential_saving_controller.cc",
+      "remote_actor_credential_saving_controller.h",
+      "remote_actor_credential_saving_result.cc",
+      "remote_actor_credential_saving_result.h",
+      "remote_actor_credential_sharing_controller.cc",
+      "remote_actor_credential_sharing_controller.h",
+      "remote_actor_credential_sharing_service.h",
+      "remote_actor_credential_sharing_service_impl.cc",
+      "remote_actor_credential_sharing_service_impl.h",
+      "remote_actor_credential_store_client.cc",
+      "remote_actor_credential_store_client.h",
+      "remote_actor_request_helper.cc",
+      "remote_actor_request_helper.h",
+      "remote_actor_switches.cc",
+      "remote_actor_switches.h",
+    ]
+
+    public_deps = [
+      ":config",
+      ":utils",
+      "//base",
+      "//components/keyed_service/core",
+      "//components/password_manager/core/browser",
+      "//components/password_manager/core/browser:password_string",
+      "//components/password_manager/core/browser/sync",
+      "//components/password_manager/core/common/remote_actor",
+      "//components/signin/public/base",
+      "//components/sync/base",
+      "//components/sync/protocol",
+      "//net",
+      "//services/network/public/cpp",
+      "//url",
+    ]
+
+    deps = [
+      "//components/device_reauth",
+      "//components/password_manager/core/browser:metrics_util",
+      "//components/password_manager/core/browser/remote_actor/protos",
+      "//components/password_manager/core/common",
+      "//components/password_manager/core/common/remote_actor:features",
+      "//components/prefs",
+      "//components/signin/public/identity_manager",
+      "//components/strings:components_strings",
+      "//components/sync/service",
+      "//google_apis",
+      "//google_apis/common",
+      "//ui/base",
+    ]
+  }
+
+  source_set("unit_tests") {
+    testonly = true
+    sources = [
+      "remote_actor_credential_permission_client_unittest.cc",
+      "remote_actor_credential_saving_controller_unittest.cc",
+      "remote_actor_credential_sharing_controller_unittest.cc",
+      "remote_actor_credential_sharing_service_impl_unittest.cc",
+      "remote_actor_credential_store_client_unittest.cc",
+      "remote_actor_request_helper_unittest.cc",
+    ]
+    deps = [
+      ":config_unit_tests",
+      ":remote_actor",
+      ":utils",
+      ":utils_unit_tests",
+      "//base/test:test_support",
+      "//components/affiliations/core/browser:test_support",
+      "//components/device_reauth",
+      "//components/device_reauth:test_support",
+      "//components/password_manager/core/browser:password_form",
+      "//components/password_manager/core/browser:password_string",
+      "//components/password_manager/core/browser/affiliation:test_support",
+      "//components/password_manager/core/browser/password_store:test_support",
+      "//components/password_manager/core/browser/remote_actor/protos",
+      "//components/password_manager/core/browser/sync",
+      "//components/password_manager/core/common",
+      "//components/password_manager/core/common/remote_actor",
+      "//components/password_manager/core/common/remote_actor:features",
+      "//components/prefs:test_support",
+      "//components/signin/public/identity_manager:test_support",
+      "//components/strings:components_strings",
+      "//components/sync:test_support",
+      "//components/sync/base",
+      "//components/sync/protocol",
+      "//components/sync/service",
+      "//google_apis",
+      "//google_apis/common",
+      "//net",
+      "//services/network:test_support",
+      "//services/network/public/cpp",
+      "//testing/gmock",
+      "//testing/gtest",
+      "//ui/base",
+      "//url",
+    ]
+  }
 }
