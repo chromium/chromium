@@ -327,14 +327,15 @@ bool InstallOrUpdateService(const base::FilePath& host_binary_path,
       scm.Get(), kWindowsServiceName,
       SERVICE_CHANGE_CONFIG | SERVICE_QUERY_STATUS | SERVICE_START));
   if (service.is_valid()) {
-    // An empty string (L"") for lpServiceStartName configures the service to
-    // run under the LocalSystem account.
+    // Specify L"LocalSystem" for lpServiceStartName to configure the service to
+    // run under the LocalSystem account (passing L"" fails with
+    // ERROR_INVALID_SERVICE_ACCOUNT). lpPassword is ignored for LocalSystem.
     if (!::ChangeServiceConfigW(
             service.Get(), SERVICE_WIN32_OWN_PROCESS, SERVICE_NO_CHANGE,
             SERVICE_ERROR_IGNORE, command_line_str.c_str(),
             /*lpLoadOrderGroup=*/nullptr, /*lpdwTagId=*/nullptr,
-            /*lpDependencies=*/nullptr, /*lpServiceStartName=*/L"",
-            /*lpPassword=*/nullptr, kServiceDisplayName)) {
+            /*lpDependencies=*/nullptr, /*lpServiceStartName=*/L"LocalSystem",
+            /*lpPassword=*/L"", kServiceDisplayName)) {
       PLOG(ERROR) << "Failed to update configuration for service "
                   << kWindowsServiceName;
       return false;
