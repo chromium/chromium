@@ -175,6 +175,13 @@ export class ContextualActionMenuElement extends
   accessor shareTabsFlyoutOpen: boolean = false;
   accessor unboundedMenuEnabled: boolean = false;
 
+  // The document's origin in screen coordinates, for hosts that embed the
+  // page in a larger window, e.g. a view inside the browser window. Null
+  // means the document fills its window, so the menu uses `window.screenX`
+  // and `window.screenY`, which are the top-level window's origin. Not
+  // reactive because it is only read when positioning the menu or flyout.
+  screenOrigin: {x: number, y: number}|null = null;
+
   private setShareTabsFlyoutOpen_(open: boolean) {
     if (this.shareTabsFlyoutOpen === open) {
       return;
@@ -466,16 +473,18 @@ export class ContextualActionMenuElement extends
         window.screen as Screen & {availLeft?: number, availTop?: number};
     const availLeft = screen.availLeft ?? 0;
     const availTop = screen.availTop ?? 0;
-    // TODO(b/597945635): `screenX` and `screenY` are the top-level window's
-    // origin, not this document's, so in the location bar host the bounds are
-    // off by the location bar's offset in the browser window. The
-    // `unboundedMenuEnabled` math makes the same assumption.
+    const origin = this.getScreenOrigin_();
     return {
-      top: availTop - window.screenY,
-      left: availLeft - window.screenX,
-      bottom: availTop + screen.availHeight - window.screenY,
-      right: availLeft + screen.availWidth - window.screenX,
+      top: availTop - origin.y,
+      left: availLeft - origin.x,
+      bottom: availTop + screen.availHeight - origin.y,
+      right: availLeft + screen.availWidth - origin.x,
     };
+  }
+
+  // Returns the document's origin in screen coordinates. See `screenOrigin`.
+  private getScreenOrigin_(): {x: number, y: number} {
+    return this.screenOrigin ?? {x: window.screenX, y: window.screenY};
   }
 
   // Determines where menu can be placed automatically by renderer
@@ -1342,12 +1351,13 @@ export class ContextualActionMenuElement extends
           (window.screen as Screen & {availLeft?: number}).availLeft ?? 0;
       const availTop =
           (window.screen as Screen & {availTop?: number}).availTop ?? 0;
+      const screenOrigin = this.getScreenOrigin_();
       const spaceRight = this.unboundedMenuEnabled ?
           (availLeft + window.screen.availWidth -
-           (window.screenX + triggerRect.right)) :
+           (screenOrigin.x + triggerRect.right)) :
           (viewportWidth - triggerRect.right);
       const spaceLeft = this.unboundedMenuEnabled ?
-          (window.screenX + triggerRect.left - availLeft) :
+          (screenOrigin.x + triggerRect.left - availLeft) :
           (triggerRect.left - viewport.left);
 
       if (flyoutWidth + SHARE_TABS_FLYOUT_GAP_PX <= spaceRight) {
@@ -1393,7 +1403,7 @@ export class ContextualActionMenuElement extends
         const isUnbounded = this.isUnboundedDialog_();
         if (rtl) {
           const rightAnchor = isUnbounded ?
-              (window.screenX + triggerRect.right - availLeft) :
+              (screenOrigin.x + triggerRect.right - availLeft) :
               (triggerRect.right - viewport.left);
           const maxRight = rightAnchor - flyoutWidth - VIEWPORT_BUFFER_PX;
           flyoutIndent =
@@ -1401,7 +1411,7 @@ export class ContextualActionMenuElement extends
         } else {
           const availableRight = isUnbounded ?
               (availLeft + window.screen.availWidth -
-               (window.screenX + triggerRect.left)) :
+               (screenOrigin.x + triggerRect.left)) :
               (viewportWidth - triggerRect.left);
           const maxLeft = availableRight - flyoutWidth - VIEWPORT_BUFFER_PX;
           flyoutIndent =
@@ -1418,7 +1428,7 @@ export class ContextualActionMenuElement extends
 
       const spaceBelow = this.unboundedMenuEnabled ?
           (availTop + window.screen.availHeight -
-           (window.screenY + flyoutTop)) :
+           (screenOrigin.y + flyoutTop)) :
           (viewport.bottom - flyoutTop);
       const maxFlyoutHeight = Math.max(
           MIN_MENU_HEIGHT_PX,

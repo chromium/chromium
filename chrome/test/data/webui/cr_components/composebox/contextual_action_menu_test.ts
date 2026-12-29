@@ -2539,6 +2539,180 @@ suite('ContextualActionMenu', () => {
     }
   });
 
+  // Puts the top-level window on an 800x800 screen (at (0, 0) by default), with
+  // a 60px tall document (like the location bar host), and returns a function
+  // that restores the overridden properties.
+  function overrideScreenForScreenOriginTest(
+      options: {screenX?: number, screenY?: number} = {}): () => void {
+    const screenX = Object.getOwnPropertyDescriptor(window, 'screenX');
+    const screenY = Object.getOwnPropertyDescriptor(window, 'screenY');
+    const innerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+    Object.defineProperty(
+        window, 'screenX', {value: options.screenX ?? 0, configurable: true});
+    Object.defineProperty(
+        window, 'screenY', {value: options.screenY ?? 0, configurable: true});
+    Object.defineProperty(
+        window, 'innerHeight', {value: 60, configurable: true});
+    for (const [name, value] of [
+             ['availWidth', 800],
+             ['availLeft', 0],
+             ['availHeight', 800],
+             ['availTop', 0],
+    ] as const) {
+      Object.defineProperty(window.screen, name, {value, configurable: true});
+    }
+    return () => {
+      for (const [name, descriptor] of [
+               ['screenX', screenX],
+               ['screenY', screenY],
+               ['innerHeight', innerHeight],
+      ] as const) {
+        if (descriptor) {
+          Object.defineProperty(window, name, descriptor);
+        } else {
+          delete (window as unknown as Record<string, unknown>)[name];
+        }
+      }
+      for (const name
+               of ['availWidth', 'availLeft', 'availHeight', 'availTop']) {
+        delete (window.screen as unknown as Record<string, unknown>)[name];
+      }
+    };
+  }
+
+  async function createMenuForScreenOriginTest() {
+    actionMenu.remove();
+    actionMenu = document.createElement('cr-composebox-contextual-action-menu');
+    actionMenu.contextManagementInComposeboxEnabled = true;
+    actionMenu.tabSuggestions = [
+      createTabSuggestion({tabId: 1, title: 'Tab 1'}),
+    ];
+    actionMenu.inputState = new MockInputState({
+      allowedInputTypes: [InputType.kBrowserTab],
+    });
+    document.body.appendChild(actionMenu);
+    await microtasksFinished();
+  }
+
+  // Opens the share tabs flyout from a trigger 10px to 250px from the left of
+  // the document, and returns the flyout.
+  async function openShareTabsFlyoutForScreenOriginTest():
+      Promise<HTMLElement> {
+    actionMenu.showAt(actionMenu);
+    await microtasksFinished();
+    const trigger = $$(actionMenu, '#shareTabsTrigger') as HTMLElement;
+    const flyout = $$(actionMenu, '.share-tabs-flyout') as HTMLElement;
+    assertTrue(!!trigger);
+    assertTrue(!!flyout);
+    Object.defineProperty(
+        flyout, 'offsetWidth', {value: 320, configurable: true});
+    trigger.getBoundingClientRect = () => {
+      return {
+        left: 10,
+        right: 250,
+        top: 100,
+        bottom: 132,
+        width: 240,
+        height: 32,
+      } as DOMRect;
+    };
+    trigger.dispatchEvent(new PointerEvent('pointerenter'));
+    await microtasksFinished();
+    return flyout;
+  }
+
+  test('Share tabs flyout uses the screen origin from the host', async () => {
+    await createMenuForScreenOriginTest();
+    actionMenu.useScreenBounds = true;
+    // The document sits at (400, 700) on screen, although its top-level window
+    // is at (0, 0).
+    actionMenu.screenOrigin = {x: 400, y: 700};
+    const restore = overrideScreenForScreenOriginTest();
+    try {
+      const flyout = await openShareTabsFlyoutForScreenOriginTest();
+      // 150px of screen to the right of the trigger, 410px to the left.
+      assertEquals('left', flyout.getAttribute('data-position'));
+      // The flyout's top is 800px down the screen, at its bottom edge, so it
+      // gets the minimum height (`MIN_MENU_HEIGHT_PX`).
+      assertEquals('100px', flyout.style.maxHeight);
+    } finally {
+      restore();
+    }
+  });
+
+  test('Share tabs flyout falls back to the window origin', async () => {
+    await createMenuForScreenOriginTest();
+    actionMenu.useScreenBounds = true;
+    const restore =
+        overrideScreenForScreenOriginTest({screenX: 400, screenY: 700});
+    try {
+      const flyout = await openShareTabsFlyoutForScreenOriginTest();
+      // With `screenOrigin` unset, `window.screenX`/`screenY` place the trigger
+      // at (410..650, 800), leaving 150px right, 410px left, and 0px below.
+      assertEquals('left', flyout.getAttribute('data-position'));
+      assertEquals('100px', flyout.style.maxHeight);
+    } finally {
+      restore();
+    }
+  });
+
+  test(
+      'Unbounded share tabs flyout uses the screen origin from the host',
+      async () => {
+        await createMenuForScreenOriginTest();
+        const added: string[] = [];
+        for (const name of ['showUnboundedElement', 'hideUnboundedElement']) {
+          if (!(name in HTMLElement.prototype)) {
+            Object.defineProperty(HTMLElement.prototype, name, {
+              configurable: true,
+              value: () => Promise.resolve(),
+            });
+            added.push(name);
+          }
+        }
+        actionMenu.unboundedMenuEnabled = true;
+        actionMenu.screenOrigin = {x: 400, y: 700};
+        await microtasksFinished();
+        const restore = overrideScreenForScreenOriginTest();
+        try {
+          const flyout = await openShareTabsFlyoutForScreenOriginTest();
+          assertTrue(actionMenu.$.menu.getDialog().hasAttribute('unbounded'));
+          // 150px of screen to the right of the trigger, 410px to the left.
+          assertEquals('left', flyout.getAttribute('data-position'));
+          // The flyout's top is 800px down the screen, at its bottom edge, so
+          // it gets the minimum height (`MIN_MENU_HEIGHT_PX`).
+          assertEquals('100px', flyout.style.maxHeight);
+
+          // On a 500px screen at x = 150, neither 100px right nor 160px left
+          // fits the 320px flyout, so it drops below and clamps its indent.
+          Object.defineProperty(
+              window.screen, 'availWidth', {value: 500, configurable: true});
+          actionMenu.screenOrigin = {x: 150, y: 0};
+          asInternal(actionMenu).updateFlyoutPosition_();
+          await microtasksFinished();
+          assertEquals('bottom', flyout.getAttribute('data-position'));
+          // LTR: 500 - (150 + 10) - 320 - 16 = 4px (vs 114px from screenX = 0).
+          assertEquals(
+              '4px',
+              flyout.style.getPropertyValue('--share-tabs-flyout-indent'));
+
+          actionMenu.dir = 'rtl';
+          asInternal(actionMenu).updateFlyoutPosition_();
+          await microtasksFinished();
+          assertEquals('bottom', flyout.getAttribute('data-position'));
+          // RTL: (150 + 250) - 320 - 16 = 64px (vs 0px from screenX = 0).
+          assertEquals(
+              '64px',
+              flyout.style.getPropertyValue('--share-tabs-flyout-indent'));
+        } finally {
+          restore();
+          actionMenu.close();
+          for (const name of added) {
+            Reflect.deleteProperty(HTMLElement.prototype, name);
+          }
+        }
+      });
+
   test('Favicon group rendered in action menu', async () => {
     actionMenu.remove();
     actionMenu = document.createElement('cr-composebox-contextual-action-menu');

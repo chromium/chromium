@@ -15,7 +15,7 @@ import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {ToolMode} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import type {InputState} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
-import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestPluralStringProxy} from 'chrome://webui-test/test_plural_string_proxy.js';
@@ -733,6 +733,18 @@ suite('ContextualEntrypointAndMenuHostApi', () => {
       delete (window.screen as {availTop?: number}).availTop;
       delete (window.screen as {availHeight?: number}).availHeight;
     }
+  });
+
+  test('ForwardsScreenOriginToMenu', async () => {
+    assertEquals(null, entrypointAndMenu.$.menu.screenOrigin);
+
+    entrypointAndMenu.screenOrigin = {x: 12, y: 34};
+    await microtasksFinished();
+    assertDeepEquals({x: 12, y: 34}, entrypointAndMenu.$.menu.screenOrigin);
+
+    entrypointAndMenu.screenOrigin = null;
+    await microtasksFinished();
+    assertEquals(null, entrypointAndMenu.$.menu.screenOrigin);
   });
 
   test('UseScreenBoundsAlwaysSetsMaxHeightWhenAnchoredRight', async () => {

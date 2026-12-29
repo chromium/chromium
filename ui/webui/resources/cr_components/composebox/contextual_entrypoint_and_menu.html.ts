@@ -42,7 +42,8 @@ ${hasAllowedInputs(this.inputState) ? html`
     .shareTabsFlyoutOpen="${this.shareTabsFlyoutOpen}"
     .unboundedMenuEnabled="${this.unboundedMenuEnabled}"
     .keepOpenOnResize="${this.keepOpenOnResize}" .nonModal="${this.nonModal}"
-    .useScreenBounds="${this.useScreenBounds}" @close="${this.onMenuClose_}">
+    .useScreenBounds="${this.useScreenBounds}"
+    .screenOrigin="${this.screenOrigin}" @close="${this.onMenuClose_}">
 </cr-composebox-contextual-action-menu>
 <!--_html_template_end_-->`;
 }

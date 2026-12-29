@@ -87,6 +87,7 @@ export class ContextualEntrypointAndMenuElement extends
       keepOpenOnResize: {type: Boolean},
       nonModal: {type: Boolean},
       useScreenBounds: {type: Boolean},
+      screenOrigin: {type: Object},
       sharedTabs: {type: Array},
       // Forwarded to the entrypoint button, for hosts that move focus
       // virtually, e.g. with the arrow keys in the omnibox popup. Reflected so
@@ -123,9 +124,11 @@ export class ContextualEntrypointAndMenuElement extends
   accessor isOblongShape: boolean = false;
   accessor hasVirtualFocus: boolean = false;
   accessor keepOpenOnResize: boolean = false;
-  // See `ContextualActionMenuElement.nonModal` and `.useScreenBounds`.
+  // See `ContextualActionMenuElement.nonModal`, `.useScreenBounds` and
+  // `.screenOrigin`.
   accessor nonModal: boolean = false;
   accessor useScreenBounds: boolean = false;
+  accessor screenOrigin: {x: number, y: number}|null = null;
   protected accessor menuOpen_: boolean = false;
   accessor tabSuggestionsState: TabSuggestionsState =
       TabSuggestionsState.NOT_STARTED;
