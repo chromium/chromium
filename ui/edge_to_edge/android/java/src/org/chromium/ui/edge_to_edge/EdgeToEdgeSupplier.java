@@ -68,14 +68,11 @@ public interface EdgeToEdgeSupplier {
          *     navigation bar, regardless of whether any content is drawn into the inset.
          * @param drawWindowToEdge Whether the app is drawing into the full window, including
          *     insets.
-         * @param drawContentToEdge The {@link EdgeToEdgeDrawMode} for drawing content edge-to-edge.
+         * @param drawMode The {@link EdgeToEdgeDrawMode} for drawing content edge-to-edge.
          */
         default void onToEdgeChange(
-                @Px int bottomInset,
-                boolean drawWindowToEdge,
-                @EdgeToEdgeDrawMode int drawContentToEdge) {
-            onToEdgeChange(
-                    bottomInset, drawWindowToEdge, drawContentToEdge == EdgeToEdgeDrawMode.FULL);
+                @Px int bottomInset, boolean drawWindowToEdge, @EdgeToEdgeDrawMode int drawMode) {
+            onToEdgeChange(bottomInset, drawWindowToEdge, drawMode == EdgeToEdgeDrawMode.FULL);
         }
 
         /**
