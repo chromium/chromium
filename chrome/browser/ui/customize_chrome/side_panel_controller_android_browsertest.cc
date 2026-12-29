@@ -1130,6 +1130,33 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
                             TestTimeouts::action_timeout().InMilliseconds()))));
     }
 
+    if (!dark_mode) {
+      // With the refresh, the bottom divider under the color swatches is
+      // hidden while the top divider stays visible.
+      SCOPED_TRACE("appearance_dividers");
+      EXPECT_THAT(
+          EvalJsValue(contents, R"(
+                  (async () => {
+                    const appearance =
+                        document.querySelector('customize-chrome-app')
+                            .shadowRoot.querySelector('#appearanceElement');
+                    await appearance.updateComplete;
+                    const [top, bottom] =
+                        appearance.shadowRoot.querySelectorAll('.sp-hr');
+                    // Clear [hidden] so the check reflects the CSS rule even
+                    // when no control below the swatches is shown.
+                    bottom.hidden = false;
+                    return {
+                      top: getComputedStyle(top).display,
+                      bottom: getComputedStyle(bottom).display,
+                    };
+                  })())"),
+          base::test::DictionaryHasValues(
+              base::DictValue()
+                  .Set("top", "block")
+                  .Set("bottom", refresh_enabled() ? "none" : "block")));
+    }
+
     // Closes Customize Chrome, so that it opens again in the next color mode.
     // An open page would only switch after refetching its colors
     // asynchronously, while a new one has them once it has loaded.

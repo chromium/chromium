@@ -981,5 +981,14 @@ suite('AppearanceTest', () => {
         removeSwatchColorTokens();
       }
     });
+
+    test('bottom divider stays visible', async () => {
+      await setBackgroundImageTheme();
+
+      const dividers = appearanceElement.shadowRoot.querySelectorAll('.sp-hr');
+      assertEquals(2, dividers.length);
+      assertFalse((dividers[1] as HTMLElement).hidden);
+      assertNotStyle(dividers[1] as HTMLElement, 'display', 'none');
+    });
   });
 });
