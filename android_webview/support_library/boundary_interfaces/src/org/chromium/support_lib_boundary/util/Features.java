@@ -617,4 +617,13 @@ public class Features {
 
     // DownloadHandler.onDangerousDownloadRequested
     public static final String DANGEROUS_DOWNLOAD_HANDLER = "DANGEROUS_DOWNLOAD_HANDLER";
+
+    // SiteIsolationPolicy.getSiteIsolationMode
+    // SiteIsolationPolicy.getIsolatedSites
+    // SiteIsolationPolicy.Builder.setSiteIsolationMode
+    // SiteIsolationPolicy.Builder.setIsolatedSites
+    // SiteIsolationPolicy.Builder.build
+    // Profile.canConfigureSiteIsolationPolicy
+    // Profile.configureSiteIsolationPolicy
+    public static final String SITE_ISOLATION_POLICY = "SITE_ISOLATION_POLICY";
 }

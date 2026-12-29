@@ -170,6 +170,8 @@ import java.lang.annotation.RetentionPolicy;
     StartupCallSite.PROFILE_CONFIGURE_ISOLATED_SITES,
     StartupCallSite.PROFILE_CAN_CONFIGURE_ISOLATED_SITES,
     StartupCallSite.TEST_SHELL,
+    StartupCallSite.PROFILE_CAN_CONFIGURE_SITE_ISOLATION_POLICY,
+    StartupCallSite.PROFILE_CONFIGURE_SITE_ISOLATION_POLICY,
     StartupCallSite.COUNT,
 })
 public @interface StartupCallSite {
@@ -324,7 +326,9 @@ public @interface StartupCallSite {
     int PROFILE_CONFIGURE_ISOLATED_SITES = 149;
     int PROFILE_CAN_CONFIGURE_ISOLATED_SITES = 150;
     int TEST_SHELL = 151;
+    int PROFILE_CAN_CONFIGURE_SITE_ISOLATION_POLICY = 152;
+    int PROFILE_CONFIGURE_SITE_ISOLATION_POLICY = 153;
     // Remember to update WebViewStartupCallSite in enums.xml when adding new values here.
-    int COUNT = 152;
+    int COUNT = 154;
 }
 // LINT.ThenChange(//base/tracing/protos/chrome_track_event.proto:WebViewStartup,//tools/metrics/histograms/metadata/android/enums.xml:WebViewStartupCallSite)

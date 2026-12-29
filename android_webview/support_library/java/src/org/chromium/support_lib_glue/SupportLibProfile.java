@@ -38,8 +38,10 @@ import org.chromium.support_lib_glue.SupportLibWebViewChromiumFactory.ApiCall;
 
 import java.lang.reflect.InvocationHandler;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.BiConsumer;
@@ -527,6 +529,71 @@ public class SupportLibProfile implements ProfileBoundaryInterface {
         try (TraceEvent event =
                 TraceEvent.scoped("WebView.APICall.AndroidX.CAN_CONFIGURE_ISOLATED_SITES")) {
             return mProfileImpl.canConfigureIsolatedSites();
+        }
+    }
+
+    @Override
+    public boolean canConfigureSiteIsolationPolicy() {
+        ThreadUtils.checkUiThread();
+        recordApiCall(ApiCall.CAN_CONFIGURE_SITE_ISOLATION_POLICY);
+        try (TraceEvent event =
+                TraceEvent.scoped("WebView.APICall.AndroidX.CAN_CONFIGURE_SITE_ISOLATION_POLICY")) {
+            return mProfileImpl.canConfigureSiteIsolationPolicy();
+        }
+    }
+
+    @Override
+    public void configureSiteIsolationPolicy(
+            Consumer<BiConsumer<@SiteIsolationPolicyConfigField Integer, Object>> policy) {
+        ThreadUtils.checkUiThread();
+        recordApiCall(ApiCall.CONFIGURE_SITE_ISOLATION_POLICY);
+        try (TraceEvent event =
+                TraceEvent.scoped("WebView.APICall.AndroidX.CONFIGURE_SITE_ISOLATION_POLICY")) {
+            Objects.requireNonNull(policy, "SiteIsolationPolicy cannot be null.");
+
+            SiteIsolationPolicyBuilder builder = new SiteIsolationPolicyBuilder();
+            policy.accept(builder);
+            mProfileImpl.configureSiteIsolationPolicy(
+                    builder.mEnablePartialSiteIsolation, builder.mIsolatedSites);
+        }
+    }
+
+    private static class SiteIsolationPolicyBuilder
+            implements BiConsumer<@SiteIsolationPolicyConfigField Integer, Object> {
+        boolean mEnablePartialSiteIsolation;
+        Set<String> mIsolatedSites = Collections.emptySet();
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void accept(@SiteIsolationPolicyConfigField Integer key, Object value) {
+            switch (key) {
+                case SiteIsolationPolicyConfigField.SITE_ISOLATION_MODE:
+                    if (!(value instanceof Integer mode)) {
+                        throw new IllegalArgumentException(
+                                "SITE_ISOLATION_MODE must be an Integer");
+                    }
+                    if (mode == SiteIsolationMode.NONE) {
+                        mEnablePartialSiteIsolation = false;
+                    } else if (mode == SiteIsolationMode.PARTIAL) {
+                        mEnablePartialSiteIsolation = true;
+                    } else {
+                        throw new UnsupportedOperationException(
+                                "Unsupported site isolation mode: " + mode);
+                    }
+                    break;
+                case SiteIsolationPolicyConfigField.ISOLATED_SITES:
+                    if (!(value instanceof Set<?>)) {
+                        throw new IllegalArgumentException("ISOLATED_SITES must be a Set<String>");
+                    }
+                    mIsolatedSites = (Set<String>) value;
+                    break;
+                default:
+                    if (key < 0) {
+                        throw new UnsupportedOperationException(
+                                "The current WebView version doesn't support this config");
+                    }
+                    // Optional config keys unknown to this WebView version are safely ignored.
+            }
         }
     }
 }

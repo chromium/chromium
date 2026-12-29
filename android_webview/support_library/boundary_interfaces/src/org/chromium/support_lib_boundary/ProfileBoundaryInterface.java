@@ -11,9 +11,15 @@ import android.webkit.ServiceWorkerController;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebStorage;
 
+import androidx.annotation.IntDef;
+
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.lang.reflect.InvocationHandler;
 import java.util.List;
 import java.util.Map;
@@ -137,4 +143,31 @@ public interface ProfileBoundaryInterface {
     void configureIsolatedSites(Set<String> sites);
 
     boolean canConfigureIsolatedSites();
+
+    boolean canConfigureSiteIsolationPolicy();
+
+    /** Use negative numbers for features that are mandatory and shouldn't be ignored. */
+    @Target(ElementType.TYPE_USE)
+    @IntDef({
+        SiteIsolationPolicyConfigField.SITE_ISOLATION_MODE,
+        SiteIsolationPolicyConfigField.ISOLATED_SITES,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @interface SiteIsolationPolicyConfigField {
+        int SITE_ISOLATION_MODE = 0; /* Integer (SiteIsolationMode) */
+        int ISOLATED_SITES = 1; /* Set<String> */
+    }
+
+    @IntDef({
+        SiteIsolationMode.NONE,
+        SiteIsolationMode.PARTIAL,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @interface SiteIsolationMode {
+        int NONE = 0;
+        int PARTIAL = 1;
+    }
+
+    void configureSiteIsolationPolicy(
+            Consumer<BiConsumer<@SiteIsolationPolicyConfigField Integer, Object>> policy);
 }

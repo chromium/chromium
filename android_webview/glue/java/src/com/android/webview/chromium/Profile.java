@@ -596,4 +596,19 @@ public class Profile {
                 .browserContext
                 .canConfigureSiteIsolationPolicy();
     }
+
+    @UiThread
+    public boolean canConfigureSiteIsolationPolicy() {
+        return getInitializedState(StartupCallSite.PROFILE_CAN_CONFIGURE_SITE_ISOLATION_POLICY)
+                .browserContext
+                .canConfigureSiteIsolationPolicy();
+    }
+
+    @UiThread
+    public void configureSiteIsolationPolicy(
+            boolean enablePartialSiteIsolation, @NonNull Set<String> selectedIsolatedSites) {
+        getInitializedState(StartupCallSite.PROFILE_CONFIGURE_SITE_ISOLATION_POLICY)
+                .browserContext
+                .configureSiteIsolationPolicy(enablePartialSiteIsolation, selectedIsolatedSites);
+    }
 }

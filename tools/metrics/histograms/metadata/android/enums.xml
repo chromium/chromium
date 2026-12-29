@@ -1228,6 +1228,8 @@ chromium-metrics-reviews@google.com.
   <int value="263" label="WebViewCompat.setInset"/>
   <int value="264" label="WebSettingsCompat.setWebSearchHandledByApp"/>
   <int value="265" label="WebSettingsCompat.isWebSearchHandledByApp"/>
+  <int value="266" label="Profile.canConfigureSiteIsolationPolicy"/>
+  <int value="267" label="Profile.configureSiteIsolationPolicy"/>
 <!-- LINT.ThenChange(/android_webview/support_library/java/src/org/chromium/support_lib_glue/SupportLibWebViewChromiumFactory.java:ApiCall) -->
 
 </enum>
@@ -3907,6 +3909,8 @@ chromium-metrics-reviews@google.com.
   <int value="149" label="profileConfigureIsolatedSites"/>
   <int value="150" label="profileCanConfigureIsolatedSites"/>
   <int value="151" label="testShell"/>
+  <int value="152" label="profileCanConfigureSiteIsolationPolicy"/>
+  <int value="153" label="profileConfigureSiteIsolationPolicy"/>
 </enum>
 
 <!-- LINT.ThenChange(//base/tracing/protos/chrome_track_event.proto:WebViewStartup,//android_webview/java/src/org/chromium/android_webview/StartupCallSite.java:StartupCallSite) -->
