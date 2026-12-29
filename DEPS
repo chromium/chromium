@@ -2363,7 +2363,7 @@ deps = {
   },
 
   'src/third_party/oak/src':
-    Var('chromium_git') + '/external/github.com/project-oak/oak.git' + '@' + 'ccf9a39df8d739f221ad6e36fd6b474b451021a8',
+    Var('chromium_git') + '/external/github.com/project-oak/oak.git' + '@' + 'b9e8a09ad1f35e6ffb94023393c665d82e01792e',
 
   'src/third_party/ots/src':
     Var('chromium_git') + '/external/github.com/khaledhosny/ots.git' + '@' + Var('ots_revision'),
