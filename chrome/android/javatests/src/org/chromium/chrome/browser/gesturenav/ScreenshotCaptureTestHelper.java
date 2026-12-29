@@ -10,6 +10,8 @@ import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
 
+import org.chromium.base.ThreadUtils;
+
 /** Helper to get the screenshot captured by the native side. */
 @JNINamespace("gesturenav")
 public class ScreenshotCaptureTestHelper {
@@ -24,8 +26,13 @@ public class ScreenshotCaptureTestHelper {
     private NavScreenshotCallback mNavScreenshotCallback;
 
     void setNavScreenshotCallbackForTesting(NavScreenshotCallback callback) {
-        mNavScreenshotCallback = callback;
-        ScreenshotCaptureTestHelperJni.get().setNavScreenshotCallbackForTesting(this);
+        // Update both the Java and native callbacks on the UI thread, where navigation
+        // transition screenshots read and invoke them.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    mNavScreenshotCallback = callback;
+                    ScreenshotCaptureTestHelperJni.get().setNavScreenshotCallbackForTesting(this);
+                });
     }
 
     @CalledByNative

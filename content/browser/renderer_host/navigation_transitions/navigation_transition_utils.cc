@@ -27,6 +27,7 @@
 #include "content/browser/renderer_host/navigation_transitions/navigation_transition_config.h"
 #include "content/browser/renderer_host/render_widget_host_view_android.h"
 #include "content/public/browser/back_forward_transition_animation_manager.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/common/content_features.h"
 #include "gpu/command_buffer/client/client_shared_image.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -55,6 +56,7 @@ static int g_num_copy_requests_issued_for_testing = 0;
 // initialized); and base::NoDestructor makes sure the non-trivial destructor is
 // not invoked.
 NavigationTransitionUtils::ScreenshotCallback& GetTestScreenshotCallback() {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
   static base::NoDestructor<NavigationTransitionUtils::ScreenshotCallback>
       instance;
   return *instance;
@@ -301,8 +303,8 @@ void CacheScreenshotHardwareBufferImpl(
     auto& screenshot_callback = GetTestScreenshotCallback();
     if (screenshot_callback) {
       SkBitmap override_unused;
-      std::move(screenshot_callback)
-          .Run(entry_index, {}, false, override_unused);
+      screenshot_callback.Run(entry_index, {}, /*requested=*/false,
+                              override_unused);
     }
     NavigationEntryImpl* entry = controller->GetEntryAtIndex(entry_index);
     if (entry) {
