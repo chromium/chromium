@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 
+#include "base/gtest_prod_util.h"
 #include "base/observer_list.h"
 #include "ios/chrome/browser/shared/model/profile/mutable_profile_attributes_storage_ios.h"
 #include "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -57,9 +58,25 @@ class TestProfileManagerIOS : public ProfileManagerIOS {
   // personal profile name has been reserved yet, reserves a new one; otherwise
   // builds the already-reserved unloaded personal profile (e.g. after
   // `AccountProfileMapper::MakePersonalProfileManagedWithGaiaID()`). Must only
-  // be called when the current personal profile has not been added yet. Returns
-  // a pointer to the new object.
+  // be called when the current personal profile has not been added yet. To add
+  // a managed profile, use `AddManagedProfileWithBuilder()` from
+  // `ios/chrome/browser/signin/model/signin_test_util.h`. Returns a pointer to
+  // the new object.
   TestProfileIOS* AddProfileWithBuilder(TestProfileIOS::Builder builder);
+
+ private:
+  // Only `AddManagedProfileWithBuilder()` (via `SigninTestUtil`) and the
+  // allowlisted tests below may create a managed profile directly without
+  // signing it in via `AuthenticationService`. Other tests should use
+  // `AddManagedProfileWithBuilder()` from
+  // `ios/chrome/browser/signin/model/signin_test_util.h`.
+  friend class AuthenticationFlowTest;
+  friend class SigninTestUtil;
+  FRIEND_TEST_ALL_PREFIXES(
+      RemoteActorPolicyUtilTest,
+      NonPersonalProfileRequiresPolicyEnabledBeforeAccountInfoLoads);
+  FRIEND_TEST_ALL_PREFIXES(TestProfileManagerIOSTest,
+                           AddManagedProfileForGaiaIDWithBuilder);
 
   // Builds and adds a `TestProfileIOS` for the managed profile associated with
   // `gaia_id` using `builder`. The personal profile must already have been
@@ -70,7 +87,6 @@ class TestProfileManagerIOS : public ProfileManagerIOS {
       const GaiaId& gaia_id,
       TestProfileIOS::Builder builder);
 
- private:
   // Builds and adds a `TestProfileIOS` with `profile_name` using `builder`.
   TestProfileIOS* AddProfileWithBuilderAndName(TestProfileIOS::Builder builder,
                                                std::string_view profile_name);

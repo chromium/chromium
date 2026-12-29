@@ -65,6 +65,8 @@ NSString* const kFakeDMToken = @"fake_dm_token";
 NSString* const kFakeClientID = @"fake_client_id";
 NSString* const kFakeUserAffiliationID = @"fake_user_affiliation_id";
 
+}  // namespace
+
 class AuthenticationFlowTest : public PlatformTest {
  protected:
   AuthenticationFlowTest() = default;
@@ -963,5 +965,3 @@ TEST_F(AuthenticationFlowTest, TestInterruptReleasesFlowAfterBrowserDestroyed) {
   cleanup_run_loop.Run();
   EXPECT_EQ(nil, weak_authentication_flow);
 }
-
-}  // namespace

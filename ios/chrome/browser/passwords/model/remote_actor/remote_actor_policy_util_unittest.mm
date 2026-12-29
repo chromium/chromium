@@ -54,6 +54,8 @@ constexpr int kSparkAllowed =
 constexpr int kSparkNotAllowed =
     static_cast<int>(gemini::SparkSettingsPolicy::kNotAllowed);
 
+}  // namespace
+
 class RemoteActorPolicyUtilTest : public PlatformTest {
  protected:
   void SetUp() override {
@@ -295,5 +297,3 @@ TEST_F(RemoteActorPolicyUtilTest, IncognitoModeForcedDisallowed) {
       base::Value(static_cast<int>(IncognitoModePrefs::kForced)));
   EXPECT_FALSE(IsRemoteActorCredentialSharingAllowedByPolicy(profile_.get()));
 }
-
-}  // namespace

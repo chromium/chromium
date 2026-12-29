@@ -22,6 +22,21 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 
+// C++ bridge declared in the global (not anonymous) namespace so
+// `TestProfileManagerIOS` can friend it. Lets `AddManagedProfileWithBuilder()`
+// call `AddManagedProfileForGaiaIDWithBuilder()` without adding Objective-C
+// types to `test_profile_manager_ios.h`.
+class SigninTestUtil {
+ public:
+  static TestProfileIOS* AddManagedProfileForGaiaIDWithBuilder(
+      TestProfileManagerIOS& profile_manager,
+      const GaiaId& gaia_id,
+      TestProfileIOS::Builder builder) {
+    return profile_manager.AddManagedProfileForGaiaIDWithBuilder(
+        gaia_id, std::move(builder));
+  }
+};
+
 TestProfileIOS* AddManagedProfileWithBuilder(
     TestProfileManagerIOS& profile_manager,
     id<SystemIdentity> managed_identity,
@@ -40,8 +55,8 @@ TestProfileIOS* AddManagedProfileWithBuilder(
   builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
                             base::BindOnce(&CreateTestSyncService));
   TestProfileIOS* managed_profile =
-      profile_manager.AddManagedProfileForGaiaIDWithBuilder(
-          managed_identity.gaiaId, std::move(builder));
+      SigninTestUtil::AddManagedProfileForGaiaIDWithBuilder(
+          profile_manager, managed_identity.gaiaId, std::move(builder));
   AuthenticationService* authentication_service =
       AuthenticationServiceFactory::GetForProfile(managed_profile);
   CHECK(authentication_service);
