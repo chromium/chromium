@@ -374,6 +374,9 @@ class JArrayView;
 template <typename T>
 class JArrayViewCritical;
 
+// Declared in jni_methods.h, which includes this header.
+void CheckException(JNIEnv* env);
+
 namespace internal {
 
 template <typename T = jobject>
@@ -632,6 +635,7 @@ class JNI_ZERO_TRIVIAL_ABI
   void Set(JNIEnv* env, size_t index, const Ref& value) const {
     env->SetObjectArrayElement(this->obj(), static_cast<int32_t>(index),
                                value.obj());
+    CheckException(env);
   }
 
   JArrayView<T> CreateView(JNIEnv* env) const JNI_ZERO_LIFETIME_BOUND {
@@ -1205,6 +1209,7 @@ inline void JavaRefTypedBase<T, Base>::Set(JNIEnv* env,
 {
   env->SetObjectArrayElement(this->obj(), static_cast<int32_t>(index),
                              value.obj());
+  CheckException(env);
 }
 
 template <typename T, typename Base>

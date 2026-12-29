@@ -589,8 +589,12 @@ static ScopedJavaLocalRef<JArray<T>> NewArray(JNIEnv* env,
   JArray<T> ret = static_cast<JArray<T>>(
       internal::_JniFuncMappings<T>::NewArray(env, size));
   CheckException(env);
-  internal::_JniFuncMappings<T>::SetArrayRegion(
-      env, ret, 0, static_cast<int32_t>(size), buf.data());
+  // Skip empty spans so a null buf.data() is never passed to Set*ArrayRegion
+  // (matching JavaRefTypedBase::CopyTo).
+  if (size > 0) {
+    internal::_JniFuncMappings<T>::SetArrayRegion(
+        env, ret, 0, static_cast<int32_t>(size), buf.data());
+  }
   return jni_zero::AdoptRef(env, ret);
 }
 

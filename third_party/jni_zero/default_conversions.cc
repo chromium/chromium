@@ -63,6 +63,9 @@ std::vector<bool> FromJniPrimitiveArray<bool>(JNIEnv* env,
   jbooleanArray j_array = static_cast<jbooleanArray>(j_obj.obj());
   jsize array_jsize = env->GetArrayLength(j_array);
   size_t array_size = static_cast<size_t>(array_jsize);
+  if (array_size == 0) {
+    return ret;
+  }
   ret.resize(array_size);
 
   if (array_size <= 1024) {

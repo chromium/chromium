@@ -24,7 +24,9 @@
 namespace jni_zero {
 
 ScopedJavaLocalRef<jstring> NewAsciiString(JNIEnv* env, const char* str) {
-  return ScopedJavaLocalRef<jstring>::Adopt(env, env->NewStringUTF(str));
+  jstring ret = env->NewStringUTF(str);
+  CheckException(env);
+  return ScopedJavaLocalRef<jstring>::Adopt(env, ret);
 }
 
 ScopedJavaLocalRef<jobjectArray> CollectionToArray(
