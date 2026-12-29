@@ -355,10 +355,6 @@ found in the LICENSE file.
     <dimen name="settings_search_icon_margin">8dp</dimen>
     <dimen name="settings_row_icon_size">40dp</dimen>
     <dimen name="settings_row_icon_glyph_size">24dp</dimen>
-    <dimen name="settings_ia_row_vertical_padding">12dp</dimen>
-    <dimen name="settings_ia_row_single_line_min_height">64dp</dimen>
-    <dimen name="settings_ia_row_title_min_height">24dp</dimen>
-    <dimen name="settings_ia_row_summary_min_height">20dp</dimen>
     <dimen name="settings_detailed_title_padding">10dp</dimen>
     <dimen name="settings_detailed_title_height">48dp</dimen>
     <dimen name="settings_detailed_title_start_margin">16dp</dimen>

@@ -197,18 +197,14 @@ public class ManagedPreferencesUtils {
      * <p>This should be called from the Preference's onBindView() method.
      *
      * @param delegate The delegate that controls whether the preference is managed. May be null,
-     *     then this method only hides the managed disclaimer view, if any.
+     *     then this method does nothing.
      * @param preference The Preference that owns the view
      * @param view The View that was bound to the Preference
      */
     public static void onBindViewToPreference(
             @Nullable ManagedPreferenceDelegate delegate, Preference preference, View view) {
-        if (delegate == null) {
-            // A recycled view may have last been bound to a managed preference that uses the same
-            // layout, so clear its disclaimer. Otherwise, never managed preferences are untouched.
-            hideManagedDisclaimerView(view);
-            return;
-        }
+        // This early return prevents never managed preferences from being affected.
+        if (delegate == null) return;
 
         if (delegate.isPreferenceClickDisabled(preference)) {
             ViewUtils.setEnabledRecursive(view, false);

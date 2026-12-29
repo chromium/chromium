@@ -8,13 +8,10 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.Resources;
 import android.text.TextUtils;
 import android.util.AttributeSet;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
-import android.widget.TextView;
 
 import androidx.annotation.Px;
 import androidx.appcompat.content.res.AppCompatResources;
@@ -77,8 +74,6 @@ public class SignInPreference extends Preference
     // Whether the icon is the account's avatar, rather than the signed-out or managed icon.
     private boolean mIconIsAvatar;
     private @Nullable String mContentDescription;
-    // Whether the row uses the Settings IA heights and padding of settings_ia_preference.xml.
-    private boolean mUseSettingsIaRowSizing;
 
     private Profile mProfile;
     private PrefService mPrefService;
@@ -381,52 +376,6 @@ public class SignInPreference extends Preference
             // icons get it as view padding, so they look the same as without the ring.
             @Px int padding = mIconIsAvatar ? 0 : mProfileDataCache.getAiTierRingPadding();
             holder.findViewById(android.R.id.icon).setPadding(padding, padding, padding, padding);
-        }
-
-        if (mUseSettingsIaRowSizing) {
-            applySettingsIaRowSizing(holder);
-        }
-    }
-
-    /**
-     * Sets whether the account row uses the Settings IA row heights and padding. The account row
-     * keeps its own layout, so the sizing is applied when the row binds.
-     */
-    public void setUseSettingsIaRowSizing(boolean useSettingsIaRowSizing) {
-        if (mUseSettingsIaRowSizing == useSettingsIaRowSizing) return;
-        mUseSettingsIaRowSizing = useSettingsIaRowSizing;
-        notifyChanged();
-    }
-
-    /**
-     * Aligns account row vertical padding (12dp) and heights (64dp single-line, 68dp two-line) with
-     * {@code settings_ia_preference.xml}. Vertical padding stays on the text container so the AI
-     * tier ring avatar (which includes extra outer ring space) remains vertically centered within
-     * the same 64dp/68dp row height.
-     */
-    private void applySettingsIaRowSizing(PreferenceViewHolder holder) {
-        Resources res = getContext().getResources();
-        @Px
-        int verticalPadding = res.getDimensionPixelSize(R.dimen.settings_ia_row_vertical_padding);
-        holder.itemView.setMinimumHeight(
-                res.getDimensionPixelSize(R.dimen.settings_ia_row_single_line_min_height));
-        if (holder.findViewById(android.R.id.title) instanceof TextView titleView) {
-            titleView.setMinHeight(
-                    res.getDimensionPixelSize(R.dimen.settings_ia_row_title_min_height));
-            titleView.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-            if (titleView.getParent() instanceof View textContainer) {
-                textContainer.setMinimumHeight(0);
-                textContainer.setPadding(
-                        textContainer.getPaddingLeft(),
-                        verticalPadding,
-                        textContainer.getPaddingRight(),
-                        verticalPadding);
-            }
-        }
-        if (holder.findViewById(android.R.id.summary) instanceof TextView summaryView) {
-            summaryView.setMinHeight(
-                    res.getDimensionPixelSize(R.dimen.settings_ia_row_summary_min_height));
-            summaryView.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         }
     }
 
