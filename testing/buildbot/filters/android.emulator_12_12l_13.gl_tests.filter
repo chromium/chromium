@@ -12,3 +12,7 @@
 
 # BGRA_8888 support is poor in Android emulator.
 -GLTextureImageBackingFactoryWithReadbackTest.ReadbackToMemory/BGRA_8888
+
+# https://crbug.com/599379795
+-WrappedSkImageBackingFactoryTest.Upload/GL_Y_V_U_420_8unorm_ExtSamplerOff
+-WrappedSkImageBackingFactoryTest.UploadAndReadback/GL_Y_U_V_420_8unorm_ExtSamplerOff
