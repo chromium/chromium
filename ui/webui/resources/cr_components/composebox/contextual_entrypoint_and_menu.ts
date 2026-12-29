@@ -297,6 +297,15 @@ export class ContextualEntrypointAndMenuElement extends
     this.fire('context-menu-entrypoint-hover');
   }
 
+  // When this element stops rendering the "+" button, the button reports its
+  // Smart Tab Sharing icon gone after it has left the DOM, so the event no
+  // longer reaches this element's hosts. Fire it again from here.
+  protected onSmartTabSharingIconChanged_(e: CustomEvent<HTMLElement|null>) {
+    if (!e.composedPath().includes(this)) {
+      this.fire('smart-tab-sharing-icon-changed', e.detail);
+    }
+  }
+
   private async showMenuAtEntrypoint_() {
     const {entrypointButton, entrypoint} = this.getEntrypointElements_();
     if (entrypointButton && entrypoint) {

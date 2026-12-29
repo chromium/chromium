@@ -96,6 +96,8 @@ export class ContextualEntrypointButtonElement extends
       getLoadTimeBoolean('composeboxShowContextMenuDescription', false);
   private metricsSource_: string = loadTimeData.getString('composeboxSource');
   private eventTracker_: EventTracker = new EventTracker();
+  // The Smart Tab Sharing icon last reported to the host.
+  private smartTabSharingIcon_: HTMLElement|null = null;
 
   // Return reversed lists of restored (historical) and
   // shared tabs (selected tabs).
@@ -113,17 +115,31 @@ export class ContextualEntrypointButtonElement extends
   }
 
   override connectedCallback() {
+    // CrLitElement renders for the first time inside super.connectedCallback(),
+    // so read this before calling it.
+    const reconnected = this.hasUpdated;
     super.connectedCallback();
     this.eventTracker_.add(
         WindowProxy.getInstance().matchMedia('(width <= 264px)'), 'change',
         (e: MediaQueryListEvent) => {
           this.windowWidthBelowThreshold_ = e.matches;
         });
+    // Hosts were told the Smart Tab Sharing icon went away when this element
+    // was disconnected, so check for it again.
+    if (reconnected && this.smartTabSharingActive) {
+      this.requestUpdate();
+    }
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.eventTracker_.removeAll();
+    // Removing this element doesn't trigger updated(), so report the icon gone
+    // here.
+    if (this.smartTabSharingIcon_) {
+      this.smartTabSharingIcon_ = null;
+      this.fire('smart-tab-sharing-icon-changed', null);
+    }
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -141,6 +157,22 @@ export class ContextualEntrypointButtonElement extends
         changedProperties.has('restoredTabs') ||
         changedProperties.has('smartTabSharingActive')) {
       this.updateAriaLabel_();
+    }
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+
+    // Hosts point the Smart Tab Sharing toast at this icon. Layout changes
+    // re-create the icon, so compare elements rather than watching
+    // `smartTabSharingActive` alone. A detached element can still update, but
+    // its icon isn't on the page.
+    const icon = this.isConnected ?
+        this.shadowRoot.querySelector<HTMLElement>('.sts-active-coin') :
+        null;
+    if (icon !== this.smartTabSharingIcon_) {
+      this.smartTabSharingIcon_ = icon;
+      this.fire('smart-tab-sharing-icon-changed', icon);
     }
   }
 

@@ -118,6 +118,18 @@ suite('ContextualEntrypointAndMenu', () => {
     assertEquals(null, await entrypointAndMenu.getEntrypoint());
   });
 
+  test('reports the STS icon gone when the "+" stops rendering', async () => {
+    const whenShown = eventToPromise<CustomEvent<HTMLElement|null>>(
+        'smart-tab-sharing-icon-changed', entrypointAndMenu);
+    entrypointAndMenu.smartTabSharingActive = true;
+    assertTrue(!!(await whenShown).detail);
+
+    const whenGone = eventToPromise<CustomEvent<HTMLElement|null>>(
+        'smart-tab-sharing-icon-changed', entrypointAndMenu);
+    entrypointAndMenu.inputState = null;
+    assertEquals(null, (await whenGone).detail);
+  });
+
   test('menu does not open if entrypoint button is hidden', async () => {
     entrypointAndMenu.inputState = null;
     await microtasksFinished();

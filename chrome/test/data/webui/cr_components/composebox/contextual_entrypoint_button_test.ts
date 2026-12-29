@@ -309,6 +309,68 @@ suite('ContextualEntrypointButton', () => {
           coinIcon.getAttribute('title'));
     });
 
+    test('reports the STS icon while STS is active', async () => {
+      const whenShown = eventToPromise<CustomEvent<HTMLElement|null>>(
+          'smart-tab-sharing-icon-changed', entrypointButton);
+      entrypointButton.smartTabSharingActive = true;
+      const shown = (await whenShown).detail;
+      assertTrue(!!shown);
+      assertEquals($$(entrypointButton, '.sts-active-coin'), shown);
+
+      // Showing the description re-creates the icon.
+      const whenRecreated = eventToPromise<CustomEvent<HTMLElement|null>>(
+          'smart-tab-sharing-icon-changed', entrypointButton);
+      entrypointButton.showContextMenuDescription = true;
+      const recreated = (await whenRecreated).detail;
+      assertTrue(!!recreated);
+      assertTrue(recreated !== shown);
+      assertEquals($$(entrypointButton, '.sts-active-coin'), recreated);
+
+      const whenHidden = eventToPromise<CustomEvent<HTMLElement|null>>(
+          'smart-tab-sharing-icon-changed', entrypointButton);
+      entrypointButton.smartTabSharingActive = false;
+      assertEquals(null, (await whenHidden).detail);
+    });
+
+    test(
+        'reports the STS icon gone when removed and back when re-added',
+        async () => {
+          const whenShown = eventToPromise<CustomEvent<HTMLElement|null>>(
+              'smart-tab-sharing-icon-changed', entrypointButton);
+          entrypointButton.smartTabSharingActive = true;
+          assertTrue(!!(await whenShown).detail);
+
+          const whenRemoved = eventToPromise<CustomEvent<HTMLElement|null>>(
+              'smart-tab-sharing-icon-changed', entrypointButton);
+          entrypointButton.remove();
+          assertEquals(null, (await whenRemoved).detail);
+
+          const whenReadded = eventToPromise<CustomEvent<HTMLElement|null>>(
+              'smart-tab-sharing-icon-changed', entrypointButton);
+          document.body.appendChild(entrypointButton);
+          assertEquals(
+              $$(entrypointButton, '.sts-active-coin'),
+              (await whenReadded).detail);
+        });
+
+    test('reports no STS icon from an update after removal', async () => {
+      const whenShown = eventToPromise<CustomEvent<HTMLElement|null>>(
+          'smart-tab-sharing-icon-changed', entrypointButton);
+      entrypointButton.smartTabSharingActive = true;
+      assertTrue(!!(await whenShown).detail);
+
+      const reported: Array<HTMLElement|null> = [];
+      entrypointButton.addEventListener('smart-tab-sharing-icon-changed', e => {
+        reported.push((e as CustomEvent<HTMLElement|null>).detail);
+      });
+      // Showing the description re-creates the icon in an update that runs
+      // after the button is removed.
+      entrypointButton.showContextMenuDescription = true;
+      entrypointButton.remove();
+      await entrypointButton.updateComplete;
+      assertDeepEquals([null], reported);
+    });
+
     test(
         'STS is inactive, description hidden, has tabs (show coins)',
         async () => {

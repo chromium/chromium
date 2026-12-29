@@ -19,6 +19,7 @@ ${hasAllowedInputs(this.inputState) ? html`
       .smartTabSharingActive="${this.smartTabSharingActive}"
       @context-menu-entrypoint-click="${this.onContextMenuEntrypointClick_}"
       @context-menu-entrypoint-hover="${this.onContextMenuEntrypointHover_}"
+      @smart-tab-sharing-icon-changed="${this.onSmartTabSharingIconChanged_}"
       ?show-context-menu-description="${this.showContextMenuDescription}"
       ?has-virtual-focus="${this.hasVirtualFocus}"
       .glifAnimationState="${this.glifAnimationState}"
