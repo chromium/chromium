@@ -315,6 +315,46 @@ public class List<E> {
     parsed_file = java_parse.parse_javap_data('List.class', contents)
     self._assert_golden(expected, parsed_file)
 
+  def testParseJavapSkipsConflictingGenericBridges(self):
+    contents = """
+public abstract class org.jni_zero.Box<E extends org.jni_zero.Box<E>> {
+  public org.jni_zero.Box(E);
+  public org.jni_zero.Box(java.lang.Object);
+  public java.lang.String get();
+  public java.lang.Object get();
+  public java.lang.Object convert(org.jni_zero.Box);
+  public java.lang.String convert(E);
+  public int compareTo(java.lang.Object);
+  public final int compareTo(E);
+  public void setAll(E[]);
+  public void setAll(java.lang.Object[]);
+  public void check(E);
+  public static void check(java.lang.Object);
+  public <E extends java.lang.Number> void wrap(E);
+  public void wrap(java.lang.Object);
+  public java.lang.String remove(int);
+  public boolean remove(java.lang.Object);
+}
+"""
+    expected = """\
+public class Box<E extends Box<E>> {
+  public void <init>(@Nullable E p0);
+  public void <init>(@Nullable Object p0);
+  public void check(@Nullable E p0);
+  public int compareTo(@Nullable E p0);
+  public @Nullable String convert(@Nullable E p0);
+  public @Nullable String get();
+  public boolean remove(@Nullable Object p0);
+  public @Nullable String remove(int p0);
+  public void setAll(@Nullable E[] p0);
+  public <E extends Number> void wrap(@Nullable E p0);
+  public void wrap(@Nullable Object p0);
+  public static void check(@Nullable Object p0);
+}
+"""
+    parsed_file = java_parse.parse_javap_data('Box.class', contents)
+    self._assert_golden(expected, parsed_file)
+
   def testParseJavapWithMap(self):
     contents = """
 public interface java.util.Map<K, V> {

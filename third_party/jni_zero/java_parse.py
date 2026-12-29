@@ -232,18 +232,44 @@ def _iter_java_proxy_methods(type_resolver, interface_body):
     yield name, annotations, params_part, params, return_type
 
 
-# javap shows inherited methods from interfaces / super classes, including when
-# they are identical but with broader return types. In order to avoid
-# collisions, remove these dupes by using the first one listed.
-def _filter_duplicate_return_types(called_by_natives):
-  cbn_by_key = {}
-  for cbn in called_by_natives:
-    # Key on erased descriptors so synthetic bridge methods with raw params
-    # (e.g. Object foo(List) alongside String foo(List<?>)) are deduplicated.
-    param_descriptors = tuple(t.to_descriptor()
-                              for t in cbn.signature.param_types)
-    cbn_by_key.setdefault((cbn.name, param_descriptors), cbn)
-  return list(cbn_by_key.values())
+# javap includes synthetic bridge methods: covariant-return overrides and
+# generic-erasure bridges such as Enum.compareTo(Object) alongside compareTo(E).
+# Drop colliding overloads so generated C++ mirrors stay valid even when class
+# type parameters are instantiated as jobject.
+def _filter_duplicate_methods(called_by_natives, class_type_params):
+  class_tp_names = {tp.name for tp in class_type_params}
+  # Deduplicate on erased descriptors first so covariant-return bridges with raw
+  # or bounded-type-param args (e.g. Object foo(List) alongside
+  # String foo(List<?>), or Object foo(Number) alongside String foo(E)) are
+  # dropped. Then, for javap, map class type parameters to Object so erasure
+  # bridges like compareTo(Object) collide with compareTo(E). Prefer the
+  # overload with more class type parameters regardless of listing order.
+  passes = (False, True) if class_tp_names else (False, )
+  for map_tps_to_object in passes:
+    cbn_by_key = {}
+    for cbn in called_by_natives:
+      # Static methods and constructors are never bridges, and method type
+      # parameters can shadow class type parameters.
+      active_tps = set()
+      if class_tp_names and not cbn.static and cbn.name != '<init>':
+        active_tps = class_tp_names - {tp.name for tp in cbn.type_params}
+      param_descriptors = []
+      generic_count = 0
+      for t in cbn.signature.param_types:
+        is_class_tp = t.is_generic_type() and t.java_class.name in active_tps
+        if is_class_tp:
+          generic_count += 1
+        if is_class_tp and map_tps_to_object:
+          param_descriptors.append('[' * t.array_dimensions +
+                                   'Ljava/lang/Object;')
+        else:
+          param_descriptors.append(t.to_descriptor())
+      key = (cbn.name, cbn.static, tuple(param_descriptors))
+      prev = cbn_by_key.get(key)
+      if prev is None or generic_count > prev[0]:
+        cbn_by_key[key] = (generic_count, cbn)
+    called_by_natives = [cbn for _, cbn in cbn_by_key.values()]
+  return called_by_natives
 
 
 def _make_called_by_native_regex(is_javap):
@@ -356,7 +382,9 @@ def _parse_called_by_natives_or_javap(contents,
             'Could not parse @CalledByNative method signature:\n' + context)
 
   for c in parsed_classes:
-    c.called_by_natives = _filter_duplicate_return_types(c.called_by_natives)
+    class_type_params = c.type_resolver.type_params if is_javap else ()
+    c.called_by_natives = _filter_duplicate_methods(
+        c.called_by_natives, class_type_params=class_type_params)
 
 
 _FIELD_REGEX = re.compile(
