@@ -1172,7 +1172,6 @@ public class AwAutofillTest extends AwParameterizedTest {
     @SmallTest
     @Feature({"AndroidWebView"})
     @CommandLineFlags.Add({"disable-features=AutofillServerCommunication"})
-    @DisabledTest(message = "crbug.com/376351174")
     public void testCrossFrameCommit() throws Throwable {
         // The only reason we use a <form> inside the iframe is that this makes it easiest to
         // trigger a form submission in that frame.
@@ -1214,25 +1213,25 @@ public class AwAutofillTest extends AwParameterizedTest {
         // Fill expiration date field.
         executeJavaScriptAndWaitForResult(
                 "window.frames[1].document.body.firstElementChild.select();");
-        dispatchDownAndUpKeyEvents(KeyEvent.KEYCODE_C);
         cnt +=
                 waitForCallbackAndVerifyTypes(
                         cnt,
                         new Integer[] {
                             AUTOFILL_VIEW_EXITED, AUTOFILL_VIEW_ENTERED, AUTOFILL_VALUE_CHANGED
                         });
+        dispatchDownAndUpKeyEvents(KeyEvent.KEYCODE_C);
         cnt += waitForCallbackAndVerifyTypes(cnt, new Integer[] {AUTOFILL_VALUE_CHANGED});
         clearChangedValues();
         // Fill CVC field.
         executeJavaScriptAndWaitForResult(
                 "window.frames[2].document.body.firstElementChild.select();");
-        dispatchDownAndUpKeyEvents(KeyEvent.KEYCODE_D);
         cnt +=
                 waitForCallbackAndVerifyTypes(
                         cnt,
                         new Integer[] {
                             AUTOFILL_VIEW_EXITED, AUTOFILL_VIEW_ENTERED, AUTOFILL_VALUE_CHANGED
                         });
+        dispatchDownAndUpKeyEvents(KeyEvent.KEYCODE_D);
         cnt += waitForCallbackAndVerifyTypes(cnt, new Integer[] {AUTOFILL_VALUE_CHANGED});
         clearChangedValues();
         // Submit a form in the subframe.
