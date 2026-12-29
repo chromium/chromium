@@ -1,5 +1,5 @@
 .bypass-image {
-  background-image: url('/images/green-100x100.png');
+  background-image: image-set(url('/images/green-100x100.png?{{GET[id]}}') 1x);
   background-repeat: no-repeat;
   width: 100px;
   height: 100px;

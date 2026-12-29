@@ -5,6 +5,7 @@
   html, body { margin: 0; }
   iframe { border: none; width: 100px; height: 100px; display: block; }
 </style>
+<script src="/common/utils.js"></script>
 <script>document.documentElement.classList.add('reftest-wait');</script>
 <body></body>
 <script>
@@ -13,7 +14,8 @@
   // its green background shows through. This is the expected result once the
   // mask has loaded.
   const permissive = document.createElement('iframe');
-  permissive.src = 'support/shared-stylesheet-mask-cache-bypass-permissive.html';
+  permissive.src =
+      `support/shared-stylesheet-mask-cache-bypass-permissive.sub.html?id=${token()}`;
   window.addEventListener('message', e => {
     if (e.source === permissive.contentWindow && e.data === 'ready') {
       requestAnimationFrame(() => requestAnimationFrame(() => {

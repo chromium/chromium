@@ -5,6 +5,7 @@
   html, body { margin: 0; }
   iframe { border: none; width: 100px; height: 100px; display: block; }
 </style>
+<script src="/common/utils.js"></script>
 <script>document.documentElement.classList.add('reftest-wait');</script>
 <body></body>
 <script>
@@ -12,7 +13,8 @@
   // A permissive (no-CSP) document renders the shared background image, i.e. a
   // green box. This is the expected result once the image has loaded.
   const permissive = document.createElement('iframe');
-  permissive.src = 'support/shared-stylesheet-image-cache-bypass-permissive.html';
+  permissive.src =
+      `support/shared-stylesheet-image-cache-bypass-permissive.sub.html?id=${token()}`;
   window.addEventListener('message', e => {
     if (e.source === permissive.contentWindow && e.data === 'ready') {
       requestAnimationFrame(() => requestAnimationFrame(() => {

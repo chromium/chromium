@@ -1,0 +1,9 @@
+This is a testharness.js-based test.
+[FAIL] Constructing a CSSTranslate with a length CSSMathValue whose percentages resolve against angles for the coordinates throws a TypeError
+  assert_throws_js: function "() => new CSSTranslate(coord, CSS.px(0), CSS.px(0))" did not throw
+[FAIL] Updating CSSTranslate.x to a length CSSMathValue whose percentages resolve against angles throws a TypeError
+  assert_throws_js: function "() => result[attr] = coord" did not throw
+[FAIL] Updating CSSTranslate.y to a length CSSMathValue whose percentages resolve against angles throws a TypeError
+  assert_throws_js: function "() => result[attr] = coord" did not throw
+Harness: the test ran to completion.
+

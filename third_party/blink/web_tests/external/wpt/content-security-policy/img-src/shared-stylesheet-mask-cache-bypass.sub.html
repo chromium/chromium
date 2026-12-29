@@ -19,7 +19,8 @@
   green background would show through (a visible, non-blank box) and the test
   would fail.
 -->
-<link rel="stylesheet" href="support/shared-stylesheet-mask-cache-bypass.css">
+<!-- The id keeps this from reusing anything cached by another test. -->
+<link rel="stylesheet" href="support/shared-stylesheet-mask-cache-bypass.sub.css?id={{$id:uuid()}}">
 <style>
   html, body { margin: 0; }
   /* Prime the shared CSSImageValue off-screen so only the iframe is compared. */
@@ -36,7 +37,7 @@
   primer.onload = () => {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const iframe = document.createElement('iframe');
-      iframe.src = 'support/shared-stylesheet-mask-cache-bypass-strict.html';
+      iframe.src = 'support/shared-stylesheet-mask-cache-bypass-strict.sub.html?id={{$id}}';
       window.addEventListener('message', e => {
         if (e.source === iframe.contentWindow && e.data === 'ready') {
           requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -47,5 +48,5 @@
       document.body.appendChild(iframe);
     }));
   };
-  primer.src = 'support/shared-stylesheet-mask-cache-bypass.svg';
+  primer.src = 'support/shared-stylesheet-mask-cache-bypass.svg?{{$id}}';
 </script>

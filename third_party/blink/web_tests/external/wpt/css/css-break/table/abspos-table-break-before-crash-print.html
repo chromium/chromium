@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<!--
+  This is really a crashtest, but there's no way to express a print crashtest
+  in WPT, so we just ensure we don't render blank.
+-->
+<link rel="mismatch" href="/common/blank.html">
+<link rel="help" href="https://drafts.csswg.org/css-break/#breaking-rules">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2103842">
+<div style="height: 100px"></div>
+<div style="position: relative">
+  <table style="position: absolute; top: 20px; break-inside: avoid; height: 3000px"><tr><td>x</td></tr></table>
+</div>
+<div style="position: relative">
+  <table style="position: absolute; break-inside: avoid"><tr><td style="height: 3000px">x</td></tr><tr><td>y</td></tr></table>
+</div>
+<div style="position: relative">
+  <table style="position: absolute; top: 20px"><tr style="height: 3000px"><td>x</td></tr><tr><td>y</td></tr></table>
+</div>
+<div style="position: relative">
+  <table style="position: absolute; top: 20px"><tr><td><div style="display: inline-block; height: 3000px; width: 10px"></div></td></tr><tr><td>y</td></tr></table>
+</div>
+<div style="position: relative">
+  <table style="position: absolute; top: 20px"><caption>c</caption><tr style="height: 3000px"><td>x</td></tr><tr><td>y</td></tr></table>
+</div>
+<div style="position: relative">
+  <table style="position: absolute; top: 20px; caption-side: bottom"><caption>c</caption><tr style="height: 3000px"><td>x</td></tr><tr><td>y</td></tr></table>
+</div>
+<div style="position: relative">
+  <table style="position: absolute; top: 20px; break-inside: avoid"><caption>c</caption><tr><td style="height: 3000px">x</td></tr><tr><td>y</td></tr></table>
+</div>

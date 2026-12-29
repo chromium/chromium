@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset=utf-8>
-<link rel="stylesheet" href="shared-stylesheet-mask-cache-bypass.css">
+<link rel="stylesheet" href="shared-stylesheet-mask-cache-bypass.sub.css?id={{GET[id]}}">
 <body style="margin:0">
   <div class="bypass-mask"></div>
   <script>
@@ -13,6 +13,6 @@
       parent.postMessage('ready', '*');
     }));
     primer.onerror = () => parent.postMessage('ready', '*');
-    primer.src = 'shared-stylesheet-mask-cache-bypass.svg';
+    primer.src = 'shared-stylesheet-mask-cache-bypass.svg?{{GET[id]}}';
   </script>
 </body>
