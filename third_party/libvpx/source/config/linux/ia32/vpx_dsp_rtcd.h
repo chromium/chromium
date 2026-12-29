@@ -98,6 +98,7 @@ RTCD_EXTERN void (*vpx_d117_predictor_16x16)(uint8_t *dst, ptrdiff_t stride, con
 
 void vpx_d117_predictor_32x32_c(uint8_t *dst, ptrdiff_t stride, const uint8_t *above, const uint8_t *left);
 void vpx_d117_predictor_32x32_ssse3(uint8_t *dst, ptrdiff_t stride, const uint8_t *above, const uint8_t *left);
+void vpx_d117_predictor_32x32_avx2(uint8_t *dst, ptrdiff_t stride, const uint8_t *above, const uint8_t *left);
 RTCD_EXTERN void (*vpx_d117_predictor_32x32)(uint8_t *dst, ptrdiff_t stride, const uint8_t *above, const uint8_t *left);
 
 void vpx_d117_predictor_4x4_c(uint8_t *dst, ptrdiff_t stride, const uint8_t *above, const uint8_t *left);
@@ -114,6 +115,7 @@ RTCD_EXTERN void (*vpx_d135_predictor_16x16)(uint8_t *dst, ptrdiff_t stride, con
 
 void vpx_d135_predictor_32x32_c(uint8_t *dst, ptrdiff_t stride, const uint8_t *above, const uint8_t *left);
 void vpx_d135_predictor_32x32_ssse3(uint8_t *dst, ptrdiff_t stride, const uint8_t *above, const uint8_t *left);
+void vpx_d135_predictor_32x32_avx2(uint8_t *dst, ptrdiff_t stride, const uint8_t *above, const uint8_t *left);
 RTCD_EXTERN void (*vpx_d135_predictor_32x32)(uint8_t *dst, ptrdiff_t stride, const uint8_t *above, const uint8_t *left);
 
 void vpx_d135_predictor_4x4_c(uint8_t *dst, ptrdiff_t stride, const uint8_t *above, const uint8_t *left);
@@ -2567,6 +2569,7 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_SSSE3) vpx_d117_predictor_16x16 = vpx_d117_predictor_16x16_ssse3;
     vpx_d117_predictor_32x32 = vpx_d117_predictor_32x32_c;
     if (flags & HAS_SSSE3) vpx_d117_predictor_32x32 = vpx_d117_predictor_32x32_ssse3;
+    if (flags & HAS_AVX2) vpx_d117_predictor_32x32 = vpx_d117_predictor_32x32_avx2;
     vpx_d117_predictor_4x4 = vpx_d117_predictor_4x4_c;
     if (flags & HAS_SSSE3) vpx_d117_predictor_4x4 = vpx_d117_predictor_4x4_ssse3;
     vpx_d117_predictor_8x8 = vpx_d117_predictor_8x8_c;
@@ -2575,6 +2578,7 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_SSSE3) vpx_d135_predictor_16x16 = vpx_d135_predictor_16x16_ssse3;
     vpx_d135_predictor_32x32 = vpx_d135_predictor_32x32_c;
     if (flags & HAS_SSSE3) vpx_d135_predictor_32x32 = vpx_d135_predictor_32x32_ssse3;
+    if (flags & HAS_AVX2) vpx_d135_predictor_32x32 = vpx_d135_predictor_32x32_avx2;
     vpx_d135_predictor_4x4 = vpx_d135_predictor_4x4_c;
     if (flags & HAS_SSSE3) vpx_d135_predictor_4x4 = vpx_d135_predictor_4x4_ssse3;
     vpx_d135_predictor_8x8 = vpx_d135_predictor_8x8_c;
