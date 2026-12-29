@@ -103,6 +103,13 @@ inline constexpr char kAppBackgroundRefreshDescription[] =
     "Schedules app background refresh after some minimum period of time has "
     "passed after the last refresh.";
 
+inline constexpr char kAppBarAimFallbackSiCName[] =
+    "App Bar AIM fallback to SiC sheet";
+inline constexpr char kAppBarAimFallbackSiCDescription[] =
+    "When enabled, opens the Search in Chrome (SiC) sheet from the App Bar "
+    "AIM fallback button across NTP, webpages, and Tab Grid. Requires "
+    "#aim-cobrowse.";
+
 inline constexpr char kAppBarDisableLongPressName[] =
     "Disable App Bar long press";
 inline constexpr char kAppBarDisableLongPressDescription[] =

@@ -1135,3 +1135,10 @@ BASE_FEATURE(kDuoVerticalSidebarPageColor, base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsDuoVerticalSidebarPageColorEnabled() {
   return base::FeatureList::IsEnabled(kDuoVerticalSidebarPageColor);
 }
+
+BASE_FEATURE(kAppBarAimFallbackSiC, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsAppBarAimFallbackSiCEnabled() {
+  return IsAimCobrowseEnabled() &&
+         base::FeatureList::IsEnabled(kAppBarAimFallbackSiC);
+}

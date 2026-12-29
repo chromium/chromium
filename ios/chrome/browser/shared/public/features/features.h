@@ -952,4 +952,11 @@ BASE_DECLARE_FEATURE(kDuoVerticalSidebarPageColor);
 // Returns true if `kDuoVerticalSidebarPageColor` is enabled.
 bool IsDuoVerticalSidebarPageColorEnabled();
 
+// Enables the prototype that opens the Search in Chrome (SiC) sheet from the
+// App Bar AI Mode fallback button across NTP, webpages, and Tab Grid.
+BASE_DECLARE_FEATURE(kAppBarAimFallbackSiC);
+
+// Returns true if `kAppBarAimFallbackSiC` and AIM Co-browse are enabled.
+bool IsAppBarAimFallbackSiCEnabled();
+
 #endif  // IOS_CHROME_BROWSER_SHARED_PUBLIC_FEATURES_FEATURES_H_

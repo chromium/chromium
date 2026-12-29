@@ -3081,6 +3081,9 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      FEATURE_WITH_PARAMS_VALUE_TYPE(kAutofillSuggestionPipelineIOS,
                                     kAutofillSuggestionPipelineVariations,
                                     "AutofillSuggestionPipelineIOS")},
+    {"app-bar-aim-fallback-sic", flag_descriptions::kAppBarAimFallbackSiCName,
+     flag_descriptions::kAppBarAimFallbackSiCDescription, flags_ui::kOsIos,
+     FEATURE_VALUE_TYPE(kAppBarAimFallbackSiC)},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

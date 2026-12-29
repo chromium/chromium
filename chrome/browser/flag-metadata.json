@@ -812,6 +812,11 @@
     "expiry_milestone": 172
   },
   {
+    "name": "app-bar-aim-fallback-sic",
+    "owners": [ "alionadangla@google.com", "bling-search@google.com" ],
+    "expiry_milestone": 165
+  },
+  {
     "name": "app-bar-disable-long-press",
     "owners": [ "gambard@chromium.org", "meridian@google.com" ],
     "expiry_milestone": 163
