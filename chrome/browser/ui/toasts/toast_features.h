@@ -5,9 +5,6 @@
 #ifndef CHROME_BROWSER_UI_TOASTS_TOAST_FEATURES_H_
 #define CHROME_BROWSER_UI_TOASTS_TOAST_FEATURES_H_
 
-#include "base/feature_list.h"
-#include "base/time/time.h"
-
 namespace toast_features {
 
 }  // namespace toast_features

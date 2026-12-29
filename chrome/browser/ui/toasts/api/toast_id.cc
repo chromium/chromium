@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 
-#include <string>
 #include <string_view>
 
 #include "base/notreached.h"

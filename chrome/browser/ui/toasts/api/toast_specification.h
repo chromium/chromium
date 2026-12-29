@@ -12,13 +12,15 @@
 
 #include "base/check.h"
 #include "base/functional/callback.h"
-#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/types/pass_key.h"
 #include "base/values.h"
-#include "ui/gfx/vector_icon_types.h"
 
 class BrowserWindowInterface;
+
+namespace gfx {
+struct VectorIcon;
+}
 
 // ToastSpecification details what the toast should contain when shown.
 class ToastSpecification {

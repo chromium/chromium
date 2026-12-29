@@ -13,7 +13,6 @@
 #include "base/functional/callback.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "ui/menus/simple_menu_model.h"
 
 ToastSpecification::Builder::Builder(const gfx::VectorIcon& icon,
                                      int body_string_id)

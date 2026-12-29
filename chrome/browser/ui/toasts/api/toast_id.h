@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_UI_TOASTS_API_TOAST_ID_H_
 #define CHROME_BROWSER_UI_TOASTS_API_TOAST_ID_H_
 
-#include <string>
 #include <string_view>
 
 // Each toast is supposed to have its own unique toast id and corresponding
