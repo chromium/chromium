@@ -370,86 +370,6 @@ class AutofillMetrics {
     kMaxValue = PAYMENTS_RESULT_CLIENT_SIDE_TIMEOUT,
   };
 
-  // For measuring the network request time of various Wallet API calls. See
-  // WalletClient::RequestType.
-  // These values are persisted to logs. Entries should not be renumbered and
-  // numeric values should never be reused.
-  enum WalletApiCallMetric {
-    UNKNOWN_API_CALL = 0,  // Catch all. Should never be used.
-    ACCEPT_LEGAL_DOCUMENTS = 1,
-    AUTHENTICATE_INSTRUMENT = 2,
-    GET_FULL_WALLET = 3,
-    GET_WALLET_ITEMS = 4,
-    SAVE_TO_WALLET = 5,
-    NUM_WALLET_API_CALLS
-  };
-
-  // For measuring the frequency of errors while communicating with the Wallet
-  // server.
-  // These values are persisted to logs. Entries should not be renumbered and
-  // numeric values should never be reused.
-  enum WalletErrorMetric {
-    // Baseline metric: Issued a request to the Wallet server.
-    WALLET_ERROR_BASELINE_ISSUED_REQUEST = 0,
-    // A fatal error occurred while communicating with the Wallet server. This
-    // value has been deprecated.
-    WALLET_FATAL_ERROR_DEPRECATED = 1,
-    // Received a malformed response from the Wallet server.
-    WALLET_MALFORMED_RESPONSE = 2,
-    // A network error occurred while communicating with the Wallet server.
-    WALLET_NETWORK_ERROR = 3,
-    // The request was malformed.
-    WALLET_BAD_REQUEST = 4,
-    // Risk deny, unsupported country, or account closed.
-    WALLET_BUYER_ACCOUNT_ERROR = 5,
-    // Unknown server side error.
-    WALLET_INTERNAL_ERROR = 6,
-    // API call had missing or invalid parameters.
-    WALLET_INVALID_PARAMS = 7,
-    // Online Wallet is down.
-    WALLET_SERVICE_UNAVAILABLE = 8,
-    // User needs make a cheaper transaction or not use Online Wallet.
-    WALLET_SPENDING_LIMIT_EXCEEDED = 9,
-    // The server API version of the request is no longer supported.
-    WALLET_UNSUPPORTED_API_VERSION = 10,
-    // Catch all error type.
-    WALLET_UNKNOWN_ERROR = 11,
-    // The merchant has been blocked for Online Wallet due to some manner of
-    // compliance violation.
-    WALLET_UNSUPPORTED_MERCHANT = 12,
-    // Buyer Legal Address has a country which is unsupported by Wallet.
-    WALLET_BUYER_LEGAL_ADDRESS_NOT_SUPPORTED = 13,
-    // Wallet's Know Your Customer(KYC) action is pending/failed for this user.
-    WALLET_UNVERIFIED_KNOW_YOUR_CUSTOMER_STATUS = 14,
-    // Chrome version is unsupported or provided API key not allowed.
-    WALLET_UNSUPPORTED_USER_AGENT_OR_API_KEY = 15,
-    NUM_WALLET_ERROR_METRICS
-  };
-
-  // For measuring the frequency of "required actions" returned by the Wallet
-  // server. This is similar to the wallet::RequiredAction enum; but unlike
-  // that enum, the values in this one must remain constant over time, so that
-  // the metrics can be consistently interpreted on the server-side.
-  // These values are persisted to logs. Entries should not be renumbered and
-  // numeric values should never be reused.
-  enum WalletRequiredActionMetric {
-    // Baseline metric: Issued a request to the Wallet server.
-    WALLET_REQUIRED_ACTION_BASELINE_ISSUED_REQUEST = 0,
-    // Values from the wallet::RequiredAction enum:
-    UNKNOWN_REQUIRED_ACTION = 1,  // Catch all type.
-    GAIA_AUTH = 2,
-    PASSIVE_GAIA_AUTH = 3,
-    SETUP_WALLET = 4,
-    ACCEPT_TOS = 5,
-    UPDATE_EXPIRATION_DATE = 6,
-    UPGRADE_MIN_ADDRESS = 7,
-    CHOOSE_ANOTHER_INSTRUMENT_OR_ADDRESS = 8,
-    VERIFY_CVV = 9,
-    INVALID_FORM_FIELD = 10,
-    REQUIRE_PHONE_NUMBER = 11,
-    NUM_WALLET_REQUIRED_ACTIONS
-  };
-
   // To record whether the upload event was sent.
   // These values are persisted to logs. Entries should not be renumbered and
   // numeric values should never be reused.
@@ -825,19 +745,9 @@ class AutofillMetrics {
   // interacting with any field in it.
   static void LogParsedFormUntilInteractionTiming(base::TimeDelta duration);
 
-  // This should be called when parsing each form.
-  static void LogParseFormTiming(base::TimeDelta duration);
-
   // Logs whether the Autofill query on a credit card form is made in a secure
   // context.
   static void LogIsQueriedCreditCardFormSecure(bool is_secure);
-
-  // This should be called when the user selects the Form-Not-Secure warning
-  // suggestion to show an explanation of the warning.
-  static void LogShowedHttpNotSecureExplanation();
-
-  // Logs if there is any suggestions for an autocomplete query.
-  static void LogAutocompleteSuggestions(bool has_suggestions);
 
   // Returns the UMA metric used to track whether or not an upload was sent
   // after being triggered by |submission_source|. This is exposed for testing.
@@ -980,9 +890,6 @@ int GetFieldTypeUserEditStatusMetric(
     FieldType server_type,
     AutofillMetrics::AutofilledFieldUserEditingStatusMetric metric);
 #endif
-
-std::string GetCreditCardTypeSuffix(
-    payments::PaymentsAutofillClient::PaymentsRpcCardType card_type);
 
 const std::string_view PaymentsRpcResultToMetricsSuffix(
     payments::PaymentsAutofillClient::PaymentsRpcResult result);

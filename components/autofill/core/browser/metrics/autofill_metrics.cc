@@ -1244,11 +1244,6 @@ void AutofillMetrics::LogCreditCardSeamlessnessAtSubmissionTime(
 }
 
 // static
-void AutofillMetrics::LogParseFormTiming(base::TimeDelta duration) {
-  UMA_HISTOGRAM_TIMES("Autofill.Timing.ParseForm", duration);
-}
-
-// static
 void AutofillMetrics::LogParsedFormUntilInteractionTiming(
     base::TimeDelta duration) {
   base::UmaHistogramLongTimes("Autofill.Timing.ParseFormUntilInteraction2",
@@ -1258,12 +1253,6 @@ void AutofillMetrics::LogParsedFormUntilInteractionTiming(
 // static
 void AutofillMetrics::LogIsQueriedCreditCardFormSecure(bool is_secure) {
   UMA_HISTOGRAM_BOOLEAN("Autofill.QueriedCreditCardFormIsSecure", is_secure);
-}
-
-// static
-void AutofillMetrics::LogShowedHttpNotSecureExplanation() {
-  base::RecordAction(
-      base::UserMetricsAction("Autofill_ShowedHttpNotSecureExplanation"));
 }
 
 // static
