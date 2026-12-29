@@ -19,11 +19,13 @@ TEST_F(AutofillFeaturesIOSTest, SuggestionPipelineStagePredicates) {
     const char* stage_param;
     AutofillSuggestionPipelineStage expected_stage;
     bool expected_bam_enabled;
+    bool expected_pam_enabled;
   };
 
   const TestCase kTestCases[] = {
-      {"0", AutofillSuggestionPipelineStage::kLegacy, false},
-      {"1", AutofillSuggestionPipelineStage::kBAMAutofill, true},
+      {"0", AutofillSuggestionPipelineStage::kLegacy, false, false},
+      {"1", AutofillSuggestionPipelineStage::kBAMAutofill, true, false},
+      {"2", AutofillSuggestionPipelineStage::kPAMPasswords, true, true},
   };
 
   for (const auto& test_case : kTestCases) {
@@ -37,6 +39,8 @@ TEST_F(AutofillFeaturesIOSTest, SuggestionPipelineStagePredicates) {
     EXPECT_EQ(test_case.expected_stage, GetAutofillSuggestionPipelineStage());
     EXPECT_EQ(test_case.expected_bam_enabled,
               IsAutofillBAMSuggestionFlowEnabled());
+    EXPECT_EQ(test_case.expected_pam_enabled,
+              IsPAMPasswordSuggestionFlowEnabled());
   }
 }
 
@@ -49,6 +53,7 @@ TEST_F(AutofillFeaturesIOSTest, SuggestionPipelineDisabled) {
   EXPECT_EQ(AutofillSuggestionPipelineStage::kLegacy,
             GetAutofillSuggestionPipelineStage());
   EXPECT_FALSE(IsAutofillBAMSuggestionFlowEnabled());
+  EXPECT_FALSE(IsPAMPasswordSuggestionFlowEnabled());
 }
 
 // Tests that enabling `kAutofillSuggestionPipelineIOS` without a stage
@@ -61,6 +66,7 @@ TEST_F(AutofillFeaturesIOSTest, SuggestionPipelineDefaultStage) {
     EXPECT_EQ(AutofillSuggestionPipelineStage::kLegacy,
               GetAutofillSuggestionPipelineStage());
     EXPECT_FALSE(IsAutofillBAMSuggestionFlowEnabled());
+    EXPECT_FALSE(IsPAMPasswordSuggestionFlowEnabled());
   }
   {
     base::test::ScopedFeatureList feature_list;
@@ -70,6 +76,7 @@ TEST_F(AutofillFeaturesIOSTest, SuggestionPipelineDefaultStage) {
     EXPECT_EQ(AutofillSuggestionPipelineStage::kLegacy,
               GetAutofillSuggestionPipelineStage());
     EXPECT_FALSE(IsAutofillBAMSuggestionFlowEnabled());
+    EXPECT_FALSE(IsPAMPasswordSuggestionFlowEnabled());
   }
 }
 

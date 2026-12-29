@@ -15,6 +15,7 @@
 #import <vector>
 
 #import "base/apple/foundation_util.h"
+#import "base/check_op.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/sys_string_conversions.h"
@@ -40,6 +41,7 @@
 #import "components/password_manager/core/browser/password_manager_metrics_util.h"
 #import "components/password_manager/core/browser/password_sync_util.h"
 #import "components/password_manager/core/browser/ui/credential_ui_entry.h"
+#import "components/password_manager/core/browser/undo_password_change_controller.h"
 #import "components/password_manager/core/common/password_manager_features.h"
 #import "components/password_manager/core/common/password_manager_pref_names.h"
 #import "components/password_manager/ios/account_select_fill_data.h"
@@ -125,6 +127,9 @@ enum class PasswordInfoBarType { SAVE, UPDATE };
 
 @implementation PasswordController {
   std::unique_ptr<PasswordManagerClient> _passwordManagerClient;
+  // Non-owning pointer when `_passwordManagerClient` is
+  // `IOSChromePasswordManagerClient`, cleared before resetting it.
+  raw_ptr<IOSChromePasswordManagerClient> _chromePasswordManagerClient;
   // `PasswordManager` holds a raw_ptr to `PasswordManagerClient`, therefore
   // `_passwordManagerClient` has to outlive `_passwordManager`.
   std::unique_ptr<PasswordManager> _passwordManager;
@@ -162,7 +167,9 @@ enum class PasswordInfoBarType { SAVE, UPDATE };
     if (passwordManagerClient) {
       _passwordManagerClient = std::move(passwordManagerClient);
     } else {
-      _passwordManagerClient.reset(new IOSChromePasswordManagerClient(self));
+      auto client = std::make_unique<IOSChromePasswordManagerClient>(self);
+      _chromePasswordManagerClient = client.get();
+      _passwordManagerClient = std::move(client);
     }
     if (passwordReuseDetectionManagerClient) {
       _passwordReuseDetectionManagerClient =
@@ -197,6 +204,11 @@ enum class PasswordInfoBarType { SAVE, UPDATE };
   if (_webState) {
     _webState->RemoveObserver(_webStateObserverBridge.get());
   }
+  if (_chromePasswordManagerClient) {
+    _chromePasswordManagerClient->ResetUndoPasswordChangeController();
+    _chromePasswordManagerClient = nullptr;
+  }
+  _passwordManager.reset();
 }
 
 #pragma mark - Properties
@@ -216,6 +228,19 @@ enum class PasswordInfoBarType { SAVE, UPDATE };
 
 #pragma mark - CRWWebStateObserver
 
+- (void)webState:(web::WebState*)webState
+    didFinishNavigation:(web::NavigationContext*)navigation {
+  CHECK_EQ(_webState, webState);
+  if (!navigation->HasCommitted() || navigation->IsSameDocument()) {
+    return;
+  }
+  if (auto* undoController =
+          _passwordManagerClient->GetUndoPasswordChangeController()) {
+    undoController->OnNavigation(
+        _passwordManagerClient->GetLastCommittedOrigin(), self.ukmSourceId);
+  }
+}
+
 - (void)webStateDestroyed:(WebState*)webState {
   DCHECK_EQ(_webState, webState);
   // Disconnect the shared controller before resetting `_passwordManager` so
@@ -225,6 +250,12 @@ enum class PasswordInfoBarType { SAVE, UPDATE };
     _webState->RemoveObserver(_webStateObserverBridge.get());
     _webStateObserverBridge.reset();
     _webState = nullptr;
+  }
+  // Reset `UndoPasswordChangeController` before `_passwordManager` destroys its
+  // observed `PasswordFormCache`.
+  if (_chromePasswordManagerClient) {
+    _chromePasswordManagerClient->ResetUndoPasswordChangeController();
+    _chromePasswordManagerClient = nullptr;
   }
   _passwordManager.reset();
   _passwordManagerClient.reset();

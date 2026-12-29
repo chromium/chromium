@@ -7,10 +7,17 @@
 #import <string_view>
 
 #import "base/functional/callback_helpers.h"
+#import "base/i18n/rtl.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/scoped_refptr.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/scoped_feature_list.h"
+#import "base/test/task_environment.h"
+#import "base/test/test_future.h"
 #import "components/autofill/ios/browser/autofill_java_script_feature.h"
+#import "components/autofill/ios/browser/test_autofill_client_ios.h"
+#import "components/autofill/ios/common/features.h"
+#import "components/password_manager/core/browser/password_autofill_manager.h"
 #import "components/password_manager/core/browser/password_manager.h"
 #import "components/password_manager/core/browser/password_manager_client.h"
 #import "components/password_manager/core/browser/password_store/mock_password_store_interface.h"
@@ -25,6 +32,7 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "ui/gfx/geometry/rect_f.h"
 #import "url/gurl.h"
 #import "url/origin.h"
 
@@ -53,6 +61,15 @@ class MockPasswordManagerClient
               GetProfilePasswordStore,
               (),
               (const, override));
+};
+
+class NullUndoControllerPasswordManagerClient
+    : public MockPasswordManagerClient {
+ public:
+  password_manager::UndoPasswordChangeController*
+  GetUndoPasswordChangeController() override {
+    return nullptr;
+  }
 };
 
 }  // namespace
@@ -99,6 +116,7 @@ class IOSPasswordManagerDriverTest : public PlatformTest {
   }
 
  protected:
+  base::test::TaskEnvironment task_environment_;
   raw_ptr<web::FakeWebFramesManager, DanglingUntriaged> web_frames_manager_;
   web::FakeWebState web_state_;
   raw_ptr<IOSPasswordManagerDriver> main_frame_driver_;
@@ -421,4 +439,268 @@ TEST_F(IOSPasswordManagerDriverTest, CheckViewAreaVisible) {
   main_frame_driver_->CheckViewAreaVisible(field_id, base::DoNothing());
 
   EXPECT_OCMOCK_VERIFY(password_controller_);
+}
+
+// Tests that `GetPasswordAutofillManager` and `GetPasswordManagerDelegate`
+// return `nullptr` when `AutofillClientIOS` is missing or when Stage 2
+// (`kAutofillSuggestionPipelineIOS` `stage="2"`) is disabled (including in
+// Stage 1 BAM-only), return the driver's `PasswordAutofillManager` instance
+// when Stage 2 is enabled with a client, and return `nullptr` after `Detach()`.
+TEST_F(IOSPasswordManagerDriverTest, GetPasswordAutofillManagerAndDelegate) {
+  // Without an `AutofillClientIOS` attached to `web_state_`,
+  // `PasswordAutofillManager` is not constructed even in Stage 2.
+  {
+    base::test::ScopedFeatureList stage2_feature_list;
+    stage2_feature_list.InitAndEnableFeatureWithParameters(
+        kAutofillSuggestionPipelineIOS,
+        {{kAutofillSuggestionPipelineStageParamName, "2"}});
+    auto clientless_frame = web::FakeWebFrame::Create(
+        "clientless-frame",
+        /*is_main_frame=*/false,
+        url::Origin::Create(GURL(kMainFrameOriginUrl)));
+    web::WebFrame* clientless_frame_ptr = clientless_frame.get();
+    web_frames_manager_->AddWebFrame(std::move(clientless_frame));
+    IOSPasswordManagerDriver* clientless_driver =
+        IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
+            &web_state_, clientless_frame_ptr);
+    ASSERT_TRUE(clientless_driver);
+    EXPECT_EQ(clientless_driver->GetPasswordAutofillManager(), nullptr);
+    EXPECT_EQ(clientless_driver->GetPasswordManagerDelegate(), nullptr);
+  }
+
+  autofill::TestAutofillClientIOS autofill_client(&web_state_, /*bridge=*/nil);
+
+  // With the feature disabled, `PasswordAutofillManager` is not constructed
+  // even when `AutofillClientIOS` is attached.
+  {
+    auto disabled_frame = web::FakeWebFrame::Create(
+        "disabled-frame",
+        /*is_main_frame=*/false,
+        url::Origin::Create(GURL(kMainFrameOriginUrl)));
+    web::WebFrame* disabled_frame_ptr = disabled_frame.get();
+    web_frames_manager_->AddWebFrame(std::move(disabled_frame));
+    IOSPasswordManagerDriver* disabled_driver =
+        IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
+            &web_state_, disabled_frame_ptr);
+    ASSERT_TRUE(disabled_driver);
+    EXPECT_EQ(disabled_driver->GetPasswordAutofillManager(), nullptr);
+    EXPECT_EQ(disabled_driver->GetPasswordManagerDelegate(), nullptr);
+  }
+
+  // With Stage 1 (BAM-only) enabled, `PasswordAutofillManager` is still not
+  // constructed.
+  {
+    base::test::ScopedFeatureList stage1_feature_list;
+    stage1_feature_list.InitAndEnableFeatureWithParameters(
+        kAutofillSuggestionPipelineIOS,
+        {{kAutofillSuggestionPipelineStageParamName, "1"}});
+    auto stage1_frame = web::FakeWebFrame::Create(
+        "stage1-frame",
+        /*is_main_frame=*/false,
+        url::Origin::Create(GURL(kMainFrameOriginUrl)));
+    web::WebFrame* stage1_frame_ptr = stage1_frame.get();
+    web_frames_manager_->AddWebFrame(std::move(stage1_frame));
+    IOSPasswordManagerDriver* stage1_driver =
+        IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
+            &web_state_, stage1_frame_ptr);
+    ASSERT_TRUE(stage1_driver);
+    EXPECT_EQ(stage1_driver->GetPasswordAutofillManager(), nullptr);
+    EXPECT_EQ(stage1_driver->GetPasswordManagerDelegate(), nullptr);
+  }
+
+  base::test::ScopedFeatureList stage2_feature_list;
+  stage2_feature_list.InitAndEnableFeatureWithParameters(
+      kAutofillSuggestionPipelineIOS,
+      {{kAutofillSuggestionPipelineStageParamName, "2"}});
+
+  auto enabled_frame = web::FakeWebFrame::Create(
+      "enabled-frame",
+      /*is_main_frame=*/false, url::Origin::Create(GURL(kMainFrameOriginUrl)));
+  web::WebFrame* frame_ptr = enabled_frame.get();
+  web_frames_manager_->AddWebFrame(std::move(enabled_frame));
+
+  IOSPasswordManagerDriver* driver =
+      IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(&web_state_,
+                                                               frame_ptr);
+  ASSERT_TRUE(driver);
+  EXPECT_NE(driver->GetPasswordAutofillManager(), nullptr);
+  EXPECT_EQ(driver->GetPasswordManagerDelegate(),
+            static_cast<autofill::PasswordManagerDelegate*>(
+                driver->GetPasswordAutofillManager()));
+
+  // Release `PasswordAutofillManager` before the stack-allocated
+  // `autofill_client` goes out of scope.
+  driver->Detach();
+  EXPECT_EQ(driver->GetPasswordAutofillManager(), nullptr);
+  EXPECT_EQ(driver->GetPasswordManagerDelegate(), nullptr);
+}
+
+// Tests that `PropagateFillDataOnParsingCompletion` forwards fill data to
+// `PasswordAutofillManager` when Stage 2 is enabled.
+TEST_F(IOSPasswordManagerDriverTest,
+       PropagateFillDataForwardsToPasswordAutofillManager) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kAutofillSuggestionPipelineIOS,
+      {{kAutofillSuggestionPipelineStageParamName, "2"}});
+
+  autofill::TestAutofillClientIOS autofill_client(&web_state_, /*bridge=*/nil);
+  auto web_frame = web::FakeWebFrame::Create(
+      "pam-fill-frame",
+      /*is_main_frame=*/false, url::Origin::Create(GURL(kMainFrameOriginUrl)));
+  web::WebFrame* frame_ptr = web_frame.get();
+  web_frames_manager_->AddWebFrame(std::move(web_frame));
+
+  IOSPasswordManagerDriver* driver =
+      IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(&web_state_,
+                                                               frame_ptr);
+  ASSERT_TRUE(driver);
+  password_manager::PasswordAutofillManager* pam =
+      driver->GetPasswordAutofillManager();
+  ASSERT_TRUE(pam);
+
+  EXPECT_FALSE(pam->MaybeShowPasswordSuggestions(
+      autofill::FieldGlobalId(), gfx::RectF(), base::i18n::LEFT_TO_RIGHT));
+
+  autofill::PasswordFormFillData form_data;
+  form_data.url = GURL(kMainFrameUrl);
+  form_data.preferred_login.username_value = u"user";
+  form_data.preferred_login.password_value = u"pass";
+  form_data.wait_for_username = true;
+
+  OCMExpect([[password_controller_ ignoringNonObjectArgs]
+                processPasswordFormFillData:form_data
+                                 forFrameId:""
+                                isMainFrame:driver->IsInPrimaryMainFrame()
+                          forSecurityOrigin:driver->security_origin()])
+      .andCompareObjectAtIndex(driver->web_frame_id(), 1);
+  driver->PropagateFillDataOnParsingCompletion(form_data);
+  EXPECT_OCMOCK_VERIFY(password_controller_);
+
+  EXPECT_TRUE(pam->MaybeShowPasswordSuggestions(
+      autofill::FieldGlobalId(), gfx::RectF(), base::i18n::LEFT_TO_RIGHT));
+
+  driver->Detach();
+}
+
+// Tests that removing a `WebFrame` automatically detaches
+// `PasswordAutofillManager` even when a caller retains the driver.
+TEST_F(IOSPasswordManagerDriverTest,
+       FrameRemovalDetachesRetainedDriverPasswordAutofillManager) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kAutofillSuggestionPipelineIOS,
+      {{kAutofillSuggestionPipelineStageParamName, "2"}});
+
+  autofill::TestAutofillClientIOS autofill_client(&web_state_, /*bridge=*/nil);
+  auto web_frame = web::FakeWebFrame::Create(
+      "retained-frame",
+      /*is_main_frame=*/false, url::Origin::Create(GURL(kMainFrameOriginUrl)));
+  const std::string frame_id = web_frame->GetFrameId();
+  web::WebFrame* frame_ptr = web_frame.get();
+  web_frames_manager_->AddWebFrame(std::move(web_frame));
+
+  scoped_refptr<IOSPasswordManagerDriver> retained_driver =
+      IOSPasswordManagerDriverFactory::GetRetainableDriver(&web_state_,
+                                                           frame_ptr);
+  ASSERT_TRUE(retained_driver);
+  EXPECT_NE(retained_driver->GetPasswordAutofillManager(), nullptr);
+  EXPECT_NE(retained_driver->GetPasswordManagerDelegate(), nullptr);
+
+  web_frames_manager_->RemoveWebFrame(frame_id);
+
+  EXPECT_EQ(retained_driver->GetPasswordAutofillManager(), nullptr);
+  EXPECT_EQ(retained_driver->GetPasswordManagerDelegate(), nullptr);
+}
+
+// Tests that `PasswordAutofillManager` is not constructed when the client
+// provides a null `UndoPasswordChangeController` (e.g., `//ios/web_view`).
+TEST_F(IOSPasswordManagerDriverTest,
+       NoPasswordAutofillManagerWithoutUndoPasswordChangeController) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kAutofillSuggestionPipelineIOS,
+      {{kAutofillSuggestionPipelineStageParamName, "2"}});
+
+  NullUndoControllerPasswordManagerClient null_undo_client;
+  EXPECT_CALL(null_undo_client, GetProfilePasswordStore)
+      .WillRepeatedly(testing::Return(nullptr));
+  PasswordManager password_manager(&null_undo_client);
+
+  web::FakeWebState web_state;
+  auto web_frames_manager = std::make_unique<web::FakeWebFramesManager>();
+  auto web_frame = web::FakeWebFrame::Create(
+      "main-frame",
+      /*is_main_frame=*/true, url::Origin::Create(GURL(kMainFrameOriginUrl)));
+  web::WebFrame* frame_ptr = web_frame.get();
+  web_frames_manager->AddWebFrame(std::move(web_frame));
+  web_state.SetWebFramesManager(
+      AutofillJavaScriptFeature::GetInstance()->GetSupportedContentWorld(),
+      std::move(web_frames_manager));
+
+  autofill::TestAutofillClientIOS autofill_client(&web_state, /*bridge=*/nil);
+  IOSPasswordManagerDriverFactory::CreateForWebState(
+      &web_state, password_controller_, &password_manager);
+
+  IOSPasswordManagerDriver* driver =
+      IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(&web_state,
+                                                               frame_ptr);
+  ASSERT_TRUE(driver);
+  EXPECT_EQ(driver->GetPasswordAutofillManager(), nullptr);
+  EXPECT_EQ(driver->GetPasswordManagerDelegate(), nullptr);
+}
+
+// Tests that `FillSuggestion` on the driver correctly forwards to the bridge.
+TEST_F(IOSPasswordManagerDriverTest, FillSuggestion) {
+  std::u16string username = u"test_user";
+  std::u16string password = u"test_password";
+  std::string frame_id = main_frame_driver_->web_frame_id();
+
+  OCMExpect([password_controller_
+                fillPasswordSuggestion:username
+                              password:password
+                            forFrameId:frame_id
+                     completionHandler:[OCMArg checkWithBlock:^BOOL(void (
+                                           ^completion_handler)(BOOL)) {
+                       completion_handler(YES);
+                       return YES;
+                     }]])
+      .ignoringNonObjectArgs()
+      .andCompareObjectAtIndex(username, 0)
+      .andCompareObjectAtIndex(password, 1)
+      .andCompareObjectAtIndex(frame_id, 2);
+
+  base::test::TestFuture<bool> future;
+  main_frame_driver_->FillSuggestion(
+      username, password_manager::PasswordString(std::u16string(password)),
+      future.GetCallback());
+
+  EXPECT_TRUE(future.Get());
+  EXPECT_OCMOCK_VERIFY(password_controller_);
+}
+
+// Tests that `FillSuggestion` executes the completion callback with `false`
+// when `bridge` is `nil`.
+TEST_F(IOSPasswordManagerDriverTest, FillSuggestionFailureOnNullBridge) {
+  web::FakeWebState web_state_null_bridge;
+  auto web_frames_manager = std::make_unique<web::FakeWebFramesManager>();
+  auto web_frame = web::FakeWebFrame::Create(SysNSStringToUTF8(@"main-frame"),
+                                             /*is_main_frame=*/true);
+  web::WebFrame* frame = web_frame.get();
+  web_frames_manager->AddWebFrame(std::move(web_frame));
+  web::ContentWorld content_world =
+      AutofillJavaScriptFeature::GetInstance()->GetSupportedContentWorld();
+  web_state_null_bridge.SetWebFramesManager(content_world,
+                                            std::move(web_frames_manager));
+  IOSPasswordManagerDriverFactory::CreateForWebState(
+      &web_state_null_bridge, /*bridge=*/nil, password_manager_.get());
+  IOSPasswordManagerDriver* detached_driver =
+      IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(
+          &web_state_null_bridge, frame);
+  ASSERT_TRUE(detached_driver);
+
+  base::test::TestFuture<bool> future;
+  detached_driver->FillSuggestion(
+      u"user", password_manager::PasswordString(u"pass"), future.GetCallback());
+  EXPECT_FALSE(future.Get());
 }

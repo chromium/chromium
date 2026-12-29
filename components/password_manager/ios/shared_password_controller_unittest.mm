@@ -41,6 +41,7 @@
 #import "components/autofill/ios/browser/password_autofill_agent.h"
 #import "components/autofill/ios/browser/test_autofill_client_ios.h"
 #import "components/autofill/ios/browser/test_autofill_manager_injector.h"
+#import "components/autofill/ios/common/features.h"
 #import "components/autofill/ios/common/field_data_manager_factory_ios.h"
 #import "components/autofill/ios/form_util/child_frame_registrar.h"
 #import "components/autofill/ios/form_util/form_activity_params.h"
@@ -90,6 +91,8 @@
 
 @interface FakePasswordFormHelper : PasswordFormHelper
 @property(nonatomic, assign) BOOL triggerSubmissionPassed;
+@property(nonatomic, assign) autofill::FieldRendererId triggeredOnFieldPassed;
+@property(nonatomic, assign) std::u16string passwordFilled;
 @end
 
 @implementation FakePasswordFormHelper
@@ -100,6 +103,8 @@
                    completionHandler:
                        (nullable void (^)(BOOL))completionHandler {
   self.triggerSubmissionPassed = triggerSubmission;
+  self.triggeredOnFieldPassed = fieldRendererID;
+  self.passwordFilled = fillData.password_value;
   if (completionHandler) {
     completionHandler(YES);
   }
@@ -107,13 +112,52 @@
 @end
 
 @interface FakePasswordSuggestionHelper : PasswordSuggestionHelper
+@property(nonatomic, assign) BOOL contextualLookupCalled;
+@property(nonatomic, assign) BOOL contextlessLookupCalled;
+@property(nonatomic, assign) int contextualLookupCount;
+@property(nonatomic, assign) bool lastLikelyRealPasswordField;
+@property(nonatomic, assign) BOOL failContextualLookup;
+@property(nonatomic, assign) autofill::FieldRendererId lastFieldId;
+@property(nonatomic, assign) autofill::FormRendererId lastFormId;
+@property(nonatomic, strong) NSNumber* isPasswordFieldOverride;
+@property(nonatomic, assign) BOOL isPasswordFieldChecked;
 @end
 
 @implementation FakePasswordSuggestionHelper
+- (BOOL)isPasswordFieldOnForm:(FormSuggestionProviderQuery*)formQuery
+                     webFrame:(web::WebFrame*)webFrame {
+  self.isPasswordFieldChecked = YES;
+  if (self.isPasswordFieldOverride) {
+    return self.isPasswordFieldOverride.boolValue;
+  }
+  return formQuery.fieldType == FieldType::kObfuscated;
+}
 - (password_manager::FillDataRetrievalResult)
     passwordFillDataForUsername:(NSString*)username
              isBackupCredential:(BOOL)isBackupCredential
                      forFrameId:(const std::string&)frameId {
+  self.contextlessLookupCalled = YES;
+  auto fill_data = std::make_unique<password_manager::FillData>();
+  password_manager::FillDataRetrievalResult result(std::move(fill_data));
+  return result;
+}
+
+- (password_manager::FillDataRetrievalResult)
+    passwordFillDataForUsername:(NSString*)username
+             isBackupCredential:(BOOL)isBackupCredential
+        likelyRealPasswordField:(bool)passwordField
+                 formIdentifier:(autofill::FormRendererId)formId
+                fieldIdentifier:(autofill::FieldRendererId)fieldId
+                        frameId:(const std::string&)frameId {
+  self.contextualLookupCalled = YES;
+  self.contextualLookupCount += 1;
+  self.lastLikelyRealPasswordField = passwordField;
+  self.lastFieldId = fieldId;
+  self.lastFormId = formId;
+  if (self.failContextualLookup) {
+    return base::unexpected(
+        password_manager::FillDataRetrievalStatus::kNoFieldMatch);
+  }
   auto fill_data = std::make_unique<password_manager::FillData>();
   password_manager::FillDataRetrievalResult result(std::move(fill_data));
   return result;
@@ -421,6 +465,13 @@ class SharedPasswordControllerTest : public PlatformTest {
                                     /*is_conditional=*/true);
   }
 
+  // Context returned by `SetUpPasswordSuggestionFillTest()`.
+  struct PasswordSuggestionFillTestContext {
+    raw_ptr<web::FakeWebFrame> main_frame = nullptr;
+    FakePasswordSuggestionHelper* suggestion_helper = nil;
+    FakePasswordFormHelper* form_helper = nil;
+  };
+
   // Creates and registers a `FakeWebFrame` and returns a non-owning pointer.
   web::WebFrame* AddFakeWebFrame(const std::string& frame_id,
                                  bool is_main_frame) {
@@ -429,6 +480,55 @@ class SharedPasswordControllerTest : public PlatformTest {
     web::WebFrame* frame = web_frame.get();
     AddWebFrame(std::move(web_frame));
     return frame;
+  }
+
+  // Creates and registers a `FakeWebFrame` bound to `web_state_`'s browser
+  // state and returns a non-owning pointer.
+  web::FakeWebFrame* AddFakeWebFrameWithBrowserState(NSString* frame_id,
+                                                     bool is_main_frame) {
+    auto web_frame = web::FakeWebFrame::Create(
+        base::SysNSStringToUTF8(frame_id), is_main_frame, GURL(kTestURL));
+    web::FakeWebFrame* frame = web_frame.get();
+    frame->set_browser_state(web_state_.GetBrowserState());
+    AddWebFrame(std::move(web_frame));
+    return frame;
+  }
+
+  // Registers the main test frame (and optional remote subframe) and injects
+  // fake suggestion and form helpers into `controller_`.
+  PasswordSuggestionFillTestContext SetUpPasswordSuggestionFillTest(
+      bool add_remote_frame = false) {
+    PasswordSuggestionFillTestContext context;
+    context.main_frame =
+        AddFakeWebFrameWithBrowserState(kTestFrameID, /*is_main_frame=*/true);
+    if (add_remote_frame) {
+      AddFakeWebFrameWithBrowserState(kTestRemoteFrameID,
+                                      /*is_main_frame=*/false);
+    }
+    context.suggestion_helper = [[FakePasswordSuggestionHelper alloc]
+        initWithWebState:&web_state_
+         passwordManager:&password_manager_];
+    [controller_ setValue:context.suggestion_helper forKey:@"suggestionHelper"];
+
+    context.form_helper =
+        [[FakePasswordFormHelper alloc] initWithWebState:&web_state_];
+    [controller_ setValue:context.form_helper forKey:@"formHelper"];
+    return context;
+  }
+
+  // Dispatches a focus `FormActivityParams` event to `controller_` for `frame`.
+  void FocusFieldInFrame(web::WebFrame* frame,
+                         FormRendererId form_id,
+                         FieldRendererId field_id,
+                         FieldType field_type = FieldType::kUnknown) {
+    FormActivityParams params;
+    params.form_renderer_id = form_id;
+    params.field_renderer_id = field_id;
+    params.field_type = field_type;
+    params.type = ActivityType::kFocus;
+    [controller_ webState:&web_state_
+        didRegisterFormActivity:params
+                        inFrame:frame];
   }
 
   // Returns whether password generation is offered for an obfuscated field in
@@ -3670,6 +3770,215 @@ TEST_F(SharedPasswordControllerTest, PostDisconnectCallsAreSafeNoOps) {
   [controller_ webFramesManager:web_frames_manager_
          frameBecameUnavailable:frame->GetFrameId()];
   EXPECT_OCMOCK_VERIFY(delegate_);
+}
+
+// Tests that `fillPasswordSuggestion:` uses contextual fill data and sets
+// `triggeredOnField` when a field was focused.
+TEST_F(SharedPasswordControllerTest, FillPasswordSuggestionWithFocusedField) {
+  PasswordSuggestionFillTestContext context = SetUpPasswordSuggestionFillTest();
+
+  autofill::FormRendererId form_id(1);
+  autofill::FieldRendererId field_id(2);
+  FocusFieldInFrame(context.main_frame, form_id, field_id);
+
+  base::test::TestFuture<BOOL> future;
+  [controller_
+      fillPasswordSuggestion:u"user"
+                    password:u"pass"
+                  forFrameId:base::SysNSStringToUTF8(kTestFrameID)
+           completionHandler:base::CallbackToBlock(future.GetCallback())];
+  EXPECT_TRUE(future.Get());
+  EXPECT_TRUE(context.suggestion_helper.contextualLookupCalled);
+  EXPECT_FALSE(context.suggestion_helper.contextlessLookupCalled);
+  EXPECT_FALSE(context.suggestion_helper.lastLikelyRealPasswordField);
+  EXPECT_EQ(form_id, context.suggestion_helper.lastFormId);
+  EXPECT_EQ(field_id, context.suggestion_helper.lastFieldId);
+  EXPECT_EQ(field_id, context.form_helper.triggeredOnFieldPassed);
+  EXPECT_EQ(u"pass", context.form_helper.passwordFilled);
+}
+
+// Tests that `fillPasswordSuggestion:` fails cleanly without calling
+// contextless `FillData` lookup when no field was focused.
+TEST_F(SharedPasswordControllerTest,
+       FillPasswordSuggestionWithoutFocusedField) {
+  PasswordSuggestionFillTestContext context = SetUpPasswordSuggestionFillTest();
+
+  base::test::TestFuture<BOOL> future;
+  [controller_
+      fillPasswordSuggestion:u"user"
+                    password:u"pass"
+                  forFrameId:base::SysNSStringToUTF8(kTestFrameID)
+           completionHandler:base::CallbackToBlock(future.GetCallback())];
+  EXPECT_FALSE(future.Get());
+  EXPECT_FALSE(context.suggestion_helper.contextualLookupCalled);
+  EXPECT_FALSE(context.suggestion_helper.contextlessLookupCalled);
+  EXPECT_EQ(autofill::FieldRendererId(),
+            context.form_helper.triggeredOnFieldPassed);
+}
+
+// Tests that `fillPasswordSuggestion:` rejects filling in a different frame or
+// after the focused frame becomes unavailable.
+TEST_F(SharedPasswordControllerTest,
+       FillPasswordSuggestionRejectsCrossFrameAndUnavailableFrame) {
+  PasswordSuggestionFillTestContext context =
+      SetUpPasswordSuggestionFillTest(/*add_remote_frame=*/true);
+
+  FocusFieldInFrame(context.main_frame, autofill::FormRendererId(1),
+                    autofill::FieldRendererId(2), FieldType::kObfuscated);
+
+  // Reject fill targeting another frame.
+  {
+    base::test::TestFuture<BOOL> future;
+    [controller_
+        fillPasswordSuggestion:u"user"
+                      password:u"pass"
+                    forFrameId:base::SysNSStringToUTF8(kTestRemoteFrameID)
+             completionHandler:base::CallbackToBlock(future.GetCallback())];
+    EXPECT_FALSE(future.Get());
+  }
+
+  // Simulate focused frame destruction clearing cached focus identifiers.
+  EXPECT_CALL(password_manager_, OnIframeDetach).Times(0);
+  [controller_ webFramesManager:web_frames_manager_
+         frameBecameUnavailable:context.main_frame->GetFrameId()];
+  {
+    base::test::TestFuture<BOOL> future;
+    [controller_
+        fillPasswordSuggestion:u"user"
+                      password:u"pass"
+                    forFrameId:base::SysNSStringToUTF8(kTestFrameID)
+             completionHandler:base::CallbackToBlock(future.GetCallback())];
+    EXPECT_FALSE(future.Get());
+  }
+
+  EXPECT_FALSE(context.suggestion_helper.contextualLookupCalled);
+  EXPECT_FALSE(context.suggestion_helper.contextlessLookupCalled);
+}
+
+// Tests that `fillPasswordSuggestion:` delegates password-field classification
+// to `PasswordSuggestionHelper`, rejects obfuscated non-password fields (e.g.,
+// masked CVCs/OTPs), and never retries with `YES` on failure.
+TEST_F(SharedPasswordControllerTest,
+       FillPasswordSuggestionDoesNotCoerceNonPasswordFieldToPassword) {
+  PasswordSuggestionFillTestContext context = SetUpPasswordSuggestionFillTest();
+
+  FocusFieldInFrame(context.main_frame, autofill::FormRendererId(1),
+                    autofill::FieldRendererId(2), FieldType::kText);
+
+  context.suggestion_helper.failContextualLookup = YES;
+  {
+    base::test::TestFuture<BOOL> future;
+    [controller_
+        fillPasswordSuggestion:u"user"
+                      password:u"pass"
+                    forFrameId:base::SysNSStringToUTF8(kTestFrameID)
+             completionHandler:base::CallbackToBlock(future.GetCallback())];
+    EXPECT_FALSE(future.Get());
+  }
+  EXPECT_TRUE(context.suggestion_helper.isPasswordFieldChecked);
+  EXPECT_EQ(1, context.suggestion_helper.contextualLookupCount);
+  EXPECT_FALSE(context.suggestion_helper.lastLikelyRealPasswordField);
+  EXPECT_FALSE(context.suggestion_helper.contextlessLookupCalled);
+
+  // An obfuscated field that `PasswordSuggestionHelper` classifies as a
+  // non-password field must not be treated as `likelyRealPasswordField`.
+  FocusFieldInFrame(context.main_frame, autofill::FormRendererId(1),
+                    autofill::FieldRendererId(3), FieldType::kObfuscated);
+  context.suggestion_helper.isPasswordFieldOverride = @NO;
+  context.suggestion_helper.failContextualLookup = NO;
+  {
+    base::test::TestFuture<BOOL> future;
+    [controller_
+        fillPasswordSuggestion:u"user"
+                      password:u"pass"
+                    forFrameId:base::SysNSStringToUTF8(kTestFrameID)
+             completionHandler:base::CallbackToBlock(future.GetCallback())];
+    EXPECT_TRUE(future.Get());
+  }
+  EXPECT_EQ(2, context.suggestion_helper.contextualLookupCount);
+  EXPECT_FALSE(context.suggestion_helper.lastLikelyRealPasswordField);
+
+  context.suggestion_helper.isPasswordFieldOverride = @YES;
+  {
+    base::test::TestFuture<BOOL> future;
+    [controller_
+        fillPasswordSuggestion:u"user"
+                      password:u"pass"
+                    forFrameId:base::SysNSStringToUTF8(kTestFrameID)
+             completionHandler:base::CallbackToBlock(future.GetCallback())];
+    EXPECT_TRUE(future.Get());
+  }
+  EXPECT_EQ(3, context.suggestion_helper.contextualLookupCount);
+  EXPECT_TRUE(context.suggestion_helper.lastLikelyRealPasswordField);
+}
+
+// Tests that `fillPasswordSuggestion:` rejects untrusted pages and that
+// committed main-frame navigations reset cached focus state even when
+// navigating to an untrusted URL.
+TEST_F(SharedPasswordControllerTest,
+       FillPasswordSuggestionRejectsUntrustedUrlAndNavigationReset) {
+  PasswordSuggestionFillTestContext context = SetUpPasswordSuggestionFillTest();
+
+  FocusFieldInFrame(context.main_frame, autofill::FormRendererId(1),
+                    autofill::FieldRendererId(2), FieldType::kObfuscated);
+
+  // Untrusted committed URL rejects filling even if focus state is populated.
+  web_state_.set_trust_last_committed_url(false);
+  {
+    base::test::TestFuture<BOOL> future;
+    [controller_
+        fillPasswordSuggestion:u"user"
+                      password:u"pass"
+                    forFrameId:base::SysNSStringToUTF8(kTestFrameID)
+             completionHandler:base::CallbackToBlock(future.GetCallback())];
+    EXPECT_FALSE(future.Get());
+  }
+
+  // Committed main-frame navigation to an untrusted URL still clears focus
+  // state so restoring trust cannot fill the stale pre-navigation field.
+  web::FakeNavigationContext nav_context;
+  nav_context.SetHasCommitted(true);
+  nav_context.SetIsSameDocument(false);
+  [controller_ webState:&web_state_ didFinishNavigation:&nav_context];
+
+  web_state_.set_trust_last_committed_url(true);
+  {
+    base::test::TestFuture<BOOL> future;
+    [controller_
+        fillPasswordSuggestion:u"user"
+                      password:u"pass"
+                    forFrameId:base::SysNSStringToUTF8(kTestFrameID)
+             completionHandler:base::CallbackToBlock(future.GetCallback())];
+    EXPECT_FALSE(future.Get());
+  }
+
+  EXPECT_FALSE(context.suggestion_helper.contextualLookupCalled);
+  EXPECT_FALSE(context.suggestion_helper.contextlessLookupCalled);
+}
+
+// Tests that `SharedPasswordController -disconnect` detaches
+// `PasswordAutofillManager` on active frame drivers even when retained.
+TEST_F(SharedPasswordControllerTest,
+       DisconnectDetachesPasswordAutofillManager) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kAutofillSuggestionPipelineIOS,
+      {{kAutofillSuggestionPipelineStageParamName, "2"}});
+
+  web::WebFrame* frame = AddFakeWebFrame(base::SysNSStringToUTF8(kTestFrameID),
+                                         /*is_main_frame=*/true);
+  scoped_refptr<IOSPasswordManagerDriver> retained_driver =
+      IOSPasswordManagerDriverFactory::GetRetainableDriver(&web_state_, frame);
+  ASSERT_TRUE(retained_driver);
+  EXPECT_NE(retained_driver->GetPasswordAutofillManager(), nullptr);
+  EXPECT_NE(retained_driver->GetPasswordManagerDelegate(), nullptr);
+
+  OCMExpect([form_helper_ setDelegate:nil]);
+  OCMExpect([suggestion_helper_ disconnect]);
+  [controller_ disconnect];
+
+  EXPECT_EQ(retained_driver->GetPasswordAutofillManager(), nullptr);
+  EXPECT_EQ(retained_driver->GetPasswordManagerDelegate(), nullptr);
 }
 
 // TODO(crbug.com/40701292): Finish unit testing the rest of the public API.

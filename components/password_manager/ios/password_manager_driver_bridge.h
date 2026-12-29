@@ -54,6 +54,12 @@ struct PasswordFormGenerationData;
            forFrameId:(const std::string&)frameId
     completionHandler:(void (^)(BOOL success))completionHandler;
 
+// Fills the password form in the specified frame with username and password.
+- (void)fillPasswordSuggestion:(const std::u16string&)username
+                      password:(const std::u16string&)password
+                    forFrameId:(const std::string&)frameId
+             completionHandler:(void (^)(BOOL success))completionHandler;
+
 @end
 
 #endif  // COMPONENTS_PASSWORD_MANAGER_IOS_PASSWORD_MANAGER_DRIVER_BRIDGE_H_

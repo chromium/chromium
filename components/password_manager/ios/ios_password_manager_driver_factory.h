@@ -40,6 +40,10 @@ class IOSPasswordManagerDriverFactory
       web::WebState* web_state,
       web::WebFrame* web_frame);
 
+  // Detaches the driver associated with `web_frame`, if one has already
+  // been created, without creating a new driver.
+  static void DetachDriverForFrameIfPresent(web::WebFrame* web_frame);
+
  private:
   friend class web::WebStateUserData<IOSPasswordManagerDriverFactory>;
 

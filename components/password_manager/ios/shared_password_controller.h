@@ -110,6 +110,9 @@ class PasswordManagerClient;
 // Safe to call multiple times.
 - (void)disconnect;
 
+// Detaches all `IOSPasswordManagerDriver` instances for this controller's
+// `WebState` so they drop tab-scoped dependencies before teardown.
+- (void)detachDrivers;
 // Retrieves password fill data for a given username and frame.
 - (password_manager::FillDataRetrievalResult)
     passwordFillDataForUsername:(NSString*)username

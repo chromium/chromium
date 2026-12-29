@@ -22,6 +22,7 @@
 #import "components/password_manager/core/browser/password_manager_metrics_util.h"
 #import "components/password_manager/core/browser/password_reuse_manager.h"
 #import "components/password_manager/core/browser/sync_credentials_filter.h"
+#import "components/password_manager/core/browser/undo_password_change_controller.h"
 #import "components/password_manager/ios/password_manager_client_bridge.h"
 #import "components/prefs/pref_member.h"
 #import "components/sync/service/sync_service.h"
@@ -191,6 +192,13 @@ class IOSChromePasswordManagerClient
       const override;
   autofill::AutofillCrowdsourcingManager* GetAutofillCrowdsourcingManager()
       override;
+  password_manager::UndoPasswordChangeController*
+  GetUndoPasswordChangeController() override;
+
+  // Tears down the `UndoPasswordChangeController` before `PasswordManager`
+  // destruction. Subsequent calls to `GetUndoPasswordChangeController()` return
+  // `nullptr`.
+  void ResetUndoPasswordChangeController();
 
  private:
   // Returns the PasskeyTabHelper for the associated web state, or nullptr.
@@ -223,6 +231,12 @@ class IOSChromePasswordManagerClient
   // Helper for performing logic that is common between
   // ChromePasswordManagerClient and IOSChromePasswordManagerClient.
   password_manager::PasswordManagerClientHelper helper_;
+
+  // Controller tracking password changes that can be undone. Initialized
+  // in-place and reset via `ResetUndoPasswordChangeController()` before
+  // `PasswordManager` teardown.
+  std::optional<password_manager::UndoPasswordChangeController>
+      undo_password_change_controller_;
 
   // State tracking credential data and timestamp when Touch to Fill was used.
   struct TouchToFillState {

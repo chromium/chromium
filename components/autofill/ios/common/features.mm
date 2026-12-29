@@ -86,7 +86,8 @@ BASE_FEATURE(kAutofillSuggestionPipelineIOS, base::FEATURE_DISABLED_BY_DEFAULT);
 constexpr base::FeatureParam<AutofillSuggestionPipelineStage>::Option
     kAutofillSuggestionPipelineStageOptions[] = {
         {AutofillSuggestionPipelineStage::kLegacy, "0"},
-        {AutofillSuggestionPipelineStage::kBAMAutofill, "1"}};
+        {AutofillSuggestionPipelineStage::kBAMAutofill, "1"},
+        {AutofillSuggestionPipelineStage::kPAMPasswords, "2"}};
 
 BASE_FEATURE_ENUM_PARAM(AutofillSuggestionPipelineStage,
                         kAutofillSuggestionPipelineStageParam,

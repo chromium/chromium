@@ -97,6 +97,11 @@ class IOSPasswordManagerDriver final
   bool IsRenderFrameHostSupported() override;
   autofill::AutofillDriver* GetAutofillDriver() const override;
   base::WeakPtr<PasswordManagerDriver> AsWeakPtr() override;
+
+  // Detaches the driver from tab-scoped dependencies before `WebState`
+  // teardown; subsequent calls to `GetPasswordAutofillManager()` and
+  // `GetPasswordManagerDelegate()` return `nullptr`.
+  void Detach();
   const std::string& web_frame_id() const { return frame_id_; }
   const url::Origin& security_origin() const { return security_origin_; }
   autofill::FieldDataManager& field_data_manager() {
@@ -130,6 +135,11 @@ class IOSPasswordManagerDriver final
       password_manager_;
   std::unique_ptr<password_manager::PasswordGenerationFrameHelper>
       password_generation_helper_;
+  // Manager handling password suggestions for this frame. Created when
+  // `AutofillClientIOS`, `UndoPasswordChangeController`, and PAM password
+  // suggestions are enabled; cleared in `Detach()` before `WebState` teardown.
+  std::unique_ptr<password_manager::PasswordAutofillManager>
+      password_autofill_manager_;
   password_manager::DriverId id_;
 
   // The hash of the cached frame ID of `web_frame_`. This is cached because

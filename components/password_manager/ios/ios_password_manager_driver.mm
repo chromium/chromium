@@ -6,14 +6,24 @@
 
 #import <string>
 
+#import "base/feature_list.h"
 #import "base/functional/callback_helpers.h"
 #import "base/hash/hash.h"
+#import "base/logging.h"
 #include "base/notimplemented.h"
 #import "components/autofill/core/common/password_form_fill_data.h"
+#import "components/autofill/ios/browser/autofill_client_ios.h"
+#import "components/autofill/ios/browser/autofill_java_script_feature.h"
+#import "components/autofill/ios/common/features.h"
 #import "components/autofill/ios/common/field_data_manager_factory_ios.h"
+#import "components/password_manager/core/browser/password_autofill_manager.h"
 #import "components/password_manager/core/browser/password_generation_frame_helper.h"
 #import "components/password_manager/core/browser/password_manager.h"
 #import "components/password_manager/ios/ios_password_manager_driver_factory.h"
+#import "ios/web/public/js_messaging/web_frame.h"
+#import "ios/web/public/js_messaging/web_frames_manager.h"
+#import "ios/web/public/web_state.h"
+#import "ui/gfx/geometry/rect_f.h"
 
 using password_manager::PasswordAutofillManager;
 using password_manager::PasswordManager;
@@ -40,6 +50,18 @@ IOSPasswordManagerDriver::IOSPasswordManagerDriver(
   password_generation_helper_ =
       std::make_unique<password_manager::PasswordGenerationFrameHelper>(
           password_manager_->GetClient(), this);
+  // Skip `PasswordAutofillManager` when `UndoPasswordChangeController` is null
+  // (e.g., `//ios/web_view`), as it unconditionally dereferences it.
+  if (password_manager_->GetClient() &&
+      password_manager_->GetClient()->GetUndoPasswordChangeController()) {
+    if (auto* autofill_client =
+            autofill::AutofillClientIOS::FromWebState(web_state);
+        autofill_client && IsPAMPasswordSuggestionFlowEnabled()) {
+      password_autofill_manager_ =
+          std::make_unique<password_manager::PasswordAutofillManager>(
+              this, autofill_client, password_manager_->GetClient());
+    }
+  }
 
   // Cache these values early, so that it can be accessed after frame deletion.
   is_in_main_frame_ = web_frame->IsMainFrame();
@@ -50,7 +72,9 @@ IOSPasswordManagerDriver::IOSPasswordManagerDriver(
   }
 }
 
-IOSPasswordManagerDriver::~IOSPasswordManagerDriver() = default;
+IOSPasswordManagerDriver::~IOSPasswordManagerDriver() {
+  password_autofill_manager_.reset();
+}
 
 password_manager::DriverId IOSPasswordManagerDriver::GetId() const {
   return id_;
@@ -64,6 +88,10 @@ void IOSPasswordManagerDriver::PropagateFillDataOnParsingCompletion(
   // that.
   can_use_proactive_generation_ = false;
   pending_forms_for_proactive_generation_.clear();
+
+  if (password_autofill_manager_) {
+    password_autofill_manager_->OnAddPasswordFillData(form_data);
+  }
 
   [bridge_ processPasswordFormFillData:form_data
                             forFrameId:frame_id_
@@ -130,7 +158,21 @@ void IOSPasswordManagerDriver::FillSuggestion(
     const std::u16string& username,
     const password_manager::PasswordString& password,
     base::OnceCallback<void(bool)> success_callback) {
-  NOTIMPLEMENTED();
+  if (!bridge_ || frame_id_.empty()) {
+    if (success_callback) {
+      std::move(success_callback).Run(false);
+    }
+    return;
+  }
+
+  void (^completion_handler)(bool) = nil;
+  if (success_callback) {
+    completion_handler = base::CallbackToBlock(std::move(success_callback));
+  }
+  [bridge_ fillPasswordSuggestion:username
+                         password:password.value()
+                       forFrameId:frame_id_
+                completionHandler:completion_handler];
 }
 
 void IOSPasswordManagerDriver::FillSuggestionById(
@@ -183,14 +225,12 @@ IOSPasswordManagerDriver::GetPasswordManager() {
 
 PasswordAutofillManager*
 IOSPasswordManagerDriver::GetPasswordAutofillManager() {
-  // TODO(crbug.com/41088554): Use PasswordAutofillManager to implement password
-  // autofill on iOS.
-  return nullptr;
+  return password_autofill_manager_.get();
 }
 
 autofill::PasswordManagerDelegate*
 IOSPasswordManagerDriver::GetPasswordManagerDelegate() {
-  return nullptr;
+  return password_autofill_manager_.get();
 }
 
 bool IOSPasswordManagerDriver::IsDirectChildOfPrimaryMainFrame() const {
@@ -259,4 +299,8 @@ autofill::AutofillDriver* IOSPasswordManagerDriver::GetAutofillDriver() const {
 base::WeakPtr<password_manager::PasswordManagerDriver>
 IOSPasswordManagerDriver::AsWeakPtr() {
   return weak_factory_.GetWeakPtr();
+}
+
+void IOSPasswordManagerDriver::Detach() {
+  password_autofill_manager_.reset();
 }

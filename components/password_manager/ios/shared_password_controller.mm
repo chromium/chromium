@@ -257,8 +257,9 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
   // Identifier of the last focused field.
   FieldRendererId _lastFocusedFieldIdentifier;
 
-  // Last focused frame.
+  // Last focused frame and its field type, used to bind suggestions safely.
   base::WeakPtr<web::WebFrame> _lastFocusedFrame;
+  FieldType _lastFocusedFieldType;
 
   // A refcounted object is stored here, because otherwise the driver can
   // be deleted with the frame, and the driver needs to be alive after the
@@ -310,13 +311,30 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
     _passwordManager = passwordManager;
     _driverHelper = driverHelper;
     _proactivePasswordGeneration = NO;
+    _lastFocusedFieldType = FieldType::kUnknown;
   }
   return self;
 }
 
 - (void)dealloc {
+  [self detachDrivers];
   if (_webState) {
     _webState->RemoveObserver(_webStateObserverBridge.get());
+  }
+}
+
+- (void)detachDrivers {
+  if (_webState) {
+    web::WebFramesManager* framesManager = [self webFramesManager];
+    if (framesManager) {
+      for (web::WebFrame* frame : framesManager->GetAllWebFrames()) {
+        IOSPasswordManagerDriverFactory::DetachDriverForFrameIfPresent(frame);
+      }
+    }
+  }
+  if (_lastSubmittedPasswordManagerDriver) {
+    _lastSubmittedPasswordManagerDriver->Detach();
+    _lastSubmittedPasswordManagerDriver = nullptr;
   }
 }
 
@@ -450,6 +468,7 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
   _formGenerationData.clear();
   _isPasswordGenerated = NO;
   self.passwordGeneratedIdentifier = FieldGlobalId();
+  [self resetLastFocusedField];
 
   if (!webState->GetLastCommittedURLIfTrusted()) {
     return;
@@ -546,9 +565,9 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
     return;
   }
 
-  // Avoid keeping a pointer to a destroyed frame.
+  // Clear cached focus metadata if the destroyed frame held focus.
   if (webFrame == _lastFocusedFrame.get()) {
-    _lastFocusedFrame = nullptr;
+    [self resetLastFocusedField];
   }
 
   // Main frame becomes unavailable, submission detection will happen after the
@@ -572,6 +591,7 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
   if (!_webState) {
     return;
   }
+  [self detachDrivers];
   web::WebState* webState = _webState;
   webState->RemoveObserver(_webStateObserverBridge.get());
   _webStateObserverBridge.reset();
@@ -595,9 +615,7 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
   self.passwordGeneratedIdentifier = FieldGlobalId();
   _lastTypedfieldIdentifier = FieldRendererId();
   _lastTypedValue = nil;
-  _lastFocusedFormIdentifier = FormRendererId();
-  _lastFocusedFieldIdentifier = FieldRendererId();
-  _lastFocusedFrame = nullptr;
+  [self resetLastFocusedField];
   _driverHelper = nil;
   _passwordManager = nullptr;
   _lastSubmittedPasswordManagerDriver = nullptr;
@@ -1010,6 +1028,62 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
 
   password_manager::PasswordManagerJavaScriptFeature::GetInstance()->FillField(
       webFrame, fieldId, value, std::move(boolCallback));
+}
+
+// TODO(crbug.com/580915718): Pin the accepted form and field identifiers at
+// suggestion acceptance so a same-frame focus change during async biometric
+// reauth cannot retarget the fill.
+- (void)fillPasswordSuggestion:(const std::u16string&)username
+                      password:(const std::u16string&)password
+                    forFrameId:(const std::string&)frameId
+             completionHandler:(void (^)(BOOL success))completionHandler {
+  web::WebFrame* webFrame = [self frameWithID:frameId];
+  if (!webFrame || !_webState || !_webState->GetLastCommittedURLIfTrusted() ||
+      _lastFocusedFrame.get() != webFrame || !_lastFocusedFieldIdentifier) {
+    if (completionHandler) {
+      completionHandler(NO);
+    }
+    return;
+  }
+
+  NSString* usernameString = base::SysUTF16ToNSString(username);
+  // Classify the focused field through `PasswordSuggestionHelper` rather than
+  // trusting `FieldType::kObfuscated` alone, preventing password fill into
+  // masked non-password fields such as CVCs or OTPs.
+  FormSuggestionProviderQuery* formQuery = [[FormSuggestionProviderQuery alloc]
+      initWithFormName:@""
+        formRendererID:_lastFocusedFormIdentifier
+       fieldIdentifier:@""
+       fieldRendererID:_lastFocusedFieldIdentifier
+             fieldType:_lastFocusedFieldType
+                  type:ActivityType::kFocus
+            typedValue:@""
+               frameID:base::SysUTF8ToNSString(frameId)
+          onlyPassword:YES];
+  const bool isPasswordField =
+      [self.suggestionHelper isPasswordFieldOnForm:formQuery webFrame:webFrame];
+  password_manager::FillDataRetrievalResult fill_data_result =
+      [self.suggestionHelper
+          passwordFillDataForUsername:usernameString
+                   isBackupCredential:NO
+              likelyRealPasswordField:isPasswordField
+                       formIdentifier:_lastFocusedFormIdentifier
+                      fieldIdentifier:_lastFocusedFieldIdentifier
+                              frameId:frameId];
+
+  if (!fill_data_result.has_value()) {
+    if (completionHandler) {
+      completionHandler(NO);
+    }
+    return;
+  }
+
+  fill_data_result.value()->password_value = password;
+  [self.formHelper fillPasswordFormWithFillData:*fill_data_result.value()
+                                        inFrame:webFrame
+                               triggeredOnField:_lastFocusedFieldIdentifier
+                              triggerSubmission:NO
+                              completionHandler:completionHandler];
 }
 
 - (void)formEligibleForGenerationFound:(const PasswordFormGenerationData&)form
@@ -1470,6 +1544,14 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
   self.passwordGeneratedIdentifier = {GetLocalFrameToken(frame), newPasswordID};
 }
 
+// Resets the cached last-focused form and field metadata.
+- (void)resetLastFocusedField {
+  _lastFocusedFormIdentifier = FormRendererId();
+  _lastFocusedFieldIdentifier = FieldRendererId();
+  _lastFocusedFieldType = FieldType::kUnknown;
+  _lastFocusedFrame = nullptr;
+}
+
 // Presaves `generatedPassword` for `frame`'s driver. Returns NO if no driver is
 // available. Must only be called while connected.
 - (BOOL)presaveGeneratedPassword:(NSString*)generatedPassword
@@ -1625,9 +1707,7 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
   // not updated.
   if (!pageURL || !frame || params.input_missing ||
       params.field_type == FieldType::kContentEditable) {
-    _lastFocusedFormIdentifier = FormRendererId();
-    _lastFocusedFieldIdentifier = FieldRendererId();
-    _lastFocusedFrame = nullptr;
+    [self resetLastFocusedField];
     return;
   }
 
@@ -1640,6 +1720,7 @@ autofill::LocalFrameToken GetLocalFrameToken(web::WebFrame* frame) {
   if (params.type == ActivityType::kFocus) {
     _lastFocusedFormIdentifier = params.form_renderer_id;
     _lastFocusedFieldIdentifier = params.field_renderer_id;
+    _lastFocusedFieldType = params.field_type;
     _lastFocusedFrame = frame->AsWeakPtr();
   }
 

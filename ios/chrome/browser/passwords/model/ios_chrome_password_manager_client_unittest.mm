@@ -10,9 +10,14 @@
 
 #import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
+#import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "components/autofill/core/common/form_data.h"
+#import "components/autofill/core/common/form_field_data.h"
+#import "components/autofill/core/common/password_form_fill_data.h"
 #import "components/autofill/ios/browser/autofill_client_ios.h"
+#import "components/autofill/ios/browser/autofill_java_script_feature.h"
 #import "components/autofill/ios/browser/test_autofill_client_ios.h"
 #import "components/device_reauth/device_authenticator.h"
 #import "components/device_reauth/mock_device_auth_availability_checker.h"
@@ -20,12 +25,16 @@
 #import "components/enterprise/connectors/core/features.h"
 #import "components/infobars/core/infobar.h"
 #import "components/infobars/core/infobar_delegate.h"
+#import "components/keyed_service/core/keyed_service.h"
 #import "components/password_manager/core/browser/mock_password_form_manager_for_ui.h"
 #import "components/password_manager/core/browser/password_form.h"
 #import "components/password_manager/core/browser/password_form_manager.h"
 #import "components/password_manager/core/browser/password_form_manager_for_ui.h"
 #import "components/password_manager/core/browser/password_store/mock_password_store_interface.h"
+#import "components/password_manager/core/browser/undo_password_change_controller.h"
 #import "components/password_manager/core/common/password_manager_pref_names.h"
+#import "components/password_manager/ios/ios_password_manager_driver.h"
+#import "components/password_manager/ios/ios_password_manager_driver_factory.h"
 #import "components/prefs/testing_pref_service.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/identity_manager/account_info.h"
@@ -40,6 +49,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/passwords/model/features.h"
+#import "ios/chrome/browser/passwords/model/ios_chrome_password_reuse_manager_factory.h"
 #import "ios/chrome/browser/passwords/model/password_controller.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -50,6 +60,7 @@
 #import "ios/chrome/browser/translate/model/chrome_ios_translate_client.h"
 #import "ios/chrome/browser/web/model/chrome_web_client.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/test/scoped_testing_web_client.h"
 #import "ios/web/public/test/web_state_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -88,6 +99,11 @@ class IOSChromePasswordManagerClientTest : public PlatformTest {
             &MockReportingEventRouter::BuildMockReportingEventRouter));
     builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
                               base::BindOnce(&CreateTestSyncService));
+    builder.AddTestingFactory(
+        IOSChromePasswordReuseManagerFactory::GetInstance(),
+        base::BindOnce([](ProfileIOS&) -> std::unique_ptr<KeyedService> {
+          return nullptr;
+        }));
     profile_ = std::move(builder).Build();
     reporting_event_router_ = static_cast<MockReportingEventRouter*>(
         enterprise_connectors::IOSReportingEventRouterFactory::GetForProfile(
@@ -641,4 +657,64 @@ TEST_F(IOSChromePasswordManagerClientTest, GetPageLanguageWithoutWebState) {
   IOSChromePasswordManagerClient client(bridge);
 
   EXPECT_TRUE(client.GetPageLanguage().value().empty());
+}
+
+// Tests that main-frame navigations reset `UndoPasswordChangeController` on
+// cross-origin navigations and `WebStateDestroyed` tears it down before
+// `PasswordManager` destroys its observed `PasswordFormCache`.
+TEST_F(IOSChromePasswordManagerClientTest,
+       UndoPasswordChangeControllerNavigationAndTeardown) {
+  PasswordManagerClient* client = passwordController_.passwordManagerClient;
+  password_manager::UndoPasswordChangeController* undo_controller =
+      client->GetUndoPasswordChangeController();
+  ASSERT_TRUE(undo_controller);
+
+  web::test::LoadHtml(@"<html></html>", GURL("https://example.com/login"),
+                      web_state());
+
+  autofill::PasswordAndMetadata credential;
+  credential.username_value = u"alice";
+  credential.password_value = u"primary";
+  credential.backup_password_value = u"backup";
+  undo_controller->OnSuggestionSelected(credential);
+  EXPECT_EQ(password_manager::PasswordRecoveryState::kTroubleSigningIn,
+            undo_controller->GetState(u"alice"));
+
+  // Same-origin navigation preserves recovery state.
+  web::test::LoadHtml(@"<html></html>", GURL("https://example.com/other"),
+                      web_state());
+  EXPECT_EQ(password_manager::PasswordRecoveryState::kTroubleSigningIn,
+            undo_controller->GetState(u"alice"));
+
+  // Cross-origin navigation resets recovery state.
+  web::test::LoadHtml(@"<html></html>", GURL("https://other.example/login"),
+                      web_state());
+  EXPECT_EQ(password_manager::PasswordRecoveryState::kRegularFlow,
+            undo_controller->GetState(u"alice"));
+
+  // Subscribe `undo_controller` to `PasswordFormCache` and ensure destroying
+  // the `WebState` resets it cleanly before `PasswordManager`.
+  web::WebFramesManager* frames_manager =
+      autofill::AutofillJavaScriptFeature::GetInstance()->GetWebFramesManager(
+          web_state());
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForJSCompletionTimeout, ^bool {
+        return frames_manager->GetMainWebFrame() != nullptr;
+      }));
+  web::WebFrame* main_frame = frames_manager->GetMainWebFrame();
+  ASSERT_TRUE(main_frame);
+  IOSPasswordManagerDriver* driver =
+      IOSPasswordManagerDriverFactory::FromWebStateAndWebFrame(web_state(),
+                                                               main_frame);
+  ASSERT_TRUE(driver);
+
+  autofill::FormFieldData password_field;
+  password_field.set_renderer_id(autofill::FieldRendererId(10));
+  password_field.set_is_focusable(true);
+  password_manager::PasswordForm login_form;
+  login_form.password_element_renderer_id = password_field.renderer_id();
+  login_form.form_data.set_fields({password_field});
+  undo_controller->OnLoginPotentiallyFailed(driver, login_form);
+
+  web_state_.reset();
 }

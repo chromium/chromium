@@ -53,6 +53,18 @@ IOSPasswordManagerDriverFactory::GetRetainableDriver(web::WebState* web_state,
 }
 
 // static
+void IOSPasswordManagerDriverFactory::DetachDriverForFrameIfPresent(
+    web::WebFrame* web_frame) {
+  if (!web_frame) {
+    return;
+  }
+  if (auto* helper =
+          IOSPasswordManagerWebFrameDriverHelper::FromWebFrame(web_frame)) {
+    helper->driver()->Detach();
+  }
+}
+
+// static
 void IOSPasswordManagerWebFrameDriverHelper::CreateForWebFrame(
     web::WebState* web_state,
     id<PasswordManagerDriverBridge> bridge,
@@ -83,4 +95,6 @@ IOSPasswordManagerWebFrameDriverHelper::IOSPasswordManagerWebFrameDriverHelper(
                                                             driver_id))) {}
 
 IOSPasswordManagerWebFrameDriverHelper::
-    ~IOSPasswordManagerWebFrameDriverHelper() = default;
+    ~IOSPasswordManagerWebFrameDriverHelper() {
+  driver_->Detach();
+}

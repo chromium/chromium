@@ -119,7 +119,8 @@ IOSChromePasswordManagerClient::IOSChromePasswordManagerClient(
       credentials_filter_(this),
       log_router_(
           ios::PasswordManagerLogRouterFactory::GetForProfile(bridge_.profile)),
-      helper_(this) {
+      helper_(this),
+      undo_password_change_controller_(std::in_place) {
   saving_passwords_enabled_.Init(
       password_manager::prefs::kCredentialsEnableService, GetPrefs());
 }
@@ -551,9 +552,11 @@ IOSChromePasswordManagerClient::GetWebAuthnCredentialsDelegateForDriver(
       !base::FeatureList::IsEnabled(kIOSPasskeyConditionalLoginWithShim)) {
     return nullptr;
   }
-
-  return webauthn::IOSWebAuthnCredentialsDelegateFactory::GetFactory(
-             bridge_.webState)
+  web::WebState* web_state = bridge_.webState;
+  if (!web_state || web_state->IsBeingDestroyed() || !driver) {
+    return nullptr;
+  }
+  return webauthn::IOSWebAuthnCredentialsDelegateFactory::GetFactory(web_state)
       ->GetDelegateForFrameId(
           static_cast<IOSPasswordManagerDriver*>(driver)->web_frame_id());
 }
@@ -603,4 +606,13 @@ void IOSChromePasswordManagerClient::RecordPasswordLogin(
   }
   passkey_tab_helper->RecordPasswordLogin(
       base::UTF16ToUTF8(credentials.username_value), origin);
+}
+
+password_manager::UndoPasswordChangeController*
+IOSChromePasswordManagerClient::GetUndoPasswordChangeController() {
+  return base::OptionalToPtr(undo_password_change_controller_);
+}
+
+void IOSChromePasswordManagerClient::ResetUndoPasswordChangeController() {
+  undo_password_change_controller_.reset();
 }

@@ -111,6 +111,7 @@ inline constexpr char kAutofillSuggestionPipelineStageParamName[] = "stage";
 enum class AutofillSuggestionPipelineStage {
   kLegacy = 0,
   kBAMAutofill = 1,
+  kPAMPasswords = 2,
 };
 
 BASE_DECLARE_FEATURE_PARAM(AutofillSuggestionPipelineStage,
@@ -166,6 +167,13 @@ BASE_DECLARE_FEATURE(kAutofillUseMainFrameSecurityOriginIos);
 inline bool IsAutofillBAMSuggestionFlowEnabled() {
   return GetAutofillSuggestionPipelineStage() >=
          AutofillSuggestionPipelineStage::kBAMAutofill;
+}
+
+// Returns true if password suggestions are routed through
+// `PasswordAutofillManager`.
+inline bool IsPAMPasswordSuggestionFlowEnabled() {
+  return GetAutofillSuggestionPipelineStage() >=
+         AutofillSuggestionPipelineStage::kPAMPasswords;
 }
 
 #endif  // COMPONENTS_AUTOFILL_IOS_COMMON_FEATURES_H_
