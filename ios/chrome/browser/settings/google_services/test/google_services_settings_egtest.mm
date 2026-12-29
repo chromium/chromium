@@ -2,9 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
-#import "components/policy/core/common/policy_loader_ios_constants.h"
 #import "components/policy/policy_constants.h"
 #import "components/signin/internal/identity_manager/account_capabilities_constants.h"
 #import "components/signin/public/base/signin_pref_names.h"
@@ -352,32 +350,6 @@ void SetSigninEnterprisePolicyValue(BrowserSigninMode signinMode) {
   [[EarlGrey selectElementWithMatcher:self.scrollViewMatcher]
       performAction:grey_scrollToContentEdgeWithStartPoint(kGREYContentEdgeTop,
                                                            0.1f, 0.1f)];
-}
-
-// Enables the BrowserSigninMode::kDisabled Enterprise policy that disables
-// sign-in entry points across Chrome.
-- (void)setUpSigninDisabledEnterprisePolicy {
-  NSDictionary* policy = @{
-    base::SysUTF8ToNSString(policy::key::kBrowserSignin) :
-        [NSNumber numberWithInt:(int)BrowserSigninMode::kDisabled]
-  };
-
-  [[NSUserDefaults standardUserDefaults]
-      setObject:policy
-         forKey:kPolicyLoaderIOSConfigurationKey];
-}
-
-// Enables the BrowserSigninMode::kForced Enterprise policy that disables the
-// allow sign-in item in Google Service Settings.
-- (void)setUpSigninForcedEnterprisePolicy {
-  NSDictionary* policy = @{
-    base::SysUTF8ToNSString(policy::key::kBrowserSignin) :
-        [NSNumber numberWithInt:(int)BrowserSigninMode::kForced]
-  };
-
-  [[NSUserDefaults standardUserDefaults]
-      setObject:policy
-         forKey:kPolicyLoaderIOSConfigurationKey];
 }
 
 // Returns grey matcher for a cell with `titleID` and `detailTextID`.

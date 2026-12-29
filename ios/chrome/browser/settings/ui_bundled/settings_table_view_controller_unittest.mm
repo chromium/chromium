@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/settings/ui_bundled/settings_table_view_controller.h"
 
+#import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
 #import "base/apple/foundation_util.h"
@@ -15,6 +16,7 @@
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/test/task_environment.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
@@ -162,17 +164,9 @@ class SettingsTableViewControllerTest
     auth_service_->SignIn(fake_identity_,
                           signin_metrics::AccessPoint::kStartPage);
     sync_service_->SetSignedIn(signin::ConsentLevel::kSignin);
-
-    // Make sure there is no pre-existing policy present.
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:kPolicyLoaderIOSConfigurationKey];
   }
 
   void TearDown() override {
-    // Cleanup any policies left from the test.
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:kPolicyLoaderIOSConfigurationKey];
-
     [static_cast<SettingsTableViewController*>(controller())
         settingsWillBeDismissed];
     LegacyChromeTableViewControllerTest::TearDown();
@@ -217,17 +211,6 @@ class SettingsTableViewControllerTest
     controller.snackbarHandler =
         HandlerForProtocol(dispatcher, SnackbarCommands);
     return controller;
-  }
-
-  void AddSigninDisabledEnterprisePolicy() {
-    NSDictionary* policy = @{
-      base::SysUTF8ToNSString(policy::key::kBrowserSignin) : [NSNumber
-          numberWithInt:static_cast<int>(BrowserSigninMode::kDisabled)]
-    };
-
-    [[NSUserDefaults standardUserDefaults]
-        setObject:policy
-           forKey:kPolicyLoaderIOSConfigurationKey];
   }
 
   PrefService* GetLocalState() {
@@ -576,7 +559,12 @@ TEST_F(SettingsTableViewControllerTest,
 // Verifies that the sign-in setting item is replaced by the managed sign-in
 // item if sign-in is disabled by policy.
 TEST_F(SettingsTableViewControllerTest, SigninDisabledByPolicy) {
-  AddSigninDisabledEnterprisePolicy();
+  NSDictionary* policy = @{
+    base::SysUTF8ToNSString(policy::key::kBrowserSignin) :
+        @(static_cast<int>(BrowserSigninMode::kDisabled)),
+  };
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      kPolicyLoaderIOSConfigurationKey, policy);
   GetLocalState()->SetInteger(prefs::kBrowserSigninPolicy,
                               static_cast<int>(BrowserSigninMode::kDisabled));
   CreateController();
@@ -714,8 +702,8 @@ TEST_F(SettingsTableViewControllerTest, HasSiteSettingsMenuItem) {
 // Verifies that Backend Promo Debug Tools item is in the Debug section when
 // enabled.
 TEST_F(SettingsTableViewControllerTest, HasBackendPromoDebugToolsItem) {
-  [[NSUserDefaults standardUserDefaults] setBool:YES
-                                          forKey:@"ShowBackendPromoDebugTools"];
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      @"ShowBackendPromoDebugTools", @YES);
 
   CreateController();
   CheckController();
@@ -723,9 +711,6 @@ TEST_F(SettingsTableViewControllerTest, HasBackendPromoDebugToolsItem) {
   EXPECT_TRUE([controller().tableViewModel
       hasItemForItemType:SettingsItemTypeBackendPromoDebugTools
        sectionIdentifier:SettingsSectionIdentifierDebug]);
-
-  [[NSUserDefaults standardUserDefaults]
-      removeObjectForKey:@"ShowBackendPromoDebugTools"];
 }
 
 // Verifies that the default browser blue dot is displayed when indicated.
@@ -1161,11 +1146,11 @@ TEST_F(SettingsTableViewControllerTest,
 TEST_F(SettingsTableViewControllerTest,
        TestMemoryDebuggingPrefChangedAfterUserDefaultsDisabled) {
   GetLocalState()->SetBoolean(prefs::kShowMemoryDebuggingTools, false);
-  [[NSUserDefaults standardUserDefaults] setBool:YES
-                                          forKey:@"EnableMemoryDebugging"];
-  CreateControllerWithoutView();
-  [[NSUserDefaults standardUserDefaults]
-      removeObjectForKey:@"EnableMemoryDebugging"];
+  {
+    base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+        @"EnableMemoryDebugging", @YES);
+    CreateControllerWithoutView();
+  }
 
   CheckController();
 

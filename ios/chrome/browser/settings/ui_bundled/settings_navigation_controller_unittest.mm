@@ -51,8 +51,6 @@
 
 namespace {
 
-NSString* const kSpdyProxyEnabled = @"SpdyProxyEnabled";
-
 using testing::ReturnRef;
 
 class SettingsNavigationControllerTest : public PlatformTest {
@@ -93,23 +91,9 @@ class SettingsNavigationControllerTest : public PlatformTest {
     TemplateURLService* template_url_service =
         ios::TemplateURLServiceFactory::GetForProfile(profile_.get());
     template_url_service->Load();
-
-    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
-    initialValueForSpdyProxyEnabled_ =
-        [[defaults stringForKey:kSpdyProxyEnabled] copy];
-    [defaults setObject:@"Disabled" forKey:kSpdyProxyEnabled];
   }
 
-  ~SettingsNavigationControllerTest() override {
-    if (initialValueForSpdyProxyEnabled_) {
-      [[NSUserDefaults standardUserDefaults]
-          setObject:initialValueForSpdyProxyEnabled_
-             forKey:kSpdyProxyEnabled];
-    } else {
-      [[NSUserDefaults standardUserDefaults]
-          removeObjectForKey:kSpdyProxyEnabled];
-    }
-  }
+  ~SettingsNavigationControllerTest() override = default;
 
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
@@ -117,7 +101,6 @@ class SettingsNavigationControllerTest : public PlatformTest {
   raw_ptr<TestProfileIOS> profile_;
   std::unique_ptr<Browser> browser_;
   id mockDelegate_;
-  NSString* initialValueForSpdyProxyEnabled_;
   ProtocolFake* fake_command_endpoint_;
 };
 

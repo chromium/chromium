@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/settings/ui_bundled/privacy/privacy_table_view_controller.h"
 
+#import <Foundation/Foundation.h>
 #import <LocalAuthentication/LAContext.h>
 
 #import <memory>
@@ -15,6 +16,7 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "components/content_settings/core/common/features.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
@@ -59,8 +61,6 @@ using ::testing::Return;
 
 namespace {
 
-NSString* const kSpdyProxyEnabled = @"SpdyProxyEnabled";
-
 // Checks if the device has Passcode, Face ID, or Touch ID set up.
 BOOL DeviceSupportsAuthentication() {
   LAContext* context = [[LAContext alloc] init];
@@ -93,11 +93,6 @@ class PrivacyTableViewControllerTest
 
     browser_ = std::make_unique<TestBrowser>(profile_.get());
 
-    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
-    initialValueForSpdyProxyEnabled_ =
-        [[defaults valueForKey:kSpdyProxyEnabled] copy];
-    [defaults setValue:@"Disabled" forKey:kSpdyProxyEnabled];
-
     // Set Incognito Mode availability depending on test config.
     profile_->GetTestingPrefService()->SetManagedPref(
         policy::policy_prefs::kIncognitoModeAvailability,
@@ -108,14 +103,6 @@ class PrivacyTableViewControllerTest
   }
 
   void TearDown() override {
-    if (initialValueForSpdyProxyEnabled_) {
-      [[NSUserDefaults standardUserDefaults]
-          setObject:initialValueForSpdyProxyEnabled_
-             forKey:kSpdyProxyEnabled];
-    } else {
-      [[NSUserDefaults standardUserDefaults]
-          removeObjectForKey:kSpdyProxyEnabled];
-    }
     [base::apple::ObjCCastStrict<PrivacyTableViewController>(controller())
         settingsWillBeDismissed];
     LegacyChromeTableViewControllerTest::TearDown();
@@ -198,7 +185,6 @@ class PrivacyTableViewControllerTest
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<Browser> browser_;
-  NSString* initialValueForSpdyProxyEnabled_;
   base::test::ScopedFeatureList feature_list_;
 };
 
@@ -438,11 +424,11 @@ TEST_P(PrivacyTableViewControllerTest, TestUniversalOptOutVisibility) {
   // Hidden when eligible and features enabled, but eligibility is forced off.
   DismissAndResetController();
   {
-    [[NSUserDefaults standardUserDefaults]
-        setInteger:static_cast<NSInteger>(
-                       experimental_flags::UniversalOptOutEligibilityOverride::
-                           kForcedOff)
-            forKey:@"UniversalOptOutEligibilityOverride"];
+    base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+        @"UniversalOptOutEligibilityOverride",
+        @(static_cast<NSInteger>(
+            experimental_flags::UniversalOptOutEligibilityOverride::
+                kForcedOff)));
     base::HistogramTester histogram_tester;
     base::test::ScopedFeatureList feature_list;
     feature_list.InitWithFeatures(
@@ -457,8 +443,6 @@ TEST_P(PrivacyTableViewControllerTest, TestUniversalOptOutVisibility) {
     EXPECT_FALSE(HasUniversalOptOutItem());
     histogram_tester.ExpectUniqueSample(
         "Privacy.UniversalOptOut.SettingsVisibility", false, 1);
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:@"UniversalOptOutEligibilityOverride"];
   }
 
   // Visible when ineligible and features enabled, but eligibility is forced on
@@ -467,11 +451,11 @@ TEST_P(PrivacyTableViewControllerTest, TestUniversalOptOutVisibility) {
   profile_->GetPrefs()->SetBoolean(
       universal_optout::prefs::kUniversalOptOutEligible, false);
   {
-    [[NSUserDefaults standardUserDefaults]
-        setInteger:static_cast<NSInteger>(
-                       experimental_flags::UniversalOptOutEligibilityOverride::
-                           kForcedOn)
-            forKey:@"UniversalOptOutEligibilityOverride"];
+    base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+        @"UniversalOptOutEligibilityOverride",
+        @(static_cast<NSInteger>(
+            experimental_flags::UniversalOptOutEligibilityOverride::
+                kForcedOn)));
     base::HistogramTester histogram_tester;
     base::test::ScopedFeatureList feature_list;
     feature_list.InitWithFeatures(
@@ -492,8 +476,6 @@ TEST_P(PrivacyTableViewControllerTest, TestUniversalOptOutVisibility) {
       histogram_tester.ExpectUniqueSample(
           "Privacy.UniversalOptOut.SettingsVisibility", false, 1);
     }
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:@"UniversalOptOutEligibilityOverride"];
   }
 }
 
