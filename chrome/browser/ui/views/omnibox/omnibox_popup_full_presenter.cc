@@ -1191,6 +1191,34 @@ void OmniboxPopupFullPresenter::DeactivatePopupAndKillFocus(
   OmniboxPopupViewFullWebUI::BlurOmnibox(
       *controller(), /*is_window_active=*/IsBrowserOrPopupActive(),
       should_keep_popup_open, [&] {
+        views::Widget* browser_widget = GetBrowserWidget();
+        BrowserView* browser_view =
+            browser_widget ? BrowserView::GetBrowserViewForNativeWindow(
+                                 browser_widget->GetNativeWindow())
+                           : nullptr;
+        content::WebContents* web_contents =
+            location_bar() ? location_bar()->GetWebContents() : nullptr;
+        ChromeWebContentsViewFocusHelper* focus_helper =
+            web_contents ? ChromeWebContentsViewFocusHelper::FromWebContents(
+                               web_contents)
+                         : nullptr;
+        views::View* contents_view =
+            browser_view ? browser_view->GetActiveContentsWebView() : nullptr;
+
+        if (focus_after_blur == FocusAfterBlur::kWebContents && focus_helper &&
+            contents_view) {
+          // If a tab was switched while the popup held activation,
+          // `BrowserView::OnActiveTabChanged()` deferred restoring the new
+          // tab's focus until the browser window activates. Store
+          // `ContentsWebView` as the tab's focus (as `OnDidChangeFocus()` does
+          // for other views) before `ClearFocus()` or `Activate()` below can
+          // activate the browser window (on Windows, `ClearFocus()` calls
+          // `::SetFocus()` on the browser HWND and activates it synchronously),
+          // so any deferred `RestoreFocus()` targets the page instead of
+          // falling back to `SetInitialFocus()` -> `SetFocusToLocationBar()`.
+          focus_helper->SetStoredFocusView(contents_view);
+        }
+
         if (auto* focus_manager = GetBrowserFocusManager()) {
           views::View* restore_view =
               delegate().GetLocationBarFocusRestoreView();
@@ -1216,7 +1244,22 @@ void OmniboxPopupFullPresenter::DeactivatePopupAndKillFocus(
         }
 
         if (focus_after_blur == FocusAfterBlur::kWebContents) {
+          // Activate the browser window before `FocusWebContents()` resets the
+          // tab's stored focus, so synchronous activation platforms (macOS,
+          // ChromeOS) consume any deferred `RestoreFocus()` while
+          // `contents_view` is still stored.
+          if (browser_widget && !browser_widget->IsActive() &&
+              IsBrowserOrPopupActive()) {
+            browser_widget->Activate();
+          }
           controller()->client()->FocusWebContents();
+          // If browser window activation is asynchronous (e.g. X11),
+          // `FocusWebContents()` above just cleared the tab's stored focus, so
+          // re-store `contents_view` until activation runs `RestoreFocus()`.
+          if (focus_helper && contents_view && browser_widget &&
+              !browser_widget->IsActive()) {
+            focus_helper->SetStoredFocusView(contents_view);
+          }
         }
       });
 

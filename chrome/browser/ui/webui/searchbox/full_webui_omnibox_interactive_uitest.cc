@@ -104,6 +104,7 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_context_menu_mixin.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_full_popup_webui_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_aim_presenter.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_full_presenter.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.h"
@@ -3894,12 +3895,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest, DraftingFlowOnNtp) {
 // may exit keyword mode.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        KeywordModeViaChipClickSurvivesBlur) {
-#if BUILDFLAG(IS_MAC)
-  // TODO(crbug.com/593165091): Flaky on Mac with WebUIToolbarDisabled.
-  if (!IsWebUIToolbarEnabled()) {
-    GTEST_SKIP() << "Flaky on Mac with WebUIToolbarDisabled.";
-  }
-#endif
   // TODO(crbug.com/592611538): Unskip once keyword mode entered via the chip
   // survives a blur of the unbounded popup in the location bar.
   if (SkipIfHostUnboundedInLocationBar(
@@ -3910,13 +3905,12 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
   AddKeywordSearchEngine(u"kw");
   RunTestSequence(
       // Open an NTP, whose permanent text is empty, and wait for the popup.
-      OpenNtpAndWaitForPopupReady(kTab1),
+      OpenNtpAndWaitForPopupReady(kTab1), WaitForPopupActive(),
       // Type the keyword and wait for its chip on the default match.
       InputWebUIText("kw"),
-      InAnyContext(
-          WaitForElementToRender(kPopupWebView, kDefaultMatchKeywordChip)),
+      WaitForPopupElementInViewport(kPopupWebView, kDefaultMatchKeywordChip),
       // Click the chip to enter keyword mode.
-      InSameContext(ClickElement(kPopupWebView, kDefaultMatchKeywordChip)),
+      ClickPopupElement(kPopupWebView, kDefaultMatchKeywordChip),
       WaitForWebUIKeywordMode(true), WaitForEditModelKeywordSelected(true),
       // Click on the webpage body of Tab 1 to blur the Omnibox.
       ClickWebPageBody(kTab1), WaitForVisibleOmniboxUnfocused(),
@@ -3933,7 +3927,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
   AddKeywordSearchEngine(u"kw");
   RunTestSequence(
       // Open an NTP, whose permanent text is empty, and wait for the popup.
-      OpenNtpAndWaitForPopupReady(kTab1),
+      OpenNtpAndWaitForPopupReady(kTab1), WaitForPopupActive(),
       // Type the keyword and wait for its chip on the default match.
       InputWebUIText("kw"),
       InAnyContext(
@@ -4021,6 +4015,59 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
              CloseWindowModalDialog(), WaitForPopupShown(),
              WaitForOmniboxFocus(true), WaitForWebUIInputValue("hello"),
              verify_gemini_keyword_presentation())));
+}
+
+// Verifies that entering keyword mode on an NTP opened while the popup already
+// holds activation and then blurring to the webpage keeps the omnibox unfocused
+// with keyword mode intact.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       KeywordModeBlurAfterNewNtpTabSwitch) {
+  if (SkipIfHostUnboundedInLocationBar(
+          "Tests separate popup widget activation in "
+          "OmniboxPopupFullPresenter, which the unbounded location bar host "
+          "doesn't have.")) {
+    return;
+  }
+  AddKeywordSearchEngine(u"kw");
+  RunTestSequence(
+      // Focus the omnibox on the initial NTP and wait for the popup widget to
+      // hold activation (leaving the browser widget inactive).
+      FocusOmniboxOnInitialNtp(kTab1), WaitForPopupActive(),
+      UninstrumentWebContents(kPopupWebView),
+      // Open a second NTP while the popup holds activation and enter keyword
+      // mode.
+      OpenNtpAndWaitForPopupReady(kTab2), WaitForPopupActive(),
+      InputWebUIText("kw"),
+      InAnyContext(
+          WaitForElementToRender(kPopupWebView, kDefaultMatchKeywordChip)),
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_TAB, ui::EF_NONE)),
+      WaitForWebUIKeywordMode(true), WaitForEditModelKeywordSelected(true),
+      // Blur to the web contents before the browser widget activates, matching
+      // macOS where `EventMonitorMac` runs `DeactivatePopupAndKillFocus()` on
+      // mouse-down before `[NSWindow sendEvent:]` makes the browser window key
+      // and fires `BrowserView::OnWidgetActivationChanged(true)`.
+      Do([this]() {
+        auto* popup_view = static_cast<OmniboxPopupViewFullWebUI*>(
+            BrowserWindow::FromBrowser(browser())
+                ->GetLocationBar()
+                ->GetOmniboxPopupView());
+        ASSERT_TRUE(popup_view);
+        auto* presenter =
+            static_cast<OmniboxPopupFullPresenter*>(popup_view->popup_host());
+        ASSERT_TRUE(presenter);
+        presenter->DeactivatePopupAndKillFocus(
+            OmniboxPopupFullPresenter::FocusAfterBlur::kWebContents);
+        BrowserView::GetBrowserViewForBrowser(browser())
+            ->GetWidget()
+            ->Activate();
+      }),
+      WaitForBrowserWidgetActive(), WaitForVisibleOmniboxUnfocused(),
+      // Let any async refocus tasks (e.g. `WebUILocationBar`'s posted focus
+      // request) settle and verify the omnibox stays unfocused with keyword
+      // mode kept.
+      WaitForPopupTransitionLockout(), CheckVisibleOmniboxUnfocused(),
+      WaitForEditModelKeywordSelected(true), WaitForWebUIKeywordMode(true),
+      WaitForPopupState(OmniboxPopupState::kFull), WaitForPopupShown());
 }
 
 #if BUILDFLAG(IS_MAC)
