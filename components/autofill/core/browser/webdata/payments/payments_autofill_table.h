@@ -627,7 +627,6 @@ class PaymentsAutofillTable : public WebDatabaseTable {
   bool InitMaskedCreditCardsTable();
   bool InitMaskedIbansTable();
   bool InitMaskedIbansMetadataTable();
-  bool InitUnmaskedCreditCardsTable();
   bool InitServerCardMetadataTable();
   bool InitPaymentsCustomerDataTable();
   bool InitServerCreditCardCloudTokenDataTable();

@@ -57,7 +57,6 @@ class AutofillWalletDataTypeController : public syncer::DataTypeController,
   // Callback for changes to the autofill pref.
   void OnUserPrefChanged();
 
-  bool IsEnabled() const;
   void SubscribeToPrefChanges();
 
   const raw_ptr<PrefService> pref_service_;

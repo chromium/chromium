@@ -21,7 +21,6 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/data_model/payments/bnpl_issuer.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
@@ -343,12 +342,6 @@ class BnplManager : public AutofillManager::Observer {
   // Helper function to update the suggestions list and store the new
   // suggestions into `cached_suggestions_`.
   void UpdateAndCacheSuggestions(std::vector<Suggestion> updated_suggestions);
-
-#if BUILDFLAG(IS_ANDROID)
-  // Callback triggered when Issuer selection is cancelled during Touch To Fill
-  // flow.
-  void OnTouchToFillIssuerSelectionCancelled();
-#endif  // BUILDFLAG(IS_ANDROID)
 
   const PaymentsAutofillClient& payments_autofill_client() const {
     return const_cast<BnplManager*>(this)->payments_autofill_client();

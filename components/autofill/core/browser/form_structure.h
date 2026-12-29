@@ -282,9 +282,6 @@ class FormStructure {
   FormStructure(FormSignature form_signature,
                 const std::vector<FieldSignature>& field_signatures);
 
-  // Extracts the parseable field name by removing a common affix.
-  void ExtractParseableFieldNames();
-
   // The id attribute of the form.
   std::u16string id_attribute_;
 

@@ -217,8 +217,6 @@ class SaveCardBubbleControllerImpl
   // Displays the omnibox icon without popping up the offer-to-save bubble.
   void ShowIconOnly();
 
-  void UpdateSaveCardIcon();
-
   void OpenUrl(const GURL& url);
 
   // Hides the bubble if it currently being shown, and sets the bubble to

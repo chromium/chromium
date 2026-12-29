@@ -11,7 +11,6 @@
 #include <string_view>
 
 #include "base/i18n/language_tag.h"
-#include "third_party/icu/source/common/unicode/locid.h"
 #include "third_party/icu/source/i18n/unicode/coll.h"
 
 namespace autofill {
@@ -33,10 +32,6 @@ class CountryNamesForLocale final {
   const std::string& GetCountryCode(std::u16string_view country_name) const;
 
  private:
-  // Returns an ICU collator -- i.e. string comparator -- appropriate for the
-  // given `locale`, or null if no collator is available.
-  const icu::Collator* GetCollatorForLocale(const icu::Locale& locale);
-
   // The locale the instance was constructed for.
   base::i18n::LanguageTag locale_;
 

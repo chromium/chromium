@@ -386,7 +386,6 @@ class ChromeAutofillClient : public ContentAutofillClient {
   // Returns the ToastController for the current tab, if it exists.
   ToastController* GetToastController();
 
-  bool SupportsConsentlessExecution(const url::Origin& origin);
   void ShowAutofillSuggestionsImpl(
       SuggestionUiSessionId session_id,
       const PopupOpenArgs& open_args,

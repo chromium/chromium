@@ -231,23 +231,12 @@ class AutofillExternalDelegate : public AutofillSuggestionDelegate {
       const FormGlobalId& form_id,
       const FieldGlobalId& field_id);
 
-  // Handle applying any Autofill option listings to the Autofill popup.
-  // This function should only get called when there is at least one
-  // multi-field suggestion in the list of suggestions.
-  // |is_all_server_suggestions| should be true if |suggestions| are empty or
-  // all |suggestions| come from Google Payments.
-  void ApplyAutofillOptions(std::vector<Suggestion>* suggestions,
-                            bool is_all_server_suggestions);
-
   // Inserts the data list values at the start of the given list, including
   // any required separators. Will also go through `suggestions` and remove
   // duplicate autocomplete (not Autofill) suggestions, keeping their datalist
   // version.
   void InsertDataListValues(base::span<const SelectOption> datalist_options,
                             std::vector<Suggestion>& suggestions) const;
-
-  // Returns the text (i.e. |Suggestion| value) for Chrome autofill options.
-  std::u16string GetSettingsSuggestionValue() const;
 
   // Returns if the Pay Now Pay Later tabs should be shown.
   virtual bool ShouldShowPayNowPayLaterTabs();

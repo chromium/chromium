@@ -217,11 +217,6 @@ class AutocompleteTableLabelSensitive : public WebDatabaseTable {
  private:
   bool AddFormFieldValueTime(const FormFieldData& element, base::Time time);
 
-  // Insert a single AutocompleteEntryLabelSensitive into the autocomplete
-  // table.
-  bool InsertAutocompleteEntryLabelSensitive(
-      const AutocompleteEntryLabelSensitive& entry);
-
   bool InitMainTable();
 };
 

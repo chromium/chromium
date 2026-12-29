@@ -131,11 +131,6 @@ class AutofillUiTest : public InProcessBrowserTest,
       base::TimeDelta timeout = {},
       base::Location location = FROM_HERE);
 
-  void SendKeyToDataListPopup(ui::DomKey key);
-  void SendKeyToDataListPopup(ui::DomKey key,
-                              ui::DomCode code,
-                              ui::KeyboardCode key_code);
-
   bool HandleKeyPressEvent(const input::NativeWebKeyboardEvent& event);
 
   // Sleeps for `timeout` while ignoring any events.
@@ -148,7 +143,6 @@ class AutofillUiTest : public InProcessBrowserTest,
   BrowserAutofillManagerTestDelegateImpl* test_delegate() {
     return &test_delegate_;
   }
-  content::RenderWidgetHost::KeyPressEventCallback key_press_GetEventSink();
 
  private:
   // WebContentsObserver:

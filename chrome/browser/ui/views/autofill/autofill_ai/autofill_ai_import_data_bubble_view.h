@@ -48,9 +48,6 @@ class AutofillAiImportDataBubbleView : public AutofillLocationBarBubble {
   // LocationBarBubbleDelegateView:
   void WindowClosing() override;
 
-  // Hides the dialog buttons and shows a throbber in their place.
-  void SwitchToLoadingState();
-
  private:
   // Creates a row displayed in the dialog. This row contains information
   // about the entity to be saved or updated.

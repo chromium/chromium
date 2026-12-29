@@ -78,8 +78,6 @@ class TestAutofillExternalDelegate : public AutofillExternalDelegate {
 
   AutofillSuggestionTriggerSource trigger_source() const;
 
-  bool is_all_server_suggestions() const;
-
   bool popup_hidden() const;
 
   void set_has_active_screen_reader(bool has_active_screen_reader);

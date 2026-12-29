@@ -68,10 +68,6 @@ class FormStructure;
 class LogManager;
 struct Suggestion;
 
-namespace autofill_metrics {
-class FormInteractionsUkmLogger;
-}
-
 // This class defines the interface should be implemented by autofill
 // implementation in browser side to interact with AutofillDriver.
 //
@@ -693,9 +689,6 @@ class AutofillManager
                        base::optional_ref<const PredictionContext> context,
                        std::optional<FieldTypeSource> source,
                        bool preserve_signatures);
-
-  std::unique_ptr<autofill_metrics::FormInteractionsUkmLogger>
-  CreateFormInteractionsUkmLogger();
 
   // Loads the custom form control script for the current document if this is
   // the primary main frame and a script has not yet been attempted to be loaded

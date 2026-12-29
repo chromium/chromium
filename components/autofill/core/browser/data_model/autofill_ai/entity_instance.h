@@ -83,12 +83,6 @@ class AttributeInstance final {
   // Transparent less-than relation based on the AttributeType.
   struct CompareByType;
 
-  // Comparator that ranks types by their priority for disambiguating different
-  // instances of the same entity type, as specified in the schema.
-  // `DisambiguationOrder(x, y) == true` means `x` has higher priority than `y`.
-  static bool DisambiguationOrder(const AttributeInstance& lhs,
-                                  const AttributeInstance& rhs);
-
   explicit AttributeInstance(AttributeType type);
 
   AttributeInstance(const AttributeInstance&);

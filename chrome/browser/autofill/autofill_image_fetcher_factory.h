@@ -25,9 +25,6 @@ class AutofillImageFetcherFactory : public ProfileKeyedServiceFactory {
 
   static AutofillImageFetcherFactory* GetInstance();
 
-  static KeyedService* BuildAutofillImageFetcher(
-      content::BrowserContext* context);
-
  private:
   friend class base::NoDestructor<AutofillImageFetcherFactory>;
 

@@ -137,10 +137,6 @@ class PopupRowView : public PopupInteractiveRowView,
                               PopupCellSelectionSource source);
 
  private:
-  // Updates all UI parts that may have changed based on the current state,
-  // for now they are the background and expand control visibility.
-  void UpdateUI();
-
   // Updates the background according to the control cell highlighting state.
   void UpdateBackground();
 
