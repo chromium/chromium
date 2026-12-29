@@ -37,4 +37,8 @@ gfx::Rect GetUiComponentScreenBounds(aura::Window* window) {
   return window->GetBoundsInScreen();
 }
 
+gfx::Rect GetUiComponentScreenBounds(const gfx::Rect& screen_bounds) {
+  return screen_bounds;
+}
+
 }  // namespace ash

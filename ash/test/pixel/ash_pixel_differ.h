@@ -50,8 +50,9 @@ class AshPixelDiffer {
   // should increase by 1.
   //
   // `ui_components` is a variadic argument list, consisting of view pointers,
-  // widget pointers or window pointers. `ui_components` can have the pointers
-  // of different categories.
+  // widget pointers, window pointers, or explicit `gfx::Rect` screen regions
+  // (e.g. to include decorations like drop shadows outside a window's bounds).
+  // `ui_components` can mix pointers and rects of different categories.
   //
   // Note that there exist two convenience functions,
   // `CompareUiComponentsOnPrimaryScreen()` and
