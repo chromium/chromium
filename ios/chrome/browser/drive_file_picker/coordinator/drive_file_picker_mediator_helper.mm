@@ -77,8 +77,37 @@ NSString* const kAlsoShowFoldersExtraTerm =
     @"mimeType='application/vnd.google-apps.folder'";
 // Prefix of MIME types associated with Google apps.
 NSString* const kGoogleAppsMIMETypePrefix = @"application/vnd.google-apps.";
+// Prefix of MIME types for native Google Workspace app-specific items (such as
+// `document-blob`). Generic `.encrypted` blobs are handled separately below.
+NSString* const kGoogleGSuiteMIMETypePrefix = @"application/vnd.google-gsuite.";
+// Prefix of MIME types associated with client-side encrypted Drive files,
+// formatted as `application/vnd.google-gsuite.encrypted; content="<mime>"`.
+NSString* const kGoogleEncryptedMIMETypePrefix =
+    @"application/vnd.google-gsuite.encrypted";
+// Parameter prefix introducing the inner MIME type of an encrypted Drive file.
+NSString* const kEncryptedContentPrefix = @"content=\"";
 // MIME type for folder items.
 NSString* const kFolderMIMEType = @"application/vnd.google-apps.folder";
+
+// Returns whether `mime_type` represents an uploaded file rather than a
+// Drive-native, app-created, or folder item, matching Drive's blob check.
+// Returns false when `mime_type` is empty (for example, folders omit it).
+bool IsUploadedFileMIMEType(NSString* mime_type) {
+  if (mime_type.length == 0) {
+    return false;
+  }
+  if ([mime_type hasPrefix:kGoogleEncryptedMIMETypePrefix]) {
+    NSRange content_range = [mime_type rangeOfString:kEncryptedContentPrefix];
+    if (content_range.location == NSNotFound) {
+      return true;
+    }
+    NSString* inner_mime_type =
+        [mime_type substringFromIndex:NSMaxRange(content_range)];
+    return ![inner_mime_type hasPrefix:kGoogleAppsMIMETypePrefix];
+  }
+  return ![mime_type hasPrefix:kGoogleAppsMIMETypePrefix] &&
+         ![mime_type hasPrefix:kGoogleGSuiteMIMETypePrefix];
+}
 
 // Replaces `/` and `\` characters with `_` in `file_path` and returns the
 // result.
@@ -343,9 +372,8 @@ NSString* DriveFilePickerItemSubtitleModifiedByMe(const DriveItem& item) {
       [NSDateFormatter localizedStringFromDate:item.modified_by_me_time
                                      dateStyle:NSDateFormatterMediumStyle
                                      timeStyle:NSDateFormatterNoStyle];
-  // TODO(crbug.com/375391461): Use a proper "Modified by me" string.
   return l10n_util::GetNSStringF(
-      IDS_IOS_DRIVE_FILE_PICKER_SUBTITLE_MODIFIED,
+      IDS_IOS_DRIVE_FILE_PICKER_SUBTITLE_MODIFIED_BY_ME,
       base::SysNSStringToUTF16(modified_by_me_time_str));
 }
 
@@ -357,8 +385,10 @@ NSString* DriveFilePickerItemSubtitleCreated(const DriveItem& item) {
       [NSDateFormatter localizedStringFromDate:item.created_time
                                      dateStyle:NSDateFormatterMediumStyle
                                      timeStyle:NSDateFormatterNoStyle];
-  // TODO(crbug.com/375391461): Use a proper "Created" or "Uploaded" string.
-  return l10n_util::GetNSStringF(IDS_IOS_DRIVE_FILE_PICKER_SUBTITLE_MODIFIED,
+  const int message_id = IsUploadedFileMIMEType(item.mime_type)
+                             ? IDS_IOS_DRIVE_FILE_PICKER_SUBTITLE_UPLOADED
+                             : IDS_IOS_DRIVE_FILE_PICKER_SUBTITLE_CREATED;
+  return l10n_util::GetNSStringF(message_id,
                                  base::SysNSStringToUTF16(created_time_str));
 }
 

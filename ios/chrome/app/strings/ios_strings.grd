@@ -3123,14 +3123,23 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL">$2<ex>john.doe@
      <message name="IDS_IOS_DRIVE_FILE_PICKER_STARRED" desc="Title for Starred folder in the drive file picker table. [iOS only]" meaning="The title corresponds to the Starred folder in Google Drive, hence the translation must be similar. [iOS only]">
       Starred
       </message>
+      <message name="IDS_IOS_DRIVE_FILE_PICKER_SUBTITLE_CREATED" desc="Subtitle of a Drive item indicating when an item created in Drive, such as a Google Doc, shortcut, or folder, was created. [iOS only]" meaning="Past-participle subtitle label paired with a date indicating when a Drive item was created rather than uploaded. [iOS only]">
+          Created <ph name="CREATION_DATE">$1<ex>22 Dec 2022</ex></ph>
+      </message>
      <message name="IDS_IOS_DRIVE_FILE_PICKER_SUBTITLE_MODIFIED" desc="Subtitle of a Drive item indicating when the item was last modified. [iOS only]" meaning="Subtitle of a Drive item indicating when the item was last modified. [iOS only]">
           Modified <ph name="LAST_MODIFICATION_DATE">$1<ex>22 Dec 2022</ex></ph>
+      </message>
+      <message name="IDS_IOS_DRIVE_FILE_PICKER_SUBTITLE_MODIFIED_BY_ME" desc="Subtitle of a Drive item indicating when the item was last modified by the current user. [iOS only]" meaning="Subtitle of a Drive item indicating when the item was last modified by the current user. [iOS only]">
+          Modified by me <ph name="LAST_MODIFICATION_DATE">$1<ex>22 Dec 2022</ex></ph>
       </message>
       <message name="IDS_IOS_DRIVE_FILE_PICKER_SUBTITLE_OPENED" desc="Subtitle of a Drive item indicating when the item was last opened. [iOS only]" meaning="Subtitle of a Drive item indicating when the item was last opened. [iOS only]">
           Opened <ph name="LAST_OPENING_DATE">$1<ex>22 Dec 2022</ex></ph>
       </message>
       <message name="IDS_IOS_DRIVE_FILE_PICKER_SUBTITLE_SHARED_WITH_ME" desc="Subtitle of a Drive item shared to the user indicating when the item was shared. [iOS only]" meaning="Subtitle of a Drive item shared to the user indicating when the item was shared. [iOS only]">
           Shared with me <ph name="SHARED_WITH_ME_DATE">$1<ex>22 Dec 2022</ex></ph>
+      </message>
+      <message name="IDS_IOS_DRIVE_FILE_PICKER_SUBTITLE_UPLOADED" desc="Subtitle of a Drive item indicating when an uploaded file, such as a PDF or image, was uploaded. [iOS only]" meaning="Past-participle subtitle label paired with a date indicating when a file was uploaded to Drive. [iOS only]">
+          Uploaded <ph name="UPLOAD_DATE">$1<ex>22 Dec 2022</ex></ph>
       </message>
       <message name="IDS_IOS_DRIVE_SORT_BY_MODIFICATION" desc="Title of the context menu entry to sort Drive items by modification time. [iOS only]">
           Last Modified

@@ -60,7 +60,7 @@ NSString* DriveFilePickerItemSubtitleModified(const DriveItem& item);
 // the user.
 NSString* DriveFilePickerItemSubtitleModifiedByMe(const DriveItem& item);
 
-// Returns the subtitle which contains the creation date for `item`.
+// Returns the subtitle which contains the creation or upload date for `item`.
 NSString* DriveFilePickerItemSubtitleCreated(const DriveItem& item);
 
 // Returns the subtitle which contains the last opened date for `item`.

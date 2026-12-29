@@ -79,6 +79,7 @@ source_set("unit_tests") {
     ":coordinator",
     ":metrics_constants",
     ":test_support",
+    "//base",
     "//base/test:test_support",
     "//components/image_fetcher/core",
     "//components/signin/public/identity_manager:test_support",
