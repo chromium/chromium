@@ -51,12 +51,10 @@ class AuxiliarySearchProvider : public KeyedService {
   ~AuxiliarySearchProvider() override;
 
   void GetNonSensitiveTabs(
-      JNIEnv* env,
       std::vector<TabAndroid*> tabs,
       jni_zero::JavaRef<JCallback<JArray<jobject>>> j_callback_obj) const;
 
   void GetNonSensitiveHistoryData(
-      JNIEnv* env,
       jni_zero::JavaRef<JCallback<JList<JAuxiliarySearchDataEntry>>>
           j_callback_obj) const;
 

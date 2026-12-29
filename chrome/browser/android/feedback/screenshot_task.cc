@@ -24,9 +24,9 @@ namespace chrome {
 namespace android {
 
 static void JNI_ScreenshotTask_SnapshotCallback(
-    JNIEnv* env,
     JavaRef<JScreenshotTask> callback,
     scoped_refptr<base::RefCountedMemory> png_data) {
+  JNIEnv* env = AttachCurrentThread();
   if (png_data.get()) {
     size_t size = png_data->size();
     auto jbytes = jni_zero::AdoptRef(env, env->NewByteArray(size));
@@ -38,7 +38,6 @@ static void JNI_ScreenshotTask_SnapshotCallback(
 }
 
 static void JNI_ScreenshotTask_GrabWindowSnapshotAsync(
-    JNIEnv* env,
     JavaRef<JScreenshotTask> jcallback,
     ui::WindowAndroid* window_android,
     int32_t window_width,
@@ -46,8 +45,8 @@ static void JNI_ScreenshotTask_GrabWindowSnapshotAsync(
   gfx::Rect window_bounds(window_width, window_height);
   ui::GrabWindowSnapshotAsPNG(
       window_android, window_bounds,
-      base::BindOnce(&JNI_ScreenshotTask_SnapshotCallback, env,
-                     ScopedJavaGlobalRef<JScreenshotTask>(env, jcallback)));
+      base::BindOnce(&JNI_ScreenshotTask_SnapshotCallback,
+                     ScopedJavaGlobalRef<JScreenshotTask>(jcallback)));
 }
 
 }  // namespace android

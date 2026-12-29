@@ -22,11 +22,10 @@ using jni_zero::JavaRef;
 namespace feed {
 namespace {
 
-void OnFetchFinished(
-    JNIEnv* env,
-    jni_zero::ScopedJavaGlobalRef<JImageFetchClient_HttpResponseConsumer>
-        callback,
-    NetworkResponse response) {
+void OnFetchFinished(jni_zero::ScopedJavaGlobalRef<
+                         JImageFetchClient_HttpResponseConsumer> callback,
+                     NetworkResponse response) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   FeedImageFetchClientJni::onHttpResponse(
       env, callback, response.status_code,
       base::android::ToJavaByteArray(env, response.response_bytes));
@@ -47,7 +46,6 @@ FeedApi* GetFeedStream() {
 }  // namespace
 
 static int32_t JNI_FeedImageFetchClient_SendRequest(
-    JNIEnv* env,
     const std::string& url,
     JavaRef<JImageFetchClient_HttpResponseConsumer> j_response_callback) {
   // Keep the callback as a ScopedJavaGlobalRef to enable binding it for use
@@ -57,13 +55,13 @@ static int32_t JNI_FeedImageFetchClient_SendRequest(
 
   FeedApi* stream = GetFeedStream();
   if (!stream) {
-    OnFetchFinished(env, std::move(callback), {});
+    OnFetchFinished(std::move(callback), {});
     return 0;
   }
 
   return stream
       ->FetchImage(GURL(url),
-                   base::BindOnce(&OnFetchFinished, env, std::move(callback)))
+                   base::BindOnce(&OnFetchFinished, std::move(callback)))
       .GetUnsafeValue();
 }
 

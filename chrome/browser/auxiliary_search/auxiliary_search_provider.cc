@@ -102,7 +102,6 @@ class AuxiliarySearchProviderFactory : public ProfileKeyedServiceFactory {
 };
 
 void CallJavaCallbackWithTabList(
-    JNIEnv* env,
     const jni_zero::ScopedJavaGlobalRef<JCallback<JArray<jobject>>>&
         j_callback_obj,
     std::vector<base::WeakPtr<TabAndroid>> non_sensitive_tabs) {
@@ -113,7 +112,8 @@ void CallJavaCallbackWithTabList(
   std::ranges::transform(non_sensitive_tabs, std::back_inserter(j_tabs_list),
                          [](const auto& tab) { return tab->GetJavaObject(); });
   base::android::RunObjectCallbackAndroid(
-      j_callback_obj, base::android::ToJavaArrayOfObjects(env, j_tabs_list));
+      j_callback_obj, base::android::ToJavaArrayOfObjects(
+                          jni_zero::AttachCurrentThread(), j_tabs_list));
 }
 
 bool IsSchemeAllowed(const GURL& url) {
@@ -141,13 +141,13 @@ base::WeakPtr<TabAndroid> FilterNonSensitiveSearchableTab(
 }
 
 void OnDataReady(
-    JNIEnv* env,
     jni_zero::ScopedJavaGlobalRef<JCallback<JList<JAuxiliarySearchDataEntry>>>
         j_callback,
     std::vector<jni_zero::ScopedJavaLocalRef<JAuxiliarySearchDataEntry>>
         entries,
     const visited_url_ranking::URLVisitsMetadata& metadata) {
-  AuxiliarySearchBridgeJni::onDataReady(env, entries, j_callback);
+  AuxiliarySearchBridgeJni::onDataReady(jni_zero::AttachCurrentThread(),
+                                        entries, j_callback);
 }
 
 // Converts the first 8 bytes of a SHA-256 `digest` to a non-negative 63-bit
@@ -167,25 +167,23 @@ AuxiliarySearchProvider::AuxiliarySearchProvider(
 AuxiliarySearchProvider::~AuxiliarySearchProvider() = default;
 
 void AuxiliarySearchProvider::GetNonSensitiveTabs(
-    JNIEnv* env,
     std::vector<TabAndroid*> tabs,
     jni_zero::JavaRef<JCallback<JArray<jobject>>> j_callback_obj) const {
   GetNonSensitiveTabsInternal(
       std::move(tabs), kMaxDonatedTabsCount,
-      base::BindOnce(&CallJavaCallbackWithTabList, env,
+      base::BindOnce(&CallJavaCallbackWithTabList,
                      jni_zero::ScopedJavaGlobalRef<JCallback<JArray<jobject>>>(
                          j_callback_obj)));
 }
 
 void AuxiliarySearchProvider::GetNonSensitiveHistoryData(
-    JNIEnv* env,
     jni_zero::JavaRef<JCallback<JList<JAuxiliarySearchDataEntry>>>
         j_callback_obj) const {
   CHECK(ranking_service_ != nullptr);
   scoped_refptr<FetchAndRankHelper> helper =
       base::MakeRefCounted<FetchAndRankHelper>(
           ranking_service_,
-          base::BindOnce(&OnDataReady, env,
+          base::BindOnce(&OnDataReady,
                          jni_zero::ScopedJavaGlobalRef<
                              JCallback<JList<JAuxiliarySearchDataEntry>>>(
                              j_callback_obj)));
@@ -204,7 +202,7 @@ void AuxiliarySearchProvider::GetCustomTabs(
       base::MakeRefCounted<FetchAndRankHelper>(
           ranking_service_,
           base::BindOnce(
-              &OnDataReady, env,
+              &OnDataReady,
               jni_zero::ScopedJavaGlobalRef<
                   JCallback<JList<JAuxiliarySearchDataEntry>>>(j_callback_obj)),
           url::GURLAndroid::ToNativeGURL(env, j_url),
@@ -255,23 +253,21 @@ void AuxiliarySearchProvider::GetNonSensitiveTabsInternal(
 }
 
 static void JNI_AuxiliarySearchBridge_GetNonSensitiveTabs(
-    JNIEnv* env,
     Profile* profile,
     std::vector<TabAndroid*> tabs,
     jni_zero::JavaRef<JCallback<JArray<jobject>>> j_callback_obj) {
   CHECK(profile);
   CHECK_DEREF(AuxiliarySearchProviderFactory::GetForProfile(profile))
-      .GetNonSensitiveTabs(env, std::move(tabs), j_callback_obj);
+      .GetNonSensitiveTabs(std::move(tabs), j_callback_obj);
 }
 
 static void JNI_AuxiliarySearchBridge_GetNonSensitiveHistoryData(
-    JNIEnv* env,
     Profile* profile,
     jni_zero::JavaRef<JCallback<JList<JAuxiliarySearchDataEntry>>>
         j_callback_obj) {
   CHECK(profile);
   CHECK_DEREF(AuxiliarySearchProviderFactory::GetForProfile(profile))
-      .GetNonSensitiveHistoryData(env, j_callback_obj);
+      .GetNonSensitiveHistoryData(j_callback_obj);
 }
 
 static void JNI_AuxiliarySearchBridge_GetCustomTabs(

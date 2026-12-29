@@ -29,6 +29,7 @@
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/i18n/android_locale.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after other includes, because FromJniType() uses Profile.
 #include "chrome/browser/share/jni_headers/ShareRankingBridge_jni.h"
@@ -223,9 +224,9 @@ std::vector<std::string> MaybeUpdateRankingFromHistory(
 #if BUILDFLAG(IS_ANDROID)
 void RunJniRankCallback(
     jni_zero::ScopedJavaGlobalRef<JCallback<JArray<jstring>>> callback,
-    JNIEnv* env,
     std::optional<ShareRanking::Ranking> ranking) {
-  auto result = base::android::ToJavaArrayOfStrings(env, ranking.value());
+  auto result = base::android::ToJavaArrayOfStrings(
+      jni_zero::AttachCurrentThread(), ranking.value());
   base::android::RunObjectCallbackAndroid(callback, result);
 }
 #endif
@@ -561,7 +562,6 @@ ShareRanking::Ranking ShareRanking::GetDefaultInitialRankingForType(
 #if BUILDFLAG(IS_ANDROID)
 
 static void JNI_ShareRankingBridge_Rank(
-    JNIEnv* env,
     Profile* profile,
     const std::string& type,
     const std::vector<std::string>& available,
@@ -591,9 +591,7 @@ static void JNI_ShareRankingBridge_Rank(
 
   ranking->Rank(
       history, type, available, fold, length, jpersist,
-      base::BindOnce(&sharing::RunJniRankCallback, std::move(callback),
-                     // TODO(ellyjones): Is it safe to unretained env here?
-                     base::Unretained(env)));
+      base::BindOnce(&sharing::RunJniRankCallback, std::move(callback)));
 }
 
 #endif  // BUILDFLAG(IS_ANDROID)

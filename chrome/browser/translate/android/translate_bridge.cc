@@ -53,23 +53,23 @@ namespace {
 class TranslationObserver
     : public translate::ContentTranslateDriver::TranslationObserver {
  public:
-  TranslationObserver(JNIEnv* env, JavaRef<JTranslationObserver> j_observer)
-      : env_(env), j_observer_(j_observer) {}
+  explicit TranslationObserver(JavaRef<JTranslationObserver> j_observer)
+      : j_observer_(j_observer) {}
 
   void OnIsPageTranslatedChanged(content::WebContents* source) override {
-    j_observer_->onIsPageTranslatedChanged(env_, source);
+    j_observer_->onIsPageTranslatedChanged(jni_zero::AttachCurrentThread(),
+                                           source);
   }
 
   void OnPageTranslated(std::string_view source_lang,
                         std::string_view translated_lang,
                         translate::TranslateErrors error_type) override {
-    j_observer_->onPageTranslated(env_, std::string(source_lang),
-                                  std::string(translated_lang),
-                                  static_cast<int>(error_type));
+    j_observer_->onPageTranslated(
+        jni_zero::AttachCurrentThread(), std::string(source_lang),
+        std::string(translated_lang), static_cast<int>(error_type));
   }
 
  private:
-  raw_ptr<JNIEnv> env_;
   ScopedJavaGlobalRef<JTranslationObserver> j_observer_;
 };
 
@@ -439,10 +439,9 @@ static bool JNI_TranslateBridge_IsPageTranslated(
 }
 
 static int64_t JNI_TranslateBridge_AddTranslationObserver(
-    JNIEnv* env,
     content::WebContents* web_contents,
     JavaRef<JTranslationObserver> j_observer) {
-  auto* observer = new TranslationObserver(env, j_observer);
+  auto* observer = new TranslationObserver(j_observer);
   GetTranslateClient(web_contents)
       ->translate_driver()
       ->AddTranslationObserver(observer);

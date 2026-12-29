@@ -30,12 +30,12 @@ std::string JavaByteArrayToString(JNIEnv* env,
 }
 
 void OnLookupFinished(
-    JNIEnv* env,
     jni_zero::ScopedJavaGlobalRef<JCallback<JArray<int8_t>>> callback,
     PersistentKeyValueStore::Result result) {
   jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_result;
   if (result.get_result) {
-    j_result = base::android::ToJavaByteArray(env, *result.get_result);
+    j_result = base::android::ToJavaByteArray(jni_zero::AttachCurrentThread(),
+                                              *result.get_result);
   }
   base::android::RunObjectCallbackAndroid(callback, j_result);
 }
@@ -73,12 +73,11 @@ static void JNI_FeedPersistentKeyValueCache_Lookup(
 
   PersistentKeyValueStore* store = GetStore();
   if (!store) {
-    OnLookupFinished(env, std::move(callback), {});
+    OnLookupFinished(std::move(callback), {});
     return;
   }
-  return store->Get(
-      JavaByteArrayToString(env, j_key),
-      base::BindOnce(&OnLookupFinished, env, std::move(callback)));
+  return store->Get(JavaByteArrayToString(env, j_key),
+                    base::BindOnce(&OnLookupFinished, std::move(callback)));
 }
 
 static void JNI_FeedPersistentKeyValueCache_Put(JNIEnv* env,
