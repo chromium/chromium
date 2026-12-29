@@ -186,11 +186,11 @@ void IFaceWithTypemapProxy::Echo(
       ((kAllowInterrupt) ? 0 : mojo::Message::kFlagNoInterrupt) |
       ((is_urgent) ? mojo::Message::kFlagIsUrgent : 0);
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::IFaceWithTypemap::kEcho), kFlags,
       {sizeof(::golden::internal::IFaceWithTypemap_Echo_Params_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::IFaceWithTypemap_Echo_Params_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<
       typename decltype(params->param)::BaseType> param_fragment(
@@ -206,8 +206,8 @@ void IFaceWithTypemapProxy::Echo(
     "null param in IFaceWithTypemap.Echo request");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(IFaceWithTypemap::Name_);
-  message.set_method_name("Echo");
+  message.get().set_interface_name(IFaceWithTypemap::Name_);
+  message.get().set_method_name("Echo");
 #endif
   std::unique_ptr<mojo::MessageReceiver> responder(
       new IFaceWithTypemap_Echo_ForwardToCallback(
@@ -277,11 +277,11 @@ void IFaceWithTypemap_Echo_ProxyToResponder::Run(
    });
 #endif
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::IFaceWithTypemap::kEcho), proxy->response_flags(),
       {sizeof(::golden::internal::IFaceWithTypemap_Echo_ResponseParams_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::IFaceWithTypemap_Echo_ResponseParams_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<
       typename decltype(params->out)::BaseType> out_fragment(
@@ -297,8 +297,8 @@ void IFaceWithTypemap_Echo_ProxyToResponder::Run(
     "null out in ");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(IFaceWithTypemap::Name_);
-  message.set_method_name("Echo");
+  message.get().set_interface_name(IFaceWithTypemap::Name_);
+  message.get().set_method_name("Echo");
 #endif
 
   proxy->SendResponse(message);

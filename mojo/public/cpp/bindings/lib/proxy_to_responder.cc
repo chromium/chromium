@@ -61,8 +61,9 @@ NOINLINE ProxyToResponder::~ProxyToResponder() {
   responder_.reset();
 }
 
-NOINLINE void ProxyToResponder::SendResponse(Message& message) {
+NOINLINE void ProxyToResponder::SendResponse(OutgoingMessageStorage& storage) {
   DCHECK(responder_);
+  Message& message = storage.get();
   message.set_request_id(request_id_);
   message.set_trace_nonce(trace_nonce_);
   SendMojoMessage(*responder_, message);
@@ -73,6 +74,7 @@ NOINLINE void ProxyToResponder::SendResponse(Message& message) {
   // may be good reason to close the connection. However, we don't have a
   // way to do that from here. We should add a way.
   responder_ = nullptr;
+  storage.Destroy();
 }
 
 }  // namespace internal

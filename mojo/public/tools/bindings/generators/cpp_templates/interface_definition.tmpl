@@ -308,8 +308,8 @@ bool {{proxy_name}}::{{method.name}}(
     "kFlags", "message", send_validation)}}
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name({{class_name}}::Name_);
-  message.set_method_name("{{method.name}}");
+  message.get().set_interface_name({{class_name}}::Name_);
+  message.get().set_method_name("{{method.name}}");
 #endif
 
   bool result = false;
@@ -363,12 +363,12 @@ void {{proxy_name}}::{{method.name}}(
     "kFlags", "message", method.send_validation, True)}}
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name({{class_name}}::Name_);
-  message.set_method_name("{{method.name}}");
+  message.get().set_interface_name({{class_name}}::Name_);
+  message.get().set_method_name("{{method.name}}");
 #endif
 
 {%- if method.estimate_message_size %}
-  size_estimator_.TrackPayloadSize({{message_name}}, message.payload_num_bytes());
+  size_estimator_.TrackPayloadSize({{message_name}}, message.get().payload_num_bytes());
 {%- endif %}
 
 {%- if method.response_parameters != None %}
@@ -479,8 +479,8 @@ void {{class_name}}_{{method.name}}_ProxyToResponder::Run(
     method.send_validation)}}
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name({{class_name}}::Name_);
-  message.set_method_name("{{method.name}}");
+  message.get().set_interface_name({{class_name}}::Name_);
+  message.get().set_method_name("{{method.name}}");
 #endif
 
   proxy->SendResponse(message);

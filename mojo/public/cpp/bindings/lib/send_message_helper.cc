@@ -15,7 +15,9 @@
 namespace mojo {
 namespace internal {
 
-NOINLINE void SendMojoMessage(MessageReceiver& receiver, Message& message) {
+NOINLINE void SendMojoMessage(MessageReceiver& receiver,
+                              OutgoingMessageStorage& storage) {
+  Message& message = storage.get();
   uint64_t flow_id = message.GetTraceId();
   bool is_sync_non_response = message.has_flag(Message::kFlagIsSync) &&
                               !message.has_flag(Message::kFlagIsResponse);
@@ -30,6 +32,7 @@ NOINLINE void SendMojoMessage(MessageReceiver& receiver, Message& message) {
     TRACE_EVENT_INSTANT("toplevel.flow,mojom.flow", "Receive mojo sync reply",
                         perfetto::Flow::Global(flow_id));
   }
+  storage.Destroy();
 }
 
 void SendMojoMessage(MessageReceiverWithResponder& receiver,
@@ -49,6 +52,13 @@ void SendMojoMessage(MessageReceiverWithResponder& receiver,
     TRACE_EVENT_INSTANT("toplevel.flow,mojom.flow", "Receive mojo sync reply",
                         perfetto::Flow::Global(flow_id));
   }
+}
+
+NOINLINE void SendMojoMessage(MessageReceiverWithResponder& receiver,
+                              OutgoingMessageStorage& storage,
+                              std::unique_ptr<MessageReceiver> responder) {
+  SendMojoMessage(receiver, storage.get(), std::move(responder));
+  storage.Destroy();
 }
 
 void SendMojoMessage(ResponderThunk& responder, Message& message) {

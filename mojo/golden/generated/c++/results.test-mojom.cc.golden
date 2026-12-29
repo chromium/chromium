@@ -397,18 +397,18 @@ void ResultInterfaceProxy::Method(
       ((kAllowInterrupt) ? 0 : mojo::Message::kFlagNoInterrupt) |
       ((is_urgent) ? mojo::Message::kFlagIsUrgent : 0);
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::ResultInterface::kMethod), kFlags,
       {sizeof(::golden::internal::ResultInterface_Method_Params_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::ResultInterface_Method_Params_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
 
   params->a = in_a;
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(ResultInterface::Name_);
-  message.set_method_name("Method");
+  message.get().set_interface_name(ResultInterface::Name_);
+  message.get().set_method_name("Method");
 #endif
   std::unique_ptr<mojo::MessageReceiver> responder(
       new ResultInterface_Method_ForwardToCallback(
@@ -444,18 +444,18 @@ base::expected<
       ((kAllowInterrupt) ? 0 : mojo::Message::kFlagNoInterrupt) |
       ((is_urgent) ? mojo::Message::kFlagIsUrgent : 0);
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::ResultInterface::kSyncMethod), kFlags,
       {sizeof(::golden::internal::ResultInterface_SyncMethod_Params_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::ResultInterface_SyncMethod_Params_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
 
   params->a = param_a;
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(ResultInterface::Name_);
-  message.set_method_name("SyncMethod");
+  message.get().set_interface_name(ResultInterface::Name_);
+  message.get().set_method_name("SyncMethod");
 #endif
 
   bool result = false;
@@ -499,18 +499,18 @@ void ResultInterfaceProxy::SyncMethod(
       ((kAllowInterrupt) ? 0 : mojo::Message::kFlagNoInterrupt) |
       ((is_urgent) ? mojo::Message::kFlagIsUrgent : 0);
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::ResultInterface::kSyncMethod), kFlags,
       {sizeof(::golden::internal::ResultInterface_SyncMethod_Params_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::ResultInterface_SyncMethod_Params_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
 
   params->a = in_a;
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(ResultInterface::Name_);
-  message.set_method_name("SyncMethod");
+  message.get().set_interface_name(ResultInterface::Name_);
+  message.get().set_method_name("SyncMethod");
 #endif
   std::unique_ptr<mojo::MessageReceiver> responder(
       new ResultInterface_SyncMethod_ForwardToCallback(
@@ -592,11 +592,11 @@ void ResultInterface_Method_ProxyToResponder::Run(
    });
 #endif
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::ResultInterface::kMethod), proxy->response_flags(),
       {sizeof(::golden::internal::ResultInterface_Method_ResponseParams_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::ResultInterface_Method_ResponseParams_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<decltype(params->result)>
       result_fragment(params.message());
@@ -613,8 +613,8 @@ void ResultInterface_Method_ProxyToResponder::Run(
     "null result in ");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(ResultInterface::Name_);
-  message.set_method_name("Method");
+  message.get().set_interface_name(ResultInterface::Name_);
+  message.get().set_method_name("Method");
 #endif
 
   proxy->SendResponse(message);
@@ -694,11 +694,11 @@ void ResultInterface_SyncMethod_ProxyToResponder::Run(
    });
 #endif
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::ResultInterface::kSyncMethod), proxy->response_flags(),
       {sizeof(::golden::internal::ResultInterface_SyncMethod_ResponseParams_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::ResultInterface_SyncMethod_ResponseParams_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<decltype(params->result)>
       result_fragment(params.message());
@@ -715,8 +715,8 @@ void ResultInterface_SyncMethod_ProxyToResponder::Run(
     "null result in ");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(ResultInterface::Name_);
-  message.set_method_name("SyncMethod");
+  message.get().set_interface_name(ResultInterface::Name_);
+  message.get().set_method_name("SyncMethod");
 #endif
 
   proxy->SendResponse(message);

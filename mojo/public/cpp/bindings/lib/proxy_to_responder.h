@@ -22,6 +22,8 @@ class Message;
 
 namespace internal {
 
+class OutgoingMessageStorage;
+
 // Holds the state needed to reply to a single request. Instances are
 // single-use: each is owned by a reply callback (a base::OnceCallback), and
 // SendResponse() clears `responder_` once the response is sent.
@@ -43,9 +45,10 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS) ProxyToResponder {
 
   uint32_t response_flags() const { return response_flags_; }
 
-  // Sends `message` as the response, and resets `responder_`. Must be called at
-  // most once. Not inlined in order to reduce the size of generated code.
-  void SendResponse(Message& message);
+  // Sends `message` as the response, destroys its underlying `Message`, and
+  // resets `responder_`. Must be called at most once. Not inlined in order to
+  // reduce the size of generated code.
+  void SendResponse(OutgoingMessageStorage& message);
 
   template <typename... Args>
   NOINLINE static base::OnceCallback<void(Args...)> CreateCallback(

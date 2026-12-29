@@ -133,18 +133,18 @@ void IFaceProxy::Method(
       ((kAllowInterrupt) ? 0 : mojo::Message::kFlagNoInterrupt) |
       ((is_urgent) ? mojo::Message::kFlagIsUrgent : 0);
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::IFace::kMethod), kFlags,
       {sizeof(::golden::internal::IFace_Method_Params_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::IFace_Method_Params_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
 
   params->param = in_param;
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(IFace::Name_);
-  message.set_method_name("Method");
+  message.get().set_interface_name(IFace::Name_);
+  message.get().set_method_name("Method");
 #endif
   std::unique_ptr<mojo::MessageReceiver> responder(
       new IFace_Method_ForwardToCallback(
@@ -214,11 +214,11 @@ void IFace_Method_ProxyToResponder::Run(
    });
 #endif
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::IFace::kMethod), proxy->response_flags(),
       {sizeof(::golden::internal::IFace_Method_ResponseParams_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::IFace_Method_ResponseParams_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<
       typename decltype(params->result)::BaseType> result_fragment(
@@ -234,8 +234,8 @@ void IFace_Method_ProxyToResponder::Run(
     "null result in ");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(IFace::Name_);
-  message.set_method_name("Method");
+  message.get().set_interface_name(IFace::Name_);
+  message.get().set_method_name("Method");
 #endif
 
   proxy->SendResponse(message);

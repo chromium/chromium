@@ -14,7 +14,10 @@
 
 #include "base/compiler_specific.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
+#include "mojo/public/cpp/bindings/lib/bindings_internal.h"
+#include "mojo/public/cpp/bindings/lib/send_message_helper.h"
 #include "mojo/public/cpp/bindings/lib/unserialized_message_context.h"
 #include "mojo/public/cpp/system/message_pipe.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -198,6 +201,94 @@ TEST(BindingsMessageTest, DestroyTakenUnserializedContextBeforeMessage) {
   // `message` no longer holds any dangling reference to it.
   context.reset();
   EXPECT_TRUE(context_destroyed);
+}
+
+class CapturingReceiver : public MessageReceiverWithResponder {
+ public:
+  bool Accept(Message* message) override {
+    last_name_ = message->name();
+    last_flags_ = message->header()->flags;
+    last_payload_version_ =
+        reinterpret_cast<const internal::StructHeader*>(message->payload())
+            ->version;
+    return true;
+  }
+
+  bool AcceptWithResponder(
+      Message* message,
+      std::unique_ptr<MessageReceiver> responder) override {
+    std::ignore = Accept(message);
+    Message reply(
+        message->name(),
+        Message::kFlagIsResponse |
+            (message->has_flag(Message::kFlagIsSync) ? Message::kFlagIsSync
+                                                     : 0),
+        {sizeof(internal::StructHeader), 0});
+    std::ignore = responder->Accept(&reply);
+    return true;
+  }
+
+  uint32_t last_name() const { return last_name_; }
+  uint32_t last_flags() const { return last_flags_; }
+  uint32_t last_payload_version() const { return last_payload_version_; }
+
+ private:
+  uint32_t last_name_ = 0;
+  uint32_t last_flags_ = 0;
+  uint32_t last_payload_version_ = 999;
+};
+
+class FlagReceiver final : public MessageReceiver {
+ public:
+  explicit FlagReceiver(bool* ran) : ran_(ran) {}
+  bool Accept(Message* message) override {
+    *ran_ = true;
+    return true;
+  }
+
+ private:
+  raw_ptr<bool> ran_;
+};
+
+TEST(BindingsMessageTest, OutgoingMessageStorageConsumedBySend) {
+  CapturingReceiver receiver;
+
+  {
+    STACK_UNINITIALIZED internal::OutgoingMessageStorage storage(
+        /*name=*/11u, /*flags=*/0u, {sizeof(internal::StructHeader), 0});
+    internal::SendMojoMessage(receiver, storage);
+    EXPECT_EQ(11u, receiver.last_name());
+    EXPECT_EQ(0u, receiver.last_flags());
+    EXPECT_EQ(0u, receiver.last_payload_version());
+  }
+
+  {
+    bool callback_ran = false;
+    STACK_UNINITIALIZED internal::OutgoingMessageStorage storage(
+        /*name=*/22u, Message::kFlagExpectsResponse,
+        {sizeof(internal::StructHeader), /*version=*/3u});
+    internal::SendMojoMessage(receiver, storage,
+                              std::make_unique<FlagReceiver>(&callback_ran));
+    EXPECT_TRUE(callback_ran);
+    EXPECT_EQ(22u, receiver.last_name());
+    EXPECT_EQ(uint32_t{Message::kFlagExpectsResponse}, receiver.last_flags());
+    EXPECT_EQ(3u, receiver.last_payload_version());
+  }
+
+  {
+    bool got_sync_reply = false;
+    STACK_UNINITIALIZED internal::OutgoingMessageStorage storage(
+        /*name=*/33u, Message::kFlagExpectsResponse | Message::kFlagIsSync,
+        MOJO_CREATE_MESSAGE_FLAG_NONE, /*estimated_payload_size=*/64u,
+        {sizeof(internal::StructHeader), /*version=*/1u});
+    internal::SendMojoMessage(receiver, storage,
+                              std::make_unique<FlagReceiver>(&got_sync_reply));
+    EXPECT_TRUE(got_sync_reply);
+    EXPECT_EQ(33u, receiver.last_name());
+    EXPECT_EQ(uint32_t{Message::kFlagExpectsResponse | Message::kFlagIsSync},
+              receiver.last_flags());
+    EXPECT_EQ(1u, receiver.last_payload_version());
+  }
 }
 
 }  // namespace

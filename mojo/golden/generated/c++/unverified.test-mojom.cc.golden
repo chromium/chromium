@@ -380,11 +380,11 @@ void UnverifiedInterfaceProxy::OneWay(
       ((kAllowInterrupt) ? 0 : mojo::Message::kFlagNoInterrupt) |
       ((is_urgent) ? mojo::Message::kFlagIsUrgent : 0);
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::UnverifiedInterface::kOneWay), kFlags,
       {sizeof(::golden::internal::UnverifiedInterface_OneWay_Params_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::UnverifiedInterface_OneWay_Params_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<
       typename decltype(params->item)::BaseType> item_fragment(
@@ -438,8 +438,8 @@ void UnverifiedInterfaceProxy::OneWay(
     "null verified_imported in UnverifiedInterface.OneWay request");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(UnverifiedInterface::Name_);
-  message.set_method_name("OneWay");
+  message.get().set_interface_name(UnverifiedInterface::Name_);
+  message.get().set_method_name("OneWay");
 #endif
   // This return value may be ignored as false implies the Connector has
   // encountered an error, which will be visible through other means.
@@ -472,11 +472,11 @@ void UnverifiedInterfaceProxy::OneWayMixed(
       ((kAllowInterrupt) ? 0 : mojo::Message::kFlagNoInterrupt) |
       ((is_urgent) ? mojo::Message::kFlagIsUrgent : 0);
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::UnverifiedInterface::kOneWayMixed), kFlags,
       {sizeof(::golden::internal::UnverifiedInterface_OneWayMixed_Params_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::UnverifiedInterface_OneWayMixed_Params_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
 
   params->value = in_value;
@@ -494,8 +494,8 @@ void UnverifiedInterfaceProxy::OneWayMixed(
     "null mutable_item in UnverifiedInterface.OneWayMixed request");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(UnverifiedInterface::Name_);
-  message.set_method_name("OneWayMixed");
+  message.get().set_interface_name(UnverifiedInterface::Name_);
+  message.get().set_method_name("OneWayMixed");
 #endif
   // This return value may be ignored as false implies the Connector has
   // encountered an error, which will be visible through other means.
@@ -525,11 +525,11 @@ void UnverifiedInterfaceProxy::VerifiedOnly(
       ((kAllowInterrupt) ? 0 : mojo::Message::kFlagNoInterrupt) |
       ((is_urgent) ? mojo::Message::kFlagIsUrgent : 0);
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::UnverifiedInterface::kVerifiedOnly), kFlags,
       {sizeof(::golden::internal::UnverifiedInterface_VerifiedOnly_Params_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::UnverifiedInterface_VerifiedOnly_Params_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<
       typename decltype(params->mutable_item)::BaseType> mutable_item_fragment(
@@ -545,8 +545,8 @@ void UnverifiedInterfaceProxy::VerifiedOnly(
     "null mutable_item in UnverifiedInterface.VerifiedOnly request");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(UnverifiedInterface::Name_);
-  message.set_method_name("VerifiedOnly");
+  message.get().set_interface_name(UnverifiedInterface::Name_);
+  message.get().set_method_name("VerifiedOnly");
 #endif
   // This return value may be ignored as false implies the Connector has
   // encountered an error, which will be visible through other means.
@@ -587,11 +587,11 @@ bool UnverifiedInterfaceProxy::Method(
       ((kAllowInterrupt) ? 0 : mojo::Message::kFlagNoInterrupt) |
       ((is_urgent) ? mojo::Message::kFlagIsUrgent : 0);
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::UnverifiedInterface::kMethod), kFlags,
       {sizeof(::golden::internal::UnverifiedInterface_Method_Params_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::UnverifiedInterface_Method_Params_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
 
   params->safe = param_safe;
@@ -625,8 +625,8 @@ bool UnverifiedInterfaceProxy::Method(
     "null mutable_item in UnverifiedInterface.Method request");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(UnverifiedInterface::Name_);
-  message.set_method_name("Method");
+  message.get().set_interface_name(UnverifiedInterface::Name_);
+  message.get().set_method_name("Method");
 #endif
 
   bool result = false;
@@ -679,11 +679,11 @@ void UnverifiedInterfaceProxy::Method(
       ((kAllowInterrupt) ? 0 : mojo::Message::kFlagNoInterrupt) |
       ((is_urgent) ? mojo::Message::kFlagIsUrgent : 0);
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::UnverifiedInterface::kMethod), kFlags,
       {sizeof(::golden::internal::UnverifiedInterface_Method_Params_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::UnverifiedInterface_Method_Params_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
 
   params->safe = in_safe;
@@ -717,8 +717,8 @@ void UnverifiedInterfaceProxy::Method(
     "null mutable_item in UnverifiedInterface.Method request");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(UnverifiedInterface::Name_);
-  message.set_method_name("Method");
+  message.get().set_interface_name(UnverifiedInterface::Name_);
+  message.get().set_method_name("Method");
 #endif
   std::unique_ptr<mojo::MessageReceiver> responder(
       new UnverifiedInterface_Method_ForwardToCallback(
@@ -788,11 +788,11 @@ void UnverifiedInterface_Method_ProxyToResponder::Run(
    });
 #endif
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::UnverifiedInterface::kMethod), proxy->response_flags(),
       {sizeof(::golden::internal::UnverifiedInterface_Method_ResponseParams_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::UnverifiedInterface_Method_ResponseParams_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
 
   mojo::internal::Serialize<::golden::UnverifiedInterface_Mode>(
@@ -800,8 +800,8 @@ void UnverifiedInterface_Method_ProxyToResponder::Run(
     &params->result);
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(UnverifiedInterface::Name_);
-  message.set_method_name("Method");
+  message.get().set_interface_name(UnverifiedInterface::Name_);
+  message.get().set_method_name("Method");
 #endif
 
   proxy->SendResponse(message);
@@ -1124,11 +1124,11 @@ void DirectReturnUnverifiedInterfaceProxy::DirectMethod(
       ((kAllowInterrupt) ? 0 : mojo::Message::kFlagNoInterrupt) |
       ((is_urgent) ? mojo::Message::kFlagIsUrgent : 0);
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::DirectReturnUnverifiedInterface::kDirectMethod), kFlags,
       {sizeof(::golden::internal::DirectReturnUnverifiedInterface_DirectMethod_Params_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::DirectReturnUnverifiedInterface_DirectMethod_Params_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
 
   params->plain = in_plain;
@@ -1158,8 +1158,8 @@ void DirectReturnUnverifiedInterfaceProxy::DirectMethod(
     "null mutable_item in DirectReturnUnverifiedInterface.DirectMethod request");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(DirectReturnUnverifiedInterface::Name_);
-  message.set_method_name("DirectMethod");
+  message.get().set_interface_name(DirectReturnUnverifiedInterface::Name_);
+  message.get().set_method_name("DirectMethod");
 #endif
   std::unique_ptr<mojo::MessageReceiver> responder(
       new DirectReturnUnverifiedInterface_DirectMethod_ForwardToCallback(
@@ -1196,11 +1196,11 @@ void DirectReturnUnverifiedInterfaceProxy::CallbackMethod(
       ((kAllowInterrupt) ? 0 : mojo::Message::kFlagNoInterrupt) |
       ((is_urgent) ? mojo::Message::kFlagIsUrgent : 0);
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::DirectReturnUnverifiedInterface::kCallbackMethod), kFlags,
       {sizeof(::golden::internal::DirectReturnUnverifiedInterface_CallbackMethod_Params_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::DirectReturnUnverifiedInterface_CallbackMethod_Params_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
 
   params->plain = in_plain;
@@ -1230,8 +1230,8 @@ void DirectReturnUnverifiedInterfaceProxy::CallbackMethod(
     "null mutable_item in DirectReturnUnverifiedInterface.CallbackMethod request");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(DirectReturnUnverifiedInterface::Name_);
-  message.set_method_name("CallbackMethod");
+  message.get().set_interface_name(DirectReturnUnverifiedInterface::Name_);
+  message.get().set_method_name("CallbackMethod");
 #endif
   std::unique_ptr<mojo::MessageReceiver> responder(
       new DirectReturnUnverifiedInterface_CallbackMethod_ForwardToCallback(
@@ -1313,11 +1313,11 @@ void DirectReturnUnverifiedInterface_DirectMethod_ProxyToResponder::Run(
    });
 #endif
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::DirectReturnUnverifiedInterface::kDirectMethod), proxy->response_flags(),
       {sizeof(::golden::internal::DirectReturnUnverifiedInterface_DirectMethod_ResponseParams_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::DirectReturnUnverifiedInterface_DirectMethod_ResponseParams_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<decltype(params->result)>
       result_fragment(params.message());
@@ -1334,8 +1334,8 @@ void DirectReturnUnverifiedInterface_DirectMethod_ProxyToResponder::Run(
     "null result in ");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(DirectReturnUnverifiedInterface::Name_);
-  message.set_method_name("DirectMethod");
+  message.get().set_interface_name(DirectReturnUnverifiedInterface::Name_);
+  message.get().set_method_name("DirectMethod");
 #endif
 
   proxy->SendResponse(message);
@@ -1415,11 +1415,11 @@ void DirectReturnUnverifiedInterface_CallbackMethod_ProxyToResponder::Run(
    });
 #endif
 
-  STACK_UNINITIALIZED mojo::Message message(
+  STACK_UNINITIALIZED mojo::internal::OutgoingMessageStorage message(
       std::to_underlying(messages::DirectReturnUnverifiedInterface::kCallbackMethod), proxy->response_flags(),
       {sizeof(::golden::internal::DirectReturnUnverifiedInterface_CallbackMethod_ResponseParams_Data), 0});
   mojo::internal::MessageFragment<::golden::internal::DirectReturnUnverifiedInterface_CallbackMethod_ResponseParams_Data> params(
-      message);
+      message.get());
   params.ClaimInitialPayload();
   mojo::internal::MessageFragment<decltype(params->result)>
       result_fragment(params.message());
@@ -1436,8 +1436,8 @@ void DirectReturnUnverifiedInterface_CallbackMethod_ProxyToResponder::Run(
     "null result in ");
 
 #if defined(ENABLE_IPC_FUZZER)
-  message.set_interface_name(DirectReturnUnverifiedInterface::Name_);
-  message.set_method_name("CallbackMethod");
+  message.get().set_interface_name(DirectReturnUnverifiedInterface::Name_);
+  message.get().set_method_name("CallbackMethod");
 #endif
 
   proxy->SendResponse(message);
