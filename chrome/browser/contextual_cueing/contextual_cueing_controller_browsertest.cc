@@ -3985,9 +3985,11 @@ class ContextualCueingControllerGlicTabStateBrowserTest
  public:
   void InitializeFeatureList() override {
     scoped_feature_list_.InitWithFeatures(
-        {kContextualCueingV2, features::kGlic},
+        {kContextualCueingV2, features::kGlic, features::kGlicRollout},
         {kContextualCueingV2EnforceAgeRestriction,
-         features::kGlicLocaleFiltering, features::kGlicWarming});
+         features::kGlicLocaleFiltering, features::kGlicCountryFiltering,
+         features::kGlicMinorCountryFiltering, features::kGlicWarming,
+         features::kGlicShowForSignedOut, features::kGlicUserStatusCheck});
   }
 
  private:
@@ -4003,10 +4005,34 @@ IN_PROC_BROWSER_TEST_F(
       glic::GlicCueTabState::From(browser()->GetActiveTabInterface());
   ASSERT_TRUE(tab_state);
 
-  // With History Sync enabled, GlicCueTabState observes SyncService and
-  // kCategoryClassifier.
-  EXPECT_TRUE(bridge->demand_active());
+  Profile* profile = browser()->GetProfile();
+
+  // Before Glic is enabled for the profile, GlicCueTabState observes
+  // SyncService but does not observe kCategoryClassifier.
+  EXPECT_FALSE(glic::GlicEnabling::IsEnabledForProfile(profile));
+  EXPECT_FALSE(bridge->demand_active());
   EXPECT_TRUE(GetTestSyncService()->HasObserver(tab_state));
+
+  // Signing in a Glic-capable account enables kCategoryClassifier observation.
+  AccountInfo account_info = identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+  AccountCapabilitiesTestMutator mutator(&account_info);
+  mutator.set_can_use_model_execution_features(true);
+  identity_test_env()->UpdateAccountInfoForAccount(account_info);
+  ASSERT_TRUE(glic::GlicEnabling::IsEnabledForProfile(profile));
+  EXPECT_TRUE(bridge->demand_active());
+
+  // Disabling Glic via policy stops observation until re-enabled.
+  profile->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  EXPECT_FALSE(bridge->demand_active());
+  profile->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
+  EXPECT_TRUE(bridge->demand_active());
 
   // Open a second tab and verify closing it keeps demand active while the
   // first tab remains open with History Sync enabled.

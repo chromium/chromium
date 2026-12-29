@@ -7,13 +7,16 @@
 
 #include <optional>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/contextual_cueing/cue_target.h"
 #include "components/page_content_annotations/core/page_content_annotations_service.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_observer.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -21,6 +24,7 @@
 #include "url/gurl.h"
 
 class OptimizationGuideKeyedService;
+class Profile;
 
 namespace content {
 class NavigationHandle;
@@ -33,6 +37,7 @@ class TabInterface;
 namespace glic {
 
 class GlicCueTarget;
+class GlicEnabling;
 
 // Tab-scoped state helper for GlicCueTarget. Manages the per-tab
 // PageContentAnnotationsObserver, caches the latest classification result for
@@ -102,7 +107,7 @@ class GlicCueTabState
   void OnAnnotationTimeout();
 
   void UpdateCategoryClassifierObservation();
-  bool IsHistorySyncEnabled() const;
+  bool ShouldObserveCategoryClassifier() const;
 
   // Tracked parameters to match incoming annotations to the current navigation.
   GURL last_committed_url_;
@@ -118,9 +123,11 @@ class GlicCueTabState
   };
   std::optional<PendingCheck> pending_check_;
 
+  const raw_ref<Profile> profile_;
   raw_ptr<page_content_annotations::PageContentAnnotationsService>
       annotation_service_ = nullptr;
   raw_ptr<syncer::SyncService> sync_service_ = nullptr;
+  raw_ptr<GlicEnabling> glic_enabling_ = nullptr;
   // Used for logging to chrome://optimization-guide-internals with the
   // CUEING_LOG macro.
   raw_ptr<OptimizationGuideKeyedService> optimization_guide_keyed_service_ =
@@ -128,6 +135,8 @@ class GlicCueTabState
   bool is_observing_category_classifier_ = false;
   base::ScopedObservation<syncer::SyncService, syncer::SyncServiceObserver>
       sync_service_observation_{this};
+  base::CallbackListSubscription glic_allowed_changed_subscription_;
+  PrefChangeRegistrar pref_change_registrar_;
 
   base::OneShotTimer annotation_timeout_timer_;
 

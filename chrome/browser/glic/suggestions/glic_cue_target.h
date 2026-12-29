@@ -14,6 +14,11 @@
 #include "components/page_content_annotations/core/page_content_annotations_common.h"
 
 class OptimizationGuideKeyedService;
+class Profile;
+
+namespace syncer {
+class SyncService;
+}  // namespace syncer
 
 namespace tabs {
 class TabInterface;
@@ -21,6 +26,7 @@ class TabInterface;
 
 namespace glic {
 
+class GlicEnabling;
 class GlicKeyedService;
 
 class GlicCueTarget : public contextual_cueing::CueTarget {
@@ -30,6 +36,17 @@ class GlicCueTarget : public contextual_cueing::CueTarget {
   // Returns whether at least one Glic contextual cue vertical (Shopping, Edu,
   // or Travel) is enabled.
   static bool IsAnyVerticalEnabled();
+
+  // Returns whether `profile` meets Glic-target profile eligibility (History
+  // Sync, Glic enablement, provider support, tabstrip pin state, and
+  // active-user backoff). Both `profile` and `sync_service` may be nullptr
+  // (`sync_service` is passed explicitly so callers can pass nullptr after
+  // SyncService shutdown); returns false if `profile`, its PrefService, or
+  // `sync_service` is nullptr. Does not check controller-owned contextual
+  // cueing opt-out or enterprise policy prefs.
+  static bool IsProfileEligible(Profile* profile,
+                                const syncer::SyncService* sync_service,
+                                GlicEnabling& enabling);
 
   explicit GlicCueTarget(
       GlicKeyedService& glic_keyed_service,

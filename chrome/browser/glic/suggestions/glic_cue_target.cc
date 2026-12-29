@@ -13,6 +13,7 @@
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/notimplemented.h"
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/account_settings/account_setting_service_factory.h"
@@ -110,6 +111,37 @@ base::TimeDelta GetTimeSinceLastInvocation(Profile* profile) {
   return std::max(base::TimeDelta(), base::Time::Now() - last_invoke_time);
 }
 
+// Returns nullptr if `profile` is eligible, or a failure reason for logging.
+const char* GetProfileIneligibilityReason(
+    Profile* profile,
+    const syncer::SyncService* sync_service,
+    GlicEnabling& enabling) {
+  if (!profile || !profile->GetPrefs()) {
+    return "No profile or prefs.";
+  }
+  if (!sync_service || !sync_service->GetUserSettings()->GetSelectedTypes().Has(
+                           syncer::UserSelectableType::kHistory)) {
+    return "No sync service or no history sync.";
+  }
+  if (!enabling.IsAllowed()) {
+    return "Glic is not allowed for profile.";
+  }
+  if (!GetGlicProviderSpec(profile).SupportsFeature(
+          GlicFeature::kContextualCueing)) {
+    return "Glic provider does not support contextual cueing.";
+  }
+  if (!profile->GetPrefs()->GetBoolean(prefs::kGlicPinnedToTabstrip)) {
+    return "Glic is not pinned to tabstrip.";
+  }
+  if (base::FeatureList::IsEnabled(
+          features::kGlicContextualCueV2ActiveUserBackoff) &&
+      GetTimeSinceLastInvocation(profile) <
+          base::Days(features::kMinDaysSinceLastInvocation.Get())) {
+    return "Time since last invocation is too short.";
+  }
+  return nullptr;
+}
+
 }  // namespace
 
 // static
@@ -140,6 +172,14 @@ bool GlicCueTarget::IsAnyVerticalEnabled() {
       GetGlicVerticalSpecs(), [](const GlicVerticalSpec& spec) {
         return base::FeatureList::IsEnabled(*spec.feature);
       });
+}
+
+// static
+bool GlicCueTarget::IsProfileEligible(Profile* profile,
+                                      const syncer::SyncService* sync_service,
+                                      GlicEnabling& enabling) {
+  return GetProfileIneligibilityReason(profile, sync_service, enabling) ==
+         nullptr;
 }
 
 GlicCueTarget::GlicCueTarget(
@@ -377,31 +417,15 @@ bool GlicCueTarget::IsEligible() const {
     CUEING_LOG("GlicCueTarget::IsEligible failed: No window.");
     return false;
   }
+  Profile* profile = tab_->GetProfile();
   syncer::SyncService* sync_service =
-      SyncServiceFactory::GetForProfile(tab_->GetProfile());
-  if (!sync_service || !sync_service->GetUserSettings()->GetSelectedTypes().Has(
-                           syncer::UserSelectableType::kHistory)) {
-    CUEING_LOG(
-        "GlicCueTarget::IsEligible failed: No sync service or no history "
-        "sync.");
+      profile ? SyncServiceFactory::GetForProfile(profile) : nullptr;
+  if (const char* reason = GetProfileIneligibilityReason(
+          profile, sync_service, glic_keyed_service_->enabling())) {
+    CUEING_LOG(base::StrCat({"GlicCueTarget::IsEligible failed: ", reason}));
     return false;
   }
-  if (base::FeatureList::IsEnabled(
-          features::kGlicContextualCueV2ActiveUserBackoff)) {
-    if (GetTimeSinceLastInvocation(tab_->GetProfile()) <
-        base::Days(features::kMinDaysSinceLastInvocation.Get())) {
-      CUEING_LOG(
-          "GlicCueTarget::IsEligible failed: Time since last invocation is too "
-          "short.");
-      return false;
-    }
-  }
-  return GlicEnabling::IsEnabledForProfile(tab_->GetProfile()) &&
-         GetGlicProviderSpec(tab_->GetProfile())
-             .SupportsFeature(GlicFeature::kContextualCueing) &&
-         tab_->GetProfile()->GetPrefs()->GetBoolean(
-             prefs::kGlicPinnedToTabstrip) &&
-         !glic_keyed_service_->IsPanelShowingForBrowser(*window);
+  return !glic_keyed_service_->IsPanelShowingForBrowser(*window);
 }
 
 void GlicCueTarget::OnAnchoredMessageClicked(

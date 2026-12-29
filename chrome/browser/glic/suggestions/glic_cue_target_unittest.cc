@@ -8,10 +8,14 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/functional/bind.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -19,12 +23,14 @@
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_keyed_service_fake.h"
 #include "chrome/browser/contextual_cueing/features.h"
+#include "chrome/browser/contextual_cueing/prefs.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_pref_names_internal.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/suggestions/glic_cue_tab_state.h"
@@ -41,10 +47,13 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/account_settings/account_settings.h"
 #include "components/account_settings/mock_account_setting_service.h"
+#include "components/optimization_guide/core/feature_registry/feature_keys.h"
+#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/page_content_annotations/core/page_category_classifier_bridge.h"
 #include "components/page_content_annotations/core/page_content_annotations_common.h"
 #include "components/page_content_annotations/core/test_page_content_annotations_service.h"
 #include "components/pdf/common/constants.h"
+#include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_user_settings.h"
@@ -52,6 +61,7 @@
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -209,6 +219,22 @@ TEST_F(GlicCueTargetTest, IsEligible_HistorySync) {
   // History sync on -> Eligible.
   sync_service->GetUserSettings()->SetSelectedType(
       syncer::UserSelectableType::kHistory, true);
+  EXPECT_TRUE(target_->IsEligible());
+}
+
+TEST_F(GlicCueTargetTest, IsEligible_IgnoresControllerOwnedPrefs) {
+  profile()->GetPrefs()->SetBoolean(prefs::kGlicPinnedToTabstrip, true);
+  EXPECT_CALL(*mock_glic_keyed_service_, IsPanelShowingForBrowser(testing::_))
+      .WillRepeatedly(testing::Return(false));
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::GetSettingEnabledPrefName(
+          optimization_guide::UserVisibleFeatureKey::kContextualCueing),
+      static_cast<int>(
+          optimization_guide::prefs::FeatureOptInState::kDisabled));
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kChromeSuggestionsSettings,
+      static_cast<int>(
+          contextual_cueing::ChromeSuggestionsSettingsValue::kDisabled));
   EXPECT_TRUE(target_->IsEligible());
 }
 
@@ -1035,11 +1061,13 @@ class GlicCueTargetAsyncTest : public ChromeRenderViewHostTestHarness {
     classifier_bridge_ = bridge.get();
     PageContentAnnotationsServiceFactory::GetForProfile(profile())
         ->SetPageCategoryClassifierBridge(std::move(bridge));
-    mock_glic_keyed_service_ = std::make_unique<MockGlicKeyedService>(
-        profile(), IdentityManagerFactory::GetForProfile(profile()),
-        TestingBrowserProcess::GetGlobal()->profile_manager(),
-        &glic_profile_manager_, nullptr,
-        actor::ActorKeyedServiceFactory::GetActorKeyedService(profile()));
+    GlicKeyedServiceFactory::GetInstance()->SetTestingFactory(
+        profile(),
+        base::BindRepeating(&GlicCueTargetAsyncTest::CreateGlicKeyedService,
+                            base::Unretained(this)));
+    mock_glic_keyed_service_ = static_cast<MockGlicKeyedService*>(
+        GlicKeyedServiceFactory::GetGlicKeyedService(profile(),
+                                                     /*create=*/true));
     mock_tab_ = std::make_unique<tabs::MockTabInterface>();
     EXPECT_CALL(*mock_tab_, GetProfile())
         .WillRepeatedly(testing::Return(profile()));
@@ -1060,7 +1088,7 @@ class GlicCueTargetAsyncTest : public ChromeRenderViewHostTestHarness {
     cue_tab_state_.reset();
     classifier_bridge_ = nullptr;
     mock_tab_.reset();
-    mock_glic_keyed_service_.reset();
+    mock_glic_keyed_service_ = nullptr;
     identity_test_env_adaptor_.reset();
     ChromeRenderViewHostTestHarness::TearDown();
     TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
@@ -1108,7 +1136,18 @@ class GlicCueTargetAsyncTest : public ChromeRenderViewHostTestHarness {
   }
 
  protected:
-  GlicEnabling::ScopedBypassEnablementChecksForTesting scoped_glic_bypass_;
+  std::unique_ptr<KeyedService> CreateGlicKeyedService(
+      content::BrowserContext* context) {
+    Profile* profile = Profile::FromBrowserContext(context);
+    return std::make_unique<testing::NiceMock<MockGlicKeyedService>>(
+        context, IdentityManagerFactory::GetForProfile(profile),
+        TestingBrowserProcess::GetGlobal()->profile_manager(),
+        &glic_profile_manager_, nullptr,
+        actor::ActorKeyedServiceFactory::GetActorKeyedService(profile));
+  }
+
+  std::optional<GlicEnabling::ScopedBypassEnablementChecksForTesting>
+      scoped_glic_bypass_{std::in_place};
   base::test::ScopedFeatureList feature_list_;
 
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
@@ -1117,7 +1156,7 @@ class GlicCueTargetAsyncTest : public ChromeRenderViewHostTestHarness {
   GlicProfileManager glic_profile_manager_;
   ui::UnownedUserDataHost user_data_host_;
   std::unique_ptr<tabs::MockTabInterface> mock_tab_;
-  std::unique_ptr<MockGlicKeyedService> mock_glic_keyed_service_;
+  raw_ptr<MockGlicKeyedService> mock_glic_keyed_service_ = nullptr;
   std::unique_ptr<GlicCueTarget> target_;
   std::unique_ptr<GlicCueTabState> cue_tab_state_;
 };
@@ -1439,6 +1478,207 @@ TEST_F(GlicCueTargetAsyncTest,
   SetHistorySyncEnabled(false);
   EXPECT_FALSE(trailing_future.Get().eligible);
 }
+
+TEST_F(GlicCueTargetAsyncTest,
+       CategoryClassifierObservation_TogglesWithProfilePrefs) {
+  PrefService* prefs = profile()->GetPrefs();
+  EXPECT_TRUE(classifier_bridge_->demand_active());
+
+  // Tabstrip pin pref (including when initially disabled at construction).
+  prefs->SetBoolean(prefs::kGlicPinnedToTabstrip, false);
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+  cue_tab_state_.reset();
+  cue_tab_state_ = std::make_unique<GlicCueTabState>(*mock_tab_);
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+  prefs->SetBoolean(prefs::kGlicPinnedToTabstrip, true);
+  EXPECT_TRUE(classifier_bridge_->demand_active());
+
+  // ChromeSuggestionsSettings enterprise policy pref.
+  prefs->SetInteger(
+      optimization_guide::prefs::kChromeSuggestionsSettings,
+      static_cast<int>(
+          contextual_cueing::ChromeSuggestionsSettingsValue::kDisabled));
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+  prefs->SetInteger(
+      optimization_guide::prefs::kChromeSuggestionsSettings,
+      static_cast<int>(
+          contextual_cueing::ChromeSuggestionsSettingsValue::kEnabled));
+  EXPECT_TRUE(classifier_bridge_->demand_active());
+
+  // Contextual cueing user opt-out pref.
+  const std::string_view opt_in_pref =
+      optimization_guide::prefs::GetSettingEnabledPrefName(
+          optimization_guide::UserVisibleFeatureKey::kContextualCueing);
+  prefs->SetInteger(
+      opt_in_pref,
+      static_cast<int>(
+          optimization_guide::prefs::FeatureOptInState::kDisabled));
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+  prefs->SetInteger(
+      opt_in_pref,
+      static_cast<int>(
+          optimization_guide::prefs::FeatureOptInState::kNotInitialized));
+  EXPECT_TRUE(classifier_bridge_->demand_active());
+}
+
+TEST_F(GlicCueTargetAsyncTest,
+       CategoryClassifierObservation_ActiveUserBackoff) {
+  PrefService* prefs = profile()->GetPrefs();
+  const GURL url1("https://example.com/edu");
+  const GURL url2("https://example.com/edu2");
+  EXPECT_TRUE(classifier_bridge_->demand_active());
+
+  // Invoking Glic disables observation until the 2-day backoff expires.
+  prefs->SetTime(prefs::kGlicLastInvokedTime, base::Time::Now());
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+  task_environment()->FastForwardBy(base::Days(1));
+  content::WebContentsTester::For(web_contents())->NavigateAndCommit(url1);
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+
+  // Expiry re-enables observation on a same-document navigation without a
+  // timer.
+  task_environment()->FastForwardBy(base::Days(1));
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://example.com/edu#section"),
+      web_contents()->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  EXPECT_TRUE(classifier_bridge_->demand_active());
+
+  // Expiry also re-enables observation on a cross-document navigation.
+  prefs->SetTime(prefs::kGlicLastInvokedTime, base::Time::Now());
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+  task_environment()->FastForwardBy(base::Days(2));
+  content::WebContentsTester::For(web_contents())->NavigateAndCommit(url2);
+  EXPECT_TRUE(classifier_bridge_->demand_active());
+
+  // Expiry also re-enables observation when CheckEligibility() runs.
+  prefs->SetTime(prefs::kGlicLastInvokedTime, base::Time::Now());
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+  task_environment()->FastForwardBy(base::Days(2));
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
+      future;
+  target_->CheckEligibility(web_contents()->GetWeakPtr(),
+                            contextual_cueing::CueIntrusiveness::kLoud,
+                            future.GetCallback());
+  EXPECT_TRUE(classifier_bridge_->demand_active());
+  cue_tab_state_->OnPageContentAnnotated(CreateVisit(url2),
+                                         CreateEligibleResult());
+  EXPECT_TRUE(future.Get().eligible);
+}
+
+class GlicCueTargetGeminiEnterpriseAsyncTest : public GlicCueTargetAsyncTest {
+ private:
+  ScopedGlicProviderOverride provider_override_{
+      GlicProvider::kGeminiEnterprise};
+};
+
+TEST_F(GlicCueTargetGeminiEnterpriseAsyncTest,
+       CategoryClassifierObservation_DisabledForGeminiEnterprise) {
+  ASSERT_EQ(GetGlicProviderSpec(profile()).GetSettingsSectionId(),
+            kGeminiEnterpriseSettingsSectionId);
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+  const base::TimeTicks start = task_environment()->NowTicks();
+  EXPECT_FALSE(IsEligible(web_contents()->GetWeakPtr()));
+  EXPECT_EQ(task_environment()->NowTicks(), start);
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+class GlicCueTargetEnablingAsyncTest : public GlicCueTargetAsyncTest {
+ public:
+  GlicCueTargetEnablingAsyncTest() {
+    GlicEnabling::SetSystemRequirementMetForTesting(true);
+    enabling_feature_list_.InitWithFeatures(
+        {features::kGlic, features::kGlicRollout},
+        {features::kGlicLocaleFiltering, features::kGlicCountryFiltering,
+         features::kGlicMinorCountryFiltering, features::kGlicWarming,
+         features::kGlicShowForSignedOut, features::kGlicUserStatusCheck});
+  }
+
+  void TearDown() override {
+    if (!scoped_glic_bypass_.has_value()) {
+      scoped_glic_bypass_.emplace();
+    }
+    GlicCueTargetAsyncTest::TearDown();
+    GlicEnabling::SetSystemRequirementMetForTesting(std::nullopt);
+  }
+
+  void SetAccountCapable(AccountInfo& account_info, bool capable) {
+    AccountCapabilitiesTestMutator mutator(&account_info);
+    mutator.set_can_use_model_execution_features(capable);
+    identity_test_env_adaptor_->identity_test_env()
+        ->UpdateAccountInfoForAccount(account_info);
+  }
+
+ private:
+  base::test::ScopedFeatureList enabling_feature_list_;
+};
+
+TEST_F(GlicCueTargetEnablingAsyncTest,
+       CategoryClassifierObservation_TogglesWithGlicEnabling) {
+  AccountInfo account_info =
+      identity_test_env_adaptor_->identity_test_env()
+          ->MakePrimaryAccountAvailable("user@gmail.com",
+                                        signin::ConsentLevel::kSignin);
+  SetAccountCapable(account_info, true);
+  // Drop the setup bypass so GlicEnabling evaluates real policy and account
+  // capability state.
+  scoped_glic_bypass_.reset();
+  ASSERT_TRUE(mock_glic_keyed_service_->enabling().IsAllowed());
+  EXPECT_TRUE(classifier_bridge_->demand_active());
+
+  const GURL url("https://example.com/edu");
+  content::WebContentsTester::For(web_contents())->NavigateAndCommit(url);
+
+  // Disabling GeminiSettings unsubscribes and cancels a pending check.
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
+      pending_future;
+  target_->CheckEligibility(web_contents()->GetWeakPtr(),
+                            contextual_cueing::CueIntrusiveness::kLoud,
+                            pending_future.GetCallback());
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+  const base::TimeTicks cancel_start = task_environment()->NowTicks();
+  EXPECT_FALSE(pending_future.Get().eligible);
+  EXPECT_EQ(task_environment()->NowTicks(), cancel_start);
+
+  // Re-enabling GeminiSettings resumes observation.
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
+  EXPECT_TRUE(classifier_bridge_->demand_active());
+
+  // Losing account capability unsubscribes and clears the cached result.
+  cue_tab_state_->OnPageContentAnnotated(CreateVisit(url),
+                                         CreateEligibleResult());
+  EXPECT_TRUE(IsEligible(web_contents()->GetWeakPtr()));
+  SetAccountCapable(account_info, false);
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+  SetAccountCapable(account_info, true);
+  EXPECT_TRUE(classifier_bridge_->demand_active());
+
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
+      trailing_future;
+  target_->CheckEligibility(web_contents()->GetWeakPtr(),
+                            contextual_cueing::CueIntrusiveness::kLoud,
+                            trailing_future.GetCallback());
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(trailing_future.IsReady());
+  SetAccountCapable(account_info, false);
+  EXPECT_FALSE(classifier_bridge_->demand_active());
+  const base::TimeTicks trailing_start = task_environment()->NowTicks();
+  EXPECT_FALSE(trailing_future.Get().eligible);
+  EXPECT_EQ(task_environment()->NowTicks(), trailing_start);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(GlicCueTargetAsyncTest, CheckEligibility_ReturnsMatchedVerticalUcbKeys) {
   // Async cache-miss path binds the matched Edu key atomically into the

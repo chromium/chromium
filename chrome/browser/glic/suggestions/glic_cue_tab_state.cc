@@ -7,20 +7,28 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/contextual_cueing/cueing_log.h"
 #include "chrome/browser/contextual_cueing/features.h"
+#include "chrome/browser/contextual_cueing/prefs.h"
+#include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/glic_pref_names_internal.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/suggestions/glic_cue_target.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/page_content_annotations/page_content_annotations_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/sync_service_factory.h"
-#include "components/sync/base/user_selectable_type.h"
-#include "components/sync/service/sync_user_settings.h"
+#include "components/optimization_guide/core/feature_registry/feature_keys.h"
+#include "components/optimization_guide/core/feature_registry/feature_registration.h"
+#include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -43,17 +51,36 @@ DEFINE_USER_DATA(GlicCueTabState);
 
 GlicCueTabState::GlicCueTabState(tabs::TabInterface& tab)
     : content::WebContentsObserver(tab.GetContents()),
+      profile_(CHECK_DEREF(
+          Profile::FromBrowserContext(tab.GetContents()->GetBrowserContext()))),
       scoped_unowned_user_data_(tab.GetUnownedUserDataHost(), *this) {
   content::WebContents* web_contents = tab.GetContents();
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents->GetBrowserContext());
   optimization_guide_keyed_service_ =
-      OptimizationGuideKeyedServiceFactory::GetForProfile(profile);
+      OptimizationGuideKeyedServiceFactory::GetForProfile(&profile_.get());
   annotation_service_ =
-      PageContentAnnotationsServiceFactory::GetForProfile(profile);
-  sync_service_ = SyncServiceFactory::GetForProfile(profile);
+      PageContentAnnotationsServiceFactory::GetForProfile(&profile_.get());
+  sync_service_ = SyncServiceFactory::GetForProfile(&profile_.get());
   if (sync_service_) {
     sync_service_observation_.Observe(sync_service_);
+  }
+  base::RepeatingClosure update_callback =
+      base::BindRepeating(&GlicCueTabState::UpdateCategoryClassifierObservation,
+                          base::Unretained(this));
+  if (GlicKeyedService* glic_service = GlicKeyedService::Get(&profile_.get())) {
+    glic_enabling_ = &glic_service->enabling();
+    glic_allowed_changed_subscription_ =
+        glic_enabling_->RegisterAllowedChanged(update_callback);
+  }
+  if (PrefService* prefs = profile_->GetPrefs()) {
+    pref_change_registrar_.Init(prefs);
+    pref_change_registrar_.Add(prefs::kGlicPinnedToTabstrip, update_callback);
+    pref_change_registrar_.Add(prefs::kGlicLastInvokedTime, update_callback);
+    pref_change_registrar_.Add(
+        optimization_guide::prefs::kChromeSuggestionsSettings, update_callback);
+    pref_change_registrar_.Add(
+        optimization_guide::prefs::GetSettingEnabledPrefName(
+            optimization_guide::UserVisibleFeatureKey::kContextualCueing),
+        update_callback);
   }
   UpdateCategoryClassifierObservation();
   last_committed_url_ = web_contents->GetLastCommittedURL();
@@ -75,15 +102,19 @@ GlicCueTabState::~GlicCueTabState() {
 void GlicCueTabState::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   if (!navigation_handle->IsInPrimaryMainFrame() ||
-      !navigation_handle->HasCommitted() ||
-      navigation_handle->IsSameDocument()) {
+      !navigation_handle->HasCommitted()) {
     return;
   }
 
-  last_committed_url_ = navigation_handle->GetURL();
-  cached_result_ = std::nullopt;
+  if (!navigation_handle->IsSameDocument()) {
+    last_committed_url_ = navigation_handle->GetURL();
+    cached_result_ = std::nullopt;
+    CancelPendingCheck();
+  }
 
-  CancelPendingCheck();
+  // Re-evaluate on both cross-document and same-document navigations so
+  // active-user backoff expiry re-enables observation without a timer.
+  UpdateCategoryClassifierObservation();
 }
 
 void GlicCueTabState::OnPageContentAnnotated(
@@ -129,7 +160,7 @@ void GlicCueTabState::UpdateCategoryClassifierObservation() {
   if (!annotation_service_) {
     return;
   }
-  const bool should_observe = IsHistorySyncEnabled();
+  const bool should_observe = ShouldObserveCategoryClassifier();
   if (should_observe == is_observing_category_classifier_) {
     return;
   }
@@ -145,16 +176,41 @@ void GlicCueTabState::UpdateCategoryClassifierObservation() {
   }
 }
 
-bool GlicCueTabState::IsHistorySyncEnabled() const {
-  return sync_service_ &&
-         sync_service_->GetUserSettings()->GetSelectedTypes().Has(
-             syncer::UserSelectableType::kHistory);
+bool GlicCueTabState::ShouldObserveCategoryClassifier() const {
+  if (!glic_enabling_) {
+    return false;
+  }
+  PrefService* prefs = profile_->GetPrefs();
+  if (!prefs) {
+    return false;
+  }
+  // Checked here rather than in GlicCueTarget::IsEligible() so
+  // ContextualCueingController keeps attributing user opt-out and enterprise
+  // policy rejections separately from kTargetFeatureNotEligible.
+  const auto opt_in_state = static_cast<
+      optimization_guide::prefs::FeatureOptInState>(
+      prefs->GetInteger(optimization_guide::prefs::GetSettingEnabledPrefName(
+          optimization_guide::UserVisibleFeatureKey::kContextualCueing)));
+  if (opt_in_state == optimization_guide::prefs::FeatureOptInState::kDisabled) {
+    return false;
+  }
+  if (prefs->GetInteger(
+          optimization_guide::prefs::kChromeSuggestionsSettings) ==
+      static_cast<int>(
+          contextual_cueing::ChromeSuggestionsSettingsValue::kDisabled)) {
+    return false;
+  }
+  return GlicCueTarget::IsProfileEligible(&profile_.get(), sync_service_,
+                                          *glic_enabling_);
 }
 
 void GlicCueTabState::CheckEligibility(
     contextual_cueing::CueIntrusiveness intrusiveness,
     contextual_cueing::CueTarget::EligibilityCallback callback,
     GlicCueTarget* target) {
+  // Re-evaluate so active-user backoff expiry re-enables observation without a
+  // timer.
+  UpdateCategoryClassifierObservation();
   if (!annotation_service_ || !is_observing_category_classifier_) {
     CUEING_LOG(
         "GlicCueTabState::CheckEligibility failed: No annotation service or "
