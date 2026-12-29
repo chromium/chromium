@@ -798,9 +798,6 @@ crbug.com/1179497 external/wpt/css/css-tables/col-definite-size-001.html [ Failu
 crbug.com/910725 external/wpt/css/css-tables/tentative/paint/overflow-hidden-table.html [ Failure ]
 crbug.com/40736545 external/wpt/css/css-tables/visibility-collapse-rowspan-005.html [ Failure ]
 
-# [css-ui]
-# The `input-security` property not implemented yet.
-crbug.com/1253732 external/wpt/css/css-ui/input-security-none-sensitive-text-input.html [ Failure ]
 # Layout team disagrees with the spec for this particular test.
 crbug.com/591099 external/wpt/css/css-overflow/text-overflow-015.html [ Failure Pass ]
 # outline-color:auto and accent-color

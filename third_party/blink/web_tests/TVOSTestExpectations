@@ -1250,7 +1250,6 @@ crbug.com/554992299 [ tvOS26-simulator ] external/wpt/css/css-transforms/transfo
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/css/css-transitions/properties-value-inherit-001.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/css/css-ui/appearance-auto-details-list-item.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/css/css-ui/caret-eol-004.tentative.html [ Failure ]
-crbug.com/554992299 [ tvOS26-simulator ] external/wpt/css/css-ui/input-security-none-sensitive-text-input.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/css/css-ui/outline-color-002.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/css/css-ui/outline-color-003.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/css/css-ui/outline-color-004.html [ Failure ]
