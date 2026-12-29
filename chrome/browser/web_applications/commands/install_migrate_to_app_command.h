@@ -43,7 +43,8 @@ class WebAppDataRetriever;
 // This command is triggered when a manifest containing a `migrate_to` field is
 // encountered. The contents of the `migrate_to` field (i.e. manifest id and
 // install url) are passed in to the command, along with the manifest id of the
-// source app.
+// source app. Rejects invalid or non-HTTP(S) `target_install_url` values
+// before loading and returns `InstallMigrateToAppResult::kUrlLoadFailed`.
 // This command starts out with just a shared web contents lock and will:
 //
 // * Navigate shared web contents to install url

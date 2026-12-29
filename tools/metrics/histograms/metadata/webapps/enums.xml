@@ -450,6 +450,10 @@ chromium-metrics-reviews@google.com.
   <int value="30" label="Icon src is invalid"/>
   <int value="31" label="Icon src scheme is invalid"/>
   <int value="32" label="Display mode is invalid"/>
+  <int value="33" label="Migrate from ID scheme is invalid"/>
+  <int value="34" label="Migrate from install URL scheme is invalid"/>
+  <int value="35" label="Migrate to ID scheme is invalid"/>
+  <int value="36" label="Migrate to install URL scheme is invalid"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/common/manifest/manifest_invariants.h:ManifestInvariantError) -->

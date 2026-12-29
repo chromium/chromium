@@ -74,6 +74,14 @@ void FetchManifestAndUpdateCommand::StartWithLock(
     std::unique_ptr<SharedWebContentsLock> lock) {
   web_contents_lock_ = std::move(lock);
 
+  if (!install_url_.is_valid() || !install_url_.SchemeIsHTTPOrHTTPS()) {
+    GetMutableDebugValue().Set("invalid_install_url", true);
+    CompleteCommand(CommandResult::kSuccess,
+                    FetchManifestAndUpdateCompletionInfo(
+                        FetchManifestAndUpdateResult::kUrlLoadingError));
+    return;
+  }
+
   url_loader_ = web_contents_lock_->web_contents_manager().CreateUrlLoader();
   url_loader_->LoadUrl(
       install_url_, &web_contents_lock_->shared_web_contents(),

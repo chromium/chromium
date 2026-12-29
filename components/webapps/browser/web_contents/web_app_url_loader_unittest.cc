@@ -202,11 +202,17 @@ class WebAppUrlLoaderTest : public content::RenderViewHostTestHarness {
   }
 
   void ExpectLoadUrlFailsImmediatelyWithoutTimeout(
-      content::NavigationController::LoadURLParams params) {
+      content::NavigationController::LoadURLParams params,
+      bool already_prepared = false) {
     {
       base::test::TestFuture<WebAppUrlLoader::Result> prepare_future;
       loader().PrepareForLoad(web_contents(), prepare_future.GetCallback());
-      web_contents_tester().CommitPendingNavigation();
+      if (already_prepared) {
+        EXPECT_EQ(nullptr, web_contents()->GetController().GetPendingEntry());
+      } else {
+        ASSERT_NE(nullptr, web_contents()->GetController().GetPendingEntry());
+        web_contents_tester().CommitPendingNavigation();
+      }
       ASSERT_EQ(WebAppUrlLoader::Result::kUrlLoaded, prepare_future.Get());
     }
 
@@ -1585,6 +1591,54 @@ TEST_F(WebAppUrlLoaderTest,
 
   EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, future1.Get());
   EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, future2.Get());
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       LoadUrl_DisallowedUrlsFailImmediatelyWithoutTimeout) {
+  bool already_prepared = false;
+  for (const GURL& url :
+       {GURL("filesystem:https://example.com/temporary/doc.html"),
+        GURL("blob:https://example.com/1234"), GURL(),
+        GURL("file:///tmp/page.html"), GURL("data:text/html,hello"),
+        GURL("view-source:filesystem:https://example.com/temporary/doc.html"),
+        GURL("view-source:blob:https://example.com/1234")}) {
+    SCOPED_TRACE(url.possibly_invalid_spec());
+    ExpectLoadUrlFailsImmediatelyWithoutTimeout(
+        content::NavigationController::LoadURLParams(url),
+        /*already_prepared=*/already_prepared);
+    already_prepared = true;
+    EXPECT_EQ(nullptr, web_contents()->GetController().GetPendingEntry());
+  }
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       LoadUrl_RejectedUrlFailsWithDestroyedWhenWebContentsDestroyed) {
+  class DestroyingPrepareWebAppUrlLoader : public WebAppUrlLoader {
+   public:
+    explicit DestroyingPrepareWebAppUrlLoader(base::OnceClosure on_prepare)
+        : on_prepare_(std::move(on_prepare)) {}
+
+    void PrepareForLoad(content::WebContents* web_contents,
+                        ResultCallback complete) override {
+      std::move(on_prepare_).Run();
+      std::move(complete).Run(Result::kUrlLoaded);
+    }
+
+   private:
+    base::OnceClosure on_prepare_;
+  };
+
+  base::HistogramTester histogram_tester;
+  DestroyingPrepareWebAppUrlLoader custom_loader(
+      base::BindLambdaForTesting([this]() { DeleteContents(); }));
+  base::test::TestFuture<WebAppUrlLoader::Result> result;
+  custom_loader.LoadUrl(
+      GURL("filesystem:https://example.com/temporary/doc.html"), web_contents(),
+      WebAppUrlLoader::UrlComparison::kExact, result.GetCallback());
+  EXPECT_EQ(WebAppUrlLoader::Result::kFailedWebContentsDestroyed, result.Get());
+  EXPECT_THAT(histogram_tester.GetAllSamples("Webapp.WebAppUrlLoaderResult"),
+              BucketsAre(Bucket(
+                  WebAppUrlLoader::Result::kFailedWebContentsDestroyed, 1)));
 }
 
 }  // namespace

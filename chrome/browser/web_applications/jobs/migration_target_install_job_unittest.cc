@@ -217,15 +217,10 @@ TEST_F(MigrationTargetInstallJobTest,
                        bundle->Install(profile()));
 
   const GURL iwa_root_url = url_info.origin().GetURL();
-  blink::Manifest::MigrateFrom migrate_from;
-  migrate_from.id = iwa_root_url.Resolve("/old_app");
-  migrate_from.behavior = blink::mojom::ManifestMigrationBehavior::kSuggest;
-
   blink::Manifest::Builder builder(iwa_root_url.Resolve("/updated_start.html"),
                                    iwa_root_url, iwa_root_url);
   builder.SetName(u"Updated IWA Name");
   builder.SetManifestUrl(iwa_root_url.Resolve("/manifest.webmanifest"));
-  builder.SetMigrateFrom({std::move(migrate_from)});
   blink::Manifest manifest = std::move(builder).BuildChecked();
 
   EXPECT_EQ(RunJob(std::move(manifest)),

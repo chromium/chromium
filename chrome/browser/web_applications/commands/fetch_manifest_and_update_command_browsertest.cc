@@ -30,7 +30,6 @@
 #include "chrome/browser/web_applications/locks/web_app_lock_manager.h"
 #include "chrome/browser/web_applications/proto/web_app.pb.h"
 #include "chrome/browser/web_applications/scheduler/manifest_silent_update_result.h"
-#include "chrome/browser/web_applications/scheduler/web_app_install_from_migrate_from_field_result.h"
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
@@ -408,9 +407,8 @@ IN_PROC_BROWSER_TEST_F(FetchManifestAndUpdateCommandIsolatedWebAppTest,
   provider().command_manager().AwaitAllCommandsCompleteForTesting();
 
   histogram_tester.ExpectTotalCount("WebApp.FetchManifestAndUpdate.Result", 0);
-  histogram_tester.ExpectUniqueSample(
-      "WebApp.InstallFromMigrateFromField.Result",
-      WebAppInstallFromMigrateFromFieldResult::kNoSourceAppInstalled, 1);
+  histogram_tester.ExpectTotalCount("WebApp.InstallFromMigrateFromField.Result",
+                                    0);
   EXPECT_EQ(provider().registrar_unsafe().GetAppById(GenerateAppId(
                 /*manifest_id_path=*/"subpath_app", iwa_root_url)),
             nullptr);
@@ -436,7 +434,7 @@ IN_PROC_BROWSER_TEST_F(FetchManifestAndUpdateCommandIsolatedWebAppTest,
       /*force_trusted_silent_update=*/false, fetch_future.GetCallback());
   ASSERT_TRUE(fetch_future.Wait());
   EXPECT_EQ(fetch_future.Get().result,
-            FetchManifestAndUpdateResult::kAppNotInstalled);
+            FetchManifestAndUpdateResult::kUrlLoadingError);
 
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       app_browser, iwa_root_url.Resolve("/alternate_update.html")));

@@ -36,7 +36,9 @@
 #include "chrome/browser/web_applications/web_contents/web_contents_manager.h"
 #include "components/webapps/browser/features.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
+#include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "components/webapps/isolated_web_apps/types/iwa_version.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/navigation_simulator.h"
@@ -664,15 +666,10 @@ TEST_F(FetchManifestAndUpdateIwaTest, IsolatedWebAppNotUpdated) {
 
   const GURL iwa_root_url = url_info.origin().GetURL();
   const GURL update_page_url = iwa_root_url.Resolve("/alternate_update.html");
-  web_contents_manager().CreateBasicInstallPageState(
-      update_page_url, iwa_root_url.Resolve("/manifest.webmanifest"),
-      iwa_root_url.Resolve("/modified_start.html"));
-  std::optional<blink::Manifest>& manifest =
-      web_contents_manager().GetOrCreatePageState(update_page_url).opt_manifest;
-  manifest = manifest->ToBuilder()
-                 .SetId(iwa_root_url)
-                 .SetName(u"Updated IWA")
-                 .BuildChecked();
+  int load_url_calls = 0;
+  web_contents_manager().TrackLoadUrlCalls(base::BindLambdaForTesting(
+      [&](content::NavigationController::LoadURLParams&, content::WebContents*,
+          webapps::WebAppUrlLoader::UrlComparison) { ++load_url_calls; }));
 
   for (bool force_trusted_silent_update : {false, true}) {
     base::test::TestFuture<FetchManifestAndUpdateCompletionInfo> future;
@@ -682,8 +679,9 @@ TEST_F(FetchManifestAndUpdateIwaTest, IsolatedWebAppNotUpdated) {
         force_trusted_silent_update, future.GetCallback());
     ASSERT_TRUE(future.Wait());
     EXPECT_EQ(future.Get().result,
-              FetchManifestAndUpdateResult::kAppNotInstalled);
+              FetchManifestAndUpdateResult::kUrlLoadingError);
   }
+  EXPECT_EQ(load_url_calls, 0);
 
   const WebApp* app =
       provider().registrar_unsafe().GetAppById(url_info.app_id());
@@ -693,6 +691,37 @@ TEST_F(FetchManifestAndUpdateIwaTest, IsolatedWebAppNotUpdated) {
   EXPECT_FALSE(app->pending_update_info().has_value());
   ASSERT_TRUE(app->isolation_data().has_value());
   EXPECT_EQ(app->isolation_data()->version(), *IwaVersion::Create("1.0.0"));
+}
+
+TEST_F(FetchManifestAndUpdateTest, IneligibleInstallUrlSchemeFails) {
+  ASSERT_TRUE(InstallApp().has_value());
+
+  int load_url_calls = 0;
+  web_contents_manager().TrackLoadUrlCalls(base::BindLambdaForTesting(
+      [&](content::NavigationController::LoadURLParams&, content::WebContents*,
+          webapps::WebAppUrlLoader::UrlComparison) { ++load_url_calls; }));
+
+  for (const char* url :
+       {"filesystem:https://example.com/temporary/install.html",
+        "blob:https://example.com/1234", "data:text/html,hello",
+        "chrome://password-manager/", "http://example.com:9999999"}) {
+    SCOPED_TRACE(url);
+    GURL bad_url(url);
+    web_contents_manager().GetOrCreatePageState(bad_url).url_load_result =
+        webapps::WebAppUrlLoaderResult::kUrlLoaded;
+    base::test::TestFuture<FetchManifestAndUpdateCompletionInfo> future;
+    provider().scheduler().FetchManifestAndUpdate(
+        bad_url, GenerateManifestIdFromStartUrlOnly(GURL(kStartUrl)),
+        /*previous_time_for_silent_icon_update=*/std::nullopt,
+        /*force_trusted_silent_update=*/false, future.GetCallback());
+    ASSERT_TRUE(future.Wait());
+    EXPECT_EQ(future.Get().result,
+              FetchManifestAndUpdateResult::kUrlLoadingError);
+  }
+  EXPECT_EQ(load_url_calls, 0);
+  histogram_tester_.ExpectUniqueSample(
+      "WebApp.FetchManifestAndUpdate.Result",
+      FetchManifestAndUpdateResult::kUrlLoadingError, 5);
 }
 
 }  // namespace

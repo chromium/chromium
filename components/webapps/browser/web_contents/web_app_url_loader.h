@@ -97,7 +97,9 @@ class WebAppUrlLoader {
   // Navigates `web_contents` to about:blank, followed by navigating to `url`.
   // This prevents races with events from old contents loaded in the
   // `web_contents`. Compares `url` with the resolved URL using
-  // `url_comparison`, and runs `callback` with the result code.
+  // `url_comparison`, and runs `callback` with the result code. Empty URLs and
+  // `filesystem:`, `blob:`, `file:`, `data:`, and `view-source:` URLs fail
+  // with `kFailedUnknownReason` after `PrepareForLoad()` succeeds.
   //
   // Callers should keep at most one in-flight operation per `WebAppUrlLoader`
   // and `WebContents`. See the class comment for the cancellation contract.
@@ -109,7 +111,9 @@ class WebAppUrlLoader {
   // Navigates `web_contents` to about:blank, followed by navigating based on
   // `load_url_params`. This prevents races with events from old contents loaded
   // in the `web_contents`. Compares the resolved URL with `url_comparison`, and
-  // runs `callback` with the result code.
+  // runs `callback` with the result code. Empty URLs and `filesystem:`,
+  // `blob:`, `file:`, `data:`, and `view-source:` URLs fail with
+  // `kFailedUnknownReason` after `PrepareForLoad()` succeeds.
   //
   // Callers should keep at most one in-flight operation per `WebAppUrlLoader`
   // and `WebContents`. See the class comment for the cancellation contract.

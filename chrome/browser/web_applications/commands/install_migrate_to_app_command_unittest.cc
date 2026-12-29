@@ -36,6 +36,7 @@
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -505,6 +506,36 @@ TEST_F(InstallMigrateToAppCommandTest, UserNavigatedDuringManifestFetch) {
   histogram_tester_.ExpectUniqueSample(
       "WebApp.InstallMigrateToApp.Result",
       InstallMigrateToAppResult::kUserNavigated, 1);
+}
+
+TEST_F(InstallMigrateToAppCommandTest,
+       IneligibleInstallUrlSchemeFailsBeforeLoad) {
+  InstallSourceApp();
+  int load_url_calls = 0;
+  web_contents_manager().TrackLoadUrlCalls(base::BindLambdaForTesting(
+      [&](content::NavigationController::LoadURLParams&, content::WebContents*,
+          webapps::WebAppUrlLoader::UrlComparison) { ++load_url_calls; }));
+  webapps::AppId target_app_id = GenerateAppIdFromManifestId(kTargetManifestId);
+  for (const char* url :
+       {"filesystem:https://app.com/temporary/install.html",
+        "blob:https://app.com/1234", "data:text/html,hello",
+        "chrome://password-manager/", "http://example.com:9999999"}) {
+    SCOPED_TRACE(url);
+    GURL bad_url(url);
+    auto& page_state = web_contents_manager().GetOrCreatePageState(bad_url);
+    page_state.url_load_result = webapps::WebAppUrlLoaderResult::kUrlLoaded;
+    EXPECT_EQ(
+        ScheduleCommandAndWait(kSourceManifestId, kTargetManifestId, bad_url),
+        InstallMigrateToAppResult::kUrlLoadFailed);
+  }
+  EXPECT_EQ(load_url_calls, 0);
+  EXPECT_FALSE(fake_provider()
+                   .registrar_unsafe()
+                   .GetInstallState(target_app_id)
+                   .has_value());
+  histogram_tester_.ExpectUniqueSample(
+      "WebApp.InstallMigrateToApp.Result",
+      InstallMigrateToAppResult::kUrlLoadFailed, 5);
 }
 
 }  // namespace web_app

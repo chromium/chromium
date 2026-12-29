@@ -5600,8 +5600,7 @@ TEST_F(ManifestParserTest, MigrateToParseRules) {
     EXPECT_TRUE(manifest->migrate_to.is_null());
     EXPECT_EQ(1u, GetErrorCount());
     EXPECT_EQ(
-        "property 'migrate_to' ignored, 'id' is missing, not a valid URL, or "
-        "should be same site as document.",
+        "property 'migrate_to' ignored, 'id' is missing or not a valid URL.",
         errors()[0]);
   }
 
@@ -5612,8 +5611,7 @@ TEST_F(ManifestParserTest, MigrateToParseRules) {
     EXPECT_TRUE(manifest->migrate_to.is_null());
     EXPECT_EQ(1u, GetErrorCount());
     EXPECT_EQ(
-        "property 'migrate_to' ignored, 'id' is missing, not a valid URL, or "
-        "should be same site as document.",
+        "property 'migrate_to' ignored, 'id' is missing or not a valid URL.",
         errors()[0]);
   }
 
@@ -5671,13 +5669,10 @@ TEST_F(ManifestParserTest, MigrateToParseRules) {
         KURL("https://foo.com/manifest.json"),
         KURL("https://foo.com/index.html"));
     EXPECT_TRUE(manifest->migrate_to.is_null());
-    ASSERT_EQ(2u, GetErrorCount());
-    EXPECT_EQ("property 'id' ignored, should be same site as document.",
-              errors()[0]);
+    ASSERT_EQ(1u, GetErrorCount());
     EXPECT_EQ(
-        "property 'migrate_to' ignored, 'id' is missing, not a valid URL, or "
-        "should be same site as document.",
-        errors()[1]);
+        "property 'migrate_to' ignored, 'id' should be same site as document.",
+        errors()[0]);
   }
 
   // Same-site cross-origin migrate_to.
@@ -5691,6 +5686,44 @@ TEST_F(ManifestParserTest, MigrateToParseRules) {
     EXPECT_EQ(manifest->migrate_to->install_url.GetString(),
               "https://sub.foo.com/install");
     EXPECT_EQ(0u, GetErrorCount());
+  }
+
+  // Nested or non-HTTP(S) schemes in migrate_to id and install_url are
+  // rejected.
+  {
+    const char* const kInvalidSchemeCases[] = {
+        R"({"migrate_to": {"id": "filesystem:https://sub.foo.com/temporary/app", "install_url": "https://sub.foo.com/install"}})",
+        R"({"migrate_to": {"id": "blob:https://sub.foo.com/1234", "install_url": "https://sub.foo.com/install"}})",
+        R"({"migrate_to": {"id": "filesystem:https://bar.com/temporary/app", "install_url": "https://bar.com/install"}})",
+    };
+    for (const char* json : kInvalidSchemeCases) {
+      auto& manifest =
+          ParseManifestWithURLs(json, KURL("https://foo.com/manifest.json"),
+                                KURL("https://foo.com/index.html"));
+      EXPECT_TRUE(manifest->migrate_to.is_null());
+      ASSERT_EQ(1u, GetErrorCount());
+      EXPECT_EQ(
+          "property 'migrate_to' ignored, 'id' must use the http or https "
+          "scheme.",
+          errors()[0]);
+    }
+  }
+  {
+    const char* const kInvalidInstallUrlCases[] = {
+        R"({"migrate_to": {"id": "https://sub.foo.com/app", "install_url": "filesystem:https://sub.foo.com/temporary/install.html"}})",
+        R"({"migrate_to": {"id": "https://sub.foo.com/app", "install_url": "blob:https://sub.foo.com/1234"}})",
+    };
+    for (const char* json : kInvalidInstallUrlCases) {
+      auto& manifest =
+          ParseManifestWithURLs(json, KURL("https://foo.com/manifest.json"),
+                                KURL("https://foo.com/index.html"));
+      EXPECT_TRUE(manifest->migrate_to.is_null());
+      ASSERT_EQ(1u, GetErrorCount());
+      EXPECT_EQ(
+          "property 'migrate_to' ignored, 'install_url' must use the http or "
+          "https scheme.",
+          errors()[0]);
+    }
   }
 }
 
@@ -5761,10 +5794,8 @@ TEST_F(ManifestParserTest, MigrateFromParseRules) {
         R"({"id": "this_id", "migrate_from": [{"install_url": "http://foo.com/install"}]})");
     EXPECT_EQ(0u, manifest->migrate_from.size());
     ASSERT_EQ(1u, GetErrorCount());
-    EXPECT_EQ(
-        "migrate_from entry ignored, 'id' is missing, not a valid URL, or "
-        "should be same site as document.",
-        errors()[0]);
+    EXPECT_EQ("migrate_from entry ignored, 'id' is missing or not a valid URL.",
+              errors()[0]);
   }
 
   // Object with cross-origin install_url.
@@ -5869,13 +5900,89 @@ TEST_F(ManifestParserTest, MigrateFromParseRules) {
         KURL("https://foo.com/manifest.json"),
         KURL("https://foo.com/index.html"));
     EXPECT_EQ(0u, manifest->migrate_from.size());
-    ASSERT_EQ(2u, GetErrorCount());
-    EXPECT_EQ("property 'id' ignored, should be same site as document.",
-              errors()[0]);
+    ASSERT_EQ(1u, GetErrorCount());
     EXPECT_EQ(
-        "migrate_from entry ignored, 'id' is missing, not a valid URL, or "
-        "should be same site as document.",
-        errors()[1]);
+        "migrate_from entry ignored, 'id' should be same site as document.",
+        errors()[0]);
+  }
+
+  // Nested or non-HTTP(S) schemes in migrate_from entries are rejected.
+  {
+    const char* const kInvalidStringIdCases[] = {
+        R"({"id": "this_id", "migrate_from": ["filesystem:https://sub.foo.com/temporary/app"]})",
+        R"({"id": "this_id", "migrate_from": ["blob:https://sub.foo.com/1234"]})",
+        R"({"id": "this_id", "migrate_from": ["filesystem:https://bar.com/temporary/app"]})",
+    };
+    for (const char* json : kInvalidStringIdCases) {
+      auto& manifest =
+          ParseManifestWithURLs(json, KURL("https://foo.com/manifest.json"),
+                                KURL("https://foo.com/index.html"));
+      EXPECT_EQ(0u, manifest->migrate_from.size());
+      ASSERT_EQ(1u, GetErrorCount());
+      EXPECT_EQ(
+          "migrate_from entry ignored, id must use the http or https scheme.",
+          errors()[0]);
+    }
+  }
+  {
+    const char* const kInvalidObjectIdCases[] = {
+        R"({"id": "this_id", "migrate_from": [{"id": "filesystem:https://sub.foo.com/temporary/app"}]})",
+        R"({"id": "this_id", "migrate_from": [{"id": "blob:https://sub.foo.com/1234"}]})",
+        R"({"id": "this_id", "migrate_from": [{"id": "filesystem:https://bar.com/temporary/app"}]})",
+    };
+    for (const char* json : kInvalidObjectIdCases) {
+      auto& manifest =
+          ParseManifestWithURLs(json, KURL("https://foo.com/manifest.json"),
+                                KURL("https://foo.com/index.html"));
+      EXPECT_EQ(0u, manifest->migrate_from.size());
+      ASSERT_EQ(1u, GetErrorCount());
+      EXPECT_EQ(
+          "migrate_from entry ignored, 'id' must use the http or https "
+          "scheme.",
+          errors()[0]);
+    }
+  }
+  {
+    const char* const kInvalidInstallUrlCases[] = {
+        R"({"id": "this_id", "migrate_from": [{"id": "https://sub.foo.com/app", "install_url": "filesystem:https://sub.foo.com/temporary/install.html"}]})",
+        R"({"id": "this_id", "migrate_from": [{"id": "https://sub.foo.com/app", "install_url": "blob:https://sub.foo.com/1234"}]})",
+    };
+    for (const char* json : kInvalidInstallUrlCases) {
+      auto& manifest =
+          ParseManifestWithURLs(json, KURL("https://foo.com/manifest.json"),
+                                KURL("https://foo.com/index.html"));
+      EXPECT_EQ(0u, manifest->migrate_from.size());
+      ASSERT_EQ(1u, GetErrorCount());
+      EXPECT_EQ(
+          "migrate_from entry ignored, 'install_url' must use the http or "
+          "https scheme.",
+          errors()[0]);
+    }
+  }
+
+  // Empty string migrate_from ID is ignored.
+  {
+    auto& manifest =
+        ParseManifestWithURLs(R"({"id": "this_id", "migrate_from": [""]})",
+                              KURL("https://foo.com/manifest.json"),
+                              KURL("https://foo.com/index.html"));
+    EXPECT_EQ(0u, manifest->migrate_from.size());
+    ASSERT_EQ(1u, GetErrorCount());
+    EXPECT_EQ("migrate_from entry ignored, string is not a valid URL.",
+              errors()[0]);
+  }
+
+  // When manifest is a data URL, relative string migrate_from ID resolves
+  // against document URL.
+  {
+    auto& manifest = ParseManifestWithURLs(
+        R"({"id": "this_id", "migrate_from": ["old_app"]})",
+        KURL("data:application/json,{}"),
+        KURL("https://foo.com/app/index.html"));
+    ASSERT_EQ(1u, manifest->migrate_from.size());
+    EXPECT_EQ("https://foo.com/app/old_app",
+              manifest->migrate_from[0]->id.GetString());
+    EXPECT_EQ(0u, GetErrorCount());
   }
 }
 

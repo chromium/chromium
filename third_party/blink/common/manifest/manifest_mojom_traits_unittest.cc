@@ -600,4 +600,37 @@ TEST_F(ManifestMojomTraitsDispatchContextTest,
             dispatch_context.error_trace()[0].custom_code());
 }
 
+TEST_F(ManifestMojomTraitsDispatchContextTest,
+       MigrateToFilesystemInstallUrlFailsToDeserialize) {
+  base::HistogramTester histogram_tester;
+
+  mojo::Message message;
+  mojo::internal::MessageDispatchContext dispatch_context(&message);
+
+  mojom::ManifestPtr bad_manifest = mojom::Manifest::New();
+  bad_manifest->start_url = GURL("https://example.com/start");
+  bad_manifest->id = GURL("https://example.com/id");
+  bad_manifest->scope = GURL("https://example.com/");
+  Manifest::MigrateTo migrate_to;
+  migrate_to.id = GURL("https://sub.example.com/id");
+  migrate_to.install_url =
+      GURL("filesystem:https://sub.example.com/temporary/install.html");
+  bad_manifest->migrate_to = std::move(migrate_to);
+
+  Manifest out = CreateEmptyValidManifest();
+  EXPECT_FALSE(
+      mojo::test::SerializeAndDeserialize<mojom::Manifest>(bad_manifest, out));
+
+  histogram_tester.ExpectBucketCount(
+      "WebApp.Manifest.InvariantViolation",
+      static_cast<int>(
+          ManifestInvariantError::kMigrateToInstallUrlInvalidScheme),
+      1);
+
+  ASSERT_EQ(1u, dispatch_context.error_trace().size());
+  EXPECT_EQ(static_cast<int32_t>(
+                ManifestInvariantError::kMigrateToInstallUrlInvalidScheme),
+            dispatch_context.error_trace()[0].custom_code());
+}
+
 }  // namespace blink

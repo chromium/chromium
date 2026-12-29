@@ -725,14 +725,7 @@ KURL ManifestParser::ParseURL(const JSONObject* object,
     return KURL();
   }
 
-  // When the manifest is embedded via a data: URL, relative URLs cannot be
-  // resolved against it (data URLs have opaque origins). In this case, fall
-  // back to using the document URL as the base for resolution. This matches
-  // the intent that relative URLs in an embedded manifest should work relative
-  // to the document that embeds it.
-  const KURL& effective_base_url =
-      base_url.ProtocolIsData() ? document_url_ : base_url;
-  KURL resolved = KURL(effective_base_url, *url_str);
+  KURL resolved = ResolveURL(*url_str, base_url);
   if (!resolved.IsValid()) {
     AddErrorInfo(StrCat({"property '", key, "' ignored, URL is invalid."}));
     return KURL();
@@ -745,14 +738,6 @@ KURL ManifestParser::ParseURL(const JSONObject* object,
       if (!SecurityOrigin::AreSameOrigin(resolved, document_url_)) {
         AddErrorInfo(StrCat({"property '", key,
                              "' ignored, should be same origin as document."}));
-        return KURL();
-      }
-      return resolved;
-    case ParseURLRestrictions::kSameSiteOnly:
-      if (!SecurityOrigin::Create(resolved)->IsSameSiteWith(
-              SecurityOrigin::Create(document_url_).get())) {
-        AddErrorInfo(StrCat({"property '", key,
-                             "' ignored, should be same site as document."}));
         return KURL();
       }
       return resolved;
@@ -771,6 +756,18 @@ KURL ManifestParser::ParseURL(const JSONObject* object,
   }
 
   NOTREACHED();
+}
+
+KURL ManifestParser::ResolveURL(const String& url_str,
+                                const KURL& base_url) const {
+  // When the manifest is embedded via a data: URL, relative URLs cannot be
+  // resolved against it (data URLs have opaque origins). In this case, fall
+  // back to using the document URL as the base for resolution. This matches
+  // the intent that relative URLs in an embedded manifest should work relative
+  // to the document that embeds it.
+  const KURL& effective_base_url =
+      base_url.ProtocolIsData() ? document_url_ : base_url;
+  return KURL(effective_base_url, url_str);
 }
 
 template <typename Enum>
@@ -2035,16 +2032,15 @@ Vector<mojom::blink::ManifestMigrateFromPtr> ManifestParser::ParseMigrateFrom(
     if (entry.GetType() == JSONValue::kTypeString) {
       String manifest_id_str;
       entry.AsString(&manifest_id_str);
-      KURL manifest_id = KURL(manifest_url_, manifest_id_str);
+      KURL manifest_id = manifest_id_str.empty()
+                             ? KURL()
+                             : ResolveURL(manifest_id_str, manifest_url_);
       if (!manifest_id.IsValid()) {
         AddErrorInfo("migrate_from entry ignored, string is not a valid URL.");
         continue;
       }
-      // Check same site for string type entry.
-      if (!SecurityOrigin::Create(manifest_id)->IsSameSiteWith(
-              SecurityOrigin::Create(document_url_).get())) {
-        AddErrorInfo(
-            "migrate_from entry ignored, id should be same site as document.");
+      if (!ValidateMigrationId(manifest_id, "migrate_from entry ignored",
+                               "id")) {
         continue;
       }
       auto migrate_from_entry = mojom::blink::ManifestMigrateFrom::New();
@@ -2060,18 +2056,11 @@ Vector<mojom::blink::ManifestMigrateFromPtr> ManifestParser::ParseMigrateFrom(
       continue;
     }
 
-    // Use kSameSiteOnly when parsing migration related URLs, as these
-    // must be from the same site as the document.
-    auto migrate_from_entry = mojom::blink::ManifestMigrateFrom::New();
-    KURL id = ParseURL(entry_object, "id", manifest_url_,
-                       ParseURLRestrictions::kSameSiteOnly,
-                       /*ignore_empty_string=*/true);
+    KURL id = ParseMigrationId(entry_object, "migrate_from entry ignored");
     if (!id.IsValid()) {
-      AddErrorInfo(
-          "migrate_from entry ignored, 'id' is missing, not a valid URL, or "
-          "should be same site as document.");
       continue;
     }
+    auto migrate_from_entry = mojom::blink::ManifestMigrateFrom::New();
     migrate_from_entry->id = id;
 
     // install_url is optional, but if present must be a valid URL and same
@@ -2079,6 +2068,12 @@ Vector<mojom::blink::ManifestMigrateFromPtr> ManifestParser::ParseMigrateFrom(
     KURL install_url = ParseURL(entry_object, "install_url", manifest_url_,
                                 ParseURLRestrictions::kNoRestrictions);
     if (install_url.IsValid()) {
+      if (!install_url.ProtocolIsInHttpFamily()) {
+        AddErrorInfo(
+            "migrate_from entry ignored, 'install_url' must use the http or "
+            "https scheme.");
+        continue;
+      }
       if (!SecurityOrigin::AreSameOrigin(id, install_url)) {
         AddErrorInfo(
             "migrate_from entry ignored, 'install_url' must be same origin as "
@@ -2108,15 +2103,9 @@ mojom::blink::ManifestMigrateToPtr ManifestParser::ParseMigrateTo(
     return nullptr;
   }
 
-  // Use kSameSiteOnly when parsing migration related URLs, as these
-  // must be same-site with the document.
-  KURL id = ParseURL(migrate_to_object, "id", manifest_url_,
-                     ParseURLRestrictions::kSameSiteOnly,
-                     /*ignore_empty_string=*/true);
+  KURL id =
+      ParseMigrationId(migrate_to_object, "property 'migrate_to' ignored");
   if (!id.IsValid()) {
-    AddErrorInfo(
-        "property 'migrate_to' ignored, 'id' is missing, not a valid URL, or "
-        "should be same site as document.");
     return nullptr;
   }
 
@@ -2125,6 +2114,12 @@ mojom::blink::ManifestMigrateToPtr ManifestParser::ParseMigrateTo(
   if (!install_url.IsValid()) {
     AddErrorInfo(
         "property 'migrate_to' ignored, 'install_url' is missing or invalid.");
+    return nullptr;
+  }
+  if (!install_url.ProtocolIsInHttpFamily()) {
+    AddErrorInfo(
+        "property 'migrate_to' ignored, 'install_url' must use the http or "
+        "https scheme.");
     return nullptr;
   }
 
@@ -2140,6 +2135,40 @@ mojom::blink::ManifestMigrateToPtr ManifestParser::ParseMigrateTo(
   migrate_to->install_url = install_url;
 
   return migrate_to;
+}
+
+KURL ManifestParser::ParseMigrationId(const JSONObject* object,
+                                      const String& error_prefix) {
+  // Parse without origin restrictions so the scheme check runs before the
+  // same-site check, matching string entries in `ParseMigrateFrom()` and
+  // `Manifest::ValidateInvariants()`.
+  KURL id = ParseURL(object, "id", manifest_url_,
+                     ParseURLRestrictions::kNoRestrictions,
+                     /*ignore_empty_string=*/true);
+  if (!id.IsValid()) {
+    AddErrorInfo(
+        StrCat({error_prefix, ", 'id' is missing or not a valid URL."}));
+    return KURL();
+  }
+  return ValidateMigrationId(id, error_prefix, "'id'") ? id : KURL();
+}
+
+bool ManifestParser::ValidateMigrationId(const KURL& id,
+                                         const String& error_prefix,
+                                         const String& id_label) {
+  CHECK(id.IsValid());
+  if (!id.ProtocolIsInHttpFamily()) {
+    AddErrorInfo(StrCat(
+        {error_prefix, ", ", id_label, " must use the http or https scheme."}));
+    return false;
+  }
+  if (!SecurityOrigin::Create(id)->IsSameSiteWith(
+          SecurityOrigin::Create(document_url_).get())) {
+    AddErrorInfo(StrCat(
+        {error_prefix, ", ", id_label, " should be same site as document."}));
+    return false;
+  }
+  return true;
 }
 
 // Errors here fail the whole manifest parsing because an IWA with manlformed

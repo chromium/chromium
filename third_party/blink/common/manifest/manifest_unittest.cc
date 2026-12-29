@@ -575,6 +575,34 @@ TEST_F(ManifestInvariantsTest, Invariant9_MigrateFrom) {
               ManifestInvariantError::kMigrateFromInstallUrlCrossOriginWithId);
   }
 
+  // id invalid scheme (filesystem:, blob:)
+  for (const char* url : {"filesystem:https://sub.example.com/temporary/id",
+                          "blob:https://sub.example.com/1234"}) {
+    auto b = CreateValidBuilder();
+    Manifest::MigrateFrom mf;
+    mf.id = GURL(url);
+    b.SetMigrateFrom({mf});
+    auto result = std::move(b).Build();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(),
+              ManifestInvariantError::kMigrateFromIdInvalidScheme);
+  }
+
+  // install_url invalid scheme (filesystem:, blob:)
+  for (const char* url :
+       {"filesystem:https://sub.example.com/temporary/install",
+        "blob:https://sub.example.com/1234"}) {
+    auto b = CreateValidBuilder();
+    Manifest::MigrateFrom mf;
+    mf.id = GURL("https://sub.example.com/id");
+    mf.install_url = GURL(url);
+    b.SetMigrateFrom({mf});
+    auto result = std::move(b).Build();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(),
+              ManifestInvariantError::kMigrateFromInstallUrlInvalidScheme);
+  }
+
   // Valid migrate_from
   {
     auto b = CreateValidBuilder();
@@ -622,6 +650,35 @@ TEST_F(ManifestInvariantsTest, Invariant10_MigrateTo) {
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error(),
               ManifestInvariantError::kMigrateToInstallUrlCrossOriginWithId);
+  }
+
+  // id invalid scheme (filesystem:, blob:)
+  for (const char* url : {"filesystem:https://sub.example.com/temporary/id",
+                          "blob:https://sub.example.com/1234"}) {
+    auto b = CreateValidBuilder();
+    Manifest::MigrateTo mt;
+    mt.id = GURL(url);
+    mt.install_url = GURL("https://sub.example.com/install");
+    b.SetMigrateTo(mt);
+    auto result = std::move(b).Build();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(),
+              ManifestInvariantError::kMigrateToIdInvalidScheme);
+  }
+
+  // install_url invalid scheme (filesystem:, blob:)
+  for (const char* url :
+       {"filesystem:https://sub.example.com/temporary/install",
+        "blob:https://sub.example.com/1234"}) {
+    auto b = CreateValidBuilder();
+    Manifest::MigrateTo mt;
+    mt.id = GURL("https://sub.example.com/id");
+    mt.install_url = GURL(url);
+    b.SetMigrateTo(mt);
+    auto result = std::move(b).Build();
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(),
+              ManifestInvariantError::kMigrateToInstallUrlInvalidScheme);
   }
 
   // Valid migrate_to

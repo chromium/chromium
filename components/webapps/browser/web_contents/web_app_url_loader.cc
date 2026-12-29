@@ -1016,6 +1016,17 @@ void WebAppUrlLoader::LoadUrlInternal(
                         Result::kFailedWebContentsDestroyed);
     return;
   }
+  if (!is_about_blank_reset &&
+      (load_url_params.url.is_empty() ||
+       load_url_params.url.SchemeIsFileSystem() ||
+       load_url_params.url.SchemeIsBlob() ||
+       load_url_params.url.SchemeIsFile() ||
+       load_url_params.url.SchemeIs(url::kDataScheme) ||
+       load_url_params.url.SchemeIs(content::kViewSourceScheme))) {
+    PostOperationResult(std::move(web_contents), std::move(callback),
+                        Result::kFailedUnknownReason);
+    return;
+  }
   CHECK(!load_url_params.is_renderer_initiated ||
         load_url_params.initiator_origin.has_value());
   const uint64_t op_id = RegisterOperation(web_contents);

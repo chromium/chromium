@@ -99,7 +99,6 @@ class MODULES_EXPORT ManifestParser {
   enum class ParseURLRestrictions {
     kNoRestrictions = 0,
     kSameOriginOnly,  // Parsed URLs must be same origin as the document URL.
-    kSameSiteOnly,    // Parsed URLs must be same site as the document URL.
     kWithinScope,     // Parsed URLs must be within scope of the manifest scope
                       // (implies same origin as document URL).
   };
@@ -177,6 +176,10 @@ class MODULES_EXPORT ManifestParser {
                 const KURL& base_url,
                 ParseURLRestrictions origin_restriction,
                 bool ignore_empty_string = false);
+
+  // Resolves `url_str` against `base_url`, falling back to `document_url_`
+  // when `base_url` is a `data:` URL.
+  KURL ResolveURL(const String& url_str, const KURL& base_url) const;
 
   // Helper function to parse "enum" fields that accept a single value or a
   // list of values to allow sites to be backwards compatible with browsers that
@@ -448,6 +451,21 @@ class MODULES_EXPORT ManifestParser {
   // Returns a ManifestMigrateToPtr, or nullptr if not present or parsing
   // failed.
   mojom::blink::ManifestMigrateToPtr ParseMigrateTo(const JSONObject* object);
+
+  // Parses the 'id' field of a `migrate_from` object entry or `migrate_to`.
+  // Resolves 'id' via ParseURL() against `manifest_url_` (or `document_url_`
+  // when `manifest_url_` is a `data:` URL), rejects empty strings, and checks
+  // that 'id' uses the http or https scheme and is same-site with
+  // `document_url_`. Returns an empty KURL and logs an error with
+  // `error_prefix` on failure.
+  KURL ParseMigrationId(const JSONObject* object, const String& error_prefix);
+
+  // Checks that a valid migration ID `id` uses the http or https scheme and is
+  // same-site with `document_url_`. Logs an error using `error_prefix` and
+  // `id_label` and returns false on failure.
+  bool ValidateMigrationId(const KURL& id,
+                           const String& error_prefix,
+                           const String& id_label);
 
   // Checks the structure of the 'permissions_policy' field of the manifest.
   // This check is fatal for the manifest parsing.

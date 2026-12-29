@@ -103,6 +103,16 @@ std::string_view ManifestInvariantErrorToString(ManifestInvariantError error) {
              "document scheme.";
     case ManifestInvariantError::kDisplayModeInvalid:
       return "Manifest display mode is invalid.";
+    case ManifestInvariantError::kMigrateFromIdInvalidScheme:
+      return "Manifest migrate_from id must use the http or https scheme.";
+    case ManifestInvariantError::kMigrateFromInstallUrlInvalidScheme:
+      return "Manifest migrate_from install_url must use the http or https "
+             "scheme.";
+    case ManifestInvariantError::kMigrateToIdInvalidScheme:
+      return "Manifest migrate_to id must use the http or https scheme.";
+    case ManifestInvariantError::kMigrateToInstallUrlInvalidScheme:
+      return "Manifest migrate_to install_url must use the http or https "
+             "scheme.";
   }
   NOTREACHED();
 }
@@ -200,12 +210,18 @@ std::optional<ManifestInvariantError> Manifest::ValidateInvariants() const {
       if (!migrate_from_item.id.is_valid()) {
         return ManifestInvariantError::kMigrateFromIdInvalid;
       }
+      if (!migrate_from_item.id.SchemeIsHTTPOrHTTPS()) {
+        return ManifestInvariantError::kMigrateFromIdInvalidScheme;
+      }
       if (!site.IsSameSiteWith(migrate_from_item.id)) {
         return ManifestInvariantError::kMigrateFromIdCrossSite;
       }
       if (migrate_from_item.install_url) {
         if (!migrate_from_item.install_url->is_valid()) {
           return ManifestInvariantError::kMigrateFromInstallUrlInvalid;
+        }
+        if (!migrate_from_item.install_url->SchemeIsHTTPOrHTTPS()) {
+          return ManifestInvariantError::kMigrateFromInstallUrlInvalidScheme;
         }
         if (!site.IsSameSiteWith(*migrate_from_item.install_url)) {
           return ManifestInvariantError::kMigrateFromInstallUrlCrossSite;
@@ -222,11 +238,17 @@ std::optional<ManifestInvariantError> Manifest::ValidateInvariants() const {
       if (!migrate_to()->id.is_valid()) {
         return ManifestInvariantError::kMigrateToIdInvalid;
       }
+      if (!migrate_to()->id.SchemeIsHTTPOrHTTPS()) {
+        return ManifestInvariantError::kMigrateToIdInvalidScheme;
+      }
       if (!site.IsSameSiteWith(migrate_to()->id)) {
         return ManifestInvariantError::kMigrateToIdCrossSite;
       }
       if (!migrate_to()->install_url.is_valid()) {
         return ManifestInvariantError::kMigrateToInstallUrlInvalid;
+      }
+      if (!migrate_to()->install_url.SchemeIsHTTPOrHTTPS()) {
+        return ManifestInvariantError::kMigrateToInstallUrlInvalidScheme;
       }
       if (!site.IsSameSiteWith(migrate_to()->install_url)) {
         return ManifestInvariantError::kMigrateToInstallUrlCrossSite;

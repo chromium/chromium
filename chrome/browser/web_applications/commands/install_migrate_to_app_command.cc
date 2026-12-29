@@ -63,7 +63,8 @@ InstallMigrateToAppCommand::InstallMigrateToAppCommand(
       profile_(profile) {
   GetMutableDebugValue().Set("source_manifest_id", source_manifest_id_.spec());
   GetMutableDebugValue().Set("target_manifest_id", target_manifest_id_.spec());
-  GetMutableDebugValue().Set("target_install_url", target_install_url_.spec());
+  GetMutableDebugValue().Set("target_install_url",
+                             target_install_url_.possibly_invalid_spec());
 }
 
 InstallMigrateToAppCommand::~InstallMigrateToAppCommand() = default;
@@ -71,6 +72,14 @@ InstallMigrateToAppCommand::~InstallMigrateToAppCommand() = default;
 void InstallMigrateToAppCommand::StartWithLock(
     std::unique_ptr<SharedWebContentsLock> lock) {
   shared_web_contents_lock_ = std::move(lock);
+
+  if (!target_install_url_.is_valid() ||
+      !target_install_url_.SchemeIsHTTPOrHTTPS()) {
+    GetMutableDebugValue().Set("invalid_target_install_url", true);
+    CompleteCommand(CommandResult::kFailure,
+                    InstallMigrateToAppResult::kUrlLoadFailed);
+    return;
+  }
 
   url_loader_ =
       shared_web_contents_lock_->web_contents_manager().CreateUrlLoader();

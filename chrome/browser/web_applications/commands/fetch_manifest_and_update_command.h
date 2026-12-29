@@ -48,6 +48,9 @@ class WebAppDataRetriever;
 // - If false, the update is treated as a normal user-installed app update.
 //   Identity changes will be recorded as pending updates.
 //
+// Rejects invalid or non-HTTP(S) `install_url` values before loading and
+// returns `FetchManifestAndUpdateResult::kUrlLoadingError`.
+//
 // Side-effects:
 // - This command will clear the PendingUpdateInfo if it exists on the web app,
 //   and call the appropriate observer.
