@@ -517,7 +517,7 @@ public class PersonalDataManager implements Destroyable {
     /** Unregisters the provided observer. */
     public void unregisterDataObserver(PersonalDataManagerObserver observer) {
         ThreadUtils.assertOnUiThread();
-        assert (mDataObservers.size() > 0);
+        assert !mDataObservers.isEmpty();
         assert mDataObservers.contains(observer);
         mDataObservers.remove(observer);
     }
