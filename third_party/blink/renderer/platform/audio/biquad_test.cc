@@ -6,7 +6,9 @@
 
 #include <array>
 
+#include "base/containers/span.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/platform/audio/denormal_disabler.h"
 
 namespace blink {
 
@@ -198,6 +200,140 @@ TEST(BiquadTest, SingleFrameCoefficientsFrequencyResponse) {
   full.GetFrequencyResponse(kFreqs, full_mag, full_phase);
   EXPECT_EQ(single_mag, full_mag);
   EXPECT_EQ(single_phase, full_phase);
+}
+
+TEST(BiquadTest, InPlaceMatchesOutOfPlace) {
+  static constexpr unsigned kFrames = 128;
+  BiquadCoefficients coefs(kFrames);
+  coefs.SetLowpassParams(0, 0.2, 6.0);
+
+  std::array<float, kFrames> input;
+  for (unsigned k = 0; k < kFrames; ++k) {
+    input[k] = (k % 7) / 7.0f - 0.5f;
+  }
+
+  std::array<float, kFrames> in_place = input;
+  std::array<float, kFrames> out_of_place;
+  Biquad in_place_biquad;
+  Biquad out_of_place_biquad;
+
+  in_place_biquad.Process(coefs, in_place, in_place);
+  out_of_place_biquad.Process(coefs, input, out_of_place);
+  EXPECT_EQ(in_place, out_of_place);
+
+  coefs.SetHasSampleAccurateValues(true);
+  for (unsigned k = 0; k < kFrames; ++k) {
+    coefs.SetPeakingParams(k, 0.05 + 0.3 * k / kFrames, 1.0 + 0.05 * k, 6.0);
+  }
+  in_place = input;
+  in_place_biquad.Process(coefs, in_place, in_place);
+  out_of_place_biquad.Process(coefs, input, out_of_place);
+  EXPECT_EQ(in_place, out_of_place);
+}
+
+TEST(BiquadTest, ConstantCoefficientsZeroAndSingleFrame) {
+  static constexpr unsigned kFrames = 8;
+  BiquadCoefficients coefs(kFrames);
+  coefs.SetLowpassParams(0, 0.2, 6.0);
+
+  const std::array<float, kFrames> input = {1.0f,    -0.5f, 0.25f,  0.75f,
+                                            -0.125f, 0.5f,  -0.75f, 0.1f};
+  std::array<float, kFrames> contiguous_out;
+  std::array<float, kFrames> split_out;
+  std::array<float, kFrames> single_out;
+  std::array<float, kFrames> single_with_empty_out;
+
+  Biquad contiguous;
+  Biquad split;
+  Biquad single;
+  Biquad single_with_empty;
+
+  contiguous.Process(coefs, input, contiguous_out);
+  split.Process(coefs, base::span(input).first(3u),
+                base::span(split_out).first(3u));
+  split.Process(coefs, base::span(input).subspan(3u),
+                base::span(split_out).subspan(3u));
+  single_with_empty.Process(coefs, {}, {});
+  for (size_t k = 0; k < kFrames; ++k) {
+    if (k == 3) {
+      single_with_empty.Process(coefs, {}, {});
+    }
+    const base::span<const float> src = base::span(input).subspan(k, 1u);
+    single.Process(coefs, src, base::span(single_out).subspan(k, 1u));
+    single_with_empty.Process(coefs, src,
+                              base::span(single_with_empty_out).subspan(k, 1u));
+  }
+
+  EXPECT_EQ(single_with_empty_out, single_out);
+
+  double x1 = 0.0;
+  double x2 = 0.0;
+  double y1 = 0.0;
+  double y2 = 0.0;
+  for (size_t k = 0; k < kFrames; ++k) {
+    const double x = input[k];
+    const double y = coefs.b0()[0] * x + coefs.b1()[0] * x1 +
+                     coefs.b2()[0] * x2 - coefs.a1()[0] * y1 -
+                     coefs.a2()[0] * y2;
+    x2 = x1;
+    x1 = x;
+    y2 = y1;
+    y1 = y;
+    EXPECT_FLOAT_EQ(contiguous_out[k], static_cast<float>(y));
+    EXPECT_FLOAT_EQ(split_out[k], contiguous_out[k]);
+    EXPECT_FLOAT_EQ(single_out[k], contiguous_out[k]);
+  }
+
+  coefs.SetHighpassParams(0, 0.3, 4.0);
+  std::array<float, kFrames> switched_out;
+  contiguous.Process(coefs, input, switched_out);
+  for (size_t k = 0; k < kFrames; ++k) {
+    const double x = input[k];
+    const double y = coefs.b0()[0] * x + coefs.b1()[0] * x1 +
+                     coefs.b2()[0] * x2 - coefs.a1()[0] * y1 -
+                     coefs.a2()[0] * y2;
+    x2 = x1;
+    x1 = x;
+    y2 = y1;
+    y1 = y;
+    EXPECT_FLOAT_EQ(switched_out[k], static_cast<float>(y));
+  }
+}
+
+TEST(BiquadTest, LowCutoffPreservesDoubleFeedbackAcrossQuanta) {
+  static constexpr unsigned kQuantum = 128;
+  static constexpr unsigned kTotalFrames = 4 * kQuantum;
+  BiquadCoefficients coefs(kQuantum);
+  coefs.SetLowpassParams(0, 0.001, 0.0);
+
+  std::array<float, kTotalFrames> input;
+  input.fill(1.0f);
+  std::array<float, kTotalFrames> output;
+
+  Biquad biquad;
+  {
+    DenormalDisabler denormal_disabler;
+    for (size_t offset = 0; offset < kTotalFrames; offset += kQuantum) {
+      biquad.Process(coefs, base::span(input).subspan(offset, kQuantum),
+                     base::span(output).subspan(offset, kQuantum));
+    }
+  }
+
+  double x1 = 0.0;
+  double x2 = 0.0;
+  double y1 = 0.0;
+  double y2 = 0.0;
+  for (size_t k = 0; k < kTotalFrames; ++k) {
+    const double x = input[k];
+    const double y = coefs.b0()[0] * x + coefs.b1()[0] * x1 +
+                     coefs.b2()[0] * x2 - coefs.a1()[0] * y1 -
+                     coefs.a2()[0] * y2;
+    x2 = x1;
+    x1 = x;
+    y2 = y1;
+    y1 = y;
+    EXPECT_FLOAT_EQ(output[k], static_cast<float>(y));
+  }
 }
 
 }  // namespace blink

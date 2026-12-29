@@ -27,6 +27,9 @@
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_AUDIO_DENORMAL_DISABLER_H_
 
 #include <float.h>
+
+#include <cmath>
+
 #include "build/build_config.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/math_extras.h"
@@ -148,6 +151,7 @@ class DenormalDisabler final : public DenormalModifier {
 
   // This is a nop if we can flush denormals to zero in hardware.
   static inline float FlushDenormalFloatToZero(float f) { return f; }
+  static inline double FlushDenormalDoubleToZero(double d) { return d; }
 
  private:
   unsigned saved_csr_ = 0;
@@ -186,7 +190,10 @@ class DenormalDisabler final {
   // Assume the worst case that other architectures and compilers
   // need to flush denormals to zero manually.
   static inline float FlushDenormalFloatToZero(float f) {
-    return (fabs(f) < FLT_MIN) ? 0.0f : f;
+    return (std::fabs(f) < FLT_MIN) ? 0.0f : f;
+  }
+  static inline double FlushDenormalDoubleToZero(double d) {
+    return (std::fabs(d) < DBL_MIN) ? 0.0 : d;
   }
 };
 

@@ -264,20 +264,18 @@ void Biquad::Process(const BiquadCoefficients& coefficients,
     double y1 = y1_;
     double y2 = y2_;
 
-    double b0 = coefficients.b0()[0];
-    double b1 = coefficients.b1()[0];
-    double b2 = coefficients.b2()[0];
-    double a1 = coefficients.a1()[0];
-    double a2 = coefficients.a2()[0];
+    const double b0 = coefficients.b0()[0];
+    const double b1 = coefficients.b1()[0];
+    const double b2 = coefficients.b2()[0];
+    const double a1 = coefficients.a1()[0];
+    const double a2 = coefficients.a2()[0];
 
+    // Keep feedback in double precision to match macOS `vDSP_deq22D`, and
+    // subtract `a1 * y1` last to shorten the loop-carried dependency chain.
     for (size_t k = 0; k < frames_to_process; ++k) {
-      // FIXME: this can be optimized by pipelining the multiply adds...
-      float x = source[k];
-      float y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-
-      dest[k] = y;
-
-      // Update state variables
+      const double x = source[k];
+      const double y = (b0 * x + b1 * x1 + b2 * x2 - a2 * y2) - a1 * y1;
+      dest[k] = static_cast<float>(y);
       x2 = x1;
       x1 = x;
       y2 = y1;
@@ -286,10 +284,10 @@ void Biquad::Process(const BiquadCoefficients& coefficients,
 
     // Local variables back to member. Flush denormals here so we
     // don't slow down the inner loop above.
-    x1_ = DenormalDisabler::FlushDenormalFloatToZero(x1);
-    x2_ = DenormalDisabler::FlushDenormalFloatToZero(x2);
-    y1_ = DenormalDisabler::FlushDenormalFloatToZero(y1);
-    y2_ = DenormalDisabler::FlushDenormalFloatToZero(y2);
+    x1_ = DenormalDisabler::FlushDenormalDoubleToZero(x1);
+    x2_ = DenormalDisabler::FlushDenormalDoubleToZero(x2);
+    y1_ = DenormalDisabler::FlushDenormalDoubleToZero(y1);
+    y2_ = DenormalDisabler::FlushDenormalDoubleToZero(y2);
 #endif
   }
 }
