@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<title>Substitutions of an explicitly inherited non-inherited custom property track the parent</title>
+<link rel="help" href="https://drafts.csswg.org/css-cascade-5/#inherit">
+<link rel="help" href="https://drafts.css-houdini.org/css-properties-values-api-1/#at-property-rule">
+<link rel="help" href="https://drafts.csswg.org/css-variables-2/#substitute-a-var">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+@property --x { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --z { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --wm { syntax: "horizontal-tb | vertical-rl"; inherits: false; initial-value: horizontal-tb; }
+#parent { --x: 10px; }
+#longhand { --x: inherit; width: var(--x); }
+#shorthand { --x: inherit; padding: var(--x); }
+#chained { --x: inherit; --y: var(--x); width: var(--y); }
+#chained-registered { --x: inherit; --z: var(--x); width: var(--z); }
+#inherited { --x: inherit; text-indent: var(--x); }
+@layer lower { #revert-layer { --x: inherit; } }
+@layer upper { #revert-layer { --x: revert-layer; width: var(--x); } }
+.nested { --x: inherit; width: var(--x); }
+#parent::before { content: ""; display: block; --x: inherit; width: var(--x); }
+#wm-parent { --wm: horizontal-tb; }
+#wm { --wm: inherit; writing-mode: var(--wm); inline-size: 100px; block-size: 20px; }
+</style>
+
+<div id="parent">
+  <div id="longhand"></div>
+  <div id="shorthand"></div>
+  <div id="chained"></div>
+  <div id="chained-registered"></div>
+  <div id="inherited"><div id="inherited-child"></div></div>
+  <div id="revert-layer"></div>
+  <div class="nested"><div id="nested-middle" class="nested"><div id="nested-leaf" class="nested"></div></div></div>
+</div>
+<div id="wm-parent"><div id="wm"></div></div>
+
+<script>
+function renderingUpdate() {
+  return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+promise_setup(async () => {
+  await new Promise(resolve => window.addEventListener("load", resolve, { once: true }));
+  await renderingUpdate();
+});
+
+const cases = [
+  { name: "a longhand", id: "longhand", read: style => style.width },
+  { name: "a shorthand", id: "shorthand", read: style => style.paddingLeft },
+  { name: "an unregistered custom property", id: "chained", read: style => style.width },
+  { name: "a non-inherited registered custom property", id: "chained-registered", read: style => style.width },
+  { name: "an inherited property", id: "inherited", read: style => style.textIndent },
+  { name: "an inherited property, read from a child", id: "inherited-child", read: style => style.textIndent },
+  { name: "a declaration whose custom property reverts to inherit", id: "revert-layer", read: style => style.width },
+  { name: "a rule shared by nested elements, read from the middle one", id: "nested-middle", read: style => style.width },
+  { name: "a rule shared by nested elements, read from the innermost one", id: "nested-leaf", read: style => style.width },
+  { name: "a pseudo-element", id: "parent", pseudo: "::before", read: style => style.width },
+];
+
+// The parent changes several times after the first rendering update, so a style computed during
+// an earlier update can be reused for a later one.
+for (const { name, id, pseudo, read } of cases) {
+  promise_test(async t => {
+    const parent = document.getElementById("parent");
+    t.add_cleanup(() => { parent.style.removeProperty("--x"); });
+    const style = getComputedStyle(document.getElementById(id), pseudo);
+    assert_equals(read(style), "10px", "before");
+    for (const value of [20, 30, 40]) {
+      parent.style.setProperty("--x", `${value}px`);
+      await renderingUpdate();
+      assert_equals(read(style), `${value}px`, `after setting ${value}px`);
+    }
+  }, `var() in ${name} tracks an explicitly inherited non-inherited custom property`);
+}
+
+promise_test(async () => {
+  const parent = document.getElementById("wm-parent");
+  const style = getComputedStyle(document.getElementById("wm"));
+  parent.style.paddingTop = "1px";
+  await renderingUpdate();
+  assert_equals(style.writingMode, "horizontal-tb", "writing-mode before");
+  assert_equals(style.width, "100px", "width before");
+  assert_equals(style.height, "20px", "height before");
+  parent.style.setProperty("--wm", "vertical-rl");
+  await renderingUpdate();
+  assert_equals(style.writingMode, "vertical-rl", "writing-mode after");
+  assert_equals(style.width, "20px", "width after");
+  assert_equals(style.height, "100px", "height after");
+}, "Logical properties follow a writing-mode substituted from an explicitly inherited custom property");
+</script>

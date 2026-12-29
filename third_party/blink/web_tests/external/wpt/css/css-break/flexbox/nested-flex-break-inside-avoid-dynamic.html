@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Nested flex item with break-inside: avoid pushed to the next column after a multicol resize</title>
+<link rel="author" title="Emilio Cobos Álvarez" href="mailto:emilio@crisal.io">
+<link rel="author" title="Mozilla" href="https://mozilla.org">
+<link rel="help" href="https://drafts.csswg.org/css-break/#break-within">
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#pagination">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="multicol" style="columns: 2">
+  <div style="height: 1px"></div>
+  <div style="display: flex">
+    <div id="middle" style="display: flex">
+      <div id="target" style="display: flex; break-inside: avoid; width: 32px; background: blue"></div>
+    </div>
+  </div>
+</div>
+<script>
+const multicol = document.getElementById("multicol");
+const middle = document.getElementById("middle");
+const target = document.getElementById("target");
+
+for (const flow of ["row nowrap", "row wrap", "column nowrap", "column wrap"]) {
+  test(() => {
+    // Use a whole number of device pixels, so that the balanced column height
+    // exactly matches the target's height.
+    const height = Math.round(32 * devicePixelRatio) / devicePixelRatio;
+    target.style.height = height + "px";
+    middle.style.flexFlow = flow;
+    multicol.style.width = "600px";
+    // Start from a clean layout.
+    multicol.style.display = "none";
+    multicol.offsetTop;
+    multicol.style.display = "";
+    assert_equals(target.getBoundingClientRect().width, 32, "initial width");
+
+    multicol.style.width = "500px";
+    const rect = target.getBoundingClientRect();
+    assert_equals(rect.width, 32, "width after resize");
+    assert_approx_equals(rect.height, height, 0.1, "height after resize");
+  }, `Flex item pushed to the next column keeps its size after a multicol resize (flex-flow: ${flow})`);
+}
+</script>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<title>CSS Values: var() of a custom property defined with inherit() tracks the parent</title>
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#inherit-notation">
+<link rel="help" href="https://drafts.csswg.org/css-variables-2/#substitute-a-var">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<style>
+@property --x { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --z { syntax: "<length>"; inherits: false; initial-value: 0px; }
+#parent { --x: 10px; }
+#unregistered { --y: inherit(--x); width: var(--y); }
+#registered { --z: inherit(--x); width: var(--z); }
+#fallback { --y: inherit(--missing, var(--x)); --x: inherit; width: var(--y); }
+</style>
+
+<div id="parent">
+  <div id="unregistered"></div>
+  <div id="registered"></div>
+  <div id="fallback"></div>
+</div>
+
+<script>
+function renderingUpdate() {
+  return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+promise_setup(async () => {
+  await new Promise(resolve => window.addEventListener("load", resolve, { once: true }));
+  await renderingUpdate();
+});
+
+const cases = [
+  { name: "an unregistered custom property defined with inherit()", id: "unregistered" },
+  { name: "a non-inherited registered custom property defined with inherit()", id: "registered" },
+  { name: "a custom property whose inherit() falls back to var()", id: "fallback" },
+];
+
+// The parent changes several times after the first rendering update, so a style computed during
+// an earlier update can be reused for a later one.
+for (const { name, id } of cases) {
+  promise_test(async t => {
+    const parent = document.getElementById("parent");
+    t.add_cleanup(() => { parent.style.removeProperty("--x"); });
+    const style = getComputedStyle(document.getElementById(id));
+    assert_equals(style.width, "10px", "before");
+    for (const value of [20, 30, 40]) {
+      parent.style.setProperty("--x", `${value}px`);
+      await renderingUpdate();
+      assert_equals(style.width, `${value}px`, `after setting ${value}px`);
+    }
+  }, `var() of ${name} tracks the parent`);
+}
+</script>
