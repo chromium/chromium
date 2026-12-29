@@ -5,20 +5,18 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <tuple>
 #include <utility>
 
 #include "ash/api/tasks/tasks_types.h"
 #include "ash/glanceables/common/glanceables_util.h"
 #include "ash/glanceables/common/glanceables_view_id.h"
 #include "ash/glanceables/tasks/glanceables_task_view.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
-#include "base/strings/string_util.h"
+#include "base/strings/strcat.h"
 #include "base/test/gtest_tags.h"
 #include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -35,33 +33,34 @@
 
 namespace ash {
 
+struct GlanceablesTaskViewPixelTestParams {
+  bool has_due_date = false;
+  bool has_subtasks = false;
+  bool has_notes = false;
+  bool completed = false;
+  bool is_in_edit_state = false;
+};
+
 // Pixel tests for `GlanceablesTaskView` that covers all possible permutations
 // of UI states.
 class GlanceablesTaskViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface<
-          std::tuple</*use_rtl=*/bool,
-                     /*has_due_date=*/bool,
-                     /*has_subtasks=*/bool,
-                     /*has_notes=*/bool,
-                     /*completed=*/bool,
-                     /*is_in_edit_state=*/bool,
-                     /*enable_system_blur=*/bool>> {
+    : public AshPixelTestWithParamsBase<GlanceablesTaskViewPixelTestParams> {
  public:
   void SetUp() override {
-    AshTestBase::SetUp();
+    AshPixelTestWithParamsBase::SetUp();
 
     glanceables_util::SetIsNetworkConnectedForTest(true);
 
     base::Time due_date;
     ASSERT_TRUE(base::Time::FromString("2022-12-21T00:00:00.000Z", &due_date));
 
+    const GlanceablesTaskViewPixelTestParams& params = GetExtraParam();
     task_ = std::make_unique<api::Task>(
         "task-id", "Task title",
-        has_due_date() ? std::make_optional(due_date) : std::nullopt,
-        /*completed=*/false, has_subtasks(),
+        params.has_due_date ? std::make_optional(due_date) : std::nullopt,
+        /*completed=*/false, params.has_subtasks,
         /*has_email_link=*/false,
-        /*has_notes=*/has_notes(), /*updated=*/base::Time(),
+        /*has_notes=*/params.has_notes, /*updated=*/base::Time(),
         /*web_view_link=*/GURL(), api::Task::OriginSurfaceType::kRegular);
 
     widget_ = CreateFramelessTestWidget();
@@ -80,37 +79,8 @@ class GlanceablesTaskViewPixelTest
     widget_->LayoutRootViewIfNecessary();
   }
 
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.under_rtl = use_rtl();
-    init_params.system_blur_enabled = enable_system_blur();
-    return init_params;
-  }
-
-  std::string GenerateScreenshotName(const std::string& title) override {
-    std::vector<std::string> parameters = {
-        use_rtl() ? "rtl" : "ltr",
-        has_due_date() ? "has_due_date=true" : "has_due_date=false",
-        has_subtasks() ? "has_subtasks=true" : "has_subtasks=false",
-        has_notes() ? "has_notes=true" : "has_notes=false",
-        completed() ? "completed=true" : "completed=false",
-        is_in_edit_state() ? "is_in_edit_state=true" : "is_in_edit_state=false",
-        enable_system_blur() ? "with_system_blur" : "without_system_blur"};
-
-    std::string stringified_params = base::JoinString(parameters, "|");
-    return base::JoinString({title, stringified_params}, ".");
-  }
-
   views::Widget* widget() const { return widget_.get(); }
   GlanceablesTaskView* view() const { return view_; }
-  bool use_rtl() const { return std::get<0>(GetParam()); }
-  bool has_due_date() const { return std::get<1>(GetParam()); }
-  bool has_subtasks() const { return std::get<2>(GetParam()); }
-  bool has_notes() const { return std::get<3>(GetParam()); }
-  bool completed() const { return std::get<4>(GetParam()); }
-  bool is_in_edit_state() const { return std::get<5>(GetParam()); }
-  bool enable_system_blur() const { return std::get<6>(GetParam()); }
 
  private:
   std::unique_ptr<api::Task> task_;
@@ -118,16 +88,26 @@ class GlanceablesTaskViewPixelTest
   raw_ptr<GlanceablesTaskView> view_;
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         GlanceablesTaskViewPixelTest,
-                         testing::Combine(
-                             /*use_rtl=*/testing::Bool(),
-                             /*has_due_date=*/testing::Bool(),
-                             /*has_subtasks=*/testing::Bool(),
-                             /*has_notes=*/testing::Bool(),
-                             /*completed=*/testing::Bool(),
-                             /*is_in_edit_state=*/testing::Bool(),
-                             /*enable_system_blur=*/testing::Bool()));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
+    GlanceablesTaskViewPixelTest,
+    pixel_test::CombineVariants(
+        pixel_test::VariantBuilder().WithSystemBlur().WithRtl().Build(),
+        pixel_test::ParamBuilder<GlanceablesTaskViewPixelTestParams>()
+            .WithBool(&GlanceablesTaskViewPixelTestParams::has_due_date)
+            .WithBool(&GlanceablesTaskViewPixelTestParams::has_subtasks)
+            .WithBool(&GlanceablesTaskViewPixelTestParams::has_notes)
+            .WithBool(&GlanceablesTaskViewPixelTestParams::completed)
+            .WithBool(&GlanceablesTaskViewPixelTestParams::is_in_edit_state)
+            .Build()),
+    [](const GlanceablesTaskViewPixelTestParams& params) {
+      return base::StrCat({
+          params.has_due_date ? "DueDate" : "NoDueDate",
+          params.has_subtasks ? "_Subtasks" : "_NoSubtasks",
+          params.has_notes ? "_Notes" : "_NoNotes",
+          params.completed ? "_Completed" : "_Incomplete",
+          params.is_in_edit_state ? "_Edit" : "_View",
+      });
+    });
 
 TEST_P(GlanceablesTaskViewPixelTest, GlanceablesTaskView) {
   base::AddFeatureIdTagToTestResult(
@@ -138,15 +118,16 @@ TEST_P(GlanceablesTaskViewPixelTest, GlanceablesTaskView) {
 
   ASSERT_TRUE(widget());
 
+  const GlanceablesTaskViewPixelTestParams& params = GetExtraParam();
   ASSERT_FALSE(view()->GetCompletedForTest());
-  if (completed()) {
+  if (params.completed) {
     const auto* const checkbox = view()->GetCheckButtonForTest();
     ASSERT_TRUE(checkbox);
     LeftClickOn(checkbox);
     ASSERT_TRUE(view()->GetCompletedForTest());
   }
 
-  if (is_in_edit_state()) {
+  if (params.is_in_edit_state) {
     const auto* const title_label =
         views::AsViewClass<views::Label>(view()->GetViewByID(
             std::to_underlying(GlanceablesViewId::kTaskItemTitleLabel)));
@@ -163,9 +144,7 @@ TEST_P(GlanceablesTaskViewPixelTest, GlanceablesTaskView) {
   widget()->LayoutRootViewIfNecessary();
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("glanceables_task_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 0,
-      widget()));
+      "glanceables_task_view", /*revision_number=*/0, widget()));
 }
 
 }  // namespace ash

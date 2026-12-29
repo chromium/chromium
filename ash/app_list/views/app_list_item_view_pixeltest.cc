@@ -4,7 +4,6 @@
 
 #include <memory>
 #include <string>
-#include <tuple>
 #include <vector>
 
 #include "ash/app_list/app_list_controller_impl.h"
@@ -22,56 +21,39 @@
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller_test_api.h"
 #include "base/functional/bind.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
-#include "base/strings/string_util.h"
 #include "base/test/bind.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/image/image_skia.h"
 
 namespace ash {
 
+struct AppListItemViewPixelTestParams {
+  bool use_folder_icon_refresh = false;
+  bool use_tablet_mode = false;
+  bool is_new_install = false;
+  bool has_notification = false;
+  bool enable_promise_icons = false;
+};
+
 class AppListItemViewPixelTestBase : public AshTestBase {
  public:
-  AppListItemViewPixelTestBase(bool use_folder_icon_refresh,
-                               bool use_tablet_mode,
-                               bool use_dense_ui,
-                               bool use_rtl,
-                               bool is_new_install,
-                               bool has_notification,
-                               bool enable_promise_icons,
-                               bool enable_system_blur)
-      : use_folder_icon_refresh_(use_folder_icon_refresh),
-        use_tablet_mode_(use_tablet_mode),
-        use_dense_ui_(use_dense_ui),
-        use_rtl_(use_rtl),
-        is_new_install_(is_new_install),
-        has_notification_(has_notification),
-        enable_promise_icons_(enable_promise_icons),
-        enable_system_blur_(enable_system_blur) {}
-
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.under_rtl = use_rtl();
-    init_params.system_blur_enabled = enable_system_blur();
-    return init_params;
-  }
+  explicit AppListItemViewPixelTestBase(AppListItemViewPixelTestParams params)
+      : params_(params) {}
 
   // AshTestBase:
   void SetUp() override {
     AshTestBase::SetUp();
 
-    // As per `app_list_config_provider.cc`, dense values are used for screens
-    // with width OR height <= 675.
-    UpdateDisplay(use_dense_ui() ? "800x600" : "1200x800");
-      auto* drag_controller = ShellTestApi().drag_drop_controller();
-      drag_drop_controller_test_api_ =
-          std::make_unique<DragDropControllerTestApi>(drag_controller);
-      drag_controller->SetDisableNestedLoopForTesting(true);
+    auto* drag_controller = ShellTestApi().drag_drop_controller();
+    drag_drop_controller_test_api_ =
+        std::make_unique<DragDropControllerTestApi>(drag_controller);
+    drag_controller->SetDisableNestedLoopForTesting(true);
   }
 
   void TearDown() override {
@@ -94,7 +76,7 @@ class AppListItemViewPixelTestBase : public AshTestBase {
       // Update the notification state of the first app in the folder to
       // simulate that there exists an app with notifications in the folder.
       folder_item->item_list()->item_at(0)->UpdateNotificationBadge(
-          has_notification());
+          params_.has_notification);
     }
   }
 
@@ -102,12 +84,12 @@ class AppListItemViewPixelTestBase : public AshTestBase {
     AppListItem* item =
         GetAppListTestHelper()->model()->CreateAndAddItem(name + "_id");
     item->SetName(name);
-    item->SetIsNewInstall(is_new_install());
-    item->UpdateNotificationBadge(has_notification());
+    item->SetIsNewInstall(params_.is_new_install);
+    item->UpdateNotificationBadge(params_.has_notification);
   }
 
   void ShowAppList() {
-    if (use_tablet_mode()) {
+    if (params_.use_tablet_mode) {
       ash::TabletModeControllerTestApi().EnterTabletMode();
     } else {
       GetAppListTestHelper()->ShowAppList();
@@ -115,7 +97,7 @@ class AppListItemViewPixelTestBase : public AshTestBase {
   }
 
   AppsGridView* GetAppsGridView() {
-    if (use_tablet_mode()) {
+    if (params_.use_tablet_mode) {
       return GetAppListTestHelper()->GetRootPagedAppsGridView();
     }
 
@@ -126,77 +108,47 @@ class AppListItemViewPixelTestBase : public AshTestBase {
     return GetAppsGridView()->GetItemViewAt(index);
   }
 
-  std::string GenerateScreenshotName(const std::string& title) override {
-    std::vector<std::string> parameters = {
-        use_tablet_mode() ? "tablet_mode" : "clamshell_mode",
-        use_dense_ui() ? "dense_ui" : "regular_ui",
-        use_rtl() ? "rtl" : "ltr",
-        is_new_install() ? "new_install=true" : "new_install=false",
-        has_notification() ? "has_notification=true" : "has_notification=false",
-        enable_system_blur() ? "with_system_blur" : "without_system_blur"};
-    std::string stringified_params = base::JoinString(parameters, "|");
-    return base::JoinString({title, stringified_params}, ".");
-  }
-
   views::Widget* GetDraggedWidget() {
     return drag_drop_controller_test_api_->drag_image_widget();
   }
 
-  bool use_folder_icon_refresh() const { return use_folder_icon_refresh_; }
-  bool use_tablet_mode() const { return use_tablet_mode_; }
-  bool use_dense_ui() const { return use_dense_ui_; }
-  bool use_rtl() const { return use_rtl_; }
-  bool is_new_install() const { return is_new_install_; }
-  bool has_notification() const { return has_notification_; }
-  bool enable_promise_icons() const { return enable_promise_icons_; }
-  bool enable_system_blur() const { return enable_system_blur_; }
-
  private:
-  const bool use_folder_icon_refresh_;
-  const bool use_tablet_mode_;
-  const bool use_dense_ui_;
-  const bool use_rtl_;
-  const bool is_new_install_;
-  const bool has_notification_;
-  const bool enable_promise_icons_;
-  const bool enable_system_blur_;
+  const AppListItemViewPixelTestParams params_;
 
   std::unique_ptr<DragDropControllerTestApi> drag_drop_controller_test_api_;
 };
 
 class AppListItemViewPixelTest
-    : public AppListItemViewPixelTestBase,
-      public testing::WithParamInterface<
-          std::tuple</*use_folder_icon_refresh=*/bool,
-                     /*use_tablet_mode=*/bool,
-                     /*use_dense_ui=*/bool,
-                     /*use_rtl=*/bool,
-                     /*is_new_install=*/bool,
-                     /*has_notification=*/bool,
-                     /*enable_system_blur=*/bool>> {
+    : public AshPixelTestBaseT<AppListItemViewPixelTestBase,
+                               AppListItemViewPixelTestParams> {
  public:
-  AppListItemViewPixelTest()
-      : AppListItemViewPixelTestBase(
-            /*use_folder_icon_refresh=*/std::get<0>(GetParam()),
-            /*use_tablet_mode=*/std::get<1>(GetParam()),
-            /*use_dense_ui=*/std::get<2>(GetParam()),
-            /*use_rtl=*/std::get<3>(GetParam()),
-            /*is_new_install=*/std::get<4>(GetParam()),
-            /*has_notification=*/std::get<5>(GetParam()),
-            /*enable_promise_icons=*/false,
-            /*enable_system_blur=*/std::get<6>(GetParam())) {}
+  AppListItemViewPixelTest() : AshPixelTestBaseT(GetExtraParam()) {}
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         AppListItemViewPixelTest,
-                         testing::Combine(
-                             /*use_folder_icon_refresh=*/testing::Bool(),
-                             /*use_tablet_mode=*/testing::Bool(),
-                             /*use_dense_ui=*/testing::Bool(),
-                             /*use_rtl=*/testing::Bool(),
-                             /*is_new_install=*/testing::Bool(),
-                             /*has_notification=*/testing::Bool(),
-                             /*enable_system_blur=*/testing::Bool()));
+// As per `app_list_config_provider.cc`, dense values are used for screens with
+// width OR height <= 675 ("800x600"), and regular values for "1200x800".
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
+    AppListItemViewPixelTest,
+    pixel_test::CombineVariants(
+        pixel_test::VariantBuilder()
+            .WithSystemBlur()
+            .WithRtl()
+            .WithDisplaySpecs({"800x600", "1200x800"})
+            .Build(),
+        pixel_test::ParamBuilder<AppListItemViewPixelTestParams>()
+            .WithBool(&AppListItemViewPixelTestParams::use_folder_icon_refresh)
+            .WithBool(&AppListItemViewPixelTestParams::use_tablet_mode)
+            .WithBool(&AppListItemViewPixelTestParams::is_new_install)
+            .WithBool(&AppListItemViewPixelTestParams::has_notification)
+            .Build()),
+    [](const AppListItemViewPixelTestParams& params) {
+      return base::StrCat({
+          params.use_folder_icon_refresh ? "FolderRefresh" : "NoFolderRefresh",
+          params.use_tablet_mode ? "_Tablet" : "_Clamshell",
+          params.is_new_install ? "_NewInstall" : "_ExistingInstall",
+          params.has_notification ? "_Notification" : "_NoNotification",
+      });
+    });
 
 TEST_P(AppListItemViewPixelTest, AppListItemView) {
   CreateAppListItem("App");
@@ -204,16 +156,16 @@ TEST_P(AppListItemViewPixelTest, AppListItemView) {
 
   ShowAppList();
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("app_list_item_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 0,
-      GetItemViewAt(0), GetItemViewAt(1)));
+      "app_list_item_view", /*revision_number=*/0, GetItemViewAt(0),
+      GetItemViewAt(1)));
 }
 
 // Verifies the layout of the item icons inside a folder.
 TEST_P(AppListItemViewPixelTest, AppListFolderItemsLayoutInIcon) {
   // Skip the case where the apps are newly installed as it doesn't change the
   // folder icons.
-  if (!use_folder_icon_refresh() || is_new_install()) {
+  if (!GetExtraParam().use_folder_icon_refresh ||
+      GetExtraParam().is_new_install) {
     return;
   }
 
@@ -229,17 +181,16 @@ TEST_P(AppListItemViewPixelTest, AppListFolderItemsLayoutInIcon) {
   ShowAppList();
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("app_list_item_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 11 : 1,
-      GetItemViewAt(0), GetItemViewAt(1), GetItemViewAt(2), GetItemViewAt(3),
-      GetItemViewAt(4)));
+      "app_list_item_view", /*revision_number=*/0, GetItemViewAt(0),
+      GetItemViewAt(1), GetItemViewAt(2), GetItemViewAt(3), GetItemViewAt(4)));
 }
 
 // Verifies the folder icon is extended when an app is dragged upon it.
 TEST_P(AppListItemViewPixelTest, AppListFolderIconExtendedState) {
   // Skip the case where the apps are newly installed as it doesn't change the
   // folder icons.
-  if (!use_folder_icon_refresh() || is_new_install()) {
+  if (!GetExtraParam().use_folder_icon_refresh ||
+      GetExtraParam().is_new_install) {
     return;
   }
 
@@ -256,7 +207,7 @@ TEST_P(AppListItemViewPixelTest, AppListFolderIconExtendedState) {
   ShowAppList();
 
   // For tablet mode, simulate that a drag starts and enter the cardified state.
-  if (use_tablet_mode()) {
+  if (GetExtraParam().use_tablet_mode) {
     GetAppListTestHelper()
         ->GetRootPagedAppsGridView()
         ->MaybeStartCardifiedView();
@@ -268,16 +219,14 @@ TEST_P(AppListItemViewPixelTest, AppListFolderIconExtendedState) {
   }
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("app_list_item_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 13 : 1,
-      GetItemViewAt(0), GetItemViewAt(1), GetItemViewAt(2), GetItemViewAt(3),
-      GetItemViewAt(4)));
+      "app_list_item_view", /*revision_number=*/0, GetItemViewAt(0),
+      GetItemViewAt(1), GetItemViewAt(2), GetItemViewAt(3), GetItemViewAt(4)));
 
   // Reset the states.
   for (int i = 0; i < max_items_in_folder; ++i) {
     GetItemViewAt(i)->OnDraggedViewExit();
   }
-  if (use_tablet_mode()) {
+  if (GetExtraParam().use_tablet_mode) {
     GetAppListTestHelper()->GetRootPagedAppsGridView()->MaybeEndCardifiedView();
   }
 }
@@ -286,7 +235,8 @@ TEST_P(AppListItemViewPixelTest, AppListFolderIconExtendedState) {
 TEST_P(AppListItemViewPixelTest, DraggedAppListFolderIcon) {
   // Skip the case where the apps are newly installed or have notifications as
   // they don't change the folder icons.
-  if (!use_folder_icon_refresh() || is_new_install() || has_notification()) {
+  if (!GetExtraParam().use_folder_icon_refresh ||
+      GetExtraParam().is_new_install || GetExtraParam().has_notification) {
     return;
   }
 
@@ -312,25 +262,21 @@ TEST_P(AppListItemViewPixelTest, DraggedAppListFolderIcon) {
     folder_list.push_back(GetItemViewAt(i));
   }
 
-  auto verify_folder_widget =
-      [&](int number_of_items) {
-        std::string filename =
-            base::NumberToString(number_of_items) + "_items_folder";
-        EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-            base::JoinString(
-                {GenerateScreenshotName("app_list_item_view"), filename}, "."),
-            /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6
-                                                                           : 0,
-            GetDraggedWidget()));
-      };
+  auto verify_folder_widget = [&](int number_of_items) {
+    EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
+        base::StrCat({"app_list_item_view.",
+                      base::NumberToString(number_of_items), "_items_folder"}),
+        /*revision_number=*/0, GetDraggedWidget()));
+  };
 
+  const bool use_tablet_mode = GetExtraParam().use_tablet_mode;
   for (size_t i = 0; i < max_items_in_folder; ++i) {
     gfx::Point folder_icon_center =
         folder_list[i]->GetIconBoundsInScreen().CenterPoint();
 
     std::list<base::OnceClosure> tasks;
     tasks.push_back(base::BindLambdaForTesting([&]() {
-      if (use_tablet_mode()) {
+      if (use_tablet_mode) {
         event_generator->PressTouch(folder_icon_center);
         folder_list[i]->FireTouchDragTimerForTest();
       } else {
@@ -340,7 +286,7 @@ TEST_P(AppListItemViewPixelTest, DraggedAppListFolderIcon) {
       }
     }));
     tasks.push_back(base::BindLambdaForTesting([&]() {
-      if (use_tablet_mode()) {
+      if (use_tablet_mode) {
         event_generator->MoveTouch(grid_center);
       } else {
         event_generator->MoveMouseTo(grid_center);
@@ -350,7 +296,7 @@ TEST_P(AppListItemViewPixelTest, DraggedAppListFolderIcon) {
     tasks.push_back(base::BindLambdaForTesting(
         [&]() { verify_folder_widget(/*number_of_items=*/i + 1); }));
     tasks.push_back(base::BindLambdaForTesting([&]() {
-      if (use_tablet_mode()) {
+      if (use_tablet_mode) {
         event_generator->ReleaseTouch();
       } else {
         event_generator->ReleaseLeftButton();
@@ -358,28 +304,18 @@ TEST_P(AppListItemViewPixelTest, DraggedAppListFolderIcon) {
     }));
 
     MaybeRunDragAndDropSequenceForAppList(&tasks,
-                                          /*is_touch=*/use_tablet_mode());
+                                          /*is_touch=*/use_tablet_mode);
   }
 }
 
 class AppListViewPromiseAppPixelTest
-    : public AppListItemViewPixelTestBase,
-      public testing::WithParamInterface<std::tuple<
-          /*use_tablet_mode=*/bool,
-          /*use_dense_ui=*/bool,
-          /*use_rtl=*/bool,
-          /*enable_system_blur=*/bool>> {
+    : public AshPixelTestBaseT<AppListItemViewPixelTestBase,
+                               /*use_tablet_mode=*/bool> {
  public:
   AppListViewPromiseAppPixelTest()
-      : AppListItemViewPixelTestBase(
-            /*use_folder_icon_refresh=*/false,
-            /*use_tablet_mode=*/std::get<0>(GetParam()),
-            /*use_dense_ui=*/std::get<1>(GetParam()),
-            /*use_rtl=*/std::get<2>(GetParam()),
-            /*is_new_install=*/false,
-            /*has_notification=*/false,
-            /*enable_promise_icons=*/true,
-            /*enable_system_blur=*/std::get<3>(GetParam())) {}
+      : AshPixelTestBaseT(
+            AppListItemViewPixelTestParams{.use_tablet_mode = GetExtraParam(),
+                                           .enable_promise_icons = true}) {}
 
   AppListItem* CreateAppListPromiseItem(const std::string& name) {
     return GetAppListTestHelper()->model()->CreateAndAddPromiseItem(name +
@@ -387,13 +323,17 @@ class AppListViewPromiseAppPixelTest
   }
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         AppListViewPromiseAppPixelTest,
-                         testing::Combine(
-                             /*use_tablet_mode=*/testing::Bool(),
-                             /*use_dense_ui=*/testing::Bool(),
-                             /*use_rtl=*/testing::Bool(),
-                             /*enable_system_blur=*/testing::Bool()));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
+    AppListViewPromiseAppPixelTest,
+    pixel_test::CombineVariants(pixel_test::VariantBuilder()
+                                    .WithSystemBlur()
+                                    .WithRtl()
+                                    .WithDisplaySpecs({"800x600", "1200x800"})
+                                    .Build(),
+                                /*use_tablet_mode=*/testing::Bool()),
+    [](bool use_tablet_mode) {
+      return use_tablet_mode ? "Tablet" : "Clamshell";
+    });
 
 TEST_P(AppListViewPromiseAppPixelTest, PromiseAppWaiting) {
   // Reset any configs set by previous tests so that
@@ -412,11 +352,8 @@ TEST_P(AppListViewPromiseAppPixelTest, PromiseAppWaiting) {
   EXPECT_EQ(GetItemViewAt(1)->item()->app_status(), AppStatus::kPending);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      base::JoinString(
-          {"promise_app_waiting", GenerateScreenshotName("app_list_item_view")},
-          "."),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 1,
-      GetItemViewAt(0), GetItemViewAt(1)));
+      "promise_app_waiting", /*revision_number=*/0, GetItemViewAt(0),
+      GetItemViewAt(1)));
 }
 
 TEST_P(AppListViewPromiseAppPixelTest, PromiseAppInstalling) {
@@ -442,11 +379,8 @@ TEST_P(AppListViewPromiseAppPixelTest, PromiseAppInstalling) {
   EXPECT_EQ(GetItemViewAt(1)->item()->progress(), 0.8f);
   EXPECT_EQ(GetItemViewAt(1)->item()->app_status(), AppStatus::kInstalling);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      base::JoinString({"promise_app_installing",
-                        GenerateScreenshotName("app_list_item_view")},
-                       "."),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 1,
-      GetItemViewAt(0), GetItemViewAt(1)));
+      "promise_app_installing", /*revision_number=*/0, GetItemViewAt(0),
+      GetItemViewAt(1)));
 }
 
 }  // namespace ash
