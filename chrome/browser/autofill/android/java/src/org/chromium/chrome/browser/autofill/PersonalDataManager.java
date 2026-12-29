@@ -43,7 +43,7 @@ import java.util.List;
 /**
  * Android wrapper of the PersonalDataManager which provides access from the Java layer.
  *
- * <p>Only usable from the UI thread as it's primary purpose is for supporting the Android
+ * <p>Only usable from the UI thread as its primary purpose is for supporting the Android
  * preferences UI.
  *
  * <p>See chrome/browser/autofill/personal_data_manager.h for more details.
