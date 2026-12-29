@@ -52,6 +52,7 @@
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_LINUX)
+#include "remoting/base/root_home_env_linux.h"
 #include "remoting/host/linux/host_types.h"
 #include "remoting/host/setup/start_host_linux.h"
 #endif  // BUILDFLAG(IS_LINUX)
@@ -433,6 +434,16 @@ int StartHostMain(int argc, char** argv) {
   settings.logging_dest =
       logging::LOG_TO_SYSTEM_DEBUG_LOG | logging::LOG_TO_STDERR;
   logging::InitLogging(settings);
+
+#if BUILDFLAG(IS_LINUX)
+  // Reset HOME and XDG_DATA_HOME before starting any background threads
+  // (setenv/unsetenv are not thread-safe) so NSS and base::GetHomeDir() use
+  // root's passwd home rather than /tmp or an inherited directory when running
+  // as root.
+  if ((getuid() == 0 || geteuid() == 0) && !EnsureSafeRootHomeEnvironment()) {
+    return 1;
+  }
+#endif  // BUILDFLAG(IS_LINUX)
 
   base::ThreadPoolInstance::CreateAndStartWithDefaultParams(
       "RemotingHostSetup");

@@ -7,6 +7,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace base {
 class CommandLine;
@@ -41,12 +42,20 @@ const HostType* ResolveTargetHostType(const base::CommandLine& command_line,
 void ReExecStartHostWithSudo(const base::CommandLine& command_line,
                              std::string_view local_user_name);
 
+// Builds the `sudo -H -u <local_user_name> -- ...` command line used by
+// `StartSingleProcessHostAsRoot()` to register a single-process host as
+// `local_user_name`.
+std::vector<std::string> BuildSingleProcessRegisterHostCommandLine(
+    base::CommandLine command_line,
+    const HostType& host_type,
+    std::string_view local_user_name);
+
 // Completes the full `start-host` setup for a single-process host when invoked
-// as root: validates `local_user_name`, spawns `sudo -u <local_user_name>
+// as root: validates `local_user_name`, spawns `sudo -H -u <local_user_name>
 // start-host --no-start` so `HostStarter` registers the host and writes the
 // user's config unprivileged, then runs `host_type.RunStartHostHook()` as root
 // to enable and start the systemd unit. Returns the process exit code.
-int StartSingleProcessHostAsRoot(base::CommandLine& command_line,
+int StartSingleProcessHostAsRoot(const base::CommandLine& command_line,
                                  const HostType& host_type,
                                  const std::string& local_user_name);
 

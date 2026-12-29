@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/files/file_path.h"
@@ -285,6 +286,33 @@ TEST_F(ConfigureSingleProcessHostSetupAsUserTest, MismatchedUserName_Fails) {
   std::string stderr_output = testing::internal::GetCapturedStderr();
   EXPECT_THAT(stderr_output, AllOf(HasSubstr("does not match the current user"),
                                    HasSubstr("Run with sudo")));
+}
+
+TEST(StartSingleProcessHostAsRootTest,
+     BuildRegisterHostCommandLineUsesSudoDashH) {
+  const HostType* single_process = HostType::Find("single-process");
+  ASSERT_TRUE(single_process);
+
+  base::CommandLine command_line(
+      base::FilePath("/opt/google/chrome-remote-desktop/start-host"));
+  command_line.AppendSwitchASCII("user-name", "alice");
+  command_line.AppendSwitchASCII("host-type", "gdm-managed");
+  command_line.AppendSwitchASCII("code", "abc");
+
+  std::vector<std::string> argv = BuildSingleProcessRegisterHostCommandLine(
+      command_line, *single_process, "alice");
+  ASSERT_GE(argv.size(), 6u);
+  EXPECT_EQ(argv[0], "/usr/bin/sudo");
+  EXPECT_EQ(argv[1], "-H");
+  EXPECT_EQ(argv[2], "-u");
+  EXPECT_EQ(argv[3], "alice");
+  EXPECT_EQ(argv[4], "--");
+  EXPECT_EQ(argv[5], "/opt/google/chrome-remote-desktop/start-host");
+  EXPECT_THAT(argv, testing::Contains("--no-start"));
+  EXPECT_THAT(argv, testing::Contains("--host-type=single-process"));
+  EXPECT_THAT(argv, testing::Contains("--code=abc"));
+  EXPECT_THAT(argv, Not(testing::Contains("--user-name=alice")));
+  EXPECT_THAT(argv, Not(testing::Contains("--host-type=gdm-managed")));
 }
 
 }  // namespace

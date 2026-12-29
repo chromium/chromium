@@ -226,7 +226,26 @@ void ReExecStartHostWithSudo(const base::CommandLine& command_line,
   PLOG(ERROR) << "Failed to re-run with sudo";
 }
 
-int StartSingleProcessHostAsRoot(base::CommandLine& command_line,
+std::vector<std::string> BuildSingleProcessRegisterHostCommandLine(
+    base::CommandLine command_line,
+    const HostType& host_type,
+    std::string_view local_user_name) {
+  // `--user-name` is only used by root; remove it so the child doesn't
+  // receive it.
+  command_line.RemoveSwitch(kUserNameSwitch);
+  command_line.AppendSwitch(kNoStartSwitch);
+  command_line.RemoveSwitch(kHostTypeSwitch);
+  command_line.AppendSwitchASCII(kHostTypeSwitch, host_type.name());
+  std::vector<std::string> register_host_command_line{
+      "/usr/bin/sudo", "-H", "-u", std::string(local_user_name), "--",
+  };
+  register_host_command_line.insert(register_host_command_line.end(),
+                                    command_line.argv().begin(),
+                                    command_line.argv().end());
+  return register_host_command_line;
+}
+
+int StartSingleProcessHostAsRoot(const base::CommandLine& command_line,
                                  const HostType& host_type,
                                  const std::string& local_user_name) {
   CHECK_EQ(getuid(), 0u);
@@ -261,21 +280,9 @@ int StartSingleProcessHostAsRoot(base::CommandLine& command_line,
   }
 
   int return_value = 1;
-  // `--user-name` is only used by root; remove it so the child doesn't
-  // receive it.
-  command_line.RemoveSwitch(kUserNameSwitch);
-  command_line.AppendSwitch(kNoStartSwitch);
-  command_line.RemoveSwitch(kHostTypeSwitch);
-  command_line.AppendSwitchASCII(kHostTypeSwitch, host_type.name());
-  std::vector<std::string> register_host_command_line{
-      "/usr/bin/sudo",
-      "-u",
-      local_user_name,
-      "--",
-  };
-  register_host_command_line.insert(register_host_command_line.end(),
-                                    command_line.argv().begin(),
-                                    command_line.argv().end());
+  std::vector<std::string> register_host_command_line =
+      BuildSingleProcessRegisterHostCommandLine(command_line, host_type,
+                                                local_user_name);
   // LaunchProcess redirects stdin to /dev/null, but start_host prompts for a
   // PIN if one isn't specified on the command-line, so dup and remap it.
   base::LaunchOptions options;

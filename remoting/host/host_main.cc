@@ -52,6 +52,7 @@
 #include "base/files/file_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "remoting/base/file_path_util_linux.h"
+#include "remoting/base/root_home_env_linux.h"
 #endif  // BUILDFLAG(IS_LINUX)
 
 #include "base/memory_coordinator/dummy_memory_consumer_registry.h"
@@ -382,6 +383,16 @@ int HostMain(int argc, char** argv) {
 
   // Enable debug logs.
   InitHostLogging();
+
+#if BUILDFLAG(IS_LINUX)
+  // Reset HOME and XDG_DATA_HOME before starting any background threads
+  // (setenv/unsetenv are not thread-safe) so NSS and base::GetHomeDir() use
+  // root's passwd home rather than /tmp or an inherited directory when running
+  // as root (e.g. daemon).
+  if ((getuid() == 0 || geteuid() == 0) && !EnsureSafeRootHomeEnvironment()) {
+    return kInitializationFailed;
+  }
+#endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_MAC)
   if (command_line->HasSwitch(kCheckAccessibilityPermissionSwitchName)) {
