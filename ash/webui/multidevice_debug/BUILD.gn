@@ -16,7 +16,7 @@ static_library("multidevice_debug") {
 
   deps = [
     "//ash/constants",
-    "//ash/webui/resources:multidevice_debug_resources",
+    "//ash/webui/multidevice_debug/resources",
     "//base",
     "//base:i18n",
     "//chromeos/ash/components/multidevice/logging",

@@ -2,21 +2,28 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//third_party/closure_compiler/compile_js.gni")
+import("//ui/webui/resources/tools/build_webui.gni")
 
 assert(is_chromeos, "Proximity Auth is ChromeOS only")
 
-js_type_check("closure_compile") {
-  deps = [
-    ":logs",
-    ":webui",
+build_webui("build") {
+  grd_prefix = "ash_multidevice_debug"
+
+  static_files = [
+    "common.css",
+    "index.html",
+    "proximity_auth.css",
+    "proximity_auth.html",
   ]
-}
 
-js_library("webui") {
-  externs_list = [ "$externs_path/chrome_send.js" ]
-}
+  ts_files = [
+    "logs.ts",
+    "proximity_auth.ts",
+    "webui.ts",
+  ]
 
-js_library("logs") {
-  deps = [ ":webui" ]
+  ts_definitions = [ "//tools/typescript/definitions/chrome_send.d.ts" ]
+  ts_deps = [ "//ui/webui/resources/mojo:build_ts" ]
+
+  grit_output_dir = "$root_gen_dir/ash/webui"
 }

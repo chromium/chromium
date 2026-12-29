@@ -423,8 +423,7 @@ _BANNED_JAVASCRIPT_FUNCTIONS: Sequence[BanRule] = (
             'ash/webui/common/resources/smb_shares/smb_browser_proxy.js',
             'ash/webui/connectivity_diagnostics/resources/connectivity_diagnostics.ts',
             'ash/webui/diagnostics_ui/resources/diagnostics_browser_proxy.ts',
-            'ash/webui/multidevice_debug/resources/logs.js',
-            'ash/webui/multidevice_debug/resources/webui.js',
+            'ash/webui/multidevice_debug/resources/webui.ts',
             'ash/webui/projector_app/resources/annotator/trusted/annotator_browser_proxy.js',
             'ash/webui/projector_app/resources/app/trusted/projector_browser_proxy.js',
             # TODO(b/301634378): Remove violation exception once Scanning App

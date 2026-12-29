@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "ash/webui/grit/ash_multidevice_debug_resources.h"
+#include "ash/webui/grit/ash_multidevice_debug_resources_map.h"
 #include "ash/webui/multidevice_debug/proximity_auth_webui_handler.h"
 #include "ash/webui/multidevice_debug/url_constants.h"
 #include "base/functional/bind.h"
@@ -27,16 +28,8 @@ ProximityAuthUI::ProximityAuthUI(
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       web_ui->GetWebContents()->GetBrowserContext(),
       kChromeUIProximityAuthHost);
-  source->SetDefaultResource(IDR_MULTIDEVICE_DEBUG_INDEX_HTML);
-  source->AddResourcePath("common.css", IDR_MULTIDEVICE_DEBUG_COMMON_CSS);
-  source->AddResourcePath("webui.js", IDR_MULTIDEVICE_DEBUG_WEBUI_JS);
-  source->AddResourcePath("logs.js", IDR_MULTIDEVICE_DEBUG_LOGS_JS);
-  source->AddResourcePath("proximity_auth.html",
-                          IDR_MULTIDEVICE_DEBUG_PROXIMITY_AUTH_HTML);
-  source->AddResourcePath("proximity_auth.css",
-                          IDR_MULTIDEVICE_DEBUG_PROXIMITY_AUTH_CSS);
-  source->AddResourcePath("proximity_auth.js",
-                          IDR_MULTIDEVICE_DEBUG_PROXIMITY_AUTH_JS);
+  source->AddResourcePaths(kAshMultideviceDebugResources);
+  source->SetDefaultResource(IDR_ASH_MULTIDEVICE_DEBUG_INDEX_HTML);
 
   web_ui->AddMessageHandler(
       std::make_unique<ProximityAuthWebUIHandler>(device_sync_client));

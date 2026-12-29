@@ -1,41 +1,40 @@
-/* Copyright 2017 The Chromium Authors
- * Use of this source code is governed by a BSD-style license that can be
- * found in the LICENSE file.
- */
+// Copyright 2017 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
 
 /**
  * JavaScript hooks into the native WebUI handler.
  */
 export const WebUI = {
-  getLogMessages: function() {
+  getLogMessages(): void {
     chrome.send('getLogMessages');
   },
 
-  clearLogs: function() {
+  clearLogs(): void {
     chrome.send('clearLogBuffer');
   },
 
-  forceDeviceSync: function() {
+  forceDeviceSync(): void {
     chrome.send('forceDeviceSync');
   },
 
-  forceEnrollment: function() {
+  forceEnrollment(): void {
     chrome.send('forceEnrollment');
   },
 
-  generateChallenge: function() {
+  generateChallenge(): void {
     chrome.send('generateChallenge');
   },
 
-  getAssertion: function() {
+  getAssertion(): void {
     chrome.send('getAssertion');
   },
 
-  getLocalState: function() {
+  getLocalState(): void {
     chrome.send('getLocalState');
   },
 
-  onWebContentsInitialized: function() {
+  onWebContentsInitialized(): void {
     chrome.send('onWebContentsInitialized');
   },
 };

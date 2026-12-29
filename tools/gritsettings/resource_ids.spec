@@ -1164,8 +1164,8 @@
     "META": {"sizes": {"includes": [120],}},
     "includes": [6440],
   },
-  "ash/webui/multidevice_debug/resources/multidevice_debug_resources.grd": {
-    "META": {"join": 2},
+  "<(SHARED_INTERMEDIATE_DIR)/ash/webui/multidevice_debug/resources/resources.grd": {
+    "META": {"join": 2, "sizes": {"includes": [10],}},
     "includes": [6460],
   },
   "<(SHARED_INTERMEDIATE_DIR)/ash/webui/scanner_feedback_ui/resources/resources.grd": {
