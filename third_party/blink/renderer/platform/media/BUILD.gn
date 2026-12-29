@@ -78,6 +78,7 @@ blink_platform_sources("media") {
     "//url",
   ]
   deps = [
+    "//build:chromecast_buildflags",
     "//components/viz/common",
     "//media:media_buildflags",
     "//net",

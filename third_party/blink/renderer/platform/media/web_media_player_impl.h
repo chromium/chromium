@@ -38,7 +38,6 @@
 #include "media/base/pipeline_impl.h"
 #include "media/base/renderer_factory_selector.h"
 #include "media/base/routing_token_callback.h"
-#include "media/base/simple_watch_timer.h"
 #include "media/filters/demuxer_manager.h"
 #include "media/gfx/paint_canvas_video_renderer.h"
 #include "media/mojo/mojom/media_metrics_provider.mojom-blink.h"
@@ -473,8 +472,9 @@ class PLATFORM_EXPORT WebMediaPlayerImpl
       override;
 #endif  // BUILDFLAG(ENABLE_HLS_DEMUXER)
 
-  // Simplified watch time reporting.
-  void OnSimpleWatchTimerTick();
+  void StartPlaybackEventsRecorderTimer();
+  void ReportPipelineStatistics();
+  void OnPlaybackEventsRecorderDisconnected();
 
   // Actually seek. Avoids causing |should_notify_time_changed_| to be set when
   // |time_updated| is false.
@@ -1081,6 +1081,7 @@ class PLATFORM_EXPORT WebMediaPlayerImpl
       media_metrics_provider_;
   mojo::Remote<media::mojom::blink::PlaybackEventsRecorder>
       playback_events_recorder_;
+  base::RepeatingTimer playback_events_recorder_timer_;
 
   std::optional<ReadyState> stale_state_override_for_testing_;
 
@@ -1132,7 +1133,6 @@ class PLATFORM_EXPORT WebMediaPlayerImpl
   base::CancelableOnceClosure have_enough_after_lazy_load_cb_;
 
   media::RendererType renderer_type_ = media::RendererType::kRendererImpl;
-  media::SimpleWatchTimer simple_watch_timer_;
 
   std::unique_ptr<PowerStatusHelper> power_status_helper_;
 

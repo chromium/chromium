@@ -36,6 +36,7 @@
 #include "base/trace_event/memory_dump_manager.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
+#include "build/chromecast_buildflags.h"
 #include "components/viz/common/gpu/raster_context_provider.h"
 #include "media/audio/null_audio_sink.h"
 #include "media/base/audio_renderer_sink.h"
@@ -511,12 +512,7 @@ WebMediaPlayerImpl::WebMediaPlayerImpl(
       is_background_video_playback_enabled_(
           is_background_video_playback_enabled),
       is_background_video_track_optimization_supported_(
-          is_background_video_track_optimization_supported),
-      simple_watch_timer_(
-          BindRepeating(&WebMediaPlayerImpl::OnSimpleWatchTimerTick,
-                        Unretained(this)),
-          blink::BindRepeating(&WebMediaPlayerImpl::GetCurrentTimeInternal,
-                               Unretained(this))) {
+          is_background_video_track_optimization_supported) {
   DVLOG(1) << __func__;
   DCHECK(isolate_);
   DCHECK(renderer_factory_selector_);
@@ -627,12 +623,17 @@ WebMediaPlayerImpl::WebMediaPlayerImpl(
       blink::BindRepeating(&WebMediaPlayerImpl::OnMainThreadMemoryDump,
                            weak_this_, media_player_id_));
 
+  playback_events_recorder_timer_.SetTaskRunner(
+      frame_scheduler_->GetTaskRunner(TaskType::kInternalMedia));
+
+#if BUILDFLAG(ENABLE_CAST_RECEIVER) && \
+    (BUILDFLAG(IS_FUCHSIA) || BUILDFLAG(IS_ANDROID))
   media_metrics_provider_->AcquirePlaybackEventsRecorder(
       playback_events_recorder_.BindNewPipeAndPassReceiver());
-
-  // MediaMetricsProvider may drop the request for PlaybackEventsRecorder if
-  // it's not interested in recording these events.
-  playback_events_recorder_.reset_on_disconnect();
+  playback_events_recorder_.set_disconnect_handler(
+      blink::BindOnce(&WebMediaPlayerImpl::OnPlaybackEventsRecorderDisconnected,
+                      Unretained(this)));
+#endif
 
 #if BUILDFLAG(IS_ANDROID)
   renderer_factory_selector_->SetRemotePlayStateChangeCB(
@@ -698,7 +699,8 @@ void WebMediaPlayerImpl::Shutdown() {
   // These hold Unretained(this), so must be destructed here.
   watch_time_reporter_.reset();
   video_decode_stats_reporter_.reset();
-  simple_watch_timer_.Stop();
+  playback_events_recorder_timer_.Stop();
+  playback_events_recorder_.reset();
   memory_usage_reporting_timer_.Stop();
   update_background_status_cb_.Cancel();
   have_enough_after_lazy_load_cb_.Cancel();
@@ -1034,8 +1036,10 @@ void WebMediaPlayerImpl::Play() {
   if (observer_)
     observer_->OnPlaying();
 
-  if (playback_events_recorder_)
+  if (playback_events_recorder_) {
     playback_events_recorder_->OnPlaying();
+    StartPlaybackEventsRecorderTimer();
+  }
 
   watch_time_reporter_->SetAutoplayInitiated(client_->WasAutoplayInitiated());
 
@@ -1050,7 +1054,6 @@ void WebMediaPlayerImpl::Play() {
   if (video_decode_stats_reporter_)
     video_decode_stats_reporter_->OnPlaying();
 
-  simple_watch_timer_.Start();
   media_metrics_provider_->SetHasPlayed();
   media_log_->AddEvent<MediaLogEvent::kPlay>();
 
@@ -1095,7 +1098,7 @@ void WebMediaPlayerImpl::Pause(PauseReason pause_reason) {
   if (video_decode_stats_reporter_)
     video_decode_stats_reporter_->OnPaused();
 
-  simple_watch_timer_.Stop();
+  playback_events_recorder_timer_.Stop();
   media_log_->AddEvent<MediaLogEvent::kPause>();
 
   UpdatePlayState();
@@ -1892,8 +1895,10 @@ void WebMediaPlayerImpl::OnPipelineSeeked(bool time_updated) {
   } else {
     DCHECK(watch_time_reporter_);
     watch_time_reporter_->OnPlaying();
-    if (playback_events_recorder_)
+    if (playback_events_recorder_) {
       playback_events_recorder_->OnPlaying();
+      StartPlaybackEventsRecorderTimer();
+    }
   }
   if (time_updated)
     should_notify_time_changed_ = true;
@@ -2095,7 +2100,7 @@ void WebMediaPlayerImpl::OnError(media::PipelineStatus status) {
 #endif  // BUILDFLAG(IS_WIN)
 
   MaybeSetContainerNameForMetrics();
-  simple_watch_timer_.Stop();
+  playback_events_recorder_timer_.Stop();
   media_log_->NotifyError(status);
   media_metrics_provider_->OnError(status);
   if (playback_events_recorder_)
@@ -2132,6 +2137,7 @@ void WebMediaPlayerImpl::OnEnded() {
     client_->TimeChanged();
   }
 
+  playback_events_recorder_timer_.Stop();
   if (playback_events_recorder_)
     playback_events_recorder_->OnEnded();
 
@@ -4128,9 +4134,24 @@ void WebMediaPlayerImpl::MaybeUpdateBufferSizesForPlayback() {
   demuxer_manager_->OnDataSourcePlaybackRateChange(playback_rate_, paused_);
 }
 
-void WebMediaPlayerImpl::OnSimpleWatchTimerTick() {
-  if (playback_events_recorder_)
+void WebMediaPlayerImpl::StartPlaybackEventsRecorderTimer() {
+  if (!playback_events_recorder_timer_.IsRunning()) {
+    playback_events_recorder_timer_.Start(
+        FROM_HERE, base::Seconds(1), this,
+        &WebMediaPlayerImpl::ReportPipelineStatistics);
+  }
+}
+
+void WebMediaPlayerImpl::ReportPipelineStatistics() {
+  if (playback_events_recorder_ && !seeking_ &&
+      ready_state_ >= WebMediaPlayer::kReadyStateHaveFutureData) {
     playback_events_recorder_->OnPipelineStatistics(GetPipelineStatistics());
+  }
+}
+
+void WebMediaPlayerImpl::OnPlaybackEventsRecorderDisconnected() {
+  playback_events_recorder_.reset();
+  playback_events_recorder_timer_.Stop();
 }
 
 GURL WebMediaPlayerImpl::GetSrcAfterRedirects() {

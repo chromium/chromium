@@ -31,12 +31,14 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "base/threading/thread.h"
 #include "base/time/time.h"
 #include "base/trace_event/memory_dump_manager.h"
 #include "build/build_config.h"
+#include "build/chromecast_buildflags.h"
 #include "cc/layers/layer.h"
 #include "cc/paint/paint_flags.h"
 #include "cc/paint/record_paint_canvas.h"
@@ -638,6 +640,25 @@ class WebMediaPlayerImplTest
   }
   void SetWasSuspendedForFrameClosed(bool is_suspended) {
     wmpi_->was_suspended_for_frame_closed_or_frozen_ = is_suspended;
+  }
+
+  bool IsPlaybackEventsRecorderBound() const {
+    return wmpi_->playback_events_recorder_.is_bound();
+  }
+
+  bool IsPlaybackEventsRecorderTimerRunning() const {
+    return wmpi_->playback_events_recorder_timer_.IsRunning();
+  }
+
+  mojo::PendingReceiver<media::mojom::blink::PlaybackEventsRecorder>
+  BindPlaybackEventsRecorder() {
+    wmpi_->playback_events_recorder_.reset();
+    auto receiver =
+        wmpi_->playback_events_recorder_.BindNewPipeAndPassReceiver();
+    wmpi_->playback_events_recorder_.set_disconnect_handler(blink::BindOnce(
+        &WebMediaPlayerImpl::OnPlaybackEventsRecorderDisconnected,
+        base::Unretained(wmpi_.get())));
+    return receiver;
   }
 
 #if BUILDFLAG(ENABLE_HLS_DEMUXER)
@@ -4091,6 +4112,45 @@ TEST_F(WebMediaPlayerImplTest, GetUrlDataRequiresCorsOnlyWhenRequested) {
   EXPECT_EQ(anonymous_url_data->cors_mode(), UrlData::CORS_ANONYMOUS);
 }
 #endif
+
+TEST_F(WebMediaPlayerImplTest, PlaybackEventsRecorderTimerMatchesBoundState) {
+  InitializeWebMediaPlayerImpl();
+#if BUILDFLAG(ENABLE_CAST_RECEIVER) && \
+    (BUILDFLAG(IS_FUCHSIA) || BUILDFLAG(IS_ANDROID))
+  EXPECT_TRUE(IsPlaybackEventsRecorderBound());
+#else
+  EXPECT_FALSE(IsPlaybackEventsRecorderBound());
+#endif
+
+  LoadAndWaitForReadyState(kVideoOnlyTestFile,
+                           WebMediaPlayer::kReadyStateHaveFutureData);
+  EXPECT_FALSE(IsPlaybackEventsRecorderTimerRunning());
+
+  if (!IsPlaybackEventsRecorderBound()) {
+    Play();
+    EXPECT_FALSE(IsPlaybackEventsRecorderTimerRunning());
+    Pause(WebMediaPlayer::PauseReason::kPauseCalled);
+  }
+
+  auto receiver = BindPlaybackEventsRecorder();
+  Play();
+  EXPECT_TRUE(IsPlaybackEventsRecorderTimerRunning());
+
+  Pause(WebMediaPlayer::PauseReason::kPauseCalled);
+  EXPECT_FALSE(IsPlaybackEventsRecorderTimerRunning());
+
+  Play();
+  EXPECT_TRUE(IsPlaybackEventsRecorderTimerRunning());
+
+  receiver.reset();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !IsPlaybackEventsRecorderTimerRunning(); }));
+  EXPECT_FALSE(IsPlaybackEventsRecorderBound());
+
+  Pause(WebMediaPlayer::PauseReason::kPauseCalled);
+  Play();
+  EXPECT_FALSE(IsPlaybackEventsRecorderTimerRunning());
+}
 
 class WebMediaPlayerImplBackgroundBehaviorTest
     : public WebMediaPlayerImplTest,
