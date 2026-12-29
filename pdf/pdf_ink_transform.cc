@@ -10,8 +10,8 @@
 #include "base/check_op.h"
 #include "base/notreached.h"
 #include "printing/units.h"
-#include "third_party/ink/src/ink/geometry/envelope.h"
-#include "third_party/ink/src/ink/geometry/rect.h"
+#include "third_party/ink/src/ink/geometry/box.h"
+#include "third_party/ink/src/ink/geometry/box_accumulator.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -111,16 +111,16 @@ ink::AffineTransform GetInkRenderTransform(
   NOTREACHED();
 }
 
-gfx::Rect CanonicalInkEnvelopeToInvalidationScreenRect(
-    const ink::Envelope& envelope,
+gfx::Rect CanonicalInkBoxAccumulatorToInvalidationScreenRect(
+    const ink::BoxAccumulator& box_accumulator,
     const gfx::Transform& transform) {
-  const std::optional<ink::Rect>& ink_rect = envelope.AsRect();
-  CHECK(ink_rect.has_value());
+  const std::optional<ink::Box>& ink_box = box_accumulator.AsBox();
+  CHECK(ink_box.has_value());
 
   gfx::PointF p1 =
-      transform.MapPoint(gfx::PointF(ink_rect->XMin(), ink_rect->YMin()));
+      transform.MapPoint(gfx::PointF(ink_box->XMin(), ink_box->YMin()));
   gfx::PointF p2 =
-      transform.MapPoint(gfx::PointF(ink_rect->XMax(), ink_rect->YMax()));
+      transform.MapPoint(gfx::PointF(ink_box->XMax(), ink_box->YMax()));
 
   // Width and height get +1 since both of the points are to be included in the
   // area; otherwise it would be an open rectangle on two edges.

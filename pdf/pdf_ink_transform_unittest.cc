@@ -13,7 +13,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/ink/src/ink/geometry/affine_transform.h"
-#include "third_party/ink/src/ink/geometry/envelope.h"
+#include "third_party/ink/src/ink/geometry/box_accumulator.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
@@ -328,13 +328,13 @@ TEST(PdfInkTransformTest, RenderTransformFractionalPointsSizeClockwise270) {
                                               -0.999502718f, 0.0f, 266.0f));
 }
 
-TEST(PdfInkTransformTest, CanonicalInkEnvelopeToInvalidationScreenRect) {
+TEST(PdfInkTransformTest, CanonicalInkBoxAccumulatorToInvalidationScreenRect) {
   static constexpr gfx::Rect kExpectedScreenRect(20, 40, 82, 144);
-  ink::Envelope envelope(ink::Point(10.5f, 20.6f));
-  envelope.Add(ink::Point(50.0f, 90.9f));
+  ink::BoxAccumulator box_accumulator(ink::Point(10.5f, 20.6f));
+  box_accumulator.Add(ink::Point(50.0f, 90.9f));
 
-  gfx::Rect screen_rect = CanonicalInkEnvelopeToInvalidationScreenRect(
-      envelope, gfx::Transform::MakeScale(2.0f));
+  gfx::Rect screen_rect = CanonicalInkBoxAccumulatorToInvalidationScreenRect(
+      box_accumulator, gfx::Transform::MakeScale(2.0f));
   EXPECT_EQ(screen_rect, kExpectedScreenRect);
 }
 

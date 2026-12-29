@@ -56,9 +56,10 @@
 #include "third_party/blink/public/common/input/web_touch_point.h"
 #include "third_party/ink/src/ink/brush/brush.h"
 #include "third_party/ink/src/ink/geometry/affine_transform.h"
+#include "third_party/ink/src/ink/geometry/box.h"
+#include "third_party/ink/src/ink/geometry/box_accumulator.h"
 #include "third_party/ink/src/ink/geometry/intersects.h"
 #include "third_party/ink/src/ink/geometry/partitioned_mesh.h"
-#include "third_party/ink/src/ink/geometry/rect.h"
 #include "third_party/ink/src/ink/rendering/skia/native/skia_renderer.h"
 #include "third_party/ink/src/ink/strokes/in_progress_stroke.h"
 #include "third_party/ink/src/ink/strokes/input/stroke_input.h"
@@ -180,8 +181,8 @@ InkTextBoxAttributes GetTextBoxAttributesFromDict(const base::DictValue& data) {
   };
 }
 
-ink::Rect GetEraserRect(const gfx::PointF& center) {
-  return ink::Rect::FromTwoPoints(
+ink::Box GetEraserBox(const gfx::PointF& center) {
+  return ink::Box::FromTwoPoints(
       {center.x() - kEraserSize, center.y() - kEraserSize},
       {center.x() + kEraserSize, center.y() + kEraserSize});
 }
@@ -921,21 +922,21 @@ bool PdfInkModule::FinishStroke(const gfx::PointF& position,
     CHECK(update_results.ok());
   }
 
-  ink::Envelope invalidate_envelope;
+  ink::BoxAccumulator invalidate_box_accumulator;
   for (const auto& in_progress_stroke : state.in_progress_strokes) {
     CHECK(in_progress_stroke.InputsAreFinished());
     InkStrokeId id = id_generator_.GetStrokeIdAndAdvance();
     ink::Stroke stroke = in_progress_stroke.CopyToStroke();
     client_->StrokeAdded(state.page_index, id, stroke);
-    invalidate_envelope.Add(stroke.GetShape().Bounds());
+    invalidate_box_accumulator.Add(stroke.GetShape().Bounds());
     strokes_[state.page_index].push_back(
         FinishedStrokeState(std::move(stroke), id));
     bool undo_redo_success = undo_redo_model_.Add(id);
     CHECK(undo_redo_success);
   }
 
-  client_->Invalidate(CanonicalInkEnvelopeToInvalidationScreenRect(
-      invalidate_envelope,
+  client_->Invalidate(CanonicalInkBoxAccumulatorToInvalidationScreenRect(
+      invalidate_box_accumulator,
       GetCanonicalToEventTransformForPage(state.page_index)));
 
   client_->StrokeFinished(/*modified=*/true);
@@ -1059,8 +1060,8 @@ void PdfInkModule::EraseHelper(const gfx::PointF& position, int page_index) {
 
   const gfx::PointF canonical_position =
       GetEventToCanonicalTransformForPage(page_index).MapPoint(position);
-  const ink::Rect eraser_rect = GetEraserRect(canonical_position);
-  ink::Envelope invalidate_envelope;
+  const ink::Box eraser_box = GetEraserBox(canonical_position);
+  ink::BoxAccumulator invalidate_box_accumulator;
 
   bool erased_stroke = false;
   if (auto stroke_it = strokes_.find(page_index); stroke_it != strokes_.end()) {
@@ -1070,17 +1071,17 @@ void PdfInkModule::EraseHelper(const gfx::PointF& position, int page_index) {
         continue;
       }
 
-      // No transform needed, as `eraser_rect` is already using transformed
+      // No transform needed, as `eraser_box` is already using transformed
       // coordinates from `canonical_position`.
       const ink::PartitionedMesh& shape = stroke.stroke.GetShape();
-      if (!ink::Intersects(eraser_rect, shape, kIdentityTransform)) {
+      if (!ink::Intersects(eraser_box, shape, kIdentityTransform)) {
         continue;
       }
 
       stroke.should_draw = false;
       client_->UpdateStrokeActive(page_index, stroke.id, /*active=*/false);
 
-      invalidate_envelope.Add(shape.Bounds());
+      invalidate_box_accumulator.Add(shape.Bounds());
       erased_stroke = true;
 
       bool undo_redo_success = undo_redo_model_.Remove(stroke.id);
@@ -1097,17 +1098,16 @@ void PdfInkModule::EraseHelper(const gfx::PointF& position, int page_index) {
         continue;
       }
 
-      // No transform needed, as `eraser_rect` is already using transformed
+      // No transform needed, as `eraser_box` is already using transformed
       // coordinates from `canonical_position`.
-      if (!ink::Intersects(eraser_rect, shape_state.shape,
-                           kIdentityTransform)) {
+      if (!ink::Intersects(eraser_box, shape_state.shape, kIdentityTransform)) {
         continue;
       }
 
       shape_state.should_draw = false;
       client_->UpdateShapeActive(page_index, shape_state.id, /*active=*/false);
 
-      invalidate_envelope.Add(shape_state.shape.Bounds());
+      invalidate_box_accumulator.Add(shape_state.shape.Bounds());
       erased_partitioned_mesh = true;
 
       bool undo_redo_success = undo_redo_model_.Remove(shape_state.id);
@@ -1115,15 +1115,16 @@ void PdfInkModule::EraseHelper(const gfx::PointF& position, int page_index) {
     }
   }
 
-  if (invalidate_envelope.IsEmpty()) {
+  if (invalidate_box_accumulator.IsEmpty()) {
     CHECK(!erased_stroke);
     CHECK(!erased_partitioned_mesh);
     return;
   }
 
-  // If `invalidate_envelope` isn't empty, then something got erased.
-  client_->Invalidate(CanonicalInkEnvelopeToInvalidationScreenRect(
-      invalidate_envelope, GetCanonicalToEventTransformForPage(page_index)));
+  // If `invalidate_box_accumulator` isn't empty, then something got erased.
+  client_->Invalidate(CanonicalInkBoxAccumulatorToInvalidationScreenRect(
+      invalidate_box_accumulator,
+      GetCanonicalToEventTransformForPage(page_index)));
 
   CHECK(erased_stroke || erased_partitioned_mesh);
   EraserState& state = erasing_stroke_state();
@@ -1880,7 +1881,7 @@ void PdfInkModule::ApplyUndoRedoCommandsHelper(
     // `it` is always valid, because all the IDs in `ids_to_apply_command` are
     // in `page_ink_strokes`.
     auto it = page_ink_strokes.begin();
-    ink::Envelope invalidate_envelope;
+    ink::BoxAccumulator invalidate_box_accumulator;
     for (InkStrokeId id : ids_to_apply_command) {
       it = std::ranges::lower_bound(
           it, page_ink_strokes.end(), id, {},
@@ -1890,13 +1891,14 @@ void PdfInkModule::ApplyUndoRedoCommandsHelper(
       stroke.should_draw = should_draw;
       client_->UpdateStrokeActive(page_index, id, should_draw);
 
-      invalidate_envelope.Add(stroke.stroke.GetShape().Bounds());
+      invalidate_box_accumulator.Add(stroke.stroke.GetShape().Bounds());
 
       stroke_ids.erase(id);
     }
 
-    client_->Invalidate(CanonicalInkEnvelopeToInvalidationScreenRect(
-        invalidate_envelope, GetCanonicalToEventTransformForPage(page_index)));
+    client_->Invalidate(CanonicalInkBoxAccumulatorToInvalidationScreenRect(
+        invalidate_box_accumulator,
+        GetCanonicalToEventTransformForPage(page_index)));
     page_indices_to_update.insert(page_index);
 
     if (stroke_ids.empty()) {
@@ -1918,7 +1920,7 @@ void PdfInkModule::ApplyUndoRedoCommandsHelper(
     // `it` is always valid, because all the IDs in `ids_to_apply_command` are
     // in `page_ink_shapes`.
     auto it = page_ink_shapes.begin();
-    ink::Envelope invalidate_envelope;
+    ink::BoxAccumulator invalidate_box_accumulator;
     for (InkModeledShapeId id : ids_to_apply_command) {
       it = std::ranges::lower_bound(
           it, page_ink_shapes.end(), id, {},
@@ -1928,13 +1930,14 @@ void PdfInkModule::ApplyUndoRedoCommandsHelper(
       shape_state.should_draw = should_draw;
       client_->UpdateShapeActive(page_index, shape_state.id, should_draw);
 
-      invalidate_envelope.Add(shape_state.shape.Bounds());
+      invalidate_box_accumulator.Add(shape_state.shape.Bounds());
 
       shape_ids.erase(id);
     }
 
-    client_->Invalidate(CanonicalInkEnvelopeToInvalidationScreenRect(
-        invalidate_envelope, GetCanonicalToEventTransformForPage(page_index)));
+    client_->Invalidate(CanonicalInkBoxAccumulatorToInvalidationScreenRect(
+        invalidate_box_accumulator,
+        GetCanonicalToEventTransformForPage(page_index)));
     page_indices_to_update.insert(page_index);
 
     if (shape_ids.empty()) {

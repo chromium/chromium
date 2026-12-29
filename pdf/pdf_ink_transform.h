@@ -20,7 +20,7 @@ class Vector2dF;
 }  // namespace gfx
 
 namespace ink {
-class Envelope;
+class BoxAccumulator;
 }  // namespace ink
 
 namespace chrome_pdf {
@@ -109,12 +109,12 @@ ink::AffineTransform GetInkRenderTransform(
     const gfx::Rect& page_content_rect,
     const gfx::SizeF& page_size_in_points);
 
-// Converts `ink::Envelope` to screen coordinates as needed for invalidation
-// using `transform`.
-// - The caller must provide a non-empty `envelope`.
+// Converts `ink::BoxAccumulator` to screen coordinates as needed for
+// invalidation using `transform`.
+// - The caller must provide a non-empty `box_accumulator`.
 // - `transform` should be the inverse of GetEventToCanonicalTransform().
-gfx::Rect CanonicalInkEnvelopeToInvalidationScreenRect(
-    const ink::Envelope& envelope,
+gfx::Rect CanonicalInkBoxAccumulatorToInvalidationScreenRect(
+    const ink::BoxAccumulator& box_accumulator,
     const gfx::Transform& transform);
 
 // Translates CSS font sizes to PDF font sizes.
