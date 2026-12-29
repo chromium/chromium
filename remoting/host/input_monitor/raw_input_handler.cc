@@ -17,6 +17,7 @@
 #include "base/message_loop/message_pump_type.h"
 #include "base/observer_list_threadsafe.h"
 #include "base/sequence_checker.h"
+#include "base/synchronization/lock.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
@@ -225,6 +226,7 @@ RawInputHandler::~RawInputHandler() {
 }
 
 void RawInputHandler::AddObserver(Observer* observer) {
+  base::AutoLock auto_lock(lock_);
   // Start for every observer, not just the first. If an earlier attempt failed,
   // this retries it, so a new observer is told if input cannot be monitored.
   observer_list_->AddObserver(observer);
@@ -232,6 +234,7 @@ void RawInputHandler::AddObserver(Observer* observer) {
 }
 
 void RawInputHandler::RemoveObserver(Observer* observer) {
+  base::AutoLock auto_lock(lock_);
   if (observer_list_->RemoveObserver(observer) == kWasOrBecameEmpty) {
     StopListening();
   }

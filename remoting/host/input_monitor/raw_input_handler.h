@@ -13,6 +13,8 @@
 #include "base/memory/weak_ptr.h"
 #include "base/message_loop/message_pump_type.h"
 #include "base/observer_list_threadsafe.h"
+#include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "base/threading/sequence_bound.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_geometry.h"
 #include "ui/events/event.h"
@@ -27,6 +29,13 @@ namespace remoting {
 // receiving raw input for the underlying input mode. Note that only one HWND
 // per process can register for RawInput events so subclasses must ensure they
 // do not register for the same event types.
+//
+// Threading: create and destroy an instance on the same sequence. Observers can
+// be added on any sequence, but must be removed on the sequence that added
+// them, which is also where they are notified. The raw input window lives on
+// the `ui_task_runner` thread. `lock_` keeps the tasks that start and stop
+// listening on that thread in the same order as the observer list changes that
+// caused them.
 class RawInputHandler {
  public:
   class Observer : base::CheckedObserver {
@@ -68,11 +77,15 @@ class RawInputHandler {
   void NotifyError(const base::Location& from_here);
 
  private:
-  void StartListening();
-  void StopListening();
+  void StartListening() EXCLUSIVE_LOCKS_REQUIRED(lock_);
+  void StopListening() EXCLUSIVE_LOCKS_REQUIRED(lock_);
+
+  // Held while changing `observer_list_` and posting the matching start or stop
+  // task, so those tasks run in the same order as the changes.
+  base::Lock lock_;
 
   class Core;
-  base::SequenceBound<Core> core_;
+  base::SequenceBound<Core> core_ GUARDED_BY(lock_);
 
   // Observers are bound to the sequence they registered on meaning they are
   // notified on that sequence and must unregister from that sequence as well.

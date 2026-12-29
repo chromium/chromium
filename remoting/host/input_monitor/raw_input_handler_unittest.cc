@@ -6,17 +6,24 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_timeouts.h"
+#include "base/threading/thread.h"
+#include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_geometry.h"
 #include "ui/events/types/event_type.h"
@@ -51,6 +58,49 @@ class ErrorCountingObserver : public RawInputHandler::Observer {
 
  private:
   int error_count_ = 0;
+};
+
+// Forwards tasks to another task runner, and can pause a thread that is about
+// to post one.
+class PausingTaskRunner : public base::SingleThreadTaskRunner {
+ public:
+  explicit PausingTaskRunner(
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner)
+      : task_runner_(std::move(task_runner)) {}
+
+  // Makes the next post block, before forwarding its task, until `Resume()` is
+  // called or a short timeout expires.
+  void PauseNextPost() { pause_next_post_ = true; }
+  void WaitUntilPaused() { paused_.Wait(); }
+  void Resume() { resumed_.Signal(); }
+
+  // base::SingleThreadTaskRunner implementation.
+  bool PostDelayedTask(const base::Location& from_here,
+                       base::OnceClosure task,
+                       base::TimeDelta delay) override {
+    if (pause_next_post_.exchange(false)) {
+      paused_.Signal();
+      resumed_.TimedWait(TestTimeouts::tiny_timeout());
+    }
+    return task_runner_->PostDelayedTask(from_here, std::move(task), delay);
+  }
+  bool PostNonNestableDelayedTask(const base::Location& from_here,
+                                  base::OnceClosure task,
+                                  base::TimeDelta delay) override {
+    return task_runner_->PostNonNestableDelayedTask(from_here, std::move(task),
+                                                    delay);
+  }
+  bool RunsTasksInCurrentSequence() const override {
+    return task_runner_->RunsTasksInCurrentSequence();
+  }
+
+ private:
+  ~PausingTaskRunner() override = default;
+
+  const scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
+  std::atomic<bool> pause_next_post_ = false;
+  base::WaitableEvent paused_;
+  base::WaitableEvent resumed_;
 };
 
 // Returns the window registered to receive raw input for `hid_usage` on the
@@ -177,6 +227,44 @@ TEST_F(RawInputHandlerTest, KeepsListeningWhenAnotherObserverIsAdded) {
   EXPECT_EQ(first_observer.error_count(), 0);
   EXPECT_EQ(second_observer.error_count(), 0);
 
+  handler.reset();
+  FlushMainThread();
+}
+
+// If one thread removes the last observer while another adds a new one, the
+// handler must still be listening afterwards.
+TEST_F(RawInputHandlerTest, KeepsListeningWhenAddRacesWithRemove) {
+  auto task_runner = base::MakeRefCounted<PausingTaskRunner>(
+      task_environment_.GetMainThreadTaskRunner());
+  auto handler =
+      std::make_unique<TestRawInputHandler>(task_runner, kGamepadUsage);
+  base::Thread other_thread("RawInputHandlerTest");
+  ASSERT_TRUE(other_thread.Start());
+
+  ErrorCountingObserver first_observer;
+  other_thread.task_runner()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting(
+                     [&]() { handler->AddObserver(&first_observer); }));
+  other_thread.FlushForTesting();
+  FlushMainThread();
+  EXPECT_NE(GetRawInputWindow(kGamepadUsage), nullptr);
+
+  // Pause the other thread after it empties the observer list but before it
+  // posts the task to stop listening. `AddObserver()` must wait for that post.
+  // If it does not, the stop task is posted last and ends listening.
+  task_runner->PauseNextPost();
+  other_thread.task_runner()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting(
+                     [&]() { handler->RemoveObserver(&first_observer); }));
+  task_runner->WaitUntilPaused();
+  ErrorCountingObserver second_observer;
+  handler->AddObserver(&second_observer);
+  task_runner->Resume();
+  other_thread.FlushForTesting();
+  FlushMainThread();
+  EXPECT_NE(GetRawInputWindow(kGamepadUsage), nullptr);
+
+  handler->RemoveObserver(&second_observer);
   handler.reset();
   FlushMainThread();
 }
