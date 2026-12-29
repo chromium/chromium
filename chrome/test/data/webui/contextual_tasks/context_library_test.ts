@@ -12,6 +12,7 @@ import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resourc
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
 import {getFaviconForPageURL, getUrlForCss} from 'chrome://resources/js/icon.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {TrackedElementManager} from 'chrome://resources/js/tracked_element/tracked_element_manager.js';
 import {PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
@@ -469,6 +470,43 @@ suite('ContextLibraryTest', () => {
           document.body.removeEventListener('wait-for-tab-load', bodyListener);
         }
       });
+
+  test('Ignores wait-for-tab-load completion after disconnect', async () => {
+    const liveFaviconDataUrl =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ' +
+        'AAAAC0lEQVQI12NgAAIAAAUAAeImBZsAAAAASUVORK5CYII=';
+
+    for (const shouldReject of [false, true]) {
+      const resolver = new PromiseResolver<{faviconDataUrl: string | null}>();
+      mockSearchboxPageHandler.resetResolver('waitForTabFaviconLoad');
+      mockSearchboxPageHandler.setResultFor(
+          'waitForTabFaviconLoad', resolver.promise);
+
+      const isolatedApp = document.createElement('context-library');
+      document.body.appendChild(isolatedApp);
+      await microtasksFinished();
+
+      let callbackCount = 0;
+      isolatedApp.$.faviconGroup.fire('wait-for-tab-load', {
+        tabId: 66,
+        onTabLoaded: () => {
+          callbackCount++;
+        },
+      });
+      assertEquals(
+          66,
+          await mockSearchboxPageHandler.whenCalled('waitForTabFaviconLoad'));
+      isolatedApp.remove();
+
+      if (shouldReject) {
+        resolver.reject(new Error('disconnected'));
+      } else {
+        resolver.resolve({faviconDataUrl: liveFaviconDataUrl});
+      }
+      await microtasksFinished();
+      assertEquals(0, callbackCount);
+    }
+  });
 
   test('Renders debug UI border overlay when root attribute is set', () => {
     assertEquals('none', getComputedStyle(app, '::after').content);

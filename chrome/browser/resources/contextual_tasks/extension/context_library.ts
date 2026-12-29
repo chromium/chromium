@@ -161,9 +161,13 @@ export class ContextLibraryElement extends CrLitElement {
       const {faviconDataUrl} =
           await ComposeboxProxyImpl.getInstance()
               .searchboxHandler.waitForTabFaviconLoad(e.detail.tabId);
-      e.detail.onTabLoaded(faviconDataUrl || undefined);
+      if (this.isConnected) {
+        e.detail.onTabLoaded(faviconDataUrl || undefined);
+      }
     } catch {
-      e.detail.onTabLoaded(undefined);
+      if (this.isConnected) {
+        e.detail.onTabLoaded(undefined);
+      }
     }
   }
 
