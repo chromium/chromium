@@ -99,11 +99,18 @@ void MediaCodecAudioDecoder::Initialize(const AudioDecoderConfig& config,
                                         const OutputCB& output_cb,
                                         const WaitingCB& waiting_cb) {
   DVLOG(1) << __func__ << ": " << config.AsHumanReadableString();
-  DCHECK_NE(state_, STATE_WAITING_FOR_MEDIA_CRYPTO);
   DCHECK(output_cb);
   DCHECK(waiting_cb);
 
   InitCB bound_init_cb = base::BindPostTaskToCurrentDefault(std::move(init_cb));
+
+  // Reject overlapping Initialize() calls while waiting for MediaCrypto before
+  // mutating decoder state or `config_` (crbug.com/601263752).
+  if (state_ == STATE_WAITING_FOR_MEDIA_CRYPTO) {
+    DVLOG(1) << "Decoder is already waiting for MediaCrypto.";
+    std::move(bound_init_cb).Run(DecoderStatus::Codes::kFailedToCreateDecoder);
+    return;
+  }
 
   // Initialization and reinitialization should not be called during pending
   // decode.
@@ -118,13 +125,15 @@ void MediaCodecAudioDecoder::Initialize(const AudioDecoderConfig& config,
     return;
   }
 
+  SetState(STATE_UNINITIALIZED);
+
   // We can support only the codecs that MediaCodecBridge can decode.
   // TODO(xhwang): Get this list from MediaCodecBridge or just rely on
   // attempting to create one to determine whether the codec is supported.
 
   bool platform_codec_supported = false;
-  is_passthrough_ = false;
-  sample_format_ = config.target_output_sample_format();
+  bool is_passthrough = false;
+  SampleFormat sample_format = config.target_output_sample_format();
   const bool allow_clear_fallback =
       !base::FeatureList::IsEnabled(kStrictMediaCodecAudioDecoderSupport);
 
@@ -151,7 +160,7 @@ void MediaCodecAudioDecoder::Initialize(const AudioDecoderConfig& config,
     case AudioCodec::kAC3:
     case AudioCodec::kEAC3:
       if (allow_clear_fallback || BUILDFLAG(ENABLE_PLATFORM_AC3_EAC3_AUDIO)) {
-        is_passthrough_ = sample_format_ != kUnknownSampleFormat;
+        is_passthrough = sample_format != kUnknownSampleFormat;
         platform_codec_supported = MediaCodecUtil::CanDecode(config.codec());
       }
       break;
@@ -160,14 +169,14 @@ void MediaCodecAudioDecoder::Initialize(const AudioDecoderConfig& config,
     case AudioCodec::kDTSXP2:
     case AudioCodec::kDTSE:
       if (allow_clear_fallback || BUILDFLAG(ENABLE_PLATFORM_DTS_AUDIO)) {
-        is_passthrough_ = sample_format_ != kUnknownSampleFormat;
+        is_passthrough = sample_format != kUnknownSampleFormat;
         platform_codec_supported = MediaCodecUtil::CanDecode(config.codec());
       }
       break;
 
     case AudioCodec::kMpegHAudio:
       if (allow_clear_fallback || BUILDFLAG(ENABLE_PLATFORM_MPEG_H_AUDIO)) {
-        is_passthrough_ = sample_format_ != kUnknownSampleFormat;
+        is_passthrough = sample_format != kUnknownSampleFormat;
         platform_codec_supported = MediaCodecUtil::CanDecode(config.codec());
       }
       break;
@@ -177,13 +186,14 @@ void MediaCodecAudioDecoder::Initialize(const AudioDecoderConfig& config,
       break;
   }
 
-  // sample_format_ is stream type for pass-through. Otherwise sample_format_
+  // sample_format is stream type for pass-through. Otherwise sample_format
   // should be set to kSampleFormatS16, which is what Android MediaCodec
   // supports for PCM decode.
-  if (!is_passthrough_)
-    sample_format_ = kSampleFormatS16;
+  if (!is_passthrough) {
+    sample_format = kSampleFormatS16;
+  }
 
-  const bool is_codec_supported = platform_codec_supported || is_passthrough_;
+  const bool is_codec_supported = platform_codec_supported || is_passthrough;
 
   if (!is_codec_supported) {
     DVLOG(1) << "Unsupported codec " << GetCodecName(config.codec());
@@ -202,12 +212,16 @@ void MediaCodecAudioDecoder::Initialize(const AudioDecoderConfig& config,
     return;
   }
 
-  config_ = config;
-
-  if (!ValidateUsacConfig()) {
+  std::optional<mp4::UsacConfig> parsed_usac_config;
+  if (!ValidateUsacConfig(config, parsed_usac_config)) {
     std::move(bound_init_cb).Run(DecoderStatus::Codes::kFailedToCreateDecoder);
     return;
   }
+
+  is_passthrough_ = is_passthrough;
+  sample_format_ = sample_format;
+  config_ = config;
+  usac_config_ = std::move(parsed_usac_config);
 
   // TODO(xhwang): Check whether base::BindPostTaskToCurrentDefault is needed
   // here.
@@ -256,29 +270,38 @@ bool MediaCodecAudioDecoder::InitializeForTesting(
     const OutputCB& output_cb,
     const WaitingCB& waiting_cb,
     std::unique_ptr<MediaCodecBridge> bridge) {
+  if (state_ == STATE_WAITING_FOR_MEDIA_CRYPTO) {
+    return false;
+  }
+
   CHECK(input_queue_.empty());
   time_info_queue_.Clear();
   codec_loop_.reset();
   usac_config_.reset();
 
-  config_ = config;
-  output_cb_ = base::BindPostTaskToCurrentDefault(output_cb);
-  waiting_cb_ = base::BindPostTaskToCurrentDefault(waiting_cb);
-  SetInitialConfiguration();
-
-  if (!ValidateUsacConfig()) {
+  std::optional<mp4::UsacConfig> parsed_usac_config;
+  if (!ValidateUsacConfig(config, parsed_usac_config)) {
     SetState(STATE_UNINITIALIZED);
     return false;
   }
+
+  config_ = config;
+  usac_config_ = std::move(parsed_usac_config);
+  output_cb_ = base::BindPostTaskToCurrentDefault(output_cb);
+  waiting_cb_ = base::BindPostTaskToCurrentDefault(waiting_cb);
+  SetInitialConfiguration();
 
   codec_loop_ = std::make_unique<MediaCodecLoop>(this, std::move(bridge));
   SetState(STATE_READY);
   return true;
 }
 
-bool MediaCodecAudioDecoder::ValidateUsacConfig() {
-  usac_config_.reset();
-  if (config_.codec() != AudioCodec::kAAC ||
+// static
+bool MediaCodecAudioDecoder::ValidateUsacConfig(
+    const AudioDecoderConfig& config,
+    std::optional<mp4::UsacConfig>& out_usac_config) {
+  out_usac_config.reset();
+  if (config.codec() != AudioCodec::kAAC ||
       !base::FeatureList::IsEnabled(kExtendedAudioBitstreamValidation)) {
     return true;
   }
@@ -286,28 +309,28 @@ bool MediaCodecAudioDecoder::ValidateUsacConfig() {
   // TODO(crbug.com/595797848): Remove USAC bitstream validation once the
   // Android MediaCodec xHE-AAC decoder safely rejects malformed
   // configurations.
-  if (config_.profile() != AudioCodecProfile::kXHE_AAC) {
+  if (config.profile() != AudioCodecProfile::kXHE_AAC) {
     // Reject USAC (AOT 42) extradata signaled without kXHE_AAC, since
     // non-xHE-AAC configs are configured for ADTS framing and would bypass
     // USAC validation.
-    if (IsUsacAudioSpecificConfig(config_.extra_data())) {
+    if (IsUsacAudioSpecificConfig(config.extra_data())) {
       DLOG(ERROR) << "Rejecting USAC config without kXHE_AAC profile.";
       return false;
     }
     return true;
   }
-  if (config_.is_encrypted()) {
+  if (config.is_encrypted()) {
     DLOG(ERROR) << "Encrypted xHE-AAC is not supported.";
     return false;
   }
 
   mp4::UsacConfig parsed;
-  if (!mp4::parse_usac_config(base::SpanToRustSlice(config_.extra_data()),
+  if (!mp4::parse_usac_config(base::SpanToRustSlice(config.extra_data()),
                               parsed)) {
     DLOG(ERROR) << "Failed to parse USAC config.";
     return false;
   }
-  usac_config_ = std::move(parsed);
+  out_usac_config = std::move(parsed);
   return true;
 }
 
@@ -483,8 +506,10 @@ void MediaCodecAudioDecoder::OnMediaCryptoReady(
     bool /*requires_secure_video_codec*/) {
   DVLOG(1) << __func__;
 
-  DCHECK(state_ == STATE_WAITING_FOR_MEDIA_CRYPTO);
-  DCHECK(media_crypto);
+  if (state_ != STATE_WAITING_FOR_MEDIA_CRYPTO) {
+    std::move(init_cb).Run(DecoderStatus::Codes::kFailedToCreateDecoder);
+    return;
+  }
 
   if (!media_crypto) {
     LOG(ERROR) << "MediaCrypto is not available, can't play encrypted stream.";

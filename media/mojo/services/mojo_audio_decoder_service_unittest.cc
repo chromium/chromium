@@ -4,6 +4,9 @@
 
 #include "media/mojo/services/mojo_audio_decoder_service.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include <memory>
 #include <utility>
 #include <vector>
@@ -321,6 +324,169 @@ TEST_F(MojoAudioDecoderServiceTest, Reset_BeforeSetDataSource) {
       run_loop.QuitClosure()));
   run_loop.Run();
   ASSERT_TRUE(WaitForBadMessage());
+}
+
+TEST_F(MojoAudioDecoderServiceTest, Initialize_Overlapping) {
+  ConstructService();
+  AudioDecoder::InitCB pending_init_cb;
+  EXPECT_CALL(*mock_audio_decoder_, Initialize_(_, _, _, _, _))
+      .WillOnce(
+          [&](const AudioDecoderConfig&, CdmContext*,
+              AudioDecoder::InitCB& init_cb, const AudioDecoder::OutputCB&,
+              const WaitingCB&) { pending_init_cb = std::move(init_cb); });
+
+  bool init1_called = false;
+  base::RunLoop init1_loop;
+  remote_service_->Initialize(
+      GetTestConfig(), std::nullopt,
+      base::BindOnce(
+          [](bool* called, base::OnceClosure quit_closure, const DecoderStatus&,
+             bool, AudioDecoderType) {
+            *called = true;
+            std::move(quit_closure).Run();
+          },
+          &init1_called, init1_loop.QuitClosure()));
+
+  base::RunLoop init2_loop;
+  remote_service_->Initialize(
+      GetTestConfig(), std::nullopt,
+      base::BindOnce(
+          [](base::OnceClosure quit_closure, const DecoderStatus& status, bool,
+             AudioDecoderType) {
+            EXPECT_FALSE(status.is_ok());
+            std::move(quit_closure).Run();
+          },
+          init2_loop.QuitClosure()));
+  init2_loop.Run();
+  ASSERT_TRUE(WaitForBadMessage());
+  EXPECT_FALSE(init1_called);
+  ASSERT_TRUE(pending_init_cb);
+
+  // Completing the first Initialize after the bad message must not crash.
+  std::move(pending_init_cb).Run(DecoderStatus::Codes::kOk);
+  init1_loop.Run();
+  EXPECT_TRUE(init1_called);
+}
+
+TEST_F(MojoAudioDecoderServiceTest, Decode_BeforeInitialize) {
+  ConstructService();
+  SetDataSource();
+
+  base::RunLoop run_loop;
+  remote_service_->Decode(
+      mojom::DecoderBuffer::NewEos(mojom::EosDecoderBuffer::New()),
+      base::BindOnce(
+          [](base::OnceClosure quit_closure, const DecoderStatus& status) {
+            EXPECT_FALSE(status.is_ok());
+            std::move(quit_closure).Run();
+          },
+          run_loop.QuitClosure()));
+  run_loop.Run();
+  ASSERT_TRUE(WaitForBadMessage());
+}
+
+TEST_F(MojoAudioDecoderServiceTest, Reset_BeforeInitialize) {
+  ConstructService();
+  SetDataSource();
+
+  base::RunLoop run_loop;
+  remote_service_->Reset(base::BindOnce(
+      [](base::OnceClosure quit_closure) { std::move(quit_closure).Run(); },
+      run_loop.QuitClosure()));
+  run_loop.Run();
+  ASSERT_TRUE(WaitForBadMessage());
+}
+
+TEST_F(MojoAudioDecoderServiceTest, Decode_WhileInitializing) {
+  ConstructService();
+  SetDataSource();
+
+  AudioDecoder::InitCB pending_init_cb;
+  EXPECT_CALL(*mock_audio_decoder_, Initialize_(_, _, _, _, _))
+      .WillOnce(
+          [&](const AudioDecoderConfig&, CdmContext*,
+              AudioDecoder::InitCB& init_cb, const AudioDecoder::OutputCB&,
+              const WaitingCB&) { pending_init_cb = std::move(init_cb); });
+
+  base::RunLoop init_loop;
+  remote_service_->Initialize(
+      GetTestConfig(), std::nullopt,
+      base::BindOnce(
+          [](base::OnceClosure quit_closure, const DecoderStatus& status, bool,
+             AudioDecoderType) {
+            EXPECT_TRUE(status.is_ok());
+            std::move(quit_closure).Run();
+          },
+          init_loop.QuitClosure()));
+
+  base::RunLoop decode_loop;
+  remote_service_->Decode(
+      mojom::DecoderBuffer::NewEos(mojom::EosDecoderBuffer::New()),
+      base::BindOnce(
+          [](base::OnceClosure quit_closure, const DecoderStatus& status) {
+            EXPECT_FALSE(status.is_ok());
+            std::move(quit_closure).Run();
+          },
+          decode_loop.QuitClosure()));
+  decode_loop.Run();
+  ASSERT_TRUE(WaitForBadMessage());
+
+  bad_message_called_ = false;
+  base::RunLoop reset_loop;
+  remote_service_->Reset(base::BindOnce(
+      [](base::OnceClosure quit_closure) { std::move(quit_closure).Run(); },
+      reset_loop.QuitClosure()));
+  reset_loop.Run();
+  ASSERT_TRUE(WaitForBadMessage());
+
+  ASSERT_TRUE(pending_init_cb);
+  std::move(pending_init_cb).Run(DecoderStatus::Codes::kOk);
+  init_loop.Run();
+}
+
+TEST_F(MojoAudioDecoderServiceTest, PendingReadSurvivesReinitFailure) {
+  ConstructService();
+  EXPECT_CALL(*mock_audio_decoder_, Initialize_(_, _, _, _, _))
+      .WillOnce(RunOnceCallback<2>(DecoderStatus::Codes::kOk));
+  InitializeService(GetTestConfig(), /*expected_success=*/true);
+
+  mojo::ScopedDataPipeProducerHandle producer;
+  mojo::ScopedDataPipeConsumerHandle consumer;
+  ASSERT_EQ(mojo::CreateDataPipe(nullptr, producer, consumer), MOJO_RESULT_OK);
+  remote_service_->SetDataSource(std::move(consumer));
+  remote_service_.FlushForTesting();
+
+  // Queue a Decode whose payload is not yet written to the data pipe.
+  auto data_buffer = mojom::DataDecoderBuffer::New();
+  data_buffer->data_size = 4;
+  base::RunLoop decode_loop;
+  remote_service_->Decode(
+      mojom::DecoderBuffer::NewData(std::move(data_buffer)),
+      base::BindOnce(
+          [](base::OnceClosure quit_closure, const DecoderStatus& status) {
+            EXPECT_FALSE(status.is_ok());
+            std::move(quit_closure).Run();
+          },
+          decode_loop.QuitClosure()));
+  remote_service_.FlushForTesting();
+
+  // Fail a subsequent re-Initialize so decoder_ is reset while the read is
+  // still pending.
+  EXPECT_CALL(*mock_audio_decoder_, Initialize_(_, _, _, _, _))
+      .WillOnce(
+          RunOnceCallback<2>(DecoderStatus::Codes::kFailedToCreateDecoder));
+  InitializeService(GetTestConfig(), /*expected_success=*/false);
+  EXPECT_EQ(mock_audio_decoder_, nullptr);
+
+  // Completing the data pipe read must return failure without dereferencing
+  // the reset decoder_.
+  static constexpr uint8_t kPayload[4] = {1, 2, 3, 4};
+  size_t actually_written = 0;
+  ASSERT_EQ(producer->WriteData(kPayload, MOJO_WRITE_DATA_FLAG_NONE,
+                                actually_written),
+            MOJO_RESULT_OK);
+  ASSERT_EQ(actually_written, 4u);
+  decode_loop.Run();
 }
 
 }  // namespace media

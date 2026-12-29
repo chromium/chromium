@@ -110,6 +110,12 @@ class MEDIA_MOJO_EXPORT MojoAudioDecoderService final
   // Last DecodeStatus seen by OnDecodeStatus(). Collected for logging purposes.
   std::optional<DecoderStatus> last_decode_status_;
 
+  // Tracks initialization state so overlapping Initialize(), Decode(), or
+  // Reset() calls from an untrusted client cannot violate AudioDecoder's
+  // contract (crbug.com/601263752).
+  bool is_initializing_ = false;
+  bool is_initialized_ = false;
+
   base::WeakPtr<MojoAudioDecoderService> weak_this_;
   base::WeakPtrFactory<MojoAudioDecoderService> weak_factory_{this};
 };

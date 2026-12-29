@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/scoped_feature_list.h"
@@ -20,6 +21,7 @@
 #include "base/time/time.h"
 #include "media/base/android/media_codec_bridge.h"
 #include "media/base/android/mock_media_codec_bridge.h"
+#include "media/base/android/mock_media_crypto_context.h"
 #include "media/base/android/test_destruction_observable.h"
 #include "media/base/audio_codecs.h"
 #include "media/base/audio_decoder_config.h"
@@ -33,6 +35,7 @@
 #include "media/base/status.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 using ::testing::_;
 using ::testing::DoAll;
@@ -367,6 +370,56 @@ TEST_F(MediaCodecAudioDecoderUsacTest, KillSwitchDisablesUsacValidation) {
               QueueSecureInputBuffer(kInputBufferIndex, _, _, _))
       .WillOnce(Return(OkStatus()));
   EXPECT_TRUE(DecodeBuffer(std::move(encrypted_buffer)).is_ok());
+}
+
+TEST_F(MediaCodecAudioDecoderUsacTest,
+       RejectsOverlappingInitializeWhileWaitingForMediaCrypto) {
+  MockMediaCryptoContext cdm_context(/*has_media_crypto_context=*/true);
+  // Destroy `decoder_` before `cdm_context` goes out of scope since
+  // ~MediaCodecAudioDecoder() unregisters from `media_crypto_context_`.
+  base::ScopedClosureRunner reset_decoder(base::BindOnce(
+      [](std::unique_ptr<MediaCodecAudioDecoder>* decoder) {
+        decoder->reset();
+      },
+      &decoder_));
+
+  AudioDecoderConfig encrypted_opus_config(
+      AudioCodec::kOpus, kSampleFormatS16, ChannelLayoutConfig::Stereo(),
+      kSampleRate, {}, EncryptionScheme::kCenc);
+  base::test::TestFuture<DecoderStatus> init1_future;
+  decoder_->Initialize(encrypted_opus_config, &cdm_context,
+                       init1_future.GetCallback(), base::DoNothing(),
+                       base::DoNothing());
+  ASSERT_TRUE(cdm_context.media_crypto_ready_cb_);
+  EXPECT_FALSE(decoder_->NeedsBitstreamConversion());
+
+  // Overlapping Initialize() calls while waiting for MediaCrypto must fail
+  // without overwriting `config_` or disturbing the pending callback.
+  EXPECT_EQ(InitializeDecoder(CreateXheAacConfig(kInvalidUniDrcAsc)),
+            DecoderStatus::Codes::kFailedToCreateDecoder);
+  EXPECT_FALSE(decoder_->NeedsBitstreamConversion());
+  EXPECT_EQ(InitializeDecoder(CreateXheAacConfig(kXheAacExtraData)),
+            DecoderStatus::Codes::kFailedToCreateDecoder);
+  EXPECT_FALSE(decoder_->NeedsBitstreamConversion());
+
+  auto bridge = std::make_unique<testing::NiceMock<MockMediaCodecBridge>>();
+  auto destruction_observer = bridge->CreateDestructionObserver();
+  destruction_observer->ExpectDestruction();
+  EXPECT_FALSE(
+      decoder_->InitializeForTesting(CreateXheAacConfig(), base::DoNothing(),
+                                     base::DoNothing(), std::move(bridge)));
+  EXPECT_TRUE(destruction_observer->destructed());
+  EXPECT_FALSE(decoder_->NeedsBitstreamConversion());
+
+  // The pending MediaCrypto callback still completes the first Initialize().
+  std::move(cdm_context.media_crypto_ready_cb_)
+      .Run(jni_zero::ScopedJavaGlobalRef<JMediaCrypto>(), false);
+  EXPECT_EQ(init1_future.Take(),
+            DecoderStatus::Codes::kUnsupportedEncryptionMode);
+
+  // Once MediaCrypto resolution completes, subsequent initialization works.
+  InstallMockBridge(CreateXheAacConfig());
+  EXPECT_TRUE(decoder_->NeedsBitstreamConversion());
 }
 
 }  // namespace

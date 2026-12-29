@@ -132,7 +132,9 @@ class MEDIA_EXPORT MediaCodecAudioDecoder : public AudioDecoder,
   };
 
   // Validates USAC configuration extradata for xHE-AAC streams.
-  bool ValidateUsacConfig();
+  static bool ValidateUsacConfig(
+      const AudioDecoderConfig& config,
+      std::optional<mp4::UsacConfig>& out_usac_config);
 
   // Allocate a new MediaCodec and MediaCodecLoop, and replace |codec_loop_|.
   // Returns true on success.

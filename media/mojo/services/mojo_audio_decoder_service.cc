@@ -85,6 +85,13 @@ void MojoAudioDecoderService::Initialize(
     return;
   }
 
+  if (is_initializing_) {
+    std::move(callback).Run(DecoderStatus::Codes::kFailed, false,
+                            AudioDecoderType::kUnknown);
+    mojo::ReportBadMessage("Initialize() called while already initializing.");
+    return;
+  }
+
   // |cdm_context_ref_| must be kept as long as |cdm_context| is used by the
   // |decoder_|. We do NOT support resetting |cdm_context_ref_| because in
   // general we don't support resetting CDM in the media pipeline.
@@ -114,6 +121,8 @@ void MojoAudioDecoderService::Initialize(
     return;
   }
 
+  is_initializing_ = true;
+  is_initialized_ = false;
   decoder_->Initialize(
       config, cdm_context,
       base::BindOnce(&MojoAudioDecoderService::OnInitialized, weak_this_,
@@ -138,7 +147,7 @@ void MojoAudioDecoderService::SetDataSource(
 void MojoAudioDecoderService::Decode(mojom::DecoderBufferPtr buffer,
                                      DecodeCallback callback) {
   DVLOG(3) << __func__;
-  if (!decoder_) {
+  if (!decoder_ || !is_initialized_) {
     std::move(callback).Run(DecoderStatus::Codes::kFailed);
     mojo::ReportBadMessage(kNotInitializedMessage);
     return;
@@ -158,7 +167,7 @@ void MojoAudioDecoderService::Decode(mojom::DecoderBufferPtr buffer,
 
 void MojoAudioDecoderService::Reset(ResetCallback callback) {
   DVLOG(1) << __func__;
-  if (!decoder_) {
+  if (!decoder_ || !is_initialized_) {
     std::move(callback).Run();
     mojo::ReportBadMessage(kNotInitializedMessage);
     return;
@@ -179,16 +188,25 @@ void MojoAudioDecoderService::Reset(ResetCallback callback) {
 void MojoAudioDecoderService::OnInitialized(InitializeCallback callback,
                                             DecoderStatus status) {
   DVLOG(1) << __func__ << " success:" << status.is_ok();
+  is_initializing_ = false;
   base::UmaHistogramEnumeration("Media.MojoAudioDecoder.Initialized",
                                 status.code());
+  if (!decoder_) {
+    is_initialized_ = false;
+    std::move(callback).Run(DecoderStatus::Codes::kFailed, false,
+                            AudioDecoderType::kUnknown);
+    return;
+  }
   if (!status.is_ok()) {
     // Do not call decoder_->NeedsBitstreamConversion() if init failed.
+    is_initialized_ = false;
     std::move(callback).Run(std::move(status), false,
                             decoder_->GetDecoderType());
     decoder_.reset();
     return;
   }
 
+  is_initialized_ = true;
   std::move(callback).Run(std::move(status),
                           decoder_->NeedsBitstreamConversion(),
                           decoder_->GetDecoderType());
@@ -203,6 +221,11 @@ void MojoAudioDecoderService::OnReadDone(
     DecodeCallback callback,
     scoped_refptr<DecoderBuffer> buffer) {
   DVLOG(3) << __func__ << " success:" << !!buffer;
+
+  if (!decoder_ || !is_initialized_) {
+    std::move(callback).Run(DecoderStatus::Codes::kFailed);
+    return;
+  }
 
   if (!buffer) {
     std::move(callback).Run(DecoderStatus::Codes::kFailedToGetDecoderBuffer);
@@ -229,6 +252,11 @@ void MojoAudioDecoderService::OnReadDone(
 }
 
 void MojoAudioDecoderService::OnReaderFlushDone(ResetCallback callback) {
+  if (!decoder_ || !is_initialized_) {
+    std::move(callback).Run();
+    return;
+  }
+
   decoder_->Reset(base::BindOnce(&MojoAudioDecoderService::OnResetDone,
                                  weak_this_, std::move(callback)));
 }
