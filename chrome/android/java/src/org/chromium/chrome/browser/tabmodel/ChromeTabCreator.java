@@ -24,6 +24,7 @@ import org.chromium.chrome.browser.WarmupManager;
 import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTask;
 import org.chromium.chrome.browser.compositor.CompositorViewHolder;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsBridge;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesState;
@@ -398,7 +399,7 @@ public class ChromeTabCreator implements TabCreator, NeedsTabModel, NeedsTabMode
                 tab =
                         TabBuilder.createForLazyLoad(getProfile(), loadUrlParams, title)
                                 .setContentViewDeferred(
-                                        ChromeFeatureList.sLoadAllTabsAtStartup.isEnabled()
+                                        ChromeFeatures.LoadAllTabsAtStartup.isEnabled()
                                                 || disableRenderer)
                                 .setParent(parent)
                                 .setWindow(mNativeWindow)
@@ -718,8 +719,7 @@ public class ChromeTabCreator implements TabCreator, NeedsTabModel, NeedsTabMode
         if (tab == null) {
             tab =
                     TabBuilder.createFromFrozenState(getProfile())
-                            .setContentViewDeferred(
-                                    ChromeFeatureList.sLoadAllTabsAtStartup.isEnabled())
+                            .setContentViewDeferred(ChromeFeatures.LoadAllTabsAtStartup.isEnabled())
                             .setId(id)
                             .setLaunchType(type)
                             .setTabResolver(resolver)

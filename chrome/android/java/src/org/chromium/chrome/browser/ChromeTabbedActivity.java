@@ -1838,7 +1838,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                         new SuggestionEventObserver(mTabModelSelector, mHubManagerSupplier);
             }
 
-            if (!ChromeFeatureList.sChromeNativeUrlOverriding.isEnabled()) {
+            if (!ChromeFeatures.ChromeNativeUrlOverriding.isEnabled()) {
                 ExtensionsUrlOverrideRegistry.resetRegistry();
             }
         }
@@ -2566,7 +2566,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
     @Override
     public boolean shouldPersistAcrossReboots() {
-        return DeviceInfo.isDesktop() && ChromeFeatureList.sPersistAcrossReboots.isEnabled();
+        return DeviceInfo.isDesktop() && ChromeFeatures.PersistAcrossReboots.isEnabled();
     }
 
     private void handleDebugIntent(Intent intent) {

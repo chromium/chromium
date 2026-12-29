@@ -46,6 +46,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
 import org.chromium.chrome.browser.media.MediaCaptureDevicesDispatcherAndroid;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -1916,7 +1917,7 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
 
     protected void maybeAssertTabHasWebContents(Tab tab) {
         if (mTabModelType == TabModelType.STANDARD
-                && ChromeFeatureList.sLoadAllTabsAtStartup.isEnabled()) {
+                && ChromeFeatures.LoadAllTabsAtStartup.isEnabled()) {
             assert tab.getWebContents() != null
                     : "WebContents must be created before adding to a standard tab model if load"
                             + " all tabs at startup is enabled.";

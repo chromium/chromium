@@ -24,6 +24,7 @@ import org.chromium.chrome.browser.app.bookmarks.BookmarkActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkEditActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkFolderPickerActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -178,7 +179,7 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
     }
 
     private static boolean isBookmarksPageOverriddenByExtension(Profile profile) {
-        return ChromeFeatureList.sChromeNativeUrlOverriding.isEnabled()
+        return ChromeFeatures.ChromeNativeUrlOverriding.isEnabled()
                 && isBookmarksPageOverridden(profile.isOffTheRecord());
     }
 

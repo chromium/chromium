@@ -681,6 +681,7 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &kFREStringChangesPersonalized,
     &kFREStringChangesSafety,
     &kFREStringChangesSeamlessness,
+    &kLockTopControlsForceAdjustHeightOnStartup,
     &kMostVisitedTilesReselectLaxPath,
     &kMostVisitedTilesReselectLaxQuery,
     &kMostVisitedTilesReselectLaxRef,
@@ -726,6 +727,7 @@ const base::FeatureParam<std::string>* const kStringParamsExposedToJava[] = {
     &kCCTResizableForThirdPartiesDefaultPolicy,
     &kCCTResizableForThirdPartiesDenylistEntries,
     &kSettingsIaReorganizationArm,
+    &kTabStorageSqlitePrototypePhase,
     &kUsePLinkInHelpHomepageContexts,
     &language::kCctAutoTranslatePackageNamesAllowlist,
 // go/keep-sorted end
@@ -900,7 +902,7 @@ BASE_FEATURE(kCacheIsGoogleSigned, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kCacheIsMultiInstanceApi31Enabled, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kCctTabResumption, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kChangeUnfocusedPriority, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE(kChromeNativeUrlOverriding, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kChromeNativeUrlOverriding, BUILDFLAG(IS_DESKTOP_ANDROID) ? base::FEATURE_ENABLED_BY_DEFAULT : base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kChromeSurveyNextAndroid, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kClampAutomotiveScaling, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kClankBubbles, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -985,7 +987,7 @@ BASE_FEATURE(kInlinePdfV2Download, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kInlinePdfV2Incognito, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kKeyboardEscBackNavigation, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kLinkHoverStatusBar, base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE(kLoadAllTabsAtStartup, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kLoadAllTabsAtStartup, BUILDFLAG(IS_DESKTOP_ANDROID) ? base::FEATURE_ENABLED_BY_DEFAULT : base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kLockTopControlsOnLargeTabletsV2, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kLongScreenshotsLenientMemoryCheck, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kLongScreenshotsNoMemoryCheck, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -1183,6 +1185,13 @@ BASE_FEATURE_PARAM(bool,
                    &kFREStringChanges,
                    "seamlessness",
                    false);
+// Whether to adjust the height of the top controls for the tab strip at
+// startup, before native is initialized.
+BASE_FEATURE_PARAM(bool,
+                   kLockTopControlsForceAdjustHeightOnStartup,
+                   &kLockTopControlsOnLargeTabletsV2,
+                   "adjust_tab_strip_on_startup",
+                   true);
 BASE_FEATURE_PARAM(bool,
                    kMostVisitedTilesReselectLaxPath,
                    &kMostVisitedTilesReselect,
@@ -1319,6 +1328,13 @@ BASE_FEATURE_PARAM(std::string,
                    &kSettingsIaReorganization,
                    "arm",
                    "direction_1");
+// The phase of the migration from the legacy tab persistence store to the tab
+// state store, as one of the TabStateStorageFlagHelper.PHASE_* values.
+BASE_FEATURE_PARAM(std::string,
+                   kTabStorageSqlitePrototypePhase,
+                   &kTabStorageSqlitePrototype,
+                   "phase",
+                   "");
 BASE_FEATURE_PARAM(std::string,
                    kUsePLinkInHelpHomepageContexts,
                    &kUsePLinkInHelp,

@@ -55,7 +55,7 @@ import org.chromium.chrome.browser.customtabs.HiddenTabHolder.HiddenTab;
 import org.chromium.chrome.browser.customtabs.PageLoadMetricsObserver;
 import org.chromium.chrome.browser.customtabs.TwaOfflineDataProvider;
 import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
 import org.chromium.chrome.browser.lifecycle.SaveInstanceStateObserver;
@@ -515,7 +515,7 @@ public class CustomTabActivityTabController
                         tabId,
                         hasRestorableTabState ? tabState : null,
                         fallbackUrl,
-                        /* deferContentView= */ ChromeFeatureList.sLoadAllTabsAtStartup.isEnabled(),
+                        /* deferContentView= */ ChromeFeatures.LoadAllTabsAtStartup.isEnabled(),
                         clientPackageName);
 
         // Clear any stale opener relationship so Back treats the restored tab as an independent

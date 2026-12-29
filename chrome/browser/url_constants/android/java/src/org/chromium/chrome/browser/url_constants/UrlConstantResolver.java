@@ -8,7 +8,7 @@ import android.net.Uri;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.url.GURL;
 
@@ -190,7 +190,7 @@ public class UrlConstantResolver {
      * @return The overridden URL if enabled, or {@code url} if no override applies.
      */
     private String getUrlOverrideIfPresent(String url) {
-        if (!ChromeFeatureList.sChromeNativeUrlOverriding.isEnabled()) return url;
+        if (!ChromeFeatures.ChromeNativeUrlOverriding.isEnabled()) return url;
 
         UrlConstantOverride override = mUrlConstantOverrides.get(url);
         if (override == null) return url;
@@ -210,7 +210,7 @@ public class UrlConstantResolver {
      * @return The overridden URL if enabled, or {@code url} if no override applies.
      */
     public String normalizeAndGetUrlOverrideIfPresent(String url) {
-        if (!ChromeFeatureList.sChromeNativeUrlOverriding.isEnabled()
+        if (!ChromeFeatures.ChromeNativeUrlOverriding.isEnabled()
                 || mUrlConstantOverrides.isEmpty()) {
             return url;
         }

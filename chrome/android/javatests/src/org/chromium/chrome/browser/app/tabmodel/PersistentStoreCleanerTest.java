@@ -37,6 +37,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
@@ -94,7 +95,7 @@ public class PersistentStoreCleanerTest {
 
     @Before
     public void setUp() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
     }
 
@@ -286,7 +287,7 @@ public class PersistentStoreCleanerTest {
     @MediumTest
     public void cleanState_FullMigration() throws Exception {
         // 1. Configure Full Migration state before Activity start
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_MIGRATION);
 
         SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();

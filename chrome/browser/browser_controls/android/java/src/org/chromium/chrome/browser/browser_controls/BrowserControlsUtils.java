@@ -106,7 +106,7 @@ public class BrowserControlsUtils {
             return sSyncMinHeightWithTotalHeightForTesting == TriState.TRUE;
         }
 
-        if (!ChromeFeatureList.sLockTopControlsOnLargeTabletsV2.isEnabled()) {
+        if (!ChromeFeatures.LockTopControlsOnLargeTabletsV2.isEnabled()) {
             return false;
         }
 
@@ -118,10 +118,10 @@ public class BrowserControlsUtils {
     public static boolean isForceTopChromeHeightAdjustmentOnStartupEnabled(Context context) {
         // Note: the check for feature doSyncMinHeightWithTotalHeightV2 is not necessary once the
         // feature flag is launched. Once we are ready to cleanup the param
-        // sLockTopControlsForceAdjustHeightOnStartup it's safe to assume this method to return
+        // LockTopControlsForceAdjustHeightOnStartup it's safe to assume this method to return
         // true always.
         return doSyncMinHeightWithTotalHeightV2(context)
-                && ChromeFeatureList.sLockTopControlsForceAdjustHeightOnStartup.getValue();
+                && ChromeFeatures.LockTopControlsForceAdjustHeightOnStartup.getValue();
     }
 
     /**

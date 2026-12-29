@@ -5,7 +5,7 @@
 package org.chromium.chrome.browser.tab;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 
 /** Helper class to return values associated with flags for tab state storage functionality. */
 @NullMarked
@@ -20,12 +20,12 @@ public final class TabStateStorageFlagHelper {
 
     /** Returns whether tab state storage functionality is enabled. */
     public static boolean isTabStorageEnabled() {
-        return ChromeFeatureList.sTabStorageSqlitePrototype.isEnabled();
+        return ChromeFeatures.TabStorageSqlitePrototype.isEnabled();
     }
 
     /** Returns whether tab state store is only shadowing the legacy store. */
     public static boolean onlyShadow() {
-        String phase = ChromeFeatureList.sTabStorageSqlitePrototypePhase.getValue();
+        String phase = ChromeFeatures.TabStorageSqlitePrototypePhase.getValue();
 
         // By default, if the feature is enabled, Tab State Store is enabled in shadow mode.
         boolean onlyShadow = phase.equals(PHASE_ONLY_SHADOW) || phase.equals(DEFAULT_PHASE);
@@ -38,7 +38,7 @@ public final class TabStateStorageFlagHelper {
 
     /** Returns whether tab state store is authoritative as the source of truth. */
     public static boolean isStorageAuthoritative() {
-        String phase = ChromeFeatureList.sTabStorageSqlitePrototypePhase.getValue();
+        String phase = ChromeFeatures.TabStorageSqlitePrototypePhase.getValue();
         boolean authoritative =
                 phase.equals(PHASE_AUTHORITATIVE_READ_SOURCE) || phase.equals(PHASE_FULL_MIGRATION);
         if (authoritative) {
@@ -53,7 +53,7 @@ public final class TabStateStorageFlagHelper {
      * is not required to shadow.
      */
     public static boolean allowFullMigration() {
-        String phase = ChromeFeatureList.sTabStorageSqlitePrototypePhase.getValue();
+        String phase = ChromeFeatures.TabStorageSqlitePrototypePhase.getValue();
         boolean fullMigration = phase.equals(PHASE_FULL_MIGRATION);
         if (fullMigration) {
             return true;
@@ -67,7 +67,7 @@ public final class TabStateStorageFlagHelper {
      * to the legacy store.
      */
     public static boolean fullRollback() {
-        String phase = ChromeFeatureList.sTabStorageSqlitePrototypePhase.getValue();
+        String phase = ChromeFeatures.TabStorageSqlitePrototypePhase.getValue();
         boolean fullRollback = phase.equals(PHASE_FULL_ROLLBACK);
         if (fullRollback) {
             return true;

@@ -68,6 +68,7 @@ import org.chromium.chrome.browser.download.OfflineContentAvailabilityStatusProv
 import org.chromium.chrome.browser.feedback.FeedbackPolicyManager;
 import org.chromium.chrome.browser.firstrun.TosDialogBehaviorSharedPrefInvalidator;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.history.HistoryDeletionBridge;
 import org.chromium.chrome.browser.homepage.HomepageManager;
@@ -1020,7 +1021,7 @@ public class ProcessInitializationHandler {
         // performance manager manages it instead.
         // TODO(crbug.com/467504869): Remove desktop check once the feature is launched on Android.
         boolean isProtectRecentlyVisibleTabEnabled =
-                DeviceInfo.isDesktop() || ChromeFeatureList.sProtectRecentlyVisibleTab.isEnabled();
+                DeviceInfo.isDesktop() || ChromeFeatures.ProtectRecentlyVisibleTab.isEnabled();
         // Moderate binding doesn't apply to low end devices.
         if (SysUtils.isLowEndDevice() || isProtectRecentlyVisibleTabEnabled) {
             return;

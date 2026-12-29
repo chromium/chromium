@@ -966,8 +966,6 @@ public abstract class ChromeFeatureList {
                     ANDROID_APP_RATING_PROMPT,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ !BuildConfig.IS_DESKTOP_ANDROID);
-    public static final CachedFlag sAndroidAutoMintedTwa =
-            newCachedFlag(ANDROID_AUTO_MINTED_TWA, false);
     public static final CachedFlag sAndroidAutoProjected =
             newCachedFlag(ANDROID_AUTO_PROJECTED, false);
     public static final CachedFlag sAndroidBottomBar =
@@ -1019,8 +1017,6 @@ public abstract class ChromeFeatureList {
                     ANDROID_VERTICAL_TABS,
                     /* defaultValue= */ BuildConfig.IS_DESKTOP_ANDROID,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sAndroidWindowManagementWebApi =
-            newCachedFlag(ANDROID_WINDOW_MANAGEMENT_WEB_API, true);
     public static final CachedFlag sAndroidXrImmersivePlayer =
             newCachedFlag(ANDROID_XR_IMMERSIVE_PLAYER, false);
     public static final CachedFlag sArchivedTabsTeardown =
@@ -1092,8 +1088,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(CCT_VERIFY_SESSION_CALLER_UID, true);
     public static final CachedFlag sChoiceEngineDseActuation =
             newCachedFlag(CHOICE_ENGINE_DSE_ACTUATION, false);
-    public static final CachedFlag sChromeNativeUrlOverriding =
-            newCachedFlag(CHROME_NATIVE_URL_OVERRIDING, BuildConfig.IS_DESKTOP_ANDROID);
     public static final CachedFlag sClankBubbles = newCachedFlag(CLANK_BUBBLES, false);
     public static final CachedFlag sClankOmniboxMinimization =
             newCachedFlag(CLANK_OMNIBOX_MINIMIZATION, false);
@@ -1134,8 +1128,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(DESTROY_ORPHANED_REPARENTING_TABS, /* defaultValue= */ true);
     public static final CachedFlag sDisablePartnerHomepageAndroid =
             newCachedFlag(DISABLE_PARTNER_HOMEPAGE_ANDROID, /* defaultValue= */ true);
-    public static final CachedFlag sDocumentPictureInPictureAPI =
-            newCachedFlag(DOCUMENT_PICTURE_IN_PICTURE_API, false, /* defaultValueInTests= */ true);
     public static final CachedFlag sEdgeToEdgeAutomotive =
             newCachedFlag(EDGE_TO_EDGE_AUTOMOTIVE, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeCustomTabs =
@@ -1230,26 +1222,11 @@ public abstract class ChromeFeatureList {
                     LENS_SEND_RAW_FILE_MEDIA_TYPES,
                     /* defaultValue= */ true,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sLoadAllTabsAtStartup =
-            newCachedFlag(
-                    LOAD_ALL_TABS_AT_STARTUP,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ true);
-    public static final CachedFlag sLockTopControlsOnLargeTabletsV2 =
-            newCachedFlag(
-                    LOCK_TOP_CONTROLS_ON_LARGE_TABLETS_V2,
-                    /* defaultValue= */ true,
-                    /* defaultValueInTests= */ true);
     public static final CachedFlag sMatchSideNavbarToBrowserControls =
             newCachedFlag(MATCH_SIDE_NAVBAR_TO_BROWSER_CONTROLS, /* defaultValue= */ false);
     public static final CachedFlag sMigrateManagementToWebUIOnMobile =
             newCachedFlag(
                     MIGRATE_MANAGEMENT_TO_WEBUI_ON_MOBILE,
-                    /* defaultValue= */ true,
-                    /* defaultValueInTests= */ true);
-    public static final CachedFlag sMoveToFrontInLaunchIntentDispatcher =
-            newCachedFlag(
-                    MOVE_TO_FRONT_IN_LAUNCH_INTENT_DISPATCHER,
                     /* defaultValue= */ true,
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sNewTabPageCustomizationThemeSync =
@@ -1271,14 +1248,10 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sPdfReuseFragment =
             newCachedFlag(
                     PDF_REUSE_FRAGMENT, /* defaultValue= */ false, /* defaultValueInTests= */ true);
-    public static final CachedFlag sPersistAcrossReboots =
-            newCachedFlag(PERSIST_ACROSS_REBOOTS, true);
     public static final CachedFlag sPersistAcrossRebootsDebugLogs =
             newCachedFlag(PERSIST_ACROSS_REBOOTS_DEBUG_LOGS, false);
     public static final CachedFlag sPictureInPictureMovesToolbarAndroid =
             newCachedFlag(PICTURE_IN_PICTURE_MOVES_TOOLBAR_ANDROID, true);
-    public static final CachedFlag sProtectRecentlyVisibleTab =
-            newCachedFlag(PROTECT_RECENTLY_VISIBLE_TAB, false);
     public static final CachedFlag sQueuedCompositorWebContentsUpdates =
             newCachedFlag(QUEUED_COMPOSITOR_WEB_CONTENTS_UPDATES, true);
     public static final CachedFlag sSessionRestoreAfterCrash =
@@ -1312,11 +1285,6 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sTabSharingToolbarAndroid =
             newCachedFlag(
                     TAB_SHARING_TOOLBAR_ANDROID,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ true);
-    public static final CachedFlag sTabStorageSqlitePrototype =
-            newCachedFlag(
-                    TAB_STORAGE_SQLITE_PROTOTYPE,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sTabSwitcherMessagesOnDesktopWindowingKillSwitch =
@@ -1383,7 +1351,6 @@ public abstract class ChromeFeatureList {
                     sAndroidApb144Patch7,
                     sAndroidApb144Patch8,
                     sAndroidAppRatingPrompt,
-                    sAndroidAutoMintedTwa,
                     sAndroidAutoProjected,
                     sAndroidBottomBar,
                     sAndroidDesktopWebUiDownloads,
@@ -1402,7 +1369,6 @@ public abstract class ChromeFeatureList {
                     sAndroidTabstripStartupCaptureBugFix,
                     sAndroidToolbarCaptureOnDesktop,
                     sAndroidVerticalTabs,
-                    sAndroidWindowManagementWebApi,
                     sAndroidXrImmersivePlayer,
                     sArchivedTabsTeardown,
                     sAsyncFirstFrameDrawn,
@@ -1429,7 +1395,6 @@ public abstract class ChromeFeatureList {
                     sCctTabResumption,
                     sCctVerifySessionCallerUid,
                     sChoiceEngineDseActuation,
-                    sChromeNativeUrlOverriding,
                     sClankBubbles,
                     sClankOmniboxMinimization,
                     sClankStartupTabOptimizations,
@@ -1448,7 +1413,6 @@ public abstract class ChromeFeatureList {
                     sDesktopAndroidWebAppHeaderAppName,
                     sDestroyOrphanedReparentingTabs,
                     sDisablePartnerHomepageAndroid,
-                    sDocumentPictureInPictureAPI,
                     sEdgeToEdgeAutomotive,
                     sEdgeToEdgeCustomTabs,
                     sEdgeToEdgeEverywhereFullRollout,
@@ -1476,21 +1440,16 @@ public abstract class ChromeFeatureList {
                     sInAppUpdateFlow,
                     sLensBypassCompressionForC2pa,
                     sLensSendRawFileMediaTypes,
-                    sLoadAllTabsAtStartup,
-                    sLockTopControlsOnLargeTabletsV2,
                     sMatchSideNavbarToBrowserControls,
                     sMigrateManagementToWebUIOnMobile,
-                    sMoveToFrontInLaunchIntentDispatcher,
                     sNewTabPageCustomizationThemeSync,
                     sNotificationTrampolineNoNewTask,
                     sOffloadStartupSettingsObservers,
                     sOnStartupSettingsUiDesktop,
                     sOneStepAimAccess,
                     sPdfReuseFragment,
-                    sPersistAcrossReboots,
                     sPersistAcrossRebootsDebugLogs,
                     sPictureInPictureMovesToolbarAndroid,
-                    sProtectRecentlyVisibleTab,
                     sQueuedCompositorWebContentsUpdates,
                     sSessionRestoreAfterCrash,
                     sSettingsInTab,
@@ -1503,7 +1462,6 @@ public abstract class ChromeFeatureList {
                     sTabClosureCommittedMethodRefactor,
                     sTabGroupActionsSubmenus,
                     sTabSharingToolbarAndroid,
-                    sTabStorageSqlitePrototype,
                     sTabSwitcherMessagesOnDesktopWindowingKillSwitch,
                     sTabbedCctIfAllowedByEmbedder,
                     sTabbedCctIfEnabledByEmbedder,
@@ -1785,9 +1743,6 @@ public abstract class ChromeFeatureList {
 
     // CachedFeatureParam instances.
     /* Alphabetical order by feature name, arbitrary order by param name: */
-    public static final BooleanCachedFeatureParam sLockTopControlsForceAdjustHeightOnStartup =
-            newBooleanCachedFeatureParam(
-                    LOCK_TOP_CONTROLS_ON_LARGE_TABLETS_V2, "adjust_tab_strip_on_startup", true);
     public static final IntCachedFeatureParam sLowMemoryDeviceThresholdMb =
             newIntCachedFeatureParam(
                     LOW_END_MEMORY_EXPERIMENT,
@@ -2054,9 +2009,6 @@ public abstract class ChromeFeatureList {
     public static final IntCachedFeatureParam sSafetyFrePromoArm =
             newIntCachedFeatureParam(SAFETY_FRE_PROMO, "safety_fre_promo_arm", 4);
 
-    public static final StringCachedFeatureParam sTabStorageSqlitePrototypePhase =
-            newStringCachedFeatureParam(TAB_STORAGE_SQLITE_PROTOTYPE, "phase", "");
-
     public static final BooleanCachedFeatureParam sTabbedCctEnableSearchBar =
             newBooleanCachedFeatureParam(
                     TABBED_CCT_IF_ENABLED_BY_EMBEDDER, "enable_search_bar", true);
@@ -2138,7 +2090,6 @@ public abstract class ChromeFeatureList {
                     sHomeButtonRemovalKeepOnNtp,
                     sHomeButtonRemovalSetDefaultToFalseOnHomepageOnDesktop,
                     sInAppUpdateRestartMode,
-                    sLockTopControlsForceAdjustHeightOnStartup,
                     sLowMemoryDeviceThresholdMb,
                     sNewTabPageCustomizationThemeDebugDailyRefreshThresholdMs,
                     sNewTabPageCustomizationThemeDebugForceShowTipBottomSheet,
@@ -2148,7 +2099,6 @@ public abstract class ChromeFeatureList {
                     sReadAloudAudioOverviewsSupportedLanguages,
                     sSafetyFrePromoArm,
                     sShouldConsiderLanguageInOverviewReadability,
-                    sTabStorageSqlitePrototypePhase,
                     sTabbedCctEnableSearchBar,
                     sTabbedCctShowExpiryBanner,
                     sTipsSelfServiceAlwaysShowOptInPromo,

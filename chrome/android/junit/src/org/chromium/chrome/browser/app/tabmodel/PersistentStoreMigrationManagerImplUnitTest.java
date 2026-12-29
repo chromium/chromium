@@ -27,6 +27,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tab.TabStateStorageFlagHelper;
@@ -57,7 +58,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         mManager =
                 new PersistentStoreMigrationManagerImpl(
                         ProfileTokenProvider.DEFAULT_PROFILE_TOKEN, WINDOW_TAG_1);
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
     }
 
@@ -94,7 +95,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testReadyState_LegacyToTabStateStore() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
 
         ChromeSharedPreferences.getInstance()
@@ -113,7 +114,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testSwitchedState_LegacyToTabStateStore() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
 
         ChromeSharedPreferences.getInstance()
@@ -135,7 +136,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testSteadyState_TabStateStore() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
@@ -149,7 +150,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testShadowState_TabStateStoreToLegacy() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
@@ -177,7 +178,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
     @Test
     public void testReadyAndSwitchedState_TabStateStoreToLegacy() {
         // Setup TabStateStore as authoritative with Legacy shadow caught up
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
@@ -191,7 +192,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         mManager.onShadowStoreCaughtUp();
 
         // Restart with authoritative read source DISABLED (revert to Legacy)
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
         mManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -203,7 +204,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testMigration_Rollback() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
@@ -211,7 +212,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
                 .writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.LEGACY);
 
         // Rollback to Legacy.
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
         mManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -221,7 +222,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
 
         // Rollback to TabStateStore.
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         mManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -234,7 +235,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.TAB_STORAGE_SQLITE_PROTOTYPE)
     public void testMigration_ShadowStoreRazedWhenFeatureDisabled() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
@@ -242,7 +243,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
                 .writeIntSync(SHADOW_WRITTEN_STORE_KEY_1, StoreType.LEGACY);
 
         // Rollback to Legacy with no shadow.
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
         mManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -317,7 +318,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testOnWindowCleared() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
@@ -373,7 +374,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testShadowState_FullMigration() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_MIGRATION);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
@@ -387,12 +388,12 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testLegacyShadowAfterFullMigration() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_MIGRATION);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
 
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         mManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -403,13 +404,13 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testMigration_RollbackFromFullMigration() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_MIGRATION);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
 
         // Start Rollback. Start shadowing as legacy.
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
         mManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -430,14 +431,14 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testMigration_FullRollback() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_MIGRATION);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
 
         // Start full rollback. LEGACY should shadow to catch up and TAB_STATE_STORE should be
         // authoritative.
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_ROLLBACK);
         mManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -459,13 +460,13 @@ public class PersistentStoreMigrationManagerImplUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.TAB_STORAGE_SQLITE_PROTOTYPE)
     public void testMigration_ForceFullRollback() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_MIGRATION);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
 
         // Should fully rollback to Legacy without catchup phase.
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
         mManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -488,7 +489,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testShouldRazeShadowStoreForWindow_FullMigration() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_MIGRATION);
         mManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -499,7 +500,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         assertEquals(StoreType.INVALID, mManager.getShadowStoreType());
 
         // Start a rollback. Begin Shadowing.
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
         mManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -555,7 +556,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testDefaultStore_AuthoritativeReadsEnabled() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
@@ -564,7 +565,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testDefaultStore_FullMigration() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_MIGRATION);
         assertEquals(StoreType.LEGACY, mManager.getAuthoritativeStoreType());
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
@@ -618,7 +619,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testDefaultAfterClear_AuthoritativeReadsEnabled() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
 
         mManager =
@@ -639,7 +640,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testDefaultAfterClear_FullMigration() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_FULL_MIGRATION);
 
         mManager =
@@ -669,7 +670,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
     public void testGetAuthoritativeStoreType_UnknownWithTabStateStoreDefault() {
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.UNKNOWN);
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         // With flag true, fallback should be TAB_STATE_STORE.
         mManager =
@@ -763,7 +764,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testMigration_RollbackFromAuthoritativeAndReenable() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
@@ -772,7 +773,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
         // Rollback to PHASE_ONLY_SHADOW. Legacy becomes authoritative and TAB_STATE_STORE catches
         // up as the shadow store without resetting SHADOW_WRITTEN_STORE_KEY_1 to UNKNOWN.
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_ONLY_SHADOW);
         mManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -804,7 +805,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         assertEquals(StoreType.TAB_STATE_STORE, mManager.getShadowStoreType());
 
         // Re-enable PHASE_AUTHORITATIVE_READ_SOURCE; catching up swaps TAB_STATE_STORE back in.
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         mManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -833,7 +834,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testOnShadowStoreCaughtUp_EarlyReturnWhenShadowMatchesAuthoritative() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         ChromeSharedPreferences.getInstance()
                 .writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
@@ -863,7 +864,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testOnTabStateStorageRazed_ShadowPostSwap_RevertsThisWindowToLegacyAndUnknown() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
         prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.LEGACY);
@@ -914,7 +915,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testOnTabStateStorageRazed_AuthoritativeThisWindow_NeverDemotes() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
         prefs.writeIntSync(CURRENT_AUTHORITATIVE_STORE_KEY_1, StoreType.TAB_STATE_STORE);
@@ -935,7 +936,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testOnTabStateStorageRazed_ClosedAuthoritativeWindow_NeverDemotes() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         String windowTag3 = "window_3";
         String windowTag4 = "window_4";
@@ -1045,7 +1046,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
         assertFalse(closedManager.isShadowStoreCaughtUp());
         assertTrue(closedManager.shouldRazeStoreForWindow(/* isAuthoritative= */ false));
 
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         PersistentStoreMigrationManagerImpl nextLaunchManager =
                 new PersistentStoreMigrationManagerImpl(
@@ -1057,7 +1058,7 @@ public class PersistentStoreMigrationManagerImplUnitTest {
 
     @Test
     public void testOnTabStateStorageRazed_IsIdempotentAndDelegatedByDefaultManager() {
-        ChromeFeatureList.sTabStorageSqlitePrototypePhase.setForTesting(
+        ChromeFeatures.TabStorageSqlitePrototypePhase.setValueForTesting(
                 TabStateStorageFlagHelper.PHASE_AUTHORITATIVE_READ_SOURCE);
         SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
         String customAuthKey = TAB_PERSISTENCE_CURRENT_AUTHORITATIVE_STORE.createKey("custom_1");

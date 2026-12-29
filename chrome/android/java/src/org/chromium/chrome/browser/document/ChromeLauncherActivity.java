@@ -34,7 +34,7 @@ import org.chromium.chrome.browser.actor.ActorTask;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.firstrun.FirstRunFlowSequencer;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.PersistedInstanceType;
@@ -202,7 +202,7 @@ public class ChromeLauncherActivity extends Activity {
         if (tabId == Tab.INVALID_TAB_ID && !isActorIntent) return false;
 
         // Fallback to the standard intent dispatch flow if the sys-call is disabled.
-        if (!ChromeFeatureList.sMoveToFrontInLaunchIntentDispatcher.isEnabled()) {
+        if (!ChromeFeatures.MoveToFrontInLaunchIntentDispatcher.isEnabled()) {
             return false;
         }
 

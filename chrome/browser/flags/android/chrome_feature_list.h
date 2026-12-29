@@ -403,6 +403,7 @@ BASE_DECLARE_FEATURE_PARAM(bool, kAndroidThemeResourceProviderForceLight);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesPersonalized);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesSafety);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesSeamlessness);
+BASE_DECLARE_FEATURE_PARAM(bool, kLockTopControlsForceAdjustHeightOnStartup);
 BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxPath);
 BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxQuery);
 BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxRef);
@@ -440,6 +441,7 @@ BASE_DECLARE_FEATURE_PARAM(
     kTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs);
 BASE_DECLARE_FEATURE_PARAM(std::string, kCCTGoogleBottomBarButtonList);
 BASE_DECLARE_FEATURE_PARAM(std::string, kSettingsIaReorganizationArm);
+BASE_DECLARE_FEATURE_PARAM(std::string, kTabStorageSqlitePrototypePhase);
 BASE_DECLARE_FEATURE_PARAM(std::string, kUsePLinkInHelpHomepageContexts);
 BASE_DECLARE_FEATURE_PARAM(std::string,
                            kCCTResizableForThirdPartiesAllowlistEntries);

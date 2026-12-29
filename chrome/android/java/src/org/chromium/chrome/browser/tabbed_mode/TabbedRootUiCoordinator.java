@@ -117,6 +117,7 @@ import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
@@ -1690,7 +1691,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                 new AdvancedProtectionCoordinator(
                         mWindowAndroid, originalProfile, PrivacySettings.class);
 
-        if (ChromeFeatureList.sChromeNativeUrlOverriding.isEnabled()) {
+        if (ChromeFeatures.ChromeNativeUrlOverriding.isEnabled()) {
             ExtensionsUrlOverrideRegistryManagerFactory.getForProfile(originalProfile);
         }
 
