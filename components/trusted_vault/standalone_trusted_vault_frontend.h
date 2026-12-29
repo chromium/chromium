@@ -123,6 +123,8 @@ class StandaloneTrustedVaultFrontend
       base::OnceCallback<
           void(TrustedVaultGpmPinClient::GetCachedPinStateResult)> cb);
 
+  base::WeakPtr<StandaloneTrustedVaultFrontend> GetWeakPtr();
+
   // Testing methods.
   void InitializeBackendForTesting(
       std::unique_ptr<StandaloneTrustedVaultStorage> storage);

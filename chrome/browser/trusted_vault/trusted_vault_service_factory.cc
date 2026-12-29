@@ -20,8 +20,14 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/trusted_vault/android/trusted_vault_client_android.h"
 #else
-#include "base/feature_list.h"
+#include <utility>
+
+#include "base/check.h"
+#include "base/check_is_test.h"
 #include "base/files/file_path.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/supports_user_data.h"
 #include "chrome/browser/browser_process.h"
 #include "components/trusted_vault/features.h"
 #include "components/trusted_vault/standalone_trusted_vault_client.h"
@@ -58,6 +64,27 @@ std::unique_ptr<trusted_vault::TrustedVaultService> CreateTrustedVaultService(
           trusted_vault::SecurityDomainId::kPasskeys, account_info_callback));
 }
 #else
+const void* const kStandaloneFrontendUserDataKey =
+    &kStandaloneFrontendUserDataKey;
+
+// Non-owning handle stored in `Profile::UserData` so other desktop
+// KeyedServiceFactories (such as `GpmPinServiceFactory`) can share the same
+// `StandaloneTrustedVaultFrontend` without introducing a separate KeyedService
+// or changing teardown ordering.
+struct StandaloneFrontendUserData : public base::SupportsUserData::Data {
+  explicit StandaloneFrontendUserData(
+      base::WeakPtr<trusted_vault::StandaloneTrustedVaultFrontend> frontend)
+      : frontend(std::move(frontend)) {}
+  ~StandaloneFrontendUserData() override = default;
+
+  base::WeakPtr<trusted_vault::StandaloneTrustedVaultFrontend> frontend;
+};
+
+std::unique_ptr<trusted_vault::TrustedVaultService>
+CreateTrustedVaultServiceWithFrontend(
+    Profile* profile,
+    scoped_refptr<trusted_vault::StandaloneTrustedVaultFrontend> frontend);
+
 std::unique_ptr<trusted_vault::TrustedVaultService> CreateTrustedVaultService(
     Profile* profile) {
   auto frontend =
@@ -74,15 +101,32 @@ std::unique_ptr<trusted_vault::TrustedVaultService> CreateTrustedVaultService(
           profile->GetDefaultStoragePartition()
               ->GetURLLoaderFactoryForBrowserProcess());
 
+  return CreateTrustedVaultServiceWithFrontend(profile, std::move(frontend));
+}
+
+std::unique_ptr<trusted_vault::TrustedVaultService>
+CreateTrustedVaultServiceWithFrontend(
+    Profile* profile,
+    scoped_refptr<trusted_vault::StandaloneTrustedVaultFrontend> frontend) {
+  CHECK(profile);
+  CHECK(!profile->IsOffTheRecord());
+  CHECK(frontend);
+  const bool local_gpm_passkeys_enabled =
+      base::FeatureList::IsEnabled(device::kWebAuthnLocalGpmPasskeys) &&
+      base::FeatureList::IsEnabled(
+          trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption);
+  if (local_gpm_passkeys_enabled) {
+    profile->SetUserData(
+        kStandaloneFrontendUserDataKey,
+        std::make_unique<StandaloneFrontendUserData>(frontend->GetWeakPtr()));
+  }
+
   auto chrome_sync_client =
       std::make_unique<trusted_vault::StandaloneTrustedVaultClient>(
           trusted_vault::SecurityDomainId::kChromeSync, frontend);
 
   auto passkeys_client =
-      base::FeatureList::IsEnabled(device::kWebAuthnLocalGpmPasskeys) &&
-              base::FeatureList::IsEnabled(
-                  trusted_vault::
-                      kTrustedVaultSharedRecoveryFactorsAndEncryption)
+      local_gpm_passkeys_enabled
           ? std::make_unique<trusted_vault::StandaloneTrustedVaultClient>(
                 trusted_vault::SecurityDomainId::kPasskeys, frontend)
           : nullptr;
@@ -107,6 +151,29 @@ trusted_vault::TrustedVaultService* TrustedVaultServiceFactory::GetForProfile(
   return static_cast<trusted_vault::TrustedVaultService*>(
       GetInstance()->GetServiceForBrowserContext(profile, /*create=*/true));
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+// static
+scoped_refptr<trusted_vault::StandaloneTrustedVaultFrontend>
+TrustedVaultServiceFactory::GetFrontendForProfile(Profile* profile) {
+  if (!GetForProfile(profile)) {
+    return nullptr;
+  }
+  auto* data = static_cast<StandaloneFrontendUserData*>(
+      profile->GetUserData(kStandaloneFrontendUserDataKey));
+  return data && data->frontend ? base::WrapRefCounted(data->frontend.get())
+                                : nullptr;
+}
+
+// static
+std::unique_ptr<KeyedService>
+TrustedVaultServiceFactory::BuildServiceWithFrontendForTesting(
+    Profile* profile,
+    scoped_refptr<trusted_vault::StandaloneTrustedVaultFrontend> frontend) {
+  CHECK_IS_TEST();
+  return CreateTrustedVaultServiceWithFrontend(profile, std::move(frontend));
+}
+#endif
 
 // static
 TrustedVaultServiceFactory* TrustedVaultServiceFactory::GetInstance() {

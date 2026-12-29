@@ -13,6 +13,7 @@
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/task_traits.h"
@@ -609,6 +610,12 @@ void StandaloneTrustedVaultFrontend::GetCachedGpmPinState(
       base::BindOnce(&StandaloneTrustedVaultBackend::GetCachedGpmPinState,
                      base::Unretained(backend_.get()), account_info),
       std::move(cb));
+}
+
+base::WeakPtr<StandaloneTrustedVaultFrontend>
+StandaloneTrustedVaultFrontend::GetWeakPtr() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return weak_ptr_factory_.GetWeakPtr();
 }
 
 void StandaloneTrustedVaultFrontend::InitializeBackendForTesting(

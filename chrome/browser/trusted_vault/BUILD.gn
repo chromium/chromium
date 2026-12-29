@@ -11,6 +11,7 @@ source_set("trusted_vault") {
     "//base",
     "//chrome/browser/profiles:profile",
     "//chrome/common:mojo_bindings",
+    "//components/keyed_service/core",
     "//components/trusted_vault",
     "//content/public/browser",
   ]
@@ -51,6 +52,18 @@ source_set("unit_tests") {
     "//components/site_isolation",
     "//device/fido/public",
   ]
+  if (!is_android) {
+    sources += [ "trusted_vault_service_factory_unittest.cc" ]
+    deps += [
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/signin",
+      "//components/keyed_service/core",
+      "//components/trusted_vault",
+      "//components/trusted_vault:test_support",
+      "//content/public/browser",
+      "//content/test:test_support",
+    ]
+  }
 }
 
 if (is_android) {
