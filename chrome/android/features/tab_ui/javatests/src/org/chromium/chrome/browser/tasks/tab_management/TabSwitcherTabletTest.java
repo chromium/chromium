@@ -8,12 +8,9 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.GONE;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.VISIBLE;
-import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
-import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 
-import static org.hamcrest.Matchers.allOf;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -245,24 +242,15 @@ public class TabSwitcherTabletTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/342983248")
     public void testEmptyStateView() {
         ChromeTabbedActivity cta = mActivityTestRule.getActivity();
         prepareTabs(1, 0);
         TabSwitcherStation tabSwitcher = TabUiTestHelper.enterTabSwitcher(cta);
 
         // Close the last tab.
-        tabSwitcher.closeTabAtIndex(0, TabSwitcherStation.class);
-
-        LayoutTestUtils.waitForHubLayout(cta);
-
-        // Check whether empty view show up.
-        @IdRes int tabSwitcherAncestorId = TabUiTestHelper.getTabSwitcherAncestorId(cta);
-        onView(
-                        allOf(
-                                withId(R.id.empty_state_container),
-                                isDescendantOfA(withId(tabSwitcherAncestorId))))
-                .check(matches(isDisplayed()));
+        RegularTabSwitcherStation regularTabSwitcher =
+                tabSwitcher.closeTabAtIndex(0, RegularTabSwitcherStation.class);
+        regularTabSwitcher.expectEmptyState();
     }
 
     // Hop on at the incognito tab switcher, which these tests enter without Public Transit.
