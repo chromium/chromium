@@ -56,7 +56,7 @@ found in the LICENSE file.
                 android:maxLines="1"
                 android:ellipsize="middle"
                 android:textAlignment="viewStart"
-                android:textAppearance="@style/TextAppearance.TextLarge.Primary" />
+                android:textAppearance="@style/TextAppearance.TextMedium.Primary" />
 
             <TextView
                 android:id="@+id/download_tray_item_description"
@@ -65,7 +65,7 @@ found in the LICENSE file.
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:textAlignment="viewStart"
-                android:textAppearance="@style/TextAppearance.TextMedium.Secondary" />
+                android:textAppearance="@style/TextAppearance.TextSmall.Secondary" />
         </LinearLayout>
 
         <!-- Shown by DownloadTrayItemView while hovered, focused, interacting via touch, or

@@ -12,9 +12,10 @@ found in the LICENSE file.
     <dimen name="download_dialog_checkbox_margin_top">16dp</dimen>
     <dimen name="download_dialog_location_space_margin_start">49dp</dimen>
 
-    <!-- Download toolbar button tray. Icon size and row height match the Downloads page rows; the
-         popup width matches desktop's download bubble (views::DISTANCE_BUBBLE_PREFERRED_WIDTH). -->
-    <dimen name="download_tray_popup_width">320dp</dimen>
+    <!-- Download toolbar button tray. Icon size and row height match the Downloads page rows;
+         wider than desktop's 320dp bubble so status text fits beside the 48dp row action buttons
+         (narrower windows clamp it). -->
+    <dimen name="download_tray_popup_width">420dp</dimen>
     <dimen name="download_tray_list_max_height">450dp</dimen>
     <dimen name="download_tray_header_padding_end">4dp</dimen>
     <dimen name="download_tray_item_min_height">64dp</dimen>
