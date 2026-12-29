@@ -949,7 +949,7 @@ TEST_F(ManualTestingImportTest, SetCreditCards_PreservesCardOnGuidMismatch) {
       personal_data_manager.payments_data_manager();
 
   // 1. Create a card that's identical to the card that will be loaded from the
-  // file except for it's id.
+  // file except for its id.
   CreditCard card1 = loaded_cards->at(0);
   card1.set_guid(base::Uuid::GenerateRandomV4().AsLowercaseString());
   payments_data_manager->AddCreditCard(card1);

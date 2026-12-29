@@ -123,7 +123,7 @@ class BnplManager : public AutofillManager::Observer {
   // Returns suggestions for the Pay Later tab. This may be cached suggestions
   // or newly generated suggestions depending on if `cached_suggestions_` is
   // empty. This will also store `is_card_number_field_empty` for later use, and
-  // cancel any ongoing requests if its false.
+  // cancel any ongoing requests if it's false.
   std::vector<Suggestion> GetBnplSuggestions(bool is_card_number_field_empty);
 
   // Sets whether the card number field is empty.

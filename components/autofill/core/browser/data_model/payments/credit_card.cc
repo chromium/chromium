@@ -59,7 +59,7 @@ constexpr char16_t kCreditCardObfuscationSymbol = '*';
 
 constexpr int kMaxNicknameLength = 25;
 
-// Suffix for GUID of a virtual card to differentiate it from it's corresponding
+// Suffix for GUID of a virtual card to differentiate it from its corresponding
 // masked server card.
 constexpr char kVirtualCardIdentifierSuffix[] = "_vcn";
 

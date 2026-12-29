@@ -285,7 +285,7 @@ class FormFieldParser {
   // Returns true if all fields were parsed successfully. In this case, the
   // fields are assigned with the matching ones.
   // If no order is matched every parser, false is returned, all fields are
-  // reset to nullptr and the scanner is rewound to it's original position.
+  // reset to nullptr and the scanner is rewound to its original position.
   static bool ParseInAnyOrder(
       AutofillScanner& scanner,
       base::span<const std::pair<raw_ptr<const FormFieldData>*,

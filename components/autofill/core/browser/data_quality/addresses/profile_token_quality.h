@@ -57,7 +57,7 @@ class ProfileTokenQuality {
   enum class ObservationType : uint8_t {
     // An observation type that this client doesn't understand. This is possible
     // if a newer client synced a new enum value that this client doesn't
-    // understand. Internally, the unknown value is stored as it's underlying
+    // understand. Internally, the unknown value is stored as its underlying
     // type - but it is exposed as `kUnknown`. See `Observation`.
     kUnknown = 0,
     // The autofilled value of a stored type was accepted as-filled.
@@ -197,7 +197,7 @@ class ProfileTokenQuality {
     // - Since the sync code uses proto2, the `ObservationType`s are synced as
     //   ints. Otherwise old clients would lose future observation types.
     // - Casting the int from sync to the enum class `ObservationType` would
-    //   technically preserve it's value. But it would come at the downside of
+    //   technically preserve its value. But it would come at the downside of
     //   making switch statements with all cases non-exhaustive.
     // For this reason, it is preferred to store the `ObservationType`s as their
     // underlying type in the data model as well.

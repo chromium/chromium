@@ -136,7 +136,7 @@ class CreditCardSaveManager {
   // Returns true if CVC local or upload save should be offered to the user.
   // `card` is the credit card extracted from the form. It refers to the
   // CVC-only save. If card is unknown we will offer to save the the card
-  // including it's CVC. `credit_card_import_type` is the credit card type
+  // including its CVC. `credit_card_import_type` is the credit card type
   // extracted from the form.
   // TODO(crbug.com/40270301): Update param after resolving duplicate local and
   // server card issue.

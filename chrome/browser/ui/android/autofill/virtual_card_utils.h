@@ -11,7 +11,7 @@
 
 namespace autofill {
 
-// Converts VirtualCardEnrollmentFields native object to it's Java counterpart.
+// Converts VirtualCardEnrollmentFields native object to its Java counterpart.
 jni_zero::ScopedJavaLocalRef<JVirtualCardEnrollmentFields>
 CreateVirtualCardEnrollmentFieldsJavaObject(
     VirtualCardEnrollmentFields* virtual_card_enrollment_fields);

@@ -581,7 +581,7 @@ TEST_F(FormStructureTestImpl,
 
   // As a side effect of parsing small forms, if any of the heuristics, query,
   // or upload minimums are disabled, we'll autofill fields with an
-  // autocomplete attribute, even if its the only field in the form.
+  // autocomplete attribute, even if it's the only field in the form.
   {
     FormData form_copy = form;
     test_api(form_copy).Remove(-1);
