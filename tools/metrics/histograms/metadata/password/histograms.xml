@@ -3097,7 +3097,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 <histogram
     name="PasswordManager.PasswordGenerationBottomSheet.InteractionResult"
     enum="PasswordManager.PasswordGenerationBottomSheet.InteractionResult"
-    expires_after="2027-04-25">
+    expires_after="2027-06-27">
   <owner>atsvirchkova@google.com</owner>
   <owner>ioanap@chromium.org</owner>
   <summary>
@@ -3335,7 +3335,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="PasswordManager.PasswordSharingRecipients.ResponseOrErrorCode"
-    enum="CombinedHttpResponseAndNetErrorCode" expires_after="2027-04-26">
+    enum="CombinedHttpResponseAndNetErrorCode" expires_after="2027-06-27">
   <owner>rushans@google.com</owner>
   <owner>mamir@chromium.org</owner>
   <summary>
@@ -3848,7 +3848,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="PasswordManager.RemoteActorCredentialSharing.Result"
-    enum="RemoteActorCredentialSharingResult" expires_after="2027-04-28">
+    enum="RemoteActorCredentialSharingResult" expires_after="2027-06-27">
   <owner>derinel@google.com</owner>
   <owner>anki-team@google.com</owner>
   <summary>
@@ -3872,7 +3872,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 
 <histogram
     name="PasswordManager.RemoteActorCredentialSharing.{ActorType}.Result"
-    enum="RemoteActorCredentialSharingResult" expires_after="2027-04-28">
+    enum="RemoteActorCredentialSharingResult" expires_after="2027-06-27">
   <owner>derinel@google.com</owner>
   <owner>anki-team@google.com</owner>
   <summary>
@@ -3885,7 +3885,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 
 <histogram
     name="PasswordManager.RemoteActorCredentialSharing.{Request}.Latency"
-    units="ms" expires_after="2027-04-28">
+    units="ms" expires_after="2027-06-27">
   <owner>derinel@google.com</owner>
   <owner>anki-team@google.com</owner>
   <summary>
@@ -4527,7 +4527,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 </histogram>
 
 <histogram name="PasswordManager.UPM.NoGmsNoPasswordsDialogShown"
-    enum="BooleanShown" expires_after="2027-04-26">
+    enum="BooleanShown" expires_after="2027-06-27">
   <owner>ioanap@chromium.org</owner>
   <owner>atsvirchkova@google.com</owner>
   <summary>

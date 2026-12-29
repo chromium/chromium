@@ -924,7 +924,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Navigation.CSPEmbeddedEnforcement.Outcome"
-    enum="NavigationCSPEmbeddedEnforcementOutcome" expires_after="2027-04-22">
+    enum="NavigationCSPEmbeddedEnforcementOutcome" expires_after="2027-06-27">
   <owner>mkwst@chromium.org</owner>
   <owner>chrome-security@google.com</owner>
   <summary>

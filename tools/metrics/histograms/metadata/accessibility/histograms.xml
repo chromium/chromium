@@ -5153,7 +5153,7 @@ recorded in the same way, even if they fit the naming pattern. -->
 </histogram>
 
 <histogram name="Accessibility.WinUIA.ClientDisconnected"
-    enum="UiaClientProcess" expires_after="2027-04-28">
+    enum="UiaClientProcess" expires_after="2027-06-27">
   <owner>lucasradaelli@google.com</owner>
   <owner>janewman@microsoft.com</owner>
   <owner>chrome-a11y-core@google.com</owner>
@@ -5167,7 +5167,7 @@ recorded in the same way, even if they fit the naming pattern. -->
 </histogram>
 
 <histogram name="Accessibility.WinUIA.ClientProcess.{AXModeFlag}"
-    enum="UiaClientProcess" expires_after="2027-04-28">
+    enum="UiaClientProcess" expires_after="2027-06-27">
   <owner>lucasradaelli@google.com</owner>
   <owner>janewman@microsoft.com</owner>
   <owner>chrome-a11y-core@google.com</owner>

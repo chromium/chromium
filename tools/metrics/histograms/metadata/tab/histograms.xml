@@ -451,7 +451,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Tab.Android.GracefulShutdownStatus"
-    enum="GracefulShutdownStatus" expires_after="2027-04-25">
+    enum="GracefulShutdownStatus" expires_after="2027-06-27">
   <owner>ckitagawa@chromium.org</owner>
   <owner>clank-tab-dev@chromium.org</owner>
   <summary>
@@ -675,7 +675,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Tab.ExternalApplicationOpened{Cause}"
-    enum="ExternalLauncherOption" expires_after="2027-04-26">
+    enum="ExternalLauncherOption" expires_after="2027-06-27">
   <owner>olivierrobin@chromium.org</owner>
   <owner>bling-team@google.com</owner>
   <summary>
@@ -2976,7 +2976,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Tabs.RecentlyClosed.EntriesRestoredInPage.{RecentlyClosedType}"
-    units="entries restored" expires_after="2027-04-25">
+    units="entries restored" expires_after="2027-06-27">
   <owner>ckitagawa@chromium.org</owner>
   <owner>fredmello@chromium.org</owner>
   <summary>
@@ -4526,7 +4526,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="TabStrip.Tab.KeyboardTabSwitchMode"
-    enum="KeyboardTabSwitchMode" expires_after="2027-04-28">
+    enum="KeyboardTabSwitchMode" expires_after="2027-06-27">
   <owner>markchang@chromium.org</owner>
   <owner>top-chrome-desktop-ui@google.com</owner>
   <summary>
@@ -4639,7 +4639,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="TabStrip.{Mode}.EnteredMode" enum="VerticalTabStripEntryPoint"
-    expires_after="2027-04-25">
+    expires_after="2027-06-27">
   <owner>agale@chromium.org</owner>
   <owner>chrome-vertical-tabs-team@google.com</owner>
   <summary>

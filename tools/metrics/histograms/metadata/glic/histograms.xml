@@ -612,7 +612,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic.CookieSynchronization.Result" enum="GlicCookieSyncResult"
-    expires_after="2027-04-23">
+    expires_after="2027-06-27">
   <owner>acondor@google.com</owner>
   <owner>harringtond@chromium.org</owner>
   <summary>
@@ -1620,7 +1620,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic.Preferences.HotkeyCleared" enum="GlicHotkeyCleared"
-    expires_after="2027-04-25">
+    expires_after="2027-06-27">
   <owner>perrier@chromium.org</owner>
   <owner>chrome-glic@google.com</owner>
   <summary>
@@ -1957,7 +1957,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Api.Client.ErrorDialogShown"
-    enum="GlicClientErrorDialogType" expires_after="2027-04-24">
+    enum="GlicClientErrorDialogType" expires_after="2027-06-27">
   <owner>carlosk@chromium.org</owner>
   <owner>harringtond@chromium.org</owner>
   <summary>

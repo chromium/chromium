@@ -972,7 +972,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Stability.Mojo.Channel.Win.PeakOpenChannels.Renderer"
-    units="channels" expires_after="2027-04-23">
+    units="channels" expires_after="2027-06-27">
   <owner>wfh@chromium.org</owner>
   <owner>jeffreygour@microsoft.com</owner>
   <summary>

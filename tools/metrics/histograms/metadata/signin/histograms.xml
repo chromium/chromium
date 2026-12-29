@@ -723,7 +723,7 @@ to monitor/debug fetching OAuth2 Token issues. -->
 </histogram>
 
 <histogram name="Signin.AccountFetcher.AccountUserInfoFetchTime" units="ms"
-    expires_after="2027-04-25">
+    expires_after="2027-06-27">
   <owner>triploblastic@chromium.org</owner>
   <owner>chrome-signin-team+metrics@google.com</owner>
   <summary>
@@ -4367,7 +4367,7 @@ Signin.OAuthMultiloginResponseStatus2{PartitionSuffix} one for a long enough tim
 </histogram>
 
 <histogram name="Signin.ProcessMirrorHeaders.LoadingDialog.Status"
-    enum="WebSigninLoadingDialogStatus" expires_after="2027-04-22">
+    enum="WebSigninLoadingDialogStatus" expires_after="2027-06-27">
   <owner>mlbipin@google.com</owner>
   <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
@@ -4388,7 +4388,7 @@ Signin.OAuthMultiloginResponseStatus2{PartitionSuffix} one for a long enough tim
 </histogram>
 
 <histogram name="Signin.ProcessMirrorHeaders.LoadingDuration.{Result}"
-    units="ms" expires_after="2027-04-22">
+    units="ms" expires_after="2027-06-27">
   <owner>mlbipin@google.com</owner>
   <owner>chrome-signin-mobile-team+metrics@google.com</owner>
   <summary>
@@ -5117,7 +5117,7 @@ OAuth Multilogin call. -->
 </histogram>
 
 <histogram name="Signin.SigninManager.SyncHeaderTimeout" enum="BooleanTimedOut"
-    expires_after="2027-04-25">
+    expires_after="2027-06-27">
   <owner>droger@chromium.org</owner>
   <owner>anthie@google.com</owner>
   <owner>chrome-signin-team+metrics@google.com</owner>
@@ -5145,7 +5145,7 @@ OAuth Multilogin call. -->
 <!-- TODO(crbug.com/429524688): Remove this histogram after fixing this bug.-->
 
 <histogram name="Signin.SigninManager.UnexpectedSyncHeaderProcessingBeforeLST"
-    enum="BooleanHit" expires_after="2027-04-25">
+    enum="BooleanHit" expires_after="2027-06-27">
   <owner>droger@chromium.org</owner>
   <owner>anthie@google.com</owner>
   <owner>chrome-signin-team+metrics@google.com</owner>

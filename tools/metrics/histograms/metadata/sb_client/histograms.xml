@@ -1149,7 +1149,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 
 <histogram name="SBClientPhishing.iOS.VisualClassificationEarlyReturnReason"
     enum="SBClientPhishingVisualClassificationEarlyReturnReason"
-    expires_after="2027-03-12">
+    expires_after="2027-06-27">
   <owner>jdh@chromium.org</owner>
   <owner>nwokedi@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>

@@ -1947,7 +1947,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="Net.DeviceBoundSessions.AttestationKeySaveOutcome"
     enum="DeviceBoundSessionAttestationKeySaveOutcome"
-    expires_after="2027-04-25">
+    expires_after="2027-06-27">
   <owner>jdoerrie@chromium.org</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
@@ -4891,7 +4891,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Net.HttpStreamPool.JobErrorCode" enum="NetErrorCodes"
-    expires_after="2027-04-23">
+    expires_after="2027-06-27">
   <owner>bashi@chromium.org</owner>
   <owner>blink-network-stack@google.com</owner>
   <summary>
@@ -9647,7 +9647,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Net.SharedDictionaryUsedResponseErrorCodes2.{DestinationType}.{CertState}"
-    enum="NetErrorCodes" expires_after="2027-04-25">
+    enum="NetErrorCodes" expires_after="2027-06-27">
   <owner>pmeenan@chromium.org</owner>
   <owner>src/net/extras/shared_dictionary/OWNERS</owner>
   <summary>
@@ -11751,7 +11751,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="SimpleCache.{CacheInstance}DiskWriteLatency" units="ms"
-    expires_after="2027-04-25">
+    expires_after="2027-06-27">
   <owner>morlovich@chromium.org</owner>
   <owner>wanderview@chromium.org</owner>
   <summary>

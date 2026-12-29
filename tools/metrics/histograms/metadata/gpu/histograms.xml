@@ -142,7 +142,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ConfigureDisplays.Internal.Modeset.AttemptSucceeded"
-    enum="BooleanSuccess" expires_after="2027-04-25">
+    enum="BooleanSuccess" expires_after="2027-06-27">
   <owner>gildekel@chromium.org</owner>
   <owner>chromeos-gfx-display@chromium.org</owner>
   <summary>
@@ -816,7 +816,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="GPU.CreateSharedWorkerContextProvider.Duration.{Result}"
-    units="ms" expires_after="2027-04-24">
+    units="ms" expires_after="2027-06-27">
   <owner>sisidovski@chromium.org</owner>
   <owner>chrome-loading@google.com</owner>
   <summary>
@@ -1063,7 +1063,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="GPU.EarlyInitialFrameSinkUsed" enum="Boolean"
-    expires_after="2027-04-24">
+    expires_after="2027-06-27">
   <owner>rakina@chromium.org</owner>
   <owner>chrome-webium-product-eng@google.com</owner>
   <summary>
@@ -1082,7 +1082,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="GPU.EstablishGpuChannel.Browser.{InitOrRegular}AsyncLatency"
-    units="ms" expires_after="2027-04-24">
+    units="ms" expires_after="2027-06-27">
   <owner>rakina@chromium.org</owner>
   <owner>chrome-webium-product-eng@google.com</owner>
   <summary>
@@ -1098,7 +1098,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="GPU.EstablishGpuChannel.EarliestRequestLatency" units="ms"
-    expires_after="2027-04-24">
+    expires_after="2027-06-27">
   <owner>rakina@chromium.org</owner>
   <owner>chrome-webium-product-eng@google.com</owner>
   <summary>
@@ -1121,7 +1121,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="GPU.EstablishGpuChannel.InitialChannelBrowserToRendererLatency"
-    units="ms" expires_after="2027-04-24">
+    units="ms" expires_after="2027-06-27">
   <owner>rakina@chromium.org</owner>
   <owner>chrome-webium-product-eng@google.com</owner>
   <summary>
@@ -1662,7 +1662,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="GPU.PaintOpReader.DeserializationError"
-    enum="PaintOpDeserializationError" expires_after="2027-04-25">
+    enum="PaintOpDeserializationError" expires_after="2027-06-27">
   <owner>jonross@chromium.org</owner>
   <owner>chrome-gpu-metric-alerts@chromium.org</owner>
   <summary>
@@ -1858,7 +1858,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="GPU.RequestAdapterStatus.WebGPU"
-    enum="WebGPURequestAdapterStatus" expires_after="2027-04-25">
+    enum="WebGPURequestAdapterStatus" expires_after="2027-06-27">
   <owner>olivierli@chromium.org</owner>
   <owner>fdoray@chromium.org</owner>
   <summary>
