@@ -149,16 +149,11 @@ InfoBarView::InfoBarView(std::unique_ptr<infobars::InfoBarDelegate> delegate)
 
   const ui::ImageModel& image = this->delegate()->GetIcon();
   if (!image.IsEmpty()) {
-    icon_ = new views::ImageView;
-    icon_->SetImage(image);
-    icon_->SetImageSize(gfx::Size(kInfobarIconSize, kInfobarIconSize));
-    icon_->SizeToPreferredSize();
-    icon_->SetProperty(
-        views::kMarginsKey,
-        gfx::Insets::VH(ChromeLayoutProvider::Get()->GetDistanceMetric(
-                            DISTANCE_TOAST_LABEL_VERTICAL),
-                        0));
-    AddChildViewRaw(icon_.get());
+    auto icon_view = std::make_unique<views::ImageView>();
+    icon_view->SetImage(image);
+    icon_view->SetImageSize(gfx::Size(kInfobarIconSize, kInfobarIconSize));
+    icon_view->SizeToPreferredSize();
+    icon_ = AddChildView(std::move(icon_view));
 
     // Set the flex property for icon.
     // Add margin between icon and content for flex layout.
