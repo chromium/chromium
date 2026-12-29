@@ -558,7 +558,7 @@ BASE_FEATURE(kEnterpriseReportingUI, base::FEATURE_DISABLED_BY_DEFAULT);
 // Controls whether ephemeral network configuration policies are respected.
 BASE_FEATURE(kEphemeralNetworkPolicies,
              "kEphemeralNetworkPolicies",
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Control whether the eSIM activation dialog supports submitting an empty code.
 BASE_FEATURE(kESimEmptyActivationCodeSupported,

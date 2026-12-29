@@ -48,6 +48,11 @@ class EphemeralNetworkPoliciesEnablementHandlerTest : public ::testing::Test {
 };
 
 TEST_F(EphemeralNetworkPoliciesEnablementHandlerTest, Disabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{},
+      /*disabled_features=*/{features::kEphemeralNetworkPolicies});
+
   auto handler = CreateEphemeralNetworkPoliciesEnablementHandler();
 
   EXPECT_FALSE(policy_util::AreEphemeralNetworkPoliciesEnabled());
@@ -61,9 +66,6 @@ TEST_F(EphemeralNetworkPoliciesEnablementHandlerTest, Disabled) {
 }
 
 TEST_F(EphemeralNetworkPoliciesEnablementHandlerTest, EnabledByFeature) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kEphemeralNetworkPolicies);
-
   auto handler = CreateEphemeralNetworkPoliciesEnablementHandler();
 
   EXPECT_TRUE(policy_util::AreEphemeralNetworkPoliciesEnabled());

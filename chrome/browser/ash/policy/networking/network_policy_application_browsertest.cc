@@ -1046,20 +1046,6 @@ class NetworkPolicyApplicationTest : public ash::LoginManagerTest {
   PolicyMap current_policy_;
 };
 
-// A variant of NetworkPolicyApplicationTest which enables the
-// EphemeralNetworkPolicies feature.
-class NetworkPolicyApplicationEphemeralActionsEnabledTest
-    : public NetworkPolicyApplicationTest {
- public:
-  NetworkPolicyApplicationEphemeralActionsEnabledTest() {
-    scoped_feature_list_.InitAndEnableFeature(
-        ash::features::kEphemeralNetworkPolicies);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
 // A variant of NetworkPolicyApplicationTest which disables the
 // EphemeralNetworkPolicies feature.
 class NetworkPolicyApplicationEphemeralActionsDisabledTest
@@ -2910,8 +2896,7 @@ IN_PROC_BROWSER_TEST_F(NetworkPolicyApplicationTest,
   EXPECT_TRUE(shill_profile_client_test_->HasService(kServiceWifi2));
 }
 
-IN_PROC_BROWSER_TEST_F(NetworkPolicyApplicationEphemeralActionsEnabledTest,
-                       EphemeralActions_Active) {
+IN_PROC_BROWSER_TEST_F(NetworkPolicyApplicationTest, EphemeralActions_Active) {
   constexpr char kGuidWifi1[] = "guid_wifi_1";
   AddSharedDevicePolicyMschapv2Service(kServiceWifi1, kGuidWifi1, "wifi1",
                                        kUserIdentity);

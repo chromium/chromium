@@ -4262,7 +4262,20 @@ TEST_F(CrosNetworkConfigTest, GlobalPolicyApplied) {
   EXPECT_FALSE(policy->allow_apn_modification);
 }
 
-TEST_F(CrosNetworkConfigTest,
+class CrosNetworkConfigEphemeralNetworkPoliciesDisabledTest
+    : public CrosNetworkConfigTest {
+ public:
+  CrosNetworkConfigEphemeralNetworkPoliciesDisabledTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        features::kEphemeralNetworkPolicies);
+    policy_util::ResetEphemeralNetworkPoliciesEnabledForTesting();
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+TEST_F(CrosNetworkConfigEphemeralNetworkPoliciesDisabledTest,
        GetGlobalPolicy_EphemeralNetworkPolicies_Disabled) {
   base::DictValue global_config;
   global_config.Set(
@@ -4282,8 +4295,6 @@ TEST_F(CrosNetworkConfigTest,
 
 TEST_F(CrosNetworkConfigTest,
        GetGlobalPolicy_EphemeralNetworkPolicies_Enabled) {
-  policy_util::SetEphemeralNetworkPoliciesEnabled();
-
   base::DictValue global_config;
   global_config.Set(
       ::onc::global_network_config::kRecommendedValuesAreEphemeral, true);
