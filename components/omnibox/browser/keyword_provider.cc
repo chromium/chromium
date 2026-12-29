@@ -453,10 +453,7 @@ bool KeywordProvider::CanUseTemplateUrl(const TemplateURL& template_url) const {
   if (IsDisallowedAgentExtension(template_url, client_)) {
     return false;
   }
-  if (!template_url.CanBeUsedForKeywordMatching(client_->IsOffTheRecord())) {
-    return false;
-  }
-  return !client_->IsSupersededByAgentExtension(template_url);
+  return template_url.CanBeUsedForKeywordMatching(client_->IsOffTheRecord());
 }
 
 TemplateURLService* KeywordProvider::GetTemplateURLService() const {

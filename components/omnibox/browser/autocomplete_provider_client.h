@@ -131,12 +131,6 @@ class AutocompleteProviderClient : public OmniboxAction::Client {
   // an enabled agent extension.
   bool IsEnabledAgentExtension(const TemplateURL* turl) const;
 
-  // Returns true if `turl` is a non-featured "@keyword" engine (excluding
-  // "@@...", active starter packs, active policy-featured enterprise engines,
-  // and winning enabled agent extensions) that is superseded by an enabled
-  // agent extension owning "keyword" when `kFeaturedAgentExtensionSearch` is
-  // enabled.
-  bool IsSupersededByAgentExtension(const TemplateURL& turl) const;
   virtual std::unique_ptr<UnscopedExtensionProviderDelegate>
   GetUnscopedExtensionProviderDelegate(UnscopedExtensionProvider* provider) = 0;
   virtual OmniboxTriggeredFeatureService* GetOmniboxTriggeredFeatureService()

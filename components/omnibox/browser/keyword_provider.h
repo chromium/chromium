@@ -113,9 +113,8 @@ class KeywordProvider : public AutocompleteProvider {
                             AutocompleteMatch* match) const;
 
   // Returns whether `template_url` is eligible for keyword matching in the
-  // current profile, excluding disabled extensions, inactive or
-  // incognito-disallowed engines, and engines superseded by an enabled agent
-  // extension.
+  // current profile, excluding disabled extensions, disallowed agent
+  // extensions, and inactive or incognito-disallowed engines.
   bool CanUseTemplateUrl(const TemplateURL& template_url) const;
 
   TemplateURLService* GetTemplateURLService() const;

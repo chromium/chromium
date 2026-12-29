@@ -285,10 +285,6 @@ void SearchProvider::Start(const AutocompleteInput& input,
   const TemplateURL* keyword_provider =
       AutocompleteInput::GetSubstitutingTemplateURLForInput(
           model, &keyword_input_, client()->IsOffTheRecord());
-  if (keyword_provider &&
-      client()->IsSupersededByAgentExtension(*keyword_provider)) {
-    keyword_provider = nullptr;
-  }
   if (keyword_provider == nullptr)
     keyword_input_.Clear();
   else if (keyword_input_.text().empty())
@@ -420,9 +416,7 @@ void SearchProvider::OnTemplateURLServiceChanged() {
     providers_.set(default_provider, providers_.keyword_provider());
   }
   template_url = providers_.GetKeywordProviderURL();
-  if (!providers_.keyword_provider().empty() &&
-      (!template_url ||
-       client()->IsSupersededByAgentExtension(*template_url))) {
+  if (!providers_.keyword_provider().empty() && !template_url) {
     CancelLoader(&keyword_loader_);
     keyword_results_.Clear();
     providers_.set(providers_.default_provider(), std::u16string());
