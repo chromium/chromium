@@ -98,6 +98,8 @@ source_set("browser_sources") {
     "active_install_data.h",
     "activity.cc",
     "activity.h",
+    "agent_page_data.cc",
+    "agent_page_data.h",
     "allowlist_state.h",
 
     # TODO(crbug.com/40593486): Anything under api/ should be moved out of

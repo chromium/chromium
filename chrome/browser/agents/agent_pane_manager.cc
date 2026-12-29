@@ -48,6 +48,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "extensions/browser/agent_page_data.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/view_type_utils.h"
 #include "extensions/common/constants.h"
@@ -2123,6 +2124,19 @@ void AgentPaneManager::OnPaneNavigationCommitted(const std::string& pane_id) {
   auto it = panes_.find(pane_id);
   CHECK(it != panes_.end());
   const PaneEntry& entry = *it->second;
+
+  content::RenderFrameHost* main_frame =
+      entry.web_contents->GetPrimaryMainFrame();
+  const url::Origin& origin = main_frame->GetLastCommittedOrigin();
+  // The main document of an isolated pane is an agent page, unless it is an
+  // error page or a sandboxed document. Those have an opaque origin.
+  if (entry.web_contents->IsPrivileged() && !origin.opaque()) {
+    // `CreatePwc()` locks the main frame to the origin of the initial URL.
+    CHECK(origin.IsSameOriginWith(entry.initial_url));
+    extensions::AgentPageData::CreateForCurrentDocument(main_frame,
+                                                        entry.agent_id);
+  }
+
   const Agent* agent = agent_lookup_.Run(entry.agent_id);
   const GURL& committed_url = entry.web_contents->GetLastCommittedURL();
   if (agent && IsUrlAllowedForAgent(*agent, committed_url)) {

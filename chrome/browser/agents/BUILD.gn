@@ -280,6 +280,7 @@ if (!is_android) {
 
     sources = [
       "agent_navigation_throttle_browsertest.cc",
+      "agent_page_browsertest.cc",
       "agent_pane_manager_browsertest.cc",
       "agent_tab_access_browsertest.cc",
     ]
