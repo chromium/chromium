@@ -50,6 +50,7 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
+#include "components/search_engines/util.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "third_party/omnibox_proto/groups.pb.h"
 #include "third_party/omnibox_proto/suggest_template_info.pb.h"
@@ -1377,6 +1378,8 @@ bool AutocompleteMatch::HasInstantKeyword(
           (type ==
                omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch &&
            turl->type() == TemplateURL::OMNIBOX_API_EXTENSION &&
+           turl->is_agent_extension() &&
+           IsValidAgentExtensionKeyword(keyword) &&
            base::FeatureList::IsEnabled(
                omnibox::kFeaturedAgentExtensionSearch) &&
            associated_keyword == keyword && destination_url.is_valid() &&

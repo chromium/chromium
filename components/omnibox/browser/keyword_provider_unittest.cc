@@ -9,19 +9,24 @@
 #include <array>
 #include <map>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_scheme_classifier.h"
+#include "components/omnibox/browser/fake_autocomplete_provider_client.h"
 #include "components/omnibox/browser/mock_autocomplete_provider_client.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "components/search_engines/search_engines_switches.h"
 #include "components/search_engines/search_engines_test_environment.h"
 #include "components/search_engines/template_url.h"
@@ -593,5 +598,97 @@ TEST_F(KeywordProviderTest, OnlyMatchesWinningEngineOnConflict) {
     input.set_allow_exact_keyword_match(true);
     kw_provider_->Start(input, false);
     EXPECT_TRUE(kw_provider_->matches().empty());
+  }
+}
+
+TEST_F(KeywordProviderTest, AgentExtensionRequiresAtPrefixAndEligibility) {
+  base::test::ScopedFeatureList features(
+      omnibox::kFeaturedAgentExtensionSearch);
+  FakeAutocompleteProviderClient fake_client;
+  TemplateURLService* turl_service = fake_client.GetTemplateURLService();
+  turl_service->Load();
+  auto provider = base::MakeRefCounted<KeywordProvider>(&fake_client, nullptr);
+
+  const base::Time install_time = base::Time::FromSecondsSinceUnixEpoch(100);
+  turl_service->RegisterExtensionControlledTURL(
+      "ext_agent", "My Agent", "myagent",
+      "chrome-extension://ext_agent/?q={searchTerms}", install_time,
+      /*unscoped_mode_allowed=*/false, /*is_agent_extension=*/true);
+  // Add invalid agent-marked TemplateURLs directly to exercise the defense-in-
+  // depth keyword validity check independently of
+  // RegisterExtensionControlledTURL().
+  auto add_raw_agent = [&](const std::string& id,
+                           const std::u16string& keyword) {
+    TemplateURLData data;
+    data.SetShortName(u"Invalid Agent");
+    data.SetKeyword(keyword);
+    data.SetURL("chrome-extension://" + id + "/?q={searchTerms}");
+    ASSERT_NE(
+        turl_service->Add(std::make_unique<TemplateURL>(
+            data, TemplateURL::OMNIBOX_API_EXTENSION, id, install_time,
+            /*wants_to_be_default_engine=*/false, /*is_agent_extension=*/true)),
+        nullptr);
+  };
+  add_raw_agent("ext_bare_agent", u"bareagent");
+  add_raw_agent("ext_bare_at", u"@");
+  add_raw_agent("ext_double_at", u"@@agent");
+  turl_service->RegisterExtensionControlledTURL(
+      "ext_plain", "Plain Ext", "plain",
+      "chrome-extension://ext_plain/?q={searchTerms}", install_time,
+      /*unscoped_mode_allowed=*/false, /*is_agent_extension=*/false);
+  fake_client.set_enabled_agent_extensions(
+      {"ext_agent", "ext_bare_agent", "ext_bare_at", "ext_double_at"});
+
+  auto start_exact = [&](const std::u16string& text) {
+    AutocompleteInput input(text, metrics::OmniboxEventProto::OTHER,
+                            TestingSchemeClassifier());
+    input.set_allow_exact_keyword_match(true);
+    provider->Start(input, false);
+  };
+
+  // Dual-registered agent matches both '@myagent' and its non-agent bare
+  // 'myagent' entry; invalid agent-marked entries are rejected.
+  ASSERT_TRUE(provider->GetTemplateUrlForText(u"@myagent", turl_service));
+  ASSERT_TRUE(provider->GetTemplateUrlForText(u"myagent", turl_service));
+  EXPECT_EQ(provider->GetTemplateUrlForText(u"bareagent", turl_service),
+            nullptr);
+  EXPECT_EQ(provider->GetTemplateUrlForText(u"@", turl_service), nullptr);
+  EXPECT_EQ(provider->GetTemplateUrlForText(u"@@agent", turl_service), nullptr);
+  ASSERT_TRUE(provider->GetTemplateUrlForText(u"plain", turl_service));
+
+  start_exact(u"@myagent hello");
+  ASSERT_EQ(provider->matches().size(), 1u);
+  EXPECT_EQ(provider->matches()[0].destination_url,
+            GURL("chrome-extension://ext_agent/?q=hello"));
+  start_exact(u"myagent hello");
+  ASSERT_EQ(provider->matches().size(), 1u);
+  EXPECT_EQ(provider->matches()[0].destination_url,
+            GURL("chrome-extension://ext_agent/?q=hello"));
+  start_exact(u"bareagent hello");
+  EXPECT_TRUE(provider->matches().empty());
+  start_exact(u"@ hello");
+  for (const AutocompleteMatch& match : provider->matches()) {
+    EXPECT_NE(match.keyword, u"@");
+    EXPECT_NE(match.keyword, u"@@agent");
+  }
+  start_exact(u"@@agent hello");
+  EXPECT_TRUE(provider->matches().empty());
+
+  // Ineligible agent extension (e.g., Incognito or disabled) is rejected.
+  fake_client.set_enabled_agent_extensions({});
+  EXPECT_EQ(provider->GetTemplateUrlForText(u"@myagent", turl_service),
+            nullptr);
+  start_exact(u"@myagent hello");
+  EXPECT_TRUE(provider->matches().empty());
+
+  // Disabling kFeaturedAgentExtensionSearch rejects agent-marked entries.
+  fake_client.set_enabled_agent_extensions({"ext_agent"});
+  {
+    base::test::ScopedFeatureList disabled;
+    disabled.InitAndDisableFeature(omnibox::kFeaturedAgentExtensionSearch);
+    EXPECT_EQ(provider->GetTemplateUrlForText(u"@myagent", turl_service),
+              nullptr);
+    start_exact(u"@myagent hello");
+    EXPECT_TRUE(provider->matches().empty());
   }
 }

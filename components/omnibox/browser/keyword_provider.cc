@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_util.h"
@@ -23,9 +24,11 @@
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/browser/search_provider.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
+#include "components/search_engines/util.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/url_formatter.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
@@ -77,6 +80,20 @@ ScopedEndExtensionKeywordMode::~ScopedEndExtensionKeywordMode() {
 
 void ScopedEndExtensionKeywordMode::StayInKeywordMode() {
   delegate_ = nullptr;
+}
+
+// Returns true when `template_url` is an agent-marked extension entry that must
+// not be used for keyword matching (feature disabled, invalid agent keyword, or
+// not enabled as an agent extension in the current profile).
+bool IsDisallowedAgentExtension(const TemplateURL& template_url,
+                                const AutocompleteProviderClient* client) {
+  if (!template_url.is_agent_extension()) {
+    return false;
+  }
+  return !base::FeatureList::IsEnabled(
+             omnibox::kFeaturedAgentExtensionSearch) ||
+         !IsValidAgentExtensionKeyword(template_url.keyword()) ||
+         !client->IsEnabledAgentExtension(&template_url);
 }
 
 }  // namespace
@@ -431,6 +448,9 @@ bool KeywordProvider::CanUseTemplateUrl(const TemplateURL& template_url) const {
       extensions_delegate_ &&
       !extensions_delegate_->IsEnabledExtension(
           template_url.GetExtensionId())) {
+    return false;
+  }
+  if (IsDisallowedAgentExtension(template_url, client_)) {
     return false;
   }
   if (!template_url.CanBeUsedForKeywordMatching(client_->IsOffTheRecord())) {

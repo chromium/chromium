@@ -1758,3 +1758,54 @@ TEST_F(AutocompleteMatchTest, ACMatchKeyHash) {
   EXPECT_NE(base_hash, hasher(diff_type));
   EXPECT_NE(base_hash, hasher(diff_template));
 }
+
+TEST_F(AutocompleteMatchTest, HasInstantKeyword_FeaturedAgentExtension) {
+  base::test::ScopedFeatureList features(
+      omnibox::kFeaturedAgentExtensionSearch);
+  auto* template_url_service =
+      search_engines_test_environment_.template_url_service();
+  const base::Time install_time = base::Time::FromSecondsSinceUnixEpoch(100);
+
+  auto add_extension = [&](const std::string& id, const std::u16string& keyword,
+                           bool is_agent_extension) {
+    TemplateURLData data;
+    data.SetShortName(u"Ext");
+    data.SetKeyword(keyword);
+    data.SetURL("chrome-extension://" + id + "/?q={searchTerms}");
+    return template_url_service->Add(std::make_unique<TemplateURL>(
+        data, TemplateURL::OMNIBOX_API_EXTENSION, id, install_time,
+        /*wants_to_be_default_engine=*/false, is_agent_extension));
+  };
+  auto make_match = [](const TemplateURL* turl) {
+    AutocompleteMatch match(
+        nullptr, 1466, false,
+        omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch);
+    match.keyword = turl->keyword();
+    match.associated_keyword = turl->keyword();
+    match.destination_url = GURL(turl->url());
+    return match;
+  };
+
+  const TemplateURL* at_agent =
+      add_extension("ext_at", u"@agent", /*is_agent_extension=*/true);
+  const TemplateURL* bare_agent =
+      add_extension("ext_bare", u"agent", /*is_agent_extension=*/true);
+  const TemplateURL* bare_at_agent =
+      add_extension("ext_bare_at", u"@", /*is_agent_extension=*/true);
+  const TemplateURL* double_at_agent =
+      add_extension("ext_double_at", u"@@agent", /*is_agent_extension=*/true);
+  const TemplateURL* at_plain =
+      add_extension("ext_plain", u"@plain", /*is_agent_extension=*/false);
+
+  EXPECT_TRUE(make_match(at_agent).HasInstantKeyword(template_url_service));
+  EXPECT_FALSE(make_match(bare_agent).HasInstantKeyword(template_url_service));
+  EXPECT_FALSE(
+      make_match(bare_at_agent).HasInstantKeyword(template_url_service));
+  EXPECT_FALSE(
+      make_match(double_at_agent).HasInstantKeyword(template_url_service));
+  EXPECT_FALSE(make_match(at_plain).HasInstantKeyword(template_url_service));
+
+  base::test::ScopedFeatureList disabled;
+  disabled.InitAndDisableFeature(omnibox::kFeaturedAgentExtensionSearch);
+  EXPECT_FALSE(make_match(at_agent).HasInstantKeyword(template_url_service));
+}
