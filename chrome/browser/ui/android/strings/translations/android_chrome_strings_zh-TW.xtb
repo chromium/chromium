@@ -815,7 +815,7 @@
 <translation id="4188221736490993796">按 Z 到 A 排序</translation>
 <translation id="4188638484665452040">已取消固定 Gemini</translation>
 <translation id="4189344235004694858">{NUM_REVOKED_PERMISSIONS,plural, =1{由於偵測到垃圾/欺詐內容，因此 Chrome 已停止顯示來自該網站的通知}other{由於偵測到垃圾/欺詐內容，因此 Chrome 已停止顯示來自這些網站的通知}}</translation>
-<translation id="4195643157523330669">在新分頁中開啟</translation>
+<translation id="4195643157523330669">在新分頁開啟</translation>
 <translation id="4195814663415092787">繼續先前進度</translation>
 <translation id="4197828496439691735">{NUM_TABS,plural, =1{這部裝置上的 1 個分頁}other{這部裝置上的 # 個分頁}}</translation>
 <translation id="4198268995694216131">其他網站</translation>
@@ -934,7 +934,7 @@
 <translation id="4601095002996233687">提供深入掃描功能，檢查是否有可疑的下載內容。</translation>
 <translation id="4604434672720336227">退出 Chrome</translation>
 <translation id="4606559747793337066">網站或應用程式要求以私密方式預先載入網頁上的連結時，Chrome 會透過 Google 伺服器加密網頁並預先載入，且不會使用 Cookie。這麼做可在預先載入網站中隱藏你的身分。</translation>
-<translation id="4619615317237390068">在其他裝置上開啟的分頁</translation>
+<translation id="4619615317237390068">其他裝置上的分頁</translation>
 <translation id="4624065194742029982">Chrome 無痕模式</translation>
 <translation id="4628972300801601502">360° 立體</translation>
 <translation id="4634124774493850572">使用密碼</translation>
@@ -1122,7 +1122,7 @@
 <translation id="5319359161174645648">Google 推薦使用 Chrome</translation>
 <translation id="5323501626199324454">在 Google 帳戶中管理</translation>
 <translation id="5326246328175179736">無法使用此帳戶登入</translation>
-<translation id="5327248766486351172">姓名</translation>
+<translation id="5327248766486351172">名稱</translation>
 <translation id="5328542107300944283">使用 <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> 的帳戶操作</translation>
 <translation id="5338596104773193991"><ph name="TAB_TITLE" />，正在分享內容的無痕分頁</translation>
 <translation id="5342314432463739672">權限要求</translation>
@@ -1279,7 +1279,7 @@
 <translation id="6000066717592683814">繼續使用 Google</translation>
 <translation id="6000860861660592745">已儲存選擇</translation>
 <translation id="6002122790816966947">你的裝置</translation>
-<translation id="6011308810877101166">改善搜尋建議</translation>
+<translation id="6011308810877101166">改良搜尋建議</translation>
 <translation id="6013305291643746595">由舊到新排序</translation>
 <translation id="6022659036123304283">打造專屬的 Chrome</translation>
 <translation id="6023820583797130428">開啟選單即可返回</translation>
@@ -1406,7 +1406,7 @@
 <translation id="641643625718530986">列印…</translation>
 <translation id="6433501201775827830">選擇搜尋引擎</translation>
 <translation id="6434309073475700221">捨棄</translation>
-<translation id="6435307030888827407">保持登出狀態</translation>
+<translation id="6435307030888827407">保持登出</translation>
 <translation id="6437162790453527153">只要在裝置上登入帳戶，即可存取你的書籤和其他資訊</translation>
 <translation id="6437478888915024427">頁面資訊</translation>
 <translation id="6440291723980579689">網頁只會在開啟後載入</translation>
@@ -1626,7 +1626,7 @@
 <translation id="7182051712900867547">使用其他帳戶</translation>
 <translation id="7182520625618447753">你可以將網址列放在頂端或移至底部，上網瀏覽更順手</translation>
 <translation id="7183517696921903380">應用程式篩選功能表已開啟。</translation>
-<translation id="7186568385131859684">控管在各項 Google 服務中將瀏覽記錄和其他資料搭配使用的方式</translation>
+<translation id="7186568385131859684">控管各項 Google 服務搭配使用瀏覽記錄和其他資料的方式</translation>
 <translation id="7189516830800112767">{NUM_TABS,plural, =1{再次按下 ^W 即可關閉固定分頁}other{再次按下 ^W 即可關閉固定分頁}}</translation>
 <translation id="7190921792980745354">要封鎖<ph name="MEMBER_FULL_NAME" />嗎？</translation>
 <translation id="7191430249889272776">已在背景開啟分頁。</translation>
@@ -1890,7 +1890,7 @@
 <translation id="813082847718468539">查看網站資訊</translation>
 <translation id="8135406045838672858">自動使用「<ph name="APP_NAME" />」開啟下載的 PDF</translation>
 <translation id="8136382224326893">{NUM_TABS,plural, =1{收到 1 個連結}other{收到 # 個連結}}</translation>
-<translation id="8137562778192957619">你不需要記住這組密碼，系統會將密碼儲存至 Google 密碼管理工具中。</translation>
+<translation id="8137562778192957619">你不需要記住這組密碼，因為會儲存至 Google 密碼管理工具。</translation>
 <translation id="8149825829235553327">保護無痕分頁</translation>
 <translation id="8151185429379586178">開發人員工具</translation>
 <translation id="8152331954420209374">開啟智慧鏡頭</translation>
@@ -1968,7 +1968,7 @@
 <translation id="8428213095426709021">設定</translation>
 <translation id="8430824733382774043">僅分享螢幕截圖</translation>
 <translation id="8434837876193928924">分頁群組詳細資料</translation>
-<translation id="8438566539970814960">改善搜尋和瀏覽體驗</translation>
+<translation id="8438566539970814960">改進搜尋和瀏覽體驗</translation>
 <translation id="8439974325294139057"><ph name="LANG" /> - 這個語言套件已下載完成，請重新啟動 <ph name="APP_NAME" />。</translation>
 <translation id="8442258441309440798">沒有任何報導</translation>
 <translation id="8443209985646068659">無法更新 Chrome</translation>
@@ -2061,7 +2061,7 @@
 <translation id="874918643257405732">將此分頁加入書籤</translation>
 <translation id="8754448020583829686">複製 (不含連結)</translation>
 <translation id="8756969031206844760">要更新密碼嗎？</translation>
-<translation id="8765470054473112089">在網址列或搜尋框中輸入時，Chrome 會將你輸入的內容傳送給預設搜尋引擎，提供更符合需求的搜尋建議。這項功能在無痕模式中為關閉狀態。</translation>
+<translation id="8765470054473112089">在網址列或搜尋框輸入時，Chrome 會將內容傳送給預設搜尋引擎，提供更符合需求的搜尋建議。這項功能在無痕模式為關閉狀態。</translation>
 <translation id="8765617695893461815">{NUM_PASSWORDS,plural, =1{Chrome 發現低強度密碼，建議提高密碼強度}other{Chrome 發現 # 個低強度密碼，建議提高密碼強度}}</translation>
 <translation id="8766529642647037772">要建立類似的醒目顯示連結嗎？</translation>
 <translation id="8769783688897433958">查看網站資訊和權限</translation>

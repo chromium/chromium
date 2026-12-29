@@ -283,7 +283,7 @@
 <translation id="1637505162081889933"><ph name="NUM_DEVICES" /> 部裝置</translation>
 <translation id="1639239467298939599">載入中</translation>
 <translation id="1647986356840967552">上一頁</translation>
-<translation id="1651914502370159744">開啟歷史記錄頁面</translation>
+<translation id="1651914502370159744">開啟記錄頁面</translation>
 <translation id="1657937299377480641">你必須要求家長授予權限，才能再次登入帳戶並存取教育資源</translation>
 <translation id="1660405268563702784">「<ph name="APP_NAME" />」有可用的更新</translation>
 <translation id="1664497218584335032">網站想使用應用程式開啟這個連結。</translation>
@@ -1799,7 +1799,7 @@
 <translation id="5319712128756744240">配對新裝置</translation>
 <translation id="5322611492012084517">找不到你的手機</translation>
 <translation id="5323994101633366939">隱藏桌面名稱</translation>
-<translation id="5327248766486351172">姓名</translation>
+<translation id="5327248766486351172">名稱</translation>
 <translation id="5327570636534774768">這個裝置的標記狀態是由其他網域管理。請先從該網域取消佈建裝置，再設定展示模式。</translation>
 <translation id="532943162177641444">在 <ph name="PHONE_NAME" /> 上輕觸通知，即可設定可供這個裝置使用的可攜式無線基地台。</translation>
 <translation id="5329548388331921293">連線中...</translation>
