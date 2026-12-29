@@ -33,8 +33,10 @@ import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ApplicationStatus.ActivityStateListener;
 import org.chromium.base.ApplicationStatus.WindowFocusChangedListener;
+import org.chromium.base.CallbackController;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ObserverList;
+import org.chromium.base.Promise;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -95,7 +97,7 @@ public abstract class FullscreenHtmlApiHandlerBase
             ObservableSuppliers.createNonNull(false);
 
     private final NonNullObservableSupplier<Boolean> mAreControlsHidden;
-    private boolean mExitFullscreenOnStop;
+    private final boolean mExitFullscreenOnStop;
     private final ObserverList<FullscreenManager.Observer> mObservers = new ObserverList<>();
 
     // We need to cache WebContents/ContentView since we are setting fullscreen UI state on
@@ -123,9 +125,14 @@ public abstract class FullscreenHtmlApiHandlerBase
     // The tab a same-display fullscreen request was accepted for, until that tab becomes
     // mTabInFullscreen, an exit clears it, or the tab is destroyed. The request wrote
     // FULLSCREEN_OPTIONS on this tab, so an exit-all can clear it even if the active tab changed
-    // while the request was parked or deferred. Not set for cross-display requests: the handler
-    // that receives those is about to be destroyed, and the tab's attributes must survive it.
+    // while the request was parked or deferred. Not set for a cross-display request until its move
+    // completes: the move may recreate the activity, and the tab's attributes must survive that.
     private @Nullable Tab mTabPendingFullscreen;
+
+    // The task move that the latest cross-display request is waiting for. While it is set, stopping
+    // the activity does not exit fullscreen, as the move may be recreating the activity.
+    private @Nullable Promise<Pair<Integer, Rect>> mPendingDisplayMove;
+    private final CallbackController mCallbackController = new CallbackController();
 
     private boolean mDisplayEdgeToEdgeFullscreenToBeExited;
     private boolean mIsInMultiWindowMode;
@@ -407,6 +414,7 @@ public abstract class FullscreenHtmlApiHandlerBase
                             // reparenting.
                             return;
                         }
+                        mPendingDisplayMove = null;
                         // FullscreenManagerDelegate#onExitFullscreen exits all fullscreen modes
                         // (including browser immersive mode) when given `null`, whereas passing a
                         // non-null `tab` only exits tab-initiated fullscreen for that tab. On tab
@@ -456,6 +464,8 @@ public abstract class FullscreenHtmlApiHandlerBase
                     public void onDidFinishNavigationInPrimaryMainFrame(
                             Tab tab, NavigationHandle navigation) {
                         if (!navigation.isSameDocument() && tab == modelSelector.getCurrentTab()) {
+                            // The new page did not ask for fullscreen.
+                            mPendingDisplayMove = null;
                             mFullscreenManagerDelegate.onExitFullscreen(
                                     isPersistentImmersiveModeEnabled() ? tab : null);
                             if (!isPersistentImmersiveModeEnabled()) return;
@@ -561,6 +571,7 @@ public abstract class FullscreenHtmlApiHandlerBase
             clearFullscreenAttributes(mTabPendingFullscreen);
         }
         mTabPendingFullscreen = null;
+        mPendingDisplayMove = null;
         setFullscreenOptions(tab, options, displayId);
         if (sameDisplay && displayId != INVALID_DISPLAY && tab != mTabInFullscreen) {
             mTabPendingFullscreen = tab;
@@ -612,10 +623,6 @@ public abstract class FullscreenHtmlApiHandlerBase
         // Storing the starting position needed for rollback on fullscreen exit.
         storeFullscreenStartingPosition(tab);
 
-        // When switching display the owning ChromeActivity will be destroyed and the Fullscreen
-        // handler will be recreated with this variable set to the intended value.
-        mExitFullscreenOnStop = false;
-
         // Activity.moveTaskTo requires valid target boundaries to be set, we are using the target
         // display size.
         DisplayManager displayManager =
@@ -624,7 +631,33 @@ public abstract class FullscreenHtmlApiHandlerBase
         Rect targetBounds = new Rect();
         display.getRectSize(targetBounds);
 
-        tryToMoveTaskTo(options.displayId, targetBounds);
+        Promise<Pair<Integer, Rect>> move = tryToMoveTaskTo(options.displayId, targetBounds);
+        mPendingDisplayMove = move;
+        move.then(
+                mCallbackController.makeCancelable(_ -> onTaskMoved(move, tab, options)),
+                mCallbackController.makeCancelable(
+                        _ -> {
+                            if (move == mPendingDisplayMove) mPendingDisplayMove = null;
+                        }));
+    }
+
+    /**
+     * Enters fullscreen after the task moved to another display, unless the move recreates the
+     * activity, e.g. because the displays differ in density. The new activity enters it then.
+     */
+    private void onTaskMoved(
+            Promise<Pair<Integer, Rect>> move, Tab tab, FullscreenOptions options) {
+        if (move != mPendingDisplayMove) return;
+        // The activity is being recreated if its tabs are detached. Keep mPendingDisplayMove set
+        // then, so that stopping this activity does not exit fullscreen.
+        if (tab.isDetachedFromActivity()) return;
+        mPendingDisplayMove = null;
+        if (tab != mTab) return;
+        // The window is on the requested display now, so enter fullscreen where it is.
+        onEnterFullscreen(
+                tab,
+                new FullscreenOptions(
+                        options.showNavigationBar, options.showStatusBar, INVALID_DISPLAY));
     }
 
     private void storeFullscreenStartingPosition(Tab tab) {
@@ -687,16 +720,16 @@ public abstract class FullscreenHtmlApiHandlerBase
         clearFullscreenAttributes(from);
     }
 
-    private void tryToMoveTaskTo(long displayId, Rect targetBounds) {
+    private Promise<Pair<Integer, Rect>> tryToMoveTaskTo(long displayId, Rect targetBounds) {
         final ActivityManager.AppTask appTask =
                 AndroidTaskUtils.getAppTaskFromId(mActivity, mActivity.getTaskId());
         if (appTask == null) {
-            return;
+            return Promise.rejected();
         }
 
-        // TODO(crbug.com/441031399): Right now we do not care about window move result. Maybe we
+        // TODO(crbug.com/441031399): Right now we do not handle failed window moves. Maybe we
         // should trace the statistics here.
-        AndroidTaskUtils.moveTaskTo(appTask, (int) displayId, targetBounds);
+        return AndroidTaskUtils.moveTaskToWithPromise(appTask, (int) displayId, targetBounds);
     }
 
     private void ensureTaskMovedToFront() {
@@ -906,6 +939,7 @@ public abstract class FullscreenHtmlApiHandlerBase
 
     @Override
     public void exitPersistentFullscreenMode() {
+        mPendingDisplayMove = null;
         // Return to the original starting position and bounds if the fullscreen was opening on
         // another display.
         returnFromTargetScreenIfNeeded();
@@ -1211,7 +1245,9 @@ public abstract class FullscreenHtmlApiHandlerBase
 
     @Override
     public void onActivityStateChange(Activity activity, int newState) {
-        if (newState == ActivityState.STOPPED && mExitFullscreenOnStop) {
+        if (newState == ActivityState.STOPPED
+                && mExitFullscreenOnStop
+                && mPendingDisplayMove == null) {
             if (isPersistentImmersiveModeEnabled()
                     && activity.isChangingConfigurations()
                     && mIsBrowserImmersiveSessionActive) {
@@ -1305,6 +1341,7 @@ public abstract class FullscreenHtmlApiHandlerBase
         releaseStatusBarHiddenToken();
         mTab = null;
         mTabPendingFullscreen = null;
+        mCallbackController.destroy();
         setContentView(null);
         mHandler.removeCallbacksAndMessages(null);
         if (mActiveTabObserver != null) mActiveTabObserver.destroy();

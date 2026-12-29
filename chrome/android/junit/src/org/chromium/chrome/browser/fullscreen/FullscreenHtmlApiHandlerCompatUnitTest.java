@@ -56,6 +56,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ActivityState;
 import org.chromium.base.FakeTimeTestRule;
+import org.chromium.base.Promise;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -145,6 +146,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
     private FullscreenHtmlApiHandlerCompat mFullscreenHtmlApiHandlerCompat;
     private SettableNonNullObservableSupplier<Boolean> mAreControlsHidden;
     private UserDataHost mHost;
+    private Promise<Pair<Integer, Rect>> mMovePromise = new Promise<>();
 
     public static class FullscreenTestActivity extends Activity {
         public final HashMap<Integer, Integer> mCounters = new HashMap<>();
@@ -759,6 +761,10 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         AndroidTaskUtils.setAppTaskForTesting(Mockito.mock(ActivityManager.AppTask.class));
         AndroidTaskUtils.MoveTaskDelegate moveTaskDelegate =
                 Mockito.mock(AndroidTaskUtils.MoveTaskDelegate.class);
+        Mockito.lenient()
+                .doAnswer(_ -> mMovePromise)
+                .when(moveTaskDelegate)
+                .moveTaskToWithPromise(any(), anyInt(), any());
         AndroidTaskUtils.setMoveTaskDelegateForTesting(moveTaskDelegate);
         return moveTaskDelegate;
     }
@@ -813,7 +819,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 mTab, new FullscreenOptions(false, false, getActivityDisplayId()));
 
-        verify(moveTaskDelegate, never()).moveTaskTo(any(), anyInt(), any());
+        verify(moveTaskDelegate, never()).moveTaskToWithPromise(any(), anyInt(), any());
         assertTrue(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
         assertStoredDisplay(mTab, getActivityDisplayId());
     }
@@ -827,7 +833,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 mTab, new FullscreenOptions(false, false, INVALID_DISPLAY));
 
-        verify(moveTaskDelegate, never()).moveTaskTo(any(), anyInt(), any());
+        verify(moveTaskDelegate, never()).moveTaskToWithPromise(any(), anyInt(), any());
         assertTrue(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
         assertStoredDisplay(mTab, getActivityDisplayId());
     }
@@ -969,7 +975,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
                 mTab, new FullscreenOptions(false, false, otherDisplayId));
 
-        verify(moveTaskDelegate).moveTaskTo(any(), eq(otherDisplayId), any());
+        verify(moveTaskDelegate).moveTaskToWithPromise(any(), eq(otherDisplayId), any());
         assertStoredDisplay(mTab, otherDisplayId);
 
         // The cross-display branch does not track the tab as pending, so an exit-all with a
@@ -2063,5 +2069,123 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
                 .onHidden(mTab, TabHidingType.ACTIVITY_HIDDEN);
 
         verify(delegate, times(1)).onExitFullscreen(null);
+    }
+
+    /**
+     * Requests fullscreen on another display with a handler that exits fullscreen on stop.
+     *
+     * @return The task move, for the test to complete.
+     */
+    private Promise<Pair<Integer, Rect>> requestCrossDisplayFullscreen() {
+        // Tests in which the tab must not enter fullscreen leave some of the setup unused.
+        mMockitoRule.strictness(Strictness.LENIENT);
+        mFullscreenHtmlApiHandlerCompat = createHandler(/* exitFullscreenOnStop= */ true);
+        initializeWithRegisteredTab();
+        setUpTabForEnteredFullscreen();
+        setUpWindowMove();
+        return requestFullscreenOnNewDisplay();
+    }
+
+    private Promise<Pair<Integer, Rect>> requestFullscreenOnNewDisplay() {
+        mMovePromise = new Promise<>();
+        mFullscreenHtmlApiHandlerCompat.onEnterFullscreen(
+                mTab,
+                new FullscreenOptions(
+                        false, false, ShadowDisplayManager.addDisplay("w1920dp-h1080dp")));
+        return mMovePromise;
+    }
+
+    private void completeMove(Promise<Pair<Integer, Rect>> move) {
+        move.fulfill(Pair.create((int) getActivityDisplayId(), new Rect()));
+        ShadowLooper.idleMainLooper();
+    }
+
+    /** Stops the activity and returns whether that exits fullscreen. */
+    private boolean stopExitsFullscreen() {
+        FullscreenManagerDelegate delegate = Mockito.mock(FullscreenManagerDelegate.class);
+        mFullscreenHtmlApiHandlerCompat.setFullscreenManagerDelegate(delegate);
+        mFullscreenHtmlApiHandlerCompat.onActivityStateChange(mActivity, ActivityState.STOPPED);
+        return !Mockito.mockingDetails(delegate).getInvocations().isEmpty();
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testCrossDisplayMove_activitySurvives_entersFullscreen() {
+        Promise<Pair<Integer, Rect>> move = requestCrossDisplayFullscreen();
+        assertFalse(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
+
+        completeMove(move);
+
+        assertTrue(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
+        assertEquals(mTab, mFullscreenHtmlApiHandlerCompat.getTabInFullscreenForTesting());
+        assertStoredDisplay(mTab, getActivityDisplayId());
+        assertNotNull(TabAttributes.from(mTab).get(TabAttributeKeys.FULLSCREEN_START_POSITION));
+        assertTrue(stopExitsFullscreen());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testCrossDisplayMove_activityRecreated_leavesFullscreenToNewActivity() {
+        Promise<Pair<Integer, Rect>> move = requestCrossDisplayFullscreen();
+
+        doReturn(true).when(mTab).isDetachedFromActivity();
+        completeMove(move);
+
+        assertFalse(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
+        assertFalse(stopExitsFullscreen());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testCrossDisplayMove_exitDuringMove_doesNotEnterFullscreen() {
+        Promise<Pair<Integer, Rect>> move = requestCrossDisplayFullscreen();
+
+        mFullscreenHtmlApiHandlerCompat.onExitFullscreen(mTab);
+        completeMove(move);
+
+        assertFalse(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testCrossDisplayMove_tabHiddenDuringMove_doesNotEnterFullscreen() {
+        Promise<Pair<Integer, Rect>> move = requestCrossDisplayFullscreen();
+        mFullscreenHtmlApiHandlerCompat.setFullscreenManagerDelegate(_ -> {});
+
+        mFullscreenHtmlApiHandlerCompat
+                .getTabFullscreenObserverForTesting()
+                .onHidden(mTab, TabHidingType.CHANGED_TABS);
+        completeMove(move);
+
+        assertFalse(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testCrossDisplayMove_navigationDuringMove_doesNotEnterFullscreen() {
+        Promise<Pair<Integer, Rect>> move = requestCrossDisplayFullscreen();
+        mFullscreenHtmlApiHandlerCompat.setFullscreenManagerDelegate(_ -> {});
+        doReturn(mTab).when(mTabModelSelector).getCurrentTab();
+
+        mFullscreenHtmlApiHandlerCompat
+                .getTabFullscreenObserverForTesting()
+                .onDidFinishNavigationInPrimaryMainFrame(
+                        mTab, Mockito.mock(NavigationHandle.class));
+        completeMove(move);
+
+        assertFalse(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testCrossDisplayMove_superseded_waitsForLatestMove() {
+        Promise<Pair<Integer, Rect>> firstMove = requestCrossDisplayFullscreen();
+        Promise<Pair<Integer, Rect>> secondMove = requestFullscreenOnNewDisplay();
+
+        completeMove(firstMove);
+        assertFalse(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
+
+        completeMove(secondMove);
+        assertTrue(mFullscreenHtmlApiHandlerCompat.getPersistentFullscreenMode());
     }
 }
