@@ -485,9 +485,6 @@ class ContextualTasksUIBase::CookieJarObserver
     if (!url_loader_factory) {
       return;
     }
-    // TODO(crbug.com/582864907): Audit the `gaia_auth_list_accounts` traffic
-    // annotation and `BrowserSignin: 0` policy description for web-cookie-only
-    // and Off-The-Record callers.
     gaia_auth_fetcher_ = std::make_unique<GaiaAuthFetcher>(
         this, gaia::GaiaSource(gaia::GaiaSource::kChrome, "&mo=1"),
         std::move(url_loader_factory));

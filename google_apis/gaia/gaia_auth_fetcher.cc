@@ -476,8 +476,12 @@ void GaiaAuthFetcher::StartListAccounts() {
             "authentication cookies."
           trigger:
             "This request is part of Gaia Auth API, and is triggered whenever "
-            "the list of all available accounts in the Google authentication "
-            "cookies is required."
+            "the list of accounts in the profile's Google authentication "
+            "cookies is required (for example, when Google authentication "
+            "cookies change or a feature inspects Google web accounts, "
+            "including when signed out of the Chrome browser or in "
+            "Off-The-Record profiles; some callers send it even when no "
+            "Google authentication cookies are present)."
           data: "None."
           destination: GOOGLE_OWNED_SERVICE
           legacy_api_url: "https://accounts.google.com/ListAccounts"
@@ -486,13 +490,20 @@ void GaiaAuthFetcher::StartListAccounts() {
           cookies_allowed: YES
           cookies_store: "user"
           setting:
-            "This feature cannot be disabled in settings, but if the user "
-            "signs out of Chrome, this request would not be made."
-          chrome_policy {
-            BrowserSignin {
-              BrowserSignin: 0
-            }
-          }
+            "This feature cannot be disabled in settings. It sends the "
+            "profile's Google authentication cookies regardless of Chrome "
+            "browser sign-in state. Blocking cookies for accounts.google.com "
+            "prevents them from being stored or sent (clearing removes "
+            "existing ones), though the request itself may still be made "
+            "without cookies."
+          policy_exception_justification:
+            "Not implemented. BrowserSignin only controls signing in to the "
+            "Chrome browser and does not prevent Google web sign-in or "
+            "reading Google authentication cookies. Disabling this request "
+            "globally would break features that rely on Google web "
+            "account state (such as account consistency and support for child "
+            "accounts); top-level features and cookie policies control "
+            "whether Google authentication cookies are used."
         })");
   net::HttpRequestHeaders headers;
   headers.SetHeader("Origin", "https://www.google.com");

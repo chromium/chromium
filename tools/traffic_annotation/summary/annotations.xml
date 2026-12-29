@@ -73,7 +73,7 @@ Refer to README.md for content description and update process.
  <item id="ftl_registration_manager" added_in_milestone="86" content_hash_code="06eac042" os_list="linux,windows,chromeos,android,mac" file_path="remoting/signaling/ftl_registration_manager.cc" />
  <item id="gaia_auth_check_connection_info" added_in_milestone="62" content_hash_code="07839068" os_list="linux,windows,chromeos,android,mac" file_path="google_apis/gaia/gaia_auth_fetcher.cc" />
  <item id="gaia_auth_exchange_device_id" added_in_milestone="62" content_hash_code="02b79e89" os_list="linux,windows,chromeos,android,mac" file_path="google_apis/gaia/gaia_auth_fetcher.cc" />
- <item id="gaia_auth_list_accounts" added_in_milestone="62" content_hash_code="07bcbcd1" os_list="linux,windows,chromeos,android,mac" file_path="google_apis/gaia/gaia_auth_fetcher.cc" />
+ <item id="gaia_auth_list_accounts" added_in_milestone="62" content_hash_code="0742a05f" os_list="linux,windows,chromeos,android,mac" file_path="google_apis/gaia/gaia_auth_fetcher.cc" />
  <item id="gaia_auth_log_out" added_in_milestone="62" content_hash_code="05ef7941" os_list="linux,windows,chromeos,android,mac" file_path="google_apis/gaia/gaia_auth_fetcher.cc" />
  <item id="gaia_auth_multilogin" added_in_milestone="70" content_hash_code="05bde50d" os_list="linux,windows,chromeos,android,mac" file_path="google_apis/gaia/gaia_auth_fetcher.cc" />
  <item id="gaia_auth_revoke_token" added_in_milestone="62" content_hash_code="03058592" os_list="linux,windows,chromeos,android,mac" file_path="google_apis/gaia/gaia_auth_fetcher.cc" />
