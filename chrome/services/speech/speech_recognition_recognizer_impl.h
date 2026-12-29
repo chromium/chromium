@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "base/containers/circular_deque.h"
 #include "base/containers/flat_map.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
@@ -151,7 +152,19 @@ class SpeechRecognitionRecognizerImpl
 
   bool mask_offensive_words() { return mask_offensive_words_; }
 
+  // Snapshots `total_audio_duration_` into `soda_audio_time_offset_` and
+  // resets per-instance dropped-silence tracking. Call whenever a new SODA
+  // instance is initialized so timestamps stay continuous.
+  void UpdateSodaAudioTimeOffset();
+
  private:
+  struct DroppedSilenceGap {
+    // SODA-local audio time at which silent audio was dropped.
+    base::TimeDelta soda_audio_time;
+    // Total duration of silent audio dropped at `soda_audio_time`.
+    base::TimeDelta dropped_duration;
+  };
+
   void ResetSodaWithNewLanguage(const std::string& language_name,
                                 bool config_exists);
 
@@ -213,6 +226,21 @@ class SpeechRecognitionRecognizerImpl
 
   // Whether MarkDone() has been called.
   bool marked_done_ = false;
+
+  // Cumulative duration of audio received in this session, including buffers
+  // dropped by `skip_continuously_empty_audio`.
+  base::TimeDelta total_audio_duration_;
+
+  // Base offset added to SODA-local audio timestamps for the current SODA
+  // instance, plus any finalized dropped-silence gaps.
+  base::TimeDelta soda_audio_time_offset_;
+
+  // Cumulative duration of audio forwarded to the current SODA instance.
+  base::TimeDelta soda_forwarded_audio_duration_;
+
+  // Coalesced intervals of silent audio dropped while the current SODA
+  // instance remained alive, ordered by strictly increasing `soda_audio_time`.
+  base::circular_deque<DroppedSilenceGap> dropped_silence_gaps_;
 
   // Tracks which media timestamps originated speech transcriptions.
   // This is reset (and pending estimated are lost) every time SODA is reset.

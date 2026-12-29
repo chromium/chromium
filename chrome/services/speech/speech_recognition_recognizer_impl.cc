@@ -370,11 +370,13 @@ void SpeechRecognitionRecognizerImpl::OnRecognitionEvent(
     //
     // Indeed, due to threading, there might be `OnRecognitionEvent()` calls in
     // flight from a previous SODA session, which arrive after
-    // `timestamp_estimator_` is reset. If the `timing_info` passed to the new
-    // estimator is out of bounds, nothing happens and `media_timestamps` will
-    // be empty. If the `timing_info` is in bounds, `media_timestamps` will have
-    // the wrong timestamps, and those timestamps will also be missing from
-    // future transcriptions.
+    // `timestamp_estimator_` and `soda_audio_time_offset_` are updated on
+    // non-silence resets. If the `timing_info` passed to the new estimator is
+    // out of bounds, nothing happens and `media_timestamps` will be empty. If
+    // the `timing_info` is in bounds, `media_timestamps` will have the wrong
+    // timestamps, and those timestamps will also be missing from future
+    // transcriptions. Similarly, such in-flight results receive the new
+    // `soda_audio_time_offset_`.
     //
     // Correctly handling this scenario would add a fair bit more complexity,
     // which might not be warranted at this time.
@@ -392,6 +394,54 @@ void SpeechRecognitionRecognizerImpl::OnRecognitionEvent(
       timing_info.originating_media_timestamps = std::move(media_timestamps);
     } else {
       timing_info.originating_media_timestamps.reset();
+    }
+
+    // Offset SODA-local timestamps by the base offset for the current SODA
+    // instance plus any silent intervals dropped before each timestamp.
+    auto offset_soda_time = [&](base::TimeDelta soda_time,
+                                bool include_boundary) {
+      base::TimeDelta mapped = soda_time + soda_audio_time_offset_;
+      for (const auto& gap : dropped_silence_gaps_) {
+        if (include_boundary ? gap.soda_audio_time <= soda_time
+                             : gap.soda_audio_time < soda_time) {
+          mapped += gap.dropped_duration;
+        } else {
+          break;
+        }
+      }
+      return mapped;
+    };
+
+    const base::TimeDelta raw_start = timing_info.audio_start_time;
+    const base::TimeDelta raw_end = timing_info.audio_end_time;
+    const base::TimeDelta mapped_start =
+        offset_soda_time(raw_start, /*include_boundary=*/true);
+    const base::TimeDelta mapped_end = std::max(
+        offset_soda_time(raw_end, /*include_boundary=*/false), mapped_start);
+    if (timing_info.hypothesis_parts.has_value() &&
+        !dropped_silence_gaps_.empty()) {
+      base::TimeDelta prev_offset;
+      const base::TimeDelta max_offset = mapped_end - mapped_start;
+      for (auto& part : *timing_info.hypothesis_parts) {
+        const base::TimeDelta raw_word_time =
+            raw_start + part.hypothesis_part_offset;
+        const base::TimeDelta mapped_word_time =
+            offset_soda_time(raw_word_time, /*include_boundary=*/true);
+        part.hypothesis_part_offset = std::clamp(
+            mapped_word_time - mapped_start, prev_offset, max_offset);
+        prev_offset = part.hypothesis_part_offset;
+      }
+    }
+    timing_info.audio_start_time = mapped_start;
+    timing_info.audio_end_time = mapped_end;
+
+    if (event.is_final) {
+      while (!dropped_silence_gaps_.empty() &&
+             dropped_silence_gaps_.front().soda_audio_time <= raw_start) {
+        soda_audio_time_offset_ +=
+            dropped_silence_gaps_.front().dropped_duration;
+        dropped_silence_gaps_.pop_front();
+      }
     }
   }
 
@@ -425,6 +475,12 @@ void SpeechRecognitionRecognizerImpl::OnRecognitionStoppedCallback() {
   if (client_remote_.is_bound()) {
     client_remote_->OnSpeechRecognitionStopped();
   }
+}
+
+void SpeechRecognitionRecognizerImpl::UpdateSodaAudioTimeOffset() {
+  soda_audio_time_offset_ = total_audio_duration_;
+  soda_forwarded_audio_duration_ = base::TimeDelta();
+  dropped_silence_gaps_.clear();
 }
 
 SpeechRecognitionRecognizerImpl::SpeechRecognitionRecognizerImpl(
@@ -558,6 +614,21 @@ void SpeechRecognitionRecognizerImpl::SendAudioToSpeechRecognitionService(
       // and release the SODA instance to free memory until non-empty audio
       // resumes.
       ReleaseSodaForSilence();
+      total_audio_duration_ += buffer_duration.value();
+      // When SODA stays alive across dropped silence (e.g. ChromeOS, where
+      // `ReleaseSodaForSilence()` is a no-op), record the gap at the current
+      // forwarded audio time so delayed pre-gap results are not shifted.
+      if (!soda_released_for_silence_ && !marked_done_) {
+        if (!dropped_silence_gaps_.empty() &&
+            dropped_silence_gaps_.back().soda_audio_time ==
+                soda_forwarded_audio_duration_) {
+          dropped_silence_gaps_.back().dropped_duration +=
+              buffer_duration.value();
+        } else {
+          dropped_silence_gaps_.push_back(
+              {soda_forwarded_audio_duration_, buffer_duration.value()});
+        }
+      }
 
       // Forward `media_start_pts` since we can seek into the middle of long
       // stretches of silence.
@@ -570,6 +641,10 @@ void SpeechRecognitionRecognizerImpl::SendAudioToSpeechRecognitionService(
 
   // OK, everything is verified, let's send the audio.
   SendAudioToSpeechRecognitionServiceInternal(std::move(buffer));
+  // Accumulate after sending so any SODA reset triggered inside `*Internal()`
+  // snapshots the duration preceding this buffer.
+  total_audio_duration_ += buffer_duration.value();
+  soda_forwarded_audio_duration_ += buffer_duration.value();
 
   // Update `timestamp_estimator_` after sending audio to SODA, since it might
   // be reset along with SODA after audio parameter changes.
@@ -806,6 +881,7 @@ void SpeechRecognitionRecognizerImpl::ResetSoda() {
   soda_client_->Reset(config, sample_rate_, channel_count_);
   if (soda_client_->IsInitialized()) {
     soda_released_for_silence_ = false;
+    UpdateSodaAudioTimeOffset();
   }
 
   timestamp_estimator_ = std::make_unique<SpeechTimestampEstimator>();

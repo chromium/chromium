@@ -19,6 +19,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "chrome/services/speech/soda/mock_soda_client.h"
 #include "chrome/services/speech/speech_recognition_recognizer_impl.h"
 #include "media/base/media_switches.h"
@@ -71,6 +72,7 @@ class SodaSpeechRecognizerImplTest
     EXPECT_FALSE(recognition_started_ ^ recognition_ended_);
     EXPECT_FALSE(audio_started_ ^ audio_ended_);
     EXPECT_FALSE(sound_started_ ^ sound_ended_);
+    EXPECT_EQ(sound_started_count_, sound_ended_count_);
   }
 
   // media::mojom::SpeechRecognitionRecognizer implementation.
@@ -121,12 +123,14 @@ class SodaSpeechRecognizerImplTest
 
   void SoundStarted() override {
     sound_started_ = true;
+    ++sound_started_count_;
     CheckEventsConsistency();
     MaybeQuit();
   }
 
   void SoundEnded() override {
     sound_ended_ = true;
+    ++sound_ended_count_;
     CheckEventsConsistency();
     MaybeQuit();
   }
@@ -181,8 +185,8 @@ class SodaSpeechRecognizerImplTest
     audio_data->data.resize(frame_count, 0);
     if (loud) {
       for (int i = 0; i < frame_count; ++i) {
-        // High amplitude to trigger the endpointer's speech detection.
-        audio_data->data[i] = 32767;
+        // High-amplitude alternating waveform to trigger the energy endpointer.
+        audio_data->data[i] = (i % 2 == 0) ? 32767 : -32767;
       }
     }
     recognizer_->AddAudioFromRenderer(std::move(audio_data));
@@ -227,7 +231,9 @@ class SodaSpeechRecognizerImplTest
   bool audio_started_ = false;
   bool audio_ended_ = false;
   bool sound_started_ = false;
+  int sound_started_count_ = 0;
   bool sound_ended_ = false;
+  int sound_ended_count_ = 0;
   bool recognition_context_updated_ = false;
   bool mark_done_called_ = false;
   std::vector<media::mojom::WebSpeechRecognitionResultPtr> last_results_;
@@ -539,6 +545,41 @@ TEST_P(SodaSpeechRecognizerImplTest, FinalResultThenQueuedPartialResult) {
   CheckFinalEventsConsistency();
 }
 
+TEST_P(SodaSpeechRecognizerImplTest, SpeechDetectionEmitsSingleSoundStarted) {
+  WaitForCondition([&]() { return recognition_started_; });
+
+  AddAudio();
+  WaitForCondition([&]() { return audio_started_; });
+
+  // Finish the 3-second environment estimation phase.
+  for (int i = 0; i < 30; ++i) {
+    AddAudio(4800, /*loud=*/false);
+  }
+
+  // Trigger DetectUserSpeechOrTimeout() via loud audio so the FSM transitions
+  // to STATE_RECOGNIZING before any engine result arrives.
+  for (int i = 0; i < 10; ++i) {
+    AddAudio(4800, /*loud=*/true);
+  }
+  WaitForCondition([&]() { return sound_started_; });
+  EXPECT_EQ(sound_started_count_, 1);
+
+  // Subsequent engine results must not emit a duplicate SoundStarted().
+  OnSpeechRecognitionRecognitionEventPartial();
+  WaitForCondition([&]() { return result_received_; });
+  OnSpeechRecognitionRecognitionEvent();
+  if (GetParam()) {
+    StopCapture();
+  }
+  WaitForCondition([&]() { return recognition_ended_; });
+  session_client_.FlushForTesting();
+
+  EXPECT_EQ(sound_started_count_, 1);
+  EXPECT_EQ(sound_ended_count_, 1);
+  CheckEventsConsistency();
+  CheckFinalEventsConsistency();
+}
+
 TEST_P(SodaSpeechRecognizerImplTest, MarkDoneCalledOnStop) {
   WaitForCondition([&]() { return recognition_started_; });
 
@@ -614,6 +655,8 @@ class SodaSpeechRecognizerImplSilenceTest
     ASSERT_FALSE(results.empty());
     ASSERT_FALSE(results[0]->hypotheses.empty());
     last_utterance_ = results[0]->hypotheses[0]->utterance;
+    last_audio_start_time_ = results[0]->audio_start_time;
+    last_audio_end_time_ = results[0]->audio_end_time;
   }
   void ErrorOccurred(media::mojom::SpeechRecognitionErrorPtr error) override {
     error_ = error->code;
@@ -648,12 +691,17 @@ class SodaSpeechRecognizerImplSilenceTest
     return base::test::RunUntil([&]() { return !soda_initialized_; });
   }
 
-  void SendSodaRecognitionResultAndWait(const std::string& transcription) {
+  void SendSodaRecognitionResultAndWait(const std::string& transcription,
+                                        base::TimeDelta audio_start_time,
+                                        base::TimeDelta audio_end_time) {
     soda::chrome::SodaResponse response;
     response.set_soda_type(soda::chrome::SodaResponse::RECOGNITION);
     auto* result = response.mutable_recognition_result();
     result->set_result_type(soda::chrome::SodaRecognitionResult::FINAL);
     result->add_hypothesis(transcription);
+    auto* timing = result->mutable_timing_metrics();
+    timing->set_audio_start_time_usec(audio_start_time.InMicroseconds());
+    timing->set_event_end_time_usec(audio_end_time.InMicroseconds());
     SendSodaResponse(response);
     ASSERT_TRUE(base::test::RunUntil([&]() {
       return recognition_ended_ ||
@@ -695,6 +743,8 @@ class SodaSpeechRecognizerImplSilenceTest
   bool audio_started_ = false;
   bool audio_ended_ = false;
   std::u16string last_utterance_;
+  std::optional<base::TimeDelta> last_audio_start_time_;
+  std::optional<base::TimeDelta> last_audio_end_time_;
   media::mojom::SpeechRecognitionErrorCode error_ =
       media::mojom::SpeechRecognitionErrorCode::kNone;
 };
@@ -703,15 +753,22 @@ TEST_F(SodaSpeechRecognizerImplSilenceTest, SessionSurvivesExtendedSilence) {
   ASSERT_TRUE(base::test::RunUntil([&]() { return recognition_started_; }));
 
   ASSERT_TRUE(AddSpeechAndWaitForSoda());
-  SendSodaRecognitionResultAndWait("before silence");
+  SendSodaRecognitionResultAndWait("before silence", base::Milliseconds(20),
+                                   base::Milliseconds(80));
   EXPECT_TRUE(audio_started_);
   EXPECT_EQ(u"before silence", last_utterance_);
+  EXPECT_EQ(base::Milliseconds(20), last_audio_start_time_);
+  EXPECT_EQ(base::Milliseconds(80), last_audio_end_time_);
 
-  // Releasing SODA for silence should not end the session.
+  // Releasing SODA for silence should not end the session, and post-silence
+  // timestamps should remain offset by the prior audio and dropped silence.
   ASSERT_TRUE(AddSilenceAndWaitForSodaRelease());
   ASSERT_TRUE(AddSpeechAndWaitForSoda());
-  SendSodaRecognitionResultAndWait("after silence");
+  SendSodaRecognitionResultAndWait("after silence", base::Milliseconds(10),
+                                   base::Milliseconds(90));
   EXPECT_EQ(u"after silence", last_utterance_);
+  EXPECT_EQ(base::Milliseconds(210), last_audio_start_time_);
+  EXPECT_EQ(base::Milliseconds(290), last_audio_end_time_);
   EXPECT_FALSE(audio_ended_);
   EXPECT_FALSE(recognition_ended_);
   EXPECT_EQ(media::mojom::SpeechRecognitionErrorCode::kNone, error_);

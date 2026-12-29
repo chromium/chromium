@@ -293,6 +293,7 @@ SodaSpeechRecognizerImpl::FSMState
 SodaSpeechRecognizerImpl::DetectUserSpeechOrTimeout(const FSMEventArgs&) {
   if (endpointer_.DidStartReceivingSpeech()) {
     if (!sound_started_) {
+      sound_started_ = true;
       session_client_->SoundStarted();
     }
 

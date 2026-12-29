@@ -4,6 +4,7 @@
 
 #include "chrome/services/speech/speech_recognition_recognizer_impl.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -31,6 +32,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/services/speech/soda/mock_soda_client.h"
 #include "chrome/services/speech/speech_recognition_service_impl.h"
@@ -238,12 +240,14 @@ class SpeechRecognitionRecognizerImplTest
   // estimator.
   void SendAudio(SpeechRecognitionRecognizerImpl* recognizer,
                  base::TimeDelta duration,
-                 base::TimeDelta media_start_pts) {
+                 base::TimeDelta media_start_pts,
+                 int16_t sample = 0,
+                 int sample_rate = kSampleRate) {
     auto audio_buffer = media::mojom::AudioDataS16::New();
-    audio_buffer->sample_rate = 16000;
+    audio_buffer->sample_rate = sample_rate;
     audio_buffer->channel_count = 1;
-    audio_buffer->frame_count = duration.InSeconds() * 16000;
-    audio_buffer->data.resize(audio_buffer->frame_count, 0);
+    audio_buffer->frame_count = duration.InSeconds() * sample_rate;
+    audio_buffer->data.resize(audio_buffer->frame_count, sample);
     recognizer->SendAudioToSpeechRecognitionService(std::move(audio_buffer),
                                                     media_start_pts);
   }
@@ -1668,6 +1672,98 @@ TEST_F(SpeechRecognitionRecognizerImplTest,
   EXPECT_TRUE(fetcher.is_connected());
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(SpeechRecognitionRecognizerImplTest,
+       PreservesAudioTimestampsAcrossSilenceRelease) {
+  CreateRecognizer(CreateOptionsSkippingEmptyAudio(), kPrimaryLanguageName);
+  EmulateSodaLibrary();
+
+  auto response_with_timing = [](const std::string& text, base::TimeDelta start,
+                                 base::TimeDelta end) {
+    auto response = RecognitionResponse(text);
+    auto* timing =
+        response.mutable_recognition_result()->mutable_timing_metrics();
+    timing->set_audio_start_time_usec(start.InMicroseconds());
+    timing->set_event_end_time_usec(end.InMicroseconds());
+    return response;
+  };
+
+  // Send 2s of speech at media PTS [10s, 12s).
+  SendAudio(recognizer_.get(), base::Seconds(2), base::Seconds(10),
+            /*sample=*/1);
+  ASSERT_TRUE(soda_initialized_);
+
+  PostSodaResponse(soda_config_,
+                   response_with_timing("before", base::Milliseconds(500),
+                                        base::Milliseconds(1500)));
+  WaitForRecognitionEvent();
+  ASSERT_TRUE(last_received_result_.timing_information.has_value());
+  EXPECT_EQ(last_received_result_.timing_information->audio_start_time,
+            base::Milliseconds(500));
+  EXPECT_EQ(last_received_result_.timing_information->audio_end_time,
+            base::Milliseconds(1500));
+
+  // Drop 3s of silence past the 10s threshold so SODA is released.
+  task_environment_.FastForwardBy(base::Seconds(11));
+  SendAudio(recognizer_.get(), base::Seconds(3), base::Seconds(12),
+            /*sample=*/0);
+  FlushSodaAndClientEvents();
+  ASSERT_FALSE(soda_initialized_);
+
+  // Resume with 2s of speech at media PTS [25s, 27s); SODA resets its internal
+  // clock to 0, while recognizer audio timestamps stay offset by 5s (2s + 3s)
+  // and originating_media_timestamps remain anchored to [25s, 27s).
+  SendAudio(recognizer_.get(), base::Seconds(2), base::Seconds(25),
+            /*sample=*/1);
+  ASSERT_TRUE(soda_initialized_);
+
+  PostSodaResponse(soda_config_,
+                   response_with_timing("after", base::Milliseconds(200),
+                                        base::Milliseconds(1200)));
+  WaitForRecognitionEvent();
+  ASSERT_TRUE(last_received_result_.timing_information.has_value());
+  const auto& timing = *last_received_result_.timing_information;
+  EXPECT_EQ(timing.audio_start_time, base::Milliseconds(5200));
+  EXPECT_EQ(timing.audio_end_time, base::Milliseconds(6200));
+  ASSERT_TRUE(timing.originating_media_timestamps.has_value());
+  ASSERT_EQ(timing.originating_media_timestamps->size(), 1u);
+  EXPECT_EQ((*timing.originating_media_timestamps)[0].start,
+            base::Milliseconds(25200));
+  EXPECT_EQ((*timing.originating_media_timestamps)[0].end,
+            base::Milliseconds(26200));
+}
+
+TEST_F(SpeechRecognitionRecognizerImplTest,
+       PreservesAudioTimestampsAcrossAudioPropertyChange) {
+  CreateRecognizer(CreateOptions(), kPrimaryLanguageName);
+  EmulateSodaLibrary();
+  ON_CALL(*soda_client_, DidAudioPropertyChange(testing::_, testing::_))
+      .WillByDefault(
+          [](int sample_rate, int) { return sample_rate != kSampleRate; });
+
+  SendAudio(recognizer_.get(), base::Seconds(3), base::Seconds(0),
+            /*sample=*/1, kSampleRate);
+  ASSERT_TRUE(soda_initialized_);
+
+  // Switching to 48kHz resets SODA; subsequent timestamps stay offset by 3s.
+  SendAudio(recognizer_.get(), base::Seconds(2), base::Seconds(3),
+            /*sample=*/1, /*sample_rate=*/48000);
+  ASSERT_TRUE(soda_initialized_);
+
+  auto response = RecognitionResponse("resampled");
+  auto* timing =
+      response.mutable_recognition_result()->mutable_timing_metrics();
+  timing->set_audio_start_time_usec(base::Milliseconds(400).InMicroseconds());
+  timing->set_event_end_time_usec(base::Milliseconds(1100).InMicroseconds());
+  PostSodaResponse(soda_config_, response);
+  WaitForRecognitionEvent();
+
+  ASSERT_TRUE(last_received_result_.timing_information.has_value());
+  EXPECT_EQ(last_received_result_.timing_information->audio_start_time,
+            base::Milliseconds(3400));
+  EXPECT_EQ(last_received_result_.timing_information->audio_end_time,
+            base::Milliseconds(4100));
+}
 
 TEST_F(SpeechRecognitionRecognizerImplTest,
        MarkDoneAfterInitialSilenceNotifiesClient) {

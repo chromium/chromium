@@ -142,11 +142,10 @@ struct MediaTimestampRange {
 
 // The timing information for the transcript.
 struct TimingInformation {
-  // Start time in audio time from the start of the SODA session.
-  // This time measures the amount of audio input into SODA.
+  // Start and end times relative to the first audio buffer received by the
+  // recognizer. Continuous across SODA re-initialization and include audio
+  // dropped by `skip_continuously_empty_audio`.
   mojo_base.mojom.TimeDelta audio_start_time;
-
-  // Elapsed processed audio from first frame after preamble.
   mojo_base.mojom.TimeDelta audio_end_time;
 
   // The timing information for each word/letter in the transription.
@@ -320,11 +319,10 @@ struct SpeechRecognitionOptions {
   RecognizerClientType recognizer_client_type;
 
   // When true, if the incoming audio buffer is zero for an extended period
-  // (e.g. 10 seconds), audio won't be fed to the captioning model until nonzero
-  // audio is received.
+  // (e.g. 10 seconds), audio won't be fed to the captioning model (and SODA may
+  // be released) until nonzero audio is received. Dropped silence is still
+  // included in `TimingInformation` audio timestamps.
   // When false, even empty audio is captioned indefinitely.
-  // Set to false if accurate TimingInfo relative to the start of captioning is
-  // needed.
   [MinVersion=4]
   bool skip_continuously_empty_audio = false;
 

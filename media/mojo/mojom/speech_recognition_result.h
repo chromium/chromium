@@ -57,11 +57,10 @@ struct TimingInformation {
 
   bool operator==(const TimingInformation& rhs) const;
 
-  // Start time in audio time from the start of the SODA session.
-  // This time measures the amount of audio input into SODA.
+  // Start and end times relative to the first audio buffer received by the
+  // recognizer. Continuous across SODA re-initialization and include audio
+  // dropped by `skip_continuously_empty_audio`.
   base::TimeDelta audio_start_time;
-
-  // Elapsed processed audio from first frame after preamble.
   base::TimeDelta audio_end_time;
 
   // The timing information for each word/letter in the transription.
