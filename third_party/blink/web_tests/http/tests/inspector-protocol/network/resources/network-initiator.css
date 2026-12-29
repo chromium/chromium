@@ -1,0 +1,12 @@
+.image-background {
+    background-image: url("abe.png?size=200");
+}
+
+.image-background-2 {
+    background-image: url("abe.png?size=300");
+}
+
+@font-face {
+    font-family: Example;
+    src: url("example.ttf");
+}

@@ -1,0 +1,24 @@
+Tests resources initiator for images initiated by IMG tag, static CSS, CSS rules, fonts, modules, and XHR.
+http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator.css: parser
+    http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator-frame.html 10 68
+http://127.0.0.1:8000/inspector-protocol/network/resources/abe.png?size=100: parser
+    http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator-frame.html 13 28
+http://127.0.0.1:8000/inspector-protocol/network/resources/abe.png?size=200: parser
+    http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator.css undefined undefined
+http://127.0.0.1:8000/inspector-protocol/network/resources/abe.png?size=300: parser
+    http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator-frame.html 42 1
+http://127.0.0.1:8000/inspector-protocol/network/resources/abe.png?size=400: script
+    loadData http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator-frame.html 7 8
+http://127.0.0.1:8000/inspector-protocol/network/resources/test.css: parser
+    http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator-frame.html 22 34
+http://127.0.0.1:8000/inspector-protocol/network/resources/empty.html: parser
+    http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator-frame.html 33 45
+http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator-module1.js: script
+    http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator-frame.html 35 16
+http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator-module2.js: script
+    http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator-module1.js 4 16
+http://127.0.0.1:8000/inspector-protocol/network/resources/example.ttf: parser
+    http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator.css undefined undefined
+http://127.0.0.1:8000/inspector-protocol/network/resources/example2.ttf: parser
+    http://127.0.0.1:8000/inspector-protocol/network/resources/network-initiator-frame.html 42 1
+
