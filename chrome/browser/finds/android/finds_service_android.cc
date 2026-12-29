@@ -9,8 +9,6 @@
 #include "base/check.h"
 #include "base/memory/ptr_util.h"
 #include "chrome/browser/finds/core/finds_service.h"
-#include "chrome/browser/finds/finds_service_factory.h"
-#include "chrome/browser/profiles/profile.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().

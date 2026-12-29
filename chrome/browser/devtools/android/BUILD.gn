@@ -31,8 +31,10 @@ source_set("android") {
   sources = [ "devtools_window_android.cc" ]
   deps = [
     ":jni",
+    "//base",
     "//build:android_buildflags",
-    "//chrome/browser/devtools",
+    "//content/public/browser",
+    "//content/public/common:buildflags",
     "//third_party/jni_zero",
   ]
   if (enable_devtools_frontend) {

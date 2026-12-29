@@ -16,7 +16,7 @@
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
-#include "chrome/browser/ui/android/safe_browsing/jni_headers/SafeBrowsingSuspiciousSiteDialogBridge_jni.h"
+#include "chrome/android/chrome_jni_headers/SafeBrowsingSuspiciousSiteDialogBridge_jni.h"
 
 namespace safe_browsing {
 

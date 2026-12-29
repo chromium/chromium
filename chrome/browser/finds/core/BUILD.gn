@@ -19,8 +19,9 @@ static_library("core") {
     "finds_utils.cc",
     "finds_utils.h",
 
-    # We include the platform header here as a source to satisfy GN checks
-    # for JNI without creating circular deps with the android target.
+    # Kept in :core alongside finds_service.cc to avoid a circular dependency
+    # with //chrome/browser/finds/android.
+    "../android/finds_service_android.cc",
     "../android/finds_service_android.h",
   ]
 

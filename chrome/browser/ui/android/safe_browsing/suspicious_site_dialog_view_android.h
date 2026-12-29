@@ -6,8 +6,8 @@
 #define CHROME_BROWSER_UI_ANDROID_SAFE_BROWSING_SUSPICIOUS_SITE_DIALOG_VIEW_ANDROID_H_
 
 #include "base/memory/raw_ref.h"
+#include "chrome/android/chrome_jni_headers/SafeBrowsingSuspiciousSiteDialogBridge_shared_jni.h"
 #include "chrome/browser/safe_browsing/android/suspicious_site_controller_android.h"
-#include "chrome/browser/ui/android/safe_browsing/jni_headers/SafeBrowsingSuspiciousSiteDialogBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {

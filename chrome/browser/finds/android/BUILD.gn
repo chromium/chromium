@@ -50,12 +50,10 @@ android_library("java") {
 source_set("android") {
   sources = [
     "finds_feature_map.cc",
-    "finds_service_android.cc",
-    "finds_service_android.h",
     "finds_service_factory_android.cc",
   ]
-  public_deps = [ ":jni_headers" ]
   deps = [
+    ":jni_headers",
     "//base",
     "//chrome/browser/finds",
     "//chrome/browser/finds/core",
