@@ -9128,3 +9128,4 @@ crbug.com/600982661 [ Mac ] virtual/gpu-rasterization/images/yuv-decode-eligible
 crbug.com/597114595 http/tests/inspector-protocol/sxg/sxg-disable-cache.js [ Failure Pass ]
 crbug.com/595725368 http/tests/inspector-protocol/fetch/service-worker-interception-is-not-persistent.js [ Failure Pass ]
 crbug.com/601428190 http/tests/media/autoplay/document-user-activation-feature-policy-iframe-no-gesture.html [ Failure Pass ]
+crbug.com/601435037 http/tests/inspector-protocol/fetch/service-worker-interception.js [ Failure Pass ]
