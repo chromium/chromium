@@ -4545,9 +4545,8 @@ class ContextualTasksSidePanelRearchToolbarInteractiveUiTest
     enabled.push_back({kContextualTasksRearchitecture, {}});
     enabled.push_back({kContextualTasksSidePanelRearchitecture, {}});
     enabled.push_back({kContextualTasksEnableSpatialModelToolbarLayout, {}});
-    enabled.push_back(
-        {infobars::kCentralizedInfoBarFramework,
-         {{"MigratedCollectedCookies", "true"}, {"MigratedPageInfo", "true"}}});
+    enabled.push_back({infobars::kCentralizedInfoBarFramework,
+                       {{"MigratedPageInfo", "true"}}});
 
     auto disabled = GetDefaultDisabledFeatures();
     std::erase(disabled, kContextualTasksRearchitecture);

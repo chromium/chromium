@@ -10,12 +10,8 @@
 #include "base/metrics/user_metrics_action.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"
-#include "chrome/browser/infobars/infobar_features.h"
-#include "chrome/browser/infobars/infobar_spec.h"
-#include "chrome/browser/ui/collected_cookies_infobar_delegate.h"
 #include "chrome/browser/ui/views/site_data/page_specific_site_data_dialog.h"
-#include "chrome/grit/generated_resources.h"
-#include "components/infobars/content/content_infobar_manager.h"
+#include "components/infobars/core/infobar_delegate.h"
 #include "components/vector_icons/vector_icons.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/navigation_controller.h"
@@ -97,24 +93,16 @@ bool PageSpecificSiteDataDialogController::ShowInfoBar(
   if (!web_contents) {
     return false;
   }
-  if (infobars::IsInfoBarMigrated(
-          infobars::InfoBarDelegate::COLLECTED_COOKIES_INFOBAR_DELEGATE)) {
-    auto* browser_infobar_manager =
-        infobars::BrowserInfoBarManager::From(g_browser_process);
-    if (!browser_infobar_manager) {
-      return false;
-    }
-    return browser_infobar_manager->Show(
-               web_contents,
-               infobars::InfoBarDelegate::COLLECTED_COOKIES_INFOBAR_DELEGATE) !=
-           nullptr;
-  }
-  auto* infobar_manager =
-      infobars::ContentInfoBarManager::FromWebContents(web_contents);
-  if (!infobar_manager) {
+  auto* browser_infobar_manager =
+      infobars::BrowserInfoBarManager::From(g_browser_process);
+  if (!browser_infobar_manager) {
     return false;
   }
-  return CollectedCookiesInfoBarDelegate::Create(infobar_manager) != nullptr;
+
+  return browser_infobar_manager->Show(
+             web_contents,
+             infobars::InfoBarDelegate::COLLECTED_COOKIES_INFOBAR_DELEGATE) !=
+         nullptr;
 }
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(PageSpecificSiteDataDialogController);

@@ -97,7 +97,7 @@ void RegisterInfoBars() {
     browser_infobar_manager->Register(std::move(spec));
   }
 
-  if (IsInfoBarMigrated(InfoBarDelegate::COLLECTED_COOKIES_INFOBAR_DELEGATE)) {
+  {
     auto spec =
         InfoBarSpec::Builder(
             InfoBarDelegate::COLLECTED_COOKIES_INFOBAR_DELEGATE)

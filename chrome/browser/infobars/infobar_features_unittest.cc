@@ -33,7 +33,6 @@ TEST_F(InfoBarFeaturesDefaultsTest, FrameworkEnabledByDefault) {
 // Launched infobars must be migrated by default.
 TEST_F(InfoBarFeaturesDefaultsTest, LaunchedInfoBarsAreMigratedByDefault) {
   constexpr InfoBarDelegate::InfoBarIdentifier kLaunched[] = {
-      InfoBarDelegate::COLLECTED_COOKIES_INFOBAR_DELEGATE,
       InfoBarDelegate::INSTALLER_DOWNLOADER_INFOBAR_DELEGATE,
       InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE,
       InfoBarDelegate::PDF_INFOBAR_DELEGATE,

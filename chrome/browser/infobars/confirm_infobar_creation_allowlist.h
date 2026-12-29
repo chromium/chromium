@@ -73,7 +73,6 @@ class ConfirmInfoBarCreationAllowlist {
 
   // Burndown List (Remaining Legacy Desktop Delegates):
   friend class AutomationInfoBarDelegate;
-  friend class CollectedCookiesInfoBarDelegate;
   friend class DefaultBrowserInfoBarDelegate;
   friend class GoogleApiKeysInfoBarDelegate;
   friend class InfoBarInternalsHandler;

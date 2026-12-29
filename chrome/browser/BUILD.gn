@@ -3120,7 +3120,6 @@ source_set("browser") {
       "//chrome/browser/ui:chrome_pages",
       "//chrome/browser/ui:chrome_pages_impl",
       "//chrome/browser/ui:chrome_web_modal_dialog_manager_delegate",
-      "//chrome/browser/ui:collected_cookies_infobar_delegate",
       "//chrome/browser/ui:confirm_bubble_model",
       "//chrome/browser/ui:core",
       "//chrome/browser/ui:focus_tab_after_navigation_helper",

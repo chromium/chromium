@@ -33,11 +33,6 @@ BASE_FEATURE_PARAM(bool,
                    true);
 
 BASE_FEATURE_PARAM(bool,
-                   kMigratedCollectedCookies,
-                   &kCentralizedInfoBarFramework,
-                   true);
-
-BASE_FEATURE_PARAM(bool,
                    kMigratedDefaultBrowser,
                    &kCentralizedInfoBarFramework,
                    true);
@@ -177,8 +172,6 @@ const base::FeatureParam<bool>* GetInfoBarMigrationParam(
       return &kMigratedAutomation;
     case InfoBarDelegate::BAD_FLAGS_INFOBAR_DELEGATE:
       return &kMigratedBadFlags;
-    case InfoBarDelegate::COLLECTED_COOKIES_INFOBAR_DELEGATE:
-      return &kMigratedCollectedCookies;
     case InfoBarDelegate::DEFAULT_BROWSER_INFOBAR_DELEGATE:
       return &kMigratedDefaultBrowser;
     case InfoBarDelegate::DEV_TOOLS_INFOBAR_DELEGATE:

@@ -1144,21 +1144,6 @@ if (!is_android) {
       deps += [ "//ui/ozone" ]
     }
   }
-
-  source_set("collected_cookies_infobar_delegate") {
-    public = [ "collected_cookies_infobar_delegate.h" ]
-    sources = [ "collected_cookies_infobar_delegate.cc" ]
-    deps = [
-      "//chrome/app:generated_resources",
-      "//chrome/browser/infobars",
-      "//components/infobars/content",
-      "//components/infobars/core",
-      "//components/vector_icons",
-      "//content/public/browser",
-      "//ui/base",
-      "//ui/base:features",
-    ]
-  }
 }
 
 source_set("enterprise_startup_dialog") {

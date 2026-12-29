@@ -179,7 +179,6 @@ class InfoBarUiTest : public TestInfoBar,
       feature_list_.InitAndEnableFeatureWithParameters(
           infobars::kCentralizedInfoBarFramework,
           {{"MigratedAlternateNav", "true"},
-           {"MigratedCollectedCookies", "true"},
            {"MigratedFileAccessDisabled", "true"},
            {"MigratedPageInfo", "true"},
            {"MigratedGoogleApiKeys", "true"},
