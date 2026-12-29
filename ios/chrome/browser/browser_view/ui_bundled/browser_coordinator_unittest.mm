@@ -90,6 +90,7 @@
 #import "ios/chrome/browser/web/model/web_state_delegate_browser_agent.h"
 #import "ios/chrome/browser/web_state_list/model/web_usage_enabler/web_usage_enabler_browser_agent.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/web_state_observer.h"
@@ -269,6 +270,7 @@ class BrowserCoordinatorTest : public PlatformTest {
                      composeboxAnimationBase:[OCMArg any]])
         .andReturn(composebox_mock);
     OCMExpect([composebox_mock start]);
+    OCMStub([composebox_mock isPresented]).andReturn(YES);
     OCMExpect([composebox_mock stop]);
     id<BrowserCoordinatorCommands> browser_coordinator_handler =
         HandlerForProtocol(browser_->GetCommandDispatcher(),
@@ -525,6 +527,7 @@ TEST_F(BrowserCoordinatorTest, TestComposeboxVisibilityTransitions) {
                    composeboxAnimationBase:[OCMArg any]])
       .andReturn(composebox_mock);
   OCMExpect([composebox_mock start]);
+  OCMStub([composebox_mock isPresented]).andReturn(YES);
   OCMStub([composebox_mock isOmniboxFocused]).andReturn(YES);
 
   __block BrowserViewVisibilityState observed_state =
@@ -599,6 +602,7 @@ TEST_F(BrowserCoordinatorTest,
              composeboxAnimationBase:[OCMArg any]])
       .andReturn(composebox_mock);
   OCMExpect([composebox_mock start]);
+  OCMStub([composebox_mock isPresented]).andReturn(YES);
   OCMExpect([composebox_mock stop]);
 
   [browser_coordinator voiceSearchCoordinator:nil
@@ -641,6 +645,7 @@ TEST_F(BrowserCoordinatorTest,
                    composeboxAnimationBase:[OCMArg any]])
       .andReturn(first_composebox_mock);
   OCMExpect([first_composebox_mock start]);
+  OCMStub([first_composebox_mock isPresented]).andReturn(YES);
   OCMStub([first_composebox_mock isOmniboxFocused]).andReturn(YES);
 
   [handler showComposebox];
@@ -680,6 +685,7 @@ TEST_F(BrowserCoordinatorTest,
                    composeboxAnimationBase:[OCMArg any]])
       .andReturn(second_composebox_mock);
   OCMExpect([second_composebox_mock start]);
+  OCMStub([second_composebox_mock isPresented]).andReturn(YES);
   OCMStub([second_composebox_mock isOmniboxFocused]).andReturn(YES);
 
   [handler showComposebox];
@@ -695,6 +701,52 @@ TEST_F(BrowserCoordinatorTest,
   stop_browser_coordinator.RunAndReset();
   EXPECT_OCMOCK_VERIFY(first_composebox_class_mock);
   EXPECT_OCMOCK_VERIFY(second_composebox_class_mock);
+}
+
+// Tests that `-showComposebox` does not allocate a `ComposeboxCoordinator`
+// while `viewController` is already presenting another modal.
+TEST_F(BrowserCoordinatorTest, ShowComposeboxIgnoredWhileModalPresented) {
+  ScopedKeyWindow scoped_key_window;
+  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
+  [browser_coordinator start];
+  base::ScopedClosureRunner stop_browser_coordinator(base::BindOnce(^{
+    [browser_coordinator stop];
+  }));
+  UIViewController* root_view_controller =
+      browser_coordinator.viewController.parentViewController;
+  ASSERT_NE(root_view_controller, nil);
+  UIWindow* key_window = scoped_key_window.Get();
+  key_window.rootViewController = root_view_controller;
+  base::ScopedClosureRunner clear_root_view_controller(base::BindOnce(^{
+    key_window.rootViewController = nil;
+  }));
+
+  UIViewController* modal_view_controller = [[UIViewController alloc] init];
+  [browser_coordinator.viewController
+      presentViewController:modal_view_controller
+                   animated:NO
+                 completion:nil];
+  ASSERT_EQ(browser_coordinator.viewController.presentedViewController,
+            modal_view_controller);
+  base::ScopedClosureRunner dismiss_modal(base::BindOnce(^{
+    [browser_coordinator.viewController dismissViewControllerAnimated:NO
+                                                           completion:nil];
+  }));
+
+  OmniboxFocusBrowserAgent* omnibox_focus_agent =
+      OmniboxFocusBrowserAgent::FromBrowser(browser_.get());
+  id composebox_class_mock = OCMStrictClassMock([ComposeboxCoordinator class]);
+  OCMReject([composebox_class_mock alloc]);
+  base::ScopedClosureRunner stop_mock(base::BindOnce(^{
+    [composebox_class_mock stopMocking];
+  }));
+  id<BrowserCoordinatorCommands> handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), BrowserCoordinatorCommands);
+
+  [handler showComposebox];
+
+  EXPECT_FALSE(omnibox_focus_agent->IsOmniboxFocused());
+  EXPECT_OCMOCK_VERIFY(composebox_class_mock);
 }
 
 // Tests that `-startVoiceSearchFromEntryPoint:` donates `kOpenVoiceSearch` for

@@ -1782,7 +1782,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 }
 
 - (void)showComposeboxWithParams:(ComposeboxFocusParams*)params {
-  if (_composeboxCoordinator) {
+  if (_composeboxCoordinator || self.viewController.presentedViewController) {
     return;
   }
   _composeboxCoordinator = [[ComposeboxCoordinator alloc]
@@ -1791,6 +1791,12 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
                      focusParams:params
          composeboxAnimationBase:_toolbarCoordinator];
   [_composeboxCoordinator start];
+  if (!_composeboxCoordinator.presented) {
+    ComposeboxCoordinator* composeboxCoordinator = _composeboxCoordinator;
+    _composeboxCoordinator = nil;
+    [composeboxCoordinator stop];
+    return;
+  }
   _browserOmniboxStateProvider.composeboxStateProvider = _composeboxCoordinator;
   self.viewController.visibilityState =
       BrowserViewVisibilityState::kCoveredByOmniboxPopup;
