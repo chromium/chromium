@@ -1226,7 +1226,7 @@ TEST_F(AutofillAgentTest, showAutofillPopup_ShowVirtualCards) {
   EXPECT_EQ(autofill::SuggestionType::kVirtualCreditCardEntry,
             virtual_card_suggestion.type);
   EXPECT_EQ(autofill::Suggestion::Payload(), virtual_card_suggestion.payload);
-  EXPECT_EQ(false, virtual_card_suggestion.requiresReauth);
+  EXPECT_FALSE(virtual_card_suggestion.requiresReauth);
   EXPECT_NSEQ(nil, virtual_card_suggestion.acceptanceA11yAnnouncement);
 
   // Confirm credit card suggestion properties
@@ -1240,7 +1240,7 @@ TEST_F(AutofillAgentTest, showAutofillPopup_ShowVirtualCards) {
   EXPECT_EQ(autofill::SuggestionType::kCreditCardEntry,
             credit_card_suggestion.type);
   EXPECT_EQ(autofill::Suggestion::Payload(), credit_card_suggestion.payload);
-  EXPECT_EQ(false, credit_card_suggestion.requiresReauth);
+  EXPECT_FALSE(credit_card_suggestion.requiresReauth);
   EXPECT_NSEQ(nil, credit_card_suggestion.acceptanceA11yAnnouncement);
 }
 
