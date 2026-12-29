@@ -65,8 +65,26 @@ public interface EdgeToEdgeController extends Destroyable, EdgeToEdgeSupplier, T
      * initial page load. Note that a page may still draw beneath the OS navigation bar without this
      * being true if the bottom chin ({@link EdgeToEdgeBottomChinCoordinator}) is enabled and has
      * been fully scrolled off.
+     *
+     * @deprecated Use {@link #getEdgeToEdgeDrawMode()} instead.
      */
+    @Deprecated
     boolean isPageOptedIntoEdgeToEdge();
+
+    /**
+     * Returns the {@link EdgeToEdgeDrawMode} for drawing content edge-to-edge on the bottom
+     * navigation bar inset.
+     */
+    default @EdgeToEdgeDrawMode int getEdgeToEdgeDrawMode() {
+        // This is a transitional default implementation that bakes in assumptions from the impl
+        // classes to avoid functional changes. Clean up once all classes implement this new method.
+        if (!isDrawingToEdge()) {
+            return EdgeToEdgeDrawMode.NONE;
+        }
+        return isPageOptedIntoEdgeToEdge()
+                ? EdgeToEdgeDrawMode.FULL
+                : EdgeToEdgeDrawMode.SCROLLABLE;
+    }
 
     /**
      * Returns whether the current tab should draw top edge-to-edge with no top scalp (e.g. a native
