@@ -75,6 +75,23 @@ pub struct LineProgram {
 }
 
 impl LineProgram {
+    /// Check if the writer supports the given encoding.
+    ///
+    /// Returns false if:
+    /// - `line_encoding.line_base` > 0.
+    /// - `line_encoding.line_base` + `line_encoding.line_range` <= 0.
+    /// - `line_encoding.minimum_instruction_length` == 0.
+    /// - `line_encoding.maximum_operations_per_instruction` == 0.
+    pub fn is_supported_line_encoding(line_encoding: LineEncoding) -> bool {
+        // We require that special opcodes be able to encode a line advance of 0.
+        // This simplifies the encoding logic. Not strictly necessary, and we
+        // could add support for this case if someone actually needed it.
+        line_encoding.line_base <= 0
+            && i64::from(line_encoding.line_base) + i64::from(line_encoding.line_range) > 0
+            && line_encoding.minimum_instruction_length != 0
+            && line_encoding.maximum_operations_per_instruction != 0
+    }
+
     /// Create a new `LineProgram`.
     ///
     /// `working_dir` defines the working directory of the compilation unit.
@@ -92,9 +109,7 @@ impl LineProgram {
     ///
     /// # Panics
     ///
-    /// Panics if `line_encoding.line_base` > 0.
-    ///
-    /// Panics if `line_encoding.line_base` + `line_encoding.line_range` <= 0.
+    /// Panics if `Self::is_supported_line_encoding(line_encoding)` is false.
     ///
     /// Panics if `working_dir`, `source_dir`, or `source_file` are empty or
     /// contain a null byte.
@@ -106,10 +121,7 @@ impl LineProgram {
         source_file: LineString,
         source_file_info: Option<FileInfo>,
     ) -> LineProgram {
-        // We require a special opcode for a line advance of 0.
-        // See the debug_asserts in generate_row().
-        assert!(line_encoding.line_base <= 0);
-        assert!(line_encoding.line_base + line_encoding.line_range as i8 > 0);
+        assert!(Self::is_supported_line_encoding(line_encoding));
         let mut program = LineProgram {
             none: false,
             encoding,
@@ -345,6 +357,11 @@ impl LineProgram {
 
     /// Set the address for the next row.
     ///
+    /// This emits a `DW_LNE_set_address` instruction, which sets the `address`
+    /// register and resets the `op_index` register to 0. The `address_offset` and
+    /// `op_index` of the current row are reset to 0, and the `address_offset` of
+    /// subsequent rows is an offset from this address.
+    ///
     /// This begins a sequence if one has not already begun.
     ///
     /// This does not begin a new sequence if one has already begun. Hence, the caller must
@@ -352,16 +369,30 @@ impl LineProgram {
     pub fn set_address(&mut self, address: Address) {
         self.in_sequence = true;
         self.instructions.push(LineInstruction::SetAddress(address));
+        // `DW_LNE_set_address` sets the address and resets the op_index.
+        self.prev_row.address_offset = 0;
+        self.prev_row.op_index = 0;
+        self.row.address_offset = 0;
+        self.row.op_index = 0;
     }
 
     /// End the sequence, and reset the row to its default values.
     ///
-    /// Only the `address_offset` and op_index` fields of the current row are used.
+    /// The end of the sequence is the address of the first byte after the last
+    /// instruction in the sequence. This is given as an offset from the most recent
+    /// `set_address`, or the start of the sequence. The `op_index` of the end of the
+    /// sequence is 0.
     ///
-    /// This will emit an `EndSequence` instruction even if a sequence has not begun.
+    /// This will emit a `DW_LNE_end_sequence` instruction even if a sequence has not begun.
+    ///
+    /// # Panics
+    ///
+    /// Panics in debug builds if the `address_offset` of the end of the sequence is
+    /// before the `address_offset` of the previous row.
     pub fn end_sequence(&mut self, address_offset: u64) {
         self.in_sequence = false;
         self.row.address_offset = address_offset;
+        self.row.op_index = 0;
         let op_advance = self.op_advance();
         if op_advance != 0 {
             self.instructions
@@ -391,9 +422,16 @@ impl LineProgram {
     ///
     /// This begins a sequence if one has not already begun.
     ///
+    /// Address/operation advances wrap on overflow, and may result in semantically
+    /// invalid output. This won't happen for realistic inputs, and requires that
+    /// `(delta address_offset) / minimum_instruction_length * maximum_operations_per_instruction`
+    /// does not overflow a `u64`.
+    ///
     /// # Panics
     ///
-    /// Panics if the address_offset decreases.
+    /// Panics in debug builds if the `address_offset` decreases.
+    ///
+    /// Panics in debug builds if `op_index` >= `maximum_operations_per_instruction`.
     pub fn generate_row(&mut self) {
         self.in_sequence = true;
         // Output fields that are reset on every row.
@@ -435,21 +473,21 @@ impl LineProgram {
         // Advance the line, address, and operation index.
         let line_base = i64::from(self.line_encoding.line_base) as u64;
         let line_range = u64::from(self.line_encoding.line_range);
-        let line_advance = self.row.line as i64 - self.prev_row.line as i64;
+        // Wrap because this won't overflow for realistic inputs.
+        let line_advance = self.row.line.wrapping_sub(self.prev_row.line) as i64;
         let op_advance = self.op_advance();
 
         // Default to special advances of 0.
         let special_base = u64::from(OPCODE_BASE);
         // TODO: handle lack of special opcodes for 0 line advance
-        debug_assert!(self.line_encoding.line_base <= 0);
-        debug_assert!(self.line_encoding.line_base + self.line_encoding.line_range as i8 >= 0);
+        debug_assert!(Self::is_supported_line_encoding(self.line_encoding));
         let special_default = special_base.wrapping_sub(line_base);
         let mut special = special_default;
         let mut use_special = false;
 
         if line_advance != 0 {
             let special_line = (line_advance as u64).wrapping_sub(line_base);
-            if special_line < line_range {
+            if special_line < line_range.min(256 - special_base) {
                 special = special_base + special_line;
                 use_special = true;
             } else {
@@ -459,24 +497,21 @@ impl LineProgram {
         }
 
         if op_advance != 0 {
-            // Using ConstAddPc can save a byte.
-            let (special_op_advance, const_add_pc) = if special + op_advance * line_range <= 255 {
-                (op_advance, false)
-            } else {
-                let op_range = (255 - special_base) / line_range;
-                (op_advance - op_range, true)
-            };
-
-            let special_op = special_op_advance * line_range;
-            if special + special_op <= 255 {
-                special += special_op;
+            let max_special_op_advance = (255 - special) / line_range;
+            if op_advance <= max_special_op_advance {
+                special += op_advance * line_range;
                 use_special = true;
-                if const_add_pc {
-                    self.instructions.push(LineInstruction::ConstAddPc);
-                }
             } else {
-                self.instructions
-                    .push(LineInstruction::AdvancePc(op_advance));
+                // Try using ConstAddPc to save a byte.
+                let op_advance_after_const_add = op_advance - (255 - special_base) / line_range;
+                if op_advance_after_const_add <= max_special_op_advance {
+                    self.instructions.push(LineInstruction::ConstAddPc);
+                    special += op_advance_after_const_add * line_range;
+                    use_special = true;
+                } else {
+                    self.instructions
+                        .push(LineInstruction::AdvancePc(op_advance));
+                }
             }
         }
 
@@ -492,19 +527,42 @@ impl LineProgram {
         self.prev_row = self.row;
     }
 
-    fn op_advance(&self) -> u64 {
+    /// Return the operation advance from the previous row to the current row.
+    ///
+    /// If needed, emits `DW_LNS_fixed_advance_pc` so that the address advance
+    /// is a multiple of `minimum_instruction_length`, and adjusts the returned
+    /// operation advance to account for this.
+    fn op_advance(&mut self) -> u64 {
         debug_assert!(self.row.address_offset >= self.prev_row.address_offset);
-        let mut address_advance = self.row.address_offset - self.prev_row.address_offset;
-        if self.line_encoding.minimum_instruction_length != 1 {
-            debug_assert_eq!(
-                self.row.address_offset % u64::from(self.line_encoding.minimum_instruction_length),
-                0
-            );
-            address_advance /= u64::from(self.line_encoding.minimum_instruction_length);
+        debug_assert!(
+            self.row.op_index < self.line_encoding.maximum_operations_per_instruction.into(),
+        );
+        let mut address_advance = self
+            .row
+            .address_offset
+            .wrapping_sub(self.prev_row.address_offset);
+        let mut prev_op_index = self.prev_row.op_index;
+        let mut remainder = 0;
+        let minimum_instruction_length = u64::from(self.line_encoding.minimum_instruction_length);
+        if minimum_instruction_length != 1 {
+            remainder = address_advance % minimum_instruction_length;
+            address_advance /= minimum_instruction_length;
         }
-        address_advance * u64::from(self.line_encoding.maximum_operations_per_instruction)
-            + self.row.op_index
-            - self.prev_row.op_index
+        if remainder != 0 || (address_advance == 0 && self.row.op_index < prev_op_index) {
+            // This is a hack to solve two problems that are arguably invalid input
+            // but which theoretically can occur during convert:
+            // - address_advance is not a multiple of minimum_instruction_length
+            // - op_index decreased without advancing address
+            // Both of these should only happen due to a `DW_LNS_fixed_advance_pc` in
+            // the input, so it's fine to solve the problem the same way in the output.
+            self.instructions
+                .push(LineInstruction::FixedAddPc(remainder as u16));
+            prev_op_index = 0;
+        }
+        address_advance
+            .wrapping_mul(self.line_encoding.maximum_operations_per_instruction.into())
+            .wrapping_add(self.row.op_index)
+            .wrapping_sub(prev_op_index)
     }
 
     /// Returns true if the line number program has no instructions.
@@ -533,13 +591,8 @@ impl LineProgram {
     ) -> Result<DebugLineOffset> {
         assert!(!self.is_none());
 
-        // `.debug_line` and `.debug_info` may use different versions, but version 5
-        // allows a file index of 0, which is not allowed in earlier versions.
-        //
-        // Also check that address size matches since there is no reason for it to differ.
-        if encoding.version < 5 && self.version() >= 5
-            || encoding.address_size != self.address_size()
-        {
+        // Check that address size matches since there is no reason for it to differ.
+        if encoding.address_size != self.address_size() {
             return Err(Error::IncompatibleLineProgramEncoding);
         }
 
@@ -707,17 +760,34 @@ impl LineProgram {
 
         Ok(offset)
     }
+
+    pub(crate) fn file_index(&self, id: Option<FileId>) -> Result<u64> {
+        match id {
+            Some(id) => {
+                if self.is_none() {
+                    Err(Error::InvalidAttributeValue)
+                } else {
+                    Ok(id.raw(self.version()))
+                }
+            }
+            None => Ok(0),
+        }
+    }
 }
 
 /// A row in the line number table that corresponds to a machine instruction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LineRow {
-    /// The offset of the instruction from the start address of the sequence.
+    /// The offset of the instruction from the start address of the sequence,
+    /// or from the address of the most recent [`LineProgram::set_address`].
     pub address_offset: u64,
     /// The index of an operation within a VLIW instruction.
     ///
     /// The index of the first operation is 0.
     /// Set to 0 for non-VLIW instructions.
+    ///
+    /// Must be less than `LineEncoding::maximum_operations_per_instruction`.
+    /// This is checked by a debug assertion in [`LineProgram::generate_row`].
     pub op_index: u64,
 
     /// The source file corresponding to the instruction.
@@ -788,7 +858,7 @@ enum LineInstruction {
     NegateStatement,
     SetBasicBlock,
     ConstAddPc,
-    // DW_LNS_fixed_advance_pc is not supported.
+    FixedAddPc(u16),
     SetPrologueEnd,
     SetEpilogueBegin,
     SetIsa(u64),
@@ -827,6 +897,10 @@ impl LineInstruction {
             NegateStatement => w.write_u8(constants::DW_LNS_negate_stmt.0)?,
             SetBasicBlock => w.write_u8(constants::DW_LNS_set_basic_block.0)?,
             ConstAddPc => w.write_u8(constants::DW_LNS_const_add_pc.0)?,
+            FixedAddPc(val) => {
+                w.write_u8(constants::DW_LNS_fixed_advance_pc.0)?;
+                w.write_u16(val)?;
+            }
             SetPrologueEnd => w.write_u8(constants::DW_LNS_set_prologue_end.0)?,
             SetEpilogueBegin => w.write_u8(constants::DW_LNS_set_epilogue_begin.0)?,
             SetIsa(val) => {
@@ -994,6 +1068,8 @@ mod id {
         /// Convert to a raw value used for writing.
         ///
         /// This converts to a 1-based index for DWARF version <= 4.
+        ///
+        /// `version` must be for the line program, not the unit.
         pub(crate) fn raw(self, version: u16) -> u64 {
             if version <= 4 {
                 self.0 as u64 + 1
@@ -1037,7 +1113,7 @@ pub use convert::*;
 #[cfg(feature = "read")]
 mod convert {
     use super::*;
-    use crate::read::{self, Reader};
+    use crate::read::{self, Reader, ReaderAddress};
     use crate::write::{self, ConvertError, ConvertResult};
 
     /// The result of [`ConvertLineProgram::read_row`].
@@ -1076,20 +1152,6 @@ mod convert {
         Length(u64),
         /// An address set by a `DW_LNE_set_address` instruction.
         Address(u64),
-    }
-
-    /// The next action to take in the conversion of a line number program.
-    #[derive(Debug)]
-    enum ConvertLineState {
-        /// Read and evaluate instructions for the next row.
-        ReadRow,
-        /// Return `self.address` then switch to `ConvertRow`.
-        SetAddress,
-        /// Convert `self.from_row` to a `LineRow`.
-        ///
-        /// If this state occurred after a `SetAddress`, `self.address` is still the
-        /// address that was set.
-        ConvertRow,
     }
 
     /// The state for the conversion of a line number program.
@@ -1162,8 +1224,13 @@ mod convert {
         line_strings: &'a mut write::LineStringTable,
         #[allow(unused)] // May need LineString::StringRef in future.
         strings: &'a mut write::StringTable,
+        /// True if `self.from_row` has been read but not returned yet.
+        ///
+        /// If `self.address` is set, then it is returned before `self.from_row`.
+        pending: bool,
         address: Option<u64>,
-        state: ConvertLineState,
+        /// True if a row has been returned for the current sequence.
+        sequence_started: bool,
     }
 
     impl<'a, R: Reader + 'a> ConvertLineProgram<'a, R> {
@@ -1233,7 +1300,7 @@ mod convert {
                 return Err(ConvertError::MissingCompilationName);
             };
 
-            if from_header.line_base() > 0 {
+            if !LineProgram::is_supported_line_encoding(line_encoding) {
                 return Err(ConvertError::InvalidLineBase);
             }
             let mut program = LineProgram::new(
@@ -1254,8 +1321,12 @@ mod convert {
             }
 
             for from_attr in from_header.include_directories() {
-                let from_dir =
-                    Self::convert_string(from_attr.clone(), from_dwarf, encoding, line_strings)?;
+                let from_dir = Self::convert_header_string(
+                    from_attr.clone(),
+                    from_dwarf,
+                    encoding,
+                    line_strings,
+                )?;
                 dirs.push(program.add_directory(from_dir));
             }
 
@@ -1283,8 +1354,9 @@ mod convert {
                 program,
                 line_strings,
                 strings,
+                pending: false,
                 address: None,
-                state: ConvertLineState::ReadRow,
+                sequence_started: false,
             })
         }
 
@@ -1298,6 +1370,21 @@ mod convert {
             Ok(LineString::new(r.to_slice()?, encoding, line_strings))
         }
 
+        fn convert_header_string(
+            from_attr: read::AttributeValue<R>,
+            from_dwarf: &read::Dwarf<R>,
+            encoding: Encoding,
+            line_strings: &mut write::LineStringTable,
+        ) -> ConvertResult<LineString> {
+            let s = Self::convert_string(from_attr, from_dwarf, encoding, line_strings)?;
+            // File/directory strings in the header can't be empty for version <= 4.
+            if encoding.version <= 4 && matches!(&s, LineString::String(val) if val.is_empty()) {
+                // TODO(breaking): better error
+                return Err(ConvertError::UnsupportedLineStringForm);
+            }
+            Ok(s)
+        }
+
         fn convert_file(
             from_file: &read::FileEntry<R>,
             from_dwarf: &read::Dwarf<R>,
@@ -1305,8 +1392,12 @@ mod convert {
             encoding: Encoding,
             line_strings: &mut write::LineStringTable,
         ) -> ConvertResult<(LineString, DirectoryId, Option<FileInfo>)> {
-            let from_name =
-                Self::convert_string(from_file.path_name(), from_dwarf, encoding, line_strings)?;
+            let from_name = Self::convert_header_string(
+                from_file.path_name(),
+                from_dwarf,
+                encoding,
+                line_strings,
+            )?;
             let from_dir = from_file.directory_index();
             if from_dir >= dirs.len() as u64 {
                 return Err(ConvertError::InvalidDirectoryIndex);
@@ -1331,24 +1422,18 @@ mod convert {
 
         /// Read the next row from the source program.
         ///
-        /// See [`ConvertLineProgram`] for an example of how to add the row to the converted program.
+        /// See [`ConvertLineProgram`] for an example of how to add the row to
+        /// the converted program.
+        ///
+        /// The returned row may not satisfy the requirements of
+        /// [`LineProgram::generate_row`], so the caller must check these. Currently
+        /// this can only happen for VLIW encodings: [`LineRow::op_index`] may not
+        /// satisfy [`LineEncoding::maximum_operations_per_instruction`] if the caller
+        /// chose an encoding that differs from the input.
         pub fn read_row(&mut self) -> ConvertResult<Option<ConvertLineRow>> {
-            match self.state {
-                ConvertLineState::ReadRow => {}
-                ConvertLineState::SetAddress => {
-                    if let Some(address) = self.address.take() {
-                        self.state = ConvertLineState::ConvertRow;
-                        return Ok(Some(ConvertLineRow::SetAddress(address)));
-                    }
-                    self.state = ConvertLineState::ReadRow;
-                    return Ok(Some(ConvertLineRow::Row(self.convert_row()?)));
-                }
-                ConvertLineState::ConvertRow => {
-                    self.state = ConvertLineState::ReadRow;
-                    return Ok(Some(ConvertLineRow::Row(self.convert_row()?)));
-                }
+            if self.pending {
+                return self.convert_pending_row().map(Some);
             }
-            let mut tombstone = false;
             self.address = None;
             self.from_row.reset(self.from_program.header());
             while let Some(instruction) = self
@@ -1356,18 +1441,19 @@ mod convert {
                 .next_instruction(self.from_program.header())?
             {
                 match instruction {
-                    read::LineInstruction::SetAddress(val) => {
-                        // Use address 0 so that all addresses are offsets.
-                        self.from_row.execute(
-                            read::LineInstruction::SetAddress(0),
-                            &mut self.from_program,
-                        )?;
-                        // Handle tombstones the same way that `from_row.execute` would have.
-                        let tombstone_address =
-                            !0 >> (64 - self.from_program.header().encoding().address_size * 8);
-                        tombstone = val == tombstone_address;
+                    read::LineInstruction::SetAddress(address) => {
+                        // Don't use `from_row.execute` because the address may be a
+                        // relocation key instead of a real address (see `Dwarf::from`).
+                        // Instead, track addresses as offsets from the `DW_LNE_set_address`.
+                        //
+                        // We can detect most tombstones like `from_row.execute` would,
+                        // but we can't treat an address lower than the previous address
+                        // as a tombstone.
+                        let address_size = self.from_program.header().address_size();
+                        let tombstone = address >= u64::min_tombstone(address_size);
+                        self.from_row.set_address_offset(tombstone);
                         if !tombstone {
-                            self.address = Some(val);
+                            self.address = Some(address);
                         }
                         continue;
                     }
@@ -1389,29 +1475,47 @@ mod convert {
                     // This instruction didn't generate a new row.
                     continue;
                 }
-                if tombstone {
+                if self.from_row.tombstone() {
+                    if self.from_row.end_sequence() && self.sequence_started {
+                        // Edge case: the end sequence was after a tombstone
+                        // DW_LNE_set_address, but the sequence contains valid rows too.
+                        // Generate the end of sequence row in the same way as
+                        // `LineRows::next_row`.
+                        self.from_row
+                            .advance_instruction(self.from_program.header())?;
+                        return self.convert_pending_row().map(Some);
+                    }
                     // Perform any reset that was required for the tombstone row.
                     // Normally this is done when `read_row` is called again, but for
                     // tombstones we loop immediately.
                     if self.from_row.end_sequence() {
-                        tombstone = false;
                         self.address = None;
                     }
                     self.from_row.reset(self.from_program.header());
                     continue;
                 }
-                if self.from_row.end_sequence() {
-                    return Ok(Some(ConvertLineRow::EndSequence(self.from_row.address())));
-                }
-                if let Some(address) = self.address.take() {
-                    self.state = ConvertLineState::ConvertRow;
-                    return Ok(Some(ConvertLineRow::SetAddress(address)));
-                } else {
-                    self.state = ConvertLineState::ReadRow;
-                    return Ok(Some(ConvertLineRow::Row(self.convert_row()?)));
-                }
+                return self.convert_pending_row().map(Some);
             }
             Ok(None)
+        }
+
+        fn convert_pending_row(&mut self) -> ConvertResult<ConvertLineRow> {
+            if let Some(address) = self.address.take() {
+                self.pending = true;
+                Ok(ConvertLineRow::SetAddress(address))
+            } else if self.from_row.end_sequence() {
+                if self.from_row.op_index() != 0 {
+                    // TODO(breaking): better error
+                    return Err(ConvertError::MissingLineEndSequence);
+                }
+                self.pending = false;
+                self.sequence_started = false;
+                Ok(ConvertLineRow::EndSequence(self.from_row.address()))
+            } else {
+                self.pending = false;
+                self.sequence_started = true;
+                Ok(ConvertLineRow::Row(self.convert_row()?))
+            }
         }
 
         fn convert_row(&self) -> ConvertResult<LineRow> {
@@ -1450,6 +1554,10 @@ mod convert {
         /// This will read rows in the sequence up to either the end of the sequence,
         /// or the next `DW_LNE_set_address` instruction.
         ///
+        /// As for [`ConvertLineProgram::read_row`], the returned rows may not
+        /// satisfy the requirements of [`LineProgram::generate_row`] and
+        /// [`LineProgram::end_sequence`], so the caller must check these.
+        ///
         /// ## Example Usage
         ///
         /// ```rust,no_run
@@ -1473,20 +1581,12 @@ mod convert {
         pub fn read_sequence(&mut self) -> ConvertResult<Option<ConvertLineSequence>> {
             let mut start = None;
             let mut rows = Vec::new();
-            match self.state {
-                ConvertLineState::ReadRow => {}
-                ConvertLineState::SetAddress | ConvertLineState::ConvertRow => {
-                    start = self.address;
-                    rows.push(self.convert_row()?);
-                    self.state = ConvertLineState::ReadRow;
-                }
-            }
             while let Some(row) = self.read_row()? {
                 match row {
                     ConvertLineRow::SetAddress(address) => {
                         if !rows.is_empty() {
+                            // `address` is still pending.
                             self.address = Some(address);
-                            self.state = ConvertLineState::SetAddress;
                             return Ok(Some(ConvertLineSequence {
                                 start,
                                 end: ConvertLineSequenceEnd::Address(address),
@@ -1514,6 +1614,10 @@ mod convert {
         }
 
         /// Call [`LineProgram::begin_sequence`] for the converted program.
+        ///
+        /// # Panics
+        ///
+        /// Has the same panics as [`LineProgram::begin_sequence`].
         pub fn begin_sequence(&mut self, address: Option<Address>) {
             self.program.begin_sequence(address);
         }
@@ -1524,6 +1628,10 @@ mod convert {
         }
 
         /// Call [`LineProgram::end_sequence`] for the converted program.
+        ///
+        /// # Panics
+        ///
+        /// Has the same panics as [`LineProgram::end_sequence`].
         pub fn end_sequence(&mut self, address_offset: u64) {
             self.program.end_sequence(address_offset);
         }
@@ -1534,6 +1642,10 @@ mod convert {
         }
 
         /// Set the next row and call [`LineProgram::generate_row`] for the converted program.
+        ///
+        /// # Panics
+        ///
+        /// Has the same panics as [`LineProgram::generate_row`].
         pub fn generate_row(&mut self, row: LineRow) {
             *self.program.row() = row;
             self.program.generate_row();
@@ -1565,9 +1677,23 @@ mod convert {
                         self.set_address(address);
                     }
                     ConvertLineRow::Row(row) => {
+                        // `generate_row` expects `address_offset` to not decrease.
+                        if row.address_offset < self.program.prev_row.address_offset {
+                            // TODO(breaking): better error
+                            return Err(ConvertError::InvalidAddress);
+                        }
+                        // `generate_row` expects valid `op_index`.
+                        let encoding = self.program.line_encoding;
+                        if row.op_index >= u64::from(encoding.maximum_operations_per_instruction) {
+                            return Err(ConvertError::InvalidLineBase);
+                        }
                         self.generate_row(row);
                     }
                     ConvertLineRow::EndSequence(length) => {
+                        if length < self.program.prev_row.address_offset {
+                            // TODO(breaking): better error
+                            return Err(ConvertError::InvalidAddress);
+                        }
                         self.end_sequence(length);
                     }
                 }
@@ -1587,6 +1713,27 @@ mod tests {
     use crate::LittleEndian;
     use crate::read;
     use crate::write::{AttributeValue, Dwarf, EndianVec, Sections, Unit};
+
+    #[test]
+    fn test_is_supported_line_encoding() {
+        let supported = |f: fn(&mut LineEncoding)| {
+            let mut line_encoding = LineEncoding::default();
+            f(&mut line_encoding);
+            LineProgram::is_supported_line_encoding(line_encoding)
+        };
+        assert!(supported(|_| {}));
+        assert!(!supported(|e| e.line_base = 1));
+        assert!(!supported(|e| {
+            e.line_base = -5;
+            e.line_range = 5;
+        }));
+        assert!(supported(|e| {
+            e.line_base = -128;
+            e.line_range = 255;
+        }));
+        assert!(!supported(|e| e.minimum_instruction_length = 0));
+        assert!(!supported(|e| e.maximum_operations_per_instruction = 0));
+    }
 
     #[test]
     fn test_line_program() {
@@ -1855,10 +2002,105 @@ mod tests {
 
                     expected_instructions.extend_from_slice(&[LineInstruction::EndSequence]);
 
-                    // Multiple `DW_LNE_set_address` with tombstone.
+                    // Set address only.
+                    expected_rows.push(ConvertLineRow::SetAddress(address));
+                    program.begin_sequence(Some(Address::Constant(address)));
+
+                    expected_rows.push(ConvertLineRow::EndSequence(0));
+                    expected_sequences.push(ConvertLineSequence {
+                        start: Some(address),
+                        end: ConvertLineSequenceEnd::Length(0),
+                        rows: core::mem::take(&mut sequence_rows),
+                    });
+                    program.end_sequence(0);
+
+                    expected_instructions.extend_from_slice(&[
+                        LineInstruction::SetAddress(Address::Constant(address)),
+                        LineInstruction::EndSequence,
+                    ]);
+
+                    // Multiple `DW_LNE_set_address` with address advances.
+                    // Offsets are relative to the most recent `DW_LNE_set_address`.
+                    let address1 = 0x12;
+                    let address2 = 0x100;
+                    let offset1 = 0x30;
+                    let offset2 = 0x30;
+
+                    expected_rows.push(ConvertLineRow::SetAddress(address1));
+                    program.set_address(Address::Constant(address1));
+
+                    program.row().address_offset = offset1;
+                    expected_rows.push(ConvertLineRow::Row(program.row));
+                    sequence_rows.push(program.row);
+                    program.generate_row();
+
+                    expected_rows.push(ConvertLineRow::SetAddress(address2));
+                    expected_sequences.push(ConvertLineSequence {
+                        start: Some(address1),
+                        end: ConvertLineSequenceEnd::Address(address2),
+                        rows: core::mem::take(&mut sequence_rows),
+                    });
+                    program.set_address(Address::Constant(address2));
+
+                    program.row().address_offset = offset2;
+                    expected_rows.push(ConvertLineRow::Row(program.row));
+                    sequence_rows.push(program.row);
+                    program.generate_row();
+
+                    expected_rows.push(ConvertLineRow::EndSequence(length));
+                    expected_sequences.push(ConvertLineSequence {
+                        start: Some(address2),
+                        end: ConvertLineSequenceEnd::Length(length),
+                        rows: core::mem::take(&mut sequence_rows),
+                    });
+                    program.end_sequence(length);
+
+                    expected_instructions.extend_from_slice(&[
+                        LineInstruction::SetAddress(Address::Constant(address1)),
+                        LineInstruction::AdvancePc(offset1),
+                        LineInstruction::Copy,
+                        LineInstruction::SetAddress(Address::Constant(address2)),
+                        LineInstruction::AdvancePc(offset2),
+                        LineInstruction::Copy,
+                        LineInstruction::AdvancePc(length - offset2),
+                        LineInstruction::EndSequence,
+                    ]);
+
+                    // Tombstone sequence, nothing expected.
+                    let tombstone = !0u64 >> (64 - address_size * 8);
+                    program.begin_sequence(Some(Address::Constant(tombstone)));
+                    program.generate_row();
+                    program.end_sequence(length);
+
+                    // Tombstone after valid rows.
+                    expected_rows.push(ConvertLineRow::SetAddress(address));
+                    program.begin_sequence(Some(Address::Constant(address)));
+
+                    expected_rows.push(ConvertLineRow::Row(program.row));
+                    sequence_rows.push(program.row);
+                    program.generate_row();
+
+                    program.set_address(Address::Constant(tombstone));
+                    program.generate_row();
+
+                    expected_rows.push(ConvertLineRow::EndSequence(1));
+                    expected_sequences.push(ConvertLineSequence {
+                        start: Some(address),
+                        end: ConvertLineSequenceEnd::Length(1),
+                        rows: core::mem::take(&mut sequence_rows),
+                    });
+                    program.end_sequence(length);
+
+                    expected_instructions.extend_from_slice(&[
+                        LineInstruction::SetAddress(Address::Constant(address)),
+                        LineInstruction::Copy,
+                        LineInstruction::AdvancePc(1),
+                        LineInstruction::EndSequence,
+                    ]);
+
+                    // Tombstone between valid rows.
                     let address1 = 0x12;
                     let address2 = 0x34;
-                    let tombstone = !0u64 >> (64 - address_size * 8);
 
                     expected_rows.push(ConvertLineRow::SetAddress(address1));
                     program.set_address(Address::Constant(address1));
@@ -2139,6 +2381,20 @@ mod tests {
                         vec![LineInstruction::AdvancePc(0x1234), LineInstruction::Copy],
                     ));
 
+                    if address_size == 8 {
+                        let mut row = base_row;
+                        // Large enough that `op_advance * line_range` overflows.
+                        // Resulting offset is only valid for 8-byte addresses.
+                        row.address_offset = u64::MAX / u64::from(line_range) + 1;
+                        tests.push((
+                            row,
+                            vec![
+                                LineInstruction::AdvancePc(row.address_offset),
+                                LineInstruction::Copy,
+                            ],
+                        ));
+                    }
+
                     let mut row = base_row;
                     row.line += 0x1234;
                     tests.push((
@@ -2336,6 +2592,10 @@ mod tests {
                             read::LineInstruction::ConstAddPc,
                         ),
                         (
+                            LineInstruction::FixedAddPc(0x1234),
+                            read::LineInstruction::FixedAddPc(0x1234),
+                        ),
+                        (
                             LineInstruction::SetPrologueEnd,
                             read::LineInstruction::SetPrologueEnd,
                         ),
@@ -2390,6 +2650,75 @@ mod tests {
         }
     }
 
+    #[test]
+    fn test_line_set_address() {
+        let dir1 = &b"dir1"[..];
+        let file1 = &b"file1"[..];
+
+        let encoding = Encoding {
+            format: Format::Dwarf32,
+            version: 4,
+            address_size: 8,
+        };
+        let line_encoding = LineEncoding {
+            maximum_operations_per_instruction: 4,
+            ..LineEncoding::default()
+        };
+        let mut program = LineProgram::new(
+            encoding,
+            line_encoding,
+            LineString::String(dir1.to_vec()),
+            None,
+            LineString::String(file1.to_vec()),
+            None,
+        );
+
+        program.begin_sequence(Some(Address::Constant(0x1000)));
+        program.row().address_offset = 0x10;
+        program.row().op_index = 2;
+        program.generate_row();
+
+        program.row().address_offset = 0x20;
+        program.row().op_index = 3;
+        // Subsequest offsets are relative to this address.
+        program.set_address(Address::Constant(0x2000));
+        program.row().address_offset = 0x30;
+        program.row().op_index = 1;
+        program.generate_row();
+        program.end_sequence(0x40);
+
+        let mut unit = Unit::new(encoding, program);
+        let root = unit.get_mut(unit.root());
+        root.set(constants::DW_AT_stmt_list, AttributeValue::LineProgramRef);
+        let mut dwarf = Dwarf::new();
+        dwarf.units.add(unit);
+        let mut sections = Sections::new(EndianVec::new(LittleEndian));
+        dwarf.write(&mut sections).unwrap();
+
+        let read_dwarf = sections.read(LittleEndian);
+        let read_unit_header = read_dwarf.units().next().unwrap().unwrap();
+        let read_unit = read_dwarf.unit(read_unit_header).unwrap();
+        let read_program = read_unit.line_program.unwrap();
+        let mut rows = read_program.rows();
+
+        let row = rows.next_row().unwrap().unwrap().1;
+        assert_eq!(row.address(), 0x1010);
+        assert_eq!(row.op_index(), 2);
+        assert!(!row.end_sequence());
+
+        let row = rows.next_row().unwrap().unwrap().1;
+        assert_eq!(row.address(), 0x2030);
+        assert_eq!(row.op_index(), 1);
+        assert!(!row.end_sequence());
+
+        let row = rows.next_row().unwrap().unwrap().1;
+        assert_eq!(row.address(), 0x2040);
+        assert_eq!(row.op_index(), 0);
+        assert!(row.end_sequence());
+
+        assert!(rows.next_row().unwrap().is_none());
+    }
+
     // Test that the address/line advance is correct. We don't test for optimality.
     #[test]
     fn test_advance() {
@@ -2401,9 +2730,6 @@ mod tests {
 
         let dir1 = &b"dir1"[..];
         let file1 = &b"file1"[..];
-
-        let addresses = 0..50;
-        let lines = -10..25i64;
 
         for minimum_instruction_length in [1, 4] {
             for maximum_operations_per_instruction in [1, 3] {
@@ -2424,6 +2750,9 @@ mod tests {
                             LineString::String(file1.to_vec()),
                             None,
                         );
+
+                        let addresses = 0..50 * u64::from(minimum_instruction_length);
+                        let lines = -10..25i64;
                         for address_advance in addresses.clone() {
                             program.set_address(Address::Constant(0x1000));
                             program.row().line = 0x10000;
@@ -2431,8 +2760,7 @@ mod tests {
                             for line_advance in lines.clone() {
                                 {
                                     let row = program.row();
-                                    row.address_offset +=
-                                        address_advance * u64::from(minimum_instruction_length);
+                                    row.address_offset += address_advance;
                                     row.line = row.line.wrapping_add(line_advance as u64);
                                 }
                                 program.generate_row();
@@ -2470,10 +2798,7 @@ mod tests {
                             assert_eq!(line, 0x10000);
                             for line_advance in lines.clone() {
                                 let row = rows.next_row().unwrap().unwrap().1;
-                                assert_eq!(
-                                    row.address() - address,
-                                    address_advance * u64::from(minimum_instruction_length)
-                                );
+                                assert_eq!(row.address() - address, address_advance);
                                 assert_eq!(
                                     (row.line().unwrap().get() as i64) - (line as i64),
                                     line_advance
@@ -2676,6 +3001,81 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn test_convert_header_string() {
+        let convert = |dir_name: &[u8], file_name: &[u8]| {
+            let encoding = Encoding {
+                format: Format::Dwarf32,
+                version: 5,
+                address_size: 8,
+            };
+            let mut program = LineProgram::new(
+                encoding,
+                LineEncoding::default(),
+                LineString::String(b"working".to_vec()),
+                None,
+                LineString::String(b"source".to_vec()),
+                None,
+            );
+            let dir_id = program.add_directory(LineString::String(dir_name.to_vec()));
+            let file_id = program.add_file(LineString::String(file_name.to_vec()), dir_id, None);
+            program.begin_sequence(Some(Address::Constant(0x1000)));
+            program.row().file = file_id;
+            program.row().line = 1;
+            program.generate_row();
+            program.end_sequence(20);
+
+            let mut unit = Unit::new(encoding, program);
+            let root = unit.get_mut(unit.root());
+            root.set(constants::DW_AT_stmt_list, AttributeValue::LineProgramRef);
+            let mut dwarf = Dwarf::new();
+            dwarf.units.add(unit);
+            let mut sections = Sections::new(EndianVec::new(LittleEndian));
+            dwarf.write(&mut sections).unwrap();
+
+            let read_dwarf = sections.read(LittleEndian);
+            let read_unit_header = read_dwarf.units().next().unwrap().unwrap();
+            let read_unit = read_dwarf.unit(read_unit_header).unwrap();
+            let read_program = read_unit.line_program.unwrap();
+
+            // Converting to version 5 succeeds.
+            let mut convert_line_strings = LineStringTable::default();
+            let mut convert_strings = StringTable::default();
+            ConvertLineProgram::new(
+                &read_dwarf,
+                read_program.clone(),
+                None,
+                None,
+                None,
+                &mut convert_line_strings,
+                &mut convert_strings,
+            )
+            .unwrap();
+
+            // Converting to version 4 fails.
+            let mut convert_line_strings = LineStringTable::default();
+            let mut convert_strings = StringTable::default();
+            let result = ConvertLineProgram::new(
+                &read_dwarf,
+                read_program,
+                None,
+                Some(Encoding {
+                    version: 4,
+                    ..encoding
+                }),
+                None,
+                &mut convert_line_strings,
+                &mut convert_strings,
+            );
+            assert_eq!(
+                result.err(),
+                Some(crate::write::ConvertError::UnsupportedLineStringForm)
+            );
+        };
+        convert(b"dir", b"");
+        convert(b"", b"file");
     }
 
     #[test]

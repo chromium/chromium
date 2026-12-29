@@ -46,8 +46,7 @@ unsafe impl<T, const N: usize> Sealed for [T; N] {
     type Storage = [MaybeUninit<T>; N];
 
     fn new_storage() -> Self::Storage {
-        // SAFETY: An uninitialized `[MaybeUninit<_>; _]` is valid.
-        unsafe { MaybeUninit::uninit().assume_init() }
+        [const { MaybeUninit::uninit() }; N]
     }
 }
 
@@ -69,8 +68,7 @@ unsafe impl<T, const N: usize> Sealed for Box<[T; N]> {
     type Storage = Box<[MaybeUninit<T>; N]>;
 
     fn new_storage() -> Self::Storage {
-        // SAFETY: An uninitialized `[MaybeUninit<_>; _]` is valid.
-        Box::new(unsafe { MaybeUninit::uninit().assume_init() })
+        Box::new(<[T; N]>::new_storage())
     }
 }
 
@@ -160,11 +158,7 @@ impl<A: ArrayLike> ArrayVec<A> {
             storage = A::as_mut_slice(&mut self.storage);
         }
 
-        // SAFETY: storage[index] is filled later.
-        unsafe {
-            let p = storage.as_mut_ptr().add(index);
-            core::ptr::copy(p as *const _, p.add(1), self.len - index);
-        }
+        storage[index..=self.len].rotate_right(1);
         storage[index] = MaybeUninit::new(element);
         self.len += 1;
         Ok(())
@@ -181,7 +175,7 @@ impl<A: ArrayLike> ArrayVec<A> {
     }
 
     pub fn swap_remove(&mut self, index: usize) -> A::Item {
-        assert!(self.len > 0);
+        assert!(index < self.len);
         A::as_mut_slice(&mut self.storage).swap(index, self.len - 1);
         self.pop().unwrap()
     }

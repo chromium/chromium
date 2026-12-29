@@ -354,7 +354,8 @@ mod convert {
         InvalidFileIndex,
         /// A `.debug_line` directory index is invalid.
         InvalidDirectoryIndex,
-        /// A `.debug_line` line base is invalid.
+        /// A `.debug_line` line encoding is invalid.
+        // TODO(breaking): name doesn't match description
         InvalidLineBase,
         /// A `.debug_line` reference is invalid.
         InvalidLineRef,
@@ -412,7 +413,7 @@ mod convert {
                 }
                 InvalidFileIndex => write!(f, "A `.debug_line` file index is invalid."),
                 InvalidDirectoryIndex => write!(f, "A `.debug_line` directory index is invalid."),
-                InvalidLineBase => write!(f, "A `.debug_line` line base is invalid."),
+                InvalidLineBase => write!(f, "A `.debug_line` line encoding is invalid."),
                 InvalidLineRef => write!(f, "A `.debug_line` reference is invalid."),
                 InvalidUnitRef => write!(f, "A `.debug_info` unit entry reference is invalid."),
                 InvalidDebugInfoRef => write!(f, "A `.debug_info` reference is invalid."),

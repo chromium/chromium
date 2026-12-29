@@ -279,24 +279,27 @@ where
     Uninitialized,
     /// The index of a local in the currently executing function.
     ///
+    /// Pushes the value of the local onto the stack.
+    ///
     /// Represents `DW_OP_WASM_location 0x00`.
-    /// Completes the piece or expression.
     WasmLocal {
         /// The index of the local.
         index: u32,
     },
     /// The index of a global.
     ///
+    /// Pushes the value of the global onto the stack.
+    ///
     /// Represents `DW_OP_WASM_location 0x01` or `DW_OP_WASM_location 0x03`.
-    /// Completes the piece or expression.
     WasmGlobal {
         /// The index of the global.
         index: u32,
     },
-    /// The index of an item on the operand stack.
+    /// The index of an item on the Wasm operand stack.
+    ///
+    /// Reads the item from the Wasm operand stack and pushes it onto the DWARF stack.
     ///
     /// Represents `DW_OP_WASM_location 0x02`.
-    /// Completes the piece or expression.
     WasmStack {
         /// The index of the stack item. 0 is the bottom of the operand stack.
         index: u32,
@@ -692,16 +695,14 @@ where
                 })
             }
             constants::DW_OP_call_ref => {
-                let value = bytes.read_offset(encoding.format)?;
+                let value = read_debug_info_offset(bytes, encoding)?;
                 Ok(Operation::Call {
-                    offset: DieReference::DebugInfoRef(DebugInfoOffset(value)),
+                    offset: DieReference::DebugInfoRef(value),
                 })
             }
             constants::DW_OP_GNU_variable_value => {
-                let value = bytes.read_offset(encoding.format)?;
-                Ok(Operation::VariableValue {
-                    offset: DebugInfoOffset(value),
-                })
+                let offset = read_debug_info_offset(bytes, encoding)?;
+                Ok(Operation::VariableValue { offset })
             }
             constants::DW_OP_form_tls_address | constants::DW_OP_GNU_push_tls_address => {
                 Ok(Operation::TLS)
@@ -722,18 +723,9 @@ where
             }
             constants::DW_OP_stack_value => Ok(Operation::StackValue),
             constants::DW_OP_implicit_pointer | constants::DW_OP_GNU_implicit_pointer => {
-                let value = if encoding.version == 2 {
-                    bytes
-                        .read_address(encoding.address_size)
-                        .and_then(Offset::from_u64)?
-                } else {
-                    bytes.read_offset(encoding.format)?
-                };
+                let value = read_debug_info_offset(bytes, encoding)?;
                 let byte_offset = bytes.read_sleb128()?;
-                Ok(Operation::ImplicitPointer {
-                    value: DebugInfoOffset(value),
-                    byte_offset,
-                })
+                Ok(Operation::ImplicitPointer { value, byte_offset })
             }
             constants::DW_OP_addrx | constants::DW_OP_GNU_addr_index => {
                 let index = bytes.read_uleb128().and_then(R::Offset::from_u64)?;
@@ -829,6 +821,18 @@ where
             _ => Err(Error::InvalidExpression(name)),
         }
     }
+}
+
+fn read_debug_info_offset<R: Reader>(
+    bytes: &mut R,
+    encoding: Encoding,
+) -> Result<DebugInfoOffset<R::Offset>> {
+    if encoding.version == 2 {
+        bytes.read_sized_offset(encoding.address_size)
+    } else {
+        bytes.read_offset(encoding.format)
+    }
+    .map(DebugInfoOffset)
 }
 
 #[derive(Debug)]
@@ -932,6 +936,9 @@ pub enum EvaluationResult<R: Reader> {
     /// expression at the entry point of the current subprogram.  Once the
     /// caller determines what value to provide it should resume the
     /// `Evaluation` by calling `Evaluation::resume_with_entry_value`.
+    ///
+    /// It is recommended to treat this as an error if it occurs while
+    /// already evaluating an entry value.
     RequiresEntryValue(Expression<R>),
     /// The `Evaluation` needs the value of the parameter at the given location
     /// in the current function's caller.  Once the caller determines what value
@@ -1106,6 +1113,9 @@ impl<R: Reader> EvaluationStorage<R> for StoreOnHeap {
     type Result = Vec<Piece<R>>;
 }
 
+/// Default limit on expression evaluation iterations.
+const DEFAULT_MAX_ITERATIONS: u32 = 100_000;
+
 /// A DWARF expression evaluator.
 ///
 /// # Usage
@@ -1156,8 +1166,7 @@ pub struct Evaluation<R: Reader, S: EvaluationStorage<R> = StoreOnHeap> {
     bytecode: R,
     encoding: Encoding,
     object_address: Option<u64>,
-    max_iterations: Option<u32>,
-    iteration: u32,
+    remaining_iterations: u32,
     state: EvaluationState<R>,
 
     // Stack operations are done on word-sized values.  We do all
@@ -1184,7 +1193,8 @@ impl<R: Reader> Evaluation<R> {
     /// Create a new DWARF expression evaluator.
     ///
     /// The new evaluator is created without an initial value, without
-    /// an object address, and without a maximum number of iterations.
+    /// an object address, and with a large default maximum number of
+    /// iterations.
     pub fn new(bytecode: R, encoding: Encoding) -> Self {
         Self::new_in(bytecode, encoding)
     }
@@ -1207,15 +1217,15 @@ impl<R: Reader, S: EvaluationStorage<R>> Evaluation<R, S> {
     /// Create a new DWARF expression evaluator.
     ///
     /// The new evaluator is created without an initial value, without
-    /// an object address, and without a maximum number of iterations.
+    /// an object address, and with a large default maximum number of
+    /// iterations.
     pub fn new_in(bytecode: R, encoding: Encoding) -> Self {
         let pc = bytecode.clone();
         Evaluation {
             bytecode,
             encoding,
             object_address: None,
-            max_iterations: None,
-            iteration: 0,
+            remaining_iterations: DEFAULT_MAX_ITERATIONS,
             state: EvaluationState::Start(None),
             addr_mask: if encoding.address_size == 8 {
                 !0u64
@@ -1265,11 +1275,16 @@ impl<R: Reader, S: EvaluationStorage<R>> Evaluation<R, S> {
     /// An iteration corresponds approximately to the evaluation of a
     /// single operation in an expression ("approximately" because the
     /// implementation may allow two such operations in some cases).
-    /// The default is not to have a maximum; once set, it's not
-    /// possible to go back to this default state.  This value can be
-    /// set to avoid denial of service attacks by bad DWARF bytecode.
+    ///
+    /// This limit is used to avoid denial of service attacks by bad
+    /// DWARF bytecode.  The default limit is intended to be large
+    /// enough for legitimate expressions; this method can raise or
+    /// lower that limit.
+    ///
+    /// If evaluation has already started, this sets the remaining
+    /// iteration budget.
     pub fn set_max_iterations(&mut self, value: u32) {
-        self.max_iterations = Some(value);
+        self.remaining_iterations = value;
     }
 
     fn pop(&mut self) -> Result<Value> {
@@ -2022,12 +2037,10 @@ impl<R: Reader, S: EvaluationStorage<R>> Evaluation<R, S> {
 
     fn evaluate_internal(&mut self) -> Result<EvaluationResult<R>> {
         while !self.end_of_expression() {
-            self.iteration += 1;
-            if let Some(max_iterations) = self.max_iterations
-                && self.iteration > max_iterations
-            {
+            if self.remaining_iterations == 0 {
                 return Err(Error::TooManyIterations);
             }
+            self.remaining_iterations -= 1;
 
             let op_result = self.evaluate_one_operation()?;
             match op_result {
@@ -2517,6 +2530,47 @@ mod tests {
         for item in inputs.iter() {
             let (op, arg, ref expect) = *item;
             check_op_parse(|s| s.D8(op.0).L64(arg), expect, encoding);
+        }
+    }
+
+    #[test]
+    fn test_op_parse_debug_info_offset_v2() {
+        // The operand is the address size in DWARF version 2.
+        for (format, address_size) in [(Format::Dwarf32, 8), (Format::Dwarf64, 4)] {
+            let encoding = Encoding {
+                format,
+                version: 2,
+                address_size,
+            };
+            let value = DebugInfoOffset(0x1234_5678);
+            let section = |s: Section, op: constants::DwOp| {
+                let s = s.D8(op.0);
+                match address_size {
+                    4 => s.L32(0x1234_5678),
+                    _ => s.L64(0x1234_5678),
+                }
+            };
+
+            check_op_parse(
+                |s| section(s, constants::DW_OP_call_ref),
+                &Operation::Call {
+                    offset: DieReference::DebugInfoRef(value),
+                },
+                encoding,
+            );
+            check_op_parse(
+                |s| section(s, constants::DW_OP_GNU_variable_value),
+                &Operation::VariableValue { offset: value },
+                encoding,
+            );
+            check_op_parse(
+                |s| section(s, constants::DW_OP_GNU_implicit_pointer).sleb(0x123),
+                &Operation::ImplicitPointer {
+                    value,
+                    byte_offset: 0x123,
+                },
+                encoding,
+            );
         }
     }
 
@@ -4185,6 +4239,57 @@ mod tests {
             None,
             Some(150),
             |_, _| panic!(),
+        );
+    }
+
+    #[test]
+    fn test_eval_default_iteration_limit() {
+        // A backward jump must terminate even when the caller sets no limit.
+        let bytes = [constants::DW_OP_skip.0, 0xfd, 0xff];
+        let mut eval = Evaluation::new(EndianSlice::new(&bytes, LittleEndian), encoding4());
+        assert_eq!(eval.evaluate(), Err(Error::TooManyIterations));
+    }
+
+    #[test]
+    fn test_eval_zero_iteration_limit() {
+        let bytes = [constants::DW_OP_lit0.0];
+        let mut eval = Evaluation::new(EndianSlice::new(&bytes, LittleEndian), encoding4());
+        eval.set_max_iterations(0);
+        assert_eq!(eval.evaluate(), Err(Error::TooManyIterations));
+    }
+
+    #[test]
+    fn test_eval_exact_iteration_limit() {
+        // Finishing the expression on the last allowed iteration succeeds.
+        let bytes = [constants::DW_OP_lit0.0];
+        let mut eval = Evaluation::new(EndianSlice::new(&bytes, LittleEndian), encoding4());
+        eval.set_max_iterations(1);
+        assert_eq!(eval.evaluate(), Ok(EvaluationResult::Complete));
+        assert_eq!(eval.remaining_iterations, 0);
+    }
+
+    #[test]
+    fn test_eval_u32_max_iteration_limit() {
+        let bytes = [constants::DW_OP_lit0.0];
+        let mut eval = Evaluation::new(EndianSlice::new(&bytes, LittleEndian), encoding4());
+        eval.set_max_iterations(u32::MAX);
+        assert_eq!(eval.evaluate(), Ok(EvaluationResult::Complete));
+        assert_eq!(eval.remaining_iterations, u32::MAX - 1);
+    }
+
+    #[test]
+    fn test_eval_iteration_limit_across_resume() {
+        // Resuming after a register request must not reset the iteration budget.
+        let bytes = [constants::DW_OP_breg0.0, 0, constants::DW_OP_lit1.0];
+        let mut eval = Evaluation::new(EndianSlice::new(&bytes, LittleEndian), encoding4());
+        eval.set_max_iterations(1);
+        assert!(matches!(
+            eval.evaluate(),
+            Ok(EvaluationResult::RequiresRegister { .. })
+        ));
+        assert_eq!(
+            eval.resume_with_register(Value::Generic(0)),
+            Err(Error::TooManyIterations)
         );
     }
 

@@ -73,7 +73,7 @@ cargo_crate("lib") {
   cargo_pkg_description =
       "A library for reading and writing the DWARF debugging format."
   cargo_pkg_repository = "https://github.com/gimli-rs/gimli"
-  cargo_pkg_version = "0.34.0"
+  cargo_pkg_version = "0.34.1"
 
   allow_unsafe = true
 

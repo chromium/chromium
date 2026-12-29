@@ -287,19 +287,31 @@ impl Expression {
         encoding: Encoding,
         unit_offsets: Option<&UnitOffsets>,
     ) -> Result<()> {
-        // TODO: only calculate offsets if needed?
-        let mut offsets = Vec::with_capacity(self.operations.len());
-        let mut offset = w.len();
-        for operation in &self.operations {
+        let has_branch = self
+            .operations
+            .iter()
+            .any(|operation| matches!(operation, Operation::Skip(_) | Operation::Branch(_)));
+        if has_branch {
+            // Branch and skip operations need the offset of every operation.
+            let mut offsets = Vec::with_capacity(self.operations.len());
+            let mut offset = w.len();
+            for operation in &self.operations {
+                offsets.push(offset);
+                offset += operation.size(encoding, unit_offsets)?;
+            }
             offsets.push(offset);
-            offset += operation.size(encoding, unit_offsets)?;
-        }
-        offsets.push(offset);
-        for (operation, offset) in self.operations.iter().zip(offsets.iter().copied()) {
+            for (operation, offset) in self.operations.iter().zip(offsets.iter().copied()) {
+                debug_assert_eq!(w.len(), offset);
+                operation.write(w, refs.as_deref_mut(), encoding, unit_offsets, &offsets)?;
+            }
             debug_assert_eq!(w.len(), offset);
-            operation.write(w, refs.as_deref_mut(), encoding, unit_offsets, &offsets)?;
+        } else {
+            for operation in &self.operations {
+                let start = w.len();
+                operation.write(w, refs.as_deref_mut(), encoding, unit_offsets, &[])?;
+                debug_assert_eq!(Ok(w.len() - start), operation.size(encoding, unit_offsets));
+            }
         }
-        debug_assert_eq!(w.len(), offset);
         Ok(())
     }
 }
@@ -566,8 +578,8 @@ impl Operation {
             Operation::Skip(_) => 2,
             Operation::Branch(_) => 2,
             Operation::Call(_) => 4,
-            Operation::CallRef(_) => encoding.format.word_size() as usize,
-            Operation::VariableValue(_) => encoding.format.word_size() as usize,
+            Operation::CallRef(_) => DebugInfoRef::size(encoding) as usize,
+            Operation::VariableValue(_) => DebugInfoRef::size(encoding) as usize,
             Operation::Convert(base) => match base {
                 Some(base) => base_size(base)?,
                 None => 1,
@@ -589,11 +601,7 @@ impl Operation {
             }
             Operation::ImplicitValue(ref data) => uleb128_size(data.len() as u64) + data.len(),
             Operation::ImplicitPointer { byte_offset, .. } => {
-                let size = if encoding.version == 2 {
-                    encoding.address_size
-                } else {
-                    encoding.format.word_size()
-                };
+                let size = DebugInfoRef::size(encoding);
                 size as usize + sleb128_size(byte_offset)
             }
             Operation::Piece { size_in_bytes } => uleb128_size(size_in_bytes),
@@ -731,37 +739,11 @@ impl Operation {
             }
             Operation::CallRef(entry) => {
                 w.write_u8(constants::DW_OP_call_ref.0)?;
-                let size = encoding.format.word_size();
-                match entry {
-                    DebugInfoRef::Symbol(symbol) => w.write_reference(symbol, size)?,
-                    DebugInfoRef::Entry(unit, entry) => {
-                        let refs = refs.ok_or(Error::InvalidReference)?;
-                        refs.push(DebugInfoFixup {
-                            offset: w.len(),
-                            unit,
-                            entry,
-                            size,
-                        });
-                        w.write_udata(0, size)?;
-                    }
-                }
+                entry.write(w, refs, encoding)?;
             }
             Operation::VariableValue(entry) => {
                 w.write_u8(constants::DW_OP_GNU_variable_value.0)?;
-                let size = encoding.format.word_size();
-                match entry {
-                    DebugInfoRef::Symbol(symbol) => w.write_reference(symbol, size)?,
-                    DebugInfoRef::Entry(unit, entry) => {
-                        let refs = refs.ok_or(Error::InvalidReference)?;
-                        refs.push(DebugInfoFixup {
-                            offset: w.len(),
-                            unit,
-                            entry,
-                            size,
-                        });
-                        w.write_udata(0, size)?;
-                    }
-                }
+                entry.write(w, refs, encoding)?;
             }
             Operation::Convert(base) => {
                 if encoding.version >= 5 {
@@ -814,26 +796,7 @@ impl Operation {
                 } else {
                     w.write_u8(constants::DW_OP_GNU_implicit_pointer.0)?;
                 }
-                let size = if encoding.version == 2 {
-                    encoding.address_size
-                } else {
-                    encoding.format.word_size()
-                };
-                match entry {
-                    DebugInfoRef::Symbol(symbol) => {
-                        w.write_reference(symbol, size)?;
-                    }
-                    DebugInfoRef::Entry(unit, entry) => {
-                        let refs = refs.ok_or(Error::InvalidReference)?;
-                        refs.push(DebugInfoFixup {
-                            offset: w.len(),
-                            unit,
-                            entry,
-                            size,
-                        });
-                        w.write_udata(0, size)?;
-                    }
-                }
+                entry.write(w, refs, encoding)?;
                 w.write_sleb128(byte_offset)?;
             }
             Operation::Piece { size_in_bytes } => {
@@ -883,6 +846,24 @@ pub(crate) mod convert {
             unit: Option<read::UnitRef<'_, R>>,
             convert_address: &dyn Fn(u64) -> Option<Address>,
             refs: &dyn ConvertDebugInfoRef,
+        ) -> ConvertResult<Expression> {
+            Self::from_nested(
+                from_expression,
+                encoding,
+                unit,
+                convert_address,
+                refs,
+                false,
+            )
+        }
+
+        fn from_nested<R: Reader<Offset = usize>>(
+            from_expression: read::Expression<R>,
+            encoding: Encoding,
+            unit: Option<read::UnitRef<'_, R>>,
+            convert_address: &dyn Fn(u64) -> Option<Address>,
+            refs: &dyn ConvertDebugInfoRef,
+            nested: bool,
         ) -> ConvertResult<Expression> {
             // Calculate offsets for use in branch/skip operations.
             let mut offsets = Vec::new();
@@ -1013,12 +994,17 @@ pub(crate) mod convert {
                         Operation::ImplicitPointer { entry, byte_offset }
                     }
                     read::Operation::EntryValue { expression } => {
-                        let expression = Expression::from(
+                        if nested {
+                            // TODO(breaking): better error
+                            return Err(ConvertError::UnsupportedOperation);
+                        }
+                        let expression = Expression::from_nested(
                             read::Expression(expression),
                             encoding,
                             unit,
                             convert_address,
                             refs,
+                            true,
                         )?;
                         Operation::EntryValue(expression)
                     }

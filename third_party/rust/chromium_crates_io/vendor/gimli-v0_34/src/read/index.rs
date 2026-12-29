@@ -238,17 +238,20 @@ impl<R: Reader> UnitIndex<R> {
         let hash2 = ((id >> 32) & mask) | 1;
         for _ in 0..self.slot_count {
             // The length of these arrays was validated in `UnitIndex::parse`.
+            //
+            // Per DWARF 5 Section 7.3.5.3, 0 is a valid hash value while the row
+            // index in a used slot is always non-zero, so check the row index first.
+            let mut hash_rows = self.hash_rows.clone();
+            hash_rows.skip(R::Offset::from_u64(hash1 * 4).ok()?).ok()?;
+            let hash_row = hash_rows.read_u32().ok()?;
+            if hash_row == 0 {
+                return None;
+            }
             let mut hash_ids = self.hash_ids.clone();
             hash_ids.skip(R::Offset::from_u64(hash1 * 8).ok()?).ok()?;
             let hash_id = hash_ids.read_u64().ok()?;
             if hash_id == id {
-                let mut hash_rows = self.hash_rows.clone();
-                hash_rows.skip(R::Offset::from_u64(hash1 * 4).ok()?).ok()?;
-                let hash_row = hash_rows.read_u32().ok()?;
                 return Some(hash_row);
-            }
-            if hash_id == 0 {
-                return None;
             }
             hash1 = (hash1 + hash2) & mask;
         }
@@ -569,11 +572,12 @@ mod tests {
         let section = Section::with_endian(Endian::Big)
             // Header.
             .D16(5).D16(0).D32(2).D32(3).D32(4)
-            // Slots.
+            // Hash table.
             .D64(0xffff_fff2_ffff_fff1)
             .D64(0xffff_fff0_ffff_fff1)
             .D64(0xffff_fff1_ffff_fff1)
             .D64(0)
+            // Row indices.
             .D32(3).D32(1).D32(2).D32(0)
             // Sections.
             .D32(constants::DW_SECT_INFO.0)
@@ -593,6 +597,45 @@ mod tests {
         assert_eq!(index.find(0xffff_fff1_ffff_fff1), Some(2));
         assert_eq!(index.find(0xffff_fff2_ffff_fff1), Some(3));
         assert_eq!(index.find(0xffff_fff3_ffff_fff1), None);
+        assert_eq!(index.find(0), None);
+    }
+
+    #[test]
+    fn test_hash_zero_signature() {
+        // find(0) must not return the unused slot (hash_id = 0 and row = 0).
+        #[rustfmt::skip]
+        let section = Section::with_endian(Endian::Big)
+            .D16(5).D16(0).D32(0).D32(0).D32(1)
+            .D64(0)
+            .D32(0);
+        let buf = section.get_contents().unwrap();
+        let index = UnitIndex::parse(EndianSlice::new(&buf, BigEndian)).unwrap();
+        assert_eq!(index.find(0), None);
+
+        // find() must treat a slot as unused only if row = 0, not hash_id = 0.
+        // Row 1 (hash_id = 0) is placed in slot 0.
+        // Row 2 (hash_id = 4) collides on slot 0 (4 & 3 == 0) with secondary step
+        // H' = (((4 >> 32) & 3) | 1) = 1, so it is placed in slot 1.
+        // Slots 2 and 3 are unused (hash_id = 0, row = 0).
+        #[rustfmt::skip]
+        let section = Section::with_endian(Endian::Big)
+            // Header: version=5, padding=0, section_count=1, unit_count=2, slot_count=4.
+            .D16(5).D16(0).D32(1).D32(2).D32(4)
+            // Hash table.
+            .D64(0).D64(4).D64(0).D64(0)
+            // Row indices.
+            .D32(1).D32(2).D32(0).D32(0)
+            // Section columns.
+            .D32(constants::DW_SECT_INFO.0)
+            // Offsets (2 units * 1 section).
+            .D32(0).D32(10)
+            // Sizes (2 units * 1 section).
+            .D32(10).D32(20);
+        let buf = section.get_contents().unwrap();
+        let index = UnitIndex::parse(EndianSlice::new(&buf, BigEndian)).unwrap();
+        assert_eq!(index.find(0), Some(1));
+        assert_eq!(index.find(4), Some(2));
+        assert_eq!(index.find(8), None);
     }
 
     #[test]

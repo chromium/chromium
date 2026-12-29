@@ -9,10 +9,10 @@ use crate::common::{
 use crate::constants;
 use crate::leb128::write::{sleb128_size, uleb128_size};
 use crate::write::{
-    Abbreviation, AbbreviationTable, Address, AttributeSpecification, BaseId, Error, Expression,
-    FileId, LineProgram, LineStringId, LineStringTable, LocationListId, LocationListOffsets,
-    LocationListTable, RangeListId, RangeListOffsets, RangeListTable, Result, Section, Sections,
-    StringId, StringTable, Writer,
+    Abbreviation, AbbreviationTable, Address, AttributeSpecification, BaseAddressState, BaseId,
+    Error, Expression, FileId, LineProgram, LineStringId, LineStringTable, LocationListId,
+    LocationListOffsets, LocationListTable, RangeListId, RangeListOffsets, RangeListTable, Result,
+    Section, Sections, StringId, StringTable, Writer,
 };
 
 define_id!(UnitId, "An identifier for a unit in a `UnitTable`.");
@@ -415,17 +415,16 @@ impl Unit {
             &mut codes,
         )?;
 
-        let have_base_address = self.entries[self.root.index].attrs.iter().any(|attr| {
-            attr.name == constants::DW_AT_low_pc
-                && attr.value != AttributeValue::Address(Address::Constant(0))
-        });
-        let range_lists = self
-            .ranges
-            .write(sections, self.encoding, have_base_address)?;
+        let base_address = match self.entries[self.root.index].get(constants::DW_AT_low_pc) {
+            None => BaseAddressState::Missing,
+            Some(AttributeValue::Address(Address::Constant(0))) => BaseAddressState::Zero,
+            Some(_) => BaseAddressState::Present,
+        };
+        let range_lists = self.ranges.write(sections, self.encoding, base_address)?;
         // Location lists can't be written until we have DIE offsets.
         let loc_lists =
             self.locations
-                .write(sections, self.encoding, have_base_address, Some(&offsets))?;
+                .write(sections, self.encoding, base_address, Some(&offsets))?;
 
         let w = &mut sections.debug_info;
         let mut unit_refs = Vec::new();
@@ -1151,11 +1150,7 @@ impl AttributeValue {
             }
             AttributeValue::DebugInfoRef(_) => {
                 debug_assert_form!(constants::DW_FORM_ref_addr);
-                if unit.version() == 2 {
-                    unit.address_size() as usize
-                } else {
-                    unit.format().word_size() as usize
-                }
+                DebugInfoRef::size(unit.encoding()) as usize
             }
             AttributeValue::DebugInfoRefSup(_) => {
                 match unit.format() {
@@ -1264,7 +1259,7 @@ impl AttributeValue {
             }
             AttributeValue::FileIndex(val) => {
                 debug_assert_form!(constants::DW_FORM_udata);
-                uleb128_size(val.map(|id| id.raw(unit.version())).unwrap_or(0))
+                uleb128_size(unit.line_program.file_index(val)?)
             }
         })
     }
@@ -1370,23 +1365,7 @@ impl AttributeValue {
             }
             AttributeValue::DebugInfoRef(reference) => {
                 debug_assert_form!(constants::DW_FORM_ref_addr);
-                let size = if unit.version() == 2 {
-                    unit.address_size()
-                } else {
-                    unit.format().word_size()
-                };
-                match reference {
-                    DebugInfoRef::Symbol(symbol) => w.write_reference(symbol, size)?,
-                    DebugInfoRef::Entry(unit, entry) => {
-                        debug_info_refs.push(DebugInfoFixup {
-                            offset: w.len(),
-                            unit,
-                            entry,
-                            size,
-                        });
-                        w.write_udata(0, size)?;
-                    }
-                }
+                reference.write(&mut w.0, Some(debug_info_refs), unit.encoding())?;
             }
             AttributeValue::DebugInfoRefSup(val) => {
                 match unit.format() {
@@ -1523,7 +1502,7 @@ impl AttributeValue {
             }
             AttributeValue::FileIndex(val) => {
                 debug_assert_form!(constants::DW_FORM_udata);
-                w.write_uleb128(val.map(|id| id.raw(unit.version())).unwrap_or(0))?;
+                w.write_uleb128(unit.line_program.file_index(val)?)?;
             }
         }
         Ok(())
@@ -1583,6 +1562,39 @@ pub enum DebugInfoRef {
     ///
     /// This only supports references in units that are emitted together.
     Entry(UnitId, UnitEntryId),
+}
+
+impl DebugInfoRef {
+    pub(crate) fn size(encoding: Encoding) -> u8 {
+        if encoding.version == 2 {
+            encoding.address_size
+        } else {
+            encoding.format.word_size()
+        }
+    }
+
+    pub(crate) fn write<W: Writer>(
+        self,
+        w: &mut W,
+        refs: Option<&mut Vec<DebugInfoFixup>>,
+        encoding: Encoding,
+    ) -> Result<()> {
+        let size = Self::size(encoding);
+        match self {
+            DebugInfoRef::Symbol(symbol) => w.write_reference(symbol, size)?,
+            DebugInfoRef::Entry(unit, entry) => {
+                let refs = refs.ok_or(Error::InvalidReference)?;
+                refs.push(DebugInfoFixup {
+                    offset: w.len(),
+                    unit,
+                    entry,
+                    size,
+                });
+                w.write_udata(0, size)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A reference to a `.debug_info` entry that has yet to be resolved.
@@ -1942,9 +1954,20 @@ pub(crate) mod convert {
             deps: &mut Vec<UnitSectionOffset>,
             offset: LocationListsOffset,
         ) -> ConvertResult<()> {
-            let mut locations = self.read_unit.locations(offset)?;
+            let mut locations = self.read_unit.raw_locations(offset)?;
             while let Some(location) = locations.next()? {
-                self.add_expression_refs(deps, location.data)?;
+                let data = match location {
+                    read::RawLocListEntry::BaseAddress { .. }
+                    | read::RawLocListEntry::BaseAddressx { .. } => continue,
+                    read::RawLocListEntry::AddressOrOffsetPair { data, .. }
+                    | read::RawLocListEntry::StartxEndx { data, .. }
+                    | read::RawLocListEntry::StartxLength { data, .. }
+                    | read::RawLocListEntry::OffsetPair { data, .. }
+                    | read::RawLocListEntry::DefaultLocation { data }
+                    | read::RawLocListEntry::StartEnd { data, .. }
+                    | read::RawLocListEntry::StartLength { data, .. } => data,
+                };
+                self.add_expression_refs(deps, data)?;
             }
             Ok(())
         }
@@ -1953,6 +1976,15 @@ pub(crate) mod convert {
             &mut self,
             deps: &mut Vec<UnitSectionOffset>,
             expression: read::Expression<R>,
+        ) -> ConvertResult<()> {
+            self.add_nested_expression_refs(deps, expression, false)
+        }
+
+        fn add_nested_expression_refs(
+            &mut self,
+            deps: &mut Vec<UnitSectionOffset>,
+            expression: read::Expression<R>,
+            nested: bool,
         ) -> ConvertResult<()> {
             let mut ops = expression.operations(self.read_unit.encoding());
             // Ignore parsing errors. They can be handled in the conversion step.
@@ -1985,11 +2017,25 @@ pub(crate) mod convert {
                     read::Operation::Call {
                         offset: read::DieReference::DebugInfoRef(ref_offset),
                         ..
+                    }
+                    | read::Operation::VariableValue { offset: ref_offset }
+                    | read::Operation::ImplicitPointer {
+                        value: ref_offset, ..
                     } => {
                         let offset = ref_offset
                             .to_unit_section_offset(&self.read_unit)
                             .ok_or(ConvertError::InvalidDebugInfoRef)?;
                         deps.push(offset);
+                    }
+                    read::Operation::EntryValue { expression } => {
+                        // The conversion step returns an error for deeper nesting.
+                        if !nested {
+                            self.add_nested_expression_refs(
+                                deps,
+                                read::Expression(expression),
+                                true,
+                            )?;
+                        }
                     }
                     _ => {}
                 }
@@ -2234,6 +2280,7 @@ pub(crate) mod convert {
                 entry_ids: &self.entry_ids,
                 line_strings: &mut self.dwarf.line_strings,
                 strings: &mut self.dwarf.strings,
+                read_line_program_version: None,
                 line_program_files: Vec::new(),
                 read_entries: read_unit.entries_raw(None)?,
                 parents: Vec::new(),
@@ -2350,6 +2397,7 @@ pub(crate) mod convert {
                 entry_ids: &self.entry_ids,
                 line_strings: self.line_strings,
                 strings: self.strings,
+                read_line_program_version: None,
                 line_program_files: Vec::new(),
                 read_entries: read_unit.entries_raw(None)?,
                 parents: Vec::new(),
@@ -2458,6 +2506,7 @@ pub(crate) mod convert {
         pub line_strings: &'a mut write::LineStringTable,
         /// The table containing converted strings.
         pub strings: &'a mut write::StringTable,
+        read_line_program_version: Option<u16>,
         line_program_files: Vec<FileId>,
         entry_ids: &'a FnvHashMap<UnitSectionOffset, (UnitId, UnitEntryId)>,
         read_entries: read::EntriesRaw<'a, R>,
@@ -2563,6 +2612,7 @@ pub(crate) mod convert {
             let Some(read_program) = &read_unit.line_program else {
                 return Ok(None);
             };
+            self.read_line_program_version = Some(read_program.header().encoding().version);
             ConvertLineProgram::new(
                 read_unit.dwarf,
                 read_program.clone(),
@@ -2942,13 +2992,14 @@ pub(crate) mod convert {
         /// file index attributes.
         pub fn convert_file_index(
             &self,
-            read_unit: read::UnitRef<'_, R>,
+            _read_unit: read::UnitRef<'_, R>,
             index: u64,
         ) -> ConvertResult<Option<FileId>> {
-            if index == 0 && read_unit.encoding().version <= 4 {
+            if index == 0 && self.read_line_program_version.unwrap_or(0) <= 4 {
                 return Ok(None);
             }
-            match self.line_program_files.get(index as usize) {
+            let index = usize::try_from(index).map_err(|_| ConvertError::InvalidFileIndex)?;
+            match self.line_program_files.get(index) {
                 Some(id) => Ok(Some(*id)),
                 None => Err(ConvertError::InvalidFileIndex),
             }
@@ -4092,13 +4143,18 @@ mod tests {
         let file_string1 = LineString::String(file_bytes1.to_vec());
         let file_string2 = LineString::String(file_bytes2.to_vec());
 
-        for &version in &[2, 3, 4, 5] {
+        let versions = (2..=5).flat_map(|unit| (2..=5).map(move |line| (unit, line)));
+        for (unit_version, version) in versions {
             for &address_size in &[4, 8] {
                 for &format in &[Format::Dwarf32, Format::Dwarf64] {
                     let encoding = Encoding {
                         format,
                         version,
                         address_size,
+                    };
+                    let unit_encoding = Encoding {
+                        version: unit_version,
+                        ..encoding
                     };
 
                     // The line program we'll be referencing.
@@ -4115,7 +4171,7 @@ mod tests {
                     let file1 = line_program.add_file(file_string1.clone(), dir, None);
                     let file2 = line_program.add_file(file_string2.clone(), dir, None);
 
-                    let mut unit = Unit::new(encoding, line_program);
+                    let mut unit = Unit::new(unit_encoding, line_program);
                     let root = unit.get_mut(unit.root());
                     root.set(
                         constants::DW_AT_name,
@@ -4199,6 +4255,15 @@ mod tests {
 
                     let convert_path = get_convert_path(constants::DW_AT_call_file);
                     assert_eq!(convert_dwarf.get_line_string(convert_path), file_bytes2);
+
+                    // Writing the converted DWARF again gives the same file indices.
+                    let mut convert_dwarf = convert_dwarf;
+                    let mut convert_sections = Sections::new(EndianVec::new(LittleEndian));
+                    convert_dwarf.write(&mut convert_sections).unwrap();
+                    assert_eq!(
+                        convert_sections.debug_info.slice(),
+                        sections.debug_info.slice()
+                    );
                 }
             }
         }
@@ -4359,5 +4424,146 @@ mod tests {
         // Writing the DWARF should fail.
         let mut sections = Sections::new(EndianVec::new(LittleEndian));
         assert_eq!(dwarf.write(&mut sections), Err(Error::InvalidReference));
+    }
+
+    #[test]
+    fn test_filter_refs() {
+        #[allow(clippy::type_complexity)]
+        let expressions: &[(&str, &dyn Fn(&mut Expression, UnitEntryId, DebugInfoRef))] = &[
+            ("const_type", &|x, id, _| x.op_const_type(id, [1].into())),
+            ("regval_type", &|x, id, _| {
+                x.op_regval_type(crate::Register(17), id)
+            }),
+            ("deref_type", &|x, id, _| x.op_deref_type(8, id)),
+            ("xderef_type", &|x, id, _| x.op_xderef_type(8, id)),
+            ("convert", &|x, id, _| x.op_convert(Some(id))),
+            ("reinterpret", &|x, id, _| x.op_reinterpret(Some(id))),
+            ("call", &|x, id, _| x.op_call(id)),
+            ("call_ref", &|x, _, r| x.op_call_ref(r)),
+            ("parameter_ref", &|x, id, _| x.op_gnu_parameter_ref(id)),
+            ("variable_value", &|x, _, r| x.op_variable_value(r)),
+            ("implicit_pointer", &|x, _, r| x.op_implicit_pointer(r, 0)),
+            ("entry_value", &|x, id, _| {
+                let mut entry_value = Expression::new();
+                entry_value.op_regval_type(crate::Register(17), id);
+                x.op_entry_value(entry_value);
+            }),
+        ];
+
+        for version in [4, 5] {
+            check_filter_ref(version, "unit ref", &|_, id, _| {
+                (constants::DW_AT_type, AttributeValue::UnitRef(id))
+            });
+            check_filter_ref(version, "debug_info ref", &|_, _, r| {
+                (constants::DW_AT_type, AttributeValue::DebugInfoRef(r))
+            });
+            for (name, f) in expressions {
+                check_filter_ref(version, name, &|_, id, r| {
+                    let mut expression = Expression::new();
+                    f(&mut expression, id, r);
+                    (
+                        constants::DW_AT_location,
+                        AttributeValue::Exprloc(expression),
+                    )
+                });
+            }
+            for (name, begin, end) in [
+                ("location list", 0x1000, 0x2000),
+                // TODO: should all of the following be filtered out before handling references?
+                ("inverted location list", 0x2000, 0x1000),
+                ("tombstone location list", u64::MAX - 1, u64::MAX),
+                ("empty location list", 0x1000, 0x1000),
+            ] {
+                // Empty ranges can't be written for version 4.
+                if version == 4 && begin == end {
+                    continue;
+                }
+                check_filter_ref(version, name, &|unit, id, _| {
+                    let mut data = Expression::new();
+                    data.op_regval_type(crate::Register(17), id);
+                    let list = unit.locations.add(LocationList(vec![Location::StartEnd {
+                        begin: Address::Constant(begin),
+                        end: Address::Constant(end),
+                        data,
+                    }]));
+                    (
+                        constants::DW_AT_location,
+                        AttributeValue::LocationListRef(list),
+                    )
+                });
+            }
+        }
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn check_filter_ref(
+        version: u16,
+        name: &str,
+        attr: &dyn Fn(&mut Unit, UnitEntryId, DebugInfoRef) -> (constants::DwAt, AttributeValue),
+    ) {
+        let encoding = Encoding {
+            format: Format::Dwarf32,
+            version,
+            address_size: 8,
+        };
+
+        let mut dwarf = Dwarf::new();
+        let unit_id = dwarf.units.add(Unit::new(encoding, LineProgram::none()));
+        let unit = dwarf.units.get_mut(unit_id);
+        let root = unit.root();
+
+        // Base types are only kept if they are referenced.
+        let target_id = unit.add(root, constants::DW_TAG_base_type);
+        let _unused_id = unit.add(root, constants::DW_TAG_base_type);
+        let variable_id = unit.add(root, constants::DW_TAG_variable);
+        let target_ref = DebugInfoRef::Entry(unit_id, target_id);
+        let (at, value) = attr(unit, target_id, target_ref);
+        unit.get_mut(variable_id).set(at, value);
+
+        // Use the name to identify which base type is kept.
+        unit.get_mut(target_id).set(
+            constants::DW_AT_name,
+            AttributeValue::String(b"target".to_vec()),
+        );
+
+        let mut sections = Sections::new(EndianVec::new(LittleEndian));
+        dwarf.write(&mut sections).unwrap();
+        let read_dwarf = sections.read(LittleEndian);
+
+        let mut filter = FilterUnitSection::new(&read_dwarf).unwrap();
+        while let Some(mut unit) = filter.read_unit().unwrap() {
+            let mut entry = unit.null_entry();
+            while unit.read_entry(&mut entry).unwrap() {
+                if entry.tag == constants::DW_TAG_variable {
+                    unit.require_entry(entry.offset);
+                }
+            }
+        }
+
+        let mut dwarf = Dwarf::new();
+        let mut convert = dwarf.convert_with_filter(filter).unwrap();
+        while let Some((mut unit, root_entry)) = convert.read_unit().unwrap() {
+            if let Err(e) = unit.convert(root_entry, &|address| Some(Address::Constant(address))) {
+                panic!("version {version}, {name}: {e:?}");
+            }
+        }
+
+        let (_, unit) = dwarf.units.iter().next().unwrap();
+        let entries: Vec<_> = unit
+            .get(unit.root())
+            .children()
+            .map(|id| {
+                let entry = unit.get(*id);
+                (entry.tag(), entry.get(constants::DW_AT_name).is_some())
+            })
+            .collect();
+        assert_eq!(
+            entries,
+            [
+                (constants::DW_TAG_base_type, true),
+                (constants::DW_TAG_variable, false),
+            ],
+            "version {version}, {name}"
+        );
     }
 }

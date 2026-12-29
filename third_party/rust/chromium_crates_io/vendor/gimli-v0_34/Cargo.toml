@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.88"
 name = "gimli"
-version = "0.34.0"
+version = "0.34.1"
 build = false
 include = [
     "/CHANGELOG.md",

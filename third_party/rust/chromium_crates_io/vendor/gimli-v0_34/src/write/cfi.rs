@@ -180,8 +180,9 @@ impl CommonInformationEntry {
         }
 
         if eh_frame {
-            if encoding.version != 1 {
-                return Err(Error::UnsupportedVersion(encoding.version));
+            match encoding.version {
+                1 | 3 => {}
+                _ => return Err(Error::UnsupportedVersion(encoding.version)),
             };
         } else {
             match encoding.version {
@@ -217,11 +218,9 @@ impl CommonInformationEntry {
         w.write_uleb128(self.code_alignment_factor.into())?;
         w.write_sleb128(self.data_alignment_factor.into())?;
 
-        if !eh_frame && encoding.version == 1 {
-            let register = self.return_address_register.0 as u8;
-            if u16::from(register) != self.return_address_register.0 {
-                return Err(Error::ValueTooLarge);
-            }
+        if encoding.version == 1 {
+            let register =
+                u8::try_from(self.return_address_register.0).map_err(|_| Error::ValueTooLarge)?;
             w.write_u8(register)?;
         } else {
             w.write_uleb128(self.return_address_register.0.into())?;
@@ -575,7 +574,9 @@ fn factored_code_delta(prev_offset: u32, offset: u32, factor: u8) -> Result<u32>
     }
     let delta = offset - prev_offset;
     let factor = u32::from(factor);
-    let factored_delta = delta / factor;
+    let factored_delta = delta
+        .checked_div(factor)
+        .ok_or(Error::InvalidFrameCodeOffset(offset))?;
     if delta != factored_delta * factor {
         return Err(Error::InvalidFrameCodeOffset(offset));
     }
@@ -584,7 +585,9 @@ fn factored_code_delta(prev_offset: u32, offset: u32, factor: u8) -> Result<u32>
 
 fn factored_data_offset(offset: i32, factor: i8) -> Result<i32> {
     let factor = i32::from(factor);
-    let factored_offset = offset / factor;
+    let factored_offset = offset
+        .checked_div(factor)
+        .ok_or(Error::InvalidFrameDataOffset(offset))?;
     if offset != factored_offset * factor {
         return Err(Error::InvalidFrameDataOffset(offset));
     }
@@ -665,8 +668,8 @@ pub(crate) mod convert {
         {
             let mut cie = CommonInformationEntry::new(
                 from_cie.encoding(),
-                from_cie.code_alignment_factor() as u8,
-                from_cie.data_alignment_factor() as i8,
+                u8::try_from(from_cie.code_alignment_factor()).map_err(|_| Error::ValueTooLarge)?,
+                i8::try_from(from_cie.data_alignment_factor()).map_err(|_| Error::ValueTooLarge)?,
                 from_cie.return_address_register(),
             );
 
@@ -717,7 +720,7 @@ pub(crate) mod convert {
         {
             let address =
                 convert_address(from_fde.initial_address()).ok_or(ConvertError::InvalidAddress)?;
-            let length = from_fde.len() as u32;
+            let length = u32::try_from(from_fde.len()).map_err(|_| Error::ValueTooLarge)?;
             let mut fde = FrameDescriptionEntry::new(address, length);
 
             match from_fde.lsda() {
@@ -770,35 +773,48 @@ pub(crate) mod convert {
                     &NoConvertDebugInfoRef,
                 )
             };
-            // TODO: validate integer type conversions
+            let data_offset = |factored_offset: i64| {
+                factored_offset
+                    .checked_mul(from_cie.data_alignment_factor())
+                    .and_then(|offset| i32::try_from(offset).ok())
+                    .ok_or(Error::ValueTooLarge)
+            };
+            let unsigned_data_offset = |factored_offset: u64| {
+                data_offset(i64::try_from(factored_offset).map_err(|_| Error::ValueTooLarge)?)
+            };
             Ok(Some(match from_instruction {
                 read::CallFrameInstruction::SetLoc { .. } => {
                     return Err(ConvertError::UnsupportedCfiInstruction);
                 }
                 read::CallFrameInstruction::AdvanceLoc { delta } => {
-                    *offset += delta * from_cie.code_alignment_factor() as u32;
+                    // The CIE conversion already checked that the factor fits in a u8,
+                    // so this can't overflow a u64.
+                    let offset64 =
+                        u64::from(*offset) + u64::from(delta) * from_cie.code_alignment_factor();
+                    *offset = u32::try_from(offset64).map_err(|_| Error::ValueTooLarge)?;
                     return Ok(None);
                 }
                 read::CallFrameInstruction::DefCfa { register, offset } => {
-                    CallFrameInstruction::Cfa(register, offset as i32)
+                    CallFrameInstruction::Cfa(
+                        register,
+                        i32::try_from(offset).map_err(|_| Error::ValueTooLarge)?,
+                    )
                 }
                 read::CallFrameInstruction::DefCfaSf {
                     register,
                     factored_offset,
-                } => {
-                    let offset = factored_offset * from_cie.data_alignment_factor();
-                    CallFrameInstruction::Cfa(register, offset as i32)
-                }
+                } => CallFrameInstruction::Cfa(register, data_offset(factored_offset)?),
                 read::CallFrameInstruction::DefCfaRegister { register } => {
                     CallFrameInstruction::CfaRegister(register)
                 }
 
                 read::CallFrameInstruction::DefCfaOffset { offset } => {
-                    CallFrameInstruction::CfaOffset(offset as i32)
+                    CallFrameInstruction::CfaOffset(
+                        i32::try_from(offset).map_err(|_| Error::ValueTooLarge)?,
+                    )
                 }
                 read::CallFrameInstruction::DefCfaOffsetSf { factored_offset } => {
-                    let offset = factored_offset * from_cie.data_alignment_factor();
-                    CallFrameInstruction::CfaOffset(offset as i32)
+                    CallFrameInstruction::CfaOffset(data_offset(factored_offset)?)
                 }
                 read::CallFrameInstruction::DefCfaExpression { expression } => {
                     let expression = expression.get(frame)?;
@@ -813,31 +829,22 @@ pub(crate) mod convert {
                 read::CallFrameInstruction::Offset {
                     register,
                     factored_offset,
-                } => {
-                    let offset = factored_offset as i64 * from_cie.data_alignment_factor();
-                    CallFrameInstruction::Offset(register, offset as i32)
-                }
+                } => CallFrameInstruction::Offset(register, unsigned_data_offset(factored_offset)?),
                 read::CallFrameInstruction::OffsetExtendedSf {
                     register,
                     factored_offset,
-                } => {
-                    let offset = factored_offset * from_cie.data_alignment_factor();
-                    CallFrameInstruction::Offset(register, offset as i32)
-                }
+                } => CallFrameInstruction::Offset(register, data_offset(factored_offset)?),
                 read::CallFrameInstruction::ValOffset {
                     register,
                     factored_offset,
-                } => {
-                    let offset = factored_offset as i64 * from_cie.data_alignment_factor();
-                    CallFrameInstruction::ValOffset(register, offset as i32)
-                }
+                } => CallFrameInstruction::ValOffset(
+                    register,
+                    unsigned_data_offset(factored_offset)?,
+                ),
                 read::CallFrameInstruction::ValOffsetSf {
                     register,
                     factored_offset,
-                } => {
-                    let offset = factored_offset * from_cie.data_alignment_factor();
-                    CallFrameInstruction::ValOffset(register, offset as i32)
-                }
+                } => CallFrameInstruction::ValOffset(register, data_offset(factored_offset)?),
                 read::CallFrameInstruction::Register {
                     dest_register,
                     src_register,
@@ -861,9 +868,9 @@ pub(crate) mod convert {
                 }
                 read::CallFrameInstruction::RememberState => CallFrameInstruction::RememberState,
                 read::CallFrameInstruction::RestoreState => CallFrameInstruction::RestoreState,
-                read::CallFrameInstruction::ArgsSize { size } => {
-                    CallFrameInstruction::ArgsSize(size as u32)
-                }
+                read::CallFrameInstruction::ArgsSize { size } => CallFrameInstruction::ArgsSize(
+                    u32::try_from(size).map_err(|_| Error::ValueTooLarge)?,
+                ),
                 read::CallFrameInstruction::NegateRaState => CallFrameInstruction::NegateRaState,
                 read::CallFrameInstruction::Nop => return Ok(None),
             }))
@@ -877,7 +884,7 @@ mod tests {
     use super::*;
     use crate::arch::X86_64;
     use crate::read;
-    use crate::write::EndianVec;
+    use crate::write::{ConvertError, EndianVec};
     use crate::{LittleEndian, Vendor};
 
     #[test]
@@ -937,6 +944,25 @@ mod tests {
                     fde5.lsda = Some(Address::Constant(0x5500));
                     frames.add_fde(cie3_id, fde5.clone());
 
+                    // Addresses before the section start give negative pcrel offsets.
+                    let mask = !0 >> (64 - address_size * 8);
+                    let mut fde6 = FrameDescriptionEntry::new(
+                        Address::Constant(0u64.wrapping_sub(0x1000) & mask),
+                        0x60,
+                    );
+                    fde6.lsda = Some(Address::Constant(0u64.wrapping_sub(0x2000) & mask));
+                    frames.add_fde(cie3_id, fde6.clone());
+
+                    // Return address register that needs more than one byte as a ULEB128.
+                    let mut cie4 = CommonInformationEntry::new(encoding, 1, 8, Register(200));
+                    cie4.add_instruction(CallFrameInstruction::Cfa(X86_64::RSP, 8));
+                    cie4.add_instruction(CallFrameInstruction::Offset(Register(200), -8));
+                    let cie4_id = frames.add_cie(cie4.clone());
+                    assert_ne!(cie3_id, cie4_id);
+
+                    let fde7 = FrameDescriptionEntry::new(Address::Constant(0x6000), 0x60);
+                    frames.add_fde(cie4_id, fde7.clone());
+
                     // Test writing `.debug_frame`.
                     let mut debug_frame = DebugFrame::from(EndianVec::new(LittleEndian));
                     frames.write_debug_frame(&mut debug_frame).unwrap();
@@ -954,7 +980,7 @@ mod tests {
                         assert_eq!(a.1, b.1);
                     }
 
-                    if version == 1 {
+                    if version != 4 {
                         // Test writing `.eh_frame`.
                         let mut eh_frame = EhFrame::from(EndianVec::new(LittleEndian));
                         frames.write_eh_frame(&mut eh_frame).unwrap();
@@ -1074,5 +1100,94 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn test_convert_frame_table_value_too_large() {
+        fn debug_frame(caf: &[u8], address_range: u64, instructions: &[u8]) -> Vec<u8> {
+            let mut cie = vec![0xff, 0xff, 0xff, 0xff, 1, 0];
+            cie.extend_from_slice(caf);
+            // data_alignment_factor = -8, return_address_register = 16
+            cie.extend_from_slice(&[0x78, 16]);
+            let mut fde = vec![0, 0, 0, 0];
+            fde.extend_from_slice(&0x1000u64.to_le_bytes());
+            fde.extend_from_slice(&address_range.to_le_bytes());
+            fde.extend_from_slice(instructions);
+            let mut data = Vec::new();
+            for entry in [cie, fde] {
+                data.extend_from_slice(&(entry.len() as u32).to_le_bytes());
+                data.extend_from_slice(&entry);
+            }
+            data
+        }
+
+        let convert = |data: &[u8]| {
+            let mut read_debug_frame = read::DebugFrame::new(data, LittleEndian);
+            read_debug_frame.set_address_size(8);
+            FrameTable::from(&read_debug_frame, &|address| {
+                Some(Address::Constant(address))
+            })
+        };
+
+        // The round trip works for in range values.
+        let data = debug_frame(&[1], 0x10, &[0x41, 0x0e, 0x10]);
+        let frames = convert(&data).unwrap();
+        assert_eq!(
+            &frames.fdes[0].1.instructions,
+            &[(1, CallFrameInstruction::CfaOffset(16))]
+        );
+
+        let too_large = Some(ConvertError::Write(Error::ValueTooLarge));
+        // code_alignment_factor = 256
+        let data = debug_frame(&[0x80, 0x02], 0x10, &[0x41, 0x0e, 0x10]);
+        assert_eq!(convert(&data).err(), too_large);
+        // address_range = 0x1_0000_0000
+        let data = debug_frame(&[1], 0x1_0000_0000, &[]);
+        assert_eq!(convert(&data).err(), too_large);
+        // DW_CFA_def_cfa_offset 0x1_0000_0010
+        let data = debug_frame(&[1], 0x10, &[0x0e, 0x90, 0x80, 0x80, 0x80, 0x10]);
+        assert_eq!(convert(&data).err(), too_large);
+        // DW_CFA_offset r1, 0x2000_0000 (factored by -8)
+        let data = debug_frame(&[1], 0x10, &[0x81, 0x80, 0x80, 0x80, 0x80, 0x02]);
+        assert_eq!(convert(&data).err(), too_large);
+        // DW_CFA_advance_loc4 0xffff_ffff, DW_CFA_advance_loc 1
+        let data = debug_frame(&[1], 0x10, &[0x04, 0xff, 0xff, 0xff, 0xff, 0x41]);
+        assert_eq!(convert(&data).err(), too_large);
+    }
+
+    #[test]
+    fn test_frame_invalid_factors() {
+        let encoding = Encoding {
+            format: Format::Dwarf32,
+            version: 1,
+            address_size: 8,
+        };
+        let write = |cie: CommonInformationEntry, instruction| {
+            let mut frames = FrameTable::default();
+            let cie_id = frames.add_cie(cie);
+            let mut fde = FrameDescriptionEntry::new(Address::Constant(0x1000), 0x10);
+            fde.add_instruction(4, instruction);
+            frames.add_fde(cie_id, fde);
+            let mut debug_frame = DebugFrame::from(EndianVec::new(LittleEndian));
+            frames.write_debug_frame(&mut debug_frame)
+        };
+
+        let cie = CommonInformationEntry::new(encoding, 0, 8, X86_64::RA);
+        assert_eq!(
+            write(cie, CallFrameInstruction::CfaOffset(8)),
+            Err(Error::InvalidFrameCodeOffset(4))
+        );
+
+        let cie = CommonInformationEntry::new(encoding, 1, 0, X86_64::RA);
+        assert_eq!(
+            write(cie, CallFrameInstruction::Offset(X86_64::RA, 0)),
+            Err(Error::InvalidFrameDataOffset(0))
+        );
+
+        let cie = CommonInformationEntry::new(encoding, 1, -1, X86_64::RA);
+        assert_eq!(
+            write(cie, CallFrameInstruction::CfaOffset(i32::MIN)),
+            Err(Error::InvalidFrameDataOffset(i32::MIN))
+        );
     }
 }

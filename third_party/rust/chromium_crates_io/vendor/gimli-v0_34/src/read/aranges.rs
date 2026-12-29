@@ -339,21 +339,24 @@ impl ArangeEntry {
         let address_size = encoding.address_size;
 
         let tuple_length = R::Offset::from_u8(2 * address_size);
-        if tuple_length > input.len() {
-            input.empty();
-            return Ok(None);
-        }
+        loop {
+            if tuple_length > input.len() {
+                input.empty();
+                return Ok(None);
+            }
 
-        let begin = input.read_address(address_size)?;
-        let length = input.read_address(address_size)?;
-        let range = Range { begin, end: 0 };
+            let begin = input.read_address(address_size)?;
+            let length = input.read_address(address_size)?;
 
-        match (begin, length) {
-            // This is meant to be a null terminator, but in practice it can occur
-            // before the end, possibly due to a linker omitting a function and
-            // leaving an unrelocated entry.
-            (0, 0) => Self::parse(input, encoding),
-            _ => Ok(Some(ArangeEntry { range, length })),
+            // A zero tuple is meant to be a null terminator, but in practice it can
+            // occur before the end, possibly due to a linker omitting a function and
+            // leaving an unrelocated entry, so continue with the next tuple.
+            if begin == 0 && length == 0 {
+                continue;
+            }
+
+            let range = Range { begin, end: 0 };
+            return Ok(Some(ArangeEntry { range, length }));
         }
     }
 

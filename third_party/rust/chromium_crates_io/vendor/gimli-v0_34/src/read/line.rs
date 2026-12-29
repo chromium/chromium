@@ -1,5 +1,5 @@
 use alloc::vec::Vec;
-use core::num::{NonZeroU64, Wrapping};
+use core::num::NonZeroU64;
 
 use crate::common::{
     DebugLineOffset, DebugLineStrOffset, DebugStrOffset, DebugStrOffsetsIndex, Encoding, Format,
@@ -166,6 +166,7 @@ where
     program: Program,
     row: LineRow,
     instructions: LineInstructions<R>,
+    sequence_started: bool,
 }
 
 type OneShotLineRows<R, Offset = <R as Reader>::Offset> =
@@ -189,6 +190,7 @@ where
             program,
             row,
             instructions,
+            sequence_started: false,
         }
     }
 
@@ -202,6 +204,7 @@ where
             program,
             row,
             instructions,
+            sequence_started: false,
         }
     }
 
@@ -234,11 +237,23 @@ where
                 Ok(Some(instruction)) => {
                     if self.row.execute(instruction, &mut self.program)? {
                         if self.row.tombstone {
+                            if self.row.end_sequence && self.sequence_started {
+                                // Edge case: the end sequence was after a tombstone
+                                // DW_LNE_set_address, but the sequence contains valid rows too.
+                                // We need to generate the end of sequence row, but we can't
+                                // know what address it should have. Use the next instruction
+                                // after the address register, so that the last row has a
+                                // non-empty range.
+                                self.row.advance_instruction(self.program.header())?;
+                                self.sequence_started = false;
+                                return Ok(Some((self.header(), &self.row)));
+                            }
                             // Perform any reset that was required for the tombstone row.
                             // Normally this is done when `next_row` is called again, but for
                             // tombstones we loop immediately.
                             self.row.reset(self.program.header());
                         } else {
+                            self.sequence_started = !self.row.end_sequence;
                             return Ok(Some((self.header(), &self.row)));
                         }
                     }
@@ -560,9 +575,9 @@ impl<R: Reader> LineInstructions<R> {
 pub struct LineRow {
     tombstone: bool,
     address: u64,
-    op_index: Wrapping<u64>,
+    op_index: u64,
     file: u64,
-    line: Wrapping<u64>,
+    line: u64,
     column: u64,
     is_stmt: bool,
     basic_block: bool,
@@ -581,9 +596,9 @@ impl LineRow {
             // state of the registers is:" -- Section 6.2.2
             tombstone: false,
             address: 0,
-            op_index: Wrapping(0),
+            op_index: 0,
             file: 1,
-            line: Wrapping(1),
+            line: 1,
             column: 0,
             // "determined by default_is_stmt in the line number program header"
             is_stmt: header.line_encoding.default_is_stmt,
@@ -616,7 +631,7 @@ impl LineRow {
     /// > instruction stream.
     #[inline]
     pub fn op_index(&self) -> u64 {
-        self.op_index.0
+        self.op_index
     }
 
     /// "An unsigned integer indicating the identity of the source file
@@ -641,7 +656,7 @@ impl LineRow {
     /// Line number values of 0 are represented as `None`.
     #[inline]
     pub fn line(&self) -> Option<NonZeroU64> {
-        NonZeroU64::new(self.line.0)
+        NonZeroU64::new(self.line)
     }
 
     /// "An unsigned integer indicating a column number within a source
@@ -782,7 +797,7 @@ impl LineRow {
                 if !self.tombstone {
                     let address_size = program.header().address_size();
                     self.address = self.address.add_sized(u64::from(operand), address_size)?;
-                    self.op_index.0 = 0;
+                    self.op_index = 0;
                 }
                 false
             }
@@ -819,7 +834,7 @@ impl LineRow {
                     || address >= u64::min_tombstone(program.header().encoding.address_size);
                 if !self.tombstone {
                     self.address = address;
-                    self.op_index.0 = 0;
+                    self.op_index = 0;
                 }
                 false
             }
@@ -863,16 +878,7 @@ impl LineRow {
 
     /// Step 1 of section 6.2.5.1
     fn apply_line_advance(&mut self, line_increment: i64) {
-        if line_increment < 0 {
-            let decrement = -line_increment as u64;
-            if decrement <= self.line.0 {
-                self.line.0 -= decrement;
-            } else {
-                self.line.0 = 0;
-            }
-        } else {
-            self.line += Wrapping(line_increment as u64);
-        }
+        self.line = self.line.saturating_add_signed(line_increment);
     }
 
     /// Step 2 of section 6.2.5.1
@@ -885,27 +891,29 @@ impl LineRow {
             return Ok(());
         }
 
-        let operation_advance = Wrapping(operation_advance);
-
         let minimum_instruction_length = u64::from(header.line_encoding.minimum_instruction_length);
-        let minimum_instruction_length = Wrapping(minimum_instruction_length);
-
         let maximum_operations_per_instruction =
             u64::from(header.line_encoding.maximum_operations_per_instruction);
-        let maximum_operations_per_instruction = Wrapping(maximum_operations_per_instruction);
 
-        let address_advance = if maximum_operations_per_instruction.0 == 1 {
-            self.op_index.0 = 0;
-            minimum_instruction_length * operation_advance
+        let (instruction_advance, op_index) = if maximum_operations_per_instruction == 1 {
+            (operation_advance, 0)
         } else {
-            let op_index_with_advance = self.op_index + operation_advance;
-            self.op_index = op_index_with_advance % maximum_operations_per_instruction;
-            minimum_instruction_length
-                * (op_index_with_advance / maximum_operations_per_instruction)
+            let op_index_with_advance = self
+                .op_index
+                .checked_add(operation_advance)
+                .ok_or(Error::AddressOverflow)?;
+            (
+                op_index_with_advance / maximum_operations_per_instruction,
+                op_index_with_advance % maximum_operations_per_instruction,
+            )
         };
+        let address_advance = instruction_advance
+            .checked_mul(minimum_instruction_length)
+            .ok_or(Error::AddressOverflow)?;
         self.address = self
             .address
-            .add_sized(address_advance.0, header.address_size())?;
+            .add_sized(address_advance, header.address_size())?;
+        self.op_index = op_index;
         Ok(())
     }
 
@@ -933,6 +941,37 @@ impl LineRow {
         // Step 2
         self.apply_operation_advance(u64::from(operation_advance), header)?;
         Ok(())
+    }
+
+    pub(crate) fn advance_instruction<R: Reader>(
+        &mut self,
+        header: &LineProgramHeader<R>,
+    ) -> Result<()> {
+        let len = u64::from(header.line_encoding.minimum_instruction_length);
+        self.address = self.address.add_sized(len, header.address_size())?;
+        self.op_index = 0;
+        self.tombstone = false;
+        Ok(())
+    }
+
+    /// Execute a `DW_LNE_set_address` instruction during conversion.
+    ///
+    /// Caller determines which addresses are tombstones.
+    ///
+    /// The address register is set to 0 so that it stores the offset from the most
+    /// recent `DW_LNE_set_address`.
+    #[cfg(feature = "write")]
+    pub(crate) fn set_address_offset(&mut self, tombstone: bool) {
+        self.tombstone = tombstone;
+        if !tombstone {
+            self.address = 0;
+            self.op_index = 0;
+        }
+    }
+
+    #[cfg(feature = "write")]
+    pub(crate) fn tombstone(&self) -> bool {
+        self.tombstone
     }
 }
 
@@ -1123,11 +1162,12 @@ where
             if directory == 0 {
                 self.comp_dir.clone().map(AttributeValue::String)
             } else {
-                let directory = directory as usize - 1;
+                let directory = usize::try_from(directory - 1).ok()?;
                 self.include_directories.get(directory).cloned()
             }
         } else {
-            self.include_directories.get(directory as usize).cloned()
+            let directory = usize::try_from(directory).ok()?;
+            self.include_directories.get(directory).cloned()
         }
     }
 
@@ -1189,11 +1229,12 @@ where
             if file == 0 {
                 self.comp_file.as_ref()
             } else {
-                let file = file as usize - 1;
+                let file = usize::try_from(file - 1).ok()?;
                 self.file_names.get(file)
             }
         } else {
-            self.file_names.get(file as usize)
+            let file = usize::try_from(file).ok()?;
+            self.file_names.get(file)
         }
     }
 
@@ -1307,6 +1348,7 @@ where
                 }
                 include_directories.push(AttributeValue::String(directory));
             }
+            include_directories.shrink_to_fit();
         } else {
             comp_dir = None;
             directory_entry_format = FileEntryFormat::parse(rest)?;
@@ -1342,6 +1384,7 @@ where
                 }
                 file_names.push(FileEntry::parse(rest, path_name)?);
             }
+            file_names.shrink_to_fit();
         } else {
             comp_file = None;
             file_name_entry_format = FileEntryFormat::parse(rest)?;
@@ -1845,6 +1888,34 @@ mod tests {
     use crate::read::{EndianSlice, Error};
     use crate::test_util::GimliSectionMethods;
     use test_assembler::{Endian, Label, LabelMaker, Section};
+
+    trait LineSectionMethods: Sized {
+        fn set_address(self, address: u64) -> Self;
+        fn end_sequence(self) -> Self;
+        fn copy(self) -> Self;
+        fn advance_pc(self, offset: u64) -> Self;
+        fn set_address_and_copy(self, address: u64) -> Self {
+            self.set_address(address).copy()
+        }
+    }
+
+    impl LineSectionMethods for Section {
+        fn set_address(self, address: u64) -> Self {
+            self.D8(0)
+                .D8(9)
+                .D8(constants::DW_LNE_set_address.0)
+                .D64(address)
+        }
+        fn end_sequence(self) -> Self {
+            self.D8(0).D8(1).D8(constants::DW_LNE_end_sequence.0)
+        }
+        fn copy(self) -> Self {
+            self.D8(constants::DW_LNS_copy.0)
+        }
+        fn advance_pc(self, offset: u64) -> Self {
+            self.D8(constants::DW_LNS_advance_pc.0).uleb(offset)
+        }
+    }
 
     #[test]
     fn test_parse_debug_line_32_ok() {
@@ -2433,12 +2504,12 @@ mod tests {
         let header = make_test_header(EndianSlice::new(&[], LittleEndian));
 
         let mut initial_registers = LineRow::new(&header);
-        initial_registers.line.0 = 10;
+        initial_registers.line = 10;
 
         let opcode = LineInstruction::Special(13);
 
         let mut expected_registers = initial_registers;
-        expected_registers.line.0 -= 3;
+        expected_registers.line -= 3;
 
         assert_exec_opcode(header, initial_registers, opcode, expected_registers, true);
     }
@@ -2452,7 +2523,7 @@ mod tests {
         let opcode = LineInstruction::Special(19);
 
         let mut expected_registers = initial_registers;
-        expected_registers.line.0 += 3;
+        expected_registers.line += 3;
 
         assert_exec_opcode(header, initial_registers, opcode, expected_registers, true);
     }
@@ -2481,7 +2552,7 @@ mod tests {
 
         let mut expected_registers = initial_registers;
         expected_registers.address += 3;
-        expected_registers.line.0 += 3;
+        expected_registers.line += 3;
 
         assert_exec_opcode(header, initial_registers, opcode, expected_registers, true);
     }
@@ -2491,13 +2562,13 @@ mod tests {
         let header = make_test_header(EndianSlice::new(&[], LittleEndian));
 
         let mut initial_registers = LineRow::new(&header);
-        initial_registers.line.0 = 10;
+        initial_registers.line = 10;
 
         let opcode = LineInstruction::Special(49);
 
         let mut expected_registers = initial_registers;
         expected_registers.address += 3;
-        expected_registers.line.0 -= 3;
+        expected_registers.line -= 3;
 
         assert_exec_opcode(header, initial_registers, opcode, expected_registers, true);
     }
@@ -2507,15 +2578,14 @@ mod tests {
         let header = make_test_header(EndianSlice::new(&[], LittleEndian));
 
         let mut initial_registers = LineRow::new(&header);
-        initial_registers.line.0 = 2;
+        initial_registers.line = 2;
 
         // -3 line advance.
         let opcode = LineInstruction::Special(13);
 
         let mut expected_registers = initial_registers;
-        // Clamp at 0. No idea if this is the best way to handle this situation
-        // or not...
-        expected_registers.line.0 = 0;
+        // Saturates in both directions.
+        expected_registers.line = 0;
 
         assert_exec_opcode(header, initial_registers, opcode, expected_registers, true);
     }
@@ -2526,7 +2596,7 @@ mod tests {
 
         let mut initial_registers = LineRow::new(&header);
         initial_registers.address = 1337;
-        initial_registers.line.0 = 42;
+        initial_registers.line = 42;
 
         let opcode = LineInstruction::Copy;
 
@@ -2543,6 +2613,24 @@ mod tests {
 
         let mut expected_registers = initial_registers;
         expected_registers.address += 42;
+
+        assert_exec_opcode(header, initial_registers, opcode, expected_registers, false);
+    }
+
+    #[test]
+    fn test_exec_advance_pc_op_index() {
+        let mut header = make_test_header(EndianSlice::new(&[], LittleEndian));
+        header.line_encoding.minimum_instruction_length = 4;
+        header.line_encoding.maximum_operations_per_instruction = 3;
+        let mut initial_registers = LineRow::new(&header);
+        initial_registers.address = 0x1000;
+        initial_registers.op_index = 2;
+        let opcode = LineInstruction::AdvancePc(8);
+
+        // op_index 2 + 8 = 10 operations = 3 instructions, op_index 1.
+        let mut expected_registers = initial_registers;
+        expected_registers.address += 3 * 4;
+        expected_registers.op_index = 1;
 
         assert_exec_opcode(header, initial_registers, opcode, expected_registers, false);
     }
@@ -2572,13 +2660,40 @@ mod tests {
     }
 
     #[test]
+    fn test_exec_advance_pc_overflow_op_index() {
+        // AdvancePc(u64::MAX) + op_index(2) overflows.
+        let mut header = make_test_header(EndianSlice::new(&[], LittleEndian));
+        header.line_encoding.maximum_operations_per_instruction = 3;
+        let mut registers = LineRow::new(&header);
+        registers.address = 0x1000;
+        registers.op_index = 2;
+        let opcode = LineInstruction::AdvancePc(u64::MAX);
+        let mut program = IncompleteLineProgram { header };
+        let result = registers.execute(opcode, &mut program);
+        assert_eq!(result, Err(Error::AddressOverflow));
+    }
+
+    #[test]
+    fn test_exec_advance_pc_overflow_minimum_instruction_length() {
+        // AdvancePc(1 << 62) * minimum_instruction_length(4) overflows.
+        let mut header = make_test_header(EndianSlice::new(&[], LittleEndian));
+        header.line_encoding.minimum_instruction_length = 4;
+        let mut registers = LineRow::new(&header);
+        registers.address = 0x1000;
+        let opcode = LineInstruction::AdvancePc(1 << 62);
+        let mut program = IncompleteLineProgram { header };
+        let result = registers.execute(opcode, &mut program);
+        assert_eq!(result, Err(Error::AddressOverflow));
+    }
+
+    #[test]
     fn test_exec_advance_line() {
         let header = make_test_header(EndianSlice::new(&[], LittleEndian));
         let initial_registers = LineRow::new(&header);
         let opcode = LineInstruction::AdvanceLine(42);
 
         let mut expected_registers = initial_registers;
-        expected_registers.line.0 += 42;
+        expected_registers.line += 42;
 
         assert_exec_opcode(header, initial_registers, opcode, expected_registers, false);
     }
@@ -2589,10 +2704,25 @@ mod tests {
         let opcode = LineInstruction::AdvanceLine(42);
 
         let mut initial_registers = LineRow::new(&header);
-        initial_registers.line.0 = u64::MAX;
+        initial_registers.line = u64::MAX - 40;
 
         let mut expected_registers = initial_registers;
-        expected_registers.line.0 = 41;
+        // Saturates in both directions.
+        expected_registers.line = u64::MAX;
+
+        assert_exec_opcode(header, initial_registers, opcode, expected_registers, false);
+    }
+
+    #[test]
+    fn test_exec_advance_line_min() {
+        let header = make_test_header(EndianSlice::new(&[], LittleEndian));
+        let opcode = LineInstruction::AdvanceLine(i64::MIN);
+
+        let mut initial_registers = LineRow::new(&header);
+        initial_registers.line = u64::MAX;
+
+        let mut expected_registers = initial_registers;
+        expected_registers.line = u64::MAX - (1 << 63);
 
         assert_exec_opcode(header, initial_registers, opcode, expected_registers, false);
     }
@@ -2643,6 +2773,24 @@ mod tests {
 
             assert_eq!(row.file(&header), None);
         }
+    }
+
+    #[test]
+    fn test_file_entry_index_usize_wrap() {
+        // On 32-bit targets these indices must not be truncated to a valid index.
+        let wrap = u64::from(u32::MAX) + 1;
+        let mut header = make_test_header(EndianSlice::new(&[], LittleEndian));
+        let dir = AttributeValue::String(EndianSlice::new(b"dir", LittleEndian));
+        header.include_directories.push(dir);
+
+        for index in [wrap, wrap + 1] {
+            assert_eq!(header.file(index), None);
+            assert_eq!(header.directory(index), None);
+        }
+
+        header.encoding.version = 5;
+        assert_eq!(header.file(wrap), None);
+        assert_eq!(header.directory(wrap), None);
     }
 
     #[test]
@@ -2722,13 +2870,13 @@ mod tests {
         let header = make_test_header(EndianSlice::new(&[], LittleEndian));
 
         let mut initial_registers = LineRow::new(&header);
-        initial_registers.op_index.0 = 1;
+        initial_registers.op_index = 1;
 
         let opcode = LineInstruction::FixedAddPc(10);
 
         let mut expected_registers = initial_registers;
         expected_registers.address += 10;
-        expected_registers.op_index.0 = 0;
+        expected_registers.op_index = 0;
 
         assert_exec_opcode(header, initial_registers, opcode, expected_registers, false);
     }
@@ -2738,7 +2886,7 @@ mod tests {
         let header = make_test_header(EndianSlice::new(&[], LittleEndian));
         let mut registers = LineRow::new(&header);
         registers.address = u64::MAX;
-        registers.op_index.0 = 1;
+        registers.op_index = 1;
         let opcode = LineInstruction::FixedAddPc(10);
         let mut program = IncompleteLineProgram { header };
         let result = registers.execute(opcode, &mut program);
@@ -3141,5 +3289,114 @@ mod tests {
         assert_eq!(sequences[0].end, 4);
         assert_eq!(sequences[1].start, 11);
         assert_eq!(sequences[1].end, 14);
+    }
+
+    #[test]
+    fn test_tombstone_end_sequence() {
+        let section = Section::with_endian(Endian::Little);
+        let mut expected = Vec::new();
+
+        // Degenerate sequence with no rows. No tombstone, so the end of the sequence
+        // should still be returned.
+        let section = section.set_address(0x1000).advance_pc(4).end_sequence();
+        expected.push((0x1004, true));
+
+        // Tombstone after valid row.
+        let section = section
+            .set_address_and_copy(0x2000)
+            .set_address_and_copy(!0)
+            .advance_pc(4)
+            .end_sequence();
+        expected.push((0x2000, false));
+        expected.push((0x2001, true));
+
+        // Tombstone sequence, nothing expected.
+        let section = section
+            .set_address_and_copy(!0)
+            .advance_pc(4)
+            .end_sequence();
+
+        // Tombstone between valid rows.
+        let section = section
+            .set_address_and_copy(0x3000)
+            .set_address_and_copy(!0)
+            .advance_pc(4)
+            .set_address_and_copy(0x3010)
+            .advance_pc(4)
+            .end_sequence();
+        expected.push((0x3000, false));
+        expected.push((0x3010, false));
+        expected.push((0x3014, true));
+
+        // Tombstone after valid row and advance.
+        let section = section
+            .set_address_and_copy(0x4000)
+            .advance_pc(4)
+            .set_address_and_copy(!0)
+            .advance_pc(4)
+            .end_sequence();
+        expected.push((0x4000, false));
+        expected.push((0x4005, true));
+
+        let buf = section.get_contents().unwrap();
+        let program = make_test_program(EndianSlice::new(&buf, LittleEndian));
+
+        let mut rows = program.clone().rows();
+        let mut result = Vec::new();
+        while let Some((_, row)) = rows.next_row().unwrap() {
+            result.push((row.address(), row.end_sequence()));
+        }
+        assert_eq!(result, expected);
+    }
+
+    #[test]
+    fn test_tombstone_end_sequence_vliw() {
+        let section = Section::with_endian(Endian::Little);
+        let mut expected = Vec::new();
+
+        // Tombstone after valid row and advance op_index.
+        let section = section
+            .set_address_and_copy(0x1000)
+            .advance_pc(1)
+            .set_address_and_copy(!0)
+            .advance_pc(1)
+            .end_sequence();
+        expected.push((0x1000, 0, false));
+        expected.push((0x1004, 0, true));
+
+        // Tombstone after valid row and advance instruction + op_index.
+        let section = section
+            .set_address_and_copy(0x2000)
+            .advance_pc(5)
+            .set_address_and_copy(!0)
+            .advance_pc(4)
+            .end_sequence();
+        expected.push((0x2000, 0, false));
+        expected.push((0x2008, 0, true));
+
+        // Tombstone after valid row and advance op_index.
+        let section = section
+            .set_address_and_copy(0x3000)
+            .advance_pc(4)
+            .set_address_and_copy(!0)
+            .advance_pc(4)
+            .end_sequence();
+        expected.push((0x3000, 0, false));
+        expected.push((0x3008, 0, true));
+
+        let buf = section.get_contents().unwrap();
+        let mut program = make_test_program(EndianSlice::new(&buf, LittleEndian));
+        program.header.line_encoding.minimum_instruction_length = 4;
+        program
+            .header
+            .line_encoding
+            .maximum_operations_per_instruction = 4;
+
+        let mut rows = program.clone().rows();
+        let mut result = Vec::new();
+        while let Some((_, row)) = rows.next_row().unwrap() {
+            result.push((row.address(), row.op_index(), row.end_sequence()));
+        }
+        assert_eq!(result, expected);
     }
 }

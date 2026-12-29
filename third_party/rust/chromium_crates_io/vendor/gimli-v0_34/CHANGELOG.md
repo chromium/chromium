@@ -2,6 +2,111 @@
 
 --------------------------------------------------------------------------------
 
+## 0.34.1
+
+Released 2026/12/11.
+
+### Changed
+
+* Checked `DW_AT_high_pc` overflow in `read::Dwarf::die_ranges`.
+  [#895](https://github.com/gimli-rs/gimli/pull/895)
+
+* Fixed arithmetic overflow panics in debug builds.
+  [#896](https://github.com/gimli-rs/gimli/pull/896)
+  [#922](https://github.com/gimli-rs/gimli/pull/922)
+
+* Improved FDE count validation in `read::EhFrameHdr::parse`.
+  [#897](https://github.com/gimli-rs/gimli/pull/897)
+
+* Changed `read::DwarfPackage::find_cu/find_tu` to handle wrapping of 32-bit
+  section offsets when using `llvm-dwp --continue-on-cu-index-overflow`.
+  [#903](https://github.com/gimli-rs/gimli/pull/903)
+
+* Changed `write::Unit` to allow address pairs in version 4 range lists and
+  location lists when the unit has a base address of 0.
+  [#917](https://github.com/gimli-rs/gimli/pull/917)
+
+* Checked for index overflow on 32-bit hosts in
+  `read::LineProgramHeader::directory/file`.
+  [#920](https://github.com/gimli-rs/gimli/pull/920)
+
+* Checked integer conversions in `write::FrameTable::from`.
+  [#921](https://github.com/gimli-rs/gimli/pull/921)
+
+* Checked for invalid code/data factors when writing CFI.
+  [#923](https://github.com/gimli-rs/gimli/pull/923)
+
+* Changed `read::MacroIter::next` to fuse after error.
+  [#925](https://github.com/gimli-rs/gimli/pull/925)
+
+* Fixed sign extension and wrapping in `write::Writer::write_eh_pointer` when
+  using `Address::Constant`. This now returns an error if the address does not
+  fit the address size.
+  [#926](https://github.com/gimli-rs/gimli/pull/926)
+
+* Fixed return address register encoding when writing `.eh_frame` version 1,
+  and added support for `.eh_frame` version 3.
+  [#928](https://github.com/gimli-rs/gimli/pull/928)
+
+* Changed `read::Evaluation` to always bound the number of iterations. The
+  default limit should be large enough for realistic expressions.
+  [#930](https://github.com/gimli-rs/gimli/pull/930)
+
+* Fixed a number of issues when reading, writing or converting line number programs.
+  [#927](https://github.com/gimli-rs/gimli/pull/927)
+  [#931](https://github.com/gimli-rs/gimli/pull/931)
+  [#932](https://github.com/gimli-rs/gimli/pull/932)
+  [#933](https://github.com/gimli-rs/gimli/pull/933)
+  [#934](https://github.com/gimli-rs/gimli/pull/934)
+  [#938](https://github.com/gimli-rs/gimli/pull/938)
+
+* Improved performance of `write::Expression::write` for branchless expressions.
+  [#935](https://github.com/gimli-rs/gimli/pull/935)
+
+* Replaced some `unsafe` usage in `read::UnwindContext`.
+  [#936](https://github.com/gimli-rs/gimli/pull/936)
+
+* Changed `read::ArangeEntry::next` to avoid recursion.
+  [#940](https://github.com/gimli-rs/gimli/pull/940)
+
+* Fixed check for empty slots in `read::UnitIndex::find`.
+  [#941](https://github.com/gimli-rs/gimli/pull/941)
+
+* Disallowed nested `DW_OP_entry_value` during conversion to avoid recursion.
+  [#943](https://github.com/gimli-rs/gimli/pull/943)
+
+* Fixed `write::FilterUnit::read_entry` to handle references in more operations.
+  [#944](https://github.com/gimli-rs/gimli/pull/944)
+
+* Fixed reading and writing of `DW_OP_GNU_variable_value` and `DW_OP_call_ref`
+  in DWARF version 2, and improved parsing of relocations for
+  `DW_OP_GNU_implicit_pointer`.
+  [#945](https://github.com/gimli-rs/gimli/pull/945)
+
+* Reduced the size of `read::RelocateReader`.
+  [#947](https://github.com/gimli-rs/gimli/pull/947)
+
+* Avoided over-allocation of file and directory entries in `read::LineProgramHeader`.
+  [#948](https://github.com/gimli-rs/gimli/pull/948)
+
+### Added
+
+* Added `SectionId::goff_name`.
+  [#915](https://github.com/gimli-rs/gimli/pull/915)
+
+* Added `TriCore`.
+  [#916](https://github.com/gimli-rs/gimli/pull/916)
+
+* Added more language related constants and methods.
+  [#918](https://github.com/gimli-rs/gimli/pull/918)
+
+* Added `write::LineProgram::is_supported_line_encoding`, which matches the
+  assert in `write::LineProgram::new`. Changed this assert to check if
+  `minimum_instruction_length` or `maximum_operations_per_instruction` is 0.
+  [#938](https://github.com/gimli-rs/gimli/pull/938)
+
+--------------------------------------------------------------------------------
+
 ## 0.34.0
 
 Released 2026/06/25.

@@ -21,7 +21,7 @@ pub trait Relocate<T: ReaderOffset = usize> {
 /// It is generally not used for reading sections in an executable file.
 #[derive(Clone)]
 pub struct RelocateReader<R: Reader, T: Relocate<R::Offset>> {
-    section: R,
+    end_offset: R::Offset,
     reader: R,
     relocate: T,
 }
@@ -32,10 +32,10 @@ where
     T: Relocate<R::Offset>,
 {
     /// Create a new `RelocateReader` which applies relocations to the given section reader.
-    pub fn new(section: R, relocate: T) -> Self {
-        let reader = section.clone();
+    pub fn new(reader: R, relocate: T) -> Self {
+        let end_offset = reader.len();
         Self {
-            section,
+            end_offset,
             reader,
             relocate,
         }
@@ -53,7 +53,7 @@ where
     T: Relocate<R::Offset>,
 {
     fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> core::result::Result<(), fmt::Error> {
-        fmt.debug_tuple("RelocationReader")
+        fmt.debug_tuple("RelocateReader")
             .field(&self.reader)
             .finish()
     }
@@ -68,32 +68,40 @@ where
     type Offset = R::Offset;
 
     fn read_address(&mut self, address_size: u8) -> Result<u64> {
-        let offset = self.reader.offset_from(&self.section);
+        let offset = self.end_offset - self.reader.len();
         let value = self.reader.read_address(address_size)?;
         self.relocate.relocate_address(offset, value)
     }
 
     fn read_offset(&mut self, format: Format) -> Result<R::Offset> {
-        let offset = self.reader.offset_from(&self.section);
+        let offset = self.end_offset - self.reader.len();
         let value = self.reader.read_offset(format)?;
         self.relocate.relocate_offset(offset, value)
     }
 
     fn read_sized_offset(&mut self, size: u8) -> Result<R::Offset> {
-        let offset = self.reader.offset_from(&self.section);
+        let offset = self.end_offset - self.reader.len();
         let value = self.reader.read_sized_offset(size)?;
         self.relocate.relocate_offset(offset, value)
     }
 
     #[inline]
+    fn truncate(&mut self, len: Self::Offset) -> Result<()> {
+        let offset = self.end_offset - self.reader.len();
+        self.reader.truncate(len)?;
+        self.end_offset = offset + self.reader.len();
+        Ok(())
+    }
+
+    #[inline]
     fn split(&mut self, len: Self::Offset) -> Result<Self> {
         let mut other = self.clone();
-        other.reader.truncate(len)?;
+        other.truncate(len)?;
         self.reader.skip(len)?;
         Ok(other)
     }
 
-    // All remaining methods simply delegate to `self.reader`.
+    // Methods that do not need to update `end_offset` can delegate to `self.reader`.
 
     #[inline]
     fn endian(&self) -> Self::Endian {
@@ -108,11 +116,6 @@ where
     #[inline]
     fn empty(&mut self) {
         self.reader.empty()
-    }
-
-    #[inline]
-    fn truncate(&mut self, len: Self::Offset) -> Result<()> {
-        self.reader.truncate(len)
     }
 
     #[inline]
@@ -166,5 +169,60 @@ where
     #[inline]
     fn read_slice(&mut self, buf: &mut [u8]) -> Result<()> {
         self.reader.read_slice(buf)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{EndianSlice, LittleEndian};
+
+    // Returns the offset only, ignores the value.
+    #[derive(Debug, Clone, Copy)]
+    struct ReadOffset;
+
+    impl Relocate for ReadOffset {
+        fn relocate_address(&self, offset: usize, _value: u64) -> Result<u64> {
+            Ok(offset as u64)
+        }
+
+        fn relocate_offset(&self, offset: usize, _value: usize) -> Result<usize> {
+            Ok(offset)
+        }
+    }
+
+    #[test]
+    fn test_relocate_offsets() {
+        let format = Format::Dwarf32;
+        let buf = [0; 32];
+        let section = EndianSlice::new(&buf, LittleEndian);
+        let mut reader = RelocateReader::new(section, ReadOffset);
+
+        assert_eq!(reader.read_address(4), Ok(0));
+        assert_eq!(reader.read_offset(format), Ok(4));
+        reader.skip(1).unwrap();
+        assert_eq!(reader.read_sized_offset(2), Ok(9));
+
+        // Split offset is still from start of original section.
+        let mut first = reader.split(8).unwrap();
+        assert_eq!(first.read_address(4), Ok(11));
+        assert_eq!(reader.read_address(4), Ok(19));
+
+        // Split of a split.
+        let mut second = first.split(2).unwrap();
+        assert_eq!(second.read_sized_offset(2), Ok(15));
+        assert_eq!(first.read_sized_offset(2), Ok(17));
+
+        // Truncate does not change offset.
+        reader.truncate(8).unwrap();
+        assert_eq!(reader.read_offset(format), Ok(23));
+        assert_eq!(reader.read_offset(format), Ok(27));
+        assert!(reader.is_empty());
+
+        // A failed truncate leaves the reader unchanged.
+        let mut reader = RelocateReader::new(section, ReadOffset);
+        reader.skip(4).unwrap();
+        assert!(reader.truncate(100).is_err());
+        assert_eq!(reader.read_address(4), Ok(4));
     }
 }
