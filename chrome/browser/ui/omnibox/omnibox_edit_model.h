@@ -213,9 +213,6 @@ class OmniboxEditModel {
   // icon.
   ui::ImageModel GetSuperGIcon(int image_size, bool dark_mode) const;
 
-  // Returns the "mega plus" icon associated with the "Add Context" button.
-  ui::ImageModel GetAddContextIcon(int image_size) const;
-
   // Returns the Agentspace icon for chrome builds. Otherwise return an empty
   // Image. If `dark_mode` is enabled, return the monochrome version of the
   // icon.

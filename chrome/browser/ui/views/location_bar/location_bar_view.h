@@ -27,7 +27,6 @@
 #include "chrome/browser/ui/views/permissions/chip/chip_controller.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_dashboard_controller.h"
 #include "components/permissions/permission_prompt.h"
-#include "components/prefs/pref_change_registrar.h"
 #include "components/security_state/core/security_state.h"
 #include "services/device/public/cpp/geolocation/buildflags.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
@@ -52,18 +51,15 @@ class BrowserWindowInterface;
 class CommandUpdater;
 class ContentSettingBubbleModelDelegate;
 class OmniboxController;
-class OmniboxContextMenu;
 enum class OmniboxPart;
 class OmniboxPopupAimPresenter;
 class OmniboxPopupFileSelector;
 class OmniboxPopupPresenterBase;
-class OmniboxPopupUI;
 class OmniboxPopupView;
 class OmniboxViewViews;
 class PermissionDashboardView;
 class Profile;
 class SelectedKeywordView;
-class PrefChangeRegistrar;
 
 namespace page_actions {
 class PageActionContainerView;
@@ -304,7 +300,6 @@ class LocationBarView
   // LocationIconView::Delegate:
   const LocationBarModel* GetLocationBarModel() const override;
   bool IsEditingOrEmpty() const override;
-  void OnLocationIconGestureEvent(ui::GestureEvent* event) override;
   void OnLocationIconPressed(const ui::MouseEvent& event) override;
   void OnLocationIconDragged(const ui::MouseEvent& event) override;
   bool ShowPageInfoDialog() override;
@@ -325,26 +320,15 @@ class LocationBarView
   // TODO(crbug.com/585197660): Remove; tests should use the popup host.
   OmniboxPopupPresenterBase* GetOmniboxPopupPresenterForTesting();
 
-  OmniboxPopupUI* GetOmniboxPopupUI();
-
  private:
   FRIEND_TEST_ALL_PREFIXES(SecurityIndicatorTest, CheckIndicatorText);
   FRIEND_TEST_ALL_PREFIXES(TouchLocationBarViewBrowserTest,
                            OmniboxViewViewsSize);
   FRIEND_TEST_ALL_PREFIXES(TouchLocationBarViewBrowserTest,
                            IMEInlineAutocompletePosition);
-  FRIEND_TEST_ALL_PREFIXES(LocationBarViewAddContextButtonBrowserTest,
-                           AddContextButtonVisibilityAndClick);
-  FRIEND_TEST_ALL_PREFIXES(LocationBarViewAddContextButtonBrowserTest,
-                           PrefChangesAddContextButtonVisibility);
   FRIEND_TEST_ALL_PREFIXES(FullWebUIOmniboxInteractiveTest,
                            NativeFocusHandoffKeepsDraftAndSelection);
   using ContentSettingViews = std::vector<raw_ptr<ContentSettingImageView>>;
-
-  void SetRunOmniboxContextMenuForTesting(
-      base::RepeatingCallback<void(OmniboxContextMenu*, gfx::Point)> callback) {
-    run_omnibox_context_menu_callback_ = std::move(callback);
-  }
 
   // Returns the amount of space required to the left of the omnibox text.
   int GetMinimumLeadingWidth() const;
@@ -529,18 +513,6 @@ class LocationBarView
   // destroyed.
   page_actions::PageActionController* GetPageActionController();
 
-  bool OpenContextMenu();
-
-  // Whether the "Add Context" button should be shown in place of the location
-  // bar page info icon button.
-  bool ShouldShowAddContextButton();
-
-  // Whether the Omnibox context menu contains at least one menu item that can
-  // be shown to the user.
-  bool HasAllowedInputs();
-
-  content::WebContents* GetWrappedWebContents();
-
 #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
   // Manage a subscription to GeolocationSystemPermissionManager, which may
   // outlive this object.
@@ -658,12 +630,7 @@ class LocationBarView
   // to outlive this view.
   raw_ptr<views::FocusManager> focus_manager_ = nullptr;
 
-  std::unique_ptr<OmniboxContextMenu> omnibox_context_menu_;
   std::unique_ptr<OmniboxPopupFileSelector> omnibox_popup_file_selector_;
-  std::unique_ptr<PrefChangeRegistrar> pref_registrar_;
-
-  base::RepeatingCallback<void(OmniboxContextMenu*, gfx::Point)>
-      run_omnibox_context_menu_callback_;
 
   base::CallbackListSubscription subscription_ =
       ui::TouchUiController::Get()->RegisterCallback(

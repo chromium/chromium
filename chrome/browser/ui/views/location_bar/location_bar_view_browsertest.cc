@@ -9,14 +9,12 @@
 #include <string>
 #include <string_view>
 
-#include "base/auto_reset.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
@@ -34,7 +32,6 @@
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
-#include "chrome/browser/ui/omnibox/omnibox_popup_webui_creation.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/page_action/page_action_icon_type.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -47,8 +44,6 @@
 #include "chrome/browser/ui/views/location_bar/webui_location_bar.h"
 #include "chrome/browser/ui/views/location_bar/zoom_bubble_coordinator.h"
 #include "chrome/browser/ui/views/location_bar/zoom_bubble_view.h"
-#include "chrome/browser/ui/views/omnibox/omnibox_context_menu.h"
-#include "chrome/browser/ui/views/omnibox/omnibox_popup_aim_presenter.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/views/page_action/page_action_container_view.h"
@@ -56,16 +51,12 @@
 #include "chrome/browser/ui/views/page_action/page_action_view_interface.h"
 #include "chrome/browser/ui/views/page_action/test_support/page_action_test_accessor.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
-#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
-#include "components/contextual_search/input_state_model.h"
 #include "components/lens/lens_features.h"
-#include "components/omnibox/browser/aim_eligibility_service_features.h"
-#include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/security_state/core/security_state.h"
 #include "components/tabs/public/tab_interface.h"
@@ -84,8 +75,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
-#include "third_party/omnibox_proto/input_type.pb.h"
-#include "third_party/omnibox_proto/searchbox_config.pb.h"
 #include "ui/actions/actions.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_buffer.h"
@@ -866,158 +855,6 @@ IN_PROC_BROWSER_TEST_F(LocationBarViewFullWebUIPopupAppearanceTest,
   EXPECT_EQ(location_bar->location_icon_view()->GetBackground()->color(),
             SK_ColorTRANSPARENT);
   EXPECT_FALSE(zoom_view->GetVisible());
-}
-
-class LocationBarViewAddContextButtonBrowserTest
-    : public LocationBarViewBrowserTest {
- public:
-  LocationBarViewAddContextButtonBrowserTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        /*enabled_features=*/
-        {{omnibox::internal::kWebUIOmniboxAimPopup, {}},
-         {omnibox::internal::kWebUIOmniboxSimplification,
-          {{omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
-            "inline"}}},
-         {omnibox::internal::kWebUIOmniboxPopup, {}},
-         {omnibox::kAimEnabled, {}}},
-        /*disabled_features=*/{omnibox::kAimServerEligibilityEnabled,
-                               omnibox::kAimFuseboxEligibilityCheckEnabled});
-  }
-
-  ~LocationBarViewAddContextButtonBrowserTest() override = default;
-
- protected:
-  // Waits for the composebox `InputStateModel` and allows browser tab and image
-  // inputs, since the button needs an allowed input, these tests get no server
-  // config, and `about:blank` does not produce a shareable tab menu item.
-  void AllowTabAndImageInputs() {
-    LocationBarView* location_bar_view = GetLocationBarView();
-    contextual_search::InputStateModel* input_state_model = nullptr;
-    ASSERT_TRUE(base::test::RunUntil([&]() {
-      OmniboxPopupUI* popup_ui = location_bar_view->GetOmniboxPopupUI();
-      if (popup_ui && popup_ui->composebox_handler()) {
-        input_state_model = popup_ui->GetComposeboxInputStateModel();
-      }
-      return input_state_model != nullptr;
-    }));
-    omnibox::SearchboxConfig config;
-    config.add_input_type_configs()->set_input_type(
-        omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
-    config.add_input_type_configs()->set_input_type(
-        omnibox::InputType::INPUT_TYPE_LENS_IMAGE);
-    input_state_model->UpdateConfig(config);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-  // The inline add-context button reads the AI Mode popup's page while the
-  // classic popup is shown, so it needs that page to exist before the AI Mode
-  // popup is shown. Browser tests otherwise create it only when shown (see
-  // `InProcessBrowserTest`).
-  // TODO(crbug.com/542347163): Remove the inline add-context button variant,
-  // which is not planned to launch, along with these tests and this override.
-  base::AutoReset<bool> create_popup_webui_on_demand_ =
-      omnibox::SetCreatePopupWebUIOnDemandForTesting(false);
-};
-
-// TODO(crbug.com/459561205): This test is flaky on Linux.
-#if BUILDFLAG(IS_LINUX)
-#define MAYBE_AddContextButtonVisibilityAndClick \
-  DISABLED_AddContextButtonVisibilityAndClick
-#else
-#define MAYBE_AddContextButtonVisibilityAndClick \
-  AddContextButtonVisibilityAndClick
-#endif
-IN_PROC_BROWSER_TEST_F(LocationBarViewAddContextButtonBrowserTest,
-                       MAYBE_AddContextButtonVisibilityAndClick) {
-  LocationBarView* location_bar_view = GetLocationBarView();
-  OmniboxViewViews* omnibox_view = location_bar_view->omnibox_view();
-  LocationIconView* location_icon_view =
-      location_bar_view->location_icon_view();
-
-  // The "Add Context" button doesn't show up when the Omnibox popup is
-  // closed.
-  EXPECT_FALSE(location_bar_view->GetOmniboxController()->IsPopupOpen());
-  EXPECT_FALSE(location_bar_view->ShouldShowAddContextButton());
-  const auto icon_when_closed =
-      location_icon_view->GetImageModel(views::Button::STATE_NORMAL);
-
-  // The button needs the AI Mode popup's content, which the deferral creates
-  // after the window's first frame. The location icon refreshes on popup state
-  // changes and typing, so wait for the content before opening the popup.
-  OmniboxPopupAimPresenter* aim_presenter =
-      location_bar_view->GetOmniboxPopupAimPresenter();
-  ASSERT_TRUE(aim_presenter);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return aim_presenter->GetWebUIContent() != nullptr; }));
-
-  ASSERT_NO_FATAL_FAILURE(AllowTabAndImageInputs());
-
-  // The "Add Context" button does show up when the Omnibox popup is open.
-  location_bar_view->FocusLocation(/*is_user_initiated=*/true,
-                                   /*clear_focus_if_failed=*/false);
-  omnibox_view->SetUserText(u"test");
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return location_bar_view->GetOmniboxController()->IsPopupOpen() &&
-           location_bar_view->ShouldShowAddContextButton();
-  }));
-  const auto icon_when_open =
-      location_icon_view->GetImageModel(views::Button::STATE_NORMAL);
-  EXPECT_NE(icon_when_closed->GetVectorIcon().vector_icon(),
-            icon_when_open->GetVectorIcon().vector_icon());
-
-  // Clicking on the "Add Context" button causes
-  // `OmniboxContextMenu::RunMenuAt()` to get called.
-  bool run_menu_called = false;
-  location_bar_view->SetRunOmniboxContextMenuForTesting(
-      base::BindLambdaForTesting(
-          [&](OmniboxContextMenu*, gfx::Point) { run_menu_called = true; }));
-
-  ui::MouseEvent click_event(
-      ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
-      base::TimeTicks(), ui::EF_LEFT_MOUSE_BUTTON, ui::EF_LEFT_MOUSE_BUTTON);
-  location_icon_view->OnMousePressed(click_event);
-
-  EXPECT_TRUE(run_menu_called);
-}
-
-// TODO(crbug.com/467998506): This test is flaky on Linux.
-#if BUILDFLAG(IS_LINUX)
-#define MAYBE_PrefChangesAddContextButtonVisibility \
-  DISABLED_PrefChangesAddContextButtonVisibility
-#else
-#define MAYBE_PrefChangesAddContextButtonVisibility \
-  PrefChangesAddContextButtonVisibility
-#endif
-IN_PROC_BROWSER_TEST_F(LocationBarViewAddContextButtonBrowserTest,
-                       MAYBE_PrefChangesAddContextButtonVisibility) {
-  LocationBarView* location_bar_view = GetLocationBarView();
-  OmniboxViewViews* omnibox_view = location_bar_view->omnibox_view();
-  PrefService* prefs = browser()->GetProfile()->GetPrefs();
-
-  // pref is initially true to show the button.
-  prefs->SetBoolean(omnibox::kShowAiModeOmniboxButton, true);
-
-  ASSERT_NO_FATAL_FAILURE(AllowTabAndImageInputs());
-
-  // Force "Add content" button to show by focusing and typing.
-  location_bar_view->FocusLocation(/*is_user_initiated=*/true,
-                                   /*clear_focus_if_failed=*/false);
-  omnibox_view->SetUserText(u"test");
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return location_bar_view->GetOmniboxController()->IsPopupOpen();
-  }));
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return location_bar_view->ShouldShowAddContextButton(); }));
-
-  // Set pref to false.
-  prefs->SetBoolean(omnibox::kShowAiModeOmniboxButton, false);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return !location_bar_view->ShouldShowAddContextButton(); }));
-  // Set pref to true again.
-  prefs->SetBoolean(omnibox::kShowAiModeOmniboxButton, true);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return location_bar_view->ShouldShowAddContextButton(); }));
 }
 
 namespace {

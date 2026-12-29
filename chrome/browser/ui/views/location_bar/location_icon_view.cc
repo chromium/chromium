@@ -130,11 +130,6 @@ bool LocationIconView::IsBubbleShowing() const {
   return web_contents && PageInfoBubbleViewBase::IsShowing(web_contents);
 }
 
-void LocationIconView::OnGestureEvent(ui::GestureEvent* event) {
-  delegate_->OnLocationIconGestureEvent(event);
-  IconLabelBubbleView::OnGestureEvent(event);
-}
-
 bool LocationIconView::OnMousePressed(const ui::MouseEvent& event) {
   delegate_->OnLocationIconPressed(event);
 

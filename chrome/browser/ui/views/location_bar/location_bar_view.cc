@@ -67,7 +67,6 @@
 #include "chrome/browser/ui/views/location_bar/location_icon_view.h"
 #include "chrome/browser/ui/views/location_bar/omnibox_popup_file_selector.h"
 #include "chrome/browser/ui/views/location_bar/selected_keyword_view.h"
-#include "chrome/browser/ui/views/omnibox/omnibox_context_menu.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_latency_tracker.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_aim_presenter.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_closer.h"
@@ -79,7 +78,6 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_full_webui.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_views.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_webui.h"
-#include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/views/page_action/page_action_container_view.h"
@@ -93,29 +91,23 @@
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/user_education/browser_help_bubble.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
-#include "chrome/browser/ui/webui/cr_components/composebox/composebox_handler.h"
-#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/commerce/core/commerce_feature_list.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
-#include "components/contextual_search/input_state_model.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/lens/lens_features.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/browser/location_bar_model.h"
 #include "components/omnibox/browser/omnibox_client.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
-#include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/omnibox/browser/omnibox_text_util.h"
 #include "components/omnibox/browser/page_classification_functions.h"
 #include "components/omnibox/browser/vector_icons.h"
 #include "components/omnibox/common/composebox_features.h"
-#include "components/omnibox/common/input_state.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/permissions/permission_request_manager.h"
-#include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/security_state/core/security_state.h"
 #include "components/startup_metric_utils/common/startup_metric_utils.h"
@@ -222,18 +214,6 @@ LocationBarView::LocationBarView(BrowserWindowInterface* browser,
       is_full_webui_omnibox_(
           CanHostWebUIOmnibox(browser, is_popup_mode) &&
           omnibox::internal::IsWebUIOmniboxFullPopupEnabled()) {
-  if (browser_) {
-    pref_registrar_ = std::make_unique<PrefChangeRegistrar>();
-    pref_registrar_->Init(browser_->GetProfile()->GetPrefs());
-    pref_registrar_->Add(omnibox::kShowAiModeOmniboxButton,
-                         base::BindRepeating(&LocationBarView::OnChanged,
-                                             base::Unretained(this)));
-  }
-
-  run_omnibox_context_menu_callback_ =
-      base::BindRepeating([](OmniboxContextMenu* menu, gfx::Point point) {
-        menu->RunMenuAt(point, ui::mojom::MenuSourceType::kMouse);
-      });
   set_suppress_default_focus_handling();
   if (!is_popup_mode_) {
     views::FocusRing::Install(this);
@@ -2455,96 +2435,11 @@ bool LocationBarView::IsFocusWithin() const {
   return focus_manager && Contains(focus_manager->GetFocusedView());
 }
 
-bool LocationBarView::OpenContextMenu() {
-  if (browser_ && ShouldShowAddContextButton()) {
-    auto* web_contents = GetWrappedWebContents();
-    if (!web_contents) {
-      return false;
-    }
-
-    omnibox_context_menu_ = std::make_unique<OmniboxContextMenu>(
-        GetWidget(), omnibox_popup_file_selector_.get(), web_contents);
-    if (omnibox_context_menu_->IsEmpty()) {
-      omnibox_context_menu_.reset();
-      return false;
-    }
-    gfx::Point point(0, location_icon_view_->height());
-    views::View::ConvertPointToScreen(location_icon_view_, &point);
-    run_omnibox_context_menu_callback_.Run(omnibox_context_menu_.get(), point);
-    return true;
-  }
-  return false;
-}
-
-bool LocationBarView::ShouldShowAddContextButton() {
-  if (!browser_ || !omnibox_controller_) {
-    return false;
-  }
-
-  bool aim_button_pref = browser_->GetProfile()->GetPrefs()->GetBoolean(
-      omnibox::kShowAiModeOmniboxButton);
-  bool is_aim_popup_enabled =
-      omnibox_controller_->client()->IsAimPopupEnabled();
-  bool is_variant_inline =
-      omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.Get() ==
-      omnibox::AddContextButtonVariant::kInline;
-  bool is_popup_open = omnibox_controller_->IsPopupOpen();
-
-  return aim_button_pref && is_aim_popup_enabled && is_variant_inline &&
-         is_popup_open && HasAllowedInputs();
-}
-
-bool LocationBarView::HasAllowedInputs() {
-  OmniboxPopupUI* popup_ui = GetOmniboxPopupUI();
-  if (!popup_ui) {
-    return false;
-  }
-
-  ComposeboxHandler* handler = popup_ui->composebox_handler();
-  if (!handler) {
-    return false;
-  }
-  contextual_search::InputStateModel* model = handler->input_state_model();
-  if (!model) {
-    return false;
-  }
-  const omnibox::InputState& state = model->GetInputState();
-  return !state.allowed_input_types.empty() || !state.allowed_tools.empty() ||
-         !state.allowed_models.empty();
-}
-
-content::WebContents* LocationBarView::GetWrappedWebContents() {
-  if (!omnibox_popup_aim_presenter_ ||
-      !omnibox_popup_aim_presenter_->GetWebUIContent()) {
-    return nullptr;
-  }
-  return omnibox_popup_aim_presenter_->GetWebUIContent()
-      ->GetWrappedWebContents();
-}
-
-void LocationBarView::OnLocationIconGestureEvent(ui::GestureEvent* event) {
-  switch (event->type()) {
-    case ui::EventType::kGestureTap:
-    case ui::EventType::kGestureLongPress:
-    case ui::EventType::kGestureLongTap:
-    case ui::EventType::kGestureTwoFingerTap:
-      OpenContextMenu();
-      break;
-    default:
-      break;
-  }
-}
-
 void LocationBarView::OnLocationIconPressed(const ui::MouseEvent& event) {
-  // "Paste-and-Go" behavior should take priority over all other interactions.
-  if (location_bar::InitiateMiddleClickPasteIfSupported(
-          event.IsOnlyMiddleMouseButton(),
-          base::BindOnce(&LocationBarView::OnMiddleClickPaste,
-                         weak_factory_.GetWeakPtr(), event.time_stamp()))) {
-    return;
-  }
-
-  OpenContextMenu();
+  location_bar::InitiateMiddleClickPasteIfSupported(
+      event.IsOnlyMiddleMouseButton(),
+      base::BindOnce(&LocationBarView::OnMiddleClickPaste,
+                     weak_factory_.GetWeakPtr(), event.time_stamp()));
 }
 
 void LocationBarView::OnMiddleClickPaste(base::TimeTicks event_timestamp,
@@ -2621,10 +2516,6 @@ ui::ImageModel LocationBarView::GetLocationIcon(
   }
   const int dip_size = GetLayoutConstant(LayoutConstant::kLocationBarIconSize);
 
-  if (ShouldShowAddContextButton()) {
-    return GetOmniboxController()->edit_model()->GetAddContextIcon(dip_size);
-  }
-
   return omnibox_view_
              ? omnibox_view_->GetIcon(
                    dip_size, location_icon_view_->GetForegroundColor(),
@@ -2635,18 +2526,6 @@ ui::ImageModel LocationBarView::GetLocationIcon(
                        kColorOmniboxAnswerIconGM3Foreground),
                    std::move(on_icon_fetched), dark_mode)
              : ui::ImageModel();
-}
-
-OmniboxPopupUI* LocationBarView::GetOmniboxPopupUI() {
-  auto* web_contents = GetWrappedWebContents();
-  if (!web_contents) {
-    return nullptr;
-  }
-
-  if (content::WebUI* web_ui = web_contents->GetWebUI()) {
-    return web_ui->GetController()->GetAs<OmniboxPopupUI>();
-  }
-  return nullptr;
 }
 
 void LocationBarView::UpdateChipVisibility() {
