@@ -180,6 +180,48 @@ BASE_FEATURE(kResumePlaybackOnCrossDocumentMove,
 // When enabled, CSS media queries are supported in <source> elements.
 BASE_FEATURE(kVideoSourceMediaQuerySupport, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When enabled, paused muted video elements eligible for visibility-gated
+// attribute autoplay keep metadata preload (unless preload="auto" is allowed)
+// so decoding suspends after metadata until the element is visible or played.
+BASE_FEATURE(kDeferPreloadForAutoplayMutedVideos,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+struct ResolvedPreload {
+  WebMediaPlayer::Preload preload;
+  WebFeature feature;
+};
+
+ResolvedPreload ResolvePreloadType(const AtomicString& preload) {
+  if (EqualIgnoringAsciiCase(preload, keywords::kNone)) {
+    return {WebMediaPlayer::kPreloadNone,
+            WebFeature::kHTMLMediaElementPreloadNone};
+  }
+  if (EqualIgnoringAsciiCase(preload, "metadata")) {
+    return {WebMediaPlayer::kPreloadMetaData,
+            WebFeature::kHTMLMediaElementPreloadMetadata};
+  }
+  // Force preload to 'metadata' on cellular connections.
+  if (GetNetworkStateNotifier().IsCellularConnectionType()) {
+    return {WebMediaPlayer::kPreloadMetaData,
+            WebFeature::kHTMLMediaElementPreloadForcedMetadata};
+  }
+  // Per HTML spec, "The empty string ... maps to the Automatic state."
+  // https://html.spec.whatwg.org/C/#attr-media-preload
+  if (EqualIgnoringAsciiCase(preload, keywords::kAuto) ||
+      EqualIgnoringAsciiCase(preload, "")) {
+    return {WebMediaPlayer::kPreloadAuto,
+            WebFeature::kHTMLMediaElementPreloadAuto};
+  }
+  // "The attribute's missing value default is user-agent defined, though the
+  // Metadata state is suggested as a compromise between reducing server load
+  // and providing an optimal user experience."
+  //
+  // The spec does not define an invalid value default:
+  // https://www.w3.org/Bugs/Public/show_bug.cgi?id=28950
+  return {WebMediaPlayer::kPreloadMetaData,
+          WebFeature::kHTMLMediaElementPreloadDefault};
+}
+
 // This enum is used to record histograms. Do not reorder.
 enum class MediaControlsShow {
   kAttribute = 0,
@@ -3217,41 +3259,10 @@ bool HTMLMediaElement::HasMediaSources() const {
 }
 
 WebMediaPlayer::Preload HTMLMediaElement::PreloadType() const {
-  const AtomicString& preload = FastGetAttribute(html_names::kPreloadAttr);
-  if (EqualIgnoringAsciiCase(preload, keywords::kNone)) {
-    UseCounter::Count(GetDocument(), WebFeature::kHTMLMediaElementPreloadNone);
-    return WebMediaPlayer::kPreloadNone;
-  }
-
-  if (EqualIgnoringAsciiCase(preload, "metadata")) {
-    UseCounter::Count(GetDocument(),
-                      WebFeature::kHTMLMediaElementPreloadMetadata);
-    return WebMediaPlayer::kPreloadMetaData;
-  }
-
-  // Force preload to 'metadata' on cellular connections.
-  if (GetNetworkStateNotifier().IsCellularConnectionType()) {
-    UseCounter::Count(GetDocument(),
-                      WebFeature::kHTMLMediaElementPreloadForcedMetadata);
-    return WebMediaPlayer::kPreloadMetaData;
-  }
-
-  // Per HTML spec, "The empty string ... maps to the Automatic state."
-  // https://html.spec.whatwg.org/C/#attr-media-preload
-  if (EqualIgnoringAsciiCase(preload, keywords::kAuto) ||
-      EqualIgnoringAsciiCase(preload, "")) {
-    UseCounter::Count(GetDocument(), WebFeature::kHTMLMediaElementPreloadAuto);
-    return WebMediaPlayer::kPreloadAuto;
-  }
-
-  // "The attribute's missing value default is user-agent defined, though the
-  // Metadata state is suggested as a compromise between reducing server load
-  // and providing an optimal user experience."
-
-  // The spec does not define an invalid value default:
-  // https://www.w3.org/Bugs/Public/show_bug.cgi?id=28950
-  UseCounter::Count(GetDocument(), WebFeature::kHTMLMediaElementPreloadDefault);
-  return WebMediaPlayer::kPreloadMetaData;
+  const ResolvedPreload resolved =
+      ResolvePreloadType(FastGetAttribute(html_names::kPreloadAttr));
+  UseCounter::Count(GetDocument(), resolved.feature);
+  return resolved.preload;
 }
 
 String HTMLMediaElement::EffectivePreload() const {
@@ -3259,8 +3270,20 @@ String HTMLMediaElement::EffectivePreload() const {
 }
 
 WebMediaPlayer::Preload HTMLMediaElement::EffectivePreloadType() const {
-  if (Autoplay() && !autoplay_policy_->IsGestureNeededForPlayback())
+  if (Autoplay() && !autoplay_policy_->IsGestureNeededForPlayback()) {
+    // Resolve without recording UseCounters so enabled/disabled arms match
+    // and non-cellular preload="auto"/"" or non-URL loads stay unenrolled.
+    // preload="none" stays promoted to metadata so metadata still loads and
+    // RequestAutoplayByAttribute() can register its visibility observer.
+    if (paused_ && GetLoadType() == WebMediaPlayer::kLoadTypeURL &&
+        autoplay_policy_->IsEligibleForAutoplayMuted() &&
+        ResolvePreloadType(FastGetAttribute(html_names::kPreloadAttr))
+                .preload != WebMediaPlayer::kPreloadAuto &&
+        base::FeatureList::IsEnabled(kDeferPreloadForAutoplayMutedVideos)) {
+      return WebMediaPlayer::kPreloadMetaData;
+    }
     return WebMediaPlayer::kPreloadAuto;
+  }
 
   WebMediaPlayer::Preload preload = PreloadType();
   if (ignore_preload_none_ && preload == WebMediaPlayer::kPreloadNone)

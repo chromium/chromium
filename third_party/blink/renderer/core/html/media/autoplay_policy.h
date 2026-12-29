@@ -95,6 +95,11 @@ class CORE_EXPORT AutoplayPolicy final
   // muted.
   bool IsOrWillBeAutoplayingMuted() const;
 
+  // Returns whether this is a muted video element eligible for muted autoplay
+  // under the document policy (respecting playsinline when auto-fullscreen is
+  // enabled). Does not check autoplay, paused, or user-gesture state.
+  bool IsEligibleForAutoplayMuted() const;
+
   // Unlock user gesture if a user gesture can be utilized.
   void TryUnlockingUserGesture();
 
@@ -128,9 +133,6 @@ class CORE_EXPORT AutoplayPolicy final
 
   // Start autoplaying the video element whenever its visible.
   void StartAutoplayMutedWhenVisible();
-
-  // Returns whether the media element is eligible to autoplay muted.
-  bool IsEligibleForAutoplayMuted() const;
 
   // Returns whether the transient user activation state is active for either
   // the frame or the opener of the media element.

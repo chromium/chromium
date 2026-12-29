@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
 
+#include <optional>
+
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
@@ -369,6 +371,7 @@ class MockWebMediaPlayer : public EmptyWebMediaPlayer {
   MOCK_CONST_METHOD0(GetReadyState, ReadyState());
   MOCK_CONST_METHOD0(WouldTaintOrigin, bool());
   MOCK_METHOD1(SetLatencyHint, void(double));
+  MOCK_METHOD1(SetPreload, void(Preload));
   MOCK_METHOD1(SetWasPlayedWithUserActivationAndHighMediaEngagement,
                void(bool));
   MOCK_METHOD1(EnabledAudioTracksChanged, void(std::optional<TrackId>));
@@ -2450,6 +2453,120 @@ TEST_F(HTMLVideoElementAutoplayTest,
       Media()->GetDocument().GetFrame()));
   Media()->setMuted(false);
   EXPECT_TRUE(Media()->paused());
+}
+
+TEST_F(HTMLVideoElementAutoplayTest,
+       EffectivePreloadTypeAutoplayMutedFlagDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitFromCommandLine("", "DeferPreloadForAutoplayMutedVideos");
+
+  Media()->GetDocument().GetSettings()->SetAutoplayPolicy(
+      AutoplayPolicy::Type::kDocumentUserActivationRequired);
+  Media()->setMuted(true);
+  Media()->SetBooleanAttribute(html_names::kPlaysinlineAttr, true);
+  Media()->SetBooleanAttribute(html_names::kAutoplayAttr, true);
+
+  ASSERT_TRUE(Media()->paused());
+  EXPECT_EQ(WebMediaPlayer::kPreloadAuto, Media()->EffectivePreloadType());
+}
+
+TEST_F(HTMLVideoElementAutoplayTest,
+       EffectivePreloadTypeAutoplayMutedFlagEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitFromCommandLine("DeferPreloadForAutoplayMutedVideos", "");
+
+  Media()->GetDocument().GetSettings()->SetAutoplayPolicy(
+      AutoplayPolicy::Type::kDocumentUserActivationRequired);
+  Media()->setMuted(true);
+  Media()->SetBooleanAttribute(html_names::kPlaysinlineAttr, true);
+  Media()->SetBooleanAttribute(html_names::kAutoplayAttr, true);
+
+  // Unset preload keeps metadata without recording preload UseCounters and
+  // leaves the preload IDL getter unchanged.
+  EXPECT_EQ(WebMediaPlayer::kPreloadMetaData, Media()->EffectivePreloadType());
+  EXPECT_FALSE(Media()->GetDocument().IsUseCounted(
+      WebFeature::kHTMLMediaElementPreloadDefault));
+  EXPECT_EQ(AtomicString("metadata"), Media()->preload());
+
+  // preload="none" stays promoted to metadata so metadata loads and the
+  // visibility observer can still be registered.
+  Media()->setPreload(AtomicString("none"));
+  EXPECT_EQ(WebMediaPlayer::kPreloadMetaData, Media()->EffectivePreloadType());
+
+  Media()->setPreload(AtomicString("metadata"));
+  EXPECT_EQ(WebMediaPlayer::kPreloadMetaData, Media()->EffectivePreloadType());
+
+  // Explicit preload="auto" and preload="" are preserved off cellular and
+  // forced to metadata on cellular.
+  GetNetworkStateNotifier().ClearOverride();
+  Media()->setPreload(AtomicString("auto"));
+  EXPECT_EQ(WebMediaPlayer::kPreloadAuto, Media()->EffectivePreloadType());
+
+  Media()->setPreload(AtomicString(""));
+  EXPECT_EQ(WebMediaPlayer::kPreloadAuto, Media()->EffectivePreloadType());
+
+  GetNetworkStateNotifier().SetNetworkConnectionInfoOverride(
+      true, WebConnectionType::kWebConnectionTypeCellular3G,
+      WebEffectiveConnectionType::kTypeUnknown, 1.0, 2.0);
+  EXPECT_EQ(WebMediaPlayer::kPreloadMetaData, Media()->EffectivePreloadType());
+  Media()->setPreload(AtomicString("auto"));
+  EXPECT_EQ(WebMediaPlayer::kPreloadMetaData, Media()->EffectivePreloadType());
+  GetNetworkStateNotifier().ClearOverride();
+
+  // kUserGestureRequired still defers paused muted video autoplay.
+  Media()->removeAttribute(html_names::kPreloadAttr);
+  Media()->GetDocument().GetSettings()->SetAutoplayPolicy(
+      AutoplayPolicy::Type::kUserGestureRequired);
+  EXPECT_EQ(WebMediaPlayer::kPreloadMetaData, Media()->EffectivePreloadType());
+
+  // Playing elements switch back to auto preload.
+  Media()->GetDocument().GetSettings()->SetAutoplayPolicy(
+      AutoplayPolicy::Type::kDocumentUserActivationRequired);
+  EXPECT_EQ(std::nullopt, Media()->Play());
+  ASSERT_FALSE(Media()->paused());
+  EXPECT_EQ(WebMediaPlayer::kPreloadAuto, Media()->EffectivePreloadType());
+
+  // kNoUserGestureRequired, audio elements, and unmuted autoplay are
+  // unaffected; unlocked documents with muted video stay deferred because
+  // visibility still gates attribute autoplay.
+  Media()->pause();
+  ASSERT_TRUE(Media()->paused());
+  Media()->GetDocument().GetSettings()->SetAutoplayPolicy(
+      AutoplayPolicy::Type::kNoUserGestureRequired);
+  EXPECT_EQ(WebMediaPlayer::kPreloadAuto, Media()->EffectivePreloadType());
+
+  Media()->GetDocument().GetSettings()->SetAutoplayPolicy(
+      AutoplayPolicy::Type::kDocumentUserActivationRequired);
+  LocalFrame::NotifyUserActivation(
+      Media()->GetDocument().GetFrame(),
+      mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(WebMediaPlayer::kPreloadMetaData, Media()->EffectivePreloadType());
+  auto* audio = MakeGarbageCollected<HTMLAudioElement>(Media()->GetDocument());
+  audio->setMuted(true);
+  audio->SetBooleanAttribute(html_names::kAutoplayAttr, true);
+  EXPECT_EQ(WebMediaPlayer::kPreloadAuto, audio->EffectivePreloadType());
+  Media()->setMuted(false);
+  EXPECT_EQ(WebMediaPlayer::kPreloadAuto, Media()->EffectivePreloadType());
+}
+
+TEST_F(HTMLVideoElementAutoplayTest,
+       UpdateAutoplayVisibilityRestoresPreloadAfterPausedSetPreload) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitFromCommandLine("DeferPreloadForAutoplayMutedVideos", "");
+
+  PrepareMutedAttributeAutoplay(
+      AutoplayPolicy::Type::kDocumentUserActivationRequired);
+  UpdateAutoplayVisibility(true);
+  ASSERT_FALSE(Media()->paused());
+
+  UpdateAutoplayVisibility(false);
+  ASSERT_TRUE(Media()->paused());
+  Media()->setPreload(AtomicString("metadata"));
+
+  testing::Mock::VerifyAndClearExpectations(MockMediaPlayer());
+  EXPECT_CALL(*MockMediaPlayer(), SetPreload(WebMediaPlayer::kPreloadAuto));
+  UpdateAutoplayVisibility(true);
+  ASSERT_FALSE(Media()->paused());
 }
 
 TEST_P(HTMLMediaElementTest, AutoplayInitiated_GestureRequired_Gesture) {

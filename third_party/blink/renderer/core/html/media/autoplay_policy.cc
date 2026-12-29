@@ -413,6 +413,7 @@ void AutoplayPolicy::UpdateAutoplayMutedWhenVisible(bool is_visible) {
     element_->SetShowPosterFlag(false);
     element_->ScheduleNamedEvent(event_type_names::kPlay);
     element_->ScheduleNotifyPlaying();
+    element_->SetPlayerPreload();
     element_->UpdatePlayState();
   }
 }
