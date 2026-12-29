@@ -38,6 +38,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForNoView;
+import static org.chromium.base.test.transit.ViewFinder.waitForView;
 
 import android.view.View;
 
@@ -62,6 +63,8 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.test.BaseActivityTestRule;
+import org.chromium.base.test.transit.RootSpec;
+import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
@@ -2022,6 +2025,28 @@ public class InstanceSwitcherCoordinatorTest {
         return TimeUtils.currentTimeMillis() - lastAccessedDaysAgo * 24L * 60L * 60L * 1000L;
     }
 
+    private RecyclerView waitForInstanceListSettled(int listId) {
+        RecyclerView instanceList =
+                waitForView(
+                                RecyclerView.class,
+                                withId(listId),
+                                ViewElement.newOptions()
+                                        .rootSpec(RootSpec.dialogRoot())
+                                        .initialSettleTime(100)
+                                        .build())
+                        .getView();
+        waitForRecyclerViewSettled(instanceList);
+        return instanceList;
+    }
+
+    private void waitForRecyclerViewSettled(RecyclerView instanceList) {
+        CriteriaHelper.pollUiThread(
+                () ->
+                        !instanceList.hasPendingAdapterUpdates()
+                                && !instanceList.isLayoutRequested()
+                                && !instanceList.isAnimating());
+    }
+
     private void closeInstanceAt(
             int position,
             boolean isActiveInstance,
@@ -2029,7 +2054,10 @@ public class InstanceSwitcherCoordinatorTest {
             boolean expectCloseConfirmation)
             throws TimeoutException {
         int closeCallbackCount = closeCallbackHelper.getCallCount();
-        onView(withId(isActiveInstance ? R.id.active_instance_list : R.id.inactive_instance_list))
+        int listId = isActiveInstance ? R.id.active_instance_list : R.id.inactive_instance_list;
+        RecyclerView instanceList = waitForInstanceListSettled(listId);
+
+        onView(withId(listId))
                 .inRoot(isDialog())
                 .perform(
                         actionOnItemAtPosition(
@@ -2037,7 +2065,7 @@ public class InstanceSwitcherCoordinatorTest {
                                 new ViewAction() {
                                     @Override
                                     public Matcher<View> getConstraints() {
-                                        return null;
+                                        return isDisplayed();
                                     }
 
                                     @Override
@@ -2048,30 +2076,40 @@ public class InstanceSwitcherCoordinatorTest {
                                     @Override
                                     public void perform(UiController uiController, View view) {
                                         if (isActiveInstance) {
-                                            View v = view.findViewById(R.id.more);
-                                            v.performClick();
-
+                                            view.findViewById(R.id.more).performClick();
                                         } else {
-                                            View v = view.findViewById(R.id.close_button);
-                                            v.performClick();
+                                            view.findViewById(R.id.close_button).performClick();
                                         }
                                     }
                                 }));
 
         if (isActiveInstance) {
-            onView(withText(R.string.close))
-                    .inRoot(withDecorView(withClassName(containsString("Popup"))))
-                    .perform(click());
+            waitForView(
+                            withText(R.string.close),
+                            ViewElement.newOptions()
+                                    .rootSpec(RootSpec.focusedRoot())
+                                    .initialSettleTime(300)
+                                    .build())
+                    .click();
+            waitForNoView(withId(R.id.menu_list));
         }
 
         if (expectCloseConfirmation) {
-            onView(withText(R.string.instance_switcher_close_confirm_header))
-                    .inRoot(isDialog())
-                    .check(matches(isDisplayed()));
-            onView(withText(R.string.close)).inRoot(isDialog()).perform(click());
+            ViewElement.Options dialogOptions = ViewElement.rootSpecOption(RootSpec.dialogRoot());
+            waitForView(withText(R.string.instance_switcher_close_confirm_header), dialogOptions);
+            waitForView(
+                            allOf(withId(R.id.positive_button), withText(R.string.close)),
+                            ViewElement.newOptions()
+                                    .rootSpec(RootSpec.dialogRoot())
+                                    .displayingAtLeast(90)
+                                    .initialSettleTime(300)
+                                    .build())
+                    .click();
+            waitForNoView(withText(R.string.instance_switcher_close_confirm_header));
         }
 
         closeCallbackHelper.waitForCallback(closeCallbackCount);
+        waitForRecyclerViewSettled(instanceList);
     }
 
     private static Matcher<View> atPosition(final int position, final Matcher<View> itemMatcher) {
