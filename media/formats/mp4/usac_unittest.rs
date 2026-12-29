@@ -314,23 +314,54 @@ fn test_rejects_invalid_usac_configs() {
     ];
     expect_true!(parse_opt(invalid_uni_drc_asc).is_none());
 
-    // Duplicate ID_EXT_ELE_UNI_DRC elements (even zero-length) must be
+    // Zero-length ID_EXT_ELE_UNI_DRC must be rejected (crbug.com/601329910).
+    let mut zero_len_uni_drc = TestBitBuilder::new();
+    zero_len_uni_drc.write(3, 5); // 48 kHz
+    zero_len_uni_drc.write(1, 3); // csfli = 1 (1024, no SBR)
+    zero_len_uni_drc.write(1, 5); // channel_config_index = 1 (mono)
+    zero_len_uni_drc.write(1, 4); // numElements = 2 (SCE + UNI_DRC)
+    zero_len_uni_drc.write(0, 2); // element[0]: SCE
+    zero_len_uni_drc.write(0, 2); // UsacCoreConfig
+    zero_len_uni_drc.write(3, 2); // element[1]: EXT
+    zero_len_uni_drc.write(4, 4); // EXT_ELEMENT_UNI_DRC
+    zero_len_uni_drc.write(0, 4); // extConfigLength = 0 (invalid)
+    zero_len_uni_drc.write(0, 1); // defaultLengthPresent = 0
+    zero_len_uni_drc.write(0, 1); // payloadFrag = 0
+    expect_true!(parse_opt(&wrap_usac_config_as_asc(&zero_len_uni_drc.finish())).is_none());
+
+    // Duplicate ID_EXT_ELE_UNI_DRC elements (even with valid payloads) must be
     // rejected.
-    let mut dup_uni_drc = TestBitBuilder::new();
-    dup_uni_drc.write(3, 5); // 48 kHz
-    dup_uni_drc.write(1, 3); // csfli = 1 (1024, no SBR)
-    dup_uni_drc.write(1, 5); // channel_config_index = 1 (mono)
-    dup_uni_drc.write(2, 4); // numElements = 3 (SCE + 2 * UNI_DRC)
-    dup_uni_drc.write(0, 2); // element[0]: SCE
-    dup_uni_drc.write(0, 2); // UsacCoreConfig
-    for _ in 0..2 {
-        dup_uni_drc.write(3, 2); // EXT
-        dup_uni_drc.write(4, 4); // EXT_ELEMENT_UNI_DRC
-        dup_uni_drc.write(0, 4); // extConfigLength = 0
-        dup_uni_drc.write(0, 1); // defaultLengthPresent = 0
-        dup_uni_drc.write(0, 1); // payloadFrag = 0
-    }
-    expect_true!(parse_opt(&wrap_usac_config_as_asc(&dup_uni_drc.finish())).is_none());
+    let mut minimal_uni_drc = TestBitBuilder::new();
+    minimal_uni_drc.write(0, 1); // sampleRatePresent = 0
+    minimal_uni_drc.write(0, 7); // downmixInstructionsCount = 0
+    minimal_uni_drc.write(0, 1); // drcDescriptionBasicPresent = 0
+    minimal_uni_drc.write(0, 3); // drcCoefficientsUniDrcCount = 0
+    minimal_uni_drc.write(0, 6); // drcInstructionsUniDrcCount = 0
+    minimal_uni_drc.write(1, 7); // baseChannelCount = 1
+    minimal_uni_drc.write(0, 1); // layoutSignalingPresent = 0
+    minimal_uni_drc.write(0, 1); // uniDrcConfigExtPresent = 0
+    let minimal_uni_drc_bytes = minimal_uni_drc.finish();
+
+    let build_with_uni_drc_count = |count: usize| {
+        let mut b = TestBitBuilder::new();
+        b.write(3, 5); // 48 kHz
+        b.write(1, 3); // csfli = 1 (1024, no SBR)
+        b.write(1, 5); // channel_config_index = 1 (mono)
+        b.write(count as u32, 4); // numElements = 1 (SCE) + count
+        b.write(0, 2); // element[0]: SCE
+        b.write(0, 2); // UsacCoreConfig
+        for _ in 0..count {
+            b.write(3, 2); // EXT
+            b.write(4, 4); // EXT_ELEMENT_UNI_DRC
+            b.write(minimal_uni_drc_bytes.len() as u32, 4);
+            b.write(0, 1); // defaultLengthPresent = 0
+            b.write(0, 1); // payloadFrag = 0
+            b.write_bytes(&minimal_uni_drc_bytes);
+        }
+        wrap_usac_config_as_asc(&b.finish())
+    };
+    expect_true!(parse_opt(&build_with_uni_drc_count(1)).is_some());
+    expect_true!(parse_opt(&build_with_uni_drc_count(2)).is_none());
 
     // Explicit 24-bit sample rate outside [1000, 768000] must be rejected.
     let build_explicit_rate = |rate: u32| {
@@ -409,14 +440,28 @@ fn test_parse_audio_preroll_frames() {
     let mono_48khz_switch_au: &[u8] = &[0xc0, 0xca, 0x32, 0x11, 0xcc, 0x00, 0x00, 0x00];
     expect_eq!(check(&config, mono_48khz_switch_au).0, UsacPreRollStatus::Invalid);
 
-    // extPayloadLength == 0 -> Unchanged.
+    // extPayloadLength == 0 -> Invalid (crbug.com/601329910), both standalone
+    // and when followed by an embedded config payload.
     let mut zero_len = TestBitBuilder::new();
     zero_len.write(1, 1); // independencyFlag
     zero_len.write(1, 1); // extPayloadPresent
     zero_len.write(0, 1); // useDefaultLength
     zero_len.write(0, 8); // extPayloadLength = 0
     zero_len.write(0, 5);
-    expect_eq!(check(&config, &zero_len.finish()).0, UsacPreRollStatus::Unchanged);
+    expect_eq!(check(&config, &zero_len.finish()).0, UsacPreRollStatus::Invalid);
+
+    let mut zero_len_with_embedded_cfg = TestBitBuilder::new();
+    zero_len_with_embedded_cfg.write(1, 1); // independencyFlag
+    zero_len_with_embedded_cfg.write(1, 1); // extPayloadPresent
+    zero_len_with_embedded_cfg.write(0, 1); // useDefaultLength
+    zero_len_with_embedded_cfg.write(0, 8); // extPayloadLength = 0 (invalid)
+
+    // Follow with a non-zero configLength + UsacConfig() payload.
+    zero_len_with_embedded_cfg.write(15, 4);
+    zero_len_with_embedded_cfg.write((NOISE_44KHZ_SAMPLE12_USAC_CONFIG.len() - 15) as u32, 4);
+    zero_len_with_embedded_cfg.write_bytes(NOISE_44KHZ_SAMPLE12_USAC_CONFIG);
+    zero_len_with_embedded_cfg.write(0, 5);
+    expect_eq!(check(&config, &zero_len_with_embedded_cfg.finish()).0, UsacPreRollStatus::Invalid);
 
     // extPayloadLength exceeding available buffer -> Invalid.
     let mut overrun = TestBitBuilder::new();

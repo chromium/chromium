@@ -9,8 +9,8 @@
 //! TODO(crbug.com/594097835): Used by AudioToolboxAudioDecoder,
 //! MediaFoundationAudioDecoder, and MediaCodecAudioDecoder for USAC
 //! configuration validation and in-band AudioPreRoll updates (see also
-//! crbug.com/596877252, crbug.com/593622758, and crbug.com/595797848); remove
-//! if those workarounds are no longer needed.
+//! crbug.com/596877252, crbug.com/593622758, crbug.com/595797848, and
+//! crbug.com/601329910); remove if those workarounds are no longer needed.
 
 chromium::import! {
     "//media/formats:safe_mpeg_audio_parsers";
@@ -286,19 +286,17 @@ fn parse_usac_element(
                 return None;
             }
             if ext_type == EXT_ELEMENT_UNI_DRC {
-                if *seen_uni_drc {
+                if *seen_uni_drc || ext_config_length == 0 {
+                    // Reject duplicate or zero-length ID_EXT_ELE_UNI_DRC
+                    // payloads: a valid uniDrcConfig() is non-empty, and
+                    // platform decoders ignore a zero length and parse
+                    // trailing bits (crbug.com/601329910).
                     return None;
                 }
                 *seen_uni_drc = true;
-                if ext_config_length > 0 {
-                    let drc_config = read_bytes(reader, ext_config_length)?;
-                    if !uni_drc_config::validate_uni_drc_config(
-                        &drc_config,
-                        has_sbr,
-                        usac_frame_size,
-                    ) {
-                        return None;
-                    }
+                let drc_config = read_bytes(reader, ext_config_length)?;
+                if !uni_drc_config::validate_uni_drc_config(&drc_config, has_sbr, usac_frame_size) {
+                    return None;
                 }
             } else {
                 reader.skip_bits(ext_config_length.checked_mul(8)?)?;
@@ -506,11 +504,12 @@ fn parse_usac_audio_preroll_inner(access_unit: &[u8]) -> Option<AudioPreRollPayl
         // ISO/IEC 23003-3 Table 20: UsacExtElement() adds `valueAdd - 2`.
         ext_payload_length = ext_payload_length + reader.read_bits(16)? - 2;
     }
-    if ext_payload_length > reader.bits_available() / 8 {
+    if ext_payload_length == 0 || ext_payload_length > reader.bits_available() / 8 {
+        // Per ISO/IEC 23003-3 Table 22, a present AudioPreRoll() payload is at
+        // least 1 byte (configLen + applyCrossfade + reserved +
+        // numPreRollFrames). Platform decoders ignore a zero extPayloadLength
+        // and still parse an embedded configLength (crbug.com/601329910).
         return None;
-    }
-    if ext_payload_length == 0 {
-        return Some(AudioPreRollPayload::None);
     }
 
     let payload_end_bit = reader.bits_read().checked_add(ext_payload_length.checked_mul(8)?)?;
