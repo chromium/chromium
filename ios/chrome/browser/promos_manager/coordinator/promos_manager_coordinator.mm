@@ -109,9 +109,6 @@
       std::map<promos_manager::Promo, id<StandardPromoAlertProvider>>>
       _alertProviderPromos;
 
-  // The handler for the SceneCommands.
-  id<SceneCommands> _sceneHandler;
-
   // Whether this coordinator directly presented the currently displayed promo
   // (via a view, bannered view, or alert provider) and therefore owns reporting
   // its dismissal.
@@ -140,14 +137,12 @@
 #pragma mark - Initialization
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
-                                   browser:(Browser*)browser
-                              sceneHandler:(id<SceneCommands>)sceneHandler {
+                                   browser:(Browser*)browser {
   DCHECK(ShouldPromoManagerDisplayPromos());
   if ((self = [super initWithBaseViewController:viewController
                                         browser:browser])) {
     CHECK(viewController);
     CHECK(browser);
-    _sceneHandler = sceneHandler;
 
     [self registerPromos];
 
@@ -609,9 +604,11 @@
 
   // Safari Import remind me later handler.
   if (ShouldShowSafariDataImportEntryPoint(profile->GetPrefs())) {
+    id<SceneCommands> sceneHandler =
+        HandlerForProtocol(dispatcher, SceneCommands);
     _displayHandlerPromos[promos_manager::Promo::SafariImportRemindMeLater] =
         [[SafariDataImportReminderPromoDisplayHandler alloc]
-            initWithSceneHandler:_sceneHandler
+            initWithSceneHandler:sceneHandler
                    promosManager:PromosManagerFactory::GetForProfile(profile)];
   }
 

@@ -164,9 +164,7 @@ class PromosManagerCoordinatorTest : public PlatformTest {
 
     coordinator_ = [[PromosManagerCoordinator alloc]
         initWithBaseViewController:view_controller_
-                           browser:browser
-                      sceneHandler:OCMStrictProtocolMock(
-                                       @protocol(SceneCommands))];
+                           browser:browser];
   }
 
   // Forces the test promo for display.

@@ -90,7 +90,6 @@
 #import "ios/chrome/browser/shared/public/commands/contextual_default_browser_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_panel_entrypoint_iph_commands.h"
 #import "ios/chrome/browser/shared/public/commands/credential_bottom_sheet_commands.h"
-#import "ios/chrome/browser/shared/public/commands/credential_provider_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/download_list_commands.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/non_modal_signin_promo_commands.h"
@@ -1495,22 +1494,13 @@ TEST_F(BrowserModalHostTest,
 // Tests that `-dismissCurrentPromo` stops PromosManagerCoordinator.
 TEST_F(BrowserModalHostTest, DismissesCurrentPromo) {
   CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
-  id mockSceneCommands = OCMProtocolMock(@protocol(SceneCommands));
-  [dispatcher startDispatchingToTarget:mockSceneCommands
-                           forProtocol:@protocol(SceneCommands)];
-  id mockCredentialProviderPromoCommands =
-      OCMProtocolMock(@protocol(CredentialProviderPromoCommands));
-  [dispatcher
-      startDispatchingToTarget:mockCredentialProviderPromoCommands
-                   forProtocol:@protocol(CredentialProviderPromoCommands)];
 
   id classMock = OCMClassMock([PromosManagerCoordinator class]);
   PromosManagerCoordinator* mockCoordinator = classMock;
   OCMExpect([classMock alloc]).andReturn(classMock);
   OCMExpect([[classMock ignoringNonObjectArgs]
                 initWithBaseViewController:base_view_controller_
-                                   browser:browser_.get()
-                              sceneHandler:[OCMArg any]])
+                                   browser:browser_.get()])
       .andReturn(mockCoordinator);
   OCMExpect([mockCoordinator start]);
 

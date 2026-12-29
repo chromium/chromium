@@ -2262,14 +2262,9 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
 - (void)showPromo {
   if (!_promosManagerCoordinator) {
-    id<SceneCommands> sceneHandler =
-        HandlerForProtocol(_browser->GetCommandDispatcher(), SceneCommands);
-
-    // TODO(crbug.com/557067385): Do not pass the SceneCommands.
     _promosManagerCoordinator = [[PromosManagerCoordinator alloc]
         initWithBaseViewController:_baseViewController
-                           browser:_browser
-                      sceneHandler:sceneHandler];
+                           browser:_browser];
 
     [_promosManagerCoordinator start];
   } else {
