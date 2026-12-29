@@ -494,15 +494,6 @@ VerificationStatus AddressComponent::GetVerificationStatusForType(
                        : VerificationStatus::kNoStatus;
 }
 
-bool AddressComponent::UnsetValueForTypeIfSupported(FieldType field_type) {
-  AddressComponent* node_for_type = GetNodeForType(field_type);
-  if (!node_for_type || field_type != node_for_type->GetStorageType()) {
-    return false;
-  }
-  node_for_type->UnsetAddressComponentAndItsSubcomponents();
-  return true;
-}
-
 std::vector<const re2::RE2*>
 AddressComponent::GetParseRegularExpressionsByRelevance() const {
   return {};
@@ -930,11 +921,6 @@ int AddressComponent::
   return result;
 }
 
-bool AddressComponent::IsTreeCompletable() {
-  // An empty tree is also a completable tree.
-  return MaximumNumberOfAssignedAddressComponentsOnNodeToLeafPaths() <= 1;
-}
-
 const AddressComponent& AddressComponent::GetRootNode() const {
   if (!parent_) {
     return *this;
@@ -947,27 +933,11 @@ AddressComponent& AddressComponent::GetRootNode() {
       const_cast<const AddressComponent*>(this)->GetRootNode());
 }
 
-void AddressComponent::RecursivelyUnsetParsedAndFormattedValues() {
-  if (IsValueAssigned() &&
-      (GetVerificationStatus() == VerificationStatus::kFormatted ||
-       GetVerificationStatus() == VerificationStatus::kParsed)) {
-    UnsetValue();
-  }
-
-  for (AddressComponent* component : subcomponents_) {
-    component->RecursivelyUnsetParsedAndFormattedValues();
-  }
-}
-
 void AddressComponent::RecursivelyUnsetSubcomponents() {
   for (AddressComponent* subcomponent : subcomponents_) {
     subcomponent->UnsetValue();
     subcomponent->RecursivelyUnsetSubcomponents();
   }
-}
-
-void AddressComponent::UnsetParsedAndFormattedValuesInEntireTree() {
-  GetRootNode().RecursivelyUnsetParsedAndFormattedValues();
 }
 
 void AddressComponent::MergeVerificationStatuses(

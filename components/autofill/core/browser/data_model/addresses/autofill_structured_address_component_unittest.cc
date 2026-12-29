@@ -1123,43 +1123,15 @@ INSTANTIATE_TEST_SUITE_P(
                                 .second_child = ADDRESS_HOME_HOUSE_NUMBER,
                                 .expected_second = u"Alpha"}));
 
-// Tests that a tree is regarded completable if and only if there if the
-// maximum number of assigned nodes on a path from the root node to a leaf is
-// exactly one.
-TEST_F(AutofillStructuredAddressAddressComponent, IsTreeCompletable) {
-  // Some values.
-  std::u16string first_name = u"Winston";
-  std::u16string middle_name = u"O'Brien";
-  std::u16string full_name = u"Winston O'Brien Smith";
-
-  // Create a compound component.
+// Tests that a tree is not completed if a path from the root node to a leaf
+// contains more than one assigned node.
+TEST_F(AutofillStructuredAddressAddressComponent,
+       TreeCompletion_ConflictingValues) {
   TestCompoundNameAddressComponent compound_component;
-
-  // This tree is completable because it has not a single assigned node.
-  EXPECT_TRUE(compound_component.IsTreeCompletable());
-
-  // Set the first name node of the tree.
-  compound_component.SetValueForType(NAME_FIRST, first_name,
+  compound_component.SetValueForType(NAME_FIRST, u"Winston",
                                      VerificationStatus::kUserVerified);
-
-  // The tree should be completable because there is exactly one assigned node.
-  EXPECT_TRUE(compound_component.IsTreeCompletable());
-
-  // Set the middle-name node of the tree.
-  compound_component.SetValueForType(NAME_MIDDLE, middle_name,
+  compound_component.SetValueForType(NAME_FULL, u"Winston O'Brien Smith",
                                      VerificationStatus::kUserVerified);
-
-  // The tree should still be completable because the first and middle name are
-  // siblings and not in a direct line.
-  EXPECT_TRUE(compound_component.IsTreeCompletable());
-
-  // Set the full name node of the tree.
-  compound_component.SetValueForType(NAME_FULL, full_name,
-                                     VerificationStatus::kUserVerified);
-
-  // Now, the tree is not completable anymore because there are multiple
-  // assigned values on a path from the root to a leaf.
-  EXPECT_FALSE(compound_component.IsTreeCompletable());
   EXPECT_FALSE(compound_component.CompleteFullTree());
 }
 
@@ -1334,46 +1306,6 @@ TEST_F(AutofillStructuredAddressAddressComponent,
   EXPECT_EQ(compound_component.GetValueForType(NAME_FIRST), first_name);
   EXPECT_EQ(compound_component.GetValueForType(NAME_MIDDLE), middle_name);
   EXPECT_EQ(compound_component.GetValueForType(NAME_LAST), last_name);
-
-  // Change the value of FULL_NAME and invalidate all child and ancestor nodes.
-  compound_component.UnsetValueForTypeIfSupported(NAME_FULL);
-  EXPECT_EQ(compound_component.GetValueForType(CREDIT_CARD_NAME_FULL),
-            full_name);
-  EXPECT_EQ(compound_component.GetValueForType(NAME_FIRST), std::u16string());
-  EXPECT_EQ(compound_component.GetValueForType(NAME_MIDDLE), std::u16string());
-  EXPECT_EQ(compound_component.GetValueForType(NAME_LAST), std::u16string());
-}
-
-// Tests that the tree is completed successfully both upwards and downwards when
-// a node with both subcomponents and a parent is set.
-TEST_F(AutofillStructuredAddressAddressComponent,
-       TestUnsettingParsedAndFormattedValues) {
-  // Define Some values.
-
-  TestCompoundNameWithTitleAddressComponent compound_component;
-
-  // Set a value somewhere in the tree, complete and verify that another node is
-  // assigned.
-  compound_component.SetValueForType(NAME_FULL, u"Winston Brian Smith",
-                                     VerificationStatus::kObserved);
-  EXPECT_EQ(VerificationStatus::kObserved,
-            compound_component.GetVerificationStatusForType(NAME_FULL));
-  compound_component.CompleteFullTree();
-  EXPECT_EQ(VerificationStatus::kParsed,
-            compound_component.GetVerificationStatusForType(NAME_MIDDLE));
-  EXPECT_EQ(
-      VerificationStatus::kFormatted,
-      compound_component.GetVerificationStatusForType(CREDIT_CARD_NAME_FULL));
-
-  // Clear parsed and formatted values and verify the expectation.
-  compound_component.UnsetParsedAndFormattedValuesInEntireTree();
-  EXPECT_EQ(VerificationStatus::kObserved,
-            compound_component.GetVerificationStatusForType(NAME_FULL));
-  EXPECT_EQ(VerificationStatus::kNoStatus,
-            compound_component.GetVerificationStatusForType(NAME_MIDDLE));
-  EXPECT_EQ(
-      VerificationStatus::kNoStatus,
-      compound_component.GetVerificationStatusForType(CREDIT_CARD_NAME_FULL));
 }
 
 TEST_F(AutofillStructuredAddressAddressComponent,
@@ -1479,34 +1411,6 @@ TEST_F(AutofillStructuredAddressAddressComponent, MergeVerificationStatuses) {
             VerificationStatus::kUserVerified);
   EXPECT_EQ(one.GetVerificationStatusForType(NAME_MIDDLE),
             VerificationStatus::kObserved);
-  EXPECT_EQ(one.GetVerificationStatusForType(NAME_LAST),
-            VerificationStatus::kUserVerified);
-}
-
-// This tests verifies the formatted and observed values can be reset
-// correctly.
-TEST_F(AutofillStructuredAddressAddressComponent,
-       ClearParsedAndFormattedValues) {
-  TestCompoundNameAddressComponent one;
-  TestCompoundNameAddressComponent two;
-
-  one.SetValueForType(NAME_FULL, u"A B C", VerificationStatus::kFormatted);
-  one.SetValueForType(NAME_FIRST, u"A", VerificationStatus::kObserved);
-  one.SetValueForType(NAME_MIDDLE, u"B", VerificationStatus::kParsed);
-  one.SetValueForType(NAME_LAST, u"C", VerificationStatus::kUserVerified);
-  one.RecursivelyUnsetParsedAndFormattedValues();
-
-  EXPECT_EQ(one.GetValueForType(NAME_FULL), u"");
-  EXPECT_EQ(one.GetValueForType(NAME_FIRST), u"A");
-  EXPECT_EQ(one.GetValueForType(NAME_MIDDLE), u"");
-  EXPECT_EQ(one.GetValueForType(NAME_LAST), u"C");
-
-  EXPECT_EQ(one.GetVerificationStatusForType(NAME_FULL),
-            VerificationStatus::kNoStatus);
-  EXPECT_EQ(one.GetVerificationStatusForType(NAME_FIRST),
-            VerificationStatus::kObserved);
-  EXPECT_EQ(one.GetVerificationStatusForType(NAME_MIDDLE),
-            VerificationStatus::kNoStatus);
   EXPECT_EQ(one.GetVerificationStatusForType(NAME_LAST),
             VerificationStatus::kUserVerified);
 }

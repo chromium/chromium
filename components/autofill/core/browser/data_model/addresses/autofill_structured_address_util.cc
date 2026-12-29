@@ -180,25 +180,6 @@ bool IsPartialMatch(const std::string& value, const RE2* expression) {
   return RE2::PartialMatch(value, *expression);
 }
 
-std::vector<std::string> GetAllPartialMatches(const std::string& value,
-                                              const std::string& pattern) {
-  const RE2* regex = Re2RegExCache::Instance()->GetRegEx(pattern);
-  if (!regex || !regex->ok()) {
-    return {};
-  }
-  std::string_view input(value);
-  std::string match;
-  std::vector<std::string> matches;
-  while (re2::RE2::FindAndConsume(&input, *regex, &match)) {
-    matches.emplace_back(match);
-  }
-  return matches;
-}
-
-std::vector<std::string> ExtractAllPlaceholders(const std::string& value) {
-  return GetAllPartialMatches(value, "\\${([\\w]+)}");
-}
-
 std::string GetPlaceholderToken(std::string_view value) {
   return base::StrCat({"${", value, "}"});
 }

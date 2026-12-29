@@ -124,58 +124,6 @@ TEST(AutofillStructuredAddressUtils, TestRegExCaching) {
   EXPECT_TRUE(Re2RegExCache::Instance()->IsRegExCachedForTesting(pattern));
 }
 
-TEST(AutofillStructuredAddressUtils, TestGetAllPartialMatches) {
-  std::string input = "abaacaada";
-  std::string pattern = "(a.a)";
-
-  std::vector<std::string> expectation = {"aba", "aca", "ada"};
-  EXPECT_TRUE(IsPartialMatch(input, pattern));
-  EXPECT_EQ(GetAllPartialMatches(input, pattern), expectation);
-}
-
-TEST(AutofillStructuredAddressUtils, TestGetAllPartialMatches_InvalidPattern) {
-  std::string input = "abaacaada";
-  std::string pattern = "(a.a";
-
-  std::vector<std::string> expectation = {};
-  EXPECT_FALSE(IsPartialMatch(input, pattern));
-  EXPECT_EQ(GetAllPartialMatches(input, pattern), expectation);
-}
-
-TEST(AutofillStructuredAddressUtils,
-     TestExtractAllPlaceholders_Isolated_Placeholder) {
-  std::string input = "${HOLDER1}";
-  std::vector<std::string> expectation = {"HOLDER1"};
-  EXPECT_EQ(ExtractAllPlaceholders(input), expectation);
-}
-
-TEST(AutofillStructuredAddressUtils,
-     TestExtractAllPlaceholders_Placeholder_In_Text) {
-  std::string input = "Some ${HOLDER1} Text";
-  std::vector<std::string> expectation = {"HOLDER1"};
-  EXPECT_EQ(ExtractAllPlaceholders(input), expectation);
-}
-
-TEST(AutofillStructuredAddressUtils,
-     TestExtractAllPlaceholders_Multiple_Placeholders_In_Text) {
-  std::string input = "Some ${HOLDER1} Text ${HOLDER2}";
-  std::vector<std::string> expectation = {"HOLDER1", "HOLDER2"};
-  EXPECT_EQ(ExtractAllPlaceholders(input), expectation);
-}
-
-TEST(AutofillStructuredAddressUtils, TestExtractAllPlaceholders_Broken_Syntax) {
-  std::string input = "Some ${HOLDER1} }} ";
-  std::vector<std::string> expectation = {"HOLDER1"};
-  EXPECT_EQ(ExtractAllPlaceholders(input), expectation);
-}
-
-TEST(AutofillStructuredAddressUtils,
-     TestExtractAllPlaceholders_Nested_Placeholders) {
-  std::string input = "Some ${HOLDER${INANHOLDER}} }} ";
-  std::vector<std::string> expectation = {"INANHOLDER"};
-  EXPECT_EQ(ExtractAllPlaceholders(input), expectation);
-}
-
 TEST(AutofillStructuredAddressUtils, TestGetPlaceholderToken) {
   EXPECT_EQ("${VAR}", GetPlaceholderToken("VAR"));
 }

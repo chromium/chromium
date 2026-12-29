@@ -637,13 +637,6 @@ bool AutofillProfile::IsSubsetOfForFieldSet(
   return true;
 }
 
-bool AutofillProfile::IsStrictSupersetOf(
-    const AutofillProfileComparator& comparator,
-    const AutofillProfile& profile) const {
-  return profile.IsSubsetOf(comparator, *this) &&
-         !IsSubsetOf(comparator, profile);
-}
-
 AddressCountryCode AutofillProfile::GetAddressCountryCode() const {
   return GetAddress().GetAddressCountryCode();
 }

@@ -162,13 +162,6 @@ bool IsPartialMatch(const std::string& value, const std::string& pattern);
 // pattern.
 bool IsPartialMatch(const std::string& value, const RE2* expression);
 
-// Returns a vector that contains all partial matches of `pattern` in `value`;
-std::vector<std::string> GetAllPartialMatches(const std::string& value,
-                                              const std::string& pattern);
-
-// Extracts all placeholders of the format ${PLACEHOLDER} in `value`.
-std::vector<std::string> ExtractAllPlaceholders(const std::string& value);
-
 // Returns `value` as a placeholder token: ${value}.
 std::string GetPlaceholderToken(std::string_view value);
 

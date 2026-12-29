@@ -251,10 +251,6 @@ class AddressComponent {
   // Returns `VerificationStatus::kNoStatus` if `field_type` is not supported.
   VerificationStatus GetVerificationStatusForType(FieldType field_type) const;
 
-  // Returns true if the `value` and `verification_status` were successfully
-  // unset for `type`.
-  bool UnsetValueForTypeIfSupported(FieldType field_type);
-
   // Parses `value_` to assign values to the subcomponents.
   // The method uses 2 stages:
   //
@@ -281,11 +277,6 @@ class AddressComponent {
   // expressions.
   void GenerateTreeSynthesizedNodes();
 
-  // Checks if a tree is completable in the sense that there are no conflicting
-  // observed or verified types. This means that there is not more than one
-  // observed or verified node on any root-to-leaf path in the tree.
-  bool IsTreeCompletable();
-
   // Recursively adds the supported types to the set. Calls
   // `GetAdditionalSupportedFieldTypes()` to add field types.
   FieldTypeSet GetSupportedTypes() const;
@@ -304,12 +295,6 @@ class AddressComponent {
   // Adds the additional supported field types to `supported_types`.
   // The method should DCHECK that the added types are not part of the set yet.
   virtual const FieldTypeSet GetAdditionalSupportedFieldTypes() const;
-
-  // Unassigns all nodes with parsed or formatted values.
-  void UnsetParsedAndFormattedValuesInEntireTree();
-
-  // Unassigns all nodes with parsed or formatted values.
-  void RecursivelyUnsetParsedAndFormattedValues();
 
   // Returns true if both components are mergeable.
   virtual bool IsMergeableWithComponent(
@@ -433,9 +418,6 @@ class AddressComponent {
   // specific to each type.
   virtual std::u16string GetValueForOtherSupportedType(
       FieldType field_type) const;
-
-  // Clears all parsed and formatted values.
-  void ClearAllParsedAndFormattedValues();
 
   // Returns a reference to the root node of the tree.
   AddressComponent& GetRootNode();
