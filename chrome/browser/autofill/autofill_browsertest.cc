@@ -216,9 +216,8 @@ class AutofillTest : public InProcessBrowserTest {
         browser()->GetProfile(), ServiceAccessType::EXPLICIT_ACCESS));
   }
 
-  // Aggregate profiles from forms into Autofill preferences. Returns the number
-  // of parsed profiles.
-  int AggregateProfilesIntoAutofillPrefs(const std::string& filename) {
+  // Aggregate profiles from forms into Autofill preferences.
+  void AggregateProfilesIntoAutofillPrefs(const std::string& filename) {
     std::string data;
     base::FilePath data_file = chrome_test_utils::GetTestFilePath(
         base::FilePath().AppendASCII("autofill"),
@@ -229,7 +228,6 @@ class AutofillTest : public InProcessBrowserTest {
     }
     std::vector<std::string> lines = base::SplitString(
         data, "\n", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
-    int parsed_profiles = 0;
     for (const auto& line : lines) {
       if (line.starts_with("#")) {
         continue;
@@ -240,7 +238,6 @@ class AutofillTest : public InProcessBrowserTest {
       if (fields.empty())
         continue;  // Blank line.
 
-      ++parsed_profiles;
       CHECK_EQ(12u, fields.size());
 
       FormMap form;
@@ -259,7 +256,6 @@ class AutofillTest : public InProcessBrowserTest {
 
       FillFormAndSubmit("duplicate_profiles_test.html", form);
     }
-    return parsed_profiles;
   }
 
   content::WebContents* web_contents() {
@@ -595,20 +591,6 @@ IN_PROC_BROWSER_TEST_F(AutofillTest, ProfileWithEmailInOtherFieldNotSaved) {
       0u, personal_data_manager()->address_data_manager().GetProfiles().size());
 }
 
-// Test that profiles merge for aggregated data with same address.
-// The criterion for when two profiles are expected to be merged is when their
-// 'Address Line 1' and 'City' data match. When two profiles are merged, any
-// remaining address fields are expected to be overwritten. Any non-address
-// fields should accumulate multi-valued data.
-// DISABLED: http://crbug.com/41043304
-IN_PROC_BROWSER_TEST_F(AutofillTest,
-                       DISABLED_MergeAggregatedProfilesWithSameAddress) {
-  AggregateProfilesIntoAutofillPrefs("dataset_same_address.txt");
-
-  ASSERT_EQ(
-      3u, personal_data_manager()->address_data_manager().GetProfiles().size());
-}
-
 // Test profiles are not merged without minimum address values.
 // Minimum address values needed during aggregation are: address line 1, city,
 // state, and zip code.
@@ -627,22 +609,6 @@ IN_PROC_BROWSER_TEST_F(AutofillTest,
 
   ASSERT_EQ(
       0u, personal_data_manager()->address_data_manager().GetProfiles().size());
-}
-
-// Test Autofill ability to merge duplicate profiles and throw away junk.
-// TODO(isherman): this looks redundant, consider removing.
-// DISABLED: http://crbug.com/41043304
-// This tests opens and submits over 240 forms which does not finish within the
-// allocated time of browser_tests. This should be converted into a unittest.
-IN_PROC_BROWSER_TEST_F(AutofillTest,
-                       DISABLED_MergeAggregatedDuplicatedProfiles) {
-  int num_of_profiles =
-      AggregateProfilesIntoAutofillPrefs("dataset_duplicated_profiles.txt");
-
-  ASSERT_GT(num_of_profiles, static_cast<int>(personal_data_manager()
-                                                  ->address_data_manager()
-                                                  .GetProfiles()
-                                                  .size()));
 }
 
 // Regression test ensuring that a stalled browser-initiated HTTPS navigation
