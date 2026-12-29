@@ -651,6 +651,95 @@ TEST_F(TemplateURLServiceTest, DualOmniboxExtensionKeywords) {
   VerifyObserverCount(0);
 }
 
+TEST_F(TemplateURLServiceTest, RegisterAgentExtensionDualKeywords) {
+  test_util()->VerifyLoad();
+
+  // Bare agent registers bare and '@' entries in one notification.
+  const Time install_time = Time::FromSecondsSinceUnixEpoch(1234);
+  model()->RegisterExtensionControlledTURL(
+      "bare_agent", "My Agent", "MyAgent",
+      "chrome-extension://bare_agent/?q={searchTerms}", install_time,
+      /*unscoped_mode_allowed=*/true, /*is_agent_extension=*/true);
+  VerifyObserverCount(1);
+  const TemplateURL* bare = model()->GetTemplateURLForKeyword(u"myagent");
+  const TemplateURL* scoped = model()->GetTemplateURLForKeyword(u"@myagent");
+  ASSERT_TRUE(bare);
+  ASSERT_TRUE(scoped);
+  EXPECT_FALSE(bare->is_agent_extension());
+  EXPECT_TRUE(scoped->is_agent_extension());
+  EXPECT_EQ(u"My Agent", scoped->short_name());
+  EXPECT_EQ("chrome-extension://bare_agent/?q={searchTerms}", scoped->url());
+  EXPECT_EQ("bare_agent", scoped->GetExtensionId());
+  ASSERT_TRUE(scoped->GetExtensionInfo());
+  EXPECT_EQ(install_time, scoped->GetExtensionInfo()->install_time);
+  EXPECT_NE(bare->sync_guid(), scoped->sync_guid());
+  EXPECT_EQ(bare, model()->FindTemplateURLForExtension(
+                      "bare_agent", TemplateURL::OMNIBOX_API_EXTENSION));
+  EXPECT_TRUE(model()->GetUnscopedModeExtensionIds().contains("bare_agent"));
+
+  // Re-registering the same extension is a no-op; removing clears both entries.
+  model()->RegisterExtensionControlledTURL(
+      "bare_agent", "My Agent", "other",
+      "chrome-extension://bare_agent/?q={searchTerms}", Time(),
+      /*unscoped_mode_allowed=*/false, /*is_agent_extension=*/true);
+  VerifyObserverCount(0);
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForKeyword(u"other"));
+  model()->RemoveExtensionControlledTURL("bare_agent",
+                                         TemplateURL::OMNIBOX_API_EXTENSION);
+  VerifyObserverCount(1);
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForKeyword(u"myagent"));
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForKeyword(u"@myagent"));
+
+  // '@'-prefixed keyword registers one agent entry, with no bare or '@@'.
+  model()->RegisterExtensionControlledTURL(
+      "at_agent", "At Agent", " @AtAgent ",
+      "chrome-extension://at_agent/?q={searchTerms}", Time(),
+      /*unscoped_mode_allowed=*/false, /*is_agent_extension=*/true);
+  VerifyObserverCount(1);
+  const TemplateURL* at_only = model()->GetTemplateURLForKeyword(u"@atagent");
+  ASSERT_TRUE(at_only);
+  EXPECT_TRUE(at_only->is_agent_extension());
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForKeyword(u"atagent"));
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForKeyword(u"@@atagent"));
+
+  // Invalid keywords keep one non-agent entry and preserve unscoped mode.
+  int index = 0;
+  for (const char* invalid_kw :
+       {"   ", "bad\u202ename", "\uff20agent", "@", "@@dup", "@bad\u202e"}) {
+    const std::string id = base::StringPrintf("invalid_%d", ++index);
+    const size_t before = model()->GetTemplateURLs().size();
+    model()->RegisterExtensionControlledTURL(
+        id, "Invalid", invalid_kw, "chrome-extension://" + id + "/?q={s}",
+        Time(), /*unscoped_mode_allowed=*/true, /*is_agent_extension=*/true);
+    VerifyObserverCount(1);
+    EXPECT_EQ(before + 1, model()->GetTemplateURLs().size()) << invalid_kw;
+    const TemplateURL* turl = model()->FindTemplateURLForExtension(
+        id, TemplateURL::OMNIBOX_API_EXTENSION);
+    ASSERT_TRUE(turl) << invalid_kw;
+    EXPECT_FALSE(turl->is_agent_extension()) << invalid_kw;
+    EXPECT_TRUE(model()->GetUnscopedModeExtensionIds().contains(id));
+  }
+
+  // Non-agent extensions register only a single non-agent entry.
+  model()->RegisterExtensionControlledTURL(
+      "plain_ext", "Plain", "plain", "chrome-extension://plain_ext/?q={s}",
+      Time(), /*unscoped_mode_allowed=*/false, /*is_agent_extension=*/false);
+  VerifyObserverCount(1);
+  ASSERT_TRUE(model()->GetTemplateURLForKeyword(u"plain"));
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForKeyword(u"@plain"));
+
+  model()->RegisterExtensionControlledTURL(
+      "plain_at_ext", "Plain At", "@plain_at",
+      "chrome-extension://plain_at_ext/?q={s}", Time(),
+      /*unscoped_mode_allowed=*/false, /*is_agent_extension=*/false);
+  VerifyObserverCount(1);
+  const TemplateURL* plain_at = model()->GetTemplateURLForKeyword(u"@plain_at");
+  ASSERT_TRUE(plain_at);
+  EXPECT_FALSE(plain_at->is_agent_extension());
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForKeyword(u"plain_at"));
+  EXPECT_EQ(nullptr, model()->GetTemplateURLForKeyword(u"@@plain_at"));
+}
+
 TEST_F(TemplateURLServiceTest, AddSameKeywordWithOmniboxExtensionPresent) {
   test_util()->VerifyLoad();
 

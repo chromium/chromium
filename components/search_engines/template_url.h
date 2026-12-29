@@ -742,8 +742,8 @@ class TemplateURL {
     // Whether the search engine is supposed to be default.
     bool wants_to_be_default_engine;
 
-    // Whether this extension declares the "agent" manifest key (with
-    // `features::kAgents` enabled).
+    // Whether this is a featured '@'-prefixed entry for an extension declaring
+    // the "agent" manifest key (false for its bare companion keyword).
     bool is_agent_extension = false;
   };
 
@@ -899,7 +899,7 @@ class TemplateURL {
     return static_cast<template_url_starter_pack_data::StarterPackId>(
         data().starter_pack_id);
   }
-  // Returns true if this TemplateURL is associated with an agent extension.
+  // Returns true if this TemplateURL is a featured agent extension entry.
   bool is_agent_extension() const {
     return extension_info_ && extension_info_->is_agent_extension;
   }

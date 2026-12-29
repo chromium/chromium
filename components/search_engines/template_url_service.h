@@ -304,9 +304,11 @@ class TemplateURLService final : public WebDataServiceConsumer,
       base::Time created_after,
       base::Time created_before);
 
-  // Adds a TemplateURL for an extension with an omnibox keyword.
-  // Only 1 keyword is allowed for a given extension. If a keyword
-  // already exists for this extension, does nothing.
+  // Adds a TemplateURL for an extension with an omnibox keyword. If an entry
+  // already exists for this extension, does nothing. When `is_agent_extension`
+  // is true, a bare canonicalized keyword registers as non-agent plus an
+  // '@'-prefixed agent companion if valid; an '@'-prefixed keyword registers a
+  // single entry, marked as an agent entry only if valid.
   void RegisterExtensionControlledTURL(const std::string& extension_id,
                                        const std::string& extension_name,
                                        const std::string& keyword,

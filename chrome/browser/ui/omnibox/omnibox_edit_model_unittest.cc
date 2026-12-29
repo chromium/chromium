@@ -3557,11 +3557,11 @@ TEST_F(OmniboxEditModelPopupTest, OnSpacePressed_FeaturedAgentExtension) {
     turl_service->RegisterExtensionControlledTURL(
         "ext_plain", "My Agent", "myagent",
         "chrome-extension://ext_plain/?q={searchTerms}", install_time,
-        /*unscoped_mode_allowed=*/false);
+        /*unscoped_mode_allowed=*/false, /*is_agent_extension=*/true);
     turl_service->RegisterExtensionControlledTURL(
         "ext_at", "At Agent", "@atagent",
         "chrome-extension://ext_at/?q={searchTerms}", install_time,
-        /*unscoped_mode_allowed=*/false);
+        /*unscoped_mode_allowed=*/false, /*is_agent_extension=*/true);
   };
   // `TestOmniboxClient` and `FakeAutocompleteProviderClient` hold distinct
   // `TemplateURLService` instances in this fixture.
@@ -3581,12 +3581,12 @@ TEST_F(OmniboxEditModelPopupTest, OnSpacePressed_FeaturedAgentExtension) {
   EXPECT_FALSE(model()->is_keyword_selected());
 
   // Exact '@'-scoped plain keyword (case-insensitive) enters keyword mode for
-  // the underlying extension keyword on Space, and ClearKeyword() restores
+  // the '@'-prefixed companion keyword on Space, and ClearKeyword() restores
   // the '@' prefix (both State 3 Space and State 4 Tab).
   type_and_start(u"@MYAGENT");
   EXPECT_TRUE(model()->OnSpacePressed());
   EXPECT_TRUE(model()->is_keyword_selected());
-  EXPECT_EQ(model()->keyword(), u"myagent");
+  EXPECT_EQ(model()->keyword(), u"@myagent");
   model()->ClearKeyword();
   EXPECT_FALSE(model()->is_keyword_selected());
   EXPECT_EQ(view_->GetText(), u"@myagent ");
@@ -3608,7 +3608,7 @@ TEST_F(OmniboxEditModelPopupTest, OnSpacePressed_FeaturedAgentExtension) {
   ASSERT_NE(myagent_line, OmniboxPopupSelection::kNoMatch);
   model()->OpenSelection(OmniboxPopupSelection(myagent_line));
   EXPECT_TRUE(model()->is_keyword_selected());
-  EXPECT_EQ(model()->keyword(), u"myagent");
+  EXPECT_EQ(model()->keyword(), u"@myagent");
   model()->ClearKeyword();
   EXPECT_FALSE(model()->is_keyword_selected());
   EXPECT_EQ(view_->GetText(), u"@myagent");

@@ -264,14 +264,15 @@ const TemplateURL* FeaturedSearchProvider::GetFeaturedAgentExtensionTemplateURL(
           omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch ||
       !match.provider ||
       match.provider->type() != AutocompleteProvider::Type::kFeaturedSearch ||
-      match.keyword.empty() || !template_url_service || !client ||
+      match.keyword.empty() || !match.keyword.starts_with(u'@') ||
+      !template_url_service || !client ||
       !base::FeatureList::IsEnabled(omnibox::kFeaturedAgentExtensionSearch)) {
     return nullptr;
   }
   const TemplateURL* ext_turl =
       template_url_service->GetTemplateURLForKeyword(match.keyword);
   return (client->IsEnabledAgentExtension(ext_turl) &&
-          match.destination_url.is_valid() &&
+          ext_turl->is_agent_extension() && match.destination_url.is_valid() &&
           match.destination_url == GURL(ext_turl->url()))
              ? ext_turl
              : nullptr;
@@ -371,44 +372,29 @@ void FeaturedSearchProvider::AddFeaturedAgentMatches(
   }
 
   const std::u16string lower_input = base::i18n::ToLower(input.text());
-  std::vector<std::pair<std::u16string, const TemplateURL*>>
-      matching_extensions;
-  const TemplateURLService::TemplateURLVector candidate_turls =
-      can_add_extensions ? template_url_service_->GetTemplateURLs()
-                         : TemplateURLService::TemplateURLVector();
+  TemplateURLService::TemplateURLVector candidate_turls;
+  if (can_add_extensions) {
+    template_url_service_->AddMatchingKeywords(
+        lower_input, /*supports_replacement_only=*/false, &candidate_turls);
+  }
+
+  std::vector<const TemplateURL*> matching_extensions;
   for (const TemplateURL* turl : candidate_turls) {
-    if (!client_->IsEnabledAgentExtension(turl)) {
+    if (!turl->is_agent_extension() ||
+        !client_->IsEnabledAgentExtension(turl)) {
       continue;
     }
     const std::u16string& keyword = turl->keyword();
-    const std::u16string scoped_keyword =
-        keyword.starts_with(u'@') ? keyword : u"@" + keyword;
-    if (!IsValidAgentExtensionKeyword(scoped_keyword) ||
+    if (!IsValidAgentExtensionKeyword(keyword) ||
         turl != template_url_service_->GetTemplateURLForKeyword(keyword)) {
       continue;
     }
-    if (!scoped_keyword.starts_with(lower_input)) {
-      continue;
-    }
     // Never duplicate a featured starter pack or policy enterprise match
-    // already emitted above (even if the agent extension explicitly declares
-    // "@keyword").
-    if (std::ranges::contains(matches_, scoped_keyword,
-                              &AutocompleteMatch::keyword)) {
+    // already emitted above.
+    if (std::ranges::contains(matches_, keyword, &AutocompleteMatch::keyword)) {
       continue;
     }
-    if (scoped_keyword != keyword) {
-      // Yield only to active built-in starter packs, active policy-featured
-      // enterprise engines, or another winning enabled agent extension
-      // explicitly owning `scoped_keyword`.
-      const TemplateURL* conflicting_turl =
-          template_url_service_->GetTemplateURLForKeyword(scoped_keyword);
-      if (conflicting_turl &&
-          !client_->IsSupersededByAgentExtension(*conflicting_turl)) {
-        continue;
-      }
-    }
-    matching_extensions.emplace_back(scoped_keyword, turl);
+    matching_extensions.push_back(turl);
   }
 
   struct AgentCandidate {
@@ -433,8 +419,8 @@ void FeaturedSearchProvider::AddFeaturedAgentMatches(
     }
     candidates.push_back({matches_[index].keyword, index, nullptr});
   }
-  for (auto& [scoped_keyword, turl] : matching_extensions) {
-    candidates.push_back({std::move(scoped_keyword), std::nullopt, turl});
+  for (const TemplateURL* turl : matching_extensions) {
+    candidates.push_back({turl->keyword(), std::nullopt, turl});
   }
   if (candidates.empty()) {
     return;

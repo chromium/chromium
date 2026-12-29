@@ -1991,10 +1991,12 @@ void AutocompleteController::UpdateAssociatedKeywords(
 
   const bool featured_agent_extension_search_enabled =
       base::FeatureList::IsEnabled(omnibox::kFeaturedAgentExtensionSearch);
-  auto is_builtin_or_policy_featured = [](const TemplateURL* turl) {
+  auto is_builtin_or_policy_featured = [&](const TemplateURL* turl) {
     return turl && (turl->starter_pack_id() !=
                         template_url_starter_pack_data::StarterPackId::kNone ||
-                    turl->featured_by_policy());
+                    turl->featured_by_policy() ||
+                    (featured_agent_extension_search_enabled &&
+                     turl->is_agent_extension()));
   };
   auto get_featured_agent_extension_turl =
       [&](const AutocompleteMatch& match) -> const TemplateURL* {

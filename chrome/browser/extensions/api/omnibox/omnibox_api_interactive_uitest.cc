@@ -1923,9 +1923,10 @@ class AgentOmniboxApiTest : public OmniboxApiTest {
   base::test::ScopedFeatureList agent_feature_list_;
 };
 
-// Tests that an Incognito-enabled agent extension registers its bare keyword
-// as an agent in the regular profile, while remaining blocked from both bare
-// keyword activation and featured `@` suggestions in Incognito windows.
+// Tests that an Incognito-enabled agent extension registers a non-agent bare
+// keyword plus an `@`-prefixed agent companion in the regular profile, while
+// remaining blocked from both bare keyword activation and featured `@`
+// suggestions in Incognito windows.
 IN_PROC_BROWSER_TEST_F(AgentOmniboxApiTest, DisabledInIncognito) {
   constexpr char kBackground[] =
       R"(chrome.omnibox.onInputChanged.addListener((text, suggest) => {
@@ -1950,12 +1951,16 @@ IN_PROC_BROWSER_TEST_F(AgentOmniboxApiTest, DisabledInIncognito) {
 
   TemplateURLService* turl_service =
       TemplateURLServiceFactory::GetForProfile(profile());
-  EXPECT_EQ(turl_service->GetTemplateURLForKeyword(u"@alpha"), nullptr);
   const TemplateURL* alpha_turl =
       turl_service->GetTemplateURLForKeyword(u"alpha");
   ASSERT_TRUE(alpha_turl);
   EXPECT_EQ(alpha_turl->GetExtensionId(), extension->id());
-  EXPECT_TRUE(alpha_turl->is_agent_extension());
+  EXPECT_FALSE(alpha_turl->is_agent_extension());
+  const TemplateURL* at_alpha_turl =
+      turl_service->GetTemplateURLForKeyword(u"@alpha");
+  ASSERT_TRUE(at_alpha_turl);
+  EXPECT_EQ(at_alpha_turl->GetExtensionId(), extension->id());
+  EXPECT_TRUE(at_alpha_turl->is_agent_extension());
 
   // Bare keyword and featured `@` suggestion still work in the regular window.
   AutocompleteController* regular_controller = GetAutocompleteController();

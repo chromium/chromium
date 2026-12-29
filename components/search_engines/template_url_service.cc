@@ -1015,17 +1015,46 @@ void TemplateURLService::RegisterExtensionControlledTURL(
     return;
   }
 
+  Scoper scoper(this);
   if (unscoped_mode_allowed) {
     AddToUnscopedModeExtensionIds(extension_id);
   }
 
+  const std::u16string short_name = base::UTF8ToUTF16(extension_name);
   TemplateURLData data;
-  data.SetShortName(base::UTF8ToUTF16(extension_name));
+  data.SetShortName(short_name);
   data.SetKeyword(base::UTF8ToUTF16(keyword));
   data.SetURL(template_url_string);
+
+  // Inspect the canonicalized keyword after SetKeyword() (which lowercases and
+  // strips whitespace). '@'-prefixed keywords register a single entry without
+  // synthesizing a bare or '@@' keyword; bare keywords always register as
+  // non-agent (preserving bare precedence and unscoped mode) and add an
+  // '@'-prefixed agent companion when valid.
+  if (data.keyword().starts_with(u'@')) {
+    const bool mark_as_agent =
+        is_agent_extension && IsValidAgentExtensionKeyword(data.keyword());
+    Add(std::make_unique<TemplateURL>(data, TemplateURL::OMNIBOX_API_EXTENSION,
+                                      extension_id, extension_install_time,
+                                      false, mark_as_agent));
+    return;
+  }
+
   Add(std::make_unique<TemplateURL>(data, TemplateURL::OMNIBOX_API_EXTENSION,
                                     extension_id, extension_install_time, false,
-                                    is_agent_extension));
+                                    /*is_agent_extension=*/false));
+  if (is_agent_extension) {
+    const std::u16string scoped_keyword = u"@" + data.keyword();
+    if (IsValidAgentExtensionKeyword(scoped_keyword)) {
+      TemplateURLData agent_data;
+      agent_data.SetShortName(short_name);
+      agent_data.SetKeyword(scoped_keyword);
+      agent_data.SetURL(template_url_string);
+      Add(std::make_unique<TemplateURL>(
+          agent_data, TemplateURL::OMNIBOX_API_EXTENSION, extension_id,
+          extension_install_time, false, /*is_agent_extension=*/true));
+    }
+  }
 }
 
 TemplateURLService::TemplateURLVector TemplateURLService::GetTemplateURLs() {
