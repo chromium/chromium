@@ -33,6 +33,7 @@
 #include "base/values.h"
 #include "base/version_info/version_info.h"
 #include "build/build_config.h"
+#include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
 #include "chrome/browser/glic/common/glic_navigation.h"
@@ -1204,7 +1205,10 @@ void PopulateGlobalClientInitialState(mojom::WebClientInitialState* state,
     state->host_capabilities.push_back(
         mojom::HostCapability::kAttemptOtpFilling);
   }
-  if (base::FeatureList::IsEnabled(actor::kActorExecuteJsTool)) {
+  // Check enterprise eligibility before querying `kActorExecuteJsTool` so
+  // blocked managed/enterprise clients do not activate its field trial.
+  if (actor::ActorEnterprisePolicyChecker::IsExecuteJsAllowed(profile) &&
+      base::FeatureList::IsEnabled(actor::kActorExecuteJsTool)) {
     state->host_capabilities.push_back(mojom::HostCapability::kExecuteJs);
   }
   if (GetGlicProviderSpec(profile).SupportsFeature(
