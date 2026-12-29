@@ -134,6 +134,7 @@ public class TabGroupUiMediatorUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private Profile mProfile;
+    @Mock private Profile mSelectorProfile;
     @Mock private TabGroupSyncFeatures.Natives mTabGroupSyncFeaturesJniMock;
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private DataSharingService mDataSharingService;
@@ -353,6 +354,7 @@ public class TabGroupUiMediatorUnitTest {
         List<TabModel> tabModelList = new ArrayList<>();
         tabModelList.add(mTabModel);
         doReturn(mTabModel).when(mTabModelSelector).getCurrentModel();
+        doReturn(mProfile).when(mTabModelSelector).getProfile(/* offTheRecord= */ false);
         doReturn(mTab1).when(mTabModelSelector).getCurrentTab();
         doReturn(TAB1_ID).when(mTabModelSelector).getCurrentTabId();
         doReturn(tabModelList).when(mTabModelSelector).getModels();
@@ -400,6 +402,16 @@ public class TabGroupUiMediatorUnitTest {
     public void verifyInitialization_TabGroup() {
         // Tab 2 is in a tab group.
         initAndAssertProperties(mTab2);
+    }
+
+    @Test
+    public void verifyInitialization_ReadsRegularProfileFromSelector() {
+        // The regular TabModel's profile is mProfile, so return a different one here.
+        doReturn(mSelectorProfile).when(mTabModelSelector).getProfile(/* offTheRecord= */ false);
+
+        initAndAssertProperties(mTab2);
+
+        verify(mTabGroupSyncFeaturesJniMock).isTabGroupSyncEnabled(mSelectorProfile);
     }
 
     @Test

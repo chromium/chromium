@@ -260,8 +260,9 @@ public class TabGroupUiCoordinator implements TabGroupUiMediator.ResetHandler, T
                             /* snackbarManager= */ null,
                             TabListEditorCoordinator.UNLIMITED_SELECTION,
                             /* dataProvider= */ mDataProvider);
-            mTabStripCoordinator.initWithNative(
-                    assumeNonNull(mTabModelSelector.getModel(false).getProfile()));
+            Profile profile =
+                    assumeNonNull(mTabModelSelector.getProfile(/* offTheRecord= */ false));
+            mTabStripCoordinator.initWithNative(profile);
 
             mModelChangeProcessor =
                     PropertyModelChangeProcessor.create(
@@ -281,8 +282,6 @@ public class TabGroupUiCoordinator implements TabGroupUiMediator.ResetHandler, T
 
             SharedImageTilesCoordinator sharedImageTilesCoordinator = null;
             SharedImageTilesConfig.Builder sharedImageTilesConfigBuilder = null;
-            Profile profile = mTabModelSelector.getModel(/* incognito= */ false).getProfile();
-            assumeNonNull(profile);
             CollaborationService collaborationService =
                     CollaborationServiceFactory.getForProfile(profile);
             ServiceStatus serviceStatus = collaborationService.getServiceStatus();

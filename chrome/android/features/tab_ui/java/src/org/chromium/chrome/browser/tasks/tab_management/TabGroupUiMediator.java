@@ -211,8 +211,8 @@ public class TabGroupUiMediator implements BackPressHandler {
         ColorStateList tintList = mThemeColorProvider.getTint();
         onTintChanged(
                 tintList, tintList, /* unfocusedAlpha= */ 1.0f, BrandedColorScheme.APP_DEFAULT);
-        Profile originalProfile = mTabModelSelector.getModel(/* incognito= */ false).getProfile();
-        assumeNonNull(originalProfile);
+        Profile originalProfile =
+                assumeNonNull(mTabModelSelector.getProfile(/* offTheRecord= */ false));
         CollaborationService collaborationService =
                 CollaborationServiceFactory.getForProfile(originalProfile);
         ServiceStatus serviceStatus = collaborationService.getServiceStatus();
