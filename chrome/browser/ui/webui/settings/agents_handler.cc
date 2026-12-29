@@ -20,6 +20,7 @@
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/webui/settings/agents/mojom/agents.mojom.h"
 #include "chrome/common/extensions/api/agent/agent_info.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_ui.h"
@@ -42,9 +43,10 @@ struct AgentsHandler::AgentDisplayKey {
   std::u16string title;
   uint32_t icon_generation_id = 0;
   bool tab_access_allowed = true;
+  bool pinned = true;
 
   // Two keys are equal when the agent's extension ID, displayed title, loaded
-  // icon bitmap generation, and tab access all match.
+  // icon bitmap generation, tab access, and pinned state all match.
   friend bool operator==(const AgentDisplayKey&,
                          const AgentDisplayKey&) = default;
 };
@@ -86,6 +88,10 @@ AgentsHandler::AgentsHandler(
                              on_change);
   pref_change_registrar_.Add(agents::prefs::kAgentsAlwaysDisallowedOrigins,
                              on_change);
+  pref_change_registrar_.Add(
+      agents::prefs::kAgentsUnpinnedExtensionIds,
+      base::BindRepeating(&AgentsHandler::OnAgentsChanged,
+                          base::Unretained(this)));
 }
 
 AgentsHandler::~AgentsHandler() = default;
@@ -111,11 +117,14 @@ void AgentsHandler::GetAgents(GetAgentsCallback callback) {
           bitmap.drawsNothing() ? 0 : bitmap.getGenerationID();
       const bool tab_access_allowed = agents::HasCapability(
           &profile_.get(), agent.extension_id, agents::Capability::kTabs);
+      const bool pinned = agents::prefs::IsAgentPinned(profile_->GetPrefs(),
+                                                       agent.extension_id);
       snapshot.push_back(AgentDisplayKey{
           .id = agent.extension_id,
           .title = agent.title,
           .icon_generation_id = icon_generation_id,
           .tab_access_allowed = tab_access_allowed,
+          .pinned = pinned,
       });
       std::optional<GURL> icon_url;
       if (!bitmap.drawsNothing()) {
@@ -123,7 +132,7 @@ void AgentsHandler::GetAgents(GetAgentsCallback callback) {
       }
       agents_list.push_back(settings_agents::mojom::AgentInfo::New(
           agent.extension_id, base::UTF16ToUTF8(agent.title),
-          std::move(icon_url), tab_access_allowed));
+          std::move(icon_url), tab_access_allowed, pinned));
     }
   }
   last_notified_agents_ = std::move(snapshot);
@@ -142,6 +151,17 @@ void AgentsHandler::SetTabAccessAllowed(const std::string& agent_id,
   if (extension && extensions::AgentInfo::IsAgent(*extension)) {
     agents::SetCapability(&profile_.get(), agent_id, agents::Capability::kTabs,
                           allowed);
+  }
+  std::move(callback).Run();
+}
+
+void AgentsHandler::SetAgentPinned(const std::string& agent_id,
+                                   bool pinned,
+                                   SetAgentPinnedCallback callback) {
+  if (const agents::AgentService* service =
+          agents::AgentServiceFactory::GetForProfile(&profile_.get());
+      service && service->GetAgent(agent_id)) {
+    agents::prefs::SetAgentPinned(profile_->GetPrefs(), agent_id, pinned);
   }
   std::move(callback).Run();
 }
@@ -226,6 +246,8 @@ AgentsHandler::BuildDisplaySnapshot() const {
           .icon_generation_id = icon_generation_id,
           .tab_access_allowed = agents::HasCapability(
               &profile_.get(), agent.extension_id, agents::Capability::kTabs),
+          .pinned = agents::prefs::IsAgentPinned(profile_->GetPrefs(),
+                                                 agent.extension_id),
       });
     }
   }

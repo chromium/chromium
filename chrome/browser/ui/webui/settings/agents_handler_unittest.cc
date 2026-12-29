@@ -22,6 +22,7 @@
 #include "chrome/browser/ui/webui/settings/agents/mojom/agents.mojom.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_ui.h"
 #include "extensions/browser/extension_prefs.h"
@@ -111,6 +112,12 @@ class AgentsHandlerTest : public testing::Test {
     base::test::TestFuture<void> future;
     handler_remote_->SetTabAccessAllowed(agent_id, allowed,
                                          future.GetCallback());
+    ASSERT_TRUE(future.Wait());
+  }
+
+  void SetAgentPinned(const std::string& agent_id, bool pinned) {
+    base::test::TestFuture<void> future;
+    handler_remote_->SetAgentPinned(agent_id, pinned, future.GetCallback());
     ASSERT_TRUE(future.Wait());
   }
 
@@ -366,6 +373,72 @@ TEST_F(AgentsHandlerTest, TabAccessChangedElsewhereNotifiesPage) {
   mock_page().FlushForTesting();
 }
 
+TEST_F(AgentsHandlerTest, SetAgentPinnedOnlyAffectsThatAgent) {
+  EXPECT_CALL(mock_page(), OnAgentsChanged()).Times(2);
+  const std::string agent_id = LoadExtension("Alpha", /*is_agent=*/true)->id();
+  const std::string other_id = LoadExtension("Beta", /*is_agent=*/true)->id();
+  mock_page().FlushForTesting();
+
+  auto get_pinned = [this] {
+    std::map<std::string, bool> pinned;
+    for (const auto& agent : GetAgents()) {
+      pinned[agent->id] = agent->pinned;
+    }
+    return pinned;
+  };
+  EXPECT_THAT(get_pinned(),
+              UnorderedElementsAre(Pair(agent_id, true), Pair(other_id, true)));
+
+  EXPECT_CALL(mock_page(), OnAgentsChanged());
+  SetAgentPinned(agent_id, false);
+  mock_page().FlushForTesting();
+  EXPECT_FALSE(agents::prefs::IsAgentPinned(profile_->GetPrefs(), agent_id));
+  EXPECT_TRUE(agents::prefs::IsAgentPinned(profile_->GetPrefs(), other_id));
+  EXPECT_THAT(get_pinned(), UnorderedElementsAre(Pair(agent_id, false),
+                                                 Pair(other_id, true)));
+
+  // Setting the same value again doesn't notify the page.
+  SetAgentPinned(agent_id, false);
+  mock_page().FlushForTesting();
+
+  EXPECT_CALL(mock_page(), OnAgentsChanged());
+  SetAgentPinned(agent_id, true);
+  mock_page().FlushForTesting();
+  EXPECT_THAT(get_pinned(),
+              UnorderedElementsAre(Pair(agent_id, true), Pair(other_id, true)));
+}
+
+TEST_F(AgentsHandlerTest, SetAgentPinnedIgnoresIdsThatAreNotAgents) {
+  EXPECT_THAT(GetAgents(), IsEmpty());
+  const std::string extension_id =
+      LoadExtension("Extension", /*is_agent=*/false)->id();
+
+  SetAgentPinned(extension_id, false);
+  SetAgentPinned("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false);
+  SetAgentPinned("not an ID", false);
+  SetAgentPinned("", false);
+
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetList(agents::prefs::kAgentsUnpinnedExtensionIds)
+                  .empty());
+}
+
+TEST_F(AgentsHandlerTest, PinnedChangedElsewhereNotifiesPage) {
+  EXPECT_CALL(mock_page(), OnAgentsChanged());
+  const std::string agent_id = LoadExtension("Alpha", /*is_agent=*/true)->id();
+  mock_page().FlushForTesting();
+  ASSERT_EQ(GetAgents().size(), 1U);
+
+  EXPECT_CALL(mock_page(), OnAgentsChanged());
+  agents::prefs::SetAgentPinned(profile_->GetPrefs(), agent_id, false);
+  mock_page().FlushForTesting();
+
+  // Changes for IDs that aren't enabled agents don't notify the page.
+  agents::prefs::SetAgentPinned(profile_->GetPrefs(),
+                                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false);
+  mock_page().FlushForTesting();
+}
+
 TEST_F(AgentsHandlerTest, DisconnectHandlerRunsWhenRemoteDisconnects) {
   base::test::TestFuture<void> disconnected;
   handler_->SetDisconnectHandler(disconnected.GetCallback());
@@ -448,6 +521,13 @@ TEST(AgentsHandlerFeatureDisabledTest, ReturnsEmptyWhenServiceUnavailable) {
       future;
   handler_remote->GetAgents(future.GetCallback());
   EXPECT_THAT(future.Take(), IsEmpty());
+
+  base::test::TestFuture<void> pin_future;
+  handler_remote->SetAgentPinned("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false,
+                                 pin_future.GetCallback());
+  ASSERT_TRUE(pin_future.Wait());
+  EXPECT_TRUE(agents::prefs::IsAgentPinned(profile.GetPrefs(),
+                                           "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
 }
 
 }  // namespace settings

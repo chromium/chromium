@@ -139,12 +139,14 @@ suite('AgentsPage', function() {
         title: 'Alpha',
         iconUrl: TEST_ICON_DATA_URL,
         tabAccessAllowed: true,
+        pinned: true,
       },
       {
         id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
         title: 'Beta',
         iconUrl: null,
         tabAccessAllowed: true,
+        pinned: true,
       },
     ];
     agentsBrowserProxy.setAgents(agents);
@@ -181,6 +183,7 @@ suite('AgentsPage', function() {
         title: 'Alpha',
         iconUrl: null,
         tabAccessAllowed: true,
+        pinned: true,
       },
     ]);
     await createPage();
@@ -208,6 +211,7 @@ suite('AgentsPage', function() {
         title: 'Alpha',
         iconUrl: null,
         tabAccessAllowed: true,
+        pinned: true,
       },
     ]);
     agentsBrowserProxy.resetResolver('getAgents');
@@ -240,12 +244,14 @@ suite('AgentsPage', function() {
         title: 'Alpha',
         iconUrl: null,
         tabAccessAllowed: true,
+        pinned: true,
       },
       {
         id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
         title: 'Beta',
         iconUrl: null,
         tabAccessAllowed: false,
+        pinned: true,
       },
     ]);
     await createPage();
@@ -288,6 +294,7 @@ suite('AgentsPage', function() {
       title: 'Alpha',
       iconUrl: null,
       tabAccessAllowed: true,
+      pinned: true,
     };
     agentsBrowserProxy.setAgents([agent]);
     await createPage();
@@ -310,6 +317,87 @@ suite('AgentsPage', function() {
 
     // Updates from the browser aren't sent back to it.
     assertEquals(0, agentsBrowserProxy.getCallCount('setTabAccessAllowed'));
+  });
+
+  test('pinTogglesArePerAgent', async () => {
+    agentsBrowserProxy.setAgents([
+      {
+        id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        title: 'Alpha',
+        iconUrl: null,
+        tabAccessAllowed: true,
+        pinned: true,
+      },
+      {
+        id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        title: 'Beta',
+        iconUrl: null,
+        tabAccessAllowed: true,
+        pinned: false,
+      },
+    ]);
+    await createPage();
+
+    const toggles =
+        subpage.shadowRoot.querySelectorAll<SettingsToggleButtonElement>(
+            '.pin-toggle');
+    assertEquals(2, toggles.length);
+    const [alpha, beta] = toggles;
+    assertTrue(alpha!.checked);
+    assertFalse(beta!.checked);
+    assertTrue(alpha!.ariaLabel.includes('Alpha'));
+    assertTrue(beta!.ariaLabel.includes('Beta'));
+
+    alpha!.click();
+    assertDeepEquals(
+        ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', false],
+        await agentsBrowserProxy.whenCalled('setAgentPinned'));
+    await microtasksFinished();
+    assertFalse(alpha!.checked);
+    assertFalse(beta!.checked);
+
+    agentsBrowserProxy.resetResolver('setAgentPinned');
+    beta!.click();
+    assertDeepEquals(
+        ['bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', true],
+        await agentsBrowserProxy.whenCalled('setAgentPinned'));
+    await microtasksFinished();
+    assertFalse(alpha!.checked);
+    assertTrue(beta!.checked);
+
+    // The toggles don't trigger the agent's link row.
+    assertEquals(0, openWindowProxy.getCallCount('openUrl'));
+  });
+
+  test('pinToggleUpdatesFromOnAgentsChanged', async () => {
+    const agent: AgentInfo = {
+      id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      title: 'Alpha',
+      iconUrl: null,
+      tabAccessAllowed: true,
+      pinned: true,
+    };
+    agentsBrowserProxy.setAgents([agent]);
+    await createPage();
+
+    const toggle =
+        subpage.shadowRoot.querySelector<SettingsToggleButtonElement>(
+            '.pin-toggle');
+    assertTrue(!!toggle);
+    assertTrue(toggle.checked);
+
+    for (const pinned of [false, true]) {
+      agentsBrowserProxy.setAgents([{...agent, pinned}]);
+      agentsBrowserProxy.resetResolver('getAgents');
+      agentsPageRemote.onAgentsChanged();
+      await agentsPageRemote.$.flushForTesting();
+      await agentsBrowserProxy.whenCalled('getAgents');
+      await microtasksFinished();
+      assertEquals(pinned, toggle.checked);
+    }
+
+    // Updates from the browser aren't sent back to it.
+    assertEquals(0, agentsBrowserProxy.getCallCount('setAgentPinned'));
   });
 
   test('rendersAndUpdatesOriginLists', async () => {

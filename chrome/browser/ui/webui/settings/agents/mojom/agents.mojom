@@ -24,6 +24,8 @@ struct AgentInfo {
   url.mojom.Url? icon_url;
   // Whether the user lets the agent list and manage tabs and windows.
   bool tab_access_allowed;
+  // Whether the agent's button is pinned in the browser.
+  bool pinned;
 };
 
 // Used by chrome://settings (renderer) to bootstrap two-way communication with
@@ -57,6 +59,11 @@ interface AgentsHandler {
   // can happen if the agent is removed while the page is open.
   SetTabAccessAllowed(string agent_id, bool allowed) => ();
 
+  // Sets whether the agent with extension ID `agent_id` is pinned in the
+  // browser. Does nothing if `agent_id` isn't an enabled agent, which can
+  // happen if the agent is removed while the page is open.
+  SetAgentPinned(string agent_id, bool pinned) => ();
+
   // Returns the profile's always-allowed and always-disallowed origins.
   GetOriginLists() => (OriginLists lists);
 
@@ -83,8 +90,8 @@ interface AgentsHandler {
 // AgentsHandler (browser -> renderer). Scoped 1:1 with SettingsUI.
 interface AgentsPage {
   // Notifies the page that the list of enabled agents, their displayed
-  // metadata, or their tab access has changed and it should re-fetch via
-  // `AgentsHandler.GetAgents`.
+  // metadata, or their tab access or pinned state has changed and it should
+  // re-fetch via `AgentsHandler.GetAgents`.
   OnAgentsChanged();
 
   // Notifies the page that the profile's always-allowed or always-disallowed

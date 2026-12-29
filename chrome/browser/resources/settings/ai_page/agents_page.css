@@ -43,8 +43,8 @@ cr-icon.agent-icon {
   word-break: break-word;
 }
 
-/* Aligns the toggle's label with the agent's title, past its icon and gap. */
-.tab-access-toggle {
+/* Aligns each toggle's label with the agent's title, past its icon and gap. */
+.agent-toggle {
   padding-inline-start: calc(var(--cr-section-padding) + 32px);
 }
 

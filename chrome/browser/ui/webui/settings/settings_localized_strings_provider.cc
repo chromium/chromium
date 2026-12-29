@@ -455,6 +455,8 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
       {"agentsInstalledAgentsHeader",
        IDS_SETTINGS_AGENTS_INSTALLED_AGENTS_HEADER},
       {"agentsNoAgentsInstalled", IDS_SETTINGS_AGENTS_NO_AGENTS_INSTALLED},
+      {"agentsPinLabel", IDS_SETTINGS_AGENTS_PIN_LABEL},
+      {"agentsPinAriaLabel", IDS_SETTINGS_AGENTS_PIN_ARIA_LABEL},
       {"agentsTabAccessLabel", IDS_SETTINGS_AGENTS_TAB_ACCESS_LABEL},
       {"agentsTabAccessSublabel", IDS_SETTINGS_AGENTS_TAB_ACCESS_SUBLABEL},
       {"agentsTabAccessAriaLabel", IDS_SETTINGS_AGENTS_TAB_ACCESS_ARIA_LABEL},

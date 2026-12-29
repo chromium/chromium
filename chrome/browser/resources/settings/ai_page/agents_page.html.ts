@@ -39,7 +39,13 @@ export function getHtml(this: SettingsAgentsPageElement) {
                   <span class="agent-title">${item.title}</span>
                 </div>
               </cr-link-row>
-              <settings-toggle-button class="tab-access-toggle"
+              <settings-toggle-button class="agent-toggle pin-toggle"
+                  label="$i18n{agentsPinLabel}"
+                  .ariaLabel="${this.i18n('agentsPinAriaLabel', item.title)}"
+                  data-agent-id="${item.id}" ?checked="${item.pinned}"
+                  @change="${this.onPinToggleChange_}">
+              </settings-toggle-button>
+              <settings-toggle-button class="agent-toggle tab-access-toggle"
                   label="$i18n{agentsTabAccessLabel}"
                   sub-label="$i18n{agentsTabAccessSublabel}" .ariaLabel="${
                       this.i18n('agentsTabAccessAriaLabel', item.title)}"

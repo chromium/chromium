@@ -4285,6 +4285,12 @@
   <message name="IDS_SETTINGS_AGENTS_NO_AGENTS_INSTALLED" translateable="false" desc="Empty state message shown when no agents are installed.">
     No agents installed
   </message>
+  <message name="IDS_SETTINGS_AGENTS_PIN_LABEL" translateable="false" desc="Label for the toggle, shown under each installed agent, that controls whether that agent's button is pinned in the browser.">
+    Show agent in the browser
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_PIN_ARIA_LABEL" translateable="false" desc="Accessible label for the toggle that controls whether an agent's button is pinned in the browser. Includes the agent's name, because each installed agent has its own toggle.">
+    Show <ph name="AGENT_NAME">$1<ex>My Agent</ex></ph> in the browser
+  </message>
   <message name="IDS_SETTINGS_AGENTS_TAB_ACCESS_LABEL" translateable="false" desc="Label for the toggle, shown under each installed agent, that controls whether that agent can list and manage tabs and windows.">
     Allow tab and window access
   </message>

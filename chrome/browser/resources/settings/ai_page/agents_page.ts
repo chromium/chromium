@@ -140,6 +140,12 @@ export class SettingsAgentsPageElement extends SettingsAgentsPageElementBase {
         `chrome://extensions/?id=${encodeURIComponent(id)}`);
   }
 
+  protected onPinToggleChange_(e: CustomEvent<boolean>) {
+    const id = (e.currentTarget as HTMLElement).dataset['agentId'];
+    assert(id);
+    void this.agentsBrowserProxy_.handler.setAgentPinned(id, e.detail);
+  }
+
   protected onTabAccessToggleChange_(e: CustomEvent<boolean>) {
     const id = (e.currentTarget as HTMLElement).dataset['agentId'];
     assert(id);

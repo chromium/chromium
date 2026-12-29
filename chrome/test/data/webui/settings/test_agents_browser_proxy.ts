@@ -18,6 +18,7 @@ export class TestAgentsBrowserProxy extends TestBrowserProxy implements
     super([
       'getAgents',
       'setTabAccessAllowed',
+      'setAgentPinned',
       'getOriginLists',
       'addAlwaysAllowedOrigin',
       'removeAlwaysAllowedOrigin',
@@ -33,6 +34,11 @@ export class TestAgentsBrowserProxy extends TestBrowserProxy implements
 
   setTabAccessAllowed(agentId: string, allowed: boolean): Promise<void> {
     this.methodCalled('setTabAccessAllowed', agentId, allowed);
+    return Promise.resolve();
+  }
+
+  setAgentPinned(agentId: string, pinned: boolean): Promise<void> {
+    this.methodCalled('setAgentPinned', agentId, pinned);
     return Promise.resolve();
   }
 

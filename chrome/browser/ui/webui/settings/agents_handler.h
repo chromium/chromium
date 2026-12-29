@@ -34,7 +34,8 @@ namespace settings {
 
 // Mojo handler for the `chrome://settings/ai/agents` subpage. Exposes the
 // profile's enabled agents from `AgentService` and notifies the page when
-// agents are added, removed, or their displayed metadata or tab access changes.
+// agents are added, removed, or their displayed metadata, tab access, or pinned
+// state changes.
 class AgentsHandler : public settings_agents::mojom::AgentsHandler,
                       public agents::AgentService::Observer,
                       public extensions::ExtensionPrefsObserver {
@@ -58,6 +59,9 @@ class AgentsHandler : public settings_agents::mojom::AgentsHandler,
   void SetTabAccessAllowed(const std::string& agent_id,
                            bool allowed,
                            SetTabAccessAllowedCallback callback) override;
+  void SetAgentPinned(const std::string& agent_id,
+                      bool pinned,
+                      SetAgentPinnedCallback callback) override;
   void GetOriginLists(GetOriginListsCallback callback) override;
   void AddAlwaysAllowedOrigin(const std::string& origin,
                               AddAlwaysAllowedOriginCallback callback) override;
