@@ -747,18 +747,16 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 
 // Tasks are scoped to the conversation that created them: the previous
 // conversation must neither keep acting on its tab nor create a task on the tab
-// it remembered once the user moved on to a new chat.
-// TODO(crbug.com/579485200): Also do this on conversation switch, e.g. if
-// returning from Gemini Live can change the conversation. This needs a
-// dedicated signal: `didFinishLoadingConversationWithID:error:` also reports
-// reloads of the conversation the tasks belong to.
+// it remembered once the user moved on to a new chat. Starting a new chat is
+// the only way to change conversation: the Gemini UI offers none while a task
+// runs.
 - (void)didStartNewChat {
   [self.geminiHandler stopGeminiActorFirstRun];
   [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::
                                    kUserStartedNewChat];
-  // TODO(crbug.com/579485200): This only rejects task creations from the
-  // previous conversation until the next chat message. Match the conversation
-  // ID of the task creation request to reject the ones arriving after it.
+  // Rejects the task creations of the previous conversation. None can arrive
+  // after the next chat message, as the user cannot start a new chat between
+  // confirming a task and its creation.
   _lastPromptedWebStateID = web::WebStateID();
   _pendingSensitiveSites.reset();
 }
@@ -1071,7 +1069,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  // TODO(crbug.com/579485200): Resolve the tab across all Browser windows on
+  // TODO(crbug.com/594956462): Resolve the tab across all Browser windows on
   // iPad in case the user drags the tab to another window before the task
   // starts.
   web::WebState* targetWebState = GetWebState(
