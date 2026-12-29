@@ -24,6 +24,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
@@ -37,6 +38,7 @@
 #include "chrome/browser/ui/contextual_search/searchbox_context_data.h"
 #include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
+#include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/test_omnibox_view.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
@@ -46,6 +48,7 @@
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/searchbox/searchbox_test_utils.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/bookmarks/browser/bookmark_model.h"
@@ -1330,6 +1333,13 @@ TEST_F(RealboxHandlerTest, UpdateDrivePickerAvailability) {
   EXPECT_FALSE(std::ranges::contains(
       ctx->handler->input_state_model_->GetInputState().allowed_input_types,
       omnibox::INPUT_TYPE_DRIVE));
+}
+
+TEST_F(SearchboxHandlerTest, GeminiStarterPackIconEmptyOnAndroid) {
+  base::test::ScopedFeatureList both_enabled;
+  both_enabled.InitWithFeatures(
+      {features::kAgents, omnibox::kFeaturedAgentExtensionSearch}, {});
+  EXPECT_TRUE(OmniboxEditModel::GetGeminiStarterPackIcon().IsEmpty());
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -2673,6 +2683,68 @@ TEST_F(WebuiOmniboxHandlerTest,
   mojom_match = create_mojom_match(agent_match);
   ASSERT_TRUE(mojom_match.has_value());
   EXPECT_TRUE(mojom_match.value()->icon_url.is_empty());
+}
+
+TEST_F(WebuiOmniboxHandlerTest, CreateAutocompleteMatch_GeminiStarterPackIcon) {
+  bookmarks::BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile());
+  bookmark_model->LoadEmptyForTest();
+  TemplateURLService* turl_service =
+      omnibox_controller_->client()->GetTemplateURLService();
+  turl_service->Load();
+  for (auto& data : template_url_starter_pack_data::GetStarterPackEngines()) {
+    turl_service->Add(std::make_unique<TemplateURL>(std::move(*data)));
+  }
+
+  auto create_starter_pack_match = [&](const std::u16string& keyword) {
+    AutocompleteMatch match(nullptr, 1460, false,
+                            omnibox::AutocompleteMatchType::kStarterPack);
+    match.keyword = keyword;
+    match.associated_keyword = keyword;
+    return handler_->CreateAutocompleteMatch(
+        match, bookmark_model, omnibox::GroupConfigMap(), turl_service);
+  };
+
+  {
+    base::test::ScopedFeatureList both_enabled;
+    both_enabled.InitWithFeatures(
+        {features::kAgents, omnibox::kFeaturedAgentExtensionSearch}, {});
+    auto gemini_match = create_starter_pack_match(u"@gemini");
+    ASSERT_TRUE(gemini_match.has_value());
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+    EXPECT_TRUE(gemini_match.value()->icon_url.SchemeIs("data"));
+    EXPECT_TRUE(gemini_match.value()->icon_url.spec().starts_with(
+        "data:image/png;base64,"));
+    auto repeated_match = create_starter_pack_match(u"@gemini");
+    ASSERT_TRUE(repeated_match.has_value());
+    EXPECT_EQ(repeated_match.value()->icon_url, gemini_match.value()->icon_url);
+#else
+    EXPECT_TRUE(gemini_match.value()->icon_url.is_empty());
+#endif
+    auto aimode_match = create_starter_pack_match(u"@aimode");
+    ASSERT_TRUE(aimode_match.has_value());
+    EXPECT_TRUE(aimode_match.value()->icon_url.is_empty());
+  }
+
+  // Toggling either flag off after enabling must still leave icon_url empty
+  // despite the cached data URL.
+  {
+    base::test::ScopedFeatureList omnibox_flag_disabled;
+    omnibox_flag_disabled.InitWithFeatures(
+        {features::kAgents}, {omnibox::kFeaturedAgentExtensionSearch});
+    auto gemini_match = create_starter_pack_match(u"@gemini");
+    ASSERT_TRUE(gemini_match.has_value());
+    EXPECT_TRUE(gemini_match.value()->icon_url.is_empty());
+  }
+
+  {
+    base::test::ScopedFeatureList agents_flag_disabled;
+    agents_flag_disabled.InitWithFeatures(
+        {omnibox::kFeaturedAgentExtensionSearch}, {features::kAgents});
+    auto gemini_match = create_starter_pack_match(u"@gemini");
+    ASSERT_TRUE(gemini_match.has_value());
+    EXPECT_TRUE(gemini_match.value()->icon_url.is_empty());
+  }
 }
 
 // The WebUI omnibox shows the additional text after the input text and inline

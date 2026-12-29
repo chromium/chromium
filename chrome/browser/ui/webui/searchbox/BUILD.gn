@@ -311,6 +311,7 @@ source_set("unit_tests") {
     sources += [ "searchbox_handler_unittest.cc" ]
     deps += [
       ":searchbox",
+      "//build:branding_buildflags",
       "//chrome/browser/bookmarks",
       "//chrome/browser/contextual_tasks:ui",
       "//chrome/browser/page_load_metrics",
@@ -319,6 +320,7 @@ source_set("unit_tests") {
       "//chrome/browser/ui/omnibox",
       "//chrome/browser/ui/omnibox:test_support",
       "//chrome/browser/ui/webui/cr_components/searchbox",
+      "//chrome/common:chrome_features",
       "//chrome/test/base:testing_profile",
       "//components/bookmarks/browser",
       "//components/contextual_search:public",

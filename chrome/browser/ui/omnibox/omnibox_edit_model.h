@@ -218,6 +218,12 @@ class OmniboxEditModel {
   // icon.
   gfx::Image GetAgentspaceIcon(bool dark_mode) const;
 
+  // Returns the colored Gemini starter pack icon on Chrome-branded desktop
+  // builds when both `features::kAgents` and
+  // `omnibox::kFeaturedAgentExtensionSearch` are enabled. Otherwise returns an
+  // empty Image.
+  static gfx::Image GetGeminiStarterPackIcon();
+
   // Sets the state of user_input_in_progress_, and notifies the observer if
   // that state has changed.
   void SetInputInProgress(bool in_progress);

@@ -36,6 +36,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_context_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_context_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
+#include "chrome/browser/glic/resources/grit/glic_browser_resources.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
@@ -631,6 +632,20 @@ gfx::Image OmniboxEditModel::GetAgentspaceIcon(bool dark_mode) const {
 #else
   return gfx::Image();
 #endif
+}
+
+// static
+gfx::Image OmniboxEditModel::GetGeminiStarterPackIcon() {
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_ANDROID)
+  // Gate on GOOGLE_CHROME_BRANDING so unbranded builds fall back to the
+  // monochrome spark vector icon rather than the unbranded placeholder asset.
+  if (base::FeatureList::IsEnabled(features::kAgents) &&
+      base::FeatureList::IsEnabled(omnibox::kFeaturedAgentExtensionSearch)) {
+    return ui::ResourceBundle::GetSharedInstance().GetImageNamed(
+        IDR_GLIC_BUTTON_ALT_ICON);
+  }
+#endif
+  return gfx::Image();
 }
 
 void OmniboxEditModel::UpdateInput(bool prevent_inline_autocomplete) {
@@ -2159,7 +2174,8 @@ gfx::Image OmniboxEditModel::GetMatchIcon(const AutocompleteMatch& match,
   // normally use a favicon image that cannot be styled further by client
   // code. In order to apply custom styling to the icon (e.g. colors), we ignore
   // this favicon in favor of using a vector icon which has better styling
-  // support.
+  // support, except for `@gemini` which uses the colored Gemini icon when
+  // available.
   // Enterprise search aggregator people suggestions are another unique case.
   // These suggestions should use the Agentspace icon if available. Otherwise,
   // they should use the vector icon instead of the favicon.
@@ -2168,6 +2184,15 @@ gfx::Image OmniboxEditModel::GetMatchIcon(const AutocompleteMatch& match,
     gfx::Image agentspace_icon = GetAgentspaceIcon(dark_mode);
     if (!agentspace_icon.IsEmpty()) {
       return agentspace_icon;
+    }
+  } else if (AutocompleteMatch::IsStarterPackType(match.type) && turl &&
+             turl->starter_pack_id() ==
+                 template_url_starter_pack_data::StarterPackId::kGemini) {
+    gfx::Image gemini_icon = GetGeminiStarterPackIcon();
+    if (!gemini_icon.IsEmpty()) {
+      // Use the SkBitmap overload so the 128x128 asset is resized per scale
+      // factor instead of hitting the gfx::Image overload's size DCHECK.
+      return controller_->client()->GetSizedIcon(gemini_icon.ToSkBitmap());
     }
   } else if (!AutocompleteMatch::IsSearchType(match.type) &&
              match.type !=

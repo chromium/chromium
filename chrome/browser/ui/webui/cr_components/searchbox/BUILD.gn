@@ -116,6 +116,7 @@ source_set("searchbox_impl") {
     "//components/sessions",
     "//components/vector_icons",
     "//net",
+    "//skia",
     "//ui/base",
   ]
   if (enable_lens_overlay_backend) {

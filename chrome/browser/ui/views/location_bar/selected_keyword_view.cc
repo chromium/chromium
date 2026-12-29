@@ -70,6 +70,10 @@ ui::ImageModel SelectedKeywordView::GetKeywordIcon(
     if (bitmap) {
       image = gfx::Image(gfx::ImageSkia::CreateFrom1xBitmap(*bitmap));
     }
+  } else if (template_url &&
+             template_url->starter_pack_id() ==
+                 template_url_starter_pack_data::StarterPackId::kGemini) {
+    image = OmniboxEditModel::GetGeminiStarterPackIcon();
   }
 
   if (!image.IsEmpty()) {

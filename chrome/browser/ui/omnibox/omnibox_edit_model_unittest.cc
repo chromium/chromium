@@ -19,6 +19,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/ui/omnibox/chrome_omnibox_client.h"
@@ -60,6 +61,7 @@
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/omnibox/common/omnibox_focus_state.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/url_formatter/url_fixer.h"
@@ -2494,6 +2496,64 @@ TEST_F(OmniboxEditModelPopupTest,
   gfx::Image image = model()->GetMatchIcon(content_match, 0);
   gfx::test::CheckColors(bitmap.getColor(0, 0),
                          image.ToSkBitmap()->getColor(0, 0));
+}
+
+TEST_F(OmniboxEditModelPopupTest, GetMatchIconForGeminiStarterPack) {
+  TemplateURLService* turl_service =
+      controller()->client()->GetTemplateURLService();
+  for (auto& data : template_url_starter_pack_data::GetStarterPackEngines()) {
+    turl_service->Add(std::make_unique<TemplateURL>(std::move(*data)));
+  }
+
+  EXPECT_CALL(*client(), GetFaviconForPageUrl(_, _)).Times(0);
+  EXPECT_CALL(*client(), GetFaviconForKeywordSearchProvider(_, _)).Times(0);
+
+  auto make_starter_pack_match = [](const std::u16string& keyword) {
+    AutocompleteMatch match(nullptr, 1460, false,
+                            omnibox::AutocompleteMatchType::kStarterPack);
+    match.keyword = keyword;
+    match.associated_keyword = keyword;
+    return match;
+  };
+  const AutocompleteMatch gemini_match = make_starter_pack_match(u"@gemini");
+  const AutocompleteMatch aimode_match = make_starter_pack_match(u"@aimode");
+
+  {
+    base::test::ScopedFeatureList both_enabled;
+    both_enabled.InitWithFeatures(
+        {features::kAgents, omnibox::kFeaturedAgentExtensionSearch}, {});
+    gfx::Image helper_icon = OmniboxEditModel::GetGeminiStarterPackIcon();
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+    ASSERT_FALSE(helper_icon.IsEmpty());
+    EXPECT_EQ(helper_icon.Size(), gfx::Size(128, 128));
+    for (bool dark_mode : {false, true}) {
+      SCOPED_TRACE(dark_mode);
+      EXPECT_TRUE(gfx::test::AreImagesEqual(
+          model()->GetMatchIcon(gemini_match, 0, dark_mode), helper_icon));
+    }
+#else
+    EXPECT_TRUE(helper_icon.IsEmpty());
+    // TestOmniboxClient returns a 16x16 bitmap for vector icon fallbacks.
+    EXPECT_EQ(model()->GetMatchIcon(gemini_match, 0).Size(), gfx::Size(16, 16));
+#endif
+    EXPECT_EQ(model()->GetMatchIcon(aimode_match, 0).Size(), gfx::Size(16, 16));
+  }
+
+  {
+    base::test::ScopedFeatureList omnibox_flag_disabled;
+    omnibox_flag_disabled.InitWithFeatures(
+        {features::kAgents}, {omnibox::kFeaturedAgentExtensionSearch});
+    EXPECT_TRUE(OmniboxEditModel::GetGeminiStarterPackIcon().IsEmpty());
+    EXPECT_EQ(model()->GetMatchIcon(gemini_match, 0).Size(), gfx::Size(16, 16));
+  }
+
+  {
+    base::test::ScopedFeatureList agents_flag_disabled;
+    agents_flag_disabled.InitWithFeatures(
+        {omnibox::kFeaturedAgentExtensionSearch}, {features::kAgents});
+    EXPECT_TRUE(OmniboxEditModel::GetGeminiStarterPackIcon().IsEmpty());
+    EXPECT_EQ(model()->GetMatchIcon(gemini_match, 0).Size(), gfx::Size(16, 16));
+  }
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

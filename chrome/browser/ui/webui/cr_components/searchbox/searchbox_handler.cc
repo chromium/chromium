@@ -22,6 +22,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
+#include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -93,6 +94,7 @@
 #include "content/public/browser/web_ui_data_source.h"
 #include "content/public/common/url_constants.h"
 #include "net/cert/cert_status_flags.h"
+#include "skia/ext/image_operations.h"
 #include "third_party/omnibox_proto/chrome_searchbox_stats.pb.h"
 #include "third_party/omnibox_proto/formatted_string.pb.h"
 #include "third_party/omnibox_proto/groups.pb.h"
@@ -1118,6 +1120,30 @@ SearchboxHandler::CreateAutocompleteMatch(
           extension_icon.As1xPNGBytes();
       if (png_bytes->size() > 0) {
         mojom_match->icon_url = GURL(webui::GetPngDataUrl(*png_bytes));
+      }
+    }
+  } else if (AutocompleteMatch::IsStarterPackType(match.type) &&
+             associated_keyword_turl &&
+             associated_keyword_turl->starter_pack_id() ==
+                 template_url_starter_pack_data::StarterPackId::kGemini) {
+    gfx::Image gemini_icon = OmniboxEditModel::GetGeminiStarterPackIcon();
+    if (!gemini_icon.IsEmpty()) {
+      static const base::NoDestructor<GURL> kGeminiIconDataUrl([&]() {
+        // Downscale once from the 128x128 resource to 40x40 (2x for 20px
+        // WebUI icons) to avoid serializing a ~10 KB data URL over Mojo on
+        // every result update.
+        constexpr int kWebUiGeminiIconSizePx = 40;
+        const SkBitmap resized = skia::ImageOperations::Resize(
+            gemini_icon.AsBitmap(), skia::ImageOperations::RESIZE_BEST,
+            kWebUiGeminiIconSizePx, kWebUiGeminiIconSizePx);
+        scoped_refptr<base::RefCountedMemory> png_bytes =
+            gfx::Image::CreateFrom1xBitmap(resized).As1xPNGBytes();
+        return png_bytes && png_bytes->size() > 0
+                   ? GURL(webui::GetPngDataUrl(*png_bytes))
+                   : GURL();
+      }());
+      if (!kGeminiIconDataUrl->is_empty()) {
+        mojom_match->icon_url = *kGeminiIconDataUrl;
       }
     }
   } else if (AutocompleteMatch::IsFeaturedEnterpriseSearchType(match.type) &&
