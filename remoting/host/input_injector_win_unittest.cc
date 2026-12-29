@@ -239,6 +239,101 @@ TEST_F(InputInjectorWinTest, MissingNumLockFlagLeavesNumLockUnchanged) {
   EXPECT_EQ(sent_inputs_.size(), 2u);
 }
 
+TEST_F(InputInjectorWinTest, NumLockKeypressTogglesNumLockWithoutFlag) {
+  ASSERT_FALSE(num_lock_state_);
+
+  // Key event omitting num_lock_state leaves NumLock unchanged (off).
+  injector_->InjectKeyEvent(MakeKeyEvent(ui::DomCode::NUMPAD1, true));
+  injector_->InjectKeyEvent(MakeKeyEvent(ui::DomCode::NUMPAD1, false));
+  EXPECT_FALSE(num_lock_state_);
+
+  sent_inputs_.clear();
+
+  // Injecting NumLock down/up without num_lock_state toggles NumLock on via
+  // VK_NUMLOCK (not KEYEVENTF_SCANCODE).
+  injector_->InjectKeyEvent(MakeKeyEvent(ui::DomCode::NUM_LOCK, true));
+  injector_->InjectKeyEvent(MakeKeyEvent(ui::DomCode::NUM_LOCK, false));
+  EXPECT_TRUE(num_lock_state_);
+
+  ASSERT_EQ(sent_inputs_.size(), 2u);
+  EXPECT_EQ(sent_inputs_[0].type, static_cast<DWORD>(INPUT_KEYBOARD));
+  EXPECT_EQ(sent_inputs_[0].ki.wVk, VK_NUMLOCK);
+  EXPECT_EQ(sent_inputs_[0].ki.wScan, 0x45);
+  EXPECT_EQ(sent_inputs_[0].ki.dwFlags,
+            static_cast<DWORD>(KEYEVENTF_EXTENDEDKEY));
+
+  EXPECT_EQ(sent_inputs_[1].type, static_cast<DWORD>(INPUT_KEYBOARD));
+  EXPECT_EQ(sent_inputs_[1].ki.wVk, VK_NUMLOCK);
+  EXPECT_EQ(sent_inputs_[1].ki.wScan, 0x45);
+  EXPECT_EQ(sent_inputs_[1].ki.dwFlags,
+            static_cast<DWORD>(KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP));
+
+  // Subsequent key events omitting num_lock_state see NumLock on.
+  injector_->InjectKeyEvent(MakeKeyEvent(ui::DomCode::NUMPAD1, true));
+  injector_->InjectKeyEvent(MakeKeyEvent(ui::DomCode::NUMPAD1, false));
+  EXPECT_TRUE(num_lock_state_);
+
+  // Injecting NumLock again toggles NumLock back off.
+  injector_->InjectKeyEvent(MakeKeyEvent(ui::DomCode::NUM_LOCK, true));
+  injector_->InjectKeyEvent(MakeKeyEvent(ui::DomCode::NUM_LOCK, false));
+  EXPECT_FALSE(num_lock_state_);
+}
+
+TEST_F(InputInjectorWinTest,
+       CapsLockKeypressWithExplicitFlagDoesNotDoubleToggle) {
+  ASSERT_FALSE(caps_lock_state_);
+
+  // Clients that send caps_lock_state may set it on the CapsLock keydown event
+  // itself. IsLockKey must recognize DomCode::CAPS_LOCK so SetLockStates is
+  // skipped and only the scancode press/release is injected.
+  injector_->InjectKeyEvent(MakeKeyEvent(ui::DomCode::CAPS_LOCK, true, true));
+  injector_->InjectKeyEvent(MakeKeyEvent(ui::DomCode::CAPS_LOCK, false, true));
+
+  ASSERT_EQ(sent_inputs_.size(), 2u);
+  EXPECT_EQ(sent_inputs_[0].ki.wVk, 0);
+  EXPECT_EQ(sent_inputs_[0].ki.wScan, 0x3A);
+  EXPECT_EQ(sent_inputs_[0].ki.dwFlags, static_cast<DWORD>(KEYEVENTF_SCANCODE));
+  EXPECT_EQ(sent_inputs_[1].ki.wVk, 0);
+  EXPECT_EQ(sent_inputs_[1].ki.wScan, 0x3A);
+  EXPECT_EQ(sent_inputs_[1].ki.dwFlags,
+            static_cast<DWORD>(KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP));
+}
+
+TEST_F(InputInjectorWinTest,
+       NumLockKeypressWithExplicitFlagDoesNotDoubleToggle) {
+  ASSERT_FALSE(num_lock_state_);
+
+  // Clients that send num_lock_state may set it on the NumLock keydown event
+  // itself. IsLockKey must recognize DomCode::NUM_LOCK so SetLockStates is
+  // skipped and the keydown only toggles NumLock once.
+  injector_->InjectKeyEvent(
+      MakeKeyEvent(ui::DomCode::NUM_LOCK, true, std::nullopt, true));
+  injector_->InjectKeyEvent(
+      MakeKeyEvent(ui::DomCode::NUM_LOCK, false, std::nullopt, true));
+  EXPECT_TRUE(num_lock_state_);
+  EXPECT_EQ(sent_inputs_.size(), 2u);
+}
+
+TEST_F(InputInjectorWinTest, PauseKeyIsNotTreatedAsNumLock) {
+  ASSERT_FALSE(num_lock_state_);
+
+  // Pause shares scan code 0x45 (without 0xE0 prefix) with NumLock. Verify it
+  // stays on the KEYEVENTF_SCANCODE path rather than taking the VK_NUMLOCK
+  // virtual-key path.
+  injector_->InjectKeyEvent(MakeKeyEvent(ui::DomCode::PAUSE, true));
+  injector_->InjectKeyEvent(MakeKeyEvent(ui::DomCode::PAUSE, false));
+  EXPECT_FALSE(num_lock_state_);
+
+  ASSERT_EQ(sent_inputs_.size(), 2u);
+  EXPECT_EQ(sent_inputs_[0].ki.wVk, 0);
+  EXPECT_EQ(sent_inputs_[0].ki.wScan, 0x45);
+  EXPECT_EQ(sent_inputs_[0].ki.dwFlags, static_cast<DWORD>(KEYEVENTF_SCANCODE));
+  EXPECT_EQ(sent_inputs_[1].ki.wVk, 0);
+  EXPECT_EQ(sent_inputs_[1].ki.wScan, 0x45);
+  EXPECT_EQ(sent_inputs_[1].ki.dwFlags,
+            static_cast<DWORD>(KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP));
+}
+
 }  // namespace
 
 }  // namespace remoting

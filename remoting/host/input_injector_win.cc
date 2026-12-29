@@ -29,6 +29,7 @@
 #include "remoting/host/touch_injector_win.h"
 #include "remoting/host/win/input_extra_info.h"
 #include "remoting/proto/event.pb.h"
+#include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/keycode_converter.h"
 
 namespace remoting {
@@ -144,10 +145,10 @@ void ParseMouseWheelEvent(const MouseEvent& event, std::vector<INPUT>* output) {
   }
 }
 
-// Check if the given scan code is caps lock or num lock.
-bool IsLockKey(int scancode) {
-  UINT virtual_key = MapVirtualKey(scancode, MAPVK_VSC_TO_VK);
-  return virtual_key == VK_CAPITAL || virtual_key == VK_NUMLOCK;
+// Check if the given USB keycode is CapsLock or NumLock.
+bool IsLockKey(uint32_t usb_keycode) {
+  return usb_keycode == static_cast<uint32_t>(ui::DomCode::CAPS_LOCK) ||
+         usb_keycode == static_cast<uint32_t>(ui::DomCode::NUM_LOCK);
 }
 
 }  // namespace
@@ -433,7 +434,7 @@ void InputInjectorWin::Core::HandleKey(const KeyEvent& event) {
     return;
   }
 
-  if (event.pressed() && !IsLockKey(scancode)) {
+  if (event.pressed() && !IsLockKey(event.usb_keycode())) {
     std::optional<bool> caps_lock;
     std::optional<bool> num_lock;
 
@@ -456,9 +457,20 @@ void InputInjectorWin::Core::HandleKey(const KeyEvent& event) {
     SetLockStates(caps_lock, num_lock);
   }
 
-  uint32_t flags = KEYEVENTF_SCANCODE | (event.pressed() ? 0 : KEYEVENTF_KEYUP);
+  uint32_t flags = event.pressed() ? 0 : KEYEVENTF_KEYUP;
+  uint16_t virtual_key = 0;
+  if (event.usb_keycode() == static_cast<uint32_t>(ui::DomCode::NUM_LOCK)) {
+    // Windows does not interpret scancode 0xE045 (KEYEVENTF_SCANCODE |
+    // KEYEVENTF_EXTENDEDKEY with wScan = 0x45) as VK_NUMLOCK, so injecting it
+    // by scancode alone does not toggle the NumLock state. Inject it by virtual
+    // key instead (SendKeyboardInput still populates wScan = 0x45 and
+    // KEYEVENTF_EXTENDEDKEY from |scancode|).
+    virtual_key = VK_NUMLOCK;
+  } else {
+    flags |= KEYEVENTF_SCANCODE;
+  }
   VLOG(3) << "Injecting key " << (event.pressed() ? "down" : "up") << " event.";
-  SendKeyboardInput(flags, scancode, 0);
+  SendKeyboardInput(flags, scancode, virtual_key);
 }
 
 void InputInjectorWin::Core::HandleText(const TextEvent& event) {
