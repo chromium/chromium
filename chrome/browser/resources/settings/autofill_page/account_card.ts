@@ -248,6 +248,8 @@ export class SettingsAccountCardElement extends SettingsAccountCardElementBase {
   }
 
   protected getAccountRowSubtitle_(): string {
+    // TODO(b/470338958): Surface `StatusAction.UNLOCK_PASSKEYS` here
+    // (mirroring `people_page.ts`) and check parity with other error actions.
     if (!!this.syncStatus && !!this.syncStatus.statusText &&
         this.syncStatus.statusAction === StatusAction.ENTER_PASSPHRASE) {
       return loadTimeData.substituteString(

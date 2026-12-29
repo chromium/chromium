@@ -665,6 +665,26 @@ suite('PeoplePageAccountSettings', function() {
          assertEquals(bookmarksLimitError, accountRow.subLabel);
   });
 
+  test('AccountRowSubtitleUpdatedForPasskeysLockedError', async function() {
+    const testEmail = 'test@email.com';
+    await simulateSignedInState(SignedInState.SIGNED_IN, [{email: testEmail}]);
+
+    // First, it shows the user's email.
+    const accountRow = peoplePage.shadowRoot.querySelector<CrLinkRowElement>(
+        '#account-subpage-row');
+    assertTrue(!!accountRow);
+    assertEquals(testEmail, accountRow.subLabel);
+
+    const passkeysLockedError =
+        'To use and save passkeys in your Google Account, verify it\'s you';
+    await simulateSyncStatus({
+      signedInState: SignedInState.SIGNED_IN,
+      statusAction: StatusAction.UNLOCK_PASSKEYS,
+      statusText: passkeysLockedError,
+    });
+    assertEquals(passkeysLockedError, accountRow.subLabel);
+  });
+
   // <if expr="not is_chromeos">
   test('ShowCorrectRowsSignedOut', async function() {
     await simulateSignedInState(SignedInState.SIGNED_OUT, []);

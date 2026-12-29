@@ -213,6 +213,7 @@ class PeopleHandler : public SettingsPageUIHandler,
   void HandlePauseSync(const base::ListValue& args);
 #endif
   void HandleStartKeyRetrieval(const base::ListValue& args);
+  void HandleStartPasskeyUnlock(const base::ListValue& args);
   void HandleSyncShowBookmarkLimitExceededHelp(const base::ListValue& args);
   void HandleGetSyncStatus(const base::ListValue& args);
 

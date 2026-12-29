@@ -7,8 +7,8 @@ import 'chrome://settings/settings.js';
 
 import type {SettingsSyncAccountControlElement} from 'chrome://settings/settings.js';
 import {PrefService, PrefsBrowserProxy, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
-import {assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {isChildVisible, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 
@@ -16,8 +16,7 @@ import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 import {loadTimeData} from 'chrome://settings/settings.js';
 import type {CrActionMenuElement, StoredAccount} from 'chrome://settings/settings.js';
 import {ChromeSigninAccessPoint, Router, routes} from 'chrome://settings/settings.js';
-import {assertEquals, assertFalse} from 'chrome://webui-test/chai_assert.js';
-import {isVisible} from 'chrome://webui-test/test_util.js';
+import {assertFalse} from 'chrome://webui-test/chai_assert.js';
 
 // </if>
 import {simulateStoredAccounts} from './sync_test_util.js';
@@ -342,6 +341,69 @@ suite('SyncAccountControl', function() {
     testElement.shadowRoot.querySelector<HTMLElement>(
                               '#sync-error-button')!.click();
     await browserProxy.whenCalled('showBookmarkLimitExceededHelp');
+  });
+
+  async function assertPasskeysLockedError(signedInState: SignedInState) {
+    testElement.syncStatus = {
+      firstSetupInProgress: false,
+      signedInState,
+      ...(signedInState === SignedInState.SYNCING ?
+              {signedInUsername: 'foo@foo.com'} :
+              {}),
+      hasError: true,
+      hasPasswordsOnlyError: false,
+      statusAction: StatusAction.UNLOCK_PASSKEYS,
+      statusText:
+          'To use and save passkeys in your Google Account, verify it\'s you',
+      statusActionText: 'Verify it\'s you',
+      secondaryButtonActionText: 'Remove account',
+      disabled: false,
+    };
+    await microtasksFinished();
+
+    const userInfo = testElement.shadowRoot.querySelector('#user-info');
+    assertTrue(!!userInfo);
+    const visibleDivs =
+        Array.from(userInfo.querySelectorAll<HTMLElement>('div:not([hidden])'))
+            .map(el => el.textContent.trim());
+    assertTrue(visibleDivs.includes('fooName'));
+    assertTrue(visibleDivs.includes(
+        'To use and save passkeys in your Google Account, verify it\'s you'));
+
+    const errorButton =
+        testElement.shadowRoot.querySelector<HTMLElement>('#sync-error-button');
+    assertTrue(!!errorButton);
+    assertTrue(isVisible(errorButton));
+    assertEquals('Verify it\'s you', errorButton.textContent.trim());
+
+    // <if expr="not is_chromeos">
+    if (signedInState === SignedInState.SYNCING) {
+      const syncIconContainer =
+          testElement.shadowRoot.querySelector<HTMLElement>(
+              '#sync-icon-container');
+      assertTrue(!!syncIconContainer);
+      assertTrue(syncIconContainer.classList.contains('sync-problem'));
+    } else {
+      assertFalse(isChildVisible(testElement, '#signout-button'));
+    }
+    const turnOffButton =
+        testElement.shadowRoot.querySelector<HTMLElement>('#turn-off');
+    assertTrue(!!turnOffButton);
+    assertTrue(isVisible(turnOffButton));
+    assertEquals('Remove account', turnOffButton.textContent.trim());
+    assertFalse(isVisible(testElement.shadowRoot.querySelector('#banner')));
+    // </if>
+
+    errorButton.click();
+    await browserProxy.whenCalled('startPasskeyUnlock');
+  }
+
+  test('signed in, has passkeys locked error', function() {
+    return assertPasskeysLockedError(SignedInState.SIGNED_IN);
+  });
+
+  test('syncing, has passkeys locked error', function() {
+    return assertPasskeysLockedError(SignedInState.SYNCING);
   });
 
   test(

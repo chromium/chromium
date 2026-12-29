@@ -305,6 +305,9 @@
   <message name="IDS_SETTINGS_ERROR_PASSWORDS_USER_ERROR_DESCRIPTION" desc="Error description of the sync/signin error header the settings page.">
     To use and save passwords in your Google Account, verify it's you
   </message>
+  <message name="IDS_SETTINGS_ERROR_PASSKEYS_USER_ERROR_DESCRIPTION" desc="Error description of the sync/signin error header on the settings page when passkeys need to be unlocked.">
+    To use and save passkeys in your Google Account, verify it's you
+  </message>
   <message name="IDS_SETTINGS_ERROR_RECOVERABILITY_DEGRADED_FOR_PASSWORDS_USER_ERROR_DESCRIPTION" desc="Error description of a sync error header of desktop settings page that prompts the user to add recovery options.">
     To make sure you can always use the passwords in your Google Account, verify it's you
   </message>

@@ -60,7 +60,9 @@ enum class TrustedVaultUserActionTriggerForUMA {
   kPasskeyUnlockAppMenu = 12,
   // From the password autofill dropdown unlock suggestion (Desktop).
   kPasswordAutofillDropdown = 13,
-  kMaxValue = kPasswordAutofillDropdown
+  // From the passkey unlock error UI in Chrome Settings (Desktop).
+  kPasskeyUnlockSettings = 14,
+  kMaxValue = kPasskeyUnlockSettings
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/sync/enums.xml:TrustedVaultUserActionTrigger)
 

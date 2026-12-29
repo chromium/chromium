@@ -188,6 +188,18 @@ suite('SyncControlsTest', function() {
     assertFalse(syncControls.hidden);
   });
 
+  test('PasskeysLockedError', async function() {
+    syncControls.syncStatus = {
+      disabled: false,
+      hasError: true,
+      signedInState: SignedInState.SYNCING,
+      statusAction: StatusAction.UNLOCK_PASSKEYS,
+    };
+    await microtasksFinished();
+    // Controls are available when passkeys are locked.
+    assertFalse(syncControls.hidden);
+  });
+
   // Regression test for crbug.com/467318495.
   test('SyncNotConfirmed', async function() {
     syncControls.syncStatus = {
@@ -477,6 +489,21 @@ suite('SyncControlsAccountSettingsTest', function() {
     // Controls are not hidden when signed in and there is a bookmark limit
     // error.
     assertFalse(syncControls.hidden);
+  });
+
+  test('SignedInPasskeysLockedError', async function() {
+    // Controls are available by default.
+    assertFalse(syncControls.hidden);
+
+    syncControls.syncStatus = {
+      disabled: false,
+      hasError: true,
+      signedInState: SignedInState.SIGNED_IN,
+      statusAction: StatusAction.UNLOCK_PASSKEYS,
+    };
+    await microtasksFinished();
+    // Controls are hidden when signed in and there is a passkeys locked error.
+    assertTrue(syncControls.hidden);
   });
 
   test('SignedInNeedsUpdate', async function() {

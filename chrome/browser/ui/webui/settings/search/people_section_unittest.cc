@@ -34,6 +34,7 @@
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/features.h"
+#include "components/sync/service/sync_service.h"
 #include "components/sync/test/test_sync_service.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -693,6 +694,20 @@ TEST_F(SettingsSearchPeopleSectionTest,
     EXPECT_THAT(GetIds(), Contains(id));
     EXPECT_EQ("/syncSetup", GetItem(id).route_path());
   }
+
+  // Locked passkeys keep sync section controls and data types registered.
+  sync_service->SetPasskeysLocked(true);
+  sync_service->FireStateChanged();
+  ASSERT_EQ(sync_service->GetUserActionableError(),
+            syncer::SyncService::UserActionableError::kPasskeysLocked);
+  EXPECT_THAT(GetIds(), Contains(SettingId::kManageWhatYouSync));
+  EXPECT_THAT(GetIds(), Contains(SettingId::kSyncBookmarks));
+  EXPECT_THAT(GetIds(), Contains(SettingId::kSyncPasswordsAndPasskeys));
+  EXPECT_THAT(GetIds(), Contains(SettingId::kManageSyncedData));
+  EXPECT_THAT(GetIds(), Contains(SettingId::kPersonalizeGoogleServices));
+  EXPECT_THAT(GetIds(), Contains(SettingId::kEncryptionOptions));
+  sync_service->SetPasskeysLocked(false);
+  sync_service->FireStateChanged();
 
   // Passphrase required hides Encryption options dynamically.
   sync_service->GetUserSettings()->SetPassphraseRequired();

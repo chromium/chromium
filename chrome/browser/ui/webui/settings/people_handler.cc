@@ -49,6 +49,8 @@
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/browser/webauthn/passkey_unlock_manager.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
@@ -72,6 +74,7 @@
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_utils.h"
 #include "components/sync/service/sync_user_settings.h"
+#include "components/trusted_vault/trusted_vault_client.h"
 #include "components/unified_consent/unified_consent_metrics.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/web_contents.h"
@@ -201,6 +204,7 @@ void ParseConfigurationArguments(const base::ListValue& args,
   }
 }
 
+// LINT.IfChange(StatusAction)
 std::string_view GetSyncErrorAction(SyncStatusActionType action_type) {
   switch (action_type) {
     case SyncStatusActionType::kReauthenticate:
@@ -215,12 +219,15 @@ std::string_view GetSyncErrorAction(SyncStatusActionType action_type) {
       return "confirmSyncSettings";
     case SyncStatusActionType::kShowBookmarksLimitHelpArticle:
       return "showBookmarksLimitHelpArticle";
+    case SyncStatusActionType::kUnlockPasskeys:
+      return "unlockPasskeys";
     case SyncStatusActionType::kNoAction:
       return "noAction";
   }
 
   NOTREACHED();
 }
+// LINT.ThenChange(/chrome/browser/resources/settings_shared/people_page/sync_browser_proxy.ts:StatusAction)
 
 // Returns the base::Value associated with the account, to use in the stored
 // accounts list.
@@ -417,6 +424,10 @@ void PeopleHandler::RegisterMessages() {
   web_ui()->RegisterMessageCallback(
       "SyncStartKeyRetrieval",
       base::BindRepeating(&PeopleHandler::HandleStartKeyRetrieval,
+                          base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
+      "SyncStartPasskeyUnlock",
+      base::BindRepeating(&PeopleHandler::HandleStartPasskeyUnlock,
                           base::Unretained(this)));
   web_ui()->RegisterMessageCallback(
       "SyncShowBookmarkLimitExceededHelp",
@@ -950,6 +961,23 @@ void PeopleHandler::HandleStartKeyRetrieval(const base::ListValue& args) {
   OpenTabForSyncKeyRetrieval(
       browser,
       trusted_vault::TrustedVaultUserActionTriggerForUMA::kSettings);
+}
+
+void PeopleHandler::HandleStartPasskeyUnlock(const base::ListValue& args) {
+  content::WebContents* web_contents = web_ui()->GetWebContents();
+  if (!web_contents) {
+    return;
+  }
+
+  BrowserWindowInterface* browser =
+      webui::GetBrowserWindowInterface(web_contents);
+  if (!browser) {
+    return;
+  }
+
+  webauthn::PasskeyUnlockManager::OpenTabWithPasskeyUnlockChallenge(
+      browser, trusted_vault::TrustedVaultUserActionTriggerForUMA::
+                   kPasskeyUnlockSettings);
 }
 
 void PeopleHandler::HandleSyncShowBookmarkLimitExceededHelp(

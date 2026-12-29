@@ -144,6 +144,7 @@ int GetSyncErrorButtonStringId(syncer::SyncService::UserActionableError error,
         kTrustedVaultRecoverabilityDegradedForEverything:
     case syncer::SyncService::UserActionableError::
         kNeedsTrustedVaultKeyForEverything:
+    case syncer::SyncService::UserActionableError::kPasskeysLocked:
       return support_title_case
                  ? IDS_SYNC_STATUS_NEEDS_KEYS_BUTTON_MAYBE_TITLE_CASE
                  : IDS_SYNC_STATUS_NEEDS_KEYS_BUTTON;
@@ -165,9 +166,6 @@ int GetSyncErrorButtonStringId(syncer::SyncService::UserActionableError error,
     case syncer::SyncService::UserActionableError::kBookmarksLimitExceeded:
       return support_title_case ? IDS_LEARN_MORE_MAYBE_TITLE_CASE
                                 : IDS_LEARN_MORE;
-    case syncer::SyncService::UserActionableError::kPasskeysLocked:
-      // TODO(crbug.com/470338958): Return the passkey unlock button string.
-      return IDS_SYNC_EMPTY_STRING;
   }
 }
 
@@ -256,11 +254,10 @@ SyncStatusLabels GetAvatarSyncErrorLabelsForSettings(
               button_string_id, IDS_SETTINGS_PEOPLE_SIGN_OUT,
               SyncStatusActionType::kShowBookmarksLimitHelpArticle};
     case syncer::SyncService::UserActionableError::kPasskeysLocked:
-      // TODO(crbug.com/470338958): Return the passkey unlock status labels for
-      // settings.
-      return {SyncStatusMessageType::kSynced, IDS_SYNC_EMPTY_STRING,
-              IDS_SYNC_EMPTY_STRING, IDS_SYNC_EMPTY_STRING,
-              SyncStatusActionType::kNoAction};
+      return {SyncStatusMessageType::kSyncError,
+              IDS_SETTINGS_ERROR_PASSKEYS_USER_ERROR_DESCRIPTION,
+              button_string_id, IDS_PROFILES_ACCOUNT_REMOVAL_TITLE,
+              SyncStatusActionType::kUnlockPasskeys};
   }
 }
 

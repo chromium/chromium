@@ -41,6 +41,7 @@
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/test_chrome_web_ui_controller_factory.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
@@ -61,6 +62,7 @@
 #include "components/sync/base/features.h"
 #include "components/sync/base/passphrase_enums.h"
 #include "components/sync/base/user_selectable_type.h"
+#include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_user_settings_impl.h"
 #include "components/sync/test/test_sync_service.h"
 #include "content/public/browser/web_contents.h"
@@ -76,6 +78,7 @@
 #include "google_apis/gaia/gaia_urls.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
@@ -1029,6 +1032,49 @@ TEST_F(PeopleHandlerTest, ShowSetupTrustedVaultKeysRequired) {
   ExpectHasBoolKey(dictionary, "passphraseRequired", false);
   ExpectHasBoolKey(dictionary, "trustedVaultKeysRequired", true);
   EXPECT_FALSE(dictionary.contains("explicitPassphraseTime"));
+}
+
+TEST_F(PeopleHandlerTest, GetSyncStatusDictionaryPasskeysLocked) {
+  SigninUserWithoutSyncFeature();
+  sync_service_->SetPasskeysLocked(true);
+  ASSERT_EQ(sync_service_->GetUserActionableError(),
+            syncer::SyncService::UserActionableError::kPasskeysLocked);
+  CreatePeopleHandler();
+
+  base::ListValue args;
+  args.Append(kTestCallbackId);
+  web_ui_.HandleReceivedMessage("SyncSetupGetSyncStatus", args);
+
+  ASSERT_FALSE(web_ui_.call_data().empty());
+  const content::TestWebUI::CallData& data = *web_ui_.call_data().back();
+  EXPECT_EQ("cr.webUIResponse", data.function_name());
+  ASSERT_TRUE(data.arg1()->is_string());
+  EXPECT_EQ(kTestCallbackId, data.arg1()->GetString());
+  ASSERT_TRUE(data.arg2()->is_bool());
+  EXPECT_TRUE(data.arg2()->GetBool());
+  ASSERT_TRUE(data.arg3()->is_dict());
+
+  const base::DictValue& status = data.arg3()->GetDict();
+  ExpectHasBoolKey(status, "hasError", true);
+  ExpectHasBoolKey(status, "hasPasswordsOnlyError", false);
+  EXPECT_EQ("unlockPasskeys", status.FindStr("statusAction"));
+  EXPECT_EQ(l10n_util::GetStringUTF8(
+                IDS_SETTINGS_ERROR_PASSKEYS_USER_ERROR_DESCRIPTION),
+            status.FindStr("statusText"));
+  EXPECT_EQ(l10n_util::GetStringUTF8(IDS_SYNC_STATUS_NEEDS_KEYS_BUTTON),
+            status.FindStr("statusActionText"));
+  EXPECT_EQ(l10n_util::GetStringUTF8(IDS_PROFILES_ACCOUNT_REMOVAL_TITLE),
+            status.FindStr("secondaryButtonActionText"));
+}
+
+TEST_F(PeopleHandlerTest, HandleStartPasskeyUnlockWithoutBrowser) {
+  SigninUserWithoutSyncFeature();
+  CreatePeopleHandler();
+
+  base::HistogramTester histogram_tester;
+  web_ui_.HandleReceivedMessage("SyncStartPasskeyUnlock", base::ListValue());
+  histogram_tester.ExpectTotalCount(
+      "TrustedVault.RecoveryFlowTriggeredEndpoint", 0);
 }
 
 TEST_F(PeopleHandlerTest, ShowSetupEncryptAll) {

@@ -306,7 +306,8 @@ export class OsSettingsSyncSubpageElement extends
          (!!this.syncStatus.hasError &&
           this.syncStatus.statusAction !== StatusAction.ENTER_PASSPHRASE &&
           this.syncStatus.statusAction !==
-              StatusAction.RETRIEVE_TRUSTED_VAULT_KEYS));
+              StatusAction.RETRIEVE_TRUSTED_VAULT_KEYS &&
+          this.syncStatus.statusAction !== StatusAction.UNLOCK_PASSKEYS));
   }
 
   private computeSyncDisabledByAdmin_(): boolean {

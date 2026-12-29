@@ -57,6 +57,7 @@ export interface SyncStatus {
  * Must be kept in sync with the return values of getSyncErrorAction in
  * chrome/browser/ui/webui/settings/people_handler.cc
  */
+// LINT.IfChange(StatusAction)
 export enum StatusAction {
   NO_ACTION = 'noAction',                // No action to take.
   REAUTHENTICATE = 'reauthenticate',     // User needs to reauthenticate.
@@ -69,7 +70,9 @@ export enum StatusAction {
   SHOW_BOOKMARKS_LIMIT_HELP_ARTICLE =
       'showBookmarksLimitHelpArticle',  // User needs to see bookmarks limit
                                         // help article.
+  UNLOCK_PASSKEYS = 'unlockPasskeys',   // User needs to unlock passkeys.
 }
+// LINT.ThenChange(/chrome/browser/ui/webui/settings/people_handler.cc:StatusAction)
 
 /**
  * Checks whether the error associated with the given status action is
@@ -88,6 +91,7 @@ export function shouldShowSyncTogglesForStatusAction(
     case StatusAction.RETRIEVE_TRUSTED_VAULT_KEYS:
     case StatusAction.CONFIRM_SYNC_SETTINGS:
     case StatusAction.SHOW_BOOKMARKS_LIMIT_HELP_ARTICLE:
+    case StatusAction.UNLOCK_PASSKEYS:
       return true;
     case StatusAction.NO_ACTION:
     case StatusAction.REAUTHENTICATE:
@@ -295,6 +299,11 @@ export interface SyncBrowserProxy {
   startKeyRetrieval(): void;
 
   /**
+   * Starts the passkey unlock process.
+   */
+  startPasskeyUnlock(): void;
+
+  /**
    * Forwards the user to the help center article about the bookmarks limit.
    */
   showBookmarkLimitExceededHelp(): void;
@@ -436,6 +445,10 @@ export class SyncBrowserProxyImpl implements SyncBrowserProxy {
 
   startKeyRetrieval() {
     chrome.send('SyncStartKeyRetrieval');
+  }
+
+  startPasskeyUnlock() {
+    chrome.send('SyncStartPasskeyUnlock');
   }
 
   showBookmarkLimitExceededHelp() {

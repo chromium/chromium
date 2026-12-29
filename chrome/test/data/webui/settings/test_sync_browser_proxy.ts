@@ -68,6 +68,7 @@ export class TestSyncBrowserProxy extends TestBrowserProxy implements
       'getChromeSigninUserChoiceInfo',
       'showBookmarkLimitExceededHelp',
       'showSyncPassphraseDialog',
+      'startPasskeyUnlock',
     ]);
     // clang-format on
   }
@@ -174,6 +175,10 @@ export class TestSyncBrowserProxy extends TestBrowserProxy implements
   openActivityControlsUrl() {}
 
   startKeyRetrieval() {}
+
+  startPasskeyUnlock() {
+    this.methodCalled('startPasskeyUnlock');
+  }
 
   showSyncPassphraseDialog() {
     this.methodCalled('showSyncPassphraseDialog');

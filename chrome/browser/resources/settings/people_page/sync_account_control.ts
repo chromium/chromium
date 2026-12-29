@@ -549,7 +549,8 @@ export class SettingsSyncAccountControlElement extends
     // <if expr="is_chromeos">
     return this.syncStatus.statusAction === StatusAction.ENTER_PASSPHRASE ||
         this.syncStatus.statusAction ===
-        StatusAction.SHOW_BOOKMARKS_LIMIT_HELP_ARTICLE;
+        StatusAction.SHOW_BOOKMARKS_LIMIT_HELP_ARTICLE ||
+        this.syncStatus.statusAction === StatusAction.UNLOCK_PASSKEYS;
     // </if>
     // <if expr="not is_chromeos">
     if (this.embeddedInSubpage &&
@@ -625,6 +626,9 @@ export class SettingsSyncAccountControlElement extends
         break;
       case StatusAction.SHOW_BOOKMARKS_LIMIT_HELP_ARTICLE:
         this.syncBrowserProxy_.showBookmarkLimitExceededHelp();
+        break;
+      case StatusAction.UNLOCK_PASSKEYS:
+        this.syncBrowserProxy_.startPasskeyUnlock();
         break;
       // <if expr="is_chromeos">
       case StatusAction.REAUTHENTICATE:

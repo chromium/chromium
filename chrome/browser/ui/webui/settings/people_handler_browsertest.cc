@@ -12,11 +12,13 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
+#include "chrome/browser/trusted_vault/trusted_vault_encryption_keys_tab_helper.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
@@ -26,18 +28,23 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
+#include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/trusted_vault/trusted_vault_client.h"
+#include "components/trusted_vault/trusted_vault_histograms.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_web_ui.h"
 #include "google_apis/gaia/gaia_urls.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace settings {
 
@@ -202,5 +209,60 @@ IN_PROC_BROWSER_TEST_F(PeopleHandlerSignoutTest, Signout) {
 }
 
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
+class PeopleHandlerPasskeyUnlockTest : public InProcessBrowserTest {
+ public:
+  PeopleHandlerPasskeyUnlockTest() = default;
+  ~PeopleHandlerPasskeyUnlockTest() override = default;
+
+  content::TestWebUI& web_ui() { return web_ui_; }
+
+ protected:
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
+                                             GURL(chrome::kChromeUINewTabURL)));
+    web_ui_.set_web_contents(
+        browser()->GetTabStripModel()->GetActiveWebContents());
+    web_ui_.AddMessageHandler(
+        std::make_unique<PeopleHandler>(browser()->GetProfile()));
+  }
+
+  void TearDownOnMainThread() override {
+    web_ui_.GetHandlersForTesting()->clear();
+    web_ui_.set_web_contents(nullptr);
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
+ private:
+  content::TestWebUI web_ui_;
+};
+
+IN_PROC_BROWSER_TEST_F(PeopleHandlerPasskeyUnlockTest,
+                       HandleStartPasskeyUnlock) {
+  TabStripModel* const tab_strip_model = browser()->GetTabStripModel();
+  const int initial_tab_count = tab_strip_model->count();
+  base::HistogramTester histogram_tester;
+
+  web_ui().HandleReceivedMessage("SyncStartPasskeyUnlock", base::ListValue());
+
+  EXPECT_EQ(tab_strip_model->count(), initial_tab_count + 1);
+  content::WebContents* const new_contents =
+      tab_strip_model->GetActiveWebContents();
+  ASSERT_TRUE(new_contents);
+  EXPECT_THAT(
+      new_contents->GetVisibleURL().spec(),
+      testing::StartsWith(
+          GaiaUrls::GetInstance()->SigninChromePasskeyUnlockUrl(0).spec()));
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.RecoveryFlowTriggeredEndpoint",
+      trusted_vault::TrustedVaultRecoveryFlowEndpoint::kDesktop, 1);
+  TrustedVaultEncryptionKeysTabHelper* const tab_helper =
+      TrustedVaultEncryptionKeysTabHelper::FromWebContents(new_contents);
+  ASSERT_TRUE(tab_helper);
+  EXPECT_EQ(tab_helper->user_action_trigger(),
+            trusted_vault::TrustedVaultUserActionTriggerForUMA::
+                kPasskeyUnlockSettings);
+}
 
 }  // namespace settings

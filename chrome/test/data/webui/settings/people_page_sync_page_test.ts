@@ -289,6 +289,21 @@ suite('SyncSettings', function() {
     assertFalse(syncSection.hidden);
   });
 
+  test('SyncSectionLayout_PasskeysLockedError', async function() {
+    const syncSection =
+        syncPage.shadowRoot.querySelector<HTMLElement>('#sync-section');
+    assertTrue(!!syncSection);
+
+    webUIListenerCallback('sync-status-changed', {
+      signedInState: SignedInState.SYNCING,
+      disabled: false,
+      hasError: true,
+      statusAction: StatusAction.UNLOCK_PASSKEYS,
+    });
+    await microtasksFinished();
+    assertFalse(syncSection.hidden);
+  });
+
   test('LoadingAndTimeout', async function() {
     const configurePage = syncPage.shadowRoot.querySelector<HTMLElement>(
         '#' + PageStatus.CONFIGURE)!;

@@ -51,6 +51,8 @@ enum class SyncStatusActionType {
   kConfirmSyncSettings,
   // User needs to see the help article for bookmarks limit.
   kShowBookmarksLimitHelpArticle,
+  // User needs to unlock passkeys.
+  kUnlockPasskeys,
 };
 
 struct SyncStatusLabels {

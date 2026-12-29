@@ -324,6 +324,7 @@ source_set("unit_tests") {
     ":sync",
     "//base",
     "//base/test:test_support",
+    "//chrome/app:generated_resources",
     "//chrome/browser/favicon",
     "//chrome/browser/history",
     "//chrome/browser/search_engines",

@@ -40,6 +40,7 @@ export class TestSyncBrowserProxy extends TestBrowserProxy implements
       'GetChromeSigninUserChoice',
       'didNavigateToAccountSettingsPage',
       'setSyncDatatype',
+      'startPasskeyUnlock',
     ]);
   }
 
@@ -135,6 +136,10 @@ export class TestSyncBrowserProxy extends TestBrowserProxy implements
   openActivityControlsUrl(): void {}
 
   startKeyRetrieval(): void {}
+
+  startPasskeyUnlock(): void {
+    this.methodCalled('startPasskeyUnlock');
+  }
 
   showSyncPassphraseDialog(): void {}
 

@@ -131,6 +131,7 @@ bool ShouldShowSyncTogglesForStatusAction(SyncStatusActionType action) {
     case SyncStatusActionType::kRetrieveTrustedVaultKeys:
     case SyncStatusActionType::kConfirmSyncSettings:
     case SyncStatusActionType::kShowBookmarksLimitHelpArticle:
+    case SyncStatusActionType::kUnlockPasskeys:
       return true;
     case SyncStatusActionType::kNoAction:
     case SyncStatusActionType::kReauthenticate:

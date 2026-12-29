@@ -427,7 +427,8 @@ export class SettingsPeoplePageElement extends SettingsPeoplePageElementBase {
       }
 
       if (this.syncStatus.statusAction ===
-          StatusAction.SHOW_BOOKMARKS_LIMIT_HELP_ARTICLE) {
+              StatusAction.SHOW_BOOKMARKS_LIMIT_HELP_ARTICLE ||
+          this.syncStatus.statusAction === StatusAction.UNLOCK_PASSKEYS) {
         return this.syncStatus.statusText;
       }
     }
