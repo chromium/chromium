@@ -18,8 +18,7 @@ void FieldDataManager::ClearData() {
 }
 
 bool FieldDataManager::HasFieldData(FieldRendererId id) const {
-  return field_value_and_properties_map_.find(id) !=
-         field_value_and_properties_map_.end();
+  return field_value_and_properties_map_.contains(id);
 }
 
 std::u16string FieldDataManager::GetUserInput(FieldRendererId id) const {

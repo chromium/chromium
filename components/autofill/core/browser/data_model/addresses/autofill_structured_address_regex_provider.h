@@ -66,7 +66,7 @@ class StructuredAddressesRegExProvider {
 
 #if UNIT_TEST
   bool IsCachedForTesting(RegEx expression_identifier) {
-    return cached_expressions_.count(expression_identifier) > 0;
+    return cached_expressions_.contains(expression_identifier);
   }
 #endif
 

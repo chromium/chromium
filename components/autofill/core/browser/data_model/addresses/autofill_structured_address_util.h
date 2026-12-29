@@ -97,7 +97,7 @@ class Re2RegExCache {
   // Returns true if the compiled regular expression corresponding to `pattern`
   // is cached.
   bool IsRegExCachedForTesting(std::string_view pattern) {
-    return regex_map_.count(pattern) > 0;
+    return regex_map_.contains(pattern);
   }
 #endif
 

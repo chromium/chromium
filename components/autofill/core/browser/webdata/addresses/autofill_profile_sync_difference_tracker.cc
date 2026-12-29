@@ -280,7 +280,7 @@ optional<ModelError> AutofillProfileInitialSyncDifferenceTracker::FlushToSync(
   }
   for (auto& [storage_key, data] : *GetLocalOnlyEntries()) {
     // No deletions coming from remote are allowed for initial sync.
-    DCHECK(delete_from_local_.count(storage_key) == 0);
+    DCHECK(!delete_from_local_.contains(storage_key));
     profiles_to_upload_to_sync->push_back(std::move(data));
   }
   return std::nullopt;

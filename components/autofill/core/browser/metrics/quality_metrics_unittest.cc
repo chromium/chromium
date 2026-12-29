@@ -746,7 +746,7 @@ class PredictionQualityMetricsTest
     }
     switch (metric) {
       case TRUE_POSITIVE:
-        return unknown_equivalent_types_.count(actual_type) == 0 &&
+        return !unknown_equivalent_types_.contains(actual_type) &&
                predicted_type == actual_type;
 
       case TRUE_NEGATIVE_AMBIGUOUS:
@@ -773,11 +773,11 @@ class PredictionQualityMetricsTest
       //   - False negative prediction of actual type
       case FALSE_POSITIVE_MISMATCH:
       case FALSE_NEGATIVE_MISMATCH:
-        return unknown_equivalent_types_.count(actual_type) == 0 &&
+        return !unknown_equivalent_types_.contains(actual_type) &&
                actual_type != predicted_type && predicted_type != UNKNOWN_TYPE;
 
       case FALSE_NEGATIVE_UNKNOWN:
-        return unknown_equivalent_types_.count(actual_type) == 0 &&
+        return !unknown_equivalent_types_.contains(actual_type) &&
                actual_type != predicted_type && predicted_type == UNKNOWN_TYPE;
 
       default:
@@ -863,7 +863,7 @@ TEST_P(PredictionQualityMetricsTest, Classification) {
             (predicted_type != UNKNOWN_TYPE &&
              predicted_type != NO_SERVER_DATA &&
              predicted_type != actual_field_type) +
-            (unknown_equivalent_types_.count(actual_field_type) == 0));
+            (!unknown_equivalent_types_.contains(actual_field_type)));
 
     // The Crossed Histogram:
     EXPECT_THAT(histogram_tester.GetAllSamples(crossed_histogram),
@@ -906,7 +906,7 @@ TEST_P(PredictionQualityMetricsTest, Classification) {
     // For metrics keyed to the actual field type, we don't capture unknown,
     // empty or ambiguous and we don't capture false positive mismatches.
     int expected_count_for_actual_type =
-        (unknown_equivalent_types_.count(actual_field_type) == 0 &&
+        (!unknown_equivalent_types_.contains(actual_field_type) &&
          metric != FALSE_POSITIVE_MISMATCH)
             ? basic_expected_count
             : 0;

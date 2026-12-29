@@ -154,9 +154,8 @@ TEST_F(AutofillI18nApiTest, ParseValueByI18nRegularExpression) {
   std::string street_address = "street no 123 apt 10";
 
   // Parsing expression for address street in not available for Spain.
-  ASSERT_TRUE(
-      kAutofillParsingRulesMap.find({"ES", ADDRESS_HOME_STREET_ADDRESS}) ==
-      kAutofillParsingRulesMap.end());
+  ASSERT_FALSE(
+      kAutofillParsingRulesMap.contains({"ES", ADDRESS_HOME_STREET_ADDRESS}));
   // In that case the legacy expression is used (if available).
   EXPECT_EQ(ParseValueByI18nRegularExpression(street_address,
                                               ADDRESS_HOME_STREET_ADDRESS,

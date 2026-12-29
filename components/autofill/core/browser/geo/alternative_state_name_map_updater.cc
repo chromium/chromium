@@ -116,8 +116,7 @@ void AlternativeStateNameMapUpdater::PopulateAlternativeStateNameMap(
       continue;
     }
 
-    if (parsed_state_values_.find({country, normalized_state}) !=
-        parsed_state_values_.end()) {
+    if (parsed_state_values_.contains({country, normalized_state})) {
       continue;
     }
 
