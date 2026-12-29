@@ -672,7 +672,6 @@ TEST_F(DelayloadsTest, CheckChromeRendererImports) {
           "NtQueryObject",
           "NtQueryVolumeInformationFile",
           "NtWriteFile",
-          "RtlGetLastNtStatus",
           "RtlNtStatusToDosError",
       });
 
