@@ -14,7 +14,6 @@
 #include "base/unguessable_token.h"
 #include "build/chromecast_buildflags.h"
 #include "components/viz/common/quads/draw_quad.h"
-#include "components/viz/common/quads/solid_color_draw_quad.h"
 #include "components/viz/common/quads/video_hole_draw_quad.h"
 #include "components/viz/service/display/overlay_candidate_factory.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -100,7 +99,6 @@ bool OverlayStrategyUnderlayCast::Attempt(
   auto* render_pass = render_pass_list->back().get();
   QuadList& quad_list = render_pass->quad_list;
   bool found_underlay = false;
-  gfx::Rect content_rect;
 
   OverlayCandidateFactory::OverlayContext context;
   context.supports_mask_filter = true;
@@ -113,36 +111,20 @@ bool OverlayStrategyUnderlayCast::Attempt(
     if (OverlayCandidate::IsInvisibleQuad(quad))
       continue;
 
-    const auto& transform = quad->shared_quad_state->quad_to_target_transform;
-    gfx::Rect quad_rect = transform.MapRect(quad->rect);
-
-    bool is_underlay = false;
-    if (!found_underlay) {
-      OverlayCandidate candidate;
-      // Look for quads that are overlayable and require an overlay. Chromecast
-      // only supports a video underlay so this can't promote all quads that are
-      // overlayable, it needs to ensure that the quad requires overlays since
-      // that quad is side-channeled through a secure path into an overlay
-      // sitting underneath the primary plane. This is only looking at where the
-      // quad is supposed to be to replace it with a transparent quad to allow
-      // the underlay to be visible.
-      // VIDEO_HOLE implies it requires overlay.
-      is_underlay = quad->material == DrawQuad::Material::kVideoHole &&
-                    candidate_factory.FromDrawQuad(quad, candidate) ==
-                        OverlayCandidate::CandidateStatus::kSuccess;
-      found_underlay = is_underlay;
-    }
-
-    if (!found_underlay && quad->material == DrawQuad::Material::kSolidColor) {
-      const SolidColorDrawQuad* solid = SolidColorDrawQuad::MaterialCast(quad);
-      if (solid->color == SkColors::kBlack)
-        continue;
-    }
-
-    if (is_underlay) {
-      content_rect.Subtract(quad_rect);
-    } else {
-      content_rect.Union(quad_rect);
+    OverlayCandidate candidate;
+    // Look for quads that are overlayable and require an overlay. Chromecast
+    // only supports a video underlay so this can't promote all quads that are
+    // overlayable, it needs to ensure that the quad requires overlays since
+    // that quad is side-channeled through a secure path into an overlay
+    // sitting underneath the primary plane. This is only looking at where the
+    // quad is supposed to be to replace it with a transparent quad to allow
+    // the underlay to be visible.
+    // VIDEO_HOLE implies it requires overlay.
+    if (quad->material == DrawQuad::Material::kVideoHole &&
+        candidate_factory.FromDrawQuad(quad, candidate) ==
+            OverlayCandidate::CandidateStatus::kSuccess) {
+      found_underlay = true;
+      break;
     }
   }
 
