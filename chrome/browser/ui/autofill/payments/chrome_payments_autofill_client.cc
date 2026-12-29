@@ -1117,15 +1117,6 @@ ChromePaymentsAutofillClient::AutofillProgressDialogControllerForTesting() {
   return autofill_progress_dialog_controller_.get();
 }
 
-std::unique_ptr<CardUnmaskPromptControllerImpl>
-ChromePaymentsAutofillClient::ExtractCardUnmaskControllerForTesting() {
-  return std::move(unmask_controller_);
-}
-void ChromePaymentsAutofillClient::SetCardUnmaskControllerForTesting(
-    std::unique_ptr<CardUnmaskPromptControllerImpl> test_controller) {
-  unmask_controller_ = std::move(test_controller);
-}
-
 #if BUILDFLAG(IS_ANDROID)
 void ChromePaymentsAutofillClient::
     SetAutofillSaveCardBottomSheetBridgeForTesting(

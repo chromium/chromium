@@ -227,11 +227,7 @@ if (!is_android) {
   source_set("test_support_ui") {
     testonly = true
 
-    sources = [
-      "card_unmask_prompt_view_tester.h",
-      "test_card_unmask_prompt_waiter.cc",
-      "test_card_unmask_prompt_waiter.h",
-    ]
+    sources = [ "card_unmask_prompt_view_tester.h" ]
 
     public_deps = [
       ":payments",

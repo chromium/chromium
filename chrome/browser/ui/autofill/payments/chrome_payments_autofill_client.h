@@ -244,12 +244,6 @@ class ChromePaymentsAutofillClient : public PaymentsAutofillClient,
   AutofillProgressDialogControllerImpl*
   AutofillProgressDialogControllerForTesting();
 
-  std::unique_ptr<CardUnmaskPromptControllerImpl>
-  ExtractCardUnmaskControllerForTesting();
-
-  void SetCardUnmaskControllerForTesting(
-      std::unique_ptr<CardUnmaskPromptControllerImpl> test_controller);
-
 #if BUILDFLAG(IS_ANDROID)
   void SetAutofillSaveCardBottomSheetBridgeForTesting(
       std::unique_ptr<AutofillSaveCardBottomSheetBridge>
