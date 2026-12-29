@@ -1616,11 +1616,11 @@ TEST_F(AutofillKeyboardAccessoryControllerImplTest,
                    .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_LEFT)));
 }
 
-// Tests that arrow Up/Down toggles the suggestion navigation mode: the first
-// press enables arrow Left/Right navigation, the second press disables it
-// again and restores the caret movement behavior.
+// Tests that arrow Up/Down enters the suggestion navigation mode, and that
+// pressing it again has no effect: the suggestion stays selected and arrow
+// Left/Right still navigates.
 TEST_F(AutofillKeyboardAccessoryControllerImplTest,
-       ArrowUpDownTogglesSuggestionNavigationMode) {
+       ArrowUpDownHasNoEffectDuringSuggestionNavigation) {
   ShowSuggestions(manager(),
                   {
                       test::CreateAutofillSuggestion(
@@ -1633,18 +1633,26 @@ TEST_F(AutofillKeyboardAccessoryControllerImplTest,
 
   // Arrow Down enters the navigation mode and selects the first suggestion.
   EXPECT_CALL(*manual_filling_view(), Navigate(NavigationAction::kForward))
-      .WillOnce(testing::Return(true));
+      .WillOnce([&] {
+        controller.SelectSuggestion(0);
+        return true;
+      });
   EXPECT_TRUE(test_api(controller)
                   .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_DOWN)));
+  EXPECT_EQ(test_api(controller).selected_suggestion_index(), 0);
 
-  // Arrow Up leaves the navigation mode again.
+  // Further presses are consumed, but do not change the selection.
   EXPECT_TRUE(test_api(controller)
                   .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_UP)));
+  EXPECT_EQ(test_api(controller).selected_suggestion_index(), 0);
+  EXPECT_TRUE(test_api(controller)
+                  .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_DOWN)));
+  EXPECT_EQ(test_api(controller).selected_suggestion_index(), 0);
 
-  // Arrow Left/Right are not handled anymore.
-  EXPECT_CALL(*manual_filling_view(), Navigate).Times(0);
-  EXPECT_FALSE(test_api(controller)
-                   .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_RIGHT)));
+  EXPECT_CALL(*manual_filling_view(), Navigate(NavigationAction::kForward))
+      .WillOnce(testing::Return(true));
+  EXPECT_TRUE(test_api(controller)
+                  .HandleKeyPressEvent(CreateKeyPressEvent(ui::VKEY_RIGHT)));
 }
 
 // Tests that keyboard navigation forwards events to ManualFillingController

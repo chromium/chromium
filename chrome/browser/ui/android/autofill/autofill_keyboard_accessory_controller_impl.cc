@@ -1201,7 +1201,7 @@ bool AutofillKeyboardAccessoryControllerImpl::HandleKeyPressEvent(
   switch (event.windows_key_code) {
     case ui::VKEY_UP:
     case ui::VKEY_DOWN: {
-      // Arrow Up/Down toggles the suggestion navigation mode. This way arrow
+      // Arrow Up/Down enters the suggestion navigation mode. This way arrow
       // Left/Right keep their default behavior (moving the text caret between
       // the characters of the typed text) until the user explicitly asks to
       // navigate the suggestions.
@@ -1212,8 +1212,7 @@ bool AutofillKeyboardAccessoryControllerImpl::HandleKeyPressEvent(
         return false;
       }
       if (is_suggestion_navigation_active_) {
-        // Leave the navigation mode and restore the caret movement behavior.
-        UnselectSuggestion();
+        // Up/Down has no further effect while navigating the suggestions.
         return true;
       }
       // Enter the navigation mode and select the first suggestion. If the

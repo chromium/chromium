@@ -182,7 +182,7 @@ class AutofillKeyboardAccessoryControllerImpl
   // Whether the user is in the "suggestion navigation mode", i.e. whether
   // arrow Left/Right keys move the selection between the keyboard accessory
   // suggestions instead of moving the text caret inside the focused field.
-  // The mode is toggled by pressing arrow Up/Down or by selecting a
+  // The mode is entered by pressing arrow Up/Down or by selecting a
   // suggestion (e.g. by hovering it with the mouse) and reset whenever the
   // selection is cleared or the shown suggestions change.
   bool is_suggestion_navigation_active_ = false;
