@@ -561,6 +561,22 @@
             ]
         }
     ],
+    "AndroidAlignWakeUps": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261229",
+                    "enable_features": [
+                        "AlignWakeUps"
+                    ]
+                }
+            ]
+        }
+    ],
     "AndroidAnimatedImageDragShadow": [
         {
             "platforms": [
