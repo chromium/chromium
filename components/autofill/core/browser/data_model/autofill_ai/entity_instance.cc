@@ -194,7 +194,6 @@ std::u16string Format(
       }
       return FormatFlightNumber(std::move(s), format_string->value);
     case FormatString_Type_DATE:
-    case FormatString_Type_ICU_DATE:
       break;
   }
   return s;
@@ -252,11 +251,6 @@ std::u16string AttributeInstance::GetInfo(
                        return country.GetCountryName(app_locale);
                      },
                      [&](const DateInfo& date) {
-                       if (compatible_format_string &&
-                           compatible_format_string->type ==
-                               FormatString_Type_ICU_DATE) {
-                         return date.GetIcuDate(app_locale);
-                       }
                        return date.GetDate(compatible_format_string
                                                ? compatible_format_string->value
                                                : u"YYYY-MM-DD");
@@ -329,8 +323,6 @@ void AttributeInstance::SetInfo(
             }
           },
           [&](DateInfo& date) {
-            CHECK(!format_string ||
-                  format_string->type != FormatString_Type_ICU_DATE);
             date.SetDate(value, format_string && format_string->type ==
                                                      FormatString_Type_DATE
                                     ? format_string->value

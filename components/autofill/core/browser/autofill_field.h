@@ -392,9 +392,6 @@ class AutofillField : public FormFieldData {
   //
   // Only one format string is stored at a time: the one with the
   // highest-ranking `AutofillFormatString::Source`.
-  //
-  // The server currently does not predict ICU-format dates
-  // (`FormatString_Type_ICU_DATE`).
   base::optional_ref<const AutofillFormatString> format_string() const
       LIFETIME_BOUND;
 

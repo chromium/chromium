@@ -10,10 +10,6 @@
 
 #include "components/autofill/core/browser/data_model/data_model_util.h"
 
-namespace base::i18n {
-class LanguageTag;
-}  // namespace base::i18n
-
 namespace autofill {
 
 // Stores a year, month, day tuple.
@@ -36,12 +32,6 @@ class DateInfo {
 
   // For the grammar of format strings, see `data_util::IsValidDateFormat()`.
   std::u16string GetDate(std::u16string_view format) const;
-
-  // Returns the date formatted according to `locale` using ICU with
-  // base::i18n::datetime_options::MD::Medium() formatting.
-  // Returns an empty string if the date is partially set (e.g. day is not set)
-  // or invalid.
-  std::u16string GetIcuDate(const base::i18n::LanguageTag& locale) const;
 
   friend bool operator==(const DateInfo&, const DateInfo&) = default;
 

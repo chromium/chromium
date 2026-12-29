@@ -47,9 +47,6 @@ bool AutofillFormatString::IsValid(std::u16string_view value,
       return data_util::IsValidAffixFormat(value);
     case FormatString_Type_FLIGHT_NUMBER:
       return data_util::IsValidFlightNumberFormat(value);
-    case FormatString_Type_ICU_DATE:
-      // TODO(crbug.com/464004123): Add validation for ICU date format strings.
-      return true;
   }
   // Graceful catch-all because the `type` may come from the server.
   return false;
@@ -60,7 +57,6 @@ bool AutofillFormatString::IsTypeCompatible(FormatString_Type format_type,
                                             FieldType field_type) {
   switch (format_type) {
     case FormatString_Type_DATE:
-    case FormatString_Type_ICU_DATE:
       return IsDateFieldType(field_type);
     case FormatString_Type_AFFIX:
       return IsAffixFormatStringEnabledForType(field_type);

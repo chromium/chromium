@@ -44,8 +44,6 @@ TEST(AutofillFormatStringTest, IsTypeCompatible) {
                                                      PASSPORT_ISSUE_DATE));
   EXPECT_TRUE(AutofillFormatString::IsTypeCompatible(
       FormatString_Type_DATE, CREDIT_CARD_EXP_DATE_2_DIGIT_YEAR));
-  EXPECT_TRUE(AutofillFormatString::IsTypeCompatible(FormatString_Type_ICU_DATE,
-                                                     PASSPORT_EXPIRATION_DATE));
 
   // Date format strings are incompatible with non-date field types.
   EXPECT_FALSE(AutofillFormatString::IsTypeCompatible(FormatString_Type_DATE,

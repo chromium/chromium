@@ -351,9 +351,6 @@ TEST_F(AutofillEntityInstanceTest, Attributes_Date) {
   auto from_flight_number = [](std::u16string fs) {
     return AutofillFormatString(std::move(fs), FormatString_Type_FLIGHT_NUMBER);
   };
-  auto from_icu_date = [](std::u16string fs) {
-    return AutofillFormatString(std::move(fs), FormatString_Type_ICU_DATE);
-  };
 
   AttributeInstance passport_name((AttributeType(kPassportIssueDate)));
   passport_name.SetInfo(PASSPORT_ISSUE_DATE, u"2001-02-03",
@@ -364,10 +361,6 @@ TEST_F(AutofillEntityInstanceTest, Attributes_Date) {
   EXPECT_EQ(GetInfo(passport_name, PASSPORT_ISSUE_DATE,
                     {.format_string = from_date(u"DD/MM/YYYY")}),
             u"03/02/2001");
-  EXPECT_EQ(GetInfo(passport_name, PASSPORT_ISSUE_DATE,
-                    {.app_locale = kAppLocaleUS,
-                     .format_string = from_icu_date(u"MMM d")}),
-            u"Feb 3");
   // Incompatible format strings must be ignored and fall back to YYYY-MM-DD.
   EXPECT_EQ(GetInfo(passport_name, PASSPORT_ISSUE_DATE,
                     {.format_string = from_affix(u"-4")}),
@@ -425,20 +418,6 @@ TEST_F(AutofillEntityInstanceTest, AttributesFlightFormat) {
                       {.format_string = from_flight_number(u"A")}),
               u"Mercedes");
   }
-}
-
-// Tests that calling `SetInfo` with an ICU date format string causes a CHECK
-// failure.
-TEST_F(AutofillEntityInstanceTest, Attributes_SetInfoWithIcuDate_CheckFails) {
-  AttributeType type(kFlightReservationDepartureDate);
-  AttributeInstance attribute(type);
-  EXPECT_DEATH_IF_SUPPORTED(
-      attribute.SetInfo(
-          FLIGHT_RESERVATION_DEPARTURE_DATE, u"2025-01-01",
-          /*app_locale=*/kUndLocale, /*format_string=*/
-          AutofillFormatString(u"YYYY-MM-DD", FormatString_Type_ICU_DATE),
-          VerificationStatus::kObserved),
-      "");
 }
 
 TEST_F(
@@ -651,20 +630,6 @@ TEST_F(AutofillEntityInstanceTest, AreAttributesReadOnly_ForMutableEntity) {
            EntityInstance::AreAttributesReadOnly{false}});
 
   EXPECT_FALSE(entity.are_attributes_read_only());
-}
-
-TEST_F(AutofillEntityInstanceTest, FormatFlightDepartureDate) {
-  AttributeType type(kFlightReservationDepartureDate);
-  AttributeInstance attribute(type);
-  attribute.SetInfo(FLIGHT_RESERVATION_DEPARTURE_DATE, u"2025-01-01",
-                    /*app_locale=*/kUndLocale, /*format_string=*/
-                    AutofillFormatString(u"YYYY-MM-DD", FormatString_Type_DATE),
-                    VerificationStatus::kObserved);
-  EXPECT_EQ(GetInfo(attribute, FLIGHT_RESERVATION_DEPARTURE_DATE,
-                    {.app_locale = kAppLocaleUS,
-                     .format_string = AutofillFormatString(
-                         u"MMM d", FormatString_Type_ICU_DATE)}),
-            u"Jan 1");
 }
 
 // Tests that the metadata of an entity instance can be updated correctly.
