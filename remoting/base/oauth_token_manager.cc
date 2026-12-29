@@ -151,10 +151,6 @@ class OAuthTokenManager::ScopeState final
     access_token_.clear();
     access_token_expiry_time_ = base::Time();
     email_verified_ = false;
-    // Recreate GaiaOAuthClient because its HTTP 400/401 path invokes
-    // OnOAuthError() without resetting its internal request_type_.
-    gaia_oauth_client_ =
-        std::make_unique<gaia::GaiaOAuthClient>(url_loader_factory_);
 
     NotifyTokenCallbacks(OAuthTokenGetter::AUTH_ERROR, OAuthTokenInfo());
   }

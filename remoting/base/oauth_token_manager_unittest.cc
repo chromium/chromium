@@ -313,7 +313,7 @@ TEST_F(OAuthTokenManagerTest,
       [&](OAuthTokenGetter::Status status, const OAuthTokenInfo& info) {
         first_corp_status = status;
         EXPECT_TRUE(info.access_token().empty());
-        // Re-entrantly retry on the same scope after AUTH_ERROR; the recreated
+        // Re-entrantly retry on the same scope after AUTH_ERROR;
         // GaiaOAuthClient must accept a new request cleanly.
         corp_getter->CallWithToken(corp_retry.GetCallback());
       }));
