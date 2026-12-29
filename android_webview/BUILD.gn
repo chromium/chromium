@@ -818,16 +818,6 @@ if (_is_default_toolchain) {
     }
   }
 
-  android_assets("weblayer_webview_assets") {
-    deps = [
-      ":webview_primary_abi_assets",
-      "//third_party/icu:icu_assets",
-    ]
-    if (defined(android_app_secondary_abi)) {
-      deps += [ ":webview_secondary_abi_assets" ]
-    }
-  }
-
   android_resources("resources") {
     sources = [
       "java/res/drawable-hdpi/ic_play_circle_outline_black_48dp.png",
