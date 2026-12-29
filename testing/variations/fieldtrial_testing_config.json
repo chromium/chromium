@@ -18260,6 +18260,22 @@
             ]
         }
     ],
+    "ProactiveCullRectUpdateHysteresis": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "ProactiveCullRectUpdateHysteresis"
+                    ]
+                }
+            ]
+        }
+    ],
     "ProactivePasswordProtection": [
         {
             "platforms": [
