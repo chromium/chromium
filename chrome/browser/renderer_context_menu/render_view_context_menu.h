@@ -572,8 +572,7 @@ class RenderViewContextMenu
 
   // Returns a check that Ash runs right before it delivers a clipboard history
   // paste from this menu, so that the paste is dropped unless
-  // CanSendEditCommandToSourceFrame() still holds and the source frame's view
-  // has focus.
+  // CanSendEditCommandToSourceFrame() still holds.
   base::RepeatingCallback<bool()> CreateCanPasteCallback();
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

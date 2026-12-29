@@ -125,8 +125,9 @@ class RenderViewContextMenuProxy {
   // Whether the menu can send an editing command.
   //
   // Returns true only if the document the menu was opened on is still the
-  // focused frame. Returns false if another frame has taken focus, or if that
-  // document has navigated away or been removed.
+  // focused frame and, except on macOS, its view has keyboard focus. Returns
+  // false if another frame or browser UI (e.g. the omnibox) has taken focus,
+  // or if that document has navigated away or been removed.
   virtual bool CanSendEditCommandToSourceFrame() const = 0;
 };
 

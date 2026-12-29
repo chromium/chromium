@@ -4924,8 +4924,20 @@ bool RenderViewContextMenu::CanSendEditCommandToSourceFrame() const {
   content::RenderFrameHost* source_frame =
       source_document_at_menu_open_.AsRenderFrameHostIfValid();
   // Ensure the target frame is the same frame the menu was opened on.
-  return source_frame && source_frame->IsActive() &&
-         source_web_contents_->GetFocusedFrame() == source_frame;
+  if (!source_frame || !source_frame->IsActive() ||
+      source_web_contents_->GetFocusedFrame() != source_frame) {
+    return false;
+  }
+#if BUILDFLAG(IS_MAC)
+  // A right-click doesn't make the view the first responder on macOS, so its
+  // focus can't be required. The page context menu there is a native menu.
+  return true;
+#else
+  // The focused frame doesn't change when keyboard focus moves to browser UI
+  // such as the omnibox, so also require the source frame's view to have focus.
+  content::RenderWidgetHostView* view = source_frame->GetView();
+  return view && view->HasFocus();
+#endif
 }
 
 bool RenderViewContextMenu::IsPrintPreviewEnabled() const {
@@ -6382,15 +6394,11 @@ RenderViewContextMenu::CreateCanPasteCallback() {
 
   // Ash delivers the paste from a task that it posts after an item is chosen,
   // possibly after this menu has been destroyed. Ash pastes into whichever view
-  // has focus, so the source frame's view must have focus too.
+  // has focus, which CanSendEditCommandToSourceFrame() requires to be the
+  // source frame's view.
   return base::BindRepeating(
       [](base::WeakPtr<RenderViewContextMenu> menu) {
-        if (!menu || !menu->CanSendEditCommandToSourceFrame()) {
-          return false;
-        }
-        content::RenderFrameHost* source_frame =
-            menu->source_document_at_menu_open_.AsRenderFrameHostIfValid();
-        return source_frame->GetView() && source_frame->GetView()->HasFocus();
+        return menu && menu->CanSendEditCommandToSourceFrame();
       },
       weak_pointer_factory_.GetWeakPtr());
 }

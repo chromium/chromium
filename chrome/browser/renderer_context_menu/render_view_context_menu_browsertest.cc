@@ -947,6 +947,11 @@ class ContextMenuCommandTargetBrowserTestBase
         browser(), embedded_test_server()->GetURL(
                        "a.com", "/cross_site_iframe_factory.html?a(b)")));
     ASSERT_TRUE(subframe());
+    // Editing commands require the page's view to have keyboard focus.
+    web_contents()->Focus();
+#if !BUILDFLAG(IS_MAC)
+    ASSERT_TRUE(main_frame()->GetView()->HasFocus());
+#endif
     main_frame()->GetRenderWidgetHost()->Focus();
     // A renderer focuses the main frame if its page gains focus with no frame
     // focused. Wait for that so it can't undo the test's focus changes.
@@ -1121,6 +1126,42 @@ IN_PROC_BROWSER_TEST_P(ContextMenuPasteTargetBrowserTest,
   ASSERT_NO_FATAL_FAILURE(ExecuteAndExpectDropped(*menu));
   EXPECT_EQ("", GetPastedText(main_frame()));
 }
+
+#if !BUILDFLAG(IS_MAC)
+// The source frame is still the focused frame within the WebContents when
+// keyboard focus moves to the omnibox, but its view no longer has focus.
+IN_PROC_BROWSER_TEST_P(ContextMenuPasteTargetBrowserTest,
+                       DroppedWhenFocusMovesToLocationBar) {
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(main_frame()));
+  std::unique_ptr<TestRenderViewContextMenu> menu =
+      CreateMenuForTextarea(main_frame());
+
+  chrome::FocusLocationBar(browser());
+  ASSERT_FALSE(main_frame()->GetView()->HasFocus());
+  ASSERT_EQ(main_frame(), web_contents()->GetFocusedFrame());
+
+  ASSERT_NO_FATAL_FAILURE(ExecuteAndExpectDropped(*menu));
+  EXPECT_EQ("", GetPastedText(main_frame()));
+}
+
+// A cross-site subframe's view reports its root view's focus, which it loses
+// when keyboard focus moves to the omnibox.
+IN_PROC_BROWSER_TEST_P(
+    ContextMenuPasteTargetBrowserTest,
+    DroppedWhenFocusMovesToLocationBarFromCrossSiteSubframe) {
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(subframe()));
+  std::unique_ptr<TestRenderViewContextMenu> menu =
+      CreateMenuForTextarea(subframe());
+  ASSERT_TRUE(subframe()->GetView()->HasFocus());
+
+  chrome::FocusLocationBar(browser());
+  ASSERT_FALSE(subframe()->GetView()->HasFocus());
+  ASSERT_EQ(subframe(), web_contents()->GetFocusedFrame());
+
+  ASSERT_NO_FATAL_FAILURE(ExecuteAndExpectDropped(*menu));
+  EXPECT_EQ("", GetPastedText(subframe()));
+}
+#endif  // !BUILDFLAG(IS_MAC)
 
 // A right click focuses the clicked frame before the menu opens.
 IN_PROC_BROWSER_TEST_P(ContextMenuPasteTargetBrowserTest,
@@ -1438,6 +1479,25 @@ IN_PROC_BROWSER_TEST_P(ContextMenuEditCommandTargetParamBrowserTest,
   menu->ExecuteCommand(command_id(), /*event_flags=*/0);
   EXPECT_TRUE(web_contents()->HasRecentInteraction());
 }
+
+#if !BUILDFLAG(IS_MAC)
+// The source frame is still the focused frame within the WebContents when
+// keyboard focus moves to the omnibox, but its view no longer has focus.
+IN_PROC_BROWSER_TEST_P(ContextMenuEditCommandTargetParamBrowserTest,
+                       DroppedWhenFocusMovesToLocationBar) {
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(main_frame()));
+  std::unique_ptr<TestRenderViewContextMenu> menu =
+      CreateMenuForMisspelledWord(main_frame());
+
+  chrome::FocusLocationBar(browser());
+  ASSERT_FALSE(main_frame()->GetView()->HasFocus());
+  ASSERT_EQ(main_frame(), web_contents()->GetFocusedFrame());
+
+  ASSERT_FALSE(web_contents()->HasRecentInteraction());
+  menu->ExecuteCommand(command_id(), /*event_flags=*/0);
+  EXPECT_FALSE(web_contents()->HasRecentInteraction());
+}
+#endif  // !BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_CHROMEOS)
 // On ChromeOS the context menu can also paste an item from clipboard history,

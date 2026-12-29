@@ -181,6 +181,8 @@ IN_PROC_BROWSER_TEST_F(RenderViewContextMenuViewsBrowserTest,
   content::WebContents* web_contents = GetActiveWebContents();
   ASSERT_TRUE(content::NavigateToURL(web_contents, GURL("about:blank")));
   content::RenderFrameHost* main_frame = &GetPrimaryMainFrame();
+  // Editing commands require the page's view to have keyboard focus.
+  web_contents->Focus();
   main_frame->GetRenderWidgetHost()->Focus();
   // The subframe is in the main frame's widget.
   ASSERT_TRUE(content::ExecJs(main_frame, R"(
