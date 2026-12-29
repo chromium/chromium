@@ -193,10 +193,10 @@ final class VirtualKeyboardState {
     private @Nullable StableWebContentsHeights mStableWebContentsHeights;
 
     /**
-     * Only used in {@link VirtualKeyboardMode#OVERLAYS_CONTENT} mode. In this mode, {@link
-     * CompositorViewHolder} sends the overlay rect of the virtual keyboard to the WebContents of
-     * the tab, which dispatches a geometrychange JavaScript event to the page. The rect is
-     * non-empty while the keyboard is visible, and empty when the keyboard hides.
+     * Only used in {@link VirtualKeyboardMode#OVERLAYS_CONTENT} mode. In this mode, the overlay
+     * rect of the virtual keyboard is sent to the tab's WebContents, which then dispatches a
+     * geometrychange JavaScript event to the page. The rect is non-empty while the keyboard is
+     * visible, and empty when the keyboard hides.
      *
      * <p>This flag is true if the last rect that was sent is empty, or if no rect was sent yet. It
      * makes sure that the empty rect is sent only once, and only to a WebContents that got a

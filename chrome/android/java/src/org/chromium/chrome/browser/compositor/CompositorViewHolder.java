@@ -28,7 +28,6 @@ import android.widget.FrameLayout;
 import androidx.annotation.Px;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import org.chromium.base.Callback;
 import org.chromium.base.InputHintChecker;
@@ -365,6 +364,11 @@ public class CompositorViewHolder extends FrameLayout
                 new CompositorVirtualKeyboardHandler(
                         new CompositorVirtualKeyboardHandler.CompositorViewHolderDelegate() {
                             @Override
+                            public CompositorView getCompositorView() {
+                                return mCompositorView;
+                            }
+
+                            @Override
                             public ForegroundTabHolder[] getForegroundTabHolders() {
                                 return mForegroundTabHolders;
                             }
@@ -391,6 +395,11 @@ public class CompositorViewHolder extends FrameLayout
                             @VirtualKeyboardMode.EnumType
                             public int getVirtualKeyboardMode() {
                                 return mVirtualKeyboardMode;
+                            }
+
+                            @Override
+                            public boolean isFullscreen() {
+                                return mFullscreenTracker.isFullscreen();
                             }
 
                             @Override
@@ -582,12 +591,8 @@ public class CompositorViewHolder extends FrameLayout
             if (mApplicationBottomInsetSupplier.insetsAffectWebContentsSize()) {
                 mAdjusterForBrowserControls.trySyncWebContentsSize();
             } else if (mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
-                for (ForegroundTabHolder holder : mForegroundTabHolders) {
-                    WebContents webContents = holder.getWebContents();
-                    if (webContents == null) continue;
-                    notifyVirtualKeyboardOverlayGeometryChangeEvent(
-                            holder.getVirtualKeyboardState(), getWidth(), getHeight(), webContents);
-                }
+                mVirtualKeyboardHandler.dispatchJavaScriptGeometryChangeEvent(
+                        getWidth(), getHeight());
             }
         }
 
@@ -1050,11 +1055,8 @@ public class CompositorViewHolder extends FrameLayout
             // TODO(bokan): This doesn't belong in updateWebContentsSize. Ideally the content/ layer
             // would listen to changes in keyboard state and dispatch this event itself.
             if (mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
-                notifyVirtualKeyboardOverlayGeometryChangeEvent(
-                        mVirtualKeyboardHandler.getVirtualKeyboardState(tab),
-                        webContentsWidth,
-                        webContentsHeight,
-                        webContents);
+                mVirtualKeyboardHandler.dispatchJavaScriptGeometryChangeEvent(
+                        tab, webContentsWidth, webContentsHeight);
             }
         } else {
             // Need to call layout() for the following View if it is not attached to the view
@@ -1081,57 +1083,6 @@ public class CompositorViewHolder extends FrameLayout
             return VirtualKeyboardMode.RESIZES_CONTENT;
         }
         return VirtualKeyboardMode.RESIZES_VISUAL;
-    }
-
-    /**
-     * Notifies geometrychange event to JS.
-     *
-     * @param virtualKeyboardState The virtual keyboard state of the tab of {@code webContents}.
-     * @param viewportWidth Width of the viewport in px.
-     * @param viewportHeight Height of the viewport in px.
-     * @param webContents Active WebContent for which this event needs to be fired.
-     */
-    private void notifyVirtualKeyboardOverlayGeometryChangeEvent(
-            VirtualKeyboardState virtualKeyboardState,
-            int viewportWidth,
-            int viewportHeight,
-            WebContents webContents) {
-        assert mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT;
-
-        int keyboardHeight =
-                KeyboardVisibilityDelegate.getInstance()
-                        .calculateTotalKeyboardHeight(this.getRootView());
-        // Fullscreen viewports extend behind system bars. In this state, the keyboard height
-        // reported by the delegate may not match the actual IME inset. Retrieve the raw IME inset
-        // from WindowInsets to ensure we have the correct keyboard height, which also correctly
-        // accounts for different navigation bar modes (e.g., 3-button vs gesture).
-        if (mFullscreenTracker.isFullscreen() && getRootView().getRootWindowInsets() != null) {
-            WindowInsetsCompat windowInsetsCompat =
-                    WindowInsetsCompat.toWindowInsetsCompat(
-                            getRootView().getRootWindowInsets(), getRootView());
-            int imeHeight = windowInsetsCompat.getInsets(WindowInsetsCompat.Type.ime()).bottom;
-            if (imeHeight > 0) {
-                keyboardHeight = imeHeight;
-            }
-        }
-
-        boolean keyboardVisible = keyboardHeight > 0;
-        if (!keyboardVisible && virtualKeyboardState.isLastOverlayRectEmpty()) {
-            return;
-        }
-
-        virtualKeyboardState.setIsLastOverlayRectEmpty(!keyboardVisible);
-        if (keyboardVisible) {
-            // Fire geometrychange event to JS. The virtual keyboard rectangle is specified relative
-            // to the application viewport's origin. Assuming a bottom-docked keyboard, y is the top
-            // edge from that origin.
-            int keyboardTop = Math.max(0, viewportHeight - keyboardHeight);
-            mCompositorView.notifyVirtualKeyboardOverlayRect(
-                    webContents, 0, keyboardTop, viewportWidth, keyboardHeight);
-        } else {
-            // Keyboard has hidden.
-            mCompositorView.notifyVirtualKeyboardOverlayRect(webContents, 0, 0, 0, 0);
-        }
     }
 
     @Override
