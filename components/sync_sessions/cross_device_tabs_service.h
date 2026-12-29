@@ -141,9 +141,10 @@ class CrossDeviceTabsService : public KeyedService {
       const = 0;
 
   // Updates local visibility for non-empty `cache_guid` (matching
-  // `syncer::RemoteDeviceInfo::cache_guid`). Must only be called before
-  // `Shutdown()` when `SessionSyncPrefs::IsDeviceTabVisibilityEnabled()` is
-  // true. No-op if unavailable or signed out/reauth required. Tags are stored
+  // `syncer::RemoteDeviceInfo::cache_guid`), notifying observers on change.
+  // Must only be called before `Shutdown()` when
+  // `SessionSyncPrefs::IsDeviceTabVisibilityEnabled()` is true. No-op if
+  // unavailable or signed out/reauth required. Tags are stored
   // without remote-device validation and pruned later by `SessionSyncBridge`
   // GC.
   // TODO(crbug.com/570417844): Move hidden-device GC out of
@@ -153,7 +154,13 @@ class CrossDeviceTabsService : public KeyedService {
   virtual void SetDeviceVisibility(std::string_view cache_guid,
                                    SessionVisibility visibility) = 0;
 
-  // Registers or unregisters `observer` for coarse-grained state updates.
+  // Registers or unregisters a non-null `observer` for coarse-grained updates
+  // across foreign sessions, `DeviceInfo`, Sync, identity, visibility prefs,
+  // and `kSavingBrowserHistoryDisabled` / `kSigninAllowed`. Spurious
+  // notifications may fire; `AccountPreviewDataService` fetches do not notify.
+  // `AddObserver()` must not be called after `Shutdown()`; `RemoveObserver()`
+  // remains safe after `Shutdown()` (for example, from
+  // `OnCrossDeviceTabsServiceShutdown()`).
   virtual void AddObserver(Observer* observer) = 0;
   virtual void RemoveObserver(Observer* observer) = 0;
 };

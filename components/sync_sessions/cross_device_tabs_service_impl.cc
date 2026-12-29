@@ -11,11 +11,13 @@
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/to_vector.h"
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
-#include "base/notimplemented.h"
+#include "base/notreached.h"
 #include "base/time/time.h"
 #include "base/version.h"
 #include "build/build_config.h"
@@ -344,7 +346,9 @@ CrossDeviceTabsServiceImpl::CrossDeviceTabsServiceImpl(
   session_sync_prefs_.emplace(profile_prefs_);
 }
 
-CrossDeviceTabsServiceImpl::~CrossDeviceTabsServiceImpl() = default;
+CrossDeviceTabsServiceImpl::~CrossDeviceTabsServiceImpl() {
+  StopObservingUpstream();
+}
 
 CrossDeviceTabsService::Snapshot CrossDeviceTabsServiceImpl::GetSnapshot()
     const {
@@ -438,18 +442,31 @@ void CrossDeviceTabsServiceImpl::SetDeviceVisibility(
   session_sync_prefs_->SetSessionVisibility(cache_guid, visibility);
 }
 
-void CrossDeviceTabsServiceImpl::AddObserver(Observer* observer) {
-  // TODO(crbug.com/570417844): Implement upstream observation.
-  NOTIMPLEMENTED();
+void CrossDeviceTabsServiceImpl::AddObserver(
+    CrossDeviceTabsService::Observer* observer) {
+  CHECK(observer);
+  CHECK(!is_shutdown_);
+  observers_.AddObserver(observer);
+  if (!is_observing_upstream_) {
+    StartObservingUpstream();
+  }
 }
 
-void CrossDeviceTabsServiceImpl::RemoveObserver(Observer* observer) {
-  // TODO(crbug.com/570417844): Implement upstream observation.
-  NOTIMPLEMENTED();
+void CrossDeviceTabsServiceImpl::RemoveObserver(
+    CrossDeviceTabsService::Observer* observer) {
+  CHECK(observer);
+  observers_.RemoveObserver(observer);
+  if (!is_shutdown_ && !is_notifying_observers_ && observers_.empty()) {
+    StopObservingUpstream();
+  }
 }
 
 void CrossDeviceTabsServiceImpl::Shutdown() {
+  if (is_shutdown_) {
+    return;
+  }
   is_shutdown_ = true;
+  StopObservingUpstream();
   session_sync_prefs_.reset();
   profile_prefs_ = nullptr;
   local_state_ = nullptr;
@@ -458,6 +475,116 @@ void CrossDeviceTabsServiceImpl::Shutdown() {
   account_preview_data_service_ = nullptr;
   device_info_tracker_ = nullptr;
   session_sync_service_ = nullptr;
+  observers_.Notify(
+      &CrossDeviceTabsService::Observer::OnCrossDeviceTabsServiceShutdown);
+  observers_.Clear();
+}
+
+void CrossDeviceTabsServiceImpl::OnDeviceInfoChange() {
+  NotifyObservers();
+}
+
+void CrossDeviceTabsServiceImpl::OnStateChanged(syncer::SyncService* sync) {
+  NotifyObservers();
+}
+
+void CrossDeviceTabsServiceImpl::OnSyncShutdown(syncer::SyncService* sync) {
+  // `CrossDeviceTabsService` must shut down before `SyncService`.
+  NOTREACHED();
+}
+
+void CrossDeviceTabsServiceImpl::OnPrimaryAccountChanged(
+    const signin::PrimaryAccountChangeEvent& event_details) {
+  NotifyObservers();
+}
+
+void CrossDeviceTabsServiceImpl::OnRefreshTokenUpdatedForAccount(
+    const CoreAccountInfo& account_info) {
+  NotifyObservers();
+}
+
+void CrossDeviceTabsServiceImpl::OnRefreshTokenRemovedForAccount(
+    const CoreAccountId& account_id) {
+  NotifyObservers();
+}
+
+void CrossDeviceTabsServiceImpl::OnRefreshTokensLoaded() {
+  NotifyObservers();
+}
+
+void CrossDeviceTabsServiceImpl::OnErrorStateOfRefreshTokenUpdatedForAccount(
+    const CoreAccountInfo& account_info,
+    const GoogleServiceAuthError& error,
+    signin_metrics::SourceForRefreshTokenOperation token_operation_source) {
+  NotifyObservers();
+}
+
+void CrossDeviceTabsServiceImpl::OnAccountsInCookieUpdated(
+    const signin::AccountsInCookieJarInfo& accounts_in_cookie_jar_info,
+    const GoogleServiceAuthError& error) {
+  NotifyObservers();
+}
+
+void CrossDeviceTabsServiceImpl::OnExtendedAccountInfoUpdated(
+    const AccountInfo& info) {
+  NotifyObservers();
+}
+
+void CrossDeviceTabsServiceImpl::OnExtendedAccountInfoRemoved(
+    const AccountInfo& info) {
+  NotifyObservers();
+}
+
+void CrossDeviceTabsServiceImpl::OnIdentityManagerShutdown(
+    signin::IdentityManager* identity_manager) {
+  // `CrossDeviceTabsService` must shut down before `IdentityManager`.
+  NOTREACHED();
+}
+
+void CrossDeviceTabsServiceImpl::StartObservingUpstream() {
+  CHECK(!is_shutdown_);
+  CHECK(!is_observing_upstream_);
+  is_observing_upstream_ = true;
+
+  const base::RepeatingClosure notify_cb = base::BindRepeating(
+      &CrossDeviceTabsServiceImpl::NotifyObservers, base::Unretained(this));
+  // `SessionSyncService` already forwards `SessionSyncPrefs` visibility changes
+  // to `SubscribeToForeignSessionsChanged()` while suppressing internal
+  // garbage-collection churn.
+  foreign_sessions_subscription_ =
+      session_sync_service_->SubscribeToForeignSessionsChanged(notify_cb);
+  device_info_observation_.Observe(device_info_tracker_);
+  sync_service_observation_.Observe(sync_service_);
+  identity_manager_observation_.Observe(identity_manager_);
+  pref_change_registrar_.Init(profile_prefs_);
+  pref_change_registrar_.Add(prefs::kSavingBrowserHistoryDisabled, notify_cb);
+#if !BUILDFLAG(IS_CHROMEOS)
+  pref_change_registrar_.Add(prefs::kSigninAllowed, notify_cb);
+#endif
+}
+
+void CrossDeviceTabsServiceImpl::StopObservingUpstream() {
+  if (!is_observing_upstream_) {
+    return;
+  }
+  is_observing_upstream_ = false;
+  foreign_sessions_subscription_ = base::CallbackListSubscription();
+  device_info_observation_.Reset();
+  sync_service_observation_.Reset();
+  identity_manager_observation_.Reset();
+  pref_change_registrar_.Reset();
+}
+
+void CrossDeviceTabsServiceImpl::NotifyObservers() {
+  CHECK(!is_shutdown_);
+  {
+    base::AutoReset<bool> notifying(&is_notifying_observers_, true);
+    observers_.Notify(
+        &CrossDeviceTabsService::Observer::OnCrossDeviceTabsChanged);
+  }
+  if (!is_shutdown_ && observers_.empty()) {
+    StopObservingUpstream();
+  }
 }
 
 bool CrossDeviceTabsServiceImpl::IsDisabledByEnterprisePolicyOrCustodian()

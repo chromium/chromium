@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/scoped_observation.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -76,13 +77,24 @@ using ::testing::IsEmpty;
 using ::testing::Matcher;
 using ::testing::NiceMock;
 using ::testing::Return;
+using ::testing::StrictMock;
 using ::testing::Test;
 using FormFactor = ::syncer::DeviceInfo::FormFactor;
 using OsType = ::syncer::DeviceInfo::OsType;
 using RemoteDeviceTabSyncState =
     CrossDeviceTabsService::RemoteDeviceTabSyncState;
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_CHROMEOS)
+using ::testing::AtLeast;
+using ::testing::Mock;
+#endif
 
 constexpr base::TimeDelta kActiveRecencyThreshold = base::Days(14);
+
+class MockCrossDeviceTabsObserver : public CrossDeviceTabsService::Observer {
+ public:
+  MOCK_METHOD(void, OnCrossDeviceTabsChanged, (), (override));
+  MOCK_METHOD(void, OnCrossDeviceTabsServiceShutdown, (), (override));
+};
 
 constexpr char kPrimaryEmail[] = "primary@example.com";
 constexpr char kLocalGuid[] = "local_guid";
@@ -1265,25 +1277,41 @@ TEST_F(CrossDeviceTabsServiceImplTest, GetAllRemoteDevicesCoversAllStates) {
 }
 
 // Verifies that `SetDeviceVisibility()` persists hiding and re-enabling a
-// device and ignores ineligible mutations.
+// device, notifies observers exactly once per actual change, and ignores
+// ineligible mutations.
 TEST_F(CrossDeviceTabsServiceImplTest, SetDeviceVisibilityPersistsAndGuards) {
   AccountInfo primary = SignInPrimaryAccount();
   SessionSyncPrefs prefs(&profile_prefs_);
 
+  StrictMock<MockCrossDeviceTabsObserver> observer;
+  base::ScopedObservation<CrossDeviceTabsService,
+                          CrossDeviceTabsService::Observer>
+      observation(&observer);
+  observation.Observe(service_.get());
+
+  // Hiding and repeating idempotently fires exactly one notification.
+  EXPECT_CALL(observer, OnCrossDeviceTabsChanged()).Times(1);
+  service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kHidden);
   service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kHidden);
   EXPECT_EQ(prefs.GetSessionVisibility(kPhoneGuid), SessionVisibility::kHidden);
 
+  // Restoring to `kVisible` and repeating idempotently fires one more
+  // notification.
+  EXPECT_CALL(observer, OnCrossDeviceTabsChanged()).Times(1);
+  service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kVisible);
   service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kVisible);
   EXPECT_EQ(prefs.GetSessionVisibility(kPhoneGuid),
             SessionVisibility::kVisible);
 
   // Policy-disabled, auth error, and signed-out calls are no-ops.
+  EXPECT_CALL(observer, OnCrossDeviceTabsChanged()).Times(2);
   profile_prefs_.SetBoolean(prefs::kSavingBrowserHistoryDisabled, true);
   service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kHidden);
   EXPECT_EQ(prefs.GetSessionVisibility(kPhoneGuid),
             SessionVisibility::kVisible);
   profile_prefs_.SetBoolean(prefs::kSavingBrowserHistoryDisabled, false);
 
+  EXPECT_CALL(observer, OnCrossDeviceTabsChanged()).Times(2);
   identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
       primary.GetAccountId(),
       GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
@@ -1296,12 +1324,23 @@ TEST_F(CrossDeviceTabsServiceImplTest, SetDeviceVisibilityPersistsAndGuards) {
       primary.GetAccountId(), GoogleServiceAuthError::AuthErrorNone());
 
 #if !BUILDFLAG(IS_CHROMEOS)
+  // Sign-out emits multiple `IdentityManager` notifications; clear expectations
+  // afterward so the signed-out `SetDeviceVisibility()` call is verified to
+  // emit none.
+  Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_CALL(observer, OnCrossDeviceTabsChanged()).Times(AtLeast(1));
   identity_test_env_.ClearPrimaryAccount();
   sync_service_.SetSignedOut();
+  Mock::VerifyAndClearExpectations(&observer);
   service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kHidden);
   EXPECT_EQ(prefs.GetSessionVisibility(kPhoneGuid),
             SessionVisibility::kVisible);
 #endif
+
+  EXPECT_CALL(observer, OnCrossDeviceTabsServiceShutdown()).WillOnce([&] {
+    observation.Reset();
+  });
+  service_->Shutdown();
 }
 
 // Verifies that `GetAllRemoteDevices()` and `SetDeviceVisibility()` remain
@@ -1573,6 +1612,137 @@ TEST_F(CrossDeviceTabsServiceImplTest,
                     now - kActiveRecencyThreshold,
                     /*expected_high_precision=*/true))));
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+}
+
+// Verifies that `AddObserver()` / `RemoveObserver()` lazily attach upstream
+// observations across all 5 upstream sources, detach when the last observer is
+// removed, handle re-entrant observer changes inside notifications, notify on
+// `Shutdown()` once, and still allow `RemoveObserver()` after `Shutdown()`.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       ObserversNotifyAllUpstreamSourcesAndManageLazyLifecycle) {
+  StrictMock<MockCrossDeviceTabsObserver> observer1;
+  StrictMock<MockCrossDeviceTabsObserver> observer2;
+
+  // Before observing, upstream mutations do not invoke any observers.
+  session_sync_service_->NotifyForeignSessionsChanged();
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid(kPhoneGuid)
+                               .WithClientName(kPhoneName)
+                               .Build());
+  sync_service_.FireStateChanged();
+
+  service_->AddObserver(&observer1);
+  service_->AddObserver(&observer2);
+
+  // 1. Foreign sessions changed.
+  EXPECT_CALL(observer1, OnCrossDeviceTabsChanged()).Times(1);
+  EXPECT_CALL(observer2, OnCrossDeviceTabsChanged()).Times(1);
+  session_sync_service_->NotifyForeignSessionsChanged();
+
+  // 2. `DeviceInfoTracker` changed.
+  EXPECT_CALL(observer1, OnCrossDeviceTabsChanged()).Times(1);
+  EXPECT_CALL(observer2, OnCrossDeviceTabsChanged()).Times(1);
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kMac)
+                               .WithGuid(kMacGuid)
+                               .WithClientName("MacBook")
+                               .Build());
+
+  // 3. `SyncService` state changed.
+  EXPECT_CALL(observer1, OnCrossDeviceTabsChanged()).Times(1);
+  EXPECT_CALL(observer2, OnCrossDeviceTabsChanged()).Times(1);
+  sync_service_.FireStateChanged();
+
+  // 4. History-saving and sign-in policy prefs changed.
+  EXPECT_CALL(observer1, OnCrossDeviceTabsChanged()).Times(1);
+  EXPECT_CALL(observer2, OnCrossDeviceTabsChanged()).Times(1);
+  profile_prefs_.SetBoolean(prefs::kSavingBrowserHistoryDisabled, true);
+  EXPECT_CALL(observer1, OnCrossDeviceTabsChanged()).Times(1);
+  EXPECT_CALL(observer2, OnCrossDeviceTabsChanged()).Times(1);
+  profile_prefs_.SetBoolean(prefs::kSavingBrowserHistoryDisabled, false);
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_CALL(observer1, OnCrossDeviceTabsChanged()).Times(1);
+  EXPECT_CALL(observer2, OnCrossDeviceTabsChanged()).Times(1);
+  profile_prefs_.SetBoolean(prefs::kSigninAllowed, false);
+  EXPECT_CALL(observer1, OnCrossDeviceTabsChanged()).Times(1);
+  EXPECT_CALL(observer2, OnCrossDeviceTabsChanged()).Times(1);
+  profile_prefs_.SetBoolean(prefs::kSigninAllowed, true);
+#endif
+
+  // 5. `IdentityManager` changed (primary account / cookie / auth error).
+  service_->RemoveObserver(&observer1);
+  service_->RemoveObserver(&observer2);
+  int identity_notifications = 0;
+  StrictMock<MockCrossDeviceTabsObserver> id_observer;
+  EXPECT_CALL(id_observer, OnCrossDeviceTabsChanged()).WillRepeatedly([&]() {
+    ++identity_notifications;
+  });
+  service_->AddObserver(&id_observer);
+  SignInPrimaryAccount();
+  EXPECT_GT(identity_notifications, 0);
+
+  // Removing the last observer stops upstream observation; re-adding an
+  // observer re-attaches cleanly.
+  service_->RemoveObserver(&id_observer);
+  session_sync_service_->NotifyForeignSessionsChanged();
+  sync_service_.FireStateChanged();
+
+  StrictMock<MockCrossDeviceTabsObserver> reattached;
+  service_->AddObserver(&reattached);
+  EXPECT_CALL(reattached, OnCrossDeviceTabsChanged()).Times(1);
+  sync_service_.FireStateChanged();
+
+  // Re-entrant removal and addition inside a notification callback must keep
+  // upstream observation attached without double-registering.
+  StrictMock<MockCrossDeviceTabsObserver> replacement;
+  EXPECT_CALL(reattached, OnCrossDeviceTabsChanged()).WillOnce([&]() {
+    service_->RemoveObserver(&reattached);
+    service_->AddObserver(&replacement);
+  });
+  EXPECT_CALL(replacement, OnCrossDeviceTabsChanged()).Times(1);
+  sync_service_.FireStateChanged();
+  EXPECT_CALL(replacement, OnCrossDeviceTabsChanged()).Times(1);
+  sync_service_.FireStateChanged();
+
+  // `Shutdown()` notifies active observers once (and is idempotent on repeat
+  // calls), stops all upstream observations, and still allows
+  // `RemoveObserver()`.
+  EXPECT_CALL(replacement, OnCrossDeviceTabsServiceShutdown()).Times(1);
+  service_->Shutdown();
+  service_->Shutdown();
+  service_->RemoveObserver(&replacement);
+  session_sync_service_->NotifyForeignSessionsChanged();
+}
+
+// Verifies that removing all observers resets `PrefChangeRegistrar` so
+// destroying `PrefService` after `Shutdown()` and before
+// `~CrossDeviceTabsServiceImpl()` leaves no dangling `raw_ptr`.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       ShutdownAfterObserverDetachAllowsPrefServiceDestruction) {
+  auto owned_profile_prefs = std::make_unique<TestingPrefServiceSimple>();
+  SessionSyncPrefs::RegisterProfilePrefs(owned_profile_prefs->registry());
+  owned_profile_prefs->registry()->RegisterBooleanPref(
+      prefs::kSavingBrowserHistoryDisabled, /*default_value=*/false);
+#if !BUILDFLAG(IS_CHROMEOS)
+  owned_profile_prefs->registry()->RegisterBooleanPref(prefs::kSigninAllowed,
+                                                       /*default_value=*/true);
+#endif
+
+  auto owned_session_sync_service =
+      std::make_unique<FakeSessionSyncService>(owned_profile_prefs.get());
+  auto local_service = std::make_unique<CrossDeviceTabsServiceImpl>(
+      owned_profile_prefs.get(), &local_state_, &sync_service_,
+      identity_test_env_.identity_manager(), &account_preview_data_service_,
+      &device_info_tracker_, owned_session_sync_service.get());
+
+  // Attach and detach an observer, then shut down and destroy upstream
+  // dependencies before `local_service` is destroyed.
+  StrictMock<MockCrossDeviceTabsObserver> observer;
+  local_service->AddObserver(&observer);
+  local_service->RemoveObserver(&observer);
+  local_service->Shutdown();
+  owned_session_sync_service.reset();
+  owned_profile_prefs.reset();
+  local_service.reset();
 }
 
 }  // namespace
