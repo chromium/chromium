@@ -10,20 +10,18 @@ import androidx.annotation.Nullable;
 import androidx.test.filters.MediumTest;
 
 import org.junit.Assert;
-import org.junit.Rule;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.library_loader.LibraryLoader;
 import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.collaboration.CollaborationControllerDelegate;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.collaboration.CollaborationServiceLeaveOrDeleteEntryPoint;
@@ -35,21 +33,22 @@ import org.chromium.components.collaboration.SyncStatus;
 import org.chromium.components.data_sharing.GroupData;
 import org.chromium.components.data_sharing.member_role.MemberRole;
 import org.chromium.components.tab_group_sync.EitherId.EitherGroupId;
+import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 import org.chromium.url.GURL;
 
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeoutException;
 
 @RunWith(BaseJUnit4ClassRunner.class)
 @Batch(value = PER_CLASS)
 public class CollaborationServiceFactoryTest {
-    @Rule
-    public FreshCtaTransitTestRule mActivityTestRule =
-            ChromeTransitTestRules.freshChromeTabbedActivityRule();
+    @Before
+    public void setUp() {
+        NativeLibraryTestUtils.loadNativeLibraryAndInitBrowserProcess();
+    }
 
     @Test
     @MediumTest
-    public void testSettingTestFactory() throws TimeoutException {
+    public void testSettingTestFactory() {
         CollaborationService testService =
                 new CollaborationService() {
                     @Override
@@ -108,8 +107,6 @@ public class CollaborationServiceFactoryTest {
                 };
 
         CollaborationServiceFactory.setForTesting(testService);
-        LibraryLoader.getInstance().ensureInitialized();
-        mActivityTestRule.startOnBlankPage();
         CountDownLatch countDownLatch = new CountDownLatch(2); // 2 method calls to wait for.
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -122,7 +119,7 @@ public class CollaborationServiceFactoryTest {
                     public void run() {
                         CollaborationService collaborationService =
                                 CollaborationServiceFactory.getForProfile(
-                                        mActivityTestRule.getProfile(/* incognito= */ false));
+                                        ProfileManager.getLastUsedRegularProfile());
                         Assert.assertTrue(collaborationService.isEmptyService());
                         Assert.assertEquals(collaborationService, testService);
 
@@ -152,15 +149,12 @@ public class CollaborationServiceFactoryTest {
     @Test
     @MediumTest
     @EnableFeatures(ChromeFeatureList.DATA_SHARING)
-    public void testServiceCreation_RealService() throws TimeoutException {
-        LibraryLoader.getInstance().ensureInitialized();
-        mActivityTestRule.startOnBlankPage();
-
+    public void testServiceCreation_RealService() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     CollaborationService collaborationService =
                             CollaborationServiceFactory.getForProfile(
-                                    mActivityTestRule.getProfile(/* incognito= */ false));
+                                    ProfileManager.getLastUsedRegularProfile());
                     Assert.assertFalse(collaborationService.isEmptyService());
                 });
     }
@@ -168,15 +162,12 @@ public class CollaborationServiceFactoryTest {
     @Test
     @MediumTest
     @DisableFeatures({ChromeFeatureList.DATA_SHARING, ChromeFeatureList.DATA_SHARING_JOIN_ONLY})
-    public void testServiceCreation_EmptyService() throws TimeoutException {
-        LibraryLoader.getInstance().ensureInitialized();
-        mActivityTestRule.startOnBlankPage();
-
+    public void testServiceCreation_EmptyService() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     CollaborationService collaborationService =
                             CollaborationServiceFactory.getForProfile(
-                                    mActivityTestRule.getProfile(/* incognito= */ false));
+                                    ProfileManager.getLastUsedRegularProfile());
                     Assert.assertTrue(collaborationService.isEmptyService());
                 });
     }
