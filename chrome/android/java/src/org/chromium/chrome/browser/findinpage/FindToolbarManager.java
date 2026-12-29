@@ -194,12 +194,6 @@ public class FindToolbarManager {
         mSideUiStateProvider = null;
     }
 
-    /** Sets the find query text string. */
-    public void setFindQuery(String findText) {
-        assert mFindToolbar != null;
-        mFindToolbar.setFindQuery(findText);
-    }
-
     /**
      * Adds an observer for find in page changes.
      *

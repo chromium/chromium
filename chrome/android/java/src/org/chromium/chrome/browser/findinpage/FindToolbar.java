@@ -368,32 +368,32 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
 
     /** The find toolbar's container must provide access to its TabModel. */
     @Initializer
-    public void setTabModelSelector(TabModelSelector modelSelector) {
+    void setTabModelSelector(TabModelSelector modelSelector) {
         mTabModelSelector = modelSelector;
         updateVisualsForTabModel(isIncognito());
     }
 
     /** Sets the WindowAndroid in which the find toolbar will be shown. Needed for animations. */
     @Initializer
-    public void setWindowAndroid(WindowAndroid windowAndroid) {
+    void setWindowAndroid(WindowAndroid windowAndroid) {
         mWindowAndroid = windowAndroid;
     }
 
     /** Sets the secondary UI container in which the find result bar will be shown. */
     @Initializer
-    public void setSecondaryUiContainer(FrameLayout container) {
+    void setSecondaryUiContainer(FrameLayout container) {
         mSecondaryUiContainer = container;
     }
 
     /** Sets the anchor view below which the find toolbar and result bar will be shown. */
     @Initializer
-    public void setAnchorView(@Nullable View anchorView) {
+    void setAnchorView(@Nullable View anchorView) {
         mAnchorView = anchorView;
     }
 
     /** Sets the BrowserControlsStateProvider. */
     @Initializer
-    public void setBrowserControlsStateProvider(BrowserControlsStateProvider provider) {
+    void setBrowserControlsStateProvider(BrowserControlsStateProvider provider) {
         mBrowserControlsStateProvider = provider;
     }
 
@@ -402,7 +402,7 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
      *
      * @param provider The {@link SideUiStateProvider} instance.
      */
-    public void setSideUiStateProvider(@Nullable SideUiStateProvider provider) {
+    void setSideUiStateProvider(@Nullable SideUiStateProvider provider) {
         // Only subclasses that implement SideUiObserver (such as FindToolbarTablet) observe Side UI
         // changes.
         if (mSideUiStateProvider != null && this instanceof SideUiObserver observer) {
@@ -424,7 +424,7 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
     protected void updateEndMarginForSideUi(SideUiSpecs sideUiSpecs) {}
 
     /** Cleans up observers and listeners. */
-    public void destroy() {
+    void destroy() {
         if (mFindInPageBridge != null) {
             mFindInPageBridge.destroy();
             mFindInPageBridge = null;
@@ -666,12 +666,12 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
      * @param callback The ActionMode.Callback instance to be notified when selection ActionMode is
      *     triggered.
      */
-    public void setActionModeCallbackForTextEdit(ActionMode.Callback callback) {
+    void setActionModeCallbackForTextEdit(ActionMode.Callback callback) {
         mFindQuery.setCustomSelectionActionModeCallback(callback);
     }
 
     /** Sets the observer to be notified of changes to the find toolbar. */
-    protected void setObserver(FindToolbarObserver observer) {
+    void setObserver(FindToolbarObserver observer) {
         mObserver = observer;
     }
 
@@ -688,7 +688,7 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
      * toolbar is already showing, this just focuses the toolbar and selects any existing query
      * text.
      */
-    public final void activate() {
+    final void activate() {
         ThreadUtils.checkUiThread();
         if (!isWebContentAvailable()) return;
 
@@ -748,7 +748,7 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
     /**
      * Call this just before closing the find toolbar. The selection on the page will be cleared.
      */
-    public final void deactivate() {
+    final void deactivate() {
         deactivate(SelectionAction.CLEAR);
     }
 
@@ -757,7 +757,7 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
      *
      * @param selectionAction The {@link SelectionAction} to take on the page's find selection.
      */
-    public final void deactivate(@SelectionAction int selectionAction) {
+    final void deactivate(@SelectionAction int selectionAction) {
         ThreadUtils.checkUiThread();
 
         mDesiredState = FindLocationBarState.HIDDEN;
@@ -854,7 +854,7 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
     }
 
     @VisibleForTesting
-    public @Nullable FindResultBar getFindResultBar() {
+    @Nullable FindResultBar getFindResultBar() {
         return mResultBar;
     }
 
@@ -883,8 +883,8 @@ public class FindToolbar extends LinearLayout implements BackPressHandler {
         mSettingFindTextProgrammatically = false;
     }
 
-    /** Sets the find query text string. */
-    void setFindQuery(String findText) {
+    /** Sets the find query text string for testing. */
+    void setFindQueryForTesting(String findText) {
         mFindQuery.setText(findText);
     }
 

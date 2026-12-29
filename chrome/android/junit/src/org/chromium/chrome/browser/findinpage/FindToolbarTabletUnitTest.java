@@ -361,7 +361,7 @@ public class FindToolbarTabletUnitTest {
         verify(mFindInPageBridgeJni).startFinding(any(), eq("pitts"), eq(true), eq(false));
 
         // Shown with empty query: focuses input and shows keyboard without starting a search.
-        mFindToolbarTablet.setFindQuery("");
+        mFindToolbarTablet.setFindQueryForTesting("");
         mFindToolbarTablet.mFindQuery.clearFocus();
         clearInvocations(mFindInPageBridgeJni, mKeyboardDelegate);
         mFindToolbarTablet.findNext(/* forward= */ true);

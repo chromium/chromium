@@ -137,13 +137,6 @@ public class FindToolbarManagerTest {
     }
 
     @Test
-    public void testSetFindQuery() {
-        mFindToolbarManager.showToolbar();
-        mFindToolbarManager.setFindQuery("foo");
-        Mockito.verify(mFindToolbar).setFindQuery("foo");
-    }
-
-    @Test
     public void testSetSideUiStateProvider_beforeShowToolbar() {
         mFindToolbarManager.setSideUiStateProvider(mSideUiStateProvider);
         mFindToolbarManager.showToolbar();
