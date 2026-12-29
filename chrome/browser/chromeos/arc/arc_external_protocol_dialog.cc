@@ -10,8 +10,10 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/ref_counted.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/types/optional_ref.h"
 #include "base/values.h"
 #include "chrome/browser/apps/link_capturing/metrics/intent_handling_metrics.h"
@@ -169,16 +171,31 @@ constexpr char kPackageForOpeningArcImeSettingsPage[] =
 constexpr char kActivityForOpeningArcImeSettingsPage[] =
     "org.chromium.arc.applauncher.InputMethodSettingsActivity";
 
-void CloseTabIfNeeded(base::WeakPtr<WebContents> web_contents,
-                      bool safe_to_bypass_ui) {
+void CloseTabNow(base::WeakPtr<WebContents> web_contents,
+                 bool safe_to_bypass_ui) {
   if (!web_contents) {
     return;
   }
 
-  if (web_contents->GetController().IsInitialNavigation() ||
-      safe_to_bypass_ui) {
-    web_contents->ClosePage();
+  if (!web_contents->GetController().IsInitialNavigation() &&
+      !safe_to_bypass_ui) {
+    return;
   }
+
+  web_contents->ClosePage();
+}
+
+// Closes the tab asynchronously. This is reached from intent picker callbacks,
+// e.g. when the picker bubble gets deactivated, which run in the middle of
+// other browser UI work (activation and focus changes, showing dialogs and
+// bubbles, executing context menu commands, ...). ClosePage() may destroy the
+// WebContents synchronously, which those callers do not expect. The task is
+// non-nestable so that it does not run in a loop nested in such a caller.
+void CloseTabIfNeeded(base::WeakPtr<WebContents> web_contents,
+                      bool safe_to_bypass_ui) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostNonNestableTask(
+      FROM_HERE,
+      base::BindOnce(&CloseTabNow, std::move(web_contents), safe_to_bypass_ui));
 }
 
 // Tells whether or not Chrome is an app candidate for the current navigation.
@@ -556,8 +573,7 @@ void OnIntentPickerClosed(
                                      handlers[selected_app_index].package_name);
       }
 
-      // Launch the selected app.
-      // As the current web page is closed, |web_contents| will be invalidated.
+      // Launch the selected app. This may post a task that closes the tab.
       HandleUrl(web_contents, url, initiation_context, handlers,
                 selected_app_index,
                 /*preferred_package_for_origin=*/std::nullopt,
@@ -878,6 +894,12 @@ bool IsChromeAnAppCandidateForTesting(
     const std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo>&
         handlers) {
   return IsChromeAnAppCandidate(handlers);
+}
+
+void CloseTabIfNeededForTesting(
+    base::WeakPtr<content::WebContents> web_contents,
+    bool safe_to_bypass_ui) {
+  CloseTabIfNeeded(std::move(web_contents), safe_to_bypass_ui);
 }
 
 }  // namespace arc

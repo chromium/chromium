@@ -6,9 +6,13 @@
 
 #include <utility>
 
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/types/optional_ref.h"
@@ -26,6 +30,8 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
+#include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "url/gurl.h"
@@ -75,6 +81,16 @@ class ArcExternalProtocolDialogTestUtils : public BrowserWithTestWindowTest {
         web_contents_.get());
   }
 
+  void DestroyTab() { web_contents_.reset(); }
+
+  // Runs the tasks posted to the current sequence so far.
+  void RunPostedTasks() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
   content::WebContents* web_contents() { return web_contents_.get(); }
 
   void SetIconCache(std::unique_ptr<ArcIconCacheDelegate> icon_cache) {
@@ -89,6 +105,18 @@ class ArcExternalProtocolDialogTestUtils : public BrowserWithTestWindowTest {
   std::unique_ptr<content::WebContents> web_contents_;
   std::unique_ptr<ArcIconCacheDelegate> arc_icon_cache_;
   std::unique_ptr<ArcIconCacheDelegateProvider> delegate_provider_;
+};
+
+// Counts CloseContents() requests for a WebContents.
+class CloseContentsCounter : public content::WebContentsDelegate {
+ public:
+  // content::WebContentsDelegate:
+  void CloseContents(content::WebContents* source) override { ++close_count_; }
+
+  int close_count() const { return close_count_; }
+
+ private:
+  int close_count_ = 0;
 };
 
 // Creates a dummy GurlAndActivityInfo object.
@@ -923,6 +951,95 @@ TEST_F(ArcExternalProtocolDialogTestUtils, TestTabIsNotStartedFromArc) {
   CreateTab(/*started_from_arc=*/false);
 
   EXPECT_FALSE(WasTabStartedFromArc());
+}
+
+// Tests that the tab is closed asynchronously. CloseTabIfNeeded() runs from
+// intent picker callbacks in the middle of other browser UI work, which does
+// not expect the WebContents to be destroyed synchronously.
+TEST_F(ArcExternalProtocolDialogTestUtils, CloseTabIfNeededClosesAsync) {
+  CreateTab(/*started_from_arc=*/false);
+  CloseContentsCounter delegate;
+  web_contents()->SetDelegate(&delegate);
+
+  CloseTabIfNeededForTesting(web_contents()->GetWeakPtr(),
+                             /*safe_to_bypass_ui=*/false);
+  EXPECT_EQ(0, delegate.close_count());
+
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return delegate.close_count() > 0; }));
+  EXPECT_EQ(1, delegate.close_count());
+
+  web_contents()->SetDelegate(nullptr);
+}
+
+// Tests that a tab which navigated away from the initial navigation is kept
+// open unless it is safe to bypass the UI.
+TEST_F(ArcExternalProtocolDialogTestUtils, CloseTabIfNeededKeepsNavigatedTab) {
+  CreateTab(/*started_from_arc=*/false);
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://www.example.com/"));
+  // Without a live renderer ClosePage() closes the tab synchronously.
+  static_cast<content::MockRenderProcessHost*>(
+      web_contents()->GetPrimaryMainFrame()->GetProcess())
+      ->SimulateCrash();
+  CloseContentsCounter delegate;
+  web_contents()->SetDelegate(&delegate);
+
+  CloseTabIfNeededForTesting(web_contents()->GetWeakPtr(),
+                             /*safe_to_bypass_ui=*/false);
+  RunPostedTasks();
+  EXPECT_EQ(0, delegate.close_count());
+
+  CloseTabIfNeededForTesting(web_contents()->GetWeakPtr(),
+                             /*safe_to_bypass_ui=*/true);
+  RunPostedTasks();
+  EXPECT_EQ(1, delegate.close_count());
+
+  web_contents()->SetDelegate(nullptr);
+}
+
+// Tests that the tab is not closed from a run loop nested in the task that
+// requested the close.
+TEST_F(ArcExternalProtocolDialogTestUtils, CloseTabIfNeededNotInNestedLoop) {
+  CreateTab(/*started_from_arc=*/false);
+  CloseContentsCounter delegate;
+  web_contents()->SetDelegate(&delegate);
+
+  base::RunLoop outer_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        CloseTabIfNeededForTesting(web_contents()->GetWeakPtr(),
+                                   /*safe_to_bypass_ui=*/false);
+        base::RunLoop nested_loop(base::RunLoop::Type::kNestableTasksAllowed);
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, nested_loop.QuitClosure());
+        nested_loop.Run();
+        EXPECT_EQ(0, delegate.close_count());
+        outer_loop.Quit();
+      }));
+  outer_loop.Run();
+  RunPostedTasks();
+  EXPECT_EQ(1, delegate.close_count());
+
+  web_contents()->SetDelegate(nullptr);
+}
+
+// Tests that a pending close is a no-op if the tab is destroyed before the
+// close task runs.
+TEST_F(ArcExternalProtocolDialogTestUtils, CloseTabIfNeededAfterTabDestroyed) {
+  CreateTab(/*started_from_arc=*/false);
+  CloseContentsCounter delegate;
+  web_contents()->SetDelegate(&delegate);
+  base::WeakPtr<content::WebContents> weak_web_contents =
+      web_contents()->GetWeakPtr();
+
+  CloseTabIfNeededForTesting(weak_web_contents, /*safe_to_bypass_ui=*/true);
+  DestroyTab();
+  ASSERT_FALSE(weak_web_contents);
+
+  // The pending task must neither crash nor request to close the tab.
+  RunPostedTasks();
+  EXPECT_EQ(0, delegate.close_count());
 }
 
 // Tests that IsChromeAnAppCandidate works as intended.

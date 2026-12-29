@@ -77,6 +77,10 @@ bool IsChromeAnAppCandidateForTesting(
     const std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo>&
         handlers);
 
+void CloseTabIfNeededForTesting(
+    base::WeakPtr<content::WebContents> web_contents,
+    bool safe_to_bypass_ui);
+
 }  // namespace arc
 
 #endif  // CHROME_BROWSER_CHROMEOS_ARC_ARC_EXTERNAL_PROTOCOL_DIALOG_H_
