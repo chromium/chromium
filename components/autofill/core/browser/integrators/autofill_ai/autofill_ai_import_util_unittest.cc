@@ -10,10 +10,8 @@
 
 #include "base/containers/to_vector.h"
 #include "base/i18n/language_tag.h"
-#include "base/i18n/test/scoped_icu_locale.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/test/icu_test_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/autofill/core/browser/autofill_field.h"
@@ -42,7 +40,6 @@ namespace {
 
 using ::testing::ElementsAre;
 using ::testing::IsEmpty;
-using ::testing::Optional;
 using ::testing::Property;
 using ::testing::UnorderedElementsAre;
 using enum AttributeTypeName;
@@ -476,43 +473,6 @@ TEST_F(AutofillAiImportUtilsTest, DoNotImportReadOnlyEntities) {
 
   EXPECT_THAT(GetPossibleEntitiesFromSubmittedForm(fields, autofill_client()),
               IsEmpty());
-}
-
-TEST_F(AutofillAiImportUtilsTest, MaybeGetLocalizedDate) {
-  using enum AttributeTypeName;
-
-  EntityInstance entity =
-      test::GetPassportEntityInstance({.expiry_date = u"2025-12-30"});
-  {
-    AttributeInstance a =
-        entity.attribute(AttributeType(kPassportExpirationDate)).value();
-    auto optional = [](std::u16string s) { return Optional(s); };
-    {
-      base::i18n::ScopedDefaultIcuLocale scoped_locale(
-          base::i18n::GetKnownLanguageTag("en-US"));
-      EXPECT_THAT(MaybeGetLocalizedDate(a), optional(u"Dec 30, 2025"));
-    }
-    {
-      base::i18n::ScopedDefaultIcuLocale scoped_locale(
-          base::i18n::GetKnownLanguageTag("en-GB"));
-      EXPECT_THAT(MaybeGetLocalizedDate(a), optional(u"30 Dec 2025"));
-    }
-    {
-      base::i18n::ScopedDefaultIcuLocale scoped_locale(
-          base::i18n::GetKnownLanguageTag("de-DE"));
-      EXPECT_THAT(MaybeGetLocalizedDate(a), optional(u"30.12.2025"));
-    }
-    {
-      base::i18n::ScopedDefaultIcuLocale scoped_locale(
-          base::i18n::GetKnownLanguageTag("fr-FR"));
-      EXPECT_THAT(MaybeGetLocalizedDate(a), optional(u"30 déc. 2025"));
-    }
-  }
-  {
-    AttributeInstance a =
-        entity.attribute(AttributeType(kPassportName)).value();
-    EXPECT_EQ(MaybeGetLocalizedDate(a), std::nullopt);
-  }
 }
 
 TEST_F(AutofillAiImportUtilsTest, IsEligibleForWalletPassDisclosure_Eligible) {

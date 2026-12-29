@@ -6,8 +6,6 @@
 #define COMPONENTS_AUTOFILL_CORE_BROWSER_INTEGRATORS_AUTOFILL_AI_AUTOFILL_AI_IMPORT_UTIL_H_
 
 #include <memory>
-#include <optional>
-#include <string>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -38,17 +36,6 @@ bool ShouldImportValueForAttribute(AttributeType attribute,
 std::vector<EntityInstance> GetPossibleEntitiesFromSubmittedForm(
     base::span<const std::unique_ptr<AutofillField>> fields,
     const AutofillClient& client);
-
-// Returns the localized date value of `attribute`, if its FieldType is a date.
-// Otherwise returns std::nullopt.
-//
-// The localization depends on the currently set ICU locale
-// (base::i18n::GetDefaultIcuLocale()).
-//
-// For example, if the attribute value is "2025-01-31" and the currently set ICU
-// locale is "en_US", the returned string is "Jan 31, 2025".
-std::optional<std::u16string> MaybeGetLocalizedDate(
-    const AttributeInstance& attribute);
 
 bool DidUserExplicitlyAcceptedImportPrompt(
     AutofillClient::AutofillAiBubbleResult result);

@@ -13,7 +13,7 @@
 #include "base/logging.h"
 #include "base/types/optional_ref.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
-#include "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_import_util.h"
+#include "components/autofill/core/browser/ui/autofill_ai/localized_date_util.h"
 #include "components/autofill/core/common/autofill_features.h"
 
 namespace autofill {

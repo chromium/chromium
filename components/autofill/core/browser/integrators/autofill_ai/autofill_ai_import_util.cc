@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,10 +20,7 @@
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
-#include "base/i18n/icubridge/date_time_formatter.h"
-#include "base/i18n/icubridge/icu_bridge.h"
 #include "base/i18n/language_tag.h"
-#include "base/i18n/time_formatting.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/uuid.h"
@@ -260,35 +256,6 @@ std::vector<EntityInstance> GetPossibleEntitiesFromSubmittedForm(
   }
 
   return entities_found_in_form;
-}
-
-std::optional<std::u16string> MaybeGetLocalizedDate(
-    const AttributeInstance& attribute) {
-  std::optional<FieldType> field_type = attribute.type().field_type();
-  if (!field_type || !IsDateFieldType(*field_type)) {
-    return std::nullopt;
-  }
-  auto get_part = [&](std::u16string format) {
-    int part = 0;
-    // The app_locale is irrelevant for dates.
-    bool success = base::StringToInt(
-        attribute.GetInfo(
-            field_type, /*app_locale=*/base::i18n::GetKnownLanguageTag("und"),
-            AutofillFormatString(std::move(format), FormatString_Type_DATE)),
-        &part);
-    return success ? part : 0;
-  };
-  base::Time time;
-  bool success = base::Time::FromLocalExploded(
-      base::Time::Exploded{.year = get_part(u"YYYY"),
-                           .month = get_part(u"M"),
-                           .day_of_month = get_part(u"D")},
-      &time);
-  if (!success) {
-    return std::nullopt;
-  }
-  return base::i18n::IcuBridge::GetInstance().date_time_formatter().Format(
-      time, base::i18n::datetime_options::YMD::Medium());
 }
 
 bool DidUserExplicitlyAcceptedImportPrompt(
