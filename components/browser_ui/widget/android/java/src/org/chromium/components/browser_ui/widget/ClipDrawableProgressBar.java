@@ -22,7 +22,6 @@ import androidx.core.view.ViewCompat;
 import org.chromium.base.ObserverList;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 
@@ -420,12 +419,12 @@ public class ClipDrawableProgressBar extends ImageView {
     protected boolean onSetAlpha(int alpha) {
         int oldVisibility = mCompositedLayersVisibility;
         if (alpha == 0) {
-            if (!ChromeFeatureList.sAndroidApb144Patch2.isEnabled()) {
+            if (!ChromeFeatures.Apb144Patch2.isEnabled()) {
                 mDesiredAndroidVisibility = INVISIBLE;
             }
             mCompositedLayersVisibility = INVISIBLE;
         } else {
-            if (!ChromeFeatureList.sAndroidApb144Patch2.isEnabled()) {
+            if (!ChromeFeatures.Apb144Patch2.isEnabled()) {
                 mDesiredAndroidVisibility = VISIBLE;
             }
             mCompositedLayersVisibility = VISIBLE;
@@ -458,7 +457,7 @@ public class ClipDrawableProgressBar extends ImageView {
     @Override
     public int getVisibility() {
         if (shouldAnimateCompositedLayer()) {
-            if (ChromeFeatureList.sAndroidApb144Patch1.isEnabled()) {
+            if (ChromeFeatures.Apb144Patch1.isEnabled()) {
                 return super.getVisibility();
             } else {
                 return mCompositedLayersVisibility;

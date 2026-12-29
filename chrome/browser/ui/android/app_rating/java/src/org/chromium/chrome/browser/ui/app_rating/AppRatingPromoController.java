@@ -13,7 +13,7 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.prefs.LocalStatePrefs;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -82,13 +82,13 @@ public class AppRatingPromoController {
             Activity activity,
             @Nullable String countryCode,
             Callback<Boolean> promoShownCallback) {
-        if (!ChromeFeatureList.sAndroidAppRatingPrompt.isEnabled()
+        if (!ChromeFeatures.AndroidAppRatingPrompt.isEnabled()
                 || !UserPrefs.areNativePrefsLoaded(profile)) {
             return PromoResult.NOT_SHOWN;
         }
 
         // Bypasses all eligibility checks (country, Segmentation, prefs, etc.) for manual QA.
-        if (ChromeFeatureList.sAndroidAppRatingPromptBypassChecks.getValue()) {
+        if (ChromeFeatures.AndroidAppRatingPromptBypassChecks.getValue()) {
             if (activity.isFinishing() || activity.isDestroyed()) {
                 return PromoResult.NOT_SHOWN;
             }

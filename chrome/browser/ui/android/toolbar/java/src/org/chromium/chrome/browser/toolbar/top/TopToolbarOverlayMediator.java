@@ -228,7 +228,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
                             public void onLoadProgressChanged(Tab tab, float progress) {
                                 if (ChromeFeatures.AndroidAnimatedProgressBarInBrowser
                                         .isEnabled()) {
-                                    if (ChromeFeatureList.sAndroidApb144Patch6.isEnabled()) {
+                                    if (ChromeFeatures.Apb144Patch6.isEnabled()) {
                                         return;
                                     } else {
                                         mTargetProgress = progress;
@@ -580,7 +580,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
                 mModel.get(TopToolbarOverlayProperties.PROGRESS_BAR_INFO));
 
         if (ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled()
-                && !ChromeFeatureList.sAndroidApb144Patch6.isEnabled()) {
+                && !ChromeFeatures.Apb144Patch6.isEnabled()) {
             if (drawingInfo.visible && !mProgressBarAnimation.isStarted()) {
                 mAnimatedProgress = 0;
                 mProgressBarAnimation.start();

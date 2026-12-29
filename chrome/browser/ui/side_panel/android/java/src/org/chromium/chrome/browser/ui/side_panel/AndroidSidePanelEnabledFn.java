@@ -50,6 +50,6 @@ public final class AndroidSidePanelEnabledFn {
     }
 
     private static boolean isDevFeatureEnabled() {
-        return isEnabled() && ChromeFeatureList.sEnableAndroidSidePanelDevFeature.isEnabled();
+        return isEnabled() && ChromeFeatures.EnableAndroidSidePanelDevFeature.isEnabled();
     }
 }

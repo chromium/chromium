@@ -42,6 +42,7 @@ import org.chromium.chrome.browser.feed.FeedFeatures;
 import org.chromium.chrome.browser.feedback.FeedbackPolicyManager;
 import org.chromium.chrome.browser.feedback.HelpAndFeedbackLauncher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicUtils;
 import org.chromium.chrome.browser.homepage.HomepageManager;
@@ -312,13 +313,13 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
 
         if (shouldShowIconRow()) {
             List<PropertyModel> iconModels = new ArrayList<>();
-            if (ChromeFeatureList.sThreeDotMenuBackButton.isEnabled()) {
+            if (ChromeFeatures.ThreeDotMenuBackButton.isEnabled()) {
                 iconModels.add(buildBackwardActionModel(currentTab));
             }
             iconModels.add(buildForwardActionModel(currentTab));
             iconModels.add(buildBookmarkActionModel(currentTab));
             iconModels.add(buildDownloadActionModel(currentTab));
-            if (!ChromeFeatureList.sThreeDotMenuBackButton.isEnabled()) {
+            if (!ChromeFeatures.ThreeDotMenuBackButton.isEnabled()) {
                 iconModels.add(buildPageInfoModel(currentTab));
             }
 

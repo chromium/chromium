@@ -676,6 +676,7 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &features::kGlicShowTaskInProgressSnackbar,
     &kAndroidAppIntegrationMultiDataSourceSkipDeviceCheck,
     &kAndroidAppIntegrationMultiDataSourceSkipSchemaCheck,
+    &kAndroidAppRatingPromptBypassChecks,
     &kAndroidDeviceSignalsDisclaimerClearConsent,
     &kAndroidThemeResourceProviderForceLight,
     &kCCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled,
@@ -1156,6 +1157,13 @@ BASE_FEATURE_PARAM(bool,
                    kAndroidAppIntegrationMultiDataSourceSkipSchemaCheck,
                    &kAndroidAppIntegrationMultiDataSource,
                    "multi_data_source_skip_schema_check",
+                   false);
+// Whether to skip all the eligibility checks of the app rating prompt, for
+// manual testing.
+BASE_FEATURE_PARAM(bool,
+                   kAndroidAppRatingPromptBypassChecks,
+                   &kAndroidAppRatingPrompt,
+                   "bypass_checks",
                    false);
 BASE_FEATURE_PARAM(bool,
                    kAndroidDeviceSignalsDisclaimerClearConsent,

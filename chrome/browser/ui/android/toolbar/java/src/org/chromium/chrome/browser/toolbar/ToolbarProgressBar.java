@@ -130,7 +130,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
                         mAnimatingView.update(getProgress() * width);
 
                         if (shouldAnimateCompositedLayer()
-                                && ChromeFeatureList.sAndroidApb144Patch1.isEnabled()
+                                && ChromeFeatures.Apb144Patch1.isEnabled()
                                 && getDesiredAndroidVisibility() == VISIBLE) {
                             mAnimatingView.setVisibility(VISIBLE);
                         }
@@ -254,7 +254,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
 
         // TODO(peilinwang): after AndroidAnimatedCompositedProgressBar launches, make the xml
         // property for this view default invisible and remove this.
-        if (shouldAnimateCompositedLayer() && ChromeFeatureList.sAndroidApb144Patch1.isEnabled()) {
+        if (shouldAnimateCompositedLayer() && ChromeFeatures.Apb144Patch1.isEnabled()) {
             mAnimatingView.setVisibility(INVISIBLE);
         }
 
@@ -314,7 +314,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
         cancelProgressAnimations();
 
         if (shouldAnimateCompositedLayer()) {
-            if (ChromeFeatureList.sAndroidApb144Patch6.isEnabled()) {
+            if (ChromeFeatures.Apb144Patch6.isEnabled()) {
                 mCompositedProgressBarAnimation.setTimeListener(null);
                 mCompositedProgressBarAnimation.cancel();
             }
@@ -348,7 +348,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
         }
 
         super.setProgress(0.0f);
-        if (ChromeFeatureList.sAndroidApb144Patch6.isEnabled()) {
+        if (ChromeFeatures.Apb144Patch6.isEnabled()) {
             mAnimatedProgress = 0.0f;
         }
         mAnimationLogic.reset(0.0f);
@@ -399,7 +399,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
 
         cancelProgressAnimations();
 
-        if (shouldAnimateCompositedLayer() && ChromeFeatureList.sAndroidApb144Patch6.isEnabled()) {
+        if (shouldAnimateCompositedLayer() && ChromeFeatures.Apb144Patch6.isEnabled()) {
             mCompositedProgressBarAnimation.cancel();
         }
 
@@ -451,7 +451,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
     private boolean areProgressAnimatorsRunning() {
         boolean areCompositedAnimationsRunning = false;
         if (shouldAnimateCompositedLayer()) {
-            if (ChromeFeatureList.sAndroidApb144Patch6.isEnabled()) {
+            if (ChromeFeatures.Apb144Patch6.isEnabled()) {
                 areCompositedAnimationsRunning = mCompositedProgressBarAnimation.isRunning();
             }
         }
@@ -520,7 +520,7 @@ public class ToolbarProgressBar extends ClipDrawableProgressBar
         // smooth-indeterminate animation.
         removeCallbacks(mStartSmoothIndeterminate);
 
-        if (shouldAnimateCompositedLayer() && ChromeFeatureList.sAndroidApb144Patch6.isEnabled()) {
+        if (shouldAnimateCompositedLayer() && ChromeFeatures.Apb144Patch6.isEnabled()) {
             if (mAnimatingView != null && !mAnimatingView.isRunning()) {
                 postDelayed(mStartSmoothIndeterminate, ANIMATION_START_THRESHOLD);
             }

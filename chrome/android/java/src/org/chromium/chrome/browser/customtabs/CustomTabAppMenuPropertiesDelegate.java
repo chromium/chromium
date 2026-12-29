@@ -36,6 +36,7 @@ import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntent
 import org.chromium.chrome.browser.browserservices.ui.controller.Verifier;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcher;
 import org.chromium.chrome.browser.open_in_app.OpenInAppMenuItemProvider;
 import org.chromium.chrome.browser.readaloud.ReadAloudController;
@@ -254,7 +255,7 @@ public class CustomTabAppMenuPropertiesDelegate extends AppMenuPropertiesDelegat
         // --- Icon Row ---
         if (iconRowVisible) {
             List<PropertyModel> iconModels = new ArrayList<>();
-            if (ChromeFeatureList.sThreeDotMenuBackButton.isEnabled()) {
+            if (ChromeFeatures.ThreeDotMenuBackButton.isEnabled()) {
                 iconModels.add(buildBackwardActionModel(currentTab));
             }
             iconModels.add(buildForwardActionModel(currentTab));
@@ -267,7 +268,7 @@ public class CustomTabAppMenuPropertiesDelegate extends AppMenuPropertiesDelegat
                 iconModels.add(buildDownloadActionModel(currentTab));
             }
 
-            if (!ChromeFeatureList.sThreeDotMenuBackButton.isEnabled()) {
+            if (!ChromeFeatures.ThreeDotMenuBackButton.isEnabled()) {
                 iconModels.add(buildPageInfoModel(currentTab));
             }
             iconModels.add(buildReloadModel(currentTab));

@@ -201,9 +201,7 @@ public class ToolbarProgressBarLayer implements TopControlLayer {
             // integrated with the TopControlsStacker yet, which is why we have to
             // explicitly account for its height after calling getHeightFromLayerToX.
             int hairlineHeight =
-                    ChromeFeatureList.sAndroidApb144Patch4.isEnabled()
-                            ? mToolbarHairline.getHeight()
-                            : 0;
+                    ChromeFeatures.Apb144Patch4.isEnabled() ? mToolbarHairline.getHeight() : 0;
             if (toolbarPosition == ControlsPosition.TOP) {
                 yOffset =
                         mTopControlsStacker.getHeightFromLayerToTop(TopControlType.PROGRESS_BAR)
@@ -266,7 +264,7 @@ public class ToolbarProgressBarLayer implements TopControlLayer {
      */
     public static int getTopAnchoredProgressBarGravity() {
         return ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled()
-                        && ChromeFeatureList.sAndroidApb144Patch4.isEnabled()
+                        && ChromeFeatures.Apb144Patch4.isEnabled()
                 ? Gravity.BOTTOM
                 : Gravity.CENTER;
     }

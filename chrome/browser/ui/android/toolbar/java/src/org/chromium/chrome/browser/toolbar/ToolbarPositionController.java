@@ -38,6 +38,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
@@ -678,7 +679,7 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
                 mControlContainer.mutateHairlineLayoutParams();
         hairlineLayoutParams.anchorGravity =
                 newControlsPosition == ControlsPosition.TOP ? Gravity.BOTTOM : Gravity.TOP;
-        if (ChromeFeatureList.sAndroidApb144Patch3.isEnabled()) {
+        if (ChromeFeatures.Apb144Patch3.isEnabled()) {
             hairlineLayoutParams.gravity = hairlineLayoutParams.anchorGravity;
         } else {
             hairlineLayoutParams.gravity = Gravity.TOP;

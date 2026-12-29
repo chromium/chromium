@@ -15,7 +15,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.bookmarks.PowerBookmarkUtils;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactory;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.ntp_customization.theme.NtpCustomizationPromoManager;
 import org.chromium.chrome.browser.offlinepages.OfflinePageBridge;
 import org.chromium.chrome.browser.offlinepages.OfflinePageUtils;
@@ -274,7 +274,7 @@ public class ToolbarButtonInProductHelpController {
     }
 
     private void maybeShowBackButtonIph(Tab tab) {
-        if (!ChromeFeatureList.sThreeDotMenuBackButton.isEnabled()) {
+        if (!ChromeFeatures.ThreeDotMenuBackButton.isEnabled()) {
             return;
         }
 

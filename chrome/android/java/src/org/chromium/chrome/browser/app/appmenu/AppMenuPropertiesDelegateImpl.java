@@ -45,6 +45,7 @@ import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.PowerBookmarkUtils;
 import org.chromium.chrome.browser.commerce.ShoppingServiceFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.layouts.LayoutType;
@@ -537,7 +538,7 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
             return false;
         }
         return BrowserUiUtils.isPageInfoMovedToAppMenu(mContext)
-                || ChromeFeatureList.sThreeDotMenuBackButton.isEnabled();
+                || ChromeFeatures.ThreeDotMenuBackButton.isEnabled();
     }
 
     /** Construct the page info menu item. */

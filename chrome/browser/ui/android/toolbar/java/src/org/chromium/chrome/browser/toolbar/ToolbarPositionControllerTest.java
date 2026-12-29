@@ -420,7 +420,7 @@ public class ToolbarPositionControllerTest {
         mControlContainerLayoutParams.gravity = Gravity.START | Gravity.TOP;
         boolean animatedProgressBarEnabled =
                 ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled()
-                        && ChromeFeatureList.sAndroidApb144Patch4.isEnabled();
+                        && ChromeFeatures.Apb144Patch4.isEnabled();
         mProgressBarLayoutParams.gravity =
                 animatedProgressBarEnabled ? Gravity.BOTTOM : Gravity.CENTER;
         mProgressBarLayoutParams.anchorGravity = Gravity.BOTTOM;
@@ -1695,7 +1695,7 @@ public class ToolbarPositionControllerTest {
         RobolectricUtil.runAllBackgroundAndUi();
         boolean animatedProgressBarEnabled =
                 ChromeFeatures.AndroidAnimatedProgressBarInBrowser.isEnabled()
-                        && ChromeFeatureList.sAndroidApb144Patch4.isEnabled();
+                        && ChromeFeatures.Apb144Patch4.isEnabled();
         assertEquals(
                 animatedProgressBarEnabled ? Gravity.BOTTOM : Gravity.CENTER,
                 mProgressBarLayoutParams.gravity);

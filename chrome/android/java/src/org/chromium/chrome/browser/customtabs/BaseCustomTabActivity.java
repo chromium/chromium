@@ -110,6 +110,7 @@ import org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbarC
 import org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbarCoordinator;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager.Observer;
@@ -2182,7 +2183,7 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
     @BrowserWindowType
     @Nullable Integer getSupportedBrowserWindowType() {
         final boolean browserWindowInterfaceEnabled =
-                ChromeFeatureList.sEnableBrowserWindowInterfaceForCustomTabActivity.isEnabled();
+                ChromeFeatures.EnableBrowserWindowInterfaceForCustomTabActivity.isEnabled();
         assumeNonNull(mIntentDataProvider);
         // Progressive web apps.
         if (browserWindowInterfaceEnabled

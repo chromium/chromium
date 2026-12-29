@@ -954,18 +954,8 @@ public abstract class ChromeFeatureList {
                     ANDROID_ADAPTIVE_UI_TRANSITIONS,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sAndroidApb144Patch1 = newCachedFlag(APB144_PATCH1, true);
-    public static final CachedFlag sAndroidApb144Patch2 = newCachedFlag(APB144_PATCH2, true);
-    public static final CachedFlag sAndroidApb144Patch3 = newCachedFlag(APB144_PATCH3, true);
-    public static final CachedFlag sAndroidApb144Patch4 = newCachedFlag(APB144_PATCH4, true);
-    public static final CachedFlag sAndroidApb144Patch6 = newCachedFlag(APB144_PATCH6, true);
     public static final CachedFlag sAndroidApb144Patch7 = newCachedFlag(APB144_PATCH7, true);
     public static final CachedFlag sAndroidApb144Patch8 = newCachedFlag(APB144_PATCH8, true);
-    public static final CachedFlag sAndroidAppRatingPrompt =
-            newCachedFlag(
-                    ANDROID_APP_RATING_PROMPT,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ !BuildConfig.IS_DESKTOP_ANDROID);
     public static final CachedFlag sAndroidAutoProjected =
             newCachedFlag(ANDROID_AUTO_PROJECTED, false);
     public static final CachedFlag sAndroidBottomBar =
@@ -987,8 +977,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(ANDROID_OPEN_INCOGNITO_AS_WINDOW, true);
     public static final CachedFlag sAndroidOpenIncognitoAsWindowRestrictions =
             newCachedFlag(ANDROID_OPEN_INCOGNITO_AS_WINDOW_RESTRICTIONS, true);
-    public static final CachedFlag sAndroidPageInfoAsAppMenuItem =
-            newCachedFlag(ANDROID_PAGE_INFO_AS_APP_MENU_ITEM, true);
     public static final CachedFlag sAndroidPrewarmPluralRules =
             newCachedFlag(
                     ANDROID_PREWARM_PLURAL_RULES,
@@ -1137,8 +1125,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(EDGE_TO_EDGE_TOP_PAGE_COLOR_SAMPLING, /* defaultValue= */ false);
     public static final CachedFlag sEdgeToEdgeUseBackupNavbarInsets =
             newCachedFlag(EDGE_TO_EDGE_USE_BACKUP_NAVBAR_INSETS, true);
-    public static final CachedFlag sEnableAndroidSidePanelDevFeature =
-            newCachedFlag(ENABLE_ANDROID_SIDE_PANEL_DEV_FEATURE, false);
     public static final CachedFlag sEnableAndroidSidePanelLogs =
             newCachedFlag(ENABLE_ANDROID_SIDE_PANEL_LOGS, false);
     public static final CachedFlag sEnableAndroidSidePanelManualResizing =
@@ -1148,10 +1134,6 @@ public abstract class ChromeFeatureList {
                     ENABLE_ANDROID_SPLIT_VIEW,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sEnableBrowserWindowInterfaceForCustomTabActivity =
-            newCachedFlag(
-                    ENABLE_BROWSER_WINDOW_INTERFACE_FOR_CUSTOM_TAB_ACTIVITY,
-                    /* defaultValue= */ true);
     public static final CachedFlag sEnableXAxisActivityTransition =
             newCachedFlag(ENABLE_X_AXIS_ACTIVITY_TRANSITION, false);
     public static final CachedFlag sEnforceIncognitoIsolation =
@@ -1261,11 +1243,6 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sTestDefaultDisabled =
             newCachedFlag(TEST_DEFAULT_DISABLED, false);
     public static final CachedFlag sTestDefaultEnabled = newCachedFlag(TEST_DEFAULT_ENABLED, true);
-    public static final CachedFlag sThreeDotMenuBackButton =
-            newCachedFlag(
-                    THREE_DOT_MENU_BACK_BUTTON,
-                    /* defaultValue= */ true,
-                    /* defaultValueInTests= */ true);
     public static final CachedFlag sToolbarCaptureFixForSPAs =
             newCachedFlag(
                     TOOLBAR_CAPTURE_FIX_FOR_SPAS,
@@ -1306,14 +1283,8 @@ public abstract class ChromeFeatureList {
                     sAiOverlayDialog,
                     sAllocInstanceIdIncreasedDefaultRange,
                     sAndroidAdaptiveUiTransitions,
-                    sAndroidApb144Patch1,
-                    sAndroidApb144Patch2,
-                    sAndroidApb144Patch3,
-                    sAndroidApb144Patch4,
-                    sAndroidApb144Patch6,
                     sAndroidApb144Patch7,
                     sAndroidApb144Patch8,
-                    sAndroidAppRatingPrompt,
                     sAndroidAutoProjected,
                     sAndroidBottomBar,
                     sAndroidDesktopWebUiDownloads,
@@ -1323,7 +1294,6 @@ public abstract class ChromeFeatureList {
                     sAndroidMultiprofile,
                     sAndroidOpenIncognitoAsWindow,
                     sAndroidOpenIncognitoAsWindowRestrictions,
-                    sAndroidPageInfoAsAppMenuItem,
                     sAndroidPrewarmPluralRules,
                     sAndroidProgressBarCancelOnWindowInvisible,
                     sAndroidRestoreOnStartupPolicy,
@@ -1379,11 +1349,9 @@ public abstract class ChromeFeatureList {
                     sEdgeToEdgeTopInset,
                     sEdgeToEdgeTopPageColorSampling,
                     sEdgeToEdgeUseBackupNavbarInsets,
-                    sEnableAndroidSidePanelDevFeature,
                     sEnableAndroidSidePanelLogs,
                     sEnableAndroidSidePanelManualResizing,
                     sEnableAndroidSplitView,
-                    sEnableBrowserWindowInterfaceForCustomTabActivity,
                     sEnableXAxisActivityTransition,
                     sEnforceIncognitoIsolation,
                     sFixToolbarHairlineRegression,
@@ -1418,7 +1386,6 @@ public abstract class ChromeFeatureList {
                     sTabSwitcherMessagesOnDesktopWindowingKillSwitch,
                     sTabbedCctIfAllowedByEmbedder,
                     sTabbedCctIfEnabledByEmbedder,
-                    sThreeDotMenuBackButton,
                     sToolbarCaptureFixForSPAs,
                     sToolbarProgressBarRefactor,
                     sTtc,
@@ -1702,8 +1669,6 @@ public abstract class ChromeFeatureList {
                     "LowMemoryDeviceThresholdMB",
                     SysUtils.LOW_MEMORY_DEVICE_THRESHOLD_MB);
 
-    public static final BooleanCachedFeatureParam sAndroidAppRatingPromptBypassChecks =
-            newBooleanCachedFeatureParam(ANDROID_APP_RATING_PROMPT, "bypass_checks", false);
     public static final BooleanCachedFeatureParam
             sAndroidAppIntegrationMultiDataSourceSkipDeviceCheck =
                     newBooleanCachedFeatureParam(
@@ -1977,7 +1942,6 @@ public abstract class ChromeFeatureList {
             List.of(
                     // keep-sorted start
                     sAndroidAppIntegrationMultiDataSourceSkipDeviceCheck,
-                    sAndroidAppRatingPromptBypassChecks,
                     sAndroidBottomBarAlwaysUseFilledGlicIcon,
                     sAndroidBottomBarDefaultUserEnabled,
                     sAndroidBottomBarEducationAddressBarIphEnabled,

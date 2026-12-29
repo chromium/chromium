@@ -398,6 +398,7 @@ BASE_DECLARE_FEATURE(kXplatSyncedSetupThemes);
 // FeatureParams exposed to Java through the k*ParamsExposedToJava arrays.
 // Alphabetical:
 // go/keep-sorted start
+BASE_DECLARE_FEATURE_PARAM(bool, kAndroidAppRatingPromptBypassChecks);
 BASE_DECLARE_FEATURE_PARAM(bool, kAndroidDeviceSignalsDisclaimerClearConsent);
 BASE_DECLARE_FEATURE_PARAM(bool, kAndroidThemeResourceProviderForceLight);
 BASE_DECLARE_FEATURE_PARAM(bool, kEnableAndroidSidePanelDisableAnimations);

@@ -96,6 +96,7 @@ import org.chromium.chrome.browser.feed.FeedServiceBridge;
 import org.chromium.chrome.browser.feed.FeedServiceBridgeJni;
 import org.chromium.chrome.browser.feedback.FeedbackPolicyManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.glic.GlicUtils;
 import org.chromium.chrome.browser.gsa.GSAUtils;
@@ -1028,7 +1029,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
                         item(R.string.menu_report_issue)));
 
         Integer[] expectedActionBarItems =
-                ChromeFeatureList.sThreeDotMenuBackButton.isEnabled()
+                ChromeFeatures.ThreeDotMenuBackButton.isEnabled()
                         ? new Integer[] {
                             R.id.forward_menu_id,
                             R.id.back_menu_id,
@@ -1184,7 +1185,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         expectedTitles.add(item(R.string.menu_help));
 
         Integer[] expectedActionBarItems =
-                ChromeFeatureList.sThreeDotMenuBackButton.isEnabled()
+                ChromeFeatures.ThreeDotMenuBackButton.isEnabled()
                         ? new Integer[] {
                             R.id.forward_menu_id,
                             R.id.back_menu_id,
@@ -1352,7 +1353,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         assertMenuTitlesAreEqual(modelList, expectedTitles);
 
         Integer[] expectedActionBarItems =
-                ChromeFeatureList.sThreeDotMenuBackButton.isEnabled()
+                ChromeFeatures.ThreeDotMenuBackButton.isEnabled()
                         ? new Integer[] {
                             R.id.forward_menu_id,
                             R.id.back_menu_id,
@@ -1486,7 +1487,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         assertMenuTitlesAreEqual(modelList, expectedTitles);
 
         Integer[] expectedActionBarItems =
-                ChromeFeatureList.sThreeDotMenuBackButton.isEnabled()
+                ChromeFeatures.ThreeDotMenuBackButton.isEnabled()
                         ? new Integer[] {
                             R.id.forward_menu_id,
                             R.id.back_menu_id,
@@ -1717,7 +1718,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
                         item(R.string.menu_report_issue)));
 
         Integer[] expectedActionBarItems =
-                ChromeFeatureList.sThreeDotMenuBackButton.isEnabled()
+                ChromeFeatures.ThreeDotMenuBackButton.isEnabled()
                         ? new Integer[] {
                             R.id.forward_menu_id,
                             R.id.back_menu_id,

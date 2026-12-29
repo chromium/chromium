@@ -21,6 +21,7 @@ import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.mojom.WindowOpenDisposition;
 
@@ -163,7 +164,7 @@ public class BrowserUiUtils {
      * @return Whether the page info item should be moved to the app menu.
      */
     public static boolean isPageInfoMovedToAppMenu(Context context) {
-        return ChromeFeatureList.sAndroidPageInfoAsAppMenuItem.isEnabled()
+        return ChromeFeatures.AndroidPageInfoAsAppMenuItem.isEnabled()
                 && !DeviceFormFactor.isNonMultiDisplayContextOnTablet(context);
     }
 
