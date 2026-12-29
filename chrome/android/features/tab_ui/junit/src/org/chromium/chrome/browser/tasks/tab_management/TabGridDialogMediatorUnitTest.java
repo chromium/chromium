@@ -27,6 +27,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.spy;
@@ -67,6 +68,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -2528,11 +2530,74 @@ public class TabGridDialogMediatorUnitTest {
         // Mock that mTab2 is the current tab for the dialog.
         mCurrentTabSupplier.set(mTab2);
         mockTabsInGroup(TAB_GROUP_ID, tabGroup);
+        // A message card sits above the tabs, so mTab2 (second in the group) is the third card.
+        when(mDialogController.getIndexFromTabId(TAB2_ID)).thenReturn(2);
 
-        // Reset and confirm scroll index.
+        // Reset and confirm the dialog scrolls to mTab2's card, not its position in the group.
         assertTrue(mMediator.onReset(tabGroup));
 
-        assertEquals(1, mModel.get(TabGridDialogProperties.INITIAL_SCROLL_INDEX).intValue());
+        assertEquals(2, mModel.get(TabGridDialogProperties.INITIAL_SCROLL_INDEX).intValue());
+    }
+
+    @Test
+    public void testScrollToTab_NoCard_ScrollsToTop() {
+        List<Tab> tabGroup = new ArrayList<>(Arrays.asList(mTab1, mTab2));
+        createTabGroup(tabGroup, TAB_GROUP_ID);
+        mCurrentTabSupplier.set(mTab2);
+        // The list has no cards while tabs are still loading.
+        when(mDialogController.getIndexFromTabId(TAB2_ID)).thenReturn(TabModel.INVALID_TAB_INDEX);
+
+        assertTrue(mMediator.onReset(tabGroup));
+
+        assertEquals(0, mModel.get(TabGridDialogProperties.INITIAL_SCROLL_INDEX).intValue());
+    }
+
+    @Test
+    public void testScrollToTab_SharedGroup_AddsActivityCardBeforeLookup() {
+        List<Tab> tabGroup = new ArrayList<>(Arrays.asList(mTab1, mTab2));
+        createTabGroup(tabGroup, TAB_GROUP_ID);
+        mCurrentTabSupplier.set(mTab2);
+        setupSyncedGroup(/* isShared= */ true);
+        when(mDialogController.getIndexFromTabId(TAB2_ID)).thenReturn(2);
+
+        assertTrue(mMediator.onReset(tabGroup));
+
+        InOrder inOrder = inOrder(mDialogController);
+        inOrder.verify(mDialogController).addMessageCardItem(eq(0), any());
+        inOrder.verify(mDialogController).getIndexFromTabId(TAB2_ID);
+        assertEquals(2, mModel.get(TabGridDialogProperties.INITIAL_SCROLL_INDEX).intValue());
+    }
+
+    @Test
+    public void testScrollToTab_RestoreCompleted_UpdatesScrollPositionWhenVisible() {
+        List<Tab> tabGroup = new ArrayList<>(Arrays.asList(mTab1, mTab2));
+        createTabGroup(tabGroup, TAB_GROUP_ID);
+        mCurrentTabSupplier.set(mTab2);
+        when(mDialogController.getIndexFromTabId(TAB2_ID)).thenReturn(TabModel.INVALID_TAB_INDEX);
+        assertTrue(mMediator.onReset(tabGroup));
+        assertEquals(0, mModel.get(TabGridDialogProperties.INITIAL_SCROLL_INDEX).intValue());
+
+        when(mDialogController.getIndexFromTabId(TAB2_ID)).thenReturn(2);
+        mTabModelObserverCaptor.getValue().restoreCompleted();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(2, mModel.get(TabGridDialogProperties.INITIAL_SCROLL_INDEX).intValue());
+    }
+
+    @Test
+    public void testScrollToTab_RestoreCompleted_IgnoredWhenHidden() {
+        List<Tab> tabGroup = new ArrayList<>(Arrays.asList(mTab1, mTab2));
+        createTabGroup(tabGroup, TAB_GROUP_ID);
+        mCurrentTabSupplier.set(mTab2);
+        when(mDialogController.getIndexFromTabId(TAB2_ID)).thenReturn(TabModel.INVALID_TAB_INDEX);
+        assertTrue(mMediator.onReset(tabGroup));
+        clearInvocations(mDialogController);
+        mModel.set(TabGridDialogProperties.IS_DIALOG_VISIBLE, false);
+
+        mTabModelObserverCaptor.getValue().restoreCompleted();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mDialogController, never()).getIndexFromTabId(anyInt());
     }
 
     @Test

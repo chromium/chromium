@@ -68,6 +68,7 @@ import org.chromium.chrome.browser.tabmodel.TabGroupTitleUtils;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabGroupCreationCallback;
 import org.chromium.chrome.browser.tabmodel.TabGroupUtils.TabMovedCallback;
+import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
@@ -218,6 +219,14 @@ public class TabGridDialogMediator
          * @param messageType The type of message to look for.
          */
         boolean messageCardExists(@MessageType int messageType);
+
+        /**
+         * Returns the position of a tab's card in the dialog's list, counting message cards above
+         * it, or {@link TabList#INVALID_TAB_INDEX} if the list has no card for the tab.
+         *
+         * @param tabId The ID of the tab to look for.
+         */
+        int getIndexFromTabId(@TabId int tabId);
 
         /**
          * Sets the content sensitivity on the dialog view.
@@ -524,6 +533,17 @@ public class TabGridDialogMediator
                         mReselectableSnapshot = null;
                         // Allow this to update while invisible so the snackbar updates correctly.
                         dismissAllSnackbars();
+                    }
+
+                    @Override
+                    public void restoreCompleted() {
+                        if (!isVisible()) return;
+                        // Post so FlatTabListDataProvider finishes populating the list first.
+                        PostTask.postTask(
+                                TaskTraits.UI_DEFAULT,
+                                () -> {
+                                    if (isVisible()) updateDialogScrollPosition();
+                                });
                     }
 
                     private void dismissAllSnackbars() {
@@ -942,8 +962,10 @@ public class TabGridDialogMediator
             mModel.set(TabGridDialogProperties.INITIAL_SCROLL_INDEX, 0);
             return;
         }
-        List<Tab> relatedTabs = getTabsInGroup(mCurrentTabGroupId);
-        int initialPosition = relatedTabs.indexOf(currentTab);
+        // The list may already start with message cards (e.g. collaboration activity), so scroll
+        // to the tab's card in the list rather than to its position in the group. The list can
+        // still be empty while tabs load, so start at the top if the card is missing.
+        int initialPosition = Math.max(0, mDialogController.getIndexFromTabId(currentTab.getId()));
         mModel.set(TabGridDialogProperties.INITIAL_SCROLL_INDEX, initialPosition);
     }
 

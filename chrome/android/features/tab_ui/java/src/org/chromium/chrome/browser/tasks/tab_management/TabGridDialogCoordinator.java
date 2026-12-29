@@ -44,6 +44,7 @@ import org.chromium.chrome.browser.data_sharing.ui.shared_image_tiles.SharedImag
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab_ui.RecyclerViewPosition;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tab_ui.TabContentManagerThumbnailProvider;
@@ -643,6 +644,13 @@ public class TabGridDialogCoordinator implements TabGridDialogMediator.DialogCon
     @Override
     public boolean messageCardExists(@MessageType int messageType) {
         return mTabListCoordinator.specialItemExists(messageType);
+    }
+
+    @Override
+    public int getIndexFromTabId(@TabId int tabId) {
+        // Call getTabIndexFromTabId() for this tab's exact card because TabListCoordinator's
+        // getIndexFromTabId() can fall back to the group's first card.
+        return mTabListCoordinator.getTabIndexFromTabId(tabId);
     }
 
     @Override
