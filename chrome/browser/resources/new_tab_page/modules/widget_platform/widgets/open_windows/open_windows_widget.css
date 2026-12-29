@@ -13,14 +13,13 @@
 }
 
 #windowsGrid {
-  align-content: start;
   display: grid;
   flex: 1;
   gap: 8px;
-  grid-auto-rows: 120px;
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  grid-template-columns: repeat(var(--grid-cols, 2), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--grid-rows, 2), minmax(0, 1fr));
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .window-card {
@@ -33,6 +32,7 @@
   font-family: inherit;
   gap: 2px;
   justify-content: flex-end;
+  min-height: 0;
   min-width: 0;
   overflow: hidden;
   padding: 10px;
@@ -50,6 +50,53 @@
 .window-card:focus-visible {
   box-shadow: var(--ntp-focus-shadow, 0 0 0 2px var(--cr-focus-outline-color));
   outline: none;
+}
+
+.new-window-tile {
+  align-items: center;
+  background: none;
+  border: 1px dashed var(--color-new-tab-page-module-open-windows-new-window-border);
+  border-radius: 12px;
+  color: var(--color-new-tab-page-primary-foreground);
+  cursor: pointer;
+  display: flex;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  justify-content: center;
+  line-height: 20px;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 10px;
+  text-align: center;
+}
+
+.new-window-tile:hover {
+  background-color: var(--color-new-tab-page-module-item-background-hovered);
+}
+
+.new-window-tile:focus-visible {
+  box-shadow: var(--ntp-focus-shadow, 0 0 0 2px var(--cr-focus-outline-color));
+  outline: none;
+}
+
+.more-windows-tile {
+  align-items: center;
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: 12px;
+  box-sizing: border-box;
+  color: var(--color-new-tab-page-primary-foreground);
+  display: flex;
+  font-size: 13px;
+  font-weight: 500;
+  justify-content: center;
+  line-height: 20px;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 10px;
+  text-align: center;
 }
 
 .window-title,
@@ -98,5 +145,19 @@
 
   .window-card[current] {
     border-color: Highlight;
+  }
+
+  .new-window-tile {
+    border-color: ButtonBorder;
+  }
+
+  .more-windows-tile {
+    border: 1px solid ButtonBorder;
+  }
+
+  .window-card:focus-visible,
+  .new-window-tile:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

@@ -277,6 +277,9 @@ void AddGeneratedThemeComprehensiveColors(ui::ColorMixer& mixer) {
 
   mixer[kColorNewTabPageModuleControlBorder] = SelectBasedOnWhiteNtpBackground(
       gfx::kGoogleGrey300, kColorNewTabPageBackground);
+  mixer[kColorNewTabPageModuleOpenWindowsNewWindowBorder] =
+      SelectBasedOnWhiteNtpBackground(gfx::kGoogleGrey300,
+                                      kColorNewTabPageBackground);
   mixer[kColorNewTabPageModuleElementDivider] = {
       kColorNewTabPageModuleBackground};
   mixer[kColorNewTabPageMostVisitedForeground] = SelectBasedOnDarkInput(
@@ -598,6 +601,7 @@ void AddNewTabPageColorMixer(ui::ColorProvider* provider,
     mixer[kColorNewTabPageBorder] = {border_color};
     mixer[kColorNewTabPageLogo] = {kColorNewTabPageLogoUnthemedLight};
     mixer[kColorNewTabPageModuleControlBorder] = {border_color};
+    mixer[kColorNewTabPageModuleOpenWindowsNewWindowBorder] = {border_color};
     mixer[kColorNewTabPageMostVisitedForeground] = {
         dark_mode ? SK_ColorWHITE : gfx::kGoogleGrey800};
     mixer[kColorNewTabPageText] = {dark_mode ? gfx::kGoogleGrey200

@@ -448,6 +448,7 @@
   E_CPONLY(kColorNewTabPageModuleItemBackground) \
   E_CPONLY(kColorNewTabPageModuleItemBackgroundHovered) \
   E_CPONLY(kColorNewTabPageModuleLaunchpadErrorForeground) \
+  E_CPONLY(kColorNewTabPageModuleOpenWindowsNewWindowBorder) \
   E_CPONLY(kColorNewTabPageModuleScrollButtonBackground) \
   E_CPONLY(kColorNewTabPageModuleScrollButtonBackgroundHovered) \
   E_CPONLY(kColorNewTabPageModuleTabGroupsGrey) \

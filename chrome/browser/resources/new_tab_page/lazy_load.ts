@@ -116,7 +116,7 @@ export type {WidgetOrderChangedEvent} from './modules/widget_platform/widget_pla
 export {WidgetPlatformProxy} from './modules/widget_platform/widget_platform_proxy.js';
 export type {PresetDetailsListener, WidgetPlatformStateListener} from './modules/widget_platform/widget_platform_proxy.js';
 export {SIGN_IN_URL, WidgetSignInPromptElement} from './modules/widget_platform/widget_sign_in_prompt.js';
-export {openWindowsDescriptor, OpenWindowsWidgetElement} from './modules/widget_platform/widgets/open_windows/open_windows_widget.js';
+export {computeOpenWindowsGridLayout, openWindowsDescriptor, OpenWindowsWidgetElement} from './modules/widget_platform/widgets/open_windows/open_windows_widget.js';
 export {recentlyClosedDescriptor, RecentlyClosedWidgetElement, REOPENED_DISPLAY_DURATION_MS} from './modules/widget_platform/widgets/recently_closed/recently_closed_widget.js';
 export {calculateSnappedSpan} from './modules/widget_resize_controller.js';
 export {NtpComposeboxElement} from './ntp_composebox.js';

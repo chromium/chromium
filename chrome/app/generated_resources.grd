@@ -8895,8 +8895,11 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_WIDGET_OPEN_WINDOWS_TITLE" desc="Title for the Open Windows widget on the New Tab Page.">
         Open windows
       </message>
-      <message name="IDS_NTP_WIDGET_OPEN_WINDOWS_OPEN_NEW_WINDOW" desc="Button text in the footer of the Open Windows widget on the New Tab Page to open a new browser window.">
-        Open new window
+      <message name="IDS_NTP_WIDGET_OPEN_WINDOWS_OPEN_NEW_WINDOW" desc="Text for the footer button and for the dashed tile in the Open Windows widget on the New Tab Page. Each opens a new browser window.">
+        New window
+      </message>
+      <message name="IDS_NTP_WIDGET_OPEN_WINDOWS_MORE_WINDOWS" desc="Label on the last tile of the Open Windows widget on the New Tab Page. Shown when the widget has more open browser windows than tiles; COUNT is how many windows have no tile and is always >= 2.">
+        +<ph name="COUNT">$1<ex>3</ex></ph> more
       </message>
       <message name="IDS_NTP_WIDGET_OPEN_WINDOWS_CURRENT_WINDOW_TITLE" desc="Title for the current browser window in the Open Windows widget on the New Tab Page.">
         This window

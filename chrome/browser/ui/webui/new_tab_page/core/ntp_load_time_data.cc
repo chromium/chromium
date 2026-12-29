@@ -750,6 +750,8 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       {"widgetsOpenWindowsTitle", IDS_NTP_WIDGET_OPEN_WINDOWS_TITLE},
       {"widgetsOpenWindowsOpenNewWindow",
        IDS_NTP_WIDGET_OPEN_WINDOWS_OPEN_NEW_WINDOW},
+      {"widgetsOpenWindowsMoreWindows",
+       IDS_NTP_WIDGET_OPEN_WINDOWS_MORE_WINDOWS},
 
       {"mobilePromoDescription", IDS_NTP_MOBILE_PROMO_DESCRIPTION},
       {"mobilePromoHeader", IDS_NTP_MOBILE_PROMO_HEADER},

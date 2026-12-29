@@ -204,6 +204,8 @@ void AddMaterialNewTabPageColorMixer(ui::ColorProvider* provider,
       ui::kColorSysOnTonalContainer};
 
   mixer[kColorNewTabPageModuleLaunchpadErrorForeground] = {ui::kColorSysError};
+  mixer[kColorNewTabPageModuleOpenWindowsNewWindowBorder] = {
+      ui::kColorSysNeutralOutline};
 
   // Onboarding banner colors.
   mixer[kColorNewTabPageOnboardingBannerBackground] = {
