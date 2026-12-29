@@ -190,6 +190,7 @@ struct UsbDeviceHandleUsbfs::Transfer final {
   ~Transfer();
 
   void* operator new(std::size_t size, size_t number_of_iso_packets);
+  void operator delete(void* p);
   void RunCallback(UsbTransferStatus status, size_t bytes_transferred);
   void RunIsochronousCallback(std::vector<UsbIsochronousPacketPtr> packets);
 
@@ -554,6 +555,15 @@ void* UsbDeviceHandleUsbfs::Transfer::operator new(
       sizeof(urb) + sizeof(urb.iso_frame_desc[0]) * number_of_iso_packets));
   transfer->urb.number_of_packets = number_of_iso_packets;
   return p;
+}
+
+void UsbDeviceHandleUsbfs::Transfer::operator delete(void* p) {
+  // Transfer::operator new allocates extra trailing space for
+  // `urb.iso_frame_desc`. Use an unsized class-specific operator delete so
+  // sized deallocation does not pass `sizeof(Transfer)` to global
+  // `operator delete(void*, size_t)`.
+  static_assert(alignof(Transfer) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
+  ::operator delete(p);
 }
 
 void UsbDeviceHandleUsbfs::Transfer::RunCallback(UsbTransferStatus status,

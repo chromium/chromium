@@ -4,11 +4,17 @@
 
 #include "services/device/usb/usb_device_handle_usbfs.h"
 
+#include <linux/usb/ch9.h>
 #include <linux/usbdevice_fs.h>
 
+#include <cerrno>
+#include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
+#include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/files/scoped_file.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ref_counted_memory.h"
@@ -168,7 +174,14 @@ class UsbDeviceHandleUsbfsTest : public ::testing::Test {
     mojom::UsbConfigurationInfoPtr config = BuildUsbConfigurationInfoPtr(
         /*configuration_value=*/0, /*self_powered=*/false,
         /*remote_wakeup=*/false, /*maximum_power=*/0);
-    config->interfaces.push_back(CreateInterface(0));
+    mojom::UsbInterfaceInfoPtr interface0 = CreateInterface(0);
+    interface0->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+        /*address=*/USB_DIR_IN | 1, /*attributes=*/USB_ENDPOINT_XFER_ISOC,
+        /*maximum_packet_size=*/64, /*polling_interval=*/1));
+    interface0->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+        /*address=*/USB_DIR_OUT | 1, /*attributes=*/USB_ENDPOINT_XFER_ISOC,
+        /*maximum_packet_size=*/64, /*polling_interval=*/1));
+    config->interfaces.push_back(std::move(interface0));
     config->interfaces.push_back(CreateInterface(1));
     config->interfaces.push_back(CreateInterface(2));
     usb_device_->AddMockConfig(std::move(config));
@@ -202,7 +215,6 @@ class UsbDeviceHandleUsbfsTest : public ::testing::Test {
     return handle;
   }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
   static scoped_refptr<TestUsbDeviceHandleUsbfs> CreateTestHandle(
       scoped_refptr<UsbDevice> usb_device,
       scoped_refptr<base::SequencedTaskRunner> blocking_task_runner,
@@ -214,7 +226,6 @@ class UsbDeviceHandleUsbfsTest : public ::testing::Test {
     usb_device->handles().push_back(handle.get());
     return handle;
   }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_ANDROID)
   static scoped_refptr<TestAndroidUsbDeviceHandleUsbfs> CreateAndroidTestHandle(
@@ -913,6 +924,215 @@ TEST_F(UsbDeviceHandleUsbfsTest, CloseCalledReentrantlyFromTransferCallback) {
   ASSERT_TRUE(destroyed_future.Wait());
 }
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+
+// Verifies that completing an isochronous IN transfer with trailing
+// `usbdevfs_iso_packet_desc` entries frees `Transfer` without a PartitionAlloc
+// sized-deallocation bucket mismatch (crbug.com/600188541).
+TEST_F(UsbDeviceHandleUsbfsTest, IsochronousTransferInCompletes) {
+  scoped_refptr<base::SequencedTaskRunner> blocking_task_runner =
+      UsbService::CreateBlockingTaskRunner();
+  auto helper =
+      std::make_unique<testing::NiceMock<MockBlockingTaskRunnerHelper>>();
+  MockBlockingTaskRunnerHelper* helper_ptr = helper.get();
+
+  TestFuture<void> destroyed_future;
+  auto handle =
+      CreateTestHandle(usb_device_, blocking_task_runner, std::move(helper),
+                       destroyed_future.GetCallback());
+
+  TestFuture<bool> claim_future;
+  handle->ClaimInterface(0, claim_future.GetCallback());
+  ASSERT_TRUE(claim_future.Get());
+
+  // Use 32 packets so `sizeof(Transfer) + kNumPackets *
+  // sizeof(usbdevfs_iso_packet_desc)` crosses a PartitionAlloc bucket boundary.
+  constexpr size_t kNumPackets = 32;
+  constexpr uint32_t kPacketLength = 64;
+  std::vector<uint32_t> packet_lengths(kNumPackets, kPacketLength);
+
+  usbdevfs_urb* submitted_urb = nullptr;
+  EXPECT_CALL(*handle, SubmitUrb).WillOnce([&submitted_urb](usbdevfs_urb* urb) {
+    submitted_urb = urb;
+    return 0;
+  });
+
+  TestFuture<scoped_refptr<base::RefCountedBytes>,
+             std::vector<mojom::UsbIsochronousPacketPtr>>
+      transfer_future;
+  handle->IsochronousTransferIn(/*endpoint_number=*/1, packet_lengths,
+                                /*timeout=*/0, transfer_future.GetCallback());
+
+  ASSERT_NE(submitted_urb, nullptr);
+  EXPECT_EQ(submitted_urb->type, USBDEVFS_URB_TYPE_ISO);
+  EXPECT_EQ(submitted_urb->endpoint, USB_DIR_IN | 1);
+  ASSERT_EQ(submitted_urb->number_of_packets, static_cast<int>(kNumPackets));
+  EXPECT_EQ(submitted_urb->buffer_length,
+            static_cast<int>(kNumPackets * kPacketLength));
+
+  submitted_urb->status = 0;
+  // SAFETY: UsbDeviceHandleUsbfs::Transfer::operator new allocates
+  // `number_of_packets` trailing `usbdevfs_iso_packet_desc` entries after
+  // `submitted_urb`.
+  auto iso_frame_desc =
+      UNSAFE_BUFFERS(base::span(submitted_urb->iso_frame_desc, kNumPackets));
+  for (auto& desc : iso_frame_desc) {
+    EXPECT_EQ(desc.length, kPacketLength);
+    desc.actual_length = kPacketLength;
+    desc.status = 0;
+  }
+
+  // Reap the URB on `blocking_task_runner` so `TransferComplete()` runs the
+  // callback and deletes the over-allocated `Transfer`.
+  blocking_task_runner->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([helper_ptr, submitted_urb]() {
+        helper_ptr->NotifyReapedUrbs({submitted_urb});
+      }));
+
+  auto [buffer, packets] = transfer_future.Take();
+  ASSERT_NE(buffer, nullptr);
+  EXPECT_EQ(buffer->size(), kNumPackets * kPacketLength);
+  ASSERT_EQ(packets.size(), kNumPackets);
+  for (const auto& packet : packets) {
+    EXPECT_EQ(packet->length, kPacketLength);
+    EXPECT_EQ(packet->transferred_length, kPacketLength);
+    EXPECT_EQ(packet->status, mojom::UsbTransferStatus::COMPLETED);
+  }
+
+  handle->Close();
+  handle.reset();
+  ASSERT_TRUE(destroyed_future.Wait());
+}
+
+// Verifies that completing an isochronous OUT transfer with trailing
+// `usbdevfs_iso_packet_desc` entries frees `Transfer` without a PartitionAlloc
+// sized-deallocation bucket mismatch (crbug.com/600188541).
+TEST_F(UsbDeviceHandleUsbfsTest, IsochronousTransferOutCompletes) {
+  scoped_refptr<base::SequencedTaskRunner> blocking_task_runner =
+      UsbService::CreateBlockingTaskRunner();
+  auto helper =
+      std::make_unique<testing::NiceMock<MockBlockingTaskRunnerHelper>>();
+  MockBlockingTaskRunnerHelper* helper_ptr = helper.get();
+
+  TestFuture<void> destroyed_future;
+  auto handle =
+      CreateTestHandle(usb_device_, blocking_task_runner, std::move(helper),
+                       destroyed_future.GetCallback());
+
+  TestFuture<bool> claim_future;
+  handle->ClaimInterface(0, claim_future.GetCallback());
+  ASSERT_TRUE(claim_future.Get());
+
+  // Use 32 packets so `sizeof(Transfer) + kNumPackets *
+  // sizeof(usbdevfs_iso_packet_desc)` crosses a PartitionAlloc bucket boundary.
+  constexpr size_t kNumPackets = 32;
+  constexpr uint32_t kPacketLength = 64;
+  std::vector<uint32_t> packet_lengths(kNumPackets, kPacketLength);
+  auto out_buffer =
+      base::MakeRefCounted<base::RefCountedBytes>(kNumPackets * kPacketLength);
+
+  usbdevfs_urb* submitted_urb = nullptr;
+  EXPECT_CALL(*handle, SubmitUrb).WillOnce([&submitted_urb](usbdevfs_urb* urb) {
+    submitted_urb = urb;
+    return 0;
+  });
+
+  TestFuture<scoped_refptr<base::RefCountedBytes>,
+             std::vector<mojom::UsbIsochronousPacketPtr>>
+      transfer_future;
+  handle->IsochronousTransferOut(/*endpoint_number=*/1, out_buffer,
+                                 packet_lengths, /*timeout=*/0,
+                                 transfer_future.GetCallback());
+
+  ASSERT_NE(submitted_urb, nullptr);
+  EXPECT_EQ(submitted_urb->type, USBDEVFS_URB_TYPE_ISO);
+  EXPECT_EQ(submitted_urb->endpoint, USB_DIR_OUT | 1);
+  ASSERT_EQ(submitted_urb->number_of_packets, static_cast<int>(kNumPackets));
+  EXPECT_EQ(submitted_urb->buffer_length,
+            static_cast<int>(kNumPackets * kPacketLength));
+
+  submitted_urb->status = 0;
+  // SAFETY: UsbDeviceHandleUsbfs::Transfer::operator new allocates
+  // `number_of_packets` trailing `usbdevfs_iso_packet_desc` entries after
+  // `submitted_urb`.
+  auto iso_frame_desc =
+      UNSAFE_BUFFERS(base::span(submitted_urb->iso_frame_desc, kNumPackets));
+  for (auto& desc : iso_frame_desc) {
+    EXPECT_EQ(desc.length, kPacketLength);
+    desc.actual_length = kPacketLength;
+    desc.status = 0;
+  }
+
+  // Reap the URB on `blocking_task_runner` so `TransferComplete()` runs the
+  // callback and deletes the over-allocated `Transfer`.
+  blocking_task_runner->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([helper_ptr, submitted_urb]() {
+        helper_ptr->NotifyReapedUrbs({submitted_urb});
+      }));
+
+  auto [buffer, packets] = transfer_future.Take();
+  EXPECT_EQ(buffer, out_buffer);
+  ASSERT_EQ(packets.size(), kNumPackets);
+  for (const auto& packet : packets) {
+    EXPECT_EQ(packet->length, kPacketLength);
+    EXPECT_EQ(packet->transferred_length, kPacketLength);
+    EXPECT_EQ(packet->status, mojom::UsbTransferStatus::COMPLETED);
+  }
+
+  handle->Close();
+  handle.reset();
+  ASSERT_TRUE(destroyed_future.Wait());
+}
+
+// Verifies that an immediate `SubmitUrb()` failure for an isochronous transfer
+// deletes the over-allocated `Transfer` without a PartitionAlloc
+// sized-deallocation bucket mismatch (crbug.com/600188541).
+TEST_F(UsbDeviceHandleUsbfsTest, IsochronousTransferSubmitFailure) {
+  scoped_refptr<base::SequencedTaskRunner> blocking_task_runner =
+      UsbService::CreateBlockingTaskRunner();
+  auto helper =
+      std::make_unique<testing::NiceMock<MockBlockingTaskRunnerHelper>>();
+
+  TestFuture<void> destroyed_future;
+  auto handle =
+      CreateTestHandle(usb_device_, blocking_task_runner, std::move(helper),
+                       destroyed_future.GetCallback());
+
+  TestFuture<bool> claim_future;
+  handle->ClaimInterface(0, claim_future.GetCallback());
+  ASSERT_TRUE(claim_future.Get());
+
+  // Use 32 packets so `sizeof(Transfer) + kNumPackets *
+  // sizeof(usbdevfs_iso_packet_desc)` crosses a PartitionAlloc bucket boundary.
+  constexpr size_t kNumPackets = 32;
+  constexpr uint32_t kPacketLength = 64;
+  std::vector<uint32_t> packet_lengths(kNumPackets, kPacketLength);
+
+  EXPECT_CALL(*handle, SubmitUrb).WillOnce([](usbdevfs_urb*) {
+    errno = ENODEV;
+    return -1;
+  });
+
+  TestFuture<scoped_refptr<base::RefCountedBytes>,
+             std::vector<mojom::UsbIsochronousPacketPtr>>
+      transfer_future;
+  // Failed submission frees `Transfer` immediately upon returning from
+  // `IsochronousTransferInternal()`.
+  handle->IsochronousTransferIn(/*endpoint_number=*/1, packet_lengths,
+                                /*timeout=*/0, transfer_future.GetCallback());
+
+  auto [buffer, packets] = transfer_future.Take();
+  EXPECT_EQ(buffer, nullptr);
+  ASSERT_EQ(packets.size(), kNumPackets);
+  for (const auto& packet : packets) {
+    EXPECT_EQ(packet->length, kPacketLength);
+    EXPECT_EQ(packet->transferred_length, 0u);
+    EXPECT_EQ(packet->status, mojom::UsbTransferStatus::TRANSFER_ERROR);
+  }
+
+  handle->Close();
+  handle.reset();
+  ASSERT_TRUE(destroyed_future.Wait());
+}
 
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(UsbDeviceHandleUsbfsTest,
