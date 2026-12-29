@@ -36,6 +36,7 @@
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/base/url_util.h"
 #include "url/gurl.h"
+#include "url/scheme_host_port.h"
 
 namespace google_util {
 
@@ -359,6 +360,23 @@ bool MatchesGoogleSearchHostOverride(std::string_view host) {
   }
   const std::string search_host_override = GetGoogleSearchHostOverride();
   return !search_host_override.empty() && host == search_host_override;
+}
+
+GURL ApplyGoogleSearchHostOverride(const GURL& url) {
+  static const base::NoDestructor<url::SchemeHostPort> kGoogleHomepage{
+      GURL(kGoogleHomepageURL)};
+  // Compare outer SchemeHostPort rather than url::IsSameOriginWith() so
+  // blob:/filesystem: URLs with an inner www.google.com origin are not matched.
+  if (url::SchemeHostPort(url) != *kGoogleHomepage) {
+    return url;
+  }
+  const std::string search_host_override = GetGoogleSearchHostOverride();
+  if (search_host_override.empty()) {
+    return url;
+  }
+  GURL::Replacements replacements;
+  replacements.SetHostStr(search_host_override);
+  return url.ReplaceComponents(replacements);
 }
 
 bool IsGoogleDomainUrl(const GURL& url,

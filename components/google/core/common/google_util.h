@@ -111,6 +111,13 @@ std::string GetGoogleSearchHostOverride();
 // google.com subdomains.
 bool MatchesGoogleSearchHostOverride(std::string_view host);
 
+// If `url` is an HTTPS URL with the same host and default port as
+// kGoogleHomepageURL, returns `url` with its host replaced by
+// GetGoogleSearchHostOverride() when the override is active (preserving
+// path, query, and ref), or `url` unchanged otherwise. For all other URLs,
+// returns `url` unchanged without querying the feature.
+[[nodiscard]] GURL ApplyGoogleSearchHostOverride(const GURL& url);
+
 // WARNING: The following IsGoogleXXX() functions use heuristics to rule out
 // "obviously false" answers.  They do NOT guarantee that the string in question
 // is actually on a Google-owned domain, just that it looks plausible.

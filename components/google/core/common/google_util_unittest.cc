@@ -522,6 +522,8 @@ TEST(GoogleUtilTest, GoogleSearchHostOverrideWithoutFeatureList) {
       IsGoogleHostname("alt.google.com", google_util::DISALLOW_SUBDOMAIN));
   EXPECT_TRUE(
       IsGoogleHostname("www.google.com", google_util::DISALLOW_SUBDOMAIN));
+  const GURL url("https://www.google.com/search?q=a");
+  EXPECT_EQ(url, google_util::ApplyGoogleSearchHostOverride(url));
 
   base::FeatureList::ResetEarlyFeatureAccessTrackerForTesting();
 }
@@ -578,6 +580,8 @@ TEST(GoogleUtilTest, GoogleSearchHostOverrideWithEmptyHost) {
   EXPECT_EQ(std::string(), google_util::GetGoogleSearchHostOverride());
   EXPECT_FALSE(google_util::MatchesGoogleSearchHostOverride(""));
   EXPECT_FALSE(IsGoogleHostname("", google_util::DISALLOW_SUBDOMAIN));
+  const GURL url("https://www.google.com/search?q=a");
+  EXPECT_EQ(url, google_util::ApplyGoogleSearchHostOverride(url));
 }
 
 TEST(GoogleUtilTest, GoogleSearchHostOverrideRejectsInvalidHosts) {
@@ -594,6 +598,40 @@ TEST(GoogleUtilTest, GoogleSearchHostOverrideRejectsInvalidHosts) {
   }
 }
 
+TEST(GoogleUtilTest, ApplyGoogleSearchHostOverride) {
+  const GURL url("https://www.google.com/search?q=a#b");
+  EXPECT_EQ(url, google_util::ApplyGoogleSearchHostOverride(url));
+
+  base::test::ScopedFeatureList feature_list;
+  EnableGoogleSearchHostOverride(feature_list, "alt.google.com");
+
+  for (const char* non_matching_url :
+       {"", "http://www.google.com/search",
+        "https://www.google.com:8080/search", "https://www.google.com./search",
+        "https://google.com/search", "https://www.google.co.uk/search",
+        "https://alt.google.com/search", "https://lens.google.com/search",
+        "wss://www.google.com/",
+        "blob:https://www.google.com/00000000-0000-0000-0000-000000000000",
+        "filesystem:https://www.google.com/temporary/search"}) {
+    const GURL other_url(non_matching_url);
+    EXPECT_EQ(other_url, google_util::ApplyGoogleSearchHostOverride(other_url))
+        << non_matching_url;
+  }
+
+  // Non-matching URLs leave the field trial inactive.
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(google_util::kGoogleSearchHostOverride);
+  ASSERT_TRUE(trial);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  EXPECT_EQ(GURL("https://alt.google.com/search?q=a#b"),
+            google_util::ApplyGoogleSearchHostOverride(url));
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+  EXPECT_EQ(GURL("https://alt.google.com/search?q=a"),
+            google_util::ApplyGoogleSearchHostOverride(
+                GURL("https://www.google.com:443/search?q=a")));
+}
+
 TEST(GoogleUtilTest, GoogleSearchHostOverrideIgnoredWithCommandLineBaseURL) {
   base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
       switches::kGoogleBaseURL, "http://www.foo.com/");
@@ -602,6 +640,8 @@ TEST(GoogleUtilTest, GoogleSearchHostOverrideIgnoredWithCommandLineBaseURL) {
 
   EXPECT_EQ(std::string(), google_util::GetGoogleSearchHostOverride());
   EXPECT_FALSE(IsSearch("https://alt.google.com/search?q=a"));
+  const GURL url("https://www.google.com/search?q=a");
+  EXPECT_EQ(url, google_util::ApplyGoogleSearchHostOverride(url));
 
   // The override is ignored without activating its field trial.
   base::FieldTrial* trial =

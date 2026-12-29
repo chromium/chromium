@@ -16,9 +16,11 @@ namespace google_util {
 // Experiment: when enabled, search result pages of the built-in Google search
 // engine are served from the google.com subdomain given by
 // kGoogleSearchHostOverrideHostname instead of the Google base URL host. Read
-// these only through google_util::GetGoogleSearchHostOverride(). Remove this
-// file, and every caller of GetGoogleSearchHostOverride() and
-// MatchesGoogleSearchHostOverride(), once the experiment concludes.
+// these only through google_util::GetGoogleSearchHostOverride().
+//
+// TODO(crbug.com/598274344): Remove this file, and every caller of
+// GetGoogleSearchHostOverride(), MatchesGoogleSearchHostOverride(), and
+// ApplyGoogleSearchHostOverride(), once the experiment concludes.
 //
 // These live in their own component, rather than in the google_util static
 // library, so that component builds, which link google_util into multiple
