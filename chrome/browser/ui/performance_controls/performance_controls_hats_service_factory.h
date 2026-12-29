@@ -5,10 +5,17 @@
 #ifndef CHROME_BROWSER_UI_PERFORMANCE_CONTROLS_PERFORMANCE_CONTROLS_HATS_SERVICE_FACTORY_H_
 #define CHROME_BROWSER_UI_PERFORMANCE_CONTROLS_PERFORMANCE_CONTROLS_HATS_SERVICE_FACTORY_H_
 
-#include "base/no_destructor.h"
+#include <memory>
+
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service.h"
-#include "chrome/browser/ui/performance_controls/performance_controls_hats_service.h"
+
+class PerformanceControlsHatsService;
+class Profile;
+
+namespace base {
+template <typename T>
+class NoDestructor;
+}
 
 class PerformanceControlsHatsServiceFactory
     : public ProfileKeyedServiceFactory {

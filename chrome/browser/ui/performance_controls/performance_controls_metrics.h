@@ -5,12 +5,18 @@
 #ifndef CHROME_BROWSER_UI_PERFORMANCE_CONTROLS_PERFORMANCE_CONTROLS_METRICS_H_
 #define CHROME_BROWSER_UI_PERFORMANCE_CONTROLS_PERFORMANCE_CONTROLS_METRICS_H_
 
+#include <memory>
+
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/performance_manager/public/user_tuning/performance_detection_manager.h"
-#include "components/metrics/daily_event.h"
-#include "components/prefs/pref_registry_simple.h"
-#include "components/prefs/pref_service.h"
+
+class PrefRegistrySimple;
+class PrefService;
+
+namespace metrics {
+class DailyEvent;
+}
 
 // Enums for histograms:
 // These values are persisted to logs. Entries should not be renumbered and

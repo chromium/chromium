@@ -4,8 +4,9 @@
 
 #include "chrome/browser/ui/performance_controls/performance_controls_hats_service_factory.h"
 
-#include "chrome/browser/browser_process.h"
+#include "base/no_destructor.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/hats/hats_service.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/performance_controls/performance_controls_hats_service.h"

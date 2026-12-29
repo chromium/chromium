@@ -8,14 +8,11 @@
 #include <concepts>
 
 #include "base/strings/strcat.h"
-#include "base/test/bind.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/performance_controls/test_support/memory_saver_browser_test_mixin.h"
 #include "chrome/test/base/in_process_browser_test.h"
-#include "chrome/test/interaction/interaction_test_util_browser.h"
-#include "chrome/test/interaction/interactive_browser_test.h"
 #include "content/public/test/browser_test_utils.h"
-#include "ui/base/interaction/interactive_test.h"
+#include "ui/base/interaction/element_identifier.h"
 
 // Template to be used as a mixin class for memory saver tests extending
 // InProcessBrowserTest.

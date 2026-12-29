@@ -6,14 +6,10 @@
 
 #include "base/byte_size.h"
 #include "base/system/sys_info.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "components/feature_engagement/public/feature_constants.h"
-#include "components/performance_manager/public/features.h"
-#include "components/performance_manager/public/user_tuning/prefs.h"
-#include "components/prefs/pref_service.h"
 
 // Devices with at least 16 GB of total memory should never be shown the memory
 // saver opt-in IPH.

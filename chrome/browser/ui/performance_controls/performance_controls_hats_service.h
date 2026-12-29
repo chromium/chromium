@@ -13,8 +13,9 @@
 #include "base/time/time.h"
 #include "chrome/browser/performance_manager/public/user_tuning/battery_saver_mode_manager.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
-#include "chrome/browser/profiles/profile.h"
 #include "components/keyed_service/core/keyed_service.h"
+
+class Profile;
 
 class PerformanceControlsHatsService
     : public KeyedService,

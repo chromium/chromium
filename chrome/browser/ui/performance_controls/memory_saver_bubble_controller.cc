@@ -4,8 +4,6 @@
 
 #include "chrome/browser/ui/performance_controls/memory_saver_bubble_controller.h"
 
-#include <memory>
-
 #include "base/check_op.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"

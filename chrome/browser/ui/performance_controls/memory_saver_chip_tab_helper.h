@@ -9,10 +9,16 @@
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
 #include "chrome/browser/ui/tabs/contents_observing_tab_feature.h"
-#include "components/prefs/pref_service.h"
-#include "components/tabs/public/tab_interface.h"
-#include "content/public/browser/navigation_handle.h"
-#include "content/public/browser/render_widget_host.h"
+
+class PrefService;
+
+namespace content {
+class NavigationHandle;
+}
+
+namespace tabs {
+class TabInterface;
+}
 
 namespace memory_saver {
 enum class ChipState {

@@ -5,8 +5,6 @@
 #include "chrome/browser/ui/performance_controls/test_support/memory_metrics_refresh_waiter.h"
 
 #include "base/run_loop.h"
-#include "base/scoped_observation.h"
-#include "base/test/bind.h"
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_collector.h"
 #include "components/performance_manager/public/decorators/process_metrics_decorator.h"
 #include "components/performance_manager/public/graph/graph.h"

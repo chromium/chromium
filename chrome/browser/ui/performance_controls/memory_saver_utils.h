@@ -5,10 +5,16 @@
 #ifndef CHROME_BROWSER_UI_PERFORMANCE_CONTROLS_MEMORY_SAVER_UTILS_H_
 #define CHROME_BROWSER_UI_PERFORMANCE_CONTROLS_MEMORY_SAVER_UTILS_H_
 
+#include <optional>
+
 #include "base/byte_size.h"
-#include "chrome/browser/resource_coordinator/lifecycle_unit.h"
-#include "content/public/browser/web_contents.h"
-#include "url/gurl.h"
+#include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom-forward.h"
+
+class GURL;
+
+namespace content {
+class WebContents;
+}
 
 namespace memory_saver {
 

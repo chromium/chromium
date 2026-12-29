@@ -4,11 +4,12 @@
 
 #include "chrome/browser/ui/performance_controls/memory_saver_utils.h"
 
+#include <optional>
+
 #include "base/byte_size.h"
-#include "base/check_op.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
-#include "components/performance_manager/public/user_tuning/prefs.h"
 #include "content/public/common/url_constants.h"
+#include "url/gurl.h"
 
 namespace memory_saver {
 

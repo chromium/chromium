@@ -4,22 +4,19 @@
 
 #include "chrome/browser/ui/performance_controls/memory_saver_chip_tab_helper.h"
 
-#include <cstdint>
-
 #include "base/byte_size.h"
 #include "base/check_is_test.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/page_action/page_action_icon_type.h"
 #include "chrome/browser/ui/performance_controls/memory_saver_chip_controller.h"
 #include "chrome/browser/ui/performance_controls/memory_saver_utils.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/common/pref_names.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
+#include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/visibility.h"
-#include "content/public/common/url_constants.h"
 
 namespace {
 using ::performance_manager::user_tuning::UserPerformanceTuningManager;

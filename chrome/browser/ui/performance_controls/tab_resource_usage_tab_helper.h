@@ -8,7 +8,6 @@
 #include "base/byte_size.h"
 #include "base/memory/ref_counted.h"
 #include "chrome/browser/ui/tabs/contents_observing_tab_feature.h"
-#include "components/performance_manager/public/features.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 namespace tabs {

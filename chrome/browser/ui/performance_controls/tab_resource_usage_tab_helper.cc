@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
 
 #include "base/byte_size.h"
-#include "chrome/browser/ui/performance_controls/tab_resource_usage_collector.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 DEFINE_USER_DATA(TabResourceUsageTabHelper);

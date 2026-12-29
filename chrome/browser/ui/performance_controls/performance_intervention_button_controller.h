@@ -10,10 +10,10 @@
 #include "base/timer/timer.h"
 #include "chrome/browser/performance_manager/public/user_tuning/performance_detection_manager.h"
 #include "chrome/browser/ui/performance_controls/performance_intervention_bubble_observer.h"
-#include "chrome/browser/ui/performance_controls/performance_intervention_button_controller_delegate.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 
 class BrowserWindowInterface;
+class PerformanceInterventionButtonControllerDelegate;
 class TabStripModel;
 
 namespace feature_engagement {

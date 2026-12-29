@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/performance_controls/battery_saver_button_controller.h"
 
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/ui/performance_controls/battery_saver_button_controller_delegate.h"
 
 BatterySaverButtonController::BatterySaverButtonController() = default;
