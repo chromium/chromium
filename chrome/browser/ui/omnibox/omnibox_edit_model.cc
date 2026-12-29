@@ -19,6 +19,7 @@
 #include "base/feature_list.h"
 #include "base/format_macros.h"
 #include "base/functional/bind.h"
+#include "base/i18n/case_conversion.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/user_metrics.h"
@@ -1119,15 +1120,12 @@ void OmniboxEditModel::AcceptKeyword(
     OmniboxEventProto::KeywordModeEntryMethod entry_method) {
   TRACE_EVENT0("omnibox", "OmniboxEditModel::AcceptKeyword");
 
-  const AutocompleteMatch* accepted_match = nullptr;
   if (controller_->IsPopupOpen()) {
     const AutocompleteResult& result = autocomplete_controller()->result();
     const size_t line = GetPopupSelection().line;
-    if (line < result.size()) {
-      accepted_match = &result.match_at(line);
-      if (IsStaleFeaturedAgentExtensionMatch(*accepted_match)) {
-        return;
-      }
+    if (line < result.size() &&
+        IsStaleFeaturedAgentExtensionMatch(result.match_at(line))) {
+      return;
     }
   }
 
@@ -1140,11 +1138,6 @@ void OmniboxEditModel::AcceptKeyword(
   if (original_user_text_with_keyword_.empty()) {
     original_user_text_with_keyword_ = user_text_;
   }
-  entered_keyword_with_at_prefix_ =
-      accepted_match &&
-      AutocompleteMatch::IsFeaturedSearchType(accepted_match->type) &&
-      accepted_match->fill_into_edit.starts_with(u'@') &&
-      !keyword_.starts_with(u'@');
   user_text_ = MaybeStripKeyword(user_text_);
 
   if (controller_->IsPopupOpen()) {
@@ -1296,10 +1289,6 @@ void OmniboxEditModel::ClearKeyword() {
   // autocomplete to "xyz.com", hitting space will toggle into keyword mode, but
   // then hitting backspace could wind up with the default match as the "x y"
   // search, which feels bizarre.
-  const std::u16string display_keyword =
-      (entered_keyword_with_at_prefix_ && !keyword_.starts_with(u'@'))
-          ? u"@" + keyword_
-          : keyword_;
   if (was_toggled_into_keyword_mode && entry_by_tab) {
     // State 4 above.
     SetKeywordInfo(KeywordState::kHint, keyword_, keyword_placeholder_,
@@ -1307,7 +1296,7 @@ void OmniboxEditModel::ClearKeyword() {
     // Restore `user_text_` too since, unlike states 1-3, this path doesn't go
     // through `OnAfterPossibleChange()`.
     const std::u16string prefix =
-        display_keyword + (view_->GetText().empty() ? u"" : u" ");
+        keyword_ + (view_->GetText().empty() ? u"" : u" ");
     const std::u16string window_text = prefix + view_->GetText();
     const size_t caret_pos =
         std::min(window_text.length(),
@@ -1344,7 +1333,7 @@ void OmniboxEditModel::ClearKeyword() {
       prefix = u"?";
     } else if (keyword_mode_entry_method_ !=
                OmniboxEventProto::KEYBOARD_SHORTCUT) {
-      prefix = display_keyword + u" ";
+      prefix = keyword_ + u" ";
     }
 
     SetKeywordInfo(KeywordState::kNone, u"", u"", OmniboxEventProto::INVALID);
@@ -1372,9 +1361,6 @@ void OmniboxEditModel::SetKeywordInfo(
   // `keyword` should be populated iff in keyword or hint mode.
   CHECK_EQ(keyword_state == KeywordState::kNone, keyword.empty());
 
-  if (keyword_state != KeywordState::kKeyword || keyword != keyword_) {
-    entered_keyword_with_at_prefix_ = false;
-  }
   keyword_state_ = keyword_state;
   keyword_ = keyword;
   keyword_placeholder_ = keyword_placeholder;
@@ -1668,22 +1654,14 @@ bool OmniboxEditModel::OnSpacePressed() {
     const AutocompleteResult& result = autocomplete_controller()->result();
     const TemplateURLService* template_url_service =
         controller_->client()->GetTemplateURLService();
-    const AutocompleteProviderClient* provider_client =
-        autocomplete_controller()->autocomplete_provider_client();
     for (size_t i = 0; i < result.size(); i++) {
       const AutocompleteMatch& match = result.match_at(i);
-      const TemplateURL* associated_turl =
-          match.associated_keyword.empty()
-              ? nullptr
-              : AutocompleteMatch::GetTemplateURLWithKeyword(
-                    template_url_service, match.associated_keyword, "");
-      const bool is_extension_keyword =
-          associated_turl &&
-          associated_turl->type() == TemplateURL::OMNIBOX_API_EXTENSION;
+      if (IsStaleFeaturedAgentExtensionMatch(match)) {
+        continue;
+      }
       const bool matches_keyword =
-          is_extension_keyword
-              ? FeaturedSearchProvider::MatchesFeaturedAgentExtensionKeyword(
-                    match, input_.text(), template_url_service, provider_client)
+          AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type)
+              ? base::i18n::ToLower(input_.text()) == match.keyword
               : input_.text() == match.keyword;
       if (matches_keyword && match.HasInstantKeyword(template_url_service)) {
         SetPopupSelection(OmniboxPopupSelection(i));

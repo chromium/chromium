@@ -992,11 +992,6 @@ class OmniboxEditModel {
   metrics::OmniboxEventProto::KeywordModeEntryMethod
       keyword_mode_entry_method_ = metrics::OmniboxEventProto::INVALID;
 
-  // True when keyword mode was entered from '@'-scoped text for a non-'@'
-  // keyword (e.g. '@myagent' -> 'myagent'), so ClearKeyword() restores the '@'
-  // prefix.
-  bool entered_keyword_with_at_prefix_ = false;
-
   // This is needed to properly update the SearchModel state when the user
   // presses escape.
   bool in_revert_ = false;

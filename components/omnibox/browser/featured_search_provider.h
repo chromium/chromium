@@ -46,14 +46,6 @@ class FeaturedSearchProvider : public AutocompleteProvider {
       const TemplateURLService* template_url_service,
       const AutocompleteProviderClient* client);
 
-  // Returns true when `match` is an enabled featured agent extension suggestion
-  // whose '@'-scoped display keyword case-insensitively matches `input_text`.
-  static bool MatchesFeaturedAgentExtensionKeyword(
-      const AutocompleteMatch& match,
-      std::u16string_view input_text,
-      const TemplateURLService* template_url_service,
-      const AutocompleteProviderClient* client);
-
  private:
   ~FeaturedSearchProvider() override;
 
@@ -90,7 +82,6 @@ class FeaturedSearchProvider : public AutocompleteProvider {
   // Shared helper to construct a featured search match for enterprise or
   // extension keywords and add it to `matches_`.
   void AddFeaturedKeywordMatch(const TemplateURL& template_url,
-                               const std::u16string& display_keyword,
                                omnibox::AutocompleteMatchType type,
                                int relevance,
                                std::u16string_view lower_input);

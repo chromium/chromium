@@ -278,17 +278,6 @@ const TemplateURL* FeaturedSearchProvider::GetFeaturedAgentExtensionTemplateURL(
              : nullptr;
 }
 
-// static
-bool FeaturedSearchProvider::MatchesFeaturedAgentExtensionKeyword(
-    const AutocompleteMatch& match,
-    std::u16string_view input_text,
-    const TemplateURLService* template_url_service,
-    const AutocompleteProviderClient* client) {
-  return base::i18n::ToLower(input_text) == match.fill_into_edit &&
-         GetFeaturedAgentExtensionTemplateURL(match, template_url_service,
-                                              client) != nullptr;
-}
-
 void FeaturedSearchProvider::AddFeaturedKeywordMatches(
     const AutocompleteInput& input) {
   // Don't add featured keywords if input doesn't start with '@'.
@@ -450,7 +439,7 @@ void FeaturedSearchProvider::AddFeaturedAgentMatches(
   for (size_t i = 0; i < count; ++i) {
     if (candidates[i].extension_turl) {
       AddFeaturedKeywordMatch(
-          *candidates[i].extension_turl, candidates[i].scoped_keyword,
+          *candidates[i].extension_turl,
           omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch,
           kFeaturedAgentSearchRelevance - static_cast<int>(i), lower_input);
     }
@@ -534,27 +523,25 @@ void FeaturedSearchProvider::AddFeaturedEnterpriseSearchMatch(
     const TemplateURL& template_url,
     const AutocompleteInput& input) {
   AddFeaturedKeywordMatch(
-      template_url, template_url.keyword(),
-      omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch,
+      template_url, omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch,
       kFeaturedEnterpriseSearchRelevance, base::i18n::ToLower(input.text()));
 }
 
 void FeaturedSearchProvider::AddFeaturedKeywordMatch(
     const TemplateURL& template_url,
-    const std::u16string& display_keyword,
     omnibox::AutocompleteMatchType type,
     int relevance,
     std::u16string_view lower_input) {
   AutocompleteMatch match(this, relevance, false, type);
 
-  match.fill_into_edit = display_keyword;
+  match.fill_into_edit = template_url.keyword();
   if (match.fill_into_edit.starts_with(lower_input)) {
     match.inline_autocompletion =
         match.fill_into_edit.substr(lower_input.length());
   }
   match.destination_url = GURL(template_url.url());
   match.transition = ui::PAGE_TRANSITION_GENERATED;
-  std::u16string sanitized_display_keyword = display_keyword;
+  std::u16string sanitized_display_keyword = template_url.keyword();
   base::i18n::SanitizeUserSuppliedString(&sanitized_display_keyword);
   match.description = l10n_util::GetStringFUTF16(
       IDS_OMNIBOX_INSTANT_KEYWORD_ASK_TEXT, sanitized_display_keyword,

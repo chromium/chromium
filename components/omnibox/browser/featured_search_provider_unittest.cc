@@ -1209,20 +1209,6 @@ TEST_F(FeaturedSearchProviderTest,
   EXPECT_EQ(agent_match->associated_keyword, u"@myagent");
   EXPECT_TRUE(agent_match->HasInstantKeyword(turl_service));
 
-  // Verify space-triggering helper (case-insensitive match, mismatch, and
-  // disabled/non-agent rejection).
-  auto* raw_client = static_cast<FakeAutocompleteProviderClient*>(
-      controller.autocomplete_provider_client());
-  EXPECT_TRUE(FeaturedSearchProvider::MatchesFeaturedAgentExtensionKeyword(
-      *agent_match, u"@MYAGENT", turl_service, raw_client));
-  EXPECT_FALSE(FeaturedSearchProvider::MatchesFeaturedAgentExtensionKeyword(
-      *agent_match, u"@my", turl_service, raw_client));
-  raw_client->set_enabled_agent_extensions({"ext_at"});
-  EXPECT_FALSE(FeaturedSearchProvider::MatchesFeaturedAgentExtensionKeyword(
-      *agent_match, u"@myagent", turl_service, raw_client));
-  raw_client->set_enabled_agent_extensions(
-      {"ext_agent", "ext_dup", "ext_at", "ext_bookmarks_slash"});
-
   // Built-in starter packs and policy-featured engines remain preserved and
   // receive instant keywords when kFeaturedAgentExtensionSearch is enabled.
   controller.Start(MakeTypedInput(u"@bookmarks"));

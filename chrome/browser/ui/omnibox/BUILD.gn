@@ -89,6 +89,7 @@ source_set("impl") {
   deps = [
     ":omnibox",
     "//base",
+    "//base:i18n",
     "//build:branding_buildflags",
     "//chrome/app/vector_icons",
     "//chrome/browser:browser_process",

@@ -1998,13 +1998,7 @@ void AutocompleteController::UpdateAssociatedKeywords(
                     (featured_agent_extension_search_enabled &&
                      turl->is_agent_extension()));
   };
-  auto get_featured_agent_extension_turl =
-      [&](const AutocompleteMatch& match) -> const TemplateURL* {
-    return FeaturedSearchProvider::GetFeaturedAgentExtensionTemplateURL(
-        match, template_url_service_, provider_client_.get());
-  };
 
-  std::set<std::u16string> featured_agent_extension_keywords;
   if (featured_agent_extension_search_enabled) {
     // Prune any stale featured agent extension matches whose underlying
     // extension unloaded or lost eligibility before an async pass, so no
@@ -2012,25 +2006,11 @@ void AutocompleteController::UpdateAssociatedKeywords(
     result->EraseMatchesWhere([&](const AutocompleteMatch& match) {
       return AutocompleteMatch::IsFeaturedAgentExtensionSearchType(
                  match.type) &&
-             get_featured_agent_extension_turl(match) == nullptr;
+             FeaturedSearchProvider::GetFeaturedAgentExtensionTemplateURL(
+                 match, template_url_service_, provider_client_.get()) ==
+                 nullptr;
     });
-
-    // Collect both the '@'-scoped display keywords and underlying extension
-    // keywords owned by surviving featured agent extension matches in `result`
-    // so non-featured matches do not attach a competing keyword chip or
-    // collide on `added_keywords`.
-    for (const AutocompleteMatch& match : *result) {
-      if (AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type)) {
-        featured_agent_extension_keywords.insert(match.fill_into_edit);
-        featured_agent_extension_keywords.insert(match.keyword);
-      }
-    }
   }
-  auto is_superseded_by_featured_agent_extension =
-      [&](const TemplateURL* turl) {
-        return turl &&
-               featured_agent_extension_keywords.contains(turl->keyword());
-      };
 
   auto add_keyword = [&](AutocompleteMatch& match,
                          const std::u16string& keyword) {
@@ -2076,9 +2056,7 @@ void AutocompleteController::UpdateAssociatedKeywords(
     // or they won't work. Check before `input_turl` so a custom engine owning
     // a prefix of the featured keyword cannot hijack the featured row.
     if (AutocompleteMatch::IsFeaturedSearchType(match.type)) {
-      // Surviving `kFeaturedAgentExtensionSearch` matches were validated above;
-      // use `match.keyword` directly since `match.fill_into_edit` may carry a
-      // display '@' prefix.
+      // Surviving `kFeaturedAgentExtensionSearch` matches were validated above.
       if (AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type)) {
         add_keyword(match, match.keyword);
         continue;
@@ -2093,10 +2071,9 @@ void AutocompleteController::UpdateAssociatedKeywords(
     // When the input text matches a keyword, even if the match inline-
     // autocompletes to a different keyword, offer tab-to-search keyword hint
     // on the match, except for starter packed keywords, those featured by
-    // policy, or keywords superseded by a featured agent extension match.
+    // policy, or agent extension keywords.
     if (input_turl && !added_keywords.count(input_turl->keyword()) &&
-        !is_builtin_or_policy_featured(input_turl) &&
-        !is_superseded_by_featured_agent_extension(input_turl)) {
+        !is_builtin_or_policy_featured(input_turl)) {
       add_keyword(match, input_turl->keyword());
       continue;
     }
@@ -2107,8 +2084,7 @@ void AutocompleteController::UpdateAssociatedKeywords(
 
     // Add keyword hints for non-featured keyword matches.
     if (match_turl && !added_keywords.count(match_turl->keyword()) &&
-        !is_builtin_or_policy_featured(match_turl) &&
-        !is_superseded_by_featured_agent_extension(match_turl)) {
+        !is_builtin_or_policy_featured(match_turl)) {
       add_keyword(match, match_turl->keyword());
     }
   }
