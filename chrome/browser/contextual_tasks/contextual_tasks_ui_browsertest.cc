@@ -154,7 +154,6 @@ class MockContextualTasksPage : public contextual_tasks::mojom::Page {
   MockContextualTasksPage() = default;
   ~MockContextualTasksPage() override = default;
 
-  MOCK_METHOD(void, SetOAuthToken, (const std::string& token), (override));
   MOCK_METHOD(void, OnCookieSyncCompleted, (), (override));
   MOCK_METHOD(void, SetThreadTitle, (const std::string& title), (override));
   MOCK_METHOD(void, FocusComposebox, (), (override));
@@ -191,7 +190,6 @@ class MockContextualTasksPage : public contextual_tasks::mojom::Page {
   MOCK_METHOD(void, LockInput, (), (override));
   MOCK_METHOD(void, UnlockInput, (), (override));
   MOCK_METHOD(void, TurnOnSmartTabSharing, (), (override));
-  MOCK_METHOD(void, ShowSmartTabSharingTryItIph, (), (override));
   MOCK_METHOD(void, ShowSmartTabSharingDefaultOnIph, (), (override));
   MOCK_METHOD(void,
               RemoveInjectedInput,

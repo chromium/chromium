@@ -48,17 +48,6 @@ ${this.isErrorDialogVisible_ ? html`
     </h1>
   </div>
 <if expr="not is_android">
-  ${this.showSmartTabSharingTryItIph_ ? html`
-    <contextual-tasks-banner-promo id="stsTryItPromo"
-        style="${this.getBannerPromoBoundsStyles_()}"
-        accept-button-text="$i18n{stsTryItTurnOn}"
-        dismiss-button-text="$i18n{stsTryItNotNow}"
-        @dismiss="${this.onStsTryItDismiss_}"
-        @accept="${this.onStsTryItAccept_}">
-      <span slot="header">$i18n{stsTryItHeader}</span>
-      <span slot="body">$i18n{stsTryItBody}</span>
-    </contextual-tasks-banner-promo>
-  ` : ''}
   ${this.showSmartTabSharingDefaultOnIph_ ? html`
     <contextual-tasks-banner-promo id="stsDefaultOnPromo"
         style="${this.getBannerPromoBoundsStyles_()}"

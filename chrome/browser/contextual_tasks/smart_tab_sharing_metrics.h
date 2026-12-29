@@ -15,13 +15,6 @@ enum class SmartTabSharingToggleState {
   kMaxValue = kToggledOn,
 };
 
-enum class SmartTabSharingPromoAction {
-  kPromoShown = 0,
-  kPromoAccepted = 1,
-  kPromoDismissed = 2,
-  kMaxValue = kPromoDismissed,
-};
-
 enum class SmartTabSharingFilterReason {
   kNotFiltered = 0,
   kSensitiveContent = 1,
@@ -31,7 +24,6 @@ enum class SmartTabSharingFilterReason {
 };
 
 void LogMenuOptionClicked(SmartTabSharingToggleState state);
-void LogPromoInteraction(SmartTabSharingPromoAction action);
 void LogTabFilterReason(SmartTabSharingFilterReason reason);
 void LogThreadWithTabsSubmitted(bool submitted);
 void LogOptOutMidThread(bool opted_out);

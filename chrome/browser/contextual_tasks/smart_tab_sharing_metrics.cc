@@ -13,11 +13,6 @@ void LogMenuOptionClicked(SmartTabSharingToggleState state) {
       "ContextualSearch.SmartTabSharing.MenuOptionClicked", state);
 }
 
-void LogPromoInteraction(SmartTabSharingPromoAction action) {
-  base::UmaHistogramEnumeration(
-      "ContextualSearch.SmartTabSharing.PromoInteraction", action);
-}
-
 void LogTabFilterReason(SmartTabSharingFilterReason reason) {
   base::UmaHistogramEnumeration(
       "ContextualSearch.SmartTabSharing.TabFilterReason", reason);

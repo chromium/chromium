@@ -577,8 +577,12 @@ BASE_FEATURE(kContextualTasksSidePanelRearchitecture,
 BASE_FEATURE(kContextualTasksSidePanelAllowWindowOpen,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+namespace {
+// Enables sticky conversation UI that follows the user around. Callers must
+// use `IsStickyConversationEnabled()`, which also checks device form factor.
 BASE_FEATURE(kContextualTasksEnableStickyConversation,
              base::FEATURE_DISABLED_BY_DEFAULT);
+}  // namespace
 
 BASE_FEATURE(kContextualTasksSidePanelTabState,
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
@@ -858,20 +862,6 @@ const base::FeatureParam<SmartTabSharingIphDefaultOnOption>
         SmartTabSharingIphDefaultOnOption::kIphDefaultOnV1,
         &kSmartTabSharingIphDefaultOnOptions);
 
-const base::FeatureParam<SmartTabSharingIphTryItPromoOption>::Option
-    kSmartTabSharingIphTryItPromoOptions[] = {
-        {SmartTabSharingIphTryItPromoOption::kIphTryItPromoV1,
-         "iphStsTryItPromoV1"},
-        {SmartTabSharingIphTryItPromoOption::kIphTryItPromoV2,
-         "iphStsTryItPromoV2"},
-};
-const base::FeatureParam<SmartTabSharingIphTryItPromoOption>
-    kSmartTabSharingIphTryItPromoOption(
-        &kContextualTasksContext,
-        "ContextualTasksContextSmartTabSharingIphTryItPromoOption",
-        SmartTabSharingIphTryItPromoOption::kIphTryItPromoV1,
-        &kSmartTabSharingIphTryItPromoOptions);
-
 const base::FeatureParam<SmartTabSharingMegaplusStringOption>::Option
     kSmartTabSharingMegaplusOptions[] = {
         {SmartTabSharingMegaplusStringOption::kMegaplusV1, "megaplusV1"},
@@ -948,10 +938,6 @@ const base::FeatureParam<EntryPointOption> kShowEntryPoint(
 
 }  // namespace
 
-const base::FeatureParam<bool> kEnableRightHandContextualTasksEphemeralButton{
-    &kContextualTasksEphemeralBrandedEntryPoint,
-    "enable-right-hand-contextual-tasks-ephemeral-button", false};
-
 BASE_FEATURE_PARAM(bool,
                    kEnableCircularEphemeralButtonNextToBatterySaver,
                    &kContextualTasksEphemeralBrandedEntryPoint,
@@ -991,11 +977,6 @@ const base::FeatureParam<std::string> kContextualTasksUserAgentSuffix{
 
 const base::FeatureParam<std::string> kContextualTasksOAuthScopes{
     &kContextualTasksExtraOauthScopes, "ContextualTasksOAuthScopes", ""};
-
-const base::FeatureParam<std::string> kContextualTasksHelpUrl(
-    &kContextualTasks,
-    "ContextualTasksHelpUrl",
-    "https://support.google.com/websearch/");
 
 const base::FeatureParam<std::string> kContextualTasksOverflowMenuHelpUrl(
     &kContextualTasks,
@@ -1333,10 +1314,6 @@ std::string GetContextualTasksOnboardingTooltipHelpUrl() {
   return kContextualTasksOnboardingTooltipHelpUrl.Get();
 }
 
-std::string GetContextualTasksHelpUrl() {
-  return kContextualTasksHelpUrl.Get();
-}
-
 std::string GetContextualTasksOverflowMenuHelpUrl() {
   return kContextualTasksOverflowMenuHelpUrl.Get();
 }
@@ -1393,10 +1370,6 @@ bool GetEnableComposeboxJumpFix() {
 
 ExpandButtonOption GetExpandButtonOption() {
   return kExpandButtonOptions.Get();
-}
-
-bool GetEnableRightHandContextualTasksEphemeralButton() {
-  return kEnableRightHandContextualTasksEphemeralButton.Get();
 }
 
 bool IsRoundedClipPathEnabled() {

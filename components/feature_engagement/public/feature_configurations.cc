@@ -356,25 +356,6 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
     return config;
   }
 
-  if (kIPHSmartTabSharingTryItFeature.name == feature->name) {
-    FeatureConfig config;
-    config.valid = true;
-    config.availability = kAlwaysAvailable;
-    config.session_rate = kNoRestrictions;
-    // Show the promo max 3 times total (per year), once per week.
-    config.trigger =
-        EventConfig("smart_tab_sharing_try_it_trigger", Comparator(EQUAL, 0),
-                    /*window=*/7, /*storage=*/7);
-    config.event_configs.insert(EventConfig("smart_tab_sharing_try_it_trigger",
-                                            Comparator(LESS_THAN, 3),
-                                            /*window=*/360,
-                                            /*storage=*/360));
-    config.used =
-        EventConfig("smart_tab_sharing_try_it_used", Comparator(EQUAL, 0),
-                    /*window=*/360, /*storage=*/360);
-    return config;
-  }
-
   if (kIPHSmartTabSharingDefaultOnFeature.name == feature->name) {
     FeatureConfig config;
     config.valid = true;

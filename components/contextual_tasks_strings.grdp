@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <grit-part>
   <!-- Contextual Tasks -->
-  <message name ="IDS_CONTEXTUAL_TASKS_CONTEXTUAL_TASKS_TITLE" desc="The title of contextual tasks.">
-    Browse with AI
-  </message>
   <message name="IDS_CONTEXTUAL_TASKS_CUSTOMIZE_CHROME_LABEL" desc="The label shown in the Customize Chrome settings menu to pin Contextual Tasks to the toolbar.">
     Google Search AI Mode
   </message>
@@ -18,9 +15,6 @@
   </message>
   <message name="IDS_CONTEXTUAL_TASKS_CUSTOMIZE_CHROME_LABEL_PANEL" desc="The label shown in the Customize Chrome settings menu to pin Contextual Tasks to the toolbar.">
     Google Search panel
-  </message>
-  <message name ="IDS_CONTEXTUAL_TASKS_ENTRY_POINT_TOOLTIP" desc="The tooltip text used for contextual task entry points.">
-    Browse with AI
   </message>
   <message name="IDS_CONTEXTUAL_TASKS_AI_MODE_TITLE" desc="The title shown in the location bar and tab for AI Mode before a thread title is available.">
     AI Mode

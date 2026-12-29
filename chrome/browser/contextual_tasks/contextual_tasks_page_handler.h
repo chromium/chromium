@@ -72,7 +72,6 @@ class ContextualTasksPageHandler
   void OnboardingTooltipDismissed() override;
   void AskGTooltipDismissed() override;
   void OnContextMenuOpened() override;
-  void NotifySmartTabSharingTryItIphResult(bool accepted) override;
   void NotifySmartTabSharingDefaultOnIphResult(bool accepted) override;
   void RegisterWindow(
       const contextual_tasks::ContextualTaskId& task_id,

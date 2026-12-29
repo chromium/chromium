@@ -4425,9 +4425,6 @@ const FeatureEntry::FeatureVariation kContextualTasksVariations[] = {
 
 const FeatureEntry::FeatureParam kEphemeralBrandedEntryPointEnabled[] = {
     {"ContextualTasksEntryPoint", "toolbar-ephemeral-branded"}};
-const FeatureEntry::FeatureParam kEphemeralBrandedEntryPointWithRightDock[] = {
-    {"ContextualTasksEntryPoint", "toolbar-ephemeral-branded"},
-    {"enable-right-hand-contextual-tasks-ephemeral-button", "true"}};
 
 const FeatureEntry::FeatureParam
     kEphemeralBrandedEntryPointWithCircularNextToBatterySaver[] = {
@@ -4440,8 +4437,6 @@ const FeatureEntry::FeatureParam
 
 const FeatureEntry::FeatureVariation kEphemeralBrandedEntryPointVariations[] = {
     {"Enabled with branded entry point", kEphemeralBrandedEntryPointEnabled,
-     nullptr},
-    {"Enabled with right dock button", kEphemeralBrandedEntryPointWithRightDock,
      nullptr},
     {"Enabled with circular button next to battery saver",
      kEphemeralBrandedEntryPointWithCircularNextToBatterySaver, nullptr}};

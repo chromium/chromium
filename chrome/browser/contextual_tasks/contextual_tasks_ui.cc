@@ -475,8 +475,6 @@ base::DictValue ContextualTasksUI::GetContextualTasksLoadTimeData(
       {"oauthErrorDialogBody", IDS_CONTEXTUAL_TASKS_OAUTH_ERROR_DIALOG_BODY},
       {"oauthErrorDialogReloadButton",
        IDS_CONTEXTUAL_TASKS_OAUTH_ERROR_DIALOG_RELOAD_BUTTON},
-      {"stsTryItTurnOn", IDS_STS_IPH_TRY_IT_TURN_ON},
-      {"stsTryItNotNow", IDS_STS_IPH_TRY_IT_NOT_NOW},
       {"stsDefaultOnLink", IDS_STS_IPH_DEFAULT_ON_LINK},
       {"stsDefaultOnBodyEnd", IDS_STS_IPH_DEFAULT_ON_BODY_END},
       {"stsDefaultOnTurnOn", IDS_STS_IPH_DEFAULT_ON_TURN_ON},
@@ -520,21 +518,6 @@ base::DictValue ContextualTasksUI::GetContextualTasksLoadTimeData(
   dict.Set("stsDefaultOnHeader",
            l10n_util::GetStringUTF16(stsDefaultOnHeaderId));
   dict.Set("stsDefaultOnBody", l10n_util::GetStringUTF16(stsDefaultOnBodyId));
-
-  int stsTryItHeaderId = IDS_STS_IPH_TRY_IT_HEADER;
-  int stsTryItBodyId = IDS_STS_IPH_TRY_IT_BODY;
-  switch (contextual_tasks::kSmartTabSharingIphTryItPromoOption.Get()) {
-    case contextual_tasks::SmartTabSharingIphTryItPromoOption::kIphTryItPromoV1:
-      stsTryItHeaderId = IDS_STS_IPH_TRY_IT_HEADER;
-      stsTryItBodyId = IDS_STS_IPH_TRY_IT_BODY;
-      break;
-    case contextual_tasks::SmartTabSharingIphTryItPromoOption::kIphTryItPromoV2:
-      stsTryItHeaderId = IDS_STS_IPH_TRY_IT_HEADER_V2;
-      stsTryItBodyId = IDS_STS_IPH_TRY_IT_BODY_V2;
-      break;
-  }
-  dict.Set("stsTryItHeader", l10n_util::GetStringUTF16(stsTryItHeaderId));
-  dict.Set("stsTryItBody", l10n_util::GetStringUTF16(stsTryItBodyId));
 
   dict.Set("lensSearchButtonLabel",
            l10n_util::GetStringUTF16(

@@ -40,10 +40,6 @@ class MockContextualTasksPage : public mojom::Page {
               (const std::vector<uint8_t>& message),
               (override));
   MOCK_METHOD(void, OnHandshakeComplete, (), (override));
-  MOCK_METHOD(void,
-              SetOAuthToken,
-              (const std::string& oauth_token),
-              (override));
   MOCK_METHOD(void, OnCookieSyncCompleted, (), (override));
   MOCK_METHOD(void, HideInput, (), (override));
   MOCK_METHOD(void, RestoreInput, (), (override));
@@ -64,7 +60,6 @@ class MockContextualTasksPage : public mojom::Page {
   MOCK_METHOD(void, LockInput, (), (override));
   MOCK_METHOD(void, UnlockInput, (), (override));
   MOCK_METHOD(void, TurnOnSmartTabSharing, (), (override));
-  MOCK_METHOD(void, ShowSmartTabSharingTryItIph, (), (override));
   MOCK_METHOD(void, ShowSmartTabSharingDefaultOnIph, (), (override));
   MOCK_METHOD(void, InjectInput, (mojom::InjectedInputPtr input), (override));
   MOCK_METHOD(void,

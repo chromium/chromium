@@ -347,7 +347,6 @@ const base::Feature* const kAllFeatures[] = {
     &kIPHSideSearchPageActionLabelFeature,
     &kIPHSmartTabSharingDefaultOnFeature,
     &kIPHSmartTabSharingFeature,
-    &kIPHSmartTabSharingTryItFeature,
     &kIPHSplitViewHorizontalIndirectAccessFeature,
     &kIPHTabAudioMutingFeature,
     &kIPHTabGroupsFocusingFeature,

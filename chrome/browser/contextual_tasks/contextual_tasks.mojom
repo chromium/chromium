@@ -125,10 +125,6 @@ interface PageHandler {
   // Called when the user opens the composebox contextual action menu dialog.
   OnContextMenuOpened();
 
-  // Reports the result of the SmartTabSharingTryIt IPH interaction. If
-  // `accepted` is true, turns on tab sharing for the session.
-  NotifySmartTabSharingTryItIphResult(bool accepted);
-
   // Reports the result of the SmartTabSharingDefaultOn IPH interaction. If
   // `accepted` is true, turns on tab sharing by default.
   NotifySmartTabSharingDefaultOnIphResult(bool accepted);
@@ -169,10 +165,6 @@ interface Page {
   // `lens.HandshakeResponse` from the webview to signal that the handshake is
   // complete.
   OnHandshakeComplete();
-
-  // Sets the OAuth token. Can be called multiple times to update the token
-  // if it expires.
-  SetOAuthToken(string oauth_token);
 
   // Called once upon page startup, after cookie synchronization to the
   // webview's storage partition completes. We block page load until the cookie
@@ -248,9 +240,6 @@ interface Page {
 
   // Called by the browser process to turn on smart tab sharing in the WebUI.
   TurnOnSmartTabSharing();
-
-  // Triggers the SmartTabSharingTryIt IPH UI to be shown.
-  ShowSmartTabSharingTryItIph();
 
   // Triggers the SmartTabSharingDefaultOn IPH UI to be shown.
   ShowSmartTabSharingDefaultOnIph();

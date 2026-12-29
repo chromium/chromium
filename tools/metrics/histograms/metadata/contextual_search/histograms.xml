@@ -1332,16 +1332,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="ContextualSearch.SmartTabSharing.PromoInteraction"
-    enum="SmartTabSharingPromoAction" expires_after="2027-07-22">
-  <owner>kiehl@google.com</owner>
-  <owner>chrome-search-ai@google.com</owner>
-  <summary>
-    Tracks user interaction with the FRE IPH or the in-thread &quot;try-it&quot;
-    promo (Shown, Turned On, Dismissed/Not Now).
-  </summary>
-</histogram>
-
 <histogram name="ContextualSearch.SmartTabSharing.TabFilterReason"
     enum="SmartTabSharingFilterReason" expires_after="2027-07-22">
   <owner>kiehl@google.com</owner>

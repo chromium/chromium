@@ -285,7 +285,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
         reflect: true,
       },
       // <if expr="not is_android">
-      showSmartTabSharingTryItIph_: {type: Boolean},
       showSmartTabSharingDefaultOnIph_: {type: Boolean},
       // </if>
       composeboxHovered_: {
@@ -315,7 +314,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
   // <if expr="not is_android">
   protected accessor askGTooltipTarget_: Element|null = null;
   protected accessor composeboxElement_: Element|null = null;
-  protected accessor showSmartTabSharingTryItIph_: boolean = false;
   protected accessor showSmartTabSharingDefaultOnIph_: boolean = false;
   // </if>
   protected accessor onboardingTooltipShowing_: boolean = false;
@@ -625,9 +623,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
       }),
       // </if>
       // <if expr="not is_android">
-      callbackRouter.showSmartTabSharingTryItIph.addListener(() => {
-        this.showSmartTabSharingTryItIph_ = true;
-      }),
       callbackRouter.showSmartTabSharingDefaultOnIph.addListener(() => {
         this.showSmartTabSharingDefaultOnIph_ = true;
       }),
@@ -1001,8 +996,8 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     // <if expr="not is_android">
     setTimeout(() => {
       const menu = this.getContextualActionMenu();
-      // Since a separate IPH "Try It" promo may turn the STS feature on, make
-      // sure it is not already on before promoting with the help bubble.
+      // Make sure Smart Tab Sharing is not already on before promoting it with
+      // the help bubble.
       if (menu && !menu.smartTabSharingActive) {
         const menuItem = menu.shadowRoot?.querySelector('#shareTabsTrigger');
         if (menuItem) {
@@ -1942,24 +1937,6 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
   }
 
   // <if expr="not is_android">
-  protected onStsTryItDismiss_() {
-    this.hideStsTryItPromo_();
-    this.browserProxy_.handler.notifySmartTabSharingTryItIphResult(false);
-  }
-
-  protected onStsTryItAccept_() {
-    this.hideStsTryItPromo_();
-    this.browserProxy_.handler.notifySmartTabSharingTryItIphResult(true);
-    const menu = this.getContextualActionMenu();
-    if (menu) {
-      menu.setSmartTabSharingToggle(true);
-    }
-  }
-
-  private hideStsTryItPromo_() {
-    this.showSmartTabSharingTryItIph_ = false;
-  }
-
   protected onStsDefaultOnDismiss_() {
     this.hideStsDefaultOnPromo_();
     this.browserProxy_.handler.notifySmartTabSharingDefaultOnIphResult(false);

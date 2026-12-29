@@ -77,26 +77,6 @@
     Select to turn on sharing
   </message>
 
-  <!-- SmartTabSharingTryIt custom IPH promo -->
-  <message name="IDS_STS_IPH_TRY_IT_HEADER" desc="Header for the custom IPH promoting smart tab sharing.">
-    Automatically share relevant tabs for this thread?
-  </message>
-  <message name="IDS_STS_IPH_TRY_IT_HEADER_V2" desc="Header for the custom IPH promoting smart tab sharing.">
-    Automatically share relevant tabs for better responses in this thread?
-  </message>
-  <message name="IDS_STS_IPH_TRY_IT_BODY" desc="Body text before the link for the custom IPH promoting smart tab sharing.">
-    When on, Chrome will share relevant tabs in this window to help you get more relevant responses.
-  </message>
-  <message name="IDS_STS_IPH_TRY_IT_BODY_V2" desc="Body text before the link for the custom IPH promoting smart tab sharing.">
-    Get more tailored responses by automatically sharing open tabs in this window if they’re related to this thread.
-  </message>
-  <message name="IDS_STS_IPH_TRY_IT_TURN_ON" desc="Primary button to turn on tab sharing in the custom IPH promo.">
-    Share relevant tabs
-  </message>
-  <message name="IDS_STS_IPH_TRY_IT_NOT_NOW" desc="Secondary button to dismiss the custom IPH promo.">
-    Not now
-  </message>
-
   <!-- SmartTabSharingDefaultOn custom IPH promo -->
   <message name="IDS_STS_IPH_DEFAULT_ON_HEADER" desc="Header for the custom IPH promoting enablement of smart tab sharing by default.">
     Automatically share relevant tabs in every thread?

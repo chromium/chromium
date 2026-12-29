@@ -151,9 +151,6 @@ BASE_DECLARE_FEATURE(kContextualTasksSidePanelRearchitecture);
 // `kContextualTasksSidePanelRearchitecture` is enabled.
 BASE_DECLARE_FEATURE(kContextualTasksSidePanelAllowWindowOpen);
 
-// Enables sticky conversation UI that follows the user around.
-BASE_DECLARE_FEATURE(kContextualTasksEnableStickyConversation);
-
 // Enables tab-specific side panel state and navigation improvements across
 // standard Chrome tab actions.
 BASE_DECLARE_FEATURE(kContextualTasksSidePanelTabState);
@@ -398,14 +395,6 @@ enum class SmartTabSharingIphDefaultOnOption {
 extern const base::FeatureParam<SmartTabSharingIphDefaultOnOption>
     kSmartTabSharingIphDefaultOnOption;
 
-// Option for smart tab sharing IPH try it promo variants.
-enum class SmartTabSharingIphTryItPromoOption {
-  kIphTryItPromoV1,
-  kIphTryItPromoV2,
-};
-extern const base::FeatureParam<SmartTabSharingIphTryItPromoOption>
-    kSmartTabSharingIphTryItPromoOption;
-
 // Option for smart tab sharing megaplus string.
 enum class SmartTabSharingMegaplusStringOption {
   kMegaplusV1,
@@ -425,10 +414,6 @@ extern const base::FeatureParam<double>
 // The minimum number of words required in a query for contextual tasks context
 // tab relevancy selection.
 extern const base::FeatureParam<int> kMinQueryWords;
-
-// Returns whether the right hand contextual tasks ephemeral button is enabled
-// when the side panel is right-aligned.
-extern bool GetEnableRightHandContextualTasksEphemeralButton();
 
 // Controls whether the contextual tasks ephemeral button is placed as a regular
 // circular button with drop shadow next to the battery saver button.
@@ -545,9 +530,6 @@ extern const base::FeatureParam<std::string> kContextualTasksUserAgentSuffix;
 // Extra OAuth scopes separated by commas for contextual tasks.
 extern const base::FeatureParam<std::string> kContextualTasksOAuthScopes;
 
-// The URL for the help center article from the toolbar.
-extern const base::FeatureParam<std::string> kContextualTasksHelpUrl;
-
 // The URL for the help center article linked from the onboarding tooltip.
 extern const base::FeatureParam<std::string>
     kContextualTasksOnboardingTooltipHelpUrl;
@@ -653,9 +635,6 @@ extern bool ShouldLogContextualTasksContextQuality();
 
 // Returns the help URL for the onboarding tooltip.
 extern std::string GetContextualTasksOnboardingTooltipHelpUrl();
-
-// Returns the help URL for the help center article from the toolbar.
-extern std::string GetContextualTasksHelpUrl();
 
 // Returns the help URL for the overflow menu help center article.
 extern std::string GetContextualTasksOverflowMenuHelpUrl();

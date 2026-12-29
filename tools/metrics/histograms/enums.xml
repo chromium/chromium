@@ -27525,12 +27525,6 @@ Called by update_net_error_codes.py.-->
   <int value="3" label="Filtered - Low Relevance Score"/>
 </enum>
 
-<enum name="SmartTabSharingPromoAction">
-  <int value="0" label="Promo Shown"/>
-  <int value="1" label="Promo Accepted / Turned On"/>
-  <int value="2" label="Promo Dismissed / Not Now"/>
-</enum>
-
 <enum name="SmartTabSharingSurface">
   <int value="0" label="Omnibox Composebox"/>
   <int value="1" label="Contextual Searchbox"/>

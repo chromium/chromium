@@ -53,7 +53,6 @@ export class TestContextualTasksPageHandler extends TestBrowserProxy implements
       'setThreadTitle',
       'submitQuery',
       'isSidePanelPinned',
-      'notifySmartTabSharingTryItIphResult',
       'notifySmartTabSharingDefaultOnIphResult',
       'registerWindow',
       'onWindowClosed',
@@ -214,10 +213,6 @@ export class TestContextualTasksPageHandler extends TestBrowserProxy implements
 
   onContextMenuOpened() {
     this.methodCalled('onContextMenuOpened');
-  }
-
-  notifySmartTabSharingTryItIphResult(accepted: boolean) {
-    this.methodCalled('notifySmartTabSharingTryItIphResult', accepted);
   }
 
   notifySmartTabSharingDefaultOnIphResult(accepted: boolean) {
