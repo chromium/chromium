@@ -1289,11 +1289,30 @@ void CaptionBubble::ExpandOrCollapseButtonPressed() {
   // it surely causes the content height to change, so redraw the bubble.
   Redraw();
   UpdateScrollControlsVisibility();
-  if (caption_bubble_settings_->ShouldAdjustPositionOnExpand() && model_ &&
-      is_expanded_) {
-    model_->GetContext()->GetBounds(
-        base::BindOnce(&CaptionBubble::AdjustPosition,
-                       weak_ptr_factory_.GetWeakPtr(), model_->unique_id()));
+  if (is_expanded_) {
+    if (caption_bubble_settings_->ShouldAdjustPositionOnExpand()) {
+      // Delegate to context-rect repositioning (e.g., BabelOrca).
+      if (model_) {
+        model_->GetContext()->GetBounds(base::BindOnce(
+            &CaptionBubble::AdjustPosition, weak_ptr_factory_.GetWeakPtr(),
+            model_->unique_id()));
+      }
+    } else if (views::Widget* widget = GetWidget();
+               widget && !widget->IsClosed()) {
+      // Shift the expanded bubble upward only as needed to stay within the
+      // current display's work area without altering x, width, or height.
+      gfx::Rect bubble_bounds = GetDesiredWidgetBounds();
+      const gfx::Rect work_area = widget->GetWorkAreaBoundsInScreen();
+      if (!bubble_bounds.IsEmpty() && !work_area.IsEmpty()) {
+        const int clamped_y =
+            std::max(work_area.y(), work_area.bottom() - kMinAnchorMarginDip -
+                                        bubble_bounds.height());
+        if (clamped_y < bubble_bounds.y()) {
+          bubble_bounds.set_y(clamped_y);
+          widget->SetBounds(bubble_bounds);
+        }
+      }
+    }
   }
 }
 
@@ -2071,6 +2090,10 @@ views::Button* CaptionBubble::GetCloseButtonForTesting() {
 
 views::Button* CaptionBubble::GetBackToTabButtonForTesting() {
   return back_to_tab_button_.get();
+}
+
+views::Button* CaptionBubble::GetExpandButtonForTesting() {
+  return expand_button_.get();
 }
 
 views::MdTextButton* CaptionBubble::GetJumpToBottomButtonForTesting() {

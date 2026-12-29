@@ -128,6 +128,7 @@ class CaptionBubble : public views::BubbleDialogDelegateView,
   bool IsGenericErrorMessageVisibleForTesting() const;
   views::Button* GetCloseButtonForTesting();
   views::Button* GetBackToTabButtonForTesting();
+  views::Button* GetExpandButtonForTesting();
   views::MdTextButton* GetJumpToBottomButtonForTesting();
   views::View* GetHeaderForTesting();
   TranslationViewWrapperBase* GetTranslationViewWrapperForTesting();

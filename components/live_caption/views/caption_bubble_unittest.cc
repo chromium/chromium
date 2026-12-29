@@ -48,10 +48,12 @@
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/color_utils.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/native_theme/caption_style.h"
 #include "ui/views/accessibility/ax_virtual_view.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_border.h"
@@ -1039,6 +1041,196 @@ TEST_F(CaptionBubbleCollapsedTest, FractionalScaleNoSpuriousOverflow) {
     EXPECT_EQ(0, scroll_bar->GetMaxPosition());
   }
 }
+
+#if !BUILDFLAG(IS_FUCHSIA)
+// FlatlandWindow::SetBoundsInDIP does not update Aura Window bounds in unit
+// tests.
+TEST_F(CaptionBubbleCollapsedTest, ExpandNearBottomShiftsUpIntoWorkArea) {
+  AddLine("Caption line.");
+  SyncWidgetSizeAndLayout();
+
+  const gfx::Rect work_area = widget_->GetWorkAreaBoundsInScreen();
+  ASSERT_FALSE(work_area.IsEmpty());
+
+  gfx::Rect collapsed_bounds = widget_->GetWindowBoundsInScreen();
+  collapsed_bounds.set_origin(
+      {work_area.x() + kMinAnchorMarginDip,
+       work_area.bottom() - kMinAnchorMarginDip - collapsed_bounds.height()});
+  widget_->SetBounds(collapsed_bounds);
+  collapsed_bounds = widget_->GetWindowBoundsInScreen();
+  ASSERT_EQ(collapsed_bounds.bottom(),
+            work_area.bottom() - kMinAnchorMarginDip);
+
+  views::Button* expand_button = bubble_->GetExpandButtonForTesting();
+  ASSERT_TRUE(expand_button);
+  views::test::ButtonTestApi(expand_button)
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), ui::EventTimeForNow(),
+                                  ui::EF_LEFT_MOUSE_BUTTON,
+                                  ui::EF_LEFT_MOUSE_BUTTON));
+  views::test::RunScheduledLayout(widget_);
+
+  const gfx::Rect expanded_bounds = widget_->GetWindowBoundsInScreen();
+  EXPECT_GT(expanded_bounds.height(), collapsed_bounds.height());
+  ASSERT_GE(work_area.height(), expanded_bounds.height() + kMinAnchorMarginDip);
+  EXPECT_LT(expanded_bounds.y(), collapsed_bounds.y());
+  EXPECT_EQ(expanded_bounds.bottom(), work_area.bottom() - kMinAnchorMarginDip);
+  EXPECT_EQ(expanded_bounds.x(), collapsed_bounds.x());
+  EXPECT_EQ(expanded_bounds.width(), collapsed_bounds.width());
+}
+
+TEST_F(CaptionBubbleCollapsedTest, ExpandWithRoomBelowKeepsOrigin) {
+  AddLine("Caption line.");
+  SyncWidgetSizeAndLayout();
+
+  const gfx::Rect work_area = widget_->GetWorkAreaBoundsInScreen();
+  ASSERT_FALSE(work_area.IsEmpty());
+
+  gfx::Rect collapsed_bounds = widget_->GetWindowBoundsInScreen();
+  const gfx::Point expected_origin(work_area.x() + kMinAnchorMarginDip,
+                                   work_area.y() + kMinAnchorMarginDip);
+  collapsed_bounds.set_origin(expected_origin);
+  widget_->SetBounds(collapsed_bounds);
+  collapsed_bounds = widget_->GetWindowBoundsInScreen();
+  ASSERT_EQ(collapsed_bounds.origin(), expected_origin);
+
+  views::Button* expand_button = bubble_->GetExpandButtonForTesting();
+  ASSERT_TRUE(expand_button);
+  views::test::ButtonTestApi(expand_button)
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), ui::EventTimeForNow(),
+                                  ui::EF_LEFT_MOUSE_BUTTON,
+                                  ui::EF_LEFT_MOUSE_BUTTON));
+  views::test::RunScheduledLayout(widget_);
+
+  const gfx::Rect expanded_bounds = widget_->GetWindowBoundsInScreen();
+  ASSERT_LE(collapsed_bounds.y() + expanded_bounds.height(),
+            work_area.bottom() - kMinAnchorMarginDip);
+  EXPECT_GT(expanded_bounds.height(), collapsed_bounds.height());
+  EXPECT_EQ(expanded_bounds.origin(), collapsed_bounds.origin());
+  EXPECT_EQ(expanded_bounds.width(), collapsed_bounds.width());
+}
+
+TEST_F(CaptionBubbleCollapsedTest,
+       ExpandTallerThanWorkAreaClampsToWorkAreaTop) {
+  const gfx::Rect work_area = widget_->GetWorkAreaBoundsInScreen();
+  ASSERT_FALSE(work_area.IsEmpty());
+
+  ui::CaptionStyle caption_style;
+  const int text_scale_percent =
+      100 * (work_area.height() / (kNumLinesExpanded * kLineHeightDip) + 1);
+  caption_style.text_size = base::StringPrintf("%d%%", text_scale_percent);
+  bubble_->UpdateCaptionStyle(caption_style);
+
+  AddLine("Caption line.");
+  SyncWidgetSizeAndLayout();
+
+  gfx::Rect collapsed_bounds = widget_->GetWindowBoundsInScreen();
+  collapsed_bounds.set_origin({work_area.x() + kMinAnchorMarginDip,
+                               work_area.y() + kMinAnchorMarginDip});
+  widget_->SetBounds(collapsed_bounds);
+  collapsed_bounds = widget_->GetWindowBoundsInScreen();
+  ASSERT_GT(collapsed_bounds.y(), work_area.y());
+
+  views::Button* expand_button = bubble_->GetExpandButtonForTesting();
+  ASSERT_TRUE(expand_button);
+  views::test::ButtonTestApi(expand_button)
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), ui::EventTimeForNow(),
+                                  ui::EF_LEFT_MOUSE_BUTTON,
+                                  ui::EF_LEFT_MOUSE_BUTTON));
+  views::test::RunScheduledLayout(widget_);
+
+  ASSERT_GT(bubble_->GetDesiredWidgetBounds().height() + kMinAnchorMarginDip,
+            work_area.height());
+  // Only check origin because platforms such as Windows can clamp oversized
+  // window dimensions to the maximum track size.
+  const gfx::Rect expanded_bounds = widget_->GetWindowBoundsInScreen();
+  EXPECT_EQ(expanded_bounds.y(), work_area.y());
+  EXPECT_EQ(expanded_bounds.x(), collapsed_bounds.x());
+}
+
+TEST_F(CaptionBubbleCollapsedTest,
+       ExpandDelegatesToContextWhenShouldAdjustPositionOnExpand) {
+  class AdjustOnExpandSettings : public LiveCaptionBubbleSettings {
+   public:
+    using LiveCaptionBubbleSettings::LiveCaptionBubbleSettings;
+    bool ShouldAdjustPositionOnExpand() override { return true; }
+  };
+
+  class RecordingCaptionBubbleContext : public FakeCaptionBubbleContext {
+   public:
+    void set_bounds(const gfx::Rect& bounds) { bounds_ = bounds; }
+    int get_bounds_count() const { return get_bounds_count_; }
+
+    void GetBounds(GetBoundsCallback callback) const override {
+      ++get_bounds_count_;
+      std::move(callback).Run(bounds_);
+    }
+
+   private:
+    gfx::Rect bounds_{0, 0, 800, 600};
+    mutable int get_bounds_count_ = 0;
+  };
+
+  RecordingCaptionBubbleContext adjust_context;
+  AdjustOnExpandSettings settings(&pref_service_);
+  settings.SetLiveCaptionBubbleExpanded(false);
+  CaptionBubbleControllerViews controller(
+      &settings, /*application_locale=*/std::string(),
+      std::make_unique<TranslationViewWrapper>(&settings));
+
+  ASSERT_TRUE(controller.OnTranscription(
+      /*rfh=*/nullptr, &adjust_context,
+      media::SpeechRecognitionResult("Caption line.", /*is_final=*/false)));
+  CaptionBubble* bubble = controller.GetCaptionBubbleForTesting();
+  views::Widget* widget = controller.GetCaptionWidgetForTesting();
+  ASSERT_TRUE(bubble);
+  ASSERT_TRUE(widget);
+  ASSERT_TRUE(widget->IsVisible());
+  views::test::RunScheduledLayout(widget);
+
+  const gfx::Rect work_area = widget->GetWorkAreaBoundsInScreen();
+  ASSERT_FALSE(work_area.IsEmpty());
+  // Place the context rect strictly inside the work area so AdjustPosition()
+  // differs from work-area clamping on both axes.
+  const gfx::Rect context_rect(work_area.x() + 40, work_area.y() + 10,
+                               work_area.width() - 40,
+                               work_area.height() - 120);
+  gfx::Rect inset_rect = context_rect;
+  inset_rect.Inset(gfx::Insets(kMinAnchorMarginDip));
+  adjust_context.set_bounds(context_rect);
+
+  gfx::Rect collapsed_bounds = widget->GetWindowBoundsInScreen();
+  collapsed_bounds.set_origin(
+      {work_area.x() + kMinAnchorMarginDip,
+       inset_rect.bottom() - collapsed_bounds.height()});
+  widget->SetBounds(collapsed_bounds);
+  collapsed_bounds = widget->GetWindowBoundsInScreen();
+  ASSERT_LT(collapsed_bounds.x(), inset_rect.x());
+  ASSERT_EQ(collapsed_bounds.bottom(), inset_rect.bottom());
+
+  const int calls_before_expand = adjust_context.get_bounds_count();
+  ASSERT_GE(calls_before_expand, 1);
+
+  views::Button* expand_button = bubble->GetExpandButtonForTesting();
+  ASSERT_TRUE(expand_button);
+  views::test::ButtonTestApi(expand_button)
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), ui::EventTimeForNow(),
+                                  ui::EF_LEFT_MOUSE_BUTTON,
+                                  ui::EF_LEFT_MOUSE_BUTTON));
+  views::test::RunScheduledLayout(widget);
+
+  const gfx::Rect expanded_bounds = widget->GetWindowBoundsInScreen();
+  EXPECT_EQ(adjust_context.get_bounds_count(), calls_before_expand + 1);
+  EXPECT_GT(expanded_bounds.height(), collapsed_bounds.height());
+  ASSERT_GE(inset_rect.width(), expanded_bounds.width());
+  ASSERT_GE(inset_rect.height(), expanded_bounds.height());
+  EXPECT_EQ(expanded_bounds.x(), inset_rect.x());
+  EXPECT_EQ(expanded_bounds.bottom(), inset_rect.bottom());
+}
+#endif
 
 TEST_F(CaptionBubbleTest, FractionalScaleExpandedExactHeight) {
   views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
