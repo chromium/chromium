@@ -6,7 +6,7 @@
         },
         "win": {
             "hash": "0295b956c496b307754a366535cd4fadeb6c5f96",
-            "full_remote_path": "chromium-telemetry/perfetto_binaries/trace_processor_shell/win/2779c74bf5ec03067fef0c9d4864632bb8c7d011/trace_processor_shell.exe"
+            "full_remote_path": "chromium-telemetry/perfetto_binaries/trace_processor_shell/win/f9f30672abc09e28c3705e3c80e29f21ede00054/trace_processor_shell.exe"
         },
         "linux_arm": {
             "hash": "8e145b092f8966984090ce61fc00e45e87513809",
