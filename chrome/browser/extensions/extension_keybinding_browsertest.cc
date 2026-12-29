@@ -5,6 +5,7 @@
 // This file contains non-UI interactive tests for the extensions commands API.
 // For UI interactive tests, see extension_keybinding_apitest.cc.
 
+#include "base/notreached.h"
 #include "base/strings/stringprintf.h"
 #include "base/threading/thread_restrictions.h"
 #include "chrome/browser/extensions/commands/command_service.h"
@@ -43,8 +44,7 @@ const char* GetCommandKeyForActionType(ActionInfo::Type action_type) {
   const char* command_key = nullptr;
   switch (action_type) {
     case ActionInfo::Type::kBrowser:
-      command_key = manifest_values::kBrowserActionCommandEvent;
-      break;
+      NOTREACHED();
     case ActionInfo::Type::kPage:
       command_key = manifest_values::kPageActionCommandEvent;
       break;
@@ -502,7 +502,7 @@ IN_PROC_BROWSER_TEST_F(CommandsBrowserTest,
 }
 
 // This test validates that commands.getAll() returns commands associated with
-// a registered [page/browser] action.
+// a registered action.
 IN_PROC_BROWSER_TEST_P(ActionCommandsBrowserTest, GetAllReturnsActionCommand) {
   ASSERT_TRUE(embedded_test_server()->Start());
 
@@ -559,8 +559,7 @@ IN_PROC_BROWSER_TEST_P(ActionCommandsBrowserTest, GetAllReturnsActionCommand) {
 
 INSTANTIATE_TEST_SUITE_P(All,
                          ActionCommandsBrowserTest,
-                         testing::Values(ActionInfo::Type::kBrowser,
-                                         ActionInfo::Type::kPage,
+                         testing::Values(ActionInfo::Type::kPage,
                                          ActionInfo::Type::kAction));
 
 }  // namespace extensions

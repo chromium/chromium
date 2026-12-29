@@ -29,7 +29,7 @@
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace {
-const char kBasicBrowserActionKeybinding[] = "Ctrl+Shift+F";
+const char kBasicActionKeybinding[] = "Ctrl+Shift+F";
 const char kBasicNamedKeybinding[] = "Ctrl+Shift+Y";
 const char kBasicNamedKeybinding2[] = "Ctrl+Shift+X";
 const char kBasicAlternateKeybinding[] = "Ctrl+Shift+G";
@@ -67,9 +67,8 @@ std::string GetAnotherCommandPlatform() {
 
 // Parameters passed to CommandServiceMv3UpgradeTest parameterized tests.
 struct ManifestCommandTestParameters {
-  const char* action_name;          // e.g. "browser_action", "page_action".
-  const char* action_command_name;  // e.g. "_execute_browser_action",
-                                    // "_execute_page_action".
+  const char* action_name;          // e.g. "page_action".
+  const char* action_command_name;  // e.g. "_execute_page_action".
   // e.g. the associated folder below
   // //chrome/test/data/extensions/api_test/keybinding/update/ that contains the
   // unpacked extension files for webstore and .crx installs.
@@ -101,7 +100,7 @@ class CommandServiceMv3UpgradeTest
   // `mv3_extension_upgrade_folder`.
   void UpdateExtensionMv3(const std::string& id,
                           const char* mv3_extension_upgrade_folder);
-  // Modify the browser action keybinding as if it was modified by the user.
+  // Modify the MV2 action keybinding as if it was modified by the user.
   void ChangeMv2CommandKeybinding(const std::string& id,
                                   const char* new_keybinding);
   bool CommandHasAltPlusKeybinding(const std::string& id,
@@ -211,7 +210,7 @@ void CommandServiceMv3UpgradeTest::UpdateExtensionMv3(
                                pem_path, base::FilePath());
   ASSERT_FALSE(path_mv3.empty());
 
-  // Update to MV3 with an action command instead of a browser action.
+  // Update to MV3 with an action command.
   ASSERT_TRUE(UpdateExtension(id, path_mv3, 0));
   EXPECT_TRUE(extension_registry()->enabled_extensions().GetByID(id));
 }
@@ -229,9 +228,7 @@ void CommandServiceMv3UpgradeTest::ChangeMv2CommandKeybinding(
 void CommandServiceMv3UpgradeTest::CheckMv3UpgradeHasExpectedKeybindings(
     const std::string& id,
     const ui::KeyboardCode keyboard_code) {
-  // Verify both MV2 commands are set to nothing.
-  EXPECT_TRUE(
-      CommandHasNoKeybinding(id, manifest_values::kBrowserActionCommandEvent));
+  // Verify MV2 page action command is set to nothing.
   EXPECT_TRUE(
       CommandHasNoKeybinding(id, manifest_values::kPageActionCommandEvent));
 
@@ -499,7 +496,7 @@ IN_PROC_BROWSER_TEST_F(CommandServiceTest,
         extension->id(), ActionInfo::Type::kAction, CommandService::ALL,
         &command, &active));
 
-    EXPECT_EQ(kBasicBrowserActionKeybinding,
+    EXPECT_EQ(kBasicActionKeybinding,
               Command::AcceleratorToString(command.accelerator()));
     EXPECT_TRUE(active);
   }
@@ -530,7 +527,7 @@ IN_PROC_BROWSER_TEST_F(CommandServiceTest,
         extension->id(), ActionInfo::Type::kAction, CommandService::ALL,
         &command, &active));
 
-    EXPECT_EQ(kBasicBrowserActionKeybinding,
+    EXPECT_EQ(kBasicActionKeybinding,
               Command::AcceleratorToString(command.accelerator()));
     EXPECT_FALSE(active);
   }
@@ -567,7 +564,7 @@ IN_PROC_BROWSER_TEST_F(CommandServiceTest,
         extension->id(), ActionInfo::Type::kAction, CommandService::ACTIVE,
         &command, &active));
 
-    EXPECT_EQ(kBasicBrowserActionKeybinding,
+    EXPECT_EQ(kBasicActionKeybinding,
               Command::AcceleratorToString(command.accelerator()));
     EXPECT_TRUE(active);
   }
@@ -742,14 +739,36 @@ IN_PROC_BROWSER_TEST_F(CommandServiceTest, CorruptedCommandsPrefDoesNotCrash) {
   command_service->RemoveKeybindingPrefs(extension->id(), kBasicNamedCommand);
 }
 
-// Test both browser and page actions for these tests.
-INSTANTIATE_TEST_SUITE_P(BrowserAction,
-                         CommandServiceMv3UpgradeTest,
-                         testing::Values(ManifestCommandTestParameters{
-                             manifest_keys::kBrowserAction,
-                             manifest_values::kBrowserActionCommandEvent,
-                             "v1_upgrade_browser_action"}));
+// Tests that legacy `_execute_browser_action` keybindings are removed from
+// `prefs::kExtensionCommands` on startup while other keybindings are preserved.
+IN_PROC_BROWSER_TEST_F(CommandServiceTest,
+                       PRE_RemovesObsoleteBrowserActionKeybindingsOnStartup) {
+  ScopedDictPrefUpdate updater(profile()->GetPrefs(),
+                               prefs::kExtensionCommands);
+  base::DictValue& bindings = updater.Get();
 
+  base::DictValue browser_action_binding;
+  browser_action_binding.Set("extension", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  browser_action_binding.Set("command_name", "_execute_browser_action");
+  browser_action_binding.Set("global", false);
+  bindings.Set("linux:Alt+B", std::move(browser_action_binding));
+
+  base::DictValue action_binding;
+  action_binding.Set("extension", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  action_binding.Set("command_name", manifest_values::kActionCommandEvent);
+  action_binding.Set("global", false);
+  bindings.Set("linux:Alt+A", std::move(action_binding));
+}
+
+IN_PROC_BROWSER_TEST_F(CommandServiceTest,
+                       RemovesObsoleteBrowserActionKeybindingsOnStartup) {
+  const base::DictValue& bindings =
+      profile()->GetPrefs()->GetDict(prefs::kExtensionCommands);
+  EXPECT_FALSE(bindings.Find("linux:Alt+B"));
+  EXPECT_TRUE(bindings.Find("linux:Alt+A"));
+}
+
+// Test page actions for these tests.
 INSTANTIATE_TEST_SUITE_P(PageAction,
                          CommandServiceMv3UpgradeTest,
                          testing::Values(ManifestCommandTestParameters{

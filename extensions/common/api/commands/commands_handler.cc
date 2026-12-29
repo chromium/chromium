@@ -22,8 +22,8 @@ namespace extensions {
 namespace keys = manifest_keys;
 
 namespace {
-// The maximum number of commands (including page action/browser actions) with a
-// keybinding an extension can have.
+// The maximum number of commands (including action commands) with a keybinding
+// an extension can have.
 const int kMaxCommandsWithKeybindingPerExtension = 4;
 }  // namespace
 
@@ -32,13 +32,6 @@ const char* CommandsInfo::kManifestDataKey = keys::kCommands;
 
 CommandsInfo::CommandsInfo() = default;
 CommandsInfo::~CommandsInfo() = default;
-
-// static
-const Command* CommandsInfo::GetBrowserActionCommand(
-    const Extension* extension) {
-  const auto* info = extension->GetManifestData<CommandsInfo>();
-  return info ? info->browser_action_command.get() : nullptr;
-}
 
 // static
 const Command* CommandsInfo::GetPageActionCommand(const Extension* extension) {
@@ -85,6 +78,13 @@ bool CommandsHandler::Parse(Extension* extension, std::u16string* error) {
   for (const auto item : *dict) {
     ++command_index;
 
+    // Allow `_execute_browser_action` for backwards compatibility so existing
+    // manifests (which typically omit `description`) don't hard-error on load,
+    // but otherwise ignore it.
+    if (item.first == "_execute_browser_action") {
+      continue;
+    }
+
     const base::DictValue* command = item.second.GetIfDict();
     if (!command) {
       *error = ErrorUtils::FormatErrorMessageUTF16(
@@ -123,11 +123,6 @@ bool CommandsHandler::Parse(Extension* extension, std::u16string* error) {
         commands_info->action_command = std::move(binding);
       else
         invalid_action_command_specified = true;
-    } else if (command_name == manifest_values::kBrowserActionCommandEvent) {
-      if (extension->manifest()->FindKey(keys::kBrowserAction))
-        commands_info->browser_action_command = std::move(binding);
-      else
-        invalid_action_command_specified = true;
     } else if (command_name == manifest_values::kPageActionCommandEvent) {
       if (extension->manifest()->FindKey(keys::kPageAction))
         commands_info->page_action_command = std::move(binding);
@@ -161,11 +156,6 @@ void CommandsHandler::MaybeSetActionDefault(const Extension* extension,
       !info->action_command.get()) {
     info->action_command =
         std::make_unique<Command>(manifest_values::kActionCommandEvent,
-                                  std::u16string(), std::string(), false);
-  } else if (extension->manifest()->FindKey(keys::kBrowserAction) &&
-             !info->browser_action_command.get()) {
-    info->browser_action_command =
-        std::make_unique<Command>(manifest_values::kBrowserActionCommandEvent,
                                   std::u16string(), std::string(), false);
   }
 }

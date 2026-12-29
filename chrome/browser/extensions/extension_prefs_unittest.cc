@@ -1094,6 +1094,11 @@ class ExtensionPrefsObsoletePrefRemoval : public ExtensionPrefsTest {
     prefs()->UpdateExtensionPref(extension_->id(),
                                  ExtensionPrefs::kFakeObsoletePrefForTesting,
                                  base::Value(kTestValue));
+    base::DictValue commands;
+    commands.Set("_execute_browser_action", base::DictValue());
+    commands.Set("_execute_action", base::DictValue());
+    prefs()->UpdateExtensionPref(extension_->id(), "commands",
+                                 base::Value(std::move(commands)));
     std::string str_value;
     EXPECT_TRUE(prefs()->ReadPrefAsString(
         extension_->id(), ExtensionPrefs::kFakeObsoletePrefForTesting,
@@ -1108,6 +1113,11 @@ class ExtensionPrefsObsoletePrefRemoval : public ExtensionPrefsTest {
     EXPECT_FALSE(prefs()->ReadPrefAsString(
         extension_->id(), ExtensionPrefs::kFakeObsoletePrefForTesting,
         &str_value));
+    const base::DictValue* commands =
+        prefs()->ReadPrefAsDict(extension_->id(), "commands");
+    ASSERT_TRUE(commands);
+    EXPECT_FALSE(commands->Find("_execute_browser_action"));
+    EXPECT_TRUE(commands->Find("_execute_action"));
   }
 
  private:

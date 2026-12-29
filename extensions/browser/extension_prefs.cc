@@ -2773,6 +2773,9 @@ void ExtensionPrefs::MigrateObsoleteExtensionPrefs() {
       "mv2_deprecation_user_re_enabled",
       "mv2_deprecation_unsupported_disabled_dialog_ack",
       "mv2_deprecation_did_disable",
+
+      // Added 2026-11.
+      "commands._execute_browser_action",
   };
 
   for (auto key_value : extensions_dictionary) {

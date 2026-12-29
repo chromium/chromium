@@ -5,6 +5,7 @@
 // This file contains UI interactive tests for the extensions commands API.
 // For non-UI interactive tests, see extension_keybinding_browsertest.cc.
 
+#include "base/notreached.h"
 #include "base/strings/stringprintf.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
@@ -207,8 +208,7 @@ const char* GetCommandKeyForActionType(ActionInfo::Type action_type) {
   const char* command_key = nullptr;
   switch (action_type) {
     case ActionInfo::Type::kBrowser:
-      command_key = manifest_values::kBrowserActionCommandEvent;
-      break;
+      NOTREACHED();
     case ActionInfo::Type::kPage:
       command_key = manifest_values::kPageActionCommandEvent;
       break;
@@ -1143,8 +1143,6 @@ IN_PROC_BROWSER_TEST_P(ActionCommandsApiTest,
   const int tab_id = NavigateToTestURLAndReturnTabId();
 
   // If the action is a page action, it's disabled by default. Show it.
-  // NOTE: This block only runs for MV2 kPage and kBrowser types, or if you
-  // explicitly use chrome.action.disable() for MV3 kAction type.
   if (action_type == ActionInfo::Type::kPage) {
     SetActionEnabledOnTab(profile(), *extension, tab_id);
     ASSERT_TRUE(WaitForPageActionVisibilityChangeTo(1));
@@ -1246,13 +1244,12 @@ IN_PROC_BROWSER_TEST_P(ActionCommandsApiTest,
   EXPECT_TRUE(view_model->IsShowingPopup());
 }
 
-// In new platforms, we only supports manifest v3. kBrowser/kPage is for v2
-// so excluded there.
+// In new platforms, we only support manifest v3. kPage is for v2 so excluded
+// there.
 INSTANTIATE_TEST_SUITE_P(All,
                          ActionCommandsApiTest,
                          testing::Values(
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-                             ActionInfo::Type::kBrowser,
                              ActionInfo::Type::kPage,
 #endif
                              ActionInfo::Type::kAction));

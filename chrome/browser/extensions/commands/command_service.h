@@ -206,11 +206,11 @@ class CommandService : public BrowserContextKeyedAPI,
                               const Extension* extension,
                               extensions::UninstallReason reason) override;
 
-  // Updates keybindings for a given `extension`'s page action, browser action
-  // and named commands. Assigns new keybindings and removes relinquished
-  // keybindings if not changed by the user. In the case of adding keybindings,
-  // if the suggested keybinding is free, it will be taken by this extension. If
-  // not, the keybinding request is ignored.
+  // Updates keybindings for a given `extension`'s actions and named commands.
+  // Assigns new keybindings and removes relinquished keybindings if not changed
+  // by the user. In the case of adding keybindings, if the suggested
+  // keybinding is free, it will be taken by this extension. If not, the
+  // keybinding request is ignored.
   void UpdateKeybindings(const Extension* extension);
 
   // On update, removes keybindings that the extension previously suggested but
@@ -239,6 +239,10 @@ class CommandService : public BrowserContextKeyedAPI,
   // `extension`-suggested value.
   bool IsCommandShortcutUserModified(const Extension* extension,
                                      const std::string& command_name) const;
+
+  // Removes any legacy `_execute_browser_action` keybindings from
+  // `prefs::kExtensionCommands`.
+  void RemoveObsoleteBrowserActionKeybindings();
 
   // A weak pointer to the profile we are associated with. Not owned by us.
   raw_ptr<Profile> profile_;

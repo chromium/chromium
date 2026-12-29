@@ -143,7 +143,6 @@ ui::Accelerator Command::StringToAccelerator(std::string_view accelerator,
 // static
 bool Command::IsActionRelatedCommand(std::string_view command_name) {
   return command_name == values::kActionCommandEvent ||
-         command_name == values::kBrowserActionCommandEvent ||
          command_name == values::kPageActionCommandEvent;
 }
 

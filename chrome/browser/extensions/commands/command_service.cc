@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/lazy_instance.h"
+#include "base/notreached.h"
 #include "base/observer_list.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -151,6 +152,7 @@ void CommandService::RegisterProfilePrefs(
 CommandService::CommandService(content::BrowserContext* context)
     : profile_(Profile::FromBrowserContext(context)) {
   extension_registry_observation_.Observe(ExtensionRegistry::Get(profile_));
+  RemoveObsoleteBrowserActionKeybindings();
 }
 
 CommandService::~CommandService() {
@@ -393,10 +395,9 @@ const Extension* CommandService::GetExtensionInEnabledOrDisabledExtensions(
 bool CommandService::IsUpgradeFromMV2ToMV3(
     const Extension* extension,
     const std::string& existing_command_name) const {
-  bool browser_or_page_action_command_in_bindings =
-      existing_command_name == manifest_values::kBrowserActionCommandEvent ||
+  bool page_action_command_in_bindings =
       existing_command_name == manifest_values::kPageActionCommandEvent;
-  return browser_or_page_action_command_in_bindings &&
+  return page_action_command_in_bindings &&
          CommandsInfo::GetActionCommand(extension);
 }
 
@@ -458,26 +459,17 @@ void CommandService::RemoveRelinquishedKeybindings(const Extension* extension) {
         new_command = CommandsInfo::GetActionCommand(extension);
         break;
       case ActionInfo::Type::kBrowser:
-        new_command = CommandsInfo::GetBrowserActionCommand(extension);
-        break;
+        NOTREACHED();
       case ActionInfo::Type::kPage:
         new_command = CommandsInfo::GetPageActionCommand(extension);
         break;
     }
 
     // The shortcuts should be removed if there is no command specified in the
-    // new extension, or the only command specified is synthesized (i.e.,
-    // assigned to ui::VKEY_UNKNOWN), which happens for browser action commands.
-    // See CommandsHandler::MaybeSetActionDefault().
-    // TODO(devlin): Should this logic apply to ActionInfo::Type::kAction?
-    // See https://crbug.com/40597224.
-    const bool should_relinquish =
-        !new_command ||
-        (type == ActionInfo::Type::kBrowser &&
-         new_command->accelerator().key_code() == ui::VKEY_UNKNOWN);
-
-    if (!should_relinquish)
+    // new extension.
+    if (new_command) {
       return;
+    }
 
     RemoveKeybindingPrefs(extension->id(), existing_command_name);
   };
@@ -486,8 +478,7 @@ void CommandService::RemoveRelinquishedKeybindings(const Extension* extension) {
   // commands for actions they don't have, so we should just be able to query
   // for a single action type.
   for (ActionInfo::Type type :
-       {ActionInfo::Type::kAction, ActionInfo::Type::kBrowser,
-        ActionInfo::Type::kPage}) {
+       {ActionInfo::Type::kAction, ActionInfo::Type::kPage}) {
     remove_overrides_if_unused(type);
   }
 }
@@ -506,17 +497,6 @@ void CommandService::AssignKeybindings(const Extension* extension) {
                         false,  // Overwriting not allowed.
                         command.global());
     }
-  }
-
-  const Command* browser_action_command =
-      CommandsInfo::GetBrowserActionCommand(extension);
-  if (browser_action_command &&
-      CanAutoAssign(*browser_action_command, extension)) {
-    AddKeybindingPref(browser_action_command->accelerator(),
-                      extension->id(),
-                      browser_action_command->command_name(),
-                      false,   // Overwriting not allowed.
-                      false);  // Not global.
   }
 
   const Command* page_action_command =
@@ -552,7 +532,7 @@ bool CommandService::CanAutoAssign(const ui::Command& command,
 
   if (command.global()) {
     if (Command::IsActionRelatedCommand(command.command_name()))
-      return false;  // Browser and page actions are not global in nature.
+      return false;  // Actions are not global in nature.
 
     if (extension->permissions_data()->HasAPIPermission(
             mojom::APIPermissionID::kCommandsAccessibility))
@@ -591,20 +571,9 @@ void CommandService::UpdateExtensionSuggestedCommandPrefs(
     }
   }
 
-  const Command* browser_action_command =
-      CommandsInfo::GetBrowserActionCommand(extension);
-  // The browser action command may be defaulted to an unassigned accelerator if
-  // a browser action is specified by the extension but a keybinding is not
-  // declared. See CommandsHandler::MaybeSetActionDefault.
-  if (browser_action_command &&
-      browser_action_command->accelerator().key_code() != ui::VKEY_UNKNOWN) {
-    base::DictValue command_keys;
-    command_keys.Set(kSuggestedKey, Command::AcceleratorToString(
-                                        browser_action_command->accelerator()));
-    suggested_key_prefs.Set(browser_action_command->command_name(),
-                            std::move(command_keys));
-  }
-
+  // The action command may be defaulted to an unassigned accelerator if an
+  // action is specified by the extension but a keybinding is not declared. See
+  // CommandsHandler::MaybeSetActionDefault.
   const Command* action_command = CommandsInfo::GetActionCommand(extension);
   if (action_command &&
       action_command->accelerator().key_code() != ui::VKEY_UNKNOWN) {
@@ -642,20 +611,8 @@ void CommandService::RemoveDefunctExtensionSuggestedCommandPrefs(
     const ui::CommandMap* named_commands =
         CommandsInfo::GetNamedCommands(extension);
 
-    const Command* browser_action_command =
-        CommandsInfo::GetBrowserActionCommand(extension);
     for (const auto [key, _] : *current_prefs) {
-      if (key == manifest_values::kBrowserActionCommandEvent) {
-        // The browser action command may be defaulted to an unassigned
-        // accelerator if a browser action is specified by the extension but a
-        // keybinding is not declared. See
-        // CommandsHandler::MaybeSetActionDefault.
-        if (!browser_action_command ||
-            browser_action_command->accelerator().key_code() ==
-                ui::VKEY_UNKNOWN) {
-          suggested_key_prefs.Remove(key);
-        }
-      } else if (key == manifest_values::kPageActionCommandEvent) {
+      if (key == manifest_values::kPageActionCommandEvent) {
         if (!CommandsInfo::GetPageActionCommand(extension))
           suggested_key_prefs.Remove(key);
       } else if (key == manifest_values::kActionCommandEvent) {
@@ -703,6 +660,32 @@ bool CommandService::IsCommandShortcutUserModified(
   return suggested_key_was_assigned.value_or(false)
              ? active_command.accelerator() != suggested_key
              : active_command.accelerator().key_code() != ui::VKEY_UNKNOWN;
+}
+
+void CommandService::RemoveObsoleteBrowserActionKeybindings() {
+  const base::DictValue& bindings =
+      profile_->GetPrefs()->GetDict(prefs::kExtensionCommands);
+  std::vector<std::string> keys_to_remove;
+  for (const auto [key, value] : bindings) {
+    const base::DictValue* dict = value.GetIfDict();
+    if (!dict) {
+      continue;
+    }
+    std::optional<std::string_view> command_name = dict->FindStr(kCommandName);
+    if (command_name && *command_name == "_execute_browser_action") {
+      keys_to_remove.push_back(key);
+    }
+  }
+
+  if (keys_to_remove.empty()) {
+    return;
+  }
+
+  ScopedDictPrefUpdate updater(profile_->GetPrefs(), prefs::kExtensionCommands);
+  base::DictValue& mutable_bindings = updater.Get();
+  for (const std::string& key : keys_to_remove) {
+    mutable_bindings.Remove(key);
+  }
 }
 
 void CommandService::RemoveKeybindingPrefs(const ExtensionId& extension_id,
@@ -768,7 +751,6 @@ bool CommandService::GetExtensionActionCommand(const ExtensionId& extension_id,
   const Command* requested_command = nullptr;
   switch (action_type) {
     case ActionInfo::Type::kBrowser:
-      requested_command = CommandsInfo::GetBrowserActionCommand(extension);
       break;
     case ActionInfo::Type::kPage:
       requested_command = CommandsInfo::GetPageActionCommand(extension);

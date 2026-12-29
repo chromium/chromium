@@ -33,9 +33,8 @@ class Command : public ui::Command {
   static ui::Accelerator StringToAccelerator(std::string_view accelerator,
                                              std::string_view command_name);
 
-  // Return true if the `command_name` is one of the following action events:
-  // Action Command Event, Browser Action Command Event, Page Action Command
-  // Event.
+  // Return true if the `command_name` is one for a toolbar action-related
+  // event.
   static bool IsActionRelatedCommand(std::string_view command_name);
 
   // Parse the command.

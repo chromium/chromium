@@ -187,7 +187,6 @@ inline constexpr char kActionHandlerActionKey[] = "action";
 namespace manifest_values {
 
 inline constexpr char kActionCommandEvent[] = "_execute_action";
-inline constexpr char kBrowserActionCommandEvent[] = "_execute_browser_action";
 inline constexpr char kLaunchContainerPanelDeprecated[] = "panel";
 inline constexpr char kLaunchContainerTab[] = "tab";
 inline constexpr char kMessageSerializationStructuredClone[] =

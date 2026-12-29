@@ -35,14 +35,7 @@ ExtensionFunction::ResponseAction CommandsGetAllFunction::Run() {
   // TODO(crbug.com/466310522): We should be able to check what
   // type of action (if any) the extension has, and just check for
   // that one.
-  extensions::Command browser_action;
   bool active = false;
-  if (command_service->GetExtensionActionCommand(
-          extension_->id(), extensions::ActionInfo::Type::kBrowser,
-          extensions::CommandService::ALL, &browser_action, &active)) {
-    command_list.Append(CreateCommandValue(browser_action, active));
-  }
-
   extensions::Command action;
   if (command_service->GetExtensionActionCommand(
           extension_->id(), extensions::ActionInfo::Type::kAction,

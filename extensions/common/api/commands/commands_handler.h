@@ -26,12 +26,10 @@ struct CommandsInfo : public Extension::ManifestData {
   // These commands are the commands which the extension wants to use, which are
   // not necessarily the ones it can use, as it might be inactive (see also
   // Get*Command[s] in CommandService).
-  std::unique_ptr<Command> browser_action_command;
   std::unique_ptr<Command> page_action_command;
   std::unique_ptr<Command> action_command;
   ui::CommandMap named_commands;
 
-  static const Command* GetBrowserActionCommand(const Extension* extension);
   static const Command* GetPageActionCommand(const Extension* extension);
   static const Command* GetActionCommand(const Extension* extension);
   static const ui::CommandMap* GetNamedCommands(const Extension* extension);
@@ -51,11 +49,10 @@ class CommandsHandler : public ManifestHandler {
   bool AlwaysParseForType(Manifest::Type type) const override;
 
  private:
-  // If the extension defines an action (or browser action in manifest versions
-  // prior to 3), but no command for it, then we synthesize a generic one, so
-  // the user can configure a shortcut for it. No keyboard shortcut will be
-  // assigned to it, until the user selects one. A generic command is not set
-  // for extensions defining a page action.
+  // If the extension defines an action, but no command for it, then we
+  // synthesize a generic one, so the user can configure a shortcut for it. No
+  // keyboard shortcut will be assigned to it, until the user selects one. A
+  // generic command is not set for extensions defining a page action.
   void MaybeSetActionDefault(const Extension* extension, CommandsInfo* info);
 
   base::span<const char* const> Keys() const override;
