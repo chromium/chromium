@@ -28,7 +28,8 @@ class ToolbarGlicActorTaskIconInterface {
   // Stages `nudge_label` next to the icon and uses it as the tooltip while
   // `GetIsShowingNudge()` is true.
   virtual void ShowNudgeLabel(const std::u16string& nudge_label) = 0;
-  // Resets the nudge state, label, and tooltip to their defaults.
+  // Resets the label and tooltip to their defaults without clearing the nudge
+  // state.
   virtual void SetTaskIconToDefault() = 0;
   // Sets whether the icon is pressed, i.e. while the task list bubble is open.
   virtual void SetPressedState(bool is_pressed) = 0;

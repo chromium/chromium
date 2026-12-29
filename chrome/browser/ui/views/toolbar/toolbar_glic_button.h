@@ -66,6 +66,8 @@ class ToolbarGlicButton : public GlicButton<ToolbarButton>,
   void SetGlicPanelIsOpen(bool open) override;
   void UpdateStyle(bool should_match_toolbar) override;
   void SetIsSplit(bool is_split) override;
+  void Collapse() override;  // also overrides GlicButton
+  void Expand() override;    // also overrides GlicButton
 
   float GetWidthFactor() const override;
 

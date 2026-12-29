@@ -44,6 +44,8 @@ class WebUIGlicControl : public glic::ToolbarGlicButtonInterface,
 
   // glic::ToolbarGlicButtonInterface:
   void SetIsSplit(bool is_split) override;
+  void Collapse() override;
+  void Expand() override;
   void SetIsShowingNudge(bool is_showing) override;
   bool GetIsShowingNudge() const override;
   void SetNudgeLabel(std::string label) override;
@@ -58,6 +60,7 @@ class WebUIGlicControl : public glic::ToolbarGlicButtonInterface,
  private:
   void OnMenuClosed();
   void OnPrefChanged();
+  bool IsCollapsed() const;
   void UpdateState();
   bool ShouldApplyCustomThemeFallback() const;
 
@@ -76,6 +79,7 @@ class WebUIGlicControl : public glic::ToolbarGlicButtonInterface,
   bool should_match_toolbar_style_ = false;
   bool use_custom_theme_fallback_ = false;
   bool is_split_ = false;
+  bool is_collapsed_ = false;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_TOOLBAR_WEBUI_GLIC_CONTROL_H_

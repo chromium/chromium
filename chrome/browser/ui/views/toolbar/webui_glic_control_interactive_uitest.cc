@@ -455,6 +455,7 @@ IN_PROC_BROWSER_TEST_F(WebUIGlicControlInteractiveTest,
   activity_manager->UpdateTaskIconComponents(task_id);
 
   EXPECT_TRUE(GlicState().is_split);
+  EXPECT_TRUE(GlicState().is_collapsed);
   EXPECT_TRUE(ActorIconState().should_show);
   EXPECT_FALSE(toolbar->IsActivityListBubbleShowing());
   EXPECT_FALSE(actor_control->GetIsPressed());
@@ -537,6 +538,7 @@ IN_PROC_BROWSER_TEST_F(WebUIGlicControlInteractiveTest,
   activity_manager->UpdateTaskIconComponents(task_id);
   EXPECT_FALSE(actor_control->IsVisible());
   EXPECT_FALSE(GlicState().is_split);
+  EXPECT_FALSE(GlicState().is_collapsed);
   EXPECT_FALSE(ActorIconState().should_show);
 }
 
@@ -904,6 +906,17 @@ class WebUIGlicControlActivityHubInteractiveTest
     });
   }
 
+  // Waits for the WebUI Glic button to render with or without its label.
+  [[nodiscard]] bool WaitForGlicButtonLabel(bool has_label) {
+    return base::test::RunUntil([&]() {
+      return content::EvalJs(
+                 GetWebUIWebContents(),
+                 base::StrCat({"!!", GetButtonAppJS("#glic-button"),
+                               ".shadowRoot.querySelector('#text')"}))
+                 .ExtractBool() == has_label;
+    });
+  }
+
  private:
   base::test::ScopedFeatureList feature_list_;
 };
@@ -921,6 +934,9 @@ IN_PROC_BROWSER_TEST_F(WebUIGlicControlActivityHubInteractiveTest,
   EXPECT_EQ(HubTooltip(), ActorIconState().tooltip);
   EXPECT_TRUE(GlicState().is_split);
   EXPECT_TRUE(WaitForRenderedIcon("webui-toolbar:keyboard_arrow_down"));
+  // The Glic button keeps its label next to a chevron.
+  EXPECT_FALSE(GlicState().is_collapsed);
+  EXPECT_TRUE(WaitForGlicButtonLabel(/*has_label=*/true));
 
   // 2. A text alert shows its icon and label.
   UpdateGlicSplitButtonUi(TextAlertState(u"Check task"));
@@ -928,6 +944,9 @@ IN_PROC_BROWSER_TEST_F(WebUIGlicControlActivityHubInteractiveTest,
   EXPECT_EQ("Check task", ActorIconState().nudge_label);
   EXPECT_EQ("Check task", ActorIconState().tooltip);
   EXPECT_TRUE(WaitForRenderedIcon("webui-toolbar:cursor_spark"));
+  // A text alert collapses the Glic button to icon-only.
+  EXPECT_TRUE(GlicState().is_collapsed);
+  EXPECT_TRUE(WaitForGlicButtonLabel(/*has_label=*/false));
 
   // 3. Going back to a chevron hides the nudge and keeps the icon.
   UpdateGlicSplitButtonUi(ChevronState());
@@ -937,11 +956,14 @@ IN_PROC_BROWSER_TEST_F(WebUIGlicControlActivityHubInteractiveTest,
   EXPECT_EQ(std::nullopt, ActorIconState().nudge_label);
   EXPECT_EQ(HubTooltip(), ActorIconState().tooltip);
   EXPECT_TRUE(GlicState().is_split);
+  EXPECT_FALSE(GlicState().is_collapsed);
+  EXPECT_TRUE(WaitForGlicButtonLabel(/*has_label=*/true));
 
   // 4. No secondary action hides the icon and unsplits the Glic button.
   UpdateGlicSplitButtonUi(glic::GlicSplitButtonUiState());
   EXPECT_FALSE(ActorIconState().should_show);
   EXPECT_FALSE(GlicState().is_split);
+  EXPECT_FALSE(GlicState().is_collapsed);
 }
 
 // A paused actor task shows its alert on the actor task icon and opens the
@@ -1016,7 +1038,8 @@ IN_PROC_BROWSER_TEST_F(WebUIGlicControlActivityHubInteractiveTest,
 
 // ToolbarView defers hiding a nudge while the toolbar is hovered. A chevron
 // that replaces a showing text alert clears the label and the tooltip while the
-// cursor is still over the toolbar.
+// cursor is still over the toolbar. The Glic button stays collapsed until the
+// cursor leaves.
 IN_PROC_BROWSER_TEST_F(WebUIGlicControlActivityHubInteractiveTest,
                        ChevronClearsShowingNudgeLabelWhileHovered) {
   if (IsRunningOnWayland()) {
@@ -1031,6 +1054,7 @@ IN_PROC_BROWSER_TEST_F(WebUIGlicControlActivityHubInteractiveTest,
   UpdateGlicSplitButtonUi(TextAlertState(u"Check task"));
   ASSERT_TRUE(toolbar->GetIsShowingGlicSecondaryNudge());
   ASSERT_EQ("Check task", ActorIconState().nudge_label);
+  EXPECT_TRUE(GlicState().is_collapsed);
 
   ASSERT_TRUE(HoverToolbar());
   toolbar->UpdateGlicSplitButtonUi(ChevronState());
@@ -1040,10 +1064,13 @@ IN_PROC_BROWSER_TEST_F(WebUIGlicControlActivityHubInteractiveTest,
   EXPECT_EQ(std::nullopt, ActorIconState().nudge_label);
   EXPECT_EQ(HubTooltip(), ActorIconState().tooltip);
   EXPECT_TRUE(GlicState().is_split);
+  EXPECT_TRUE(GlicState().is_collapsed);
 
   ASSERT_TRUE(LeaveToolbar());
   EXPECT_EQ(std::nullopt, ActorIconState().nudge_label);
+  EXPECT_FALSE(GlicState().is_collapsed);
   EXPECT_TRUE(WaitForRenderedIcon("webui-toolbar:keyboard_arrow_down"));
+  EXPECT_TRUE(WaitForGlicButtonLabel(/*has_label=*/true));
 }
 
 // With `kGlicActivityHub`, the actor task icon does not depend on

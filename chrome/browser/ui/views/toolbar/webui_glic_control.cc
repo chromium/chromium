@@ -178,18 +178,11 @@ void WebUIGlicControl::SetGlicPanelIsOpen(bool open) {
 }
 
 void WebUIGlicControl::SetIsSplit(bool is_split) {
-  // SetIsSplit(true) hides a showing nudge even when already split, like
-  // GlicButton::Collapse() in ToolbarView::ShowGlicSecondaryButton().
-  const bool hides_nudge = is_split && GetIsShowingNudge();
-  const bool split_changed = is_split_ != is_split;
-  if (!split_changed && !hides_nudge) {
+  if (is_split_ == is_split) {
     return;
   }
   const bool was_visible = IsVisible();
   is_split_ = is_split;
-  if (hides_nudge) {
-    is_showing_nudge_ = false;
-  }
   if (!IsVisible()) {
     is_showing_nudge_ = false;
     nudge_label_.clear();
@@ -197,8 +190,30 @@ void WebUIGlicControl::SetIsSplit(bool is_split) {
   UpdateState();
   // Splitting changes the button width, and its visibility while unpinned, so
   // the preferred size changes unless the button stays hidden.
-  if (split_changed && (was_visible || IsVisible())) {
+  if (was_visible || IsVisible()) {
     delegate_->OnPreferredSizeChanged();
+  }
+}
+
+void WebUIGlicControl::Collapse() {
+  // A nudge can show on a collapsed button, so collapsing an already collapsed
+  // button still hides a showing nudge.
+  const bool was_collapsed = IsCollapsed();
+  const bool hides_nudge = GetIsShowingNudge();
+  is_collapsed_ = true;
+  is_showing_nudge_ = false;
+  if (was_collapsed != IsCollapsed() || hides_nudge) {
+    UpdateState();
+  }
+}
+
+void WebUIGlicControl::Expand() {
+  // Applies even while a nudge is showing so the default label returns once
+  // the nudge hides.
+  const bool was_collapsed = IsCollapsed();
+  is_collapsed_ = false;
+  if (was_collapsed != IsCollapsed()) {
+    UpdateState();
   }
 }
 
@@ -271,6 +286,10 @@ void WebUIGlicControl::OnPrefChanged() {
   }
 }
 
+bool WebUIGlicControl::IsCollapsed() const {
+  return is_collapsed_ || base::FeatureList::IsEnabled(features::kAgents);
+}
+
 void WebUIGlicControl::UpdateState() {
   if (!is_initialized_) {
     return;
@@ -285,8 +304,6 @@ void WebUIGlicControl::UpdateState() {
     state->nudge_label = nudge_label_;
   }
   state->is_split = is_split_;
-  // Collapse to icon-only when split or when `features::kAgents` is enabled.
-  state->is_collapsed =
-      is_split_ || base::FeatureList::IsEnabled(features::kAgents);
+  state->is_collapsed = IsCollapsed();
   delegate_->OnGlicButtonStateChanged(std::move(state));
 }

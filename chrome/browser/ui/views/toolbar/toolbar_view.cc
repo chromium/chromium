@@ -971,10 +971,8 @@ void ToolbarView::ShowGlicSecondaryNudge(const std::u16string nudge_label) {
   if (!glic_button_ || !glic_secondary_button_) {
     return;
   }
-  if (glic_button_view_) {
-    // Start animation for minimizing the glic button.
-    glic_button_view_->Collapse();
-  }
+  // Start animation for minimizing the glic button.
+  glic_button_->Collapse();
   ShowGlicSecondaryButton();
   glic_secondary_button_->ShowNudgeLabel(nudge_label);
   ShowToolbarNudge(GlicNudgeTarget::kActorTaskIcon);
@@ -1002,10 +1000,9 @@ void ToolbarView::ShowGlicSecondaryButton() {
   } else {
     UpdateGlicButtonVisibility();
   }
-  if (glic_button_view_ &&
-      !glic::GetGlicProviderSpec(browser_->GetProfile())
+  if (!glic::GetGlicProviderSpec(browser_->GetProfile())
            .SupportsFeature(glic::GlicFeature::kActivityHub)) {
-    glic_button_view_->Collapse();
+    glic_button_->Collapse();
   }
   glic_button_->SetIsSplit(true);
   UpdateGlicActorButtonContainerBorders();
@@ -1148,8 +1145,8 @@ void ToolbarView::FinalizeHideGlicSecondaryButton() {
       glic_button_ = glic_button_view_;
     }
     glic_actor_button_container_->SetVisible(false);
-    glic_button_view_->Expand();
   }
+  glic_button_->Expand();
   glic_button_->SetIsSplit(false);
   if (glic_secondary_button_view_) {
     // Reset the animation mode for the next time the icon is shown.
@@ -1210,11 +1207,9 @@ void ToolbarView::ExecuteHideToolbarNudge(GlicNudgeTarget target) {
         return;
       }
       glic_secondary_button_->SetIsShowingNudge(false);
-      // TODO(crbug.com/585185281): Support Activity Hub in the WebUI toolbar.
-      if (glic_button_view_ &&
-          glic::GetGlicProviderSpec(browser_->GetProfile())
+      if (glic::GetGlicProviderSpec(browser_->GetProfile())
               .SupportsFeature(glic::GlicFeature::kActivityHub)) {
-        glic_button_view_->Expand();
+        glic_button_->Expand();
       }
       return;
   }

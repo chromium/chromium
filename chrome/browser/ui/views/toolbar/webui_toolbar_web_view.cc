@@ -2406,10 +2406,10 @@ gfx::Size WebUIToolbarWebView::ComputeLayout(
   }
   width += avatar_extra_width;
   if (features::IsWebUIGlicButtonEnabled() && glic_control_.IsVisible()) {
-    // The split Glic half spans Views' collapsed GlicButton width, including
-    // its 2px unpainted kSpaceBetweenButtons padding (toolbar_glic_button.cc),
-    // and the actor task icon follows it with no gap. Kept in sync with
-    // glic_button.css.
+    // The split Glic half is at least as wide as Views' collapsed GlicButton,
+    // including its 2px unpainted kSpaceBetweenButtons padding
+    // (toolbar_glic_button.cc), and the actor task icon follows it with no gap.
+    // Kept in sync with glic_button.css.
     if (glic_control_.GetIsSplit()) {
       width += glic::kCollapsedWidth - (button_size + gap);
     }

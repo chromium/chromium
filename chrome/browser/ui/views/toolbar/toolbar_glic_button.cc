@@ -168,6 +168,14 @@ void ToolbarGlicButton::SetIsSplit(bool is_split) {
   }
 }
 
+void ToolbarGlicButton::Collapse() {
+  GlicButton<ToolbarButton>::Collapse();
+}
+
+void ToolbarGlicButton::Expand() {
+  GlicButton<ToolbarButton>::Expand();
+}
+
 void ToolbarGlicButton::SetLabelMargins() {
   this->label()->SetProperty(
       views::kMarginsKey,

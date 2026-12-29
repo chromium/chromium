@@ -344,14 +344,14 @@ TEST_F(WebUIGlicControlTest,
 TEST_F(WebUIGlicControlTest, SetIsSplitNotifiesDelegate) {
   EXPECT_FALSE(control_->GetIsSplit());
 
-  // A split button is collapsed to icon-only.
+  // Splitting does not collapse the button.
   EXPECT_CALL(
       *delegate_,
       OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
           testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_split,
                          true),
           testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_collapsed,
-                         true)))));
+                         false)))));
   control_->SetIsSplit(true);
   EXPECT_TRUE(control_->GetIsSplit());
   testing::Mock::VerifyAndClearExpectations(delegate_.get());
@@ -433,45 +433,135 @@ TEST_F(WebUIGlicControlTest, SetIsSplitNotifiesPreferredSizeWhileVisible) {
   EXPECT_FALSE(control_->IsVisible());
 }
 
-TEST_F(WebUIGlicControlTest, SetIsSplitTrueHidesActiveNudge) {
+TEST_F(WebUIGlicControlTest, CollapseAndExpandNotifyDelegate) {
+  control_->SetVisible(true);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  // Collapsing changes the label, not the reserved width.
+  EXPECT_CALL(*delegate_, OnPreferredSizeChanged()).Times(0);
+  EXPECT_CALL(
+      *delegate_,
+      OnGlicButtonStateChanged(testing::Pointee(testing::Field(
+          &toolbar_ui_api::mojom::GlicButtonState::is_collapsed, true))));
+  control_->Collapse();
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+  control_->SetIsSplit(true);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  // Collapsing a collapsed button without a nudge is a no-op.
+  EXPECT_CALL(*delegate_, OnGlicButtonStateChanged).Times(0);
+  control_->Collapse();
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  // Expanding keeps the button split.
+  EXPECT_CALL(*delegate_, OnPreferredSizeChanged()).Times(0);
+  EXPECT_CALL(
+      *delegate_,
+      OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_split,
+                         true),
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_collapsed,
+                         false)))));
+  control_->Expand();
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  // Expanding an expanded button is a no-op.
+  EXPECT_CALL(*delegate_, OnGlicButtonStateChanged).Times(0);
+  control_->Expand();
+}
+
+TEST_F(WebUIGlicControlTest, CollapseHidesActiveNudge) {
   control_->SetVisible(true);
   control_->SetNudgeLabel("Summarize this page");
   control_->SetIsShowingNudge(true);
   ASSERT_TRUE(control_->GetIsShowingNudge());
   testing::Mock::VerifyAndClearExpectations(delegate_.get());
 
-  // Entering split mode hides an active Glic nudge in a single state update,
-  // mirroring `glic_button_view_->Collapse()` in Views.
+  // Collapsing hides an active Glic nudge in a single state update, like
+  // GlicButton::Collapse() in Views. The reserved width does not change.
+  EXPECT_CALL(*delegate_, OnPreferredSizeChanged()).Times(0);
   EXPECT_CALL(
       *delegate_,
       OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
-          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_split,
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_collapsed,
                          true),
           testing::Field(&toolbar_ui_api::mojom::GlicButtonState::nudge_label,
                          std::optional<std::string>(std::nullopt))))));
-  control_->SetIsSplit(true);
-  EXPECT_TRUE(control_->GetIsSplit());
+  control_->Collapse();
   EXPECT_FALSE(control_->GetIsShowingNudge());
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+  control_->SetIsSplit(true);
   testing::Mock::VerifyAndClearExpectations(delegate_.get());
 
   // The label is kept, so a SetIsShowingNudge(true) that ToolbarView deferred
-  // while the toolbar was hovered shows it on the split Glic half.
+  // while the toolbar was hovered shows it on the collapsed split Glic half.
   control_->SetIsShowingNudge(true);
   ASSERT_TRUE(control_->GetIsShowingNudge());
   testing::Mock::VerifyAndClearExpectations(delegate_.get());
 
-  // ToolbarView::ShowGlicSecondaryButton() calls SetIsSplit(true) while the
-  // button is already split. This hides the nudge without a size change.
+  // ToolbarView::ShowGlicSecondaryButton() collapses the button while it is
+  // already collapsed. This hides the nudge.
+  EXPECT_CALL(*delegate_, OnPreferredSizeChanged()).Times(0);
+  EXPECT_CALL(
+      *delegate_,
+      OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_collapsed,
+                         true),
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::nudge_label,
+                         std::optional<std::string>(std::nullopt))))));
+  control_->Collapse();
+  EXPECT_FALSE(control_->GetIsShowingNudge());
+}
+
+TEST_F(WebUIGlicControlTest, SetIsSplitKeepsActiveNudge) {
+  control_->SetVisible(true);
+  control_->SetNudgeLabel("Summarize this page");
+  control_->SetIsShowingNudge(true);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  // Splitting without collapsing keeps a showing nudge.
   EXPECT_CALL(
       *delegate_,
       OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
           testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_split,
                          true),
           testing::Field(&toolbar_ui_api::mojom::GlicButtonState::nudge_label,
-                         std::optional<std::string>(std::nullopt))))));
-  EXPECT_CALL(*delegate_, OnPreferredSizeChanged()).Times(0);
+                         std::optional<std::string>("Summarize this page"))))));
   control_->SetIsSplit(true);
-  EXPECT_FALSE(control_->GetIsShowingNudge());
+  EXPECT_TRUE(control_->GetIsShowingNudge());
+}
+
+TEST_F(WebUIGlicControlTest, ExpandKeepsActiveNudge) {
+  control_->SetVisible(true);
+  control_->Collapse();
+  control_->SetIsSplit(true);
+  control_->SetNudgeLabel("Summarize this page");
+  control_->SetIsShowingNudge(true);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  // Expanding while a nudge shows keeps the nudge. The default label shows
+  // once the nudge hides.
+  EXPECT_CALL(
+      *delegate_,
+      OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_collapsed,
+                         false),
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::nudge_label,
+                         std::optional<std::string>("Summarize this page"))))));
+  control_->Expand();
+  EXPECT_TRUE(control_->GetIsShowingNudge());
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  control_->SetIsSplit(false);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+  EXPECT_CALL(
+      *delegate_,
+      OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_collapsed,
+                         false),
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::nudge_label,
+                         std::optional<std::string>(std::nullopt))))));
+  control_->SetIsShowingNudge(false);
 }
 
 TEST_F(WebUIGlicControlTest,
@@ -513,11 +603,12 @@ TEST_F(WebUIGlicControlTest, SetIsShowingNudgeAnnouncesNudge) {
 
 TEST_F(WebUIGlicControlTest, NudgeShowsWhileSplit) {
   control_->SetVisible(true);
+  control_->Collapse();
   control_->SetIsSplit(true);
   testing::Mock::VerifyAndClearExpectations(delegate_.get());
 
-  // Like Views GlicButton::ShowNudge(), a nudge widens the split Glic half to
-  // show its label. The button stays split.
+  // Like Views GlicButton::ShowNudge(), a nudge widens the collapsed split Glic
+  // half to show its label. The button stays split and collapsed.
   EXPECT_CALL(
       *delegate_,
       OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
@@ -535,6 +626,8 @@ TEST_F(WebUIGlicControlTest, NudgeShowsWhileSplit) {
       *delegate_,
       OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
           testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_split,
+                         true),
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_collapsed,
                          true),
           testing::Field(&toolbar_ui_api::mojom::GlicButtonState::nudge_label,
                          std::optional<std::string>(std::nullopt))))));
@@ -584,4 +677,36 @@ TEST_F(WebUIGlicControlAgentsTest, CollapsedOnInitAndWithNudge) {
   control_->SetIsShowingNudge(false);
   EXPECT_FALSE(control_->GetIsShowingNudge());
   EXPECT_FALSE(control_->GetIsSplit());
+}
+
+TEST_F(WebUIGlicControlAgentsTest, CollapseAndExpandSkipRedundantStateUpdates) {
+  control_->SetVisible(true);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  // The button is always collapsed under features::kAgents, so collapsing
+  // without a nudge and expanding do not push redundant state updates.
+  EXPECT_CALL(*delegate_, OnGlicButtonStateChanged).Times(0);
+  control_->Collapse();
+  control_->Expand();
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  // Collapsing still hides a showing nudge.
+  control_->SetNudgeLabel("Summarize this page");
+  control_->SetIsShowingNudge(true);
+  ASSERT_TRUE(control_->GetIsShowingNudge());
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  EXPECT_CALL(
+      *delegate_,
+      OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::is_collapsed,
+                         true),
+          testing::Field(&toolbar_ui_api::mojom::GlicButtonState::nudge_label,
+                         std::optional<std::string>(std::nullopt))))));
+  control_->Collapse();
+  EXPECT_FALSE(control_->GetIsShowingNudge());
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  EXPECT_CALL(*delegate_, OnGlicButtonStateChanged).Times(0);
+  control_->Expand();
 }

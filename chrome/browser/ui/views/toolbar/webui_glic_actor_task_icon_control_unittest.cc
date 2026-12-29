@@ -86,7 +86,14 @@ class FakeGlicSplitButtonDelegate : public glic::GlicSplitButtonDelegate {
   explicit FakeGlicSplitButtonDelegate(WebUIGlicActorTaskIconControl& control)
       : control_(control) {}
 
-  void ShowGlicSecondaryButton() override { control_->SetVisible(true); }
+  void ShowGlicSecondaryButton() override {
+    // ToolbarView hides a showing nudge and does nothing else.
+    if (control_->GetIsShowingNudge()) {
+      control_->SetIsShowingNudge(false);
+      return;
+    }
+    control_->SetVisible(true);
+  }
 
   void HideGlicSecondaryButton() override {
     control_->SetIsShowingNudge(false);
@@ -266,23 +273,32 @@ TEST_F(WebUIGlicActorTaskIconControlTest,
 }
 
 TEST_F(WebUIGlicActorTaskIconControlTest,
-       SetTaskIconToDefaultClearsActiveNudge) {
+       SetTaskIconToDefaultClearsLabelWithoutClearingNudgeState) {
   control_->Init();
   control_->SetVisible(true);
   control_->ShowNudgeLabel(u"Needs review");
   control_->SetIsShowingNudge(true);
   testing::Mock::VerifyAndClearExpectations(delegate_.get());
 
+  // SetTaskIconToDefault() clears the label and restores the default tooltip
+  // while leaving GetIsShowingNudge() true, matching GlicActorTaskIcon<T> so
+  // ToolbarView::ShowGlicSecondaryButton() still sees the active nudge and
+  // hides it (and expands the Glic button under kGlicActivityHub).
   EXPECT_CALL(*delegate_, OnGlicActorTaskIconStateChanged(StateMatches(
                               /*should_show=*/true, std::nullopt,
                               DefaultTooltip(), /*is_pressed=*/false)));
   control_->SetTaskIconToDefault();
-  EXPECT_FALSE(control_->GetIsShowingNudge());
+  EXPECT_TRUE(control_->GetIsShowingNudge());
   testing::Mock::VerifyAndClearExpectations(delegate_.get());
 
   // Resetting again is a no-op.
   EXPECT_CALL(*delegate_, OnGlicActorTaskIconStateChanged).Times(0);
   control_->SetTaskIconToDefault();
+
+  // SetIsShowingNudge(false) clears the nudge flag without a redundant push.
+  EXPECT_CALL(*delegate_, OnGlicActorTaskIconStateChanged).Times(0);
+  control_->SetIsShowingNudge(false);
+  EXPECT_FALSE(control_->GetIsShowingNudge());
 }
 
 TEST_F(WebUIGlicActorTaskIconControlTest, SetVisibleFalseClearsNudgeState) {
@@ -474,7 +490,7 @@ TEST_F(WebUIGlicActorTaskIconControlTest, OnClickedWhenHiddenIsNoOp) {
 }
 
 TEST_F(WebUIGlicActorTaskIconControlTest,
-       SetIsShowingNudgeTrueIgnoredWhenHiddenOrLabelEmpty) {
+       SetIsShowingNudgeTrueWhenHiddenOrWithoutLabel) {
   control_->Init();
   testing::Mock::VerifyAndClearExpectations(delegate_.get());
 
@@ -489,7 +505,8 @@ TEST_F(WebUIGlicActorTaskIconControlTest,
   control_->SetIsShowingNudge(true);
   EXPECT_FALSE(control_->GetIsShowingNudge());
 
-  // Visible control with empty label also ignores SetIsShowingNudge(true).
+  // Visible control with no staged label records the nudge state (matching
+  // GlicBaseShim::SetIsShowingNudge()) without pushing a nudge to WebUI.
   EXPECT_CALL(*delegate_, OnGlicActorTaskIconStateChanged).Times(1);
   EXPECT_CALL(*delegate_, OnPreferredSizeChanged()).Times(1);
   control_->SetVisible(true);
@@ -497,7 +514,7 @@ TEST_F(WebUIGlicActorTaskIconControlTest,
 
   EXPECT_CALL(*delegate_, OnGlicActorTaskIconStateChanged).Times(0);
   control_->SetIsShowingNudge(true);
-  EXPECT_FALSE(control_->GetIsShowingNudge());
+  EXPECT_TRUE(control_->GetIsShowingNudge());
 }
 
 TEST_F(WebUIGlicActorTaskIconControlTest, SetCanShowFalseHidesActorTaskIcon) {

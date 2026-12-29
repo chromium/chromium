@@ -41,11 +41,12 @@
       var(--color-avatar-button-highlight-default-foreground);
 }
 
-/* The icon-only Glic half of the split button matches Views' collapsed
- * GlicButton: kCollapsedWidth (41px, glic_button.h), whose last 2px are
- * unpainted but clickable kSpaceBetweenButtons internal padding
- * (ToolbarGlicButton::Collapse()). The actor task icon starts right after it,
- * so the negative margin cancels the toolbar gap. */
+/* The Glic half of the split button ends with 2px of unpainted but clickable
+ * kSpaceBetweenButtons internal padding
+ * (ToolbarGlicButton::SetSplitButtonCornerStyling()). Without a label it
+ * matches Views' collapsed GlicButton: kCollapsedWidth (41px, glic_button.h)
+ * including that padding. The actor task icon starts right after it, so the
+ * negative margin cancels the toolbar gap. */
 #button[flat-edge='end'] {
   --toolbar-chip-min-width: 39px;
   --toolbar-chip-trailing-margin: 2px;

@@ -80,6 +80,7 @@ class WebUIGlicActorTaskIconControl final
 
  private:
   void SetVectorIcon(const gfx::VectorIcon& icon);
+  bool HasVisibleNudge() const;
   void UpdateState();
   void OnAnchorElementShown(ui::TrackedElement* element);
   void CancelPendingBubbleAnchorRequest();

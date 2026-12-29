@@ -132,28 +132,34 @@ void WebUIGlicActorTaskIconControl::ShowNudgeLabel(
 }
 
 void WebUIGlicActorTaskIconControl::SetTaskIconToDefault() {
-  if (nudge_label_.empty() && !is_showing_nudge_) {
+  if (nudge_label_.empty()) {
     return;
   }
+  const bool had_visible_nudge = HasVisibleNudge();
   nudge_label_.clear();
-  is_showing_nudge_ = false;
-  UpdateState();
+  if (had_visible_nudge) {
+    UpdateState();
+  }
 }
 
 void WebUIGlicActorTaskIconControl::SetIsShowingNudge(bool is_showing) {
-  const bool had_visible_nudge = GetIsShowingNudge();
+  const bool had_visible_nudge = HasVisibleNudge();
   if (!is_showing) {
     nudge_label_.clear();
   } else if (!is_visible_) {
     return;
   }
   is_showing_nudge_ = is_showing;
-  if (had_visible_nudge != GetIsShowingNudge()) {
+  if (had_visible_nudge != HasVisibleNudge()) {
     UpdateState();
   }
 }
 
 bool WebUIGlicActorTaskIconControl::GetIsShowingNudge() const {
+  return is_showing_nudge_;
+}
+
+bool WebUIGlicActorTaskIconControl::HasVisibleNudge() const {
   return is_showing_nudge_ && !nudge_label_.empty();
 }
 
@@ -234,7 +240,7 @@ void WebUIGlicActorTaskIconControl::UpdateState() {
   }
   auto state = toolbar_ui_api::mojom::GlicActorTaskIconState::New();
   state->should_show = ShouldShow();
-  if (GetIsShowingNudge()) {
+  if (HasVisibleNudge()) {
     std::string label = base::UTF16ToUTF8(nudge_label_);
     state->tooltip = label;
     state->nudge_label = std::move(label);
