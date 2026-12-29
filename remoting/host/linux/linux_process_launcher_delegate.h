@@ -31,17 +31,36 @@
 
 namespace remoting {
 
+struct PasswdUserInfo;
+
 // Implements logic for launching and monitoring a worker process, which may be
 // run as a different user.
 class LinuxWorkerProcessLauncherDelegate
     : public WorkerProcessLauncher::Delegate,
       public IPC::Listener {
  public:
+  // Default value for the HOME environment variable when omitted, not an
+  // absolute path, or containing parent directory references ("..") in
+  // `LaunchOptions::environment_variables`.
+  static constexpr char kDefaultHomeDir[] = "/nonexistent";
+
   struct LaunchOptions {
     explicit LaunchOptions(base::CommandLine command_line);
     LaunchOptions(LaunchOptions&&);
     LaunchOptions(const LaunchOptions&);
     ~LaunchOptions();
+
+    // Builds launch options for a daemon-managed system user process
+    // (such as `network` or `peer_connection`) without a writable home
+    // directory: sets `working_dir` to `/` and `HOME` to `kDefaultHomeDir`.
+    static LaunchOptions CreateForSystemUser(base::CommandLine command_line,
+                                             const PasswdUserInfo& user_info);
+
+    // Builds launch options for a regular user process (e.g. a per-user desktop
+    // session), setting `working_dir` and `HOME` to `user_info.home_dir` along
+    // with `LOGNAME` and `USER`.
+    static LaunchOptions CreateForRegularUser(base::CommandLine command_line,
+                                              const PasswdUserInfo& user_info);
 
     // The command line to launch.
     base::CommandLine command_line;
@@ -68,6 +87,9 @@ class LinuxWorkerProcessLauncherDelegate
 
     // The environment variables to be set on the process to be launched. Note
     // that none of the parent process' environment variables will be inherited.
+    // If `HOME` is omitted, not an absolute path, or contains parent directory
+    // references (".."), it defaults to `kDefaultHomeDir` so
+    // `base::GetHomeDir()` does not fall back to a shared temporary directory.
     base::EnvironmentMap environment_variables;
   };
 

@@ -13,6 +13,7 @@
 
 #include "base/check.h"
 #include "base/command_line.h"
+#include "base/environment.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -38,12 +39,17 @@
 #include "mojo/public/cpp/platform/platform_channel.h"
 #include "mojo/public/cpp/system/invitation.h"
 #include "remoting/base/crash/crash_reporting_crashpad.h"
+#include "remoting/base/passwd_utils.h"
 #include "remoting/host/base/host_exit_codes.h"
 #include "remoting/host/base/switches.h"
 
 namespace remoting {
 
 namespace {
+
+bool IsValidHomeDir(const base::FilePath& home_dir) {
+  return home_dir.IsAbsolute() && !home_dir.ReferencesParent();
+}
 
 bool IsTargetDescriptorUsed(const base::FileHandleMappingVector& mapping,
                             int target_fd) {
@@ -187,6 +193,56 @@ LinuxWorkerProcessLauncherDelegate::LaunchOptions::LaunchOptions(
     const LaunchOptions&) = default;
 LinuxWorkerProcessLauncherDelegate::LaunchOptions::~LaunchOptions() = default;
 
+// static
+LinuxWorkerProcessLauncherDelegate::LaunchOptions
+LinuxWorkerProcessLauncherDelegate::LaunchOptions::CreateForSystemUser(
+    base::CommandLine command_line,
+    const PasswdUserInfo& user_info) {
+  LaunchOptions options(std::move(command_line));
+  options.new_session = true;
+  options.uid = user_info.uid;
+  options.gid = user_info.gid;
+  options.supplementary_gids = user_info.supplementary_gids;
+  // System users do not have a writable home directory; use "/" as the
+  // working directory and kDefaultHomeDir as HOME so base::GetHomeDir() does
+  // not fall back to the temporary directory.
+  options.working_dir = base::FilePath("/");
+  options.environment_variables = {
+      {base::env_vars::kHome, kDefaultHomeDir},
+      {"LOGNAME", user_info.username},
+      {"USER", user_info.username},
+  };
+  return options;
+}
+
+// static
+LinuxWorkerProcessLauncherDelegate::LaunchOptions
+LinuxWorkerProcessLauncherDelegate::LaunchOptions::CreateForRegularUser(
+    base::CommandLine command_line,
+    const PasswdUserInfo& user_info) {
+  LaunchOptions options(std::move(command_line));
+  options.new_session = true;
+  options.uid = user_info.uid;
+  options.gid = user_info.gid;
+  options.supplementary_gids = user_info.supplementary_gids;
+  options.environment_variables = {
+      {"LOGNAME", user_info.username},
+      {"USER", user_info.username},
+  };
+  if (IsValidHomeDir(user_info.home_dir)) {
+    options.working_dir = user_info.home_dir;
+    options.environment_variables[base::env_vars::kHome] =
+        user_info.home_dir.value();
+  } else {
+    LOG(WARNING) << "Ignoring invalid home directory for user; falling back to "
+                    "/ working directory and "
+                 << kDefaultHomeDir << " HOME";
+    options.working_dir = base::FilePath("/");
+    options.environment_variables[base::env_vars::kHome] = kDefaultHomeDir;
+  }
+  return options;
+}
+
 // LinuxWorkerProcessLauncherDelegate:
 
 LinuxWorkerProcessLauncherDelegate::LinuxWorkerProcessLauncherDelegate(
@@ -210,6 +266,20 @@ void LinuxWorkerProcessLauncherDelegate::LaunchProcess(
   }
   launch_options.clear_environment = true;
   launch_options.environment = options_.environment_variables;
+  // Since the parent environment is cleared, ensure HOME is always set to an
+  // absolute path without parent directory references (".."). Leaving HOME
+  // unset or empty causes base::GetHomeDir() to fall back to GetTempDir(), and
+  // a non-existent path containing ".." causes PathService::Get(DIR_HOME) to
+  // fail.
+  if (auto it = launch_options.environment.find(base::env_vars::kHome);
+      it == launch_options.environment.end()) {
+    launch_options.environment.emplace(base::env_vars::kHome, kDefaultHomeDir);
+  } else if (!IsValidHomeDir(base::FilePath(it->second))) {
+    LOG(WARNING) << "Ignoring invalid HOME environment variable for worker "
+                    "process; falling back to "
+                 << kDefaultHomeDir;
+    it->second = kDefaultHomeDir;
+  }
 
   RunAsUserPreExecDelegate pre_exec_delegate(options_.new_session, options_.uid,
                                              options_.gid,
