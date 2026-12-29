@@ -27,6 +27,7 @@
 #include "chrome/browser/actor/actor_navigation_throttle.h"
 #include "chrome/browser/actor/actor_task_delegate.h"
 #include "chrome/browser/actor/actor_task_options.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/glic/host/glic.mojom-forward.h"
@@ -289,6 +290,47 @@ class ActorTask : public base::SupportsUserData {
       bool retain_user_control = false,
       InterruptReason interrupt_reason = InterruptReason::kUnknownReason);
 
+  // Callback invoked synchronously with the user's validated `UserResponse` on
+  // `AnswerUserRequest()`, or asynchronously via `PostTask` with `std::nullopt`
+  // if the pending prompt is superseded or cancelled by exiting
+  // `State::kWaitingOnUser`. Callers must bind weakly because posted
+  // cancellations can run after `ActorTask` or `ActorKeyedService::Shutdown()`.
+  using UserRequestResponseCallback =
+      base::OnceCallback<void(std::optional<UserResponse>)>;
+
+  // Enters (or updates in place) `State::kWaitingOnUser` under actor control
+  // with a structured `UserRequest` that a Chrome task UI surface can answer
+  // inline. `ActorTask` does not enforce client UI policy: callers are
+  // responsible for checking whether the task's client surfaces inline Chrome
+  // prompts before calling so a task is not parked waiting on an unanswerable
+  // callback. `request.id` must be null; assigns a monotonic profile-scoped
+  // `UserRequestId` and returns it, or returns `std::nullopt` (without invoking
+  // `on_response`) if the task is stopping, pausing, paused, taken over, user-
+  // controlled, or completed, or if `request` is not answerable. Superseding an
+  // existing pending prompt asynchronously cancels the previous callback with
+  // `std::nullopt`.
+  std::optional<UserRequestId> InterruptWithUserRequest(
+      InterruptReason interrupt_reason,
+      UserRequest request,
+      UserRequestResponseCallback on_response);
+
+  // Returns the active inline `UserRequest` while in `State::kWaitingOnUser`,
+  // or nullptr if none is pending.
+  const UserRequest* GetPendingUserRequest() const;
+
+  // Returns true while in `State::kWaitingOnUser` after an inline prompt was
+  // answered or cleared, until the task exits `State::kWaitingOnUser`.
+  bool IsUserRequestResolved() const;
+
+  // Programmatically clears a matching pending `UserRequest` without invoking
+  // its callback, marking it resolved for the remainder of this interrupt.
+  void ClearPendingUserRequest(UserRequestId request_id);
+
+  // Delivers a validated `UserResponse` to the active pending `UserRequest`,
+  // invoking `on_response` before notifying task-state observers. Returns true
+  // if delivered, or false if no matching valid prompt is active.
+  bool AnswerUserRequest(UserResponse response);
+
   // Exits `State::kWaitingOnUser` (entered via `Interrupt()`, which pauses
   // rather than cancels an ongoing `Act()`), unlike `Resume()`, which exits
   // `State::kPausedByUser` or `State::kPausedByActor` (entered via `Pause()`,
@@ -525,6 +567,26 @@ class ActorTask : public base::SupportsUserData {
       bool by_actor = false;
       bool taken_over = false;
     };
+    struct PendingUserRequest {
+      PendingUserRequest(UserRequest request,
+                         UserRequestResponseCallback on_response);
+      PendingUserRequest(PendingUserRequest&&) noexcept;
+      PendingUserRequest& operator=(PendingUserRequest&&) noexcept;
+      ~PendingUserRequest();
+
+      UserRequest request;
+      UserRequestResponseCallback on_response;
+    };
+
+    // Sentinel stored in `WaitingOnUser::user_request` once an inline prompt
+    // was answered or cleared, preventing UI surfaces from flashing a passive
+    // fallback prompt before `Uninterrupt()` exits `State::kWaitingOnUser`.
+    // Carries the resolved `request_id` so `AnswerUserRequest()` can tell
+    // whether `on_response` resolved a different prompt.
+    struct ResolvedUserRequest {
+      UserRequestId request_id;
+    };
+
     struct WaitingOnUser {
       enum class Control {
         // Actor retains page control while waiting (e.g. confirmation prompt).
@@ -537,6 +599,9 @@ class ActorTask : public base::SupportsUserData {
 
       std::optional<InterruptReason> reason;
       Control control = Control::kActor;
+      // `std::monostate` represents a passive interrupt with no inline prompt.
+      std::variant<std::monostate, PendingUserRequest, ResolvedUserRequest>
+          user_request;
     };
     struct Completed {
       // Terminal `State` is derived from `reason`; enter only via `Stop()`.
@@ -635,6 +700,7 @@ class ActorTask : public base::SupportsUserData {
 
   static State GetStateOf(const InternalState::Variant& state);
   void TransitionTo(InternalState::Variant next_state);
+  void PostCancelPendingUserRequest(InternalState::WaitingOnUser& waiting);
   void PauseInternal(bool from_actor, bool taken_over);
   void RemoveActorSurfaceInternal(ActorSurfaceHandle actor_surface_handle,
                                   bool notify_surfaces_changed);

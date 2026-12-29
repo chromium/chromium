@@ -9,6 +9,7 @@
 
 #include "base/callback_list.h"
 #include "base/check_deref.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -23,6 +24,7 @@
 #include "chrome/browser/actor/actor_surface_tab_helper.h"
 #include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/actuation_flow_logger.h"
 #include "chrome/browser/actor/actuation_flow_test_util.h"
 #include "chrome/browser/actor/execution_engine.h"
@@ -995,6 +997,527 @@ TEST_F(ActorTaskTest,
   ExpectState(ActorTask::State::kPausedByUser);
   EXPECT_TRUE(task_->IsTakenOver());
   EXPECT_EQ(task_->GetInterruptReason(), std::nullopt);
+}
+
+TEST_F(ActorTaskTest, InterruptWithUserRequestAndAnswerDeliversResponse) {
+  task_->SetState(ActorTask::State::kReflecting);
+
+  std::optional<std::optional<UserResponse>> received;
+  const std::optional<UserRequestId> request_id =
+      task_->InterruptWithUserRequest(
+          ActorTask::InterruptReason::kWaitingUserConfirmation,
+          UserRequest{
+              .kind = UserRequest::Kind::kSignIn,
+              .title = "Choose account",
+              .message = "Sign in to continue",
+              .options = {"user@example.com", "alt@example.com"},
+          },
+          base::BindLambdaForTesting([&](std::optional<UserResponse> response) {
+            received = std::move(response);
+            task_->Uninterrupt(std::nullopt);
+          }));
+  ASSERT_TRUE(request_id.has_value());
+  ASSERT_FALSE(request_id->is_null());
+  ExpectState(ActorTask::State::kWaitingOnUser);
+  ASSERT_NE(task_->GetPendingUserRequest(), nullptr);
+  EXPECT_EQ(task_->GetPendingUserRequest()->id, *request_id);
+  EXPECT_EQ(task_->GetPendingUserRequest()->title, "Choose account");
+  EXPECT_FALSE(task_->IsUserRequestResolved());
+
+  // Wrong request ID is rejected.
+  EXPECT_FALSE(task_->AnswerUserRequest(UserResponse{
+      .request_id = UserRequestId::FromUnsafeValue(request_id->value() + 1),
+      .action = UserResponse::Action::kConfirm,
+      .selected_option_index = 0u}));
+  EXPECT_FALSE(received.has_value());
+
+  EXPECT_TRUE(task_->AnswerUserRequest(
+      UserResponse{.request_id = *request_id,
+                   .action = UserResponse::Action::kConfirm,
+                   .selected_option_index = 1u}));
+  ASSERT_TRUE(received.has_value());
+  ASSERT_TRUE(received->has_value());
+  EXPECT_EQ((*received)->selected_option_index, 1u);
+  ExpectState(ActorTask::State::kReflecting);
+  EXPECT_EQ(task_->GetPendingUserRequest(), nullptr);
+  EXPECT_FALSE(task_->IsUserRequestResolved());
+
+  // Duplicate answer after resolution is rejected.
+  EXPECT_FALSE(task_->AnswerUserRequest(
+      UserResponse{.request_id = *request_id,
+                   .action = UserResponse::Action::kConfirm,
+                   .selected_option_index = 1u}));
+}
+
+TEST_F(ActorTaskTest, InterruptWithUserRequestRejectsUnanswerableKinds) {
+  task_->SetState(ActorTask::State::kReflecting);
+  bool cb_called = false;
+  auto make_cb = [&]() {
+    return base::BindLambdaForTesting(
+        [&](std::optional<UserResponse>) { cb_called = true; });
+  };
+
+  EXPECT_FALSE(task_->InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserTakeOver,
+      UserRequest{.kind = UserRequest::Kind::kActOnPage}, make_cb()));
+  EXPECT_FALSE(task_->InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserInput,
+      UserRequest{.kind = UserRequest::Kind::kReply}, make_cb()));
+
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(cb_called);
+}
+
+TEST_F(ActorTaskTest,
+       InterruptWithUserRequestRejectsNonActorControlledStates) {
+  auto make_confirm = []() {
+    return UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                       .title = "Confirm"};
+  };
+  bool cb_called = false;
+  auto make_cb = [&]() {
+    return base::BindLambdaForTesting(
+        [&](std::optional<UserResponse>) { cb_called = true; });
+  };
+
+  task_->SetState(ActorTask::State::kReflecting);
+
+  task_->Pause(/*from_actor=*/false);
+  EXPECT_FALSE(task_->InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation, make_confirm(),
+      make_cb()));
+  task_->Resume();
+
+  task_->Pause(/*from_actor=*/true);
+  EXPECT_FALSE(task_->InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation, make_confirm(),
+      make_cb()));
+  task_->Resume();
+
+  task_->TakeOver(tabs::TabHandle::Null());
+  EXPECT_FALSE(task_->InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation, make_confirm(),
+      make_cb()));
+  task_->Resume();
+
+  task_->Interrupt(/*retain_user_control=*/true,
+                   ActorTask::InterruptReason::kWaitingUserTakeOver);
+  EXPECT_FALSE(task_->InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation, make_confirm(),
+      make_cb()));
+  EXPECT_TRUE(task_->IsUnderUserControl());
+  task_->Uninterrupt(std::nullopt);
+
+  task_->Stop(ActorTask::StoppedReason::kTaskComplete);
+  EXPECT_FALSE(task_->InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation, make_confirm(),
+      make_cb()));
+  task_ = nullptr;
+  mock_ui_event_dispatcher_ = nullptr;
+
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(cb_called);
+}
+
+TEST_F(ActorTaskTest, SupersedeCancelsPreviousPendingUserRequestAsynchronously) {
+  task_->SetState(ActorTask::State::kReflecting);
+
+  base::test::TestFuture<std::optional<UserResponse>> first_future;
+  const std::optional<UserRequestId> first_id = task_->InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation,
+      UserRequest{.kind = UserRequest::Kind::kConfirmation, .title = "First"},
+      first_future.GetCallback());
+  ASSERT_TRUE(first_id.has_value());
+
+  base::test::TestFuture<std::optional<UserResponse>> second_future;
+  const std::optional<UserRequestId> second_id =
+      task_->InterruptWithUserRequest(
+          ActorTask::InterruptReason::kWaitingUserConfirmation,
+          UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                      .title = "Second"},
+          second_future.GetCallback());
+  ASSERT_TRUE(second_id.has_value());
+  EXPECT_GT(*second_id, *first_id);
+  EXPECT_FALSE(first_future.IsReady());
+  EXPECT_FALSE(first_future.Take().has_value());
+  EXPECT_FALSE(second_future.IsReady());
+}
+
+TEST_F(ActorTaskTest,
+       StateTransitionsCancelPendingUserRequestAsynchronously) {
+  task_->SetState(ActorTask::State::kReflecting);
+
+  auto present = [&](base::test::TestFuture<std::optional<UserResponse>>& out) {
+    return task_->InterruptWithUserRequest(
+        ActorTask::InterruptReason::kWaitingUserConfirmation,
+        UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                    .title = "Confirm"},
+        out.GetCallback());
+  };
+
+  // User pause cancels active prompt.
+  base::test::TestFuture<std::optional<UserResponse>> user_pause_future;
+  ASSERT_TRUE(present(user_pause_future).has_value());
+  task_->Pause(/*from_actor=*/false);
+  EXPECT_FALSE(user_pause_future.IsReady());
+  EXPECT_FALSE(user_pause_future.Take().has_value());
+  task_->Resume();
+
+  // Actor pause cancels active prompt.
+  base::test::TestFuture<std::optional<UserResponse>> actor_pause_future;
+  ASSERT_TRUE(present(actor_pause_future).has_value());
+  task_->Pause(/*from_actor=*/true);
+  EXPECT_FALSE(actor_pause_future.Take().has_value());
+  task_->Resume();
+
+  // TakeOver cancels active prompt.
+  base::test::TestFuture<std::optional<UserResponse>> takeover_future;
+  ASSERT_TRUE(present(takeover_future).has_value());
+  task_->TakeOver(tabs::TabHandle::Null());
+  EXPECT_FALSE(takeover_future.Take().has_value());
+  task_->Resume();
+
+  // External Uninterrupt cancels active prompt.
+  base::test::TestFuture<std::optional<UserResponse>> uninterrupt_future;
+  ASSERT_TRUE(present(uninterrupt_future).has_value());
+  task_->Uninterrupt(std::nullopt);
+  EXPECT_FALSE(uninterrupt_future.Take().has_value());
+
+  // Stop cancels active prompt.
+  base::test::TestFuture<std::optional<UserResponse>> stop_future;
+  ASSERT_TRUE(present(stop_future).has_value());
+  task_->Stop(ActorTask::StoppedReason::kModelError);
+  task_ = nullptr;
+  mock_ui_event_dispatcher_ = nullptr;
+  EXPECT_FALSE(stop_future.Take().has_value());
+}
+
+TEST_F(ActorTaskTest, InterruptWithUserRequestDuringActiveActPausesAndResumes) {
+  std::vector<std::unique_ptr<ToolRequest>> actions;
+  base::test::TestFuture<DeprecatedToolCallback> on_invoke_future;
+  actions.push_back(
+      std::make_unique<FakeToolRequest>(on_invoke_future.GetCallback(),
+                                        /*on_destroy=*/base::DoNothing()));
+  ActResultFuture act_future;
+  task_->Act(std::move(actions), act_future.GetCallback());
+  ASSERT_TRUE(on_invoke_future.Wait());
+  ExpectState(ActorTask::State::kActing);
+
+  base::test::TestFuture<std::optional<UserResponse>> response_future;
+  const std::optional<UserRequestId> request_id =
+      task_->InterruptWithUserRequest(
+          ActorTask::InterruptReason::kWaitingUserConfirmation,
+          UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                      .title = "Confirm"},
+          response_future.GetCallback());
+  ASSERT_TRUE(request_id.has_value());
+  ExpectState(ActorTask::State::kWaitingOnUser);
+  ASSERT_NE(task_->GetPendingUserRequest(), nullptr);
+  EXPECT_EQ(task_->GetPendingUserRequest()->id, *request_id);
+
+  EXPECT_TRUE(task_->AnswerUserRequest(UserResponse{
+      .request_id = *request_id, .action = UserResponse::Action::kConfirm}));
+  ASSERT_TRUE(response_future.IsReady());
+  EXPECT_EQ(response_future.Take()->action, UserResponse::Action::kConfirm);
+  task_->Uninterrupt(std::nullopt);
+  ExpectState(ActorTask::State::kActing);
+}
+
+TEST_F(ActorTaskTest,
+       InterruptWithUserRequestUpgradesPassiveInterruptInPlace) {
+  task_->SetState(ActorTask::State::kReflecting);
+  task_->Interrupt(/*retain_user_control=*/false,
+                   ActorTask::InterruptReason::kUnknownReason);
+  ExpectState(ActorTask::State::kWaitingOnUser);
+  EXPECT_EQ(task_->GetPendingUserRequest(), nullptr);
+
+  base::HistogramTester histograms;
+  int notify_count = 0;
+  base::CallbackListSubscription sub =
+      ActorKeyedService::Get(profile_.get())
+          ->AddTaskStateChangedCallback(
+              base::BindLambdaForTesting([&](ActorTask&) { ++notify_count; }));
+  EXPECT_CALL(*mock_ui_event_dispatcher_, OnActorTaskSyncChange).Times(0);
+
+  const std::optional<UserRequestId> request_id =
+      task_->InterruptWithUserRequest(
+          ActorTask::InterruptReason::kWaitingUserConfirmation,
+          UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                      .title = "Confirm"},
+          base::DoNothing());
+  ASSERT_TRUE(request_id.has_value());
+  EXPECT_EQ(notify_count, 1);
+  EXPECT_EQ(task_->GetInterruptReason(),
+            ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ASSERT_NE(task_->GetPendingUserRequest(), nullptr);
+  EXPECT_EQ(task_->GetPendingUserRequest()->id, *request_id);
+  histograms.ExpectTotalCount(
+      "Actor.Task.StateTransition.ActionCount.WaitingOnUser_WaitingOnUser", 0);
+}
+
+TEST_F(ActorTaskTest,
+       ClearPendingUserRequestMarksResolvedWithoutInvokingCallback) {
+  task_->SetState(ActorTask::State::kReflecting);
+
+  bool cb_called = false;
+  const std::optional<UserRequestId> request_id =
+      task_->InterruptWithUserRequest(
+          ActorTask::InterruptReason::kWaitingUserConfirmation,
+          UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                      .title = "Confirm"},
+          base::BindLambdaForTesting(
+              [&](std::optional<UserResponse>) { cb_called = true; }));
+  ASSERT_TRUE(request_id.has_value());
+
+  // Wrong ID is ignored.
+  task_->ClearPendingUserRequest(
+      UserRequestId::FromUnsafeValue(request_id->value() + 1));
+  EXPECT_NE(task_->GetPendingUserRequest(), nullptr);
+  EXPECT_FALSE(task_->IsUserRequestResolved());
+
+  // Matching ID clears and marks resolved without firing callback.
+  task_->ClearPendingUserRequest(*request_id);
+  EXPECT_EQ(task_->GetPendingUserRequest(), nullptr);
+  EXPECT_TRUE(task_->IsUserRequestResolved());
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(cb_called);
+
+  // A new prompt while still in WaitingOnUser clears resolved state.
+  const std::optional<UserRequestId> follow_up_id =
+      task_->InterruptWithUserRequest(
+          ActorTask::InterruptReason::kWaitingUserConfirmation,
+          UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                      .title = "Follow-up"},
+          base::DoNothing());
+  ASSERT_TRUE(follow_up_id.has_value());
+  EXPECT_FALSE(task_->IsUserRequestResolved());
+  ASSERT_NE(task_->GetPendingUserRequest(), nullptr);
+  EXPECT_EQ(task_->GetPendingUserRequest()->id, *follow_up_id);
+
+  // Exiting WaitingOnUser resets IsUserRequestResolved().
+  task_->ClearPendingUserRequest(*follow_up_id);
+  EXPECT_TRUE(task_->IsUserRequestResolved());
+  task_->Pause(/*from_actor=*/true);
+  EXPECT_FALSE(task_->IsUserRequestResolved());
+}
+
+TEST_F(ActorTaskTest, AnswerUserRequestMarksResolvedWhenUninterruptIsAsync) {
+  task_->SetState(ActorTask::State::kReflecting);
+
+  const std::optional<UserRequestId> request_id =
+      task_->InterruptWithUserRequest(
+          ActorTask::InterruptReason::kWaitingUserConfirmation,
+          UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                      .title = "Confirm"},
+          base::DoNothing());
+  ASSERT_TRUE(request_id.has_value());
+
+  int notify_count = 0;
+  base::CallbackListSubscription sub =
+      ActorKeyedService::Get(profile_.get())
+          ->AddTaskStateChangedCallback(
+              base::BindLambdaForTesting([&](ActorTask&) { ++notify_count; }));
+
+  EXPECT_TRUE(task_->AnswerUserRequest(UserResponse{
+      .request_id = *request_id, .action = UserResponse::Action::kConfirm}));
+  ExpectState(ActorTask::State::kWaitingOnUser);
+  EXPECT_EQ(task_->GetPendingUserRequest(), nullptr);
+  EXPECT_TRUE(task_->IsUserRequestResolved());
+  EXPECT_EQ(notify_count, 1);
+
+  task_->Uninterrupt(std::nullopt);
+  EXPECT_FALSE(task_->IsUserRequestResolved());
+}
+
+TEST_F(ActorTaskTest,
+       SupersedeUserRequestUpdatesInPlaceWithoutSelfTransition) {
+  task_->SetState(ActorTask::State::kReflecting);
+  ASSERT_TRUE(task_->InterruptWithUserRequest(
+                      ActorTask::InterruptReason::kWaitingUserConfirmation,
+                      UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                                  .title = "First"},
+                      base::DoNothing())
+                  .has_value());
+
+  base::HistogramTester histograms;
+  int notify_count = 0;
+  base::CallbackListSubscription sub =
+      ActorKeyedService::Get(profile_.get())
+          ->AddTaskStateChangedCallback(
+              base::BindLambdaForTesting([&](ActorTask&) { ++notify_count; }));
+  EXPECT_CALL(*mock_ui_event_dispatcher_, OnActorTaskSyncChange).Times(0);
+
+  const std::optional<UserRequestId> second_id =
+      task_->InterruptWithUserRequest(
+          ActorTask::InterruptReason::kWaitingUserInput,
+          UserRequest{.kind = UserRequest::Kind::kReply,
+                      .title = "Second",
+                      .allows_free_text = true},
+          base::DoNothing());
+  ASSERT_TRUE(second_id.has_value());
+  EXPECT_EQ(notify_count, 1);
+  EXPECT_EQ(task_->GetInterruptReason(),
+            ActorTask::InterruptReason::kWaitingUserInput);
+  ASSERT_NE(task_->GetPendingUserRequest(), nullptr);
+  EXPECT_EQ(task_->GetPendingUserRequest()->id, *second_id);
+  histograms.ExpectTotalCount(
+      "Actor.Task.StateTransition.ActionCount.WaitingOnUser_WaitingOnUser", 0);
+}
+
+TEST_F(ActorTaskTest, AnswerUserRequestCallbackReentrancy) {
+  task_->SetState(ActorTask::State::kReflecting);
+
+  // Re-entrant Uninterrupt() + passive Interrupt() inside `on_response` must
+  // not emit a duplicate notification after `on_response` returns.
+  int notify_count = 0;
+  base::CallbackListSubscription sub =
+      ActorKeyedService::Get(profile_.get())
+          ->AddTaskStateChangedCallback(
+              base::BindLambdaForTesting([&](ActorTask&) { ++notify_count; }));
+
+  const std::optional<UserRequestId> first_id = task_->InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation,
+      UserRequest{.kind = UserRequest::Kind::kConfirmation, .title = "First"},
+      base::BindLambdaForTesting([&](std::optional<UserResponse>) {
+        task_->Uninterrupt(ActorTask::State::kReflecting);
+        task_->Interrupt(/*retain_user_control=*/false,
+                         ActorTask::InterruptReason::kWaitingUserConfirmation);
+      }));
+  ASSERT_TRUE(first_id.has_value());
+  notify_count = 0;
+
+  EXPECT_TRUE(task_->AnswerUserRequest(UserResponse{
+      .request_id = *first_id, .action = UserResponse::Action::kConfirm}));
+  EXPECT_EQ(notify_count, 2);
+  EXPECT_FALSE(task_->IsUserRequestResolved());
+
+  // Re-entrant follow-up InterruptWithUserRequest() inside `on_response`
+  // notifies once and leaves the follow-up prompt active.
+  const std::optional<UserRequestId> second_id =
+      task_->InterruptWithUserRequest(
+          ActorTask::InterruptReason::kWaitingUserConfirmation,
+          UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                      .title = "Second"},
+          base::BindLambdaForTesting([&](std::optional<UserResponse>) {
+            EXPECT_TRUE(
+                task_
+                    ->InterruptWithUserRequest(
+                        ActorTask::InterruptReason::kWaitingUserConfirmation,
+                        UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                                    .title = "Third"},
+                        base::DoNothing())
+                    .has_value());
+          }));
+  ASSERT_TRUE(second_id.has_value());
+  notify_count = 0;
+
+  EXPECT_TRUE(task_->AnswerUserRequest(UserResponse{
+      .request_id = *second_id, .action = UserResponse::Action::kConfirm}));
+  EXPECT_EQ(notify_count, 1);
+  ASSERT_NE(task_->GetPendingUserRequest(), nullptr);
+  EXPECT_EQ(task_->GetPendingUserRequest()->title, "Third");
+  EXPECT_FALSE(task_->IsUserRequestResolved());
+
+  // Re-entrant present + ClearPendingUserRequest() inside `on_response` must
+  // not emit a duplicate notification when `on_response` returns.
+  const std::optional<UserRequestId> clear_id = task_->InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation,
+      UserRequest{.kind = UserRequest::Kind::kConfirmation, .title = "Clear"},
+      base::BindLambdaForTesting([&](std::optional<UserResponse>) {
+        const std::optional<UserRequestId> inner_id =
+            task_->InterruptWithUserRequest(
+                ActorTask::InterruptReason::kWaitingUserConfirmation,
+                UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                            .title = "Inner"},
+                base::DoNothing());
+        ASSERT_TRUE(inner_id.has_value());
+        task_->ClearPendingUserRequest(*inner_id);
+      }));
+  ASSERT_TRUE(clear_id.has_value());
+  notify_count = 0;
+
+  EXPECT_TRUE(task_->AnswerUserRequest(UserResponse{
+      .request_id = *clear_id, .action = UserResponse::Action::kConfirm}));
+  EXPECT_EQ(notify_count, 2);
+  EXPECT_TRUE(task_->IsUserRequestResolved());
+
+  // Re-entrant Stop() inside `on_response` tears down cleanly.
+  const std::optional<UserRequestId> stop_id = task_->InterruptWithUserRequest(
+      ActorTask::InterruptReason::kWaitingUserConfirmation,
+      UserRequest{.kind = UserRequest::Kind::kConfirmation, .title = "Stop"},
+      base::BindLambdaForTesting([&](std::optional<UserResponse>) {
+        task_->Stop(ActorTask::StoppedReason::kStoppedByUser);
+      }));
+  ASSERT_TRUE(stop_id.has_value());
+  EXPECT_TRUE(task_->AnswerUserRequest(UserResponse{
+      .request_id = *stop_id, .action = UserResponse::Action::kDismiss}));
+  task_ = nullptr;
+  mock_ui_event_dispatcher_ = nullptr;
+}
+
+TEST_F(ActorTaskTest,
+       UserRequestOperationsGuardedDuringPauseAndStopReentrancy) {
+  auto run_reentrant_act = [&](auto trigger_fn) {
+    std::vector<std::unique_ptr<ToolRequest>> actions;
+    base::test::TestFuture<DeprecatedToolCallback> on_invoke_future;
+    actions.push_back(
+        std::make_unique<FakeToolRequest>(on_invoke_future.GetCallback(),
+                                          /*on_destroy=*/base::DoNothing()));
+    bool act_cb_called = false;
+    bool prompt_cb_called = false;
+    std::optional<UserRequestId> pending_id;
+    std::optional<UserRequestId> reentrant_id;
+    bool answer_accepted = true;
+    int notify_during_clear = 0;
+
+    task_->Act(std::move(actions),
+               base::BindLambdaForTesting(
+                   [&](std::vector<ToolResultWithLatencyInfo>,
+                       TabObservationStrategy) {
+                     act_cb_called = true;
+                     reentrant_id = task_->InterruptWithUserRequest(
+                         ActorTask::InterruptReason::kWaitingUserConfirmation,
+                         UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                                     .title = "Reentrant"},
+                         base::DoNothing());
+                     answer_accepted = task_->AnswerUserRequest(UserResponse{
+                         .request_id = *pending_id,
+                         .action = UserResponse::Action::kConfirm});
+                     base::CallbackListSubscription clear_sub =
+                         ActorKeyedService::Get(profile_.get())
+                             ->AddTaskStateChangedCallback(
+                                 base::BindLambdaForTesting([&](ActorTask&) {
+                                   ++notify_during_clear;
+                                 }));
+                     task_->ClearPendingUserRequest(*pending_id);
+                   }));
+    ASSERT_TRUE(on_invoke_future.Wait());
+    pending_id = task_->InterruptWithUserRequest(
+        ActorTask::InterruptReason::kWaitingUserConfirmation,
+        UserRequest{.kind = UserRequest::Kind::kConfirmation,
+                    .title = "Pending"},
+        base::BindLambdaForTesting(
+            [&](std::optional<UserResponse>) { prompt_cb_called = true; }));
+    ASSERT_TRUE(pending_id.has_value());
+
+    trigger_fn();
+    EXPECT_TRUE(act_cb_called);
+    EXPECT_FALSE(reentrant_id.has_value());
+    EXPECT_FALSE(answer_accepted);
+    EXPECT_EQ(notify_during_clear, 0);
+    task_environment_.FastForwardBy(base::TimeDelta());
+    EXPECT_FALSE(prompt_cb_called);
+  };
+
+  run_reentrant_act([&]() { task_->Pause(/*from_actor=*/false); });
+  EXPECT_EQ(task_->GetPendingUserRequest(), nullptr);
+  task_->Resume();
+
+  run_reentrant_act([&]() {
+    task_->Stop(ActorTask::StoppedReason::kStoppedByUser);
+    task_ = nullptr;
+    mock_ui_event_dispatcher_ = nullptr;
+  });
 }
 
 TEST_F(ActorTaskTest, TabManagement) {

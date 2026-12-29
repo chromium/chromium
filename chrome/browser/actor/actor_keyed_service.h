@@ -29,6 +29,7 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_task_delegate.h"
 #include "chrome/browser/actor/actor_task_options.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/task_ui/buildflags.h"
 #include "chrome/browser/actor/tools/registry/tool_registry.h"
 #include "chrome/browser/actor/tools/tool_result.h"
@@ -321,17 +322,22 @@ class ActorKeyedService : public KeyedService,
 
   using TaskStateChangedCallback = base::RepeatingCallback<void(ActorTask&)>;
   // Registers a callback to be notified of state changes for any task. Also
-  // fires on `ActorTask::TakeOver()` even when the task's `State` does not
-  // change (for example, when already under user control). The callback
-  // receives a reference to the affected ActorTask. Note: For transitions to a
-  // completed state, the task is removed from the service's internal tracking
-  // before the callback is invoked. Consequently, the task will not be
-  // discoverable via GetTask() or GetActiveTasks() during this final
-  // notification.
+  // fires on `ActorTask::TakeOver()` and pending `UserRequest` updates even
+  // when the task's `State` does not change (for example, when already under
+  // user control or superseding/resolving a prompt in `kWaitingOnUser`). The
+  // callback receives a reference to the affected ActorTask. Note: For
+  // transitions to a completed state, the task is removed from the service's
+  // internal tracking before the callback is invoked. Consequently, the task
+  // will not be discoverable via GetTask() or GetActiveTasks() during this
+  // final notification.
   base::CallbackListSubscription AddTaskStateChangedCallback(
       TaskStateChangedCallback callback);
 
   void NotifyTaskStateChanged(ActorTask& task);
+
+  // Generates a monotonic, profile-scoped identifier for an inline user
+  // request attached to an `ActorTask`.
+  UserRequestId GenerateNextUserRequestId(base::PassKey<ActorTask>);
 
   // Notifies subscribers when the visibility of tabs controlled by an active
   // ActorTask changes (when `task.has_visible_tab()` toggles between true and
@@ -606,6 +612,8 @@ class ActorKeyedService : public KeyedService,
 
   // Catalog of shared browser tool definitions returned by `tool_registry()`.
   ToolRegistry tool_registry_;
+
+  UserRequestId::Generator user_request_id_generator_;
 
   base::WeakPtrFactory<ActorKeyedService> weak_ptr_factory_{this};
 };

@@ -45,12 +45,12 @@
 #include "chrome/browser/actor/android/actor_keyed_service_android.h"
 #endif
 #include "chrome/browser/actor/actor_task_metadata.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/headless_web_contents_manager.h"
 #include "chrome/browser/actor/tab_observation_strategy.h"
-#include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model_impl.h"
 #include "chrome/browser/actor/task_ui/buildflags.h"
 #include "chrome/browser/actor/tools/tool_request.h"
@@ -899,6 +899,11 @@ TaskId ActorKeyedService::CreateTaskImpl(
 base::CallbackListSubscription ActorKeyedService::AddTaskStateChangedCallback(
     TaskStateChangedCallback callback) {
   return task_state_change_callback_list_.Add(std::move(callback));
+}
+
+UserRequestId ActorKeyedService::GenerateNextUserRequestId(
+    base::PassKey<ActorTask>) {
+  return user_request_id_generator_.GenerateNextId();
 }
 
 void ActorKeyedService::NotifyTaskStateChanged(ActorTask& task) {

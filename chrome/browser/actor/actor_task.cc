@@ -30,6 +30,7 @@
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
+#include "chrome/browser/actor/actor_user_request.h"
 #include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/actor/actuation_flow_logger.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
@@ -246,6 +247,20 @@ void ActorTask::ActorControlledTabState::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   task->OnNavigationFinishedOnSurface(actor_surface_handle, *navigation_handle);
 }
+
+ActorTask::InternalState::PendingUserRequest::PendingUserRequest(
+    UserRequest request,
+    UserRequestResponseCallback on_response)
+    : request(std::move(request)), on_response(std::move(on_response)) {}
+
+ActorTask::InternalState::PendingUserRequest::PendingUserRequest(
+    PendingUserRequest&&) noexcept = default;
+
+ActorTask::InternalState::PendingUserRequest&
+ActorTask::InternalState::PendingUserRequest::operator=(
+    PendingUserRequest&&) noexcept = default;
+
+ActorTask::InternalState::PendingUserRequest::~PendingUserRequest() = default;
 
 ActorTask::ActorTask(base::PassKey<ActorKeyedService, ActorTask>,
                      ActorKeyedService& service,
@@ -484,6 +499,10 @@ void ActorTask::TransitionTo(InternalState::Variant next_state) {
   RecordActorTaskStateTransitionActionCount(actions_in_current_state_,
                                             old_state, new_state);
 
+  if (auto* old_waiting =
+          std::get_if<InternalState::WaitingOnUser>(&task_state_)) {
+    PostCancelPendingUserRequest(*old_waiting);
+  }
   task_state_ = std::move(next_state);
   // Actor and user control states must be mutually exclusive.
   CHECK(IsCompleted() || IsUnderActorControl() != IsUnderUserControl());
@@ -826,6 +845,135 @@ void ActorTask::Interrupt(bool retain_user_control,
       .control = retain_user_control
                      ? InternalState::WaitingOnUser::Control::kUser
                      : InternalState::WaitingOnUser::Control::kActor});
+}
+
+void ActorTask::PostCancelPendingUserRequest(
+    InternalState::WaitingOnUser& waiting) {
+  auto* pending =
+      std::get_if<InternalState::PendingUserRequest>(&waiting.user_request);
+  if (!pending || !pending->on_response) {
+    return;
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(std::move(pending->on_response), std::nullopt));
+}
+
+std::optional<UserRequestId> ActorTask::InterruptWithUserRequest(
+    InterruptReason interrupt_reason,
+    UserRequest request,
+    UserRequestResponseCallback on_response) {
+  CHECK(on_response);
+  CHECK(request.id.is_null());
+  if (stopping_reason_.has_value() || is_pausing_ || !IsUnderActorControl()) {
+    return std::nullopt;
+  }
+  if (!IsAnswerableUserRequest(request)) {
+    return std::nullopt;
+  }
+
+  const UserRequestId request_id =
+      service_->GenerateNextUserRequestId(base::PassKey<ActorTask>());
+  request.id = request_id;
+  if (auto* waiting = std::get_if<InternalState::WaitingOnUser>(&task_state_)) {
+    // Already in `WaitingOnUser` under actor control: update in place rather
+    // than calling `TransitionTo()`, matching `TakeOver()` and avoiding a
+    // spurious `kWaitingOnUser -> kWaitingOnUser` state transition.
+    const bool was_confirmation =
+        waiting->reason == InterruptReason::kWaitingUserConfirmation;
+    const bool is_confirmation =
+        interrupt_reason == InterruptReason::kWaitingUserConfirmation;
+    PostCancelPendingUserRequest(*waiting);
+    waiting->reason = interrupt_reason;
+    waiting->user_request.emplace<InternalState::PendingUserRequest>(
+        std::move(request), std::move(on_response));
+    if (flow_logger_ && was_confirmation != is_confirmation) {
+      if (is_confirmation) {
+        flow_logger_->LogUserConfirmationRequired();
+      } else {
+        flow_logger_->CancelUserConfirmation();
+      }
+    }
+    service_->NotifyTaskStateChanged(*this);
+    return request_id;
+  }
+
+  execution_engine_->PauseOngoingAct();
+  TransitionTo(InternalState::WaitingOnUser{
+      .reason = interrupt_reason,
+      .control = InternalState::WaitingOnUser::Control::kActor,
+      .user_request = InternalState::PendingUserRequest(
+          std::move(request), std::move(on_response))});
+  return request_id;
+}
+
+const UserRequest* ActorTask::GetPendingUserRequest() const {
+  const auto* waiting = std::get_if<InternalState::WaitingOnUser>(&task_state_);
+  if (!waiting) {
+    return nullptr;
+  }
+  const auto* pending =
+      std::get_if<InternalState::PendingUserRequest>(&waiting->user_request);
+  return pending ? &pending->request : nullptr;
+}
+
+bool ActorTask::IsUserRequestResolved() const {
+  const auto* waiting = std::get_if<InternalState::WaitingOnUser>(&task_state_);
+  return waiting && std::holds_alternative<InternalState::ResolvedUserRequest>(
+                        waiting->user_request);
+}
+
+void ActorTask::ClearPendingUserRequest(UserRequestId request_id) {
+  auto* waiting = std::get_if<InternalState::WaitingOnUser>(&task_state_);
+  if (!waiting) {
+    return;
+  }
+  const auto* pending =
+      std::get_if<InternalState::PendingUserRequest>(&waiting->user_request);
+  if (!pending || pending->request.id != request_id) {
+    return;
+  }
+  waiting->user_request = InternalState::ResolvedUserRequest{request_id};
+  if (stopping_reason_.has_value() || is_pausing_) {
+    return;
+  }
+  service_->NotifyTaskStateChanged(*this);
+}
+
+bool ActorTask::AnswerUserRequest(UserResponse response) {
+  if (stopping_reason_.has_value() || is_pausing_) {
+    return false;
+  }
+  auto* waiting = std::get_if<InternalState::WaitingOnUser>(&task_state_);
+  if (!waiting) {
+    return false;
+  }
+  auto* pending =
+      std::get_if<InternalState::PendingUserRequest>(&waiting->user_request);
+  if (!pending || !IsValidUserResponse(pending->request, response)) {
+    return false;
+  }
+  const UserRequestId answered_id = pending->request.id;
+  UserRequestResponseCallback on_response = std::move(pending->on_response);
+  waiting->user_request = InternalState::ResolvedUserRequest{answered_id};
+
+  // Run `on_response` before notifying observers so a callback that
+  // synchronously uninterrupts or stops the task transitions cleanly in one
+  // notification without flashing a resolved `kWaitingOnUser` intermediate.
+  base::WeakPtr<ActorTask> weak_this = GetWeakPtr();
+  std::move(on_response).Run(std::move(response));
+  if (!weak_this) {
+    return true;
+  }
+  if (const auto* still_waiting =
+          std::get_if<InternalState::WaitingOnUser>(&task_state_)) {
+    if (const auto* resolved = std::get_if<InternalState::ResolvedUserRequest>(
+            &still_waiting->user_request);
+        resolved && resolved->request_id == answered_id) {
+      service_->NotifyTaskStateChanged(*this);
+    }
+  }
+  return true;
 }
 
 void ActorTask::Uninterrupt(std::optional<State> new_state) {
