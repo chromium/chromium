@@ -53,9 +53,11 @@ public protocol FirstRunLiveActivityControllerDelegate: AnyObject {
     didFailToStartWithErrorDescription errorDescription: String
   )
 
-  // Called when the current Live Activity transitions to `state`. Reports
-  // `.stale` before `.dismissed` or `.disabled` if the activity dimmed while
-  // the app was suspended.
+  // Called when the user or iOS removes the Live Activity, with `.dismissed` or
+  // `.disabled`. If it was already stale, `.stale` is reported first.
+  //
+  // `.stale` is not reported when the Live Activity dims. It is only reported
+  // on removal, or if `restoreStepFromPreviousSession()` finds a stale one.
   @objc(firstRunLiveActivityController:didChangeState:)
   func firstRunLiveActivityController(
     _ controller: any FirstRunLiveActivityController,

@@ -40,6 +40,12 @@ TEST_F(FirstRunLiveActivityControllerTest, NoActivityToRestoreOrEnd) {
   EXPECT_EQ([controller_ endActivityImmediately], LiveActivityEndResultNone);
 }
 
+// Tests that a refused request isn't reported while staging.
+TEST_F(FirstRunLiveActivityControllerTest, StagingIsSilentWhenRefused) {
+  [controller_ stageActivityInForegroundWithStep:1];
+  EXPECT_EQ([controller_ endActivityImmediately], LiveActivityEndResultNone);
+}
+
 // Tests that `-shutdown` clears the delegate.
 TEST_F(FirstRunLiveActivityControllerTest, ShutdownClearsDelegate) {
   ASSERT_EQ(controller_.delegate, delegate_);

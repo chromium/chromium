@@ -20,7 +20,15 @@ public enum FirstRunActivityStep: Int, Codable, Hashable, Sendable {
 public struct FirstRunActivityAttributes: ChromeActivityAttributes {
   public struct ContentState: Codable, Hashable, Sendable {
     public let currentStep: FirstRunActivityStep
+
+    public init(currentStep: FirstRunActivityStep) {
+      self.currentStep = currentStep
+    }
   }
 
   public let profileName: String
+
+  public init(profileName: String) {
+    self.profileName = profileName
+  }
 }

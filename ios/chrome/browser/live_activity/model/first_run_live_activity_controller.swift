@@ -39,7 +39,8 @@ public protocol FirstRunLiveActivityController: AnyObject {
 
   // Ends any staged or active Live Activity immediately and returns whether no
   // active activity, an active activity, or an already-stale activity was
-  // ended.
+  // ended. If the user or iOS had already removed an active activity, notifies
+  // `delegate` and returns `.none`.
   @objc(endActivityImmediately)
   @discardableResult
   func endActivityImmediately() -> LiveActivityEndResult
