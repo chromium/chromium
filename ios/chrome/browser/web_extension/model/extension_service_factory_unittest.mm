@@ -4,12 +4,15 @@
 
 #import "ios/chrome/browser/web_extension/model/extension_service_factory.h"
 
+#import <Foundation/Foundation.h>
+
 #import <memory>
 #import <utility>
 
 #import "base/functional/bind.h"
 #import "base/ios/ios_util.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/test/simple_test_clock.h"
 #import "base/time/time.h"
 #import "components/keyed_service/core/keyed_service.h"
@@ -220,11 +223,10 @@ TEST_F(ExtensionServiceFactoryTest,
        universal_optout::features::kUniversalOptOutExtension,
        universal_optout::features::kUniversalOptOutSettings},
       /*disabled_features=*/{});
-  [[NSUserDefaults standardUserDefaults]
-      setInteger:static_cast<NSInteger>(
-                     experimental_flags::UniversalOptOutEligibilityOverride::
-                         kForcedOff)
-          forKey:@"UniversalOptOutEligibilityOverride"];
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      @"UniversalOptOutEligibilityOverride",
+      @(static_cast<NSInteger>(
+          experimental_flags::UniversalOptOutEligibilityOverride::kForcedOff)));
 
   TestProfileIOS::Builder builder;
   builder.AddTestingFactory(ExtensionServiceFactory::GetInstance(),
@@ -239,9 +241,6 @@ TEST_F(ExtensionServiceFactoryTest,
   EXPECT_NE(service, nullptr);
   EXPECT_TRUE(service->IsReady());
   EXPECT_FALSE(service->WebExtensionsWereLoadedAtStartup());
-
-  [[NSUserDefaults standardUserDefaults]
-      removeObjectForKey:@"UniversalOptOutEligibilityOverride"];
 }
 
 // Tests that ExtensionService is created when ineligible but forced on.
@@ -258,11 +257,10 @@ TEST_F(ExtensionServiceFactoryTest,
        universal_optout::features::kUniversalOptOutExtension,
        universal_optout::features::kUniversalOptOutSettings},
       /*disabled_features=*/{});
-  [[NSUserDefaults standardUserDefaults]
-      setInteger:
-          static_cast<NSInteger>(
-              experimental_flags::UniversalOptOutEligibilityOverride::kForcedOn)
-          forKey:@"UniversalOptOutEligibilityOverride"];
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      @"UniversalOptOutEligibilityOverride",
+      @(static_cast<NSInteger>(
+          experimental_flags::UniversalOptOutEligibilityOverride::kForcedOn)));
 
   TestProfileIOS::Builder builder;
   builder.AddTestingFactory(ExtensionServiceFactory::GetInstance(),
@@ -275,9 +273,6 @@ TEST_F(ExtensionServiceFactoryTest,
   ExtensionService* service =
       ExtensionServiceFactory::GetForProfile(profile.get());
   EXPECT_NE(service, nullptr);
-
-  [[NSUserDefaults standardUserDefaults]
-      removeObjectForKey:@"UniversalOptOutEligibilityOverride"];
 }
 
 // Tests that ExtensionService is not created if UniversalOptOutService is null.

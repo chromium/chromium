@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/web_extension/model/extension_service.h"
 
+#import <Foundation/Foundation.h>
+
 #import <memory>
 #import <optional>
 #import <utility>
@@ -13,6 +15,7 @@
 #import "base/functional/callback.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/test/task_environment.h"
 #import "base/test/test_future.h"
 #import "components/prefs/testing_pref_service.h"
@@ -113,15 +116,9 @@ class ExtensionServiceTest : public PlatformTest {
                              opted_in);
   }
 
-  void TearDown() override {
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:experimental_flags::kWebExtensionLoadDelay];
-    PlatformTest::TearDown();
-  }
-
   void SetWebExtensionLoadDelay(base::TimeDelta delay,
                                 bool should_fail = false) {
-    NSString* value = nil;
+    NSString* value = @"";
     if (delay == base::Seconds(1)) {
       value = should_fail ? experimental_flags::kWebExtensionLoadDelay1sFail
                           : experimental_flags::kWebExtensionLoadDelay1s;
@@ -131,17 +128,12 @@ class ExtensionServiceTest : public PlatformTest {
     } else if (should_fail) {
       value = experimental_flags::kWebExtensionLoadDelayNoDelayFail;
     }
-    if (value) {
-      [[NSUserDefaults standardUserDefaults]
-          setObject:value
-             forKey:experimental_flags::kWebExtensionLoadDelay];
-    } else {
-      [[NSUserDefaults standardUserDefaults]
-          removeObjectForKey:experimental_flags::kWebExtensionLoadDelay];
-    }
+    user_defaults_override_.Set(experimental_flags::kWebExtensionLoadDelay,
+                                value);
   }
 
  protected:
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override_;
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   TestingPrefServiceSimple pref_service_;

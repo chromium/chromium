@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/web/model/chrome_web_client.h"
 
+#import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
 #import <algorithm>
@@ -20,6 +21,7 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/test/test_future.h"
 #import "components/captive_portal/core/captive_portal_detector.h"
 #import "components/content_settings/core/browser/host_content_settings_map.h"
@@ -976,8 +978,8 @@ TEST_F(ChromeWebClientTest,
        GetJavaScriptFeatures_AimCobrowseIncludedWhenNotEligible) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kAimCobrowse);
-  [[NSUserDefaults standardUserDefaults] setBool:YES
-                                          forKey:@"ForceDisableAIMEligibility"];
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      @"ForceDisableAIMEligibility", @YES);
   EXPECT_TRUE(experimental_flags::ShouldForceDisableComposeboxAIM());
   EXPECT_FALSE(IsAimCobrowseEligible(profile()));
 
@@ -985,9 +987,6 @@ TEST_F(ChromeWebClientTest,
   auto features = web_client.GetJavaScriptFeatures(profile());
   EXPECT_TRUE(std::ranges::contains(
       features, AimCobrowseJavaScriptFeature::GetInstance()));
-
-  [[NSUserDefaults standardUserDefaults]
-      removeObjectForKey:@"ForceDisableAIMEligibility"];
 }
 
 // Tests that GetJavaScriptFeatures excludes AimCobrowseJavaScriptFeature when
@@ -1053,11 +1052,11 @@ TEST_F(ChromeWebClientTest, GetUniversalOptOutState) {
         universal_optout::prefs::kUniversalOptOutEligible, true);
     profile()->GetPrefs()->SetBoolean(
         universal_optout::prefs::kUniversalOptOutEnabled, false);
-    [[NSUserDefaults standardUserDefaults]
-        setInteger:static_cast<NSInteger>(
-                       experimental_flags::UniversalOptOutEligibilityOverride::
-                           kForcedOff)
-            forKey:@"UniversalOptOutEligibilityOverride"];
+    base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+        @"UniversalOptOutEligibilityOverride",
+        @(static_cast<NSInteger>(
+            experimental_flags::UniversalOptOutEligibilityOverride::
+                kForcedOff)));
     EXPECT_EQ(web::UniversalOptOutState::kNotEligible,
               web_client.GetUniversalOptOutState(profile()));
 
@@ -1074,11 +1073,11 @@ TEST_F(ChromeWebClientTest, GetUniversalOptOutState) {
         universal_optout::prefs::kUniversalOptOutEligible, false);
     profile()->GetPrefs()->SetBoolean(
         universal_optout::prefs::kUniversalOptOutEnabled, false);
-    [[NSUserDefaults standardUserDefaults]
-        setInteger:static_cast<NSInteger>(
-                       experimental_flags::UniversalOptOutEligibilityOverride::
-                           kForcedOn)
-            forKey:@"UniversalOptOutEligibilityOverride"];
+    base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+        @"UniversalOptOutEligibilityOverride",
+        @(static_cast<NSInteger>(
+            experimental_flags::UniversalOptOutEligibilityOverride::
+                kForcedOn)));
     EXPECT_EQ(web::UniversalOptOutState::kEligible,
               web_client.GetUniversalOptOutState(profile()));
 
@@ -1087,9 +1086,6 @@ TEST_F(ChromeWebClientTest, GetUniversalOptOutState) {
     EXPECT_EQ(web::UniversalOptOutState::kEnabled,
               web_client.GetUniversalOptOutState(profile()));
   }
-
-  [[NSUserDefaults standardUserDefaults]
-      removeObjectForKey:@"UniversalOptOutEligibilityOverride"];
 }
 
 // Tests that GetExtensionController returns nullptr when no ExtensionService is

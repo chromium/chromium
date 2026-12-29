@@ -4,9 +4,12 @@
 
 #import "ios/chrome/browser/universal_optout/model/eligibility_utils.h"
 
+#import <Foundation/Foundation.h>
+
 #import "base/functional/bind.h"
 #import "base/ios/ios_util.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "base/test/simple_test_clock.h"
 #import "base/time/time.h"
 #import "components/metrics/metrics_state_manager.h"
@@ -51,10 +54,7 @@ class UniversalOptOutEligibilityUtilsTest : public PlatformTest {
     test_clock_.SetNow(start_time);
   }
 
-  ~UniversalOptOutEligibilityUtilsTest() override {
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:@"UniversalOptOutEligibilityOverride"];
-  }
+  ~UniversalOptOutEligibilityUtilsTest() override = default;
 
   void EnableAllFeatures() {
     scoped_feature_list_.Reset();
@@ -182,11 +182,10 @@ TEST_F(UniversalOptOutEligibilityUtilsTest,
   pref_service_.SetBoolean(prefs::kUniversalOptOutEligible, true);
   pref_service_.SetBoolean(prefs::kUniversalOptOutEnabled, true);
 
-  [[NSUserDefaults standardUserDefaults]
-      setInteger:static_cast<NSInteger>(
-                     experimental_flags::UniversalOptOutEligibilityOverride::
-                         kForcedOff)
-          forKey:@"UniversalOptOutEligibilityOverride"];
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      @"UniversalOptOutEligibilityOverride",
+      @(static_cast<NSInteger>(
+          experimental_flags::UniversalOptOutEligibilityOverride::kForcedOff)));
 
   EXPECT_EQ(web::UniversalOptOutState::kNotEligible,
             GetUniversalOptOutState(&pref_service_));
@@ -199,11 +198,10 @@ TEST_F(UniversalOptOutEligibilityUtilsTest,
   pref_service_.SetBoolean(prefs::kUniversalOptOutEligible, false);
   pref_service_.SetBoolean(prefs::kUniversalOptOutEnabled, false);
 
-  [[NSUserDefaults standardUserDefaults]
-      setInteger:
-          static_cast<NSInteger>(
-              experimental_flags::UniversalOptOutEligibilityOverride::kForcedOn)
-          forKey:@"UniversalOptOutEligibilityOverride"];
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      @"UniversalOptOutEligibilityOverride",
+      @(static_cast<NSInteger>(
+          experimental_flags::UniversalOptOutEligibilityOverride::kForcedOn)));
 
   EXPECT_EQ(web::UniversalOptOutState::kEligible,
             GetUniversalOptOutState(&pref_service_));

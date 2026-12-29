@@ -8,8 +8,8 @@
 
 #import <memory>
 
-#import "base/strings/sys_string_conversions.h"
 #import "base/test/scoped_command_line.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "components/contextual_search/mock_contextual_search_session_handle.h"
 #import "components/google/core/common/google_switches.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
@@ -22,25 +22,10 @@
 namespace {
 
 const char kDefaultURL[] = "https://www.google.com/search?q=test";
-const char kOverrideURL[] = "https://www.overridden.com/search?q=test";
+NSString* const kOverrideURL = @"https://www.overridden.com/search?q=test";
 NSString* const kCobrowseGwsURLKey = @"CobrowseGwsURL";
 
-class CobrowseContextTest : public PlatformTest {
- protected:
-  void SetUp() override {
-    PlatformTest::SetUp();
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:kCobrowseGwsURLKey];
-    [[NSUserDefaults standardUserDefaults] synchronize];
-  }
-
-  void TearDown() override {
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:kCobrowseGwsURLKey];
-    [[NSUserDefaults standardUserDefaults] synchronize];
-    PlatformTest::TearDown();
-  }
-};
+using CobrowseContextTest = PlatformTest;
 
 // Tests that the context is initialized with the provided URL when no override
 // is present.
@@ -61,10 +46,8 @@ TEST_F(CobrowseContextTest, InitWithDefaultURL) {
 // Tests that the context is initialized with the override URL when it is
 // present in NSUserDefaults.
 TEST_F(CobrowseContextTest, InitWithOverrideURL) {
-  [[NSUserDefaults standardUserDefaults]
-      setObject:base::SysUTF8ToNSString(kOverrideURL)
-         forKey:kCobrowseGwsURLKey];
-  [[NSUserDefaults standardUserDefaults] synchronize];
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      kCobrowseGwsURLKey, kOverrideURL);
 
   GURL url(kDefaultURL);
   CobrowseContext* context = [[CobrowseContext alloc] initWithURL:url];

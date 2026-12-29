@@ -4,11 +4,14 @@
 
 #import "ios/chrome/browser/cobrowse/model/aim_cobrowse_java_script_feature.h"
 
+#import <Foundation/Foundation.h>
+
 #import "base/base64.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/scoped_ns_user_defaults_override_apple.h"
 #import "components/omnibox/browser/mock_aim_eligibility_service.h"
 #import "ios/chrome/browser/aim/model/ios_chrome_aim_eligibility_service_factory.h"
 #import "ios/chrome/browser/cobrowse/model/assistant_aim_tab_helper.h"
@@ -83,12 +86,6 @@ class AimCobrowseJavaScriptFeatureTest : public PlatformTest {
         &web_state_,
         IOSChromeAimEligibilityServiceFactory::GetForProfile(profile_.get()),
         profile_->GetPrefs());
-  }
-
-  void TearDown() override {
-    [[NSUserDefaults standardUserDefaults]
-        removeObjectForKey:@"ForceDisableAIMEligibility"];
-    PlatformTest::TearDown();
   }
 
   void DeliverScriptMessage(web::WebState* web_state,
@@ -200,8 +197,8 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, SendNativeToWebNoTabHelperIgnored) {
 // Tests that SendNativeToWeb does not call JavaScript when the user is not
 // eligible for AIM Cobrowse.
 TEST_F(AimCobrowseJavaScriptFeatureTest, SendNativeToWebIneligibleIgnored) {
-  [[NSUserDefaults standardUserDefaults] setBool:YES
-                                          forKey:@"ForceDisableAIMEligibility"];
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      @"ForceDisableAIMEligibility", @YES);
   ASSERT_FALSE(IsAimCobrowseEligible(profile_.get()));
 
   auto main_frame = web::FakeWebFrame::CreateMainWebFrame(
@@ -475,8 +472,8 @@ TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessagePropagatedSuccessfully) {
 // Tests that a valid script message is ignored and not forwarded to the tab
 // helper when the user is not eligible for AIM Cobrowse.
 TEST_F(AimCobrowseJavaScriptFeatureTest, ScriptMessageIneligibleIgnored) {
-  [[NSUserDefaults standardUserDefaults] setBool:YES
-                                          forKey:@"ForceDisableAIMEligibility"];
+  base::test::ScopedNSUserDefaultsOverride user_defaults_override(
+      @"ForceDisableAIMEligibility", @YES);
   ASSERT_FALSE(IsAimCobrowseEligible(profile_.get()));
 
   AssistantAimTabHelper* tab_helper =
