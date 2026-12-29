@@ -368,7 +368,7 @@ OtherDeviceTabsMenuState GetOtherDeviceTabsMenuState(Profile* profile) {
       GetBaseOtherDeviceTabsMenuState(profile);
   if (state == OtherDeviceTabsMenuState::kShowingTabs &&
       AreAllRemoteDevicesHidden(profile)) {
-    return OtherDeviceTabsMenuState::kHidden;
+    return OtherDeviceTabsMenuState::kAllDevicesHidden;
   }
   return state;
 }
