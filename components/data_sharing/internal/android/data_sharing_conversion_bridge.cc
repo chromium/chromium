@@ -70,8 +70,7 @@ DataSharingConversionBridge::CreateSharedDataPreviewOrFailureOutcome(
   if (data.has_value() && data.value().shared_tab_group_preview) {
     j_preview = conversion::CreateJavaSharedTabGroupPreview(
         env, data.value().shared_tab_group_preview.value());
-
-  } else {
+  } else if (!data.has_value()) {
     failure = data.error();
   }
 

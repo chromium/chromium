@@ -8,6 +8,8 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/task_environment.h"
+#include "base/types/expected.h"
+#include "components/data_sharing/internal/android/data_sharing_conversion_bridge.h"
 #include "components/data_sharing/internal/data_sharing_service_impl.h"
 #include "components/data_sharing/public/data_sharing_service.h"
 #include "components/data_sharing/public/group_data.h"
@@ -291,6 +293,24 @@ TEST_F(DataSharingServiceAndroidTest, GroupChangeObservation) {
   UpdateGroup(group_id);
 
   wait_for_update.Run();
+}
+
+TEST(DataSharingConversionBridgeTest,
+     CreateSharedDataPreviewOrFailureOutcomeEmptyAndError) {
+  JNIEnv* env = AttachCurrentThread();
+  // A present value without `shared_tab_group_preview` must not read
+  // `data.error()`.
+  auto empty_result =
+      DataSharingConversionBridge::CreateSharedDataPreviewOrFailureOutcome(
+          env, SharedDataPreview());
+  EXPECT_TRUE(empty_result);
+
+  auto error_result =
+      DataSharingConversionBridge::CreateSharedDataPreviewOrFailureOutcome(
+          env,
+          base::unexpected(
+              DataSharingService::DataPreviewActionFailure::kOtherFailure));
+  EXPECT_TRUE(error_result);
 }
 
 }  // namespace data_sharing
