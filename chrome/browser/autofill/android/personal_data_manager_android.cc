@@ -306,35 +306,27 @@ PersonalDataManagerAndroid::GetShippingAddressLabelForPaymentRequest(
       g_browser_process->GetFeatures()->application_locale_storage()->GetTag());
 }
 
-std::vector<ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
-PersonalDataManagerAndroid::GetCreditCardsForSettings(JNIEnv* env) {
-  return GetCreditCards(env, payments_data_manager().GetCreditCards());
+std::vector<const CreditCard*>
+PersonalDataManagerAndroid::GetCreditCardsForSettings() {
+  return payments_data_manager().GetCreditCards();
 }
 
-std::vector<ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
-PersonalDataManagerAndroid::GetCreditCardsToSuggest(JNIEnv* env) {
-  return GetCreditCards(
-      env, autofill::GetCreditCardsToSuggest(payments_data_manager()));
+std::vector<const CreditCard*>
+PersonalDataManagerAndroid::GetCreditCardsToSuggest() {
+  return autofill::GetCreditCardsToSuggest(payments_data_manager());
 }
 
-ScopedJavaLocalRef<JPersonalDataManager_CreditCard>
-PersonalDataManagerAndroid::GetCreditCardByGUID(JNIEnv* env,
-                                                const std::string& guid) {
-  const CreditCard* card = payments_data_manager().GetCreditCardByGUID(guid);
-  if (!card) {
-    return nullptr;
-  }
-  return PersonalDataManagerAndroid::CreateJavaCreditCardFromNative(env, *card);
+const CreditCard* PersonalDataManagerAndroid::GetCreditCardByGUID(
+    const std::string& guid) {
+  return payments_data_manager().GetCreditCardByGUID(guid);
 }
 
-ScopedJavaLocalRef<JPersonalDataManager_CreditCard>
-PersonalDataManagerAndroid::GetCreditCardForNumber(
-    JNIEnv* env,
+CreditCard PersonalDataManagerAndroid::GetCreditCardForNumber(
     const std::u16string& card_number) {
   // A local card with empty GUID.
   CreditCard card("");
   card.SetNumber(card_number);
-  return PersonalDataManagerAndroid::CreateJavaCreditCardFromNative(env, card);
+  return card;
 }
 
 std::string PersonalDataManagerAndroid::SetCreditCard(
@@ -465,15 +457,6 @@ PersonalDataManagerAndroid::GetProfiles(
     jprofiles.push_back(std::move(jprofile));
   }
   return jprofiles;
-}
-
-std::vector<ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
-PersonalDataManagerAndroid::GetCreditCards(
-    JNIEnv* env,
-    base::span<const CreditCard* const> credit_cards) {
-  return base::ToVector(credit_cards, [env](const CreditCard* card) {
-    return CreateJavaCreditCardFromNative(env, *card);
-  });
 }
 
 std::vector<std::u16string> PersonalDataManagerAndroid::GetProfileLabels(

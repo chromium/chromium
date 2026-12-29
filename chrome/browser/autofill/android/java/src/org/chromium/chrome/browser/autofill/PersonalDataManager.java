@@ -1044,17 +1044,17 @@ public class PersonalDataManager implements Destroyable {
                 @JniType("std::string") String guid,
                 boolean includeCountry);
 
-        // TODO(crbug.com/41256488): Create JNI converters for the CreditCard class.
-        @JniType("std::vector")
+        @JniType("std::vector<const autofill::CreditCard*>")
         List<CreditCard> getCreditCardsForSettings(long nativePersonalDataManagerAndroid);
 
-        // TODO(crbug.com/41256488): Create JNI converters for the CreditCard class.
-        @JniType("std::vector")
+        @JniType("std::vector<const autofill::CreditCard*>")
         List<CreditCard> getCreditCardsToSuggest(long nativePersonalDataManagerAndroid);
 
+        @JniType("const autofill::CreditCard*")
         CreditCard getCreditCardByGUID(
                 long nativePersonalDataManagerAndroid, @JniType("std::string") String guid);
 
+        @JniType("autofill::CreditCard")
         CreditCard getCreditCardForNumber(
                 long nativePersonalDataManagerAndroid,
                 @JniType("std::u16string") String cardNumber);

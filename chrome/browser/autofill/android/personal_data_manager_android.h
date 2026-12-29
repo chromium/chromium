@@ -111,26 +111,22 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
 
   // Returns all credit cards. See PaymentsDataManager::GetCreditCards for
   // ordering details.
-  std::vector<jni_zero::ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
-  GetCreditCardsForSettings(JNIEnv* env);
+  std::vector<const CreditCard*> GetCreditCardsForSettings();
 
   // Returns the credit cards to suggest to the user. See
   // GetCreditCardsToSuggest in payments_suggestion_generator_util.h for
   // ordering and filtering details.
-  std::vector<jni_zero::ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
-  GetCreditCardsToSuggest(JNIEnv* env);
+  std::vector<const CreditCard*> GetCreditCardsToSuggest();
 
   // Returns the credit card with the specified `guid`, or NULL if there is
   // no credit card with the specified `guid`.
-  jni_zero::ScopedJavaLocalRef<JPersonalDataManager_CreditCard>
-  GetCreditCardByGUID(JNIEnv* env, const std::string& guid);
+  const CreditCard* GetCreditCardByGUID(const std::string& guid);
 
-  // Returns a credit card with the specified `jcard_number`. This is used for
+  // Returns a credit card with the specified `card_number`. This is used for
   // determining the card's obfuscated number, issuer icon, and type in one go.
   // This function does not interact with the autofill table on disk, so can be
   // used for cards that are not saved.
-  jni_zero::ScopedJavaLocalRef<JPersonalDataManager_CreditCard>
-  GetCreditCardForNumber(JNIEnv* env, const std::u16string& jcard_number);
+  CreditCard GetCreditCardForNumber(const std::u16string& card_number);
 
   // Adds or modifies a local credit card.  If `guid` is an empty string, we
   // are creating a new card. Else we are updating an existing card. Always
@@ -256,10 +252,6 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
       bool address_only,
       base::span<const AutofillProfile* const> profiles);
 
-  // Returns the Java CreditCards for the `credit_cards` passed as parameter.
-  std::vector<jni_zero::ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
-  GetCreditCards(JNIEnv* env, base::span<const CreditCard* const> credit_cards);
-
   // Gets the labels for the `profiles` passed as parameters. These labels are
   // useful for distinguishing the profiles from one another.
   //
@@ -303,5 +295,19 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
 };
 
 }  // namespace autofill
+
+namespace jni_zero {
+
+template <>
+struct ToJniTrait<JPersonalDataManager_CreditCard, autofill::CreditCard> {
+  static ScopedJavaLocalRef<JPersonalDataManager_CreditCard> Convert(
+      JNIEnv* env,
+      const autofill::CreditCard& card) {
+    return autofill::PersonalDataManagerAndroid::CreateJavaCreditCardFromNative(
+        env, card);
+  }
+};
+
+}  // namespace jni_zero
 
 #endif  // CHROME_BROWSER_AUTOFILL_ANDROID_PERSONAL_DATA_MANAGER_ANDROID_H_
