@@ -28,6 +28,29 @@ constexpr auto kTabletBaselineScreens = std::to_array({
 
 }  // namespace
 
+std::optional<FirstRunLiveActivityStep> LiveActivityStepForScreenType(
+    ScreenType screen_type) {
+  switch (screen_type) {
+    case ScreenType::kSignIn:
+      return FirstRunLiveActivityStep::kSignIn;
+    case ScreenType::kHistorySync:
+      return FirstRunLiveActivityStep::kHistorySync;
+    case ScreenType::kDefaultBrowserPromo:
+      return FirstRunLiveActivityStep::kDefaultBrowserPromo;
+    case ScreenType::kLensInteractivePromo:
+      return FirstRunLiveActivityStep::kLensInteractivePromo;
+    case ScreenType::kChoice:
+    case ScreenType::kBestFeatures:
+    case ScreenType::kLensAnimatedPromo:
+    case ScreenType::kSyncedSetUp:
+    case ScreenType::kGuidedTour:
+    case ScreenType::kSafariImport:
+    case ScreenType::kStepsCompleted:
+      return std::nullopt;
+  }
+  NOTREACHED();
+}
+
 std::optional<ScreenType> ScreenTypeForLiveActivityStep(
     FirstRunLiveActivityStep step) {
   switch (step) {

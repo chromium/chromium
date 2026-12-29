@@ -12,6 +12,11 @@
 
 enum class ScreenType;
 
+// Maps `screen_type` to its 5-milestone `FirstRunLiveActivityStep`, or
+// `std::nullopt` if unsupported.
+std::optional<FirstRunLiveActivityStep> LiveActivityStepForScreenType(
+    ScreenType screen_type);
+
 // Maps `step` to its corresponding `ScreenType` for cold-start resumption, or
 // returns `std::nullopt` for `FirstRunLiveActivityStep::kNone`.
 std::optional<ScreenType> ScreenTypeForLiveActivityStep(

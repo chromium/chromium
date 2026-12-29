@@ -69,17 +69,15 @@ class FirstRunLiveActivityHelperTest : public PlatformTest {
   }
 
   // Starts a fresh `FirstRunLiveActivityHelper` with `step` as the restored
-  // previous-session step and `provider` (defaulting to a fresh
-  // `EligibleScreens()` provider), returns the resulting `-nextScreenType`,
-  // and disconnects the helper.
-  ScreenType StartResumption(FirstRunLiveActivityStep step,
-                             ScreenProvider* provider = nil) {
+  // previous-session step on a fresh `EligibleScreens()` provider, returns the
+  // resulting `-nextScreenType`, and disconnects the helper.
+  ScreenType StartResumption(FirstRunLiveActivityStep step) {
     controller_.previousSessionStep = std::to_underlying(step);
-    ScreenProvider* active_provider =
-        provider ?: [[ScreenProvider alloc] initWithScreens:EligibleScreens()];
-    FirstRunLiveActivityHelper* helper = CreateHelper(active_provider);
+    ScreenProvider* provider =
+        [[ScreenProvider alloc] initWithScreens:EligibleScreens()];
+    FirstRunLiveActivityHelper* helper = CreateHelper(provider);
     [helper start];
-    ScreenType next_screen = [active_provider nextScreenType];
+    ScreenType next_screen = [provider nextScreenType];
     [helper disconnect];
     return next_screen;
   }
@@ -144,18 +142,83 @@ TEST_F(FirstRunLiveActivityHelperTest,
   }
 }
 
-// Tests that `-start` refuses cold-start resumption on an ineligible screen
+// Tests that `-start`, `-didPresentScreen:inForeground:`, and
+// `-didEnterBackground` do not resume, stage, or start on an ineligible screen
 // sequence even when prerequisites pass.
-TEST_F(FirstRunLiveActivityHelperTest,
-       StartRefusesResumptionOnIneligibleScreenSequence) {
+TEST_F(FirstRunLiveActivityHelperTest, IgnoresIneligibleScreenSequence) {
   local_state_.SetBoolean(prefs::kEulaAccepted, true);
+  controller_.previousSessionStep =
+      std::to_underlying(FirstRunLiveActivityStep::kDefaultBrowserPromo);
   ScreenProvider* ineligible_provider = [[ScreenProvider alloc]
       initWithScreens:{ScreenType::kSignIn, ScreenType::kChoice,
                        ScreenType::kDefaultBrowserPromo,
                        ScreenType::kStepsCompleted}];
-  EXPECT_EQ(StartResumption(FirstRunLiveActivityStep::kDefaultBrowserPromo,
-                            ineligible_provider),
-            ScreenType::kSignIn);
+  FirstRunLiveActivityHelper* helper = CreateHelper(ineligible_provider);
+  [helper start];
+  EXPECT_EQ([ineligible_provider nextScreenType], ScreenType::kSignIn);
+
+  [helper didPresentScreen:ScreenType::kSignIn inForeground:YES];
+  [helper didEnterBackground];
+  EXPECT_EQ(controller_.stageCount, 0);
+  EXPECT_EQ(controller_.startCount, 0);
+  [helper disconnect];
+}
+
+// Tests that `-didPresentScreen:inForeground:` skips staging in the background
+// and stages in the foreground, and `-didEnterBackground` starts the staged
+// step and updates it when advancing to a later screen.
+TEST_F(FirstRunLiveActivityHelperTest,
+       StagesInForegroundAndStartsInBackground) {
+  ScreenProvider* provider =
+      [[ScreenProvider alloc] initWithScreens:EligibleScreens()];
+  FirstRunLiveActivityHelper* helper = CreateHelper(provider);
+  [helper start];
+
+  [helper didPresentScreen:ScreenType::kSignIn inForeground:NO];
+  EXPECT_EQ(controller_.stageCount, 0);
+
+  [helper didPresentScreen:ScreenType::kSignIn inForeground:YES];
+  EXPECT_EQ(controller_.stagedStep,
+            std::to_underlying(FirstRunLiveActivityStep::kSignIn));
+  EXPECT_EQ(controller_.startCount, 0);
+
+  [helper didEnterBackground];
+  EXPECT_EQ(controller_.startCount, 1);
+  EXPECT_EQ(controller_.startedStep,
+            std::to_underlying(FirstRunLiveActivityStep::kSignIn));
+
+  [helper didPresentScreen:ScreenType::kHistorySync inForeground:YES];
+  [helper didEnterBackground];
+  EXPECT_EQ(controller_.startCount, 2);
+  EXPECT_EQ(controller_.startedStep,
+            std::to_underlying(FirstRunLiveActivityStep::kHistorySync));
+  [helper disconnect];
+}
+
+// Tests that presenting a screen resumed from a previous-session Live Activity
+// does not re-stage it, while advancing to the next screen stages and starts
+// normally.
+TEST_F(FirstRunLiveActivityHelperTest,
+       SkipsStagingResumedScreenUntilNextScreen) {
+  controller_.previousSessionStep =
+      std::to_underlying(FirstRunLiveActivityStep::kSignIn);
+  ScreenProvider* provider =
+      [[ScreenProvider alloc] initWithScreens:EligibleScreens()];
+  FirstRunLiveActivityHelper* helper = CreateHelper(provider);
+  [helper start];
+
+  [helper didPresentScreen:[provider nextScreenType] inForeground:YES];
+  [helper didEnterBackground];
+  EXPECT_EQ(controller_.stageCount, 0);
+  EXPECT_EQ(controller_.startCount, 0);
+
+  [helper didPresentScreen:[provider nextScreenType] inForeground:YES];
+  [helper didEnterBackground];
+  EXPECT_EQ(controller_.stageCount, 1);
+  EXPECT_EQ(controller_.startCount, 1);
+  EXPECT_EQ(controller_.startedStep,
+            std::to_underlying(FirstRunLiveActivityStep::kHistorySync));
+  [helper disconnect];
 }
 
 }  // namespace

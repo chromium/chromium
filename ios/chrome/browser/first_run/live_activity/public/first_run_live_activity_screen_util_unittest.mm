@@ -92,6 +92,25 @@ class FirstRunLiveActivityScreenUtilTest : public PlatformTest {
   policy::PolicyMap policy_map_;
 };
 
+// Tests that `LiveActivityStepForScreenType` maps the 4 baseline FRE screens
+// to milestones 1 through 4 and returns `std::nullopt` for unsupported screens
+// such as `kChoice` and `kStepsCompleted`.
+TEST_F(FirstRunLiveActivityScreenUtilTest,
+       LiveActivityStepForScreenTypeMapping) {
+  EXPECT_EQ(LiveActivityStepForScreenType(ScreenType::kSignIn),
+            FirstRunLiveActivityStep::kSignIn);
+  EXPECT_EQ(LiveActivityStepForScreenType(ScreenType::kHistorySync),
+            FirstRunLiveActivityStep::kHistorySync);
+  EXPECT_EQ(LiveActivityStepForScreenType(ScreenType::kDefaultBrowserPromo),
+            FirstRunLiveActivityStep::kDefaultBrowserPromo);
+  EXPECT_EQ(LiveActivityStepForScreenType(ScreenType::kLensInteractivePromo),
+            FirstRunLiveActivityStep::kLensInteractivePromo);
+
+  EXPECT_EQ(LiveActivityStepForScreenType(ScreenType::kChoice), std::nullopt);
+  EXPECT_EQ(LiveActivityStepForScreenType(ScreenType::kStepsCompleted),
+            std::nullopt);
+}
+
 // Tests that `ScreenTypeForLiveActivityStep` maps milestones 1 through 4 back
 // to their corresponding `ScreenType` and returns `std::nullopt` for
 // `FirstRunLiveActivityStep::kNone`.

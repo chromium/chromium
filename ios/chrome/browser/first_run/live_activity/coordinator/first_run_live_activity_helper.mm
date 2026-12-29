@@ -8,6 +8,7 @@
 
 #import "base/check.h"
 #import "base/memory/raw_ptr.h"
+#import "base/notreached.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/web_resource/web_resource_pref_names.h"
@@ -18,9 +19,38 @@
 #import "ios/chrome/browser/screen/ui_bundled/screen_provider.h"
 #import "ios/chrome/browser/screen/ui_bundled/screen_type.h"
 
+namespace {
+
+// Returns whether `step` can be resumed onto `ScreenProvider` given the
+// current `identity_manager` and `local_state` prerequisites.
+bool CanResumeLiveActivityStep(FirstRunLiveActivityStep step,
+                               signin::IdentityManager* identity_manager,
+                               PrefService* local_state) {
+  switch (step) {
+    case FirstRunLiveActivityStep::kNone:
+      return false;
+    case FirstRunLiveActivityStep::kSignIn:
+      // The Sign-In screen presents the Terms of Service / EULA and sign-in
+      // flow itself, so neither `prefs::kEulaAccepted` nor a primary account
+      // is required beforehand.
+      return true;
+    case FirstRunLiveActivityStep::kHistorySync:
+      if (!identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
+        return false;
+      }
+      [[fallthrough]];
+    case FirstRunLiveActivityStep::kDefaultBrowserPromo:
+    case FirstRunLiveActivityStep::kLensInteractivePromo:
+      return local_state->GetBoolean(prefs::kEulaAccepted);
+  }
+  NOTREACHED();
+}
+
+}  // namespace
+
 @implementation FirstRunLiveActivityHelper {
-  // Non-owning pointer to the profile-scoped Live Activity service. Guaranteed
-  // non-null until cleared in `-disconnect`.
+  // Non-owning pointer to the Live Activity service. Guaranteed non-null until
+  // cleared in `-disconnect`.
   raw_ptr<FirstRunLiveActivityService> _liveActivityService;
   // Weak reference to the First Run screen provider owned by
   // `FirstRunCoordinator`. Guaranteed valid until cleared in `-disconnect`.
@@ -31,6 +61,9 @@
   // Non-owning pointer to the application local state prefs. Guaranteed
   // non-null until cleared in `-disconnect`.
   raw_ptr<PrefService> _localState;
+  // Screen resumed from a previous-session Live Activity, if any. Kept so
+  // presenting the resumed screen does not re-stage a duplicate Live Activity.
+  std::optional<ScreenType> _resumedScreenType;
   // Whether `-disconnect` has been called.
   BOOL _disconnected;
 }
@@ -60,31 +93,17 @@
   CHECK(_disconnected);
 }
 
+#pragma mark - Public
+
 - (void)start {
-  CHECK(IsFreLiveActivityEnabled());
   CHECK(!_disconnected);
   CHECK(_screenProvider);
   FirstRunLiveActivityStep restoredStep =
       _liveActivityService->RestoreStepFromPreviousSession();
-  switch (restoredStep) {
-    case FirstRunLiveActivityStep::kNone:
-      return;
-    case FirstRunLiveActivityStep::kSignIn:
-      // The Sign-In screen presents the Terms of Service / EULA and sign-in
-      // flow itself, so neither `prefs::kEulaAccepted` nor a primary account
-      // is required beforehand.
-      break;
-    case FirstRunLiveActivityStep::kHistorySync:
-      if (!_identityManager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
-        return;
-      }
-      [[fallthrough]];
-    case FirstRunLiveActivityStep::kDefaultBrowserPromo:
-    case FirstRunLiveActivityStep::kLensInteractivePromo:
-      if (!_localState->GetBoolean(prefs::kEulaAccepted)) {
-        return;
-      }
-      break;
+  // TODO(crbug.com/590506765): End active FRE Live Activity and track return
+  // attribution on launch.
+  if (!CanResumeLiveActivityStep(restoredStep, _identityManager, _localState)) {
+    return;
   }
   if (!IsFreLiveActivityEligibleForScreens(_screenProvider.userFacingScreens)) {
     return;
@@ -92,7 +111,32 @@
   std::optional<ScreenType> targetScreenType =
       ScreenTypeForLiveActivityStep(restoredStep);
   CHECK(targetScreenType.has_value());
-  [_screenProvider setNextScreenType:*targetScreenType];
+  if ([_screenProvider setNextScreenType:*targetScreenType]) {
+    _resumedScreenType = *targetScreenType;
+  }
+}
+
+- (void)didPresentScreen:(ScreenType)screenType
+            inForeground:(BOOL)inForeground {
+  CHECK(!_disconnected);
+  CHECK(_screenProvider);
+  // iOS only allows creating Live Activities in the foreground, and a screen
+  // resumed from a previous-session Live Activity should not re-stage itself.
+  if (!inForeground || _resumedScreenType == screenType ||
+      !IsFreLiveActivityEligibleForScreens(_screenProvider.userFacingScreens)) {
+    return;
+  }
+  std::optional<FirstRunLiveActivityStep> step =
+      LiveActivityStepForScreenType(screenType);
+  if (!step.has_value()) {
+    return;
+  }
+  _liveActivityService->StageActivity(*step);
+}
+
+- (void)didEnterBackground {
+  CHECK(!_disconnected);
+  _liveActivityService->StartActivity();
 }
 
 - (void)disconnect {
@@ -100,6 +144,7 @@
   _screenProvider = nil;
   _identityManager = nullptr;
   _localState = nullptr;
+  _resumedScreenType.reset();
   _disconnected = YES;
 }
 

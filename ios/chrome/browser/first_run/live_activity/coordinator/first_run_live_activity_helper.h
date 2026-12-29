@@ -10,13 +10,15 @@
 class FirstRunLiveActivityService;
 class PrefService;
 @class ScreenProvider;
+enum class ScreenType;
 
 namespace signin {
 class IdentityManager;
 }  // namespace signin
 
 // Coordinates the First Run Experience (FRE) Onboarding Live Activity during
-// First Run, handling cold-start step resumption onto `ScreenProvider`.
+// First Run, handling step resumption onto `ScreenProvider` on launch,
+// foreground staging as eligible screens present, and background starts.
 @interface FirstRunLiveActivityHelper : NSObject
 
 // Initializes the helper with required non-null `liveActivityService`,
@@ -35,6 +37,14 @@ class IdentityManager;
 // Restores any active FRE Live Activity step from a previous session onto
 // `screenProvider` before the first screen presents.
 - (void)start;
+
+// Stages the FRE Live Activity for `screenType` when `inForeground` is `YES`,
+// unless the screen was resumed from a previous-session Live Activity.
+- (void)didPresentScreen:(ScreenType)screenType inForeground:(BOOL)inForeground;
+
+// Starts or updates the FRE Live Activity when the First Run scene enters the
+// background. Does nothing if no step is staged.
+- (void)didEnterBackground;
 
 // Clears service, identity, pref, and screen provider references. Must be
 // called before deallocation.
