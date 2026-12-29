@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
+
 #include "base/test/scoped_feature_list.h"
 #include "cc/base/features.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -221,6 +223,89 @@ TEST_F(SelectionBoundsRecorderTest, SelectMultilineEmptyStartEnd) {
   EXPECT_EQ(end.type, gfx::SelectionBound::RIGHT);
   EXPECT_EQ(end.edge_start, gfx::Point(0, 20));
   EXPECT_EQ(end.edge_end, gfx::Point(0, 30));
+}
+
+// An endpoint on the boundary between two text items of the same node should
+// be recorded only once, on the item containing selected text at that boundary.
+TEST_F(SelectionBoundsRecorderTest, StartEndBetweenTextItems) {
+  LocalFrame* local_frame = GetDocument().GetFrame();
+  LoadAhem(*local_frame);
+  local_frame->GetPage()->GetFocusController().SetFocusedFrame(local_frame);
+
+  const struct {
+    const char* html;
+    gfx::Point start;
+    gfx::Point end;
+  } kTests[] = {
+      // Soft line breaks.
+      {"<div style='width: 30px'>foo^b|ar</div>", {0, 30}, {10, 30}},
+      {"<div style='width: 30px'>f^oo|bar</div>", {10, 0}, {30, 0}},
+      // Preserved newlines (separate text items).
+      {"<div style='white-space: pre'>foo^\nb|ar</div>", {30, 0}, {10, 30}},
+      {"<div style='white-space: pre'>f^oo|\nbar</div>", {10, 0}, {30, 0}},
+      // ::first-letter.
+      {"<div class='first-letter'>f^oo b|ar</div>", {10, 0}, {50, 0}},
+      {"<div class='first-letter'>^f|oo bar</div>", {0, 0}, {10, 0}},
+  };
+  for (const auto& test : kTests) {
+    SCOPED_TRACE(test.html);
+    local_frame->Selection().SetSelection(
+        SelectionSample::SetSelectionText(
+            GetDocument().body(),
+            std::string("<style>body { margin: 0; word-break: break-all; }"
+                        ".first-letter::first-letter { color: green; }"
+                        "* { font: 10px/30px Ahem; }</style>") +
+                test.html),
+        SetSelectionOptions());
+    local_frame->Selection().SetHandleVisibleForTesting();
+    UpdateAllLifecyclePhasesForTest();
+
+    auto chunks = ContentPaintChunks();
+    ASSERT_EQ(chunks.size(), 1u);
+    ASSERT_TRUE(chunks[0].layer_selection_data);
+    ASSERT_TRUE(chunks[0].layer_selection_data->start.has_value());
+    ASSERT_TRUE(chunks[0].layer_selection_data->end.has_value());
+    PaintedSelectionBound start = chunks[0].layer_selection_data->start.value();
+    EXPECT_EQ(start.edge_start, test.start);
+    EXPECT_EQ(start.edge_end, test.start + gfx::Vector2d(0, 30));
+
+    PaintedSelectionBound end = chunks[0].layer_selection_data->end.value();
+    EXPECT_EQ(end.edge_start, test.end);
+    EXPECT_EQ(end.edge_end, test.end + gfx::Vector2d(0, 30));
+  }
+}
+
+// A generated hyphen's offsets are relative to its own text, so it should not
+// be mistaken for the item containing an endpoint near the start of the block.
+TEST_F(SelectionBoundsRecorderTest, StartEndBeforeGeneratedHyphen) {
+  LocalFrame* local_frame = GetDocument().GetFrame();
+  LoadAhem(*local_frame);
+  local_frame->Selection().SetSelection(
+      SelectionSample::SetSelectionText(GetDocument().body(),
+                                        R"HTML(
+          <style>
+            body { margin: 0; }
+            * { font: 10px/30px Ahem; }
+          </style>
+          <div style='width: 40px'>^a|bc foo&shy;bar</div>
+      )HTML"),
+      SetSelectionOptions());
+  local_frame->Selection().SetHandleVisibleForTesting();
+  local_frame->GetPage()->GetFocusController().SetFocusedFrame(local_frame);
+  UpdateAllLifecyclePhasesForTest();
+
+  auto chunks = ContentPaintChunks();
+  ASSERT_EQ(chunks.size(), 1u);
+  ASSERT_TRUE(chunks[0].layer_selection_data);
+  ASSERT_TRUE(chunks[0].layer_selection_data->start.has_value());
+  ASSERT_TRUE(chunks[0].layer_selection_data->end.has_value());
+  PaintedSelectionBound start = chunks[0].layer_selection_data->start.value();
+  EXPECT_EQ(start.edge_start, gfx::Point(0, 0));
+  EXPECT_EQ(start.edge_end, gfx::Point(0, 30));
+
+  PaintedSelectionBound end = chunks[0].layer_selection_data->end.value();
+  EXPECT_EQ(end.edge_start, gfx::Point(10, 0));
+  EXPECT_EQ(end.edge_end, gfx::Point(10, 30));
 }
 
 TEST_F(SelectionBoundsRecorderTest, InvalidationForEmptyBounds) {

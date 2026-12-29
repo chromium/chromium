@@ -73,7 +73,8 @@ class LayoutSelection final : public GarbageCollected<LayoutSelection> {
  private:
   LayoutSelectionStatus ComputeSelectionStatus(const InlineCursor&,
                                                const TextOffsetRange&) const;
-  SelectionState ComputeSelectionStateFromOffsets(SelectionState state,
+  SelectionState ComputeSelectionStateFromOffsets(const LayoutText& text,
+                                                  SelectionState state,
                                                   wtf_size_t start_offset,
                                                   wtf_size_t end_offset) const;
 

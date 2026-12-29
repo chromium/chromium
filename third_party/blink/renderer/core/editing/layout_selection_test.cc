@@ -1134,6 +1134,28 @@ TEST_F(NGLayoutSelectionTest, StartAndEndMultilineState) {
       Selection().ComputePaintingSelectionStateForCursor(cursor.Current()));
 }
 
+TEST_F(NGLayoutSelectionTest, OutsideStartAndEndMultilineState) {
+  SetSelectionAndUpdateLayoutSelection(
+      "<div style='white-space:pre'>foo\nb^a|r\nbaz</div>");
+  LayoutObject* const div_text =
+      GetDocument().body()->firstChild()->firstChild()->GetLayoutObject();
+  InlineCursor cursor(*(div_text->FragmentItemsContainer()));
+  cursor.MoveTo(*div_text);
+  // The items are "foo", "\n", "bar", "\n" and "baz".
+  for (SelectionState expected_state :
+       {SelectionState::kNone, SelectionState::kNone,
+        SelectionState::kStartAndEnd, SelectionState::kNone,
+        SelectionState::kNone}) {
+    ASSERT_TRUE(cursor);
+    EXPECT_EQ(
+        expected_state,
+        Selection().ComputePaintingSelectionStateForCursor(cursor.Current()))
+        << cursor;
+    cursor.MoveToNextForSameLayoutObject();
+  }
+  EXPECT_FALSE(cursor);
+}
+
 TEST_F(NGLayoutSelectionTest, BeforeStartAndAfterEndMultilineState) {
   SetSelectionAndUpdateLayoutSelection(
       "<div style='white-space:pre'>foo\nba^r</div><div "

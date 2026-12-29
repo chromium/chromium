@@ -21,6 +21,8 @@
 
 #include "third_party/blink/renderer/core/editing/layout_selection.h"
 
+#include <algorithm>
+
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
@@ -43,6 +45,7 @@
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/platform/fonts/shaping/shape_result_view.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
@@ -56,6 +59,50 @@ bool ShouldUseLayoutNGTextContent(const Node& node) {
   if (layout_object->IsInline())
     return layout_object->IsInLayoutNGInlineFormattingContext();
   return IsA<LayoutBlockFlow>(layout_object);
+}
+
+// Returns the other part of a text node that's split by `::first-letter`, if
+// it's in the same inline formatting context as `text`.
+const LayoutText* CompanionTextFragment(const LayoutText& text) {
+  const auto* text_fragment = DynamicTo<LayoutTextFragment>(text);
+  if (!text_fragment) {
+    return nullptr;
+  }
+  const LayoutText* companion = nullptr;
+  if (text_fragment->IsRemainingTextLayoutObject()) {
+    companion = text_fragment->GetFirstLetterPart();
+  } else if (Text* node = text_fragment->AssociatedTextNode()) {
+    companion = DynamicTo<LayoutText>(node->GetLayoutObject());
+  }
+  if (!companion || companion == &text ||
+      !companion->IsInLayoutNGInlineFormattingContext() ||
+      companion->FragmentItemsContainer() != text.FragmentItemsContainer()) {
+    return nullptr;
+  }
+  return companion;
+}
+
+// Returns the text content offsets of the items in `text`, and in its
+// companion, for which `TextFragmentPainter` can record a selection endpoint.
+Vector<TextOffsetRange> PaintedItemOffsets(const LayoutText& text) {
+  Vector<TextOffsetRange> offsets;
+  for (const LayoutText* part : {&text, CompanionTextFragment(text)}) {
+    if (!part) {
+      continue;
+    }
+    InlineCursor cursor;
+    for (cursor.MoveTo(*part); cursor; cursor.MoveToNextForSameLayoutObject()) {
+      const InlineCursorPosition& current = cursor.Current();
+      if (current.IsLayoutGeneratedText() || current.IsHiddenDueToLayout() ||
+          current.Style().Visibility() != EVisibility::kVisible ||
+          (!current.TextShapeResult() && !current.IsLineBreak()) ||
+          !current.TextOffset().Length()) {
+        continue;
+      }
+      offsets.push_back(current.TextOffset());
+    }
+  }
+  return offsets;
 }
 
 }  // namespace
@@ -759,46 +806,60 @@ LayoutSelectionStatus LayoutSelection::ComputeSelectionStatus(
   }
 }
 
-// Given |state| that describes the provided offsets relationship to the
-// |paint_range_| (and thus which comparisons are valid), returns a
-// SelectionState that reflects where the endpoints of the selection fall,
-// relative to the range expressed by the offsets.
+// Returns a SelectionState reflecting where the selection endpoints fall
+// relative to the item offset range [`start_offset`, `end_offset`) in `text`.
+// `state` indicates how those offsets relate to `paint_range_` (and thus which
+// comparisons are valid). An endpoint on the boundary between two items is only
+// considered to be in the one with selected text next to it.
 SelectionState LayoutSelection::ComputeSelectionStateFromOffsets(
+    const LayoutText& text,
     SelectionState state,
     wtf_size_t start_offset,
     wtf_size_t end_offset) const {
+  auto contains_start = [&](wtf_size_t start_in_block) {
+    if (start_in_block == end_offset) {
+      return !std::ranges::contains(PaintedItemOffsets(text), start_in_block,
+                                    &TextOffsetRange::start);
+    }
+    return start_offset <= start_in_block && start_in_block < end_offset;
+  };
+  auto contains_end = [&](wtf_size_t end_in_block) {
+    if (end_in_block == start_offset) {
+      return !std::ranges::contains(PaintedItemOffsets(text), end_in_block,
+                                    &TextOffsetRange::end);
+    }
+    return start_offset < end_in_block && end_in_block <= end_offset;
+  };
   switch (state) {
     case SelectionState::kStart: {
       const wtf_size_t start_in_block =
           paint_range_->start_offset.value_or(start_offset);
-      return start_offset <= start_in_block && start_in_block <= end_offset
-                 ? SelectionState::kStart
-                 : SelectionState::kNone;
+      return contains_start(start_in_block) ? SelectionState::kStart
+                                            : SelectionState::kNone;
     }
     case SelectionState::kEnd: {
       const wtf_size_t end_in_block =
           paint_range_->end_offset.value_or(end_offset);
-      return start_offset <= end_in_block && end_in_block <= end_offset
-                 ? SelectionState::kEnd
-                 : SelectionState::kNone;
+      return contains_end(end_in_block) ? SelectionState::kEnd
+                                        : SelectionState::kNone;
     }
     case SelectionState::kStartAndEnd: {
       const wtf_size_t start_in_block =
           paint_range_->start_offset.value_or(start_offset);
       const wtf_size_t end_in_block =
           paint_range_->end_offset.value_or(end_offset);
-      const bool is_start_in_current_cursor =
-          start_offset <= start_in_block && start_in_block <= end_offset;
-      const bool is_end_in_current_cursor =
-          start_offset <= end_in_block && end_in_block <= end_offset;
-      if (is_start_in_current_cursor && is_end_in_current_cursor)
+      const bool is_start_in_current_cursor = contains_start(start_in_block);
+      const bool is_end_in_current_cursor = contains_end(end_in_block);
+      if (is_start_in_current_cursor && is_end_in_current_cursor) {
         return SelectionState::kStartAndEnd;
-      else if (is_start_in_current_cursor)
+      } else if (is_start_in_current_cursor) {
         return SelectionState::kStart;
-      else if (is_end_in_current_cursor)
+      } else if (is_end_in_current_cursor) {
         return SelectionState::kEnd;
-      else
+      } else if (start_in_block < start_offset && end_offset < end_in_block) {
         return SelectionState::kInside;
+      }
+      return SelectionState::kNone;
     }
     case SelectionState::kInside: {
       return SelectionState::kInside;
@@ -815,9 +876,11 @@ SelectionState LayoutSelection::ComputePaintingSelectionStateForCursor(
 
   DCHECK(position.IsText());
 
-  // Selection on ellipsis is not supported.
-  if (position.IsEllipsis())
+  // Ellipses and hyphens can't contain a selection endpoint. Their offsets are
+  // relative to their own generated text, so they can't be compared below.
+  if (position.IsLayoutGeneratedText()) {
     return SelectionState::kNone;
+  }
 
   const TextOffsetRange offset = position.TextOffset();
   const wtf_size_t start_offset = offset.start;
@@ -827,9 +890,9 @@ SelectionState LayoutSelection::ComputePaintingSelectionStateForCursor(
   // which offset comparisons are valid, and determine if the selection
   // endpoints fall within the current cursor position.
 
-  SelectionState state =
-      GetPaintingSelectionStateFor(To<LayoutText>(*position.GetLayoutObject()));
-  return ComputeSelectionStateFromOffsets(state, start_offset, end_offset);
+  const auto& text = To<LayoutText>(*position.GetLayoutObject());
+  return ComputeSelectionStateFromOffsets(
+      text, GetPaintingSelectionStateFor(text), start_offset, end_offset);
 }
 
 static void SetSelectionStateForPaint(
