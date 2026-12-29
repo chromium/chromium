@@ -55,6 +55,8 @@ class RemoteActorSharingFlow
   static DialogFactory CreateDefaultDialogFactory();
   static bool HasPasswordManagerClient(
       content::RenderFrameHost& render_frame_host);
+  static bool IsFrameActivePrimaryAndVisible(
+      content::RenderFrameHost& render_frame_host);
 
   // `render_frame_host` must outlive this instance, and `dialog_factory` must
   // be non-null.
@@ -67,12 +69,13 @@ class RemoteActorSharingFlow
   // Starts the sharing flow for `actor_type`. Must be called at most once, and
   // only when `HasPasswordManagerClient(render_frame_host)` is true and the
   // profile is not off-the-record.
-  void Start(RemoteActorType actor_type,
-             std::string_view gaia_id,
-             std::string_view domain,
-             std::string_view task_id,
-             bool user_has_already_consented,
-             base::OnceCallback<void(bool)> callback);
+  void Start(
+      RemoteActorType actor_type,
+      std::string_view gaia_id,
+      std::string_view domain,
+      std::string_view task_id,
+      bool user_has_already_consented,
+      base::OnceCallback<void(RemoteActorCredentialSharingResult)> callback);
 
   bool IsActive() const;
 
@@ -89,8 +92,9 @@ class RemoteActorSharingFlow
 
   void OnDialogResult(base::OnceCallback<void(CredentialOrError)> callback,
                       std::optional<PasswordForm> selected_form);
-  void OnShareCompleted(base::OnceCallback<void(bool)> callback,
-                        RemoteActorCredentialSharingResult result);
+  void OnShareCompleted(
+      base::OnceCallback<void(RemoteActorCredentialSharingResult)> callback,
+      RemoteActorCredentialSharingResult result);
 
   const raw_ref<content::RenderFrameHost> render_frame_host_;
   DialogFactory dialog_factory_;

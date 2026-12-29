@@ -52,6 +52,13 @@ BASE_FEATURE(kRemoteActorCredentialSharingRequireUserActivation,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 #if !BUILDFLAG(IS_IOS)
+// When enabled, `chrome.requestAgentAuthentication()` returns granular
+// `RequestAgentAuthenticationResult` outcomes over Mojo and passes a
+// `{status, reason?}` details object as an optional second callback argument
+// on Desktop. Disabled by default; when disabled, non-success Mojo results are
+// clamped to `kFailed` and callbacks receive only the single boolean argument.
+BASE_FEATURE(kRemoteActorCredentialSharingErrorDetails,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 // Kill switch for isolating enabled hardcoded remote actor origins (and their
 // non-OAC host subtrees, per `AddFutureIsolatedOrigins()`) in dedicated
 // processes on Desktop so they cannot share a renderer process with other
@@ -170,6 +177,15 @@ bool RemoteActorCredentialSharingRequireUserActivationEnabled() {
       kRemoteActorCredentialSharingRequireUserActivation);
 #else
   return true;
+#endif
+}
+
+bool RemoteActorCredentialSharingErrorDetailsEnabled() {
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  return base::FeatureList::IsEnabled(
+      kRemoteActorCredentialSharingErrorDetails);
+#else
+  return false;
 #endif
 }
 

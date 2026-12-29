@@ -133,11 +133,11 @@ v8::Local<v8::Object> CreateSaveAgentPasswordResultObject(
   return obj;
 }
 
-v8::Local<v8::Object> CreateManualAuthenticationResultObject(
+v8::Local<v8::Object> CreateAuthResultObject(
     v8::Isolate* isolate,
     v8::Local<v8::Context> context,
-    chrome::mojom::RequestAgentManualAuthenticationResult result) {
-  using Result = chrome::mojom::RequestAgentManualAuthenticationResult;
+    chrome::mojom::RequestAgentAuthenticationResult result) {
+  using Result = chrome::mojom::RequestAgentAuthenticationResult;
   std::string_view status = "FAILED";
   std::optional<std::string_view> reason;
   switch (result) {
@@ -148,6 +148,10 @@ v8::Local<v8::Object> CreateManualAuthenticationResultObject(
       status = "CANCELLED";
       break;
     case Result::kFailed:
+      // Intentionally leave `reason` unset for generic/opaque failures.
+      break;
+    case Result::kNoPassword:
+      reason = "NO_PASSWORD";
       break;
     case Result::kAccountMismatch:
       reason = "ACCOUNT_MISMATCH";
@@ -487,7 +491,7 @@ void RemoteActorCredentialSharingExtension::RequestAgentAuthentication(
     base::BindOnce(
         &RemoteActorCredentialSharingExtension::RunCompletionCallback,
         weak_ptr_factory_.GetWeakPtr(), std::move(global_callback),
-        /*success=*/false)
+        chrome::mojom::RequestAgentAuthenticationResult::kFailed)
         .Run();
     return;
   }
@@ -714,10 +718,9 @@ void RemoteActorCredentialSharingExtension::RequestAgentManualAuthentication(
           &password_manager::features::
               RemoteActorManualAuthenticationRequireUserActivationEnabled)) {
     std::ignore = resolver->Resolve(
-        context,
-        CreateManualAuthenticationResultObject(
-            isolate, context,
-            chrome::mojom::RequestAgentManualAuthenticationResult::kFailed));
+        context, CreateAuthResultObject(
+                     isolate, context,
+                     chrome::mojom::RequestAgentAuthenticationResult::kFailed));
     return;
   }
 
@@ -756,8 +759,14 @@ bool RemoteActorCredentialSharingExtension::ConsumeValidUserActivation(
 
 void RemoteActorCredentialSharingExtension::RunCompletionCallback(
     std::unique_ptr<v8::Global<v8::Function>> callback,
-    bool success) {
+    chrome::mojom::RequestAgentAuthenticationResult result) {
+  if (!render_frame()) {
+    return;
+  }
   blink::WebLocalFrame* web_frame = render_frame()->GetWebFrame();
+  if (!web_frame) {
+    return;
+  }
   v8::Isolate* isolate = web_frame->GetAgentGroupScheduler()->Isolate();
   v8::HandleScope handle_scope(isolate);
   v8::Local<v8::Context> context = web_frame->MainWorldScriptContext();
@@ -781,6 +790,19 @@ void RemoteActorCredentialSharingExtension::RunCompletionCallback(
   }
 
   v8::Context::Scope context_scope(context);
+
+  const bool success =
+      result == chrome::mojom::RequestAgentAuthenticationResult::kSuccess;
+  if (password_manager::features::
+          RemoteActorCredentialSharingErrorDetailsEnabled()) {
+    v8::Local<v8::Value> argv[] = {
+        v8::Boolean::New(isolate, success),
+        CreateAuthResultObject(isolate, context, result),
+    };
+    web_frame->CallFunctionEvenIfScriptDisabled(
+        callback_local, v8::Undefined(isolate), std::size(argv), argv);
+    return;
+  }
 
   v8::Local<v8::Value> argv[] = {v8::Boolean::New(isolate, success)};
   web_frame->CallFunctionEvenIfScriptDisabled(
@@ -843,11 +865,11 @@ void RemoteActorCredentialSharingExtension::OnSaveAgentPasswordCompleted(
 void RemoteActorCredentialSharingExtension::
     OnRequestAgentManualAuthenticationCompleted(
         std::unique_ptr<v8::Global<v8::Promise::Resolver>> resolver,
-        chrome::mojom::RequestAgentManualAuthenticationResult result) {
+        chrome::mojom::RequestAgentAuthenticationResult result) {
   ResolvePromiseInMainWorld(
       std::move(resolver),
       [result](v8::Isolate* isolate, v8::Local<v8::Context> context) {
-        return CreateManualAuthenticationResultObject(isolate, context, result);
+        return CreateAuthResultObject(isolate, context, result);
       });
 }
 

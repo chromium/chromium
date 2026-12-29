@@ -16,6 +16,7 @@
 #include "chrome/browser/password_manager/remote_actor/remote_actor_sharing_flow.h"
 #include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_result.h"
+#include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_manual_authentication_result.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "content/public/browser/document_user_data.h"
@@ -155,7 +156,8 @@ class RemoteActorCredentialSharingImpl
 
   // Callback triggered when the sharing flow completes the operation.
   void OnShareCompleted(RequestAgentAuthenticationCallback callback,
-                        bool success);
+                        std::string gaia_id,
+                        RemoteActorCredentialSharingResult result);
 
   // Callback triggered when the saving controller completes the operation.
   void OnSaveCompleted(SaveAgentPasswordCallback callback,

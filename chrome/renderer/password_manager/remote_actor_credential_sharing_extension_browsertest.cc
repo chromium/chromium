@@ -114,14 +114,16 @@ class FakeRemoteActorCredentialSharing
     }
   }
 
-  void set_next_result(bool result) { next_result_ = result; }
+  void set_next_result(chrome::mojom::RequestAgentAuthenticationResult result) {
+    next_result_ = result;
+  }
   void set_hold_callback(bool hold) { hold_callback_ = hold; }
   void set_next_save_result(chrome::mojom::SaveAgentPasswordResult result) {
     next_save_result_ = result;
   }
   void set_hold_save_callback(bool hold) { hold_save_callback_ = hold; }
   void set_next_manual_auth_result(
-      chrome::mojom::RequestAgentManualAuthenticationResult result) {
+      chrome::mojom::RequestAgentAuthenticationResult result) {
     next_manual_auth_result_ = result;
   }
   void set_hold_manual_auth_callback(bool hold) {
@@ -137,7 +139,8 @@ class FakeRemoteActorCredentialSharing
   // has been dispatched by the time it returns.
   void FlushForTesting() { receiver_.FlushForTesting(); }
 
-  void CompletePendingCallback(bool result) {
+  void CompletePendingCallback(
+      chrome::mojom::RequestAgentAuthenticationResult result) {
     ASSERT_TRUE(pending_callback_);
     std::move(pending_callback_).Run(result);
   }
@@ -149,7 +152,7 @@ class FakeRemoteActorCredentialSharing
   }
 
   void CompletePendingManualAuthCallback(
-      chrome::mojom::RequestAgentManualAuthenticationResult result) {
+      chrome::mojom::RequestAgentAuthenticationResult result) {
     ASSERT_TRUE(pending_manual_auth_callback_);
     std::move(pending_manual_auth_callback_).Run(result);
   }
@@ -188,14 +191,14 @@ class FakeRemoteActorCredentialSharing
   int request_count_ = 0;
   int save_count_ = 0;
   int manual_auth_count_ = 0;
-  bool next_result_ = true;
+  chrome::mojom::RequestAgentAuthenticationResult next_result_ =
+      chrome::mojom::RequestAgentAuthenticationResult::kSuccess;
   bool hold_callback_ = false;
   chrome::mojom::SaveAgentPasswordResult next_save_result_ =
       chrome::mojom::SaveAgentPasswordResult::kSuccess;
   bool hold_save_callback_ = false;
-  chrome::mojom::RequestAgentManualAuthenticationResult
-      next_manual_auth_result_ =
-          chrome::mojom::RequestAgentManualAuthenticationResult::kSuccess;
+  chrome::mojom::RequestAgentAuthenticationResult next_manual_auth_result_ =
+      chrome::mojom::RequestAgentAuthenticationResult::kSuccess;
   bool hold_manual_auth_callback_ = false;
   std::string last_gaia_id_;
   std::string last_domain_;
@@ -419,6 +422,63 @@ class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
            threw == 1;
   }
 
+  // Executes `script` in `frame` and runs the loop until `script` invokes
+  // `window.__testDone()`. Avoids `base::test::RunUntil()` advancing
+  // `RenderViewTest`'s `MOCK_TIME` past Blink's 5s transient user activation
+  // expiry before `OnNextIdleCallback` runs.
+  void RunScriptAndWaitForDone(blink::WebLocalFrame* frame,
+                               std::string_view script) {
+    base::RunLoop run_loop;
+    {
+      v8::Isolate* isolate = Isolate();
+      v8::HandleScope handle_scope(isolate);
+      v8::Local<v8::Context> context = frame->MainWorldScriptContext();
+      v8::Context::Scope context_scope(context);
+      v8::MicrotasksScope microtasks_scope(
+          context, v8::MicrotasksScope::kDoNotRunMicrotasks);
+      CHECK(
+          context->Global()
+              ->Set(context,
+                    v8::String::NewFromUtf8Literal(isolate, "__testDone"),
+                    gin::CreateFunctionTemplate(isolate, run_loop.QuitClosure())
+                        ->GetFunction(context)
+                        .ToLocalChecked())
+              .FromMaybe(false));
+    }
+    frame->ExecuteScript(
+        blink::WebScriptSource(blink::WebString::FromUtf8(script)));
+    run_loop.Run();
+  }
+
+  std::string CallRequestAgentAuthenticationWithDetails() {
+    RunScriptAndWaitForDone(
+        GetMainFrame(),
+        "window.authOutcome = 'PENDING';"
+        "chrome.requestAgentAuthentication('gaia_1', 'example.com', 'task_1',"
+        "  function(ok, details) {"
+        "    if (arguments.length === 1) {"
+        "      window.authOutcome = '1:' + String(ok);"
+        "    } else {"
+        "      const hasReason = details &&"
+        "          Object.prototype.hasOwnProperty.call(details, 'reason');"
+        "      window.authOutcome = arguments.length + ':' + String(ok) + ':' +"
+        "          (details ? details.status : 'NULL') + ':' +"
+        "          (hasReason ? details.reason : 'NONE');"
+        "    }"
+        "    window.__testDone();"
+        "  });");
+
+    v8::Isolate* isolate = Isolate();
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::Value> val = GetMainFrame()->ExecuteScriptAndReturnValue(
+        blink::WebScriptSource("window.authOutcome"));
+    if (val.IsEmpty() || !val->IsString()) {
+      return "<non-string>";
+    }
+    v8::String::Utf8Value utf8(isolate, val);
+    return std::string(*utf8, utf8.length());
+  }
+
   base::test::ScopedFeatureList feature_list_;
   std::optional<base::AutoReset<std::optional<bool>>> site_lock_override_{
       RemoteActorCredentialSharingExtension::SetIsLockedToSiteForTesting(true)};
@@ -527,7 +587,8 @@ TEST_F(RemoteActorCredentialSharingExtensionTest,
 
   // A second request in the same document reuses the cached Mojo remote and
   // propagates a `false` reply.
-  fake_service_.set_next_result(false);
+  fake_service_.set_next_result(
+      chrome::mojom::RequestAgentAuthenticationResult::kFailed);
   GetMainFrame()->NotifyUserActivation(
       blink::mojom::UserActivationNotificationType::kTest);
   EXPECT_EQ(CallRequestAgentAuthentication("gaia_2", "example.com", "task_2"),
@@ -537,7 +598,8 @@ TEST_F(RemoteActorCredentialSharingExtensionTest,
 
   // Navigating to a new document resets `remote_interface_`, so a subsequent
   // request re-binds the Mojo interface.
-  fake_service_.set_next_result(true);
+  fake_service_.set_next_result(
+      chrome::mojom::RequestAgentAuthenticationResult::kSuccess);
   LoadHTMLWithUrlOverride("<html><body>new doc</body></html>", kAllowedUrl);
   base::RunLoop().RunUntilIdle();
   EXPECT_EQ(fake_service_.disconnect_count(), 1);
@@ -652,7 +714,8 @@ TEST_F(RemoteActorCredentialSharingExtensionTest,
   EXPECT_EQ(fake_service_.disconnect_count(), 1);
 
   // Completing the orphaned callback after pipe disconnect must not crash.
-  fake_service_.CompletePendingCallback(true);
+  fake_service_.CompletePendingCallback(
+      chrome::mojom::RequestAgentAuthenticationResult::kSuccess);
   base::RunLoop().RunUntilIdle();
 }
 
@@ -1620,7 +1683,7 @@ TEST_F(RemoteActorCredentialSharingExtensionManualAuthNoActivationTest,
   ASSERT_FALSE(GetMainFrame()->HasTransientUserActivation());
 
   fake_service_.set_next_manual_auth_result(
-      chrome::mojom::RequestAgentManualAuthenticationResult::kSuccess);
+      chrome::mojom::RequestAgentAuthenticationResult::kSuccess);
   EXPECT_EQ(CallManualAuthenticationJs("{gaiaId: 'gaia_1', domain: "
                                        "'example.com', taskId: 'task_1'}"),
             "OK:SUCCESS:NONE");
@@ -1629,7 +1692,7 @@ TEST_F(RemoteActorCredentialSharingExtensionManualAuthNoActivationTest,
 
 TEST_F(RemoteActorCredentialSharingExtensionManualAuthenticationTest,
        ResolvesMappedOutcomesAndForwardsOptions) {
-  using Result = chrome::mojom::RequestAgentManualAuthenticationResult;
+  using Result = chrome::mojom::RequestAgentAuthenticationResult;
 
   LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
   ASSERT_EQ(IsManualAuthApiExposedInMainWorld(), true);
@@ -1731,7 +1794,7 @@ TEST_F(RemoteActorCredentialSharingExtensionManualAuthenticationTest,
   // the previous document's promise. Flush the main-thread task queue so any
   // queued Mojo reply or microtask would run before checking `kPending`.
   fake_service_.CompletePendingManualAuthCallback(
-      chrome::mojom::RequestAgentManualAuthenticationResult::kSuccess);
+      chrome::mojom::RequestAgentAuthenticationResult::kSuccess);
   base::RunLoop flush_loop;
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, flush_loop.QuitClosure());
@@ -1837,7 +1900,7 @@ TEST_F(RemoteActorCredentialSharingExtensionManualAuthTrialTest,
   GetMainFrame()->NotifyUserActivation(
       blink::mojom::UserActivationNotificationType::kTest);
   fake_service_.set_next_manual_auth_result(
-      chrome::mojom::RequestAgentManualAuthenticationResult::kSuccess);
+      chrome::mojom::RequestAgentAuthenticationResult::kSuccess);
   EXPECT_EQ(CallManualAuthenticationJs(
                 "{gaiaId: 'gaia_1', domain: 'example.com', taskId: 'task_1'}"),
             "OK:SUCCESS:NONE");
@@ -1860,7 +1923,7 @@ TEST_F(RemoteActorCredentialSharingExtensionManualAuthTrialTest,
   GetMainFrame()->NotifyUserActivation(
       blink::mojom::UserActivationNotificationType::kTest);
   fake_service_.set_next_manual_auth_result(
-      chrome::mojom::RequestAgentManualAuthenticationResult::kSuccess);
+      chrome::mojom::RequestAgentAuthenticationResult::kSuccess);
   EXPECT_EQ(CallManualAuthenticationJs(
                 "{gaiaId: 'gaia_1', domain: 'example.com', taskId: 'task_1'}"),
             "OK:SUCCESS:NONE");
@@ -1912,34 +1975,6 @@ class RemoteActorCredentialSharingExtensionSearchIframeTest
         /*replace_current_item=*/false);
     waiter.Wait();
     return child_local;
-  }
-
-  // Executes `script` in `frame` and runs the loop until `script` invokes
-  // `window.__testDone()`. Avoids `base::test::RunUntil()` advancing
-  // `RenderViewTest`'s `MOCK_TIME` past Blink's 5s transient user activation
-  // expiry before `OnNextIdleCallback` runs.
-  void RunScriptAndWaitForDone(blink::WebLocalFrame* frame,
-                               std::string_view script) {
-    base::RunLoop run_loop;
-    {
-      v8::Isolate* isolate = Isolate();
-      v8::HandleScope handle_scope(isolate);
-      v8::Local<v8::Context> context = frame->MainWorldScriptContext();
-      v8::Context::Scope context_scope(context);
-      v8::MicrotasksScope microtasks_scope(
-          context, v8::MicrotasksScope::kDoNotRunMicrotasks);
-      CHECK(
-          context->Global()
-              ->Set(context,
-                    v8::String::NewFromUtf8Literal(isolate, "__testDone"),
-                    gin::CreateFunctionTemplate(isolate, run_loop.QuitClosure())
-                        ->GetFunction(context)
-                        .ToLocalChecked())
-              .FromMaybe(false));
-    }
-    frame->ExecuteScript(
-        blink::WebScriptSource(blink::WebString::FromUtf8(script)));
-    run_loop.Run();
   }
 
   std::optional<bool> EvalBoolInFrame(blink::WebLocalFrame* frame,
@@ -2043,7 +2078,8 @@ TEST_F(RemoteActorCredentialSharingExtensionSearchIframeTest,
   // Valid `requestAgentAuthentication` call with `{userHasAlreadyConsented:
   // true}` succeeds, checks transient activation without consuming it, and
   // forwards `user_has_already_consented` as true.
-  fake_service_.set_next_result(true);
+  fake_service_.set_next_result(
+      chrome::mojom::RequestAgentAuthenticationResult::kSuccess);
   RunScriptAndWaitForDone(
       child,
       "window.subRes = -1;"
@@ -2058,7 +2094,7 @@ TEST_F(RemoteActorCredentialSharingExtensionSearchIframeTest,
   // Chaining `requestAgentManualAuthentication` on the same unconsumed click
   // succeeds, consumes transient activation, and forwards `defaultSaveToGpm`.
   fake_service_.set_next_manual_auth_result(
-      chrome::mojom::RequestAgentManualAuthenticationResult::kSuccess);
+      chrome::mojom::RequestAgentAuthenticationResult::kSuccess);
   RunScriptAndWaitForDone(
       child,
       "window.manualRes = '';"
@@ -2202,5 +2238,150 @@ TEST_F(RemoteActorCredentialSharingExtensionSearchIframeTest,
             "typeof chrome.requestAgentManualAuthentication !== 'undefined'"),
         false);
   }
+}
+
+class RemoteActorCredentialSharingExtensionErrorDetailsTest
+    : public RemoteActorCredentialSharingExtensionTest {
+ protected:
+  RemoteActorCredentialSharingExtensionErrorDetailsTest() {
+    error_details_features_.InitAndEnableFeature(
+        password_manager::features::kRemoteActorCredentialSharingErrorDetails);
+  }
+
+ private:
+  base::test::ScopedFeatureList error_details_features_;
+};
+
+TEST_F(RemoteActorCredentialSharingExtensionErrorDetailsTest,
+       MapsAllMojoResultsAndPreservesBackwardsCompatibility) {
+  using Result = chrome::mojom::RequestAgentAuthenticationResult;
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+
+  struct TestCase {
+    Result mojo_result;
+    const char* expected_outcome;
+  };
+  constexpr std::array<TestCase, 6> kCases = {{
+      {Result::kSuccess, "2:true:SUCCESS:NONE"},
+      {Result::kCancelled, "2:false:CANCELLED:NONE"},
+      {Result::kFailed, "2:false:FAILED:NONE"},
+      {Result::kNoPassword, "2:false:FAILED:NO_PASSWORD"},
+      {Result::kAccountMismatch, "2:false:FAILED:ACCOUNT_MISMATCH"},
+      {Result::kUploadFailed, "2:false:FAILED:UPLOAD_FAILED"},
+  }};
+
+  for (const TestCase& test_case : kCases) {
+    fake_service_.set_next_result(test_case.mojo_result);
+    GetMainFrame()->NotifyUserActivation(
+        blink::mojom::UserActivationNotificationType::kTest);
+    EXPECT_EQ(CallRequestAgentAuthenticationWithDetails(),
+              test_case.expected_outcome);
+  }
+
+  // Legacy 1-argument callers continue receiving only the boolean result.
+  fake_service_.set_next_result(Result::kSuccess);
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallRequestAgentAuthentication("gaia_1", "example.com", "task_1"),
+            true);
+
+  fake_service_.set_next_result(Result::kAccountMismatch);
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallRequestAgentAuthentication("gaia_1", "example.com", "task_1"),
+            false);
+
+  // Renderer-side missing user activation produces opaque FAILED without IPC.
+  const int requests_before = fake_service_.request_count();
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  EXPECT_EQ(CallRequestAgentAuthenticationWithDetails(), "2:false:FAILED:NONE");
+  EXPECT_EQ(fake_service_.request_count(), requests_before);
+
+  // Object.prototype setter poisoning must not intercept `status` or `reason`,
+  // and reason-less outcomes must still omit an own `reason` property.
+  ExecuteJavaScriptForTests(
+      "window.poisonCalls = 0;"
+      "Object.defineProperty(Object.prototype, 'status', {"
+      "  configurable: true,"
+      "  set() { window.poisonCalls++; },"
+      "});"
+      "Object.defineProperty(Object.prototype, 'reason', {"
+      "  configurable: true,"
+      "  set() { window.poisonCalls++; },"
+      "});");
+  fake_service_.set_next_result(Result::kNoPassword);
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallRequestAgentAuthenticationWithDetails(),
+            "2:false:FAILED:NO_PASSWORD");
+  fake_service_.set_next_result(Result::kFailed);
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallRequestAgentAuthenticationWithDetails(), "2:false:FAILED:NONE");
+  int poison_calls = -1;
+  ASSERT_TRUE(ExecuteJavaScriptAndReturnIntValue(u"window.poisonCalls;",
+                                                 &poison_calls));
+  EXPECT_EQ(poison_calls, 0);
+}
+
+TEST_F(RemoteActorCredentialSharingExtensionTest,
+       ErrorDetailsFlagDisabledPassesOnlySingleBooleanArgument) {
+  using Result = chrome::mojom::RequestAgentAuthenticationResult;
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+
+  for (Result result :
+       {Result::kSuccess, Result::kCancelled, Result::kFailed,
+        Result::kNoPassword, Result::kAccountMismatch, Result::kUploadFailed}) {
+    fake_service_.set_next_result(result);
+    GetMainFrame()->NotifyUserActivation(
+        blink::mojom::UserActivationNotificationType::kTest);
+    EXPECT_EQ(CallRequestAgentAuthenticationWithDetails(),
+              result == Result::kSuccess ? "1:true" : "1:false");
+  }
+
+  // Renderer-side missing user activation also passes only 1 argument.
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  EXPECT_EQ(CallRequestAgentAuthenticationWithDetails(), "1:false");
+}
+
+class RemoteActorCredentialSharingExtensionErrorDetailsTrialTest
+    : public RemoteActorCredentialSharingExtensionTest {
+ protected:
+  static constexpr char kTrialName[] = "AuthErrorDetailsRendererTrial";
+
+  RemoteActorCredentialSharingExtensionErrorDetailsTrialTest() {
+    scoped_refptr<base::FieldTrial> trial =
+        base::FieldTrialList::CreateFieldTrial(kTrialName, "Enabled");
+    CHECK(trial);
+    auto feature_list = std::make_unique<base::FeatureList>();
+    feature_list->InitFromCommandLine(
+        password_manager::features::kRemoteActorCredentialSharing.name,
+        /*disable_features=*/"");
+    feature_list->RegisterFieldTrialOverride(
+        password_manager::features::kRemoteActorCredentialSharingErrorDetails
+            .name,
+        base::FeatureList::OVERRIDE_ENABLE_FEATURE, trial.get());
+    trial_feature_list_.InitWithFeatureList(std::move(feature_list));
+  }
+
+ private:
+  base::test::ScopedFeatureList trial_feature_list_;
+};
+
+TEST_F(RemoteActorCredentialSharingExtensionErrorDetailsTrialTest,
+       InstallDoesNotActivateErrorDetailsTrialUntilResultReturned) {
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  LoadHTMLWithUrlOverride("<html><body></body></html>", kAllowedUrl);
+  ASSERT_EQ(IsApiExposedInMainWorld(), true);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(kTrialName));
+
+  fake_service_.set_next_result(
+      chrome::mojom::RequestAgentAuthenticationResult::kNoPassword);
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  EXPECT_EQ(CallRequestAgentAuthenticationWithDetails(),
+            "2:false:FAILED:NO_PASSWORD");
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(kTrialName));
 }
 }  // namespace

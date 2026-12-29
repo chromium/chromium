@@ -127,8 +127,9 @@ class RemoteActorCredentialSharingExtension
       base::FunctionRef<bool()> is_activation_required);
 
   // Runs the Javascript callback on completion.
-  void RunCompletionCallback(std::unique_ptr<v8::Global<v8::Function>> callback,
-                             bool success);
+  void RunCompletionCallback(
+      std::unique_ptr<v8::Global<v8::Function>> callback,
+      chrome::mojom::RequestAgentAuthenticationResult result);
 
   // Resolves `resolver` in the current main world script context if its
   // creation context still matches (preventing cross-document UXSS leaks).
@@ -147,7 +148,7 @@ class RemoteActorCredentialSharingExtension
   // requestAgentManualAuthentication.
   void OnRequestAgentManualAuthenticationCompleted(
       std::unique_ptr<v8::Global<v8::Promise::Resolver>> resolver,
-      chrome::mojom::RequestAgentManualAuthenticationResult result);
+      chrome::mojom::RequestAgentAuthenticationResult result);
 
   // Helper method to retrieve the remote mojo interface host.
   chrome::mojom::RemoteActorCredentialSharing& GetRemoteInterface();

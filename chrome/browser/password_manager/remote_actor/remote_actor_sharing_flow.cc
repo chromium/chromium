@@ -77,6 +77,16 @@ bool RemoteActorSharingFlow::HasPasswordManagerClient(
   return GetPasswordManagerClientForFrame(render_frame_host) != nullptr;
 }
 
+// static
+bool RemoteActorSharingFlow::IsFrameActivePrimaryAndVisible(
+    content::RenderFrameHost& render_frame_host) {
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(&render_frame_host);
+  return web_contents && render_frame_host.IsActive() &&
+         render_frame_host.GetPage().IsPrimary() &&
+         web_contents->GetVisibility() == content::Visibility::VISIBLE;
+}
+
 RemoteActorSharingFlow::RemoteActorSharingFlow(
     content::RenderFrameHost& render_frame_host,
     DialogFactory dialog_factory)
@@ -87,12 +97,13 @@ RemoteActorSharingFlow::RemoteActorSharingFlow(
 
 RemoteActorSharingFlow::~RemoteActorSharingFlow() = default;
 
-void RemoteActorSharingFlow::Start(RemoteActorType actor_type,
-                                   std::string_view gaia_id,
-                                   std::string_view domain,
-                                   std::string_view task_id,
-                                   bool user_has_already_consented,
-                                   base::OnceCallback<void(bool)> callback) {
+void RemoteActorSharingFlow::Start(
+    RemoteActorType actor_type,
+    std::string_view gaia_id,
+    std::string_view domain,
+    std::string_view task_id,
+    bool user_has_already_consented,
+    base::OnceCallback<void(RemoteActorCredentialSharingResult)> callback) {
   CHECK(!controller_);
   CHECK(callback);
   CHECK(HasPasswordManagerClient(*render_frame_host_));
@@ -131,16 +142,14 @@ void RemoteActorSharingFlow::ShowCredentialSelection(
     std::vector<std::unique_ptr<PasswordForm>> credentials,
     const url::Origin& origin,
     base::OnceCallback<void(CredentialOrError)> callback) {
-  content::WebContents* web_contents =
-      content::WebContents::FromRenderFrameHost(&render_frame_host_.get());
-  if (!web_contents || !render_frame_host_->IsActive() ||
-      !render_frame_host_->GetPage().IsPrimary() ||
-      web_contents->GetVisibility() != content::Visibility::VISIBLE) {
+  if (!IsFrameActivePrimaryAndVisible(*render_frame_host_)) {
     std::move(callback).Run(
         base::unexpected(RemoteActorCredentialSharingResult::kOtherError));
     return;
   }
 
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(&render_frame_host_.get());
   dialog_controller_ = dialog_factory_.Run(
       web_contents, std::move(credentials), origin.Serialize(),
       base::BindOnce(&RemoteActorSharingFlow::OnDialogResult,
@@ -200,12 +209,11 @@ void RemoteActorSharingFlow::OnDialogResult(
 }
 
 void RemoteActorSharingFlow::OnShareCompleted(
-    base::OnceCallback<void(bool)> callback,
+    base::OnceCallback<void(RemoteActorCredentialSharingResult)> callback,
     RemoteActorCredentialSharingResult result) {
   actor_config_.reset();
   controller_.reset();
-  std::move(callback).Run(result ==
-                          RemoteActorCredentialSharingResult::kSuccess);
+  std::move(callback).Run(result);
 }
 
 }  // namespace password_manager

@@ -21,6 +21,7 @@ BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingSaveNewCredential);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingUploadNewCredential);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingRequireUserActivation);
 #if !BUILDFLAG(IS_IOS)
+BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingErrorDetails);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingOriginIsolation);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingSearchIframe);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingSkipReauthAlreadyConsented);
@@ -72,6 +73,11 @@ bool RemoteActorCredentialSharingUploadNewCredentialEnabled();
 // flag. Disabled by default; returns true on platforms where the feature is not
 // available.
 bool RemoteActorCredentialSharingRequireUserActivationEnabled();
+
+// Returns whether `chrome.requestAgentAuthentication()` returns granular Mojo
+// outcomes and passes a `{status, reason?}` second callback argument on Desktop
+// (`kRemoteActorCredentialSharingErrorDetails`, disabled by default).
+bool RemoteActorCredentialSharingErrorDetailsEnabled();
 
 // Returns whether hardcoded remote actor origins should be isolated in
 // dedicated processes on Desktop
