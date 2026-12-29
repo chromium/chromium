@@ -4,6 +4,7 @@
 
 import("//media/gpu/args.gni")
 import("//media/media_options.gni")
+import("//testing/test.gni")
 
 if (media_use_symphonia_decoder) {
   rust_static_library("symphonia_decoder_bridge") {
@@ -609,4 +610,20 @@ if (media_use_symphonia_demuxer) {
       "//third_party/rust/symphonia/v0_6:lib",
     ]
   }
+}
+
+# Standalone FuzzTest target, same shape as //media/cdm:aes_decryptor_fuzztests.
+test("frame_processor_ops_fuzztests") {
+  sources = [ "frame_processor_ops_fuzztest.cc" ]
+
+  fuzztests = [ "FrameProcessorOpsFuzzTest.OperationsDoNotCrash" ]
+
+  deps = [
+    "//base",
+    "//base/test:test_support",
+    "//media",
+    "//media:test_support",
+    "//testing/gtest",
+    "//third_party/fuzztest:fuzztest_gtest_main",
+  ]
 }
