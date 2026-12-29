@@ -70,6 +70,7 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
   bookmarks::BookmarkModel* GetBookmarkModel() override;
   InMemoryURLIndex* GetInMemoryURLIndex() override;
   DocumentSuggestionsService* GetDocumentSuggestionsService() const override;
+  bool IsFeaturedAgentSearchEnabled() const override;
   bool IsAgentExtensionEnabled(const std::string& extension_id) const override;
   ZeroSuggestCacheService* GetZeroSuggestCacheService() override;
   const ZeroSuggestCacheService* GetZeroSuggestCacheService() const override;
@@ -136,6 +137,10 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
     is_url_data_collection_active_ = is_url_data_collection_active;
   }
 
+  void set_featured_agent_search_allowed(bool allowed) {
+    featured_agent_search_allowed_ = allowed;
+  }
+
   void set_enabled_agent_extensions(std::set<std::string> extension_ids) {
     enabled_agent_extension_ids_ = std::move(extension_ids);
   }
@@ -164,6 +169,7 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
 
   mutable GURL last_reset_geolocation_url_;
   mutable int reset_geolocation_call_count_ = 0;
+  bool featured_agent_search_allowed_ = true;
   std::set<std::string> enabled_agent_extension_ids_;
 };
 

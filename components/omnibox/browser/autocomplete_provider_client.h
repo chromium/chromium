@@ -113,6 +113,13 @@ class AutocompleteProviderClient : public OmniboxAction::Client {
   virtual scoped_refptr<ShortcutsBackend> GetShortcutsBackendIfExists() = 0;
   virtual std::unique_ptr<KeywordExtensionsDelegate>
   GetKeywordExtensionsDelegate(KeywordProvider* keyword_provider) = 0;
+  // Returns whether featured agent search (pooling built-in agent starter packs
+  // and enabled agent extensions) is enabled in the current profile (regular
+  // profiles only, when the required feature flags are enabled). Returns false
+  // on platforms where omnibox agent extension keywords are unsupported (e.g.,
+  // iOS and Android).
+  virtual bool IsFeaturedAgentSearchEnabled() const;
+
   // Returns whether `extension_id` refers to an enabled extension declaring
   // the "agent" manifest key that is allowed in the current profile (regular
   // profiles only, when `features::kAgents` is enabled). Returns false on

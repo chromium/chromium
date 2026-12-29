@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_provider.h"
@@ -79,9 +80,12 @@ class FeaturedSearchProvider : public AutocompleteProvider {
   void AddFeaturedEnterpriseSearchMatch(const TemplateURL& template_url,
                                         const AutocompleteInput& input);
 
-  // Adds featured search matches for enabled agent extensions whose
-  // '@'-scoped keyword matches `input`.
-  void AddFeaturedAgentExtensionMatches(const AutocompleteInput& input);
+  // Pools already-emitted built-in agent starter pack matches (at
+  // `pooled_starter_pack_indices` in `matches_`) with matching enabled agent
+  // extensions, sorting, capping, and scoring them together.
+  void AddFeaturedAgentMatches(
+      const AutocompleteInput& input,
+      base::span<const size_t> pooled_starter_pack_indices);
 
   // Shared helper to construct a featured search match for enterprise or
   // extension keywords and add it to `matches_`.

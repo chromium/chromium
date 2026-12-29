@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/run_loop.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
@@ -17,6 +18,7 @@
 #include "components/omnibox/browser/shortcuts_backend.h"
 #include "components/omnibox/browser/zero_suggest_cache_service.h"
 #include "components/omnibox/browser/zero_suggest_provider.h"
+#include "components/omnibox/common/omnibox_features.h"
 
 FakeAutocompleteProviderClient::FakeAutocompleteProviderClient() {
   set_template_url_service(
@@ -100,6 +102,11 @@ InMemoryURLIndex* FakeAutocompleteProviderClient::GetInMemoryURLIndex() {
 DocumentSuggestionsService*
 FakeAutocompleteProviderClient::GetDocumentSuggestionsService() const {
   return document_suggestions_service_.get();
+}
+
+bool FakeAutocompleteProviderClient::IsFeaturedAgentSearchEnabled() const {
+  return featured_agent_search_allowed_ &&
+         base::FeatureList::IsEnabled(omnibox::kFeaturedAgentExtensionSearch);
 }
 
 bool FakeAutocompleteProviderClient::IsAgentExtensionEnabled(

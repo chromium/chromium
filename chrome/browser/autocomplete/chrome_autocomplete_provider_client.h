@@ -89,6 +89,7 @@ class ChromeAutocompleteProviderClient : public AutocompleteProviderClient {
   scoped_refptr<ShortcutsBackend> GetShortcutsBackendIfExists() override;
   std::unique_ptr<KeywordExtensionsDelegate> GetKeywordExtensionsDelegate(
       KeywordProvider* keyword_provider) override;
+  bool IsFeaturedAgentSearchEnabled() const override;
   bool IsAgentExtensionEnabled(const std::string& extension_id) const override;
   std::unique_ptr<UnscopedExtensionProviderDelegate>
   GetUnscopedExtensionProviderDelegate(

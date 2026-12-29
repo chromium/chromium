@@ -32,6 +32,10 @@ AutocompleteProviderClient::GetDocumentSuggestionsService() const {
   return nullptr;
 }
 
+bool AutocompleteProviderClient::IsFeaturedAgentSearchEnabled() const {
+  return false;
+}
+
 bool AutocompleteProviderClient::IsAgentExtensionEnabled(
     const std::string& extension_id) const {
   return false;

@@ -421,6 +421,18 @@ ChromeAutocompleteProviderClient::GetKeywordExtensionsDelegate(
 #endif
 }
 
+bool ChromeAutocompleteProviderClient::IsFeaturedAgentSearchEnabled() const {
+  // Android Omnibox UI does not yet support keyword mode for featured agent
+  // extensions, and AgentService is only available for regular profiles.
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && !BUILDFLAG(IS_ANDROID)
+  return extensions::IsEligibleAgentProfile(profile_) &&
+         base::FeatureList::IsEnabled(features::kAgents) &&
+         base::FeatureList::IsEnabled(omnibox::kFeaturedAgentExtensionSearch);
+#else
+  return false;
+#endif
+}
+
 bool ChromeAutocompleteProviderClient::IsAgentExtensionEnabled(
     const std::string& extension_id) const {
   // Android Omnibox UI does not yet support keyword mode for featured agent

@@ -9,6 +9,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/omnibox/common/omnibox_features.h"
 #include "extensions/buildflags/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -23,7 +24,6 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
-#include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
@@ -317,6 +317,48 @@ class ChromeAutocompleteProviderClientTest : public testing::Test {
   content::BrowserTaskEnvironment task_environment_;
   TestingProfile profile_;
 };
+
+TEST_F(ChromeAutocompleteProviderClientTest, IsFeaturedAgentSearchEnabled) {
+  ChromeAutocompleteProviderClient client(&profile_);
+
+  {
+    base::test::ScopedFeatureList both_enabled;
+    both_enabled.InitWithFeatures(
+        {features::kAgents, omnibox::kFeaturedAgentExtensionSearch}, {});
+#if BUILDFLAG(IS_ANDROID)
+    EXPECT_FALSE(client.IsFeaturedAgentSearchEnabled());
+#else
+    EXPECT_TRUE(client.IsFeaturedAgentSearchEnabled());
+#endif
+
+    // Off-the-record and other non-regular profiles (such as Guest) are
+    // excluded to match IsAgentExtensionEnabled().
+    Profile* otr_profile =
+        profile_.GetPrimaryOTRProfile(/*create_if_needed=*/true);
+    ChromeAutocompleteProviderClient otr_client(otr_profile);
+    EXPECT_FALSE(otr_client.IsFeaturedAgentSearchEnabled());
+
+    std::unique_ptr<TestingProfile> guest_profile =
+        TestingProfile::Builder().SetGuestSession().Build();
+    ASSERT_FALSE(guest_profile->IsOffTheRecord());
+    ChromeAutocompleteProviderClient guest_client(guest_profile.get());
+    EXPECT_FALSE(guest_client.IsFeaturedAgentSearchEnabled());
+  }
+
+  {
+    base::test::ScopedFeatureList omnibox_flag_disabled;
+    omnibox_flag_disabled.InitWithFeatures(
+        {features::kAgents}, {omnibox::kFeaturedAgentExtensionSearch});
+    EXPECT_FALSE(client.IsFeaturedAgentSearchEnabled());
+  }
+
+  {
+    base::test::ScopedFeatureList agents_flag_disabled;
+    agents_flag_disabled.InitWithFeatures(
+        {omnibox::kFeaturedAgentExtensionSearch}, {features::kAgents});
+    EXPECT_FALSE(client.IsFeaturedAgentSearchEnabled());
+  }
+}
 
 TEST_F(ChromeAutocompleteProviderClientTest,
        IsAgentExtensionEnabled_RegularProfile) {
