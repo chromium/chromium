@@ -8,6 +8,7 @@
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
 #include "third_party/blink/renderer/core/html/media/media_source_attachment.h"
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
 #include "third_party/blink/renderer/platform/wtf/thread_safe_ref_counted.h"
 
@@ -31,8 +32,10 @@ namespace blink {
 // serves as a provider of either a never-yet attached
 // CrossThreadMediaSourceAttachment for a handle instance (and its potential
 // descendants due to serialization), or a nullptr once that attachment was
-// started. Locking is used to prevent read/write collision for this scenario.
-class HandleAttachmentProvider final
+// started (or when constructed with nullptr for a handle created after the
+// worker's ExecutionContext was already destroyed). Locking is used to prevent
+// read/write collision for this scenario.
+class MODULES_EXPORT HandleAttachmentProvider final
     : public ThreadSafeRefCounted<HandleAttachmentProvider> {
  public:
   explicit HandleAttachmentProvider(

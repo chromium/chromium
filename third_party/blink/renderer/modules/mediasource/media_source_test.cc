@@ -16,10 +16,21 @@
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/worker_or_worklet_script_controller.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/html/media/html_video_element.h"
+#include "third_party/blink/renderer/core/html/media/media_source_attachment.h"
+#include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/core/testing/null_execution_context.h"
+#include "third_party/blink/renderer/core/workers/dedicated_worker_test.h"
 #include "third_party/blink/renderer/core/workers/worker_thread_test_helper.h"
+#include "third_party/blink/renderer/modules/mediasource/handle_attachment_provider.h"
+#include "third_party/blink/renderer/modules/mediasource/media_source_handle_impl.h"
 #include "third_party/blink/renderer/modules/mediasource/url_media_source.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
@@ -29,6 +40,8 @@
 
 namespace blink {
 namespace {
+
+class MediaSourceDedicatedWorkerTest : public DedicatedWorkerTest {};
 
 TEST(MediaSourceTest, CreateObjectURLSucceedsInWindow) {
   test::TaskEnvironment task_environment;
@@ -137,6 +150,118 @@ TEST(MediaSourceTest, CreateRejectsNonDedicatedWorkerOffMainThread) {
         worker_thread->WaitForShutdownForTesting();
       },
       "IsDedicatedWorkerGlobalScope");
+}
+
+// Verifies that creating a MediaSource on a DedicatedWorkerGlobalScope whose
+// context was already destroyed skips ExecutionContextLifecycleObserver
+// registration and returns an inert handle with no attachment.
+TEST_F(MediaSourceDedicatedWorkerTest,
+       CreateOnDestroyedDedicatedWorkerReturnsInertHandle) {
+  StartWorker();
+  WaitUntilWorkerIsRunning();
+
+  bool verified = false;
+  RunOnWorkerThread(CrossThreadBindOnce(
+      [](bool* out_verified, ExecutionContext* global_scope) {
+        ASSERT_TRUE(global_scope->IsDedicatedWorkerGlobalScope());
+
+        // Simulate post-NotifyContextDestroyed() execution (e.g., via a
+        // FinalizationRegistry callback after self.close()).
+        global_scope->NotifyContextDestroyed();
+        ASSERT_TRUE(global_scope->IsContextDestroyed());
+
+        MediaSource* media_source = MediaSource::Create(global_scope);
+        ASSERT_NE(media_source, nullptr);
+        EXPECT_EQ(media_source->GetExecutionContext(), nullptr);
+
+        MediaSourceHandleImpl* handle = media_source->handle();
+        ASSERT_NE(handle, nullptr);
+        EXPECT_EQ(handle, media_source->handle());
+        EXPECT_FALSE(handle->GetInternalBlobURL().empty());
+
+        scoped_refptr<HandleAttachmentProvider> provider =
+            handle->TakeAttachmentProvider();
+        ASSERT_NE(provider, nullptr);
+        EXPECT_EQ(provider->TakeAttachment(), nullptr);
+
+        *out_verified = true;
+      },
+      CrossThreadUnretained(&verified)));
+
+  EXPECT_TRUE(verified);
+}
+
+// Verifies that accessing `.handle` for the first time after a
+// DedicatedWorkerGlobalScope's context has been destroyed returns an inert
+// handle rather than constructing a CrossThreadMediaSourceAttachment.
+TEST_F(MediaSourceDedicatedWorkerTest,
+       HandleAfterDedicatedWorkerContextDestroyedReturnsInertHandle) {
+  StartWorker();
+  WaitUntilWorkerIsRunning();
+
+  bool verified = false;
+  RunOnWorkerThread(CrossThreadBindOnce(
+      [](bool* out_verified, ExecutionContext* global_scope) {
+        ASSERT_TRUE(global_scope->IsDedicatedWorkerGlobalScope());
+
+        // Create MediaSource while context is alive, without accessing
+        // `.handle` until after NotifyContextDestroyed().
+        MediaSource* media_source = MediaSource::Create(global_scope);
+        ASSERT_NE(media_source, nullptr);
+
+        global_scope->NotifyContextDestroyed();
+        EXPECT_EQ(media_source->GetExecutionContext(), nullptr);
+
+        MediaSourceHandleImpl* handle = media_source->handle();
+        ASSERT_NE(handle, nullptr);
+        EXPECT_FALSE(handle->GetInternalBlobURL().empty());
+
+        scoped_refptr<HandleAttachmentProvider> provider =
+            handle->TakeAttachmentProvider();
+        ASSERT_NE(provider, nullptr);
+        EXPECT_EQ(provider->TakeAttachment(), nullptr);
+
+        *out_verified = true;
+      },
+      CrossThreadUnretained(&verified)));
+
+  EXPECT_TRUE(verified);
+}
+
+TEST(MediaSourceTest, CreateOnDestroyedWindowDoesNotAttachOrRegisterObserver) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope live_scope(KURL("https://example.test/"));
+
+  Persistent<LocalDOMWindow> destroyed_window;
+  {
+    auto page_holder = std::make_unique<DummyPageHolder>();
+    destroyed_window = page_holder->GetFrame().DomWindow();
+  }
+  ASSERT_TRUE(destroyed_window->IsContextDestroyed());
+
+  MediaSource* media_source = MediaSource::Create(destroyed_window.Get());
+  ASSERT_NE(media_source, nullptr);
+  EXPECT_EQ(media_source->GetExecutionContext(), nullptr);
+
+  // Even if a live window creates an object URL for a MediaSource constructed
+  // on a destroyed window, attachment must be rejected.
+  String url = URLMediaSource::createObjectURL(live_scope.GetScriptState(),
+                                               media_source);
+  ASSERT_FALSE(url.empty());
+  scoped_refptr<MediaSourceAttachment> attachment =
+      MediaSourceAttachment::LookupMediaSource(url);
+  ASSERT_NE(attachment, nullptr);
+  auto* video =
+      MakeGarbageCollected<HTMLVideoElement>(live_scope.GetDocument());
+  bool attached = true;
+  EXPECT_EQ(attachment->StartAttachingToMediaElement(video, &attached),
+            nullptr);
+  EXPECT_FALSE(attached);
+
+  // Dropping the destroyed window and forcing GC must not trip
+  // ContextLifecycleObserver's destructor DCHECK.
+  destroyed_window = nullptr;
+  ThreadState::Current()->CollectAllGarbageForTesting();
 }
 
 }  // namespace

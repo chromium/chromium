@@ -15,7 +15,6 @@ namespace blink {
 HandleAttachmentProvider::HandleAttachmentProvider(
     scoped_refptr<MediaSourceAttachment> attachment)
     : attachment_(std::move(attachment)) {
-  DCHECK(attachment_);
   DVLOG(1) << __func__ << " this=" << this << ", attachment_=" << attachment_;
 }
 

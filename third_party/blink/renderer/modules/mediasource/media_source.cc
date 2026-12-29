@@ -7,6 +7,8 @@
 #include <memory>
 #include <tuple>
 
+#include "base/check.h"
+#include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
@@ -28,6 +30,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_decoder_config.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/dom/events/event_queue.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/deprecation/deprecation.h"
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
 #include "third_party/blink/renderer/core/html/track/audio_track_list.h"
@@ -51,6 +54,7 @@
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/network/mime/content_type.h"
 #include "third_party/blink/renderer/platform/network/mime/mime_type_registry.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
@@ -143,12 +147,13 @@ MediaSource* MediaSource::Create(ExecutionContext* context) {
 
 MediaSource::MediaSource(ExecutionContext* context)
     : ActiveScriptWrappable<MediaSource>({}),
-      ExecutionContextLifecycleObserver(context),
+      ExecutionContextLifecycleObserver(
+          CHECK_DEREF(context).IsContextDestroyed() ? nullptr : context),
       ready_state_(ReadyState::kClosed),
       async_event_queue_(
           MakeGarbageCollected<EventQueue>(GetExecutionContext(),
                                            TaskType::kMediaElementEvent)),
-      context_already_destroyed_(false),
+      context_already_destroyed_(context->IsContextDestroyed()),
       source_buffers_(
           MakeGarbageCollected<SourceBufferList>(GetExecutionContext(),
                                                  async_event_queue_.Get())),
@@ -159,7 +164,6 @@ MediaSource::MediaSource(ExecutionContext* context)
       live_seekable_range_start_(0.0),
       live_seekable_range_end_(0.0) {
   DVLOG(1) << __func__ << " this=" << this;
-  CHECK(context);
   if (IsMainThread()) {
     CHECK(context->IsWindow());
   } else {
@@ -1227,6 +1231,25 @@ MediaSourceHandleImpl* MediaSource::handle() {
   //      MediaSource.
   // 1.2. Update the attribute to be created handle.
   if (!worker_media_source_handle_) {
+    ExecutionContext* context = GetExecutionContext();
+    if (context_already_destroyed_ || !context ||
+        context->IsContextDestroyed()) {
+      // Once the worker context is destroyed, ContextDestroyed() will not run
+      // again to synchronize teardown with a CrossThreadMediaSourceAttachment.
+      // Return an inert handle whose HandleAttachmentProvider yields nullptr
+      // and holds no reference to `this`, so the main thread cannot touch this
+      // MediaSource during or after worker heap teardown.
+      auto attachment_provider =
+          base::MakeRefCounted<HandleAttachmentProvider>(nullptr);
+      String internal_blob_url =
+          BlobURL::CreatePublicURL(SecurityOrigin::CreateUniqueOpaque().get())
+              .GetString();
+      CHECK(!internal_blob_url.empty());
+      worker_media_source_handle_ = MakeGarbageCollected<MediaSourceHandleImpl>(
+          std::move(attachment_provider), std::move(internal_blob_url));
+      return worker_media_source_handle_.Get();
+    }
+
     // Lazily create the handle, since it indirectly holds a
     // CrossThreadMediaSourceAttachment (until attachment starts or the handle
     // is transferred) which holds a strong reference to us until attachment is
@@ -1246,7 +1269,7 @@ MediaSourceHandleImpl* MediaSource::handle() {
     // origin of the worker's execution context for use later in a window thread
     // media element's attachment to the MediaSource leveraging existing URL
     // security checks and logging for legacy MSE object URLs.
-    const SecurityOrigin* origin = GetExecutionContext()->GetSecurityOrigin();
+    const SecurityOrigin* origin = context->GetSecurityOrigin();
     String internal_blob_url = BlobURL::CreatePublicURL(origin).GetString();
     DCHECK(!internal_blob_url.empty());
     worker_media_source_handle_ = MakeGarbageCollected<MediaSourceHandleImpl>(

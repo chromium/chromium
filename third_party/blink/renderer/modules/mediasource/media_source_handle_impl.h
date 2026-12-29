@@ -9,13 +9,14 @@
 #include "third_party/blink/renderer/core/html/media/media_source_attachment.h"
 #include "third_party/blink/renderer/core/html/media/media_source_handle.h"
 #include "third_party/blink/renderer/modules/mediasource/handle_attachment_provider.h"
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
 
-class MediaSourceHandleImpl final : public ScriptWrappable,
-                                    public MediaSourceHandle {
+class MODULES_EXPORT MediaSourceHandleImpl final : public ScriptWrappable,
+                                                   public MediaSourceHandle {
   DEFINE_WRAPPERTYPEINFO();
 
  public:

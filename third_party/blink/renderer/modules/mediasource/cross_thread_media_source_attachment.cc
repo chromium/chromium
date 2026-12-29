@@ -7,7 +7,10 @@
 #include <ostream>
 #include <utility>
 
+#include "base/check.h"
+#include "base/check_deref.h"
 #include "base/notimplemented.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
 #include "third_party/blink/renderer/core/html/track/audio_track.h"
 #include "third_party/blink/renderer/core/html/track/audio_track_list.h"
@@ -40,14 +43,16 @@ CrossThreadMediaSourceAttachment::CrossThreadMediaSourceAttachment(
     : registered_media_source_(media_source),
       // To use scheduling priority that is the same as postMessage, we use
       // kPostedMessage here instead of, say, kMediaElementEvent.
-      worker_runner_(media_source->GetExecutionContext()->GetTaskRunner(
-          TaskType::kPostedMessage)),
+      worker_runner_(CHECK_DEREF(media_source->GetExecutionContext())
+                         .GetTaskRunner(TaskType::kPostedMessage)),
       media_source_context_destroyed_(false),
       media_element_context_destroyed_(false),
       have_ever_attached_(false),
       have_ever_started_closing_(false) {
-  // This kind of attachment can only be constructed by the worker thread.
+  // This kind of attachment can only be constructed by the worker thread while
+  // the MediaSource's execution context is still alive.
   CHECK(!IsMainThread());
+  CHECK(!media_source->GetExecutionContext()->IsContextDestroyed());
   DCHECK(worker_runner_->BelongsToCurrentThread());
 
   DVLOG(1) << __func__ << " this=" << this << " media_source=" << media_source;
