@@ -86,6 +86,7 @@ This makes the binary non-deterministic. (If non-determinism is a problem see [c
 * `no-rng`: Do not use any random number generator, at compile time or at runtime. Unless the application supplies seeds, the keys are then
 fixed constants combined with memory addresses, which is weak. This does nothing if `runtime-rng` or `compile-time-rng` is enabled.
 * `atomic-polyfill`: For targets which lack `core::sync::atomic::AtomicUsize`. This uses the `portable-atomic` crate in its place.
+  On bare-metal ARM, with or without it, keys are seeded via a counter which races combined with their stack addresses.
 * `nightly-arm-aes`: To use AES instructions on 32-bit ARM, which requires nightly. This is not needed on AArch64.
 
 If both `runtime-rng` and `compile-time-rng` are enabled the `runtime-rng` will take precedence and `compile-time-rng` will do nothing.

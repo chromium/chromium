@@ -1,7 +1,7 @@
 Name: ahash
 URL: https://crates.io/crates/ahash
-Version: 0.8.16
-Revision: 83b3b7180fa2effcf12f2c13c0b60d2f62d1f280
+Version: 0.8.17
+Revision: 36f6c8a5ddea73ddbb1b9a5db770211c171b0739
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: Apache-2.0
 License File: //third_party/rust/chromium_crates_io/vendor/ahash-v0_8/LICENSE-APACHE

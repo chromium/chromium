@@ -17,7 +17,7 @@ dependencies = [
 
 [[package]]
 name = "ahash"
-version = "0.8.16"
+version = "0.8.17"
 dependencies = [
  "bincode",
  "cfg-if",

@@ -11,9 +11,9 @@
 
 [package]
 edition = "2018"
-rust-version = "1.63.0"
+rust-version = "1.65.0"
 name = "ahash"
-version = "0.8.16"
+version = "0.8.17"
 authors = ["Tom Kaitchuck <Tom.Kaitchuck@gmail.com>"]
 build = "build.rs"
 exclude = [
