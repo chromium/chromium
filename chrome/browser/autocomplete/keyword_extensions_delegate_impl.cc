@@ -64,9 +64,12 @@ bool KeywordExtensionsDelegateImpl::IsEnabledExtension(
       extensions::ExtensionRegistry::Get(profile_)
           ->enabled_extensions()
           .GetByID(extension_id);
-  return extension &&
-         (!profile_->IsOffTheRecord() ||
-          extensions::util::IsIncognitoEnabled(extension_id, profile_));
+  if (!extension ||
+      extensions::IsAgentExtensionBlockedForProfile(profile_, *extension)) {
+    return false;
+  }
+  return !profile_->IsOffTheRecord() ||
+         extensions::util::IsIncognitoEnabled(extension_id, profile_);
 }
 
 bool KeywordExtensionsDelegateImpl::Start(

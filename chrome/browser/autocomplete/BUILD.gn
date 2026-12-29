@@ -296,6 +296,7 @@ source_set("unit_tests") {
     "//chrome/browser/omnibox",
     "//chrome/browser/profiles:test_support",
     "//chrome/browser/search_engines",
+    "//chrome/common:chrome_features",
     "//chrome/common:constants",
     "//chrome/common:non_code_constants",
     "//chrome/test:test_support",

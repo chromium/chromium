@@ -946,7 +946,8 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentExtensionSearch) {
       static_cast<FakeAutocompleteProviderClient*>(client_.get());
   fake_client->set_enabled_agent_extensions(
       {"ext_disabled_check", "ext_id_1", "ext_id_2", "ext_whitespace",
-       "ext_bare_at", "ext_double_at", "ext_zwsp", "ext_bidi", "ext_prefix_1",
+       "ext_bare_at", "ext_double_at", "ext_zwsp", "ext_bidi",
+       "ext_default_ignorable", "ext_width_variant", "ext_prefix_1",
        "ext_prefix_2", "ext_prefix_3", "ext_prefix_4", "ext_prefix_5",
        "ext_prefix_6", "ext_exact", "ext_bookmarks"});
   TemplateURLService* turl_service = client_->GetTemplateURLService();
@@ -965,8 +966,8 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentExtensionSearch) {
       omnibox::kFeaturedAgentExtensionSearch);
   RegisterExtensionTURL(turl_service, "ext_id_1", "My Agent", "myagent");
   RegisterExtensionTURL(turl_service, "ext_id_2", "At Agent", "@atagent");
-  // Whitespace-only, bare '@', '@@...', and control/format char keywords must
-  // be skipped.
+  // Whitespace-only, bare '@', '@@...', control/format, default-ignorable, and
+  // width-variant keywords must be skipped.
   RegisterExtensionTURL(turl_service, "ext_whitespace", "Blank", "   ");
   RegisterExtensionTURL(turl_service, "ext_bare_at", "Bare At", "@");
   RegisterExtensionTURL(turl_service, "ext_double_at", "Double At", "@@double");
@@ -974,6 +975,10 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentExtensionSearch) {
                         "gemini\xE2\x80\x8B");
   RegisterExtensionTURL(turl_service, "ext_bidi", "Spoof BiDi",
                         "agent\xE2\x80\xAE");
+  RegisterExtensionTURL(turl_service, "ext_default_ignorable", "Spoof CGJ",
+                        "agent\u034f");
+  RegisterExtensionTURL(turl_service, "ext_width_variant", "Spoof Fullwidth",
+                        "\uff20agent");
 
   // Prefix matching for both plain and '@'-prefixed extension keywords.
   provider_->Start(MakeTypedInput(u"@"), false);
@@ -1547,7 +1552,8 @@ TEST_F(FeaturedSearchProviderTest,
   fake_client->set_enabled_agent_extensions(
       {"ext_agent", "ext_at", "ext_shadowed_plain", "ext_shadowed_at",
        "ext_explicit_at", "ext_explicit_plain", "ext_shadowed_old",
-       "ext_inactive_corp", "ext_bidi"});
+       "ext_inactive_corp", "ext_bidi", "ext_default_ignorable",
+       "ext_width_variant"});
   RegisterExtensionTURL(turl_service, "ext_explicit_plain", "Explicit Plain",
                         "explicit", base::Time::FromSecondsSinceUnixEpoch(100));
   RegisterExtensionTURL(turl_service, "ext_explicit_at", "Explicit At",
@@ -1599,9 +1605,10 @@ TEST_F(FeaturedSearchProviderTest,
   ASSERT_TRUE(shadowed_agent_turl);
   EXPECT_TRUE(fake_client->IsSupersededByAgentExtension(*shadowed_agent_turl));
 
-  // Enabled agent extension whose keyword contains a Unicode control/format
-  // character is ineligible to surface in FeaturedSearchProvider, so it must
-  // not supersede a conflicting "@keyword" engine.
+  // Enabled agent extensions whose keywords fail IsValidAgentExtensionKeyword()
+  // (control/format, default-ignorable, or width-variant characters) are
+  // ineligible to surface in FeaturedSearchProvider, so they must not supersede
+  // a conflicting "@keyword" engine.
   RegisterExtensionTURL(turl_service, "ext_bidi", "Bidi Agent",
                         "bidi\u202eagent",
                         base::Time::FromSecondsSinceUnixEpoch(100));
@@ -1609,4 +1616,22 @@ TEST_F(FeaturedSearchProviderTest,
       AddCustomTURL(turl_service, u"Custom Bidi", u"@bidi\u202eagent",
                     "https://bidi.example.com/?q={searchTerms}");
   EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*custom_bidi_at));
+
+  RegisterExtensionTURL(turl_service, "ext_default_ignorable", "CGJ Agent",
+                        "agent\u034f",
+                        base::Time::FromSecondsSinceUnixEpoch(100));
+  ASSERT_TRUE(turl_service->GetTemplateURLForKeyword(u"agent\u034f"));
+  TemplateURL* custom_cgj_at =
+      AddCustomTURL(turl_service, u"Custom CGJ", u"@agent\u034f",
+                    "https://cgj.example.com/?q={searchTerms}");
+  EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*custom_cgj_at));
+
+  RegisterExtensionTURL(turl_service, "ext_width_variant", "Fullwidth Agent",
+                        "\uff20agent",
+                        base::Time::FromSecondsSinceUnixEpoch(100));
+  ASSERT_TRUE(turl_service->GetTemplateURLForKeyword(u"\uff20agent"));
+  TemplateURL* custom_width_at =
+      AddCustomTURL(turl_service, u"Custom Fullwidth", u"@\uff20agent",
+                    "https://width.example.com/?q={searchTerms}");
+  EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*custom_width_at));
 }

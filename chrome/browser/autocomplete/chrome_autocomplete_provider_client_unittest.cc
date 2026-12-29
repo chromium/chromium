@@ -4,6 +4,8 @@
 
 #include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
 
+#include <memory>
+
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
@@ -11,8 +13,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include <memory>
-
 #include "base/android/device_info.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -359,6 +359,15 @@ TEST_F(ChromeAutocompleteProviderClientTest,
   // AgentService is unavailable in Incognito, so agent extensions are always
   // disabled in off-the-record profiles even when Incognito-enabled.
   EXPECT_FALSE(otr_client.IsAgentExtensionEnabled(agent_extension->id()));
+
+  // Non-OTR non-regular profiles (such as Guest) are also excluded.
+  std::unique_ptr<TestingProfile> guest_profile =
+      TestingProfile::Builder().SetGuestSession().Build();
+  ASSERT_FALSE(guest_profile->IsOffTheRecord());
+  extensions::ExtensionRegistry::Get(guest_profile.get())
+      ->AddEnabled(agent_extension);
+  ChromeAutocompleteProviderClient guest_client(guest_profile.get());
+  EXPECT_FALSE(guest_client.IsAgentExtensionEnabled(agent_extension->id()));
 }
 
 TEST_F(ChromeAutocompleteProviderClientTest,

@@ -121,6 +121,7 @@
 #include "chrome/browser/autocomplete/unscoped_extension_provider_delegate_impl.h"
 #include "extensions/common/extension_features.h"
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/extensions/api/omnibox/omnibox_api.h"
 #include "chrome/common/extensions/api/agent/agent_info.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/common/extension.h"
@@ -426,7 +427,7 @@ bool ChromeAutocompleteProviderClient::IsAgentExtensionEnabled(
   // extensions, and AgentService is only available for regular profiles when
   // features::kAgents is enabled.
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && !BUILDFLAG(IS_ANDROID)
-  if (profile_->IsOffTheRecord() ||
+  if (!extensions::IsEligibleAgentProfile(profile_) ||
       !base::FeatureList::IsEnabled(features::kAgents)) {
     return false;
   }

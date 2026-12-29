@@ -18,7 +18,6 @@
 #include "base/feature_list.h"
 #include "base/i18n/case_conversion.h"
 #include "base/i18n/rtl.h"
-#include "base/i18n/unicode_string_util.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -43,6 +42,7 @@
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
+#include "components/search_engines/util.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/url_formatter.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
@@ -360,13 +360,12 @@ void FeaturedSearchProvider::AddFeaturedAgentExtensionMatches(
       continue;
     }
     const std::u16string& keyword = turl->keyword();
-    if (keyword.empty() || keyword == u"@" || keyword.starts_with(u"@@") ||
-        base::i18n::ContainsUnicodeControlOrFormat(keyword) ||
+    const std::u16string scoped_keyword =
+        keyword.starts_with(u'@') ? keyword : u"@" + keyword;
+    if (!IsValidAgentExtensionKeyword(scoped_keyword) ||
         turl != template_url_service_->GetTemplateURLForKeyword(keyword)) {
       continue;
     }
-    const std::u16string scoped_keyword =
-        keyword.starts_with(u'@') ? keyword : u"@" + keyword;
     if (!scoped_keyword.starts_with(lower_input)) {
       continue;
     }

@@ -26,6 +26,50 @@ TEST_F(SearchEngineUtilTest, IsSearchEngineNameValidToUse) {
   EXPECT_FALSE(IsSearchEngineNameValidToUse(u"   "));
 }
 
+TEST_F(SearchEngineUtilTest, IsValidAgentExtensionKeyword) {
+  EXPECT_TRUE(IsValidAgentExtensionKeyword(u"@alpha"));
+  EXPECT_TRUE(IsValidAgentExtensionKeyword(u"@agent-1"));
+  EXPECT_TRUE(IsValidAgentExtensionKeyword(u"@caf\u00e9"));
+  EXPECT_TRUE(IsValidAgentExtensionKeyword(u"@\u30a8\u30fc"));
+  EXPECT_TRUE(IsValidAgentExtensionKeyword(u"@\U0001f916"));
+
+  // Missing, bare, or repeated leading '@'.
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u""));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"alpha"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@@dup"));
+
+  // Whitespace and control/format characters.
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@bad name"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@bad\u00a0name"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@bad\u202ename"));
+  EXPECT_FALSE(
+      IsValidAgentExtensionKeyword(u"@bad\x01"
+                                   u"name"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(std::u16string{u'@', u'\0', u'a'}));
+
+  // Default-ignorable code points.
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@bad\u200bname"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@bad\u034fname"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@\u00ad"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@\u3164"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@\ufe00"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@\U000e0100"));
+
+  // Width variants (full-width and half-width).
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"\uff20alpha"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@\uff20"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@\uff21"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@\uff71"));
+
+  // Non-characters and unpaired surrogates.
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@\ufdd0"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@\ufffe"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(u"@\U0001fffe"));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(std::u16string{u'@', 0xD800}));
+  EXPECT_FALSE(IsValidAgentExtensionKeyword(std::u16string{u'@', 0xDC00}));
+}
+
 using SearchEngineUtilTemplateUrlTest = LoadedTemplateURLServiceUnitTestBase;
 
 TEST_F(SearchEngineUtilTemplateUrlTest, IsSearchEngineKeywordValidToUse) {

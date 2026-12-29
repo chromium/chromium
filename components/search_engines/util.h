@@ -11,6 +11,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/time/time.h"
@@ -268,6 +269,12 @@ bool IsSearchEngineNameValidToUse(const std::u16string& name_input);
 bool IsSearchEngineKeywordValidToUse(const std::u16string& keyword_input,
                                      const TemplateURLService* service,
                                      const TemplateURL* existing_url);
+
+// Returns true if `keyword` is a valid `@`-prefixed agent extension keyword:
+// starts with a single `@` followed by at least one character (not `@`), and
+// contains no Unicode control/format, whitespace, default-ignorable, width
+// variant, or invalid (non-character or unpaired surrogate) code points.
+bool IsValidAgentExtensionKeyword(std::u16string_view keyword);
 
 // Returns true if |url_input| is a valid search engine URL to use.The URL is
 // valid if it contains no search terms and is a valid url, or if it contains a

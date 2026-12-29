@@ -55,8 +55,12 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/view_ids.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/tabs/public/tab_interface.h"
+#include "extensions/browser/event_router.h"
+#include "extensions/browser/test_event_router_observer.h"
 #endif
 
 namespace extensions {
@@ -1854,5 +1858,213 @@ IN_PROC_BROWSER_TEST_F(UnscopedOmniboxApiTest,
                     result.match_at(3).suggestion_group_id.value())));
   }
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+namespace {
+
+std::string MakeAgentManifest(const char* name,
+                              const char* keyword,
+                              const char* extra_fields) {
+  return base::StringPrintf(
+      R"({"name":"%s","manifest_version":3,"version":"0.1","agent":{},)"
+      R"("omnibox":{"keyword":"%s"},)"
+      R"("background":{"service_worker":"background.js"}%s})",
+      name, keyword, extra_fields);
+}
+
+// Verifies that calling OnInputEntered directly in Incognito (e.g., via
+// AutocompleteClassifier, which redirects OTR profiles to the regular profile)
+// does not dispatch onInputEntered to the agent extension, while a regular
+// profile call still dispatches.
+void ExpectOnInputEnteredBlockedInIncognito(
+    Profile* regular_profile,
+    content::WebContents* regular_contents,
+    BrowserWindowInterface* incognito_browser,
+    const ExtensionId& extension_id) {
+  TestEventRouterObserver event_observer(EventRouter::Get(regular_profile));
+  content::WebContents* incognito_contents =
+      incognito_browser->GetActiveTabInterface()->GetContents();
+  ASSERT_TRUE(incognito_contents);
+  ExtensionOmniboxEventRouter::OnInputEntered(
+      incognito_contents, extension_id, "secret",
+      ui::mojom::WindowOpenDisposition::kCurrentTab);
+  // Without activeTab or host permissions, ActiveTabPermissionGranter posts
+  // dispatch to the current sequence in FIFO order, so the regular-profile
+  // call runs after any Incognito dispatch would have.
+  ExtensionOmniboxEventRouter::OnInputEntered(
+      regular_contents, extension_id, "regular",
+      ui::mojom::WindowOpenDisposition::kCurrentTab);
+  event_observer.WaitForEventWithName(api::omnibox::OnInputEntered::kEventName);
+  int entered_count = 0;
+  for (const auto& event : event_observer.all_events()) {
+    if (event->event_name != api::omnibox::OnInputEntered::kEventName) {
+      continue;
+    }
+    ++entered_count;
+    EXPECT_EQ(event->restrict_to_browser_context, regular_profile);
+    ASSERT_FALSE(event->args().empty());
+    EXPECT_EQ(event->args()[0].GetString(), "regular");
+  }
+  EXPECT_EQ(entered_count, 1);
+}
+
+}  // namespace
+
+class AgentOmniboxApiTest : public OmniboxApiTest {
+ public:
+  AgentOmniboxApiTest() {
+    agent_feature_list_.InitWithFeatures(
+        {features::kAgents, extensions_features::kApiAgent,
+         omnibox::kFeaturedAgentExtensionSearch},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList agent_feature_list_;
+};
+
+// Tests that an Incognito-enabled agent extension registers its bare keyword
+// as an agent in the regular profile, while remaining blocked from both bare
+// keyword activation and featured `@` suggestions in Incognito windows.
+IN_PROC_BROWSER_TEST_F(AgentOmniboxApiTest, DisabledInIncognito) {
+  constexpr char kBackground[] =
+      R"(chrome.omnibox.onInputChanged.addListener((text, suggest) => {
+           suggest([{content: text + ' ext', description: 'desc'}]);
+         });
+         chrome.omnibox.onInputEntered.addListener(() => {});
+         chrome.test.notifyPass();)";
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(
+      MakeAgentManifest("Incognito Agent", "alpha", R"(,"incognito":"split")"));
+  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"), kBackground);
+
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  Profile* incognito_profile = incognito_browser->GetProfile();
+  ResultCatcher catcher_incognito;
+  catcher_incognito.RestrictToBrowserContext(incognito_profile);
+  const Extension* extension =
+      LoadExtension(test_dir.UnpackedPath(), {.allow_in_incognito = true});
+  ASSERT_TRUE(extension);
+  ASSERT_TRUE(catcher_incognito.GetNextResult()) << catcher_incognito.message();
+
+  TemplateURLService* turl_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  EXPECT_EQ(turl_service->GetTemplateURLForKeyword(u"@alpha"), nullptr);
+  const TemplateURL* alpha_turl =
+      turl_service->GetTemplateURLForKeyword(u"alpha");
+  ASSERT_TRUE(alpha_turl);
+  EXPECT_EQ(alpha_turl->GetExtensionId(), extension->id());
+  EXPECT_TRUE(alpha_turl->is_agent_extension());
+
+  // Bare keyword and featured `@` suggestion still work in the regular window.
+  AutocompleteController* regular_controller = GetAutocompleteController();
+  {
+    AutocompleteInput input(u"alpha input", metrics::OmniboxEventProto::NTP,
+                            ChromeAutocompleteSchemeClassifier(profile()));
+    input.set_allow_exact_keyword_match(true);
+    regular_controller->Start(input);
+    WaitForAutocompleteDone();
+    bool has_keyword_match = false;
+    for (const AutocompleteMatch& match : regular_controller->result()) {
+      if (match.provider->type() == AutocompleteProvider::Type::kKeyword) {
+        has_keyword_match = true;
+      }
+    }
+    EXPECT_TRUE(has_keyword_match);
+  }
+  {
+    AutocompleteInput input(u"@alpha", metrics::OmniboxEventProto::NTP,
+                            ChromeAutocompleteSchemeClassifier(profile()));
+    input.set_allow_exact_keyword_match(false);
+    regular_controller->Start(input);
+    WaitForAutocompleteDone();
+    bool has_featured_match = false;
+    for (const AutocompleteMatch& match : regular_controller->result()) {
+      if (match.type ==
+          omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch) {
+        has_featured_match = true;
+      }
+    }
+    EXPECT_TRUE(has_featured_match);
+  }
+
+  AutocompleteController* incognito_controller =
+      GetAutocompleteControllerForBrowser(incognito_browser);
+  {
+    AutocompleteInput input(
+        u"alpha input", metrics::OmniboxEventProto::NTP,
+        ChromeAutocompleteSchemeClassifier(incognito_profile));
+    input.set_allow_exact_keyword_match(true);
+    incognito_controller->Start(input);
+    ui_test_utils::WaitForAutocompleteDone(incognito_browser);
+    for (const AutocompleteMatch& match : incognito_controller->result()) {
+      EXPECT_NE(match.provider->type(), AutocompleteProvider::Type::kKeyword);
+    }
+  }
+  {
+    AutocompleteInput input(
+        u"@alpha", metrics::OmniboxEventProto::NTP,
+        ChromeAutocompleteSchemeClassifier(incognito_profile));
+    input.set_allow_exact_keyword_match(false);
+    incognito_controller->Start(input);
+    ui_test_utils::WaitForAutocompleteDone(incognito_browser);
+    for (const AutocompleteMatch& match : incognito_controller->result()) {
+      EXPECT_NE(match.type,
+                omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch);
+    }
+  }
+
+  ExpectOnInputEnteredBlockedInIncognito(profile(), GetActiveWebContents(),
+                                         incognito_browser, extension->id());
+}
+
+class AgentOmniboxApiKillSwitchTest : public OmniboxApiTest {
+ public:
+  AgentOmniboxApiKillSwitchTest() {
+    agent_feature_list_.InitWithFeatures(
+        {features::kAgents, extensions_features::kApiAgent},
+        {omnibox::kFeaturedAgentExtensionSearch});
+  }
+
+ private:
+  base::test::ScopedFeatureList agent_feature_list_;
+};
+
+// Tests that disabling kFeaturedAgentExtensionSearch leaves agent extensions
+// registered as regular (non-agent) extension keywords, while still blocking
+// Incognito input when kAgents remains enabled.
+IN_PROC_BROWSER_TEST_F(AgentOmniboxApiKillSwitchTest,
+                       NotMarkedAsAgentButStillBlockedInIncognito) {
+  constexpr char kBackground[] =
+      R"(chrome.omnibox.onInputEntered.addListener(() => {});
+         chrome.test.notifyPass();)";
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(
+      MakeAgentManifest("Fallback Agent", "alpha", R"(,"incognito":"split")"));
+  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"), kBackground);
+
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  ResultCatcher catcher_incognito;
+  catcher_incognito.RestrictToBrowserContext(incognito_browser->GetProfile());
+  const Extension* extension =
+      LoadExtension(test_dir.UnpackedPath(), {.allow_in_incognito = true});
+  ASSERT_TRUE(extension);
+  ASSERT_TRUE(catcher_incognito.GetNextResult()) << catcher_incognito.message();
+
+  TemplateURLService* turl_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  EXPECT_EQ(turl_service->GetTemplateURLForKeyword(u"@alpha"), nullptr);
+  const TemplateURL* alpha_turl =
+      turl_service->GetTemplateURLForKeyword(u"alpha");
+  ASSERT_TRUE(alpha_turl);
+  EXPECT_EQ(alpha_turl->GetExtensionId(), extension->id());
+  EXPECT_FALSE(alpha_turl->is_agent_extension());
+
+  ExpectOnInputEnteredBlockedInIncognito(profile(), GetActiveWebContents(),
+                                         incognito_browser, extension->id());
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace extensions

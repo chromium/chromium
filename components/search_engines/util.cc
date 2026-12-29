@@ -12,6 +12,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -21,11 +22,13 @@
 #include "base/debug/crash_logging.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/i18n/case_conversion.h"
+#include "base/i18n/unicode_string_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/not_fatal_until.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/strings/utf_string_conversion_utils.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "components/country_codes/country_codes.h"
@@ -320,6 +323,25 @@ bool IsSearchEngineKeywordValidToUse(const std::u16string& keyword_input,
   const TemplateURL* turl_with_keyword =
       service->GetTemplateURLForKeyword(normalized_keyword);
   return (!turl_with_keyword || turl_with_keyword == existing_url);
+}
+
+bool IsValidAgentExtensionKeyword(std::u16string_view keyword) {
+  if (!keyword.starts_with(u'@') || keyword == u"@" ||
+      keyword.starts_with(u"@@") ||
+      base::i18n::ContainsUnicodeControlOrFormat(keyword)) {
+    return false;
+  }
+  for (size_t i = 0; i < keyword.size(); ++i) {
+    base_icu::UChar32 code_point = 0;
+    if (!base::ReadUnicodeCharacter(keyword, &i, &code_point) ||
+        !base::IsValidCharacter(code_point) ||
+        base::IsUnicodeWhitespace(code_point) ||
+        base::i18n::IsUnicodeDefaultIgnorableCodePoint(code_point) ||
+        base::i18n::IsUnicodeWidthVariant(code_point)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 std::string GetFixedUpSearchEngineUrl(

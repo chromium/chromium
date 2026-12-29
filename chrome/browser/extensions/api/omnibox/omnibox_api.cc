@@ -24,7 +24,10 @@
 #include "chrome/browser/omnibox/omnibox_input_watcher_factory.h"
 #include "chrome/browser/omnibox/omnibox_suggestions_watcher_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_selections.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/common/chrome_features.h"
+#include "chrome/common/extensions/api/agent/agent_info.h"
 #include "chrome/common/extensions/api/omnibox.h"
 #include "chrome/common/extensions/api/omnibox/omnibox_handler.h"
 #include "components/omnibox/browser/omnibox_input_watcher.h"
@@ -46,8 +49,7 @@
 #include "ui/gfx/image/image_skia.h"
 
 #if !BUILDFLAG(IS_ANDROID)
-#include "chrome/common/chrome_features.h"
-#include "chrome/common/extensions/api/agent/agent_info.h"
+#include "components/omnibox/common/omnibox_features.h"
 #endif
 
 namespace extensions {
@@ -128,6 +130,20 @@ bool IsAgentExtension(const Extension* extension) {
 #endif
 }
 
+bool IsFeaturedAgentExtension(Profile* profile, const Extension* extension) {
+#if !BUILDFLAG(IS_ANDROID)
+  return IsAgentExtension(extension) &&
+         base::FeatureList::IsEnabled(
+             ::omnibox::kFeaturedAgentExtensionSearch) &&
+         IsEligibleAgentProfile(profile);
+#else
+  // Android Omnibox UI does not yet support "@" keyword mode for featured agent
+  // extensions. Non-regular-profile blocking in KeywordExtensionsDelegateImpl
+  // and ExtensionOmniboxEventRouter::OnInputEntered still applies on Android.
+  return false;
+#endif
+}
+
 void RegisterExtensionTURL(Profile* profile,
                            TemplateURLService* url_service,
                            const Extension* extension) {
@@ -136,7 +152,8 @@ void RegisterExtensionTURL(Profile* profile,
       OmniboxInfo::GetKeyword(extension),
       GetTemplateURLStringForExtension(extension->id()),
       GetLastUpdateTime(ExtensionPrefs::Get(profile), extension->id()),
-      IsUnscopedModeAllowed(extension), IsAgentExtension(extension));
+      IsUnscopedModeAllowed(extension),
+      IsFeaturedAgentExtension(profile, extension));
 }
 
 }  // namespace
@@ -187,6 +204,12 @@ void ExtensionOmniboxEventRouter::OnInputEntered(
       ExtensionRegistry::Get(profile)->enabled_extensions().GetByID(
           extension_id);
   CHECK(extension);
+  // Block agent extensions in non-regular profiles before granting activeTab or
+  // dispatching the event (e.g., when AutocompleteClassifier, which redirects
+  // OTR profiles to the regular profile, produces an extension keyword match).
+  if (IsAgentExtensionBlockedForProfile(profile, *extension)) {
+    return;
+  }
 
   auto args = base::MakeRefCounted<EventArgs>();
   args->data.Append(input);
@@ -657,6 +680,17 @@ void ApplyDefaultSuggestionForExtensionKeyword(
   }
 
   match->contents.assign(description);
+}
+
+bool IsEligibleAgentProfile(Profile* profile) {
+  return ProfileSelections::BuildForRegularProfile().ApplyProfileSelection(
+             profile) != nullptr;
+}
+
+bool IsAgentExtensionBlockedForProfile(Profile* profile,
+                                       const Extension& extension) {
+  return base::FeatureList::IsEnabled(features::kAgents) &&
+         AgentInfo::IsAgent(extension) && !IsEligibleAgentProfile(profile);
 }
 
 }  // namespace extensions

@@ -8,7 +8,6 @@
 #include <string>
 
 #include "base/feature_list.h"
-#include "base/i18n/unicode_string_util.h"
 #include "base/notreached.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/common/omnibox_features.h"
@@ -16,6 +15,7 @@
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
+#include "components/search_engines/util.h"
 
 history_clusters::HistoryClustersService*
 AutocompleteProviderClient::GetHistoryClustersService() {
@@ -54,7 +54,7 @@ bool AutocompleteProviderClient::IsSupersededByAgentExtension(
   }
   const TemplateURLData& data = turl.data();
   const std::u16string& keyword = data.keyword();
-  if (!keyword.starts_with(u'@') || keyword.size() <= 1 || keyword[1] == u'@') {
+  if (!IsValidAgentExtensionKeyword(keyword)) {
     return false;
   }
 
@@ -73,8 +73,7 @@ bool AutocompleteProviderClient::IsSupersededByAgentExtension(
 
   const TemplateURL* plain_turl =
       template_url_service->GetTemplateURLForKeyword(keyword.substr(1));
-  return IsEnabledAgentExtension(plain_turl) &&
-         !base::i18n::ContainsUnicodeControlOrFormat(plain_turl->keyword());
+  return IsEnabledAgentExtension(plain_turl);
 }
 
 sessions::TabRestoreService* AutocompleteProviderClient::GetTabRestoreService()

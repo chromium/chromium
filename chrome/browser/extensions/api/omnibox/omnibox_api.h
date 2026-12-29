@@ -233,6 +233,18 @@ ACMatchClassifications StyleTypesToACMatchClassifications(
     const std::vector<api::omnibox::MatchClassification>* description_styles,
     const std::string& suggestion_description);
 
+// Returns whether `profile` is an eligible regular user profile for agent
+// extensions (matching `AgentServiceFactory` and `AgentAPIFactory` via
+// `ProfileSelections::BuildForRegularProfile()`). `profile` must be non-null.
+bool IsEligibleAgentProfile(Profile* profile);
+
+// Returns whether `extension` is an agent extension (declares the `"agent"`
+// manifest key with `features::kAgents` enabled) that is blocked from omnibox
+// use in `profile` because `profile` is not an eligible regular user profile.
+// `profile` must be non-null.
+bool IsAgentExtensionBlockedForProfile(Profile* profile,
+                                       const Extension& extension);
+
 }  // namespace extensions
 
 #endif  // CHROME_BROWSER_EXTENSIONS_API_OMNIBOX_OMNIBOX_API_H_
