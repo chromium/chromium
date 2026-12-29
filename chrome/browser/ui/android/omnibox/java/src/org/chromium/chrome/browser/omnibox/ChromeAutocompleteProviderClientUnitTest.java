@@ -25,6 +25,7 @@ import org.chromium.components.metrics.OmniboxEventProtosIntDef.PageClassificati
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.url.JUnitTestGURLs;
 
+import java.util.Arrays;
 import java.util.List;
 
 /** Unit tests for {@link ChromeAutocompleteProviderClient}. */
@@ -57,7 +58,7 @@ public class ChromeAutocompleteProviderClientUnitTest {
 
         EligibleTabs result =
                 ChromeAutocompleteProviderClient.getAllEligibleTabs(
-                        new TabModel[] {null, model}, PageClassification.NTP, /* activeTabId= */ 1);
+                        Arrays.asList(null, model), PageClassification.NTP, /* activeTabId= */ 1);
 
         assertEquals(List.of(hiddenTab), result.getTabs());
         assertFalse(result.hasPendingLoadTabs());
@@ -84,7 +85,7 @@ public class ChromeAutocompleteProviderClientUnitTest {
 
         EligibleTabs result =
                 ChromeAutocompleteProviderClient.getAllEligibleTabs(
-                        new TabModel[] {model}, PageClassification.NTP, /* activeTabId= */ 99);
+                        List.of(model), PageClassification.NTP, /* activeTabId= */ 99);
 
         assertEquals(List.of(normalTab, pendingTab), result.getTabs());
         assertTrue(result.hasPendingLoadTabs());
@@ -105,7 +106,7 @@ public class ChromeAutocompleteProviderClientUnitTest {
 
         EligibleTabs result =
                 ChromeAutocompleteProviderClient.getAllEligibleTabs(
-                        new TabModel[] {model},
+                        List.of(model),
                         PageClassification.ANDROID_HUB,
                         // Match Mockito's default getId() (0) so the test fails if Hub search stops
                         // short-circuiting the active-tab check.

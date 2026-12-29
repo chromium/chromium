@@ -195,9 +195,6 @@ class TabModelJniBridge : public TabModel {
   bool IsThisTabListEditable() override;
   bool IsClosingAllTabs() override;
 
-  // Returns a corresponding Java Class object.
-  static jclass GetClazz(JNIEnv* env);
-
   static bool IsTabLaunchedInForeground(TabLaunchType type,
                                         bool is_new_tab_incognito,
                                         bool is_current_model_incognito);

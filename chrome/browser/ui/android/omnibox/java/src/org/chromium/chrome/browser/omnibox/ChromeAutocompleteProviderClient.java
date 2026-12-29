@@ -75,7 +75,9 @@ public class ChromeAutocompleteProviderClient {
     // this is all hidden tabs, but for PageClassification.ANDROID_HUB and
     // PageClassification.ANDROID_TAB_SEARCH_OVERLAY, they include all tabs.
     static EligibleTabs getAllEligibleTabs(
-            TabModel[] tabModels, @PageClassification int pageClassification, int activeTabId) {
+            @JniType("std::vector<TabModel*>") List<@Nullable TabModel> tabModels,
+            @PageClassification int pageClassification,
+            int activeTabId) {
         List<Tab> tabs = new ArrayList<>();
         List<Tab> pendingLoadTabs = null;
         List<GURL> pendingLoadUrls = null;

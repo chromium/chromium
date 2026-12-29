@@ -1033,11 +1033,6 @@ bool TabModelJniBridge::MoveTabGroupToWindow(tab_groups::TabGroupId group_id,
 }
 
 // static
-jclass TabModelJniBridge::GetClazz(JNIEnv* env) {
-  return org_chromium_chrome_browser_tabmodel_TabModelJniBridge_clazz(env);
-}
-
-// static
 bool TabModelJniBridge::IsTabLaunchedInForeground(
     TabLaunchType type,
     bool is_new_tab_incognito,
