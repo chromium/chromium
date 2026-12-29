@@ -16,6 +16,7 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
@@ -28,6 +29,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/reading_list/reading_list_model_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
+#include "chrome/browser/ui/webui/settings/safari_import_model_waiter.h"
 #include "chrome/common/pref_names.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
@@ -77,7 +79,9 @@ class SafariDataImporterBackend : public SafariExportImporter::Backend {
                   std::make_unique<user_data_importer::ContentBookmarkParser>(
                       user_data_importer::ContentBookmarkParser::
                           SafariReadingList::kSeparate),
-                  payments_data_manager->app_locale()) {
+                  payments_data_manager->app_locale()),
+        bookmark_model_(CHECK_DEREF(bookmark_model)),
+        reading_list_model_(CHECK_DEREF(reading_list_model)) {
     // The passwords saved in the profile are needed to find the passwords of
     // the file which conflict with them.
     presenter_.Init(
@@ -98,13 +102,18 @@ class SafariDataImporterBackend : public SafariExportImporter::Backend {
 
   void CompleteImport(
       const SafariExportImporter::ImportSelection& selection) override {
-    // No conflicting password is selected, so that the passwords saved in the
-    // profile are kept.
-    importer_.CompleteImport(/*selected_password_ids=*/{}, selection);
+    CHECK(!model_waiter_);
+    // `model_waiter_` is owned by `this`.
+    model_waiter_ = std::make_unique<SafariImportModelWaiter>(
+        selection.bookmarks ? &*bookmark_model_ : nullptr,
+        selection.reading_list ? &*reading_list_model_ : nullptr,
+        base::BindOnce(&SafariDataImporterBackend::CompleteImportWhenReady,
+                       base::Unretained(this), selection));
   }
 
   void CancelImport() override {
     pending_path_.reset();
+    model_waiter_.reset();
     importer_.CancelImport();
   }
 
@@ -117,6 +126,17 @@ class SafariDataImporterBackend : public SafariExportImporter::Backend {
     }
   }
 
+  // Writes the data types in `selection` to the profile. The Reading List is
+  // left out if it can't be modified, in which case the client is told that
+  // none of its entries were imported.
+  void CompleteImportWhenReady(SafariExportImporter::ImportSelection selection,
+                               bool reading_list_ready) {
+    selection.reading_list = selection.reading_list && reading_list_ready;
+    // No conflicting password is selected, so that the passwords saved in the
+    // profile are kept.
+    importer_.CompleteImport(/*selected_password_ids=*/{}, selection);
+  }
+
   // Bookmarks, passwords and payment cards are shared by every Safari profile.
   // History is not, and a file exported from all of them holds the history of
   // each one. Only the history of the default Safari profile is imported.
@@ -127,6 +147,13 @@ class SafariDataImporterBackend : public SafariExportImporter::Backend {
 
   password_manager::SavedPasswordsPresenter presenter_;
   SafariDataImporter importer_;
+
+  const raw_ref<bookmarks::BookmarkModel> bookmark_model_;
+  const raw_ref<ReadingListModel> reading_list_model_;
+
+  // Waits for the models above before data is written to them. Null until the
+  // import is completed.
+  std::unique_ptr<SafariImportModelWaiter> model_waiter_;
 
   bool presenter_initialized_ = false;
 

@@ -150,10 +150,12 @@ source_set("settings") {
     sources += [
       "mac_system_settings_handler.h",
       "safari_export_importer.h",
+      "safari_import_model_waiter.h",
     ]
     public_deps += [
       "//chrome/common/importer",
       "//components/password_manager/core/browser/import:importer",
+      "//components/reading_list/core",
       "//components/user_data_importer/utility:safari_data_importer",
     ]
   }
@@ -425,11 +427,13 @@ source_set("impl") {
     sources += [
       "mac_system_settings_handler.cc",
       "safari_export_importer.cc",
+      "safari_import_model_waiter.cc",
       "settings_utils_mac.mm",
     ]
     deps += [
       "//chrome/browser/bookmarks",
       "//chrome/browser/reading_list",
+      "//components/bookmarks/browser",
       "//components/keyed_service/core",
       "//components/password_manager/core/browser/import:importer",
       "//components/password_manager/core/browser/password_store:password_store_interface",
@@ -611,6 +615,8 @@ source_set("browser_tests") {
       "//components/password_manager/core/browser/password_store:test_support",
       "//components/reading_list/core",
       "//components/reading_list/core:test_support",
+      "//components/sync/base",
+      "//components/sync/model",
       "//third_party/zlib/google:zip",
       "//ui/shell_dialogs:test_support",
     ]
@@ -856,11 +862,18 @@ if (!is_android) {
       sources += [
         "import_data_handler_unittest.cc",
         "safari_export_importer_unittest.cc",
+        "safari_import_model_waiter_unittest.cc",
         "test/fake_safari_export_backend.cc",
         "test/fake_safari_export_backend.h",
       ]
       deps += [
+        "//components/bookmarks/browser",
+        "//components/bookmarks/test",
         "//components/password_manager/core/browser/import:importer",
+        "//components/reading_list/core",
+        "//components/reading_list/core:test_support",
+        "//components/sync/base",
+        "//components/sync/model",
         "//components/user_data_importer/common",
         "//components/user_data_importer/utility:safari_data_importer",
         "//ui/shell_dialogs",

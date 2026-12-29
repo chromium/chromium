@@ -14,14 +14,18 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
+#include "base/test/test_future.h"
 #include "base/values.h"
 #include "chrome/browser/ui/webui/settings/safari_export_importer.h"
 #include "chrome/browser/ui/webui/settings/test/fake_safari_export_backend.h"
@@ -729,10 +733,10 @@ class ImportDataHandlerSafariFolderAccessTest
                          .AppendASCII("com.apple.Safari")
                          .AppendASCII("Data")
                          .AppendASCII("Library");
-    ASSERT_TRUE(base::CreateDirectory(container_dir_.AppendASCII("Safari")));
-    ASSERT_TRUE(base::WriteFile(
-        container_dir_.AppendASCII("Safari").AppendASCII("SafariTabs.db"),
-        "data"));
+    tabs_dir_ = container_dir_.AppendASCII("Safari");
+    ASSERT_TRUE(base::CreateDirectory(tabs_dir_));
+    ASSERT_TRUE(
+        base::WriteFile(tabs_dir_.AppendASCII("SafariTabs.db"), "data"));
   }
 
   // Waits for the handler to resolve the callback, and returns the value it
@@ -741,6 +745,52 @@ class ImportDataHandlerSafariFolderAccessTest
     EXPECT_TRUE(
         base::test::RunUntil([&]() { return !web_ui().call_data().empty(); }));
     return TakeResolvedValue();
+  }
+
+  base::FilePath BookmarksFile() const {
+    return safari_dir_.AppendASCII("Bookmarks.plist");
+  }
+  base::FilePath OpenTabsFile() const {
+    return tabs_dir_.AppendASCII("SafariTabs.db");
+  }
+
+  // Makes the file at `path` inaccessible, as if macOS denied access to it, or
+  // accessible again.
+  void DenyAccess(const base::FilePath& path) {
+    ASSERT_TRUE(base::SetPosixFilePermissions(path, 0));
+  }
+  void GiveAccess(const base::FilePath& path) {
+    ASSERT_TRUE(
+        base::SetPosixFilePermissions(path, base::FILE_PERMISSION_USER_MASK));
+  }
+
+  // Asks for access to `folder`, in which `blocked_file` can't be read, and
+  // waits for the dialog to open.
+  void OpenDialog(const char* folder, const base::FilePath& blocked_file) {
+    DenyAccess(blocked_file);
+    SendWebUIMessage("chooseSafariFolder", base::ListValue().Append(folder));
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return dialog_state_.open_dialog != nullptr; }));
+  }
+
+  // Runs the checks which were started off the UI thread, and their replies.
+  void RunPendingChecks() {
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    base::test::TestFuture<void> replies_run;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, replies_run.GetCallback());
+    ASSERT_TRUE(replies_run.Wait());
+  }
+
+  // Waits for the reply to "chooseSafariFolder", which must hold `status` and
+  // the folders.
+  void ExpectReply(const char* status,
+                   const char* bookmarks_state = "readable") {
+    const base::Value* value = WaitForResolvedValue();
+    ASSERT_TRUE(value);
+    EXPECT_EQ(*value, base::DictValue()
+                          .Set("status", status)
+                          .Set("folders", ExpectedFolders(bookmarks_state)));
   }
 
   // Returns what the handler reports about the folders, given the `state` of
@@ -759,24 +809,29 @@ class ImportDataHandlerSafariFolderAccessTest
                          .Append(base::DictValue()
                                      .Set("dataType", "history")
                                      .Set("state", "missing"))))
+        .Append(base::DictValue()
+                    .Set("folder", "container")
+                    .Set("path", container_dir_.AsUTF8Unsafe())
+                    .Set("dataTypes", base::ListValue().Append(
+                                          base::DictValue()
+                                              .Set("dataType", "cookies")
+                                              .Set("state", "missing"))))
         .Append(
             base::DictValue()
-                .Set("folder", "container")
-                .Set("path", container_dir_.AsUTF8Unsafe())
+                .Set("folder", "tabs")
+                .Set("path", tabs_dir_.AsUTF8Unsafe())
                 .Set("dataTypes", base::ListValue()
                                       .Append(base::DictValue()
                                                   .Set("dataType", "openTabs")
                                                   .Set("state", "readable"))
                                       .Append(base::DictValue()
                                                   .Set("dataType", "cloudTabs")
-                                                  .Set("state", "missing"))
-                                      .Append(base::DictValue()
-                                                  .Set("dataType", "cookies")
                                                   .Set("state", "missing"))));
   }
 
   base::FilePath safari_dir_;
   base::FilePath container_dir_;
+  base::FilePath tabs_dir_;
 
  private:
   base::test::ScopedFeatureList folder_pickers_feature_list_;
@@ -805,7 +860,12 @@ TEST_F(ImportDataHandlerSafariFolderAccessTest, ReportsBlockedData) {
 
 // Tests that the dialog opens on the folder to give access to.
 TEST_F(ImportDataHandlerSafariFolderAccessTest, OpensDialogOnFolder) {
-  SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("container"));
+  const base::FilePath cookies =
+      container_dir_.AppendASCII("Cookies").AppendASCII(
+          "Cookies.binarycookies");
+  ASSERT_TRUE(base::CreateDirectory(cookies.DirName()));
+  ASSERT_TRUE(base::WriteFile(cookies, "data"));
+  OpenDialog("container", cookies);
 
   EXPECT_EQ(dialog_state_.open_count, 1);
   EXPECT_EQ(dialog_state_.type, ui::SelectFileDialog::SELECT_FOLDER);
@@ -814,23 +874,53 @@ TEST_F(ImportDataHandlerSafariFolderAccessTest, OpensDialogOnFolder) {
   EXPECT_TRUE(web_ui().call_data().empty());
 }
 
-TEST_F(ImportDataHandlerSafariFolderAccessTest, ReportsAccessAfterSelection) {
+// Tests that access to the tabs is asked for without the rest of the
+// container.
+TEST_F(ImportDataHandlerSafariFolderAccessTest, OpensDialogOnTabsFolder) {
+  OpenDialog("tabs", OpenTabsFile());
+  EXPECT_EQ(dialog_state_.open_count, 1);
+  EXPECT_EQ(dialog_state_.default_path, tabs_dir_);
+
+  GiveAccess(OpenTabsFile());
+  dialog_state_.open_dialog->Accept(tabs_dir_);
+  ExpectReply("selected");
+}
+
+// Tests that no dialog is opened when the data can already be read.
+TEST_F(ImportDataHandlerSafariFolderAccessTest, OpensNoDialogIfReadable) {
   SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("safari"));
-  ASSERT_TRUE(dialog_state_.open_dialog);
+
+  ExpectReply("notNeeded");
+  EXPECT_EQ(dialog_state_.open_count, 0);
+
+  // Data which is blocked in another folder makes no difference.
+  DenyAccess(BookmarksFile());
+  SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("tabs"));
+
+  ExpectReply("notNeeded", /*bookmarks_state=*/"blocked");
+  EXPECT_EQ(dialog_state_.open_count, 0);
+}
+
+// Tests that no dialog is opened for a folder which holds no data.
+TEST_F(ImportDataHandlerSafariFolderAccessTest, OpensNoDialogIfMissing) {
+  SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("container"));
+
+  ExpectReply("notNeeded");
+  EXPECT_EQ(dialog_state_.open_count, 0);
+}
+
+TEST_F(ImportDataHandlerSafariFolderAccessTest, ReportsAccessAfterSelection) {
+  OpenDialog("safari", BookmarksFile());
+  GiveAccess(BookmarksFile());
   dialog_state_.open_dialog->Accept(safari_dir_);
 
-  const base::Value* value = WaitForResolvedValue();
-  ASSERT_TRUE(value);
-  EXPECT_EQ(*value, base::DictValue()
-                        .Set("status", "selected")
-                        .Set("folders", ExpectedFolders("readable")));
+  ExpectReply("selected");
 }
 
 // Tests that selecting another folder than the one asked for is reported, as
 // it doesn't give access to the data.
 TEST_F(ImportDataHandlerSafariFolderAccessTest, ReportsWrongFolder) {
-  SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("safari"));
-  ASSERT_TRUE(dialog_state_.open_dialog);
+  OpenDialog("safari", BookmarksFile());
   dialog_state_.open_dialog->Accept(container_dir_);
 
   const base::Value* value = WaitForResolvedValue();
@@ -840,8 +930,7 @@ TEST_F(ImportDataHandlerSafariFolderAccessTest, ReportsWrongFolder) {
 
 TEST_F(ImportDataHandlerSafariFolderAccessTest,
        ReportsThatNoFolderWasSelected) {
-  SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("safari"));
-  ASSERT_TRUE(dialog_state_.open_dialog);
+  OpenDialog("safari", BookmarksFile());
   dialog_state_.open_dialog->Cancel();
 
   EXPECT_EQ(TakeResolvedStatus(), "canceled");
@@ -856,7 +945,7 @@ TEST_F(ImportDataHandlerSafariFolderAccessTest, RejectsUnknownFolder) {
 
 // Tests that a second dialog is not opened while a folder is being selected.
 TEST_F(ImportDataHandlerSafariFolderAccessTest, OpensOneDialogAtATime) {
-  SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("safari"));
+  OpenDialog("safari", BookmarksFile());
   ASSERT_EQ(dialog_state_.open_count, 1);
 
   SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("container"));
@@ -864,21 +953,32 @@ TEST_F(ImportDataHandlerSafariFolderAccessTest, OpensOneDialogAtATime) {
   EXPECT_EQ(TakeResolvedStatus(), "canceled");
 
   // The first request is still answered.
-  ASSERT_TRUE(dialog_state_.open_dialog);
+  GiveAccess(BookmarksFile());
   dialog_state_.open_dialog->Accept(safari_dir_);
-  const base::Value* value = WaitForResolvedValue();
-  ASSERT_TRUE(value);
-  EXPECT_EQ(*value, base::DictValue()
-                        .Set("status", "selected")
-                        .Set("folders", ExpectedFolders("readable")));
+  ExpectReply("selected");
+}
+
+// Tests that a folder is not selected while the user selects a file exported by
+// Safari, if that dialog was opened while the handler checked whether access to
+// the folder is needed.
+TEST_F(ImportDataHandlerSafariFolderAccessTest,
+       OpensNoDialogIfAnotherOneWasOpened) {
+  DenyAccess(BookmarksFile());
+  SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("safari"));
+  SendWebUIMessage("chooseSafariExportFile");
+  ASSERT_EQ(dialog_state_.open_count, 1);
+
+  RunPendingChecks();
+  EXPECT_EQ(TakeResolvedStatus(), "canceled");
+  EXPECT_EQ(dialog_state_.open_count, 1);
 }
 
 // Tests that a second dialog is not opened while the handler checks what can be
 // read after the first selection, and that the first request is still answered.
 TEST_F(ImportDataHandlerSafariFolderAccessTest,
        OpensNoDialogWhileCheckingSelection) {
-  SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("safari"));
-  ASSERT_TRUE(dialog_state_.open_dialog);
+  OpenDialog("safari", BookmarksFile());
+  GiveAccess(BookmarksFile());
   // The folder is checked off the UI thread.
   dialog_state_.open_dialog->Accept(safari_dir_);
   ASSERT_TRUE(web_ui().call_data().empty());
@@ -887,23 +987,49 @@ TEST_F(ImportDataHandlerSafariFolderAccessTest,
   EXPECT_EQ(dialog_state_.open_count, 1);
   EXPECT_EQ(TakeResolvedStatus(), "canceled");
 
-  const base::Value* value = WaitForResolvedValue();
-  ASSERT_TRUE(value);
-  EXPECT_EQ(*value, base::DictValue()
-                        .Set("status", "selected")
-                        .Set("folders", ExpectedFolders("readable")));
+  ExpectReply("selected");
 }
 
 // Tests that the page is not called once it can no longer be.
 TEST_F(ImportDataHandlerSafariFolderAccessTest,
        IgnoresSelectionWhenPageIsGone) {
-  SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("safari"));
-  ASSERT_TRUE(dialog_state_.open_dialog);
+  OpenDialog("safari", BookmarksFile());
 
   handler_->DisallowJavascript();
   dialog_state_.open_dialog->Accept(safari_dir_);
 
   EXPECT_TRUE(web_ui().call_data().empty());
+}
+
+// Tests that no dialog is opened if the page goes away while the handler checks
+// whether access is needed.
+TEST_F(ImportDataHandlerSafariFolderAccessTest, OpensNoDialogWhenPageIsGone) {
+  DenyAccess(BookmarksFile());
+  SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("safari"));
+  handler_->DisallowJavascript();
+
+  RunPendingChecks();
+  EXPECT_EQ(dialog_state_.open_count, 0);
+  EXPECT_TRUE(web_ui().call_data().empty());
+}
+
+// Tests that a check made for a page which was reloaded doesn't reply to a
+// message from the new page.
+TEST_F(ImportDataHandlerSafariFolderAccessTest,
+       IgnoresSelectionOfPreviousPage) {
+  OpenDialog("safari", BookmarksFile());
+  dialog_state_.open_dialog->Accept(safari_dir_);
+  handler_->DisallowJavascript();
+
+  // The new page asks for a folder before that selection is checked.
+  DenyAccess(OpenTabsFile());
+  SendWebUIMessage("chooseSafariFolder", base::ListValue().Append("tabs"));
+  RunPendingChecks();
+
+  // The new request is still pending, with its own dialog.
+  EXPECT_TRUE(web_ui().call_data().empty());
+  EXPECT_EQ(dialog_state_.open_count, 2);
+  EXPECT_EQ(dialog_state_.default_path, tabs_dir_);
 }
 
 }  // namespace

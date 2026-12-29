@@ -11,13 +11,19 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/default_clock.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
@@ -37,8 +43,13 @@
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
 #include "components/password_manager/core/browser/password_store/password_store_results_observer.h"
+#include "components/reading_list/core/dual_reading_list_model.h"
+#include "components/reading_list/core/fake_reading_list_model_storage.h"
 #include "components/reading_list/core/reading_list_model.h"
+#include "components/reading_list/core/reading_list_model_impl.h"
 #include "components/reading_list/core/reading_list_test_utils.h"
+#include "components/sync/base/storage_type.h"
+#include "components/sync/model/wipe_model_upon_sync_disabled_behavior.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_web_ui.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -323,6 +334,90 @@ IN_PROC_BROWSER_TEST_F(ImportDataHandlerSafariExportBrowserTest,
     base::ScopedAllowBlockingForTesting allow_blocking;
     EXPECT_FALSE(base::PathExists(export_path));
   }
+}
+
+// Same as above, with a Reading List which only loads when the test says so.
+class ImportDataHandlerSafariExportSlowReadingListBrowserTest
+    : public ImportDataHandlerSafariExportBrowserTest {
+ protected:
+  // InProcessBrowserTest:
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    ReadingListModelFactory::GetInstance()->SetTestingFactory(
+        context, base::BindRepeating(
+                     &ImportDataHandlerSafariExportSlowReadingListBrowserTest::
+                         CreateReadingListModel,
+                     base::Unretained(this)));
+  }
+
+  void LoadReadingList() {
+    ASSERT_TRUE(local_storage_->TriggerLoadCompletion());
+    ASSERT_TRUE(account_storage_->TriggerLoadCompletion());
+  }
+
+ private:
+  std::unique_ptr<KeyedService> CreateReadingListModel(
+      content::BrowserContext* context) {
+    auto local_storage = std::make_unique<FakeReadingListModelStorage>();
+    auto account_storage = std::make_unique<FakeReadingListModelStorage>();
+    local_storage_ = local_storage->AsWeakPtr();
+    account_storage_ = account_storage->AsWeakPtr();
+    return std::make_unique<reading_list::DualReadingListModel>(
+        std::make_unique<ReadingListModelImpl>(
+            std::move(local_storage), syncer::StorageType::kUnspecified,
+            syncer::WipeModelUponSyncDisabledBehavior::kNever,
+            base::DefaultClock::GetInstance()),
+        std::make_unique<ReadingListModelImpl>(
+            std::move(account_storage), syncer::StorageType::kAccount,
+            syncer::WipeModelUponSyncDisabledBehavior::kAlways,
+            base::DefaultClock::GetInstance()));
+  }
+
+  base::WeakPtr<FakeReadingListModelStorage> local_storage_;
+  base::WeakPtr<FakeReadingListModelStorage> account_storage_;
+};
+
+IN_PROC_BROWSER_TEST_F(ImportDataHandlerSafariExportSlowReadingListBrowserTest,
+                       WaitsForReadingListToLoad) {
+  size_t history_size = 0;
+  const base::FilePath export_path = CreateExportFile(history_size);
+  ReadingListModel* reading_list_model =
+      ReadingListModelFactory::GetForBrowserContext(profile());
+
+  ui::FakeSelectFileDialog::ScopedFactory dialog_factory;
+  dialog_factory.SetOpenCallback(base::DoNothing());
+  web_ui_.set_web_contents(
+      browser()->GetTabStripModel()->GetActiveWebContents());
+  TestImportDataHandler handler;
+  handler.set_web_ui(&web_ui_);
+  handler.RegisterMessages();
+
+  SendWebUIMessage("chooseSafariExportFile");
+  ASSERT_TRUE(dialog_factory.GetLastDialog());
+  ASSERT_TRUE(
+      dialog_factory.GetLastDialog()->CallFileSelected(export_path, "zip"));
+  // The file can be read before the Reading List is loaded.
+  const base::Value prepared = WaitForResolvedValue();
+  EXPECT_EQ(prepared.GetDict().FindIntByDottedPath("readingList.count"), 2);
+
+  SendWebUIMessage(
+      "importSafariExport",
+      base::ListValue().Append(base::DictValue().Set("readingList", true)));
+  // Nothing is imported until the Reading List is loaded. Let the tasks which
+  // are already posted run, as data is imported asynchronously.
+  base::test::TestFuture<void> posted_tasks_run;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, posted_tasks_run.GetCallback());
+  ASSERT_TRUE(posted_tasks_run.Wait());
+  ASSERT_FALSE(reading_list_model->loaded());
+  EXPECT_TRUE(web_ui_.call_data().empty());
+
+  LoadReadingList();
+  const base::Value imported = WaitForResolvedValue();
+  EXPECT_EQ(imported.GetDict().FindInt("readingList"), 2);
+  EXPECT_THAT(
+      reading_list_model->GetKeys(),
+      UnorderedElementsAre(GURL(kReadingListUrl1), GURL(kReadingListUrl2)));
 }
 
 }  // namespace

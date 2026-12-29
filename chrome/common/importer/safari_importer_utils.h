@@ -41,7 +41,12 @@ enum class SafariProtectedFolder {
   // ~/Library/Safari
   kSafari,
   // ~/Library/Containers/com.apple.Safari/Data/Library
+  // Access to it is only needed to read the cookies which it may hold.
   kContainer,
+  // ~/Library/Containers/com.apple.Safari/Data/Library/Safari
+  // The part of `kContainer` which holds the tabs. Access to `kContainer` also
+  // gives access to it.
+  kTabs,
   // ~/Library/Cookies
   kCookies,
 };
@@ -65,7 +70,7 @@ struct SafariDataStore {
   SafariDataType data_type;
   // The file which holds the data.
   base::FilePath file;
-  // The folder to which access is needed to read `file`.
+  // The smallest folder to which access is needed to read `file`.
   SafariProtectedFolder folder;
   SafariStoreState state;
 };

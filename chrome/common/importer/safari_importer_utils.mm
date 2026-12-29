@@ -18,6 +18,19 @@ namespace {
 // the access checks which don't open it are not reliable for the folders that
 // macOS protects.
 SafariStoreState GetStoreState(const base::FilePath& path) {
+  // macOS lets apps see whether a file exists in the folders that it protects.
+  // Check this first, as opening a file which doesn't exist could be denied
+  // like opening one which does. The user would then be asked for access to a
+  // folder which doesn't hold the data.
+  base::stat_wrapper_t info;
+  if (base::File::Stat(path, &info) != 0) {
+    const base::File::Error error = base::File::GetLastFileError();
+    if (error == base::File::FILE_ERROR_NOT_FOUND ||
+        error == base::File::FILE_ERROR_NOT_A_DIRECTORY) {
+      return SafariStoreState::kMissing;
+    }
+  }
+
   base::File file(path, base::File::FLAG_OPEN | base::File::FLAG_READ);
   if (file.IsValid()) {
     return SafariStoreState::kReadable;
@@ -104,6 +117,12 @@ base::FilePath GetSafariProtectedFolderPath(const base::FilePath& library_dir,
           .Append("com.apple.Safari")
           .Append("Data")
           .Append("Library");
+    case SafariProtectedFolder::kTabs:
+      // Safari keeps its tabs in a folder of its container which is also named
+      // "Safari".
+      return GetSafariProtectedFolderPath(library_dir,
+                                          SafariProtectedFolder::kContainer)
+          .Append("Safari");
     case SafariProtectedFolder::kCookies:
       return library_dir.Append("Cookies");
   }
@@ -114,29 +133,23 @@ std::vector<SafariDataStore> GetSafariDataStores(
     const base::FilePath& library_dir) {
   const base::FilePath safari_dir =
       GetSafariProtectedFolderPath(library_dir, SafariProtectedFolder::kSafari);
-  // Safari keeps its tabs in a folder of its container which is also named
-  // "Safari".
-  const base::FilePath container_safari_dir =
-      GetSafariProtectedFolderPath(library_dir,
-                                   SafariProtectedFolder::kContainer)
-          .Append("Safari");
+  const base::FilePath tabs_dir =
+      GetSafariProtectedFolderPath(library_dir, SafariProtectedFolder::kTabs);
 
   const base::FilePath bookmarks_file = safari_dir.Append("Bookmarks.plist");
   const base::FilePath history_file = safari_dir.Append("History.db");
-  const base::FilePath open_tabs_file =
-      container_safari_dir.Append("SafariTabs.db");
-  const base::FilePath cloud_tabs_file =
-      container_safari_dir.Append("CloudTabs.db");
+  const base::FilePath open_tabs_file = tabs_dir.Append("SafariTabs.db");
+  const base::FilePath cloud_tabs_file = tabs_dir.Append("CloudTabs.db");
 
   return {
       {SafariDataType::kBookmarksAndReadingList, bookmarks_file,
        SafariProtectedFolder::kSafari, GetStoreState(bookmarks_file)},
       {SafariDataType::kHistory, history_file, SafariProtectedFolder::kSafari,
        GetStoreState(history_file)},
-      {SafariDataType::kOpenTabs, open_tabs_file,
-       SafariProtectedFolder::kContainer, GetStoreState(open_tabs_file)},
+      {SafariDataType::kOpenTabs, open_tabs_file, SafariProtectedFolder::kTabs,
+       GetStoreState(open_tabs_file)},
       {SafariDataType::kCloudTabs, cloud_tabs_file,
-       SafariProtectedFolder::kContainer, GetStoreState(cloud_tabs_file)},
+       SafariProtectedFolder::kTabs, GetStoreState(cloud_tabs_file)},
       GetCookieStore(library_dir),
   };
 }

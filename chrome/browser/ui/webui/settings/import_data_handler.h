@@ -166,7 +166,8 @@ class ImportDataHandler : public SettingsPageUIHandler,
   void ResetSafariExport();
 
   // Handles "getSafariFolderAccess". Reports which folders hold Safari's data,
-  // and whether Chrome can read the data in them.
+  // and whether Chrome can read the data in them. Each kind of data is reported
+  // under the smallest folder to which access is needed to read it.
   //
   // `args` holds only the callback id. The reply is a list with one dictionary
   // per folder:
@@ -180,7 +181,9 @@ class ImportDataHandler : public SettingsPageUIHandler,
 
   // Handles "chooseSafariFolder". Opens a folder selection dialog on one of the
   // folders which hold Safari's data. macOS lets Chrome read the folder once
-  // the user has selected it in the dialog.
+  // the user has selected it in the dialog. The dialog is not opened if it
+  // isn't needed, for instance because the user gave access to the folder
+  // during a previous import, or because Chrome has Full Disk Access.
   //
   // `args` holds the callback id, then the identifier of the folder, as
   // reported by "getSafariFolderAccess". The reply is a dictionary whose
@@ -188,6 +191,8 @@ class ImportDataHandler : public SettingsPageUIHandler,
   // - "selected" if the user selected that folder. The dictionary then also
   //   holds "folders": the same list as the reply to "getSafariFolderAccess",
   //   updated after the selection.
+  // - "notNeeded" if no dialog was opened, as no data in that folder is
+  //   "blocked". The dictionary then also holds "folders", as above.
   // - "wrongFolder" if the user selected another folder.
   // - "canceled" if no folder was selected, or if another selection is still in
   //   progress.
@@ -198,11 +203,16 @@ class ImportDataHandler : public SettingsPageUIHandler,
   // "chooseSafariFolder".
   void OnSafariFolderSelected(const base::FilePath& path);
 
-  // Resolves the pending "chooseSafariFolder" message, if any, with `status`.
-  void ResolveChooseSafariFolder(const char* status);
+  // Resolves the pending "chooseSafariFolder" message, if any, with `reply`.
+  void ResolveChooseSafariFolder(base::DictValue reply);
 
   void OnSafariFolderAccessRead(const std::string& callback_id,
                                 std::vector<SafariDataStore> stores);
+
+  // Called with where Safari stores its data before a dialog is opened for
+  // "chooseSafariFolder". Opens the dialog if it is needed.
+  void OnSafariFolderAccessReadBeforeSelection(
+      std::vector<SafariDataStore> stores);
 
   // Called with where Safari stores its data after the user selected a folder
   // in a dialog opened by "chooseSafariFolder", or with nullopt if the user
@@ -262,6 +272,13 @@ class ImportDataHandler : public SettingsPageUIHandler,
   SafariProtectedFolder choose_safari_folder_ = SafariProtectedFolder::kSafari;
 #endif  // BUILDFLAG(IS_MAC)
 
+#if BUILDFLAG(IS_MAC)
+  // For the checks made on behalf of the pending "chooseSafariFolder" message.
+  // Invalidated along with `choose_safari_folder_callback_id_` when the page
+  // goes away, so that they don't reply to a message from the next page.
+  base::WeakPtrFactory<ImportDataHandler> choose_safari_folder_weak_factory_{
+      this};
+#endif  // BUILDFLAG(IS_MAC)
   base::WeakPtrFactory<ImportDataHandler> weak_ptr_factory_{this};
 };
 

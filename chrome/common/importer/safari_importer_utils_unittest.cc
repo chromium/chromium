@@ -43,14 +43,10 @@ class SafariDataStoresTest : public testing::Test {
     return FolderPath(SafariProtectedFolder::kSafari).Append("History.db");
   }
   base::FilePath OpenTabsFile() const {
-    return FolderPath(SafariProtectedFolder::kContainer)
-        .Append("Safari")
-        .Append("SafariTabs.db");
+    return FolderPath(SafariProtectedFolder::kTabs).Append("SafariTabs.db");
   }
   base::FilePath CloudTabsFile() const {
-    return FolderPath(SafariProtectedFolder::kContainer)
-        .Append("Safari")
-        .Append("CloudTabs.db");
+    return FolderPath(SafariProtectedFolder::kTabs).Append("CloudTabs.db");
   }
   base::FilePath ContainerCookiesFile() const {
     return FolderPath(SafariProtectedFolder::kContainer)
@@ -101,6 +97,11 @@ TEST_F(SafariDataStoresTest, ProtectedFolderPaths) {
             base::FilePath(FILE_PATH_LITERAL(
                 "/Users/user/Library/Containers/com.apple.Safari/Data/"
                 "Library")));
+  EXPECT_EQ(
+      GetSafariProtectedFolderPath(library_dir, SafariProtectedFolder::kTabs),
+      base::FilePath(FILE_PATH_LITERAL(
+          "/Users/user/Library/Containers/com.apple.Safari/Data/"
+          "Library/Safari")));
   EXPECT_EQ(GetSafariProtectedFolderPath(library_dir,
                                          SafariProtectedFolder::kCookies),
             base::FilePath(FILE_PATH_LITERAL("/Users/user/Library/Cookies")));
@@ -119,10 +120,10 @@ TEST_F(SafariDataStoresTest, NothingStored) {
                           SafariProtectedFolder::kSafari,
                           SafariStoreState::kMissing},
           SafariDataStore{SafariDataType::kOpenTabs, OpenTabsFile(),
-                          SafariProtectedFolder::kContainer,
+                          SafariProtectedFolder::kTabs,
                           SafariStoreState::kMissing},
           SafariDataStore{SafariDataType::kCloudTabs, CloudTabsFile(),
-                          SafariProtectedFolder::kContainer,
+                          SafariProtectedFolder::kTabs,
                           SafariStoreState::kMissing},
           SafariDataStore{SafariDataType::kCookies, ContainerCookiesFile(),
                           SafariProtectedFolder::kContainer,
@@ -146,10 +147,10 @@ TEST_F(SafariDataStoresTest, ReadableStores) {
                           SafariProtectedFolder::kSafari,
                           SafariStoreState::kReadable},
           SafariDataStore{SafariDataType::kOpenTabs, OpenTabsFile(),
-                          SafariProtectedFolder::kContainer,
+                          SafariProtectedFolder::kTabs,
                           SafariStoreState::kReadable},
           SafariDataStore{SafariDataType::kCloudTabs, CloudTabsFile(),
-                          SafariProtectedFolder::kContainer,
+                          SafariProtectedFolder::kTabs,
                           SafariStoreState::kReadable},
           SafariDataStore{SafariDataType::kCookies, ContainerCookiesFile(),
                           SafariProtectedFolder::kContainer,
@@ -182,6 +183,26 @@ TEST_F(SafariDataStoresTest, BlockedFolder) {
   EXPECT_EQ(GetStore(SafariDataType::kHistory).state,
             SafariStoreState::kBlocked);
   EXPECT_EQ(GetStore(SafariDataType::kOpenTabs).state,
+            SafariStoreState::kReadable);
+}
+
+// Tests that tabs only depend on the folder which holds them, and not on the
+// rest of the container.
+TEST_F(SafariDataStoresTest, BlockedTabsFolder) {
+  CreateFile(OpenTabsFile());
+  CreateFile(CloudTabsFile());
+  CreateFile(ContainerCookiesFile());
+  DenyAccess(FolderPath(SafariProtectedFolder::kTabs));
+
+  EXPECT_EQ(GetStore(SafariDataType::kOpenTabs),
+            (SafariDataStore{SafariDataType::kOpenTabs, OpenTabsFile(),
+                             SafariProtectedFolder::kTabs,
+                             SafariStoreState::kBlocked}));
+  EXPECT_EQ(GetStore(SafariDataType::kCloudTabs),
+            (SafariDataStore{SafariDataType::kCloudTabs, CloudTabsFile(),
+                             SafariProtectedFolder::kTabs,
+                             SafariStoreState::kBlocked}));
+  EXPECT_EQ(GetStore(SafariDataType::kCookies).state,
             SafariStoreState::kReadable);
 }
 
@@ -227,6 +248,28 @@ TEST_F(SafariDataStoresTest, CookiesInLibraryWithoutLink) {
             (SafariDataStore{SafariDataType::kCookies, LibraryCookiesFile(),
                              SafariProtectedFolder::kCookies,
                              SafariStoreState::kReadable}));
+}
+
+// Tests that the folder which holds the cookies is found before Chrome has
+// access to them, so that access to the other one is not asked for.
+TEST_F(SafariDataStoresTest, BlockedCookiesInLibraryWithoutLink) {
+  CreateFile(LibraryCookiesFile());
+  DenyAccess(LibraryCookiesFile());
+
+  EXPECT_EQ(GetStore(SafariDataType::kCookies),
+            (SafariDataStore{SafariDataType::kCookies, LibraryCookiesFile(),
+                             SafariProtectedFolder::kCookies,
+                             SafariStoreState::kBlocked}));
+}
+
+TEST_F(SafariDataStoresTest, BlockedCookiesInContainer) {
+  CreateFile(ContainerCookiesFile());
+  DenyAccess(ContainerCookiesFile());
+
+  EXPECT_EQ(GetStore(SafariDataType::kCookies),
+            (SafariDataStore{SafariDataType::kCookies, ContainerCookiesFile(),
+                             SafariProtectedFolder::kContainer,
+                             SafariStoreState::kBlocked}));
 }
 
 // Tests that the cookies of the container are preferred when both folders hold
