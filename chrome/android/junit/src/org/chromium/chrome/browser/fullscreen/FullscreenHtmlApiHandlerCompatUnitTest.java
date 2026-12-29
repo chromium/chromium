@@ -66,6 +66,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager.FullscreenManagerDelegate;
 import org.chromium.chrome.browser.fullscreen.ImmersiveModeMetrics.ImmersiveModeExitReason;
 import org.chromium.chrome.browser.fullscreen.ImmersiveModeMetrics.ImmersiveModeExitSnackbarShown;
@@ -103,6 +104,7 @@ import java.util.List;
     ChromeFeatureList.DISPLAY_EDGE_TO_EDGE_FULLSCREEN,
     ChromeFeatureList.ENABLE_FULLSCREEN_TO_ANY_SCREEN_ANDROID
 })
+@Features.DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
 @RunWith(BaseRobolectricTestRunner.class)
 public class FullscreenHtmlApiHandlerCompatUnitTest {
     @SuppressLint("NewApi")
@@ -209,7 +211,7 @@ public class FullscreenHtmlApiHandlerCompatUnitTest {
         mContentView = new TestContentView(mActivity);
 
         mHost = new UserDataHost();
-        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()) {
+        if (ChromeFeatures.AndroidZoomImmersive.isEnabled()) {
             doReturn(mActionModeCallbackHelper)
                     .when(mSelectionPopupController)
                     .getActionModeCallbackHelper();

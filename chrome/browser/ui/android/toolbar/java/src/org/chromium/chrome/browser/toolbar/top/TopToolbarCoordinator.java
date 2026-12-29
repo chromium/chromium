@@ -46,7 +46,6 @@ import org.chromium.chrome.browser.device.DeviceClassManager;
 import org.chromium.chrome.browser.download.DownloadFeatures;
 import org.chromium.chrome.browser.download.DownloadToolbarButtonState;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.layouts.LayoutManager;
@@ -1272,7 +1271,7 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
             // the bitmap is stale. It is 0 before the first capture, when there is no bitmap to
             // position.
             diff = mControlContainer.getToolbarTopOffsetInCapture();
-            if (ChromeFeatureList.sDebugToolbarPositioning.isEnabled()) {
+            if (ChromeFeatures.DebugToolbarPositioning.isEnabled()) {
                 Log.e(
                         TAG,
                         "[TopControlsPositioning] toolbarTopOffsetInCapture="
@@ -1294,7 +1293,7 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
         }
 
         int finalYOffset = mLayerYOffset - diff + hairlineAdjustment;
-        if (ChromeFeatureList.sDebugToolbarPositioning.isEnabled()) {
+        if (ChromeFeatures.DebugToolbarPositioning.isEnabled()) {
             Log.e(
                     TAG,
                     "[TopControlsPositioning] updateSceneLayerYOffset: mLayerYOffset="

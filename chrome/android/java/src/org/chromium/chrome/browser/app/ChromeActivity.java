@@ -2388,7 +2388,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         // before browser shortcuts so pressing or long-pressing Esc still exits exclusive access
         // modes (matching preHandleKeyboardEvent priority).
         if (event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE
-                && (ChromeFeatureList.sAndroidZoomImmersive.isEnabled() || unifiedShortcutsEnabled)
+                && (ChromeFeatures.AndroidZoomImmersive.isEnabled() || unifiedShortcutsEnabled)
                 && !(getCurrentFocus() instanceof ContentView)
                 && preHandleEscapeKeyEvent(event)) {
             return true;

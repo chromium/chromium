@@ -22,7 +22,7 @@ import org.chromium.base.ResettersForTesting;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.tab.TabObscuringHandler;
 import org.chromium.chrome.browser.toolbar.ControlContainer;
 import org.chromium.chrome.browser.toolbar.R;
@@ -433,7 +433,7 @@ public class TabStripTransitionCoordinator implements ComponentCallbacks, AppHea
      * @param callsite The callsite requesting the transition.
      */
     private void onTabStripSizeChanged(int width, int topPadding, @Callsite int callsite) {
-        if (ChromeFeatureList.sDebugToolbarPositioning.isEnabled()) {
+        if (ChromeFeatures.DebugToolbarPositioning.isEnabled()) {
             Log.i(
                     TAG,
                     "[TopControlsPositioning] onTabStripSizeChanged: callsite=%s, width=%d,"

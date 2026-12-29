@@ -18,7 +18,7 @@ import org.chromium.build.annotations.Contract;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.input.BrowserControlsState;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.components.browser_ui.util.BrowserControlsVisibilityDelegate;
 import org.chromium.ui.base.WindowAndroid;
 
@@ -207,7 +207,7 @@ public class TopControlsStacker implements BrowserControlsStateProvider.Observer
         mBrowserControlsVisibilityDelegate.addSyncObserverAndPostIfNonNull(
                 mBrowserControlsStateCallback);
         // TODO (crbug.com/510433799): Remove this once the bug is fixed.
-        sDumpStatusLogs = ChromeFeatureList.sDebugToolbarPositioning.isEnabled();
+        sDumpStatusLogs = ChromeFeatures.DebugToolbarPositioning.isEnabled();
     }
 
     /**

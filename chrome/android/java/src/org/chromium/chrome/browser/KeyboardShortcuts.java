@@ -34,6 +34,7 @@ import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils;
 import org.chromium.chrome.browser.devtools.DevToolsWindowAndroid;
 import org.chromium.chrome.browser.feedback.FeedbackPolicyManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
@@ -958,7 +959,7 @@ public class KeyboardShortcuts {
             case KeyEvent.KEYCODE_F11:
                 // Instead of immediately consuming F11, let it fall through to the webpage for
                 // these cases.
-                if (!ChromeFeatureList.sAndroidZoomImmersive.isEnabled()
+                if (!ChromeFeatures.AndroidZoomImmersive.isEnabled()
                         || fullscreenManager == null
                         || !fullscreenManager.getPersistentFullscreenMode()
                         || KeyboardUtils.getMetaState(event) != NO_MODIFIER) {
@@ -1059,7 +1060,7 @@ public class KeyboardShortcuts {
                     KeyEvent.KEYCODE_I,
                     KeyEvent.META_ALT_ON | KeyEvent.META_SHIFT_ON);
         }
-        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()) {
+        if (ChromeFeatures.AndroidZoomImmersive.isEnabled()) {
             addShortcut(
                     context,
                     shortcutGroupsById,
@@ -1217,7 +1218,7 @@ public class KeyboardShortcuts {
                 page,
                 R.string.keyboard_shortcut_help_center,
                 ChromeCommandIds.HELP_PAGE_VIA_KEYBOARD);
-        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()) {
+        if (ChromeFeatures.AndroidZoomImmersive.isEnabled()) {
             builder.add(
                     page,
                     R.string.keyboard_shortcut_toggle_fullscreen,
@@ -1569,8 +1570,7 @@ public class KeyboardShortcuts {
                             R.id.toggle_caret_browsing, false);
                     return true;
                 case KeyboardShortcutsSemanticMeaning.TOGGLE_IMMERSIVE:
-                    if (tabSwitchingEnabled
-                            && ChromeFeatureList.sAndroidZoomImmersive.isEnabled()) {
+                    if (tabSwitchingEnabled && ChromeFeatures.AndroidZoomImmersive.isEnabled()) {
                         return menuOrKeyboardActionController.onMenuOrKeyboardAction(
                                 R.id.fullscreen_button, /* fromMenu= */ false);
                     }

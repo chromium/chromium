@@ -238,6 +238,18 @@ constexpr base::FeatureParam<bool> kEnableRecentTabsTip{
     &kAndroidTipsNotificationsV2, "enable_recent_tabs_tip",
     /*default_value=*/true};
 
+BASE_FEATURE_PARAM(int,
+                   kAndroidTipsNotificationsV2CooldownDays,
+                   &kAndroidTipsNotificationsV2,
+                   "tips_opt_in_promo_cooldown_days",
+                   7);
+
+BASE_FEATURE_PARAM(int,
+                   kAndroidTipsNotificationsV2MaxShowCount,
+                   &kAndroidTipsNotificationsV2,
+                   "max_tips_opt_in_promo_show_count",
+                   2);
+
 BASE_FEATURE(kMagicStackNTPThemeTipIos, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kMagicStackNTPCustomizationTipIos,
              base::FEATURE_DISABLED_BY_DEFAULT);

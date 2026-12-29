@@ -2132,7 +2132,7 @@ public class RootUiCoordinator
     }
 
     private void toggleImmersiveMode(boolean fromMenu) {
-        assert ChromeFeatureList.sAndroidZoomImmersive.isEnabled();
+        assert ChromeFeatures.AndroidZoomImmersive.isEnabled();
         Tab tab = mActivityTabProvider.get();
         if (tab == null) {
             return;

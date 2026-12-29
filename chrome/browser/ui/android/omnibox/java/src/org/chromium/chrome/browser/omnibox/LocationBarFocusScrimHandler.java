@@ -19,7 +19,7 @@ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerType;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.browser_ui.widget.scrim.ScrimProperties;
@@ -117,14 +117,14 @@ public class LocationBarFocusScrimHandler {
                         .with(ScrimProperties.CLICK_DELEGATE, clickDelegate)
                         .with(ScrimProperties.VISIBILITY_CALLBACK, visibilityChangeCallbackWrapper)
                         .build();
-        if (ChromeFeatureList.sDebugToolbarPositioning.isEnabled()) {
+        if (ChromeFeatures.DebugToolbarPositioning.isEnabled()) {
             Log.i(TAG, "Setting mScrimModel topMargin in constructor: %d", topMargin);
         }
 
         mTabStripHeightSupplier = tabStripHeightSupplier;
         mTabStripHeightChangeCallback =
                 newHeight -> {
-                    if (ChromeFeatureList.sDebugToolbarPositioning.isEnabled()) {
+                    if (ChromeFeatures.DebugToolbarPositioning.isEnabled()) {
                         Log.i(
                                 TAG,
                                 "Setting mScrimModel topMargin from mTabStripHeightChangeCallback:"

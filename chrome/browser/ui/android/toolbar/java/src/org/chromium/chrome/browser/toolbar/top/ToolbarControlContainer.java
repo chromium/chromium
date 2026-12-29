@@ -304,7 +304,7 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
 
     @Override
     protected void onSizeChanged(int newW, int newH, int oldW, int oldH) {
-        if (ChromeFeatureList.sDebugToolbarPositioning.isEnabled()) {
+        if (ChromeFeatures.DebugToolbarPositioning.isEnabled()) {
             Log.i(TAG, "[TopControlsPositioning] onSizeChanged newH=" + newH + " oldH=" + oldH);
         }
         if (newH != oldH && mHeightChangedSupplier != null) {
@@ -564,7 +564,7 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
         // Run the measure pass once with the correct params already in place.
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 
-        if (ChromeFeatureList.sDebugToolbarPositioning.isEnabled()) {
+        if (ChromeFeatures.DebugToolbarPositioning.isEnabled()) {
             if (mMeasureLogBuilder == null) mMeasureLogBuilder = new StringBuilder();
             mMeasureLogBuilder.setLength(0);
             mMeasureLogBuilder
@@ -639,7 +639,7 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
                                     mToolbar.getTabStripHeight()
                                             + getToolbarHeight()
                                             + getToolbarHairlineHeight();
-                            if (ChromeFeatureList.sDebugToolbarPositioning.isEnabled()) {
+                            if (ChromeFeatures.DebugToolbarPositioning.isEnabled()) {
                                 Log.i(
                                         TAG,
                                         "[TopControlsPositioning] onHeightTransitionFinished"

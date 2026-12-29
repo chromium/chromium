@@ -18,7 +18,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.app.tabmodel.TabStateStore.TabStateStoreCleaner;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tab.Tab;
@@ -240,7 +240,7 @@ public class PersistentStoreCleaner implements Destroyable {
      */
     public void scheduleCleanUnusedData(TabContentManager manager) {
         assertOnUiThread();
-        if (mIsDestroyed || !ChromeFeatureList.sScheduleWindowCleaning.isEnabled()) return;
+        if (mIsDestroyed || !ChromeFeatures.ScheduleWindowCleaning.isEnabled()) return;
         UnusedDataDeps unusedDataDeps = mUnusedDataDeps;
         if (unusedDataDeps == null) {
             unusedDataDeps = new UnusedDataDeps();

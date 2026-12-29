@@ -43,6 +43,7 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.appmenu.AppMenuItemTheme;
@@ -73,6 +74,7 @@ import java.util.List;
 /** Unit tests for {@link BookmarksItemBuilder}. */
 @RunWith(BaseRobolectricTestRunner.class)
 @EnableFeatures({ChromeFeatureList.SUBMENUS_IN_APP_MENU})
+@DisableFeatures({ChromeFeatureList.BOOKMARKS_BAR_NTP})
 public class BookmarksItemBuilderUnitTest {
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);

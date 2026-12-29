@@ -692,6 +692,7 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &kHomeButtonRemovalEverywhere,
     &kHomeButtonRemovalKeepOnNtp,
     &kHomeButtonRemovalSetDefaultToFalseOnHomepageOnDesktop,
+    &kInlinePdfV2EnableFormFilling,
     &kLockTopControlsForceAdjustHeightOnStartup,
     &kMostVisitedTilesReselectLaxPath,
     &kMostVisitedTilesReselectLaxQuery,
@@ -736,6 +737,8 @@ const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
     &kStartSurfaceReturnTimeTabletSecs,
     &kTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs,
     &kWebApkMinShellApkVersionValue,
+    &segmentation_platform::features::kAndroidTipsNotificationsV2CooldownDays,
+    &segmentation_platform::features::kAndroidTipsNotificationsV2MaxShowCount,
 // go/keep-sorted end
 };
 
@@ -1276,6 +1279,12 @@ BASE_FEATURE_PARAM(bool,
                    &kHomeButtonRemoval,
                    "set_default_to_false_on_homepage_on_desktop",
                    true);
+// Whether filling in forms is enabled for inline PDFs.
+BASE_FEATURE_PARAM(bool,
+                   kInlinePdfV2EnableFormFilling,
+                   &kInlinePdfV2,
+                   "enable_form_filling",
+                   false);
 // Whether to adjust the height of the top controls for the tab strip at
 // startup, before native is initialized.
 BASE_FEATURE_PARAM(bool,

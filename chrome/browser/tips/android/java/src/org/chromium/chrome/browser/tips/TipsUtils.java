@@ -776,12 +776,12 @@ public class TipsUtils {
      * @return The maximum number of times the tips opt-in promo can be shown.
      */
     public static int getMaxTipsOptInPromoShowCount() {
-        return ChromeFeatureList.sAndroidTipsNotificationsV2MaxShowCount.getValue();
+        return ChromeFeatures.AndroidTipsNotificationsV2MaxShowCount.getValue();
     }
 
     /** Returns the number of days to wait between showing the tips opt-in promo. */
     public static int getTipsOptInPromoCooldownDays() {
-        return ChromeFeatureList.sAndroidTipsNotificationsV2CooldownDays.getValue();
+        return ChromeFeatures.AndroidTipsNotificationsV2CooldownDays.getValue();
     }
 
     /**

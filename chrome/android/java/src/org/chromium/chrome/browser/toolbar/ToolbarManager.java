@@ -97,7 +97,6 @@ import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.findinpage.FindToolbarManager;
 import org.chromium.chrome.browser.findinpage.FindToolbarObserver;
 import org.chromium.chrome.browser.flags.ActivityType;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenOptions;
@@ -1752,8 +1751,7 @@ public class ToolbarManager
                 new FullscreenManager.Observer() {
                     @Override
                     public void onEnterFullscreen(Tab tab, FullscreenOptions options) {
-                        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()
-                                && isUrlBarFocused()) {
+                        if (ChromeFeatures.AndroidZoomImmersive.isEnabled() && isUrlBarFocused()) {
                             endFuseboxInput();
                         }
                         if (mFindToolbarManager != null) mFindToolbarManager.hideToolbar();

@@ -1362,8 +1362,6 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(ACTOR_SILENCE_NOTIFICATIONS_AFTER_FIRST_WORKING, false);
     public static final MutableFlagWithSafeDefault sActorStepProgressNotification =
             newMutableFlagWithSafeDefault(ACTOR_STEP_PROGRESS_NOTIFICATION, true);
-    public static final MutableFlagWithSafeDefault sAndroidActorTaskTimeout =
-            newMutableFlagWithSafeDefault(ANDROID_ACTOR_TASK_TIMEOUT, true);
     public static final MutableFlagWithSafeDefault sAndroidAutofillPrefObserver =
             newMutableFlagWithSafeDefault(ANDROID_AUTOFILL_PREF_OBSERVER, false);
     public static final MutableFlagWithSafeDefault sAndroidBeforeUnloadSupport =
@@ -1372,20 +1370,14 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(ANDROID_BOOKMARK_BAR_UI_CONTROLLER, false);
     public static final MutableFlagWithSafeDefault sAndroidCloseAllTabsRetainsPinnedTabs =
             newMutableFlagWithSafeDefault(ANDROID_CLOSE_ALL_TABS_RETAINS_PINNED_TABS, true);
-    public static final MutableFlagWithSafeDefault sAndroidContextMenuDisabledMenuItems =
-            newMutableFlagWithSafeDefault(ANDROID_CONTEXT_MENU_DISABLED_MENU_ITEMS, false);
     public static final MutableFlagWithSafeDefault sAndroidHandlePdfInIframe =
             newMutableFlagWithSafeDefault(ANDROID_HANDLE_PDF_IN_IFRAME, false);
     public static final MutableFlagWithSafeDefault sAndroidKeyboardShortcutHints =
             newMutableFlagWithSafeDefault(ANDROID_KEYBOARD_SHORTCUT_HINTS, false);
     public static final MutableFlagWithSafeDefault sAndroidTabDeclutterArchiveOnDesktop =
             newMutableFlagWithSafeDefault(ANDROID_TAB_DECLUTTER_ARCHIVE_ON_DESKTOP, false);
-    public static final MutableFlagWithSafeDefault sAndroidTipsNotificationsV2 =
-            newMutableFlagWithSafeDefault(ANDROID_TIPS_NOTIFICATIONS_V2, false);
     public static final MutableFlagWithSafeDefault sAndroidWebUiTabGroupsPane =
             newMutableFlagWithSafeDefault(ANDROID_WEB_UI_TAB_GROUPS_PANE, false);
-    public static final MutableFlagWithSafeDefault sAndroidZoomImmersive =
-            newMutableFlagWithSafeDefault(ANDROID_ZOOM_IMMERSIVE, false);
     public static final MutableFlagWithSafeDefault sAutofillCardScanningBugfixes =
             newMutableFlagWithSafeDefault(AUTOFILL_CARD_SCANNING_BUGFIXES, true);
     public static final MutableFlagWithSafeDefault sAuxiliarySearchHistoryDonation =
@@ -1396,12 +1388,8 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(BOOKMARKS_BAR_CONTEXT_MENU, false);
     public static final MutableFlagWithSafeDefault sBookmarksBarCutCopyPaste =
             newMutableFlagWithSafeDefault(BOOKMARKS_BAR_CUT_COPY_PASTE, true);
-    public static final MutableFlagWithSafeDefault sBookmarksBarNTP =
-            newMutableFlagWithSafeDefault(BOOKMARKS_BAR_NTP, false);
     public static final MutableFlagWithSafeDefault sBrowserControlsExtraHideGestures =
             newMutableFlagWithSafeDefault(BROWSER_CONTROLS_EXTRA_HIDE_GESTURES, false);
-    public static final MutableFlagWithSafeDefault sBrowserControlsScrollSnapAnimation =
-            newMutableFlagWithSafeDefault(BROWSER_CONTROLS_SCROLL_SNAP_ANIMATION, false);
     public static final MutableFlagWithSafeDefault sBrowserControlsSnapOnHeightChange =
             newMutableFlagWithSafeDefault(BROWSER_CONTROLS_SNAP_ON_HEIGHT_CHANGE, true);
     public static final MutableFlagWithSafeDefault sBrowsingHistoryFilterByActor =
@@ -1418,8 +1406,6 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(CROSS_DEVICE_TASK_HANDOFF_PROPAGATE_FORM_FIELDS, true);
     public static final MutableFlagWithSafeDefault sCrossWindowTabGroupOperations =
             newMutableFlagWithSafeDefault(CROSS_WINDOW_TAB_GROUP_OPERATIONS, true);
-    public static final MutableFlagWithSafeDefault sDebugToolbarPositioning =
-            newMutableFlagWithSafeDefault(DEBUG_TOOLBAR_POSITIONING, false);
     public static final MutableFlagWithSafeDefault sDedupeMediaRouterSessionRegistration =
             newMutableFlagWithSafeDefault(DEDUPE_MEDIA_ROUTER_SESSION_REGISTRATION, true);
     public static final MutableFlagWithSafeDefault sDeferDetachedNativePageFreeze =
@@ -1430,8 +1416,6 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(DISABLE_GRID_TAB_SWITCHER, false);
     public static final MutableFlagWithSafeDefault sDownloadToolbarButtonForDesktop =
             newMutableFlagWithSafeDefault(DOWNLOAD_TOOLBAR_BUTTON_FOR_DESKTOP, false);
-    public static final MutableFlagWithSafeDefault sEnableToolbarPositioningInResizeMode =
-            newMutableFlagWithSafeDefault(ENABLE_TOOLBAR_POSITIONING_IN_RESIZE_MODE, true);
     public static final MutableFlagWithSafeDefault sFREStringChanges =
             newMutableFlagWithSafeDefault(FRE_STRING_CHANGES, false);
     public static final MutableFlagWithSafeDefault sFedCmIdpLinks =
@@ -1446,8 +1430,6 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(GLIC_ACTIVITY_HUB, false);
     public static final MutableFlagWithSafeDefault sHighPrioritySiteNotifications =
             newMutableFlagWithSafeDefault(HIGH_PRIORITY_SITE_NOTIFICATIONS, true);
-    public static final MutableFlagWithSafeDefault sInlinePdfV2 =
-            newMutableFlagWithSafeDefault(INLINE_PDF_V2, false);
     public static final MutableFlagWithSafeDefault sInlinePdfV2Download =
             newMutableFlagWithSafeDefault(INLINE_PDF_V2_DOWNLOAD, true);
     public static final MutableFlagWithSafeDefault sInlinePdfV2Incognito =
@@ -1488,8 +1470,6 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(RESTORE_TAB_GROUPS_ON_FRE, false);
     public static final MutableFlagWithSafeDefault sSafetyFrePromo =
             newMutableFlagWithSafeDefault(SAFETY_FRE_PROMO, false);
-    public static final MutableFlagWithSafeDefault sScheduleWindowCleaning =
-            newMutableFlagWithSafeDefault(SCHEDULE_WINDOW_CLEANING, false);
     public static final MutableFlagWithSafeDefault sSendTabToSelfDynamicShortcuts =
             newMutableFlagWithSafeDefault(SEND_TAB_TO_SELF_DYNAMIC_SHORTCUTS, false);
     public static final MutableFlagWithSafeDefault sSendTabToSelfMultiTabShare =
@@ -1753,14 +1733,6 @@ public abstract class ChromeFeatureList {
             newBooleanCachedFeatureParam(
                     TABBED_CCT_IF_ENABLED_BY_EMBEDDER, "show_expiry_banner", false);
 
-    public static final IntCachedFeatureParam sAndroidTipsNotificationsV2CooldownDays =
-            newIntCachedFeatureParam(
-                    ANDROID_TIPS_NOTIFICATIONS_V2, "tips_opt_in_promo_cooldown_days", 7);
-
-    public static final IntCachedFeatureParam sAndroidTipsNotificationsV2MaxShowCount =
-            newIntCachedFeatureParam(
-                    ANDROID_TIPS_NOTIFICATIONS_V2, "max_tips_opt_in_promo_show_count", 2);
-
     public static final BooleanCachedFeatureParam sTipsSelfServiceAlwaysShowOptInPromo =
             newBooleanCachedFeatureParam(TIPS_SELF_SERVICE, "always_show_opt_in_promo", false);
 
@@ -1789,8 +1761,6 @@ public abstract class ChromeFeatureList {
                     sAndroidBottomBarShowSettingsToggle,
                     sAndroidBottomBarShowUpdateBadge,
                     sAndroidBottomBarUsePinnedDefaultUserEnabled,
-                    sAndroidTipsNotificationsV2CooldownDays,
-                    sAndroidTipsNotificationsV2MaxShowCount,
                     sBackgroundThreadPoolFieldTrialConfig,
                     sBrowserControlsLockoutFullscreenLoadDelayMs,
                     sBrowserControlsLockoutMinimumShowDurationMs,
@@ -1863,8 +1833,6 @@ public abstract class ChromeFeatureList {
             sFREStringChanges.newBooleanParam(FRE_STRING_CHANGES_SAFETY, false);
     public static final MutableBooleanParamWithSafeDefault sFREStringChangesSeamlessness =
             sFREStringChanges.newBooleanParam(FRE_STRING_CHANGES_SEAMLESSNESS, false);
-    public static final MutableBooleanParamWithSafeDefault sInlinePdfV2EnableFormFilling =
-            sInlinePdfV2.newBooleanParam("enable_form_filling", false);
     public static final MutableBooleanParamWithSafeDefault sIphNtpFuseboxAnimationAnimateHintText =
             sIphNtpFuseboxAnimation.newBooleanParam("x_animate_hint_text", false);
     public static final MutableIntParamWithSafeDefault sLongScreenshotsNumViewportsCriticalMemory =

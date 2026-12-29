@@ -29,7 +29,7 @@ import org.chromium.chrome.browser.bookmarks.BookmarkImageFetcher;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -166,7 +166,7 @@ public class BookmarksItemBuilder implements Destroyable {
                                     AppMenuItemUtils.buildModelForDivider(R.id.divider_line_id)));
 
                     if (BookmarkBarUtils.isDeviceBookmarkBarCompatible(mContext)) {
-                        if (ChromeFeatureList.sBookmarksBarNTP.isEnabled()) {
+                        if (ChromeFeatures.BookmarksBarNTP.isEnabled()) {
                             submenuItems.add(buildBookmarkBarVisibilityParentItem());
                         } else {
                             submenuItems.add(buildToggleBookmarksBarItem());

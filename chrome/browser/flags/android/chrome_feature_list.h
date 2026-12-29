@@ -411,6 +411,7 @@ BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesSeamlessness);
 BASE_DECLARE_FEATURE_PARAM(bool, kHomeButtonRemovalApplyToAllCountries);
 BASE_DECLARE_FEATURE_PARAM(bool, kHomeButtonRemovalEverywhere);
 BASE_DECLARE_FEATURE_PARAM(bool, kHomeButtonRemovalKeepOnNtp);
+BASE_DECLARE_FEATURE_PARAM(bool, kInlinePdfV2EnableFormFilling);
 BASE_DECLARE_FEATURE_PARAM(bool, kLockTopControlsForceAdjustHeightOnStartup);
 BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxPath);
 BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxQuery);

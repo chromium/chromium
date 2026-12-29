@@ -1334,7 +1334,7 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
                         .with(AppMenuItemProperties.ICON, icon)
                         .with(
                                 PageZoomProperties.IMMERIVE_MODE_ENABLED,
-                                ChromeFeatureList.sAndroidZoomImmersive.isEnabled())
+                                ChromeFeatures.AndroidZoomImmersive.isEnabled())
                         .build();
         return model;
     }
@@ -1347,7 +1347,7 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
             mPageZoomMenuItemCoordinator.setModel(model);
             return new ListItem(CustomMenuItemType.ZOOM_ITEM, model);
         }
-        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()) {
+        if (ChromeFeatures.AndroidZoomImmersive.isEnabled()) {
             return new ListItem(
                     AppMenuItemType.TITLE_BUTTON,
                     AppMenuItemUtils.buildModelForMenuItemWithSecondaryButton(

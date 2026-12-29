@@ -14,6 +14,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeCommandIds;
 import org.chromium.chrome.browser.feedback.FeedbackPolicyManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -195,7 +196,7 @@ public class BrowserCommandDelegate {
             case ChromeCommandIds.FULLSCREEN:
                 return isCurrentTabVisible
                         && mTabbedBrowserCommandsSupported
-                        && ChromeFeatureList.sAndroidZoomImmersive.isEnabled();
+                        && ChromeFeatures.AndroidZoomImmersive.isEnabled();
 
             case ChromeCommandIds.PRINT:
             case ChromeCommandIds.FIND_NEXT:

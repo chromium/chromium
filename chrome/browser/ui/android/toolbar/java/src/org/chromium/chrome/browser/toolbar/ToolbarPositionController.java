@@ -829,7 +829,7 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
     private boolean shouldIgnoreKeyboardHeightInResizeMode() {
         InsetObserver insetObserver = mWindowAndroid.getInsetObserver();
         boolean allowToolbarPositioningInResizeMode =
-                ChromeFeatureList.sEnableToolbarPositioningInResizeMode.isEnabled();
+                ChromeFeatures.EnableToolbarPositioningInResizeMode.isEnabled();
 
         boolean isKeyboardInResizeMode =
                 insetObserver != null && !insetObserver.isKeyboardInOverlayMode();

@@ -175,6 +175,10 @@ extern const base::FeatureParam<bool> kEnableCreateTabGroupsTip;
 extern const base::FeatureParam<bool> kEnableCustomizeMVTTip;
 // The control param for the Recent Tabs tip.
 extern const base::FeatureParam<bool> kEnableRecentTabsTip;
+// The number of days to wait between two showings of the Tips opt-in promo.
+BASE_DECLARE_FEATURE_PARAM(int, kAndroidTipsNotificationsV2CooldownDays);
+// The maximum number of times the Tips opt-in promo can be shown.
+BASE_DECLARE_FEATURE_PARAM(int, kAndroidTipsNotificationsV2MaxShowCount);
 
 // Feature flags for the new Magic Stack Tips on iOS (NTP Theme, NTP
 // Customization, Tips notification).

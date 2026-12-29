@@ -226,7 +226,8 @@ import java.util.Set;
     ChromeFeatureList.IN_APP_WINDOW_MANAGER_DEPRECATION,
     ChromeFeatureList.SUBMENUS_IN_APP_MENU_LFF,
     ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID,
-    ChromeFeatureList.TTC
+    ChromeFeatureList.TTC,
+    ChromeFeatureList.BOOKMARKS_BAR_NTP
 })
 @EnableFeatures({
     ChromeFeatureList.SUBMENUS_IN_APP_MENU,

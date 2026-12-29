@@ -35,6 +35,7 @@ import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
 import org.chromium.chrome.browser.compositor.overlays.strip.TabContextMenuCoordinator.AnchorInfo;
 import org.chromium.chrome.browser.compositor.overlays.strip.TabStripMenuMetricsUtils.TabMenuAction;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.glic.ConversationInfo;
 import org.chromium.chrome.browser.glic.GlicContextMenuUtils;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
@@ -753,7 +754,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         // Need to check list is non-empty before calling addAll; otherwise we get assertion error.
         if (!reorderItems.isEmpty()) itemList.addAll(reorderItems);
         itemList.add(buildMenuDivider(isIncognito));
-        if (ChromeFeatureList.sAndroidContextMenuDisabledMenuItems.isEnabled()
+        if (ChromeFeatures.AndroidContextMenuDisabledMenuItems.isEnabled()
                 && ShareUtils.shouldEnableShare(tabs.get(0))) {
             // Share is only available for single tab selection.
             itemList.add(createShareItem(isIncognito));
@@ -765,7 +766,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         itemList.add(createPinUnpinTabItem(tabs, isIncognito));
         itemList.add(createMuteUnmuteSiteItem(tabs, isIncognito));
         itemList.add(buildMenuDivider(isIncognito));
-        if (ChromeFeatureList.sAndroidContextMenuDisabledMenuItems.isEnabled() && !isOffTheRecord) {
+        if (ChromeFeatures.AndroidContextMenuDisabledMenuItems.isEnabled() && !isOffTheRecord) {
             itemList.add(createAddTabToReadingListItem(anchorInfo));
         }
         if (!isOffTheRecord && shouldShowSendTabToSelfMenuItem(tabs.get(0))) {
@@ -809,7 +810,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         itemList.add(createPinUnpinTabItem(tabs, isIncognito));
         itemList.add(createMuteUnmuteSiteItem(tabs, isIncognito));
         itemList.add(buildMenuDivider(isIncognito));
-        if (ChromeFeatureList.sAndroidContextMenuDisabledMenuItems.isEnabled() && !isOffTheRecord) {
+        if (ChromeFeatures.AndroidContextMenuDisabledMenuItems.isEnabled() && !isOffTheRecord) {
             itemList.add(createAddTabToReadingListItem(anchorInfo));
         }
         appendGlicItems(itemList, tabs, isOffTheRecord);

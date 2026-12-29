@@ -33,6 +33,7 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.chrome.browser.util.ChromeFileProvider;
 import org.chromium.chrome.modules.on_demand.OnDemandModule;
@@ -722,7 +723,7 @@ public class PdfUtils {
      * @return {@code true} if the inline PDF V2 feature is enabled, {@code false} otherwise.
      */
     public static boolean isInlinePdfV2Enabled() {
-        if (!ChromeFeatureList.sInlinePdfV2.isEnabled()) {
+        if (!ChromeFeatures.InlinePdfV2.isEnabled()) {
             return false;
         }
         return isPlatformSupported();
@@ -745,7 +746,7 @@ public class PdfUtils {
      *     otherwise.
      */
     public static boolean isInlinePdfV2FormFillingEnabled() {
-        return isInlinePdfV2Enabled() && ChromeFeatureList.sInlinePdfV2EnableFormFilling.getValue();
+        return isInlinePdfV2Enabled() && ChromeFeatures.InlinePdfV2EnableFormFilling.getValue();
     }
 
     /**

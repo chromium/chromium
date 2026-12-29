@@ -47,6 +47,7 @@ import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.ActivityTabProvider.ActivityTabTabObserver;
 import org.chromium.chrome.browser.device.DeviceClassManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.ImmersiveModeMetrics.ImmersiveModeExitReason;
 import org.chromium.chrome.browser.fullscreen.ImmersiveModeMetrics.ImmersiveModeExitSnackbarShown;
 import org.chromium.chrome.browser.multiwindow.MultiWindowModeStateDispatcher;
@@ -493,7 +494,7 @@ public abstract class FullscreenHtmlApiHandlerBase
     }
 
     private static boolean isPersistentImmersiveModeEnabled() {
-        return ChromeFeatureList.sAndroidZoomImmersive.isEnabled();
+        return ChromeFeatures.AndroidZoomImmersive.isEnabled();
     }
 
     private void setTabInFullscreen(@Nullable Tab tab) {
@@ -779,7 +780,7 @@ public abstract class FullscreenHtmlApiHandlerBase
             // Defensive guard: dismiss any open web-content popups (e.g., HTML <select> dropdowns)
             // and selection dropdown menus (e.g., right-click text-selection menu) so they cannot
             // remain floating over fullscreen if fullscreen is entered without an outside tap.
-            if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()) {
+            if (ChromeFeatures.AndroidZoomImmersive.isEnabled()) {
                 controller.getActionModeCallbackHelper().dismissMenu();
                 controller.hidePopupsAndPreserveSelection();
             }

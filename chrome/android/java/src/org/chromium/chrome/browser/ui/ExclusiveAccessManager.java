@@ -24,7 +24,7 @@ import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ActivityTabProvider;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenOptions;
 import org.chromium.chrome.browser.fullscreen.ImmersiveModeMetrics.ImmersiveModeExitReason;
@@ -152,7 +152,7 @@ public class ExclusiveAccessManager
         modelSelector.addObserverToAllModels(mTabModelObserver);
 
         boolean isDeferredRestoreBrowserFullscreenMode = false;
-        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled() && mPendingBrowserImmersiveMode) {
+        if (ChromeFeatures.AndroidZoomImmersive.isEnabled() && mPendingBrowserImmersiveMode) {
             Tab tab = mTabModelSelector.getCurrentTab();
             if (tab != null) {
                 // ActivityTabProvider has not notified ExclusiveAccessContext yet during
@@ -262,7 +262,7 @@ public class ExclusiveAccessManager
         if (savedInstanceState == null) {
             return;
         }
-        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()
+        if (ChromeFeatures.AndroidZoomImmersive.isEnabled()
                 && savedInstanceState.getBoolean(
                         IS_BROWSER_IMMERSIVE_MODE, /* defaultValue= */ false)) {
             mPendingBrowserImmersiveMode = true;
@@ -525,7 +525,7 @@ public class ExclusiveAccessManager
         }
         boolean unifiedShortcutsEnabled =
                 UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled();
-        if (!ChromeFeatureList.sAndroidZoomImmersive.isEnabled() && !unifiedShortcutsEnabled) {
+        if (!ChromeFeatures.AndroidZoomImmersive.isEnabled() && !unifiedShortcutsEnabled) {
             return false;
         }
         int action = event.getAction();
@@ -671,7 +671,7 @@ public class ExclusiveAccessManager
         // (before EAM#initialize() runs or while deferred restore is waiting for the tab to become
         // interactable, when isFullscreenForBrowser() is still false) does not drop browser
         // immersive mode or the desktop-window restore flag.
-        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()
+        if (ChromeFeatures.AndroidZoomImmersive.isEnabled()
                 && (isFullscreenForBrowser() || mPendingBrowserImmersiveMode)) {
             outState.putBoolean(IS_BROWSER_IMMERSIVE_MODE, true);
             outState.putBoolean(
