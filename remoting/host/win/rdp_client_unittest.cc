@@ -670,4 +670,20 @@ TEST_F(RdpClientWindowTest, EventsSinkIgnoresUnknownDispid) {
   EXPECT_HRESULT_SUCCEEDED(InvokeNoArgEvent(dispatch.Get(), kUnknownDispid));
 }
 
+TEST_F(RdpClientWindowTest, EventsSinkIgnoresEventsAfterWindowDestroyed) {
+  testing::StrictMock<MockRdpClientWindowEventHandler> handler;
+  auto window = std::make_unique<RdpClientWindow>(MakeTestEndpoint(),
+                                                  "test-terminal-id", &handler);
+  ASSERT_TRUE(window->Connect(MakeDefaultResolution()));
+
+  Microsoft::WRL::ComPtr<IDispatch> dispatch;
+  ASSERT_NO_FATAL_FAILURE(GetEventsDispatch(*window, IID_PPV_ARGS(&dispatch)));
+
+  window.reset();
+
+  constexpr long kDisconnectReasonLocalNotError = 1;
+  EXPECT_HRESULT_SUCCEEDED(InvokeLongArgEvent(
+      dispatch.Get(), kDispidOnDisconnected, kDisconnectReasonLocalNotError));
+}
+
 }  // namespace remoting

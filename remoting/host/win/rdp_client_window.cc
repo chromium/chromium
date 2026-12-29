@@ -6,19 +6,28 @@
 
 #include <windows.h>
 
+#include <oleauto.h>
+#include <wrl/client.h>
+#include <wrl/implements.h>
 #include <wtsdefs.h>
 
+#include <algorithm>
 #include <list>
 #include <string>
+#include <utility>
 
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/win/atl.h"
 #include "base/win/current_module.h"
 #include "base/win/scoped_bstr.h"
+#include "base/win/scoped_variant.h"
 #include "ui/base/win/atl_module.h"
 
 namespace remoting {
@@ -119,6 +128,25 @@ ULONG GetScaleFactorFromDpi(UINT dpi) {
   return 500;
 }
 
+HRESULT ExtractLongArg(const DISPPARAMS* params, long& value) {
+  value = 0;
+  if (!params || params->cArgs != 1 || !params->rgvarg) {
+    return DISP_E_BADPARAMCOUNT;
+  }
+  const VARIANT& arg = *params->rgvarg;
+  if (V_VT(&arg) == VT_I4) {
+    value = V_I4(&arg);
+    return S_OK;
+  }
+  base::win::ScopedVariant coerced;
+  HRESULT hr = ::VariantChangeType(coerced.Receive(), &arg, 0, VT_I4);
+  if (FAILED(hr)) {
+    return hr;
+  }
+  value = V_I4(coerced.ptr());
+  return S_OK;
+}
+
 ATOM RegisterWindowClass(const wchar_t* class_name,
                          WNDPROC window_proc,
                          UINT style) {
@@ -138,6 +166,126 @@ ATOM RegisterWindowClass(const wchar_t* class_name,
 }
 
 }  // namespace
+
+// Receives IMsTscAxEvents dispinterface notifications from the RDP ActiveX
+// control and forwards them to |owner_|.
+class RdpClientWindow::EventsSink
+    : public Microsoft::WRL::RuntimeClass<
+          Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+          Microsoft::WRL::ChainInterfaces<mstsc::IMsTscAxEvents, IDispatch>> {
+ public:
+  explicit EventsSink(base::WeakPtr<RdpClientWindow> owner)
+      : owner_(std::move(owner)) {}
+
+  // IDispatch:
+  IFACEMETHODIMP GetTypeInfoCount(UINT* pctinfo) override {
+    *pctinfo = 0;
+    return S_OK;
+  }
+
+  IFACEMETHODIMP GetTypeInfo(UINT /*itinfo*/,
+                             LCID /*lcid*/,
+                             ITypeInfo** pptinfo) override {
+    *pptinfo = nullptr;
+    return E_NOTIMPL;
+  }
+
+  IFACEMETHODIMP GetIDsOfNames(REFIID /*riid*/,
+                               LPOLESTR* /*names*/,
+                               UINT count,
+                               LCID /*lcid*/,
+                               DISPID* dispids) override {
+    // SAFETY: IDispatch::GetIDsOfNames is a fixed Windows COM ABI taking a raw
+    // pointer and element count, so a span cannot be passed in the signature.
+    // The COM contract requires `dispids` to point to a writable array of
+    // `count` DISPID elements.
+    std::ranges::fill(UNSAFE_BUFFERS(base::span(dispids, count)),
+                      DISPID_UNKNOWN);
+    return E_NOTIMPL;
+  }
+
+  IFACEMETHODIMP Invoke(DISPID dispid_member,
+                        REFIID /*riid*/,
+                        LCID /*lcid*/,
+                        WORD /*flags*/,
+                        DISPPARAMS* params,
+                        VARIANT* result,
+                        EXCEPINFO* excep_info,
+                        UINT* arg_err) override {
+    if (result) {
+      ::VariantInit(result);
+    }
+    if (excep_info) {
+      *excep_info = {};
+    }
+    if (arg_err) {
+      *arg_err = 0;
+    }
+
+    if (!owner_) {
+      return S_OK;
+    }
+
+    // IMsTscAxEvents DISPIDs.
+    constexpr DISPID kDispidOnConnected = 2;
+    constexpr DISPID kDispidOnLoginComplete = 3;
+    constexpr DISPID kDispidOnDisconnected = 4;
+    constexpr DISPID kDispidOnFatalError = 10;
+    constexpr DISPID kDispidOnConfirmClose = 15;
+    constexpr DISPID kDispidOnAuthenticationWarningDisplayed = 18;
+    constexpr DISPID kDispidOnAuthenticationWarningDismissed = 19;
+
+    switch (dispid_member) {
+      case kDispidOnConnected:
+        return owner_->OnConnected();
+      case kDispidOnLoginComplete:
+        return owner_->OnLoginComplete();
+      case kDispidOnDisconnected: {
+        long reason = 0;
+        HRESULT hr = ExtractLongArg(params, reason);
+        if (FAILED(hr)) {
+          LOG(ERROR) << "RDP: failed to extract OnDisconnected reason: 0x"
+                     << std::hex << hr;
+          owner_->OnDisconnected(kDisconnectReasonNoInfo);
+          return hr;
+        }
+        return owner_->OnDisconnected(reason);
+      }
+      case kDispidOnFatalError: {
+        long error_code = 0;
+        HRESULT hr = ExtractLongArg(params, error_code);
+        if (FAILED(hr)) {
+          LOG(ERROR) << "RDP: failed to extract OnFatalError code: 0x"
+                     << std::hex << hr;
+          owner_->OnFatalError(0);
+          return hr;
+        }
+        return owner_->OnFatalError(error_code);
+      }
+      case kDispidOnConfirmClose: {
+        if (!params || params->cArgs != 1 || !params->rgvarg) {
+          return DISP_E_BADPARAMCOUNT;
+        }
+        VARIANT& arg = *params->rgvarg;
+        if (V_VT(&arg) != (VT_BYREF | VT_BOOL) || !V_BOOLREF(&arg)) {
+          return DISP_E_TYPEMISMATCH;
+        }
+        return owner_->OnConfirmClose(V_BOOLREF(&arg));
+      }
+      case kDispidOnAuthenticationWarningDisplayed:
+        return owner_->OnAuthenticationWarningDisplayed();
+      case kDispidOnAuthenticationWarningDismissed:
+        return owner_->OnAuthenticationWarningDismissed();
+      default:
+        return S_OK;
+    }
+  }
+
+ private:
+  ~EventsSink() override = default;
+
+  base::WeakPtr<RdpClientWindow> owner_;
+};
 
 // Used to close any windows activated on a particular thread. It installs
 // a WH_CBT window hook to track window activations and close all activated
@@ -305,8 +453,7 @@ void RdpClientWindow::ChangeResolution(const ScreenResolution& resolution) {
 }
 
 IUnknown* RdpClientWindow::GetEventsSinkForTesting() {
-  return hwnd_ ? reinterpret_cast<IUnknown*>(static_cast<RdpEventsSink*>(this))
-               : nullptr;
+  return event_sink_.Get();
 }
 
 // static
@@ -399,10 +546,13 @@ LRESULT RdpClientWindow::OnCreate() {
   }
 
   // Instantiate the RDP ActiveX control.
+  event_sink_ = Microsoft::WRL::Make<EventsSink>(weak_factory_.GetWeakPtr());
+  if (!event_sink_) {
+    return LogOnCreateError(E_OUTOFMEMORY);
+  }
   result = activex_window.CreateControlEx(
       OLESTR("MsTscAx.MsTscAx"), nullptr, nullptr, &control,
-      __uuidof(mstsc::IMsTscAxEvents),
-      reinterpret_cast<IUnknown*>(static_cast<RdpEventsSink*>(this)));
+      __uuidof(mstsc::IMsTscAxEvents), event_sink_.Get());
   if (FAILED(result)) {
     return LogOnCreateError(result);
   }
@@ -534,13 +684,14 @@ LRESULT RdpClientWindow::OnCreate() {
 }
 
 void RdpClientWindow::OnDestroy() {
+  weak_factory_.InvalidateWeakPtrs();
+  event_sink_.Reset();
   client_.Reset();
   client_settings_.Reset();
   apply_resolution_timer_.Stop();
 }
 
-STDMETHODIMP
-RdpClientWindow::OnAuthenticationWarningDisplayed() {
+HRESULT RdpClientWindow::OnAuthenticationWarningDisplayed() {
   LOG(WARNING) << "RDP: authentication warning is about to be shown.";
 
   // Hook window activation to cancel any modal UI shown by the RDP control.
@@ -550,22 +701,21 @@ RdpClientWindow::OnAuthenticationWarningDisplayed() {
   return S_OK;
 }
 
-STDMETHODIMP
-RdpClientWindow::OnAuthenticationWarningDismissed() {
+HRESULT RdpClientWindow::OnAuthenticationWarningDismissed() {
   LOG(WARNING) << "RDP: authentication warning has been dismissed.";
 
   window_activate_hook_ = nullptr;
   return S_OK;
 }
 
-STDMETHODIMP RdpClientWindow::OnConnected() {
+HRESULT RdpClientWindow::OnConnected() {
   VLOG(1) << "RDP: successfully connected to " << server_endpoint_.ToString();
 
   NotifyConnected();
   return S_OK;
 }
 
-STDMETHODIMP RdpClientWindow::OnLoginComplete() {
+HRESULT RdpClientWindow::OnLoginComplete() {
   VLOG(1) << "RDP: user successfully logged in.";
 
   user_logged_in_ = true;
@@ -577,12 +727,12 @@ STDMETHODIMP RdpClientWindow::OnLoginComplete() {
   apply_resolution_timer_.Start(
       FROM_HERE, kReapplyResolutionPeriod,
       base::BindRepeating(&RdpClientWindow::ReapplyDesktopResolution,
-                          Microsoft::WRL::ComPtr<RdpClientWindow>(this)));
+                          base::Unretained(this)));
 
   return S_OK;
 }
 
-STDMETHODIMP RdpClientWindow::OnDisconnected(long reason) {
+HRESULT RdpClientWindow::OnDisconnected(long reason) {
   if (reason == kDisconnectReasonNoInfo ||
       reason == kDisconnectReasonLocalNotError ||
       reason == kDisconnectReasonRemoteByUser ||
@@ -620,14 +770,14 @@ STDMETHODIMP RdpClientWindow::OnDisconnected(long reason) {
   return S_OK;
 }
 
-STDMETHODIMP RdpClientWindow::OnFatalError(long error_code) {
+HRESULT RdpClientWindow::OnFatalError(long error_code) {
   LOG(ERROR) << "RDP: an error occured: error_code=" << error_code;
 
   NotifyDisconnected();
   return S_OK;
 }
 
-STDMETHODIMP RdpClientWindow::OnConfirmClose(VARIANT_BOOL* allow_close) {
+HRESULT RdpClientWindow::OnConfirmClose(VARIANT_BOOL* allow_close) {
   *allow_close = VARIANT_TRUE;
 
   NotifyDisconnected();
@@ -637,6 +787,8 @@ STDMETHODIMP RdpClientWindow::OnConfirmClose(VARIANT_BOOL* allow_close) {
 int RdpClientWindow::LogOnCreateError(HRESULT error) {
   LOG(ERROR) << "RDP: failed to initiate a connection to "
              << server_endpoint_.ToString() << ": error=" << std::hex << error;
+  weak_factory_.InvalidateWeakPtrs();
+  event_sink_.Reset();
   client_.Reset();
   client_settings_.Reset();
   return -1;

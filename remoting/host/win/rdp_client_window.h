@@ -11,8 +11,8 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/timer/timer.h"
-#include "base/win/atl.h"
 #include "base/win/windows_types.h"
 #include "net/base/ip_endpoint.h"
 #include "remoting/host/base/screen_resolution.h"
@@ -37,13 +37,7 @@ namespace remoting {
 // It is a GUI window class that hosts Microsoft RDP ActiveX control, which
 // takes care of handling RDP properly. RdpClientWindow must be used only on
 // a UI thread.
-class RDP_WINDOW_EXPORT RdpClientWindow
-    : public IDispEventImpl<1,
-                            RdpClientWindow,
-                            &__uuidof(mstsc::IMsTscAxEvents),
-                            &__uuidof(mstsc::__MSTSCLib),
-                            1,
-                            0> {
+class RDP_WINDOW_EXPORT RdpClientWindow {
  public:
   // Receives connect/disconnect notifications. The notifications can be
   // delivered after RdpClientWindow::Connect() returned success.
@@ -79,7 +73,7 @@ class RDP_WINDOW_EXPORT RdpClientWindow
                   EventHandler* event_handler);
   RdpClientWindow(const RdpClientWindow&) = delete;
   RdpClientWindow& operator=(const RdpClientWindow&) = delete;
-  virtual ~RdpClientWindow();
+  ~RdpClientWindow();
 
   // Creates the window along with the ActiveX control and initiates the
   // connection. |resolution| specifies resolution of the screen. Returns false
@@ -102,13 +96,7 @@ class RDP_WINDOW_EXPORT RdpClientWindow
   IUnknown* GetEventsSinkForTesting();
 
  private:
-  typedef IDispEventImpl<1,
-                         RdpClientWindow,
-                         &__uuidof(mstsc::IMsTscAxEvents),
-                         &__uuidof(mstsc::__MSTSCLib),
-                         1,
-                         0>
-      RdpEventsSink;
+  class EventsSink;
 
   static LRESULT CALLBACK WndProc(HWND hwnd,
                                   UINT message,
@@ -127,47 +115,14 @@ class RDP_WINDOW_EXPORT RdpClientWindow
   // Releases the RDP ActiveX control interfaces.
   void OnDestroy();
 
- public:
-  BEGIN_SINK_MAP(RdpClientWindow)
-  SINK_ENTRY_EX(1,
-                __uuidof(mstsc::IMsTscAxEvents),
-                2,
-                &RdpClientWindow::OnConnected)
-  SINK_ENTRY_EX(1,
-                __uuidof(mstsc::IMsTscAxEvents),
-                3,
-                &RdpClientWindow::OnLoginComplete)
-  SINK_ENTRY_EX(1,
-                __uuidof(mstsc::IMsTscAxEvents),
-                4,
-                &RdpClientWindow::OnDisconnected)
-  SINK_ENTRY_EX(1,
-                __uuidof(mstsc::IMsTscAxEvents),
-                10,
-                &RdpClientWindow::OnFatalError)
-  SINK_ENTRY_EX(1,
-                __uuidof(mstsc::IMsTscAxEvents),
-                15,
-                &RdpClientWindow::OnConfirmClose)
-  SINK_ENTRY_EX(1,
-                __uuidof(mstsc::IMsTscAxEvents),
-                18,
-                &RdpClientWindow::OnAuthenticationWarningDisplayed)
-  SINK_ENTRY_EX(1,
-                __uuidof(mstsc::IMsTscAxEvents),
-                19,
-                &RdpClientWindow::OnAuthenticationWarningDismissed)
-  END_SINK_MAP()
-
- private:
   // mstsc::IMsTscAxEvents notifications.
-  STDMETHOD(OnAuthenticationWarningDisplayed)();
-  STDMETHOD(OnAuthenticationWarningDismissed)();
-  STDMETHOD(OnConnected)();
-  STDMETHOD(OnLoginComplete)();
-  STDMETHOD(OnDisconnected)(long reason);
-  STDMETHOD(OnFatalError)(long error_code);
-  STDMETHOD(OnConfirmClose)(VARIANT_BOOL* allow_close);
+  HRESULT OnAuthenticationWarningDisplayed();
+  HRESULT OnAuthenticationWarningDismissed();
+  HRESULT OnConnected();
+  HRESULT OnLoginComplete();
+  HRESULT OnDisconnected(long reason);
+  HRESULT OnFatalError(long error_code);
+  HRESULT OnConfirmClose(VARIANT_BOOL* allow_close);
 
   int LogOnCreateError(HRESULT error);
 
@@ -221,6 +176,9 @@ class RDP_WINDOW_EXPORT RdpClientWindow
   // true to false.
   bool user_logged_in_ = false;
 
+  // Event sink receiving IMsTscAxEvents notifications from the RDP control.
+  Microsoft::WRL::ComPtr<EventsSink> event_sink_;
+
   // Interfaces exposed by the RDP ActiveX control.
   Microsoft::WRL::ComPtr<mstsc::IMsRdpClient9> client_;
   Microsoft::WRL::ComPtr<mstsc::IMsRdpClientAdvancedSettings> client_settings_;
@@ -228,6 +186,8 @@ class RDP_WINDOW_EXPORT RdpClientWindow
   // Used to cancel modal dialog boxes shown by the RDP control.
   class WindowHook;
   scoped_refptr<WindowHook> window_activate_hook_;
+
+  base::WeakPtrFactory<RdpClientWindow> weak_factory_{this};
 };
 
 }  // namespace remoting
