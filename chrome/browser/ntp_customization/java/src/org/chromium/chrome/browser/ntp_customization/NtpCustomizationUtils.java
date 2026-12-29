@@ -191,7 +191,8 @@ public class NtpCustomizationUtils {
         int NUM_ENTRIES = 5;
     }
 
-    // LINT.ThenChange(//tools/metrics/histograms/metadata/new_tab_page/enums.xml:NtpBackgroundType)
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/new_tab_page/enums.xml:NtpBackgroundType,
+    // //chrome/browser/themes/theme_service_android_unittest.cc:NtpBackgroundType)
 
     /** An interface to get the current NTP's theme color. */
     interface PrimaryColorProvider {

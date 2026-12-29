@@ -77,6 +77,7 @@ import org.chromium.chrome.browser.ntp_customization.theme.NtpSyncedThemeManager
 import org.chromium.chrome.browser.ntp_customization.theme.NtpThemeStateProvider;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorFromHexInfo;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo;
+import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo.NtpThemeColorId;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorUtils;
 import org.chromium.chrome.browser.ntp_customization.theme.daily_refresh.NtpThemeDailyRefreshManager;
 import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.CustomBackgroundInfo;
@@ -2285,6 +2286,232 @@ public class NtpCustomizationConfigManagerUnitTest {
         testDseFlipWithImagePrimaryColorImpl(NtpBackgroundType.IMAGE_FROM_DISK);
         tearDownForDseFlipSubcase();
         testDseFlipWithImagePrimaryColorImpl(NtpBackgroundType.THEME_COLLECTION);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
+    public void testApplyThemeFromNative_presetCustomAndDefault() {
+        NtpCustomizationConfigManager.setInstanceForTesting(mNtpCustomizationConfigManager);
+        // 1. Default theme when already DEFAULT and following device theme is a no-op.
+        NtpCustomizationConfigManager.onDefaultThemeSelectedFromNative(
+                /* shouldResetImageBackground= */ true, /* skipOsThemeColor= */ false);
+        verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
+        verify(mNtpSyncedThemeManager, never()).onThemeCommitted(any());
+
+        // 2. Chrome preset color updates state, syncs, and skips duplicate applications.
+        int colorId = NtpThemeColorId.NTP_COLORS_BLUE;
+        NtpCustomizationConfigManager.onChromeColorSelectedFromNative(
+                colorId, /* shouldResetImageBackground= */ false);
+        assertEquals(
+                NtpBackgroundType.CHROME_COLOR, mNtpCustomizationConfigManager.getBackgroundType());
+        assertEquals(colorId, NtpCustomizationUtils.getNtpThemeColorIdFromSharedPreference());
+        verify(mNtpThemeStateProvider).notifyApplyThemeChanges();
+        verify(mNtpSyncedThemeManager)
+                .onThemeCommitted(eq(mNtpCustomizationConfigManager.getNtpBackgroundData()));
+
+        clearInvocations(mNtpThemeStateProvider, mNtpSyncedThemeManager);
+        NtpCustomizationConfigManager.onChromeColorSelectedFromNative(
+                colorId, /* shouldResetImageBackground= */ false);
+        verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
+
+        // 3. Custom seed/grayscale colors update all 4 ARGB SharedPreferences and skip duplicates.
+        @ColorInt int primaryLight = Color.rgb(0x11, 0x22, 0x33);
+        @ColorInt int primaryDark = Color.rgb(0xAA, 0xBB, 0xCC);
+        @ColorInt int backgroundLight = Color.rgb(0xEE, 0xF0, 0xF5);
+        @ColorInt int backgroundDark = Color.rgb(0x15, 0x18, 0x20);
+        NtpCustomizationConfigManager.onCustomColorSelectedFromNative(
+                primaryLight,
+                primaryDark,
+                backgroundLight,
+                backgroundDark,
+                /* shouldResetImageBackground= */ false);
+        assertEquals(
+                NtpBackgroundType.COLOR_FROM_HEX,
+                mNtpCustomizationConfigManager.getBackgroundType());
+        assertEquals(
+                Integer.valueOf(primaryLight),
+                NtpCustomizationUtils.getCustomizedPrimaryColorFromSharedPreference());
+        assertEquals(
+                Integer.valueOf(primaryDark),
+                NtpCustomizationUtils.getCustomizedPrimaryColorDarkFromSharedPreference());
+        assertEquals(
+                Integer.valueOf(backgroundLight),
+                NtpCustomizationUtils.getBackgroundColorFromSharedPreference());
+        assertEquals(
+                Integer.valueOf(backgroundDark),
+                NtpCustomizationUtils.getBackgroundColorDarkFromSharedPreference());
+        verify(mNtpThemeStateProvider).notifyApplyThemeChanges();
+        verify(mNtpSyncedThemeManager)
+                .onThemeCommitted(eq(mNtpCustomizationConfigManager.getNtpBackgroundData()));
+
+        clearInvocations(mNtpThemeStateProvider, mNtpSyncedThemeManager);
+        NtpCustomizationConfigManager.onCustomColorSelectedFromNative(
+                primaryLight,
+                primaryDark,
+                backgroundLight,
+                backgroundDark,
+                /* shouldResetImageBackground= */ false);
+        verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
+
+        // 4. Default with skipOsThemeColor=true skips OS colors (and no-ops on repeat);
+        // skipOsThemeColor=false restores following OS colors.
+        NtpCustomizationConfigManager.onDefaultThemeSelectedFromNative(
+                /* shouldResetImageBackground= */ false, /* skipOsThemeColor= */ true);
+        assertEquals(NtpBackgroundType.DEFAULT, mNtpCustomizationConfigManager.getBackgroundType());
+        assertNull(mNtpCustomizationConfigManager.getNtpBackgroundData());
+        assertTrue(NtpCustomizationUtils.shouldSkipOsThemeColor());
+        verify(mNtpThemeStateProvider).notifyApplyThemeChanges();
+        verify(mNtpSyncedThemeManager).onThemeCommitted(eq(null));
+
+        clearInvocations(mNtpThemeStateProvider, mNtpSyncedThemeManager);
+        NtpCustomizationConfigManager.onDefaultThemeSelectedFromNative(
+                /* shouldResetImageBackground= */ false, /* skipOsThemeColor= */ true);
+        verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
+
+        NtpCustomizationConfigManager.onDefaultThemeSelectedFromNative(
+                /* shouldResetImageBackground= */ true, /* skipOsThemeColor= */ false);
+        assertFalse(NtpCustomizationUtils.shouldSkipOsThemeColor());
+        verify(mNtpThemeStateProvider).notifyApplyThemeChanges();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
+    public void testNativeThemeUpdates_preserveImageBackgroundUnlessResetToDefault() {
+        NtpCustomizationConfigManager.setInstanceForTesting(mNtpCustomizationConfigManager);
+        // 1. Active IMAGE_FROM_DISK is preserved on color-only picks and cleared on full reset.
+        NtpBackgroundDataUploadImage uploadImage =
+                createTestUploadImageData(
+                        /* bitmap= */ null, /* primaryColor= */ null, FILE_ID_HASH);
+        mNtpCustomizationConfigManager.setBackgroundTypeForTesting(
+                NtpBackgroundType.IMAGE_FROM_DISK);
+        mNtpCustomizationConfigManager.setNtpBackgroundDataForTesting(uploadImage);
+
+        NtpCustomizationConfigManager.onChromeColorSelectedFromNative(
+                NtpThemeColorId.NTP_COLORS_BLUE, /* shouldResetImageBackground= */ false);
+        NtpCustomizationConfigManager.onCustomColorSelectedFromNative(
+                Color.RED,
+                Color.GREEN,
+                Color.BLUE,
+                Color.BLACK,
+                /* shouldResetImageBackground= */ false);
+        NtpCustomizationConfigManager.onDefaultThemeSelectedFromNative(
+                /* shouldResetImageBackground= */ false, /* skipOsThemeColor= */ true);
+
+        assertEquals(
+                NtpBackgroundType.IMAGE_FROM_DISK,
+                mNtpCustomizationConfigManager.getBackgroundType());
+        verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
+        verify(mNtpSyncedThemeManager, never()).onThemeCommitted(any());
+
+        NtpCustomizationConfigManager.onDefaultThemeSelectedFromNative(
+                /* shouldResetImageBackground= */ true, /* skipOsThemeColor= */ false);
+        assertEquals(NtpBackgroundType.DEFAULT, mNtpCustomizationConfigManager.getBackgroundType());
+        verify(mNtpThemeStateProvider).notifyApplyThemeChanges();
+        verify(mNtpSyncedThemeManager).onThemeCommitted(eq(null));
+
+        // 2. A coalesced UseDefaultTheme() + color pick clears the active image and applies color.
+        mNtpCustomizationConfigManager.setBackgroundTypeForTesting(
+                NtpBackgroundType.IMAGE_FROM_DISK);
+        mNtpCustomizationConfigManager.setNtpBackgroundDataForTesting(uploadImage);
+        clearInvocations(mNtpThemeStateProvider, mNtpSyncedThemeManager);
+        NtpCustomizationConfigManager.onChromeColorSelectedFromNative(
+                NtpThemeColorId.NTP_COLORS_BLUE, /* shouldResetImageBackground= */ true);
+        assertEquals(
+                NtpBackgroundType.CHROME_COLOR, mNtpCustomizationConfigManager.getBackgroundType());
+        verify(mNtpThemeStateProvider).notifyApplyThemeChanges();
+
+        // 3. Staged synced THEME_COLLECTION image is also preserved on color-only picks.
+        NtpBackgroundDataThemeCollection syncedImage =
+                createTestThemeCollectionDataWithColor(createTestCustomBackgroundInfo(), Color.RED);
+        mNtpCustomizationConfigManager.onSyncedThemeCollectionImageChanged(syncedImage);
+        RobolectricUtil.runAllBackgroundAndUi();
+        clearInvocations(mNtpThemeStateProvider, mNtpSyncedThemeManager);
+
+        NtpCustomizationConfigManager.onChromeColorSelectedFromNative(
+                NtpThemeColorId.NTP_COLORS_BLUE, /* shouldResetImageBackground= */ false);
+        assertEquals(syncedImage, mNtpCustomizationConfigManager.getSyncedNtpBackgroundData());
+        verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC,
+        ChromeFeatureList.USE_WEB_UI_NTP_ANDROID,
+    })
+    public void testNativeThemeUpdates_legacyImageDoesNotBlockWhenWebUiNtpEnabled() {
+        NtpCustomizationConfigManager.setInstanceForTesting(mNtpCustomizationConfigManager);
+        DeviceInfo.setIsDesktopForTesting(true);
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(ChromePreferenceKeys.IS_DSE_GOOGLE, true);
+        mNtpCustomizationConfigManager.setBackgroundTypeForTesting(
+                NtpBackgroundType.IMAGE_FROM_DISK);
+        mNtpCustomizationConfigManager.setNtpBackgroundDataForTesting(
+                createTestUploadImageData(
+                        /* bitmap= */ null, /* primaryColor= */ null, FILE_ID_HASH));
+
+        NtpCustomizationConfigManager.onChromeColorSelectedFromNative(
+                NtpThemeColorId.NTP_COLORS_BLUE, /* shouldResetImageBackground= */ false);
+        assertEquals(
+                NtpBackgroundType.CHROME_COLOR, mNtpCustomizationConfigManager.getBackgroundType());
+        verify(mNtpThemeStateProvider).notifyApplyThemeChanges();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
+    public void testNativeThemeUpdates_ignoredWhenPolicyDisablesOrOverrides() {
+        NtpCustomizationConfigManager.setInstanceForTesting(mNtpCustomizationConfigManager);
+        // 1. Enterprise BrowserThemeColor policy active.
+        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
+        prefsManager.writeInt(ChromePreferenceKeys.NTP_CUSTOMIZATION_POLICY_THEME_COLOR, Color.RED);
+        NtpCustomizationPolicyManager.createInstanceForTesting();
+
+        NtpCustomizationConfigManager.onChromeColorSelectedFromNative(
+                NtpThemeColorId.NTP_COLORS_BLUE, /* shouldResetImageBackground= */ false);
+        NtpCustomizationConfigManager.onCustomColorSelectedFromNative(
+                Color.RED,
+                Color.GREEN,
+                Color.BLUE,
+                Color.BLACK,
+                /* shouldResetImageBackground= */ false);
+        NtpCustomizationConfigManager.onDefaultThemeSelectedFromNative(
+                /* shouldResetImageBackground= */ true, /* skipOsThemeColor= */ true);
+
+        assertEquals(NtpBackgroundType.DEFAULT, mNtpCustomizationConfigManager.getBackgroundType());
+        verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
+        verify(mNtpSyncedThemeManager, never()).onThemeCommitted(any());
+
+        // 2. Enterprise NtpCustomBackgroundEnabled=false policy active.
+        prefsManager.removeKey(ChromePreferenceKeys.NTP_CUSTOMIZATION_POLICY_THEME_COLOR);
+        prefsManager.writeBoolean(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_ENABLED, false);
+        NtpCustomizationPolicyManager.createInstanceForTesting();
+
+        NtpCustomizationConfigManager.onChromeColorSelectedFromNative(
+                NtpThemeColorId.NTP_COLORS_BLUE, /* shouldResetImageBackground= */ false);
+        assertEquals(NtpBackgroundType.DEFAULT, mNtpCustomizationConfigManager.getBackgroundType());
+        verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
+        verify(mNtpSyncedThemeManager, never()).onThemeCommitted(any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
+    public void testNativeThemeUpdates_overridesStagedSyncedColor() {
+        NtpCustomizationConfigManager manager = createConfigManagerWithChromeColor();
+        NtpCustomizationConfigManager.setInstanceForTesting(manager);
+        manager.onSyncedChromeColorChanged(
+                new NtpBackgroundDataColor(
+                        PlatformType.ANDROID,
+                        NtpThemeColorId.NTP_COLORS_GREEN,
+                        /* isChromeColorDailyRefreshEnabled= */ false));
+
+        // Selecting the already-active BLUE color still runs while GREEN is staged from Sync,
+        // clearing the staged synced theme and restoring BLUE in SharedPreferences.
+        NtpCustomizationConfigManager.onChromeColorSelectedFromNative(
+                NtpThemeColorId.NTP_COLORS_BLUE, /* shouldResetImageBackground= */ false);
+        assertNull(manager.getSyncedNtpBackgroundData());
+        assertEquals(
+                NtpThemeColorId.NTP_COLORS_BLUE,
+                NtpCustomizationUtils.getNtpThemeColorIdFromSharedPreference());
+        verify(mNtpThemeStateProvider).notifyApplyThemeChanges();
     }
 
     private void tearDownForDseFlipSubcase() {

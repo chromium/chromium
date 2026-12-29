@@ -114,7 +114,12 @@ source_set("themes") {
   if (is_android) {
     public += [ "theme_service_android.h" ]
     sources += [ "theme_service_android.cc" ]
-    deps += [ "//chrome/browser/ui/android/night_mode:jni_headers" ]
+    deps += [
+      "//chrome/browser/ntp_customization:jni_headers",
+      "//chrome/browser/themes/android:theme_utils",
+      "//chrome/browser/ui/android/night_mode:jni_headers",
+      "//third_party/jni_zero",
+    ]
   }
   if (!is_android) {
     deps += [
@@ -188,10 +193,13 @@ source_set("unit_tests") {
     sources += [ "theme_service_android_unittest.cc" ]
     deps += [
       "//chrome/browser/android:window_color_provider_delegate",
+      "//chrome/browser/ntp_customization:jni_headers",
       "//chrome/browser/profiles:profile",
+      "//chrome/browser/themes/android:theme_utils",
       "//chrome/browser/themes/android:unit_tests",
       "//components/profile_metrics",
       "//content/public/browser",
+      "//third_party/jni_zero",
       "//ui/android",
       "//ui/color:mixers",
     ]

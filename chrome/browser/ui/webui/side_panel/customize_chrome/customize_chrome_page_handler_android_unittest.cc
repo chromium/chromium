@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/mock_callback.h"
@@ -24,6 +25,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
@@ -31,6 +33,9 @@
 #include "ui/color/color_provider_source.h"
 #include "ui/color/color_provider_utils.h"
 #include "ui/native_theme/native_theme.h"
+
+// Must come after headers that provide symbols used by @JniType.
+#include "chrome/browser/ntp_customization/jni_headers/NtpCustomizationConfigManager_jni.h"
 
 namespace {
 
@@ -126,6 +131,12 @@ class CustomizeChromePageHandlerAndroidTest : public testing::Test {
 
  protected:
   content::BrowserTaskEnvironment task_environment_;
+  // Declared right after task_environment_ so it resets the process-wide Java
+  // singleton after profile_ is destroyed while the thread pool is still alive.
+  base::ScopedClosureRunner reset_ntp_config_manager_{base::BindOnce([] {
+    NtpCustomizationConfigManagerJni::resetFromNativeForTesting(
+        jni_zero::AttachCurrentThread());
+  })};
   std::unique_ptr<TestingProfile> profile_;
   raw_ptr<ThemeService> theme_service_ = nullptr;
   FakeColorProviderSource color_provider_source_;

@@ -89,6 +89,22 @@ TEST(ThemeUtilsAndroidTest, GenerateAndroidCustomThemeColors) {
                                              BrowserColorVariant::kTonalSpot));
 }
 
+TEST(ThemeUtilsAndroidTest, GenerateAndroidGrayscaleThemeColors) {
+  AndroidCustomThemeColors grayscale = GenerateAndroidGrayscaleThemeColors();
+  for (SkColor color :
+       {grayscale.primary_light, grayscale.primary_dark,
+        grayscale.background_light, grayscale.background_dark}) {
+    EXPECT_EQ(SkColorGetR(color), SkColorGetG(color));
+    EXPECT_EQ(SkColorGetG(color), SkColorGetB(color));
+  }
+  EXPECT_LT(SkColorGetR(grayscale.background_dark),
+            SkColorGetR(grayscale.primary_light));
+  EXPECT_LT(SkColorGetR(grayscale.primary_light),
+            SkColorGetR(grayscale.primary_dark));
+  EXPECT_LT(SkColorGetR(grayscale.primary_dark),
+            SkColorGetR(grayscale.background_light));
+}
+
 TEST(ThemeUtilsAndroidTest, IsValidAndroidChromeColorId) {
   EXPECT_FALSE(IsValidAndroidChromeColorId(-1));
   EXPECT_FALSE(IsValidAndroidChromeColorId(0));

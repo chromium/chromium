@@ -8,7 +8,9 @@
 #include <optional>
 #include <vector>
 
+#include "base/android/device_info.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -17,6 +19,7 @@
 #include "base/values.h"
 #include "chrome/browser/android/chrome_window_color_provider_delegate.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/themes/android/theme_utils_android.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/color/chrome_color_mixers.h"
@@ -30,6 +33,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
@@ -43,7 +47,23 @@
 #include "ui/native_theme/mock_os_settings_provider.h"
 #include "ui/native_theme/native_theme.h"
 
+// Must come after headers that provide symbols used by @JniType.
+#include "chrome/browser/ntp_customization/jni_headers/NtpCustomizationConfigManager_jni.h"
+
 namespace {
+
+// Matches NtpCustomizationUtils.NtpBackgroundType in Java.
+// LINT.IfChange(NtpBackgroundType)
+constexpr int kNtpBackgroundTypeDefault = 0;
+constexpr int kNtpBackgroundTypeImageFromDisk = 1;
+constexpr int kNtpBackgroundTypeChromeColor = 2;
+constexpr int kNtpBackgroundTypeColorFromHex = 4;
+// LINT.ThenChange(//chrome/browser/ntp_customization/java/src/org/chromium/chrome/browser/ntp_customization/NtpCustomizationUtils.java:NtpBackgroundType)
+
+// Matches NtpThemeColorInfo.NtpThemeColorId.NTP_COLORS_BLUE in Java and its
+// seed color in kDynamicCustomizeChromeColors.
+constexpr int kNtpColorsBlueId = 1;
+constexpr SkColor kBlueSeed = SkColorSetRGB(140, 171, 228);
 
 class WindowColorProviderObserver : public ui::ColorProviderSourceObserver {
  public:
@@ -97,6 +117,9 @@ class ThemeServiceAndroidTest : public testing::TestWithParam<bool> {
 
  protected:
   void SetUp() override {
+    NtpCustomizationConfigManagerJni::resetFromNativeForTesting(
+        jni_zero::AttachCurrentThread());
+
     ui::ColorProviderManager::ResetForTesting();
     ui::ColorProviderManager::Get().AppendColorProviderInitializer(
         base::BindRepeating(AddChromeColorMixers));
@@ -124,6 +147,8 @@ class ThemeServiceAndroidTest : public testing::TestWithParam<bool> {
     theme_service_ = nullptr;
     profile_.reset();
     ui::ColorProviderManager::ResetForTesting();
+    NtpCustomizationConfigManagerJni::resetFromNativeForTesting(
+        jni_zero::AttachCurrentThread());
   }
 
   void FlushPostedTasks() {
@@ -502,6 +527,150 @@ TEST_P(ThemeServiceAndroidTest, ProfileDestructionDetachesObservations) {
   // Accessing ColorProviderKey after profile destruction falls back cleanly
   // without touching the destroyed Profile or ThemeService.
   EXPECT_NE(window->get()->GetColorProviderKey().user_color, SK_ColorRED);
+}
+
+TEST_P(ThemeServiceAndroidTest, SyncsColorsVariantsAndDefaultsToJava) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+
+  // 1. Preset syncs asynchronously as `@NtpThemeColorId`, and toggling
+  // `UseDeviceTheme` switches between OS dynamic colors and the stored preset.
+  theme_service_->SetUserColorAndBrowserColorVariant(
+      kBlueSeed, ui::mojom::BrowserColorVariant::kTonalSpot);
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeDefault);
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeChromeColor);
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getThemeColorIdForTesting(env),
+            kNtpColorsBlueId);
+
+  theme_service_->UseDeviceTheme(true);
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeDefault);
+  EXPECT_FALSE(
+      NtpCustomizationConfigManagerJni::shouldSkipOsThemeColorForTesting(env));
+
+  theme_service_->UseDeviceTheme(false);
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeChromeColor);
+
+  // 2. Changing variant away from the preset's variant syncs custom hex colors.
+  constexpr auto kVibrant = ui::mojom::BrowserColorVariant::kVibrant;
+  theme_service_->SetUserColorAndBrowserColorVariant(kBlueSeed, kVibrant);
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeColorFromHex);
+  EXPECT_EQ(
+      static_cast<SkColor>(
+          NtpCustomizationConfigManagerJni::getPrimaryColorLightForTesting(
+              env)),
+      GenerateAndroidCustomThemeColors(kBlueSeed, kVibrant).primary_light);
+
+  // 3. Grayscale syncs neutral achromatic hex colors.
+  theme_service_->SetIsGrayscale(true);
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeColorFromHex);
+  EXPECT_EQ(
+      static_cast<SkColor>(
+          NtpCustomizationConfigManagerJni::getPrimaryColorLightForTesting(
+              env)),
+      GenerateAndroidGrayscaleThemeColors().primary_light);
+
+  // 4. `UseDeviceTheme(false)` + `SetUserColor(nullopt)` ("Default color")
+  // resets Java to `DEFAULT` with `shouldSkipOsThemeColor = true`.
+  theme_service_->UseDeviceTheme(false);
+  theme_service_->SetUserColor(std::nullopt);
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeDefault);
+  EXPECT_TRUE(
+      NtpCustomizationConfigManagerJni::shouldSkipOsThemeColorForTesting(env));
+
+  // 5. `UseDefaultTheme()` ("Reset to Default Chrome") restores following OS
+  // dynamic colors.
+  theme_service_->UseDefaultTheme();
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeDefault);
+  EXPECT_FALSE(
+      NtpCustomizationConfigManagerJni::shouldSkipOsThemeColorForTesting(env));
+}
+
+TEST_P(ThemeServiceAndroidTest, ImageBackgroundPreservationAndReset) {
+  // Ensure the WebUI NTP override is inactive so native NTP image preservation
+  // applies even on desktop-android bots.
+  base::android::device_info::set_is_desktop_for_testing(false);
+  base::ScopedClosureRunner reset_desktop(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+
+  // 1. A color-only reset preserves an active IMAGE_FROM_DISK background.
+  NtpCustomizationConfigManagerJni::setUploadedImageBackgroundForTesting(env);
+  theme_service_->UseDeviceTheme(false);
+  theme_service_->SetUserColor(std::nullopt);
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeImageFromDisk);
+
+  // 2. UseDefaultTheme() clears IMAGE_FROM_DISK to DEFAULT.
+  theme_service_->UseDefaultTheme();
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeDefault);
+
+  // 3. Coalescing UseDefaultTheme() with a color pick clears IMAGE_FROM_DISK
+  // and applies the color.
+  NtpCustomizationConfigManagerJni::setUploadedImageBackgroundForTesting(env);
+  theme_service_->UseDefaultTheme();
+  theme_service_->SetUserColorAndBrowserColorVariant(
+      kBlueSeed, ui::mojom::BrowserColorVariant::kTonalSpot);
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeChromeColor);
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getThemeColorIdForTesting(env),
+            kNtpColorsBlueId);
+
+  // 4. The reset latch is cleared after syncing, so a later color pick leaves a
+  // fresh IMAGE_FROM_DISK intact.
+  NtpCustomizationConfigManagerJni::setUploadedImageBackgroundForTesting(env);
+  theme_service_->SetIsGrayscale(true);
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeImageFromDisk);
+}
+
+TEST_P(ThemeServiceAndroidTest,
+       RemovingPolicyThemeAtRuntimeDoesNotResetJavaTheme) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+
+  profile_->GetTestingPrefService()->SetManagedPref(
+      themes::kPolicyThemeColor, base::Value(static_cast<int>(SK_ColorRED)));
+  NtpCustomizationConfigManagerJni::onChromeColorSelectedFromNative(
+      env, kNtpColorsBlueId, /*shouldResetImageBackground=*/false);
+  ASSERT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeChromeColor);
+
+  // Removing the policy theme while ThemeService has no user theme triggers
+  // HandlePolicyColorUpdate() -> InitFromPrefs() -> UseDefaultTheme(), which
+  // must not reset Java's theme.
+  profile_->GetTestingPrefService()->RemoveManagedPref(
+      themes::kPolicyThemeColor);
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeChromeColor);
+
+  // While a policy theme is active, ThemeService mutations must not overwrite
+  // Java's theme.
+  profile_->GetTestingPrefService()->SetManagedPref(
+      themes::kPolicyThemeColor, base::Value(static_cast<int>(SK_ColorRED)));
+  theme_service_->SetUserColor(SK_ColorGREEN);
+  FlushPostedTasks();
+  EXPECT_EQ(NtpCustomizationConfigManagerJni::getBackgroundTypeForTesting(env),
+            kNtpBackgroundTypeChromeColor);
 }
 
 INSTANTIATE_TEST_SUITE_P(,

@@ -72,6 +72,26 @@ AndroidCustomThemeColors GenerateAndroidCustomThemeColors(
   };
 }
 
+AndroidCustomThemeColors GenerateAndroidGrayscaleThemeColors() {
+  // Android's Java theme layer has no dedicated grayscale mode—it only accepts
+  // a 4-color custom hex quad and synthesizes the rest of the Material 3 theme
+  // via `DynamicColorsOptions.Builder.setContentBasedSource()`. Meanwhile,
+  // C++'s grayscale theme (`AddBaselinePalette` +
+  // `AddGrayscaleSysColorOverrides`) is implemented as `ColorMixer` overrides
+  // rather than a seed-generated `ui::Palette`. Approximate it with a chroma-0
+  // neutral palette so Java receives achromatic (R == G == B) colors without a
+  // tint, using Tone 67 for `primary_dark` to match
+  // `GenerateAndroidCustomThemeColors()` and Neutral 92 / 6 for the NTP
+  // background to match Android's default NTP surface tones.
+  ui::TonalPalette grayscale(/*hue=*/0.0, /*chroma=*/0.0);
+  return AndroidCustomThemeColors{
+      .primary_light = grayscale.get(40),
+      .primary_dark = grayscale.get(67),
+      .background_light = grayscale.get(92),
+      .background_dark = grayscale.get(6),
+  };
+}
+
 bool IsValidAndroidChromeColorId(int android_chrome_color_id) {
   return android_chrome_color_id >= 1 &&
          static_cast<size_t>(android_chrome_color_id) <=

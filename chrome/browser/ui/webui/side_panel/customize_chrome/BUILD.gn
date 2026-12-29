@@ -177,7 +177,11 @@ source_set("unit_tests") {
   ]
   if (is_android) {
     sources += [ "customize_chrome_page_handler_android_unittest.cc" ]
-    deps += [ "//ui/color" ]
+    deps += [
+      "//chrome/browser/ntp_customization:jni_headers",
+      "//third_party/jni_zero",
+      "//ui/color",
+    ]
   } else {
     sources += [ "customize_chrome_page_handler_unittest.cc" ]
     deps += [

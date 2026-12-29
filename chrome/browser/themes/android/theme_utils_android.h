@@ -32,6 +32,10 @@ AndroidCustomThemeColors GenerateAndroidCustomThemeColors(
     SkColor seed_color,
     ui::mojom::BrowserColorVariant variant);
 
+// Generates the light and dark primary and background colors for Android Java
+// custom theme customization using a neutral grayscale palette.
+AndroidCustomThemeColors GenerateAndroidGrayscaleThemeColors();
+
 // Returns whether `android_chrome_color_id` is one of Android's 9 Chrome colors
 // (`@NtpThemeColorId`, 1..9).
 bool IsValidAndroidChromeColorId(int android_chrome_color_id);

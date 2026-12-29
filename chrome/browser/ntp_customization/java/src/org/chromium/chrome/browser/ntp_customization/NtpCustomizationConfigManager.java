@@ -14,6 +14,9 @@ import android.graphics.Bitmap;
 import androidx.annotation.ColorInt;
 import androidx.annotation.VisibleForTesting;
 
+import org.jni_zero.CalledByNative;
+import org.jni_zero.CalledByNativeForTesting;
+
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ResettersForTesting;
@@ -43,6 +46,7 @@ import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgrou
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.url_constants.UrlOverrideUtils;
 
 import java.util.List;
 import java.util.concurrent.Executor;
@@ -977,5 +981,178 @@ public class NtpCustomizationConfigManager {
 
     public @Nullable NtpBackgroundDataBase getSyncedNtpBackgroundData() {
         return mSyncedNtpBackgroundData;
+    }
+
+    /**
+     * Called from C++ {@code ThemeServiceAndroid} when a Chrome preset color theme is selected
+     * (e.g. from the WebUI Customize Chrome side panel).
+     *
+     * @param themeColorId The selected preset color ID.
+     * @param shouldResetImageBackground True if a coalesced {@code UseDefaultTheme()} should clear
+     *     an active or staged NTP image background before applying the color.
+     */
+    @CalledByNative
+    @VisibleForTesting
+    static void onChromeColorSelectedFromNative(
+            @NtpThemeColorId int themeColorId, boolean shouldResetImageBackground) {
+        getInstance()
+                .applyThemeFromNative(
+                        shouldResetImageBackground,
+                        /* skipOsThemeColor= */ false,
+                        new NtpBackgroundDataColor(
+                                PlatformType.ANDROID,
+                                themeColorId,
+                                /* isChromeColorDailyRefreshEnabled= */ false));
+    }
+
+    /**
+     * Called from C++ {@code ThemeServiceAndroid} when a custom seed color or grayscale theme is
+     * selected (e.g. from the WebUI Customize Chrome side panel).
+     *
+     * @param primaryLight Primary color in light mode.
+     * @param primaryDark Primary color in dark mode.
+     * @param backgroundLight Background color in light mode.
+     * @param backgroundDark Background color in dark mode.
+     * @param shouldResetImageBackground True if a coalesced {@code UseDefaultTheme()} should clear
+     *     an active or staged NTP image background before applying the color.
+     */
+    @CalledByNative
+    @VisibleForTesting
+    static void onCustomColorSelectedFromNative(
+            @ColorInt int primaryLight,
+            @ColorInt int primaryDark,
+            @ColorInt int backgroundLight,
+            @ColorInt int backgroundDark,
+            boolean shouldResetImageBackground) {
+        getInstance()
+                .applyThemeFromNative(
+                        shouldResetImageBackground,
+                        /* skipOsThemeColor= */ false,
+                        new NtpBackgroundDataCustomizedColor(
+                                PlatformType.ANDROID,
+                                primaryLight,
+                                primaryDark,
+                                backgroundLight,
+                                backgroundDark));
+    }
+
+    /**
+     * Called from C++ {@code ThemeServiceAndroid} when the default theme or default color is
+     * selected (e.g. from the WebUI Customize Chrome side panel).
+     *
+     * @param shouldResetImageBackground True when invoked from {@code UseDefaultTheme()} ("Reset to
+     *     default Chrome"), which resets an active NTP image background; false for a color-only
+     *     reset, which preserves an active NTP image background.
+     * @param skipOsThemeColor True to skip OS dynamic wallpaper colors and use Chrome's baseline
+     *     blue; false to follow OS dynamic wallpaper colors.
+     */
+    @CalledByNative
+    @VisibleForTesting
+    static void onDefaultThemeSelectedFromNative(
+            boolean shouldResetImageBackground, boolean skipOsThemeColor) {
+        getInstance()
+                .applyThemeFromNative(
+                        shouldResetImageBackground, skipOsThemeColor, /* backgroundData= */ null);
+    }
+
+    private boolean hasActiveOrStagedImageBackground() {
+        @NtpBackgroundType int effectiveType = mBackgroundType;
+        if (mIsPersistedThemeReplacedBySync) {
+            effectiveType =
+                    mSyncedNtpBackgroundData != null
+                            ? mSyncedNtpBackgroundData.getBackgroundType()
+                            : NtpBackgroundType.DEFAULT;
+        }
+        return effectiveType == IMAGE_FROM_DISK || effectiveType == THEME_COLLECTION;
+    }
+
+    private void applyThemeFromNative(
+            boolean shouldResetImageBackground,
+            boolean skipOsThemeColor,
+            @Nullable NtpBackgroundDataBase backgroundData) {
+        // ThemeServiceAndroid blocks an active BrowserThemeColor via UsingPolicyTheme(), but Java
+        // caches both policies in NtpCustomizationPolicyManager until restart. Check here to
+        // avoid mutating state or recreating Activities if BrowserThemeColor was cleared
+        // mid-session, or when NTPCustomBackgroundEnabled is false (WebUI still allows color picks,
+        // while Java disables and wipes all NTP theme colors).
+        if (!NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy()
+                || NtpCustomizationUtils.getEffectivePolicyThemeColor() != null) {
+            return;
+        }
+        // Color-only picks in WebUI preserve an active or staged native NTP background image so the
+        // Java UI keeps the image's extracted theme color; only "Reset to default Chrome" clears
+        // it. When the WebUI NTP override is active, any saved native NTP image is legacy and
+        // should not block WebUI color picks.
+        if (!shouldResetImageBackground
+                && !UrlOverrideUtils.isWebUiNtpOverrideEnabled()
+                && hasActiveOrStagedImageBackground()) {
+            return;
+        }
+
+        // isIdentical() compares the background type via equals(), so no separate mBackgroundType
+        // check is needed.
+        assert (mNtpBackgroundData == null) == (mBackgroundType == NtpBackgroundType.DEFAULT);
+        boolean isSameBackground =
+                mNtpBackgroundData == null
+                        ? backgroundData == null
+                        : mNtpBackgroundData.isIdentical(backgroundData);
+        // No-op if the active theme and OS-color setting already match (and no pending Sync update
+        // has replaced persisted prefs), avoiding redundant Activity recreations and outbound Sync
+        // commits. Checked here rather than in C++ (like maybeClearForSyncedBackground()) because
+        // this state lives only in Java and can diverge from ThemeService.
+        if (!mIsPersistedThemeReplacedBySync
+                && isSameBackground
+                && NtpCustomizationUtils.shouldSkipOsThemeColor() == skipOsThemeColor) {
+            return;
+        }
+        onBackgroundDataChanged(backgroundData);
+        if (skipOsThemeColor) {
+            NtpCustomizationUtils.setShouldSkipOsThemeColor(/* skip= */ true);
+        }
+        // Recreate the Activity to safely apply the new background AND the new OS-level dynamic
+        // theme colors together.
+        NtpThemeStateProvider.getInstance().notifyApplyThemeChanges();
+    }
+
+    @CalledByNativeForTesting
+    private static @NtpBackgroundType int getBackgroundTypeForTesting() {
+        return getInstance().getBackgroundType();
+    }
+
+    @CalledByNativeForTesting
+    private static boolean shouldSkipOsThemeColorForTesting() {
+        return NtpCustomizationUtils.shouldSkipOsThemeColor();
+    }
+
+    @CalledByNativeForTesting
+    private static @NtpThemeColorId int getThemeColorIdForTesting() {
+        return NtpCustomizationUtils.getNtpThemeColorIdFromSharedPreference();
+    }
+
+    @CalledByNativeForTesting
+    private static @ColorInt int getPrimaryColorLightForTesting() {
+        Integer color = NtpCustomizationUtils.getCustomizedPrimaryColorFromSharedPreference();
+        return color != null ? color : 0;
+    }
+
+    @CalledByNativeForTesting
+    private static void setUploadedImageBackgroundForTesting() {
+        NtpCustomizationConfigManager manager = getInstance();
+        manager.mBackgroundType = IMAGE_FROM_DISK;
+        // Populate mNtpBackgroundData directly (without calling initImageFromDisk()) to keep the
+        // invariant with mBackgroundType without starting an async disk read.
+        manager.mNtpBackgroundData =
+                new NtpBackgroundDataUploadImage(
+                        PlatformType.ANDROID,
+                        /* backgroundImageInfo= */ null,
+                        /* bitmap= */ null,
+                        /* primaryColor= */ null,
+                        /* fileIdHash= */ null,
+                        manager.mProfileBaseName);
+    }
+
+    @CalledByNativeForTesting
+    private static void resetFromNativeForTesting() {
+        getInstance().resetForTesting(); // IN-TEST
     }
 }
