@@ -7,7 +7,9 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <map>
 #include <set>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -1126,6 +1128,95 @@ TEST_F(RedactionToolTest, RedactBluetoothDeviceName) {
 )";
 
   EXPECT_EQ(redactor_.Redact(bluetooth_log_with_pii), expected_redacted_log);
+}
+
+TEST_F(RedactionToolTest, RedactPrinterDeviceIdSerialNumbers) {
+  // Standard IEEE 1284 serial keys (SERN, SN, SERIALNUMBER) in USB Device IDs.
+  EXPECT_EQ(
+      "MFG:HEWLETT-PACKARD;MDL:DESKJET 970C;CMD:MLC,PCL,PML;CLASS:PRINTER;"
+      "DESCRIPTION:Hewlett-Packard DeskJet 970C;SERN:(Serial: 1);",
+      redactor_.Redact(
+          "MFG:HEWLETT-PACKARD;MDL:DESKJET 970C;CMD:MLC,PCL,PML;CLASS:PRINTER;"
+          "DESCRIPTION:Hewlett-Packard DeskJet 970C;SERN:US970CSEPROF;"));
+  EXPECT_EQ(
+      "MFG:HP;MDL:HP LaserJet Pro M404n;CMD:PCL6,PCL5,PDF;CLS:PRINTER;"
+      "SN:(Serial: 2);",
+      redactor_.Redact(
+          "MFG:HP;MDL:HP LaserJet Pro M404n;CMD:PCL6,PCL5,PDF;CLS:PRINTER;"
+          "SN:VNB3K12345;"));
+  EXPECT_EQ(
+      "MFG:Brother;MDL:HL-L2350DW series;CMD:PJL,PCL,PCLXL,URF;CLS:PRINTER;"
+      "SERIALNUMBER:(Serial: 3);",
+      redactor_.Redact(
+          "MFG:Brother;MDL:HL-L2350DW series;CMD:PJL,PCL,PCLXL,URF;CLS:PRINTER;"
+          "SERIALNUMBER:U63878L9N123456;"));
+
+  // Serial key at the start of the Device ID (no leading semicolon).
+  EXPECT_EQ("returned USB device ID: SN:(Serial: 4);MFG:EPSON;MDL:ET-2700;",
+            redactor_.Redact(
+                "returned USB device ID: SN:XYZ987654;MFG:EPSON;MDL:ET-2700;"));
+  EXPECT_EQ("SERN:(Serial: 1);MFG:HP;MDL:DESKJET 970C;",
+            redactor_.Redact("SERN:US970CSEPROF;MFG:HP;MDL:DESKJET 970C;"));
+
+  // Serial key at the end of the Device ID without a trailing semicolon.
+  EXPECT_EQ("MFG:HP;MDL:LaserJet;SN:(Serial: 2)",
+            redactor_.Redact("MFG:HP;MDL:LaserJet;SN:VNB3K12345"));
+  EXPECT_EQ(
+      "MFG:HP;MDL:LaserJet;SERN:(Serial: 1)\nnext line",
+      redactor_.Redact("MFG:HP;MDL:LaserJet;SERN:US970CSEPROF\nnext line"));
+  EXPECT_EQ("device_id=\"MFG:HP;SN:(Serial: 2)\" extra=1",
+            redactor_.Redact("device_id=\"MFG:HP;SN:VNB3K12345\" extra=1"));
+  EXPECT_EQ("[MFG:HP;SERN:(Serial: 1)] extra=1",
+            redactor_.Redact("[MFG:HP;SERN:US970CSEPROF] extra=1"));
+
+  // Adjacent serial keys in the same Device ID, with and without trailing ';'.
+  EXPECT_EQ("MFG:HP;SERN:(Serial: 5);SN:(Serial: 6);CLS:PRINTER;",
+            redactor_.Redact("MFG:HP;SERN:ABC123;SN:XYZ789;CLS:PRINTER;"));
+  EXPECT_EQ("MFG:HP;SERN:(Serial: 5);SN:(Serial: 6)",
+            redactor_.Redact("MFG:HP;SERN:ABC123;SN:XYZ789"));
+
+  // Case-insensitive keys and values with spaces or punctuation.
+  EXPECT_EQ("MFG:HP; sern : (Serial: 7) ;MDL:DeskJet;",
+            redactor_.Redact("MFG:HP; sern : CN-1234_5678 ;MDL:DeskJet;"));
+  EXPECT_EQ("MFG:HP;sn: (Serial: 8);",
+            redactor_.Redact("MFG:HP;sn: VNB3K 12345;"));
+
+  // Empty or whitespace-only values are left intact.
+  EXPECT_EQ("MFG:HP;SERN:;MDL:DeskJet;",
+            redactor_.Redact("MFG:HP;SERN:;MDL:DeskJet;"));
+  EXPECT_EQ("MFG:HP;SN:   ;MDL:DeskJet;",
+            redactor_.Redact("MFG:HP;SN:   ;MDL:DeskJet;"));
+
+  // Non-printer SN/SERN-like text and partial word matches are not redacted.
+  EXPECT_EQ("iwlwifi: rx sn: 1234", redactor_.Redact("iwlwifi: rx sn: 1234"));
+  EXPECT_EQ("un:abcd,sn:1234", redactor_.Redact("un:abcd,sn:1234"));
+  EXPECT_EQ("SCN:123-45-6789;ASN:64512;USERN:alice;",
+            redactor_.Redact("SCN:123-45-6789;ASN:64512;USERN:alice;"));
+  EXPECT_EQ("line ending with;\nSN: 12345",
+            redactor_.Redact("line ending with;\nSN: 12345"));
+
+  // GSC serial hash pattern continues to redact as a single serial, even when
+  // followed by a semicolon on the same line.
+  EXPECT_EQ("SN: (Serial: 9)",
+            redactor_.Redact("SN: ffffffff ffffffff ffffffff"));
+  EXPECT_EQ("SN: (Serial: 9); status=ok",
+            redactor_.Redact("SN: ffffffff ffffffff ffffffff; status=ok"));
+
+  // Respects PIIType::kSerial exclusion in RedactAndKeepSelected.
+  const std::string raw_device_id =
+      "MFG:HP;MDL:LaserJet;SERN:US970CSEPROF;SN:VNB3K12345;";
+  EXPECT_EQ(raw_device_id, redactor_.RedactAndKeepSelected(
+                               raw_device_id, PIITypeSet{PIIType::kSerial}));
+
+  // Detect() reports IEEE 1284 serial values under PIIType::kSerial without
+  // duplicating or splitting GSC serials.
+  const std::map<PIIType, std::set<std::string>> expected_detected = {
+      {PIIType::kSerial,
+       {"US970CSEPROF", "VNB3K12345", "ffffffff ffffffff ffffffff"}},
+  };
+  EXPECT_EQ(expected_detected,
+            redactor_.Detect("MFG:HP;SERN:US970CSEPROF;SN:VNB3K12345\n"
+                             "SN: ffffffff ffffffff ffffffff\n"));
 }
 
 }  // namespace redaction

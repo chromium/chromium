@@ -34,3 +34,7 @@ md 0x4000 16
 [   11.929997] input: (Bluetooth HID Device: 3) as /devices/virtual/misc/uhid/0005:05AC:0255.000B/input/input29
 [   11.930845] apple 0005:05AC:0255.000B: input,hidraw8: BLUETOOTH HID v0.50 Keyboard [(Bluetooth HID Device: 3)] on (MAC OUI=c4:75:ab IFACE=24)
 [   12.345678] some_device: input,hidraw0: BLUETOOTH HID v1.11 Mouse [(Bluetooth HID Device: 4)] on (MAC OUI=12:34:56 IFACE=78)
+# Printer Device IDs
+[1765800000.123] Printer: [EVENT] usb_printer_detector.cc:190 Brother HL-L2350DW returned USB device ID: MFG:Brother;MDL:HL-L2350DW series;CMD:PJL,PCL,PCLXL,URF;CLS:PRINTER;SERIALNUMBER:(Serial: 1);
+[1765800001.456] Printer: [EVENT] usb_printer_detector.cc:190 HP DeskJet 970C returned USB device ID: MFG:HEWLETT-PACKARD;MDL:DESKJET 970C;CMD:MLC,PCL,PML;CLASS:PRINTER;DESCRIPTION:Hewlett-Packard DeskJet 970C;SERN:(Serial: 2);
+[1765800002.789] Printer: [EVENT] usb_printer_detector.cc:190 HP LaserJet Pro M404n returned USB device ID: MFG:HP;MDL:HP LaserJet Pro M404n;CMD:PCL6,PCL5,PDF;CLS:PRINTER;SN:(Serial: 3);

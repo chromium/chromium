@@ -334,6 +334,21 @@ CustomPatternWithAlias kCustomPatternsWithContext[] = {
      R"xxx((.*?))xxx",
      PIIType::kSerial},
 
+    // IEEE 1284 printer Device ID serial numbers (SERN and SN keys;
+    // SERIALNUMBER is covered by the generic serial pattern above). Match
+    // semicolon-delimited key-value pairs so non-printer "SN:" values (such
+    // as GSC serial hashes or sequence numbers) are not affected.
+    {"Serial",
+     R"xxx((?i-s)(\b(?:sern|sn)[ \t]*:[ \t]*))xxx"
+     R"xxx(([^;()"'\[\]\s\r\n](?:[^;()"'\[\]\r\n]*[^;()"'\[\]\s\r\n])?))xxx"
+     R"xxx(([ \t]*;))xxx",
+     PIIType::kSerial},
+    {"Serial",
+     R"xxx((?i-s)(;[ \t]*(?:sern|sn)[ \t]*:[ \t]*))xxx"
+     R"xxx(([^;()"'\[\]\s\r\n](?:[^;()"'\[\]\r\n]*[^;()"'\[\]\s\r\n])?))xxx"
+     R"xxx(([ \t]*(?:"|'|\)|\]|\r|\n|$)))xxx",
+     PIIType::kSerial},
+
     // Memory dump from GSC log.
     {"Memory Dump",
      R"xxx((\[\s*[0-9]+\.[0-9]+\]\s+)(0x[0-9a-zA-Z-]{8}:\s+[0-9a-zA-Z-]{8})xxx"
