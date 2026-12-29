@@ -16,7 +16,7 @@ cargo_crate("lib") {
       "//third_party/rust/chromium_crates_io/vendor/getrandom-v0_4/src/lib.rs"
   sources = [
     "//third_party/rust/chromium_crates_io/vendor/getrandom-v0_4/src/backends.rs",
-    "//third_party/rust/chromium_crates_io/vendor/getrandom-v0_4/src/backends/apple_other.rs",
+    "//third_party/rust/chromium_crates_io/vendor/getrandom-v0_4/src/backends/apple.rs",
     "//third_party/rust/chromium_crates_io/vendor/getrandom-v0_4/src/backends/custom.rs",
     "//third_party/rust/chromium_crates_io/vendor/getrandom-v0_4/src/backends/efi_rng.rs",
     "//third_party/rust/chromium_crates_io/vendor/getrandom-v0_4/src/backends/esp_idf.rs",
@@ -59,7 +59,7 @@ cargo_crate("lib") {
   cargo_pkg_name = "getrandom"
   cargo_pkg_description = "A small cross-platform library for retrieving random data from system source"
   cargo_pkg_repository = "https://github.com/rust-random/getrandom"
-  cargo_pkg_version = "0.4.3"
+  cargo_pkg_version = "0.4.4"
 
   allow_unsafe = true
 

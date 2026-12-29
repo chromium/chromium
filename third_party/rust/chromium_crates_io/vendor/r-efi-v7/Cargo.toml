@@ -6,13 +6,13 @@
 # by `tools/crates/run_gnrt.py vendor`. Do not edit!
 #
 # This is an empty placeholder that has replaced the
-# `r-efi-6.0.0` crate.
+# `r-efi-7.2.0` crate.
 #
 # See `//tools/crates/gnrt/removed_crate.md` to learn more.
 
 [package]
 name = "r-efi"
-version = "6.0.0"
+version = "7.2.0"
 
 [package.metadata.gnrt]
 is_placeholder = true

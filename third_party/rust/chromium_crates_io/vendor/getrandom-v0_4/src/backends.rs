@@ -43,14 +43,13 @@ cfg_if! {
         pub use esp_idf::*;
     } else if #[cfg(any(
         target_os = "haiku",
-        target_os = "redox",
         target_os = "nto",
         target_os = "aix",
+        target_os = "qnx",
     ))] {
         mod use_file;
         pub use use_file::*;
     } else if #[cfg(any(
-        target_os = "macos",
         target_os = "openbsd",
         target_os = "vita",
         target_os = "emscripten",
@@ -113,6 +112,8 @@ cfg_if! {
         target_os = "hurd",
         target_os = "illumos",
         target_os = "cygwin",
+        target_os = "nuttx",
+        target_os = "redox",
         // Check for target_arch = "arm" to only include the 3DS. Does not
         // include the Nintendo Switch (which is target_arch = "aarch64").
         all(target_os = "horizon", target_arch = "arm"),
@@ -129,13 +130,14 @@ cfg_if! {
         mod fuchsia;
         pub use fuchsia::*;
     } else if #[cfg(any(
+        target_os = "macos",
         target_os = "ios",
         target_os = "visionos",
         target_os = "watchos",
         target_os = "tvos",
     ))] {
-        mod apple_other;
-        pub use apple_other::*;
+        mod apple;
+        pub use apple::*;
     } else if #[cfg(all(target_arch = "wasm32", target_os = "wasi"))] {
         cfg_if! {
             if #[cfg(target_env = "p1")] {
@@ -149,7 +151,7 @@ cfg_if! {
     } else if #[cfg(target_os = "hermit")] {
         mod hermit;
         pub use hermit::*;
-    } else if #[cfg(all(target_arch = "x86_64", target_os = "motor"))] {
+    } else if #[cfg(all(target_arch = "x86_64", any(target_os = "motor", target_env = "sgx")))] {
         mod rdrand;
         pub use rdrand::*;
     } else if #[cfg(target_os = "vxworks")] {
@@ -164,9 +166,6 @@ cfg_if! {
     } else if #[cfg(windows)] {
         mod windows;
         pub use windows::*;
-    } else if #[cfg(all(target_arch = "x86_64", target_env = "sgx"))] {
-        mod rdrand;
-        pub use rdrand::*;
     } else if #[cfg(all(target_family = "wasm", any(target_os = "unknown", target_os = "none")))] {
         cfg_if! {
             if #[cfg(feature = "wasm_js")] {

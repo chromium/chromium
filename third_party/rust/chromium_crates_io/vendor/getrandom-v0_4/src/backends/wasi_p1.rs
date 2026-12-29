@@ -26,7 +26,7 @@ pub fn fill_inner(dest: &mut [MaybeUninit<u8>]) -> Result<(), Error> {
     match ret {
         0 => Ok(()),
         // WASI functions should return positive error codes which are smaller than `MAX_ERROR_CODE`
-        code if code <= MAX_ERROR_CODE => Err(Error::from_neg_error_code(-code)),
+        code @ 1..=MAX_ERROR_CODE => Err(Error::from_neg_error_code(-code)),
         _ => Err(Error::UNEXPECTED),
     }
 }

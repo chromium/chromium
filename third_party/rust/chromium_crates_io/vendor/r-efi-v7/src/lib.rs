@@ -6,6 +6,6 @@
 // by `tools/crates/run_gnrt.py vendor`. Do not edit!
 //
 // This is an empty placeholder that has replaced the
-// `r-efi-6.0.0` crate.
+// `r-efi-7.2.0` crate.
 //
 // See `//tools/crates/gnrt/removed_crate.md` to learn more.

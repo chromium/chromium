@@ -4,6 +4,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.4] - 2026-12-07
+### Added
+- Apache NuttX support ([#861])
+- Support for `target_os = "qnx"` via the `use_file` backend ([#884])
+
+### Fixed
+- Deprecation warning for `libc::INT_MAX` [#868]
+- Compilation error caused by custom backend errors when backend is
+  overridden using `getrandom_backend` configuration flag ([#876])
+- Signature of `esp_fill_random` extern function in `esp_idf` backend ([#885])
+- Handling of unexpected error values in `wasi_p1` backend ([#885])
+
+### Changed
+- Bumped `r-efi` dependency to v7 ([#869])
+- Removed `wasm-bindgen-test` dev dependency ([#870])
+- Use `libc::getrandom` on Redox instead of reading `/dev/urandom` ([#871])
+- Use `CCRandomGenerateBytes` on macOS instead of `getentropy` ([#879])
+
+### Removed
+- `getrandom::implementation::{u32, u64}` attribute macros ([#882])
+
+[0.4.4]: https://github.com/rust-random/getrandom/compare/v0.4.3...v0.4.4
+[#861]: https://github.com/rust-random/getrandom/pull/861
+[#868]: https://github.com/rust-random/getrandom/pull/868
+[#869]: https://github.com/rust-random/getrandom/pull/869
+[#870]: https://github.com/rust-random/getrandom/pull/870
+[#871]: https://github.com/rust-random/getrandom/pull/871
+[#876]: https://github.com/rust-random/getrandom/pull/876
+[#879]: https://github.com/rust-random/getrandom/pull/879
+[#882]: https://github.com/rust-random/getrandom/pull/882
+[#884]: https://github.com/rust-random/getrandom/pull/884
+[#885]: https://github.com/rust-random/getrandom/pull/885
+
 ## [0.4.3] - 2026-06-17
 ### Added
 - `wasm64-unknown-unknown` target support for `wasm_js` backend [#848]

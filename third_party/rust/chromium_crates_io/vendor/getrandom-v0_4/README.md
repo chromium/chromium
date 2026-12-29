@@ -36,7 +36,7 @@ fn get_random_u128() -> Result<u128, getrandom::Error> {
 | Linux, Android     | `*‑linux‑*`        | [`getrandom`][1] system call if available, otherwise [`/dev/urandom`][2] after successfully polling `/dev/random`
 | Windows 10+        | `*‑windows‑*`      | [`ProcessPrng`]
 | Windows 7, 8       | `*-win7‑windows‑*` | [`RtlGenRandom`]
-| macOS              | `*‑apple‑darwin`   | [`getentropy`][3]
+| macOS              | `*‑apple‑darwin`   | [`CCRandomGenerateBytes`]
 | iOS, tvOS, watchOS | `*‑apple‑{ios,tvos,watchos}` | [`CCRandomGenerateBytes`]
 | FreeBSD            | `*‑freebsd`        | [`getrandom`][5]
 | OpenBSD            | `*‑openbsd`        | [`getentropy`][7]
@@ -45,7 +45,7 @@ fn get_random_u128() -> Result<u128, getrandom::Error> {
 | Solaris            | `*‑solaris`        | [`getrandom`][11] with `GRND_RANDOM`
 | illumos            | `*‑illumos`        | [`getrandom`][12]
 | Fuchsia OS         | `*‑fuchsia`        | [`cprng_draw`]
-| Redox              | `*‑redox`          | `/dev/urandom`
+| Redox              | `*‑redox`          | `getrandom`
 | Haiku              | `*‑haiku`          | `/dev/urandom` (identical to `/dev/random`)
 | Hermit             | `*-hermit`         | [`sys_read_entropy`]
 | Hurd               | `*-hurd-*`         | [`getrandom`][17]
@@ -59,6 +59,7 @@ fn get_random_u128() -> Result<u128, getrandom::Error> {
 | ESP-IDF            | `*‑espidf`         | [`esp_fill_random`] WARNING: see "Early Boot" section below
 | PS Vita            | `*-vita-*`         | [`getentropy`][19]
 | QNX Neutrino       | `*‑nto-qnx*`       | [`/dev/urandom`][14] (identical to `/dev/random`)
+| QNX SDP 8.0        | `*-qnx`            | [`/dev/urandom`][21] (identical to `/dev/random`)
 | AIX                | `*-ibm-aix`        | [`/dev/urandom`][15]
 | Cygwin             | `*-cygwin`         | [`getrandom`][20] (based on [`RtlGenRandom`])
 | Motor OS           | `x86_64-unknown-motor` | [`RDRAND`]
@@ -197,10 +198,11 @@ unsafe extern "Rust" fn __getrandom_v03_custom(
 ### Externally Implemented Interface
 
 Using the nightly-only feature [`extern_item_impls`] it is possible to provide
-a custom backend for `getrandom`, even to override an existing first-party implementation.
+a custom backend for `getrandom` without relying on unsafe code.
+
 First, enable the `extern_impl` opt-in backend to allow usage of this nightly feature.
-Then, you may provide implementations for `fill_uninit`, `u32`, and/or `u64`
-with an attribute macro from the `implementation` module.
+Next, somewhere in your code provide a custom implementation for `fill_uninit` using
+the attribute macro from the `implementation` module:
 
 [`extern_item_impls`]: https://github.com/rust-lang/rust/issues/125418
 
@@ -219,12 +221,6 @@ fn my_fill_uninit_implementation(
 
 For further details on what a suitable implementation for `fill_uninit` may look
 like, see [custom backend].
-
-`getrandom` will provide a default implementation for `u32` and `u64`, but does
-not currently provide a default for `fill_uninit`, even if one is normally
-available for the current target. If no implementation is available,
-a compilation error will be raised with instructions for how to provide
-an implementation.
 
 ### Unsupported backend
 
@@ -365,8 +361,6 @@ dual licensed as above, without any additional terms or conditions.
 
 [1]: https://manned.org/getrandom.2
 [2]: https://manned.org/urandom.4
-[3]: https://www.unix.com/man-page/mojave/2/getentropy/
-[4]: https://www.unix.com/man-page/mojave/4/urandom/
 [5]: https://www.freebsd.org/cgi/man.cgi?query=getrandom&manpath=FreeBSD+12.0-stable
 [7]: https://man.openbsd.org/getentropy.2
 [8]: https://man.netbsd.org/sysctl.7
@@ -381,6 +375,7 @@ dual licensed as above, without any additional terms or conditions.
 [18]: https://github.com/rust3ds/shim-3ds/commit/b01d2568836dea2a65d05d662f8e5f805c64389d
 [19]: https://github.com/vitasdk/newlib/blob/2d869fe47aaf02b8e52d04e9a2b79d5b210fd016/newlib/libc/sys/vita/getentropy.c
 [20]: https://github.com/cygwin/cygwin/blob/main/winsup/cygwin/libc/getentropy.cc
+[21]: https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/manual/dev_random.html
 
 [`ProcessPrng`]: https://learn.microsoft.com/en-us/windows/win32/seccng/processprng
 [`RtlGenRandom`]: https://learn.microsoft.com/en-us/windows/win32/api/ntsecapi/nf-ntsecapi-rtlgenrandom

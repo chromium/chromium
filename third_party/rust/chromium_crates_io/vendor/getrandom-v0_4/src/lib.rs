@@ -10,6 +10,7 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(getrandom_backend = "efi_rng", feature(uefi_std))]
+#![cfg_attr(getrandom_backend = "extern_impl", allow(incomplete_features))]
 #![cfg_attr(getrandom_backend = "extern_impl", feature(extern_item_impls))]
 
 #[macro_use]
@@ -59,7 +60,7 @@ pub use crate::error::{Error, RawOsError};
 /// ```
 #[cfg(getrandom_backend = "extern_impl")]
 pub mod implementation {
-    pub use crate::backends::extern_impl::{fill_uninit, u32, u64};
+    pub use crate::backends::extern_impl::fill_uninit;
 }
 
 /// Fill `dest` with random bytes from the system's preferred random number source.

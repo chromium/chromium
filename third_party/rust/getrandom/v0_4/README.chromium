@@ -1,7 +1,7 @@
 Name: getrandom
 URL: https://crates.io/crates/getrandom
-Version: 0.4.3
-Revision: 5e7cd5733536844a9856dc7259bd4696bbe5e3ae
+Version: 0.4.4
+Revision: c825e843b9fc1dd4b9b678241faeb4114efc0bf3
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: Apache-2.0
 License File: //third_party/rust/chromium_crates_io/vendor/getrandom-v0_4/LICENSE-APACHE
