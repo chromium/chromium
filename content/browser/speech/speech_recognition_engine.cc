@@ -12,6 +12,10 @@ void SpeechRecognitionEngine::set_delegate(Delegate* delegate) {
   delegate_ = delegate;
 }
 
+bool SpeechRecognitionEngine::UsesContinuousSilenceTimeouts() const {
+  return true;
+}
+
 void SpeechRecognitionEngine::SetAudioParameters(
     media::AudioParameters audio_parameters) {
   audio_parameters_ = audio_parameters;

@@ -275,6 +275,10 @@ int OnDeviceSpeechRecognitionEngine::GetDesiredAudioChunkDurationMs() const {
   return kAudioPacketIntervalMs;
 }
 
+bool OnDeviceSpeechRecognitionEngine::UsesContinuousSilenceTimeouts() const {
+  return false;
+}
+
 void OnDeviceSpeechRecognitionEngine::Core::CreateModelClient(
     GlobalRenderFrameHostId global_id,
     media::mojom::SpeechRecognitionQuality quality,

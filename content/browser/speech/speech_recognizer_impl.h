@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_SPEECH_SPEECH_RECOGNIZER_IMPL_H_
 #define CONTENT_BROWSER_SPEECH_SPEECH_RECOGNIZER_IMPL_H_
 
+#include <stdint.h>
+
 #include <memory>
 #include <string>
 
@@ -112,7 +114,7 @@ class CONTENT_EXPORT SpeechRecognizerImpl
   FSMState NotFeasible(const FSMEventArgs& event_args) override;
 
   // Returns the time span of captured audio samples since the start of capture.
-  int GetElapsedTimeMs() const;
+  int64_t GetElapsedTimeMs() const;
 
   // Fills in missing result timestamps from the endpointer's speech onset and
   // offset, then sends the results to the listener. A final result covers the
@@ -162,10 +164,11 @@ class CONTENT_EXPORT SpeechRecognizerImpl
   int sample_rate_;
   speech::Endpointer endpointer_;
   scoped_refptr<media::AudioCapturerSource> audio_capturer_source_;
-  int num_samples_recorded_;
+  int64_t num_samples_recorded_ = 0;
   base::TimeDelta last_result_end_time_;
   float audio_level_;
   bool provisional_results_;
+  const bool enforce_silence_timeouts_;
   bool end_of_utterance_;
   std::string device_id_;
   media::AudioParameters audio_parameters_;

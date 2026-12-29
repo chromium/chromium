@@ -31,6 +31,7 @@
 #include "base/threading/thread.h"
 #include "base/time/time.h"
 #include "content/browser/speech/network_speech_recognition_engine_impl.h"
+#include "content/browser/speech/speech_recognition_engine.h"
 #include "content/public/browser/google_streaming_api.pb.h"
 #include "content/public/browser/speech_recognition_audio_forwarder_config.h"
 #include "content/public/browser/speech_recognition_event_listener.h"
@@ -84,6 +85,33 @@ class MockCapturerSource : public media::AudioCapturerSource {
 
  protected:
   ~MockCapturerSource() override = default;
+};
+
+class FakeOnDeviceSpeechRecognitionEngine : public SpeechRecognitionEngine {
+ public:
+  // SpeechRecognitionEngine:
+  void StartRecognition() override {}
+  void UpdateRecognitionContext(
+      const media::SpeechRecognitionRecognitionContext&) override {}
+  void EndRecognition() override {}
+  void TakeAudioChunk(const AudioChunk&) override { ++audio_chunks_received_; }
+  void AudioChunksEnded() override {
+    audio_chunks_ended_ = true;
+    if (delegate_) {
+      delegate_->OnSpeechRecognitionEngineResults({});
+    }
+  }
+  int GetDesiredAudioChunkDurationMs() const override {
+    return NetworkSpeechRecognitionEngineImpl::kAudioPacketIntervalMs;
+  }
+  bool UsesContinuousSilenceTimeouts() const override { return false; }
+
+  bool audio_chunks_ended() const { return audio_chunks_ended_; }
+  int audio_chunks_received() const { return audio_chunks_received_; }
+
+ private:
+  bool audio_chunks_ended_ = false;
+  int audio_chunks_received_ = 0;
 };
 
 }  // namespace
@@ -159,6 +187,18 @@ class SpeechRecognizerImplTest : public SpeechRecognitionEventListener,
         provisional_results, std::move(sr_engine), std::nullopt);
     downstream_data_pipe_.reset();
     downstream_bytes_sent_ = 0;
+  }
+
+  FakeOnDeviceSpeechRecognitionEngine& ConfigureOnDeviceRecognizer(
+      bool continuous,
+      bool provisional_results) {
+    auto sr_engine = std::make_unique<FakeOnDeviceSpeechRecognitionEngine>();
+    FakeOnDeviceSpeechRecognitionEngine& engine_ref = *sr_engine;
+    constexpr int kTestingSessionId = 1;
+    recognizer_ = new SpeechRecognizerImpl(
+        this, audio_system_.get(), kTestingSessionId, continuous,
+        provisional_results, std::move(sr_engine), std::nullopt);
+    return engine_ref;
   }
 
   void SendStreamingProtoEvent(const proto::SpeechRecognitionEvent& event) {
@@ -1115,6 +1155,130 @@ TEST_F(SpeechRecognizerImplTest,
   EXPECT_EQ(Times(1000, 1800), ResultTimes(0));
 
   StopStreamingSession();
+  CheckFinalEventsConsistency();
+}
+
+TEST_F(SpeechRecognizerImplTest, ContinuousOnDeviceSurvivesInitialSilence) {
+  FakeOnDeviceSpeechRecognitionEngine& engine = ConfigureOnDeviceRecognizer(
+      /*continuous=*/true, /*provisional_results=*/true);
+  StartCapture();
+
+  const int num_packets =
+      (SpeechRecognizerImpl::kNoSpeechTimeoutMs /
+       NetworkSpeechRecognitionEngineImpl::kAudioPacketIntervalMs) +
+      20;
+  CaptureSilence(num_packets);
+  EXPECT_TRUE(audio_started_);
+  EXPECT_FALSE(sound_started_);
+  EXPECT_FALSE(audio_ended_);
+  EXPECT_FALSE(recognition_ended_);
+  EXPECT_FALSE(engine.audio_chunks_ended());
+  EXPECT_EQ(media::mojom::SpeechRecognitionErrorCode::kNone, error_);
+
+  CaptureSpeech(5);
+  EXPECT_TRUE(sound_started_);
+  std::vector<media::mojom::WebSpeechRecognitionResultPtr> results;
+  results.push_back(
+      MakeEngineResult(base::Seconds(10), base::Milliseconds(10500)));
+  SendEngineResults(std::move(results));
+  EXPECT_TRUE(result_received_);
+  EXPECT_FALSE(recognition_ended_);
+
+  recognizer_->StopAudioCapture();
+  ASSERT_TRUE(base::test::RunUntil([&] { return recognition_ended_; }));
+  EXPECT_TRUE(engine.audio_chunks_ended());
+  EXPECT_EQ(media::mojom::SpeechRecognitionErrorCode::kNone, error_);
+  CheckFinalEventsConsistency();
+}
+
+TEST_F(SpeechRecognizerImplTest, ContinuousOnDeviceSurvivesPostSpeechSilence) {
+  FakeOnDeviceSpeechRecognitionEngine& engine = ConfigureOnDeviceRecognizer(
+      /*continuous=*/true, /*provisional_results=*/true);
+  StartCapture();
+  CaptureSilence(6);
+  CaptureSpeech(5);
+  EXPECT_TRUE(sound_started_);
+
+  // 20 seconds of silence exceeds the 15-second continuous timeout used by
+  // network recognition, but should not terminate on-device recognition.
+  CaptureSilence(200);
+  EXPECT_FALSE(audio_ended_);
+  EXPECT_FALSE(sound_ended_);
+  EXPECT_FALSE(recognition_ended_);
+  EXPECT_FALSE(engine.audio_chunks_ended());
+  EXPECT_EQ(media::mojom::SpeechRecognitionErrorCode::kNone, error_);
+
+  const int chunks_before_resume = engine.audio_chunks_received();
+  CaptureSpeech(5);
+  EXPECT_GT(engine.audio_chunks_received(), chunks_before_resume);
+  std::vector<media::mojom::WebSpeechRecognitionResultPtr> results;
+  results.push_back(
+      MakeEngineResult(base::Seconds(21), base::Milliseconds(21500)));
+  SendEngineResults(std::move(results));
+  EXPECT_TRUE(result_received_);
+  EXPECT_FALSE(recognition_ended_);
+
+  recognizer_->StopAudioCapture();
+  ASSERT_TRUE(base::test::RunUntil([&] { return recognition_ended_; }));
+  EXPECT_TRUE(engine.audio_chunks_ended());
+  EXPECT_EQ(media::mojom::SpeechRecognitionErrorCode::kNone, error_);
+  CheckFinalEventsConsistency();
+}
+
+TEST_F(SpeechRecognizerImplTest, OneShotOnDeviceStillTimesOutOnInitialSilence) {
+  ConfigureOnDeviceRecognizer(/*continuous=*/false,
+                              /*provisional_results=*/false);
+  StartCapture();
+
+  const int num_packets =
+      (SpeechRecognizerImpl::kNoSpeechTimeoutMs /
+       NetworkSpeechRecognitionEngineImpl::kAudioPacketIntervalMs) +
+      1;
+  CaptureSilence(num_packets);
+  EXPECT_TRUE(recognition_ended_);
+  EXPECT_EQ(media::mojom::SpeechRecognitionErrorCode::kNoSpeech, error_);
+  CheckFinalEventsConsistency();
+}
+
+TEST_F(SpeechRecognizerImplTest, OneShotOnDeviceStillEndsOnPostSpeechSilence) {
+  FakeOnDeviceSpeechRecognitionEngine& engine = ConfigureOnDeviceRecognizer(
+      /*continuous=*/false, /*provisional_results=*/false);
+  StartCapture();
+  CaptureSilence(6);
+  CaptureSpeech(5);
+  EXPECT_TRUE(sound_started_);
+
+  CaptureSilence(10);
+  EXPECT_TRUE(engine.audio_chunks_ended());
+  EXPECT_TRUE(audio_ended_);
+  EXPECT_TRUE(recognition_ended_);
+  EXPECT_EQ(media::mojom::SpeechRecognitionErrorCode::kNone, error_);
+  CheckFinalEventsConsistency();
+}
+
+TEST_F(SpeechRecognizerImplTest, ContinuousNetworkStillTimesOutOnSilence) {
+  ConfigureRecognizer(/*continuous=*/true, /*provisional_results=*/true);
+  StartCapture();
+  CaptureSilence(6);
+  CaptureSpeech(5);
+  EXPECT_TRUE(sound_started_);
+  SendStreamingResult(/*final=*/true, "hello");
+
+  // 14 seconds of silence stays under the 15-second continuous timeout; 16
+  // seconds triggers it.
+  CaptureSilence(140);
+  EXPECT_FALSE(audio_ended_);
+  EXPECT_FALSE(sound_ended_);
+  EXPECT_FALSE(recognition_ended_);
+
+  CaptureSilence(20);
+  EXPECT_TRUE(audio_ended_);
+  EXPECT_TRUE(sound_ended_);
+  EXPECT_FALSE(recognition_ended_);
+
+  CloseStreamingDownstream();
+  EXPECT_TRUE(recognition_ended_);
+  EXPECT_EQ(media::mojom::SpeechRecognitionErrorCode::kNone, error_);
   CheckFinalEventsConsistency();
 }
 

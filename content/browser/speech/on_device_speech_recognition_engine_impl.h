@@ -66,6 +66,7 @@ class CONTENT_EXPORT OnDeviceSpeechRecognitionEngine
       const media::SpeechRecognitionRecognitionContext& recognition_context)
       override;
   int GetDesiredAudioChunkDurationMs() const override;
+  bool UsesContinuousSilenceTimeouts() const override;
 
   // on_device_model::mojom::AsrStreamResponder:
   void OnResponse(

@@ -196,6 +196,10 @@ SpeechRecognizerImpl::SpeechRecognizerImpl(
                        : kAudioSampleRate),
       endpointer_(sample_rate_),
       provisional_results_(provisional_results),
+      enforce_silence_timeouts_(
+          !continuous ||
+          (recognition_engine_ &&
+           recognition_engine_->UsesContinuousSilenceTimeouts())),
       end_of_utterance_(false),
       use_audio_capturer_source_(!audio_forwarder_config.has_value()),
       audio_forwarder_receiver_(
@@ -217,9 +221,9 @@ SpeechRecognizerImpl::SpeechRecognizerImpl(
     endpointer_.set_long_speech_input_complete_silence_length(
         base::Time::kMicrosecondsPerSecond);
     endpointer_.set_long_speech_length(3 * base::Time::kMicrosecondsPerSecond);
-  } else {
-    // In continuous recognition, the session is automatically ended after 15
-    // seconds of silence.
+  } else if (enforce_silence_timeouts_) {
+    // When continuous silence timeouts are enabled, the session is
+    // automatically ended after 15 seconds of silence.
     const int64_t cont_timeout_us = base::Time::kMicrosecondsPerSecond * 15;
     endpointer_.set_speech_input_complete_silence_length(cont_timeout_us);
     endpointer_.set_long_speech_length(0);  // Use only a single timeout.
@@ -608,7 +612,8 @@ SpeechRecognizerImpl::DetectUserSpeechOrTimeout(const FSMEventArgs&) {
   if (endpointer_.DidStartReceivingSpeech()) {
     listener()->OnSoundStart(session_id());
     return STATE_RECOGNIZING;
-  } else if (GetElapsedTimeMs() >= kNoSpeechTimeoutMs) {
+  } else if (enforce_silence_timeouts_ &&
+             GetElapsedTimeMs() >= kNoSpeechTimeoutMs) {
     return Abort(media::mojom::SpeechRecognitionError(
         media::mojom::SpeechRecognitionErrorCode::kNoSpeech,
         media::mojom::SpeechAudioErrorDetails::kNone));
@@ -618,8 +623,10 @@ SpeechRecognizerImpl::DetectUserSpeechOrTimeout(const FSMEventArgs&) {
 
 SpeechRecognizerImpl::FSMState
 SpeechRecognizerImpl::DetectEndOfSpeech(const FSMEventArgs& event_args) {
-  if (end_of_utterance_ || endpointer_.speech_input_complete())
+  if (end_of_utterance_ ||
+      (enforce_silence_timeouts_ && endpointer_.speech_input_complete())) {
     return StopCaptureAndWaitForResult(event_args);
+  }
   return STATE_RECOGNIZING;
 }
 
@@ -791,7 +798,7 @@ void SpeechRecognizerImpl::CloseAudioCapturerSource() {
   }
 }
 
-int SpeechRecognizerImpl::GetElapsedTimeMs() const {
+int64_t SpeechRecognizerImpl::GetElapsedTimeMs() const {
   return (num_samples_recorded_ * 1000) / sample_rate_;
 }
 
