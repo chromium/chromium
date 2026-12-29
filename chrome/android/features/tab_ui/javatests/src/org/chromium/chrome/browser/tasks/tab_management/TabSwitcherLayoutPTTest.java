@@ -44,6 +44,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.Condition;
+import org.chromium.base.test.transit.ConditionStatus;
+import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
@@ -109,10 +112,7 @@ import java.util.function.Supplier;
 @Batch(Batch.PER_CLASS)
 // TODO(https://crbug.com/392634251): Fix line height when elegant text height is used with Roboto
 // or enable Google Sans (Text) in //chrome/ tests on Android T+.
-@DisableFeatures({
-    ANDROID_ELEGANT_TEXT_HEIGHT,
-    TabGroupsFeatureMap.UPDATE_TAB_GROUP_COLORS
-})
+@DisableFeatures({ANDROID_ELEGANT_TEXT_HEIGHT, TabGroupsFeatureMap.UPDATE_TAB_GROUP_COLORS})
 public class TabSwitcherLayoutPTTest {
     private static final String TEST_URL = "/chrome/test/data/android/google.html";
 
@@ -322,10 +322,52 @@ public class TabSwitcherLayoutPTTest {
         assertFinalDestination(previousPage);
     }
 
+    /**
+     * Waits declaratively in Public Transit for all visible tab cards in the tab switcher
+     * RecyclerView to settle animations and display loaded {@link BitmapDrawable} thumbnails.
+     */
+    private static void waitForVisibleTabThumbnailsLoaded(
+            TabSwitcherStation tabSwitcherStation, int expectedCardCount) {
+        tabSwitcherStation
+                .noopTo()
+                .waitFor(
+                        SimpleConditions.uiThreadCondition(
+                                "All " + expectedCardCount + " tab thumbnails loaded",
+                                tabSwitcherStation.recyclerViewElement,
+                                recyclerView ->
+                                        checkVisibleTabThumbnailsLoaded(
+                                                recyclerView, expectedCardCount)));
+    }
+
+    private static ConditionStatus checkVisibleTabThumbnailsLoaded(
+            RecyclerView recyclerView, int expectedCardCount) {
+        if (recyclerView.isAnimating()
+                || recyclerView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
+            return Condition.notFulfilled("RecyclerView still animating or scrolling");
+        }
+        int childCount = recyclerView.getChildCount();
+        if (childCount < expectedCardCount) {
+            return Condition.notFulfilled(
+                    "Expected %d cards, found %d", expectedCardCount, childCount);
+        }
+        for (int i = 0; i < childCount; i++) {
+            ImageView thumbnail = recyclerView.getChildAt(i).findViewById(R.id.tab_thumbnail);
+            if (thumbnail == null) {
+                return Condition.notFulfilled("Card %d missing thumbnail view", i);
+            }
+            Drawable drawable = thumbnail.getDrawable();
+            if (!(drawable instanceof BitmapDrawable bitmapDrawable)
+                    || bitmapDrawable.getBitmap() == null) {
+                return Condition.notFulfilled(
+                        "Card %d thumbnail drawable not loaded: %s", i, drawable);
+            }
+        }
+        return Condition.fulfilled();
+    }
+
     @Test
     @MediumTest
     @Feature({"RenderTest"})
-    @DisableIf.Device(DeviceFormFactor.DESKTOP) // crbug.com/545205792
     public void testRenderGrid_3NativeTabs() throws IOException {
         ChromeTabbedActivity cta = mCtaTestRule.getActivity();
         RegularNewTabPageStation pageStation =
@@ -334,19 +376,23 @@ public class TabSwitcherLayoutPTTest {
                         3,
                         0,
                         getOriginalNativeNtpUrl(),
-                        RegularNewTabPageStation::newBuilder);
+                        RegularNewTabPageStation::newNativeNtpBuilder);
         // Make sure all thumbnails are there before switching tabs.
         RegularTabSwitcherStation tabSwitcherStation =
                 enterRegularHtsWithThumbnailChecking(pageStation);
-        pageStation = tabSwitcherStation.selectTabAtIndex(0, RegularNewTabPageStation.newBuilder());
+        pageStation =
+                tabSwitcherStation.selectTabAtIndex(
+                        0, RegularNewTabPageStation.newNativeNtpBuilder());
 
         tabSwitcherStation = pageStation.openRegularTabSwitcher();
+        waitForVisibleTabThumbnailsLoaded(tabSwitcherStation, /* expectedCardCount= */ 3);
+        ChromeRenderTestRule.sanitize(cta.findViewById(R.id.pane_frame));
 
         mRenderTestRule.render(cta.findViewById(R.id.pane_frame), "3_native_tabs_v8");
 
         RegularNewTabPageStation previousPage =
                 tabSwitcherStation.leaveHubToPreviousTabViaBack(
-                        RegularNewTabPageStation.newBuilder());
+                        RegularNewTabPageStation.newNativeNtpBuilder());
         assertFinalDestination(previousPage);
     }
 
@@ -1004,7 +1050,7 @@ public class TabSwitcherLayoutPTTest {
         // 3. CLEANUP: Leave the hub to the last active incognito tab.
         pageStation = tabSwitcher.leaveHubToPreviousTabViaBack(WebPageStation.newBuilder());
         if (!pageStation.getActivity().isIncognitoWindow()) {
-        assertFinalDestination(pageStation);
+            assertFinalDestination(pageStation);
         }
     }
 }
