@@ -185,6 +185,11 @@ void AppWindowShelfItemController::ItemSelected(
 
   AppWindowBase* window_to_show =
       last_active ? last_active : filtered_windows.front().get();
+  // Showing, activating or minimizing the window below may synchronously
+  // remove or replace this shelf item, which destroys `this`. Collect the menu
+  // items first so that nothing touches `this` after the window action.
+  AppMenuItems menu_items =
+      GetAppMenuItems(event ? event->flags() : ui::EF_NONE, filter_predicate);
   // If the event was triggered by a keystroke, we try to advance to the next
   // item if the window we are trying to activate is already active.
   ash::ShelfAction action = ash::SHELF_ACTION_NONE;
@@ -200,9 +205,7 @@ void AppWindowShelfItemController::ItemSelected(
     action = ash::SHELF_ACTION_NONE;
   }
 
-  std::move(callback).Run(
-      action,
-      GetAppMenuItems(event ? event->flags() : ui::EF_NONE, filter_predicate));
+  std::move(callback).Run(action, std::move(menu_items));
 }
 
 ash::ShelfItemDelegate::AppMenuItems
@@ -355,8 +358,13 @@ void AppWindowShelfItemController::ExecuteCommand(bool from_context_menu,
                                                   int64_t display_id) {
   CHECK(!from_context_menu, base::NotFatalUntil::M162);
 
-  if (AppWindowBase* window = GetAppMenuWindow(command_id)) {
-    ShowAndActivateOrMinimize(window, /*allow_minimize=*/windows_.size() == 1);
-  }
+  AppWindowBase* window = GetAppMenuWindow(command_id);
+  const bool allow_minimize = windows_.size() == 1;
+  // Clear the menu state first: showing, activating or minimizing the window
+  // may synchronously remove or replace this shelf item, which destroys `this`.
   ClearAppMenu();
+  if (!window) {
+    return;
+  }
+  ShowAndActivateOrMinimize(window, allow_minimize);
 }

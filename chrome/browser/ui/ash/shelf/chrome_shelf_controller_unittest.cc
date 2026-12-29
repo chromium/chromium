@@ -56,6 +56,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -111,6 +112,7 @@
 #include "chrome/browser/ui/ash/multi_user/multi_user_window_manager_browser_adaptor.h"
 #include "chrome/browser/ui/ash/session/session_controller_client_impl.h"
 #include "chrome/browser/ui/ash/shelf/app_service/app_service_app_window_shelf_item_controller.h"
+#include "chrome/browser/ui/ash/shelf/app_window_base.h"
 #include "chrome/browser/ui/ash/shelf/app_window_shelf_controller.h"
 #include "chrome/browser/ui/ash/shelf/app_window_shelf_item_controller.h"
 #include "chrome/browser/ui/ash/shelf/arc_app_window.h"
@@ -3613,6 +3615,178 @@ TEST_F(ChromeShelfControllerTest, Active) {
       shelf_controller_->GetItem(app_item_delegate_2->shelf_id());
   ASSERT_TRUE(shelf_item_2);
   EXPECT_EQ(ash::STATUS_RUNNING, shelf_item_2->status);
+}
+
+namespace {
+
+// An app window that runs `on_state_change` whenever the shelf shows, activates
+// or minimizes it. Used to simulate a window state change that synchronously
+// updates the shelf, e.g. removes the window's shelf item or replaces its
+// delegate.
+class ReentrantAppWindow : public AppWindowBase {
+ public:
+  ReentrantAppWindow(const ash::ShelfID& shelf_id,
+                     views::Widget* widget,
+                     base::RepeatingClosure on_state_change)
+      : AppWindowBase(shelf_id, widget),
+        on_state_change_(std::move(on_state_change)) {}
+
+  // AppWindowBase:
+  void Show() override {
+    AppWindowBase::Show();
+    on_state_change_.Run();
+  }
+  void Activate() override {
+    AppWindowBase::Activate();
+    on_state_change_.Run();
+  }
+  void Minimize() override {
+    AppWindowBase::Minimize();
+    on_state_change_.Run();
+  }
+
+ private:
+  base::RepeatingClosure on_state_change_;
+};
+
+}  // namespace
+
+// Tests AppWindowShelfItemController when a window action started from the
+// shelf synchronously removes the shelf item or replaces its delegate, which
+// destroys the controller handling the action. For example, showing a window
+// also shows its transient child, which the ARC tracker may attach to a new
+// delegate that replaces the running one.
+class AppWindowShelfItemControllerReentrancyTest
+    : public ChromeShelfControllerTest {
+ protected:
+  void SetUp() override {
+    ChromeShelfControllerTest::SetUp();
+    InitShelfController();
+    shelf_id_ = ash::ShelfID(extension1_->id());
+
+    views::Widget::InitParams params(
+        views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+        views::Widget::InitParams::TYPE_WINDOW);
+    params.context = GetContext();
+    params.bounds = gfx::Rect(5, 5, 20, 20);
+    widget_ = std::make_unique<views::Widget>();
+    widget_->Init(std::move(params));
+  }
+
+  void TearDown() override {
+    app_window_.reset();
+    widget_.reset();
+    ChromeShelfControllerTest::TearDown();
+  }
+
+  // Creates a running shelf item for `shelf_id_` with a single app window whose
+  // show, activate and minimize run `on_state_change`. Returns the item's
+  // controller.
+  AppWindowShelfItemController* CreateItemWithWindow(
+      base::RepeatingClosure on_state_change) {
+    auto delegate = std::make_unique<AppServiceAppWindowShelfItemController>(
+        shelf_id_, shelf_controller_->app_service_app_window_controller());
+    AppWindowShelfItemController* item_controller = delegate.get();
+    shelf_controller_->CreateAppItem(std::move(delegate), ash::STATUS_RUNNING,
+                                     /*pinned=*/false);
+    app_window_ = std::make_unique<ReentrantAppWindow>(
+        shelf_id_, widget_.get(), std::move(on_state_change));
+    app_window_->SetController(item_controller);
+    item_controller->AddWindow(app_window_.get());
+    return item_controller;
+  }
+
+  // Replaces the delegate of `shelf_id_` with a new one, once.
+  base::RepeatingClosure ReplaceDelegateOnce(
+      raw_ptr<ash::ShelfItemDelegate>* out_new_delegate) {
+    return base::BindLambdaForTesting([this, out_new_delegate]() {
+      if (*out_new_delegate) {
+        return;
+      }
+      auto new_delegate =
+          std::make_unique<AppServiceAppWindowShelfItemController>(
+              shelf_id_,
+              shelf_controller_->app_service_app_window_controller());
+      *out_new_delegate = new_delegate.get();
+      model_->ReplaceShelfItemDelegate(shelf_id_, std::move(new_delegate));
+    });
+  }
+
+  static std::unique_ptr<ui::Event> CreateClickEvent() {
+    return std::make_unique<ui::MouseEvent>(
+        ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+        ui::EventTimeForNow(), ui::EF_NONE, 0);
+  }
+
+  ash::ShelfID shelf_id_;
+  std::unique_ptr<views::Widget> widget_;
+  std::unique_ptr<ReentrantAppWindow> app_window_;
+};
+
+// Tests that ItemSelected() completes without touching the controller when
+// activating the window removes the shelf item.
+TEST_F(AppWindowShelfItemControllerReentrancyTest, ItemRemovedOnItemSelected) {
+  AppWindowShelfItemController* item_controller =
+      CreateItemWithWindow(base::BindLambdaForTesting([this]() {
+        if (shelf_controller_->GetItem(shelf_id_)) {
+          shelf_controller_->ReplaceWithAppShortcutOrRemove(shelf_id_);
+        }
+      }));
+
+  base::test::TestFuture<ash::ShelfAction, ash::ShelfItemDelegate::AppMenuItems>
+      future;
+  item_controller->ItemSelected(CreateClickEvent(), display::kInvalidDisplayId,
+                                ash::LAUNCH_FROM_SHELF, future.GetCallback(),
+                                base::NullCallback());
+
+  EXPECT_FALSE(shelf_controller_->GetItem(shelf_id_));
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_NE(ash::SHELF_ACTION_NONE, future.Get<0>());
+  // The menu items are collected before the window action.
+  EXPECT_EQ(1u, future.Get<1>().size());
+}
+
+// Tests that ItemSelected() completes without touching the controller when
+// activating the window replaces the shelf item delegate.
+TEST_F(AppWindowShelfItemControllerReentrancyTest,
+       DelegateReplacedOnItemSelected) {
+  raw_ptr<ash::ShelfItemDelegate> new_delegate = nullptr;
+  AppWindowShelfItemController* item_controller =
+      CreateItemWithWindow(ReplaceDelegateOnce(&new_delegate));
+
+  base::test::TestFuture<ash::ShelfAction, ash::ShelfItemDelegate::AppMenuItems>
+      future;
+  item_controller->ItemSelected(CreateClickEvent(), display::kInvalidDisplayId,
+                                ash::LAUNCH_FROM_SHELF, future.GetCallback(),
+                                base::NullCallback());
+
+  ASSERT_TRUE(new_delegate);
+  EXPECT_EQ(new_delegate, model_->GetShelfItemDelegate(shelf_id_));
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_NE(ash::SHELF_ACTION_NONE, future.Get<0>());
+  EXPECT_EQ(1u, future.Get<1>().size());
+}
+
+// Tests that ExecuteCommand() for an app menu item does not touch the
+// controller when activating the window replaces the shelf item delegate.
+TEST_F(AppWindowShelfItemControllerReentrancyTest,
+       DelegateReplacedOnExecuteCommand) {
+  raw_ptr<ash::ShelfItemDelegate> new_delegate = nullptr;
+  AppWindowShelfItemController* item_controller =
+      CreateItemWithWindow(ReplaceDelegateOnce(&new_delegate));
+
+  // Populate the app menu, as showing it does, then pick its only window.
+  ASSERT_EQ(1u,
+            item_controller
+                ->GetAppMenuItems(ui::EF_NONE,
+                                  ash::ShelfItemDelegate::ItemFilterPredicate())
+                .size());
+  item_controller->ExecuteCommand(/*from_context_menu=*/false,
+                                  /*command_id=*/0, ui::EF_NONE,
+                                  display::kInvalidDisplayId);
+
+  ASSERT_TRUE(new_delegate);
+  EXPECT_EQ(new_delegate, model_->GetShelfItemDelegate(shelf_id_));
 }
 
 // Check that V2 applications will be made visible on the target desktop if
