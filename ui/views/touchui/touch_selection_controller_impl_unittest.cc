@@ -13,7 +13,6 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
-#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -21,11 +20,12 @@
 #include "base/test/simple_test_tick_clock.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/screen_position_client.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_cursor_client.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_event_dispatcher.h"
-#include "ui/aura/window_observer.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_switches.h"
@@ -1380,45 +1380,6 @@ TEST_F(TouchSelectionControllerImplTest,
   EXPECT_FALSE(GetSelectionController());
 }
 
-namespace {
-
-// Clears focus when `window` hides, destroying the selection controller.
-class ClearFocusOnWindowHidden : public aura::WindowObserver {
- public:
-  ClearFocusOnWindowHidden(aura::Window* window, FocusManager* focus_manager)
-      : focus_manager_(focus_manager) {
-    observation_.Observe(window);
-  }
-
-  ClearFocusOnWindowHidden(const ClearFocusOnWindowHidden&) = delete;
-  ClearFocusOnWindowHidden& operator=(const ClearFocusOnWindowHidden&) = delete;
-
-  ~ClearFocusOnWindowHidden() override = default;
-
-  bool triggered() const { return triggered_; }
-
-  // aura::WindowObserver:
-  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
-    if (visible || triggered_ || !observation_.IsObservingSource(window)) {
-      return;
-    }
-    triggered_ = true;
-    focus_manager_->ClearFocus();
-  }
-
-  void OnWindowDestroying(aura::Window* window) override {
-    observation_.Reset();
-  }
-
- private:
-  raw_ptr<FocusManager> focus_manager_;
-  bool triggered_ = false;
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
-};
-
-}  // namespace
-
 // Regression test for crbug.com/590106547: destroyed while hiding a handle.
 TEST_F(TouchSelectionControllerImplTest,
        DestroyedWhileHidingSelectionHandleDoesNotCrash) {
@@ -1430,12 +1391,16 @@ TEST_F(TouchSelectionControllerImplTest,
   ASSERT_TRUE(IsSelectionHandle1Visible());
   ASSERT_TRUE(IsSelectionHandle2Visible());
 
-  ClearFocusOnWindowHidden clear_focus(GetSelectionHandle1NativeView(),
-                                       textfield_->GetFocusManager());
+  aura::Window* handle_window = GetSelectionHandle1NativeView();
+  aura::test::NiceMockWindowObserver observer(handle_window);
+  EXPECT_CALL(observer, OnWindowVisibilityChanged(handle_window, false))
+      .WillOnce([&]() {
+        observer.Reset();
+        textfield_->GetFocusManager()->ClearFocus();
+      });
 
   // Collapsing selection hides handle 1, which destroys the controller.
   textfield_->SetSelectedRange(gfx::Range(2));
-  EXPECT_TRUE(clear_focus.triggered());
   EXPECT_FALSE(textfield_->HasFocus());
   EXPECT_FALSE(GetSelectionController());
   RunPendingMessages();
@@ -1457,12 +1422,16 @@ TEST_F(TouchSelectionControllerImplTest,
   Widget* menu_widget =
       TouchSelectionMenuRunnerViews::TestApi(menu_runner).GetWidget();
   ASSERT_TRUE(menu_widget);
-  ClearFocusOnWindowHidden clear_focus(menu_widget->GetNativeView(),
-                                       textfield_->GetFocusManager());
+  aura::Window* menu_window = menu_widget->GetNativeView();
+  aura::test::NiceMockWindowObserver observer(menu_window);
+  EXPECT_CALL(observer, OnWindowVisibilityChanged(menu_window, false))
+      .WillOnce([&]() {
+        observer.Reset();
+        textfield_->GetFocusManager()->ClearFocus();
+      });
 
   // Changing selection closes the quick menu, which destroys the controller.
   textfield_->SetSelectedRange(gfx::Range(0, 5));
-  EXPECT_TRUE(clear_focus.triggered());
   EXPECT_FALSE(textfield_->HasFocus());
   EXPECT_FALSE(GetSelectionController());
   RunPendingMessages();
@@ -1483,8 +1452,13 @@ TEST_F(TouchSelectionControllerImplTest,
   Widget* menu_widget =
       TouchSelectionMenuRunnerViews::TestApi(menu_runner).GetWidget();
   ASSERT_TRUE(menu_widget);
-  ClearFocusOnWindowHidden clear_focus(menu_widget->GetNativeView(),
-                                       textfield_->GetFocusManager());
+  aura::Window* menu_window = menu_widget->GetNativeView();
+  aura::test::NiceMockWindowObserver observer(menu_window);
+  EXPECT_CALL(observer, OnWindowVisibilityChanged(menu_window, false))
+      .WillOnce([&]() {
+        observer.Reset();
+        textfield_->GetFocusManager()->ClearFocus();
+      });
 
   // Starting a drag closes the quick menu, destroying controller and handle.
   View* handle = GetSelectionHandle2View();
@@ -1494,7 +1468,6 @@ TEST_F(TouchSelectionControllerImplTest,
   ui::GestureEvent scroll_begin(grip_location.x(), grip_location.y(), 0,
                                 base::TimeTicks(), details);
   handle->OnGestureEvent(&scroll_begin);
-  EXPECT_TRUE(clear_focus.triggered());
   EXPECT_FALSE(textfield_->HasFocus());
   EXPECT_FALSE(GetSelectionController());
   RunPendingMessages();

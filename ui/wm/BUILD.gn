@@ -164,6 +164,7 @@ test("wm_unittests") {
     "//base/test:test_support",
     "//mojo/core/embedder",
     "//skia",
+    "//testing/gmock",
     "//testing/gtest",
     "//ui/aura:test_support",
     "//ui/base",

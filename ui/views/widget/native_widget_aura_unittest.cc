@@ -12,7 +12,6 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
-#include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/uuid.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -21,8 +20,8 @@
 #include "ui/aura/env.h"
 #include "ui/aura/layout_manager.h"
 #include "ui/aura/test/aura_test_helper.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
-#include "ui/aura/window_observer.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -397,41 +396,6 @@ TEST_F(NativeWidgetAuraTest, GetWorkspace) {
   EXPECT_EQ(base::NumberToString(desk_index), widget->GetWorkspace());
 }
 
-// A WindowObserver that counts kShowStateKey property changes.
-class TestWindowObserver : public aura::WindowObserver {
- public:
-  explicit TestWindowObserver(gfx::NativeWindow window) {
-    window_observation_.Observe(window);
-  }
-
-  TestWindowObserver(const TestWindowObserver&) = delete;
-  TestWindowObserver& operator=(const TestWindowObserver&) = delete;
-
-  ~TestWindowObserver() override = default;
-
-  // aura::WindowObserver:
-  void OnWindowPropertyChanged(aura::Window* window,
-                               const void* key,
-                               intptr_t old) override {
-    if (key != aura::client::kShowStateKey) {
-      return;
-    }
-    count_++;
-    state_ = window_observation_.GetSource()->GetProperty(
-        aura::client::kShowStateKey);
-  }
-
-  int count() const { return count_; }
-  ui::mojom::WindowShowState state() const { return state_; }
-  void Reset() { count_ = 0; }
-
- private:
-  base::ScopedObservation<aura::Window, aura::WindowObserver>
-      window_observation_{this};
-  int count_ = 0;
-  ui::mojom::WindowShowState state_ = ui::mojom::WindowShowState::kDefault;
-};
-
 // Tests that window transitions from normal to minimized and back do not
 // involve extra show state transitions.
 TEST_F(NativeWidgetAuraTest, ToggleState) {
@@ -443,25 +407,39 @@ TEST_F(NativeWidgetAuraTest, ToggleState) {
   params.bounds.SetRect(0, 0, 1024, 800);
   auto widget = std::make_unique<Widget>();
   widget->Init(std::move(params));
-  auto observer =
-      std::make_unique<TestWindowObserver>(widget->GetNativeWindow());
+  aura::Window* window = widget->GetNativeWindow();
+  aura::test::NiceMockWindowObserver observer(window);
+  EXPECT_CALL(observer, OnWindowPropertyChanged).Times(testing::AnyNumber());
+  EXPECT_CALL(observer, OnWindowPropertyChanged(
+                            window, aura::client::kShowStateKey, testing::_))
+      .Times(0);
   widget->Show();
   EXPECT_FALSE(widget->IsMinimized());
-  EXPECT_EQ(0, observer->count());
-  EXPECT_EQ(ui::mojom::WindowShowState::kDefault, observer->state());
+  testing::Mock::VerifyAndClearExpectations(&observer);
 
+  EXPECT_CALL(observer, OnWindowPropertyChanged).Times(testing::AnyNumber());
+  EXPECT_CALL(observer, OnWindowPropertyChanged(
+                            window, aura::client::kShowStateKey, testing::_))
+      .WillOnce([&](aura::Window*, const void*, intptr_t) {
+        EXPECT_EQ(ui::mojom::WindowShowState::kMinimized,
+                  window->GetProperty(aura::client::kShowStateKey));
+      });
   widget->Minimize();
   EXPECT_TRUE(widget->IsMinimized());
-  EXPECT_EQ(1, observer->count());
-  EXPECT_EQ(ui::mojom::WindowShowState::kMinimized, observer->state());
-  observer->Reset();
+  testing::Mock::VerifyAndClearExpectations(&observer);
 
+  EXPECT_CALL(observer, OnWindowPropertyChanged).Times(testing::AnyNumber());
+  EXPECT_CALL(observer, OnWindowPropertyChanged(
+                            window, aura::client::kShowStateKey, testing::_))
+      .WillOnce([&](aura::Window*, const void*, intptr_t) {
+        EXPECT_EQ(ui::mojom::WindowShowState::kNormal,
+                  window->GetProperty(aura::client::kShowStateKey));
+      });
   widget->Show();
   widget->Restore();
-  EXPECT_EQ(1, observer->count());
-  EXPECT_EQ(ui::mojom::WindowShowState::kNormal, observer->state());
+  testing::Mock::VerifyAndClearExpectations(&observer);
 
-  observer.reset();
+  observer.Reset();
   EXPECT_FALSE(widget->IsMinimized());
 }
 
@@ -1224,30 +1202,6 @@ TEST_F(NativeWidgetAuraWithNoDelegateTest, UpdateVisualStateTest) {
   native_widget_->UpdateVisualState();
 }
 
-namespace {
-
-// An aura::WindowObserver that deletes the window when it is hidden.
-class DeleteWindowOnHide : public aura::WindowObserver {
- public:
-  explicit DeleteWindowOnHide(aura::Window* window) {
-    observation_.Observe(window);
-  }
-
-  // aura::WindowObserver:
-  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
-    if (!visible && observation_.IsObservingSource(window)) {
-      observation_.Reset();
-      delete window;
-    }
-  }
-
- private:
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
-};
-
-}  // namespace
-
 // Regression test for use-after-free in Close() (b/553134101).
 TEST_F(NativeWidgetAuraTest, CloseTailUseAfterFreeViaVisibilityObserver) {
   auto widget = std::make_unique<Widget>();
@@ -1258,51 +1212,15 @@ TEST_F(NativeWidgetAuraTest, CloseTailUseAfterFreeViaVisibilityObserver) {
   widget->Init(std::move(params));
   widget->Show();
 
-  DeleteWindowOnHide deleter(widget->GetNativeView());
+  aura::Window* native_view = widget->GetNativeView();
+  aura::test::NiceMockWindowObserver deleter(native_view);
+  EXPECT_CALL(deleter, OnWindowVisibilityChanged(native_view, false))
+      .WillOnce([&]() {
+        deleter.Reset();
+        delete native_view;
+      });
   widget->Close();
 }
-
-namespace {
-
-// Closes (and thereby destroys) a widget's aura::Window synchronously from
-// within the window-visibility-changed observer fan-out that
-// aura::Window::Show() dispatches. Aura explicitly permits observers to
-// delete the window during this notification (see
-// Window::NotifyWindowVisibilityChangedAtReceiver). This models production
-// destroyer chains in which showing a window synchronously re-enters
-// hide/teardown logic that closes the widget (e.g. an overview-force-hidden
-// window being re-hidden by ScopedOverviewHideWindows, whose nested Hide()
-// runs WindowEventDispatcher::OnWindowHidden gesture-cancel/capture-release
-// handlers that close the widget).
-class SyncWidgetCloserOnVisibilityChange : public aura::WindowObserver {
- public:
-  SyncWidgetCloserOnVisibilityChange(aura::Window* window, Widget* widget)
-      : widget_(widget) {
-    observation_.Observe(window);
-  }
-
-  // aura::WindowObserver:
-  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
-    if (!visible || !widget_) {
-      return;
-    }
-    observation_.Reset();
-    Widget* widget = widget_;
-    widget_ = nullptr;
-    // Widget::CloseNow() -> NativeWidgetAura::CloseNow() -> delete window_ ->
-    // ~Window -> NativeWidgetAura::OnWindowDestroyed() -> delete this
-    // (ownership is CLIENT_OWNS_WIDGET), all synchronously while
-    // NativeWidgetAura::Show() is still on the stack.
-    widget->CloseNow();
-  }
-
- private:
-  raw_ptr<Widget> widget_;
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
-};
-
-}  // namespace
 
 // Regression test for a use-after-free in NativeWidgetAura::Show(): the
 // window-visibility observer fan-out triggered by window_->Show() may
@@ -1318,8 +1236,22 @@ TEST_F(NativeWidgetAuraTest, ShowWithSynchronousWindowDestruction) {
   params.parent = root_window();
   widget->Init(std::move(params));
 
-  SyncWidgetCloserOnVisibilityChange closer(widget->GetNativeView(),
-                                            widget.get());
+  // Closes (and thereby destroys) `widget`'s aura::Window synchronously from
+  // within the window-visibility-changed observer fan-out that
+  // aura::Window::Show() dispatches. Aura explicitly permits observers to
+  // delete the window during this notification (see
+  // Window::NotifyWindowVisibilityChangedAtReceiver).
+  aura::Window* native_view = widget->GetNativeView();
+  aura::test::NiceMockWindowObserver closer(native_view);
+  EXPECT_CALL(closer, OnWindowVisibilityChanged(native_view, true))
+      .WillOnce([&]() {
+        closer.Reset();
+        // Widget::CloseNow() -> NativeWidgetAura::CloseNow() -> delete
+        // window_ -> ~Window -> NativeWidgetAura::OnWindowDestroyed() ->
+        // delete this (ownership is CLIENT_OWNS_WIDGET), all synchronously
+        // while NativeWidgetAura::Show() is still on the stack.
+        widget->CloseNow();
+      });
 
   // The NativeWidgetAura is deleted inside window_->Show(); the tail of
   // NativeWidgetAura::Show() must not touch |this| afterwards.

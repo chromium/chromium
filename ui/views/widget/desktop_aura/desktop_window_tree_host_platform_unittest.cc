@@ -26,6 +26,7 @@
 #include "ui/aura/client/capture_client.h"
 #include "ui/aura/client/focus_client.h"
 #include "ui/aura/test/aura_test_utils.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/aura/window_tree_host_observer.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
@@ -862,37 +863,21 @@ TEST_F(DesktopWindowTreeHostPlatformTest, OnPaintAsActiveChanged) {
 
 #endif  // !BUILDFLAG(IS_FUCHSIA)
 
-class VisibilityObserver : public aura::WindowObserver {
- public:
-  VisibilityObserver() = default;
-  int shown() const { return shown_; }
-  void OnWindowVisibilityChanging(aura::Window*, bool visible) override {
-    if (visible) {
-      shown_++;
-    }
-  }
-
- private:
-  int shown_ = 0;
-};
-
 TEST_F(DesktopWindowTreeHostPlatformTest, ContentWindowShownOnce) {
   std::unique_ptr<Widget> widget = CreateWidgetWithNativeWidget();
   widget->Show();
 
   auto* host_platform = DesktopWindowTreeHostPlatform::GetHostForWidget(
       widget->GetNativeWindow()->GetHost()->GetAcceleratedWidget());
-  VisibilityObserver observer;
-  host_platform->GetContentWindow()->AddObserver(&observer);
+  aura::Window* content_window = host_platform->GetContentWindow();
+  aura::test::NiceMockWindowObserver observer(content_window);
+  EXPECT_CALL(observer, OnWindowVisibilityChanging).Times(testing::AnyNumber());
+  // The window must be shown only once.
+  EXPECT_CALL(observer, OnWindowVisibilityChanging(content_window, true));
 
   widget->Hide();
   widget->SetOpacity(0.f);
   widget->Show();
-
-  // Show is only called once.
-  EXPECT_EQ(observer.shown(), 1);
-
-  host_platform->GetContentWindow()->RemoveObserver(&observer);
 }
 
 #if !BUILDFLAG(IS_FUCHSIA)

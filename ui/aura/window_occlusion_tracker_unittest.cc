@@ -11,16 +11,17 @@
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkRegion.h"
 #include "ui/aura/env.h"
 #include "ui/aura/test/aura_test_base.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_window_builder.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/test/test_windows.h"
 #include "ui/aura/test/window_occlusion_tracker_test_api.h"
-#include "ui/aura/window_observer.h"
 #include "ui/aura/window_occlusion_change_builder.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/compositor/layer_animation_observer.h"
@@ -1440,29 +1441,6 @@ TEST_F(WindowOcclusionTrackerTest, RemoveAndAddTrackedToRoot) {
   EXPECT_FALSE(delegate_c->is_expecting_call());
 }
 
-namespace {
-
-class ResizeWindowObserver : public WindowObserver {
- public:
-  ResizeWindowObserver(Window* window_to_resize)
-      : window_to_resize_(window_to_resize) {}
-
-  ResizeWindowObserver(const ResizeWindowObserver&) = delete;
-  ResizeWindowObserver& operator=(const ResizeWindowObserver&) = delete;
-
-  void OnWindowBoundsChanged(Window* window,
-                             const gfx::Rect& old_bounds,
-                             const gfx::Rect& new_bounds,
-                             ui::PropertyChangeReason reason) override {
-    window_to_resize_->SetBounds(old_bounds);
-  }
-
- private:
-  const raw_ptr<Window> window_to_resize_;
-};
-
-}  // namespace
-
 // Verify that when the bounds of a child window are updated in response to the
 // bounds of a parent window being updated, occlusion states are updated once.
 TEST_F(WindowOcclusionTrackerTest, ResizeChildFromObserver) {
@@ -1489,14 +1467,19 @@ TEST_F(WindowOcclusionTrackerTest, ResizeChildFromObserver) {
   EXPECT_FALSE(delegate_b->is_expecting_call());
 
   // Create an observer that will resize window c when window b is resized.
-  ResizeWindowObserver resize_window_observer(window_c);
-  window_b->AddObserver(&resize_window_observer);
+  test::NiceMockWindowObserver resize_window_observer(window_b);
+  EXPECT_CALL(
+      resize_window_observer,
+      OnWindowBoundsChanged(window_b, testing::_, testing::_, testing::_))
+      .WillOnce([&](Window* window, const gfx::Rect& old_bounds,
+                    const gfx::Rect& new_bounds,
+                    ui::PropertyChangeReason reason) {
+        window_c->SetBounds(old_bounds);
+      });
 
   // Resize window b. Expect window c to be resized so that window a stays
   // occluded. Window a should not temporarily be non-occluded.
   window_b->SetBounds(gfx::Rect(0, 0, 5, 5));
-
-  window_b->RemoveObserver(&resize_window_observer);
 }
 
 // Verify that the bounds of windows are changed multiple times within the scope
@@ -1705,24 +1688,6 @@ TEST_F(WindowOcclusionTrackerTest, RecreateLayerOfAnimatedWindow) {
   window_a->layer()->SetAnimator(nullptr);
 }
 
-namespace {
-
-class ObserverChangingWindowBounds : public WindowObserver {
- public:
-  ObserverChangingWindowBounds() = default;
-
-  ObserverChangingWindowBounds(const ObserverChangingWindowBounds&) = delete;
-  ObserverChangingWindowBounds& operator=(const ObserverChangingWindowBounds&) =
-      delete;
-
-  // WindowObserver:
-  void OnWindowParentChanged(Window* window, Window* parent) override {
-    window->SetBounds(gfx::Rect(1, 2, 3, 4));
-  }
-};
-
-}  // namespace
-
 // Verify that no crash occurs if a tracked window is modified by an observer
 // after it has been added to a new root but before WindowOcclusionTracker has
 // been notified.
@@ -1738,14 +1703,15 @@ TEST_F(WindowOcclusionTrackerTest, ChangeTrackedWindowBeforeObserveAddToRoot) {
 
   // Add an observer that changes the bounds of |window| when it gets a new
   // parent.
-  ObserverChangingWindowBounds observer;
-  window->AddObserver(&observer);
+  test::NiceMockWindowObserver observer(window);
+  EXPECT_CALL(observer, OnWindowParentChanged(window, testing::_))
+      .WillOnce([](Window* target, Window* parent) {
+        target->SetBounds(gfx::Rect(1, 2, 3, 4));
+      });
 
   // Re-add the window to its root. Expect no crash when |observer| changes the
   // bounds.
   root_window()->AddChild(window);
-
-  window->RemoveObserver(&observer);
 }
 
 namespace {
@@ -3367,31 +3333,14 @@ TEST_F(WindowOcclusionTrackerTest, DoNotCountTwice) {
   auto* window_occlusion_tracker =
       Env::GetInstance()->GetWindowOcclusionTracker();
 
-  class TestObserver : public WindowObserver {
-   public:
-    explicit TestObserver(aura::Window* window) : window_(window) {
-      window->AddObserver(this);
-    }
-    ~TestObserver() override {
-      if (window_) {
-        window_->RemoveObserver(this);
-      }
-    }
-    // WindowObserver:
-    void OnWindowDestroying(Window* window) override {
-      window_->RemoveObserver(this);
-      window_ = nullptr;
-    }
-    void OnWindowParentChanged(Window* window, Window* parent) override {
-      window_->TrackOcclusionState();
-    }
-    raw_ptr<Window> window_;
-  };
-
   window_occlusion_tracker->set_num_tracked_windows_count_check_for_test(false);
   {
     auto w = test::TestWindowBuilder().SetShow(true).Build();
-    TestObserver obs(w.get());
+    test::NiceMockWindowObserver obs(w.get());
+    EXPECT_CALL(obs, OnWindowParentChanged(w.get(), testing::_))
+        .WillOnce([](Window* window, Window* parent) {
+          window->TrackOcclusionState();
+        });
     root_window()->AddChild(w.get());
   }
   EXPECT_FALSE(window_occlusion_tracker->IsObservingWindowTreeHostsForTest());
@@ -3401,7 +3350,11 @@ TEST_F(WindowOcclusionTrackerTest, DoNotCountTwice) {
   EXPECT_CHECK_DEATH_WITH(
       {
         auto w = test::TestWindowBuilder().SetShow(true).Build();
-        TestObserver obs(w.get());
+        test::NiceMockWindowObserver obs(w.get());
+        ON_CALL(obs, OnWindowParentChanged)
+            .WillByDefault([](Window* window, Window* parent) {
+              window->TrackOcclusionState();
+            });
         root_window()->AddChild(w.get());
       },
       ".*num_tracked_windows.*", base::NotFatalUntil::M163);

@@ -192,6 +192,8 @@ static_library("test_support") {
     "test/event_generator_delegate_aura.cc",
     "test/event_generator_delegate_aura.h",
     "test/find_window.h",
+    "test/mock_window_observer.cc",
+    "test/mock_window_observer.h",
     "test/test_cursor_client.cc",
     "test/test_cursor_client.h",
     "test/test_focus_client.cc",
@@ -222,6 +224,7 @@ static_library("test_support") {
 
   public_deps = [
     ":aura",
+    "//testing/gmock",
 
     # Must be public as headers include buildflags.h.
     "//ui/base:buildflags",
@@ -311,6 +314,7 @@ test("aura_unittests") {
     "client/screen_position_client_unittest.cc",
     "gestures/gesture_recognizer_unittest.cc",
     "test/aura_test_suite.h",
+    "test/mock_window_observer_unittest.cc",
     "test/run_all_unittests.cc",
     "window_event_dispatcher_unittest.cc",
     "window_occlusion_change_builder_unittest.cc",
@@ -328,6 +332,7 @@ test("aura_unittests") {
     "//components/viz/client",
     "//mojo/core/embedder",
     "//skia",
+    "//testing/gmock",
     "//testing/gtest",
     "//ui/aura_extra",
     "//ui/aura_extra:tests",

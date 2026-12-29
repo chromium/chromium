@@ -20,6 +20,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "build/build_config.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/capture_client.h"
@@ -33,6 +34,7 @@
 #include "ui/aura/scoped_window_targeter.h"
 #include "ui/aura/test/aura_test_base.h"
 #include "ui/aura/test/env_test_helper.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_cursor_client.h"
 #include "ui/aura/test/test_screen.h"
 #include "ui/aura/test/test_window_delegate.h"
@@ -2040,40 +2042,10 @@ TEST_F(WindowEventDispatcherTest, DeleteDispatcherDuringPreDispatch) {
   EXPECT_EQ(std::string(), EventTypesToString(w2_filter.events()));
 }
 
-namespace {
-
-// Used to track if OnWindowDestroying() is invoked and if there is a valid
-// RootWindow at such time.
-class ValidRootDuringDestructionWindowObserver : public aura::WindowObserver {
- public:
-  ValidRootDuringDestructionWindowObserver(bool* got_destroying,
-                                           bool* has_valid_root)
-      : got_destroying_(got_destroying), has_valid_root_(has_valid_root) {}
-
-  ValidRootDuringDestructionWindowObserver(
-      const ValidRootDuringDestructionWindowObserver&) = delete;
-  ValidRootDuringDestructionWindowObserver& operator=(
-      const ValidRootDuringDestructionWindowObserver&) = delete;
-
-  // WindowObserver:
-  void OnWindowDestroying(aura::Window* window) override {
-    *got_destroying_ = true;
-    *has_valid_root_ = (window->GetRootWindow() != NULL);
-  }
-
- private:
-  raw_ptr<bool> got_destroying_;
-  raw_ptr<bool> has_valid_root_;
-};
-
-}  // namespace
-
 // Verifies GetRootWindow() from ~Window returns a valid root.
 TEST_F(WindowEventDispatcherTest, ValidRootDuringDestruction) {
-  bool got_destroying = false;
   bool has_valid_root = false;
-  ValidRootDuringDestructionWindowObserver observer(&got_destroying,
-                                                    &has_valid_root);
+  test::NiceMockWindowObserver observer;
   {
     std::unique_ptr<WindowTreeHost> host = WindowTreeHost::Create(
         ui::PlatformWindowInitProperties{gfx::Rect(0, 0, 100, 100)});
@@ -2081,9 +2053,11 @@ TEST_F(WindowEventDispatcherTest, ValidRootDuringDestruction) {
     host->window()->Show();
     // Owned by WindowEventDispatcher.
     Window* w1 = CreateNormalWindow(1, host->window(), NULL);
-    w1->AddObserver(&observer);
+    observer.Observe(w1);
+    EXPECT_CALL(observer, OnWindowDestroying(w1)).WillOnce([&](Window* window) {
+      has_valid_root = window->GetRootWindow() != nullptr;
+    });
   }
-  EXPECT_TRUE(got_destroying);
   EXPECT_TRUE(has_valid_root);
 }
 

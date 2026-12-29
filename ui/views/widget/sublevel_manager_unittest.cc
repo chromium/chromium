@@ -18,11 +18,10 @@
 #if defined(USE_AURA)
 #include <vector>
 
-#include "base/functional/callback.h"
-#include "base/scoped_observation.h"
 #include "base/test/bind.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
-#include "ui/aura/window_observer.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/widget/any_widget_observer.h"
 #endif
@@ -401,56 +400,6 @@ TEST_P(SublevelManagerTest, DestroyingChildIsUntracked) {
 #if defined(USE_AURA)
 namespace {
 
-class OnStackingChangedCallbackObserver : public aura::WindowObserver {
- public:
-  OnStackingChangedCallbackObserver(aura::Window* window,
-                                    base::OnceClosure callback)
-      : callback_(std::move(callback)) {
-    observation_.Observe(window);
-  }
-
-  void OnWindowStackingChanged(aura::Window* window) override {
-    if (callback_) {
-      observation_.Reset();
-      std::move(callback_).Run();
-    }
-  }
-
-  void OnWindowDestroying(aura::Window* window) override {
-    observation_.Reset();
-  }
-
- private:
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
-  base::OnceClosure callback_;
-};
-
-class OnOcclusionChangedCallbackObserver : public aura::WindowObserver {
- public:
-  OnOcclusionChangedCallbackObserver(aura::Window* window,
-                                     base::OnceClosure callback)
-      : callback_(std::move(callback)) {
-    observation_.Observe(window);
-  }
-
-  void OnWindowOcclusionChanged(aura::Window* window) override {
-    if (callback_) {
-      observation_.Reset();
-      std::move(callback_).Run();
-    }
-  }
-
-  void OnWindowDestroying(aura::Window* window) override {
-    observation_.Reset();
-  }
-
- private:
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
-  base::OnceClosure callback_;
-};
-
 void MakeOpaqueAtBounds(Widget* widget, const gfx::Rect& bounds) {
   widget->SetBounds(bounds);
   widget->GetNativeWindow()->SetTransparent(false);
@@ -482,36 +431,36 @@ TEST_P(SublevelManagerTest, ReentrantChildAddedDuringOrderChildWidget) {
   // above `child0` (sublevel 0). Synchronously add enough children during
   // stacking to force `children_` reallocation.
   std::vector<std::unique_ptr<Widget>> extra_children;
-  bool prev_callback_ran = false;
-  OnStackingChangedCallbackObserver prev_observer(
-      child1->GetNativeWindow(), base::BindLambdaForTesting([&]() {
-        prev_callback_ran = true;
+  aura::Window* child1_window = child1->GetNativeWindow();
+  aura::test::NiceMockWindowObserver prev_observer(child1_window);
+  EXPECT_CALL(prev_observer, OnWindowStackingChanged(child1_window))
+      .WillOnce([&]() {
+        prev_observer.Reset();
         for (int i = 0; i < 16; ++i) {
           extra_children.push_back(CreateChildWidget(
               root.get(), ui::ZOrderLevel::kNormal, 3, activatable));
         }
-      }));
+      });
 
   ShowWidget(child1);
-  EXPECT_TRUE(prev_callback_ran);
   EXPECT_TRUE(IsTrackingChildWidget(root->GetSublevelManager(), child1.get()));
   EXPECT_TRUE(
       test::WidgetTest::IsWindowStackedAbove(child1.get(), child0.get()));
 
   // Exercise the `next_widget` path: moving `child2` to sublevel -1 has no
   // preceding visible sibling, so it stacks relative to `child0`.
-  bool next_callback_ran = false;
-  OnStackingChangedCallbackObserver next_observer(
-      child2->GetNativeWindow(), base::BindLambdaForTesting([&]() {
-        next_callback_ran = true;
+  aura::Window* child2_window = child2->GetNativeWindow();
+  aura::test::NiceMockWindowObserver next_observer(child2_window);
+  EXPECT_CALL(next_observer, OnWindowStackingChanged(child2_window))
+      .WillOnce([&]() {
+        next_observer.Reset();
         for (int i = 0; i < 32; ++i) {
           extra_children.push_back(CreateChildWidget(
               root.get(), ui::ZOrderLevel::kNormal, 4, activatable));
         }
-      }));
+      });
 
   child2->SetZOrderSublevel(-1);
-  EXPECT_TRUE(next_callback_ran);
   EXPECT_TRUE(IsTrackingChildWidget(root->GetSublevelManager(), child2.get()));
   EXPECT_TRUE(
       test::WidgetTest::IsWindowStackedAbove(child0.get(), child2.get()));
@@ -546,19 +495,19 @@ TEST_P(SublevelManagerTest, ReentrantChildDestroyedDuringOrderChildWidget) {
             aura::Window::OcclusionState::VISIBLE);
 
   Widget* child0_ptr = child0.get();
-  bool callback_ran = false;
-  OnOcclusionChangedCallbackObserver observer(occluded->GetNativeWindow(),
-                                              base::BindLambdaForTesting([&]() {
-                                                callback_ran = true;
-                                                child0.reset();
-                                              }));
+  aura::Window* occluded_window = occluded->GetNativeWindow();
+  aura::test::NiceMockWindowObserver observer(occluded_window);
+  EXPECT_CALL(observer, OnWindowOcclusionChanged(occluded_window))
+      .WillOnce([&]() {
+        observer.Reset();
+        child0.reset();
+      });
 
   // Raising `child0` to sublevel 2 stacks it above `occluded`, synchronously
   // firing `OnWindowOcclusionChanged` inside `OrderChildWidget()`, which
   // destroys `child0`.
   child0->SetZOrderSublevel(2);
 
-  EXPECT_TRUE(callback_ran);
   EXPECT_EQ(child0, nullptr);
   EXPECT_FALSE(IsTrackingChildWidget(root->GetSublevelManager(), child0_ptr));
 }
@@ -606,12 +555,15 @@ TEST_P(SublevelManagerTest, ReentrantChildDestroyedDuringShowInactive) {
           shown_callback_ran = true;
         }
       }));
-  OnOcclusionChangedCallbackObserver observer(occluded->GetNativeWindow(),
-                                              base::BindLambdaForTesting([&]() {
-                                                EXPECT_TRUE(shown_callback_ran);
-                                                occlusion_callback_ran = true;
-                                                child.reset();
-                                              }));
+  aura::Window* occluded_window = occluded->GetNativeWindow();
+  aura::test::NiceMockWindowObserver observer(occluded_window);
+  EXPECT_CALL(observer, OnWindowOcclusionChanged(occluded_window))
+      .WillOnce([&]() {
+        observer.Reset();
+        EXPECT_TRUE(shown_callback_ran);
+        occlusion_callback_ran = true;
+        child.reset();
+      });
 
   child->ShowInactive();
 
@@ -653,14 +605,12 @@ TEST_P(SublevelManagerTest, OcclusionDeferredAcrossTwoStepNextWidgetStacking) {
   // back above `child0`. With occlusion paused across `EnsureOwnerSublevel()`,
   // `occluded` remains VISIBLE throughout and never notifies observers. Use
   // `ShowInactive()` so activation does not stack `child0` to top beforehand.
-  bool occlusion_callback_ran = false;
-  OnOcclusionChangedCallbackObserver observer(
-      occluded->GetNativeWindow(),
-      base::BindLambdaForTesting([&]() { occlusion_callback_ran = true; }));
+  aura::Window* occluded_window = occluded->GetNativeWindow();
+  aura::test::NiceMockWindowObserver observer(occluded_window);
+  EXPECT_CALL(observer, OnWindowOcclusionChanged(occluded_window)).Times(0);
 
   child0->ShowInactive();
 
-  EXPECT_FALSE(occlusion_callback_ran);
   EXPECT_EQ(occluded->GetNativeWindow()->GetOcclusionState(),
             aura::Window::OcclusionState::VISIBLE);
   EXPECT_TRUE(
@@ -698,20 +648,20 @@ TEST_P(SublevelManagerTest, ReentrantParentDestroyedDuringEnsureOwnerSublevel) {
   MakeOpaqueAtBounds(child.get(), kNonOverlapBounds);
   ShowWidget(child);
 
-  bool callback_ran = false;
-  OnOcclusionChangedCallbackObserver observer(occluded->GetNativeWindow(),
-                                              base::BindLambdaForTesting([&]() {
-                                                callback_ran = true;
-                                                child.reset();
-                                                parent.reset();
-                                              }));
+  aura::Window* occluded_window = occluded->GetNativeWindow();
+  aura::test::NiceMockWindowObserver observer(occluded_window);
+  EXPECT_CALL(observer, OnWindowOcclusionChanged(occluded_window))
+      .WillOnce([&]() {
+        observer.Reset();
+        child.reset();
+        parent.reset();
+      });
 
   // Raising `parent` above `occluded` stacks it above `occluded`, triggering
   // `OnWindowOcclusionChanged` which destroys `parent` (and `child`) during
   // `EnsureOwnerSublevel()`.
   parent->SetZOrderSublevel(2);
 
-  EXPECT_TRUE(callback_ran);
   EXPECT_EQ(parent, nullptr);
   EXPECT_EQ(child, nullptr);
 }
@@ -754,17 +704,17 @@ TEST_P(SublevelManagerTest,
 
   Widget* child0_ptr = child0.get();
   Widget* child1_ptr = child1.get();
-  bool callback_ran = false;
-  OnOcclusionChangedCallbackObserver observer(occluded->GetNativeWindow(),
-                                              base::BindLambdaForTesting([&]() {
-                                                callback_ran = true;
-                                                child1.reset();
-                                                child0.reset();
-                                              }));
+  aura::Window* occluded_window = occluded->GetNativeWindow();
+  aura::test::NiceMockWindowObserver observer(occluded_window);
+  EXPECT_CALL(observer, OnWindowOcclusionChanged(occluded_window))
+      .WillOnce([&]() {
+        observer.Reset();
+        child1.reset();
+        child0.reset();
+      });
 
   root->GetSublevelManager()->EnsureOwnerTreeSublevel();
 
-  EXPECT_TRUE(callback_ran);
   EXPECT_EQ(child0, nullptr);
   EXPECT_EQ(child1, nullptr);
   EXPECT_FALSE(IsTrackingChildWidget(root->GetSublevelManager(), child0_ptr));

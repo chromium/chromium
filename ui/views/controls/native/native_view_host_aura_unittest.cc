@@ -16,7 +16,9 @@
 #include "base/memory/raw_ptr.h"
 #include "base/test/icu_test_util.h"
 #include "build/build_config.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/aura_constants.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_focus_client.h"
 #include "ui/aura/test/test_window_builder.h"
 #include "ui/aura/window.h"
@@ -1251,39 +1253,15 @@ TEST_F(NativeViewHostAuraTest, AttachFromAnotherWindowTreeHostWithObserver) {
 
   host1->Attach(winA.get());
 
-  class BoundsInRootObserver : public aura::WindowObserver {
-   public:
-    explicit BoundsInRootObserver(aura::Window* window) : window_(window) {
-      window_->AddObserver(this);
-    }
-    BoundsInRootObserver(const BoundsInRootObserver&) = delete;
-    BoundsInRootObserver& operator=(const BoundsInRootObserver&) = delete;
-    ~BoundsInRootObserver() override {
-      if (window_) {
-        window_->RemoveObserver(this);
-      }
-    }
-
-    void OnWindowParentChanged(aura::Window* window,
-                               aura::Window* parent) override {
-      if (window->GetRootWindow()) {
-        bounds_in_root_ = window->GetBoundsInRootWindow();
-      }
-    }
-
-    void OnWindowDestroying(aura::Window* window) override {
-      window_->RemoveObserver(this);
-      window_ = nullptr;
-    }
-
-    const gfx::Rect& bounds_in_root() const { return bounds_in_root_; }
-
-   private:
-    raw_ptr<aura::Window> window_;
-    gfx::Rect bounds_in_root_;
-  };
-
-  BoundsInRootObserver observer(winA.get());
+  aura::test::NiceMockWindowObserver observer(winA.get());
+  EXPECT_CALL(observer, OnWindowParentChanged(winA.get(), testing::_))
+      .Times(testing::AtLeast(1))
+      .WillRepeatedly([](aura::Window* window, aura::Window* parent) {
+        if (window->GetRootWindow()) {
+          // Accessing the bounds while reparenting must not crash.
+          window->GetBoundsInRootWindow();
+        }
+      });
 
   CreateTopLevel();
   toplevel()->GetNativeView()->SetName("TopLevelWindow");

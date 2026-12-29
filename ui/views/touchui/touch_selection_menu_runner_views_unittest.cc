@@ -6,15 +6,12 @@
 
 #include <memory>
 #include <string>
-#include <utility>
 
-#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
-#include "base/scoped_observation.h"
-#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/window.h"
-#include "ui/aura/window_observer.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/touch_selection/touch_selection_menu_runner.h"
@@ -281,33 +278,6 @@ class TestMenuClient : public ui::TouchSelectionMenuClient {
   bool ShouldShowQuickMenu(bool can_paste) override { return false; }
 };
 
-// Runs `callback` when `window` gets hidden.
-class RunOnWindowHidden : public aura::WindowObserver {
- public:
-  RunOnWindowHidden(aura::Window* window, base::OnceClosure callback)
-      : callback_(std::move(callback)) {
-    observation_.Observe(window);
-  }
-  RunOnWindowHidden(const RunOnWindowHidden&) = delete;
-  RunOnWindowHidden& operator=(const RunOnWindowHidden&) = delete;
-  ~RunOnWindowHidden() override = default;
-
-  // aura::WindowObserver:
-  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
-    if (!visible && observation_.IsObservingSource(window) && callback_) {
-      std::move(callback_).Run();
-    }
-  }
-  void OnWindowDestroying(aura::Window* window) override {
-    observation_.Reset();
-  }
-
- private:
-  base::OnceClosure callback_;
-  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
-      this};
-};
-
 TEST_F(TouchSelectionMenuRunnerViewsTest,
        ClientDestroyedWhileClosingPreviousMenu) {
   const gfx::Rect menu_anchor(0, 0, 10, 10);
@@ -325,9 +295,13 @@ TEST_F(TouchSelectionMenuRunnerViewsTest,
   auto client = std::make_unique<TestMenuClient>();
   base::WeakPtr<ui::TouchSelectionMenuClient> client_weak_ptr =
       client->GetWeakPtr();
-  RunOnWindowHidden destroy_client(
-      test_api.GetWidget()->GetNativeView(),
-      base::BindLambdaForTesting([&client]() { client.reset(); }));
+  aura::Window* menu_window = test_api.GetWidget()->GetNativeView();
+  aura::test::NiceMockWindowObserver destroy_client(menu_window);
+  EXPECT_CALL(destroy_client, OnWindowVisibilityChanged(menu_window, false))
+      .WillOnce([&]() {
+        destroy_client.Reset();
+        client.reset();
+      });
 
   menu_runner->OpenMenu(client_weak_ptr, menu_anchor, handle_size, GetContext(),
                         /*can_paste=*/true);

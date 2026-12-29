@@ -5,14 +5,14 @@
 #include "ui/wm/core/transient_window_manager.h"
 
 #include <array>
-#include <utility>
 
 #include "base/memory/raw_ptr.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/window_parenting_client.h"
 #include "ui/aura/test/aura_test_base.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_windows.h"
 #include "ui/aura/window.h"
-#include "ui/aura/window_observer.h"
 #include "ui/aura/window_tracker.h"
 #include "ui/wm/core/transient_window_observer.h"
 #include "ui/wm/core/window_util.h"
@@ -53,62 +53,6 @@ class TestTransientWindowObserver : public TransientWindowObserver {
   int add_count_ = 0;
   int remove_count_ = 0;
   int parent_change_count_ = 0;
-};
-
-class WindowVisibilityObserver : public aura::WindowObserver {
- public:
-  WindowVisibilityObserver(Window* observed_window,
-                           std::unique_ptr<Window> owned_window)
-      : observed_window_(observed_window),
-        owned_window_(std::move(owned_window)) {
-    observed_window_->AddObserver(this);
-  }
-
-  WindowVisibilityObserver(const WindowVisibilityObserver&) = delete;
-  WindowVisibilityObserver& operator=(const WindowVisibilityObserver&) = delete;
-
-  ~WindowVisibilityObserver() override {
-    observed_window_->RemoveObserver(this);
-  }
-
-  void OnWindowVisibilityChanged(Window* window, bool visible) override {
-    owned_window_.reset();
-  }
- private:
-  raw_ptr<Window> observed_window_;
-  std::unique_ptr<Window> owned_window_;
-};
-
-class DeleteOnHideObserver : public aura::WindowObserver {
- public:
-  explicit DeleteOnHideObserver(aura::Window* window) : window_(window) {
-    window_->AddObserver(this);
-  }
-
-  DeleteOnHideObserver(const DeleteOnHideObserver&) = delete;
-  DeleteOnHideObserver& operator=(const DeleteOnHideObserver&) = delete;
-
-  ~DeleteOnHideObserver() override {
-    if (window_) {
-      window_->RemoveObserver(this);
-    }
-  }
-
-  void OnWindowVisibilityChanged(aura::Window* window, bool visible) override {
-    if (window == window_ && !visible) {
-      window_->RemoveObserver(this);
-      delete window_.ExtractAsDangling();
-    }
-  }
-
-  void OnWindowDestroyed(aura::Window* window) override {
-    if (window == window_) {
-      window_ = nullptr;
-    }
-  }
-
- private:
-  raw_ptr<aura::Window> window_;
 };
 
 class TransientWindowManagerTest : public aura::test::AuraTestBase {
@@ -454,8 +398,11 @@ TEST_F(TransientWindowManagerTest, CrashOnVisibilityChange) {
   window1->Show();
   window2->Show();
 
-  WindowVisibilityObserver visibility_observer(window1.get(),
-                                               std::move(window2));
+  aura::test::NiceMockWindowObserver visibility_observer(window1.get());
+  EXPECT_CALL(visibility_observer, OnWindowVisibilityChanged).WillOnce([&]() {
+    visibility_observer.Reset();
+    window2.reset();
+  });
   root_window()->Hide();
 }
 // Tests that windows are restacked properly after a call to AddTransientChild()
@@ -673,29 +620,16 @@ TEST_F(TransientWindowManagerTest, RemoveWindowDuringRestack) {
   AddTransientChild(parent.get(), t2.get());
 
   // When t2 is restacked, remove t1 from parent.
-  class RemovalObserver : public aura::WindowObserver {
-   public:
-    RemovalObserver(Window* parent, Window* window_to_remove)
-        : parent_(parent), window_to_remove_(window_to_remove) {}
-
-    void OnWindowStackingChanged(aura::Window* window) override {
-      if (window_to_remove_->parent() == parent_) {
-        parent_->RemoveChild(window_to_remove_);
-      }
-    }
-
-   private:
-    raw_ptr<Window> parent_;
-    raw_ptr<Window> window_to_remove_;
-  };
-
-  RemovalObserver observer(root_window(), t1.get());
-  t2->AddObserver(&observer);
+  aura::test::NiceMockWindowObserver observer(t2.get());
+  EXPECT_CALL(observer, OnWindowStackingChanged(t2.get()))
+      .WillRepeatedly([&]() {
+        if (t1->parent() == root_window()) {
+          root_window()->RemoveChild(t1.get());
+        }
+      });
 
   // Trigger restacking. This should cause t2 to be stacked above parent.
   root_window()->StackChildAtTop(parent.get());
-
-  t2->RemoveObserver(&observer);
 }
 
 // Tests that there is no UAF if a window is destroyed during Hide().
@@ -714,7 +648,12 @@ TEST_F(TransientWindowManagerTest, DeleteDuringHideUAF) {
   AddTransientChild(parent.get(), child);
 
   // This observer will delete 'child' when it's hidden.
-  auto observer = std::make_unique<DeleteOnHideObserver>(child);
+  aura::test::NiceMockWindowObserver observer(child);
+  ON_CALL(observer, OnWindowVisibilityChanged(child, false))
+      .WillByDefault([&]() {
+        observer.Reset();
+        delete child;
+      });
 
   // Release the ownership of 'child' so that the observer can safely delete it.
   [[maybe_unused]] aura::Window* released_child = child_ptr.release();
@@ -727,40 +666,6 @@ TEST_F(TransientWindowManagerTest, DeleteDuringHideUAF) {
   // WeakAutoReset will then safely check if the manager is alive.
   child->Show();
 }
-
-namespace {
-
-class DeleteParentOnHideObserver : public aura::WindowObserver {
- public:
-  DeleteParentOnHideObserver(aura::Window* child,
-                             std::unique_ptr<aura::Window> parent)
-      : child_(child), parent_(std::move(parent)) {
-    child_->AddObserver(this);
-  }
-  ~DeleteParentOnHideObserver() override {
-    if (child_) {
-      child_->RemoveObserver(this);
-    }
-  }
-  // WindowObserver:
-  void OnWindowVisibilityChanged(aura::Window* window,
-                                 bool visible) override {
-    if (window == child_ && !visible) {
-      parent_.reset();
-    }
-  }
-  void OnWindowDestroyed(aura::Window* window) override {
-    if (window == child_) {
-      child_ = nullptr;
-    }
-  }
-
- private:
-  raw_ptr<aura::Window> child_;
-  std::unique_ptr<aura::Window> parent_;
-};
-
-}  // namespace
 
 // Tests that there is no UAF if a window is destroyed while its transient
 // children are being hidden in a cascade update.
@@ -778,8 +683,9 @@ TEST_F(TransientWindowManagerTest,
       true);
   AddTransientChild(parent_ptr, child);
 
-  auto observer =
-      std::make_unique<DeleteParentOnHideObserver>(child, std::move(parent));
+  aura::test::NiceMockWindowObserver observer(child);
+  EXPECT_CALL(observer, OnWindowVisibilityChanged(child, false))
+      .WillOnce([&]() { parent.reset(); });
 
   parent_ptr->Hide();
 }

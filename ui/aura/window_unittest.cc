@@ -13,13 +13,12 @@
 
 #include "base/compiler_specific.h"
 #include "base/memory/raw_ptr.h"
-#include "base/scoped_observation.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "build/build_config.h"
 #include "cc/trees/layer_tree_frame_sink.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/capture_client.h"
 #include "ui/aura/client/cursor_client.h"
@@ -31,6 +30,7 @@
 #include "ui/aura/scoped_window_event_targeting_blocker.h"
 #include "ui/aura/test/aura_test_base.h"
 #include "ui/aura/test/aura_test_utils.h"
+#include "ui/aura/test/mock_window_observer.h"
 #include "ui/aura/test/test_cursor_client.h"
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/test/test_windows.h"
@@ -878,41 +878,19 @@ TEST_F(WindowTest, GetToplevelWindow) {
   EXPECT_EQ(w11.get(), w1111->GetToplevelWindow());
 }
 
-class AddedToRootWindowObserver : public WindowObserver {
- public:
-  AddedToRootWindowObserver() : called_(false) {}
-
-  AddedToRootWindowObserver(const AddedToRootWindowObserver&) = delete;
-  AddedToRootWindowObserver& operator=(const AddedToRootWindowObserver&) =
-      delete;
-
-  void OnWindowAddedToRootWindow(Window* window) override { called_ = true; }
-
-  bool called() const { return called_; }
-
- private:
-  bool called_;
-};
-
 TEST_F(WindowTest, WindowAddedToRootWindowShouldNotifyChildAndNotParent) {
-  AddedToRootWindowObserver parent_observer;
-  AddedToRootWindowObserver child_observer;
   std::unique_ptr<Window> parent_window = CreateTestWindow(
       {.parent = root_window(), .bounds = {100, 100}, .window_id = 1});
   std::unique_ptr<Window> child_window = std::make_unique<Window>(nullptr);
   child_window->Init(ui::LAYER_TEXTURED);
   child_window->Show();
 
-  parent_window->AddObserver(&parent_observer);
-  child_window->AddObserver(&child_observer);
+  test::NiceMockWindowObserver parent_observer(parent_window.get());
+  test::NiceMockWindowObserver child_observer(child_window.get());
+  EXPECT_CALL(parent_observer, OnWindowAddedToRootWindow).Times(0);
+  EXPECT_CALL(child_observer, OnWindowAddedToRootWindow(child_window.get()));
 
   parent_window->AddChild(child_window.get());
-
-  EXPECT_FALSE(parent_observer.called());
-  EXPECT_TRUE(child_observer.called());
-
-  parent_window->RemoveObserver(&parent_observer);
-  child_window->RemoveObserver(&child_observer);
 }
 
 // Various destruction assertions.
@@ -1086,27 +1064,6 @@ class TestLayoutManager : public LayoutManager {
                       const gfx::Rect& requested_bounds) override {
     SetChildBoundsDirect(child, requested_bounds);
   }
-};
-
-class BoundsChangedObserver : public WindowObserver {
- public:
-  void OnWindowBoundsChanged(Window* window,
-                             const gfx::Rect& old_bounds,
-                             const gfx::Rect& new_bounds,
-                             ui::PropertyChangeReason reason) override {
-    old_bounds_ = old_bounds;
-    new_bounds_ = new_bounds;
-    call_count_++;
-  }
-
-  int call_count() const { return call_count_; }
-  const gfx::Rect& old_bounds() const { return old_bounds_; }
-  const gfx::Rect& new_bounds() const { return new_bounds_; }
-
- private:
-  int call_count_ = 0;
-  gfx::Rect old_bounds_;
-  gfx::Rect new_bounds_;
 };
 
 using WindowLayerManagedByParentTest = WindowTest;
@@ -1447,8 +1404,10 @@ TEST_F(WindowLayerManagedByParentTest, SetBounds) {
     EXPECT_EQ((gfx::Rect{50, 50}), child.bounds());
     EXPECT_EQ((gfx::Rect{50, 50}), child.layer()->bounds());
 
-    BoundsChangedObserver observer;
-    child.AddObserver(&observer);
+    test::NiceMockWindowObserver observer(&child);
+    EXPECT_CALL(observer,
+                OnWindowBoundsChanged(&child, testing::_,
+                                      gfx::Rect{20, 20, 50, 50}, testing::_));
 
     // Move layer_x to (20, 20).
     // child.layer()->bounds() remains (0, 0, 50, 50) in layer_x coordinates.
@@ -1463,10 +1422,6 @@ TEST_F(WindowLayerManagedByParentTest, SetBounds) {
 
     EXPECT_EQ((gfx::Rect{20, 20, 50, 50}), child.bounds());
     EXPECT_EQ((gfx::Rect{20, 20, 50, 50}), child.GetTargetBounds());
-    EXPECT_EQ(1, observer.call_count());
-    EXPECT_EQ((gfx::Rect{20, 20, 50, 50}), observer.new_bounds());
-
-    child.RemoveObserver(&observer);
   }
 }
 
@@ -3577,27 +3532,6 @@ TEST_F(WindowTest, RootWindowAttachment) {
   EXPECT_EQ(2, observer.removed_count());
 }
 
-class BoundsChangedWindowObserver : public WindowObserver {
- public:
-  BoundsChangedWindowObserver() : root_set_(false) {}
-
-  BoundsChangedWindowObserver(const BoundsChangedWindowObserver&) = delete;
-  BoundsChangedWindowObserver& operator=(const BoundsChangedWindowObserver&) =
-      delete;
-
-  void OnWindowBoundsChanged(Window* window,
-                             const gfx::Rect& old_bounds,
-                             const gfx::Rect& new_bounds,
-                             ui::PropertyChangeReason reason) override {
-    root_set_ = !!window->GetRootWindow();
-  }
-
-  bool root_set() const { return root_set_; }
-
- private:
-  bool root_set_;
-};
-
 TEST_F(WindowTest, RootWindowSetWhenReparenting) {
   Window parent1(nullptr);
   parent1.Init(ui::LAYER_NOT_DRAWN);
@@ -3608,7 +3542,6 @@ TEST_F(WindowTest, RootWindowSetWhenReparenting) {
   parent1.SetBounds(gfx::Rect(10, 10, 300, 300));
   parent2.SetBounds(gfx::Rect(20, 20, 300, 300));
 
-  BoundsChangedWindowObserver observer;
   Window child(nullptr);
   child.Init(ui::LAYER_NOT_DRAWN);
   child.SetBounds(gfx::Rect(5, 5, 100, 100));
@@ -3622,12 +3555,20 @@ TEST_F(WindowTest, RootWindowSetWhenReparenting) {
   gfx::Rect new_bounds(gfx::Rect(35, 35, 50, 50));
   child.SetBounds(new_bounds);
 
-  child.AddObserver(&observer);
+  bool root_set = false;
+  test::NiceMockWindowObserver observer(&child);
+  EXPECT_CALL(observer,
+              OnWindowBoundsChanged(&child, testing::_, testing::_, testing::_))
+      .Times(testing::AtLeast(1))
+      .WillRepeatedly([&](Window* window, const gfx::Rect&, const gfx::Rect&,
+                          ui::PropertyChangeReason) {
+        root_set = !!window->GetRootWindow();
+      });
 
   // Reparenting the |child| will cause it to get moved. During this move
   // the window should still have root window set.
   parent2.AddChild(&child);
-  EXPECT_TRUE(observer.root_set());
+  EXPECT_TRUE(root_set);
 
   // Animations should stop and the bounds should be as set before the |child|
   // got reparented.
@@ -3783,42 +3724,6 @@ TEST_F(WindowDeathTest, DeleteReceiverInOnWindowHierarchyChanging) {
   EXPECT_DEATH(parent->AddChild(child.get()), "");
 }
 
-// WindowObserver implementation that deletes a window in
-// OnWindowVisibilityChanged().
-class DeleteOnVisibilityChangedObserver : public WindowObserver {
- public:
-  // |to_observe| is the Window this is added as an observer to. When
-  // OnWindowVisibilityChanged() is called |to_delete| is deleted.
-  explicit DeleteOnVisibilityChangedObserver(Window* to_observe,
-                                             Window* to_delete)
-      : to_observe_(to_observe), to_delete_(to_delete) {
-    to_observe_->AddObserver(this);
-  }
-
-  DeleteOnVisibilityChangedObserver(const DeleteOnVisibilityChangedObserver&) =
-      delete;
-  DeleteOnVisibilityChangedObserver& operator=(
-      const DeleteOnVisibilityChangedObserver&) = delete;
-
-  ~DeleteOnVisibilityChangedObserver() override {
-    // OnWindowVisibilityChanged() should have been called.
-    DCHECK(!to_delete_);
-  }
-
-  // WindowObserver:
-  void OnWindowVisibilityChanged(Window* window, bool visible) override {
-    to_observe_->RemoveObserver(this);
-    to_observe_ = nullptr;
-    Window* to_delete = to_delete_;
-    to_delete_ = nullptr;
-    delete to_delete;
-  }
-
- private:
-  raw_ptr<Window> to_observe_;
-  raw_ptr<Window> to_delete_;
-};
-
 TEST_F(WindowTest, DeleteWindowFromOnWindowVisibilityChanged) {
   std::unique_ptr<Window> root =
       CreateTestWindow({.bounds = {100, 100}, .window_id = 0});
@@ -3831,7 +3736,12 @@ TEST_F(WindowTest, DeleteWindowFromOnWindowVisibilityChanged) {
 
   // This deletes |child| when OnWindowVisibilityChanged() is
   // received by |child|.
-  DeleteOnVisibilityChangedObserver deletion_observer(child, child);
+  test::NiceMockWindowObserver deletion_observer(child);
+  EXPECT_CALL(deletion_observer, OnWindowVisibilityChanged(child, false))
+      .WillOnce([&]() {
+        deletion_observer.Reset();
+        delete child;
+      });
   child->Hide();
   EXPECT_FALSE(weak_child);
   EXPECT_TRUE(weak_root);
@@ -3852,7 +3762,12 @@ TEST_F(WindowTest, DeleteParentWindowFromOnWindowVisibiltyChanged) {
 
   // This deletes |root| (the parent) when OnWindowVisibilityChanged() is
   // received by |child1|.
-  DeleteOnVisibilityChangedObserver deletion_observer(child1, root);
+  test::NiceMockWindowObserver deletion_observer(child1);
+  EXPECT_CALL(deletion_observer, OnWindowVisibilityChanged(root, false))
+      .WillOnce([&]() {
+        deletion_observer.Reset();
+        delete root;
+      });
   // The Hide() calls trigger deleting |root|, which should delete the whole
   // tree.
   root->Hide();
@@ -3968,49 +3883,21 @@ TEST_F(WindowTest, DelegateNotifiedAsBoundsChangeInHiddenLayer) {
   EXPECT_NE("0,0 100x100", window->layer()->bounds().ToString());
 }
 
-// Used by AddChildNotifications to track notification counts.
-class AddChildNotificationsObserver : public WindowObserver {
- public:
-  AddChildNotificationsObserver() : added_count_(0), removed_count_(0) {}
-
-  AddChildNotificationsObserver(const AddChildNotificationsObserver&) = delete;
-  AddChildNotificationsObserver& operator=(
-      const AddChildNotificationsObserver&) = delete;
-
-  std::string CountStringAndReset() {
-    std::string result = base::NumberToString(added_count_) + " " +
-                         base::NumberToString(removed_count_);
-    added_count_ = removed_count_ = 0;
-    return result;
-  }
-
-  // WindowObserver overrides:
-  void OnWindowAddedToRootWindow(Window* window) override { added_count_++; }
-  void OnWindowRemovingFromRootWindow(Window* window,
-                                      Window* new_root) override {
-    removed_count_++;
-  }
-
- private:
-  int added_count_;
-  int removed_count_;
-};
-
 // Assertions around when root window notifications are sent.
 TEST_F(WindowTest, AddChildNotifications) {
-  AddChildNotificationsObserver observer;
   std::unique_ptr<Window> w1(CreateTestWindow(
       {.parent = root_window(), .bounds = {100, 100}, .window_id = 1}));
   std::unique_ptr<Window> w2(CreateTestWindow(
       {.parent = root_window(), .bounds = {100, 100}, .window_id = 1}));
-  w2->AddObserver(&observer);
+  test::NiceMockWindowObserver observer(w2.get());
+  EXPECT_CALL(observer, OnWindowAddedToRootWindow).Times(0);
+  EXPECT_CALL(observer, OnWindowRemovingFromRootWindow).Times(0);
   w2->Focus();
   EXPECT_TRUE(w2->HasFocus());
 
   // Move |w2| to be a child of |w1|.
+  // Since we moved in the same root, observer shouldn't be notified.
   w1->AddChild(w2.get());
-  // Sine we moved in the same root, observer shouldn't be notified.
-  EXPECT_EQ("0 0", observer.CountStringAndReset());
   // |w2| should still have focus after moving.
   EXPECT_TRUE(w2->HasFocus());
 }
@@ -4234,30 +4121,6 @@ TEST_F(WindowTest, OnWindowHierarchyChange) {
   }
 }
 
-namespace {
-
-class HierarchyMutatingObserver : public WindowObserver {
- public:
-  explicit HierarchyMutatingObserver(Window* window_to_remove)
-      : window_to_remove_(window_to_remove) {}
-
-  HierarchyMutatingObserver(const HierarchyMutatingObserver&) = delete;
-  HierarchyMutatingObserver& operator=(const HierarchyMutatingObserver&) =
-      delete;
-
-  void OnWindowAddedToRootWindow(Window* window) override {
-    if (window_to_remove_) {
-      window_to_remove_->parent()->RemoveChild(window_to_remove_);
-      window_to_remove_ = nullptr;
-    }
-  }
-
- private:
-  raw_ptr<Window> window_to_remove_;
-};
-
-}  // namespace
-
 // Tests that modifying the hierarchy during NotifyAddedToRootWindow doesn't
 // cause a crash.
 TEST_F(WindowTest, MutateHierarchyDuringNotifyAddedToRootWindow) {
@@ -4276,9 +4139,10 @@ TEST_F(WindowTest, MutateHierarchyDuringNotifyAddedToRootWindow) {
   // 1. Notify w1.
   // 2. Notify w2. w2's observer removes w1.
   // 3. Notify w3.
-  HierarchyMutatingObserver observer(w1.get());
-  base::ScopedObservation<Window, WindowObserver> observation(&observer);
-  observation.Observe(w2.get());
+  test::NiceMockWindowObserver observer(w2.get());
+  EXPECT_CALL(observer, OnWindowAddedToRootWindow(w2.get())).WillOnce([&]() {
+    w1->parent()->RemoveChild(w1.get());
+  });
 
   root_window()->AddChild(parent_window.get());
 }
