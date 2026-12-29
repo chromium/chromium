@@ -61,6 +61,12 @@ class AgentAPI : public KeyedService,
   void OnEntryPointAction(
       const ExtensionId& extension_id,
       const agents::AgentService::EntryPointAction& action) override;
+  void OnTaskStopped(const ExtensionId& extension_id,
+                     const std::string& task_id,
+                     agents::TaskStopReason reason) override;
+  void OnTaskPermissionsChanged(
+      const ExtensionId& extension_id,
+      const agents::TaskPermissionsChangeEvent& event) override;
 
   // agents::AgentNotificationManager::Observer:
   void OnNotificationClicked(const ExtensionId& extension_id,

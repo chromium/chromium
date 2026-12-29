@@ -841,6 +841,9 @@ Called by update_extension_histograms.py.-->
   <int value="596" label="AGENT_ACTION_ON_ENTRY_POINT_ACTION"/>
   <int value="597" label="AGENT_NOTIFICATIONS_ON_CLICKED"/>
   <int value="598" label="AGENT_NOTIFICATIONS_ON_DISMISSED"/>
+  <int value="599" label="AGENT_TASKS_ON_TASK_STOPPED"/>
+  <int value="600" label="AGENT_TASKS_ON_TASK_PERMISSIONS_CHANGED"/>
+  <int value="601" label="AGENT_TASKS_ON_NAVIGATION_REVIEW_REQUESTED"/>
 </enum>
 
 <!-- LINT.ThenChange(//extensions/browser/extension_event_histogram_value.h:HistogramValue) -->

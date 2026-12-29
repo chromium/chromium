@@ -39,6 +39,7 @@
 #include "chrome/browser/extensions/api/agent/agent_action_api.h"
 #include "chrome/browser/extensions/api/agent/agent_api_utils.h"
 #include "chrome/browser/extensions/api/agent/agent_notifications_api.h"
+#include "chrome/browser/extensions/api/agent/agent_tasks_api.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -787,7 +788,10 @@ agents::NavigationReviewDispatchResult
 AgentAPI::DispatchNavigationReviewRequest(
     const agents::NavigationReviewRequest& request) {
   EventRouter* event_router = EventRouter::Get(browser_context_);
-  if (!event_router ||
+  CHECK(event_router);
+  const bool has_v4_listener = HasAgentTasksNavigationReviewListener(
+      browser_context_, request.extension_id);
+  if (!has_v4_listener &&
       !event_router->ExtensionHasEventListener(
           request.extension_id,
           api::agent::OnNavigationReviewRequested::kEventName)) {
@@ -798,29 +802,50 @@ AgentAPI::DispatchNavigationReviewRequest(
     return agents::NavigationReviewDispatchResult::kFailed;
   }
 
-  api::agent::NavigationReviewRequest api_request;
-  api_request.request_id = request.request_id;
-  api_request.conversation_id = request.conversation_id;
-  api_request.tab_id = *tab_id;
-  api_request.url = request.destination_url.spec();
-  if (!request.source_url.is_empty()) {
-    api_request.source_url = request.source_url.spec();
-  }
-  api_request.is_redirect = request.is_redirect;
-  api_request.is_api_initiated = request.is_api_initiated;
+  // Prefer the v4 listener when both are registered so they do not race on the
+  // same `request_id`.
+  if (has_v4_listener) {
+    DispatchAgentTasksNavigationReviewRequested(browser_context_, request,
+                                                *tab_id);
+  } else {
+    api::agent::NavigationReviewRequest api_request;
+    api_request.request_id = request.request_id;
+    api_request.conversation_id = request.conversation_id;
+    api_request.tab_id = *tab_id;
+    api_request.url = request.destination_url.spec();
+    if (!request.source_url.is_empty()) {
+      api_request.source_url = request.source_url.spec();
+    }
+    api_request.is_redirect = request.is_redirect;
+    api_request.is_api_initiated = request.is_api_initiated;
 
-  auto event = std::make_unique<Event>(
-      events::AGENT_ON_NAVIGATION_REVIEW_REQUESTED,
-      api::agent::OnNavigationReviewRequested::kEventName,
-      base::MakeRefCounted<EventArgs>(
-          api::agent::OnNavigationReviewRequested::Create(api_request)),
-      browser_context_);
-  event_router->DispatchEventToExtension(request.extension_id,
-                                         std::move(event));
+    auto event = std::make_unique<Event>(
+        events::AGENT_ON_NAVIGATION_REVIEW_REQUESTED,
+        api::agent::OnNavigationReviewRequested::kEventName,
+        base::MakeRefCounted<EventArgs>(
+            api::agent::OnNavigationReviewRequested::Create(api_request)),
+        browser_context_);
+    event_router->DispatchEventToExtension(request.extension_id,
+                                           std::move(event));
+  }
   return agents::NavigationReviewDispatchResult::kDispatched;
 }
 
 void AgentAPI::OnAgentsChanged() {}
+
+void AgentAPI::OnTaskStopped(const ExtensionId& extension_id,
+                             const std::string& task_id,
+                             agents::TaskStopReason reason) {
+  DispatchAgentTasksTaskStopped(browser_context_, extension_id, task_id,
+                                reason);
+}
+
+void AgentAPI::OnTaskPermissionsChanged(
+    const ExtensionId& extension_id,
+    const agents::TaskPermissionsChangeEvent& change) {
+  DispatchAgentTasksTaskPermissionsChanged(browser_context_, extension_id,
+                                           change);
+}
 
 void AgentAPI::OnFlyoutAction(
     const ExtensionId& extension_id,

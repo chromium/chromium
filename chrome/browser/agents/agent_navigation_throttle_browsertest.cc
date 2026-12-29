@@ -1119,6 +1119,74 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(6, policy_calls);
 }
 
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       V4TasksNavigationReview) {
+  ExtensionTestMessageListener ready_listener("v4-critic-ready");
+  auto dir = std::make_unique<extensions::TestExtensionDir>();
+  dir->WriteManifest(R"({
+    "name": "V4 Critic Agent",
+    "version": "1.0",
+    "manifest_version": 3,
+    "background": {"service_worker": "background.js"},
+    "agent": {}
+  })");
+  dir->WriteFile(FILE_PATH_LITERAL("background.js"), R"(
+    const seen = [];
+    // Legacy listener must be skipped when a v4 listener is registered.
+    chrome.agent.onNavigationReviewRequested.addListener(() => {
+      seen.push('legacy');
+    });
+    chrome.agent.tasks.onNavigationReviewRequested.addListener((request) => {
+      const host = new URL(request.url).hostname;
+      seen.push(`${host}:${request.initiator}`);
+      const allow =
+          request.taskId === 'conv-1' &&
+          request.initiator === 'agent' &&
+          host === 'v4-allow.example';
+      chrome.agent.tasks.respondToNavigationReview(
+          request.requestId, allow ? 'allow' : 'deny');
+      if (host === 'script-deny.example') {
+        chrome.test.sendMessage(`seen:${seen.join(',')}`);
+      }
+    });
+    chrome.test.sendMessage('v4-critic-ready');
+  )");
+  const extensions::Extension* ext = LoadExtension(dir->UnpackedPath());
+  ASSERT_TRUE(ext);
+  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL allow_url =
+      embedded_test_server()->GetURL("v4-allow.example", "/empty.html");
+  const GURL deny_url =
+      embedded_test_server()->GetURL("v4-deny.example", "/empty.html");
+  const GURL script_deny_url =
+      embedded_test_server()->GetURL("script-deny.example", "/empty.html");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  Agent::Conversation::Permissions permissions;
+  permissions.allowed_write_tabs = {active_tab_handle()};
+  ASSERT_NO_FATAL_FAILURE(
+      StartTaskForExtension(ext->id(), std::move(permissions)));
+
+  // V4 listener receives taskId + initiator='agent' and can allow/deny.
+  EXPECT_EQ(net::OK, NavigateFromApi(allow_url));
+  EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(deny_url));
+  EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
+
+  // Non-gesture page navigations report initiator='page' and can be denied.
+  ExtensionTestMessageListener seen_listener(
+      "seen:v4-allow.example:agent,v4-deny.example:agent,"
+      "script-deny.example:page");
+  EXPECT_FALSE(content::NavigateToURLFromRendererWithoutUserGesture(
+      web_contents(), script_deny_url));
+  EXPECT_TRUE(seen_listener.WaitUntilSatisfied());
+  EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
+}
+
 class AgentNavigationThrottleDisabledBrowserTest
     : public AgentNavigationThrottleBrowserTest {
  protected:

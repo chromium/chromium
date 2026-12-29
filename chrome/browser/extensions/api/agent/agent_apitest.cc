@@ -3601,14 +3601,56 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, AgentTasksSubNamespaceAvailable) {
             CallAgentFunction(extension->id(), "tasks.setTabInputLocked",
                               base::StringPrintf("'t1', %d, true", tab_id)));
 
-  // stopTask() ends the task, removes the implicit entry so agent status
-  // returns to kIdle, and detaches BiDi sessions.
-  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "tasks.stopTask", "'t1'"));
+  // Register listeners for onTaskPermissionsChanged and onTaskStopped and
+  // verify user-initiated pause/resume/stop events dispatch to the extension.
+  ASSERT_EQ(
+      "listening",
+      ExecuteScriptInBackgroundPage(
+          extension->id(),
+          "chrome.agent.tasks.onTaskPermissionsChanged.addListener(e => {"
+          "  chrome.test.sendMessage("
+          "      'perm:' + e.taskId + ':' + e.reason + ':' +"
+          "      e.pausedWriteTabs.length);"
+          "});"
+          "chrome.agent.tasks.onTaskStopped.addListener(e => {"
+          "  chrome.test.sendMessage('stop:' + e.taskId + ':' + e.reason);"
+          "});"
+          "chrome.test.sendScriptResult('listening');"));
+
+  tabs::TabInterface* active_tab =
+      tabs::TabInterface::MaybeGetFromContents(GetActiveWebContents());
+  ASSERT_NE(nullptr, active_tab);
+  {
+    ExtensionTestMessageListener paused_listener("perm:t1:user_paused:1");
+    ASSERT_TRUE(service->PauseTabActuation(active_tab->GetHandle()));
+    ASSERT_TRUE(paused_listener.WaitUntilSatisfied());
+  }
+  {
+    ExtensionTestMessageListener resumed_listener("perm:t1:user_resumed:0");
+    ASSERT_TRUE(service->ResumeTabActuation(active_tab->GetHandle()));
+    ASSERT_TRUE(resumed_listener.WaitUntilSatisfied());
+  }
+  {
+    ExtensionTestMessageListener stopped_listener("stop:t1:user_stopped");
+    ASSERT_TRUE(service->StopTaskWithReason(
+        extension->id(), "t1", agents::TaskStopReason::kUserStopped));
+    ASSERT_TRUE(stopped_listener.WaitUntilSatisfied());
+  }
+
+  // Stopping standalone task removes the implicit entry so agent status
+  // returns to kIdle and detaches BiDi sessions permanently.
   const Agent* agent = service->GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);
   EXPECT_EQ(Agent::Status::kIdle, agent->GetStatus());
   EXPECT_TRUE(agent->conversations.empty());
   EXPECT_FALSE(permissions_manager->AttachSession("v4-session-1", "t1"));
+
+  // Extension-initiated stopTask() also works and ends a task cleanly.
+  base::Value started_t2 = CallAgentFunctionForResult(
+      extension->id(), "tasks.startTask", "'t2', {title: 'Second Task'}");
+  ASSERT_TRUE(started_t2.is_dict()) << started_t2;
+  EXPECT_EQ("started", *started_t2.GetDict().FindString("status"));
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "tasks.stopTask", "'t2'"));
 
   base::Value after_stop_tasks =
       CallAgentFunctionForResult(extension->id(), "tasks.getTasks", "");

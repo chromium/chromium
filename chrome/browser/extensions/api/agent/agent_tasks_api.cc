@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -17,6 +18,7 @@
 #include "base/containers/map_util.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -33,6 +35,8 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/extensions/api/agent_tasks.h"
 #include "components/tabs/public/tab_interface.h"
+#include "extensions/browser/event_router.h"
+#include "extensions/browser/extension_event_histogram_value.h"
 #include "extensions/common/error_utils.h"
 #include "extensions/common/extension.h"
 #include "url/origin.h"
@@ -464,7 +468,115 @@ CommitPermissionsDelta(
       snapshot.value_or(agents::TaskPermissionsSnapshot()), requested_add);
 }
 
+api::agent_tasks::TaskStopReason ToApiTaskStopReason(
+    agents::TaskStopReason reason) {
+  switch (reason) {
+    case agents::TaskStopReason::kUserStopped:
+      return api::agent_tasks::TaskStopReason::kUserStopped;
+    case agents::TaskStopReason::kPolicyRevoked:
+      return api::agent_tasks::TaskStopReason::kPolicyRevoked;
+  }
+  NOTREACHED();
+}
+
+api::agent_tasks::TaskPermissionsChangeReason ToApiTaskPermissionsChangeReason(
+    agents::TaskPermissionsChangeReason reason) {
+  switch (reason) {
+    case agents::TaskPermissionsChangeReason::kUserPaused:
+      return api::agent_tasks::TaskPermissionsChangeReason::kUserPaused;
+    case agents::TaskPermissionsChangeReason::kUserResumed:
+      return api::agent_tasks::TaskPermissionsChangeReason::kUserResumed;
+    case agents::TaskPermissionsChangeReason::kUserRevoked:
+      return api::agent_tasks::TaskPermissionsChangeReason::kUserRevoked;
+    case agents::TaskPermissionsChangeReason::kPolicyChanged:
+      return api::agent_tasks::TaskPermissionsChangeReason::kPolicyChanged;
+    case agents::TaskPermissionsChangeReason::kTabClosed:
+      return api::agent_tasks::TaskPermissionsChangeReason::kTabClosed;
+  }
+  NOTREACHED();
+}
+
 }  // namespace
+
+bool HasAgentTasksNavigationReviewListener(
+    content::BrowserContext* browser_context,
+    const ExtensionId& extension_id) {
+  EventRouter* event_router = EventRouter::Get(browser_context);
+  CHECK(event_router);
+  return event_router->ExtensionHasEventListener(
+      extension_id, api::agent_tasks::OnNavigationReviewRequested::kEventName);
+}
+
+void DispatchAgentTasksNavigationReviewRequested(
+    content::BrowserContext* browser_context,
+    const agents::NavigationReviewRequest& request,
+    int tab_id) {
+  EventRouter* event_router = EventRouter::Get(browser_context);
+  CHECK(event_router);
+  api::agent_tasks::NavigationReviewRequest v4_request;
+  v4_request.request_id = request.request_id;
+  v4_request.task_id = request.conversation_id;
+  v4_request.tab_id = tab_id;
+  v4_request.url = request.destination_url.spec();
+  if (!request.source_url.is_empty()) {
+    v4_request.source_url = request.source_url.spec();
+  }
+  v4_request.is_redirect = request.is_redirect;
+  // TODO(crbug.com/593046030): `NavigationInitiator::kUser` is not emitted yet;
+  // unlocked user link clicks have `is_api_initiated == false` and are reported
+  // as `kPage` until user-vs-page initiator tracking lands.
+  v4_request.initiator = request.is_api_initiated
+                             ? api::agent_tasks::NavigationInitiator::kAgent
+                             : api::agent_tasks::NavigationInitiator::kPage;
+
+  auto event = std::make_unique<Event>(
+      events::AGENT_TASKS_ON_NAVIGATION_REVIEW_REQUESTED,
+      api::agent_tasks::OnNavigationReviewRequested::kEventName,
+      base::MakeRefCounted<EventArgs>(
+          api::agent_tasks::OnNavigationReviewRequested::Create(v4_request)),
+      browser_context);
+  event_router->DispatchEventToExtension(request.extension_id,
+                                         std::move(event));
+}
+
+void DispatchAgentTasksTaskStopped(content::BrowserContext* browser_context,
+                                   const ExtensionId& extension_id,
+                                   const std::string& task_id,
+                                   agents::TaskStopReason reason) {
+  EventRouter* event_router = EventRouter::Get(browser_context);
+  CHECK(event_router);
+  api::agent_tasks::TaskStoppedEvent api_event;
+  api_event.task_id = task_id;
+  api_event.reason = ToApiTaskStopReason(reason);
+  auto event = std::make_unique<Event>(
+      events::AGENT_TASKS_ON_TASK_STOPPED,
+      api::agent_tasks::OnTaskStopped::kEventName,
+      base::MakeRefCounted<EventArgs>(
+          api::agent_tasks::OnTaskStopped::Create(api_event)),
+      browser_context);
+  event_router->DispatchEventToExtension(extension_id, std::move(event));
+}
+
+void DispatchAgentTasksTaskPermissionsChanged(
+    content::BrowserContext* browser_context,
+    const ExtensionId& extension_id,
+    const agents::TaskPermissionsChangeEvent& change) {
+  EventRouter* event_router = EventRouter::Get(browser_context);
+  CHECK(event_router);
+  api::agent_tasks::TaskPermissionsChange api_change;
+  api_change.task_id = change.task_id;
+  api_change.reason = ToApiTaskPermissionsChangeReason(change.reason);
+  api_change.permissions = ToApiGrantedTaskPermissions(change.permissions);
+  api_change.paused_write_tabs =
+      agent_api_utils::ToExtensionTabIds(change.paused_write_tabs);
+  auto event = std::make_unique<Event>(
+      events::AGENT_TASKS_ON_TASK_PERMISSIONS_CHANGED,
+      api::agent_tasks::OnTaskPermissionsChanged::kEventName,
+      base::MakeRefCounted<EventArgs>(
+          api::agent_tasks::OnTaskPermissionsChanged::Create(api_change)),
+      browser_context);
+  event_router->DispatchEventToExtension(extension_id, std::move(event));
+}
 
 AgentTasksStartTaskFunction::AgentTasksStartTaskFunction() = default;
 AgentTasksStartTaskFunction::~AgentTasksStartTaskFunction() = default;

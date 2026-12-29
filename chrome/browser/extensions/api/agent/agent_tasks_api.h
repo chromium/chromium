@@ -8,13 +8,50 @@
 #include <string>
 
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_function_histogram_value.h"
+#include "extensions/common/extension_id.h"
+
+namespace agents {
+struct NavigationReviewRequest;
+}  // namespace agents
+
+namespace content {
+class BrowserContext;
+}  // namespace content
 
 namespace extensions {
 
+// Returns whether `extension_id` has registered a listener for
+// `chrome.agent.tasks.onNavigationReviewRequested`.
+bool HasAgentTasksNavigationReviewListener(
+    content::BrowserContext* browser_context,
+    const ExtensionId& extension_id);
+
+// Dispatches `chrome.agent.tasks.onNavigationReviewRequested` for `request`
+// using resolved `tab_id` (normal tab ID or background headless tab ID).
+void DispatchAgentTasksNavigationReviewRequested(
+    content::BrowserContext* browser_context,
+    const agents::NavigationReviewRequest& request,
+    int tab_id);
+
+// Dispatches `chrome.agent.tasks.onTaskStopped` to the owning agent extension.
+void DispatchAgentTasksTaskStopped(content::BrowserContext* browser_context,
+                                   const ExtensionId& extension_id,
+                                   const std::string& task_id,
+                                   agents::TaskStopReason reason);
+
+// Dispatches `chrome.agent.tasks.onTaskPermissionsChanged` to the owning agent
+// extension.
+void DispatchAgentTasksTaskPermissionsChanged(
+    content::BrowserContext* browser_context,
+    const ExtensionId& extension_id,
+    const agents::TaskPermissionsChangeEvent& change);
+
 // PROTOTYPE ONLY -- SECURITY REVIEW REQUIRED BEFORE ANY FEATURE FLAG FLIP:
+// `DispatchAgentTasksTaskPermissionsChanged`,
 // `AgentTasksGetTaskPermissionsFunction`, `AgentTasksGetTasksFunction`, and
 // `AgentTasksRespondToNavigationReviewFunction` (along with granted-origin
 // results in `AgentTasksStartTaskFunction` and

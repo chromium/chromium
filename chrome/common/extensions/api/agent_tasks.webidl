@@ -43,7 +43,8 @@ dictionary Task {
 // PROTOTYPE ONLY -- SECURITY REVIEW REQUIRED BEFORE ANY FEATURE FLAG FLIP
 //
 // The navigation-review and task-origin APIs (`getTaskPermissions`, `getTasks`,
-// `onNavigationReviewRequested`, and `respondToNavigationReview`) exist
+// `onTaskPermissionsChanged`, `onNavigationReviewRequested`, and
+// `respondToNavigationReview`) exist
 // strictly for prototyping and figuring out the trust boundary across the four
 // origin-control layers (user, enterprise policy, Chrome, and agent), gated
 // behind disabled-by-default feature flags (`features::kAgents`,
@@ -124,7 +125,7 @@ dictionary TaskInfo {
   required GrantedTaskPermissions permissions;
 };
 
-// Reason Chrome stopped an active task externally.
+// Reason an active task was stopped by user action or policy.
 enum TaskStopReason {
   // User explicitly stopped the task from browser UI.
   "user_stopped",
@@ -203,7 +204,9 @@ enum NavigationInitiator {
   // Initiated by page script, meta refresh, or automated redirect.
   "page",
   // Initiated directly by the user (for example, omnibox navigation, reload,
-  // or clicking a link while the tab is unlocked).
+  // or clicking a link while the tab is unlocked). Not emitted yet; unlocked
+  // user link clicks are currently reported as <code>"page"</code>
+  // (TODO(crbug.com/593046030)).
   "user"
 };
 
@@ -330,7 +333,8 @@ interface Tasks {
       DOMString requestId,
       NavigationReviewDecision decision);
 
-  // Fired when Chrome stops a task externally.
+  // Fired when an active task is stopped by user action or policy (not via
+  // stopTask()).
   static attribute OnTaskStoppedEvent onTaskStopped;
 
   // Fired when a task's effective permissions or user-paused write tabs change.
