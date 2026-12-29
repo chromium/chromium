@@ -46,8 +46,6 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.ChromeManagedPreferenceDelegate;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
-import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
-import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.autofill.autofill_ai.DetailsForUpsertPass;
 import org.chromium.components.autofill.autofill_ai.EntityInstance;
 import org.chromium.components.autofill.autofill_ai.EntityInstanceWithLabels;
@@ -76,7 +74,6 @@ import java.util.Set;
 /** A delegate class to handle shared logic for Forms AI settings fragments. */
 @NullMarked
 public class AutofillAiDelegate {
-    private static final int DEFAULT_SNACKBAR_DURATION = 10000;
     static final String DISABLED_WALLET_DATA_SHARING = "disabled_wallet_data_sharing";
     static final String DISABLED_SETTINGS_INFO = "disabled_settings_info";
     private static final String PREF_AUTOFILL_PERSONAL_CONTEXT_PREFIX =
@@ -765,15 +762,6 @@ public class AutofillAiDelegate {
     }
 
     private void onLocalSaveFallback() {
-        if (ChromeFeatureList.isEnabled(
-                ChromeFeatureList.AUTOFILL_AI_SHOW_DIALOG_IN_SETTINGS_WHEN_UPSTREAMING_FAILS)) {
-            showConfirmationDialog();
-        } else {
-            showConfirmationSnackbar();
-        }
-    }
-
-    private void showConfirmationDialog() {
         Activity activity = mFragment.getActivity();
         if (!(activity instanceof ModalDialogManagerHolder)) {
             return;
@@ -803,39 +791,5 @@ public class AutofillAiDelegate {
                         .build(),
                 (dismissHandler, buttonClickResult, stopShowing) ->
                         DialogDismissType.DISMISS_IMMEDIATELY);
-    }
-
-    private void showConfirmationSnackbar() {
-        if (!(mFragment.getActivity() instanceof SnackbarManager.SnackbarManageable manageable)) {
-            return;
-        }
-
-        @Nullable SnackbarManager snackbarManager = manageable.getSnackbarManager();
-        if (snackbarManager == null) {
-            return;
-        }
-
-        final String snackbarMessage =
-                mFragment
-                        .getActivity()
-                        .getString(
-                                R.string
-                                        .autofill_ai_save_or_update_entity_failed_wallet_save_dialog_title);
-        Snackbar snackBar =
-                Snackbar.make(
-                        snackbarMessage,
-                        /* controller= */ null,
-                        Snackbar.TYPE_ACTION,
-                        Snackbar.UMA_AUTOFILL_AI_LOCAL_SAVE_FALLBACK);
-        final String snackbarButton =
-                mFragment
-                        .getActivity()
-                        .getString(R.string.autofill_ai_snack_bar_confirmation_button_label);
-        snackBar.setAction(snackbarButton, /* actionData= */ null);
-        // Wrap the message text if it doesn't fit on a single line. The action text will not wrap
-        // though.
-        snackBar.setDefaultLines(false);
-        snackBar.setDuration(DEFAULT_SNACKBAR_DURATION);
-        snackbarManager.showSnackbar(snackBar);
     }
 }

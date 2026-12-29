@@ -333,11 +333,6 @@ BASE_FEATURE_PARAM(bool,
 BASE_FEATURE(kAutofillAiShipment, base::FEATURE_ENABLED_BY_DEFAULT);
 
 #if BUILDFLAG(IS_ANDROID)
-// If enabled, the user is notified about a failure to upstream data to Wallet
-// via a dialog instead of a snackbar.
-BASE_FEATURE(kAutofillAiShowDialogInSettingsWhenUpstreamingFails,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // If enabled, a loading dialog is shown to the user during the time their data
 // is fetched from the server for personal context entities.
 BASE_FEATURE(kAutofillAiShowPersonalContextFillingYourInfoDialog,
