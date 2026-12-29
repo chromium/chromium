@@ -2,16 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
+#include <string_view>
+
 #include "ash/constants/ash_features.h"
 #include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/system/notification_center/notification_center_test_api.h"
 #include "ash/system/notification_center/views/notification_center_view.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_util.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
+#include "base/strings/strcat.h"
 #include "base/test/scoped_feature_list.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/message_center/public/cpp/notification.h"
 
 namespace ash {
@@ -37,57 +41,34 @@ enum ButtonType {
   kPillButton,
 };
 
+const char* ButtonTypeToString(ButtonType button_type) {
+  switch (button_type) {
+    case ButtonType::kNone:
+      return "_NoButton";
+    case ButtonType::kIconButton:
+      return "_IconButton";
+    case ButtonType::kPillButton:
+      return "_PillButton";
+  }
+}
+
 }  // namespace
 
+struct OngoingProcessViewPixelTestParams {
+  std::u16string_view title;
+  std::u16string_view message;
+  ButtonType button_type = ButtonType::kNone;
+};
+
 class OngoingProcessViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface<
-          std::tuple<const char16_t*,
-                     const char16_t*,
-                     ButtonType,
-                     /*is_system_blur_enabled=*/bool>> {
+    : public AshPixelTestWithParamsBase<OngoingProcessViewPixelTestParams> {
  public:
-  const std::u16string GetTitle() const { return std::get<0>(GetParam()); }
-  const std::u16string GetMessage() const { return std::get<1>(GetParam()); }
-  ButtonType GetButtonType() const { return std::get<2>(GetParam()); }
-  bool IsSystemBlurEnabled() const { return std::get<3>(GetParam()); }
-
-  std::string GenerateScreenshotName(const std::string& title) override {
-    std::string test_name = title;
-
-    test_name +=
-        (GetTitle() == kShortTitleString) ? "ShortTitle_" : "LongTitle_";
-
-    test_name += (GetMessage().empty()) ? "EmptyMessage_" : "LongMessage_";
-
-    switch (GetButtonType()) {
-      case ButtonType::kNone:
-        test_name += "_NoButton";
-        break;
-      case ButtonType::kIconButton:
-        test_name += "_IconButton";
-        break;
-      case ButtonType::kPillButton:
-        test_name += "_PillButton";
-        break;
-    }
-
-    return test_name;
-  }
-
   NotificationCenterTestApi* test_api() { return test_api_.get(); }
 
  private:
-  // AshPixelTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = IsSystemBlurEnabled();
-    return init_params;
-  }
-
+  // AshPixelTestWithParamsBase:
   void SetUp() override {
-    AshTestBase::SetUp();
+    AshPixelTestWithParamsBase::SetUp();
 
     test_api_ = std::make_unique<NotificationCenterTestApi>();
   }
@@ -95,22 +76,32 @@ class OngoingProcessViewPixelTest
   std::unique_ptr<NotificationCenterTestApi> test_api_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
     OngoingProcessViewPixelTest,
-    testing::Combine(
-        /*GetTitle()=*/testing::ValuesIn({kShortTitleString, kLongTitleString}),
-        /*GetMessage()=*/
-        testing::ValuesIn({kEmptyString, kLongMessageString}),
-        /*GetButtonType()=*/
-        testing::ValuesIn({ButtonType::kNone, ButtonType::kIconButton,
-                           ButtonType::kPillButton}),
-        /*IsSystemBlurEnabled()=*/testing::Bool()));
+    pixel_test::CombineVariants(
+        pixel_test::VariantBuilder().WithSystemBlur().Build(),
+        pixel_test::ParamBuilder<OngoingProcessViewPixelTestParams>()
+            .With(&OngoingProcessViewPixelTestParams::title,
+                  {kShortTitleString, kLongTitleString})
+            .With(&OngoingProcessViewPixelTestParams::message,
+                  {kEmptyString, kLongMessageString})
+            .With(&OngoingProcessViewPixelTestParams::button_type,
+                  {ButtonType::kNone, ButtonType::kIconButton,
+                   ButtonType::kPillButton})
+            .Build()),
+    [](const OngoingProcessViewPixelTestParams& params) {
+      return base::StrCat({
+          params.title == kShortTitleString ? "ShortTitle" : "LongTitle",
+          params.message.empty() ? "_EmptyMessage" : "_LongMessage",
+          ButtonTypeToString(params.button_type),
+      });
+    });
 
 TEST_P(OngoingProcessViewPixelTest, MultilineLabels) {
+  const OngoingProcessViewPixelTestParams& params = GetExtraParam();
   message_center::RichNotificationData optional_fields;
   optional_fields.pinned = true;
-  switch (GetButtonType()) {
+  switch (params.button_type) {
     case ButtonType::kNone:
       // No buttons to add
       break;
@@ -125,13 +116,13 @@ TEST_P(OngoingProcessViewPixelTest, MultilineLabels) {
   }
 
   const std::string id = test_api()->AddCustomNotification(
-      GetTitle(), GetMessage(), ui::ImageModel(), u"", GURL(),
-      message_center::NotifierId(), optional_fields);
+      std::u16string(params.title), std::u16string(params.message),
+      ui::ImageModel(), u"", GURL(), message_center::NotifierId(),
+      optional_fields);
   test_api()->ToggleBubble();
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("OngoingProcessView"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 9 : 6,
+      "OngoingProcessView", /*revision_number=*/0,
       test_api()->GetNotificationCenterView()));
 }
 

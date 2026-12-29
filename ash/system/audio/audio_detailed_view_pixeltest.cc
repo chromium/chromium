@@ -2,22 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <tuple>
 #include <vector>
 
 #include "ash/system/tray/tray_detailed_view.h"
 #include "ash/system/unified/unified_system_tray.h"
 #include "ash/system/unified/unified_system_tray_bubble.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/ash/components/audio/audio_devices_pref_handler.h"
 #include "chromeos/ash/components/audio/audio_devices_pref_handler_stub.h"
 #include "chromeos/ash/components/audio/cras_audio_handler.h"
 #include "chromeos/ash/components/dbus/audio/audio_node.h"
 #include "chromeos/ash/components/dbus/audio/fake_cras_audio_client.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/cros_system_api/dbus/audio/dbus-constants.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/views/view.h"
@@ -28,36 +27,25 @@ constexpr uint64_t kInternalMicId = 10003;
 
 // Pixel tests for the quick settings audio detailed view.
 class AudioDetailedViewPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface<
-          std::tuple</*is_caption_enabled=*/bool,
-                     /*enable_system_blur=*/bool>> {
+    : public AshPixelTestWithParamsBase</*is_caption_enabled=*/bool> {
  public:
   AudioDetailedViewPixelTest() {
     scoped_features_.InitWithFeatureState(features::kOnDeviceSpeechRecognition,
-                                          IsCaptionEnabled());
-  }
-
-  bool IsCaptionEnabled() const { return std::get<0>(GetParam()); }
-  bool IsSystemBlurEnabled() const { return std::get<1>(GetParam()); }
-
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = IsSystemBlurEnabled();
-    return init_params;
+                                          /*enabled=*/GetExtraParam());
   }
 
  private:
   base::test::ScopedFeatureList scoped_features_;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
     AudioDetailedViewPixelTest,
-    testing::Combine(/*IsCaptionEnabled()=*/testing::Bool(),
-                     /*IsSystemBlurEnabled()*/ testing::Bool()));
+    pixel_test::CombineVariants(
+        pixel_test::VariantBuilder().WithSystemBlur().Build(),
+        /*is_caption_enabled=*/testing::Bool()),
+    [](bool is_caption_enabled) {
+      return is_caption_enabled ? "Caption" : "NoCaption";
+    });
 
 TEST_P(AudioDetailedViewPixelTest, Basics) {
   // Pin input and output devices to ensure consistent behavior.
@@ -84,9 +72,7 @@ TEST_P(AudioDetailedViewPixelTest, Basics) {
   ASSERT_TRUE(detailed_view);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("qs_audio_detailed_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 19 : 3,
-      detailed_view));
+      "qs_audio_detailed_view", /*revision_number=*/0, detailed_view));
 }
 
 TEST_P(AudioDetailedViewPixelTest, ShowNoiseCancellationButton) {
@@ -128,9 +114,7 @@ TEST_P(AudioDetailedViewPixelTest, ShowNoiseCancellationButton) {
   ASSERT_TRUE(detailed_view);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("qs_audio_detailed_view"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 11 : 3,
-      detailed_view));
+      "qs_audio_detailed_view", /*revision_number=*/0, detailed_view));
 }
 
 }  // namespace ash

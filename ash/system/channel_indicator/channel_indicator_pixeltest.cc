@@ -3,68 +3,69 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <string>
 
+#include "ash/public/cpp/shelf_types.h"
 #include "ash/shelf/shelf.h"
 #include "ash/shell.h"
-#include "ash/system/channel_indicator/channel_indicator_utils.h"
 #include "ash/system/status_area_widget.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "ash/test_shell_delegate.h"
+#include "base/notreached.h"
+#include "base/strings/strcat.h"
 #include "components/session_manager/session_manager_types.h"
 #include "components/version_info/channel.h"
-#include "ui/base/l10n/l10n_util.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 namespace ash {
 
-// Pixel tests for the quick settings `UnifiedSliderView`.
+namespace {
+
+std::string ChannelToString(version_info::Channel channel) {
+  switch (channel) {
+    case version_info::Channel::BETA:
+      return "Beta";
+    case version_info::Channel::DEV:
+      return "Dev";
+    case version_info::Channel::CANARY:
+      return "Canary";
+    case version_info::Channel::STABLE:
+    case version_info::Channel::UNKNOWN:
+      NOTREACHED();
+  }
+}
+
+}  // namespace
+
+struct ChannelIndicatorPixelTestParams {
+  version_info::Channel channel = version_info::Channel::BETA;
+  bool is_logged_in = false;
+};
+
+// Pixel tests for the channel indicator in the status area.
 class ChannelIndicatorPixelTest
-    : public AshTestBase,
-      public testing::WithParamInterface<
-          std::tuple<version_info::Channel,
-                     /*IsHorizontal()=*/bool,
-                     /*IsLoggedIn()=*/bool,
-                     /*IsSystemBlurEnabled()=*/bool>> {
+    : public AshPixelTestWithParamsBase<ChannelIndicatorPixelTestParams> {
  public:
   ChannelIndicatorPixelTest() = default;
 
-  // AshTestBase:
+  // AshPixelTestWithParamsBase:
   void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
-    AshTestBase::SetUpInitParams(init_params);
+    AshPixelTestWithParamsBase::SetUpInitParams(init_params);
     // Instantiate a `TestShellDelegate` with the channel set to our param.
     std::unique_ptr<TestShellDelegate> shell_delegate =
         std::make_unique<TestShellDelegate>();
-    shell_delegate->set_channel(GetChannel());
+    shell_delegate->set_channel(GetExtraParam().channel);
     init_params.delegate = std::move(shell_delegate);
   }
 
   void SetUp() override {
-    AshTestBase::SetUp();
+    AshPixelTestWithParamsBase::SetUp();
     GetSessionControllerClient()->SetSessionState(
-        IsLoggedIn() ? session_manager::SessionState::ACTIVE
-                     : session_manager::SessionState::LOGIN_PRIMARY);
-    GetPrimaryShelf()->SetAlignment(IsHorizontal() ? ShelfAlignment::kBottom
-                                                   : ShelfAlignment::kRight);
-  }
-
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = IsSystemBlurEnabled();
-    return init_params;
-  }
-
-  version_info::Channel GetChannel() const { return std::get<0>(GetParam()); }
-  bool IsHorizontal() const { return std::get<1>(GetParam()); }
-  bool IsLoggedIn() const { return std::get<2>(GetParam()); }
-  bool IsSystemBlurEnabled() const { return std::get<3>(GetParam()); }
-
-  std::string GenerateScreenshotName(const std::string& title) override {
-    return pixel_test_helper()->GenerateScreenshotName(
-        title + (IsHorizontal() ? "_Horizontal" : "_Vertical") +
-        (IsLoggedIn() ? "_LoggedIn" : "_LoggedOut"));
+        GetExtraParam().is_logged_in
+            ? session_manager::SessionState::ACTIVE
+            : session_manager::SessionState::LOGIN_PRIMARY);
   }
 };
 
@@ -72,27 +73,36 @@ const version_info::Channel kVersions[] = {version_info::Channel::BETA,
                                            version_info::Channel::DEV,
                                            version_info::Channel::CANARY};
 
-// Run the `Visible` test below for each combination of Channel, shelf alignment
+// Run the test below for each combination of blur, shelf alignment, channel,
 // and login state.
-INSTANTIATE_TEST_SUITE_P(
-    All,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
     ChannelIndicatorPixelTest,
-    testing::Combine(testing::ValuesIn(kVersions),
-                     /*IsHorizontal()=*/testing::Bool(),
-                     /*IsLoggedIn()=*/testing::Bool(),
-                     /*IsSystemBlurEnabled()=*/testing::Bool()));
+    pixel_test::CombineVariants(
+        pixel_test::VariantBuilder()
+            .WithSystemBlur()
+            .WithShelfAlignments({ShelfAlignment::kBottom,
+                                  ShelfAlignment::kRight})
+            .Build(),
+        pixel_test::ParamBuilder<ChannelIndicatorPixelTestParams>()
+            .With(&ChannelIndicatorPixelTestParams::channel, kVersions)
+            .WithBool(&ChannelIndicatorPixelTestParams::is_logged_in)
+            .Build()),
+    [](const ChannelIndicatorPixelTestParams& params) {
+      return base::StrCat({
+          ChannelToString(params.channel),
+          params.is_logged_in ? "_LoggedIn" : "_LoggedOut",
+      });
+    });
 
 TEST_P(ChannelIndicatorPixelTest, ChannelIndicatorArea) {
   // The shelf can not be vertical on the login screen so skip this case.
-  if (!IsHorizontal() && !IsLoggedIn()) {
+  if (GetPixelTestInitParams().shelf_alignment != ShelfAlignment::kBottom &&
+      !GetExtraParam().is_logged_in) {
     GTEST_SKIP();
   }
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(l10n_util::GetStringUTF8(
-          channel_indicator_utils::GetChannelNameStringResourceID(GetChannel(),
-                                                                  false))),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 3,
+      "channel_indicator", /*revision_number=*/0,
       GetPrimaryShelf()->GetStatusAreaWidget()));
 }
 

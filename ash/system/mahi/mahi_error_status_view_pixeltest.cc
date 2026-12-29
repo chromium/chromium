@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <optional>
 #include <string>
 #include <utility>
 
@@ -11,14 +10,15 @@
 #include "ash/system/mahi/mahi_panel_widget.h"
 #include "ash/system/mahi/mahi_ui_controller.h"
 #include "ash/system/mahi/test/mock_mahi_manager.h"
-#include "ash/test/ash_test_base.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/functional/callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/components/mahi/public/cpp/mahi_manager.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/display/display.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/view.h"
@@ -62,13 +62,9 @@ std::string ErrorStatusToString(MahiResponseStatus status) {
 
 }  // namespace
 
-class MahiErrorStatusViewPixelTestBase : public AshTestBase {
+class MahiErrorStatusViewPixelTest
+    : public AshPixelTestWithParamsBase<MahiResponseStatus> {
  protected:
-  explicit MahiErrorStatusViewPixelTestBase(MahiResponseStatus response_status,
-                                            bool enable_system_blur)
-      : response_status_(response_status),
-        enable_system_blur_(enable_system_blur) {}
-
   void ShowMahiPanel() {
     mahi_panel_widget_ = MahiPanelWidget::CreateAndShowPanelWidget(
         GetPrimaryDisplay().id(), /*mahi_menu_bounds=*/gfx::Rect(),
@@ -80,19 +76,12 @@ class MahiErrorStatusViewPixelTestBase : public AshTestBase {
   MockMahiManager& mock_mahi_manager() { return mock_mahi_manager_; }
   MahiUiController* ui_controller() { return &ui_controller_; }
 
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = enable_system_blur_;
-    return init_params;
-  }
-
+  // AshPixelTestWithParamsBase:
   void SetUp() override {
     scoped_feature_list_.InitWithFeatures(
         /*enabled_features=*/{chromeos::features::kFeatureManagementMahi},
         /*disabled_features=*/{});
-    AshTestBase::SetUp();
+    AshPixelTestWithParamsBase::SetUp();
 
     ON_CALL(mock_mahi_manager_, GetContentTitle)
         .WillByDefault(Return(u"content title"));
@@ -101,11 +90,9 @@ class MahiErrorStatusViewPixelTestBase : public AshTestBase {
   void TearDown() override {
     mahi_panel_widget_.reset();
 
-    AshTestBase::TearDown();
+    AshPixelTestWithParamsBase::TearDown();
   }
 
-  MahiResponseStatus response_status_;
-  const bool enable_system_blur_;
   base::test::ScopedFeatureList scoped_feature_list_;
   NiceMock<MockMahiManager> mock_mahi_manager_;
   MahiUiController ui_controller_;
@@ -113,38 +100,26 @@ class MahiErrorStatusViewPixelTestBase : public AshTestBase {
   views::UniqueWidgetPtr mahi_panel_widget_;
 };
 
-// MahiErrorStatusViewPixelTest ------------------------------------------------
-
-class MahiErrorStatusViewPixelTest
-    : public MahiErrorStatusViewPixelTestBase,
-      public testing::WithParamInterface<
-          std::tuple<MahiResponseStatus, /*enable_system_blur*/ bool>> {
- public:
-  MahiErrorStatusViewPixelTest()
-      : MahiErrorStatusViewPixelTestBase(
-            /*response_status=*/std::get<0>(GetParam()),
-            /*enable_system_blur=*/std::get<1>(GetParam())) {}
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
     MahiErrorStatusViewPixelTest,
-    testing::Combine(Values(MahiResponseStatus::kCantFindOutputData,
-                            MahiResponseStatus::kContentExtractionError,
-                            MahiResponseStatus::kInappropriate,
-                            MahiResponseStatus::kQuotaLimitHit,
-                            MahiResponseStatus::kResourceExhausted,
-                            MahiResponseStatus::kRestrictedCountry,
-                            MahiResponseStatus::kUnsupportedLanguage,
-                            MahiResponseStatus::kUnknownError),
-                     testing::Bool()));
+    pixel_test::CombineVariants(
+        pixel_test::VariantBuilder().WithSystemBlur().Build(),
+        Values(MahiResponseStatus::kCantFindOutputData,
+               MahiResponseStatus::kContentExtractionError,
+               MahiResponseStatus::kInappropriate,
+               MahiResponseStatus::kQuotaLimitHit,
+               MahiResponseStatus::kResourceExhausted,
+               MahiResponseStatus::kRestrictedCountry,
+               MahiResponseStatus::kUnsupportedLanguage,
+               MahiResponseStatus::kUnknownError)),
+    ErrorStatusToString);
 
 // Verifies the error status view when a summary update incurs an error
 // specified by the test param.
 TEST_P(MahiErrorStatusViewPixelTest, Basics) {
   ON_CALL(mock_mahi_manager(), GetSummary)
       .WillByDefault([&](chromeos::MahiManager::MahiSummaryCallback callback) {
-        std::move(callback).Run(u"fake summary", response_status_);
+        std::move(callback).Run(u"fake summary", GetExtraParam());
       });
 
   ShowMahiPanel();
@@ -153,9 +128,7 @@ TEST_P(MahiErrorStatusViewPixelTest, Basics) {
           mahi_constants::ViewId::kErrorStatusView);
   ASSERT_TRUE(error_status_view);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(ErrorStatusToString(response_status_)),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 11 : 1,
-      error_status_view));
+      "error_status_view", /*revision_number=*/0, error_status_view));
 }
 
 // Verifies the error status on the Mahi panel scroll view when asking a
@@ -165,7 +138,7 @@ TEST_P(MahiErrorStatusViewPixelTest, QuestionAnswerView) {
       .WillByDefault(
           [&](const std::u16string& question, bool current_panel_content,
               chromeos::MahiManager::MahiAnswerQuestionCallback callback) {
-            std::move(callback).Run(u"answer", response_status_);
+            std::move(callback).Run(u"answer", GetExtraParam());
           });
 
   ShowMahiPanel();
@@ -184,8 +157,7 @@ TEST_P(MahiErrorStatusViewPixelTest, QuestionAnswerView) {
   LeftClickOn(send_button);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(ErrorStatusToString(response_status_)),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 2,
+      "question_answer_view", /*revision_number=*/0,
       mahi_contents_view->GetViewByID(mahi_constants::ViewId::kScrollView)));
 }
 

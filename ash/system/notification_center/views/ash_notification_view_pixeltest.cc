@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "ash/style/counter_expand_button.h"
 #include "ash/system/notification_center/message_popup_animation_waiter.h"
@@ -13,11 +15,13 @@
 #include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_util.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/auto_reset.h"
-#include "base/strings/stringprintf.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/models/image_model.h"
 #include "ui/compositor/layer.h"
 #include "ui/message_center/public/cpp/notification.h"
@@ -41,11 +45,6 @@ constexpr char kLongMessageString[] =
     "Very Very Very Very Very Very Very Very Very Very Very Very Very Very "
     "Very Very Very Very Long Message";
 
-constexpr char kShortTitleScreenshot[] = "ash_notification_short_title";
-constexpr char kMediumTitleScreenshot[] =
-    "ash_notification_multiline_medium_title";
-constexpr char kLongTitleScreenshot[] = "ash_notification_multiline_long_title";
-
 ui::ImageModel GetTestGreenIcon() {
   return ui::ImageModel::FromImageSkia(CreateSolidColorTestImage(
       gfx::Size(/*width=*/48, /*height=*/48), SK_ColorGREEN));
@@ -54,17 +53,6 @@ ui::ImageModel GetTestGreenIcon() {
 
 class AshNotificationViewPixelTestBase : public AshTestBase {
  public:
-  explicit AshNotificationViewPixelTestBase(bool enable_system_blur)
-      : enable_system_blur_(enable_system_blur) {}
-
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = enable_system_blur_;
-    return init_params;
-  }
-
   // AshTestBase:
   void SetUp() override {
     AshTestBase::SetUp();
@@ -74,20 +62,13 @@ class AshNotificationViewPixelTestBase : public AshTestBase {
   NotificationCenterTestApi* test_api() { return test_api_.get(); }
 
  private:
-  const bool enable_system_blur_;
   std::unique_ptr<NotificationCenterTestApi> test_api_;
 };
 
 // Pixel tests for Chrome OS Notification views.
 class AshNotificationViewPixelTest
-    : public AshNotificationViewPixelTestBase,
-      public testing::WithParamInterface</*IsSystemBlurEnabled()=*/bool> {
+    : public AshPixelTestBaseT<AshNotificationViewPixelTestBase> {
  public:
-  AshNotificationViewPixelTest()
-      : AshNotificationViewPixelTestBase(IsSystemBlurEnabled()) {}
-
-  bool IsSystemBlurEnabled() const { return GetParam(); }
-
   void SetUp() override {
     // Forcibly disable the tooltip for pixel diff stability.
     notification_control_buttons_view_tooltip_enabled_resetter_ =
@@ -95,11 +76,11 @@ class AshNotificationViewPixelTest
             SetTooltipEnabledForTesting(false);
     counter_expand_button_tooltip_disable_resetter_ =
         CounterExpandButton::SetTooltipEnabledForTesting(false);
-    AshNotificationViewPixelTestBase::SetUp();
+    AshPixelTestBaseT::SetUp();
   }
 
   void TearDown() override {
-    AshNotificationViewPixelTestBase::TearDown();
+    AshPixelTestBaseT::TearDown();
     counter_expand_button_tooltip_disable_resetter_.reset();
     notification_control_buttons_view_tooltip_enabled_resetter_.reset();
   }
@@ -111,9 +92,9 @@ class AshNotificationViewPixelTest
       counter_expand_button_tooltip_disable_resetter_;
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         AshNotificationViewPixelTest,
-                         /*IsSystemBlurEnabled()=*/testing::Bool());
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_P(
+    AshNotificationViewPixelTest,
+    pixel_test::VariantBuilder().WithSystemBlur().Build());
 
 // Tests that a notification's close button is visible when it is focused.
 TEST_P(AshNotificationViewPixelTest, CloseButtonFocused) {
@@ -143,9 +124,7 @@ TEST_P(AshNotificationViewPixelTest, CloseButtonFocused) {
   EXPECT_TRUE(close_button->HasFocus());
   EXPECT_EQ(control_buttons_layer->opacity(), 1);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("close_button_focused"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 5,
-      notification_view));
+      "close_button_focused", /*revision_number=*/0, notification_view));
 }
 
 // Regression test for http://b/267195370. Tests that a notification with no
@@ -166,9 +145,7 @@ TEST_P(AshNotificationViewPixelTest, DISABLED_CollapsedNoMessage) {
   // Verify with a pixel test that the notification's title is vertically
   // centered.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("collapsed_no_message"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 1,
-      notification_view));
+      "collapsed_no_message", /*revision_number=*/0, notification_view));
 }
 
 // Tests that a progress notification does not have its title vertically
@@ -189,9 +166,7 @@ TEST_P(AshNotificationViewPixelTest, ProgressCollapsed) {
   // Verify with a pixel test that the notification's title is not vertically
   // centered.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("progress_collapsed"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 5,
-      notification_view));
+      "progress_collapsed", /*revision_number=*/0, notification_view));
 }
 
 // Tests the control buttons UI for the case of a notification with just the
@@ -213,9 +188,7 @@ TEST_P(AshNotificationViewPixelTest, CloseControlButton) {
   // Verify with a pixel test that the close control button is visible and has
   // the proper placement.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("close_control_button"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 5,
-      notification_view));
+      "close_control_button", /*revision_number=*/0, notification_view));
 }
 
 // Tests the control buttons UI for the case of a notification with both the
@@ -237,8 +210,7 @@ TEST_P(AshNotificationViewPixelTest, SettingsAndCloseControlButtons) {
   // Verify with a pixel test that the control buttons are visible and have
   // proper spacing between them.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("settings_and_close_control_buttons"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 5,
+      "settings_and_close_control_buttons", /*revision_number=*/0,
       notification_view));
 }
 
@@ -263,9 +235,7 @@ TEST_P(AshNotificationViewPixelTest, InlineReply) {
 
   // Verify with a pixel test that the inline reply field is correctly drawn.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("inline_reply_focused"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 5,
-      notification_view));
+      "inline_reply_focused", /*revision_number=*/0, notification_view));
 }
 
 // Tests the focus ring for the expand button in AshNotificationView.
@@ -280,9 +250,7 @@ TEST_P(AshNotificationViewPixelTest, ExpandButtonFocusRing) {
   }
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("expand_button_focus_ring"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 5,
-      notification_view));
+      "expand_button_focus_ring", /*revision_number=*/0, notification_view));
 }
 
 TEST_P(AshNotificationViewPixelTest, NotificationViewFocusRing) {
@@ -294,8 +262,7 @@ TEST_P(AshNotificationViewPixelTest, NotificationViewFocusRing) {
   ASSERT_TRUE(notification_view->HasFocus());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("notification_view_focus_ring"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 10 : 6,
+      "notification_view_focus_ring", /*revision_number=*/0,
       notification_view));
 }
 
@@ -312,39 +279,26 @@ TEST_P(AshNotificationViewPixelTest, NotificationPopupFocusRing) {
   ASSERT_TRUE(notification_view->message_view()->HasFocus());
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("notification_popup_focus_ring"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 11 : 6,
+      "notification_popup_focus_ring", /*revision_number=*/0,
       notification_view));
 }
 
 // Tests that a notification's icon is sized and positioned correctly at
 // different sizes.
-class AshNotificationViewIconPixelTest
-    : public AshNotificationViewPixelTestBase,
-      public testing::WithParamInterface<
-          std::tuple<int /*icon size*/, bool /*system blur enabled*/>> {
- public:
-  AshNotificationViewIconPixelTest()
-      : AshNotificationViewPixelTestBase(IsSystemBlurEnabled()) {}
+using AshNotificationViewIconPixelTest =
+    AshPixelTestBaseT<AshNotificationViewPixelTestBase, /*icon_size=*/int>;
 
-  int GetIconSize() { return std::get<0>(GetParam()); }
-  bool IsSystemBlurEnabled() { return std::get<1>(GetParam()); }
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    IconTest,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
     AshNotificationViewIconPixelTest,
-    /*GetIconSize()=*/
-    testing::Combine(testing::ValuesIn({
-                         16,
-                         32,
-                         128,
-                         512,
-                     }),
-                     /*IsSystemBlurEnabled()=*/testing::Bool()));
+    pixel_test::CombineVariants(
+        pixel_test::VariantBuilder().WithSystemBlur().Build(),
+        testing::ValuesIn({16, 32, 128, 512})),
+    [](int size) {
+      return base::StrCat({"Size", base::NumberToString(size)});
+    });
 
 TEST_P(AshNotificationViewIconPixelTest, DISABLED_NotificationIcon) {
-  int size = GetIconSize();
+  int size = GetExtraParam();
   // Create a notification with an icon with the given `size`.
   const std::string id = test_api()->AddCustomNotification(
       u"Notification title", u"Notification message",
@@ -361,9 +315,7 @@ TEST_P(AshNotificationViewIconPixelTest, DISABLED_NotificationIcon) {
   // Verify with a pixel test that the notification's title is vertically
   // centered.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(base::StringPrintf("expanded_icon_size_%u", size)),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 1,
-      notification_view));
+      "expanded_icon", /*revision_number=*/0, notification_view));
 
   notification_view->ToggleExpand();
   ASSERT_FALSE(notification_view->IsExpanded());
@@ -373,39 +325,31 @@ TEST_P(AshNotificationViewIconPixelTest, DISABLED_NotificationIcon) {
   // Verify with a pixel test that the notification's title is vertically
   // centered.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(
-          base::StringPrintf("collapsed_icon_size_%u", size)),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 5 : 1,
-      notification_view));
+      "collapsed_icon", /*revision_number=*/0, notification_view));
 }
 
-class AshNotificationViewTitlePixelTest
-    : public AshNotificationViewPixelTestBase,
-      public testing::WithParamInterface<
-          std::tuple<const char* /*notification title string*/,
-                     bool /*system blur enabled*/>> {
- public:
-  AshNotificationViewTitlePixelTest()
-      : AshNotificationViewPixelTestBase(IsSystemBlurEnabled()) {}
+using AshNotificationViewTitlePixelTest =
+    AshPixelTestBaseT<AshNotificationViewPixelTestBase,
+                      /*notification_title_string=*/const char*>;
 
-  const std::string GetTitle() { return std::get<0>(GetParam()); }
-  bool IsSystemBlurEnabled() { return std::get<1>(GetParam()); }
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    TitleTest,
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
     AshNotificationViewTitlePixelTest,
-    testing::Combine(/*GetTitle()=*/testing::ValuesIn({kShortTitleString,
-                                                       kMediumTitleString,
-                                                       kLongTitleString}),
-                     /*IsSystemBlurEnabled()=*/testing::Bool()));
+    pixel_test::CombineVariants(
+        pixel_test::VariantBuilder().WithSystemBlur().Build(),
+        testing::ValuesIn({kShortTitleString, kMediumTitleString,
+                           kLongTitleString})),
+    [](std::string_view title) {
+      return title == kShortTitleString    ? "ShortTitle"
+             : title == kMediumTitleString ? "MediumTitle"
+                                           : "LongTitle";
+    });
 
 // Regression test for b/251686063. Tests that a notification with a medium
 // length multiline title and an icon is correctly displayed. This string would
 // not be displayed properly without the workaround implemented for b/251686063.
 TEST_P(AshNotificationViewTitlePixelTest, DISABLED_NotificationTitleTest) {
   // Create a notification with a multiline title and an icon.
-  const std::string title = GetTitle();
+  const std::string title = GetExtraParam();
 
   const std::string id = test_api()->AddCustomNotification(
       base::UTF8ToUTF16(title), u"Notification Content", GetTestGreenIcon());
@@ -419,41 +363,34 @@ TEST_P(AshNotificationViewTitlePixelTest, DISABLED_NotificationTitleTest) {
   EXPECT_TRUE(notification_view->GetVisible());
 
   // Compare pixels.
-  std::string screenshot_name;
-  if (title == kShortTitleString) {
-    screenshot_name = kShortTitleScreenshot;
-  } else if (title == kMediumTitleString) {
-    screenshot_name = kMediumTitleScreenshot;
-  } else {
-    screenshot_name = kLongTitleScreenshot;
-  }
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName(screenshot_name),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 1,
-      notification_view));
+      "notification_title", /*revision_number=*/0, notification_view));
 }
 
-class AshNotificationViewCollapsedLongTextPixelTest
-    : public AshNotificationViewPixelTestBase,
-      public testing::WithParamInterface<
-          std::tuple<bool /*whether there is an icon*/,
-                     bool /*whether there is a settings control button*/,
-                     bool /*system blur enabled*/>> {
- public:
-  AshNotificationViewCollapsedLongTextPixelTest()
-      : AshNotificationViewPixelTestBase(IsSystemBlurEnabled()) {}
-
-  bool HasIcon() { return std::get<0>(GetParam()); }
-  bool HasSettingsControlButton() { return std::get<1>(GetParam()); }
-  bool IsSystemBlurEnabled() { return std::get<2>(GetParam()); }
+struct CollapsedLongTextParams {
+  bool has_icon = false;
+  bool has_settings_control_button = false;
 };
 
-INSTANTIATE_TEST_SUITE_P(
-    All,
+using AshNotificationViewCollapsedLongTextPixelTest =
+    AshPixelTestBaseT<AshNotificationViewPixelTestBase,
+                      CollapsedLongTextParams>;
+
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
     AshNotificationViewCollapsedLongTextPixelTest,
-    testing::Combine(/*HasIcon()=*/testing::Bool(),
-                     /*HasSettingsControlButton()=*/testing::Bool(),
-                     /*IsSystemBlurEnabled()=*/testing::Bool()));
+    pixel_test::CombineVariants(
+        pixel_test::VariantBuilder().WithSystemBlur().Build(),
+        pixel_test::ParamBuilder<CollapsedLongTextParams>()
+            .WithBool(&CollapsedLongTextParams::has_icon)
+            .WithBool(&CollapsedLongTextParams::has_settings_control_button)
+            .Build()),
+    [](const CollapsedLongTextParams& params) {
+      return base::StrCat({
+          params.has_icon ? "Icon" : "NoIcon",
+          params.has_settings_control_button ? "_SettingsButton"
+                                             : "_NoSettingsButton",
+      });
+    });
 
 // Tests the spacing between long, elided title/message text content and the
 // next element of the notification (either icon or expand/collapse button).
@@ -464,15 +401,16 @@ TEST_P(AshNotificationViewCollapsedLongTextPixelTest,
   // notification center. Also add a second notification so that the main
   // notification is automatically in its collapsed state when the bubble is
   // toggled.
+  const CollapsedLongTextParams& params = GetExtraParam();
   message_center::RichNotificationData optional_fields;
-  if (HasSettingsControlButton()) {
+  if (params.has_settings_control_button) {
     optional_fields.settings_button_handler =
         message_center::SettingsButtonHandler::DELEGATE;
   }
   const std::string id = test_api()->AddCustomNotification(
       base::UTF8ToUTF16(std::string(kLongTitleString)),
       base::UTF8ToUTF16(std::string(kLongMessageString)),
-      /*icon=*/HasIcon() ? GetTestGreenIcon() : ui::ImageModel(),
+      /*icon=*/params.has_icon ? GetTestGreenIcon() : ui::ImageModel(),
       /*display_source=*/u"", /*url=*/GURL(),
       /*notifier_id=*/message_center::NotifierId(), optional_fields);
   test_api()->AddNotification();
@@ -490,9 +428,7 @@ TEST_P(AshNotificationViewCollapsedLongTextPixelTest,
 
   // Verify the spacing with a pixel test.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("elided_text_spacing"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 6 : 1,
-      notification_view));
+      "elided_text_spacing", /*revision_number=*/0, notification_view));
 }
 
 }  // namespace ash

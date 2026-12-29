@@ -2,9 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <optional>
-
-#include "ash/public/cpp/shelf_types.h"
 #include "ash/public/cpp/test/shell_test_api.h"
 #include "ash/shelf/shelf.h"
 #include "ash/system/phonehub/phone_hub_tray.h"
@@ -14,11 +11,12 @@
 #include "ash/test/ash_test_helper.h"
 #include "ash/test/ash_test_util.h"
 #include "ash/test/pixel/ash_pixel_differ.h"
-#include "ash/test/pixel/ash_pixel_test_helper.h"
-#include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "ash/test/pixel/ash_pixel_test_base.h"
+#include "ash/test/pixel/ash_pixel_test_variant_builder.h"
 #include "base/memory/raw_ptr.h"
 #include "chromeos/ash/components/phonehub/fake_phone_hub_manager.h"
 #include "chromeos/ash/components/phonehub/phone_model_test_util.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 
 namespace ash {
@@ -26,38 +24,24 @@ namespace ash {
 namespace {
 
 constexpr char16_t kPhoneName[] = u"Fake Phone Name";
-constexpr ShelfAlignment kShelfAlignments[] = {
-    ShelfAlignment::kLeft, ShelfAlignment::kBottom, ShelfAlignment::kRight};
 constexpr phonehub::FeatureStatus kFeatureStatuses[] = {
     phonehub::FeatureStatus::kEnabledAndConnecting,
     phonehub::FeatureStatus::kEnabledAndConnected,
     phonehub::FeatureStatus::kEnabledButDisconnected,
     phonehub::FeatureStatus::kUnavailableBluetoothOff};
 
-const std::string GetNameForShelfAlignment(ShelfAlignment alignment) {
-  switch (alignment) {
-    case ShelfAlignment::kBottom:
-    case ShelfAlignment::kBottomLocked:
-      return "_bottom_shelf";
-    case ash::ShelfAlignment::kLeft:
-      return "_left_shelf";
-    case ash::ShelfAlignment::kRight:
-      return "_right_shelf";
-  }
-}
-
-const std::string GetNameForFeatureStatus(phonehub::FeatureStatus status) {
+const char* GetNameForFeatureStatus(phonehub::FeatureStatus status) {
   switch (status) {
     case phonehub::FeatureStatus::kEnabledAndConnecting:
-      return "_enabled_and_connecting";
+      return "EnabledAndConnecting";
     case phonehub::FeatureStatus::kEnabledAndConnected:
-      return "_enabled_and_connected";
+      return "EnabledAndConnected";
     case phonehub::FeatureStatus::kEnabledButDisconnected:
-      return "_enabled_and_disconnected";
+      return "EnabledButDisconnected";
     case phonehub::FeatureStatus::kUnavailableBluetoothOff:
-      return "_bluetooth_off";
+      return "BluetoothOff";
     default:
-      return "_other";
+      return "Other";
   }
 }
 
@@ -67,16 +51,6 @@ const std::string GetNameForFeatureStatus(phonehub::FeatureStatus status) {
 // on the shelf and the Phone Hub bubble opened upon clicking that icon.
 class PhoneHubPixelTest : public AshTestBase {
  public:
-  explicit PhoneHubPixelTest(bool enable_system_blur)
-      : enable_system_blur_(enable_system_blur) {}
-  // AshTestBase:
-  std::optional<pixel_test::InitParams> CreatePixelTestInitParams()
-      const override {
-    pixel_test::InitParams init_params;
-    init_params.system_blur_enabled = enable_system_blur_;
-    return init_params;
-  }
-
   // AshTestBase:
   void SetUp() override {
     AshTestBase::SetUp();
@@ -109,70 +83,49 @@ class PhoneHubPixelTest : public AshTestBase {
   }
 
  protected:
-  const bool enable_system_blur_;
   raw_ptr<PhoneHubTray> phone_hub_tray_ = nullptr;
   phonehub::FakePhoneHubManager phone_hub_manager_;
 };
 
-// Parameterized test class to set up Pixel Tests when the shelf alignment is
+// Parameterized test fixture to set up Pixel Tests when the shelf alignment is
 // changed and different Feature States for Phone Hub.
-class PhoneHubParameterizedPixelTest
-    : public PhoneHubPixelTest,
-      public testing::WithParamInterface<
-          std::tuple<ShelfAlignment,
-                     phonehub::FeatureStatus,
-                     /*enable_system_blur=*/bool>> {
- public:
-  PhoneHubParameterizedPixelTest() : PhoneHubPixelTest(IsSystemBlurEnabled()) {}
+using PhoneHubParameterizedPixelTest =
+    AshPixelTestBaseT<PhoneHubPixelTest, phonehub::FeatureStatus>;
 
-  std::string GenerateScreenshotName(const std::string& title) override {
-    return pixel_test_helper()->GenerateScreenshotName(
-        title + GetNameForShelfAlignment(GetShelfAlignment()) +
-        GetNameForFeatureStatus(GetFeatureStatus()));
-  }
-
-  ShelfAlignment GetShelfAlignment() const { return std::get<0>(GetParam()); }
-  phonehub::FeatureStatus GetFeatureStatus() const {
-    return std::get<1>(GetParam());
-  }
-  bool IsSystemBlurEnabled() const { return std::get<2>(GetParam()); }
-};
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         PhoneHubParameterizedPixelTest,
-                         testing::Combine(testing::ValuesIn(kShelfAlignments),
-                                          testing::ValuesIn(kFeatureStatuses),
-                                          testing::Bool()));
+INSTANTIATE_ASH_PIXEL_TEST_SUITE_WITH_PARAMS_P(
+    PhoneHubParameterizedPixelTest,
+    pixel_test::CombineVariants(pixel_test::VariantBuilder()
+                                    .WithSystemBlur()
+                                    .WithShelfAlignments()
+                                    .Build(),
+                                testing::ValuesIn(kFeatureStatuses)),
+    GetNameForFeatureStatus);
 
 TEST_P(PhoneHubParameterizedPixelTest, PhoneHubTrayOnShelf) {
-  GetPrimaryShelf()->SetAlignment(GetShelfAlignment());
-  GetFeatureStatusProvider()->SetStatus(GetFeatureStatus());
+  GetFeatureStatusProvider()->SetStatus(GetExtraParam());
 
   GetPhoneHubTray()->SetIsActive(true);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("phone_hub_tray"),
-      /* revision_number= */ pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 0,
-      GetPhoneHubTray()));
+      "phone_hub_tray", /*revision_number=*/0, GetPhoneHubTray()));
 }
 
 // TODO(b:383384907) disable animations before enabling this test.
 TEST_P(PhoneHubParameterizedPixelTest,
        DISABLED_PhoneHubBubbleOpenedNoPermissions) {
-  GetPrimaryShelf()->SetAlignment(GetShelfAlignment());
-  if (GetFeatureStatus() == phonehub::FeatureStatus::kEnabledAndConnected) {
+  const phonehub::FeatureStatus feature_status = GetExtraParam();
+  if (feature_status == phonehub::FeatureStatus::kEnabledAndConnected) {
     SetFakePhoneStatusModel();
   }
-  GetFeatureStatusProvider()->SetStatus(GetFeatureStatus());
+  GetFeatureStatusProvider()->SetStatus(feature_status);
 
   auto* phone_hub_tray = GetPhoneHubTray();
   phone_hub_tray->SetIsActive(true);
   LeftClickOn(phone_hub_tray);
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
-      GenerateScreenshotName("phone_hub_bubble"),
-      /* revision_number= */ pixel_test_helper()->IsSystemBlurEnabled() ? 1 : 0,
-      phone_hub_tray, phone_hub_tray->GetBubbleView()));
+      "phone_hub_bubble", /*revision_number=*/0, phone_hub_tray,
+      phone_hub_tray->GetBubbleView()));
 }
 
 }  // namespace ash
