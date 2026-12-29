@@ -21,6 +21,7 @@ template("eslint_ts") {
                              "enable_no_chrome_send",
                              "enable_no_explicit_any",
                              "enable_web_component_missing_deps",
+                             "enable_webui_test_checks",
                              "visibility",
                            ])
 
@@ -70,6 +71,10 @@ template("eslint_ts") {
 
     if (defined(enable_no_explicit_any) && enable_no_explicit_any) {
       args += [ "--enable_no_explicit_any" ]
+    }
+
+    if (defined(enable_webui_test_checks) && enable_webui_test_checks) {
+      args += [ "--enable_webui_test_checks" ]
     }
   }
 }

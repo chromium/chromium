@@ -38,7 +38,12 @@ class EslintTsTest(unittest.TestCase):
     with open(path, "r", encoding="utf-8") as file:
       return file.read()
 
-  def _run_test(self, in_files, enable_web_component_missing_deps=False):
+  def _run_test(
+    self,
+    in_files,
+    enable_web_component_missing_deps=False,
+    enable_webui_test_checks=False,
+  ):
     config_base = os.path.join(
       _BUILD_DIR,
       "gen",
@@ -101,6 +106,8 @@ class EslintTsTest(unittest.TestCase):
 
     if enable_web_component_missing_deps:
       args += ['--enable_web_component_missing_deps']
+    if enable_webui_test_checks:
+      args += ['--enable_webui_test_checks']
 
     eslint_ts.main(args)
 
@@ -2373,6 +2380,56 @@ class EslintTsTest(unittest.TestCase):
     self.assertFalse(
       'Found $i18n{} placeholder in a Lit template without' in output,
       f'Found unexpected missingI18nHtmlImport error in:\n{output}',
+    )
+
+  def testWebUiEslintPlugin_TestClearDomInSetup(self):
+    self._run_test(
+      ['with_webui_plugin_test_clear_dom_in_setup_valid_test.ts'],
+      enable_webui_test_checks=True,
+    )
+
+    with self.assertRaises(RuntimeError) as context:
+      self._run_test(
+        ['with_webui_plugin_test_clear_dom_in_setup_violations_test.ts'],
+        enable_webui_test_checks=True,
+      )
+
+    output = str(context.exception)
+    self.assertIn('@webui-eslint/test-clear-dom-in-setup', output)
+    self.assertEqual(
+      2,
+      output.count(
+        'Use document.body.replaceChildren() instead of assigning '
+        'trustedTypes.emptyHTML to document.body.innerHTML'
+      ),
+    )
+    self.assertEqual(
+      2,
+      output.count(
+        'Clear the DOM in setup() using document.body.replaceChildren() '
+        'so state cannot leak between tests'
+      ),
+    )
+    self.assertEqual(
+      7,
+      output.count(
+        'Add a setup() hook that clears the DOM using '
+        'document.body.replaceChildren() so every test runs in a clean DOM'
+      ),
+    )
+
+  def testWebUiEslintPlugin_WebUiTestChecksOptInAndScoping(self):
+    # Opt-in gating: violations in *_test.ts are not reported when
+    # enable_webui_test_checks is False (default).
+    self._run_test(
+      ['with_webui_plugin_test_clear_dom_in_setup_violations_test.ts'],
+      enable_webui_test_checks=False,
+    )
+    # File scoping: non-*_test.ts files are ignored even when
+    # enable_webui_test_checks is True.
+    self._run_test(
+      ['with_webui_plugin_test_clear_dom_in_setup_non_test_file.ts'],
+      enable_webui_test_checks=True,
     )
 
 

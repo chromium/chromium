@@ -134,3 +134,14 @@ export const noExplicitAnyConfig = {
     '@typescript-eslint/no-explicit-any': ['error', {'ignoreRestArgs': true}],
   },
 };
+
+// A dedicated config that is only added when enable_webui_test_checks=true is
+// passed to eslint_ts().
+// TODO(crbug.com/599478702): Enable by default on WebUI test targets once
+// existing violations are fixed.
+export const webuiTestChecksConfig = {
+  files: ['**/*_test.ts'],
+  rules: {
+    '@webui-eslint/test-clear-dom-in-setup': 'error',
+  },
+};

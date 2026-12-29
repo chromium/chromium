@@ -192,7 +192,7 @@ suite('SearchNonEmpty', function() {
   let searchBox: FooBarSearchBoxElement;
 
   setup(function() {
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    document.body.replaceChildren();
     searchBox = document.createElement('foo-bar-search-box');
     document.body.appendChild(searchBox);
 
@@ -217,7 +217,7 @@ suite('SearchEmpty', function() {
   let searchBox: FooBarSearchBoxElement;
 
   setup(function() {
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    document.body.replaceChildren();
     searchBox = document.createElement('foo-bar-search-box');
     document.body.appendChild(searchBox);
 
@@ -531,7 +531,7 @@ cannot leak between tests:
 
 ```ts
 setup(function() {
-  document.body.innerHTML = window.trustedTypes!.emptyHTML;
+  document.body.replaceChildren();
   myTestElement = document.createElement('my-test-component');
   document.body.appendChild(myTestElement);
 });

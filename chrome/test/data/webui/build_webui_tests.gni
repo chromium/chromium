@@ -251,6 +251,10 @@ template("build_webui_tests") {
 
       # Enable by default on non-Ash WebUI tests.
       enable_no_explicit_any = !is_ash_webui
+
+      if (defined(invoker.eslint_enable_webui_test_checks)) {
+        enable_webui_test_checks = invoker.eslint_enable_webui_test_checks
+      }
     }
   }
 

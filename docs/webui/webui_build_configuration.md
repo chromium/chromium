@@ -377,6 +377,9 @@ tsconfig: The TS config file to use during the checks. Usually this file is
 enable_web_component_missing_deps: Defaults to "false". Turns on
                                    @webui-eslint/web-component-missing-deps from
                                    the WebUI ESLint plugin.
+enable_webui_test_checks: Defaults to "false". Turns on opt-in WebUI unit test
+                          ESLint rules (`@webui-eslint/test-clear-dom-in-setup`)
+                          for `*_test.ts` files.
 ```
 
 ### **stylelint**
@@ -1241,6 +1244,10 @@ Other params
 enable_type_aware_eslint_checks: Defaults to "true". Turns on additional
                                  type-aware ESLint checks. See
                                  eslint_ts() for more details.
+eslint_enable_webui_test_checks: Defaults to "false". Only applies if
+                                 `enable_type_aware_eslint_checks` is also
+                                 turned on. See `enable_webui_test_checks` in
+                                 `eslint_ts()`.
 check_unit_tests_deps: Optional list of build_webui() `:build_ts` targets whose
                        custom elements (files calling `customElements.define()`)
                        and mixins (`*_mixin.ts` / `*_mixin_lit.ts`) must each
