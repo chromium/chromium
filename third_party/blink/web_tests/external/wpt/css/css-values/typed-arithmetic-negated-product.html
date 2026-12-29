@@ -18,4 +18,5 @@ test_math_used("calc((0px * 0px - 2em * 3px) / 1px)", "-60px");
 test_math_used("calc((0px * 0px * 0px * 0px - 1px * 2px * 3px * 4px) / 1px / 1px / 1px)", "-24px");
 test_math_used("calc((0px * 0px * 0px - 1px * 2px * 3px) / 1px / 1px)", "-6px");
 test_math_used("calc(0px - 2px * 3px / 1px)", "-6px");
+test_math_used("calc(10px - 1 / (1 / (1em + 1px)))", "-1px");
 </script>

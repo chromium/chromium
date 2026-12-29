@@ -48,5 +48,6 @@ test_valid_length('calc(1px - clamp(1px, 1em, 3px))', 'calc(1px - clamp(1px, 1em
 test_valid_length('clamp(none, 33px, 30px)', 'calc(30px)');
 test_valid_length('clamp(33px, 30px, none)', 'calc(33px)');
 test_valid_length('clamp(none, 30px, none)', 'calc(30px)');
+test_valid_length('calc(10px - clamp(none, 1em + 1px, none))', 'calc(-1em + 9px)');
 
 </script>

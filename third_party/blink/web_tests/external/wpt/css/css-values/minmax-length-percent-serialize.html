@@ -124,6 +124,18 @@ test_serialization(
     'calc(25% + 62px)',
     '87px');
 
+// Subtracting a min()/max() with a single argument negates every term of it.
+test_serialization(
+    'calc(100% - min(10% + 20px))',
+    'calc(90% - 20px)',
+    'calc(90% - 20px)',
+    '70px');
+test_serialization(
+    'calc(100% - max(1em + 10%))',
+    'calc(90% - 1em)',
+    'calc(90% - 16px)',
+    '74px');
+
 test_serialization(
     'max((min(10%, 30px) + 10px) * 2 + 10px, 5em + 5%)',
     'max(10px + (2 * (10px + min(10%, 30px))), 5% + 5em)',

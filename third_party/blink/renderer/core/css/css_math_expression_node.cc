@@ -782,6 +782,23 @@ bool IsNoneKeywordLiteral(const CSSMathExpressionNode& exp_node) {
   return keyword_literal && keyword_literal->GetValue() == CSSValueID::kNone;
 }
 
+// Returns a copy of `argument` to use in place of a function that is
+// equivalent to its only argument, e.g. min(A) -> A. Copy() does not carry
+// over the nested calc flag and the parentheses of the function are gone, so
+// mark a sum as nested here. Otherwise 10px - min(1em + 1px) would be
+// simplified as 10px - 1em + 1px. Only sums are marked: other nodes do not
+// need the flag, and it would make Typed OM reify min(1em) as
+// CSSMathSum(1em) instead of 1em.
+CSSMathExpressionNode* CopyAsNestedIfSum(
+    const CSSMathExpressionNode* argument) {
+  CSSMathExpressionNode* copy = argument->Copy();
+  auto* operation = DynamicTo<CSSMathExpressionOperation>(copy);
+  if (operation && operation->IsAddOrSubtract()) {
+    copy->SetIsNestedCalc();
+  }
+  return copy;
+}
+
 std::optional<CSSMathExpressionNode*> MaybeSimplifyComparisonFunction(
     const CSSMathExpressionOperation::Operands& operands) {
   DCHECK_EQ(operands.size(), 3u);
@@ -794,7 +811,7 @@ std::optional<CSSMathExpressionNode*> MaybeSimplifyComparisonFunction(
   }
   // clamp(none, VAL, none) is equivalent to just calc(VAL)
   if (IsNoneKeywordLiteral(*min) && IsNoneKeywordLiteral(*max)) {
-    return val->Copy();
+    return CopyAsNestedIfSum(val);
   }
   // clamp(none, VAL, MAX) is equivalent to min(VAL, MAX)
   if (IsNoneKeywordLiteral(*min)) {
@@ -1880,7 +1897,7 @@ CSSMathExpressionNode* CSSMathExpressionOperation::CreateComparisonFunction(
   }
 
   if (operands.size() == 1) {
-    return operands.front()->Copy();
+    return CopyAsNestedIfSum(operands.front());
   }
 
   return MakeGarbageCollected<CSSMathExpressionOperation>(
@@ -2221,7 +2238,8 @@ CSSMathExpressionNode* CSSMathExpressionOperation::CreateInvertFunction(
   // - If root’s child is an Invert node, return the child’s child.
   if (operand->IsOperation() &&
       To<CSSMathExpressionOperation>(operand)->IsInvert()) {
-    return To<CSSMathExpressionOperation>(operand)->operands_[0]->Copy();
+    return CopyAsNestedIfSum(
+        To<CSSMathExpressionOperation>(operand)->operands_[0]);
   }
 
   // E.g. 1 / 1px.
