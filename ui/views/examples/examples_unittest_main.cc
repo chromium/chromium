@@ -13,6 +13,7 @@
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/resource/resource_scale_factor.h"
 #include "ui/color/color_provider_manager.h"
+#include "ui/gfx/font_util.h"
 #include "ui/views/examples/examples_color_mixer.h"
 #include "ui/views/views_test_suite.h"
 
@@ -25,6 +26,7 @@ class ExamplesTestSuite : public views::ViewsTestSuite {
  protected:
   void Initialize() override {
     views::ViewsTestSuite::Initialize();
+    gfx::InitializeFonts();
 
     // ViewsTestSuite initializes the ResourceBundle with ui_test.pak; add the
     // views examples resources and color mixers once per test process so tests
