@@ -4,6 +4,9 @@
 
 #include "third_party/jni_zero/common_apis.h"
 
+#include <cstring>
+#include <utility>
+
 #include "third_party/jni_zero/generate_jni/CommonApis_jni.h"
 #include "third_party/jni_zero/jni_unique_ptr.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -199,12 +202,50 @@ bool ProcessIsIsolated(JNIEnv* env) {
 // java.nio.ByteBuffer
 //
 
-ScopedJavaLocalRef<JByteBuffer> ByteBufferAllocateDirect(JNIEnv* env,
-                                                         int size) {
+ScopedJavaLocalRef<JByteBuffer>
+NewDirectByteBuffer(JNIEnv* env, size_t capacity, bool return_null_on_failure) {
+  // jni_zero builds standalone, so it cannot use base::checked_cast here.
+  JNI_ZERO_CHECK(std::in_range<int32_t>(capacity));
   ScopedJavaLocalRef<JByteBuffer> ret =
-      ByteBufferJni::allocateDirect(env, size);
-  ClearException(env);
+      ByteBufferJni::allocateDirect(env, static_cast<int32_t>(capacity));
+  if (return_null_on_failure) {
+    ClearException(env);
+  } else {
+    CheckException(env);
+  }
   return ret;
+}
+
+ScopedJavaLocalRef<JByteBuffer> NewDirectByteBufferCopying(
+    JNIEnv* env,
+    std::span<const uint8_t> data,
+    bool return_null_on_failure) {
+  ScopedJavaLocalRef<JByteBuffer> ret =
+      NewDirectByteBuffer(env, data.size(), return_null_on_failure);
+  if (ret && !data.empty()) {
+    void* dst = env->GetDirectBufferAddress(ret.obj());
+    JNI_ZERO_CHECK(dst != nullptr);
+    // SAFETY: `ret` was just allocated by ByteBuffer.allocateDirect() with
+    // capacity `data.size()`, `dst` is non-null, `data` is non-empty, and the
+    // new buffer cannot overlap `data`.
+    JNI_ZERO_UNSAFE_BUFFERS(std::memcpy(dst, data.data(), data.size()));
+  }
+  return ret;
+}
+
+ScopedJavaLocalRef<JByteBuffer> NewDirectByteBufferNoCopy(JNIEnv* env,
+                                                          void* address,
+                                                          size_t capacity) {
+  // java.nio.Buffer capacity is a signed 32-bit int even though
+  // JNIEnv::NewDirectByteBuffer() takes jlong.
+  JNI_ZERO_CHECK(std::in_range<int32_t>(capacity));
+  // ART aborts on a null address with non-zero capacity; check here so
+  // OpenJDK/Robolectric fail fast at construction time too.
+  JNI_ZERO_CHECK(address != nullptr || capacity == 0);
+  jobject buffer =
+      env->NewDirectByteBuffer(address, static_cast<jlong>(capacity));
+  CheckException(env);
+  return AdoptRef(env, static_cast<JByteBuffer>(buffer));
 }
 
 static void JNI_CommonApis_DeleteDeleterBasePtr(JNIEnv* env,

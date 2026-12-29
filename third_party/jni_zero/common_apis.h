@@ -8,9 +8,11 @@
 #define JNI_ZERO_COMMON_APIS_H_
 
 #include <jni.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include <concepts>
+#include <span>
 #include <utility>
 
 #include "third_party/jni_zero/java_refs.h"
@@ -266,8 +268,37 @@ bool ProcessIsIsolated(JNIEnv* env);
 // java.nio.ByteBuffer
 //
 
-// This returns nullptr in the case of an exception.
-ScopedJavaLocalRef<JByteBuffer> ByteBufferAllocateDirect(JNIEnv* env, int size);
+// Allocates a Java-owned direct ByteBuffer via ByteBuffer.allocateDirect().
+// Crashes if `capacity` does not fit in int32_t. On a Java exception (e.g.
+// OutOfMemoryError), calls CheckException() by default, or clears the exception
+// and returns nullptr when `return_null_on_failure` is true.
+ScopedJavaLocalRef<JByteBuffer> NewDirectByteBuffer(
+    JNIEnv* env,
+    size_t capacity,
+    bool return_null_on_failure = false);
+
+// Allocates a Java-owned direct ByteBuffer and copies `data` into it. Crashes
+// if `data.size()` does not fit in int32_t. On a Java exception (e.g.
+// OutOfMemoryError), calls CheckException() by default, or clears the exception
+// and returns nullptr when `return_null_on_failure` is true.
+ScopedJavaLocalRef<JByteBuffer> NewDirectByteBufferCopying(
+    JNIEnv* env,
+    std::span<const uint8_t> data,
+    bool return_null_on_failure = false);
+
+// Wraps JNIEnv::NewDirectByteBuffer() around caller-owned memory without
+// copying. Crashes if `capacity` does not fit in int32_t or if `address` is
+// null with non-zero `capacity`, and calls CheckException() on Java exceptions.
+// The returned ByteBuffer is writable, and the caller must keep the backing
+// memory valid for as long as the ByteBuffer may be accessed.
+ScopedJavaLocalRef<JByteBuffer> NewDirectByteBufferNoCopy(JNIEnv* env,
+                                                          void* address,
+                                                          size_t capacity);
+inline ScopedJavaLocalRef<JByteBuffer> NewDirectByteBufferNoCopy(
+    JNIEnv* env,
+    std::span<uint8_t> data) {
+  return NewDirectByteBufferNoCopy(env, data.data(), data.size());
+}
 
 }  // namespace jni_zero
 

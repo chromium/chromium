@@ -63,10 +63,6 @@ constexpr size_t kMaxNavigationStateSize =
     std::numeric_limits<sessions::SessionCommand::size_type>::max() -
     kSessionCommandOverheadBytes;
 
-ScopedJavaLocalRef<JByteBuffer> CreateByteBufferDirect(JNIEnv* env, int size) {
-  return jni_zero::ByteBufferAllocateDirect(env, size);
-}
-
 void WriteStateHeaderToPickle(const StateHeader& header, base::Pickle* pickle) {
   pickle->WriteBool(header.is_off_the_record);
   pickle->WriteInt(header.entry_count);
@@ -112,14 +108,10 @@ ScopedJavaLocalRef<JByteBuffer> WriteSerializedNavigationsAsByteBuffer(
   base::Pickle pickle;
   WriteSerializedNavigationsIntoPickle(is_off_the_record, navigations,
                                        current_entry, pickle);
-  ScopedJavaLocalRef<JByteBuffer> buffer =
-      CreateByteBufferDirect(env, static_cast<int>(pickle.size()));
-  if (buffer) {
-    base::span<uint8_t> buffer_span =
-        base::android::JavaByteBufferToMutableSpan(env, buffer);
-    buffer_span.copy_from(pickle);
-  }
-  return buffer;
+  // Callers handle a null buffer on OOM (falling back to pending load params or
+  // the tab's URL, or leaving frozen state unchanged on entry deletion).
+  return jni_zero::NewDirectByteBufferCopying(env, pickle.AsBytes(),
+                                              /*return_null_on_failure=*/true);
 }
 
 std::vector<sessions::SerializedNavigationEntry> SerializeNavigations(
@@ -243,14 +235,9 @@ ScopedJavaLocalRef<JByteBuffer> WebContentsState::GetContentsStateAsByteBuffer(
     return nullptr;
   }
 
-  ScopedJavaLocalRef<JByteBuffer> buffer =
-      CreateByteBufferDirect(env, static_cast<int>(pickle.size()));
-  if (buffer) {
-    base::span<uint8_t> buffer_span =
-        base::android::JavaByteBufferToMutableSpan(env, buffer);
-    buffer_span.copy_from(pickle);
-  }
-  return buffer;
+  // Callers handle a null buffer on OOM (see `TabStateExtractor`).
+  return jni_zero::NewDirectByteBufferCopying(env, pickle.AsBytes(),
+                                              /*return_null_on_failure=*/true);
 }
 
 // static

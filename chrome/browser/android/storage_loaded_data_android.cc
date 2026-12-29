@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "base/android/jni_array.h"
-#include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/containers/span.h"
@@ -47,13 +46,10 @@ CreateLoadedTabState(JNIEnv* env, tabs_pb::TabState& tab_state) {
         tab_state.release_web_contents_state_bytes());
     if (!state_bytes->empty() &&
         base::IsValueInRangeForNumericType<int>(state_bytes->size())) {
-      j_web_contents_state_buffer = jni_zero::ByteBufferAllocateDirect(
-          env, base::checked_cast<int>(state_bytes->size()));
-      if (j_web_contents_state_buffer) {
-        base::android::JavaByteBufferToMutableSpan(env,
-                                                   j_web_contents_state_buffer)
-            .copy_from(base::as_byte_span(*state_bytes));
-      }
+      // Restore handles a null buffer on OOM (falls back to URL or skips tab).
+      j_web_contents_state_buffer = jni_zero::NewDirectByteBufferCopying(
+          env, base::as_byte_span(*state_bytes),
+          /*return_null_on_failure=*/true);
     }
   }
 

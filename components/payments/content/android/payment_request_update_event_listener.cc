@@ -6,7 +6,6 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -49,12 +48,8 @@ bool PaymentRequestUpdateEventListener::ChangeShippingAddress(
   std::vector<uint8_t> byte_vector =
       mojom::PaymentAddress::Serialize(&shipping_address);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto obj =
-      jni_zero::AdoptRef(
-          env, env->NewDirectByteBuffer(byte_vector.data(), byte_vector.size()))
-          .As<JByteBuffer>();
-  base::android::CheckException(env);
-  return listener_->changeShippingAddress(env, obj);
+  return listener_->changeShippingAddress(
+      env, jni_zero::NewDirectByteBufferNoCopy(env, byte_vector));
 }
 
 }  // namespace android

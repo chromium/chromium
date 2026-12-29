@@ -8,10 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
-#include "base/check.h"
-#include "base/numerics/safe_conversions.h"
 #include "base/test/test_support_android.h"
 #include "mojo/public/cpp/bindings/tests/validation_test_input_parser.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -39,10 +36,7 @@ JNI_ValidationTestUtil_ParseData(JNIEnv* env, JavaRef<jstring> data_as_string) {
     return ValidationTestUtilJni::buildData(env, nullptr, 0, j_error_message);
   }
   ScopedJavaLocalRef<JByteBuffer> byte_buffer =
-      jni_zero::ByteBufferAllocateDirect(env,
-                                         base::checked_cast<int>(data.size()));
-  CHECK(byte_buffer);
-  base::android::JavaByteBufferToMutableSpan(env, byte_buffer).copy_from(data);
+      jni_zero::NewDirectByteBufferCopying(env, data);
   return ValidationTestUtilJni::buildData(env, byte_buffer, num_handles,
                                           nullptr);
 }

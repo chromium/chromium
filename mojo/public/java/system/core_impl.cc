@@ -7,9 +7,9 @@
 
 #include <algorithm>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/compiler_specific.h"
+#include "base/numerics/safe_conversions.h"
 #include "mojo/public/c/system/core.h"
 #include "mojo/public/cpp/system/message_pipe.h"
 #include "mojo/public/cpp/system/platform_handle.h"
@@ -218,9 +218,8 @@ static ScopedJavaLocalRef<JResultAnd<JByteBuffer>> JNI_CoreImpl_BeginReadData(
   MojoResult result =
       MojoBeginReadData(mojo_handle, &options, &buffer, &buffer_size);
   if (result == MOJO_RESULT_OK) {
-    auto byte_buffer = ScopedJavaLocalRef<JByteBuffer>::Adopt(
-        env, env->NewDirectByteBuffer(const_cast<void*>(buffer), buffer_size));
-    base::android::CheckException(env);
+    auto byte_buffer = jni_zero::NewDirectByteBufferNoCopy(
+        env, const_cast<void*>(buffer), buffer_size);
     return CoreImplJni::newResultAndBuffer(env, result, byte_buffer);
   } else {
     return CoreImplJni::newResultAndBuffer(env, result, nullptr);
@@ -265,9 +264,8 @@ static ScopedJavaLocalRef<JResultAnd<JByteBuffer>> JNI_CoreImpl_BeginWriteData(
   MojoResult result =
       MojoBeginWriteData(mojo_handle, &options, &buffer, &buffer_size);
   if (result == MOJO_RESULT_OK) {
-    auto byte_buffer = ScopedJavaLocalRef<JByteBuffer>::Adopt(
-        env, env->NewDirectByteBuffer(buffer, buffer_size));
-    base::android::CheckException(env);
+    auto byte_buffer =
+        jni_zero::NewDirectByteBufferNoCopy(env, buffer, buffer_size);
     return CoreImplJni::newResultAndBuffer(env, result, byte_buffer);
   } else {
     return CoreImplJni::newResultAndBuffer(env, result, nullptr);
@@ -313,9 +311,8 @@ static ScopedJavaLocalRef<JResultAnd<JByteBuffer>> JNI_CoreImpl_Map(
   MojoResult result =
       MojoMapBuffer(mojo_handle, offset, num_bytes, &options, &buffer);
   if (result == MOJO_RESULT_OK) {
-    auto byte_buffer = ScopedJavaLocalRef<JByteBuffer>::Adopt(
-        env, env->NewDirectByteBuffer(buffer, num_bytes));
-    base::android::CheckException(env);
+    auto byte_buffer = jni_zero::NewDirectByteBufferNoCopy(
+        env, buffer, base::checked_cast<size_t>(num_bytes));
     return CoreImplJni::newResultAndBuffer(env, result, byte_buffer);
   } else {
     return CoreImplJni::newResultAndBuffer(env, result, nullptr);

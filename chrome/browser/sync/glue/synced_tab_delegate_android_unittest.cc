@@ -5,17 +5,13 @@
 #include "chrome/browser/sync/glue/synced_tab_delegate_android.h"
 
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <utility>
 
-#include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
-#include "base/containers/span.h"
 #include "base/functional/bind.h"
-#include "base/numerics/safe_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/token.h"
@@ -115,11 +111,7 @@ class SyncedTabDelegateAndroidTest : public testing::Test {
   void MockBufferFromPickle(const base::Pickle& pickle) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
 
-    base::span<const uint8_t> bytes = pickle.AsBytes();
-    auto jbuffer = jni_zero::ByteBufferAllocateDirect(
-        env, base::checked_cast<int>(bytes.size()));
-    ASSERT_TRUE(jbuffer);
-    base::android::JavaByteBufferToMutableSpan(env, jbuffer).copy_from(bytes);
+    auto jbuffer = jni_zero::NewDirectByteBufferCopying(env, pickle.AsBytes());
 
     std::unique_ptr<WebContentsStateByteBuffer> buffer =
         std::make_unique<WebContentsStateByteBuffer>(jbuffer, kVersion);

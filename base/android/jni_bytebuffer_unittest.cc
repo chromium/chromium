@@ -23,8 +23,7 @@ TEST(JniByteBuffer, ConversionDoesNotCopy) {
   uint8_t bytes[] = {0, 1, 2, 3};
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  auto jbuffer = jni_zero::ScopedJavaLocalRef<JByteBuffer>::Adopt(
-      env, env->NewDirectByteBuffer(bytes, sizeof(bytes)));
+  auto jbuffer = jni_zero::NewDirectByteBufferNoCopy(env, bytes);
   ASSERT_TRUE(jbuffer);
 
   base::span<const uint8_t> span = JavaByteBufferToSpan(env, jbuffer);
@@ -54,8 +53,8 @@ TEST(JniByteBuffer, DISABLED_ConversionFromNonBuffer) {
 
 TEST(JniByteBuffer, ZeroByteConversionSucceeds) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto jbuffer = jni_zero::ScopedJavaLocalRef<JByteBuffer>::Adopt(
-      env, env->NewDirectByteBuffer(nullptr, 0));
+  auto jbuffer = jni_zero::NewDirectByteBufferNoCopy(env, /*address=*/nullptr,
+                                                     /*capacity=*/0);
   ASSERT_TRUE(jbuffer);
 
   base::span<const uint8_t> span = JavaByteBufferToSpan(env, jbuffer);

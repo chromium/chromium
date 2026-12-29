@@ -59,9 +59,8 @@ class RunnableFlag {
 
 jni_zero::ScopedJavaLocalRef<JByteBuffer> CreateJavaByteBuffer(
     base::span<uint8_t> data) {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  return jni_zero::AdoptRef(env,
-                            env->NewDirectByteBuffer(data.data(), data.size()));
+  return jni_zero::NewDirectByteBufferNoCopy(jni_zero::AttachCurrentThread(),
+                                             data);
 }
 
 }  // namespace

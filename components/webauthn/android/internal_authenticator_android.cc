@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
@@ -71,13 +70,8 @@ void InternalAuthenticatorAndroid::SetPaymentOptions(
 
   std::vector<uint8_t> byte_vector =
       blink::mojom::PaymentOptions::Serialize(&payment);
-  auto byte_buffer =
-      jni_zero::AdoptRef(
-          env, env->NewDirectByteBuffer(byte_vector.data(), byte_vector.size()))
-          .As<JByteBuffer>();
-  base::android::CheckException(env);
-
-  obj->setPaymentOptions(env, byte_buffer);
+  obj->setPaymentOptions(env,
+                         jni_zero::NewDirectByteBufferNoCopy(env, byte_vector));
 }
 
 void InternalAuthenticatorAndroid::MakeCredential(
@@ -91,13 +85,8 @@ void InternalAuthenticatorAndroid::MakeCredential(
 
   std::vector<uint8_t> byte_vector =
       blink::mojom::PublicKeyCredentialCreationOptions::Serialize(&options);
-  auto byte_buffer =
-      jni_zero::AdoptRef(
-          env, env->NewDirectByteBuffer(byte_vector.data(), byte_vector.size()))
-          .As<JByteBuffer>();
-  base::android::CheckException(env);
-
-  obj->makeCredential(env, byte_buffer);
+  obj->makeCredential(env,
+                      jni_zero::NewDirectByteBufferNoCopy(env, byte_vector));
 }
 
 void InternalAuthenticatorAndroid::GetAssertion(
@@ -111,13 +100,7 @@ void InternalAuthenticatorAndroid::GetAssertion(
 
   std::vector<uint8_t> byte_vector =
       blink::mojom::PublicKeyCredentialRequestOptions::Serialize(&options);
-  auto byte_buffer =
-      jni_zero::AdoptRef(
-          env, env->NewDirectByteBuffer(byte_vector.data(), byte_vector.size()))
-          .As<JByteBuffer>();
-  base::android::CheckException(env);
-
-  obj->getAssertion(env, byte_buffer);
+  obj->getAssertion(env, jni_zero::NewDirectByteBufferNoCopy(env, byte_vector));
 }
 
 void InternalAuthenticatorAndroid::

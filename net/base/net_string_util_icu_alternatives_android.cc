@@ -6,7 +6,6 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "net/base/net_string_util.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -25,10 +24,8 @@ namespace {
 ScopedJavaLocalRef<jstring> ConvertToJstring(std::string_view text,
                                              const char* charset) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto java_byte_buffer = ScopedJavaLocalRef<JByteBuffer>::Adopt(
-      env,
-      env->NewDirectByteBuffer(const_cast<char*>(text.data()), text.length()));
-  base::android::CheckException(env);
+  auto java_byte_buffer = jni_zero::NewDirectByteBufferNoCopy(
+      env, const_cast<char*>(text.data()), text.length());
   ScopedJavaLocalRef<jstring> java_charset =
       base::android::ConvertUTF8ToJavaString(env, std::string_view(charset));
   ScopedJavaLocalRef<jstring> java_result =
@@ -42,10 +39,8 @@ ScopedJavaLocalRef<jstring> ConvertToJstring(std::string_view text,
 ScopedJavaLocalRef<jstring> ConvertToNormalizedJstring(std::string_view text,
                                                        const char* charset) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto java_byte_buffer = ScopedJavaLocalRef<JByteBuffer>::Adopt(
-      env,
-      env->NewDirectByteBuffer(const_cast<char*>(text.data()), text.length()));
-  base::android::CheckException(env);
+  auto java_byte_buffer = jni_zero::NewDirectByteBufferNoCopy(
+      env, const_cast<char*>(text.data()), text.length());
   ScopedJavaLocalRef<jstring> java_charset =
       base::android::ConvertUTF8ToJavaString(env, std::string_view(charset));
   ScopedJavaLocalRef<jstring> java_result =
@@ -60,10 +55,8 @@ ScopedJavaLocalRef<jstring> ConvertToJstringWithSubstitutions(
     std::string_view text,
     const char* charset) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto java_byte_buffer = ScopedJavaLocalRef<JByteBuffer>::Adopt(
-      env,
-      env->NewDirectByteBuffer(const_cast<char*>(text.data()), text.length()));
-  base::android::CheckException(env);
+  auto java_byte_buffer = jni_zero::NewDirectByteBufferNoCopy(
+      env, const_cast<char*>(text.data()), text.length());
   ScopedJavaLocalRef<jstring> java_charset =
       base::android::ConvertUTF8ToJavaString(env, std::string_view(charset));
   ScopedJavaLocalRef<jstring> java_result =
