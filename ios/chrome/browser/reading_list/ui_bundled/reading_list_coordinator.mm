@@ -446,99 +446,17 @@
   [_delegate closeReadingList];
 }
 
-
 #pragma mark - ReadingListMenuProvider
 
 - (UIContextMenuConfiguration*)contextMenuConfigurationForItem:
                                    (id<ReadingListListItem>)item
                                                       withView:(UIView*)view {
-  __weak id<ReadingListListItemAccessibilityDelegate> accessibilityDelegate =
-      self.tableViewController;
   __weak __typeof(self) weakSelf = self;
-
-  UIContextMenuActionProvider actionProvider = ^(
-      NSArray<UIMenuElement*>* suggestedActions) {
-    if (!weakSelf) {
-      // Return an empty menu.
-      return [UIMenu menuWithTitle:@"" children:@[]];
-    }
-
-    ReadingListCoordinator* strongSelf = weakSelf;
-
-    // Record that this context menu was shown to the user.
-    RecordMenuShown(kMenuScenarioHistogramReadingListEntry);
-
-    BrowserActionFactory* actionFactory = [[BrowserActionFactory alloc]
-        initWithBrowser:strongSelf.browser
-               scenario:kMenuScenarioHistogramReadingListEntry];
-
-    NSMutableArray<UIMenuElement*>* menuElements =
-        [[NSMutableArray alloc] init];
-
-    UIAction* openInNewTab = [actionFactory actionToOpenInNewTabWithBlock:^{
-      if ([weakSelf isIncognitoForced]) {
-        return;
-      }
-
-      [weakSelf loadEntryURL:item.entryURL
-                    inNewTab:YES
-                   incognito:NO];
-    }];
-    if ([self isIncognitoForced]) {
-      openInNewTab.attributes = UIMenuElementAttributesDisabled;
-    }
-    [menuElements addObject:openInNewTab];
-
-    UIAction* openInNewIncognitoTab =
-        [actionFactory actionToOpenInNewIncognitoTabWithBlock:^{
-          if (![weakSelf isIncognitoAvailable]) {
-            return;
-          }
-
-          [weakSelf loadEntryURL:item.entryURL
-                        inNewTab:YES
-                       incognito:YES];
-        }];
-    if (![self isIncognitoAvailable]) {
-      openInNewIncognitoTab.attributes = UIMenuElementAttributesDisabled;
-    }
-    [menuElements addObject:openInNewIncognitoTab];
-
-
-
-    if (base::ios::IsMultipleScenesSupported()) {
-      [menuElements
-          addObject:[actionFactory
-                        actionToOpenInNewWindowWithURL:item.entryURL
-                                        activityOrigin:
-                                            WindowActivityReadingListOrigin]];
-    }
-
-    if ([accessibilityDelegate isItemRead:item]) {
-      [menuElements addObject:[actionFactory actionToMarkAsUnreadWithBlock:^{
-                      [accessibilityDelegate markItemUnread:item];
-                    }]];
-    } else {
-      [menuElements addObject:[actionFactory actionToMarkAsReadWithBlock:^{
-                      [accessibilityDelegate markItemRead:item];
-                    }]];
-    }
-
-    CrURL* URL = [[CrURL alloc] initWithGURL:item.entryURL];
-    [menuElements addObject:[actionFactory actionToCopyURL:URL]];
-
-    [menuElements addObject:[actionFactory actionToShareWithBlock:^{
-                    [weakSelf shareURL:item.entryURL
-                                 title:item.title
-                              fromView:view];
-                  }]];
-
-    [menuElements addObject:[actionFactory actionToDeleteWithBlock:^{
-                    [accessibilityDelegate deleteItem:item];
-                  }]];
-
-    return [UIMenu menuWithTitle:@"" children:menuElements];
-  };
+  UIContextMenuActionProvider actionProvider =
+      ^(NSArray<UIMenuElement*>* suggestedActions) {
+        return [weakSelf contextMenuForItem:item withView:view]
+                   ?: [UIMenu menuWithTitle:@"" children:@[]];
+      };
 
   return
       [UIContextMenuConfiguration configurationWithIdentifier:nil
@@ -712,6 +630,87 @@
   } else {
     [_signinPromoViewMediator signinPromoViewIsHidden];
   }
+}
+
+// Builds the context menu for `item` presented from `view`.
+- (UIMenu*)contextMenuForItem:(id<ReadingListListItem>)item
+                     withView:(UIView*)view {
+  // Record that this context menu was shown to the user.
+  RecordMenuShown(kMenuScenarioHistogramReadingListEntry);
+
+  BrowserActionFactory* actionFactory = [[BrowserActionFactory alloc]
+      initWithBrowser:self.browser
+             scenario:kMenuScenarioHistogramReadingListEntry];
+
+  NSMutableArray<UIMenuElement*>* menuElements = [[NSMutableArray alloc] init];
+
+  GURL entryURL = item.entryURL;
+  __weak __typeof(self) weakSelf = self;
+  UIAction* openInNewTab = [actionFactory actionToOpenInNewTabWithBlock:^{
+    [weakSelf openEntryURLInNewTabIfAllowed:entryURL];
+  }];
+  if ([self isIncognitoForced]) {
+    openInNewTab.attributes = UIMenuElementAttributesDisabled;
+  }
+  [menuElements addObject:openInNewTab];
+
+  UIAction* openInNewIncognitoTab =
+      [actionFactory actionToOpenInNewIncognitoTabWithBlock:^{
+        [weakSelf openEntryURLInNewIncognitoTabIfAllowed:entryURL];
+      }];
+  if (![self isIncognitoAvailable]) {
+    openInNewIncognitoTab.attributes = UIMenuElementAttributesDisabled;
+  }
+  [menuElements addObject:openInNewIncognitoTab];
+
+  if (base::ios::IsMultipleScenesSupported()) {
+    [menuElements
+        addObject:[actionFactory
+                      actionToOpenInNewWindowWithURL:entryURL
+                                      activityOrigin:
+                                          WindowActivityReadingListOrigin]];
+  }
+
+  __weak id<ReadingListListItemAccessibilityDelegate> accessibilityDelegate =
+      self.tableViewController;
+  if ([accessibilityDelegate isItemRead:item]) {
+    [menuElements addObject:[actionFactory actionToMarkAsUnreadWithBlock:^{
+                    [accessibilityDelegate markItemUnread:item];
+                  }]];
+  } else {
+    [menuElements addObject:[actionFactory actionToMarkAsReadWithBlock:^{
+                    [accessibilityDelegate markItemRead:item];
+                  }]];
+  }
+
+  CrURL* URL = [[CrURL alloc] initWithGURL:entryURL];
+  [menuElements addObject:[actionFactory actionToCopyURL:URL]];
+
+  [menuElements addObject:[actionFactory actionToShareWithBlock:^{
+                  [weakSelf shareURL:entryURL title:item.title fromView:view];
+                }]];
+
+  [menuElements addObject:[actionFactory actionToDeleteWithBlock:^{
+                  [accessibilityDelegate deleteItem:item];
+                }]];
+
+  return [UIMenu menuWithTitle:@"" children:menuElements];
+}
+
+// Opens `entryURL` in a new regular tab if allowed by policy.
+- (void)openEntryURLInNewTabIfAllowed:(const GURL&)entryURL {
+  if ([self isIncognitoForced]) {
+    return;
+  }
+  [self loadEntryURL:entryURL inNewTab:YES incognito:NO];
+}
+
+// Opens `entryURL` in a new incognito tab if allowed by policy.
+- (void)openEntryURLInNewIncognitoTabIfAllowed:(const GURL&)entryURL {
+  if (![self isIncognitoAvailable]) {
+    return;
+  }
+  [self loadEntryURL:entryURL inNewTab:YES incognito:YES];
 }
 
 // Triggers the URL sharing flow for the given `URL` and `title`, with the

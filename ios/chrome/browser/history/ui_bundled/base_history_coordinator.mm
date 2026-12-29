@@ -30,6 +30,7 @@
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "ios/chrome/browser/sync/model/device_info_sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
+#import "url/gurl.h"
 
 @interface BaseHistoryCoordinator () <SharingCoordinatorDelegate> {
   // Provides delegate bridge instance for `_browsingHistoryDriver`.
@@ -155,71 +156,13 @@
 - (UIContextMenuConfiguration*)contextMenuConfigurationForItem:
                                    (HistoryEntryItem*)item
                                                       withView:(UIView*)view {
-  __weak id<HistoryEntryItemDelegate> historyItemDelegate = self.viewController;
   __weak __typeof(self) weakSelf = self;
 
-  UIContextMenuActionProvider actionProvider = ^(
-      NSArray<UIMenuElement*>* suggestedActions) {
-    if (!weakSelf) {
-      // Return an empty menu.
-      return [UIMenu menuWithTitle:@"" children:@[]];
-    }
-
-    BaseHistoryCoordinator* strongSelf = weakSelf;
-
-    // Record that this context menu was shown to the user.
-    RecordMenuShown(self.scenario);
-
-    BrowserActionFactory* actionFactory =
-        [[BrowserActionFactory alloc] initWithBrowser:strongSelf.browser
-                                             scenario:self.scenario];
-
-    NSMutableArray<UIMenuElement*>* menuElements =
-        [[NSMutableArray alloc] init];
-
-    [menuElements
-        addObject:[actionFactory
-                      actionToOpenInNewTabWithURL:item.URL
-                                       completion:^{
-                                         [weakSelf onOpenedURLInNewTab];
-                                       }]];
-
-    UIAction* incognitoAction = [actionFactory
-        actionToOpenInNewIncognitoTabWithURL:item.URL
-                                  completion:^{
-                                    [weakSelf onOpenedURLInNewIncognitoTab];
-                                  }];
-    if (IsIncognitoModeDisabled(self.profile->GetPrefs())) {
-      // Disable the "Open in Incognito" option if the incognito mode is
-      // disabled.
-      incognitoAction.attributes = UIMenuElementAttributesDisabled;
-    }
-    [menuElements addObject:incognitoAction];
-
-    if (base::ios::IsMultipleScenesSupported()) {
-      [menuElements
-          addObject:
-              [actionFactory
-                  actionToOpenInNewWindowWithURL:item.URL
-                                  activityOrigin:WindowActivityHistoryOrigin]];
-    }
-
-    CrURL* URL = [[CrURL alloc] initWithGURL:item.URL];
-    [menuElements addObject:[actionFactory actionToCopyURL:URL]];
-
-    [menuElements addObject:[actionFactory actionToShareWithBlock:^{
-                    [weakSelf shareURL:item.URL title:item.text fromView:view];
-                  }]];
-
-    if ([historyItemDelegate isHistoryDeletionAllowed]) {
-      [menuElements addObject:[actionFactory actionToDeleteWithBlock:^{
-                      [historyItemDelegate
-                          historyEntryItemDidRequestDelete:item];
-                    }]];
-    }
-
-    return [UIMenu menuWithTitle:@"" children:menuElements];
-  };
+  UIContextMenuActionProvider actionProvider =
+      ^(NSArray<UIMenuElement*>* suggestedActions) {
+        return [weakSelf contextMenuForItem:item withView:view]
+                   ?: [UIMenu menuWithTitle:@"" children:@[]];
+      };
 
   return
       [UIContextMenuConfiguration configurationWithIdentifier:nil
@@ -260,6 +203,63 @@
 }
 
 #pragma mark - Private
+
+// Builds the context menu for `item` presented from `view`.
+- (UIMenu*)contextMenuForItem:(HistoryEntryItem*)item withView:(UIView*)view {
+  MenuScenarioHistogram scenario = self.scenario;
+  // Record that this context menu was shown to the user.
+  RecordMenuShown(scenario);
+
+  BrowserActionFactory* actionFactory =
+      [[BrowserActionFactory alloc] initWithBrowser:self.browser
+                                           scenario:scenario];
+
+  NSMutableArray<UIMenuElement*>* menuElements = [[NSMutableArray alloc] init];
+
+  GURL itemURL = item.URL;
+  __weak __typeof(self) weakSelf = self;
+  [menuElements addObject:[actionFactory
+                              actionToOpenInNewTabWithURL:itemURL
+                                               completion:^{
+                                                 [weakSelf onOpenedURLInNewTab];
+                                               }]];
+
+  UIAction* incognitoAction = [actionFactory
+      actionToOpenInNewIncognitoTabWithURL:itemURL
+                                completion:^{
+                                  [weakSelf onOpenedURLInNewIncognitoTab];
+                                }];
+  if (IsIncognitoModeDisabled(self.profile->GetPrefs())) {
+    // Disable the "Open in Incognito" option if the incognito mode is
+    // disabled.
+    incognitoAction.attributes = UIMenuElementAttributesDisabled;
+  }
+  [menuElements addObject:incognitoAction];
+
+  if (base::ios::IsMultipleScenesSupported()) {
+    [menuElements
+        addObject:
+            [actionFactory
+                actionToOpenInNewWindowWithURL:itemURL
+                                activityOrigin:WindowActivityHistoryOrigin]];
+  }
+
+  CrURL* URL = [[CrURL alloc] initWithGURL:itemURL];
+  [menuElements addObject:[actionFactory actionToCopyURL:URL]];
+
+  [menuElements addObject:[actionFactory actionToShareWithBlock:^{
+                  [weakSelf shareURL:itemURL title:item.text fromView:view];
+                }]];
+
+  __weak id<HistoryEntryItemDelegate> historyItemDelegate = self.viewController;
+  if ([historyItemDelegate isHistoryDeletionAllowed]) {
+    [menuElements addObject:[actionFactory actionToDeleteWithBlock:^{
+                    [historyItemDelegate historyEntryItemDidRequestDelete:item];
+                  }]];
+  }
+
+  return [UIMenu menuWithTitle:@"" children:menuElements];
+}
 
 // Stops and releases `_sharingCoordinator`.
 - (void)stopSharingCoordinator {

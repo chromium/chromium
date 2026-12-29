@@ -50,6 +50,7 @@
 #import "net/base/apple/url_conversions.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#import "url/gurl.h"
 
 namespace {
 /// Maximum number of suggest tile types we want to record. Anything beyond this
@@ -437,59 +438,13 @@ const NSUInteger kMaxSuggestTileTypePosition = 15;
   __weak CarouselItem* weakItem = carouselItem;
   GURL copyURL = carouselItem.URL.gurl;
 
-  UIContextMenuActionProvider actionProvider = ^(
-      NSArray<UIMenuElement*>* suggestedActions) {
-    DCHECK(weakSelf);
-
-    __typeof(self) strongSelf = weakSelf;
-    BrowserActionFactory* actionFactory = strongSelf.mostVisitedActionFactory;
-
-    // Record that this context menu was shown to the user.
-    RecordMenuShown(kMenuScenarioHistogramOmniboxMostVisitedEntry);
-
-    NSMutableArray<UIMenuElement*>* menuElements =
-        [[NSMutableArray alloc] init];
-
-    [menuElements addObject:[actionFactory actionToOpenInNewTabWithURL:copyURL
-                                                            completion:nil]];
-
-    UIAction* incognitoAction =
-        [actionFactory actionToOpenInNewIncognitoTabWithURL:copyURL
-                                                 completion:nil];
-
-    if (!self.allowIncognitoActions) {
-      // Disable the "Open in Incognito" option if the incognito mode is
-      // disabled.
-      incognitoAction.attributes = UIMenuElementAttributesDisabled;
-    }
-
-    [menuElements addObject:incognitoAction];
-
-    if (base::ios::IsMultipleScenesSupported()) {
-      UIAction* newWindowAction = [actionFactory
-          actionToOpenInNewWindowWithURL:copyURL
-                          activityOrigin:
-                              WindowActivityContentSuggestionsOrigin];
-      [menuElements addObject:newWindowAction];
-    }
-
-    CrURL* URL = [[CrURL alloc] initWithGURL:copyURL];
-    [menuElements addObject:[actionFactory actionToCopyURL:URL]];
-
-    [menuElements addObject:[actionFactory actionToShareWithBlock:^{
-                    [weakSelf.sharingDelegate popupMediator:weakSelf
-                                                   shareURL:copyURL
-                                                      title:carouselItem.title
-                                                 originView:view];
-                  }]];
-
-    [menuElements addObject:[actionFactory actionToRemoveWithBlock:^{
-                    [weakSelf removeMostVisitedForURL:copyURL
-                                     withCarouselItem:weakItem];
-                  }]];
-
-    return [UIMenu menuWithTitle:@"" children:menuElements];
-  };
+  UIContextMenuActionProvider actionProvider =
+      ^(NSArray<UIMenuElement*>* suggestedActions) {
+        return [weakSelf contextMenuForCarouselItem:weakItem
+                                                URL:copyURL
+                                           fromView:view]
+                   ?: [UIMenu menuWithTitle:@"" children:@[]];
+      };
   return
       [UIContextMenuConfiguration configurationWithIdentifier:nil
                                               previewProvider:nil
@@ -591,6 +546,67 @@ const NSUInteger kMaxSuggestTileTypePosition = 15;
 }
 
 #pragma mark CarouselItemMenuProvider Private
+
+/// Builds the context menu for `carouselItem` with `URL` presented from `view`.
+- (UIMenu*)contextMenuForCarouselItem:(CarouselItem*)carouselItem
+                                  URL:(GURL)URL
+                             fromView:(UIView*)view {
+  BrowserActionFactory* actionFactory = self.mostVisitedActionFactory;
+
+  // Record that this context menu was shown to the user.
+  RecordMenuShown(kMenuScenarioHistogramOmniboxMostVisitedEntry);
+
+  NSMutableArray<UIMenuElement*>* menuElements = [[NSMutableArray alloc] init];
+
+  [menuElements addObject:[actionFactory actionToOpenInNewTabWithURL:URL
+                                                          completion:nil]];
+
+  UIAction* incognitoAction =
+      [actionFactory actionToOpenInNewIncognitoTabWithURL:URL completion:nil];
+
+  if (!self.allowIncognitoActions) {
+    // Disable the "Open in Incognito" option if the incognito mode is
+    // disabled.
+    incognitoAction.attributes = UIMenuElementAttributesDisabled;
+  }
+
+  [menuElements addObject:incognitoAction];
+
+  if (base::ios::IsMultipleScenesSupported()) {
+    UIAction* newWindowAction = [actionFactory
+        actionToOpenInNewWindowWithURL:URL
+                        activityOrigin:WindowActivityContentSuggestionsOrigin];
+    [menuElements addObject:newWindowAction];
+  }
+
+  CrURL* crURL = [[CrURL alloc] initWithGURL:URL];
+  [menuElements addObject:[actionFactory actionToCopyURL:crURL]];
+
+  __weak __typeof(self) weakSelf = self;
+  __weak CarouselItem* weakItem = carouselItem;
+  [menuElements addObject:[actionFactory actionToShareWithBlock:^{
+                  [weakSelf shareCarouselItem:weakItem fromView:view];
+                }]];
+
+  [menuElements addObject:[actionFactory actionToRemoveWithBlock:^{
+                  [weakSelf removeMostVisitedForURL:URL
+                                   withCarouselItem:weakItem];
+                }]];
+
+  return [UIMenu menuWithTitle:@"" children:menuElements];
+}
+
+/// Shares `carouselItem` from `view`.
+- (void)shareCarouselItem:(CarouselItem*)carouselItem fromView:(UIView*)view {
+  CrURL* URL = carouselItem.URL;
+  if (!URL) {
+    return;
+  }
+  [self.sharingDelegate popupMediator:self
+                             shareURL:URL.gurl
+                                title:carouselItem.title
+                           originView:view];
+}
 
 /// Blocks `URL` so it won't appear in most visited URLs.
 - (void)blockMostVisitedURL:(GURL)URL {

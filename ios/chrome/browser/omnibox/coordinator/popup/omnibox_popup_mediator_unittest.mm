@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/omnibox/coordinator/popup/omnibox_popup_mediator.h"
 
+#import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
 #import <memory>
@@ -413,6 +414,34 @@ TEST_F(OmniboxPopupMediatorTest,
   [mediator_ disconnect];
   EXPECT_FALSE(copy_handler(copy_action));
   EXPECT_EQ(0u, fake_pasteboard_.write_count());
+}
+
+// Tests that the context menu configuration for a carousel item does not retain
+// the mediator or the carousel item.
+TEST_F(OmniboxPopupMediatorTest,
+       ContextMenuConfigurationDoesNotRetainMediatorOrItem) {
+  __weak OmniboxPopupMediator* weak_mediator = nil;
+  __weak CarouselItem* weak_item = nil;
+  NS_VALID_UNTIL_END_OF_SCOPE UIContextMenuConfiguration* configuration = nil;
+  @autoreleasepool {
+    OmniboxPopupMediator* mediator =
+        [[OmniboxPopupMediator alloc] initWithTracker:&mock_tracker_
+                                  omniboxImageFetcher:omnibox_image_fetcher_
+                                    pasteboardService:&pasteboard_service_];
+    CarouselItem* item = [[CarouselItem alloc] init];
+    item.URL = [[CrURL alloc] initWithGURL:GURL("https://example.com/")];
+    item.title = @"Example";
+    weak_mediator = mediator;
+    weak_item = item;
+
+    configuration = [mediator
+        contextMenuConfigurationForCarouselItem:item
+                                       fromView:[[UIView alloc] init]];
+    [mediator disconnect];
+  }
+  ASSERT_TRUE(configuration);
+  EXPECT_FALSE(weak_mediator);
+  EXPECT_FALSE(weak_item);
 }
 
 }  // namespace

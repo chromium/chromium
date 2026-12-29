@@ -111,6 +111,7 @@ source_set("coordinator") {
     "//ios/chrome/browser/sync/model",
     "//ios/chrome/browser/sync/model:device_info_sync_service_factory",
     "//ios/chrome/common/ui/favicon:favicon_constants",
+    "//url",
   ]
   frameworks = [
     "MobileCoreServices.framework",

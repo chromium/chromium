@@ -64,6 +64,7 @@ source_set("popup") {
     "//services/network/public/cpp",
     "//ui/base",
     "//ui/base:types",
+    "//url",
   ]
 }
 

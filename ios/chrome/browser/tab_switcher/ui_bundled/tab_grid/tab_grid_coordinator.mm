@@ -555,17 +555,7 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
   __weak TabGridCoordinator* weakSelf = self;
 
   completion = ^{
-    if (self.tabGridEnterTime.is_null()) {
-      // Only hide the TabGroup if the TabGrid hasn't been reopened since the
-      // beginning of the animation. See crbug.com/432227955 for more details.
-      [weakSelf hideTabGroupsViews];
-    }
-
-    // If the Inactive Tabs view is presented when displaying an active tab,
-    // hide it so returning to the tab grid targets the regular grid instead of
-    // the inactive tabs view.
-    [weakSelf.inactiveTabsCoordinator hide];
-
+    [weakSelf didCompleteShowBrowserLayoutTransition];
     if (completion) {
       completion();
     }
@@ -724,6 +714,20 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
 - (void)guidedTourStepCompleted {
   [_guidedTourBubbleCoordinator stop];
   _guidedTourBubbleCoordinator = nil;
+}
+
+// Performs cleanup after transitioning from the tab grid to a browser layout.
+- (void)didCompleteShowBrowserLayoutTransition {
+  if (self.tabGridEnterTime.is_null()) {
+    // Only hide the TabGroup if the TabGrid hasn't been reopened since the
+    // beginning of the animation. See crbug.com/432227955 for more details.
+    [self hideTabGroupsViews];
+  }
+
+  // If the Inactive Tabs view is presented when displaying an active tab,
+  // hide it so returning to the tab grid targets the regular grid instead of
+  // the inactive tabs view.
+  [self.inactiveTabsCoordinator hide];
 }
 
 // Hides tab group views.

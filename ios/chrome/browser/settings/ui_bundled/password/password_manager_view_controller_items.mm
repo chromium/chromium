@@ -11,6 +11,7 @@
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/containers/span.h"
+#import "base/not_fatal_until.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/password_manager/core/browser/password_ui_utils.h"
@@ -27,6 +28,7 @@
 #import "ios/chrome/common/ui/table_view/table_view_cells_constants.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
+#import "url/gurl.h"
 
 #pragma mark - PasswordFormContentCell
 
@@ -145,28 +147,12 @@
 
   __weak __typeof(self) weakSelf = self;
   GURL requestedURL = self.faviconPageURL;
-  [faviconDataSource faviconForPageURL:[[CrURL alloc] initWithGURL:requestedURL]
-                            completion:^(FaviconAttributes* attributes,
-                                         bool cached) {
-                              DCHECK(attributes);
-
-                              __typeof(self) strongSelf = weakSelf;
-                              if (!strongSelf) {
-                                return;
-                              }
-
-                              if (strongSelf.faviconPageURL != requestedURL) {
-                                // The favicon doesn't fit anymore, an item with
-                                // a different URL reused the cell.
-                                return;
-                              }
-
-                              strongSelf.faviconTypeForMetrics =
-                                  attributes.faviconImage ? FaviconTypeImage
-                                                          : FaviconTypeMonogram;
-                              [self.faviconContainerView.faviconView
-                                  configureWithAttributes:attributes];
-                            }];
+  [faviconDataSource
+      faviconForPageURL:[[CrURL alloc] initWithGURL:requestedURL]
+             completion:^(FaviconAttributes* attributes, bool cached) {
+               [weakSelf didLoadFaviconWithAttributes:attributes
+                                               forURL:requestedURL];
+             }];
 }
 
 // TODO(crbug.com/40880506): If FaviconContainerView exposed its state, the
@@ -204,6 +190,27 @@
 
 - (BOOL)isAccessibilityElement {
   return YES;
+}
+
+#pragma mark - Private
+
+// Updates the cell with `attributes` if the cell is still displaying
+// `requestedURL`.
+- (void)didLoadFaviconWithAttributes:(FaviconAttributes*)attributes
+                              forURL:(const GURL&)requestedURL {
+  CHECK(attributes, base::NotFatalUntil::M165);
+  if (!attributes) {
+    return;
+  }
+  if (self.faviconPageURL != requestedURL) {
+    // The favicon doesn't fit anymore, an item with a different URL reused the
+    // cell.
+    return;
+  }
+
+  self.faviconTypeForMetrics =
+      attributes.faviconImage ? FaviconTypeImage : FaviconTypeMonogram;
+  [self.faviconContainerView.faviconView configureWithAttributes:attributes];
 }
 
 @end
