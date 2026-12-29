@@ -15,6 +15,7 @@
 #include "base/logging.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "build/chromecast_buildflags.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
@@ -1080,6 +1081,20 @@ BASE_FEATURE(kValidateEncryptionPatternSize, base::FEATURE_ENABLED_BY_DEFAULT);
 // smaller than maximum supported decodes as advertiszed by decoder.
 // Note: This is controlled on a per-board basis by ChromeOS and must be kept.
 BASE_FEATURE(kVideoDecodeBatching, base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Overrides the silence timeout before WebAudio's SilentSinkSuspender pauses
+// the hardware output sink and switches to a fake sink.
+// Owner: tudorcretu@google.com
+// Expiry: When enabled by default or cleaned up after field trial.
+BASE_FEATURE(kWebAudioSilentSinkSuspenderTimeout,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+// Duration of continuous silence before WebAudio pauses its hardware output
+// sink when `kWebAudioSilentSinkSuspenderTimeout` is enabled. Negative values
+// fall back to the 30s default; zero suspends after the next silent callback.
+const base::FeatureParam<base::TimeDelta>
+    kWebAudioSilentSinkSuspenderTimeoutDuration{
+        &kWebAudioSilentSinkSuspenderTimeout, "timeout", base::Seconds(30)};
 
 // A video encoder is allowed to drop a frame in WebCodecs.
 BASE_FEATURE(kWebCodecsVideoEncoderFrameDrop,

@@ -294,6 +294,9 @@ MEDIA_EXPORT BASE_DECLARE_FEATURE(kVaapiOnNvidiaGPUs);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kVaapiVideoMinResolutionForPerformance);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kValidateEncryptionPatternSize);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kVideoDecodeBatching);
+MEDIA_EXPORT BASE_DECLARE_FEATURE(kWebAudioSilentSinkSuspenderTimeout);
+MEDIA_EXPORT extern const base::FeatureParam<base::TimeDelta>
+    kWebAudioSilentSinkSuspenderTimeoutDuration;
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kWebCodecsVideoEncoderFrameDrop);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kWebRTCColorAccuracy);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kWebRTCHardwareVideoEncoderFrameDrop);

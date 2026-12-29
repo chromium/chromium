@@ -13,6 +13,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
@@ -57,6 +58,19 @@ using ::media::limits::kMinWebAudioBufferSize;
 
 void SendLogMessage(const std::string& message) {
   blink::WebRtcLogMessage(base::StrCat({"[WA]RWADI::", message}));
+}
+
+base::TimeDelta GetSilenceTimeout() {
+  static constexpr base::TimeDelta kDefaultSilenceTimeout = base::Seconds(30);
+  if (base::FeatureList::IsEnabled(
+          media::kWebAudioSilentSinkSuspenderTimeout)) {
+    const base::TimeDelta timeout =
+        media::kWebAudioSilentSinkSuspenderTimeoutDuration.Get();
+    if (!timeout.is_negative()) {
+      return timeout;
+    }
+  }
+  return kDefaultSilenceTimeout;
 }
 
 media::AudioParameters GetFallbackAudioParameters() {
@@ -376,9 +390,8 @@ void RendererWebAudioDeviceImpl::InitializeSink() {
     case blink::WebAudioSinkDescriptor::kAudible:
       // Use a task runner instead of the render thread for fake Render() calls
       // since it has special connotations for Blink and garbage collection.
-      // Timeout value chosen to be highly unlikely in the normal case.
       silent_sink_suspender_ = std::make_unique<media::SilentSinkSuspender>(
-          this, base::Seconds(30), current_sink_params_, sink_,
+          this, GetSilenceTimeout(), current_sink_params_, sink_,
           GetSilentSinkTaskRunner());
       silent_sink_suspender_->SetDetectSilence(is_detecting_silence_);
       sink_->Initialize(current_sink_params_, silent_sink_suspender_.get());

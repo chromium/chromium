@@ -12,11 +12,14 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -25,6 +28,7 @@
 #include "media/base/audio_bus.h"
 #include "media/base/audio_glitch_info.h"
 #include "media/base/limits.h"
+#include "media/base/media_switches.h"
 #include "media/base/output_device_info.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -280,7 +284,10 @@ class RendererWebAudioDeviceImplTest
   }
 
  protected:
-  RendererWebAudioDeviceImplTest() {
+  explicit RendererWebAudioDeviceImplTest(
+      base::test::TaskEnvironment::TimeSource time_source =
+          base::test::TaskEnvironment::TimeSource::SYSTEM_TIME)
+      : task_environment_(time_source) {
     mock_audio_renderer_sink_ = base::MakeRefCounted<MockAudioRendererSink>();
     ON_CALL(*mock_audio_renderer_sink_, GetOutputDeviceInfo())
         .WillByDefault(testing::Return(GetHealthyDevice()));
@@ -1359,5 +1366,101 @@ INSTANTIATE_TEST_SUITE_P(
                         blink::WebAudioLatencyHint::kCategoryBalanced),
         testing::Bool())),
     GetInitTestParamName);
+
+class RendererWebAudioDeviceImplSilenceTimeoutTest
+    : public RendererWebAudioDeviceImplTest {
+ protected:
+  RendererWebAudioDeviceImplSilenceTimeoutTest()
+      : RendererWebAudioDeviceImplTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
+  void VerifySilenceTimeout(base::TimeDelta expected_timeout) {
+    EXPECT_CALL(*this, Render)
+        .WillRepeatedly([](base::TimeDelta, base::TimeTicks,
+                           const media::AudioGlitchInfo&,
+                           media::AudioBus* dest) {
+          dest->Zero();
+          return dest->frames();
+        });
+
+    auto audio_bus = media::AudioBus::Create(1, kHardwareBufferSize);
+    auto render_from_sink = [&]() {
+      audio_bus->Zero();
+      mock_audio_renderer_sink_->callback_->Render(
+          base::TimeDelta(), base::TimeTicks::Now(), {}, audio_bus.get());
+    };
+
+    EXPECT_CALL(*mock_audio_renderer_sink_, Start()).Times(1);
+    EXPECT_CALL(*mock_audio_renderer_sink_, Play()).Times(1);
+    EXPECT_CALL(*mock_audio_renderer_sink_, Pause(_)).Times(0);
+
+    SetupDevice(media::ChannelLayoutConfig::Mono());
+    webaudio_device_->Start();
+
+    // First silent render starts the silence timer; advancing to the exact
+    // timeout boundary must not suspend yet because SilentSinkSuspender uses a
+    // strict greater-than comparison.
+    render_from_sink();
+    task_environment_.FastForwardBy(expected_timeout);
+    render_from_sink();
+    task_environment_.GetMainThreadTaskRunner()->PostTask(
+        FROM_HERE, task_environment_.QuitClosure());
+    task_environment_.RunUntilQuit();
+    testing::Mock::VerifyAndClearExpectations(mock_audio_renderer_sink_.get());
+
+    // Passing the timeout boundary pauses the hardware sink and starts the
+    // fake sink.
+    task_environment_.FastForwardBy(base::Milliseconds(1));
+    EXPECT_CALL(*mock_audio_renderer_sink_,
+                Pause(media::AudioRendererSink::PauseReason::kPlaybackPaused))
+        .WillOnce(base::test::RunClosure(task_environment_.QuitClosure()));
+    render_from_sink();
+    task_environment_.RunUntilQuit();
+    testing::Mock::VerifyAndClearExpectations(mock_audio_renderer_sink_.get());
+
+    EXPECT_CALL(*mock_audio_renderer_sink_, Play()).Times(0);
+    EXPECT_CALL(*mock_audio_renderer_sink_, Stop()).Times(1);
+    webaudio_device_->Stop();
+    testing::Mock::VerifyAndClearExpectations(this);
+  }
+};
+
+TEST_F(RendererWebAudioDeviceImplSilenceTimeoutTest,
+       DisabledFeatureUsesDefault30SecondTimeout) {
+  feature_list_.InitAndDisableFeature(
+      media::kWebAudioSilentSinkSuspenderTimeout);
+  VerifySilenceTimeout(base::Seconds(30));
+}
+
+TEST_F(RendererWebAudioDeviceImplSilenceTimeoutTest,
+       EnabledFeatureUsesDefault30SecondTimeout) {
+  feature_list_.InitAndEnableFeature(
+      media::kWebAudioSilentSinkSuspenderTimeout);
+  VerifySilenceTimeout(base::Seconds(30));
+}
+
+TEST_F(RendererWebAudioDeviceImplSilenceTimeoutTest,
+       ZeroTimeoutParamSuspendsOnNextSilentCallback) {
+  feature_list_.InitAndEnableFeatureWithParameters(
+      media::kWebAudioSilentSinkSuspenderTimeout,
+      {{media::kWebAudioSilentSinkSuspenderTimeoutDuration.name, "0s"}});
+  VerifySilenceTimeout(base::Seconds(0));
+}
+
+TEST_F(RendererWebAudioDeviceImplSilenceTimeoutTest,
+       EnabledFeatureHonorsTimeoutParam) {
+  feature_list_.InitAndEnableFeatureWithParameters(
+      media::kWebAudioSilentSinkSuspenderTimeout,
+      {{media::kWebAudioSilentSinkSuspenderTimeoutDuration.name, "500ms"}});
+  VerifySilenceTimeout(base::Milliseconds(500));
+}
+
+TEST_F(RendererWebAudioDeviceImplSilenceTimeoutTest,
+       NegativeTimeoutParamFallsBackToDefaultTimeout) {
+  feature_list_.InitAndEnableFeatureWithParameters(
+      media::kWebAudioSilentSinkSuspenderTimeout,
+      {{media::kWebAudioSilentSinkSuspenderTimeoutDuration.name, "-1s"}});
+  VerifySilenceTimeout(base::Seconds(30));
+}
 
 }  // namespace content
