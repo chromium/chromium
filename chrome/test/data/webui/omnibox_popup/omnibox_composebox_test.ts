@@ -58,8 +58,6 @@ suite('OmniboxComposeboxTest', () => {
       energyEffectEnabled: true,
       contextManagementInComposeboxEnabled: false,
       composeboxSmartComposeEnabled: true,
-      contextButtonShapeIsOblong: true,
-      webuiOmniboxSimplificationEnabled: true,
       voiceSearchCoherenceComposeboxesEnabled: false,
       composeboxPersistentAimButton: false,
       composeboxPersistentAimButtonWithX: false,
@@ -3790,8 +3788,6 @@ suite('OmniboxComposeboxPersistentAimButtonTest', () => {
       energyEffectEnabled: true,
       contextManagementInComposeboxEnabled: false,
       composeboxSmartComposeEnabled: true,
-      contextButtonShapeIsOblong: true,
-      webuiOmniboxSimplificationEnabled: true,
       voiceSearchCoherenceComposeboxesEnabled: false,
     });
 
@@ -4110,8 +4106,6 @@ suite('OmniboxComposeboxDynamicAimFulfillmentTest', () => {
       energyEffectEnabled: true,
       contextManagementInComposeboxEnabled: false,
       composeboxSmartComposeEnabled: true,
-      contextButtonShapeIsOblong: true,
-      webuiOmniboxSimplificationEnabled: true,
       voiceSearchCoherenceComposeboxesEnabled: false,
       composeboxPersistentAimButton: false,
       composeboxPersistentAimButtonWithX: false,

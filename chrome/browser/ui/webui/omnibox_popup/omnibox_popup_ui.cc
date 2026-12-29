@@ -265,13 +265,6 @@ OmniboxPopupUI::OmniboxPopupUI(content::WebUI* web_ui)
   source->AddBoolean("composeboxShowZps", omnibox::kShowComposeboxZps.Get());
   source->AddBoolean("composeboxSmartComposeEnabled",
                      omnibox::kShowSmartCompose.Get());
-  source->AddBoolean("contextButtonHasBackground",
-                     omnibox::kContextButtonHasBackground.Get());
-  source->AddBoolean("webuiOmniboxSimplificationEnabled",
-                     base::FeatureList::IsEnabled(
-                         omnibox::internal::kWebUIOmniboxSimplification));
-  source->AddBoolean("hideClassicContextButton",
-                     omnibox::kHideClassicContextButton.Get());
   source->AddBoolean(
       "contextManagementInComposeboxEnabled",
       base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox) &&
@@ -313,8 +306,6 @@ OmniboxPopupUI::OmniboxPopupUI(content::WebUI* web_ui)
   source->AddBoolean(
       "energyEffectAnimationEnabled",
       base::FeatureList::IsEnabled(omnibox::kEnergyEffectInOmnibox));
-  source->AddBoolean("contextButtonShapeIsOblong",
-                     omnibox::kContextButtonShapeIsOblong.Get());
 
   int default_resource = IDR_OMNIBOX_POPUP_OMNIBOX_POPUP_HTML;
   if (omnibox::internal::IsWebUIOmniboxFullPopupEnabled()) {

@@ -165,10 +165,8 @@ function registerSearchboxSuiteHooks() {
   setup(async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
-      hideClassicContextButton: false,
       composeboxShowContextMenuDescription: false,
       addContext: 'Add tabs and more',
-      contextButtonShapeIsOblong: false,
       omniboxSearchOrTypeUrlPlaceholder: 'Search $1 or type a URL',
       omniboxAskOrTypeUrlPlaceholder: 'Ask $1 or type a URL',
     });
@@ -6518,7 +6516,6 @@ suite('OmniboxPopupSearchboxAdditionalTextAndEntrypointTest', function() {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({
          omniboxAimPopupEnabled: true,
-         hideClassicContextButton: false,
          searchboxLayoutMode: 'TallBottomContext',
          composeboxShowChip: true,
        });
@@ -6552,7 +6549,6 @@ suite('OmniboxPopupSearchboxAdditionalTextAndEntrypointTest', function() {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({
          omniboxAimPopupEnabled: true,
-         hideClassicContextButton: false,
          composeboxShowContextMenuDescription: true,
          searchboxLayoutMode: 'TallBottomContext',
        });
@@ -6577,28 +6573,6 @@ suite('OmniboxPopupSearchboxAdditionalTextAndEntrypointTest', function() {
          assertTrue(!!description);
          assertEquals('Add tabs and more', description.textContent.trim());
        }
-     });
-
-     test('HideClassicContextButton', async () => {
-       const contextualEntrypoint =
-           getContextualEntrypointButton(localSearchbox);
-       assertTrue(!!contextualEntrypoint);
-       assertTrue(isVisible(contextualEntrypoint));
-
-       document.body.innerHTML = window.trustedTypes!.emptyHTML;
-       loadTimeData.overrideValues({
-         hideClassicContextButton: true,
-       });
-       localSearchbox = document.createElement('omnibox-popup-searchbox');
-       localSearchbox.dropdownIsVisible = true;
-       document.body.appendChild(localSearchbox);
-       await microtasksFinished();
-
-       testProxy.initVisibilityPrefs();
-       testProxy.page.updateAimPopupEligibility(true);
-       await microtasksFinished();
-
-       assertFalse(!!getContextualEntrypointButton(localSearchbox));
      });
 
      test(
@@ -6807,7 +6781,6 @@ suite('OmniboxPopupSearchboxAdditionalTextAndEntrypointTest', function() {
      setup(async () => {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({
-         hideClassicContextButton: false,
          searchboxLayoutMode: 'TallBottomContext',
        });
        localSearchbox = document.createElement('omnibox-popup-searchbox');
@@ -6840,7 +6813,6 @@ suite('OmniboxPopupSearchboxAdditionalTextAndEntrypointTest', function() {
      test('DisallowedInputsHidesEntrypoint', async () => {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({
-         hideClassicContextButton: false,
          searchboxLayoutMode: 'TallBottomContext',
        });
        localSearchbox = document.createElement('omnibox-popup-searchbox');
@@ -7782,7 +7754,6 @@ suite('OmniboxPopupSearchboxIconAndTabNavigationTest', function() {
  test('EnterKeyWithVirtualFocusOnLensSearchIconOpensLensSearch', async () => {
    document.body.innerHTML = window.trustedTypes!.emptyHTML;
    loadTimeData.overrideValues({
-     hideClassicContextButton: false,
      searchboxLayoutMode: 'TallBottomContext',
      composeboxShowChip: false,
      composeboxShowLensIcon: true,
@@ -7816,7 +7787,6 @@ suite('OmniboxPopupSearchboxIconAndTabNavigationTest', function() {
  test('EnterKeyWithVirtualFocusOnLensSearchChipOpensLensSearch', async () => {
    document.body.innerHTML = window.trustedTypes!.emptyHTML;
    loadTimeData.overrideValues({
-     hideClassicContextButton: false,
      searchboxLayoutMode: 'TallBottomContext',
      composeboxShowChip: true,
      composeboxShowLensIcon: false,
@@ -7850,7 +7820,6 @@ suite('OmniboxPopupSearchboxIconAndTabNavigationTest', function() {
  test('EnterKeyWithVirtualFocusOnCurrentTabChipAddsTabContext', async () => {
    document.body.innerHTML = window.trustedTypes!.emptyHTML;
    loadTimeData.overrideValues({
-     hideClassicContextButton: false,
      searchboxLayoutMode: 'TallBottomContext',
      composeboxShowChip: true,
      composeboxShowCurrentTabChip: true,
@@ -7930,7 +7899,6 @@ suite('OmniboxPopupSearchboxIconAndTabNavigationTest', function() {
      async () => {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({
-         hideClassicContextButton: false,
          searchboxLayoutMode: 'TallBottomContext',
        });
        const localSearchbox = document.createElement('omnibox-popup-searchbox');
@@ -8070,7 +8038,6 @@ suite('OmniboxPopupSearchboxIconAndTabNavigationTest', function() {
  test('ShiftTabAndTabWithVirtualFocusCyclesThroughLensSearchIcon', async () => {
    document.body.innerHTML = window.trustedTypes!.emptyHTML;
    loadTimeData.overrideValues({
-     hideClassicContextButton: false,
      searchboxLayoutMode: 'TallBottomContext',
      composeboxShowChip: false,
      composeboxShowLensIcon: true,
@@ -8150,7 +8117,6 @@ suite('OmniboxPopupSearchboxIconAndTabNavigationTest', function() {
  test('ShiftTabAndTabWithVirtualFocusCyclesThroughLensSearchChip', async () => {
    document.body.innerHTML = window.trustedTypes!.emptyHTML;
    loadTimeData.overrideValues({
-     hideClassicContextButton: false,
      searchboxLayoutMode: 'TallBottomContext',
      composeboxShowChip: true,
      composeboxShowLensIcon: false,
@@ -8233,7 +8199,6 @@ suite('OmniboxPopupSearchboxIconAndTabNavigationTest', function() {
      async () => {
        document.body.innerHTML = window.trustedTypes!.emptyHTML;
        loadTimeData.overrideValues({
-         hideClassicContextButton: false,
          searchboxLayoutMode: 'TallBottomContext',
          composeboxShowChip: true,
          composeboxShowCurrentTabChip: true,
@@ -13467,8 +13432,6 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
             loadTimeData.getBoolean('omniboxPopupDebugEnabled'),
         omniboxDogfoodFeedbackEnabled:
             loadTimeData.getBoolean('omniboxDogfoodFeedbackEnabled'),
-        hideClassicContextButton:
-            loadTimeData.getBoolean('hideClassicContextButton'),
         searchboxLayoutMode: loadTimeData.getString('searchboxLayoutMode'),
         composeboxShowChip: loadTimeData.getBoolean('composeboxShowChip'),
         composeboxShowCurrentTabChip:
@@ -13523,7 +13486,6 @@ suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
 
     test('ContextualEntrypointControls', async () => {
       loadTimeData.overrideValues({
-        hideClassicContextButton: false,
         searchboxLayoutMode: 'TallBottomContext',
         composeboxShowChip: true,
         composeboxShowCurrentTabChip: true,

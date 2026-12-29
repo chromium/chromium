@@ -24,7 +24,6 @@ suite('OmniboxPopupContextualEntrypointButtonTest', () => {
     loadTimeData.overrideValues({
       omniboxAimPopupEnabled: true,
       searchboxLayoutMode: 'TallBottomContext',
-      hideClassicContextButton: false,
       composeboxShowContextMenuDescription: false,
     });
 

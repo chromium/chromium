@@ -12,8 +12,8 @@ export function getHtml(this: OmniboxPopupContextualEntrypointButtonElement) {
     exportparts="entrypoint-button, context-menu-entrypoint-icon"
     .inputState="${this.inputState}"
     .applyContextButtonBackground="${this.applyContextButtonBackground}"
-    .isOblongShape="${this.isOblongShape}"
-    .hasVirtualFocus="${this.hasVirtualFocus}" .menuOpen="${this.isMenuOpen_}"
+    .isOblongShape="${true}" .hasVirtualFocus="${this.hasVirtualFocus}"
+    .menuOpen="${this.isMenuOpen_}"
     @context-menu-entrypoint-click="${this.onContextMenuEntrypointClick_}">
 </cr-composebox-contextual-entrypoint-button>
 <!--_html_template_end_-->`;

@@ -41,8 +41,6 @@ suite('AimAppTest', function() {
     loadTimeData.overrideValues({
       voiceSearchCoherenceComposeboxesEnabled: false,
       voiceSearchCoherenceCobrowsingComposeboxEnabled: false,
-      contextButtonShapeIsOblong: false,
-      webuiOmniboxSimplificationEnabled: false,
       webuiOmniboxFullPopupEnabled: false,
       omniboxAimWebUIShadowEnabled: false,
       composeboxSmartTabSharingVisible: false,
@@ -551,8 +549,6 @@ suite('AimAppTest', function() {
       composeboxSmartComposeEnabled: true,
       caretAnimationEnabled: false,
       searchboxLayoutMode: 'TallBottomContext',
-      contextButtonShapeIsOblong: true,
-      webuiOmniboxSimplificationEnabled: true,
       webuiOmniboxFullPopupEnabled: true,
       voiceSearchCoherenceComposeboxesEnabled: true,
       omniboxAimWebUIShadowEnabled: true,
@@ -575,7 +571,7 @@ suite('AimAppTest', function() {
         'TallBottomContext', composebox.getAttribute('searchbox-layout-mode'));
     assertEquals('forward', composebox.submitButtonIconType);
     assertTrue(composebox.isOblongShape);
-    assertTrue(composebox.webuiOmniboxSimplificationEnabled);
+    assertTrue(composebox.applyContextButtonBackground);
     assertTrue(composebox.showVoiceSearch);
     assertFalse(composebox.disableVoiceSearchAnimation);
     assertFalse(composebox.showMenuOnClick);

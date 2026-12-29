@@ -33,10 +33,6 @@ export class OmniboxPopupContextualEntrypointButtonElement extends
         type: Boolean,
         reflect: true,
       },
-      isOblongShape: {
-        type: Boolean,
-        reflect: true,
-      },
       hasVirtualFocus: {
         type: Boolean,
         reflect: true,
@@ -50,7 +46,6 @@ export class OmniboxPopupContextualEntrypointButtonElement extends
 
   accessor inputState: InputState|null = null;
   accessor applyContextButtonBackground: boolean = false;
-  accessor isOblongShape: boolean = false;
   accessor hasVirtualFocus: boolean = false;
   protected accessor isMenuOpen_: boolean = false;
   // Whether gaining virtual focus announces `getA11yLabel()`. Hosts that

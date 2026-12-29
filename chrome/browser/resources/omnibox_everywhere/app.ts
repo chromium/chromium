@@ -163,8 +163,6 @@ export class OmniboxEverywhereAppElement extends
   protected accessor isPendingContextUpload_: boolean = false;
   protected accessor searchboxLayoutMode_: string =
       loadTimeData.getString('searchboxLayoutMode');
-  protected readonly isOblongShape_: boolean =
-      loadTimeData.getBoolean('contextButtonShapeIsOblong');
   protected readonly contextManagementInComposeboxEnabled_: boolean =
       loadTimeData.getBoolean('contextManagementInComposeboxEnabled');
   // The latest default search engine branding from the browser, seeded from

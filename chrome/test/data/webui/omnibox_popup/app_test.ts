@@ -39,10 +39,8 @@ suite('AppTest', function() {
   setup(async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
-      hideClassicContextButton: false,
       composeboxShowContextMenuDescription: false,
       addContext: 'Add tabs and more',
-      contextButtonShapeIsOblong: false,
       composeboxShowLensIcon: false,
       webuiOmniboxPopupSelectionControlEnabled: false,
     });
@@ -334,26 +332,6 @@ suite('AppTest', function() {
 
       // Assert: The button is no longer focused.
       assertFalse(entrypointButton.matches(':focus-within'));
-    });
-
-    test('HideClassicContextButton', async () => {
-      const contextualEntrypoint = getContextualEntrypointButton(localApp);
-      assertTrue(!!contextualEntrypoint);
-      assertTrue(isVisible(contextualEntrypoint));
-
-      // Re-create app with `hideClassicContextButton` set to true.
-      document.body.innerHTML = window.trustedTypes!.emptyHTML;
-      loadTimeData.overrideValues({
-        hideClassicContextButton: true,
-      });
-      localApp = document.createElement('omnibox-popup-app');
-      document.body.appendChild(localApp);
-
-      testProxy.initVisibilityPrefs();
-      testProxy.page.updateAimPopupEligibility(true);
-      await microtasksFinished();
-
-      assertFalse(!!getContextualEntrypointButton(localApp));
     });
 
     // TODO(b/539623520): Move to

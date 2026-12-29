@@ -182,7 +182,6 @@ export const ComposeboxEmbedderMixin =
             showVoiceSearch: {type: Boolean},
             suggestionActivityEnabled: {type: Boolean},
             isOblongShape: {type: Boolean},
-            webuiOmniboxSimplificationEnabled: {type: Boolean},
             smartComposeInlineHint: {type: String},
             smartComposeStats: {type: Object},
             recentTabId: {type: Number},
@@ -373,7 +372,6 @@ export const ComposeboxEmbedderMixin =
         accessor dropdownNeeded: boolean = true;
         accessor showFileCarousel: boolean = false;
         accessor isOblongShape: boolean = false;
-        accessor webuiOmniboxSimplificationEnabled: boolean = false;
         searchboxListenerIds: number[] = [];
         showZps: boolean = loadTimeData.getBoolean('composeboxShowZps');
         // Attribute that can be set by parent to enable/disable voice search
@@ -3594,7 +3592,6 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   suggestionActivityEnabled: boolean;
   searchboxLayoutMode: string;
   isOblongShape: boolean;
-  webuiOmniboxSimplificationEnabled: boolean;
   searchboxNextEnabled: boolean;
   selectedMatch: AutocompleteMatch|null;
   selectedMatchIndex: number;

@@ -18,8 +18,8 @@ ${this.showContextEntrypoint_ ? html`
           .nonModal="${this.inUnboundedHost_}"
           .useScreenBounds="${this.inUnboundedHost_}"
           .inputState="${this.inputState}"
-          .applyContextButtonBackground="${this.applyContextButtonBackground_}"
-          .isOblongShape="${this.isOblongShape_}"
+          .applyContextButtonBackground="${!this.isLensChipShown_}"
+          .isOblongShape="${true}"
           .searchboxLayoutMode="${this.searchboxLayoutMode_}"
           .tabSuggestions="${this.tabSuggestions_}"
           .tabSuggestionsState="${this.tabSuggestionsState_}"
@@ -44,8 +44,7 @@ ${this.showContextEntrypoint_ ? html`
           class="upload-button"
           exportparts="entrypoint-button, context-menu-entrypoint-icon"
           .inputState="${this.inputState}"
-          .applyContextButtonBackground="${this.applyContextButtonBackground_}"
-          .isOblongShape="${this.isOblongShape_}">
+          .applyContextButtonBackground="${!this.isLensChipShown_}">
       </omnibox-popup-contextual-entrypoint-button>
     ` : nothing}
     ${this.isCurrentTabChipShown_ ? html`

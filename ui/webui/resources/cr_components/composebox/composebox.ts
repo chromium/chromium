@@ -207,12 +207,9 @@ export class ComposeboxElement extends ComposeboxEmbedderMixin
     }
 
     if (changedProperties.has('inputState') ||
-        changedProperties.has('entrypointName') ||
-        changedProperties.has('webuiOmniboxSimplificationEnabled')) {
+        changedProperties.has('entrypointName')) {
       const inToolMode = this.inputState?.activeTool !== ToolMode.kUnspecified;
-      const hasBackground = this.entrypointName === 'Omnibox' ?
-          this.webuiOmniboxSimplificationEnabled :
-          false;
+      const hasBackground = this.entrypointName === 'Omnibox';
       this.applyContextButtonBackground = hasBackground && !inToolMode;
     }
 

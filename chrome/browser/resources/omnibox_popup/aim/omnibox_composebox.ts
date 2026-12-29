@@ -95,7 +95,6 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
       smartComposeEnabled: {type: Boolean, reflect: true},
       submitButtonIconType: {type: String},
       isOblongShape: {type: Boolean},
-      webuiOmniboxSimplificationEnabled: {type: Boolean},
       showVoiceSearch: {type: Boolean},
       disableVoiceSearchAnimation: {type: Boolean},
       entrypointName: {type: String, reflect: true},
@@ -153,10 +152,7 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
       loadTimeData.getBoolean('composeboxSmartComposeEnabled');
   override accessor submitButtonIconType: SubmitButtonIconType =
       SubmitButtonIconType.FORWARD;
-  override accessor isOblongShape: boolean =
-      loadTimeData.getBoolean('contextButtonShapeIsOblong');
-  override accessor webuiOmniboxSimplificationEnabled: boolean =
-      loadTimeData.getBoolean('webuiOmniboxSimplificationEnabled');
+  override accessor isOblongShape: boolean = true;
   override accessor showVoiceSearch: boolean = true;
   // Voice search animation is disabled outside of voice coherence.
   override accessor disableVoiceSearchAnimation: boolean =
@@ -272,11 +268,9 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
     const changedPrivateProperties =
         changedProperties as Map<PropertyKey, unknown>;
 
-    if (changedPrivateProperties.has('inputState') ||
-        changedPrivateProperties.has('webuiOmniboxSimplificationEnabled')) {
+    if (changedPrivateProperties.has('inputState')) {
       const inToolMode = this.inputState?.activeTool !== ToolMode.kUnspecified;
-      this.applyContextButtonBackground =
-          this.webuiOmniboxSimplificationEnabled && !inToolMode;
+      this.applyContextButtonBackground = !inToolMode;
     }
 
     if (changedPrivateProperties.has('input') ||

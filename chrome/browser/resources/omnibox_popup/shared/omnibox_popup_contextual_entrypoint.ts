@@ -72,7 +72,6 @@ export class OmniboxPopupContextualEntrypointElement extends
       isLensIconShown_: {type: Boolean},
       currentTabForChip_: {type: Object},
       isCurrentTabChipShown_: {type: Boolean},
-      applyContextButtonBackground_: {type: Boolean},
       tabSuggestions_: {type: Array},
       tabSuggestionsState_: {type: Number},
       recentTabId_: {type: Number},
@@ -95,9 +94,6 @@ export class OmniboxPopupContextualEntrypointElement extends
   protected accessor isLensIconShown_: boolean = false;
   protected accessor currentTabForChip_: TabInfo|null = null;
   protected accessor isCurrentTabChipShown_: boolean = false;
-  protected accessor applyContextButtonBackground_: boolean = false;
-  protected readonly isOblongShape_: boolean =
-      loadTimeData.getBoolean('contextButtonShapeIsOblong');
   protected accessor tabSuggestions_: TabInfo[] = [];
   protected accessor tabSuggestionsState_: TabSuggestionsState =
       TabSuggestionsState.NOT_STARTED;
@@ -118,12 +114,8 @@ export class OmniboxPopupContextualEntrypointElement extends
       loadTimeData.getBoolean('composeboxShowChip');
   private isLensIconEnabled_: boolean =
       loadTimeData.getBoolean('composeboxShowLensIcon');
-  private hideContextButton_: boolean =
-      loadTimeData.getBoolean('hideClassicContextButton');
   private isCurrentTabChipEnabled_: boolean =
       loadTimeData.getBoolean('composeboxShowCurrentTabChip');
-  private contextButtonHasBackground_: boolean =
-      loadTimeData.getBoolean('contextButtonHasBackground');
   private isLensIconIphEnabled_: boolean =
       getLoadTimeBoolean('askGLensIconIphEnabled', false);
 
@@ -180,14 +172,11 @@ export class OmniboxPopupContextualEntrypointElement extends
             this.inputStateVersion_++;
             this.inputState = inputState;
           }),
+      callbackRouter.updateAimPopupEligibility.addListener(
+          (eligible: boolean) => {
+            this.isAimPopupEligible = eligible;
+          }),
     ];
-    if (!this.hideContextButton_) {
-      this.searchboxListenerIds_.push(
-          callbackRouter.updateAimPopupEligibility.addListener(
-              (eligible: boolean) => {
-                this.isAimPopupEligible = eligible;
-              }));
-    }
 
     // Fetch the initial input state async, but only apply it if no newer
     // `onInputStateChanged` push, property assignment, or disconnect/reconnect
@@ -249,8 +238,6 @@ export class OmniboxPopupContextualEntrypointElement extends
           this.isLensSearchEligible && !this.isCurrentTabChipShown_;
       this.isLensIconShown_ = this.isContentSharingEnabled &&
           this.isLensIconEligible && !this.isLensChipShown_;
-      this.applyContextButtonBackground_ =
-          this.contextButtonHasBackground_ && !this.isLensChipShown_;
     }
   }
 
@@ -365,8 +352,7 @@ export class OmniboxPopupContextualEntrypointElement extends
   }
 
   private computeShowContextEntrypoint_(): boolean {
-    if (!this.dropdownIsVisible || this.hideContextButton_ ||
-        !this.isAimPopupEligible) {
+    if (!this.dropdownIsVisible || !this.isAimPopupEligible) {
       return false;
     }
 

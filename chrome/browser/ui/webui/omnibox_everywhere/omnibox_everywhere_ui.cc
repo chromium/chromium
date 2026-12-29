@@ -414,9 +414,6 @@ OmniboxEverywhereUI::OmniboxEverywhereUI(content::WebUI* web_ui)
   source->AddBoolean("composeboxShowZps", omnibox::kShowComposeboxZps.Get());
   source->AddBoolean("composeboxSmartComposeEnabled",
                      omnibox::kShowSmartCompose.Get());
-  source->AddBoolean("webuiOmniboxSimplificationEnabled",
-                     base::FeatureList::IsEnabled(
-                         omnibox::internal::kWebUIOmniboxSimplification));
   source->AddBoolean(
       "contextManagementInComposeboxEnabled",
       base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox) &&
@@ -452,8 +449,6 @@ OmniboxEverywhereUI::OmniboxEverywhereUI(content::WebUI* web_ui)
       "energyEffectAnimationEnabled",
       base::FeatureList::IsEnabled(omnibox::kEnergyEffectInOmnibox));
   source->AddBoolean("composeboxEnergyEffectAnimationEnabled", true);
-  source->AddBoolean("contextButtonShapeIsOblong",
-                     omnibox::kContextButtonShapeIsOblong.Get());
   // Where the system picker is used, the page shows one window chip that opens
   // it instead of a chip per window.
   source->AddBoolean(

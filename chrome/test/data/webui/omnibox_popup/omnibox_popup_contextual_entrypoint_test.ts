@@ -31,13 +31,10 @@ suite('OmniboxPopupContextualEntrypointTest', () => {
     loadTimeData.overrideValues({
       omniboxAimPopupEnabled: true,
       searchboxLayoutMode: 'TallBottomContext',
-      hideClassicContextButton: false,
       composeboxShowContextMenuDescription: false,
       composeboxShowCurrentTabChip: true,
       composeboxShowChip: true,
       composeboxShowLensIcon: true,
-      contextButtonHasBackground: false,
-      contextButtonShapeIsOblong: false,
       // Read when the element is created.
       webuiContextMenuEnabled: false,
     });
@@ -221,28 +218,20 @@ suite('OmniboxPopupContextualEntrypointTest', () => {
   });
 
   test('BackgroundAndShapeProperties', async () => {
-    loadTimeData.overrideValues({
-      contextButtonHasBackground: true,
-      contextButtonShapeIsOblong: true,
-    });
-
-    const newElement =
-        document.createElement('omnibox-popup-contextual-entrypoint');
-    newElement.inputState = {
-      ...createDefaultInputState(),
-      allowedInputTypes: [InputType.kLensImage],
-    };
-    document.body.appendChild(newElement);
-    testProxy.initVisibilityPrefs();
-    await microtasksFinished();
-
-    const button =
-        $$<HTMLElement&
-           {applyContextButtonBackground?: boolean, isOblongShape?: boolean}>(
-            newElement, '#context');
+    const button = $$<HTMLElement&{applyContextButtonBackground?: boolean}>(
+        element, '#context');
     assertTrue(!!button);
+    const innerButton =
+        button.shadowRoot?.querySelector<HTMLElement&{isOblongShape?: boolean}>(
+            'cr-composebox-contextual-entrypoint-button');
+    assertTrue(!!innerButton);
     assertTrue(button.applyContextButtonBackground ?? false);
-    assertTrue(button.isOblongShape ?? false);
+    assertTrue(innerButton.isOblongShape ?? false);
+
+    element.isLensSearchEligible = true;
+    await microtasksFinished();
+    assertFalse(button.applyContextButtonBackground ?? true);
+    assertTrue(innerButton.isOblongShape ?? false);
   });
 
   test('PecApiInputTypeFiltering', async () => {
@@ -550,13 +539,10 @@ suite('OmniboxPopupContextualEntrypointWebUIMenuTest', () => {
     loadTimeData.overrideValues({
       omniboxAimPopupEnabled: true,
       searchboxLayoutMode: 'TallBottomContext',
-      hideClassicContextButton: false,
       composeboxShowContextMenuDescription: false,
       composeboxShowCurrentTabChip: false,
       composeboxShowChip: false,
       composeboxShowLensIcon: false,
-      contextButtonHasBackground: false,
-      contextButtonShapeIsOblong: false,
       webuiContextMenuEnabled: true,
     });
 

@@ -76,6 +76,7 @@ export class OmniboxEverywhereComposeboxElement extends
       disableComposeboxAnimation: {type: Boolean},
       energyEffectAnimationEnabled: {type: Boolean},
       submitButtonIconType: {type: String},
+      isOblongShape: {type: Boolean},
       clearAllInputsWhenSubmittingQuery: {type: Boolean},
       isScreenshotMenuOpen: {
         type: Boolean,
@@ -115,6 +116,7 @@ export class OmniboxEverywhereComposeboxElement extends
   override accessor energyEffectAnimationEnabled: boolean =
       getLoadTimeBoolean('composeboxEnergyEffectAnimationEnabled', true);
   override accessor submitButtonIconType = SubmitButtonIconType.FORWARD;
+  override accessor isOblongShape: boolean = true;
   // Because Omnibox Everywhere keeps its WebContents alive in the background
   // across hide/show cycles, clear all inputs and attachments upon query
   // submission so subsequent invocations start fresh.
@@ -302,8 +304,6 @@ export class OmniboxEverywhereComposeboxElement extends
                '#screenshotMenu') ||
         null;
   }
-  private webuiOmniboxSimplificationEnabled_: boolean =
-      getLoadTimeBoolean('webuiOmniboxSimplificationEnabled', false);
   private pageHandler_: PageHandlerRemote;
   private searchboxCallbackRouter_: SearchboxPageCallbackRouter;
   private searchboxHandler_: SearchboxPageHandlerRemote;
@@ -421,8 +421,7 @@ export class OmniboxEverywhereComposeboxElement extends
 
     if (changedProperties.has('inputState')) {
       const inToolMode = this.inputState?.activeTool !== ToolMode.kUnspecified;
-      this.applyContextButtonBackground =
-          this.webuiOmniboxSimplificationEnabled_ && !inToolMode;
+      this.applyContextButtonBackground = !inToolMode;
     }
     if (this.omniboxEverywhereUnboundedEnabled &&
         ((changedProperties.get('isContextMenuOpen') &&
