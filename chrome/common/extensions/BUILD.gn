@@ -95,6 +95,7 @@ source_set("extensions") {
     "//extensions/common:core_api_provider",
     "//extensions/common:mojom",
     "//extensions/strings",
+    "//net",
     "//ui/gfx/geometry",
     "//ui/message_center/public/cpp",
     "//url",

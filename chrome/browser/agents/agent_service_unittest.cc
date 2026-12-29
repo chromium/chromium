@@ -339,15 +339,16 @@ TEST_F(AgentServiceTest, PopulatesFromEnabledAgentExtensions) {
 
   scoped_refptr<const extensions::Extension> detailed_agent =
       extensions::ExtensionBuilder("Full Agent Name")
-          .SetManifestKey("agent", base::DictValue())
+          .SetManifestKey("agent", base::DictValue().Set(
+                                       "homepage_url", "https://example.com/"))
           .SetManifestKey("short_name", "Short Agent")
-          .SetManifestKey("homepage_url", "https://example.com/")
           .Build();
-  // Set a Web Store update_url to check website_url does not fall back to the
-  // Web Store listing when homepage_url is omitted.
+  // Set a top-level homepage_url and a Web Store update_url to check
+  // website_url does not fall back to them when agent.homepage_url is omitted.
   scoped_refptr<const extensions::Extension> minimal_agent =
       extensions::ExtensionBuilder("Minimal Agent")
           .SetManifestKey("agent", base::DictValue())
+          .SetManifestKey("homepage_url", "https://example.com/")
           .SetManifestKey("update_url",
                           extension_urls::kChromeWebstoreUpdateURL)
           .Build();
@@ -442,7 +443,8 @@ TEST_F(AgentServiceTest, WebsiteUrlFallsBackToOptionsPage) {
             agent->website_url);
   agent = service->GetAgent(homepage_and_options->id());
   ASSERT_NE(nullptr, agent);
-  EXPECT_EQ(GURL("https://example.com/"), agent->website_url);
+  EXPECT_EQ(homepage_and_options->ResolveExtensionURL("options.html"),
+            agent->website_url);
 }
 
 TEST_F(AgentServiceTest, UpdatesAndNotifiesOnLoadAndUnload) {

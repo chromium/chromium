@@ -17,7 +17,9 @@
 #include "extensions/common/install_warning.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/manifest_constants.h"
+#include "net/base/url_util.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace extensions {
 
@@ -27,6 +29,9 @@ constexpr char kDefaultFlyoutKey[] = "default_flyout";
 
 constexpr char16_t kInvalidAgentHomepageURL[] =
     u"Invalid value for 'agent.homepage_url'.";
+constexpr char16_t kInsecureAgentHomepageURL[] =
+    u"'agent.homepage_url' must use HTTPS. Unpacked extensions can also use "
+    u"HTTP on localhost.";
 constexpr char kAgentHomepageFileDoesNotExistError[] =
     "Agent homepage_url file path must exist.";
 constexpr char16_t kInvalidAgentDefaultFlyout[] =
@@ -110,12 +115,20 @@ bool AgentManifestHandler::Parse(Extension* extension, std::u16string* error) {
       return false;
     }
     // Unlike the top-level "homepage_url" key (which only accepts http(s)
-    // URLs), "agent.homepage_url" intentionally accepts either an http(s) URL
-    // or an extension-relative resource path so an extension-hosted agent can
+    // URLs), "agent.homepage_url" intentionally accepts either an https URL or
+    // an extension-relative resource path so an extension-hosted agent can
     // bundle its home UI inside the extension separately from its options page.
     const std::string& homepage_str = value->GetString();
     GURL url(homepage_str);
     if (url.is_valid() && url.SchemeIsHTTPOrHTTPS()) {
+      // The agent's panes can show this website, so it must be secure. HTTP on
+      // localhost is only for local development.
+      if (!url.SchemeIs(url::kHttpsScheme) &&
+          !(net::IsLocalhost(url) &&
+            Manifest::IsUnpackedLocation(extension->location()))) {
+        *error = kInsecureAgentHomepageURL;
+        return false;
+      }
       homepage_url = std::move(url);
     } else {
       homepage_url = ResolveExtensionResourcePath(*extension, homepage_str);

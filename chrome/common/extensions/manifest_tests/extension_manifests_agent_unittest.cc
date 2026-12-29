@@ -232,11 +232,12 @@ TEST_F(AgentManifestTest, HomepageUrlRelativePath) {
   }
 }
 
-// Tests that valid http:// and https:// URLs are accepted as-is.
-TEST_F(AgentManifestTest, HomepageUrlHttpAndHttps) {
+// Tests that valid https:// URLs, and http:// URLs on localhost, are accepted
+// as-is.
+TEST_F(AgentManifestTest, HomepageUrlHttpsAndLocalhost) {
   for (const char* url :
        {"https://example.com/", "https://example.com/chat?tab=1#top",
-        "http://example.com/app"}) {
+        "http://localhost:8080/chat", "http://127.0.0.1:8080/"}) {
     SCOPED_TRACE(url);
     scoped_refptr<Extension> extension = LoadAndExpectSuccess(
         ManifestData::FromJSON(GetAgentHomepageManifestJson(
@@ -246,6 +247,28 @@ TEST_F(AgentManifestTest, HomepageUrlHttpAndHttps) {
     EXPECT_TRUE(extension->install_warnings().empty());
     EXPECT_TRUE(AgentInfo::IsAgent(*extension));
     EXPECT_EQ(GURL(url), AgentInfo::GetHomepageURL(*extension));
+  }
+}
+
+// Tests that http:// is only accepted on localhost, and only if the extension
+// is unpacked.
+TEST_F(AgentManifestTest, HomepageUrlInsecure) {
+  constexpr struct {
+    const char* url;
+    mojom::ManifestLocation location;
+  } kTestCases[] = {
+      {"http://example.com/", mojom::ManifestLocation::kUnpacked},
+      {"http://example.com/", mojom::ManifestLocation::kInternal},
+      {"http://localhost:8080/", mojom::ManifestLocation::kInternal},
+  };
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.url);
+    LoadAndExpectError(
+        ManifestData::FromJSON(GetAgentHomepageManifestJson(
+            base::StringPrintf(R"("%s")", test_case.url).c_str())),
+        u"'agent.homepage_url' must use HTTPS. Unpacked "
+        u"extensions can also use HTTP on localhost.",
+        test_case.location);
   }
 }
 

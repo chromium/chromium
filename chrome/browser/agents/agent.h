@@ -284,7 +284,8 @@ struct Agent {
   extensions::ExtensionId extension_id;
   ui::ImageModel icon = GetPlaceholderIcon();
   std::u16string title;
-  // The agent's homepage URL derived from its manifest (if any).
+  // The agent's homepage URL derived from its manifest (if any). Panes can show
+  // any page on its origin.
   GURL website_url;
   // Effective extension flyout URL initialized from `agent.default_flyout` and
   // overridable at runtime via `chrome.agent.action.setFlyout()`. Empty when

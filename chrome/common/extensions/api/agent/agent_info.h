@@ -29,7 +29,8 @@ struct AgentInfo : public Extension::ManifestData {
   // Returns the resolved "agent.homepage_url", or an empty GURL if omitted or
   // if `extension` is not an agent. Unlike the top-level "homepage_url" key
   // (which only accepts http(s) URLs), "agent.homepage_url" intentionally
-  // accepts either an http(s) URL or an extension-relative resource path.
+  // accepts either an https URL (or http on localhost, for unpacked extensions)
+  // or an extension-relative resource path.
   static const GURL& GetHomepageURL(const Extension& extension);
 
   // Returns the resolved "agent.default_flyout" extension resource URL, or an

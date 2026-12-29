@@ -27,9 +27,10 @@ desktop, select "Enabled (without inline permission element)" to omit
 `AgentsPermissionElement`), restart Chrome, and install a Manifest V3 extension from
 the Chrome Web Store or load one unpacked whose manifest declares `"agent": {}`
 (or `"agent": {"homepage_url": "..."}`). The optional `"homepage_url"` field
-accepts either an `http(s)` URL or an extension-relative page path, and takes
-precedence over top-level `"homepage_url"` and `"options_page"` for the agent's
-website URL. Note that enabling `ChromeDriverExtensionApi` currently shows the
+accepts either an `https` URL (or `http` on localhost, for unpacked extensions)
+or an extension-relative page path, and takes precedence over `"options_page"`
+for the agent's website URL. The top-level `"homepage_url"` is not used. Note
+that enabling `ChromeDriverExtensionApi` currently shows the
 startup unsupported-flag warning infobar until restricted-mode ACL enforcement
 is complete.
 

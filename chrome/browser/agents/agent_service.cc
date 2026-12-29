@@ -59,7 +59,6 @@
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_set.h"
-#include "extensions/common/manifest_handlers/manifest_url_handlers.h"
 #include "extensions/common/manifest_handlers/options_page_info.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/page_transition_types.h"
@@ -334,13 +333,11 @@ bool ComputeUnseen(const Agent::Conversation& conversation,
 Agent CreateAgent(const extensions::Extension& extension) {
   Agent agent(extension.id());
   agent.title = base::UTF8ToUTF16(extension.short_name());
-  // Resolve the website URL in order: agent.homepage_url, then top-level
-  // homepage_url, then options_page.
+  // Resolve the website URL in order: agent.homepage_url, then options_page.
+  // Don't use the top-level homepage_url: panes can show this website, but any
+  // extension can have a homepage, and it may not even belong to its developer
+  // (for example, a page on a code hosting site).
   agent.website_url = extensions::AgentInfo::GetHomepageURL(extension);
-  if (!agent.website_url.is_valid()) {
-    agent.website_url =
-        extensions::ManifestURL::GetManifestHomePageURL(&extension);
-  }
   if (!agent.website_url.is_valid()) {
     agent.website_url = extensions::OptionsPageInfo::GetOptionsPage(&extension);
   }
