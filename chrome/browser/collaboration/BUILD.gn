@@ -166,6 +166,7 @@ source_set("collaboration") {
 }
 
 source_set("impl") {
+  public = []
   sources = [ "collaboration_service_factory.cc" ]
   deps = [
     ":collaboration",
@@ -185,7 +186,6 @@ source_set("impl") {
       "android/collaboration_service_factory_android.cc",
       "android/messaging/messaging_backend_service_factory_android.cc",
     ]
-    public_deps = [ ":internal_jni_headers" ]
     deps += [
       "//chrome/android:jni_headers",
       "//chrome/browser/collaboration/messaging",

@@ -370,9 +370,11 @@ source_set("impl") {
       "page_load_metrics_provider.cc",
     ]
     deps += [
+      "//chrome/browser/android:tabs_public",
       "//chrome/browser/android/metrics:jni_headers",
       "//chrome/browser/notifications:jni_headers",
       "//chrome/browser/prefs/android:jni_cc",
+      "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/browser_window",
     ]
   }

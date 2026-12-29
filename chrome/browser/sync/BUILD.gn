@@ -195,6 +195,7 @@ source_set("sync") {
 
   if (is_android) {
     public_deps += [
+      "//chrome/browser/ntp_customization:jni_headers",
       "//chrome/browser/ui/android/tab_model",
       "//skia",
     ]
@@ -214,7 +215,6 @@ source_set("sync") {
       "//chrome/android:chrome_jni_headers",
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/ntp_customization",
-      "//chrome/browser/ntp_customization:jni_headers",
       "//chrome/browser/sync/android:jni_headers",
       "//chrome/browser/tab",
       "//chrome/browser/themes/android:theme_utils",

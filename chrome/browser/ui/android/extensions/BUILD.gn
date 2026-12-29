@@ -22,6 +22,7 @@ if (enable_extensions_core) {
   }
 
   source_set("extensions") {
+    public = []
     sources = [
       "extension_action_context_menu_bridge.cc",
       "extension_action_context_menu_bridge.h",

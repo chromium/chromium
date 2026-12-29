@@ -304,11 +304,11 @@ source_set("impl") {
       "voice_focused_contents_tracker_android.cc",
       "voice_focused_contents_tracker_android.h",
     ]
-    deps += [
+    public_deps += [
       "//chrome/browser/android:tabs_public",
-      "//chrome/browser/ttc/android",
       "//chrome/browser/ui/android/tab_model",
     ]
+    deps += [ "//chrome/browser/ttc/android" ]
   } else {
     sources += [
       "audio_ducking_controller.cc",

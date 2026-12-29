@@ -33,10 +33,12 @@ source_set("common") {
       "glic_tab_observer_android.cc",
       "glic_tab_observer_android.h",
     ]
-    deps += [
+    public_deps += [
       "//chrome/browser/android:tabs_public",
-      "//chrome/browser/tab",
       "//chrome/browser/ui/android/tab_model",
+    ]
+    deps += [
+      "//chrome/browser/tab",
       "//chrome/browser/ui/tabs:tabs_public",
       "//content/public/browser",
     ]

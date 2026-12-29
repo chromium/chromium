@@ -730,12 +730,12 @@ if (is_android) {
       "//chrome/browser/tab:jni_headers",
       "//chrome/browser/tab_ui/android:jni_headers",
       "//chrome/browser/ui/android/favicon:jni_headers",
+      "//chrome/browser/ui/android/layouts:android",
       "//chrome/browser/ui/android/omnibox:jni_headers",
       "//chrome/browser/ui/android/tabstrip:jni_headers",
       "//chrome/browser/ui/android/toolbar:jni_headers",
       "//chrome/browser/ui/tabs/alert:tab_alert",
       "//components/embedder_support/android:web_contents_delegate",
-      "//content/public/android:content_public_browser_jni",
     ]
 
     deps = [
@@ -882,7 +882,6 @@ if (is_android) {
       "//chrome/browser/ui/android/autofill",
       "//chrome/browser/ui/android/exclusive_access",
       "//chrome/browser/ui/android/hats:impl",
-      "//chrome/browser/ui/android/layouts:android",
       "//chrome/browser/ui/android/lens",
       "//chrome/browser/ui/android/logo",
       "//chrome/browser/ui/android/pdf:pdf_jni_headers",

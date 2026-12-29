@@ -54,15 +54,15 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/native_ui_types.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/android/tab_android.h"
+#include "chrome/browser/ui/android/tab_model/tab_model.h"
+#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
+#include "chrome/browser/ui/android/tab_model/tab_model_list_observer.h"
+#include "chrome/browser/ui/android/tab_model/tab_model_observer.h"
+#else
 // We add nognchecks on some includes so that Android bots do not fail
 // dependency checks.
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/android/tab_android.h"                  // nogncheck
-#include "chrome/browser/ui/android/tab_model/tab_model.h"       // nogncheck
-#include "chrome/browser/ui/android/tab_model/tab_model_list.h"  // nogncheck
-#include "chrome/browser/ui/android/tab_model/tab_model_list_observer.h"  // nogncheck
-#include "chrome/browser/ui/android/tab_model/tab_model_observer.h"  // nogncheck
-#else
 #include "chrome/browser/resource_coordinator/lifecycle_unit.h"
 #include "chrome/browser/resource_coordinator/lifecycle_unit_observer.h"
 #include "chrome/browser/resource_coordinator/tab_lifecycle_unit_source.h"

@@ -39,7 +39,7 @@ static_library("facilitated_payments") {
       "payment_link_handler_binder.cc",
       "payment_link_handler_binder.h",
     ]
-    deps += [
+    public_deps += [
       "//chrome/browser/facilitated_payments/ui/android",
       "//components/facilitated_payments/android",
     ]

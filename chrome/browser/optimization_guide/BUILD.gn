@@ -148,8 +148,8 @@ source_set("test_support") {
     "mock_remote_model_executor.cc",
     "mock_remote_model_executor.h",
   ]
+  public_deps = [ ":optimization_guide" ]
   deps = [
-    ":optimization_guide",
     "//base",
     "//chrome/browser/prefs",
     "//chrome/browser/signin",

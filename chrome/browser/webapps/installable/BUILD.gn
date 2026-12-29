@@ -29,14 +29,12 @@ if (is_android) {
   source_set("android") {
     sources = [
       "installed_webapp_bridge.h",
-      "installed_webapp_geolocation_bridge.h",
       "installed_webapp_geolocation_context.h",
       "installed_webapp_provider.h",
     ]
 
     deps = [
       "//base",
-      "//chrome/android:jni_headers",
       "//components/content_settings/core/browser",
       "//components/content_settings/core/common",
       "//components/permissions",
@@ -47,9 +45,11 @@ if (is_android) {
   }
 
   source_set("android_impl") {
+    public = []
     sources = [
       "installed_webapp_bridge.cc",
       "installed_webapp_geolocation_bridge.cc",
+      "installed_webapp_geolocation_bridge.h",
       "installed_webapp_geolocation_context.cc",
       "installed_webapp_provider.cc",
     ]
@@ -61,7 +61,9 @@ if (is_android) {
       "//components/content_settings/core/browser",
       "//components/content_settings/core/common",
       "//components/permissions",
+      "//mojo/public/cpp/bindings",
       "//services/device/public/cpp/geolocation",
+      "//services/device/public/mojom",
       "//url",
     ]
   }

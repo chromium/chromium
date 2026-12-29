@@ -37,10 +37,10 @@ source_set("tab_model") {
 }
 
 source_set("impl") {
+  public = [ "android_live_tab_context_wrapper.h" ]
   sources = [
     "android_live_tab_context.cc",
     "android_live_tab_context_wrapper.cc",
-    "android_live_tab_context_wrapper.h",
     "tab_collection_tab_model_impl.cc",
     "tab_model.cc",
     "tab_model_jni_bridge.cc",
@@ -50,11 +50,11 @@ source_set("impl") {
     "tab_model_observer_jni_bridge.h",
   ]
 
+  public_deps = [ "//chrome/browser/android:tabs_public" ]
   deps = [
     ":tab_model",
     "//chrome/android:chrome_jni_headers",
     "//chrome/browser:browser_process",
-    "//chrome/browser/android:tabs_public",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/glic",
     "//chrome/browser/performance_manager",
@@ -91,11 +91,11 @@ source_set("test_support") {
   ]
   public_deps = [
     ":tab_model",
+    "//chrome/browser/android:tabs_public",
     "//content/test:test_support",
     "//ui/base/unowned_user_data",
   ]
   deps = [
-    "//chrome/browser/android:tabs_public",
     "//chrome/browser/flags:flags_android",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/android/tab_model",
