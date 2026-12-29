@@ -8,16 +8,12 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.ComponentName;
-import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
-import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
-import android.provider.Browser;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -40,7 +36,6 @@ import androidx.core.view.WindowInsetsCompat;
 
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
-import org.chromium.base.IntentUtils;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -52,14 +47,11 @@ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.compositor.CompositorViewHolder;
-import org.chromium.chrome.browser.document.ChromeLauncherActivity;
-import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.ConfigurationChangedObserver;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
@@ -99,8 +91,10 @@ import org.chromium.components.tab_group_sync.OpeningSource;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
+import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.ui.AsyncViewStub;
 import org.chromium.ui.base.KeyNavigationUtil;
+import org.chromium.ui.base.PageTransition;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.insets.InsetObserver;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -653,8 +647,19 @@ public class TabSearchOverlayCoordinator
         onSuggestionsRendered(hasSuggestions);
     }
 
+    /**
+     * Handles a URL load from the search overlay by restoring a matching recently-closed tab,
+     * switching to a matching open tab, or creating a new tab directly in the current window's
+     * {@link TabModelSelector}.
+     *
+     * <p>Always returns {@code true} (including on early-return guards) to consume the request: the
+     * overlay has no current tab for {@code LocationBarNavigator} to fall back to, and returning
+     * {@code false} would still record search metrics for an unhandled URL.
+     */
     private boolean loadUrl(OmniboxLoadUrlParams params, boolean isIncognito) {
-        if (params.url == null) return false;
+        if (params.url.isEmpty() || mActivity.isFinishing() || mActivity.isDestroyed()) {
+            return true;
+        }
 
         if (params.isRecentlyClosedTab && restoreRecentlyClosedTab(params.url)) {
             hide(TabSearchDismissalReason.TAB_RESTORED);
@@ -667,30 +672,33 @@ public class TabSearchOverlayCoordinator
             return true;
         }
 
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(params.url));
-        intent.setComponent(
-                new ComponentName(mActivity.getApplicationContext(), ChromeLauncherActivity.class));
-
-        // Include support for incognito mode.
-        intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, isIncognito);
-        if (isIncognito) {
-            intent.putExtra(Browser.EXTRA_APPLICATION_ID, mActivity.getPackageName());
+        TabModelSelector selector = mTabModelSelectorSupplier.get();
+        Profile profile = mProfileSupplier.get();
+        // Guard OTR parity so single-type windows cannot dispatch through RedirectTabCreator into
+        // another window if a profile change raced with the load.
+        if (selector == null || profile == null || profile.isOffTheRecord() != isIncognito) {
+            return true;
         }
 
         // Ensure new tabs opened from search suggestions are appended to the end of the tab
         // strip rather than inserted adjacent to the active tab.
-        TabModelSelector selector = mTabModelSelectorSupplier.get();
-        if (selector != null) {
-            TabModel tabModel = selector.getModel(isIncognito);
-            if (tabModel != null) {
-                intent.putExtra(IntentHandler.EXTRA_TAB_INDEX, tabModel.getCount());
-            }
+        TabModel tabModel = selector.getModel(isIncognito);
+        int position = tabModel != null ? tabModel.getCount() : TabModel.INVALID_TAB_INDEX;
+        LoadUrlParams loadUrlParams =
+                new LoadUrlParams(
+                        params.url, params.transitionType | PageTransition.FROM_ADDRESS_BAR);
+        if (params.inputStartTimestamp != 0) {
+            loadUrlParams.setInputStartTimestamp(params.inputStartTimestamp);
         }
-        IntentHandler.setTabLaunchType(intent, TabLaunchType.FROM_OMNIBOX);
-
-        // Add trusted intent extras so Chrome trusts the incognito launch request
-        IntentUtils.addTrustedIntentExtras(intent);
-        IntentUtils.safeStartActivity(mActivity, intent);
+        Tab createdTab =
+                selector.getTabCreatorManager()
+                        .getTabCreator(isIncognito)
+                        .createNewTab(
+                                loadUrlParams,
+                                TabLaunchType.FROM_OMNIBOX,
+                                /* parent= */ null,
+                                position);
+        if (createdTab == null) return true;
 
         hide(TabSearchDismissalReason.URL_LOADED);
         return true;
