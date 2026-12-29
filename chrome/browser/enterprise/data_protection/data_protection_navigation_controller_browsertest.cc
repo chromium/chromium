@@ -533,7 +533,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(toast_controller->GetToastViewForTesting()
                 ->label_for_testing()
                 ->GetText(),
-            u"Your organization monitors network traffic");
+            u"Your organization reviews data sent as you browse sites");
 
   // Dismiss the toast so subsequent checks observe a clean UI.
   toast_controller->GetToastWidgetForTesting()->CloseNow();
