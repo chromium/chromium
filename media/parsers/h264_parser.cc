@@ -1167,14 +1167,15 @@ H264Parser::Result H264Parser::ParseSPSExt(int* sps_id) {
 
 H264Parser::Result H264Parser::ParseRefPicListModification(
     int num_ref_idx_active_minus1,
-    H264ModificationOfPicNum* ref_list_mods) {
+    base::span<H264ModificationOfPicNum, H264SliceHeader::kRefListModSize>
+        ref_list_mods) {
   H264ModificationOfPicNum* pic_num_mod;
 
   if (num_ref_idx_active_minus1 >= 32)
     return kInvalidStream;
 
-  for (int i = 0; i < 32; ++i) {
-    pic_num_mod = &UNSAFE_TODO(ref_list_mods[i]);
+  for (size_t i = 0; i < ref_list_mods.size(); ++i) {
+    pic_num_mod = &ref_list_mods[i];
     READ_UE_OR_RETURN(&pic_num_mod->modification_of_pic_nums_idc);
     TRUE_OR_RETURN(pic_num_mod->modification_of_pic_nums_idc < 4);
 
@@ -1224,7 +1225,7 @@ H264Parser::Result H264Parser::ParseRefPicListModifications(
     READ_BOOL_OR_RETURN(&shdr->ref_pic_list_modification_flag_l0);
     if (shdr->ref_pic_list_modification_flag_l0) {
       res = ParseRefPicListModification(shdr->num_ref_idx_l0_active_minus1,
-                                        shdr->ref_list_l0_modifications.data());
+                                        shdr->ref_list_l0_modifications);
       if (res != kOk)
         return res;
     }
@@ -1234,7 +1235,7 @@ H264Parser::Result H264Parser::ParseRefPicListModifications(
     READ_BOOL_OR_RETURN(&shdr->ref_pic_list_modification_flag_l1);
     if (shdr->ref_pic_list_modification_flag_l1) {
       res = ParseRefPicListModification(shdr->num_ref_idx_l1_active_minus1,
-                                        shdr->ref_list_l1_modifications.data());
+                                        shdr->ref_list_l1_modifications);
       if (res != kOk)
         return res;
     }

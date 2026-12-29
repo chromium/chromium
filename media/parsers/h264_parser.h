@@ -555,8 +555,10 @@ class MEDIA_EXPORT H264Parser {
 
   // Parse reference picture lists' modifications (see spec).
   Result ParseRefPicListModifications(H264SliceHeader* shdr);
-  Result ParseRefPicListModification(int num_ref_idx_active_minus1,
-                                     H264ModificationOfPicNum* ref_list_mods);
+  Result ParseRefPicListModification(
+      int num_ref_idx_active_minus1,
+      base::span<H264ModificationOfPicNum, H264SliceHeader::kRefListModSize>
+          ref_list_mods);
 
   // Parse prediction weight table (see spec).
   Result ParsePredWeightTable(const H264SPS& sps, H264SliceHeader* shdr);
