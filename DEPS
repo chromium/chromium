@@ -1770,7 +1770,7 @@ deps = {
       'packages': [
         {
           'package': 'chromium/third_party/enterprise_companion/chromium_win_x86',
-          'version': '0mpLmOFA7ZEe5o1m8iMf_5eEFHPenbPFbefPDnBQJRkC',
+          'version': 'NU8_cG13kPPNXrJOM2FRRRhIVcoNtx1GADEp5IbN33YC',
         },
       ],
   },
