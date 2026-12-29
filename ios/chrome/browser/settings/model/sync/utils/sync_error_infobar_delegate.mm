@@ -149,11 +149,8 @@ bool SyncErrorInfoBarDelegate::Accept() {
   switch (error_state_) {
     case syncer::SyncService::UserActionableError::kSignInNeedsUpdate:
       [primary_account_reauth_handler_
-          showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                      kReauthInfoBar
-                                reauthAccessPoint:signin_metrics::
-                                                      ReauthAccessPoint::
-                                                          kReauthInfoBar];
+          showPrimaryAccountReauthWithAccessPoint:
+              signin_metrics::ReauthAccessPoint::kReauthInfoBar];
       break;
 
     case syncer::SyncService::UserActionableError::kDeviceManagementError: {

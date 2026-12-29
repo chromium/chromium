@@ -932,11 +932,8 @@ TEST_F(IOSChromeSavePasswordInfoBarDelegateTest,
   EXPECT_CALL(*form_manager_ptr_, Save).Times(0);
 
   OCMExpect([mock_primary_account_reauth_handler_
-      showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                  kReauthInfoBar
-                            reauthAccessPoint:signin_metrics::
-                                                  ReauthAccessPoint::
-                                                      kReauthInfoBar
+      showPrimaryAccountReauthWithAccessPoint:
+          signin_metrics::ReauthAccessPoint::kReauthInfoBar
                           dismissalCompletion:[OCMArg any]]);
 
   // Tap on "Accept".
@@ -1034,11 +1031,8 @@ TEST_F(IOSChromeSavePasswordInfoBarDelegateTest,
 
   __block SyncPresenterCompletionCallback captured_completion;
   OCMExpect([mock_primary_account_reauth_handler_
-      showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                  kReauthInfoBar
-                            reauthAccessPoint:signin_metrics::
-                                                  ReauthAccessPoint::
-                                                      kReauthInfoBar
+      showPrimaryAccountReauthWithAccessPoint:
+          signin_metrics::ReauthAccessPoint::kReauthInfoBar
                           dismissalCompletion:[OCMArg
                                                   checkWithBlock:^BOOL(id obj) {
                                                     captured_completion = obj;
@@ -1152,11 +1146,8 @@ TEST_F(IOSChromeSavePasswordInfoBarDelegateTest,
 
   __block SyncPresenterCompletionCallback captured_completion;
   OCMExpect([mock_primary_account_reauth_handler_
-      showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                  kReauthInfoBar
-                            reauthAccessPoint:signin_metrics::
-                                                  ReauthAccessPoint::
-                                                      kReauthInfoBar
+      showPrimaryAccountReauthWithAccessPoint:
+          signin_metrics::ReauthAccessPoint::kReauthInfoBar
                           dismissalCompletion:[OCMArg
                                                   checkWithBlock:^BOOL(id obj) {
                                                     captured_completion = obj;
@@ -1199,11 +1190,8 @@ TEST_F(IOSChromeSavePasswordInfoBarDelegateTest,
 
   __block SyncPresenterCompletionCallback captured_completion;
   OCMExpect([mock_primary_account_reauth_handler_
-      showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                  kReauthInfoBar
-                            reauthAccessPoint:signin_metrics::
-                                                  ReauthAccessPoint::
-                                                      kReauthInfoBar
+      showPrimaryAccountReauthWithAccessPoint:
+          signin_metrics::ReauthAccessPoint::kReauthInfoBar
                           dismissalCompletion:[OCMArg
                                                   checkWithBlock:^BOOL(id obj) {
                                                     captured_completion = obj;
@@ -1353,11 +1341,8 @@ TEST_F(IOSChromeSavePasswordInfoBarDelegateTest,
 
   __block SyncPresenterCompletionCallback captured_completion;
   OCMExpect([mock_primary_account_reauth_handler_
-      showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                  kReauthInfoBar
-                            reauthAccessPoint:signin_metrics::
-                                                  ReauthAccessPoint::
-                                                      kReauthInfoBar
+      showPrimaryAccountReauthWithAccessPoint:
+          signin_metrics::ReauthAccessPoint::kReauthInfoBar
                           dismissalCompletion:[OCMArg
                                                   checkWithBlock:^BOOL(id obj) {
                                                     captured_completion = obj;
@@ -1392,11 +1377,8 @@ TEST_F(IOSChromeSavePasswordInfoBarDelegateTest, IsHandlingPasswordError) {
 
   __block SyncPresenterCompletionCallback captured_completion;
   OCMExpect([mock_primary_account_reauth_handler_
-      showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                  kReauthInfoBar
-                            reauthAccessPoint:signin_metrics::
-                                                  ReauthAccessPoint::
-                                                      kReauthInfoBar
+      showPrimaryAccountReauthWithAccessPoint:
+          signin_metrics::ReauthAccessPoint::kReauthInfoBar
                           dismissalCompletion:[OCMArg
                                                   checkWithBlock:^BOOL(id obj) {
                                                     captured_completion = obj;

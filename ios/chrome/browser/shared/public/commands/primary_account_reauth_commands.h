@@ -22,27 +22,17 @@ enum class ReauthAccessPoint;
 - (void)showAddAccountWithAccessPoint:(signin_metrics::AccessPoint)accessPoint
                        prefilledEmail:(NSString*)email;
 
-// For the following commands, `accessPoint` is used when
-// `kMigrateToSigninReauthCoordinator` is disabled. `reauthAccessPoint` is used
-// when `kMigrateToSigninReauthCoordinator` is enabled.
-
 // Asks the presenter to display the UI to reauthenticate the primary account.
 // The primary account should be available.
 - (void)showPrimaryAccountReauthWithAccessPoint:
-            (signin_metrics::AccessPoint)accessPoint
-                              reauthAccessPoint:
-                                  (signin_metrics::ReauthAccessPoint)
-                                      reauthAccessPoint;
+    (signin_metrics::ReauthAccessPoint)accessPoint;
 
 // Asks the presenter to display the UI to reauthenticate the primary account.
 // The primary account should be available.
 // `completion` is executed after the UI is dismissed, irrespective of whether
 // it was interrupted, cancelled, or successful.
 - (void)showPrimaryAccountReauthWithAccessPoint:
-            (signin_metrics::AccessPoint)accessPoint
-                              reauthAccessPoint:
-                                  (signin_metrics::ReauthAccessPoint)
-                                      reauthAccessPoint
+            (signin_metrics::ReauthAccessPoint)accessPoint
                             dismissalCompletion:(ProceduralBlock)completion;
 
 @end

@@ -165,11 +165,8 @@ TEST_F(SyncErrorInfobarDelegateTest, SyncServiceSignInNeedsUpdate) {
           Return(syncer::SyncService::UserActionableError::kSignInNeedsUpdate));
 
   OCMExpect([primary_account_reauth_handler_
-      showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                  kReauthInfoBar
-                            reauthAccessPoint:signin_metrics::
-                                                  ReauthAccessPoint::
-                                                      kReauthInfoBar]);
+      showPrimaryAccountReauthWithAccessPoint:
+          signin_metrics::ReauthAccessPoint::kReauthInfoBar]);
   auto delegate = std::make_unique<SyncErrorInfoBarDelegate>(
       profile_.get(), presenter_, primary_account_reauth_handler_,
       kSyncErrorInfoBarTrigger);
@@ -399,11 +396,8 @@ TEST_F(SyncErrorInfobarDelegateTest, InfobarAutoDismissAfterSignOut) {
           Return(syncer::SyncService::UserActionableError::kSignInNeedsUpdate));
 
   OCMExpect([primary_account_reauth_handler_
-      showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                  kReauthInfoBar
-                            reauthAccessPoint:signin_metrics::
-                                                  ReauthAccessPoint::
-                                                      kReauthInfoBar]);
+      showPrimaryAccountReauthWithAccessPoint:
+          signin_metrics::ReauthAccessPoint::kReauthInfoBar]);
   auto delegate_unique_ptr = std::make_unique<SyncErrorInfoBarDelegate>(
       profile_.get(), presenter_, primary_account_reauth_handler_,
       kSyncErrorInfoBarTrigger);

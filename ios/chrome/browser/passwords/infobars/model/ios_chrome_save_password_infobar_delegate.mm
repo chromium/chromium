@@ -531,11 +531,8 @@ bool IOSChromeSavePasswordInfoBarDelegate::MaybeHandlePasswordError() {
       break;
     case password_manager::ActionableError::kSignInNeeded:
       [primary_account_reauth_handler_
-          showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                      kReauthInfoBar
-                                reauthAccessPoint:signin_metrics::
-                                                      ReauthAccessPoint::
-                                                          kReauthInfoBar
+          showPrimaryAccountReauthWithAccessPoint:
+              signin_metrics::ReauthAccessPoint::kReauthInfoBar
                               dismissalCompletion:completion];
       break;
     case password_manager::ActionableError::kTrustedVaultKeyNeeded:

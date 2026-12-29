@@ -6871,7 +6871,7 @@
   {
     "name": "migrate-to-signin-reauth-coordinator",
     "owners": [ "bsazonov@chromium.org", "chrome-signin-mobile-team@google.com" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 167
   },
   {
     "name": "mixed-fixed-interval-matcher",

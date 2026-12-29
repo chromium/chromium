@@ -12,15 +12,12 @@
 #import "components/bookmarks/test/bookmark_test_helpers.h"
 #import "components/commerce/core/mock_shopping_service.h"
 #import "components/signin/public/base/signin_metrics.h"
-#import "components/signin/public/base/signin_switches.h"
 #import "components/signin/public/identity_manager/account_info.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/sync/service/sync_service_utils.h"
 #import "components/sync/test/mock_sync_service.h"
 #import "components/test/ios/test_utils.h"
 #import "ios/chrome/browser/authentication/signin/reauth/coordinator/signin_reauth_coordinator.h"
-#import "ios/chrome/browser/authentication/ui_bundled/do_nothing_continuation.h"
-#import "ios/chrome/browser/authentication/ui_bundled/signin/signin_coordinator.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_browser_agent.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_content_view_controller.h"
@@ -409,81 +406,9 @@ TEST_F(BrowserCoordinatorTest, NoCrashOnHideFindUIWithNoActiveWebState) {
 }
 
 // Tests that the completion callback for
-// `showPrimaryAccountReauthWithAccessPoint:
-//                        reauthAccessPoint:
-//                      dismissalCompletion:`
-// is called correctly when `kMigrateToSigninReauthCoordinator` is disabled.
-TEST_F(BrowserCoordinatorTest,
-       TestPrimaryAccountReauthCompletionMigrationDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      switches::kMigrateToSigninReauthCoordinator);
-  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
-  [browser_coordinator start];
-  id<PrimaryAccountReauthCommands> handler = HandlerForProtocol(
-      browser_->GetCommandDispatcher(), PrimaryAccountReauthCommands);
-  SigninCoordinator* signin_mock =
-      OCMStrictClassMock([SigninCoordinator class]);
-  OCMExpect(
-      [((id)signin_mock)
-          primaryAccountReauthCoordinatorWithBaseViewController:[OCMArg any]
-                                                        browser:
-                                                            ios::OCM::
-                                                                AnyPointer<
-                                                                    Browser>()
-                                                   contextStyle:
-                                                       SigninContextStyle::
-                                                           kDefault
-                                                    accessPoint:
-                                                        signin_metrics::
-                                                            AccessPoint::
-                                                                kReauthInfoBar
-                                                    promoAction:
-                                                        signin_metrics::
-                                                            PromoAction::
-                                                                PROMO_ACTION_NO_SIGNIN_PROMO
-                                           continuationProvider:
-                                               DoNothingContinuationProvider()])
-      .ignoringNonObjectArgs()
-      .andReturn(signin_mock);
-
-  __block SigninCoordinatorCompletionCallback signin_coordinator_callback = nil;
-  OCMExpect([signin_mock
-      setSigninCompletion:AssignValueToVariable(signin_coordinator_callback)]);
-  OCMExpect([signin_mock start]);
-
-  __block bool completion_was_called = false;
-  [handler showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                       kReauthInfoBar
-                                 reauthAccessPoint:signin_metrics::
-                                                       ReauthAccessPoint::
-                                                           kReauthInfoBar
-                               dismissalCompletion:^() {
-                                 completion_was_called = true;
-                               }];
-
-  EXPECT_OCMOCK_VERIFY((id)signin_mock);
-
-  OCMExpect([signin_mock stop]);
-  signin_coordinator_callback(
-      signin_mock, base::unexpected(SigninCoordinatorResultInterrupted));
-  EXPECT_TRUE(completion_was_called);
-
-  [browser_coordinator stop];
-
-  EXPECT_OCMOCK_VERIFY((id)signin_mock);
-}
-
-// Tests that the completion callback for
-// `showPrimaryAccountReauthWithAccessPoint:
-//                        reauthAccessPoint:
-//    dismissalCompletion:`
-// is called correctly when `kMigrateToSigninReauthCoordinator` is enabled.
-TEST_F(BrowserCoordinatorTest,
-       TestPrimaryAccountReauthCompletionMigrationEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      switches::kMigrateToSigninReauthCoordinator);
+// `showPrimaryAccountReauthWithAccessPoint:dismissalCompletion:` is called
+// correctly.
+TEST_F(BrowserCoordinatorTest, TestPrimaryAccountReauthCompletion) {
   BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
   [browser_coordinator start];
   id<PrimaryAccountReauthCommands> handler = HandlerForProtocol(
@@ -515,11 +440,8 @@ TEST_F(BrowserCoordinatorTest,
   OCMExpect([reauth_mock start]);
 
   __block bool completion_was_called = false;
-  [handler showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                       kReauthInfoBar
-                                 reauthAccessPoint:signin_metrics::
-                                                       ReauthAccessPoint::
-                                                           kReauthInfoBar
+  [handler showPrimaryAccountReauthWithAccessPoint:
+               signin_metrics::ReauthAccessPoint::kReauthInfoBar
                                dismissalCompletion:^() {
                                  completion_was_called = true;
                                }];
@@ -537,16 +459,10 @@ TEST_F(BrowserCoordinatorTest,
 }
 
 // Tests that the completion callback for
-// `showPrimaryAccountReauthWithAccessPoint:
-//                        reauthAccessPoint:
-//                      dismissalCompletion:`
-// is called immediately without starting `SigninReauthCoordinator` when there
-// is no primary account.
-TEST_F(BrowserCoordinatorTest,
-       TestPrimaryAccountReauthCompletionSignedOutMigrationEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      switches::kMigrateToSigninReauthCoordinator);
+// `showPrimaryAccountReauthWithAccessPoint:dismissalCompletion:` is called
+// immediately without starting `SigninReauthCoordinator` when there is no
+// primary account.
+TEST_F(BrowserCoordinatorTest, TestPrimaryAccountReauthCompletionSignedOut) {
   BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
   [browser_coordinator start];
   id<PrimaryAccountReauthCommands> handler = HandlerForProtocol(
@@ -556,11 +472,8 @@ TEST_F(BrowserCoordinatorTest,
   OCMReject([((id)reauth_mock) alloc]);
 
   __block bool completion_was_called = false;
-  [handler showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                       kReauthInfoBar
-                                 reauthAccessPoint:signin_metrics::
-                                                       ReauthAccessPoint::
-                                                           kReauthInfoBar
+  [handler showPrimaryAccountReauthWithAccessPoint:
+               signin_metrics::ReauthAccessPoint::kReauthInfoBar
                                dismissalCompletion:^() {
                                  completion_was_called = true;
                                }];

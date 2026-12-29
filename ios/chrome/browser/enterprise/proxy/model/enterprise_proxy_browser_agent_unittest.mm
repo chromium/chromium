@@ -208,11 +208,8 @@ TEST_F(EnterpriseProxyBrowserAgentTest, TriggersReauthAndReloadsOnDismissal) {
     return YES;
   }];
   OCMExpect([mock_reauth_commands_handler_
-      showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                  kEnterpriseProxy
-                            reauthAccessPoint:signin_metrics::
-                                                  ReauthAccessPoint::
-                                                      kEnterpriseProxy
+      showPrimaryAccountReauthWithAccessPoint:
+          signin_metrics::ReauthAccessPoint::kEnterpriseProxy
                           dismissalCompletion:completion_arg]);
 
   browser_agent()->SignIn(web_state);

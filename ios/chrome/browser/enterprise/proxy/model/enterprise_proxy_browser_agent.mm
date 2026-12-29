@@ -64,11 +64,8 @@ void EnterpriseProxyBrowserAgent::SignIn(web::WebState* web_state) {
   id<PrimaryAccountReauthCommands> handler = HandlerForProtocol(
       browser_->GetCommandDispatcher(), PrimaryAccountReauthCommands);
   [handler
-      showPrimaryAccountReauthWithAccessPoint:signin_metrics::AccessPoint::
-                                                  kEnterpriseProxy
-                            reauthAccessPoint:signin_metrics::
-                                                  ReauthAccessPoint::
-                                                      kEnterpriseProxy
+      showPrimaryAccountReauthWithAccessPoint:
+          signin_metrics::ReauthAccessPoint::kEnterpriseProxy
                           dismissalCompletion:
                               base::CallbackToBlock(base::BindOnce(
                                   [](base::WeakPtr<web::WebState>

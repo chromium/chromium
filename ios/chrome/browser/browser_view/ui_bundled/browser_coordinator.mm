@@ -12,7 +12,6 @@
 #import "base/check.h"
 #import "base/check_deref.h"
 #import "base/check_op.h"
-#import "base/feature_list.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
@@ -40,7 +39,6 @@
 #import "components/send_tab_to_self/metrics_util.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_metrics.h"
-#import "components/signin/public/base/signin_switches.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/translate/core/browser/translate_manager.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
@@ -2334,20 +2332,13 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 }
 
 - (void)showPrimaryAccountReauthWithAccessPoint:
-            (signin_metrics::AccessPoint)accessPoint
-                              reauthAccessPoint:
-                                  (signin_metrics::ReauthAccessPoint)
-                                      reauthAccessPoint {
+    (signin_metrics::ReauthAccessPoint)accessPoint {
   [self showPrimaryAccountReauthWithAccessPoint:accessPoint
-                              reauthAccessPoint:reauthAccessPoint
                             dismissalCompletion:nil];
 }
 
 - (void)showPrimaryAccountReauthWithAccessPoint:
-            (signin_metrics::AccessPoint)accessPoint
-                              reauthAccessPoint:
-                                  (signin_metrics::ReauthAccessPoint)
-                                      reauthAccessPoint
+            (signin_metrics::ReauthAccessPoint)accessPoint
                             dismissalCompletion:(ProceduralBlock)completion {
   if (_signinCoordinator.viewWillPersist ||
       _reauthCoordinator.viewWillPersist) {
@@ -2356,58 +2347,27 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   [self stopSigninCoordinator];
   [self stopReauthCoordinator];
 
-  if (base::FeatureList::IsEnabled(
-          switches::kMigrateToSigninReauthCoordinator)) {
-    Browser* regularBrowser = signin::GetRegularBrowser(self.browser);
-    signin::IdentityManager* identityManager =
-        IdentityManagerFactory::GetForProfile(regularBrowser->GetProfile());
-    CoreAccountInfo account =
-        identityManager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-    if (account.IsEmpty()) {
-      // A sign-out was triggered in the meantime, don't do anything.
-      if (completion) {
-        completion();
-      }
-      return;
+  Browser* regularBrowser = signin::GetRegularBrowser(self.browser);
+  signin::IdentityManager* identityManager =
+      IdentityManagerFactory::GetForProfile(regularBrowser->GetProfile());
+  CoreAccountInfo account =
+      identityManager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+  if (account.IsEmpty()) {
+    // A sign-out was triggered in the meantime, don't do anything.
+    if (completion) {
+      completion();
     }
-
-    _reauthCoordinator = [[SigninReauthCoordinator alloc]
-        initWithBaseViewController:self.viewController
-                           browser:regularBrowser
-                           account:account
-                 reauthAccessPoint:reauthAccessPoint];
-    _reauthCoordinator.delegate = self;
-    _reauthCoordinatorCompletion = completion;
-    [_reauthCoordinator start];
     return;
   }
 
-  // TODO(crbug.com/471207686): Remove after MigrateToSigninReauthCoordinator
-  // is launched.
-  signin_metrics::PromoAction promoAction =
-      signin_metrics::PromoAction::PROMO_ACTION_NO_SIGNIN_PROMO;
-  SigninContextStyle style = SigninContextStyle::kDefault;
-  Browser* regularBrowser = signin::GetRegularBrowser(self.browser);
-  _signinCoordinator = [SigninCoordinator
-      primaryAccountReauthCoordinatorWithBaseViewController:self.viewController
-                                                    browser:regularBrowser
-                                               contextStyle:style
-                                                accessPoint:accessPoint
-                                                promoAction:promoAction
-                                       continuationProvider:
-                                           DoNothingContinuationProvider()];
-
-  __weak __typeof(self) weakSelf = self;
-  _signinCoordinator.signinCompletion =
-      ^(SigninCoordinator* coordinator,
-        SigninCoordinatorResultOrIdentity result) {
-        [weakSelf signinCoordinatorCompletionWithCoordinator:coordinator];
-
-        if (completion) {
-          completion();
-        }
-      };
-  [_signinCoordinator start];
+  _reauthCoordinator = [[SigninReauthCoordinator alloc]
+      initWithBaseViewController:self.viewController
+                         browser:regularBrowser
+                         account:account
+               reauthAccessPoint:accessPoint];
+  _reauthCoordinator.delegate = self;
+  _reauthCoordinatorCompletion = completion;
+  [_reauthCoordinator start];
 }
 
 #pragma mark - ReSigninPresenter
