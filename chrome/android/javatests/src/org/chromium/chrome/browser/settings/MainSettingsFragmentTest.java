@@ -614,6 +614,112 @@ public class MainSettingsFragmentTest {
                         mMainSettings.findPreference(MainSettings.PREF_SEARCH_ENGINE)));
     }
 
+    @Test
+    @SmallTest
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)
+    public void testSettingsIaReorganization_rowLayoutsAndHeights() {
+        when(mMockTemplateUrlService.isLoaded()).thenReturn(true);
+        configureMockSearchEngine();
+        startSettings();
+
+        Assert.assertEquals(
+                R.layout.settings_ia_preference,
+                mMainSettings.findPreference(MainSettings.PREF_PRIVACY).getLayoutResource());
+        Assert.assertEquals(
+                R.layout.settings_ia_preference,
+                mMainSettings
+                        .findPreference(MainSettings.PREF_AUTOFILL_AND_PASSWORDS)
+                        .getLayoutResource());
+        Assert.assertEquals(
+                R.layout.settings_ia_preference,
+                mMainSettings.findPreference(MainSettings.PREF_SEARCH_ENGINE).getLayoutResource());
+        Assert.assertEquals(
+                R.layout.settings_ia_preference,
+                mMainSettings
+                        .findPreference(MainSettings.PREF_GOOGLE_SERVICES)
+                        .getLayoutResource());
+
+        int expectedPadding =
+                mMainSettings
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.settings_ia_row_vertical_padding);
+        int expectedSingleLineHeight =
+                mMainSettings
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.settings_ia_row_single_line_min_height);
+        int expectedTwoLineHeight =
+                2 * expectedPadding
+                        + mMainSettings
+                                .getResources()
+                                .getDimensionPixelSize(R.dimen.settings_ia_row_title_min_height)
+                        + mMainSettings
+                                .getResources()
+                                .getDimensionPixelSize(R.dimen.settings_ia_row_summary_min_height);
+
+        View singleLineRow = getBoundRowView(MainSettings.PREF_DOWNLOADS);
+        Assert.assertEquals(expectedPadding, singleLineRow.getPaddingTop());
+        Assert.assertEquals(expectedPadding, singleLineRow.getPaddingBottom());
+        Assert.assertEquals(expectedSingleLineHeight, singleLineRow.getHeight());
+
+        View twoLineRow = getBoundRowView(MainSettings.PREF_SEARCH_ENGINE);
+        Assert.assertEquals(expectedPadding, twoLineRow.getPaddingTop());
+        Assert.assertEquals(expectedPadding, twoLineRow.getPaddingBottom());
+        Assert.assertEquals(expectedTwoLineHeight, twoLineRow.getHeight());
+    }
+
+    @Test
+    @SmallTest
+    @DisableFeatures(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)
+    public void testSettingsIaReorganizationDisabled_keepsLegacyRowLayouts() {
+        startSettings();
+
+        Assert.assertNotEquals(
+                R.layout.settings_ia_preference,
+                mMainSettings.findPreference(MainSettings.PREF_PRIVACY).getLayoutResource());
+        Assert.assertNotEquals(
+                R.layout.settings_ia_preference,
+                mMainSettings
+                        .findPreference(MainSettings.PREF_AUTOFILL_AND_PASSWORDS)
+                        .getLayoutResource());
+        Assert.assertNotEquals(
+                R.layout.settings_ia_preference,
+                mMainSettings.findPreference(MainSettings.PREF_SEARCH_ENGINE).getLayoutResource());
+        Assert.assertNotEquals(
+                R.layout.settings_ia_preference,
+                mMainSettings
+                        .findPreference(MainSettings.PREF_GOOGLE_SERVICES)
+                        .getLayoutResource());
+    }
+
+    /** Scrolls to the row for {@code key} and returns its laid-out itemView. */
+    private View getBoundRowView(String key) {
+        RecyclerView listView = mMainSettings.getListView();
+        int position =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            PreferenceGroupAdapter adapter =
+                                    (PreferenceGroupAdapter) listView.getAdapter();
+                            int adapterPosition =
+                                    adapter.getPreferenceAdapterPosition(
+                                            mMainSettings.findPreference(key));
+                            listView.scrollToPosition(adapterPosition);
+                            return adapterPosition;
+                        });
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    RecyclerView.ViewHolder holder =
+                            listView.findViewHolderForAdapterPosition(position);
+                    return holder != null && holder.itemView.getHeight() > 0;
+                });
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    RecyclerView.ViewHolder holder =
+                            listView.findViewHolderForAdapterPosition(position);
+                    Assert.assertNotNull(holder);
+                    return holder.itemView;
+                });
+    }
+
     /** Returns the keys of the visible rows other than the promo card and search header. */
     private List<String> getVisibleGroupedKeysInOrder() {
         List<Preference> prefs = new ArrayList<>();

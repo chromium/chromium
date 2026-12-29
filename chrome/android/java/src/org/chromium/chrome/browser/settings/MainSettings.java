@@ -514,6 +514,9 @@ public class MainSettings extends ChromeBaseSettingsFragment
         updateTtcPreference();
 
         setManagedPreferenceDelegateForPreference(PREF_SEARCH_ENGINE);
+        if (ChromeFeatureList.isEnabled(ChromeFeatureList.SETTINGS_IA_REORGANIZATION)) {
+            applyRowLayouts();
+        }
 
         // The Notifications preference should lead to the Android Settings notifications page.
         Intent intent = new Intent();
@@ -664,6 +667,24 @@ public class MainSettings extends ChromeBaseSettingsFragment
         for (Map.Entry<String, Preference> entry : mAllPreferences.entrySet()) {
             Drawable icon = SettingsIconFactory.createForKey(context, entry.getKey());
             if (icon != null) entry.getValue().setIcon(icon);
+        }
+    }
+
+    /**
+     * Applies the Settings IA row layout (64dp single-line, 68dp two-line, 12dp top/bottom padding)
+     * to top-level rows. Called after {@link #setManagedPreferenceDelegateForPreference} so managed
+     * rows keep this layout (which includes {@code managed_disclaimer_text}) instead of {@code
+     * chrome_managed_preference}. {@link #PREF_SIGN_IN} keeps its account row layout and applies
+     * matching row sizing in {@link SignInPreference}.
+     */
+    private void applyRowLayouts() {
+        for (String key : mSectionIdByKey.keySet()) {
+            Preference preference = mAllPreferences.get(key);
+            if (preference instanceof SignInPreference signInPreference) {
+                signInPreference.setUseSettingsIaRowSizing(true);
+            } else if (preference != null) {
+                preference.setLayoutResource(R.layout.settings_ia_preference);
+            }
         }
     }
 
