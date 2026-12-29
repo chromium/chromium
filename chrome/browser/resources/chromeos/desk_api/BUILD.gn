@@ -79,6 +79,5 @@ js_binary("generate_desk_api_bundle") {
                     "generate_exports=true",
                     "jscomp_warning=checkTypes",
                     "jscomp_warning=deprecatedAnnotations",
-                    "jscomp_warning=deprecated",
                   ]
 }
