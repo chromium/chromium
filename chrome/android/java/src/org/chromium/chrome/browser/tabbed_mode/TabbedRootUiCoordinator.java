@@ -1223,24 +1223,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                 || VerticalTabUtils.isVerticalTabsEligible(mActivity)) {
             mToolbarManager.setSideUiStateProviderSupplier(mSideUiStateProviderSupplier);
         }
-
-        mActorUrlFocusChangeListener =
-                new UrlFocusChangeListener() {
-                    @Override
-                    public void onUrlFocusChange(boolean hasFocus) {
-                        if (hasFocus) {
-                            ActorMetrics.recordOmniboxFocus(mActivityTabProvider.get());
-                        }
-                    }
-                };
-        mToolbarManager
-                .getOmniboxStubSupplier()
-                .onAvailable(
-                        omniboxStub -> {
-                            if (mActorUrlFocusChangeListener != null) {
-                                omniboxStub.addUrlFocusChangeListener(mActorUrlFocusChangeListener);
-                            }
-                        });
     }
 
     @Override
@@ -1548,7 +1530,13 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
 
         initializeTabBottomSheetManagers();
 
-        if (isGlicEnabledByFlags
+        boolean isGlicActorEnabled =
+                isGlicEnabledByFlags && ChromeFeatureList.isEnabled(ChromeFeatureList.GLIC_ACTOR);
+        if (isGlicActorEnabled) {
+            initializeActorUrlFocusChangeListener();
+        }
+
+        if (isGlicActorEnabled
                 && (mTabBottomSheetManager != null || GlicUtils.isSidePanelFormFactor(mActivity))) {
             ViewStub actorOverlayStub = mActivity.findViewById(R.id.actor_overlay_stub);
             mGlicUiCoordinator =
@@ -1593,6 +1581,25 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                             mActivity,
                             url -> CustomTabActivity.showInfoPage(mActivity, url));
         }
+    }
+
+    /** Registers a listener that records actor metrics when the omnibox gains focus. */
+    private void initializeActorUrlFocusChangeListener() {
+        mActorUrlFocusChangeListener =
+                hasFocus -> {
+                    if (hasFocus) {
+                        ActorMetrics.recordOmniboxFocus(mActivityTabProvider.get());
+                    }
+                };
+        // mToolbarManager is initialized in initializeToolbar() which happens during inflation.
+        assumeNonNull(mToolbarManager)
+                .getOmniboxStubSupplier()
+                .onAvailable(
+                        omniboxStub -> {
+                            if (mActorUrlFocusChangeListener != null) {
+                                omniboxStub.addUrlFocusChangeListener(mActorUrlFocusChangeListener);
+                            }
+                        });
     }
 
     /** Creates the coordinator of the sign-in flow that TTC shows to a signed-out user. */
@@ -3357,6 +3364,10 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
 
     public @Nullable GlicUiCoordinator getGlicUiCoordinatorForTesting() {
         return mGlicUiCoordinator;
+    }
+
+    public @Nullable UrlFocusChangeListener getActorUrlFocusChangeListenerForTesting() {
+        return mActorUrlFocusChangeListener;
     }
 
     /** Notifies the Glic UI that a pending actor task trigger was received. */

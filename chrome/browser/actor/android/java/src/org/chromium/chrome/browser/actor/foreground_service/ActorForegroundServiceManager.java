@@ -115,9 +115,13 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
 
     private final ProfileManager.Observer mProfileObserver;
 
-    /** Initializes the manager and starts observing profile changes. */
+    /**
+     * Initializes the manager and starts observing profile changes. Does nothing when the actor
+     * feature is disabled, since no actor tasks can run.
+     */
     public static void initialize() {
         if (sInstance != null) return;
+        if (!ChromeFeatureList.isEnabled(ChromeFeatureList.GLIC_ACTOR)) return;
 
         sInstance = new ActorForegroundServiceManager();
         ProfileManager.addObserver(sInstance.mProfileObserver);

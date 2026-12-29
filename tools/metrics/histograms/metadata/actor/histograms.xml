@@ -819,13 +819,14 @@ chromium-metrics-reviews@google.com.
   <owner>bbetini@google.com</owner>
   <owner>ritikagup@google.com</owner>
   <summary>
-    Recorded once per Chrome startup when a non-OTR Glic-enabled profile is
-    added and Actor.Notification.PermissionState.Startup is OS_DISABLED.
-    Captures how many times Chrome has previously asked the user for
-    notification permission (the Android permission prompt and/or Chrome's
-    rationale dialog), as tracked by Chrome across sessions. Sessions where Glic
-    eligibility resolves asynchronously after profile load are not recorded.
-    Note that this metric is only recorded on Android T+ (API 33+).
+    Recorded once per Chrome startup when the GlicActor feature is enabled, a
+    non-OTR Glic-enabled profile is added, and
+    Actor.Notification.PermissionState.Startup is OS_DISABLED. Captures how many
+    times Chrome has previously asked the user for notification permission (the
+    Android permission prompt and/or Chrome's rationale dialog), as tracked by
+    Chrome across sessions. Sessions where Glic eligibility resolves
+    asynchronously after profile load are not recorded. Note that this metric is
+    only recorded on Android T+ (API 33+).
   </summary>
 </histogram>
 
@@ -846,11 +847,12 @@ chromium-metrics-reviews@google.com.
   <owner>bbetini@google.com</owner>
   <owner>ritikagup@google.com</owner>
   <summary>
-    Recorded once per Chrome startup when a non-OTR Glic-enabled profile is
-    added. Captures the notification permission state for Actor notifications
-    (enabled, channel disabled in app settings, or disabled at the OS level).
-    Sessions where Glic eligibility resolves asynchronously after profile load
-    are not recorded. Note that this metric is only recorded on Android.
+    Recorded once per Chrome startup when the GlicActor feature is enabled and a
+    non-OTR Glic-enabled profile is added. Captures the notification permission
+    state for Actor notifications (enabled, channel disabled in app settings, or
+    disabled at the OS level). Sessions where Glic eligibility resolves
+    asynchronously after profile load are not recorded. Note that this metric is
+    only recorded on Android.
   </summary>
 </histogram>
 

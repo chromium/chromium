@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.actor.foreground_service;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -359,6 +360,39 @@ public class ActorForegroundServiceManagerTest {
         } finally {
             ActorForegroundServiceManager.resetInstanceForTesting();
         }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.GLIC_ACTOR)
+    public void testInitialize_GlicActorEnabled_ObservesLoadedProfiles() {
+        ActorForegroundServiceManager.resetInstanceForTesting();
+        clearInvocations(mKeyedService);
+        ProfileManager.Natives profileManagerJni = mock(ProfileManager.Natives.class);
+        ProfileManagerJni.setInstanceForTesting(profileManagerJni);
+        when(profileManagerJni.getLoadedProfiles()).thenReturn(Collections.singletonList(mProfile));
+
+        ActorForegroundServiceManager.initialize();
+
+        assertNotNull(ActorForegroundServiceManager.getInstance());
+        verify(mGlicEnablingJniMock).isEnabledForProfile(mProfile);
+        verify(mKeyedService).addObserver(ActorForegroundServiceManager.getInstance());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.GLIC_ACTOR)
+    public void testInitialize_GlicActorDisabled_DoesNotObserveProfiles() {
+        ActorForegroundServiceManager.resetInstanceForTesting();
+        clearInvocations(mKeyedService);
+        ProfileManager.Natives profileManagerJni = mock(ProfileManager.Natives.class);
+        ProfileManagerJni.setInstanceForTesting(profileManagerJni);
+        when(profileManagerJni.getLoadedProfiles()).thenReturn(Collections.singletonList(mProfile));
+
+        ActorForegroundServiceManager.initialize();
+        ProfileManager.onProfileAdded(mProfile);
+
+        assertNull(ActorForegroundServiceManager.getInstance());
+        verify(mGlicEnablingJniMock, never()).isEnabledForProfile(any());
+        verify(mKeyedService, never()).addObserver(any());
     }
 
     @Test

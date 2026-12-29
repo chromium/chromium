@@ -11,6 +11,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -716,6 +717,63 @@ public class TabbedRootUiCoordinatorTest {
         assertFalse(
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> getTopToolbarCoordinator().shouldShowGlicToolbarButton()));
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures({
+        ChromeFeatureList.GLIC,
+        ChromeFeatureList.GLIC_ACTOR,
+        ChromeFeatureList.TAB_BOTTOM_SHEET
+    })
+    public void testGlicUiCoordinatorCreatedWhenGlicActorEnabled() {
+        startWithGlic();
+
+        assertNotNull(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mTabbedRootUiCoordinator.getGlicUiCoordinatorForTesting()));
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures({ChromeFeatureList.GLIC, ChromeFeatureList.TAB_BOTTOM_SHEET})
+    @DisableFeatures(ChromeFeatureList.GLIC_ACTOR)
+    public void testGlicUiCoordinatorNotCreatedWhenGlicActorDisabled() {
+        startWithGlic();
+
+        assertNull(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mTabbedRootUiCoordinator.getGlicUiCoordinatorForTesting()));
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures({ChromeFeatureList.GLIC, ChromeFeatureList.GLIC_ACTOR})
+    public void testActorUrlFocusListenerRegisteredWhenGlicActorEnabled() {
+        startWithGlic();
+
+        assertNotNull(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mTabbedRootUiCoordinator.getActorUrlFocusChangeListenerForTesting()));
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(ChromeFeatureList.GLIC)
+    @DisableFeatures(ChromeFeatureList.GLIC_ACTOR)
+    public void testActorUrlFocusListenerNotRegisteredWhenGlicActorDisabled() {
+        startWithGlic();
+
+        assertNull(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mTabbedRootUiCoordinator.getActorUrlFocusChangeListenerForTesting()));
+    }
+
+    private void startWithGlic() {
+        GlicEnabling.setEnabledForTesting(true);
+        mPage = mActivityTestRule.startOnBlankPage();
+        mTabbedRootUiCoordinator =
+                (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
     }
 
     private void startWithVerticalTabsAndGlic(boolean isSidePanelFormFactor) {
