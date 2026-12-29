@@ -373,12 +373,20 @@ void FakeFlossAdapterClient::GetRemoteType(
     ResponseCallback<BluetoothDeviceType> callback,
     FlossDeviceId device) {
   auto remote_type = BluetoothDeviceType::kBredr;
-  if (device.address == kBondedAddress1 || device.address == kBondedAddress2 ||
-      device.address == kPairedAddressLE) {
+  if (auto it = remote_types_.find(device.address); it != remote_types_.end()) {
+    remote_type = it->second;
+  } else if (device.address == kBondedAddress1 ||
+             device.address == kBondedAddress2 ||
+             device.address == kPairedAddressLE) {
     remote_type = BluetoothDeviceType::kBle;
   }
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(std::move(callback), remote_type));
+}
+
+void FakeFlossAdapterClient::SetRemoteType(const std::string& address,
+                                           BluetoothDeviceType type) {
+  remote_types_[address] = type;
 }
 
 void FakeFlossAdapterClient::GetRemoteClass(ResponseCallback<uint32_t> callback,

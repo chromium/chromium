@@ -52,6 +52,9 @@ const int32_t kMaxMtuSize = 517;
 // Timeout for connection response after Connect() method is called.
 constexpr base::TimeDelta kDefaultConnectTimeout = base::Seconds(10);
 
+// Bluetooth Core Spec CSS Part A 1.3 Flags: bit 2 (BR/EDR Not Supported).
+constexpr uint8_t kBrEdrNotSupportedFlag = 0x04;
+
 void OnRemoveBond(base::OnceClosure callback, DBusResult<bool> ret) {
   if (!ret.has_value()) {
     BLUETOOTH_LOG(ERROR) << "Failed to remove bond: " << ret.error();
@@ -755,13 +758,34 @@ void BluetoothDeviceFloss::OnGetRemoteType(
       case FlossAdapterClient::BluetoothDeviceType::kDual:
         transport_ = device::BluetoothTransport::BLUETOOTH_TRANSPORT_DUAL;
         break;
-      // Default to BrEdr. ARC++ for example doesn't know how to translate the
-      // Invalid state.
       case FlossAdapterClient::BluetoothDeviceType::kBredr:
-        [[fallthrough]];
-      default:
         transport_ = device::BluetoothTransport::BLUETOOTH_TRANSPORT_CLASSIC;
         break;
+      // Default to BrEdr for inquiry/unknown-origin devices because ARC++ for
+      // example doesn't know how to translate the Invalid state. For devices
+      // discovered solely via LE scan, infer LE vs. dual-mode from the
+      // advertisement flags so unresolved scannable BLE devices without
+      // SCAN_RSP are not shown as Classic. Require |flags| to be present (Floss
+      // sets it to 0 when the Flags AD type is absent and never clears it) so
+      // devices added via AdapterDeviceConnected without an advertisement stay
+      // Classic.
+      default: {
+        const std::optional<uint8_t> flags = GetAdvertisingDataFlags();
+        const uint32_t read_sources =
+            property_reads_triggered_ | property_reads_completed_;
+        const bool is_scan_only =
+            flags.has_value() &&
+            !(read_sources & PropertiesState::kTriggeredByInquiry);
+        if (is_scan_only) {
+          transport_ =
+              (*flags != 0 && (*flags & kBrEdrNotSupportedFlag) == 0)
+                  ? device::BluetoothTransport::BLUETOOTH_TRANSPORT_DUAL
+                  : device::BluetoothTransport::BLUETOOTH_TRANSPORT_LE;
+        } else {
+          transport_ = device::BluetoothTransport::BLUETOOTH_TRANSPORT_CLASSIC;
+        }
+        break;
+      }
     }
   } else {
     BLUETOOTH_LOG(ERROR) << "GetRemoteType() failed: " << ret.error();

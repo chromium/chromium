@@ -6,6 +6,7 @@
 #define DEVICE_BLUETOOTH_FLOSS_FAKE_FLOSS_ADAPTER_CLIENT_H_
 
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "base/logging.h"
@@ -115,6 +116,9 @@ class DEVICE_BLUETOOTH_EXPORT FakeFlossAdapterClient
   // Helper for setting the connection state.
   void SetConnected(const std::string& address, bool connected);
 
+  // Helper for overriding the remote device type returned by GetRemoteType().
+  void SetRemoteType(const std::string& address, BluetoothDeviceType type);
+
   // Test utility to do fake notification to observers.
   void NotifyObservers(
       const base::RepeatingCallback<void(Observer*)>& notify) const;
@@ -128,6 +132,7 @@ class DEVICE_BLUETOOTH_EXPORT FakeFlossAdapterClient
  private:
   std::unordered_set<std::string> bonded_addresses_;
   std::unordered_set<std::string> connected_addresses_;
+  std::unordered_map<std::string, BluetoothDeviceType> remote_types_;
   std::optional<bool> fail_discovery_;
   std::optional<bool> fail_bonding_;
   base::WeakPtrFactory<FakeFlossAdapterClient> weak_ptr_factory_{this};

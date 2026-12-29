@@ -25,6 +25,10 @@
 #include "device/bluetooth/test/test_bluetooth_adapter_observer.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "device/bluetooth/chromeos/bluetooth_utils.h"
+#endif
+
 namespace {
 
 using ::device::BluetoothAdapter;
@@ -41,6 +45,9 @@ const uint8_t kTestScannerId2 = 11;
 #endif
 constexpr char kTestDeviceAddr[] = "11:22:33:44:55:66";
 constexpr char kTestDeviceName[] = "FlossDevice";
+// Bluetooth Core Spec CSS Part A 1.3 Flags bits.
+constexpr uint8_t kGeneralDiscoveryFlag = 0x02;
+constexpr uint8_t kBrEdrNotSupportedFlag = 0x04;
 
 }  // namespace
 
@@ -975,5 +982,159 @@ TEST_F(BluetoothFlossTest, StartLowEnergyScanSessionWithScanResult) {
   EXPECT_EQ(1, delegate.sessions_invalidated_);
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+// Waits until `device` finishes any in-flight InitializeDeviceProperties()
+// round (FakeFlossAdapterClient replies to GetRemoteVendorProductInfo and
+// GetRemoteAddressType with delayed tasks).
+void WaitForPropertiesRead(BluetoothDeviceFloss* device) {
+  ASSERT_TRUE(base::test::RunUntil([device]() {
+    return device->HasReadProperties() && !device->IsReadingProperties();
+  }));
+}
+
+TEST_F(BluetoothFlossTest, ScanOnlyUnknownRemoteTypeInfersTransportFromFlags) {
+  InitializeAndEnableAdapter();
+  auto* floss_adapter = static_cast<BluetoothAdapterFloss*>(adapter_.get());
+
+  struct Case {
+    const char* addr;
+    uint8_t flags;
+    std::vector<device::BluetoothUUID> uuids;
+    device::BluetoothTransport expected_transport;
+    bool expected_unsupported;
+  };
+  const std::vector<Case> cases = {
+      // LE-only named device without HID/FIDO UUID -> LE, filtered out.
+      {"AA:BB:CC:DD:EE:01",
+       kGeneralDiscoveryFlag | kBrEdrNotSupportedFlag,
+       {},
+       device::BluetoothTransport::BLUETOOTH_TRANSPORT_LE,
+       true},
+      // LE-only discoverable HID device -> LE, remains supported.
+      {"AA:BB:CC:DD:EE:02",
+       kGeneralDiscoveryFlag | kBrEdrNotSupportedFlag,
+       {device::BluetoothUUID("1812")},
+       device::BluetoothTransport::BLUETOOTH_TRANSPORT_LE,
+       false},
+      // Dual-mode advertisement (BR/EDR supported) -> DUAL.
+      // FakeFlossAdapterClient returns kDefaultClassOfDevice (0x240418, audio)
+      // and public address type, so InferDeviceTransport treats it as Classic.
+      {"AA:BB:CC:DD:EE:03",
+       kGeneralDiscoveryFlag,
+       {},
+       device::BluetoothTransport::BLUETOOTH_TRANSPORT_DUAL,
+       false},
+      // Omitted/zero Flags AD type -> LE, filtered out.
+      {"AA:BB:CC:DD:EE:04",
+       0,
+       {},
+       device::BluetoothTransport::BLUETOOTH_TRANSPORT_LE,
+       true},
+  };
+
+  for (const auto& tc : cases) {
+    GetFakeAdapterClient()->SetRemoteType(
+        tc.addr, FlossAdapterClient::BluetoothDeviceType::kUnknown);
+    ScanResult scan_result;
+    scan_result.address = tc.addr;
+    scan_result.name = kTestDeviceName;
+    scan_result.flags = tc.flags;
+    scan_result.service_uuids = tc.uuids;
+    floss_adapter->ScanResultReceived(scan_result);
+  }
+
+  for (const auto& tc : cases) {
+    auto* device =
+        static_cast<BluetoothDeviceFloss*>(adapter_->GetDevice(tc.addr));
+    ASSERT_NE(nullptr, device) << tc.addr;
+    WaitForPropertiesRead(device);
+    EXPECT_EQ(device->GetType(), tc.expected_transport) << tc.addr;
+#if BUILDFLAG(IS_CHROMEOS)
+    EXPECT_EQ(device::IsUnsupportedDevice(device), tc.expected_unsupported)
+        << tc.addr;
+#endif
+  }
+
+  // Re-fetching kUnknown via AdapterDevicePropertyChanged after initial scan
+  // completes (property_reads_triggered_ reset to kNotRead) must keep the
+  // inferred LE transport instead of reverting to Classic.
+  FlossDeviceId scan_dev{.address = "AA:BB:CC:DD:EE:01",
+                         .name = kTestDeviceName};
+  auto* scan_device =
+      static_cast<BluetoothDeviceFloss*>(adapter_->GetDevice(scan_dev.address));
+  TestBluetoothAdapterObserver adapter_observer(adapter_);
+  GetFakeAdapterClient()->NotifyObservers(base::BindLambdaForTesting(
+      [&scan_dev](FlossAdapterClient::Observer* observer) {
+        observer->AdapterDevicePropertyChanged(
+            FlossAdapterClient::BtPropertyType::kTypeOfDevice, scan_dev);
+      }));
+  ASSERT_TRUE(base::test::RunUntil([&adapter_observer, scan_device]() {
+    return adapter_observer.device_changed_count() > 0 &&
+           adapter_observer.last_device() == scan_device;
+  }));
+  EXPECT_EQ(scan_device->GetType(),
+            device::BluetoothTransport::BLUETOOTH_TRANSPORT_LE);
+
+  // If the same device is later seen via inquiry while GetRemoteType() is still
+  // kUnknown, fall back to Classic.
+  GetFakeAdapterClient()->NotifyObservers(base::BindLambdaForTesting(
+      [&scan_dev](FlossAdapterClient::Observer* observer) {
+        observer->AdapterFoundDevice(scan_dev);
+      }));
+  WaitForPropertiesRead(scan_device);
+  EXPECT_EQ(scan_device->GetType(),
+            device::BluetoothTransport::BLUETOOTH_TRANSPORT_CLASSIC);
+}
+
+TEST_F(BluetoothFlossTest, InquiryUnknownRemoteTypeDefaultsToClassic) {
+  InitializeAndEnableAdapter();
+  constexpr char kInquiryAddr[] = "AA:BB:CC:DD:EE:05";
+  FlossDeviceId inquiry_dev{.address = kInquiryAddr, .name = "ClassicDev"};
+  GetFakeAdapterClient()->SetRemoteType(
+      kInquiryAddr, FlossAdapterClient::BluetoothDeviceType::kUnknown);
+  GetFakeAdapterClient()->NotifyObservers(base::BindLambdaForTesting(
+      [&inquiry_dev](FlossAdapterClient::Observer* observer) {
+        observer->AdapterFoundDevice(inquiry_dev);
+      }));
+
+  // A newly connected device with no prior LE advertisement also passes
+  // is_triggered_by_inquiry=false; without advertisement flags it must stay
+  // Classic when GetRemoteType() returns kUnknown.
+  constexpr char kConnectedAddr[] = "AA:BB:CC:DD:EE:06";
+  FlossDeviceId connected_dev{.address = kConnectedAddr, .name = "ConnDev"};
+  GetFakeAdapterClient()->SetRemoteType(
+      kConnectedAddr, FlossAdapterClient::BluetoothDeviceType::kUnknown);
+  GetFakeAdapterClient()->NotifyObservers(base::BindLambdaForTesting(
+      [&connected_dev](FlossAdapterClient::Observer* observer) {
+        observer->AdapterDeviceConnected(connected_dev);
+      }));
+
+  auto* device =
+      static_cast<BluetoothDeviceFloss*>(adapter_->GetDevice(kInquiryAddr));
+  ASSERT_NE(nullptr, device);
+  WaitForPropertiesRead(device);
+  EXPECT_EQ(device->GetType(),
+            device::BluetoothTransport::BLUETOOTH_TRANSPORT_CLASSIC);
+
+  auto* connected_device =
+      static_cast<BluetoothDeviceFloss*>(adapter_->GetDevice(kConnectedAddr));
+  ASSERT_NE(nullptr, connected_device);
+  WaitForPropertiesRead(connected_device);
+  EXPECT_EQ(connected_device->GetType(),
+            device::BluetoothTransport::BLUETOOTH_TRANSPORT_CLASSIC);
+
+  // Subsequent kBdName property updates re-run property reads with
+  // kTriggeredByScan; an inquiry-discovered device must stay Classic.
+  FlossDeviceId renamed_dev{.address = kInquiryAddr,
+                            .name = "ClassicDevRenamed"};
+  GetFakeAdapterClient()->NotifyObservers(base::BindLambdaForTesting(
+      [&renamed_dev](FlossAdapterClient::Observer* observer) {
+        observer->AdapterDevicePropertyChanged(
+            FlossAdapterClient::BtPropertyType::kBdName, renamed_dev);
+      }));
+  WaitForPropertiesRead(device);
+  EXPECT_EQ(device->GetType(),
+            device::BluetoothTransport::BLUETOOTH_TRANSPORT_CLASSIC);
+}
 
 }  // namespace floss
