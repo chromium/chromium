@@ -28,7 +28,6 @@ import android.widget.FrameLayout;
 import androidx.annotation.Px;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.chromium.base.Callback;
@@ -87,8 +86,6 @@ import org.chromium.ui.mojom.VirtualKeyboardMode;
 import org.chromium.ui.resources.ResourceManager;
 import org.chromium.ui.resources.dynamics.DynamicResourceLoader;
 import org.chromium.ui.util.AccessibilityUtil;
-
-import java.util.List;
 
 /**
  * This class holds a {@link CompositorView}. This level of indirection is needed to benefit from
@@ -190,46 +187,6 @@ public class CompositorViewHolder extends FrameLayout
     private final Callback<ViewportInsets> mOnViewportInsetsChanged =
             _ -> handleWindowInsetChanged();
 
-    private @Nullable InsetObserver mInsetObserver;
-
-    // The keyboard insets animation that is running, if any, and the view height when it was
-    // prepared. See sVirtualKeyboardLiveHeightOnceSettled.
-    private @Nullable WindowInsetsAnimationCompat mRunningKeyboardAnimation;
-
-    private int mViewportHeightAtKeyboardAnimationStart;
-
-    private final InsetObserver.WindowInsetsAnimationListener mKeyboardAnimationListener =
-            new InsetObserver.WindowInsetsAnimationListener() {
-                @Override
-                public void onPrepare(WindowInsetsAnimationCompat animation) {
-                    if (!isImeAnimation(animation)) return;
-                    // Keyboard insets animations aren't expected to overlap. If one ever starts
-                    // before the previous one has ended, follow the newer one: the height is held
-                    // until it ends, and the older one's end is ignored.
-                    if (mRunningKeyboardAnimation == null) {
-                        mViewportHeightAtKeyboardAnimationStart = getViewportSize().y;
-                    }
-                    mRunningKeyboardAnimation = animation;
-                }
-
-                @Override
-                public void onStart(
-                        WindowInsetsAnimationCompat animation,
-                        WindowInsetsAnimationCompat.BoundsCompat bounds) {}
-
-                @Override
-                public void onProgress(
-                        WindowInsetsCompat windowInsetsCompat,
-                        List<WindowInsetsAnimationCompat> runningAnimations) {}
-
-                @Override
-                public void onEnd(WindowInsetsAnimationCompat animation) {
-                    if (animation != mRunningKeyboardAnimation) return;
-                    mRunningKeyboardAnimation = null;
-                    onKeyboardAnimationEnded();
-                }
-            };
-
     /**
      * The virtual keyboard mode in use for this window. The page of the visible tab sets it. By
      * default, the virtual keyboard only resizes the visual viewport. Web content can use APIs that
@@ -312,46 +269,6 @@ public class CompositorViewHolder extends FrameLayout
                 @Override
                 public void onContentViewScrollingStopped() {
                     mAdjusterForBrowserControls.adjustContentViewChildren();
-                }
-            };
-
-    /**
-     * Provides the state of the virtual keyboard to {@link
-     * VirtualKeyboardState#clampWebContentsHeight}. Only used while {@link
-     * #mApplicationBottomInsetSupplier} is set.
-     */
-    private final VirtualKeyboardState.KeyboardStateProvider mKeyboardStateProvider =
-            new VirtualKeyboardState.KeyboardStateProvider() {
-                @Override
-                public boolean isKeyboardVisible() {
-                    return KeyboardVisibilityDelegate.getInstance()
-                            .isKeyboardObscuring(CompositorViewHolder.this);
-                }
-
-                @Override
-                public boolean isKeyboardAnimationRunning() {
-                    return mRunningKeyboardAnimation != null;
-                }
-
-                @Override
-                public boolean isKeyboardCompensationActive() {
-                    ViewportInsets viewportInsets =
-                            assumeNonNull(mApplicationBottomInsetSupplier).getInsets();
-                    int effectiveWebContentsHeightInset =
-                            mVirtualKeyboardHandler
-                                    .getWebContentsHeightInsetState()
-                                    .getEffectiveHeightInset(viewportInsets);
-                    return effectiveWebContentsHeightInset < 0
-                            || viewportInsets.webContentsHeightInset < 0;
-                }
-
-                @Override
-                public boolean isKeyboardInsetTransitionInProgress() {
-                    ViewportInsets viewportInsets =
-                            assumeNonNull(mApplicationBottomInsetSupplier).getInsets();
-                    return mVirtualKeyboardHandler
-                            .getWebContentsHeightInsetState()
-                            .isTransitionInProgress(viewportInsets);
                 }
             };
 
@@ -453,9 +370,32 @@ public class CompositorViewHolder extends FrameLayout
                             }
 
                             @Override
+                            public View getView() {
+                                return CompositorViewHolder.this;
+                            }
+
+                            @Override
                             @Px
                             public int getViewportHeight() {
                                 return CompositorViewHolder.this.getViewportSize().y;
+                            }
+
+                            @Override
+                            public @Nullable ViewportInsets getViewportInsets() {
+                                return mApplicationBottomInsetSupplier != null
+                                        ? mApplicationBottomInsetSupplier.getInsets()
+                                        : null;
+                            }
+
+                            @Override
+                            @VirtualKeyboardMode.EnumType
+                            public int getVirtualKeyboardMode() {
+                                return mVirtualKeyboardMode;
+                            }
+
+                            @Override
+                            public void updateWebContentsSize() {
+                                CompositorViewHolder.this.updateWebContentsSize();
                             }
                         });
         internalInit();
@@ -627,52 +567,7 @@ public class CompositorViewHolder extends FrameLayout
      * settled. Does nothing unless sVirtualKeyboardLiveHeightOnceSettled is enabled.
      */
     public void setInsetObserver(InsetObserver insetObserver) {
-        assert mInsetObserver == null;
-        if (!isLiveHeightOnceSettledEnabled()) return;
-        mInsetObserver = insetObserver;
-        mInsetObserver.addWindowInsetsAnimationListener(mKeyboardAnimationListener);
-    }
-
-    /**
-     * Returns the virtual keyboard state to size {@code tab} with. It is the state of the {@link
-     * ForegroundTabHolder} that shows {@code tab}. A tab that no ForegroundTabHolder shows is sized
-     * with the state of the first of {@link #mForegroundTabHolders}. Sizing such a tab also updates
-     * that state: it can record stable heights in it, and it changes its record of the last
-     * keyboard rectangle.
-     */
-    // TODO(crbug.com/595677809): Decide whether a tab that no ForegroundTabHolder shows should use
-    // and update the virtual keyboard state of a tab that is shown.
-    private VirtualKeyboardState getVirtualKeyboardState(Tab tab) {
-        for (ForegroundTabHolder holder : mForegroundTabHolders) {
-            if (holder.getTab() == tab) return holder.getVirtualKeyboardState();
-        }
-        return getFirstForegroundTabHolder().getVirtualKeyboardState();
-    }
-
-    private static boolean isLiveHeightOnceSettledEnabled() {
-        return ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()
-                && ChromeFeatureList.sVirtualKeyboardLiveHeightOnceSettled.isEnabled();
-    }
-
-    private static boolean isImeAnimation(WindowInsetsAnimationCompat animation) {
-        return (animation.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0;
-    }
-
-    private void onKeyboardAnimationEnded() {
-        if (!isLiveHeightOnceSettledEnabled()
-                || !VirtualKeyboardState.isOutsetWebContentsMode(mVirtualKeyboardMode)) {
-            return;
-        }
-
-        // Android lays out the views with the end-state insets before an insets animation starts,
-        // so any view resize caused by the keyboard has happened by now. A keyboard inset that
-        // arrived after that resize is still deferred, waiting for a resize, so apply it. If the
-        // view didn't resize, keep the inset deferred rather than outsetting a view that the
-        // keyboard doesn't shrink.
-        if (getViewportSize().y != mViewportHeightAtKeyboardAnimationStart) {
-            mVirtualKeyboardHandler.getWebContentsHeightInsetState().promoteDeferredInset();
-        }
-        updateWebContentsSize();
+        mVirtualKeyboardHandler.setInsetObserver(insetObserver);
     }
 
     // This method is called when any viewport insets change but is needed to watch for keyboard
@@ -705,11 +600,7 @@ public class CompositorViewHolder extends FrameLayout
     /** Should be called for cleanup when the CompositorView instance is no longer used. */
     public void shutDown() {
         mFullscreenTracker.destroy();
-        if (mInsetObserver != null) {
-            mInsetObserver.removeWindowInsetsAnimationListener(mKeyboardAnimationListener);
-            mInsetObserver = null;
-        }
-        mRunningKeyboardAnimation = null;
+        mVirtualKeyboardHandler.destroy();
 
         mAdjusterForBrowserControls.destroy();
         // The selector is null if native initialization did not finish.
@@ -1029,27 +920,7 @@ public class CompositorViewHolder extends FrameLayout
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
 
-        // Tell the virtual keyboard state whether the keyboard can be the reason for this size
-        // change.
-        //
-        // During active virtual keyboard transitions, width is invariant (w == oldw) and either
-        // isKeyboardShowing() or webContentsHeightInset is non-zero.
-        boolean isKeyboardTransition =
-                w == oldw
-                        && (KeyboardVisibilityDelegate.getInstance().isKeyboardObscuring(this)
-                                || (mApplicationBottomInsetSupplier != null
-                                        && mApplicationBottomInsetSupplier.getInsets()
-                                                        .webContentsHeightInset
-                                                != 0));
-        for (ForegroundTabHolder holder : mForegroundTabHolders) {
-            VirtualKeyboardState virtualKeyboardState = holder.getVirtualKeyboardState();
-            virtualKeyboardState.onViewportSizeChanged(isKeyboardTransition);
-            // Sizing a tab refreshes its stable WebContents heights. A ForegroundTabHolder without
-            // a tab is not sized, so its heights would stay at the values for the old size.
-            if (holder.getTab() == null && !isKeyboardTransition) {
-                virtualKeyboardState.clearStableWebContentsHeights();
-            }
-        }
+        mVirtualKeyboardHandler.handleCompositorViewHolderSizeChanged(w, oldw);
 
         if (mTabModelSelector == null) return;
 
@@ -1170,14 +1041,7 @@ public class CompositorViewHolder extends FrameLayout
         int webContentsWidth = width - horizontalViewportInsets;
         int webContentsHeight = height - verticalViewportInsets;
 
-        // mKeyboardStateProvider needs mApplicationBottomInsetSupplier, so the height is only
-        // clamped while that is set.
-        VirtualKeyboardState virtualKeyboardState = getVirtualKeyboardState(tab);
-        if (mApplicationBottomInsetSupplier != null) {
-            webContentsHeight =
-                    virtualKeyboardState.clampWebContentsHeight(
-                            mVirtualKeyboardMode, webContentsHeight, mKeyboardStateProvider);
-        }
+        webContentsHeight = mVirtualKeyboardHandler.clampWebContentsHeight(tab, webContentsHeight);
 
         if (isAttachedToWindow(view)) {
             webContents.setSize(webContentsWidth, webContentsHeight);
@@ -1187,7 +1051,10 @@ public class CompositorViewHolder extends FrameLayout
             // would listen to changes in keyboard state and dispatch this event itself.
             if (mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
                 notifyVirtualKeyboardOverlayGeometryChangeEvent(
-                        virtualKeyboardState, webContentsWidth, webContentsHeight, webContents);
+                        mVirtualKeyboardHandler.getVirtualKeyboardState(tab),
+                        webContentsWidth,
+                        webContentsHeight,
+                        webContents);
             }
         } else {
             // Need to call layout() for the following View if it is not attached to the view

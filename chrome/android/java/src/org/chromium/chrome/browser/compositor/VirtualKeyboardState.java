@@ -18,17 +18,13 @@ import org.chromium.ui.mojom.VirtualKeyboardMode;
  * rectangle of the keyboard. Split View shows two tabs at once, so this state is needed once per
  * foreground tab.
  *
- * <p>State of the virtual keyboard that belongs to the window stays in {@link
- * CompositorViewHolder}: the virtual keyboard mode in use, and the keyboard insets. {@link
- * CompositorViewHolder} passes the mode to {@link #clampWebContentsHeight(int, int,
- * KeyboardStateProvider)}, and provides the rest through {@link KeyboardStateProvider}.
+ * <p>State of the virtual keyboard that belongs to the window stays outside this class.
  */
 @NullMarked
 final class VirtualKeyboardState {
     /**
      * Provides the state of the virtual keyboard that {@link #clampWebContentsHeight(int, int,
-     * KeyboardStateProvider)} needs. {@link CompositorViewHolder} keeps this state, because its
-     * window has one virtual keyboard.
+     * KeyboardStateProvider)} needs.
      */
     interface KeyboardStateProvider {
         /**
@@ -49,8 +45,8 @@ final class VirtualKeyboardState {
         boolean isKeyboardCompensationActive();
 
         /**
-         * Returns whether {@link CompositorViewHolder} has not applied the latest inset for the
-         * WebContents height yet.
+         * Returns {@code true} if the latest WebContents height inset is still waiting to be
+         * accepted.
          */
         boolean isKeyboardInsetTransitionInProgress();
     }
