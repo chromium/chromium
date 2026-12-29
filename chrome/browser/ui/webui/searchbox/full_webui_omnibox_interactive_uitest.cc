@@ -13105,12 +13105,6 @@ class FullWebUIOmniboxAimInteractiveTestBase
     if (force_enable_aim) {
       features.emplace_back(omnibox::internal::kWebUIOmniboxAimPopup,
                             base::FieldTrialParams());
-      base::FieldTrialParams simplification_params = {
-          {omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
-           "below_results"},
-          {omnibox::kHideClassicContextButton.name, "false"}};
-      features.emplace_back(omnibox::internal::kWebUIOmniboxSimplification,
-                            simplification_params);
       features.emplace_back(omnibox::kAimEnabled, base::FieldTrialParams());
     }
     return features;
@@ -14160,38 +14154,8 @@ IN_PROC_BROWSER_TEST_F(FullWebUIOmniboxAimInteractiveTest,
       CheckShouldShowAimButton(true));
 }
 
-class FullWebUIOmniboxSimplificationInteractiveTest
-    : public FullWebUIOmniboxAimInteractiveTestBase {
- public:
-  FullWebUIOmniboxSimplificationInteractiveTest() {
-    std::vector<base::test::FeatureRefAndParams> enabled_features;
-    for (auto& feature : GetEnabledFeatures(/*force_enable_aim=*/true)) {
-      if (feature.feature.get().name !=
-          omnibox::internal::kWebUIOmniboxSimplification.name) {
-        enabled_features.push_back(feature);
-      }
-    }
-    enabled_features.emplace_back(
-        omnibox::internal::kWebUIOmniboxSimplification,
-        base::FieldTrialParams{
-            {omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
-             "below_results"},
-            {omnibox::kHideClassicContextButton.name, "false"},
-            {"Omnibox_ContextButtonHasBackground", "true"},
-            {"Omnibox_ContextButtonShapeIsOblong", "true"}});
-    feature_list_.InitWithFeaturesAndParameters(
-        enabled_features, {omnibox::internal::kWebUIOmniboxPopup,
-                           omnibox::kAimServerEligibilityEnabled,
-                           omnibox::kAimFuseboxEligibilityCheckEnabled,
-                           features::kWebUILocationBar});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(FullWebUIOmniboxSimplificationInteractiveTest,
-                       HasBackgroundApplied) {
+IN_PROC_BROWSER_TEST_F(FullWebUIOmniboxAimInteractiveTest,
+                       ContextButtonHasBackgroundApplied) {
   const DeepQuery kContextButton = {
       "omnibox-full-app",
       "omnibox-popup-searchbox",
@@ -14215,8 +14179,8 @@ IN_PROC_BROWSER_TEST_F(FullWebUIOmniboxSimplificationInteractiveTest,
           true)));
 }
 
-IN_PROC_BROWSER_TEST_F(FullWebUIOmniboxSimplificationInteractiveTest,
-                       OblongShapeApplied) {
+IN_PROC_BROWSER_TEST_F(FullWebUIOmniboxAimInteractiveTest,
+                       ContextButtonOblongShapeApplied) {
   const DeepQuery kContextButton = {
       "omnibox-full-app",
       "omnibox-popup-searchbox",

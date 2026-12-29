@@ -52,14 +52,6 @@ BASE_FEATURE(kWebUIOmniboxPopup, ENABLED);
 // panel taking up the whole of the popup, covering the location bar completely.
 BASE_FEATURE(kWebUIOmniboxAimPopup, ENABLED);
 
-// WARNING: This feature has launched and the old code paths are in the process
-// of being removed. Disabling it is unsupported.
-// TODO(crbug.com/521521553): Remove this feature once all references have been
-// cleaned up.
-BASE_FEATURE(kWebUIOmniboxSimplification,
-             "WebUIOmniboxSimplification_LAUNCHED",
-             ENABLED);
-
 // If enabled, then both the input row and suggestions dropdown (in the Omnibox)
 // will be rendered using the WebUI stack (i.e. the cutout for the location bar
 // will be removed).
@@ -90,23 +82,6 @@ bool IsWebUIOmniboxFullPopupEnabled() {
 }
 
 }  // namespace internal
-
-constexpr base::FeatureParam<AddContextButtonVariant>::Option
-    kAddContextButtonVariantOptions[] = {
-        {AddContextButtonVariant::kBelowResults, "below_results"},
-        {AddContextButtonVariant::kInline, "inline"}};
-
-// Configures the placement of the "Add Context" button in the Omnibox popup.
-const base::FeatureParam<AddContextButtonVariant>
-    kWebUIOmniboxAimPopupAddContextButtonVariantParam{
-        &internal::kWebUIOmniboxSimplification,
-        "Omnibox_AddContextButtonVariant",
-        AddContextButtonVariant::kBelowResults,
-        &kAddContextButtonVariantOptions};
-// If true, hides the "Add Context" button in the "classic" popup.
-const base::FeatureParam<bool> kHideClassicContextButton{
-    &internal::kWebUIOmniboxSimplification, "Omnibox_HideClassicContextButton",
-    false};
 
 // When enabled, clicking aim button in omnibox always navigates directly to
 // g.com/aimode, e.g. instead of opening the AI Mode popup
@@ -573,10 +548,6 @@ const base::FeatureParam<bool> kShowContextMenuTabPreviews(
     &internal::kWebUIOmniboxAimPopup,
     "Omnibox_ShowContextMenuTabPreviews",
     true);
-const base::FeatureParam<bool> kShowLensSearchChip(
-    &internal::kWebUIOmniboxSimplification,
-    "Omnibox_ShowLensSearchChip",
-    false);
 const base::FeatureParam<bool> kShowSmartCompose(
     &internal::kWebUIOmniboxAimPopup,
     "Omnibox_ShowSmartCompose",
@@ -585,15 +556,6 @@ const base::FeatureParam<bool> kShowContextMenuHeaders(
     &internal::kWebUIOmniboxAimPopup,
     "Omnibox_ShowContextMenuHeaders",
     true);
-const base::FeatureParam<bool> kContextButtonHasBackground{
-    &internal::kWebUIOmniboxSimplification,
-    "Omnibox_ContextButtonHasBackground", true};
-const base::FeatureParam<bool> kContextButtonShapeIsOblong{
-    &internal::kWebUIOmniboxSimplification,
-    "Omnibox_ContextButtonShapeIsOblong", true};
-const base::FeatureParam<bool> kContextButtonShowSuggestionLabel{
-    &internal::kWebUIOmniboxSimplification,
-    "Omnibox_ContextButtonShowSuggestionLabel", false};
 const base::FeatureParam<bool> kWebUIOmniboxFullPopupHostUnboundedInLocationBar{
     &internal::kWebUIOmniboxFullPopup, "Omnibox_HostUnboundedInLocationBar",
     false};

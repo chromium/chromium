@@ -92,12 +92,10 @@ class ChromeAutocompleteProviderClientTest : public InProcessBrowserTest {
             base::BindRepeating([](tabs::TabInterface& tab) {
               return std::make_unique<MockLensSearchController>(&tab);
             }));
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        /*enabled_features*/ {{omnibox::internal::kWebUIOmniboxPopup, {}},
-                              {omnibox::internal::kWebUIOmniboxAimPopup, {}},
-                              {omnibox::internal::kWebUIOmniboxSimplification,
-                               {}}},
-        /*disabled_features*/ {});
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{omnibox::internal::kWebUIOmniboxPopup,
+                              omnibox::internal::kWebUIOmniboxAimPopup},
+        /*disabled_features=*/{});
   }
 
   void SetUpInProcessBrowserTestFixture() override {
@@ -234,11 +232,9 @@ class ChromeAutocompleteProviderClientAskGShowChipTest
     : public ChromeAutocompleteProviderClientTest {
  protected:
   ChromeAutocompleteProviderClientAskGShowChipTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        {{omnibox::internal::kWebUIOmniboxAimPopup, {}},
-         {omnibox::kWebUIOmniboxAskGAboutThisPage,
-          {{"Omnibox_AskGShowChip", "true"}}}},
-        {omnibox::internal::kWebUIOmniboxSimplification});
+    feature_list_.InitAndEnableFeatureWithParameters(
+        omnibox::kWebUIOmniboxAskGAboutThisPage,
+        {{"Omnibox_AskGShowChip", "true"}});
   }
 
  private:

@@ -497,15 +497,14 @@ TEST_F(OmniboxNextAimEligibilityTest, ShouldShowAimContextMenuOption) {
     bool is_aim_eligible;
     bool aim_enabled;
     bool webui_aim_popup_enabled;
-    const char* context_button_variant;
     bool expected_should_show;
   };
   std::vector<TestCase> test_cases = {
       // If either feature is enabled, the menu option should be shown.
-      {true, true, false, "below_results", true},
-      {true, false, true, "below_results", true},
+      {true, true, false, true},
+      {true, false, true, true},
       // If the user is AIM ineligible, then the menu option should be hidden:
-      {false, true, true, "below_results", false},
+      {false, true, true, false},
   };
 
   for (size_t i = 0; i < test_cases.size(); ++i) {
@@ -513,27 +512,22 @@ TEST_F(OmniboxNextAimEligibilityTest, ShouldShowAimContextMenuOption) {
 
     SetUpAimEligibilityService(test_case.is_aim_eligible);
     base::test::ScopedFeatureList feature_list;
-    std::vector<base::test::FeatureRefAndParams> features_with_params;
+    std::vector<base::test::FeatureRef> enabled_features;
     std::vector<base::test::FeatureRef> disabled_features;
 
     if (test_case.aim_enabled) {
-      features_with_params.push_back({omnibox::kAimEnabled, {}});
+      enabled_features.push_back(omnibox::kAimEnabled);
     } else {
       disabled_features.push_back(omnibox::kAimEnabled);
     }
 
     if (test_case.webui_aim_popup_enabled) {
-      base::FieldTrialParams params;
-      params[omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name] =
-          test_case.context_button_variant;
-      features_with_params.emplace_back(internal::kWebUIOmniboxAimPopup,
-                                        params);
+      enabled_features.push_back(internal::kWebUIOmniboxAimPopup);
     } else {
       disabled_features.push_back(internal::kWebUIOmniboxAimPopup);
     }
 
-    feature_list.InitWithFeaturesAndParameters(features_with_params,
-                                               disabled_features);
+    feature_list.InitWithFeatures(enabled_features, disabled_features);
 
     EXPECT_EQ(ShouldShowAimContextMenuOption(profile()),
               test_case.expected_should_show)

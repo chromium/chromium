@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 
 #include <atomic>
-#include <string_view>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -70,20 +69,6 @@
 #include "url/gurl.h"
 
 namespace {
-
-using AddContextButtonVariant = omnibox::AddContextButtonVariant;
-
-std::string_view AddContextButtonVariantToSearchboxLayoutMode(
-    AddContextButtonVariant variant) {
-  switch (variant) {
-    case AddContextButtonVariant::kBelowResults:
-      return "TallBottomContext";
-    case AddContextButtonVariant::kInline:
-      return "Compact";
-  }
-
-  return "";
-}
 
 void PopulateAiModeButtonUiConfig(base::DictValue& dict, Profile* profile) {
   // Use AIM button service to dynamically populate the various AIM button
@@ -238,11 +223,8 @@ OmniboxPopupUI::OmniboxPopupUI(content::WebUI* web_ui)
                      omnibox::kShowContextMenu.Get());
   // TODO (crbug.com/509939902) - Clean up composeboxShowContextMenuDescription
   // and determine if it should be removed in all instances.
-  source->AddBoolean(
-      "composeboxShowContextMenuDescription",
-      omnibox::kShowContextMenuDescription.Get() &&
-          omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.Get() !=
-              omnibox::AddContextButtonVariant::kInline);
+  source->AddBoolean("composeboxShowContextMenuDescription",
+                     omnibox::kShowContextMenuDescription.Get());
   source->AddBoolean("composeboxShowContextMenuTabPreviews",
                      omnibox::kShowContextMenuTabPreviews.Get());
   source->AddBoolean("composeboxShowImageSuggest",
@@ -286,9 +268,7 @@ OmniboxPopupUI::OmniboxPopupUI(content::WebUI* web_ui)
   source->AddBoolean("composeboxPersistentAimButtonWithX",
                      base::FeatureList::IsEnabled(
                          omnibox::kComposeboxPersistentAimButtonWithX));
-  auto searchbox_layout_mode = AddContextButtonVariantToSearchboxLayoutMode(
-      omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.Get());
-  source->AddString("searchboxLayoutMode", searchbox_layout_mode);
+  source->AddString("searchboxLayoutMode", "TallBottomContext");
   source->AddString(
       "composeboxSource",
       contextual_search::ContextualSearchMetricsRecorder::

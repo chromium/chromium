@@ -144,12 +144,6 @@ class OmniboxWebUiInteractiveTestBase
     if (force_enable_aim) {
       features.emplace_back(omnibox::internal::kWebUIOmniboxAimPopup,
                             base::FieldTrialParams());
-      base::FieldTrialParams simplification_params = {
-          {omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
-           "below_results"},
-          {omnibox::kHideClassicContextButton.name, "false"}};
-      features.emplace_back(omnibox::internal::kWebUIOmniboxSimplification,
-                            simplification_params);
       features.emplace_back(omnibox::kAimEnabled, base::FieldTrialParams());
       features.emplace_back(omnibox::kContextManagementInComposebox,
                             base::FieldTrialParams());
@@ -1098,36 +1092,8 @@ IN_PROC_BROWSER_TEST_P(OmniboxAimUploadInteractiveTest,
       WaitForGoogleSearch(kNewTab, {{"q", "test"}}));
 }
 
-class WebUIOmniboxSimplificationInteractiveTest
-    : public OmniboxAimWebUiInteractiveTestBase {
- public:
-  WebUIOmniboxSimplificationInteractiveTest() {
-    std::vector<base::test::FeatureRefAndParams> enabled_features;
-    for (auto& feature : GetEnabledFeatures(/*force_enable_aim=*/true)) {
-      if (feature.feature.get().name !=
-          omnibox::internal::kWebUIOmniboxSimplification.name) {
-        enabled_features.push_back(feature);
-      }
-    }
-    enabled_features.emplace_back(
-        omnibox::internal::kWebUIOmniboxSimplification,
-        base::FieldTrialParams{
-            {omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
-             "below_results"},
-            {omnibox::kHideClassicContextButton.name, "false"},
-            {"Omnibox_ContextButtonHasBackground", "true"},
-            {"Omnibox_ContextButtonShapeIsOblong", "true"}});
-    feature_list_.InitWithFeaturesAndParameters(
-        enabled_features, {omnibox::kAimServerEligibilityEnabled,
-                           omnibox::kAimFuseboxEligibilityCheckEnabled});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(WebUIOmniboxSimplificationInteractiveTest,
-                       HasBackgroundApplied) {
+IN_PROC_BROWSER_TEST_F(OmniboxAimWebUiInteractiveTest,
+                       ContextButtonHasBackgroundApplied) {
   RunTestSequence(
       SetAimEligibleResponse(),
       AddInstrumentedTab(kNewTab, chrome::ChromeUINewTabURLAsGURL()),
@@ -1142,8 +1108,8 @@ IN_PROC_BROWSER_TEST_F(WebUIOmniboxSimplificationInteractiveTest,
           true)));
 }
 
-IN_PROC_BROWSER_TEST_F(WebUIOmniboxSimplificationInteractiveTest,
-                       OblongShapeApplied) {
+IN_PROC_BROWSER_TEST_F(OmniboxAimWebUiInteractiveTest,
+                       ContextButtonOblongShapeApplied) {
   DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kOblongStyleApplied);
   StateChange style_applied;
   style_applied.event = kOblongStyleApplied;
@@ -1161,4 +1127,3 @@ IN_PROC_BROWSER_TEST_F(WebUIOmniboxSimplificationInteractiveTest,
           WaitForElementToRender(kClassicPopupWebView, kClassicContextMenu)),
       InAnyContext(WaitForStateChange(kClassicPopupWebView, style_applied)));
 }
-

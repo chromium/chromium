@@ -433,10 +433,6 @@ class ContextualTasksOmniboxContextManagementInteractiveUiTest
         // under test here.
         {omnibox::internal::kWebUIOmniboxPopup, {}},
         {omnibox::internal::kWebUIOmniboxAimPopup, {}},
-        {omnibox::internal::kWebUIOmniboxSimplification,
-         {{omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
-           "below_results"},
-          {omnibox::kHideClassicContextButton.name, "false"}}},
         {omnibox::kOmniboxWebUIDeferShowUntilVisualStateReady, {}},
         {omnibox::kAimEnabled, {}},
         {lens::features::kLensOverlay, {}},

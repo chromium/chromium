@@ -375,11 +375,8 @@ OmniboxEverywhereUI::OmniboxEverywhereUI(content::WebUI* web_ui)
       base::FeatureList::IsEnabled(omnibox::kOmniboxAnimatedCaret));
   source->AddBoolean("composeboxShowContextMenu",
                      omnibox::kShowContextMenu.Get());
-  source->AddBoolean(
-      "composeboxShowContextMenuDescription",
-      omnibox::kShowContextMenuDescription.Get() &&
-          omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.Get() !=
-              omnibox::AddContextButtonVariant::kInline);
+  source->AddBoolean("composeboxShowContextMenuDescription",
+                     omnibox::kShowContextMenuDescription.Get());
   source->AddBoolean("composeboxShowContextMenuTabPreviews",
                      omnibox::kShowContextMenuTabPreviews.Get());
   source->AddBoolean("composeboxShowImageSuggest",

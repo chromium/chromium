@@ -43,9 +43,6 @@ namespace internal {
 
 BASE_DECLARE_FEATURE(kWebUIOmniboxPopup);
 BASE_DECLARE_FEATURE(kWebUIOmniboxAimPopup);
-// TODO(crbug.com/521521553): Remove this feature flag once the
-// feature flag is fully rolled out.
-BASE_DECLARE_FEATURE(kWebUIOmniboxSimplification);
 BASE_DECLARE_FEATURE(kWebUIOmniboxFullPopup);
 // Safety guard on `kWebUIOmniboxFullPopup`. When enabled, the full WebUI
 // omnibox popup is not used if a screen reader is detected at startup.
@@ -63,16 +60,6 @@ bool IsWebUIOmniboxFullPopupEnabled();
 
 }  // namespace internal
 
-enum class AddContextButtonVariant {
-  // Variant 1.
-  kBelowResults = 1,
-  // Variant 2.
-  kInline = 2,
-};
-
-extern const base::FeatureParam<AddContextButtonVariant>
-    kWebUIOmniboxAimPopupAddContextButtonVariantParam;
-extern const base::FeatureParam<bool> kHideClassicContextButton;
 BASE_DECLARE_FEATURE(kAiModeEntryPointAlwaysNavigates);
 BASE_DECLARE_FEATURE(kOmniboxEverywhereFre);
 extern const base::FeatureParam<int>
@@ -157,18 +144,10 @@ extern const base::FeatureParam<base::TimeDelta>
 extern const base::FeatureParam<bool> kShowContextMenuDescription;
 // Whether to show tab previews on hover for the composebox context menu.
 extern const base::FeatureParam<bool> kShowContextMenuTabPreviews;
-// Whether to show the lens search chip in the composebox.
-extern const base::FeatureParam<bool> kShowLensSearchChip;
 // Whether to show the smart compose in the composebox.
 extern const base::FeatureParam<bool> kShowSmartCompose;
 // Whether to show section headers in the context menu.
 extern const base::FeatureParam<bool> kShowContextMenuHeaders;
-// Whether to use the grey oblong background for context menu entrypoint.
-extern const base::FeatureParam<bool> kContextButtonHasBackground;
-// Whether the button should be an oblong shape vs circular.
-extern const base::FeatureParam<bool> kContextButtonShapeIsOblong;
-// Whether to show the "Ask about tabs" label for the context menu entrypoint.
-extern const base::FeatureParam<bool> kContextButtonShowSuggestionLabel;
 // If enabled, then LocationBarView hosts the Full WebUI Omnibox in a WebView
 // in place of its text field, and the page pops its dropdown out of the
 // toolbar with the Unbounded Element API.

@@ -180,9 +180,7 @@ class OmniboxContextMenuControllerBrowserTest : public InProcessBrowserTest {
   OmniboxContextMenuControllerBrowserTest() {
     scoped_feature_list_.InitWithFeaturesAndParameters(
         /*enabled_features=*/
-        {{omnibox::internal::kWebUIOmniboxAimPopup,
-          {{omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
-            "inline"}}},
+        {{omnibox::internal::kWebUIOmniboxAimPopup, {}},
          {omnibox::internal::kWebUIOmniboxPopup, {}},
          // `OmniboxContextMenuControllerSingleTabItemBrowserTest` covers the
          // single tab item.
@@ -616,16 +614,14 @@ INSTANTIATE_TEST_SUITE_P(
 class OmniboxContextMenuControllerPecBrowserTest : public InProcessBrowserTest {
  public:
   OmniboxContextMenuControllerPecBrowserTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
+    scoped_feature_list_.InitWithFeatures(
         /*enabled_features=*/
-        {{omnibox::internal::kWebUIOmniboxAimPopup,
-          {{omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
-            "inline"}}},
-         {omnibox::internal::kWebUIOmniboxPopup, {}},
-         {omnibox::kForceDriveDisclaimerAccepted, {}},
-         {omnibox::kComposeboxDriveContextMenuOption, {}},
-         {omnibox::kContextManagementInComposebox, {}},
-         {omnibox::kContextManagementInOmnibox, {}}},
+        {omnibox::internal::kWebUIOmniboxAimPopup,
+         omnibox::internal::kWebUIOmniboxPopup,
+         omnibox::kForceDriveDisclaimerAccepted,
+         omnibox::kComposeboxDriveContextMenuOption,
+         omnibox::kContextManagementInComposebox,
+         omnibox::kContextManagementInOmnibox},
         /*disabled_features=*/{
             omnibox::kAimServerEligibilityEnabled,
             omnibox::kAimFuseboxEligibilityCheckEnabled,
