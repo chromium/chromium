@@ -4,11 +4,14 @@
 
 #include "components/browser_apis/tab_strip/tab_strip_service_impl.h"
 
+#include <vector>
+
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "base/types/expected.h"
 #include "components/browser_apis/tab_strip/adapters/browser_adapter.h"
 #include "components/browser_apis/tab_strip/adapters/tab_strip_model_adapter.h"
 #include "components/browser_apis/tab_strip/tab_strip_api.mojom.h"
@@ -23,6 +26,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/mojom/base/error.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace tabs_api {
 namespace {
@@ -169,6 +173,22 @@ TEST_F(TabStripServiceImplTest, CloseNodes) {
   ASSERT_TRUE(result.has_value());
   // tab entries should be removed.
   ASSERT_EQ(0ul, tab_strip_->GetTabs().size());
+}
+
+TEST_F(TabStripServiceImplTest, CloseNodesIgnoresDuplicateTabIds) {
+  const tabs::TabHandle first(1);
+  const tabs::TabHandle second(2);
+  const tabs::TabHandle third(3);
+  tab_strip_->AddTab({first, GURL("https://a.test/")});
+  tab_strip_->AddTab({second, GURL("https://b.test/")});
+  tab_strip_->AddTab({third, GURL("https://c.test/")});
+  const NodeId first_id = NodeId::FromTabHandle(first);
+  const NodeId third_id = NodeId::FromTabHandle(third);
+
+  auto result = service_->CloseNodes({first_id, third_id, first_id});
+
+  EXPECT_TRUE(result.has_value());
+  EXPECT_EQ(tab_strip_->GetTabs(), std::vector<tabs::TabHandle>{second});
 }
 
 TEST_F(TabStripServiceImplTest, ActivateTab) {

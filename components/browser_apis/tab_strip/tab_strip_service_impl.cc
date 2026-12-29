@@ -4,10 +4,13 @@
 
 #include "components/browser_apis/tab_strip/tab_strip_service_impl.h"
 
+#include <stddef.h>
+
 #include <algorithm>
 #include <optional>
 #include <ranges>
 #include <utility>
+#include <vector>
 
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/to_string.h"
@@ -15,11 +18,13 @@
 #include "base/types/expected_macros.h"
 #include "build/build_config.h"
 #include "components/browser_apis/tab_strip/adapters/platform_adapters_provider.h"
+#include "components/browser_apis/tab_strip/adapters/tab_strip_model_adapter.h"
 #include "components/browser_apis/tab_strip/event_broadcaster.h"
 #include "components/browser_apis/tab_strip/events/tab_strip_event_recorder.h"
 #include "components/browser_apis/tab_strip/utilities/tab_id_utils.h"
 #include "components/browser_apis/tab_strip/utilities/tab_strip_api_utilities.h"
 #include "components/tabs/public/tab_collection.h"
+#include "components/tabs/public/tab_interface.h"
 #include "mojo/public/mojom/base/error.mojom.h"
 #include "url/gurl.h"
 
@@ -292,6 +297,8 @@ void TabStripServiceImpl::CloseTabs(
   // bypass libc++'s pre-instantiated sort for arithmetic types and inflate
   // binary size.
   std::ranges::sort(tab_strip_indices);
+  auto [new_end, old_end] = std::ranges::unique(tab_strip_indices);
+  tab_strip_indices.erase(new_end, old_end);
   for (auto idx : std::views::reverse(tab_strip_indices)) {
     tab_strip_model_adapter().CloseTab(idx);
   }
