@@ -10,7 +10,6 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -77,6 +76,7 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
@@ -2358,8 +2358,13 @@ public class BookmarkTest {
                 () ->
                         Criteria.checkThat(
                                 keyboardDelegate.isKeyboardVisible(mItemsContainer), is(false)));
-        onView(withId(R.id.menu_list)).inRoot(isPlatformPopup()).check(matches(isDisplayed()));
-        onView(withText(itemText)).inRoot(isPlatformPopup()).perform(click());
+        // Wait past the 250ms @anim/menu_enter / @anim/menu_enter_from_bottom window enter
+        // animation (plus a 50ms margin) since expectNotDirty() only tracks view bounds,
+        // layout, and dirty state rather than WindowManager animations.
+        waitForView(
+                        allOf(withText(itemText), isDescendantOfA(withId(R.id.menu_list))),
+                        ViewElement.newOptions().expectNotDirty().initialSettleTime(300).build())
+                .click();
     }
 
     private void startSelectionThroughMoreMenu(ImprovedBookmarkRow improvedBookmarkRow) {
