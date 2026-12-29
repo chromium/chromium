@@ -6,6 +6,7 @@ import 'chrome://contextual-tasks/contextual_tasks_extension/lens_chip_app.js';
 import 'chrome://contextual-tasks/strings.m.js';
 
 import {ExtensionBrowserProxyImpl} from 'chrome://contextual-tasks/contextual_tasks_browser_proxy.js';
+import {getAspectRatioBucket} from 'chrome://contextual-tasks/contextual_tasks_extension/lens_chip_app.js';
 import type {LensChipAppElement} from 'chrome://contextual-tasks/contextual_tasks_extension/lens_chip_app.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -828,5 +829,531 @@ suite('LensChipTest', () => {
         assertEquals('solid', badgeFocusStyle.outlineStyle);
         assertEquals('highlight', badgeFocusStyle.outlineColor.toLowerCase());
         assertEquals('2px', badgeFocusStyle.outlineOffset);
+      });
+
+  function createDataUriForSize(width: number, height: number): string {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (context) {
+      context.fillStyle = '#4080c0';
+      context.fillRect(0, 0, width, height);
+    }
+    return canvas.toDataURL('image/png');
+  }
+
+  function nextCropImageEvent(
+      element: LensChipAppElement, eventName: 'load'|'error'): Promise<void> {
+    return new Promise<void>(resolve => {
+      const listener = (event: Event) => {
+        if ((event.target as HTMLElement | null)?.id !== 'cropImage') {
+          return;
+        }
+        element.shadowRoot.removeEventListener(
+            eventName, listener, {capture: true});
+        resolve();
+      };
+      element.shadowRoot.addEventListener(eventName, listener, {capture: true});
+    });
+  }
+
+  test(
+      'getAspectRatioBucket classifies portrait, square, and landscape', () => {
+        assertEquals('portrait', getAspectRatioBucket(60, 80));
+        assertEquals('portrait', getAspectRatioBucket(832, 1000));
+        assertEquals('square', getAspectRatioBucket(833, 1000));
+        assertEquals('square', getAspectRatioBucket(100, 100));
+        assertEquals('square', getAspectRatioBucket(1167, 1000));
+        assertEquals('landscape', getAspectRatioBucket(1168, 1000));
+        assertEquals('landscape', getAspectRatioBucket(120, 80));
+        assertEquals('square', getAspectRatioBucket(0, 100));
+        assertEquals('square', getAspectRatioBucket(100, 0));
+        assertEquals('square', getAspectRatioBucket(-10, 100));
+      });
+
+  test(
+      'Defaults to host-sized layout when aspect_ratio is omitted or unknown',
+      async () => {
+        const originalUrl = window.location.href;
+        const originalRequestResize = window.requestResize;
+        const portraitUri = createDataUriForSize(20, 40);
+        let resizeCalls = 0;
+        window.requestResize = () => {
+          resizeCalls++;
+        };
+        let testApp: LensChipAppElement|undefined;
+        try {
+          for (const query of ['?cs=0', '?aspect_ratio=unknown']) {
+            window.history.replaceState({}, '', query);
+            browserProxy.handler.resetResolver('getLensCropPreview');
+            browserProxy.handler.setLensCropPreviewResult(portraitUri);
+
+            testApp = document.createElement('lens-chip-app');
+            document.body.appendChild(testApp);
+            const loadPromise = nextCropImageEvent(testApp, 'load');
+            await browserProxy.handler.whenCalled('getLensCropPreview');
+            await loadPromise;
+            await microtasksFinished();
+
+            assertEquals('', testApp.getAspectRatioForTesting(), query);
+            assertTrue(
+                testApp.getAttribute('aspect-ratio') !== 'bucketed', query);
+            assertFalse(
+                document.documentElement.hasAttribute('aspect-ratio'), query);
+            const appRect = testApp.getBoundingClientRect();
+            assertTrue(Math.abs(appRect.width - 100) < 1, query);
+            assertTrue(Math.abs(appRect.height - 100) < 1, query);
+            assertEquals(0, resizeCalls, query);
+
+            testApp.remove();
+            testApp = undefined;
+          }
+        } finally {
+          testApp?.remove();
+          if (originalRequestResize === undefined) {
+            delete window.requestResize;
+          } else {
+            window.requestResize = originalRequestResize;
+          }
+          window.history.replaceState({}, '', originalUrl);
+        }
+      });
+
+  test(
+      'Bucketed aspect_ratio resizes across portrait, square, and landscape ' +
+          'and calls requestResize',
+      async () => {
+        const originalUrl = window.location.href;
+        const originalRequestResize = window.requestResize;
+        const portraitUri = createDataUriForSize(20, 40);
+        const squareUri = createDataUriForSize(40, 40);
+        const landscapeUri = createDataUriForSize(80, 40);
+        let resizeCalls = 0;
+        let shouldThrow = false;
+        window.requestResize = () => {
+          resizeCalls++;
+          if (shouldThrow) {
+            throw new DOMException('Not allowed', 'NotAllowedError');
+          }
+        };
+        try {
+          document.body.style.width = '200px';
+          document.body.style.height = '200px';
+          window.history.replaceState({}, '', '?aspect_ratio=bucketed');
+          browserProxy.handler.setLensCropPreviewResult(portraitUri);
+
+          app = document.createElement('lens-chip-app');
+          document.body.appendChild(app);
+          let loadPromise = nextCropImageEvent(app, 'load');
+          await browserProxy.handler.whenCalled('getLensCropPreview');
+          await loadPromise;
+          await microtasksFinished();
+
+          assertEquals('bucketed', app.getAspectRatioForTesting());
+          assertEquals('bucketed', app.getAttribute('aspect-ratio'));
+          assertEquals(
+              'bucketed',
+              document.documentElement.getAttribute('aspect-ratio'));
+          assertEquals('portrait', app.getAspectRatioBucketForTesting());
+          assertEquals('portrait', app.getAttribute('aspect-ratio-bucket'));
+
+          let appRect = app.getBoundingClientRect();
+          assertTrue(Math.abs(appRect.width - 60) < 1);
+          assertTrue(Math.abs(appRect.height - 80) < 1);
+          let chipRoot =
+              app.shadowRoot?.querySelector<HTMLElement>('#chipRoot');
+          assertTrue(!!chipRoot);
+          assertEquals('16px', getComputedStyle(app).borderRadius);
+          assertEquals('16px', getComputedStyle(chipRoot).borderRadius);
+          assertTrue(resizeCalls > 0);
+
+          // Update to square and verify NotAllowedError is ignored.
+          const callsBeforeSquare = resizeCalls;
+          shouldThrow = true;
+          loadPromise = nextCropImageEvent(app, 'load');
+          browserProxy.callbackRouterRemote.onLensCropUpdated(squareUri);
+          await loadPromise;
+          await microtasksFinished();
+
+          assertEquals('square', app.getAspectRatioBucketForTesting());
+          appRect = app.getBoundingClientRect();
+          assertTrue(Math.abs(appRect.width - 80) < 1);
+          assertTrue(Math.abs(appRect.height - 80) < 1);
+          assertEquals('20px', getComputedStyle(app).borderRadius);
+          assertEquals('20px', getComputedStyle(chipRoot).borderRadius);
+          assertTrue(resizeCalls > callsBeforeSquare);
+
+          // Update to landscape.
+          const callsBeforeLandscape = resizeCalls;
+          shouldThrow = false;
+          loadPromise = nextCropImageEvent(app, 'load');
+          browserProxy.callbackRouterRemote.onLensCropUpdated(landscapeUri);
+          await loadPromise;
+          await microtasksFinished();
+
+          assertEquals('landscape', app.getAspectRatioBucketForTesting());
+          appRect = app.getBoundingClientRect();
+          assertTrue(Math.abs(appRect.width - 120) < 1);
+          assertTrue(Math.abs(appRect.height - 80) < 1);
+          chipRoot = app.shadowRoot?.querySelector<HTMLElement>('#chipRoot');
+          assertTrue(!!chipRoot);
+          assertEquals('20px', getComputedStyle(app).borderRadius);
+          assertEquals('20px', getComputedStyle(chipRoot).borderRadius);
+          assertTrue(resizeCalls > callsBeforeLandscape);
+
+          app.remove();
+          assertFalse(document.documentElement.hasAttribute('aspect-ratio'));
+        } finally {
+          app?.remove();
+          if (originalRequestResize === undefined) {
+            delete window.requestResize;
+          } else {
+            window.requestResize = originalRequestResize;
+          }
+          window.history.replaceState({}, '', originalUrl);
+        }
+      });
+
+  test(
+      'Bucketed aspect_ratio preserves corner close bleed and badge geometry ' +
+          'across portrait, square, and landscape in LTR and RTL',
+      async () => {
+        const originalUrl = window.location.href;
+        const originalDir = document.documentElement.getAttribute('dir');
+        const cases = [
+          {
+            bucket: 'portrait',
+            uri: createDataUriForSize(20, 40),
+            hostWidth: 70,
+            tileWidth: 60,
+            radius: '16px',
+          },
+          {
+            bucket: 'square',
+            uri: createDataUriForSize(40, 40),
+            hostWidth: 90,
+            tileWidth: 80,
+            radius: '20px',
+          },
+          {
+            bucket: 'landscape',
+            uri: createDataUriForSize(80, 40),
+            hostWidth: 130,
+            tileWidth: 120,
+            radius: '20px',
+          },
+        ] as const;
+
+        try {
+          document.body.style.width = '200px';
+          document.body.style.height = '200px';
+          window.history.replaceState(
+              {}, '', '?close_style=corner&aspect_ratio=bucketed');
+
+          for (const dir of ['ltr', 'rtl'] as const) {
+            document.documentElement.setAttribute('dir', dir);
+            browserProxy.handler.resetResolver('getLensCropPreview');
+            browserProxy.handler.setLensCropPreviewResult(cases[0].uri);
+
+            app = document.createElement('lens-chip-app');
+            document.body.appendChild(app);
+            let loadPromise = nextCropImageEvent(app, 'load');
+            await browserProxy.handler.whenCalled('getLensCropPreview');
+            await loadPromise;
+            await microtasksFinished();
+
+            for (let i = 0; i < cases.length; i++) {
+              const testCase = cases[i]!;
+              if (i > 0) {
+                loadPromise = nextCropImageEvent(app, 'load');
+                browserProxy.callbackRouterRemote.onLensCropUpdated(
+                    testCase.uri);
+                await loadPromise;
+                await microtasksFinished();
+              }
+
+              assertEquals(
+                  testCase.bucket, app.getAspectRatioBucketForTesting(), dir);
+              assertEquals('0px', getComputedStyle(app).borderRadius, dir);
+
+              const appRect = app.getBoundingClientRect();
+              assertTrue(
+                  Math.abs(appRect.width - testCase.hostWidth) < 1,
+                  `${dir} ${testCase.bucket} hostWidth=${appRect.width}`);
+              assertTrue(
+                  Math.abs(appRect.height - 96) < 1,
+                  `${dir} ${testCase.bucket} hostHeight=${appRect.height}`);
+
+              const chipRoot =
+                  app.shadowRoot?.querySelector<HTMLElement>('#chipRoot');
+              const thumbnail =
+                  app.shadowRoot?.querySelector<HTMLElement>('.thumbnail');
+              const closeButton =
+                  app.shadowRoot?.querySelector<HTMLButtonElement>(
+                      '#closeButton');
+              const closeBadge =
+                  closeButton?.querySelector<HTMLElement>('.close-badge');
+              assertTrue(!!chipRoot);
+              assertTrue(!!thumbnail);
+              assertTrue(!!closeButton);
+              assertTrue(!!closeBadge);
+
+              const chipRect = chipRoot.getBoundingClientRect();
+              assertTrue(
+                  Math.abs(chipRect.width - testCase.tileWidth) < 1,
+                  `${dir} ${testCase.bucket} chipWidth=${chipRect.width}`);
+              assertTrue(Math.abs(chipRect.height - 80) < 1);
+              assertEquals(
+                  testCase.radius, getComputedStyle(thumbnail).borderRadius,
+                  `${dir} ${testCase.bucket}`);
+
+              const buttonRect = closeButton.getBoundingClientRect();
+              assertTrue(Math.abs(buttonRect.width - 52) < 1);
+              assertTrue(Math.abs(buttonRect.height - 52) < 1);
+
+              const badgeRect = closeBadge.getBoundingClientRect();
+              assertTrue(Math.abs(badgeRect.width - 20) < 1);
+              assertTrue(Math.abs(badgeRect.height - 20) < 1);
+              assertTrue(Math.abs(chipRect.top - badgeRect.top - 4) < 1);
+              if (dir === 'ltr') {
+                assertTrue(Math.abs(badgeRect.right - chipRect.right - 4) < 1);
+              } else {
+                assertTrue(Math.abs(chipRect.left - badgeRect.left - 4) < 1);
+              }
+            }
+
+            app.remove();
+          }
+        } finally {
+          app?.remove();
+          if (originalDir === null) {
+            document.documentElement.removeAttribute('dir');
+          } else {
+            document.documentElement.setAttribute('dir', originalDir);
+          }
+          window.history.replaceState({}, '', originalUrl);
+        }
+      });
+
+  test(
+      'Bucketed aspect_ratio resets to square on image error or crop clear',
+      async () => {
+        const originalUrl = window.location.href;
+        const portraitUri = createDataUriForSize(20, 40);
+        try {
+          window.history.replaceState({}, '', '?aspect_ratio=bucketed');
+          browserProxy.handler.setLensCropPreviewResult(portraitUri);
+
+          app = document.createElement('lens-chip-app');
+          document.body.appendChild(app);
+          let loadPromise = nextCropImageEvent(app, 'load');
+          await browserProxy.handler.whenCalled('getLensCropPreview');
+          await loadPromise;
+          await microtasksFinished();
+          assertEquals('portrait', app.getAspectRatioBucketForTesting());
+
+          const errorPromise = nextCropImageEvent(app, 'error');
+          browserProxy.callbackRouterRemote.onLensCropUpdated(
+              'data:image/png;base64,invalid');
+          await errorPromise;
+          await microtasksFinished();
+          assertEquals('square', app.getAspectRatioBucketForTesting());
+
+          loadPromise = nextCropImageEvent(app, 'load');
+          browserProxy.callbackRouterRemote.onLensCropUpdated(portraitUri);
+          await loadPromise;
+          await microtasksFinished();
+          assertEquals('portrait', app.getAspectRatioBucketForTesting());
+
+          app.setDataUriForTesting('');
+          await microtasksFinished();
+          assertEquals('square', app.getAspectRatioBucketForTesting());
+        } finally {
+          app?.remove();
+          window.history.replaceState({}, '', originalUrl);
+        }
+      });
+
+  test(
+      'Stale initial getLensCropPreview response does not overwrite newer crop',
+      async () => {
+        const originalUrl = window.location.href;
+        const portraitUri = createDataUriForSize(20, 40);
+        const landscapeUri = createDataUriForSize(80, 40);
+        try {
+          window.history.replaceState({}, '', '?aspect_ratio=bucketed');
+
+          // Case 1: Late empty resolution after onLensCropUpdated.
+          let resolvePreview!: (value: {dataUri: string|null}) => void;
+          browserProxy.handler.getLensCropPreview = () => {
+            return new Promise(resolve => {
+              resolvePreview = resolve;
+            });
+          };
+
+          app = document.createElement('lens-chip-app');
+          document.body.appendChild(app);
+          let loadPromise = nextCropImageEvent(app, 'load');
+          browserProxy.callbackRouterRemote.onLensCropUpdated(portraitUri);
+          await loadPromise;
+          await microtasksFinished();
+          assertEquals(portraitUri, app.getDataUriForTesting());
+          assertEquals('portrait', app.getAspectRatioBucketForTesting());
+
+          resolvePreview({dataUri: null});
+          await microtasksFinished();
+          assertEquals(portraitUri, app.getDataUriForTesting());
+          assertEquals('portrait', app.getAspectRatioBucketForTesting());
+          app.remove();
+
+          // Case 2: Late rejection after setDataUriForTesting.
+          let rejectPreview!: (reason?: unknown) => void;
+          browserProxy.handler.getLensCropPreview = () => {
+            return new Promise((_resolve, reject) => {
+              rejectPreview = reject;
+            });
+          };
+
+          app = document.createElement('lens-chip-app');
+          document.body.appendChild(app);
+          loadPromise = nextCropImageEvent(app, 'load');
+          app.setDataUriForTesting(landscapeUri);
+          await loadPromise;
+          await microtasksFinished();
+          assertEquals(landscapeUri, app.getDataUriForTesting());
+          assertEquals('landscape', app.getAspectRatioBucketForTesting());
+
+          rejectPreview(new Error('Mojo disconnected'));
+          await microtasksFinished();
+          assertEquals(landscapeUri, app.getDataUriForTesting());
+          assertEquals('landscape', app.getAspectRatioBucketForTesting());
+        } finally {
+          app?.remove();
+          window.history.replaceState({}, '', originalUrl);
+        }
+      });
+
+  test('Detached crop image load and error events are ignored', async () => {
+    const originalUrl = window.location.href;
+    const portraitUri = createDataUriForSize(20, 40);
+    const landscapeUri = createDataUriForSize(80, 40);
+    try {
+      window.history.replaceState({}, '', '?aspect_ratio=bucketed');
+      browserProxy.handler.setLensCropPreviewResult(portraitUri);
+
+      app = document.createElement('lens-chip-app');
+      document.body.appendChild(app);
+      let loadPromise = nextCropImageEvent(app, 'load');
+      await browserProxy.handler.whenCalled('getLensCropPreview');
+      await loadPromise;
+      await microtasksFinished();
+
+      const detachedImg =
+          app.shadowRoot?.querySelector<HTMLImageElement>('#cropImage');
+      assertTrue(!!detachedImg);
+      assertEquals('portrait', app.getAspectRatioBucketForTesting());
+
+      // Clearing dataUri detaches the old <img> and resets to square; a late
+      // load event from the detached <img> must not restore portrait.
+      app.setDataUriForTesting('');
+      await microtasksFinished();
+      assertFalse(detachedImg.isConnected);
+      assertEquals('square', app.getAspectRatioBucketForTesting());
+
+      detachedImg.dispatchEvent(new Event('load'));
+      await microtasksFinished();
+      assertEquals('square', app.getAspectRatioBucketForTesting());
+
+      // After a new landscape crop loads, a late error event from the detached
+      // <img> must not reset the active landscape bucket back to square.
+      loadPromise = nextCropImageEvent(app, 'load');
+      app.setDataUriForTesting(landscapeUri);
+      await loadPromise;
+      await microtasksFinished();
+      assertEquals('landscape', app.getAspectRatioBucketForTesting());
+
+      detachedImg.dispatchEvent(new Event('error'));
+      await microtasksFinished();
+      assertEquals('landscape', app.getAspectRatioBucketForTesting());
+    } finally {
+      app?.remove();
+      window.history.replaceState({}, '', originalUrl);
+    }
+  });
+
+  test(
+      'Bucketed aspect_ratio derives forced-colors radii from the active ' +
+          'bucket token for default and corner close styles',
+      async () => {
+        const originalUrl = window.location.href;
+        const portraitUri = createDataUriForSize(20, 40);
+        try {
+          window.history.replaceState({}, '', '?aspect_ratio=bucketed');
+          browserProxy.handler.setLensCropPreviewResult(portraitUri);
+          app = document.createElement('lens-chip-app');
+          document.body.appendChild(app);
+          const loadPromise = nextCropImageEvent(app, 'load');
+          await browserProxy.handler.whenCalled('getLensCropPreview');
+          await loadPromise;
+          await microtasksFinished();
+
+          assertEquals(
+              '16px',
+              getComputedStyle(app)
+                  .getPropertyValue('--lens-chip-border-radius')
+                  .trim());
+
+          const forcedColorsRules = new Map<string, CSSStyleDeclaration>();
+          for (const sheet of app.shadowRoot.adoptedStyleSheets) {
+            for (const rule of Array.from(sheet.cssRules)) {
+              if (rule instanceof CSSMediaRule &&
+                  rule.conditionText.includes('forced-colors: active') &&
+                  !rule.conditionText.includes('min-width') &&
+                  !rule.conditionText.includes('min-height')) {
+                for (const child of Array.from(rule.cssRules)) {
+                  if (child instanceof CSSStyleRule) {
+                    forcedColorsRules.set(
+                        child.selectorText.trim().replace(/'/g, '"'),
+                        child.style);
+                  }
+                }
+              }
+            }
+          }
+
+          const bucketedHost = forcedColorsRules.get(
+              ':host([aspect-ratio="bucketed"]:not([close-style="corner"]))');
+          assertTrue(!!bucketedHost);
+          assertEquals(
+              'var(--lens-chip-border-radius)', bucketedHost.borderRadius);
+
+          const bucketedChip = forcedColorsRules.get(
+              ':host([aspect-ratio="bucketed"]:not([close-style="corner"])) ' +
+              '.chip');
+          assertTrue(!!bucketedChip);
+          assertEquals(
+              'calc(var(--lens-chip-border-radius) - 1px)',
+              bucketedChip.borderRadius);
+
+          const bucketedClose = forcedColorsRules.get(
+              ':host([aspect-ratio="bucketed"]:not([close-style="corner"])) ' +
+              '#closeButton');
+          assertTrue(!!bucketedClose);
+          assertEquals(
+              'calc(var(--lens-chip-border-radius) - 3px)',
+              bucketedClose.borderRadius);
+
+          const cornerBucketedThumbnail = forcedColorsRules.get(
+              ':host([close-style="corner"][aspect-ratio="bucketed"]) ' +
+              '.thumbnail');
+          assertTrue(!!cornerBucketedThumbnail);
+          assertEquals(
+              'calc(var(--lens-chip-border-radius) - 1px)',
+              cornerBucketedThumbnail.borderRadius);
+        } finally {
+          app?.remove();
+          window.history.replaceState({}, '', originalUrl);
+        }
       });
 });

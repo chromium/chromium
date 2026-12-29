@@ -13,7 +13,8 @@ ${this.dataUri ? html`
     ${this.closeStyle === 'corner' ? html`
       <div class="thumbnail">
         <img id="cropImage" src="${this.dataUri}" alt="${this.label_}"
-            draggable="false">
+            draggable="false" @load="${this.onCropImageLoad_}"
+            @error="${this.onCropImageError_}">
       </div>
       <button id="closeButton" type="button" aria-label="${this.dismissLabel_}"
           title="${this.dismissLabel_}" @click="${this.onCloseClick_}">
@@ -29,7 +30,8 @@ ${this.dataUri ? html`
       </button>
     ` : html`
       <img id="cropImage" src="${this.dataUri}" alt="${this.label_}"
-          draggable="false">
+          draggable="false" @load="${this.onCropImageLoad_}"
+          @error="${this.onCropImageError_}">
       <cr-icon-button id="closeButton" iron-icon="cr:close" noink
           aria-label="${this.dismissLabel_}" title="${this.dismissLabel_}"
           @click="${this.onCloseClick_}">

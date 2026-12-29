@@ -9,11 +9,13 @@
  * #css_wrapper_metadata_end */
 
 :host {
+  --lens-chip-border-radius: 20px;
   --lens-chip-close-bg: #fff;
   --lens-chip-close-icon-color: #56595e;
   --lens-chip-close-shadow: 0px 2px 6px rgba(60, 64, 67, 0.16);
   --lens-chip-focus-outline-color: #336ef3;
   --lens-chip-image-scrim: rgba(0, 0, 0, 0.03);
+  --lens-chip-width: 80px;
   border-radius: 8px;
   box-sizing: border-box;
   color-scheme: light;
@@ -109,7 +111,7 @@
 }
 
 :host([close-style='corner']) .thumbnail {
-  border-radius: 20px;
+  border-radius: var(--lens-chip-border-radius);
   cursor: grab;
   height: 100%;
   overflow: hidden;
@@ -194,6 +196,41 @@
   outline-offset: 2px;
 }
 
+:host([aspect-ratio='bucketed']) {
+  block-size: 80px;
+  inline-size: var(--lens-chip-width);
+}
+
+:host([aspect-ratio='bucketed']:not([close-style='corner'])) {
+  border-radius: var(--lens-chip-border-radius);
+}
+
+:host([aspect-ratio='bucketed']:not([close-style='corner'])) .chip {
+  border-radius: var(--lens-chip-border-radius);
+}
+
+:host([aspect-ratio='bucketed'][aspect-ratio-bucket='portrait']) {
+  --lens-chip-border-radius: 16px;
+  --lens-chip-width: 60px;
+}
+
+:host([aspect-ratio='bucketed'][aspect-ratio-bucket='square']) {
+  --lens-chip-border-radius: 20px;
+  --lens-chip-width: 80px;
+}
+
+:host([aspect-ratio='bucketed'][aspect-ratio-bucket='landscape']) {
+  --lens-chip-border-radius: 20px;
+  --lens-chip-width: 120px;
+}
+
+/* Preserve the 16px top and 10px trailing bleed inside the responsive host
+ * dimensions so the embedder sizes to tile width + 10px across all buckets. */
+:host([close-style='corner'][aspect-ratio='bucketed']) {
+  block-size: calc(80px + 16px);
+  inline-size: calc(var(--lens-chip-width) + 10px);
+}
+
 @media (forced-colors: active) {
   /* Inset the chip by 1px and match the embedder's corner radius so the
    * high-contrast border and inset focus outline stay inside the iframe's
@@ -245,6 +282,22 @@
   :host([close-style='corner']) #closeButton:focus-visible .close-badge {
     outline: 2px solid Highlight;
     outline-offset: 2px;
+  }
+
+  :host([aspect-ratio='bucketed']:not([close-style='corner'])) {
+    border-radius: var(--lens-chip-border-radius);
+  }
+
+  :host([aspect-ratio='bucketed']:not([close-style='corner'])) .chip {
+    border-radius: calc(var(--lens-chip-border-radius) - 1px);
+  }
+
+  :host([aspect-ratio='bucketed']:not([close-style='corner'])) #closeButton {
+    border-radius: calc(var(--lens-chip-border-radius) - 3px);
+  }
+
+  :host([close-style='corner'][aspect-ratio='bucketed']) .thumbnail {
+    border-radius: calc(var(--lens-chip-border-radius) - 1px);
   }
 }
 

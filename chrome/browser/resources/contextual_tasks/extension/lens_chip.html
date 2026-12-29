@@ -3,6 +3,10 @@
     $i18n{webuiRoundedIconsAttribute}>
 <head>
   <meta charset="utf-8">
+  <!-- Opts this document into responsive iframe sizing so the embedder can
+       size the frame to the bucketed chip's natural inline dimensions. Must
+       appear in <head> (before <body> exists) or Blink ignores it. -->
+  <meta name="responsive-embedded-sizing" content="allow-origins=*">
   <title>Lens Chip</title>
   <script src="color_scheme.js"></script>
   <style>
@@ -24,6 +28,11 @@
       padding: 0;
       user-select: none;
       width: 100%;
+    }
+
+    html[aspect-ratio='bucketed'],
+    html[aspect-ratio='bucketed'] body {
+      width: max-content;
     }
   </style>
 </head>

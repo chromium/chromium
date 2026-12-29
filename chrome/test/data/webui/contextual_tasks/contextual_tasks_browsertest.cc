@@ -1201,6 +1201,158 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionBrowserTestBase,
       << console_observer.GetMessageAt(0);
 }
 
+// Verifies that `?aspect_ratio=bucketed` and `responsive-embedded-sizing` allow
+// an embedding host page using `frame-sizing: content-inline-size` to resize
+// `lens_chip.html` OOPIFs dynamically across portrait, square, and landscape
+// crops in both default and corner-close styles (including LTR and RTL).
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionBrowserTestBase,
+                       LensChipResponsiveAspectRatioSizing) {
+  const std::string host_page_url = "https://www.google.com/search?udm=50&cs=0";
+  const std::string host_page_html = base::ReplaceStringPlaceholders(
+      "<!DOCTYPE html><html><head><style>"
+      "html, body { margin: 0; padding: 0; }"
+      "iframe { border: 0; display: block; frame-sizing: content-inline-size;"
+      "  inline-size: auto; }"
+      "#corner-chip { block-size: 96px; }"
+      "#default-chip { block-size: 80px; }"
+      "</style></head><body>"
+      "<iframe id='corner-chip' src='chrome-extension://$1/"
+      "lens_chip.html?cs=0&close_style=corner&aspect_ratio=bucketed'></iframe>"
+      "<iframe id='default-chip' src='chrome-extension://$1/"
+      "lens_chip.html?cs=0&aspect_ratio=bucketed'></iframe>"
+      "</body></html>",
+      {extension_misc::kContextualTasksExtensionId}, nullptr);
+
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        if (params->url_request.url.spec() != host_page_url) {
+          return false;
+        }
+        content::URLLoaderInterceptor::WriteResponse(
+            "HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\n\n",
+            host_page_html, params->client.get());
+        return true;
+      }));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL(host_page_url)));
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  content::RenderFrameHost* main_rfh = web_contents->GetPrimaryMainFrame();
+
+  struct IframeSpec {
+    size_t child_index;
+    const char* iframe_id;
+    int portrait_width;
+    int square_width;
+    int landscape_width;
+    int expected_height;
+  };
+  constexpr IframeSpec kSpecs[] = {
+      {0, "corner-chip", 70, 90, 130, 96},
+      {1, "default-chip", 60, 80, 120, 80},
+  };
+
+  auto wait_for_iframe_size = [&](const char* iframe_id, int expected_width,
+                                  int expected_height) {
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      const content::EvalJsResult result = content::EvalJs(
+          main_rfh, content::JsReplace(
+                        R"js(
+                (() => {
+                  const rect =
+                      document.getElementById($1).getBoundingClientRect();
+                  return Math.abs(rect.width - $2) < 1 &&
+                         Math.abs(rect.height - $3) < 1;
+                })()
+              )js",
+                        iframe_id, expected_width, expected_height));
+      return result.is_bool() && result.ExtractBool();
+    })) << "Timed out waiting for #"
+        << iframe_id << " to resize to " << expected_width << "x"
+        << expected_height;
+  };
+
+  for (const auto& spec : kSpecs) {
+    SCOPED_TRACE(spec.iframe_id);
+    content::RenderFrameHost* child_rfh =
+        content::ChildFrameAt(main_rfh, spec.child_index);
+    ASSERT_NE(child_rfh, nullptr);
+    ASSERT_TRUE(content::WaitForRenderFrameReady(child_rfh));
+
+    EXPECT_EQ("allow-origins=*",
+              content::EvalJs(child_rfh,
+                              "document.querySelector('meta[name=\"responsive-"
+                              "embedded-sizing\"]')"
+                              "?.getAttribute('content') ?? ''"));
+    EXPECT_EQ(
+        "bucketed",
+        content::EvalJs(
+            child_rfh,
+            "document.documentElement.getAttribute('aspect-ratio') ?? ''"));
+
+    // Initial square placeholder before any crop loads.
+    wait_for_iframe_size(spec.iframe_id, spec.square_width,
+                         spec.expected_height);
+
+    // 1x2 portrait, 1x1 square, and 2x1 landscape PNG crops to exercise each
+    // aspect-ratio bucket.
+    constexpr char kPortraitDataUri[] =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAYAAACZgbYnAAAA"
+        "EElEQVR4nGNwaDjwnwFEAAAWgwT/uQpxbAAAAABJRU5ErkJggg==";
+    constexpr char kSquareDataUri[] =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAA"
+        "DUlEQVR4nGNwaDjwHwAFBAKAPJ4DgAAAAABJRU5ErkJggg==";
+    constexpr char kLandscapeDataUri[] =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAA"
+        "DklEQVR4nGNwaDjwH4QBFAME/2wRjcoAAAAASUVORK5CYII=";
+
+    // Portrait crop shrinks the responsive iframe to portrait width.
+    ASSERT_TRUE(content::ExecJs(
+        child_rfh,
+        content::JsReplace(
+            "document.querySelector('lens-chip-app').setDataUriForTesting($1);",
+            kPortraitDataUri)));
+    wait_for_iframe_size(spec.iframe_id, spec.portrait_width,
+                         spec.expected_height);
+
+    // Landscape crop expands the responsive iframe to landscape width.
+    ASSERT_TRUE(content::ExecJs(
+        child_rfh,
+        content::JsReplace(
+            "document.querySelector('lens-chip-app').setDataUriForTesting($1);",
+            kLandscapeDataUri)));
+    wait_for_iframe_size(spec.iframe_id, spec.landscape_width,
+                         spec.expected_height);
+
+    // Square crop shrinks the responsive iframe back to square width.
+    ASSERT_TRUE(content::ExecJs(
+        child_rfh,
+        content::JsReplace(
+            "document.querySelector('lens-chip-app').setDataUriForTesting($1);",
+            kSquareDataUri)));
+    wait_for_iframe_size(spec.iframe_id, spec.square_width,
+                         spec.expected_height);
+
+    // RTL direction keeps the same responsive iframe widths across buckets.
+    ASSERT_TRUE(content::ExecJs(
+        child_rfh,
+        content::JsReplace(
+            "document.documentElement.setAttribute('dir', 'rtl');"
+            "document.querySelector('lens-chip-app').setDataUriForTesting($1);",
+            kPortraitDataUri)));
+    wait_for_iframe_size(spec.iframe_id, spec.portrait_width,
+                         spec.expected_height);
+
+    ASSERT_TRUE(content::ExecJs(
+        child_rfh,
+        content::JsReplace(
+            "document.querySelector('lens-chip-app').setDataUriForTesting($1);",
+            kLandscapeDataUri)));
+    wait_for_iframe_size(spec.iframe_id, spec.landscape_width,
+                         spec.expected_height);
+  }
+}
+
 class ContextualTasksForcedDarkModeBrowserTest
     : public ContextualTasksExtensionBrowserTestBase {
  protected:
