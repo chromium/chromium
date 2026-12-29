@@ -133,6 +133,16 @@ public class SigninButtonCoordinator extends ToolbarChildButton implements UrlFo
     }
 
     /**
+     * Sets whether the account menu should be shown in an anchored popup window instead of a bottom
+     * sheet. Tablet toolbars pass true; phone keeps the default (bottom sheet).
+     *
+     * @param showAccountMenuInPopup Whether to show the account menu in an anchored popup window.
+     */
+    public void setShowAccountMenuInPopup(boolean showAccountMenuInPopup) {
+        mMediator.setShowAccountMenuInPopup(showAccountMenuInPopup);
+    }
+
+    /**
      * Sets whether the SigninButton has space to show and inflates SigninButton view if needed.
      *
      * @param hasSpaceToShow Whether the button has space to show.
@@ -232,6 +242,10 @@ public class SigninButtonCoordinator extends ToolbarChildButton implements UrlFo
     /** Returns the signin button view for drawing. */
     public @Nullable View getViewForDrawing() {
         return mView;
+    }
+
+    SigninButtonMediator getMediatorForTesting() {
+        return mMediator;
     }
 
     /** Call to tear down dependencies. */

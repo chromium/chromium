@@ -506,6 +506,7 @@ public class ToolbarTablet extends ToolbarLayout {
         mToolbarWidthConsumers[ToolbarComponentId.SIGNIN_BUTTON] = signinButtonCoordinator;
         if (signinButtonCoordinator != null) {
             signinButtonCoordinator.setShowOnAllPages(true);
+            signinButtonCoordinator.setShowAccountMenuInPopup(true);
         }
         mToolbarWidthConsumers[ToolbarComponentId.DOWNLOAD_BUTTON] = downloadButtonCoordinator;
         mToolbarWidthConsumers[ToolbarComponentId.TAB_SWITCHER] = tabSwitcherButtonCoordinator;

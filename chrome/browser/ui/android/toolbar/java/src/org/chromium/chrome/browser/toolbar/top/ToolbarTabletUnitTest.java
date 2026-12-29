@@ -484,6 +484,33 @@ public final class ToolbarTabletUnitTest {
         assertTrue(mToolbarTablet.isShowingNtp());
     }
 
+    @Test
+    public void testInitialize_configuresSigninButtonCoordinator() {
+        mToolbarTablet.initialize(
+                mToolbarDataProvider,
+                null,
+                mMenuButtonCoordinator,
+                mTabSwitcherButtonCoordinator,
+                null,
+                mUserEducationHelper,
+                mTrackerSupplier,
+                mProgressBar,
+                mReloadButtonCoordinator,
+                mBackButtonCoordinator,
+                mForwardButtonCoordinator,
+                mHomeButtonCoordinator,
+                mSigninButtonCoordinator,
+                mDownloadButtonCoordinator,
+                mThemeColorProvider,
+                mIncognitoStateProvider,
+                /* incognitoWindowCountSupplier= */ () -> 1,
+                mWindowAndroid,
+                mOmniboxResourceProvider);
+
+        verify(mSigninButtonCoordinator).setShowOnAllPages(true);
+        verify(mSigninButtonCoordinator).setShowAccountMenuInPopup(true);
+    }
+
     @EnableFeatures(ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW)
     @Test
     public void testButtonPositionIncognito() {
@@ -896,7 +923,8 @@ public final class ToolbarTabletUnitTest {
         assertToolbarComponentsReceivedWidth(Set.of(PADDING, MENU, TAB_SWITCHER));
 
         mToolbarTablet.onMeasure(
-                MeasureSpec.makeMeasureSpec(padding + 2 * buttonWidth + locationBarMidWidth, EXACTLY),
+                MeasureSpec.makeMeasureSpec(
+                        padding + 2 * buttonWidth + locationBarMidWidth, EXACTLY),
                 UNSPECIFIED);
         assertToolbarComponentsReceivedWidth(Set.of(PADDING, MENU, TAB_SWITCHER));
 
@@ -1160,7 +1188,8 @@ public final class ToolbarTabletUnitTest {
         assertToolbarComponentsReceivedWidth(Set.of(PADDING, MENU, TAB_SWITCHER, BACK));
 
         mToolbarTablet.onMeasure(
-                MeasureSpec.makeMeasureSpec(padding + 2 * buttonWidth + locationBarMidWidth, EXACTLY),
+                MeasureSpec.makeMeasureSpec(
+                        padding + 2 * buttonWidth + locationBarMidWidth, EXACTLY),
                 UNSPECIFIED);
         assertToolbarComponentsReceivedWidth(Set.of(PADDING, MENU, TAB_SWITCHER));
 

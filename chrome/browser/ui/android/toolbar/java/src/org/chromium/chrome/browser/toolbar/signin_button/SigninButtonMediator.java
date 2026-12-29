@@ -36,6 +36,7 @@ import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.theme.ThemeColorProvider;
 import org.chromium.chrome.browser.theme.ThemeColorProvider.TintObserver;
 import org.chromium.chrome.browser.toolbar.R;
+import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuBottomSheetCoordinator;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuCoordinator;
 import org.chromium.chrome.browser.toolbar.account_menu.AccountMenuPopupCoordinator;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
@@ -106,6 +107,7 @@ final class SigninButtonMediator
     private @Nullable BottomSheetSigninAndHistorySyncCoordinator mSigninCoordinator;
     private @Nullable SigninManager mSigninManager;
     private @Nullable AccountMenuCoordinator mAccountMenuCoordinator;
+    private boolean mShowAccountMenuInPopup;
 
     // We observe IdentityManager to receive primary account state change notifications.
     private @Nullable IdentityManager mIdentityManager;
@@ -250,6 +252,19 @@ final class SigninButtonMediator
         if (mHasSpaceToShow == hasSpaceToShow) return;
         mHasSpaceToShow = hasSpaceToShow;
         updateButtonVisibility(mShouldShowOnPage);
+    }
+
+    void setShowAccountMenuInPopup(boolean showAccountMenuInPopup) {
+        if (mShowAccountMenuInPopup == showAccountMenuInPopup) return;
+        mShowAccountMenuInPopup = showAccountMenuInPopup;
+        if (mAccountMenuCoordinator != null) {
+            mAccountMenuCoordinator.destroy();
+            mAccountMenuCoordinator = null;
+        }
+    }
+
+    @Nullable AccountMenuCoordinator getAccountMenuCoordinatorForTesting() {
+        return mAccountMenuCoordinator;
     }
 
     void updateButtonVisibility(boolean shouldShowOnPage) {
@@ -404,14 +419,23 @@ final class SigninButtonMediator
         if (isAccountMenuEnabled()) {
             if (mAccountMenuCoordinator == null) {
                 mAccountMenuCoordinator =
-                        new AccountMenuPopupCoordinator(
-                                mContext,
-                                mProfile,
-                                mWindowAndroid,
-                                mSigninCoordinator,
-                                mSigninAndHistorySyncActivityLauncher,
-                                mCustomTabLauncher,
-                                (ListMenuButton) view);
+                        mShowAccountMenuInPopup
+                                ? new AccountMenuPopupCoordinator(
+                                        mContext,
+                                        mProfile,
+                                        mWindowAndroid,
+                                        mSigninCoordinator,
+                                        mSigninAndHistorySyncActivityLauncher,
+                                        mCustomTabLauncher,
+                                        (ListMenuButton) view)
+                                : new AccountMenuBottomSheetCoordinator(
+                                        mContext,
+                                        mProfile,
+                                        mWindowAndroid,
+                                        mSigninCoordinator,
+                                        mSigninAndHistorySyncActivityLauncher,
+                                        mCustomTabLauncher,
+                                        mBottomSheetController);
             }
             mAccountMenuCoordinator.toggleVisibility();
             return;

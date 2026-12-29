@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.toolbar.account_menu;
 import android.content.Context;
 import android.view.LayoutInflater;
 
+import androidx.annotation.LayoutRes;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -56,20 +57,52 @@ class AccountMenuContentsCoordinator {
             SigninAndHistorySyncActivityLauncher signinLauncher,
             CustomTabLauncher customTabLauncher,
             Runnable dismissCallback) {
+        this(
+                context,
+                profile,
+                windowAndroid,
+                signinCoordinator,
+                signinLauncher,
+                customTabLauncher,
+                SigninFeatureMap.isEnabled(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS)
+                        ? R.layout.account_menu
+                        : R.layout.account_menu_legacy,
+                dismissCallback);
+    }
+
+    /**
+     * Creates an {@link AccountMenuContentsCoordinator} using a custom root container layout.
+     * Throws {@link java.lang.IllegalStateException} if profile is off the record.
+     *
+     * @param context {@link Context} for view management.
+     * @param profile {@link Profile} for accessing profile scoped objects. Assumes profile is not
+     *     off the record.
+     * @param windowAndroid {@link WindowAndroid} for view management.
+     * @param signinCoordinator {@link BottomSheetSigninAndHistorySyncCoordinator} for triggering
+     *     sign-in flow.
+     * @param signinLauncher {@link SigninAndHistorySyncActivityLauncher} for launching Signin
+     *     Activity.
+     * @param customTabLauncher {@link CustomTabLauncher} for opening URLs in a Custom Tab.
+     * @param contentLayoutRes Layout resource for the root {@link RecyclerView} container.
+     * @param dismissCallback Callback invoked when an interaction within the menu should dismiss
+     *     it.
+     */
+    AccountMenuContentsCoordinator(
+            Context context,
+            Profile profile,
+            WindowAndroid windowAndroid,
+            @Nullable BottomSheetSigninAndHistorySyncCoordinator signinCoordinator,
+            SigninAndHistorySyncActivityLauncher signinLauncher,
+            CustomTabLauncher customTabLauncher,
+            @LayoutRes int contentLayoutRes,
+            Runnable dismissCallback) {
         if (profile.isOffTheRecord()) {
             throw new IllegalStateException("Profile should not be off the record");
         }
 
         boolean refinementsEnabled =
                 SigninFeatureMap.isEnabled(SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS);
-        mContentView =
-                (RecyclerView)
-                        LayoutInflater.from(context)
-                                .inflate(
-                                        refinementsEnabled
-                                                ? R.layout.account_menu
-                                                : R.layout.account_menu_legacy,
-                                        null);
+        mContentView = (RecyclerView) LayoutInflater.from(context).inflate(contentLayoutRes, null);
         mContentView.setLayoutManager(new LinearLayoutManager(context));
         mContentView.setItemAnimator(null);
 

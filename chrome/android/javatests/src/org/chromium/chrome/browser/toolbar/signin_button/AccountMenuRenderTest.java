@@ -33,6 +33,7 @@ import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.ImportantFormFactors;
+import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -62,6 +63,7 @@ import java.io.IOException;
 @UseRunnerDelegate(ChromeJUnit4RunnerDelegate.class)
 @Batch(Batch.PER_CLASS)
 @ImportantFormFactors(DeviceFormFactor.DESKTOP)
+@Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
 @EnableFeatures({
     SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU,
     SigninFeatures.SIGNIN_BUTTON_PROFILE_MENU_REFINEMENTS,
