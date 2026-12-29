@@ -3298,7 +3298,7 @@ deps = {
     Var('chromium_git') + '/external/khronosgroup/webgl.git' + '@' + '714857a28445e8f5d8d6ae1c78498578009534d8',
 
   'src/third_party/webgpu-cts/src':
-    Var('chromium_git') + '/external/github.com/gpuweb/cts.git' + '@' + '0fdc9bd31c3792b372d23f04a4ecbed937bc6607',
+    Var('chromium_git') + '/external/github.com/gpuweb/cts.git' + '@' + '9bd8edc7f7927f2b47c4678d414660725d7bf60c',
 
   'src/third_party/webpagereplay':
     Var('chromium_git') + '/webpagereplay.git' + '@' + Var('webpagereplay_revision'),
