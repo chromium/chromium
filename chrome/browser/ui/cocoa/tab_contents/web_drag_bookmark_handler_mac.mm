@@ -8,8 +8,10 @@
 #include "chrome/browser/ui/bookmarks/bookmark_tab_helper.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "components/remote_cocoa/browser/window.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/base_window.h"
+#include "ui/gfx/native_ui_types.h"
 
 using content::WebContents;
 
@@ -22,6 +24,30 @@ void WebDragBookmarkHandlerMac::DragInitialize(WebContents* contents) {
   web_contents_ = contents;
   if (!bookmark_tab_helper_) {
     bookmark_tab_helper_ = BookmarkTabHelper::FromWebContents(contents);
+  }
+  bookmark_drag_data_.Clear();
+
+  if (!bookmark_tab_helper_ ||
+      !bookmark_tab_helper_->bookmark_drag_delegate()) {
+    return;
+  }
+
+  // Do not read the drag pasteboard from the browser process when the
+  // WebContents has no window or is hosted in a remote window (such as a PWA
+  // app shim). macOS pboard only grants file-URL sandbox extensions to the
+  // active drag-destination process. Reading `NSPasteboardNameDrag` here
+  // queries `NSPasteboardTypeFileURL` (to inspect `.url` and `.webloc` files),
+  // which is denied the sandbox extension while the cursor is over the app
+  // shim; CFPasteboard still caches the file URL for that drag generation and
+  // never re-requests the extension if the drag later enters a browser-process
+  // window. See https://crbug.com/594493381.
+  //
+  // Checking `bookmark_drag_delegate()` alone is not sufficient because
+  // `extensions::TabHelper` attaches `BookmarkManagerPrivateDragEventRouter` to
+  // every tab, including PWA tabs.
+  gfx::NativeWindow window = contents->GetTopLevelNativeWindow();
+  if (!window || remote_cocoa::IsWindowRemote(window)) {
+    return;
   }
 
   // This operation is synchronous on Mac.
@@ -68,6 +94,8 @@ void WebDragBookmarkHandlerMac::OnDrop() {
       browser->GetWindow()->Show();
     }
   }
+
+  bookmark_drag_data_.Clear();
 }
 
 void WebDragBookmarkHandlerMac::OnDragLeave() {
@@ -75,4 +103,6 @@ void WebDragBookmarkHandlerMac::OnDragLeave() {
     bookmark_tab_helper_->bookmark_drag_delegate()->OnDragLeave(
         bookmark_drag_data_);
   }
+
+  bookmark_drag_data_.Clear();
 }

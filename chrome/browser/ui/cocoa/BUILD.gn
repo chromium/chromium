@@ -250,6 +250,7 @@ source_set("unit_tests") {
     "renderer_context_menu/render_view_context_menu_mac_unittest.mm",
     "scoped_menu_bar_lock_unittest.mm",
     "status_icons/status_icon_mac_unittest.mm",
+    "tab_contents/web_drag_bookmark_handler_mac_unittest.mm",
     "tab_menu_bridge_unittest.mm",
     "touchbar/credit_card_autofill_touch_bar_controller_unittest.mm",
     "window_size_autosaver_unittest.mm",
@@ -257,6 +258,7 @@ source_set("unit_tests") {
 
   deps = [
     ":cocoa",
+    "//base",
     "//base/test:test_support",
     "//chrome/app:command_ids",
     "//chrome/app:generated_resources",
@@ -282,6 +284,7 @@ source_set("unit_tests") {
     "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/autofill",
     "//chrome/browser/ui/autofill:test_support",
+    "//chrome/browser/ui/bookmarks",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/browser_window:create_browser_window",
     "//chrome/browser/ui/browser_window/test:test_support",
@@ -308,6 +311,7 @@ source_set("unit_tests") {
     "//components/pref_registry",
     "//components/prefs",
     "//components/prefs:test_support",
+    "//components/remote_cocoa/browser",
     "//components/saved_tab_groups/public",
     "//components/saved_tab_groups/test_support",
     "//components/sessions",
@@ -316,6 +320,7 @@ source_set("unit_tests") {
     "//components/strings:components_strings",
     "//components/tab_groups",
     "//components/tabs:public",
+    "//content/public/browser",
     "//content/test:test_support",
     "//skia",
     "//testing/gmock",
@@ -324,9 +329,11 @@ source_set("unit_tests") {
     "//ui/base:test_support",
     "//ui/base/clipboard",
     "//ui/gfx",
+    "//ui/gfx:native_ui_types",
     "//ui/gfx:test_support",
     "//ui/gfx/codec",
     "//ui/gfx/geometry",
+    "//url",
   ]
 }
 
