@@ -43,6 +43,7 @@
 #include "media/audio/win/core_audio_util_win.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_sample_types.h"
+#include "media/base/channel_layout.h"
 #include "media/base/decoder_buffer.h"
 #include "media/base/media_switches.h"
 #include "media/base/seekable_buffer.h"
@@ -1583,6 +1584,107 @@ TEST_F(GlitchDetectorTest, ZeroDeviceFrequencyIsIgnoredSafely) {
   EXPECT_EQ(info.count, 0u);
   EXPECT_EQ(info.duration, base::TimeDelta());
   EXPECT_EQ(detector_.GetLongTermStatsAndReset().glitches_detected, 0);
+}
+
+TEST(WASAPIAudioOutputStreamChannelMaskTest,
+     MatchesDeviceLayoutPreservesDeviceMask) {
+  const AudioParameters params(
+      AudioParameters::AUDIO_PCM_LOW_LATENCY,
+      ChannelLayoutConfig::FromLayout<CHANNEL_LAYOUT_7_1>(), 48000, 480);
+  EXPECT_EQ(WASAPIAudioOutputStream::ResolveChannelMask(
+                params, KSAUDIO_SPEAKER_7POINT1_SURROUND, 8),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_7POINT1_SURROUND));
+}
+
+TEST(WASAPIAudioOutputStreamChannelMaskTest,
+     NarrowerLayoutDerivesMaskFromStreamParams) {
+  const AudioParameters stereo_params(AudioParameters::AUDIO_PCM_LOW_LATENCY,
+                                      ChannelLayoutConfig::Stereo(), 48000,
+                                      480);
+  EXPECT_EQ(WASAPIAudioOutputStream::ResolveChannelMask(
+                stereo_params, KSAUDIO_SPEAKER_7POINT1_SURROUND, 8),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_STEREO));
+
+  const AudioParameters surround_5_1_params(
+      AudioParameters::AUDIO_PCM_LOW_LATENCY,
+      ChannelLayoutConfig::FromLayout<CHANNEL_LAYOUT_5_1>(), 48000, 480);
+  EXPECT_EQ(WASAPIAudioOutputStream::ResolveChannelMask(
+                surround_5_1_params, KSAUDIO_SPEAKER_7POINT1_SURROUND, 8),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_5POINT1_SURROUND));
+}
+
+TEST(WASAPIAudioOutputStreamChannelMaskTest, SideAndBack5Point1KeepDeviceMask) {
+  const AudioParameters side(
+      AudioParameters::AUDIO_PCM_LOW_LATENCY,
+      ChannelLayoutConfig::FromLayout<CHANNEL_LAYOUT_5_1>(), 48000, 480);
+  EXPECT_EQ(WASAPIAudioOutputStream::ResolveChannelMask(
+                side, KSAUDIO_SPEAKER_5POINT1, 6),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_5POINT1));
+
+  const AudioParameters back(
+      AudioParameters::AUDIO_PCM_LOW_LATENCY,
+      ChannelLayoutConfig::FromLayout<CHANNEL_LAYOUT_5_1_BACK>(), 48000, 480);
+  EXPECT_EQ(WASAPIAudioOutputStream::ResolveChannelMask(
+                back, KSAUDIO_SPEAKER_5POINT1_SURROUND, 6),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_5POINT1_SURROUND));
+}
+
+TEST(WASAPIAudioOutputStreamChannelMaskTest,
+     QuirkyVendorMaskPreservedOnlyWhenChannelCountMatches) {
+  // 3.1 plus two top front speakers. Six channels, no matching ChannelLayout.
+  constexpr ChannelConfig kVendorSixChannelMask = KSAUDIO_SPEAKER_3POINT1 |
+                                                  SPEAKER_TOP_FRONT_LEFT |
+                                                  SPEAKER_TOP_FRONT_RIGHT;
+  const AudioParameters six_ch_params(
+      AudioParameters::AUDIO_PCM_LOW_LATENCY,
+      ChannelLayoutConfig::FromLayout<CHANNEL_LAYOUT_5_1>(), 48000, 480);
+  EXPECT_EQ(WASAPIAudioOutputStream::ResolveChannelMask(
+                six_ch_params, kVendorSixChannelMask, 6),
+            kVendorSixChannelMask);
+
+  const AudioParameters stereo_params(AudioParameters::AUDIO_PCM_LOW_LATENCY,
+                                      ChannelLayoutConfig::Stereo(), 48000,
+                                      480);
+  EXPECT_EQ(WASAPIAudioOutputStream::ResolveChannelMask(
+                stereo_params, kVendorSixChannelMask, 6),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_STEREO));
+}
+
+TEST(WASAPIAudioOutputStreamChannelMaskTest,
+     DiscreteAndExtendedLayoutsHandledSafely) {
+  const AudioParameters discrete_8ch(AudioParameters::AUDIO_PCM_LOW_LATENCY,
+                                     {CHANNEL_LAYOUT_DISCRETE, 8}, 48000, 480);
+  EXPECT_EQ(WASAPIAudioOutputStream::ResolveChannelMask(
+                discrete_8ch, KSAUDIO_SPEAKER_7POINT1_SURROUND, 8),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_7POINT1_SURROUND));
+
+  const AudioParameters discrete_2ch(AudioParameters::AUDIO_PCM_LOW_LATENCY,
+                                     {CHANNEL_LAYOUT_DISCRETE, 2}, 48000, 480);
+  EXPECT_EQ(WASAPIAudioOutputStream::ResolveChannelMask(
+                discrete_2ch, KSAUDIO_SPEAKER_7POINT1_SURROUND, 8),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_DIRECTOUT));
+
+  const AudioParameters layout_5_1_4(
+      AudioParameters::AUDIO_PCM_LOW_LATENCY,
+      ChannelLayoutConfig::FromLayout<CHANNEL_LAYOUT_5_1_4>(), 48000, 480);
+  EXPECT_EQ(WASAPIAudioOutputStream::ResolveChannelMask(
+                layout_5_1_4, KSAUDIO_SPEAKER_7POINT1_SURROUND, 8),
+            static_cast<ChannelConfig>(
+                KSAUDIO_SPEAKER_5POINT1_SURROUND | SPEAKER_TOP_FRONT_LEFT |
+                SPEAKER_TOP_FRONT_RIGHT | SPEAKER_TOP_BACK_LEFT |
+                SPEAKER_TOP_BACK_RIGHT));
+
+  // Unmapped layouts only reuse the endpoint mask when channel counts match.
+  const AudioParameters unmapped_3ch(
+      AudioParameters::AUDIO_PCM_LOW_LATENCY,
+      ChannelLayoutConfig::FromLayout<CHANNEL_LAYOUT_STEREO_AND_KEYBOARD_MIC>(),
+      48000, 480);
+  EXPECT_EQ(WASAPIAudioOutputStream::ResolveChannelMask(
+                unmapped_3ch, KSAUDIO_SPEAKER_7POINT1_SURROUND, 8),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_DIRECTOUT));
+  EXPECT_EQ(WASAPIAudioOutputStream::ResolveChannelMask(
+                unmapped_3ch, KSAUDIO_SPEAKER_3POINT0, 3),
+            static_cast<ChannelConfig>(KSAUDIO_SPEAKER_3POINT0));
 }
 
 }  // namespace media

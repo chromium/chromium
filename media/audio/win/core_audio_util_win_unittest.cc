@@ -448,31 +448,6 @@ TEST_F(CoreAudioUtilWinTest, GetPreferredAudioParameters) {
   }
 }
 
-TEST_F(CoreAudioUtilWinTest, GetChannelConfig) {
-  ABORT_AUDIO_TEST_IF_NOT(DevicesAvailable());
-
-  EDataFlow data_flows[] = {eRender, eCapture};
-
-  for (auto data_flow : data_flows) {
-    ChannelConfig config1 =
-        CoreAudioUtil::GetChannelConfig(std::string(), data_flow);
-    EXPECT_NE(config1, CHANNEL_LAYOUT_NONE);
-    EXPECT_NE(config1, CHANNEL_LAYOUT_UNSUPPORTED);
-    ChannelConfig config2 = CoreAudioUtil::GetChannelConfig(
-        AudioDeviceDescription::kDefaultDeviceId, data_flow);
-    EXPECT_EQ(config1, config2);
-    // For loopback input devices, verify that the channel configuration is
-    // same as for the default output device.
-    if (data_flow == eCapture) {
-      config1 = CoreAudioUtil::GetChannelConfig(
-          AudioDeviceDescription::kLoopbackInputDeviceId, data_flow);
-      config2 = CoreAudioUtil::GetChannelConfig(
-          AudioDeviceDescription::kDefaultDeviceId, eRender);
-      EXPECT_EQ(config1, config2);
-    }
-  }
-}
-
 TEST_F(CoreAudioUtilWinTest, SharedModeInitializeWithoutOffload) {
   ABORT_AUDIO_TEST_IF_NOT(DevicesAvailable());
 

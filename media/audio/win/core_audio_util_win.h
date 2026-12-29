@@ -258,21 +258,11 @@ class MEDIA_EXPORT CoreAudioUtil {
   static std::optional<ChannelConfig> ChannelLayoutToChannelConfig(
       ChannelLayout layout);
 
-  // Returns the speaker channel mask in `format`. If `format` is not
-  // WAVE_FORMAT_EXTENSIBLE it has no mask, and the mask is guessed from the
-  // channel count, which must then be 1 or 2.
+  // Returns the speaker channel mask in `format`, with bit positions defined in
+  // KsMedia.h (least significant bit is Front Left, next is Front Right, etc.).
+  // If `format` is not WAVE_FORMAT_EXTENSIBLE it has no mask, and the mask is
+  // guessed from the channel count, which must then be 1 or 2.
   static ChannelConfig GetChannelConfigFromWaveFormat(WaveFormatWrapper format);
-
-  // Retrieves an integer mask which corresponds to the channel layout the
-  // audio engine uses for its internal processing/mixing of shared-mode
-  // streams. This mask indicates which channels are present in the multi-
-  // channel stream. The least significant bit corresponds with the Front Left
-  // speaker, the next least significant bit corresponds to the Front Right
-  // speaker, and so on, continuing in the order defined in KsMedia.h.
-  // See http://msdn.microsoft.com/en-us/library/windows/hardware/ff537083(v=vs.85).aspx
-  // for more details.
-  static ChannelConfig GetChannelConfig(const std::string& device_id,
-                                        EDataFlow data_flow);
 
   // After activating an IAudioClient interface on an audio endpoint device,
   // the client must initialize it once, and only once, to initialize the audio

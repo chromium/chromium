@@ -45,6 +45,7 @@
 #include "media/base/audio_timestamp_helper.h"
 #include "media/base/limits.h"
 #include "media/base/media_switches.h"
+#include "media/base/win/mf_helpers.h"
 
 using base::win::ScopedCoMem;
 using base::win::ScopedCOMInitializer;
@@ -171,6 +172,12 @@ const char* RoleToString(const ERole role) {
   }
 }
 
+// The two 5.1 layouts differ only in the name of the surround pair. Channel
+// count and channel order are the same.
+bool Is5Point1(ChannelLayout layout) {
+  return layout == CHANNEL_LAYOUT_5_1 || layout == CHANNEL_LAYOUT_5_1_BACK;
+}
+
 }  // namespace
 
 // static
@@ -180,6 +187,32 @@ WASAPIAudioOutputStream::GetShareMode() {
   if (cmd_line->HasSwitch(switches::kEnableExclusiveAudio))
     return AUDCLNT_SHAREMODE_EXCLUSIVE;
   return AUDCLNT_SHAREMODE_SHARED;
+}
+
+// static
+ChannelConfig WASAPIAudioOutputStream::ResolveChannelMask(
+    const AudioParameters& params,
+    ChannelConfig device_channel_config,
+    int device_channels) {
+  // Preserve the endpoint's channel mask when the stream matches the endpoint
+  // layout (including 5.1 vs 5.1_BACK), or when the endpoint reports a
+  // vendor-specific unmapped mask for the same channel count (see
+  // https://crbug.com/41068706).
+  const ChannelLayout device_layout =
+      ChannelConfigToChannelLayout(device_channel_config);
+  if (params.channel_layout() == device_layout ||
+      (params.channels() == device_channels &&
+       (device_layout == CHANNEL_LAYOUT_UNSUPPORTED ||
+        params.channel_layout() == CHANNEL_LAYOUT_DISCRETE ||
+        (Is5Point1(params.channel_layout()) && Is5Point1(device_layout))))) {
+    return device_channel_config;
+  }
+  // Without a mask for the stream layout, the endpoint mask is only usable for
+  // the same number of channels.
+  return CoreAudioUtil::ChannelLayoutToChannelConfig(params.channel_layout())
+      .value_or(params.channels() == device_channels
+                    ? device_channel_config
+                    : KSAUDIO_SPEAKER_DIRECTOUT);
 }
 
 // Encapsulates glitch detection, buffer underrun checks, recovery window
@@ -531,8 +564,25 @@ bool WASAPIAudioOutputStream::Open() {
     }
   }
 
+  // Query the endpoint's shared-mode mix format so SetupWaveFormat() preserves
+  // vendor-specific masks when matching hardware while deriving the stream's
+  // own mask for narrower channel layouts.
+  WAVEFORMATEXTENSIBLE mix_format = {};
+  ChannelConfig device_channel_config = 0;
+  int device_channels = 0;
+  hr = CoreAudioUtil::GetSharedModeMixFormat(audio_client.Get(), &mix_format);
+  if (SUCCEEDED(hr)) {
+    device_channel_config =
+        CoreAudioUtil::GetChannelConfigFromWaveFormat(&mix_format);
+    device_channels = mix_format.Format.nChannels;
+  } else {
+    SendLogMessage(
+        base::StrCat({__func__, " => (WARNING: CAU::GetSharedModeMixFormat=[",
+                      ErrorToString(hr), "])"}));
+  }
+
   // Setup wave format after possible audio offload enabling.
-  SetupWaveFormat();
+  SetupWaveFormat(device_channel_config, device_channels);
 
   // Extra sanity to ensure that the provided device format is still valid.
   if (!CoreAudioUtil::IsFormatSupported(audio_client.Get(), share_mode_,
@@ -1540,7 +1590,9 @@ void WASAPIAudioOutputStream::RecordAudioSessionVolumeHistograms(
   }
 }
 
-void WASAPIAudioOutputStream::SetupWaveFormat() {
+void WASAPIAudioOutputStream::SetupWaveFormat(
+    ChannelConfig device_channel_config,
+    int device_channels) {
   // We use the WAVE_FORMAT_EXTENSIBLE structure to ensure that multiple
   // channel ordering
   // and high precision data can be supported.
@@ -1565,7 +1617,8 @@ void WASAPIAudioOutputStream::SetupWaveFormat() {
 
   // Add the parts which are unique to WAVE_FORMAT_EXTENSIBLE.
   format_.Samples.wValidBitsPerSample = format->wBitsPerSample;
-  format_.dwChannelMask = CoreAudioUtil::GetChannelConfig(device_id_, eRender);
+  format_.dwChannelMask =
+      ResolveChannelMask(params_, device_channel_config, device_channels);
 
   // Store size (in different units) of audio packets which we expect to
   // get from the audio endpoint device in each render event.

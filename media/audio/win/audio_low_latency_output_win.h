@@ -118,6 +118,7 @@
 #include "media/audio/audio_io.h"
 #include "media/audio/system_glitch_reporter.h"
 #include "media/audio/win/audio_manager_win.h"
+#include "media/audio/win/core_audio_util_win.h"
 #include "media/base/audio_glitch_info.h"
 #include "media/base/audio_parameters.h"
 #include "media/base/media_export.h"
@@ -172,6 +173,15 @@ class MEDIA_EXPORT WASAPIAudioOutputStream
       float session_volume,
       bool session_muted,
       base::span<const float> channel_volumes);
+
+  // Resolves the WAVEFORMATEXTENSIBLE dwChannelMask for `params`. Preserves
+  // `device_channel_config` when `params` matches the endpoint layout (or uses
+  // a vendor-specific unmapped mask for the same channel count), and otherwise
+  // derives the speaker mask from `params.channel_layout()`. Public for unit
+  // testing.
+  static ChannelConfig ResolveChannelMask(const AudioParameters& params,
+                                          ChannelConfig device_channel_config,
+                                          int device_channels);
 
   // Handles glitch detection, buffer underrun checks, recovery grouping,
   // and reporting glitch metrics to UMA and text logs.
@@ -281,7 +291,8 @@ class MEDIA_EXPORT WASAPIAudioOutputStream
   void LogAudioSessionVolumes(bool communications_session);
 
   // Set up the desired render format specified by the client.
-  void SetupWaveFormat();
+  void SetupWaveFormat(ChannelConfig device_channel_config,
+                       int device_channels);
 
   const base::UnguessableToken id_;
 

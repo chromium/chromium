@@ -1164,21 +1164,6 @@ ChannelConfig CoreAudioUtil::GetChannelConfigFromWaveFormat(
   return static_cast<ChannelConfig>(format.GetExtensible()->dwChannelMask);
 }
 
-ChannelConfig CoreAudioUtil::GetChannelConfig(const std::string& device_id,
-                                              EDataFlow data_flow) {
-  const ERole role = AudioDeviceDescription::IsCommunicationsDevice(device_id)
-                         ? eCommunications
-                         : eConsole;
-  ComPtr<IAudioClient> client(CreateClient(device_id, data_flow, role));
-
-  WAVEFORMATEXTENSIBLE mix_format;
-  if (!client.Get() ||
-      FAILED(GetSharedModeMixFormat(client.Get(), &mix_format))) {
-    return 0;
-  }
-  return GetChannelConfigFromWaveFormat(&mix_format);
-}
-
 HRESULT CoreAudioUtil::SharedModeInitialize(
     IAudioClient* client,
     const WaveFormatWrapper format,
