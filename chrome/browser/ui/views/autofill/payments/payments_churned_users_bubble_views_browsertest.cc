@@ -371,9 +371,8 @@ IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
   EXPECT_FALSE(IsIconVisible());
 }
 
-// TODO(crbug.com/529904307): Disabled due to flakey test.
 IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
-                       DISABLED_ReshowBubbleOnIconClick) {
+                       ReshowBubbleOnIconClick) {
   ShowBubble();
 
   PaymentsChurnedUsersBubbleController* controller =
