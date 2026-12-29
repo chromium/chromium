@@ -122,12 +122,6 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // no credit card with the specified `guid`.
   const CreditCard* GetCreditCardByGUID(const std::string& guid);
 
-  // Returns a credit card with the specified `card_number`. This is used for
-  // determining the card's obfuscated number, issuer icon, and type in one go.
-  // This function does not interact with the autofill table on disk, so can be
-  // used for cards that are not saved.
-  CreditCard GetCreditCardForNumber(const std::u16string& card_number);
-
   // Adds or modifies a local credit card.  If `guid` is an empty string, we
   // are creating a new card. Else we are updating an existing card. Always
   // returns the GUID for this card; the GUID it may have just been created.

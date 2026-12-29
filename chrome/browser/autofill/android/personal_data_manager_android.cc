@@ -321,14 +321,6 @@ const CreditCard* PersonalDataManagerAndroid::GetCreditCardByGUID(
   return payments_data_manager().GetCreditCardByGUID(guid);
 }
 
-CreditCard PersonalDataManagerAndroid::GetCreditCardForNumber(
-    const std::u16string& card_number) {
-  // A local card with empty GUID.
-  CreditCard card("");
-  card.SetNumber(card_number);
-  return card;
-}
-
 std::string PersonalDataManagerAndroid::SetCreditCard(
     JNIEnv* env,
     JavaRef<JPersonalDataManager_CreditCard> jcard) {

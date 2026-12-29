@@ -215,8 +215,6 @@ public class AutofillLocalCardEditorTest {
                                 return "visa";
                             }
                         });
-        when(mMockPersonalDataManager.getCreditCardForNumber(NON_AMEX_CARD_NUMBER))
-                .thenReturn(getSampleLocalCard());
         when(mMockScanner.canScan()).thenReturn(true);
 
         PersonalDataManagerFactory.setInstanceForTesting(mMockPersonalDataManager);
@@ -839,6 +837,22 @@ public class AutofillLocalCardEditorTest {
 
         assertThat(mExpirationDate.getText().toString())
                 .isEqualTo(String.format("%s/%s", card.getMonth(), card.getYear().substring(2)));
+    }
+
+    @Test
+    public void saveCard_newCard_savesEnteredNumber() {
+        initFragment(null);
+        mNumberText.setText(NON_AMEX_CARD_NUMBER);
+        mExpirationDate.setText("12/" + AutofillTestHelper.nextYear().substring(2));
+        mDoneButton.performClick();
+
+        verify(mMockPersonalDataManager)
+                .setCreditCard(
+                        argThat(
+                                c -> {
+                                    assertThat(c.getNumber()).isEqualTo(NON_AMEX_CARD_NUMBER);
+                                    return true;
+                                }));
     }
 
     @Test

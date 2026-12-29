@@ -278,9 +278,8 @@ public class AutofillLocalCardEditor extends AutofillCreditCardEditor
 
         PersonalDataManager personalDataManager =
                 PersonalDataManagerFactory.getForProfile(getProfile());
-        CreditCard card =
-                personalDataManager.getCreditCardForNumber(
-                        removeSpaces(mNumberText.getText().toString()));
+        CreditCard card = new CreditCard();
+        card.setNumber(removeSpaces(mNumberText.getText().toString()));
         card.setGUID(mGUID);
         card.setIsUserConfirmed(true);
         card.setName(mNameText.getText().toString().trim());
@@ -407,9 +406,7 @@ public class AutofillLocalCardEditor extends AutofillCreditCardEditor
             String cardHolderName, String cardNumber, int expirationMonth, int expirationYear) {
         // Create a new card if it doesn't already exist.
         if (mCard == null) {
-            mCard =
-                    PersonalDataManagerFactory.getForProfile(getProfile())
-                            .getCreditCardForNumber(cardNumber);
+            mCard = new CreditCard();
         }
 
         if (!TextUtils.isEmpty(cardNumber)) {

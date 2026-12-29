@@ -596,12 +596,6 @@ public class PersonalDataManager implements Destroyable {
         return PersonalDataManagerJni.get().getCreditCardByGUID(mPersonalDataManagerAndroid, guid);
     }
 
-    public CreditCard getCreditCardForNumber(String cardNumber) {
-        ThreadUtils.assertOnUiThread();
-        return PersonalDataManagerJni.get()
-                .getCreditCardForNumber(mPersonalDataManagerAndroid, cardNumber);
-    }
-
     public String setCreditCard(CreditCard card) {
         ThreadUtils.assertOnUiThread();
         assert card.getIsLocal();
@@ -1053,11 +1047,6 @@ public class PersonalDataManager implements Destroyable {
         @JniType("const autofill::CreditCard*")
         CreditCard getCreditCardByGUID(
                 long nativePersonalDataManagerAndroid, @JniType("std::string") String guid);
-
-        @JniType("autofill::CreditCard")
-        CreditCard getCreditCardForNumber(
-                long nativePersonalDataManagerAndroid,
-                @JniType("std::u16string") String cardNumber);
 
         void deleteAllLocalCreditCards(long nativePersonalDataManagerAndroid);
 
