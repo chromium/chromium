@@ -3014,7 +3014,7 @@ useful for Chirp alerts (go/crca-alerts). -->
 
 <histogram
     name="PasswordManager.PasswordDropdownShown.WebAuthnRequest{MetricType}"
-    units="credentials" expires_after="2027-02-07">
+    units="credentials" expires_after="2027-12-29">
   <owner>derinel@google.com</owner>
   <owner>markusheintz@google.com</owner>
   <summary>
