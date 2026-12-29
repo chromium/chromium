@@ -383,7 +383,7 @@ suite('ComposeboxDropdown', () => {
         ],
       });
       await microtasksFinished();
-      assertFalse(dropdown.isImageBatchLoading_);
+      assertFalse(dropdown.isImageBatchLoadingForTesting);
       assertEquals(0, createdImages.length);
 
       // Showing rich image matches starts batch preloading.
@@ -418,7 +418,7 @@ suite('ComposeboxDropdown', () => {
           dropdown.shadowRoot.querySelectorAll('cr-composebox-match');
       assertEquals(3, matches.length);
       assertEquals(2, createdImages.length);
-      assertTrue(dropdown.isImageBatchLoading_);
+      assertTrue(dropdown.isImageBatchLoadingForTesting);
       assertTrue(matches[0]!.loading);
       assertTrue(matches[1]!.loading);
       assertFalse(matches[2]!.loading);
@@ -429,14 +429,14 @@ suite('ComposeboxDropdown', () => {
       // Finishing only the first image keeps the batch in loading state.
       createdImages[0]!.onload!(new Event('load'));
       await microtasksFinished();
-      assertTrue(dropdown.isImageBatchLoading_);
+      assertTrue(dropdown.isImageBatchLoadingForTesting);
       assertTrue(matches[0]!.loading);
       assertTrue(matches[1]!.loading);
 
       // Finishing the remaining image reveals the entire batch atomically.
       createdImages[1]!.onload!(new Event('load'));
       await microtasksFinished();
-      assertFalse(dropdown.isImageBatchLoading_);
+      assertFalse(dropdown.isImageBatchLoadingForTesting);
       assertFalse(matches[0]!.loading);
       assertFalse(matches[1]!.loading);
       assertFalse(matches[2]!.loading);
@@ -471,7 +471,7 @@ suite('ComposeboxDropdown', () => {
         ],
       });
       await microtasksFinished();
-      assertFalse(dropdown.isImageBatchLoading_);
+      assertFalse(dropdown.isImageBatchLoadingForTesting);
       assertEquals(2, createdImages.length);
       assertEquals(
           1,
@@ -495,12 +495,12 @@ suite('ComposeboxDropdown', () => {
         ],
       });
       await microtasksFinished();
-      assertTrue(dropdown.isImageBatchLoading_);
+      assertTrue(dropdown.isImageBatchLoadingForTesting);
       assertEquals(3, createdImages.length);
 
       createdImages[2]!.onerror!(new Event('error'));
       await microtasksFinished();
-      assertFalse(dropdown.isImageBatchLoading_);
+      assertFalse(dropdown.isImageBatchLoadingForTesting);
       assertEquals(
           2,
           metrics.count(
@@ -520,7 +520,7 @@ suite('ComposeboxDropdown', () => {
         ],
       });
       await microtasksFinished();
-      assertTrue(dropdown.isImageBatchLoading_);
+      assertTrue(dropdown.isImageBatchLoadingForTesting);
       assertEquals(4, createdImages.length);
 
       // Superseding an in-flight batch records SUPERSEDED without recording
@@ -555,13 +555,13 @@ suite('ComposeboxDropdown', () => {
                 RichImageSuggestBatchLoadStatus.SUPERSEDED));
         assertEquals(2, metrics.count(batchLoadLatencyMetric));
         assertEquals(3, metrics.count(shownMetric, 1));
-        assertTrue(dropdown.isImageBatchLoading_);
+        assertTrue(dropdown.isImageBatchLoadingForTesting);
         assertEquals(5, createdImages.length);
         assertTrue(!!timeoutCallback);
 
         timeoutCallback();
         await microtasksFinished();
-        assertFalse(dropdown.isImageBatchLoading_);
+        assertFalse(dropdown.isImageBatchLoadingForTesting);
         assertEquals(
             1,
             metrics.count(

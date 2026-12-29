@@ -153,7 +153,6 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
   }
   accessor enableNativeZeroStateSuggestions: boolean = false;
   accessor inNlm: boolean = false;
-  accessor inToolMode_: boolean = false;
   accessor isZeroState: boolean = false;
   accessor isLensOverlayShowing: boolean = false;
   accessor isOverlayOpenForAimVisualSearch: boolean = false;
@@ -171,10 +170,6 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
     showPopupWithoutMatches: false,
     sequenceId: 0,
   };
-  /* If suggestions are loading. Set this any time that should hide suggestions
-   * while load next set of suggestions (after attaching image, etc.)
-   */
-  accessor isLoading_ = true;
   protected accessor composeboxHeight_: number = 0;
   protected accessor composeboxDropdownHeight_: number = 0;
   protected accessor isComposeboxFocused_: boolean = false;
@@ -188,6 +183,11 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
   protected readonly enableFileHint_: boolean =
       loadTimeData.getBoolean('enableFileHint');
   protected accessor lensButtonDisabled_: boolean = false;
+  private accessor inToolMode_: boolean = false;
+  /* If suggestions are loading. Set this any time that should hide suggestions
+   * while load next set of suggestions (after attaching image, etc.)
+   */
+  private accessor isLoading_: boolean = true;
   private searchboxHandler_: SearchboxPageHandlerRemote;
   private eventTracker_: EventTracker = new EventTracker();
   private pageHandler_: PageHandlerRemote;
@@ -704,6 +704,10 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
 
   get inToolModeForTesting() {
     return this.inToolMode_;
+  }
+
+  get isLoadingForTesting(): boolean {
+    return this.isLoading_;
   }
 
   tryFocus() {

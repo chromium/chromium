@@ -1338,7 +1338,6 @@ async function flushAndSettle() {
 function wrapperSuggestionsState() {
   return parts.wrapper as unknown as {
     zeroStateSuggestions_: AutocompleteResult,
-    isLoading_: boolean,
   };
 }
 
@@ -1553,7 +1552,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
         suggestionsBefore.matchCount,
         wrapperState.zeroStateSuggestions_.matches.length);
     assertTrue(
-        wrapperState.isLoading_,
+        parts.wrapper.isLoadingForTesting,
         'A rejected result must not touch the wrapper loading state');
 
     // A correct-ID result with a DIFFERENT input is accepted end to end:
@@ -1591,7 +1590,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
     assertEquals(OTHER_QUERY, wrapperState.zeroStateSuggestions_.input);
     assertEquals(2, wrapperState.zeroStateSuggestions_.matches.length);
     assertFalse(
-        wrapperState.isLoading_,
+        parts.wrapper.isLoadingForTesting,
         'The accepted result should clear the wrapper loading state');
   });
 
@@ -1691,7 +1690,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
         suggestionsBefore.matchCount,
         wrapperState.zeroStateSuggestions_.matches.length);
     assertTrue(
-        wrapperState.isLoading_,
+        parts.wrapper.isLoadingForTesting,
         'The stale result must not touch the wrapper loading state');
     assertEquals(
         submitBaseline, mockSearchboxPageHandler.getCallCount('submitQuery'),

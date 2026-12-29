@@ -113,7 +113,7 @@ export class ComposeboxDropdownElement extends CrLitElement {
   accessor toolMode: number = ToolMode.kUnspecified;
   accessor overrideClampLineNum: number = -1;
   accessor richImageSuggestionsEnabled: boolean = false;
-  accessor isImageBatchLoading_: boolean = false;
+  private accessor isImageBatchLoading_: boolean = false;
   private composeboxSource_: string =
       loadTimeData.getString('composeboxSource');
   private imagePreloadGeneration_: number = 0;
@@ -462,6 +462,10 @@ export class ComposeboxDropdownElement extends CrLitElement {
                 this.composeboxSource_);
           }
         });
+  }
+
+  get isImageBatchLoadingForTesting(): boolean {
+    return this.isImageBatchLoading_;
   }
 }
 

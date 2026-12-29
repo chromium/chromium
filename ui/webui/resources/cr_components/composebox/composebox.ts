@@ -107,7 +107,6 @@ export class ComposeboxElement extends ComposeboxEmbedderMixin
   accessor lensButtonTriggersOverlay: boolean = false;
   accessor showLensButton: boolean = true;
   accessor ntpRealboxNextEnabled: boolean = false;
-  accessor carouselOnTop_: boolean = false;
   accessor entrypointName: string = '';
   accessor lensButtonDisabled: boolean = false;
   accessor applyContextButtonBackground: boolean = false;
@@ -119,6 +118,7 @@ export class ComposeboxElement extends ComposeboxEmbedderMixin
   // Whether the composebox is currently expanded. Always true if isCollapsible
   // is false.
   protected accessor expanding_: boolean = false;
+  protected accessor carouselOnTop_: boolean = false;
   protected accessor isOmniboxInCompactMode_: boolean = false;
   protected accessor searchboxCallbackRouter_: SearchboxPageCallbackRouter;
 

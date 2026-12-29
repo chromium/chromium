@@ -120,7 +120,7 @@ export class ComposeboxInputElement extends I18nMixinLit
   accessor hideCancel: boolean = false;
   accessor inlineActionButtons: boolean = false;
   accessor skipEmptyHeightLock: boolean = false;
-  accessor isBackspacing_: boolean = false;
+  private accessor isBackspacing_: boolean = false;
 
   private resizeObserver_: ResizeObserver|null = null;
   private smartComposeResizeObserver_: ResizeObserver|null = null;
@@ -213,8 +213,10 @@ export class ComposeboxInputElement extends I18nMixinLit
       this.updateMirrorAndCaret_();
     }
 
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
     if (changedProperties.has('smartComposeInlineHint') ||
-        changedProperties.has('isBackspacing_')) {
+        changedPrivateProperties.has('isBackspacing_')) {
       if (this.showSmartComposeInlineHint_()) {
         const smartCompose =
             this.shadowRoot.querySelector<HTMLElement>('#smartCompose');
