@@ -202,7 +202,6 @@ public class ExtensionsToolbarTest {
      */
     @Test
     @LargeTest
-    @DisableIf.Device(DeviceFormFactor.DESKTOP) // https://crbug.com/562625134
     public void testClickingOnASecondActionClosesTheFirst() throws IOException {
         String alphaId =
                 loadPopupExtension(
@@ -687,8 +686,8 @@ public class ExtensionsToolbarTest {
         // Unpin the menu icon using the toggle.
         waitForView(withId(R.id.extensions_menu_button_pinning_toggle)).click();
 
-        // TODO(crbug.com/481457578): Check that the menu button is visible even when unpinned if
-        // the menu is open.
+        // Verify that the menu button remains visible while the menu is open, even when unpinned.
+        waitForView(mActivityTestRule.getActivity(), withId(R.id.extensions_menu_button));
 
         // Close the menu.
         waitForView(withId(R.id.extensions_menu_close_button)).click();
@@ -702,6 +701,11 @@ public class ExtensionsToolbarTest {
             waitForView(withId(R.id.extensions_parent_menu_id)).click();
         }
         waitForView(withId(R.id.extensions_menu_menu_id)).click();
+
+        // Wait for the extensions menu to open and verify that the menu button is visible while the
+        // menu is open, even when unpinned.
+        waitForView(withId(R.id.extensions_menu_close_button));
+        waitForView(mActivityTestRule.getActivity(), withId(R.id.extensions_menu_button));
 
         // Pin the menu icon using the toggle.
         waitForView(withId(R.id.extensions_menu_button_pinning_toggle)).click();
