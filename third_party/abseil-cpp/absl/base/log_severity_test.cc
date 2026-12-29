@@ -20,6 +20,7 @@
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <tuple>
 
 #include "gmock/gmock.h"
@@ -27,7 +28,6 @@
 #include "absl/flags/internal/flag.h"
 #include "absl/flags/marshalling.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 using ::testing::Eq;
@@ -85,7 +85,7 @@ TEST_P(ParseFlagFromAlmostOutOfRangeIntegerTest, YieldsExpectedValue) {
 }
 
 using ParseFlagFromIntegerMatchingEnumeratorTest =
-    TestWithParam<std::tuple<absl::string_view, absl::LogSeverity>>;
+    TestWithParam<std::tuple<std::string_view, absl::LogSeverity>>;
 INSTANTIATE_TEST_SUITE_P(
     Instantiation, ParseFlagFromIntegerMatchingEnumeratorTest,
     Values(std::make_tuple("0", absl::LogSeverity::kInfo),
@@ -100,7 +100,7 @@ INSTANTIATE_TEST_SUITE_P(
            std::make_tuple("2", absl::LogSeverity::kError),
            std::make_tuple("3", absl::LogSeverity::kFatal)));
 TEST_P(ParseFlagFromIntegerMatchingEnumeratorTest, YieldsExpectedValue) {
-  const absl::string_view to_parse = std::get<0>(GetParam());
+  const std::string_view to_parse = std::get<0>(GetParam());
   const absl::LogSeverity expected = std::get<1>(GetParam());
   absl::LogSeverity value;
   std::string error;
@@ -109,14 +109,14 @@ TEST_P(ParseFlagFromIntegerMatchingEnumeratorTest, YieldsExpectedValue) {
 }
 
 using ParseFlagFromOtherIntegerTest =
-    TestWithParam<std::tuple<absl::string_view, int>>;
+    TestWithParam<std::tuple<std::string_view, int>>;
 INSTANTIATE_TEST_SUITE_P(Instantiation, ParseFlagFromOtherIntegerTest,
                          Values(std::make_tuple("-1", -1),
                                 std::make_tuple("4", 4),
                                 std::make_tuple("010", 10),
                                 std::make_tuple("0x10", 16)));
 TEST_P(ParseFlagFromOtherIntegerTest, YieldsExpectedValue) {
-  const absl::string_view to_parse = std::get<0>(GetParam());
+  const std::string_view to_parse = std::get<0>(GetParam());
   const auto expected = static_cast<absl::LogSeverity>(std::get<1>(GetParam()));
   absl::LogSeverity value;
   std::string error;
@@ -125,7 +125,7 @@ TEST_P(ParseFlagFromOtherIntegerTest, YieldsExpectedValue) {
 }
 
 using ParseFlagFromEnumeratorTest =
-    TestWithParam<std::tuple<absl::string_view, absl::LogSeverity>>;
+    TestWithParam<std::tuple<std::string_view, absl::LogSeverity>>;
 INSTANTIATE_TEST_SUITE_P(
     Instantiation, ParseFlagFromEnumeratorTest,
     Values(std::make_tuple("INFO", absl::LogSeverity::kInfo),
@@ -154,7 +154,7 @@ INSTANTIATE_TEST_SUITE_P(
            std::make_tuple("dFaTaL", absl::kLogDebugFatal),
            std::make_tuple("kLoGdEbUgFaTaL", absl::kLogDebugFatal)));
 TEST_P(ParseFlagFromEnumeratorTest, YieldsExpectedValue) {
-  const absl::string_view to_parse = std::get<0>(GetParam());
+  const std::string_view to_parse = std::get<0>(GetParam());
   const absl::LogSeverity expected = std::get<1>(GetParam());
   absl::LogSeverity value;
   std::string error;
@@ -162,19 +162,19 @@ TEST_P(ParseFlagFromEnumeratorTest, YieldsExpectedValue) {
   EXPECT_THAT(value, Eq(expected));
 }
 
-using ParseFlagFromGarbageTest = TestWithParam<absl::string_view>;
+using ParseFlagFromGarbageTest = TestWithParam<std::string_view>;
 INSTANTIATE_TEST_SUITE_P(Instantiation, ParseFlagFromGarbageTest,
                          Values("", "\0", " ", "garbage", "kkinfo", "I",
                                 "kDFATAL", "LogDebugFatal", "lOgDeBuGfAtAl"));
 TEST_P(ParseFlagFromGarbageTest, ReturnsError) {
-  const absl::string_view to_parse = GetParam();
+  const std::string_view to_parse = GetParam();
   absl::LogSeverity value;
   std::string error;
   EXPECT_THAT(absl::ParseFlag(to_parse, &value, &error), IsFalse()) << value;
 }
 
 using UnparseFlagToEnumeratorTest =
-    TestWithParam<std::tuple<absl::LogSeverity, absl::string_view>>;
+    TestWithParam<std::tuple<absl::LogSeverity, std::string_view>>;
 INSTANTIATE_TEST_SUITE_P(
     Instantiation, UnparseFlagToEnumeratorTest,
     Values(std::make_tuple(absl::LogSeverity::kInfo, "INFO"),
@@ -183,7 +183,7 @@ INSTANTIATE_TEST_SUITE_P(
            std::make_tuple(absl::LogSeverity::kFatal, "FATAL")));
 TEST_P(UnparseFlagToEnumeratorTest, ReturnsExpectedValueAndRoundTrips) {
   const absl::LogSeverity to_unparse = std::get<0>(GetParam());
-  const absl::string_view expected = std::get<1>(GetParam());
+  const std::string_view expected = std::get<1>(GetParam());
   const std::string stringified_value = absl::UnparseFlag(to_unparse);
   EXPECT_THAT(stringified_value, Eq(expected));
   absl::LogSeverity reparsed_value;

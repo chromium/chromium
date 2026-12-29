@@ -19,6 +19,7 @@
 
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -32,7 +33,6 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_join.h"
 #include "absl/strings/str_split.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -41,7 +41,7 @@ namespace flags_internal {
 // --------------------------------------------------------------------
 // AbslParseFlag specializations for boolean type.
 
-bool AbslParseFlag(absl::string_view text, bool* dst, std::string*) {
+bool AbslParseFlag(std::string_view text, bool* dst, std::string*) {
   return SimpleAtob(absl::StripAsciiWhitespace(text), dst);
 }
 
@@ -51,7 +51,7 @@ bool AbslParseFlag(absl::string_view text, bool* dst, std::string*) {
 // Return the base to use for parsing text as an integer.  Leading 0x
 // puts us in base 16.  But leading 0 does not put us in base 8. It
 // caused too many bugs when we had that behavior.
-static int NumericBase(absl::string_view text) {
+static int NumericBase(std::string_view text) {
   if (text.empty()) return 0;
   size_t num_start = (text[0] == '-' || text[0] == '+') ? 1 : 0;
   const bool hex = (text.size() >= num_start + 2 && text[num_start] == '0' &&
@@ -60,14 +60,15 @@ static int NumericBase(absl::string_view text) {
 }
 
 template <typename IntType>
-inline bool ParseFlagImpl(absl::string_view text, IntType& dst) {
+inline bool ParseFlagImpl(std::string_view text, IntType& dst) {
   text = absl::StripAsciiWhitespace(text);
 
   return absl::numbers_internal::safe_strtoi_base(text, &dst,
                                                   NumericBase(text));
 }
 
-bool AbslParseFlag(absl::string_view text, short* dst, std::string*) {
+// NOLINTNEXTLINE(runtime/int)
+bool AbslParseFlag(std::string_view text, short* dst, std::string*) {
   int val;
   if (!ParseFlagImpl(text, val)) return false;
   if (static_cast<short>(val) != val)  // worked, but number out of range
@@ -76,7 +77,8 @@ bool AbslParseFlag(absl::string_view text, short* dst, std::string*) {
   return true;
 }
 
-bool AbslParseFlag(absl::string_view text, unsigned short* dst, std::string*) {
+// NOLINTNEXTLINE(runtime/int)
+bool AbslParseFlag(std::string_view text, unsigned short* dst, std::string*) {
   unsigned int val;
   if (!ParseFlagImpl(text, val)) return false;
   if (static_cast<unsigned short>(val) !=
@@ -86,32 +88,36 @@ bool AbslParseFlag(absl::string_view text, unsigned short* dst, std::string*) {
   return true;
 }
 
-bool AbslParseFlag(absl::string_view text, int* dst, std::string*) {
+bool AbslParseFlag(std::string_view text, int* dst, std::string*) {
   return ParseFlagImpl(text, *dst);
 }
 
-bool AbslParseFlag(absl::string_view text, unsigned int* dst, std::string*) {
+bool AbslParseFlag(std::string_view text, unsigned int* dst, std::string*) {
   return ParseFlagImpl(text, *dst);
 }
 
-bool AbslParseFlag(absl::string_view text, long* dst, std::string*) {
+// NOLINTNEXTLINE(runtime/int)
+bool AbslParseFlag(std::string_view text, long* dst, std::string*) {
   return ParseFlagImpl(text, *dst);
 }
 
-bool AbslParseFlag(absl::string_view text, unsigned long* dst, std::string*) {
+// NOLINTNEXTLINE(runtime/int)
+bool AbslParseFlag(std::string_view text, unsigned long* dst, std::string*) {
   return ParseFlagImpl(text, *dst);
 }
 
-bool AbslParseFlag(absl::string_view text, long long* dst, std::string*) {
+// NOLINTNEXTLINE(runtime/int)
+bool AbslParseFlag(std::string_view text, long long* dst, std::string*) {
   return ParseFlagImpl(text, *dst);
 }
 
-bool AbslParseFlag(absl::string_view text, unsigned long long* dst,
+// NOLINTNEXTLINE(runtime/int)
+bool AbslParseFlag(std::string_view text, unsigned long long* dst,
                    std::string*) {
   return ParseFlagImpl(text, *dst);
 }
 
-bool AbslParseFlag(absl::string_view text, absl::int128* dst, std::string*) {
+bool AbslParseFlag(std::string_view text, absl::int128* dst, std::string*) {
   text = absl::StripAsciiWhitespace(text);
 
   // check hex
@@ -124,7 +130,7 @@ bool AbslParseFlag(absl::string_view text, absl::int128* dst, std::string*) {
                     : absl::SimpleAtoi(text, dst);
 }
 
-bool AbslParseFlag(absl::string_view text, absl::uint128* dst, std::string*) {
+bool AbslParseFlag(std::string_view text, absl::uint128* dst, std::string*) {
   text = absl::StripAsciiWhitespace(text);
 
   // check hex
@@ -140,18 +146,18 @@ bool AbslParseFlag(absl::string_view text, absl::uint128* dst, std::string*) {
 // --------------------------------------------------------------------
 // AbslParseFlag for floating point types.
 
-bool AbslParseFlag(absl::string_view text, float* dst, std::string*) {
+bool AbslParseFlag(std::string_view text, float* dst, std::string*) {
   return absl::SimpleAtof(text, dst);
 }
 
-bool AbslParseFlag(absl::string_view text, double* dst, std::string*) {
+bool AbslParseFlag(std::string_view text, double* dst, std::string*) {
   return absl::SimpleAtod(text, dst);
 }
 
 // --------------------------------------------------------------------
 // AbslParseFlag for strings.
 
-bool AbslParseFlag(absl::string_view text, std::string* dst, std::string*) {
+bool AbslParseFlag(std::string_view text, std::string* dst, std::string*) {
   dst->assign(text.data(), text.size());
   return true;
 }
@@ -159,7 +165,7 @@ bool AbslParseFlag(absl::string_view text, std::string* dst, std::string*) {
 // --------------------------------------------------------------------
 // AbslParseFlag for vector of strings and numeric types.
 
-bool AbslParseFlag(absl::string_view text, std::vector<std::string>* dst,
+bool AbslParseFlag(std::string_view text, std::vector<std::string>* dst,
                    std::string*) {
   // An empty flag value corresponds to an empty vector, not a vector
   // with a single, empty std::string.
@@ -174,11 +180,11 @@ bool AbslParseFlag(absl::string_view text, std::vector<std::string>* dst,
 namespace {
 
 template <typename T>
-bool ParseFlagVectorImpl(absl::string_view text, std::vector<T>* dst,
+bool ParseFlagVectorImpl(std::string_view text, std::vector<T>* dst,
                          std::string* err) {
   dst->clear();
   if (text.empty()) return true;
-  for (const absl::string_view element :
+  for (const std::string_view element :
        absl::StrSplit(text, ',', absl::AllowEmpty())) {
     T value;
     if (!absl::ParseFlag(element, &value, err)) return false;
@@ -196,55 +202,55 @@ std::string UnparseFlagVectorImpl(const std::vector<T>& val) {
 
 }  // namespace
 
-bool AbslParseFlag(absl::string_view text, std::vector<short>* dst,  // NOLINT
+bool AbslParseFlag(std::string_view text, std::vector<short>* dst,  // NOLINT
                    std::string* err) {
   return ParseFlagVectorImpl(text, dst, err);
 }
-bool AbslParseFlag(absl::string_view text,
+bool AbslParseFlag(std::string_view text,
                    std::vector<unsigned short>* dst,  // NOLINT
                    std::string* err) {
   return ParseFlagVectorImpl(text, dst, err);
 }
-bool AbslParseFlag(absl::string_view text, std::vector<int>* dst,
+bool AbslParseFlag(std::string_view text, std::vector<int>* dst,
                    std::string* err) {
   return ParseFlagVectorImpl(text, dst, err);
 }
-bool AbslParseFlag(absl::string_view text, std::vector<unsigned int>* dst,
+bool AbslParseFlag(std::string_view text, std::vector<unsigned int>* dst,
                    std::string* err) {
   return ParseFlagVectorImpl(text, dst, err);
 }
-bool AbslParseFlag(absl::string_view text, std::vector<long>* dst,  // NOLINT
+bool AbslParseFlag(std::string_view text, std::vector<long>* dst,  // NOLINT
                    std::string* err) {
   return ParseFlagVectorImpl(text, dst, err);
 }
-bool AbslParseFlag(absl::string_view text,
+bool AbslParseFlag(std::string_view text,
                    std::vector<unsigned long>* dst,  // NOLINT
                    std::string* err) {
   return ParseFlagVectorImpl(text, dst, err);
 }
-bool AbslParseFlag(absl::string_view text,
+bool AbslParseFlag(std::string_view text,
                    std::vector<long long>* dst,  // NOLINT
                    std::string* err) {
   return ParseFlagVectorImpl(text, dst, err);
 }
-bool AbslParseFlag(absl::string_view text,
+bool AbslParseFlag(std::string_view text,
                    std::vector<unsigned long long>* dst,  // NOLINT
                    std::string* err) {
   return ParseFlagVectorImpl(text, dst, err);
 }
-bool AbslParseFlag(absl::string_view text, std::vector<absl::int128>* dst,
+bool AbslParseFlag(std::string_view text, std::vector<absl::int128>* dst,
                    std::string* err) {
   return ParseFlagVectorImpl(text, dst, err);
 }
-bool AbslParseFlag(absl::string_view text, std::vector<absl::uint128>* dst,
+bool AbslParseFlag(std::string_view text, std::vector<absl::uint128>* dst,
                    std::string* err) {
   return ParseFlagVectorImpl(text, dst, err);
 }
-bool AbslParseFlag(absl::string_view text, std::vector<float>* dst,
+bool AbslParseFlag(std::string_view text, std::vector<float>* dst,
                    std::string* err) {
   return ParseFlagVectorImpl(text, dst, err);
 }
-bool AbslParseFlag(absl::string_view text, std::vector<double>* dst,
+bool AbslParseFlag(std::string_view text, std::vector<double>* dst,
                    std::string* err) {
   return ParseFlagVectorImpl(text, dst, err);
 }
@@ -274,7 +280,7 @@ std::string Unparse(absl::uint128 v) {
 
 std::string Unparse(float v) { return absl::StrCat(absl::HighPrecision(v)); }
 std::string Unparse(double v) { return absl::StrCat(absl::HighPrecision(v)); }
-std::string AbslUnparseFlag(absl::string_view v) { return std::string(v); }
+std::string AbslUnparseFlag(std::string_view v) { return std::string(v); }
 std::string AbslUnparseFlag(const std::vector<std::string>& v) {
   return absl::StrJoin(v, ",");
 }
@@ -318,7 +324,7 @@ std::string AbslUnparseFlag(const std::vector<double>& v) {  // NOLINT
 
 }  // namespace flags_internal
 
-bool AbslParseFlag(absl::string_view text, absl::LogSeverity* dst,
+bool AbslParseFlag(std::string_view text, absl::LogSeverity* dst,
                    std::string* err) {
   text = absl::StripAsciiWhitespace(text);
   if (text.empty()) {

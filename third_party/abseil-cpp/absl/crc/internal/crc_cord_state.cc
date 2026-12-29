@@ -30,38 +30,59 @@ namespace crc_internal {
 
 void CrcCordState::Ref(RefcountedRep* r) {
   assert(r != nullptr);
+  if (r == SharedEmptyRep()) {
+    return;
+  }
   r->count.fetch_add(1, std::memory_order_relaxed);
 }
 
 void CrcCordState::Unref(RefcountedRep* r) {
   assert(r != nullptr);
+  if (r == SharedEmptyRep()) {
+    return;
+  }
   if (r->count.fetch_sub(1, std::memory_order_acq_rel) == 1) {
     delete r;
   }
 }
 
 CrcCordState::Rep* CrcCordState::mutable_rep() {
-  if (refcounted_rep_->count.load(std::memory_order_acquire) != 1) {
-    RefcountedRep* copy = new RefcountedRep;
+  const int32_t count = refcounted_rep_->count.load(std::memory_order_acquire);
+  if (count == 1) {
+    return &refcounted_rep_->rep;
+  }
+  RefcountedRep* copy = new RefcountedRep;
+  if (count != kImmortalCount) {
     copy->rep = refcounted_rep_->rep;
     Unref(refcounted_rep_);
-    refcounted_rep_ = copy;
+  } else {
+    assert(refcounted_rep_->rep.removed_prefix.length == 0);
+    assert(refcounted_rep_->rep.prefix_crc.empty());
   }
+  refcounted_rep_ = copy;
   return &refcounted_rep_->rep;
 }
 
-CrcCordState::RefcountedRep* CrcCordState::RefSharedEmptyRep() {
-  static absl::NoDestructor<CrcCordState::RefcountedRep> empty;
+CrcCordState::RefcountedRep* CrcCordState::SharedEmptyRep() {
+  // Default-constructible local wrapper so `absl::NoDestructor` does not
+  // forward constructor arguments to a private nested type. This is needed for
+  // MSVC compatibility.
+  struct ImmortalEmptyRep {
+    ImmortalEmptyRep() {
+      value.count.store(kImmortalCount, std::memory_order_relaxed);
+    }
+    RefcountedRep value;
+  };
+  static absl::NoDestructor<ImmortalEmptyRep> empty;
 
-  assert(empty->count.load(std::memory_order_relaxed) >= 1);
-  assert(empty->rep.removed_prefix.length == 0);
-  assert(empty->rep.prefix_crc.empty());
+  assert(empty->value.count.load(std::memory_order_relaxed) == kImmortalCount);
+  assert(empty->value.rep.removed_prefix.length == 0);
+  assert(empty->value.rep.prefix_crc.empty());
 
-  Ref(empty.get());
-  return empty.get();
+  return &empty->value;
 }
 
-CrcCordState::CrcCordState() : refcounted_rep_(new RefcountedRep) {}
+CrcCordState::CrcCordState() : refcounted_rep_(SharedEmptyRep()) {}
 
 CrcCordState::CrcCordState(const CrcCordState& other)
     : refcounted_rep_(other.refcounted_rep_) {
@@ -71,7 +92,7 @@ CrcCordState::CrcCordState(const CrcCordState& other)
 CrcCordState::CrcCordState(CrcCordState&& other)
     : refcounted_rep_(other.refcounted_rep_) {
   // Make `other` valid for use after move.
-  other.refcounted_rep_ = RefSharedEmptyRep();
+  other.refcounted_rep_ = SharedEmptyRep();
 }
 
 CrcCordState& CrcCordState::operator=(const CrcCordState& other) {
@@ -88,7 +109,7 @@ CrcCordState& CrcCordState::operator=(CrcCordState&& other) {
     Unref(refcounted_rep_);
     refcounted_rep_ = other.refcounted_rep_;
     // Make `other` valid for use after move.
-    other.refcounted_rep_ = RefSharedEmptyRep();
+    other.refcounted_rep_ = SharedEmptyRep();
   }
   return *this;
 }

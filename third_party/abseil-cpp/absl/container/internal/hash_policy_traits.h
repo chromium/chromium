@@ -186,28 +186,26 @@ template <class Policy, class = void>
     return P::value(elem);
   }
 
-  template <class Hash, bool kIsAbsl, size_t kSeedShift>
+  template <class Hash, bool kIsAbsl>
   static constexpr HashSlotFn get_hash_slot_fn() {
     // A null policy function selects the non-type-erased fallback.
     return HashSlotFnSelector<
-        Policy::template get_hash_slot_fn<Hash, kIsAbsl, kSeedShift>()>::
-        template Select<NonTypeErasedHashSlotFn<Hash, kIsAbsl, kSeedShift>>();
+        Policy::template get_hash_slot_fn<Hash, kIsAbsl>()>::
+        template Select<NonTypeErasedHashSlotFn<Hash, kIsAbsl>>();
   }
 
  private:
-  template <class Hash, bool kIsAbsl, size_t kSeedShift>
-  static size_t hash_slot_fn_non_type_erased(const void* hash_fn, void* slot,
-                                             size_t seed) {
+  template <class Hash, bool kIsAbsl>
+  static size_t hash_slot_fn_non_type_erased(const void* hash_fn, void* slot) {
     return Policy::apply(
-        HashElement<Hash, kIsAbsl, kSeedShift>{
-            *static_cast<const Hash*>(hash_fn), seed},
+        HashElement<Hash, kIsAbsl>{*static_cast<const Hash*>(hash_fn)},
         Policy::element(static_cast<slot_type*>(slot)));
   }
 
-  template <class Hash, bool kIsAbsl, size_t kSeedShift>
+  template <class Hash, bool kIsAbsl>
   struct NonTypeErasedHashSlotFn {
     static constexpr HashSlotFn kFn =
-        &hash_slot_fn_non_type_erased<Hash, kIsAbsl, kSeedShift>;
+        &hash_slot_fn_non_type_erased<Hash, kIsAbsl>;
   };
 };
 

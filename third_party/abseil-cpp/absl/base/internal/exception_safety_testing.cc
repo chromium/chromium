@@ -19,11 +19,11 @@
 #ifdef ABSL_HAVE_EXCEPTIONS
 
 #include <string>
+#include <string_view>
 
 #include "gtest/gtest.h"
 #include "absl/meta/type_traits.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 namespace testing {
 
@@ -41,7 +41,7 @@ int countdown = -1;
 
 ConstructorTracker* ConstructorTracker::current_tracker_instance_ = nullptr;
 
-void MaybeThrow(absl::string_view msg, bool throw_bad_alloc) {
+void MaybeThrow(std::string_view msg, bool throw_bad_alloc) {
   if (countdown-- == 0) {
     if (throw_bad_alloc) throw TestBadAllocException(msg);
     throw TestException(msg);
@@ -55,8 +55,8 @@ testing::AssertionResult FailureMessage(const TestException& e,
 
 std::string GetSpecString(TypeSpec spec) {
   std::string out;
-  absl::string_view sep;
-  const auto append = [&](absl::string_view s) {
+  std::string_view sep;
+  const auto append = [&](std::string_view s) {
     absl::StrAppend(&out, sep, s);
     sep = " | ";
   };

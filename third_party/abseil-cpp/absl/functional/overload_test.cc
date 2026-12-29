@@ -16,13 +16,13 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <variant>
 
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -44,7 +44,7 @@ TEST(OverloadTest, DispatchConsidersNumberOfArguments) {
   auto overloaded = absl::Overload{
       [](int a) { return a + 1; },
       [](int a, int b) { return a * b; },
-      []() -> absl::string_view { return "none"; },
+      []() -> std::string_view { return "none"; },
   };
 
   EXPECT_EQ(3, overloaded(2));
@@ -56,7 +56,7 @@ TEST(OverloadTest, SupportsConstantEvaluation) {
   auto overloaded = absl::Overload{
       [](int a) { return a + 1; },
       [](int a, int b) { return a * b; },
-      []() -> absl::string_view { return "none"; },
+      []() -> std::string_view { return "none"; },
   };
 
   static_assert(overloaded() == "none");
@@ -147,9 +147,9 @@ TEST(OverloadTest, DispatchConsidersSfinae) {
 TEST(OverloadTest, VariantVisitDispatchesCorrectly) {
   std::variant<int, double, std::string> v(1);
   auto overloaded = absl::Overload{
-      [](int) -> absl::string_view { return "int"; },
-      [](double) -> absl::string_view { return "double"; },
-      [](const std::string&) -> absl::string_view { return "string"; },
+      [](int) -> std::string_view { return "int"; },
+      [](double) -> std::string_view { return "double"; },
+      [](const std::string&) -> std::string_view { return "string"; },
   };
 
   EXPECT_EQ("int", std::visit(overloaded, v));

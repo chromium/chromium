@@ -15,12 +15,12 @@
 #include <algorithm>
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "absl/container/linked_hash_map.h"
 #include "absl/functional/function_ref.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 #include "benchmark/benchmark.h"
 
 namespace {
@@ -85,8 +85,8 @@ void BenchmarkInsertOrAssignStrings(
   state.SetBytesProcessed(state.iterations() * data.str_bytes);
 }
 
-constexpr absl::string_view kFormatShort = "%10d";
-constexpr absl::string_view kFormatLong =
+constexpr std::string_view kFormatShort = "%10d";
+constexpr std::string_view kFormatLong =
     "a longer string that exceeds the SSO %10d";
 
 void BM_TryEmplaceShortStrings_Hit(benchmark::State& state) {

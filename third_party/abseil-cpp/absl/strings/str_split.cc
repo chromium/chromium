@@ -18,11 +18,11 @@
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <string_view>
 
 #include "absl/base/config.h"
 #include "absl/base/internal/raw_logging.h"
 #include "absl/strings/internal/string_search.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -34,19 +34,18 @@ namespace {
 // template parameter allows each delimiter to customize the actual find
 // function to use and the length of the found delimiter.
 template <typename FindPolicy>
-absl::string_view GenericFind(absl::string_view text,
-                              absl::string_view delimiter, size_t pos,
-                              FindPolicy find_policy) {
+std::string_view GenericFind(std::string_view text, std::string_view delimiter,
+                             size_t pos, FindPolicy find_policy) {
   if (delimiter.empty() && pos < text.length()) {
     // Special case for empty string delimiters: always return a zero-length
-    // absl::string_view referring to the item at position 1 past pos.
+    // std::string_view referring to the item at position 1 past pos.
     return text.substr(pos + 1, 0);
   }
-  size_t found_pos = absl::string_view::npos;
-  absl::string_view found =
+  size_t found_pos = std::string_view::npos;
+  std::string_view found =
       text.substr(text.size(), 0);  // By default, not found
   found_pos = find_policy.Find(text, delimiter, pos);
-  if (found_pos != absl::string_view::npos) {
+  if (found_pos != std::string_view::npos) {
     found = text.substr(found_pos, find_policy.Length(delimiter));
   }
   return found;
@@ -55,23 +54,23 @@ absl::string_view GenericFind(absl::string_view text,
 // Finds using strings_internal::FindSubstring(), therefore the length of the
 // found delimiter is delimiter.length().
 struct LiteralPolicy {
-  static size_t Find(absl::string_view text, absl::string_view delimiter,
+  static size_t Find(std::string_view text, std::string_view delimiter,
                      size_t pos) {
     return strings_internal::FindSubstring(text, delimiter, pos);
   }
-  static size_t Length(absl::string_view delimiter) {
+  static size_t Length(std::string_view delimiter) {
     return delimiter.length();
   }
 };
 
-// Finds using absl::string_view::find_first_of(), therefore the length of the
+// Finds using std::string_view::find_first_of(), therefore the length of the
 // found delimiter is 1.
 struct AnyOfPolicy {
-  static size_t Find(absl::string_view text, absl::string_view delimiter,
+  static size_t Find(std::string_view text, std::string_view delimiter,
                      size_t pos) {
     return text.find_first_of(delimiter, pos);
   }
-  static size_t Length(absl::string_view /* delimiter */) { return 1; }
+  static size_t Length(std::string_view /* delimiter */) { return 1; }
 };
 
 }  // namespace
@@ -80,22 +79,21 @@ struct AnyOfPolicy {
 // ByString
 //
 
-ByString::ByString(absl::string_view sp) : delimiter_(sp) {}
+ByString::ByString(std::string_view sp) : delimiter_(sp) {}
 
-absl::string_view ByString::Find(absl::string_view text, size_t pos) const {
+std::string_view ByString::Find(std::string_view text, size_t pos) const {
   if (delimiter_.length() == 1) {
     // Much faster to call find on a single character than on an
-    // absl::string_view.
+    // std::string_view.
     size_t found_pos = text.find(delimiter_[0], pos);
-    if (found_pos == absl::string_view::npos)
-      return text.substr(text.size(), 0);
+    if (found_pos == std::string_view::npos) return text.substr(text.size(), 0);
     return text.substr(found_pos, 1);
   }
   return GenericFind(text, delimiter_, pos, LiteralPolicy());
 }
 
-absl::string_view ByAsciiWhitespace::Find(absl::string_view text,
-                                          size_t pos) const {
+std::string_view ByAsciiWhitespace::Find(std::string_view text,
+                                         size_t pos) const {
   return GenericFind(text, " \t\v\f\r\n", pos, AnyOfPolicy());
 }
 
@@ -103,10 +101,9 @@ absl::string_view ByAsciiWhitespace::Find(absl::string_view text,
 // ByChar
 //
 
-absl::string_view ByChar::Find(absl::string_view text, size_t pos) const {
+std::string_view ByChar::Find(std::string_view text, size_t pos) const {
   size_t found_pos = text.find(c_, pos);
-  if (found_pos == absl::string_view::npos)
-    return text.substr(text.size(), 0);
+  if (found_pos == std::string_view::npos) return text.substr(text.size(), 0);
   return text.substr(found_pos, 1);
 }
 
@@ -114,9 +111,9 @@ absl::string_view ByChar::Find(absl::string_view text, size_t pos) const {
 // ByAnyChar
 //
 
-ByAnyChar::ByAnyChar(absl::string_view sp) : delimiters_(sp) {}
+ByAnyChar::ByAnyChar(std::string_view sp) : delimiters_(sp) {}
 
-absl::string_view ByAnyChar::Find(absl::string_view text, size_t pos) const {
+std::string_view ByAnyChar::Find(std::string_view text, size_t pos) const {
   return GenericFind(text, delimiters_, pos, AnyOfPolicy());
 }
 
@@ -127,9 +124,9 @@ ByLength::ByLength(ptrdiff_t length) : length_(length) {
   ABSL_RAW_CHECK(length > 0, "");
 }
 
-absl::string_view ByLength::Find(absl::string_view text, size_t pos) const {
+std::string_view ByLength::Find(std::string_view text, size_t pos) const {
   pos = std::min(pos, text.size());  // truncate `pos`
-  absl::string_view substr = text.substr(pos);
+  std::string_view substr = text.substr(pos);
   // If the string is shorter than the chunk size we say we
   // "can't find the delimiter" so this will be the last chunk.
   if (substr.length() <= static_cast<size_t>(length_))

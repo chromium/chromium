@@ -112,18 +112,17 @@ static void ReportLockWait(SpinLock& lock, int64_t wait_start_time,
   ABSL_TSAN_MUTEX_POST_DIVERT(&lock, 0);
 }
 
-// Calibration times `kProbeReadings` runs of `kProbeIterations` iterations.
-static constexpr int kProbeIterations = 4096;
-static constexpr int kProbeReadings = 4;
-
 static constexpr double kNanosecondsPerSecond = 1e9;
 
 // Spins up to `iterations` times until `kSpinLockHeld` clears, returning the
-// last value read. Noinline so ProbeSpinLockLoop() times the same loop.
-ABSL_ATTRIBUTE_NOINLINE uint32_t SpinLock::SpinLockLoop(
-    const std::atomic<uint32_t>* absl_nonnull lockword, int iterations) {
+// last value read. Noinline so ProbeSpinLockLoop() times the same loop, and
+// 64-byte aligned so unrelated layout shifts don't skew loop timing.
+ABSL_ATTRIBUTE_FUNC_ALIGN(64) ABSL_ATTRIBUTE_NOINLINE uint32_t
+SpinLock::SpinLockLoop(const std::atomic<uint32_t>* absl_nonnull lockword,
+                       int iterations) {
   uint32_t lock_value;
   do {
+    SpinLoopPause();
     lock_value = lockword->load(std::memory_order_relaxed);
   } while ((lock_value & kSpinLockHeld) != 0 && --iterations > 0);
   return lock_value;
@@ -138,33 +137,42 @@ ABSL_ATTRIBUTE_NOINLINE void SpinLock::ProbeSpinLockLoop(int iterations) {
                  "SpinLockLoop cleared held lockword");
 }
 
-// Minimum spin count on multi-CPU hosts, also used if calibration fails.
-static constexpr int kMinSpinIterations = 500;
-// Maximum spin count, which bounds the spin if CycleClock::Frequency() is
-// wrong.
-static constexpr int kMaxSpinIterations = 12000;
-
 int CalibrateSpinIterations(void (*absl_nonnull probe_fn)(int iterations),
                             int64_t target_ns) {
-  // Keep the fastest of a few readings to filter out preemption.
+  const double frequency = CycleClock::Frequency();
+  const int64_t min_probe_cycles = static_cast<int64_t>(
+      kMinProbeNanoseconds / kNanosecondsPerSecond * frequency);
+
+  // Keep the fastest of a few readings to filter out preemption, doubling
+  // `probe_iterations` until readings are long enough to amortize timer and
+  // call overhead without stalling on CPUs with long PAUSE latency.
   int64_t min_cycles = 0;
-  for (int reading = 0; reading < kProbeReadings; ++reading) {
+  int probe_iterations = kMinProbeIterations;
+  int readings = 0;
+  while (readings < kProbeReadings) {
     const int64_t start = CycleClock::Now();
-    probe_fn(kProbeIterations);
+    probe_fn(probe_iterations);
     const int64_t elapsed = CycleClock::Now() - start;
-    if (elapsed > 0 && (min_cycles == 0 || elapsed < min_cycles)) {
-      min_cycles = elapsed;
+    if (elapsed < min_probe_cycles && probe_iterations < kMaxProbeIterations) {
+      probe_iterations *= 2;
+      min_cycles = 0;
+      readings = 0;
+    } else {
+      if (elapsed > 0 && (min_cycles == 0 || elapsed < min_cycles)) {
+        min_cycles = elapsed;
+      }
+      ++readings;
     }
   }
   if (min_cycles <= 0) {
     // CycleClock failed to advance across all readings.
     return kMinSpinIterations;
   }
-  const double iterations = target_ns / kNanosecondsPerSecond *
-                            CycleClock::Frequency() * kProbeIterations /
-                            static_cast<double>(min_cycles);
-  return static_cast<int>(
-      std::clamp<double>(iterations, kMinSpinIterations, kMaxSpinIterations));
+  const double iterations = target_ns / kNanosecondsPerSecond * frequency *
+                            probe_iterations / static_cast<double>(min_cycles);
+  return static_cast<int>(std::clamp(iterations + 0.5,
+                                     static_cast<double>(kMinSpinIterations),
+                                     static_cast<double>(kMaxSpinIterations)));
 }
 
 // Monitor the lock to see if its value changes within some time period

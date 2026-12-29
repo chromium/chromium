@@ -15,6 +15,8 @@
 
 #include "absl/log/log_sink.h"
 
+#include <string_view>
+
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/base/attributes.h"
@@ -26,7 +28,6 @@
 #include "absl/log/log_entry.h"
 #include "absl/log/log_sink_registry.h"
 #include "absl/log/scoped_mock_log.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -216,9 +217,9 @@ class ReentrancyTest : public ::testing::Test {
     LogMode mode_;
   };
 
-  static absl::string_view LogAndReturn(absl::LogSeverity severity,
-                                        absl::string_view to_log,
-                                        absl::string_view to_return) {
+  static std::string_view LogAndReturn(absl::LogSeverity severity,
+                                       std::string_view to_log,
+                                       std::string_view to_return) {
     LOG(LEVEL(severity)) << to_log;
     return to_return;
   }

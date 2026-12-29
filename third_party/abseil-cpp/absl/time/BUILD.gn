@@ -154,6 +154,5 @@ absl_test("flag_test") {
     ":time",
     "//third_party/abseil-cpp/absl/flags:flag",
     "//third_party/abseil-cpp/absl/flags:reflection",
-    "//third_party/abseil-cpp/absl/strings:string_view",
   ]
 }

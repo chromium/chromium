@@ -24,6 +24,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "absl/base/config.h"
@@ -41,7 +42,6 @@
 #include "absl/strings/numbers.h"
 #include "absl/strings/resize_and_overwrite.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -69,7 +69,7 @@ inline char int_to_hex_digit(int i) {
                    : (static_cast<char>(i - 10) + 'A'));
 }
 
-inline bool IsSurrogate(char32_t c, absl::string_view src,
+inline bool IsSurrogate(char32_t c, std::string_view src,
                         std::string* absl_nullable error) {
   if (c >= 0xD800 && c <= 0xDFFF) {
     if (error) {
@@ -98,10 +98,10 @@ inline bool IsSurrogate(char32_t c, absl::string_view src,
 //    `dst` must have at least as much space as `src`.
 // ----------------------------------------------------------------------
 
-bool CUnescapeInternal(absl::string_view src, bool leave_nulls_escaped,
+bool CUnescapeInternal(std::string_view src, bool leave_nulls_escaped,
                        char* absl_nonnull dst, size_t* absl_nonnull dst_size,
                        std::string* absl_nullable error) {
-  absl::string_view::size_type p = 0;  // Current src position.
+  std::string_view::size_type p = 0;   // Current src position.
   size_t d = 0;                        // Current dst position.
 
   // When unescaping in-place, skip any prefix that does not have escaping.
@@ -323,7 +323,7 @@ bool CUnescapeInternal(absl::string_view src, bool leave_nulls_escaped,
 //
 //    Escaped chars: \n, \r, \t, ", ', \, and !absl::ascii_isprint().
 // ----------------------------------------------------------------------
-std::string CEscapeInternal(absl::string_view src, bool use_hex,
+std::string CEscapeInternal(std::string_view src, bool use_hex,
                             bool utf8_safe) {
   std::string dest;
   bool last_hex_escape = false;  // true if last output char was \xNN.
@@ -422,7 +422,7 @@ constexpr std::array<std::array<char, 4>, 256> kCEscapedSequence = []() {
 // Calculates the length of the C-style escaped version of 'src'.
 // Assumes that non-printable characters are escaped using octal sequences, and
 // that UTF-8 bytes are not handled specially.
-inline size_t CEscapedLength(absl::string_view src) {
+inline size_t CEscapedLength(std::string_view src) {
   size_t escaped_len = 0;
   // The maximum value of kCEscapedLen[x] is 4, so we can escape any string of
   // length size_t_max/4 without checking for overflow.
@@ -444,7 +444,7 @@ inline size_t CEscapedLength(absl::string_view src) {
   return escaped_len;
 }
 
-void CEscapeAndAppendInternal(absl::string_view src,
+void CEscapeAndAppendInternal(std::string_view src,
                               std::string* absl_nonnull dest) {
   size_t escaped_len = CEscapedLength(src);
   if (escaped_len == src.size()) {
@@ -1061,7 +1061,7 @@ void BytesToHexStringInternal(const unsigned char* absl_nullable src,
 // See CUnescapeInternal() for implementation details.
 // ----------------------------------------------------------------------
 
-bool CUnescape(absl::string_view source, std::string* absl_nonnull dest,
+bool CUnescape(std::string_view source, std::string* absl_nonnull dest,
                std::string* absl_nullable error) {
   bool success;
 
@@ -1091,46 +1091,46 @@ bool CUnescape(absl::string_view source, std::string* absl_nonnull dest,
   return success;
 }
 
-std::string CEscape(absl::string_view src) {
+std::string CEscape(std::string_view src) {
   std::string dest;
   CEscapeAndAppendInternal(src, &dest);
   return dest;
 }
 
-std::string CHexEscape(absl::string_view src) {
+std::string CHexEscape(std::string_view src) {
   return CEscapeInternal(src, true, false);
 }
 
-std::string Utf8SafeCEscape(absl::string_view src) {
+std::string Utf8SafeCEscape(std::string_view src) {
   return CEscapeInternal(src, false, true);
 }
 
-std::string Utf8SafeCHexEscape(absl::string_view src) {
+std::string Utf8SafeCHexEscape(std::string_view src) {
   return CEscapeInternal(src, true, true);
 }
 
-bool Base64Unescape(absl::string_view src, std::string* absl_nonnull dest) {
+bool Base64Unescape(std::string_view src, std::string* absl_nonnull dest) {
   return Base64UnescapeInternal(src.data(), src.size(), dest, kUnBase64);
 }
 
-bool WebSafeBase64Unescape(absl::string_view src,
+bool WebSafeBase64Unescape(std::string_view src,
                            std::string* absl_nonnull dest) {
   return Base64UnescapeInternal(src.data(), src.size(), dest, kUnWebSafeBase64);
 }
 
-std::string Base64Escape(absl::string_view src) {
+std::string Base64Escape(std::string_view src) {
   return Base64EscapeToStringInternal(
       reinterpret_cast<const unsigned char*>(src.data()), src.size(), true,
       kBase64Chars);
 }
 
-std::string WebSafeBase64Escape(absl::string_view src) {
+std::string WebSafeBase64Escape(std::string_view src) {
   return Base64EscapeToStringInternal(
       reinterpret_cast<const unsigned char*>(src.data()), src.size(), false,
       kWebSafeBase64Chars);
 }
 
-bool HexStringToBytes(absl::string_view hex, std::string* absl_nonnull bytes) {
+bool HexStringToBytes(std::string_view hex, std::string* absl_nonnull bytes) {
   std::string output;
 
   size_t num_bytes = hex.size() / 2;
@@ -1161,7 +1161,7 @@ bool HexStringToBytes(absl::string_view hex, std::string* absl_nonnull bytes) {
   return true;
 }
 
-std::string HexStringToBytes(absl::string_view from) {
+std::string HexStringToBytes(std::string_view from) {
   std::string result;
   const auto num = from.size() / 2;
   StringResizeAndOverwrite(result, num, [from](char* buf, size_t buf_size) {
@@ -1171,7 +1171,7 @@ std::string HexStringToBytes(absl::string_view from) {
   return result;
 }
 
-std::string BytesToHexString(absl::string_view from) {
+std::string BytesToHexString(std::string_view from) {
   std::string result;
   ABSL_INTERNAL_CHECK(from.size() <= std::numeric_limits<size_t>::max() / 2,
                       "BytesToHexString() overflow");
@@ -1185,7 +1185,7 @@ std::string BytesToHexString(absl::string_view from) {
   return result;
 }
 
-static std::string UrlEscapeInternal(absl::string_view input,
+static std::string UrlEscapeInternal(std::string_view input,
                                      const bool escape_space_to_plus) {
   // Unreserved characters from RFC 3986.
   // See https://www.rfc-editor.org/info/rfc3986/#section-2.3.
@@ -1193,7 +1193,7 @@ static std::string UrlEscapeInternal(absl::string_view input,
       absl::CharSet::AsciiAlphanumerics() | absl::CharSet("-._~");
 
   std::string output;
-  absl::string_view::iterator in = input.begin();
+  std::string_view::iterator in = input.begin();
 
   // Fast path for when we don't need to do any escaping.
   while (in < input.end() && kRfc3986Unreserved.contains(*in)) {
@@ -1243,7 +1243,7 @@ static std::string UrlEscapeInternal(absl::string_view input,
 }
 
 static std::optional<std::string> UrlUnescapeInternal(
-    absl::string_view input, const bool unescape_plus_to_space) {
+    std::string_view input, const bool unescape_plus_to_space) {
   std::string output;
 
   // Fast path for when we don't need to do any unescaping.
@@ -1291,22 +1291,22 @@ static std::optional<std::string> UrlUnescapeInternal(
   return output;
 }
 
-std::string UrlEscape(absl::string_view input) {
+std::string UrlEscape(std::string_view input) {
   constexpr bool kEscapeSpaceToPlus = false;
   return UrlEscapeInternal(input, kEscapeSpaceToPlus);
 }
 
-std::optional<std::string> UrlUnescape(absl::string_view input) {
+std::optional<std::string> UrlUnescape(std::string_view input) {
   constexpr bool kUnescapePlusToSpace = false;
   return UrlUnescapeInternal(input, kUnescapePlusToSpace);
 }
 
-std::string UrlEscapePlus(absl::string_view input) {
+std::string UrlEscapePlus(std::string_view input) {
   constexpr bool kEscapeSpaceToPlus = true;
   return UrlEscapeInternal(input, kEscapeSpaceToPlus);
 }
 
-std::optional<std::string> UrlUnescapePlus(absl::string_view input) {
+std::optional<std::string> UrlUnescapePlus(std::string_view input) {
   constexpr bool kUnescapePlusToSpace = true;
   return UrlUnescapeInternal(input, kUnescapePlusToSpace);
 }

@@ -94,8 +94,8 @@ class StringifyStream {
   struct Sink {
     std::ostream& os;
     void Append(size_t count, char ch) { os << std::string(count, ch); }
-    void Append(absl::string_view v) { os << v; }
-    friend void AbslFormatFlush(Sink* sink, absl::string_view v) {
+    void Append(std::string_view v) { os << v; }
+    friend void AbslFormatFlush(Sink* sink, std::string_view v) {
       sink->Append(v);
     }
   } sink_;

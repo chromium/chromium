@@ -63,10 +63,7 @@ void StringAppendAndOverwrite(T& str, typename T::size_type append_n,
     }
   }
 
-  // Avoid calling StringResizeAndOverwrite() here since it does an MSAN
-  // verification on the entire string. StringResizeAndOverwriteImpl() is
-  // StringResizeAndOverwrite() without the MSAN verification.
-  StringResizeAndOverwriteImpl(
+  StringResizeAndOverwrite(
       str, resize,
       [old_size, append_n, do_append = std::move(append_op)](
           typename T::value_type* data_ptr, typename T::size_type) mutable {
@@ -77,12 +74,6 @@ void StringAppendAndOverwrite(T& str, typename T::size_type append_n,
         absl::base_internal::HardeningAssertLE(num_appended, append_n);
         return old_size + num_appended;
       });
-
-#if defined(ABSL_HAVE_MEMORY_SANITIZER)
-  // Only check the region appended to. Checking the entire string would cause
-  // pathological quadratic verfication on repeated small appends.
-  __msan_check_mem_is_initialized(str.data() + old_size, str.size() - old_size);
-#endif
 }
 
 }  // namespace strings_internal

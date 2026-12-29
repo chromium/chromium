@@ -179,8 +179,8 @@ inline char ascii_tolower(unsigned char c) {
 // Converts the characters in `s` to lowercase, changing the contents of `s`.
 void AsciiStrToLower(std::string* absl_nonnull s);
 
-// Creates a lowercase string from a given absl::string_view.
-[[nodiscard]] std::string AsciiStrToLower(absl::string_view s);
+// Creates a lowercase string from a given std::string_view.
+[[nodiscard]] std::string AsciiStrToLower(std::string_view s);
 
 // Creates a lowercase string from a given std::string&&.
 //
@@ -203,8 +203,8 @@ inline char ascii_toupper(unsigned char c) {
 // Converts the characters in `s` to uppercase, changing the contents of `s`.
 void AsciiStrToUpper(std::string* absl_nonnull s);
 
-// Creates an uppercase string from a given absl::string_view.
-[[nodiscard]] std::string AsciiStrToUpper(absl::string_view s);
+// Creates an uppercase string from a given std::string_view.
+[[nodiscard]] std::string AsciiStrToUpper(std::string_view s);
 
 // Creates an uppercase string from a given std::string&&.
 //
@@ -216,26 +216,26 @@ template <int&... DoNotSpecify>
   return result;
 }
 
-// Returns absl::string_view with whitespace stripped from the beginning of the
+// Returns std::string_view with whitespace stripped from the beginning of the
 // given string_view.
-[[nodiscard]] absl::string_view StripLeadingAsciiWhitespace(
-    absl::string_view str ABSL_ATTRIBUTE_LIFETIME_BOUND);
+[[nodiscard]] std::string_view StripLeadingAsciiWhitespace(
+    std::string_view str ABSL_ATTRIBUTE_LIFETIME_BOUND);
 
 // Strips in place whitespace from the beginning of the given string.
 void StripLeadingAsciiWhitespace(std::string* absl_nonnull str);
 
-// Returns absl::string_view with whitespace stripped from the end of the given
+// Returns std::string_view with whitespace stripped from the end of the given
 // string_view.
-[[nodiscard]] absl::string_view StripTrailingAsciiWhitespace(
-    absl::string_view str ABSL_ATTRIBUTE_LIFETIME_BOUND);
+[[nodiscard]] std::string_view StripTrailingAsciiWhitespace(
+    std::string_view str ABSL_ATTRIBUTE_LIFETIME_BOUND);
 
 // Strips in place whitespace from the end of the given string
 void StripTrailingAsciiWhitespace(std::string* absl_nonnull str);
 
-// Returns absl::string_view with whitespace stripped from both ends of the
+// Returns std::string_view with whitespace stripped from both ends of the
 // given string_view.
-[[nodiscard]] absl::string_view StripAsciiWhitespace(
-    absl::string_view str ABSL_ATTRIBUTE_LIFETIME_BOUND);
+[[nodiscard]] std::string_view StripAsciiWhitespace(
+    std::string_view str ABSL_ATTRIBUTE_LIFETIME_BOUND);
 
 // Strips in place whitespace from both ends of the given string
 void StripAsciiWhitespace(std::string* absl_nonnull str);

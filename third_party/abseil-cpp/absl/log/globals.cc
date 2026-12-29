@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 #include "absl/base/attributes.h"
 #include "absl/base/config.h"
@@ -27,7 +28,6 @@
 #include "absl/base/internal/raw_logging.h"
 #include "absl/base/log_severity.h"
 #include "absl/hash/hash.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -53,7 +53,7 @@ ABSL_INTERNAL_ATOMIC_HOOK_ATTRIBUTES
 absl::base_internal::AtomicHook<log_internal::LoggingGlobalsListener>
     logging_globals_listener;
 
-size_t HashSiteForLogBacktraceAt(absl::string_view file, int line) {
+size_t HashSiteForLogBacktraceAt(std::string_view file, int line) {
   return absl::HashOf(file, line);
 }
 
@@ -147,7 +147,7 @@ void SetAndroidNativeTag(const char* tag) {
 
 namespace log_internal {
 
-bool ShouldLogBacktraceAt(absl::string_view file, int line) {
+bool ShouldLogBacktraceAt(std::string_view file, int line) {
   const size_t flag_hash =
       log_backtrace_at_hash.load(std::memory_order_relaxed);
 
@@ -156,7 +156,7 @@ bool ShouldLogBacktraceAt(absl::string_view file, int line) {
 
 }  // namespace log_internal
 
-void SetLogBacktraceLocation(absl::string_view file, int line) {
+void SetLogBacktraceLocation(std::string_view file, int line) {
   log_backtrace_at_hash.store(HashSiteForLogBacktraceAt(file, line),
                               std::memory_order_relaxed);
 }

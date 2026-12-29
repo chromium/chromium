@@ -16,6 +16,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "gmock/gmock.h"
@@ -23,7 +24,6 @@
 #include "absl/log/check.h"
 #include "absl/strings/charconv.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 using absl::chars_format;
 using absl::strings_internal::FloatType;
@@ -59,7 +59,7 @@ void ExpectParsedFloat(std::string s, absl::chars_format format_flags,
     begin_subrange = static_cast<int>(open_bracket_pos);
     s.replace(open_bracket_pos, 1, "");
     std::string::size_type close_bracket_pos = s.find(']');
-    CHECK_NE(close_bracket_pos, absl::string_view::npos)
+    CHECK_NE(close_bracket_pos, std::string_view::npos)
         << "Test input contains [ without matching ]";
     end_subrange = static_cast<int>(close_bracket_pos);
     s.replace(close_bracket_pos, 1, "");
@@ -121,7 +121,7 @@ void ExpectSpecial(const std::string& s, absl::chars_format format_flags,
 
 // Check that a given input string is not matched by Float.
 template <int base>
-void ExpectFailedParse(absl::string_view s, absl::chars_format format_flags) {
+void ExpectFailedParse(std::string_view s, absl::chars_format format_flags) {
   ParsedFloat parsed =
       ParseFloat<base>(s.data(), s.data() + s.size(), format_flags);
   EXPECT_EQ(parsed.end, nullptr);

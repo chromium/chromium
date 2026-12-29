@@ -70,7 +70,6 @@ cc_test(
     deps = [
         ":source_location",
         "//absl/base:config",
-        "//absl/strings:string_view",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],
@@ -157,7 +156,6 @@ cc_test(
         "//absl/hash:hash_testing",
         "//absl/meta:type_traits",
         "//absl/strings",
-        "//absl/strings:string_view",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],
@@ -175,7 +173,6 @@ cc_binary(
         "//absl/base:raw_logging_internal",
         "//absl/flags:flag",
         "//absl/strings",
-        "//absl/strings:string_view",
         "@google_benchmark//:benchmark_main",
     ],
 )

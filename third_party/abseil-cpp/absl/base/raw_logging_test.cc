@@ -20,6 +20,7 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 
 #if (defined(__unix__) || (defined(__APPLE__) && defined(__MACH__))) && \
     !defined(__EMSCRIPTEN__)
@@ -132,6 +133,20 @@ TEST(InternalLog, CompilationTest) {
 
   float d = 1.1f;
   ABSL_INTERNAL_LOG(INFO, absl::StrCat("Internal log ", 3, " + ", d));
+
+  constexpr std::string_view kSvMsg = "Internal string_view Log";
+  ABSL_INTERNAL_LOG(INFO, kSvMsg);
+  ABSL_INTERNAL_CHECK(true, kSvMsg);
+
+  constexpr char kPath[] = "foo/bar/baz.cc";
+  static_assert(std::string_view(absl::raw_log_internal::Basename(
+                    kPath, sizeof(kPath) - 1)) == "baz.cc");
+}
+
+TEST(InternalLog, DefaultConstructedStringView) {
+  constexpr std::string_view kEmpty;
+  static_assert(kEmpty.data() == nullptr);
+  ABSL_INTERNAL_LOG(INFO, kEmpty);
 }
 
 TEST(InternalLogDeathTest, FailingCheck) {

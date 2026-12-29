@@ -36,7 +36,6 @@
 #include "absl/hash/hash_testing.h"
 #include "absl/meta/type_traits.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 namespace absl {
@@ -1087,11 +1086,9 @@ TEST(MutableAnySpanTest, ImplicitConversionFromMutableSpan) {
   }
 }
 
-bool WantsStringOrAnySpan(absl::string_view /* ignored */) { return false; }
+bool WantsStringOrAnySpan(std::string_view /* ignored */) { return false; }
 bool WantsStringOrAnySpan(AnySpan<std::string> /* ignored */) { return true; }
-bool WantsStringOrConstAnySpan(absl::string_view /* ignored */) {
-  return false;
-}
+bool WantsStringOrConstAnySpan(std::string_view /* ignored */) { return false; }
 bool WantsStringOrConstAnySpan(AnySpan<const std::string> /* ignored */) {
   return true;
 }

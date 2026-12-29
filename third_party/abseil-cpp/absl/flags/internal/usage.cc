@@ -24,6 +24,7 @@
 #include <map>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -42,7 +43,6 @@
 #include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_split.h"
-#include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"
 #include "absl/synchronization/mutex.h"
 
@@ -73,7 +73,7 @@ constexpr size_t kHrfMaxLineLength = 80;
 // prints "<title>Milk &amp; Cookies</title>"
 class XMLElement {
  public:
-  XMLElement(absl::string_view tag, absl::string_view txt)
+  XMLElement(std::string_view tag, std::string_view txt)
       : tag_(tag), txt_(txt) {}
 
   friend std::ostream& operator<<(std::ostream& out,
@@ -116,8 +116,8 @@ class XMLElement {
 
  private:
   static bool IsValidXmlCharacter(unsigned char c) { return c >= 0x20; }
-  absl::string_view tag_;
-  absl::string_view txt_;
+  std::string_view tag_;
+  std::string_view txt_;
 };
 
 // --------------------------------------------------------------------
@@ -136,11 +136,11 @@ class FlagHelpPrettyPrinter {
         line_len_(0),
         first_line_(true) {}
 
-  void Write(absl::string_view str, bool wrap_line = false) {
+  void Write(std::string_view str, bool wrap_line = false) {
     // Empty string - do nothing.
     if (str.empty()) return;
 
-    std::vector<absl::string_view> tokens;
+    std::vector<std::string_view> tokens;
     if (wrap_line) {
       for (auto line : absl::StrSplit(str, absl::ByAnyChar("\n\r"))) {
         if (!tokens.empty()) {
@@ -244,7 +244,7 @@ void FlagHelpHumanReadable(const CommandLineFlag& flag, std::ostream& out) {
 // STRIP_FLAG_HELP 1' then this flag will not be displayed by '--help'
 // and its variants.
 void FlagsHelpImpl(std::ostream& out, PerFlagFilter filter_cb,
-                   HelpFormat format, absl::string_view program_usage_message) {
+                   HelpFormat format, std::string_view program_usage_message) {
   if (format == HelpFormat::kHumanReadable) {
     out << flags_internal::ShortProgramInvocationName() << ": "
         << program_usage_message << "\n\n";
@@ -288,8 +288,8 @@ void FlagsHelpImpl(std::ostream& out, PerFlagFilter filter_cb,
                       .push_back(&flag);
   });
 
-  absl::string_view package_separator;  // controls blank lines between packages
-  absl::string_view file_separator;     // controls blank lines between files
+  std::string_view package_separator;  // controls blank lines between packages
+  std::string_view file_separator;     // controls blank lines between files
   for (auto& package : matching_flags) {
     if (format == HelpFormat::kHumanReadable) {
       out << package_separator;
@@ -336,7 +336,7 @@ void FlagsHelpImpl(std::ostream& out, PerFlagFilter filter_cb,
 
 void FlagsHelpImpl(std::ostream& out,
                    flags_internal::FlagKindFilter filename_filter_cb,
-                   HelpFormat format, absl::string_view program_usage_message) {
+                   HelpFormat format, std::string_view program_usage_message) {
   FlagsHelpImpl(
       out,
       [&](const absl::CommandLineFlag& flag) {
@@ -358,9 +358,9 @@ void FlagHelp(std::ostream& out, const CommandLineFlag& flag,
 // --------------------------------------------------------------------
 // Produces the help messages for all flags matching the filename filter.
 // If filter is empty produces help messages for all flags.
-void FlagsHelp(std::ostream& out, absl::string_view filter, HelpFormat format,
-               absl::string_view program_usage_message) {
-  flags_internal::FlagKindFilter filter_cb = [&](absl::string_view filename) {
+void FlagsHelp(std::ostream& out, std::string_view filter, HelpFormat format,
+               std::string_view program_usage_message) {
+  flags_internal::FlagKindFilter filter_cb = [&](std::string_view filename) {
     return filter.empty() || absl::StrContains(filename, filter);
   };
   flags_internal::FlagsHelpImpl(out, filter_cb, format, program_usage_message);
@@ -370,7 +370,7 @@ void FlagsHelp(std::ostream& out, absl::string_view filter, HelpFormat format,
 // Checks all the 'usage' command line flags to see if any have been set.
 // If so, handles them appropriately.
 HelpMode HandleUsageFlags(std::ostream& out,
-                          absl::string_view program_usage_message) {
+                          std::string_view program_usage_message) {
   switch (GetFlagsHelpMode()) {
     case HelpMode::kNone:
       break;
@@ -453,7 +453,7 @@ std::string GetFlagsHelpMatchSubstr() {
   return *match_substr;
 }
 
-void SetFlagsHelpMatchSubstr(absl::string_view substr) {
+void SetFlagsHelpMatchSubstr(std::string_view substr) {
   absl::MutexLock l(HelpAttributesMutex());
   if (match_substr == nullptr) match_substr = new std::string;
   match_substr->assign(substr.data(), substr.size());
@@ -482,7 +482,7 @@ void SetFlagsHelpFormat(HelpFormat format) {
 // Deduces usage flags from the input argument in a form --name=value or
 // --name. argument is already split into name and value before we call this
 // function.
-bool DeduceUsageFlags(absl::string_view name, absl::string_view value) {
+bool DeduceUsageFlags(std::string_view name, std::string_view value) {
   if (absl::ConsumePrefix(&name, "help")) {
     if (name.empty()) {
       if (value.empty()) {

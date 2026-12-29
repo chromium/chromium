@@ -20,11 +20,11 @@
 #include <cstring>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "gtest/gtest.h"
 #include "absl/base/macros.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -191,7 +191,7 @@ TEST(AsciiStrTo, Lower) {
   const char buf[] = "ABCDEF";
   const std::string str("GHIJKL");
   const std::string str2("MNOPQR");
-  const absl::string_view sp(str2);
+  const std::string_view sp(str2);
   const std::string long_str("ABCDEFGHIJKLMNOPQRSTUVWXYZ1!a");
   std::string mutable_str("_`?@[{AMNOPQRSTUVWXYZ");
   auto fun = []() -> std::string { return "PQRSTU"; };
@@ -204,7 +204,7 @@ TEST(AsciiStrTo, Lower) {
 
   // An empty `string_view` specifically exercises the case where a null data
   // pointer is passed to internal functions.
-  EXPECT_EQ("", absl::AsciiStrToLower(absl::string_view()));
+  EXPECT_EQ("", absl::AsciiStrToLower(std::string_view()));
 
   absl::AsciiStrToLower(&mutable_str);
   EXPECT_EQ("_`?@[{amnopqrstuvwxyz", mutable_str);
@@ -231,7 +231,7 @@ TEST(AsciiStrTo, Upper) {
   const char buf[] = "abcdef";
   const std::string str("ghijkl");
   const std::string str2("_`?@[{amnopqrstuvwxyz");
-  const absl::string_view sp(str2);
+  const std::string_view sp(str2);
   const std::string long_str("abcdefghijklmnopqrstuvwxyz1!A");
   auto fun = []() -> std::string { return "pqrstu"; };
 
@@ -243,7 +243,7 @@ TEST(AsciiStrTo, Upper) {
 
   // An empty `string_view` specifically exercises the case where a null data
   // pointer is passed to internal functions.
-  EXPECT_EQ("", absl::AsciiStrToUpper(absl::string_view()));
+  EXPECT_EQ("", absl::AsciiStrToUpper(std::string_view()));
 
   std::string mutable_str("_`?@[{amnopqrstuvwxyz");
   absl::AsciiStrToUpper(&mutable_str);
@@ -268,14 +268,14 @@ TEST(AsciiStrTo, Upper) {
 }
 
 TEST(StripLeadingAsciiWhitespace, FromStringView) {
-  EXPECT_EQ(absl::string_view{},
-            absl::StripLeadingAsciiWhitespace(absl::string_view{}));
+  EXPECT_EQ(std::string_view{},
+            absl::StripLeadingAsciiWhitespace(std::string_view{}));
   EXPECT_EQ("foo", absl::StripLeadingAsciiWhitespace({"foo"}));
   EXPECT_EQ("foo", absl::StripLeadingAsciiWhitespace({"\t  \n\f\r\n\vfoo"}));
   EXPECT_EQ("foo foo\n ",
             absl::StripLeadingAsciiWhitespace({"\t  \n\f\r\n\vfoo foo\n "}));
-  EXPECT_EQ(absl::string_view{}, absl::StripLeadingAsciiWhitespace(
-                                     {"\t  \n\f\r\v\n\t  \n\f\r\v\n"}));
+  EXPECT_EQ(std::string_view{}, absl::StripLeadingAsciiWhitespace(
+                                    {"\t  \n\f\r\v\n\t  \n\f\r\v\n"}));
 }
 
 TEST(StripLeadingAsciiWhitespace, InPlace) {
@@ -298,18 +298,18 @@ TEST(StripLeadingAsciiWhitespace, InPlace) {
 
   str = "\t  \n\f\r\v\n\t  \n\f\r\v\n";
   absl::StripLeadingAsciiWhitespace(&str);
-  EXPECT_EQ(absl::string_view{}, str);
+  EXPECT_EQ(std::string_view{}, str);
 }
 
 TEST(StripTrailingAsciiWhitespace, FromStringView) {
-  EXPECT_EQ(absl::string_view{},
-            absl::StripTrailingAsciiWhitespace(absl::string_view{}));
+  EXPECT_EQ(std::string_view{},
+            absl::StripTrailingAsciiWhitespace(std::string_view{}));
   EXPECT_EQ("foo", absl::StripTrailingAsciiWhitespace({"foo"}));
   EXPECT_EQ("foo", absl::StripTrailingAsciiWhitespace({"foo\t  \n\f\r\n\v"}));
   EXPECT_EQ(" \nfoo foo",
             absl::StripTrailingAsciiWhitespace({" \nfoo foo\t  \n\f\r\n\v"}));
-  EXPECT_EQ(absl::string_view{}, absl::StripTrailingAsciiWhitespace(
-                                     {"\t  \n\f\r\v\n\t  \n\f\r\v\n"}));
+  EXPECT_EQ(std::string_view{}, absl::StripTrailingAsciiWhitespace(
+                                    {"\t  \n\f\r\v\n\t  \n\f\r\v\n"}));
 }
 
 TEST(StripTrailingAsciiWhitespace, InPlace) {
@@ -332,18 +332,17 @@ TEST(StripTrailingAsciiWhitespace, InPlace) {
 
   str = "\t  \n\f\r\v\n\t  \n\f\r\v\n";
   absl::StripTrailingAsciiWhitespace(&str);
-  EXPECT_EQ(absl::string_view{}, str);
+  EXPECT_EQ(std::string_view{}, str);
 }
 
 TEST(StripAsciiWhitespace, FromStringView) {
-  EXPECT_EQ(absl::string_view{},
-            absl::StripAsciiWhitespace(absl::string_view{}));
+  EXPECT_EQ(std::string_view{}, absl::StripAsciiWhitespace(std::string_view{}));
   EXPECT_EQ("foo", absl::StripAsciiWhitespace({"foo"}));
   EXPECT_EQ("foo",
             absl::StripAsciiWhitespace({"\t  \n\f\r\n\vfoo\t  \n\f\r\n\v"}));
   EXPECT_EQ("foo foo", absl::StripAsciiWhitespace(
                            {"\t  \n\f\r\n\vfoo foo\t  \n\f\r\n\v"}));
-  EXPECT_EQ(absl::string_view{},
+  EXPECT_EQ(std::string_view{},
             absl::StripAsciiWhitespace({"\t  \n\f\r\v\n\t  \n\f\r\v\n"}));
 }
 
@@ -367,7 +366,7 @@ TEST(StripAsciiWhitespace, InPlace) {
 
   str = "\t  \n\f\r\v\n\t  \n\f\r\v\n";
   absl::StripAsciiWhitespace(&str);
-  EXPECT_EQ(absl::string_view{}, str);
+  EXPECT_EQ(std::string_view{}, str);
 }
 
 TEST(RemoveExtraAsciiWhitespace, InPlace) {

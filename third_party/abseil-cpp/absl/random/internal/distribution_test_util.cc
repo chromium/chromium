@@ -21,13 +21,13 @@
 #include <locale>
 #include <ostream>
 #include <string>
+#include <string_view>
 
 #include "absl/base/config.h"
 #include "absl/base/internal/raw_logging.h"
 #include "absl/base/macros.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 namespace absl {
@@ -206,7 +206,7 @@ double InverseNormalSurvival(double x) {
   return upper ? z : -z;
 }
 
-bool Near(absl::string_view msg, double actual, double expected, double bound) {
+bool Near(std::string_view msg, double actual, double expected, double bound) {
   assert(bound > 0.0);
   double delta = fabs(expected - actual);
   if (delta < bound) {

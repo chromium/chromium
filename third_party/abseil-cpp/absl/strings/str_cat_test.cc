@@ -27,7 +27,6 @@
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 
 #ifdef __ANDROID__
 // Android assert messages only go to system log, so death tests cannot inspect
@@ -121,7 +120,7 @@ TEST(StrCat, Basics) {
     "std::World"
   };
 
-  absl::string_view pieces[] = {"Hello", "Cruel", "World"};
+  std::string_view pieces[] = {"Hello", "Cruel", "World"};
 
   const char* c_strs[] = {
     "Hello",
@@ -261,7 +260,7 @@ struct Mallocator {
   };
   Mallocator() = default;
   template <class U>
-  Mallocator(const Mallocator<U>&) {}  // NOLINT(runtime/explicit)
+  Mallocator(const Mallocator<U>&) {}  // NOLINT(google-explicit-constructor)
 
   T* allocate(size_t n) { return static_cast<T*>(std::malloc(n * sizeof(T))); }
   void deallocate(T* p, size_t) { std::free(p); }
@@ -358,7 +357,7 @@ TEST(StrAppend, Basics) {
     "std::World"
   };
 
-  absl::string_view pieces[] = {"Hello", "Cruel", "World"};
+  std::string_view pieces[] = {"Hello", "Cruel", "World"};
 
   const char* c_strs[] = {
     "Hello",
@@ -471,14 +470,14 @@ TEST(StrCat, VectorBoolReferenceTypes) {
 // Passing nullptr to memcpy is undefined behavior and this test
 // provides coverage of codepaths that handle empty strings with nullptrs.
 TEST(StrCat, AvoidsMemcpyWithNullptr) {
-  EXPECT_EQ(absl::StrCat(42, absl::string_view{}), "42");
+  EXPECT_EQ(absl::StrCat(42, std::string_view{}), "42");
 
   // Cover CatPieces code.
-  EXPECT_EQ(absl::StrCat(1, 2, 3, 4, 5, absl::string_view{}), "12345");
+  EXPECT_EQ(absl::StrCat(1, 2, 3, 4, 5, std::string_view{}), "12345");
 
   // Cover AppendPieces.
   std::string result;
-  absl::StrAppend(&result, 1, 2, 3, 4, 5, absl::string_view{});
+  absl::StrAppend(&result, 1, 2, 3, 4, 5, std::string_view{});
   EXPECT_EQ(result, "12345");
 }
 

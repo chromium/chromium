@@ -27,6 +27,7 @@
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -43,7 +44,6 @@
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 #include "absl/strings/substitute.h"
 
 namespace generic_logging_test {
@@ -94,12 +94,12 @@ auto IsUnprintable() {
 #endif
 }
 
-auto HasExactlyNInstancesOf(int n, absl::string_view me) {
+auto HasExactlyNInstancesOf(int n, std::string_view me) {
 #ifdef GTEST_USES_SIMPLE_RE
   (void)n;
   return HasSubstr(me);
 #else
-  absl::string_view value_m_times = "(.*$0){$1}.*";
+  std::string_view value_m_times = "(.*$0){$1}.*";
 
   return AllOf(MatchesRegex(absl::Substitute(value_m_times, me, n)),
                Not(MatchesRegex(absl::Substitute(value_m_times, me, n + 1))));
@@ -187,7 +187,7 @@ TEST(GenericPrinterTest, Strings) {
   EXPECT_EQ(expected_quotes, GenericPrintToString(std::string(R"(a"\b)")));
   const std::string expected_nonprintable = R"("\x00\xcd\n\xab")";
   EXPECT_EQ(expected_nonprintable,
-            GenericPrintToString(absl::string_view("\0\315\n\xAB", 4)));
+            GenericPrintToString(std::string_view("\0\315\n\xAB", 4)));
 }
 
 TEST(GenericPrinterTest, PreciseFloat) {

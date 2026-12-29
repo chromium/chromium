@@ -16,12 +16,12 @@
 
 #include <atomic>
 #include <cstdio>
+#include <string_view>
 
 #include "absl/base/attributes.h"
 #include "absl/base/config.h"
 #include "absl/base/internal/raw_logging.h"
 #include "absl/base/log_severity.h"
-#include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"  // IWYU pragma: keep
 #include "absl/time/time.h"
 
@@ -59,7 +59,7 @@ void SetInitialized() {
   logging_initialized.store(true, std::memory_order_release);
 }
 
-void WriteToStderr(absl::string_view message, absl::LogSeverity severity) {
+void WriteToStderr(std::string_view message, absl::LogSeverity severity) {
   if (message.empty()) return;
 #if defined(__EMSCRIPTEN__)
   // In WebAssembly, bypass filesystem emulation via fwrite.

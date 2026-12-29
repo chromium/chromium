@@ -39,7 +39,6 @@
 #include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/source_location.h"
 
 #ifdef __ANDROID__
@@ -1012,12 +1011,12 @@ TEST(LogFormatTest, WideCharArray) {
 #define ABSL_LOG_INTERNAL_UTF8_LITERAL u8"Holá €1 你好 שָׁלוֹם 👍🏻🇺🇸👩‍❤️‍💋‍👨 中"
 // clang-format on
 
-absl::string_view GetUtf8TestString() {
+std::string_view GetUtf8TestString() {
   // `u8""` forces UTF-8 encoding; MSVC will default to e.g. CP1252 (and warn)
   // without it. However, the resulting character type differs between pre-C++20
   // (`char`) and C++20 (`char8_t`). So we reinterpret_cast to `char*` and wrap
   // it in a `string_view`.
-  static const absl::string_view kUtf8TestString(
+  static const std::string_view kUtf8TestString(
       reinterpret_cast<const char*>(ABSL_LOG_INTERNAL_UTF8_LITERAL),
       sizeof(ABSL_LOG_INTERNAL_UTF8_LITERAL) - 1);
   return kUtf8TestString;
@@ -1034,7 +1033,7 @@ TYPED_TEST(WideStringLogFormatTest, NonLiterals) {
   EXPECT_CALL(test_sink, Send).Times(0);
 
   TypeParam value = ABSL_LOG_INTERNAL_WIDE_LITERAL;
-  absl::string_view utf8_value = GetUtf8TestString();
+  std::string_view utf8_value = GetUtf8TestString();
 
   EXPECT_CALL(test_sink, Send(AllOf(TextMessage(Eq(utf8_value)),
                                     ENCODED_MESSAGE(HasValues(ElementsAre(
@@ -1049,7 +1048,7 @@ TEST(WideStringLogFormatTest, StringView) {
   EXPECT_CALL(test_sink, Send).Times(0);
 
   std::wstring_view value = ABSL_LOG_INTERNAL_WIDE_LITERAL;
-  absl::string_view utf8_value = GetUtf8TestString();
+  std::string_view utf8_value = GetUtf8TestString();
 
   EXPECT_CALL(test_sink, Send(AllOf(TextMessage(Eq(utf8_value)),
                                     ENCODED_MESSAGE(HasValues(ElementsAre(
@@ -1063,7 +1062,7 @@ TEST(WideStringLogFormatTest, Literal) {
   absl::ScopedMockLog test_sink(absl::MockLogDefault::kDisallowUnexpected);
   EXPECT_CALL(test_sink, Send).Times(0);
 
-  absl::string_view utf8_value = GetUtf8TestString();
+  std::string_view utf8_value = GetUtf8TestString();
 
   EXPECT_CALL(test_sink, Send(AllOf(TextMessage(Eq(utf8_value)),
                                     ENCODED_MESSAGE(HasValues(ElementsAre(
@@ -1082,7 +1081,7 @@ TYPED_TEST(WideStringLogFormatTest, IsolatedLowSurrogatesAreReplaced) {
 
   TypeParam value = L"AAA \xDC00 BBB";
   // NOLINTNEXTLINE(readability/utf8)
-  absl::string_view utf8_value = "AAA � BBB";
+  std::string_view utf8_value = "AAA � BBB";
 
   EXPECT_CALL(test_sink, Send(AllOf(TextMessage(Eq(utf8_value)),
                                     ENCODED_MESSAGE(HasValues(ElementsAre(
@@ -1099,7 +1098,7 @@ TYPED_TEST(WideStringLogFormatTest,
 
   TypeParam value = L"AAA \xD800 BBB";
   // NOLINTNEXTLINE(readability/utf8)
-  absl::string_view utf8_value = "AAA � BBB";
+  std::string_view utf8_value = "AAA � BBB";
   // Currently, this is "AAA \xF0\x90 BBB".
 
   EXPECT_CALL(test_sink, Send(AllOf(TextMessage(Eq(utf8_value)),
@@ -1117,7 +1116,7 @@ TYPED_TEST(WideStringLogFormatTest,
 
   TypeParam value = L"AAA \xD800\xD800 BBB";
   // NOLINTNEXTLINE(readability/utf8)
-  absl::string_view utf8_value = "AAA �� BBB";
+  std::string_view utf8_value = "AAA �� BBB";
   // Currently, this is "AAA \xF0\x90\xF0\x90 BBB".
 
   EXPECT_CALL(test_sink, Send(AllOf(TextMessage(Eq(utf8_value)),
@@ -1135,7 +1134,7 @@ TYPED_TEST(WideStringLogFormatTest,
 
   TypeParam value = L"AAA \xD800\xD800\xDC00 BBB";
   // NOLINTNEXTLINE(readability/utf8)
-  absl::string_view utf8_value = "AAA �𐀀 BBB";
+  std::string_view utf8_value = "AAA �𐀀 BBB";
   // Currently, this is "AAA \xF0\x90𐀀 BBB".
 
   EXPECT_CALL(test_sink, Send(AllOf(TextMessage(Eq(utf8_value)),
@@ -1153,7 +1152,7 @@ TYPED_TEST(WideStringLogFormatTest,
 
   TypeParam value = L"AAA \xD800";
   // NOLINTNEXTLINE(readability/utf8)
-  absl::string_view utf8_value = "AAA �";
+  std::string_view utf8_value = "AAA �";
   // Currently, this is "AAA \xF0\x90".
 
   EXPECT_CALL(test_sink, Send(AllOf(TextMessage(Eq(utf8_value)),
@@ -1731,9 +1730,9 @@ TEST(ManipulatorLogFormatTest, Ends) {
 
   EXPECT_CALL(test_sink,
               Send(AllOf(TextMessage(MatchesOstream(comparison_stream)),
-                         TextMessage(Eq(absl::string_view("\0", 1))),
+                         TextMessage(Eq(std::string_view("\0", 1))),
                          ENCODED_MESSAGE(HasValues(ElementsAre(
-                             ValueWithStr(Eq(absl::string_view("\0", 1)))))))));
+                             ValueWithStr(Eq(std::string_view("\0", 1)))))))));
 
   test_sink.StartCapturingLogs();
   LOG(INFO) << std::ends;
@@ -2070,7 +2069,7 @@ TEST(StructuredLoggingOverflowTest, TruncatesWideStrings) {
 }
 
 struct StringLike {
-  absl::string_view data;
+  std::string_view data;
 };
 std::ostream& operator<<(std::ostream& os, StringLike str) {
   return os << str.data;
@@ -2108,7 +2107,7 @@ size_t MaxLogFieldLengthNoPrefix() {
     void Send(const absl::LogEntry& entry) override {
       CHECK(!size_.has_value());
       CHECK_EQ(entry.text_message().find_first_not_of('x'),
-               absl::string_view::npos);
+               std::string_view::npos);
       size_.emplace(entry.text_message().size());
     }
     size_t size() const {

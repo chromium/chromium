@@ -21,6 +21,7 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 
 #include "absl/base/attributes.h"
 #include "absl/base/config.h"
@@ -86,7 +87,7 @@
   do {                                                             \
     if (ABSL_PREDICT_FALSE(!(condition))) {                        \
       std::string death_message = "Check " #condition " failed: "; \
-      death_message += std::string(message);                       \
+      death_message += std::string_view(message);                  \
       ABSL_INTERNAL_LOG(FATAL, death_message);                     \
     }                                                              \
   } while (0)
@@ -134,7 +135,7 @@ void RawLog(absl::LogSeverity severity, const char* file, int line,
 
 // Writes the provided buffer directly to stderr, in a signal-safe, low-level
 // manner.  Preserves errno.
-void AsyncSignalSafeWriteError(const char* s, size_t len);
+void AsyncSignalSafeWriteError(std::string_view s);
 
 // compile-time function to get the "base" filename, that is, the part of
 // a filename after the last "/" or "\" path separator.  The search starts at
@@ -195,12 +196,9 @@ using AbortHook = void (*)(const char* file, int line, const char* buf_start,
                            const char* prefix_end, const char* buf_end);
 
 // Internal logging function for ABSL_INTERNAL_LOG to dispatch to.
-//
-// TODO(gfalcon): When string_view no longer depends on base, change this
-// interface to take its message as a string_view instead.
 using InternalLogFunction = void (*)(absl::LogSeverity severity,
                                      const char* file, int line,
-                                     const std::string& message);
+                                     std::string_view message);
 
 ABSL_INTERNAL_ATOMIC_HOOK_ATTRIBUTES ABSL_DLL extern base_internal::AtomicHook<
     InternalLogFunction>

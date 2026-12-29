@@ -1040,7 +1040,7 @@ class AnySpan<T>::const_iterator
 
   // Support conversion from mutable iterators.
   // NOLINTNEXTLINE(google-explicit-constructor)
-  const_iterator(const iterator& other)  // NOLINT(runtime/explicit)
+  const_iterator(const iterator& other)
       : Base(other.container_, other.index_) {}
 
  private:

@@ -345,11 +345,11 @@ class CordBuffer {
     }
 
     // Returns the internal SSO data value.
-    absl::string_view short_value() const {
+    std::string_view short_value() const {
       assert(is_short());
       const size_t length = short_length();
       absl::base_internal::HardeningAssertLE(length, sizeof(short_rep.data));
-      absl::string_view value(short_rep.data, sizeof(short_rep.data));
+      std::string_view value(short_rep.data, sizeof(short_rep.data));
       value.remove_suffix(value.size() - length);
       return value;
     }
@@ -444,7 +444,7 @@ class CordBuffer {
   // `short_value` to the inlined data value. In either case, the current
   // instance length is reset to zero.
   // This method is intended to be used by Cord internal functions only.
-  cord_internal::CordRep* ConsumeValue(absl::string_view& short_value) {
+  cord_internal::CordRep* ConsumeValue(std::string_view& short_value) {
     cord_internal::CordRep* rep = nullptr;
     if (rep_.is_short()) {
       short_value = rep_.short_value();

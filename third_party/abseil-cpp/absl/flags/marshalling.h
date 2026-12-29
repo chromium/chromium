@@ -146,7 +146,7 @@
 //   // Parses an OutputMode from the command line flag value `text`. Returns
 //   // `true` and sets `*mode` on success; returns `false` and sets `*error`
 //   // on failure.
-//   bool AbslParseFlag(absl::string_view text,
+//   bool AbslParseFlag(std::string_view text,
 //                      OutputMode* mode,
 //                      std::string* error) {
 //     if (text == "plaintext") {
@@ -192,7 +192,7 @@
 //     std::pair<int, std::string> my_flag_data;
 //   };
 //
-//   bool AbslParseFlag(absl::string_view text, MyFlagType* flag,
+//   bool AbslParseFlag(std::string_view text, MyFlagType* flag,
 //                      std::string* err);
 //
 //   std::string AbslUnparseFlag(const MyFlagType&);
@@ -201,9 +201,9 @@
 //   // `absl::ParseFlag()` on its constituent `int` and `std::string` types
 //   // (which have built-in Abseil flag support).
 //
-//   bool AbslParseFlag(absl::string_view text, MyFlagType* flag,
+//   bool AbslParseFlag(std::string_view text, MyFlagType* flag,
 //                      std::string* err) {
-//     std::pair<absl::string_view, absl::string_view> tokens =
+//     std::pair<std::string_view, std::string_view> tokens =
 //         absl::StrSplit(text, ',');
 //     if (!absl::ParseFlag(tokens.first, &flag->my_flag_data.first, err))
 //         return false;
@@ -237,54 +237,51 @@ ABSL_NAMESPACE_BEGIN
 // Forward declaration to be used inside composable flag parse/unparse
 // implementations
 template <typename T>
-inline bool ParseFlag(absl::string_view input, T* dst, std::string* error);
+inline bool ParseFlag(std::string_view input, T* dst, std::string* error);
 template <typename T>
 inline std::string UnparseFlag(const T& v);
 
 namespace flags_internal {
 
 // Overloads of `AbslParseFlag()` and `AbslUnparseFlag()` for fundamental types.
-bool AbslParseFlag(absl::string_view, bool*, std::string*);
-bool AbslParseFlag(absl::string_view, short*, std::string*);           // NOLINT
-bool AbslParseFlag(absl::string_view, unsigned short*, std::string*);  // NOLINT
-bool AbslParseFlag(absl::string_view, int*, std::string*);             // NOLINT
-bool AbslParseFlag(absl::string_view, unsigned int*, std::string*);    // NOLINT
-bool AbslParseFlag(absl::string_view, long*, std::string*);            // NOLINT
-bool AbslParseFlag(absl::string_view, unsigned long*, std::string*);   // NOLINT
-bool AbslParseFlag(absl::string_view, long long*, std::string*);       // NOLINT
-bool AbslParseFlag(absl::string_view, unsigned long long*,             // NOLINT
+bool AbslParseFlag(std::string_view, bool*, std::string*);
+bool AbslParseFlag(std::string_view, short*, std::string*);           // NOLINT
+bool AbslParseFlag(std::string_view, unsigned short*, std::string*);  // NOLINT
+bool AbslParseFlag(std::string_view, int*, std::string*);             // NOLINT
+bool AbslParseFlag(std::string_view, unsigned int*, std::string*);    // NOLINT
+bool AbslParseFlag(std::string_view, long*, std::string*);            // NOLINT
+bool AbslParseFlag(std::string_view, unsigned long*, std::string*);   // NOLINT
+bool AbslParseFlag(std::string_view, long long*, std::string*);       // NOLINT
+bool AbslParseFlag(std::string_view, unsigned long long*,             // NOLINT
                    std::string*);
-bool AbslParseFlag(absl::string_view, absl::int128*, std::string*);    // NOLINT
-bool AbslParseFlag(absl::string_view, absl::uint128*, std::string*);   // NOLINT
-bool AbslParseFlag(absl::string_view, float*, std::string*);
-bool AbslParseFlag(absl::string_view, double*, std::string*);
-bool AbslParseFlag(absl::string_view, std::string*, std::string*);
-bool AbslParseFlag(absl::string_view, std::vector<short>*,             // NOLINT
+bool AbslParseFlag(std::string_view, absl::int128*, std::string*);   // NOLINT
+bool AbslParseFlag(std::string_view, absl::uint128*, std::string*);  // NOLINT
+bool AbslParseFlag(std::string_view, float*, std::string*);
+bool AbslParseFlag(std::string_view, double*, std::string*);
+bool AbslParseFlag(std::string_view, std::string*, std::string*);
+bool AbslParseFlag(std::string_view, std::vector<short>*,  // NOLINT
                    std::string*);
-bool AbslParseFlag(absl::string_view, std::vector<unsigned short>*,    // NOLINT
+bool AbslParseFlag(std::string_view, std::vector<unsigned short>*,  // NOLINT
                    std::string*);
-bool AbslParseFlag(absl::string_view, std::vector<int>*, std::string*);
-bool AbslParseFlag(absl::string_view, std::vector<unsigned int>*,
+bool AbslParseFlag(std::string_view, std::vector<int>*, std::string*);
+bool AbslParseFlag(std::string_view, std::vector<unsigned int>*, std::string*);
+bool AbslParseFlag(std::string_view, std::vector<long>*,  // NOLINT
                    std::string*);
-bool AbslParseFlag(absl::string_view, std::vector<long>*,              // NOLINT
+bool AbslParseFlag(std::string_view, std::vector<unsigned long>*,  // NOLINT
                    std::string*);
-bool AbslParseFlag(absl::string_view, std::vector<unsigned long>*,     // NOLINT
+bool AbslParseFlag(std::string_view, std::vector<long long>*,  // NOLINT
                    std::string*);
-bool AbslParseFlag(absl::string_view, std::vector<long long>*,         // NOLINT
-                   std::string*);
-bool AbslParseFlag(absl::string_view,
+bool AbslParseFlag(std::string_view,
                    std::vector<unsigned long long>*,  // NOLINT
                    std::string*);
-bool AbslParseFlag(absl::string_view, std::vector<absl::int128>*,
-                   std::string*);
-bool AbslParseFlag(absl::string_view, std::vector<absl::uint128>*,
-                   std::string*);
-bool AbslParseFlag(absl::string_view, std::vector<float>*, std::string*);
-bool AbslParseFlag(absl::string_view, std::vector<double>*, std::string*);
-bool AbslParseFlag(absl::string_view, std::vector<std::string>*, std::string*);
+bool AbslParseFlag(std::string_view, std::vector<absl::int128>*, std::string*);
+bool AbslParseFlag(std::string_view, std::vector<absl::uint128>*, std::string*);
+bool AbslParseFlag(std::string_view, std::vector<float>*, std::string*);
+bool AbslParseFlag(std::string_view, std::vector<double>*, std::string*);
+bool AbslParseFlag(std::string_view, std::vector<std::string>*, std::string*);
 
 template <typename T>
-bool AbslParseFlag(absl::string_view text, std::optional<T>* f,
+bool AbslParseFlag(std::string_view text, std::optional<T>* f,
                    std::string* err) {
   if (text.empty()) {
     *f = std::nullopt;
@@ -298,16 +295,16 @@ bool AbslParseFlag(absl::string_view text, std::optional<T>* f,
 }
 
 template <typename T>
-bool InvokeParseFlag(absl::string_view input, T* dst, std::string* err) {
+bool InvokeParseFlag(std::string_view input, T* dst, std::string* err) {
   // Comment on next line provides a good compiler error message if T
-  // does not have AbslParseFlag(absl::string_view, T*, std::string*).
+  // does not have AbslParseFlag(std::string_view, T*, std::string*).
   return AbslParseFlag(input, dst, err);  // Is T missing AbslParseFlag?
 }
 
 // Strings and std:: containers do not have the same overload resolution
 // considerations as fundamental types. Naming these 'AbslUnparseFlag' means we
 // can avoid the need for additional specializations of Unparse (below).
-std::string AbslUnparseFlag(absl::string_view v);
+std::string AbslUnparseFlag(std::string_view v);
 std::string AbslUnparseFlag(const std::vector<short>&);               // NOLINT
 std::string AbslUnparseFlag(const std::vector<unsigned short>&);      // NOLINT
 std::string AbslUnparseFlag(const std::vector<int>&);                 // NOLINT
@@ -361,7 +358,7 @@ std::string Unparse(double v);
 // constituent types which already have Abseil flag support, may need to call
 // `absl::ParseFlag()` on those consituent string values. (See above.)
 template <typename T>
-inline bool ParseFlag(absl::string_view input, T* dst, std::string* error) {
+inline bool ParseFlag(std::string_view input, T* dst, std::string* error) {
   return flags_internal::InvokeParseFlag(input, dst, error);
 }
 
@@ -383,7 +380,7 @@ inline std::string UnparseFlag(const T& v) {
 // definition because it is layered below flags.  See proper documentation in
 // base/log_severity.h.
 enum class LogSeverity : int;
-bool AbslParseFlag(absl::string_view, absl::LogSeverity*, std::string*);
+bool AbslParseFlag(std::string_view, absl::LogSeverity*, std::string*);
 std::string AbslUnparseFlag(absl::LogSeverity);
 
 ABSL_NAMESPACE_END

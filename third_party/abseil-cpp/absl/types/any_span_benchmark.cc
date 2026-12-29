@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <deque>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -23,7 +24,6 @@
 #include "absl/base/internal/raw_logging.h"
 #include "absl/flags/flag.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/any_span.h"
 #include "absl/types/span.h"
 #include "benchmark/benchmark.h"

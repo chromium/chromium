@@ -16,6 +16,7 @@
 
 #include <cassert>
 #include <cstddef>
+#include <string_view>
 
 #include "absl/base/config.h"
 #include "absl/strings/internal/cord_data_edge.h"
@@ -23,14 +24,13 @@
 #include "absl/strings/internal/cord_rep_btree.h"
 #include "absl/strings/internal/cord_rep_btree_navigator.h"
 #include "absl/strings/internal/cord_rep_flat.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
 namespace cord_internal {
 
-absl::string_view CordRepBtreeReader::Read(size_t n, size_t chunk_size,
-                                           CordRep*& tree) {
+std::string_view CordRepBtreeReader::Read(size_t n, size_t chunk_size,
+                                          CordRep*& tree) {
   assert(chunk_size <= navigator_.Current()->length);
 
   // If chunk_size is non-zero, we need to start inside last returned edge.

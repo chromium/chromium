@@ -21,6 +21,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gmock/gmock.h"
@@ -39,7 +40,6 @@
 #include "absl/log/log.h"
 #include "absl/memory/memory.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -492,7 +492,7 @@ TEST(Symbolize, ForEachSection) {
 
   std::vector<std::string> sections;
   ASSERT_TRUE(absl::debugging_internal::ForEachSection(
-      fd, [&sections](const absl::string_view name, const ElfW(Shdr) &) {
+      fd, [&sections](const std::string_view name, const ElfW(Shdr) &) {
         sections.emplace_back(name);
         return true;
       }));
@@ -564,7 +564,7 @@ static std::string MakeElfWithSymtabEntSize(uint64_t sym_entsize) {
 // and unlinks it upon destruction.
 class TempFile {
  public:
-  explicit TempFile(absl::string_view content) {
+  explicit TempFile(std::string_view content) {
     std::string dir = testing::TempDir();
     if (dir.empty() || dir.back() != '/') {
       dir.push_back('/');

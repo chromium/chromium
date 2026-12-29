@@ -21,6 +21,7 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -35,7 +36,6 @@
 #include "absl/log/internal/test_helpers.h"
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_split.h"
-#include "absl/strings/string_view.h"
 #include "absl/time/civil_time.h"
 #include "absl/time/time.h"
 #include "absl/types/span.h"
@@ -57,10 +57,10 @@ namespace log_internal {
 
 class LogEntryTestPeer {
  public:
-  LogEntryTestPeer(absl::string_view base_filename, int line, bool prefix,
-                   absl::LogSeverity severity, absl::string_view timestamp,
+  LogEntryTestPeer(std::string_view base_filename, int line, bool prefix,
+                   absl::LogSeverity severity, std::string_view timestamp,
                    absl::LogEntry::tid_t tid, PrefixFormat format,
-                   absl::string_view text_message)
+                   std::string_view text_message)
       : format_{format}, buf_(15000, '\0') {
     entry_.base_filename_ = base_filename;
     entry_.line_ = line;
@@ -73,7 +73,7 @@ class LogEntryTestPeer {
         IsTrue())
         << "Failed to parse time " << timestamp << ": " << time_err;
     entry_.tid_ = tid;
-    std::pair<absl::string_view, std::string> timestamp_bits =
+    std::pair<std::string_view, std::string> timestamp_bits =
         absl::StrSplit(timestamp, absl::ByChar('.'));
     EXPECT_THAT(absl::ParseCivilTime(timestamp_bits.first, &ci_.cs), IsTrue())
         << "Failed to parse time " << timestamp_bits.first;

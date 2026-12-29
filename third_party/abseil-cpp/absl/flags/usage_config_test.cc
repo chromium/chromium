@@ -16,12 +16,12 @@
 #include "absl/flags/usage_config.h"
 
 #include <string>
+#include <string_view>
 
 #include "gtest/gtest.h"
 #include "absl/flags/internal/path_util.h"
 #include "absl/flags/internal/program_name.h"
 #include "absl/strings/match.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -37,25 +37,25 @@ class FlagsUsageConfigTest : public testing::Test {
 
 namespace flags = absl::flags_internal;
 
-bool TstContainsHelpshortFlags(absl::string_view f) {
+bool TstContainsHelpshortFlags(std::string_view f) {
   return absl::StartsWith(flags::Basename(f), "progname.");
 }
 
-bool TstContainsHelppackageFlags(absl::string_view f) {
+bool TstContainsHelppackageFlags(std::string_view f) {
   return absl::EndsWith(flags::Package(f), "aaa/");
 }
 
-bool TstContainsHelpFlags(absl::string_view f) {
+bool TstContainsHelpFlags(std::string_view f) {
   return absl::EndsWith(flags::Package(f), "zzz/");
 }
 
 std::string TstVersionString() { return "program 1.0.0"; }
 
-std::string TstNormalizeFilename(absl::string_view filename) {
+std::string TstNormalizeFilename(std::string_view filename) {
   return std::string(filename.substr(2));
 }
 
-void TstReportUsageMessage(absl::string_view msg) {}
+void TstReportUsageMessage(std::string_view msg) {}
 
 // --------------------------------------------------------------------
 

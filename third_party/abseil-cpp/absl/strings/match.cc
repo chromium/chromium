@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include "absl/algorithm/container.h"
 #include "absl/base/attributes.h"
@@ -30,13 +31,12 @@
 #include "absl/strings/ascii.h"
 #include "absl/strings/internal/memutil.h"
 #include "absl/strings/internal/string_search.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
 
-bool EqualsIgnoreCase(absl::string_view piece1,
-                      absl::string_view piece2) noexcept {
+bool EqualsIgnoreCase(std::string_view piece1,
+                      std::string_view piece2) noexcept {
   return (piece1.size() == piece2.size() &&
           0 == absl::strings_internal::memcasecmp(piece1.data(), piece2.data(),
                                                   piece1.size()));
@@ -86,8 +86,7 @@ template <bool kIgnoreCase>
 inline bool SliceEquals(const char* a, const char* b, size_t len) noexcept {
   if (len == 0) return true;
   if constexpr (kIgnoreCase) {
-    return EqualsIgnoreCase(absl::string_view(a, len),
-                            absl::string_view(b, len));
+    return EqualsIgnoreCase(std::string_view(a, len), std::string_view(b, len));
   } else {
     return std::char_traits<char>::compare(a, b, len) == 0;
   }
@@ -123,7 +122,7 @@ struct MaximalSuffixResult {
 // `start` (in [0, m)) is the starting index of that suffix and `period` is its
 // smallest period.
 template <bool kIgnoreCase, bool kReverseOrder>
-MaximalSuffixResult MaximalSuffix(absl::string_view needle) noexcept {
+MaximalSuffixResult MaximalSuffix(std::string_view needle) noexcept {
   assert(needle.size() <= static_cast<size_t>(PTRDIFF_MAX));
   const ptrdiff_t m = static_cast<ptrdiff_t>(needle.size());
   const char* const ptr = needle.data();
@@ -176,7 +175,7 @@ struct CriticalSplit {
 // Returns `{c, period}`, where `period` is the repeating period of `v` (and
 // thus `needle`'s smallest global period whenever `u` repeats at `period`).
 template <bool kIgnoreCase>
-inline CriticalSplit CriticalFactorization(absl::string_view needle) noexcept {
+inline CriticalSplit CriticalFactorization(std::string_view needle) noexcept {
   const MaximalSuffixResult s1 = MaximalSuffix<kIgnoreCase, false>(needle);
   const MaximalSuffixResult s2 = MaximalSuffix<kIgnoreCase, true>(needle);
   const MaximalSuffixResult best = s1.start > s2.start ? s1 : s2;
@@ -190,7 +189,7 @@ inline CriticalSplit CriticalFactorization(absl::string_view needle) noexcept {
 // verifying the left half, and remembering matched prefix overlap across
 // shifts—while still reusing `FindBMH`'s `shift` table to skip windows.
 // Returns the starting index of the first match in `haystack`, or
-// `absl::string_view::npos` if not found.
+// `std::string_view::npos` if not found.
 //
 // Preconditions:
 //   * `haystack.size() >= needle.size()` and `needle.size() >= 3`.
@@ -201,8 +200,8 @@ inline CriticalSplit CriticalFactorization(absl::string_view needle) noexcept {
 //     `b` matches `needle.back()` (required because the right-half scan skips
 //     index `m - 1`).
 template <bool kIgnoreCase>
-ABSL_ATTRIBUTE_NOINLINE size_t FindTwoWay(absl::string_view haystack,
-                                          absl::string_view needle,
+ABSL_ATTRIBUTE_NOINLINE size_t FindTwoWay(std::string_view haystack,
+                                          std::string_view needle,
                                           const std::array<uint8_t, 256>& shift,
                                           uint8_t default_shift) noexcept {
   assert(haystack.size() >= needle.size());
@@ -311,7 +310,7 @@ ABSL_ATTRIBUTE_NOINLINE size_t FindTwoWay(absl::string_view haystack,
       memory = m - tw_shift;
     }
   }
-  return absl::string_view::npos;
+  return std::string_view::npos;
 }
 
 // Boyer-Moore-Horspool search used directly by `StrContainsIgnoreCase` for
@@ -319,15 +318,15 @@ ABSL_ATTRIBUTE_NOINLINE size_t FindTwoWay(absl::string_view haystack,
 // table with a 0-sentinel skip loop so non-matching end characters advance
 // quickly, and escalates to `FindTwoWay` once failed interior comparisons
 // accumulate. Returns the starting index of the first match in `haystack`, or
-// `absl::string_view::npos` if not found.
+// `std::string_view::npos` if not found.
 //
 // Preconditions: `haystack.size() >= needle.size()` and `needle.size() >= 3`.
 //
 // Marked `ABSL_ATTRIBUTE_NOINLINE` so fast-path callers never pay the 256-byte
 // stack frame allocation for the shift table.
 template <bool kIgnoreCase>
-ABSL_ATTRIBUTE_NOINLINE size_t FindBMH(absl::string_view haystack,
-                                       absl::string_view needle) noexcept {
+ABSL_ATTRIBUTE_NOINLINE size_t FindBMH(std::string_view haystack,
+                                       std::string_view needle) noexcept {
   assert(haystack.size() >= needle.size());
   assert(needle.size() >= 3);
   const size_t n = haystack.size();
@@ -435,11 +434,11 @@ ABSL_ATTRIBUTE_NOINLINE size_t FindBMH(absl::string_view haystack,
         if (failed_interior_bytes >= 256) {
           pos += skip;
           if (pos > limit) {
-            return absl::string_view::npos;
+            return std::string_view::npos;
           }
           const size_t rel = FindTwoWay<kIgnoreCase>(
               haystack.substr(pos), needle, shift, default_shift);
-          return rel == absl::string_view::npos ? rel : pos + rel;
+          return rel == std::string_view::npos ? rel : pos + rel;
         }
       }
 
@@ -447,7 +446,7 @@ ABSL_ATTRIBUTE_NOINLINE size_t FindBMH(absl::string_view haystack,
     } while (pos <= limit &&
              shift[static_cast<unsigned char>(hay_last[pos])] == 0);
   }
-  return absl::string_view::npos;
+  return std::string_view::npos;
 }
 
 }  // namespace
@@ -457,7 +456,7 @@ namespace strings_internal {
 // Finds the shortest repeating period `p <= needle.size() / 2` (or 0 if none)
 // via critical factorization: the right half's period is the smallest global
 // period whenever the left half repeats at that same period.
-size_t ComputeShortPeriod(absl::string_view needle) noexcept {
+size_t ComputeShortPeriod(std::string_view needle) noexcept {
   const size_t m = needle.size();
   if (m < 2) return 0;
   const CriticalSplit factor = CriticalFactorization<false>(needle);
@@ -474,12 +473,12 @@ size_t ComputeShortPeriod(absl::string_view needle) noexcept {
 // before comparing the middle, and escalates through a one-shot
 // `std::char_traits<char>::find` on `needle.back()` to `FindBMH` when
 // false-positive comparisons outpace forward progress. Returns the starting
-// index of the first match in `haystack`, or `absl::string_view::npos` if not
+// index of the first match in `haystack`, or `std::string_view::npos` if not
 // found.
 //
 // Preconditions: `needle.size() >= 2` and `haystack.size() > needle.size()`.
-size_t FindSubstringImpl(absl::string_view haystack,
-                         absl::string_view needle) noexcept {
+size_t FindSubstringImpl(std::string_view haystack,
+                         std::string_view needle) noexcept {
   assert(needle.size() >= 2);
   assert(haystack.size() > needle.size());
   assert(haystack.size() <= static_cast<size_t>(PTRDIFF_MAX));
@@ -502,7 +501,7 @@ size_t FindSubstringImpl(absl::string_view haystack,
     const char* match_first = std::char_traits<char>::find(
         haystack.data() + pos, limit - pos + 1, first_needle);
     if (match_first == nullptr) {
-      return absl::string_view::npos;
+      return std::string_view::npos;
     }
     assert(match_first >= haystack.data() + pos);
     const size_t match_pos = static_cast<size_t>(match_first - haystack.data());
@@ -525,12 +524,12 @@ size_t FindSubstringImpl(absl::string_view haystack,
         (limit - match_pos >= kEscalateMinRemaining ||
          needle.size() >= kEscalateLongNeedle)) {
       if (pos > limit) {
-        return absl::string_view::npos;
+        return std::string_view::npos;
       }
       const char* match_last = std::char_traits<char>::find(
           hay_last + pos, limit - match_pos, last_needle);
       if (match_last == nullptr) {
-        return absl::string_view::npos;
+        return std::string_view::npos;
       }
       assert(match_last >= hay_last + pos);
       pos = static_cast<size_t>(match_last - hay_last);
@@ -543,16 +542,16 @@ size_t FindSubstringImpl(absl::string_view haystack,
         continue;
       }
       const size_t rel = FindBMH<false>(haystack.substr(pos), needle);
-      return rel == absl::string_view::npos ? rel : pos + rel;
+      return rel == std::string_view::npos ? rel : pos + rel;
     }
   }
-  return absl::string_view::npos;
+  return std::string_view::npos;
 }
 
 }  // namespace strings_internal
 
-bool StrContainsIgnoreCase(absl::string_view haystack,
-                           absl::string_view needle) noexcept {
+bool StrContainsIgnoreCase(std::string_view haystack,
+                           std::string_view needle) noexcept {
   const size_t n = haystack.size();
   const size_t m = needle.size();
   if (m == 0) return true;
@@ -584,11 +583,10 @@ bool StrContainsIgnoreCase(absl::string_view haystack,
     return false;
   }
 
-  return FindBMH<true>(haystack, needle) != absl::string_view::npos;
+  return FindBMH<true>(haystack, needle) != std::string_view::npos;
 }
 
-bool StrContainsIgnoreCase(absl::string_view haystack,
-                           char needle) noexcept {
+bool StrContainsIgnoreCase(std::string_view haystack, char needle) noexcept {
   char upper_needle = absl::ascii_toupper(static_cast<unsigned char>(needle));
   char lower_needle = absl::ascii_tolower(static_cast<unsigned char>(needle));
   if (upper_needle == lower_needle) {
@@ -601,27 +599,27 @@ bool StrContainsIgnoreCase(absl::string_view haystack,
     return false;
   }
   const char both_cstr[3] = {lower_needle, upper_needle, '\0'};
-  return haystack.find_first_of(both_cstr) != absl::string_view::npos;
+  return haystack.find_first_of(both_cstr) != std::string_view::npos;
 }
 
-bool StartsWithIgnoreCase(absl::string_view text,
-                          absl::string_view prefix) noexcept {
+bool StartsWithIgnoreCase(std::string_view text,
+                          std::string_view prefix) noexcept {
   return (text.size() >= prefix.size()) &&
          EqualsIgnoreCase(text.substr(0, prefix.size()), prefix);
 }
 
-bool EndsWithIgnoreCase(absl::string_view text,
-                        absl::string_view suffix) noexcept {
+bool EndsWithIgnoreCase(std::string_view text,
+                        std::string_view suffix) noexcept {
   return (text.size() >= suffix.size()) &&
          EqualsIgnoreCase(text.substr(text.size() - suffix.size()), suffix);
 }
 
-absl::string_view FindLongestCommonPrefix(absl::string_view a,
-                                          absl::string_view b) {
-  const absl::string_view::size_type limit = std::min(a.size(), b.size());
+std::string_view FindLongestCommonPrefix(std::string_view a,
+                                         std::string_view b) {
+  const std::string_view::size_type limit = std::min(a.size(), b.size());
   const char* const pa = a.data();
   const char* const pb = b.data();
-  absl::string_view::size_type count = (unsigned) 0;
+  std::string_view::size_type count = (unsigned)0;
 
   if (ABSL_PREDICT_FALSE(limit < 8)) {
     while (ABSL_PREDICT_TRUE(count + 2 <= limit)) {
@@ -629,14 +627,14 @@ absl::string_view FindLongestCommonPrefix(absl::string_view a,
                            absl::little_endian::Load16(pb + count);
       if (ABSL_PREDICT_FALSE(xor_bytes != 0)) {
         if (ABSL_PREDICT_TRUE((xor_bytes & 0xff) == 0)) ++count;
-        return absl::string_view(pa, count);
+        return std::string_view(pa, count);
       }
       count += 2;
     }
     if (ABSL_PREDICT_TRUE(count != limit)) {
       if (ABSL_PREDICT_TRUE(pa[count] == pb[count])) ++count;
     }
-    return absl::string_view(pa, count);
+    return std::string_view(pa, count);
   }
 
   do {
@@ -644,7 +642,7 @@ absl::string_view FindLongestCommonPrefix(absl::string_view a,
                          absl::little_endian::Load64(pb + count);
     if (ABSL_PREDICT_FALSE(xor_bytes != 0)) {
       count += static_cast<uint64_t>(absl::countr_zero(xor_bytes) >> 3);
-      return absl::string_view(pa, count);
+      return std::string_view(pa, count);
     }
     count += 8;
   } while (ABSL_PREDICT_TRUE(count + 8 < limit));
@@ -654,26 +652,26 @@ absl::string_view FindLongestCommonPrefix(absl::string_view a,
                        absl::little_endian::Load64(pb + count);
   if (ABSL_PREDICT_TRUE(xor_bytes != 0)) {
     count += static_cast<uint64_t>(absl::countr_zero(xor_bytes) >> 3);
-    return absl::string_view(pa, count);
+    return std::string_view(pa, count);
   }
-  return absl::string_view(pa, limit);
+  return std::string_view(pa, limit);
 }
 
-absl::string_view FindLongestCommonSuffix(absl::string_view a,
-                                          absl::string_view b) {
-  const absl::string_view::size_type limit = std::min(a.size(), b.size());
-  if (limit == 0) return absl::string_view();
+std::string_view FindLongestCommonSuffix(std::string_view a,
+                                         std::string_view b) {
+  const std::string_view::size_type limit = std::min(a.size(), b.size());
+  if (limit == 0) return std::string_view();
 
   const char* pa = a.data() + a.size() - 1;
   const char* pb = b.data() + b.size() - 1;
-  absl::string_view::size_type count = (unsigned) 0;
+  std::string_view::size_type count = (unsigned)0;
   while (count < limit && *pa == *pb) {
     --pa;
     --pb;
     ++count;
   }
 
-  return absl::string_view(++pa, count);
+  return std::string_view(++pa, count);
 }
 
 ABSL_NAMESPACE_END

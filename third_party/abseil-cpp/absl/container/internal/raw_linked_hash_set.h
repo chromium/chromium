@@ -29,6 +29,8 @@
 #include "absl/base/config.h"
 #include "absl/container/flat_hash_set.h"
 #include "absl/container/internal/common.h"
+#include "absl/container/internal/hash_function_defaults.h"
+#include "absl/hash/hash.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -110,7 +112,7 @@ class raw_linked_hash_set {
 
   using ListType = std::list<value_type, allocator_type>;
 
-  template <class Fn>
+  template <class Fn, bool kUseHashWithSeed = false>
   class Wrapped {
     template <typename K>
     static const K& ToKey(const K& k) {
@@ -123,7 +125,7 @@ class raw_linked_hash_set {
       return Policy::key(*it);
     }
 
-    Fn fn_;
+    ABSL_ATTRIBUTE_NO_UNIQUE_ADDRESS Fn fn_;
 
     friend raw_linked_hash_set;
 
@@ -136,13 +138,21 @@ class raw_linked_hash_set {
     template <class... Args>
     auto operator()(Args&&... args) const
         -> decltype(this->fn_(ToKey(args)...)) {
-      return fn_(ToKey(args)...);
+      if constexpr (kUseHashWithSeed) {
+        // Pass seed 0 because `flat_hash_set` XORs its per-table seed into the
+        // returned hash.
+        return absl::hash_internal::HashWithSeed().hash(fn_, ToKey(args)...,
+                                                        /*seed=*/0);
+      } else {
+        return fn_(ToKey(args)...);
+      }
     }
   };
 
-  using SetType =
-      absl::flat_hash_set<typename ListType::iterator, Wrapped<hasher>,
-                          Wrapped<key_equal>, allocator_type>;
+  using WrappedHash = Wrapped<hasher, IsAbslHash<hasher, key_type>()>;
+  using WrappedEq = Wrapped<key_equal>;
+  using SetType = absl::flat_hash_set<typename ListType::iterator, WrappedHash,
+                                      WrappedEq, allocator_type>;
 
  public:
   using iterator =
@@ -168,8 +178,7 @@ class raw_linked_hash_set {
                                const hasher& hash = hasher(),
                                const key_equal& eq = key_equal(),
                                const allocator_type& alloc = allocator_type())
-      : set_(reservation_size, Wrapped<hasher>(hash), Wrapped<key_equal>(eq),
-             alloc),
+      : set_(reservation_size, WrappedHash(hash), WrappedEq(eq), alloc),
         list_(alloc) {}
 
   raw_linked_hash_set(size_t reservation_size, const hasher& hash,

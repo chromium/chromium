@@ -79,7 +79,7 @@ class LogStreamer final {
   //
   // Creates a LogStreamer with a given `severity` that will log a message
   // attributed to the given `file` and `line`.
-  explicit LogStreamer(absl::LogSeverity severity, absl::string_view file,
+  explicit LogStreamer(absl::LogSeverity severity, std::string_view file,
                        int line)
       : severity_(severity),
         line_(line),
@@ -143,21 +143,21 @@ class LogStreamer final {
 // LogInfoStreamer()
 //
 // Returns a LogStreamer that writes at level LogSeverity::kInfo.
-inline LogStreamer LogInfoStreamer(absl::string_view file, int line) {
+inline LogStreamer LogInfoStreamer(std::string_view file, int line) {
   return absl::LogStreamer(absl::LogSeverity::kInfo, file, line);
 }
 
 // LogWarningStreamer()
 //
 // Returns a LogStreamer that writes at level LogSeverity::kWarning.
-inline LogStreamer LogWarningStreamer(absl::string_view file, int line) {
+inline LogStreamer LogWarningStreamer(std::string_view file, int line) {
   return absl::LogStreamer(absl::LogSeverity::kWarning, file, line);
 }
 
 // LogErrorStreamer()
 //
 // Returns a LogStreamer that writes at level LogSeverity::kError.
-inline LogStreamer LogErrorStreamer(absl::string_view file, int line) {
+inline LogStreamer LogErrorStreamer(std::string_view file, int line) {
   return absl::LogStreamer(absl::LogSeverity::kError, file, line);
 }
 
@@ -167,7 +167,7 @@ inline LogStreamer LogErrorStreamer(absl::string_view file, int line) {
 //
 // The program will be terminated when this `LogStreamer` is destroyed,
 // regardless of whether any data were streamed in.
-inline LogStreamer LogFatalStreamer(absl::string_view file, int line) {
+inline LogStreamer LogFatalStreamer(std::string_view file, int line) {
   return absl::LogStreamer(absl::LogSeverity::kFatal, file, line);
 }
 
@@ -177,7 +177,7 @@ inline LogStreamer LogFatalStreamer(absl::string_view file, int line) {
 //
 // In debug mode, the program will be terminated when this `LogStreamer` is
 // destroyed, regardless of whether any data were streamed in.
-inline LogStreamer LogDebugFatalStreamer(absl::string_view file, int line) {
+inline LogStreamer LogDebugFatalStreamer(std::string_view file, int line) {
   return absl::LogStreamer(absl::kLogDebugFatal, file, line);
 }
 

@@ -62,8 +62,7 @@ ABSL_NAMESPACE_BEGIN
 // encountered, this function returns `false`, leaving `out` in an unspecified
 // state.
 template <typename int_type>
-[[nodiscard]] bool SimpleAtoi(absl::string_view str,
-                              int_type* absl_nonnull out);
+[[nodiscard]] bool SimpleAtoi(std::string_view str, int_type* absl_nonnull out);
 
 // SimpleAtof()
 //
@@ -74,7 +73,7 @@ template <typename int_type>
 // allowed formats for `str`, except SimpleAtof() is locale-independent and will
 // always use the "C" locale. If any errors are encountered, this function
 // returns `false`, leaving `out` in an unspecified state.
-[[nodiscard]] bool SimpleAtof(absl::string_view str, float* absl_nonnull out);
+[[nodiscard]] bool SimpleAtof(std::string_view str, float* absl_nonnull out);
 
 // SimpleAtod()
 //
@@ -85,7 +84,7 @@ template <typename int_type>
 // allowed formats for `str`, except SimpleAtod is locale-independent and will
 // always use the "C" locale. If any errors are encountered, this function
 // returns `false`, leaving `out` in an unspecified state.
-[[nodiscard]] bool SimpleAtod(absl::string_view str, double* absl_nonnull out);
+[[nodiscard]] bool SimpleAtod(std::string_view str, double* absl_nonnull out);
 
 // SimpleAtob()
 //
@@ -95,7 +94,7 @@ template <typename int_type>
 // are interpreted as boolean `false`: "false", "f", "no", "n", "0". If any
 // errors are encountered, this function returns `false`, leaving `out` in an
 // unspecified state.
-[[nodiscard]] bool SimpleAtob(absl::string_view str, bool* absl_nonnull out);
+[[nodiscard]] bool SimpleAtob(std::string_view str, bool* absl_nonnull out);
 
 // SimpleHexAtoi()
 //
@@ -108,13 +107,13 @@ template <typename int_type>
 // by this function. If any errors are encountered, this function returns
 // `false`, leaving `out` in an unspecified state.
 template <typename int_type>
-[[nodiscard]] bool SimpleHexAtoi(absl::string_view str,
+[[nodiscard]] bool SimpleHexAtoi(std::string_view str,
                                  int_type* absl_nonnull out);
 
 // Overloads of SimpleHexAtoi() for 128 bit integers.
-[[nodiscard]] inline bool SimpleHexAtoi(absl::string_view str,
+[[nodiscard]] inline bool SimpleHexAtoi(std::string_view str,
                                         absl::int128* absl_nonnull out);
-[[nodiscard]] inline bool SimpleHexAtoi(absl::string_view str,
+[[nodiscard]] inline bool SimpleHexAtoi(std::string_view str,
                                         absl::uint128* absl_nonnull out);
 
 ABSL_NAMESPACE_END
@@ -153,25 +152,25 @@ void PutTwoDigits(uint32_t i, char* absl_nonnull buf);
 
 // safe_strto?() functions for implementing SimpleAtoi()
 
-bool safe_strto8_base(absl::string_view text, int8_t* absl_nonnull value,
+bool safe_strto8_base(std::string_view text, int8_t* absl_nonnull value,
                       int base);
-bool safe_strto16_base(absl::string_view text, int16_t* absl_nonnull value,
+bool safe_strto16_base(std::string_view text, int16_t* absl_nonnull value,
                        int base);
-bool safe_strto32_base(absl::string_view text, int32_t* absl_nonnull value,
+bool safe_strto32_base(std::string_view text, int32_t* absl_nonnull value,
                        int base);
-bool safe_strto64_base(absl::string_view text, int64_t* absl_nonnull value,
+bool safe_strto64_base(std::string_view text, int64_t* absl_nonnull value,
                        int base);
-bool safe_strto128_base(absl::string_view text,
-                        absl::int128* absl_nonnull value, int base);
-bool safe_strtou8_base(absl::string_view text, uint8_t* absl_nonnull value,
-                       int base);
-bool safe_strtou16_base(absl::string_view text, uint16_t* absl_nonnull value,
+bool safe_strto128_base(std::string_view text, absl::int128* absl_nonnull value,
                         int base);
-bool safe_strtou32_base(absl::string_view text, uint32_t* absl_nonnull value,
+bool safe_strtou8_base(std::string_view text, uint8_t* absl_nonnull value,
+                       int base);
+bool safe_strtou16_base(std::string_view text, uint16_t* absl_nonnull value,
                         int base);
-bool safe_strtou64_base(absl::string_view text, uint64_t* absl_nonnull value,
+bool safe_strtou32_base(std::string_view text, uint32_t* absl_nonnull value,
                         int base);
-bool safe_strtou128_base(absl::string_view text,
+bool safe_strtou64_base(std::string_view text, uint64_t* absl_nonnull value,
+                        int base);
+bool safe_strtou128_base(std::string_view text,
                          absl::uint128* absl_nonnull value, int base);
 
 inline constexpr int kFastToBuffer128Size = 41;
@@ -243,7 +242,7 @@ char* absl_nonnull FastIntToBuffer(int_type i,
 // Implementation of SimpleAtoi, generalized to support arbitrary base (used
 // with base different from 10 elsewhere in Abseil implementation).
 template <typename int_type>
-[[nodiscard]] bool safe_strtoi_base(absl::string_view s,
+[[nodiscard]] bool safe_strtoi_base(std::string_view s,
                                     int_type* absl_nonnull out, int base) {
   static_assert(sizeof(*out) == 1 || sizeof(*out) == 2 || sizeof(*out) == 4 ||
                     sizeof(*out) == 8,
@@ -326,33 +325,33 @@ inline size_t FastHexToBufferZeroPad16(uint64_t val, char* absl_nonnull out) {
 }  // namespace numbers_internal
 
 template <typename int_type>
-[[nodiscard]] bool SimpleAtoi(absl::string_view str,
+[[nodiscard]] bool SimpleAtoi(std::string_view str,
                               int_type* absl_nonnull out) {
   return numbers_internal::safe_strtoi_base(str, out, 10);
 }
 
-[[nodiscard]] inline bool SimpleAtoi(absl::string_view str,
+[[nodiscard]] inline bool SimpleAtoi(std::string_view str,
                                      absl::int128* absl_nonnull out) {
   return numbers_internal::safe_strto128_base(str, out, 10);
 }
 
-[[nodiscard]] inline bool SimpleAtoi(absl::string_view str,
+[[nodiscard]] inline bool SimpleAtoi(std::string_view str,
                                      absl::uint128* absl_nonnull out) {
   return numbers_internal::safe_strtou128_base(str, out, 10);
 }
 
 template <typename int_type>
-[[nodiscard]] bool SimpleHexAtoi(absl::string_view str,
+[[nodiscard]] bool SimpleHexAtoi(std::string_view str,
                                  int_type* absl_nonnull out) {
   return numbers_internal::safe_strtoi_base(str, out, 16);
 }
 
-[[nodiscard]] inline bool SimpleHexAtoi(absl::string_view str,
+[[nodiscard]] inline bool SimpleHexAtoi(std::string_view str,
                                         absl::int128* absl_nonnull out) {
   return numbers_internal::safe_strto128_base(str, out, 16);
 }
 
-[[nodiscard]] inline bool SimpleHexAtoi(absl::string_view str,
+[[nodiscard]] inline bool SimpleHexAtoi(std::string_view str,
                                         absl::uint128* absl_nonnull out) {
   return numbers_internal::safe_strtou128_base(str, out, 16);
 }

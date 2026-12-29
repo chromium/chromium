@@ -654,11 +654,11 @@ struct FlatHashMapPolicy : FlatHashMapPolicyBase, map_slot_policy<K, V> {
   using DefaultAlloc = std::allocator<std::pair<const K, V>>;
   using SlotEq = SlotEqFn<K, /*kDerefSlot=*/false>;
 
-  template <class Hash, bool kIsDefault, size_t kSeedShift>
+  template <class Hash, bool kIsDefault>
   static constexpr HashSlotFn get_hash_slot_fn() {
     static_assert(memory_internal::OffsetOf<std::pair<const K, V>>::kFirst ==
                   0);
-    return GetTypeErasedApplyToSlotFn<Hash, K, kIsDefault, kSeedShift>();
+    return GetTypeErasedApplyToSlotFn<Hash, K, kIsDefault>();
   }
 };
 

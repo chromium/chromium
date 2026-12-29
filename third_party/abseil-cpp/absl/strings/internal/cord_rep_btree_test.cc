@@ -23,6 +23,7 @@
 #include <random>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gmock/gmock.h"
@@ -35,7 +36,6 @@
 #include "absl/strings/internal/cord_rep_flat.h"
 #include "absl/strings/internal/cord_rep_test_util.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 namespace absl {
@@ -152,31 +152,30 @@ class DataConsumer {
   // Starts consumption of `data`. Caller must make sure `data` outlives this
   // instance. Consumes data starting at the front if `forward` is true, else
   // consumes data from the back.
-  DataConsumer(absl::string_view data, bool forward)
+  DataConsumer(std::string_view data, bool forward)
       : data_(data), forward_(forward) {}
 
   // Return the next `n` bytes from referenced data.
-  absl::string_view Next(size_t n) {
+  std::string_view Next(size_t n) {
     assert(n <= data_.size() - consumed_);
     consumed_ += n;
     return data_.substr(forward_ ? consumed_ - n : data_.size() - consumed_, n);
   }
 
   // Returns all data consumed so far.
-  absl::string_view Consumed() const {
+  std::string_view Consumed() const {
     return forward_ ? data_.substr(0, consumed_)
                     : data_.substr(data_.size() - consumed_);
   }
 
  private:
-  absl::string_view data_;
+  std::string_view data_;
   size_t consumed_ = 0;
   bool forward_;
 };
 
 // BtreeAdd returns either CordRepBtree::Append or CordRepBtree::Prepend.
-CordRepBtree* BtreeAdd(CordRepBtree* node, bool append,
-                       absl::string_view data) {
+CordRepBtree* BtreeAdd(CordRepBtree* node, bool append, std::string_view data) {
   return append ? CordRepBtree::Append(node, data)
                 : CordRepBtree::Prepend(node, data);
 }
@@ -232,11 +231,11 @@ CordRepBtree* CreateTree(absl::Span<CordRep* const> reps) {
   return tree;
 }
 
-CordRepBtree* CreateTree(absl::string_view data, size_t chunk_size) {
+CordRepBtree* CreateTree(std::string_view data, size_t chunk_size) {
   return CreateTree(CreateFlatsFromString(data, chunk_size));
 }
 
-CordRepBtree* CreateTreeReverse(absl::string_view data, size_t chunk_size) {
+CordRepBtree* CreateTreeReverse(std::string_view data, size_t chunk_size) {
   std::vector<CordRep*> flats = CreateFlatsFromString(data, chunk_size);
   auto rit = flats.rbegin();
   CordRepBtree* tree = CordRepBtree::Create(*rit);
@@ -839,7 +838,7 @@ TEST(CordRepBtreeTest, SubTree) {
   const size_t n = max_cap * max_cap * 2;
   const std::string data = CreateRandomString(n * 3);
   std::vector<CordRep*> flats;
-  for (absl::string_view s = data; !s.empty(); s.remove_prefix(3)) {
+  for (std::string_view s = data; !s.empty(); s.remove_prefix(3)) {
     flats.push_back(MakeFlat(s.substr(0, 3)));
   }
   CordRepBtree* node = CordRepBtree::Create(CordRep::Ref(flats[0]));
@@ -1032,7 +1031,7 @@ TEST(CordRepBtreeTest, GetCharacter) {
 TEST_P(CordRepBtreeTest, IsFlatSingleFlat) {
   CordRepBtree* leaf = CordRepBtree::Create(MakeFlat("Hello world"));
 
-  absl::string_view fragment;
+  std::string_view fragment;
   EXPECT_TRUE(leaf->IsFlat(nullptr));
   EXPECT_TRUE(leaf->IsFlat(&fragment));
   EXPECT_THAT(fragment, Eq("Hello world"));
@@ -1060,7 +1059,7 @@ TEST(CordRepBtreeTest, IsFlatMultiFlat) {
   data += "efgijk";
 
   EXPECT_FALSE(tree->IsFlat(nullptr));
-  absl::string_view fragment = "Can't touch this";
+  std::string_view fragment = "Can't touch this";
   EXPECT_FALSE(tree->IsFlat(&fragment));
   EXPECT_THAT(fragment, Eq("Can't touch this"));
 
@@ -1191,7 +1190,7 @@ TEST(CordRepBtreeTest, Dump) {
   }
 
   for (int api = 0; api <= 3; ++api) {
-    absl::string_view api_scope;
+    std::string_view api_scope;
     std::stringstream ss;
     switch (api) {
       case 0:

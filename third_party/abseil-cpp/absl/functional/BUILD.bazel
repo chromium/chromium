@@ -185,7 +185,6 @@ cc_test(
         ":overload",
         "//absl/base:config",
         "//absl/strings",
-        "//absl/strings:string_view",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],

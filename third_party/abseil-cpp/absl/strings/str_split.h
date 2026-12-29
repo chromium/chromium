@@ -61,12 +61,12 @@ ABSL_NAMESPACE_BEGIN
 //
 // `StrSplit()` uses delimiters to define the boundaries between elements in the
 // provided input. Several `Delimiter` types are defined below. If a string
-// (`const char*`, `std::string`, or `absl::string_view`) is passed in place of
+// (`const char*`, `std::string`, or `std::string_view`) is passed in place of
 // an explicit `Delimiter` object, `StrSplit()` treats it the same way as if it
 // were passed a `ByString` delimiter.
 //
 // A `Delimiter` is an object with a `Find()` function that knows how to find
-// the first occurrence of itself in a given `absl::string_view`.
+// the first occurrence of itself in a given `std::string_view`.
 //
 // The following `Delimiter` types are available for use within `StrSplit()`:
 //
@@ -78,16 +78,16 @@ ABSL_NAMESPACE_BEGIN
 //
 // A Delimiter's `Find()` member function will be passed an input `text` that is
 // to be split and a position (`pos`) to begin searching for the next delimiter
-// in `text`. The returned absl::string_view should refer to the next occurrence
-// (after `pos`) of the represented delimiter; this returned absl::string_view
+// in `text`. The returned std::string_view should refer to the next occurrence
+// (after `pos`) of the represented delimiter; this returned std::string_view
 // represents the next location where the input `text` should be broken.
 //
-// The returned absl::string_view may be zero-length if the Delimiter does not
+// The returned std::string_view may be zero-length if the Delimiter does not
 // represent a part of the string (e.g., a fixed-length delimiter). If no
-// delimiter is found in the input `text`, a zero-length absl::string_view
+// delimiter is found in the input `text`, a zero-length std::string_view
 // referring to `text.end()` should be returned (e.g.,
 // `text.substr(text.size())`). It is important that the returned
-// absl::string_view always be within the bounds of the input `text` given as an
+// std::string_view always be within the bounds of the input `text` given as an
 // argument--it must not refer to a string that is physically located outside of
 // the given string.
 //
@@ -98,9 +98,9 @@ ABSL_NAMESPACE_BEGIN
 //   struct SimpleDelimiter {
 //     char c_;
 //     explicit SimpleDelimiter(char c) : c_(c) {}
-//     absl::string_view Find(absl::string_view text, size_t pos) {
+//     std::string_view Find(std::string_view text, size_t pos) {
 //       auto found = text.find(c_, pos);
-//       if (found == absl::string_view::npos)
+//       if (found == std::string_view::npos)
 //         return text.substr(text.size());
 //
 //       return text.substr(found, 1);
@@ -126,8 +126,8 @@ ABSL_NAMESPACE_BEGIN
 //   // v[0] == "a", v[1] == "b", v[2] == "c"
 class ByString {
  public:
-  explicit ByString(absl::string_view sp);
-  absl::string_view Find(absl::string_view text, size_t pos) const;
+  explicit ByString(std::string_view sp);
+  std::string_view Find(std::string_view text, size_t pos) const;
 
  private:
   std::string delimiter_;
@@ -148,7 +148,7 @@ class ByString {
 //   // v[0] == "a", v[1] == "b", v[2] == "c", v[3] == "d"
 class ByAsciiWhitespace {
  public:
-  absl::string_view Find(absl::string_view text, size_t pos) const;
+  std::string_view Find(std::string_view text, size_t pos) const;
 };
 
 // ByChar
@@ -177,7 +177,7 @@ class ByAsciiWhitespace {
 class ByChar {
  public:
   explicit ByChar(char c) : c_(c) {}
-  absl::string_view Find(absl::string_view text, size_t pos) const;
+  std::string_view Find(std::string_view text, size_t pos) const;
 
  private:
   char c_;
@@ -202,8 +202,8 @@ class ByChar {
 //
 class ByAnyChar {
  public:
-  explicit ByAnyChar(absl::string_view sp);
-  absl::string_view Find(absl::string_view text, size_t pos) const;
+  explicit ByAnyChar(std::string_view sp);
+  std::string_view Find(std::string_view text, size_t pos) const;
 
  private:
   std::string delimiters_;
@@ -234,7 +234,7 @@ class ByAnyChar {
 class ByLength {
  public:
   explicit ByLength(ptrdiff_t length);
-  absl::string_view Find(absl::string_view text, size_t pos) const;
+  std::string_view Find(std::string_view text, size_t pos) const;
 
  private:
   ptrdiff_t length_;
@@ -267,7 +267,7 @@ struct SelectDelimiter<const char*> {
   using type = ByString;
 };
 template <>
-struct SelectDelimiter<absl::string_view> {
+struct SelectDelimiter<std::string_view> {
   using type = ByString;
 };
 template <>
@@ -281,10 +281,10 @@ class MaxSplitsImpl {
  public:
   MaxSplitsImpl(Delimiter delimiter, int limit)
       : delimiter_(std::move(delimiter)), limit_(limit), count_(0) {}
-  absl::string_view Find(absl::string_view text, size_t pos) {
+  std::string_view Find(std::string_view text, size_t pos) {
     if (count_++ == limit_) {
-      return absl::string_view(text.data() + text.size(),
-                               0);  // No more matches.
+      return std::string_view(text.data() + text.size(),
+                              0);  // No more matches.
     }
     return delimiter_.Find(text, pos);
   }
@@ -328,7 +328,7 @@ MaxSplits(Delimiter delimiter, int limit) {
 // as an optional third argument to the `StrSplit()` function.
 //
 // Predicates are unary functions (or functors) that take a single
-// `absl::string_view` argument and return a bool indicating whether the
+// `std::string_view` argument and return a bool indicating whether the
 // argument should be included (`true`) or excluded (`false`).
 //
 // Predicates are useful when filtering out empty substrings. By default, empty
@@ -347,13 +347,17 @@ MaxSplits(Delimiter delimiter, int limit) {
 //  std::vector<std::string> v = absl::StrSplit(" a , ,,b,", ',', AllowEmpty());
 //
 //  // v[0] == " a ", v[1] == " ", v[2] == "", v[3] = "b", v[4] == ""
+//
+// Note: Even with `AllowEmpty()`, splitting a `std::string_view` whose
+// `data()` is null (such as `std::string_view()`) returns `{}`. See the
+// warning on `StrSplit()` below.
 struct AllowEmpty {
-  bool operator()(absl::string_view) const { return true; }
+  bool operator()(std::string_view) const { return true; }
 };
 
 // SkipEmpty()
 //
-// Returns `false` if the given `absl::string_view` is empty, indicating that
+// Returns `false` if the given `std::string_view` is empty, indicating that
 // `StrSplit()` should omit the empty string.
 //
 // Example:
@@ -366,12 +370,12 @@ struct AllowEmpty {
 // to be empty. To skip such whitespace as well, use the `SkipWhitespace()`
 // predicate.
 struct SkipEmpty {
-  bool operator()(absl::string_view sp) const { return !sp.empty(); }
+  bool operator()(std::string_view sp) const { return !sp.empty(); }
 };
 
 // SkipWhitespace()
 //
-// Returns `false` if the given `absl::string_view` is empty *or* contains only
+// Returns `false` if the given `std::string_view` is empty *or* contains only
 // whitespace, indicating that `StrSplit()` should omit the string.
 //
 // Example:
@@ -384,7 +388,7 @@ struct SkipEmpty {
 //   std::vector<std::string> v = absl::StrSplit(" a , ,,b,", ',', SkipEmpty());
 //   // v[0] == " a ", v[1] == " ", v[2] == "b"
 struct SkipWhitespace {
-  bool operator()(absl::string_view sp) const {
+  bool operator()(std::string_view sp) const {
     sp = absl::StripLeadingAsciiWhitespace(sp);
     return !sp.empty();
   }
@@ -428,9 +432,11 @@ using EnableSplitIfString =
 //
 // See above for more information on delimiters.
 //
-// By default, empty strings are included in the result set. You can optionally
-// include a third `Predicate` argument to apply a test for whether the
-// resultant element should be included in the result set:
+// By default, empty strings are included in the result set (except that a
+// `std::string_view` with null `data()`, e.g., `std::string_view()`, yields
+// `{}` rather than `{""}`; see the warning below). You can optionally include
+// a third `Predicate` argument to apply a test for whether the resultant
+// element should be included in the result set:
 //
 // Example:
 //
@@ -446,9 +452,9 @@ using EnableSplitIfString =
 //
 // The `StrSplit()` function adapts the returned collection to the collection
 // specified by the caller (e.g. `std::vector` above). The returned collections
-// may contain `std::string`, `absl::string_view` (in which case the original
+// may contain `std::string`, `std::string_view` (in which case the original
 // string being split must ensure that it outlives the collection), or any
-// object that can be explicitly created from an `absl::string_view`. This
+// object that can be explicitly created from an `std::string_view`. This
 // behavior works for:
 //
 // 1) All standard STL containers including `std::vector`, `std::list`,
@@ -460,9 +466,9 @@ using EnableSplitIfString =
 //
 // Example:
 //
-//   // The results are returned as `absl::string_view` objects. Note that we
+//   // The results are returned as `std::string_view` objects. Note that we
 //   // have to ensure that the input string outlives any results.
-//   std::vector<absl::string_view> v = absl::StrSplit("a,b,c", ',');
+//   std::vector<std::string_view> v = absl::StrSplit("a,b,c", ',');
 //
 //   // Stores results in a std::set<std::string>, which also performs
 //   // de-duplication and orders the elements in ascending order.
@@ -470,7 +476,7 @@ using EnableSplitIfString =
 //   // a[0] == "a", a[1] == "b", a[2] == "c"
 //
 //   // `StrSplit()` can be used within a range-based for-loop, in which case
-//   // each element will be of type `absl::string_view`. The elements will
+//   // each element will be of type `std::string_view`. The elements will
 //   // returned in the order in which they appear in the original string
 //   // without any other transformation, e.g. no de-duplication is performed.
 //   std::vector<std::string> v;
@@ -523,7 +529,7 @@ using EnableSplitIfString =
 //   // The input string "a=b=c,d=e,f=,g" becomes
 //   // { "a" => "b=c", "d" => "e", "f" => "", "g" => "" }
 //   std::map<std::string, std::string> m;
-//   for (absl::string_view sp : absl::StrSplit("a=b=c,d=e,f=,g", ',')) {
+//   for (std::string_view sp : absl::StrSplit("a=b=c,d=e,f=,g", ',')) {
 //     m.insert(absl::StrSplit(sp, absl::MaxSplits('=', 1)));
 //   }
 //   EXPECT_EQ("b=c", m.find("a")->second);
@@ -532,21 +538,22 @@ using EnableSplitIfString =
 //   EXPECT_EQ("", m.find("g")->second);
 //
 // WARNING: Due to a legacy bug that is maintained for backward compatibility,
-// splitting the following empty string_views produces different results:
+// splitting empty inputs produces different results depending on whether
+// `data()` is null, even when `AllowEmpty()` is passed:
 //
-//   absl::StrSplit(absl::string_view(""), '-');  // {""}
-//   absl::StrSplit(absl::string_view(), '-');    // {}, but should be {""}
+//   absl::StrSplit(std::string(), '-');         // {""}
+//   absl::StrSplit(std::string_view(), '-');    // {}, but should be {""}
 //
 // Try not to depend on this distinction because the bug may one day be fixed.
 template <typename Delimiter>
 strings_internal::Splitter<
     typename strings_internal::SelectDelimiter<Delimiter>::type, AllowEmpty,
-    absl::string_view>
+    std::string_view>
 StrSplit(strings_internal::ConvertibleToStringView text, Delimiter d) {
   using DelimiterType =
       typename strings_internal::SelectDelimiter<Delimiter>::type;
   return strings_internal::Splitter<DelimiterType, AllowEmpty,
-                                    absl::string_view>(
+                                    std::string_view>(
       text.value(), DelimiterType(d), AllowEmpty());
 }
 
@@ -565,13 +572,12 @@ StrSplit(StringType&& text, Delimiter d) {
 template <typename Delimiter, typename Predicate>
 strings_internal::Splitter<
     typename strings_internal::SelectDelimiter<Delimiter>::type, Predicate,
-    absl::string_view>
+    std::string_view>
 StrSplit(strings_internal::ConvertibleToStringView text, Delimiter d,
          Predicate p) {
   using DelimiterType =
       typename strings_internal::SelectDelimiter<Delimiter>::type;
-  return strings_internal::Splitter<DelimiterType, Predicate,
-                                    absl::string_view>(
+  return strings_internal::Splitter<DelimiterType, Predicate, std::string_view>(
       text.value(), DelimiterType(std::move(d)), std::move(p));
 }
 

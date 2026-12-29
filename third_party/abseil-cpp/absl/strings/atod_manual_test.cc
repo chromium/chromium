@@ -41,11 +41,11 @@
 #include <cstdio>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "absl/base/casts.h"
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 
 static constexpr uint8_t kUnhex[256] = {
     0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,  //
@@ -110,12 +110,12 @@ static bool ProcessOneTestFile(const char* filename) {
   }
 
   int num_cases = 0;
-  for (absl::string_view v(*contents); !v.empty();) {
+  for (std::string_view v(*contents); !v.empty();) {
     size_t new_line = v.find('\n');
-    if ((new_line == absl::string_view::npos) || (new_line < 32)) {
+    if ((new_line == std::string_view::npos) || (new_line < 32)) {
       break;
     }
-    absl::string_view input = v.substr(31, new_line - 31);
+    std::string_view input = v.substr(31, new_line - 31);
 
     // Test absl::SimpleAtof.
     {

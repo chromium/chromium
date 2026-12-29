@@ -25,6 +25,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 #include "absl/base/attributes.h"
@@ -37,7 +38,6 @@
 #include "absl/numeric/internal/representation.h"
 #include "absl/strings/internal/str_format/extension.h"
 #include "absl/strings/numbers.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 namespace absl {
@@ -162,8 +162,8 @@ class BinaryToDecimal {
   }
 
   // See the current block of digits.
-  absl::string_view CurrentDigits() const {
-    return absl::string_view(&digits_[kDigitsPerChunk - size_], size_);
+  std::string_view CurrentDigits() const {
+    return std::string_view(&digits_[kDigitsPerChunk - size_], size_);
   }
 
   // Advance the current view of digits.
@@ -558,11 +558,9 @@ Padding ExtraWidthToPadding(size_t total_size, const FormatState &state) {
   }
 }
 
-void FinalPrint(const FormatState& state,
-                absl::string_view data,
-                size_t padding_offset,
-                size_t trailing_zeros,
-                absl::string_view data_postfix) {
+void FinalPrint(const FormatState& state, std::string_view data,
+                size_t padding_offset, size_t trailing_zeros,
+                std::string_view data_postfix) {
   if (state.conv.width() < 0) {
     // No width specified. Fast-path.
     if (state.sign_char != '\0') state.sink->Append(1, state.sign_char);
@@ -638,7 +636,7 @@ void FormatFFast(Int v, int exp, const FormatState &state) {
   // In `alt` mode (flag #) we keep the `.` even if there are no fractional
   // digits. In non-alt mode, we strip it.
   if (!state.ShouldPrintDot()) --size;
-  FinalPrint(state, absl::string_view(integral_digits_start, size),
+  FinalPrint(state, std::string_view(integral_digits_start, size),
              /*padding_offset=*/0,
              state.precision - static_cast<size_t>(fractional_digits_end -
                                                    fractional_digits_start),
@@ -1013,7 +1011,7 @@ void FormatA(const HexFloatTypeParams float_traits, Int mantissa, int exp,
     assert(state.precision >= digits_emitted);
     trailing_zeros = state.precision - digits_emitted;
   }
-  auto digits_result = string_view(
+  auto digits_result = std::string_view(
       digits_buffer, static_cast<size_t>(digits_iter - digits_buffer));
 
   // =============== Exponent ==================
@@ -1034,7 +1032,7 @@ void FormatA(const HexFloatTypeParams float_traits, Int mantissa, int exp,
              exp_buffer);                          // exponent
 }
 
-char *CopyStringTo(absl::string_view v, char *out) {
+char* CopyStringTo(std::string_view v, char* out) {
   std::memcpy(out, v.data(), v.size());
   return out + v.size();
 }
@@ -1058,12 +1056,12 @@ bool FallbackToSnprintf(const Float v, const FormatConversionSpecImpl &conv,
     assert(fp < fmt + sizeof(fmt));
   }
   std::string space(512, '\0');
-  absl::string_view result;
+  std::string_view result;
   while (true) {
     int n = snprintf(&space[0], space.size(), fmt, w, p, v);
     if (n < 0) return false;
     if (static_cast<size_t>(n) < space.size()) {
-      result = absl::string_view(space.data(), static_cast<size_t>(n));
+      result = std::string_view(space.data(), static_cast<size_t>(n));
       break;
     }
     space.resize(static_cast<size_t>(n) + 1);
@@ -1133,7 +1131,7 @@ bool ConvertNonNumericFloats(char sign_char, Float v,
   }
 
   return sink->PutPaddedString(
-      string_view(text, static_cast<size_t>(ptr - text)), conv.width(), -1,
+      std::string_view(text, static_cast<size_t>(ptr - text)), conv.width(), -1,
       conv.has_left_flag());
 }
 
@@ -1216,7 +1214,7 @@ size_t PrintIntegralDigits(Int digits, Buffer* out) {
 }
 
 std::optional<int> GetOneDigit(BinaryToDecimal& btd,
-                               absl::string_view& digits_view) {
+                               std::string_view& digits_view) {
   if (digits_view.empty() && !btd.AdvanceDigits()) {
     return std::nullopt;
   }
@@ -1230,7 +1228,7 @@ struct DigitRun {
   size_t nines;
 };
 
-DigitRun GetDigits(BinaryToDecimal& btd, absl::string_view& digits_view) {
+DigitRun GetDigits(BinaryToDecimal& btd, std::string_view& digits_view) {
   auto peek_digit = [&]() -> std::optional<int> {
     if (digits_view.empty()) {
       if (!btd.AdvanceDigits()) return std::nullopt;
@@ -1276,7 +1274,7 @@ void FormatE(Int mantissa, int exp, bool uppercase, const FormatState& state) {
 template <typename Int>
 void FormatEFast(Int v, int exp, bool uppercase, const FormatState& state) {
   if (!v) {
-    absl::string_view mantissa_str = state.ShouldPrintDot() ? "0." : "0";
+    std::string_view mantissa_str = state.ShouldPrintDot() ? "0." : "0";
     FinalPrint(state, mantissa_str, 0, state.precision,
                uppercase ? "E+00" : "e+00");
     return;
@@ -1416,11 +1414,11 @@ void FormatEFast(Int v, int exp, bool uppercase, const FormatState& state) {
   }
   exp_ptr = numbers_internal::FastIntToBuffer(scientific_exp, exp_ptr);
   FinalPrint(state,
-             absl::string_view(final_start,
-                               static_cast<size_t>(final_end - final_start)),
+             std::string_view(final_start,
+                              static_cast<size_t>(final_end - final_start)),
              0, trailing_zeros,
-             absl::string_view(exp_ptr_start,
-                               static_cast<size_t>(exp_ptr - exp_ptr_start)));
+             std::string_view(exp_ptr_start,
+                              static_cast<size_t>(exp_ptr - exp_ptr_start)));
 }
 
 void FormatENegativeExpSlow(uint128 mantissa, int exp, bool uppercase,
@@ -1536,7 +1534,7 @@ void FormatENegativeExpSlow(uint128 mantissa, int exp, bool uppercase,
         }
         state.sink->Append(digits_to_go, '0');
         state.sink->Append(1, uppercase ? 'E' : 'e');
-        state.sink->Append(absl::string_view(
+        state.sink->Append(std::string_view(
             exp_buffer, static_cast<size_t>(exp_end - exp_buffer)));
         state.sink->Append(padding.right_spaces, ' ');
       });
@@ -1548,7 +1546,7 @@ void FormatEPositiveExpSlow(uint128 mantissa, int exp, bool uppercase,
   BinaryToDecimal::RunConversion(
       mantissa, exp, [&](BinaryToDecimal btd) {
         int scientific_exp = static_cast<int>(btd.TotalDigits() - 1);
-        absl::string_view digits_view = btd.CurrentDigits();
+        std::string_view digits_view = btd.CurrentDigits();
 
         size_t digits_to_go = state.precision + 1;
         auto [first_digit_opt, nines] = GetDigits(btd, digits_view);
@@ -1655,7 +1653,7 @@ void FormatEPositiveExpSlow(uint128 mantissa, int exp, bool uppercase,
         if (scientific_exp < 10) {
           state.sink->Append(1, '0');
         }
-        state.sink->Append(absl::string_view(
+        state.sink->Append(std::string_view(
             exp_buffer, static_cast<size_t>(exp_buffer_end - exp_buffer)));
         state.sink->Append(padding.right_spaces, ' ');
       });
@@ -1665,7 +1663,7 @@ void FormatEPositiveExpSlow(uint128 mantissa, int exp, bool uppercase,
 template <typename Int>
 void FormatGFast(Int v, int exp, bool uppercase, const FormatState& state) {
   if (!v) {
-    absl::string_view mantissa_str =
+    std::string_view mantissa_str =
         state.ShouldPrintDot() && state.conv.has_alt_flag() ? "0." : "0";
     FinalPrint(state, mantissa_str, 0,
                state.conv.has_alt_flag() * state.precision, "");
@@ -1845,15 +1843,15 @@ void FormatGFast(Int v, int exp, bool uppercase, const FormatState& state) {
     }
     exp_ptr = numbers_internal::FastIntToBuffer(scientific_exp, exp_ptr);
     FinalPrint(state,
-               absl::string_view(
-                   final_start, static_cast<size_t>((final_end - final_start))),
+               std::string_view(final_start,
+                                static_cast<size_t>((final_end - final_start))),
                0, trailing_zeros,
-               absl::string_view(exp_ptr_start,
-                                 static_cast<size_t>(exp_ptr - exp_ptr_start)));
+               std::string_view(exp_ptr_start,
+                                static_cast<size_t>(exp_ptr - exp_ptr_start)));
   } else {
     FinalPrint(state,
-               absl::string_view(
-                   final_start, static_cast<size_t>((final_end - final_start))),
+               std::string_view(final_start,
+                                static_cast<size_t>((final_end - final_start))),
                0, trailing_zeros, "");
   }
 }
@@ -1960,7 +1958,7 @@ void FormatGPositiveExpSlow(Int mantissa, int exp, bool uppercase,
                             const FormatState& state) {
   BinaryToDecimal::RunConversion(mantissa, exp, [&](BinaryToDecimal btd) {
     int scientific_exp = static_cast<int>(btd.TotalDigits()) - 1;
-    absl::string_view digits = btd.CurrentDigits();
+    std::string_view digits = btd.CurrentDigits();
     size_t digits_to_go = state.precision + 1;
     auto [first_digit_opt, nines] = GetDigits(btd, digits);
     int first_digit = first_digit_opt.value_or(9);

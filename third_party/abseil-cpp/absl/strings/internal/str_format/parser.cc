@@ -26,6 +26,7 @@
 #include <memory>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <utility>
 
@@ -33,7 +34,6 @@
 #include "absl/base/config.h"
 #include "absl/strings/internal/str_format/constexpr_parser.h"
 #include "absl/strings/internal/str_format/extension.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -77,7 +77,7 @@ struct ParsedFormatBase::ParsedFormatConsumer {
   explicit ParsedFormatConsumer(ParsedFormatBase *parsedformat)
       : parsed(parsedformat), data_pos(parsedformat->data_.get()) {}
 
-  bool Append(string_view s) {
+  bool Append(std::string_view s) {
     if (s.empty()) return true;
 
     size_t text_end = AppendText(s);
@@ -92,13 +92,13 @@ struct ParsedFormatBase::ParsedFormatConsumer {
     return true;
   }
 
-  bool ConvertOne(const UnboundConversion &conv, string_view s) {
+  bool ConvertOne(const UnboundConversion& conv, std::string_view s) {
     size_t text_end = AppendText(s);
     parsed->items_.push_back({true, text_end, conv});
     return true;
   }
 
-  size_t AppendText(string_view s) {
+  size_t AppendText(std::string_view s) {
     memcpy(data_pos, s.data(), s.size());
     data_pos += s.size();
     return static_cast<size_t>(data_pos - parsed->data_.get());
@@ -139,7 +139,7 @@ ParsedFormatBase& ParsedFormatBase::operator=(ParsedFormatBase&& other) {
 }
 
 ParsedFormatBase::ParsedFormatBase(
-    string_view format, bool allow_ignored,
+    std::string_view format, bool allow_ignored,
     std::initializer_list<FormatConversionCharSet> convs)
     : data_(format.empty() ? nullptr : new char[format.size()]) {
   has_error_ = !ParseFormatString(format, ParsedFormatConsumer(this)) ||

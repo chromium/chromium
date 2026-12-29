@@ -19,20 +19,20 @@
 #include <limits>
 #include <ostream>
 #include <string>
+#include <string_view>
 
 #include "absl/base/config.h"
 #include "absl/strings/ascii.h"
 #include "absl/strings/escaping.h"
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
 namespace internal_generic_printer {
 
 // Out-of-line helper for PrintAsStringWithEscaping.
-std::ostream& PrintEscapedString(std::ostream& os, absl::string_view v) {
+std::ostream& PrintEscapedString(std::ostream& os, std::string_view v) {
   return os << "\"" << absl::CHexEscape(v) << "\"";
 }
 

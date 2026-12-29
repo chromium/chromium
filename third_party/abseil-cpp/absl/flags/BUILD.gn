@@ -272,7 +272,6 @@ absl_test("flag_test") {
     "//third_party/abseil-cpp/absl/base:raw_logging_internal",
     "//third_party/abseil-cpp/absl/numeric:int128",
     "//third_party/abseil-cpp/absl/strings",
-    "//third_party/abseil-cpp/absl/strings:string_view",
     "//third_party/abseil-cpp/absl/time",
   ]
 }
@@ -296,7 +295,6 @@ absl_test("parse_test") {
     "//third_party/abseil-cpp/absl/base:scoped_set_env",
     "//third_party/abseil-cpp/absl/log",
     "//third_party/abseil-cpp/absl/strings",
-    "//third_party/abseil-cpp/absl/strings:string_view",
     "//third_party/abseil-cpp/absl/types:span",
   ]
   if (is_ios) {
@@ -314,7 +312,6 @@ absl_test("program_name_test") {
   deps = [
     ":program_name",
     "//third_party/abseil-cpp/absl/strings",
-    "//third_party/abseil-cpp/absl/strings:string_view",
   ]
 }
 
@@ -338,7 +335,6 @@ absl_test("usage_config_test") {
     ":path_util",
     ":program_name",
     "//third_party/abseil-cpp/absl/strings",
-    "//third_party/abseil-cpp/absl/strings:string_view",
   ]
 }
 # usage_test is excluded because defines its own main function

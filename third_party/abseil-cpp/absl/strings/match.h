@@ -18,13 +18,13 @@
 // -----------------------------------------------------------------------------
 //
 // This file contains simple utilities for performing string matching checks.
-// All of these function parameters are specified as `absl::string_view`,
-// meaning that these functions can accept `std::string`, `absl::string_view` or
+// All of these function parameters are specified as `std::string_view`,
+// meaning that these functions can accept `std::string`, `std::string_view` or
 // NUL-terminated C-style strings.
 //
 // Examples:
 //   std::string s = "foo";
-//   absl::string_view sv = "f";
+//   std::string_view sv = "f";
 //   assert(absl::StrContains(s, sv));
 //
 // Note: The order of parameters in these functions is designed to mimic the
@@ -45,27 +45,27 @@ ABSL_NAMESPACE_BEGIN
 // StrContains()
 //
 // Returns whether a given string `haystack` contains the substring `needle`.
-inline bool StrContains(absl::string_view haystack,
-                        absl::string_view needle) noexcept {
+inline bool StrContains(std::string_view haystack,
+                        std::string_view needle) noexcept {
   return strings_internal::FindSubstring(haystack, needle) != haystack.npos;
 }
 
-inline bool StrContains(absl::string_view haystack, char needle) noexcept {
+inline bool StrContains(std::string_view haystack, char needle) noexcept {
   return haystack.find(needle) != haystack.npos;
 }
 
 // StartsWith()
 //
 // Returns whether a given string `text` begins with `prefix`.
-inline constexpr bool StartsWith(absl::string_view text,
-                                 absl::string_view prefix) noexcept {
+inline constexpr bool StartsWith(std::string_view text,
+                                 std::string_view prefix) noexcept {
   if (prefix.empty()) {
     return true;
   }
   if (text.size() < prefix.size()) {
     return false;
   }
-  absl::string_view possible_match = text.substr(0, prefix.size());
+  std::string_view possible_match = text.substr(0, prefix.size());
 
   return possible_match == prefix;
 }
@@ -73,15 +73,15 @@ inline constexpr bool StartsWith(absl::string_view text,
 // EndsWith()
 //
 // Returns whether a given string `text` ends with `suffix`.
-inline constexpr bool EndsWith(absl::string_view text,
-                               absl::string_view suffix) noexcept {
+inline constexpr bool EndsWith(std::string_view text,
+                               std::string_view suffix) noexcept {
   if (suffix.empty()) {
     return true;
   }
   if (text.size() < suffix.size()) {
     return false;
   }
-  absl::string_view possible_match =
+  std::string_view possible_match =
       text.substr(text.size() - suffix.size(), suffix.size());
   return possible_match == suffix;
 }
@@ -89,42 +89,41 @@ inline constexpr bool EndsWith(absl::string_view text,
 //
 // Returns whether a given ASCII string `haystack` contains the ASCII substring
 // `needle`, ignoring case in the comparison.
-bool StrContainsIgnoreCase(absl::string_view haystack,
-                           absl::string_view needle) noexcept;
+bool StrContainsIgnoreCase(std::string_view haystack,
+                           std::string_view needle) noexcept;
 
-bool StrContainsIgnoreCase(absl::string_view haystack,
-                           char needle) noexcept;
+bool StrContainsIgnoreCase(std::string_view haystack, char needle) noexcept;
 
 // EqualsIgnoreCase()
 //
 // Returns whether given ASCII strings `piece1` and `piece2` are equal, ignoring
 // case in the comparison.
-bool EqualsIgnoreCase(absl::string_view piece1,
-                      absl::string_view piece2) noexcept;
+bool EqualsIgnoreCase(std::string_view piece1,
+                      std::string_view piece2) noexcept;
 
 // StartsWithIgnoreCase()
 //
 // Returns whether a given ASCII string `text` starts with `prefix`,
 // ignoring case in the comparison.
-bool StartsWithIgnoreCase(absl::string_view text,
-                          absl::string_view prefix) noexcept;
+bool StartsWithIgnoreCase(std::string_view text,
+                          std::string_view prefix) noexcept;
 
 // EndsWithIgnoreCase()
 //
 // Returns whether a given ASCII string `text` ends with `suffix`, ignoring
 // case in the comparison.
-bool EndsWithIgnoreCase(absl::string_view text,
-                        absl::string_view suffix) noexcept;
+bool EndsWithIgnoreCase(std::string_view text,
+                        std::string_view suffix) noexcept;
 
 // Yields the longest prefix in common between both input strings.
 // Pointer-wise, the returned result is a subset of input "a".
-absl::string_view FindLongestCommonPrefix(absl::string_view a,
-                                          absl::string_view b);
+std::string_view FindLongestCommonPrefix(std::string_view a,
+                                         std::string_view b);
 
 // Yields the longest suffix in common between both input strings.
 // Pointer-wise, the returned result is a subset of input "a".
-absl::string_view FindLongestCommonSuffix(absl::string_view a,
-                                          absl::string_view b);
+std::string_view FindLongestCommonSuffix(std::string_view a,
+                                         std::string_view b);
 
 ABSL_NAMESPACE_END
 }  // namespace absl

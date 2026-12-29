@@ -21,6 +21,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -34,7 +35,6 @@
 #include "absl/log/internal/fnmatch.h"
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_split.h"
-#include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"
 #include "absl/synchronization/mutex.h"
 
@@ -50,11 +50,11 @@ constexpr char kPathSeparators[] = "/\\";
 constexpr char kPathSeparators[] = "/";
 #endif
 
-bool ModuleIsPath(absl::string_view module_pattern) {
+bool ModuleIsPath(std::string_view module_pattern) {
   return module_pattern.find_first_of(kPathSeparators) != module_pattern.npos;
 }
 
-absl::string_view Basename(absl::string_view file) {
+std::string_view Basename(std::string_view file) {
   auto sep = file.find_last_of(kPathSeparators);
   if (sep != file.npos) {
     file.remove_prefix(sep + 1);
@@ -87,7 +87,7 @@ struct VModuleInfo final {
   int vlog_level;
 
   // Allocates memory.
-  VModuleInfo(absl::string_view module_pattern_arg, bool module_is_path_arg,
+  VModuleInfo(std::string_view module_pattern_arg, bool module_is_path_arg,
               int vlog_level_arg)
       : module_pattern(std::string(module_pattern_arg)),
         module_is_path(module_is_path_arg),
@@ -131,15 +131,15 @@ std::vector<VModuleInfo>& get_vmodule_info()
 }
 
 // Does not allocate or take locks.
-int VLogLevel(absl::string_view file, const std::vector<VModuleInfo>* infos,
+int VLogLevel(std::string_view file, const std::vector<VModuleInfo>* infos,
               int current_global_v) {
   // `infos` is null during a call to `VLOG` prior to setting `vmodule` (e.g. by
   // parsing flags).  We can't allocate in `VLOG`, so we treat null as empty
   // here and press on.
   if (!infos || infos->empty()) return current_global_v;
 
-  absl::string_view stem = file;
-  absl::string_view stem_basename = Basename(stem);
+  std::string_view stem = file;
+  std::string_view stem_basename = Basename(stem);
   {
     const size_t sep = stem_basename.find('.');
     if (sep != stem_basename.npos) {
@@ -147,7 +147,7 @@ int VLogLevel(absl::string_view file, const std::vector<VModuleInfo>* infos,
       stem_basename.remove_suffix(stem_basename.size() - sep);
     }
     if (absl::ConsumeSuffix(&stem_basename, "-inl")) {
-      stem.remove_suffix(absl::string_view("-inl").size());
+      stem.remove_suffix(std::string_view("-inl").size());
     }
   }
   for (const auto& info : *infos) {
@@ -166,7 +166,7 @@ int VLogLevel(absl::string_view file, const std::vector<VModuleInfo>* infos,
 }
 
 // Allocates memory.
-int AppendVModuleLocked(absl::string_view module_pattern, int log_level)
+int AppendVModuleLocked(std::string_view module_pattern, int log_level)
     ABSL_EXCLUSIVE_LOCKS_REQUIRED(mutex) {
   for (const auto& info : get_vmodule_info()) {
     if (FNMatch(info.module_pattern, module_pattern)) {
@@ -183,7 +183,7 @@ int AppendVModuleLocked(absl::string_view module_pattern, int log_level)
 }
 
 // Allocates memory.
-int PrependVModuleLocked(absl::string_view module_pattern, int log_level)
+int PrependVModuleLocked(std::string_view module_pattern, int log_level)
     ABSL_EXCLUSIVE_LOCKS_REQUIRED(mutex) {
   std::optional<int> old_log_level;
   for (const auto& info : get_vmodule_info()) {
@@ -217,7 +217,7 @@ int PrependVModuleLocked(absl::string_view module_pattern, int log_level)
 }
 }  // namespace
 
-int VLogLevel(absl::string_view file) ABSL_LOCKS_EXCLUDED(mutex) {
+int VLogLevel(std::string_view file) ABSL_LOCKS_EXCLUDED(mutex) {
   absl::base_internal::SpinLockHolder l(mutex);
   return VLogLevel(file, vmodule_info, global_v);
 }
@@ -284,13 +284,13 @@ void UpdateVLogSites() ABSL_UNLOCK_FUNCTION(mutex)
   }
 }
 
-void UpdateVModule(absl::string_view vmodule)
+void UpdateVModule(std::string_view vmodule)
     ABSL_LOCKS_EXCLUDED(mutex, GetUpdateSitesMutex()) {
-  std::vector<std::pair<absl::string_view, int>> glob_levels;
-  for (absl::string_view glob_level : absl::StrSplit(vmodule, ',')) {
+  std::vector<std::pair<std::string_view, int>> glob_levels;
+  for (std::string_view glob_level : absl::StrSplit(vmodule, ',')) {
     const size_t eq = glob_level.rfind('=');
     if (eq == glob_level.npos) continue;
-    const absl::string_view glob = glob_level.substr(0, eq);
+    const std::string_view glob = glob_level.substr(0, eq);
     int level;
     if (!absl::SimpleAtoi(glob_level.substr(eq + 1), &level)) continue;
     glob_levels.emplace_back(glob, level);
@@ -298,7 +298,7 @@ void UpdateVModule(absl::string_view vmodule)
   mutex.lock();  // unlocked by UpdateVLogSites().
   get_vmodule_info().clear();
   for (const auto& it : glob_levels) {
-    const absl::string_view glob = it.first;
+    const std::string_view glob = it.first;
     const int level = it.second;
     AppendVModuleLocked(glob, level);
   }
@@ -318,7 +318,7 @@ int UpdateGlobalVLogLevel(int v)
   return old_global_v;
 }
 
-int PrependVModule(absl::string_view module_pattern, int log_level)
+int PrependVModule(std::string_view module_pattern, int log_level)
     ABSL_LOCKS_EXCLUDED(mutex, GetUpdateSitesMutex()) {
   mutex.lock();  // unlocked by UpdateVLogSites().
   int old_v = PrependVModuleLocked(module_pattern, log_level);

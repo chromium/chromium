@@ -627,10 +627,10 @@ class NodeHashMapPolicy
   static Value& value(value_type* elem) { return elem->second; }
   static const Value& value(const value_type* elem) { return elem->second; }
 
-  template <class Hash, bool kIsAbsl, size_t kSeedShift>
+  template <class Hash, bool kIsAbsl>
   static constexpr HashSlotFn get_hash_slot_fn() {
     static_assert(memory_internal::OffsetOf<value_type>::kFirst == 0);
-    return GetTypeErasedApplyToSlotFn<Hash, Key, kIsAbsl, kSeedShift,
+    return GetTypeErasedApplyToSlotFn<Hash, Key, kIsAbsl,
                                       /*kDerefSlot=*/true>();
   }
 };

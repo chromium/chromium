@@ -43,6 +43,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <string_view>
 
 #include "absl/base/attributes.h"
 #include "absl/base/config.h"
@@ -52,7 +53,6 @@
 #include "absl/crc/crc32c.h"
 #include "absl/crc/internal/crc32_x86_arm_combined_simd.h"
 #include "absl/crc/internal/crc_memcpy.h"
-#include "absl/strings/string_view.h"
 
 #if defined(ABSL_INTERNAL_HAVE_X86_64_ACCELERATED_CRC_MEMCPY_ENGINE) || \
     defined(ABSL_INTERNAL_HAVE_ARM_ACCELERATED_CRC_MEMCPY_ENGINE)
@@ -189,7 +189,7 @@ AcceleratedCrcMemcpyEngine<vec_regions, int_regions>::Compute(
   // Small-size CRC-memcpy : just do CRC + memcpy
   if (length < kCrcSmallSize) {
     crc32c_t crc =
-        ExtendCrc32c(initial_crc, absl::string_view(src_bytes, length));
+        ExtendCrc32c(initial_crc, std::string_view(src_bytes, length));
     memcpy(dst, src, length);
     return crc;
   }

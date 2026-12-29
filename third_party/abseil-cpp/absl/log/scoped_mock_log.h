@@ -138,8 +138,8 @@ class ScopedMockLog final {
 
   // Implements the mock method:
   //
-  //   void Log(LogSeverity severity, absl::string_view file_path,
-  //            absl::string_view message);
+  //   void Log(LogSeverity severity, std::string_view file_path,
+  //            std::string_view message);
   //
   // The second argument to Log() is the full path of the source file in
   // which the LOG() was issued.

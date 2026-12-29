@@ -20,6 +20,7 @@
 #include <chrono>  // NOLINT(build/c++11)
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <mutex>  // NOLINT(build/c++11)
 #include <random>
@@ -302,6 +303,29 @@ TEST(SpinLockTest, IsCooperative) {
 TEST(SpinLockTest, ScopedLock) {
   SpinLock s;
   std::scoped_lock l(s);
+}
+
+TEST(SpinLockTest, CalibrateSpinIterationsClampsLow) {
+  static int probe_calls = 0;
+  static int max_probe_iterations = 0;
+  probe_calls = 0;
+  max_probe_iterations = 0;
+  auto slow_probe = [](int iterations) {
+    ++probe_calls;
+    max_probe_iterations = std::max(max_probe_iterations, iterations);
+    // Wait well past kMinProbeNanoseconds so calibration does not double
+    // probe_iterations.
+    const auto deadline =
+        std::chrono::steady_clock::now() +
+        std::chrono::nanoseconds(kMinProbeNanoseconds) * 25;
+    while (std::chrono::steady_clock::now() < deadline) {
+    }
+  };
+
+  const int clamped = CalibrateSpinIterations(slow_probe, /*target_ns=*/1);
+  EXPECT_EQ(probe_calls, kProbeReadings);
+  EXPECT_EQ(max_probe_iterations, kMinProbeIterations);
+  EXPECT_EQ(clamped, kMinSpinIterations);
 }
 
 }  // namespace

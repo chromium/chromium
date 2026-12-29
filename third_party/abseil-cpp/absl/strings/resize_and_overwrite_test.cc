@@ -19,7 +19,9 @@
 #include <string>
 
 #include "gtest/gtest.h"
+#include "absl/base/config.h"
 #include "absl/base/dynamic_annotations.h"
+#include "absl/base/macros.h"
 #include "absl/log/absl_check.h"
 
 namespace {
@@ -118,14 +120,13 @@ TEST_P(StringResizeAndOverwriteTest, Initialized) {
   };
 
   if (param.initial_size < param.final_size) {
-#ifndef NDEBUG
     EXPECT_DEATH_IF_SUPPORTED(op(),
                               "MemorySanitizer: use-of-uninitialized-value");
-#endif
   } else {
-    // The string is fully initialized from the initial constructor, or we skip
-    // the check in optimized builds.
+    // The string is fully initialized from the initial constructor.
     op();
+    EXPECT_EQ(s, std::string(param.final_size, 'a'));
+    EXPECT_EQ(s[param.final_size], '\0');
   }
 }
 
@@ -134,12 +135,18 @@ INSTANTIATE_TEST_SUITE_P(StringResizeAndOverwriteTestSuite,
                          StringResizeAndOverwriteTest,
                          ::testing::ValuesIn<ResizeAndOverwriteParam>({
                              // Append cases.
+                             {0,  10,  0},
+                             {0,  10,  1},
                              {0,  10,  5},
                              {10, 10, 10},
+                             {10, 15, 11},
                              {10, 15, 15},
+                             {10, 20, 10},
                              {10, 20, 15},
+                             {10, 40, 11},
                              {10, 40, 40},
                              {10, 50, 40},
+                             {30, 35, 31},
                              {30, 35, 35},
                              {30, 45, 35},
                              {10, 30, 15},
@@ -150,5 +157,110 @@ INSTANTIATE_TEST_SUITE_P(StringResizeAndOverwriteTestSuite,
                              {10, 15, 0},
                          }));
 // clang-format on
+
+// Regression test for linear MSan verification on repeated small appends;
+// pre-reserving avoids O(n^2) reallocations from precise growth.
+TEST(StringResizeAndOverwriteTest, RepeatedSmallAppends) {
+  constexpr size_t kNumAppends = 20000;
+  std::string s;
+  s.reserve(kNumAppends);
+  for (size_t i = 0; i < kNumAppends; ++i) {
+    absl::StringResizeAndOverwrite(s, i + 1, [i](char* p, size_t n) {
+      p[i] = static_cast<char>('a' + (i % 26));
+      return n;
+    });
+  }
+  EXPECT_EQ(s.size(), kNumAppends);
+  EXPECT_EQ(s.front(), 'a');
+  EXPECT_EQ(s.back(), static_cast<char>('a' + ((kNumAppends - 1) % 26)));
+}
+
+TEST(StringResizeAndOverwriteCallbackTest, RvalueRefArguments) {
+  // Use a functor struct rather than a captureless lambda to avoid an MSVC
+  // /std:c++20 (/Zc:lambda) bug with rvalue-reference lambda parameters.
+  struct Callback {
+    size_t operator()(char*&& p, size_t&& n) const {
+      EXPECT_EQ(n, 5);
+      std::fill(p, p + 3, 'a');
+      return size_t{3};
+    }
+  };
+  std::string s;
+  absl::StringResizeAndOverwrite(s, 5, Callback{});
+  EXPECT_EQ(s, "aaa");
+}
+
+bool IsHardened() {
+  bool hardened = false;
+  ABSL_HARDENING_ASSERT([&hardened]() {
+    hardened = true;
+    return true;
+  }());
+  return hardened;
+}
+
+void ExpectReusedCapacityUninitializedLastByteDies(size_t grown_size,
+                                                   size_t initial_size,
+                                                   size_t requested_size,
+                                                   size_t final_size) {
+  std::string s(grown_size, 'a');
+  s.resize(initial_size);
+  ASSERT_GE(s.capacity(), requested_size);
+  EXPECT_DEATH_IF_SUPPORTED(absl::StringResizeAndOverwrite(
+                                s, requested_size,
+                                [initial_size, final_size](char* p, size_t) {
+                                  // Initialize `[initial_size, final_size - 1)`
+                                  // and leave only `p[final_size - 1]`
+                                  // unwritten to verify that the entire newly
+                                  // grown range is poisoned and checked.
+                                  std::fill(p + initial_size,
+                                            p + final_size - 1, 'b');
+                                  return final_size;
+                                }),
+                            "MemorySanitizer: use-of-uninitialized-value");
+}
+
+TEST(StringResizeAndOverwriteDeathTest,
+     ReusedSsoCapacityUninitializedLastByte) {
+  if (!kMSan) {
+    GTEST_SKIP() << "Skipping test without MSan.";
+  }
+  ExpectReusedCapacityUninitializedLastByteDies(
+      /*grown_size=*/10, /*initial_size=*/5, /*requested_size=*/10,
+      /*final_size=*/10);
+}
+
+TEST(StringResizeAndOverwriteDeathTest,
+     ReusedHeapCapacityUninitializedLastByte) {
+  if (!kMSan) {
+    GTEST_SKIP() << "Skipping test without MSan.";
+  }
+  ExpectReusedCapacityUninitializedLastByteDies(
+      /*grown_size=*/64, /*initial_size=*/10, /*requested_size=*/50,
+      /*final_size=*/50);
+}
+
+TEST(StringResizeAndOverwriteDeathTest,
+     ReusedHeapCapacityShorterReturnUninitializedLastByte) {
+  if (!kMSan) {
+    GTEST_SKIP() << "Skipping test without MSan.";
+  }
+  ExpectReusedCapacityUninitializedLastByteDies(
+      /*grown_size=*/64, /*initial_size=*/10, /*requested_size=*/50,
+      /*final_size=*/30);
+}
+
+TEST(StringResizeAndOverwriteDeathTest, OutOfBoundsReturn) {
+  if (!IsHardened()) {
+    GTEST_SKIP() << "Skipping test without hardening.";
+  }
+  std::string s;
+  EXPECT_DEATH_IF_SUPPORTED(
+      absl::StringResizeAndOverwrite(s, 5, [](char*, size_t) { return -1; }),
+      "");
+  EXPECT_DEATH_IF_SUPPORTED(absl::StringResizeAndOverwrite(
+                                s, 5, [](char*, size_t) { return size_t{6}; }),
+                            "");
+}
 
 }  // namespace

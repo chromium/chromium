@@ -25,6 +25,7 @@
 #include <iostream>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -51,7 +52,6 @@
 #include "absl/strings/internal/damerau_levenshtein_distance.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_join.h"
-#include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"
 #include "absl/synchronization/mutex.h"
 
@@ -97,10 +97,10 @@ struct SpecifiedFlagsCompare {
   bool operator()(const CommandLineFlag* a, const CommandLineFlag* b) const {
     return a->Name() < b->Name();
   }
-  bool operator()(const CommandLineFlag* a, absl::string_view b) const {
+  bool operator()(const CommandLineFlag* a, std::string_view b) const {
     return a->Name() < b;
   }
-  bool operator()(absl::string_view a, const CommandLineFlag* b) const {
+  bool operator()(std::string_view a, const CommandLineFlag* b) const {
     return a < b->Name();
   }
 };
@@ -186,7 +186,7 @@ class ArgsList {
 
   size_t Size() const { return args_.size() - next_arg_; }
   size_t FrontIndex() const { return next_arg_; }
-  absl::string_view Front() const { return args_[next_arg_]; }
+  std::string_view Front() const { return args_[next_arg_]; }
   void PopFront() { next_arg_++; }
 
  private:
@@ -214,7 +214,7 @@ bool ArgsList::ReadFromFlagfile(const std::string& flag_file_name) {
 
   while (std::getline(flag_file, line)) {
     line_number++;
-    absl::string_view stripped =
+    std::string_view stripped =
         absl::StripLeadingAsciiWhitespace(absl::StripSuffix(line, "\r"));
 
     if (stripped.empty() || stripped[0] == '#') {
@@ -288,8 +288,8 @@ bool GetEnvVar(const char* var_name, std::string& var_value) {
 //   "--foo=bar" -> {"foo", "bar", false}.
 //   "--foo"     -> {"foo", "", false}.
 //   "--foo="    -> {"foo", "", true}.
-std::tuple<absl::string_view, absl::string_view, bool> SplitNameAndValue(
-    absl::string_view arg) {
+std::tuple<std::string_view, std::string_view, bool> SplitNameAndValue(
+    std::string_view arg) {
   // Allow -foo and --foo
   absl::ConsumePrefix(&arg, "-");
 
@@ -299,12 +299,12 @@ std::tuple<absl::string_view, absl::string_view, bool> SplitNameAndValue(
 
   auto equal_sign_pos = arg.find('=');
 
-  absl::string_view flag_name = arg.substr(0, equal_sign_pos);
+  std::string_view flag_name = arg.substr(0, equal_sign_pos);
 
-  absl::string_view value;
+  std::string_view value;
   bool is_empty_value = false;
 
-  if (equal_sign_pos != absl::string_view::npos) {
+  if (equal_sign_pos != std::string_view::npos) {
     value = arg.substr(equal_sign_pos + 1);
     is_empty_value = value.empty();
   }
@@ -317,7 +317,7 @@ std::tuple<absl::string_view, absl::string_view, bool> SplitNameAndValue(
 // Returns:
 //  found flag or nullptr
 //  is negative in case of --nofoo
-std::tuple<CommandLineFlag*, bool> LocateFlag(absl::string_view flag_name) {
+std::tuple<CommandLineFlag*, bool> LocateFlag(std::string_view flag_name) {
   CommandLineFlag* flag = absl::FindCommandLineFlag(flag_name);
   bool is_negative = false;
 
@@ -529,11 +529,11 @@ void ResetGeneratorFlags(const std::vector<std::string>& flagfile_value) {
 //  deduced value
 // We are also mutating curr_list in case if we need to get a hold of next
 // argument in the input.
-std::tuple<bool, absl::string_view> DeduceFlagValue(const CommandLineFlag& flag,
-                                                    absl::string_view value,
-                                                    bool is_negative,
-                                                    bool is_empty_value,
-                                                    ArgsList* curr_list) {
+std::tuple<bool, std::string_view> DeduceFlagValue(const CommandLineFlag& flag,
+                                                   std::string_view value,
+                                                   bool is_negative,
+                                                   bool is_empty_value,
+                                                   ArgsList* curr_list) {
   // Value is either an argument suffix after `=` in "--foo=<value>"
   // or separate argument in case of "--foo" "<value>".
 
@@ -617,7 +617,7 @@ std::tuple<bool, absl::string_view> DeduceFlagValue(const CommandLineFlag& flag,
 
 // --------------------------------------------------------------------
 
-bool CanIgnoreUndefinedFlag(absl::string_view flag_name) {
+bool CanIgnoreUndefinedFlag(std::string_view flag_name) {
   auto undefok = absl::GetFlag(FLAGS_undefok);
   if (std::find(undefok.begin(), undefok.end(), flag_name) != undefok.end()) {
     return true;
@@ -663,7 +663,7 @@ void ReportUnrecognizedFlags(
 
 // --------------------------------------------------------------------
 
-bool WasPresentOnCommandLine(absl::string_view flag_name) {
+bool WasPresentOnCommandLine(std::string_view flag_name) {
   absl::ReaderMutexLock l(SpecifiedFlagsMutex());
   ABSL_INTERNAL_CHECK(specified_flags != nullptr,
                       "ParseCommandLine is not invoked yet");
@@ -676,7 +676,7 @@ bool WasPresentOnCommandLine(absl::string_view flag_name) {
 
 struct BestHints {
   explicit BestHints(uint8_t _max) : best_distance(_max + 1) {}
-  bool AddHint(absl::string_view hint, uint8_t distance) {
+  bool AddHint(std::string_view hint, uint8_t distance) {
     if (hints.size() >= kMaxHints) return false;
     if (distance == best_distance) {
       hints.emplace_back(hint);
@@ -694,7 +694,7 @@ struct BestHints {
 
 // Return the list of flags with the smallest Damerau-Levenshtein distance to
 // the given flag.
-std::vector<std::string> GetMisspellingHints(const absl::string_view flag) {
+std::vector<std::string> GetMisspellingHints(const std::string_view flag) {
   const size_t maxCutoff = std::min(flag.size() / 2 + 1, kMaxDistance);
   auto undefok = absl::GetFlag(FLAGS_undefok);
   BestHints best_hints(static_cast<uint8_t>(maxCutoff));
@@ -712,7 +712,7 @@ std::vector<std::string> GetMisspellingHints(const absl::string_view flag) {
     }
   });
   // Finally calculate distance to flags in "undefok".
-  absl::c_for_each(undefok, [&](const absl::string_view f) {
+  absl::c_for_each(undefok, [&](const std::string_view f) {
     if (best_hints.hints.size() >= kMaxHints) return;
     uint8_t distance = strings_internal::CappedDamerauLevenshteinDistance(
         flag, f, best_hints.best_distance);
@@ -822,7 +822,7 @@ HelpMode ParseAbseilFlagsOnlyImpl(
     // Handle the next argument in the current list. If the stack of argument
     // lists contains only one element - we are processing an argument from
     // the original argv.
-    absl::string_view arg(curr_list.Front());
+    std::string_view arg(curr_list.Front());
     bool arg_from_argv = input_args.size() == 1;
 
     // If argument does not start with '-' or is just "-" - this is
@@ -840,8 +840,8 @@ HelpMode ParseAbseilFlagsOnlyImpl(
     // can be empty either if there were no '=' in argument string at all or
     // an argument looked like "--foo=". In a latter case is_empty_value is
     // true.
-    absl::string_view flag_name;
-    absl::string_view value;
+    std::string_view flag_name;
+    std::string_view value;
     bool is_empty_value = false;
 
     std::tie(flag_name, value, is_empty_value) =

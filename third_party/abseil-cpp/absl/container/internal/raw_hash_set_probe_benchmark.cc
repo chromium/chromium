@@ -23,6 +23,7 @@
 #include <optional>
 #include <regex>  // NOLINT
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -35,7 +36,6 @@
 #include "absl/random/random.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"
 
 namespace {
@@ -46,7 +46,7 @@ enum class OutputStyle { kRegular, kBenchmark };
 // This is populated from main().
 // When run in "benchmark" mode, we have different output. This allows
 // A/B comparisons with tools like `benchy`.
-absl::string_view benchmarks;
+std::string_view benchmarks;
 
 OutputStyle output() {
   return !benchmarks.empty() ? OutputStyle::kBenchmark : OutputStyle::kRegular;
@@ -81,7 +81,7 @@ struct Policy {
     return std::forward<F>(f)(arg, arg);
   }
 
-  template <class Hash, bool kIsAbsl, size_t kSeedShift>
+  template <class Hash, bool kIsAbsl>
   static constexpr auto get_hash_slot_fn() {
     return nullptr;
   }
@@ -449,7 +449,7 @@ std::string Name() {
 constexpr int kNameWidth = 15;
 constexpr int kDistWidth = 16;
 
-bool CanRunBenchmark(absl::string_view name) {
+bool CanRunBenchmark(std::string_view name) {
   static const absl::NoDestructor<std::optional<std::regex>> filter([] {
     return benchmarks.empty() || benchmarks == "all"
                ? std::nullopt
@@ -495,7 +495,7 @@ void RunForType(std::vector<Result>& results) {
 int main(int argc, char** argv) {
   // Parse the benchmark flags. Ignore all of them except the regex pattern.
   for (int i = 1; i < argc; ++i) {
-    absl::string_view arg = argv[i];
+    std::string_view arg = argv[i];
     const auto next = [&] { return argv[std::min(i + 1, argc - 1)]; };
 
     if (absl::ConsumePrefix(&arg, "--benchmark_filter")) {
@@ -548,9 +548,9 @@ int main(int argc, char** argv) {
     case OutputStyle::kBenchmark: {
       absl::PrintF("{\n");
       absl::PrintF("  \"benchmarks\": [\n");
-      absl::string_view comma;
+      std::string_view comma;
       for (const auto& result : results) {
-        auto print = [&](absl::string_view stat, double Ratios::*val) {
+        auto print = [&](std::string_view stat, double Ratios::* val) {
           std::string name =
               absl::StrCat(result.name, "/", result.dist_name, "/", stat);
           // Check the regex again. We might had have enabled only one of the

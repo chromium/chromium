@@ -147,7 +147,6 @@ cc_library(
         "//absl/debugging:stacktrace",
         "//absl/debugging:symbolize",
         "//absl/meta:type_traits",
-        "//absl/strings:string_view",
         "//absl/time",
     ] + select({
         "//conditions:default": [],

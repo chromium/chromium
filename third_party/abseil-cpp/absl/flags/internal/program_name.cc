@@ -16,13 +16,13 @@
 #include "absl/flags/internal/program_name.h"
 
 #include <string>
+#include <string_view>
 
 #include "absl/base/attributes.h"
 #include "absl/base/config.h"
 #include "absl/base/no_destructor.h"
 #include "absl/base/thread_annotations.h"
 #include "absl/flags/internal/path_util.h"
-#include "absl/strings/string_view.h"
 #include "absl/synchronization/mutex.h"
 
 namespace absl {
@@ -47,7 +47,7 @@ std::string ShortProgramInvocationName() {
                       : "UNKNOWN";
 }
 
-void SetProgramInvocationName(absl::string_view prog_name_str) {
+void SetProgramInvocationName(std::string_view prog_name_str) {
   absl::MutexLock l(ProgramNameMutex());
   if (!program_name) {
     program_name = new std::string(prog_name_str);

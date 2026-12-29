@@ -26,6 +26,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -42,7 +43,6 @@
 #include "absl/container/node_hash_map.h"
 #include "absl/hash/hash.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -60,11 +60,11 @@ TEST(Split, TraitsTest) {
   static_assert(!absl::strings_internal::SplitterIsConvertibleTo<
                 std::vector<int>>::value);
   static_assert(absl::strings_internal::SplitterIsConvertibleTo<
-                std::vector<absl::string_view>>::value);
+                std::vector<std::string_view>>::value);
   static_assert(absl::strings_internal::SplitterIsConvertibleTo<
                 std::map<std::string, std::string>>::value);
   static_assert(absl::strings_internal::SplitterIsConvertibleTo<
-                std::map<absl::string_view, absl::string_view>>::value);
+                std::map<std::string_view, std::string_view>>::value);
   static_assert(!absl::strings_internal::SplitterIsConvertibleTo<
                 std::map<int, std::string>>::value);
   static_assert(!absl::strings_internal::SplitterIsConvertibleTo<
@@ -110,7 +110,7 @@ TEST(Split, APIExamples) {
 
   {
     // The substrings are returned as string_views, eliminating copying.
-    std::vector<absl::string_view> v = absl::StrSplit("a,b,c", ',');
+    std::vector<std::string_view> v = absl::StrSplit("a,b,c", ',');
     EXPECT_THAT(v, ElementsAre("a", "b", "c"));
   }
 
@@ -136,7 +136,7 @@ TEST(Split, APIExamples) {
   {
     // Splits string data with embedded NUL characters, using NUL as the
     // delimiter. A simple delimiter of "\0" doesn't work because strlen() will
-    // say that's the empty string when constructing the absl::string_view
+    // say that's the empty string when constructing the std::string_view
     // delimiter. Instead, a non-empty string containing NUL can be used as the
     // delimiter.
     std::string embedded_nulls("a\0b\0c", 5);
@@ -225,7 +225,7 @@ TEST(Split, APIExamples) {
   {
     // Demonstrates use in a range-based for loop in C++11.
     std::string s = "x,x,x,x,x,x,x";
-    for (absl::string_view sp : absl::StrSplit(s, ',')) {
+    for (std::string_view sp : absl::StrSplit(s, ',')) {
       EXPECT_EQ("x", sp);
     }
   }
@@ -234,7 +234,7 @@ TEST(Split, APIExamples) {
     // Demonstrates use with a Predicate in a range-based for loop.
     using absl::SkipWhitespace;
     std::string s = " ,x,,x,,x,x,x,,";
-    for (absl::string_view sp : absl::StrSplit(s, ',', SkipWhitespace())) {
+    for (std::string_view sp : absl::StrSplit(s, ',', SkipWhitespace())) {
       EXPECT_EQ("x", sp);
     }
   }
@@ -245,7 +245,7 @@ TEST(Split, APIExamples) {
     // the keys and values. This also uses the Limit delimiter so that the
     // std::string "a=b=c" will split to "a" -> "b=c".
     std::map<std::string, std::string> m;
-    for (absl::string_view sp : absl::StrSplit("a=b=c,d=e,f=,g", ',')) {
+    for (std::string_view sp : absl::StrSplit("a=b=c,d=e,f=,g", ',')) {
       m.insert(absl::StrSplit(sp, absl::MaxSplits('=', 1)));
     }
     EXPECT_EQ("b=c", m.find("a")->second);
@@ -278,7 +278,7 @@ TEST(SplitIterator, Basics) {
 class Skip {
  public:
   explicit Skip(const std::string& s) : s_(s) {}
-  bool operator()(absl::string_view sp) { return sp != s_; }
+  bool operator()(std::string_view sp) { return sp != s_; }
 
  private:
   std::string s_;
@@ -333,14 +333,14 @@ TEST(Splitter, Const) {
 }
 
 TEST(Split, EmptyAndNull) {
-  // Attention: Splitting a null absl::string_view is different than splitting
-  // an empty absl::string_view even though both string_views are considered
+  // Attention: Splitting a null std::string_view is different than splitting
+  // an empty std::string_view even though both string_views are considered
   // equal. This behavior is likely surprising and undesirable. However, to
   // maintain backward compatibility, there is a small "hack" in
   // str_split_internal.h that preserves this behavior. If that behavior is ever
   // changed/fixed, this test will need to be updated.
-  EXPECT_THAT(absl::StrSplit(absl::string_view(""), '-'), ElementsAre(""));
-  EXPECT_THAT(absl::StrSplit(absl::string_view(), '-'), ElementsAre());
+  EXPECT_THAT(absl::StrSplit(std::string_view(""), '-'), ElementsAre(""));
+  EXPECT_THAT(absl::StrSplit(std::string_view(), '-'), ElementsAre());
 }
 
 TEST(SplitIterator, EqualityAsEndCondition) {
@@ -357,7 +357,7 @@ TEST(SplitIterator, EqualityAsEndCondition) {
   // for loop. This relies on SplitIterator equality for non-end SplitIterators
   // working correctly. At this point it2 points to "c", and we use that as the
   // "end" condition in this test.
-  std::vector<absl::string_view> v;
+  std::vector<std::string_view> v;
   for (; it != it2; ++it) {
     v.push_back(*it);
   }
@@ -370,8 +370,8 @@ TEST(SplitIterator, EqualityAsEndCondition) {
 
 TEST(Splitter, RangeIterators) {
   auto splitter = absl::StrSplit("a,b,c", ',');
-  std::vector<absl::string_view> output;
-  for (absl::string_view p : splitter) {
+  std::vector<std::string_view> output;
+  for (std::string_view p : splitter) {
     output.push_back(p);
   }
   EXPECT_THAT(output, ElementsAre("a", "b", "c"));
@@ -405,89 +405,89 @@ void TestArrayConversionOperator(const Splitter& splitter) {
 TEST(Splitter, ConversionOperator) {
   auto splitter = absl::StrSplit("a,b,c,d", ',');
 
-  TestConversionOperator<std::vector<absl::string_view>>(splitter);
+  TestConversionOperator<std::vector<std::string_view>>(splitter);
   TestConversionOperator<std::vector<std::string>>(splitter);
-  TestConversionOperator<std::list<absl::string_view>>(splitter);
+  TestConversionOperator<std::list<std::string_view>>(splitter);
   TestConversionOperator<std::list<std::string>>(splitter);
-  TestConversionOperator<std::deque<absl::string_view>>(splitter);
+  TestConversionOperator<std::deque<std::string_view>>(splitter);
   TestConversionOperator<std::deque<std::string>>(splitter);
-  TestConversionOperator<std::set<absl::string_view>>(splitter);
+  TestConversionOperator<std::set<std::string_view>>(splitter);
   TestConversionOperator<std::set<std::string>>(splitter);
-  TestConversionOperator<std::multiset<absl::string_view>>(splitter);
+  TestConversionOperator<std::multiset<std::string_view>>(splitter);
   TestConversionOperator<std::multiset<std::string>>(splitter);
-  TestConversionOperator<absl::btree_set<absl::string_view>>(splitter);
+  TestConversionOperator<absl::btree_set<std::string_view>>(splitter);
   TestConversionOperator<absl::btree_set<std::string>>(splitter);
-  TestConversionOperator<absl::btree_multiset<absl::string_view>>(splitter);
+  TestConversionOperator<absl::btree_multiset<std::string_view>>(splitter);
   TestConversionOperator<absl::btree_multiset<std::string>>(splitter);
   TestConversionOperator<std::unordered_set<std::string>>(splitter);
   TestConversionOperator<
-      std::unordered_set<absl::string_view, absl::Hash<absl::string_view>>>(
+      std::unordered_set<std::string_view, absl::Hash<std::string_view>>>(
       splitter);
 
   // Tests conversion to map-like objects.
 
-  TestMapConversionOperator<std::map<absl::string_view, absl::string_view>>(
+  TestMapConversionOperator<std::map<std::string_view, std::string_view>>(
       splitter);
-  TestMapConversionOperator<std::map<absl::string_view, std::string>>(splitter);
-  TestMapConversionOperator<std::map<std::string, absl::string_view>>(splitter);
+  TestMapConversionOperator<std::map<std::string_view, std::string>>(splitter);
+  TestMapConversionOperator<std::map<std::string, std::string_view>>(splitter);
   TestMapConversionOperator<std::map<std::string, std::string>>(splitter);
-  TestMapConversionOperator<
-      std::multimap<absl::string_view, absl::string_view>>(splitter);
-  TestMapConversionOperator<std::multimap<absl::string_view, std::string>>(
+  TestMapConversionOperator<std::multimap<std::string_view, std::string_view>>(
       splitter);
-  TestMapConversionOperator<std::multimap<std::string, absl::string_view>>(
+  TestMapConversionOperator<std::multimap<std::string_view, std::string>>(
+      splitter);
+  TestMapConversionOperator<std::multimap<std::string, std::string_view>>(
       splitter);
   TestMapConversionOperator<std::multimap<std::string, std::string>>(splitter);
   TestMapConversionOperator<
-      absl::btree_map<absl::string_view, absl::string_view>>(splitter);
-  TestMapConversionOperator<absl::btree_map<absl::string_view, std::string>>(
+      absl::btree_map<std::string_view, std::string_view>>(splitter);
+  TestMapConversionOperator<absl::btree_map<std::string_view, std::string>>(
       splitter);
-  TestMapConversionOperator<absl::btree_map<std::string, absl::string_view>>(
+  TestMapConversionOperator<absl::btree_map<std::string, std::string_view>>(
       splitter);
   TestMapConversionOperator<absl::btree_map<std::string, std::string>>(
       splitter);
   TestMapConversionOperator<
-      absl::btree_multimap<absl::string_view, absl::string_view>>(splitter);
+      absl::btree_multimap<std::string_view, std::string_view>>(splitter);
   TestMapConversionOperator<
-      absl::btree_multimap<absl::string_view, std::string>>(splitter);
+      absl::btree_multimap<std::string_view, std::string>>(splitter);
   TestMapConversionOperator<
-      absl::btree_multimap<std::string, absl::string_view>>(splitter);
+      absl::btree_multimap<std::string, std::string_view>>(splitter);
   TestMapConversionOperator<absl::btree_multimap<std::string, std::string>>(
       splitter);
   TestMapConversionOperator<std::unordered_map<std::string, std::string>>(
       splitter);
   TestMapConversionOperator<std::unordered_map<
-      absl::string_view, absl::string_view, absl::Hash<absl::string_view>>>(
+      std::string_view, std::string_view, absl::Hash<std::string_view>>>(
       splitter);
-  TestMapConversionOperator<std::unordered_map<absl::string_view, std::string,
-                                               absl::Hash<absl::string_view>>>(
+  TestMapConversionOperator<std::unordered_map<std::string_view, std::string,
+                                               absl::Hash<std::string_view>>>(
       splitter);
-  TestMapConversionOperator<std::unordered_map<std::string, absl::string_view,
-                                               absl::Hash<absl::string_view>>>(
+  TestMapConversionOperator<std::unordered_map<std::string, std::string_view,
+                                               absl::Hash<std::string_view>>>(
       splitter);
   TestMapConversionOperator<
-      absl::node_hash_map<absl::string_view, absl::string_view>>(splitter);
+      absl::node_hash_map<std::string_view, std::string_view>>(splitter);
+  TestMapConversionOperator<absl::node_hash_map<std::string_view, std::string>>(
+      splitter);
+  TestMapConversionOperator<absl::node_hash_map<std::string, std::string_view>>(
+      splitter);
   TestMapConversionOperator<
-      absl::node_hash_map<absl::string_view, std::string>>(splitter);
-  TestMapConversionOperator<
-      absl::node_hash_map<std::string, absl::string_view>>(splitter);
-  TestMapConversionOperator<
-      absl::flat_hash_map<absl::string_view, absl::string_view>>(splitter);
-  TestMapConversionOperator<
-      absl::flat_hash_map<absl::string_view, std::string>>(splitter);
-  TestMapConversionOperator<
-      absl::flat_hash_map<std::string, absl::string_view>>(splitter);
+      absl::flat_hash_map<std::string_view, std::string_view>>(splitter);
+  TestMapConversionOperator<absl::flat_hash_map<std::string_view, std::string>>(
+      splitter);
+  TestMapConversionOperator<absl::flat_hash_map<std::string, std::string_view>>(
+      splitter);
 
   // Tests conversion to std::pair
 
-  TestPairConversionOperator<absl::string_view, absl::string_view>(splitter);
-  TestPairConversionOperator<absl::string_view, std::string>(splitter);
-  TestPairConversionOperator<std::string, absl::string_view>(splitter);
+  TestPairConversionOperator<std::string_view, std::string_view>(splitter);
+  TestPairConversionOperator<std::string_view, std::string>(splitter);
+  TestPairConversionOperator<std::string, std::string_view>(splitter);
   TestPairConversionOperator<std::string, std::string>(splitter);
 
   // Tests conversion to std::array
   TestArrayConversionOperator<std::string>(splitter);
-  TestArrayConversionOperator<absl::string_view>(splitter);
+  TestArrayConversionOperator<std::string_view>(splitter);
 }
 
 // A few additional tests for conversion to std::pair. This conversion is
@@ -619,7 +619,7 @@ TEST(Split, Basics) {
   }
 
   {
-    std::vector<absl::string_view> v = absl::StrSplit("a,b,c", ',');
+    std::vector<std::string_view> v = absl::StrSplit("a,b,c", ',');
     EXPECT_THAT(v, ElementsAre("a", "b", "c"));
   }
 
@@ -644,7 +644,7 @@ TEST(Split, Basics) {
   }
 }
 
-absl::string_view ReturnStringView() { return "Hello World"; }
+std::string_view ReturnStringView() { return "Hello World"; }
 const char* ReturnConstCharP() { return "Hello World"; }
 char* ReturnCharP() { return const_cast<char*>("Hello World"); }
 
@@ -669,7 +669,7 @@ TEST(Split, Temporary) {
   // This happens more often in C++11 as part of a range-based for loop.
   auto splitter = absl::StrSplit(std::string(input), ',');
   std::string expected = "a";
-  for (absl::string_view letter : splitter) {
+  for (std::string_view letter : splitter) {
     EXPECT_EQ(expected, letter);
     ++expected[0];
   }
@@ -678,7 +678,7 @@ TEST(Split, Temporary) {
   // This happens more often in C++11 as part of a range-based for loop.
   auto std_splitter = absl::StrSplit(std::string(input), ',');
   expected = "a";
-  for (absl::string_view letter : std_splitter) {
+  for (std::string_view letter : std_splitter) {
     EXPECT_EQ(expected, letter);
     ++expected[0];
   }
@@ -721,18 +721,18 @@ TEST(Split, SplitterIsCopyableAndMoveable) {
 
 TEST(Split, StringDelimiter) {
   {
-    std::vector<absl::string_view> v = absl::StrSplit("a,b", ',');
+    std::vector<std::string_view> v = absl::StrSplit("a,b", ',');
     EXPECT_THAT(v, ElementsAre("a", "b"));
   }
 
   {
-    std::vector<absl::string_view> v = absl::StrSplit("a,b", std::string(","));
+    std::vector<std::string_view> v = absl::StrSplit("a,b", std::string(","));
     EXPECT_THAT(v, ElementsAre("a", "b"));
   }
 
   {
-    std::vector<absl::string_view> v =
-        absl::StrSplit("a,b", absl::string_view(","));
+    std::vector<std::string_view> v =
+        absl::StrSplit("a,b", std::string_view(","));
     EXPECT_THAT(v, ElementsAre("a", "b"));
   }
 }
@@ -748,7 +748,7 @@ TEST(Split, UTF8) {
   {
     // A utf8 input string with an ascii delimiter.
     std::string to_split = "a," + utf8_string;
-    std::vector<absl::string_view> v = absl::StrSplit(to_split, ',');
+    std::vector<std::string_view> v = absl::StrSplit(to_split, ',');
     EXPECT_THAT(v, ElementsAre("a", utf8_string));
   }
 
@@ -756,14 +756,14 @@ TEST(Split, UTF8) {
     // A utf8 input string and a utf8 delimiter.
     std::string to_split = "a," + utf8_string + ",b";
     std::string unicode_delimiter = "," + utf8_string + ",";
-    std::vector<absl::string_view> v =
+    std::vector<std::string_view> v =
         absl::StrSplit(to_split, unicode_delimiter);
     EXPECT_THAT(v, ElementsAre("a", "b"));
   }
 
   {
     // A utf8 input string and ByAnyChar with ascii chars.
-    std::vector<absl::string_view> v =
+    std::vector<std::string_view> v =
         absl::StrSplit(u8"Foo h\u00E4llo th\u4E1Ere", absl::ByAnyChar(" \t"));
     EXPECT_THAT(v, ElementsAre("Foo", u8"h\u00E4llo", u8"th\u4E1Ere"));
   }
@@ -796,8 +796,8 @@ TEST(Split, EmptyStringDelimiter) {
 }
 
 TEST(Split, SubstrDelimiter) {
-  std::vector<absl::string_view> results;
-  absl::string_view delim("//");
+  std::vector<std::string_view> results;
+  std::string_view delim("//");
 
   results = absl::StrSplit("", delim);
   EXPECT_THAT(results, ElementsAre(""));
@@ -828,7 +828,7 @@ TEST(Split, SubstrDelimiter) {
 }
 
 TEST(Split, EmptyResults) {
-  std::vector<absl::string_view> results;
+  std::vector<std::string_view> results;
 
   results = absl::StrSplit("", '#');
   EXPECT_THAT(results, ElementsAre(""));
@@ -859,9 +859,9 @@ TEST(Split, EmptyResults) {
 }
 
 template <typename Delimiter>
-static bool IsFoundAtStartingPos(absl::string_view text, Delimiter d,
+static bool IsFoundAtStartingPos(std::string_view text, Delimiter d,
                                  size_t starting_pos, int expected_pos) {
-  absl::string_view found = d.Find(text, starting_pos);
+  std::string_view found = d.Find(text, starting_pos);
   return found.data() != text.data() + text.size() &&
          expected_pos == found.data() - text.data();
 }
@@ -872,7 +872,7 @@ static bool IsFoundAtStartingPos(absl::string_view text, Delimiter d,
 //   1. The actual text given, staring at position 0
 //   2. The text given with leading padding that should be ignored
 template <typename Delimiter>
-static bool IsFoundAt(absl::string_view text, Delimiter d, int expected_pos) {
+static bool IsFoundAt(std::string_view text, Delimiter d, int expected_pos) {
   const std::string leading_text = ",x,y,z,";
   return IsFoundAtStartingPos(text, d, 0, expected_pos) &&
          IsFoundAtStartingPos(leading_text + std::string(text), d,
@@ -905,17 +905,17 @@ void TestComma(Delimiter d) {
 // including `npos`.
 template <typename Delimiter>
 void TestEmptyDelimiterOutOfBounds(Delimiter empty) {
-  absl::string_view abc("abc");
-  for (size_t pos : {abc.size(), abc.size() + 1, absl::string_view::npos}) {
+  std::string_view abc("abc");
+  for (size_t pos : {abc.size(), abc.size() + 1, std::string_view::npos}) {
     SCOPED_TRACE(pos);
-    absl::string_view found = empty.Find(abc, pos);
+    std::string_view found = empty.Find(abc, pos);
     EXPECT_EQ(found.data(), abc.substr(abc.size()).data());
     EXPECT_TRUE(found.empty());
   }
-  absl::string_view empty_text("");
-  for (size_t pos : {size_t{0}, size_t{1}, absl::string_view::npos}) {
+  std::string_view empty_text("");
+  for (size_t pos : {size_t{0}, size_t{1}, std::string_view::npos}) {
     SCOPED_TRACE(pos);
-    absl::string_view found = empty.Find(empty_text, pos);
+    std::string_view found = empty.Find(empty_text, pos);
     EXPECT_EQ(found.data(), empty_text.data());
     EXPECT_TRUE(found.empty());
   }
@@ -930,11 +930,11 @@ TEST(Delimiter, ByString) {
   TestComma(comma_string);
 
   // The first occurrence of empty string ("") in a string is at position 0.
-  // There is a test below that demonstrates this for absl::string_view::find().
+  // There is a test below that demonstrates this for std::string_view::find().
   // If the ByString delimiter returned position 0 for this, there would
   // be an infinite loop in the SplitIterator code. To avoid this, empty string
   // is a special case in that it always returns the item at position 1.
-  absl::string_view abc("abc");
+  std::string_view abc("abc");
   EXPECT_EQ(0, abc.find(""));  // "" is found at position 0
   ByString empty("");
   EXPECT_FALSE(IsFoundAt("", empty, 0));
@@ -992,7 +992,7 @@ TEST(Delimiter, ByAnyChar) {
   EXPECT_FALSE(IsFoundAt("=", two_delims, -1));
 
   // ByAnyChar behaves just like ByString when given a delimiter of empty
-  // string. That is, it always returns a zero-length absl::string_view
+  // string. That is, it always returns a zero-length std::string_view
   // referring to the item at position 1, not position 0.
   ByAnyChar empty("");
   EXPECT_FALSE(IsFoundAt("", empty, 0));
@@ -1008,7 +1008,7 @@ TEST(Delimiter, ByAnyChar) {
 TEST(Split, ByAsciiWhitespace) {
   using absl::ByAsciiWhitespace;
   using absl::SkipEmpty;
-  std::vector<absl::string_view> results;
+  std::vector<std::string_view> results;
 
   results = absl::StrSplit("aaaa\n", ByAsciiWhitespace());
   EXPECT_THAT(results, ElementsAre("aaaa", ""));
@@ -1102,7 +1102,7 @@ TEST(Split, WorksWithLargeStrings) {
   if (sizeof(size_t) > 4) {
     std::string s(kSize, 'x');
     s.back() = '-';
-    std::vector<absl::string_view> v = absl::StrSplit(s, '-');
+    std::vector<std::string_view> v = absl::StrSplit(s, '-');
     EXPECT_EQ(2, v.size());
     // The first element will contain 2G of 'x's.
     // testing::StartsWith is too slow with a 2G string.
@@ -1124,7 +1124,7 @@ TEST(Split, ByStringLinearScaling) {
 
   // 1. Suffix mismatch: 'a'*(N/2 - 1) + 'b'.
   const std::string a_then_b = std::string(kLargeSize / 2 - 1, 'a') + "b";
-  std::vector<absl::string_view> pieces = absl::StrSplit(a_haystack, a_then_b);
+  std::vector<std::string_view> pieces = absl::StrSplit(a_haystack, a_then_b);
   EXPECT_THAT(pieces, ElementsAre(a_haystack));
 
   // 2. Prefix mismatch: 'b' + 'a'*(N/2 - 1).
@@ -1141,8 +1141,8 @@ TEST(Split, ByStringLinearScaling) {
   }
   ab_haystack.resize(kLargeSize);
 
-  const absl::string_view ab_quarter =
-      absl::string_view(ab_haystack).substr(0, kLargeSize / 4);
+  const std::string_view ab_quarter =
+      std::string_view(ab_haystack).substr(0, kLargeSize / 4);
   const std::string ab_adversarial = absl::StrCat(ab_quarter, "cc", ab_quarter);
   pieces = absl::StrSplit(ab_haystack, ab_adversarial);
   EXPECT_THAT(pieces, ElementsAre(ab_haystack));

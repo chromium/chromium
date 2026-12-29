@@ -16,17 +16,17 @@
 #include "absl/flags/commandlineflag.h"
 
 #include <string>
+#include <string_view>
 
 #include "absl/base/config.h"
 #include "absl/flags/internal/commandlineflag.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
 
-absl::string_view CommandLineFlag::TypeName() const { return ""; }
+std::string_view CommandLineFlag::TypeName() const { return ""; }
 bool CommandLineFlag::IsRetired() const { return false; }
-bool CommandLineFlag::ParseFrom(absl::string_view value, std::string* error) {
+bool CommandLineFlag::ParseFrom(std::string_view value, std::string* error) {
   return ParseFrom(value, flags_internal::SET_FLAGS_VALUE,
                    flags_internal::kProgrammaticChange, *error);
 }

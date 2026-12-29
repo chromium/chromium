@@ -19,6 +19,7 @@
 
 #include <sstream>
 #include <string>
+#include <string_view>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -30,7 +31,6 @@
 #include "absl/flags/usage.h"
 #include "absl/flags/usage_config.h"
 #include "absl/strings/match.h"
-#include "absl/strings/string_view.h"
 
 ABSL_FLAG(int, usage_reporting_test_flag_01, 101,
           "usage_reporting_test_flag_01 help message");
@@ -50,9 +50,7 @@ struct UDT {
   UDT(const UDT&) = default;
   UDT& operator=(const UDT&) = default;
 };
-static bool AbslParseFlag(absl::string_view, UDT*, std::string*) {
-  return true;
-}
+static bool AbslParseFlag(std::string_view, UDT*, std::string*) { return true; }
 static std::string AbslUnparseFlag(const UDT&) { return "UDT{}"; }
 
 ABSL_FLAG(UDT, usage_reporting_test_flag_05, {},
@@ -70,7 +68,7 @@ namespace {
 
 namespace flags = absl::flags_internal;
 
-static std::string NormalizeFileName(absl::string_view fname) {
+static std::string NormalizeFileName(std::string_view fname) {
 #ifdef _WIN32
   std::string normalized(fname);
   std::replace(normalized.begin(), normalized.end(), '\\', '/');
@@ -78,7 +76,7 @@ static std::string NormalizeFileName(absl::string_view fname) {
 #endif
 
   auto absl_pos = fname.rfind("absl/");
-  if (absl_pos != absl::string_view::npos) {
+  if (absl_pos != std::string_view::npos) {
     fname = fname.substr(absl_pos);
   }
   return std::string(fname);
@@ -254,7 +252,7 @@ path.
   flags::FlagsHelp(test_buf_05, "", flags::HelpFormat::kHumanReadable,
                    kTestUsageMessage);
   std::string test_out = test_buf_05.str();
-  absl::string_view test_out_str(test_out);
+  std::string_view test_out_str(test_out);
   EXPECT_TRUE(
       absl::StartsWith(test_out_str, "usage_test: Custom usage message"));
   EXPECT_TRUE(absl::StrContains(

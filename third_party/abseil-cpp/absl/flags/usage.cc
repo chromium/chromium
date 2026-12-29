@@ -16,13 +16,13 @@
 
 #include <cstdlib>
 #include <string>
+#include <string_view>
 
 #include "absl/base/attributes.h"
 #include "absl/base/config.h"
 #include "absl/base/internal/raw_logging.h"
 #include "absl/base/no_destructor.h"
 #include "absl/base/thread_annotations.h"
-#include "absl/strings/string_view.h"
 #include "absl/synchronization/mutex.h"
 
 namespace absl {
@@ -44,7 +44,7 @@ ABSL_CONST_INIT std::string* program_usage_message
 
 // --------------------------------------------------------------------
 // Sets the "usage" message to be used by help reporting routines.
-void SetProgramUsageMessage(absl::string_view new_usage_message) {
+void SetProgramUsageMessage(std::string_view new_usage_message) {
   absl::MutexLock l(flags_internal::UsageMessageMutex());
 
   if (flags_internal::program_usage_message != nullptr) {
@@ -57,13 +57,13 @@ void SetProgramUsageMessage(absl::string_view new_usage_message) {
 
 // --------------------------------------------------------------------
 // Returns the usage message set by SetProgramUsageMessage().
-// Note: We able to return string_view here only because calling
+// Note: We able to return std::string_view here only because calling
 // SetProgramUsageMessage twice is prohibited.
-absl::string_view ProgramUsageMessage() {
+std::string_view ProgramUsageMessage() {
   absl::MutexLock l(flags_internal::UsageMessageMutex());
 
   return flags_internal::program_usage_message != nullptr
-             ? absl::string_view(*flags_internal::program_usage_message)
+             ? std::string_view(*flags_internal::program_usage_message)
              : "Warning: SetProgramUsageMessage() never called";
 }
 

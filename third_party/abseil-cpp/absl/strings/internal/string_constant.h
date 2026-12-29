@@ -24,7 +24,7 @@ ABSL_NAMESPACE_BEGIN
 namespace strings_internal {
 
 // StringConstant<T> represents a compile time string constant.
-// It can be accessed via its `absl::string_view value` static member.
+// It can be accessed via its `std::string_view value` static member.
 // It is guaranteed that the `string_view` returned has constant `.data()`,
 // constant `.size()` and constant `value[i]` for all `0 <= i < .size()`
 //
@@ -37,24 +37,24 @@ namespace strings_internal {
 template <typename T>
 struct StringConstant {
  private:
-  static constexpr bool TryConstexprEval(absl::string_view view) {
+  static constexpr bool TryConstexprEval(std::string_view view) {
     return view.empty() || 2 * view[0] != 1;
   }
 
  public:
-  static constexpr absl::string_view value = T{}();
-  constexpr absl::string_view operator()() const { return value; }
+  static constexpr std::string_view value = T{}();
+  constexpr std::string_view operator()() const { return value; }
 
   // Check to be sure `view` points to constant data.
   // Otherwise, it can't be constant evaluated.
   static_assert(TryConstexprEval(value),
-                "The input string_view must point to constant data.");
+                "The input std::string_view must point to constant data.");
 };
 
 // Factory function for `StringConstant` instances.
 // It supports callables that have a constexpr default constructor and a
 // constexpr operator().
-// It must return an `absl::string_view` or `const char*` pointing to constant
+// It must return an `std::string_view` or `const char*` pointing to constant
 // data. This is validated at compile time.
 template <typename T>
 constexpr StringConstant<T> MakeStringConstant(T) {

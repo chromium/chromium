@@ -36,6 +36,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -53,7 +54,6 @@
 #include "absl/strings/cord.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_split.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/compare.h"
 
 namespace absl {
@@ -215,8 +215,8 @@ TEST(Btree, DefaultTransparent) {
   {
     // `std::string` has heterogeneous support.
     btree_set<std::string> s = {"A"};
-    EXPECT_EQ(s.begin(), s.find(absl::string_view("A")));
-    EXPECT_TRUE(s.contains(absl::string_view("A")));
+    EXPECT_EQ(s.begin(), s.find(std::string_view("A")));
+    EXPECT_TRUE(s.contains(std::string_view("A")));
   }
 }
 
@@ -282,8 +282,8 @@ struct SubstringLess {
   SubstringLess() = delete;
   explicit SubstringLess(int length) : n(length) {}
   bool operator()(const std::string& a, const std::string& b) const {
-    return absl::string_view(a).substr(0, static_cast<size_t>(n)) <
-           absl::string_view(b).substr(0, static_cast<size_t>(n));
+    return std::string_view(a).substr(0, static_cast<size_t>(n)) <
+           std::string_view(b).substr(0, static_cast<size_t>(n));
   }
   int n;
 };
@@ -591,10 +591,10 @@ void AssertKeyCompareNotStringAdapted() {
 TEST(Btree, KeyCompareAdapter) {
   AssertKeyCompareStringAdapted<std::less<std::string>, std::string>();
   AssertKeyCompareStringAdapted<std::greater<std::string>, std::string>();
-  AssertKeyCompareStringAdapted<std::less<absl::string_view>,
-                                absl::string_view>();
-  AssertKeyCompareStringAdapted<std::greater<absl::string_view>,
-                                absl::string_view>();
+  AssertKeyCompareStringAdapted<std::less<std::string_view>,
+                                std::string_view>();
+  AssertKeyCompareStringAdapted<std::greater<std::string_view>,
+                                std::string_view>();
   AssertKeyCompareStringAdapted<std::less<absl::Cord>, absl::Cord>();
   AssertKeyCompareStringAdapted<std::greater<absl::Cord>, absl::Cord>();
   AssertKeyCompareNotStringAdapted<std::less<int>, int>();
@@ -1875,7 +1875,7 @@ TEST(Btree, BitfieldArgument) {
 }
 
 TEST(Btree, SetRangeConstructorAndInsertSupportExplicitConversionComparable) {
-  const absl::string_view names[] = {"n1", "n2"};
+  const std::string_view names[] = {"n1", "n2"};
 
   absl::btree_set<std::string> name_set1{std::begin(names), std::end(names)};
   EXPECT_THAT(name_set1, ElementsAreArray(names));
@@ -1939,7 +1939,7 @@ TEST(Btree,
 #if !defined(__GLIBCXX__) || \
     (defined(_GLIBCXX_RELEASE) && _GLIBCXX_RELEASE >= 7)
 TEST(Btree, MapRangeConstructorAndInsertSupportExplicitConversionComparable) {
-  const std::pair<absl::string_view, int> names[] = {{"n1", 1}, {"n2", 2}};
+  const std::pair<std::string_view, int> names[] = {{"n1", 1}, {"n2", 2}};
 
   absl::btree_map<std::string, int> name_map1{std::begin(names),
                                               std::end(names)};
@@ -1982,7 +1982,7 @@ TEST(Btree,
 TEST(Btree, HeterogeneousTryEmplace) {
   absl::btree_map<std::string, int> m;
   std::string s = "key";
-  absl::string_view sv = s;
+  std::string_view sv = s;
   m.try_emplace(sv, 1);
   EXPECT_EQ(m[s], 1);
 
@@ -1993,7 +1993,7 @@ TEST(Btree, HeterogeneousTryEmplace) {
 TEST(Btree, HeterogeneousOperatorMapped) {
   absl::btree_map<std::string, int> m;
   std::string s = "key";
-  absl::string_view sv = s;
+  std::string_view sv = s;
   m[sv] = 1;
   EXPECT_EQ(m[s], 1);
 
@@ -2004,7 +2004,7 @@ TEST(Btree, HeterogeneousOperatorMapped) {
 TEST(Btree, HeterogeneousInsertOrAssign) {
   absl::btree_map<std::string, int> m;
   std::string s = "key";
-  absl::string_view sv = s;
+  std::string_view sv = s;
   m.insert_or_assign(sv, 1);
   EXPECT_EQ(m[s], 1);
 

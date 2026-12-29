@@ -12,9 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <string_view>
+
 #include "gtest/gtest.h"
 #include "absl/base/optimization.h"
-#include "absl/strings/string_view.h"
 
 // This test by itself does not do anything fancy, but it serves as binary I can
 // query in shell test.
@@ -35,7 +36,7 @@ char very_long_str_variable_name[] ABSL_INTERNAL_UNIQUE_SMALL_NAME() = "abc";
 
 TEST(UniqueSmallName, NonAutomaticVar) {
   EXPECT_EQ(very_long_int_variable_name, 0);
-  EXPECT_EQ(absl::string_view(very_long_str_variable_name), "abc");
+  EXPECT_EQ(std::string_view(very_long_str_variable_name), "abc");
 }
 
 int VeryLongFreeFunctionName() ABSL_INTERNAL_UNIQUE_SMALL_NAME();

@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gmock/gmock.h"
@@ -28,7 +29,6 @@
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_split.h"
-#include "absl/strings/string_view.h"
 #include "absl/time/time.h"
 
 ABSL_FLAG(int, int_flag, 1, "int_flag help");
@@ -75,13 +75,13 @@ TEST_F(ReflectionTest, TestGetAllFlags) {
   EXPECT_EQ(all_flags.find("bool_retired_flag"), all_flags.end());
   EXPECT_EQ(all_flags.find("some_undefined_flag"), all_flags.end());
 
-  std::vector<absl::string_view> flag_names_first_attempt;
+  std::vector<std::string_view> flag_names_first_attempt;
   auto all_flags_1 = absl::GetAllFlags();
   for (auto f : all_flags_1) {
     flag_names_first_attempt.push_back(f.first);
   }
 
-  std::vector<absl::string_view> flag_names_second_attempt;
+  std::vector<std::string_view> flag_names_second_attempt;
   auto all_flags_2 = absl::GetAllFlags();
   for (auto f : all_flags_2) {
     flag_names_second_attempt.push_back(f.first);
@@ -104,8 +104,8 @@ struct CustomUDT {
   int a;
   int b;
 };
-bool AbslParseFlag(absl::string_view in, CustomUDT* f, std::string*) {
-  std::vector<absl::string_view> parts =
+bool AbslParseFlag(std::string_view in, CustomUDT* f, std::string*) {
+  std::vector<std::string_view> parts =
       absl::StrSplit(in, ':', absl::SkipWhitespace());
 
   if (parts.size() != 2) return false;

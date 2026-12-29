@@ -22,7 +22,7 @@
 // accepting function types that neither take ownership nor copy the type; using
 // the reference type in this case avoids a copy and an allocation. Best
 // practices of other non-owning reference-like objects (such as
-// `absl::string_view`) apply here.
+// `std::string_view`) apply here.
 //
 //  An `absl::FunctionRef` is similar in usage to a `std::function` but has the
 //  following differences:
@@ -78,11 +78,11 @@ class FunctionRef;
 //
 //   // The following function takes a function callback by const reference
 //   bool Visitor(const std::function<void(my_proto&,
-//                                         absl::string_view)>& callback);
+//                                         std::string_view)>& callback);
 //
 //   // Assuming that the function is not stored or otherwise copied, it can be
 //   // replaced by an `absl::FunctionRef`:
-//   bool Visitor(absl::FunctionRef<void(my_proto&, absl::string_view)>
+//   bool Visitor(absl::FunctionRef<void(my_proto&, std::string_view)>
 //                  callback);
 template <typename R, typename... Args>
 class ABSL_ATTRIBUTE_VIEW FunctionRef<R(Args...)> {

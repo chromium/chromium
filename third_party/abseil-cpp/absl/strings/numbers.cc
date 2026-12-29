@@ -23,13 +23,14 @@
 #include <cfloat>  // for DBL_DIG and FLT_DIG
 #include <charconv>
 #include <clocale>  // for localeconv
-#include <cmath>   // for HUGE_VAL
+#include <cmath>    // for HUGE_VAL
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <limits>
+#include <string_view>
 #include <system_error>  // NOLINT(build/c++11)
 #include <utility>
 
@@ -45,12 +46,11 @@
 #include "absl/strings/ascii.h"
 #include "absl/strings/charconv.h"
 #include "absl/strings/match.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
 
-bool SimpleAtof(absl::string_view str, float* absl_nonnull out) {
+bool SimpleAtof(std::string_view str, float* absl_nonnull out) {
   *out = 0.0;
   str = StripAsciiWhitespace(str);
   if (str.empty()) {
@@ -85,7 +85,7 @@ bool SimpleAtof(absl::string_view str, float* absl_nonnull out) {
   return true;
 }
 
-bool SimpleAtod(absl::string_view str, double* absl_nonnull out) {
+bool SimpleAtod(std::string_view str, double* absl_nonnull out) {
   *out = 0.0;
   str = StripAsciiWhitespace(str);
   if (str.empty()) {
@@ -120,7 +120,7 @@ bool SimpleAtod(absl::string_view str, double* absl_nonnull out) {
   return true;
 }
 
-bool SimpleAtob(absl::string_view str, bool* absl_nonnull out) {
+bool SimpleAtob(std::string_view str, bool* absl_nonnull out) {
   ABSL_RAW_CHECK(out != nullptr, "Output pointer must not be nullptr.");
   if (EqualsIgnoreCase(str, "true") || EqualsIgnoreCase(str, "t") ||
       EqualsIgnoreCase(str, "yes") || EqualsIgnoreCase(str, "y") ||
@@ -226,7 +226,7 @@ inline char* EncodeTenThousand(uint32_t n, char* absl_nonnull out_str) {
 //  uint64_t buffer = PrepareEightDigits(102030) + kEightZeroBytes;
 //  char* ascii = reinterpret_cast<char*>(&buffer);
 //  // Note two leading zeros:
-//  EXPECT_EQ(absl::string_view(ascii, 8), "00102030");
+//  EXPECT_EQ(std::string_view(ascii, 8), "00102030");
 //
 // Pre-condition: `i` must be less than 100000000.
 inline uint64_t PrepareEightDigits(uint32_t i) {
@@ -1246,7 +1246,7 @@ static constexpr std::array<int8_t, 256> kAsciiToInt = {
 
 // Parse the sign and optional hex or oct prefix in text.
 inline bool safe_parse_sign_and_base(
-    absl::string_view* absl_nonnull text /*inout*/,
+    std::string_view* absl_nonnull text /*inout*/,
     int* absl_nonnull base_ptr /*inout*/,
     bool* absl_nonnull negative_ptr /*output*/) {
   if (text->data() == nullptr) {
@@ -1312,7 +1312,7 @@ inline bool safe_parse_sign_and_base(
   } else {
     return false;
   }
-  *text = absl::string_view(start, static_cast<size_t>(end - start));
+  *text = std::string_view(start, static_cast<size_t>(end - start));
   *base_ptr = base;
   return true;
 }
@@ -1532,7 +1532,7 @@ ABSL_CONST_INIT const IntType LookupTables<IntType>::kVminOverBase[] =
 #undef X_OVER_BASE_INITIALIZER
 
 template <typename IntType>
-inline bool safe_parse_positive_int(absl::string_view text, int base,
+inline bool safe_parse_positive_int(std::string_view text, int base,
                                     IntType* absl_nonnull value_p) {
   IntType value = 0;
   const IntType vmax = std::numeric_limits<IntType>::max();
@@ -1569,7 +1569,7 @@ inline bool safe_parse_positive_int(absl::string_view text, int base,
 }
 
 template <typename IntType>
-inline bool safe_parse_negative_int(absl::string_view text, int base,
+inline bool safe_parse_negative_int(std::string_view text, int base,
                                     IntType* absl_nonnull value_p) {
   IntType value = 0;
   const IntType vmin = std::numeric_limits<IntType>::min();
@@ -1614,7 +1614,7 @@ inline bool safe_parse_negative_int(absl::string_view text, int base,
 // Input format based on POSIX.1-2008 strtol
 // http://pubs.opengroup.org/onlinepubs/9699919799/functions/strtol.html
 template <typename IntType>
-inline bool safe_int_internal(absl::string_view text,
+inline bool safe_int_internal(std::string_view text,
                               IntType* absl_nonnull value_p, int base) {
   *value_p = 0;
   bool negative;
@@ -1629,7 +1629,7 @@ inline bool safe_int_internal(absl::string_view text,
 }
 
 template <typename IntType>
-inline bool safe_uint_internal(absl::string_view text,
+inline bool safe_uint_internal(std::string_view text,
                                IntType* absl_nonnull value_p, int base) {
   *value_p = 0;
   bool negative;
@@ -1664,52 +1664,52 @@ ABSL_CONST_INIT ABSL_DLL const char kHexTable[513] =
     "e0e1e2e3e4e5e6e7e8e9eaebecedeeef"
     "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff";
 
-bool safe_strto8_base(absl::string_view text, int8_t* absl_nonnull value,
+bool safe_strto8_base(std::string_view text, int8_t* absl_nonnull value,
                       int base) {
   return safe_int_internal<int8_t>(text, value, base);
 }
 
-bool safe_strto16_base(absl::string_view text, int16_t* absl_nonnull value,
+bool safe_strto16_base(std::string_view text, int16_t* absl_nonnull value,
                        int base) {
   return safe_int_internal<int16_t>(text, value, base);
 }
 
-bool safe_strto32_base(absl::string_view text, int32_t* absl_nonnull value,
+bool safe_strto32_base(std::string_view text, int32_t* absl_nonnull value,
                        int base) {
   return safe_int_internal<int32_t>(text, value, base);
 }
 
-bool safe_strto64_base(absl::string_view text, int64_t* absl_nonnull value,
+bool safe_strto64_base(std::string_view text, int64_t* absl_nonnull value,
                        int base) {
   return safe_int_internal<int64_t>(text, value, base);
 }
 
-bool safe_strto128_base(absl::string_view text, int128* absl_nonnull value,
+bool safe_strto128_base(std::string_view text, int128* absl_nonnull value,
                         int base) {
   return safe_int_internal<absl::int128>(text, value, base);
 }
 
-bool safe_strtou8_base(absl::string_view text, uint8_t* absl_nonnull value,
+bool safe_strtou8_base(std::string_view text, uint8_t* absl_nonnull value,
                        int base) {
   return safe_uint_internal<uint8_t>(text, value, base);
 }
 
-bool safe_strtou16_base(absl::string_view text, uint16_t* absl_nonnull value,
+bool safe_strtou16_base(std::string_view text, uint16_t* absl_nonnull value,
                         int base) {
   return safe_uint_internal<uint16_t>(text, value, base);
 }
 
-bool safe_strtou32_base(absl::string_view text, uint32_t* absl_nonnull value,
+bool safe_strtou32_base(std::string_view text, uint32_t* absl_nonnull value,
                         int base) {
   return safe_uint_internal<uint32_t>(text, value, base);
 }
 
-bool safe_strtou64_base(absl::string_view text, uint64_t* absl_nonnull value,
+bool safe_strtou64_base(std::string_view text, uint64_t* absl_nonnull value,
                         int base) {
   return safe_uint_internal<uint64_t>(text, value, base);
 }
 
-bool safe_strtou128_base(absl::string_view text, uint128* absl_nonnull value,
+bool safe_strtou128_base(std::string_view text, uint128* absl_nonnull value,
                          int base) {
   return safe_uint_internal<absl::uint128>(text, value, base);
 }

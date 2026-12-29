@@ -14,19 +14,19 @@
 
 #include "absl/strings/internal/string_constant.h"
 
+#include <string_view>
 #include <type_traits>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
 using absl::strings_internal::MakeStringConstant;
 
 struct Callable {
-  constexpr absl::string_view operator()() const {
-    return absl::string_view("Callable", 8);
+  constexpr std::string_view operator()() const {
+    return std::string_view("Callable", 8);
   }
 };
 

@@ -28,18 +28,18 @@ namespace strings_internal {
 // all valid `i`) if `p <= needle.size() / 2`, or 0 otherwise. Runs in
 // O(needle.size()) time and O(1) space. Defined in `match.cc` to share the
 // internal critical factorization implementation.
-size_t ComputeShortPeriod(absl::string_view needle) noexcept;
+size_t ComputeShortPeriod(std::string_view needle) noexcept;
 
 // Worst-case O(N + M) substring search for `needle.size() >= 2` and
 // `haystack.size() > needle.size()`. Defined in `match.cc` so case-sensitive
 // and case-insensitive search share the internal BMH/Two-Way implementation.
-size_t FindSubstringImpl(absl::string_view haystack,
-                         absl::string_view needle) noexcept;
+size_t FindSubstringImpl(std::string_view haystack,
+                         std::string_view needle) noexcept;
 
 // Worst-case O(N + M) substring search, matching `haystack.find(needle, pos)`.
-inline size_t FindSubstring(absl::string_view haystack,
-                            absl::string_view needle, size_t pos = 0) noexcept {
-  if (pos > haystack.size()) return absl::string_view::npos;
+inline size_t FindSubstring(std::string_view haystack, std::string_view needle,
+                            size_t pos = 0) noexcept {
+  if (pos > haystack.size()) return std::string_view::npos;
   if (needle.size() <= 1) {
     return needle.empty() ? pos : haystack.find(needle[0], pos);
   }
@@ -47,10 +47,10 @@ inline size_t FindSubstring(absl::string_view haystack,
   if (rem <= needle.size()) {
     return (rem == needle.size() && haystack.substr(pos, rem) == needle)
                ? pos
-               : absl::string_view::npos;
+               : std::string_view::npos;
   }
   const size_t rel = FindSubstringImpl(haystack.substr(pos, rem), needle);
-  return rel == absl::string_view::npos ? rel : pos + rel;
+  return rel == std::string_view::npos ? rel : pos + rel;
 }
 
 }  // namespace strings_internal

@@ -16,6 +16,7 @@
 #include "absl/log/scoped_mock_log.h"
 
 #include <memory>
+#include <string_view>
 #include <thread>  // NOLINT(build/c++11)
 
 #include "gmock/gmock.h"
@@ -30,7 +31,6 @@
 #include "absl/log/log_entry.h"
 #include "absl/memory/memory.h"
 #include "absl/strings/match.h"
-#include "absl/strings/string_view.h"
 #include "absl/synchronization/barrier.h"
 #include "absl/synchronization/notification.h"
 
@@ -105,7 +105,7 @@ TEST(ScopedMockLogTest, LogMockCatchAndMatchSendExpectations) {
       Send(AllOf(SourceFilename(Eq("/my/very/very/very_long_source_file.cc")),
                  SourceBasename(Eq("very_long_source_file.cc")),
                  SourceLine(Eq(777)), ThreadID(Eq(absl::LogEntry::tid_t{1234})),
-                 TextMessageWithPrefix(Truly([](absl::string_view msg) {
+                 TextMessageWithPrefix(Truly([](std::string_view msg) {
                    return absl::EndsWith(
                        msg, " very_long_source_file.cc:777] Info message");
                  })))));

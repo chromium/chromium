@@ -16,10 +16,10 @@
 #include "absl/flags/internal/program_name.h"
 
 #include <string>
+#include <string_view>
 
 #include "gtest/gtest.h"
 #include "absl/strings/match.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -49,7 +49,7 @@ TEST(FlagsPathUtilTest, TestProgamNameInterfaces) {
   EXPECT_EQ(flags::ProgramInvocationName(), "a/my_test");
   EXPECT_EQ(flags::ShortProgramInvocationName(), "my_test");
 
-  absl::string_view not_null_terminated("absl/aaa/bbb");
+  std::string_view not_null_terminated("absl/aaa/bbb");
   not_null_terminated = not_null_terminated.substr(1, 10);
 
   flags::SetProgramInvocationName(not_null_terminated);

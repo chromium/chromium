@@ -34,10 +34,10 @@ class UnimplementedSink {
  public:
   void Append(size_t count, char ch);
 
-  void Append(string_view v);
+  void Append(std::string_view v);
 
   // Support `absl::Format(&sink, format, args...)`.
-  friend void AbslFormatFlush(UnimplementedSink* sink, absl::string_view v);
+  friend void AbslFormatFlush(UnimplementedSink* sink, std::string_view v);
 };
 
 }  // namespace strings_internal

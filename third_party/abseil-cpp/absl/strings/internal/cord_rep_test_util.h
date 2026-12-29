@@ -45,7 +45,7 @@ inline cord_internal::CordRepSubstring* MakeSubstring(
   return sub;
 }
 
-inline cord_internal::CordRepFlat* MakeFlat(absl::string_view value) {
+inline cord_internal::CordRepFlat* MakeFlat(std::string_view value) {
   assert(value.length() <= cord_internal::kMaxFlatLength);
   auto* flat = cord_internal::CordRepFlat::New(value.length());
   flat->length = value.length();
@@ -54,10 +54,10 @@ inline cord_internal::CordRepFlat* MakeFlat(absl::string_view value) {
 }
 
 // Creates an external node for testing
-inline cord_internal::CordRepExternal* MakeExternal(absl::string_view s) {
+inline cord_internal::CordRepExternal* MakeExternal(std::string_view s) {
   struct Rep : public cord_internal::CordRepExternal {
     std::string s;
-    explicit Rep(absl::string_view sv) : s(sv) {
+    explicit Rep(std::string_view sv) : s(sv) {
       this->tag = cord_internal::EXTERNAL;
       this->base = s.data();
       this->length = s.length();
@@ -70,7 +70,7 @@ inline cord_internal::CordRepExternal* MakeExternal(absl::string_view s) {
 }
 
 inline std::string CreateRandomString(size_t n) {
-  absl::string_view data =
+  std::string_view data =
       "abcdefghijklmnopqrstuvwxyz"
       "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
       "0123456789~!@#$%^&*()_+=-<>?:\"{}[]|";
@@ -87,10 +87,10 @@ inline std::string CreateRandomString(size_t n) {
 // the provided string up into flats of size `chunk_size` characters
 // resulting in roughly `data.size() / chunk_size` total flats.
 inline std::vector<cord_internal::CordRep*> CreateFlatsFromString(
-    absl::string_view data, size_t chunk_size) {
+    std::string_view data, size_t chunk_size) {
   assert(chunk_size > 0);
   std::vector<cord_internal::CordRep*> flats;
-  for (absl::string_view s = data; !s.empty(); s.remove_prefix(chunk_size)) {
+  for (std::string_view s = data; !s.empty(); s.remove_prefix(chunk_size)) {
     flats.push_back(MakeFlat(s.substr(0, chunk_size)));
   }
   return flats;

@@ -551,6 +551,7 @@ absl_cc_test(
     absl::flat_hash_map
     absl::flat_hash_set
     absl::hash
+    absl::hash_container_defaults
     absl::hash_function_defaults
     absl::random_random
     absl::string_view
@@ -819,7 +820,6 @@ absl_cc_library(
     ${ABSL_DEFAULT_COPTS}
   DEPS
     absl::base
-    absl::bits
     absl::common_policy_traits
     absl::config
     absl::container_common
@@ -883,32 +883,6 @@ absl_cc_test(
     GTest::gmock_main
   SHARD_COUNT
     4
-)
-
-# Internal-only target, do not depend on directly.
-absl_cc_library(
-  NAME
-    raw_hash_set_resize_impl
-  HDRS
-    "internal/raw_hash_set_resize_impl.h"
-  COPTS
-    ${ABSL_DEFAULT_COPTS}
-  DEPS
-    absl::config
-  PUBLIC
-)
-
-absl_cc_test(
-  NAME
-    raw_hash_set_resize_impl_test
-  SRCS
-    "internal/raw_hash_set_resize_impl_test.cc"
-  COPTS
-    ${ABSL_TEST_COPTS}
-  DEPS
-    absl::config
-    absl::raw_hash_set_resize_impl
-    GTest::gmock_main
 )
 
 absl_cc_test(
@@ -1171,6 +1145,8 @@ absl_cc_library(
     absl::container_common
     absl::core_headers
     absl::flat_hash_set
+    absl::hash
+    absl::hash_function_defaults
   PUBLIC
 )
 
@@ -1200,6 +1176,7 @@ absl_cc_test(
     ${ABSL_DEFAULT_LINKOPTS}
   DEPS
     absl::config
+    absl::flat_hash_set
     absl::hash_generator_testing
     absl::hash_policy_testing
     absl::heterogeneous_lookup_testing
@@ -1243,6 +1220,8 @@ absl_cc_test(
   DEPS
     absl::config
     absl::exception_testing
+    absl::flat_hash_set
+    absl::hash
     absl::hash_generator_testing
     absl::hash_policy_testing
     absl::heterogeneous_lookup_testing

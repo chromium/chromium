@@ -57,7 +57,7 @@ ABSL_NAMESPACE_BEGIN
 // Example:
 //
 //  // Computes incremental checksum for `data`.
-//  int ComputeChecksum(int sum, absl::string_view data);
+//  int ComputeChecksum(int sum, std::string_view data);
 //
 //  // Computes cumulative checksum for all values in `data`
 //  int ComputeChecksum(absl::Span<const std::string> data) {

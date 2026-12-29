@@ -15,13 +15,13 @@
 #include <cstddef>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
 #include "absl/base/internal/raw_logging.h"
 #include "absl/strings/str_split.h"
-#include "absl/strings/string_view.h"
 #include "benchmark/benchmark.h"
 
 namespace {
@@ -38,13 +38,13 @@ std::string MakeTestString(int desired_length) {
 void BM_Split2StringView(benchmark::State& state) {
   std::string test = MakeTestString(state.range(0));
   for (auto _ : state) {
-    std::vector<absl::string_view> result = absl::StrSplit(test, ';');
+    std::vector<std::string_view> result = absl::StrSplit(test, ';');
     benchmark::DoNotOptimize(result);
   }
 }
 BENCHMARK_RANGE(BM_Split2StringView, 0, 1 << 20);
 
-static const absl::string_view kDelimiters = ";:,.";
+static const std::string_view kDelimiters = ";:,.";
 
 std::string MakeMultiDelimiterTestString(int desired_length) {
   static const int kAverageValueLen = 25;
@@ -60,7 +60,7 @@ std::string MakeMultiDelimiterTestString(int desired_length) {
 void BM_Split2StringViewByAnyChar(benchmark::State& state) {
   std::string test = MakeMultiDelimiterTestString(state.range(0));
   for (auto _ : state) {
-    std::vector<absl::string_view> result =
+    std::vector<std::string_view> result =
         absl::StrSplit(test, absl::ByAnyChar(kDelimiters));
     benchmark::DoNotOptimize(result);
   }
@@ -69,7 +69,7 @@ BENCHMARK_RANGE(BM_Split2StringViewByAnyChar, 0, 1 << 20);
 
 void BM_Split2StringViewLifted(benchmark::State& state) {
   std::string test = MakeTestString(state.range(0));
-  std::vector<absl::string_view> result;
+  std::vector<std::string_view> result;
   for (auto _ : state) {
     result = absl::StrSplit(test, ';');
   }
@@ -151,7 +151,7 @@ struct OneCharStringLiteral {
 template <typename DelimiterFactory>
 void BM_SplitStringWithOneChar(benchmark::State& state) {
   const auto delimiter = DelimiterFactory()();
-  std::vector<absl::string_view> pieces;
+  std::vector<std::string_view> pieces;
   size_t v = 0;
   for (auto _ : state) {
     pieces = absl::StrSplit("The quick brown fox jumps over the lazy dog",

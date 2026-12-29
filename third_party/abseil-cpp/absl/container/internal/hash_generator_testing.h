@@ -96,8 +96,8 @@ struct Generator<std::string> {
 };
 
 template <>
-struct Generator<absl::string_view> {
-  absl::string_view operator()() const;
+struct Generator<std::string_view> {
+  std::string_view operator()() const;
 };
 
 template <>

@@ -99,7 +99,6 @@ cc_test(
         ":crc32c",
         "//absl/strings",
         "//absl/strings:str_format",
-        "//absl/strings:string_view",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],
@@ -146,7 +145,6 @@ cc_test(
         "//absl/random",
         "//absl/random:distributions",
         "//absl/strings",
-        "//absl/strings:string_view",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],
@@ -206,7 +204,6 @@ cc_binary(
     visibility = ["//visibility:private"],
     deps = [
         ":crc32c",
-        "//absl/strings:string_view",
         "@google_benchmark//:benchmark_main",
     ],
 )

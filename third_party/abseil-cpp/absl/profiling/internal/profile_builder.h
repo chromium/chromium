@@ -95,7 +95,7 @@ class ProfileBuilder {
     std::string build_id;
   };
 
-  StringId InternString(absl::string_view str);
+  StringId InternString(std::string_view str);
 
   LocationId InternLocation(const void* address);
 
@@ -110,8 +110,8 @@ class ProfileBuilder {
   // Adds a single mapping to the profile and to lookup cache and returns the
   // resulting ID.
   MappingId AddMapping(uintptr_t memory_start, uintptr_t memory_limit,
-                       uintptr_t file_offset, absl::string_view filename,
-                       absl::string_view build_id);
+                       uintptr_t file_offset, std::string_view filename,
+                       std::string_view build_id);
 
   std::string Emit() &&;
 

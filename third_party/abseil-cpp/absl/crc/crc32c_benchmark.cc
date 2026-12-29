@@ -16,10 +16,10 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "absl/crc/crc32c.h"
 #include "absl/crc/internal/crc32c.h"
-#include "absl/strings/string_view.h"
 #include "benchmark/benchmark.h"
 
 namespace {
@@ -81,7 +81,7 @@ void BM_ExtendCacheMiss(benchmark::State& state) {
       benchmark::DoNotOptimize(base);
       benchmark::DoNotOptimize(extension);
       absl::crc32c_t crc =
-          absl::ExtendCrc32c(base, absl::string_view(&extension[i], len));
+          absl::ExtendCrc32c(base, std::string_view(&extension[i], len));
       benchmark::DoNotOptimize(crc);
     }
   }

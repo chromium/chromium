@@ -19,22 +19,22 @@
 #include <cstddef>
 #include <random>
 #include <string>
+#include <string_view>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/random/random.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 
 namespace my_namespace {
 class UserDefinedType {
  public:
   UserDefinedType() = default;
 
-  void Append(absl::string_view str) { value_.append(str.data(), str.size()); }
+  void Append(std::string_view str) { value_.append(str.data(), str.size()); }
   const std::string& Value() const { return value_; }
 
-  friend void AbslFormatFlush(UserDefinedType* x, absl::string_view str) {
+  friend void AbslFormatFlush(UserDefinedType* x, std::string_view str) {
     x->Append(str);
   }
 

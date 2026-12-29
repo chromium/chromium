@@ -1209,6 +1209,14 @@ std::unique_ptr<ZoneInfoSource> TestZoneInfoSourceFactory(
     return make_unique<StringZoneInfoSource>(
         MakeTZif(0, -25 * 3600 + 1, std::string{"LNO", 4}, ""));
   }
+  if (name == "test:NulInFutureSpec") {
+    // The footer's TZ string carries a NUL octet ahead of the daylight
+    // rule, which RFC 9636 forbids, so the reader must reject it rather
+    // than silently drop everything from the NUL onward.
+    return make_unique<StringZoneInfoSource>(
+        MakeTZif(0, 7 * 3600, std::string{"+07", 4},
+                 std::string{"<+07>-7\0<+08>-8,M3.2.0,M11.1.0", 30}));
+  }
   if (name == "test:MinUtcOffset") {
     // The minimum 32-bit UTC offset is far outside the (-25h < utoff < 26h)
     // range RFC 9636 allows, and is the one offset whose negation overflows
@@ -1302,6 +1310,14 @@ TEST_F(TZifTest, ExtendedLargeOffset) {
 TEST_F(TZifTest, MinUtcOffset) {
   time_zone tz;
   EXPECT_FALSE(load_time_zone("test:MinUtcOffset", &tz));
+}
+
+// RFC 9636 says the footer's TZ string "MUST NOT contain NUL octets", and
+// ParsePosixSpec() reads it as a C string, so a NUL would hide the daylight
+// rule that follows it. Loading must fail instead.
+TEST_F(TZifTest, NulInFutureSpec) {
+  time_zone tz;
+  EXPECT_FALSE(load_time_zone("test:NulInFutureSpec", &tz));
 }
 
 // Looking up the maximum time in an extended zone must fold back through the

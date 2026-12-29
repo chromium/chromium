@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -28,7 +29,6 @@
 #include "absl/strings/escaping.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 #ifdef __linux__
@@ -157,7 +157,7 @@ std::string GetBuildId(const dl_phdr_info* const info) {
             return "";
           }
           result = absl::BytesToHexString(
-              absl::string_view(note + desc_start, nhdr->n_descsz));
+              std::string_view(note + desc_start, nhdr->n_descsz));
         }
       }
       note += size;
@@ -187,7 +187,7 @@ struct Varint {
       u >>= 7;
     }
     *p++ = static_cast<char>(u);
-    sink.Append(absl::string_view(buf, static_cast<size_t>(p - buf)));
+    sink.Append(std::string_view(buf, static_cast<size_t>(p - buf)));
   }
 };
 
@@ -205,7 +205,7 @@ struct Tag {
 
 struct LengthDelimited {
   int field_number;
-  absl::string_view value;
+  std::string_view value;
 
   template <typename Sink>
   friend void AbslStringify(Sink& sink, const LengthDelimited& ld) {
@@ -228,7 +228,7 @@ struct VarintField {
 
 }  // namespace
 
-StringId ProfileBuilder::InternString(absl::string_view str) {
+StringId ProfileBuilder::InternString(std::string_view str) {
   if (str.empty()) return StringId(0);
   return string_table_.emplace(str, StringId(string_table_.size()))
       .first->second;
@@ -281,8 +281,8 @@ void ProfileBuilder::AddSampleType(StringId type, StringId unit) {
 MappingId ProfileBuilder::AddMapping(uintptr_t memory_start,
                                      uintptr_t memory_limit,
                                      uintptr_t file_offset,
-                                     absl::string_view filename,
-                                     absl::string_view build_id) {
+                                     std::string_view filename,
+                                     std::string_view build_id) {
   size_t index = mappings_.size() + 1;
   auto [it, inserted] = mapping_table_.emplace(memory_start, index);
   if (!inserted) {
@@ -358,7 +358,7 @@ std::string ProfileBuilder::Emit() && {
   }
 
   std::string string_table_proto;
-  std::vector<absl::string_view> sorted_strings(string_table_.size());
+  std::vector<std::string_view> sorted_strings(string_table_.size());
   for (const auto& p : string_table_) {
     sorted_strings[static_cast<size_t>(p.second)] = p.first;
   }
@@ -424,7 +424,7 @@ void ProfileBuilder::AddCurrentMappings() {
         }
 
         char resolved_path[PATH_MAX];
-        absl::string_view resolved_filename;
+        std::string_view resolved_filename;
         if (realpath(filename, resolved_path)) {
           resolved_filename = resolved_path;
         } else {

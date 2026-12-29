@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 #include "absl/base/config.h"
@@ -30,7 +31,6 @@
 #include "absl/strings/internal/append_and_overwrite.h"
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -50,8 +50,8 @@ template <int&..., typename T>
 }
 
 void SubstituteAndAppendArray(std::string* absl_nonnull output,
-                              absl::string_view format,
-                              const absl::string_view* absl_nullable args_array,
+                              std::string_view format,
+                              const std::string_view* absl_nullable args_array,
                               size_t num_args) {
   // Determine total size needed.
   size_t size = 0;
@@ -108,7 +108,7 @@ void SubstituteAndAppendArray(std::string* absl_nonnull output,
           if (format[i] == '$') {
             if (absl::ascii_isdigit(
                     static_cast<unsigned char>(format[i + 1]))) {
-              const absl::string_view src = args_array[format[i + 1] - '0'];
+              const std::string_view src = args_array[format[i + 1] - '0'];
               target = std::copy(src.begin(), src.end(), target);
               ++i;  // Skip next char.
             } else if (format[i + 1] == '$') {
@@ -138,7 +138,7 @@ Arg::Arg(const void* absl_nullable value) {
     } while (num != 0);
     *--ptr = 'x';
     *--ptr = '0';
-    piece_ = absl::string_view(
+    piece_ = std::string_view(
         ptr, static_cast<size_t>(scratch_ + sizeof(scratch_) - ptr));
   }
 }
@@ -161,7 +161,7 @@ Arg::Arg(Hex hex) {
     beg = writer;
   }
 
-  piece_ = absl::string_view(beg, static_cast<size_t>(end - beg));
+  piece_ = std::string_view(beg, static_cast<size_t>(end - beg));
 }
 
 // TODO(jorg): Don't duplicate so much code between here and str_cat.cc
@@ -193,7 +193,7 @@ Arg::Arg(Dec dec) {
     if (add_sign_again) *--writer = '-';
   }
 
-  piece_ = absl::string_view(writer, static_cast<size_t>(end - writer));
+  piece_ = std::string_view(writer, static_cast<size_t>(end - writer));
 }
 
 }  // namespace substitute_internal

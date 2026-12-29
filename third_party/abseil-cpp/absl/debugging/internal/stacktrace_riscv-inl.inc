@@ -19,8 +19,8 @@
 
 #include <sys/ucontext.h>
 
-#include <atomic>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -28,6 +28,7 @@
 
 #include "absl/base/attributes.h"
 #include "absl/base/config.h"
+#include "absl/debugging/internal/address_is_readable.h"
 #include "absl/debugging/internal/addresses.h"
 #include "absl/debugging/stacktrace.h"
 
@@ -58,7 +59,8 @@ ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS  // May read random elements from stack.
 ABSL_ATTRIBUTE_NO_SANITIZE_MEMORY   // May read random elements from stack.
 ABSL_ATTRIBUTE_NO_SANITIZE_THREAD   // May read random elements from stack.
 static void ** NextStackFrame(void **old_frame_pointer, const void *uc,
-                              const std::pair<size_t, size_t> range) {
+                              const std::pair<size_t, size_t> range,
+                              bool has_known_stack_bounds) {
   //               .
   //               .
   //               .
@@ -82,7 +84,7 @@ static void ** NextStackFrame(void **old_frame_pointer, const void *uc,
   // aligned.
   // TODO(#1236) this doesn't hold for ILP32E which only mandates a 4-byte
   // alignment.
-  if (frame_pointer & 15)
+  if (frame_pointer <= 2 * sizeof(void *) || (frame_pointer & 15))
     return nullptr;
 
   // If the new frame pointer matches the signal context, avoid terminating
@@ -91,8 +93,21 @@ static void ** NextStackFrame(void **old_frame_pointer, const void *uc,
     if (const ucontext_t *ucv = static_cast<const ucontext_t *>(uc))
       // RISCV ELF psABI has the frame pointer at x8/fp/s0.
       // -- RISCV psABI Table 18.2
-      if (ucv->uc_mcontext.__gregs[8] == frame_pointer)
-        return new_frame_pointer;
+      if (ucv->uc_mcontext.__gregs[8] == frame_pointer) {
+        // The interrupted code may have used x8/s0 as a general-purpose
+        // register rather than a frame pointer. Verify that the candidate
+        // frame pointer is within known stack bounds or readable before
+        // returning it, since UnwindImpl will dereference [-1] and [-2].
+        const bool inside_known_stack =
+            has_known_stack_bounds &&
+            frame_pointer >= range.first + 2 * sizeof(void *) &&
+            frame_pointer <= range.second;
+        if (inside_known_stack || absl::debugging_internal::AddressIsReadable(
+                                      new_frame_pointer - 2)) {
+          return new_frame_pointer;
+        }
+        return nullptr;
+      }
 
   // Check frame size.  In strict mode, we assume frames to be under 100,000
   // bytes.  In non-strict mode, we relax the limit to 1MB.
@@ -133,14 +148,20 @@ static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
 #error reading stack pointer not yet supported on this platform
 #endif
 
+  const size_t page_size = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+  constexpr size_t kUnknownStackEnd =
+      std::numeric_limits<size_t>::max() - sizeof(void*);
   std::pair<size_t, size_t> stack = {
       // assume that the first page is not the stack.
-      static_cast<size_t>(sysconf(_SC_PAGESIZE)),
-      std::numeric_limits<size_t>::max() - sizeof(void *)
+      page_size,
+      kUnknownStackEnd,
   };
 
+  const bool has_known_stack_bounds =
+      stack.first > page_size && stack.second < kUnknownStackEnd;
+
   int n = 0;
-  void *return_address = nullptr;
+  void* return_address = nullptr;
   while (frame_pointer && n < max_depth) {
     return_address = frame_pointer[-1];
     // Follow x86 and stop if the return address is null (end of stack).
@@ -153,8 +174,8 @@ static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
     // non-strict unwinding rules to produce a stack trace that is as complete
     // as possible (even if it contains a few bogus entries in some rare cases).
     void **next_frame_pointer =
-        NextStackFrame<!IS_STACK_FRAMES, IS_WITH_CONTEXT>(frame_pointer, ucp,
-                                                          stack);
+        NextStackFrame<!IS_STACK_FRAMES, IS_WITH_CONTEXT>(
+            frame_pointer, ucp, stack, has_known_stack_bounds);
 
     if (skip_count > 0) {
       skip_count--;
@@ -188,9 +209,8 @@ static int UnwindImpl(void **result, uintptr_t *frames, int *sizes,
       } else {
         num_dropped_frames++;
       }
-      frame_pointer =
-          NextStackFrame<!IS_STACK_FRAMES, IS_WITH_CONTEXT>(frame_pointer, ucp,
-                                                            stack);
+      frame_pointer = NextStackFrame<!IS_STACK_FRAMES, IS_WITH_CONTEXT>(
+          frame_pointer, ucp, stack, has_known_stack_bounds);
     }
     *min_dropped_frames = num_dropped_frames;
   }

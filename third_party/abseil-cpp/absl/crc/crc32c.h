@@ -79,7 +79,7 @@ namespace crc_internal {
 // Non-inline code path for `absl::ExtendCrc32c()`. Do not call directly.
 // Call `absl::ExtendCrc32c()` (defined below) instead.
 crc32c_t ExtendCrc32cInternal(crc32c_t initial_crc,
-                              absl::string_view buf_to_add);
+                              std::string_view buf_to_add);
 }  // namespace crc_internal
 
 // -----------------------------------------------------------------------------
@@ -98,7 +98,7 @@ crc32c_t ExtendCrc32cInternal(crc32c_t initial_crc,
 //
 // This operation has a runtime cost of O(`buf_to_add.size()`)
 inline crc32c_t ExtendCrc32c(crc32c_t initial_crc,
-                             absl::string_view buf_to_add) {
+                             std::string_view buf_to_add) {
   // Short inputs are faster to process inline with a simple serial loop.
   if (buf_to_add.size() < crc_internal::kSmallCutoff) {
     uint32_t crc = static_cast<uint32_t>(initial_crc);
@@ -113,7 +113,7 @@ inline crc32c_t ExtendCrc32c(crc32c_t initial_crc,
 // ComputeCrc32c()
 //
 // Returns the CRC32C value of the provided string.
-inline crc32c_t ComputeCrc32c(absl::string_view buf) {
+inline crc32c_t ComputeCrc32c(std::string_view buf) {
   return ExtendCrc32c(crc32c_t{0}, buf);
 }
 

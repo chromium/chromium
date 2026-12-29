@@ -30,7 +30,6 @@ absl_test("source_location_test") {
   deps = [
     ":source_location",
     "//third_party/abseil-cpp/absl/base:config",
-    "//third_party/abseil-cpp/absl/strings:string_view",
   ]
 }
 

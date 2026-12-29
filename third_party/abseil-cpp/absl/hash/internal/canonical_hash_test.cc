@@ -19,13 +19,13 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
 #include "absl/hash/hash.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -108,10 +108,9 @@ TEST(CanonicalHashKeyTest, UniquelyRepresentedTypesShareHashFn) {
             CanonicalHashKey<uintptr_t>::get_hash_fn());
 
   const MyEnum c = MyEnum::kTwo;
-  const size_t seed = 100;
   HashKeyEnum hk{c};
-  EXPECT_EQ(HashKeyEnum::get_hash_fn()(hk.data(), seed),
-            HashWithSeed().hash(absl::Hash<MyEnum>{}, c, seed));
+  EXPECT_EQ(HashKeyEnum::get_hash_fn()(hk.data()),
+            HashWithSeed().hash(absl::Hash<MyEnum>{}, c, 0));
 }
 
 TEST(CanonicalHashKeyTest, DataPointerForSmallAndLargeKeys) {
@@ -121,10 +120,10 @@ TEST(CanonicalHashKeyTest, DataPointerForSmallAndLargeKeys) {
   EXPECT_EQ(hk_int32.data().ToValue<int32_t>(), 42);
 
   // Cheap to copy keys are stored by value.
-  absl::string_view sv = "hello";
-  CanonicalHashKey<absl::string_view> hk_sv{sv};
-  EXPECT_EQ(hk_sv.data().ToPtr<absl::string_view>(), &hk_sv.key);
-  EXPECT_NE(hk_sv.data().ToPtr<absl::string_view>(), &sv);
+  std::string_view sv = "hello";
+  CanonicalHashKey<std::string_view> hk_sv{sv};
+  EXPECT_EQ(hk_sv.data().ToPtr<std::string_view>(), &hk_sv.key);
+  EXPECT_NE(hk_sv.data().ToPtr<std::string_view>(), &sv);
 
   // Expensive to copy keys are stored by reference.
   std::string s = "hello";
@@ -136,9 +135,8 @@ TEST(CanonicalHashKeyTest, DataPointerForSmallAndLargeKeys) {
   CanonicalHashKey<NonTriviallyCopyableKey> hk_ntc{ntc};
   EXPECT_EQ(hk_ntc.data().ToPtr<NonTriviallyCopyableKey>(), &ntc);
   EXPECT_EQ(
-      CanonicalHashKey<NonTriviallyCopyableKey>::get_hash_fn()(hk_ntc.data(),
-                                                               100),
-      HashWithSeed().hash(absl::Hash<NonTriviallyCopyableKey>{}, ntc, 100));
+      CanonicalHashKey<NonTriviallyCopyableKey>::get_hash_fn()(hk_ntc.data()),
+      HashWithSeed().hash(absl::Hash<NonTriviallyCopyableKey>{}, ntc, 0));
 }
 
 struct NonDefaultConstructibleSmallKey {
@@ -154,10 +152,9 @@ TEST(CanonicalHashKeyTest, PaddedAndPartiallyInitializedSmallKeys) {
   auto check = [](const auto& key) {
     using Key = absl::remove_cvref_t<decltype(key)>;
     EXPECT_TRUE(EncodedHashKey::ShouldPassByValue<Key>());
-    const size_t seed = 100;
     CanonicalHashKey<Key> hk{key};
-    EXPECT_EQ(CanonicalHashKey<Key>::get_hash_fn()(hk.data(), seed),
-              HashWithSeed().hash(absl::Hash<Key>{}, key, seed));
+    EXPECT_EQ(CanonicalHashKey<Key>::get_hash_fn()(hk.data()),
+              HashWithSeed().hash(absl::Hash<Key>{}, key, 0));
   };
 
   // Disengaged std::optional has uninitialized payload and padding bytes.

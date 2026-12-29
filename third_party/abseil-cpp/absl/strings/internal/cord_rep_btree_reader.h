@@ -32,7 +32,7 @@ ABSL_NAMESPACE_BEGIN
 namespace cord_internal {
 
 // CordRepBtreeReader implements logic to iterate over cord btrees.
-// References to the underlying data are returned as absl::string_view values.
+// References to the underlying data are returned as std::string_view values.
 // The most typical use case is a forward only iteration over tree data.
 // The class also provides `Skip()`, `Seek()` and `Read()` methods similar to
 // CordRepBtreeNavigator that allow more advanced navigation.
@@ -40,7 +40,8 @@ namespace cord_internal {
 // Example: iterate over all data inside a cord btree:
 //
 //   CordRepBtreeReader reader;
-//   for (string_view sv = reader.Init(tree); !sv.Empty(); sv = sv.Next()) {
+//   for (std::string_view sv = reader.Init(tree); !sv.Empty(); sv = sv.Next())
+//   {
 //     DoSomethingWithDataIn(sv);
 //   }
 //
@@ -52,7 +53,7 @@ namespace cord_internal {
 // Example: iterate over all data inside a btree skipping the first 100 bytes:
 //
 //   CordRepBtreeReader reader;
-//   absl::string_view sv = reader.Init(tree);
+//   std::string_view sv = reader.Init(tree);
 //   if (sv.length() > 100) {
 //     sv.RemovePrefix(100);
 //   } else {
@@ -60,7 +61,7 @@ namespace cord_internal {
 //   }
 //   while (!sv.empty()) {
 //     DoSomethingWithDataIn(sv);
-//     absl::string_view sv = reader.Next();
+//     std::string_view sv = reader.Next();
 //   }
 //
 // It is important to notice that `remaining` is based on the end position of
@@ -70,7 +71,7 @@ namespace cord_internal {
 // For example, consider a cord btree with five data edges: "abc", "def", "ghi",
 // "jkl" and "mno":
 //
-//   absl::string_view sv;
+//   std::string_view sv;
 //   CordRepBtreeReader reader;
 //
 //   sv = reader.Init(tree); // sv = "abc", remaining = 12
@@ -102,7 +103,7 @@ class CordRepBtreeReader {
   // number of bytes directly following the end of the last chunk returned.
   // This value will be zero if we iterated over the last edge in the bound
   // tree, in which case any call to Next() or Skip() will return an empty
-  // string_view reflecting the EOF state.
+  // std::string_view reflecting the EOF state.
   // Note that a call to `Seek()` resets `remaining` to a value based on the
   // end position of the chunk returned by that call.
   size_t remaining() const { return remaining_; }
@@ -112,17 +113,17 @@ class CordRepBtreeReader {
 
   // Initializes this instance with `tree`. `tree` must not be null.
   // Returns a reference to the first data edge of the provided tree.
-  absl::string_view Init(CordRepBtree* tree);
+  std::string_view Init(CordRepBtree* tree);
 
   // Navigates to and returns the next data edge of the referenced tree.
-  // Returns an empty string_view if an attempt is made to read beyond the end
-  // of the tree, i.e.: if `remaining()` is zero indicating an EOF condition.
-  // Requires that the current instance is not empty.
-  absl::string_view Next();
+  // Returns an empty std::string_view if an attempt is made to read beyond the
+  // end of the tree, i.e.: if `remaining()` is zero indicating an EOF
+  // condition. Requires that the current instance is not empty.
+  std::string_view Next();
 
   // Skips the provided amount of bytes and returns a reference to the data
   // directly following the skipped bytes.
-  absl::string_view Skip(size_t skip);
+  std::string_view Skip(size_t skip);
 
   // Reads `n` bytes into `tree`.
   // If `chunk_size` is zero, starts reading at the next data edge. If
@@ -136,7 +137,7 @@ class CordRepBtreeReader {
   // data into a cord tree if the first chunk starts with "big:":
   //
   //   CordRepBtreeReader reader;
-  //   absl::string_view sv = reader.Init(tree);
+  //   std::string_view sv = reader.Init(tree);
   //   if (absl::StartsWith(sv, "big:")) {
   //     CordRepBtree tree;
   //     sv = reader.Read(1000, sv.size() - 4 /* "big:" */, &tree);
@@ -146,7 +147,7 @@ class CordRepBtreeReader {
   // read. If `n` exceeded the amount of remaining data this function will
   // return an empty string view and `tree` will be set to nullptr.
   // In both cases, `consumed` will be set to `length`.
-  absl::string_view Read(size_t n, size_t chunk_size, CordRep*& tree);
+  std::string_view Read(size_t n, size_t chunk_size, CordRep*& tree);
 
   // Navigates to the chunk at offset `offset`.
   // Returns a reference into the navigated to chunk, adjusted for the relative
@@ -155,7 +156,7 @@ class CordRepBtreeReader {
   // a string view into the second chunk starting at offset 3 with a size of 17.
   // Returns an empty string view if `offset` is equal to or greater than the
   // length of the referenced tree.
-  absl::string_view Seek(size_t offset);
+  std::string_view Seek(size_t offset);
 
  private:
   size_t remaining_ = 0;
@@ -167,14 +168,14 @@ inline size_t CordRepBtreeReader::length() const {
   return btree()->length;
 }
 
-inline absl::string_view CordRepBtreeReader::Init(CordRepBtree* tree) {
+inline std::string_view CordRepBtreeReader::Init(CordRepBtree* tree) {
   assert(tree != nullptr);
   const CordRep* edge = navigator_.InitFirst(tree);
   remaining_ = tree->length - edge->length;
   return EdgeData(edge);
 }
 
-inline absl::string_view CordRepBtreeReader::Next() {
+inline std::string_view CordRepBtreeReader::Next() {
   if (remaining_ == 0) return {};
   const CordRep* edge = navigator_.Next();
   assert(edge != nullptr);
@@ -182,7 +183,7 @@ inline absl::string_view CordRepBtreeReader::Next() {
   return EdgeData(edge);
 }
 
-inline absl::string_view CordRepBtreeReader::Skip(size_t skip) {
+inline std::string_view CordRepBtreeReader::Skip(size_t skip) {
   // As we are always positioned on the last 'consumed' edge, we
   // need to skip the current edge as well as `skip`.
   const size_t edge_length = navigator_.Current()->length;
@@ -197,13 +198,13 @@ inline absl::string_view CordRepBtreeReader::Skip(size_t skip) {
   return EdgeData(pos.edge).substr(pos.offset);
 }
 
-inline absl::string_view CordRepBtreeReader::Seek(size_t offset) {
+inline std::string_view CordRepBtreeReader::Seek(size_t offset) {
   const CordRepBtreeNavigator::Position pos = navigator_.Seek(offset);
   if (ABSL_PREDICT_FALSE(pos.edge == nullptr)) {
     remaining_ = 0;
     return {};
   }
-  absl::string_view chunk = EdgeData(pos.edge).substr(pos.offset);
+  std::string_view chunk = EdgeData(pos.edge).substr(pos.offset);
   remaining_ = length() - offset - chunk.length();
   return chunk;
 }

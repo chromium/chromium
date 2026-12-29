@@ -17,11 +17,11 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "absl/base/config.h"
 #include "absl/flags/commandlineflag.h"
 #include "absl/flags/internal/commandlineflag.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -42,7 +42,7 @@ bool PrivateHandleAccessor::IsSpecifiedOnCommandLine(
 }
 
 bool PrivateHandleAccessor::ValidateInputValue(const CommandLineFlag& flag,
-                                               absl::string_view value) {
+                                               std::string_view value) {
   return flag.ValidateInputValue(value);
 }
 
@@ -52,14 +52,14 @@ void PrivateHandleAccessor::CheckDefaultValueParsingRoundtrip(
 }
 
 bool PrivateHandleAccessor::ParseFrom(CommandLineFlag& flag,
-                                      absl::string_view value,
+                                      std::string_view value,
                                       flags_internal::FlagSettingMode set_mode,
                                       flags_internal::ValueSource source,
                                       std::string& error) {
   return flag.ParseFrom(value, set_mode, source, error);
 }
 
-absl::string_view PrivateHandleAccessor::TypeName(const CommandLineFlag& flag) {
+std::string_view PrivateHandleAccessor::TypeName(const CommandLineFlag& flag) {
   return flag.TypeName();
 }
 

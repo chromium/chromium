@@ -377,7 +377,7 @@ TEST(FlatHashMap, FlatHashMapPolicyDestroyReturnsTrue) {
 TEST(FlatHashMap, NonStandardLayoutKeyAndValueUseTypeErasedSlotFns) {
   using Policy = FlatHashMapPolicy<NonStandardLayout, NonStandardLayout>;
   EXPECT_NE((Policy::get_hash_slot_fn<absl::Hash<NonStandardLayout>,
-                                      /*kIsDefault=*/true, /*kSeedShift=*/0>()),
+                                      /*kIsDefault=*/true>()),
             nullptr);
 }
 

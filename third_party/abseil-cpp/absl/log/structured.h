@@ -52,11 +52,11 @@ ABSL_NAMESPACE_BEGIN
 // Using `LogAsLiteral()` is occasionally appropriate and useful when proxying
 // data logged from another system or another language.  For example:
 //
-//   void Logger::LogString(absl::string_view str, absl::LogSeverity severity,
+//   void Logger::LogString(std::string_view str, absl::LogSeverity severity,
 //                          const char *file, int line) {
 //     LOG(LEVEL(severity)).AtLocation(file, line) << str;
 //   }
-//   void Logger::LogStringLiteral(absl::string_view str,
+//   void Logger::LogStringLiteral(std::string_view str,
 //                                 absl::LogSeverity severity, const char *file,
 //                                 int line) {
 //     LOG(LEVEL(severity)).AtLocation(file, line) << absl::LogAsLiteral(str);
@@ -65,7 +65,7 @@ ABSL_NAMESPACE_BEGIN
 // `LogAsLiteral` should only be used as a streaming operand and not, for
 // example, as a local variable initializer.
 inline log_internal::AsLiteralImpl LogAsLiteral(
-    absl::string_view s ABSL_ATTRIBUTE_LIFETIME_BOUND) {
+    std::string_view s ABSL_ATTRIBUTE_LIFETIME_BOUND) {
   return log_internal::AsLiteralImpl(s);
 }
 

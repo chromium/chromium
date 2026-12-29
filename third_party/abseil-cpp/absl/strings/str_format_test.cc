@@ -22,6 +22,7 @@
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 #include "gtest/gtest.h"
@@ -30,7 +31,6 @@
 #include "absl/strings/cord.h"
 #include "absl/strings/internal/str_format/constexpr_parser.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 namespace absl {
@@ -100,7 +100,7 @@ TEST_F(FormatEntryPointTest, UntypedFormat) {
 
 TEST_F(FormatEntryPointTest, StringFormat) {
   EXPECT_EQ("123", StrFormat("%d", 123));
-  constexpr absl::string_view view("=%d=", 4);
+  constexpr std::string_view view("=%d=", 4);
   EXPECT_EQ("=123=", StrFormat(view, 123));
 }
 
@@ -108,7 +108,7 @@ TEST_F(FormatEntryPointTest, StringFormatV) {
   std::string hello = "hello";
   EXPECT_EQ("hello", StrFormat("%v", hello));
   EXPECT_EQ("123", StrFormat("%v", 123));
-  constexpr absl::string_view view("=%v=", 4);
+  constexpr std::string_view view("=%v=", 4);
   EXPECT_EQ("=123=", StrFormat(view, 123));
 }
 
@@ -172,7 +172,7 @@ TEST_F(FormatEntryPointTest, Preparsed) {
   EXPECT_EQ("123", StrFormat(pc, 123));
   // rvalue ok?
   EXPECT_EQ("123", StrFormat(ParsedFormat<'d'>("%d"), 123));
-  constexpr absl::string_view view("=%d=", 4);
+  constexpr std::string_view view("=%d=", 4);
   EXPECT_EQ("=123=", StrFormat(ParsedFormat<'d'>(view), 123));
 }
 
@@ -181,7 +181,7 @@ TEST_F(FormatEntryPointTest, PreparsedWithV) {
   EXPECT_EQ("123", StrFormat(pc, 123));
   // rvalue ok?
   EXPECT_EQ("123", StrFormat(ParsedFormat<'v'>("%v"), 123));
-  constexpr absl::string_view view("=%v=", 4);
+  constexpr std::string_view view("=%v=", 4);
   EXPECT_EQ("=123=", StrFormat(ParsedFormat<'v'>(view), 123));
 }
 
@@ -307,7 +307,7 @@ TEST_F(FormatEntryPointTest, StreamWithV) {
         ParsedFormat<'v', 'u', 'c', 'v', 'f', 'v'>::NewAllowIgnored(formats[i]);
     std::ostringstream oss;
     oss << StreamFormat(*parsed, 123, 3, 49,
-                        absl::string_view("multistreaming!!!"), 1.01, 1.01);
+                        std::string_view("multistreaming!!!"), 1.01, 1.01);
     int fmt_result =
         snprintf(&*buf.begin(), buf.size(), formats_for_buf[i].c_str(),  //
                  123, 3, 49, "multistreaming!!!", 1.01, 1.01);
@@ -588,13 +588,13 @@ TEST(StrFormat, BehavesAsDocumented) {
   EXPECT_EQ(StrFormat("%c", long{'a'}), "a");  // NOLINT
   EXPECT_EQ(StrFormat("%c", uint64_t{'a'}), "a");
   //     "s" - string       Eg: "C" -> "C", std::string("C++") -> "C++"
-  //           Formats std::string, char*, string_view, and Cord.
+  //           Formats std::string, char*, std::string_view, and Cord.
   EXPECT_EQ(StrFormat("%s", "C"), "C");
   EXPECT_EQ(StrFormat("%v", std::string("C")), "C");
   EXPECT_EQ(StrFormat("%s", std::string("C++")), "C++");
   EXPECT_EQ(StrFormat("%v", std::string("C++")), "C++");
-  EXPECT_EQ(StrFormat("%s", string_view("view")), "view");
-  EXPECT_EQ(StrFormat("%v", string_view("view")), "view");
+  EXPECT_EQ(StrFormat("%s", std::string_view("view")), "view");
+  EXPECT_EQ(StrFormat("%v", std::string_view("view")), "view");
   EXPECT_EQ(StrFormat("%s", absl::Cord("cord")), "cord");
   EXPECT_EQ(StrFormat("%v", absl::Cord("cord")), "cord");
   // Integral Conversion
@@ -698,13 +698,13 @@ struct SummarizeConsumer {
   std::string* out;
   explicit SummarizeConsumer(std::string* out) : out(out) {}
 
-  bool Append(string_view s) {
+  bool Append(std::string_view s) {
     *out += "[" + std::string(s) + "]";
     return true;
   }
 
   bool ConvertOne(const str_format_internal::UnboundConversion& conv,
-                  string_view s) {
+                  std::string_view s) {
     *out += "{";
     *out += std::string(s);
     *out += ":";

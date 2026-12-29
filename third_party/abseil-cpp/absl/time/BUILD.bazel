@@ -252,7 +252,6 @@ cc_test(
         ":time",
         "//absl/flags:flag",
         "//absl/flags:reflection",
-        "//absl/strings:string_view",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],

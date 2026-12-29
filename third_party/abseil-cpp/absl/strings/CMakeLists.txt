@@ -78,10 +78,8 @@ absl_cc_library(
     absl::config
     absl::core_headers
     absl::endian
-    absl::hardening
     absl::int128
     absl::iterator_traits_internal
-    absl::memory
     absl::nullability
     absl::raw_logging_internal
     absl::source_location
@@ -193,6 +191,8 @@ absl_cc_test(
     ${ABSL_TEST_COPTS}
   DEPS
     absl::absl_check
+    absl::config
+    absl::core_headers
     absl::dynamic_annotations
     absl::strings_resize_and_overwrite
     GTest::gmock_main
@@ -222,7 +222,7 @@ absl_cc_test(
     ${ABSL_TEST_COPTS}
   DEPS
     absl::absl_check
-    absl::strings_resize_and_overwrite
+    absl::strings_append_and_overwrite
     GTest::gmock_main
 )
 
@@ -359,11 +359,7 @@ absl_cc_test(
   COPTS
     ${ABSL_TEST_COPTS}
   DEPS
-    absl::config
-    absl::core_headers
-    absl::dynamic_annotations
-    absl::strings
-    absl::type_traits
+    absl::string_view
     GTest::gmock_main
 )
 

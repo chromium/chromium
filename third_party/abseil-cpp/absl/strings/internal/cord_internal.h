@@ -331,7 +331,7 @@ using ExternalReleaserInvoker = void (*)(CordRepExternal*);
 // releaser is stored in the memory directly following the CordRepExternal.
 struct CordRepExternal : public CordRep {
   CordRepExternal() = default;
-  explicit constexpr CordRepExternal(absl::string_view str)
+  explicit constexpr CordRepExternal(std::string_view str)
       : CordRep(RefcountAndFlags::Immortal{}, str.size()),
         base(str.data()),
         releaser_invoker(nullptr) {}
@@ -350,13 +350,13 @@ struct Rank0 {};
 struct Rank1 : Rank0 {};
 
 template <typename Releaser,
-          typename = ::std::invoke_result_t<Releaser, absl::string_view>>
-void InvokeReleaser(Rank1, Releaser&& releaser, absl::string_view data) {
+          typename = ::std::invoke_result_t<Releaser, std::string_view>>
+void InvokeReleaser(Rank1, Releaser&& releaser, std::string_view data) {
   ::std::invoke(std::forward<Releaser>(releaser), data);
 }
 
 template <typename Releaser, typename = ::std::invoke_result_t<Releaser>>
-void InvokeReleaser(Rank0, Releaser&& releaser, absl::string_view) {
+void InvokeReleaser(Rank0, Releaser&& releaser, std::string_view) {
   ::std::invoke(std::forward<Releaser>(releaser));
 }
 
@@ -377,7 +377,7 @@ struct CordRepExternalImpl
 
   ~CordRepExternalImpl() {
     InvokeReleaser(Rank1{}, std::move(this->template get<0>()),
-                   absl::string_view(base, length));
+                   std::string_view(base, length));
   }
 
   static void Release(CordRepExternal* rep) {
@@ -445,7 +445,7 @@ enum {
   kMaxInline = 15,
 };
 
-constexpr char GetOrNull(absl::string_view data, size_t pos) {
+constexpr char GetOrNull(std::string_view data, size_t pos) {
   return pos < data.size() ? data[pos] : '\0';
 }
 
@@ -493,7 +493,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI InlineData {
   // Explicit constexpr constructor to create a constexpr InlineData
   // value. Creates an inlined SSO value if `rep` is null, otherwise
   // creates a tree instance value.
-  constexpr InlineData(absl::string_view sv, CordRep* rep) noexcept
+  constexpr InlineData(std::string_view sv, CordRep* rep) noexcept
       : rep_(rep != nullptr ? Rep(rep) : Rep(sv)) {}
 
   constexpr InlineData(const InlineData& rhs) noexcept = default;
@@ -612,7 +612,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI InlineData {
   void copy_max_inline_to(char* dst) const {
     assert(!is_tree());
     const Rep& copy = rep_.SanitizerSafeCopy();
-    const absl::string_view chars = copy.max_inline_chars();
+    const std::string_view chars = copy.max_inline_chars();
     // Avoid pulling absl/algorithm/container.h into this low-level header.
     std::copy(chars.begin(), chars.end(), dst);
   }
@@ -669,7 +669,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI InlineData {
 
     explicit constexpr Rep(CordRep* rep) : as_tree(rep) {}
 
-    explicit constexpr Rep(absl::string_view chars)
+    explicit constexpr Rep(std::string_view chars)
         : data{static_cast<char>((chars.size() << 1)),
                GetOrNull(chars, 0),
                GetOrNull(chars, 1),
@@ -693,8 +693,8 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI InlineData {
     char* as_chars() { return this->data + 1; }
     const char* as_chars() const { return this->data + 1; }
 
-    absl::string_view max_inline_chars() const {
-      absl::string_view chars(this->data, sizeof(this->data));
+    std::string_view max_inline_chars() const {
+      std::string_view chars(this->data, sizeof(this->data));
       chars.remove_prefix(1);
       return chars;
     }

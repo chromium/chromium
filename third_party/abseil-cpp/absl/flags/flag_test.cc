@@ -22,6 +22,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>  // NOLINT
 #include <vector>
 
@@ -41,7 +42,6 @@
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_split.h"
-#include "absl/strings/string_view.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
 
@@ -68,7 +68,7 @@ struct UDT {
   UDT(const UDT&) = default;
   UDT& operator=(const UDT&) = default;
 };
-bool AbslParseFlag(absl::string_view, UDT*, std::string*) { return true; }
+bool AbslParseFlag(std::string_view, UDT*, std::string*) { return true; }
 std::string AbslUnparseFlag(const UDT&) { return ""; }
 
 class FlagTest : public testing::Test {
@@ -81,7 +81,7 @@ class FlagTest : public testing::Test {
   }
 
  private:
-  static std::string NormalizeFileName(absl::string_view fname) {
+  static std::string NormalizeFileName(std::string_view fname) {
 #ifdef _WIN32
     std::string normalized(fname);
     std::replace(normalized.begin(), normalized.end(), '\\', '/');
@@ -330,7 +330,7 @@ TEST_F(FlagTest, TestFlagDefinition) {
   if constexpr (kStrippedFlagNames) {
     GTEST_SKIP() << "This test requires flag names to be present";
   }
-  absl::string_view expected_file_name = "absl/flags/flag_test.cc";
+  std::string_view expected_file_name = "absl/flags/flag_test.cc";
 
   EXPECT_EQ(absl::GetFlagReflectionHandle(FLAGS_test_flag_01).Name(),
             "test_flag_01");
@@ -553,7 +553,7 @@ struct NonTriviallyCopyableAggregate {
 
   int value;
 };
-bool AbslParseFlag(absl::string_view src, NonTriviallyCopyableAggregate* f,
+bool AbslParseFlag(std::string_view src, NonTriviallyCopyableAggregate* f,
                    std::string* e) {
   return absl::ParseFlag(src, &f->value, e);
 }
@@ -804,8 +804,8 @@ struct CustomUDT {
   int a;
   int b;
 };
-bool AbslParseFlag(absl::string_view in, CustomUDT* f, std::string*) {
-  std::vector<absl::string_view> parts =
+bool AbslParseFlag(std::string_view in, CustomUDT* f, std::string*) {
+  std::vector<std::string_view> parts =
       absl::StrSplit(in, ':', absl::SkipWhitespace());
 
   if (parts.size() != 2) return false;
@@ -881,7 +881,7 @@ struct ConversionTestVal {
   int a;
 };
 
-bool AbslParseFlag(absl::string_view in, ConversionTestVal* val_out,
+bool AbslParseFlag(std::string_view in, ConversionTestVal* val_out,
                    std::string*) {
   if (!absl::SimpleAtoi(in, &val_out->a)) {
     return false;
@@ -923,7 +923,7 @@ struct NonDfltConstructible {
   int value;
 };
 
-bool AbslParseFlag(absl::string_view in, NonDfltConstructible* ndc_out,
+bool AbslParseFlag(std::string_view in, NonDfltConstructible* ndc_out,
                    std::string*) {
   return absl::SimpleAtoi(in, &ndc_out->value);
 }
@@ -1007,7 +1007,7 @@ struct SmallAlignUDT {
   char bytes[14];
 };
 
-bool AbslParseFlag(absl::string_view, SmallAlignUDT*, std::string*) {
+bool AbslParseFlag(std::string_view, SmallAlignUDT*, std::string*) {
   return true;
 }
 std::string AbslUnparseFlag(const SmallAlignUDT&) { return ""; }
@@ -1057,7 +1057,7 @@ template <int id>
 uint64_t NonTriviallyCopyableUDT<id>::s_num_instance = 0;
 
 template <int id>
-bool AbslParseFlag(absl::string_view txt, NonTriviallyCopyableUDT<id>* f,
+bool AbslParseFlag(std::string_view txt, NonTriviallyCopyableUDT<id>* f,
                    std::string*) {
   f->c = txt.empty() ? '\0' : txt[0];
   return true;
@@ -1223,7 +1223,7 @@ struct EnumWrapper {
   TestE e;
 };
 
-bool AbslParseFlag(absl::string_view, EnumWrapper*, std::string*) {
+bool AbslParseFlag(std::string_view, EnumWrapper*, std::string*) {
   return true;
 }
 std::string AbslUnparseFlag(const EnumWrapper&) { return ""; }

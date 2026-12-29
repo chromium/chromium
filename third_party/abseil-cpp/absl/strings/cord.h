@@ -109,7 +109,7 @@ ABSL_NAMESPACE_BEGIN
 class Cord;
 class CordTestPeer;
 template <typename Releaser>
-Cord MakeCordFromExternal(absl::string_view, Releaser&&);
+Cord MakeCordFromExternal(std::string_view, Releaser&&);
 void CopyCordToString(const Cord& src, std::string* absl_nonnull dst);
 void AppendCordToString(const Cord& src, std::string* absl_nonnull dst);
 [[nodiscard]] size_t CopyCordToSpan(const Cord& src, absl::Span<char> dst);
@@ -193,19 +193,19 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   // Moves need to be declared since they are otherwise inhibited via the
   // declaration of the destructor.
   Cord(const Cord&);
-  Cord(Cord&&) = default;
+  Cord(Cord&&) noexcept = default;
   Cord& operator=(const Cord&);
-  Cord& operator=(Cord&&);
+  Cord& operator=(Cord&&) noexcept;
 
   // Creates a Cord from a `src` string. This constructor is marked explicit to
   // prevent implicit Cord constructions from arguments convertible to an
-  // `absl::string_view`.
-  explicit Cord(absl::string_view src);
-  Cord& operator=(absl::string_view src);
+  // `std::string_view`.
+  explicit Cord(std::string_view src);
+  Cord& operator=(std::string_view src);
 
   // Creates a Cord from a `std::string&&` rvalue. These constructors are
   // templated to avoid ambiguities for types that are convertible to both
-  // `absl::string_view` and `std::string`, such as `const char*`.
+  // `std::string_view` and `std::string`, such as `const char*`.
   template <typename T, EnableIfString<T> = 0>
   explicit Cord(T&& src);
   template <typename T, EnableIfString<T> = 0>
@@ -231,7 +231,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   // remain live until the releaser is invoked. The callable releaser also must:
   //
   //   * be move constructible
-  //   * support `void operator()(absl::string_view)` or `void operator()()`
+  //   * support `void operator()(std::string_view)` or `void operator()()`
   //
   // Example:
   //
@@ -240,7 +240,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   //   FillBlock(block);
   //   return absl::MakeCordFromExternal(
   //       block->ToStringView(),
-  //       [pool, block](absl::string_view v) {
+  //       [pool, block](std::string_view v) {
   //         pool->FreeBlock(block, v);
   //       });
   // }
@@ -249,8 +249,8 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   // releaser doesn't do anything. For example, consider the following:
   //
   // void Foo(const char* buffer, int len) {
-  //   auto c = absl::MakeCordFromExternal(absl::string_view(buffer, len),
-  //                                       [](absl::string_view) {});
+  //   auto c = absl::MakeCordFromExternal(std::string_view(buffer, len),
+  //                                       [](std::string_view) {});
   //
   //   // BUG: If Bar() copies its cord for any reason, including keeping a
   //   // substring of it, the lifetime of buffer might be extended beyond
@@ -258,7 +258,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   //   Bar(c);
   // }
   template <typename Releaser>
-  friend Cord MakeCordFromExternal(absl::string_view data, Releaser&& releaser);
+  friend Cord MakeCordFromExternal(std::string_view data, Releaser&& releaser);
 
   // Cord::Clear()
   //
@@ -272,7 +272,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   // data.
   void Append(const Cord& src);
   void Append(Cord&& src);
-  void Append(absl::string_view src);
+  void Append(std::string_view src);
   template <typename T, EnableIfString<T> = 0>
   void Append(T&& src);
 
@@ -333,7 +333,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   // Prepends data to the Cord, which may come from another Cord or other string
   // data.
   void Prepend(const Cord& src);
-  void Prepend(absl::string_view src);
+  void Prepend(std::string_view src);
   template <typename T, EnableIfString<T> = 0>
   void Prepend(T&& src);
 
@@ -391,25 +391,25 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   //   -1  'this' Cord is smaller
   //    0  two Cords are equal
   //    1  'this' Cord is larger
-  int Compare(absl::string_view rhs) const;
+  int Compare(std::string_view rhs) const;
   int Compare(const Cord& rhs) const;
 
   // Cord::StartsWith()
   //
   // Determines whether the Cord starts with the passed string data `rhs`.
   bool StartsWith(const Cord& rhs) const;
-  bool StartsWith(absl::string_view rhs) const;
+  bool StartsWith(std::string_view rhs) const;
 
   // Cord::EndsWith()
   //
   // Determines whether the Cord ends with the passed string data `rhs`.
-  bool EndsWith(absl::string_view rhs) const;
+  bool EndsWith(std::string_view rhs) const;
   bool EndsWith(const Cord& rhs) const;
 
   // Cord::Contains()
   //
   // Determines whether the Cord contains the passed string data `rhs`.
-  bool Contains(absl::string_view rhs) const;
+  bool Contains(std::string_view rhs) const;
   bool Contains(const Cord& rhs) const;
 
   // Cord::operator std::string()
@@ -480,7 +480,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   class ChunkIterator {
    public:
     using iterator_category = std::input_iterator_tag;
-    using value_type = absl::string_view;
+    using value_type = std::string_view;
     using difference_type = ptrdiff_t;
     using pointer = const value_type* absl_nonnull;
     using reference = value_type;
@@ -523,7 +523,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
 
     // A view into bytes of the current `CordRep`. It may only be a view to a
     // suffix of bytes if this is being used by `CharIterator`.
-    absl::string_view current_chunk_;
+    std::string_view current_chunk_;
     // The current leaf, or `nullptr` if the iterator points to short data.
     // If the current chunk is a substring node, current_leaf_ points to the
     // underlying flat or external node.
@@ -546,7 +546,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   // Example:
   //
   //   absl::Cord::ChunkIterator FindAsChunk(const absl::Cord& c,
-  //                                         absl::string_view s) {
+  //                                         std::string_view s) {
   //     return std::find(c.chunk_begin(), c.chunk_end(), s);
   //   }
   ChunkIterator chunk_begin() const ABSL_ATTRIBUTE_LIFETIME_BOUND;
@@ -578,7 +578,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
     // These (partial) container type definitions allow ChunkRange to be used
     // in various utilities expecting a subset of [container.requirements].
     // For example, the below enables using `::testing::ElementsAre(...)`
-    using value_type = absl::string_view;
+    using value_type = std::string_view;
     using reference = value_type&;
     using const_reference = const value_type&;
     using iterator = ChunkIterator;
@@ -602,13 +602,13 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   // Example:
   //
   //   void ProcessChunks(const Cord& cord) {
-  //     for (absl::string_view chunk : cord.Chunks()) { ... }
+  //     for (std::string_view chunk : cord.Chunks()) { ... }
   //   }
   //
   // Note that the ordinary caveats of temporary lifetime extension apply:
   //
   //   void Process() {
-  //     for (absl::string_view chunk : CordFactory().Chunks()) {
+  //     for (std::string_view chunk : CordFactory().Chunks()) {
   //       // The temporary Cord returned by CordFactory has been destroyed!
   //     }
   //   }
@@ -683,7 +683,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   // Returns the longest contiguous view starting at the iterator's position.
   //
   // `it` must be dereferenceable.
-  static absl::string_view ChunkRemaining(const CharIterator& it);
+  static std::string_view ChunkRemaining(const CharIterator& it);
 
   // Cord::Distance()
   //
@@ -777,35 +777,34 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   // Cord::TryFlat()
   //
   // If this cord's representation is a single flat array, returns a
-  // string_view referencing that array.  Otherwise returns nullopt.
-  std::optional<absl::string_view> TryFlat() const
-      ABSL_ATTRIBUTE_LIFETIME_BOUND;
+  // std::string_view referencing that array.  Otherwise returns nullopt.
+  std::optional<std::string_view> TryFlat() const ABSL_ATTRIBUTE_LIFETIME_BOUND;
 
   // Cord::Flatten()
   //
   // Flattens the cord into a single array and returns a view of the data.
   //
   // If the cord was already flat, the contents are not modified.
-  absl::string_view Flatten() ABSL_ATTRIBUTE_LIFETIME_BOUND;
+  std::string_view Flatten() ABSL_ATTRIBUTE_LIFETIME_BOUND;
 
   // Cord::Find()
   //
   // Returns an iterator to the first occurrence of the substring `needle`.
   //
   // If the substring `needle` does not occur, `Cord::char_end()` is returned.
-  CharIterator Find(absl::string_view needle) const;
+  CharIterator Find(std::string_view needle) const;
   CharIterator Find(const absl::Cord& needle) const;
 
   // Supports absl::Cord as a sink object for absl::Format().
   friend void AbslFormatFlush(absl::Cord* absl_nonnull cord,
-                              absl::string_view part) {
+                              std::string_view part) {
     cord->Append(part);
   }
 
   // Support automatic stringification with absl::StrCat and absl::StrFormat.
   template <typename Sink>
   friend void AbslStringify(Sink& sink, const absl::Cord& cord) {
-    for (absl::string_view chunk : cord.Chunks()) {
+    for (std::string_view chunk : cord.Chunks()) {
       sink.Append(chunk);
     }
   }
@@ -835,7 +834,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
 
   template <typename H>
   friend H AbslHashValue(H hash_state, const absl::Cord& c) {
-    std::optional<absl::string_view> maybe_flat = c.TryFlat();
+    std::optional<std::string_view> maybe_flat = c.TryFlat();
     if (maybe_flat.has_value()) {
       return H::combine(std::move(hash_state), *maybe_flat);
     }
@@ -862,12 +861,12 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
 
   // Creates a cord instance with `method` representing the originating
   // public API call causing the cord to be created.
-  explicit Cord(absl::string_view src, MethodIdentifier method);
+  explicit Cord(std::string_view src, MethodIdentifier method);
 
   friend class ::strings::CordReader;
   friend class CordTestPeer;
   friend bool operator==(const Cord& lhs, const Cord& rhs);
-  friend bool operator==(const Cord& lhs, absl::string_view rhs);
+  friend bool operator==(const Cord& lhs, std::string_view rhs);
 
 #ifdef __cpp_impl_three_way_comparison
 
@@ -891,11 +890,11 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   }
 
   friend inline std::strong_ordering operator<=>(const Cord& lhs,
-                                                 absl::string_view rhs) {
+                                                 std::string_view rhs) {
     return ConvertCompareResultToStrongOrdering(lhs.Compare(rhs));
   }
 
-  friend inline std::strong_ordering operator<=>(absl::string_view lhs,
+  friend inline std::strong_ordering operator<=>(std::string_view lhs,
                                                  const Cord& rhs) {
     return ConvertCompareResultToStrongOrdering(-rhs.Compare(lhs));
   }
@@ -906,11 +905,11 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
 
   // Calls the provided function once for each cord chunk, in order.  Unlike
   // Chunks(), this API will not allocate memory.
-  void ForEachChunk(absl::FunctionRef<void(absl::string_view)>) const;
+  void ForEachChunk(absl::FunctionRef<void(std::string_view)>) const;
 
   // Allocates new contiguous storage for the contents of the cord. This is
   // called by Flatten() when the cord was not already flat.
-  absl::string_view FlattenSlowPath();
+  std::string_view FlattenSlowPath();
 
   // Actual cord contents are hidden inside the following simple
   // class so that we can isolate the bulk of cord.cc from changes
@@ -924,11 +923,11 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
 
     InlineRep() = default;
     InlineRep(const InlineRep& src);
-    InlineRep(InlineRep&& src);
+    InlineRep(InlineRep&& src) noexcept;
     InlineRep& operator=(const InlineRep& src);
     InlineRep& operator=(InlineRep&& src) noexcept;
 
-    explicit constexpr InlineRep(absl::string_view sv,
+    explicit constexpr InlineRep(std::string_view sv,
                                  CordRep* absl_nullable rep);
 
     void Swap(InlineRep* absl_nonnull rhs);
@@ -947,9 +946,9 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
     // Converts to pointer if necessary.
     void reduce_size(size_t n);    // REQUIRES: holding data
     void remove_prefix(size_t n);  // REQUIRES: holding data
-    void AppendArray(absl::string_view src, MethodIdentifier method);
-    absl::string_view FindFlatStartPiece() const;
-    absl::string_view FindFlatEndPiece() const;
+    void AppendArray(std::string_view src, MethodIdentifier method);
+    std::string_view FindFlatStartPiece() const;
+    std::string_view FindFlatEndPiece() const;
 
     // Creates a CordRepFlat instance from the current inlined data with `extra'
     // bytes of desired additional capacity.
@@ -1053,31 +1052,31 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
 
   // Helper for GetFlat() and TryFlat().
   static bool GetFlatAux(absl::cord_internal::CordRep* absl_nonnull rep,
-                         absl::string_view* absl_nonnull fragment);
+                         std::string_view* absl_nonnull fragment);
 
   // Helper for ForEachChunk().
   static void ForEachChunkAux(
       absl::cord_internal::CordRep* absl_nonnull rep,
-      absl::FunctionRef<void(absl::string_view)> callback);
+      absl::FunctionRef<void(std::string_view)> callback);
 
   // The destructor for non-empty Cords.
   void DestroyCordSlow();
 
   // Out-of-line implementation of slower parts of logic.
   void CopyToArraySlowPath(char* absl_nonnull dst) const;
-  int CompareSlowPath(absl::string_view rhs, size_t compared_size,
+  int CompareSlowPath(std::string_view rhs, size_t compared_size,
                       size_t size_to_compare) const;
   int CompareSlowPath(const Cord& rhs, size_t compared_size,
                       size_t size_to_compare) const;
-  bool EqualsImpl(absl::string_view rhs, size_t size_to_compare) const;
+  bool EqualsImpl(std::string_view rhs, size_t size_to_compare) const;
   bool EqualsImpl(const Cord& rhs, size_t size_to_compare) const;
   int CompareImpl(const Cord& rhs) const;
 
   template <typename ResultType, typename RHS>
   friend ResultType GenericCompare(const Cord& lhs, const RHS& rhs,
                                    size_t size_to_compare);
-  static absl::string_view GetFirstChunk(const Cord& c);
-  static absl::string_view GetFirstChunk(absl::string_view sv);
+  static std::string_view GetFirstChunk(const Cord& c);
+  static std::string_view GetFirstChunk(std::string_view sv);
 
   // Returns a new reference to contents_.tree(), or steals an existing
   // reference if called on an rvalue.
@@ -1092,15 +1091,15 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   // This method does explicitly not attempt to use any spare capacity
   // in any pending last added private owned flat.
   // Requires `src` to be <= kMaxFlatLength.
-  void AppendPrecise(absl::string_view src, MethodIdentifier method);
-  void PrependPrecise(absl::string_view src, MethodIdentifier method);
+  void AppendPrecise(std::string_view src, MethodIdentifier method);
+  void PrependPrecise(std::string_view src, MethodIdentifier method);
 
   CordBuffer GetAppendBufferSlowPath(size_t block_size, size_t capacity,
                                      size_t min_capacity);
 
   // Prepends the provided data to this instance. `method` contains the public
   // API method for this action which is tracked for Cordz sampling purposes.
-  void PrependArray(absl::string_view src, MethodIdentifier method);
+  void PrependArray(std::string_view src, MethodIdentifier method);
 
   // Assigns the value in 'src' to this instance, 'stealing' its contents.
   // Requires src.length() > kMaxBytesToCopy.
@@ -1110,7 +1109,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   template <typename H>
   H HashFragmented(H hash_state) const {
     typename H::AbslInternalPiecewiseCombiner combiner;
-    ForEachChunk([&combiner, &hash_state](absl::string_view chunk) {
+    ForEachChunk([&combiner, &hash_state](std::string_view chunk) {
       hash_state = combiner.add_buffer(std::move(hash_state), chunk.data(),
                                        chunk.size());
     });
@@ -1120,6 +1119,7 @@ class ABSL_ATTRIBUTE_TRIVIAL_ABI Cord {
   friend class CrcCord;
   void SetCrcCordState(crc_internal::CrcCordState state);
   const crc_internal::CrcCordState* absl_nullable MaybeGetCrcCordState() const;
+  std::optional<crc_internal::CrcCordState> TakeCrcCordState();
 
   template <typename T>
   CharIterator FindImpl(CharIterator it, const T& needle) const;
@@ -1137,14 +1137,14 @@ namespace cord_internal {
 
 // Does non-template-specific `CordRepExternal` initialization.
 // Requires `data` to be non-empty.
-void InitializeCordRepExternal(absl::string_view data,
+void InitializeCordRepExternal(std::string_view data,
                                CordRepExternal* absl_nonnull rep);
 
 // Creates a new `CordRep` that owns `data` and `releaser` and returns a pointer
 // to it. Requires `data` to be non-empty.
 template <typename Releaser>
 // NOLINTNEXTLINE - suppress clang-tidy raw pointer return.
-CordRep* absl_nonnull NewExternalRep(absl::string_view data,
+CordRep* absl_nonnull NewExternalRep(std::string_view data,
                                      Releaser&& releaser) {
   assert(!data.empty());
   using ReleaserType = std::decay_t<Releaser>;
@@ -1157,13 +1157,13 @@ CordRep* absl_nonnull NewExternalRep(absl::string_view data,
 // Overload for function reference types that dispatches using a function
 // pointer because there are no `alignof()` or `sizeof()` a function reference.
 // NOLINTNEXTLINE - suppress clang-tidy raw pointer return.
-CordRep* absl_nonnull NewExternalRep(absl::string_view data,
-                                     void (&releaser)(absl::string_view));
+CordRep* absl_nonnull NewExternalRep(std::string_view data,
+                                     void (&releaser)(std::string_view));
 
 }  // namespace cord_internal
 
 template <typename Releaser>
-Cord MakeCordFromExternal(absl::string_view data, Releaser&& releaser) {
+Cord MakeCordFromExternal(std::string_view data, Releaser&& releaser) {
   Cord cord;
   if (ABSL_PREDICT_TRUE(!data.empty())) {
     cord.contents_.EmplaceTree(::absl::cord_internal::NewExternalRep(
@@ -1178,7 +1178,7 @@ Cord MakeCordFromExternal(absl::string_view data, Releaser&& releaser) {
   return cord;
 }
 
-constexpr Cord::InlineRep::InlineRep(absl::string_view sv,
+constexpr Cord::InlineRep::InlineRep(std::string_view sv,
                                      CordRep* absl_nullable rep)
     : data_(sv, rep) {}
 
@@ -1191,7 +1191,8 @@ inline Cord::InlineRep::InlineRep(const Cord::InlineRep& src) {
   }
 }
 
-inline Cord::InlineRep::InlineRep(Cord::InlineRep&& src) : data_(src.data_) {
+inline Cord::InlineRep::InlineRep(Cord::InlineRep&& src) noexcept
+    : data_(src.data_) {
   src.ResetToEmpty();
 }
 
@@ -1366,7 +1367,7 @@ inline void Cord::InlineRep::MaybeRemoveEmptyCrcNode() {
 
 constexpr inline Cord::Cord() noexcept : contents_() {}
 
-inline Cord::Cord(absl::string_view src)
+inline Cord::Cord(std::string_view src)
     : Cord(src, CordzUpdateTracker::kConstructorString) {}
 
 template <typename T>
@@ -1381,7 +1382,7 @@ constexpr Cord::Cord(strings_internal::StringConstant<T>)
 template <typename T, Cord::EnableIfString<T>>
 Cord& Cord::operator=(T&& src) {
   if (src.size() <= cord_internal::kMaxBytesToCopy) {
-    return operator=(absl::string_view(src));
+    return operator=(std::string_view(src));
   } else {
     return AssignLargeString(std::forward<T>(src));
   }
@@ -1419,25 +1420,25 @@ inline size_t Cord::EstimatedMemoryUsage(
   return result;
 }
 
-inline std::optional<absl::string_view> Cord::TryFlat() const
+inline std::optional<std::string_view> Cord::TryFlat() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
   absl::cord_internal::CordRep* rep = contents_.tree();
   if (rep == nullptr) {
-    return absl::string_view(contents_.data(), contents_.size());
+    return std::string_view(contents_.data(), contents_.size());
   }
-  absl::string_view fragment;
+  std::string_view fragment;
   if (GetFlatAux(rep, &fragment)) {
     return fragment;
   }
   return std::nullopt;
 }
 
-inline absl::string_view Cord::Flatten() ABSL_ATTRIBUTE_LIFETIME_BOUND {
+inline std::string_view Cord::Flatten() ABSL_ATTRIBUTE_LIFETIME_BOUND {
   absl::cord_internal::CordRep* rep = contents_.tree();
   if (rep == nullptr) {
-    return absl::string_view(contents_.data(), contents_.size());
+    return std::string_view(contents_.data(), contents_.size());
   } else {
-    absl::string_view already_flat_contents;
+    std::string_view already_flat_contents;
     if (GetFlatAux(rep, &already_flat_contents)) {
       return already_flat_contents;
     }
@@ -1445,18 +1446,18 @@ inline absl::string_view Cord::Flatten() ABSL_ATTRIBUTE_LIFETIME_BOUND {
   return FlattenSlowPath();
 }
 
-inline void Cord::Append(absl::string_view src) {
+inline void Cord::Append(std::string_view src) {
   contents_.AppendArray(src, CordzUpdateTracker::kAppendString);
 }
 
-inline void Cord::Prepend(absl::string_view src) {
+inline void Cord::Prepend(std::string_view src) {
   PrependArray(src, CordzUpdateTracker::kPrependString);
 }
 
 inline void Cord::Append(CordBuffer buffer) {
   if (ABSL_PREDICT_FALSE(buffer.length() == 0)) return;
   contents_.MaybeRemoveEmptyCrcNode();
-  absl::string_view short_value;
+  std::string_view short_value;
   if (CordRep* rep = buffer.ConsumeValue(short_value)) {
     contents_.AppendTree(rep, CordzUpdateTracker::kAppendCordBuffer);
   } else {
@@ -1467,7 +1468,7 @@ inline void Cord::Append(CordBuffer buffer) {
 inline void Cord::Prepend(CordBuffer buffer) {
   if (ABSL_PREDICT_FALSE(buffer.length() == 0)) return;
   contents_.MaybeRemoveEmptyCrcNode();
-  absl::string_view short_value;
+  std::string_view short_value;
   if (CordRep* rep = buffer.ConsumeValue(short_value)) {
     contents_.PrependTree(rep, CordzUpdateTracker::kPrependCordBuffer);
   } else {
@@ -1509,7 +1510,7 @@ inline bool Cord::StartsWith(const Cord& rhs) const {
   return EqualsImpl(rhs, rhs_size);
 }
 
-inline bool Cord::StartsWith(absl::string_view rhs) const {
+inline bool Cord::StartsWith(std::string_view rhs) const {
   size_t rhs_size = rhs.size();
   if (size() < rhs_size) return false;
   return EqualsImpl(rhs, rhs_size);
@@ -1689,7 +1690,7 @@ inline void Cord::Advance(CharIterator* absl_nonnull it, size_t n_bytes) {
   it->chunk_iterator_.AdvanceBytes(n_bytes);
 }
 
-inline absl::string_view Cord::ChunkRemaining(const CharIterator& it) {
+inline std::string_view Cord::ChunkRemaining(const CharIterator& it) {
   return *it.chunk_iterator_;
 }
 
@@ -1716,10 +1717,10 @@ inline Cord::CharIterator Cord::CharRange::end() const {
 inline Cord::CharRange Cord::Chars() const { return CharRange(this); }
 
 inline void Cord::ForEachChunk(
-    absl::FunctionRef<void(absl::string_view)> callback) const {
+    absl::FunctionRef<void(std::string_view)> callback) const {
   absl::cord_internal::CordRep* rep = contents_.tree();
   if (rep == nullptr) {
-    callback(absl::string_view(contents_.data(), contents_.size()));
+    callback(std::string_view(contents_.data(), contents_.size()));
   } else {
     ForEachChunkAux(rep, callback);
   }
@@ -1743,32 +1744,32 @@ inline bool operator>=(const Cord& x, const Cord& y) {
   return x.Compare(y) >= 0;
 }
 
-// Nonmember Cord-to-absl::string_view relational operators.
+// Nonmember Cord-to-std::string_view relational operators.
 //
 // Due to implicit conversions, these also enable comparisons of Cord with
 // std::string and const char*.
-inline bool operator==(const Cord& lhs, absl::string_view rhs) {
+inline bool operator==(const Cord& lhs, std::string_view rhs) {
   size_t lhs_size = lhs.size();
   size_t rhs_size = rhs.size();
   if (lhs_size != rhs_size) return false;
   return lhs.EqualsImpl(rhs, rhs_size);
 }
 
-inline bool operator==(absl::string_view x, const Cord& y) { return y == x; }
-inline bool operator!=(const Cord& x, absl::string_view y) { return !(x == y); }
-inline bool operator!=(absl::string_view x, const Cord& y) { return !(x == y); }
-inline bool operator<(const Cord& x, absl::string_view y) {
+inline bool operator==(std::string_view x, const Cord& y) { return y == x; }
+inline bool operator!=(const Cord& x, std::string_view y) { return !(x == y); }
+inline bool operator!=(std::string_view x, const Cord& y) { return !(x == y); }
+inline bool operator<(const Cord& x, std::string_view y) {
   return x.Compare(y) < 0;
 }
-inline bool operator<(absl::string_view x, const Cord& y) {
+inline bool operator<(std::string_view x, const Cord& y) {
   return y.Compare(x) > 0;
 }
-inline bool operator>(const Cord& x, absl::string_view y) { return y < x; }
-inline bool operator>(absl::string_view x, const Cord& y) { return y < x; }
-inline bool operator<=(const Cord& x, absl::string_view y) { return !(y < x); }
-inline bool operator<=(absl::string_view x, const Cord& y) { return !(y < x); }
-inline bool operator>=(const Cord& x, absl::string_view y) { return !(x < y); }
-inline bool operator>=(absl::string_view x, const Cord& y) { return !(x < y); }
+inline bool operator>(const Cord& x, std::string_view y) { return y < x; }
+inline bool operator>(std::string_view x, const Cord& y) { return y < x; }
+inline bool operator<=(const Cord& x, std::string_view y) { return !(y < x); }
+inline bool operator<=(std::string_view x, const Cord& y) { return !(y < x); }
+inline bool operator>=(const Cord& x, std::string_view y) { return !(x < y); }
+inline bool operator>=(std::string_view x, const Cord& y) { return !(x < y); }
 
 // Some internals exposed to test code.
 namespace strings_internal {

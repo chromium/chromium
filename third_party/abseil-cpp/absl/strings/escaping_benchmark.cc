@@ -14,12 +14,12 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "absl/strings/ascii.h"
 #include "absl/strings/escaping.h"
 #include "absl/strings/internal/escaping_test_common.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "benchmark/benchmark.h"
 
 namespace {
@@ -68,8 +68,8 @@ BENCHMARK(BM_HexStringToBytes)->Range(1, 1 << 8);
 
 void BM_HexStringToBytes_Fail(benchmark::State& state) {
   std::string binary;
-  absl::string_view hex_input1 = "1c2f003";
-  absl::string_view hex_input2 = "1c2f0032f40123456789abcdef**";
+  std::string_view hex_input1 = "1c2f003";
+  std::string_view hex_input2 = "1c2f0032f40123456789abcdef**";
   for (auto _ : state) {
     benchmark::DoNotOptimize(hex_input1);
     bool result1 = absl::HexStringToBytes(hex_input1, &binary);

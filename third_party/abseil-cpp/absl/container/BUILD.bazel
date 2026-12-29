@@ -345,7 +345,6 @@ cc_test(
         "//absl/hash",
         "//absl/log:check",
         "//absl/memory",
-        "//absl/strings:string_view",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],
@@ -466,7 +465,6 @@ cc_test(
         "//absl/functional:overload",
         "//absl/hash",
         "//absl/meta:type_traits",
-        "//absl/strings:string_view",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],
@@ -511,14 +509,13 @@ cc_test(
     deps = [
         ":flat_hash_map",
         ":flat_hash_set",
+        ":hash_container_defaults",
         ":hash_function_defaults",
         "//absl/base:config",
-        "//absl/base:core_headers",
         "//absl/hash",
         "//absl/random",
         "//absl/strings:cord",
         "//absl/strings:cord_test_helpers",
-        "//absl/strings:string_view",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],
@@ -790,27 +787,6 @@ cc_test(
 )
 
 cc_library(
-    name = "raw_hash_set_resize_impl",
-    hdrs = ["internal/raw_hash_set_resize_impl.h"],
-    copts = ABSL_DEFAULT_COPTS,
-    linkopts = ABSL_DEFAULT_LINKOPTS,
-    deps = ["//absl/base:config"],
-)
-
-cc_test(
-    name = "raw_hash_set_resize_impl_test",
-    srcs = ["internal/raw_hash_set_resize_impl_test.cc"],
-    copts = ABSL_TEST_COPTS,
-    linkopts = ABSL_DEFAULT_LINKOPTS,
-    deps = [
-        ":raw_hash_set_resize_impl",
-        "//absl/base:config",
-        "@googletest//:gtest",
-        "@googletest//:gtest_main",
-    ],
-)
-
-cc_library(
     name = "raw_hash_set",
     srcs = ["internal/raw_hash_set.cc"],
     hdrs = ["internal/raw_hash_set.h"],
@@ -826,7 +802,6 @@ cc_library(
         ":hashtable_control_bytes",
         ":hashtable_debug_hooks",
         ":hashtablez_sampler",
-        ":raw_hash_set_resize_impl",
         "//absl/base",
         "//absl/base:config",
         "//absl/base:core_headers",
@@ -840,7 +815,6 @@ cc_library(
         "//absl/hash:weakly_mixed_integer",
         "//absl/memory",
         "//absl/meta:type_traits",
-        "//absl/numeric:bits",
         "//absl/numeric:int128",
         "//absl/utility",
     ],
@@ -871,7 +845,6 @@ cc_test(
         ":hashtablez_sampler",
         ":node_hash_set",
         ":raw_hash_set",
-        ":raw_hash_set_resize_impl",
         ":test_allocator",
         ":test_instance_tracker",
         "//absl/base",
@@ -888,7 +861,6 @@ cc_test(
         "//absl/numeric:int128",
         "//absl/random",
         "//absl/strings",
-        "//absl/strings:string_view",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],
@@ -912,7 +884,6 @@ cc_binary(
         "//absl/hash",
         "//absl/random",
         "//absl/strings:str_format",
-        "//absl/strings:string_view",
         "@google_benchmark//:benchmark_main",
     ],
 )
@@ -937,7 +908,6 @@ cc_binary(
         "//absl/random:distributions",
         "//absl/strings",
         "//absl/strings:str_format",
-        "//absl/strings:string_view",
     ],
 )
 
@@ -1291,7 +1261,6 @@ cc_test(
         "//absl/random",
         "//absl/strings",
         "//absl/strings:cord",
-        "//absl/strings:string_view",
         "//absl/types:compare",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
@@ -1379,8 +1348,10 @@ cc_library(
     deps = [
         ":common",
         ":flat_hash_set",
+        ":hash_function_defaults",
         "//absl/base:config",
         "//absl/base:core_headers",
+        "//absl/hash",
     ],
 )
 
@@ -1403,6 +1374,7 @@ cc_test(
     copts = ABSL_TEST_COPTS,
     linkopts = ABSL_DEFAULT_LINKOPTS,
     deps = [
+        ":flat_hash_set",
         ":hash_generator_testing",
         ":hash_policy_testing",
         ":heterogeneous_lookup_testing",
@@ -1414,7 +1386,6 @@ cc_test(
         ":unordered_set_members_test",
         ":unordered_set_modifiers_test",
         "//absl/base:config",
-        "//absl/strings:string_view",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],
@@ -1432,7 +1403,6 @@ cc_binary(
         ":linked_hash_set",
         "//absl/functional:function_ref",
         "//absl/strings:str_format",
-        "//absl/strings:string_view",
         "@google_benchmark//:benchmark_main",
     ],
 )
@@ -1458,6 +1428,7 @@ cc_test(
     copts = ABSL_TEST_COPTS,
     linkopts = ABSL_DEFAULT_LINKOPTS,
     deps = [
+        ":flat_hash_set",
         ":hash_generator_testing",
         ":hash_policy_testing",
         ":heterogeneous_lookup_testing",
@@ -1470,7 +1441,7 @@ cc_test(
         ":unordered_map_modifiers_test",
         "//absl/base:config",
         "//absl/base:exception_testing",
-        "//absl/strings:string_view",
+        "//absl/hash",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
     ],
@@ -1488,7 +1459,6 @@ cc_binary(
         ":linked_hash_map",
         "//absl/functional:function_ref",
         "//absl/strings:str_format",
-        "//absl/strings:string_view",
         "@google_benchmark//:benchmark_main",
     ],
 )

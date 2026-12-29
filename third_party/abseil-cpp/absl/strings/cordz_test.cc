@@ -16,6 +16,7 @@
 #include <cstring>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "gmock/gmock.h"
@@ -31,7 +32,6 @@
 #include "absl/strings/internal/cordz_statistics.h"
 #include "absl/strings/internal/cordz_update_tracker.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 #ifdef ABSL_INTERNAL_CORDZ_ENABLED
 
@@ -57,15 +57,15 @@ namespace {
 
 auto constexpr kMaxInline = cord_internal::kMaxInline;
 
-// Returns a string_view value of the specified length
+// Returns a std::string_view value of the specified length
 // We do this to avoid 'consuming' large strings in Cord by default.
-absl::string_view MakeString(size_t size) {
+std::string_view MakeString(size_t size) {
   thread_local std::string str;
   str = std::string(size, '.');
   return str;
 }
 
-absl::string_view MakeString(TestCordSize size) {
+std::string_view MakeString(TestCordSize size) {
   return MakeString(Length(size));
 }
 
@@ -351,13 +351,13 @@ TEST_P(CordzStringTest, AppendStringToCord) {
 
 TEST(CordzTest, MakeCordFromExternal) {
   CordzSamplingIntervalHelper sample_every{1};
-  Cord cord = MakeCordFromExternal("Hello world", [](absl::string_view) {});
+  Cord cord = MakeCordFromExternal("Hello world", [](std::string_view) {});
   EXPECT_THAT(cord, HasValidCordzInfoOf(Method::kMakeCordFromExternal));
 }
 
 TEST(CordzTest, MakeCordFromEmptyExternal) {
   CordzSamplingIntervalHelper sample_every{1};
-  Cord cord = MakeCordFromExternal({}, [](absl::string_view) {});
+  Cord cord = MakeCordFromExternal({}, [](std::string_view) {});
   EXPECT_THAT(GetCordzInfoForTesting(cord), Eq(nullptr));
 }
 

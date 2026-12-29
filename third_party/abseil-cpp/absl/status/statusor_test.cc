@@ -2162,12 +2162,8 @@ TEST(StatusOr, SupportReferenceToNonReferenceConversions) {
   EXPECT_THAT(
       absl::StatusOr<std::string>(absl::StatusOr<absl::string_view&>(view)),
       IsOkAndHolds("view"));
-#if defined(ABSL_USES_STD_STRING_VIEW)
-  // The assignment doesn't work with normal absl::string_view because
-  // std::string doesn't know about it.
   sos = absl::StatusOr<absl::string_view&>(view);
   EXPECT_THAT(sos, IsOkAndHolds("view"));
-#endif
 
   EXPECT_FALSE((std::is_convertible_v<absl::StatusOr<absl::string_view&>,
                                       absl::StatusOr<std::string>>));

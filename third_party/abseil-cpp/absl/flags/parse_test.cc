@@ -22,6 +22,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gmock/gmock.h"
@@ -34,7 +35,6 @@
 #include "absl/flags/reflection.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "absl/strings/substitute.h"
 #include "absl/types/span.h"
 
@@ -85,7 +85,7 @@ struct UDT {
   int value;
 };
 
-bool AbslParseFlag(absl::string_view in, UDT* udt, std::string* err) {
+bool AbslParseFlag(std::string_view in, UDT* udt, std::string* err) {
   if (in == "A") {
     udt->value = 1;
     return true;
@@ -169,7 +169,7 @@ const std::string& GetTestTempDir() {
 }
 
 struct FlagfileData {
-  const absl::string_view file_name;
+  const std::string_view file_name;
   const absl::Span<const char* const> file_lines;
 };
 
@@ -206,9 +206,9 @@ constexpr const char* const ff2_data[] = {
 // from another flagfile.
 const char* GetFlagfileFlag(const std::vector<FlagfileData>& ffd,
                             std::string& flagfile_flag,
-                            absl::string_view line_ending = "\n") {
+                            std::string_view line_ending = "\n") {
   flagfile_flag = "--flagfile=";
-  absl::string_view separator;
+  std::string_view separator;
   for (const auto& flagfile_data : ffd) {
     std::string flagfile_name =
         absl::StrCat(GetTestTempDir(), flagfile_data.file_name);
@@ -304,7 +304,7 @@ std::vector<char*> InvokeParse(const char* (&in_argv)[N]) {
 
 template <int N>
 void TestParse(const char* (&in_argv)[N], int int_flag_value,
-               double double_flag_val, absl::string_view string_flag_val,
+               double double_flag_val, std::string_view string_flag_val,
                bool bool_flag_val, int exp_position_args = 0) {
   auto out_args = InvokeParse(in_argv);
 
@@ -1068,9 +1068,9 @@ TEST_F(ParseTest, ParseAbseilFlagsOnlySuccess) {
                              unrecognized_flags);
   EXPECT_THAT(positional_args,
               ElementsAreArray(
-                  {absl::string_view("testbin"), absl::string_view("arg1"),
-                   absl::string_view("arg2"), absl::string_view("--some_flag"),
-                   absl::string_view("arg4")}));
+                  {std::string_view("testbin"), std::string_view("arg1"),
+                   std::string_view("arg2"), std::string_view("--some_flag"),
+                   std::string_view("arg4")}));
   EXPECT_THAT(unrecognized_flags,
               ElementsAreArray(
                   {absl::UnrecognizedFlag(absl::UnrecognizedFlag::kFromArgv,
@@ -1106,8 +1106,8 @@ TEST_F(ParseTest, UndefOkFlagsAreIgnored) {
 
   absl::ParseAbseilFlagsOnly(6, const_cast<char**>(in_args), positional_args,
                              unrecognized_flags);
-  EXPECT_THAT(positional_args, ElementsAreArray({absl::string_view("testbin"),
-                                                 absl::string_view("value")}));
+  EXPECT_THAT(positional_args, ElementsAreArray({std::string_view("testbin"),
+                                                 std::string_view("value")}));
   EXPECT_THAT(unrecognized_flags,
               ElementsAreArray(
                   {absl::UnrecognizedFlag(absl::UnrecognizedFlag::kFromArgv,
@@ -1135,10 +1135,10 @@ TEST_F(ParseTest, AllUndefOkFlagsAreIgnored) {
 
   absl::ParseAbseilFlagsOnly(8, const_cast<char**>(in_args), positional_args,
                              unrecognized_flags);
-  EXPECT_THAT(positional_args,
-              ElementsAreArray({absl::string_view("testbin"),
-                                absl::string_view("value"),
-                                absl::string_view("--undef_flag4")}));
+  EXPECT_THAT(
+      positional_args,
+      ElementsAreArray({std::string_view("testbin"), std::string_view("value"),
+                        std::string_view("--undef_flag4")}));
   EXPECT_THAT(unrecognized_flags, testing::IsEmpty());
 }
 

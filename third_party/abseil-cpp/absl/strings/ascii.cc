@@ -20,11 +20,11 @@
 #include <cstddef>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 #include "absl/base/config.h"
 #include "absl/base/nullability.h"
 #include "absl/strings/resize_and_overwrite.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -213,7 +213,7 @@ constexpr void AsciiStrCaseFoldInPlaceImpl(Container& s) {
 
 template <bool ToUpper, bool Naive>
 void AsciiStrCaseFoldToBufferImpl(char* absl_nonnull dst,
-                                  absl::string_view src) {
+                                  std::string_view src) {
   std::transform(src.begin(), src.end(), dst,
                  [](char c) { return AsciiCharCaseFold<ToUpper, Naive>(c); });
 }
@@ -230,7 +230,7 @@ constexpr void AsciiStrCaseFoldInPlace(Container& s) {
 }
 
 template <bool ToUpper>
-void AsciiStrCaseFoldToBuffer(char* absl_nonnull dst, absl::string_view src) {
+void AsciiStrCaseFoldToBuffer(char* absl_nonnull dst, std::string_view src) {
   src.size() < 16
       ? AsciiStrCaseFoldToBufferImpl<ToUpper, /*Naive=*/true>(dst, src)
       : AsciiStrCaseFoldToBufferImpl<ToUpper, /*Naive=*/false>(dst, src);
@@ -266,7 +266,7 @@ void AsciiStrToLower(std::string* absl_nonnull s) {
   ascii_internal::AsciiStrCaseFoldInPlace<false>(*s);
 }
 
-std::string AsciiStrToLower(absl::string_view s) {
+std::string AsciiStrToLower(std::string_view s) {
   std::string result;
   StringResizeAndOverwrite(result, s.size(), [s](char* buf, size_t buf_size) {
     ascii_internal::AsciiStrCaseFoldToBuffer<false>(buf, s);
@@ -279,7 +279,7 @@ void AsciiStrToUpper(std::string* absl_nonnull s) {
   ascii_internal::AsciiStrCaseFoldInPlace<true>(*s);
 }
 
-std::string AsciiStrToUpper(absl::string_view s) {
+std::string AsciiStrToUpper(std::string_view s) {
   std::string result;
   StringResizeAndOverwrite(result, s.size(), [s](char* buf, size_t buf_size) {
     ascii_internal::AsciiStrCaseFoldToBuffer<true>(buf, s);
@@ -288,7 +288,7 @@ std::string AsciiStrToUpper(absl::string_view s) {
   return result;
 }
 
-absl::string_view StripLeadingAsciiWhitespace(absl::string_view str) {
+std::string_view StripLeadingAsciiWhitespace(std::string_view str) {
   auto it = std::find_if_not(str.begin(), str.end(), absl::ascii_isspace);
   return str.substr(static_cast<size_t>(it - str.begin()));
 }
@@ -298,7 +298,7 @@ void StripLeadingAsciiWhitespace(std::string* absl_nonnull str) {
   str->erase(str->begin(), it);
 }
 
-absl::string_view StripTrailingAsciiWhitespace(absl::string_view str) {
+std::string_view StripTrailingAsciiWhitespace(std::string_view str) {
   auto it = std::find_if_not(str.rbegin(), str.rend(), absl::ascii_isspace);
   return str.substr(0, static_cast<size_t>(str.rend() - it));
 }
@@ -308,7 +308,7 @@ void StripTrailingAsciiWhitespace(std::string* absl_nonnull str) {
   str->erase(static_cast<size_t>(str->rend() - it));
 }
 
-absl::string_view StripAsciiWhitespace(absl::string_view str) {
+std::string_view StripAsciiWhitespace(std::string_view str) {
   return StripTrailingAsciiWhitespace(StripLeadingAsciiWhitespace(str));
 }
 

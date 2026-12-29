@@ -16,6 +16,7 @@
 #include "absl/log/internal/log_sink_set.h"
 
 #include <algorithm>
+#include <string_view>
 #include <vector>
 
 #include "absl/base/attributes.h"
@@ -31,7 +32,6 @@
 #include "absl/log/internal/globals.h"
 #include "absl/log/log_entry.h"
 #include "absl/log/log_sink.h"
-#include "absl/strings/string_view.h"
 #include "absl/synchronization/mutex.h"
 #include "absl/types/span.h"
 

@@ -118,7 +118,7 @@ class ScopedStderrThreshold final {
 //
 // Returns true if we should log a backtrace at the specified location.
 namespace log_internal {
-[[nodiscard]] bool ShouldLogBacktraceAt(absl::string_view file, int line);
+[[nodiscard]] bool ShouldLogBacktraceAt(std::string_view file, int line);
 }  // namespace log_internal
 
 // SetLogBacktraceLocation()
@@ -126,7 +126,7 @@ namespace log_internal {
 // Sets the location the backtrace should be logged at.  If the specified
 // location isn't a `LOG` statement, the effect will be the same as
 // `ClearLogBacktraceLocation` (but less efficient).
-void SetLogBacktraceLocation(absl::string_view file, int line);
+void SetLogBacktraceLocation(std::string_view file, int line);
 
 // ClearLogBacktraceLocation()
 //
@@ -183,7 +183,7 @@ inline int SetGlobalVLogLevel(int threshold) {
 // Sets the `VLOG` threshold for all files that match `module_pattern`,
 // overwriting any prior value. Files that don't match aren't affected.
 // Returns the threshold that previously applied to `module_pattern`.
-inline int SetVLogLevel(absl::string_view module_pattern, int threshold) {
+inline int SetVLogLevel(std::string_view module_pattern, int threshold) {
   return absl::log_internal::PrependVModule(module_pattern, threshold);
 }
 

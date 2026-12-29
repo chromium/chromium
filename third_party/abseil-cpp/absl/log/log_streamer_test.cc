@@ -17,6 +17,7 @@
 
 #include <ios>
 #include <iostream>
+#include <string_view>
 #include <utility>
 
 #include "gmock/gmock.h"
@@ -29,7 +30,6 @@
 #include "absl/log/internal/test_matchers.h"
 #include "absl/log/log.h"
 #include "absl/log/scoped_mock_log.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/source_location.h"
 
 namespace {
@@ -58,10 +58,10 @@ using ::testing::IsTrue;
 auto* test_env [[maybe_unused]] = ::testing::AddGlobalTestEnvironment(
     new absl::log_internal::LogTestEnvironment);
 
-void WriteToStream(absl::string_view data, std::ostream* os) {
+void WriteToStream(std::string_view data, std::ostream* os) {
   *os << "WriteToStream: " << data;
 }
-void WriteToStreamRef(absl::string_view data, std::ostream& os) {
+void WriteToStreamRef(std::string_view data, std::ostream& os) {
   os << "WriteToStreamRef: " << data;
 }
 

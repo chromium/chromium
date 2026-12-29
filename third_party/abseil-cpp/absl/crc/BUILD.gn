@@ -61,7 +61,6 @@ absl_test("crc32c_test") {
     ":crc32c",
     "//third_party/abseil-cpp/absl/strings",
     "//third_party/abseil-cpp/absl/strings:str_format",
-    "//third_party/abseil-cpp/absl/strings:string_view",
   ]
 }
 
@@ -92,7 +91,6 @@ absl_test("crc_memcpy_test") {
     "//third_party/abseil-cpp/absl/random",
     "//third_party/abseil-cpp/absl/random:distributions",
     "//third_party/abseil-cpp/absl/strings",
-    "//third_party/abseil-cpp/absl/strings:string_view",
   ]
 }
 

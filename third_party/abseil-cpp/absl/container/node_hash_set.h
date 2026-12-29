@@ -533,10 +533,9 @@ struct NodeHashSetPolicy
         std::forward<F>(f), std::forward<Args>(args)...);
   }
 
-  template <class Hash, bool kIsAbsl, size_t kSeedShift>
+  template <class Hash, bool kIsAbsl>
   static constexpr HashSlotFn get_hash_slot_fn() {
-    return GetTypeErasedApplyToSlotFn<Hash, T, kIsAbsl, kSeedShift,
-                                      /*kDerefSlot=*/true>();
+    return GetTypeErasedApplyToSlotFn<Hash, T, kIsAbsl, /*kDerefSlot=*/true>();
   }
 };
 }  // namespace container_internal

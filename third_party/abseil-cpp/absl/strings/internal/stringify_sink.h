@@ -34,16 +34,17 @@ class StringifySink {
  public:
   void Append(size_t count, char ch);
 
-  void Append(string_view v);
+  void Append(std::string_view v);
 
   // Support `absl::Format(&sink, format, args...)`.
-  friend void AbslFormatFlush(StringifySink* sink, absl::string_view v) {
+  friend void AbslFormatFlush(StringifySink* sink, std::string_view v) {
     sink->Append(v);
   }
 
  private:
   template <typename T>
-  friend string_view ExtractStringification(StringifySink& sink, const T& v);
+  friend std::string_view ExtractStringification(StringifySink& sink,
+                                                 const T& v);
 
   std::string buffer_;
 };

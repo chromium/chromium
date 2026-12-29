@@ -110,7 +110,7 @@ class StreamFormatterImpl {
 template <typename F1, typename F2>
 class PairFormatterImpl {
  public:
-  PairFormatterImpl(F1 f1, absl::string_view sep, F2 f2)
+  PairFormatterImpl(F1 f1, std::string_view sep, F2 f2)
       : f1_(std::move(f1)), sep_(sep), f2_(std::move(f2)) {}
 
   template <typename T>
@@ -181,7 +181,7 @@ struct DefaultFormatter<std::string> {
   typedef NoFormatter Type;
 };
 template <>
-struct DefaultFormatter<absl::string_view> {
+struct DefaultFormatter<std::string_view> {
   typedef NoFormatter Type;
 };
 template <typename ValueType>
@@ -202,10 +202,10 @@ struct DefaultFormatter<std::unique_ptr<ValueType>>
 // iterator range, each separated by the given separator, into an output string,
 // and formats each element using the provided Formatter object.
 template <typename Iterator, typename Formatter>
-std::string JoinAlgorithm(Iterator start, Iterator end, absl::string_view s,
+std::string JoinAlgorithm(Iterator start, Iterator end, std::string_view s,
                           Formatter&& f) {
   std::string result;
-  absl::string_view sep("");
+  std::string_view sep("");
   for (Iterator it = start; it != end; ++it) {
     result.append(sep.data(), sep.size());
     f(&result, *it);
@@ -217,12 +217,12 @@ std::string JoinAlgorithm(Iterator start, Iterator end, absl::string_view s,
 // A joining algorithm that's optimized for a forward iterator range of
 // string-like objects that do not need any additional formatting. This is to
 // optimize the common case of joining, say, a std::vector<string> or a
-// std::vector<absl::string_view>.
+// std::vector<std::string_view>.
 //
 // This is an overload of the previous JoinAlgorithm() function. Here the
 // Formatter argument is of type NoFormatter. Since NoFormatter is an internal
 // type, this overload is only invoked when strings::Join() is called with a
-// range of string-like objects (e.g., std::string, absl::string_view), and an
+// range of string-like objects (e.g., std::string, std::string_view), and an
 // explicit Formatter argument was NOT specified.
 //
 // The optimization is that the needed space will be reserved in the output
@@ -232,7 +232,7 @@ std::string JoinAlgorithm(Iterator start, Iterator end, absl::string_view s,
 template <typename Iterator,
           typename = std::enable_if_t<
               base_internal::IsAtLeastForwardIterator<Iterator>::value>>
-std::string JoinAlgorithm(Iterator start, Iterator end, absl::string_view sep,
+std::string JoinAlgorithm(Iterator start, Iterator end, std::string_view sep,
                           NoFormatter) {
   std::string result;
   if (start != end) {
@@ -277,7 +277,7 @@ std::string JoinAlgorithm(Iterator start, Iterator end, absl::string_view sep,
 template <size_t I, size_t N>
 struct JoinTupleLoop {
   template <typename Tup, typename Formatter>
-  void operator()(std::string* out, const Tup& tup, absl::string_view sep,
+  void operator()(std::string* out, const Tup& tup, std::string_view sep,
                   Formatter&& fmt) {
     if (I > 0) out->append(sep.data(), sep.size());
     fmt(out, std::get<I>(tup));
@@ -287,11 +287,11 @@ struct JoinTupleLoop {
 template <size_t N>
 struct JoinTupleLoop<N, N> {
   template <typename Tup, typename Formatter>
-  void operator()(std::string*, const Tup&, absl::string_view, Formatter&&) {}
+  void operator()(std::string*, const Tup&, std::string_view, Formatter&&) {}
 };
 
 template <typename... T, typename Formatter>
-std::string JoinAlgorithm(const std::tuple<T...>& tup, absl::string_view sep,
+std::string JoinAlgorithm(const std::tuple<T...>& tup, std::string_view sep,
                           Formatter&& fmt) {
   std::string result;
   JoinTupleLoop<0, sizeof...(T)>()(&result, tup, sep, fmt);
@@ -300,7 +300,7 @@ std::string JoinAlgorithm(const std::tuple<T...>& tup, absl::string_view sep,
 
 template <typename Iterator>
 std::string JoinRange(Iterator first, Iterator last,
-                      absl::string_view separator) {
+                      std::string_view separator) {
   // No formatter was explicitly given, so a default must be chosen.
   typedef typename std::iterator_traits<Iterator>::value_type ValueType;
   typedef typename DefaultFormatter<ValueType>::Type Formatter;
@@ -308,7 +308,7 @@ std::string JoinRange(Iterator first, Iterator last,
 }
 
 template <typename Range, typename Formatter>
-std::string JoinRange(const Range& range, absl::string_view separator,
+std::string JoinRange(const Range& range, std::string_view separator,
                       Formatter&& fmt) {
   using std::begin;
   using std::end;
@@ -316,17 +316,17 @@ std::string JoinRange(const Range& range, absl::string_view separator,
 }
 
 template <typename Range>
-std::string JoinRange(const Range& range, absl::string_view separator) {
+std::string JoinRange(const Range& range, std::string_view separator) {
   using std::begin;
   using std::end;
   return JoinRange(begin(range), end(range), separator);
 }
 
 template <typename Tuple, std::size_t... I>
-std::string JoinTuple(const Tuple& value, absl::string_view separator,
+std::string JoinTuple(const Tuple& value, std::string_view separator,
                       std::index_sequence<I...>) {
   return JoinRange(
-      std::initializer_list<absl::string_view>{
+      std::initializer_list<std::string_view>{
           static_cast<const AlphaNum&>(std::get<I>(value)).Piece()...},
       separator);
 }

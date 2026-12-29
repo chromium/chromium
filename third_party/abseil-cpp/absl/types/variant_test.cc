@@ -35,7 +35,7 @@ struct Convertible1 {
   Convertible1& operator=(const Convertible1&) { return *this; }
 
   // implicit conversion from Convertible2
-  Convertible1(const Convertible2&) {}  // NOLINT(runtime/explicit)
+  Convertible1(const Convertible2&) {}  // NOLINT(google-explicit-constructor)
 };
 
 struct Convertible2 {
@@ -44,7 +44,7 @@ struct Convertible2 {
   Convertible2& operator=(const Convertible2&) { return *this; }
 
   // implicit conversion from Convertible1
-  Convertible2(const Convertible1&) {}  // NOLINT(runtime/explicit)
+  Convertible2(const Convertible1&) {}  // NOLINT(google-explicit-constructor)
 };
 
 TEST(VariantTest, TestRvalueConversion) {

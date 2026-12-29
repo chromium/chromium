@@ -663,7 +663,7 @@ TEST(CHECKDeathTest, TestUserDefinedAbslStringify) {
 
   // Returns a matcher for the expected check failure message when comparing two
   // values.
-  auto expected_output = [](int lhs, absl::string_view condition, int rhs) {
+  auto expected_output = [](int lhs, std::string_view condition, int rhs) {
     return HasSubstr(
         absl::Substitute("Check failed: v$0 $1 v$2 (StringifiableType{$0} vs. "
                          "StringifiableType{$2})",

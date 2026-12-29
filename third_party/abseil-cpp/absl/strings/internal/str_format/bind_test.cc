@@ -17,12 +17,12 @@
 #include <string.h>
 
 #include <limits>
+#include <string_view>
 
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
 #include "absl/strings/internal/str_format/arg.h"
 #include "absl/strings/internal/str_format/constexpr_parser.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 namespace absl {
@@ -147,7 +147,7 @@ TEST_F(FormatBindTest, FormatPack) {
       {__LINE__, "a%1$.*5$db", "a{10:d}b"},
   };
   for (const Expectation &e : kExpect) {
-    absl::string_view fmt = e.fmt;
+    std::string_view fmt = e.fmt;
     SCOPED_TRACE(e.line);
     SCOPED_TRACE(e.fmt);
     UntypedFormatSpecImpl format(fmt);

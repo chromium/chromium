@@ -26,6 +26,7 @@
 #include <memory>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -35,7 +36,6 @@
 #include "absl/memory/memory.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_split.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -47,8 +47,8 @@ TEST(StrJoin, APIExamples) {
   }
 
   {
-    // Collection of absl::string_view
-    std::vector<absl::string_view> v = {"foo", "bar", "baz"};
+    // Collection of std::string_view
+    std::vector<std::string_view> v = {"foo", "bar", "baz"};
     EXPECT_EQ("foo-bar-baz", absl::StrJoin(v, "-"));
   }
 
@@ -140,9 +140,8 @@ TEST(StrJoin, APIExamples) {
     // Test the code path where default-constructed string_views are
     // used. Hopefully a sanitizer will flag it if nullptr gets passed to
     // memcpy.
-    std::vector<absl::string_view> v = {absl::string_view(),
-                                        absl::string_view()};
-    EXPECT_EQ(absl::StrJoin(v, absl::string_view()), "");
+    std::vector<std::string_view> v = {std::string_view(), std::string_view()};
+    EXPECT_EQ(absl::StrJoin(v, std::string_view()), "");
     EXPECT_EQ(absl::StrJoin(v, ":"), ":");
   }
 
@@ -237,7 +236,7 @@ TEST(AlphaNumFormatter, FormatterAPI) {
   f(&s, static_cast<double>(5));
   f(&s, static_cast<unsigned>(6));
   f(&s, static_cast<size_t>(7));
-  f(&s, absl::string_view(" OK"));
+  f(&s, std::string_view(" OK"));
   EXPECT_EQ("Testing: 1234567 OK", s);
 }
 
@@ -279,7 +278,7 @@ TEST(StreamFormatter, FormatterAPI) {
   f(&s, static_cast<double>(5));
   f(&s, static_cast<unsigned>(6));
   f(&s, static_cast<size_t>(7));
-  f(&s, absl::string_view(" OK "));
+  f(&s, std::string_view(" OK "));
   StreamableType streamable = {"object"};
   f(&s, streamable);
   EXPECT_EQ("Testing: 1234567 OK Streamable:object", s);
@@ -391,7 +390,7 @@ TEST(StrJoin, PublicAPIOverloads) {
 }
 
 TEST(StrJoin, Array) {
-  const absl::string_view a[] = {"a", "b", "c"};
+  const std::string_view a[] = {"a", "b", "c"};
   EXPECT_EQ("a-b-c", absl::StrJoin(a, "-"));
 }
 
@@ -414,7 +413,7 @@ TEST(StrJoin, InitializerList) {
   }
 
   {
-    std::initializer_list<absl::string_view> a = {"a", "b", "c"};
+    std::initializer_list<std::string_view> a = {"a", "b", "c"};
     EXPECT_EQ("a-b-c", absl::StrJoin(a, "-"));
   }
 
@@ -453,11 +452,11 @@ TEST(StrJoin, StringViewInitializerList) {
 
   class NoCopy {
    public:
-    explicit NoCopy(absl::string_view view) : view_(view) {}
+    explicit NoCopy(std::string_view view) : view_(view) {}
     NoCopy(const NoCopy&) = delete;
-    operator absl::string_view() { return view_; }  // NOLINT
+    operator std::string_view() { return view_; }  // NOLINT
    private:
-    absl::string_view view_;
+    std::string_view view_;
   };
   {
     // Tests initializer_list of string_views preferred over initializer_list<T>
@@ -562,11 +561,11 @@ class TestIterator {
   using difference_type = int;
 
   // `data` must outlive the result.
-  static TestIterator begin(const std::vector<absl::string_view>& data) {
+  static TestIterator begin(const std::vector<std::string_view>& data) {
     return TestIterator(&data, 0);
   }
 
-  static TestIterator end(const std::vector<absl::string_view>& data) {
+  static TestIterator end(const std::vector<std::string_view>& data) {
     return TestIterator(nullptr, data.size());
   }
 
@@ -609,10 +608,10 @@ class TestIterator {
   }
 
  private:
-  TestIterator(const std::vector<absl::string_view>* data, size_t pos)
+  TestIterator(const std::vector<std::string_view>* data, size_t pos)
       : data_(data), pos_(pos) {}
 
-  const std::vector<absl::string_view>* data_;
+  const std::vector<std::string_view>* data_;
   size_t pos_;
 };
 
@@ -620,7 +619,7 @@ template <typename ValueT>
 class TestIteratorRange {
  public:
   // `data` must be non-null and must outlive the result.
-  explicit TestIteratorRange(const std::vector<absl::string_view>& data)
+  explicit TestIteratorRange(const std::vector<std::string_view>& data)
       : begin_(TestIterator<ValueT>::begin(data)),
         end_(TestIterator<ValueT>::end(data)) {}
 
@@ -633,23 +632,22 @@ class TestIteratorRange {
 };
 
 TEST(StrJoin, TestIteratorRequirementsNoFormatter) {
-  const std::vector<absl::string_view> a = {"a", "b", "c"};
+  const std::vector<std::string_view> a = {"a", "b", "c"};
 
   // When the value type is string-like (`std::string` or `string_view`),
   // the NoFormatter template specialization is used internally.
   EXPECT_EQ("a-b-c",
-            absl::StrJoin(TestIteratorRange<absl::string_view>(a), "-"));
+            absl::StrJoin(TestIteratorRange<std::string_view>(a), "-"));
 }
 
 TEST(StrJoin, TestIteratorRequirementsCustomFormatter) {
-  const std::vector<absl::string_view> a = {"a", "b", "c"};
-  EXPECT_EQ("a-b-c",
-            absl::StrJoin(TestIteratorRange<TestValue>(a), "-",
-                          [](std::string* out, const TestValue& value) {
-                            absl::StrAppend(
-                                out,
-                                absl::string_view(value.data(), value.size()));
-                          }));
+  const std::vector<std::string_view> a = {"a", "b", "c"};
+  EXPECT_EQ("a-b-c", absl::StrJoin(
+                         TestIteratorRange<TestValue>(a), "-",
+                         [](std::string* out, const TestValue& value) {
+                           absl::StrAppend(out, std::string_view(value.data(),
+                                                                 value.size()));
+                         }));
 }
 
 }  // namespace

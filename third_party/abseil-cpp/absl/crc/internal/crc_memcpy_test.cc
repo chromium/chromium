@@ -21,6 +21,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -34,7 +35,6 @@
 #include "absl/random/distributions.h"
 #include "absl/random/random.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 static int64_t g_num_fences = 0;
 static int64_t g_num_unfenced_stores = 0;
@@ -158,8 +158,8 @@ TEST_P(EngineParamTest, SmallCorrectnessCheckSourceAlignment) {
       ASSERT_EQ(mem_comparison, 0);
       absl::crc32c_t baseline_crc = absl::ExtendCrc32c(
           initial_crc,
-          absl::string_view(
-              static_cast<char*>(source_.get()) + source_alignment, size));
+          std::string_view(static_cast<char*>(source_.get()) + source_alignment,
+                           size));
       ASSERT_EQ(baseline_crc, experiment_crc);
     }
   }
@@ -192,7 +192,7 @@ TEST_P(EngineParamTest, SmallCorrectnessCheckDestAlignment) {
       ASSERT_EQ(mem_comparison, 0);
       absl::crc32c_t baseline_crc = absl::ExtendCrc32c(
           initial_crc,
-          absl::string_view(static_cast<char*>(source_.get()), size));
+          std::string_view(static_cast<char*>(source_.get()), size));
       ASSERT_EQ(baseline_crc, experiment_crc);
     }
   }

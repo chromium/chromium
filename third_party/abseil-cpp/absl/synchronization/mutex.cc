@@ -1573,10 +1573,12 @@ void Mutex::AssertNotHeld() const {
 
 // Attempt to acquire *mu, and return whether successful.  The implementation
 // may spin up to `iterations` times if the lock cannot be acquired immediately.
-// Noinline so ProbeMutexSpinLoop() times the same loop.
-ABSL_ATTRIBUTE_NOINLINE static bool TryAcquireWithSpinning(
-    std::atomic<intptr_t>* mu, int iterations) {
+// Noinline so ProbeMutexSpinLoop() times the same loop, and 64-byte aligned so
+// unrelated layout shifts don't skew loop timing.
+ABSL_ATTRIBUTE_FUNC_ALIGN(64) ABSL_ATTRIBUTE_NOINLINE static bool
+TryAcquireWithSpinning(std::atomic<intptr_t>* mu, int iterations) {
   do {  // do/while somewhat faster on AMD
+    absl::base_internal::SpinLoopPause();
     intptr_t v = mu->load(std::memory_order_relaxed);
     if ((v & (kMuReader | kMuEvent)) != 0) {
       return false;                       // a reader or tracing -> give up
@@ -1591,7 +1593,7 @@ ABSL_ATTRIBUTE_NOINLINE static bool TryAcquireWithSpinning(
 }
 
 // Target duration of TryAcquireWithSpinning() on multi-CPU hosts.
-static constexpr int64_t kSpinNanoseconds = 800;
+static constexpr int64_t kSpinNanoseconds = 1300;
 
 ABSL_ATTRIBUTE_NOINLINE static void ProbeMutexSpinLoop(int iterations) {
   std::atomic<intptr_t> mu{kMuWriter};

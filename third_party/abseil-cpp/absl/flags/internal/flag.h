@@ -121,7 +121,7 @@ inline void* Clone(FlagOpFn op, const void* obj) {
   return res;
 }
 // Returns true if parsing of input text is successful.
-inline bool Parse(FlagOpFn op, absl::string_view text, void* dst,
+inline bool Parse(FlagOpFn op, std::string_view text, void* dst,
                   std::string* error) {
   return op(FlagOp::kParse, &text, dst, error) != nullptr;
 }
@@ -182,7 +182,7 @@ struct FixedCharArray {
 
   template <size_t... I>
   static constexpr FixedCharArray<N> FromLiteralString(
-      absl::string_view str, std::index_sequence<I...>) {
+      std::string_view str, std::index_sequence<I...>) {
     return (void)str, FixedCharArray<N>({{str[I]..., '\0'}});
   }
 };
@@ -194,7 +194,7 @@ inline constexpr uint8_t kCustomFlagTypeId = 31;
 // so common flags avoid emitting a per-flag type-name string. Entry 0 (`""`) is
 // used when flag names are stripped or omitted; ID 31 (`kCustomFlagTypeId`)
 // indicates that `name_` points to a packed `"<name>\0<type_name>\0"` array.
-inline constexpr absl::string_view kCommonFlagTypeNames[] = {
+inline constexpr std::string_view kCommonFlagTypeNames[] = {
     "",
     "bool",
     "int",
@@ -230,7 +230,7 @@ inline constexpr absl::string_view kCommonFlagTypeNames[] = {
 static_assert(std::size(kCommonFlagTypeNames) == kCustomFlagTypeId,
               "kCommonFlagTypeNames must have kCustomFlagTypeId entries");
 
-constexpr uint8_t LookupCommonFlagTypeId(absl::string_view type_name) {
+constexpr uint8_t LookupCommonFlagTypeId(std::string_view type_name) {
   for (size_t i = 0; i < kCustomFlagTypeId; ++i) {
     if (kCommonFlagTypeNames[i] == type_name) {
       return static_cast<uint8_t>(i);
@@ -243,7 +243,7 @@ constexpr uint8_t LookupCommonOrEmptyFlagTypeId(const char* type_name) {
   if (type_name == nullptr) return kEmptyFlagTypeId;
   size_t len = 0;
   while (type_name[len] != '\0') ++len;
-  const uint8_t id = LookupCommonFlagTypeId(absl::string_view(type_name, len));
+  const uint8_t id = LookupCommonFlagTypeId(std::string_view(type_name, len));
   return id == kCustomFlagTypeId ? kEmptyFlagTypeId : id;
 }
 
@@ -784,7 +784,7 @@ class FlagImpl final : public CommandLineFlag {
 
   // Attempts to parse supplied `value` string. If parsing is successful,
   // returns new value. Otherwise returns nullptr.
-  std::unique_ptr<void, DynValueDeleter> TryParse(absl::string_view value,
+  std::unique_ptr<void, DynValueDeleter> TryParse(std::string_view value,
                                                   std::string& err) const
       ABSL_EXCLUSIVE_LOCKS_REQUIRED(DataGuard());
   // Stores the flag value based on the pointer to the source.
@@ -804,15 +804,15 @@ class FlagImpl final : public CommandLineFlag {
   }
 
   // CommandLineFlag interface implementation
-  absl::string_view Name() const override;
-  absl::string_view TypeName() const override;
+  std::string_view Name() const override;
+  std::string_view TypeName() const override;
   std::string Filename() const override;
   std::string Help() const override;
   FlagFastTypeId TypeId() const override;
   bool IsSpecifiedOnCommandLine() const override;
   std::string DefaultValue() const override ABSL_LOCKS_EXCLUDED(DataGuard());
   std::string CurrentValue() const override ABSL_LOCKS_EXCLUDED(DataGuard());
-  bool ValidateInputValue(absl::string_view value) const override
+  bool ValidateInputValue(std::string_view value) const override
       ABSL_LOCKS_EXCLUDED(DataGuard());
   void CheckDefaultValueParsingRoundtrip() const override
       ABSL_LOCKS_EXCLUDED(DataGuard());
@@ -839,7 +839,7 @@ class FlagImpl final : public CommandLineFlag {
   bool RestoreState(const FlagState& flag_state)
       ABSL_LOCKS_EXCLUDED(DataGuard());
 
-  bool ParseFrom(absl::string_view value, FlagSettingMode set_mode,
+  bool ParseFrom(std::string_view value, FlagSettingMode set_mode,
                  ValueSource source, std::string& error) override
       ABSL_LOCKS_EXCLUDED(DataGuard());
 
@@ -920,7 +920,7 @@ class Flag {
              default_arg) {}
 
   // CommandLineFlag interface
-  absl::string_view Name() const { return impl_.Name(); }
+  std::string_view Name() const { return impl_.Name(); }
   std::string Filename() const { return impl_.Filename(); }
   std::string Help() const { return impl_.Help(); }
   // Do not use. To be removed.
@@ -1038,7 +1038,7 @@ void* FlagOps(FlagOp op, const void* v1, void* v2, void* v3) {
       // Initialize the temporary instance of type T based on current value in
       // destination (which is going to be flag's default value).
       T temp(*static_cast<T*>(v2));
-      if (!absl::ParseFlag<T>(*static_cast<const absl::string_view*>(v1), &temp,
+      if (!absl::ParseFlag<T>(*static_cast<const std::string_view*>(v1), &temp,
                               static_cast<std::string*>(v3))) {
         return nullptr;
       }

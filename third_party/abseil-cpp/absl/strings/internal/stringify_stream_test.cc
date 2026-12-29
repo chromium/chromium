@@ -18,11 +18,11 @@
 #include <iomanip>
 #include <ostream>
 #include <sstream>
+#include <string_view>
 
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -45,9 +45,9 @@ TEST(StringifyStreamTest, AppendNChars) {
   EXPECT_EQ(os.str(), "aaaaa");
 }
 
-// Exercises the Append(absl::string_view) overload
+// Exercises the Append(std::string_view) overload
 struct AppendStringViewTest {
-  absl::string_view v;
+  std::string_view v;
 
   template <typename Sink>
   friend void AbslStringify(Sink& sink, const AppendStringViewTest& t) {
@@ -60,9 +60,9 @@ TEST(StringifyStreamTest, AppendStringView) {
   EXPECT_EQ(os.str(), "abc");
 }
 
-// Exercises AbslFormatFlush(OStringStreamSink*, absl::string_view v)
+// Exercises AbslFormatFlush(OStringStreamSink*, std::string_view v)
 struct AbslFormatFlushTest {
-  absl::string_view a, b, c;
+  std::string_view a, b, c;
 
   template <typename Sink>
   friend void AbslStringify(Sink& sink, const AbslFormatFlushTest& t) {

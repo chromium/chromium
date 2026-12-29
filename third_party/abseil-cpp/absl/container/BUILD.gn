@@ -195,7 +195,6 @@ absl_test("flat_hash_set_test") {
     "//third_party/abseil-cpp/absl/hash",
     "//third_party/abseil-cpp/absl/log:check",
     "//third_party/abseil-cpp/absl/memory",
-    "//third_party/abseil-cpp/absl/strings:string_view",
   ]
 }
 
@@ -302,14 +301,13 @@ absl_test("hash_function_defaults_test") {
   deps = [
     ":flat_hash_map",
     ":flat_hash_set",
+    ":hash_container_defaults",
     ":hash_function_defaults",
     "//third_party/abseil-cpp/absl/base:config",
-    "//third_party/abseil-cpp/absl/base:core_headers",
     "//third_party/abseil-cpp/absl/hash",
     "//third_party/abseil-cpp/absl/random",
     "//third_party/abseil-cpp/absl/strings:cord",
     "//third_party/abseil-cpp/absl/strings:cord_test_helpers",
-    "//third_party/abseil-cpp/absl/strings:string_view",
   ]
 }
 
@@ -500,20 +498,6 @@ absl_test("hashtable_control_bytes_test") {
   ]
 }
 
-absl_source_set("raw_hash_set_resize_impl") {
-  public = [ "internal/raw_hash_set_resize_impl.h" ]
-  visibility = [ ":*" ]
-  deps = [ "//third_party/abseil-cpp/absl/base:config" ]
-}
-
-absl_test("raw_hash_set_resize_impl_test") {
-  sources = [ "internal/raw_hash_set_resize_impl_test.cc" ]
-  deps = [
-    ":raw_hash_set_resize_impl",
-    "//third_party/abseil-cpp/absl/base:config",
-  ]
-}
-
 absl_source_set("raw_hash_set") {
   sources = [ "internal/raw_hash_set.cc" ]
   public = [ "internal/raw_hash_set.h" ]
@@ -526,7 +510,6 @@ absl_source_set("raw_hash_set") {
     ":hashtable_control_bytes",
     ":hashtable_debug_hooks",
     ":hashtablez_sampler",
-    ":raw_hash_set_resize_impl",
     "//third_party/abseil-cpp/absl/base",
     "//third_party/abseil-cpp/absl/base:config",
     "//third_party/abseil-cpp/absl/base:core_headers",
@@ -540,7 +523,6 @@ absl_source_set("raw_hash_set") {
     "//third_party/abseil-cpp/absl/hash:weakly_mixed_integer",
     "//third_party/abseil-cpp/absl/memory",
     "//third_party/abseil-cpp/absl/meta:type_traits",
-    "//third_party/abseil-cpp/absl/numeric:bits",
     "//third_party/abseil-cpp/absl/numeric:int128",
     "//third_party/abseil-cpp/absl/utility",
   ]
@@ -808,8 +790,10 @@ absl_source_set("raw_linked_hash_set") {
   deps = [
     ":common",
     ":flat_hash_set",
+    ":hash_function_defaults",
     "//third_party/abseil-cpp/absl/base:config",
     "//third_party/abseil-cpp/absl/base:core_headers",
+    "//third_party/abseil-cpp/absl/hash",
   ]
 }
 
@@ -825,6 +809,7 @@ absl_source_set("linked_hash_set") {
 absl_test("linked_hash_set_test") {
   sources = [ "linked_hash_set_test.cc" ]
   deps = [
+    ":flat_hash_set",
     ":hash_generator_testing",
     ":hash_policy_testing",
     ":heterogeneous_lookup_testing",
@@ -836,7 +821,6 @@ absl_test("linked_hash_set_test") {
     ":unordered_set_members_test",
     ":unordered_set_modifiers_test",
     "//third_party/abseil-cpp/absl/base:config",
-    "//third_party/abseil-cpp/absl/strings:string_view",
   ]
 }
 
@@ -854,6 +838,7 @@ absl_source_set("linked_hash_map") {
 absl_test("linked_hash_map_test") {
   sources = [ "linked_hash_map_test.cc" ]
   deps = [
+    ":flat_hash_set",
     ":hash_generator_testing",
     ":hash_policy_testing",
     ":heterogeneous_lookup_testing",
@@ -866,7 +851,7 @@ absl_test("linked_hash_map_test") {
     ":unordered_map_modifiers_test",
     "//third_party/abseil-cpp/absl/base:config",
     "//third_party/abseil-cpp/absl/base:exception_testing",
-    "//third_party/abseil-cpp/absl/strings:string_view",
+    "//third_party/abseil-cpp/absl/hash",
   ]
 }
 

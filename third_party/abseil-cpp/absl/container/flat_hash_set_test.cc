@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -38,7 +39,6 @@
 #include "absl/hash/hash.h"
 #include "absl/log/check.h"
 #include "absl/memory/memory.h"
-#include "absl/strings/string_view.h"
 
 #if ABSL_INTERNAL_CPLUSPLUS_LANG >= 202002L
 #include <ranges>  // NOLINT(build/c++20)
@@ -79,7 +79,7 @@ INSTANTIATE_TYPED_TEST_SUITE_P(FlatHashSet, ModifiersTest, SetTypes);
 
 TEST(FlatHashSet, EmplaceString) {
   std::vector<std::string> v = {"a", "b"};
-  absl::flat_hash_set<absl::string_view> hs(v.begin(), v.end());
+  absl::flat_hash_set<std::string_view> hs(v.begin(), v.end());
   EXPECT_THAT(hs, UnorderedElementsAreArray(v));
 }
 
@@ -377,23 +377,22 @@ TEST(FlatHashSet, IsDefaultHash) {
   EXPECT_EQ((HashtableDebugAccess<flat_hash_set<size_t, Hash>>::kIsAbslHash),
             false);
 
-  EXPECT_EQ((GetTypeErasedApplyToSlotFn<StringHash, std::string, true, 0>()),
+  EXPECT_EQ((GetTypeErasedApplyToSlotFn<StringHash, std::string, true>()),
             (GetTypeErasedApplyToSlotFn<absl::Hash<std::string>, std::string,
-                                        true, 0>()));
-  EXPECT_EQ((GetTypeErasedApplyToSlotFn<StringHash, std::string, true, 0>()),
+                                        true>()));
+  EXPECT_EQ((GetTypeErasedApplyToSlotFn<StringHash, std::string, true>()),
             (GetTypeErasedApplyToSlotFn<
-                absl::TransparentHash<std::string, absl::string_view>,
-                std::string, true, 0>()));
-  EXPECT_EQ(
-      (GetTypeErasedApplyToSlotFn<StringHash, absl::string_view, true, 0>()),
-      (GetTypeErasedApplyToSlotFn<absl::Hash<absl::string_view>,
-                                  absl::string_view, true, 0>()));
+                absl::TransparentHash<std::string, std::string_view>,
+                std::string, true>()));
+  EXPECT_EQ((GetTypeErasedApplyToSlotFn<StringHash, std::string_view, true>()),
+            (GetTypeErasedApplyToSlotFn<absl::Hash<std::string_view>,
+                                        std::string_view, true>()));
   EXPECT_EQ((GetTypeErasedApplyToSlotFn<BasicStringHash<wchar_t>, std::wstring,
-                                        true, 0>()),
+                                        true>()),
             (GetTypeErasedApplyToSlotFn<absl::Hash<std::wstring>, std::wstring,
-                                        true, 0>()));
-  EXPECT_EQ((GetTypeErasedApplyToSlotFn<HashEq<int*>::Hash, int*, true, 0>()),
-            (GetTypeErasedApplyToSlotFn<absl::Hash<int*>, int*, true, 0>()));
+                                        true>()));
+  EXPECT_EQ((GetTypeErasedApplyToSlotFn<HashEq<int*>::Hash, int*, true>()),
+            (GetTypeErasedApplyToSlotFn<absl::Hash<int*>, int*, true>()));
 }
 
 // Small trivially copyable key with padding bytes between `a` and `b`.

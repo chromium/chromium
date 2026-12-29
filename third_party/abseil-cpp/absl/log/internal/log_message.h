@@ -84,7 +84,7 @@ class LogMessage {
                                              absl::LogSeverity severity)
       : data_(LogMessageData::Create(file, line, severity)) {}
   // Used for FFI integrations that don't have a NUL-terminated string.
-  ABSL_LOG_INTERNAL_INLINE_IN_OPT LogMessage(absl::string_view file, int line,
+  ABSL_LOG_INTERNAL_INLINE_IN_OPT LogMessage(std::string_view file, int line,
                                              absl::LogSeverity severity)
       : data_(LogMessageData::Create(file, line, severity)) {}
   // These constructors are slightly smaller/faster to call; the severity is
@@ -108,7 +108,7 @@ class LogMessage {
 
   // Overrides the location inferred from the callsite.  The string pointed to
   // by `file` must be valid until the end of the statement.
-  ABSL_LOG_INTERNAL_INLINE_IN_OPT LogMessage& AtLocation(absl::string_view file,
+  ABSL_LOG_INTERNAL_INLINE_IN_OPT LogMessage& AtLocation(std::string_view file,
                                                          int line) {
     data_->AtLocation(file, line);
     return *this;
@@ -259,7 +259,7 @@ class LogMessage {
     data_->CopyToEncodedBuffer<StringType::kNotLiteral>(v);
     return *this;
   }
-  ABSL_LOG_INTERNAL_INLINE_IN_OPT LogMessage& operator<<(absl::string_view v) {
+  ABSL_LOG_INTERNAL_INLINE_IN_OPT LogMessage& operator<<(std::string_view v) {
     data_->CopyToEncodedBuffer<StringType::kNotLiteral>(v);
     return *this;
   }
@@ -363,7 +363,7 @@ class LogMessage {
     ABSL_ATTRIBUTE_COLD static LogMessageData* absl_nonnull Create(
         const char* absl_nonnull file, int line, absl::LogSeverity severity);
     ABSL_ATTRIBUTE_COLD static LogMessageData* absl_nonnull Create(
-        absl::string_view file, int line, absl::LogSeverity severity);
+        std::string_view file, int line, absl::LogSeverity severity);
     ABSL_ATTRIBUTE_COLD
     ABSL_ATTRIBUTE_NOINLINE static LogMessageData* absl_nonnull CreateInfo(
         const char* absl_nonnull file, int line);
@@ -384,7 +384,7 @@ class LogMessage {
 
     ABSL_ATTRIBUTE_COLD void Destroy();
 
-    void AtLocation(absl::string_view file, int line);
+    void AtLocation(std::string_view file, int line);
     void NoPrefix();
     void WithVerbosity(int verbose_level);
     void WithTimestamp(absl::Time timestamp);
@@ -400,7 +400,7 @@ class LogMessage {
     void StreamSourceLocation(const absl::SourceLocation& loc);
 
     template <StringType str_type>
-    void CopyToEncodedBuffer(absl::string_view str);
+    void CopyToEncodedBuffer(std::string_view str);
     template <StringType str_type>
     void CopyToEncodedBuffer(const char* absl_nonnull str);
     // Keeps std::string data and size access out of callsites.
@@ -415,14 +415,14 @@ class LogMessage {
     // (truncating `str` if necessary to fit).
     template <StringType str_type>
     void CopyToEncodedBufferWithStructuredProtoField(StructuredProtoField field,
-                                                     absl::string_view str);
+                                                     std::string_view str);
 
     ABSL_ATTRIBUTE_COLD void Flush();
 
    private:
     friend class LogMessage;
 
-    LogMessageData(absl::string_view file, int line, absl::LogSeverity severity,
+    LogMessageData(std::string_view file, int line, absl::LogSeverity severity,
                    absl::Time timestamp, int saved_errno);
     ~LogMessageData() = default;
 
@@ -523,13 +523,13 @@ class LogMessage {
 
   template <StringType str_type>
   ABSL_LOG_INTERNAL_INLINE_IN_OPT void CopyToEncodedBuffer(
-      absl::string_view str) {
+      std::string_view str) {
     data_->CopyToEncodedBuffer<str_type>(str);
   }
   template <StringType str_type>
   ABSL_LOG_INTERNAL_INLINE_IN_OPT void
   CopyToEncodedBufferWithStructuredProtoField(StructuredProtoField field,
-                                              absl::string_view str) {
+                                              std::string_view str) {
     data_->CopyToEncodedBufferWithStructuredProtoField<str_type>(field, str);
   }
 
@@ -563,13 +563,13 @@ class StringifySink final {
     data_.CopyToEncodedBuffer<LogMessage::StringType::kNotLiteral>(ch, count);
   }
 
-  void Append(absl::string_view v) {
+  void Append(std::string_view v) {
     data_.CopyToEncodedBuffer<LogMessage::StringType::kNotLiteral>(v);
   }
 
   // For types that implement `AbslStringify` using `absl::Format()`.
   friend void AbslFormatFlush(StringifySink* absl_nonnull sink,
-                              absl::string_view v) {
+                              std::string_view v) {
     sink->Append(v);
   }
 
@@ -623,9 +623,9 @@ extern template void LogMessage::LogMessageData::Stream(
     std::ios_base& (*absl_nonnull m)(std::ios_base& os));
 
 extern template void LogMessage::LogMessageData::CopyToEncodedBuffer<
-    LogMessage::StringType::kLiteral>(absl::string_view str);
+    LogMessage::StringType::kLiteral>(std::string_view str);
 extern template void LogMessage::LogMessageData::CopyToEncodedBuffer<
-    LogMessage::StringType::kNotLiteral>(absl::string_view str);
+    LogMessage::StringType::kNotLiteral>(std::string_view str);
 extern template void LogMessage::LogMessageData::CopyToEncodedBuffer<
     LogMessage::StringType::kLiteral>(const char* absl_nonnull str);
 extern template void LogMessage::LogMessageData::CopyToEncodedBuffer<

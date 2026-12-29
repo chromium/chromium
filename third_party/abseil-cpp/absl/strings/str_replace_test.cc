@@ -18,6 +18,7 @@
 #include <list>
 #include <map>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -25,7 +26,6 @@
 #include "gtest/gtest.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_split.h"
-#include "absl/strings/string_view.h"
 
 TEST(StrReplaceAll, OneReplacement) {
   std::string s;
@@ -177,7 +177,7 @@ TEST(StrReplaceAll, ReplacementsInPlace) {
 
 TEST(StrReplaceAll, ReplacementsInPlaceInMap) {
   std::string s = std::string("$who bought $count #Noun. Thanks $who!");
-  std::map<absl::string_view, absl::string_view> replacements;
+  std::map<std::string_view, std::string_view> replacements;
   replacements["$who"] = "Bob";
   replacements["$count"] = "5";
   replacements["#Noun"] = "Apples";
@@ -199,13 +199,13 @@ TEST(StrReplaceAll, ReplacementsInPlaceInArray) {
 
 struct Cont {
   Cont() = default;
-  explicit Cont(absl::string_view src) : data(src) {}
+  explicit Cont(std::string_view src) : data(src) {}
 
-  absl::string_view data;
+  std::string_view data;
 };
 
 template <int index>
-absl::string_view get(const Cont& c) {
+std::string_view get(const Cont& c) {
   auto splitter = absl::StrSplit(c.data, ':');
   auto it = splitter.begin();
   for (int i = 0; i < index; ++i) ++it;
@@ -252,7 +252,7 @@ TEST(StrReplaceAll, VariableNumber) {
   }
 
   {
-    std::list<std::pair<absl::string_view, absl::string_view>> replacements = {
+    std::list<std::pair<std::string_view, std::string_view>> replacements = {
         {"a", "x"}, {"b", "y"}, {"c", "z"}};
 
     std::string s = absl::StrReplaceAll("abc", replacements);
@@ -260,7 +260,7 @@ TEST(StrReplaceAll, VariableNumber) {
   }
 
   {
-    using X = std::tuple<absl::string_view, std::string, int>;
+    using X = std::tuple<std::string_view, std::string, int>;
     std::vector<X> replacements(3);
     replacements[0] = X{"a", "x", 1};
     replacements[1] = X{"b", "y", 0};
@@ -365,13 +365,52 @@ TEST(StrReplaceAll, Inplace) {
 
 namespace {
 
-std::string RepeatString(absl::string_view unit, size_t count) {
+std::string RepeatString(std::string_view unit, size_t count) {
   std::string out;
   out.reserve(unit.size() * count);
   for (size_t i = 0; i < count; ++i) {
     out.append(unit.data(), unit.size());
   }
   return out;
+}
+
+void VerifyShortHaystackBoundary(size_t tail_dashes, size_t expected_size) {
+  const std::string input = absl::StrCat("ab", std::string(28, '-'), "abc",
+                                         std::string(tail_dashes, '-'), "ab");
+  ASSERT_EQ(input.size(), expected_size);
+  const std::string exact_missing(64, 'z');
+  const std::string long_missing(80, 'z');
+  const std::vector<std::pair<std::string_view, std::string_view>>
+      replacements = {
+          {"ab", "X"},
+          {"abc", "Y"},
+          {"", "EMPTY"},
+          {"missing", "M"},
+          {exact_missing, "EXACT"},
+          {long_missing, "LONG"},
+  };
+  const std::string expected = absl::StrCat("X", std::string(28, '-'), "Y",
+                                            std::string(tail_dashes, '-'), "X");
+
+  EXPECT_EQ(absl::StrReplaceAll(input, replacements), expected);
+  EXPECT_EQ(
+      absl::StrReplaceAll(
+          input, {{"ab", "X"}, {"abc", "Y"}, {"", "EMPTY"}, {"missing", "M"}}),
+      expected);
+
+  std::string in_place = input;
+  EXPECT_EQ(absl::StrReplaceAll(replacements, &in_place), 3);
+  EXPECT_EQ(in_place, expected);
+
+  std::string in_place_init = input;
+  EXPECT_EQ(absl::StrReplaceAll(
+                {{"ab", "X"}, {"abc", "Y"}, {"", "EMPTY"}, {"missing", "M"}},
+                &in_place_init),
+            3);
+  EXPECT_EQ(in_place_init, expected);
+
+  const std::string full_match(expected_size, 'q');
+  EXPECT_EQ(absl::StrReplaceAll(full_match, {{full_match, "FULL"}}), "FULL");
 }
 
 }  // namespace
@@ -389,8 +428,8 @@ TEST(StrReplaceAll, LinearScalingRepeatedSingleCharMismatch) {
 TEST(StrReplaceAll, LinearScalingPeriodicAdversarialMismatch) {
   constexpr size_t kLargeSize = 1 << 20;  // 1 MiB
   const std::string ab_haystack = RepeatString("ab", kLargeSize / 2);
-  const absl::string_view ab_quarter =
-      absl::string_view(ab_haystack).substr(0, kLargeSize / 4);
+  const std::string_view ab_quarter =
+      std::string_view(ab_haystack).substr(0, kLargeSize / 4);
   const std::string ab_adversarial = absl::StrCat(ab_quarter, "cc", ab_quarter);
   EXPECT_EQ(absl::StrReplaceAll(ab_haystack, {{ab_adversarial, "Z"}}),
             ab_haystack);
@@ -443,4 +482,12 @@ TEST(StrReplaceAll, OverlappedLongPeriodicPatternSkippedPastOverlapWindow) {
   std::string out = absl::StrCat(q_long, "zzzzz", p_ba);
   EXPECT_EQ(absl::StrReplaceAll({{q_long, "Q"}, {p_ba, "P"}}, &out), 2);
   EXPECT_EQ(out, "QzzzzzP");
+}
+
+TEST(StrReplaceAll, ShortHaystackBoundary) {
+  VerifyShortHaystackBoundary(/*tail_dashes=*/29, /*expected_size=*/64);
+}
+
+TEST(StrReplaceAll, AboveShortHaystackBoundary) {
+  VerifyShortHaystackBoundary(/*tail_dashes=*/30, /*expected_size=*/65);
 }

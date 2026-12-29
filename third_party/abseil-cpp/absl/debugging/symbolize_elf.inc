@@ -613,8 +613,8 @@ const int kMaxSectionNameLen = 64;
 const int kSmallFileCacheSize = 100;
 
 bool ForEachSection(int fd,
-                    const std::function<bool(absl::string_view name,
-                                             const ElfW(Shdr) &)> &callback) {
+                    const std::function<bool(std::string_view name,
+                                             const ElfW(Shdr) &)>& callback) {
   char buf[kSmallFileCacheSize];
   CachingFile file(fd, buf, sizeof(buf));
 
@@ -653,8 +653,8 @@ bool ForEachSection(int fd,
       return false;
     }
 
-    absl::string_view name(header_name,
-                           strnlen(header_name, static_cast<size_t>(n_read)));
+    std::string_view name(header_name,
+                          strnlen(header_name, static_cast<size_t>(n_read)));
     if (!callback(name, out)) {
       break;
     }

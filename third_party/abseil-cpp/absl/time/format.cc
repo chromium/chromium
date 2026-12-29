@@ -18,12 +18,12 @@
 #include <chrono>  // NOLINT(build/c++11)
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "absl/base/config.h"
 #include "absl/strings/ascii.h"
 #include "absl/strings/match.h"
-#include "absl/strings/string_view.h"
 #include "absl/time/internal/cctz/include/cctz/time_zone.h"
 #include "absl/time/time.h"
 
@@ -40,8 +40,8 @@ ABSL_DLL extern const char RFC1123_no_wday[] = "%d %b %E4Y %H:%M:%S %z";
 
 namespace {
 
-constexpr absl::string_view kInfiniteFutureStr = "infinite-future";
-constexpr absl::string_view kInfinitePastStr = "infinite-past";
+constexpr std::string_view kInfiniteFutureStr = "infinite-future";
+constexpr std::string_view kInfinitePastStr = "infinite-past";
 
 struct cctz_parts {
   cctz::time_point<cctz::seconds> sec;
@@ -77,7 +77,7 @@ absl::Time Join(const cctz_parts& parts) {
 
 }  // namespace
 
-std::string FormatTime(absl::string_view format, absl::Time t,
+std::string FormatTime(std::string_view format, absl::Time t,
                        absl::TimeZone tz) {
   if (t == absl::InfiniteFuture()) return std::string(kInfiniteFutureStr);
   if (t == absl::InfinitePast()) return std::string(kInfinitePastStr);
@@ -94,17 +94,17 @@ std::string FormatTime(absl::Time t) {
   return absl::FormatTime(RFC3339_full, t, absl::LocalTimeZone());
 }
 
-bool ParseTime(absl::string_view format, absl::string_view input,
+bool ParseTime(std::string_view format, std::string_view input,
                absl::Time* time, std::string* err) {
   return absl::ParseTime(format, input, absl::UTCTimeZone(), time, err);
 }
 
 // If the input string does not contain an explicit UTC offset, interpret
 // the fields with respect to the given TimeZone.
-bool ParseTime(absl::string_view format, absl::string_view input,
+bool ParseTime(std::string_view format, std::string_view input,
                absl::TimeZone tz, absl::Time* time, std::string* err) {
   static constexpr struct Literal {
-    absl::string_view name;
+    std::string_view name;
     absl::Time value;
   } kLiterals[] = {
       {kInfiniteFutureStr, InfiniteFuture()},
@@ -113,7 +113,7 @@ bool ParseTime(absl::string_view format, absl::string_view input,
   input = StripLeadingAsciiWhitespace(input);
   for (const auto& lit : kLiterals) {
     if (absl::StartsWith(input, lit.name)) {
-      absl::string_view tail = input.substr(lit.name.size());
+      std::string_view tail = input.substr(lit.name.size());
       // The trailing portion must be empty or whitespace.
       if (StripLeadingAsciiWhitespace(tail).empty()) {
         *time = lit.value;
@@ -136,7 +136,7 @@ bool ParseTime(absl::string_view format, absl::string_view input,
 }
 
 // Functions required to support absl::Time flags.
-bool AbslParseFlag(absl::string_view text, absl::Time* t, std::string* error) {
+bool AbslParseFlag(std::string_view text, absl::Time* t, std::string* error) {
   return absl::ParseTime(RFC3339_full, text, absl::UTCTimeZone(), t, error);
 }
 

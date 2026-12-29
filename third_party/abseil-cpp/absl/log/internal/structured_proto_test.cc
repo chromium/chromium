@@ -18,12 +18,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 namespace absl {
@@ -103,8 +103,8 @@ INSTANTIATE_TEST_SUITE_P(
             "LengthDelimited",
             {
                 42,
-                // Use a string_view so the terminating NUL is excluded.
-                absl::string_view("Hello"),
+                // Use a std::string_view so the terminating NUL is excluded.
+                std::string_view("Hello"),
             },
             {'\xD2', '\x02', '\x05', 'H', 'e', 'l', 'l', 'o'},
         },

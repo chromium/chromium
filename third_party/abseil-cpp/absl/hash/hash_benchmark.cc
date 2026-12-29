@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <typeindex>
@@ -30,7 +31,6 @@
 #include "absl/random/random.h"
 #include "absl/strings/cord.h"
 #include "absl/strings/cord_test_helpers.h"
-#include "absl/strings/string_view.h"
 #include "benchmark/benchmark.h"
 
 namespace {
@@ -378,7 +378,7 @@ template <size_t N>
 struct StringRand {
   static_assert(kEntropySize + N < sizeof(entropy));
 
-  absl::string_view Get(size_t i) const {
+  std::string_view Get(size_t i) const {
     // This has a small bias towards small numbers. Because max N is ~200 this
     // is very small and prefer to be very fast instead of absolutely accurate.
     // Also we pass N = 2^K+1 so that mod reduces to a bitand.

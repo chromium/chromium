@@ -219,15 +219,13 @@ ABSL_NAMESPACE_END
 #define ABSL_FLAG_IMPL_FILENAME() __FILE__
 #define ABSL_FLAG_IMPL_NAME_ARG(name) \
   absl::flags_internal::MakeFlagNameArg<AbslFlagDefaultGenFor##name>()
-#define ABSL_FLAG_IMPL_DECLARE_NAME_METHODS(name, Type)      \
-  static constexpr const char* AbslFlagName() {              \
-    return #name;                                            \
-  }                                                          \
-  static constexpr absl::string_view AbslFlagTypeName() {    \
-    return absl::string_view(#Type, sizeof(#Type) - 1);      \
-  }                                                          \
-  static constexpr const char* AbslFlagPackedNameAndType() { \
-    return #name "\0" #Type;                                 \
+#define ABSL_FLAG_IMPL_DECLARE_NAME_METHODS(name, Type)         \
+  static constexpr const char* AbslFlagName() { return #name; } \
+  static constexpr std::string_view AbslFlagTypeName() {        \
+    return std::string_view(#Type, sizeof(#Type) - 1);          \
+  }                                                             \
+  static constexpr const char* AbslFlagPackedNameAndType() {    \
+    return #name "\0" #Type;                                    \
   }
 #define ABSL_FLAG_IMPL_REGISTRAR(T, flag)                                     \
   absl::flags_internal::FlagRegistrar<T, true>(ABSL_FLAG_IMPL_FLAG_PTR(flag), \
@@ -255,8 +253,8 @@ ABSL_NAMESPACE_END
     /* The expression is run in the caller as part of the   */                 \
     /* default value argument. That keeps temporaries alive */                 \
     /* long enough for NonConst to work correctly.          */                 \
-    static constexpr absl::string_view Value(                                  \
-        absl::string_view absl_flag_help ABSL_ATTRIBUTE_LIFETIME_BOUND =       \
+    static constexpr std::string_view Value(                                   \
+        std::string_view absl_flag_help ABSL_ATTRIBUTE_LIFETIME_BOUND =        \
             ABSL_FLAG_IMPL_FLAGHELP(txt)) {                                    \
       return absl_flag_help;                                                   \
     }                                                                          \

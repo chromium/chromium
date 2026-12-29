@@ -54,6 +54,10 @@ namespace container_internal {
 // - In order to prevent user code from depending on iteration order for small
 //   tables, we would need to randomize the iteration order somehow.
 constexpr size_t HashtableSooCapacity() { return 1; }
+// Initial heap capacity allocated when growing past 1 element or when
+// forced-sampling an SOO table.
+inline constexpr size_t kInitialAllocatedCapacity =
+    2 * HashtableSooCapacity() + 1;
 
 // HashtableTypeInfo bundles the numeric properties of a raw_hash_set<T, ...>
 // instantiation. It is defined here (rather than in raw_hash_set.h) so that
@@ -567,27 +571,22 @@ struct map_slot_policy {
 
 // Variadic arguments hash function that ignore the rest of the arguments.
 // Useful for usage with policy traits.
-template <class Hash, bool kIsAbsl, size_t kSeedShift>
+template <class Hash, bool kIsAbsl>
 struct HashElement {
-  HashElement(type_traits_internal::AddConstRefIfExpensiveToCopy<Hash> h,
-              size_t s)
-      : hash(h), seed(s >> kSeedShift) {}
-
   template <class K, class... Args>
   size_t operator()(const K& key, Args&&...) const {
     if constexpr (kIsAbsl) {
       // TODO(b/384509507): resolve `no header providing
       // "absl::hash_internal::SupportsHashWithSeed" is directly included`.
       // Maybe we should make "internal/hash.h" be a separate library.
-      return absl::hash_internal::HashWithSeed().hash(hash, key, 0) ^ seed;
+      return absl::hash_internal::HashWithSeed().hash(hash, key, 0);
     } else {
       // NOLINTNEXTLINE(clang-diagnostic-sign-conversion)
-      return hash(key) ^ seed;
+      return hash(key);
     }
   }
   ABSL_ATTRIBUTE_NO_UNIQUE_ADDRESS
   type_traits_internal::AddConstRefIfExpensiveToCopy<Hash> hash;
-  size_t seed;
 };
 
 using EncodedHashKey = absl::hash_internal::EncodedHashKey;
@@ -597,12 +596,11 @@ using HashForKeyFn = absl::hash_internal::HashForKeyFn;
 // If `kUseCanonical` is true, `Hash` must hash `Key` identically to
 // `absl::Hash<Key>`, and `CanonicalHashKey` is used so that `get_hash_fn()` is
 // shared across key types with the same canonical hasher.
-template <class Hash, class Key, bool kIsAbsl, size_t kSeedShift,
-          bool kUseCanonical>
+template <class Hash, class Key, bool kIsAbsl, bool kUseCanonical>
 struct HashKey {
-  static size_t GetHash(EncodedHashKey data, size_t seed) {
+  static size_t GetHash(EncodedHashKey data) {
     const auto& self = *data.ToPtr<HashKey>();
-    return HashElement<Hash, kIsAbsl, kSeedShift>{self.hash, seed}(self.key);
+    return HashElement<Hash, kIsAbsl>{self.hash}(self.key);
   }
 
   // `data()` and `get_hash_fn()` are passed to type erased functions.
@@ -614,8 +612,8 @@ struct HashKey {
   type_traits_internal::AddConstRefIfExpensiveToCopy<Key> key;
 };
 
-template <class Hash, class Key, bool kIsAbsl, size_t kSeedShift>
-struct HashKey<Hash, Key, kIsAbsl, kSeedShift, /*kUseCanonical=*/true>
+template <class Hash, class Key, bool kIsAbsl>
+struct HashKey<Hash, Key, kIsAbsl, /*kUseCanonical=*/true>
     : absl::hash_internal::CanonicalHashKey<Key> {
   static_assert(kIsAbsl, "kUseCanonical requires kIsAbsl");
   HashKey(const Hash&, const absl::remove_cvref_t<Key>& k)
@@ -662,31 +660,27 @@ struct SlotEqFn {
   }
 };
 
-// Type erased function for computing hash of the slot.
-using HashSlotFn = size_t (*)(const void* hash_fn, void* slot, size_t seed);
+// Type erased function for computing the unseeded hash of the slot.
+using HashSlotFn = size_t (*)(const void* hash_fn, void* slot);
 
 // Type erased function to apply `Fn` to data inside of `slot` (or `*slot` if
 // `kDerefSlot` is true). The data is expected to have type `T`.
-template <class Fn, class T, bool kIsAbsl, size_t kSeedShift,
-          bool kDerefSlot = false>
-size_t TypeErasedApplyToSlotFn(const void* fn, void* slot, size_t seed) {
+template <class Fn, class T, bool kIsAbsl, bool kDerefSlot = false>
+size_t TypeErasedApplyToSlotFn(const void* fn, void* slot) {
   const auto* f = static_cast<const Fn*>(fn);
-  return HashElement<Fn, kIsAbsl, kSeedShift>{*f, seed}(
-      DerefSlot<T, kDerefSlot>(slot));
+  return HashElement<Fn, kIsAbsl>{*f}(DerefSlot<T, kDerefSlot>(slot));
 }
 
-// Type erased function to apply `CanonicalHasher` to data inside of `slot` (or
-// `*slot` if `kDerefSlot` is true).
+// Type erased function to apply `CanonicalHasher` (with seed 0) to data inside
+// of `slot` (or `*slot` if `kDerefSlot` is true).
 template <class CanonicalHasher, bool kDerefSlot = false>
-size_t TypeErasedApplyAbslHashToSlotFn(const void*, void* slot, size_t seed) {
+size_t TypeErasedApplyAbslHashToSlotFn(const void*, void* slot) {
   using T = typename CanonicalHasher::KeyType;
   return absl::hash_internal::HashWithSeed().hash(
-             CanonicalHasher(), DerefSlot<T, kDerefSlot>(slot), 0) ^
-         seed;
+      CanonicalHasher(), DerefSlot<T, kDerefSlot>(slot), 0);
 }
 
-template <class Fn, class T, bool kIsAbsl, size_t kSeedShift,
-          bool kDerefSlot = false>
+template <class Fn, class T, bool kIsAbsl, bool kDerefSlot = false>
 constexpr HashSlotFn GetTypeErasedApplyToSlotFn() {
   using NonConstT = std::remove_const_t<T>;
   // Use the canonical `absl::Hash<NonConstT>` implementation when `Fn` is
@@ -697,8 +691,7 @@ constexpr HashSlotFn GetTypeErasedApplyToSlotFn() {
         decltype(absl::hash_internal::CanonicalHasher<NonConstT>()),
         kDerefSlot>;
   } else {
-    return &TypeErasedApplyToSlotFn<Fn, NonConstT, kIsAbsl, kSeedShift,
-                                    kDerefSlot>;
+    return &TypeErasedApplyToSlotFn<Fn, NonConstT, kIsAbsl, kDerefSlot>;
   }
 }
 

@@ -72,12 +72,11 @@ ABSL_NAMESPACE_BEGIN
 //     ...
 //   }
 //   EXPECT_EQ(unescaped_s, "foo\rbar\nbaz\t");
-bool CUnescape(absl::string_view source, std::string* absl_nonnull dest,
+bool CUnescape(std::string_view source, std::string* absl_nonnull dest,
                std::string* absl_nullable error);
 
 // Overload of `CUnescape()` with no error reporting.
-inline bool CUnescape(absl::string_view source,
-                      std::string* absl_nonnull dest) {
+inline bool CUnescape(std::string_view source, std::string* absl_nonnull dest) {
   return CUnescape(source, dest, nullptr);
 }
 
@@ -92,7 +91,7 @@ inline bool CUnescape(absl::string_view source,
 //   std::string s = "foo\rbar\tbaz\010\011\012\013\014\x0d\n";
 //   std::string escaped_s = absl::CEscape(s);
 //   EXPECT_EQ(escaped_s, "foo\\rbar\\tbaz\\010\\t\\n\\013\\014\\r\\n");
-std::string CEscape(absl::string_view src);
+std::string CEscape(std::string_view src);
 
 // CHexEscape()
 //
@@ -105,7 +104,7 @@ std::string CEscape(absl::string_view src);
 //   std::string s = "foo\rbar\tbaz\010\011\012\013\014\x0d\n";
 //   std::string escaped_s = absl::CHexEscape(s);
 //   EXPECT_EQ(escaped_s, "foo\\rbar\\tbaz\\x08\\t\\n\\x0b\\x0c\\r\\n");
-std::string CHexEscape(absl::string_view src);
+std::string CHexEscape(std::string_view src);
 
 // Utf8SafeCEscape()
 //
@@ -113,23 +112,23 @@ std::string CHexEscape(absl::string_view src);
 // octal sequences, and passing through UTF-8 characters without conversion.
 // I.e., when encountering any bytes with their high bit set, this function
 // will not escape those values, whether or not they are valid UTF-8.
-std::string Utf8SafeCEscape(absl::string_view src);
+std::string Utf8SafeCEscape(std::string_view src);
 
 // Utf8SafeCHexEscape()
 //
 // Escapes a `src` string using C-style escape sequences, escaping bytes as
 // hexadecimal sequences, and passing through UTF-8 characters without
 // conversion.
-std::string Utf8SafeCHexEscape(absl::string_view src);
+std::string Utf8SafeCHexEscape(std::string_view src);
 
 // Base64Escape()
 //
 // Encodes a `src` string into a base64-encoded `dest` string with padding
 // characters. This function conforms with RFC 4648 section 4 (base64) and RFC
 // 2045.
-std::string Base64Escape(absl::string_view src);
+std::string Base64Escape(std::string_view src);
 ABSL_REFACTOR_INLINE inline void
-Base64Escape(absl::string_view src, std::string* absl_nonnull dest) {
+Base64Escape(std::string_view src, std::string* absl_nonnull dest) {
   *dest = Base64Escape(src);
 }
 
@@ -138,9 +137,9 @@ Base64Escape(absl::string_view src, std::string* absl_nonnull dest) {
 // Encodes a `src` string into a base64 string, like Base64Escape() does, but
 // outputs '-' instead of '+' and '_' instead of '/', and does not pad `dest`.
 // This function conforms with RFC 4648 section 5 (base64url).
-std::string WebSafeBase64Escape(absl::string_view src);
+std::string WebSafeBase64Escape(std::string_view src);
 ABSL_REFACTOR_INLINE inline void
-WebSafeBase64Escape(absl::string_view src, std::string* absl_nonnull dest) {
+WebSafeBase64Escape(std::string_view src, std::string* absl_nonnull dest) {
   *dest = WebSafeBase64Escape(src);
 }
 
@@ -152,7 +151,7 @@ WebSafeBase64Escape(absl::string_view src, std::string* absl_nonnull dest) {
 // If padding is included (note that `Base64Escape()` does produce it), it must
 // be correct. In the padding, '=' and '.' are treated identically. `src` and
 // `*dest` must not overlap.
-bool Base64Unescape(absl::string_view src, std::string* absl_nonnull dest);
+bool Base64Unescape(std::string_view src, std::string* absl_nonnull dest);
 
 // WebSafeBase64Unescape()
 //
@@ -162,7 +161,7 @@ bool Base64Unescape(absl::string_view src, std::string* absl_nonnull dest);
 // `false`. If padding is included (note that `WebSafeBase64Escape()` does not
 // produce it), it must be correct. In the padding, '=' and '.' are treated
 // identically. `src` and `*dest` must not overlap.
-bool WebSafeBase64Unescape(absl::string_view src,
+bool WebSafeBase64Unescape(std::string_view src,
                            std::string* absl_nonnull dest);
 
 // HexStringToBytes()
@@ -171,7 +170,7 @@ bool WebSafeBase64Unescape(absl::string_view src,
 // output string.  If `hex` does not consist of valid hexadecimal data, this
 // function returns false and leaves `bytes` in an unspecified state. Returns
 // true on success.
-[[nodiscard]] bool HexStringToBytes(absl::string_view hex,
+[[nodiscard]] bool HexStringToBytes(std::string_view hex,
                                     std::string* absl_nonnull bytes);
 
 // HexStringToBytes()
@@ -180,13 +179,13 @@ bool WebSafeBase64Unescape(absl::string_view src,
 // `from.size()/2`. The input must be valid hexadecimal data, otherwise the
 // return value is unspecified.
 [[deprecated("Use the HexStringToBytes() that returns a bool")]]
-std::string HexStringToBytes(absl::string_view from);
+std::string HexStringToBytes(std::string_view from);
 
 // BytesToHexString()
 //
 // Converts binary data into an ASCII text string, returning a string of size
 // `2*from.size()`.
-std::string BytesToHexString(absl::string_view from);
+std::string BytesToHexString(std::string_view from);
 
 // UrlEscape()
 //
@@ -206,7 +205,7 @@ std::string BytesToHexString(absl::string_view from);
 //                                     absl::UrlEscape("gift for mom & dad"));
 //   assert(url ==
 //     "https://www.google.com/search?q=gift%20for%20mom%20%26%20dad");
-[[nodiscard]] std::string UrlEscape(absl::string_view input);
+[[nodiscard]] std::string UrlEscape(std::string_view input);
 
 // UrlUnescape()
 //
@@ -217,7 +216,7 @@ std::string BytesToHexString(absl::string_view from);
 //
 // UrlUnescape() is identical to UrlUnescapePlus() except that it does not
 // unescape '+' to ' '.
-[[nodiscard]] std::optional<std::string> UrlUnescape(absl::string_view input);
+[[nodiscard]] std::optional<std::string> UrlUnescape(std::string_view input);
 
 // UrlEscapePlus()
 //
@@ -247,14 +246,14 @@ std::string BytesToHexString(absl::string_view from);
 //                                     absl::UrlEscapePlus(
 //                                         "gift for mom & dad"));
 //   assert(url == "https://www.google.com/search?q=gift+for+mom+%26+dad");
-[[nodiscard]] std::string UrlEscapePlus(absl::string_view input);
+[[nodiscard]] std::string UrlEscapePlus(std::string_view input);
 
 // UrlUnescapePlus()
 //
 // Performs the inverse transformation of UrlEscapePlus(). It returns
 // `std::nullopt` if any % is not followed by two hexadecimal digits.
 [[nodiscard]] std::optional<std::string> UrlUnescapePlus(
-    absl::string_view input);
+    std::string_view input);
 
 ABSL_NAMESPACE_END
 }  // namespace absl

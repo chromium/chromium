@@ -35,6 +35,7 @@
 #include <random>
 #include <set>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -48,7 +49,6 @@
 #include "absl/strings/internal/ostringstream.h"
 #include "absl/strings/internal/pow10_helper.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -337,7 +337,7 @@ void VerifySimpleAtoiBad(in_val_type in_value) {
 }
 
 TEST(NumbersTest, Atoi) {
-  // SimpleAtoi(absl::string_view, int8_t)
+  // SimpleAtoi(std::string_view, int8_t)
   VerifySimpleAtoiGood<int8_t>(0, 0);
   VerifySimpleAtoiGood<int8_t>(42, 42);
   VerifySimpleAtoiGood<int8_t>(-42, -42);
@@ -351,7 +351,7 @@ TEST(NumbersTest, Atoi) {
   VerifySimpleAtoiBad<int8_t>(std::numeric_limits<int16_t>::min());
   VerifySimpleAtoiBad<int8_t>(std::numeric_limits<int16_t>::max());
 
-  // SimpleAtoi(absl::string_view, uint8_t)
+  // SimpleAtoi(std::string_view, uint8_t)
   VerifySimpleAtoiGood<uint8_t>(0, 0);
   VerifySimpleAtoiGood<uint8_t>(42, 42);
   VerifySimpleAtoiBad<uint8_t>(-42);
@@ -366,7 +366,7 @@ TEST(NumbersTest, Atoi) {
   VerifySimpleAtoiBad<uint8_t>(std::numeric_limits<int16_t>::max());
   VerifySimpleAtoiBad<uint8_t>(std::numeric_limits<uint16_t>::max());
 
-  // SimpleAtoi(absl::string_view, uint16_t)
+  // SimpleAtoi(std::string_view, uint16_t)
   VerifySimpleAtoiGood<int16_t>(0, 0);
   VerifySimpleAtoiGood<int16_t>(42, 42);
   VerifySimpleAtoiGood<int16_t>(-42, -42);
@@ -380,7 +380,7 @@ TEST(NumbersTest, Atoi) {
   VerifySimpleAtoiBad<int16_t>(std::numeric_limits<int32_t>::min());
   VerifySimpleAtoiBad<int16_t>(std::numeric_limits<int32_t>::max());
 
-  // SimpleAtoi(absl::string_view, uint16_t)
+  // SimpleAtoi(std::string_view, uint16_t)
   VerifySimpleAtoiGood<uint16_t>(0, 0);
   VerifySimpleAtoiGood<uint16_t>(42, 42);
   VerifySimpleAtoiBad<uint16_t>(-42);
@@ -395,7 +395,7 @@ TEST(NumbersTest, Atoi) {
   VerifySimpleAtoiBad<uint16_t>(std::numeric_limits<int32_t>::max());
   VerifySimpleAtoiBad<uint16_t>(std::numeric_limits<uint32_t>::max());
 
-  // SimpleAtoi(absl::string_view, int32_t)
+  // SimpleAtoi(std::string_view, int32_t)
   VerifySimpleAtoiGood<int32_t>(0, 0);
   VerifySimpleAtoiGood<int32_t>(42, 42);
   VerifySimpleAtoiGood<int32_t>(-42, -42);
@@ -405,7 +405,7 @@ TEST(NumbersTest, Atoi) {
   VerifySimpleAtoiGood<int32_t>(std::numeric_limits<int32_t>::max(),
                                 std::numeric_limits<int32_t>::max());
 
-  // SimpleAtoi(absl::string_view, uint32_t)
+  // SimpleAtoi(std::string_view, uint32_t)
   VerifySimpleAtoiGood<uint32_t>(0, 0);
   VerifySimpleAtoiGood<uint32_t>(42, 42);
   VerifySimpleAtoiBad<uint32_t>(-42);
@@ -419,7 +419,7 @@ TEST(NumbersTest, Atoi) {
   VerifySimpleAtoiBad<uint32_t>(std::numeric_limits<int64_t>::max());
   VerifySimpleAtoiBad<uint32_t>(std::numeric_limits<uint64_t>::max());
 
-  // SimpleAtoi(absl::string_view, int64_t)
+  // SimpleAtoi(std::string_view, int64_t)
   VerifySimpleAtoiGood<int64_t>(0, 0);
   VerifySimpleAtoiGood<int64_t>(42, 42);
   VerifySimpleAtoiGood<int64_t>(-42, -42);
@@ -436,7 +436,7 @@ TEST(NumbersTest, Atoi) {
                                 std::numeric_limits<int64_t>::max());
   VerifySimpleAtoiBad<int64_t>(std::numeric_limits<uint64_t>::max());
 
-  // SimpleAtoi(absl::string_view, uint64_t)
+  // SimpleAtoi(std::string_view, uint64_t)
   VerifySimpleAtoiGood<uint64_t>(0, 0);
   VerifySimpleAtoiGood<uint64_t>(42, 42);
   VerifySimpleAtoiBad<uint64_t>(-42);
@@ -452,7 +452,7 @@ TEST(NumbersTest, Atoi) {
   VerifySimpleAtoiGood<uint64_t>(std::numeric_limits<uint64_t>::max(),
                                  std::numeric_limits<uint64_t>::max());
 
-  // SimpleAtoi(absl::string_view, absl::uint128)
+  // SimpleAtoi(std::string_view, absl::uint128)
   VerifySimpleAtoiGood<absl::uint128>(0, 0);
   VerifySimpleAtoiGood<absl::uint128>(42, 42);
   VerifySimpleAtoiBad<absl::uint128>(-42);
@@ -471,7 +471,7 @@ TEST(NumbersTest, Atoi) {
       std::numeric_limits<absl::uint128>::max(),
       std::numeric_limits<absl::uint128>::max());
 
-  // SimpleAtoi(absl::string_view, absl::int128)
+  // SimpleAtoi(std::string_view, absl::int128)
   VerifySimpleAtoiGood<absl::int128>(0, 0);
   VerifySimpleAtoiGood<absl::int128>(42, 42);
   VerifySimpleAtoiGood<absl::int128>(-42, -42);
@@ -512,14 +512,14 @@ TEST(NumbersTest, Atoi) {
 TEST(NumbersTest, AtodEmpty) {
   double d;
   EXPECT_FALSE(absl::SimpleAtod("", &d));
-  // Empty string_view takes a different code path from "".
+  // Empty std::string_view takes a different code path from "".
   EXPECT_FALSE(absl::SimpleAtod({}, &d));
 }
 
 TEST(NumbersTest, AtofEmpty) {
   float f;
   EXPECT_FALSE(absl::SimpleAtof("", &f));
-  // Empty string_view takes a different code path from "".
+  // Empty std::string_view takes a different code path from "".
   EXPECT_FALSE(absl::SimpleAtof({}, &f));
 }
 
@@ -852,7 +852,7 @@ void VerifySimpleHexAtoiBad(in_val_type in_value) {
 }
 
 TEST(NumbersTest, HexAtoi) {
-  // SimpleHexAtoi(absl::string_view, int8_t)
+  // SimpleHexAtoi(std::string_view, int8_t)
   VerifySimpleHexAtoiGood<int8_t>(0, 0);
   VerifySimpleHexAtoiGood<int8_t>(0x42, 0x42);
   VerifySimpleHexAtoiGood<int8_t>(-0x42, -0x42);
@@ -862,7 +862,7 @@ TEST(NumbersTest, HexAtoi) {
   VerifySimpleHexAtoiGood<int8_t>(std::numeric_limits<int8_t>::max(),
                                   std::numeric_limits<int8_t>::max());
 
-  // SimpleHexAtoi(absl::string_view, uint8_t)
+  // SimpleHexAtoi(std::string_view, uint8_t)
   VerifySimpleHexAtoiGood<uint8_t>(0, 0);
   VerifySimpleHexAtoiGood<uint8_t>(0x42, 0x42);
   VerifySimpleHexAtoiBad<uint8_t>(-0x42);
@@ -876,7 +876,7 @@ TEST(NumbersTest, HexAtoi) {
   VerifySimpleHexAtoiBad<uint8_t>(std::numeric_limits<int16_t>::max());
   VerifySimpleHexAtoiBad<uint8_t>(std::numeric_limits<uint16_t>::max());
 
-  // SimpleHexAtoi(absl::string_view, int16_t)
+  // SimpleHexAtoi(std::string_view, int16_t)
   VerifySimpleHexAtoiGood<int16_t>(0, 0);
   VerifySimpleHexAtoiGood<int16_t>(0x42, 0x42);
   VerifySimpleHexAtoiGood<int16_t>(-0x42, -0x42);
@@ -886,7 +886,7 @@ TEST(NumbersTest, HexAtoi) {
   VerifySimpleHexAtoiGood<int16_t>(std::numeric_limits<int16_t>::max(),
                                    std::numeric_limits<int16_t>::max());
 
-  // SimpleHexAtoi(absl::string_view, uint16_t)
+  // SimpleHexAtoi(std::string_view, uint16_t)
   VerifySimpleHexAtoiGood<uint16_t>(0, 0);
   VerifySimpleHexAtoiGood<uint16_t>(0x42, 0x42);
   VerifySimpleHexAtoiBad<uint16_t>(-0x42);
@@ -900,7 +900,7 @@ TEST(NumbersTest, HexAtoi) {
   VerifySimpleHexAtoiBad<uint16_t>(std::numeric_limits<int32_t>::max());
   VerifySimpleHexAtoiBad<uint16_t>(std::numeric_limits<uint32_t>::max());
 
-  // SimpleHexAtoi(absl::string_view, int32_t)
+  // SimpleHexAtoi(std::string_view, int32_t)
   VerifySimpleHexAtoiGood<int32_t>(0, 0);
   VerifySimpleHexAtoiGood<int32_t>(0x42, 0x42);
   VerifySimpleHexAtoiGood<int32_t>(-0x42, -0x42);
@@ -910,7 +910,7 @@ TEST(NumbersTest, HexAtoi) {
   VerifySimpleHexAtoiGood<int32_t>(std::numeric_limits<int32_t>::max(),
                                    std::numeric_limits<int32_t>::max());
 
-  // SimpleHexAtoi(absl::string_view, uint32_t)
+  // SimpleHexAtoi(std::string_view, uint32_t)
   VerifySimpleHexAtoiGood<uint32_t>(0, 0);
   VerifySimpleHexAtoiGood<uint32_t>(0x42, 0x42);
   VerifySimpleHexAtoiBad<uint32_t>(-0x42);
@@ -924,7 +924,7 @@ TEST(NumbersTest, HexAtoi) {
   VerifySimpleHexAtoiBad<uint32_t>(std::numeric_limits<int64_t>::max());
   VerifySimpleHexAtoiBad<uint32_t>(std::numeric_limits<uint64_t>::max());
 
-  // SimpleHexAtoi(absl::string_view, int64_t)
+  // SimpleHexAtoi(std::string_view, int64_t)
   VerifySimpleHexAtoiGood<int64_t>(0, 0);
   VerifySimpleHexAtoiGood<int64_t>(0x42, 0x42);
   VerifySimpleHexAtoiGood<int64_t>(-0x42, -0x42);
@@ -941,7 +941,7 @@ TEST(NumbersTest, HexAtoi) {
                                    std::numeric_limits<int64_t>::max());
   VerifySimpleHexAtoiBad<int64_t>(std::numeric_limits<uint64_t>::max());
 
-  // SimpleHexAtoi(absl::string_view, uint64_t)
+  // SimpleHexAtoi(std::string_view, uint64_t)
   VerifySimpleHexAtoiGood<uint64_t>(0, 0);
   VerifySimpleHexAtoiGood<uint64_t>(0x42, 0x42);
   VerifySimpleHexAtoiBad<uint64_t>(-0x42);
@@ -957,7 +957,7 @@ TEST(NumbersTest, HexAtoi) {
   VerifySimpleHexAtoiGood<uint64_t>(std::numeric_limits<uint64_t>::max(),
                                     std::numeric_limits<uint64_t>::max());
 
-  // SimpleHexAtoi(absl::string_view, absl::uint128)
+  // SimpleHexAtoi(std::string_view, absl::uint128)
   VerifySimpleHexAtoiGood<absl::uint128>(0, 0);
   VerifySimpleHexAtoiGood<absl::uint128>(0x42, 0x42);
   VerifySimpleHexAtoiBad<absl::uint128>(-0x42);
@@ -1440,7 +1440,7 @@ TEST(stringtest, safe_strto64_leading_substring) {
 const size_t kNumRandomTests = 10000;
 
 template <typename IntType,
-          bool parse_func(absl::string_view, IntType* value, int base)>
+          bool parse_func(std::string_view, IntType* value, int base)>
 void test_random_integer_parse_base() {
   absl::InsecureBitGen rng;
   std::uniform_int_distribution<IntType> random_int(
@@ -1643,7 +1643,7 @@ TEST(stringtest, safe_strtou32_base_length_delimited) {
 
     uint32_t value;
     EXPECT_EQ(e.expect_ok,
-              safe_strtou32_base(absl::string_view(tmp.data(), strlen(e.str)),
+              safe_strtou32_base(std::string_view(tmp.data(), strlen(e.str)),
                                  &value, e.base))
         << "str=\"" << e.str << "\" base=" << e.base;
     if (e.expect_ok) {
@@ -1673,7 +1673,7 @@ TEST(stringtest, safe_strtou64_base_length_delimited) {
 
     uint64_t value;
     EXPECT_EQ(e.expect_ok,
-              safe_strtou64_base(absl::string_view(tmp.data(), strlen(e.str)),
+              safe_strtou64_base(std::string_view(tmp.data(), strlen(e.str)),
                                  &value, e.base))
         << "str=\"" << e.str << "\" base=" << e.base;
     if (e.expect_ok) {
@@ -1964,7 +1964,7 @@ TEST_F(SimpleDtoaTest, ExhaustiveDoubleToSixDigits) {
         char buf[kSixDigitsToBufferSize];
         LOG(INFO) << "Exp " << exponent << " powten=" << powten << "(" << powten
                   << ") ("
-                  << absl::string_view(buf, SixDigitsToBuffer(powten, buf))
+                  << std::string_view(buf, SixDigitsToBuffer(powten, buf))
                   << ")";
       }
       for (int digits : digit_testcases) {
@@ -2032,7 +2032,7 @@ TEST(StrToInt8, Partial) {
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
     value = -2;
-    status = safe_strto8_base(absl::string_view(test_line.input), &value, 10);
+    status = safe_strto8_base(std::string_view(test_line.input), &value, 10);
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
   }
@@ -2063,7 +2063,7 @@ TEST(StrToUint8, Partial) {
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
     value = 2;
-    status = safe_strtou8_base(absl::string_view(test_line.input), &value, 10);
+    status = safe_strtou8_base(std::string_view(test_line.input), &value, 10);
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
   }
@@ -2096,7 +2096,7 @@ TEST(StrToInt16, Partial) {
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
     value = -2;
-    status = safe_strto16_base(absl::string_view(test_line.input), &value, 10);
+    status = safe_strto16_base(std::string_view(test_line.input), &value, 10);
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
   }
@@ -2127,7 +2127,7 @@ TEST(StrToUint16, Partial) {
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
     value = 2;
-    status = safe_strtou16_base(absl::string_view(test_line.input), &value, 10);
+    status = safe_strtou16_base(std::string_view(test_line.input), &value, 10);
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
   }
@@ -2160,7 +2160,7 @@ TEST(StrToInt32, Partial) {
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
     value = -2;
-    status = safe_strto32_base(absl::string_view(test_line.input), &value, 10);
+    status = safe_strto32_base(std::string_view(test_line.input), &value, 10);
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
   }
@@ -2191,7 +2191,7 @@ TEST(StrToUint32, Partial) {
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
     value = 2;
-    status = safe_strtou32_base(absl::string_view(test_line.input), &value, 10);
+    status = safe_strtou32_base(std::string_view(test_line.input), &value, 10);
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
   }
@@ -2224,7 +2224,7 @@ TEST(StrToInt64, Partial) {
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
     value = -2;
-    status = safe_strto64_base(absl::string_view(test_line.input), &value, 10);
+    status = safe_strto64_base(std::string_view(test_line.input), &value, 10);
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
   }
@@ -2255,7 +2255,7 @@ TEST(StrToUint64, Partial) {
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
     value = 2;
-    status = safe_strtou64_base(absl::string_view(test_line.input), &value, 10);
+    status = safe_strtou64_base(std::string_view(test_line.input), &value, 10);
     EXPECT_EQ(test_line.status, status) << test_line.input;
     EXPECT_EQ(test_line.value, value) << test_line.input;
   }
@@ -2288,7 +2288,7 @@ TEST(StrToInt32Base, PrefixOnly) {
       EXPECT_EQ(line.status, status) << line.input << " " << base;
       EXPECT_EQ(line.value, value) << line.input << " " << base;
       value = 2;
-      status = safe_strto32_base(absl::string_view(line.input), &value, base);
+      status = safe_strto32_base(std::string_view(line.input), &value, base);
       EXPECT_EQ(line.status, status) << line.input << " " << base;
       EXPECT_EQ(line.value, value) << line.input << " " << base;
     }
@@ -2319,7 +2319,7 @@ TEST(StrToUint32Base, PrefixOnly) {
       EXPECT_EQ(line.status, status) << line.input << " " << base;
       EXPECT_EQ(line.value, value) << line.input << " " << base;
       value = 2;
-      status = safe_strtou32_base(absl::string_view(line.input), &value, base);
+      status = safe_strtou32_base(std::string_view(line.input), &value, base);
       EXPECT_EQ(line.status, status) << line.input << " " << base;
       EXPECT_EQ(line.value, value) << line.input << " " << base;
     }
@@ -2353,7 +2353,7 @@ TEST(StrToInt64Base, PrefixOnly) {
       EXPECT_EQ(line.status, status) << line.input << " " << base;
       EXPECT_EQ(line.value, value) << line.input << " " << base;
       value = 2;
-      status = safe_strto64_base(absl::string_view(line.input), &value, base);
+      status = safe_strto64_base(std::string_view(line.input), &value, base);
       EXPECT_EQ(line.status, status) << line.input << " " << base;
       EXPECT_EQ(line.value, value) << line.input << " " << base;
     }
@@ -2384,7 +2384,7 @@ TEST(StrToUint64Base, PrefixOnly) {
       EXPECT_EQ(line.status, status) << line.input << " " << base;
       EXPECT_EQ(line.value, value) << line.input << " " << base;
       value = 2;
-      status = safe_strtou64_base(absl::string_view(line.input), &value, base);
+      status = safe_strtou64_base(std::string_view(line.input), &value, base);
       EXPECT_EQ(line.status, status) << line.input << " " << base;
       EXPECT_EQ(line.value, value) << line.input << " " << base;
     }
@@ -2394,7 +2394,7 @@ TEST(StrToUint64Base, PrefixOnly) {
 void TestFastHexToBufferZeroPad16(uint64_t v) {
   char buf[16];
   auto digits = absl::numbers_internal::FastHexToBufferZeroPad16(v, buf);
-  absl::string_view res(buf, 16);
+  std::string_view res(buf, 16);
   char buf2[17];
   snprintf(buf2, sizeof(buf2), "%016" PRIx64, v);
   EXPECT_EQ(res, buf2) << v;

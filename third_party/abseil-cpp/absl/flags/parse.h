@@ -38,7 +38,7 @@ ABSL_NAMESPACE_BEGIN
 struct UnrecognizedFlag {
   enum Source { kFromArgv, kFromFlagfile };
 
-  explicit UnrecognizedFlag(Source s, absl::string_view f)
+  explicit UnrecognizedFlag(Source s, std::string_view f)
       : source(s), flag_name(f) {}
   // This field indicates where we found this flag: on the original command line
   // or read in some flag file.

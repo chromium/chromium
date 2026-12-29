@@ -119,7 +119,7 @@ class VLogSite final {
 
   // `v_` is kept at offset 0 so the fast path accesses `site` without a struct
   // field displacement.
-  // This object is too size-sensitive to use absl::string_view.
+  // This object is too size-sensitive to use std::string_view.
   std::atomic<int> v_;
   const char* absl_nonnull const file_;
   std::atomic<VLogSite*> next_;
@@ -156,12 +156,12 @@ ABSL_ATTRIBUTE_ALWAYS_INLINE inline auto GetVLogSiteHolderImpl(
 template <typename F>
 ABSL_ATTRIBUTE_ALWAYS_INLINE inline auto GetVLogSiteHolder(F f) {
   return GetVLogSiteHolderImpl(
-      f, std::make_index_sequence<absl::string_view(f()).size()>{});
+      f, std::make_index_sequence<std::string_view(f()).size()>{});
 }
 
 // Returns the current verbose log level of `file`.
 // Does not allocate memory.
-int VLogLevel(absl::string_view file);
+int VLogLevel(std::string_view file);
 
 // Registers a site `v` to get updated as `vmodule` and `v` change.  Also
 // initializes the site based on their current values, and returns that result.
@@ -173,7 +173,7 @@ void UpdateVLogSites();
 
 // Completely overwrites the saved value of `vmodule`.
 // Allocates memory.
-void UpdateVModule(absl::string_view vmodule);
+void UpdateVModule(std::string_view vmodule);
 
 // Updates the global verbosity level to `v` and returns the prior value.
 // Allocates memory.
@@ -183,7 +183,7 @@ int UpdateGlobalVLogLevel(int v);
 // Returns the prior value for `module_pattern` if there was an exact match and
 // `global_v` otherwise.
 // Allocates memory.
-int PrependVModule(absl::string_view module_pattern, int log_level);
+int PrependVModule(std::string_view module_pattern, int log_level);
 
 // Registers `on_update` to be called whenever `v` or `vmodule` change.
 // Allocates memory.

@@ -465,7 +465,7 @@ std::string FormatCivilTime(CivilYear c);
 
 // absl::ParseCivilTime()
 //
-// Parses a civil-time value from the specified `absl::string_view` into the
+// Parses a civil-time value from the specified `std::string_view` into the
 // passed output parameter. Returns `true` upon successful parsing.
 //
 // The expected form of the input string is as follows:
@@ -494,12 +494,12 @@ std::string FormatCivilTime(CivilYear c);
 // Note that parsing will fail if the string's format does not match the
 // expected type exactly. `ParseLenientCivilTime()` below is more lenient.
 //
-bool ParseCivilTime(absl::string_view s, CivilSecond* c);
-bool ParseCivilTime(absl::string_view s, CivilMinute* c);
-bool ParseCivilTime(absl::string_view s, CivilHour* c);
-bool ParseCivilTime(absl::string_view s, CivilDay* c);
-bool ParseCivilTime(absl::string_view s, CivilMonth* c);
-bool ParseCivilTime(absl::string_view s, CivilYear* c);
+bool ParseCivilTime(std::string_view s, CivilSecond* c);
+bool ParseCivilTime(std::string_view s, CivilMinute* c);
+bool ParseCivilTime(std::string_view s, CivilHour* c);
+bool ParseCivilTime(std::string_view s, CivilDay* c);
+bool ParseCivilTime(std::string_view s, CivilMonth* c);
+bool ParseCivilTime(std::string_view s, CivilYear* c);
 
 // ParseLenientCivilTime()
 //
@@ -517,12 +517,12 @@ bool ParseCivilTime(absl::string_view s, CivilYear* c);
 //   ok = absl::ParseLenientCivilTime("1969-07-20T10", &d);   // OK: T10 floored
 //   ok = absl::ParseLenientCivilTime("1969-07", &d);   // OK: day defaults to 1
 //
-bool ParseLenientCivilTime(absl::string_view s, CivilSecond* c);
-bool ParseLenientCivilTime(absl::string_view s, CivilMinute* c);
-bool ParseLenientCivilTime(absl::string_view s, CivilHour* c);
-bool ParseLenientCivilTime(absl::string_view s, CivilDay* c);
-bool ParseLenientCivilTime(absl::string_view s, CivilMonth* c);
-bool ParseLenientCivilTime(absl::string_view s, CivilYear* c);
+bool ParseLenientCivilTime(std::string_view s, CivilSecond* c);
+bool ParseLenientCivilTime(std::string_view s, CivilMinute* c);
+bool ParseLenientCivilTime(std::string_view s, CivilHour* c);
+bool ParseLenientCivilTime(std::string_view s, CivilDay* c);
+bool ParseLenientCivilTime(std::string_view s, CivilMonth* c);
+bool ParseLenientCivilTime(std::string_view s, CivilYear* c);
 
 namespace time_internal {  // For functions found via ADL on civil-time tags.
 
@@ -574,12 +574,12 @@ std::ostream& operator<<(std::ostream& os, CivilSecond s);
 // Parses the command-line flag string representation `s` into a civil-time
 // value. Flags must be specified in a format that is valid for
 // `absl::ParseLenientCivilTime()`.
-bool AbslParseFlag(absl::string_view s, CivilSecond* c, std::string* error);
-bool AbslParseFlag(absl::string_view s, CivilMinute* c, std::string* error);
-bool AbslParseFlag(absl::string_view s, CivilHour* c, std::string* error);
-bool AbslParseFlag(absl::string_view s, CivilDay* c, std::string* error);
-bool AbslParseFlag(absl::string_view s, CivilMonth* c, std::string* error);
-bool AbslParseFlag(absl::string_view s, CivilYear* c, std::string* error);
+bool AbslParseFlag(std::string_view s, CivilSecond* c, std::string* error);
+bool AbslParseFlag(std::string_view s, CivilMinute* c, std::string* error);
+bool AbslParseFlag(std::string_view s, CivilHour* c, std::string* error);
+bool AbslParseFlag(std::string_view s, CivilDay* c, std::string* error);
+bool AbslParseFlag(std::string_view s, CivilMonth* c, std::string* error);
+bool AbslParseFlag(std::string_view s, CivilYear* c, std::string* error);
 
 // AbslUnparseFlag()
 //

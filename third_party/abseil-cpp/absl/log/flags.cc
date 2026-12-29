@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 
 #include "absl/base/attributes.h"
 #include "absl/base/config.h"
@@ -30,7 +31,6 @@
 #include "absl/log/internal/config.h"
 #include "absl/log/internal/vlog_config.h"
 #include "absl/strings/numbers.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -102,11 +102,11 @@ ABSL_FLAG(std::string, log_backtrace_at, "",
         return;
       }
 
-      const absl::string_view file =
-          absl::string_view(log_backtrace_at).substr(0, last_colon);
+      const std::string_view file =
+          std::string_view(log_backtrace_at).substr(0, last_colon);
       int line;
       if (!absl::SimpleAtoi(
-              absl::string_view(log_backtrace_at).substr(last_colon + 1),
+              std::string_view(log_backtrace_at).substr(last_colon + 1),
               &line)) {
         absl::ClearLogBacktraceLocation();
         return;

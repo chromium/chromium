@@ -201,8 +201,8 @@ class chunked_queue {
 
     // Copy ctor if CT is T.
     // Otherwise it's a conversion of iterator to const_iterator.
-    basic_iterator(const basic_iterator<T>& it)  // NOLINT(runtime/explicit)
-        : iterator_common(it) {}
+    // NOLINTNEXTLINE(google-explicit-constructor)
+    basic_iterator(const basic_iterator<T>& it) : iterator_common(it) {}
 
     basic_iterator& operator=(const basic_iterator& other) = default;
 

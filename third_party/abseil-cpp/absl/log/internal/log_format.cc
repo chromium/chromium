@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 #include "absl/base/config.h"
@@ -32,7 +33,6 @@
 #include "absl/log/internal/globals.h"
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 #include "absl/time/civil_time.h"
 #include "absl/time/time.h"
 #include "absl/types/span.h"
@@ -170,8 +170,8 @@ size_t FormatLineNumber(int line, absl::Span<char>& buf) {
 std::string FormatLogMessage(absl::LogSeverity severity,
                              absl::CivilSecond civil_second,
                              absl::Duration subsecond, log_internal::Tid tid,
-                             absl::string_view basename, int line,
-                             PrefixFormat format, absl::string_view message) {
+                             std::string_view basename, int line,
+                             PrefixFormat format, std::string_view message) {
   return absl::StrFormat(
       "%c%02d%02d %02d:%02d:%02d.%06d %7d %s:%d] %s%s",
       absl::LogSeverityName(severity)[0], civil_second.month(),
@@ -190,7 +190,7 @@ std::string FormatLogMessage(absl::LogSeverity severity,
 // 2. filename
 // 3. line number and bracket
 size_t FormatLogPrefix(absl::LogSeverity severity, absl::Time timestamp,
-                       log_internal::Tid tid, absl::string_view basename,
+                       log_internal::Tid tid, std::string_view basename,
                        int line, PrefixFormat format, absl::Span<char>& buf) {
   auto prefix_size = FormatBoundedFields(severity, timestamp, tid, buf);
   prefix_size += log_internal::AppendTruncated(basename, buf);

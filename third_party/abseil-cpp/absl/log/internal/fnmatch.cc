@@ -15,14 +15,14 @@
 #include "absl/log/internal/fnmatch.h"
 
 #include <cstddef>
+#include <string_view>
 
 #include "absl/base/config.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
 namespace log_internal {
-bool FNMatch(absl::string_view pattern, absl::string_view str) {
+bool FNMatch(std::string_view pattern, std::string_view str) {
   // Two-pointer glob matcher: '?' matches exactly one character and '*' matches
   // any run of characters (including the empty run). We remember the position
   // just after the most recent '*' so that, on a later mismatch, that '*' can
@@ -31,7 +31,7 @@ bool FNMatch(absl::string_view pattern, absl::string_view str) {
   size_t s = 0;  // Current position in `str`.
   // `pattern` position just after the most recent '*', and the `str` position
   // when it was seen; `npos` until a '*' has been encountered.
-  size_t star_p = absl::string_view::npos;
+  size_t star_p = std::string_view::npos;
   size_t star_s = 0;
   while (s < str.size()) {
     if (p < pattern.size() && pattern[p] == '*') {
@@ -44,7 +44,7 @@ bool FNMatch(absl::string_view pattern, absl::string_view str) {
       // pattern and string pointers.
       ++p;
       ++s;
-    } else if (star_p != absl::string_view::npos) {
+    } else if (star_p != std::string_view::npos) {
       // Mismatch, but a preceding '*' exists. Backtrack: reset pattern to after
       // the '*', and let that '*' consume one more character.
       p = star_p;

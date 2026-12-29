@@ -29,7 +29,7 @@
 // Ranges are specified by passing a container with `std::begin()` and
 // `std::end()` iterators, container-specific `begin()` and `end()` iterators, a
 // brace-initialized `std::initializer_list`, or a `std::tuple` of heterogeneous
-// objects. The separator string is specified as an `absl::string_view`.
+// objects. The separator string is specified as an `std::string_view`.
 //
 // Because the default formatter uses the `absl::AlphaNum` class,
 // `absl::StrJoin()`, like `absl::StrCat()`, will work out-of-the-box on
@@ -105,14 +105,14 @@ inline strings_internal::StreamFormatterImpl StreamFormatter() {
   return strings_internal::StreamFormatterImpl();
 }
 
-// Function Template: PairFormatter(Formatter, absl::string_view, Formatter)
+// Function Template: PairFormatter(Formatter, std::string_view, Formatter)
 //
 // Formats a `std::pair` by putting a given separator between the pair's
 // `.first` and `.second` members. This formatter allows you to specify
 // custom Formatters for both the first and second member of each pair.
 template <typename FirstFormatter, typename SecondFormatter>
 inline strings_internal::PairFormatterImpl<FirstFormatter, SecondFormatter>
-PairFormatter(FirstFormatter f1, absl::string_view sep, SecondFormatter f2) {
+PairFormatter(FirstFormatter f1, std::string_view sep, SecondFormatter f2) {
   return strings_internal::PairFormatterImpl<FirstFormatter, SecondFormatter>(
       std::move(f1), sep, std::move(f2));
 }
@@ -122,7 +122,7 @@ PairFormatter(FirstFormatter f1, absl::string_view sep, SecondFormatter f2) {
 inline strings_internal::PairFormatterImpl<
     strings_internal::AlphaNumFormatterImpl,
     strings_internal::AlphaNumFormatterImpl>
-PairFormatter(absl::string_view sep) {
+PairFormatter(std::string_view sep) {
   return PairFormatter(AlphaNumFormatter(), sep, AlphaNumFormatter());
 }
 
@@ -162,7 +162,7 @@ DereferenceFormatter() {
 //
 // Example 1:
 //   // Joins a collection of strings. This pattern also works with a collection
-//   // of `absl::string_view` or even `const char*`.
+//   // of `std::string_view` or even `const char*`.
 //   std::vector<std::string> v = {"foo", "bar", "baz"};
 //   std::string s = absl::StrJoin(v, "-");
 //   EXPECT_EQ(s, "foo-bar-baz");
@@ -170,7 +170,7 @@ DereferenceFormatter() {
 // Example 2:
 //   // Joins the values in the given `std::initializer_list<>` specified using
 //   // brace initialization. This pattern also works with an initializer_list
-//   // of ints or `absl::string_view` -- any `AlphaNum`-compatible type.
+//   // of ints or `std::string_view` -- any `AlphaNum`-compatible type.
 //   std::string s = absl::StrJoin({"foo", "bar", "baz"}, "-");
 //   EXPECT_EQs, "foo-bar-baz");
 //
@@ -237,61 +237,60 @@ DereferenceFormatter() {
 //   EXPECT_EQ(s, "123-abc-0.456");
 
 template <typename Iterator, typename Formatter>
-std::string StrJoin(Iterator start, Iterator end, absl::string_view sep,
+std::string StrJoin(Iterator start, Iterator end, std::string_view sep,
                     Formatter&& fmt) {
   return strings_internal::JoinAlgorithm(start, end, sep, fmt);
 }
 
 template <typename Range, typename Formatter>
-std::string StrJoin(const Range& range, absl::string_view separator,
+std::string StrJoin(const Range& range, std::string_view separator,
                     Formatter&& fmt) {
   return strings_internal::JoinRange(range, separator, fmt);
 }
 
 template <
     typename T, typename Formatter,
-    typename = std::enable_if_t<!std::is_convertible_v<T, absl::string_view>>>
-std::string StrJoin(std::initializer_list<T> il, absl::string_view separator,
+    typename = std::enable_if_t<!std::is_convertible_v<T, std::string_view>>>
+std::string StrJoin(std::initializer_list<T> il, std::string_view separator,
                     Formatter&& fmt) {
   return strings_internal::JoinRange(il, separator, fmt);
 }
 
 template <typename Formatter>
-inline std::string StrJoin(std::initializer_list<absl::string_view> il,
-                           absl::string_view separator, Formatter&& fmt) {
+inline std::string StrJoin(std::initializer_list<std::string_view> il,
+                           std::string_view separator, Formatter&& fmt) {
   return strings_internal::JoinRange(il, separator, fmt);
 }
 
 template <typename... T, typename Formatter>
-std::string StrJoin(const std::tuple<T...>& value, absl::string_view separator,
+std::string StrJoin(const std::tuple<T...>& value, std::string_view separator,
                     Formatter&& fmt) {
   return strings_internal::JoinAlgorithm(value, separator, fmt);
 }
 
 template <typename Iterator>
-std::string StrJoin(Iterator start, Iterator end, absl::string_view separator) {
+std::string StrJoin(Iterator start, Iterator end, std::string_view separator) {
   return strings_internal::JoinRange(start, end, separator);
 }
 
 template <typename Range>
-std::string StrJoin(const Range& range, absl::string_view separator) {
+std::string StrJoin(const Range& range, std::string_view separator) {
   return strings_internal::JoinRange(range, separator);
 }
 
 template <typename T, typename = std::enable_if_t<
-                          !std::is_convertible_v<T, absl::string_view>>>
-std::string StrJoin(std::initializer_list<T> il, absl::string_view separator) {
+                          !std::is_convertible_v<T, std::string_view>>>
+std::string StrJoin(std::initializer_list<T> il, std::string_view separator) {
   return strings_internal::JoinRange(il, separator);
 }
 
-inline std::string StrJoin(std::initializer_list<absl::string_view> il,
-                           absl::string_view separator) {
+inline std::string StrJoin(std::initializer_list<std::string_view> il,
+                           std::string_view separator) {
   return strings_internal::JoinRange(il, separator);
 }
 
 template <typename... T>
-std::string StrJoin(const std::tuple<T...>& value,
-                    absl::string_view separator) {
+std::string StrJoin(const std::tuple<T...>& value, std::string_view separator) {
   return strings_internal::JoinTuple(value, separator,
                                      std::index_sequence_for<T...>{});
 }

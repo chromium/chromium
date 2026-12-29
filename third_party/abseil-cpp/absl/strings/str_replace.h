@@ -71,8 +71,8 @@ ABSL_NAMESPACE_BEGIN
 //        {"#Noun", "Apples"}});
 //   EXPECT_EQ("Bob bought 5 Apples. Thanks Bob!", s);
 [[nodiscard]] std::string StrReplaceAll(
-    absl::string_view s,
-    std::initializer_list<std::pair<absl::string_view, absl::string_view>>
+    std::string_view s,
+    std::initializer_list<std::pair<std::string_view, std::string_view>>
         replacements);
 
 // Overload of `StrReplaceAll()` to accept a container of key/value replacement
@@ -81,7 +81,7 @@ ABSL_NAMESPACE_BEGIN
 //
 // Examples:
 //
-//   std::map<const absl::string_view, const absl::string_view> replacements;
+//   std::map<const std::string_view, const std::string_view> replacements;
 //   replacements["$who"] = "Bob";
 //   replacements["$count"] = "5";
 //   replacements["#Noun"] = "Apples";
@@ -91,7 +91,7 @@ ABSL_NAMESPACE_BEGIN
 //   EXPECT_EQ("Bob bought 5 Apples. Thanks Bob!", s);
 //
 //   // A std::vector of std::pair elements can be more efficient.
-//   std::vector<std::pair<const absl::string_view, std::string>> replacements;
+//   std::vector<std::pair<const std::string_view, std::string>> replacements;
 //   replacements.push_back({"&", "&amp;"});
 //   replacements.push_back({"<", "&lt;"});
 //   replacements.push_back({">", "&gt;"});
@@ -99,7 +99,7 @@ ABSL_NAMESPACE_BEGIN
 //                                  replacements);
 //   EXPECT_EQ("if (ptr &lt; &amp;foo)", s);
 template <typename StrToStrMapping>
-std::string StrReplaceAll(absl::string_view s,
+std::string StrReplaceAll(std::string_view s,
                           const StrToStrMapping& replacements);
 
 // Overload of `StrReplaceAll()` to replace character sequences within a given
@@ -116,7 +116,7 @@ std::string StrReplaceAll(absl::string_view s,
 //  EXPECT_EQ(count, 4);
 //  EXPECT_EQ("Bob bought 5 Apples. Thanks Bob!", s);
 int StrReplaceAll(
-    std::initializer_list<std::pair<absl::string_view, absl::string_view>>
+    std::initializer_list<std::pair<std::string_view, std::string_view>>
         replacements,
     std::string* absl_nonnull target);
 
@@ -140,12 +140,12 @@ int StrReplaceAll(const StrToStrMapping& replacements,
 namespace strings_internal {
 
 struct ViableSubstitution {
-  absl::string_view old;
-  absl::string_view replacement;
+  std::string_view old;
+  std::string_view replacement;
   size_t offset;
 
-  ViableSubstitution(absl::string_view old_str,
-                     absl::string_view replacement_str, size_t offset_val)
+  ViableSubstitution(std::string_view old_str, std::string_view replacement_str,
+                     size_t offset_val)
       : old(old_str), replacement(replacement_str), offset(offset_val) {}
 
   // One substitution occurs "before" another (takes priority) if either
@@ -156,21 +156,22 @@ struct ViableSubstitution {
   }
 };
 
-// Build a vector of ViableSubstitutions based on the given list of
-// replacements. subs can be implemented as a priority_queue. However, it turns
-// out that most callers have small enough a list of substitutions that the
-// overhead of such a queue isn't worth it.
-template <typename StrToStrMapping>
-std::vector<ViableSubstitution> FindSubstitutions(
-    absl::string_view s, const StrToStrMapping& replacements) {
+template <bool kUseLinearTimeSearch, typename StrToStrMapping>
+ABSL_ATTRIBUTE_ALWAYS_INLINE inline std::vector<ViableSubstitution>
+FindSubstitutionsImpl(std::string_view s, const StrToStrMapping& replacements) {
   std::vector<ViableSubstitution> subs;
   subs.reserve(std::size(replacements));
 
   for (const auto& rep : replacements) {
     using std::get;
-    absl::string_view old(get<0>(rep));
+    std::string_view old(get<0>(rep));
 
-    size_t pos = strings_internal::FindSubstring(s, old);
+    size_t pos;
+    if constexpr (kUseLinearTimeSearch) {
+      pos = strings_internal::FindSubstring(s, old);
+    } else {
+      pos = s.find(old);
+    }
     if (pos == s.npos) continue;
 
     // Ignore attempts to replace "". This condition is almost never true,
@@ -190,14 +191,39 @@ std::vector<ViableSubstitution> FindSubstitutions(
   return subs;
 }
 
-int ApplySubstitutions(absl::string_view s,
+template <typename StrToStrMapping>
+ABSL_ATTRIBUTE_NOINLINE std::vector<ViableSubstitution> FindSubstitutionsLong(
+    std::string_view s, const StrToStrMapping& replacements) {
+  return FindSubstitutionsImpl</*kUseLinearTimeSearch=*/true>(s, replacements);
+}
+
+// Build a vector of ViableSubstitutions based on the given list of
+// replacements. subs can be implemented as a priority_queue. However, it turns
+// out that most callers have small enough a list of substitutions that the
+// overhead of such a queue isn't worth it.
+template <typename StrToStrMapping>
+std::vector<ViableSubstitution> FindSubstitutions(
+    std::string_view s, const StrToStrMapping& replacements) {
+  // For short haystacks, `s.find(old)` performs a bounded worst-case
+  // number of comparisons. Keeping the
+  // linear-time search path out-of-line avoids per-pattern `FindSubstring`
+  // branches and out-of-line call/stack-spill overhead in tight short-string
+  // loops.
+  constexpr size_t kShortHaystackLimit = 64;
+  if (s.size() > kShortHaystackLimit) {
+    return FindSubstitutionsLong(s, replacements);
+  }
+  return FindSubstitutionsImpl</*kUseLinearTimeSearch=*/false>(s, replacements);
+}
+
+int ApplySubstitutions(std::string_view s,
                        std::vector<ViableSubstitution>* absl_nonnull subs_ptr,
                        std::string* absl_nonnull result_ptr);
 
 }  // namespace strings_internal
 
 template <typename StrToStrMapping>
-std::string StrReplaceAll(absl::string_view s,
+std::string StrReplaceAll(std::string_view s,
                           const StrToStrMapping& replacements) {
   auto subs = strings_internal::FindSubstitutions(s, replacements);
   std::string result;

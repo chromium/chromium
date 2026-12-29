@@ -60,13 +60,13 @@
 #include <functional>
 #include <limits>
 #include <string>
+#include <string_view>
 
 #include "absl/base/attributes.h"
 #include "absl/base/casts.h"
 #include "absl/base/config.h"
 #include "absl/base/optimization.h"
 #include "absl/numeric/int128.h"
-#include "absl/strings/string_view.h"
 #include "absl/strings/strip.h"
 #include "absl/time/time.h"
 
@@ -681,7 +681,7 @@ char* Format64(char* ep, int width, int64_t v) {
 // fractional digits, because it is in the noise of what a Duration can
 // represent.
 struct DisplayUnit {
-  absl::string_view abbr;
+  std::string_view abbr;
   int prec;
   double pow10;
 };
@@ -869,7 +869,7 @@ bool ConsumeDurationUnit(const char** start, const char* end, Duration* unit) {
 //   a possibly signed sequence of decimal numbers, each with optional
 //   fraction and a unit suffix, such as "300ms", "-1.5h" or "2h45m".
 //   Valid time units are "ns", "us" "ms", "s", "m", "h".
-bool ParseDuration(absl::string_view dur_sv, Duration* d) {
+bool ParseDuration(std::string_view dur_sv, Duration* d) {
   int sign = 1;
   if (absl::ConsumePrefix(&dur_sv, "-")) {
     sign = -1;
@@ -919,7 +919,7 @@ bool ParseDuration(absl::string_view dur_sv, Duration* d) {
   return true;
 }
 
-bool AbslParseFlag(absl::string_view text, Duration* dst, std::string*) {
+bool AbslParseFlag(std::string_view text, Duration* dst, std::string*) {
   return ParseDuration(text, dst);
 }
 

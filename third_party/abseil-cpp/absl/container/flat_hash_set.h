@@ -562,9 +562,9 @@ struct FlatHashSetPolicy {
 
   static size_t space_used(const T*) { return 0; }
 
-  template <class Hash, bool kIsAbsl, size_t kSeedShift>
+  template <class Hash, bool kIsAbsl>
   static constexpr HashSlotFn get_hash_slot_fn() {
-    return GetTypeErasedApplyToSlotFn<Hash, T, kIsAbsl, kSeedShift>();
+    return GetTypeErasedApplyToSlotFn<Hash, T, kIsAbsl>();
   }
 };
 }  // namespace container_internal

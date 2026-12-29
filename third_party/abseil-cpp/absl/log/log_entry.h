@@ -18,7 +18,7 @@
 //
 // This header declares `class absl::LogEntry`, which represents a log record as
 // passed to `LogSink::Send`. Data returned by pointer or by reference or by
-// `absl::string_view` must be copied if they are needed after the lifetime of
+// `std::string_view` must be copied if they are needed after the lifetime of
 // the `absl::LogEntry`.
 
 #ifndef ABSL_LOG_LOG_ENTRY_H_
@@ -73,10 +73,10 @@ class LogEntry final {
   // into a statically allocated character array obtained from `__FILE__`.
   // Statements like `LOG(INFO).AtLocation(std::string(...), ...)` will expose
   // the bug.  If you need the data later, you must copy them.
-  absl::string_view source_filename() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  std::string_view source_filename() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return full_filename_;
   }
-  absl::string_view source_basename() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  std::string_view source_basename() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return base_filename_;
   }
   int source_line() const { return line_; }
@@ -143,26 +143,26 @@ class LogEntry final {
   //
   // The buffer does not outlive the entry; if you need the data later, you must
   // copy them.
-  absl::string_view text_message_with_prefix_and_newline() const
+  std::string_view text_message_with_prefix_and_newline() const
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return absl::string_view(
+    return std::string_view(
         text_message_with_prefix_and_newline_and_nul_.data(),
         text_message_with_prefix_and_newline_and_nul_.size() - 1);
   }
-  absl::string_view text_message_with_prefix() const
+  std::string_view text_message_with_prefix() const
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return absl::string_view(
+    return std::string_view(
         text_message_with_prefix_and_newline_and_nul_.data(),
         text_message_with_prefix_and_newline_and_nul_.size() - 2);
   }
-  absl::string_view text_message_with_newline() const
+  std::string_view text_message_with_newline() const
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return absl::string_view(
+    return std::string_view(
         text_message_with_prefix_and_newline_and_nul_.data() + prefix_len_,
         text_message_with_prefix_and_newline_and_nul_.size() - prefix_len_ - 1);
   }
-  absl::string_view text_message() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return absl::string_view(
+  std::string_view text_message() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return std::string_view(
         text_message_with_prefix_and_newline_and_nul_.data() + prefix_len_,
         text_message_with_prefix_and_newline_and_nul_.size() - prefix_len_ - 2);
   }
@@ -176,7 +176,7 @@ class LogEntry final {
   //
   // The buffer does not outlive the entry; if you need the data later, you must
   // copy them.
-  absl::string_view encoded_message() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  std::string_view encoded_message() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return encoding_;
   }
 
@@ -192,15 +192,15 @@ class LogEntry final {
   //
   // The buffer does not outlive the entry; if you need the data later, you must
   // copy them.
-  absl::string_view stacktrace() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  std::string_view stacktrace() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return stacktrace_;
   }
 
  private:
   LogEntry() = default;
 
-  absl::string_view full_filename_;
-  absl::string_view base_filename_;
+  std::string_view full_filename_;
+  std::string_view base_filename_;
   int line_;
   bool prefix_;
   absl::LogSeverity severity_;
@@ -209,7 +209,7 @@ class LogEntry final {
   tid_t tid_;
   absl::Span<const char> text_message_with_prefix_and_newline_and_nul_;
   size_t prefix_len_;
-  absl::string_view encoding_;
+  std::string_view encoding_;
   std::string stacktrace_;
 
   friend class log_internal::LogEntryTestPeer;

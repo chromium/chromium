@@ -14,11 +14,11 @@
 
 #include <cstring>
 #include <memory>
+#include <string_view>
 
 #include "absl/base/config.h"
 #include "absl/crc/crc32c.h"
 #include "absl/crc/internal/crc_memcpy.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -39,7 +39,7 @@ absl::crc32c_t FallbackCrcMemcpyEngine::Compute(void* __restrict dst,
   std::size_t offset = 0;
   for (; offset + kBlockSize < length; offset += kBlockSize) {
     crc = absl::ExtendCrc32c(crc,
-                             absl::string_view(src_bytes + offset, kBlockSize));
+                             std::string_view(src_bytes + offset, kBlockSize));
     memcpy(dst_bytes + offset, src_bytes + offset, kBlockSize);
   }
 
@@ -47,7 +47,7 @@ absl::crc32c_t FallbackCrcMemcpyEngine::Compute(void* __restrict dst,
   if (offset < length) {
     std::size_t final_copy_size = length - offset;
     crc = absl::ExtendCrc32c(
-        crc, absl::string_view(src_bytes + offset, final_copy_size));
+        crc, std::string_view(src_bytes + offset, final_copy_size));
     memcpy(dst_bytes + offset, src_bytes + offset, final_copy_size);
   }
 

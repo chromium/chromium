@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -28,7 +29,6 @@
 #include "absl/profiling/internal/profile_builder.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "absl/types/span.h"
@@ -47,7 +47,7 @@ static void DroppedHashtableSample() {}
 
 StatusOr<std::string> MarshalHashtableProfile(
     container_internal::HashtablezSampler& sampler, Time now) {
-  static constexpr absl::string_view kDropFrames =
+  static constexpr std::string_view kDropFrames =
       "(::)?absl::container_internal::.*|"
       "(::)?absl::(flat|node)_hash_(map|set).*";
 

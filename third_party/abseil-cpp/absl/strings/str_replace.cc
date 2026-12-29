@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <initializer_list>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -26,7 +27,6 @@
 #include "absl/base/nullability.h"
 #include "absl/strings/internal/string_search.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -44,11 +44,11 @@ struct ActiveSubstitution {
 // Advances `entry.sub.offset` (known to be a valid match < `pos`) to the first
 // occurrence of `entry.sub.old` at or after `pos` in amortized O(1) time per
 // byte advanced, even when `entry.sub.old` overlaps itself periodically.
-size_t FindNextAfterOverlap(absl::string_view s, ActiveSubstitution& entry,
+size_t FindNextAfterOverlap(std::string_view s, ActiveSubstitution& entry,
                             size_t pos) noexcept {
   assert(entry.sub.offset < pos);
   assert(entry.sub.offset + entry.sub.old.size() <= s.size());
-  const absl::string_view old = entry.sub.old;
+  const std::string_view old = entry.sub.old;
   const size_t m = old.size();
   // Short patterns do at most O(64) re-scan work per replaced byte, so a direct
   // search suffices.
@@ -72,7 +72,7 @@ size_t FindNextAfterOverlap(absl::string_view s, ActiveSubstitution& entry,
   if (pos <= last + m - p) {
     while (last < pos) {
       if (p > s.size() - last - m) {
-        return absl::string_view::npos;
+        return std::string_view::npos;
       }
       if (std::char_traits<char>::compare(s.data() + last + m,
                                           old.data() + m - p, p) != 0) {
@@ -87,7 +87,7 @@ size_t FindNextAfterOverlap(absl::string_view s, ActiveSubstitution& entry,
 }
 
 template <typename Entry, typename GetSub, typename AdvanceOverlap>
-int ApplySubstitutionsLoop(absl::string_view s, std::vector<Entry>& entries,
+int ApplySubstitutionsLoop(std::string_view s, std::vector<Entry>& entries,
                            std::string* absl_nonnull result_ptr, GetSub get_sub,
                            AdvanceOverlap advance_overlap) {
   int substitutions = 0;
@@ -125,13 +125,13 @@ int ApplySubstitutionsLoop(absl::string_view s, std::vector<Entry>& entries,
 }  // namespace
 
 using FixedMapping =
-    std::initializer_list<std::pair<absl::string_view, absl::string_view>>;
+    std::initializer_list<std::pair<std::string_view, std::string_view>>;
 
-// Applies the ViableSubstitutions in subs_ptr to the absl::string_view s, and
+// Applies the ViableSubstitutions in subs_ptr to the std::string_view s, and
 // stores the result in *result_ptr. Returns the number of substitutions that
 // occurred.
 int ApplySubstitutions(
-    absl::string_view s,
+    std::string_view s,
     std::vector<strings_internal::ViableSubstitution>* absl_nonnull subs_ptr,
     std::string* absl_nonnull result_ptr) {
   auto& subs = *subs_ptr;
@@ -184,7 +184,7 @@ int ApplySubstitutions(
 // Note that we implement them here, rather than in the header, so that they
 // aren't inlined.
 
-std::string StrReplaceAll(absl::string_view s,
+std::string StrReplaceAll(std::string_view s,
                           strings_internal::FixedMapping replacements) {
   return StrReplaceAll<strings_internal::FixedMapping>(s, replacements);
 }

@@ -17,12 +17,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
+#include <string_view>
 
 #include "absl/crc/internal/crc.h"
 #include "absl/crc/internal/crc32c.h"
 #include "absl/crc/internal/crc_memcpy.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -49,7 +49,7 @@ crc32c_t UnextendCrc32cByZeroes(crc32c_t initial_crc, size_t length) {
 // Called by `absl::ExtendCrc32c()` on strings with size >= `kSmallCutoff` or
 // when hardware CRC32C support is missing.
 crc32c_t ExtendCrc32cInternal(crc32c_t initial_crc,
-                              absl::string_view buf_to_add) {
+                              std::string_view buf_to_add) {
   uint32_t crc = static_cast<uint32_t>(initial_crc) ^ kCRC32Xor;
   CrcEngine()->Extend(&crc, buf_to_add.data(), buf_to_add.size());
   return static_cast<crc32c_t>(crc ^ kCRC32Xor);

@@ -14,12 +14,13 @@
 
 #include "absl/strings/internal/cord_data_edge.h"
 
+#include <string_view>
+
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
 #include "absl/strings/internal/cord_internal.h"
 #include "absl/strings/internal/cord_rep_test_util.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -71,21 +72,21 @@ TEST(CordDataEdgeTest, IsDataEdgeOnBadSubstr) {
 }
 
 TEST(CordDataEdgeTest, EdgeDataOnFlat) {
-  absl::string_view value = "Lorem ipsum dolor sit amet, consectetur ...";
+  std::string_view value = "Lorem ipsum dolor sit amet, consectetur ...";
   CordRep* rep = MakeFlat(value);
   EXPECT_EQ(EdgeData(rep), value);
   CordRep::Unref(rep);
 }
 
 TEST(CordDataEdgeTest, EdgeDataOnExternal) {
-  absl::string_view value = "Lorem ipsum dolor sit amet, consectetur ...";
+  std::string_view value = "Lorem ipsum dolor sit amet, consectetur ...";
   CordRep* rep = MakeExternal(value);
   EXPECT_EQ(EdgeData(rep), value);
   CordRep::Unref(rep);
 }
 
 TEST(CordDataEdgeTest, EdgeDataOnSubstringOfFlat) {
-  absl::string_view value = "Lorem ipsum dolor sit amet, consectetur ...";
+  std::string_view value = "Lorem ipsum dolor sit amet, consectetur ...";
   CordRep* rep = MakeFlat(value);
   CordRep* substr = MakeSubstring(1, 20, rep);
   EXPECT_EQ(EdgeData(substr), value.substr(1, 20));
@@ -93,7 +94,7 @@ TEST(CordDataEdgeTest, EdgeDataOnSubstringOfFlat) {
 }
 
 TEST(CordDataEdgeTest, EdgeDataOnSubstringOfExternal) {
-  absl::string_view value = "Lorem ipsum dolor sit amet, consectetur ...";
+  std::string_view value = "Lorem ipsum dolor sit amet, consectetur ...";
   CordRep* rep = MakeExternal(value);
   CordRep* substr = MakeSubstring(1, 20, rep);
   EXPECT_EQ(EdgeData(substr), value.substr(1, 20));

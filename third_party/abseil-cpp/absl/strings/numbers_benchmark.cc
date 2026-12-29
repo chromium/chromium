@@ -17,6 +17,7 @@
 #include <limits>
 #include <random>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -25,7 +26,6 @@
 #include "absl/random/random.h"
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "benchmark/benchmark.h"
 
 namespace {
@@ -206,13 +206,13 @@ void BM_SimpleAtoi_MixedLen(benchmark::State& state) {
   static_assert(std::numeric_limits<T>::digits10 > 0);
   constexpr uint32_t kMaxDig =
       static_cast<uint32_t>(std::numeric_limits<T>::digits10);
-  static constexpr absl::string_view kDigits = "123456789012345678";
+  static constexpr std::string_view kDigits = "123456789012345678";
   static_assert(kMaxDig <= kDigits.size());
   T value = 0;
   uint32_t st = 1;
   for (auto _ : state) {
     st = Xorshift32(st);
-    absl::string_view sv = kDigits.substr(0, 1 + (st % kMaxDig));
+    std::string_view sv = kDigits.substr(0, 1 + (st % kMaxDig));
     // Prevent folding the contents or known length bound under LTO/FDO.
     benchmark::DoNotOptimize(sv);
     benchmark::DoNotOptimize(absl::SimpleAtoi(sv, &value));
@@ -227,7 +227,7 @@ void BM_SimpleAtoi_Negative(benchmark::State& state) {
       absl::StrCat("-", std::string(static_cast<size_t>(state.range(0)), '7'));
   int64_t value = 0;
   for (auto _ : state) {
-    absl::string_view sv = str;
+    std::string_view sv = str;
     benchmark::DoNotOptimize(sv);
     benchmark::DoNotOptimize(absl::SimpleAtoi(sv, &value));
     benchmark::DoNotOptimize(value);
@@ -291,7 +291,7 @@ void BM_SimpleAtof(benchmark::State& state) {
     }
   }
 }
-BENCHMARK_TEMPLATE(BM_SimpleAtof, absl::string_view)
+BENCHMARK_TEMPLATE(BM_SimpleAtof, std::string_view)
     ->ArgPair(10, 1)
     ->ArgPair(10, 2)
     ->ArgPair(10, 4)
@@ -321,7 +321,7 @@ void BM_SimpleAtod(benchmark::State& state) {
     }
   }
 }
-BENCHMARK_TEMPLATE(BM_SimpleAtod, absl::string_view)
+BENCHMARK_TEMPLATE(BM_SimpleAtod, std::string_view)
     ->ArgPair(10, 1)
     ->ArgPair(10, 2)
     ->ArgPair(10, 4)

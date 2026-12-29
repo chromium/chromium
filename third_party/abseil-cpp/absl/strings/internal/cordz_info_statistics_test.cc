@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <iostream>
 #include <random>
+#include <string_view>
 #include <vector>
 
 #include "gmock/gmock.h"
@@ -33,7 +34,6 @@
 #include "absl/strings/internal/cordz_statistics.h"
 #include "absl/strings/internal/cordz_update_scope.h"
 #include "absl/strings/internal/cordz_update_tracker.h"
-#include "absl/strings/string_view.h"
 #include "absl/synchronization/internal/thread_pool.h"
 #include "absl/synchronization/notification.h"
 #include "absl/time/clock.h"
@@ -70,7 +70,7 @@ CordRepFlat* Flat(size_t size) {
 // Creates an external of the specified length
 CordRepExternal* External(size_t length = 512) {
   return static_cast<CordRepExternal*>(
-      NewExternalRep(absl::string_view("", length), [](absl::string_view) {}));
+      NewExternalRep(std::string_view("", length), [](std::string_view) {}));
 }
 
 // Creates a substring on the provided rep of length - 1

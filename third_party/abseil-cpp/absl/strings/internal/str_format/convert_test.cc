@@ -50,7 +50,6 @@
 #include "absl/strings/numbers.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 namespace absl {
@@ -323,7 +322,6 @@ TEST_F(FormatConvertTest, BasicString) {
   TestStringConvert("hello");  // As char array.
   TestStringConvert(static_cast<const char*>("hello"));
   TestStringConvert(std::string("hello"));
-  TestStringConvert(string_view("hello"));
   TestStringConvert(std::string_view("hello"));
 
 #if GTEST_HAS_STD_WSTRING
@@ -1021,10 +1019,10 @@ TEST_F(FormatConvertTest, Double) {
 
 TEST_F(FormatConvertTest, ScientificZeroPadding) {
   struct Case {
-    absl::string_view format;
+    std::string_view format;
     // Positive and negative expected prefixes.
-    absl::string_view positive;
-    absl::string_view negative;
+    std::string_view positive;
+    std::string_view negative;
   } cases[] = {
       {"%010.0e", "000003e", "-00003e"},  {"%010.1g", "000003e", "-00003e"},
       {"%010.0E", "000003E", "-00003E"},  {"%010.1G", "000003E", "-00003E"},
@@ -1035,7 +1033,7 @@ TEST_F(FormatConvertTest, ScientificZeroPadding) {
 
   // These exact values exercise both slow scientific conversion paths.
   for (double value : {0x1p128, 0x1p-128}) {
-    const absl::string_view exponent = value > 1 ? "+38" : "-39";
+    const std::string_view exponent = value > 1 ? "+38" : "-39";
     for (const auto& c : cases) {
       SCOPED_TRACE(absl::StrCat(value, ", ", c.format));
       EXPECT_EQ(
@@ -1361,11 +1359,11 @@ TEST_F(FormatConvertTest, LongDoubleRoundA) {
 // We don't actually store the results. This is just to exercise the rest of the
 // machinery.
 struct NullSink {
-  friend void AbslFormatFlush(NullSink *, string_view) {}
+  friend void AbslFormatFlush(NullSink*, std::string_view) {}
 };
 
 template <typename... T>
-bool FormatWithNullSink(absl::string_view fmt, const T &... a) {
+bool FormatWithNullSink(std::string_view fmt, const T&... a) {
   NullSink sink;
   FormatArgImpl args[] = {FormatArgImpl(a)...};
   return FormatUntyped(&sink, UntypedFormatSpecImpl(fmt), absl::MakeSpan(args));

@@ -15,10 +15,10 @@
 #include "absl/flags/flag.h"
 
 #include <string>
+#include <string_view>
 
 #include "gtest/gtest.h"
 #include "absl/flags/reflection.h"
-#include "absl/strings/string_view.h"
 #include "absl/time/civil_time.h"
 #include "absl/time/time.h"
 
@@ -40,14 +40,14 @@ ABSL_FLAG(absl::Time, test_time_flag, absl::InfinitePast(),
 
 namespace {
 
-bool SetFlagValue(absl::string_view flag_name, absl::string_view value) {
+bool SetFlagValue(std::string_view flag_name, std::string_view value) {
   auto* flag = absl::FindCommandLineFlag(flag_name);
   if (!flag) return false;
   std::string err;
   return flag->ParseFrom(value, &err);
 }
 
-bool GetFlagValue(absl::string_view flag_name, std::string& value) {
+bool GetFlagValue(std::string_view flag_name, std::string& value) {
   auto* flag = absl::FindCommandLineFlag(flag_name);
   if (!flag) return false;
   value = flag->CurrentValue();

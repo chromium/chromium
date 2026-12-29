@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -24,7 +25,6 @@
 #include "gtest/gtest.h"
 #include "absl/hash/hash.h"
 #include "absl/strings/escaping.h"
-#include "absl/strings/string_view.h"
 
 #ifndef UPDATE_GOLDEN
 #define UPDATE_GOLDEN 0
@@ -42,7 +42,7 @@ namespace {
 // Returns a non-empty skip reason when golden data is not maintained for the
 // current platform. Returning the reason from a helper avoids unreachable-code
 // warnings after GTEST_SKIP().
-absl::string_view GoldenSkipReason() {
+std::string_view GoldenSkipReason() {
 #if ABSL_HASH_INTERNAL_SKIP_GOLDEN
   return "We only maintain golden data for little endian 64 bit systems with "
          "128 bit intrinsics.";
@@ -54,7 +54,7 @@ absl::string_view GoldenSkipReason() {
 TEST(LowLevelHashTest, VerifyGolden) {
   constexpr size_t kNumShortCases = 95;
   static struct {
-    absl::string_view base64_data;
+    std::string_view base64_data;
     uint64_t seed;
   } cases[kNumShortCases] = {
       {"VprUGNH+5NnNRaORxgH/ySrZFQFDL+4VAodhfBNinmn8cg==",
@@ -401,7 +401,7 @@ TEST(LowLevelHashTest, VerifyGolden) {
       sizeof(kLongInputLengths) / sizeof(kLongInputLengths[0]);
   constexpr size_t kNumGoldenOutputs = kNumShortCases + kNumLongCases;
 
-  if (const absl::string_view skip_reason = GoldenSkipReason();
+  if (const std::string_view skip_reason = GoldenSkipReason();
       !skip_reason.empty()) {
     GTEST_SKIP() << skip_reason;
   }
@@ -556,7 +556,7 @@ TEST(LowLevelHashTest, VerifyGolden) {
   }
   ASSERT_EQ(inputs.size(), kNumGoldenOutputs);
 
-  auto hash_fn = [](absl::string_view s, uint64_t state) {
+  auto hash_fn = [](std::string_view s, uint64_t state) {
     return absl::hash_internal::CombineLargeContiguousImplOn64BitLengthGt32(
         state, reinterpret_cast<const unsigned char*>(s.data()), s.size());
   };

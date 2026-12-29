@@ -14,9 +14,6 @@
 
 #include "absl/crc/internal/crc_cord_state.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <string>
 #include <utility>
 
 #include "gtest/gtest.h"
@@ -26,10 +23,64 @@ namespace {
 
 TEST(CrcCordState, Default) {
   absl::crc_internal::CrcCordState state;
+  const absl::crc_internal::CrcCordState::Rep* empty_rep = &state.rep();
   EXPECT_TRUE(state.IsNormalized());
   EXPECT_EQ(state.Checksum(), absl::crc32c_t{0});
   state.Normalize();
+  EXPECT_EQ(&state.rep(), empty_rep);
   EXPECT_EQ(state.Checksum(), absl::crc32c_t{0});
+}
+
+TEST(CrcCordState, DefaultSharesEmptyRepAndDetachesOnMutation) {
+  absl::crc_internal::CrcCordState a;
+  absl::crc_internal::CrcCordState b;
+  const absl::crc_internal::CrcCordState::Rep* empty_rep = &a.rep();
+  EXPECT_EQ(&b.rep(), empty_rep);
+
+  absl::crc_internal::CrcCordState::Rep* rep = a.mutable_rep();
+  rep->prefix_crc.push_back(
+      absl::crc_internal::CrcCordState::PrefixCrc(1000, absl::crc32c_t{1000}));
+  EXPECT_NE(&a.rep(), empty_rep);
+  EXPECT_EQ(a.Checksum(), absl::crc32c_t{1000});
+  EXPECT_EQ(b.Checksum(), absl::crc32c_t{0});
+}
+
+TEST(CrcCordState, CopyAndAssignEmptyStatesShareEmptyRep) {
+  absl::crc_internal::CrcCordState empty;
+  const absl::crc_internal::CrcCordState::Rep* empty_rep = &empty.rep();
+
+  absl::crc_internal::CrcCordState non_empty;
+  non_empty.mutable_rep()->prefix_crc.push_back(
+      absl::crc_internal::CrcCordState::PrefixCrc(1000, absl::crc32c_t{1000}));
+
+  absl::crc_internal::CrcCordState copy = empty;
+  EXPECT_EQ(&copy.rep(), empty_rep);
+
+  copy = non_empty;
+  EXPECT_EQ(&copy.rep(), &non_empty.rep());
+
+  copy = empty;
+  EXPECT_EQ(&copy.rep(), empty_rep);
+}
+
+TEST(CrcCordState, SharedNonEmptyStateDetachesOnMutationAndReusesWhenUnique) {
+  absl::crc_internal::CrcCordState orig;
+  absl::crc_internal::CrcCordState::Rep* orig_rep = orig.mutable_rep();
+  orig_rep->prefix_crc.push_back(
+      absl::crc_internal::CrcCordState::PrefixCrc(1000, absl::crc32c_t{1000}));
+
+  absl::crc_internal::CrcCordState copy = orig;
+  EXPECT_EQ(&copy.rep(), orig_rep);
+
+  absl::crc_internal::CrcCordState::Rep* copy_rep = copy.mutable_rep();
+  EXPECT_NE(copy_rep, orig_rep);
+  EXPECT_EQ(copy.Checksum(), absl::crc32c_t{1000});
+  copy_rep->prefix_crc.push_back(
+      absl::crc_internal::CrcCordState::PrefixCrc(2000, absl::crc32c_t{2000}));
+
+  EXPECT_EQ(orig.Checksum(), absl::crc32c_t{1000});
+  EXPECT_EQ(orig.mutable_rep(), orig_rep);
+  EXPECT_EQ(copy.Checksum(), absl::crc32c_t{2000});
 }
 
 TEST(CrcCordState, Normalize) {
@@ -79,6 +130,7 @@ TEST(CrcCordState, UnsharedSelfCopy) {
 }
 
 TEST(CrcCordState, Move) {
+  const absl::crc_internal::CrcCordState empty;
   absl::crc_internal::CrcCordState state;
   auto* rep = state.mutable_rep();
   rep->prefix_crc.push_back(
@@ -86,6 +138,24 @@ TEST(CrcCordState, Move) {
 
   absl::crc_internal::CrcCordState moved = std::move(state);
   EXPECT_EQ(moved.Checksum(), absl::crc32c_t{1000});
+  EXPECT_EQ(&state.rep(), &empty.rep());  // NOLINT(bugprone-use-after-move)
+}
+
+TEST(CrcCordState, MoveAssign) {
+  const absl::crc_internal::CrcCordState empty;
+  absl::crc_internal::CrcCordState src;
+  absl::crc_internal::CrcCordState::Rep* src_rep = src.mutable_rep();
+  src_rep->prefix_crc.push_back(
+      absl::crc_internal::CrcCordState::PrefixCrc(1000, absl::crc32c_t{1000}));
+
+  absl::crc_internal::CrcCordState dst;
+  dst.mutable_rep()->prefix_crc.push_back(
+      absl::crc_internal::CrcCordState::PrefixCrc(500, absl::crc32c_t{500}));
+
+  dst = std::move(src);
+  EXPECT_EQ(dst.mutable_rep(), src_rep);
+  EXPECT_EQ(dst.Checksum(), absl::crc32c_t{1000});
+  EXPECT_EQ(&src.rep(), &empty.rep());  // NOLINT(bugprone-use-after-move)
 }
 
 TEST(CrcCordState, UnsharedSelfMove) {
@@ -102,8 +172,13 @@ TEST(CrcCordState, UnsharedSelfMove) {
 
 TEST(CrcCordState, PoisonDefault) {
   absl::crc_internal::CrcCordState state;
+  const absl::crc_internal::CrcCordState::Rep* empty_rep = &state.rep();
   state.Poison();
+  EXPECT_NE(&state.rep(), empty_rep);
   EXPECT_NE(state.Checksum(), absl::crc32c_t{0});
+
+  const absl::crc_internal::CrcCordState fresh;
+  EXPECT_EQ(fresh.Checksum(), absl::crc32c_t{0});
 }
 
 TEST(CrcCordState, PoisonData) {

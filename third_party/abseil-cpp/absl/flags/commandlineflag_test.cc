@@ -18,6 +18,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -29,7 +30,6 @@
 #include "absl/memory/memory.h"
 #include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 ABSL_FLAG(int, int_flag, 201, "int_flag help");
 ABSL_FLAG(std::string, string_flag, "dflt",
@@ -44,7 +44,7 @@ using CustomIntAlias = int;
 using CustomStringListAlias = std::vector<std::string>;
 
 struct CustomFlagUDT {};
-bool AbslParseFlag(absl::string_view, CustomFlagUDT*, std::string*) {
+bool AbslParseFlag(std::string_view, CustomFlagUDT*, std::string*) {
   return true;
 }
 std::string AbslUnparseFlag(const CustomFlagUDT&) { return ""; }
@@ -77,7 +77,7 @@ class CommandLineFlagTest : public testing::Test {
   void TearDown() override { flag_saver_.reset(); }
 
  private:
-  static std::string NormalizeFileName(absl::string_view fname) {
+  static std::string NormalizeFileName(std::string_view fname) {
 #ifdef _WIN32
     std::string normalized(fname);
     std::replace(normalized.begin(), normalized.end(), '\\', '/');

@@ -87,7 +87,7 @@ struct StrongGuaranteeTagType {};
 // exceptions specifically thrown by ThrowingValue.
 class TestException {
  public:
-  explicit TestException(absl::string_view msg) : msg_(msg) {}
+  explicit TestException(std::string_view msg) : msg_(msg) {}
   virtual ~TestException() {}
   virtual const char* what() const noexcept { return msg_.c_str(); }
 
@@ -102,7 +102,7 @@ class TestException {
 // bad_alloc exception in TestExceptionSafety.
 class TestBadAllocException : public std::bad_alloc, public TestException {
  public:
-  explicit TestBadAllocException(absl::string_view msg) : TestException(msg) {}
+  explicit TestBadAllocException(std::string_view msg) : TestException(msg) {}
   using TestException::what;
 };
 
@@ -114,7 +114,7 @@ inline void SetCountdown(int i = 0) { countdown = i; }
 // Sets the countdown to the terminal value -1
 inline void UnsetCountdown() { SetCountdown(-1); }
 
-void MaybeThrow(absl::string_view msg, bool throw_bad_alloc = false);
+void MaybeThrow(std::string_view msg, bool throw_bad_alloc = false);
 
 testing::AssertionResult FailureMessage(const TestException& e,
                                         int countdown) noexcept;
@@ -224,7 +224,8 @@ extern exceptions_internal::StrongGuaranteeTagType strong_guarantee;
 // instrumented to throw at a controlled time.
 class ThrowingBool {
  public:
-  ThrowingBool(bool b) noexcept : b_(b) {}  // NOLINT(runtime/explicit)
+  // NOLINTNEXTLINE(google-explicit-constructor)
+  ThrowingBool(bool b) noexcept : b_(b) {}
   operator bool() const {                   // NOLINT
     exceptions_internal::MaybeThrow(ABSL_INTERNAL_PRETTY_FUNCTION);
     return b_;
@@ -785,7 +786,7 @@ class ThrowingAllocator : private exceptions_internal::TrackedObject {
     if (*dummy_ < 0) std::abort();
   }
 
-  void ReadStateAndMaybeThrow(absl::string_view msg) const {
+  void ReadStateAndMaybeThrow(std::string_view msg) const {
     if (!IsSpecified(AllocSpec::kNoThrowAllocate)) {
       exceptions_internal::MaybeThrow(
           absl::Substitute("Allocator id $0 threw from $1", *dummy_, msg));

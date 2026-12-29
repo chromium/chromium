@@ -18,6 +18,7 @@
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -28,7 +29,6 @@
 #include "absl/base/log_severity.h"
 #include "absl/log/internal/test_helpers.h"
 #include "absl/log/log_entry.h"
-#include "absl/strings/string_view.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
 
@@ -48,15 +48,13 @@ using ::testing::Property;
 using ::testing::ResultOf;
 using ::testing::Truly;
 
-class AsStringImpl final
-    : public MatcherInterface<absl::string_view> {
+class AsStringImpl final : public MatcherInterface<std::string_view> {
  public:
   explicit AsStringImpl(
       const Matcher<const std::string&>& str_matcher)
       : str_matcher_(str_matcher) {}
-  bool MatchAndExplain(
-      absl::string_view actual,
-      MatchResultListener* listener) const override {
+  bool MatchAndExplain(std::string_view actual,
+                       MatchResultListener* listener) const override {
     return str_matcher_.MatchAndExplain(std::string(actual), listener);
   }
   void DescribeTo(std::ostream* os) const override {
@@ -71,12 +69,11 @@ class AsStringImpl final
   const Matcher<const std::string&> str_matcher_;
 };
 
-class MatchesOstreamImpl final
-    : public MatcherInterface<absl::string_view> {
+class MatchesOstreamImpl final : public MatcherInterface<std::string_view> {
  public:
   explicit MatchesOstreamImpl(std::string expected)
       : expected_(std::move(expected)) {}
-  bool MatchAndExplain(absl::string_view actual,
+  bool MatchAndExplain(std::string_view actual,
                        MatchResultListener*) const override {
     return actual == expected_;
   }
@@ -95,19 +92,19 @@ class MatchesOstreamImpl final
 };
 }  // namespace
 
-Matcher<absl::string_view> AsString(
+Matcher<std::string_view> AsString(
     const Matcher<const std::string&>& str_matcher) {
   return MakeMatcher(new AsStringImpl(str_matcher));
 }
 
 Matcher<const absl::LogEntry&> SourceFilename(
-    const Matcher<absl::string_view>& source_filename) {
+    const Matcher<std::string_view>& source_filename) {
   return Property("source_filename", &absl::LogEntry::source_filename,
                   source_filename);
 }
 
 Matcher<const absl::LogEntry&> SourceBasename(
-    const Matcher<absl::string_view>& source_basename) {
+    const Matcher<std::string_view>& source_basename) {
   return Property("source_basename", &absl::LogEntry::source_basename,
                   source_basename);
 }
@@ -143,37 +140,36 @@ Matcher<const absl::LogEntry&> ThreadID(
 }
 
 Matcher<const absl::LogEntry&> TextMessageWithPrefixAndNewline(
-    const Matcher<absl::string_view>&
-        text_message_with_prefix_and_newline) {
+    const Matcher<std::string_view>& text_message_with_prefix_and_newline) {
   return Property("text_message_with_prefix_and_newline",
                   &absl::LogEntry::text_message_with_prefix_and_newline,
                   text_message_with_prefix_and_newline);
 }
 
 Matcher<const absl::LogEntry&> TextMessageWithPrefix(
-    const Matcher<absl::string_view>& text_message_with_prefix) {
+    const Matcher<std::string_view>& text_message_with_prefix) {
   return Property("text_message_with_prefix",
                   &absl::LogEntry::text_message_with_prefix,
                   text_message_with_prefix);
 }
 
 Matcher<const absl::LogEntry&> TextMessage(
-    const Matcher<absl::string_view>& text_message) {
+    const Matcher<std::string_view>& text_message) {
   return Property("text_message", &absl::LogEntry::text_message, text_message);
 }
 
 Matcher<const absl::LogEntry&> TextPrefix(
-    const Matcher<absl::string_view>& text_prefix) {
+    const Matcher<std::string_view>& text_prefix) {
   return ResultOf(
       [](const absl::LogEntry& entry) {
-        absl::string_view msg = entry.text_message_with_prefix();
+        std::string_view msg = entry.text_message_with_prefix();
         msg.remove_suffix(entry.text_message().size());
         return msg;
       },
       text_prefix);
 }
 Matcher<const absl::LogEntry&> RawEncodedMessage(
-    const Matcher<absl::string_view>& raw_encoded_message) {
+    const Matcher<std::string_view>& raw_encoded_message) {
   return Property("encoded_message", &absl::LogEntry::encoded_message,
                   raw_encoded_message);
 }
@@ -184,12 +180,11 @@ Matcher<const absl::LogEntry&> Verbosity(
 }
 
 Matcher<const absl::LogEntry&> Stacktrace(
-    const Matcher<absl::string_view>& stacktrace) {
+    const Matcher<std::string_view>& stacktrace) {
   return Property("stacktrace", &absl::LogEntry::stacktrace, stacktrace);
 }
 
-Matcher<absl::string_view> MatchesOstream(
-    const std::ostringstream& stream) {
+Matcher<std::string_view> MatchesOstream(const std::ostringstream& stream) {
   return MakeMatcher(new MatchesOstreamImpl(stream.str()));
 }
 

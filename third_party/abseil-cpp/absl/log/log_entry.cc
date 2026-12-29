@@ -19,11 +19,11 @@
 #include <iomanip>
 #include <ios>
 #include <ostream>
+#include <string_view>
 
 #include "absl/base/config.h"
 #include "absl/log/internal/proto.h"
 #include "absl/strings/escaping.h"
-#include "absl/strings/string_view.h"
 #include "absl/time/time.h"
 #include "absl/types/span.h"
 
@@ -63,9 +63,9 @@ enum Severity : int {
   FATAL = 1100,
 };
 
-void PrintEscapedRangeTo(const absl::string_view str,
-                         const absl::string_view substr, std::ostream* os) {
-  const absl::string_view head =
+void PrintEscapedRangeTo(const std::string_view str,
+                         const std::string_view substr, std::ostream* os) {
+  const std::string_view head =
       str.substr(0, static_cast<size_t>(substr.data() - str.data()));
   const char old_fill = os->fill();
   const auto old_flags = os->flags();
@@ -88,7 +88,7 @@ void PrintEscapedRangeTo(const absl::string_view str,
 }
 }  // namespace
 void PrintTo(const LogEntry& entry, std::ostream* os) {
-  auto text_message_with_prefix_and_newline_and_nul = absl::string_view(
+  auto text_message_with_prefix_and_newline_and_nul = std::string_view(
       entry.text_message_with_prefix_and_newline_and_nul_.data(),
       entry.text_message_with_prefix_and_newline_and_nul_.size());
   *os << "LogEntry {\n"
@@ -129,7 +129,7 @@ void PrintTo(const LogEntry& entry, std::ostream* os) {
   PrintEscapedRangeTo(
       text_message_with_prefix_and_newline_and_nul,
       // NOLINTNEXTLINE(bugprone-string-constructor)
-      absl::string_view(entry.text_message_with_prefix_and_newline_c_str(), 0),
+      std::string_view(entry.text_message_with_prefix_and_newline_c_str(), 0),
       os);
   *os << "\n"
       << "  encoded_message (raw): \""

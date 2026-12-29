@@ -36,13 +36,13 @@ namespace log_internal {
 
 class [[nodiscard]] AsLiteralImpl final {
  public:
-  explicit AsLiteralImpl(absl::string_view str ABSL_ATTRIBUTE_LIFETIME_BOUND)
+  explicit AsLiteralImpl(std::string_view str ABSL_ATTRIBUTE_LIFETIME_BOUND)
       : str_(str) {}
   AsLiteralImpl(const AsLiteralImpl&) = default;
   AsLiteralImpl& operator=(const AsLiteralImpl&) = default;
 
  private:
-  absl::string_view str_;
+  std::string_view str_;
 
   friend std::ostream& operator<<(std::ostream& os,
                                   AsLiteralImpl&& as_literal) {
@@ -69,12 +69,12 @@ template <StructuredStringType str_type>
 class [[nodiscard]] AsStructuredStringTypeImpl final {
  public:
   constexpr AsStructuredStringTypeImpl(
-      absl::string_view str ABSL_ATTRIBUTE_LIFETIME_BOUND,
+      std::string_view str ABSL_ATTRIBUTE_LIFETIME_BOUND,
       StructuredProtoField field ABSL_ATTRIBUTE_LIFETIME_BOUND)
       : str_(str), field_(field) {}
 
  private:
-  absl::string_view str_;
+  std::string_view str_;
   StructuredProtoField field_;
 
   friend std::ostream& operator<<(std::ostream& os,

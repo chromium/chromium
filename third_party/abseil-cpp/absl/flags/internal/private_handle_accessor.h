@@ -44,17 +44,17 @@ class PrivateHandleAccessor {
 
   // Access to CommandLineFlag::ValidateInputValue.
   static bool ValidateInputValue(const CommandLineFlag& flag,
-                                 absl::string_view value);
+                                 std::string_view value);
 
   // Access to CommandLineFlag::CheckDefaultValueParsingRoundtrip.
   static void CheckDefaultValueParsingRoundtrip(const CommandLineFlag& flag);
 
-  static bool ParseFrom(CommandLineFlag& flag, absl::string_view value,
+  static bool ParseFrom(CommandLineFlag& flag, std::string_view value,
                         flags_internal::FlagSettingMode set_mode,
                         flags_internal::ValueSource source, std::string& error);
 
   // Access to CommandLineFlag::TypeName.
-  static absl::string_view TypeName(const CommandLineFlag& flag);
+  static std::string_view TypeName(const CommandLineFlag& flag);
 };
 
 }  // namespace flags_internal

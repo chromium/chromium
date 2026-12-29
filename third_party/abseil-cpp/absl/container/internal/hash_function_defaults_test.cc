@@ -27,14 +27,13 @@
 
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
-#include "absl/base/port.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/container/flat_hash_set.h"
+#include "absl/container/hash_container_defaults.h"
 #include "absl/hash/hash.h"
 #include "absl/random/random.h"
 #include "absl/strings/cord.h"
 #include "absl/strings/cord_test_helpers.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -86,7 +85,7 @@ TEST(Hash, Enum) {
   }
 }
 
-using StringTypes = ::testing::Types<std::string, absl::string_view>;
+using StringTypes = ::testing::Types<std::string, std::string_view>;
 
 template <class T>
 struct EqString : ::testing::Test {
@@ -105,19 +104,19 @@ TYPED_TEST_SUITE(HashString, StringTypes);
 TYPED_TEST(EqString, Works) {
   auto eq = this->key_eq;
   EXPECT_TRUE(eq("a", "a"));
-  EXPECT_TRUE(eq("a", absl::string_view("a")));
+  EXPECT_TRUE(eq("a", std::string_view("a")));
   EXPECT_TRUE(eq("a", std::string("a")));
   EXPECT_FALSE(eq("a", "b"));
-  EXPECT_FALSE(eq("a", absl::string_view("b")));
+  EXPECT_FALSE(eq("a", std::string_view("b")));
   EXPECT_FALSE(eq("a", std::string("b")));
 }
 
 TYPED_TEST(HashString, Works) {
   auto hash = this->hasher;
   auto h = hash("a");
-  EXPECT_EQ(h, hash(absl::string_view("a")));
+  EXPECT_EQ(h, hash(std::string_view("a")));
   EXPECT_EQ(h, hash(std::string("a")));
-  EXPECT_NE(h, hash(absl::string_view("b")));
+  EXPECT_NE(h, hash(std::string_view("b")));
   EXPECT_NE(h, hash(std::string("b")));
 }
 
@@ -376,9 +375,9 @@ TYPED_TEST(HashPointer, Works) {
 
 TEST(EqCord, Works) {
   hash_default_eq<absl::Cord> eq;
-  const absl::string_view a_string_view = "a";
+  const std::string_view a_string_view = "a";
   const absl::Cord a_cord(a_string_view);
-  const absl::string_view b_string_view = "b";
+  const std::string_view b_string_view = "b";
   const absl::Cord b_cord(b_string_view);
 
   EXPECT_TRUE(eq(a_cord, a_cord));
@@ -391,9 +390,9 @@ TEST(EqCord, Works) {
 
 TEST(HashCord, Works) {
   hash_default_hash<absl::Cord> hash;
-  const absl::string_view a_string_view = "a";
+  const std::string_view a_string_view = "a";
   const absl::Cord a_cord(a_string_view);
-  const absl::string_view b_string_view = "b";
+  const std::string_view b_string_view = "b";
   const absl::Cord b_cord(b_string_view);
 
   EXPECT_EQ(hash(a_cord), hash(a_cord));
@@ -401,7 +400,7 @@ TEST(HashCord, Works) {
   EXPECT_EQ(hash(a_string_view), hash(a_cord));
   EXPECT_EQ(hash(b_string_view), hash(b_cord));
   EXPECT_EQ(hash(absl::Cord("")), hash(""));
-  EXPECT_EQ(hash(absl::Cord()), hash(absl::string_view()));
+  EXPECT_EQ(hash(absl::Cord()), hash(std::string_view()));
 
   EXPECT_NE(hash(a_cord), hash(b_cord));
   EXPECT_NE(hash(a_cord), hash(b_string_view));
@@ -409,7 +408,7 @@ TEST(HashCord, Works) {
   EXPECT_NE(hash(a_string_view), hash(b_string_view));
 }
 
-void NoOpReleaser(absl::string_view data, void* arg) {}
+void NoOpReleaser(std::string_view data, void* arg) {}
 
 TEST(HashCord, FragmentedCordWorks) {
   hash_default_hash<absl::Cord> hash;
@@ -448,21 +447,21 @@ TEST(HashCord, RandomCord) {
   }
 }
 
-// Cartesian product of (std::string, absl::string_view)
-// with (std::string, absl::string_view, const char*, absl::Cord).
+// Cartesian product of (std::string, std::string_view)
+// with (std::string, std::string_view, const char*, absl::Cord).
 using StringTypesCartesianProduct = Types<
     // clang-format off
     std::pair<absl::Cord, std::string>,
-    std::pair<absl::Cord, absl::string_view>,
+    std::pair<absl::Cord, std::string_view>,
     std::pair<absl::Cord, absl::Cord>,
     std::pair<absl::Cord, const char*>,
 
     std::pair<std::string, absl::Cord>,
-    std::pair<absl::string_view, absl::Cord>,
+    std::pair<std::string_view, absl::Cord>,
 
-    std::pair<absl::string_view, std::string>,
-    std::pair<absl::string_view, absl::string_view>,
-    std::pair<absl::string_view, const char*>>;
+    std::pair<std::string_view, std::string>,
+    std::pair<std::string_view, std::string_view>,
+    std::pair<std::string_view, const char*>>;
 // clang-format on
 
 constexpr char kFirstString[] = "abc123";
@@ -636,12 +635,8 @@ ABSL_NAMESPACE_END
 }  // namespace absl
 
 enum Hash : size_t {
-  kStd = 0x1,  // std::hash
-#ifdef _MSC_VER
-  kExtension = kStd,  // In MSVC, std::hash == ::hash
-#else                 // _MSC_VER
+  kStd = 0x1,        // std::hash
   kExtension = 0x2,  // ::hash (GCC extension)
-#endif                // _MSC_VER
 };
 
 // H is a bitmask of Hash enumerations.
@@ -674,6 +669,31 @@ size_t Hash(const T& v) {
 
 TEST(Delegate, HashDispatch) {
   EXPECT_EQ(Hash(kStd), Hash(Hashable<kStd>()));
+}
+
+TEST(IsAbslHash, Works) {
+  struct TypeWithDefaultStringHash {
+    using absl_container_hash = DefaultHashContainerHash<std::string_view>;
+  };
+  struct CustomHash {
+    size_t operator()(int x) const { return static_cast<size_t>(x); }
+  };
+
+  EXPECT_TRUE((IsAbslHash<absl::Hash<int>, int>()));
+  EXPECT_TRUE((IsAbslHash<hash_default_hash<int>, int>()));
+  EXPECT_TRUE((IsAbslHash<absl::Hash<int>, const int>()));
+  EXPECT_TRUE((IsAbslHash<hash_default_hash<int>, const int>()));
+  EXPECT_TRUE((IsAbslHash<hash_default_hash<std::string>, std::string>()));
+  EXPECT_TRUE((IsAbslHash<hash_default_hash<std::wstring>, std::wstring>()));
+  EXPECT_TRUE((IsAbslHash<hash_default_hash<int*>, int*>()));
+  EXPECT_TRUE((IsAbslHash<hash_default_hash<std::unique_ptr<int>>,
+                          std::unique_ptr<int>>()));
+  EXPECT_TRUE((IsAbslHash<absl::TransparentHash<int, int64_t>, int>()));
+  EXPECT_FALSE((IsAbslHash<hash_default_hash<TypeWithAbslContainerHash>,
+                           TypeWithAbslContainerHash>()));
+  EXPECT_TRUE((IsAbslHash<hash_default_hash<TypeWithDefaultStringHash>,
+                          TypeWithDefaultStringHash>()));
+  EXPECT_FALSE((IsAbslHash<CustomHash, int>()));
 }
 
 }  // namespace

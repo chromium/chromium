@@ -18,6 +18,7 @@
 #include <cassert>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 #include "absl/base/attributes.h"
@@ -26,7 +27,6 @@
 #include "absl/log/log_entry.h"
 #include "absl/strings/escaping.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "absl/time/time.h"
 
 namespace absl {
@@ -60,8 +60,8 @@ void WriteEntryToStderr::operator()(const absl::LogEntry& entry) const {
 }
 
 void WriteEntryToStderr::operator()(absl::LogSeverity severity,
-                                    absl::string_view filename,
-                                    absl::string_view log_message) const {
+                                    std::string_view filename,
+                                    std::string_view log_message) const {
   if (!message.empty()) std::cerr << message << "\n";
   const std::string source_filename = absl::CHexEscape(filename);
   const std::string text_message = absl::CHexEscape(log_message);

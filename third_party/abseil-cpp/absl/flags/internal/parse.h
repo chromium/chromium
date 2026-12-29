@@ -57,11 +57,11 @@ std::vector<char*> ParseCommandLineImpl(
 
 // Returns true if flag with specified name was either present on the original
 // command line or specified in flag file present on the original command line.
-bool WasPresentOnCommandLine(absl::string_view flag_name);
+bool WasPresentOnCommandLine(std::string_view flag_name);
 
 // Return existing flags similar to the parameter, in order to help in case of
 // misspellings.
-std::vector<std::string> GetMisspellingHints(absl::string_view flag);
+std::vector<std::string> GetMisspellingHints(std::string_view flag);
 
 // IsIndirectFlagExpansionEnabled()
 //

@@ -67,7 +67,7 @@ struct ContainerLogPolicy {
 };
 
 // Out-of-line helper for PrintAsStringWithEscaping.
-std::ostream& PrintEscapedString(std::ostream& os, absl::string_view v);
+std::ostream& PrintEscapedString(std::ostream& os, std::string_view v);
 
 // Trait to recognize a string, possibly with a custom allocator.
 template <class T>
@@ -145,7 +145,7 @@ std::ostream& PrintByte(std::ostream& os, std::byte b);
 
 template <class... Ts>
 std::ostream& PrintTuple(std::ostream& os, const std::tuple<Ts...>& tuple) {
-  absl::string_view sep = "";
+  std::string_view sep = "";
   const auto print_one = [&](const auto& v) {
     os << sep;
     (GenericPrintImpl)(os, v);
@@ -234,7 +234,7 @@ std::ostream& PrintSmartPointerContents(std::ostream& os,
 
 template <typename T>
 std::ostream& GenericPrintImpl(std::ostream& os, const T& v) {
-  if constexpr (is_any_string<T> || std::is_same_v<T, absl::string_view>) {
+  if constexpr (is_any_string<T> || std::is_same_v<T, std::string_view>) {
     // Specialization for strings: prints with plausible quoting and escaping.
     return PrintEscapedString(os, v);
   } else if constexpr (is_supported_ptr<T>) {
@@ -266,11 +266,11 @@ std::ostream& GenericPrintImpl(std::ostream& os, const T& v) {
     // For std::variant, use `std::visit(v)`
     return (PrintVariant)(os, v);
   } else if constexpr (meta_internal::Requires<const T>(
-                           [&](auto&& w) -> decltype(w.ok(), w.status(), *w) {
+                           [&](auto&& w) -> decltype(w.ok(), w.status(), * w) {
                            })) {
     return (PrintStatusOrLike)(os, v);
   } else if constexpr (meta_internal::Requires<const T>(
-                           [&](auto&& w) -> decltype(w.has_value(), *w) {})) {
+                           [&](auto&& w) -> decltype(w.has_value(), * w) {})) {
     return (PrintOptionalLike)(os, v);
   } else if constexpr (std::is_same_v<T, std::nullopt_t>) {
     // Specialization for nullopt.

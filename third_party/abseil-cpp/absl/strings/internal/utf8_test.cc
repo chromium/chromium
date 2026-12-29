@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -26,7 +27,6 @@
 #include "gtest/gtest.h"
 #include "absl/base/macros.h"
 #include "absl/base/port.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -245,13 +245,13 @@ INSTANTIATE_TEST_SUITE_P(WideCharToUtf8Conversion, WideToUtf8ParamTest,
 #define UTF8_STRING_LITERAL u8"Holá €1 你好 שָׁלוֹם 👍🏻🇺🇸👩‍❤️‍💋‍👨 中"
 // clang-format on
 
-absl::string_view GetUtf8TestString() {
+std::string_view GetUtf8TestString() {
   // `u8""` forces UTF-8 encoding; MSVC will default to e.g. CP1252 (and warn)
   // without it. However, the resulting character type differs between pre-C++20
   // (`char`) and C++20 (`char8_t`). So deduce the right character type for all
   // C++ versions, init it with UTF-8, then `memcpy()` to get the result as a
   // `char*`
-  static absl::string_view kUtf8TestString = [] {
+  static std::string_view kUtf8TestString = [] {
     using ConstChar8T = std::remove_reference_t<decltype(*u8"a")>;
     constexpr ConstChar8T kOutputUtf8[] = UTF8_STRING_LITERAL;
     static char output[sizeof kOutputUtf8];

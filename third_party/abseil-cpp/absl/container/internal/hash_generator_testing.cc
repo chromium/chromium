@@ -18,11 +18,11 @@
 #include <deque>
 #include <random>
 #include <string>
+#include <string_view>
 
 #include "absl/base/config.h"
 #include "absl/base/no_destructor.h"
 #include "absl/random/random.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -38,7 +38,7 @@ std::string Generator<std::string>::operator()() const {
   return res;
 }
 
-absl::string_view Generator<absl::string_view>::operator()() const {
+std::string_view Generator<std::string_view>::operator()() const {
   static absl::NoDestructor<std::deque<std::string>> arena;
   absl::InsecureBitGen gen;
   // NOLINTNEXTLINE(runtime/int)

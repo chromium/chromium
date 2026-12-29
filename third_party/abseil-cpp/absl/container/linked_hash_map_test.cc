@@ -19,9 +19,11 @@
 #include <cstdint>
 #include <functional>
 #include <iterator>
+#include <list>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -31,6 +33,7 @@
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
 #include "absl/base/internal/exception_testing.h"
+#include "absl/container/flat_hash_set.h"
 #include "absl/container/internal/hash_generator_testing.h"
 #include "absl/container/internal/hash_policy_testing.h"
 #include "absl/container/internal/heterogeneous_lookup_testing.h"
@@ -40,7 +43,7 @@
 #include "absl/container/internal/unordered_map_lookup_test.h"
 #include "absl/container/internal/unordered_map_members_test.h"
 #include "absl/container/internal/unordered_map_modifiers_test.h"
-#include "absl/strings/string_view.h"
+#include "absl/hash/hash.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -756,7 +759,7 @@ TEST(LinkedHashMapTest, HeterogeneousStringViewLookup) {
   map["blah"] = 3;
 
   {
-    absl::string_view lookup("foo");
+    std::string_view lookup("foo");
     auto itr = map.find(lookup);
     ASSERT_NE(itr, map.end());
     EXPECT_EQ(1, itr->second);
@@ -764,12 +767,12 @@ TEST(LinkedHashMapTest, HeterogeneousStringViewLookup) {
 
   // Not found.
   {
-    absl::string_view lookup("foobar");
+    std::string_view lookup("foobar");
     EXPECT_EQ(map.end(), map.find(lookup));
   }
 
   {
-    absl::string_view lookup("blah");
+    std::string_view lookup("blah");
     auto itr = map.find(lookup);
     ASSERT_NE(itr, map.end());
     EXPECT_EQ(3, itr->second);
@@ -1153,6 +1156,131 @@ TEST(LinkedHashMapTest, HashCountInOptBuilds) {
     dst.merge(src);
     EXPECT_LE(src_count, 200);
     EXPECT_LE(dst_count, 200);
+  }
+}
+
+TEST(LinkedHashMapTest, EmptyFunctorOptimization) {
+#if defined(_MSC_VER) && (_MSC_VER < 1929 || defined(__clang__))
+  // Older MSVC ignores the attribute, and clang-cl does not optimize nested
+  // empty subobjects.
+  GTEST_SKIP() << "ABSL_ATTRIBUTE_NO_UNIQUE_ADDRESS is not effective here.";
+#else
+  struct ExpectedIntMapLayout {
+    flat_hash_set<void*> set;
+    std::list<std::pair<const int, int>> list;
+  };
+  struct ExpectedStringMapLayout {
+    flat_hash_set<void*> set;
+    std::list<std::pair<const std::string, int>> list;
+  };
+  EXPECT_EQ((sizeof(linked_hash_map<int, int>)), sizeof(ExpectedIntMapLayout));
+  EXPECT_EQ((sizeof(linked_hash_map<std::string, int>)),
+            sizeof(ExpectedStringMapLayout));
+#endif
+}
+
+struct HashStateTrackedKey {
+  int value;
+  int* mixing_count;
+  int* standalone_count;
+
+  bool operator==(const HashStateTrackedKey& other) const {
+    return value == other.value;
+  }
+
+  template <typename H>
+  friend H AbslHashValue(H h, const HashStateTrackedKey& k) {
+    if constexpr (std::is_same_v<H, absl::hash_internal::MixingHashState>) {
+      ++(*k.mixing_count);
+    } else if constexpr (std::is_same_v<
+                             H,
+                             absl::hash_internal::StandaloneMixingHashState>) {
+      ++(*k.standalone_count);
+    }
+    return H::combine(std::move(h), k.value);
+  }
+};
+
+struct HashStateTrackedKeyView {
+  int value;
+  int* mixing_count;
+  int* standalone_count;
+
+  template <typename H>
+  friend H AbslHashValue(H h, const HashStateTrackedKeyView& k) {
+    if constexpr (std::is_same_v<H, absl::hash_internal::MixingHashState>) {
+      ++(*k.mixing_count);
+    } else if constexpr (std::is_same_v<
+                             H,
+                             absl::hash_internal::StandaloneMixingHashState>) {
+      ++(*k.standalone_count);
+    }
+    return H::combine(std::move(h), k.value);
+  }
+};
+
+struct HashStateTrackedKeyEq {
+  using is_transparent = void;
+  bool operator()(const HashStateTrackedKey& a,
+                  const HashStateTrackedKey& b) const {
+    return a.value == b.value;
+  }
+  bool operator()(const HashStateTrackedKey& a,
+                  const HashStateTrackedKeyView& b) const {
+    return a.value == b.value;
+  }
+  bool operator()(const HashStateTrackedKeyView& a,
+                  const HashStateTrackedKey& b) const {
+    return a.value == b.value;
+  }
+};
+
+TEST(LinkedHashMapTest, UsesHashWithSeedForStandardAbslHashers) {
+  {
+    int mixing = 0;
+    int standalone = 0;
+    linked_hash_map<HashStateTrackedKey, int> map;
+    map.reserve(10);
+    HashStateTrackedKey key{42, &mixing, &standalone};
+    map.emplace(key, 1);
+    EXPECT_TRUE(map.contains(key));
+    EXPECT_GT(mixing, 0);
+    EXPECT_EQ(standalone, 0);
+
+    (void)map.hash_function()(key);
+    EXPECT_EQ(standalone, 1);
+  }
+  {
+    int mixing = 0;
+    int standalone = 0;
+    linked_hash_map<
+        HashStateTrackedKey, int,
+        absl::TransparentHash<HashStateTrackedKey, HashStateTrackedKeyView>,
+        HashStateTrackedKeyEq>
+        map;
+    map.reserve(10);
+    HashStateTrackedKey key{42, &mixing, &standalone};
+    HashStateTrackedKeyView view{42, &mixing, &standalone};
+    map.emplace(key, 1);
+    EXPECT_TRUE(map.contains(view));
+    EXPECT_GT(mixing, 0);
+    EXPECT_EQ(standalone, 0);
+  }
+  {
+    struct CustomHash {
+      size_t operator()(const HashStateTrackedKey& k) const {
+        return absl::Hash<HashStateTrackedKey>{}(k);
+      }
+    };
+    int mixing = 0;
+    int standalone = 0;
+    linked_hash_map<HashStateTrackedKey, int, CustomHash> map;
+    map.reserve(10);
+    HashStateTrackedKey key{42, &mixing, &standalone};
+    map.emplace(key, 1);
+    EXPECT_TRUE(map.contains(key));
+    EXPECT_EQ(mixing, 0);
+    EXPECT_GT(standalone, 0);
   }
 }
 

@@ -20,9 +20,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <string>
+#include <string_view>
 
 #include "absl/base/config.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -38,14 +38,14 @@ std::string FlagsToString(Flags v) {
   return s;
 }
 
-bool FormatSinkImpl::PutPaddedString(string_view value, int width,
+bool FormatSinkImpl::PutPaddedString(std::string_view value, int width,
                                      int precision, bool left) {
   size_t space_remaining = 0;
   if (width >= 0)
     space_remaining = static_cast<size_t>(width);
   size_t n = value.size();
   if (precision >= 0) n = std::min(n, static_cast<size_t>(precision));
-  string_view shown(value.data(), n);
+  std::string_view shown(value.data(), n);
   space_remaining = Excess(shown.size(), space_remaining);
   if (!left) Append(space_remaining, ' ');
   Append(shown);

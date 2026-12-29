@@ -113,17 +113,18 @@ class
   uint128() = default;
 
   // Constructors from arithmetic types
-  constexpr uint128(int v);                 // NOLINT(runtime/explicit)
-  constexpr uint128(unsigned int v);        // NOLINT(runtime/explicit)
-  constexpr uint128(long v);                // NOLINT(runtime/int)
-  constexpr uint128(unsigned long v);       // NOLINT(runtime/int)
-  constexpr uint128(long long v);           // NOLINT(runtime/int)
-  constexpr uint128(unsigned long long v);  // NOLINT(runtime/int)
+  constexpr uint128(int v);            // NOLINT(google-explicit-constructor)
+  constexpr uint128(unsigned int v);   // NOLINT(google-explicit-constructor)
+  constexpr uint128(long v);           // NOLINT(*)
+  constexpr uint128(unsigned long v);  // NOLINT(*)
+  constexpr uint128(long long v);      // NOLINT(*)
+  constexpr uint128(unsigned long long v);  // NOLINT(*)
 #ifdef ABSL_HAVE_INTRINSIC_INT128
-  constexpr uint128(__int128 v);           // NOLINT(runtime/explicit)
-  constexpr uint128(unsigned __int128 v);  // NOLINT(runtime/explicit)
-#endif                                     // ABSL_HAVE_INTRINSIC_INT128
-  constexpr uint128(int128 v);             // NOLINT(runtime/explicit)
+  constexpr uint128(__int128 v);  // NOLINT(google-explicit-constructor)
+  // NOLINTNEXTLINE(google-explicit-constructor)
+  constexpr uint128(unsigned __int128 v);
+#endif                          // ABSL_HAVE_INTRINSIC_INT128
+  constexpr uint128(int128 v);  // NOLINT(google-explicit-constructor)
   explicit uint128(float v);
   explicit uint128(double v);
   explicit uint128(long double v);
@@ -352,15 +353,15 @@ class int128 {
   int128() = default;
 
   // Constructors from arithmetic types
-  constexpr int128(int v);                 // NOLINT(runtime/explicit)
-  constexpr int128(unsigned int v);        // NOLINT(runtime/explicit)
-  constexpr int128(long v);                // NOLINT(runtime/int)
-  constexpr int128(unsigned long v);       // NOLINT(runtime/int)
-  constexpr int128(long long v);           // NOLINT(runtime/int)
-  constexpr int128(unsigned long long v);  // NOLINT(runtime/int)
+  constexpr int128(int v);            // NOLINT(google-explicit-constructor)
+  constexpr int128(unsigned int v);   // NOLINT(google-explicit-constructor)
+  constexpr int128(long v);           // NOLINT(*)
+  constexpr int128(unsigned long v);  // NOLINT(*)
+  constexpr int128(long long v);      // NOLINT(*)
+  constexpr int128(unsigned long long v);  // NOLINT(*)
   constexpr explicit int128(uint128 v);
 #ifdef ABSL_HAVE_INTRINSIC_INT128
-  constexpr int128(__int128 v);  // NOLINT(runtime/explicit)
+  constexpr int128(__int128 v);  // NOLINT(google-explicit-constructor)
   constexpr explicit int128(unsigned __int128 v);
   constexpr explicit int128(float v);
   constexpr explicit int128(double v);

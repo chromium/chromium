@@ -54,7 +54,7 @@ class UntypedFormatSpecImpl {
  public:
   UntypedFormatSpecImpl() = delete;
 
-  explicit UntypedFormatSpecImpl(string_view s)
+  explicit UntypedFormatSpecImpl(std::string_view s)
       : data_(s.data()), size_(s.size()) {}
   explicit UntypedFormatSpecImpl(
       const str_format_internal::ParsedFormatBase* pc)
@@ -62,9 +62,9 @@ class UntypedFormatSpecImpl {
 
   bool has_parsed_conversion() const { return size_ == ~size_t{}; }
 
-  string_view str() const {
+  std::string_view str() const {
     assert(!has_parsed_conversion());
-    return string_view(static_cast<const char*>(data_), size_);
+    return std::string_view(static_cast<const char*>(data_), size_);
   }
   const str_format_internal::ParsedFormatBase* parsed_conversion() const {
     assert(has_parsed_conversion());
@@ -141,7 +141,7 @@ class FormatSpecTemplate
                        "Format specified does not match the arguments passed.");
 
   template <typename T = void>
-  FormatSpecTemplate(string_view s)  // NOLINT
+  FormatSpecTemplate(std::string_view s)  // NOLINT
       __attribute__((enable_if(str_format_internal::EnsureConstexpr(s),
                                "constexpr trap")))
       : Base("to avoid noise in the compiler error") {
@@ -154,14 +154,14 @@ class FormatSpecTemplate
       __attribute__((enable_if(ValidFormatImpl<Args...>(s), "bad format trap")))
       : Base(s) {}
 
-  FormatSpecTemplate(string_view s)  // NOLINT
+  FormatSpecTemplate(std::string_view s)  // NOLINT
       __attribute__((enable_if(ValidFormatImpl<Args...>(s), "bad format trap")))
       : Base(s) {}
 
 #else  // ABSL_INTERNAL_ENABLE_FORMAT_CHECKER
 
   FormatSpecTemplate(const char* s) : Base(s) {}  // NOLINT
-  FormatSpecTemplate(string_view s) : Base(s) {}  // NOLINT
+  FormatSpecTemplate(std::string_view s) : Base(s) {}  // NOLINT
 
 #endif  // ABSL_INTERNAL_ENABLE_FORMAT_CHECKER
 

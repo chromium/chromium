@@ -15,9 +15,9 @@
 #include "absl/strings/internal/stringify_sink.h"
 
 #include <cstddef>
+#include <string_view>
 
 #include "absl/base/config.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -25,7 +25,7 @@ namespace strings_internal {
 
 void StringifySink::Append(size_t count, char ch) { buffer_.append(count, ch); }
 
-void StringifySink::Append(string_view v) {
+void StringifySink::Append(std::string_view v) {
   buffer_.append(v.data(), v.size());
 }
 

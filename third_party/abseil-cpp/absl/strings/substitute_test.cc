@@ -18,11 +18,11 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gtest/gtest.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -273,24 +273,24 @@ TEST(SubstituteTest, AbslStringifyWithEnum) {
 
 TEST(SubstituteDeathTest, SubstituteDeath) {
   EXPECT_DEBUG_DEATH(
-      static_cast<void>(absl::Substitute(absl::string_view("-$2"), "a", "b")),
+      static_cast<void>(absl::Substitute(std::string_view("-$2"), "a", "b")),
       "Invalid absl::Substitute\\(\\) format string: asked for \"\\$2\", "
       "but only 2 args were given.");
   EXPECT_DEBUG_DEATH(
-      static_cast<void>(absl::Substitute(absl::string_view("-$z-"))),
+      static_cast<void>(absl::Substitute(std::string_view("-$z-"))),
       "Invalid absl::Substitute\\(\\) format string: \"-\\$z-\"");
   EXPECT_DEBUG_DEATH(
-      static_cast<void>(absl::Substitute(absl::string_view("-$"))),
+      static_cast<void>(absl::Substitute(std::string_view("-$"))),
       "Invalid absl::Substitute\\(\\) format string: \"-\\$\"");
 }
 
 TEST(SubstituteDeathTest, OverflowDeath) {
-  // HACK: We pretend the string_view is extremely long, in order to test an
-  // overflow condition that only occurs in 32-bit without using an impractical
-  // amount of memory.
+  // HACK: We pretend the std::string_view is extremely long, in order to test
+  // an overflow condition that only occurs in 32-bit without using an
+  // impractical amount of memory.
   EXPECT_DEATH(static_cast<void>(absl::Substitute(
                    "$0$0$0",
-                   absl::string_view(
+                   std::string_view(
                        "abc", (std::numeric_limits<size_t>::max() / 3) + 100))),
                "overflow");
 }

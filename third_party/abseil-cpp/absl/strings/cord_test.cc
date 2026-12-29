@@ -29,6 +29,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -61,7 +62,6 @@
 #include "absl/strings/match.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/compare.h"
 #include "absl/types/span.h"
 
@@ -134,27 +134,26 @@ static std::string RandomLowercaseString(RandomEngine* rng, size_t length) {
   return result;
 }
 
-static void DoNothing(absl::string_view /* data */, void* /* arg */) {}
+static void DoNothing(std::string_view /* data */, void* /* arg */) {}
 
-static void DeleteExternalString(absl::string_view data, void* arg) {
+static void DeleteExternalString(std::string_view data, void* arg) {
   std::string* s = reinterpret_cast<std::string*>(arg);
   EXPECT_EQ(data, *s);
   delete s;
 }
 
 // Add "s" to *dst via `MakeCordFromExternal`
-static void AddExternalMemory(absl::string_view s, absl::Cord* dst) {
+static void AddExternalMemory(std::string_view s, absl::Cord* dst) {
   std::string* str = new std::string(s.data(), s.size());
-  dst->Append(absl::MakeCordFromExternal(*str, [str](absl::string_view data) {
-    DeleteExternalString(data, str);
-  }));
+  dst->Append(absl::MakeCordFromExternal(
+      *str, [str](std::string_view data) { DeleteExternalString(data, str); }));
 }
 
 static void DumpGrowth() {
   absl::Cord str;
   for (int i = 0; i < 1000; i++) {
     char c = 'a' + i % 26;
-    str.Append(absl::string_view(&c, 1));
+    str.Append(std::string_view(&c, 1));
   }
 }
 
@@ -177,9 +176,9 @@ static size_t AppendWithFragments(const std::string& s, RandomEngine* rng,
     std::bernoulli_distribution coin_flip(0.5);
     if (coin_flip(*rng)) {
       // Grow by adding an external-memory.
-      AddExternalMemory(absl::string_view(s.data() + j, N), cord);
+      AddExternalMemory(std::string_view(s.data() + j, N), cord);
     } else {
-      cord->Append(absl::string_view(s.data() + j, N));
+      cord->Append(std::string_view(s.data() + j, N));
     }
     j += N;
   }
@@ -191,8 +190,8 @@ static void AddNewStringBlock(const std::string& str, absl::Cord* dst) {
   char* data = new char[str.size()];
   memcpy(data, str.data(), str.size());
   dst->Append(absl::MakeCordFromExternal(
-      absl::string_view(data, str.size()),
-      [](absl::string_view s) { delete[] s.data(); }));
+      std::string_view(data, str.size()),
+      [](std::string_view s) { delete[] s.data(); }));
 }
 
 // Make a Cord out of many different types of nodes.
@@ -220,8 +219,8 @@ ABSL_NAMESPACE_BEGIN
 
 class CordTestPeer {
  public:
-  static void ForEachChunk(
-      const Cord& c, absl::FunctionRef<void(absl::string_view)> callback) {
+  static void ForEachChunk(const Cord& c,
+                           absl::FunctionRef<void(std::string_view)> callback) {
     c.ForEachChunk(callback);
   }
 
@@ -370,8 +369,8 @@ TEST_P(CordTest, GigabyteCordFromExternal) {
   size_t length = 128 * 1024;
   char* data = new char[length];
   absl::Cord from = absl::MakeCordFromExternal(
-      absl::string_view(data, length),
-      [](absl::string_view sv) { delete[] sv.data(); });
+      std::string_view(data, length),
+      [](std::string_view sv) { delete[] sv.data(); });
 
   // This loop may seem odd due to its combination of exponential doubling of
   // size and incremental size increases.  We do it incrementally to be sure the
@@ -402,8 +401,8 @@ static absl::Cord MakeExternalCord(int size) {
   memset(buffer, 'x', size);
   absl::Cord cord;
   cord.Append(absl::MakeCordFromExternal(
-      absl::string_view(buffer, size),
-      [](absl::string_view s) { delete[] s.data(); }));
+      std::string_view(buffer, size),
+      [](std::string_view s) { delete[] s.data(); }));
   return cord;
 }
 
@@ -413,7 +412,7 @@ extern bool my_unique_true_boolean;
 bool my_unique_true_boolean = true;
 
 TEST_P(CordTest, Assignment) {
-  absl::Cord x(absl::string_view("hi there"));
+  absl::Cord x(std::string_view("hi there"));
   absl::Cord y(x);
   MaybeHarden(y);
   ASSERT_EQ(x.ExpectedChecksum(), std::nullopt);
@@ -423,7 +422,7 @@ TEST_P(CordTest, Assignment) {
   ASSERT_TRUE(x <= y);
   ASSERT_TRUE(y <= x);
 
-  x = absl::string_view("foo");
+  x = std::string_view("foo");
   ASSERT_EQ(std::string(x), "foo");
   ASSERT_EQ(std::string(y), "hi there");
   ASSERT_TRUE(x < y);
@@ -436,12 +435,12 @@ TEST_P(CordTest, Assignment) {
   ASSERT_EQ(x, "foo");
 
   // Test that going from inline rep to tree we don't leak memory.
-  std::vector<std::pair<absl::string_view, absl::string_view>>
-      test_string_pairs = {{"hi there", "foo"},
-                           {"loooooong coooooord", "short cord"},
-                           {"short cord", "loooooong coooooord"},
-                           {"loooooong coooooord1", "loooooong coooooord2"}};
-  for (std::pair<absl::string_view, absl::string_view> test_strings :
+  std::vector<std::pair<std::string_view, std::string_view>> test_string_pairs =
+      {{"hi there", "foo"},
+       {"loooooong coooooord", "short cord"},
+       {"short cord", "loooooong coooooord"},
+       {"loooooong coooooord1", "loooooong coooooord2"}};
+  for (std::pair<std::string_view, std::string_view> test_strings :
        test_string_pairs) {
     absl::Cord tmp(test_strings.first);
     absl::Cord z(std::move(tmp));
@@ -469,7 +468,7 @@ TEST_P(CordTest, Assignment) {
 }
 
 TEST_P(CordTest, StartsEndsWith) {
-  absl::Cord x(absl::string_view("abcde"));
+  absl::Cord x(std::string_view("abcde"));
   MaybeHarden(x);
   absl::Cord empty("");
 
@@ -613,7 +612,7 @@ TEST_P(CordTest, EndsWith_SubcordAndExternal) {
   // External Cord (CordRepExternal node)
   static const char kStaticBuffer[] = "static external buffer payload 12345";
   absl::Cord external_cord =
-      absl::MakeCordFromExternal(kStaticBuffer, [](absl::string_view) {});
+      absl::MakeCordFromExternal(kStaticBuffer, [](std::string_view) {});
   EXPECT_TRUE(external_cord.EndsWith("12345"));
   EXPECT_TRUE(external_cord.EndsWith("payload 12345"));
   EXPECT_FALSE(external_cord.EndsWith("67890"));
@@ -798,11 +797,11 @@ TEST_P(CordTest, EndsWith_BoundaryAndEmptyEdgeCases) {
 
   // The empty string is a suffix of every Cord.
   EXPECT_TRUE(cord.EndsWith(""));
-  EXPECT_TRUE(cord.EndsWith(absl::string_view()));
+  EXPECT_TRUE(cord.EndsWith(std::string_view()));
   EXPECT_TRUE(cord.EndsWith(absl::Cord("")));
   EXPECT_TRUE(cord.EndsWith(empty));
   EXPECT_TRUE(empty.EndsWith(""));
-  EXPECT_TRUE(empty.EndsWith(absl::string_view()));
+  EXPECT_TRUE(empty.EndsWith(std::string_view()));
   EXPECT_TRUE(empty.EndsWith(absl::Cord("")));
   EXPECT_TRUE(empty.EndsWith(empty));
 
@@ -966,7 +965,7 @@ TEST_P(CordTest, FindBMHCrossChunkMatch) {
       flat_haystack.substr(2 * kChunkSize, kChunkSize)};
   haystack = absl::MakeFragmentedCord(modified_chunks);
 
-  // Test string_view needle
+  // Test std::string_view needle
   auto it = haystack.Find(needle_str);
   EXPECT_NE(it, haystack.char_end());
   EXPECT_EQ(std::distance(haystack.char_begin(), it), 400);
@@ -1155,11 +1154,11 @@ TEST_P(CordTest, FindBMHNonAsciiBytes) {
 }
 
 TEST_P(CordTest, FindSingleCharNeedle) {
-  // Test single-character string_view and Cord needles (M = 1) in fragmented
-  // Cord, exercising the FindChar fast path.
+  // Test single-character std::string_view and Cord needles (M = 1) in
+  // fragmented Cord, exercising the FindChar fast path.
   absl::Cord haystack = absl::MakeFragmentedCord({"hello", " ", "world"});
 
-  // string_view needle
+  // std::string_view needle
   auto it_sv = haystack.Find("w");
   EXPECT_NE(it_sv, haystack.char_end());
   EXPECT_EQ(std::distance(haystack.char_begin(), it_sv), 6);
@@ -1394,8 +1393,8 @@ TEST_P(CordTest, FindShortNeedleConsecutiveCandidates) {
   EXPECT_TRUE(haystack.Contains(needle_cord));
 }
 
-static absl::Cord MakeChunkedCord(absl::string_view s, size_t chunk_size) {
-  std::vector<absl::string_view> chunks;
+static absl::Cord MakeChunkedCord(std::string_view s, size_t chunk_size) {
+  std::vector<std::string_view> chunks;
   for (size_t off = 0; off < s.size(); off += chunk_size) {
     chunks.push_back(s.substr(off, std::min(chunk_size, s.size() - off)));
   }
@@ -1405,7 +1404,7 @@ static absl::Cord MakeChunkedCord(absl::string_view s, size_t chunk_size) {
 TEST_P(CordTest, FindAdversarialPeriodicLinearScaling) {
   // Pure BMH degrades to O(N * M) on same-endpoint periodic needles like
   // "a...ab...a" inside "a...a" (shift['a'] == 1). Verify flat, 2-chunk, and
-  // small-chunk fragmented Cords stay linear for both string_view and
+  // small-chunk fragmented Cords stay linear for both std::string_view and
   // fragmented Cord needles.
   // Choose `kSize` (a multiple of 4 so `half_m = kSize / 4` divides evenly)
   // large enough to trigger linear-time escalation and expose O(N * M)
@@ -1738,8 +1737,7 @@ TEST_P(CordTest, Subcord) {
     for (size_t end_pos : positions) {
       if (end_pos < pos || end_pos > a.size()) continue;
       absl::Cord sa = a.Subcord(pos, end_pos - pos);
-      ASSERT_EQ(absl::string_view(s).substr(pos, end_pos - pos),
-                std::string(sa))
+      ASSERT_EQ(std::string_view(s).substr(pos, end_pos - pos), std::string(sa))
           << a;
       if (pos != 0 || end_pos != a.size()) {
         ASSERT_EQ(sa.ExpectedChecksum(), std::nullopt);
@@ -1779,8 +1777,8 @@ TEST_P(CordTest, Subcord) {
 }
 
 TEST_P(CordTest, Swap) {
-  absl::string_view a("Dexter");
-  absl::string_view b("Mandark");
+  std::string_view a("Dexter");
+  std::string_view b("Mandark");
   absl::Cord x(a);
   absl::Cord y(b);
   MaybeHarden(x);
@@ -1832,7 +1830,7 @@ static void VerifyAppendCordToString(const absl::Cord& cord) {
   absl::AppendCordToString(cord, &initially_empty);
   EXPECT_EQ(initially_empty, cord);
 
-  const absl::string_view kInitialContents = "initial contents.";
+  const std::string_view kInitialContents = "initial contents.";
   std::string expected_after_append =
       absl::StrCat(kInitialContents, std::string(cord));
 
@@ -1873,9 +1871,9 @@ static void VerifyCopyToSpan(const absl::Cord& cord) {
     std::string dst(cord.size() + 10, 'x');
     size_t copied = absl::CopyCordToSpan(cord, absl::MakeSpan(dst));
     EXPECT_EQ(copied, cord.size());
-    EXPECT_EQ(absl::string_view(dst).substr(0, copied), cord);
+    EXPECT_EQ(std::string_view(dst).substr(0, copied), cord);
     if (cord.size() < dst.size()) {
-      absl::string_view tail = absl::string_view(dst).substr(copied);
+      std::string_view tail = std::string_view(dst).substr(copied);
       EXPECT_EQ(tail, std::string(tail.size(), 'x'));
     }
   }
@@ -2086,7 +2084,7 @@ TEST_P(CordAppendBufferTest, GetAppendBufferOnInlinedCord) {
     absl::CordBuffer buffer = GetAppendBuffer(cord, size, 1);
     EXPECT_GE(buffer.capacity(), 3 + size);
     EXPECT_EQ(buffer.length(), 3);
-    EXPECT_EQ(absl::string_view(buffer.data(), buffer.length()), "Abc");
+    EXPECT_EQ(std::string_view(buffer.data(), buffer.length()), "Abc");
     EXPECT_TRUE(cord.empty());
   }
 }
@@ -2102,7 +2100,7 @@ TEST_P(CordAppendBufferTest, GetAppendBufferOnInlinedCordCapacityCloseToMax) {
     absl::CordBuffer buffer = GetAppendBuffer(cord, size, 1);
     EXPECT_GE(buffer.capacity(), maximum_payload());
     EXPECT_EQ(buffer.length(), 3);
-    EXPECT_EQ(absl::string_view(buffer.data(), buffer.length()), "Abc");
+    EXPECT_EQ(std::string_view(buffer.data(), buffer.length()), "Abc");
     EXPECT_TRUE(cord.empty());
   }
 }
@@ -2119,7 +2117,7 @@ TEST_P(CordAppendBufferTest, GetAppendBufferOnFlat) {
   buffer = GetAppendBuffer(cord, 6);
   EXPECT_EQ(buffer.capacity(), expected_capacity);
   EXPECT_EQ(buffer.length(), 3);
-  EXPECT_EQ(absl::string_view(buffer.data(), buffer.length()), "Abc");
+  EXPECT_EQ(std::string_view(buffer.data(), buffer.length()), "Abc");
   EXPECT_TRUE(cord.empty());
 }
 
@@ -2155,7 +2153,7 @@ TEST_P(CordAppendBufferTest, GetAppendBufferOnTree) {
     absl::CordBuffer buffer = GetAppendBuffer(cord, 6);
     EXPECT_GE(buffer.capacity(), 500);
     EXPECT_EQ(buffer.length(), 10);
-    EXPECT_EQ(absl::string_view(buffer.data(), buffer.length()), last);
+    EXPECT_EQ(std::string_view(buffer.data(), buffer.length()), last);
     EXPECT_EQ(cord, prefix);
   }
 }
@@ -2269,7 +2267,7 @@ TEST_P(CordAppendBufferTest, GetAppendBufferWithSharedLeftSubtree) {
     absl::CordBuffer buffer = GetAppendBuffer(cord, 100);
     ASSERT_GE(buffer.capacity(), kCapacity);
     ASSERT_EQ(buffer.length(), kChunkLen);
-    EXPECT_EQ(absl::string_view(buffer.data(), buffer.length()),
+    EXPECT_EQ(std::string_view(buffer.data(), buffer.length()),
               std::string(kChunkLen, 'a'));
     EXPECT_EQ(cord.TryFlat(), zero);
     EXPECT_EQ(other, other_expected);
@@ -2318,13 +2316,13 @@ TEST_P(CordTest, TryFlatConcat) {
 }
 
 TEST_P(CordTest, TryFlatExternal) {
-  absl::Cord c = absl::MakeCordFromExternal("hell", [](absl::string_view) {});
+  absl::Cord c = absl::MakeCordFromExternal("hell", [](std::string_view) {});
   MaybeHarden(c);
   EXPECT_EQ(c.TryFlat(), "hell");
 }
 
 TEST_P(CordTest, TryFlatSubstrExternal) {
-  absl::Cord c = absl::MakeCordFromExternal("hell", [](absl::string_view) {});
+  absl::Cord c = absl::MakeCordFromExternal("hell", [](std::string_view) {});
   absl::Cord sub = absl::CordTestPeer::MakeSubstring(c, 1, c.size() - 1);
   MaybeHarden(sub);
   EXPECT_EQ(sub.TryFlat(), "ell");
@@ -2334,22 +2332,22 @@ TEST_P(CordTest, TryFlatCommonlyAssumedInvariants) {
   // The behavior tested below is not part of the API contract of Cord, but it's
   // something we intend to be true in our current implementation.  This test
   // exists to detect and prevent accidental breakage of the implementation.
-  absl::string_view fragments[] = {"A fragmented test",
-                                   " cord",
-                                   " to test subcords",
-                                   " of ",
-                                   "a",
-                                   " cord for",
-                                   " each chunk "
-                                   "returned by the ",
-                                   "iterator"};
+  std::string_view fragments[] = {"A fragmented test",
+                                  " cord",
+                                  " to test subcords",
+                                  " of ",
+                                  "a",
+                                  " cord for",
+                                  " each chunk "
+                                  "returned by the ",
+                                  "iterator"};
   absl::Cord c = absl::MakeFragmentedCord(fragments);
   MaybeHarden(c);
   int fragment = 0;
   int offset = 0;
   absl::Cord::CharIterator itc = c.char_begin();
-  for (absl::string_view sv : c.Chunks()) {
-    absl::string_view expected = fragments[fragment];
+  for (std::string_view sv : c.Chunks()) {
+    std::string_view expected = fragments[fragment];
     absl::Cord subcord1 = c.Subcord(offset, sv.length());
     absl::Cord subcord2 = absl::Cord::AdvanceAndRead(&itc, sv.size());
     EXPECT_EQ(subcord1.TryFlat(), expected);
@@ -2365,12 +2363,12 @@ static bool IsFlat(const absl::Cord& c) {
 
 static void VerifyFlatten(absl::Cord c) {
   std::string old_contents(c);
-  absl::string_view old_flat;
+  std::string_view old_flat;
   bool already_flat_and_non_empty = IsFlat(c) && !c.empty();
   if (already_flat_and_non_empty) {
     old_flat = *c.chunk_begin();
   }
-  absl::string_view new_flat = c.Flatten();
+  std::string_view new_flat = c.Flatten();
 
   // Verify that the contents of the flattened Cord are correct.
   EXPECT_EQ(new_flat, old_contents);
@@ -2455,7 +2453,7 @@ TEST_P(CordTest, MultipleLengths) {
       EXPECT_EQ(a, std::string(x)) << "'" << a << "'";
     }
 
-    {  // Construct from absl::string_view
+    {  // Construct from std::string_view
       absl::Cord x(a);
       MaybeHarden(x);
       EXPECT_EQ(a, std::string(x)) << "'" << a << "'";
@@ -2487,7 +2485,7 @@ TEST_P(CordTest, MultipleLengths) {
         EXPECT_EQ(b, std::string(x)) << "'" << a << "' + '" << b << "'";
       }
 
-      {  // CopyFrom absl::string_view
+      {  // CopyFrom std::string_view
         absl::Cord x(a);
         MaybeHarden(x);
         x = b;
@@ -2502,7 +2500,7 @@ TEST_P(CordTest, MultipleLengths) {
         EXPECT_EQ(a + b, std::string(x)) << "'" << a << "' + '" << b << "'";
       }
 
-      {  // Cord::Append(absl::string_view)
+      {  // Cord::Append(std::string_view)
         absl::Cord x(a);
         MaybeHarden(x);
         x.Append(b);
@@ -2517,7 +2515,7 @@ TEST_P(CordTest, MultipleLengths) {
         EXPECT_EQ(b + a, std::string(x)) << "'" << b << "' + '" << a << "'";
       }
 
-      {  // Cord::Prepend(absl::string_view)
+      {  // Cord::Prepend(std::string_view)
         absl::Cord x(a);
         MaybeHarden(x);
         x.Prepend(b);
@@ -2531,7 +2529,7 @@ namespace {
 
 TEST_P(CordTest, RemoveSuffixWithExternalOrSubstring) {
   absl::Cord cord = absl::MakeCordFromExternal(
-      "foo bar baz", [](absl::string_view s) { DoNothing(s, nullptr); });
+      "foo bar baz", [](std::string_view s) { DoNothing(s, nullptr); });
   EXPECT_EQ("foo bar baz", std::string(cord));
 
   MaybeHarden(cord);
@@ -2569,9 +2567,9 @@ absl::Cord CordWithZedBlock(size_t size) {
   if (size > 0) {
     memset(data, 'z', size);
   }
-  absl::Cord cord = absl::MakeCordFromExternal(
-      absl::string_view(data, size),
-      [](absl::string_view s) { delete[] s.data(); });
+  absl::Cord cord =
+      absl::MakeCordFromExternal(std::string_view(data, size),
+                                 [](std::string_view s) { delete[] s.data(); });
   return cord;
 }
 
@@ -2870,11 +2868,11 @@ TEST_P(CordTest, ComparisonOperators_Cord_Cord) {
 }
 
 TEST_P(CordTest, ComparisonOperators_Cord_StringPiece) {
-  CompareOperators<absl::Cord, absl::string_view>();
+  CompareOperators<absl::Cord, std::string_view>();
 }
 
 TEST_P(CordTest, ComparisonOperators_StringPiece_Cord) {
-  CompareOperators<absl::string_view, absl::Cord>();
+  CompareOperators<std::string_view, absl::Cord>();
 }
 
 TEST_P(CordTest, ComparisonOperators_Cord_string) {
@@ -2905,7 +2903,7 @@ TEST_P(CordTest, ConstructFromExternalReleaserInvoked) {
   // Empty external memory means the releaser should be called immediately.
   {
     bool invoked = false;
-    auto releaser = [&invoked](absl::string_view) { invoked = true; };
+    auto releaser = [&invoked](std::string_view) { invoked = true; };
     {
       auto c = absl::MakeCordFromExternal("", releaser);
       EXPECT_THAT(c, testing::Eq(""));
@@ -2920,7 +2918,7 @@ TEST_P(CordTest, ConstructFromExternalReleaserInvoked) {
   std::string large_dummy(2048, 'c');
   {
     bool invoked = false;
-    auto releaser = [&invoked](absl::string_view) { invoked = true; };
+    auto releaser = [&invoked](std::string_view) { invoked = true; };
     {
       auto c = absl::MakeCordFromExternal(large_dummy, releaser);
       EXPECT_THAT(c, testing::Eq(large_dummy));
@@ -2931,7 +2929,7 @@ TEST_P(CordTest, ConstructFromExternalReleaserInvoked) {
 
   {
     bool invoked = false;
-    auto releaser = [&invoked](absl::string_view) { invoked = true; };
+    auto releaser = [&invoked](std::string_view) { invoked = true; };
     {
       absl::Cord copy;
       {
@@ -2952,7 +2950,7 @@ TEST_P(CordTest, ConstructFromExternalCompareContents) {
     std::string data = RandomLowercaseString(&rng, length);
     auto* external = new std::string(data);
     auto cord =
-        absl::MakeCordFromExternal(*external, [external](absl::string_view sv) {
+        absl::MakeCordFromExternal(*external, [external](std::string_view sv) {
           EXPECT_EQ(external->data(), sv.data());
           EXPECT_EQ(external->size(), sv.size());
           delete external;
@@ -2969,8 +2967,8 @@ TEST_P(CordTest, ConstructFromExternalLargeReleaser) {
   std::array<char, kLength> data_array;
   for (size_t i = 0; i < kLength; ++i) data_array[i] = data[i];
   bool invoked = false;
-  auto releaser = [data_array, &invoked](absl::string_view data) {
-    EXPECT_EQ(data, absl::string_view(data_array.data(), data_array.size()));
+  auto releaser = [data_array, &invoked](std::string_view data) {
+    EXPECT_EQ(data, std::string_view(data_array.data(), data_array.size()));
     invoked = true;
   };
   (void)MaybeHardened(absl::MakeCordFromExternal(data, releaser));
@@ -2978,10 +2976,10 @@ TEST_P(CordTest, ConstructFromExternalLargeReleaser) {
 }
 
 TEST_P(CordTest, ConstructFromExternalFunctionPointerReleaser) {
-  static absl::string_view data("hello world");
+  static std::string_view data("hello world");
   static bool invoked;
   auto* releaser =
-      static_cast<void (*)(absl::string_view)>([](absl::string_view sv) {
+      static_cast<void (*)(std::string_view)>([](std::string_view sv) {
         EXPECT_EQ(data, sv);
         invoked = true;
       });
@@ -2998,7 +2996,7 @@ TEST_P(CordTest, ConstructFromExternalMoveOnlyReleaser) {
   struct Releaser {
     explicit Releaser(bool* invoked) : invoked(invoked) {}
     Releaser(Releaser&& other) noexcept : invoked(other.invoked) {}
-    void operator()(absl::string_view) const { *invoked = true; }
+    void operator()(std::string_view) const { *invoked = true; }
 
     bool* invoked;
   };
@@ -3012,7 +3010,7 @@ TEST_P(CordTest, ConstructFromExternalNonConstReleaser) {
   struct Releaser {
     explicit Releaser(bool* invoked) : invoked(invoked) {}
     // Non const method.
-    void operator()(absl::string_view) { *invoked = true; }
+    void operator()(std::string_view) { *invoked = true; }
 
     bool* invoked;
   };
@@ -3046,7 +3044,7 @@ TEST_P(CordTest, ConstructFromExternalNoArgLambda) {
 TEST_P(CordTest, ConstructFromExternalStringViewArgLambda) {
   bool invoked = false;
   (void)MaybeHardened(absl::MakeCordFromExternal(
-      "dummy", [&invoked](absl::string_view) { invoked = true; }));
+      "dummy", [&invoked](std::string_view) { invoked = true; }));
   EXPECT_TRUE(invoked);
 }
 
@@ -3054,7 +3052,7 @@ TEST_P(CordTest, ConstructFromExternalNonTrivialReleaserDestructor) {
   struct Releaser {
     explicit Releaser(bool* destroyed) : destroyed(destroyed) {}
     ~Releaser() { *destroyed = true; }
-    void operator()(absl::string_view) const {}
+    void operator()(std::string_view) const {}
 
     bool* destroyed;
   };
@@ -3088,8 +3086,8 @@ TEST_P(CordTest, ConstructFromExternalReferenceQualifierOverloads) {
     Releaser(Releaser&& rhs) : tr_(rhs.tr_) { tr_->Record(kMove); }
     Releaser(const Releaser& rhs) : tr_(rhs.tr_) { tr_->Record(kCopy); }
 
-    void operator()(absl::string_view) & { tr_->Record(kLValue); }
-    void operator()(absl::string_view) && { tr_->Record(kRValue); }
+    void operator()(std::string_view) & { tr_->Record(kLValue); }
+    void operator()(std::string_view) && { tr_->Record(kRValue); }
 
    private:
     Tracker* tr_;
@@ -3484,7 +3482,7 @@ TEST_P(CordTest, DiabolicalGrowth) {
   for (char c : expected) {
     absl::Cord shared(cord);
     EXPECT_THAT(cord, testing::Eq(shared));
-    cord.Append(absl::string_view(&c, 1));
+    cord.Append(std::string_view(&c, 1));
     MaybeHarden(cord);
   }
   std::string value;
@@ -3498,19 +3496,19 @@ TEST_P(CordTest, DiabolicalGrowth) {
 // that's appropriate for the binary.
 
 // Construct a huge cord with the specified valid prefix.
-static absl::Cord MakeHuge(absl::string_view prefix) {
+static absl::Cord MakeHuge(std::string_view prefix) {
   absl::Cord cord;
   if (sizeof(size_t) > 4) {
     // In 64-bit binaries, test 64-bit Cord support.
     const size_t size =
         static_cast<size_t>(std::numeric_limits<uint32_t>::max()) + 314;
     cord.Append(absl::MakeCordFromExternal(
-        absl::string_view(prefix.data(), size),
-        [](absl::string_view s) { DoNothing(s, nullptr); }));
+        std::string_view(prefix.data(), size),
+        [](std::string_view s) { DoNothing(s, nullptr); }));
   } else {
     // Cords are limited to 32-bit lengths in 32-bit binaries.  The following
     // tests check for use of "signed int" to represent Cord length/offset.
-    // However absl::string_view does not allow lengths >= (1u<<31), so we need
+    // However std::string_view does not allow lengths >= (1u<<31), so we need
     // to append in two parts;
     const size_t s1 = (1u << 31) - 1;
     // For shorter cord, `Append` copies the data rather than allocating a new
@@ -3518,11 +3516,11 @@ static absl::Cord MakeHuge(absl::string_view prefix) {
     // to not trigger the copy.
     const size_t s2 = 600;
     cord.Append(absl::MakeCordFromExternal(
-        absl::string_view(prefix.data(), s1),
-        [](absl::string_view s) { DoNothing(s, nullptr); }));
+        std::string_view(prefix.data(), s1),
+        [](std::string_view s) { DoNothing(s, nullptr); }));
     cord.Append(absl::MakeCordFromExternal(
-        absl::string_view("", s2),
-        [](absl::string_view s) { DoNothing(s, nullptr); }));
+        std::string_view("", s2),
+        [](std::string_view s) { DoNothing(s, nullptr); }));
   }
   return cord;
 }
@@ -3580,7 +3578,7 @@ TEST_P(CordTest, MakeFragmentedCordFromInitializerList) {
 }
 
 TEST_P(CordTest, MakeFragmentedCordFromVector) {
-  std::vector<absl::string_view> chunks = {"A ", "fragmented ", "Cord"};
+  std::vector<std::string_view> chunks = {"A ", "fragmented ", "Cord"};
   absl::Cord fragmented = absl::MakeFragmentedCord(chunks);
 
   MaybeHarden(fragmented);
@@ -3601,6 +3599,13 @@ TEST_P(CordTest, MakeFragmentedCordFromVector) {
   ASSERT_TRUE(++chunk_it == fragmented.chunk_end());
 }
 
+TEST_P(CordTest, NothrowTraits) {
+  static_assert(std::is_nothrow_default_constructible_v<absl::Cord>);
+  static_assert(std::is_nothrow_move_constructible_v<absl::Cord>);
+  static_assert(std::is_nothrow_move_assignable_v<absl::Cord>);
+  static_assert(std::is_nothrow_swappable_v<absl::Cord>);
+}
+
 TEST_P(CordTest, CordChunkIteratorTraits) {
   static_assert(std::is_copy_constructible_v<absl::Cord::ChunkIterator>);
   static_assert(std::is_copy_assignable_v<absl::Cord::ChunkIterator>);
@@ -3615,17 +3620,17 @@ TEST_P(CordTest, CordChunkIteratorTraits) {
           std::input_iterator_tag>);
   static_assert(std::is_same_v<
                 std::iterator_traits<absl::Cord::ChunkIterator>::value_type,
-                absl::string_view>);
+                std::string_view>);
   static_assert(
       std::is_same_v<
           std::iterator_traits<absl::Cord::ChunkIterator>::difference_type,
           ptrdiff_t>);
   static_assert(
       std::is_same_v<std::iterator_traits<absl::Cord::ChunkIterator>::pointer,
-                     const absl::string_view*>);
+                     const std::string_view*>);
   static_assert(
       std::is_same_v<std::iterator_traits<absl::Cord::ChunkIterator>::reference,
-                     absl::string_view>);
+                     std::string_view>);
 }
 
 static void VerifyChunkIterator(const absl::Cord& cord,
@@ -3651,10 +3656,10 @@ static void VerifyChunkIterator(const absl::Cord& cord,
     EXPECT_EQ(pre_iter->data(), (*pre_iter).data());
     EXPECT_EQ(pre_iter->size(), (*pre_iter).size());
 
-    absl::string_view chunk = *pre_iter;
+    std::string_view chunk = *pre_iter;
     EXPECT_FALSE(chunk.empty());
     EXPECT_LE(pos + chunk.size(), content.size());
-    EXPECT_EQ(absl::string_view(content.c_str() + pos, chunk.size()), chunk);
+    EXPECT_EQ(std::string_view(content.c_str() + pos, chunk.size()), chunk);
 
     int n_equal_iterators = 0;
     for (absl::Cord::ChunkIterator it = range.begin(); it != range.end();
@@ -3720,7 +3725,7 @@ TEST_P(CordTest, AdvanceAndReadOnDataEdge) {
 
     absl::Cord cord =
         as_flat ? absl::Cord(data)
-                : absl::MakeCordFromExternal(data, [](absl::string_view) {});
+                : absl::MakeCordFromExternal(data, [](std::string_view) {});
     auto it = cord.Chars().begin();
 #if !defined(NDEBUG) || ABSL_OPTION_HARDENED
     EXPECT_DEATH_IF_SUPPORTED(cord.AdvanceAndRead(&it, 2001), ".*");
@@ -3754,7 +3759,7 @@ TEST_P(CordTest, AdvanceAndReadOnSubstringDataEdge) {
 
     absl::Cord cord =
         as_flat ? absl::Cord(data)
-                : absl::MakeCordFromExternal(data, [](absl::string_view) {});
+                : absl::MakeCordFromExternal(data, [](std::string_view) {});
     cord = cord.Subcord(200, 2000);
     const std::string substr = data.substr(200, 2000);
 
@@ -3887,7 +3892,7 @@ static void VerifyCharIterator(const absl::Cord& cord) {
   EXPECT_EQ(zero_advanced_end, cord.char_end());
 
   absl::Cord::CharIterator it = cord.char_begin();
-  for (absl::string_view chunk : cord.Chunks()) {
+  for (std::string_view chunk : cord.Chunks()) {
     while (!chunk.empty()) {
       EXPECT_EQ(absl::Cord::ChunkRemaining(it), chunk);
       chunk.remove_prefix(1);
@@ -3998,7 +4003,7 @@ TEST_P(CordTest, ForEachChunk) {
 
     std::vector<std::string> iterated_chunks;
     absl::CordTestPeer::ForEachChunk(c,
-                                     [&iterated_chunks](absl::string_view sv) {
+                                     [&iterated_chunks](std::string_view sv) {
                                        iterated_chunks.emplace_back(sv);
                                      });
     EXPECT_EQ(iterated_chunks, cord_chunks);
@@ -4013,7 +4018,7 @@ TEST_P(CordTest, SmallBufferAssignFromOwnData) {
     for (size_t count = contents.size() - pos; count > 0; --count) {
       absl::Cord c(contents);
       MaybeHarden(c);
-      absl::string_view flat = c.Flatten();
+      std::string_view flat = c.Flatten();
       c = flat.substr(pos, count);
       EXPECT_EQ(c, contents.substr(pos, count))
           << "pos = " << pos << "; count = " << count;
@@ -4085,7 +4090,7 @@ TEST_P(CordTest, BtreeHostileSplitInsertJoin) {
     size_t offset = absl::Uniform(bitgen, 0u, cord.size());
     size_t length = absl::Uniform(bitgen, 100u, data.size());
     if (cord.size() == offset) {
-      cord.Append(absl::string_view(data.data(), length));
+      cord.Append(std::string_view(data.data(), length));
     } else {
       absl::Cord suffix;
       if (offset + length < cord.size()) {
@@ -4095,7 +4100,7 @@ TEST_P(CordTest, BtreeHostileSplitInsertJoin) {
       if (cord.size() > offset) {
         cord.RemoveSuffix(cord.size() - offset);
       }
-      cord.Append(absl::string_view(data.data(), length));
+      cord.Append(std::string_view(data.data(), length));
       if (!suffix.empty()) {
         cord.Append(suffix);
       }
@@ -4105,7 +4110,7 @@ TEST_P(CordTest, BtreeHostileSplitInsertJoin) {
 
 class AfterExitCordTester {
  public:
-  bool Set(absl::Cord* cord, absl::string_view expected) {
+  bool Set(absl::Cord* cord, std::string_view expected) {
     cord_ = cord;
     expected_ = expected;
     return true;
@@ -4116,7 +4121,7 @@ class AfterExitCordTester {
   }
  private:
   absl::Cord* cord_;
-  absl::string_view expected_;
+  std::string_view expected_;
 };
 
 template <typename Str>
@@ -4166,15 +4171,15 @@ constexpr int SimpleStrlen(const char* p) {
 }
 
 struct ShortView {
-  constexpr absl::string_view operator()() const {
-    return absl::string_view("SSO string", SimpleStrlen("SSO string"));
+  constexpr std::string_view operator()() const {
+    return std::string_view("SSO string", SimpleStrlen("SSO string"));
   }
 };
 
 struct LongView {
-  constexpr absl::string_view operator()() const {
-    return absl::string_view("String that does not fit SSO.",
-                             SimpleStrlen("String that does not fit SSO."));
+  constexpr std::string_view operator()() const {
+    return std::string_view("String that does not fit SSO.",
+                            SimpleStrlen("String that does not fit SSO."));
   }
 };
 
@@ -4192,15 +4197,15 @@ namespace {
 // the start of the first chunk.
 class PopulatedCordFactory {
  public:
-  constexpr PopulatedCordFactory(absl::string_view name,
+  constexpr PopulatedCordFactory(std::string_view name,
                                  absl::Cord (*generator)())
       : name_(name), generator_(generator) {}
 
-  absl::string_view Name() const { return name_; }
+  std::string_view Name() const { return name_; }
   absl::Cord Generate() const { return generator_(); }
 
  private:
-  absl::string_view name_;
+  std::string_view name_;
   absl::Cord (*generator_)();
 };
 
@@ -4244,17 +4249,17 @@ PopulatedCordFactory cord_factories[] = {
 // testing.
 class CordMutator {
  public:
-  constexpr CordMutator(absl::string_view name, void (*mutate)(absl::Cord&),
+  constexpr CordMutator(std::string_view name, void (*mutate)(absl::Cord&),
                         void (*undo)(absl::Cord&) = nullptr)
       : name_(name), mutate_(mutate), undo_(undo) {}
 
-  absl::string_view Name() const { return name_; }
+  std::string_view Name() const { return name_; }
   void Mutate(absl::Cord& cord) const { mutate_(cord); }
   bool CanUndo() const { return undo_ != nullptr; }
   void Undo(absl::Cord& cord) const { undo_(cord); }
 
  private:
-  absl::string_view name_;
+  std::string_view name_;
   void (*mutate_)(absl::Cord&);
   void (*undo_)(absl::Cord&);
 };
@@ -4484,7 +4489,7 @@ TEST_P(CordTest, ExpectedChecksum) {
       EXPECT_EQ(dest, base_value_as_string);
 
       bool first_pass = true;
-      for (absl::string_view chunk : cc3.Chunks()) {
+      for (std::string_view chunk : cc3.Chunks()) {
         if (first_pass) {
           EXPECT_TRUE(absl::StartsWith(chunk, "abcde"));
         }
@@ -4594,7 +4599,7 @@ TEST_P(CordTest, ChecksummedEmptyCord) {
   absl::CopyCordToString(cc3, &dest);
   EXPECT_EQ(dest, "");
 
-  for (absl::string_view chunk : cc3.Chunks()) {  // NOLINT(unreachable loop)
+  for (std::string_view chunk : cc3.Chunks()) {  // NOLINT(unreachable loop)
     static_cast<void>(chunk);
     GTEST_FAIL() << "no chunks expected";
   }
@@ -4608,7 +4613,7 @@ TEST_P(CordTest, ChecksummedEmptyCord) {
 
   EXPECT_EQ(cc3.TryFlat(), "");
   EXPECT_EQ(absl::HashOf(c3), absl::HashOf(absl::Cord()));
-  EXPECT_EQ(absl::HashOf(c3), absl::HashOf(absl::string_view()));
+  EXPECT_EQ(absl::HashOf(c3), absl::HashOf(std::string_view()));
 }
 
 // This must not be static to avoid aggressive optimizations.
@@ -4653,11 +4658,11 @@ TEST(CordThreeWayComparisonTest, CompareCordsAndStringViews) {
 #ifndef __cpp_impl_three_way_comparison
   GTEST_SKIP() << "C++20 three-way <=> comparison not supported";
 #else
-  EXPECT_EQ(absl::string_view("a") <=> absl::Cord("a"),
+  EXPECT_EQ(std::string_view("a") <=> absl::Cord("a"),
             std::strong_ordering::equal);
-  EXPECT_EQ(absl::Cord("a") <=> absl::string_view("b"),
+  EXPECT_EQ(absl::Cord("a") <=> std::string_view("b"),
             std::strong_ordering::less);
-  EXPECT_EQ(absl::string_view("b") <=> absl::Cord("a"),
+  EXPECT_EQ(std::string_view("b") <=> absl::Cord("a"),
             std::strong_ordering::greater);
 #endif
 }

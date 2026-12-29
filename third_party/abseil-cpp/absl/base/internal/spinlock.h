@@ -45,6 +45,10 @@
 #include "absl/base/nullability.h"
 #include "absl/base/thread_annotations.h"
 
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
+
 namespace tcmalloc {
 namespace tcmalloc_internal {
 
@@ -246,7 +250,7 @@ class ABSL_LOCKABLE ABSL_ATTRIBUTE_WARN_UNUSED SpinLock {
   static void ProbeSpinLockLoop(int iterations);
 
   // Target duration of SpinLoop() on multi-CPU hosts.
-  static constexpr int64_t kSpinNanoseconds = 500;
+  static constexpr int64_t kSpinNanoseconds = 700;
 
   inline bool TryLockImpl() {
     uint32_t lock_value = lockword_.load(std::memory_order_relaxed);
@@ -304,10 +308,47 @@ void RegisterSpinLockProfiler(void (*absl_nonnull fn)(
 void RegisterSpinLockLockProfiler(void (*absl_nonnull fn)(
     const void* absl_nonnull lock, int64_t wait_cycles));
 
+// Calibration keeps the fastest of `kProbeReadings` readings, doubling probe
+// iterations from `kMinProbeIterations` up to `kMaxProbeIterations` whenever a
+// reading takes less than `kMinProbeNanoseconds`.
+inline constexpr int kMinProbeIterations = 64;
+inline constexpr int kMaxProbeIterations = 4096;
+inline constexpr int64_t kMinProbeNanoseconds = 2000;
+inline constexpr int kProbeReadings = 4;
+
+// Minimum spin count on multi-CPU hosts, also used if calibration fails.
+inline constexpr int kMinSpinIterations = 4;
+// Maximum spin count, which bounds the spin if CycleClock::Frequency() is
+// wrong.
+inline constexpr int kMaxSpinIterations = 1000;
+
 // Returns the number of `probe_fn` spin-loop iterations that take about
 // `target_ns` nanoseconds, clamped to a safe range.
 int CalibrateSpinIterations(void (*absl_nonnull probe_fn)(int iterations),
                             int64_t target_ns);
+
+// Pauses briefly between spin-loop polls so loop timing is predictable under
+// cache-line contention and spinning uses fewer execution resources and less
+// power. Uses PAUSE on x86 and ISB on AArch64 (YIELD is a 1-cycle NOP on many
+// server cores).
+ABSL_ATTRIBUTE_ALWAYS_INLINE inline void SpinLoopPause() {
+#if (defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || \
+     defined(_M_IX86)) &&                                           \
+    ABSL_HAVE_BUILTIN(__builtin_ia32_pause)
+  __builtin_ia32_pause();
+#elif defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
+  _mm_pause();
+#elif (defined(__aarch64__) || defined(_M_ARM64)) && \
+    ABSL_HAVE_BUILTIN(__builtin_arm_isb)
+  __builtin_arm_isb(0xf);
+#elif defined(__aarch64__) && defined(__GNUC__)
+  __asm__ __volatile__("isb" ::: "memory");
+#elif defined(_MSC_VER) && defined(_M_ARM64)
+  __isb(0xf);
+#else
+  // No-op on other architectures; spin counts still cap at kMaxSpinIterations.
+#endif
+}
 //------------------------------------------------------------------------------
 // Public interface ends here.
 //------------------------------------------------------------------------------

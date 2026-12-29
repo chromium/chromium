@@ -21,16 +21,16 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/strings/ascii.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
 TEST(Strip, ConsumePrefixOneChar) {
-  absl::string_view input("abc");
+  std::string_view input("abc");
   EXPECT_TRUE(absl::ConsumePrefix(&input, "a"));
   EXPECT_EQ(input, "bc");
 
@@ -48,7 +48,7 @@ TEST(Strip, ConsumePrefixOneChar) {
 }
 
 TEST(Strip, ConsumePrefix) {
-  absl::string_view input("abcdef");
+  std::string_view input("abcdef");
   EXPECT_FALSE(absl::ConsumePrefix(&input, "abcdefg"));
   EXPECT_EQ(input, "abcdef");
 
@@ -70,7 +70,7 @@ TEST(Strip, ConsumePrefix) {
 }
 
 TEST(Strip, ConsumeSuffix) {
-  absl::string_view input("abcdef");
+  std::string_view input("abcdef");
   EXPECT_FALSE(absl::ConsumeSuffix(&input, "abcdefg"));
   EXPECT_EQ(input, "abcdef");
 
@@ -92,7 +92,7 @@ TEST(Strip, ConsumeSuffix) {
 }
 
 TEST(Strip, StripPrefix) {
-  const absl::string_view null_str;
+  const std::string_view null_str;
 
   EXPECT_EQ(absl::StripPrefix("foobar", "foo"), "bar");
   EXPECT_EQ(absl::StripPrefix("foobar", ""), "foobar");
@@ -104,7 +104,7 @@ TEST(Strip, StripPrefix) {
 }
 
 TEST(Strip, StripSuffix) {
-  const absl::string_view null_str;
+  const std::string_view null_str;
 
   EXPECT_EQ(absl::StripSuffix("foobar", "bar"), "foo");
   EXPECT_EQ(absl::StripSuffix("foobar", ""), "foobar");
@@ -171,10 +171,10 @@ TEST(Strip, StripTrailingAsciiWhitespace) {
 }
 
 TEST(String, StripLeadingAsciiWhitespace) {
-  absl::string_view orig = "\t  \n\f\r\n\vfoo";
+  std::string_view orig = "\t  \n\f\r\n\vfoo";
   EXPECT_EQ("foo", absl::StripLeadingAsciiWhitespace(orig));
   orig = "\t  \n\f\r\v\n\t  \n\f\r\v\n";
-  EXPECT_EQ(absl::string_view(), absl::StripLeadingAsciiWhitespace(orig));
+  EXPECT_EQ(std::string_view(), absl::StripLeadingAsciiWhitespace(orig));
 }
 
 TEST(Strip, StripAsciiWhitespace) {
@@ -190,7 +190,7 @@ TEST(Strip, StripAsciiWhitespace) {
   std::string test5 = "foo \t\f\r\v\n";
   absl::StripAsciiWhitespace(&test5);
   EXPECT_EQ(test5, "foo");
-  absl::string_view test6("\t  \f\r\n\vfoo \t\f\r\v\n");
+  std::string_view test6("\t  \f\r\n\vfoo \t\f\r\v\n");
   test6 = absl::StripAsciiWhitespace(test6);
   EXPECT_EQ(test6, "foo");
   test6 = absl::StripAsciiWhitespace(test6);

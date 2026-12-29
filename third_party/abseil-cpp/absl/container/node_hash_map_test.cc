@@ -296,8 +296,7 @@ TEST(NodeHashMap, RecursiveTypeCompiles) {
 
 TEST(NodeHashMap, NonStandardLayoutValueUsesTypeErasedSlotFns) {
   using Policy = NodeHashMapPolicy<int, NonStandardLayout>;
-  EXPECT_NE((Policy::get_hash_slot_fn<absl::Hash<int>, /*kIsAbsl=*/true,
-                                      /*kSeedShift=*/0>()),
+  EXPECT_NE((Policy::get_hash_slot_fn<absl::Hash<int>, /*kIsAbsl=*/true>()),
             nullptr);
 }
 

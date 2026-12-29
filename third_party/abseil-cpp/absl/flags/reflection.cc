@@ -23,6 +23,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -36,7 +37,6 @@
 #include "absl/flags/internal/registry.h"
 #include "absl/flags/usage_config.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "absl/synchronization/mutex.h"
 
 namespace absl {
@@ -68,7 +68,7 @@ class FlagRegistry {
 
   // Returns the flag object for the specified name, or nullptr if not found.
   // Will emit a warning if a 'retired' flag is specified.
-  CommandLineFlag* FindFlag(absl::string_view name);
+  CommandLineFlag* FindFlag(std::string_view name);
 
   static FlagRegistry& GlobalRegistry();  // returns a singleton registry
 
@@ -79,7 +79,7 @@ class FlagRegistry {
   friend void FinalizeRegistry();
 
   // The map from name to flag, for FindFlag().
-  using FlagMap = absl::flat_hash_map<absl::string_view, CommandLineFlag*>;
+  using FlagMap = absl::flat_hash_map<std::string_view, CommandLineFlag*>;
   using FlagIterator = FlagMap::iterator;
   using FlagConstIterator = FlagMap::const_iterator;
   FlagMap flags_;
@@ -106,7 +106,7 @@ class FlagRegistryLock {
 
 }  // namespace
 
-CommandLineFlag* FlagRegistry::FindFlag(absl::string_view name) {
+CommandLineFlag* FlagRegistry::FindFlag(std::string_view name) {
   if (finalized_flags_.load(std::memory_order_acquire)) {
     // We could save some gcus here if we make `Name()` be non-virtual.
     // We could move the `const char*` name to the base class.
@@ -241,7 +241,7 @@ class RetiredFlagObj final : public CommandLineFlag {
       : name_(name), type_id_(type_id) {}
 
  private:
-  absl::string_view Name() const override { return name_; }
+  std::string_view Name() const override { return name_; }
   std::string Filename() const override {
     OnAccess();
     return "RETIRED";
@@ -266,7 +266,7 @@ class RetiredFlagObj final : public CommandLineFlag {
   }
 
   // Any input is valid
-  bool ValidateInputValue(absl::string_view) const override {
+  bool ValidateInputValue(std::string_view) const override {
     OnAccess();
     return true;
   }
@@ -275,7 +275,7 @@ class RetiredFlagObj final : public CommandLineFlag {
     return nullptr;
   }
 
-  bool ParseFrom(absl::string_view, flags_internal::FlagSettingMode,
+  bool ParseFrom(std::string_view, flags_internal::FlagSettingMode,
                  flags_internal::ValueSource, std::string&) override {
     OnAccess();
     return false;
@@ -354,7 +354,7 @@ FlagSaver::~FlagSaver() {
 
 // --------------------------------------------------------------------
 
-CommandLineFlag* absl_nullable FindCommandLineFlag(absl::string_view name) {
+CommandLineFlag* absl_nullable FindCommandLineFlag(std::string_view name) {
   if (name.empty()) return nullptr;
   flags_internal::FlagRegistry& registry =
       flags_internal::FlagRegistry::GlobalRegistry();
@@ -363,9 +363,9 @@ CommandLineFlag* absl_nullable FindCommandLineFlag(absl::string_view name) {
 
 // --------------------------------------------------------------------
 
-absl::flat_hash_map<absl::string_view, absl::CommandLineFlag* absl_nonnull>
+absl::flat_hash_map<std::string_view, absl::CommandLineFlag* absl_nonnull>
 GetAllFlags() {
-  absl::flat_hash_map<absl::string_view, absl::CommandLineFlag*> res;
+  absl::flat_hash_map<std::string_view, absl::CommandLineFlag*> res;
   flags_internal::ForEachFlag([&](CommandLineFlag& flag) {
     if (!flag.IsRetired()) res.insert({flag.Name(), &flag});
   });

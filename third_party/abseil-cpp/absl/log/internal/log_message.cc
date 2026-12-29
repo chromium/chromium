@@ -51,7 +51,6 @@
 #include "absl/log/log_sink.h"
 #include "absl/log/log_sink_registry.h"
 #include "absl/strings/internal/utf8.h"
-#include "absl/strings/string_view.h"
 #include "absl/time/clock.h"
 #include "absl/time/time.h"
 #include "absl/types/source_location.h"
@@ -130,7 +129,7 @@ int32_t ProtoSeverity(absl::LogSeverity severity, int verbose_level) {
   }
 }
 
-absl::string_view Basename(absl::string_view filepath) {
+std::string_view Basename(std::string_view filepath) {
 #ifdef _WIN32
   size_t path = filepath.find_last_of("/\\");
 #else
@@ -158,7 +157,7 @@ absl::Span<char>& LogMessage::LogMessageData::encoded_remaining() {
   return encoded_remaining_actual_do_not_use_directly_;
 }
 
-LogMessage::LogMessageData::LogMessageData(absl::string_view file, int line,
+LogMessage::LogMessageData::LogMessageData(std::string_view file, int line,
                                            absl::LogSeverity severity,
                                            absl::Time timestamp,
                                            int saved_errno)
@@ -240,10 +239,10 @@ void LogMessage::LogMessageData::FinalizeEncodingAndFormat() {
 
 LogMessage::LogMessageData* absl_nonnull LogMessage::LogMessageData::Create(
     const char* absl_nonnull file, int line, absl::LogSeverity severity) {
-  return Create(absl::string_view(file), line, severity);
+  return Create(std::string_view(file), line, severity);
 }
 LogMessage::LogMessageData* absl_nonnull LogMessage::LogMessageData::Create(
-    absl::string_view file, int line, absl::LogSeverity severity) {
+    std::string_view file, int line, absl::LogSeverity severity) {
   // Capture errno before absl::Now() or allocation alters it.
   int saved_errno = errno;
   auto* data =
@@ -280,7 +279,7 @@ void LogMessage::LogMessageData::Destroy() {
   errno = saved_errno;
 }
 
-void LogMessage::LogMessageData::AtLocation(absl::string_view file, int line) {
+void LogMessage::LogMessageData::AtLocation(std::string_view file, int line) {
   entry_.full_filename_ = file;
   entry_.base_filename_ = Basename(file);
   entry_.line_ = line;
@@ -371,7 +370,7 @@ void LogMessage::LogMessageData::StreamNullWCharPtr(
     const wchar_t* absl_nullable v) {
   if (v == nullptr) {
     CopyToEncodedBuffer<StringType::kNotLiteral>(
-        absl::string_view(kCharNull.data(), kCharNull.size() - 1));
+        std::string_view(kCharNull.data(), kCharNull.size() - 1));
   } else {
     CopyToEncodedBuffer<StringType::kNotLiteral>(v);
   }
@@ -412,12 +411,12 @@ void LogMessage::LogMessageData::Flush() {
   if (entry_.log_severity() < absl::MinLogLevel()) return;
 
   if (is_perror_) {
-    CopyToEncodedBuffer<StringType::kLiteral>(absl::string_view(": "));
+    CopyToEncodedBuffer<StringType::kLiteral>(std::string_view(": "));
     CopyToEncodedBuffer<StringType::kNotLiteral>(
         absl::base_internal::StrError(saved_errno_));
-    CopyToEncodedBuffer<StringType::kLiteral>(absl::string_view(" ["));
+    CopyToEncodedBuffer<StringType::kLiteral>(std::string_view(" ["));
     Stream<int>(saved_errno_);
-    CopyToEncodedBuffer<StringType::kLiteral>(absl::string_view("]"));
+    CopyToEncodedBuffer<StringType::kLiteral>(std::string_view("]"));
   }
 
   // Have we already seen a fatal message?
@@ -434,7 +433,7 @@ void LogMessage::LogMessageData::Flush() {
   }
 
   FinalizeEncodingAndFormat();
-  entry_.encoding_ = absl::string_view(
+  entry_.encoding_ = std::string_view(
       encoded_buf_.data(),
       static_cast<size_t>(encoded_remaining().data() - encoded_buf_.data()));
   SendToLog();
@@ -547,7 +546,7 @@ void LogMessage::LogMessageData::LogBacktraceIfNeeded() {
 // buffer full if even the field headers do not fit.
 template <LogMessage::StringType str_type>
 ABSL_ATTRIBUTE_NOINLINE void LogMessage::LogMessageData::CopyToEncodedBuffer(
-    absl::string_view str) {
+    std::string_view str) {
   auto encoded_remaining_copy = encoded_remaining();
   constexpr uint8_t tag_value = str_type == StringType::kLiteral
                                     ? ValueTag::kStringLiteral
@@ -570,14 +569,14 @@ ABSL_ATTRIBUTE_NOINLINE void LogMessage::LogMessageData::CopyToEncodedBuffer(
   }
 }
 template void LogMessage::LogMessageData::CopyToEncodedBuffer<
-    LogMessage::StringType::kLiteral>(absl::string_view str);
+    LogMessage::StringType::kLiteral>(std::string_view str);
 template void LogMessage::LogMessageData::CopyToEncodedBuffer<
-    LogMessage::StringType::kNotLiteral>(absl::string_view str);
+    LogMessage::StringType::kNotLiteral>(std::string_view str);
 
 template <LogMessage::StringType str_type>
 ABSL_ATTRIBUTE_NOINLINE void LogMessage::LogMessageData::CopyToEncodedBuffer(
     const char* absl_nonnull str) {
-  CopyToEncodedBuffer<str_type>(absl::string_view(str));
+  CopyToEncodedBuffer<str_type>(std::string_view(str));
 }
 template void LogMessage::LogMessageData::CopyToEncodedBuffer<
     LogMessage::StringType::kLiteral>(const char* absl_nonnull str);
@@ -587,7 +586,7 @@ template void LogMessage::LogMessageData::CopyToEncodedBuffer<
 template <LogMessage::StringType str_type>
 ABSL_ATTRIBUTE_NOINLINE void LogMessage::LogMessageData::CopyToEncodedBuffer(
     const std::string& str) {
-  CopyToEncodedBuffer<str_type>(absl::string_view(str));
+  CopyToEncodedBuffer<str_type>(std::string_view(str));
 }
 template void LogMessage::LogMessageData::CopyToEncodedBuffer<
     LogMessage::StringType::kLiteral>(const std::string& str);
@@ -658,16 +657,16 @@ template void LogMessage::LogMessageData::CopyToEncodedBuffer<
 template void
 LogMessage::LogMessageData::CopyToEncodedBufferWithStructuredProtoField<
     LogMessage::StringType::kLiteral>(StructuredProtoField field,
-                                      absl::string_view str);
+                                      std::string_view str);
 template void
 LogMessage::LogMessageData::CopyToEncodedBufferWithStructuredProtoField<
     LogMessage::StringType::kNotLiteral>(StructuredProtoField field,
-                                         absl::string_view str);
+                                         std::string_view str);
 
 template <LogMessage::StringType str_type>
 ABSL_ATTRIBUTE_NOINLINE void
 LogMessage::LogMessageData::CopyToEncodedBufferWithStructuredProtoField(
-    StructuredProtoField field, absl::string_view str) {
+    StructuredProtoField field, std::string_view str) {
   auto encoded_remaining_copy = encoded_remaining();
   size_t encoded_field_size = BufferSizeForStructuredProtoField(field);
   constexpr uint8_t tag_value = str_type == StringType::kLiteral
@@ -713,9 +712,9 @@ LogMessage::LogMessageData::CreateFatal(const char* absl_nonnull file, int line,
                                         const char* absl_nonnull failure_msg) {
   LogMessageData* data = Create(file, line, absl::LogSeverity::kFatal);
   data->CopyToEncodedBuffer<StringType::kLiteral>(
-      absl::string_view("Check failed: "));
+      std::string_view("Check failed: "));
   data->CopyToEncodedBuffer<StringType::kNotLiteral>(failure_msg);
-  data->CopyToEncodedBuffer<StringType::kLiteral>(absl::string_view(" "));
+  data->CopyToEncodedBuffer<StringType::kLiteral>(std::string_view(" "));
   return data;
 }
 

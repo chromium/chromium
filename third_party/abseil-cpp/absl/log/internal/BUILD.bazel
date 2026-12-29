@@ -260,7 +260,6 @@ cc_library(
         "//absl/log:globals",
         "//absl/log:log_entry",
         "//absl/log:log_sink",
-        "//absl/strings:string_view",
         "//absl/synchronization",
         "//absl/types:span",
     ],
@@ -348,7 +347,6 @@ cc_test(
     deps = [
         ":structured_proto",
         "//absl/base:config",
-        "//absl/strings:string_view",
         "//absl/types:span",
         "@googletest//:gtest",
         "@googletest//:gtest_main",

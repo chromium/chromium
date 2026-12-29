@@ -14,29 +14,15 @@
 
 #include "absl/strings/string_view.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdlib>
 #include <cstring>
-#include <iomanip>
-#include <ios>
-#include <iterator>
-#include <limits>
-#include <map>
-#include <memory>
-#include <sstream>
-#include <string>
-#include <type_traits>
-#include <utility>
+#include <string_view>
 
 #include "gtest/gtest.h"
-#include "absl/base/config.h"
-#include "absl/meta/type_traits.h"
 
 namespace {
 
 TEST(StringViewTest, TruncSubstr) {
-  const absl::string_view hi("hi");
+  const std::string_view hi("hi");
   EXPECT_EQ("", absl::ClippedSubstr(hi, 0, 0));
   EXPECT_EQ("h", absl::ClippedSubstr(hi, 0, 1));
   EXPECT_EQ("hi", absl::ClippedSubstr(hi, 0));
@@ -48,36 +34,36 @@ TEST(StringViewTest, TruncSubstr) {
 
 TEST(StringViewTest, NullSafeStringView) {
   {
-    absl::string_view s = absl::NullSafeStringView(nullptr);
+    std::string_view s = absl::NullSafeStringView(nullptr);
     EXPECT_EQ(nullptr, s.data());
     EXPECT_EQ(0u, s.size());
-    EXPECT_EQ(absl::string_view(), s);
+    EXPECT_EQ(std::string_view(), s);
   }
   {
     static const char kHi[] = "hi";
-    absl::string_view s = absl::NullSafeStringView(kHi);
+    std::string_view s = absl::NullSafeStringView(kHi);
     EXPECT_EQ(kHi, s.data());
-    EXPECT_EQ(strlen(kHi), s.size());
-    EXPECT_EQ(absl::string_view("hi"), s);
+    EXPECT_EQ(std::strlen(kHi), s.size());
+    EXPECT_EQ(std::string_view("hi"), s);
   }
 }
 
 TEST(StringViewTest, ConstexprNullSafeStringView) {
   {
-    constexpr absl::string_view s = absl::NullSafeStringView(nullptr);
+    constexpr std::string_view s = absl::NullSafeStringView(nullptr);
     EXPECT_EQ(nullptr, s.data());
     EXPECT_EQ(0u, s.size());
-    EXPECT_EQ(absl::string_view(), s);
+    EXPECT_EQ(std::string_view(), s);
   }
   {
     static constexpr char kHi[] = "hi";
-    absl::string_view s = absl::NullSafeStringView(kHi);
+    constexpr std::string_view s = absl::NullSafeStringView(kHi);
     EXPECT_EQ(kHi, s.data());
-    EXPECT_EQ(strlen(kHi), s.size());
-    EXPECT_EQ(absl::string_view("hi"), s);
+    EXPECT_EQ(std::strlen(kHi), s.size());
+    EXPECT_EQ(std::string_view("hi"), s);
   }
   {
-    constexpr absl::string_view s = absl::NullSafeStringView("hello");
+    constexpr std::string_view s = absl::NullSafeStringView("hello");
     EXPECT_EQ(s.size(), 5u);
     EXPECT_EQ("hello", s);
   }

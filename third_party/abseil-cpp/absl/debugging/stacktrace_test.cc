@@ -35,6 +35,10 @@
 #include <unistd.h>
 #endif
 
+#if defined(__riscv) && defined(__linux__)
+#include <ucontext.h>
+#endif
+
 static int g_should_fixup_calls = 0;
 static int g_fixup_calls = 0;
 static bool g_enable_fixup = false;
@@ -506,5 +510,49 @@ TEST(StackTrace, CorruptedSignalStackFrameSafety) {
   sigaltstack(&disable_stk, nullptr);
 #endif
 }
+
+#if defined(__riscv) && defined(__linux__)
+ABSL_ATTRIBUTE_NO_SANITIZE_ADDRESS static void CorruptedRiscvSigContextHandler(
+    int, siginfo_t*, void* uc) {
+  void** fp = reinterpret_cast<void**>(__builtin_frame_address(0));
+  auto* ucv = static_cast<ucontext_t*>(uc);
+  // Simulate a signal interrupting code that used s0/x8 as a 16-byte-aligned
+  // non-pointer data register: the saved frame pointer matches ucontext's s0,
+  // but points to an unmapped / non-canonical address.
+#if defined(__riscv_xlen) && __riscv_xlen == 64
+  constexpr uintptr_t kBogusFp = 0x4a6336c77443f5e0ULL;
+#else
+  constexpr uintptr_t kBogusFp = 0x00000010U;
+#endif
+  void* saved_fp = fp[-2];
+  auto saved_s0 = ucv->uc_mcontext.__gregs[8];
+  fp[-2] = reinterpret_cast<void*>(kBogusFp);
+  ucv->uc_mcontext.__gregs[8] = kBogusFp;
+
+  void* stack[16];
+  absl::GetStackTraceWithContext(stack, 16, 0, uc, nullptr);
+
+  // Also verify zero/low s0 matching ucontext does not trigger UB.
+  fp[-2] = nullptr;
+  ucv->uc_mcontext.__gregs[8] = 0;
+  absl::GetStackTraceWithContext(stack, 16, 0, uc, nullptr);
+
+  fp[-2] = saved_fp;
+  ucv->uc_mcontext.__gregs[8] = saved_s0;
+}
+
+TEST(StackTrace, CorruptedRiscvSignalContextSafety) {
+  struct sigaction act{}, oldact{};
+  act.sa_sigaction = CorruptedRiscvSigContextHandler;
+  act.sa_flags = SA_SIGINFO;
+  sigemptyset(&act.sa_mask);
+  ASSERT_EQ(sigaction(SIGUSR1, &act, &oldact), 0) << strerror(errno);
+  const Cleanup restore_sigaction([&oldact]() {
+    EXPECT_EQ(sigaction(SIGUSR1, &oldact, nullptr), 0) << strerror(errno);
+  });
+
+  raise(SIGUSR1);
+}
+#endif
 
 }  // namespace

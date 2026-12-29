@@ -31,7 +31,7 @@ template <class T>
 class Tracked {
  public:
   Tracked() {}
-  // NOLINTNEXTLINE(runtime/explicit)
+  // NOLINTNEXTLINE(google-explicit-constructor)
   Tracked(const T& val) : val_(val) {}
   Tracked(const Tracked& that)
       : val_(that.val_),

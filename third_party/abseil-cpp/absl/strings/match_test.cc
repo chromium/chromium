@@ -16,12 +16,12 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "gtest/gtest.h"
 #include "absl/strings/ascii.h"
 #include "absl/strings/internal/string_search.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -51,9 +51,9 @@ BrokenDcabCase BuildBrokenDcabCase() {
 
 TEST(MatchTest, StartsWith) {
   const std::string s1("123\0abc", 7);
-  const absl::string_view a("foobar");
-  const absl::string_view b(s1);
-  const absl::string_view e;
+  const std::string_view a("foobar");
+  const std::string_view b(s1);
+  const std::string_view e;
   EXPECT_TRUE(absl::StartsWith(a, a));
   EXPECT_TRUE(absl::StartsWith(a, "foo"));
   EXPECT_TRUE(absl::StartsWith(a, e));
@@ -68,9 +68,9 @@ TEST(MatchTest, StartsWith) {
 
 TEST(MatchTest, EndsWith) {
   const std::string s1("123\0abc", 7);
-  const absl::string_view a("foobar");
-  const absl::string_view b(s1);
-  const absl::string_view e;
+  const std::string_view a("foobar");
+  const std::string_view b(s1);
+  const std::string_view e;
   EXPECT_TRUE(absl::EndsWith(a, a));
   EXPECT_TRUE(absl::EndsWith(a, "bar"));
   EXPECT_TRUE(absl::EndsWith(a, e));
@@ -84,10 +84,10 @@ TEST(MatchTest, EndsWith) {
 }
 
 TEST(MatchTest, Contains) {
-  absl::string_view a("abcdefg");
-  absl::string_view b("abcd");
-  absl::string_view c("efg");
-  absl::string_view d("gh");
+  std::string_view a("abcdefg");
+  std::string_view b("abcd");
+  std::string_view c("efg");
+  std::string_view d("gh");
   EXPECT_TRUE(absl::StrContains(a, a));
   EXPECT_TRUE(absl::StrContains(a, b));
   EXPECT_TRUE(absl::StrContains(a, c));
@@ -98,8 +98,8 @@ TEST(MatchTest, Contains) {
 }
 
 TEST(MatchTest, ContainsChar) {
-  absl::string_view a("abcdefg");
-  absl::string_view b("abcd");
+  std::string_view a("abcdefg");
+  std::string_view b("abcd");
   EXPECT_TRUE(absl::StrContains(a, 'a'));
   EXPECT_TRUE(absl::StrContains(a, 'b'));
   EXPECT_TRUE(absl::StrContains(a, 'e'));
@@ -117,8 +117,8 @@ TEST(MatchTest, ContainsChar) {
 TEST(MatchTest, ContainsNull) {
   const std::string s = "foo";
   const char* cs = "foo";
-  const absl::string_view sv("foo");
-  const absl::string_view sv2("foo\0bar", 4);
+  const std::string_view sv("foo");
+  const std::string_view sv2("foo\0bar", 4);
   EXPECT_EQ(s, "foo");
   EXPECT_EQ(sv, "foo");
   EXPECT_NE(sv2, "foo");
@@ -127,7 +127,7 @@ TEST(MatchTest, ContainsNull) {
   EXPECT_TRUE(absl::StrContains(cs, sv));
   EXPECT_FALSE(absl::StrContains(cs, sv2));
 
-  const absl::string_view null_sv;
+  const std::string_view null_sv;
   EXPECT_TRUE(absl::StrContains(null_sv, null_sv));
   EXPECT_TRUE(absl::StrContains(null_sv, ""));
   EXPECT_FALSE(absl::StrContains(null_sv, "a"));
@@ -184,48 +184,48 @@ TEST(MatchTest, FindSubstringEdgeCasesAndShortNeedles) {
   // Empty needle.
   EXPECT_EQ(absl::strings_internal::FindSubstring("", "", 0), size_t{0});
   EXPECT_EQ(absl::strings_internal::FindSubstring("", "", 1),
-            absl::string_view::npos);
+            std::string_view::npos);
   EXPECT_EQ(absl::strings_internal::FindSubstring("abc", "", 0), size_t{0});
   EXPECT_EQ(absl::strings_internal::FindSubstring("abc", "", 2), size_t{2});
   EXPECT_EQ(absl::strings_internal::FindSubstring("abc", "", 3), size_t{3});
   EXPECT_EQ(absl::strings_internal::FindSubstring("abc", "", 4),
-            absl::string_view::npos);
+            std::string_view::npos);
 
   // Single-character needle.
   EXPECT_EQ(absl::strings_internal::FindSubstring("", "a", 0),
-            absl::string_view::npos);
+            std::string_view::npos);
   EXPECT_EQ(absl::strings_internal::FindSubstring("ababa", "a", 0), size_t{0});
   EXPECT_EQ(absl::strings_internal::FindSubstring("ababa", "a", 1), size_t{2});
   EXPECT_EQ(absl::strings_internal::FindSubstring("ababa", "a", 4), size_t{4});
   EXPECT_EQ(absl::strings_internal::FindSubstring("ababa", "a", 5),
-            absl::string_view::npos);
+            std::string_view::npos);
   EXPECT_EQ(absl::strings_internal::FindSubstring("ababa", "a", 6),
-            absl::string_view::npos);
+            std::string_view::npos);
   EXPECT_EQ(absl::strings_internal::FindSubstring("ababa", "z", 0),
-            absl::string_view::npos);
+            std::string_view::npos);
 
   // `pos` boundary values and `rem <= needle.size()`.
   EXPECT_EQ(absl::strings_internal::FindSubstring("ab", "abc", 0),
-            absl::string_view::npos);
+            std::string_view::npos);
   EXPECT_EQ(absl::strings_internal::FindSubstring("abc", "abc", 0), size_t{0});
   EXPECT_EQ(absl::strings_internal::FindSubstring("abc", "abd", 0),
-            absl::string_view::npos);
+            std::string_view::npos);
   EXPECT_EQ(absl::strings_internal::FindSubstring("xxabc", "abc", 2),
             size_t{2});
   EXPECT_EQ(absl::strings_internal::FindSubstring("xxabd", "abc", 2),
-            absl::string_view::npos);
+            std::string_view::npos);
   EXPECT_EQ(absl::strings_internal::FindSubstring("xxabc", "abc", 3),
-            absl::string_view::npos);
+            std::string_view::npos);
   EXPECT_EQ(absl::strings_internal::FindSubstring("xxabc", "abc", 5),
-            absl::string_view::npos);
+            std::string_view::npos);
   EXPECT_EQ(absl::strings_internal::FindSubstring("xxabc", "abc", 6),
-            absl::string_view::npos);
+            std::string_view::npos);
 
   // Non-zero `pos` entering `FindSubstringImpl` (`rem > needle.size()`).
   EXPECT_EQ(absl::strings_internal::FindSubstring("abxxaby", "ab", 1),
             size_t{4});
   EXPECT_EQ(absl::strings_internal::FindSubstring("abxxaby", "ac", 1),
-            absl::string_view::npos);
+            std::string_view::npos);
 
   // Unrolled short-needle lengths (`MatchInterior`) with matches and interior
   // mismatches at every interior byte position.
@@ -248,7 +248,7 @@ TEST(MatchTest, FindSubstringEdgeCasesAndShortNeedles) {
       decoy[mismatch_idx] = '!';
       std::string h = "." + decoy + ".";
       EXPECT_EQ(absl::strings_internal::FindSubstring(h, needle),
-                absl::string_view::npos)
+                std::string_view::npos)
           << "m=" << m << " mismatch_idx=" << mismatch_idx;
       h.append(needle);
       EXPECT_EQ(absl::strings_internal::FindSubstring(h, needle),
@@ -267,24 +267,24 @@ TEST(MatchTest, FindSubstringLinearScaling) {
   std::string suffix_mismatch(1 << 17, 'a');
   suffix_mismatch.push_back('b');
   EXPECT_EQ(absl::strings_internal::FindSubstring(haystack, suffix_mismatch),
-            absl::string_view::npos);
+            std::string_view::npos);
 
   // 2. Mismatch on left-most byte: 'b' + 'a' * 128 KiB.
   std::string prefix_mismatch = "b" + std::string(1 << 17, 'a');
   EXPECT_EQ(absl::strings_internal::FindSubstring(haystack, prefix_mismatch),
-            absl::string_view::npos);
+            std::string_view::npos);
 
   // 3. Mismatch buried in the middle (both ends 'a'): 'a'*64K + 'b' + 'a'*64K.
   std::string interior_mismatch =
       std::string(1 << 16, 'a') + "b" + std::string(1 << 16, 'a');
   EXPECT_EQ(absl::strings_internal::FindSubstring(haystack, interior_mismatch),
-            absl::string_view::npos);
+            std::string_view::npos);
 
   // Verify small `n - m` (< 256) with large `m` still runs in linear time.
   const std::string tight_haystack((1 << 17) + 200, 'a');
   EXPECT_EQ(
       absl::strings_internal::FindSubstring(tight_haystack, interior_mismatch),
-      absl::string_view::npos);
+      std::string_view::npos);
 
   // 4. All-identical-char needle in periodic mismatch haystack.
   std::string periodic_haystack;
@@ -296,7 +296,7 @@ TEST(MatchTest, FindSubstringLinearScaling) {
   const std::string all_a_needle(4096, 'a');
   EXPECT_EQ(
       absl::strings_internal::FindSubstring(periodic_haystack, all_a_needle),
-      absl::string_view::npos);
+      std::string_view::npos);
   periodic_haystack.append(all_a_needle);
   EXPECT_EQ(
       absl::strings_internal::FindSubstring(periodic_haystack, all_a_needle),
@@ -320,7 +320,7 @@ TEST(MatchTest, FindSubstringLinearScaling) {
     ab_needle.append("ab");
   }
   EXPECT_EQ(absl::strings_internal::FindSubstring(ab_haystack, ab_needle),
-            absl::string_view::npos);
+            std::string_view::npos);
 
   std::string ab_with_match = ab_haystack;
   ab_with_match.replace(kAbSize / 4, ab_needle.size(), ab_needle);
@@ -331,7 +331,7 @@ TEST(MatchTest, FindSubstringLinearScaling) {
   // Two-Way `memory` is populated.
   BrokenDcabCase dcab = BuildBrokenDcabCase();
   EXPECT_EQ(absl::strings_internal::FindSubstring(dcab.haystack, dcab.needle),
-            absl::string_view::npos);
+            std::string_view::npos);
   dcab.haystack.append(dcab.needle);
   EXPECT_EQ(absl::strings_internal::FindSubstring(dcab.haystack, dcab.needle),
             dcab.haystack.size() - dcab.needle.size());
@@ -346,12 +346,12 @@ TEST(MatchTest, FindSubstringEscalateAtExactLimit) {
       std::string(250, 'a') + "c" + std::string(249, 'a');
   const std::string haystack_plus_one = "b" + std::string(500, 'a');
   EXPECT_EQ(absl::strings_internal::FindSubstring(haystack_plus_one, needle),
-            absl::string_view::npos);
+            std::string_view::npos);
   const std::string haystack_offset_limit =
       std::string(100, 'b') + std::string(500, 'a');
   EXPECT_EQ(
       absl::strings_internal::FindSubstring(haystack_offset_limit, needle),
-      absl::string_view::npos);
+      std::string_view::npos);
 }
 
 TEST(MatchTest, FindSubstringBMHPositionsAndBoundaries) {
@@ -370,11 +370,11 @@ TEST(MatchTest, FindSubstringBMHPositionsAndBoundaries) {
     // Mismatch (both when `last_needle` is absent and when `last_needle` is
     // present so BMH runs across the full haystack).
     EXPECT_EQ(absl::strings_internal::FindSubstring(base_haystack, needle),
-              absl::string_view::npos);
+              std::string_view::npos);
     std::string bmh_haystack = base_haystack;
     bmh_haystack[42 + m - 1] = needle[m - 1];
     EXPECT_EQ(absl::strings_internal::FindSubstring(bmh_haystack, needle),
-              absl::string_view::npos);
+              std::string_view::npos);
 
     // Match at exact transition point, across consecutive offsets (covering all
     // steps of the 3x unrolled skip loop), near tail, and at exact end.
@@ -393,7 +393,7 @@ TEST(MatchTest, FindSubstringBMHPositionsAndBoundaries) {
     h.replace(300, m, needle);
     h[300 + m / 2] = '#';
     EXPECT_EQ(absl::strings_internal::FindSubstring(h, needle),
-              absl::string_view::npos);
+              std::string_view::npos);
     h.replace(n - m, m, needle);
     EXPECT_EQ(absl::strings_internal::FindSubstring(h, needle), n - m);
   }
@@ -415,7 +415,7 @@ TEST(MatchTest, FindSubstringBMHEmbeddedNullAndNonAscii) {
   }
   haystack[20 + 299] = needle[299];
   EXPECT_EQ(absl::strings_internal::FindSubstring(haystack, needle),
-            absl::string_view::npos);
+            std::string_view::npos);
 
   haystack.replace(900, 300, needle);
   EXPECT_EQ(absl::strings_internal::FindSubstring(haystack, needle),
@@ -456,7 +456,7 @@ TEST(MatchTest, FindSubstringTwoWayOverlapEdgeCases) {
 
 TEST(MatchTest, EqualsIgnoreCase) {
   std::string text = "the";
-  absl::string_view data(text);
+  std::string_view data(text);
 
   EXPECT_TRUE(absl::EqualsIgnoreCase(data, "The"));
   EXPECT_TRUE(absl::EqualsIgnoreCase(data, "THE"));
@@ -496,8 +496,8 @@ TEST(MatchTest, ContainsIgnoreCase) {
 }
 
 TEST(MatchTest, ContainsCharIgnoreCase) {
-  absl::string_view a("AaBCdefg!");
-  absl::string_view b("AaBCd!");
+  std::string_view a("AaBCdefg!");
+  std::string_view b("AaBCd!");
   EXPECT_TRUE(absl::StrContainsIgnoreCase(a, 'a'));
   EXPECT_TRUE(absl::StrContainsIgnoreCase(a, 'A'));
   EXPECT_TRUE(absl::StrContainsIgnoreCase(a, 'b'));
@@ -840,8 +840,8 @@ TEST(MatchTest, FindLongestCommonPrefix) {
 
   // "abcde" v. "abc" but in the middle of other data
   EXPECT_EQ(absl::FindLongestCommonPrefix(
-                absl::string_view("1234 abcdef").substr(5, 5),
-                absl::string_view("5678 abcdef").substr(5, 3)),
+                std::string_view("1234 abcdef").substr(5, 5),
+                std::string_view("5678 abcdef").substr(5, 3)),
             "abc");
 }
 
@@ -939,8 +939,8 @@ TEST(MatchTest, FindLongestCommonSuffix) {
 
   // "abcde" v. "cde" but in the middle of other data
   EXPECT_EQ(absl::FindLongestCommonSuffix(
-                absl::string_view("1234 abcdef").substr(5, 5),
-                absl::string_view("5678 abcdef").substr(7, 3)),
+                std::string_view("1234 abcdef").substr(5, 5),
+                std::string_view("5678 abcdef").substr(7, 3)),
             "cde");
 }
 

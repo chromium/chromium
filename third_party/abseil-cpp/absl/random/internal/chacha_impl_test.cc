@@ -21,13 +21,13 @@
 #include <cstring>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
 #include "absl/strings/escaping.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 namespace absl {
@@ -75,11 +75,11 @@ constexpr char kZeroKeyChaCha20[] =
     "29b721769ce64e43d57133b074d839d531ed1f28510afb45ace10a1f4b794d6f";
 
 std::string ToHex(absl::Span<const unsigned char> bytes) {
-  return absl::BytesToHexString(absl::string_view(
+  return absl::BytesToHexString(std::string_view(
       reinterpret_cast<const char*>(bytes.data()), bytes.size()));
 }
 
-void DecodeKeyAndNonce(absl::string_view key_hex, absl::string_view nonce_hex,
+void DecodeKeyAndNonce(std::string_view key_hex, std::string_view nonce_hex,
                        uint32_t (&key)[kKeyWords],
                        uint32_t (&nonce)[kNonceWords]) {
   std::string key_bytes;
@@ -124,7 +124,7 @@ std::vector<unsigned char> BlockBytes(const Implementation& implementation,
 // Generates whole batches of 16 blocks so every lane of up to 16-wide SIMD
 // implementations is exercised at each byte offset.
 std::string BytesAt(const Implementation& implementation, size_t rounds,
-                    absl::string_view key_hex, absl::string_view nonce_hex,
+                    std::string_view key_hex, std::string_view nonce_hex,
                     uint64_t byte_offset, size_t num_bytes) {
   uint32_t key[kKeyWords];
   uint32_t nonce[kNonceWords];
@@ -151,7 +151,7 @@ TEST(ChaChaImplTest, SupportedImplementationsAreListedFromFastestToScalar) {
   for (const Implementation& implementation : SupportedImplementations()) {
     widths.push_back(implementation.parallel_blocks);
   }
-  EXPECT_THAT(Reference().name, Eq(absl::string_view("scalar")));
+  EXPECT_THAT(Reference().name, Eq(std::string_view("scalar")));
   EXPECT_THAT(widths,
               AnyOf(ElementsAre(1), ElementsAre(4, 1), ElementsAre(4, 4, 1),
                     ElementsAre(8, 4, 1), ElementsAre(16, 8, 4, 1)));
@@ -618,7 +618,7 @@ INSTANTIATE_TEST_SUITE_P(
     Supported, ChaChaImplBackendTest, ValuesIn(SupportedImplementations()),
     [](const testing::TestParamInfo<Implementation>& param_info) {
       std::string name;
-      for (const char c : absl::string_view(param_info.param.name)) {
+      for (const char c : std::string_view(param_info.param.name)) {
         if (std::isalnum(static_cast<unsigned char>(c))) name += c;
       }
       return name;

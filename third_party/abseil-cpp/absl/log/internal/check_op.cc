@@ -18,13 +18,13 @@
 #include <cstring>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "absl/base/config.h"
 #include "absl/base/nullability.h"
 #include "absl/debugging/leak_check.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 
 #ifdef _MSC_VER
 #define strcasecmp _stricmp
@@ -47,7 +47,7 @@ ABSL_LOG_INTERNAL_DEFINE_MAKE_CHECK_OP_STRING(double);
 ABSL_LOG_INTERNAL_DEFINE_MAKE_CHECK_OP_STRING(char);
 ABSL_LOG_INTERNAL_DEFINE_MAKE_CHECK_OP_STRING(unsigned char);
 ABSL_LOG_INTERNAL_DEFINE_MAKE_CHECK_OP_STRING(const std::string&);
-ABSL_LOG_INTERNAL_DEFINE_MAKE_CHECK_OP_STRING(const absl::string_view&);
+ABSL_LOG_INTERNAL_DEFINE_MAKE_CHECK_OP_STRING(const std::string_view&);
 ABSL_LOG_INTERNAL_DEFINE_MAKE_CHECK_OP_STRING(const char*);
 ABSL_LOG_INTERNAL_DEFINE_MAKE_CHECK_OP_STRING(const signed char*);
 ABSL_LOG_INTERNAL_DEFINE_MAKE_CHECK_OP_STRING(const unsigned char*);
@@ -131,13 +131,13 @@ namespace detect_specialization {
 
 StringifySink::StringifySink(std::ostream& os) : os_(os) {}
 
-void StringifySink::Append(absl::string_view text) { os_ << text; }
+void StringifySink::Append(std::string_view text) { os_ << text; }
 
 void StringifySink::Append(size_t length, char ch) {
   for (size_t i = 0; i < length; ++i) os_.put(ch);
 }
 
-void AbslFormatFlush(StringifySink* sink, absl::string_view text) {
+void AbslFormatFlush(StringifySink* sink, std::string_view text) {
   sink->Append(text);
 }
 

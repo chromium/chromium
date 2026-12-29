@@ -24,6 +24,7 @@
 #include <numeric>
 #include <random>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -38,7 +39,6 @@
 #include "absl/hash/hash.h"
 #include "absl/random/random.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 #include "benchmark/benchmark.h"
 
 namespace absl {
@@ -76,7 +76,7 @@ struct IntPolicy {
     return std::forward<F>(f)(x, x);
   }
 
-  template <class Hash, bool kIsAbsl, size_t kSeedShift>
+  template <class Hash, bool kIsAbsl>
   static constexpr HashSlotFn get_hash_slot_fn() {
     return nullptr;
   }
@@ -116,7 +116,7 @@ struct IntArrayPolicy {
     return std::forward<F>(f)(x, x);
   }
 
-  template <class Hash, bool kIsDefault, size_t kSeedShift>
+  template <class Hash, bool kIsDefault>
   static constexpr HashSlotFn get_hash_slot_fn() {
     return nullptr;
   }
@@ -125,13 +125,13 @@ struct IntArrayPolicy {
 class StringPolicy {
   template <class F, class K, class V,
             class = std::enable_if_t<
-                std::is_convertible_v<const K&, absl::string_view>>>
+                std::is_convertible_v<const K&, std::string_view>>>
   decltype(std::declval<F>()(
-      std::declval<const absl::string_view&>(), std::piecewise_construct,
+      std::declval<const std::string_view&>(), std::piecewise_construct,
       std::declval<std::tuple<K>>(),
       std::declval<V>())) static apply_impl(F&& f,
                                             std::pair<std::tuple<K>, V> p) {
-    const absl::string_view& key = std::get<0>(p.first);
+    const std::string_view& key = std::get<0>(p.first);
     return std::forward<F>(f)(key, std::piecewise_construct, std::move(p.first),
                               std::move(p.second));
   }
@@ -183,16 +183,16 @@ class StringPolicy {
                       PairArgs(std::forward<Args>(args)...));
   }
 
-  template <class Hash, bool kIsAbsl, size_t kSeedShift>
+  template <class Hash, bool kIsAbsl>
   static constexpr HashSlotFn get_hash_slot_fn() {
     return nullptr;
   }
 };
 
-struct StringHash : container_internal::hash_default_hash<absl::string_view> {
+struct StringHash : container_internal::hash_default_hash<std::string_view> {
   using is_transparent = void;
 };
-struct StringEq : std::equal_to<absl::string_view> {
+struct StringEq : std::equal_to<std::string_view> {
   using is_transparent = void;
 };
 

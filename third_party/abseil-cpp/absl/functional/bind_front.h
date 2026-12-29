@@ -143,13 +143,13 @@ ABSL_NAMESPACE_BEGIN
 //
 // Example: Binding arguments explicitly.
 //
-//   void LogStringView(absl::string_view sv) {
+//   void LogStringView(std::string_view sv) {
 //     LOG(INFO) << sv;
 //   }
 //
 //   Executor* e = Executor::DefaultExecutor();
 //   std::string s = "hello";
-//   absl::string_view sv = s;
+//   std::string_view sv = s;
 //
 //   // absl::bind_front(LogStringView, arg) makes a copy of arg and stores it.
 //   e->Schedule(absl::bind_front(LogStringView, sv)); // ERROR: dangling
@@ -196,7 +196,7 @@ ABSL_NAMESPACE_BEGIN
 //
 // Example: Storing reference-like types.
 //
-//   void Print(absl::string_view a, const std::string& b) {
+//   void Print(std::string_view a, const std::string& b) {
 //     std::cerr << a << b;
 //   }
 //
@@ -209,7 +209,7 @@ ABSL_NAMESPACE_BEGIN
 //   // absl::bind_front(Print, std::cref(hi))("Chuk");
 //
 //   // Doesn't copy "hi".
-//   absl::bind_front(Print, absl::string_view(hi))("Chuk");
+//   absl::bind_front(Print, std::string_view(hi))("Chuk");
 //
 #if defined(__cpp_lib_bind_front) && __cpp_lib_bind_front >= 201907L
 using std::bind_front;

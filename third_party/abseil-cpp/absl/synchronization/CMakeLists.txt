@@ -113,7 +113,6 @@ absl_cc_library(
     absl::nullability
     absl::raw_logging_internal
     absl::stacktrace
-    absl::string_view
     absl::symbolize
     absl::time
     absl::tracing_internal

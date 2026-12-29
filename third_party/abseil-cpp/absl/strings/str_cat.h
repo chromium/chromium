@@ -119,10 +119,6 @@
 #include "absl/strings/resize_and_overwrite.h"
 #include "absl/strings/string_view.h"
 
-#if !defined(ABSL_USES_STD_STRING_VIEW)
-#include <string_view>
-#endif
-
 namespace absl {
 ABSL_NAMESPACE_BEGIN
 
@@ -237,7 +233,7 @@ struct Hex {
                                              : spec - absl::kZeroPad2 + 2),
         fill(spec >= absl::kSpacePad2 ? ' ' : '0') {}
 
-  absl::string_view FormatToBuffer(char* absl_nonnull buffer) const {
+  std::string_view FormatToBuffer(char* absl_nonnull buffer) const {
     static_assert(
         numbers_internal::kFastToBufferSize >= 32,
         "This function only works when output buffer >= 32 bytes long");
@@ -245,14 +241,14 @@ struct Hex {
     auto real_width =
         absl::numbers_internal::FastHexToBufferZeroPad16(value, end - 16);
     if (real_width >= width) {
-      return absl::string_view(end - real_width, real_width);
+      return std::string_view(end - real_width, real_width);
     } else {
       // Pad first 16 chars because FastHexToBufferZeroPad16 pads only to 16 and
       // max pad width can be up to 20.
       std::memset(end - 32, fill, 16);
       // Patch up everything else up to the real_width.
       std::memset(end - real_width - 16, fill, 16);
-      return absl::string_view(end - width, width);
+      return std::string_view(end - width, width);
     }
   }
 };
@@ -290,7 +286,7 @@ struct Dec {
  private:
   friend class AlphaNum;
 
-  absl::string_view FormatToBuffer(char* absl_nonnull buffer) const {
+  std::string_view FormatToBuffer(char* absl_nonnull buffer) const {
     assert(width <= numbers_internal::kFastToBufferSize);
     char* const end = &buffer[numbers_internal::kFastToBufferSize];
     char* const minfill = end - width;
@@ -317,7 +313,7 @@ struct Dec {
       if (add_sign_again) *--writer = '-';
     }
 
-    return absl::string_view(writer, static_cast<size_t>(end - writer));
+    return std::string_view(writer, static_cast<size_t>(end - writer));
   }
 };
 
@@ -357,13 +353,14 @@ class AlphaNum {
 
   // Prevent brace initialization
   template <typename T>
-  AlphaNum(std::initializer_list<T>) = delete;  // NOLINT(runtime/explicit)
+  // NOLINTNEXTLINE(google-explicit-constructor)
+  AlphaNum(std::initializer_list<T>) = delete;
 
-  AlphaNum(int x)  // NOLINT(runtime/explicit)
+  AlphaNum(int x)  // NOLINT(google-explicit-constructor)
       : piece_(digits_, static_cast<size_t>(
                             numbers_internal::FastIntToBuffer(x, digits_) -
                             &digits_[0])) {}
-  AlphaNum(unsigned int x)  // NOLINT(runtime/explicit)
+  AlphaNum(unsigned int x)  // NOLINT(google-explicit-constructor)
       : piece_(digits_, static_cast<size_t>(
                             numbers_internal::FastIntToBuffer(x, digits_) -
                             &digits_[0])) {}
@@ -384,57 +381,51 @@ class AlphaNum {
                             numbers_internal::FastIntToBuffer(x, digits_) -
                             &digits_[0])) {}
 
-  AlphaNum(float f)  // NOLINT(runtime/explicit)
+  AlphaNum(float f)  // NOLINT(google-explicit-constructor)
       : piece_(digits_, numbers_internal::SixDigitsToBuffer(
                             static_cast<double>(f), digits_)) {}
-  AlphaNum(double f)  // NOLINT(runtime/explicit)
+  AlphaNum(double f)  // NOLINT(google-explicit-constructor)
       : piece_(digits_, numbers_internal::SixDigitsToBuffer(f, digits_)) {}
 
-  AlphaNum(Hex hex)  // NOLINT(runtime/explicit)
+  AlphaNum(Hex hex)  // NOLINT(google-explicit-constructor)
       : piece_(hex.FormatToBuffer(digits_)) {}
-  AlphaNum(Dec dec)  // NOLINT(runtime/explicit)
+  AlphaNum(Dec dec)  // NOLINT(google-explicit-constructor)
       : piece_(dec.FormatToBuffer(digits_)) {}
 
   template <size_t size>
-  AlphaNum(  // NOLINT(runtime/explicit)
+  AlphaNum(  // NOLINT(google-explicit-constructor)
       const strings_internal::AlphaNumBuffer<size>& buf
           ABSL_ATTRIBUTE_LIFETIME_BOUND)
       : piece_(&buf.data[0], buf.size) {}
 
-  AlphaNum(const char* absl_nullable c_str  // NOLINT(runtime/explicit)
-               ABSL_ATTRIBUTE_LIFETIME_BOUND)
+  AlphaNum(  // NOLINT(google-explicit-constructor)
+      const char* absl_nullable c_str ABSL_ATTRIBUTE_LIFETIME_BOUND)
       : piece_(NullSafeStringView(c_str)) {}
-  AlphaNum(absl::string_view pc  // NOLINT(runtime/explicit)
+  AlphaNum(std::string_view pc  // NOLINT(google-explicit-constructor)
                ABSL_ATTRIBUTE_LIFETIME_BOUND)
       : piece_(pc) {}
 
-#if !defined(ABSL_USES_STD_STRING_VIEW)
-  AlphaNum(std::string_view pc  // NOLINT(runtime/explicit)
-               ABSL_ATTRIBUTE_LIFETIME_BOUND)
-      : piece_(pc.data(), pc.size()) {}
-#endif  // !ABSL_USES_STD_STRING_VIEW
-
   template <typename T, typename = std::enable_if_t<HasAbslStringify<T>::value>>
-  AlphaNum(  // NOLINT(runtime/explicit)
+  AlphaNum(  // NOLINT(google-explicit-constructor)
       const T& v ABSL_ATTRIBUTE_LIFETIME_BOUND,
       strings_internal::StringifySink&& sink ABSL_ATTRIBUTE_LIFETIME_BOUND = {})
       : piece_(strings_internal::ExtractStringification(sink, v)) {}
 
   template <typename Allocator>
-  AlphaNum(  // NOLINT(runtime/explicit)
+  AlphaNum(  // NOLINT(google-explicit-constructor)
       const std::basic_string<char, std::char_traits<char>, Allocator>& str
           ABSL_ATTRIBUTE_LIFETIME_BOUND)
       : piece_(str) {}
 
   // Use string literals ":" instead of character literals ':'.
-  AlphaNum(char c) = delete;  // NOLINT(runtime/explicit)
+  AlphaNum(char c) = delete;  // NOLINT(google-explicit-constructor)
 
   AlphaNum(const AlphaNum&) = delete;
   AlphaNum& operator=(const AlphaNum&) = delete;
 
-  absl::string_view::size_type size() const { return piece_.size(); }
+  std::string_view::size_type size() const { return piece_.size(); }
   const char* absl_nullable data() const { return piece_.data(); }
-  absl::string_view Piece() const { return piece_; }
+  std::string_view Piece() const { return piece_; }
 
   // Match unscoped enums.  Use integral promotion so that a `char`-backed
   // enum becomes a wider integral type AlphaNum will accept.
@@ -442,7 +433,7 @@ class AlphaNum {
             typename = std::enable_if_t<std::is_enum<T>{} &&
                                         std::is_convertible<T, int>{} &&
                                         !HasAbslStringify<T>::value>>
-  AlphaNum(T e)  // NOLINT(runtime/explicit)
+  AlphaNum(T e)  // NOLINT(google-explicit-constructor)
       : AlphaNum(+e) {}
 
   // This overload matches scoped enums.  We must explicitly cast to the
@@ -451,7 +442,7 @@ class AlphaNum {
                                              !std::is_convertible<T, int>{} &&
                                              !HasAbslStringify<T>::value,
                                          char*> = nullptr>
-  AlphaNum(T e)  // NOLINT(runtime/explicit)
+  AlphaNum(T e)  // NOLINT(google-explicit-constructor)
       : AlphaNum(+static_cast<std::underlying_type_t<T>>(e)) {}
 
   // vector<bool>::reference and const_reference require special help to
@@ -462,10 +453,11 @@ class AlphaNum {
           std::is_class_v<T> &&
           (std::is_same_v<T, std::vector<bool>::reference> ||
            std::is_same_v<T, std::vector<bool>::const_reference>)>* = nullptr>
-  AlphaNum(T e) : AlphaNum(static_cast<bool>(e)) {}  // NOLINT(runtime/explicit)
+  AlphaNum(T e)  // NOLINT(google-explicit-constructor)
+      : AlphaNum(static_cast<bool>(e)) {}
 
  private:
-  absl::string_view piece_;
+  std::string_view piece_;
   char digits_[numbers_internal::kFastToBufferSize];
 };
 
@@ -500,9 +492,9 @@ class AlphaNum {
 namespace strings_internal {
 
 // Do not call directly - this is not part of the public API.
-std::string CatPieces(std::initializer_list<absl::string_view> pieces);
+std::string CatPieces(std::initializer_list<std::string_view> pieces);
 void AppendPieces(std::string* absl_nonnull dest,
-                  std::initializer_list<absl::string_view> pieces);
+                  std::initializer_list<std::string_view> pieces);
 
 // `SingleArgStrCat` overloads take built-in `int`, `long` and `long long` types
 // (signed / unsigned) to avoid ambiguity on the call side. If we used int32_t
@@ -592,11 +584,11 @@ template <typename... AV>
 //   std::string s = "foo";
 //   StrAppend(&s, s);
 //
-// This output is undefined as well, since `absl::string_view` does not own its
+// This output is undefined as well, since `std::string_view` does not own its
 // data:
 //
 //   std::string s = "foobar";
-//   absl::string_view p = s;
+//   std::string_view p = s;
 //   StrAppend(&s, p);
 
 inline void StrAppend(std::string* absl_nonnull) {}

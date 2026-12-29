@@ -27,7 +27,7 @@ namespace log_internal {
 // * only supports * and ? wildcards and not bracket expressions [...]
 // * wildcards may match /
 // * no backslash-escaping
-bool FNMatch(absl::string_view pattern, absl::string_view str);
+bool FNMatch(std::string_view pattern, std::string_view str);
 }  // namespace log_internal
 ABSL_NAMESPACE_END
 }  // namespace absl

@@ -23,6 +23,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "gmock/gmock.h"
@@ -32,7 +33,6 @@
 #include "absl/strings/internal/escaping_test_common.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -176,7 +176,7 @@ TEST(Unescape, BasicFunction) {
     EXPECT_TRUE(absl::CUnescape(val.escaped, &out));
     EXPECT_EQ(out, val.unescaped);
   }
-  constexpr absl::string_view bad[] = {
+  constexpr std::string_view bad[] = {
       "\\u1",          // too short
       "\\U1",          // too short
       "\\Uffffff",     // exceeds 0x10ffff (largest Unicode)
@@ -318,8 +318,8 @@ TEST_F(CUnescapeTest, UnescapesMultipleUnicodeNulls) {
 }
 
 static struct {
-  absl::string_view plaintext;
-  absl::string_view cyphertext;
+  std::string_view plaintext;
+  std::string_view cyphertext;
 } const base64_tests[] = {
     // Empty string.
     {{"", 0}, {"", 0}},
@@ -628,9 +628,9 @@ void TestEscapeAndUnescape() {
 
   // Verify the behavior when decoding bad data
   {
-    absl::string_view data_set[] = {"ab-/", absl::string_view("\0bcd", 4),
-                                    absl::string_view("abc.\0", 5)};
-    for (absl::string_view bad_data : data_set) {
+    std::string_view data_set[] = {"ab-/", std::string_view("\0bcd", 4),
+                                   std::string_view("abc.\0", 5)};
+    for (std::string_view bad_data : data_set) {
       StringType buf;
       EXPECT_FALSE(absl::Base64Unescape(bad_data, &buf));
       EXPECT_FALSE(absl::WebSafeBase64Unescape(bad_data, &buf));
@@ -646,14 +646,10 @@ TEST(Base64, EscapeAndUnescape) {
 TEST(Base64, Padding) {
   // Padding is optional.
   // '.' is an acceptable padding character, just like '='.
-  std::initializer_list<absl::string_view> good_padding = {
-    "YQ",
-    "YQ==",
-    "YQ=.",
-    "YQ.=",
-    "YQ..",
+  std::initializer_list<std::string_view> good_padding = {
+      "YQ", "YQ==", "YQ=.", "YQ.=", "YQ..",
   };
-  for (absl::string_view b64 : good_padding) {
+  for (std::string_view b64 : good_padding) {
     std::string decoded;
     EXPECT_TRUE(absl::Base64Unescape(b64, &decoded));
     EXPECT_EQ(decoded, "a");
@@ -661,23 +657,11 @@ TEST(Base64, Padding) {
     EXPECT_TRUE(absl::WebSafeBase64Unescape(b64, &websafe_decoded));
     EXPECT_EQ(websafe_decoded, "a");
   }
-  std::initializer_list<absl::string_view> bad_padding = {
-    "YQ=",
-    "YQ.",
-    "YQ===",
-    "YQ==.",
-    "YQ=.=",
-    "YQ=..",
-    "YQ.==",
-    "YQ.=.",
-    "YQ..=",
-    "YQ...",
-    "YQ====",
-    "YQ....",
-    "YQ=====",
-    "YQ.....",
+  std::initializer_list<std::string_view> bad_padding = {
+      "YQ=",   "YQ.",   "YQ===", "YQ==.",  "YQ=.=",  "YQ=..",   "YQ.==",
+      "YQ.=.", "YQ..=", "YQ...", "YQ====", "YQ....", "YQ=====", "YQ.....",
   };
-  for (absl::string_view b64 : bad_padding) {
+  for (std::string_view b64 : bad_padding) {
     std::string decoded;
     EXPECT_FALSE(absl::Base64Unescape(b64, &decoded));
     std::string websafe_decoded;
@@ -731,9 +715,9 @@ TEST(Base64DeathTest, InPlaceUnescape) {
 TEST(Escaping, HexStringToBytesBackToHex) {
   std::string bytes, hex;
 
-  constexpr absl::string_view kTestHexLower =  "1c2f0032f40123456789abcdef";
-  constexpr absl::string_view kTestHexUpper =  "1C2F0032F40123456789ABCDEF";
-  constexpr absl::string_view kTestBytes = absl::string_view(
+  constexpr std::string_view kTestHexLower = "1c2f0032f40123456789abcdef";
+  constexpr std::string_view kTestHexUpper = "1C2F0032F40123456789ABCDEF";
+  constexpr std::string_view kTestBytes = std::string_view(
       "\x1c\x2f\x00\x32\xf4\x01\x23\x45\x67\x89\xab\xcd\xef", 13);
 
   EXPECT_TRUE(absl::HexStringToBytes(kTestHexLower, &bytes));
@@ -778,12 +762,12 @@ TEST(HexAndBack, HexStringToBytes_and_BytesToHexString) {
 
   std::string prefix_valid = hex_mixed + "?";
   std::string prefix_valid_result = absl::HexStringToBytes(
-      absl::string_view(prefix_valid.data(), prefix_valid.size() - 1));
+      std::string_view(prefix_valid.data(), prefix_valid.size() - 1));
   EXPECT_EQ(bytes_expected, prefix_valid_result);
 
   std::string infix_valid = "?" + hex_mixed + "???";
   std::string infix_valid_result = absl::HexStringToBytes(
-      absl::string_view(infix_valid.data() + 1, hex_mixed.size()));
+      std::string_view(infix_valid.data() + 1, hex_mixed.size()));
   EXPECT_EQ(bytes_expected, infix_valid_result);
 
   std::string hex_result = absl::BytesToHexString(bytes_expected);
@@ -822,8 +806,8 @@ TEST(UrlEscape, Basics) {
     std::string expected = kDoNotEscape.contains(c)
                                ? std::string(1, c)
                                : absl::StrFormat("%%%02X", c);
-    EXPECT_EQ(absl::UrlEscape(absl::string_view(&c, 1)), expected);
-    EXPECT_EQ(absl::UrlUnescape(expected), absl::string_view(&c, 1));
+    EXPECT_EQ(absl::UrlEscape(std::string_view(&c, 1)), expected);
+    EXPECT_EQ(absl::UrlUnescape(expected), std::string_view(&c, 1));
   }
 }
 
@@ -895,8 +879,8 @@ TEST(UrlEscapePlus, Basics) {
                                ? std::string(1, c)
                                : absl::StrFormat("%%%02X", c);
     if (c == ' ') expected = '+';
-    EXPECT_EQ(absl::UrlEscapePlus(absl::string_view(&c, 1)), expected);
-    EXPECT_EQ(absl::UrlUnescapePlus(expected), absl::string_view(&c, 1));
+    EXPECT_EQ(absl::UrlEscapePlus(std::string_view(&c, 1)), expected);
+    EXPECT_EQ(absl::UrlUnescapePlus(expected), std::string_view(&c, 1));
   }
 }
 

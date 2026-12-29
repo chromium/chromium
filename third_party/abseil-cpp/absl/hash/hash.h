@@ -128,7 +128,6 @@ ABSL_NAMESPACE_BEGIN
 //  * All the standard associative containers (provided the elements are
 //    hashable)
 //  * absl types such as the following:
-//    * absl::string_view
 //    * absl::uint128
 //    * absl::Time, absl::Duration, and absl::TimeZone
 //  * absl containers (provided the elements are hashable) such as the
@@ -316,8 +315,8 @@ using Hash = absl::hash_internal::Hash<T>;
 // Example:
 //
 //   struct NameView {
-//     absl::string_view first;
-//     absl::string_view last;
+//     std::string_view first;
+//     std::string_view last;
 //
 //     template <typename H>
 //     friend H AbslHashValue(H h, const NameView& nv) {

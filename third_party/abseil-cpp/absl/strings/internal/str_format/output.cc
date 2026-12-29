@@ -18,10 +18,10 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <string_view>
 
 #include "absl/algorithm/container.h"
 #include "absl/base/config.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -37,17 +37,17 @@ struct ClearErrnoGuard {
 };
 }  // namespace
 
-void BufferRawSink::Write(string_view v) {
+void BufferRawSink::Write(std::string_view v) {
   size_t to_write = std::min(v.size(), size_);
   if (to_write > 0) {
-    string_view prefix = v.substr(0, to_write);
+    std::string_view prefix = v.substr(0, to_write);
     buffer_ = absl::c_copy(prefix, buffer_);
     size_ -= to_write;
   }
   total_written_ += v.size();
 }
 
-void FILERawSink::Write(string_view v) {
+void FILERawSink::Write(std::string_view v) {
   while (!v.empty() && !error_) {
     // Reset errno to zero in case the libc implementation doesn't set errno
     // when a failure occurs.

@@ -73,8 +73,8 @@ struct HashEq {
 struct StringHash {
   using is_transparent = void;
 
-  size_t operator()(absl::string_view v) const {
-    return absl::Hash<absl::string_view>{}(v);
+  size_t operator()(std::string_view v) const {
+    return absl::Hash<std::string_view>{}(v);
   }
   size_t operator()(const absl::Cord& v) const {
     return absl::Hash<absl::Cord>{}(v);
@@ -83,9 +83,9 @@ struct StringHash {
  private:
   friend struct absl::hash_internal::HashWithSeed;
 
-  size_t hash_with_seed(absl::string_view v, size_t seed) const {
+  size_t hash_with_seed(std::string_view v, size_t seed) const {
     return absl::hash_internal::HashWithSeed().hash(
-        absl::Hash<absl::string_view>{}, v, seed);
+        absl::Hash<std::string_view>{}, v, seed);
   }
   size_t hash_with_seed(const absl::Cord& v, size_t seed) const {
     return absl::hash_internal::HashWithSeed().hash(absl::Hash<absl::Cord>{}, v,
@@ -95,16 +95,16 @@ struct StringHash {
 
 struct StringEq {
   using is_transparent = void;
-  bool operator()(absl::string_view lhs, absl::string_view rhs) const {
+  bool operator()(std::string_view lhs, std::string_view rhs) const {
     return lhs == rhs;
   }
   bool operator()(const absl::Cord& lhs, const absl::Cord& rhs) const {
     return lhs == rhs;
   }
-  bool operator()(const absl::Cord& lhs, absl::string_view rhs) const {
+  bool operator()(const absl::Cord& lhs, std::string_view rhs) const {
     return lhs == rhs;
   }
-  bool operator()(absl::string_view lhs, const absl::Cord& rhs) const {
+  bool operator()(std::string_view lhs, const absl::Cord& rhs) const {
     return lhs == rhs;
   }
 };
@@ -118,7 +118,7 @@ struct StringHashEq {
 template <>
 struct HashEq<std::string> : StringHashEq {};
 template <>
-struct HashEq<absl::string_view> : StringHashEq {};
+struct HashEq<std::string_view> : StringHashEq {};
 template <>
 struct HashEq<absl::Cord> : StringHashEq {};
 
@@ -285,6 +285,30 @@ using hash_default_hash = typename container_internal::HashEq<T>::Hash;
 // Example: typename Eq = typename absl::flat_hash_map<K, V, Hash>::key_equal
 template <class T>
 using hash_default_eq = typename container_internal::HashEq<T>::Eq;
+
+template <typename T, template <typename...> class Template>
+struct is_instance_of : std::false_type {};
+template <template <typename...> class Template, typename... Args>
+struct is_instance_of<Template<Args...>, Template> : std::true_type {};
+
+template <class Hash, class KeyType>
+constexpr bool IsAbslHash() {
+  // Strip `const` so const slot key types match non-const `absl::Hash<K>`.
+  using NonConstKey = std::remove_const_t<KeyType>;
+  return std::is_same_v<Hash, absl::Hash<NonConstKey>> ||
+         (!absl::container_internal::HasAbslContainerHash<NonConstKey>::value &&
+          std::is_same_v<
+              Hash,
+              typename absl::container_internal::HashEq<NonConstKey>::Hash>) ||
+         // Note: this is useful (in addition to the above case) for cases of
+         // `absl_container_hash = DefaultHashContainerHash<std::string_view>`.
+         std::is_same_v<Hash, absl::container_internal::StringHash> ||
+         // TODO(b/384509507): resolve `no header providing
+         // "absl::hash_internal::TransparentHash" is directly included`.
+         // Maybe we should make "internal/hash.h" be a separate library.
+         absl::container_internal::is_instance_of<
+             Hash, absl::hash_internal::TransparentHash>::value;
+}
 
 }  // namespace container_internal
 ABSL_NAMESPACE_END

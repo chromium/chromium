@@ -46,7 +46,7 @@ struct PolicyWithoutOptionalOps {
   static std::function<int(int)> apply_impl;
   static std::function<Slot&(Slot*)> value;
 
-  template <class Hash, bool kIsAbsl, size_t kSeedShift>
+  template <class Hash, bool kIsAbsl>
   static constexpr HashSlotFn get_hash_slot_fn() {
     return nullptr;
   }
@@ -100,7 +100,7 @@ struct PolicyNoHashFn {
     return fn(v);
   }
 
-  template <class Hash, bool kIsAbsl, size_t kSeedShift>
+  template <class Hash, bool kIsAbsl>
   static constexpr HashSlotFn get_hash_slot_fn() {
     return nullptr;
   }
@@ -109,9 +109,9 @@ struct PolicyNoHashFn {
 size_t* PolicyNoHashFn::apply_called_count;
 
 struct PolicyCustomHashFn : PolicyNoHashFn {
-  template <class Hash, bool kIsAbsl, size_t kSeedShift>
+  template <class Hash, bool kIsAbsl>
   static constexpr HashSlotFn get_hash_slot_fn() {
-    return &TypeErasedApplyToSlotFn<Hash, int, kIsAbsl, kSeedShift>;
+    return &TypeErasedApplyToSlotFn<Hash, int, kIsAbsl>;
   }
 };
 
@@ -121,12 +121,12 @@ TEST(HashTest, PolicyNoHashFn_get_hash_slot_fn) {
 
   Hash hasher;
   Slot value = 7;
-  constexpr auto* fn = hash_policy_traits<PolicyNoHashFn>::get_hash_slot_fn<
-      Hash, /*kIsAbsl=*/false, /*kSeedShift=*/6>();
+  constexpr auto* fn =
+      hash_policy_traits<PolicyNoHashFn>::get_hash_slot_fn<Hash,
+                                                           /*kIsAbsl=*/false>();
   EXPECT_NE(fn, nullptr);
-  EXPECT_EQ(fn(&hasher, &value, 100),
-            (HashElement<Hash, /*kIsAbsl=*/false, /*kSeedShift=*/6>(
-                hasher, 100)(value)));
+  EXPECT_EQ(fn(&hasher, &value),
+            (HashElement<Hash, /*kIsAbsl=*/false>{hasher}(value)));
   EXPECT_EQ(apply_called_count, 1);
 }
 
@@ -137,13 +137,11 @@ TEST(HashTest, PolicyCustomHashFn_get_hash_slot_fn) {
   Hash hasher;
   Slot value = 7;
   constexpr auto* fn = hash_policy_traits<PolicyCustomHashFn>::get_hash_slot_fn<
-      Hash, /*kIsAbsl=*/false, /*kSeedShift=*/6>();
+      Hash, /*kIsAbsl=*/false>();
   EXPECT_EQ(fn,
-            (PolicyCustomHashFn::get_hash_slot_fn<Hash, /*kIsAbsl=*/false,
-                                                  /*kSeedShift=*/6>()));
-  EXPECT_EQ(fn(&hasher, &value, 100),
-            (HashElement<Hash, /*kIsAbsl=*/false, /*kSeedShift=*/6>(
-                hasher, 100)(value)));
+            (PolicyCustomHashFn::get_hash_slot_fn<Hash, /*kIsAbsl=*/false>()));
+  EXPECT_EQ(fn(&hasher, &value),
+            (HashElement<Hash, /*kIsAbsl=*/false>{hasher}(value)));
   EXPECT_EQ(apply_called_count, 0);
 }
 

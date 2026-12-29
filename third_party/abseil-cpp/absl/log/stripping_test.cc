@@ -40,6 +40,7 @@
 #include <memory>
 #include <ostream>
 #include <string>
+#include <string_view>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -53,7 +54,6 @@
 #include "absl/strings/escaping.h"
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
-#include "absl/strings/string_view.h"
 
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
@@ -73,7 +73,7 @@ using ::testing::NotNull;
 
 using absl::log_internal::kAbslMinLogLevel;
 
-std::string Base64UnescapeOrDie(absl::string_view data) {
+std::string Base64UnescapeOrDie(std::string_view data) {
   std::string decoded;
   CHECK(absl::Base64Unescape(data, &decoded));
   return decoded;
@@ -100,7 +100,7 @@ std::string Base64UnescapeOrDie(absl::string_view data) {
 
 class FileHasSubstrMatcher final : public ::testing::MatcherInterface<FILE*> {
  public:
-  explicit FileHasSubstrMatcher(absl::string_view needle) : needle_(needle) {}
+  explicit FileHasSubstrMatcher(std::string_view needle) : needle_(needle) {}
 
   bool MatchAndExplain(
       FILE* fp, ::testing::MatchResultListener* listener) const override {
@@ -123,7 +123,7 @@ class FileHasSubstrMatcher final : public ::testing::MatcherInterface<FILE*> {
         *listener << "error reading file";
         return false;
       }
-      const absl::string_view haystack(&buf[0], buf_data_size);
+      const std::string_view haystack(&buf[0], buf_data_size);
       const auto off = haystack.find(needle_);
       if (off != haystack.npos) {
         *listener << "string found at offset " << buf_start_offset + off;
@@ -247,7 +247,7 @@ class StrippingTest : public ::testing::Test {
 #endif
   }
 
-  ::testing::Matcher<FILE*> FileHasSubstr(absl::string_view needle) {
+  ::testing::Matcher<FILE*> FileHasSubstr(std::string_view needle) {
     return MakeMatcher(new FileHasSubstrMatcher(needle));
   }
 };

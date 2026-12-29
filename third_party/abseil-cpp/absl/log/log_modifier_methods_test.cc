@@ -16,6 +16,7 @@
 #include <errno.h>
 
 #include <string>
+#include <string_view>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -28,7 +29,6 @@
 #include "absl/log/log_sink.h"
 #include "absl/log/scoped_mock_log.h"
 #include "absl/strings/match.h"
-#include "absl/strings/string_view.h"
 #include "absl/time/time.h"
 #include "absl/types/source_location.h"
 
@@ -73,7 +73,7 @@ TEST(TailCallsModifiesTest, AtLocationFileLine) {
           SourceBasename(Eq("very_long_source_file.cc")), SourceLine(Eq(777)),
           // The logged line should change too, even though the prefix must
           // grow to fit the new metadata.
-          TextMessageWithPrefix(Truly([](absl::string_view msg) {
+          TextMessageWithPrefix(Truly([](std::string_view msg) {
             return absl::EndsWith(msg,
                                   " very_long_source_file.cc:777] hello world");
           })))));

@@ -22,6 +22,7 @@
 #include <initializer_list>
 #include <limits>
 #include <string>
+#include <string_view>
 
 #include "absl/base/config.h"
 #include "absl/base/internal/raw_logging.h"
@@ -32,7 +33,6 @@
 #include "absl/strings/internal/append_and_overwrite.h"
 #include "absl/strings/numbers.h"
 #include "absl/strings/resize_and_overwrite.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -193,20 +193,20 @@ std::string StrCat(const AlphaNum& a, const AlphaNum& b, const AlphaNum& c,
 namespace strings_internal {
 
 // Do not call directly - these are not part of the public API.
-std::string CatPieces(std::initializer_list<absl::string_view> pieces) {
+std::string CatPieces(std::initializer_list<std::string_view> pieces) {
   std::string result;
   // Use uint64_t to prevent size_t overflow. We assume it is not possible for
   // in memory strings to overflow a uint64_t.
   constexpr uint64_t kMaxSize = uint64_t{std::numeric_limits<size_t>::max()};
   uint64_t total_size = 0;
-  for (absl::string_view piece : pieces) {
+  for (std::string_view piece : pieces) {
     total_size += piece.size();
   }
   ABSL_INTERNAL_CHECK(total_size <= kMaxSize, "size_t overflow");
   absl::StringResizeAndOverwrite(result, static_cast<size_t>(total_size),
                                  [&pieces](char* const begin, size_t buf_size) {
                                    char* out = begin;
-                                   for (absl::string_view piece : pieces) {
+                                   for (std::string_view piece : pieces) {
                                      const size_t this_size = piece.size();
                                      if (this_size != 0) {
                                        memcpy(out, piece.data(), this_size);
@@ -219,7 +219,7 @@ std::string CatPieces(std::initializer_list<absl::string_view> pieces) {
   return result;
 }
 
-// It's possible to call StrAppend with an absl::string_view that is itself a
+// It's possible to call StrAppend with an std::string_view that is itself a
 // fragment of the string we're appending to.  However the results of this are
 // random. Therefore, check for this in debug mode.  Use unsigned math so we
 // only have to do one comparison. Note, there's an exception case: appending an
@@ -229,16 +229,16 @@ std::string CatPieces(std::initializer_list<absl::string_view> pieces) {
          (uintptr_t((src).data() - (dest).data()) > uintptr_t((dest).size())))
 
 void AppendPieces(std::string* absl_nonnull dest,
-                  std::initializer_list<absl::string_view> pieces) {
+                  std::initializer_list<std::string_view> pieces) {
   size_t to_append = 0;
-  for (absl::string_view piece : pieces) {
+  for (std::string_view piece : pieces) {
     ASSERT_NO_OVERLAP(*dest, piece);
     to_append = SafeAdd(to_append, piece.size());
   }
   StringAppendAndOverwrite(*dest, to_append,
                            [&pieces](char* const buf, size_t buf_size) {
                              char* out = buf;
-                             for (absl::string_view piece : pieces) {
+                             for (std::string_view piece : pieces) {
                                const size_t this_size = piece.size();
                                if (this_size != 0) {
                                  memcpy(out, piece.data(), this_size);

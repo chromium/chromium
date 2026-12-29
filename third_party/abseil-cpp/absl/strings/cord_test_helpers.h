@@ -59,7 +59,7 @@ enum class TestCordSize {
 };
 
 // To string helper
-inline absl::string_view ToString(TestCordSize size) {
+inline std::string_view ToString(TestCordSize size) {
   switch (size) {
     case TestCordSize::kEmpty:
       return "Empty";
@@ -108,15 +108,15 @@ Cord MakeFragmentedCord(const Container& c) {
   for (const auto& s : c) {
     auto* external = new std::string(s);
     Cord tmp = absl::MakeCordFromExternal(
-        *external, [external](absl::string_view) { delete external; });
+        *external, [external](std::string_view) { delete external; });
     tmp.Prepend(result);
     result = tmp;
   }
   return result;
 }
 
-inline Cord MakeFragmentedCord(std::initializer_list<absl::string_view> list) {
-  return MakeFragmentedCord<std::initializer_list<absl::string_view>>(list);
+inline Cord MakeFragmentedCord(std::initializer_list<std::string_view> list) {
+  return MakeFragmentedCord<std::initializer_list<std::string_view>>(list);
 }
 
 ABSL_NAMESPACE_END

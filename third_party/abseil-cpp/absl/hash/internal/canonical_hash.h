@@ -98,17 +98,18 @@ struct EncodedHashKey {
   alignas(void*) unsigned char bytes[sizeof(void*)];
 };
 
-using HashForKeyFn = size_t (*)(EncodedHashKey hasher, size_t seed);
+// Type erased function for computing the unseeded hash of the key.
+using HashForKeyFn = size_t (*)(EncodedHashKey hasher);
 
 // Type erased function to apply `Hasher` (the result of `CanonicalHasher<T>()`)
-// to the key encoded by `CanonicalHashKey::data()`.
+// with seed 0 to the key encoded by `CanonicalHashKey::data()`.
 template <class Hasher>
-size_t TypeErasedApplyAbslHashToKeyFn(EncodedHashKey key, size_t seed) {
+size_t TypeErasedApplyAbslHashToKeyFn(EncodedHashKey key) {
   using T = typename Hasher::KeyType;
   if constexpr (EncodedHashKey::ShouldPassByValue<T>()) {
-    return HashWithSeed().hash(Hasher(), key.ToValue<T>(), seed);
+    return HashWithSeed().hash(Hasher(), key.ToValue<T>(), 0);
   } else {
-    return HashWithSeed().hash(Hasher(), *key.ToPtr<T>(), seed);
+    return HashWithSeed().hash(Hasher(), *key.ToPtr<T>(), 0);
   }
 }
 

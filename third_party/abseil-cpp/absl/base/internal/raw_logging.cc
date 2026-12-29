@@ -19,7 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <string>
+#include <string_view>
 
 #include "absl/base/attributes.h"
 #include "absl/base/config.h"
@@ -187,7 +187,8 @@ void RawLogVA(absl::LogSeverity severity, const char* file, int line,
     } else {
       DoRawLog(&buf, &size, "%s", kTruncated);
     }
-    AsyncSignalSafeWriteError(buffer, static_cast<size_t>(buf - buffer));
+    AsyncSignalSafeWriteError(
+        std::string_view(buffer, static_cast<size_t>(buf - buffer)));
   }
 #else
   static_cast<void>(format);
@@ -203,32 +204,30 @@ void RawLogVA(absl::LogSeverity severity, const char* file, int line,
 }
 
 // Non-formatting version of RawLog().
-//
-// TODO(gfalcon): When string_view no longer depends on base, change this
-// interface to take its message as a string_view instead.
 void DefaultInternalLog(absl::LogSeverity severity, const char* file, int line,
-                        const std::string& message) {
+                        std::string_view message) {
   RawLog(severity, file, line, "%.*s", static_cast<int>(message.size()),
-         message.data());
+         message.empty() ? "" : message.data());
 }
 
 }  // namespace
 
-void AsyncSignalSafeWriteError(const char* s, size_t len) {
-  if (!len) return;
+void AsyncSignalSafeWriteError(std::string_view s) {
+  if (s.empty()) return;
   absl::base_internal::ErrnoSaver errno_saver;
 #if defined(__EMSCRIPTEN__)
   // In WebAssembly, bypass filesystem emulation via fwrite.
-  if (s[len - 1] == '\n') {
+  if (s.back() == '\n') {
     // Skip a trailing newline character as emscripten_errn adds one itself.
-    len--;
+    s.remove_suffix(1);
   }
   // emscripten_errn was introduced in 3.1.41 but broken in standalone mode
   // until 3.1.43.
 #if ABSL_INTERNAL_EMSCRIPTEN_VERSION >= 3001043
-  emscripten_errn(s, len);
+  emscripten_errn(s.data(), s.size());
 #else
   char buf[kLogBufSize];
+  size_t len = s.size();
   if (len >= kLogBufSize) {
     len = kLogBufSize - 1;
     constexpr size_t trunc_len = sizeof(kTruncated) - 2;
@@ -238,21 +237,20 @@ void AsyncSignalSafeWriteError(const char* s, size_t len) {
   } else {
     buf[len] = '\0';
   }
-  memcpy(buf, s, len);
+  memcpy(buf, s.data(), len);
   _emscripten_err(buf);
 #endif
 #elif defined(ABSL_HAVE_SYSCALL_WRITE)
   // We prefer calling write via `syscall` to minimize the risk of libc doing
   // something "helpful".
-  syscall(SYS_write, STDERR_FILENO, s, len);
+  syscall(SYS_write, STDERR_FILENO, s.data(), s.size());
 #elif defined(ABSL_HAVE_POSIX_WRITE)
-  write(STDERR_FILENO, s, len);
+  write(STDERR_FILENO, s.data(), s.size());
 #elif defined(ABSL_HAVE_RAW_IO)
-  _write(/* stderr */ 2, s, static_cast<unsigned>(len));
+  _write(/* stderr */ 2, s.data(), static_cast<unsigned>(s.size()));
 #else
   // stderr logging unsupported on this platform
   (void)s;
-  (void)len;
 #endif
 }
 

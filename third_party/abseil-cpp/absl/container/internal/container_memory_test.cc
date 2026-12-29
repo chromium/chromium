@@ -21,6 +21,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <typeindex>
@@ -34,7 +35,6 @@
 #include "absl/functional/overload.h"
 #include "absl/hash/hash.h"
 #include "absl/meta/type_traits.h"
-#include "absl/strings/string_view.h"
 
 namespace absl {
 ABSL_NAMESPACE_BEGIN
@@ -164,9 +164,9 @@ TEST(PairArgs, Piecewise) {
 }
 
 TEST(WithConstructed, Simple) {
-  EXPECT_EQ(1, WithConstructed<absl::string_view>(
+  EXPECT_EQ(1, WithConstructed<std::string_view>(
                    std::make_tuple(std::string("a")),
-                   [](absl::string_view str) { return str.size(); }));
+                   [](std::string_view str) { return str.size(); }));
 }
 
 template <class F, class Arg>
@@ -320,17 +320,14 @@ TEST(MapSlotPolicy, DestroyReturnsTrue) {
 TEST(ApplyTest, TypeErasedApplyToSlotFn) {
   size_t x = 7;
   size_t* x_ptr = &x;
-  size_t seed = 100;
   auto fn = [](size_t v) { return v * 2; };
-  const size_t expected =
-      HashElement<decltype(fn), /*kIsAbsl=*/false, /*kSeedShift=*/0>(fn,
-                                                                     seed)(x);
+  const size_t expected = HashElement<decltype(fn), /*kIsAbsl=*/false>{fn}(x);
+  EXPECT_EQ(
+      (TypeErasedApplyToSlotFn<decltype(fn), size_t, /*kIsAbsl=*/false>(&fn,
+                                                                        &x)),
+      expected);
   EXPECT_EQ((TypeErasedApplyToSlotFn<decltype(fn), size_t, /*kIsAbsl=*/false,
-                                     /*kSeedShift=*/0>(&fn, &x, seed)),
-            expected);
-  EXPECT_EQ((TypeErasedApplyToSlotFn<decltype(fn), size_t, /*kIsAbsl=*/false,
-                                     /*kSeedShift=*/0, /*kDerefSlot=*/true>(
-                &fn, &x_ptr, seed)),
+                                     /*kDerefSlot=*/true>(&fn, &x_ptr)),
             expected);
 }
 
@@ -338,30 +335,25 @@ template <bool kDerefSlot>
 void ExpectGetTypeErasedApplyToSlotFnCanonicalizesTypes() {
   enum class MyEnum : uint32_t { kOne = 1, kTwo = 2 };
   HashSlotFn fn = GetTypeErasedApplyToSlotFn<absl::Hash<int32_t>, int32_t,
-                                             /*kIsAbsl=*/true, 0, kDerefSlot>();
+                                             /*kIsAbsl=*/true, kDerefSlot>();
+  EXPECT_EQ(fn, (GetTypeErasedApplyToSlotFn<absl::Hash<uint32_t>, uint32_t,
+                                            /*kIsAbsl=*/true, kDerefSlot>()));
+  EXPECT_EQ(fn, (GetTypeErasedApplyToSlotFn<absl::Hash<MyEnum>, MyEnum,
+                                            /*kIsAbsl=*/true, kDerefSlot>()));
   EXPECT_EQ(
-      fn, (GetTypeErasedApplyToSlotFn<absl::Hash<uint32_t>, uint32_t,
-                                      /*kIsAbsl=*/true, 0, kDerefSlot>()));
-  EXPECT_EQ(
-      fn, (GetTypeErasedApplyToSlotFn<absl::Hash<MyEnum>, MyEnum,
-                                      /*kIsAbsl=*/true, 0, kDerefSlot>()));
-  EXPECT_EQ(fn,
-            (GetTypeErasedApplyToSlotFn<absl::TransparentHash<int32_t, int64_t>,
-                                        int32_t, /*kIsAbsl=*/true, 0,
-                                        kDerefSlot>()));
-  EXPECT_NE(
-      fn, (GetTypeErasedApplyToSlotFn<absl::Hash<int32_t>, int32_t,
-                                      /*kIsAbsl=*/false, 0, kDerefSlot>()));
-  EXPECT_NE(
-      fn, (GetTypeErasedApplyToSlotFn<absl::Hash<int32_t>, int32_t,
-                                      /*kIsAbsl=*/true, 0, !kDerefSlot>()));
+      fn,
+      (GetTypeErasedApplyToSlotFn<absl::TransparentHash<int32_t, int64_t>,
+                                  int32_t, /*kIsAbsl=*/true, kDerefSlot>()));
+  EXPECT_NE(fn, (GetTypeErasedApplyToSlotFn<absl::Hash<int32_t>, int32_t,
+                                            /*kIsAbsl=*/false, kDerefSlot>()));
+  EXPECT_NE(fn, (GetTypeErasedApplyToSlotFn<absl::Hash<int32_t>, int32_t,
+                                            /*kIsAbsl=*/true, !kDerefSlot>()));
   MyEnum c = MyEnum::kTwo;
   MyEnum* c_ptr = &c;
-  size_t seed = 100;
   void* slot = kDerefSlot ? static_cast<void*>(&c_ptr) : static_cast<void*>(&c);
-  EXPECT_EQ(fn(nullptr, slot, seed),
-            (HashElement<absl::Hash<MyEnum>, /*kIsAbsl=*/true, 0>(
-                absl::Hash<MyEnum>{}, seed)(c)));
+  EXPECT_EQ(fn(nullptr, slot),
+            (HashElement<absl::Hash<MyEnum>, /*kIsAbsl=*/true>{
+                absl::Hash<MyEnum>{}}(c)));
 }
 
 TEST(ApplyTest, GetTypeErasedApplyToSlotFnCanonicalizesTypes) {
@@ -372,13 +364,12 @@ TEST(ApplyTest, GetTypeErasedApplyToSlotFnCanonicalizesTypes) {
 TEST(HashKeyTest, NonCanonicalUsesHasher) {
   auto hash = [](int32_t v) { return static_cast<size_t>(v + 42); };
   using HashKeyCustom = HashKey<decltype(hash), int32_t, /*kIsAbsl=*/false,
-                                /*kSeedShift=*/0, /*kUseCanonical=*/false>;
+                                /*kUseCanonical=*/false>;
   int32_t a = 1;
-  size_t seed = 100;
   HashKeyCustom hk{hash, a};
   EXPECT_EQ(hk.data().ToPtr<HashKeyCustom>(), &hk);
-  EXPECT_EQ(HashKeyCustom::get_hash_fn()(hk.data(), seed),
-            (HashElement<decltype(hash), /*kIsAbsl=*/false, 0>(hash, seed)(a)));
+  EXPECT_EQ(HashKeyCustom::get_hash_fn()(hk.data()),
+            (HashElement<decltype(hash), /*kIsAbsl=*/false>{hash}(a)));
 }
 
 TEST(EqSlotFnTest, SlotEqFnWorks) {
@@ -418,36 +409,20 @@ TEST(EqSlotFnTest, SlotEqFnWorks) {
 
 TEST(HashElement, DefaultHash) {
   size_t x = 7;
-  size_t seed = 100;
   struct HashWithSeed {
     size_t operator()(size_t v) const { return v * 2; }
     size_t hash_with_seed(size_t v, size_t seed) const {
       return v * 2 + seed * 3;
     }
   } hash;
-  EXPECT_EQ((HashElement<HashWithSeed, /*kIsAbsl=*/true,
-                         /*kSeedShift=*/0>(hash, seed)(x)),
-            hash.hash_with_seed(x, 0) ^ seed);
+  EXPECT_EQ((HashElement<HashWithSeed, /*kIsAbsl=*/true>{hash}(x)),
+            hash.hash_with_seed(x, 0));
 }
 
 TEST(HashElement, NonDefaultHash) {
   size_t x = 7;
-  size_t seed = 100;
   auto fn = [](size_t v) { return v * 2; };
-  EXPECT_EQ(
-      (HashElement<decltype(fn), /*kIsAbsl=*/false, /*kSeedShift=*/0>(
-          fn, seed)(x)),
-      fn(x) ^ seed);
-}
-
-TEST(HashElement, NonDefaultHashWithSeedShift) {
-  size_t x = 7;
-  size_t seed = 100;
-  auto fn = [](size_t v) { return v * 2; };
-  EXPECT_EQ(
-      (HashElement<decltype(fn), /*kIsAbsl=*/false, /*kSeedShift=*/1>(
-          fn, seed)(x)),
-      fn(x) ^ (seed >> 1));
+  EXPECT_EQ((HashElement<decltype(fn), /*kIsAbsl=*/false>{fn}(x)), fn(x));
 }
 
 }  // namespace

@@ -31,6 +31,7 @@
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -60,7 +61,6 @@
 #include "absl/strings/match.h"
 #include "absl/strings/resize_and_overwrite.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 
 namespace absl {
@@ -121,7 +121,7 @@ static CordRep* absl_nullable NewTree(const char* absl_nullable data,
 
 namespace cord_internal {
 
-void InitializeCordRepExternal(absl::string_view data,
+void InitializeCordRepExternal(std::string_view data,
                                CordRepExternal* absl_nonnull rep) {
   assert(!data.empty());
   rep->length = data.size();
@@ -130,8 +130,8 @@ void InitializeCordRepExternal(absl::string_view data,
   VerifyTree(rep);
 }
 
-CordRep* absl_nonnull NewExternalRep(absl::string_view data,
-                                     void (&releaser)(absl::string_view)) {
+CordRep* absl_nonnull NewExternalRep(std::string_view data,
+                                     void (&releaser)(std::string_view)) {
   return NewExternalRep(data, &releaser);
 }
 
@@ -153,10 +153,10 @@ static CordRep* absl_nonnull CordRepFromString(std::string&& src) {
   }
 
   struct StringReleaser {
-    void operator()(absl::string_view /* data */) {}
+    void operator()(std::string_view /* data */) {}
     std::string data;
   };
-  const absl::string_view original_data = src;
+  const std::string_view original_data = src;
   auto* rep =
       static_cast<::absl::cord_internal::CordRepExternalImpl<StringReleaser>*>(
           absl::cord_internal::NewExternalRep(original_data,
@@ -313,9 +313,9 @@ Cord::Cord(const Cord&) = default;
 
 Cord& Cord::operator=(const Cord&) = default;
 
-Cord& Cord::operator=(Cord&&) = default;
+Cord& Cord::operator=(Cord&&) noexcept = default;
 
-Cord::Cord(absl::string_view src, MethodIdentifier method) {
+Cord::Cord(std::string_view src, MethodIdentifier method) {
   const size_t n = src.size();
   if (n <= InlineRep::kMaxInline) {
     contents_.set_data(src.data(), n);
@@ -368,7 +368,7 @@ Cord& Cord::AssignLargeString(std::string&& src) {
   return *this;
 }
 
-Cord& Cord::operator=(absl::string_view src) {
+Cord& Cord::operator=(std::string_view src) {
   auto constexpr method = CordzUpdateTracker::kAssignString;
   const char* data = src.data();
   size_t length = src.size();
@@ -403,7 +403,7 @@ Cord& Cord::operator=(absl::string_view src) {
 
 // TODO(sanjay): Move to Cord::InlineRep section of file.  For now,
 // we keep it here to make diffs easier.
-void Cord::InlineRep::AppendArray(absl::string_view src,
+void Cord::InlineRep::AppendArray(std::string_view src,
                                   MethodIdentifier method) {
   if (src.empty()) return;  // memcpy(_, nullptr, 0) is undefined.
   MaybeRemoveEmptyCrcNode();
@@ -506,7 +506,7 @@ inline void Cord::AppendImpl(C&& src) {
       return;
     }
     // TODO(mec): Should we only do this if "dst" has space?
-    for (absl::string_view chunk : src.Chunks()) {
+    for (std::string_view chunk : src.Chunks()) {
       Append(chunk);
     }
     return;
@@ -570,7 +570,7 @@ void Cord::Append(Cord&& src) { AppendImpl(std::move(src)); }
 template <typename T, Cord::EnableIfString<T>>
 void Cord::Append(T&& src) {
   if (src.size() <= kMaxBytesToCopy) {
-    Append(absl::string_view(src));
+    Append(std::string_view(src));
   } else {
     contents_.MaybeRemoveEmptyCrcNode();
     CordRep* rep = CordRepFromString(std::forward<T>(src));
@@ -596,11 +596,11 @@ void Cord::Prepend(const Cord& src) {
   }
 
   // `src` cord is inlined.
-  absl::string_view src_contents(src.contents_.data(), src.contents_.size());
+  std::string_view src_contents(src.contents_.data(), src.contents_.size());
   return Prepend(src_contents);
 }
 
-void Cord::PrependArray(absl::string_view src, MethodIdentifier method) {
+void Cord::PrependArray(std::string_view src, MethodIdentifier method) {
   contents_.MaybeRemoveEmptyCrcNode();
   if (src.empty()) return;  // memcpy(_, nullptr, 0) is undefined.
 
@@ -620,7 +620,7 @@ void Cord::PrependArray(absl::string_view src, MethodIdentifier method) {
   contents_.PrependTree(rep, method);
 }
 
-void Cord::AppendPrecise(absl::string_view src, MethodIdentifier method) {
+void Cord::AppendPrecise(std::string_view src, MethodIdentifier method) {
   assert(!src.empty());
   assert(src.size() <= cord_internal::kMaxFlatLength);
   if (contents_.remaining_inline_capacity() >= src.size()) {
@@ -632,7 +632,7 @@ void Cord::AppendPrecise(absl::string_view src, MethodIdentifier method) {
   }
 }
 
-void Cord::PrependPrecise(absl::string_view src, MethodIdentifier method) {
+void Cord::PrependPrecise(std::string_view src, MethodIdentifier method) {
   assert(!src.empty());
   assert(src.size() <= cord_internal::kMaxFlatLength);
   if (contents_.remaining_inline_capacity() >= src.size()) {
@@ -650,7 +650,7 @@ void Cord::PrependPrecise(absl::string_view src, MethodIdentifier method) {
 template <typename T, Cord::EnableIfString<T>>
 inline void Cord::Prepend(T&& src) {
   if (src.size() <= kMaxBytesToCopy) {
-    Prepend(absl::string_view(src));
+    Prepend(std::string_view(src));
   } else {
     contents_.MaybeRemoveEmptyCrcNode();
     CordRep* rep = CordRepFromString(std::forward<T>(src));
@@ -769,8 +769,8 @@ int ClampResult(int memcmp_res) {
   return static_cast<int>(memcmp_res > 0) - static_cast<int>(memcmp_res < 0);
 }
 
-int CompareChunks(absl::string_view* absl_nonnull lhs,
-                  absl::string_view* absl_nonnull rhs,
+int CompareChunks(std::string_view* absl_nonnull lhs,
+                  std::string_view* absl_nonnull rhs,
                   size_t* absl_nonnull size_to_compare) {
   size_t compared_size = std::min(lhs->size(), rhs->size());
   assert(*size_to_compare >= compared_size);
@@ -801,19 +801,20 @@ bool ComputeCompareResult<bool>(int memcmp_res) {
 }  // namespace
 
 // Helper routine. Locates the first flat or external chunk of the Cord without
-// initializing the iterator, and returns a string_view referencing the data.
-inline absl::string_view Cord::InlineRep::FindFlatStartPiece() const {
+// initializing the iterator, and returns a std::string_view referencing the
+// data.
+inline std::string_view Cord::InlineRep::FindFlatStartPiece() const {
   if (!is_tree()) {
-    return absl::string_view(data_.as_chars(), data_.inline_size());
+    return std::string_view(data_.as_chars(), data_.inline_size());
   }
 
   CordRep* node = cord_internal::SkipCrcNode(tree());
   if (node->IsFlat()) {
-    return absl::string_view(node->flat()->Data(), node->length);
+    return std::string_view(node->flat()->Data(), node->length);
   }
 
   if (node->IsExternal()) {
-    return absl::string_view(node->external()->base, node->length);
+    return std::string_view(node->external()->base, node->length);
   }
 
   if (node->IsBtree()) {
@@ -836,12 +837,12 @@ inline absl::string_view Cord::InlineRep::FindFlatStartPiece() const {
   }
 
   if (node->IsFlat()) {
-    return absl::string_view(node->flat()->Data() + offset, length);
+    return std::string_view(node->flat()->Data() + offset, length);
   }
 
   assert(node->IsExternal() && "Expect FLAT or EXTERNAL node here");
 
-  return absl::string_view(node->external()->base + offset, length);
+  return std::string_view(node->external()->base + offset, length);
 }
 
 void Cord::SetCrcCordState(crc_internal::CrcCordState state) {
@@ -877,6 +878,37 @@ const crc_internal::CrcCordState* absl_nullable Cord::MaybeGetCrcCordState()
   return &contents_.tree()->crc()->crc_cord_state;
 }
 
+std::optional<crc_internal::CrcCordState> Cord::TakeCrcCordState() {
+  if (!contents_.is_tree()) {
+    return std::nullopt;
+  }
+  CordRep* tree = contents_.as_tree();
+  if (!tree->IsCrc()) {
+    return std::nullopt;
+  }
+  CordRepCrc* crc_rep = tree->crc();
+  CordRep* child = crc_rep->child;
+  // Reuse kSetExpectedChecksum as the closest Cordz method tag for CRC-node
+  // root transitions.
+  const CordzUpdateScope scope(contents_.cordz_info(),
+                               CordzUpdateTracker::kSetExpectedChecksum);
+  if (crc_rep->refcount.IsOne()) {
+    std::optional<crc_internal::CrcCordState> state(
+        std::in_place, std::move(crc_rep->crc_cord_state));
+    contents_.SetTreeOrEmpty(child, scope);
+    delete crc_rep;
+    return state;
+  }
+  std::optional<crc_internal::CrcCordState> state(std::in_place,
+                                                  crc_rep->crc_cord_state);
+  if (child != nullptr) {
+    CordRep::Ref(child);
+  }
+  contents_.SetTreeOrEmpty(child, scope);
+  CordRep::Unref(crc_rep);
+  return state;
+}
+
 std::optional<uint32_t> Cord::ExpectedChecksum() const {
   if (!contents_.is_tree() || !contents_.tree()->IsCrc()) {
     return std::nullopt;
@@ -885,10 +917,10 @@ std::optional<uint32_t> Cord::ExpectedChecksum() const {
       contents_.tree()->crc()->crc_cord_state.Checksum());
 }
 
-inline int Cord::CompareSlowPath(absl::string_view rhs, size_t compared_size,
+inline int Cord::CompareSlowPath(std::string_view rhs, size_t compared_size,
                                  size_t size_to_compare) const {
   auto advance = [](Cord::ChunkIterator* absl_nonnull it,
-                    absl::string_view* absl_nonnull chunk) {
+                    std::string_view* absl_nonnull chunk) {
     if (!chunk->empty()) return true;
     ++*it;
     if (it->bytes_remaining_ == 0) return false;
@@ -899,8 +931,8 @@ inline int Cord::CompareSlowPath(absl::string_view rhs, size_t compared_size,
   Cord::ChunkIterator lhs_it = chunk_begin();
 
   // compared_size is inside first chunk.
-  absl::string_view lhs_chunk =
-      (lhs_it.bytes_remaining_ != 0) ? *lhs_it : absl::string_view();
+  std::string_view lhs_chunk =
+      (lhs_it.bytes_remaining_ != 0) ? *lhs_it : std::string_view();
   assert(compared_size <= lhs_chunk.size());
   assert(compared_size <= rhs.size());
   lhs_chunk.remove_prefix(compared_size);
@@ -919,7 +951,7 @@ inline int Cord::CompareSlowPath(absl::string_view rhs, size_t compared_size,
 inline int Cord::CompareSlowPath(const Cord& rhs, size_t compared_size,
                                  size_t size_to_compare) const {
   auto advance = [](Cord::ChunkIterator* absl_nonnull it,
-                    absl::string_view* absl_nonnull chunk) {
+                    std::string_view* absl_nonnull chunk) {
     if (!chunk->empty()) return true;
     ++*it;
     if (it->bytes_remaining_ == 0) return false;
@@ -931,10 +963,10 @@ inline int Cord::CompareSlowPath(const Cord& rhs, size_t compared_size,
   Cord::ChunkIterator rhs_it = rhs.chunk_begin();
 
   // compared_size is inside both first chunks.
-  absl::string_view lhs_chunk =
-      (lhs_it.bytes_remaining_ != 0) ? *lhs_it : absl::string_view();
-  absl::string_view rhs_chunk =
-      (rhs_it.bytes_remaining_ != 0) ? *rhs_it : absl::string_view();
+  std::string_view lhs_chunk =
+      (lhs_it.bytes_remaining_ != 0) ? *lhs_it : std::string_view();
+  std::string_view rhs_chunk =
+      (rhs_it.bytes_remaining_ != 0) ? *rhs_it : std::string_view();
   assert(compared_size <= lhs_chunk.size());
   assert(compared_size <= rhs_chunk.size());
   lhs_chunk.remove_prefix(compared_size);
@@ -951,21 +983,19 @@ inline int Cord::CompareSlowPath(const Cord& rhs, size_t compared_size,
          static_cast<int>(lhs_chunk.empty());
 }
 
-inline absl::string_view Cord::GetFirstChunk(const Cord& c) {
+inline std::string_view Cord::GetFirstChunk(const Cord& c) {
   if (c.empty()) return {};
   return c.contents_.FindFlatStartPiece();
 }
-inline absl::string_view Cord::GetFirstChunk(absl::string_view sv) {
-  return sv;
-}
+inline std::string_view Cord::GetFirstChunk(std::string_view sv) { return sv; }
 
 // Compares up to 'size_to_compare' bytes of 'lhs' with 'rhs'. It is assumed
 // that 'size_to_compare' is greater that size of smallest of first chunks.
 template <typename ResultType, typename RHS>
 ResultType GenericCompare(const Cord& lhs, const RHS& rhs,
                           size_t size_to_compare) {
-  absl::string_view lhs_chunk = Cord::GetFirstChunk(lhs);
-  absl::string_view rhs_chunk = Cord::GetFirstChunk(rhs);
+  std::string_view lhs_chunk = Cord::GetFirstChunk(lhs);
+  std::string_view rhs_chunk = Cord::GetFirstChunk(rhs);
 
   size_t compared_size = std::min(lhs_chunk.size(), rhs_chunk.size());
   assert(size_to_compare >= compared_size);
@@ -980,7 +1010,7 @@ ResultType GenericCompare(const Cord& lhs, const RHS& rhs,
       lhs.CompareSlowPath(rhs, compared_size, size_to_compare));
 }
 
-bool Cord::EqualsImpl(absl::string_view rhs, size_t size_to_compare) const {
+bool Cord::EqualsImpl(std::string_view rhs, size_t size_to_compare) const {
   return GenericCompare<bool>(*this, rhs, size_to_compare);
 }
 
@@ -1004,7 +1034,7 @@ inline int SharedCompareImpl(const Cord& lhs, const RHS& rhs) {
   return data_comp_res == 0 ? +1 : data_comp_res;
 }
 
-int Cord::Compare(absl::string_view rhs) const {
+int Cord::Compare(std::string_view rhs) const {
   return SharedCompareImpl(*this, rhs);
 }
 
@@ -1018,10 +1048,10 @@ namespace {
 //
 // REQUIRES: `tree` holds at least `suffix.size()` bytes.
 ABSL_ATTRIBUTE_NOINLINE bool BtreeEndsWith(CordRepBtree* absl_nonnull tree,
-                                           absl::string_view suffix) {
+                                           std::string_view suffix) {
   assert(tree->length >= suffix.size());
   cord_internal::CordRepBtreeNavigator nav;
-  absl::string_view chunk = cord_internal::EdgeData(nav.InitLast(tree));
+  std::string_view chunk = cord_internal::EdgeData(nav.InitLast(tree));
   // While `suffix` is longer than the current chunk, the whole chunk must
   // match the end of `suffix`. The precondition guarantees that a previous
   // chunk exists.
@@ -1044,8 +1074,8 @@ ABSL_ATTRIBUTE_NOINLINE bool BtreeEndsWith(CordRepBtree* absl_nonnull lhs,
   if (lhs == rhs) return true;
   cord_internal::CordRepBtreeNavigator lhs_nav;
   cord_internal::CordRepBtreeNavigator rhs_nav;
-  absl::string_view lhs_piece = cord_internal::EdgeData(lhs_nav.InitLast(lhs));
-  absl::string_view rhs_piece = cord_internal::EdgeData(rhs_nav.InitLast(rhs));
+  std::string_view lhs_piece = cord_internal::EdgeData(lhs_nav.InitLast(lhs));
+  std::string_view rhs_piece = cord_internal::EdgeData(rhs_nav.InitLast(rhs));
   size_t remaining = rhs->length;
   while (remaining > 0) {
     // Replaces an empty piece with the previous chunk of its tree. The
@@ -1059,8 +1089,8 @@ ABSL_ATTRIBUTE_NOINLINE bool BtreeEndsWith(CordRepBtree* absl_nonnull lhs,
     // As the chunk boundaries of the two trees may differ, each step compares
     // as many bytes as the shorter piece holds.
     size_t n = std::min(lhs_piece.size(), rhs_piece.size());
-    absl::string_view lhs_tail = lhs_piece.substr(lhs_piece.size() - n);
-    absl::string_view rhs_tail = rhs_piece.substr(rhs_piece.size() - n);
+    std::string_view lhs_tail = lhs_piece.substr(lhs_piece.size() - n);
+    std::string_view rhs_tail = rhs_piece.substr(rhs_piece.size() - n);
     // Pieces at the same address are the same bytes: the Cords share a chunk.
     if (lhs_tail.data() != rhs_tail.data() && lhs_tail != rhs_tail) {
       return false;
@@ -1075,11 +1105,11 @@ ABSL_ATTRIBUTE_NOINLINE bool BtreeEndsWith(CordRepBtree* absl_nonnull lhs,
 }  // namespace
 
 // Helper routine. Locates the last flat or external chunk of the Cord without
-// initializing the iterator, and returns a string_view referencing the data.
-// Returns an empty string_view if the Cord is empty.
-inline absl::string_view Cord::InlineRep::FindFlatEndPiece() const {
+// initializing the iterator, and returns a std::string_view referencing the
+// data. Returns an empty std::string_view if the Cord is empty.
+inline std::string_view Cord::InlineRep::FindFlatEndPiece() const {
   if (!is_tree()) {
-    return absl::string_view(data_.as_chars(), data_.inline_size());
+    return std::string_view(data_.as_chars(), data_.inline_size());
   }
 
   CordRep* node = cord_internal::SkipCrcNode(tree());
@@ -1098,13 +1128,13 @@ inline absl::string_view Cord::InlineRep::FindFlatEndPiece() const {
   return cord_internal::EdgeData(node);
 }
 
-bool Cord::EndsWith(absl::string_view rhs) const {
+bool Cord::EndsWith(std::string_view rhs) const {
   size_t my_size = size();
   size_t rhs_size = rhs.size();
 
   if (my_size < rhs_size) return false;
 
-  absl::string_view last_chunk = contents_.FindFlatEndPiece();
+  std::string_view last_chunk = contents_.FindFlatEndPiece();
   if (rhs_size <= last_chunk.size()) {
     // Compares a one-byte suffix, such as "\n", without calling memcmp.
     if (rhs_size == 1) {
@@ -1127,13 +1157,13 @@ bool Cord::EndsWith(const Cord& rhs) const {
   if (contents_.IsSame(rhs.contents_)) return true;
 
   // Compares an empty or single-chunk `rhs` as a string_view.
-  absl::string_view rhs_last = rhs.contents_.FindFlatEndPiece();
+  std::string_view rhs_last = rhs.contents_.FindFlatEndPiece();
   if (rhs_size == rhs_last.size()) {
     return EndsWith(rhs_last);
   }
 
   // Compares an `rhs` that fits in `last_chunk` with the end of that chunk.
-  absl::string_view last_chunk = contents_.FindFlatEndPiece();
+  std::string_view last_chunk = contents_.FindFlatEndPiece();
   if (rhs_size <= last_chunk.size()) {
     return BtreeEndsWith(
         cord_internal::SkipCrcNode(rhs.contents_.tree())->btree(),
@@ -1177,12 +1207,12 @@ void AppendCordToString(const Cord& src, std::string* absl_nonnull dst) {
 
 void Cord::CopyToArraySlowPath(char* absl_nonnull dst) const {
   assert(contents_.is_tree());
-  absl::string_view fragment;
+  std::string_view fragment;
   if (GetFlatAux(contents_.tree(), &fragment) && !fragment.empty()) {
     memcpy(dst, fragment.data(), fragment.size());
     return;
   }
-  for (absl::string_view chunk : Chunks()) {
+  for (std::string_view chunk : Chunks()) {
     memcpy(dst, chunk.data(), chunk.size());
     dst += chunk.size();
   }
@@ -1195,7 +1225,7 @@ size_t CopyCordToSpan(const Cord& src, absl::Span<char> dst) {
   }
 
   const size_t result = dst.size();
-  for (absl::string_view chunk : src.Chunks()) {
+  for (std::string_view chunk : src.Chunks()) {
     size_t n = std::min(chunk.size(), dst.size());
     if (n == 0) {
       break;
@@ -1311,11 +1341,11 @@ namespace {
 // REQUIRES: remaining `absl::Cord` starting at `position` is at least
 // `needle.size()`.
 size_t MatchPrefixInCord(absl::Cord::CharIterator position,
-                         absl::string_view needle) {
+                         std::string_view needle) {
   size_t matched = 0;
   const size_t m = needle.size();
   while (matched < m) {
-    absl::string_view hay_chunk = absl::Cord::ChunkRemaining(position);
+    std::string_view hay_chunk = absl::Cord::ChunkRemaining(position);
     assert(!hay_chunk.empty());
     const size_t step = (std::min)(hay_chunk.size(), m - matched);
     const size_t lcp =
@@ -1341,8 +1371,8 @@ size_t MatchPrefixInCord(absl::Cord::CharIterator position,
   size_t matched = 0;
   const size_t m = needle.size();
   while (matched < m) {
-    absl::string_view hay_chunk = absl::Cord::ChunkRemaining(position);
-    absl::string_view needle_chunk = absl::Cord::ChunkRemaining(needle_it);
+    std::string_view hay_chunk = absl::Cord::ChunkRemaining(position);
+    std::string_view needle_chunk = absl::Cord::ChunkRemaining(needle_it);
     assert(!hay_chunk.empty());
     assert(!needle_chunk.empty());
     const size_t step = (std::min)(hay_chunk.size(), needle_chunk.size());
@@ -1376,11 +1406,11 @@ inline size_t SaturatingAdd(size_t a, size_t b) noexcept {
 
 class StringViewCursor {
  public:
-  explicit StringViewCursor(absl::string_view data) noexcept : data_(data) {}
+  explicit StringViewCursor(std::string_view data) noexcept : data_(data) {}
 
   size_t size() const noexcept { return data_.size(); }
 
-  absl::string_view ChunkFrom(size_t pos) const noexcept {
+  std::string_view ChunkFrom(size_t pos) const noexcept {
     assert(pos < data_.size());
     return data_.substr(pos);
   }
@@ -1391,7 +1421,7 @@ class StringViewCursor {
   }
 
  private:
-  absl::string_view data_;
+  std::string_view data_;
 };
 
 class CordCursor {
@@ -1405,7 +1435,7 @@ class CordCursor {
 
   size_t size() const noexcept { return nav_.btree()->length; }
 
-  absl::string_view ChunkFrom(size_t pos) noexcept {
+  std::string_view ChunkFrom(size_t pos) noexcept {
     assert(pos < size());
     if (ABSL_PREDICT_FALSE(pos < chunk_start_ ||
                            pos - chunk_start_ >= chunk_.size())) {
@@ -1441,11 +1471,11 @@ class CordCursor {
   }
 
   cord_internal::CordRepBtreeNavigator nav_;
-  absl::string_view chunk_;
+  std::string_view chunk_;
   size_t chunk_start_ = 0;
 };
 
-inline StringViewCursor MakeCursor(absl::string_view data) noexcept {
+inline StringViewCursor MakeCursor(std::string_view data) noexcept {
   return StringViewCursor(data);
 }
 
@@ -1459,8 +1489,8 @@ template <typename CursorA, typename CursorB>
 bool CursorsEqual(CursorA& a, size_t a_pos, CursorB& b, size_t b_pos,
                   size_t len) noexcept {
   while (len > 0) {
-    absl::string_view sa = a.ChunkFrom(a_pos);
-    absl::string_view sb = b.ChunkFrom(b_pos);
+    std::string_view sa = a.ChunkFrom(a_pos);
+    std::string_view sb = b.ChunkFrom(b_pos);
     const size_t step = (std::min)(len, (std::min)(sa.size(), sb.size()));
     if (sa.substr(0, step) != sb.substr(0, step)) {
       return false;
@@ -1479,8 +1509,8 @@ size_t CursorsCommonPrefix(CursorA& a, size_t a_pos, CursorB& b, size_t b_pos,
                            size_t max_len) noexcept {
   size_t matched = 0;
   while (matched < max_len) {
-    absl::string_view sa = a.ChunkFrom(a_pos + matched);
-    absl::string_view sb = b.ChunkFrom(b_pos + matched);
+    std::string_view sa = a.ChunkFrom(a_pos + matched);
+    std::string_view sb = b.ChunkFrom(b_pos + matched);
     const size_t step =
         (std::min)(max_len - matched, (std::min)(sa.size(), sb.size()));
     const size_t lcp =
@@ -1622,7 +1652,7 @@ ABSL_ATTRIBUTE_NOINLINE size_t CordFindTwoWay(
       memory = m - tw_shift;
     }
   }
-  return absl::string_view::npos;
+  return std::string_view::npos;
 }
 
 // Boyer-Moore-Horspool search with Two-Way fallback on repeated interior
@@ -1686,14 +1716,14 @@ ABSL_ATTRIBUTE_NOINLINE size_t CordFindBMH(HayInput hay_input,
     }
     pos += skip;
   }
-  return absl::string_view::npos;
+  return std::string_view::npos;
 }
 
 absl::Cord::CharIterator FindChar(absl::Cord::CharIterator it, char target) {
   while (BytesRemaining(it) > 0) {
-    absl::string_view chunk = absl::Cord::ChunkRemaining(it);
+    std::string_view chunk = absl::Cord::ChunkRemaining(it);
     auto idx = chunk.find(target);
-    if (idx != absl::string_view::npos) {
+    if (idx != std::string_view::npos) {
       // Found target inside the current chunk. Advance the iterator to its
       // position.
       absl::Cord::Advance(&it, idx);
@@ -1728,11 +1758,11 @@ absl::Cord::CharIterator absl::Cord::FindImpl(CharIterator it,
     return FindChar(it, first_needle);
   }
 
-  if constexpr (std::is_same_v<T, absl::string_view>) {
-    if (std::optional<absl::string_view> flat_hay = TryFlat();
+  if constexpr (std::is_same_v<T, std::string_view>) {
+    if (std::optional<std::string_view> flat_hay = TryFlat();
         flat_hay.has_value()) {
       const size_t found = strings_internal::FindSubstring(*flat_hay, needle);
-      if (found == absl::string_view::npos) {
+      if (found == std::string_view::npos) {
         return char_end();
       }
       Cord::Advance(&it, found);
@@ -1753,12 +1783,12 @@ absl::Cord::CharIterator absl::Cord::FindImpl(CharIterator it,
   size_t boundary_progress = 0;
   size_t wasted_work = 0;
   while (pos <= limit) {
-    absl::string_view chunk = Cord::ChunkRemaining(it);
+    std::string_view chunk = Cord::ChunkRemaining(it);
     assert(!chunk.empty());
-    if constexpr (std::is_same_v<T, absl::string_view>) {
+    if constexpr (std::is_same_v<T, std::string_view>) {
       if (chunk.size() >= m) {
         const size_t rel = strings_internal::FindSubstring(chunk, needle);
-        if (rel != absl::string_view::npos) {
+        if (rel != std::string_view::npos) {
           Cord::Advance(&it, rel);
           return it;
         }
@@ -1773,7 +1803,7 @@ absl::Cord::CharIterator absl::Cord::FindImpl(CharIterator it,
     }
 
     const size_t idx = chunk.find(first_needle);
-    if (idx == absl::string_view::npos) {
+    if (idx == std::string_view::npos) {
       if (chunk.size() > limit - pos) {
         break;
       }
@@ -1829,7 +1859,7 @@ absl::Cord::CharIterator absl::Cord::FindImpl(CharIterator it,
         continue;
       }
       size_t found;
-      if constexpr (std::is_same_v<T, absl::string_view>) {
+      if constexpr (std::is_same_v<T, std::string_view>) {
         found =
             CordFindBMH(cord_internal::SkipCrcNode(contents_.tree())->btree(),
                         needle, new_pos);
@@ -1837,7 +1867,7 @@ absl::Cord::CharIterator absl::Cord::FindImpl(CharIterator it,
         assert(!needle.TryFlat().has_value());
         CordRepBtree* needle_tree =
             cord_internal::SkipCrcNode(needle.contents_.tree())->btree();
-        if (std::optional<absl::string_view> flat_hay = TryFlat();
+        if (std::optional<std::string_view> flat_hay = TryFlat();
             flat_hay.has_value()) {
           found = CordFindBMH(*flat_hay, needle_tree, new_pos);
         } else {
@@ -1846,7 +1876,7 @@ absl::Cord::CharIterator absl::Cord::FindImpl(CharIterator it,
                           needle_tree, new_pos);
         }
       }
-      if (found == absl::string_view::npos) {
+      if (found == std::string_view::npos) {
         break;
       }
       CharIterator res = char_begin();
@@ -1857,19 +1887,19 @@ absl::Cord::CharIterator absl::Cord::FindImpl(CharIterator it,
   return char_end();
 }
 
-absl::Cord::CharIterator absl::Cord::Find(absl::string_view needle) const {
+absl::Cord::CharIterator absl::Cord::Find(std::string_view needle) const {
   return FindImpl(char_begin(), needle);
 }
 
 absl::Cord::CharIterator absl::Cord::Find(const absl::Cord& needle) const {
-  if (std::optional<absl::string_view> flat_needle = needle.TryFlat();
+  if (std::optional<std::string_view> flat_needle = needle.TryFlat();
       flat_needle.has_value()) {
     return Find(*flat_needle);
   }
   return FindImpl(char_begin(), needle);
 }
 
-bool Cord::Contains(absl::string_view rhs) const {
+bool Cord::Contains(std::string_view rhs) const {
   return rhs.empty() || Find(rhs) != char_end();
 }
 
@@ -1877,7 +1907,7 @@ bool Cord::Contains(const absl::Cord& rhs) const {
   return rhs.empty() || Find(rhs) != char_end();
 }
 
-absl::string_view Cord::FlattenSlowPath() {
+std::string_view Cord::FlattenSlowPath() {
   assert(contents_.is_tree());
   size_t total_size = size();
   CordRep* new_rep;
@@ -1894,7 +1924,7 @@ absl::string_view Cord::FlattenSlowPath() {
     new_buffer = std::allocator<char>().allocate(total_size);
     CopyToArraySlowPath(new_buffer);
     new_rep = absl::cord_internal::NewExternalRep(
-        absl::string_view(new_buffer, total_size), [](absl::string_view s) {
+        std::string_view(new_buffer, total_size), [](std::string_view s) {
           std::allocator<char>().deallocate(const_cast<char*>(s.data()),
                                             s.size());
         });
@@ -1902,33 +1932,33 @@ absl::string_view Cord::FlattenSlowPath() {
   CordzUpdateScope scope(contents_.cordz_info(), CordzUpdateTracker::kFlatten);
   CordRep::Unref(contents_.as_tree());
   contents_.SetTree(new_rep, scope);
-  return absl::string_view(new_buffer, total_size);
+  return std::string_view(new_buffer, total_size);
 }
 
 /* static */ bool Cord::GetFlatAux(CordRep* absl_nonnull rep,
-                                   absl::string_view* absl_nonnull fragment) {
+                                   std::string_view* absl_nonnull fragment) {
   assert(rep != nullptr);
   if (rep->length == 0) {
-    *fragment = absl::string_view();
+    *fragment = std::string_view();
     return true;
   }
   rep = cord_internal::SkipCrcNode(rep);
   if (rep->IsFlat()) {
-    *fragment = absl::string_view(rep->flat()->Data(), rep->length);
+    *fragment = std::string_view(rep->flat()->Data(), rep->length);
     return true;
   } else if (rep->IsExternal()) {
-    *fragment = absl::string_view(rep->external()->base, rep->length);
+    *fragment = std::string_view(rep->external()->base, rep->length);
     return true;
   } else if (rep->IsBtree()) {
     return rep->btree()->IsFlat(fragment);
   } else if (rep->IsSubstring()) {
     CordRep* child = rep->substring()->child;
     if (child->IsFlat()) {
-      *fragment = absl::string_view(
+      *fragment = std::string_view(
           child->flat()->Data() + rep->substring()->start, rep->length);
       return true;
     } else if (child->IsExternal()) {
-      *fragment = absl::string_view(
+      *fragment = std::string_view(
           child->external()->base + rep->substring()->start, rep->length);
       return true;
     } else if (child->IsBtree()) {
@@ -1941,7 +1971,7 @@ absl::string_view Cord::FlattenSlowPath() {
 
 /* static */ void Cord::ForEachChunkAux(
     absl::cord_internal::CordRep* absl_nonnull rep,
-    absl::FunctionRef<void(absl::string_view)> callback) {
+    absl::FunctionRef<void(std::string_view)> callback) {
   assert(rep != nullptr);
   if (rep->length == 0) return;
   rep = cord_internal::SkipCrcNode(rep);
@@ -1957,7 +1987,7 @@ absl::string_view Cord::FlattenSlowPath() {
 
   // This is a leaf node, so invoke our callback.
   absl::cord_internal::CordRep* current_node = cord_internal::SkipCrcNode(rep);
-  absl::string_view chunk;
+  std::string_view chunk;
   bool success = GetFlatAux(current_node, &chunk);
   assert(success);
   if (success) {
@@ -1994,13 +2024,13 @@ static void DumpNode(CordRep* absl_nonnull nonnull_rep, bool include_data,
         *os << "EXTERNAL [";
         if (include_data)
           *os << absl::CEscape(
-              absl::string_view(rep->external()->base, rep->length));
+              std::string_view(rep->external()->base, rep->length));
         *os << "]\n";
       } else if (rep->IsFlat()) {
         *os << "FLAT cap=" << rep->flat()->Capacity() << " [";
         if (include_data)
           *os << absl::CEscape(
-              absl::string_view(rep->flat()->Data(), rep->length));
+              std::string_view(rep->flat()->Data(), rep->length));
         *os << "]\n";
       } else {
         CordRepBtree::Dump(rep, /*label=*/"", include_data, *os);
@@ -2062,7 +2092,7 @@ static bool VerifyNode(CordRep* absl_nonnull root,
 }
 
 std::ostream& operator<<(std::ostream& out, const Cord& cord) {
-  for (absl::string_view chunk : cord.Chunks()) {
+  for (std::string_view chunk : cord.Chunks()) {
     out.write(chunk.data(), static_cast<std::streamsize>(chunk.size()));
   }
   return out;

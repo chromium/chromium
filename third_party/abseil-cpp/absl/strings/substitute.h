@@ -49,7 +49,7 @@
 //   EXPECT_EQ("Hi. My name is Bob and I am 5 years old.", s);
 //
 // Supported types:
-//   * absl::string_view, std::string, const char* (null is equivalent to "")
+//   * std::string_view, std::string, const char* (null is equivalent to "")
 //   * int32_t, int64_t, uint32_t, uint64_t
 //   * float, double
 //   * bool (Printed as "true" or "false")
@@ -116,7 +116,7 @@ class Arg {
       const std::basic_string<char, std::char_traits<char>, Allocator>&
           value) noexcept
       : piece_(value) {}
-  Arg(absl::string_view value)  // NOLINT(google-explicit-constructor)
+  Arg(std::string_view value)  // NOLINT(google-explicit-constructor)
       : piece_(value) {}
 
   // Overloads for primitives
@@ -128,7 +128,7 @@ class Arg {
   // what to do.
   Arg(char value) {  // NOLINT(google-explicit-constructor)
     scratch_[0] = value;
-    piece_ = absl::string_view(scratch_, 1);
+    piece_ = std::string_view(scratch_, 1);
   }
   Arg(short value)  // NOLINT(*)
       : piece_(scratch_,
@@ -215,18 +215,18 @@ class Arg {
   Arg(const Arg&) = delete;
   Arg& operator=(const Arg&) = delete;
 
-  absl::string_view piece() const { return piece_; }
+  std::string_view piece() const { return piece_; }
 
  private:
-  absl::string_view piece_;
+  std::string_view piece_;
   char scratch_[numbers_internal::kFastToBufferSize];
 };
 
 // Internal helper function. Don't call this from outside this implementation.
 // This interface may change without notice.
 void SubstituteAndAppendArray(std::string* absl_nonnull output,
-                              absl::string_view format,
-                              const absl::string_view* absl_nullable args_array,
+                              std::string_view format,
+                              const std::string_view* absl_nullable args_array,
                               size_t num_args);
 
 #if defined(ABSL_BAD_CALL_IF)
@@ -271,127 +271,127 @@ constexpr int PlaceholderBitmask(const char* absl_nonnull format) {
 //
 // Example:
 //  template <typename... Args>
-//  void VarMsg(std::string* boilerplate, absl::string_view format,
+//  void VarMsg(std::string* boilerplate, std::string_view format,
 //      const Args&... args) {
 //    absl::SubstituteAndAppend(boilerplate, format, args...);
 //  }
 //
 inline void SubstituteAndAppend(std::string* absl_nonnull output,
-                                absl::string_view format) {
+                                std::string_view format) {
   substitute_internal::SubstituteAndAppendArray(output, format, nullptr, 0);
 }
 
 inline void SubstituteAndAppend(std::string* absl_nonnull output,
-                                absl::string_view format,
+                                std::string_view format,
                                 const substitute_internal::Arg& a0) {
-  const absl::string_view args[] = {a0.piece()};
+  const std::string_view args[] = {a0.piece()};
   substitute_internal::SubstituteAndAppendArray(output, format, args,
                                                 std::size(args));
 }
 
 inline void SubstituteAndAppend(std::string* absl_nonnull output,
-                                absl::string_view format,
+                                std::string_view format,
                                 const substitute_internal::Arg& a0,
                                 const substitute_internal::Arg& a1) {
-  const absl::string_view args[] = {a0.piece(), a1.piece()};
+  const std::string_view args[] = {a0.piece(), a1.piece()};
   substitute_internal::SubstituteAndAppendArray(output, format, args,
                                                 std::size(args));
 }
 
 inline void SubstituteAndAppend(std::string* absl_nonnull output,
-                                absl::string_view format,
+                                std::string_view format,
                                 const substitute_internal::Arg& a0,
                                 const substitute_internal::Arg& a1,
                                 const substitute_internal::Arg& a2) {
-  const absl::string_view args[] = {a0.piece(), a1.piece(), a2.piece()};
+  const std::string_view args[] = {a0.piece(), a1.piece(), a2.piece()};
   substitute_internal::SubstituteAndAppendArray(output, format, args,
                                                 std::size(args));
 }
 
 inline void SubstituteAndAppend(std::string* absl_nonnull output,
-                                absl::string_view format,
+                                std::string_view format,
                                 const substitute_internal::Arg& a0,
                                 const substitute_internal::Arg& a1,
                                 const substitute_internal::Arg& a2,
                                 const substitute_internal::Arg& a3) {
-  const absl::string_view args[] = {a0.piece(), a1.piece(), a2.piece(),
-                                    a3.piece()};
+  const std::string_view args[] = {a0.piece(), a1.piece(), a2.piece(),
+                                   a3.piece()};
   substitute_internal::SubstituteAndAppendArray(output, format, args,
                                                 std::size(args));
 }
 
 inline void SubstituteAndAppend(std::string* absl_nonnull output,
-                                absl::string_view format,
+                                std::string_view format,
                                 const substitute_internal::Arg& a0,
                                 const substitute_internal::Arg& a1,
                                 const substitute_internal::Arg& a2,
                                 const substitute_internal::Arg& a3,
                                 const substitute_internal::Arg& a4) {
-  const absl::string_view args[] = {a0.piece(), a1.piece(), a2.piece(),
-                                    a3.piece(), a4.piece()};
+  const std::string_view args[] = {a0.piece(), a1.piece(), a2.piece(),
+                                   a3.piece(), a4.piece()};
   substitute_internal::SubstituteAndAppendArray(output, format, args,
                                                 std::size(args));
 }
 
 inline void SubstituteAndAppend(
-    std::string* absl_nonnull output, absl::string_view format,
+    std::string* absl_nonnull output, std::string_view format,
     const substitute_internal::Arg& a0, const substitute_internal::Arg& a1,
     const substitute_internal::Arg& a2, const substitute_internal::Arg& a3,
     const substitute_internal::Arg& a4, const substitute_internal::Arg& a5) {
-  const absl::string_view args[] = {a0.piece(), a1.piece(), a2.piece(),
-                                    a3.piece(), a4.piece(), a5.piece()};
+  const std::string_view args[] = {a0.piece(), a1.piece(), a2.piece(),
+                                   a3.piece(), a4.piece(), a5.piece()};
   substitute_internal::SubstituteAndAppendArray(output, format, args,
                                                 std::size(args));
 }
 
 inline void SubstituteAndAppend(
-    std::string* absl_nonnull output, absl::string_view format,
+    std::string* absl_nonnull output, std::string_view format,
     const substitute_internal::Arg& a0, const substitute_internal::Arg& a1,
     const substitute_internal::Arg& a2, const substitute_internal::Arg& a3,
     const substitute_internal::Arg& a4, const substitute_internal::Arg& a5,
     const substitute_internal::Arg& a6) {
-  const absl::string_view args[] = {a0.piece(), a1.piece(), a2.piece(),
-                                    a3.piece(), a4.piece(), a5.piece(),
-                                    a6.piece()};
+  const std::string_view args[] = {a0.piece(), a1.piece(), a2.piece(),
+                                   a3.piece(), a4.piece(), a5.piece(),
+                                   a6.piece()};
   substitute_internal::SubstituteAndAppendArray(output, format, args,
                                                 std::size(args));
 }
 
 inline void SubstituteAndAppend(
-    std::string* absl_nonnull output, absl::string_view format,
+    std::string* absl_nonnull output, std::string_view format,
     const substitute_internal::Arg& a0, const substitute_internal::Arg& a1,
     const substitute_internal::Arg& a2, const substitute_internal::Arg& a3,
     const substitute_internal::Arg& a4, const substitute_internal::Arg& a5,
     const substitute_internal::Arg& a6, const substitute_internal::Arg& a7) {
-  const absl::string_view args[] = {a0.piece(), a1.piece(), a2.piece(),
-                                    a3.piece(), a4.piece(), a5.piece(),
-                                    a6.piece(), a7.piece()};
+  const std::string_view args[] = {a0.piece(), a1.piece(), a2.piece(),
+                                   a3.piece(), a4.piece(), a5.piece(),
+                                   a6.piece(), a7.piece()};
   substitute_internal::SubstituteAndAppendArray(output, format, args,
                                                 std::size(args));
 }
 
 inline void SubstituteAndAppend(
-    std::string* absl_nonnull output, absl::string_view format,
+    std::string* absl_nonnull output, std::string_view format,
     const substitute_internal::Arg& a0, const substitute_internal::Arg& a1,
     const substitute_internal::Arg& a2, const substitute_internal::Arg& a3,
     const substitute_internal::Arg& a4, const substitute_internal::Arg& a5,
     const substitute_internal::Arg& a6, const substitute_internal::Arg& a7,
     const substitute_internal::Arg& a8) {
-  const absl::string_view args[] = {a0.piece(), a1.piece(), a2.piece(),
-                                    a3.piece(), a4.piece(), a5.piece(),
-                                    a6.piece(), a7.piece(), a8.piece()};
+  const std::string_view args[] = {a0.piece(), a1.piece(), a2.piece(),
+                                   a3.piece(), a4.piece(), a5.piece(),
+                                   a6.piece(), a7.piece(), a8.piece()};
   substitute_internal::SubstituteAndAppendArray(output, format, args,
                                                 std::size(args));
 }
 
 inline void SubstituteAndAppend(
-    std::string* absl_nonnull output, absl::string_view format,
+    std::string* absl_nonnull output, std::string_view format,
     const substitute_internal::Arg& a0, const substitute_internal::Arg& a1,
     const substitute_internal::Arg& a2, const substitute_internal::Arg& a3,
     const substitute_internal::Arg& a4, const substitute_internal::Arg& a5,
     const substitute_internal::Arg& a6, const substitute_internal::Arg& a7,
     const substitute_internal::Arg& a8, const substitute_internal::Arg& a9) {
-  const absl::string_view args[] = {
+  const std::string_view args[] = {
       a0.piece(), a1.piece(), a2.piece(), a3.piece(), a4.piece(),
       a5.piece(), a6.piece(), a7.piece(), a8.piece(), a9.piece()};
   substitute_internal::SubstituteAndAppendArray(output, format, args,
@@ -539,24 +539,24 @@ void SubstituteAndAppend(
 //
 // Example:
 //  template <typename... Args>
-//  void VarMsg(absl::string_view format, const Args&... args) {
+//  void VarMsg(std::string_view format, const Args&... args) {
 //    std::string s = absl::Substitute(format, args...);
 
-[[nodiscard]] inline std::string Substitute(absl::string_view format) {
+[[nodiscard]] inline std::string Substitute(std::string_view format) {
   std::string result;
   SubstituteAndAppend(&result, format);
   return result;
 }
 
 [[nodiscard]] inline std::string Substitute(
-    absl::string_view format, const substitute_internal::Arg& a0) {
+    std::string_view format, const substitute_internal::Arg& a0) {
   std::string result;
   SubstituteAndAppend(&result, format, a0);
   return result;
 }
 
 [[nodiscard]] inline std::string Substitute(
-    absl::string_view format, const substitute_internal::Arg& a0,
+    std::string_view format, const substitute_internal::Arg& a0,
     const substitute_internal::Arg& a1) {
   std::string result;
   SubstituteAndAppend(&result, format, a0, a1);
@@ -564,7 +564,7 @@ void SubstituteAndAppend(
 }
 
 [[nodiscard]] inline std::string Substitute(
-    absl::string_view format, const substitute_internal::Arg& a0,
+    std::string_view format, const substitute_internal::Arg& a0,
     const substitute_internal::Arg& a1, const substitute_internal::Arg& a2) {
   std::string result;
   SubstituteAndAppend(&result, format, a0, a1, a2);
@@ -572,7 +572,7 @@ void SubstituteAndAppend(
 }
 
 [[nodiscard]] inline std::string Substitute(
-    absl::string_view format, const substitute_internal::Arg& a0,
+    std::string_view format, const substitute_internal::Arg& a0,
     const substitute_internal::Arg& a1, const substitute_internal::Arg& a2,
     const substitute_internal::Arg& a3) {
   std::string result;
@@ -581,7 +581,7 @@ void SubstituteAndAppend(
 }
 
 [[nodiscard]] inline std::string Substitute(
-    absl::string_view format, const substitute_internal::Arg& a0,
+    std::string_view format, const substitute_internal::Arg& a0,
     const substitute_internal::Arg& a1, const substitute_internal::Arg& a2,
     const substitute_internal::Arg& a3, const substitute_internal::Arg& a4) {
   std::string result;
@@ -590,7 +590,7 @@ void SubstituteAndAppend(
 }
 
 [[nodiscard]] inline std::string Substitute(
-    absl::string_view format, const substitute_internal::Arg& a0,
+    std::string_view format, const substitute_internal::Arg& a0,
     const substitute_internal::Arg& a1, const substitute_internal::Arg& a2,
     const substitute_internal::Arg& a3, const substitute_internal::Arg& a4,
     const substitute_internal::Arg& a5) {
@@ -600,7 +600,7 @@ void SubstituteAndAppend(
 }
 
 [[nodiscard]] inline std::string Substitute(
-    absl::string_view format, const substitute_internal::Arg& a0,
+    std::string_view format, const substitute_internal::Arg& a0,
     const substitute_internal::Arg& a1, const substitute_internal::Arg& a2,
     const substitute_internal::Arg& a3, const substitute_internal::Arg& a4,
     const substitute_internal::Arg& a5, const substitute_internal::Arg& a6) {
@@ -610,7 +610,7 @@ void SubstituteAndAppend(
 }
 
 [[nodiscard]] inline std::string Substitute(
-    absl::string_view format, const substitute_internal::Arg& a0,
+    std::string_view format, const substitute_internal::Arg& a0,
     const substitute_internal::Arg& a1, const substitute_internal::Arg& a2,
     const substitute_internal::Arg& a3, const substitute_internal::Arg& a4,
     const substitute_internal::Arg& a5, const substitute_internal::Arg& a6,
@@ -621,7 +621,7 @@ void SubstituteAndAppend(
 }
 
 [[nodiscard]] inline std::string Substitute(
-    absl::string_view format, const substitute_internal::Arg& a0,
+    std::string_view format, const substitute_internal::Arg& a0,
     const substitute_internal::Arg& a1, const substitute_internal::Arg& a2,
     const substitute_internal::Arg& a3, const substitute_internal::Arg& a4,
     const substitute_internal::Arg& a5, const substitute_internal::Arg& a6,
@@ -632,7 +632,7 @@ void SubstituteAndAppend(
 }
 
 [[nodiscard]] inline std::string Substitute(
-    absl::string_view format, const substitute_internal::Arg& a0,
+    std::string_view format, const substitute_internal::Arg& a0,
     const substitute_internal::Arg& a1, const substitute_internal::Arg& a2,
     const substitute_internal::Arg& a3, const substitute_internal::Arg& a4,
     const substitute_internal::Arg& a5, const substitute_internal::Arg& a6,

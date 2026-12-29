@@ -19,11 +19,11 @@
 #ifdef ABSL_HAVE_STD_SOURCE_LOCATION
 #include <source_location>  // NOLINT(build/c++20)
 #endif
+#include <string_view>
 #include <type_traits>
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "absl/strings/string_view.h"
 
 namespace {
 
@@ -44,7 +44,7 @@ TEST(SourceLocationTest, ConstexprMembers) {
   constexpr SourceLocation loc1 = absl::SourceLocation::current();
   const SourceLocation loc2 = absl::SourceLocation::current();
   EXPECT_EQ(loc1.line(), loc2.line() - 1);
-  EXPECT_EQ(absl::string_view(loc1.file_name()), loc2.file_name());
+  EXPECT_EQ(std::string_view(loc1.file_name()), loc2.file_name());
 }
 
 TEST(SourceLocationTest, ConversionFromStdSourceLocationWorks) {
@@ -54,7 +54,7 @@ TEST(SourceLocationTest, ConversionFromStdSourceLocationWorks) {
   constexpr SourceLocation loc1 = std::source_location::current();
   const std::source_location loc2 = std::source_location::current();
   EXPECT_EQ(loc1.line(), loc2.line() - 1);
-  EXPECT_EQ(absl::string_view(loc1.file_name()), loc2.file_name());
+  EXPECT_EQ(std::string_view(loc1.file_name()), loc2.file_name());
 #endif
 }
 
