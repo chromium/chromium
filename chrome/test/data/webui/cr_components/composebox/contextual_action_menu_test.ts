@@ -4701,17 +4701,17 @@ suite('ContextualActionMenu', () => {
     let trigger: HTMLElement;
     let flyout: HTMLElement;
 
-    const TRIGGER_WIDTH = 240;
-    const TRIGGER_HEIGHT = 32;
+    const triggerWidth = 240;
+    const triggerHeight = 32;
 
     function createMockTriggerRect(left: number, top: number): DOMRect {
       return {
         left: left,
-        right: left + TRIGGER_WIDTH,
+        right: left + triggerWidth,
         top: top,
-        bottom: top + TRIGGER_HEIGHT,
-        width: TRIGGER_WIDTH,
-        height: TRIGGER_HEIGHT,
+        bottom: top + triggerHeight,
+        width: triggerWidth,
+        height: triggerHeight,
         x: left,
         y: top,
       } as DOMRect;
@@ -4846,7 +4846,7 @@ suite('ContextualActionMenu', () => {
                   Math.min(
                       SHARE_TABS_FLYOUT_MAX_HEIGHT_PX,
                       viewportHeight -
-                          (triggerTop + TRIGGER_HEIGHT +
+                          (triggerTop + triggerHeight +
                            SHARE_TABS_FLYOUT_GAP_PX) -
                           VIEWPORT_BUFFER_PX))}px`;
 
@@ -5469,9 +5469,9 @@ suite('ContextualActionMenu', () => {
   });
 
   suite('ContextualSearchTabPickerTelemetry', () => {
-    const POSITION_METRIC_PREFIX =
+    const positionMetricPrefix =
         'ContextualSearch.TabPicker.SelectedTabPosition.';
-    const IS_ACTIVE_METRIC_PREFIX =
+    const isActiveMetricPrefix =
         'ContextualSearch.TabPicker.SelectedTabIsActive.';
     let metrics: MetricsTracker;
 
@@ -5532,12 +5532,12 @@ suite('ContextualActionMenu', () => {
             assertEquals(
                 1,
                 metrics.count(
-                    `${POSITION_METRIC_PREFIX}ContextualTasksWebUi`,
+                    `${positionMetricPrefix}ContextualTasksWebUi`,
                     expected.position));
             assertEquals(
                 1,
                 metrics.count(
-                    `${IS_ACTIVE_METRIC_PREFIX}ContextualTasksWebUi`,
+                    `${isActiveMetricPrefix}ContextualTasksWebUi`,
                     expected.isActive));
           }
         });
@@ -5572,10 +5572,9 @@ suite('ContextualActionMenu', () => {
             await microtasksFinished();
 
             assertEquals(
-                1, metrics.count(`${POSITION_METRIC_PREFIX}${tc.suffix}`, 0));
+                1, metrics.count(`${positionMetricPrefix}${tc.suffix}`, 0));
             assertEquals(
-                1,
-                metrics.count(`${IS_ACTIVE_METRIC_PREFIX}${tc.suffix}`, false));
+                1, metrics.count(`${isActiveMetricPrefix}${tc.suffix}`, false));
           }
         });
 
@@ -5603,10 +5602,8 @@ suite('ContextualActionMenu', () => {
 
           for (const surface
                    of [...Object.values(TabPickerSurface), 'UnknownSource']) {
-            assertEquals(
-                0, metrics.count(`${POSITION_METRIC_PREFIX}${surface}`));
-            assertEquals(
-                0, metrics.count(`${IS_ACTIVE_METRIC_PREFIX}${surface}`));
+            assertEquals(0, metrics.count(`${positionMetricPrefix}${surface}`));
+            assertEquals(0, metrics.count(`${isActiveMetricPrefix}${surface}`));
           }
         });
 
@@ -5637,11 +5634,9 @@ suite('ContextualActionMenu', () => {
 
           assertEquals(
               1,
-              metrics.count(
-                  `${POSITION_METRIC_PREFIX}ContextualTasksWebUi`, 0));
+              metrics.count(`${positionMetricPrefix}ContextualTasksWebUi`, 0));
           assertEquals(
-              0,
-              metrics.count(`${IS_ACTIVE_METRIC_PREFIX}ContextualTasksWebUi`));
+              0, metrics.count(`${isActiveMetricPrefix}ContextualTasksWebUi`));
         });
   });
 

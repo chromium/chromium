@@ -1061,7 +1061,7 @@ suite('ContextualTasksComposeboxForkSubmitTest', () => {
 
   test('ComposeboxSubmitSendsQueryBeforeAutocomplete', async () => {
     mockTimer.install();
-    const TEST_QUERY = 'test query';
+    const testQuery = 'test query';
     const {app, innerComposebox} = parts;
 
     const inputElement =
@@ -1071,7 +1071,7 @@ suite('ContextualTasksComposeboxForkSubmitTest', () => {
         isVisible(inputElement), 'Composebox input element should be visible');
 
     // User types text
-    simulateUserInput(inputElement, TEST_QUERY);
+    simulateUserInput(inputElement, testQuery);
     await innerComposebox.updateComplete;
 
     // User immediately presses Enter before any autocomplete results
@@ -1080,7 +1080,7 @@ suite('ContextualTasksComposeboxForkSubmitTest', () => {
 
     // Verify submitQuery is called with the typed text
     const [query] = await mockSearchboxPageHandler.whenCalled('submitQuery');
-    assertEquals(TEST_QUERY, query);
+    assertEquals(testQuery, query);
 
     await innerComposebox.updateComplete;
     await app.updateComplete;
@@ -1092,7 +1092,7 @@ suite('ContextualTasksComposeboxForkSubmitTest', () => {
 
   test('ComposeboxSubmitSendsQueryAndClearsInput', async () => {
     mockTimer.install();
-    const TEST_QUERY = 'test query';
+    const testQuery = 'test query';
     const {app, innerComposebox} = parts;
 
     const inputElement =
@@ -1101,14 +1101,14 @@ suite('ContextualTasksComposeboxForkSubmitTest', () => {
     assertTrue(
         isVisible(inputElement), 'Composebox input element should be visible');
 
-    simulateUserInput(inputElement, TEST_QUERY);
+    simulateUserInput(inputElement, testQuery);
     mockTimer.tick(300);
 
     await mockSearchboxPageHandler.whenCalled('queryAutocomplete');
 
     await setupAutocompleteResults(
-        searchboxCallbackRouterRemote, innerComposebox.activeQueryId,
-        TEST_QUERY, mockTimer);
+        searchboxCallbackRouterRemote, innerComposebox.activeQueryId, testQuery,
+        mockTimer);
 
     // Wait for the matches to be populated.
     while (!innerComposebox.getDropdownElement().result) {
@@ -1122,7 +1122,7 @@ suite('ContextualTasksComposeboxForkSubmitTest', () => {
         await mockSearchboxPageHandler.whenCalled('openAutocompleteMatch');
     assertEquals(0, resultSequenceId);
     assertEquals(0, matchIndex);
-    assertEquals(`${fixtureUrl}/search?q=${TEST_QUERY}`, url);
+    assertEquals(`${fixtureUrl}/search?q=${testQuery}`, url);
     mockTimer.tick(0);
 
     await innerComposebox.updateComplete;
@@ -1368,7 +1368,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest SubmitAndFields', () => {
 
   test('InjectInputSubmitAfterInjectionTrue', async () => {
     const {innerComposebox, wrapper} = parts;
-    const TEST_QUERY = 'injected query';
+    const testQuery = 'injected query';
     const submitBaseline = mockSearchboxPageHandler.getCallCount('submitQuery');
 
     // Call `injectInput` with query text and submit_after_injection =
@@ -1379,7 +1379,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest SubmitAndFields', () => {
       iconId: IconType.kUnspecified,
       fileToken: null,
       supportsUnimodal: false,
-      queryText: TEST_QUERY,
+      queryText: testQuery,
       submitAfterInjection: true,
     });
     await innerComposebox.updateComplete;
@@ -1390,12 +1390,12 @@ suite('ContextualTasksComposeboxForkInjectInputTest SubmitAndFields', () => {
         mockSearchboxPageHandler.getCallCount('submitQuery'),
         'The injection should submit exactly once');
     const submitArgs = mockSearchboxPageHandler.getArgs('submitQuery');
-    assertEquals(TEST_QUERY, submitArgs[submitArgs.length - 1][0]);
+    assertEquals(testQuery, submitArgs[submitArgs.length - 1][0]);
   });
 
   test('InjectInputSubmitAfterInjectionTrueWithFile', async () => {
     const {innerComposebox, wrapper} = parts;
-    const TEST_QUERY = 'injected query';
+    const testQuery = 'injected query';
     const submitBaseline = mockSearchboxPageHandler.getCallCount('submitQuery');
 
     await wrapper.injectInput({
@@ -1404,7 +1404,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest SubmitAndFields', () => {
       iconId: IconType.kUnspecified,
       fileToken: FAKE_TOKEN_STRING,
       supportsUnimodal: true,
-      queryText: TEST_QUERY,
+      queryText: testQuery,
       submitAfterInjection: true,
     });
     await innerComposebox.updateComplete;
@@ -1416,12 +1416,12 @@ suite('ContextualTasksComposeboxForkInjectInputTest SubmitAndFields', () => {
         mockSearchboxPageHandler.getCallCount('submitQuery'),
         'The injection should submit exactly once');
     const submitArgs = mockSearchboxPageHandler.getArgs('submitQuery');
-    assertEquals(TEST_QUERY, submitArgs[submitArgs.length - 1][0]);
+    assertEquals(testQuery, submitArgs[submitArgs.length - 1][0]);
   });
 
   test('InjectInputSubmitAfterInjectionFalse', async () => {
     const {innerComposebox, wrapper} = parts;
-    const TEST_QUERY = 'injected query';
+    const testQuery = 'injected query';
     const submitBaseline = mockSearchboxPageHandler.getCallCount('submitQuery');
 
     // Call `injectInput` with query text and submit_after_injection =
@@ -1432,16 +1432,16 @@ suite('ContextualTasksComposeboxForkInjectInputTest SubmitAndFields', () => {
       iconId: IconType.kUnspecified,
       fileToken: null,
       supportsUnimodal: false,
-      queryText: TEST_QUERY,
+      queryText: testQuery,
       submitAfterInjection: false,
     });
     await innerComposebox.updateComplete;
     await innerComposebox.getInputElement().updateComplete;
 
     // Verify input is set.
-    assertEquals(TEST_QUERY, innerComposebox.input);
+    assertEquals(testQuery, innerComposebox.input);
     assertEquals(
-        TEST_QUERY,
+        testQuery,
         getInputValue(innerComposebox.getInputElement()
                           .shadowRoot.querySelector<HTMLElement>('#input')!));
 
@@ -1454,11 +1454,11 @@ suite('ContextualTasksComposeboxForkInjectInputTest SubmitAndFields', () => {
     const {innerComposebox, wrapper} = parts;
     // Contains a space, ':', '/', '?' and '&' so the encoded URL below
     // differs from plain concatenation.
-    const THUMBNAIL = 'https://example.com/a b.png?x=1&y=2';
+    const thumbnail = 'https://example.com/a b.png?x=1&y=2';
 
     await wrapper.injectInput({
       title: 'injected title',
-      thumbnail: THUMBNAIL,
+      thumbnail,
       iconId: IconType.kFormatQuoteFilled,
       fileToken: FAKE_TOKEN_STRING,
       supportsUnimodal: true,
@@ -1473,7 +1473,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest SubmitAndFields', () => {
     assertEquals('injected title', file.name);
     assertEquals('injectedinput', file.type);
     assertEquals(ContextUploadStatus.kUploadSuccessful, file.status);
-    const expectedUrl = 'chrome://image?url=' + encodeURIComponent(THUMBNAIL);
+    const expectedUrl = 'chrome://image?url=' + encodeURIComponent(thumbnail);
     assertEquals(expectedUrl, file.dataUrl);
     assertEquals(expectedUrl, file.objectUrl);
     assertEquals('quoteFilled', file.iconName);
@@ -1486,7 +1486,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
 
   test('LateAutocompleteResultsGatedByQueryId', async () => {
     const {innerComposebox, wrapper} = parts;
-    const TEST_QUERY = 'injected query';
+    const testQuery = 'injected query';
 
     const queryBaseline =
         mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN);
@@ -1496,7 +1496,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
       iconId: IconType.kUnspecified,
       fileToken: null,
       supportsUnimodal: false,
-      queryText: TEST_QUERY,
+      queryText: testQuery,
       submitAfterInjection: false,
     });
     await innerComposebox.updateComplete;
@@ -1508,7 +1508,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
         mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN),
         'The non-submit injection should query autocomplete once');
     const queryArgs = mockSearchboxPageHandler.getArgs(QUERY_AUTOCOMPLETE_FN);
-    assertEquals(TEST_QUERY, queryArgs[queryArgs.length - 1][2]);
+    assertEquals(testQuery, queryArgs[queryArgs.length - 1][2]);
     const activeQueryId = innerComposebox.activeQueryId;
     assertTrue(activeQueryId >= 0, 'A live query id should be active');
 
@@ -1529,16 +1529,16 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
     searchboxCallbackRouterRemote.autocompleteResultChanged(
         createAutocompleteResult({
           queryId: activeQueryId + 1,
-          input: TEST_QUERY,
+          input: testQuery,
           matches: [createAutocompleteMatch({
             allowedToBeDefaultMatch: false,
             suggestTemplate:
-                createSuggestTemplateInfo({primaryText: TEST_QUERY}),
+                createSuggestTemplateInfo({primaryText: testQuery}),
           })],
         }));
     await flushAndSettle();
 
-    assertEquals(TEST_QUERY, innerComposebox.input);
+    assertEquals(testQuery, innerComposebox.input);
     assertEquals(null, innerComposebox.result);
     assertEquals(null, innerComposebox.getDropdownElement().result);
     assertEquals(
@@ -1558,16 +1558,16 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
     // A correct-ID result with a DIFFERENT input is accepted end to end:
     // mixin state, the outward result-changed event, and the wrapper
     // suggestions.
-    const OTHER_QUERY = TEST_QUERY + ' refined';
+    const otherQuery = testQuery + ' refined';
     searchboxCallbackRouterRemote.autocompleteResultChanged(
         createAutocompleteResult({
           queryId: activeQueryId,
-          input: OTHER_QUERY,
+          input: otherQuery,
           matches: [
             createAutocompleteMatch({
               allowedToBeDefaultMatch: false,
               suggestTemplate:
-                  createSuggestTemplateInfo({primaryText: OTHER_QUERY}),
+                  createSuggestTemplateInfo({primaryText: otherQuery}),
             }),
             createAutocompleteMatch({allowedToBeDefaultMatch: false}),
           ],
@@ -1577,17 +1577,17 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
     const accepted = innerComposebox.result;
     assertTrue(accepted !== null, 'The result should be accepted');
     assertEquals(activeQueryId, accepted.queryId);
-    assertEquals(OTHER_QUERY, accepted.input);
+    assertEquals(otherQuery, accepted.input);
     assertEquals(2, accepted.matches.length);
     assertEquals(
         1, resultChangedResults.length,
         'The accepted result must fire result-changed once');
     const detail = resultChangedResults[0]!;
     assertEquals(activeQueryId, detail.queryId);
-    assertEquals(OTHER_QUERY, detail.input);
+    assertEquals(otherQuery, detail.input);
     assertEquals(2, detail.matches.length);
     assertEquals(activeQueryId, wrapperState.zeroStateSuggestions_.queryId);
-    assertEquals(OTHER_QUERY, wrapperState.zeroStateSuggestions_.input);
+    assertEquals(otherQuery, wrapperState.zeroStateSuggestions_.input);
     assertEquals(2, wrapperState.zeroStateSuggestions_.matches.length);
     assertFalse(
         parts.wrapper.isLoadingForTesting,
@@ -1596,7 +1596,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
 
   test('LateResultRejectedWhileSubmitDeferredOnPendingUpload', async () => {
     const {innerComposebox, wrapper} = parts;
-    const NEW_QUERY = 'injected submit query';
+    const newQuery = 'injected submit query';
 
     await createPendingUpload();
 
@@ -1634,11 +1634,11 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
       iconId: IconType.kUnspecified,
       fileToken: null,
       supportsUnimodal: false,
-      queryText: NEW_QUERY,
+      queryText: newQuery,
       submitAfterInjection: true,
     });
     await innerComposebox.updateComplete;
-    assertEquals(NEW_QUERY, innerComposebox.input);
+    assertEquals(newQuery, innerComposebox.input);
     assertEquals(-1, innerComposebox.activeQueryId);
     assertEquals('', innerComposebox.lastQueriedInput);
     assertEquals(
@@ -1677,7 +1677,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
         }));
     await flushAndSettle();
 
-    assertEquals(NEW_QUERY, innerComposebox.input);
+    assertEquals(newQuery, innerComposebox.input);
     assertEquals(null, innerComposebox.result);
     assertEquals(null, innerComposebox.getDropdownElement().result);
     assertEquals(
@@ -1705,12 +1705,12 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
         mockSearchboxPageHandler.getCallCount('submitQuery'),
         'Completing the upload should submit exactly once');
     const submitArgs = mockSearchboxPageHandler.getArgs('submitQuery');
-    assertEquals(NEW_QUERY, submitArgs[submitArgs.length - 1][0]);
+    assertEquals(newQuery, submitArgs[submitArgs.length - 1][0]);
   });
 
   test('InjectInputSubmitDeferredUntilUploadCompletes', async () => {
     const {innerComposebox, wrapper} = parts;
-    const TEST_QUERY = 'injected query';
+    const testQuery = 'injected query';
 
     await createPendingUpload();
 
@@ -1721,7 +1721,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
       iconId: IconType.kUnspecified,
       fileToken: null,
       supportsUnimodal: false,
-      queryText: TEST_QUERY,
+      queryText: testQuery,
       submitAfterInjection: true,
     });
     await innerComposebox.updateComplete;
@@ -1739,7 +1739,7 @@ suite('ContextualTasksComposeboxForkInjectInputTest DeferredAndLate', () => {
         mockSearchboxPageHandler.getCallCount('submitQuery'),
         'Completing the upload should submit exactly once');
     const submitArgs = mockSearchboxPageHandler.getArgs('submitQuery');
-    assertEquals(TEST_QUERY, submitArgs[submitArgs.length - 1][0]);
+    assertEquals(testQuery, submitArgs[submitArgs.length - 1][0]);
     assertFalse(
         innerComposebox.canSubmitFilesAndInput,
         'canSubmitFilesAndInput should reset after the deferred submit');

@@ -21,6 +21,9 @@ import {getHtml} from './file_thumbnail.html.js';
 
 const SUPPORTED_VIDEO_EXTENSIONS =
     new Set(['mp4', 'webm', 'ogg', 'mov', 'm4v']);
+const MAX_DISPLAY_LENGTH = 18;
+const MAX_EXTENSION_LENGTH = 5;
+const ELLIPSIS = '...';
 
 export class ComposeboxFileThumbnailElement extends CrLitElement {
   static get is() {
@@ -189,10 +192,6 @@ export class ComposeboxFileThumbnailElement extends CrLitElement {
    * the original filename is returned untouched to rely on CSS truncation.
    */
   protected getFormattedFileName_(): string {
-    const MAX_DISPLAY_LENGTH = 18;
-    const MAX_EXTENSION_LENGTH = 5;
-    const ELLIPSIS = '...';
-
     const name = this.file?.name || '';
     if (name.length <= MAX_DISPLAY_LENGTH) {
       return name;

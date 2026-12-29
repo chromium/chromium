@@ -1510,18 +1510,18 @@ suite('NewTabPageComposeboxTest', () => {
   }
 
   suite('outside click', () => {
-    const FLAG = 'composeboxRealboxOutsideClick';
+    const flag = 'composeboxRealboxOutsideClick';
     let originalFlag: boolean;
 
     suiteSetup(() => {
-      originalFlag = loadTimeData.valueExists(FLAG) ?
-          loadTimeData.getBoolean(FLAG) :
+      originalFlag = loadTimeData.valueExists(flag) ?
+          loadTimeData.getBoolean(flag) :
           false;
-      loadTimeData.overrideValues({[FLAG]: true});
+      loadTimeData.overrideValues({[flag]: true});
     });
 
     suiteTeardown(() => {
-      loadTimeData.overrideValues({[FLAG]: originalFlag});
+      loadTimeData.overrideValues({[flag]: originalFlag});
     });
 
     async function createComposebox(): Promise<NtpComposeboxElement> {
@@ -1607,7 +1607,7 @@ suite('NewTabPageComposeboxTest', () => {
         });
 
     test('folds without matches when the flag is off', async () => {
-      loadTimeData.overrideValues({[FLAG]: false});
+      loadTimeData.overrideValues({[flag]: false});
       try {
         const composebox = await createComposebox();
         composebox.focused = false;
@@ -1617,7 +1617,7 @@ suite('NewTabPageComposeboxTest', () => {
         await sendTwoMatches(composebox.activeQueryId);
         assertTrue(composebox.showDropdown);
       } finally {
-        loadTimeData.overrideValues({[FLAG]: true});
+        loadTimeData.overrideValues({[flag]: true});
       }
     });
   });

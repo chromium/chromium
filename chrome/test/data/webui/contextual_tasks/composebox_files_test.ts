@@ -740,12 +740,12 @@ suite('ContextualTasksComposeboxForkFilesTest', () => {
 });
 
 suite('ContextualTasksComposeboxForkAutoTabTest', () => {
-  const AUTO_TOKEN = '0000000000000000AAAAAAAAAAAAAA01';
-  const MANUAL_TOKEN = '0000000000000000BBBBBBBBBBBBBB02';
-  const REPLACEMENT_TOKEN = '0000000000000000CCCCCCCCCCCCCC03';
-  const ADD_TAB_CONTEXT_FN = 'addTabContext';
-  const QUERY_AUTOCOMPLETE_FN = 'queryAutocomplete';
-  const STOP_AUTOCOMPLETE_FN = 'stopAutocomplete';
+  const autoToken = '0000000000000000AAAAAAAAAAAAAA01';
+  const manualToken = '0000000000000000BBBBBBBBBBBBBB02';
+  const replacementToken = '0000000000000000CCCCCCCCCCCCCC03';
+  const addTabContextFn = 'addTabContext';
+  const queryAutocompleteFn = 'queryAutocomplete';
+  const stopAutocompleteFn = 'stopAutocomplete';
 
   let mockComposeboxPageHandler: TestMock<ComposeboxPageHandlerRemote>&
       ComposeboxPageHandlerRemote;
@@ -787,11 +787,11 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
   // never reuses an already-resolved whenCalled().
   async function expectAddTabContext(
       token: string, action: () => void|Promise<void>) {
-    mockSearchboxPageHandler.resetResolver(ADD_TAB_CONTEXT_FN);
+    mockSearchboxPageHandler.resetResolver(addTabContextFn);
     mockSearchboxPageHandler.setResultFor(
-        ADD_TAB_CONTEXT_FN, Promise.resolve(token));
+        addTabContextFn, Promise.resolve(token));
     await action();
-    await mockSearchboxPageHandler.whenCalled(ADD_TAB_CONTEXT_FN);
+    await mockSearchboxPageHandler.whenCalled(addTabContextFn);
   }
 
   function getEntrypointAndMenu() {
@@ -831,29 +831,29 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
     const {innerComposebox} = parts;
 
     const stopCallCount =
-        mockSearchboxPageHandler.getCallCount(STOP_AUTOCOMPLETE_FN);
-    await expectAddTabContext(AUTO_TOKEN, () => {
+        mockSearchboxPageHandler.getCallCount(stopAutocompleteFn);
+    await expectAddTabContext(autoToken, () => {
       return pushAutoTab(
           createTabInfo(1, 'Auto tab', 'https://a.example.com'),
           invocationSource);
     });
     await settle();
 
-    const addArgs = mockSearchboxPageHandler.getArgs(ADD_TAB_CONTEXT_FN);
+    const addArgs = mockSearchboxPageHandler.getArgs(addTabContextFn);
     assertEquals(true, addArgs[addArgs.length - 1][1]);
     assertTrue(
-        mockSearchboxPageHandler.getCallCount(STOP_AUTOCOMPLETE_FN) >=
+        mockSearchboxPageHandler.getCallCount(stopAutocompleteFn) >=
         stopCallCount + 1);
 
     const queryCallCount =
-        mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN);
+        mockSearchboxPageHandler.getCallCount(queryAutocompleteFn);
     await pushAutoTab(null, invocationSource);
     await settle();
 
     assertFalse(innerComposebox.getHasAutomaticActiveTabChipToken());
     assertEquals(
         queryCallCount + 1,
-        mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN));
+        mockSearchboxPageHandler.getCallCount(queryAutocompleteFn));
   }
 
   setup(() => {
@@ -916,7 +916,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
       const {innerComposebox} = parts;
       assertFalse(innerComposebox.getHasAutomaticActiveTabChipToken());
 
-      await expectAddTabContext(AUTO_TOKEN, () => {
+      await expectAddTabContext(autoToken, () => {
         return pushAutoTab(
             createTabInfo(1, 'Auto tab', 'https://auto.example.com'));
       });
@@ -934,7 +934,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
     test('updates the chip title in place', async () => {
       await mountApp();
       const {innerComposebox} = parts;
-      await expectAddTabContext(AUTO_TOKEN, () => {
+      await expectAddTabContext(autoToken, () => {
         return pushAutoTab(
             createTabInfo(1, 'Initial Title', 'https://a.example.com'));
       });
@@ -949,7 +949,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           Array.from(innerComposebox.attachedContext.values())[0] as
           ComposeboxFile;
       assertEquals('Updated Title', updatedFile.name);
-      assertEquals(AUTO_TOKEN, updatedFile.uuid);
+      assertEquals(autoToken, updatedFile.uuid);
 
       // Suggest identical tab (same url/tabId), identical title, but
       // different lastActive
@@ -970,8 +970,8 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           await mountApp();
           const {innerComposebox} = parts;
           await addManualTab(
-              MANUAL_TOKEN, 2, 'Manual tab', 'https://manual.example.com');
-          await expectAddTabContext(AUTO_TOKEN, () => {
+              manualToken, 2, 'Manual tab', 'https://manual.example.com');
+          await expectAddTabContext(autoToken, () => {
             return pushAutoTab(
                 createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           });
@@ -979,7 +979,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           assertTrue(innerComposebox.getHasAutomaticActiveTabChipToken());
 
           const addCallCount =
-              mockSearchboxPageHandler.getCallCount(ADD_TAB_CONTEXT_FN);
+              mockSearchboxPageHandler.getCallCount(addTabContextFn);
           await pushAutoTab(
               createTabInfo(3, 'Other tab', 'https://b.example.com'));
           await settle();
@@ -989,9 +989,9 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           assertTrue(hasFileWithTabId(2));
           assertEquals(
               addCallCount,
-              mockSearchboxPageHandler.getCallCount(ADD_TAB_CONTEXT_FN));
+              mockSearchboxPageHandler.getCallCount(addTabContextFn));
 
-          await expectAddTabContext(REPLACEMENT_TOKEN, () => {
+          await expectAddTabContext(replacementToken, () => {
             return pushAutoTab(
                 createTabInfo(3, 'Other tab', 'https://b.example.com'));
           });
@@ -1007,22 +1007,21 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
       });
       await mountApp();
       const {innerComposebox} = parts;
-      await expectAddTabContext(AUTO_TOKEN, () => {
+      await expectAddTabContext(autoToken, () => {
         return pushAutoTab(
             createTabInfo(1, 'Auto tab', 'https://a.example.com'));
       });
       await settle();
 
       const addCallCount =
-          mockSearchboxPageHandler.getCallCount(ADD_TAB_CONTEXT_FN);
+          mockSearchboxPageHandler.getCallCount(addTabContextFn);
       await pushAutoTab(createTabInfo(3, 'Other tab', 'https://b.example.com'));
       await settle();
       assertFalse(innerComposebox.getHasAutomaticActiveTabChipToken());
       assertEquals(
-          addCallCount,
-          mockSearchboxPageHandler.getCallCount(ADD_TAB_CONTEXT_FN));
+          addCallCount, mockSearchboxPageHandler.getCallCount(addTabContextFn));
 
-      await expectAddTabContext(REPLACEMENT_TOKEN, () => {
+      await expectAddTabContext(replacementToken, () => {
         return pushAutoTab(
             createTabInfo(3, 'Other tab', 'https://b.example.com'));
       });
@@ -1042,16 +1041,16 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           await settle();
 
           const addCallCount =
-              mockSearchboxPageHandler.getCallCount(ADD_TAB_CONTEXT_FN);
+              mockSearchboxPageHandler.getCallCount(addTabContextFn);
           await pushAutoTab(
               createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           await settle();
           assertEquals(
               addCallCount,
-              mockSearchboxPageHandler.getCallCount(ADD_TAB_CONTEXT_FN));
+              mockSearchboxPageHandler.getCallCount(addTabContextFn));
           assertEquals(0, innerComposebox.attachedContext.size);
 
-          await expectAddTabContext(AUTO_TOKEN, () => {
+          await expectAddTabContext(autoToken, () => {
             return pushAutoTab(
                 createTabInfo(3, 'Other tab', 'https://b.example.com'));
           });
@@ -1064,18 +1063,18 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
         async () => {
           await mountApp();
           const queryCallCount =
-              mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN);
+              mockSearchboxPageHandler.getCallCount(queryAutocompleteFn);
           const stopCallCount =
-              mockSearchboxPageHandler.getCallCount(STOP_AUTOCOMPLETE_FN);
+              mockSearchboxPageHandler.getCallCount(stopAutocompleteFn);
           await pushAutoTab(null);
           await settle();
 
           assertEquals(
               queryCallCount,
-              mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN));
+              mockSearchboxPageHandler.getCallCount(queryAutocompleteFn));
           assertEquals(
               stopCallCount,
-              mockSearchboxPageHandler.getCallCount(STOP_AUTOCOMPLETE_FN));
+              mockSearchboxPageHandler.getCallCount(stopAutocompleteFn));
         });
   });
 
@@ -1084,22 +1083,21 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
       await mountApp();
       const {innerComposebox} = parts;
 
-      await expectAddTabContext(AUTO_TOKEN, () => {
+      await expectAddTabContext(autoToken, () => {
         return pushAutoTab(
             createTabInfo(1, 'Auto tab', 'https://a.example.com'));
       });
       await settle();
 
       const addCallCount =
-          mockSearchboxPageHandler.getCallCount(ADD_TAB_CONTEXT_FN);
+          mockSearchboxPageHandler.getCallCount(addTabContextFn);
       await pushAutoTab(createTabInfo(3, 'Other tab', 'https://b.example.com'));
       await settle();
       assertFalse(innerComposebox.getHasAutomaticActiveTabChipToken());
       assertEquals(
-          addCallCount,
-          mockSearchboxPageHandler.getCallCount(ADD_TAB_CONTEXT_FN));
+          addCallCount, mockSearchboxPageHandler.getCallCount(addTabContextFn));
 
-      await expectAddTabContext(REPLACEMENT_TOKEN, () => {
+      await expectAddTabContext(replacementToken, () => {
         return pushAutoTab(
             createTabInfo(3, 'Other tab', 'https://b.example.com'));
       });
@@ -1111,15 +1109,15 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
       await mountApp();
       const {innerComposebox} = parts;
       await addManualTab(
-          MANUAL_TOKEN, 2, 'Manual tab', 'https://manual.example.com');
-      await expectAddTabContext(AUTO_TOKEN, () => {
+          manualToken, 2, 'Manual tab', 'https://manual.example.com');
+      await expectAddTabContext(autoToken, () => {
         return pushAutoTab(
             createTabInfo(1, 'Auto tab', 'https://a.example.com'));
       });
       await settle();
 
       const queryCallCount =
-          mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN);
+          mockSearchboxPageHandler.getCallCount(queryAutocompleteFn);
       await pushAutoTab(null);
       await settle();
 
@@ -1128,7 +1126,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
       assertTrue(hasFileWithTabId(2));
       assertEquals(
           queryCallCount + 1,
-          mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN));
+          mockSearchboxPageHandler.getCallCount(queryAutocompleteFn));
     });
 
     test(
@@ -1139,7 +1137,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           const {innerComposebox} = parts;
 
           // Initial suggestion creates the chip.
-          await expectAddTabContext(AUTO_TOKEN, () => {
+          await expectAddTabContext(autoToken, () => {
             return pushAutoTab(
                 createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           });
@@ -1154,7 +1152,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           assertEquals(0, innerComposebox.files.size);
 
           // Re-suggesting the exact same URL recreates the chip.
-          await expectAddTabContext(REPLACEMENT_TOKEN, () => {
+          await expectAddTabContext(replacementToken, () => {
             return pushAutoTab(
                 createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           });
@@ -1172,7 +1170,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           const {innerComposebox} = parts;
 
           // Initial suggestion creates the chip.
-          await expectAddTabContext(AUTO_TOKEN, () => {
+          await expectAddTabContext(autoToken, () => {
             return pushAutoTab(
                 createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           });
@@ -1189,7 +1187,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           assertEquals(0, innerComposebox.files.size);
 
           // Re-suggesting the exact same URL recreates the chip.
-          await expectAddTabContext(REPLACEMENT_TOKEN, () => {
+          await expectAddTabContext(replacementToken, () => {
             return pushAutoTab(
                 createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           });
@@ -1237,20 +1235,19 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
             const {innerComposebox} = parts;
 
             const stopCallCount =
-                mockSearchboxPageHandler.getCallCount(STOP_AUTOCOMPLETE_FN);
-            await expectAddTabContext(AUTO_TOKEN, () => {
+                mockSearchboxPageHandler.getCallCount(stopAutocompleteFn);
+            await expectAddTabContext(autoToken, () => {
               return pushAutoTab(
                   createTabInfo(1, 'Auto tab', 'https://a.example.com'),
                   source);
             });
             await settle();
 
-            const addArgs =
-                mockSearchboxPageHandler.getArgs(ADD_TAB_CONTEXT_FN);
+            const addArgs = mockSearchboxPageHandler.getArgs(addTabContextFn);
             assertEquals(false, addArgs[addArgs.length - 1][1]);
             assertEquals(
                 stopCallCount,
-                mockSearchboxPageHandler.getCallCount(STOP_AUTOCOMPLETE_FN));
+                mockSearchboxPageHandler.getCallCount(stopAutocompleteFn));
 
             await pushAutoTab(null, source);
             await settle();
@@ -1272,12 +1269,12 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
 
     test('delays the upload by default', async () => {
       await mountApp();
-      await expectAddTabContext(AUTO_TOKEN, () => {
+      await expectAddTabContext(autoToken, () => {
         return pushAutoTab(
             createTabInfo(1, 'Auto tab', 'https://a.example.com'));
       });
       await settle();
-      const addArgs = mockSearchboxPageHandler.getArgs(ADD_TAB_CONTEXT_FN);
+      const addArgs = mockSearchboxPageHandler.getArgs(addTabContextFn);
       assertEquals(true, addArgs[addArgs.length - 1][1]);
     });
 
@@ -1287,21 +1284,21 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           await mountApp();
           const {innerComposebox} = parts;
 
-          mockSearchboxPageHandler.resetResolver(ADD_TAB_CONTEXT_FN);
-          const {promise, resolve} = Promise.withResolvers<typeof AUTO_TOKEN>();
-          mockSearchboxPageHandler.setResultFor(ADD_TAB_CONTEXT_FN, promise);
+          mockSearchboxPageHandler.resetResolver(addTabContextFn);
+          const {promise, resolve} = Promise.withResolvers<typeof autoToken>();
+          mockSearchboxPageHandler.setResultFor(addTabContextFn, promise);
 
           await pushAutoTab(
               createTabInfo(1, 'First title', 'https://a.example.com'));
-          await mockSearchboxPageHandler.whenCalled(ADD_TAB_CONTEXT_FN);
+          await mockSearchboxPageHandler.whenCalled(addTabContextFn);
 
           await pushAutoTab(
               createTabInfo(1, 'Second title', 'https://a.example.com'));
           await microtasksFinished();
           assertEquals(
-              1, mockSearchboxPageHandler.getCallCount(ADD_TAB_CONTEXT_FN));
+              1, mockSearchboxPageHandler.getCallCount(addTabContextFn));
 
-          resolve(AUTO_TOKEN);
+          resolve(autoToken);
           await settle();
           assertEquals(1, innerComposebox.attachedContext.size);
           const file =
@@ -1324,12 +1321,12 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
               createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           await microtasksFinished();
           assertEquals(
-              0, mockSearchboxPageHandler.getCallCount(ADD_TAB_CONTEXT_FN));
+              0, mockSearchboxPageHandler.getCallCount(addTabContextFn));
           assertEquals(0, innerComposebox.attachedContext.size);
 
           document.body.appendChild(app);
           await settle();
-          await expectAddTabContext(AUTO_TOKEN, () => {
+          await expectAddTabContext(autoToken, () => {
             return pushAutoTab(
                 createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           });
@@ -1343,7 +1340,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
         async () => {
           await mountApp();
           const {app, innerComposebox} = parts;
-          await expectAddTabContext(AUTO_TOKEN, () => {
+          await expectAddTabContext(autoToken, () => {
             return pushAutoTab(
                 createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           });
@@ -1359,13 +1356,13 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           assertTrue(!!removeButton);
 
           const queryCallCount =
-              mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN);
+              mockSearchboxPageHandler.getCallCount(queryAutocompleteFn);
           removeButton.click();
           await settle();
 
           const deleteArgs = mockSearchboxPageHandler.getArgs('deleteContext');
           const lastDelete = deleteArgs[deleteArgs.length - 1];
-          assertEquals(AUTO_TOKEN, lastDelete[0]);
+          assertEquals(autoToken, lastDelete[0]);
           assertEquals(true, lastDelete[1]);
 
           const metricName =
@@ -1378,7 +1375,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           assertFalse(innerComposebox.getHasAutomaticActiveTabChipToken());
           assertEquals(
               queryCallCount + 1,
-              mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN));
+              mockSearchboxPageHandler.getCallCount(queryAutocompleteFn));
         });
 
     test(
@@ -1387,8 +1384,8 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           await mountApp();
           const {app, innerComposebox} = parts;
           await addManualTab(
-              MANUAL_TOKEN, 2, 'Manual tab', 'https://manual.example.com');
-          await expectAddTabContext(AUTO_TOKEN, () => {
+              manualToken, 2, 'Manual tab', 'https://manual.example.com');
+          await expectAddTabContext(autoToken, () => {
             return pushAutoTab(
                 createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           });
@@ -1399,7 +1396,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
               innerComposebox.shadowRoot
                   .querySelector<ComposeboxFileCarouselElement>('#carousel');
           assertTrue(!!carousel);
-          const manualChip = carousel.getThumbnailElementByUuid(MANUAL_TOKEN);
+          const manualChip = carousel.getThumbnailElementByUuid(manualToken);
           assertTrue(!!manualChip);
           const manualChipShadow = manualChip.shadowRoot;
           assertTrue(!!manualChipShadow);
@@ -1408,24 +1405,24 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           assertTrue(!!removeButton);
 
           const queryCallCount =
-              mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN);
+              mockSearchboxPageHandler.getCallCount(queryAutocompleteFn);
           const stopCallCount =
-              mockSearchboxPageHandler.getCallCount(STOP_AUTOCOMPLETE_FN);
+              mockSearchboxPageHandler.getCallCount(stopAutocompleteFn);
           removeButton.click();
           await settle();
 
           const deleteArgs = mockSearchboxPageHandler.getArgs('deleteContext');
           const lastDelete = deleteArgs[deleteArgs.length - 1];
-          assertEquals(MANUAL_TOKEN, lastDelete[0]);
+          assertEquals(manualToken, lastDelete[0]);
           assertEquals(false, lastDelete[1]);
 
           assertTrue(innerComposebox.getHasAutomaticActiveTabChipToken());
           assertTrue(hasFileWithTabId(1));
           assertEquals(
               queryCallCount,
-              mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN));
+              mockSearchboxPageHandler.getCallCount(queryAutocompleteFn));
           assertTrue(
-              mockSearchboxPageHandler.getCallCount(STOP_AUTOCOMPLETE_FN) >=
+              mockSearchboxPageHandler.getCallCount(stopAutocompleteFn) >=
               stopCallCount + 1);
           assertFalse(recordedUserActions.some(name => {
             return name.startsWith(
@@ -1439,7 +1436,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
         async () => {
           await mountApp();
           const {innerComposebox} = parts;
-          await expectAddTabContext(AUTO_TOKEN, () => {
+          await expectAddTabContext(autoToken, () => {
             return pushAutoTab(
                 createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           });
@@ -1452,7 +1449,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           await settle();
 
           const queryCallCount =
-              mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN);
+              mockSearchboxPageHandler.getCallCount(queryAutocompleteFn);
           innerComposebox.deleteFile(pdfFile.uuid, /*fromUserAction=*/ true);
           await settle();
 
@@ -1461,13 +1458,13 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           assertTrue(hasFileWithTabId(1));
           assertEquals(
               queryCallCount,
-              mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN));
+              mockSearchboxPageHandler.getCallCount(queryAutocompleteFn));
         });
 
     test('cancel resets the chip state for a fresh chip', async () => {
       await mountApp();
       const {innerComposebox} = parts;
-      await expectAddTabContext(AUTO_TOKEN, () => {
+      await expectAddTabContext(autoToken, () => {
         return pushAutoTab(
             createTabInfo(1, 'Auto tab', 'https://a.example.com'));
       });
@@ -1485,7 +1482,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
 
       // The pending url/title guard must reset too: the same url pushed
       // again creates a fresh chip instead of being deduped away.
-      await expectAddTabContext(REPLACEMENT_TOKEN, () => {
+      await expectAddTabContext(replacementToken, () => {
         return pushAutoTab(
             createTabInfo(1, 'Auto tab', 'https://a.example.com'));
       });
@@ -1507,7 +1504,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           /*querySubmitted=*/ false, /*shouldBlockAutoSuggestedTabs=*/ false);
       await settle();
 
-      await expectAddTabContext(AUTO_TOKEN, () => {
+      await expectAddTabContext(autoToken, () => {
         return pushAutoTab(
             createTabInfo(1, 'Auto tab', 'https://a.example.com'));
       });
@@ -1531,20 +1528,20 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
 
           const tab = createTabInfo(1, 'Auto tab', 'https://a.example.com');
           await expectAddTabContext(
-              AUTO_TOKEN, () => pushAutoTab(tab, 'OmniboxPageAction'));
+              autoToken, () => pushAutoTab(tab, 'OmniboxPageAction'));
           await settle();
           assertTrue(innerComposebox.getHasAutomaticActiveTabChipToken());
 
           await pushAutoTab(null, 'OmniboxPageAction');
           searchboxCallbackRouterRemote.onContextualInputStatusChanged(
-              AUTO_TOKEN, ContextUploadStatus.kUploadReplaced, null);
+              autoToken, ContextUploadStatus.kUploadReplaced, null);
           await searchboxCallbackRouterRemote.$.flushForTesting();
           await settle();
           assertEquals(0, innerComposebox.attachedContext.size);
           assertFalse(innerComposebox.getHasAutomaticActiveTabChipToken());
 
           await expectAddTabContext(
-              REPLACEMENT_TOKEN, () => pushAutoTab(tab, 'OmniboxPageAction'));
+              replacementToken, () => pushAutoTab(tab, 'OmniboxPageAction'));
           await settle();
           assertEquals(1, innerComposebox.attachedContext.size);
           assertTrue(hasFileWithTabId(1));
@@ -1559,9 +1556,9 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           await innerComposebox.updateComplete;
 
           let resolveAddTabContext!: (token: UnguessableToken) => void;
-          mockSearchboxPageHandler.resetResolver(ADD_TAB_CONTEXT_FN);
+          mockSearchboxPageHandler.resetResolver(addTabContextFn);
           mockSearchboxPageHandler.setResultFor(
-              ADD_TAB_CONTEXT_FN, new Promise<UnguessableToken>(resolve => {
+              addTabContextFn, new Promise<UnguessableToken>(resolve => {
                 resolveAddTabContext = resolve;
               }));
 
@@ -1572,23 +1569,23 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
             delayUpload: false,
             origin: TabAttachmentSource.kCurrentTabChip,
           });
-          await mockSearchboxPageHandler.whenCalled(ADD_TAB_CONTEXT_FN);
+          await mockSearchboxPageHandler.whenCalled(addTabContextFn);
 
           // Simulate Page remote notifications arriving before PageHandler's
           // addTabContext response callback runs.
           searchboxCallbackRouterRemote.onContextualInputStatusChanged(
-              MANUAL_TOKEN, ContextUploadStatus.kProcessing, null);
+              manualToken, ContextUploadStatus.kProcessing, null);
           searchboxCallbackRouterRemote.onContextualInputStatusChanged(
-              MANUAL_TOKEN, ContextUploadStatus.kUploadSuccessful, null);
+              manualToken, ContextUploadStatus.kUploadSuccessful, null);
           await searchboxCallbackRouterRemote.$.flushForTesting();
           await settle();
 
           // Now resolve addTabContext.
-          resolveAddTabContext(MANUAL_TOKEN);
+          resolveAddTabContext(manualToken);
           await settle();
 
           assertEquals(1, innerComposebox.attachedContext.size);
-          const file = innerComposebox.attachedContext.get(MANUAL_TOKEN);
+          const file = innerComposebox.attachedContext.get(manualToken);
           assertTrue(!!file);
           assertEquals(ContextUploadStatus.kUploadSuccessful, file.status);
           assertTrue(innerComposebox.fileUploadsComplete);
@@ -1600,8 +1597,8 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           await mountApp();
           const {innerComposebox} = parts;
           await addManualTab(
-              MANUAL_TOKEN, 2, 'Manual tab', 'https://manual.example.com');
-          await expectAddTabContext(AUTO_TOKEN, () => {
+              manualToken, 2, 'Manual tab', 'https://manual.example.com');
+          await expectAddTabContext(autoToken, () => {
             return pushAutoTab(
                 createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           });
@@ -1618,7 +1615,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           assertEquals(0, innerComposebox.aimThreadRestoredTabs.length);
           assertFalse(innerComposebox.hasCachedSubmittedTabsThisTurn);
           assertEquals(1, innerComposebox.attachedContext.size);
-          assertTrue(innerComposebox.attachedContext.has(AUTO_TOKEN));
+          assertTrue(innerComposebox.attachedContext.has(autoToken));
           assertTrue(innerComposebox.getHasAutomaticActiveTabChipToken());
         });
   });
@@ -1631,8 +1628,8 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
       await mountApp();
       const {innerComposebox} = parts;
       await addManualTab(
-          MANUAL_TOKEN, 2, 'Manual tab', 'https://manual.example.com');
-      await expectAddTabContext(AUTO_TOKEN, () => {
+          manualToken, 2, 'Manual tab', 'https://manual.example.com');
+      await expectAddTabContext(autoToken, () => {
         return pushAutoTab(
             createTabInfo(1, 'Auto tab', 'https://a.example.com'));
       });
@@ -1640,7 +1637,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
       assertEquals(2, innerComposebox.attachedContext.size);
 
       const queryCallCount =
-          mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN);
+          mockSearchboxPageHandler.getCallCount(queryAutocompleteFn);
       searchboxCallbackRouterRemote.updateSmartTabSharingActive(true);
       await searchboxCallbackRouterRemote.$.flushForTesting();
       await settle();
@@ -1651,22 +1648,22 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
       // clearManualTabs_ and deleted through the pointer-first path.
       assertEquals(
           queryCallCount + 1,
-          mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN));
+          mockSearchboxPageHandler.getCallCount(queryAutocompleteFn));
     });
 
     test('smart tab sharing visible-change fetch clears the tabs', async () => {
       await mountApp();
       const {innerComposebox} = parts;
       await addManualTab(
-          MANUAL_TOKEN, 2, 'Manual tab', 'https://manual.example.com');
-      await expectAddTabContext(AUTO_TOKEN, () => {
+          manualToken, 2, 'Manual tab', 'https://manual.example.com');
+      await expectAddTabContext(autoToken, () => {
         return pushAutoTab(
             createTabInfo(1, 'Auto tab', 'https://a.example.com'));
       });
       await settle();
 
       const queryCallCount =
-          mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN);
+          mockSearchboxPageHandler.getCallCount(queryAutocompleteFn);
       mockSearchboxPageHandler.setResultFor(
           'getSmartTabSharingActive', Promise.resolve({active: true}));
       innerComposebox.smartTabSharingVisible = true;
@@ -1677,13 +1674,13 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
       assertFalse(innerComposebox.getHasAutomaticActiveTabChipToken());
       assertEquals(
           queryCallCount + 1,
-          mockSearchboxPageHandler.getCallCount(QUERY_AUTOCOMPLETE_FN));
+          mockSearchboxPageHandler.getCallCount(queryAutocompleteFn));
     });
 
     test('no chip is created while sharing is active', async () => {
       await mountApp();
       const {innerComposebox} = parts;
-      await expectAddTabContext(AUTO_TOKEN, () => {
+      await expectAddTabContext(autoToken, () => {
         return pushAutoTab(
             createTabInfo(1, 'Auto tab', 'https://a.example.com'));
       });
@@ -1696,12 +1693,11 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
       assertEquals(0, innerComposebox.attachedContext.size);
 
       const addCallCount =
-          mockSearchboxPageHandler.getCallCount(ADD_TAB_CONTEXT_FN);
+          mockSearchboxPageHandler.getCallCount(addTabContextFn);
       await pushAutoTab(createTabInfo(3, 'Other tab', 'https://b.example.com'));
       await settle();
       assertEquals(
-          addCallCount,
-          mockSearchboxPageHandler.getCallCount(ADD_TAB_CONTEXT_FN));
+          addCallCount, mockSearchboxPageHandler.getCallCount(addTabContextFn));
       assertEquals(0, innerComposebox.attachedContext.size);
       assertFalse(innerComposebox.getHasAutomaticActiveTabChipToken());
     });
@@ -1715,8 +1711,8 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           await mountApp();
           const {innerComposebox} = parts;
           await addManualTab(
-              MANUAL_TOKEN, 2, 'Manual tab', 'https://manual.example.com');
-          await expectAddTabContext(AUTO_TOKEN, () => {
+              manualToken, 2, 'Manual tab', 'https://manual.example.com');
+          await expectAddTabContext(autoToken, () => {
             return pushAutoTab(
                 createTabInfo(1, 'Auto tab', 'https://a.example.com'));
           });
@@ -1730,7 +1726,7 @@ suite('ContextualTasksComposeboxForkAutoTabTest', () => {
           assertFalse(innerComposebox.smartTabSharingActive);
           assertEquals(1, innerComposebox.addedTabsIds.size);
           assertTrue(innerComposebox.addedTabsIds.has(1));
-          assertEquals(AUTO_TOKEN, innerComposebox.addedTabsIds.get(1));
+          assertEquals(autoToken, innerComposebox.addedTabsIds.get(1));
         });
   });
   // </if>

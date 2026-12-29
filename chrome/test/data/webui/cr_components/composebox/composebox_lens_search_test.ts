@@ -13,11 +13,11 @@ import {$$, eventToPromise, microtasksFinished} from 'chrome://webui-test/test_u
 
 
 suite('ComposeboxLensSearch', () => {
-  const HINT_TEXT = 'Lens Search';
+  const hintText = 'Lens Search';
   let lensSearch: ComposeboxLensSearchElement;
 
   suiteSetup(() => {
-    loadTimeData.resetForTesting({lensSearchHint: HINT_TEXT});
+    loadTimeData.resetForTesting({lensSearchHint: hintText});
   });
 
   setup(async () => {
@@ -31,12 +31,12 @@ suite('ComposeboxLensSearch', () => {
   test('renders label correctly', () => {
     const button = $$<CrButtonElement>(lensSearch, 'cr-button');
     assertTrue(!!button);
-    assertEquals(HINT_TEXT, button.getAttribute('aria-label'));
-    assertEquals(HINT_TEXT, button.getAttribute('title'));
+    assertEquals(hintText, button.getAttribute('aria-label'));
+    assertEquals(hintText, button.getAttribute('title'));
 
     const content = $$(lensSearch, '#content');
     assertTrue(!!content);
-    assertEquals(HINT_TEXT, content.textContent.trim());
+    assertEquals(hintText, content.textContent.trim());
 
     const icon = $$(lensSearch, 'cr-icon');
     assertFalse(!!icon);

@@ -2016,20 +2016,20 @@ suite('ContextualTasksComposeboxForkDropdownTest', () => {
   test(
       'clears dropdown matches after submitting a selected match', async () => {
         mockTimer.install();
-        const TEST_QUERY = 'test query';
+        const testQuery = 'test query';
         const {app, innerComposebox} = parts;
         const inputElement =
             innerComposebox.getInputElement()
                 .shadowRoot.querySelector<HTMLElement>('#input')!;
         assertTrue(isVisible(inputElement));
 
-        simulateUserInput(inputElement, TEST_QUERY);
+        simulateUserInput(inputElement, testQuery);
         mockTimer.tick(300);
         await mockSearchboxPageHandler.whenCalled('queryAutocomplete');
 
         await setupAutocompleteResults(
             searchboxCallbackRouterRemote, innerComposebox.activeQueryId,
-            TEST_QUERY, mockTimer);
+            testQuery, mockTimer);
         while (!innerComposebox.getDropdownElement().result) {
           mockTimer.tick(10);
           await Promise.resolve();

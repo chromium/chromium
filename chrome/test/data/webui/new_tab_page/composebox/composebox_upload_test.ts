@@ -563,13 +563,13 @@ suite('NewTabPageComposeboxUploadFileTest', () => {
     assertEquals(fileInfo.fileName, 'foo.pdf');
     assertDeepEquals(fileData.bytes, fileArray);
     // Assert context added method was context menu.
-    const CONTEXT_ADDED_NTP =
+    const contextAddedNtp =
         'ContextualSearch.ContextAdded.ContextAddedMethod.NewTabPage';
-    assertEquals(1, testProxy.metrics.count(CONTEXT_ADDED_NTP));
+    assertEquals(1, testProxy.metrics.count(contextAddedNtp));
     assertEquals(
         1,
         testProxy.metrics.count(
-            CONTEXT_ADDED_NTP,
+            contextAddedNtp,
             /* CONTEXT_MENU */ 0));
   });
 
@@ -1057,13 +1057,13 @@ suite('NewTabPageComposeboxUploadPasteTest', () => {
 
     // Check that the default paste event was prevented.
     assertTrue(pasteEvent.defaultPrevented);
-    const CONTEXT_ADDED_NTP =
+    const contextAddedNtp =
         'ContextualSearch.ContextAdded.ContextAddedMethod.NewTabPage';
-    assertEquals(1, testProxy.metrics.count(CONTEXT_ADDED_NTP));
+    assertEquals(1, testProxy.metrics.count(contextAddedNtp));
     assertEquals(
         1,
         testProxy.metrics.count(
-            CONTEXT_ADDED_NTP,
+            contextAddedNtp,
             /* COPY_PASTE */ 1));
   });
 

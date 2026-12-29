@@ -487,11 +487,10 @@ suite('ComposeboxVoiceSearchMetrics', () => {
                 'VoiceSearch.Action', VoiceSearchAction.CANCELED_BY_USER));
 
         // Legacy metric SHOULD NOT be recorded:
-        const LEGACY_ACTION_CLOSE_OVERLAY = 2;
+        const legacyActionCloseOverlay = 2;
         assertEquals(
             0,
-            metrics.count(
-                'NewTabPage.VoiceActions', LEGACY_ACTION_CLOSE_OVERLAY));
+            metrics.count('NewTabPage.VoiceActions', legacyActionCloseOverlay));
 
         // Clean up internal state to prevent leaking into the next test.
         mockVoiceSearch.state_ = -1;
@@ -638,10 +637,9 @@ suite('ComposeboxVoiceSearchMetrics', () => {
 
     // Verify: The legacy NewTabPage.VoiceActions metric records
     // CLOSE_OVERLAY, instead of the new CANCELED_BY_USER.
-    const LEGACY_ACTION_CLOSE_OVERLAY = 2;
+    const legacyActionCloseOverlay = 2;
     assertEquals(
-        1,
-        metrics.count('NewTabPage.VoiceActions', LEGACY_ACTION_CLOSE_OVERLAY));
+        1, metrics.count('NewTabPage.VoiceActions', legacyActionCloseOverlay));
     assertEquals(
         0,
         metrics.count(
@@ -684,10 +682,9 @@ suite('ComposeboxVoiceSearchMetrics', () => {
 
     // Verify: The legacy NTP histograms are completely ignored and not
     // polluted.
-    const LEGACY_ACTION_CLOSE_OVERLAY = 2;
+    const legacyActionCloseOverlay = 2;
     assertEquals(
-        0,
-        metrics.count('NewTabPage.VoiceActions', LEGACY_ACTION_CLOSE_OVERLAY));
+        0, metrics.count('NewTabPage.VoiceActions', legacyActionCloseOverlay));
     assertEquals(
         0, metrics.count('NewTabPage.VoiceErrors', VoiceSearchError.NETWORK));
 
@@ -701,7 +698,7 @@ suite('ComposeboxVoiceSearchMetrics', () => {
   test(
       'Filters new VoiceSearchAction values from legacy NTP metrics during dual-logging',
       async () => {
-        const LEGACY_ACTION_CLOSE_OVERLAY = 2;
+        const legacyActionCloseOverlay = 2;
         mockVoiceSearch.metricSource = 'NTP_REALBOX';
 
         // Verify legacy action ACTIVATED_BY_ICON is dual-logged to legacy.
@@ -728,8 +725,7 @@ suite('ComposeboxVoiceSearchMetrics', () => {
                 VoiceSearchAction.CANCELED_BY_USER));
         assertEquals(
             1,
-            metrics.count(
-                'NewTabPage.VoiceActions', LEGACY_ACTION_CLOSE_OVERLAY));
+            metrics.count('NewTabPage.VoiceActions', legacyActionCloseOverlay));
 
         // Verify new action STOP_BUTTON_CLICKED is NOT logged in legacy.
         mockVoiceSearch.onStopClick_();

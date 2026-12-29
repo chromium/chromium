@@ -1350,7 +1350,7 @@ export const ComposeboxEmbedderMixin =
         }
 
         onKeydown(e: KeyboardEvent) {
-          const HANDLED_KEYS = [
+          const handledKeys = [
             'ArrowDown',
             'ArrowUp',
             'Enter',
@@ -1359,7 +1359,7 @@ export const ComposeboxEmbedderMixin =
             'PageUp',
             'Tab',
           ];
-          if (!HANDLED_KEYS.includes(e.key)) {
+          if (!handledKeys.includes(e.key)) {
             return;
           }
 

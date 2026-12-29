@@ -26,7 +26,7 @@ suite('CurrentTabChipTest', function() {
   let currentTabChip: CurrentTabChipElement;
   let metrics: MetricsTracker;
 
-  const MOCK_TAB_INFO: TabInfo = {
+  const mockTabInfo: TabInfo = {
     tabId: 1,
     title: 'Tab 1',
     url: 'https://tab1.com',
@@ -42,7 +42,7 @@ suite('CurrentTabChipTest', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     currentTabChip = document.createElement('composebox-current-tab-chip');
     document.body.appendChild(currentTabChip);
-    currentTabChip.currentTab = MOCK_TAB_INFO;
+    currentTabChip.currentTab = mockTabInfo;
     await microtasksFinished();
   });
 
@@ -72,7 +72,7 @@ suite('CurrentTabChipTest', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     currentTabChip = document.createElement('composebox-current-tab-chip');
     document.body.appendChild(currentTabChip);
-    currentTabChip.currentTab = MOCK_TAB_INFO;
+    currentTabChip.currentTab = mockTabInfo;
     await microtasksFinished();
 
     const eventPromise =
@@ -82,9 +82,9 @@ suite('CurrentTabChipTest', function() {
 
     const event = await eventPromise;
     assertTrue(event !== null);
-    assertEquals(MOCK_TAB_INFO.tabId, event.detail.id);
-    assertEquals(MOCK_TAB_INFO.title, event.detail.title);
-    assertEquals(MOCK_TAB_INFO.url, event.detail.url);
+    assertEquals(mockTabInfo.tabId, event.detail.id);
+    assertEquals(mockTabInfo.title, event.detail.title);
+    assertEquals(mockTabInfo.url, event.detail.url);
     assertFalse(event.detail.delayUpload);
     assertEquals(TabAttachmentSource.kCurrentTabChip, event.detail.origin);
     assertEquals(
@@ -109,7 +109,7 @@ suite('CurrentTabChipTest', function() {
     currentTabChip.currentTab = undefined;
     await microtasksFinished();
     assertEquals(null, $$(currentTabChip, '#currentTabButton'));
-    currentTabChip.currentTab = MOCK_TAB_INFO;
+    currentTabChip.currentTab = mockTabInfo;
     await microtasksFinished();
     assertTrue(getButton() !== null);
   });
