@@ -11,18 +11,33 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/map_util.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
 #include "base/types/expected.h"
+#include "chrome/browser/agents/agent_tab_utils.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sessions/session_service_base.h"
+#include "chrome/browser/sessions/session_service_lookup.h"
 #include "chrome/browser/sessions/session_tab_helper_factory.h"
+#include "chrome/browser/tab_list/tab_removed_reason.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_muted_utils.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "components/permissions/permission_request_manager.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
+#include "components/tabs/public/tab_interface.h"
+#include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/favicon_status.h"
 #include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/media_stream_request.h"
@@ -94,6 +109,28 @@ AgentHeadlessTabInfo::AgentHeadlessTabInfo(AgentHeadlessTabInfo&&) noexcept =
 AgentHeadlessTabInfo& AgentHeadlessTabInfo::operator=(
     AgentHeadlessTabInfo&&) noexcept = default;
 AgentHeadlessTabInfo::~AgentHeadlessTabInfo() = default;
+
+PromoteHeadlessTabOptions::PromoteHeadlessTabOptions() = default;
+PromoteHeadlessTabOptions::PromoteHeadlessTabOptions(
+    const PromoteHeadlessTabOptions&) = default;
+PromoteHeadlessTabOptions& PromoteHeadlessTabOptions::operator=(
+    const PromoteHeadlessTabOptions&) = default;
+PromoteHeadlessTabOptions::PromoteHeadlessTabOptions(
+    PromoteHeadlessTabOptions&&) noexcept = default;
+PromoteHeadlessTabOptions& PromoteHeadlessTabOptions::operator=(
+    PromoteHeadlessTabOptions&&) noexcept = default;
+PromoteHeadlessTabOptions::~PromoteHeadlessTabOptions() = default;
+
+PromotedHeadlessTabInfo::PromotedHeadlessTabInfo() = default;
+PromotedHeadlessTabInfo::PromotedHeadlessTabInfo(
+    const PromotedHeadlessTabInfo&) = default;
+PromotedHeadlessTabInfo& PromotedHeadlessTabInfo::operator=(
+    const PromotedHeadlessTabInfo&) = default;
+PromotedHeadlessTabInfo::PromotedHeadlessTabInfo(
+    PromotedHeadlessTabInfo&&) noexcept = default;
+PromotedHeadlessTabInfo& PromotedHeadlessTabInfo::operator=(
+    PromotedHeadlessTabInfo&&) noexcept = default;
+PromotedHeadlessTabInfo::~PromotedHeadlessTabInfo() = default;
 
 // Per-headless-tab `WebContentsDelegate` and `WebContentsObserver` handling
 // headless UI triggers (spawning `window.open()` as sibling headless tabs,
@@ -199,11 +236,20 @@ struct AgentHeadlessTabManager::Entry {
 
 AgentHeadlessTabManager::AgentHeadlessTabManager(
     Profile* profile,
-    ActiveTaskValidator active_task_validator)
+    ActiveTaskValidator active_task_validator,
+    TabWriteAccessValidator tab_write_access_validator,
+    WillAdoptTabCallback will_adopt_tab_callback,
+    DidAdoptTabCallback did_adopt_tab_callback,
+    DidPromoteTabCallback did_promote_tab_callback)
     : profile_(profile),
-      active_task_validator_(std::move(active_task_validator)) {
+      active_task_validator_(std::move(active_task_validator)),
+      tab_write_access_validator_(std::move(tab_write_access_validator)),
+      will_adopt_tab_callback_(std::move(will_adopt_tab_callback)),
+      did_adopt_tab_callback_(std::move(did_adopt_tab_callback)),
+      did_promote_tab_callback_(std::move(did_promote_tab_callback)) {
   CHECK(profile_);
   CHECK(active_task_validator_);
+  CHECK(tab_write_access_validator_);
   profile_observation_.Observe(profile_);
 }
 
@@ -259,6 +305,152 @@ base::expected<void, std::string> AgentHeadlessTabManager::Close(
   }
   DestroyEntry(headless_tab_id);
   return base::ok();
+}
+
+base::expected<AgentHeadlessTabInfo, std::string>
+AgentHeadlessTabManager::AdoptFromTab(const extensions::ExtensionId& agent_id,
+                                      std::string_view task_id,
+                                      tabs::TabHandle source_tab) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!profile_observation_.IsObserving()) {
+    return base::unexpected("Profile is shutting down.");
+  }
+  if (agent_id.empty() || task_id.empty() ||
+      !active_task_validator_.Run(agent_id, task_id)) {
+    return base::unexpected("Active task not found.");
+  }
+  if (auto capacity = CheckCapacity(agent_id, task_id); !capacity.has_value()) {
+    return base::unexpected(std::move(capacity.error()));
+  }
+  tabs::TabInterface* tab = source_tab.Get();
+  if (!tab || !tab->GetContents() || tab->GetContents()->IsPrivileged()) {
+    return base::unexpected("Tab not found.");
+  }
+  if (!tab_write_access_validator_.Run(agent_id, task_id, source_tab)) {
+    return base::unexpected(
+        "Tab does not have exclusive active write permission in task.");
+  }
+  BrowserWindowInterface* source_window = tab->GetBrowserWindowInterface();
+  if (!IsEligibleWindowOfType(profile_, source_window,
+                              BrowserWindowInterface::TYPE_NORMAL)) {
+    return base::unexpected("Tab is not in an eligible normal browser window.");
+  }
+  TabStripModel* source_strip = source_window->GetTabStripModel();
+  const int index = source_strip->GetIndexOfTab(tab);
+  if (index == TabStripModel::kNoTab) {
+    return base::unexpected("Tab not found.");
+  }
+  if (source_strip->count() <= 1) {
+    return base::unexpected(
+        "Cannot adopt the sole remaining tab in a browser window.");
+  }
+  if (source_strip->IsTabPinned(index)) {
+    return base::unexpected("Cannot adopt a pinned tab.");
+  }
+  if (source_strip->GetSplitForTab(index).has_value()) {
+    return base::unexpected("Cannot adopt a split tab.");
+  }
+  if (scoped_refptr<MediaStreamCaptureIndicator> indicator =
+          MediaCaptureDevicesDispatcher::GetInstance()
+              ->GetMediaStreamCaptureIndicator();
+      indicator && indicator->IsCapturingUserMedia(tab->GetContents())) {
+    return base::unexpected(
+        "Cannot adopt a tab that is capturing camera or microphone.");
+  }
+
+  const std::string task_id_copy(task_id);
+  if (will_adopt_tab_callback_) {
+    will_adopt_tab_callback_.Run(source_tab);
+  }
+  // Use `kInsertedIntoSidePanel` (matching `AgentPaneManager`) so
+  // `TabStripModel` keeps the `WebContents` alive while `SessionService`
+  // records the tab as leaving the source window instead of continuing to track
+  // headless navigations under it.
+  // TODO(crbug.com/593046030): On ChromeOS, `DlpContentTabHelper` is owned by
+  // `TabFeatures`, so detaching destroys it and clears DLP restrictions until
+  // the next navigation after `ToTab()`. Keep DLP attached while headless and
+  // re-evaluate already-loaded frames on promotion.
+  std::unique_ptr<content::WebContents> detached =
+      source_strip->DetachWebContentsForInsertion(
+          source_tab, TabRemovedReason::kInsertedIntoSidePanel);
+  CHECK(detached);
+  CloseDevToolsForWebContents(detached.get());
+  if (auto* permission_manager =
+          permissions::PermissionRequestManager::FromWebContents(
+              detached.get())) {
+    permission_manager->set_web_contents_supports_permission_requests(false);
+    if (permission_manager->IsRequestInProgress()) {
+      permission_manager->Ignore(/*prompt_options=*/std::monostate());
+    }
+  }
+  if (auto* dialog_manager =
+          web_modal::WebContentsModalDialogManager::FromWebContents(
+              detached.get())) {
+    dialog_manager->CloseAllDialogs();
+    detached->RemoveUserData(
+        web_modal::WebContentsModalDialogManager::UserDataKey());
+  }
+
+  base::expected<AgentHeadlessTabInfo, std::string> adopted =
+      AdoptWebContentsInternal(agent_id, task_id_copy, std::move(detached));
+  if (adopted.has_value() && did_adopt_tab_callback_) {
+    did_adopt_tab_callback_.Run(adopted->agent_id, adopted->task_id,
+                                source_tab);
+  }
+  return adopted;
+}
+
+base::expected<PromotedHeadlessTabInfo, std::string>
+AgentHeadlessTabManager::ToTab(const extensions::ExtensionId& agent_id,
+                               int headless_tab_id,
+                               PromoteHeadlessTabOptions options) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tabs_.find(headless_tab_id);
+  if (it == tabs_.end() || it->second->agent_id != agent_id) {
+    return base::unexpected("Headless tab not found.");
+  }
+  if ((options.active || options.unmute) && !options.has_user_gesture) {
+    return base::unexpected(
+        "Setting active or unmute requires a user gesture.");
+  }
+  if (!IsEligibleWindowOfType(profile_, options.window,
+                              BrowserWindowInterface::TYPE_NORMAL)) {
+    return base::unexpected(
+        "A valid normal regular-profile window is required.");
+  }
+
+  std::unique_ptr<Entry> entry = std::move(it->second);
+  tabs_.erase(it);
+  entry->host.reset();
+
+  std::unique_ptr<content::WebContents> web_contents =
+      std::move(entry->web_contents);
+  SetTabAudioMuted(web_contents.get(), !options.unmute,
+                   TabMutedReason::kExtension, agent_id);
+
+  tabs::TabInterface* new_tab = InsertWebContentsAsTab(
+      options.window, std::move(web_contents), options.index, options.active);
+  content::WebContents* contents = new_tab->GetContents();
+  if (auto* permission_manager =
+          permissions::PermissionRequestManager::FromWebContents(contents)) {
+    permission_manager->set_web_contents_supports_permission_requests(true);
+  }
+  if (SessionServiceBase* session_service =
+          GetAppropriateSessionServiceIfExisting(options.window)) {
+    session_service->TabRestored(contents, /*pinned=*/false);
+  }
+
+  PromotedHeadlessTabInfo result;
+  result.tab_id = entry->id;
+  result.window_id = options.window->GetSessionID();
+  result.tab = new_tab->GetHandle();
+
+  if (did_promote_tab_callback_) {
+    did_promote_tab_callback_.Run(entry->agent_id, entry->task_id, result.tab);
+  }
+  observers_.Notify(&Observer::OnHeadlessTabRemoved, agent_id, entry->id,
+                    AgentHeadlessTabRemoveReason::kPromoted);
+  return result;
 }
 
 std::optional<AgentHeadlessTabInfo> AgentHeadlessTabManager::Get(
@@ -428,7 +620,8 @@ AgentHeadlessTabManager::AdoptWebContentsInternal(
     std::unique_ptr<content::WebContents> web_contents) {
   CHECK(web_contents);
   const int tab_id = EnsureDetachedSessionTabId(web_contents.get());
-  web_contents->SetAudioMuted(true);
+  SetTabAudioMuted(web_contents.get(), true, TabMutedReason::kExtension,
+                   agent_id);
   // TODO(crbug.com/593046030): On Aura, a hidden `WebContents` only draws
   // frames while attached to a window tree with an active capturer (needed for
   // BiDi screenshots, rAF, and input). Host it in a hidden widget and acquire

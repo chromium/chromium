@@ -138,6 +138,24 @@ source_set("tab_controller") {
 }
 
 if (!is_android) {
+  source_set("tab_utils") {
+    sources = [
+      "agent_tab_utils.cc",
+      "agent_tab_utils.h",
+    ]
+
+    public_deps = [ "//chrome/browser/ui/browser_window" ]
+
+    deps = [
+      "//base",
+      "//chrome/browser/devtools",
+      "//chrome/browser/ui/tabs:tab_enums",
+      "//chrome/browser/ui/tabs:tab_strip",
+      "//components/tabs:public",
+      "//content/public/browser",
+    ]
+  }
+
   source_set("headless_tab_manager") {
     sources = [
       "agent_headless_tab_manager.cc",
@@ -147,14 +165,24 @@ if (!is_android) {
     public_deps = [
       "//base",
       "//chrome/browser/profiles:profile",
+      "//components/sessions:session_id",
+      "//components/tabs:public",
       "//extensions/common",
       "//url",
     ]
 
     deps = [
+      ":tab_utils",
+      "//chrome/browser/media/webrtc",
       "//chrome/browser/sessions",
+      "//chrome/browser/tab_list",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/tabs:tab_enums",
+      "//chrome/browser/ui/tabs:tab_strip",
+      "//chrome/browser/ui/tabs:utils",
+      "//components/permissions",
       "//components/sessions",
-      "//components/sessions:session_id",
+      "//components/web_modal",
       "//content/public/browser",
       "//third_party/blink/public/mojom:mojom_platform_headers",
       "//ui/base",
@@ -183,7 +211,7 @@ if (!is_android) {
     ]
 
     deps = [
-      "//chrome/browser/devtools",
+      ":tab_utils",
       "//chrome/browser/pwc",
       "//chrome/browser/tab_list",
       "//chrome/browser/ui/browser_window",
@@ -251,16 +279,22 @@ source_set("unit_tests") {
     deps += [
       ":headless_tab_manager",
       ":pane_manager",
+      "//chrome/browser/media/webrtc",
       "//chrome/browser/pwc",
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/browser_window/test:test_support",
+      "//chrome/browser/ui/tabs",
       "//chrome/browser/ui/tabs:tab_enums",
       "//chrome/browser/ui/tabs:tab_group",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/tabs:test_support",
+      "//chrome/browser/ui/tabs:utils",
+      "//components/sessions",
       "//components/sessions:session_id",
+      "//components/split_tabs",
       "//components/tab_groups",
+      "//components/web_modal",
       "//content/public/browser",
       "//content/public/common",
       "//extensions/common:mojom",
@@ -279,6 +313,7 @@ if (!is_android) {
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
 
     sources = [
+      "agent_headless_tab_manager_browsertest.cc",
       "agent_navigation_throttle_browsertest.cc",
       "agent_page_browsertest.cc",
       "agent_pane_manager_browsertest.cc",
@@ -288,6 +323,7 @@ if (!is_android) {
     deps = [
       ":agents",
       ":capabilities",
+      ":headless_tab_manager",
       ":pane_manager",
       ":prefs",
       ":tab_controller",
@@ -302,9 +338,12 @@ if (!is_android) {
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/common:chrome_features",
       "//chrome/test:test_support",
+      "//components/permissions",
+      "//components/permissions:test_support",
       "//components/sessions:session_id",
       "//components/tab_groups",
       "//components/tabs:public",
+      "//components/web_modal",
       "//content/public/browser",
       "//content/test:test_support",
       "//extensions:test_support",

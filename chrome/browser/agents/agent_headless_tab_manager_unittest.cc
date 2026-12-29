@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -15,12 +16,28 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/scoped_observation.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/test_future.h"
 #include "base/types/expected.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/tabs/split_tab_metrics.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
+#include "chrome/browser/ui/tabs/tab_muted_utils.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/sessions/content/session_tab_helper.h"
+#include "components/sessions/core/session_id.h"
+#include "components/split_tabs/split_tab_visual_data.h"
+#include "components/tabs/public/tab_interface.h"
+#include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/navigation_controller.h"
@@ -46,11 +63,14 @@ namespace agents {
 namespace {
 
 using ::base::test::ErrorIs;
-using ::testing::_;
 using ::testing::AtLeast;
 using ::testing::HasSubstr;
+using ::testing::NiceMock;
+using ::testing::Return;
+using ::testing::ReturnRef;
 using ::testing::SaveArg;
 using ::testing::StrictMock;
+using ::testing::_;
 
 constexpr char kAgentA[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 constexpr char kAgentB[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -97,9 +117,51 @@ class MockObserver : public AgentHeadlessTabManager::Observer {
 class AgentHeadlessTabManagerTest : public testing::Test {
  protected:
   AgentHeadlessTabManagerTest()
-      : manager_(&profile_,
-                 base::BindRepeating(&AgentHeadlessTabManagerTest::IsActiveTask,
-                                     base::Unretained(this))) {}
+      : tab_strip_model_(&tab_strip_delegate_, &profile_),
+        window_session_id_(SessionID::NewUnique()),
+        manager_(
+            &profile_,
+            base::BindRepeating(&AgentHeadlessTabManagerTest::IsActiveTask,
+                                base::Unretained(this)),
+            base::BindRepeating(&AgentHeadlessTabManagerTest::HasWriteAccess,
+                                base::Unretained(this)),
+            base::BindRepeating(&AgentHeadlessTabManagerTest::OnWillAdopt,
+                                base::Unretained(this)),
+            base::BindRepeating(&AgentHeadlessTabManagerTest::OnDidAdopt,
+                                base::Unretained(this)),
+            base::BindRepeating(&AgentHeadlessTabManagerTest::OnDidPromote,
+                                base::Unretained(this))) {
+    ON_CALL(browser_, GetProfile()).WillByDefault(Return(&profile_));
+    ON_CALL(std::as_const(browser_), GetProfile())
+        .WillByDefault(Return(&profile_));
+    ON_CALL(browser_, GetType())
+        .WillByDefault(Return(BrowserWindowInterface::TYPE_NORMAL));
+    ON_CALL(browser_, IsDeleteScheduled()).WillByDefault(Return(false));
+    ON_CALL(browser_, GetTabStripModel())
+        .WillByDefault(Return(&tab_strip_model_));
+    ON_CALL(std::as_const(browser_), GetTabStripModel())
+        .WillByDefault(Return(&tab_strip_model_));
+    ON_CALL(browser_, GetSessionID())
+        .WillByDefault(ReturnRef(window_session_id_));
+    tab_strip_delegate_.SetBrowserWindowInterface(&browser_);
+  }
+
+  ~AgentHeadlessTabManagerTest() override { tab_strip_model_.CloseAllTabs(); }
+
+  tabs::TabHandle AddNormalTab(const GURL& url) {
+    std::unique_ptr<content::WebContents> wc =
+        content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+    content::WebContentsTester::For(wc.get())->NavigateAndCommit(url);
+    sessions::SessionTabHelper::CreateForWebContents(
+        wc.get(),
+        base::BindRepeating(
+            [](content::WebContents*) -> sessions::SessionTabHelperDelegate* {
+              return nullptr;
+            }));
+    const int index = tab_strip_model_.InsertWebContentsAt(
+        tab_strip_model_.count(), std::move(wc), ADD_NONE);
+    return tab_strip_model_.GetTabAtIndex(index)->GetHandle();
+  }
 
   bool IsActiveTask(const extensions::ExtensionId& agent_id,
                     std::string_view task_id) {
@@ -115,10 +177,62 @@ class AgentHeadlessTabManagerTest : public testing::Test {
         content::WebContentsTester::CreateTestWebContents(&profile_, nullptr));
   }
 
+  bool HasWriteAccess(const extensions::ExtensionId& agent_id,
+                      std::string_view task_id,
+                      tabs::TabHandle tab) {
+    return write_tabs_.contains(
+        std::make_tuple(agent_id, std::string(task_id), tab));
+  }
+
+  void OnWillAdopt(tabs::TabHandle tab) { will_adopt_count_++; }
+  void OnDidAdopt(const extensions::ExtensionId& agent_id,
+                  std::string_view task_id,
+                  tabs::TabHandle tab) {
+    did_adopt_count_++;
+  }
+  void OnDidPromote(const extensions::ExtensionId& agent_id,
+                    std::string_view task_id,
+                    tabs::TabHandle tab) {
+    did_promote_count_++;
+  }
+
+  std::unique_ptr<content::MediaStreamUI> StartUserMediaCapture(
+      content::WebContents* web_contents,
+      blink::mojom::MediaStreamType stream_type) {
+    scoped_refptr<MediaStreamCaptureIndicator> indicator =
+        MediaCaptureDevicesDispatcher::GetInstance()
+            ->GetMediaStreamCaptureIndicator();
+    blink::mojom::StreamDevices devices;
+    const blink::MediaStreamDevice device(stream_type, "id", "name");
+    if (stream_type == blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE) {
+      devices.audio_device = device;
+    } else {
+      devices.video_device = device;
+    }
+    std::unique_ptr<content::MediaStreamUI> stream =
+        indicator->RegisterMediaStream(web_contents, devices);
+    stream->OnStarted(base::DoNothing(),
+                      content::MediaStreamUI::SourceCallback(), std::string(),
+                      {}, content::MediaStreamUI::StateChangeCallback());
+    return stream;
+  }
+
+  int will_adopt_count_ = 0;
+  int did_adopt_count_ = 0;
+  int did_promote_count_ = 0;
+
   content::BrowserTaskEnvironment task_environment_;
   content::RenderViewHostTestEnabler rvh_test_enabler_;
+  tabs::TabModel::PreventFeatureInitializationForTesting prevent_feature_init_;
   TestingProfile profile_;
+  TestTabStripModelDelegate tab_strip_delegate_;
+  NiceMock<MockBrowserWindowInterface> browser_;
+  TabStripModel tab_strip_model_;
+  SessionID window_session_id_;
   base::flat_set<std::pair<extensions::ExtensionId, std::string>> active_tasks_;
+  base::flat_set<
+      std::tuple<extensions::ExtensionId, std::string, tabs::TabHandle>>
+      write_tabs_;
   AgentHeadlessTabManager manager_;
 };
 
@@ -392,6 +506,244 @@ TEST_F(AgentHeadlessTabManagerTest, OnProfileWillBeDestroyedClearsSilently) {
   EXPECT_FALSE(manager_.HasHeadlessTabsForAgent(kAgentA));
   EXPECT_THAT(manager_.Create(kAgentA, "t1"),
               ErrorIs(HasSubstr("shutting down")));
+}
+
+TEST_F(AgentHeadlessTabManagerTest, AdoptFromTabRejectsIneligibleTabs) {
+  active_tasks_.insert({kAgentA, "t1"});
+  tabs::TabHandle tab1 = AddNormalTab(GURL("https://one.example/"));
+  ASSERT_EQ(1, tab_strip_model_.count());
+
+  // Rejects adopting without write permission.
+  EXPECT_THAT(manager_.AdoptFromTab(kAgentA, "t1", tab1),
+              ErrorIs(HasSubstr("write permission")));
+
+  // Rejects sole remaining tab in the window.
+  write_tabs_.insert({kAgentA, "t1", tab1});
+  EXPECT_THAT(manager_.AdoptFromTab(kAgentA, "t1", tab1),
+              ErrorIs(HasSubstr("sole remaining")));
+
+  AddNormalTab(GURL("https://two.example/"));
+  ASSERT_EQ(2, tab_strip_model_.count());
+
+  // Rejects pinned tab.
+  tab_strip_model_.SetTabPinned(0, true);
+  EXPECT_THAT(manager_.AdoptFromTab(kAgentA, "t1", tab1),
+              ErrorIs(HasSubstr("pinned")));
+  tab_strip_model_.SetTabPinned(0, false);
+
+  // Rejects tab capturing microphone or camera.
+  {
+    auto audio_stream = StartUserMediaCapture(
+        tab1.Get()->GetContents(),
+        blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE);
+    EXPECT_THAT(manager_.AdoptFromTab(kAgentA, "t1", tab1),
+                ErrorIs(HasSubstr("camera or microphone")));
+  }
+  {
+    auto video_stream = StartUserMediaCapture(
+        tab1.Get()->GetContents(),
+        blink::mojom::MediaStreamType::DEVICE_VIDEO_CAPTURE);
+    EXPECT_THAT(manager_.AdoptFromTab(kAgentA, "t1", tab1),
+                ErrorIs(HasSubstr("camera or microphone")));
+  }
+
+  // Rejects split tab.
+  tab_strip_model_.ActivateTabAt(0);
+  tab_strip_model_.AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+  EXPECT_THAT(manager_.AdoptFromTab(kAgentA, "t1", tab1),
+              ErrorIs(HasSubstr("split")));
+}
+
+TEST_F(AgentHeadlessTabManagerTest, AdoptFromTabRejectsIneligibleSourceWindow) {
+  active_tasks_.insert({kAgentA, "t1"});
+  tabs::TabHandle tab1 = AddNormalTab(GURL("https://one.example/"));
+  AddNormalTab(GURL("https://two.example/"));
+  write_tabs_.insert({kAgentA, "t1", tab1});
+
+  ON_CALL(browser_, GetType())
+      .WillByDefault(Return(BrowserWindowInterface::TYPE_POPUP));
+  EXPECT_THAT(manager_.AdoptFromTab(kAgentA, "t1", tab1),
+              ErrorIs(HasSubstr("eligible normal")));
+  ON_CALL(browser_, GetType())
+      .WillByDefault(Return(BrowserWindowInterface::TYPE_NORMAL));
+
+  ON_CALL(browser_, IsDeleteScheduled()).WillByDefault(Return(true));
+  EXPECT_THAT(manager_.AdoptFromTab(kAgentA, "t1", tab1),
+              ErrorIs(HasSubstr("eligible normal")));
+  ON_CALL(browser_, IsDeleteScheduled()).WillByDefault(Return(false));
+
+  ON_CALL(browser_, GetProfile()).WillByDefault(Return(nullptr));
+  ON_CALL(std::as_const(browser_), GetProfile()).WillByDefault(Return(nullptr));
+  EXPECT_THAT(manager_.AdoptFromTab(kAgentA, "t1", tab1),
+              ErrorIs(HasSubstr("eligible normal")));
+  ON_CALL(browser_, GetProfile()).WillByDefault(Return(&profile_));
+  ON_CALL(std::as_const(browser_), GetProfile())
+      .WillByDefault(Return(&profile_));
+}
+
+TEST_F(AgentHeadlessTabManagerTest,
+       AdoptFromTabPreservesIdMutesRemovesModalManagerAndCloses) {
+  active_tasks_.insert({kAgentA, "t1"});
+  tabs::TabHandle tab1 = AddNormalTab(GURL("https://one.example/"));
+  AddNormalTab(GURL("https://two.example/"));
+  write_tabs_.insert({kAgentA, "t1", tab1});
+  content::WebContents* wc = tab1.Get()->GetContents();
+  web_modal::WebContentsModalDialogManager::CreateForWebContents(wc);
+  ASSERT_NE(nullptr,
+            web_modal::WebContentsModalDialogManager::FromWebContents(wc));
+  const int original_id = sessions::SessionTabHelper::IdForTab(wc).id();
+
+  StrictMock<MockObserver> observer;
+  base::ScopedObservation<AgentHeadlessTabManager,
+                          AgentHeadlessTabManager::Observer>
+      obs(&observer);
+  obs.Observe(&manager_);
+
+  EXPECT_CALL(observer, OnHeadlessTabCreated(_));
+  auto adopted = manager_.AdoptFromTab(kAgentA, "t1", tab1);
+  ASSERT_TRUE(adopted.has_value());
+  EXPECT_EQ(original_id, adopted->id);
+  EXPECT_EQ(1, tab_strip_model_.count());
+  EXPECT_TRUE(wc->IsAudioMuted());
+  EXPECT_EQ(TabMutedReason::kExtension, GetTabAudioMutedReason(wc));
+  ASSERT_NE(nullptr, LastMuteMetadata::FromWebContents(wc));
+  EXPECT_EQ(kAgentA, LastMuteMetadata::FromWebContents(wc)->extension_id);
+  EXPECT_EQ(nullptr,
+            web_modal::WebContentsModalDialogManager::FromWebContents(wc));
+  EXPECT_EQ(1, will_adopt_count_);
+  EXPECT_EQ(1, did_adopt_count_);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Close() on an adopted tab destroys it instead of restoring it to the tab
+  // strip.
+  EXPECT_CALL(observer,
+              OnHeadlessTabRemoved(kAgentA, adopted->id,
+                                   AgentHeadlessTabRemoveReason::kClosed));
+  ASSERT_TRUE(manager_.Close(kAgentA, adopted->id).has_value());
+  EXPECT_EQ(1, tab_strip_model_.count());
+  EXPECT_FALSE(manager_.HasHeadlessTabsForAgent(kAgentA));
+}
+
+TEST_F(AgentHeadlessTabManagerTest,
+       ToTabRejectsMissingGestureAndIneligibleWindow) {
+  active_tasks_.insert({kAgentA, "t1"});
+  auto created = manager_.Create(kAgentA, "t1");
+  ASSERT_TRUE(created.has_value());
+
+  PromoteHeadlessTabOptions active_opts;
+  active_opts.window = &browser_;
+  active_opts.active = true;
+  EXPECT_THAT(manager_.ToTab(kAgentA, created->id, active_opts),
+              ErrorIs(HasSubstr("user gesture")));
+
+  PromoteHeadlessTabOptions unmute_opts;
+  unmute_opts.window = &browser_;
+  unmute_opts.unmute = true;
+  EXPECT_THAT(manager_.ToTab(kAgentA, created->id, unmute_opts),
+              ErrorIs(HasSubstr("user gesture")));
+
+  PromoteHeadlessTabOptions null_window_opts;
+  EXPECT_THAT(manager_.ToTab(kAgentA, created->id, null_window_opts),
+              ErrorIs(HasSubstr("normal regular-profile window")));
+
+  NiceMock<MockBrowserWindowInterface> other_window;
+  ON_CALL(other_window, GetProfile()).WillByDefault(Return(&profile_));
+  ON_CALL(std::as_const(other_window), GetProfile())
+      .WillByDefault(Return(&profile_));
+  ON_CALL(other_window, GetType())
+      .WillByDefault(Return(BrowserWindowInterface::TYPE_POPUP));
+  ON_CALL(other_window, IsDeleteScheduled()).WillByDefault(Return(false));
+  ON_CALL(other_window, GetTabStripModel())
+      .WillByDefault(Return(&tab_strip_model_));
+  ON_CALL(std::as_const(other_window), GetTabStripModel())
+      .WillByDefault(Return(&tab_strip_model_));
+
+  PromoteHeadlessTabOptions bad_window_opts;
+  bad_window_opts.window = &other_window;
+  EXPECT_THAT(manager_.ToTab(kAgentA, created->id, bad_window_opts),
+              ErrorIs(HasSubstr("normal regular-profile window")));
+
+  ON_CALL(other_window, GetType())
+      .WillByDefault(Return(BrowserWindowInterface::TYPE_NORMAL));
+  ON_CALL(other_window, IsDeleteScheduled()).WillByDefault(Return(true));
+  EXPECT_THAT(manager_.ToTab(kAgentA, created->id, bad_window_opts),
+              ErrorIs(HasSubstr("normal regular-profile window")));
+
+  ON_CALL(other_window, IsDeleteScheduled()).WillByDefault(Return(false));
+  ON_CALL(other_window, GetProfile()).WillByDefault(Return(nullptr));
+  ON_CALL(std::as_const(other_window), GetProfile())
+      .WillByDefault(Return(nullptr));
+  EXPECT_THAT(manager_.ToTab(kAgentA, created->id, bad_window_opts),
+              ErrorIs(HasSubstr("normal regular-profile window")));
+}
+
+TEST_F(AgentHeadlessTabManagerTest,
+       ToTabPromotesMutedByDefaultAndUnmutesWithGesture) {
+  active_tasks_.insert({kAgentA, "t1"});
+  tabs::TabHandle tab1 = AddNormalTab(GURL("https://one.example/"));
+  tabs::TabHandle tab2 = AddNormalTab(GURL("https://two.example/"));
+  tab_strip_model_.ActivateTabAt(1);
+  write_tabs_.insert({kAgentA, "t1", tab1});
+  const int original_id =
+      sessions::SessionTabHelper::IdForTab(tab1.Get()->GetContents()).id();
+
+  auto adopted = manager_.AdoptFromTab(kAgentA, "t1", tab1);
+  ASSERT_TRUE(adopted.has_value());
+
+  StrictMock<MockObserver> observer;
+  base::ScopedObservation<AgentHeadlessTabManager,
+                          AgentHeadlessTabManager::Observer>
+      obs(&observer);
+  obs.Observe(&manager_);
+
+  // Default options keep the tab inactive and muted with extension reason.
+  PromoteHeadlessTabOptions default_opts;
+  default_opts.window = &browser_;
+  EXPECT_CALL(observer,
+              OnHeadlessTabRemoved(kAgentA, original_id,
+                                   AgentHeadlessTabRemoveReason::kPromoted));
+  auto promoted_default = manager_.ToTab(kAgentA, adopted->id, default_opts);
+  ASSERT_TRUE(promoted_default.has_value());
+  EXPECT_EQ(original_id, promoted_default->tab_id);
+  EXPECT_EQ(2, tab_strip_model_.count());
+  EXPECT_EQ(tab2.Get(), tab_strip_model_.GetActiveTab());
+  content::WebContents* promoted_wc =
+      promoted_default->tab.Get()->GetContents();
+  EXPECT_TRUE(promoted_wc->IsAudioMuted());
+  EXPECT_EQ(TabMutedReason::kExtension, GetTabAudioMutedReason(promoted_wc));
+  ASSERT_NE(nullptr, LastMuteMetadata::FromWebContents(promoted_wc));
+  EXPECT_EQ(kAgentA,
+            LastMuteMetadata::FromWebContents(promoted_wc)->extension_id);
+  EXPECT_FALSE(manager_.Get(kAgentA, original_id).has_value());
+  EXPECT_EQ(1, did_promote_count_);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Promoting with a user gesture activates and unmutes the tab.
+  write_tabs_.insert({kAgentA, "t1", promoted_default->tab});
+  EXPECT_CALL(observer, OnHeadlessTabCreated(_));
+  auto adopted_again =
+      manager_.AdoptFromTab(kAgentA, "t1", promoted_default->tab);
+  ASSERT_TRUE(adopted_again.has_value());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  PromoteHeadlessTabOptions gesture_opts;
+  gesture_opts.window = &browser_;
+  gesture_opts.active = true;
+  gesture_opts.unmute = true;
+  gesture_opts.has_user_gesture = true;
+  EXPECT_CALL(observer,
+              OnHeadlessTabRemoved(kAgentA, original_id,
+                                   AgentHeadlessTabRemoveReason::kPromoted));
+  auto promoted_gesture =
+      manager_.ToTab(kAgentA, adopted_again->id, gesture_opts);
+  ASSERT_TRUE(promoted_gesture.has_value());
+  EXPECT_EQ(original_id, promoted_gesture->tab_id);
+  EXPECT_EQ(promoted_gesture->tab.Get(), tab_strip_model_.GetActiveTab());
+  EXPECT_FALSE(promoted_gesture->tab.Get()->GetContents()->IsAudioMuted());
+  EXPECT_FALSE(manager_.Get(kAgentA, original_id).has_value());
+  EXPECT_EQ(2, did_promote_count_);
 }
 
 }  // namespace agents

@@ -30,8 +30,7 @@
 #include "base/types/expected.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/agents/agent_pane_host.h"
-#include "chrome/browser/devtools/devtools_ui_bindings.h"
-#include "chrome/browser/devtools/devtools_window.h"
+#include "chrome/browser/agents/agent_tab_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/pwc/privileged_web_contents.h"
 #include "chrome/browser/pwc/pwc_component_policy.h"
@@ -41,7 +40,6 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
 #include "chrome/common/chrome_features.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
@@ -97,20 +95,6 @@ BrowserWindowInterface* CreateDefaultFloatingWindow(Profile* profile,
   return CreateBrowserWindow(std::move(params));
 }
 
-bool IsEligibleWindowOfType(const Profile* profile,
-                            const BrowserWindowInterface* window,
-                            BrowserWindowInterface::Type expected_type) {
-  if (!window || window->GetProfile() != profile ||
-      window->GetType() != expected_type || window->IsDeleteScheduled()) {
-    return false;
-  }
-  const TabStripModel* tab_strip = window->GetTabStripModel();
-  if (!tab_strip || tab_strip->closing_all()) {
-    return false;
-  }
-  return tab_strip->delegate() && tab_strip->delegate()->IsTabStripEditable();
-}
-
 std::optional<SessionID> GetValidSessionId(
     const BrowserWindowInterface* window) {
   if (!window) {
@@ -128,14 +112,6 @@ void PruneNavigationHistoryOnDock(content::WebContents* web_contents) {
   content::NavigationController& controller = web_contents->GetController();
   if (controller.CanPruneAllButLastCommitted()) {
     controller.PruneAllButLastCommitted();
-  }
-}
-
-void CloseDevToolsForWebContents(content::WebContents* web_contents) {
-  CHECK(web_contents);
-  if (DevToolsUIBindings::Delegate* devtools =
-          DevToolsWindow::GetInstanceForInspectedWebContents(web_contents)) {
-    devtools->CloseWindow();
   }
 }
 
@@ -273,23 +249,6 @@ std::unique_ptr<pwc::PrivilegedWebContents> CreatePwc(
           /*capability_allowlist=*/std::vector<url::Origin>(),
           std::move(insecure_localhost_allowlist)),
       {.initially_hidden = initially_hidden, .isolation_key = agent_id});
-}
-
-tabs::TabInterface* InsertWebContentsAsTab(
-    BrowserWindowInterface* target_window,
-    std::unique_ptr<content::WebContents> web_contents,
-    std::optional<int> index,
-    bool active) {
-  TabStripModel* target_strip = target_window->GetTabStripModel();
-  const int insert_index = index.has_value()
-                               ? std::clamp(*index, 0, target_strip->count())
-                               : target_strip->count();
-  const int add_types = active ? ADD_ACTIVE : ADD_NONE;
-  const int inserted_index = target_strip->InsertWebContentsAt(
-      insert_index, std::move(web_contents), add_types);
-  tabs::TabInterface* new_tab = target_strip->GetTabAtIndex(inserted_index);
-  CHECK(new_tab);
-  return new_tab;
 }
 
 AgentPanePresentationChange MakePresentationChange(
