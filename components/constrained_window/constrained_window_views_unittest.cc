@@ -423,6 +423,37 @@ TEST_F(ConstrainedWindowViewsTest, TopLevelDialogFloorsToMinimumSize) {
       << dialog_bounds.ToString() << " not in " << work_area.ToString();
 }
 
+// A child-modal dialog forced to be a top-level widget shrinks to keep its
+// bottom on screen, but not below its minimum size. Near the bottom of the
+// screen it moves up instead, so that its buttons stay on screen.
+TEST_F(ConstrainedWindowViewsTest, UnclippedChildModalKeepsMinimumHeight) {
+  if (!SupportsGlobalScreenCoordinates()) {
+    GTEST_SKIP() << "Dialog bounds are relative to the host on this platform.";
+  }
+  ASSERT_TRUE(dialog()->is_top_level());
+  delegate()->set_force_top_level_for_child_modal(true);
+
+  auto* static_contents = static_cast<views::StaticSizedView*>(contents());
+  static_contents->set_minimum_size(gfx::Size(300, 200));
+  static_contents->SetPreferredSize(gfx::Size(300, 400));
+  const gfx::Size minimum_size = dialog()->GetMinimumSize();
+
+  // Leave less room below the top of the host than the minimum height.
+  const gfx::Rect work_area = GetPrimaryDisplayWorkArea();
+  constexpr int kVisibleHostHeight = 100;
+  ASSERT_GT(minimum_size.height(), kVisibleHostHeight);
+  ASSERT_GT(work_area.height(), minimum_size.height());
+  dialog_host_widget()->SetBounds(gfx::Rect(
+      work_area.x() + 100, work_area.bottom() - kVisibleHostHeight, 400, 200));
+
+  UpdateWebContentsModalDialogPosition(dialog(), dialog_host());
+
+  const gfx::Rect dialog_bounds = dialog()->GetWindowBoundsInScreen();
+  EXPECT_EQ(dialog_bounds.height(), minimum_size.height());
+  EXPECT_TRUE(work_area.Contains(dialog_bounds))
+      << dialog_bounds.ToString() << " not in " << work_area.ToString();
+}
+
 #if !BUILDFLAG(IS_APPLE)
 // Top-level embedded modal dialogs must include the host widget's screen origin
 // even when global screen coordinates are unavailable (e.g. Wayland), because

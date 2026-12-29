@@ -54,6 +54,13 @@ std::unique_ptr<ConstrainedWindowViewsClient>& CurrentBrowserModalClient() {
   return *client;
 }
 
+// True if `widget` is a child-modal dialog hosted in its own top-level widget,
+// so it isn't clipped to the host window.
+bool IsUnclippedChildModal(views::Widget* widget) {
+  return widget->is_top_level() && widget->widget_delegate() &&
+         widget->widget_delegate()->force_top_level_for_child_modal();
+}
+
 // Closes the dialog widget when the modal host has been destroyed and applies
 // positioning changes from the ModalDialogHost to the Widget.
 class ModalDialogHostObserverViews : public ModalDialogHostObserver {
@@ -124,8 +131,9 @@ gfx::Rect GetModalDialogBounds(views::Widget* widget,
     // Document Picture-in-Picture window). Some platforms grow a top-level
     // window back to its minimum size without moving it, which can push it
     // off the display, so position it using the size it will really have.
+    const gfx::Size minimum_size = widget->GetMinimumSize();
     gfx::Size fitted_size = dialog_bounds.size();
-    fitted_size.SetToMax(widget->GetMinimumSize());
+    fitted_size.SetToMax(minimum_size);
     const bool grown_to_minimum_size = fitted_size != dialog_bounds.size();
     dialog_bounds.set_size(fitted_size);
 
@@ -137,6 +145,28 @@ gfx::Rect GetModalDialogBounds(views::Widget* widget,
     gfx::Rect dialog_screen_bounds =
         dialog_bounds +
         host_widget->GetClientAreaBoundsInScreen().OffsetFromOrigin();
+    if (IsUnclippedChildModal(widget)) {
+      // Keep the dialog within the display work area rather than the host
+      // window. Rather than moving it up over the host's toolbar, shrink it so
+      // that its bottom stays on screen, but not below its minimum height.
+      // Without global screen coordinates (Wayland), this is only accurate
+      // where the host's assumed origin matches its real one (e.g. when
+      // maximized).
+      const gfx::Rect work_area =
+          display::Screen::Get()
+              ->GetDisplayNearestView(dialog_host->GetHostView())
+              .work_area();
+      dialog_screen_bounds.set_width(
+          std::min(dialog_screen_bounds.width(), work_area.width()));
+      dialog_screen_bounds.set_height(std::clamp(
+          work_area.bottom() - dialog_screen_bounds.y(),
+          std::min(minimum_size.height(), work_area.height()),
+          std::min(dialog_screen_bounds.height(), work_area.height())));
+      if (SupportsGlobalScreenCoordinates()) {
+        dialog_screen_bounds.AdjustToFit(work_area);
+      }
+      return dialog_screen_bounds;
+    }
     if (SupportsGlobalScreenCoordinates()) {
       const gfx::Rect host_screen_bounds =
           host_widget->GetWindowBoundsInScreen();
@@ -251,12 +281,17 @@ void UpdateWebContentsModalDialogPosition(
     views::Widget* widget,
     web_modal::WebContentsModalDialogHost* dialog_host) {
   gfx::Size size = widget->GetRootView()->GetPreferredSize({});
-  gfx::Size max_size = dialog_host->GetMaximumDialogSize();
-  // Enlarge the max size by the top border, as the dialog will be shifted
-  // outside the area specified by the dialog host by this amount later.
-  max_size.Enlarge(0,
-                   widget->non_client_view()->frame_view()->GetInsets().top());
-  size.SetToMin(max_size);
+  // The host's maximum size reflects the clipping of child widgets to the host
+  // window. GetModalDialogBounds() limits unclipped dialogs to the display work
+  // area instead.
+  if (!IsUnclippedChildModal(widget)) {
+    gfx::Size max_size = dialog_host->GetMaximumDialogSize();
+    // Enlarge the max size by the top border, as the dialog will be shifted
+    // outside the area specified by the dialog host by this amount later.
+    max_size.Enlarge(
+        0, widget->non_client_view()->frame_view()->GetInsets().top());
+    size.SetToMin(max_size);
+  }
   UpdateModalDialogPosition(widget, dialog_host, size);
 }
 
