@@ -60,10 +60,12 @@ class MEDIA_EXPORT AudioPowerMonitor {
   std::pair<float, bool> ReadCurrentPowerAndClip();
 
   // dBFS value corresponding to zero power in the audio signal.
-  static float zero_power() { return -std::numeric_limits<float>::infinity(); }
+  static constexpr float zero_power() {
+    return -std::numeric_limits<float>::infinity();
+  }
 
   // dBFS value corresponding to maximum power in the audio signal.
-  static float max_power() { return 0.0f; }
+  static constexpr float max_power() { return 0.0f; }
 
  private:
   // The weight applied when averaging-in each sample.  Computed from the

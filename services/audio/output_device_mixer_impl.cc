@@ -35,7 +35,7 @@ enum class TrackError {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:AudioOutputDeviceMixerStreamStatus)
 
-const char* TrackErrorToString(TrackError error) {
+constexpr const char* TrackErrorToString(TrackError error) {
   switch (error) {
     case TrackError::kIndependentOpenFailed:
       return "Failed to open independent rendering stream";

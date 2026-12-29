@@ -27,9 +27,10 @@ constexpr size_t kMaxTrackedAudioContexts = 100;
 // Returns the time in milleseconds following these rules:
 //  - if the time is below 10 seconds, return the raw value;
 //  - otherwise, return the value rounded to the closes second.
-int64_t GetBucketedTimeInMilliseconds(const base::TimeDelta& time) {
-  if (time.InMilliseconds() < 10 * base::Time::kMillisecondsPerSecond)
+constexpr int64_t GetBucketedTimeInMilliseconds(const base::TimeDelta& time) {
+  if (time.InMilliseconds() < 10 * base::Time::kMillisecondsPerSecond) {
     return time.InMilliseconds();
+  }
   return time.InSeconds() * base::Time::kMillisecondsPerSecond;
 }
 

@@ -58,7 +58,7 @@ inline void OpusRepacketizerDeleter(OpusRepacketizer* repacketizer_ptr) {
   opus_repacketizer_destroy(repacketizer_ptr);
 }
 
-base::TimeDelta GetFrameDuration(
+constexpr base::TimeDelta GetFrameDuration(
     const std::optional<AudioEncoder::OpusOptions> opus_options) {
   return opus_options.has_value() ? opus_options.value().frame_duration
                                   : kDefaultOpusBufferDuration;
@@ -99,12 +99,12 @@ AudioParameters CreateOpusCompatibleParams(const AudioParameters& params,
 }
 
 // Check if the duration is explicitly 2.5ms, 5, 10, 20, 40, 60.
-bool IsStandardFrameDuration(base::TimeDelta frame_duration) {
+constexpr bool IsStandardFrameDuration(base::TimeDelta frame_duration) {
   return std::ranges::contains(kStandardDurations, frame_duration);
 }
 
 // Checks that we are only giving Valid Frame durations.
-bool IsValidFrameDuration(base::TimeDelta frame_duration) {
+constexpr bool IsValidFrameDuration(base::TimeDelta frame_duration) {
   return frame_duration <= base::Milliseconds(120) &&
          frame_duration >= kMinFrameDuration &&
          (frame_duration % kMinFrameDuration).is_zero();
@@ -113,7 +113,8 @@ bool IsValidFrameDuration(base::TimeDelta frame_duration) {
 // Finds an appropriate standard duration based on the given `frame_duration`
 // The current implementation is merely finding the largest standard duration
 // that is divisible by the given frame duration.
-base::TimeDelta ComputeCompatibleFrameDuration(base::TimeDelta frame_duration) {
+constexpr base::TimeDelta ComputeCompatibleFrameDuration(
+    base::TimeDelta frame_duration) {
   auto is_divisible = [frame_duration](base::TimeDelta duration) {
     return (frame_duration % duration).is_zero();
   };

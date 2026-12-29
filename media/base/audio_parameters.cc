@@ -65,7 +65,7 @@ static_assert(sizeof(AudioOutputBufferParameters) %
                   0,
               "AudioOutputBufferParameters not aligned");
 
-const char* FormatToString(AudioParameters::Format format) {
+constexpr const char* FormatToString(AudioParameters::Format format) {
   switch (format) {
     case AudioParameters::AUDIO_PCM_LINEAR:
       return "PCM_LINEAR";
@@ -136,7 +136,7 @@ uint32_t ComputeAudioOutputBufferSize(int channels, int frames) {
   return result.ValueOrDie();
 }
 
-static auto FuchsiaRenderUsageToString(int usage) {
+static constexpr auto FuchsiaRenderUsageToString(int usage) {
   switch (usage) {
     case AudioParameters::FUCHSIA_RENDER_USAGE_UNKNOWN:
       return "FUCHSIA_RENDER_USAGE_UNKNOWN";

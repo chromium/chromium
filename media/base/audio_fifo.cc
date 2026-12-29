@@ -30,7 +30,9 @@ struct FifoSegmentSizes {
 // exceeds the total size of the FIFO, we must wrap around and start reusing
 // a part of the allocated memory. The size of this part is given by
 // `wrap_size`.
-FifoSegmentSizes GetSizes(size_t pos, size_t max_size, size_t in_size) {
+constexpr FifoSegmentSizes GetSizes(size_t pos,
+                                    size_t max_size,
+                                    size_t in_size) {
   const size_t frames_before_end = base::CheckSub(max_size, pos).ValueOrDie();
   if (in_size > frames_before_end) {
     // Wrapping is required => derive size of each segment.
@@ -46,7 +48,7 @@ FifoSegmentSizes GetSizes(size_t pos, size_t max_size, size_t in_size) {
 // Updates the read/write position with |step| modulo the maximum number of
 // elements in the FIFO to ensure that the position counters wraps around at
 // the endpoint.
-static size_t UpdatePos(size_t pos, size_t step, int max_size) {
+static constexpr size_t UpdatePos(size_t pos, size_t step, int max_size) {
   return ((pos + step) % max_size);
 }
 

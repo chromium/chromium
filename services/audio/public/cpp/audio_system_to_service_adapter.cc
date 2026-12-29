@@ -26,7 +26,7 @@ using OnDeviceDescriptionsCallback =
     media::AudioSystem::OnDeviceDescriptionsCallback;
 using media::AudioParameters;
 
-int64_t ToTraceId(base::TimeTicks time) {
+constexpr int64_t ToTraceId(base::TimeTicks time) {
   return (time - base::TimeTicks()).InNanoseconds();
 }
 
@@ -47,7 +47,7 @@ enum Action {
 
 enum StreamType { kInput, kOutput };
 
-const perfetto::StaticString GetTraceEvent(Action action) {
+constexpr perfetto::StaticString GetTraceEvent(Action action) {
   switch (action) {
     case kGetInputStreamParameters:
       return "AudioSystemToServiceAdapter::GetInputStreamParameters";

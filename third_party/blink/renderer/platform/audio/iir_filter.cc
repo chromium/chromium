@@ -28,8 +28,8 @@ static_assert(kBufferLength >= IIRFilter::kMaxOrder + 1,
               "Internal IIR buffer length must be greater than maximum IIR "
               "Filter order.");
 
-std::complex<double> EvaluatePolynomial(base::span<const double> coef,
-                                        std::complex<double> z) {
+constexpr std::complex<double> EvaluatePolynomial(base::span<const double> coef,
+                                                  std::complex<double> z) {
   // Use Horner's method to evaluate the polynomial P(z) = sum(coef[k]*z^k, k,
   // 0, order);
   std::complex<double> result = 0;

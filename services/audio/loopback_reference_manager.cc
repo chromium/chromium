@@ -50,7 +50,7 @@ using Error = media::AudioInputStream::AudioInputCallback::Error;
 using ReferenceOpenOutcome = ReferenceSignalProvider::ReferenceOpenOutcome;
 using OpenOutcome = media::AudioInputStream::OpenOutcome;
 
-ReferenceOpenOutcome MapStreamOpenOutcomeToReferenceOpenOutcome(
+constexpr ReferenceOpenOutcome MapStreamOpenOutcomeToReferenceOpenOutcome(
     OpenOutcome outcome) {
   switch (outcome) {
     case OpenOutcome::kSuccess:

@@ -21,8 +21,9 @@ enum class MetricType {
 };
 
 // Helper function to get the metric name.
-const char* GetMetricName(SystemGlitchReporter::StreamType stream_type,
-                          MetricType metric_type) {
+constexpr const char* GetMetricName(
+    SystemGlitchReporter::StreamType stream_type,
+    MetricType metric_type) {
   switch (stream_type) {
     case SystemGlitchReporter::StreamType::kCapture:
       switch (metric_type) {

@@ -38,7 +38,7 @@ using InputStreamErrorCode = media::mojom::InputStreamErrorCode;
 using DisconnectReason =
     media::mojom::AudioInputStreamObserver::DisconnectReason;
 
-const char* ErrorCodeToString(InputController::ErrorCode error) {
+constexpr const char* ErrorCodeToString(InputController::ErrorCode error) {
   switch (error) {
     case (InputController::STREAM_CREATE_ERROR):
       return "STREAM_CREATE_ERROR";
@@ -276,7 +276,8 @@ void InputStream::OnCreated(bool initially_muted) {
       (base::TimeTicks::Now() - start_time).InMilliseconds()));
 }
 
-DisconnectReason InputErrorToDisconnectReason(InputController::ErrorCode code) {
+constexpr DisconnectReason InputErrorToDisconnectReason(
+    InputController::ErrorCode code) {
   switch (code) {
     case InputController::STREAM_OPEN_SYSTEM_PERMISSIONS_ERROR:
       return DisconnectReason::kSystemPermissions;
@@ -290,7 +291,7 @@ DisconnectReason InputErrorToDisconnectReason(InputController::ErrorCode code) {
   return DisconnectReason::kPlatformError;
 }
 
-InputStreamErrorCode InputControllerErrorToStreamError(
+constexpr InputStreamErrorCode InputControllerErrorToStreamError(
     InputController::ErrorCode code) {
   switch (code) {
     case InputController::STREAM_OPEN_SYSTEM_PERMISSIONS_ERROR:

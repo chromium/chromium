@@ -59,8 +59,8 @@ constexpr double kDefaultGainValue = 0.0;
 constexpr float kMinGainValue = std::numeric_limits<float>::lowest();
 constexpr double kDefaultDetuneValue = 0.0;
 
-FilterType FilterTypeFromV8(V8BiquadFilterType type) {
-  switch (type.AsEnum()) {
+constexpr FilterType FilterTypeFromV8(V8BiquadFilterType::Enum type) {
+  switch (type) {
     case V8BiquadFilterType::Enum::kLowpass:
       return FilterType::kLowPass;
     case V8BiquadFilterType::Enum::kHighpass:
@@ -177,7 +177,7 @@ V8BiquadFilterType BiquadFilterNode::type() const {
 
 void BiquadFilterNode::setType(const V8BiquadFilterType& type) {
   base::UmaHistogramEnumeration("WebAudio.BiquadFilter.Type",
-                                FilterTypeFromV8(type));
+                                FilterTypeFromV8(type.AsEnum()));
   GetBiquadFilterHandler().SetType(type.AsEnum());
 }
 
