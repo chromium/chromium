@@ -250,6 +250,13 @@ class MEDIA_EXPORT SourceBufferRange {
                          base::TimeDelta end,
                          BufferQueue* buffers) const;
 
+  // Replaces `old_buffer` in `buffers_` with `new_buffer` (which must have the
+  // same PTS, DTS, and keyframe status), updating `memory_usage_in_bytes_` and
+  // `highest_frame_` as needed. Used when updating buffered metadata so that
+  // any buffer already handed out via GetNextBuffer() remains immutable.
+  void ReplaceBuffer(const StreamParserBuffer* old_buffer,
+                     scoped_refptr<StreamParserBuffer> new_buffer);
+
   // Returns the memory usage of the buffered data in bytes.
   size_t GetMemoryUsage() const { return memory_usage_in_bytes_; }
 

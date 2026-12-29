@@ -6,12 +6,15 @@
 
 #include <algorithm>
 
+#include "base/check.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/types/pass_key.h"
+#include "media/base/decoder_buffer_side_data.h"
+#include "media/base/decrypt_config.h"
 #include "media/base/media_client.h"
 #include "media/base/timestamp_constants.h"
 
@@ -60,6 +63,32 @@ scoped_refptr<StreamParserBuffer> StreamParserBuffer::FromArray(
   return base::MakeRefCounted<StreamParserBuffer>(
       base::PassKey<StreamParserBuffer>(), std::move(heap_array), is_key_frame,
       type, track_id);
+}
+
+scoped_refptr<StreamParserBuffer> StreamParserBuffer::Clone() const {
+  CHECK(!end_of_stream());
+  auto clone = CopyFrom(base::span(*this), is_key_frame(), type(), track_id());
+  clone->set_timestamp(timestamp());
+  clone->set_duration(duration());
+  clone->set_is_duration_estimated(is_duration_estimated_);
+  if (decode_timestamp_ != kNoDecodeTimestamp) {
+    clone->SetDecodeTimestamp(decode_timestamp_);
+  }
+  clone->SetConfigId(config_id_);
+  if (side_data()) {
+    clone->set_side_data(side_data()->Clone());
+  }
+  if (decrypt_config()) {
+    clone->set_decrypt_config(decrypt_config()->Clone());
+  }
+  if (preroll_buffer_) {
+    // Deep-clone `preroll_buffer_` directly without calling SetPrerollBuffer(),
+    // which expects it not to already have discard padding. Cloning avoids
+    // sharing it across subsequent set_timestamp()/SetDecodeTimestamp()/
+    // SetConfigId() calls, which mutate `preroll_buffer_` in place.
+    clone->preroll_buffer_ = preroll_buffer_->Clone();
+  }
+  return clone;
 }
 
 DecodeTimestamp StreamParserBuffer::GetDecodeTimestamp() const {

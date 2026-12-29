@@ -697,6 +697,48 @@ bool SourceBufferRange::GetBuffersInRange(base::TimeDelta start,
   return previous_size < buffers->size();
 }
 
+void SourceBufferRange::ReplaceBuffer(
+    const StreamParserBuffer* old_buffer,
+    scoped_refptr<StreamParserBuffer> new_buffer) {
+  CHECK(old_buffer);
+  CHECK(new_buffer);
+  CHECK_EQ(old_buffer->timestamp(), new_buffer->timestamp());
+  CHECK(old_buffer->GetDecodeTimestamp() == new_buffer->GetDecodeTimestamp());
+  CHECK_EQ(old_buffer->is_key_frame(), new_buffer->is_key_frame());
+  CHECK(!buffers_.empty());
+
+  auto it = buffers_.end();
+  if (buffers_.back().get() == old_buffer) {
+    it = buffers_.end() - 1;
+  } else {
+    auto gop_iter = GetFirstKeyframeAtOrBefore(old_buffer->timestamp());
+    CHECK(gop_iter != keyframe_map_.end());
+    size_t search_index = gop_iter->second - keyframe_map_index_base_;
+    CHECK_LT(search_index, buffers_.size());
+    for (auto search_it = buffers_.begin() + search_index;
+         search_it != buffers_.end(); ++search_it) {
+      if (search_it->get() == old_buffer) {
+        it = search_it;
+        break;
+      }
+    }
+  }
+  CHECK(it != buffers_.end());
+
+  // Hold a reference until memory accounting and highest_frame_ updates
+  // complete so `old_buffer` cannot dangle when replacing `*it`.
+  scoped_refptr<StreamParserBuffer> replaced_buffer = *it;
+  const size_t old_memory_usage = replaced_buffer->GetMemoryUsage();
+  CHECK_GE(memory_usage_in_bytes_, old_memory_usage);
+  memory_usage_in_bytes_ -= old_memory_usage;
+  memory_usage_in_bytes_ += new_buffer->GetMemoryUsage();
+
+  if (highest_frame_.get() == old_buffer) {
+    highest_frame_ = new_buffer;
+  }
+  *it = std::move(new_buffer);
+}
+
 void SourceBufferRange::AdjustEstimatedDurationForNewAppend(
     const BufferQueue& new_buffers) {
   if (buffers_.empty() || new_buffers.empty()) {
@@ -712,7 +754,7 @@ void SourceBufferRange::AdjustEstimatedDurationForNewAppend(
   // If the last of the previously appended buffers contains estimated duration,
   // we now refine that estimate by taking the PTS delta from the first new
   // buffer being appended.
-  const auto& last_appended_buffer = buffers_.back();
+  scoped_refptr<StreamParserBuffer> last_appended_buffer = buffers_.back();
   if (last_appended_buffer->is_duration_estimated()) {
     base::TimeDelta timestamp_delta =
         new_buffers.front()->timestamp() - last_appended_buffer->timestamp();
@@ -722,7 +764,11 @@ void SourceBufferRange::AdjustEstimatedDurationForNewAppend(
                << last_appended_buffer->duration()
                << ") from previous range-end with derived duration ("
                << timestamp_delta << ").";
-      last_appended_buffer->set_duration(timestamp_delta);
+      // Clone before updating duration because `last_appended_buffer` may
+      // already have been handed out to the Media thread via GetNextBuffer().
+      auto updated_buffer = last_appended_buffer->Clone();
+      updated_buffer->set_duration(timestamp_delta);
+      ReplaceBuffer(last_appended_buffer.get(), std::move(updated_buffer));
     }
   }
 }

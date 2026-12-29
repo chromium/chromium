@@ -167,6 +167,11 @@ class MEDIA_EXPORT StreamParserBuffer : public DecoderBuffer {
   StreamParserBuffer(const StreamParserBuffer&) = delete;
   StreamParserBuffer& operator=(const StreamParserBuffer&) = delete;
 
+  // Creates a deep copy of this non-EOS buffer (including any
+  // `preroll_buffer_`) so callers can safely modify metadata on the copy
+  // without racing concurrent readers of the original buffer.
+  scoped_refptr<StreamParserBuffer> Clone() const;
+
   // Decode timestamp. If not explicitly set, or set to kNoTimestamp, the
   // value will be taken from the normal timestamp.
   DecodeTimestamp GetDecodeTimestamp() const;

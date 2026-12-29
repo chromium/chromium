@@ -1188,19 +1188,27 @@ void SourceBufferStream::TrimSpliceOverlap(const BufferQueue& new_buffers) {
     return;
   }
 
-  // Trim overlap from the existing buffer.
-  auto existing_discard = overlapped_buffer->discard_padding();
+  // Trim overlap on a clone and replace it in the range so any concurrent
+  // reader on the Media thread holding `overlapped_buffer` never observes
+  // in-place mutations to `side_data_` or `duration_`.
+  auto trimmed_buffer = overlapped_buffer->Clone();
+  auto existing_discard = trimmed_buffer->discard_padding();
   DecoderBuffer::DiscardPadding discard_padding =
       existing_discard.value_or(DecoderBuffer::DiscardPadding());
   discard_padding.second += overlap_duration;
-  overlapped_buffer->set_discard_padding(discard_padding);
-  overlapped_buffer->set_duration(overlapped_buffer->duration() -
-                                  overlap_duration);
+  trimmed_buffer->set_discard_padding(discard_padding);
+  trimmed_buffer->set_duration(trimmed_buffer->duration() - overlap_duration);
+  // If `overlapped_buffer`'s preroll buffer was just handed out and the buffer
+  // itself is still queued in `pending_buffer_` (not yet returned to a reader),
+  // update `pending_buffer_` so the next GetNextBuffer() yields the trimmed
+  // copy.
+  if (pending_buffer_.get() == overlapped_buffer) {
+    pending_buffer_ = trimmed_buffer;
+  }
+  (*range_itr)->ReplaceBuffer(overlapped_buffer, std::move(trimmed_buffer));
 
-  // Note that the range's end time tracking shouldn't need explicit updating
-  // here due to the overlapped buffer's truncation because the range tracks
-  // that end time using a pointer to the buffer (which should be
-  // |overlapped_buffer| if the overlap occurred at the end of the range).
+  // ReplaceBuffer() updates the range's `highest_frame_` pointer if
+  // `overlapped_buffer` was tracking the end of the range.
   // Every audio frame is either a keyframe, or if a nonkeyframe is in PTS order
   // since the last keyframe, so there is no out-of-order PTS vs DTS sequencing
   // to overcome. If the overlap occurs in the middle of the range, the caller

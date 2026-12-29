@@ -6024,4 +6024,138 @@ TEST_F(SourceBufferStreamTest,
   EXPECT_TRUE(IsRangeListSorted());
 }
 
+TEST_F(SourceBufferStreamTest,
+       Audio_SpliceTrimmingDoesNotMutateAlreadyReadBuffer) {
+  SetAudioStream();
+  Seek(0);
+  NewCodedFrameGroupAppend("0D10K 10D10K");
+  CheckExpectedRangesByTimestamp("{ [0,20) }");
+
+  scoped_refptr<StreamParserBuffer> first_buffer;
+  scoped_refptr<StreamParserBuffer> overlapped_read_buffer;
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&first_buffer));
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&overlapped_read_buffer));
+  EXPECT_EQ(base::Milliseconds(10), overlapped_read_buffer->timestamp());
+  EXPECT_EQ(base::Milliseconds(10), overlapped_read_buffer->duration());
+  EXPECT_EQ(nullptr, overlapped_read_buffer->side_data());
+  CheckNoNextBuffer();
+
+  // Trigger TrimSpliceOverlap() on the already-read buffer at 10ms.
+  EXPECT_MEDIA_LOG(TrimmedSpliceOverlap(15000, 10000, 5000));
+  NewCodedFrameGroupAppend("15D10K");
+
+  // The already-read buffer held by a decoder on another thread must remain
+  // immutable.
+  EXPECT_EQ(base::Milliseconds(10), overlapped_read_buffer->duration());
+  EXPECT_EQ(nullptr, overlapped_read_buffer->side_data());
+  EXPECT_FALSE(overlapped_read_buffer->discard_padding().has_value());
+
+  // Seeking back must observe the newly cloned and trimmed buffer.
+  CheckExpectedRangesByTimestamp("{ [0,25) }");
+  Seek(0);
+  scoped_refptr<StreamParserBuffer> buf0;
+  scoped_refptr<StreamParserBuffer> buf1;
+  scoped_refptr<StreamParserBuffer> buf2;
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buf0));
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buf1));
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buf2));
+  EXPECT_NE(overlapped_read_buffer.get(), buf1.get());
+  EXPECT_EQ(base::Milliseconds(10), buf1->timestamp());
+  EXPECT_EQ(base::Milliseconds(5), buf1->duration());
+  EXPECT_EQ(
+      DecoderBuffer::DiscardPadding(base::TimeDelta(), base::Milliseconds(5)),
+      buf1->discard_padding());
+  EXPECT_EQ(base::Milliseconds(15), buf2->timestamp());
+  CheckNoNextBuffer();
+
+  // Also cover mid-range splice overlap (non-tail buffer in SourceBufferRange)
+  // and verify memory accounting remains consistent when removing all buffers.
+  EXPECT_MEDIA_LOG(TrimmedSpliceOverlap(5000, 0, 5000));
+  NewCodedFrameGroupAppend("5D10K");
+  EXPECT_EQ(base::Milliseconds(10), first_buffer->duration());
+  EXPECT_EQ(nullptr, first_buffer->side_data());
+  EXPECT_FALSE(first_buffer->discard_padding().has_value());
+
+  Seek(0);
+  scoped_refptr<StreamParserBuffer> trimmed_first;
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&trimmed_first));
+  EXPECT_NE(first_buffer.get(), trimmed_first.get());
+  EXPECT_EQ(base::Milliseconds(0), trimmed_first->timestamp());
+  EXPECT_EQ(base::Milliseconds(5), trimmed_first->duration());
+  EXPECT_EQ(
+      DecoderBuffer::DiscardPadding(base::TimeDelta(), base::Milliseconds(5)),
+      trimmed_first->discard_padding());
+
+  Remove(base::TimeDelta(), base::Milliseconds(30), base::Milliseconds(30));
+  EXPECT_EQ(0u, stream_->GetMemoryUsage());
+}
+
+TEST_F(SourceBufferStreamTest,
+       Video_AdjustEstimatedDurationDoesNotMutateAlreadyReadBuffer) {
+  Seek(0);
+  NewCodedFrameGroupAppend("0D10K 10D10EK");
+  CheckExpectedRangesByTimestamp("{ [0,20) }");
+
+  scoped_refptr<StreamParserBuffer> first_buffer;
+  scoped_refptr<StreamParserBuffer> estimated_read_buffer;
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&first_buffer));
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&estimated_read_buffer));
+  EXPECT_EQ(base::Milliseconds(10), estimated_read_buffer->timestamp());
+  EXPECT_EQ(base::Milliseconds(10), estimated_read_buffer->duration());
+  EXPECT_TRUE(estimated_read_buffer->is_duration_estimated());
+  CheckNoNextBuffer();
+
+  // Appending at 15ms refines the estimated duration of the 10ms buffer to 5ms
+  // via SourceBufferRange::AdjustEstimatedDurationForNewAppend().
+  AppendBuffers("15D10K");
+
+  // The already-read buffer must not have been mutated in place.
+  EXPECT_EQ(base::Milliseconds(10), estimated_read_buffer->duration());
+
+  // Seeking back must return the cloned buffer with the refined duration.
+  CheckExpectedRangesByTimestamp("{ [0,25) }");
+  Seek(0);
+  scoped_refptr<StreamParserBuffer> buf0;
+  scoped_refptr<StreamParserBuffer> buf1;
+  scoped_refptr<StreamParserBuffer> buf2;
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buf0));
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buf1));
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buf2));
+  EXPECT_NE(estimated_read_buffer.get(), buf1.get());
+  EXPECT_EQ(base::Milliseconds(10), buf1->timestamp());
+  EXPECT_EQ(base::Milliseconds(5), buf1->duration());
+  EXPECT_EQ(base::Milliseconds(15), buf2->timestamp());
+  CheckNoNextBuffer();
+}
+
+TEST_F(SourceBufferStreamTest,
+       Audio_SpliceTrimmingUpdatesPendingBufferWithPreroll) {
+  SetAudioStream();
+  Seek(0);
+  NewCodedFrameGroupAppend("0D10P");
+  CheckExpectedRangesByTimestamp("{ [0,10) }");
+
+  // First GetNextBuffer() returns the preroll buffer and queues the 0ms buffer
+  // in `pending_buffer_` for the next call.
+  scoped_refptr<StreamParserBuffer> preroll;
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&preroll));
+  EXPECT_EQ(DecoderBuffer::DiscardPadding(kInfiniteDuration, base::TimeDelta()),
+            preroll->discard_padding());
+
+  // Trim overlap on the 0ms buffer while it is still queued in
+  // `pending_buffer_`.
+  EXPECT_MEDIA_LOG(TrimmedSpliceOverlap(5000, 0, 5000));
+  NewCodedFrameGroupAppend("5D10K");
+
+  // The next GetNextBuffer() must return the trimmed clone rather than the
+  // stale untrimmed copy.
+  scoped_refptr<StreamParserBuffer> pending;
+  EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&pending));
+  EXPECT_EQ(base::Milliseconds(0), pending->timestamp());
+  EXPECT_EQ(base::Milliseconds(5), pending->duration());
+  EXPECT_EQ(
+      DecoderBuffer::DiscardPadding(base::TimeDelta(), base::Milliseconds(5)),
+      pending->discard_padding());
+}
+
 }  // namespace media

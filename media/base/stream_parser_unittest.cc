@@ -8,12 +8,17 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <sstream>
 
 #include "base/containers/span.h"
 #include "base/notreached.h"
+#include "base/time/time.h"
+#include "media/base/decoder_buffer.h"
+#include "media/base/decrypt_config.h"
 #include "media/base/stream_parser_buffer.h"
+#include "media/base/subsample_entry.h"
 #include "media/base/test_data_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -293,6 +298,71 @@ TEST_F(StreamParserTest, MergeBufferQueues_InvalidAppendToExistingMerge) {
   int more_audio_timestamps[] = { 106, kEnd };
   GenerateAudioBuffers(more_audio_timestamps);
   VerifyMergeFailure();
+}
+
+TEST(StreamParserBufferTest, CloneCopiesMetadataAndIsolatesMutations) {
+  static constexpr std::array<uint8_t, 4> kPayload = {0x01, 0x02, 0x03, 0x04};
+  static constexpr std::array<uint8_t, 2> kPrerollPayload = {0x0A, 0x0B};
+
+  auto original = StreamParserBuffer::CopyFrom(
+      kPayload, /*is_key_frame=*/true, DemuxerStream::AUDIO, kAudioTrackId);
+  original->set_timestamp(base::Milliseconds(100));
+  original->set_duration(base::Milliseconds(20));
+  original->set_is_duration_estimated(true);
+  original->SetDecodeTimestamp(DecodeTimestamp::FromMilliseconds(95));
+  original->SetConfigId(7);
+  original->set_discard_padding(DecoderBuffer::DiscardPadding(
+      base::Milliseconds(1), base::Milliseconds(2)));
+  original->set_decrypt_config(DecryptConfig::CreateCencConfig(
+      "0123456789abcdef", "fedcba9876543210", {SubsampleEntry(2, 2)}));
+
+  auto preroll =
+      StreamParserBuffer::CopyFrom(kPrerollPayload, /*is_key_frame=*/true,
+                                   DemuxerStream::AUDIO, kAudioTrackId);
+  preroll->set_timestamp(base::Milliseconds(80));
+  preroll->set_duration(base::Milliseconds(20));
+  original->SetPrerollBuffer(preroll);
+
+  auto cloned = original->Clone();
+  ASSERT_NE(cloned.get(), original.get());
+  EXPECT_TRUE(cloned->MatchesForTesting(*original));
+  EXPECT_EQ(cloned->type(), original->type());
+  EXPECT_EQ(cloned->track_id(), original->track_id());
+  EXPECT_EQ(cloned->is_duration_estimated(), original->is_duration_estimated());
+  EXPECT_EQ(cloned->GetDecodeTimestamp(), original->GetDecodeTimestamp());
+  EXPECT_EQ(cloned->GetConfigId(), original->GetConfigId());
+  ASSERT_NE(cloned->preroll_buffer().get(), nullptr);
+  EXPECT_NE(cloned->preroll_buffer().get(), original->preroll_buffer().get());
+  EXPECT_TRUE(
+      cloned->preroll_buffer()->MatchesForTesting(*original->preroll_buffer()));
+  EXPECT_NE(cloned->side_data(), original->side_data());
+  EXPECT_NE(cloned->decrypt_config(), original->decrypt_config());
+
+  // Mutating the clone's metadata (including setters that forward into
+  // `preroll_buffer_`) must not affect the original buffer or its preroll.
+  cloned->set_discard_padding(DecoderBuffer::DiscardPadding(
+      base::Milliseconds(1), base::Milliseconds(7)));
+  cloned->set_duration(base::Milliseconds(15));
+  cloned->set_timestamp(base::Milliseconds(120));
+  cloned->SetDecodeTimestamp(DecodeTimestamp::FromMilliseconds(115));
+  cloned->SetConfigId(9);
+
+  EXPECT_EQ(original->duration(), base::Milliseconds(20));
+  EXPECT_EQ(original->discard_padding(),
+            DecoderBuffer::DiscardPadding(base::Milliseconds(1),
+                                          base::Milliseconds(2)));
+  EXPECT_EQ(original->preroll_buffer()->timestamp(), base::Milliseconds(100));
+  EXPECT_EQ(original->preroll_buffer()->GetDecodeTimestamp(),
+            DecodeTimestamp::FromMilliseconds(95));
+  EXPECT_EQ(original->preroll_buffer()->GetConfigId(), 7);
+  EXPECT_EQ(cloned->duration(), base::Milliseconds(15));
+  EXPECT_EQ(cloned->discard_padding(),
+            DecoderBuffer::DiscardPadding(base::Milliseconds(1),
+                                          base::Milliseconds(7)));
+  EXPECT_EQ(cloned->preroll_buffer()->timestamp(), base::Milliseconds(120));
+  EXPECT_EQ(cloned->preroll_buffer()->GetDecodeTimestamp(),
+            DecodeTimestamp::FromMilliseconds(115));
+  EXPECT_EQ(cloned->preroll_buffer()->GetConfigId(), 9);
 }
 
 }  // namespace media
