@@ -163,7 +163,8 @@ GPU::GPU(NavigatorBase& navigator)
     : Supplement<NavigatorBase>(navigator),
       ExecutionContextLifecycleObserver(navigator.GetExecutionContext()),
       wgsl_language_features_(MakeGarbageCollected<WGSLLanguageFeatures>(
-          GatherWGSLLanguageFeatures())) {}
+          GatherWGSLLanguageFeatures())),
+      gpu_api_access_controller_(navigator.GetExecutionContext()) {}
 
 GPU::~GPU() = default;
 
@@ -177,6 +178,7 @@ void GPU::Trace(Visitor* visitor) const {
   ExecutionContextLifecycleObserver::Trace(visitor);
   visitor->Trace(mappable_buffers_);
   visitor->Trace(wgsl_language_features_);
+  visitor->Trace(gpu_api_access_controller_);
 }
 
 void GPU::ContextDestroyed() {
@@ -423,8 +425,31 @@ ScriptPromise<IDLNullable<GPUAdapter>> GPU::requestAdapter(
     return promise;
   }
 
-  RequestAdapterImpl(script_state, options, resolver);
+  // Lazily bind the browser-side GpuApiAccessController pipe on first use.
+  if (!gpu_api_access_controller_.is_bound()) {
+    execution_context->GetBrowserInterfaceBroker().GetInterface(
+        gpu_api_access_controller_.BindNewPipeAndPassReceiver(
+            execution_context->GetTaskRunner(TaskType::kWebGPU)));
+  }
+  gpu_api_access_controller_->RequestWebGpuAccess(
+      BindOnce(&GPU::OnRequestWebGpuAccessResponse, WrapPersistent(this),
+               WrapPersistent(script_state), WrapPersistent(options),
+               WrapPersistent(resolver)));
   return promise;
+}
+
+void GPU::OnRequestWebGpuAccessResponse(
+    ScriptState* script_state,
+    const GPURequestAdapterOptions* options,
+    ScriptPromiseResolver<IDLNullable<GPUAdapter>>* resolver,
+    bool allowed) {
+  // Per the WebGPU spec, requestAdapter() resolves with null (never rejects)
+  // when GPU API permission is denied.
+  if (!allowed) {
+    resolver->Resolve(nullptr);
+    return;
+  }
+  RequestAdapterImpl(script_state, options, resolver);
 }
 
 V8GPUTextureFormat GPU::getPreferredCanvasFormat() {

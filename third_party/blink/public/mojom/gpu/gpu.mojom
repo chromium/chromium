@@ -16,3 +16,16 @@ interface GpuDataManager {
   [Sync]
   Are3DAPIsBlockedForUrl(url.mojom.Url url) => (bool blocked);
 };
+
+// Context-scoped interface bound per frame or worker to gate GPU-accelerated
+// web API access (e.g. WebGPU, WebGL, WebNN) behind the GPU API site
+// permission.
+interface GpuApiAccessController {
+  // Asks the browser whether this execution context is allowed to obtain a
+  // WebGPU adapter. May wait for GPU startup info and/or a user permission
+  // prompt before replying.
+  // TODO(crbug.com/600137841): A compromised renderer can currently ignore
+  // this check; enforce in the GPU process that permission has been granted
+  // before servicing WebGPU requests.
+  RequestWebGpuAccess() => (bool allowed);
+};

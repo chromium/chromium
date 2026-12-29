@@ -37,6 +37,7 @@
 #include "content/browser/declarative_performance_observer/declarative_performance_observer.h"
 #include "content/browser/device_posture/device_posture_provider_impl.h"
 #include "content/browser/eye_dropper_chooser_impl.h"
+#include "content/browser/gpu/gpu_api_access_controller_impl.h"
 #include "content/browser/handwriting/handwriting_recognition_service_factory.h"
 #include "content/browser/haptics/haptics_service_impl.h"
 #include "content/browser/image_capture/image_capture_impl.h"
@@ -483,6 +484,25 @@ url::Origin GetWebNNWorkerOrigin<SharedWorkerHost>(SharedWorkerHost* host) {
 template <>
 url::Origin GetWebNNWorkerOrigin<ServiceWorkerHost>(ServiceWorkerHost* host) {
   return host->GetBucketStorageKey().origin();
+}
+
+template <typename WorkerHost>
+void BindGpuApiAccessControllerForWorker(
+    WorkerHost* host,
+    const url::Origin& origin,
+    mojo::PendingReceiver<blink::mojom::GpuApiAccessController> receiver) {
+  if (RenderProcessHost* rph = host->GetProcessHost()) {
+    GpuApiAccessControllerImpl::CreateForWorker(rph->GetID(), origin,
+                                                std::move(receiver));
+  }
+}
+
+void BindGpuApiAccessControllerForServiceWorker(
+    const ServiceWorkerVersionBaseInfo& info,
+    mojo::PendingReceiver<blink::mojom::GpuApiAccessController> receiver) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+  GpuApiAccessControllerImpl::CreateForWorker(
+      info.process_id, info.storage_key.origin(), std::move(receiver));
 }
 
 template <typename WorkerHost>
@@ -1422,6 +1442,9 @@ void PopulateBinderMapWithContext(
   map->Add<handwriting::mojom::HandwritingRecognitionService>(
       &CreateHandwritingRecognitionService);
 
+  map->Add<blink::mojom::GpuApiAccessController>(
+      &GpuApiAccessControllerImpl::CreateForRenderFrame);
+
   if (base::FeatureList::IsEnabled(
           webnn::mojom::features::kWebMachineLearningNeuralNetwork)) {
     map->Add<webnn::mojom::WebNNContextProvider>(
@@ -1901,6 +1924,10 @@ void PopulateBinderMapWithContext(
       &RenderProcessHostImpl::CreatePermissionService, host));
   map->Add<blink::mojom::FileBackedBlobFactory>(BindWorkerReceiverForOrigin(
       &RenderProcessHostImpl::BindFileBackedBlobFactory, host));
+
+  map->Add<blink::mojom::GpuApiAccessController>(base::BindRepeating(
+      &BindGpuApiAccessControllerForWorker<DedicatedWorkerHost>,
+      base::Unretained(host)));
 }
 
 void PopulateBinderMap(DedicatedWorkerHost* host, mojo::BinderMap* map) {
@@ -2039,6 +2066,10 @@ void PopulateBinderMapWithContext(
       &RenderProcessHostImpl::CreatePermissionService, host));
   map->Add<blink::mojom::FileBackedBlobFactory>(BindWorkerReceiverForOrigin(
       &RenderProcessHostImpl::BindFileBackedBlobFactory, host));
+
+  map->Add<blink::mojom::GpuApiAccessController>(base::BindRepeating(
+      &BindGpuApiAccessControllerForWorker<SharedWorkerHost>,
+      base::Unretained(host)));
 }
 
 void PopulateBinderMap(SharedWorkerHost* host, mojo::BinderMap* map) {
@@ -2166,6 +2197,8 @@ void PopulateBinderMapWithContext(
       &ContentIndexServiceImpl::CreateForWorker);
   map->Add<blink::mojom::CookieStore>(
       &CookieStoreManager::BindReceiverForWorker);
+  map->Add<blink::mojom::GpuApiAccessController>(
+      &BindGpuApiAccessControllerForServiceWorker);
 
   // RenderProcessHost binders taking an origin
   map->Add<payments::mojom::PaymentManager>(BindServiceWorkerReceiverForOrigin(

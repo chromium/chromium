@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_WEBGPU_GPU_H_
 
 #include "base/memory/scoped_refptr.h"
+#include "third_party/blink/public/mojom/gpu/gpu.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -14,6 +15,7 @@
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/webgpu_cpp.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
+#include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 #include "third_party/blink/renderer/platform/supplementable.h"
 
 namespace blink {
@@ -80,11 +82,19 @@ class MODULES_EXPORT GPU final : public ScriptWrappable,
       wgpu::Adapter adapter,
       wgpu::StringView error_message);
 
+  void OnRequestWebGpuAccessResponse(
+      ScriptState* script_state,
+      const GPURequestAdapterOptions* options,
+      ScriptPromiseResolver<IDLNullable<GPUAdapter>>* resolver,
+      bool allowed);
+
   void RequestAdapterImpl(ScriptState* script_state,
                           const GPURequestAdapterOptions* options,
                           ScriptPromiseResolver<IDLNullable<GPUAdapter>>*);
 
   Member<WGSLLanguageFeatures> wgsl_language_features_;
+  HeapMojoRemote<mojom::blink::GpuApiAccessController>
+      gpu_api_access_controller_;
 
   scoped_refptr<DawnControlClientHolder> dawn_control_client_;
   Vector<base::OnceCallback<void()>> dawn_control_client_initialized_callbacks_;

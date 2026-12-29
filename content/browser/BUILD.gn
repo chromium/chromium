@@ -1093,6 +1093,8 @@ source_set("browser") {
     "gpu/browser_gpu_client_delegate.h",
     "gpu/compositor_util.cc",
     "gpu/compositor_util.h",
+    "gpu/gpu_api_access_controller_impl.cc",
+    "gpu/gpu_api_access_controller_impl.h",
     "gpu/gpu_client.cc",
     "gpu/gpu_data_manager_impl.cc",
     "gpu/gpu_data_manager_impl.h",
